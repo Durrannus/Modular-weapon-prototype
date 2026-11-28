@@ -20,6 +20,7 @@ const Art := preload("res://scripts/art.gd")
 const Veins := preload("res://scripts/highlands/veins.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const T := 16                  # one tile, in art pixels
 const CH := LandMap.CHUNK
@@ -52,7 +53,8 @@ const SCREE := LandMap.SCREE
 ## ground they stand on, l one, d one darker.
 const TUFTS := [["l.L", ".l.", ".dd"], ["L.", "ld"], ["l.", ".d"]]
 const LONG := [["..L...l..", "l.l.L.l.l", ".llLlllL.", "..lllll..", "...dddddd"], ["l..L..l", ".lllLl.", ".lllll.", "..ddddd"]]
-## Lamplight: hard rings, a hatched edge, warm (hl3.py, "image").
+## Lamplight, warm (hl3.py, "image"): four levels, none to the brightest. Hard rings with a hatched edge before version
+## 78; now the pool fades in LandLight's fine dithered steps (`pool`), each between two of these levels.
 const LAMP_GAIN := [1.0, 1.32, 1.7, 2.15]
 const LAMP_WARM := [Vector3(1, 1, 1), Vector3(1.10, 0.98, 0.84), Vector3(1.18, 0.98, 0.76), Vector3(1.26, 1.0, 0.72)]
 const LAMP_ADD := [Vector3(0, 0, 0), Vector3(10, 4, 0), Vector3(22, 9, 0), Vector3(34, 16, 2)]
@@ -782,32 +784,40 @@ static func _tuft_fits(K: PackedByteArray, R: PackedByteArray, px: int, py: int,
 
 
 static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray, ox: int, oy: int) -> void:
-	var level := PackedByteArray()
+	var level := PackedFloat32Array()     # 0 none, 1 the brightest (3 of LAMP_GAIN's levels)
 	level.resize(PX * PX)
 	var any := false
+	var smooth := LandLight.smooth()
+	var rim := LandLight.RIM if smooth else 1.05
 	for l in lamps:
 		var lx := int(l["x"]) - ox
 		var ly := int(l["y"]) - oy
 		var r := float(l["r"])
-		var ry := int(r / 1.3) + 1
+		var rx := int(r * rim) + 1
+		var ry := int(r * rim / 1.3) + 1
 		for y in range(maxi(ly - ry, 0), mini(ly + ry + 1, PX)):
-			for x in range(maxi(lx - int(r), 0), mini(lx + int(r) + 1, PX)):
+			for x in range(maxi(lx - rx, 0), mini(lx + rx + 1, PX)):
 				var dd := Vector2(x - lx, float(y - ly) * 1.3).length() / r
-				if dd >= 1.05:
+				if dd >= rim:
 					continue
-				var ring := 3 if dd < 0.42 else (2 if dd < 0.72 else (1 if dd < 1.0 else 0))
-				var edge := absf(dd - 0.42) < 0.05 or absf(dd - 0.72) < 0.05 or absf(dd - 1.0) < 0.05
-				if edge and (x + ox + y + oy) % 4 < 2 and ring > 0:
-					ring -= 1
-				if ring > level[y * PX + x]:
-					level[y * PX + x] = ring
+				var lv := 0.0
+				if smooth:
+					lv = LandLight.pool(dd, LandLight.LAMP_FULL, x + ox, y + oy)
+				else:
+					var ring := 3 if dd < 0.42 else (2 if dd < 0.72 else (1 if dd < 1.0 else 0))
+					var edge := absf(dd - 0.42) < 0.05 or absf(dd - 0.72) < 0.05 or absf(dd - 1.0) < 0.05
+					if edge and (x + ox + y + oy) % 4 < 2 and ring > 0:
+						ring -= 1
+					lv = float(ring) / 3.0
+				if lv > level[y * PX + x]:
+					level[y * PX + x] = lv
 					any = true
 	if not any:
 		return
 	for y in PX:
 		for x in PX:
-			var lv := level[y * PX + x]
-			if lv == 0:
+			var lv := level[y * PX + x] * 3.0
+			if lv <= 0.0:
 				continue
 			var i := (y / T + PAD) * KW + x / T + PAD
 			var soft := false
@@ -819,9 +829,11 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 			elif floored.get_pixel(x, y).a < 0.5:
 				continue              # grass showing at the floor's ragged edge
 			var c := lit.get_pixel(x, y)
-			var gain: float = LAMP_GAIN[lv]
-			var warm: Vector3 = LAMP_WARM[lv]
-			var add: Vector3 = LAMP_ADD[lv] / 255.0
+			var lo := mini(int(lv), 2)
+			var f := lv - float(lo)
+			var gain: float = lerpf(LAMP_GAIN[lo], LAMP_GAIN[lo + 1], f)
+			var warm: Vector3 = (LAMP_WARM[lo] as Vector3).lerp(LAMP_WARM[lo + 1], f)
+			var add: Vector3 = (LAMP_ADD[lo] as Vector3).lerp(LAMP_ADD[lo + 1], f) / 255.0
 			if soft:
 				gain = 1.0 + (gain - 1.0) * 0.42
 				warm = Vector3.ONE + (warm - Vector3.ONE) * 0.5

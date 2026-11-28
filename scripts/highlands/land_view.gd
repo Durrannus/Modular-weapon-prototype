@@ -435,6 +435,8 @@ func _shared(mat: ShaderMaterial) -> void:
 			k += 1
 	mat.set_shader_parameter("players", carried)
 	mat.set_shader_parameter("player_n", k if LandLight.on else 0)
+	mat.set_shader_parameter("ring_soft", clampf(LandLight.RING_SOFT, 0.0, 2.0))
+	mat.set_shader_parameter("ring_steps", float(maxi(LandLight.RING_STEPS, 1)))
 
 
 ## The light at a point (world units) as a tint; `carried`: count everybody's small light too.

@@ -3,8 +3,9 @@
 // What lies away from light takes the light of where it is: daylight out in the open, the dark under the hill (three
 // hard steps, deeper the further from open ground), night if the lab's day and night is on. Away from daylight its
 // colours go part way to their own brightness in a cool hue, so the dark is blue-violet, not muddy. Lamps, fires and
-// everybody's small light light pools in three hard steps with a one-pixel checker where two steps meet: no gradient,
-// no bloom. A pool takes its colour toward the light's warmth, never past the colour's own top. The undug rock's top
+// everybody's small light light pools: in fine steps dithered into each other since version 78 (Darren: "can we smooth
+// the rings? They look quite harsh"; LandLight.RING_SOFT and RING_STEPS, the lab's), the three hard steps with a
+// one-pixel checker where two steps meet before (RING_SOFT 0). Never a gradient, never bloom. A pool takes its colour toward the light's warmth, never past the colour's own top. The undug rock's top
 // stops light and takes none; the cut face of a wall catches it. Ore on a lit face shines in its own colour, with a
 // two-step halo (copper warm, tin cool), and the old tunnels' fungi glow gold.
 shader_type canvas_item;
@@ -30,12 +31,19 @@ uniform vec3 lamp_warm = vec3(1.0, 0.96, 0.88);
 uniform vec3 fire_warm = vec3(1.10, 0.90, 0.70);
 uniform float player_reach = 30.0;
 uniform float player_light = 0.5;
+uniform float ring_soft = 1.0;          // 0: the hard rings of version 68; 1: neighbouring steps dithered right into each other; 2: further
+uniform float ring_steps = 6.0;         // how many steps a pool has when soft
 
 const float PADT = 8.0;
 const vec3 COOLTINT = vec3(0.62, 0.66, 1.0);
 const vec3 COPPER = vec3(1.2, 0.95, 0.75);
 const vec3 TIN = vec3(1.0, 1.06, 1.1);
 const vec3 FUNGI = vec3(1.3, 1.1, 0.7);
+const float RIM = 1.05;                 // where a soft pool's light runs out (a share of its reach)
+const float FADE = 0.85;                // (a touch under a straight line, so the pool reaches about as far as the rings did)
+const float LAMP_FULL = 0.42;           // out to here a lamp's pool is at its brightest (the old inner ring)...
+const float PLAYER_FULL = 0.5;          // ...and the small light everybody carries
+const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
 vec4 tile_at(vec2 p) {
 	ivec2 t = clamp(ivec2(floor(p / 16.0) + PADT), ivec2(0), ivec2(31));
@@ -70,6 +78,17 @@ int ring_of(float dd, vec2 w) {
 		ring -= 1;
 	}
 	return ring;
+}
+
+// How much of a pool reaches a point dd out (a share of its reach) when the rings are soft (version 78): all of it out to
+// `full`, then less and less (a touch under a straight line: FADE) down to nothing at RIM, in ring_steps steps; the
+// map's pixels (w) take the step above or below by a 4 x 4 ordered dither, as much as ring_soft says. As LandLight.pool.
+float pool(float dd, float full, vec2 w) {
+	float c = pow(clamp((RIM - dd) / (RIM - full), 0.0, 1.0), FADE);
+	float n = max(ring_steps, 1.0);
+	int i = int(mod(w.x, 4.0)) + int(mod(w.y, 4.0)) * 4;
+	float t = 0.5 + ((BAYER[i] + 0.5) / 16.0 - 0.5) * ring_soft;
+	return clamp(floor(c * n + t), 0.0, n) / n;
 }
 
 void fragment() {
@@ -115,8 +134,8 @@ void fragment() {
 			}
 			vec2 d = p - l.xy;
 			d.y *= 1.3;
-			int ring = ring_of(length(d) / l.z, w);
-			float lv = float(ring) / 3.0 * s;
+			float dd = length(d) / l.z;
+			float lv = (ring_soft > 0.0 ? pool(dd, LAMP_FULL, w) : float(ring_of(dd, w)) / 3.0) * s;
 			if (lv <= L) {
 				continue;
 			}
@@ -139,11 +158,16 @@ void fragment() {
 			if (dd >= 1.05) {
 				continue;
 			}
-			float r = dd < 0.55 ? 2.0 : (dd < 1.0 ? 1.0 : 0.0);
-			if ((abs(dd - 0.55) < 0.06 || abs(dd - 1.0) < 0.06) && mod(w.x + w.y, 4.0) < 2.0 && r > 0.0) {
-				r -= 1.0;
+			float lv;
+			if (ring_soft > 0.0) {
+				lv = pool(dd, PLAYER_FULL, w) * player_light;
+			} else {
+				float r = dd < 0.55 ? 2.0 : (dd < 1.0 ? 1.0 : 0.0);
+				if ((abs(dd - 0.55) < 0.06 || abs(dd - 1.0) < 0.06) && mod(w.x + w.y, 4.0) < 2.0 && r > 0.0) {
+					r -= 1.0;
+				}
+				lv = r / 2.0 * player_light;
 			}
-			float lv = r / 2.0 * player_light;
 			if (lv > L) {
 				L = lv;
 				warm = lamp_warm;

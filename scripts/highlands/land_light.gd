@@ -3,8 +3,11 @@ extends RefCounted
 ## of 25 November).
 ##
 ## Out in the open it is daylight, and the land looks as it is painted. Under the hill it grows dark: a tunnel or a
-## room somebody dug goes darker in three hard steps the further it is from open ground, and its lamps light pools in
-## three hard steps (a one-pixel checker where two steps meet, never a smooth gradient, never bloom). The undug rock's
+## room somebody dug goes darker in three hard steps the further it is from open ground, and its lamps light pools.
+## Since version 78 (Darren, 28 November: "can we smooth the rings? They look quite harsh") a pool is bright out to the
+## old inner ring, then fades straight down to nothing just past the old rim, in RING_STEPS fine steps that a 4 x 4
+## ordered dither blends into each other (`pool`); before, it was three hard steps with a one-pixel checker where two
+## met (RING_SOFT 0 brings them back). Never a smooth gradient, never bloom. The undug rock's
 ## top stops light and takes none; the cut face of a wall catches it. Ore on a lit face shines in its own colour with a
 ## small halo (copper warm, tin cool), and the glowing fungi of the old tunnels glow gold. The snow round the Hound Den
 ## is a little cooler. Day and night go round (always since version 73; a lab switch before): night falls on the open
@@ -32,8 +35,13 @@ const PLANT_IN := 4                 # and a clump of glowing fungi's
 const PLANT_OUT := 9
 const FIRE_REACH := 118.0           # the Roost's fire lights this far at night (art pixels; the concept's camp fire)
 const MOUTH_REACH := 60.0           # and the cave mouth, the forge's light spilling out of it
-const PLAYER_REACH := 30.0          # everybody carries a small light where it is dark (two steps)
+const PLAYER_REACH := 30.0          # everybody carries a small light where it is dark
 const PLAYER_LIGHT := 0.5           # (how much it lifts the dark, at its middle)
+const RIM := 1.05                   # where a smooth pool's light runs out (a share of its reach; the hard rings ended at 1)
+const FADE := 0.85                  # (it fades a touch under a straight line, so it reaches about as far as the rings did)
+const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
+const PLAYER_FULL := 0.5            # ... and the small light everybody carries
+const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
 const ACTOR_MIN := 0.72             # nobody is drawn darker than this (readability first; the concept's 0.7)
 const ACTOR_KEEP := 0.35            # and everybody keeps this much of their own colour whatever the light
 
@@ -50,6 +58,8 @@ const YARD_DIM := 0.34              # the Scrapyard's rooms grow no darker than 
 static var ALWAYS_DAY := 0          # 0: day and night go round (always since version 73, Darren's "add day and night cycle too"); 1: always day
 static var DAY_MINUTES := 12.0      # one whole day and night, in minutes
 static var DEEP := 0.7              # how dark the deepest tunnels get (0.7: 30% of the light is left)
+static var RING_SOFT := 1.0         # how smooth a pool of light is: 0 the hard rings of version 68, 1 its steps dithered right into each other (version 78), up to 2 further still
+static var RING_STEPS := 6          # how many steps a pool has when smooth (the hard rings had three)
 
 static var clock := 0.0             # seconds into the day (it starts in the morning)
 static var night := 0.0             # 0 day, 1 night (what is shown now)
@@ -302,6 +312,26 @@ static func lamp_count(v: PackedVector4Array) -> int:
 	return k
 
 
+## How much of a pool reaches a point dd out (a share of its reach) while the rings are smooth (version 78): all of it
+## out to `full`, then less and less (a touch under a straight line: FADE) down to nothing at RIM, in RING_STEPS steps.
+## At the map's pixel (x, y) it takes the step above or below by the ordered dither, as much as RING_SOFT says; with
+## `dither` false (somebody's tint, which is one colour all over) it is what the dither averages to. As the shader's
+## `pool`.
+static func pool(dd: float, full: float, x: int, y: int, dither := true) -> float:
+	var c := pow(clampf((RIM - dd) / (RIM - full), 0.0, 1.0), FADE)
+	var n := float(maxi(RING_STEPS, 1))
+	var soft := clampf(RING_SOFT, 0.0, 2.0)
+	if not dither:
+		return lerpf(clampf(floorf(c * n + 0.5), 0.0, n) / n, c, soft)
+	var t := 0.5 + ((float(BAYER[posmod(x, 4) + posmod(y, 4) * 4]) + 0.5) / 16.0 - 0.5) * soft
+	return clampf(floorf(c * n + t), 0.0, n) / n
+
+
+## Are the rings smooth (RING_SOFT above 0), or the hard rings of version 68?
+static func smooth() -> bool:
+	return RING_SOFT > 0.0
+
+
 ## The light at a point (art pixels on the map) as a tint, from chunk data `d` (null: out in the open) and the
 ## lights `lamps` (lamps_now of that chunk): as the shader works it out, without its checker and its greying.
 ## `carried`: the points where somebody carries their small light (art pixels on the map).
@@ -331,10 +361,9 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 			s -= 2.0
 			wc = FIRE_WARM
 		var dd := Vector2(p.x - l.x, (p.y - l.y) * 1.3).length() / l.z
-		if dd >= 1.0 or s <= 0.0:
+		if dd >= (RIM if smooth() else 1.0) or s <= 0.0:
 			continue
-		var ring := 3 if dd < 0.42 else (2 if dd < 0.72 else 1)
-		var lv := float(ring) / 3.0 * s
+		var lv := pool(dd, LAMP_FULL, 0, 0, false) * s if smooth() else float(3 if dd < 0.42 else (2 if dd < 0.72 else 1)) / 3.0 * s
 		if lv <= L:
 			continue
 		var blocked := false
@@ -347,8 +376,8 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 			warm = wc
 	for c: Vector2 in carried:
 		var dd := Vector2(at.x - c.x, (at.y - c.y) * 1.3).length() / PLAYER_REACH
-		if dd < 1.0:
-			var lv := (1.0 if dd < 0.55 else 0.5) * PLAYER_LIGHT
+		if dd < (RIM if smooth() else 1.0):
+			var lv := (pool(dd, PLAYER_FULL, 0, 0, false) if smooth() else (1.0 if dd < 0.55 else 0.5)) * PLAYER_LIGHT
 			if lv > L:
 				L = lv
 				warm = LAMP_WARM

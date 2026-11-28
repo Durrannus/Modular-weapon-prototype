@@ -405,6 +405,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Always day, no night (1 = on)", "land_light:ALWAYS_DAY", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "One day and night lasts (minutes)", "land_light:DAY_MINUTES", "n", 1.0, 2.0, 60.0)
 	_add(p, g, "How dark deep tunnels get", "land_light:DEEP", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "How smooth pools of light are (0 = hard rings)", "land_light:RING_SOFT", "%", 0.1, 0.0, 2.0)
+	_add(p, g, "Steps in a smooth pool of light", "land_light:RING_STEPS", "n", 1.0, 2.0, 12.0)
 	g = "Night in the Highlands"
 	_add(p, g, "Enemies see and hear this far in the dark", "night:SIGHT", "%", 0.05, 1.0, 3.0)
 	_add(p, g, "Enemies hit this hard in the dark", "night:HIT", "%", 0.05, 0.5, 3.0)

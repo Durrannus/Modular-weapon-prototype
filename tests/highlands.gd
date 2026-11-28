@@ -938,6 +938,41 @@ func _light() -> void:
 	var near_side := LandLight.sample(fake, one, Vector2(160, 100))
 	var far_side := LandLight.sample(fake, one, Vector2(185, 100))
 	_check(near_side.r > 0.9 and far_side.r < 0.5, "the rock's top stops a lamp's light (this side %.2f, behind the rock %.2f)" % [near_side.r, far_side.r])
+	# Smooth pools (version 78, Darren: "can we smooth the rings? They look quite harsh"): full in the middle, nothing
+	# past the rim, less and less between with no ring's jump, and the dither averaging out to the fade itself.
+	var was_soft := LandLight.RING_SOFT
+	var was_steps := LandLight.RING_STEPS
+	LandLight.RING_SOFT = 1.0
+	LandLight.RING_STEPS = 6
+	var mids: Array = []
+	var biggest_jump := 0.0
+	var off_avg := 0.0
+	for k in 22:
+		var dd := float(k) * 0.05
+		var avg := 0.0
+		for j in 4:
+			for i in 4:
+				avg += LandLight.pool(dd, LandLight.LAMP_FULL, i, j) / 16.0
+		off_avg = maxf(off_avg, absf(avg - LandLight.pool(dd, LandLight.LAMP_FULL, 0, 0, false)))
+		if not mids.is_empty():
+			biggest_jump = maxf(biggest_jump, float(mids[-1]) - avg)
+		mids.append(avg)
+	_check(is_equal_approx(float(mids[0]), 1.0) and is_equal_approx(float(mids[8]), 1.0) and float(mids[21]) == 0.0, "a smooth pool is full to its old inner ring and gone past its rim (%.2f, %.2f, %.2f)" % [mids[0], mids[8], mids[21]])
+	var falls := true
+	for k in range(1, mids.size()):
+		falls = falls and float(mids[k]) <= float(mids[k - 1]) + 0.001
+	_check(falls and biggest_jump < 0.2, "a smooth pool only ever fades, with no ring's jump (the biggest step %.2f; a hard ring's was 0.33)" % biggest_jump)
+	_check(off_avg < 0.09, "its dither averages out to the fade an actor's tint takes (at most %.2f off)" % off_avg)
+	var soft_mid := LandLight.sample(fake, one, Vector2(150, 100) - Vector2(60.0 * 0.85, 0))
+	LandLight.RING_SOFT = 0.0
+	var hard_mid := LandLight.sample(fake, one, Vector2(150, 100) - Vector2(60.0 * 0.85, 0))
+	var hard_in := LandLight.sample(fake, one, Vector2(150, 100) - Vector2(60.0 * 0.6, 0))
+	var hard_out := LandLight.sample(fake, one, Vector2(150, 100) - Vector2(60.0 * 1.02, 0))
+	var rim_dark := hard_out.r   # (past the rim: the dark alone)
+	_check(is_equal_approx(hard_in.r, lerpf(rim_dark, LandLight.LAMP_WARM.x, 2.0 / 3.0)) and is_equal_approx(hard_mid.r, lerpf(rim_dark, LandLight.LAMP_WARM.x, 1.0 / 3.0)), "the lab's smoothness at 0 brings the hard rings of version 68 back")
+	_check(not is_equal_approx(soft_mid.r, hard_mid.r), "and smooth, the same spot takes the fade instead (%.2f, hard %.2f)" % [soft_mid.r, hard_mid.r])
+	LandLight.RING_SOFT = was_soft
+	LandLight.RING_STEPS = was_steps
 	# Nobody is ever drawn darker than ACTOR_MIN, however dark it is.
 	var t := LandLight.actor_tint(Color(0.0, 0.0, 0.0))
 	_check(t.r >= LandLight.ACTOR_MIN and t.g >= LandLight.ACTOR_MIN and t.b >= LandLight.ACTOR_MIN, "nobody is drawn darker than %.2f in the dark" % LandLight.ACTOR_MIN)
