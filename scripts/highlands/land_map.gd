@@ -161,11 +161,8 @@ func fill(x: int, y: int, k := ROCK) -> bool:
 		return false
 	var i := y * SIZE + x
 	kinds[i] = k
-	if dug.has(i) and k == ROCK:
-		dug.erase(i)                     # (a dug tile filled with rock again is the rock it was made as, near enough)
-	else:
-		filled[i] = k                    # (on a dug tile it stays dug under it: loading digs it, then fills it)
-	return true
+	filled[i] = k                        # (on a dug tile it stays dug under it: loading digs it, then fills it. Since
+	return true                          # version 76 slid rock is always remembered as slid, as it is painted as a heap)
 
 
 ## Ore that came with rock after the land was made (a rockslide's vein, version 74): its tiles are a cluster of their

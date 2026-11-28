@@ -136,6 +136,35 @@ func _slide() -> void:
 	var n := WorldGen.make(SEED)
 	var odd := n.apply_changes(JSON.parse_string(JSON.stringify(map.changes())))
 	_check(odd == 0 and tiles.all(func(u): return n.is_rock(u.x, u.y)) and n.changes()["filled"] == map.changes()["filled"], "it is saved with the world, and is there again when it is loaded")
+	# Painted as a heap (version 76, the Art builder's ground-fx-v1): a jumble of boulders over the slid tiles, and
+	# rubble and dust round its foot on the open tiles beside it.
+	_check(Painter.slide_rock != null and Painter.slide_skirt != null, "the heap's pictures are there (slide_rock, slide_skirt)")
+	var u0: Vector2i = tiles[0]
+	var cx := floori(float(u0.x) / LandMap.CHUNK)
+	var cy := floori(float(u0.y) / LandMap.CHUNK)
+	var heaped := Painter.paint(map, cx, cy)
+	var keep: Dictionary = map.filled.duplicate()
+	map.filled.clear()
+	var bare := Painter.paint(map, cx, cy)
+	map.filled = keep
+	var on_rock := 0
+	var round_it := 0
+	for u: Vector2i in _around_slide(tiles, map):
+		var d := _differ(heaped, bare, u, cx, cy)
+		if tiles.has(u):
+			on_rock += d
+		else:
+			round_it += d
+	_check(on_rock > 0 and round_it > 0, "it is painted as a heap of boulders (%d pixels) with rubble round its foot (%d)" % [on_rock, round_it])
+	# Rock that slides onto a dug floor is remembered as slid too, and digging it out leaves the floor dug.
+	var r := _rock_near(n)
+	var ri := r.y * LandMap.SIZE + r.x
+	n.dig(r.x, r.y)
+	_check(n.fill(r.x, r.y) and n.filled.has(ri) and n.dug.has(ri) and n.is_rock(r.x, r.y), "rock that slides onto a dug floor is slid rock, with the floor dug under it")
+	var again := WorldGen.make(SEED)
+	_check(again.apply_changes(JSON.parse_string(JSON.stringify(n.changes()))) == 0 and again.is_rock(r.x, r.y) and again.filled.has(ri), "and so it is again when loaded")
+	n.dig(r.x, r.y)
+	_check(not n.filled.has(ri) and n.dug.has(ri) and n.walkable(r.x, r.y), "dug out, the floor is dug as before")
 	# Dug through: the mark goes, and the ground is as it was made.
 	for u: Vector2i in tiles:
 		map.dig(u.x, u.y)
@@ -305,3 +334,41 @@ func _embers() -> void:
 	await _frames(3)
 	_check(not LandLight.extra.any(func(l): return bool(l.get("ember", false))), "leaving the Highlands leaves no ember light behind")
 	LandLight.reset()
+
+
+## The slid tiles in the chunk of the first, and the open tiles beside them.
+func _around_slide(tiles: Array, map: LandMap) -> Array:
+	var out: Array = []
+	for u: Vector2i in tiles:
+		if not out.has(u):
+			out.append(u)
+		for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+			var v: Vector2i = u + d
+			if not tiles.has(v) and map.walkable(v.x, v.y) and not out.has(v):
+				out.append(v)
+	return out
+
+
+## How many pixels of tile `u` differ between two paintings of chunk (cx, cy) (0 if the tile is not in it).
+func _differ(a: Image, b: Image, u: Vector2i, cx: int, cy: int) -> int:
+	var lx := u.x - cx * LandMap.CHUNK
+	var ly := u.y - cy * LandMap.CHUNK
+	if lx < 0 or ly < 0 or lx >= LandMap.CHUNK or ly >= LandMap.CHUNK:
+		return 0
+	var n := 0
+	for j in 16:
+		for i in 16:
+			if a.get_pixel(lx * 16 + i, ly * 16 + j) != b.get_pixel(lx * 16 + i, ly * 16 + j):
+				n += 1
+	return n
+
+
+## A tile of rock near the cave mouth, with open ground beside it.
+func _rock_near(m: LandMap) -> Vector2i:
+	for r in range(3, 40):
+		for j in range(-r, r + 1):
+			for i in range(-r, r + 1):
+				var t := m.mouth + Vector2i(i, j)
+				if m.is_rock(t.x, t.y) and m.walkable(t.x + 1, t.y) and m.veil_at(t.x, t.y) < 0 and not m.fixed(t.x, t.y):
+					return t
+	return m.mouth

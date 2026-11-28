@@ -73,6 +73,10 @@ static var tuft_shade: Image
 static var tuft_size: Array = []   # per pattern: Vector2i
 static var vein_cols := {}         # ore veins: "tin", "copper", "verd", "face", "cap" -> that ramp's colours, step 0 upward
 ## The snow kit (version 62, art/highlands/snow/): the same pieces with snow lying in them, for round the Hound Den.
+## A rockslide's rock and the rubble round its foot (version 76, the Art builder's ground-fx-v1): see `_slides`.
+static var slide_rock: Image       # 4 jumbles of boulders, 24 by 24, the tile at 4..19
+static var slide_skirt: Image      # 24 by 24 cells: a row for each side the slid rock is on (n e s w), 3 edges and a corner
+
 static var snow_ready := false
 static var snow_things := {}       # as `things`, from the snow kit's sheet ("snow/things")
 static var snow_cols: Array = []   # the snow's ramp, dark to light
@@ -136,6 +140,10 @@ static func load_kit() -> void:
 		for h in kit["vein"][name]:
 			ramp.append(Color(str(h)))
 		vein_cols[name] = ramp
+	var slid: Image = Art.image(KIT + "slide_rock.png")
+	slide_rock = _rgba(slid) if slid != null else null
+	var skirt: Image = Art.image(KIT + "slide_skirt.png")
+	slide_skirt = _rgba(skirt) if skirt != null else null
 	_load_snow()
 	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise).
 	var pats: Array = TUFTS + LONG
@@ -327,6 +335,7 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 			for i in CH:
 				var n := hsh(x0 + i, y0 + j, 3) % 32
 				lit.blit_rect(core, Rect2i((n % 8) * T, (n / 8) * T, T, T), Vector2i(i * T, j * T))
+		_slides(lit, m, x0, y0)
 		_veins(lit, m, cx, cy)        # (a seam can still reach in from a rock face just past the tiles looked at)
 		return lit
 	var shade := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
@@ -509,11 +518,55 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 		var src := Rect2i((n % COLS) * RW, (n / COLS) * RH, RW, RH)
 		var dst := Vector2i(px - RM_L, py - RM_T)
 		lit.blend_rect(sheets[pre + ("rock_dug" if r[2] else "rock_nat")], src, dst)
+	_slides(lit, m, x0, y0)
 	_veins(lit, m, cx, cy, glow)
 	# 6. Lamplight on dug floor and the cut rock beside it.
 	if floored != null:
 		_light(lit, floored, lamps, K, ox, oy)
 	return lit
+
+
+## A rockslide (version 76; the rock came in version 74, events.gd): the Art builder's jumble of boulders over every
+## slid tile (`LandMap.filled`), the top row first so the lower stones lie over the ones above, and then the rubble and
+## dust round its foot on every open tile beside it, so the heap looks come down from the rock and not put there.
+## Both are cells of 24 with the tile at 4..19. A straight edge has three looks, taken in turn along it so neighbours
+## differ; an open tile with slid rock only on a diagonal gets the outer corner. (Ore that came with the slide is drawn
+## after, by _veins, through the stones.)
+static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
+	if m.filled.is_empty() or slide_rock == null:
+		return
+	var slid := func(x: int, y: int) -> bool: return m.filled.has(y * LandMap.SIZE + x)
+	var any := false
+	for lj in KW:
+		for li in KW:
+			var x := x0 + li - PAD
+			var y := y0 + lj - PAD
+			if not slid.call(x, y):
+				continue
+			any = true
+			var v := hsh(x, y, 11) % 4
+			lit.blend_rect(slide_rock, Rect2i(v * 24, 0, 24, 24), Vector2i((li - PAD) * T - 4, (lj - PAD) * T - 4))
+	if not any or slide_skirt == null:
+		return
+	for lj in KW:
+		for li in KW:
+			var x := x0 + li - PAD
+			var y := y0 + lj - PAD
+			var k := m.kind(x, y)
+			if LandMap.rocky(k) or k == WATER:
+				continue
+			var at := Vector2i((li - PAD) * T - 4, (lj - PAD) * T - 4)
+			var side := [slid.call(x, y - 1), slid.call(x + 1, y), slid.call(x, y + 1), slid.call(x - 1, y)]
+			for r in 4:
+				if side[r]:
+					var c := posmod(x if r % 2 == 0 else y, 3)
+					lit.blend_rect(slide_skirt, Rect2i(c * 24, r * 24, 24, 24), at)
+			# The outer corners: rock only on the diagonal clockwise of a side (north: the north east, and round).
+			var diag := [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
+			for r in 4:
+				var d: Vector2i = diag[r]
+				if slid.call(x + d.x, y + d.y) and not side[r] and not side[(r + 1) % 4]:
+					lit.blend_rect(slide_skirt, Rect2i(3 * 24, r * 24, 24, 24), at)
 
 
 ## Heather and sage as separate bushes standing on the grass (the land before version 65, for a kit without marks).
