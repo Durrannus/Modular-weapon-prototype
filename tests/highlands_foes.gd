@@ -32,6 +32,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Night := preload("res://scripts/highlands/night.gd")
 const Art := preload("res://scripts/art.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sim := preload("res://scripts/sim.gd")
 const TILE := 32.0
 const HOME := Vector2(900, 560)        # the middle of the arena, far from every wall
@@ -520,6 +521,29 @@ func _brute() -> void:
 	b.apply_stun(2.0)
 	_check(b.stun_time <= 0.0 and not b.add_stagger(99.0), "a blocked blow stuns and staggers nothing")
 	await _frames(2)
+	# Version 75 (Darren: "the snipe bow skill to be able to hit through the brutes shield for half damage"): an arrow
+	# is still blocked, a Snipe goes through for half.
+	b.hp = b.max_hp
+	var shot: int = p._rune_arrow("volley", Vector2.RIGHT, 10.0, Color.WHITE).get_instance_id()
+	await _wait(func(): return not is_instance_id_valid(shot) or b.hp < b.max_hp, 60)
+	await _frames(2)
+	_check(b.hp == b.max_hp, "an arrow on the shield does nothing")
+	shot = p._rune_arrow("snipe", Vector2.RIGHT, 10.0, Color.WHITE).get_instance_id()
+	await _wait(func(): return not is_instance_id_valid(shot) or b.hp < b.max_hp, 60)
+	var through: float = b.max_hp - b.hp
+	_check(through > 0.0 and b.facing.dot(Vector2.LEFT) > 0.9, "a Snipe on the shield goes through (%.1f)" % through)
+	_check(b.stun_time <= 0.0, "with nothing riding on it (no stun)")
+	await _frames(20)
+	b.hp = b.max_hp
+	b.facing = Vector2.RIGHT          # (its back to you: the whole Snipe lands)
+	shot = p._rune_arrow("snipe", Vector2.RIGHT, 10.0, Color.WHITE).get_instance_id()
+	await _wait(func(): return not is_instance_id_valid(shot) or b.hp < b.max_hp, 60)
+	var whole: float = b.max_hp - b.hp
+	_check(whole > 0.0 and absf(through - whole * SwingBuild.SNIPE_SHIELD) < whole * 0.06, "for half of what lands from behind (%.1f of %.1f)" % [through, whole])
+	b.facing = Vector2.LEFT
+	b.hp = b.max_hp - 20.0
+	b.stun_time = 0.0
+	await _frames(2)
 	# It turns its shield to you, but slowly.
 	p.global_position = b.global_position + Vector2(0, 150)
 	p.reset_physics_interpolation()
@@ -883,6 +907,7 @@ func _land() -> void:
 	_check(t >= 0, "with everybody far away the group gives up")
 	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < 40.0), 1500)
 	_check(t >= 0, "and walks home")
+	await _wait(func(): return not is_instance_valid(hurt) or hurt.hp == hurt.max_hp, 180)     # (it heals as it goes, 40% a second: one already home when it gave up needs a moment)
 	_check(is_instance_valid(hurt) and hurt.hp == hurt.max_hp, "and gets its health back")
 	# A hit wakes a group that has not seen you.
 	hurt.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)

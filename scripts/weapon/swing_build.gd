@@ -672,6 +672,8 @@ static var SNIPE_DISTANCE := 480.0
 const SNIPE_RANGE := 1.5         # how much further than an arrow it flies
 static var SNIPE_PERFECT := 1.5       # let go in the sweet spot
 static var SNIPE_EARLY := 0.5         # let go before the ring closed
+static var SNIPE_SHIELD := 0.5        # a Snipe goes through a Scrap Brute's shield and does this share (Darren, 28 November:
+                                      # "hit through the brutes shield for half damage"); a plain arrow is still blocked
 const SNIPE_MOVE := 0.5          # walking speed while drawing it
 static var RAIN_DAMAGE := 0.35        # each time the rain hits an enemy standing in it
 static var RAIN_TICK := 0.3           # how often that is
@@ -733,6 +735,8 @@ static var QUAKE_DAMAGE := 1.5
 static var QUAKE_WIDTH := 16.0        # an enemy whose edge is this near the crack's line is caught (Wider: wider)
 static var QUAKE_STUN := 0.6
 const QUAKE_GAP := 0.3           # Twice: the next crack comes this long after
+static var QUAKE_SPEED := 600.0       # how fast the crack runs out from you along the ground (Darren, 28 November: "less
+                                      # instant ... travel out from the character"), so a plain one takes 0.4 s
 static var BULWARK_STUN := 1.5        # when enemies break the shield, its burst stuns for this long (Twice: twice as long)
 static var BULWARK_HITS := 3          # hits a shield of the usual length takes: the last one breaks it
 static var BULWARK_BURST := 90.0      # the burst reaches enemies whose edge is this near you

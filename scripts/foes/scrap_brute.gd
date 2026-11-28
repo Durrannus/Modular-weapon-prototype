@@ -177,6 +177,20 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
 
 
+## A Snipe that goes through the shield (version 75, the player's `_rune_arrow_hit`): the shield takes it, shakes, and
+## part of it comes through (`dmg`, already cut to SwingBuild.SNIPE_SHIELD). Nothing else rides on it (no stun, no
+## stagger, no burn), and it is told apart from a block by its word and its sound: a ringing split, not a dull knock.
+func pierced(dmg: float, dir: Vector2, knockback: float, num_color: Color) -> void:
+	if dead or immune:
+		return
+	block_anim = 0.0
+	_say("THROUGH", Color("#ffc850"))
+	Sfx.play(self, "anvil", -9.0, 1.05)
+	Sfx.play(self, "finisher", -12.0, 1.8)
+	_blocked_tick = Engine.get_physics_frames()       # (so what rides on a blow does not ride on this one)
+	super.take_hit(dmg, dir, knockback, false, num_color, 0.0, 0.0)
+
+
 ## What rides on a blow the shield stopped (a stun, a stagger, a burn) is stopped with it.
 func _just_blocked() -> bool:
 	return _blocked_tick == Engine.get_physics_frames()

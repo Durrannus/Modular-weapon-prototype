@@ -114,7 +114,7 @@ func _slide() -> void:
 	_check(not ev.start_embers() and not ev.start_slide(q) and ev.started == 1, "one event at a time")
 	await _frames(20)
 	_check(tiles.all(func(u): return map.walkable(u.x, u.y)), "first only dust and pebbles: the way is still open")
-	_check(g.tools.chips.size() > 0, "(the pebbles fall)")
+	_check(ev._fall != null and is_instance_valid(ev._fall) and ev._fall.bits.size() > 0, "(the pebbles fall: %d)" % (ev._fall.bits.size() if ev._fall != null else 0))
 	# Somebody walks in under it: thrown clear and hurt a little.
 	q.unhurt = false
 	q.invuln = 0.0
@@ -125,6 +125,7 @@ func _slide() -> void:
 	await _frames(2)
 	_check(bool(ev.slide.get("landed", false)) and tiles.all(func(u): return map.is_rock(u.x, u.y)), "then the rocks come down: the way is rock")
 	_check(tiles.all(func(u): return not g.foes.nav.is_free(u)), "the enemies' way-finding knows")
+	_check(ev._fall == null, "and the pebbles have stopped")
 	var pt := Nav.tile_of(q.global_position)
 	_check(not tiles.has(pt) and map.walkable(pt.x, pt.y), "whoever stood there is thrown clear (%s)" % str(pt))
 	_check(q.hp < q.max_hp, "and hurt a little (%.1f of %.0f)" % [q.hp, q.max_hp])

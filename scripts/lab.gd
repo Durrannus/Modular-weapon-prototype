@@ -285,6 +285,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Far away is this far or more", "build:SNIPE_DISTANCE", "d", 10.0, 50.0, 1500.0)
 	_add(p, g, "A perfect shot does this much more", "build:SNIPE_PERFECT", "%", 0.05, 1.0, 5.0)
 	_add(p, g, "Let go too early and it does", "build:SNIPE_EARLY", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Through a Scrap Brute's shield it does", "build:SNIPE_SHIELD", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Time to draw", "build:SNIPE_CHARGE", "s", 0.05, 0.1, 2.0)
 	_recharge(p, g, "snipe")
 	g = "Arrow Rain"
@@ -313,6 +314,7 @@ static func _build_rows() -> void:
 	_add(p, g, "The crack, against a swing", "build:QUAKE_DAMAGE", "%")
 	_add(p, g, "How long the crack is", "build:QUAKE_RANGE", "d", 10.0, 50.0, 1000.0)
 	_add(p, g, "How wide it is, to each side", "build:QUAKE_WIDTH", "d", 1.0, 2.0, 200.0)
+	_add(p, g, "How fast it runs out from you", "build:QUAKE_SPEED", "d", 20.0, 100.0, 3000.0)
 	_add(p, g, "It stuns for", "build:QUAKE_STUN", "s", 0.05, 0.0, 5.0)
 	_recharge(p, g, "quake")
 	g = "Bulwark"

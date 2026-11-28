@@ -487,6 +487,7 @@ func set_weapon(stats: Dictionary) -> void:
 	stagger_rune = _stagger_rune()
 	_drop_momentum()
 	rumbles.clear()
+	quakes.clear()
 	_end_bulwark(true)
 	overflow_rune = _overflow_rune()
 	_drop_overflow()
@@ -541,6 +542,7 @@ func _physics_process(delta: float) -> void:
 	_run_ghost(delta)
 	_run_rains()
 	_run_rumbles()
+	_run_quakes(delta)
 	_update_momentum(delta)
 	_update_bulwark(delta)
 	_update_mana(delta)
@@ -1335,6 +1337,13 @@ func _rune_arrow_hit(a, e, dmg: float) -> void:
 		# The farther it flew, the harder it lands.
 		dmg *= lerpf(SwingBuild.SNIPE_NEAR, SwingBuild.SNIPE_FAR, clampf(float(a.hit_flown) / SwingBuild.SNIPE_DISTANCE, 0.0, 1.0))
 	_dealt()
+	# A Snipe goes through a shield (version 75; Darren: "hit through the brutes shield for half damage"): half of it
+	# lands, with a spark off the metal and a clang, neither the full hit's burst nor a block's dull knock.
+	if a.rune == "snipe" and e.has_method("pierced") and e.blocks(a.dir) and float(e.get("warded")) <= 0.0:
+		e.pierced(dmg * SwingBuild.SNIPE_SHIELD, a.dir, a.knock * 0.5, a.color)
+		Art.play_piece(self, "hit_spark", at, a.dir.angle(), 1.4)
+		shake = maxf(shake, 5.0)
+		return
 	e.take_hit(dmg, a.dir, a.knock, false, a.color, a.stun, a.freeze)
 	if a.rune == "snipe":
 		_strip("snipe_hit", at, a.dir.angle())
@@ -1678,6 +1687,7 @@ var momentum_full := false    # it is at its most (said once, when it gets there
 var stagger_rune := {}        # the same for Stagger: see _stagger_rune
 var last_impact := Vector2.ZERO   # where the last swing landed
 var rumbles: Array = []       # Aftershock's rumbles on their way: [{at, where, scale, dmg, col}]
+var quakes: Array = []        # Quake's cracks running out from you (version 75): [{from, dir, length, front, half, dmg, col, size, struck}]
 var hook_targets: Array = []  # enemies this press's chains already have hold of (Twice: the second takes another)
 var bulwark_left := 0.0       # seconds of Bulwark's shield left (0: it isn't up)
 var bulwark_total := 1.0      # how long this one was put up for (the HUD's bar)
@@ -1898,8 +1908,11 @@ func _run_rumbles() -> void:
 
 ## Quake: a crack runs along the ground from you, the way you aim (Darren, 21
 ## November: it was an eruption under one enemy, "too similar to aftershock").
-## Every enemy on its line is hurt, stunned and thrown off it to the side. A
-## wall stops it. Wider: a longer and wider crack.
+## Since version 75 it RUNS OUT from you (Darren, 28 November: "less instant, and
+## the crack to travel out from the character"), QUAKE_SPEED a second: an enemy is
+## hurt, stunned and thrown off the line to the side when the crack's front gets
+## to it, so one farther out is hit a moment later. A wall stops it. Wider: a
+## longer and wider crack. (`_run_quakes` moves the fronts on, every tick.)
 func _quake(size: float, power: float, col: Color) -> void:
 	var dir := aim_dir
 	var from := global_position + FEET
@@ -1908,42 +1921,66 @@ func _quake(size: float, power: float, col: Color) -> void:
 	var stop := get_world_2d().direct_space_state.intersect_ray(q)
 	if not stop.is_empty():
 		length = global_position.distance_to(stop["position"])
-	var half := SwingBuild.QUAKE_WIDTH * size
-	var dmg := float(weapon.get("damage", 8.0)) * SwingBuild.QUAKE_DAMAGE * power
-	var across := dir.orthogonal()
-	var struck := 0
-	for e in get_tree().get_nodes_in_group("enemies"):
-		if not is_instance_valid(e) or e.dead:
-			continue
-		var rel: Vector2 = e.global_position + e._feet() - from
-		var along := rel.dot(dir)
-		var side := rel.dot(across)
-		var r := float(e.radius)
-		if along < -r or along > length + r or absf(side) > half + r:
-			continue
-		_dealt()
-		e.take_hit(dmg, across * (1.0 if side >= 0.0 else -1.0), 150.0, false, col, SwingBuild.QUAKE_STUN, 0.08)
-		e.apply_stun(SwingBuild.QUAKE_STUN)
-		struck += 1
-	# The crack itself, on the floor, and rock thrown up along it.
+	var run := length / maxf(SwingBuild.QUAKE_SPEED, 1.0)
+	quakes.append({"from": from, "dir": dir, "length": length, "front": 0.0, "half": SwingBuild.QUAKE_WIDTH * size,
+		"dmg": float(weapon.get("damage", 8.0)) * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}})
+	# The crack itself, cut into the floor as it runs, and rock thrown up along it as the front passes.
 	var crack := RuneFx.new()
 	crack.kind = "crack"
 	crack.dir = dir
 	crack.size = size
 	crack.reach = length
 	crack.color = col
-	crack.life = 0.45
+	crack.run = run
+	crack.life = run + 0.45
 	_fx_root().add_child(crack)
 	crack.z_index = 0
 	crack.global_position = from
 	var rocks := maxi(int(length / 70.0), 1)
 	for k in rocks:
 		var small := BowArt.fx_texture("quake_rock") != null
-		var rock := _strip("quake_rock" if small else "quake_erupt", from + dir * length * (float(k) + 0.6) / float(rocks), 0.0, size * (1.0 if small else 0.45))
+		var along := length * (float(k) + 0.6) / float(rocks)
+		var rock := _strip("quake_rock" if small else "quake_erupt", from + dir * along, 0.0, size * (1.0 if small else 0.45))
 		if rock != null:
-			rock.wait = 0.05 * float(k)
-	shake = maxf(shake, (9.0 if struck > 0 else 4.0) * minf(size, 1.6))
-	Sfx.play(self, "slam", -5.0 if struck > 0 else -11.0, 1.1 / sqrt(size))
+			rock.wait = run * along / maxf(length, 1.0)
+	shake = maxf(shake, 3.0 * minf(size, 1.6))
+	Sfx.play(self, "slam", -10.0, 1.1 / sqrt(size))
+	Sfx.play(self, "rumble", -12.0, 1.6)
+
+
+## Quake's cracks running out (version 75): each front moves on, and whoever it reaches is hit, once.
+func _run_quakes(delta: float) -> void:
+	for q in quakes.duplicate():
+		var was := float(q["front"])
+		var length := float(q["length"])
+		q["front"] = minf(was + SwingBuild.QUAKE_SPEED * delta, length)
+		var front := float(q["front"])
+		var from: Vector2 = q["from"]
+		var dir: Vector2 = q["dir"]
+		var across := dir.orthogonal()
+		var half := float(q["half"])
+		var struck: Dictionary = q["struck"]
+		var hit := 0
+		for e in get_tree().get_nodes_in_group("enemies"):
+			if not is_instance_valid(e) or e.dead or struck.has(e.get_instance_id()):
+				continue
+			var rel: Vector2 = e.global_position + e._feet() - from
+			var along := rel.dot(dir)
+			var side := rel.dot(across)
+			var r := float(e.radius)
+			# Where the front is now, or has just passed (it moves several pixels a tick).
+			if along < was - r or along > front + r or absf(side) > half + r:
+				continue
+			struck[e.get_instance_id()] = true
+			_dealt()
+			e.take_hit(float(q["dmg"]), across * (1.0 if side >= 0.0 else -1.0), 150.0, false, q["col"], SwingBuild.QUAKE_STUN, 0.08)
+			e.apply_stun(SwingBuild.QUAKE_STUN)
+			hit += 1
+		if hit > 0:
+			shake = maxf(shake, 9.0 * minf(float(q["size"]), 1.6))
+			Sfx.play(self, "slam", -5.0, 1.1 / sqrt(float(q["size"])))
+		if front >= length:
+			quakes.erase(q)
 
 
 ## Hook: one chain takes hold of one enemy and drags it to you (Darren, 19

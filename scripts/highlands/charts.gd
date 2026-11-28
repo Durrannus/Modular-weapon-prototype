@@ -547,7 +547,7 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 
 
 ## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a
-## little heap of grey rocks, an ember a glowing coal (brighter now and then). Stand-ins drawn in code.
+## little heap of grey rocks, an ember a small amber spark (brighter now and then). Stand-ins drawn in code.
 func _draw_event(ci: CanvasItem, c: Vector2, what: String) -> void:
 	if what == "slide":
 		ci.draw_rect(Rect2(c + Vector2(-4, -3), Vector2(9, 5)), PLATE)
@@ -558,10 +558,13 @@ func _draw_event(ci: CanvasItem, c: Vector2, what: String) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(3, 1)), SLIDE_COLS[0])
 		ci.draw_rect(Rect2(c + Vector2(0, -1), Vector2(1, 1)), SLIDE_COLS[2])
 	elif what == "ember":
+		# A small spark (a cross, not a square, so it is never taken for a player).
 		var bright := int(clock * 3.0) % 3 == 0
-		ci.draw_rect(Rect2(c + Vector2(-2, -2), Vector2(5, 5)), PLATE)
-		ci.draw_rect(Rect2(c + Vector2(-1, -1), Vector2(3, 3)), FIRE_COLS[1])
-		ci.draw_rect(Rect2(c, Vector2(1, 1)), FIRE_COLS[0] if bright else Color8(255, 156, 50))
+		ci.draw_rect(Rect2(c + Vector2(-2, -1), Vector2(5, 3)), PLATE)
+		ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(3, 5)), PLATE)
+		ci.draw_rect(Rect2(c + Vector2(-1, 0), Vector2(3, 1)), FIRE_COLS[0])
+		ci.draw_rect(Rect2(c + Vector2(0, -1), Vector2(1, 3)), FIRE_COLS[0])
+		ci.draw_rect(Rect2(c, Vector2(1, 1)), Color.WHITE.lerp(FIRE_COLS[0], 0.4) if bright else FIRE_COLS[1])
 
 
 ## Where the Roost's smoke rises from (tiles), while Pip is caged; INF when there is none (he is out, or this land has

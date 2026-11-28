@@ -35,6 +35,7 @@ var to_at := Vector2.INF   # chain: where it flies to and comes back from, with 
 var spin_side := 1.0
 var drawn := true     # false when a sprite strip draws the effect instead  # Whirlwind: +1 clockwise, -1 the other way
 var reach := 240.0    # crack: how long it is
+var run := CRACK_RUN  # crack: how long it takes to run out to its full length (Quake's runs out from you, version 75)
 const CRACK_RUN := 0.1     # a crack runs out to its full length over this long
 const CRACK_TAIL := 26.0   # the end piece runs out to a point about this far along (art pixels)
 
@@ -204,7 +205,7 @@ func _draw() -> void:
 			var frame := mini(int(k * n), n - 1)
 			var fw := float(tex.get_width()) / n
 			var fh := float(tex.get_height())
-			var art_len := reach * clampf(t / CRACK_RUN, 0.05, 1.0) / Art.PIXEL
+			var art_len := reach * clampf(t / maxf(run, 0.01), 0.05, 1.0) / Art.PIXEL
 			var tail := CRACK_TAIL if tip != null else 0.0
 			var pieces := maxi(roundi((art_len - tail) / fw), 0)
 			var stretch := art_len / maxf(float(pieces) * fw + tail, 1.0)
@@ -216,7 +217,7 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		"crack":
 			# (No picture: a dark split with ember light in it.)
-			var far := dir * reach * clampf(t / CRACK_RUN, 0.05, 1.0)
+			var far := dir * reach * clampf(t / maxf(run, 0.01), 0.05, 1.0)
 			draw_line(Vector2.ZERO, far, Color(0.1, 0.08, 0.16, fade), 7.0 * size)
 			draw_line(Vector2.ZERO, far, Color(color.r, color.g, color.b, fade * fade), 2.5 * size)
 		"slash":

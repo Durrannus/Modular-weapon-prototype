@@ -92,6 +92,7 @@ var started := 0                    # how many events have started (the checks c
 var dice := RandomNumberGenerator.new()
 var ember_in := -1.0                # seconds until tonight's embers fall (-1: none tonight)
 var _pebble := 0.0
+var _fall: Node2D                   # the slide's falling pebbles while it warns (a stand-in drawn in code)
 var _later := ""                    # a line to say in _later_in seconds
 var _later_in := 0.0
 
@@ -103,6 +104,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_clear_lights()
+	if _fall != null and is_instance_valid(_fall):
+		_fall.queue_free()
 
 
 ## Called by the game every tick (it stands still when the game does).
@@ -292,16 +295,19 @@ func _may_fill(u: Vector2i) -> bool:
 func _tick_slide(delta: float) -> void:
 	if not bool(slide["landed"]):
 		slide["warn"] = float(slide["warn"]) - delta
+		if _fall == null and world != null:
+			_fall = Pebbles.new()
+			_fall.tiles = slide["tiles"]
+			_fall.cols = game.tools._cols("stone") if game != null and game.tools != null else [Color("6c6a78")]
+			world.add_child(_fall)
 		_pebble -= delta
 		if _pebble <= 0.0:
-			_pebble = 0.22
+			_pebble = 0.18
 			var tiles: Array = slide["tiles"]
 			var u: Vector2i = tiles[dice.randi_range(0, tiles.size() - 1)]
 			var at := Nav.middle_of(u) + Vector2(dice.randf_range(-10.0, 10.0), dice.randf_range(-8.0, 8.0))
 			if game != null and game.tools != null:
-				game.tools._burst(at + Vector2(0, -16), 3, game.tools._cols("stone"))
-				if dice.randf() < 0.5:
-					game.tools._dust(at)
+				game.tools._dust(at)
 		if float(slide["warn"]) <= 0.0:
 			_land_slide()
 		return
@@ -318,6 +324,9 @@ func _tick_slide(delta: float) -> void:
 ## The rocks come down: the way is rock, whoever stands in it is thrown clear, and perhaps a vein came with it.
 func _land_slide() -> void:
 	slide["landed"] = true
+	if _fall != null and is_instance_valid(_fall):
+		_fall.queue_free()
+	_fall = null
 	var tiles: Array = slide["tiles"]
 	var ore := int(slide["ore"])
 	var veined: Array = []
@@ -560,21 +569,66 @@ class Ember extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(UNIT, UNIT))     # (drawn in art pixels)
 		var cols: Array = EMBER_COLS
 		var fade := clampf(1.0 - gone / 1.2, 0.0, 1.0)
 		if not landed:
 			var k := clampf(t / EMBER_FALL, 0.0, 1.0)
-			var up := (1.0 - k) * 240.0
-			var at := Vector2(drift * (1.0 - k), -up - 4.0).round()
-			for s in 5:
-				var back := at + Vector2(-drift * 0.02 * float(s), -float(s) * 5.0)
-				draw_rect(Rect2(back.round(), Vector2(2, 2)), Color(cols[3 - mini(s, 3)], 0.8 - 0.15 * float(s)))
-			draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), cols[5])
+			var up := (1.0 - k) * 120.0
+			var at := Vector2(drift * 0.5 * (1.0 - k), -up - 3.0).round()
+			for s in range(4, 0, -1):
+				var back := at + Vector2(-drift * 0.01 * float(s), -float(s) * 3.0)
+				draw_rect(Rect2(back.round(), Vector2(1, 2)), Color(cols[4 - mini(s, 3)], 0.85 - 0.18 * float(s)))
+			draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), cols[3])
+			draw_rect(Rect2(at, Vector2(1, 1)), cols[5])
 			return
 		var pulse := 0.5 + 0.5 * sin(t * 3.1)
-		var glow: Color = cols[3]
-		draw_circle(Vector2(0, -3), 9.0 + pulse * 2.0, Color(glow, 0.16 * fade))
-		draw_circle(Vector2(0, -3), 5.0, Color(glow, 0.28 * fade))
-		draw_rect(Rect2(-3, -5, 6, 4), Color(cols[1], fade))
-		draw_rect(Rect2(-2, -6, 4, 5), Color(cols[2], fade))
-		draw_rect(Rect2(-1, -5, 2, 3), Color(cols[4].lerp(cols[5], pulse), fade))
+		draw_rect(Rect2(-3, -3, 7, 3), Color(cols[0], 0.7 * fade))                  # (its shadow and ash under it)
+		draw_rect(Rect2(-2, -4, 5, 3), Color(cols[1], fade))
+		draw_rect(Rect2(-1, -5, 3, 3), Color(cols[2], fade))
+		draw_rect(Rect2(-1, -4, 2, 1), Color(cols[3].lerp(cols[4], pulse), fade))
+		draw_rect(Rect2(0, -4, 1, 1), Color(cols[4].lerp(cols[5], pulse), fade))
+
+
+## A slide's warning: pebbles falling off the rock over the way, bouncing once and gone. A stand-in drawn in code (the
+## rock's own colours) until the Art builder draws one.
+class Pebbles extends Node2D:
+	var tiles: Array = []
+	var cols: Array = []
+	var bits: Array = []             # [{at (world), vel, floor (world y), life, col, size (art px), bounced}]
+	var dice := RandomNumberGenerator.new()
+	var _next := 0.0
+
+	func _ready() -> void:
+		dice.randomize()
+		z_index = 1
+
+	func _process(delta: float) -> void:
+		_next -= delta
+		while _next <= 0.0 and not tiles.is_empty():
+			_next += 0.05
+			var u: Vector2i = tiles[dice.randi_range(0, tiles.size() - 1)]
+			var ground := Nav.middle_of(u) + Vector2(dice.randf_range(-14.0, 14.0), dice.randf_range(-10.0, 10.0))
+			bits.append({"at": ground + Vector2(dice.randf_range(-6.0, 6.0), -dice.randf_range(70.0, 120.0)), "vel": Vector2(dice.randf_range(-20.0, 20.0), dice.randf_range(20.0, 80.0)),
+				"floor": ground.y, "life": 1.4, "col": cols[dice.randi() % cols.size()], "size": [Vector2(2, 2), Vector2(2, 1), Vector2(1, 1), Vector2(3, 2)][dice.randi() % 4], "bounced": false})
+		for b in bits:
+			b["vel"] = (b["vel"] as Vector2) + Vector2(0, 900.0 * delta)
+			b["at"] = (b["at"] as Vector2) + (b["vel"] as Vector2) * delta
+			b["life"] = float(b["life"]) - delta
+			if (b["at"] as Vector2).y >= float(b["floor"]):
+				b["at"] = Vector2((b["at"] as Vector2).x, float(b["floor"]))
+				if bool(b["bounced"]):
+					b["life"] = minf(float(b["life"]), 0.25)
+					b["vel"] = Vector2.ZERO
+				else:
+					b["bounced"] = true
+					b["vel"] = Vector2((b["vel"] as Vector2).x * 0.5, -(b["vel"] as Vector2).y * 0.3)
+		bits = bits.filter(func(b): return float(b["life"]) > 0.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		for b in bits:
+			var at: Vector2 = ((b["at"] as Vector2) / UNIT).round() * UNIT
+			var size: Vector2 = (b["size"] as Vector2) * UNIT
+			draw_rect(Rect2(at - Vector2(UNIT, UNIT), size + Vector2(UNIT, UNIT) * 2.0), Color(0.098, 0.078, 0.165, 0.55))
+			draw_rect(Rect2(at, size), b["col"])

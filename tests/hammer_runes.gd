@@ -130,6 +130,11 @@ func _swings(count: int) -> void:
 
 
 ## Presses ability button `b`.
+## Waits until a Quake's crack has run this much farther out (version 75: it runs at QUAKE_SPEED).
+func _crack_to(dist: float) -> void:
+	await _frames(ceili(dist / SwingBuild.QUAKE_SPEED * 60.0) + 1)
+
+
 func _press(b: int) -> void:
 	var on := [false, false, false]
 	on[b] = true
@@ -559,11 +564,18 @@ func _run() -> void:
 	var too_far = _slime(Vector2(300, 0))
 	await _frames(2)
 	await _press(0)
+	# Version 75 (Darren: "less instant, and the crack to travel out from the character"): it runs out, and whoever
+	# its front reaches is hit then.
+	_check(_lost(target) == 0.0 and _lost(further) == 0.0, "Quake: the crack starts at your feet, and nobody is hit at once")
+	_check(p.ability_charge[0] < 0.05, "and its button is spent")
+	await _crack_to(150.0 + 4.0)
+	_check(_near(_lost(target), QUAKE) and _lost(further) == 0.0, "it reaches the nearer enemy first (%.3f, %.3f)" % [_lost(target), _lost(further)])
+	_check(target.stun_time > 0.5 and target.stun_time <= 0.6, "it stuns for 0.6 seconds (%.2f)" % target.stun_time)
+	await _crack_to(225.0 - 150.0 + 4.0)
 	_check(_near(_lost(target), QUAKE) and _near(_lost(further), QUAKE), "Quake: a crack runs along your aim and hits every enemy on it for a swing and a half, 29.4 (%.3f, %.3f)" % [_lost(target), _lost(further)])
+	await _crack_to(SwingBuild.QUAKE_RANGE)
 	_check(_lost(outside) == 0.0 and _lost(behind) == 0.0, "not one 70 px to the side of the line, nor one behind you")
 	_check(_lost(too_far) == 0.0, "it is 240 px long: not one 300 px away")
-	_check(target.stun_time > 0.5 and target.stun_time <= 0.6, "it stuns for 0.6 seconds (%.2f)" % target.stun_time)
-	_check(p.ability_charge[0] < 0.05, "and its button is spent")
 	await _press(0)
 	await _frames(10)
 	_check(_near(_lost(target), QUAKE) and p.game_time - float(p.ability_denied[0]) < 1.0, "pressed again too soon, nothing happens")
@@ -577,6 +589,7 @@ func _run() -> void:
 	p.input.stick_aim = Vector2.UP
 	await _frames(4)
 	await _press(0)
+	await _crack_to(SwingBuild.QUAKE_RANGE)
 	_check(_near(_lost(up_there), QUAKE) and _lost(to_the_right) == 0.0, "aim up and the crack runs up: the enemy to the right is missed (%.3f, %.3f)" % [_lost(up_there), _lost(to_the_right)])
 	p.input.stick_aim = Vector2.RIGHT
 	await _hammer(["quake"], home)
@@ -589,6 +602,7 @@ func _run() -> void:
 	var second = _slime(Vector2(150, 150))
 	await _frames(2)
 	await _press(0)
+	await _crack_to(150.0 + 4.0)
 	_check(_near(_lost(target), QUAKE) and _lost(second) == 0.0, "Twice: the first crack")
 	await _frames(30)
 	_check(_near(_lost(target), QUAKE * 2.0) and _lost(second) == 0.0, "then a second one along your aim, a moment later (%.3f)" % _lost(target))
@@ -600,6 +614,7 @@ func _run() -> void:
 	outside.global_position.y = home.y + SwingBuild.QUAKE_WIDTH + float(outside.radius) + 6.0
 	await _frames(1)
 	await _press(0)
+	await _crack_to(SwingBuild.QUAKE_RANGE * 1.6)
 	_check(_near(_lost(target), QUAKE) and _near(_lost(outside), QUAKE), "Wider: a longer, wider crack catches one 340 px away and one just off a plain crack's edge (%.3f, %.3f)" % [_lost(target), _lost(outside)])
 	await _hammer(["quake"], home)
 	target = _slime(Vector2(340, 0))
@@ -608,19 +623,21 @@ func _run() -> void:
 	outside.global_position.y = home.y + SwingBuild.QUAKE_WIDTH + float(outside.radius) + 6.0
 	await _frames(1)
 	await _press(0)
+	await _crack_to(SwingBuild.QUAKE_RANGE * 1.6)
 	_check(_lost(target) == 0.0 and _lost(outside) == 0.0, "which a plain one misses")
 
 	await _hammer(["saved_up", "quake"], home)
 	target = _slime(Vector2(150, 0))
 	await _frames(2)
 	await _press(0)
+	await _crack_to(150.0 + 4.0)
 	_check(_near(_lost(target), QUAKE * 3.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 15.0), "Saved Up: three times as strong, 88.2, and three times the recharge (%.3f)" % _lost(target))
 
 	await _hammer(["on_dodge", "quake"], home)
 	target = _slime(Vector2(80, 0))
 	await _frames(2)
 	await _dodge(Vector2.LEFT)
-	await _frames(5)
+	await _crack_to(SwingBuild.QUAKE_RANGE)
 	_check(_near(_lost(target), QUAKE * 0.5) and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge sets one off at half strength, 14.7, and leaves the button full (%.3f)" % _lost(target))
 	await _still()
 
