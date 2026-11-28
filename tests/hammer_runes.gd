@@ -241,11 +241,11 @@ func _run() -> void:
 		["every_hit", "quake"]: "Press right mouse: a crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Each hit you land takes half a second off.",
 		["saved_up", "quake"]: "Press right mouse: a crack runs along the ground the way you aim and hits every enemy on it, three times as strong. Recharges in 15 seconds.",
 		["on_dodge", "quake"]: "Press right mouse: a crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Dodging sets one off too, at half strength.",
-		["bulwark"]: "Press right mouse: for 3 seconds a shield blocks three hits; the third bursts it, stunning enemies near you. Recharges in 10 seconds.",
-		["twice", "bulwark"]: "Press right mouse: for 3 seconds a shield blocks three hits; the third bursts it, stunning enemies near you for twice as long. Recharges in 10 seconds.",
-		["wider", "bulwark"]: "Press right mouse: for 4 seconds a shield blocks four hits; the fourth bursts it, stunning enemies near you. Recharges in 10 seconds.",
-		["saved_up", "bulwark"]: "Press right mouse: for 9 seconds a shield blocks nine hits; the ninth bursts it, stunning enemies near you. Recharges in 30 seconds.",
-		["on_dodge", "bulwark"]: "Press right mouse: for 3 seconds a shield blocks three hits; the third bursts it, stunning enemies near you. Recharges in 10 seconds. Dodging puts it up for a second.",
+		["bulwark"]: "Press right mouse: for 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds.",
+		["twice", "bulwark"]: "Press right mouse: for 3 seconds its shields block three hits; the third bursts them, stunning enemies near you for twice as long. Recharges in 10 seconds.",
+		["wider", "bulwark"]: "Press right mouse: for 4 seconds its shields block four hits; the fourth bursts them, stunning enemies near you. Recharges in 10 seconds.",
+		["saved_up", "bulwark"]: "Press right mouse: for 9 seconds its shields block nine hits; the ninth bursts them, stunning enemies near you. Recharges in 30 seconds.",
+		["on_dodge", "bulwark"]: "Press right mouse: for 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds. Dodging puts it up for a second.",
 		["hook"]: "Press right mouse: a chain drags the enemy nearest your aim to you. Recharges in 4 seconds.",
 		["twice", "hook"]: "Press right mouse: a chain drags the enemy nearest your aim to you, then another. Recharges in 4 seconds.",
 		["wider", "hook"]: "Press right mouse: a chain drags the enemy nearest your aim to you from further away. Recharges in 4 seconds.",
@@ -666,6 +666,12 @@ func _run() -> void:
 	await _frames(2)
 	await _press(0)
 	_check(p.bulwark_left > 2.9 and p.bulwark_left <= 3.0 and is_instance_valid(p.bulwark_fx), "Bulwark: the shield goes up for 3 seconds (%.2f)" % p.bulwark_left)
+	# The Spectral Bulwark's look (version 77): the shields rise, then go round you, the half behind you under your body.
+	var risen := _risen_in(p._fx_root(), "bulwark_rise") + _risen_in(p, "bulwark_rise_back")
+	_check(risen >= 2, "Spectral Bulwark: the shields rise round you first, in front and behind (%d)" % risen)
+	_check(is_instance_valid(p.bulwark_back) and p.bulwark_back.get_parent() == p and p.bulwark_back.show_behind_parent and p.bulwark_back.texture == BowArt.fx_texture("bulwark_shield_back"),
+		"and the half of the shields behind you is drawn under your body")
+	_check(p.bulwark_fx.wait > 0.0 and not p.bulwark_fx.visible, "the shields go round only once they have risen")
 	var hp0: float = p.hp
 	_check(p.bulwark_hits == 3, "it can take three hits (%d)" % p.bulwark_hits)
 	p.take_damage(10.0, biter.global_position)
@@ -683,7 +689,7 @@ func _run() -> void:
 			break
 		await _frames(1)
 		up += 1
-	_check(up >= 176 and up <= 180 and not is_instance_valid(p.bulwark_fx), "three seconds later it is down (%d ticks)" % up)
+	_check(up >= 176 and up <= 180 and not is_instance_valid(p.bulwark_fx) and not is_instance_valid(p.bulwark_back), "three seconds later it is down (%d ticks)" % up)
 	_check(float(p.ability_charge[0]) < 0.01, "only now does the button start to recharge")
 	hp0 = p.hp
 	p.take_damage(10.0, biter.global_position)
@@ -820,3 +826,13 @@ func _run() -> void:
 	print("")
 	print("RESULT: %d failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## How many strips of this picture are playing under `parent` (the Spectral Bulwark's rise: in front on the effects
+## layer, behind on the player itself).
+func _risen_in(parent: Node, name: String) -> int:
+	var n := 0
+	for c in parent.get_children():
+		if c.get("texture") != null and c.texture == BowArt.fx_texture(name):
+			n += 1
+	return n

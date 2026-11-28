@@ -50,6 +50,8 @@ func _process(delta: float) -> void:
 	if wait > 0.0:
 		wait -= delta
 		visible = wait <= 0.0
+		if follow != null and is_instance_valid(follow):
+			global_position = follow.global_position + follow_offset     # (so it starts where what it follows is now)
 		return
 	t += delta
 	var end := life if life > 0.0 else float(frames) / fps + hold

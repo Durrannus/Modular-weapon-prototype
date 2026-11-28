@@ -580,8 +580,8 @@ static var FITTINGS := {
 		"desc": "After your finisher the ground rumbles a moment later and hurts whatever is still near."},
 	"quake": {"kind": "rune", "weapon": "hammer", "name": "Quake", "trigger": "active", "use": "press", "recharge": 5.0, "color": Color("#cf8a48"),
 		"desc": "Press its button: a crack runs along the ground the way you aim and hits every enemy on it."},
-	"bulwark": {"kind": "rune", "weapon": "hammer", "name": "Bulwark", "trigger": "active", "use": "press", "recharge": 10.0, "time": 3.0, "color": Color("#f0c070"),
-		"desc": "Press its button: a shield blocks hits. Broken by enemies, it bursts and stuns them."},
+	"bulwark": {"kind": "rune", "weapon": "hammer", "name": "Spectral Bulwark", "trigger": "active", "use": "press", "recharge": 10.0, "time": 3.0, "color": Color("#f0c070"),
+		"desc": "Press its button: spectral shields block hits. Broken by enemies, they burst and stun them."},
 	# The staff's own runes (15 November). Overflow, Nova, Lance and Spectre are
 	# Darren's (11 November afternoon), and so are Overflow's and Spectre's bands;
 	# Orbit and Chain were only names, so what they do is a first design, and so
@@ -740,6 +740,7 @@ static var QUAKE_SPEED := 600.0       # how fast the crack runs out from you alo
 static var BULWARK_STUN := 1.5        # when enemies break the shield, its burst stuns for this long (Twice: twice as long)
 static var BULWARK_HITS := 3          # hits a shield of the usual length takes: the last one breaks it
 static var BULWARK_BURST := 90.0      # the burst reaches enemies whose edge is this near you
+static var BULWARK_LOOK := 1.0        # how strong its spectral shields look (their see-through times this; version 77)
 static var HOOK_SAVED_STUN := 2.0     # Saved Up on Hook: the enemy it drags in arrives stunned, for this much longer
 const BULWARK_DODGE := 1.0       # On Dodge: how long a dodge puts it up for
 
@@ -1646,8 +1647,8 @@ static func _active_sentence(e: Dictionary, keys: Array) -> String:
 			var secs := bulwark_time(float(e["size"]), float(e.get("power", 1.0)))
 			var hits := bulwark_hits(secs)
 			var nth: String = ["last", "last", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"][hits] if hits <= 9 else "last"
-			what = "for %d seconds a shield blocks %s, stunning enemies near you%s" % [roundi(secs),
-				"%s hits; the %s bursts it" % [_num(hits) if hits <= 9 else str(hits), nth] if hits > 1 else "one hit, which bursts it",
+			what = "for %d seconds its shields block %s, stunning enemies near you%s" % [roundi(secs),
+				"%s hits; the %s bursts them" % [_num(hits) if hits <= 9 else str(hits), nth] if hits > 1 else "one hit, which bursts them",
 				"" if n == 1 else (" for twice as long" if n == 2 else " for %s times as long" % _num(n))]
 		"nova":
 			what = "%s out from you and shove%s the crowd back" % [("a big ring bursts" if big else "a ring bursts") if n == 1 else "%s %srings burst" % [_num(n), "big " if big else ""], "s" if n == 1 else ""]

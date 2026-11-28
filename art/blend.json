@@ -7,7 +7,12 @@
   "fx/quake_crack",
   "fx/quake_crack_end",
   "fx/bulwark_shield",
-  "fx/bulwark_end"
+  "fx/bulwark_end",
+  "fx/bulwark_block",
+  "fx/bulwark_rise",
+  "fx/bulwark_rise_back",
+  "fx/bulwark_shield_back",
+  "fx/bulwark_end_back"
  ],
  "note": "strips drawn for normal blending; every other strip stays additive. See README.md"
 }

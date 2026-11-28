@@ -317,11 +317,12 @@ static func _build_rows() -> void:
 	_add(p, g, "How fast it runs out from you", "build:QUAKE_SPEED", "d", 20.0, 100.0, 3000.0)
 	_add(p, g, "It stuns for", "build:QUAKE_STUN", "s", 0.05, 0.0, 5.0)
 	_recharge(p, g, "quake")
-	g = "Bulwark"
+	g = "Spectral Bulwark"
 	_add(p, g, "It lasts", "build:FITTINGS/bulwark/time", "s", 0.5, 0.5, 60.0)
 	_add(p, g, "Hits it takes before it breaks", "build:BULWARK_HITS", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Broken, its burst stuns for", "build:BULWARK_STUN", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "How far its burst reaches", "build:BULWARK_BURST", "d", 5.0, 20.0, 400.0)
+	_add(p, g, "How strong its shields look", "build:BULWARK_LOOK", "%", 0.05, 0.2, 2.5)
 	_recharge(p, g, "bulwark")
 	g = "Hook"
 	_add(p, g, "The chain's bite, against a swing", "player:HOOK_DAMAGE", "%")

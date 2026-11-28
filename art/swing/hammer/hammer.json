@@ -586,7 +586,52 @@
    "loop": true,
    "note": "Stagger: the dazed loop over a stunned enemy's head. Additive, loops"
   },
-  "quake_rock": {"folder": "fx", "frames": 6, "frame": [48, 48], "fps": 16, "origin": [24, 40], "loop": false, "note": "Quake (21 November, a crack along the aim): a small burst of rock, played at a few places along the crack. Normal blending (art/blend.json), once, never turned"}, "quake_crack": {"folder": "fx", "frames": 6, "frame": [32, 16], "fps": 14, "origin": [0, 8], "loop": false, "note": "Quake: one piece of the crack, lying along +x; laid end to end by rune_fx.gd (kind crack). Normal blending"}, "quake_crack_end": {"folder": "fx", "frames": 6, "frame": [32, 16], "fps": 14, "origin": [0, 8], "loop": false, "note": "Quake: the far end of the crack, running out to a point about 26 px along. Normal blending"}, "aftershock_crack": {
+  "quake_rock": {
+   "folder": "fx",
+   "frames": 6,
+   "frame": [
+    48,
+    48
+   ],
+   "fps": 16,
+   "origin": [
+    24,
+    40
+   ],
+   "loop": false,
+   "note": "Quake: tipped turf slabs and clods (ground-fx-v1, version 76), played along the crack as its front passes. Normal blending (art/blend.json), once, never turned"
+  },
+  "quake_crack": {
+   "folder": "fx",
+   "frames": 6,
+   "frame": [
+    32,
+    16
+   ],
+   "fps": 14,
+   "origin": [
+    0,
+    8
+   ],
+   "loop": false,
+   "note": "Quake: one piece of the crack, lying along +x; laid end to end by rune_fx.gd (kind crack). Normal blending"
+  },
+  "quake_crack_end": {
+   "folder": "fx",
+   "frames": 6,
+   "frame": [
+    32,
+    16
+   ],
+   "fps": 14,
+   "origin": [
+    0,
+    8
+   ],
+   "loop": false,
+   "note": "Quake: the far end of the crack, running out to a point about 26 px along. Normal blending"
+  },
+  "aftershock_crack": {
    "folder": "fx",
    "frames": 4,
    "frame": [
@@ -644,7 +689,7 @@
     36
    ],
    "loop": true,
-   "note": "Bulwark: the shield round the player while it lasts; origin = the player's centre. Lines only, so the player still reads. Additive, loops"
+   "note": "Spectral Bulwark (version 77): four small ghost shields going round the player, the half in front of the player; origin = the player's centre. A quarter turn a loop (seamless). Normal blending, loops"
   },
   "bulwark_block": {
    "folder": "fx",
@@ -659,7 +704,7 @@
     32
    ],
    "loop": false,
-   "note": "Bulwark: it stops a hit; play it where the hit landed. Additive, once"
+   "note": "Spectral Bulwark: the nearest shield leaps to meet a hit; play it where the hit landed. Normal blending, once"
   },
   "bulwark_end": {
    "folder": "fx",
@@ -674,7 +719,67 @@
     36
    ],
    "loop": false,
-   "note": "Bulwark: the shield goes; same origin as bulwark_shield. Additive, once"
+   "note": "Spectral Bulwark: the shields go (front half); same origin as bulwark_shield. Normal blending, once"
+  },
+  "bulwark_shield_back": {
+   "folder": "fx",
+   "frames": 6,
+   "frame": [
+    48,
+    56
+   ],
+   "fps": 10,
+   "origin": [
+    24,
+    36
+   ],
+   "loop": true,
+   "note": "Spectral Bulwark: the shields' half behind the player, drawn under the body. Normal blending, loops"
+  },
+  "bulwark_rise": {
+   "folder": "fx",
+   "frames": 4,
+   "frame": [
+    48,
+    56
+   ],
+   "fps": 16,
+   "origin": [
+    24,
+    36
+   ],
+   "loop": false,
+   "note": "Spectral Bulwark: the shields rise round the player before they go round (front half). Normal blending, once"
+  },
+  "bulwark_rise_back": {
+   "folder": "fx",
+   "frames": 4,
+   "frame": [
+    48,
+    56
+   ],
+   "fps": 16,
+   "origin": [
+    24,
+    36
+   ],
+   "loop": false,
+   "note": "Spectral Bulwark: the rise's half behind the player. Normal blending, once"
+  },
+  "bulwark_end_back": {
+   "folder": "fx",
+   "frames": 4,
+   "frame": [
+    48,
+    56
+   ],
+   "fps": 16,
+   "origin": [
+    24,
+    36
+   ],
+   "loop": false,
+   "note": "Spectral Bulwark: the end's half behind the player. Normal blending, once"
   }
  },
  "hud": {
@@ -748,9 +853,9 @@
    "text": "The ground erupts under the enemy nearest your aim."
   },
   "bulwark": {
-   "name": "Bulwark",
+   "name": "Spectral Bulwark",
    "kind": "active",
-   "text": "For a few seconds nothing can hurt you, and whoever hits you is stunned."
+   "text": "Press its button: small spectral shields go round you and block hits. Broken by enemies, they burst and stun them."
   }
  },
  "rune_colours": {

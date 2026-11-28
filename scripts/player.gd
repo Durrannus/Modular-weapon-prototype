@@ -1694,7 +1694,8 @@ var bulwark_total := 1.0      # how long this one was put up for (the HUD's bar)
 var bulwark_stun := 1.5       # how long its burst stuns, when enemies break it
 var bulwark_hits := 0         # hits it can still take: the last one breaks it
 var bulwark_blocked := -9.0   # game_time it last stopped a hit
-var bulwark_fx: Node2D = null # the shield's picture
+var bulwark_fx: Node2D = null # the shield's picture (since version 77 the Spectral Bulwark's shields in front of you)
+var bulwark_back: Node2D = null # and their half behind you, drawn under your body
 const BULWARK_BLOCK_GAP := 0.3   # an enemy leaning on the shield counts as a hit this often at most
 var stagger_said := -9.0         # game_time "STAGGER!" was last written (one swing can break several meters)
 
@@ -2079,15 +2080,32 @@ func _bulwark(time: float, stun: float, col: Color) -> void:
 		return
 	if is_instance_valid(bulwark_fx):
 		bulwark_fx.queue_free()
+	if is_instance_valid(bulwark_back):
+		bulwark_back.queue_free()
+	bulwark_back = null
 	var was_up := bulwark_left > 0.0
 	bulwark_hits = maxi(SwingBuild.bulwark_hits(time), bulwark_hits if was_up else 0)
 	bulwark_left = maxf(bulwark_left, time)
 	bulwark_total = bulwark_left
 	bulwark_stun = maxf(stun, bulwark_stun if was_up else 0.0)
+	# Spectral Bulwark (version 77, Darren 28 November: "small shields spectral"): the shields rise round you, then
+	# go round you while it lasts, the half behind you under your body. (Put up again while up: no new rise.)
+	var rise := 0.0
+	if not was_up:
+		var up := _strip_round("bulwark_rise", 1.0, SwingBuild.BULWARK_LOOK)
+		if not up.is_empty():
+			rise = float(up[0].frames) / maxf(float(up[0].fps), 1.0)
 	bulwark_fx = _strip("bulwark_shield", global_position)
 	if bulwark_fx != null:
 		bulwark_fx.follow = self
-		bulwark_fx.life = bulwark_left
+		bulwark_fx.wait = rise
+		bulwark_fx.life = maxf(bulwark_left - rise, 0.05)
+		bulwark_fx.modulate.a = SwingBuild.BULWARK_LOOK
+		bulwark_back = _strip_behind("bulwark_shield_back")
+		if bulwark_back != null:
+			bulwark_back.wait = rise
+			bulwark_back.life = bulwark_fx.life
+			bulwark_back.modulate.a = SwingBuild.BULWARK_LOOK
 	else:
 		bulwark_fx = RuneFx.new()
 		bulwark_fx.kind = "ring"
@@ -2116,10 +2134,11 @@ func _end_bulwark(quiet := false) -> void:
 	if is_instance_valid(bulwark_fx):
 		bulwark_fx.queue_free()
 	bulwark_fx = null
+	if is_instance_valid(bulwark_back):
+		bulwark_back.queue_free()
+	bulwark_back = null
 	if was and not quiet:
-		var gone := _strip("bulwark_end", global_position)
-		if gone != null:
-			gone.follow = self
+		_strip_round("bulwark_end", 1.0, SwingBuild.BULWARK_LOOK)
 		Sfx.play(self, "ghost", -12.0, 0.8)
 
 
@@ -2134,7 +2153,9 @@ func _bulwark_block(from: Vector2) -> void:
 	bulwark_hits -= 1
 	var col: Color = SwingBuild.FITTINGS["bulwark"]["color"]
 	var away := (from - global_position).normalized() if from.distance_to(global_position) > 0.5 else Vector2.RIGHT
-	_strip("bulwark_block", global_position + away * 20.0 + Vector2(0, -8), away.angle())
+	var met := _strip("bulwark_block", global_position + away * 20.0 + Vector2(0, -8), away.angle())
+	if met != null:
+		met.modulate.a = SwingBuild.BULWARK_LOOK
 	shake = maxf(shake, 5.0)
 	Sfx.play(self, "anvil", -10.0, 1.6)
 	if bulwark_hits <= 0:
@@ -2156,9 +2177,7 @@ func _bulwark_burst(col: Color) -> void:
 	ring.life = 0.35
 	_fx_root().add_child(ring)
 	ring.global_position = global_position
-	var gone := _strip("bulwark_end", global_position, 0.0, 1.5)
-	if gone != null:
-		gone.follow = self
+	_strip_round("bulwark_end", 1.5, SwingBuild.BULWARK_LOOK)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
 			continue
@@ -4151,6 +4170,44 @@ func _strip(name: String, where: Vector2, angle := 0.0, size := 1.0) -> Node2D:
 	if ghost_fx:
 		n.material = _ghost_glow()
 	n.global_position = where
+	return n
+
+
+## A strip that goes round you (version 77: the Spectral Bulwark's): its front half on the effects layer, following
+## you, and its half behind you (`name`_back, if there is one) under your body. `look`: how strong it is drawn (its
+## see-through times this). Returns [front, back or null], or [] if there is no picture.
+func _strip_round(name: String, size := 1.0, look := 1.0) -> Array:
+	var front := _strip(name, global_position, 0.0, size)
+	if front == null:
+		return []
+	front.follow = self
+	front.modulate.a = look
+	var back := _strip_behind(name + "_back", size)
+	if back != null:
+		back.modulate.a = look
+	return [front, back]
+
+
+## A strip drawn under your body, where you are (the half of something round you that is behind you). It is yours,
+## so it goes where you go, and like the effects layer it is never dimmed by the dark.
+func _strip_behind(name: String, size := 1.0) -> Node2D:
+	var info := BowArt.fx(name)
+	var tex := BowArt.fx_texture(name)
+	if tex == null or info.is_empty():
+		return null
+	var n := SpriteOnce.new()
+	n.texture = tex
+	n.frames = int(info.get("frames", 1))
+	n.fps = float(info.get("fps", 12))
+	var o: Array = info.get("origin", [0, 0])
+	n.origin = Vector2(o[0], o[1])
+	n.size = size
+	n.additive = not Art.blends_normal(str(info.get("folder", "swing/fx")), name)
+	n.show_behind_parent = true
+	add_child(n)
+	n.z_index = 0
+	n.material = _ghost_glow() if ghost_fx else (n.material if n.additive else Art.unshaded())
+	n.position = Vector2.ZERO
 	return n
 
 

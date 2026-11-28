@@ -32,7 +32,7 @@ The README is the long, plain-words story for Darren; this file is only for find
 | `scripts/boot.gd` | The game's front door: title screen, then the mode picked. Only it reads the lab file. |
 | `scripts/game_base.gd` | What the test arena and the tutorial cave share: players, camera, world. |
 | `scripts/main.gd` | The test arena (dummy, endless enemies, forge, lab, spawner). |
-| `scripts/player.gd` | The player (about 5,300 lines): moves, dodge, aiming, the combo, every rune's effect, `MOVES` (each attack step). |
+| `scripts/player.gd` | The player (about 5,300 lines): moves, dodge, aiming, the combo, every rune's effect, `MOVES` (each attack step). Effect strips: `_strip` (effects layer); something going round you has a half behind the body, `_strip_round` / `_strip_behind` (`<name>_back`, a child drawn under the body: the Spectral Bulwark, version 77). |
 | `scripts/player_input.gd`, `input_setup.gd` | One player's controls per tick; every input action registered in code. |
 | `scripts/weapon/swing_build.gd` | Weapon data and rules: metals, blade/bow/hammer/staff shapes, parts, runes and threads (`FITTINGS`), `*_info()`, a rune's forge sentence. |
 | `scripts/weapon/*_art.gd` | Drawing swords and bows from `art/swing/`. |
