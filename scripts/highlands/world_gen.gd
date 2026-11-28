@@ -13,9 +13,13 @@ extends RefCounted
 ##     thick with two to four gaps through them, and tin and copper in the hills.
 ##   - Rings round the cave (the Game Bible's "Highlands size", decided by Darren
 ##     on 22 November after he played the land and found it "quite small": about
-##     350 tiles from the cave to the edge): the base hills to about 24 tiles, the
-##     inner ring to about 125, the middle ring to about 240, the outer ring to
-##     about 350. All of them are laid out since version 49.
+##     350 tiles from the cave to the edge). Since version 72 a little smaller
+##     again (Darren, 28 November: "i want the map a little smaller, theres alot of
+##     empy space between areas of the same tunnels"): everything about 15% nearer
+##     the cave, and the open places a little closer together, so there is less
+##     bare rock and long way between them. The base hills to about 24 tiles, the
+##     inner ring to about 106, the middle ring to about 204, the outer ring to
+##     about 298.
 ##   - A belt of rock about ten tiles thick stands between one ring and the next,
 ##     with a handful of passes through it, each with a footpath. (Anybody can dig
 ##     through it anywhere.)
@@ -35,7 +39,12 @@ extends RefCounted
 ##     dig (its rooms are cut into it by crown_plan.gd each time a world is
 ##     opened), with the ground in front of its gate on its south side.
 ##   - Every open place can be walked to from the cave without digging, except a
-##     few that are sealed on purpose for the pickaxe to find.
+##     few that are sealed on purpose for the pickaxe to find. Since version 72
+##     those are VEILED: solid rock to look at, on the screen and on the maps,
+##     until somebody digs into them (Darren, 28 November: "the chest area would
+##     be covered in FOW and then when u mine the entrance the FOW lifts"). Some
+##     are hidden rooms, each with a chest and an old dug tunnel that stops dead
+##     at its wall: the fake wall. See _veil.
 ##   - Things are spread thin (Darren: "don't clutter it").
 ##
 ## The numbers are first guesses to tune in play, not decisions.
@@ -48,19 +57,19 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 ## land (tiles, or the things that stand on it): worlds saved before are then laid out again, without what was dug in
 ## them, in place of old holes cut into a land they do not fit. tests/saving.gd keeps a fingerprint of one land and
 ## fails if the land changes while this number does not.
-const GEN := 4
-const NEWS := "The land has its new look: turf where the ground is damp, Scots pine, rowan and juniper groves, a trodden Scrapyard yard."   # what this making of the land brought (the card of a world laid out again says it)
+const GEN := 5
+const NEWS := "The land is a little smaller, with the places closer together, and some chests lie in hidden rooms behind a fake wall at the end of an old tunnel."   # what this making of the land brought (the card of a world laid out again says it)
 
 const MID := LandMap.MID
-const RINGS := [24.0, 125.0, 240.0, 350.0]   # where the base hills, the inner, the middle and the outer ring end (tiles from the cave)
-const REACH := 366             # the land is laid out within this many tiles of the cave each way: the outer ring's 350, and a rim
+const RINGS := [24.0, 106.0, 204.0, 298.0]   # where the base hills, the inner, the middle and the outer ring end (tiles from the cave; version 72: 125, 240 and 350 before)
+const REACH := 326             # the land is laid out within this many tiles of the cave each way: the outer ring's 298, and a rim (deep enough for the Scrapyard's block when the compass turns it north or south)
 const BELT := 5.0              # no open place's edge comes nearer than this to the line between two rings: a belt of rock about ten tiles thick
 const PASSES := [0, 5, 6]      # how many passes lead through the belt from the inner ring to the middle, and from the middle to the outer
 const SCRAPYARD := Vector2i(52, 98)   # the block of rock Rattlecrown's Scrapyard is cut into, in tiles: wide and deep (its rooms stand one above the other: crown_plan.gd)
-const SCRAPYARD_FROM := 246.0  # no part of that block is nearer the cave than this
+const SCRAPYARD_FROM := 205.0  # no part of that block is nearer the cave than this
 const FORECOURT := 6           # the middle of the ground in front of the Scrapyard gate lies this many tiles below the block
-const FAULT_AT := 290.0        # the Fault's two ends are this far from the cave ...
-const FAULT_SPAN := 0.2        # ... and this far to either side of south-east (radians): a crack about 115 tiles long
+const FAULT_AT := 247.0        # the Fault's two ends are this far from the cave ...
+const FAULT_SPAN := 0.2        # ... and this far to either side of south-east (radians): a crack about 100 tiles long
 const TELL := 34.0             # a named place shows in the open places this near it (bones near the Den, goblin litter near the Scrapyard)
 const CELL := 40               # the open places are sorted into squares this many tiles a side, so that a new one is only measured against those near it
 
@@ -77,27 +86,27 @@ const CELL := 40               # the open places are sorted into squares this ma
 ## buried in the rock.
 const RING := [
 	{},
-	{"spacing": 18.0, "trials": 12000, "full": 12000, "nook": 0.26, "big": 6, "glen": 0.12, "glen_len": [8.0, 10.0], "size": [4.6, 7.0], "seal": 0.10, "tunnel": 0.15,
+	{"spacing": 16.0, "trials": 12000, "full": 12000, "nook": 0.26, "big": 6, "glen": 0.12, "glen_len": [8.0, 10.0], "size": [4.6, 7.0], "seal": 0.10, "tunnel": 0.15,
 		"outcrop": 0.30, "tarn": 0.18, "heath": 0.40, "scrub": 0.34, "scree": [0.60, 0.68],
 		"pine": 0.34, "boulder": [0.42, 1, 2], "bush": 0.28, "bracken": 0.55,
 		"rare": [[0.07, "stone_%d", 2], [0.15, "cairn_%d", 2], [0.21, "stump", 0], [0.26, "bones", 0]],
 		"cow": 0.12, "hare": 0.24, "crow": 0.40,
 		"vein": 0.45, "tin": 0.55, "vein_size": [4, 4], "deep": 28, "deep_tin": 0.5},
-	{"spacing": 19.0, "trials": 40000, "full": 1500, "nook": 0.22, "big": 9, "glen": 0.26, "glen_len": [9.0, 14.0], "size": [4.6, 7.0], "seal": 0.10, "tunnel": 0.15,
+	{"spacing": 16.5, "trials": 40000, "full": 1500, "nook": 0.22, "big": 9, "glen": 0.26, "glen_len": [9.0, 14.0], "size": [4.6, 7.0], "seal": 0.10, "tunnel": 0.15,
 		"outcrop": 0.55, "tarn": 0.08, "heath": 0.24, "scrub": 0.46, "scree": [0.47, 0.56],
 		"pine": 0.20, "boulder": [0.78, 2, 4], "bush": 0.18, "bracken": 0.40,
 		"rare": [[0.08, "stone_%d", 2], [0.20, "cairn_%d", 2], [0.24, "stump", 0], [0.34, "bones", 0], [0.40, "rubble", 0]],
 		"cow": 0.0, "hare": 0.10, "crow": 0.28,
 		"vein": 0.50, "tin": 0.40, "vein_size": [4, 5], "deep": 80, "deep_tin": 0.4},
-	{"spacing": 20.0, "trials": 50000, "full": 600, "nook": 0.38, "big": 6, "glen": 0.10, "glen_len": [8.0, 11.0], "size": [4.2, 6.2], "seal": 0.20, "tunnel": 0.22,
+	{"spacing": 17.5, "trials": 50000, "full": 600, "nook": 0.38, "big": 6, "glen": 0.10, "glen_len": [8.0, 11.0], "size": [4.2, 6.2], "seal": 0.20, "tunnel": 0.22,
 		"outcrop": 0.30, "tarn": 0.10, "heath": 0.14, "scrub": 0.30, "scree": [0.54, 0.62],
 		"pine": 0.10, "boulder": [0.50, 1, 3], "bush": 0.10, "bracken": 0.28,
 		"rare": [[0.05, "stone_%d", 2], [0.10, "cairn_%d", 2], [0.28, "bones", 0], [0.40, "rubble", 0], [0.47, "barrel", 0]],
 		"cow": 0.0, "hare": 0.04, "crow": 0.32,
 		"vein": 0.60, "tin": 0.25, "vein_size": [5, 5], "deep": 130, "deep_tin": 0.25},
 ]
-const RING_INNER := 116.0      # how far out the middles of the inner ring's open places go (it wobbles a little); their edges stop at about RINGS[1]
-const SPACING := 18.0          # tiles between the middles of two open places
+const RING_INNER := 98.0       # how far out the middles of the inner ring's open places go (it wobbles a little); their edges stop at about RINGS[1]
+const SPACING := 16.0          # tiles between the middles of two open places (18 before version 72)
 const HILL_KEEP := 9.0         # nothing but the gaps comes this close to the clearing's edge
 const BIG_MOST := 6            # never more big open places than this (Darren: "not big open areas")
 const DEEP_ORE := 28           # clusters of ore buried in the rock, away from every open place
@@ -137,6 +146,7 @@ var ore := RandomNumberGenerator.new()    # the ore's own dice (see _ore)
 var far := RandomNumberGenerator.new()    # the middle and outer rings' own dice: nothing done out there moves the inner ring's
 var far_ore := RandomNumberGenerator.new()
 var grove := RandomNumberGenerator.new()  # the pine groves' own dice (see _groves)
+var hide := RandomNumberGenerator.new()   # the hidden rooms' own dice (see _veil)
 var inner_n := 0               # the open places before this number are the base's and the inner ring's
 var rings := true              # are the middle and outer rings made? (Always, but for one of the tools.)
 var yard := Rect2i()           # the Scrapyard's block of rock (tiles)
@@ -298,6 +308,7 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	far.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 5000 + attempt)
 	far_ore.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 6000 + attempt)
 	grove.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 7000 + attempt)
+	hide.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 8000 + attempt)
 	ns = rng.randi() & 0xffff
 	m.turn = rng.randf() * TAU
 	rings = not OS.has_environment("HL_INNER_ONLY")      # (for checking that the rings beyond did not move the inner one: tools/land_mark.gd)
@@ -339,12 +350,14 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	_ore()
 	t.append(Time.get_ticks_usec())
 	_dress()
+	_rooms()
 	_groves()
 	t.append(Time.get_ticks_usec())
 	_cover_plants()
 	t.append(Time.get_ticks_usec())
 	# (No second check: a lump of rock or a tarn only ever stands with open ground all round it, so neither can
 	# shut a way that was open when the land was checked.)
+	_veil()
 	t.append(Time.get_ticks_usec())
 	m.index()
 	t.append(Time.get_ticks_usec())
@@ -352,7 +365,7 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 		var out := []
 		for i in range(1, t.size()):
 			out.append((t[i] - t[i - 1]) / 1000)
-		print("  scatter, carve, links, tidy, check, outcrops+water, tone, ore, dress, plants, check, index (ms): ", out)
+		print("  scatter, carve, links, tidy, check, outcrops+water, tone, ore, dress, plants, veils, index (ms): ", out)
 	return m
 
 
@@ -558,13 +571,13 @@ func _sites() -> void:
 	var centre := Vector2(MID + 0.5, MID + 0.5)
 	# The Old Quarry is "west" in the plan, in the middle of the inner ring. The seed turns the compass.
 	var qa := m.turn + PI + rng.randf_range(-0.3, 0.3)
-	var q := centre + Vector2(cos(qa), sin(qa)) * rng.randf_range(72.0, 100.0)
+	var q := centre + Vector2(cos(qa), sin(qa)) * rng.randf_range(61.0, 85.0)
 	# The Keeper's Watchpost is towards the ring's edge, and never near the Quarry (named places keep at least 40 tiles apart).
 	var w := q
 	for t in 60:
 		var wa := rng.randf() * TAU
-		w = centre + Vector2(cos(wa), sin(wa)) * rng.randf_range(90.0, 108.0)
-		if w.distance_to(q) >= 60.0 and w.distance_to(m.base_at) >= 56.0:
+		w = centre + Vector2(cos(wa), sin(wa)) * rng.randf_range(77.0, 92.0)
+		if w.distance_to(q) >= 51.0 and w.distance_to(m.base_at) >= 48.0:
 			break
 	for pair in [["quarry", q], ["watchpost", w]]:
 		var p := {"at": pair[1], "rx": rng.randf_range(6.4, 7.4), "ry": rng.randf_range(4.4, 5.2), "sealed": false, "gate": false, "site": pair[0], "glen": false, "lobes": []}
@@ -2076,25 +2089,25 @@ func _far_sites() -> void:
 		_register(p["at"], float(p.get("reach", p["rx"])), 5.0 if str(p["site"]) != "" else 0.0)
 	# Rattlecrown's Scrapyard, far to the east: a block of rock that nothing here opens, with the ground in front of
 	# its gate below it (the gate is in its south wall, and its rooms stand one above the other behind it). It goes
-	# as near to 300 tiles out as the block allows: the whole block must be in the outer ring and on the map.
+	# as near to 255 tiles out as the block allows (300 before version 72): the whole block must be in the outer ring and on the map.
 	var sa := m.turn + far.randf_range(-0.10, 0.10)
 	var u := Vector2(cos(sa), sin(sa))
 	var out := -1.0
 	var most := MID + REACH - 4
 	var least := MID - (REACH - 4)
 	for step in 70:
-		var rf := 236.0 + float(step) * 2.0
+		var rf := 200.0 + float(step) * 2.0
 		var f := centre + u * rf
 		var block := Rect2i(floori(f.x) - SCRAPYARD.x / 2, floori(f.y) - FORECOURT - SCRAPYARD.y, SCRAPYARD.x, SCRAPYARD.y)
 		if block.position.x < least or block.end.x > most or block.position.y < least or floori(f.y) + 9 > most:
 			continue
 		var wall := Vector2(clampf(centre.x, block.position.x, block.end.x), clampf(centre.y, block.position.y, block.end.y))
-		if wall.distance_to(centre) < SCRAPYARD_FROM:
+		if wall.distance_to(centre) < SCRAPYARD_FROM or Vector2(block.get_center()).distance_to(centre) > RINGS[3] - 2.0:
 			continue
-		if out < 0.0 or absf(rf - 300.0) < absf(out - 300.0):
+		if out < 0.0 or absf(rf - 255.0) < absf(out - 255.0):
 			out = rf
 	if out < 0.0:
-		out = 300.0             # (there is always room; this is for form)
+		out = 255.0             # (there is always room; this is for form)
 	var front := centre + u * out
 	var fx := floori(front.x)
 	var fy := floori(front.y)
@@ -2134,7 +2147,7 @@ func _far_sites() -> void:
 		var at := centre
 		for t in 40:
 			var a := m.turn + float(row[1]) + far.randf_range(-0.22, 0.22)
-			var r := far.randf_range(165.0, 200.0)
+			var r := far.randf_range(140.0, 170.0)
 			at = centre + Vector2(cos(a), sin(a)) * r
 			if r - reach >= _line(1, a) + BELT and r + reach <= _line(2, a) - BELT and not _crowded(at, reach, 40.0) and not _near_keep(at, reach):
 				break
@@ -2466,3 +2479,361 @@ func _far_site_ground() -> void:
 		if K[i] == GRASS:
 			K[i] = YARD
 			laid[i] = true
+
+
+# --- Hidden rooms (version 72) ---------------------------------------------------------
+
+## Of the places sealed in each ring, the share that are hidden rooms (a chest, and a tunnel to the wall). Claude's
+## first guesses.
+const HIDDEN := [0.0, 0.5, 0.35, 0.3]
+const HIDDEN_WAY := 26         # a hidden room's tunnel is never longer than this (tiles): a room with no open ground that near is only veiled
+const VEIL_MOST := 4000        # (a sealed place is never bigger than this many tiles; if it seems to be, something is wrong: it is left alone)
+
+## Darren, 28 November 2026: "want chests harder to find with better chest being more hidden behind a fake wall or
+## something. the chest area would be covered in FOW and then when u mine the entrance the FOW lifts."
+##
+## Every place sealed in the rock (but the Fault's cavern, which has its own falls of rock) is veiled: its open ground
+## becomes rock in the land as it is made, and what stands in it is taken off the land and kept in the veil
+## (LandMap.veils). The first of its tiles that anybody digs lifts the veil and the place is there, all of it at once.
+## Some of them, a share in each ring (HIDDEN), are hidden rooms: from the nearest open ground that can be walked to,
+## an old dug tunnel two tiles wide runs through the rock and stops dead at the room's edge. The rock it stops at is
+## the room's own ground under the veil: the fake wall. Each hidden room has a chest (loot_plan.gd), on a tile with
+## open ground all round it, as near its middle as there is one (`chest`). The other sealed places are veiled with no
+## tunnel and no chest: the ore on their edges is what the pickaxe finds there.
+##
+## It comes in two steps, with dice of its own, so nothing else on the land moves: the rooms are found and the
+## tunnels cut before the pine groves are stood (_rooms: a grove keeps clear of dug floor, and the groves change
+## nothing else), and the veils go on when everything else is laid out (_veil).
+var feet := PackedByteArray()  # (while the hidden rooms are made) 1 on every tile something tall stands on
+const TALL_THING := 30         # a thing at least this tall (art pixels) hangs over the tiles above its foot
+var rooms: Array = []          # [veil, the place's number, a hidden room?, the veil's number]
+var room_of := {}              # tile index -> the number of the room it is in, while they are still open ground
+
+func _rooms() -> void:
+	var seen := m.reach(Vector2i(floori(m.spawn.x), floori(m.spawn.y)))
+	feet.resize(S * S)
+	Painter.load_kit()
+	for t in m.things:
+		var r: Array = Painter.thing_info(str(t["n"])).get("rect", [0, 0, 0, 0])
+		if int(r[3]) >= TALL_THING:
+			feet[_foot_tile(t)] = 1
+	for idx in m.pockets.size():
+		var p: Dictionary = m.pockets[idx]
+		var roll := hide.randf()   # every place rolls, so that one place changing does not move the rest
+		if not bool(p["sealed"]) or p.has("cavern") or str(p["site"]) != "":
+			continue
+		var start := _veil_start(p, seen, room_of)
+		if start < 0:
+			continue
+		if room_of.has(start):
+			# Two sealed places that run together: one veil.
+			var v: int = room_of[start]
+			(m.veils[v]["pockets"] as Array).append(idx)
+			p["veil"] = v
+			continue
+		var tiles := _room_tiles(start, seen)
+		if tiles.is_empty():
+			continue
+		var v := m.veils.size()
+		var veil := {"pocket": idx, "pockets": [idx], "tiles": tiles, "kinds": PackedByteArray(), "things": [], "plants": [], "decals": [], "lamps": [],
+			"animals": [], "hidden": false, "wall": Vector2i(-1, -1)}
+		for i in tiles:
+			room_of[i] = v
+		m.veils.append(veil)
+		p["veil"] = v
+		rooms.append([veil, idx, roll < float(HIDDEN[clampi(int(p.get("ring", 1)), 0, HIDDEN.size() - 1)]), v])
+	# The tunnels, before any room is turned to rock: a tunnel only goes through rock, and never beside another room.
+	var cut := {}
+	for r in rooms:
+		if bool(r[2]):
+			_tunnel_to(r[0], int(r[3]), room_of, seen, cut)
+	_mend_thin(cut, room_of, seen)
+	if not cut.is_empty():
+		for list in [m.things, m.plants, m.decals, m.animals]:
+			var keep: Array = []
+			for it in list:
+				if not cut.has(_foot_tile(it)):
+					keep.append(it)
+			list.assign(keep)
+
+
+func _veil() -> void:
+	# What stands in the rooms is kept in their veils.
+	for pair in [[m.things, "things"], [m.plants, "plants"], [m.decals, "decals"], [m.lamps, "lamps"], [m.animals, "animals"]]:
+		var keep: Array = []
+		for it in pair[0]:
+			var at := _foot_tile(it)
+			if room_of.has(at):
+				(m.veils[room_of[at]][pair[1]] as Array).append(it)
+			else:
+				keep.append(it)
+		(pair[0] as Array).assign(keep)
+	for r in rooms:
+		var veil: Dictionary = r[0]
+		var p: Dictionary = m.pockets[int(r[1])]
+		if bool(veil["hidden"]):
+			var spot := _chest_spot(veil, p)
+			if spot.x < 0:
+				veil["hidden"] = false       # (its tunnel still stops at its wall)
+			else:
+				p["hidden"] = true
+				p["wall"] = veil["wall"]
+				p["chest"] = spot
+		# The veil: the room is rock until it is dug into.
+		var was := PackedByteArray()
+		var v: int = r[3]
+		for i in (veil["tiles"] as PackedInt32Array):
+			was.append(K[i])
+			K[i] = ROCK
+			m.veil_of[i] = v
+		veil["kinds"] = was
+
+
+## The tile index a thing (or plant, decal, lamp) stands on.
+static func _foot_tile(it: Dictionary) -> int:
+	return (int(it["y"]) / 16) * S + int(it["x"]) / 16
+
+
+## A tile of a sealed place's own ground to start from: its middle, or the nearest open ground to it that nobody can
+## walk to (its middle can be a lump of rock or a tarn). A tile already in a room is that room's. -1 if there is none.
+func _veil_start(p: Dictionary, seen: PackedByteArray, room_of: Dictionary) -> int:
+	var c := Vector2i(floori(p["at"].x), floori(p["at"].y))
+	for r in range(0, 5):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var x := c.x + dx
+				var y := c.y + dy
+				if x < lock_lo or x > lock_hi or y < lock_lo or y > lock_hi:
+					continue
+				var i := y * S + x
+				if room_of.has(i):
+					return i
+				var k := K[i]
+				if k != ROCK and k != TIN and k != COPPER and not m.reached(seen, x, y):
+					return i
+	return -1
+
+
+## All the open ground that hangs together with tile `start` (corners too), none of which anybody can walk to; empty
+## if some of it can be walked to after all, or it is far too big.
+func _room_tiles(start: int, seen: PackedByteArray) -> PackedInt32Array:
+	var out := PackedInt32Array([start])
+	var got := {start: true}
+	var at := 0
+	while at < out.size():
+		var i := out[at]
+		at += 1
+		var x := i % S
+		var y := i / S
+		if m.reached(seen, x, y):
+			return PackedInt32Array()
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n := (y + dy) * S + x + dx
+				if got.has(n) or x + dx < lock_lo or x + dx > lock_hi or y + dy < lock_lo or y + dy > lock_hi:
+					continue
+				var k := K[n]
+				if k == ROCK or k == TIN or k == COPPER:
+					continue
+				got[n] = true
+				out.append(n)
+				if out.size() > VEIL_MOST:
+					return PackedInt32Array()
+	out.sort()
+	return out
+
+
+## Can a hidden room's tunnel be cut through tile (x, y)? Plain rock (never ore), not locked, clear of the Scrapyard's
+## block and the Fault's crack, not already cut, and not beside open ground that is in a room or that nobody can walk
+## to (so no tunnel ever opens a place sealed in the rock), but for the room's own.
+func _tunnel_can(x: int, y: int, own: int, room_of: Dictionary, seen: PackedByteArray, cut: Dictionary) -> bool:
+	if _locked(x, y) or K[y * S + x] != ROCK:
+		return false
+	if x >= yl_x0 - 3 and x < yl_x1 + 3 and y >= yl_y0 - 3 and y < yl_y1 + 3:
+		return false
+	if fault.size() == 2:
+		var c := Vector2(x + 0.5, y + 0.5)
+		if Geometry2D.get_closest_point_to_segment(c, fault[0], fault[1]).distance_to(c) < 6.0:
+			return false
+	# Nothing tall stands just below it (a pine's crown would hang over the tunnel).
+	for j in range(-1, 4):
+		for i in range(-1, 2):
+			if feet[(y + j) * S + x + i] == 1:
+				return false
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var n: int = (y + d.y) * S + x + d.x
+		if room_of.has(n):
+			if int(room_of[n]) != own:
+				return false
+			continue
+		if cut.has(n):
+			continue               # (a tunnel already cut: it leads to open ground)
+		var k := K[n]
+		if k != ROCK and k != TIN and k != COPPER and not m.reached(seen, x + d.x, y + d.y):
+			return false
+	return true
+
+
+## Rock one tile thick that the tunnels left (where one bends, or beside a lump of ore), with walkable ground on both
+## sides: it is cut too, so that rock is always in lumps you can dig into. And scree a tunnel left out in the open
+## is trodden floor.
+func _mend_thin(cut: Dictionary, room_of: Dictionary, seen: PackedByteArray) -> void:
+	for pass_n in 4:
+		var more: Array = []
+		for i: int in cut:
+			var x := i % S
+			var y := i / S
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var rx: int = x + d.x
+				var ry: int = y + d.y
+				var r := ry * S + rx
+				var kr := K[r]
+				if (kr != ROCK and kr != TIN and kr != COPPER) or room_of.has(r) or _locked(rx, ry):
+					continue           # (ore too: an old tunnel took what lay in its way)
+				for e in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var a: int = (ry - e.y) * S + rx - e.x
+					var b: int = (ry + e.y) * S + rx + e.x
+					if _walk_after(a, room_of, seen, cut) and _walk_after(b, room_of, seen, cut):
+						more.append(r)
+		if more.is_empty():
+			break
+		for r: int in more:
+			K[r] = FLOOR
+			cut[r] = true
+	# Scree lies at the foot of rock: where a tunnel took all the rock near some, it is trodden floor at its mouth.
+	var loose: Array = []
+	for i: int in cut:
+		for j in range(-2, 3):
+			for k in range(-2, 3):
+				var n := i + j * S + k
+				if K[n] != SCREE:
+					continue
+				var by_rock := false
+				for jj in range(-2, 3):
+					for kk in range(-2, 3):
+						var q := n + jj * S + kk
+						if K[q] == ROCK or K[q] == TIN or K[q] == COPPER or room_of.has(q):
+							by_rock = true
+				if not by_rock:
+					loose.append(n)
+	for n: int in loose:
+		K[n] = FLOOR
+
+
+## Will tile i be open ground somebody can walk to once the tunnels are cut and the rooms veiled?
+func _walk_after(i: int, room_of: Dictionary, seen: PackedByteArray, cut: Dictionary) -> bool:
+	if cut.has(i):
+		return true
+	if room_of.has(i):
+		return false
+	var k := K[i]
+	return k != ROCK and k != TIN and k != COPPER and m.reached(seen, i % S, i / S)
+
+
+## Cuts a hidden room's tunnel: the shortest way through plain rock from the room's edge to open ground that can be
+## walked to, two tiles wide, ending at the room's edge. If there is no such way within HIDDEN_WAY tiles the room is
+## only veiled.
+func _tunnel_to(veil: Dictionary, own: int, room_of: Dictionary, seen: PackedByteArray, cut: Dictionary) -> void:
+	var from := {}                 # tile -> the tile it was come to from (-1 for the room's own edge)
+	var front := PackedInt32Array()
+	for i in (veil["tiles"] as PackedInt32Array):
+		var x := i % S
+		var y := i / S
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: int = (y + d.y) * S + x + d.x
+			if not from.has(n) and _tunnel_can(x + d.x, y + d.y, own, room_of, seen, cut):
+				from[n] = i
+				front.append(n)
+	var end := -1
+	var goal := -1
+	for step in HIDDEN_WAY:
+		var next := PackedInt32Array()
+		for i in front:
+			var x := i % S
+			var y := i / S
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: int = (y + d.y) * S + x + d.x
+				if from.has(n) or room_of.has(n):
+					continue
+				var k := K[n]
+				if (k != ROCK and k != TIN and k != COPPER and k != WATER and m.reached(seen, x + d.x, y + d.y)) or cut.has(n):
+					end = i
+					goal = n
+					break
+				if _tunnel_can(x + d.x, y + d.y, own, room_of, seen, cut):
+					from[n] = i
+					next.append(n)
+			if end >= 0:
+				break
+		if end >= 0 or next.is_empty():
+			break
+		front = next
+	if end < 0:
+		return
+	# The way back from the open ground to the room's edge.
+	var way: Array = []
+	var at := end
+	while not room_of.has(at):
+		way.append(at)
+		at = int(from[at])
+	veil["wall"] = Vector2i(at % S, at / S)
+	veil["hidden"] = true
+	for n in way.size():
+		var i: int = way[n]
+		var x := i % S
+		var y := i / S
+		K[i] = FLOOR
+		cut[i] = true
+		# The second tile of its width: to the right of the way as it goes from the room (or below it).
+		var to: int = way[n - 1] if n > 0 else goal
+		var go := Vector2i(signi(to % S - x), signi(to / S - y))
+		if go == Vector2i.ZERO:
+			go = Vector2i(1, 0)
+		var side := Vector2i(-go.y, go.x)
+		var sx := x + side.x
+		var sy := y + side.y
+		if not cut.has(sy * S + sx) and _tunnel_can(sx, sy, own, room_of, seen, cut):
+			K[sy * S + sx] = FLOOR
+			cut[sy * S + sx] = true
+
+
+## Where a hidden room's chest stands: a tile of its ground with open ground all round it (or as much as there is),
+## nothing standing within two tiles of it and no bush on it (if the room has such a tile; never anything within one),
+## as near the room's middle as can be. (-1, -1) if there is none: then it is not a hidden room after all.
+func _chest_spot(veil: Dictionary, p: Dictionary) -> Vector2i:
+	var mine := {}
+	for i in (veil["tiles"] as PackedInt32Array):
+		mine[i] = true
+	var near := {}                 # tiles with something standing within two tiles of them (a bush: on them)
+	var taken := {}                # and within one: never
+	for it in veil["things"]:
+		var t := _foot_tile(it)
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				near[t + dy * S + dx] = true
+				if absi(dx) <= 1 and absi(dy) <= 1:
+					taken[t + dy * S + dx] = true
+	for it in veil["plants"]:
+		near[_foot_tile(it)] = true
+	var c: Vector2 = p["at"]
+	var best := Vector2i(-1, -1)
+	var best_score := -INF
+	for i in (veil["tiles"] as PackedInt32Array):
+		var k := K[i]
+		if k == WATER or taken.has(i):
+			continue
+		var x := i % S
+		var y := i / S
+		var open := 0
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n := (y + dy) * S + x + dx
+				if mine.has(n) and K[n] != WATER and K[n] != ROCK and K[n] != TIN and K[n] != COPPER:
+					open += 1
+		var score := float(mini(open, 9)) * 100.0 - Vector2(x + 0.5, y + 0.5).distance_to(c) - (1000.0 if near.has(i) else 0.0)
+		if score > best_score:
+			best_score = score
+			best = Vector2i(x, y)
+	return best

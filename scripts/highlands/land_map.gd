@@ -66,9 +66,24 @@ var veins: Array:
 
 ## What has changed since the map was made, for the world save: tiles that were dug or mined (tile index -> what it
 ## is now), things that were taken away (thing_key -> true) and things that were put there (a felled pine's stump).
+## (And which hidden rooms were found: `opened`, below.)
 var dug := {}
 var gone := {}
 var added: Array = []
+
+## Rooms hidden in the rock (version 72; Darren, 28 November: "want chests harder to find with better chest being
+## more hidden behind a fake wall or something. the chest area would be covered in FOW and then when u mine the
+## entrance the FOW lifts"). Every place sealed in the rock (but the Fault's cavern) is VEILED when the land is made:
+## its open ground is rock in `kinds`, so it is painted, lit, walked into, found by the enemies and drawn on the maps
+## as rock, and nothing that stands in it is on the land. The first of its tiles that is dug lifts the veil
+## (unveil()): the place is back as it was made, all at once. One entry for each: {pocket: the first place's number,
+## pockets: every place in it, tiles: PackedInt32Array (tile indexes), kinds: PackedByteArray (what each of them
+## really is), things, plants, decals, lamps, animals (what stood in it), hidden: true for a hidden room (a chest,
+## and an old dug tunnel that stops at its wall: world_gen.gd _veil), wall: the tile of that wall (Vector2i(-1, -1)
+## if it has none)}. Made by world_gen.gd; `opened` (which have been lifted) is saved with the world.
+var veils: Array = []
+var veil_of := {}                # tile index -> the number of the veil over it (only while it is veiled)
+var opened: Array = []           # the veils lifted since the land was made, in the order they were lifted
 
 ## Rock that is locked for good by something cut into the land after it was made (the Throne Room's walls,
 ## version 48): tiles inside any of these can never be dug. Rect2i, in tiles. Never saved: it is set again on
@@ -142,6 +157,51 @@ func fixed(x: int, y: int) -> bool:
 		if (k as Rect2i).has_point(Vector2i(x, y)):
 			return true
 	return x < region.position.x + 3 or y < region.position.y + 3 or x >= region.end.x - 3 or y >= region.end.y - 3
+
+
+## The number of the veil over tile (x, y), or -1 if it is not veiled.
+func veil_at(x: int, y: int) -> int:
+	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
+		return -1
+	return int(veil_of.get(y * SIZE + x, -1))
+
+
+## Lifts veil v: its tiles are what they really are again (a tile of it that was dug is too: its wall was only ever
+## a veil), and what stood in it stands on the land again. False if there is no such veil or it was lifted already.
+func unveil(v: int) -> bool:
+	if v < 0 or v >= veils.size() or opened.has(v):
+		return false
+	var veil: Dictionary = veils[v]
+	var tiles: PackedInt32Array = veil["tiles"]
+	var was: PackedByteArray = veil["kinds"]
+	for n in tiles.size():
+		var i := tiles[n]
+		kinds[i] = was[n]
+		dug.erase(i)
+		veil_of.erase(i)
+	for t in veil["things"]:
+		stamp_thing(t)
+	for d in veil["decals"]:
+		stamp_decal(d)
+	for l in veil["lamps"]:
+		stamp_lamp(l)
+	for pl in veil["plants"]:
+		plants.append(pl)
+		var key := chunk_key(int(pl["x"]) / (CHUNK * TILE_PX), int(pl["y"]) / (CHUNK * TILE_PX))
+		if not _plants_by_chunk.has(key):
+			_plants_by_chunk[key] = []
+		(_plants_by_chunk[key] as Array).append(pl)
+	animals.append_array(veil["animals"])
+	opened.append(v)
+	return true
+
+
+## The chunks a veil's tiles are in (keys), for whoever shows the land.
+func veil_chunks(v: int) -> Array:
+	var out := {}
+	for i in (veils[v]["tiles"] as PackedInt32Array):
+		out[chunk_key((i % SIZE) / CHUNK, (i / SIZE) / CHUNK)] = true
+	return out.keys()
 
 
 ## One number for a thing, from where its foot is (no two things share a foot).
@@ -219,7 +279,9 @@ func changes() -> Dictionary:
 	var put: Array = []
 	for t in added:
 		put.append({"n": str(t["n"]), "x": int(t["x"]), "y": int(t["y"]), "f": bool(t.get("f", false))})
-	return {"dug": tiles, "gone": taken, "added": put}
+	var lifted: Array = opened.duplicate()
+	lifted.sort()
+	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted}
 
 
 ## Does to a newly made map what was done to it when it was saved. Call it once, after the map is made (the seams
@@ -230,6 +292,11 @@ func apply_changes(d) -> int:
 	var odd := 0
 	if not (d is Dictionary):
 		return 0
+	# The hidden rooms that were found first (version 72), so that what was dug beyond their walls fits.
+	if d.get("opened") is Array:
+		for v in d["opened"]:
+			if not ((v is int or v is float) and unveil(int(v))):
+				odd += 1
 	if d.get("dug") is Array:
 		for v in d["dug"]:
 			var i := int(v)

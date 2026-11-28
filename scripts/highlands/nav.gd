@@ -95,6 +95,12 @@ func _cover(t: Dictionary, by: int) -> void:
 	_shut(at, covered.has(key) or blocked.has(key) or not map.walkable(at.x, at.y))
 
 
+## One of the map's things stands on the land from now on (what was in a hidden room, version 72).
+func stood(t: Dictionary) -> void:
+	_cover(t, 1)
+	stamp += 1
+
+
 ## Something that is not one of the map's things stands on this tile from now on (a chest): nobody walks through it.
 func block(tile: Vector2i) -> void:
 	if not region.has_point(tile):

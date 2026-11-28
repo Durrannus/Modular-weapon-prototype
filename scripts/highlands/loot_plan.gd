@@ -17,8 +17,8 @@ extends RefCounted
 ##     (loot.gd counts them: 12 alone, 4 more for each other player).
 ## And Claude's choices, until Darren says otherwise (since version 55):
 ##   - A quarter of the inner ring's places somebody lives in have a chest, at the back of the place (the far side
-##     from the cave), and a few of the empty ones; half its sealed places (the ones only a pickaxe finds) have a
-##     richer one, so digging in is often paid for. The middle and outer rings have far more places, so a smaller
+##     from the cave), and a few of the empty ones (and until version 72 half its sealed places had a richer one: now
+##     the hidden rooms below have the best). The middle and outer rings have far more places, so a smaller
 ##     share of them have one (RING_FEWER). About 65 chests a land in all.
 ##   - Every chest holds about three times what one held before version 55 (coins, Memory, more bars, and an
 ##     accessory more often), so the Memory on the way to Rattlecrown stays about what the level curve was set for.
@@ -38,12 +38,18 @@ extends RefCounted
 ##     until they can be brewed they come from chests and Pip's shop): the first chest always holds one, a richer
 ##     chest two about POTION_RICH of the time, and any other one about POTION of the time. Rolled after everything
 ##     else, so what chests held before is what they hold now.
+##   - HIDDEN ROOMS since version 72 (Darren, 28 November: "want chests harder to find with better chest being more
+##     hidden behind a fake wall or something. the chest area would be covered in FOW and then when u mine the
+##     entrance the FOW lifts"): every hidden room (world_gen.gd _veil) has a chest, and it is the best kind there is:
+##     HIDDEN times the coins and Memory, more ore, always an accessory, and armour more often (ARMOUR_HIDDEN). It
+##     stands where the land put it (`chest`), under the veil until the room is found. The other places sealed in the
+##     rock have no chest now (half of them had a richer one before): only ore. Claude's choices, these numbers too.
 ##   - SCRAP ARMOUR is in some chests since version 71 (Darren chose "First scrap armour set now" on 28 November: a
 ##     helm, a jerkin and boots of goblin scrap, found in chests and sold by Pip): a richer chest holds a piece about
 ##     ARMOUR_RICH of the time and any other about ARMOUR of the time (not the first chest). Which piece is the
 ##     chest's own roll. Rolled after the potions. Whoever has that piece already gets coins in its place (loot.gd).
 ##
-## A chest: {id (its place's number: what the world save keeps), pocket, kind: "first", "plain", "guarded", "sealed"
+## A chest: {id (its place's number: what the world save keeps), pocket, kind: "first", "plain", "guarded", "hidden"
 ## or "site", tile, foot (art pixels), coins, memory, items: [[what, how many]], gift: an accessory or "", blank: true
 ## if it holds a passive blank stone (while the world has not given its cap), armour: a piece of armour or ""}.
 
@@ -56,7 +62,6 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 
 static var GUARDED_SHARE := 0.17   # of the inner ring's places somebody lives in, how many have a chest
 static var EMPTY_SHARE := 0.04     # of the places nobody lives in, beyond the safe hills
-static var SEALED_SHARE := 0.35    # of the sealed places
 static var RING_FEWER := [1.0, 1.0, 0.65, 0.6]   # in the middle and outer ring, those shares times this
 static var COINS_MIN := 24
 static var COINS_MAX := 50
@@ -64,16 +69,18 @@ static var ORE_MIN := 2             # a little ore (Darren, 25 November: "a smal
 static var ORE_MAX := 4
 static var MEMORY := 40
 static var BLANK := 0.04           # how often a chest holds a passive blank stone (Darren: "about 4% per chest")
-static var RICH := 2.5             # a sealed place's chest and a named place's hold this many times the coins and Memory
+static var RICH := 2.5             # a named place's chest holds this many times the coins and Memory ...
+static var HIDDEN := 3.5           # ... and a hidden room's (version 72) this many
 static var FIRST := 0.6            # and the first one, by the cave, this share
 static var RING_SHARE := [1.0, 1.0, 1.25, 1.55]    # in the middle and outer ring, coins and Memory this many times the inner ring's far chests'
 static var RING_COPPER := [0.0, 0.0, 0.75, 0.9]    # and the chance that a plain chest's ore is copper
 static var GIFT := 0.35            # how often a chest holds an accessory ...
-static var RICH_GIFT := 0.6        # ... and a richer one (the first chest always does)
+static var RICH_GIFT := 0.6        # ... and a named place's (the first chest and a hidden room's always do)
 static var POTION := 0.3           # how often a chest holds a healing potion ...
-static var POTION_RICH := 0.7      # ... and a richer one two (the first chest always holds one)
+static var POTION_RICH := 0.7      # ... and a named place's or a hidden room's two (the first chest always holds one)
 static var ARMOUR := 0.1           # how often a chest holds a piece of scrap armour ...
-static var ARMOUR_RICH := 0.35     # ... and a richer one (never the first chest)
+static var ARMOUR_RICH := 0.35     # ... and a named place's (never the first chest) ...
+static var ARMOUR_HIDDEN := 0.35   # ... and a hidden room's
 const FIRST_FROM := 12.0           # tiles from the cave: the first chest is in the nearest place at least this far out
 const TALL := 30                   # a thing at least this tall (art pixels) would hide a chest standing behind it
 
@@ -112,8 +119,8 @@ static func make(map: LandMap, groups: Array) -> Array:
 		elif str(p.get("site", "")) == "scrapyard":
 			continue               # (the Scrapyard's chests are in its own rooms)
 		elif bool(p.get("sealed", false)):
-			if roll < SEALED_SHARE * fewer:
-				kind = "sealed"
+			if bool(p.get("hidden", false)):
+				kind = "hidden"
 		elif i == first:
 			kind = "first"
 		elif d < FoePlan.SAFE:
@@ -125,16 +132,11 @@ static func make(map: LandMap, groups: Array) -> Array:
 			kind = "plain"
 		if kind == "":
 			continue
-		# At the back of the place, as seen coming from the cave. A sealed place's is in its middle.
+		# At the back of the place, as seen coming from the cave. A hidden room's is where the land put it, under its veil.
 		var want := at
-		if kind != "sealed" and d > 0.5:
+		if d > 0.5:
 			want = at + (at - cave) / d * minf(float(p["rx"]), float(p["ry"])) * 0.55
-		var tile := _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
-		if tile.x < 0 and kind == "sealed":
-			# A sealed place can be small and crowded, and nobody has to get through it: less room will do.
-			for need in [6, 4]:
-				if tile.x < 0:
-					tile = _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])), need)
+		var tile: Vector2i = p.get("chest", Vector2i(-1, -1)) if kind == "hidden" else _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
 		if tile.x < 0:
 			continue
 		var c := {"id": i, "pocket": i, "kind": kind, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
@@ -148,7 +150,7 @@ static func make(map: LandMap, groups: Array) -> Array:
 static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WorldGen._mix(seed_value & 0xffffffff, id, 4401)
-	var share := RICH if kind in ["sealed", "site"] else (FIRST if kind == "first" else 1.0)
+	var share := HIDDEN if kind == "hidden" else (RICH if kind == "site" else (FIRST if kind == "first" else 1.0))
 	var out_there := float(RING_SHARE[ring]) if ring >= 2 else 1.0
 	var coins := roundi(float(rng.randi_range(COINS_MIN, COINS_MAX)) * share * (1.3 if far else 1.0) * out_there)
 	var memory := roundi(float(MEMORY) * share * (1.3 if far else 1.0) * out_there)
@@ -156,7 +158,9 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1)
 	var ore := rng.randi_range(ORE_MIN, maxi(ORE_MAX, ORE_MIN))
 	var more := rng.randi_range(ORE_MIN, maxi(ORE_MAX, ORE_MIN))
 	var items: Array = []
-	if kind in ["sealed", "site"]:
+	if kind == "hidden":
+		items = [["tin_ore", ore + 2], ["copper_ore", more + 2]]
+	elif kind == "site":
 		items = [["tin_ore", ore + 1], ["copper_ore", more + 1]]
 	elif kind == "first":
 		items = [["tin_ore", ORE_MIN]]
@@ -165,14 +169,14 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1)
 	# The accessory: rolled last, so that what chests held before version 47 is what they hold now.
 	var roll := rng.randf()
 	var pick := rng.randi_range(0, Accessories.POOL.size() - 1)
-	var chance := 1.0 if kind == "first" else (RICH_GIFT if kind in ["sealed", "site"] else GIFT)
+	var chance := 1.0 if kind in ["first", "hidden"] else (RICH_GIFT if kind == "site" else GIFT)
 	# A passive blank stone: rolled last of all. (Whether the world still gives one is asked when it is opened.)
 	var blank := rng.randf() < BLANK
 	# Healing potions (version 70): rolled after all that, for the same reason.
 	var sip := rng.randf()
 	if kind == "first":
 		items.append(["potion", 1])
-	elif kind in ["sealed", "site"]:
+	elif kind in ["hidden", "site"]:
 		if sip < POTION_RICH:
 			items.append(["potion", 2])
 	elif sip < POTION:
@@ -180,7 +184,7 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1)
 	# Scrap armour (version 71): rolled after the potions.
 	var dress := rng.randf()
 	var piece := str(Armour.ORDER[rng.randi_range(0, Armour.ORDER.size() - 1)])
-	var dressed := dress < (0.0 if kind == "first" else (ARMOUR_RICH if kind in ["sealed", "site"] else ARMOUR))
+	var dressed := dress < (0.0 if kind == "first" else (ARMOUR_HIDDEN if kind == "hidden" else (ARMOUR_RICH if kind == "site" else ARMOUR)))
 	return {"coins": maxi(coins, 1), "memory": maxi(memory, 1), "items": items, "gift": str(Accessories.POOL[pick]) if roll < chance else "", "blank": blank,
 		"armour": piece if dressed else ""}
 

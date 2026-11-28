@@ -360,13 +360,32 @@ func _weapons() -> void:
 
 func _land() -> void:
 	var m := WorldGen.make(77)
-	_check(m.changes() == {"dug": [], "gone": [], "added": []}, "a land nobody has touched has no changes")
+	_check(m.changes() == {"dug": [], "gone": [], "added": [], "opened": []}, "a land nobody has touched has no changes")
 	var rock: Array = _face(m, LandMap.ROCK)
 	var tin: Array = _face(m, LandMap.TIN)
 	var copper: Array = _face(m, LandMap.COPPER)
 	var pine := _pine(m)
 	_check(not rock.is_empty() and not tin.is_empty() and not copper.is_empty() and not pine.is_empty(), "(world 77 has rock, tin, copper and a pine to work on)")
 	var before_seam := m.veins.size()
+	# A hidden room found (version 72): its wall dug, and then a tile of rock beyond its far edge.
+	var room := -1
+	for v in m.veils.size():
+		if bool(m.veils[v]["hidden"]):
+			room = v
+			break
+	var wall: Vector2i = m.veils[room]["wall"] if room >= 0 else Vector2i(-1, -1)
+	var beyond := Vector2i(-1, -1)
+	if room >= 0:
+		m.dig(wall.x, wall.y)
+		m.unveil(room)
+		for i in (m.veils[room]["tiles"] as PackedInt32Array):
+			for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+				var t := Vector2i(i % LandMap.SIZE, i / LandMap.SIZE) + d
+				if beyond.x < 0 and m.kind(t.x, t.y) == LandMap.ROCK and t.distance_to(wall) > 4.0:
+					beyond = t
+		m.dig(beyond.x, beyond.y)
+	_check(room >= 0 and m.opened == [room] and m.veil_at(wall.x, wall.y) < 0 and not m.dug.has(wall.y * LandMap.SIZE + wall.x) and m.dug.has(beyond.y * LandMap.SIZE + beyond.x),
+		"a hidden room found is remembered as found, and its wall is not a hole dug (it was only ever the veil)")
 	for t: Vector2i in [rock[0], tin[0], copper[0], rock[0] + Vector2i(1, 0)]:
 		m.dig(t.x, t.y)
 	m.remove_thing(pine)
@@ -379,11 +398,11 @@ func _land() -> void:
 	if not boulder.is_empty():
 		m.remove_thing(boulder)
 	var ch := m.changes()
-	_check((ch["dug"] as Array).size() >= 3 and (ch["gone"] as Array).size() == (2 if not boulder.is_empty() else 1) and (ch["added"] as Array).size() == 1, "digging, felling and breaking are all remembered (%s)" % str(ch).left(160))
+	_check((ch["dug"] as Array).size() >= 3 and (ch["gone"] as Array).size() == (2 if not boulder.is_empty() else 1) and (ch["added"] as Array).size() == 1 and ch["opened"] == [room], "digging, felling, breaking and finding a room are all remembered (%s)" % str(ch).left(160))
 	var text := JSON.stringify(ch)
 	var n := WorldGen.make(77)
 	var odd := n.apply_changes(JSON.parse_string(text))
-	_check(odd == 0 and n.kinds == m.kinds and str(n.things) == str(m.things) and JSON.stringify(n.changes()) == text, "the same land with the same changes done to it again is the same land, tile for tile and thing for thing")
+	_check(odd == 0 and n.kinds == m.kinds and str(n.things) == str(m.things) and JSON.stringify(n.changes()) == text, "the same land with the same changes done to it again is the same land, tile for tile and thing for thing (the room found first, then the rock dug beyond it)")
 	_check(n.veins.size() == before_seam and n.veins.size() == m.veins.size(), "the seams are still the ones the land was made with")
 	var same := true
 	for i in n.veins.size():
@@ -524,7 +543,7 @@ func _play() -> void:
 	other["seed"] = 78
 	g = _game([c], other)
 	await _frames(5)
-	_check(str(other["id"]) == "world_2" and g.map.changes() == {"dug": [], "gone": [], "added": []} and g.map.kinds != kinds, "a second world is another land, untouched")
+	_check(str(other["id"]) == "world_2" and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": []} and g.map.kinds != kinds, "a second world is another land, untouched")
 	_check(_state(g)["bag"] == again["bag"] and _state(g)["weapons"] == again["weapons"] and _state(g)["belt"] == again["belt"] and g.tools.hands[0].tool == 1,
 		"the character walks into it with the same bag, weapons and tools")
 	var there: Array = _face(g.map, LandMap.COPPER)
@@ -633,7 +652,7 @@ func _old_and_broken() -> void:
 	_check(SavePick.older_land(old) and SavePick.world_words(old).contains("laid out again") and not SavePick.older_land(Save.read(W, "world_2")), "a world from an older making of the land says so on the pick screen")
 	g = _game([Save.read(C, "character_1")], old)
 	await _frames(5)
-	_check(g.relaid and not g.new_world and g.map.changes() == {"dug": [], "gone": [], "added": []} and g.world_seed == 77, "it is laid out again from its number, without the old changes")
+	_check(g.relaid and not g.new_world and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": []} and g.world_seed == 77, "it is laid out again from its number, without the old changes")
 	_check(g.tools.hands[0].bag.count("copper_ore") == 2, "and the character has kept everything")
 	await _leave(g)
 	var now := Save.read(W, "world_1")

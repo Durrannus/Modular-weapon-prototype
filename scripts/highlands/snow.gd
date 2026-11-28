@@ -22,10 +22,10 @@ extends Node2D
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 
-static var REACH := 70.0        # tiles from the middle of the Hound Den that lie under snow
+static var REACH := 60.0        # tiles from the middle of the Hound Den that lie under snow (70 before version 72: the land is about 15% smaller)
 static var EDGE := 6.0          # how many tiles the snow takes to thin out to nothing at its edge
 static var FALL := 1            # how thick the falling snow is: 1 as the Art builder drew it, 2 twice that, 0 none
-static var HOUNDS_NEAR := 20.0  # every open place within this many tiles of the snow's edge is hound ground (foe_plan.gd)
+static var HOUNDS_NEAR := 15.0  # every open place within this many tiles of the snow's edge is hound ground (foe_plan.gd; 20 before version 72)
 const WOBBLE := 3.0             # how far the edge wanders in and out, in EDGEs (big, slow bends)
 const PATCHES := 2.0            # and how patchy it is there, in EDGEs (patches about four tiles across) ...
 const FRINGE := 0.8             # ... with ragged edges of their own (bumps a tile or two across)

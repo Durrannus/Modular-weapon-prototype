@@ -413,6 +413,43 @@ func _exit_tree() -> void:
 			p.input.tools = false
 
 
+## A tile was dug (tools.gd). If it was under a veil, the place hidden in the rock is found (version 72; Darren, 28
+## November: "the chest area would be covered in FOW and then when u mine the entrance the FOW lifts"): all of it is
+## there at once, on the screen, on the maps and for the enemies' way-finding, and a hidden room's chest with it.
+func dug_at(tile: Vector2i) -> void:
+	var v := map.veil_at(tile.x, tile.y)
+	if v >= 0:
+		find_room(v)
+
+
+## Lifts veil v. False if there is none, or it was lifted already.
+func find_room(v: int) -> bool:
+	if land != null:
+		land.hold()                # (no picture is being painted while the land changes)
+	if not map.unveil(v):
+		return false
+	var veil: Dictionary = map.veils[v]
+	var tiles: PackedInt32Array = veil["tiles"]
+	if land != null:
+		land.room_found(map.veil_chunks(v), tiles)
+	if foes != null and foes.nav != null:
+		for t in veil["things"]:
+			foes.nav.stood(t)
+		for i in tiles:
+			foes.nav.tile_changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+	var chests: int = loot.uncover() if loot != null else 0
+	if loot != null:
+		loot.say(ROOM_FOUND if bool(veil["hidden"]) or chests > 0 else HOLLOW_FOUND)
+	Sfx.play(self, "rumble", -14.0, 1.4)
+	if bool(veil["hidden"]):
+		Sfx.play(self, "pickup", -9.0, 0.8)
+	return true
+
+
+const ROOM_FOUND := "A hidden room!"
+const HOLLOW_FOUND := "A hollow in the rock."
+
+
 ## Empty hands (version 71): the inventory's Equipment page takes the weapon out of the hand and puts it back.
 ## Taken off, the weapon is not lost or changed: it waits on that page, and the forge still works on it.
 func hands_empty(i: int) -> bool:

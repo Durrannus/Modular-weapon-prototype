@@ -234,7 +234,7 @@ func _forge() -> void:
 		var usual := MemoryCount.level_of(float(sums["usual"]))
 		var straight := MemoryCount.level_of(float(sums["straight"]))
 		_check(usual >= 4 and usual <= 6, "land %d: a usual run to Rattlecrown comes to about level 5 (%d Memory, level %d)" % [w, roundi(float(sums["usual"])), usual])
-		_check(straight >= 3 and straight < usual, "land %d: going straight there comes to less (%d Memory, level %d)" % [w, roundi(float(sums["straight"])), straight])
+		_check(straight >= 3 and straight <= usual and float(sums["straight"]) < float(sums["usual"]) * 0.9, "land %d: going straight there comes to less (%d Memory, level %d)" % [w, roundi(float(sums["straight"])), straight])
 		_check(MemoryCount.level_of(float(sums["all"])) < Levels.LEVEL_CAP - 5, "land %d: clearing the whole land once leaves levels for later zones (level %d)" % [w, MemoryCount.level_of(float(sums["all"]))])
 	var g = _game(424242)
 	await _frames(5)

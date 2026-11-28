@@ -224,6 +224,10 @@ func _stand(c: Dictionary) -> void:
 	s.scale = Vector2(UNIT, UNIT)
 	s.position = foot * UNIT - Vector2(0, SORT_BIAS)
 	world.add_child(s)
+	# A hidden room's chest (version 72) is under the room's veil until somebody digs into it: not there to see or use.
+	var tile: Vector2i = c.get("tile", Vector2i(-1, -1))
+	var veiled := map != null and map.veil_at(tile.x, tile.y) >= 0
+	s.visible = not veiled
 	var solid: Array = book.get("chest", {}).get("solid", [16, 5])
 	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
 	var shape := CollisionShape2D.new()
@@ -231,16 +235,40 @@ func _stand(c: Dictionary) -> void:
 	box.size = size
 	shape.shape = box
 	shape.position = foot * UNIT - Vector2(0, size.y * 0.5)
+	shape.disabled = veiled
 	body.add_child(shape)
 	if nav != null:
 		nav.block(c["tile"])
 	var k := chests.size()
-	chests.append({"plan": c, "sprite": s, "state": 0, "t": 0.0, "left": [], "show": -1})
+	chests.append({"plan": c, "sprite": s, "state": 0, "t": 0.0, "left": [], "show": -1, "veiled": veiled, "shape": shape})
 	if game != null and "interactables" in game:
 		game.interactables.append({"at": foot * UNIT - Vector2(0, 10), "radius": REACH, "lift": 46.0, "text": "Open the chest",
 			"words": func(_i): return "Open the chest" if int(chests[k]["state"]) == 0 else "Look in the chest",
-			"can": func(i): return int(chests[k]["state"]) == 0 or has_left(k, i), "use": func(i): use_chest(k, i)})
+			"can": func(i): return not bool(chests[k]["veiled"]) and (int(chests[k]["state"]) == 0 or has_left(k, i)), "use": func(i): use_chest(k, i)})
 	under.queue_redraw()
+
+
+## The chests whose hidden room has been found since (its veil lifted: highlands.gd) are there now. Returns how many.
+func uncover() -> int:
+	var n := 0
+	for ch in chests:
+		if not bool(ch["veiled"]):
+			continue
+		var tile: Vector2i = ch["plan"]["tile"]
+		if map.veil_at(tile.x, tile.y) >= 0:
+			continue
+		ch["veiled"] = false
+		(ch["sprite"] as Sprite2D).visible = true
+		(ch["shape"] as CollisionShape2D).set_deferred("disabled", false)
+		n += 1
+	if n > 0:
+		under.queue_redraw()
+	return n
+
+
+## Is chest k under a veil still (in a hidden room nobody has found)?
+func veiled(k: int) -> bool:
+	return k >= 0 and k < chests.size() and bool(chests[k]["veiled"])
 
 
 ## The chest with this id (its place's number), or -1.
@@ -262,7 +290,7 @@ func mouth_of(k: int) -> Vector2:
 ## full share of what is in it waits there for them (left_in()). False if it was open already. (This is the rule
 ## alone: use_chest() is what the interact button does, and opens the chest's inventory too.)
 func open(k: int, _by := -1) -> bool:
-	if k < 0 or k >= chests.size() or int(chests[k]["state"]) != 0:
+	if k < 0 or k >= chests.size() or int(chests[k]["state"]) != 0 or bool(chests[k]["veiled"]):
 		return false
 	var ch: Dictionary = chests[k]
 	var c: Dictionary = ch["plan"]
@@ -815,6 +843,8 @@ func _process(delta: float) -> void:
 ## A soft shadow on the ground under every chest.
 func _draw_under(ci: Node2D) -> void:
 	for ch in chests:
+		if bool(ch["veiled"]):
+			continue
 		Art.draw_piece(ci, "shadow_m", 0, (ch["plan"]["foot"] as Vector2) * UNIT + Vector2(0, -3))
 
 

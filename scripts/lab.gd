@@ -553,14 +553,14 @@ static func _build_rows() -> void:
 	g = "Chests"
 	_add(p, g, "Places with enemies that have a chest", "loot_plan:GUARDED_SHARE", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Empty places that have a chest", "loot_plan:EMPTY_SHARE", "%", 0.01, 0.0, 1.0)
-	_add(p, g, "Sealed places that have a chest", "loot_plan:SEALED_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Chests that hold a passive blank", "loot_plan:BLANK", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "Fewest coins in a chest", "loot_plan:COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins in a chest", "loot_plan:COINS_MAX", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Least ore in a chest", "loot_plan:ORE_MIN", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Most ore in a chest", "loot_plan:ORE_MAX", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Memory in a chest", "loot_plan:MEMORY", "", 1.0, 0.0, 10000.0)
-	_add(p, g, "A sealed or named place's chest holds", "loot_plan:RICH", "%", 0.1, 1.0, 10.0)
+	_add(p, g, "A named place's chest holds", "loot_plan:RICH", "%", 0.1, 1.0, 10.0)
+	_add(p, g, "A hidden room's chest holds", "loot_plan:HIDDEN", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "The first chest, by the cave, holds", "loot_plan:FIRST", "%", 0.05, 0.1, 2.0)
 	g = "Memory for a kill"
 	_add(p, g, "Cliff Hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
@@ -625,7 +625,7 @@ static func _build_rows() -> void:
 	_add(p, g, "One gives back this share of your health", "tools:POTION_HEAL", "%", 0.05, 0.05, 1.0)
 	_add(p, g, "Another can be drunk after", "tools:POTION_WAIT", "s", 0.5, 0.0, 30.0)
 	_add(p, g, "An ordinary chest holds one", "loot_plan:POTION", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A sealed or named place's chest holds two", "loot_plan:POTION_RICH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named or hidden room's chest holds two", "loot_plan:POTION_RICH", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pip sells one for, in coins", "folk:POTION_PRICE", "", 1.0, 0.0, 1000.0)
 	g = "Scrap armour"
 	_add(p, g, "Scrap helm: defence", "armour:DEFENCE/scrap_helm", "n", 1.0, 0.0, 20.0)
@@ -634,13 +634,14 @@ static func _build_rows() -> void:
 	_add(p, g, "Each point of defence takes off every hit", "armour:DEFENCE_SHARE", "%", 0.01, 0.0, 0.2)
 	_add(p, g, "All of it together never more than", "armour:DEFENCE_MOST", "%", 0.05, 0.0, 0.95)
 	_add(p, g, "An ordinary chest holds a piece", "loot_plan:ARMOUR", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A sealed or named place's chest holds a piece", "loot_plan:ARMOUR_RICH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named place's chest holds a piece", "loot_plan:ARMOUR_RICH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A hidden room's chest holds a piece", "loot_plan:ARMOUR_HIDDEN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pip sells the helm for, in coins", "armour:PRICE/scrap_helm", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Pip sells the jerkin for, in coins", "armour:PRICE/scrap_jerkin", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Pip sells the boots for, in coins", "armour:PRICE/scrap_boots", "", 1.0, 0.0, 1000.0)
 	g = "Finding accessories"
 	_add(p, g, "An ordinary chest holds one", "loot_plan:GIFT", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A sealed or named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "An elite leaves one", "loot:ELITE_GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins for one you already have", "loot:GIFT_COINS", "", 1.0, 0.0, 1000.0)
 	g = "What they do"

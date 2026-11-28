@@ -204,7 +204,28 @@ func sprite_of(t: Dictionary) -> Sprite2D:
 ## A thing was taken off the land or put on it (a pine felled, its stump left): the things of its chunk are stood
 ## again, and what stops you there is made again. Nothing is painted.
 func things_changed(foot: Vector2) -> void:
-	var key := LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX))
+	_restand(LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)))
+
+
+## Waits for every picture on its way, and takes it: called just before the land changes under the painters' feet
+## (a hidden room found, version 72). Painting a chunk or two takes a few hundredths of a second.
+func hold() -> void:
+	for key in _asked.keys():
+		WorkerThreadPool.wait_for_task_completion(_asked[key])
+	_asked.clear()
+	_take_painted()
+
+
+## A place hidden in the rock was found (version 72): everything in it is on the land again. Its chunks (keys) are
+## painted again, with those beside them, and their things stood again.
+func room_found(keys: Array, tiles: PackedInt32Array) -> void:
+	for i in tiles:
+		changed(Vector2i(i % LandMap.SIZE, i / LandMap.SIZE))
+	for key in keys:
+		_restand(key)
+
+
+func _restand(key: int) -> void:
 	if not chunks.has(key):
 		return
 	var c: Dictionary = chunks[key]

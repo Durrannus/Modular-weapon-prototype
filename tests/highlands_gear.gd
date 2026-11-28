@@ -378,7 +378,9 @@ func _plans() -> void:
 			match str(c["kind"]):
 				"first":
 					_check(gift != "", "world %d: the first chest, by the cave, always holds an accessory (%s)" % [seed_value, gift])
-				"sealed", "site":
+				"hidden":
+					_check(gift != "", "world %d: a hidden room's chest always holds an accessory (version 72; %s)" % [seed_value, gift])
+				"site":
 					of["rich"] += 1
 					holds["rich"] += 1 if gift != "" else 0
 				_:
@@ -386,9 +388,9 @@ func _plans() -> void:
 					holds["plain"] += 1 if gift != "" else 0
 	var plain := float(holds["plain"]) / maxf(float(of["plain"]), 1.0)
 	var rich := float(holds["rich"]) / maxf(float(of["rich"]), 1.0)
-	print("      (%d of %d ordinary chests hold an accessory, %d of %d sealed or named ones)" % [holds["plain"], of["plain"], holds["rich"], of["rich"]])
+	print("      (%d of %d ordinary chests hold an accessory, %d of %d named places' ones)" % [holds["plain"], of["plain"], holds["rich"], of["rich"]])
 	_check(absf(plain - float(LootPlan.GIFT)) < 0.07, "about %d%% of ordinary chests hold one (%d%%)" % [roundi(float(LootPlan.GIFT) * 100.0), roundi(plain * 100.0)])
-	_check(absf(rich - float(LootPlan.RICH_GIFT)) < 0.12, "about %d%% of sealed and named places' chests (%d%%)" % [roundi(float(LootPlan.RICH_GIFT) * 100.0), roundi(rich * 100.0)])
+	_check(absf(rich - float(LootPlan.RICH_GIFT)) < 0.17, "about %d%% of named places' chests (%d%%; only seven a land since version 72, so the share wanders more)" % [roundi(float(LootPlan.RICH_GIFT) * 100.0), roundi(rich * 100.0)])
 
 
 # --- The satchel ------------------------------------------------------------------------------
@@ -517,6 +519,10 @@ func _mine(g, p, skip := 0) -> int:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
+	# (Stood there again once anything still moving them has stopped: what was tried before can leave them sliding.)
+	p.velocity = Vector2.ZERO
+	p.global_position = (Vector2(ore[0]) + Vector2(0.5, 0.5) - ore[1]) * TILE
+	await _frames(2)
 	p.input.work_held = true
 	await _wait(func(): return g.map.kind(ore[0].x, ore[0].y) != LandMap.TIN, SWING_TICKS * 12)
 	p.input.work_held = false

@@ -45,12 +45,12 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 
 const SAFE := 40.0             # tiles from the cave: nothing lives nearer
-const NEAR := 72.0             # out to here the groups are small
+const NEAR := 61.0             # out to here the groups are small (72 before version 72: the land is about 15% smaller)
 const ELITE_FAR := 84.0        # the roaming elites live at least this far out
 const ELITE_APART := 40.0      # and this far from each other and from the Quarry
 static var EMPTY_NEAR := 0.5   # the share of open places with nothing in them, near the base and farther out
 static var EMPTY_FAR := 0.3
-static var SCRAP_REACH := 90.0 # tiles round the Scrapyard gate that are goblin ground (version 61)
+static var SCRAP_REACH := 75.0 # tiles round the Scrapyard gate that are goblin ground (version 61; 90 before version 72)
 static var SCRAP_BRUTE := 0.8  # there, how many groups a Scrap Brute leads ...
 static var SCRAP_SHAMAN := 0.6 # ... and how many have a Shaman at the back
 static var SCRAP_HOUNDS := 0.5 # ... and how many keep war dogs, hounds in scrap armour (version 64)

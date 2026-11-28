@@ -186,8 +186,8 @@ func _rules() -> void:
 	_check(_same(a, b), "the same seed makes the same map")
 	_check(not _same(a, c), "another seed makes another map")
 	# The size Darren chose on 22 November: about 350 tiles from the cave to the edge, in rings.
-	_check(WorldGen.RINGS == [24.0, 125.0, 240.0, 350.0], "the rings end 24, 125, 240 and 350 tiles from the cave")
-	_check(LandMap.MID >= int(WorldGen.RINGS[3]) + 16 and LandMap.SIZE - LandMap.MID >= int(WorldGen.RINGS[3]) + 16, "the map has room for the whole Highlands, 350 tiles out and its edge")
+	_check(WorldGen.RINGS == [24.0, 106.0, 204.0, 298.0], "the rings end 24, 106, 204 and 298 tiles from the cave (version 72: a little smaller; 125, 240 and 350 before)")
+	_check(LandMap.MID >= int(WorldGen.RINGS[3]) + 16 and LandMap.SIZE - LandMap.MID >= int(WorldGen.RINGS[3]) + 16, "the map has room for the whole Highlands, 298 tiles out and its edge")
 	_check(WorldGen.REACH >= int(WorldGen.RINGS[3]) + 12 and a.region.size == Vector2i(WorldGen.REACH * 2, WorldGen.REACH * 2), "this version lays out the base and all three rings (version 49)")
 	var slowest := 0
 	var total_tries := 0
@@ -235,18 +235,43 @@ func _rules() -> void:
 				for i in range(-2, 3):
 					if m.reached(seen, at.x + i, at.y + j):
 						got = true
-			if bool(p["sealed"]) and got:
-				leaked += 1
+			if bool(p["sealed"]) and got and not p.has("veil"):
+				leaked += 1        # (a hidden room's own tunnel comes right up to it, but it is under its veil: version 72)
 			elif not bool(p["sealed"]) and not got:
 				lost += 1
 		_check(lost == 0, "%s: every open place that is not sealed can be walked to (%d cannot)" % [who, lost])
 		_check(leaked == 0, "%s: no sealed place can be walked into (%d can)" % [who, leaked])
+		# Version 72: every sealed place but the Fault's cavern is veiled, rock until it is dug into, and so is all of
+		# its ground; some are hidden rooms, with a tunnel that can be walked to right up to the wall.
+		var unveiled := 0
+		var open_under := 0
+		var no_way := 0
+		var hidden_n := 0
+		for p in m.pockets:
+			if bool(p["sealed"]) and not p.has("cavern") and not p.has("veil"):
+				unveiled += 1
+			if bool(p.get("hidden", false)):
+				hidden_n += 1
+				var w: Vector2i = p["wall"]
+				var by := false
+				for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+					if m.reached(seen, w.x + d.x, w.y + d.y) and m.kind(w.x + d.x, w.y + d.y) == LandMap.FLOOR:
+						by = true
+				if not by or m.veil_at(w.x, w.y) != int(p["veil"]):
+					no_way += 1
+		for v in m.veils.size():
+			for i in (m.veils[v]["tiles"] as PackedInt32Array):
+				if m.kinds[i] != LandMap.ROCK or m.veil_at(i % LandMap.SIZE, i / LandMap.SIZE) != v:
+					open_under += 1
+		_check(unveiled == 0 and open_under == 0 and m.opened.is_empty(), "%s: every place sealed in the rock but the Fault's cavern is under a veil, rock all through (%d veils)" % [who, m.veils.size()])
+		_check(no_way == 0 and hidden_n >= 4, "%s: %d hidden rooms, each with a dug tunnel that can be walked to right up to its wall" % [who, hidden_n])
 		_check(m.pockets.size() >= 60 and sealed >= 1 and sealed <= m.pockets.size() / 6, "%s: %d open places, %d of them sealed" % [who, m.pockets.size(), sealed])
 		# Mostly rock: about two thirds, with the open land in small places.
 		var share := m.open_share(28.0, WorldGen.RING_INNER - 4.0)
 		_check(share >= 0.20 and share <= 0.42, "%s: open land is %d%% of the inner ring" % [who, int(share * 100.0)])
 		# The land is the size Darren chose on 22 November (the Game Bible's "Highlands size": the inner ring ends about
-		# 125 tiles from the cave, the outer about 350), and it is used right out to there. The inner ring's own places
+		# 125 tiles from the cave, the outer about 350), made a little smaller on 28 November (version 72: about 106 and
+		# 298), and it is used right out to there. The inner ring's own places
 		# stop at its edge.
 		var furthest := 0.0
 		for y in range(m.region.position.y, m.region.end.y):
@@ -257,7 +282,7 @@ func _rules() -> void:
 		for p in m.pockets:
 			if int(p.get("ring", 1)) == 1:
 				inner_far = maxf(inner_far, (p["at"] as Vector2).distance_to(Vector2(LandMap.MID, LandMap.MID)) + float(p.get("reach", p["rx"])))
-		_check(furthest >= 330.0 and furthest <= float(WorldGen.REACH) and inner_far <= WorldGen.RINGS[1] + 8.0, "%s: open land reaches about 350 tiles from the cave (%d), the inner ring's places about 125 (%d)" % [who, int(furthest), int(inner_far)])
+		_check(furthest >= WorldGen.RINGS[3] - 18.0 and furthest <= float(WorldGen.REACH) and inner_far <= WorldGen.RINGS[1] + 8.0, "%s: open land reaches about 298 tiles from the cave (%d), the inner ring's places about 106 (%d)" % [who, int(furthest), int(inner_far)])
 		# Three rings, each its own: a belt of rock between two, a few passes through it, and the named places
 		# where the Game Bible puts them, far apart.
 		var cave := Vector2(LandMap.MID, LandMap.MID)
@@ -269,7 +294,7 @@ func _rules() -> void:
 			var d := (p["at"] as Vector2).distance_to(cave)
 			if r >= 2 and str(p["site"]) == "" and (d < WorldGen.RINGS[r - 1] or d > WorldGen.RINGS[r] + 6.0):
 				wrong_ring += 1
-		_check(per[1] >= 60 and per[2] >= 120 and per[3] >= 180 and wrong_ring == 0, "%s: open places in each ring (%d, %d, %d), each inside its own ring" % [who, per[1], per[2], per[3]])
+		_check(per[1] >= 50 and per[2] >= 120 and per[3] >= 180 and wrong_ring == 0, "%s: open places in each ring (%d, %d, %d), each inside its own ring" % [who, per[1], per[2], per[3]])
 		var cross := {}
 		for l in m.links:
 			var ra := int(m.pockets[int(l["a"])].get("ring", 0))
@@ -284,7 +309,9 @@ func _rules() -> void:
 			if m.sites.has(name) and m.sites[name].get("at") != null:
 				var d := Vector2(m.sites[name]["at"]).distance_to(cave)
 				var r: int = where[name]
-				if d >= WorldGen.RINGS[r - 1] - 2.0 and d <= WorldGen.RINGS[r] + 8.0:
+				# (The ground before the Scrapyard's gate can lie a little farther out: its block of rooms, 98 tiles deep,
+				# must be in the outer ring too, and when the compass turns the land, it can stand right across it.)
+				if d >= WorldGen.RINGS[r - 1] - 2.0 and d <= WorldGen.RINGS[r] + (16.0 if name == "scrapyard" else 8.0):
 					placed += 1
 		var closest := INF
 		var names: Array = where.keys()
@@ -304,9 +331,10 @@ func _rules() -> void:
 		var mouth := Vector2(m.mouth) + Vector2(0.5, 0.5)
 		var q: Vector2 = m.sites["quarry"]["at"]
 		var w: Vector2 = m.sites["watchpost"]["at"]
-		# The research's bands (40 to 85 and 55 to 85 of a ring 90 out), stretched to the ring Darren chose (125 out).
-		_check(q.distance_to(mouth) >= 56.0 and q.distance_to(mouth) <= 118.0, "%s: the Old Quarry is 56 to 118 tiles out (%d)" % [who, int(q.distance_to(mouth))])
-		_check(w.distance_to(mouth) >= 76.0 and w.distance_to(mouth) <= 118.0, "%s: the Watchpost is 76 to 118 tiles out (%d)" % [who, int(w.distance_to(mouth))])
+		# The research's bands (40 to 85 and 55 to 85 of a ring 90 out), stretched to the ring Darren chose (125 out),
+		# and since version 72 to the smaller ring (106 out).
+		_check(q.distance_to(mouth) >= 48.0 and q.distance_to(mouth) <= 100.0, "%s: the Old Quarry is 48 to 100 tiles out (%d)" % [who, int(q.distance_to(mouth))])
+		_check(w.distance_to(mouth) >= 65.0 and w.distance_to(mouth) <= 100.0, "%s: the Watchpost is 65 to 100 tiles out (%d)" % [who, int(w.distance_to(mouth))])
 		_check(q.distance_to(w) >= 40.0, "%s: the two places are at least 40 tiles apart (%d)" % [who, int(q.distance_to(w))])
 		var west := (q - mouth).angle() - (m.turn + PI)
 		_check(absf(angle_difference(0.0, west)) < 0.6, "%s: the Quarry is in the sector the seed turned 'west' to" % who)

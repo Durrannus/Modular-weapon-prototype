@@ -101,6 +101,7 @@ var clock := 0.0
 var _look := 0.0
 var _seen_dirty := true
 var _dug := -1
+var _found := -1                    # how many places hidden in the rock had been found when the map was last drawn
 var seen_img: Image
 var seen_tex: ImageTexture
 var kinds_img: Image
@@ -146,6 +147,7 @@ func _ready() -> void:
 	kinds_img = Image.create_from_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, map.kinds)
 	kinds_tex = ImageTexture.create_from_image(kinds_img)
 	_dug = map.dug.size()
+	_found = map.opened.size()
 	var shader := Shader.new()
 	shader.code = SHADER
 	mat = ShaderMaterial.new()
@@ -255,8 +257,9 @@ func _refresh() -> void:
 		_seen_dirty = false
 		seen_img.set_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, explored)
 		seen_tex.update(seen_img)
-	if map.dug.size() != _dug:
+	if map.dug.size() != _dug or map.opened.size() != _found:
 		_dug = map.dug.size()
+		_found = map.opened.size()
 		kinds_img.set_data(LandMap.SIZE, LandMap.SIZE, false, Image.FORMAT_R8, map.kinds)
 		kinds_tex.update(kinds_img)
 

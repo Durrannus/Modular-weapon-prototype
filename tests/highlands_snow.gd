@@ -153,16 +153,19 @@ func _where(maps: Array) -> void:
 func _paint(m: LandMap) -> void:
 	var c := Snow.centre(m)
 	var full := Vector2i(-1, -1)
+	var full_open := 0.0
 	var edges: Array = []
 	var plain := Vector2i(-1, -1)
 	for r in range(0, 12):
 		for a in 48:
 			var at := Vector2i((c + Vector2.from_angle(TAU * a / 48.0) * float(r) * LandMap.CHUNK) / LandMap.CHUNK)
 			var k := Snow.chunk(m, at.x, at.y)
-			if _open_share(m, at) < 0.3:
+			var open := _open_share(m, at)
+			if open < 0.3:
 				continue
-			if k == 2 and full.x < 0:
-				full = at
+			if k == 2 and open > full_open:
+				full = at              # (the most open of them: since version 72 the land is tighter)
+				full_open = open
 			elif k == 1 and not edges.has(at):
 				edges.append(at)
 			elif k == 0 and plain.x < 0:

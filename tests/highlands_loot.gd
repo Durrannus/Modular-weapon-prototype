@@ -80,6 +80,7 @@ func _run() -> void:
 	await _two_players()
 	await _bag_full()
 	await _armour_chest()
+	await _hidden_room()
 	await _work()
 	await _drops()
 	await _saved()
@@ -188,21 +189,22 @@ func _plans() -> void:
 			by_pocket[int(c["pocket"])] = c
 			var t: Vector2i = c["tile"]
 			var p: Dictionary = m.pockets[int(c["pocket"])]
+			var hid := str(c["kind"]) == "hidden"
 			var open := 0
 			for j in range(-1, 2):
 				for i in range(-1, 2):
-					if m.walkable(t.x + i, t.y + j):
+					if _walkable_under(m, t.x + i, t.y + j):
 						open += 1
-			if not m.walkable(t.x, t.y) or (open < 9 and not bool(p.get("sealed", false))) or open < 4:
+			if not _walkable_under(m, t.x, t.y) or (open < 9 and not hid) or open < 4:
 				ok_ground = false
 			if open < 9:
 				tight += 1
-			if m.reached(seen, t.x, t.y) == bool(p.get("sealed", false)):
+			if m.reached(seen, t.x, t.y) == hid or (m.veil_at(t.x, t.y) >= 0) != hid:
 				ok_reach = false
 			var foot: Vector2 = c["foot"]
 			if foot != Vector2(t.x * 16 + 8, t.y * 16 + 12) or int(c["id"]) != int(c["pocket"]):
 				ok_ground = false
-			for th in m.things:
+			for th in m.things + (m.veils[m.veil_at(t.x, t.y)]["things"] as Array if hid else []):
 				if Painter.things.get(str(th["n"]), {}).has("solid") and absf(float(th["x"]) - foot.x) < 12.0 and absf(float(th["y"]) - foot.y) < 6.0:
 					ok_clear = false
 			if int(c["coins"]) < 1 or int(c["memory"]) < 1 or (c["items"] as Array).is_empty():
@@ -210,7 +212,7 @@ func _plans() -> void:
 			for it in c["items"]:
 				if str(it[0]) == "potion":
 					potions += 1
-					if int(it[1]) != (2 if str(c["kind"]) in ["sealed", "site"] else 1):
+					if int(it[1]) != (2 if str(c["kind"]) in ["hidden", "site"] else 1):
 						ok_potions = false
 				elif not (str(it[0]) in ["tin_ore", "copper_ore"]) or int(it[1]) < 1 or int(it[1]) > 6:
 					ok_holds = false
@@ -233,24 +235,32 @@ func _plans() -> void:
 				"plain":
 					if lived.has(int(c["pocket"])) or d < FoePlan.SAFE:
 						ok_far = false
-				"sealed":
-					if not bool(p.get("sealed", false)):
+				"hidden":
+					if not bool(p.get("hidden", false)) or c["tile"] != p["chest"]:
 						ok_far = false
-		_check(ok_ground, "world %d: every chest stands on open ground with open ground all round it (a sealed place's may have less)" % seed_value)
-		_check(ok_reach, "world %d: every chest can be walked to from the cave, but for the sealed places', which cannot" % seed_value)
+					var plain_most := roundi(float(LootPlan.COINS_MAX) * 1.3 * float(LootPlan.RING_SHARE[int(p.get("ring", 1))]))
+					if int(c["coins"]) <= roundi(float(LootPlan.COINS_MIN) * LootPlan.RICH) or str(c["gift"]) == "" \
+							or (c["items"] as Array).filter(func(it): return str(it[0]) != "potion").size() != 2 or plain_most <= 0:
+						ok_far = false
+		_check(ok_ground, "world %d: every chest stands on open ground with open ground all round it (a hidden room's may have less)" % seed_value)
+		_check(ok_reach, "world %d: every chest can be walked to from the cave, but for the hidden rooms', which are under their veils (version 72)" % seed_value)
 		_check(ok_clear, "world %d: no chest stands in something" % seed_value)
 		_check(ok_holds, "world %d: every chest holds coins, Memory and a little ore, never bars (Darren, 25 November)" % seed_value)
 		_check(ok_potions and potions > 1 and potions < plan.size(), "world %d: healing potions in some chests, not all: always one in the first, two in a richer one (version 70; %d of %d)" % [seed_value, potions, plan.size()])
-		_check(ok_dressed and dressed > 0 and dressed < plan.size() / 3, "world %d: scrap armour in a few chests, never the first (version 71; %d of %d)" % [seed_value, dressed, plan.size()])
-		_check(ok_far and firsts == 1, "world %d: one first chest in the safe hills, the guarded ones where somebody lives, the plain ones where nobody does" % seed_value)
+		_check(ok_dressed and dressed > 0 and float(dressed) < float(plan.size()) * 0.4, "world %d: scrap armour in a few chests, never the first (version 71; a third of the hidden rooms' since version 72; %d of %d)" % [seed_value, dressed, plan.size()])
+		_check(ok_far and firsts == 1, "world %d: one first chest in the safe hills, the guarded ones where somebody lives, the plain ones where nobody does, the best in the hidden rooms" % seed_value)
 		var sealed := 0
-		var sealed_with := 0
+		var hidden := 0
+		var ok_hidden := true
 		for i in m.pockets.size():
-			if bool(m.pockets[i].get("sealed", false)):
+			var pk: Dictionary = m.pockets[i]
+			if bool(pk.get("sealed", false)):
 				sealed += 1
-				if by_pocket.has(i):
-					sealed_with += 1
-		_check(sealed_with > 0 and sealed_with < sealed, "world %d: some of the sealed places have a chest, not all (%d of %d; since version 55)" % [seed_value, sealed_with, sealed])
+				if bool(pk.get("hidden", false)):
+					hidden += 1
+				if bool(pk.get("hidden", false)) != (by_pocket.has(i) and str(by_pocket[i]["kind"]) == "hidden"):
+					ok_hidden = false
+		_check(ok_hidden and hidden > 3 and hidden < sealed / 2, "world %d: every hidden room has a chest, and no other place sealed in the rock has one (version 72; %d hidden rooms of %d sealed places)" % [seed_value, hidden, sealed])
 		for site in ["watchpost", "quarry"]:
 			var pocket := int(m.sites[site]["pocket"])
 			_check(by_pocket.has(pocket) and str(by_pocket[pocket]["kind"]) == "site", "world %d: the %s has its chest" % [seed_value, site])
@@ -264,6 +274,102 @@ func _plans() -> void:
 	var mean := float(total) / float(seeds)
 	_check(mean >= 60.0 and mean <= 80.0, "Darren, 24 November: about 60 to 80 chests in the whole Highlands (%.1f a land)" % mean)
 	_check(slowest < 300.0, "the chests of a land are worked out quickly (%.1f ms at most, while the land is forged)" % slowest)
+
+
+## Can somebody stand on tile (x, y), as the land really is under any veil (version 72)?
+func _walkable_under(m: LandMap, x: int, y: int) -> bool:
+	var v := m.veil_at(x, y)
+	if v < 0:
+		return m.walkable(x, y)
+	var veil: Dictionary = m.veils[v]
+	var n := (veil["tiles"] as PackedInt32Array).bsearch(y * LandMap.SIZE + x)
+	var k: int = (veil["kinds"] as PackedByteArray)[n]
+	return k != LandMap.WATER and not LandMap.rocky(k)
+
+
+# --- A hidden room (version 72) ----------------------------------------------------------------
+
+## Darren, 28 November: "want chests harder to find with better chest being more hidden behind a fake wall or
+## something. the chest area would be covered in FOW and then when u mine the entrance the FOW lifts."
+func _hidden_room() -> void:
+	var old_root := Save.root
+	_fresh_folder(ROOT)
+	var who := Save.fresh(Save.CHARACTERS)
+	var where := Save.fresh(Save.WORLDS)
+	where["seed"] = 424242
+	var g = _game(0, 1, false, [who], where)
+	await _frames(5)
+	var m: LandMap = g.map
+	var loot = g.loot
+	var k := _kind(g, "hidden")
+	_check(k >= 0, "the land has hidden rooms with chests in them")
+	if k < 0:
+		await _leave(g)
+		Save.root = old_root
+		return
+	var c: Dictionary = loot.chests[k]["plan"]
+	var p: Dictionary = m.pockets[int(c["pocket"])]
+	var tile: Vector2i = c["tile"]
+	var v := m.veil_at(tile.x, tile.y)
+	var veil: Dictionary = m.veils[v] if v >= 0 else {}
+	var wall: Vector2i = p.get("wall", Vector2i(-1, -1))
+	var seen := m.reach(Vector2i(m.spawn))
+	var before := Vector2i(-1, -1)
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]:
+		if m.reached(seen, wall.x + d.x, wall.y + d.y) and m.kind(wall.x + d.x, wall.y + d.y) == LandMap.FLOOR:
+			before = wall + d
+	_check(v >= 0 and bool(veil["hidden"]) and m.veil_at(wall.x, wall.y) == v and m.kind(tile.x, tile.y) == LandMap.ROCK and m.kind(wall.x, wall.y) == LandMap.ROCK,
+		"its room is under a veil: rock where its ground is, the chest's tile too")
+	_check(before.x >= 0, "an old dug tunnel that can be walked to stops at its wall (%s)" % str(wall))
+	_check(loot.veiled(k) and not (loot.chests[k]["sprite"] as Sprite2D).visible and not loot.open(k, 0), "its chest is not there to see or open")
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == LandMap.ROCK, "the maps show rock there too")
+	var things_before := m.things.size()
+	# The wall dug from the end of the tunnel, with the pickaxe.
+	var pl = g.players[0]
+	pl.global_position = (Vector2(before) + Vector2(0.5, 0.5)) * TILE
+	pl.input.stick_aim = Vector2(wall - before)
+	pl.input.move = Vector2.ZERO
+	g.rig.snap()
+	await _frames(4)
+	g.land.settle()
+	pl.input.work_held = true
+	await _wait(func(): return m.veil_at(wall.x, wall.y) < 0, SWING_TICKS * 5)
+	pl.input.work_held = false
+	await _frames(SWING_TICKS + 2)
+	var back := true
+	var tiles: PackedInt32Array = veil["tiles"]
+	for n in tiles.size():
+		if m.kinds[tiles[n]] != (veil["kinds"] as PackedByteArray)[n] or m.veil_at(tiles[n] % LandMap.SIZE, tiles[n] / LandMap.SIZE) >= 0:
+			back = false
+	_check(m.opened == [v] and back and not m.dug.has(wall.y * LandMap.SIZE + wall.x), "dug, the veil lifts: the whole room is as it was made, its wall too (it was only ever the veil)")
+	_check(m.things.size() == things_before + (veil["things"] as Array).size(), "and what stood in it stands on the land again (%d things)" % (veil["things"] as Array).size())
+	seen = m.reach(Vector2i(m.spawn))
+	_check(m.reached(seen, tile.x, tile.y - 1) or m.reached(seen, tile.x, tile.y + 1) or m.reached(seen, tile.x - 1, tile.y) or m.reached(seen, tile.x + 1, tile.y), "the chest can be walked to now, through the tunnel")
+	_check(not loot.veiled(k) and (loot.chests[k]["sprite"] as Sprite2D).visible and loot.said == g.ROOM_FOUND, "its chest is there, and the screen says so (\"%s\")" % loot.said)
+	g.land.settle()
+	var path: PackedVector2Array = g.foes.nav.path(pl.global_position, (Vector2(tile) + Vector2(0.5, 1.5)) * TILE)
+	_check(path.size() > 1 and (path[path.size() - 1] - (Vector2(tile) + Vector2(0.5, 1.5)) * TILE).length() < TILE * 2.0, "the enemies' way-finding knows the room is open (%d steps)" % path.size())
+	await _frames(2)
+	_check(int(roundf(g.charts.kinds_img.get_pixel(tile.x, tile.y).r * 255.0)) == (veil["kinds"] as PackedByteArray)[tiles.bsearch(tile.y * LandMap.SIZE + tile.x)], "and the maps show the room")
+	_check(loot.open(k, 0) and loot.has_left(k, 0), "the chest opens")
+	_check(g.save_now(), "(saved)")
+	var on_disk := Save.read(Save.WORLDS, str(where["id"]))
+	_check(on_disk.get("opened") is Array and (on_disk["opened"] as Array).size() == 1 and int(on_disk["opened"][0]) == v, "the world's file holds the rooms that were found (%s)" % str(on_disk.get("opened")))
+	await _leave(g)
+	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
+	await _frames(5)
+	m = g.map
+	_check(m.opened == [v] and m.veil_at(wall.x, wall.y) < 0 and m.walkable(tile.x, tile.y) and not g.loot.veiled(k) and int(g.loot.chests[k]["state"]) == 2,
+		"played again, the room is open and its chest with it (opened)")
+	var other := -1
+	for n in m.veils.size():
+		if not m.opened.has(n):
+			other = n
+			break
+	_check(other >= 0 and m.veil_at((m.veils[other]["tiles"] as PackedInt32Array)[0] % LandMap.SIZE, (m.veils[other]["tiles"] as PackedInt32Array)[0] / LandMap.SIZE) == other, "and the rooms nobody found are still veiled")
+	_check(m.apply_changes({"opened": [v, 99999, "x", -1]}) == 4, "a room found twice, or one this land does not have, is passed over")
+	await _leave(g)
+	Save.root = old_root
 
 
 # --- A chest ---------------------------------------------------------------------------------

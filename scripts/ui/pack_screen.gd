@@ -66,6 +66,7 @@ const MOST_ROWS := 10            # of slots drawn (eight is the largest backpack
 const CHEST_COLS := 4            # a chest's own small inventory (as loot.gd's)
 const CHEST_ROWS := 2
 const SHUT_AFTER := 0.35         # an emptied chest's screen closes this long after
+const NOTE_TIME := 1.6           # a note on what was just done stands in the name's place this long, or until the cursor moves (version 72)
 const PAGES := ["SATCHEL", "EQUIPMENT"]     # the right side's two pages (version 71)
 const EQ_ROW := 6.0              # between the weapon and the armour on the equipment page
 const EQ_STATS := 27.0           # from the foot of the armour to the first line of numbers
@@ -206,7 +207,10 @@ func _process(delta: float) -> void:
 		root.queue_redraw()
 
 
-func say(i: int, text: String, seconds := 3.0) -> void:
+## A note on what was just done, in the place of the name of what the cursor is on: for NOTE_TIME, then the name
+## is back (the Overseer, on version 71: the note took the name's place while the words below it were the next
+## thing's). Moving the cursor ends it at once.
+func say(i: int, text: String, seconds := NOTE_TIME) -> void:
 	(views[i] as View).note = text
 	(views[i] as View).note_until = t + seconds
 
@@ -405,6 +409,7 @@ func move(i: int, d: Vector2i) -> void:
 	if not is_open(i):
 		return
 	var v: View = views[i]
+	v.note_until = -9.0
 	var rows := rows_of(i)
 	var size: Vector2i = gear.size_of(i)
 	if v.chest >= 0 and v.side == 1:

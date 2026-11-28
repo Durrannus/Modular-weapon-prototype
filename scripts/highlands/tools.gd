@@ -580,6 +580,8 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			return
 		land.changed(tile)
 		_tell_nav(tile, Vector2.INF)
+		if game != null and game.has_method("dug_at"):
+			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
 		if not _play("burst_" + {"stone": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
