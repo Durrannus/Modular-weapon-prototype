@@ -6,7 +6,7 @@
 #
 # Areas (more than one may be named; nothing named means "all"):
 #   highlands  the Highlands: land, map, snow, enemies, loot, Rattlecrown, Pip, gear, tools, levels, events, saving
-#   weapons    the weapons, their runes and threads, the forge's numbers, the lab, combat rules
+#   weapons    the weapons, how they are held, their runes and threads, the forge's numbers, the lab, combat rules
 #   cave       the tutorial cave played through, the forge guardian, the title, the arena's switches
 #   all        all three (about five minutes)
 # A suite can be named on its own too: tests/run.sh lab highlands_map
@@ -30,7 +30,7 @@ FULL=0
 JOBS=3
 
 HIGHLANDS="highlands highlands_map highlands_snow highlands_foes highlands_creatures highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_levels highlands_events saving"
-WEAPONS="test_swing_build blade_shapes bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab"
+WEAPONS="test_swing_build blade_shapes holds bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab"
 CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches"
 
 suites=()

@@ -235,6 +235,9 @@ var facing := "down"       # nearest of 4 directions to the aim: up, down, left,
 var facing8 := "down"      # nearest of 8: adds down_right, up_right, down_left, up_left
 var weapon_layer: Node2D
 var weapon_group: CanvasGroup  # holds the sword so it gets one outline
+var arms_back: Node2D          # a two-handed hold's far forearm and fist, under the body (version 82)
+var arms_mid: Node2D           # forearms over the body but under the weapon (the bow side on)
+var arms_front: Node2D         # forearms and fists over the body and the weapon
 var anim_time := 0.0
 
 # Swing animation. The sword rests lowered at the side and only swings out on attack.
@@ -411,6 +414,9 @@ func _ready() -> void:
 	ghost_layer = Node2D.new()
 	ghost_group.add_child(ghost_layer)
 	ghost_layer.draw.connect(_draw_ghost)
+	# The forearms of a hold (version 82) on three layers round the weapon: under it, over it, and (added after it,
+	# so over it when it is behind the body too) under the body.
+	arms_mid = _arms_layer("ArmsUnder", "mid")
 	weapon_group = CanvasGroup.new()
 	weapon_group.name = "Weapon"
 	var mat := ShaderMaterial.new()
@@ -420,6 +426,9 @@ func _ready() -> void:
 	weapon_layer = Node2D.new()
 	weapon_group.add_child(weapon_layer)
 	weapon_layer.draw.connect(_draw_weapon)
+	arms_back = _arms_layer("ArmsBehind", "back")
+	arms_back.show_behind_parent = true
+	arms_front = _arms_layer("ArmsOver", "front")
 	staff_front = _glow_layer()
 	staff_front.draw.connect(_draw_orbs.bind(staff_front, true))
 	spirit = ForgeSpirit.new()
@@ -446,7 +455,7 @@ func _size_look() -> void:
 	if body_circle != null:
 		body_circle.radius = RADIUS * SIZE
 	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE if is_equal_approx(SIZE, 1.0) else CanvasItem.TEXTURE_FILTER_LINEAR
-	for n in [under_lit, under_bright, staff_back, spectre_group, rim, trail_layer, ghost_trail, ghost_group, weapon_group, staff_front, spirit]:
+	for n in [under_lit, under_bright, staff_back, spectre_group, rim, trail_layer, ghost_trail, ghost_group, arms_mid, weapon_group, arms_back, arms_front, staff_front, spirit]:
 		if n != null:
 			n.scale = Vector2(SIZE, SIZE)
 	queue_redraw()
@@ -3013,14 +3022,17 @@ func _draw_spectre() -> void:
 	for off in _spectre_places():
 		if behind:
 			_draw_weapon_on(spectre_layer, off, {})
+		_draw_arms_on(spectre_layer, off, "back", Color.WHITE)
 		if b.is_empty():
 			spectre_layer.draw_circle(off, RADIUS, Color.WHITE)
 		else:
 			spectre_layer.draw_set_transform((off as Vector2) + (b["at"] as Vector2), b["angle"], b["scale"])
 			spectre_layer.draw_texture_rect_region(b["tex"], Rect2(-_body_origin(), b["src"].size), b["src"])
 			spectre_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_draw_arms_on(spectre_layer, off, "mid", Color.WHITE)
 		if not behind:
 			_draw_weapon_on(spectre_layer, off, {})
+		_draw_arms_on(spectre_layer, off, "front", Color.WHITE)
 
 
 ## How far this move reaches from the player's centre.
@@ -4451,6 +4463,7 @@ func _process(delta: float) -> void:
 		down_time += delta
 	rise_timer = maxf(rise_timer - delta, 0.0)
 	_update_pose(delta)
+	_update_hold()
 	_update_overflow_aura()
 	_update_spectre(delta)
 	staff_back.queue_redraw()
@@ -4461,6 +4474,9 @@ func _process(delta: float) -> void:
 	# The outline is one game pixel: as many screen pixels as the window's scale.
 	var scale_px := maxf(floorf(float(get_window().size.y) / 360.0), 1.0)
 	(weapon_group.material as ShaderMaterial).set_shader_parameter("px", scale_px)
+	# The weapons' pictures carry their own outline (version 80), and the agreed holds have no dark ring round them
+	# (version 82); a tool's picture still gets one.
+	(weapon_group.material as ShaderMaterial).set_shader_parameter("ring", tool_dir != Vector2.ZERO)
 	if ghost_group.visible:
 		# It shimmers, and blinks through its last two seconds so you see it going.
 		var solid := 0.85 + 0.15 * sin(anim_time * 5.0)
@@ -4512,13 +4528,7 @@ func _draw() -> void:
 	var blink := invuln > 0.0 and dodge_timer <= 0.0 and int(invuln * 20.0) % 2 == 0
 	var b := _body_now()
 	if not b.is_empty():
-		var tint := Color.WHITE
-		if b.get("grey", false):
-			tint = Color(0.55, 0.55, 0.62)
-		elif hurt_flash > 0.0:
-			tint = Color(3.0, 1.2, 1.2)
-		elif blink:
-			tint = Color(2.0, 2.0, 2.0)
+		var tint := Color(0.55, 0.55, 0.62) if b.get("grey", false) else _flash_tint()
 		draw_set_transform(b["at"] * SIZE, b["angle"], b["scale"] * SIZE)
 		draw_texture_rect_region(b["tex"], Rect2(-_body_origin(), b["src"].size), b["src"], tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -4538,6 +4548,15 @@ func _draw() -> void:
 		else:
 			var x := 7.0 if facing == "right" else -10.0
 			draw_rect(Rect2(Vector2(x, -3), Vector2(3, 5)), eye)
+
+
+## The body's flash: red when hurt, white while it blinks (the forearms of a hold flash with it).
+func _flash_tint() -> Color:
+	if hurt_flash > 0.0:
+		return Color(3.0, 1.2, 1.2)
+	if invuln > 0.0 and dodge_timer <= 0.0 and int(invuln * 20.0) % 2 == 0:
+		return Color(2.0, 2.0, 2.0)
+	return Color.WHITE
 
 
 func _draw_shadow() -> void:
@@ -4691,11 +4710,28 @@ func _body_strip() -> Array:
 		frame = int(walk_phase) % frames
 	else:
 		frame = int(anim_time * 6.0) % frames
+	# Both hands on a hammer or a staff, or the bow held out side on: the body without those lower arms (version 82).
+	var suffix := _strip_suffix()
 	if "_" in facing8:
 		var base := facing8.replace("left", "right")
 		if Art.texture("body/%s_%s_%s.png" % [character, anim, base]) != null:
-			return ["%s_%s" % [anim, base], frames, frame, facing8.ends_with("left")]
-	return ["%s_%s" % [anim, facing], frames, frame, false]
+			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], frames, frame, facing8.ends_with("left")]
+	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, false]
+
+
+## The body strip's ending for the hold: "_two" (both lower arms off) for a hammer or a staff, "_bow" (the near one
+## off) for the bow side on, "" otherwise.
+func _strip_suffix() -> String:
+	match _hold_kind():
+		"hammer", "staff":
+			return "_two"
+		"bow":
+			return "_bow" if facing8 in ["right", "left"] else ""
+	return ""
+
+
+func _if_drawn(strip: String, suffix: String) -> String:
+	return suffix if suffix != "" and Art.texture("body/%s_%s%s.png" % [character, strip, suffix]) != null else ""
 
 
 func _body_data() -> Dictionary:
@@ -4801,14 +4837,20 @@ func _attack_pose() -> Array:
 	var angle := anim_dir.angle() + rel
 	# The sword stays in his right hand: the hand only reaches a little toward the swing.
 	var hand := _hand_point() + Vector2.RIGHT.rotated(angle) * (radius - SWING_RADIUS + 3.0)
+	# Both hands on a staff (version 82): `hand` is where the hands are, and the staff is put so they hold it there
+	# (pushed out along the cast), brought from where it rested.
+	var mid := _grip_mid() if _is_staff() else 0.0
+	if mid != 0.0 and te < sweep_start:
+		var from_hands: Vector2 = (bow_from[1] as Vector2) + Vector2.RIGHT.rotated(float(bow_from[0])) * mid
+		hand = from_hands.lerp(hand, clampf(te / maxf(sweep_start * 0.4, 0.001), 0.0, 1.0))
 	# The end pose is held while the chain keeps going (the next swing starts from
 	# it). If no next swing is coming, it eases back to the resting pose.
 	if settle > 0.0:
 		var r := _rest_pose()
 		var e := settle * settle * (3.0 - 2.0 * settle)
 		angle = lerp_angle(angle, r[0], e)
-		hand = hand.lerp(r[1], e)
-	return [angle, hand, sweeping]
+		hand = hand.lerp((r[1] as Vector2) + Vector2.RIGHT.rotated(float(r[0])) * mid, e)
+	return [angle, hand - Vector2.RIGHT.rotated(angle) * mid, sweeping]
 
 
 # --- The hammer in both hands ------------------------------------------------------
@@ -4844,7 +4886,9 @@ func _hammer_pose() -> Array:
 	var aim := anim_dir.angle()
 	var te := step_elapsed
 	var from_a := aim + pose_from_angle
-	var from_hand: Vector2 = bow_from[1]
+	# (Version 82: the places below are where the two hands are; the hammer is put so they hold it there.)
+	var mid := _grip_mid()
+	var from_hand: Vector2 = (bow_from[1] as Vector2) + Vector2.RIGHT.rotated(from_a) * mid
 	var angle := aim
 	var hand := HAMMER_CHEST
 	var sweeping := false
@@ -4897,8 +4941,8 @@ func _hammer_pose() -> Array:
 		var r := _rest_pose()
 		var e := settle * settle * (3.0 - 2.0 * settle)
 		angle = lerp_angle(angle, r[0], e)
-		hand = hand.lerp(r[1], e)
-	return [angle, hand, sweeping]
+		hand = hand.lerp((r[1] as Vector2) + Vector2.RIGHT.rotated(float(r[0])) * mid, e)
+	return [angle, hand - Vector2.RIGHT.rotated(angle) * mid, sweeping]
 
 
 ## Ready stance: the sword held up just in front of him, always in his right hand
@@ -4909,6 +4953,10 @@ const READY_ANGLE := {"right": -0.85, "left": -(PI - 0.85), "down": -1.85, "up":
 	"down_right": -1.5, "down_left": -(PI - 1.5), "up_right": -1.1, "up_left": -(PI - 1.1)}
 
 func _rest_pose() -> Array:
+	var held := _hold_entry(_weapon_kind())
+	if not held.is_empty():
+		# The Art builder's rest pose (version 82): the weapon's pivot (the bow's grip) from the hand point.
+		return [_hold_angle(float(held["angle"])), _hand_point() + _hold_pt(held["grip"] if _is_bow() else held["weapon_hand"])]
 	if _is_bow():
 		var a: float = BOW_READY.get(facing8, BOW_READY.get(facing, 0.2))
 		return [a, _hand_point() + Vector2(BOW_OUT * signf(cos(a)), 0.0)]
@@ -5201,9 +5249,10 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		SwordArt.draw(layer, blade, grip, [], "hand", glow, -SwordArt.pivot(blade, grip, "hand"), _spirit_tint(layer),
 			str(weapon.get("pommel", "plain_pommel")), SwordArt.one_edged(blade) and _edge_flipped(angle),
 			str(weapon.get("arrows", "")) if _is_staff() else "")
-	# The fist sits on the grip but is drawn upright, never spun with the sword.
+	# The fist sits on the grip but is drawn upright, never spun with the sword. (Both hands on a hammer or a staff:
+	# the fists go with the forearms, on the hold's layers.)
 	var fist := Art.texture("body/hand.png")
-	if fist != null:
+	if fist != null and not hold_now.get("own_fists", false):
 		layer.draw_set_transform(hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
 		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 		if _is_hammer():
@@ -5256,10 +5305,276 @@ func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	BowArt.draw_hand(layer, limbs, str(weapon["grip"]), str(weapon.get("pommel", "plain_string")), str(weapon.get("arrows", "")),
 		[], glow, bow_draw, bow_nocked, _spirit_tint(layer))
 	var fist := Art.texture("body/hand.png")
-	if fist != null:
+	if fist != null and not hold_now.get("own_fists", false):
 		layer.draw_set_transform(off + pose_hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
 		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# --- Holding the hammer, the staff and the bow (version 82) -------------------------------------------------------
+# The Art builder's rest poses (art/body/holds.json, from holds2.py; Darren, 28 November 23:06Z: "Finally"). A hammer
+# rests on the shoulder and a staff across the body, both fists on it, with forearms from the elbows to the fists (the
+# body strips *_two have both lower arms off). The bow hangs in the hand at the side, its back out and its string to
+# the body; side on it is held a little in front on a short forearm (*_bow: the near lower arm off). Everything is in
+# screen px from the body's hand point; the left facings mirror the right ones (x -> -x, angle -> PI - angle).
+# Claude's: in a blow, a shot or while it eases back to rest the fists stay where they sit on the weapon and the
+# forearms reach from the same elbows to wherever they are (as the Art builder asked); a blow moves the hands (the
+# old blow places are now where the two fists' middle is); the weapon is then behind the body facing away or when a
+# hammer or staff is raised, with both arms (so it never hides the face or the chest), in front otherwise (the rest
+# poses' layers are for standing still); facing away the forearms show only in a blow, from holds2.py's elbows.
+
+const HOLDS := "body/holds.json"
+const ARM_LINE := Color8(25, 20, 42)        # the forearm's outline (holds.json "forearm")
+## Facing away no forearm is drawn at rest (the hands are in front of him, out of sight). A blow brings the weapon
+## out to where they show: the elbows then, from holds2.py's ARMS (screen px from the hand point).
+const AWAY_ELBOWS := {"up": [Vector2(-20, -4), Vector2(2, -4)], "up_right": [Vector2(-20, -4), Vector2(0, -4)]}
+const RAISED := -0.5        # in a blow a hammer or staff with its head up this far (the sine of its angle) is behind you
+## The face, from the player's centre (screen px): its skin, 16 wide from the brow to the chin, its middle by facing
+## (the left ones mirrored). In a blow a hammer or staff that would lie over it is drawn behind you.
+const FACE_MIDDLE := {"down": 0.0, "down_right": 2.0, "right": 5.0}
+const FACE_TOP := -30.0
+const FACE_BOTTOM := -20.0
+## How the weapon is held this frame (worked out by _update_hold): {behind, own_fists, arms: [{from, to, on}],
+## fists: [{at, on}]}, with "on" the layer ("back", "mid", "front"). Empty: no hold (a sword, empty hands, a tool).
+var hold_now := {}
+static var _arm_cache := {}
+
+
+## The kind of weapon in the hand that has a hold: "hammer", "staff", "bow", or "".
+func _weapon_kind() -> String:
+	if not weapon.has("blade"):
+		return ""
+	if _is_hammer():
+		return "hammer"
+	if _is_staff():
+		return "staff"
+	if _is_bow():
+		return "bow"
+	return ""
+
+
+## The same while it is in the hands now: not while a tool swings or you are down.
+func _hold_kind() -> String:
+	if tool_dir != Vector2.ZERO or is_down or rise_timer > 0.0:
+		return ""
+	return _weapon_kind()
+
+
+## holds.json's pose of `kind` for the way the body faces (a left facing: the right one, mirrored by _hold_pt and
+## _hold_angle).
+func _hold_entry(kind: String) -> Dictionary:
+	if kind == "":
+		return {}
+	var poses: Dictionary = Art.json(HOLDS).get("poses", {})
+	return poses.get(kind, {}).get(facing8.replace("left", "right"), {})
+
+
+func _hold_pt(a) -> Vector2:
+	var v := Vector2(float(a[0]), float(a[1]))
+	return Vector2(-v.x, v.y) if facing8.ends_with("left") else v
+
+
+func _hold_angle(a: float) -> float:
+	return PI - a if facing8.ends_with("left") else a
+
+
+## Both hands on a hammer or a staff: how far along it from its pivot toward its head (screen px) the middle of the
+## two fists is, for the way you face (0: no hold). A blow moves the hands, and the weapon is put so they hold it.
+func _grip_mid() -> float:
+	var e := _hold_entry(_weapon_kind())
+	if e.is_empty() or (e.get("fists", []) as Array).size() != 2:
+		return 0.0
+	var d := Vector2.RIGHT.rotated(_hold_angle(float(e["angle"])))
+	var at := _hold_pt(e["weapon_hand"])
+	return ((_hold_pt(e["fists"][0]) - at).dot(d) + (_hold_pt(e["fists"][1]) - at).dot(d)) * 0.5
+
+
+## Would the hammer or staff in the hand, as it is posed now, lie over the face? (From its butt to its head along
+## the pivot's line, a pixel either side.)
+func _hides_face() -> bool:
+	var base := facing8.replace("left", "right")
+	if not FACE_MIDDLE.has(base) or not weapon.has("blade"):
+		return false
+	var mx: float = FACE_MIDDLE[base] * (-1.0 if facing8.ends_with("left") else 1.0)
+	var face := Rect2(mx - 8.0, FACE_TOP, 16.0, FACE_BOTTOM - FACE_TOP).grow(1.0)
+	var blade: String = weapon["blade"]
+	var grip: String = weapon["grip"]
+	var piv := SwordArt.pivot(blade, grip, "hand")
+	var size := SwordArt.frame_size(blade, grip, "hand")
+	var d := Vector2.RIGHT.rotated(pose_angle) * Art.PIXEL
+	var head := pose_hand + d * piv.y
+	var butt := pose_hand - d * (size.y - piv.y)
+	for k in 17:
+		if face.has_point(butt.lerp(head, float(k) / 16.0)):
+			return true
+	return false
+
+
+## Standing with it at rest: not in a blow, a shot, a spin or easing back after one.
+func _held_still() -> bool:
+	return current_step < 0 and hold_button < 0 and snipe_button < 0 and return_t <= 0.0
+
+
+## A place put on the body's own pixels (whole art pixels from the feet).
+static func _on_pixels(p: Vector2) -> Vector2:
+	return FEET + ((p - FEET) / Art.PIXEL).round() * Art.PIXEL
+
+
+## An elbow, going with the body when it leans or squashes in a blow.
+func _elbow(p: Vector2) -> Vector2:
+	return _on_pixels(FEET + ((p - FEET) * squash).rotated(lean))
+
+
+func _update_hold() -> void:
+	hold_now = {}
+	var kind := _hold_kind()
+	var e := _hold_entry(kind)
+	if not e.is_empty() and weapon_group.visible:
+		hold_now = _work_out_hold(kind, e)
+		weapon_group.show_behind_parent = hold_now["behind"]
+	for n in [arms_back, arms_mid, arms_front]:
+		n.visible = not hold_now.is_empty()
+		n.self_modulate = self_modulate     # the land's light on the body is on its forearms too
+		if n.visible:
+			n.queue_redraw()
+
+
+func _work_out_hold(kind: String, e: Dictionary) -> Dictionary:
+	var still := _held_still()
+	var layer := str(e.get("layer", "front"))
+	var away := facing8 in ["up", "up_left", "up_right"]
+	# In a blow a hammer or staff raised (its head up the screen: over the head, hauled back over the shoulder) is
+	# behind you with both arms, so it never hides the face or the chest.
+	var raised := not still and kind != "bow" and (away or sin(pose_angle) < RAISED)
+	var behind := (layer != "front") if still else (away or raised or (kind != "bow" and _hides_face()))
+	var out := {"behind": behind, "own_fists": false, "arms": [], "fists": []}
+	var hand := _hand_point()
+	if kind == "bow":
+		var grip := _on_pixels(pose_hand)
+		if _strip_suffix() == "_bow":
+			# Side on: a forearm from the near elbow to the grip, under the bow and its fist.
+			for fa in e.get("forearms", []):
+				out["arms"].append({"from": _elbow(hand + _hold_pt(fa["from_elbow"])), "to": grip, "on": "mid"})
+		if still and layer == "behind":
+			# At the side the bow is under the body and the fist over it, at the grip.
+			out["own_fists"] = true
+			out["fists"].append({"at": grip, "on": "front"})
+		return out
+	# A hammer or a staff: the fists where they sit on it at rest, turned with it.
+	out["own_fists"] = true
+	var rest_a := _hold_angle(float(e["angle"]))
+	var rest_at := _hold_pt(e["weapon_hand"])
+	var fists: Array = []
+	for f in e.get("fists", []):
+		fists.append(_on_pixels(pose_hand + (_hold_pt(f) - rest_at).rotated(pose_angle - rest_a)))
+	var arms: Array = e.get("forearms", [])
+	if not arms.is_empty():
+		for fa in arms:
+			var i := int(fa["to_fist"])
+			var on := "back" if fa.get("behind_body", false) or raised else "front"
+			out["arms"].append({"from": _elbow(hand + _hold_pt(fa["from_elbow"])), "to": fists[i], "on": on})
+			out["fists"].append({"at": fists[i], "on": on})
+	elif not still and fists.size() == 2:
+		# Facing away, in a blow: under the body, each elbow to the fist nearer it at rest.
+		var els: Array = AWAY_ELBOWS.get(facing8.replace("left", "right"), [])
+		if els.size() == 2:
+			var ea := hand + _hold_pt(els[0])
+			var eb := hand + _hold_pt(els[1])
+			var f0 := hand + _hold_pt(e["fists"][0])
+			var f1 := hand + _hold_pt(e["fists"][1])
+			var straight := ea.distance_to(f0) + eb.distance_to(f1) <= ea.distance_to(f1) + eb.distance_to(f0)
+			for pair in [[ea, 0 if straight else 1], [eb, 1 if straight else 0]]:
+				out["arms"].append({"from": _elbow(pair[0]), "to": fists[pair[1]], "on": "back"})
+				out["fists"].append({"at": fists[pair[1]], "on": "back"})
+	return out
+
+
+func _arms_layer(name_: String, on: String) -> Node2D:
+	var n := Node2D.new()
+	n.name = name_
+	n.visible = false
+	add_child(n)
+	n.draw.connect(func(): _draw_arms_on(n, Vector2.ZERO, on, _flash_tint()))
+	return n
+
+
+## The forearms and fists of the hold that are on layer `on`, moved by `off` (a Spectre's are yours again).
+func _draw_arms_on(layer: CanvasItem, off: Vector2, on: String, tint: Color) -> void:
+	if hold_now.is_empty():
+		return
+	for a in hold_now["arms"]:
+		if a["on"] != on:
+			continue
+		var e := Vector2i((((a["from"] as Vector2) - FEET) / Art.PIXEL).round())
+		var f := Vector2i((((a["to"] as Vector2) - FEET) / Art.PIXEL).round())
+		var made := forearm_picture(character, e, f)
+		layer.draw_set_transform(off + FEET + Vector2(made[1]) * Art.PIXEL, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+		layer.draw_texture(made[0], Vector2.ZERO, tint)
+	var fist := Art.texture("body/hand.png")
+	if fist != null:
+		for f in hold_now["fists"]:
+			if f["on"] != on:
+				continue
+			layer.draw_set_transform(off + (f["at"] as Vector2), 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor(), tint)
+	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A forearm as the Art builder draws it (holds2.py `forearm`): a line 2 art px thick from the elbow to the fist, in
+## the shirt colour, the pixels on its lower and right edges in the shade, a 1 px outline round it. In art pixels from
+## the feet; the cells: 0 the shirt colour, 1 the shade, 2 the outline. (Rounded half to even, as Python rounds, so
+## it lands on the same pixels as the agreed pictures.)
+static func forearm_cells(e: Vector2i, f: Vector2i) -> Dictionary:
+	var fill := {}
+	var n := maxi(absi(f.x - e.x), absi(f.y - e.y)) * 2 + 1
+	for k in n + 1:
+		var t := float(k) / float(maxi(n, 1))
+		var x := _round_even(float(e.x) + float(f.x - e.x) * t)
+		var y := _round_even(float(e.y) + float(f.y - e.y) * t)
+		for dx in 2:
+			for dy in 2:
+				fill[Vector2i(x + dx, y + dy)] = true
+	var out := {}
+	for c in fill:
+		out[c] = 1 if not fill.has(c + Vector2i(0, 1)) or not fill.has(c + Vector2i(1, 0)) else 0
+	for c in fill:
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not fill.has(c + d):
+				out[c + d] = 2
+	return out
+
+
+static func _round_even(v: float) -> int:
+	if v - floorf(v) == 0.5:
+		return int(2.0 * roundf(v * 0.5))
+	return int(roundf(v))
+
+
+## The forearm's picture and its top left (art pixels from the feet), made once for each shape. (The rounding
+## depends on whether the elbow is on an odd or even pixel, so that is part of the shape.)
+static func forearm_picture(who: String, e: Vector2i, f: Vector2i) -> Array:
+	var par := Vector2i(posmod(e.x, 2), posmod(e.y, 2))
+	var key := "%s %d %d %d %d" % [who, f.x - e.x, f.y - e.y, par.x, par.y]
+	if not _arm_cache.has(key):
+		var cols: Dictionary = Art.json(HOLDS).get("colours", {}).get(who, {})
+		var shirt := _rgb(cols.get("W", []), Color8(170, 144, 112))
+		var shade := _rgb(cols.get("w", []), Color8(122, 96, 80))
+		var cells := forearm_cells(par, par + f - e)
+		var lo := Vector2i(1 << 20, 1 << 20)
+		var hi := -lo
+		for c in cells:
+			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+		var img := Image.create(hi.x - lo.x + 1, hi.y - lo.y + 1, false, Image.FORMAT_RGBA8)
+		for c in cells:
+			img.set_pixelv(c - lo, [shirt, shade, ARM_LINE][int(cells[c])])
+		_arm_cache[key] = [ImageTexture.create_from_image(img), lo - par]
+	var made: Array = _arm_cache[key]
+	return [made[0], e + (made[1] as Vector2i)]
+
+
+static func _rgb(a, fallback: Color) -> Color:
+	return Color8(int(a[0]), int(a[1]), int(a[2])) if a is Array and a.size() >= 3 else fallback
 
 
 ## Where the other hand is: the sword hand's place mirrored across the body. Side

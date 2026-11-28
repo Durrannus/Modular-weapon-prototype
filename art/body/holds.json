@@ -1,0 +1,425 @@
+{
+ "note": "The rest poses of holds2.py in the game's terms, for the Prototype builder (version 81), plus the body strips with the\nlower arms off. Everything in SCREEN px (Art.PIXEL 2), relative to the body's hand point for that frame, x right,\ny down; angles in radians as player.gd uses them (the picture's top along the angle; the bow: where an arrow would\npoint). Left facings mirror the right ones (x -> -x, angle -> PI - angle), as the game already does.",
+ "layers": {
+  "front": "weapon, forearms and fists over the body",
+  "behind": "weapon under the body; forearms and fists over it",
+  "hidden": "facing away: weapon under the body, no forearms or fists drawn (the hands are in front of him)"
+ },
+ "forearm": "a 2 art px thick line from the elbow to the fist (or bow grip), shirt colour W, the pixels on its lower and right edges in w, a 1 art px outline (25,20,42) round it; drawn before the fist. Colours per crew below. During a blow keep the same elbows and draw to wherever the fists are.",
+ "fist": "body/hand.png (5x4) upright at each fist, on whole pixels",
+ "weapon_hand": "where the weapon's own pivot (the grip json 'pivot') goes, relative to the hand point, screen px: use it as the draw position with the angle",
+ "colours": {
+  "crew_a": {
+   "v": [
+    74,
+    54,
+    56
+   ],
+   "w": [
+    122,
+    96,
+    80
+   ],
+   "W": [
+    170,
+    144,
+    112
+   ],
+   "x": [
+    212,
+    192,
+    148
+   ]
+  },
+  "crew_b": {
+   "v": [
+    62,
+    58,
+    76
+   ],
+   "w": [
+    94,
+    90,
+    108
+   ],
+   "W": [
+    130,
+    128,
+    140
+   ],
+   "x": [
+    170,
+    168,
+    168
+   ]
+  }
+ },
+ "poses": {
+  "hammer": {
+   "down": {
+    "angle": -1.95,
+    "layer": "behind",
+    "fists": [
+     [
+      8,
+      4
+     ],
+     [
+      4,
+      -6
+     ]
+    ],
+    "weapon_hand": [
+     6.5,
+     0.3
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       2,
+       -4
+      ],
+      "to_fist": 1,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       20,
+       -4
+      ],
+      "to_fist": 0,
+      "behind_body": false
+     }
+    ]
+   },
+   "down_right": {
+    "angle": -2.05,
+    "layer": "behind",
+    "fists": [
+     [
+      8,
+      4
+     ],
+     [
+      4,
+      -4
+     ]
+    ],
+    "weapon_hand": [
+     6.2,
+     0.5
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       2,
+       -4
+      ],
+      "to_fist": 1,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       18,
+       -4
+      ],
+      "to_fist": 0,
+      "behind_body": false
+     }
+    ]
+   },
+   "right": {
+    "angle": -2.45,
+    "layer": "behind",
+    "fists": [
+     [
+      6,
+      6
+     ],
+     [
+      -2,
+      0
+     ]
+    ],
+    "weapon_hand": [
+     -0.2,
+     0.9
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       0,
+       -4
+      ],
+      "to_fist": 1,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       4,
+       -6
+      ],
+      "to_fist": 0,
+      "behind_body": true
+     }
+    ]
+   },
+   "up_right": {
+    "angle": -1.2,
+    "layer": "hidden",
+    "fists": [
+     [
+      -2,
+      6
+     ],
+     [
+      2,
+      -4
+     ]
+    ],
+    "weapon_hand": [
+     -0.6,
+     2.3
+    ],
+    "body": "_two",
+    "forearms": []
+   },
+   "up": {
+    "angle": -1.2,
+    "layer": "hidden",
+    "fists": [
+     [
+      0,
+      6
+     ],
+     [
+      4,
+      -4
+     ]
+    ],
+    "weapon_hand": [
+     1.4,
+     2.3
+    ],
+    "body": "_two",
+    "forearms": []
+   }
+  },
+  "staff": {
+   "down": {
+    "angle": -2.45,
+    "layer": "front",
+    "fists": [
+     [
+      24,
+      10
+     ],
+     [
+      12,
+      0
+     ]
+    ],
+    "weapon_hand": [
+     9.4,
+     -2.1
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       2,
+       -4
+      ],
+      "to_fist": 1,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       20,
+       -4
+      ],
+      "to_fist": 0,
+      "behind_body": false
+     }
+    ]
+   },
+   "down_right": {
+    "angle": -2.4,
+    "layer": "front",
+    "fists": [
+     [
+      24,
+      10
+     ],
+     [
+      12,
+      0
+     ]
+    ],
+    "weapon_hand": [
+     10.0,
+     -2.8
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       2,
+       -4
+      ],
+      "to_fist": 1,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       18,
+       -4
+      ],
+      "to_fist": 0,
+      "behind_body": false
+     }
+    ]
+   },
+   "right": {
+    "angle": -1.2,
+    "layer": "front",
+    "fists": [
+     [
+      6,
+      10
+     ],
+     [
+      12,
+      -4
+     ]
+    ],
+    "weapon_hand": [
+     12.9,
+     -7.7
+    ],
+    "body": "_two",
+    "forearms": [
+     {
+      "from_elbow": [
+       0,
+       -4
+      ],
+      "to_fist": 0,
+      "behind_body": false
+     },
+     {
+      "from_elbow": [
+       4,
+       -6
+      ],
+      "to_fist": 1,
+      "behind_body": true
+     }
+    ]
+   },
+   "up_right": {
+    "angle": -1.0,
+    "layer": "hidden",
+    "fists": [
+     [
+      -14,
+      8
+     ],
+     [
+      -6,
+      -6
+     ]
+    ],
+    "weapon_hand": [
+     -3.7,
+     -8.0
+    ],
+    "body": "_two",
+    "forearms": []
+   },
+   "up": {
+    "angle": -1.1,
+    "layer": "hidden",
+    "fists": [
+     [
+      -8,
+      8
+     ],
+     [
+      0,
+      -6
+     ]
+    ],
+    "weapon_hand": [
+     0.6,
+     -8.9
+    ],
+    "body": "_two",
+    "forearms": []
+   }
+  },
+  "bow": {
+   "down": {
+    "angle": 2.992,
+    "layer": "behind",
+    "grip": [
+     -4,
+     -2
+    ],
+    "body": "",
+    "forearms": []
+   },
+   "down_right": {
+    "angle": 2.992,
+    "layer": "behind",
+    "grip": [
+     -4,
+     -2
+    ],
+    "body": "",
+    "forearms": []
+   },
+   "right": {
+    "angle": 0.3,
+    "layer": "front",
+    "grip": [
+     14,
+     2
+    ],
+    "body": "_bow",
+    "forearms": [
+     {
+      "from_elbow": [
+       0,
+       -4
+      ],
+      "to": "grip"
+     }
+    ]
+   },
+   "up_right": {
+    "angle": 0.15,
+    "layer": "behind",
+    "grip": [
+     4,
+     -2
+    ],
+    "body": "",
+    "forearms": []
+   },
+   "up": {
+    "angle": 0.15,
+    "layer": "behind",
+    "grip": [
+     4,
+     -2
+    ],
+    "body": "",
+    "forearms": []
+   }
+  }
+ }
+}
