@@ -421,5 +421,5 @@
   }
  },
  "glow": true,
- "note": "Verdigris & Ember players, about 27 px tall. Same frame, feet and strip names as before. hand = the character's right hand. Every strip has a _glow.png: a thin lit rim along the top edges, draw it unshaded on top."
+ "note": "New Highlands look (28 Nov 2026): the same people, maps, frames, feet, strips and hand points, on the land's hue-shifted ramps with a lit upper-left edge, speck texture and the coloured outline. Every strip has a _glow.png (a thin lit rim along the top edges, drawn unshaded on top), as before."
 }

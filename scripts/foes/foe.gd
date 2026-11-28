@@ -55,7 +55,7 @@ static var DOZE_SIGHT := 0.6         # how far one busy, sitting or asleep sees 
 static var fires: Array = []         # the land's camp fires (world units): a group with one near its home sits round it
 const TILE := 32.0
 const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
-const FIRE_SIT := 80.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
+const FIRE_SIT := 90.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
 const DOZING := ["busy", "sit", "sleep"]       # (what it does with its eyes elsewhere)
 const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff"]
 
@@ -88,6 +88,7 @@ var startled := 0.0            # seconds of being startled left (its group has j
 var _life_spot := Vector2.INF  # where it is walking to
 var _life_mate = null          # the one of its group it went over to
 var _life_dice := RandomNumberGenerator.new()
+var _crowd_t := 0.0            # (looked at twice a second: is one of its group standing on top of it?)
 
 
 func _ready() -> void:
@@ -208,6 +209,7 @@ func _calm(delta: float) -> Vector2:
 	if life != "home" and global_position.distance_to(home) > leash():
 		_set_life("home", 30.0)
 	life_t -= delta
+	_crowd_t -= delta
 	match life:
 		"home":
 			if global_position.distance_to(home) < 26.0:
@@ -230,7 +232,7 @@ func _calm(delta: float) -> Vector2:
 				_set_life("stand", 1.0)
 				return Vector2.ZERO
 			var at: Vector2 = _life_mate.global_position
-			if global_position.distance_to(at) < 34.0 or life_t <= 0.0:
+			if global_position.distance_to(at) < _gap_to(_life_mate) + 4.0 or life_t <= 0.0:
 				_face_to(at)
 				if _life_mate.life in ["stand", "with_mate"]:
 					_life_mate._face_to(global_position)
@@ -240,6 +242,9 @@ func _calm(delta: float) -> Vector2:
 		_:
 			if life_t <= 0.0:
 				_next_life(doings)
+			elif _crowd_t <= 0.0:
+				_crowd_t = 0.5
+				_make_room()
 	return Vector2.ZERO
 
 
@@ -327,6 +332,36 @@ func _roam_reach() -> float:
 	return r
 
 
+## How far apart two of a group keep while they stand about (centres, world units): each must read as its own foe, so
+## about half a body width shows between them (the project's review of version 79).
+func _gap_to(e) -> float:
+	return 0.75 * (body_w() + float(e.body_w()))
+
+
+## About how wide its picture is (world units): its frame, less the frame's spare edge.
+func body_w() -> float:
+	var f: Array = _art_info().get("frame", [24, 24])
+	return float(f[0]) * art_px() * 0.8
+
+
+## Standing still with one of its group well inside the gap (walked into, or both stopped on one spot): it steps aside,
+## out to the gap.
+func _make_room() -> void:
+	for e in allies():
+		var d: float = global_position.distance_to(e.global_position)
+		var gap: float = _gap_to(e)
+		if d >= gap * 0.7:
+			continue                  # (a little nearer than the gap is fine: it only steps aside from real crowding)
+		var away: Vector2 = (global_position - e.global_position).normalized() if d > 0.5 else Vector2.from_angle(_life_dice.randf() * TAU)
+		for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
+			var to: Vector2 = global_position + away.rotated(turn) * (gap - d + 10.0)
+			if _roam_ok(to, global_position):
+				_life_spot = to
+				_set_life("wander", 2.0)
+				return
+		return
+
+
 ## How far from home it may be before it walks back: a little past where it wanders, or as far as its camp fire.
 func leash() -> float:
 	var far := _roam_reach() + 64.0
@@ -367,14 +402,13 @@ func _fire() -> Vector2:
 func _fire_spot(fire: Vector2) -> Vector2:
 	var taken: Array = []
 	for e in allies():
-		if e.life in ["sit", "to_sit"]:
-			taken.append(e._life_spot if e.life == "to_sit" else e.global_position)
+		taken.append(e._life_spot if e.life in ["to_sit", "wander"] and e._life_spot != Vector2.INF else e.global_position)
 	for i in 12:
 		var a := _life_dice.randf_range(-0.35, PI + 0.35)
 		var p := fire + Vector2(cos(a), sin(a) * 0.75) * FIRE_SIT * _life_dice.randf_range(0.9, 1.25)
 		if not _roam_ok(p, fire):
 			continue
-		if taken.any(func(q): return (q as Vector2).distance_to(p) < 44.0):
+		if taken.any(func(q): return (q as Vector2).distance_to(p) < _gap_to(self)):
 			continue
 		return p
 	return Vector2.INF

@@ -6,6 +6,9 @@ extends SceneTree
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const Art := preload("res://scripts/art.gd")
 
 var failures := 0
 var checks := 0
@@ -37,6 +40,7 @@ func _init() -> void:
 	test_blade_shapes()
 	test_presets()
 	test_thread_lines()
+	test_hand_pictures()
 	print("%d checks, %d failed" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -554,3 +558,31 @@ func test_presets() -> void:
 	eq(b.pommel, "heavy_pommel", "the pommel goes on")
 	eq(b.line, ["shockwave", "twice", "weak_point", "leap"], "grip slots keep the grip's fittings, blade slots the blade's, the missing band is left off")
 	check(SwingBuild.valid_data(b.get_data()), "and the sword is still a valid one")
+
+
+## Version 80: every part's picture in the hand has a 1 px outline round it, so
+## it is 2 px bigger than its numbers say and is drawn 1 px up and left. The part
+## inside stays where the numbers put it (its pivot, slots and pommel seat).
+func test_hand_pictures() -> void:
+	for w in ["sword", "hammer", "staff"]:
+		for id in SwingBuild.heads_of(w):
+			var tex := SwordArt.part_texture("blades", id, "hand")
+			check(tex != null and SwordArt.pad(tex, SwordArt.blade_size(id, "hand")) == Vector2.ONE, "%s: its outlined picture is drawn 1 px up and left" % id)
+		for id in SwingBuild.grips_of(w):
+			var tex := SwordArt.part_texture("grips", id, "hand")
+			check(tex != null and SwordArt.pad(tex, SwordArt.grip_size(id, "hand")) == Vector2.ONE, "%s: its outlined picture is drawn 1 px up and left" % id)
+		for id in SwingBuild.butts_of(w):
+			var tex := SwordArt.part_texture("pommels", id, "hand")
+			check(tex != null and SwordArt.pad(tex, SwordArt.pommel_size(id, "hand")) == Vector2.ONE, "%s: its outlined picture is drawn 1 px up and left" % id)
+	# A picture without an outline is drawn where it always was.
+	var plain := ImageTexture.create_from_image(Image.create(7, 19, false, Image.FORMAT_RGBA8))
+	eq(SwordArt.pad(plain, Vector2(7, 19)), Vector2.ZERO, "a picture the size of its numbers has no pad")
+	for id in SwingBuild.LIMBS:
+		var tex := Art.texture("swing/bow/limbs/%s_hand.png" % id)
+		var info: Dictionary = BowArt.data().get("limbs", {}).get(id, {}).get("hand", {})
+		var fr: Array = info.get("frame", [0, 0])
+		var fw := float(tex.get_width()) / maxi(int(info.get("frames", 3)), 1)
+		check(fw == float(fr[0]) + 2.0 and float(tex.get_height()) == float(fr[1]) + 2.0, "%s: each frame has its 1 px outline" % id)
+	# The small fist is an even size, so it is put on whole pixels.
+	var fist := Art.texture("body/hand.png")
+	check(fist != null and fist.get_size() == Vector2(5, 4), "the small fist is 5 by 4")

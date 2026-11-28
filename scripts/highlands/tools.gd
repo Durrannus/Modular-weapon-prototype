@@ -1083,7 +1083,7 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var fist := Art.texture("body/hand.png")
 	if fist != null:
 		layer.draw_set_transform(hand, 0.0, Vector2(UNIT, UNIT))
-		layer.draw_texture(fist, -fist.get_size() * 0.5)
+		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

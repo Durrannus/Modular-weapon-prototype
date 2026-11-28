@@ -1232,8 +1232,21 @@ func _roaming() -> void:
 	var busy := false
 	var shown := {}
 	var far_off := 0.0
+	var close_before := {}
+	var merged := 0
 	for k in 30:
 		await _frames(60)
+		# Two of them standing still on top of each other, two looks running, read as one foe (the review of version 79).
+		var close_now := {}
+		for i in pack.members.size():
+			for j in range(i + 1, pack.members.size()):
+				var a = pack.members[i]
+				var b = pack.members[j]
+				if a.velocity.length() < 15.0 and b.velocity.length() < 15.0 and a.global_position.distance_to(b.global_position) < a._gap_to(b) * 0.45:
+					close_now[Vector2i(i, j)] = true
+					if close_before.has(Vector2i(i, j)):
+						merged += 1
+		close_before = close_now
 		for e in pack.members:
 			if e.life == "sit" and e.global_position.distance_to(fire) < Foe.FIRE_SIT * 1.8:
 				by_fire = true
@@ -1251,6 +1264,7 @@ func _roaming() -> void:
 	_check(busy, "some of them get busy")
 	_check(shown.has("sit") and shown.has("busy"), "and are drawn doing it (%s)" % str(shown.keys()))
 	_check(far_off < 8.0, "nobody wanders off from home, or from its fire (%.0f)" % far_off)
+	_check(merged == 0, "no two of them stand on top of each other for long (%d times)" % merged)
 	# Busy, sitting or asleep, it sees less far.
 	var e0 = pack.members[0]
 	e0.life = "sit"

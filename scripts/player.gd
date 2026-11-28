@@ -5178,7 +5178,7 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		var bare := Art.texture("body/hand.png")
 		if bare != null:
 			layer.draw_set_transform(off + _hand_point(), 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-			layer.draw_texture(bare, -bare.get_size() * 0.5)
+			layer.draw_texture(bare, -(bare.get_size() * 0.5).floor())
 			layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if _is_bow():
@@ -5205,11 +5205,11 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	var fist := Art.texture("body/hand.png")
 	if fist != null:
 		layer.draw_set_transform(hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-		layer.draw_texture(fist, -fist.get_size() * 0.5)
+		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 		if _is_hammer():
 			# A hammer is held in both hands: the other fist, further up the haft.
 			layer.draw_set_transform(hand + Vector2.RIGHT.rotated(angle) * HAMMER_HANDS * Art.PIXEL, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-			layer.draw_texture(fist, -fist.get_size() * 0.5)
+			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -5258,7 +5258,7 @@ func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	var fist := Art.texture("body/hand.png")
 	if fist != null:
 		layer.draw_set_transform(off + pose_hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
-		layer.draw_texture(fist, -fist.get_size() * 0.5)
+		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

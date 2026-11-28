@@ -125,7 +125,11 @@ static func draw_hand(ci: CanvasItem, limbs: String, grip: String, string: Strin
 		var frames := maxi(int(info.get("frames", 3)), 1)
 		var fw := float(limb_tex.get_width()) / frames
 		var f := mini(frame_for(draw), frames - 1)
-		ci.draw_texture_rect_region(limb_tex, Rect2(-g, Vector2(fw, limb_tex.get_height())), Rect2(f * fw, 0, fw, limb_tex.get_height()), tint)
+		# Since version 80 each frame has a 1 px outline round it, so it is drawn
+		# that much up and left (the same rule as SwordArt.pad).
+		var fr: Array = info.get("frame", [fw, limb_tex.get_height()])
+		var pad := ((Vector2(fw, limb_tex.get_height()) - Vector2(fr[0], fr[1])) * 0.5).floor().max(Vector2.ZERO)
+		ci.draw_texture_rect_region(limb_tex, Rect2(-g - pad, Vector2(fw, limb_tex.get_height())), Rect2(f * fw, 0, fw, limb_tex.get_height()), tint)
 	else:
 		# No picture: a plain curved stave.
 		var pts := PackedVector2Array()

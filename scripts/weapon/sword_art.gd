@@ -153,6 +153,25 @@ static func slot_center(blade: String, grip: String, scale: String, i: int) -> V
 	return slot_rect(blade, grip, scale, i).get_center()
 
 
+## The hand pictures since version 80 carry a 1 px dark outline round the part,
+## so each picture is 2 px bigger than the size its numbers give, and the part
+## inside still sits where the numbers put it. The picture is drawn `pad` up and
+## left: half of what it has over its numbers (0 for a picture without one).
+static func pad(tex: Texture2D, size: Vector2) -> Vector2:
+	return ((tex.get_size() - size) * 0.5).floor().max(Vector2.ZERO)
+
+
+## A pommel's (or a weight's, or a cap's) size by its numbers.
+static func pommel_size(pommel: String, scale: String) -> Vector2:
+	var s: Array = _entry("pommels", pommel).get(scale + "_size", [])
+	return Vector2(s[0], s[1]) if s.size() >= 2 else Vector2.ZERO
+
+
+static func grip_size(grip: String, scale: String) -> Vector2:
+	var s: Array = _part("grips", grip, scale).get("size", [])
+	return Vector2(s[0], s[1]) if s.size() >= 2 else Vector2.ZERO
+
+
 ## lit: slot index -> 0..1. A slot above 0.4 swaps to its _lit image.
 ## flip_blade: the blade's picture mirrored left to right, so a one-edged blade
 ## can cut the other way (its sockets sit on the centre line and stay put).
@@ -164,7 +183,7 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 	# On a hammer's or a staff's neck a band is the narrow one drawn for a bow's limb.
 	var head_host := "blade" if _weapon("blades", blade) == "sword" else "limb"
 	if blade_tex != null:
-		var at := origin + Vector2(blade_x(blade, scale), 0)
+		var at := origin + Vector2(blade_x(blade, scale), 0) - pad(blade_tex, blade_size(blade, scale))
 		if flip_blade:
 			ci.draw_texture_rect(blade_tex, Rect2(at + Vector2(blade_tex.get_width(), 0), Vector2(-blade_tex.get_width(), blade_tex.get_height())), false, tint)
 		else:
@@ -175,11 +194,11 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 			var seat := origin + Vector2(blade_x(blade, scale), 0) + crystal_at(blade, scale)
 			ci.draw_texture(crystal_tex, (seat - crystal_tex.get_size() * 0.5).round(), tint)
 	if grip_tex != null:
-		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale), tint)
+		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale) - pad(grip_tex, grip_size(grip, scale)), tint)
 	var pommel_tex := part_texture("pommels", pommel, scale)
 	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
 	if pommel_tex != null and not pa.is_empty():
-		ci.draw_texture(pommel_tex, origin + grip_origin(blade, scale) + Vector2(pa[0], pa[1]), tint)
+		ci.draw_texture(pommel_tex, origin + grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pad(pommel_tex, pommel_size(pommel, scale)), tint)
 	for i in line.size():
 		var id: String = line[i]
 		if id == "":
