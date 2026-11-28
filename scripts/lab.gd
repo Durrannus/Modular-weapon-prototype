@@ -471,6 +471,10 @@ static func _build_rows() -> void:
 	_add(p, g, "How far it lunges", "hound:LUNGE_DIST", "d", 5.0, 50.0, 800.0)
 	_add(p, g, "Shortest wait between lunges", "hound:REST_MIN", "s", 0.1, 0.2, 20.0)
 	_add(p, g, "Longest wait between lunges", "hound:REST_MAX", "s", 0.1, 0.2, 20.0)
+	g = "Before they notice you"
+	_add(p, g, "How far they wander from home (tiles)", "foe:ROAM", "n", 1.0, 0.0, 12.0)
+	_add(p, g, "Wandering pace (share of speed)", "foe:ROAM_PACE", "%", 0.05, 0.1, 1.0)
+	_add(p, g, "Busy, sitting or asleep, they see", "foe:DOZE_SIGHT", "%", 0.05, 0.1, 1.0)
 	g = "Every elite"
 	_add(p, g, "Size beside its kind", "foe:ELITE_SIZE", "%", 0.05, 1.0, 2.5)
 	_add(p, g, "Walking pace beside its kind", "foe:ELITE_SPEED", "%", 0.05, 0.5, 2.0)

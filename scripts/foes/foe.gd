@@ -20,6 +20,20 @@ extends "res://scripts/enemy.gd"
 ## art pixel becomes one and a half); a picture the book marks "drawn_big" is drawn as it is. Its body against the
 ## rock stays its kind's size, so it still fits every tunnel its kind does. (Claude's: the numbers, and that.)
 ##
+## THEY GO ABOUT THEIR DAY (version 79). Darren, 28 November 2026: "Have them roaming about too and not just still,
+## like they do things when not aware of you". A group that has not seen anybody no longer stands still at its home.
+## Each of it does one thing for a while, then another, from its kind's list (`_doings`). It wanders a few steps about
+## its home, or stands and looks about, or gets on with something (`busy`: a goblin whets its cleaver, a slinger
+## rummages in a heap, a brute knocks a dent out of its shield, a shaman stirs its bone pot). It may sit down, round
+## the camp fire if its home has one (`fires`), or go over to one of its group and stand with it. A hound sniffs about
+## or lies down and sleeps (hound.gd). It throws its own dice for all that (started from where it first stood), so
+## the game's shared dice are left for what decides a fight.
+##
+## Busy, sitting or asleep it is not looking, so it sees and hears only DOZE_SIGHT as far (`wary`, asked by pack.gd).
+## When its group notices you, one that was busy, sitting or asleep is startled first: its `notice` strip, about a
+## third of a second, before it fights. That is a chance to strike first. The one that was hit is not startled.
+## (The pictures are the Art builder's round 8 sheet. Claude's: every number, the list of doings and how often each.)
+##
 ## A WARD (the elite shaman's) makes a goblin impossible to hurt for a few seconds: `warded`.
 ##
 ## NO MARKS FOR THEIR ATTACKS. Darren, 23 November: "Not every enemy has to have telegraph markers for its moves,
@@ -34,6 +48,16 @@ const WARD_WORD_EVERY := 0.7
 ## An elite beside its kind (version 69; both in the lab).
 static var ELITE_SIZE := 1.5
 static var ELITE_SPEED := 1.15
+## Going about its day (version 79; in the lab).
+static var ROAM := 4.0               # tiles from its home it wanders, at most
+static var ROAM_PACE := 0.4          # the share of its speed it wanders at
+static var DOZE_SIGHT := 0.6         # how far one busy, sitting or asleep sees and hears, as a share of the usual
+static var fires: Array = []         # the land's camp fires (world units): a group with one near its home sits round it
+const TILE := 32.0
+const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
+const FIRE_SIT := 80.0               # and they sit about this far from its middle, on its near side (its smoke goes up behind)
+const DOZING := ["busy", "sit", "sleep"]       # (what it does with its eyes elsewhere)
+const LIFE_STRIPS := ["busy", "sit", "sleep", "sniff"]
 
 var pack = null                # the group it belongs to, or null (the test arena)
 var home := Vector2.INF        # where it stands when nothing is happening
@@ -58,6 +82,12 @@ var _side_t := 0.0
 var _side := 1.0
 var _word_t := 0.0
 var _own := 0                  # a small number of its own, from where it first stood: the same on every run and every machine
+var life := ""                 # what it is doing while its group is calm ("" choosing; see THEY GO ABOUT THEIR DAY)
+var life_t := 0.0              # and for how much longer
+var startled := 0.0            # seconds of being startled left (its group has just noticed somebody)
+var _life_spot := Vector2.INF  # where it is walking to
+var _life_mate = null          # the one of its group it went over to
+var _life_dice := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -69,6 +99,8 @@ func _ready() -> void:
 	_last_pos = position
 	# (Never the object's own number: that one differs from run to run, and the fights with it.)
 	_own = absi(int(round(position.x)) * 7 + int(round(position.y)) * 13)
+	_life_dice.seed = _own * 40503 + 7
+	life_t = _life_dice.randf_range(0.0, 2.5)        # (not all of a group starting something at the same moment)
 	_grow()
 
 
@@ -147,6 +179,9 @@ func _think(delta: float) -> Vector2:
 	mode_t -= delta
 	if not fighting():
 		return _calm(delta)
+	if startled > 0.0:
+		startled -= delta
+		return Vector2.ZERO
 	if target == null:
 		return Vector2.ZERO
 	return _fight(delta)
@@ -157,18 +192,244 @@ func _fight(_delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Nothing to fight: it walks home if it is away from it, getting its health back, and stands there.
+## Nothing to fight: it gets its health back and goes about its day round its home (version 79), walking home first
+## if it is far from it. A kind with nothing to do (`_doings` empty) walks home and stands there, as all did before.
 func _calm(delta: float) -> Vector2:
 	if mode != "idle":
 		_stand_down()
 	if hp < max_hp:
 		hp = minf(hp + max_hp * 0.4 * delta, max_hp)
-	if global_position.distance_to(home) > 26.0:
-		var v := _go(home, speed * 0.8, delta)
-		if v.length() > 1.0:
-			facing = v.normalized()
-		return v
+	var doings := _doings()
+	if pack == null or summoned or doings.is_empty():
+		life = ""
+		if global_position.distance_to(home) > 26.0:
+			return _walk(home, 0.8, delta)
+		return Vector2.ZERO
+	if life != "home" and global_position.distance_to(home) > leash():
+		_set_life("home", 30.0)
+	life_t -= delta
+	match life:
+		"home":
+			if global_position.distance_to(home) < 26.0:
+				_next_life(doings)
+				return Vector2.ZERO
+			return _walk(home, 0.8, delta)
+		"wander", "to_sit":
+			if global_position.distance_to(_life_spot) < 8.0 or life_t <= 0.0:
+				if life == "to_sit":
+					var fire := _fire()
+					if fire != Vector2.INF and absf(fire.x - global_position.x) > 2.0:
+						facing = Vector2(signf(fire.x - global_position.x), 0.0)
+					_set_life("sit", _life_dice.randf_range(8.0, 16.0))
+				else:
+					_set_life("stand", _life_dice.randf_range(1.0, 2.5))
+				return Vector2.ZERO
+			return _walk(_life_spot, float(ROAM_PACE), delta)
+		"to_mate":
+			if not _mate_ok():
+				_set_life("stand", 1.0)
+				return Vector2.ZERO
+			var at: Vector2 = _life_mate.global_position
+			if global_position.distance_to(at) < 34.0 or life_t <= 0.0:
+				_face_to(at)
+				if _life_mate.life in ["stand", "with_mate"]:
+					_life_mate._face_to(global_position)
+				_set_life("with_mate", _life_dice.randf_range(3.0, 6.0))
+				return Vector2.ZERO
+			return _walk(at, float(ROAM_PACE), delta)
+		_:
+			if life_t <= 0.0:
+				_next_life(doings)
 	return Vector2.ZERO
+
+
+## What its kind does while its group is calm, and how often (version 79): {doing: weight}. Empty: it stands at home.
+## Doings: "stand", "wander", "busy", "sit" (by the camp fire if there is one), "mate" (it goes over to one of its group),
+## and the hound's "sniff" and "sleep".
+func _doings() -> Dictionary:
+	if kind in GOBLINS:
+		return {"stand": 2.0, "wander": 4.0, "busy": 2.0, "sit": 2.0, "mate": 1.0}
+	return {}
+
+
+func _set_life(what: String, time: float) -> void:
+	life = what
+	life_t = time
+
+
+## It picks what to do next, by its own dice.
+func _next_life(doings: Dictionary) -> void:
+	_life_mate = null
+	var weights := doings.duplicate()
+	if weights.has("sit") and _fire() != Vector2.INF:
+		weights["sit"] = float(weights["sit"]) * 2.0      # (round a camp fire they sit more)
+	if life in weights and weights.size() > 1:
+		weights[life] = float(weights[life]) * 0.3        # (and seldom the same thing twice running)
+	var total := 0.0
+	for w in weights.values():
+		total += float(w)
+	var roll := _life_dice.randf() * total
+	var pick := "stand"
+	for k in weights:
+		roll -= float(weights[k])
+		if roll <= 0.0:
+			pick = k
+			break
+	match pick:
+		"wander":
+			_life_spot = _roam_spot()
+			if _life_spot == Vector2.INF:
+				_set_life("stand", 1.5)
+			else:
+				_set_life("wander", 7.0)
+		"sit":
+			var fire := _fire()
+			if fire != Vector2.INF:
+				_life_spot = _fire_spot(fire)
+				if _life_spot != Vector2.INF:
+					_set_life("to_sit", 8.0)
+					return
+			_set_life("sit", _life_dice.randf_range(8.0, 16.0))
+		"mate":
+			_life_mate = _pick_mate()
+			if _life_mate == null:
+				_set_life("stand", 1.5)
+			else:
+				_set_life("to_mate", 7.0)
+		"busy":
+			_set_life("busy", _life_dice.randf_range(4.0, 9.0))
+		"sniff":
+			_set_life("sniff", _life_dice.randf_range(2.0, 5.0))
+		"sleep":
+			_set_life("sleep", _life_dice.randf_range(8.0, 16.0))
+		_:
+			_set_life("stand", _life_dice.randf_range(1.5, 4.0))
+
+
+## Walking somewhere at `share` of its speed, facing the way it goes.
+func _walk(goal: Vector2, share: float, delta: float) -> Vector2:
+	var v := _go(goal, speed * share * pace(), delta)
+	if v.length() > 1.0:
+		facing = v.normalized()
+	return v
+
+
+func _face_to(at: Vector2) -> void:
+	if at.distance_to(global_position) > 1.0:
+		facing = (at - global_position).normalized()
+
+
+## How far from home it wanders: ROAM tiles, less in a small place.
+func _roam_reach() -> float:
+	var r := maxf(float(ROAM), 0.0) * TILE
+	if pack != null:
+		r = minf(r, maxf(float(pack.reach) * 0.7, 48.0))
+	return r
+
+
+## How far from home it may be before it walks back: a little past where it wanders, or as far as its camp fire.
+func leash() -> float:
+	var far := _roam_reach() + 64.0
+	var fire := _fire()
+	if fire != Vector2.INF:
+		far = maxf(far, home.distance_to(fire) + FIRE_SIT * 1.6)
+	return far
+
+
+## A spot to wander to: open ground near its home, in sight of it (so it stays in its own place), or INF.
+func _roam_spot() -> Vector2:
+	var reach := _roam_reach()
+	for i in 6:
+		var a := _life_dice.randf() * TAU
+		var r := sqrt(_life_dice.randf()) * reach
+		var p := home + Vector2(cos(a), sin(a) * 0.8) * r
+		if _roam_ok(p, home):
+			return p
+	return Vector2.INF
+
+
+func _roam_ok(p: Vector2, from: Vector2) -> bool:
+	if nav == null:
+		return true
+	return nav.is_free(nav.tile_of(p)) and nav.sees(from, p) and nav.sees(global_position, p)
+
+
+## Its group's camp fire, if one is near its home (world units), or INF.
+func _fire() -> Vector2:
+	for f in fires:
+		if (f as Vector2).distance_to(home) < FIRE_NEAR:
+			return f
+	return Vector2.INF
+
+
+## A place to sit round the fire, a little off from where the others of its group sit or are going to: beside it or in
+## front of it, never behind it where its smoke goes up.
+func _fire_spot(fire: Vector2) -> Vector2:
+	var taken: Array = []
+	for e in allies():
+		if e.life in ["sit", "to_sit"]:
+			taken.append(e._life_spot if e.life == "to_sit" else e.global_position)
+	for i in 12:
+		var a := _life_dice.randf_range(-0.35, PI + 0.35)
+		var p := fire + Vector2(cos(a), sin(a) * 0.75) * FIRE_SIT * _life_dice.randf_range(0.9, 1.25)
+		if not _roam_ok(p, fire):
+			continue
+		if taken.any(func(q): return (q as Vector2).distance_to(p) < 44.0):
+			continue
+		return p
+	return Vector2.INF
+
+
+## One of its group to go and stand with: near, standing about, and not off somewhere itself.
+func _pick_mate():
+	var best = null
+	var best_d := 240.0
+	for e in allies():
+		if e.summoned or not (e.life in ["stand", "busy", "sit", "sniff"]):
+			continue
+		var d := global_position.distance_to(e.global_position)
+		if d < best_d and nav_sees(e.global_position):
+			best = e
+			best_d = d
+	return best
+
+
+func nav_sees(at: Vector2) -> bool:
+	return nav == null or nav.sees(global_position, at)
+
+
+func _mate_ok() -> bool:
+	return _life_mate != null and is_instance_valid(_life_mate) and not _life_mate.dead and not fighting()
+
+
+## How wide awake it is: busy, sitting or asleep it sees and hears only DOZE_SIGHT as far (pack.gd asks).
+func wary() -> float:
+	return clampf(float(DOZE_SIGHT), 0.0, 1.0) if life in DOZING and not fighting() else 1.0
+
+
+## Its group has just noticed somebody (pack.gd's wake). Busy, sitting or asleep it is startled first, unless it is
+## the one that was hit.
+func noticed(was_hit: bool) -> void:
+	if life in DOZING and not was_hit:
+		var strip: Dictionary = _art_info().get("strips", {}).get("notice", {})
+		startled = clampf(float(strip.get("frames", 3)) / float(strip.get("fps", 8)), 0.25, 0.5)
+	life = ""
+	life_t = 0.0
+	_life_mate = null
+
+
+## What it is seen doing while it goes about its day or is startled: [strip, seconds into it, loops], or [] for its
+## kind's own choice. A strip its kind has no picture for is left to the kind (idle).
+func _life_anim() -> Array:
+	var strips: Dictionary = _art_info().get("strips", {})
+	if startled > 0.0 and strips.has("notice"):
+		var n: Dictionary = strips["notice"]
+		return ["notice", maxf(float(n["frames"]) / float(n["fps"]) - startled, 0.0), false]
+	if pack == null or fighting() or velocity.length() > 15.0:
+		return []
+	if life in LIFE_STRIPS and strips.has(life):
+		return [life, anim_time, true]
+	return []
 
 
 ## It stops what it was in the middle of (the fight is over).
@@ -266,7 +527,7 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 	if dead or immune:
 		return
 	if pack != null:
-		pack.wake()
+		pack.wake(self)
 	if warded > 0.0:
 		_say("WARDED", Color("#8ba688"))
 		Sfx.play(self, "anvil", -22.0, 2.4)

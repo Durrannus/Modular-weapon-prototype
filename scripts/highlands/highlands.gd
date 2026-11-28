@@ -51,6 +51,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandView := preload("res://scripts/highlands/land_view.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
+const Foe := preload("res://scripts/foes/foe.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
@@ -128,6 +129,7 @@ func _ready() -> void:
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
+	Foe.fires = []                     # (and none of its camp fires: version 79)
 	if not world_save.is_empty() and not bool(world_save.get("unsaved", false)):
 		# The time of day is the world's (version 73): it goes on where it was left.
 		var day = world_save.get("day", 0.0)
@@ -333,6 +335,7 @@ func _ready() -> void:
 	if folk != null:
 		var fire: Vector2 = folk.fire_feet() / Art.PIXEL
 		LandLight.extra.append({"x": fire.x, "y": fire.y - 3.0, "r": LandLight.FIRE_REACH, "night": true, "fire": true})
+		Foe.fires = [folk.fire_feet()]     # the slingers there sit round it while they have seen nobody (version 79)
 	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Go down to the forge",
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
 	_make_ui()
@@ -428,6 +431,7 @@ func _rules() -> void:
 func _exit_tree() -> void:
 	Art.solid_backings = false
 	LandLight.reset()
+	Foe.fires = []
 	PlayerScript.SIZE = 1.0
 	PlayerScript.PACE = 1.0
 	PlayerScript.HURT_SHARE = 1.0

@@ -2,7 +2,8 @@ extends RefCounted
 ## One group of the Highlands' enemies: a pack of hounds, or some goblins together (version 43), or some of the moor's
 ## creatures (version 63: a NEUTRAL group, which only a blow wakes).
 ##
-## It has a home (the open place it lives in). Until one of it sees a player it is CALM: everyone stands at home.
+## It has a home (the open place it lives in). Until one of it sees a player it is CALM: everyone goes about its day
+## round home (version 79, foe.gd: wandering, sitting, busy; one busy, sitting or asleep sees less far, `wary`).
 ## When one of them sees or hears a player, or is hit, the whole group is ALERT and fights. When every player has
 ## gone far enough from its home, it gives up: everyone walks back, gets their health back, and whatever came in
 ## the middle of the fight (bats, hounds that answered a howl) goes.
@@ -38,11 +39,15 @@ var _far := 0.0
 var _look := 0.0
 
 
-func wake() -> void:
+## It notices somebody. `hit`: the one of it that was hit, if that is how (it is not startled; the others are).
+func wake(hit = null) -> void:
 	if not alert:
 		alert = true
 		fight_time = 0.0
 		howls = 0
+		for e in members:
+			if is_instance_valid(e) and not e.dead and e.has_method("noticed"):
+				e.noticed(e == hit)
 	_far = 0.0
 	since_hit = 0.0
 
@@ -104,8 +109,9 @@ func tick(delta: float, players: Array) -> void:
 	for e in members:
 		if e.summoned or e.held:
 			continue
+		var s: float = share * (e.wary() if e.has_method("wary") else 1.0)
 		for p in up:
 			var d: float = e.global_position.distance_to(p.global_position)
-			if d < HEAR * share or (d < SIGHT * share and (nav == null or nav.sees(e.global_position, p.global_position))):
+			if d < HEAR * s or (d < SIGHT * s and (nav == null or nav.sees(e.global_position, p.global_position))):
 				wake()
 				return

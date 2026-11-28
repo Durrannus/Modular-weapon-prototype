@@ -207,6 +207,32 @@ func _on_hit() -> void:
 		howl_in = 5.0
 
 
+## Going about its day (version 79, foe.gd): a hound wanders about, sniffs at the ground, and now and then lies down
+## and sleeps. The wild hound's pictures for that (sniff, sleep, notice) are on the hounds sheet beside the war dog's
+## (art/foes/hounds.json, the Art builder's: the rest of its strips there are its own, pixel for pixel), so a wild hound
+## is drawn from that sheet. The white leader has none yet and shows its idle.
+func _doings() -> Dictionary:
+	return {"stand": 1.0, "wander": 4.0, "sniff": 3.0, "sleep": 1.5, "mate": 0.5}
+
+
+const ROAM_SHEET := "foes/hounds.png"
+const ROAM_BOOK := "foes/hounds.json"
+
+func _art_info() -> Dictionary:
+	if not elite:
+		var info: Dictionary = Art.json(ROAM_BOOK).get("enemies", {}).get("hound", {})
+		if not info.is_empty():
+			return info
+	return super._art_info()
+
+
+func _art_tex(anim: String) -> Texture2D:
+	if not elite and Art.json(ROAM_BOOK).get("enemies", {}).has("hound"):
+		var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
+		return strip_tex(strip.get("box"), ROAM_SHEET)
+	return super._art_tex(anim)
+
+
 func _stand_down() -> void:
 	super._stand_down()
 	howl_in = Sim.between(2.0, 3.0)
@@ -217,6 +243,9 @@ func _anim() -> Array:
 	var hit_strip: Dictionary = strips.get("hit", {})
 	if mode != "lunge" and not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
+	var doing := _life_anim()
+	if not doing.is_empty():
+		return doing
 	match mode:
 		"crouch":
 			return ["crouch", 0.0 if mode_t > CROUCH_TIME * 0.5 else 0.2, false]

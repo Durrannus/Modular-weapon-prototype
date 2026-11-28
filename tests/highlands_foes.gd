@@ -105,6 +105,7 @@ func _run() -> void:
 	await _scrap_hound()
 	await _arena_close()
 	await _land()
+	await _roaming()
 	await _night()
 	await _long_fights(43)
 	print("%s  the Highlands' enemies: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -123,13 +124,15 @@ func _art() -> void:
 	var want := {
 		"hound": ["idle", "move", "crouch", "lunge", "hit", "death"],
 		"hound_elite": ["idle", "move", "crouch", "lunge", "howl", "hit", "death"],
-		"slinger": ["idle", "move", "windup", "throw", "hit", "death"],
-		"slinger_elite": ["idle", "move", "windup", "throw", "hit", "death"],
-		"brute": ["idle", "move", "windup", "swing", "open", "block", "hit", "death"],
-		"brute_elite": ["idle", "move", "windup", "swing", "open", "block", "bash_windup", "bash", "hit", "death"],
-		"shaman": ["idle", "move", "cast", "hit", "death"],
-		"shaman_elite": ["idle", "move", "cast", "ward", "hit", "death"],
-		"bat": ["fly", "dive", "puff"],
+		# (round 8, version 79: every goblin, elites too, sits, gets busy and is startled)
+		"goblin": ["idle", "move", "windup", "chop", "hit", "death", "sit", "busy", "notice"],
+		"slinger": ["idle", "move", "windup", "throw", "hit", "death", "sit", "busy", "notice"],
+		"slinger_elite": ["idle", "move", "windup", "throw", "hit", "death", "sit", "busy", "notice"],
+		"brute": ["idle", "move", "windup", "swing", "open", "block", "hit", "death", "sit", "busy", "notice"],
+		"brute_elite": ["idle", "move", "windup", "swing", "open", "block", "bash_windup", "bash", "hit", "death", "sit", "busy", "notice"],
+		"shaman": ["idle", "move", "cast", "hit", "death", "sit", "busy", "notice"],
+		"shaman_elite": ["idle", "move", "cast", "ward", "hit", "death", "sit", "busy", "notice"],
+		"bat": ["fly", "dive", "puff", "roost"],
 		"ward": ["back", "front"],
 		"ward_big": ["back", "front"],
 	}
@@ -143,8 +146,20 @@ func _art() -> void:
 			if ok:
 				ok = int(box[2]) == int(e["frame"][0]) * int(s["frames"]) and int(box[3]) == int(e["frame"][1])
 			_check(ok, "%s has its %s strip, the right size, on the sheet" % [name, strip])
-			if name.ends_with("_elite"):
+			# (An elite hound still has its rim; the round 8 goblin elites are red instead, their own mark: version 79.)
+			if name == "hound_elite":
 				_check(e.get("strips", {}).has(strip + "_rim"), "%s's %s strip has its rim" % [name, strip])
+		if name.ends_with("_elite") and name != "hound_elite":
+			_check(bool(e.get("drawn_big", false)), "%s is drawn big by the Art builder (drawn as it is)" % name)
+	# The hounds' sheet: the wild hound and the war dog sniff about, sleep, and are startled (version 79).
+	var hb: Dictionary = Art.json(ScrapHound.HOUND_BOOK)
+	var hs := Art.texture(ScrapHound.HOUND_SHEET)
+	for name in ["hound", "scrap_hound"]:
+		var e: Dictionary = hb.get("enemies", {}).get(name, {})
+		for strip in ["idle", "move", "crouch", "lunge", "hit", "death", "sniff", "sleep", "notice"]:
+			var st: Dictionary = e.get("strips", {}).get(strip, {})
+			var box: Array = st.get("box", [])
+			_check(hs != null and box.size() == 4 and int(box[0]) + int(box[2]) <= hs.get_width() and int(box[1]) + int(box[3]) <= hs.get_height() and int(box[2]) == int(e["frame"][0]) * int(st["frames"]), "the hounds' sheet has the %s's %s strip" % [name, strip])
 	for name in ["pebble", "rock", "shard", "pebble_puff", "rock_burst"]:
 		_check(not Foe.shot(name).is_empty(), "the book has the " + name)
 
@@ -888,8 +903,19 @@ func _land() -> void:
 		if e.global_position.distance_to(pack.home) > pack.reach + 96.0 or not foes.nav.is_free(Nav.tile_of(e.global_position)):
 			at_home = false
 	_check(at_home, "everyone stands on open ground at its home")
-	await _frames(60)
-	_check(pack.members.all(func(e): return e.velocity.length() < 1.0), "a calm group stands still")
+	# Calm, they go about their day (version 79): some wander off a little, some sniff about or lie down.
+	var was: Array = pack.members.map(func(e): return e.global_position)
+	var did := {}
+	for k in 12:
+		await _frames(60)
+		for e in pack.members:
+			did[e.life] = true
+	var moved := 0
+	for i in pack.members.size():
+		if pack.members[i].global_position.distance_to(was[i]) > 16.0:
+			moved += 1
+	_check(not pack.alert and moved >= 1 and (did.has("sniff") or did.has("sleep")), "a calm group goes about its day: %d of %d moved, doing %s" % [moved, pack.members.size(), str(did.keys())])
+	_check(pack.members.all(func(e): return e.global_position.distance_to(e.home) < e.leash() + 8.0), "and stays near its home")
 	# Walk into view and the whole pack fights.
 	q.global_position = _spot_off(foes, pack.members[0].global_position, 200.0, true)
 	q.reset_physics_interpolation()
@@ -905,7 +931,7 @@ func _land() -> void:
 	g.rig.snap()
 	var t := await _wait(func(): return not pack.alert, 300)
 	_check(t >= 0, "with everybody far away the group gives up")
-	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < 40.0), 1500)
+	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < e._roam_reach() + 40.0), 1500)
 	_check(t >= 0, "and walks home")
 	await _wait(func(): return not is_instance_valid(hurt) or hurt.hp == hurt.max_hp, 180)     # (it heals as it goes, 40% a second: one already home when it gave up needs a moment)
 	_check(is_instance_valid(hurt) and hurt.hp == hurt.max_hp, "and gets its health back")
@@ -1166,6 +1192,123 @@ func _night() -> void:
 
 
 ## Where a player stands beyond every hound's sight by day but inside one's at night, in plain view of it. INF if none.
+# --- Going about their day (version 79) -------------------------------------------------------
+
+## Darren, 28 November: "Have them roaming about too and not just still, like they do things when not aware of you".
+## The Roost's goblins: they wander, sit round its fire, get busy; busy, sitting or asleep they see less far; when they
+## notice you, those that were dozing are startled first (not the one hit).
+func _roaming() -> void:
+	LandLight.fixed = 0.0
+	var g = _game(1)
+	await _frames(10)
+	var foes = g.foes
+	var gr := {}
+	for x in foes.plan:
+		if str(x["site"]) == "roost":
+			gr = x
+	_check(not gr.is_empty() and Foe.fires.size() == 1, "the Roost has a group, and its camp fire is the land's (%s)" % str(Foe.fires))
+	if gr.is_empty() or Foe.fires.is_empty():
+		g.queue_free()
+		return
+	var fire: Vector2 = Foe.fires[0]
+	var home: Vector2 = (gr["home"] as Vector2) * TILE
+	var q = g.players[0]
+	q.unhurt = true
+	q.global_position = _spot_off(foes, home, 900.0)
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	var pack = null
+	for k in 30:
+		await _frames(20)
+		pack = foes.packs.get(int(gr["id"]))
+		if pack != null:
+			break
+	_check(pack != null, "the Roost's group is on the land")
+	if pack == null:
+		g.queue_free()
+		return
+	var start: Array = pack.members.map(func(e): return e.global_position)
+	var by_fire := false
+	var busy := false
+	var shown := {}
+	var far_off := 0.0
+	for k in 30:
+		await _frames(60)
+		for e in pack.members:
+			if e.life == "sit" and e.global_position.distance_to(fire) < Foe.FIRE_SIT * 1.8:
+				by_fire = true
+			busy = busy or e.life == "busy"
+			if e.velocity.length() < 15.0:
+				shown[e._anim()[0]] = true
+			far_off = maxf(far_off, e.global_position.distance_to(e.home) - e.leash())
+	var moved := 0
+	for i in pack.members.size():
+		if pack.members[i].global_position.distance_to(start[i]) > 24.0:
+			moved += 1
+	_check(not pack.alert, "with nobody near, they have not noticed anybody")
+	_check(moved >= 2, "they wander about their camp (%d of %d moved)" % [moved, pack.members.size()])
+	_check(by_fire, "some of them sit round the camp fire")
+	_check(busy, "some of them get busy")
+	_check(shown.has("sit") and shown.has("busy"), "and are drawn doing it (%s)" % str(shown.keys()))
+	_check(far_off < 8.0, "nobody wanders off from home, or from its fire (%.0f)" % far_off)
+	# Busy, sitting or asleep, it sees less far.
+	var e0 = pack.members[0]
+	e0.life = "sit"
+	_check(is_equal_approx(e0.wary(), Foe.DOZE_SIGHT), "sitting, it sees %d%% as far" % int(Foe.DOZE_SIGHT * 100.0))
+	e0.life = "stand"
+	_check(is_equal_approx(e0.wary(), 1.0), "standing about, it sees as far as ever")
+	# A spot in plain view, nearer than it sees awake but further than it sees dozing.
+	var spot := Vector2.INF
+	for share in [0.85, 0.8, 0.9, 0.75]:
+		for a in 48:
+			var at: Vector2 = home + Vector2.from_angle(TAU * float(a) / 48.0) * Pack.SIGHT * share
+			if not foes.nav.is_free(Nav.tile_of(at)):
+				continue
+			var near := INF
+			var sees := false
+			for e in pack.members:
+				var d: float = e.global_position.distance_to(at)
+				near = minf(near, d)
+				sees = sees or (d < Pack.SIGHT - 20.0 and foes.nav.sees(e.global_position, at))
+			if sees and near > Pack.SIGHT * Foe.DOZE_SIGHT + 20.0:
+				spot = at
+				break
+		if spot != Vector2.INF:
+			break
+	_check(spot != Vector2.INF, "there is a spot in plain view of the camp, out of a dozing goblin's sight")
+	if spot != Vector2.INF:
+		for e in pack.members:
+			e.life = "sleep"
+			e.life_t = 99.0
+		q.global_position = spot
+		q.reset_physics_interpolation()
+		await _frames(30)
+		_check(not pack.alert, "with them all dozing, you stand there in plain view unseen")
+		for e in pack.members:
+			e.life = "stand"
+			e.life_t = 99.0
+		await _frames(30)
+		_check(pack.alert, "awake, they see you there")
+	# Startled: those dozing when the group notices you, not the one hit.
+	q.global_position = _spot_off(foes, home, 900.0)
+	q.reset_physics_interpolation()
+	await _wait(func(): return not pack.alert, 600)
+	_check(not pack.alert, "far off again, they settle")
+	if not pack.alert and pack.members.size() >= 2:
+		var a = pack.members[0]
+		var b = pack.members[1]
+		a.life = "busy"
+		b.life = "sit"
+		a.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		_check(pack.alert and a.startled == 0.0 and b.startled > 0.2, "noticing you, the one hit fights at once, the one sitting is startled first (%.2f s)" % b.startled)
+		_check(b._anim()[0] == "notice", "and is drawn startled")
+		await _frames(40)
+		_check(b.startled <= 0.0, "a moment later it fights")
+	g.queue_free()
+	LandLight.fixed = -1.0
+	await _frames(5)
+
+
 func _between_sights(foes, pack) -> Vector2:
 	if pack == null or pack.members.is_empty():
 		return Vector2.INF

@@ -167,6 +167,9 @@ func _anim() -> Array:
 	var hit_strip: Dictionary = strips.get("hit", {})
 	if not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
+	var doing := _life_anim()
+	if not doing.is_empty():
+		return doing
 	match mode:
 		"windup":
 			return ["windup", anim_time, true]

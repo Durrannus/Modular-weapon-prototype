@@ -167,7 +167,7 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 		return
 	if warded <= 0.0 and blocks(dir):
 		if pack != null:
-			pack.wake()
+			pack.wake(self)
 		_blocked_tick = Engine.get_physics_frames()
 		block_anim = 0.0
 		_say("BLOCKED", Color("#e0e2d0"))
@@ -235,6 +235,9 @@ func _anim() -> Array:
 	var hit_strip: Dictionary = strips.get("hit", {})
 	if not mode in ["bash", "bash_windup"] and not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
+	var doing := _life_anim()
+	if not doing.is_empty():
+		return doing
 	match mode:
 		"windup":
 			return ["windup", anim_time, true]

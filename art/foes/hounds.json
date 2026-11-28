@@ -1,5 +1,5 @@
 {
- "note": "Cliff Hounds, 25 Nov 2026 (Darren: wild hounds without armour; the goblin camps' hounds in scrap armour with red eyes). The enemies sheet's form: faces right, 40x32 frames, feet (19,28), outline drawn in. 'hound' is the wild one already in the game, unchanged; 'scrap_hound' is new and has the same strips and frame counts. See README.md.",
+ "note": "Cliff Hounds (wild 'hound' and goblin camp 'scrap_hound'), the look in the game since 25 Nov, with the roaming strips added 28 Nov: sniff (loop), sleep (loop), notice (no loop). Faces right, 40x32 frames, feet (19,28), outline drawn in.",
  "enemies": {
   "hound": {
    "frame": [
@@ -65,10 +65,42 @@
     "death": {
      "frames": 4,
      "fps": 8,
+     "loop": false,
      "box": [
       200,
       32,
       160,
+      32
+     ]
+    },
+    "sniff": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      64,
+      160,
+      32
+     ]
+    },
+    "sleep": {
+     "frames": 2,
+     "fps": 2,
+     "box": [
+      160,
+      64,
+      80,
+      32
+     ]
+    },
+    "notice": {
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "box": [
+      240,
+      64,
+      80,
       32
      ]
     }
@@ -89,7 +121,7 @@
      "frames": 4,
      "fps": 5,
      "box": [
-      0,
+      320,
       64,
       160,
       32
@@ -99,8 +131,8 @@
      "frames": 6,
      "fps": 12,
      "box": [
-      160,
-      64,
+      0,
+      96,
       240,
       32
      ]
@@ -109,8 +141,8 @@
      "frames": 2,
      "fps": 6,
      "box": [
-      400,
-      64,
+      240,
+      96,
       80,
       32
      ]
@@ -119,7 +151,7 @@
      "frames": 3,
      "fps": 12,
      "box": [
-      0,
+      320,
       96,
       120,
       32
@@ -129,8 +161,8 @@
      "frames": 2,
      "fps": 12,
      "box": [
-      120,
-      96,
+      0,
+      128,
       80,
       32
      ]
@@ -138,10 +170,42 @@
     "death": {
      "frames": 4,
      "fps": 8,
+     "loop": false,
      "box": [
-      200,
-      96,
+      80,
+      128,
       160,
+      32
+     ]
+    },
+    "sniff": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      240,
+      128,
+      160,
+      32
+     ]
+    },
+    "sleep": {
+     "frames": 2,
+     "fps": 2,
+     "box": [
+      400,
+      128,
+      80,
+      32
+     ]
+    },
+    "notice": {
+     "frames": 2,
+     "fps": 6,
+     "loop": false,
+     "box": [
+      0,
+      160,
+      80,
       32
      ]
     }

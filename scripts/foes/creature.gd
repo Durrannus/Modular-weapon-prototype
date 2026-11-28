@@ -21,7 +21,6 @@ extends "res://scripts/foes/foe.gd"
 
 const MOOR_SHEET := "foes/moor.png"
 const MOOR_BOOK := "foes/moor.json"
-const TILE := 32.0
 static var WANDER := 3.0         # tiles from home it ambles about, at most
 static var AMBLE := 0.45         # the share of its speed it ambles at
 static var SETTLE := 8.0         # seconds with no blow on any of its group before they settle again...

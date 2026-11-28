@@ -186,6 +186,9 @@ func _anim() -> Array:
 	var hit_strip: Dictionary = strips.get("hit", {})
 	if not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
+	var doing := _life_anim()
+	if not doing.is_empty():
+		return doing
 	match mode:
 		"cast":
 			# The staff goes up, and comes down as the bat comes (the strip's middle frame is that moment).

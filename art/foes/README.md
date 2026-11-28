@@ -1,4 +1,43 @@
-# Highlands enemies, second drafts (23 November 2026)
+# Highlands enemies
+
+The newest drawing comes first; older notes below it are kept for what they say about how a strip is used.
+
+## Round 8 goblins, animated (28 Nov 2026, Art builder 2; in the game since version 79)
+
+**21:50Z: made a little smaller** (Darren 21:46Z "Goblins seem a bit too big maybe make them a little smaller"): rows and
+columns taken out of bodies, ears and head sides, never the faces. Idle sizes now (w x h): goblin 26x19, slinger 25x20,
+brute 42x30, shaman 20x21, Rock Hurler 28x24, Warlord 46x35, Bone Caller 24x43 (with staff). Player is 16x27.
+
+`enemies.png` + `enemies.json` are a drop-in replacement for `art/foes/enemies.png/json` in the game.
+
+- New kind **goblin** (the standard goblin): idle 4, move 6, windup 2, chop 3 (frame 0 is the blow), hit 2, death 4.
+- **slinger, brute, shaman** and their elites (**slinger_elite** = Rock Hurler, **brute_elite** = Warlord,
+  **shaman_elite** = Bone Caller) redrawn from the round 8 look Darren approved, same strip names as before
+  (brute: windup, swing, open, block; Warlord also bash_windup, bash; shaman: cast; Bone Caller: cast, ward).
+- Roaming strips on every goblin kind and elite: **sit** (loop), **busy** (loop: goblin whets its cleaver, slinger
+  rummages in a scrap heap, brute knocks a dent out of its shield, shaman stirs a bone pot), **notice** (no loop).
+- `hound`, `hound_elite`, `bat`, `ward`, `ward_big` and all shots are copied across unchanged.
+
+Changed for the builder:
+- Frame sizes and feet are new for every goblin kind: read `frame` and `origin_feet` from the json (each kind is cropped
+  to the union of its frames). Feet: bottom outline row = feet y, as before.
+- Elites are **drawn big** (`"drawn_big": true`): draw at scale 1, not 1.5.
+- Elites have **no `_rim` strips** any more: the red skin is their mark (Claude's choice). The game skips a missing rim.
+- `notice` and `death` carry `"loop": false`.
+
+`hounds.png` + `hounds.json` (drop-in for art/foes/hounds.*): hound and scrap_hound with every strip they had (pixel for
+pixel the same) plus **sniff** (loop), **sleep** (loop), **notice** (no loop). The bat in `enemies` has a new **roost**
+strip (2 frames, hanging asleep by its feet from the top of the frame).
+
+Not here yet: scrap_hound redrawn for the new look; elite goblin (there is no elite standard goblin
+in the plan, so its picture is not animated).
+
+Previews: `../animated/1_camp_unaware.gif`, `../animated/2_attacks.gif` (sprites pasted into a v67 screenshot).
+Code: `code/` (rig.py does the cutting and posing on gob12's approved maps; goblin.py, slinger.py, brute.py, shaman.py;
+pack.py writes the sheet; preview.py the GIFs). Needs the c3/c4/c5 libraries from `art/art-builder-code-28nov/`.
+
+
+## Highlands enemies, second drafts (23 November 2026)
 
 Redrawn by the Art builder after Darren, 23 Nov 11:57: "Not a huge fan of the enemies, use the design principles and make
 them better, review them also". These replace `highlands-enemies-v1/`, which is now only a placeholder.

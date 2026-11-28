@@ -1,6 +1,794 @@
 {
- "note": "Highlands enemies, second drafts (redrawn 23 Nov). Same names, strips, frame counts, frame sizes and feet as the first drafts; every box is where it was, so the sheet drops in. Everything faces right: mirror for left. Sizes in px at 640x360. See README.md.",
+ "note": "Highlands enemies, 28 Nov 2026: the round 8 goblins (Darren approved the look 28 Nov) animated, replacing slinger, brute, shaman and their elites, and adding 'goblin'. Elites are red and DRAWN BIG (drawn_big: true, draw at scale 1) with no _rim strips: the red skin is their mark now. hound, bat, ward and shots are copied across unchanged. Faces right: mirror for left. Frame sizes and feet changed for the goblin kinds (read them from here). New roaming strips: sit, busy, notice (Prototype builder's names).",
  "enemies": {
+  "goblin": {
+   "frame": [
+    34,
+    22
+   ],
+   "origin_feet": [
+    13,
+    19
+   ],
+   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready).",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      0,
+      136,
+      22
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      136,
+      0,
+      204,
+      22
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      340,
+      0,
+      68,
+      22
+     ]
+    },
+    "chop": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      408,
+      0,
+      102,
+      22
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      22,
+      68,
+      22
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      68,
+      22,
+      136,
+      22
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 6,
+     "box": [
+      204,
+      22,
+      136,
+      22
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      340,
+      22,
+      102,
+      22
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      44,
+      136,
+      22
+     ]
+    }
+   }
+  },
+  "slinger": {
+   "frame": [
+    31,
+    22
+   ],
+   "origin_feet": [
+    12,
+    20
+   ],
+   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      136,
+      44,
+      124,
+      22
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      260,
+      44,
+      186,
+      22
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      446,
+      44,
+      62,
+      22
+     ]
+    },
+    "throw": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      66,
+      93,
+      22
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      93,
+      66,
+      62,
+      22
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      155,
+      66,
+      124,
+      22
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      279,
+      66,
+      124,
+      22
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      403,
+      66,
+      93,
+      22
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      88,
+      124,
+      22
+     ]
+    }
+   }
+  },
+  "brute": {
+   "frame": [
+    58,
+    46
+   ],
+   "origin_feet": [
+    22,
+    43
+   ],
+   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      124,
+      88,
+      232,
+      46
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      134,
+      348,
+      46
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      348,
+      134,
+      116,
+      46
+     ]
+    },
+    "swing": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      180,
+      174,
+      46
+     ]
+    },
+    "open": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      174,
+      180,
+      116,
+      46
+     ]
+    },
+    "block": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      290,
+      180,
+      116,
+      46
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      226,
+      116,
+      46
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      116,
+      226,
+      232,
+      46
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      272,
+      232,
+      46
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      232,
+      272,
+      174,
+      46
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      318,
+      232,
+      46
+     ]
+    }
+   }
+  },
+  "slinger_elite": {
+   "frame": [
+    35,
+    26
+   ],
+   "origin_feet": [
+    15,
+    24
+   ],
+   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      232,
+      318,
+      140,
+      26
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      0,
+      364,
+      210,
+      26
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      210,
+      364,
+      70,
+      26
+     ]
+    },
+    "throw": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      280,
+      364,
+      105,
+      26
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      385,
+      364,
+      70,
+      26
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      390,
+      140,
+      26
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      140,
+      390,
+      140,
+      26
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      280,
+      390,
+      105,
+      26
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      416,
+      140,
+      26
+     ]
+    }
+   },
+   "drawn_big": true
+  },
+  "brute_elite": {
+   "frame": [
+    65,
+    54
+   ],
+   "origin_feet": [
+    28,
+    50
+   ],
+   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow).",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      140,
+      416,
+      260,
+      54
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      470,
+      390,
+      54
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      0,
+      524,
+      130,
+      54
+     ]
+    },
+    "swing": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      130,
+      524,
+      195,
+      54
+     ]
+    },
+    "open": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      325,
+      524,
+      130,
+      54
+     ]
+    },
+    "block": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      578,
+      130,
+      54
+     ]
+    },
+    "bash_windup": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      130,
+      578,
+      130,
+      54
+     ]
+    },
+    "bash": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      260,
+      578,
+      195,
+      54
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      632,
+      130,
+      54
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      130,
+      632,
+      260,
+      54
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      686,
+      260,
+      54
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      260,
+      686,
+      195,
+      54
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      740,
+      260,
+      54
+     ]
+    }
+   },
+   "drawn_big": true
+  },
+  "shaman": {
+   "frame": [
+    30,
+    28
+   ],
+   "origin_feet": [
+    13,
+    25
+   ],
+   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      260,
+      740,
+      120,
+      28
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      794,
+      180,
+      28
+     ]
+    },
+    "cast": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      180,
+      794,
+      90,
+      28
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      270,
+      794,
+      60,
+      28
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      330,
+      794,
+      120,
+      28
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      822,
+      120,
+      28
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      120,
+      822,
+      120,
+      28
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      240,
+      822,
+      90,
+      28
+     ]
+    }
+   }
+  },
+  "shaman_elite": {
+   "frame": [
+    44,
+    51
+   ],
+   "origin_feet": [
+    15,
+    47
+   ],
+   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      330,
+      822,
+      176,
+      51
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      873,
+      264,
+      51
+     ]
+    },
+    "cast": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      264,
+      873,
+      132,
+      51
+     ]
+    },
+    "ward": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      0,
+      924,
+      132,
+      51
+     ]
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      132,
+      924,
+      176,
+      51
+     ]
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      308,
+      924,
+      176,
+      51
+     ]
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      975,
+      132,
+      51
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      132,
+      975,
+      88,
+      51
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      220,
+      975,
+      176,
+      51
+     ]
+    }
+   },
+   "drawn_big": true
+  },
   "hound": {
    "frame": [
     40,
@@ -17,7 +805,7 @@
      "fps": 5,
      "box": [
       0,
-      0,
+      1026,
       160,
       32
      ]
@@ -27,7 +815,7 @@
      "fps": 12,
      "box": [
       160,
-      0,
+      1026,
       240,
       32
      ]
@@ -37,7 +825,7 @@
      "fps": 6,
      "box": [
       400,
-      0,
+      1026,
       80,
       32
      ]
@@ -47,7 +835,7 @@
      "fps": 12,
      "box": [
       0,
-      32,
+      1058,
       120,
       32
      ]
@@ -57,7 +845,7 @@
      "fps": 12,
      "box": [
       120,
-      32,
+      1058,
       80,
       32
      ]
@@ -67,7 +855,7 @@
      "fps": 8,
      "box": [
       200,
-      32,
+      1058,
       160,
       32
      ]
@@ -90,7 +878,7 @@
      "fps": 5,
      "box": [
       0,
-      64,
+      1090,
       160,
       32
      ]
@@ -101,7 +889,7 @@
      "rim": true,
      "box": [
       160,
-      64,
+      1090,
       160,
       32
      ]
@@ -111,7 +899,7 @@
      "fps": 12,
      "box": [
       0,
-      96,
+      1122,
       240,
       32
      ]
@@ -122,7 +910,7 @@
      "rim": true,
      "box": [
       240,
-      96,
+      1122,
       240,
       32
      ]
@@ -132,7 +920,7 @@
      "fps": 6,
      "box": [
       0,
-      128,
+      1154,
       80,
       32
      ]
@@ -143,7 +931,7 @@
      "rim": true,
      "box": [
       80,
-      128,
+      1154,
       80,
       32
      ]
@@ -153,7 +941,7 @@
      "fps": 12,
      "box": [
       160,
-      128,
+      1154,
       120,
       32
      ]
@@ -164,7 +952,7 @@
      "rim": true,
      "box": [
       280,
-      128,
+      1154,
       120,
       32
      ]
@@ -174,7 +962,7 @@
      "fps": 5,
      "box": [
       0,
-      160,
+      1186,
       120,
       32
      ]
@@ -185,7 +973,7 @@
      "rim": true,
      "box": [
       120,
-      160,
+      1186,
       120,
       32
      ]
@@ -195,7 +983,7 @@
      "fps": 12,
      "box": [
       240,
-      160,
+      1186,
       80,
       32
      ]
@@ -206,7 +994,7 @@
      "rim": true,
      "box": [
       320,
-      160,
+      1186,
       80,
       32
      ]
@@ -216,7 +1004,7 @@
      "fps": 8,
      "box": [
       0,
-      192,
+      1218,
       160,
       32
      ]
@@ -227,738 +1015,8 @@
      "rim": true,
      "box": [
       160,
-      192,
+      1218,
       160,
-      32
-     ]
-    }
-   }
-  },
-  "slinger": {
-   "frame": [
-    32,
-    32
-   ],
-   "origin_feet": [
-    15,
-    28
-   ],
-   "note": "The Pebble Slinger: a small big-eared goblin with a leather sling. Keeps its distance and backs away. windup: the sling goes round over its head.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      320,
-      192,
-      128,
-      32
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      0,
-      224,
-      192,
-      32
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 8,
-     "box": [
-      192,
-      224,
-      64,
-      32
-     ]
-    },
-    "throw": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      256,
-      224,
-      96,
-      32
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      352,
-      224,
-      64,
-      32
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      0,
-      256,
-      128,
-      32
-     ]
-    }
-   }
-  },
-  "slinger_elite": {
-   "frame": [
-    32,
-    32
-   ],
-   "origin_feet": [
-    15,
-    28
-   ],
-   "note": "The elite Pebble Slinger: an old verdigris cap, and a rock as big as its head that bursts into shards. It carries the rock at its belly; windup: it heaves it up over its head and leans back.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      128,
-      256,
-      128,
-      32
-     ]
-    },
-    "idle_rim": {
-     "frames": 4,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      256,
-      256,
-      128,
-      32
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      0,
-      288,
-      192,
-      32
-     ]
-    },
-    "move_rim": {
-     "frames": 6,
-     "fps": 9,
-     "rim": true,
-     "box": [
-      192,
-      288,
-      192,
-      32
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      384,
-      288,
-      64,
-      32
-     ]
-    },
-    "windup_rim": {
-     "frames": 2,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      448,
-      288,
-      64,
-      32
-     ]
-    },
-    "throw": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      0,
-      320,
-      96,
-      32
-     ]
-    },
-    "throw_rim": {
-     "frames": 3,
-     "fps": 10,
-     "rim": true,
-     "box": [
-      96,
-      320,
-      96,
-      32
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      192,
-      320,
-      64,
-      32
-     ]
-    },
-    "hit_rim": {
-     "frames": 2,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      256,
-      320,
-      64,
-      32
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      320,
-      320,
-      128,
-      32
-     ]
-    },
-    "death_rim": {
-     "frames": 4,
-     "fps": 8,
-     "rim": true,
-     "box": [
-      0,
-      352,
-      128,
-      32
-     ]
-    }
-   }
-  },
-  "brute": {
-   "frame": [
-    48,
-    48
-   ],
-   "origin_feet": [
-    21,
-    44
-   ],
-   "note": "The Scrap Brute: a big goblin behind a slab of verdigris scrap, a boulder on a pole over its shoulder. It blocks from the front. windup: the boulder goes up over its head. open: after its swing the shield has dropped to its side and its whole front is bare.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      128,
-      352,
-      192,
-      48
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      0,
-      400,
-      288,
-      48
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      288,
-      400,
-      96,
-      48
-     ]
-    },
-    "swing": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      0,
-      448,
-      144,
-      48
-     ]
-    },
-    "open": {
-     "frames": 2,
-     "fps": 3,
-     "box": [
-      144,
-      448,
-      96,
-      48
-     ]
-    },
-    "block": {
-     "frames": 2,
-     "fps": 10,
-     "box": [
-      240,
-      448,
-      96,
-      48
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      336,
-      448,
-      96,
-      48
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 7,
-     "box": [
-      0,
-      496,
-      192,
-      48
-     ]
-    }
-   }
-  },
-  "brute_elite": {
-   "frame": [
-    48,
-    48
-   ],
-   "origin_feet": [
-    21,
-    44
-   ],
-   "note": "The elite Scrap Brute: a bronze-plated shield and a horned bronze cap. bash_windup: it drops low and hauls the shield right back past its hip. bash: it drives the shield out at arm's length (frame 0 is the blow).",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      192,
-      496,
-      192,
-      48
-     ]
-    },
-    "idle_rim": {
-     "frames": 4,
-     "fps": 4,
-     "rim": true,
-     "box": [
-      0,
-      544,
-      192,
-      48
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      192,
-      544,
-      288,
-      48
-     ]
-    },
-    "move_rim": {
-     "frames": 6,
-     "fps": 7,
-     "rim": true,
-     "box": [
-      0,
-      592,
-      288,
-      48
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      288,
-      592,
-      96,
-      48
-     ]
-    },
-    "windup_rim": {
-     "frames": 2,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      384,
-      592,
-      96,
-      48
-     ]
-    },
-    "swing": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      0,
-      640,
-      144,
-      48
-     ]
-    },
-    "swing_rim": {
-     "frames": 3,
-     "fps": 10,
-     "rim": true,
-     "box": [
-      144,
-      640,
-      144,
-      48
-     ]
-    },
-    "open": {
-     "frames": 2,
-     "fps": 3,
-     "box": [
-      288,
-      640,
-      96,
-      48
-     ]
-    },
-    "open_rim": {
-     "frames": 2,
-     "fps": 3,
-     "rim": true,
-     "box": [
-      384,
-      640,
-      96,
-      48
-     ]
-    },
-    "block": {
-     "frames": 2,
-     "fps": 10,
-     "box": [
-      0,
-      688,
-      96,
-      48
-     ]
-    },
-    "block_rim": {
-     "frames": 2,
-     "fps": 10,
-     "rim": true,
-     "box": [
-      96,
-      688,
-      96,
-      48
-     ]
-    },
-    "bash_windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      192,
-      688,
-      96,
-      48
-     ]
-    },
-    "bash_windup_rim": {
-     "frames": 2,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      288,
-      688,
-      96,
-      48
-     ]
-    },
-    "bash": {
-     "frames": 3,
-     "fps": 12,
-     "box": [
-      0,
-      736,
-      144,
-      48
-     ]
-    },
-    "bash_rim": {
-     "frames": 3,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      144,
-      736,
-      144,
-      48
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      288,
-      736,
-      96,
-      48
-     ]
-    },
-    "hit_rim": {
-     "frames": 2,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      384,
-      736,
-      96,
-      48
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 7,
-     "box": [
-      0,
-      784,
-      192,
-      48
-     ]
-    },
-    "death_rim": {
-     "frames": 4,
-     "fps": 7,
-     "rim": true,
-     "box": [
-      192,
-      784,
-      192,
-      48
-     ]
-    }
-   }
-  },
-  "shaman": {
-   "frame": [
-    32,
-    32
-   ],
-   "origin_feet": [
-    14,
-    28
-   ],
-   "note": "The Goblin Shaman: a robed goblin in a horned skull mask. cast: it thrusts its staff up and the ring on it lights, calling bats.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      384,
-      784,
-      128,
-      32
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      0,
-      832,
-      192,
-      32
-     ]
-    },
-    "cast": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      192,
-      832,
-      96,
-      32
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      288,
-      832,
-      64,
-      32
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      352,
-      832,
-      128,
-      32
-     ]
-    }
-   }
-  },
-  "shaman_elite": {
-   "frame": [
-    32,
-    32
-   ],
-   "origin_feet": [
-    14,
-    28
-   ],
-   "note": "The elite Goblin Shaman: a crown of bone spikes, a broad bronze collar and a bronze ring on its staff. ward: it levels its staff at the goblin it shields.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      0,
-      864,
-      128,
-      32
-     ]
-    },
-    "idle_rim": {
-     "frames": 4,
-     "fps": 4,
-     "rim": true,
-     "box": [
-      128,
-      864,
-      128,
-      32
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      256,
-      864,
-      192,
-      32
-     ]
-    },
-    "move_rim": {
-     "frames": 6,
-     "fps": 8,
-     "rim": true,
-     "box": [
-      0,
-      896,
-      192,
-      32
-     ]
-    },
-    "cast": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      192,
-      896,
-      96,
-      32
-     ]
-    },
-    "cast_rim": {
-     "frames": 3,
-     "fps": 6,
-     "rim": true,
-     "box": [
-      288,
-      896,
-      96,
-      32
-     ]
-    },
-    "ward": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      384,
-      896,
-      96,
-      32
-     ]
-    },
-    "ward_rim": {
-     "frames": 3,
-     "fps": 6,
-     "rim": true,
-     "box": [
-      0,
-      928,
-      96,
-      32
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      96,
-      928,
-      64,
-      32
-     ]
-    },
-    "hit_rim": {
-     "frames": 2,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      160,
-      928,
-      64,
-      32
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      224,
-      928,
-      128,
-      32
-     ]
-    },
-    "death_rim": {
-     "frames": 4,
-     "fps": 8,
-     "rim": true,
-     "box": [
-      352,
-      928,
-      128,
       32
      ]
     }
@@ -979,8 +1037,8 @@
      "frames": 4,
      "fps": 12,
      "box": [
-      0,
-      960,
+      320,
+      1218,
       64,
       16
      ]
@@ -989,8 +1047,8 @@
      "frames": 2,
      "fps": 12,
      "box": [
-      64,
-      960,
+      384,
+      1218,
       32,
       16
      ]
@@ -999,9 +1057,20 @@
      "frames": 3,
      "fps": 10,
      "box": [
-      96,
-      960,
+      416,
+      1218,
       48,
+      16
+     ]
+    },
+    "roost": {
+     "frames": 2,
+     "fps": 2,
+     "note": "hanging asleep from the roof by its feet (the top of the frame), wings wrapped",
+     "box": [
+      192,
+      1330,
+      32,
       16
      ]
     }
@@ -1022,8 +1091,8 @@
      "frames": 4,
      "fps": 6,
      "box": [
-      144,
-      960,
+      0,
+      1250,
       128,
       32
      ]
@@ -1032,8 +1101,8 @@
      "frames": 4,
      "fps": 6,
      "box": [
-      272,
-      960,
+      128,
+      1250,
       128,
       32
      ]
@@ -1042,8 +1111,8 @@
      "frames": 4,
      "fps": 6,
      "box": [
-      0,
-      992,
+      256,
+      1250,
       128,
       32
      ]
@@ -1065,8 +1134,8 @@
      "frames": 4,
      "fps": 6,
      "box": [
-      128,
-      992,
+      0,
+      1282,
       192,
       48
      ]
@@ -1075,8 +1144,8 @@
      "frames": 4,
      "fps": 6,
      "box": [
-      320,
-      992,
+      192,
+      1282,
       192,
       48
      ]
@@ -1086,7 +1155,7 @@
      "fps": 6,
      "box": [
       0,
-      1040,
+      1330,
       192,
       48
      ]
@@ -1108,8 +1177,8 @@
    "fps": 12,
    "note": "The slinger's pebble, spinning. Origin at its middle; lob it over a ground shadow.",
    "box": [
-    192,
-    1040,
+    224,
+    1330,
     24,
     6
    ]
@@ -1127,8 +1196,8 @@
    "fps": 8,
    "note": "The elite's rock, turning slowly.",
    "box": [
-    216,
-    1040,
+    248,
+    1330,
     40,
     8
    ]
@@ -1146,8 +1215,8 @@
    "fps": 10,
    "note": "One flying piece of the burst rock, pointing right: turn it to its heading.",
    "box": [
-    256,
-    1040,
+    288,
+    1330,
     16,
     5
    ]
@@ -1165,8 +1234,8 @@
    "fps": 12,
    "note": "Dust where a pebble lands. Origin on the landing spot.",
    "box": [
-    272,
-    1040,
+    304,
+    1330,
     56,
     6
    ]
@@ -1185,7 +1254,7 @@
    "note": "The big rock breaks where it lands (the same burst as a rock tile breaking).",
    "box": [
     0,
-    1088,
+    1378,
     192,
     28
    ]
@@ -1204,7 +1273,7 @@
    "note": "NOT USED since 23 Nov: only bosses get marks on the floor (Art principles, rule 24). Kept so nothing that names it breaks.",
    "box": [
     192,
-    1088,
+    1378,
     112,
     14
    ]
