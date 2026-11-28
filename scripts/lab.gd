@@ -29,6 +29,7 @@ const SCRIPTS := {
 	"arena": "res://scripts/main.gd",
 	"hound": "res://scripts/foes/hound.gd",
 	"slinger": "res://scripts/foes/slinger.gd",
+	"goblin": "res://scripts/foes/goblin.gd",
 	"scrap_brute": "res://scripts/foes/scrap_brute.gd",
 	"shaman": "res://scripts/foes/shaman.gd",
 	"bat": "res://scripts/foes/bat.gd",
@@ -487,6 +488,16 @@ static func _build_rows() -> void:
 	_add(p, g, "Howls in one fight", "hound:HOWL_MOST", "n", 1.0, 1.0, 20.0)
 	g = "Scrap hound (the goblins' war dog)"
 	_add(p, g, "Health, against a wild hound's", "scrap_hound:HP_MORE", "%", 0.05, 0.5, 5.0)
+	g = "Goblin Warrior"
+	_add(p, g, "Health", "goblin:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Walking speed", "goblin:SPEED", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "What a chop does", "goblin:CHOP", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Warning before it chops (cleaver up)", "goblin:WINDUP", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "Cleaver on the ground after a chop", "goblin:REST", "s", 0.05, 0.0, 5.0)
+	_add(p, g, "Shortest wait between chops", "goblin:WAIT_MIN", "s", 0.1, 0.0, 20.0)
+	_add(p, g, "Longest wait between chops", "goblin:WAIT_MAX", "s", 0.1, 0.0, 20.0)
+	_add(p, g, "How far its chop reaches", "goblin:REACH", "d", 2.0, 10.0, 200.0)
+	_add(p, g, "How many chop at one player at once", "goblin:CROWD", "n", 1.0, 1.0, 8.0)
 	g = "Pebble Slinger"
 	_add(p, g, "Health", "slinger:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Walking speed", "slinger:SPEED", "d", 5.0, 0.0, 600.0)
@@ -574,6 +585,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Goblin groups there a Brute leads", "foe_plan:SCRAP_BRUTE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Goblin groups there with a Shaman", "foe_plan:SCRAP_SHAMAN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Goblin groups there with war dogs", "foe_plan:SCRAP_HOUNDS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Of their slingers, how many are Goblin Warriors", "foe_plan:SCRAP_WARRIORS", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Hound ground past the snow's edge (tiles)", "snow:HOUNDS_NEAR", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "Moor creature places that are boars'", "foe_plan:BOAR_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Moor creature places that are badgers'", "foe_plan:BADGER_SHARE", "%", 0.05, 0.0, 1.0)
@@ -594,6 +606,7 @@ static func _build_rows() -> void:
 	g = "Memory for a kill"
 	_add(p, g, "Cliff Hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Pebble Slinger", "loot:MEMORY_FOR/slinger", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "Goblin Warrior", "loot:MEMORY_FOR/goblin", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Scrap Brute", "loot:MEMORY_FOR/scrap_brute", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Goblin Shaman", "loot:MEMORY_FOR/shaman", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Moor boar", "loot:MEMORY_FOR/boar", "", 1.0, 0.0, 10000.0)

@@ -40,7 +40,7 @@ extends "res://scripts/enemy.gd"
 ## only bosses." So none of these, elites included, draws a lane, a circle or a ring: each one's wind-up pose (and
 ## the sound that goes with it) is the warning. The marks belong to the Forge guardian and to Rattlecrown.
 
-const GOBLINS := ["slinger", "scrap_brute", "shaman"]
+const GOBLINS := ["slinger", "scrap_brute", "shaman", "goblin"]
 const SHEET := "foes/enemies.png"
 const BOOK := "foes/enemies.json"
 const ART_NAMES := {"scrap_brute": "brute"}      # the game's name -> the art's (the arena already has a "brute")

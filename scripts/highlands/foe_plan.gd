@@ -21,7 +21,10 @@ extends RefCounted
 ##     (SCRAP_BRUTE, SCRAP_SHAMAN), and the watch on the gate is bigger. (Claude's: how far, and those shares. The
 ##     Old Quarry and the Watchpost keep theirs; the Den and the Roost are not that near.) Since version 64 some of those
 ##     groups (SCRAP_HOUNDS) keep a war dog or two, a hound in scrap armour (scrap_hound.gd: Darren, 25 November: "the
-##     wolfs at the goblin camp can have scrap armour and red eyes"), and one stands with the watch on the gate.
+##     wolfs at the goblin camp can have scrap armour and red eyes"), and one stands with the watch on the gate. Since
+##     version 81 about half the slingers there are Goblin Warriors instead (SCRAP_WARRIORS; Darren, 28 November: "a
+##     standard goblin enemy that's in between a sliver and brute"), one more stands with the watch on the gate, and
+##     one goes with the elite shaman's band. (Claude's: how many, and where.)
 ##   - HOUND GROUND IN AND NEAR THE SNOW (Darren, 25 November 2026: "let's have a snowy section for the wolfs to spawn
 ##     in and near"; version 62). Every open place in the snow round the Hound Den (snow.gd) and within HOUNDS_NEAR
 ##     tiles of its edge has a pack of hounds in it: none is left empty, and no goblins. (Claude's: how near, and that
@@ -54,6 +57,7 @@ static var SCRAP_REACH := 75.0 # tiles round the Scrapyard gate that are goblin 
 static var SCRAP_BRUTE := 0.8  # there, how many groups a Scrap Brute leads ...
 static var SCRAP_SHAMAN := 0.6 # ... and how many have a Shaman at the back
 static var SCRAP_HOUNDS := 0.5 # ... and how many keep war dogs, hounds in scrap armour (version 64)
+static var SCRAP_WARRIORS := 0.5 # ... and of their slingers, how many are Goblin Warriors instead (version 81)
 static var BOAR_SHARE := 0.35  # of the places the moor's creatures live in, how many are boars' ...
 static var BADGER_SHARE := 0.3 # ... and how many badgers' (the rest are capercaillies') (version 63)
 ## The middle and the outer ring: the share of empty places; how many hounds a pack has at least and at most; of goblin
@@ -93,7 +97,7 @@ static func make(map: LandMap) -> Array:
 		elif g["site"] == "scrapyard":
 			# The ground in front of the gate: goblins on watch (a bigger watch since version 61).
 			g["what"] = "goblins"
-			g["members"] = [["scrap_brute", false], ["slinger", false], ["slinger", false], ["scrap_hound", false], ["shaman", false]]
+			g["members"] = [["scrap_brute", false], ["goblin", false], ["slinger", false], ["slinger", false], ["scrap_hound", false], ["shaman", false]]
 		elif not (g["site"] in ["watchpost", "quarry"]) and at.distance_to(yard) < SCRAP_REACH:
 			# Goblin ground round the Scrapyard: never empty, never hounds, mostly led by a Brute (version 61).
 			g["what"] = "goblins"
@@ -112,8 +116,14 @@ static func make(map: LandMap) -> Array:
 				dogs = 2 if roll < float(SCRAP_HOUNDS) * 0.35 and not small else 1
 			dogs = mini(dogs, slingers - 1)
 			slingers -= dogs
+			# Goblin Warriors (version 81), each in a slinger's place: about half of them (one of two or three, two of
+			# four). No dice: so no other place's dice move.
+			var warriors := int(float(slingers) * float(SCRAP_WARRIORS))
+			slingers -= warriors
 			if brute:
 				g["members"].append(["scrap_brute", false])
+			for k in warriors:
+				g["members"].append(["goblin", false])
 			for k in slingers:
 				g["members"].append(["slinger", false])
 			for k in dogs:
@@ -193,7 +203,7 @@ static func _elites(map: LandMap, out: Array, rng: RandomNumberGenerator, cave: 
 		bands.append([["slinger", true], ["slinger", false], ["slinger", false]])
 	if map.sites.has("scrapyard"):
 		from = WorldGen.RINGS[2] + 10.0
-	bands.append([["shaman", true], ["scrap_brute", false], ["slinger", false], ["slinger", false]])
+	bands.append([["shaman", true], ["scrap_brute", false], ["goblin", false], ["slinger", false]])
 	for band in bands:
 		var start := rng.randi()
 		var best := -1

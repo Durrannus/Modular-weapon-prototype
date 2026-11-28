@@ -40,6 +40,7 @@ const SPAWNABLE := [
 	["guardian", "Forge guardian", "The tutorial cave's boss"],
 	["hound", "Cliff Hound", "Circles, crouches, lunges"],
 	["slinger", "Pebble Slinger", "Keeps away, lobs pebbles"],
+	["goblin", "Goblin Warrior", "Comes at you, raises its cleaver and chops"],
 	["scrap_brute", "Scrap Brute", "Blocks in front, open after its swing"],
 	["shaman", "Goblin Shaman", "Keeps back, calls bats"],
 	["scrap_hound", "Scrap hound", "The goblins' war dog: a hound in scrap armour"],

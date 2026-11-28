@@ -1,12 +1,13 @@
 extends RefCounted
 ## Makes one of the Highlands' enemies by name: "hound", "slinger", "scrap_brute", "shaman", "bat", and
 ## "<name>_elite" for the elite of the first four; "rattlecrown", their boss, on his feet; and the moor's neutral
-## creatures, "boar", "badger" and "capercaillie" (version 63); and "scrap_hound", the goblins' war dog (version 64). (The land's foes.gd,
+## creatures, "boar", "badger" and "capercaillie" (version 63); and "scrap_hound", the goblins' war dog (version 64); and "goblin", the Goblin Warrior (version 81). (The land's foes.gd,
 ## crown.gd and the test arena's spawn list use it.)
 
 const KINDS := {
 	"hound": preload("res://scripts/foes/hound.gd"),
 	"slinger": preload("res://scripts/foes/slinger.gd"),
+	"goblin": preload("res://scripts/foes/goblin.gd"),
 	"scrap_brute": preload("res://scripts/foes/scrap_brute.gd"),
 	"shaman": preload("res://scripts/foes/shaman.gd"),
 	"bat": preload("res://scripts/foes/bat.gd"),
@@ -18,7 +19,7 @@ const KINDS := {
 }
 
 ## Those with no elite of their own.
-const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound"]
+const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound", "goblin"]
 ## The moor's creatures (version 63): neutral, they leave you alone until one of them is hit (creature.gd).
 const CREATURES := ["boar", "badger", "capercaillie"]
 

@@ -31,7 +31,7 @@ extends RefCounted
 ##   - Who is in each room (the enemies' plan for the rooms, `groups`): the Gatehouse four Cliff Hounds and an elite
 ##     slinger standing in for the elite handler, who has no piece of the horn; the Crane Yard four slingers behind
 ##     scrap piles (the crane and its cab wait for their art); the Furnace two Shamans and two Brutes, each Shaman
-##     keeping one Brute warded while it lives; each side room two slingers and a Brute.
+##     keeping one Brute warded while it lives; each side room a slinger, a Goblin Warrior (version 81) and a Brute.
 ##   - Lights: braziers in every room, as in the Throne Room.
 ##   - The Throne Room is as version 48 made it, with version 50's stands: the throne at the back, in a gap in the
 ##     back stand, patches of spike traps to either side of the middle and a row of them inside its door, scrap piles
@@ -228,8 +228,8 @@ static func groups(rooms: Dictionary) -> Array:
 		["gatehouse", "hounds", [["scrap_hound", false], ["scrap_hound", false], ["scrap_hound", false], ["scrap_hound", false], ["slinger", true, "handler"]]],
 		["crane", "goblins", [["slinger", false], ["slinger", false], ["slinger", false], ["slinger", false]]],
 		["furnace", "goblins", [["shaman", false], ["shaman", false], ["scrap_brute", false], ["scrap_brute", false]]],
-		["side_a", "goblins", [["scrap_brute", false], ["slinger", false], ["slinger", false]]],
-		["side_b", "goblins", [["scrap_brute", false], ["slinger", false], ["slinger", false]]],
+		["side_a", "goblins", [["scrap_brute", false], ["goblin", false], ["slinger", false]]],
+		["side_b", "goblins", [["scrap_brute", false], ["goblin", false], ["slinger", false]]],
 	]
 	for row in rows:
 		var r: Rect2i = rooms[str(row[0])]

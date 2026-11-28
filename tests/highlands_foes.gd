@@ -24,6 +24,7 @@ const Foe := preload("res://scripts/foes/foe.gd")
 const Hound := preload("res://scripts/foes/hound.gd")
 const ScrapHound := preload("res://scripts/foes/scrap_hound.gd")
 const Slinger := preload("res://scripts/foes/slinger.gd")
+const Goblin := preload("res://scripts/foes/goblin.gd")
 const ScrapBrute := preload("res://scripts/foes/scrap_brute.gd")
 const Shaman := preload("res://scripts/foes/shaman.gd")
 const Bat := preload("res://scripts/foes/bat.gd")
@@ -95,6 +96,7 @@ func _run() -> void:
 	await _hound()
 	await _hound_pack()
 	await _slinger()
+	await _goblin()
 	await _brute()
 	await _shaman()
 	await _elite_hound()
@@ -256,7 +258,21 @@ func _plans() -> void:
 				dogs += (g["members"] as Array).filter(func(mm): return str(mm[0]) == "scrap_hound").size()
 			_check(dogs >= 3, "seed %d: some goblin groups round the Scrapyard keep war dogs (%d)" % [seed_value, dogs])
 			var gate: Array = plan.filter(func(g): return str(g["site"]) == "scrapyard")
-			_check(gate.size() == 1 and (gate[0]["members"] as Array).size() == 5, "seed %d: a bigger watch on the Scrapyard gate (%s)" % [seed_value, str(gate[0]["members"]) if gate.size() == 1 else "none"])
+			_check(gate.size() == 1 and (gate[0]["members"] as Array).size() == 6 and ["goblin", false] in gate[0]["members"], "seed %d: a bigger watch on the Scrapyard gate, a Goblin Warrior with it (%s)" % [seed_value, str(gate[0]["members"]) if gate.size() == 1 else "none"])
+			# Goblin Warriors (version 81): only on the goblin ground, about half its slingers; never an elite.
+			var warriors := 0
+			var slingers := 0
+			var where_ok := true
+			for g in plan:
+				for mm in g["members"]:
+					if str(mm[0]) == "goblin":
+						warriors += 1
+						if bool(mm[1]) or str(g["what"]) != "goblins" or (g["home"] as Vector2).distance_to(yard) >= FoePlan.SCRAP_REACH or str(g["site"]) in ["quarry", "roost", "den", "watchpost"]:
+							where_ok = false
+					elif str(mm[0]) == "slinger" and (g["home"] as Vector2).distance_to(yard) < FoePlan.SCRAP_REACH and str(g["site"]) == "":
+						slingers += 1
+			_check(where_ok, "seed %d: Goblin Warriors live only on the goblin ground round the Scrapyard, none an elite" % seed_value)
+			_check(warriors >= 4 and warriors <= 20, "seed %d: there are a few of them (%d, beside %d slingers there)" % [seed_value, warriors, slingers])
 		var c := FoePlan.count(plan)
 		for k in c:
 			totals[k] = int(totals.get(k, 0)) + int(c[k])
@@ -265,7 +281,7 @@ func _plans() -> void:
 
 ## Darren, 23 November: "Not every enemy has to have telegraph markers for its moves, only bosses."
 func _no_marks() -> void:
-	for f in ["foe", "hound", "slinger", "scrap_brute", "shaman", "bat", "rock", "creature", "boar", "badger", "capercaillie", "scrap_hound"]:
+	for f in ["foe", "hound", "slinger", "goblin", "scrap_brute", "shaman", "bat", "rock", "creature", "boar", "badger", "capercaillie", "scrap_hound"]:
 		var src: String = (load("res://scripts/foes/%s.gd" % f) as GDScript).source_code
 		_check(not src.contains("Warn.") and not src.contains("warn_ring") and not src.contains("func _draw_ground"), "%s.gd draws no warning mark (only bosses have them)" % f)
 
@@ -511,6 +527,73 @@ func _slinger() -> void:
 	await _wait(func(): return s.velocity.length() < 1.0, 240)
 	var hold: float = s.global_position.distance_to(p.global_position)
 	_check(hold >= Slinger.NEAR and hold <= Slinger.FAR + 10.0, "and stops a good throw away (%d)" % int(hold))
+
+
+## The Goblin Warrior (version 81): it comes at you, raises its cleaver and chops; a hit while it is up spoils the chop;
+## its buckler never blocks; at most CROWD of a group chop at one player at once.
+func _goblin() -> void:
+	await _reset()
+	_check(Make.knows("goblin") and not Make.knows("goblin_elite"), "the Goblin Warrior can be made, and has no elite")
+	var w = _put("goblin", Vector2(220, 0))
+	w.wait = 0.0
+	await _frames(2)
+	_check(w.max_hp == Goblin.HP and not w._sprite().is_empty(), "a Goblin Warrior has its health and its pictures")
+	var near := await _wait(func(): return w.global_position.distance_to(p.global_position) < Goblin.REACH + 8.0, 180)
+	_check(near >= 0, "it comes straight at you")
+	var t := await _wait(func(): return w.mode == "windup", 60)
+	_check(t >= 0 and w._sprite()["anim"] == "windup", "close to you it raises its cleaver")
+	_check(p.hp == p.max_hp, "nobody is hurt while the cleaver is up")
+	var wind := await _wait(func(): return w.mode != "windup", 90)
+	_check(absf(float(wind) / 60.0 - Goblin.WINDUP) < 0.06, "the cleaver is up for its warning time (%.2f s)" % (float(wind) / 60.0))
+	await _frames(2)
+	_check(w.mode == "chop" and w._sprite()["anim"] == "chop", "then it chops")
+	_check(is_equal_approx(p.hp, p.max_hp - Goblin.CHOP), "and the chop hits a player in front of it (%.0f)" % (p.max_hp - p.hp))
+	var rest := await _wait(func(): return w.mode == "close", 120)
+	_check(rest >= 0 and absf(float(rest) / 60.0 - (Goblin.CHOP_TIME + Goblin.REST)) < 0.1, "the cleaver rests on the ground a moment after (%.2f s)" % (float(rest) / 60.0))
+	_check(w.wait >= Goblin.WAIT_MIN - 0.02 and w.wait <= Goblin.WAIT_MAX + 0.02, "and it waits a little before the next chop (%.2f s)" % w.wait)
+	# Its buckler is for looks: a blow from the front lands.
+	var before: float = w.hp
+	_strike(w, 5.0)
+	_check(is_equal_approx(w.hp, before - 5.0), "its buckler never blocks: a blow from in front lands")
+	# A hit while the cleaver is up spoils the chop.
+	await _reset()
+	w = _put("goblin", Vector2(36, 0))
+	w.wait = 0.0
+	await _wait(func(): return w.mode == "windup", 60)
+	_strike(w, 1.0)
+	_check(w.mode != "windup", "a hit while the cleaver is up spoils the chop")
+	await _frames(int(Goblin.WINDUP * 60.0) + 10)
+	_check(p.hp == p.max_hp, "and nobody is hurt")
+	# A player who got behind it is not hit.
+	await _reset()
+	w = _put("goblin", Vector2(36, 0))
+	w.wait = 0.0
+	await _wait(func(): return w.mode == "windup" and w.mode_t < Goblin.LOCK_TIME - 0.02, 90)
+	p.global_position = w.global_position + Vector2(40, 0)
+	p.reset_physics_interpolation()
+	await _wait(func(): return w.mode == "rest", 60)
+	_check(p.hp == p.max_hp, "the chop misses a player who got behind it")
+	_check(w.open_left > 0.0, "and a chop that hit nobody leaves it open")
+	# Four of them at one player: at most CROWD chop at once, the others go round to the sides.
+	await _reset()
+	p.unhurt = true
+	var four: Array = []
+	for k in 4:
+		four.append(_put("goblin", Vector2(160, 0).rotated(TAU * float(k) / 4.0 + 0.3)))
+	var most := 0
+	var flanked := false
+	for f in 360:
+		await physics_frame
+		var n := 0
+		for e in four:
+			if e.at_it(p):
+				n += 1
+			if e.mode == "flank":
+				flanked = true
+		most = maxi(most, n)
+	_check(most <= Goblin.CROWD and most >= 1, "of four at one player at most %d are in to chop at once (%d)" % [Goblin.CROWD, most])
+	_check(flanked, "and the others wait their turn at the sides")
+	p.unhurt = false
 
 
 func _brute() -> void:
