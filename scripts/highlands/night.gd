@@ -13,7 +13,8 @@ extends Node
 ##     hunting picks up the squad's scent: a howl and a line on the screen first, then HOWL_AHEAD seconds later they
 ##     come running from out of sight. Never in the safe hills round the cave (FoePlan.SAFE), never inside the
 ##     Scrapyard's walls or in a boss fight, and one pack at a time. Calm and out of sight, a prowling pack slips
-##     away; when the dark is over it goes as soon as it has stopped hunting and nobody sees it.
+##     away; when the dark is over it goes as soon as it has stopped hunting and nobody sees it. Once everybody
+##     standing is back in the safe hills it gives up at once (version 74, `all_home`: the Overseer's note on 73).
 ## And the dark pays: every kill in it gives MEMORY times the Memory (loot.gd's foe_died asks `memory_share`).
 ## Under a roof none of it counts: the Scrapyard's rooms (a group with a "room") and Rattlecrown's fight are as by day.
 ##
@@ -42,6 +43,7 @@ const HOWL_AHEAD := 3.0            # seconds between the howl and the pack comin
 const PROWL_FAR := [520.0, 440.0, 600.0, 360.0]   # how far off they come from (world units; a tile is 32) ...
 const PROWL_UNSEEN := 380.0        # ... never nearer anybody than this
 const PROWL_STEPS := 40            # and never more than this many steps' walk from whoever they are after
+const AROUND := 24                 # directions tried at each of those distances (version 74: 12 left gaps a quarter of the time)
 const PROWL_GONE := 760.0          # nobody this near any of them: nobody sees them go
 const BEYOND := 6.0                # tiles past the safe hills a player must be before a pack comes for them
 const TRY_AGAIN := 6.0             # seconds before looking again when nobody could be found or reached
@@ -62,6 +64,7 @@ var dark := false                  # what was last seen
 var prowl_in := 0.0                # seconds until the next pack looks for the squad
 var howl_left := -1.0              # seconds until the pack that howled comes (-1: none howled)
 var howl_for = null                # the player it is after
+var howl_at := Vector2.INF         # where it will come from, found before the howl (version 74: never a howl and no pack)
 var prowlers := {}                 # foes.packs key (always below 0) -> its Pack
 var prowls := 0                    # how many packs have come (the checks count them)
 var _key := -1
@@ -129,6 +132,7 @@ func _say(text: String) -> void:
 # --- The prowling packs ----------------------------------------------------------------------
 
 func _prowl(delta: float) -> void:
+	var home := all_home()
 	for key in prowlers.keys():
 		var pack: Pack = prowlers[key]
 		var living := pack.living()
@@ -136,6 +140,12 @@ func _prowl(delta: float) -> void:
 			_drop(key)
 		elif not pack.alert and not _seen(living):
 			_drop(key)         # calm again (the squad got away, or the dark is over) and nobody sees them go
+		elif home and pack.alert:
+			# Everybody standing is back in the safe hills (the Overseer's note on version 73: a chase could follow
+			# a player about 20 tiles in towards the cave): the pack gives up, goes back where it came from and slips
+			# away unseen; only a blow wakes it again.
+			pack.alert = false
+			pack.plan["left"] = true
 	if not dark or foes == null or not foes.on or PROWL_EVERY <= 0.0:
 		howl_left = -1.0
 		return
@@ -151,11 +161,13 @@ func _prowl(delta: float) -> void:
 	if prowl_in > 0.0:
 		return
 	var p = hunted()
-	if p == null:
+	var at := spot_for(p) if p != null else Vector2.INF
+	if at == Vector2.INF:
 		prowl_in = TRY_AGAIN
 		return
 	prowl_in = PROWL_EVERY
 	howl_for = p
+	howl_at = at
 	howl_left = HOWL_AHEAD
 	_say(HOWL_WORD)
 	if game != null:
@@ -185,12 +197,29 @@ func hunted():
 	return best
 
 
+## Is everybody still standing in the safe hills round the cave (FoePlan.SAFE of its mouth)? (false with nobody up)
+func all_home() -> bool:
+	if map == null:
+		return false
+	var mouth := Vector2(map.mouth) * TILE
+	var any := false
+	for p in players:
+		if not is_instance_valid(p) or p.is_down:
+			continue
+		any = true
+		if p.global_position.distance_to(mouth) >= FoePlan.SAFE * TILE:
+			return false
+	return any
+
+
 ## The pack comes, from out of sight but not far round. false if the land has no such place near the player now (or
 ## the player has gone somewhere they may not be followed).
 func _come(p) -> bool:
 	if p == null or not is_instance_valid(p) or hunted() == null:
 		return false
 	var at := spot_for(p)
+	if at == Vector2.INF and howl_at != Vector2.INF and _unseen(howl_at):
+		at = howl_at       # (the squad moved: the place found at the howl still does, out of sight)
 	if at == Vector2.INF:
 		return false
 	var pack := Pack.new()
@@ -229,25 +258,29 @@ func spot_for(p) -> Vector2:
 	var mouth := Vector2(map.mouth) * TILE
 	var turn := float(prowls) * 2.4 + float(Engine.get_physics_frames() % 16) * TAU / 16.0
 	for far in PROWL_FAR:
-		for s in 12:
-			var spot: Vector2 = p.global_position + Vector2.from_angle(turn + TAU * float(s) / 12.0) * float(far)
+		for s in AROUND:
+			var spot: Vector2 = p.global_position + Vector2.from_angle(turn + TAU * float(s) / float(AROUND)) * float(far)
 			if not nav.is_free(Nav.tile_of(spot)):
 				continue
 			if spot.distance_to(mouth) < FoePlan.SAFE * TILE:
 				continue
 			if foes.yard.size.x > 0.0 and foes.yard.has_point(spot):
 				continue
-			var seen := false
-			for q in players:
-				if is_instance_valid(q) and q.global_position.distance_to(spot) < PROWL_UNSEEN:
-					seen = true
-			if seen:
+			if not _unseen(spot):
 				continue
 			var n: int = nav.steps(spot, p.global_position)
 			if n < 0 or n > PROWL_STEPS:
 				continue
 			return Nav.middle_of(Nav.tile_of(spot))
 	return Vector2.INF
+
+
+## Is a place out of everybody's sight (PROWL_UNSEEN from all of them)?
+func _unseen(spot: Vector2) -> bool:
+	for q in players:
+		if is_instance_valid(q) and q.global_position.distance_to(spot) < PROWL_UNSEEN:
+			return false
+	return true
 
 
 func _died(e) -> void:

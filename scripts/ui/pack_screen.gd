@@ -44,6 +44,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Events := preload("res://scripts/highlands/events.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
@@ -71,7 +72,7 @@ const PAGES := ["SATCHEL", "EQUIPMENT"]     # the right side's two pages (versio
 const EQ_ROW := 6.0              # between the weapon and the armour on the equipment page
 const EQ_STATS := 27.0           # from the foot of the armour to the first line of numbers
 const EQ_LINE := 12.0            # one line of numbers
-const EQ_LINES := 7
+const EQ_LINES := 8
 const EQ_TALL := 14.0 + SLOT + EQ_ROW + SLOT + EQ_STATS + EQ_LINE * float(EQ_LINES - 1) + 8.0      # the equipment page under its names
 
 
@@ -316,6 +317,9 @@ func stats_of(i: int) -> Array:
 	out.append(["Move speed", "%d%%" % roundi(pace * 100.0)])
 	out.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
 	out.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
+	var loot = game.get("loot") if game != null else null
+	if loot != null and i < loot.purses.size():
+		out.append(["Ember hearts", "%d of %d" % [int(loot.purses[i].hearts), Events.HEARTS_MOST]])     # (version 74)
 	var levels = game.get("levels") if game != null else null
 	if levels != null:
 		var learnt: int = (levels.perks[i] as Array).size() if i < levels.perks.size() else 0

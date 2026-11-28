@@ -94,6 +94,8 @@ func tick(delta: float, players: Array) -> void:
 		return
 	if neutral and not wild:
 		return
+	if plan.get("left", false):
+		return                     # (a hunting pack that gave up, night.gd: it goes, and only a blow wakes it)
 	_look -= delta
 	if _look > 0.0:
 		return

@@ -300,6 +300,7 @@ func _game(seed_value: int):
 	g.inputs = [PlayerInput.make("script")]
 	g.world_seed = seed_value
 	g.welcome = false
+	g.with_events = false
 	root.add_child(g)
 	return g
 

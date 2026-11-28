@@ -125,6 +125,8 @@ class Purse:
 	var coins := 0
 	var memory := 0
 	var kept := {}                 # the kept things it has: name -> true
+	var embers := 0                # embers picked up towards the next Ember heart (version 74, events.gd)
+	var hearts := 0                # Ember hearts: each is events.gd's HEART_HEALTH more health for good (gear.gd's refresh)
 	var gained := {}               # what -> when some last arrived (its number lights up)
 	var told_at := -9.0
 
@@ -731,12 +733,12 @@ func hand_over(i: int, j: int, kind: String) -> String:
 
 # --- What is saved ------------------------------------------------------------------------
 
-## Player i's coins, Memory and kept things, as plain values for the character save.
+## Player i's coins, Memory, kept things, embers and Ember hearts, as plain values for the character save.
 func purse_data(i: int) -> Dictionary:
 	var purse: Purse = purses[i]
 	var kept: Array = purse.kept.keys()
 	kept.sort()
-	return {"coins": purse.coins, "memory": purse.memory, "kept": kept}
+	return {"coins": purse.coins, "memory": purse.memory, "kept": kept, "embers": purse.embers, "hearts": purse.hearts}
 
 
 ## And back. Whatever is missing stays as it was; a kept thing this game does not know is left out.
@@ -746,6 +748,10 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 		purse.coins = maxi(int(d["coins"]), 0)
 	if d.get("memory") is int or d.get("memory") is float:
 		purse.memory = maxi(int(d["memory"]), 0)
+	if d.get("embers") is int or d.get("embers") is float:
+		purse.embers = maxi(int(d["embers"]), 0)
+	if d.get("hearts") is int or d.get("hearts") is float:
+		purse.hearts = maxi(int(d["hearts"]), 0)
 	if d.get("kept") is Array:
 		purse.kept = {}
 		for name in d["kept"]:

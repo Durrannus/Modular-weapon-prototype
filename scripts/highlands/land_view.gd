@@ -411,6 +411,15 @@ func _lamps_of(c: Dictionary) -> void:
 		mat.set_shader_parameter("lamp_n", LandLight.lamp_count(lamps))
 
 
+## The game's own lights (LandLight.extra) changed: every chunk shown takes them at once (events.gd's embers, version 74).
+func lights_changed() -> void:
+	for key in chunks:
+		var c: Dictionary = chunks[key]
+		if c["sprite"] != null and c["sprite"].material != null and c.has("light"):
+			_lamps_of(c)
+			_tint_things(c)
+
+
 ## What every chunk's shader shares: the night, how dark the deep is, where everybody carries their small light.
 func _shared(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("night", LandLight.night if LandLight.on else 0.0)

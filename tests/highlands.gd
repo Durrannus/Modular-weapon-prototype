@@ -858,6 +858,7 @@ func _game(seed_value: int, players := 1, carry := {}):
 	g.with_foes = false
 	g.carry = carry
 	g.welcome = false
+	g.with_events = false
 	root.add_child(g)
 	return g
 

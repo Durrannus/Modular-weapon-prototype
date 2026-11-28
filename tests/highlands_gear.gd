@@ -113,6 +113,7 @@ func _game(seed_value: int, players := 1, foes := false, characters: Array = [],
 	g.world_seed = seed_value
 	g.with_foes = foes
 	g.welcome = false
+	g.with_events = false
 	root.add_child(g)
 	return g
 
@@ -1178,7 +1179,7 @@ func _equipment() -> void:
 	_check(not g.hands_empty(0) and p.armed() and v.note == "Your weapon is back in your hand.", "and E puts it back (\"%s\")" % v.note)
 	var lines: Array = packs.stats_of(0)
 	var names: Array = lines.map(func(l): return str(l[0]))
-	_check(names == ["Health", "Damage", "Attack speed", "Move speed", "Defence", "Accessories", "Level"], "the page shows your numbers (%s)" % str(lines))
+	_check(names == ["Health", "Damage", "Attack speed", "Move speed", "Defence", "Accessories", "Ember hearts", "Level"], "the page shows your numbers (%s)" % str(lines))
 	_check(str(lines[3][1]) == "100%", "(walking as fast as ever: %s)" % str(lines[3][1]))
 	_check(str(lines[4][1]) == "%d, %d%% less" % [Armour.defence_of("scrap_jerkin"), Armour.less(Armour.defence_of("scrap_jerkin"))], "(defence, and what it takes off a hit: %s)" % str(lines[4][1]))
 	await _key(KEY_C)

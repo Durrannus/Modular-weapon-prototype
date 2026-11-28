@@ -84,6 +84,9 @@ var added: Array = []
 var veils: Array = []
 var veil_of := {}                # tile index -> the number of the veil over it (only while it is veiled)
 var opened: Array = []           # the veils lifted since the land was made, in the order they were lifted
+## Rock that came down on open ground after the land was made (version 74: a rockslide, events.gd): tile index -> what
+## it is (ROCK, TIN or COPPER). Saved with the world as "filled"; digging one takes it out again.
+var filled := {}
 
 ## Rock that is locked for good by something cut into the land after it was made (the Throne Room's walls,
 ## version 48): tiles inside any of these can never be dug. Rect2i, in tiles. Never saved: it is set again on
@@ -144,8 +147,46 @@ func dig(x: int, y: int) -> int:
 	if not rocky(was):
 		return -1
 	kinds[y * SIZE + x] = FLOOR
-	dug[y * SIZE + x] = FLOOR
+	if filled.has(y * SIZE + x):
+		filled.erase(y * SIZE + x)       # (rock that slid onto open ground: dug out, the ground is as it was made)
+	else:
+		dug[y * SIZE + x] = FLOOR
 	return was
+
+
+## Rock comes down on open ground (version 74: a rockslide): the tile becomes `k` (ROCK, TIN or COPPER). False if it
+## cannot be walked on now (it is rock or water already) or is outside the land.
+func fill(x: int, y: int, k := ROCK) -> bool:
+	if not inside(x, y) or not walkable(x, y) or not rocky(k):
+		return false
+	var i := y * SIZE + x
+	kinds[i] = k
+	if dug.has(i) and k == ROCK:
+		dug.erase(i)                     # (a dug tile filled with rock again is the rock it was made as, near enough)
+	else:
+		filled[i] = k                    # (on a dug tile it stays dug under it: loading digs it, then fills it)
+	return true
+
+
+## Ore that came with rock after the land was made (a rockslide's vein, version 74): its tiles are a cluster of their
+## own, so the seams are drawn through them like any other.
+func add_vein(cells: Array, k: int) -> void:
+	if cells.is_empty():
+		return
+	var side := CHUNK * TILE_PX
+	var lo: Vector2i = cells[0]
+	var hi: Vector2i = cells[0]
+	for c: Vector2i in cells:
+		lo = lo.min(c)
+		hi = hi.max(c)
+	_lumps.append({"kind": Veins.TIN if k == TIN else Veins.COPPER, "cells": cells.duplicate(), "v": null, "done": false})
+	_veins_whole = false
+	for cy in range(maxi(lo.y * TILE_PX - SEAM_STRAY, 0) / side, (hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
+		for cx in range(maxi(lo.x * TILE_PX - SEAM_STRAY, 0) / side, (hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
+			var key := chunk_key(cx, cy)
+			if not _lumps_by_chunk.has(key):
+				_lumps_by_chunk[key] = []
+			_lumps_by_chunk[key].append(_lumps.size() - 1)
 
 
 ## Rock that can never be dug: the hill the cave mouth is set into (the way down to the forge must stay), and the
@@ -281,7 +322,12 @@ func changes() -> Dictionary:
 		put.append({"n": str(t["n"]), "x": int(t["x"]), "y": int(t["y"]), "f": bool(t.get("f", false))})
 	var lifted: Array = opened.duplicate()
 	lifted.sort()
-	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted}
+	var fell: Array = []
+	var at: Array = filled.keys()
+	at.sort()
+	for i in at:
+		fell.append([int(i), int(filled[i])])
+	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell}
 
 
 ## Does to a newly made map what was done to it when it was saved. Call it once, after the map is made (the seams
@@ -314,6 +360,22 @@ func apply_changes(d) -> int:
 				remove_thing(by_key[int(v)])
 			else:
 				odd += 1
+	# Rock that slid onto open ground (version 74), and the veins that came with it.
+	if d.get("filled") is Array:
+		var ore := {TIN: [], COPPER: []}
+		for v in d["filled"]:
+			var ok := v is Array and (v as Array).size() == 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float)
+			if ok:
+				var i := int(v[0])
+				var k := int(v[1])
+				ok = i >= 0 and i < SIZE * SIZE and fill(i % SIZE, i / SIZE, k)
+				if ok and k != ROCK:
+					(ore[k] as Array).append(Vector2i(i % SIZE, i / SIZE))
+			if not ok:
+				odd += 1
+		for k in ore:
+			if not (ore[k] as Array).is_empty():
+				add_vein(ore[k], k)
 	if d.get("added") is Array:
 		for t in d["added"]:
 			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \

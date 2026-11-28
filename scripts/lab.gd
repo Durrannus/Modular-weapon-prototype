@@ -43,6 +43,7 @@ const SCRIPTS := {
 	"snow": "res://scripts/highlands/snow.gd",
 	"land_light": "res://scripts/highlands/land_light.gd",
 	"night": "res://scripts/highlands/night.gd",
+	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
 	"levels": "res://scripts/highlands/levels.gd",
@@ -408,6 +409,17 @@ static func _build_rows() -> void:
 	_add(p, g, "The first hunting pack comes after", "night:PROWL_FIRST", "s", 5.0, 0.0, 300.0)
 	_add(p, g, "Then one comes every (0 = none)", "night:PROWL_EVERY", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Hounds in a hunting pack", "night:PROWL_PACK", "n", 1.0, 1.0, 6.0)
+	g = "Events in the Highlands"
+	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
+	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
+	_add(p, g, "Rockslides that bring down a vein", "events:SLIDE_VEIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "What a rockslide does to you", "events:SLIDE_HIT", "n", 1.0, 0.0, 40.0)
+	_add(p, g, "Nights the embers fall", "events:EMBER_NIGHTS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Embers in a fall", "events:EMBERS", "n", 1.0, 1.0, 12.0)
+	_add(p, g, "Memory an ember gives everybody", "events:EMBER_MEMORY", "n", 1.0, 0.0, 100.0)
+	_add(p, g, "Embers for an Ember heart", "events:EMBERS_FOR_HEART", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Health an Ember heart adds", "events:HEART_HEALTH", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Ember hearts a character can have", "events:HEARTS_MOST", "n", 1.0, 0.0, 20.0)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)

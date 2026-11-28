@@ -320,6 +320,7 @@ func _strike(e, dmg := 1.0, from := Vector2.INF) -> void:
 func _hound() -> void:
 	await _reset()
 	var h = _put("hound", Vector2(260, 0))
+	h.rest = 9.0                   # (version 74: no lunge as it arrives, which a short first rest allowed now and then)
 	await _frames(2)
 	_check(h.max_hp == Hound.HP and not h.elite, "a hound has a hound's health")
 	_check(not h._sprite().is_empty(), "a hound is drawn from its pictures")
@@ -406,7 +407,7 @@ func _hound_pack() -> void:
 		h.rest = 0.0
 		hounds.append(h)
 	var most := 0
-	var sides := {}
+	var worst := TAU               # (version 74: the narrowest the pack was round you once it had come up, not just at the end)
 	for i in 420:
 		await physics_frame
 		p.hp = p.max_hp
@@ -414,14 +415,15 @@ func _hound_pack() -> void:
 		for h in hounds:
 			if h.mode in ["crouch", "lunge"]:
 				now += 1
-			sides[int(h.side)] = true
 		most = maxi(most, now)
+		if i >= 120:
+			var spread := 0.0
+			for a in 3:
+				for b in range(a + 1, 3):
+					spread = maxf(spread, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
+			worst = minf(worst, spread)
 	_check(most == 1, "in a pack of three, one hound lunges at a time (%d at once)" % most)
-	var spread := 0.0
-	for i in 3:
-		for j in range(i + 1, 3):
-			spread = maxf(spread, absf(angle_difference((hounds[i].global_position - p.global_position).angle(), (hounds[j].global_position - p.global_position).angle())))
-	_check(spread > 1.2, "the pack is on more than one side of you (%.1f radians apart)" % spread)
+	_check(worst > 0.8, "the pack stays on more than one side of you (never less than %.1f radians from end to end)" % worst)
 	# Four or more: two may go at once.
 	await _reset()
 	hounds.clear()
@@ -817,6 +819,7 @@ func _game(seed_value: int):
 	g.inputs = [PlayerInput.make("script")]
 	g.world_seed = seed_value
 	g.welcome = false
+	g.with_events = false
 	root.add_child(g)
 	return g
 
@@ -1066,6 +1069,7 @@ func _night() -> void:
 	LandLight.fixed = 1.0
 	var t := await _wait(func(): return night.howl_left >= 0.0, 300)
 	_check(t >= 0 and g.loot.said == Night.HOWL_WORD, "a howl warns of a hunting pack (%s)" % g.loot.said)
+	_check(night.howl_at != Vector2.INF, "only once it is known where the pack can come from (never a howl and no pack)")
 	t = await _wait(func(): return not night.prowlers.is_empty(), 400)
 	_check(t >= 0 and night.prowls == 1, "then the pack comes (%.1f s after the howl)" % (float(t) / 60.0))
 	if not night.prowlers.is_empty():
@@ -1086,6 +1090,39 @@ func _night() -> void:
 		t = await _wait(func(): return night.prowlers.is_empty(), 900)
 		_check(t >= 0 and were.all(func(h): return not is_instance_valid(h)), "after the dark, once they have stopped hunting and nobody sees them, they are gone")
 		_check(not foes.packs.keys().any(func(k): return int(k) < 0), "and nothing of them is left among the land's groups")
+	# Version 74 (the Overseer's note on 73): a pack chasing you gives up once everybody is back in the safe hills, even
+	# with you in plain sight just inside them.
+	q.global_position = out
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	LandLight.fixed = 1.0
+	await _frames(4)
+	night.prowl_in = 0.0
+	t = await _wait(func(): return not night.prowlers.is_empty(), 900)
+	_check(t >= 0, "another night, another hunting pack")
+	var inside := _just_inside(g)
+	_check(inside != Vector2.INF, "there is open ground just inside the safe hills")
+	if not night.prowlers.is_empty() and inside != Vector2.INF:
+		var prowl = night.prowlers.values()[0]
+		var bring := _spot_off(foes, inside, 110.0, true)
+		q.global_position = inside
+		q.reset_physics_interpolation()
+		for h in prowl.members:
+			h.global_position = bring
+			h.reset_physics_interpolation()
+		g.rig.snap()
+		await _frames(2)
+		_check(night.all_home() and prowl.members.any(func(h): return h.global_position.distance_to(q.global_position) < Night.PROWL_GONE), "you are back in the safe hills, the hounds right behind you")
+		t = await _wait(func(): return not prowl.alert, 30)
+		_check(t >= 0 and bool(prowl.plan.get("left", false)), "the pack gives up at once")
+		await _frames(120)
+		_check(not prowl.alert or night.prowlers.is_empty(), "and does not take up the hunt again though it sees you (night is still wild)")
+		q.global_position = mouth + Vector2(0, 40)
+		q.reset_physics_interpolation()
+		g.rig.snap()
+		t = await _wait(func(): return night.prowlers.is_empty(), 900)
+		_check(t >= 0, "out of sight, it is gone")
+	LandLight.fixed = 0.0
 	# The time of day is the world's: it is saved, but alone it is no reason to write a save.
 	LandLight.fixed = -1.0
 	LandLight.clock = 123.46
@@ -1149,6 +1186,27 @@ func _out_on_land(g) -> Vector2:
 				best = Nav.middle_of(tile)
 	print("      out on the land: %.0f from the nearest group's home" % best_d)
 	return best if best_d > 300.0 else Vector2.INF
+
+
+## Open ground just inside the safe hills round the cave (a few tiles in from their edge), that can be walked to from
+## the cave. INF if none.
+func _just_inside(g) -> Vector2:
+	var mouth := Vector2(g.map.mouth) * TILE
+	var foes = g.foes
+	for r in [FoePlan.SAFE - 3.0, FoePlan.SAFE - 5.0, FoePlan.SAFE - 8.0]:
+		for s in 48:
+			var at: Vector2 = mouth + Vector2.from_angle(TAU * float(s) / 48.0) * float(r) * TILE
+			var tile := Nav.tile_of(at)
+			if not foes.nav.is_free(tile) or foes.nav.steps(at, mouth) < 0:
+				continue
+			var open := 0
+			for j in range(-3, 4):
+				for i in range(-3, 4):
+					if foes.nav.is_free(tile + Vector2i(i, j)):
+						open += 1
+			if open >= 30:
+				return Nav.middle_of(tile)
+	return Vector2.INF
 
 
 ## Long fights on the land with a player who cannot be hurt and keeps walking about: nobody ends up in the rock,

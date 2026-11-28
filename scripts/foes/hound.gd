@@ -2,8 +2,8 @@ extends "res://scripts/foes/foe.gd"
 ## The Cliff Hound (version 43). The Game Bible: "lean grey wild dogs in packs that circle before lunging. They
 ## teach watching your sides", and (23 November) "a mix of pairs and packs of three or four".
 ##
-## A hound runs up, then circles you at a few steps' distance, each going its own way round so a pack ends up on
-## every side. One at a time (two, in a pack of four or more) a hound crouches, which is the warning, and lunges
+## A hound runs up, then circles you at a few steps' distance, each going its own way round, and turning away from a
+## packmate that comes too near round the ring (version 74), so a pack ends up on every side. One at a time (two, in a pack of four or more) a hound crouches, which is the warning, and lunges
 ## in a straight line. A hit while it crouches or as it comes knocks it out of the lunge. After a lunge it stands
 ## a moment, open.
 ##
@@ -20,6 +20,8 @@ static var CROUCH_TIME := 0.2        # the warning before the lunge (Darren's la
 static var LUNGE_SPEED := 560.0
 static var LUNGE_DIST := 200.0
 static var RING := 118.0             # how far from you it circles
+const SPREAD_SHARE := 0.6            # a pack spreads round you: a hound turns away from a packmate nearer than this share of
+const SPREAD_MOST := 1.6             # an even share of the ring (radians), and never more than this (version 74)
 static var REST_MIN := 1.0           # seconds between one hound's lunges, at least and at most (Darren's lab, version 57; was 1.6)
 static var REST_MAX := 2.5  # Darren's lab, 24 Nov (version 57; was 3.2)
 static var ELITE_HP := 75.0
@@ -111,6 +113,12 @@ func _fight(delta: float) -> Vector2:
 			if get_slide_collision_count() > 0 and _turned <= 0.0:
 				side = -side
 				_turned = 0.7
+			# And away from the packmate nearest round the ring, while it is too near (version 74: two going opposite
+			# ways met and then circled together, so a pack could end up all on one side of you).
+			elif _turned <= 0.0:
+				var d := _nearest_round()
+				if absf(d) < minf(TAU / float(maxi(_pack_hounds(), 2)) * SPREAD_SHARE, SPREAD_MOST) and d != 0.0:
+					side = signf(d)
 			var v := facing.orthogonal() * side + facing * clampf((dist - ring) / 40.0, -1.0, 1.0)
 			# And not on top of another hound.
 			for e in allies():
@@ -150,6 +158,20 @@ func _fight(delta: float) -> Vector2:
 				_howl()
 				_set_mode("circle")
 	return Vector2.ZERO
+
+
+## How far round the ring (radians, from its target's point of view) this hound is from the nearest packmate after the
+## same player: above 0 when it is ahead of it going the way round that `side` 1 goes. 0 for none.
+func _nearest_round() -> float:
+	var me: float = (global_position - target.global_position).angle()
+	var best := 0.0
+	for e in allies():
+		if not e.is_in_group("hounds") or e.get("target") != target or e.mode in ["crouch", "lunge"]:
+			continue
+		var d: float = angle_difference((e.global_position - target.global_position).angle(), me)
+		if best == 0.0 or absf(d) < absf(best):
+			best = d if d != 0.0 else 0.001
+	return best
 
 
 func _recover(time: float) -> void:

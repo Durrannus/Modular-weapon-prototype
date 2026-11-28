@@ -54,6 +54,7 @@ const NOTE_TIME := 2.0
 ## The smoke's mark (the Art builder's smoke and fire colours).
 const SMOKE_COLS := [Color8(168, 174, 152), Color8(140, 136, 148), Color8(108, 122, 124)]
 const FIRE_COLS := [Color8(255, 200, 80), Color8(240, 106, 42)]
+const SLIDE_COLS := [Color8(168, 160, 148), Color8(118, 108, 104), Color8(78, 70, 74)]   # a rockslide's mark (version 74)
 
 ## The lab (version 57): 1 shows the whole map, and a click on the whole map takes the squad there.
 static var LAB_MAP := 0
@@ -524,6 +525,14 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 		ci.draw_rect(Rect2(c + Vector2(-3, -4), Vector2(7, 5)), PLATE)
 		ci.draw_rect(Rect2(c + Vector2(-2, -3), Vector2(5, 4)), INK)
 		ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(3, 3)), PLATE)
+	# The land's events (version 74, events.gd): a rockslide's fallen rocks, the embers lying on the moor. Only where
+	# they are on this map (never kept at its edge: a ring of embers round the small map would only clutter it).
+	var events = game.events if game != null and "events" in game else null
+	if events != null and is_instance_valid(events):
+		for m in events.marks():
+			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_event(ci, at.round(), str(m[1]))
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -535,6 +544,24 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a
+## little heap of grey rocks, an ember a glowing coal (brighter now and then). Stand-ins drawn in code.
+func _draw_event(ci: CanvasItem, c: Vector2, what: String) -> void:
+	if what == "slide":
+		ci.draw_rect(Rect2(c + Vector2(-4, -3), Vector2(9, 5)), PLATE)
+		ci.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(5, 1)), PLATE)
+		ci.draw_rect(Rect2(c + Vector2(-3, -1), Vector2(7, 2)), SLIDE_COLS[1])
+		ci.draw_rect(Rect2(c + Vector2(-2, -2), Vector2(2, 1)), SLIDE_COLS[0])
+		ci.draw_rect(Rect2(c + Vector2(1, -2), Vector2(2, 1)), SLIDE_COLS[0])
+		ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(3, 1)), SLIDE_COLS[0])
+		ci.draw_rect(Rect2(c + Vector2(0, -1), Vector2(1, 1)), SLIDE_COLS[2])
+	elif what == "ember":
+		var bright := int(clock * 3.0) % 3 == 0
+		ci.draw_rect(Rect2(c + Vector2(-2, -2), Vector2(5, 5)), PLATE)
+		ci.draw_rect(Rect2(c + Vector2(-1, -1), Vector2(3, 3)), FIRE_COLS[1])
+		ci.draw_rect(Rect2(c, Vector2(1, 1)), FIRE_COLS[0] if bright else Color8(255, 156, 50))
 
 
 ## Where the Roost's smoke rises from (tiles), while Pip is caged; INF when there is none (he is out, or this land has

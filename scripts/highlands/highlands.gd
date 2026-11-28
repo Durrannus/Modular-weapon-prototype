@@ -60,6 +60,7 @@ const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Charts := preload("res://scripts/highlands/charts.gd")
 const Night := preload("res://scripts/highlands/night.gd")
+const Events := preload("res://scripts/highlands/events.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
@@ -96,6 +97,8 @@ var folk                        # Pip, his cage, the quests and the waystone (fo
 var charts                      # the small map in the corner and the whole map on M (charts.gd); null online
 var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
+var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
+var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
 var ui
@@ -291,6 +294,14 @@ func _ready() -> void:
 	night.map = map
 	night.players = players
 	add_child(night)
+	# The land's events (version 74): now and then a rockslide in a narrow way, and on some nights embers on the moor.
+	events = Events.new()
+	events.game = self
+	events.map = map
+	events.world = world
+	events.players = players
+	events.on = with_events and not Net.online()      # (online, on hold, has no events yet: each side would roll its own)
+	add_child(events)
 	# Which free ground hangs together, for the enemies' way-finding: worked out now, with every gate and barred door
 	# in place, while the world is still being opened, and not in the middle of the first fight (it takes a tenth of
 	# a second on a land this big).
@@ -829,6 +840,8 @@ func _physics_process(delta: float) -> void:
 	foes.tick(delta)
 	if night != null:
 		night.tick(delta)
+	if events != null:
+		events.tick(delta)
 	loot.tick(delta)
 	levels.tick(delta)
 	if gear != null:

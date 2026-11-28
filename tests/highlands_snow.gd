@@ -72,6 +72,7 @@ func _game_of(seed_value: int, foes := true):
 	g.world_seed = seed_value
 	g.with_foes = foes
 	g.welcome = false
+	g.with_events = false
 	root.add_child(g)
 	return g
 
