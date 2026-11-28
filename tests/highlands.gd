@@ -989,17 +989,25 @@ func _light() -> void:
 			if yard.has_point(tile):
 				worst = maxf(worst, float(yd["dark"][j * LandLight.W + i]))
 	_check(worst <= LandLight.YARD_DIM + 0.001, "the Scrapyard's rooms grow no darker than one step (%.2f)" % worst)
-	# Day and night: always day unless the lab says so; then six tenths day, a tenth dusk, two night, a tenth dawn.
-	_check(LandLight.CYCLE == 0, "day and night does not go round unless the lab says so")
-	LandLight.night = 0.5
-	LandLight.tick(1.0)
-	_check(LandLight.night == 0.0, "with the lab's day and night off it is always day")
+	# Day and night: they go round unless the lab says always day (version 73; a lab switch before); six tenths day,
+	# a tenth dusk, two night, a tenth dawn.
+	_check(LandLight.ALWAYS_DAY == 0, "day and night go round unless the lab says always day (version 73)")
 	_check(LandLight.night_at(0.3) == 0.0 and LandLight.night_at(0.8) == 1.0 and LandLight.night_at(0.65) == 0.5 and LandLight.night_at(0.95) == 0.5, "a day is day, dusk, night and dawn")
-	LandLight.CYCLE = 1
 	LandLight.clock = 0.0
 	LandLight.tick(LandLight.DAY_MINUTES * 60.0 * 0.8)
-	_check(LandLight.night == 1.0, "with the lab's day and night on, night falls (%.2f)" % LandLight.night)
-	LandLight.CYCLE = 0
+	_check(LandLight.night == 1.0 and LandLight.dark() and LandLight.phase() == "night", "night falls (%.2f, %s)" % [LandLight.night, LandLight.phase()])
+	LandLight.clock = 0.0
+	LandLight.tick(LandLight.DAY_MINUTES * 60.0 * 0.62)
+	_check(LandLight.phase() == "dusk" and not LandLight.dark(), "dusk comes first, still light enough (%.2f)" % LandLight.night)
+	LandLight.tick(LandLight.DAY_MINUTES * 60.0 * 0.3)
+	_check(LandLight.phase() == "dawn", "then dawn")
+	LandLight.tick(LandLight.DAY_MINUTES * 60.0 * 0.1)
+	_check(LandLight.phase() == "day" and LandLight.night == 0.0 and LandLight.share() < 0.1, "and the next morning")
+	LandLight.ALWAYS_DAY = 1
+	LandLight.clock = 0.0
+	LandLight.tick(LandLight.DAY_MINUTES * 60.0 * 0.8)
+	_check(LandLight.night == 0.0 and LandLight.phase() == "day" and not LandLight.dark(), "with the lab's always day it stays day")
+	LandLight.ALWAYS_DAY = 0
 	LandLight.reset()
 
 

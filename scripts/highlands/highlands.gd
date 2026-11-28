@@ -59,6 +59,7 @@ const Gear := preload("res://scripts/highlands/gear.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Charts := preload("res://scripts/highlands/charts.gd")
+const Night := preload("res://scripts/highlands/night.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
@@ -94,6 +95,7 @@ var packs                       # the inventory's screen (scripts/ui/pack_screen
 var folk                        # Pip, his cage, the quests and the waystone (folk.gd); null online
 var charts                      # the small map in the corner and the whole map on M (charts.gd); null online
 var folk_plan := {}             # where they stand on this land (folk_plan.gd)
+var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
 var ui
@@ -123,6 +125,11 @@ func _ready() -> void:
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
+	if not world_save.is_empty() and not bool(world_save.get("unsaved", false)):
+		# The time of day is the world's (version 73): it goes on where it was left.
+		var day = world_save.get("day", 0.0)
+		if day is float or day is int:
+			LandLight.clock = clampf(float(day), 0.0, LandLight.day_len() - 0.01)
 	randomize()
 	if not Net.online():
 		Sim.shuffle()
@@ -277,6 +284,13 @@ func _ready() -> void:
 		crown.setup(crown_plan)
 		if not world_save.is_empty() and not new_world:
 			crown.set_world_data(world_save)
+	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
+	night = Night.new()
+	night.game = self
+	night.foes = foes
+	night.map = map
+	night.players = players
+	add_child(night)
 	# Which free ground hangs together, for the enemies' way-finding: worked out now, with every gate and barred door
 	# in place, while the world is still being opened, and not in the middle of the first fight (it takes a tenth of
 	# a second on a land this big).
@@ -561,6 +575,7 @@ func _world_now() -> Dictionary:
 	world_save["chests"] = loot.opened_ids()
 	world_save["chest_left"] = loot.left_data()
 	world_save["blanks"] = loot.blanks_found
+	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save.merge(levels.world_data(), true)
 	if gear != null:
 		world_save.merge(gear.world_data(), true)
@@ -591,6 +606,7 @@ static func _meat(d: Dictionary) -> String:
 	var meat := d.duplicate()
 	meat.erase("played")
 	meat.erase("seconds")
+	meat.erase("day")          # (the time of day alone is no reason to write a save)
 	return Save.text_of(meat)
 
 
@@ -811,6 +827,8 @@ func _physics_process(delta: float) -> void:
 		charts.tick(delta)
 	tools.tick(delta, busy)
 	foes.tick(delta)
+	if night != null:
+		night.tick(delta)
 	loot.tick(delta)
 	levels.tick(delta)
 	if gear != null:

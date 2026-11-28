@@ -29,6 +29,8 @@ const Shaman := preload("res://scripts/foes/shaman.gd")
 const Bat := preload("res://scripts/foes/bat.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Night := preload("res://scripts/highlands/night.gd")
 const Art := preload("res://scripts/art.gd")
 const Sim := preload("res://scripts/sim.gd")
 const TILE := 32.0
@@ -102,6 +104,7 @@ func _run() -> void:
 	await _scrap_hound()
 	await _arena_close()
 	await _land()
+	await _night()
 	await _long_fights(43)
 	print("%s  the Highlands' enemies: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -930,6 +933,222 @@ func _land() -> void:
 	_check(get_nodes_in_group("foes").is_empty(), "with enemies switched off nothing wakes")
 	g.queue_free()
 	await _frames(3)
+
+
+## NIGHT (version 73, Darren: "add day and night cycle too. night time being more dangerous"). Day and night go round
+## by themselves; the squad is told at dusk, when the dark falls and at dawn; in the dark the land's enemies see further
+## and hit harder, the moor's creatures come at whoever they see, a hunting pack comes for a player out on the land
+## (never in the safe hills), kills give more Memory, and under the Scrapyard's roof none of it counts.
+func _night() -> void:
+	var g = _game(424242)
+	await _frames(3)
+	var q = g.player
+	var foes = g.foes
+	var night = g.night
+	q.unhurt = true
+	_check(night != null and q.night == night, "the Highlands have a night, and the player feels it")
+	_check(g.charts.day_shown(), "the day strip is under the small map")
+	var strip: Rect2 = g.charts.day_rect()
+	_check(strip.position.y > (g.charts.rect() as Rect2).end.y + 3.0 and g.folk.track_at().y > strip.end.y + 4.0, "between the small map and the quests, overlapping neither")
+	# The words: dusk, the dark, dawn.
+	var day := LandLight.day_len()
+	LandLight.clock = day * 0.6 - 0.3
+	await _frames(40)
+	_check(g.loot.said == str(Night.WORDS["dusk"]) and night.phase == "dusk" and not night.dark, "dusk is said, before it is dark (%s)" % g.loot.said)
+	LandLight.clock = day * 0.64
+	await _frames(10)
+	_check(g.loot.said == str(Night.WORDS["dark"]) and night.dark and Pack.wild and is_equal_approx(Pack.sight_share, Night.SIGHT), "then the dark falls, and is said (%s)" % g.loot.said)
+	LandLight.clock = day * 0.9 + 0.2
+	await _frames(10)
+	_check(g.loot.said == str(Night.WORDS["dawn"]), "and dawn is said (%s)" % g.loot.said)
+	LandLight.clock = 0.0
+	await _frames(10)
+	_check(not night.dark and Pack.sight_share == 1.0 and not Pack.wild, "by day the land is as it was")
+	# Harder blows and more Memory, in the dark and out under the sky only.
+	var e = Make.make("hound", false)
+	e.pack = Pack.new()
+	e.pack.plan = {"what": "hounds"}
+	var roofed = Make.make("hound", false)
+	roofed.pack = Pack.new()
+	roofed.pack.plan = {"what": "goblins", "room": "furnace"}
+	_check(night.harder(10.0, e) == 10.0 and night.memory_share(e) == 1.0, "by day a bite is a bite and a kill is a kill")
+	LandLight.fixed = 1.0
+	Night.PROWL_EVERY = 0.0
+	await _frames(4)
+	_check(is_equal_approx(night.harder(10.0, e), 10.0 * Night.HIT) and is_equal_approx(night.memory_share(e), Night.MEMORY), "in the dark the land's enemies hit harder and their kills give more Memory")
+	_check(night.harder(10.0, roofed) == 10.0 and night.memory_share(roofed) == 1.0 and night.harder(10.0, null) == 10.0, "but not under the Scrapyard's roof, nor a trap's spikes")
+	q.unhurt = false
+	q.invuln = 0.0
+	q.hp = q.max_hp
+	q.take_damage(10.0, Vector2.INF, e)
+	var dark_hit: float = q.max_hp - q.hp
+	LandLight.fixed = 0.0
+	await _frames(4)
+	q.invuln = 0.0
+	q.hp = q.max_hp
+	q.take_damage(10.0, Vector2.INF, e)
+	var day_hit: float = q.max_hp - q.hp
+	_check(day_hit > 0.0 and is_equal_approx(dark_hit, day_hit * Night.HIT), "a bite in the dark takes more health (%.1f, by day %.1f)" % [dark_hit, day_hit])
+	q.hp = q.max_hp
+	q.unhurt = true
+	e.free()
+	roofed.free()
+	# The land's enemies see further in the dark: a pack that does not see you by day does at night. (The hound groups
+	# nearest the cave are tried in turn until one has such a spot round it.)
+	var groups: Array = foes.plan.filter(func(gr): return str(gr["what"]) == "hounds" and not gr.has("room") and not (gr["members"] as Array).any(func(mm): return bool(mm[1])))
+	var mouth0 := Vector2(g.map.mouth) * TILE
+	groups.sort_custom(func(a, b): return ((a["home"] as Vector2) * TILE).distance_to(mouth0) < ((b["home"] as Vector2) * TILE).distance_to(mouth0))
+	var home := Vector2.ZERO
+	var pack = null
+	var watch := Vector2.INF
+	for gr in groups.slice(0, 6):
+		home = (gr["home"] as Vector2) * TILE
+		q.global_position = _spot_off(foes, home, 1000.0)
+		q.reset_physics_interpolation()
+		g.rig.snap()
+		await _wait(func(): return foes.packs.has(int(gr["id"])), 600)
+		await _frames(20)
+		pack = foes.packs.get(int(gr["id"]))
+		if pack == null or pack.alert:
+			continue
+		watch = _between_sights(foes, pack)
+		if watch != Vector2.INF:
+			break
+	_check(watch != Vector2.INF, "there is a spot beyond a hound's sight by day and inside it at night")
+	if pack != null and watch != Vector2.INF:
+		q.global_position = watch
+		q.reset_physics_interpolation()
+		await _frames(30)
+		_check(not pack.alert, "by day the hounds have not seen you there")
+		LandLight.fixed = 1.0
+		await _frames(30)
+		_check(pack.alert, "at night they do")
+	LandLight.fixed = 0.0
+	# The moor's creatures come at whoever they see in the dark.
+	var moor: Dictionary = _nearest(foes, q.global_position, "creatures")
+	home = (moor["home"] as Vector2) * TILE
+	q.global_position = _spot_off(foes, home, 1000.0)
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	await _wait(func(): return foes.packs.has(int(moor["id"])), 600)      # (groups wake one at a time, the nearest first)
+	await _frames(20)
+	pack = foes.packs.get(int(moor["id"]))
+	_check(pack != null and pack.neutral, "a group of the moor's creatures is on the land")
+	if pack != null and not pack.members.is_empty():
+		q.global_position = _spot_off(foes, pack.members[0].global_position, 160.0, true)
+		q.reset_physics_interpolation()
+		await _frames(30)
+		_check(not pack.alert, "by day they let you walk by")
+		LandLight.fixed = 1.0
+		await _frames(30)
+		_check(pack.alert, "in the dark they wake at the sight of you")
+	LandLight.fixed = 0.0
+	# A hunting pack: never in the safe hills round the cave ...
+	var mouth := Vector2(g.map.mouth) * TILE
+	q.global_position = _spot_off(foes, mouth + Vector2(0, 40), 60.0)
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	await _frames(60)
+	Night.PROWL_FIRST = 0.5
+	Night.PROWL_EVERY = 75.0
+	night.dark = false
+	LandLight.fixed = 1.0
+	await _frames(300)
+	_check(night.prowls == 0 and night.hunted() == null, "by the cave the night sends nobody")
+	# ... but out on the land one comes: a howl first, then they come running from out of sight.
+	var out := _out_on_land(g)
+	_check(out != Vector2.INF, "there is open ground out on the land away from every group")
+	q.global_position = out
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	LandLight.fixed = 0.0
+	await _frames(4)
+	LandLight.fixed = 1.0
+	var t := await _wait(func(): return night.howl_left >= 0.0, 300)
+	_check(t >= 0 and g.loot.said == Night.HOWL_WORD, "a howl warns of a hunting pack (%s)" % g.loot.said)
+	t = await _wait(func(): return not night.prowlers.is_empty(), 400)
+	_check(t >= 0 and night.prowls == 1, "then the pack comes (%.1f s after the howl)" % (float(t) / 60.0))
+	if not night.prowlers.is_empty():
+		var prowl = night.prowlers.values()[0]
+		_check(prowl.members.size() == Night.PROWL_PACK and prowl.alert, "%d hounds, already hunting" % prowl.members.size())
+		_check(prowl.members.all(func(h): return h.global_position.distance_to(q.global_position) > Night.PROWL_UNSEEN - 40.0), "out of sight when they came")
+		_check(foes.all().has(prowl.members[0]), "they are the land's enemies like any other")
+		t = await _wait(func(): return prowl.members.any(func(h): return h.global_position.distance_to(q.global_position) < 120.0), 900)
+		_check(t >= 0, "and they run you down")
+		await _frames(120)
+		_check(night.prowlers.size() == 1 and night.howl_left < 0.0, "one pack at a time")
+		# Dawn, and far away: they stop hunting and slip away unseen.
+		LandLight.fixed = 0.0
+		var were: Array = prowl.members.duplicate()
+		q.global_position = _spot_off(foes, q.global_position, Foes.SLEEP + 400.0)
+		q.reset_physics_interpolation()
+		g.rig.snap()
+		t = await _wait(func(): return night.prowlers.is_empty(), 900)
+		_check(t >= 0 and were.all(func(h): return not is_instance_valid(h)), "after the dark, once they have stopped hunting and nobody sees them, they are gone")
+		_check(not foes.packs.keys().any(func(k): return int(k) < 0), "and nothing of them is left among the land's groups")
+	# The time of day is the world's: it is saved, but alone it is no reason to write a save.
+	LandLight.fixed = -1.0
+	LandLight.clock = 123.46
+	var w: Dictionary = g._world_now()
+	_check(is_equal_approx(float(w.get("day", -1.0)), 123.5), "the time of day goes in the world's save (%s)" % w.get("day"))
+	var other := w.duplicate()
+	other["day"] = 400.0
+	_check(Highlands._meat(w) == Highlands._meat(other), "the time of day alone does not make a save be written again")
+	g.world_save = {}          # (this land is not saved: nothing is written when it closes)
+	Night.PROWL_FIRST = 20.0
+	Night.PROWL_EVERY = 75.0
+	g.queue_free()
+	await _frames(3)
+	_check(Pack.sight_share == 1.0 and not Pack.wild, "leaving the Highlands leaves the night behind")
+	LandLight.reset()
+
+
+## Where a player stands beyond every hound's sight by day but inside one's at night, in plain view of it. INF if none.
+func _between_sights(foes, pack) -> Vector2:
+	if pack == null or pack.members.is_empty():
+		return Vector2.INF
+	var day_sight := Pack.SIGHT + 24.0
+	var night_sight := Pack.SIGHT * Night.SIGHT - 40.0
+	for h in pack.members:
+		for s in 32:
+			for far in [night_sight, night_sight - 30.0, night_sight - 60.0]:
+				var at: Vector2 = h.global_position + Vector2.from_angle(TAU * float(s) / 32.0) * far
+				if not foes.nav.is_free(Nav.tile_of(at)) or not foes.nav.sees(h.global_position, at):
+					continue
+				at = Nav.middle_of(Nav.tile_of(at))
+				if pack.members.all(func(o): return o.global_position.distance_to(at) > day_sight) and h.global_position.distance_to(at) < night_sight + 20.0 and foes.nav.sees(h.global_position, at):
+					return at
+	return Vector2.INF
+
+
+## Open ground out on the land, past the safe hills, as far from every group's home as can be found (wide enough for
+## a pack to come at you from out of sight).
+func _out_on_land(g) -> Vector2:
+	var mouth := Vector2(g.map.mouth) * TILE
+	var foes = g.foes
+	var best := Vector2.INF
+	var best_d := 0.0
+	for r in range(int(FoePlan.SAFE + 10.0), int(FoePlan.SAFE + 70.0), 2):
+		for s in 48:
+			var at := mouth + Vector2.from_angle(TAU * float(s) / 48.0) * float(r) * TILE
+			var tile := Nav.tile_of(at)
+			if not foes.nav.is_free(tile) or foes.nav.steps(at, mouth) < 0:
+				continue
+			var open := 0
+			for j in range(-3, 4):
+				for i in range(-3, 4):
+					if foes.nav.is_free(tile + Vector2i(i, j)):
+						open += 1
+			if open < 30:
+				continue
+			var near := INF
+			for gr in foes.plan:
+				near = minf(near, ((gr["home"] as Vector2) * TILE).distance_to(at))
+			if near > best_d:
+				best_d = near
+				best = Nav.middle_of(tile)
+	print("      out on the land: %.0f from the nearest group's home" % best_d)
+	return best if best_d > 300.0 else Vector2.INF
 
 
 ## Long fights on the land with a player who cannot be hurt and keeps walking about: nobody ends up in the rock,

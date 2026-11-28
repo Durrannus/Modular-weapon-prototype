@@ -1057,6 +1057,8 @@ func hud_corners() -> Array:
 		out.append(Rect2(SIZE.x - 276.0, 262.0, 276.0, 98.0))
 	if chart != null and is_instance_valid(chart):
 		out.append((chart.rect() as Rect2).grow(5.0))
+		if chart.day_shown():
+			out.append((chart.day_rect() as Rect2).grow(3.0))
 	var track := track_rect()
 	if track.size.y > 0.0:
 		out.append(track.grow(4.0))
@@ -1145,6 +1147,8 @@ func _redraw() -> void:
 func track_at() -> Vector2:
 	if chart != null and is_instance_valid(chart):
 		var r: Rect2 = chart.rect()
+		if chart.day_shown():
+			r = r.merge(chart.day_rect())       # (the day strip under it: version 73)
 		return Vector2(SIZE.x - MARGIN - TRACK_W, r.end.y + 9.0)
 	return Vector2(SIZE.x - MARGIN - TRACK_W, 10.0 if players.size() < 2 else 78.0)
 

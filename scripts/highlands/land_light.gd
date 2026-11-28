@@ -7,8 +7,9 @@ extends RefCounted
 ## three hard steps (a one-pixel checker where two steps meet, never a smooth gradient, never bloom). The undug rock's
 ## top stops light and takes none; the cut face of a wall catches it. Ore on a lit face shines in its own colour with a
 ## small halo (copper warm, tin cool), and the glowing fungi of the old tunnels glow gold. The snow round the Hound Den
-## is a little cooler. With the lab's day and night on, night falls on the open land too, and the Roost's fire and the
-## cave mouth light their own pools.
+## is a little cooler. Day and night go round (always since version 73; a lab switch before): night falls on the open
+## land too, and the Roost's fire and the cave mouth light their own pools. What the dark does to the land's enemies
+## is night.gd's.
 ##
 ## The land is drawn through shaders/highlands_light.gdshader, a chunk at a time, from what `make` works out for that
 ## chunk (on the painting thread). The things standing on the land and everybody on it take the same light as a tint
@@ -46,7 +47,7 @@ const SNOW_NIGHT := Vector3(1.3, 1.43, 1.19)      # (the snow at night is lighte
 const YARD_DIM := 0.34              # the Scrapyard's rooms grow no darker than one step (its fights must read)
 
 ## The lab's numbers ("Light in the Highlands").
-static var CYCLE := 0               # 1: day and night go round; 0: it is always day (the default)
+static var ALWAYS_DAY := 0          # 0: day and night go round (always since version 73, Darren's "add day and night cycle too"); 1: always day
 static var DAY_MINUTES := 12.0      # one whole day and night, in minutes
 static var DEEP := 0.7              # how dark the deepest tunnels get (0.7: 30% of the light is left)
 
@@ -62,12 +63,44 @@ static func tick(delta: float) -> void:
 	if fixed >= 0.0:
 		night = fixed
 		return
-	if CYCLE <= 0:
+	if ALWAYS_DAY > 0:
 		night = 0.0
 		return
-	var day := maxf(DAY_MINUTES, 1.0) * 60.0
-	clock = fmod(clock + delta, day)
-	night = night_at(clock / day)
+	clock = fmod(clock + delta, day_len())
+	night = night_at(share())
+
+
+## A whole day and night, in seconds.
+static func day_len() -> float:
+	return maxf(DAY_MINUTES, 1.0) * 60.0
+
+
+## How far through the day it is (0 morning ... 1 the next morning).
+static func share() -> float:
+	return clock / day_len()
+
+
+## Is it dark now (version 73: night.gd makes the land more dangerous then)? From the middle of dusk to the middle of
+## dawn, or whenever a check holds the night at a half or more.
+static func dark() -> bool:
+	return on and night >= 0.5
+
+
+## The part of the day it is: "day", "dusk", "night" or "dawn" (the same shares as `night_at`). Always "day" with day
+## and night switched off; a check holding the night gets "night" or "day".
+static func phase() -> String:
+	if fixed >= 0.0:
+		return "night" if fixed >= 0.5 else "day"
+	if ALWAYS_DAY > 0:
+		return "day"
+	var t := share()
+	if t < 0.6:
+		return "day"
+	if t < 0.7:
+		return "dusk"
+	if t < 0.9:
+		return "night"
+	return "dawn"
 
 
 ## How much it is night a share `t` of the way through a day: six tenths of day, a tenth of dusk, two of night, a

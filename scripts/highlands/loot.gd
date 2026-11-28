@@ -573,6 +573,8 @@ func foe_died(e) -> void:
 	var at: Vector2 = e.global_position + Vector2(0, -8)
 	var elite := bool(e.get("elite"))
 	var memory := int(ELITE_MEMORY) if elite else int(MEMORY_FOR.get(str(e.kind), 0))
+	if game != null and "night" in game and game.night != null:
+		memory = roundi(float(memory) * game.night.memory_share(e))      # (a kill in the dark gives more: version 73)
 	var coins := 0
 	var ore := 0
 	var kind := "tin_ore"

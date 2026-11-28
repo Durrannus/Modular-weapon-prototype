@@ -163,6 +163,7 @@ var finishing := false          # a melee finisher's blow is landing (the Strike
 var shouldered: Dictionary = {}  # the enemies this dodge has run into (the Warden's Shoulder Charge: once a dodge)
 var roles = null                # the Highlands' role trees (scripts/highlands/levels.gd): their perks hook in here. Null anywhere else
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
+var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
 var face_dir := Vector2.DOWN   # where the body looks
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
@@ -4246,6 +4247,8 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if unhurt:
 		return
 	amount *= HURT_SHARE
+	if night != null:
+		amount = night.harder(amount, by)      # (in the dark the land's enemies hit harder: version 73)
 	# (The Warden's Plate soaks the whole hit; a short moment untouchable after, as after any hit, but shorter.)
 	if roles != null and roles.plate_soaks(self):
 		invuln = 0.4

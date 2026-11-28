@@ -34,6 +34,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const SCREEN := Vector2(640, 360)
 const MARGIN := 10.0
@@ -459,6 +460,40 @@ func _draw_corner() -> void:
 	var r := rect()
 	if not Art.draw_nine(corner, "swing/ui/well.png", r.grow(3.0), 3):
 		corner.draw_rect(r.grow(3.0), PLATE)
+	if day_shown():
+		_draw_day(corner, day_rect())
+
+
+## THE DAY STRIP (version 73): under the small map, the whole of a day and a night as a thin strip, the day pale,
+## dusk and dawn in their steps, the night dark, and a mark for now that walks along it, so a glance says how long
+## until the dark (when the land grows dangerous: night.gd). A stand-in drawn in code until the Art builder draws one.
+const DAY_COL := Color("#c9c39a")
+const DUSK_COL := Color("#7c7890")
+const NIGHT_COL := Color("#3c3a6e")
+const DAY_TALL := 3.0
+
+## Is the strip there? (Only while day and night go round, and not while a check holds the night.)
+func day_shown() -> bool:
+	return LandLight.ALWAYS_DAY <= 0 and LandLight.fixed < 0.0
+
+
+## Where the strip is: right under the small map's frame, as wide as the map.
+func day_rect() -> Rect2:
+	var r := rect()
+	return Rect2(r.position.x, r.end.y + 6.0, r.size.x, DAY_TALL)
+
+
+func _draw_day(ci: CanvasItem, d: Rect2) -> void:
+	ci.draw_rect(d.grow(1.0), PLATE)
+	# The day's parts, as LandLight.night_at has them: six tenths day, a tenth dusk, two tenths night, a tenth dawn.
+	var parts := [[0.0, 0.6, DAY_COL], [0.6, 0.7, DUSK_COL], [0.7, 0.9, NIGHT_COL], [0.9, 1.0, DUSK_COL]]
+	for part in parts:
+		var x0 := roundf(d.position.x + d.size.x * float(part[0]))
+		var x1 := roundf(d.position.x + d.size.x * float(part[1]))
+		ci.draw_rect(Rect2(x0, d.position.y, x1 - x0, d.size.y), part[2])
+	var x := roundf(d.position.x + d.size.x * clampf(LandLight.share(), 0.0, 0.999))
+	ci.draw_rect(Rect2(x - 1.0, d.position.y - 2.0, 3.0, d.size.y + 4.0), PLATE)
+	ci.draw_rect(Rect2(x, d.position.y - 1.0, 1.0, d.size.y + 2.0), AMBER)
 
 
 func _draw_corner_land() -> void:

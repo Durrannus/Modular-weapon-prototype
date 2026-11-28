@@ -13,6 +13,11 @@ const LEASH := 640.0           # every player this far from its home, and it giv
 const LEASH_NEAR := 380.0      # ...unless one of them still has a player this close
 const GIVE_UP := 1.5           # seconds of that before it does
 const LOOK_EVERY := 0.2
+## The night (version 73, night.gd): in the dark everyone of the land's groups sees and hears `sight_share` times as
+## far, and a neutral group (the moor's creatures) is `wild`: it wakes at the sight of a player like any other. The
+## Scrapyard's rooms (a group with a "room") are under a roof and see as by day.
+static var sight_share := 1.0
+static var wild := false
 const Creature := preload("res://scripts/foes/creature.gd")
 
 var id := 0
@@ -87,17 +92,18 @@ func tick(delta: float, players: Array) -> void:
 			alert = false
 			_far = 0.0
 		return
-	if neutral:
+	if neutral and not wild:
 		return
 	_look -= delta
 	if _look > 0.0:
 		return
 	_look = LOOK_EVERY
+	var share := 1.0 if plan.has("room") else sight_share
 	for e in members:
 		if e.summoned or e.held:
 			continue
 		for p in up:
 			var d: float = e.global_position.distance_to(p.global_position)
-			if d < HEAR or (d < SIGHT and (nav == null or nav.sees(e.global_position, p.global_position))):
+			if d < HEAR * share or (d < SIGHT * share and (nav == null or nav.sees(e.global_position, p.global_position))):
 				wake()
 				return
