@@ -177,6 +177,10 @@ func _ready() -> void:
 			map.apply_changes(world_save)
 		else:
 			relaid = true
+		# The world's own clock, that gathered plants grow back by (version 84).
+		var age = world_save.get("age", 0.0)
+		if age is float or age is int:
+			map.age = maxf(float(age), 0.0)
 	_make_world()
 	land = LandView.new()
 	land.map = map
@@ -591,6 +595,7 @@ func _world_now() -> Dictionary:
 	world_save["chest_left"] = loot.left_data()
 	world_save["blanks"] = loot.blanks_found
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
+	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
 	if gear != null:
 		world_save.merge(gear.world_data(), true)
@@ -622,6 +627,7 @@ static func _meat(d: Dictionary) -> String:
 	meat.erase("played")
 	meat.erase("seconds")
 	meat.erase("day")          # (the time of day alone is no reason to write a save)
+	meat.erase("age")          # (nor the world's clock)
 	return Save.text_of(meat)
 
 
@@ -841,6 +847,10 @@ func _physics_process(delta: float) -> void:
 		charts.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
+	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84).
+	map.age += delta
+	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
+		tools.grow_back()
 	foes.tick(delta)
 	if night != null:
 		night.tick(delta)

@@ -6,7 +6,7 @@ extends RefCounted
 ## roundel, the marker left where somebody fell, the level-up) and the role trees' (highlands-roles-v1: the marks
 ## for Challenged and Open, the Spark, the shimmer, the four trees' emblems) are in the same form and are found
 ## the same way. So is the inventory art's (version 47: the inventory's slot, its cursor, the Hide Pack and the Hide
-## Satchel), looked in last.
+## Satchel), and the gathered heather and flowers' (version 84: gatherables-v1), looked in last.
 
 const Art := preload("res://scripts/art.gd")
 
@@ -14,7 +14,7 @@ const Art := preload("res://scripts/art.gd")
 const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune"}
 
 const BOOKS := [["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
-	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"]]
+	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"]]
 
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.

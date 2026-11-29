@@ -361,7 +361,7 @@ func _weapons() -> void:
 
 func _land() -> void:
 	var m := WorldGen.make(77)
-	_check(m.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": []}, "a land nobody has touched has no changes")
+	_check(m.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": [], "picked": []}, "a land nobody has touched has no changes")
 	var rock: Array = _face(m, LandMap.ROCK)
 	var tin: Array = _face(m, LandMap.TIN)
 	var copper: Array = _face(m, LandMap.COPPER)
@@ -544,7 +544,7 @@ func _play() -> void:
 	other["seed"] = 78
 	g = _game([c], other)
 	await _frames(5)
-	_check(str(other["id"]) == "world_2" and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": []} and g.map.kinds != kinds, "a second world is another land, untouched")
+	_check(str(other["id"]) == "world_2" and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": [], "picked": []} and g.map.kinds != kinds, "a second world is another land, untouched")
 	_check(_state(g)["bag"] == again["bag"] and _state(g)["weapons"] == again["weapons"] and _state(g)["belt"] == again["belt"] and g.tools.hands[0].tool == 1,
 		"the character walks into it with the same bag, weapons and tools")
 	var there: Array = _face(g.map, LandMap.COPPER)
@@ -653,7 +653,7 @@ func _old_and_broken() -> void:
 	_check(SavePick.older_land(old) and SavePick.world_words(old).contains("laid out again") and not SavePick.older_land(Save.read(W, "world_2")), "a world from an older making of the land says so on the pick screen")
 	g = _game([Save.read(C, "character_1")], old)
 	await _frames(5)
-	_check(g.relaid and not g.new_world and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": []} and g.world_seed == 77, "it is laid out again from its number, without the old changes")
+	_check(g.relaid and not g.new_world and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": [], "picked": []} and g.world_seed == 77, "it is laid out again from its number, without the old changes")
 	_check(g.tools.hands[0].bag.count("copper_ore") == 2, "and the character has kept everything")
 	await _leave(g)
 	var now := Save.read(W, "world_1")

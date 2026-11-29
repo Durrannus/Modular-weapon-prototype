@@ -1,0 +1,149 @@
+{
+ "note": "Add to kit.json 'things' and snow/kit.json 'things' (the snow heather is the same picture); rects are in kit_things_cut.png. heath_cut_*: where a heather bush was pulled; flower_cut_*: where a flower was picked. Same soft rule as heath_* and flower_*.",
+ "things": {
+  "heath_cut_0": {
+   "foot": [
+    6,
+    3
+   ],
+   "rect": [
+    0,
+    0,
+    12,
+    4
+   ]
+  },
+  "heath_cut_0~": {
+   "foot": [
+    6,
+    3
+   ],
+   "rect": [
+    13,
+    0,
+    12,
+    4
+   ]
+  },
+  "heath_cut_1": {
+   "foot": [
+    5,
+    3
+   ],
+   "rect": [
+    26,
+    0,
+    10,
+    4
+   ]
+  },
+  "heath_cut_1~": {
+   "foot": [
+    5,
+    3
+   ],
+   "rect": [
+    37,
+    0,
+    10,
+    4
+   ]
+  },
+  "heath_cut_2": {
+   "foot": [
+    6,
+    4
+   ],
+   "rect": [
+    48,
+    0,
+    13,
+    5
+   ]
+  },
+  "heath_cut_2~": {
+   "foot": [
+    6,
+    4
+   ],
+   "rect": [
+    62,
+    0,
+    13,
+    5
+   ]
+  },
+  "flower_cut_0": {
+   "foot": [
+    6,
+    5
+   ],
+   "rect": [
+    76,
+    0,
+    12,
+    4
+   ]
+  },
+  "flower_cut_0~": {
+   "foot": [
+    6,
+    5
+   ],
+   "rect": [
+    89,
+    0,
+    12,
+    4
+   ]
+  },
+  "flower_cut_1": {
+   "foot": [
+    5,
+    5
+   ],
+   "rect": [
+    102,
+    0,
+    11,
+    4
+   ]
+  },
+  "flower_cut_1~": {
+   "foot": [
+    5,
+    5
+   ],
+   "rect": [
+    114,
+    0,
+    11,
+    4
+   ]
+  },
+  "flower_cut_2": {
+   "foot": [
+    6,
+    4
+   ],
+   "rect": [
+    126,
+    0,
+    12,
+    3
+   ]
+  },
+  "flower_cut_2~": {
+   "foot": [
+    6,
+    4
+   ],
+   "rect": [
+    139,
+    0,
+    12,
+    3
+   ]
+  }
+ }
+}

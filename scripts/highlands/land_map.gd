@@ -93,6 +93,14 @@ var filled := {}
 ## every opening of the world.
 var keeps: Array = []
 
+## Plants gathered by hand (version 84; Darren, 29 November: "I want flowers to be gatherable too"): a heather bush (one
+## of `plants`) or a flower (one of the tall clumps in a bed, land_grow.gd flower_clumps()) -> the world's `age` when it
+## grows back. A gathered plant is painted as what it leaves in the ground. The dictionary is only ever swapped for a
+## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
+## ("picked"); `age` too, beside the time of day.
+var picked := {}
+var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
+
 var _things_by_chunk := {}
 var _decals_by_chunk := {}
 var _floor_decals_by_chunk := {}
@@ -259,6 +267,39 @@ func remove_thing(t: Dictionary) -> void:
 		gone[thing_key(t)] = true
 
 
+## One number for a plant (a heather bush or a flower), from where its foot is, as for a thing.
+static func plant_key(x: int, y: int) -> int:
+	return y * 16384 + x
+
+
+func is_picked(x: int, y: int) -> bool:
+	return picked.has(plant_key(x, y))
+
+
+## A plant is gathered: it grows back once the world has been played `regrow` seconds more.
+func pick(x: int, y: int, regrow: float) -> void:
+	var now := picked.duplicate()
+	now[plant_key(x, y)] = snappedf(age + regrow, 0.1)
+	picked = now
+
+
+## The plants whose time has come grow back. Returns their feet, [Vector2i (art pixels)], so the land can be painted.
+func grow_back() -> Array:
+	var back: Array = []
+	for key in picked:
+		if float(picked[key]) <= age:
+			back.append(key)
+	if back.is_empty():
+		return []
+	var now := picked.duplicate()
+	var feet: Array = []
+	for key in back:
+		now.erase(key)
+		feet.append(Vector2i(int(key) % 16384, int(key) / 16384))
+	picked = now
+	return feet
+
+
 ## A thing is put on the land after the map was made (a stump where a pine stood).
 func add_thing(t: Dictionary) -> void:
 	things.append(t)
@@ -324,7 +365,12 @@ func changes() -> Dictionary:
 	at.sort()
 	for i in at:
 		fell.append([int(i), int(filled[i])])
-	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell}
+	var gathered: Array = []
+	var keys: Array = picked.keys()
+	keys.sort()
+	for k in keys:
+		gathered.append([int(k), float(picked[k])])
+	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell, "picked": gathered}
 
 
 ## Does to a newly made map what was done to it when it was saved. Call it once, after the map is made (the seams
@@ -373,6 +419,15 @@ func apply_changes(d) -> int:
 		for k in ore:
 			if not (ore[k] as Array).is_empty():
 				add_vein(ore[k], k)
+	# Plants gathered and not grown back yet (version 84).
+	if d.get("picked") is Array:
+		var now := {}
+		for v in d["picked"]:
+			if v is Array and (v as Array).size() == 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float) and int(v[0]) >= 0:
+				now[int(v[0])] = float(v[1])
+			else:
+				odd += 1
+		picked = now
 	if d.get("added") is Array:
 		for t in d["added"]:
 			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \

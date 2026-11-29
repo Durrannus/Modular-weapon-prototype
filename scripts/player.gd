@@ -5280,6 +5280,20 @@ func rest_hand() -> Vector2:
 	return _hand_point()
 
 
+## Where the middle of a hammer's or a staff's head is when it rests in both hands for the way you face, from the
+## player's centre (Vector2.INF with any other weapon). The forge spirit keeps off it (version 84: the Overseer's note
+## on 83, the spirit sat on the head facing down right, right and down left). From the rest pose, not the pose of the
+## moment, so the spirit stays put through a chain of blows.
+func resting_head() -> Vector2:
+	if not (_is_hammer() or _is_staff()) or not weapon.has("blade") or _hold_entry(_weapon_kind()).is_empty():
+		return Vector2.INF
+	var blade: String = weapon["blade"]
+	var grip: String = weapon["grip"]
+	var r := _rest_pose()
+	var head := Vector2(SwordArt.frame_w("hand") * 0.5, SwordArt.blade_size(blade, "hand").y * 0.5) - SwordArt.pivot(blade, grip, "hand")
+	return (r[1] as Vector2) + (head * Art.PIXEL).rotated(float(r[0]) + PI * 0.5)
+
+
 ## The weapon lit by the spirit: ember when a sign has just landed in it, fading
 ## back to its own colours. Only your own weapon, not a ghost's or a Spectre's.
 func _spirit_tint(layer: Node2D) -> Color:

@@ -112,6 +112,12 @@ static func load_kit() -> void:
 	if marks_art != null:
 		sheets["marks"] = _rgba(marks_art)
 	LandGrow.setup(kit)
+	# What a gathered heather bush or flower leaves in the ground (version 84: the Art builder's gatherables-v1, drawn
+	# into the ground like the plants; one sheet for the moor and the snow, whose heather is the same picture).
+	var cut_art: Image = Art.image(KIT + "gathered.png")
+	if cut_art != null:
+		LandGrow.cut_things = Art.json("highlands/gathered.json").get("things", {})
+		LandGrow.cut_sheet = _rgba(cut_art)
 	# The Throne Room's floor, painted into the dug floor where the map says (version 50; tools/rattlecrown_kit).
 	var floor_art: Image = Art.image(Art.ART_DIR + "scrapyard/throne_floor.png")
 	if floor_art != null:

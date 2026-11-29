@@ -44,6 +44,7 @@ const GROUND := ["grass", "turf", "earth", "mixg", "mixe", "rustsoil", "snow", "
 const GREENS := ["grass", "turf", "mixg"]
 const FLOWER_COLS := [["gold", "white", "pink"], ["gold", "blue"], ["white", "pink"]]   # (the concept's beds)
 const BED_EVERY := 90            # a flower bed to about this many moor grass tiles
+const STUB_ROWS := 2             # a gathered plant with no picture of what it leaves: its lowest rows stay (version 84)
 
 static var ready := false
 static var ramps := {}           # ramp name -> PackedInt32Array, dark to light (colours as the pictures hold them)
@@ -185,6 +186,7 @@ class Ctx:
 	var oy := 0
 	var x0 := 0
 	var y0 := 0
+	var picked := {}                # the map's gathered plants, as they were when the painting began (version 84)
 
 
 static func _ctx(m: LandMap, cx: int, cy: int) -> Ctx:
@@ -193,6 +195,7 @@ static func _ctx(m: LandMap, cx: int, cy: int) -> Ctx:
 	c.y0 = cy * CH
 	c.ox = cx * PX
 	c.oy = cy * PX
+	c.picked = m.picked
 	var n := CH + FR * 2
 	c.kinds.resize(n * n)
 	c.tones.resize(n * n)
@@ -807,13 +810,62 @@ static func _flowers(lit: PackedInt32Array, shade: PackedInt32Array, c: Ctx, wor
 						_put(lit, shade, below, cb >> 4, (cb & 15) - 1)
 				elif _f(X, Y, 95) < p * 0.8:
 					_stamp(lit, shade, x, y, BLADE if (_h(X, Y, 96) & 1) == 0 else LONGB)
-		var hb: int = b[5]
-		for k in 2:
-			var hh := _h(hb, k, 100)
-			tall.append([cy + int((float(hh & 255) / 255.0 - 0.5) * ry * 0.8), cx + int((float((hh >> 8) & 255) / 255.0 - 0.5) * rx), "flower_%d" % ((hh >> 16) % 6)])
+		for cl in _clumps(cx, cy, rx, ry, int(b[5])):
+			tall.append([cl[1], cl[0], cl[2]])
 	tall.sort()
 	for t in tall:
-		_soft(lit, shade, ox, oy, things, th, str(t[2]), int(t[1]), int(t[0]), [[1, 0, 2], [0, 1, 2], [1, 1, 1], [-1, 0, 1]], true)
+		var x := int(t[1])
+		var y := int(t[0])
+		if c.picked.has(LandMap.plant_key(ox + x, oy + y)):
+			_gathered(lit, shade, ox, oy, things, th, str(t[2]), x, y, true)
+			continue
+		_soft(lit, shade, ox, oy, things, th, str(t[2]), x, y, [[1, 0, 2], [0, 1, 2], [1, 1, 1], [-1, 0, 1]], true)
+
+
+## The two tall clumps of a bed whose middle is at (cx, cy), from the bed's own number: [[x, y, picture], ...], in the
+## same pixels as the middle (a chunk's or the land's: the clumps are offsets from it).
+static func _clumps(cx: int, cy: int, rx: float, ry: float, hb: int) -> Array:
+	var out: Array = []
+	for k in 2:
+		var hh := _h(hb, k, 100)
+		out.append([cx + int((float((hh >> 8) & 255) / 255.0 - 0.5) * rx), cy + int((float(hh & 255) / 255.0 - 0.5) * ry * 0.8), "flower_%d" % ((hh >> 16) % 6)])
+	return out
+
+
+## The flowers of the bed on tile (tx, ty), so they can be gathered (version 84): [[x, y, picture], ...], their feet
+## in the land's pixels, or [] when the tile has no bed. The very beds and clumps _flowers paints. (In the snow none
+## show: the caller asks Snow.)
+static func flower_clumps(m: LandMap, tx: int, ty: int) -> Array:
+	if not m.inside(tx, ty) or m.kind(tx, ty) != LandMap.GRASS or m.tone(tx, ty) == 0:
+		return []
+	var world := int(m.seed_value & 0xffff) * 31
+	var h := _h(tx, ty, 301 + world)
+	if h % BED_EVERY != 0:
+		return []
+	return _clumps(tx * T + 2 + (h >> 12) % 12, ty * T + 2 + (h >> 8) % 12, 16 + (h >> 16) % 11, 7 + (h >> 20) % 4, h)
+
+
+## What a gathered plant leaves in the ground, with its foot at (x, y) in the chunk's pixels (version 84; art principle
+## 26, "it has to look part of the world"): the Art builder's "<kind>_cut_<n>" picture (gatherables-v1: bark stubs
+## in bare earth, or a low leaf rosette with a snapped stalk) drawn into the ground like a plant, one of three chosen
+## by where it stood; without those pictures, the plant's own lowest rows (its stems, cut low) in its damp bed.
+static var cut_things := {}      # the Art builder's cut pictures (art/highlands/gathered.json; set by the painter)
+static var cut_sheet: Image      # and their sheet
+static var _cuts := {}           # kind -> how many cut pictures there are for it
+
+static func _gathered(lit: PackedInt32Array, shade: PackedInt32Array, ox: int, oy: int, things: Dictionary, th: Image, name: String, x: int, y: int, green: bool) -> void:
+	var kind := name.get_slice("_", 0)
+	if not _cuts.has(kind):
+		var n := 0
+		while cut_things.has("%s_cut_%d" % [kind, n]):
+			n += 1
+		_cuts[kind] = n
+	var sides := [[1, 0, 2], [0, 1, 2], [1, 1, 1], [-1, 0, 1]]
+	if int(_cuts[kind]) > 0 and cut_sheet != null:
+		var pick := _h(ox + x, oy + y, 115) % int(_cuts[kind])
+		_soft(lit, shade, ox, oy, cut_things, cut_sheet, "%s_cut_%d" % [kind, pick], x, y, sides, green)
+	else:
+		_soft(lit, shade, ox, oy, things, th, name, x, y, sides, green, false, 0, false, STUB_ROWS)
 
 
 static func _drift(x: float, y: float, k: int, world: int) -> float:
@@ -832,9 +884,13 @@ static func _plants(lit: PackedInt32Array, shade: PackedInt32Array, m: LandMap, 
 			for pl in m.plants_in(cx + di, cy + dj):
 				list.append([int(pl["y"]) - oy, int(pl["x"]) - ox, str(pl["n"])])
 	list.sort()
+	var picked: Dictionary = m.picked
 	for p in list:
 		var name: String = p[2]
 		var heath := name.begins_with("heath_")
+		if heath and picked.has(LandMap.plant_key(ox + int(p[1]), oy + int(p[0]))):
+			_gathered(lit, shade, ox, oy, things, th, name, int(p[1]), int(p[0]), not snow)
+			continue
 		var sides := [[1, 0, 2], [0, 1, 2], [1, 1, 1], [-1, 0, 1]] if heath else [[0, 1, 1], [1, 1, 1]]
 		_soft(lit, shade, ox, oy, things, th, name, int(p[1]), int(p[0]), sides, not snow, not heath)
 
@@ -863,7 +919,7 @@ static func _pixels(things: Dictionary, th: Image, name: String) -> Array:
 ## One small plant drawn into the ground with its foot at (x, y) in the chunk's pixels: a damp bed under it, the
 ## ground's own dark steps on its shaded side (no outline), its own pixels (lit, and its "~" picture in shadow), and
 ## the ground's blades over its foot (hl_grow.plant and soften_plants). `thin`: sage, whose shade is broken.
-static func _soft(lit: PackedInt32Array, shade: PackedInt32Array, ox: int, oy: int, things: Dictionary, th: Image, name: String, x: int, y: int, sides: Array, green: bool, thin := false, hide := 0, flip := false) -> void:
+static func _soft(lit: PackedInt32Array, shade: PackedInt32Array, ox: int, oy: int, things: Dictionary, th: Image, name: String, x: int, y: int, sides: Array, green: bool, thin := false, hide := 0, flip := false, low := 0) -> void:
 	var info: Dictionary = things.get(name, {})
 	if info.is_empty() or th == null:
 		return
@@ -879,6 +935,8 @@ static func _soft(lit: PackedInt32Array, shade: PackedInt32Array, ox: int, oy: i
 	var pix := _pixels(things, th, name)
 	if hide > 0:
 		pix = pix.filter(func(p): return int(p[1]) < cut)
+	if low > 0:                           # (only its lowest rows: a gathered plant's stems, cut low)
+		pix = pix.filter(func(p): return int(p[1]) >= hgt - low)
 	if flip:                              # (mirrored: one more shape from the same picture)
 		pix = pix.map(func(p): return [w - 1 - int(p[0]), p[1], p[2], p[3]])
 	if pix.is_empty():

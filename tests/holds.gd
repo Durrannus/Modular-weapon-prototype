@@ -3,13 +3,15 @@ extends SceneTree
 ## the Art builder's rest poses (art/body/holds.json, agreed by Darren on 28 November: "Finally") in all eight
 ## facings, the body strips with the lower arms off, both fists on the weapon on whole pixels, the forearms and the
 ## layer each is on, the face never hidden, and the forearm drawn as the Art builder draws it. Since version 83 also
-## which side of a hammer's head is seen: by facing at rest, by the aim in a slam, its side in a side swing.
+## which side of a hammer's head is seen: by facing at rest, by the aim in a slam, its side in a side swing. Since
+## version 84, the forge spirit at the shoulder away from a resting hammer's or staff's head.
 ##   godot --headless --path . --fixed-fps 60 -s tests/holds.gd
 
 const Player := preload("res://scripts/player.gd")
 const Art := preload("res://scripts/art.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 ## Version 83: which side of a hammer's or a staff's head is seen at rest, by facing ([view, from the left]).
 const HEAD_AT_REST := {"down": ["end", false], "down_right": ["q", false], "right": ["", false], "up_right": ["q", false],
 	"up": ["back", false], "up_left": ["q", true], "left": ["", true], "down_left": ["q", true]}
@@ -218,6 +220,7 @@ func _run() -> void:
 				else:
 					_check(SwordArt.blade_size(head, sc) == side and SwordArt.pivot(head, SwingBuild.grips_of(kind).keys()[0], sc) == SwordArt.pivot(head, SwingBuild.grips_of(kind).keys()[0], "hand"),
 						"%s %s %s: without a picture it is measured as the side" % [kind, head, sc])
+	var moved := 0
 	for kind in ["hammer", "staff"]:
 		m.swap_weapon(0, kind)
 		await _frames(3)
@@ -231,6 +234,24 @@ func _run() -> void:
 			if sc == "hand" and want[0] != "":
 				said = "its head drawn from the side, the only picture it has (it reads the same from every side)"
 			_check(p._head_view() == want and look[0] == sc and look[1] == (sc == "hand_q" and want[1]), "%s, facing %s: %s" % [kind, d, said])
+			# Version 84: the forge spirit never sits on the resting head; it floats at the other shoulder.
+			var rest: Vector2 = p.resting_head()
+			var spirit = p.spirit
+			var away: bool = rest != Vector2.INF and (absf(rest.x) <= ForgeSpirit.HEAD_CLEAR * Art.PIXEL or signf(rest.x) != spirit._side)
+			var face: Vector2 = p.face_dir
+			var old_side: float = -signf(face.x) if absf(face.x) > ForgeSpirit.TURN else (-signf(p.rest_hand().x) if absf(p.rest_hand().x) > 1.0 else spirit._side)
+			if spirit._side != old_side:
+				moved += 1
+			_check(away, "%s, facing %s: the forge spirit is at the shoulder away from the resting head (%s, the head %s)" % [kind, d,
+				"left" if spirit._side < 0.0 else "right", "left" if rest.x < 0.0 else "right"])
+	_check(moved >= 4, "the head would have been under the spirit in %d of the sixteen rests, so there it moved over" % moved)
+	m.swap_weapon(0, "sword")
+	await _frames(3)
+	var same := true
+	for d in FACINGS:
+		await _face(d)
+		same = same and p.resting_head() == Vector2.INF
+	_check(same, "a sword (no resting head) leaves the spirit where it always was")
 	# In a blow: a side swing shows the side, a slam goes by the aim.
 	m.swap_weapon(0, "hammer")
 	await _frames(3)

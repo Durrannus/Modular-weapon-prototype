@@ -40,6 +40,8 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
+const LandGrow := preload("res://scripts/highlands/land_grow.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -83,6 +85,21 @@ const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "c
 const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 2], LandMap.COPPER: ["copper_ore", 2]}
 const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2]}
 const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
+## GATHERING (version 84). Darren, 29 November 2026: "I want flowers to be gatherable too add that to gatherables note for
+## potions later", with the heather bushes of his fix list of 24 November. The work button gathers a heather bush or a
+## flower by hand, whichever tool is picked (when the tool has nothing of its own to work in reach), in one blow: it
+## goes in the inventory, the plant leaves its cut stems in
+## the ground (land_grow.gd _gathered), and it grows back once the world has been played REGROW seconds more. The
+## flowers are the two tall clumps in each flower bed, one kind to each of the six pictures, and each kind is its own
+## material (for potions, once there is brewing). Not the sage and scrub, the walk-through foliage or the specks in a
+## bed. Claude's choices: any tool gathers; one of each a plant; REGROW a whole day and night; no Memory for it.
+const FLOWERS := ["harebell", "yarrow", "thrift", "tormentil", "scabious", "eyebright"]     # flower_0 .. flower_5
+static var REGROW := 720.0          # seconds of play before a gathered plant grows back (one day and night is 720)
+static var GATHER_EACH := 1         # how many one plant gives
+## The petals that fly off each flower as it is gathered: steps of the art's flower ramps (kit.json's palette).
+const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f0d4"], "thrift": ["b44a90", "e48ac0"], "tormentil": ["f0b030", "fcd858"],
+	"scabious": ["2a3a6a", "4a6aa8"], "eyebright": ["a8ae98", "f6f0d4"]}
+const STEM_COL := ["2c3a2a", "465a34", "3c5232"]
 
 ## Colours for the chips (the art's own ramps).
 const ITEM_COL := {"stone": Color("8ba688"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
@@ -467,6 +484,18 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 							best_d = d
 							break
 						d += 3.0
+	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
+	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
+	# of digging it).
+	for g in (plants_near(from) if best.is_empty() else []):
+		var box := plant_box(g)
+		var d := 6.0
+		while d < best_d:
+			if box.has_point(from + dir * d):
+				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
+				best_d = d
+				break
+			d += 3.0
 	# What is not the land's own (Pip's cage): any tool strikes it.
 	for e in extras:
 		if not bool((e["can"] as Callable).call()):
@@ -482,9 +511,50 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 	return best
 
 
+## The heather bushes and flowers that can be gathered near `from` (world units): [{n, x, y (its foot, art pixels),
+## class: "heather" or "flower", item}]. Not one already gathered, nor a flower under the snow (none shows there).
+func plants_near(from: Vector2) -> Array:
+	var out: Array = []
+	var cx := floori(from.x / CHUNK)
+	var cy := floori(from.y / CHUNK)
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			for pl in map.plants_in(cx + i, cy + j):
+				if str(pl["n"]).begins_with("heath_") and not map.is_picked(int(pl["x"]), int(pl["y"])) \
+						and (Vector2(float(pl["x"]), float(pl["y"])) * UNIT).distance_to(from) < REACH + 40.0:
+					out.append({"n": str(pl["n"]), "x": int(pl["x"]), "y": int(pl["y"]), "class": "heather", "item": "heather"})
+	var tx := floori(from.x / TILE)
+	var ty := floori(from.y / TILE)
+	for dy in range(-4, 5):
+		for dx in range(-4, 5):
+			for cl in LandGrow.flower_clumps(map, tx + dx, ty + dy):
+				var x := int(cl[0])
+				var y := int(cl[1])
+				if map.is_picked(x, y) or Snow.snowy_px(map, Vector2(x, y)):
+					continue
+				out.append({"n": str(cl[2]), "x": x, "y": y, "class": "flower", "item": flower_of(str(cl[2]))})
+	return out
+
+
+## The flower a bed's clump gives: flower_0 is a harebell, and so on (FLOWERS).
+static func flower_of(picture: String) -> String:
+	return FLOWERS[clampi(int(picture.trim_prefix("flower_")), 0, FLOWERS.size() - 1)]
+
+
+## Where aiming finds a plant: round its picture, from its foot (world units), a little grown and taller, as for a thing.
+static func plant_box(g: Dictionary) -> Rect2:
+	var info: Dictionary = Painter.thing_info(str(g["n"]))
+	var r: Array = info.get("rect", [0, 0, 10, 8])
+	var size := Vector2(float(r[2]), float(r[3])) * UNIT
+	var foot := Vector2(float(g["x"]), float(g["y"])) * UNIT
+	return Rect2(foot - Vector2(size.x * 0.5 + 4.0, size.y + 12.0), size + Vector2(8.0, 16.0))
+
+
 func _wear_key(t: Dictionary) -> int:
 	if t.has("extra"):
 		return -2000000000 - extras.find(t["extra"])
+	if t.has("plant"):
+		return -500000000 - LandMap.plant_key(int(t["plant"]["x"]), int(t["plant"]["y"]))
 	if t.has("tile"):
 		return int(t["tile"].y) * LandMap.SIZE + int(t["tile"].x)
 	return -1 - LandMap.thing_key(t["thing"])
@@ -504,6 +574,9 @@ func _strike(i: int) -> void:
 		h.pause = HIT_STOP
 		p.squash = Vector2(1.06, 0.95)
 		(t["extra"]["strike"] as Callable).call(i, where)
+		return
+	if t.has("plant"):
+		_gather(i, t)
 		return
 	if tool == "mallet":
 		_tell(p, h, "Nothing to build yet")
@@ -630,6 +703,42 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 	h.target = {}
 
 
+## A heather bush or a flower is gathered (version 84): it goes in the inventory and flies to you, a few sprigs or
+## petals fly off, and the plant leaves its cut stems in the ground until it grows back.
+func _gather(i: int, t: Dictionary) -> void:
+	var p = players[i]
+	var h: Hand = hands[i]
+	var g: Dictionary = t["plant"]
+	var item := str(g["item"])
+	h.pause = HIT_STOP * 0.6
+	if h.bag.room(item) < int(GATHER_EACH):
+		_tell(p, h, "Inventory full")
+		Sfx.play(game, "click", -10.0, 0.6)
+		return
+	map.pick(int(g["x"]), int(g["y"]), REGROW)
+	var foot := Vector2(float(g["x"]), float(g["y"]))
+	land.changed(Vector2i(int(g["x"]) / LandMap.TILE_PX, int(g["y"]) / LandMap.TILE_PX))
+	var at := (foot + Vector2(0, -3)) * UNIT
+	var cols := _cols(item)
+	_burst(at, 5, cols)
+	_chip(at, p.global_position, 4, cols)
+	Sfx.play(game, "swing", -12.0, 1.6)
+	Sfx.play(game, "pickup", -14.0, 1.4)
+	p.squash = Vector2(1.03, 0.97)
+	var got: int = h.bag.add(item, int(GATHER_EACH))
+	var away: Vector2 = (at - p.global_position).normalized()
+	for n in got:
+		var spot := at + away * dice.randf_range(4.0, 7.0) + away.rotated(PI * 0.5) * dice.randf_range(3.0, 7.0) * (1.0 if n % 2 == 0 else -1.0)
+		flies.append({"from": at, "spot": spot, "i": i, "t": 0.0, "wait": LIE * 0.6 + 0.08 * float(n), "item": item})
+	h.target = {}
+
+
+## The plants whose time has come grow back, and their ground is painted again (the game calls it now and then).
+func grow_back() -> void:
+	for foot in map.grow_back():
+		land.changed(Vector2i((foot as Vector2i).x / LandMap.TILE_PX, (foot as Vector2i).y / LandMap.TILE_PX))
+
+
 ## Where the tool's head is on the screen as the blow lands (world units): chips and sparks come from there. The
 ## ground a blow lands on is hidden behind your own head when you dig up the screen, so the looks follow the tool.
 func _tip(p, h: Hand, t: Dictionary) -> Vector2:
@@ -695,6 +804,13 @@ func _cols(what: String) -> Array:
 				return [rock[0], rock[1], rock[3], seam[2], seam[3], seam[3], seam[4]]
 		"wood":
 			return [Color("8f4f38"), Color("b87644"), Color("b87644"), Color("dca25c"), Color("dca25c"), Color("2a7f70")]
+		"heather":      # (the art's heath ramp, and its stems)
+			return [Color("461a5e"), Color("6c2a86"), Color("9446aa"), Color("9446aa"), Color(STEM_COL[0]), Color(STEM_COL[1])]
+	if FLOWER_COL.has(what):
+		var out: Array = []
+		for c in FLOWER_COL[what] + FLOWER_COL[what] + STEM_COL:
+			out.append(Color(str(c)))
+		return out
 	return rock
 
 
@@ -996,6 +1112,9 @@ func _mark(t: Dictionary) -> Rect2:
 		return Rect2(Vector2(t["tile"]) * TILE, Vector2(TILE, TILE))
 	if t.has("extra"):
 		return t["extra"]["box"]
+	if t.has("plant"):
+		var b := plant_box(t["plant"])
+		return Rect2(b.position + Vector2(2.0, 8.0), b.size - Vector2(4.0, 8.0))
 	var foot := Vector2(float(t["thing"]["x"]), float(t["thing"]["y"])) * UNIT
 	return Rect2(foot - Vector2(14.0, 18.0), Vector2(28.0, 24.0))
 

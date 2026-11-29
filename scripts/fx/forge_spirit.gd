@@ -25,6 +25,7 @@ const TURN := 0.35            # how far to one side they must face for that to d
 const SETTLE := 0.2           # seconds they must face a new way before it changes sides (a spin never moves it)
 const GLIDE := 9.0            # how briskly it crosses to the other side
 const OVER := 5.0             # art px it lifts on the way across, so it goes over the head and not through the face
+const HEAD_CLEAR := 3.0       # a resting weapon's head this far (art px) to one side of the middle keeps it off that side
 const FLOAT_EVERY := 1.6      # seconds for one float up and down (1 art px)
 const FADE := 0.25            # seconds to appear (when you first hold a weapon, or when it joins you)
 
@@ -144,12 +145,21 @@ func _process(delta: float) -> void:
 
 ## The side it belongs on: away from where they face, and facing straight up or
 ## down, the side the weapon is not on (so the two never sit on top of each other).
+## And never on a hammer's or a staff's head resting on that side (version 84, the
+## Overseer's note on version 83): then it floats at the other shoulder.
 func _side_wanted() -> float:
 	var face: Vector2 = player.face_dir
+	var side := _side
 	if absf(face.x) > TURN:
-		return -signf(face.x)
-	var hand: Vector2 = player.rest_hand()
-	return -signf(hand.x) if absf(hand.x) > 1.0 else _side
+		side = -signf(face.x)
+	else:
+		var hand: Vector2 = player.rest_hand()
+		if absf(hand.x) > 1.0:
+			side = -signf(hand.x)
+	var head: Vector2 = player.resting_head() if player.has_method("resting_head") else Vector2.INF
+	if head != Vector2.INF and absf(head.x) > HEAD_CLEAR * Art.PIXEL and signf(head.x) == side:
+		side = -side
+	return side
 
 
 ## Looks at the player's active runes: one that has just been used sends its

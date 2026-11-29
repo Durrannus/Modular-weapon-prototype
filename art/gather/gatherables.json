@@ -1,0 +1,259 @@
+{
+ "note": "Heather and the moor's flowers, in loot.json's form (merge into loot.png/loot.json or load beside them). item_* are 16x16 bag icons, drop_* lie on the ground (put the foot on the spot). 'name' is the item's name.",
+ "items": {
+  "heather": {
+   "name": "Heather",
+   "kit": "heath_*"
+  },
+  "harebell": {
+   "name": "Harebell",
+   "kit": "flower_0"
+  },
+  "yarrow": {
+   "name": "Yarrow",
+   "kit": "flower_1"
+  },
+  "thrift": {
+   "name": "Thrift",
+   "kit": "flower_2"
+  },
+  "tormentil": {
+   "name": "Tormentil",
+   "kit": "flower_3"
+  },
+  "scabious": {
+   "name": "Devil's-bit Scabious",
+   "kit": "flower_4"
+  },
+  "eyebright": {
+   "name": "Eyebright",
+   "kit": "flower_5"
+  }
+ },
+ "sprites": {
+  "item_heather": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Heather",
+   "note": "A bundle of heather, pulled from the moor."
+  },
+  "item_harebell": {
+   "box": [
+    18,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Harebell",
+   "note": "Harebell: blue bells nodding on a thin stem (flower_0)."
+  },
+  "item_yarrow": {
+   "box": [
+    35,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Yarrow",
+   "note": "Yarrow: a flat white head of tiny flowers, feathery leaves (flower_1)."
+  },
+  "item_thrift": {
+   "box": [
+    52,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Thrift",
+   "note": "Thrift: a round pink head on a bare stalk (flower_2)."
+  },
+  "item_tormentil": {
+   "box": [
+    69,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Tormentil",
+   "note": "Tormentil: small four-petalled gold flowers (flower_3)."
+  },
+  "item_scabious": {
+   "box": [
+    86,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Devil's-bit Scabious",
+   "note": "Devil's-bit scabious: a deep blue pincushion head (flower_4)."
+  },
+  "item_eyebright": {
+   "box": [
+    103,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "name": "Eyebright",
+   "note": "Eyebright: tiny pale flowers with a gold eye (flower_5)."
+  },
+  "drop_heather": {
+   "box": [
+    1,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_harebell": {
+   "box": [
+    26,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_yarrow": {
+   "box": [
+    51,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_thrift": {
+   "box": [
+    76,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_tormentil": {
+   "box": [
+    101,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_scabious": {
+   "box": [
+    1,
+    31,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  },
+  "drop_eyebright": {
+   "box": [
+    26,
+    31,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has a small glint: show it for a moment every second or two."
+  }
+ }
+}

@@ -5,7 +5,7 @@
 #   tests/run.sh [--full] [--jobs N] [area or suite ...]
 #
 # Areas (more than one may be named; nothing named means "all"):
-#   highlands  the Highlands: land, map, snow, enemies, loot, Rattlecrown, Pip, gear, tools, levels, events, saving
+#   highlands  the Highlands: land, map, snow, enemies, loot, Rattlecrown, Pip, gear, tools, gathering, levels, events, saving
 #   weapons    the weapons, how they are held, their runes and threads, the forge's numbers, the lab, combat rules
 #   cave       the tutorial cave played through, the forge guardian, the title, the arena's switches
 #   all        all three (about five minutes)
@@ -29,7 +29,7 @@ LOG="${CHECKS_LOG:-/tmp/checks}"
 FULL=0
 JOBS=3
 
-HIGHLANDS="highlands highlands_map highlands_snow highlands_foes highlands_creatures highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_levels highlands_events saving"
+HIGHLANDS="highlands highlands_map highlands_snow highlands_foes highlands_creatures highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving"
 WEAPONS="test_swing_build blade_shapes holds bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab"
 CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches"
 
