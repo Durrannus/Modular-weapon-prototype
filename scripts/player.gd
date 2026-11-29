@@ -1253,7 +1253,12 @@ func _crystal_world() -> Vector2:
 	var pose := _sword_pose()
 	var blade: String = weapon.get("blade", "wooden_apprentice")
 	var grip: String = weapon.get("grip", "wooden_shaft")
-	var seat := Vector2(SwordArt.blade_x(blade, "hand"), 0) + SwordArt.crystal_at(blade, "hand") - SwordArt.pivot(blade, grip, "hand")
+	var look := _head_look()
+	var hs: String = look[0]
+	var c := SwordArt.crystal_at(blade, hs)
+	if look[1]:
+		c.x = SwordArt.blade_size(blade, hs).x - c.x   # (a three-quarter view mirrored for the left)
+	var seat := Vector2(SwordArt.blade_x(blade, hs), 0) + c - SwordArt.pivot(blade, grip, hs)
 	return global_position + (pose[1] as Vector2) + (seat * Art.PIXEL).rotated(float(pose[0]) + PI * 0.5)
 
 
@@ -5246,8 +5251,10 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		var blade: String = weapon["blade"]
 		var grip: String = weapon["grip"]
 		# (No runes or threads on it: the spirit holds those. An empty line draws none.)
-		SwordArt.draw(layer, blade, grip, [], "hand", glow, -SwordArt.pivot(blade, grip, "hand"), _spirit_tint(layer),
-			str(weapon.get("pommel", "plain_pommel")), SwordArt.one_edged(blade) and _edge_flipped(angle),
+		var look := _head_look()
+		var hs: String = look[0]
+		SwordArt.draw(layer, blade, grip, [], hs, glow, -SwordArt.pivot(blade, grip, hs), _spirit_tint(layer),
+			str(weapon.get("pommel", "plain_pommel")), bool(look[1]) if hs != "hand" else (SwordArt.one_edged(blade) and _edge_flipped(angle)),
 			str(weapon.get("arrows", "")) if _is_staff() else "")
 	# The fist sits on the grip but is drawn upright, never spun with the sword. (Both hands on a hammer or a staff:
 	# the fists go with the forearms, on the hold's layers.)
@@ -5389,6 +5396,36 @@ func _grip_mid() -> float:
 	return ((_hold_pt(e["fists"][0]) - at).dot(d) + (_hold_pt(e["fists"][1]) - at).dot(d)) * 0.5
 
 
+## Which side of a hammer's or a staff's head is seen (version 83; Darren, 29 November: "Can we have the hammer change
+## rotation when the player turns, it stays facing flat what every way player turns which wouldn't happen"). At rest it
+## goes by the way you face: its side facing right or left, three quarters on the diagonals, end-on at a striking face
+## facing down and from behind facing up. A slam (or a staff's cast) is swung along the aim, so it goes by the aim the
+## same way; a side swing goes round flat, seen from above, so it shows the side. Returns [scale, mirrored]: the scale
+## SwordArt draws the head with (the side, "hand", when the head has no picture for that view) and whether the
+## picture is flipped (a three-quarter view is drawn turning right). The side view keeps the one-edged rule.
+const HEAD_VIEW := {"right": "", "down_right": "q", "down": "end", "up_right": "q", "up": "back"}
+const HEAD_SIDE_COS := 0.8      # an aim this close to level shows the side...
+const HEAD_END_COS := 0.35      # ...and this close to straight down or up, the end
+
+func _head_look() -> Array:
+	if not weapon.has("blade") or not (_is_hammer() or _is_staff()):
+		return ["hand", false]
+	var want := _head_view()
+	var hs := SwordArt.head_scale(str(weapon["blade"]), want[0])
+	return [hs, bool(want[1]) if hs == "hand_q" else false]
+
+
+## The view wanted, whatever pictures the head has: [view ("", "q", "end" or "back"), seen from the left].
+func _head_view() -> Array:
+	if current_step < 0 or settle > 0.5:
+		return [HEAD_VIEW.get(facing8.replace("left", "right"), ""), facing8.ends_with("left")]
+	if _is_hammer() and str(_move_info().get("shape", "")) != "impact":
+		return ["", false]   # a side swing
+	var aim := anim_dir.angle()
+	var c := absf(cos(aim))
+	return ["" if c > HEAD_SIDE_COS else ("q" if c > HEAD_END_COS else ("end" if sin(aim) > 0.0 else "back")), cos(aim) < 0.0]
+
+
 ## Would the hammer or staff in the hand, as it is posed now, lie over the face? (From its butt to its head along
 ## the pivot's line, a pixel either side.)
 func _hides_face() -> bool:
@@ -5399,8 +5436,9 @@ func _hides_face() -> bool:
 	var face := Rect2(mx - 8.0, FACE_TOP, 16.0, FACE_BOTTOM - FACE_TOP).grow(1.0)
 	var blade: String = weapon["blade"]
 	var grip: String = weapon["grip"]
-	var piv := SwordArt.pivot(blade, grip, "hand")
-	var size := SwordArt.frame_size(blade, grip, "hand")
+	var hs: String = _head_look()[0]
+	var piv := SwordArt.pivot(blade, grip, hs)
+	var size := SwordArt.frame_size(blade, grip, hs)
 	var d := Vector2.RIGHT.rotated(pose_angle) * Art.PIXEL
 	var head := pose_hand + d * piv.y
 	var butt := pose_hand - d * (size.y - piv.y)
@@ -5681,7 +5719,8 @@ func _slot_world(i: int) -> Vector2:
 	var hand: Vector2 = pose[1]
 	var blade: String = weapon["blade"]
 	var grip: String = weapon["grip"]
-	var local := (SwordArt.slot_center(blade, grip, "hand", i) - SwordArt.pivot(blade, grip, "hand")) * Art.PIXEL
+	var hs: String = _head_look()[0]
+	var local := (SwordArt.slot_center(blade, grip, hs, i) - SwordArt.pivot(blade, grip, hs)) * Art.PIXEL
 	return global_position + hand + local.rotated(angle + PI * 0.5)
 
 
@@ -5693,5 +5732,5 @@ func _tip_world() -> Vector2:
 	var d := Vector2.RIGHT.rotated(float(pose[0]))
 	var blade: String = weapon.get("blade", "iron_broadsword")
 	var grip: String = weapon.get("grip", "wooden_grip")
-	var length_px := SwordArt.pivot(blade, grip, "hand").y * Art.PIXEL
+	var length_px := SwordArt.pivot(blade, grip, _head_look()[0]).y * Art.PIXEL
 	return global_position + pose[1] + d * length_px

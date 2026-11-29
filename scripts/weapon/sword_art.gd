@@ -16,13 +16,34 @@ static func data() -> Dictionary:
 
 
 static func _k(scale: String) -> float:
-	return 1.0 if scale == "hand" else 3.0  # forge art is 3x (fits the long blade + long grip)
+	return 1.0 if _base(scale) == "hand" else 3.0  # forge art is 3x (fits the long blade + long grip)
+
+
+## A hammer's (or a staff's) head can be seen from more than one side in the hand
+## (version 83): "hand" is its side, "hand_q" three quarters, "hand_end" end-on at
+## a striking face, "hand_back" end-on from behind. A head view is a scale of its
+## own for the head only; the haft, the weight and the frame's width go by "hand".
+const HEAD_VIEWS := ["hand_q", "hand_end", "hand_back"]
+
+static func _base(scale: String) -> String:
+	return "hand" if scale.begins_with("hand") else scale
+
+
+## The scale to draw a head with for a view ("q", "end", "back" or "" for the side):
+## that view if the head has its numbers and its picture, else the nearest it has
+## ("back" falls back to "end"), else the side.
+static func head_scale(head: String, view: String) -> String:
+	for v in (["back", "end"] if view == "back" else [view]):
+		var s := "hand_" + str(v)
+		if s in HEAD_VIEWS and _entry("blades", head).has(s) and part_texture("blades", head, s) != null:
+			return s
+	return "hand"
 
 
 ## Frame layout. Hand art has its own smaller layout (swing_path.json "hand_frame"):
 ## 9 px wide, blade at x 2, pommel 2 px tall. Forge art is 15*k wide, blade at x 4k.
 static func frame_w(scale: String) -> float:
-	if scale == "hand":
+	if _base(scale) == "hand":
 		return float(data().get("hand_frame", {}).get("frame_w", 9))
 	return 15.0 * _k(scale)
 
@@ -41,7 +62,7 @@ static func one_edged(blade: String) -> bool:
 
 
 static func _pommel_h(scale: String) -> float:
-	return 2.0 if scale == "hand" else 4.0 * _k(scale)
+	return 2.0 if _base(scale) == "hand" else 4.0 * _k(scale)
 
 
 ## A hammer and a staff (15 November) are put together exactly like a sword, so
@@ -76,11 +97,16 @@ static func _entry(kind: String, id: String) -> Dictionary:
 
 
 static func _part(kind: String, id: String, scale: String) -> Dictionary:
-	return _entry(kind, id).get(scale, {})
+	var e := _entry(kind, id)
+	if kind == "blades" and e.has(scale):
+		return e[scale]
+	return e.get(_base(scale), {})
 
 
 ## A part's picture: "hand", "forge" or "icon".
 static func part_texture(kind: String, id: String, what: String) -> Texture2D:
+	if kind != "blades" or not what in HEAD_VIEWS or not _entry(kind, id).has(what):
+		what = _base(what)
 	var w := _weapon(kind, id)
 	if w == "sword":
 		return Art.texture(DIR + "%s/%s_%s.png" % [kind, id, what])
@@ -90,7 +116,7 @@ static func part_texture(kind: String, id: String, what: String) -> Texture2D:
 ## A staff's crystal: its picture, and where it sits on the head (in the head's
 ## own picture). The bolts leave from there.
 static func crystal_texture(crystal: String, scale: String) -> Texture2D:
-	return Art.texture(BOOKS["staff"]["dir"] + "crystals/%s_%s.png" % [crystal, scale])
+	return Art.texture(BOOKS["staff"]["dir"] + "crystals/%s_%s.png" % [crystal, _base(scale)])
 
 
 static func crystal_at(head: String, scale: String) -> Vector2:
@@ -145,7 +171,7 @@ static func slot_rect(blade: String, grip: String, scale: String, i: int) -> Rec
 		r = brects[i - grects.size()]
 		off = Vector2(blade_x(blade, scale), 0)
 	else:
-		return Rect2(Vector2(frame_w(scale) * 0.5 - 1.0, 0), Vector2(1, 1) * (1.0 if scale == "hand" else 3.0 * _k(scale)))
+		return Rect2(Vector2(frame_w(scale) * 0.5 - 1.0, 0), Vector2(1, 1) * (1.0 if _base(scale) == "hand" else 3.0 * _k(scale)))
 	return Rect2(off + Vector2(r[0], r[1]), Vector2(r[2], r[3]))
 
 
@@ -163,13 +189,24 @@ static func pad(tex: Texture2D, size: Vector2) -> Vector2:
 
 ## A pommel's (or a weight's, or a cap's) size by its numbers.
 static func pommel_size(pommel: String, scale: String) -> Vector2:
-	var s: Array = _entry("pommels", pommel).get(scale + "_size", [])
+	var s: Array = _entry("pommels", pommel).get(_base(scale) + "_size", [])
 	return Vector2(s[0], s[1]) if s.size() >= 2 else Vector2.ZERO
 
 
 static func grip_size(grip: String, scale: String) -> Vector2:
 	var s: Array = _part("grips", grip, scale).get("size", [])
 	return Vector2(s[0], s[1]) if s.size() >= 2 else Vector2.ZERO
+
+
+## A picture mirrored left to right (made once per picture).
+static var _mirrors := {}
+
+static func mirrored(tex: Texture2D) -> Texture2D:
+	if not _mirrors.has(tex):
+		var img := tex.get_image()
+		img.flip_x()
+		_mirrors[tex] = ImageTexture.create_from_image(img)
+	return _mirrors[tex]
 
 
 ## lit: slot index -> 0..1. A slot above 0.4 swaps to its _lit image.
@@ -184,14 +221,16 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 	var head_host := "blade" if _weapon("blades", blade) == "sword" else "limb"
 	if blade_tex != null:
 		var at := origin + Vector2(blade_x(blade, scale), 0) - pad(blade_tex, blade_size(blade, scale))
-		if flip_blade:
-			ci.draw_texture_rect(blade_tex, Rect2(at + Vector2(blade_tex.get_width(), 0), Vector2(-blade_tex.get_width(), blade_tex.get_height())), false, tint)
-		else:
-			ci.draw_texture(blade_tex, at, tint)
+		# (A mirrored picture of its own, not a rect drawn backwards: inside the weapon's CanvasGroup a backwards
+		# rect came out displaced, which put a warhammer facing left off to the side of the hands. Version 83.)
+		ci.draw_texture(mirrored(blade_tex) if flip_blade else blade_tex, at, tint)
 	if crystal != "":
 		var crystal_tex := crystal_texture(crystal, scale)
 		if crystal_tex != null:
-			var seat := origin + Vector2(blade_x(blade, scale), 0) + crystal_at(blade, scale)
+			var c := crystal_at(blade, scale)
+			if flip_blade:
+				c.x = blade_size(blade, scale).x - c.x   # (the head mirrored: its seat too)
+			var seat := origin + Vector2(blade_x(blade, scale), 0) + c
 			ci.draw_texture(crystal_tex, (seat - crystal_tex.get_size() * 0.5).round(), tint)
 	if grip_tex != null:
 		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale) - pad(grip_tex, grip_size(grip, scale)), tint)
@@ -208,14 +247,14 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 		var suffix := "_lit" if on else ""
 		var f: Dictionary = SwingBuild.FITTINGS[id]
 		if f["kind"] == "rune" or f["kind"] == "bender":
-			var tex := Art.texture(DIR + ("runes/" if f["kind"] == "rune" else "rare/") + "%s_%s%s.png" % [id, scale, suffix])
+			var tex := Art.texture(DIR + ("runes/" if f["kind"] == "rune" else "rare/") + "%s_%s%s.png" % [id, _base(scale), suffix])
 			if tex != null:
 				ci.draw_texture(tex, origin + r.position, tint)
 			else:
 				ci.draw_rect(Rect2(origin + r.position, r.size), f["color"])
 		else:
 			var host := "grip" if i < gs else head_host
-			var tex := Art.texture(DIR + "bands/%s_%s_%s%s.png" % [id, host, scale, suffix])
+			var tex := Art.texture(DIR + "bands/%s_%s_%s%s.png" % [id, host, _base(scale), suffix])
 			if tex != null:
 				var pos := Vector2(r.get_center().x - tex.get_width() * 0.5, r.position.y)
 				ci.draw_texture(tex, origin + pos.round(), tint)

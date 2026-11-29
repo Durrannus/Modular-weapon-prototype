@@ -2,11 +2,18 @@ extends SceneTree
 ## Checks for how the hammer, the staff and the bow are held (version 82), run in the arena with a scripted player:
 ## the Art builder's rest poses (art/body/holds.json, agreed by Darren on 28 November: "Finally") in all eight
 ## facings, the body strips with the lower arms off, both fists on the weapon on whole pixels, the forearms and the
-## layer each is on, the face never hidden, and the forearm drawn as the Art builder draws it.
+## layer each is on, the face never hidden, and the forearm drawn as the Art builder draws it. Since version 83 also
+## which side of a hammer's head is seen: by facing at rest, by the aim in a slam, its side in a side swing.
 ##   godot --headless --path . --fixed-fps 60 -s tests/holds.gd
 
 const Player := preload("res://scripts/player.gd")
 const Art := preload("res://scripts/art.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+## Version 83: which side of a hammer's or a staff's head is seen at rest, by facing ([view, from the left]).
+const HEAD_AT_REST := {"down": ["end", false], "down_right": ["q", false], "right": ["", false], "up_right": ["q", false],
+	"up": ["back", false], "up_left": ["q", true], "left": ["", true], "down_left": ["q", true]}
+const VIEW_WORDS := {"": "from the side", "q": "at three quarters", "end": "end-on at its face", "back": "end-on from behind"}
 const FACINGS := {"down": Vector2(0, 1), "down_right": Vector2(1, 1), "right": Vector2(1, 0), "up_right": Vector2(1, -1),
 	"up": Vector2(0, -1), "up_left": Vector2(-1, -1), "left": Vector2(-1, 0), "down_left": Vector2(-1, 1)}
 const VIEWS := ["down", "down_right", "right", "up_right", "up"]
@@ -189,6 +196,75 @@ func _run() -> void:
 			_check(seen > 10 and on_it, "%s, facing %s: through the chain both fists stay where they sit on it (to the nearest pixel)" % [kind, d])
 			_check(seen > 10 and arms_ok, "%s, facing %s: with a forearm to each of them" % [kind, d])
 			_check(seen > 10 and face, "%s, facing %s: and it never hides the face (raised, or across it, it goes behind)" % [kind, d])
+
+	# --- The head seen from the way you face (version 83) ------------------------------------------------------------
+	_check(SwordArt._base("hand_end") == "hand" and SwordArt._base("hand_q") == "hand" and SwordArt._base("forge") == "forge",
+		"a head view is the hand's scale for everything but the head")
+	for kind in ["hammer", "staff"]:
+		for head in SwingBuild.heads_of(kind):
+			var book: Dictionary = SwordArt._entry("blades", head)
+			var side := SwordArt.blade_size(head, "hand")
+			for v in ["q", "end", "back"]:
+				var sc: String = "hand_" + str(v)
+				var drawn: bool = book.has(sc) and SwordArt.part_texture("blades", head, sc) != null
+				var got := SwordArt.head_scale(head, v)
+				var fell := "hand_end" if v == "back" and book.has("hand_end") and SwordArt.part_texture("blades", head, "hand_end") != null else "hand"
+				_check(got == (sc if drawn else fell), "%s %s seen %s: %s" % [kind, head, VIEW_WORDS[v], got if drawn else "no picture for it, so " + fell])
+				if drawn:
+					var size := SwordArt.blade_size(head, sc)
+					var tex := SwordArt.part_texture("blades", head, sc)
+					_check(int(size.x) % 2 == 1 and tex.get_size() == size + Vector2(2, 2) and SwordArt.pad(tex, size) == Vector2.ONE,
+						"%s %s %s: an odd width, outlined like the other hand pictures (%s for %s)" % [kind, head, sc, tex.get_size(), size])
+				else:
+					_check(SwordArt.blade_size(head, sc) == side and SwordArt.pivot(head, SwingBuild.grips_of(kind).keys()[0], sc) == SwordArt.pivot(head, SwingBuild.grips_of(kind).keys()[0], "hand"),
+						"%s %s %s: without a picture it is measured as the side" % [kind, head, sc])
+	for kind in ["hammer", "staff"]:
+		m.swap_weapon(0, kind)
+		await _frames(3)
+		var head: String = p.weapon["blade"]
+		for d in FACINGS:
+			await _face(d)
+			var want: Array = HEAD_AT_REST[d]
+			var look: Array = p._head_look()
+			var sc: String = SwordArt.head_scale(head, str(want[0]))
+			var said := "its head seen %s%s (drawn %s%s)" % [VIEW_WORDS[want[0]], " and mirrored" if want[1] and want[0] == "q" else "", sc, ", mirrored" if look[1] else ""]
+			if sc == "hand" and want[0] != "":
+				said = "its head drawn from the side, the only picture it has (it reads the same from every side)"
+			_check(p._head_view() == want and look[0] == sc and look[1] == (sc == "hand_q" and want[1]), "%s, facing %s: %s" % [kind, d, said])
+	# In a blow: a side swing shows the side, a slam goes by the aim.
+	m.swap_weapon(0, "hammer")
+	await _frames(3)
+	var slams := 0
+	var swings := 0
+	for d in ["down", "down_right", "right", "up"]:
+		await _face(d)
+		var a := (FACINGS[d] as Vector2).angle()
+		var c := absf(cos(a))
+		var by_aim := "" if c > Player.HEAD_SIDE_COS else ("q" if c > Player.HEAD_END_COS else ("end" if sin(a) > 0.0 else "back"))
+		p.input.attack_held = true
+		p.input.attack_pressed = true
+		await _frames(1)
+		p.input.attack_pressed = false
+		var right := true
+		for k in 200:
+			await _frames(1)
+			if p.current_step < 0 or p.settle > 0.5:
+				continue
+			var slam: bool = str(p._move_info().get("shape", "")) == "impact"
+			if slam:
+				slams += 1
+			else:
+				swings += 1
+			right = right and p._head_view()[0] == (by_aim if slam else "")
+		p.input.attack_held = false
+		await _frames(60)
+		_check(right, "hammer, facing %s: a side swing shows the head's side, a slam shows it %s" % [d, VIEW_WORDS[by_aim]])
+	_check(slams > 10 and swings > 10, "the hammer's chain has both side swings and slams in it (%d and %d frames)" % [swings, slams])
+	for kind in ["sword", "bow"]:
+		m.swap_weapon(0, kind)
+		await _frames(3)
+		await _face("down")
+		_check(p._head_look() == ["hand", false], "a %s has no head views: drawn as before" % kind)
 
 	# --- The bow at rest ----------------------------------------------------------------------------------------------
 	m.swap_weapon(0, "bow")
