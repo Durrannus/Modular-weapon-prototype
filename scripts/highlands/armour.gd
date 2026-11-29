@@ -22,12 +22,24 @@ const PIECES := {
 	"scrap_helm": {"name": "Scrap helm", "slot": "head", "text": "A dented goblin pot helm with a spike. Worn on your head, it guards you."},
 	"scrap_jerkin": {"name": "Scrap jerkin", "slot": "body", "text": "Leather with goblin iron plates on it. Worn on your body, it guards you."},
 	"scrap_boots": {"name": "Scrap boots", "slot": "feet", "text": "Leather boots with rusty shin plates. Worn on your feet, they guard you."},
+	# Made at the anvil (version 86, stations.gd): the Items doc's "tin and copper: generic armour only, just a bit of
+	# defence". The game's third place is the feet, so boots where the doc says legs. Names and numbers: Claude's.
+	"tin_helm": {"name": "Tin helm", "slot": "head", "text": "A round tin cap with a nose bar, made at the anvil. Worn on your head, it guards you."},
+	"tin_mail": {"name": "Tin mail", "slot": "body", "text": "A shirt of tin rings, made at the anvil. Worn on your body, it guards you."},
+	"tin_boots": {"name": "Tin boots", "slot": "feet", "text": "Leather boots with a tin shin plate, made at the anvil. Worn on your feet, they guard you."},
+	"copper_helm": {"name": "Copper helm", "slot": "head", "text": "A round copper cap with a nose bar, made at the anvil. Worn on your head, it guards you."},
+	"copper_mail": {"name": "Copper mail", "slot": "body", "text": "A shirt of copper rings, made at the anvil. Worn on your body, it guards you."},
+	"copper_boots": {"name": "Copper boots", "slot": "feet", "text": "Leather boots with a copper shin plate, made at the anvil. Worn on your feet, they guard you."},
 }
-## The order lists show them in.
+## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
+## list, so it stays as it is: the anvil's pieces are MADE.)
 const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
+## The pieces made at the anvil (version 86), tin then copper.
+const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots"]
 
 ## The numbers (the lab's page "Inventory").
-static var DEFENCE := {"scrap_helm": 2, "scrap_jerkin": 3, "scrap_boots": 1}
+static var DEFENCE := {"scrap_helm": 2, "scrap_jerkin": 3, "scrap_boots": 1,
+	"tin_helm": 1, "tin_mail": 2, "tin_boots": 1, "copper_helm": 2, "copper_mail": 3, "copper_boots": 2}
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
 static var PRICE := {"scrap_helm": 30, "scrap_jerkin": 45, "scrap_boots": 25}

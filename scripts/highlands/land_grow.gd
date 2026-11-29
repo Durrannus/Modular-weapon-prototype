@@ -849,6 +849,7 @@ static func flower_clumps(m: LandMap, tx: int, ty: int) -> Array:
 ## 26, "it has to look part of the world"): the Art builder's "<kind>_cut_<n>" picture (gatherables-v1: bark stubs
 ## in bare earth, or a low leaf rosette with a snapped stalk) drawn into the ground like a plant, one of three chosen
 ## by where it stood; without those pictures, the plant's own lowest rows (its stems, cut low) in its damp bed.
+static var extra_marks := {}     # marks on sheets of their own (version 86: "stations_marks"; a thing's "marks_sheet" names it)
 static var cut_things := {}      # the Art builder's cut pictures (art/highlands/gathered.json; set by the painter)
 static var cut_sheet: Image      # and their sheet
 static var _cuts := {}           # kind -> how many cut pictures there are for it
@@ -1247,7 +1248,7 @@ static func _marks(lit: PackedInt32Array, shade: PackedInt32Array, m: LandMap, c
 		var top: int = int(t[0]) + int(at[1]) - oy
 		if left + int(r[2]) <= 0 or top + int(r[3]) <= 0 or left >= PX or top >= PX:
 			continue
-		for p in _mark_px(things, mk, t[2]):
+		for p in _mark_px(things, extra_marks.get(str(info.get("marks_sheet", "")), mk), t[2]):
 			var x: int = left + int(p[0])
 			var y: int = top + int(p[1])
 			if x < 0 or y < 0 or x >= PX or y >= PX:

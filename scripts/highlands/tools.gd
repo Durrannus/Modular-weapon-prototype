@@ -57,8 +57,11 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
 ## tools to bronze". So bronze is ready here, at twice a basic blow (a bronze pickaxe digs rock in one blow and ore in
-## two), but nothing gives a bronze tool yet: that comes with the workbench and the anvil. Both are in the lab.
-static var POWER := {"basic": 1.0, "bronze": 2.0}
+## two), but nothing gives a bronze tool yet: that waits for alloys. Since version 86 the anvil (stations.gd) makes tin
+## and copper pickaxes and axes: a tin blow is worth 1.5 basic ones (ore in two blows, a pine in four) and a copper
+## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
+## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
+static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
 const SWING := 0.42                 # seconds one swing takes
 const STRIKE := 0.2                 # how far into it the blow lands
 const HIT_STOP := 0.05              # a blow that lands holds the tool there this long
@@ -167,6 +170,7 @@ var panel: Control
 var later: Array = []             # [{t, tile}] ground to paint again in a moment (a felled pine's shadow goes as it lands)
 var sheet: Texture2D              # the tool pictures (art/tools/tools.png) ...
 var boxes := {}                   # ... and where each one is on it: name -> {box: [x, y, w, h], pivot, strike, foot}
+var metal_sheet: Texture2D        # the tin and copper tools (version 86: art/tools/tools_metal.png; their boxes say "metal")
 var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fall (art/dig_fx/dig_fx.png) ...
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
@@ -189,7 +193,13 @@ func _ready() -> void:
 	layer.add_child(panel)
 	panel.draw.connect(_draw_hud)
 	sheet = Art.texture("tools/tools.png")
-	boxes = Art.json("tools/tools.json").get("sprites", {})
+	boxes = Art.json("tools/tools.json").get("sprites", {}).duplicate(true)
+	metal_sheet = Art.texture("tools/tools_metal.png")
+	var metal: Dictionary = Art.json("tools/tools_metal.json").get("sprites", {})
+	for name in metal:
+		var info: Dictionary = (metal[name] as Dictionary).duplicate(true)
+		info["metal"] = true
+		boxes[name] = info
 	fx_sheet = Art.texture("dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
 	fx = fx_rules.get("sprites", {})
@@ -742,7 +752,7 @@ func grow_back() -> void:
 ## Where the tool's head is on the screen as the blow lands (world units): chips and sparks come from there. The
 ## ground a blow lands on is hidden behind your own head when you dig up the screen, so the looks follow the tool.
 func _tip(p, h: Hand, t: Dictionary) -> Vector2:
-	var info: Dictionary = boxes.get("hand_" + str(TOOLS[h.tool]), {})
+	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var along := 11.0
 	var across := 0.0
@@ -1158,12 +1168,58 @@ func _draw_over(ci: Node2D) -> void:
 
 ## One picture off the tool sheet, its top left corner at `at`. `px` is the size of one art pixel there.
 func _sprite(ci: CanvasItem, name: String, at: Vector2, px: float, tint := Color.WHITE) -> Vector2:
-	var box: Array = boxes.get(name, {}).get("box", [])
-	if sheet == null or box.size() != 4:
+	var info: Dictionary = boxes.get(name, {})
+	var box: Array = info.get("box", [])
+	if _tex(info) == null or box.size() != 4:
 		return ItemArt.draw(ci, name, at, px, tint)      # (the bars' pictures are on the loot art's sheet)
 	var size := Vector2(float(box[2]), float(box[3]))
-	ci.draw_texture_rect_region(sheet, Rect2(at, size * px), Rect2(box[0], box[1], box[2], box[3]), tint)
+	ci.draw_texture_rect_region(_tex(info), Rect2(at, size * px), Rect2(box[0], box[1], box[2], box[3]), tint)
 	return size
+
+
+## The sheet a tool picture is on: the basic tools' or the metal ones'.
+func _tex(info: Dictionary) -> Texture2D:
+	return metal_sheet if bool(info.get("metal", false)) else sheet
+
+
+## The picture of player h's tool of this kind ("hand" or "belt"): its make's own ("hand_tin_pickaxe"), or the basic
+## one where there is none (the mallet, bronze).
+func _pic(h: Hand, kind: String, tool: String) -> String:
+	var make := str(h.belt.get(tool, "basic"))
+	var own := "%s_%s_%s" % [kind, make, tool]
+	return own if make != "basic" and boxes.has(own) else "%s_%s" % [kind, tool]
+
+
+## What player i's tool of this kind is called: "Pickaxe", "Tin pickaxe".
+func tool_name(i: int, tool: String) -> String:
+	var make := str((hands[i] as Hand).belt.get(tool, "basic")) if i >= 0 and i < hands.size() else "basic"
+	var plain := str(NAMES.get(tool, tool))
+	return plain if make == "basic" or make == "" else "%s %s" % [make.capitalize(), plain.to_lower()]
+
+
+## The make of player i's tool of this kind ("basic", "tin", ...; "" if they have none).
+func make_of(i: int, tool: String) -> String:
+	return str((hands[i] as Hand).belt.get(tool, "")) if i >= 0 and i < hands.size() else ""
+
+
+## Gives player i a tool of this make, if it is better than the one they have (version 86: the anvil). Returns false,
+## and changes nothing, if theirs is as good already.
+func give_tool(i: int, tool: String, make: String) -> bool:
+	if i < 0 or i >= hands.size() or not (tool in TOOLS) or not POWER.has(make):
+		return false
+	var h: Hand = hands[i]
+	var now := str(h.belt.get(tool, ""))
+	if now != "" and float(POWER.get(now, 1.0)) >= float(POWER[make]):
+		return false
+	h.belt[tool] = make
+	h.picked_at = clock
+	return true
+
+
+## Draws a tool picture by its name ("belt_tin_pickaxe") in the middle of `rect`, one art pixel to one pixel (the
+## anvil's screen, version 86).
+func draw_named(ci: CanvasItem, name: String, rect: Rect2) -> void:
+	_sprite(ci, name, (rect.position + (rect.size - _sprite_size(name)) * 0.5).floor(), 1.0)
 
 
 ## How big a picture on the tool sheet is, in art pixels.
@@ -1179,7 +1235,7 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var h: Hand = hands[i]
 	if h.slot >= TOOLS.size():
 		return
-	var info: Dictionary = boxes.get("hand_" + str(TOOLS[h.tool]), {})
+	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	if h.swing < 0.0 or sheet == null or info.is_empty():
 		return
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
@@ -1197,7 +1253,7 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var box: Array = info["box"]
 	var pivot: Array = info["pivot"]
 	layer.draw_set_transform(hand, a + PI * 0.5, Vector2(-UNIT if side < 0.0 else UNIT, UNIT))
-	layer.draw_texture_rect_region(sheet, Rect2(-float(pivot[0]), -float(pivot[1]), float(box[2]), float(box[3])), Rect2(box[0], box[1], box[2], box[3]))
+	layer.draw_texture_rect_region(_tex(info), Rect2(-float(pivot[0]), -float(pivot[1]), float(box[2]), float(box[3])), Rect2(box[0], box[1], box[2], box[3]))
 	# The fist sits on the haft, upright, as it does on a weapon.
 	var fist := Art.texture("body/hand.png")
 	if fist != null:
@@ -1241,7 +1297,7 @@ func slot_name(i: int) -> String:
 	if what == "":
 		return "Empty slot"
 	if h.slot < TOOLS.size():
-		return str(NAMES[what])
+		return tool_name(i, what)
 	return Bag.name_of(what)
 
 
@@ -1301,7 +1357,7 @@ func _draw_hud() -> void:
 			var tint := _f(Color.WHITE if on else Color(0.55, 0.55, 0.6))
 			if k < TOOLS.size():
 				if what != "":
-					_sprite(panel, "belt_" + what, r.position + Vector2(2, 2), 1.0, tint)
+					_sprite(panel, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
 			elif what != "":
 				var n := h.bag.count(what)
 				ItemArt.draw_small(panel, what, r, tint if n > 0 else _f(Color(0.4, 0.4, 0.45)))

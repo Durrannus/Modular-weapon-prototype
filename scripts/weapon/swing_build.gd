@@ -160,6 +160,8 @@ const STRINGS := {
 	"keen_string": {"name": "Keen String", "crit": 0.08, "desc": "+8% crit chance.", "color": Color("#78c0cc")},
 	"heavy_string": {"name": "Heavy String", "crit_damage": 0.4, "desc": "+40% crit damage.", "color": Color("#cf8a48")},
 	"light_string": {"name": "Light String", "speed": 0.1, "desc": "+10% draw speed.", "color": Color("#f6faf0")},
+	# Made at the workbench from gut (version 86; the Weapon Parts doc's Gut String). Claude's number.
+	"gut_string": {"name": "Gut String", "speed": 0.05, "desc": "+5% draw speed.", "color": Color("#cc8a62")},
 }
 const STRING_ORDER := ["plain_string", "keen_string", "heavy_string", "light_string"]
 
@@ -324,6 +326,8 @@ const SHAFTS := {
 	"tin_shaft": {"name": "Tin Shaft", "slots": 1, "desc": "Gives your spirit one seat."},
 	"carved_shaft": {"name": "Carved Shaft", "slots": 2, "desc": "Gives your spirit two seats."},
 	"twisted_shaft": {"name": "Twisted Shaft", "slots": 3, "desc": "Gives your spirit three seats."},
+	# Made at the workbench from wood and heather (version 86; the Weapon Parts doc's Heather-Wrapped Shaft).
+	"heather_shaft": {"name": "Heather-Wrapped Shaft", "slots": 2, "desc": "Gives your spirit two seats."},
 }
 const SHAFT_ORDER := ["wooden_shaft", "carved_shaft", "twisted_shaft"]
 

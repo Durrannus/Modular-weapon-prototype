@@ -61,6 +61,7 @@ const SCRIPTS := {
 	"highlands": "res://scripts/highlands/highlands.gd",
 	"charts": "res://scripts/highlands/charts.gd",
 	"tools": "res://scripts/highlands/tools.gd",
+	"stations": "res://scripts/highlands/stations.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 }
@@ -440,6 +441,8 @@ static func _build_rows() -> void:
 	_add(p, g, "A boulder", "tools:NEED/boulder", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "A pine", "tools:NEED/pine", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "One blow of a basic tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool (none yet)", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A gathered plant grows back after", "tools:REGROW", "s", 30.0, 10.0, 7200.0)
 
@@ -716,6 +719,22 @@ static func _build_rows() -> void:
 	_add(p, g, "Pip sells the helm for, in coins", "armour:PRICE/scrap_helm", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Pip sells the jerkin for, in coins", "armour:PRICE/scrap_jerkin", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Pip sells the boots for, in coins", "armour:PRICE/scrap_boots", "", 1.0, 0.0, 1000.0)
+	g = "Smelter, workbench and anvil (test)"
+	_add(p, g, "Ore for one bar", ["stations:NEEDS/tin_bar/tin_ore", "stations:NEEDS/copper_bar/copper_ore"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "The smelter glows after a bar for", "stations:LIT", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Small hides for the Hide Pack", "stations:NEEDS/hide_pack/hide_small", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Large hides for the Hide Satchel", "stations:NEEDS/hide_satchel/hide_large", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Bars for a helm", ["stations:NEEDS/tin_helm/tin_bar", "stations:NEEDS/copper_helm/copper_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for mail", ["stations:NEEDS/tin_mail/tin_bar", "stations:NEEDS/copper_mail/copper_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for boots", ["stations:NEEDS/tin_boots/tin_bar", "stations:NEEDS/copper_boots/copper_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a pickaxe or an axe", ["stations:NEEDS/tin_pickaxe/tin_bar", "stations:NEEDS/tin_axe/tin_bar",
+		"stations:NEEDS/copper_pickaxe/copper_bar", "stations:NEEDS/copper_axe/copper_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Tin helm: defence", "armour:DEFENCE/tin_helm", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Tin mail: defence", "armour:DEFENCE/tin_mail", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Tin boots: defence", "armour:DEFENCE/tin_boots", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Copper helm: defence", "armour:DEFENCE/copper_helm", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Copper mail: defence", "armour:DEFENCE/copper_mail", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Copper boots: defence", "armour:DEFENCE/copper_boots", "n", 1.0, 0.0, 20.0)
 	g = "Finding accessories"
 	_add(p, g, "An ordinary chest holds one", "loot_plan:GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)

@@ -1,0 +1,379 @@
+extends CanvasLayer
+## A crafting station's screen (version 86): the smelter's, the workbench's or the anvil's, on the menu kit's plates
+## in Pip's shop's manner.
+##
+## On the left, what the station makes, one row each, and the way out. On the right, the one under the cursor: its
+## picture, what it is, and what it takes from your inventory against what you have (amber when you have enough).
+## Enter (A on a controller) makes it. The rules (what each needs, whether you can) are scripts/highlands/stations.gd's.
+##
+## The player who walked up has the screen; with two players the other one's controls do nothing here. The game stands
+## still while it is open.
+
+signal closed(i: int)
+
+const Art := preload("res://scripts/art.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
+const Armour := preload("res://scripts/highlands/armour.gd")
+
+const SCREEN := Vector2(640, 360)
+const INK := Color("#e8e4bc")
+const DIM := Color("#8ba688")
+const FAINT := Color("#5f8072")
+const AMBER := Color("#ffc850")
+const PLATE := Color("#19142a")
+const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
+const BOX := Rect2(100, 18, 440, 304)
+const LIST_W := 200.0         # the list's width; what is under the cursor is on the right of it
+const ROWS_AT := 46.0         # the rows' top, down from the plate's
+const LEAVE := "Leave"
+const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil"}
+
+var stations                  # scripts/highlands/stations.gd
+var who := 0                  # the player who has the screen
+var kind := "smelter"         # whose screen it is
+var is_open := false
+var row := 0
+var note := ""                # a line of news (what a press did, or why it did nothing)
+var note_until := -9.0
+var t := 0.0
+var opened_at := 0.0
+var stick_ready := {}
+var rects: Array = []         # for the mouse: [[Rect2, row]]
+var root: Control
+
+
+func _ready() -> void:
+	layer = 12
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Control.new()
+	root.size = SCREEN
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.visible = false
+	add_child(root)
+	root.draw.connect(_draw_screen)
+
+
+## What this station makes, top row first (its recipes' keys).
+func keys() -> Array:
+	var out: Array = []
+	for r in stations.RECIPES.get(kind, []):
+		out.append(str(r["key"]))
+	return out
+
+
+## The rows, top first: what it makes, then the way out.
+func rows() -> Array:
+	var out: Array = []
+	for key in keys():
+		out.append(stations.name_of(key))
+	out.append(LEAVE)
+	return out
+
+
+func open(i: int, which: String) -> void:
+	if is_open or stations == null or not stations.RECIPES.has(which):
+		return
+	who = i
+	kind = which
+	is_open = true
+	row = 0
+	note = ""
+	opened_at = t
+	root.visible = true
+	get_tree().paused = true
+	Sfx.play(self, "click", -10.0, 0.8)
+
+
+func close() -> void:
+	if not is_open:
+		return
+	is_open = false
+	root.visible = false
+	get_tree().paused = false
+	closed.emit(who)
+
+
+func _process(delta: float) -> void:
+	t += delta
+	if is_open:
+		root.queue_redraw()
+
+
+func say(text: String, seconds := 3.0) -> void:
+	note = text
+	note_until = t + seconds
+
+
+## Does this press belong to the player who has the screen? (One player has every device.)
+func _mine(event: InputEvent) -> bool:
+	var players: Array = stations.players
+	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+		return true
+	var inp = players[who].input
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return inp.kind == "pad" and inp.device == event.device
+	return inp.kind == "kbm"
+
+
+func _input(event: InputEvent) -> void:
+	if not is_open:
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
+		get_viewport().set_input_as_handled()
+	if not _mine(event):
+		return
+	if event is InputEventMouseMotion:
+		var hit := _under_mouse()
+		if hit >= 0:
+			row = hit
+		return
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.axis != JOY_AXIS_LEFT_Y:
+			return
+		var key := "%d:%d" % [jm.device, jm.axis]
+		if absf(jm.axis_value) < 0.3:
+			stick_ready[key] = true
+		elif absf(jm.axis_value) > 0.6 and stick_ready.get(key, true):
+			stick_ready[key] = false
+			move(1 if jm.axis_value > 0.0 else -1)
+		return
+	if not event.is_pressed() or event.is_echo() or t - opened_at < 0.15:
+		return
+	if event is InputEventKey:
+		match (event as InputEventKey).physical_keycode:
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: confirm()
+			KEY_BACKSPACE, KEY_ESCAPE: close_by_hand()
+			KEY_W, KEY_UP: move(-1)
+			KEY_S, KEY_DOWN: move(1)
+	elif event is InputEventJoypadButton:
+		match (event as InputEventJoypadButton).button_index:
+			JOY_BUTTON_A, JOY_BUTTON_START: confirm()
+			JOY_BUTTON_B: close_by_hand()
+			JOY_BUTTON_DPAD_UP: move(-1)
+			JOY_BUTTON_DPAD_DOWN: move(1)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if _under_mouse() >= 0:
+			confirm()
+
+
+func _under_mouse() -> int:
+	var m := root.get_local_mouse_position()
+	for r in rects:
+		if (r[0] as Rect2).has_point(m):
+			return int(r[1])
+	return -1
+
+
+func move(dy: int) -> void:
+	row = posmod(row + dy, rows().size())
+	Sfx.play(self, "click", -16.0)
+
+
+func close_by_hand() -> void:
+	Sfx.play(self, "click", -14.0, 0.7)
+	close()
+
+
+## Makes the one under the cursor (or leaves, on the last row).
+func confirm() -> void:
+	var made := keys()
+	row = clampi(row, 0, made.size())
+	if row >= made.size():
+		close_by_hand()
+		return
+	var key := str(made[row])
+	var why: String = stations.make(who, key)
+	if why == "":
+		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
+		say(_made_words(key), 3.0)
+	else:
+		Sfx.play(self, "click", -14.0, 0.7)
+		say(why, 3.0)
+
+
+## What a press that made something says.
+func _made_words(key: String) -> String:
+	var r: Dictionary = stations.recipe(key)
+	var name: String = stations.name_of(key)
+	match str(r.get("gives", "")):
+		"part":
+			return "Made the %s. It is at the forge now." % name
+		"pack", "satchel":
+			return "Made the %s. You are wearing it." % name
+		"tool":
+			return "Made a %s. It is on your belt." % name.to_lower()
+	if Armour.has(str(r.get("id", ""))):
+		return "Made a %s. It is in your inventory." % name.to_lower()
+	return "Made a %s." % name.to_lower()
+
+
+# --- Drawing ------------------------------------------------------------------------------
+
+## How far apart the rows are, for this many: 22, closer with more (the anvil's eleven).
+static func row_pitch(n: int) -> float:
+	return clampf(floorf((BOX.size.y - ROWS_AT - 14.0) / float(maxi(n, 1))), 18.0, 22.0)
+
+
+func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	root.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
+	root.draw_string(f, at, text, align, width, size, col)
+
+
+## Words broken into lines no wider than `width`.
+static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
+	var lines: Array = []
+	var now := ""
+	for word in text.split(" ", false):
+		var longer := word if now == "" else now + " " + word
+		if now != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			lines.append(now)
+			now = word
+		else:
+			now = longer
+	if now != "":
+		lines.append(now)
+	return lines
+
+
+## What sort of thing a recipe makes, in a few words (under its name on the right).
+func sort_of(key: String) -> String:
+	var r: Dictionary = stations.recipe(key)
+	var id := str(r.get("id", ""))
+	match str(r.get("gives", "")):
+		"part":
+			var place: Array = stations.part_place(id)
+			return "%s part: %s" % [str(place[1]).capitalize(), str(place[0])] if place.size() == 2 else "Weapon part"
+		"pack":
+			return "Backpack"
+		"satchel":
+			return "Accessory Satchel"
+		"tool":
+			return "Tool"
+	if Armour.has(id):
+		return "Armour, worn on the %s" % str(Armour.slot_of(id))
+	return "Material"
+
+
+## Draws what a recipe makes in the middle of `r`, one art pixel to one pixel.
+func draw_made(key: String, r: Rect2) -> void:
+	var rec: Dictionary = stations.recipe(key)
+	var id := str(rec.get("id", ""))
+	match str(rec.get("gives", "")):
+		"part":
+			var tex: Texture2D = stations.part_icon(id)
+			if tex != null:
+				var used := Rect2(tex.get_image().get_used_rect()) if tex.get_image() != null else Rect2(Vector2.ZERO, tex.get_size())
+				root.draw_texture_rect_region(tex, Rect2((r.position + (r.size - used.size) * 0.5).floor(), used.size), used)
+		"pack", "satchel":
+			var one := ItemArt.size(id)
+			if one != Vector2.ZERO:
+				ItemArt.draw(root, id, (r.position + (r.size - one) * 0.5).floor())
+		"tool":
+			if stations.tools != null:
+				stations.tools.draw_named(root, "belt_%s_%s" % [str(rec["make"]), id], r)
+		_:
+			ItemArt.draw_small(root, id, r)
+
+
+func _draw_screen() -> void:
+	if not is_open or stations == null:
+		return
+	var silk := Art.font("Silkscreen-Regular")
+	var pix := Art.font(Art.TEXT)
+	rects = []
+	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.72))
+	var r := BOX
+	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
+		root.draw_rect(r, PLATE)
+	var x := r.position.x + 16.0
+	var y := r.position.y
+	var w := r.size.x - 32.0
+	_words(silk, Vector2(x, y + 28.0), str(stations.NAMES.get(kind, kind)).to_upper(), 16, AMBER)
+	var title_w := silk.get_string_size(str(stations.NAMES.get(kind, kind)).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_words(silk, Vector2(x + title_w + 10.0, y + 28.0), str(stations.WHAT.get(kind, "")).to_upper(), 8, DIM)
+	if stations.players.size() > 1:
+		_words(silk, Vector2(x, y + 16.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	# The list.
+	var made := keys()
+	var all := rows()
+	row = clampi(row, 0, all.size() - 1)
+	var pitch := row_pitch(all.size())
+	for k in all.size():
+		var rr := Rect2(x, y + ROWS_AT + float(k) * pitch, LIST_W, pitch - 3.0)
+		var on := k == row
+		rects.append([rr, k])
+		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
+			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
+		var tx := rr.position.x + 7.0
+		if on:
+			var arrow := Art.texture("swing/ui/cursor.png")
+			if arrow != null:
+				root.draw_texture(arrow, Vector2(tx + (1.0 if fmod(t, 0.8) < 0.4 else 0.0), rr.position.y + (rr.size.y - 7.0) * 0.5 - 1.0))
+			tx += 12.0
+		var base := rr.position.y + floorf(rr.size.y * 0.5) + 4.0
+		_words(silk, Vector2(tx, base), str(all[k]).to_upper(), 8, AMBER if on else INK)
+		if k < made.size():
+			var key := str(made[k])
+			var mark := ""
+			var col := DIM
+			if stations.has_it(who, key):
+				mark = "have it"
+				col = FAINT
+			elif stations.why_not(who, key) == "":
+				mark = "ready"
+				col = AMBER
+			if mark != "":
+				_words(pix, Vector2(rr.position.x + 6.0, base), mark, Art.TEXT_SIZE, col, rr.size.x - 12.0, HORIZONTAL_ALIGNMENT_RIGHT)
+
+	# The one under the cursor, on the right.
+	var px := x + LIST_W + 14.0
+	var pw := r.end.x - 16.0 - px
+	var py := y + ROWS_AT
+	var foot := y + r.size.y - 18.0
+	if row < made.size():
+		var key := str(made[row])
+		var well := Rect2(px, py, 34.0, 34.0)
+		if not Art.draw_nine(root, "swing/ui/well.png", well, 3):
+			root.draw_rect(well, FAINT, false, 1.0)
+		draw_made(key, well)
+		_words(silk, Vector2(px + 42.0, py + 14.0), stations.name_of(key).to_upper(), 8, AMBER)
+		_words(pix, Vector2(px + 42.0, py + 28.0), sort_of(key), Art.TEXT_SIZE, DIM)
+		var ty := py + 50.0
+		var said := lines_of(pix, stations.text_of(key), Art.TEXT_SIZE, pw)
+		for n in mini(said.size(), 4):
+			_words(pix, Vector2(px, ty + 12.0 * float(n)), str(said[n]), Art.TEXT_SIZE, INK)
+		ty += 12.0 * float(mini(said.size(), 4)) + 14.0
+		_words(silk, Vector2(px, ty), "IT TAKES", 8, FAINT)
+		ty += 6.0
+		var needs: Dictionary = stations.needs_of(key)
+		var bag = stations.tools.bag_of(who) if stations.tools != null else null
+		for item in needs:
+			var have: int = bag.count(str(item)) if bag != null else 0
+			var want := int(needs[item])
+			var nr := Rect2(px, ty, 18.0, 18.0)
+			ItemArt.draw_small(root, str(item), nr)
+			_words(pix, Vector2(px + 22.0, ty + 13.0), Bag.name_of(str(item)), Art.TEXT_SIZE, INK)
+			_words(pix, Vector2(px, ty + 13.0), "%d / %d" % [have, want], Art.TEXT_SIZE, AMBER if have >= want else DIM, pw, HORIZONTAL_ALIGNMENT_RIGHT)
+			ty += 19.0
+		# Under it: news of the last press, or why it cannot be made, or how to make it.
+		var why: String = stations.why_not(who, key)
+		if t < note_until and note != "":
+			for n in mini(lines_of(pix, note, Art.TEXT_SIZE, pw).size(), 2):
+				_words(pix, Vector2(px, foot - 12.0 + 12.0 * float(n)), str(lines_of(pix, note, Art.TEXT_SIZE, pw)[n]), Art.TEXT_SIZE, AMBER)
+		elif why != "":
+			_words(pix, Vector2(px, foot), why, Art.TEXT_SIZE, DIM, pw)
+		else:
+			_words(pix, Vector2(px, foot), "Enter or A: make it", Art.TEXT_SIZE, AMBER)
+	else:
+		if t < note_until and note != "":
+			_words(pix, Vector2(px, foot), note, Art.TEXT_SIZE, AMBER, pw)
+		_words(pix, Vector2(px, py + 14.0), "Back to the land.", Art.TEXT_SIZE, DIM)
+
+	# The bottom band: what the buttons do.
+	for band in 3:
+		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
+	root.draw_string(pix, Vector2(10, SCREEN.y - 16), "W / S or stick: choose     Enter or A: make it     Backspace or B: leave", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)

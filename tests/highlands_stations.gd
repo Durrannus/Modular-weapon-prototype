@@ -1,0 +1,453 @@
+extends SceneTree
+## The three test crafting stations by the cave mouth (version 86): the smelter, the workbench and the anvil. Darren's
+## go, 29 November: "Let's add the animal drops and smelter etc". Prints PASS / FAIL lines.
+##
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_stations.gd
+##
+## Their pictures and what they make (the new armour, tools and parts), where they stand on several lands (in a work
+## yard by the cave mouth, on open ground, clear of the door, the chests, Pip's camp and everything else, the same
+## every time), that the kit's scenery hares are gone and the cows and crows are not; then in a game: walking up and
+## pressing E (or A) opens a station's screen, the keys and the pad move it and make, every recipe takes what it
+## needs and gives what it makes, refuses without enough or without room, the smelter glows, and what was made is in
+## the character's save.
+
+const PlayerInput := preload("res://scripts/player_input.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
+const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
+const Stations := preload("res://scripts/highlands/stations.gd")
+const StationScreen := preload("res://scripts/ui/station_screen.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
+const Armour := preload("res://scripts/highlands/armour.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Save := preload("res://scripts/save.gd")
+const Art := preload("res://scripts/art.gd")
+const TILE := 32.0
+const SEEDS := [424242, 1, 7, 123456, 987654, 31337]
+const ROOT := "user://test_station_saves"
+
+var fails := 0
+var checks := 0
+
+
+func _init() -> void:
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+		print("FAIL  " + what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _run() -> void:
+	await physics_frame
+	Painter.load_kit()
+	_art()
+	_rules_alone()
+	_where()
+	await _in_game()
+	await _screen()
+	await _saved()
+	print("%s  the crafting stations: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+# --- The art ---------------------------------------------------------------------------------
+
+func _art() -> void:
+	_check(Painter.sheets.get("stations") != null and Painter.sheets.get("stations_marks") != null, "the stations' sheet and their marks' sheet are loaded (art/highlands/stations.png, stations_marks.png)")
+	for kind in ["smelter", "smelter_lit", "workbench", "anvil"]:
+		var info: Dictionary = Painter.things.get(kind, {})
+		_check(not info.is_empty() and str(info.get("sheet", "")) == "stations", "%s: a kit thing on the stations' sheet" % kind)
+		if info.is_empty():
+			continue
+		_check(info.has("solid") and info.has("shadow") and info.has("mark") and Painter.things.has(kind + "~"), "%s: it stops you, throws a shadow, sits in its mark in the ground (rule 26), and has its shaded twin" % kind)
+		var img: Image = Painter.sheets["stations"]
+		var r: Array = info["rect"]
+		_check(int(r[0]) + int(r[2]) <= img.get_width() and int(r[1]) + int(r[3]) <= img.get_height() and not img.get_region(Rect2i(r[0], r[1], r[2], r[3])).is_invisible(), "%s: its picture is on the sheet" % kind)
+	for piece in Armour.MADE:
+		_check(Armour.has(piece) and ItemArt.icon(piece) != null and Armour.defence_of(piece) > 0 and Armour.slot_of(piece) in Armour.SLOTS, "%s: a piece of armour with its icon and its defence" % piece)
+	_check(not ("tin_helm" in Armour.ORDER), "the made armour is not in the chests' dice (Armour.ORDER is as it was)")
+	for make in ["tin", "copper"]:
+		for tool in ["pickaxe", "axe"]:
+			var book: Dictionary = Art.json("tools/tools_metal.json").get("sprites", {})
+			_check(book.has("hand_%s_%s" % [make, tool]) and book.has("belt_%s_%s" % [make, tool]) and book.has("glyph_%s_%s" % [make, tool]), "a %s %s has its pictures in the hand, on the belt and on the hotbar" % [make, tool])
+	_check(SwingBuild.STRINGS.has("gut_string") and Stations.part_icon("gut_string") != null and Art.json("swing/bow/bow.json").get("strings", {}).has("gut_string"), "the Gut String is a bow string, with its icon")
+	_check(SwingBuild.SHAFTS.has("heather_shaft") and Stations.part_icon("heather_shaft") != null and Art.json("swing/staff/staff.json").get("shafts", {}).has("heather_shaft"), "the Heather-Wrapped Shaft is a staff shaft, with its icon")
+	_check(Art.texture("swing/staff/shafts/heather_shaft_hand.png") != null and Art.texture("swing/staff/shafts/heather_shaft_forge.png") != null, "and its pictures in the hand and at the forge")
+
+
+## What each station makes: every recipe has what it needs, a name and a picture.
+func _rules_alone() -> void:
+	var n := 0
+	for kind in Stations.KINDS:
+		for r in Stations.RECIPES[kind]:
+			n += 1
+			var key := str(r["key"])
+			var needs: Dictionary = Stations.needs_of(key)
+			_check(not needs.is_empty(), "%s takes something" % key)
+			for item in needs:
+				_check(Bag.NAMES.has(str(item)) and int(needs[item]) > 0, "%s takes %s, a thing you carry" % [key, str(item)])
+			match str(r["gives"]):
+				"part":
+					_check(Stations.part_place(str(r["id"])).size() == 2 and Stations.part_icon(str(r["id"])) != null, "%s is a weapon part with its icon" % key)
+				"item":
+					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
+				"tool":
+					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
+	_check(n == 21, "the three stations make 21 things between them (%d)" % n)
+	_check(float(Tools.POWER["copper"]) > float(Tools.POWER["tin"]) and float(Tools.POWER["bronze"]) > float(Tools.POWER["copper"]), "a copper tool is better than a tin one, and bronze better still")
+
+
+# --- Where they stand ------------------------------------------------------------------------
+
+## The land as the Highlands makes it, up to the stations.
+func _made(seed_value: int) -> Dictionary:
+	var map: LandMap = WorldGen.make(seed_value)
+	var groups := FoePlan.make(map)
+	var chests := LootPlan.make(map, groups)
+	var folk := FolkPlan.make(map, groups, chests)
+	var crown := CrownPlan.make(map)
+	CrownPlan.stamp(map, crown)
+	if crown.get("ok", false):
+		chests.append_array(crown["chests"])
+	var tiles: Array = []
+	for c in chests:
+		if c.get("tile") is Vector2i:
+			tiles.append(c["tile"])
+	Snow.stamp(map, tiles)
+	var cows := 0
+	var crows := 0
+	var hares := 0
+	for t in map.things:
+		cows += 1 if str(t["n"]) == "cow" else 0
+		crows += 1 if str(t["n"]) == "crow" else 0
+		hares += 1 if str(t["n"]) == "hare" else 0
+	Highlands.strip_scenery_hares(map)
+	var keep: Array = tiles.duplicate()
+	keep.append(folk["pip"]["tile"])
+	return {"map": map, "chests": tiles, "pip": folk["pip"]["tile"], "cows": cows, "crows": crows, "hares": hares, "spots": Stations.stamp(map, keep)}
+
+
+func _where() -> void:
+	var hares_were := 0
+	for seed_value in SEEDS:
+		var got := _made(seed_value)
+		var map: LandMap = got["map"]
+		var spots: Array = got["spots"]
+		hares_were += int(got["hares"])
+		var left := {"hare": 0, "cow": 0, "crow": 0}
+		for t in map.things:
+			if left.has(str(t["n"])):
+				left[str(t["n"])] += 1
+		var hidden := 0
+		for v in map.veils:
+			for t in (v["things"] as Array) + (v["animals"] as Array):
+				hidden += 1 if str(t.get("n", t.get("kind", ""))) == "hare" else 0
+		var in_list := 0
+		for a in map.animals:
+			in_list += 1 if str(a["kind"]) == "hare" else 0
+		_check(left["hare"] == 0 and hidden == 0 and in_list == 0, "%d: no scenery hare is left on the land, in its hidden rooms or in its list of animals" % seed_value)
+		_check(left["cow"] == int(got["cows"]) and left["crow"] == int(got["crows"]), "%d: the cows and crows are all still there (%d cows, %d crows)" % [seed_value, left["cow"], left["crow"]])
+		_check(spots.size() == 3, "%d: all three stations stand on the land (%d)" % [seed_value, spots.size()])
+		var tiles: Array = []
+		for s in spots:
+			var t: Vector2i = s["tile"]
+			var kind := str(s["kind"])
+			tiles.append(t)
+			_check(map.things.has(s["thing"]) and str(s["thing"]["n"]) == kind, "%d: the %s is a thing of the land" % [seed_value, kind])
+			_check(Vector2(t - map.mouth).length() <= 10.0, "%d: the %s is in the yard by the cave mouth (%s tiles off)" % [seed_value, kind, str(t - map.mouth)])
+			_check(map.walkable(t.x, t.y) and map.walkable(t.x, t.y - 1) and map.walkable(t.x, t.y + 1), "%d: the %s stands on open ground with room to stand by it" % [seed_value, kind])
+			_check(not (absi(t.x - map.mouth.x) <= 2 and t.y - map.mouth.y <= 5), "%d: the %s is not in front of the cave's door" % [seed_value, kind])
+			for c in got["chests"]:
+				_check(Vector2(t - (c as Vector2i)).length() >= Stations.KEEP, "%d: the %s is clear of the chest at %s" % [seed_value, kind, str(c)])
+			_check(Vector2(t - (got["pip"] as Vector2i)).length() >= Stations.KEEP, "%d: the %s is clear of Pip's camp" % [seed_value, kind])
+			_check(_reach(map, Vector2i(floori(map.spawn.x), floori(map.spawn.y)), t + Vector2i(0, 1)), "%d: the %s can be walked to from where the squad comes out" % [seed_value, kind])
+			var foot: Vector2 = s["foot"]
+			var crowd := 0
+			for o in map.things:
+				if o == s["thing"] or str(o["n"]) in Stations.KINDS:
+					continue
+				if foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < Stations.CLEAR:
+					crowd += 1
+			_check(crowd == 0, "%d: nothing else stands right by the %s (%d)" % [seed_value, kind, crowd])
+		for a in tiles.size():
+			for b in range(a + 1, tiles.size()):
+				_check(Vector2(tiles[a] - tiles[b]).length() >= float(Stations.APART), "%d: two stations are apart" % seed_value)
+		var again := _made(seed_value)
+		var same := (again["spots"] as Array).size() == spots.size()
+		for k in mini(spots.size(), (again["spots"] as Array).size()):
+			same = same and again["spots"][k]["tile"] == spots[k]["tile"]
+		_check(same, "%d: they stand in the same places every time the land is opened" % seed_value)
+	_check(hares_were > 0, "(there were scenery hares on these lands to take off: %d)" % hares_were)
+
+
+## Can `to` be walked to from `from`, round the rock, near the cave mouth?
+func _reach(map: LandMap, from: Vector2i, to: Vector2i) -> bool:
+	var seen := {from: true}
+	var todo: Array = [from]
+	while not todo.is_empty():
+		var t: Vector2i = todo.pop_front()
+		if t == to:
+			return true
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = t + d
+			if seen.has(n) or absi(n.x - from.x) > 30 or absi(n.y - from.y) > 30 or not map.walkable(n.x, n.y):
+				continue
+			seen[n] = true
+			todo.append(n)
+	return false
+
+
+# --- In a game -------------------------------------------------------------------------------
+
+func _game(seed_value: int, characters: Array = [], world := {}):
+	var g = Highlands.new()
+	g.inputs = [PlayerInput.make("script")]
+	g.characters = characters
+	g.world_save = world
+	g.world_seed = seed_value
+	g.with_foes = false
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	return g
+
+
+func _leave(g) -> void:
+	if g.stations != null and g.stations.screen.is_open:
+		g.stations.screen.close()
+	paused = false
+	g.queue_free()
+	await _frames(3)
+
+
+func _press(p, field: String) -> void:
+	await physics_frame
+	p.input.set(field, true)
+	await physics_frame
+	p.input.set(field, false)
+	await physics_frame
+
+
+func _put(g, at: Vector2) -> void:
+	g.player.global_position = at
+	g.player.reset_physics_interpolation()
+	g.rig.snap()
+
+
+## Where a player stands to use a station: just in front of it.
+func _front(s: Dictionary) -> Vector2:
+	return (s["foot"] as Vector2) * Art.PIXEL + Vector2(0, 22)
+
+
+func _give(bag, what: Dictionary) -> void:
+	for item in what:
+		bag.add(str(item), int(what[item]))
+
+
+func _in_game() -> void:
+	var g = _game(424242)
+	await _frames(4)
+	var st = g.stations
+	_check(st != null and st.spots.size() == 3, "the Highlands has its three stations")
+	if st == null or st.spots.size() < 3:
+		await _leave(g)
+		return
+	var prompts := 0
+	for it in g.interactables:
+		if str(it.get("text", "")).begins_with("Use the "):
+			prompts += 1
+	_check(prompts == 3, "each can be used where you stand beside it (%d)" % prompts)
+	g.owned[0] = []                         # (a character from the cave: it has found no parts yet)
+	var bag = g.tools.bag_of(0)
+	# The smelter.
+	var smelter: Dictionary = st.spot_of("smelter")
+	_put(g, _front(smelter))
+	await _frames(30)
+	_check(g.land.sprite_of(smelter["thing"]) != null, "the smelter is stood on the land")
+	await _press(g.player, "interact_pressed")
+	_check(st.screen.is_open and st.screen.kind == "smelter" and g.get_tree().paused, "pressing E beside the smelter opens its screen, and the game stands still")
+	_check(g._covered(), "and no prompt shows under it")
+	_check(st.why_not(0, "tin_bar").begins_with("You need 2 tin ore"), "with no ore, a bar cannot be made: \"%s\"" % st.why_not(0, "tin_bar"))
+	bag.add("tin_ore", 5)
+	bag.add("copper_ore", 2)
+	_check(st.make(0, "tin_bar") == "" and st.make(0, "tin_bar") == "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "two tin bars from four tin ore")
+	_check(st.make(0, "tin_bar") != "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "and not a third from one")
+	_check(st.make(0, "copper_bar") == "" and bag.count("copper_bar") == 1 and bag.count("copper_ore") == 0, "a copper bar from two copper ore")
+	st.screen.close()
+	await _frames(2)
+	_check(not g.get_tree().paused, "leaving lets the game go on")
+	_check(st.working(), "the smelter glows after a bar")
+	var sprite: Sprite2D = g.land.sprite_of(smelter["thing"])
+	_check(sprite != null and str(sprite.get_meta("shown", "")) == "smelter_lit", "its picture is the lit one")
+	await _frames(int(Stations.LIT * 60.0) + 20)
+	_check(not st.working() and sprite != null and str(sprite.get_meta("shown", "")) == "smelter", "and goes out after %s seconds" % str(Stations.LIT))
+	# The anvil: armour, again and again; tools, only when better.
+	bag.add("tin_bar", 20)
+	bag.add("copper_bar", 20)
+	bag.add("wood", 10)
+	var tin0: int = bag.count("tin_bar")
+	_check(st.make(0, "tin_helm") == "" and st.make(0, "tin_helm") == "" and bag.count("tin_helm") == 2 and bag.count("tin_bar") == tin0 - 6, "two tin helms (3 bars each); armour can be made again")
+	_check(st.make(0, "copper_mail") == "" and bag.count("copper_mail") == 1, "copper mail")
+	_check(g.gear.put_on(0, "copper_mail") and g.gear.defence(0) == Armour.defence_of("copper_mail"), "it can be worn, and guards as much as it says (%d)" % g.gear.defence(0))
+	_check(g.tools.make_of(0, "pickaxe") == "basic", "(the pickaxe is the basic one)")
+	_check(st.make(0, "copper_pickaxe") == "" and g.tools.make_of(0, "pickaxe") == "copper" and g.tools.tool_name(0, "pickaxe") == "Copper pickaxe", "the anvil makes a copper pickaxe: it takes the basic one's place")
+	var bars: int = bag.count("tin_bar")
+	_check(st.why_not(0, "tin_pickaxe") == "You have a better one already." and st.make(0, "tin_pickaxe") != "" and bag.count("tin_bar") == bars, "a tin pickaxe is worse than a copper one: it is not made, and nothing is taken")
+	_check(st.make(0, "tin_axe") == "" and g.tools.make_of(0, "axe") == "tin" and st.make(0, "copper_axe") == "" and g.tools.make_of(0, "axe") == "copper", "a tin axe, then a copper one over it")
+	_check(st.has_it(0, "tin_axe") and st.has_it(0, "copper_axe"), "and then neither axe can be made")
+	# The workbench: parts once; the pack and the satchel once.
+	_give(bag, {"hide_small": 20, "hide_large": 6, "gut": 10, "goat_horn": 4, "feather": 6, "heather": 6, "wood": 10})
+	for key in ["wrapped_grip", "wrapped_bow_grip", "horn_bow_grip", "gut_string", "bound_haft", "heather_shaft", "tin_arrows"]:
+		var id := str(Stations.recipe(key)["id"])
+		var before: int = bag.count("hide_small")
+		_check(st.why_not(0, key) == "" and st.make(0, key) == "" and id in g.owned[0], "the workbench makes the %s: it is yours at the forge" % st.name_of(key))
+		_check(st.why_not(0, key) == "You have it already." and st.make(0, key) != "", "(once)")
+	_check(bag.count("goat_horn") == 2 and bag.count("gut") == 8 and bag.count("heather") == 3 and bag.count("feather") == 4, "and each took what it needs")
+	_check(int(bag.pack) == 0 and bag.cap() == Bag.SLOTS, "(no backpack yet: %d slots)" % bag.cap())
+	_check(st.make(0, "hide_pack") == "" and int(bag.pack) == 1 and bag.cap() == Bag.SLOTS + Bag.COLS, "the Hide Pack: your inventory grows to %d slots" % bag.cap())
+	_check(st.why_not(0, "hide_pack") == "You have it already.", "(once)")
+	_check(st.make(0, "hide_satchel") == "" and int(g.gear.kits[0].satchel) == 1 and g.gear.size_of(0) == Vector2i(3, 4), "the Hide Satchel: the Accessory Satchel is 3 by 4")
+	# A test character (every part is theirs already).
+	g.owned[0] = null
+	_check(st.has_it(0, "gut_string") and st.why_not(0, "gut_string") == "This character can use every part already.", "a test character can use every part already, and is told so")
+	g.owned[0] = []
+	# No room.
+	while bag.room("stone") > 0:
+		bag.add("stone", 99)
+	var helms: int = bag.count("tin_helm")
+	_check(bag.room("tin_helm") == 0 and st.why_not(0, "tin_helm") == "There is no room in your inventory." and st.make(0, "tin_helm") != "" and bag.count("tin_helm") == helms, "with no room in the inventory, armour is not made: \"%s\"" % st.why_not(0, "tin_helm"))
+	await _leave(g)
+
+
+## The screen itself: the keys and the pad move it, make, and leave.
+func _screen() -> void:
+	var g = _game(424242)
+	await _frames(4)
+	var st = g.stations
+	var sc = st.screen
+	g.owned[0] = []
+	var bag = g.tools.bag_of(0)
+	bag.add("tin_ore", 4)
+	var anvil: Dictionary = st.spot_of("anvil")
+	_put(g, _front(anvil))
+	await _frames(6)
+	g.player.input.using_pad = true
+	await _press(g.player, "dash_pressed")
+	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
+	_check(sc.rows().size() == 11 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: ten things and the way out (%d)" % sc.rows().size())
+	_check(StationScreen.row_pitch(11) * 11.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "and they fit on its plate")
+	await _frames(12)
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_UP
+	pad.pressed = true
+	sc._input(pad)
+	_check(sc.row == 10, "the d-pad moves the cursor (up from the top is the way out)")
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	sc._input(pad)
+	_check(not sc.is_open, "A on the way out leaves")
+	await _frames(4)
+	# The smelter, by the keyboard.
+	g.player.input.using_pad = false
+	var smelter: Dictionary = st.spot_of("smelter")
+	_put(g, _front(smelter))
+	await _frames(6)
+	await _press(g.player, "interact_pressed")
+	_check(sc.is_open and sc.kind == "smelter", "E opens the smelter beside you")
+	await _frames(12)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	sc._input(key)
+	_check(bag.count("tin_bar") == 1 and bag.count("tin_ore") == 2 and sc.note.begins_with("Made a tin bar"), "Enter makes the one under the cursor: \"%s\"" % sc.note)
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_S
+	key.pressed = true
+	sc._input(key)
+	_check(sc.row == 1, "S moves down")
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	sc._input(key)
+	_check(bag.count("copper_bar") == 0 and sc.note.begins_with("You need 2 copper ore"), "without the ore it says so: \"%s\"" % sc.note)
+	# With two players, the other one's controls do nothing there.
+	var other := InputEventJoypadButton.new()
+	other.device = 3
+	_check(sc._mine(other), "(one player has every device)")
+	await _frames(2)
+	sc.root.queue_redraw()
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_BACKSPACE
+	key.pressed = true
+	sc._input(key)
+	_check(not sc.is_open and not g.get_tree().paused, "Backspace leaves")
+	await _leave(g)
+
+
+# --- Saved -----------------------------------------------------------------------------------
+
+func _fresh_folder(path: String) -> void:
+	for sub in ["characters", "worlds", "deleted"]:
+		var dir := DirAccess.open("%s/%s" % [path, sub])
+		if dir != null:
+			for f in dir.get_files():
+				dir.remove(f)
+	Save.root = path
+
+
+func _saved() -> void:
+	var old_root := Save.root
+	_fresh_folder(ROOT)
+	var who := Save.fresh(Save.CHARACTERS)
+	var where := Save.fresh(Save.WORLDS)
+	where["seed"] = 424242
+	var g = _game(0, [who], where)
+	await _frames(5)
+	var st = g.stations
+	g.owned[0] = []                         # (as if from the cave: no parts found yet)
+	var bag = g.tools.bag_of(0)
+	_give(bag, {"hide_small": 8, "gut": 6, "hide_large": 3, "copper_bar": 7, "wood": 4})
+	var anvil: Dictionary = st.spot_of("anvil")
+	_put(g, _front(anvil))
+	await _frames(6)
+	await _press(g.player, "interact_pressed")
+	_check(st.screen.is_open, "(the anvil's screen)")
+	st.make(0, "copper_pickaxe")
+	st.make(0, "copper_mail")
+	var written: int = g.saves_written
+	st.screen.close()
+	await _frames(3)
+	_check(g.saves_written > written, "leaving a station saves what was made")
+	_check(st.make(0, "gut_string") == "" and st.make(0, "hide_pack") == "" and st.make(0, "hide_satchel") == "", "(the Gut String, the Hide Pack and the Hide Satchel)")
+	g.save_now()
+	var me := Save.read(Save.CHARACTERS, str(who["id"]))
+	_check(int(me.get("pack", -1)) == 1 and int(me.get("satchel", -1)) == 1 and (me.get("belt") as Dictionary).get("pickaxe") == "copper", "the Hide Pack, the Hide Satchel and the copper pickaxe are in the character's save")
+	await _leave(g)
+	g = _game(0, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
+	await _frames(5)
+	bag = g.tools.bag_of(0)
+	_check(g.tools.make_of(0, "pickaxe") == "copper", "played again: the copper pickaxe is on the belt")
+	_check(bag.count("copper_mail") == 1, "the copper mail is in the inventory")
+	_check(g.owned[0] is Array and "gut_string" in g.owned[0], "the Gut String is still theirs at the forge")
+	_check(int(bag.pack) == 1 and int(g.gear.kits[0].satchel) == 1, "the Hide Pack and the Hide Satchel are still worn")
+	_check(g.stations.spots.size() == 3, "and the stations stand where they did")
+	await _leave(g)
+	Save.root = old_root

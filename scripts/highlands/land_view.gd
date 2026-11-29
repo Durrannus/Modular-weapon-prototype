@@ -35,6 +35,7 @@ var _atlas := {}
 var _things_tex: Texture2D
 var _snow_tex: Texture2D                # the snow kit's things (version 62): what stands in the snow round the Hound Den
 var _tools_tex: Texture2D
+var _stations_tex: Texture2D            # the crafting stations (version 86: art/highlands/stations.png)
 var _mutex := Mutex.new()
 var _painted: Array = []                # [[key, Image]], filled by the painting threads
 var _asked := {}                        # key -> task id
@@ -55,6 +56,8 @@ func _ready() -> void:
 	if Painter.snow_ready:
 		_snow_tex = ImageTexture.create_from_image(Painter.sheets["snow/things"])
 	_tools_tex = Art.texture("tools/tools.png")     # the stump a felled pine leaves is on the tool art's sheet
+	if Painter.sheets.has("stations"):
+		_stations_tex = ImageTexture.create_from_image(Painter.sheets["stations"])
 	_no_glow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RG8))
 
 
@@ -74,7 +77,8 @@ func thing_texture(name: String, frame := 0, snow := false) -> AtlasTexture:
 		var r: Array = info["rect"]
 		var w := int(info.get("frame_w", r[2]))
 		var t := AtlasTexture.new()
-		t.atlas = _snow_tex if snow else (_tools_tex if str(info.get("sheet", "")) == "tools" else _things_tex)
+		var sheet := str(info.get("sheet", ""))
+		t.atlas = _snow_tex if snow else (_tools_tex if sheet == "tools" else (_stations_tex if sheet == "stations" else _things_tex))
 		t.region = Rect2(int(r[0]) + frame * w, r[1], w, r[3])
 		_atlas[key] = t
 	return _atlas[key]
@@ -170,7 +174,7 @@ func _stand_things(c: Dictionary) -> void:
 	var at: Vector2i = c["at"]
 	for t in map.things_in(at.x, at.y):
 		var name := str(t["n"])
-		var snow := Painter.snowy_thing(map, t)
+		var snow := Painter.snowy_thing(map, t) and Painter.snow_things.has(name)      # (the stations have no snowy picture)
 		var info: Dictionary = Painter.snow_things.get(name, {}) if snow else Painter.things.get(name, {})
 		if info.is_empty() or not info.has("rect"):
 			continue              # (a small plant drawn into the ground has no picture of its own: land_grow.gd)

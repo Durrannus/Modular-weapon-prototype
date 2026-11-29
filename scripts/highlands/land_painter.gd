@@ -112,6 +112,22 @@ static func load_kit() -> void:
 	if marks_art != null:
 		sheets["marks"] = _rgba(marks_art)
 	LandGrow.setup(kit)
+	# The three test crafting stations by the cave mouth (version 86: the Art builder's crafting-stations-v1), kit things
+	# on a sheet of their own beside the kit's: their pictures and shadows on "stations", their marks on
+	# "stations_marks" (in marks.png's numbers). The view stands them from it, the shadows and the marks come from it.
+	var station_art: Image = Art.image(KIT + "stations.png")
+	var station_marks: Image = Art.image(KIT + "stations_marks.png")
+	if station_art != null and station_marks != null:
+		sheets["stations"] = _rgba(station_art)
+		sheets["stations_marks"] = _rgba(station_marks)
+		LandGrow.extra_marks["stations_marks"] = sheets["stations_marks"]
+		var book: Dictionary = Art.json("highlands/stations.json").get("things", {})
+		for name in book:
+			var info: Dictionary = (book[name] as Dictionary).duplicate(true)
+			info["sheet"] = "stations"
+			info["shadow_sheet"] = "stations"
+			info["marks_sheet"] = "stations_marks"
+			things[name] = info
 	# What a gathered heather bush or flower leaves in the ground (version 84: the Art builder's gatherables-v1, drawn
 	# into the ground like the plants; one sheet for the moor and the snow, whose heather is the same picture).
 	var cut_art: Image = Art.image(KIT + "gathered.png")
@@ -491,7 +507,7 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 					continue
 				var s: Array = info["shadow"]
 				var sat: Array = info["shadow_at"]
-				mask.blend_rect(sheets["snow/things" if sn else "things"], Rect2i(s[0], s[1], s[2], s[3]), Vector2i(int(t["x"]) + int(sat[0]) - ox, int(t["y"]) + int(sat[1]) - oy))
+				mask.blend_rect(sheets["snow/things" if sn else str(info.get("shadow_sheet", "things"))], Rect2i(s[0], s[1], s[2], s[3]), Vector2i(int(t["x"]) + int(sat[0]) - ox, int(t["y"]) + int(sat[1]) - oy))
 	var rock_shadow: Image = sheets[pre + "rock_shadow"]
 	var rocks: Array = []       # [local index, piece number, dug]
 	for lj in range(1, KW - 1):

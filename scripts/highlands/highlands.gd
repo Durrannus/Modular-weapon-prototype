@@ -66,6 +66,7 @@ const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Stations := preload("res://scripts/highlands/stations.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -98,6 +99,8 @@ var folk                        # Pip, his cage, the quests and the waystone (fo
 var charts                      # the small map in the corner and the whole map on M (charts.gd); null online
 var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
+var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
+var station_spots: Array = []   # where they stand on this land (Stations.stamp)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -169,6 +172,16 @@ func _ready() -> void:
 		if c.get("tile") is Vector2i:
 			chest_tiles.append(c["tile"])
 	Snow.stamp(map, chest_tiles)
+	# The kit's scenery hares are taken off the land (version 86, the Overseer: beside the wildlife you can hunt, a hare
+	# that only hops where it sits reads as a bug). The cows and the crows stay.
+	strip_scenery_hares(map)
+	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
+	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
+	if not Net.online():
+		var keep: Array = chest_tiles.duplicate()
+		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
+			keep.append(folk_plan["pip"]["tile"])
+		station_spots = Stations.stamp(map, keep)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -293,6 +306,18 @@ func _ready() -> void:
 		crown.setup(crown_plan)
 		if not world_save.is_empty() and not new_world:
 			crown.set_world_data(world_save)
+	# The smelter, the workbench and the anvil (version 86).
+	if not Net.online():
+		stations = Stations.new()
+		stations.name = "Stations"
+		stations.game = self
+		stations.map = map
+		stations.land = land
+		stations.tools = tools
+		stations.gear = gear
+		stations.players = players
+		add_child(stations)
+		stations.screen.closed.connect(_station_closed)
 	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
 	night = Night.new()
 	night.game = self
@@ -342,6 +367,8 @@ func _ready() -> void:
 		Foe.fires = [folk.fire_feet()]     # the slingers there sit round it while they have seen nobody (version 79)
 	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Go down to the forge",
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
+	if stations != null:
+		stations.setup(station_spots)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -763,13 +790,32 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open)
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open)
 
 
 ## Somebody has closed their inventory: what was moved is saved.
 func _packs_closed(_i: int) -> void:
 	_swallow_presses()
 	save_now()
+
+
+## Somebody has left a crafting station: what was made is saved (version 86).
+func _station_closed(_i: int) -> void:
+	_swallow_presses()
+	save_now()
+
+
+## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the
+## land is otherwise the same: the cows and the crows stay where they were.
+static func strip_scenery_hares(m: LandMap) -> void:
+	var hare := func(t): return str(t.get("n", t.get("kind", ""))) == "hare"
+	m.things = m.things.filter(func(t): return not hare.call(t))
+	m.animals = m.animals.filter(func(t): return not hare.call(t))
+	for v in m.veils:
+		for list in ["things", "animals"]:
+			if (v as Dictionary).get(list) is Array:
+				v[list] = (v[list] as Array).filter(func(t): return not hare.call(t))
+	m.index()
 
 
 ## Numbers were changed in the lab: what the accessories do and how big everything is follow at once.

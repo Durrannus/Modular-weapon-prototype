@@ -510,7 +510,8 @@ const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "
 const ALL_HEADS := ["wooden_maul", "tin_maul", "iron_maul", "iron_warhammer"]
 const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft"]
 const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "iron_apprentice", "iron_storm"]
-const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "carved_shaft", "twisted_shaft"]
+const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft"]
+const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]     # (version 86: the workbench's gut string)
 
 ## The rows of the first tab for each weapon, top to bottom:
 ## [heading, card kind, the ids the arena offers, every id (the cave shows the owned ones)].
@@ -519,7 +520,7 @@ const PART_ROWS := {
 	"sword": [["Blade", "blades", SwingBuild.BLADE_ORDER, ALL_BLADES], ["Grip", "grips", SwingBuild.GRIP_ORDER, ALL_GRIPS],
 		["Pommel", "pommels", SwingBuild.POMMEL_ORDER, SwingBuild.POMMEL_ORDER]],
 	"bow": [["Limbs", "limbs", SwingBuild.LIMB_ORDER, ALL_LIMBS], ["Grip", "bow_grips", SwingBuild.BOW_GRIP_ORDER, ALL_BOW_GRIPS],
-		["String", "strings", SwingBuild.STRING_ORDER, SwingBuild.STRING_ORDER], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, SwingBuild.ARROW_ORDER]],
+		["String", "strings", SwingBuild.STRING_ORDER, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, SwingBuild.ARROW_ORDER]],
 	"hammer": [["Head", "heads", SwingBuild.HEAD_ORDER, ALL_HEADS], ["Haft", "hafts", SwingBuild.HAFT_ORDER, ALL_HAFTS],
 		["Counterweight", "weights", SwingBuild.WEIGHT_ORDER, SwingBuild.WEIGHT_ORDER]],
 	"staff": [["Head", "staff_heads", SwingBuild.STAFF_HEAD_ORDER, ALL_STAFF_HEADS], ["Shaft", "shafts", SwingBuild.SHAFT_ORDER, ALL_SHAFTS],

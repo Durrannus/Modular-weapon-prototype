@@ -44,6 +44,17 @@
      22
     ]
    }
+  },
+  "gut_string": {
+   "name": "Gut String",
+   "text": "+5% draw speed.",
+   "colour": "#cc8a62",
+   "icon": {
+    "size": [
+     26,
+     22
+    ]
+   }
   }
  },
  "limbs": {

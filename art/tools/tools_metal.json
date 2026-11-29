@@ -1,0 +1,201 @@
+{
+ "note": "Tin and copper pickaxes and axes, in tools.json's form: merge these sprites into tools.png/tools.json (or load beside). The glyphs are the stone tools' (the HUD glyph shows the kind of tool; the metal shows in hand and on the belt).",
+ "sprites": {
+  "hand_tin_pickaxe": {
+   "size": [
+    15,
+    20
+   ],
+   "pivot": [
+    7.5,
+    15.0
+   ],
+   "strike": [
+    [
+     0.5,
+     4.0
+    ],
+    [
+     14.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    1,
+    1,
+    15,
+    20
+   ]
+  },
+  "hand_tin_axe": {
+   "size": [
+    11,
+    18
+   ],
+   "pivot": [
+    5.5,
+    13.0
+   ],
+   "strike": [
+    [
+     10.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    17,
+    1,
+    11,
+    18
+   ]
+  },
+  "belt_tin_pickaxe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    29,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_tin_pickaxe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    46,
+    1,
+    12,
+    12
+   ]
+  },
+  "belt_tin_axe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    59,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_tin_axe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    76,
+    1,
+    12,
+    12
+   ]
+  },
+  "hand_copper_pickaxe": {
+   "size": [
+    15,
+    20
+   ],
+   "pivot": [
+    7.5,
+    15.0
+   ],
+   "strike": [
+    [
+     0.5,
+     4.0
+    ],
+    [
+     14.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    89,
+    1,
+    15,
+    20
+   ]
+  },
+  "hand_copper_axe": {
+   "size": [
+    11,
+    18
+   ],
+   "pivot": [
+    5.5,
+    13.0
+   ],
+   "strike": [
+    [
+     10.5,
+     4.0
+    ]
+   ],
+   "outline": false,
+   "box": [
+    105,
+    1,
+    11,
+    18
+   ]
+  },
+  "belt_copper_pickaxe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    117,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_copper_pickaxe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    134,
+    1,
+    12,
+    12
+   ]
+  },
+  "belt_copper_axe": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    147,
+    1,
+    16,
+    16
+   ]
+  },
+  "glyph_copper_axe": {
+   "size": [
+    12,
+    12
+   ],
+   "box": [
+    164,
+    1,
+    12,
+    12
+   ]
+  }
+ }
+}

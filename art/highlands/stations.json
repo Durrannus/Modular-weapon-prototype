@@ -1,0 +1,197 @@
+{
+ "note": "Kit things for the three test crafting stations. 'rect', 'shadow' are in stations.png; 'mark' is in stations_marks.png (marks.png's numbers, the kit's 'mats' order). Merge into kit.json 'things' (and the pngs into things.png / marks.png, moving the rects), or load beside them. smelter_lit is the working smelter: same foot, solid, shadow and mark as smelter. See README.md.",
+ "things": {
+  "smelter": {
+   "foot": [
+    13,
+    30
+   ],
+   "solid": [
+    16,
+    5
+   ],
+   "shadow_at": [
+    -13,
+    -3
+   ],
+   "mark_at": [
+    -12,
+    -2
+   ],
+   "rect": [
+    0,
+    0,
+    26,
+    32
+   ],
+   "shadow": [
+    0,
+    58,
+    34,
+    11
+   ],
+   "mark": [
+    0,
+    0,
+    24,
+    7
+   ]
+  },
+  "smelter~": {
+   "foot": [
+    13,
+    30
+   ],
+   "rect": [
+    27,
+    0,
+    26,
+    32
+   ]
+  },
+  "smelter_lit": {
+   "foot": [
+    13,
+    30
+   ],
+   "solid": [
+    16,
+    5
+   ],
+   "shadow_at": [
+    -13,
+    -3
+   ],
+   "mark_at": [
+    -12,
+    -2
+   ],
+   "rect": [
+    54,
+    0,
+    26,
+    32
+   ],
+   "shadow": [
+    35,
+    58,
+    34,
+    11
+   ],
+   "mark": [
+    25,
+    0,
+    24,
+    7
+   ]
+  },
+  "smelter_lit~": {
+   "foot": [
+    13,
+    30
+   ],
+   "rect": [
+    81,
+    0,
+    26,
+    32
+   ]
+  },
+  "anvil": {
+   "foot": [
+    12,
+    22
+   ],
+   "solid": [
+    14,
+    5
+   ],
+   "shadow_at": [
+    -12,
+    -3
+   ],
+   "mark_at": [
+    -11,
+    -2
+   ],
+   "rect": [
+    0,
+    33,
+    26,
+    24
+   ],
+   "shadow": [
+    0,
+    70,
+    34,
+    10
+   ],
+   "mark": [
+    35,
+    8,
+    22,
+    7
+   ]
+  },
+  "anvil~": {
+   "foot": [
+    12,
+    22
+   ],
+   "rect": [
+    27,
+    33,
+    26,
+    24
+   ]
+  },
+  "workbench": {
+   "foot": [
+    15,
+    20
+   ],
+   "solid": [
+    26,
+    5
+   ],
+   "shadow_at": [
+    -15,
+    -3
+   ],
+   "mark_at": [
+    -17,
+    -2
+   ],
+   "rect": [
+    54,
+    33,
+    32,
+    22
+   ],
+   "shadow": [
+    70,
+    58,
+    42,
+    10
+   ],
+   "mark": [
+    0,
+    8,
+    34,
+    7
+   ]
+  },
+  "workbench~": {
+   "foot": [
+    15,
+    20
+   ],
+   "rect": [
+    87,
+    33,
+    32,
+    22
+   ]
+  }
+ }
+}
