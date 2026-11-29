@@ -92,7 +92,11 @@ const HORN := {"scrap_brute": "horn_body", "hound": "horn_bell", "slinger": "hor
 const KEPT := ["horn_body", "horn_bell", "horn_mouthpiece"]
 const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhorn's bell", "horn_mouthpiece": "the Warhorn's mouthpiece"}
 
-static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5}
+static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5,
+	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
+## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
+## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
+static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1}, "goat": {"hide_large": 1, "goat_horn": 1}, "ptarmigan": {"feather": 2}}
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 15
 static var ELITE_COINS_MAX := 30
@@ -592,6 +596,9 @@ func foe_died(e) -> void:
 		give(i, "memory", memory, at, 0.15)
 		give(i, "coins", _lucky(i, coins), at, 0.1)
 		give(i, kind, ore, at, 0.1)
+		var drops: Dictionary = DROPS.get(str(e.kind), {})
+		for item in drops:
+			give(i, str(item), int(drops[item]), at, 0.12)
 		if piece != "" and not (purses[i] as Purse).kept.has(piece):
 			give(i, piece, 1, at, 0.3)
 			var have := (purses[i] as Purse).kept.size()

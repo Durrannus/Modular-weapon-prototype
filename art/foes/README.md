@@ -155,3 +155,10 @@ cuts their strips from it. Copied in unchanged.
 made by its `code/hl_hounds.py`), in the `enemies.json` form. Its "hound" is the wild hound already in `enemies.png`
 (unchanged; the game still draws wild hounds from there). Its "scrap_hound" is the goblins' war dog: `scripts/foes/scrap_hound.gd`
 cuts its strips from this sheet. Copied in unchanged.
+
+## The wildlife (version 85)
+
+`wildlife.png` and `wildlife.json` are the Art builder's "Highlands wildlife v2" (29 Nov 2026, `highlands-wildlife-v2/`,
+redrawn in the land's look from the 23 November drafts with the same names, frames and feet): the rock hare, the
+ptarmigan and the mountain goat, in the same form as the moor sheet. `scripts/foes/wild.gd` cuts their strips from it.
+Copied in unchanged.

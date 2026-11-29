@@ -40,8 +40,12 @@ extends RefCounted
 ##     middle ring's hound packs are three or four and more goblin groups have a Brute or a Shaman; in the outer ring
 ##     packs are up to five and goblin groups bigger still. See RINGS. (Before version 63 those rules held all over.)
 ##
-## A group: {id, pocket, home (tiles), r (tiles), members: [[kind, elite]], what: "hounds", "goblins" or
-## "creatures", site}.
+##   - THE WILDLIFE (version 85; Darren, 29 November 2026: "Let's add the animal drops"): rock hares, ptarmigan at heather
+##     and mountain goats at the foot of the rock live in the moor's places too, in groups of their own (`_wildlife`).
+##     (Claude's: the shares and how many.)
+##
+## A group: {id, pocket, home (tiles), r (tiles), members: [[kind, elite]], what: "hounds", "goblins", "creatures" or
+## "wildlife", site}. A wildlife group's pocket is -1 and its "place" the pocket it lives in.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
@@ -60,6 +64,13 @@ static var SCRAP_HOUNDS := 0.5 # ... and how many keep war dogs, hounds in scrap
 static var SCRAP_WARRIORS := 0.5 # ... and of their slingers, how many are Goblin Warriors instead (version 81)
 static var BOAR_SHARE := 0.35  # of the places the moor's creatures live in, how many are boars' ...
 static var BADGER_SHARE := 0.3 # ... and how many badgers' (the rest are capercaillies') (version 63)
+## The wildlife (version 85, scripts/foes/wild.gd): of the open places outside the goblin and hound grounds and the
+## enemies' named places, how many have rock hares, ptarmigan (where there is heather) and mountain goats (at the
+## foot of the rock; half as many in the inner ring).
+static var HARE_SHARE := 0.3
+static var BIRD_SHARE := 0.3
+static var GOAT_SHARE := 0.1
+const WILD_NOT := ["roost", "den", "scrapyard", "quarry", "watchpost"]
 ## The middle and the outer ring: the share of empty places; how many hounds a pack has at least and at most; of goblin
 ## groups, how many a Brute leads and how many have a Shaman; how many slingers at least and at most.
 static var RINGS := [{}, {},
@@ -161,6 +172,7 @@ static func make(map: LandMap) -> Array:
 			g["horn"] = true
 		out.append(g)
 	_elites(map, out, rng, cave)
+	_wildlife(map, out, cave, yard, snow)
 	for k in out.size():
 		out[k]["id"] = k
 	return out
@@ -185,6 +197,107 @@ static func _creatures(g: Dictionary, kind_roll: float, size_roll: float, small:
 			n = 2 if small else (2 + mini(int(size_roll * 2.0), 1) if near else 2 + mini(int(size_roll * 3.0), 2))
 	for k in n:
 		g["members"].append([kind, false])
+
+
+## The wildlife (version 85): groups of their own, added after everyone else (so nobody else's place or dice move,
+## and the chests stand where they did: a wildlife group has no "pocket", only the "place" it lives in). Every place
+## rolls its own dice whether it gets any or not. Rock hares, one or two, somewhere in the place; ptarmigan, two or
+## three, at a heather bush in it; mountain goats, one or two, at the foot of the rock round it.
+static func _wildlife(map: LandMap, out: Array, cave: Vector2, yard: Vector2, snow: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = WorldGen._mix(map.seed_value & 0xffffffff, map.seed_value >> 32, 3100)
+	for i in map.pockets.size():
+		var p: Dictionary = map.pockets[i]
+		var rolls: Array = []
+		for n in 6:
+			rolls.append(rng.randf())
+		var at: Vector2 = p["at"]
+		if bool(p.get("sealed", false)) or at.distance_to(cave) < SAFE or str(p.get("site", "")) in WILD_NOT:
+			continue
+		if at.distance_to(yard) < SCRAP_REACH or (snow != Vector2.INF and at.distance_to(snow) < Snow.REACH + Snow.HOUNDS_NEAR):
+			continue
+		var rx := float(p["rx"])
+		var ry := float(p["ry"])
+		var ring := int(p.get("ring", 1))
+		if float(rolls[0]) < float(HARE_SHARE):
+			# Somewhere in the place it can sit (a quarter turn on at a time until there is ground).
+			var home := Vector2.INF
+			for k in 4:
+				var turn := float(rolls[3]) * TAU + float(k) * PI * 0.5
+				var h := at + Vector2(cos(turn) * rx, sin(turn) * ry) * 0.4
+				h = Vector2(floorf(h.x) + 0.5, floorf(h.y) + 0.5)
+				if map.walkable(int(h.x), int(h.y)) and map.kind(int(h.x), int(h.y)) != LandMap.WATER:
+					home = h
+					break
+			var n := 2 if float(rolls[0]) < float(HARE_SHARE) * 0.4 and rx >= 4.3 else 1
+			if _wild_ground(home, cave, yard, snow):
+				_wild_group(out, i, home, maxf(rx, ry) * 0.6, "rock_hare", n)
+		if float(rolls[1]) < float(BIRD_SHARE):
+			var bush := _heather_in(map, p, float(rolls[4]))
+			if _wild_ground(bush, cave, yard, snow):
+				_wild_group(out, i, bush, 2.0, "ptarmigan", 2 + int(float(rolls[1]) < float(BIRD_SHARE) * 0.5))
+		if float(rolls[2]) < float(GOAT_SHARE) * (1.0 if ring >= 2 else 0.5):
+			var ledge := _ledge_in(map, p, float(rolls[5]))
+			if _wild_ground(ledge, cave, yard, snow):
+				_wild_group(out, i, ledge, 2.5, "goat", 2 if float(rolls[2]) < float(GOAT_SHARE) * 0.3 and ring >= 2 else 1)
+
+
+## Can wildlife live here: a place was found (not INF), out of the safe hills round the cave, and not on the
+## goblins' or the hounds' ground (a place at the edge of one can reach in).
+static func _wild_ground(home: Vector2, cave: Vector2, yard: Vector2, snow: Vector2) -> bool:
+	if home == Vector2.INF or home.distance_to(cave) < SAFE or home.distance_to(yard) < SCRAP_REACH:
+		return false
+	return snow == Vector2.INF or home.distance_to(snow) >= Snow.REACH + Snow.HOUNDS_NEAR
+
+
+static func _wild_group(out: Array, place: int, home: Vector2, r: float, kind: String, n: int) -> void:
+	var g := {"id": out.size(), "pocket": -1, "place": place, "home": home, "r": r, "members": [], "what": "wildlife", "site": ""}
+	for k in n:
+		g["members"].append([kind, false])
+	out.append(g)
+
+
+## A heather bush inside the place (tiles, the middle of the tile it stands on), picked by `roll`; INF if it has none.
+static func _heather_in(map: LandMap, p: Dictionary, roll: float) -> Vector2:
+	var at: Vector2 = p["at"]
+	var rx := float(p["rx"])
+	var ry := float(p["ry"])
+	var span := LandMap.CHUNK * LandMap.TILE_PX
+	var c0 := Vector2i(floori((at.x - rx) * LandMap.TILE_PX / span), floori((at.y - ry) * LandMap.TILE_PX / span))
+	var c1 := Vector2i(floori((at.x + rx) * LandMap.TILE_PX / span), floori((at.y + ry) * LandMap.TILE_PX / span))
+	var found: Array = []
+	for cy in range(c0.y, c1.y + 1):
+		for cx in range(c0.x, c1.x + 1):
+			for pl in map.plants_in(cx, cy):
+				if not str(pl["n"]).begins_with("heath_"):
+					continue
+				var t := Vector2(floorf(float(pl["x"]) / LandMap.TILE_PX) + 0.5, floorf(float(pl["y"]) / LandMap.TILE_PX) + 0.5)
+				var q := (t - at) / Vector2(maxf(rx, 1.0), maxf(ry, 1.0))
+				if q.length() <= 0.9 and map.walkable(int(t.x), int(t.y)):
+					found.append(t)
+	if found.is_empty():
+		return Vector2.INF
+	found.sort()
+	return found[clampi(int(roll * float(found.size())), 0, found.size() - 1)]
+
+
+## A tile at the foot of the rock round the place (rock right above it, open ground under it), picked by `roll`;
+## INF if there is none.
+static func _ledge_in(map: LandMap, p: Dictionary, roll: float) -> Vector2:
+	var at: Vector2 = p["at"]
+	var rx := float(p["rx"]) + 1.5
+	var ry := float(p["ry"]) + 1.5
+	var found: Array = []
+	for y in range(floori(at.y - ry), ceili(at.y + ry) + 1):
+		for x in range(floori(at.x - rx), ceili(at.x + rx) + 1):
+			var q := (Vector2(x + 0.5, y + 0.5) - at) / Vector2(rx, ry)
+			if q.length() > 1.0 or not map.walkable(x, y) or map.kind(x, y) == LandMap.WATER:
+				continue
+			if map.is_rock(x, y - 1) and map.walkable(x, y + 1):
+				found.append(Vector2(x + 0.5, y + 0.5))
+	if found.is_empty():
+		return Vector2.INF
+	return found[clampi(int(roll * float(found.size())), 0, found.size() - 1)]
 
 
 ## The elites with no place of their own each take over one far group: since version 49 only the elite shaman, in

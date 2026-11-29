@@ -39,3 +39,9 @@ Rusted Warhorn: elite Scrap Brute, elite Cliff Hound, elite Pebble Slinger) and 
 - A weapon part is a cloth bundle tied with cord; an accessory is a small leather pouch.
 - The Warhorn pieces are bronze with a touch of verdigris, so they read as old and as belonging together.
 - If any shape changes later, the names, sizes and feet stay the same.
+
+## Gut (version 85, 29 November 2026)
+
+`gut.png` and `gut.json`, in this sheet's form, from the Art builder's animal-drops-v1: `item_gut` (16x16, a coil of
+dried gut cord, in the bag) and `drop_gut` (2 frames of 12x12, foot (6, 12); frame 1 glints). The game reads them as a
+book of their own beside `loot.json` (scripts/highlands/item_art.gd). What a rock hare leaves, with its small hide.

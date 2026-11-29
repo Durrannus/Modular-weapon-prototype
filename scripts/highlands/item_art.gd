@@ -6,15 +6,17 @@ extends RefCounted
 ## roundel, the marker left where somebody fell, the level-up) and the role trees' (highlands-roles-v1: the marks
 ## for Challenged and Open, the Spark, the shimmer, the four trees' emblems) are in the same form and are found
 ## the same way. So is the inventory art's (version 47: the inventory's slot, its cursor, the Hide Pack and the Hide
-## Satchel), and the gathered heather and flowers' (version 84: gatherables-v1), looked in last.
+## Satchel), the gathered heather and flowers' (version 84: gatherables-v1), and the gut's (version 85:
+## animal-drops-v1, beside the loot art's hides, horn and feather), looked in last.
 
 const Art := preload("res://scripts/art.gd")
 
 ## Things that share a picture: both kinds of blank rune stone are the loot art's one smooth stone (version 55).
-const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune"}
+const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "goat_horn": "horn"}
 
 const BOOKS := [["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
-	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"]]
+	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
+	["loot/gut.png", "loot/gut.json"]]
 
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.

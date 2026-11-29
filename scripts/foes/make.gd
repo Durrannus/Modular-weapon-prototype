@@ -1,7 +1,7 @@
 extends RefCounted
 ## Makes one of the Highlands' enemies by name: "hound", "slinger", "scrap_brute", "shaman", "bat", and
 ## "<name>_elite" for the elite of the first four; "rattlecrown", their boss, on his feet; and the moor's neutral
-## creatures, "boar", "badger" and "capercaillie" (version 63); and "scrap_hound", the goblins' war dog (version 64); and "goblin", the Goblin Warrior (version 81). (The land's foes.gd,
+## creatures, "boar", "badger" and "capercaillie" (version 63); and "scrap_hound", the goblins' war dog (version 64); and "goblin", the Goblin Warrior (version 81); and the wildlife hunted for hides, gut, horn and feathers, "rock_hare", "ptarmigan" and "goat" (version 85). (The land's foes.gd,
 ## crown.gd and the test arena's spawn list use it.)
 
 const KINDS := {
@@ -16,12 +16,17 @@ const KINDS := {
 	"badger": preload("res://scripts/foes/badger.gd"),
 	"capercaillie": preload("res://scripts/foes/capercaillie.gd"),
 	"scrap_hound": preload("res://scripts/foes/scrap_hound.gd"),
+	"rock_hare": preload("res://scripts/foes/rock_hare.gd"),
+	"ptarmigan": preload("res://scripts/foes/ptarmigan.gd"),
+	"goat": preload("res://scripts/foes/goat.gd"),
 }
 
 ## Those with no elite of their own.
-const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound", "goblin"]
+const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound", "goblin", "rock_hare", "ptarmigan", "goat"]
 ## The moor's creatures (version 63): neutral, they leave you alone until one of them is hit (creature.gd).
 const CREATURES := ["boar", "badger", "capercaillie"]
+## The wildlife (version 85, wild.gd): shy, they run from you; hunted for what they leave.
+const WILDLIFE := ["rock_hare", "ptarmigan", "goat"]
 
 
 static func knows(name: String) -> bool:

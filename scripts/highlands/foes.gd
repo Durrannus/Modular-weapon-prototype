@@ -60,6 +60,8 @@ func tick(delta: float) -> void:
 		return
 	var wake := -1
 	var wake_d := WAKE
+	var wild := -1               # the wildlife (version 85) has its own turn, so it never keeps an enemy waiting
+	var wild_d := WAKE
 	for i in plan.size():
 		var g: Dictionary = plan[i]
 		var home: Vector2 = (g["home"] as Vector2) * TILE
@@ -73,13 +75,20 @@ func tick(delta: float) -> void:
 				_sleep(i)
 			elif not pack.alert:
 				_send_off(pack)
+		elif str(g["what"]) == "wildlife":
+			if near < wild_d and not quiet.has(i):
+				wild = i
+				wild_d = near
 		elif near < wake_d and not quiet.has(i) and (not g.has("room") or inside_yard()):
 			wake = i
 			wake_d = near
 	# One at a time (waking a group is the dear part), the nearest first: whoever arrives somewhere all at once
-	# (a fall, and later a waystone) has the group beside them on the land before they can look round.
+	# (a fall, and later a waystone) has the group beside them on the land before they can look round. And one group
+	# of wildlife beside it (one to three small animals).
 	if wake >= 0:
 		_wake(wake)
+	if wild >= 0:
+		_wake(wild)
 
 
 ## Puts a group on the land, everyone at their own spot round its home.
@@ -91,7 +100,7 @@ func _wake(i: int) -> Pack:
 	pack.nav = nav
 	pack.home = Nav.middle_of(nav.nearest_free(Nav.tile_of((g["home"] as Vector2) * TILE), 6))
 	pack.reach = float(g["r"]) * TILE
-	pack.neutral = str(g["what"]) == "creatures"       # the moor's creatures: only a blow wakes them (version 63)
+	pack.neutral = str(g["what"]) in ["creatures", "wildlife"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
 	packs[i] = pack
 	var members: Array = g["members"]

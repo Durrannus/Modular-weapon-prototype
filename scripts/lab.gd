@@ -37,6 +37,9 @@ const SCRIPTS := {
 	"boar": "res://scripts/foes/boar.gd",
 	"badger": "res://scripts/foes/badger.gd",
 	"capercaillie": "res://scripts/foes/capercaillie.gd",
+	"rock_hare": "res://scripts/foes/rock_hare.gd",
+	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
+	"goat": "res://scripts/foes/goat.gd",
 	"scrap_hound": "res://scripts/foes/scrap_hound.gd",
 	"foe": "res://scripts/foes/foe.gd",
 	"foes": "res://scripts/highlands/foes.gd",
@@ -575,6 +578,25 @@ static func _build_rows() -> void:
 	_add(p, g, "Running-off speed", "capercaillie:FLEE", "d", 5.0, 0.0, 600.0)
 	_add(p, g, "It runs until nobody is within", "capercaillie:SAFE", "d", 10.0, 50.0, 1500.0)
 	_add(p, g, "Stops where it fans its tail", "capercaillie:DISPLAY", "%", 0.05, 0.0, 1.0)
+	g = "Rock hare (bolts from you)"
+	_add(p, g, "Health", "rock_hare:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "It bolts when you come within", "rock_hare:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "Bolting speed", "rock_hare:BOLT", "d", 5.0, 0.0, 800.0)
+	_add(p, g, "One burst lasts", "rock_hare:BOLT_TIME", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "It sits up to look between bursts for", "rock_hare:LOOK", "s", 0.05, 0.0, 5.0)
+	_add(p, g, "It bolts again while you are within", "rock_hare:SAFE", "d", 10.0, 0.0, 1500.0)
+	g = "Ptarmigan (flies off from you)"
+	_add(p, g, "Health", "ptarmigan:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "It goes up when you come within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "Flying speed", "ptarmigan:FLY", "d", 5.0, 0.0, 800.0)
+	_add(p, g, "It flies this long before coming down", "ptarmigan:FLY_TIME", "s", 0.05, 0.1, 10.0)
+	g = "Mountain goat (walks off, runs when hit)"
+	_add(p, g, "Health", "goat:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "It walks off when you come within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "Walking-off speed", "goat:WALK", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Running speed, once hit", "goat:RUN", "d", 5.0, 0.0, 800.0)
+	_add(p, g, "It runs this long after a blow", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
+	_add(p, g, "It keeps going while you are within", "goat:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "All three moor creatures"
 	_add(p, g, "They amble about home, up to (tiles)", "creature:WANDER", "n", 1.0, 0.0, 12.0)
 	_add(p, g, "Ambling, the share of their speed", "creature:AMBLE", "%", 0.05, 0.1, 1.0)
@@ -590,6 +612,9 @@ static func _build_rows() -> void:
 	_add(p, g, "Hound ground past the snow's edge (tiles)", "snow:HOUNDS_NEAR", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "Moor creature places that are boars'", "foe_plan:BOAR_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Moor creature places that are badgers'", "foe_plan:BADGER_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Moor places with rock hares", "foe_plan:HARE_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Moor places with ptarmigan (at heather)", "foe_plan:BIRD_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Moor places with mountain goats", "foe_plan:GOAT_SHARE", "%", 0.05, 0.0, 1.0)
 
 	p = "Chests and loot"
 	g = "Chests"
@@ -614,7 +639,16 @@ static func _build_rows() -> void:
 	_add(p, g, "Peat badger", "loot:MEMORY_FOR/badger", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Capercaillie", "loot:MEMORY_FOR/capercaillie", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Scrap hound", "loot:MEMORY_FOR/scrap_hound", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "Rock hare", "loot:MEMORY_FOR/rock_hare", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "Ptarmigan", "loot:MEMORY_FOR/ptarmigan", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "Mountain goat", "loot:MEMORY_FOR/goat", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Any elite", "loot:ELITE_MEMORY", "", 1.0, 0.0, 10000.0)
+	g = "What the wildlife leaves (each player)"
+	_add(p, g, "Rock hare: small hides", "loot:DROPS/rock_hare/hide_small", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Rock hare: gut", "loot:DROPS/rock_hare/gut", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Mountain goat: large hides", "loot:DROPS/goat/hide_large", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Mountain goat: horns", "loot:DROPS/goat/goat_horn", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Ptarmigan: feathers", "loot:DROPS/ptarmigan/feather", "n", 1.0, 0.0, 20.0)
 	g = "What an elite leaves"
 	_add(p, g, "Fewest coins", "loot:ELITE_COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)

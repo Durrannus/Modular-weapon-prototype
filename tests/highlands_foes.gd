@@ -182,6 +182,8 @@ func _plans() -> void:
 		groups += plan.size()
 		var elites := {}
 		for g in plan:
+			if str(g["what"]) == "wildlife":
+				continue             # (the shy wildlife, version 85, has a place but no pocket: highlands_wildlife.gd)
 			var at: Vector2 = g["home"]
 			var kinds: Array = (g["members"] as Array).map(func(mm): return str(mm[0]))
 			_check(at.distance_to(cave) >= FoePlan.SAFE, "seed %d: nothing lives within %d tiles of the cave" % [seed_value, int(FoePlan.SAFE)])
@@ -234,6 +236,8 @@ func _plans() -> void:
 			var far_groups := 0
 			var ok_kind := true
 			for g in plan:
+				if str(g["what"]) == "wildlife":
+					continue
 				lived[int(g["pocket"])] = true
 				var ring := int(map.pockets[int(g["pocket"])].get("ring", 1))
 				var n: int = (g["members"] as Array).filter(func(mm): return str(mm[0]) != "hound").size()
@@ -1445,7 +1449,8 @@ func _out_on_land(g) -> Vector2:
 				continue
 			var near := INF
 			for gr in foes.plan:
-				near = minf(near, ((gr["home"] as Vector2) * TILE).distance_to(at))
+				if str(gr["what"]) != "wildlife":       # (harmless: it only runs)
+					near = minf(near, ((gr["home"] as Vector2) * TILE).distance_to(at))
 			if near > best_d:
 				best_d = near
 				best = Nav.middle_of(tile)
@@ -1495,8 +1500,8 @@ func _long_fights(dice: int) -> void:
 		var ticks := 0
 		var t0 := Time.get_ticks_usec()
 		for gr in foes.plan:
-			if str(gr["what"]) == "creatures":
-				continue                 # (they wake only when hit: the creatures' own suite fights them)
+			if str(gr["what"]) in ["creatures", "wildlife"]:
+				continue                 # (they never fight: the creatures' and the wildlife's own suites try them)
 			var elite: bool = (gr["members"] as Array).any(func(mm): return bool(mm[1]))
 			if not elite and int(by_what[str(gr["what"])]) >= 3:
 				continue

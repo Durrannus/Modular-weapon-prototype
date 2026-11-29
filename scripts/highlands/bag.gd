@@ -35,10 +35,11 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "passive_blank", "active_blank"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "passive_blank", "active_blank"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
-	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright"}
+	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
+	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin parts, at the forge's anvil.", "copper_bar": "For copper parts, and for mending waystones.",
@@ -49,7 +50,13 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"heather": "Gathered from heather bushes. For wrapping a shaft, at the workbench to come.",
 	"harebell": "A flower of the moor. For potions, once there is brewing.", "yarrow": "A flower of the moor. For potions, once there is brewing.",
 	"thrift": "A flower of the moor. For potions, once there is brewing.", "tormentil": "A flower of the moor. For potions, once there is brewing.",
-	"scabious": "A flower of the moor. For potions, once there is brewing.", "eyebright": "A flower of the moor. For potions, once there is brewing."}
+	"scabious": "A flower of the moor. For potions, once there is brewing.", "eyebright": "A flower of the moor. For potions, once there is brewing.",
+	# What the wildlife leaves (version 85).
+	"hide_small": "A rock hare's hide. For the Hide Pack and wrapped grips, at the workbench to come.",
+	"hide_large": "A mountain goat's hide. For the Hide Satchel, at the workbench to come.",
+	"gut": "From a rock hare. Twisted into a bow string, at the workbench to come.",
+	"goat_horn": "A mountain goat's horn. For grips and pommels, at the workbench to come.",
+	"feather": "From a ptarmigan. For fletching arrows, once arrows are made."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters).
 const USED := ["potion"]

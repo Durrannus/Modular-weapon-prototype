@@ -1,6 +1,7 @@
 extends RefCounted
 ## One group of the Highlands' enemies: a pack of hounds, or some goblins together (version 43), or some of the moor's
-## creatures (version 63: a NEUTRAL group, which only a blow wakes).
+## creatures (version 63: a NEUTRAL group, which only a blow wakes), or some wildlife (version 85: neutral too, but a
+## player coming within one's `shy` sets them off, and they run).
 ##
 ## It has a home (the open place it lives in). Until one of it sees a player it is CALM: everyone goes about its day
 ## round home (version 79, foe.gd: wandering, sitting, busy; one busy, sitting or asleep sees less far, `wary`).
@@ -37,6 +38,20 @@ var neutral := false
 var since_hit := 0.0           # seconds since one of it was last hit (a neutral group)
 var _far := 0.0
 var _look := 0.0
+var _up: Array = []            # the players standing, this tick
+
+
+## The wildlife (version 85, wild.gd): a neutral group that a player coming near sets off, without a blow.
+func _shy() -> void:
+	for e in members:
+		var near: float = float(e.get("shy")) if e.get("shy") != null else 0.0
+		if near <= 0.0 or e.held:
+			continue
+		for p in _up:
+			var d: float = e.global_position.distance_to(p.global_position)
+			if d < near and (nav == null or nav.sees(e.global_position, p.global_position)):
+				wake()
+				return
 
 
 ## It notices somebody. `hit`: the one of it that was hit, if that is how (it is not startled; the others are).
@@ -72,6 +87,7 @@ func tick(delta: float, players: Array) -> void:
 	for p in players:
 		if is_instance_valid(p) and not p.is_down and p.knocked_out_timer <= 0.0:
 			up.append(p)
+	_up = up
 	if alert:
 		fight_time += delta
 		var gone := true
@@ -98,6 +114,10 @@ func tick(delta: float, players: Array) -> void:
 			_far = 0.0
 		return
 	if neutral and not wild:
+		_look -= delta
+		if _look <= 0.0:
+			_look = LOOK_EVERY * 0.5
+			_shy()
 		return
 	if plan.get("left", false):
 		return                     # (a hunting pack that gave up, night.gd: it goes, and only a blow wakes it)

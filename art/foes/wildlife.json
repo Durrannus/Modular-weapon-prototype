@@ -1,0 +1,184 @@
+{
+ "note": "Highlands wildlife v2 (29 Nov 2026): redrawn in the land's look; names, frames, feet, strips and frame counts as v1. Everything faces right, strips run left to right. See README.md.",
+ "actors": {
+  "rock_hare": {
+   "frame": [
+    24,
+    16
+   ],
+   "origin_feet": [
+    11,
+    13
+   ],
+   "note": "The rock hare. Sits and looks about (idle); bolts when you come close (run). Drops a small hide and meat.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 2,
+     "box": [
+      0,
+      0,
+      96,
+      16
+     ]
+    },
+    "run": {
+     "frames": 4,
+     "fps": 12,
+     "box": [
+      96,
+      0,
+      96,
+      16
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      192,
+      0,
+      48,
+      16
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      16,
+      48,
+      16
+     ]
+    }
+   }
+  },
+  "ptarmigan": {
+   "frame": [
+    16,
+    16
+   ],
+   "origin_feet": [
+    7,
+    13
+   ],
+   "note": "The ptarmigan. Pecks about in heather (idle); bursts up when you come close (flush), then flies off (fly). Drops feathers.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      48,
+      16,
+      64,
+      16
+     ]
+    },
+    "flush": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      112,
+      16,
+      48,
+      16
+     ]
+    },
+    "fly": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      160,
+      16,
+      32,
+      16
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      192,
+      16,
+      32,
+      16
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      224,
+      16,
+      32,
+      16
+     ]
+    }
+   }
+  },
+  "goat": {
+   "frame": [
+    36,
+    30
+   ],
+   "origin_feet": [
+    16,
+    27
+   ],
+   "note": "The mountain goat. Stands and chews (idle), grazes, walks off when you come close (move). Drops a large hide, a horn and meat.",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 2,
+     "box": [
+      0,
+      32,
+      144,
+      30
+     ]
+    },
+    "graze": {
+     "frames": 2,
+     "fps": 2,
+     "box": [
+      144,
+      32,
+      72,
+      30
+     ]
+    },
+    "move": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      62,
+      216,
+      30
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      92,
+      72,
+      30
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      72,
+      92,
+      72,
+      30
+     ]
+    }
+   }
+  }
+ }
+}

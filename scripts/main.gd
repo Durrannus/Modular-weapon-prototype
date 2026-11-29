@@ -52,6 +52,9 @@ const SPAWNABLE := [
 	["boar", "Moor boar", "Paws the ground, then charges"],
 	["badger", "Peat badger", "Bites; hurt, it digs in and is gone"],
 	["capercaillie", "Capercaillie", "Never fights: runs off flapping"],
+	["rock_hare", "Rock hare", "Bolts from you in bursts; leaves a small hide and gut"],
+	["ptarmigan", "Ptarmigan", "Bursts up and flies off; leaves feathers"],
+	["goat", "Mountain goat", "Walks off, runs once hit; leaves a large hide and a horn"],
 	["dummy", "Training dummy", "Never moves, shows your damage"],
 ]
 var home_dummy = null        # the dummy the room starts with ("Remove every enemy" leaves it)

@@ -123,6 +123,8 @@ func _where() -> void:
 		var mixed := false
 		var wrong := 0
 		for g in plan:
+			if str(g["what"]) == "wildlife":
+				continue           # the shy wildlife (version 85) has its own test: highlands_wildlife.gd
 			var at: Vector2 = g["home"]
 			var grounds := at.distance_to(yard) < FoePlan.SCRAP_REACH or (snow != Vector2.INF and at.distance_to(snow) < Snow.REACH + Snow.HOUNDS_NEAR)
 			var named := str(g["site"]) in ["roost", "den", "scrapyard", "watchpost", "quarry"]
