@@ -338,38 +338,10 @@ func _gap_to(e) -> float:
 	return 0.75 * (body_w() + float(e.body_w()))
 
 
-## About how wide its picture is (world units): its frame, less the frame's spare edge. A kind seen four ways (version
-## 87) has a frame round all three views, so its width is what is drawn of its widest view standing.
+## About how wide its picture is (world units): its frame, less the frame's spare edge.
 func body_w() -> float:
-	var info := _art_info()
-	var f: Array = info.get("frame", [24, 24])
-	if (info.get("strips", {}) as Dictionary).has("idle_front"):
-		var drawn := 0.0
-		for strip in ["idle", "idle_front", "idle_back"]:
-			drawn = maxf(drawn, _drawn_w(strip, f))
-		if drawn > 0.0:
-			return drawn * art_px()
+	var f: Array = _art_info().get("frame", [24, 24])
 	return float(f[0]) * art_px() * 0.8
-
-
-static var _drawn := {}
-
-
-## How wide the first frame of a strip is drawn (art pixels, its empty edge left off); 0 if there is no picture.
-func _drawn_w(strip: String, frame: Array) -> float:
-	var tex := _art_tex(strip)
-	if not (tex is AtlasTexture) or (tex as AtlasTexture).atlas == null:
-		return 0.0
-	var at := tex as AtlasTexture
-	var key := "%s:%s" % [at.atlas.resource_path, str(at.region)]
-	if not _drawn.has(key):
-		var img := at.atlas.get_image()
-		var w := 0.0
-		if img != null:
-			var r := Rect2i(Vector2i(at.region.position), Vector2i(int(frame[0]), int(frame[1])))
-			w = float(img.get_region(r).get_used_rect().size.x)
-		_drawn[key] = w
-	return _drawn[key]
 
 
 ## Standing still with one of its group well inside the gap (walked into, or both stopped on one spot): it steps aside,
@@ -729,55 +701,12 @@ func _art_key() -> String:
 	return "foes/" + art_name()
 
 
-# --- Four ways round (version 87) ----------------------------------------------------------
-# Darren's go, 30 November: the goblins are seen four ways, as the players are. Walking towards the screen a goblin
-# shows its front, walking away its back, and otherwise its side (mirrored for the left). Their kinds' books have
-# `<anim>_front` and `<anim>_back` strips beside the side ones (the Art builder's); a strip with no front or back
-# picture is shown from the side. Hounds, bats and the animals are side-on.
-
-## How far past the diagonal its facing must turn before it is seen the other way, so that one walking about 45
-## degrees does not flicker between two views.
-const VIEW_STICK := 1.2
-var view_now := "side"            # which way it is seen: "side", "front" or "back"
-
-
-## Which way it is seen now, from its facing (kept until it has clearly turned).
-func view() -> String:
-	var x := absf(facing.x)
-	var y := absf(facing.y)
-	if view_now == "side":
-		if y > x * VIEW_STICK:
-			view_now = "front" if facing.y > 0.0 else "back"
-	elif x > y * VIEW_STICK:
-		view_now = "side"
-	elif y > 0.0:
-		view_now = "front" if facing.y > 0.0 else "back"
-	return view_now
-
-
-func _viewed(anim: String, strips: Dictionary) -> String:
-	var v := view()
-	if v != "side" and strips.has(anim + "_" + v):
-		return anim + "_" + v
-	return anim
-
-
-## Seen from the front its back is up the screen, from behind down (what Flank asks).
-func drawn_back() -> Vector2:
-	var info := _art_info()
-	var strips: Dictionary = info.get("strips", {})
-	var v := view()
-	if v != "side" and strips.has("idle_" + v):
-		return Vector2.UP if v == "front" else Vector2.DOWN
-	return super.drawn_back()
-
-
 func _draw() -> void:
 	# An elite's rim: a thin pale bronze line on its lit side, drawn by the art for every frame, under the enemy.
 	if elite and not dead:
 		var sp := _sprite()
 		if not sp.is_empty():
-			var rim := _art_tex(str(sp.get("shown", sp["anim"])) + "_rim")
+			var rim := _art_tex(str(sp["anim"]) + "_rim")
 			if rim != null:
 				Art.draw_strip(self, rim, sp["frames"], sp["frame"], _feet(), sp["origin"], sp["flip"], Color.WHITE, art_px())
 		else:
