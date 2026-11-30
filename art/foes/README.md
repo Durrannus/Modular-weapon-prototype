@@ -2,6 +2,24 @@
 
 The newest drawing comes first; older notes below it are kept for what they say about how a strip is used.
 
+## The goblins' new colours and their backs (30 Nov 2026, Art builder 2; in the game since version 89)
+
+Darren passed the colours and the facing-away views on 30 November ("Ok good they look better", then "Yep good").
+The art's own story is in `goblin-back-and-fit-v1/README.md` in the project files.
+
+- **Colours only** on every strip the goblins had: a darker outline, moss-green skin, darker rags; the red elites keep
+  their red. Every frame keeps its shape, box, frame size and feet. The one redraw is the Warlord's `bash` (he lunges
+  with the Maw; same 3 frames, 12 fps, frame 0 still the blow). Hounds, bat, wards and shots are pixel for pixel the same.
+- **`<anim>_back`** for every strip of goblin, slinger, brute, shaman and the three elites: the same figure facing away,
+  with the front's frames, fps and loop. Its outline is the front's turned round, except the brute and the Warlord,
+  whose shield is on their far side with the body over it. There are no `_front` strips: the plain strips are the
+  front and side views. `origin_feet_back` is the feet in a back frame (the front's, mirrored in the frame).
+- **How the game uses them** (`scripts/foes/foe.gd`): a goblin facing up the screen shows `<anim>_back`. The back
+  strips have the weapon on the picture's LEFT, so the game mirrors a back strip when the goblin faces RIGHT (the
+  other way round from the plain strips): the weapon stays on the side it faces and the blow goes at its target.
+  Agreed with Art builder 2. `tests/goblin_backs.gd` checks the sheet and the turning.
+
+
 ## Round 8 goblins, animated (28 Nov 2026, Art builder 2; in the game since version 79)
 
 **21:50Z: made a little smaller** (Darren 21:46Z "Goblins seem a bit too big maybe make them a little smaller"): rows and

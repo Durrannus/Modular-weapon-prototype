@@ -701,12 +701,78 @@ func _art_key() -> String:
 	return "foes/" + art_name()
 
 
+# --- Seen from behind (version 89) ----------------------------------------------------------
+# Darren, 30 November: the goblins' own pictures are the view from the front and the side, as they always were, and a
+# goblin that turns its back on the camera is seen from behind (the Art builder's `<anim>_back` strips, the same
+# figure facing away). The kinds whose book has them turn; hounds, bats and the animals are drawn as before.
+
+## Facing this far up the screen (the y of its facing, out of 1) a goblin turns its back: about the three of a
+## player's eight facings that go up the screen. It turns round again once it faces less far up than BACK_OFF, so one
+## walking on that slant does not flicker between the two.
+const BACK_ON := 0.38
+const BACK_OFF := 0.2
+## How far to one side it must face (the x of its facing) before it turns to that side: one walking straight up or
+## down the screen keeps the side it had, whatever small drift its path has.
+const SIDE_DEAD := 0.26
+var back_now := false             # seen from behind
+var left_now := false             # turned to the left
+
+
+## Is it a kind that is seen from behind too?
+func turns() -> bool:
+	return (_art_info().get("strips", {}) as Dictionary).has("idle_back")
+
+
+## Where it is looking, kept until it has clearly turned.
+func _look() -> void:
+	if facing.y < -BACK_ON:
+		back_now = true
+	elif facing.y > -BACK_OFF:
+		back_now = false
+	if absf(facing.x) > SIDE_DEAD:
+		left_now = facing.x < 0.0
+
+
+func _flip(anim: String) -> bool:
+	if not turns():
+		return super._flip(anim)
+	_look()
+	return left_now
+
+
+## From behind it shows `<anim>_back`. The back strips are drawn with the weapon on the picture's LEFT (the front ones
+## have it on the right), so a back strip is mirrored when the goblin faces RIGHT: its weapon stays on the side it
+## faces and its blow goes at its target. A mirrored strip is turned over about the left edge of its feet's pixel
+## (Art.draw_strip), so the back's feet are taken one pixel further over than the book's `origin_feet_back`; that puts
+## the back view on exactly the pixels the front one stood on, and its feet do not move when it turns.
+func _shown(anim: String, info: Dictionary) -> Array:
+	var strips: Dictionary = info.get("strips", {})
+	if not strips.has("idle_back"):
+		return super._shown(anim, info)
+	_look()
+	if back_now and strips.has(anim + "_back"):
+		var f: Array = info["origin_feet"]
+		var o: Array = info.get("origin_feet_back", [int(info["frame"][0]) - 1 - int(f[0]), f[1]])
+		return [anim + "_back", not left_now, Vector2(float(o[0]) + 1.0, float(o[1]))]
+	var front: Array = info["origin_feet"]
+	return [anim, left_now, Vector2(front[0], front[1])]
+
+
+## Seen from behind, its back is towards the camera: down the screen (what Flank asks).
+func drawn_back() -> Vector2:
+	if turns():
+		_look()
+		if back_now:
+			return Vector2.DOWN
+	return super.drawn_back()
+
+
 func _draw() -> void:
 	# An elite's rim: a thin pale bronze line on its lit side, drawn by the art for every frame, under the enemy.
 	if elite and not dead:
 		var sp := _sprite()
 		if not sp.is_empty():
-			var rim := _art_tex(str(sp["anim"]) + "_rim")
+			var rim := _art_tex(str(sp.get("shown", sp["anim"])) + "_rim")
 			if rim != null:
 				Art.draw_strip(self, rim, sp["frames"], sp["frame"], _feet(), sp["origin"], sp["flip"], Color.WHITE, art_px())
 		else:

@@ -1,5 +1,5 @@
 {
- "note": "Highlands enemies, 28 Nov 2026: the round 8 goblins (Darren approved the look 28 Nov) animated, replacing slinger, brute, shaman and their elites, and adding 'goblin'. Elites are red and DRAWN BIG (drawn_big: true, draw at scale 1) with no _rim strips: the red skin is their mark now. hound, bat, ward and shots are copied across unchanged. Faces right: mirror for left. Frame sizes and feet changed for the goblin kinds (read them from here). New roaming strips: sit, busy, notice (Prototype builder's names).",
+ "note": "Highlands enemies, 28 Nov 2026: the round 8 goblins (Darren approved the look 28 Nov) animated, replacing slinger, brute, shaman and their elites, and adding 'goblin'. Elites are red and DRAWN BIG (drawn_big: true, draw at scale 1) with no _rim strips: the red skin is their mark now. hound, bat, ward and shots are copied across unchanged. Faces right: mirror for left. Frame sizes and feet changed for the goblin kinds (read them from here). New roaming strips: sit, busy, notice (Prototype builder's names). | 30 Nov 2026: the goblin kinds are re-coloured to sit better on the land (Darren 21:01Z: a darker outline, moss-green skin, darker rags; red elites keep their red): every frame keeps its shape, box, frame size and feet. New: `<anim>_back` for every goblin strip, the same figure FACING AWAY (same frames, fps, loop and frame size as `<anim>`; its feet are at `origin_feet_back`, because a goblin that turns its back has its shield and weapon on the OTHER side of the picture; mirror it for left exactly as you mirror `<anim>`). There are no `_front` strips: the strips without a suffix are the front and side views. From behind the brute and the Warlord hold the shield on their far side, so the body covers about half of it (Darren 22:37Z); the other kinds' back frames have the front's outline. brute_elite `bash` is redrawn (he lunges with the Maw; same 3 frames, 12 fps, frame 0 still the blow). | In the game (version 89, agreed with Art builder 2): a `_back` strip is mirrored when the goblin faces RIGHT and drawn as it is when it faces left, the other way round from `<anim>`, so its weapon stays on the side it faces and its blow goes at its target (scripts/foes/foe.gd, `_shown`).",
  "enemies": {
   "goblin": {
    "frame": [
@@ -10,7 +10,7 @@
     13,
     19
    ],
-   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready).",
+   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready). `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -103,8 +103,104 @@
       136,
       22
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      1406,
+      136,
+      22
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      136,
+      1406,
+      204,
+      22
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      340,
+      1406,
+      68,
+      22
+     ]
+    },
+    "chop_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      408,
+      1406,
+      102,
+      22
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1428,
+      68,
+      22
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      68,
+      1428,
+      136,
+      22
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 6,
+     "box": [
+      204,
+      1428,
+      136,
+      22
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      340,
+      1428,
+      102,
+      22
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      1450,
+      136,
+      22
+     ]
     }
-   }
+   },
+   "origin_feet_back": [
+    20,
+    19
+   ]
   },
   "slinger": {
    "frame": [
@@ -115,7 +211,7 @@
     12,
     20
    ],
-   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice.",
+   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -208,8 +304,104 @@
       124,
       22
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      136,
+      1450,
+      124,
+      22
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      260,
+      1450,
+      186,
+      22
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      446,
+      1450,
+      62,
+      22
+     ]
+    },
+    "throw_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      1472,
+      93,
+      22
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      93,
+      1472,
+      62,
+      22
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      155,
+      1472,
+      124,
+      22
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      279,
+      1472,
+      124,
+      22
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      403,
+      1472,
+      93,
+      22
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      1494,
+      124,
+      22
+     ]
     }
-   }
+   },
+   "origin_feet_back": [
+    18,
+    20
+   ]
   },
   "brute": {
    "frame": [
@@ -220,7 +412,7 @@
     22,
     43
    ],
-   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice.",
+   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -333,8 +525,124 @@
       232,
       46
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      124,
+      1494,
+      232,
+      46
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      1540,
+      348,
+      46
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      348,
+      1540,
+      116,
+      46
+     ]
+    },
+    "swing_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      1586,
+      174,
+      46
+     ]
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      174,
+      1586,
+      116,
+      46
+     ]
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      290,
+      1586,
+      116,
+      46
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1632,
+      116,
+      46
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      116,
+      1632,
+      232,
+      46
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      1678,
+      232,
+      46
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      232,
+      1678,
+      174,
+      46
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      1724,
+      232,
+      46
+     ]
     }
-   }
+   },
+   "origin_feet_back": [
+    35,
+    43
+   ]
   },
   "slinger_elite": {
    "frame": [
@@ -345,7 +653,7 @@
     15,
     24
    ],
-   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger.",
+   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -438,9 +746,105 @@
       140,
       26
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      232,
+      1724,
+      140,
+      26
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      0,
+      1770,
+      210,
+      26
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      210,
+      1770,
+      70,
+      26
+     ]
+    },
+    "throw_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      280,
+      1770,
+      105,
+      26
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      385,
+      1770,
+      70,
+      26
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      1796,
+      140,
+      26
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      140,
+      1796,
+      140,
+      26
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      280,
+      1796,
+      105,
+      26
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      1822,
+      140,
+      26
+     ]
     }
    },
-   "drawn_big": true
+   "drawn_big": true,
+   "origin_feet_back": [
+    19,
+    24
+   ]
   },
   "brute_elite": {
    "frame": [
@@ -451,7 +855,7 @@
     28,
     50
    ],
-   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow).",
+   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow). `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -584,9 +988,145 @@
       260,
       54
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      140,
+      1822,
+      260,
+      54
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      1876,
+      390,
+      54
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      0,
+      1930,
+      130,
+      54
+     ]
+    },
+    "swing_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      130,
+      1930,
+      195,
+      54
+     ]
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      325,
+      1930,
+      130,
+      54
+     ]
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      1984,
+      130,
+      54
+     ]
+    },
+    "bash_windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      130,
+      1984,
+      130,
+      54
+     ]
+    },
+    "bash_back": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      260,
+      1984,
+      195,
+      54
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      2038,
+      130,
+      54
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      130,
+      2038,
+      260,
+      54
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      2092,
+      260,
+      54
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      260,
+      2092,
+      195,
+      54
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      2146,
+      260,
+      54
+     ]
     }
    },
-   "drawn_big": true
+   "drawn_big": true,
+   "origin_feet_back": [
+    36,
+    50
+   ]
   },
   "shaman": {
    "frame": [
@@ -597,7 +1137,7 @@
     13,
     25
    ],
-   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice.",
+   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -680,8 +1220,94 @@
       90,
       28
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      260,
+      2146,
+      120,
+      28
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      2200,
+      180,
+      28
+     ]
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      180,
+      2200,
+      90,
+      28
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      270,
+      2200,
+      60,
+      28
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      330,
+      2200,
+      120,
+      28
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      2228,
+      120,
+      28
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      120,
+      2228,
+      120,
+      28
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      240,
+      2228,
+      90,
+      28
+     ]
     }
-   }
+   },
+   "origin_feet_back": [
+    16,
+    25
+   ]
   },
   "shaman_elite": {
    "frame": [
@@ -692,7 +1318,7 @@
     15,
     47
    ],
-   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman.",
+   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
    "strips": {
     "idle": {
      "frames": 4,
@@ -785,9 +1411,105 @@
       176,
       51
      ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      330,
+      2228,
+      176,
+      51
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      2279,
+      264,
+      51
+     ]
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      264,
+      2279,
+      132,
+      51
+     ]
+    },
+    "ward_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      0,
+      2330,
+      132,
+      51
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      132,
+      2330,
+      176,
+      51
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      308,
+      2330,
+      176,
+      51
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      2381,
+      132,
+      51
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      132,
+      2381,
+      88,
+      51
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      220,
+      2381,
+      176,
+      51
+     ]
     }
    },
-   "drawn_big": true
+   "drawn_big": true,
+   "origin_feet_back": [
+    28,
+    47
+   ]
   },
   "hound": {
    "frame": [

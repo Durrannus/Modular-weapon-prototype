@@ -323,14 +323,26 @@ func expose(time: float) -> void:
 		exposed_left = maxf(exposed_left, time)
 
 
-## Is this place behind it (Flank, version 53)? Every enemy is drawn side-on, facing left or right, so behind is the
-## side its back is drawn on: within about 70 degrees of straight behind, as the player sees it.
+## Is this place behind it (Flank, version 53)? Behind is the side its back is drawn on: within about 70 degrees of
+## straight behind, as the player sees it.
 func behind(at: Vector2) -> bool:
 	var to := at - global_position
 	if dead or kind == "dummy" or to.length() < 1.0:
 		return false
-	var back := Vector2.RIGHT if _flip("idle") else Vector2.LEFT
-	return to.normalized().dot(back) > FLANK_BEHIND
+	return to.normalized().dot(drawn_back()) > FLANK_BEHIND
+
+
+## Which way its back is drawn. An enemy is drawn facing left or right, its back to the other side (a goblin that has
+## turned its back on the camera, version 89, has it down the screen: foe.gd).
+func drawn_back() -> Vector2:
+	return Vector2.RIGHT if _flip("idle") else Vector2.LEFT
+
+
+## How `anim` is shown just now: [the strip of its book, is it mirrored, where its feet are in a frame]. Most enemies
+## have the one view (a goblin seen from behind, version 89, shows its `<anim>_back` strip: foe.gd).
+func _shown(anim: String, info: Dictionary) -> Array:
+	var o: Array = info["origin_feet"]
+	return [anim, _flip(anim), Vector2(o[0], o[1])]
 
 
 ## Open: recovering from a missed attack, stunned, or reeling from a Stagger break.
@@ -624,16 +636,18 @@ func _die() -> void:
 	dead = true
 	_death_burst()
 	var info := _art_info()
-	var death := _art_tex("death")
-	if death != null and info.get("strips", {}).has("death"):
+	if info.get("strips", {}).has("death") and _art_tex("death") != null:
+		# (It falls the way it is seen: a goblin with its back to the camera falls in its back view.)
+		var seen := _shown("death", info)
+		var fall := str(seen[0])
 		var splat := SpriteOnce.new()
-		splat.texture = death
-		splat.glow_texture = _art_tex("death_glow")
-		splat.frames = int(info["strips"]["death"]["frames"])
-		splat.fps = float(info["strips"]["death"]["fps"])
-		splat.origin = Vector2(info["origin_feet"][0], info["origin_feet"][1])
+		splat.texture = _art_tex(fall)
+		splat.glow_texture = _art_tex(fall + "_glow")
+		splat.frames = int(info["strips"][fall]["frames"])
+		splat.fps = float(info["strips"][fall]["fps"])
+		splat.origin = seen[2]
 		splat.feet = _feet()
-		splat.flip = _flip("death")
+		splat.flip = bool(seen[1])
 		splat.z_index = 0
 		get_parent().add_child(splat)
 		splat.global_position = global_position
@@ -698,8 +712,8 @@ func _flip(_anim: String) -> bool:
 	return facing.x < 0.0
 
 
-## The strip and frame to show right now: {tex, glow, frames, frame, origin, flip},
-## or empty when this enemy has no sprite.
+## The strip and frame to show right now: {tex, glow, frames, frame, origin, flip, anim, shown (the strip drawn: anim,
+## or a view of it)}, or empty when this enemy has no sprite.
 func _sprite() -> Dictionary:
 	var info := _art_info()
 	if info.is_empty() or not info.has("strips"):
@@ -712,8 +726,15 @@ func _sprite() -> Dictionary:
 	if strip.is_empty():
 		anim = "idle"
 		strip = info["strips"].get(anim, {})
-	var tex := _art_tex(anim)
-	var glow := _art_tex(anim + "_glow")
+	# Which view of it is seen (version 89): that view's strip, mirrored and stood its own way.
+	var seen := _shown(anim, info)
+	var shown := str(seen[0])
+	if shown != anim and info["strips"].has(shown):
+		strip = info["strips"][shown]
+	else:
+		shown = anim
+	var tex := _art_tex(shown)
+	var glow := _art_tex(shown + "_glow")
 	if tex == null:
 		tex = _art_tex("")
 		glow = _art_tex("glow")
@@ -722,8 +743,7 @@ func _sprite() -> Dictionary:
 	var frame := int(float(a[1]) * float(strip["fps"]))
 	if not a[2]:
 		frame = mini(frame, int(strip["frames"]) - 1)
-	var o: Array = info["origin_feet"]
-	return {"tex": tex, "glow": glow, "frames": int(strip["frames"]), "frame": frame, "origin": Vector2(o[0], o[1]), "flip": _flip(anim), "anim": anim}
+	return {"tex": tex, "glow": glow, "frames": int(strip["frames"]), "frame": frame, "origin": seen[2], "flip": bool(seen[1]), "anim": anim, "shown": shown}
 
 
 var _glow: Node2D
