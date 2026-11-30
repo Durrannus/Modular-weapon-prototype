@@ -162,3 +162,12 @@ cuts its strips from this sheet. Copied in unchanged.
 redrawn in the land's look from the 23 November drafts with the same names, frames and feet): the rock hare, the
 ptarmigan and the mountain goat, in the same form as the moor sheet. `scripts/foes/wild.gd` cuts their strips from it.
 Copied in unchanged.
+
+## The goblins seen four ways (version 87)
+
+`enemies.png` and `enemies.json` are the Art builder's goblins-facings-v1 sheet. Every strip of goblin, slinger,
+brute, shaman, slinger_elite, brute_elite and shaman_elite has `<anim>_front` (facing the camera, his weapon hand on
+our left) and `<anim>_back` (facing away) beside the side one, with the same frames, fps and loop. Their `frame` and
+`origin_feet` grew to hold all three views; the side strips are unchanged pixel for pixel. Front and back are never
+mirrored. hound, bat, ward and the shots only moved on the sheet. The game picks the view in `scripts/foes/foe.gd`
+(`view`, `_viewed`).

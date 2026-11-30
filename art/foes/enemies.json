@@ -1,16 +1,16 @@
 {
- "note": "Highlands enemies, 28 Nov 2026: the round 8 goblins (Darren approved the look 28 Nov) animated, replacing slinger, brute, shaman and their elites, and adding 'goblin'. Elites are red and DRAWN BIG (drawn_big: true, draw at scale 1) with no _rim strips: the red skin is their mark now. hound, bat, ward and shots are copied across unchanged. Faces right: mirror for left. Frame sizes and feet changed for the goblin kinds (read them from here). New roaming strips: sit, busy, notice (Prototype builder's names).",
+ "note": "Highlands enemies, 28 Nov 2026: the round 8 goblins (Darren approved the look 28 Nov) animated, replacing slinger, brute, shaman and their elites, and adding 'goblin'. Elites are red and DRAWN BIG (drawn_big: true, draw at scale 1) with no _rim strips: the red skin is their mark now. hound, bat, ward and shots are copied across unchanged. Faces right: mirror for left. Frame sizes and feet changed for the goblin kinds (read them from here). New roaming strips: sit, busy, notice (Prototype builder's names). | 30 Nov 2026 (version 87): the goblin kinds face FRONT (towards the camera) and BACK (away) too: every strip has <anim>_front and <anim>_back beside the side one, same frames and fps. Side strips are unchanged; mirror the side for left (front and back are never mirrored). Frame and origin_feet of the goblin kinds changed again (union of all three facings): read them from here.",
  "enemies": {
   "goblin": {
    "frame": [
-    34,
-    22
+    36,
+    30
    ],
    "origin_feet": [
-    13,
-    19
+    15,
+    26
    ],
-   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready).",
+   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready). Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
    "strips": {
     "idle": {
      "frames": 4,
@@ -18,68 +18,68 @@
      "box": [
       0,
       0,
-      136,
-      22
+      144,
+      30
      ]
     },
     "move": {
      "frames": 6,
      "fps": 9,
      "box": [
-      136,
+      144,
       0,
-      204,
-      22
+      216,
+      30
      ]
     },
     "windup": {
      "frames": 2,
      "fps": 8,
      "box": [
-      340,
+      360,
       0,
-      68,
-      22
+      72,
+      30
      ]
     },
     "chop": {
      "frames": 3,
      "fps": 10,
      "box": [
-      408,
       0,
-      102,
-      22
+      30,
+      108,
+      30
      ]
     },
     "hit": {
      "frames": 2,
      "fps": 12,
      "box": [
-      0,
-      22,
-      68,
-      22
+      108,
+      30,
+      72,
+      30
      ]
     },
     "sit": {
      "frames": 4,
      "fps": 3,
      "box": [
-      68,
-      22,
-      136,
-      22
+      180,
+      30,
+      144,
+      30
      ]
     },
     "busy": {
      "frames": 4,
      "fps": 6,
      "box": [
-      204,
-      22,
-      136,
-      22
+      324,
+      30,
+      144,
+      30
      ]
     },
     "notice": {
@@ -87,10 +87,10 @@
      "fps": 8,
      "loop": false,
      "box": [
-      340,
-      22,
-      102,
-      22
+      0,
+      60,
+      108,
+      30
      ]
     },
     "death": {
@@ -98,53 +98,237 @@
      "fps": 8,
      "loop": false,
      "box": [
+      108,
+      60,
+      144,
+      30
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      252,
+      60,
+      144,
+      30
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
       0,
-      44,
-      136,
-      22
+      90,
+      216,
+      30
+     ]
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      216,
+      90,
+      72,
+      30
+     ]
+    },
+    "chop_front": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      288,
+      90,
+      108,
+      30
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      396,
+      90,
+      72,
+      30
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      120,
+      144,
+      30
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 6,
+     "box": [
+      144,
+      120,
+      144,
+      30
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      288,
+      120,
+      108,
+      30
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      150,
+      144,
+      30
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      144,
+      150,
+      144,
+      30
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      288,
+      150,
+      216,
+      30
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      0,
+      180,
+      72,
+      30
+     ]
+    },
+    "chop_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      72,
+      180,
+      108,
+      30
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      180,
+      180,
+      72,
+      30
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      252,
+      180,
+      144,
+      30
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 6,
+     "box": [
+      0,
+      210,
+      144,
+      30
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      144,
+      210,
+      108,
+      30
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      252,
+      210,
+      144,
+      30
      ]
     }
    }
   },
   "slinger": {
    "frame": [
-    31,
-    22
+    35,
+    26
    ],
    "origin_feet": [
-    12,
-    20
+    16,
+    22
    ],
-   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice.",
+   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice. Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 5,
      "box": [
-      136,
-      44,
-      124,
-      22
+      0,
+      240,
+      140,
+      26
      ]
     },
     "move": {
      "frames": 6,
      "fps": 9,
      "box": [
-      260,
-      44,
-      186,
-      22
+      140,
+      240,
+      210,
+      26
      ]
     },
     "windup": {
      "frames": 2,
      "fps": 8,
      "box": [
-      446,
-      44,
-      62,
-      22
+      350,
+      240,
+      70,
+      26
      ]
     },
     "throw": {
@@ -152,39 +336,39 @@
      "fps": 10,
      "box": [
       0,
-      66,
-      93,
-      22
+      266,
+      105,
+      26
      ]
     },
     "hit": {
      "frames": 2,
      "fps": 12,
      "box": [
-      93,
-      66,
-      62,
-      22
+      105,
+      266,
+      70,
+      26
      ]
     },
     "sit": {
      "frames": 4,
      "fps": 3,
      "box": [
-      155,
-      66,
-      124,
-      22
+      175,
+      266,
+      140,
+      26
      ]
     },
     "busy": {
      "frames": 4,
      "fps": 4,
      "box": [
-      279,
-      66,
-      124,
-      22
+      315,
+      266,
+      140,
+      26
      ]
     },
     "notice": {
@@ -192,10 +376,10 @@
      "fps": 8,
      "loop": false,
      "box": [
-      403,
-      66,
-      93,
-      22
+      0,
+      292,
+      105,
+      26
      ]
     },
     "death": {
@@ -203,10 +387,194 @@
      "fps": 8,
      "loop": false,
      "box": [
+      105,
+      292,
+      140,
+      26
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      245,
+      292,
+      140,
+      26
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
       0,
-      88,
-      124,
-      22
+      318,
+      210,
+      26
+     ]
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      210,
+      318,
+      70,
+      26
+     ]
+    },
+    "throw_front": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      280,
+      318,
+      105,
+      26
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      385,
+      318,
+      70,
+      26
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      344,
+      140,
+      26
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      140,
+      344,
+      140,
+      26
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      280,
+      344,
+      105,
+      26
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      370,
+      140,
+      26
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      140,
+      370,
+      140,
+      26
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      280,
+      370,
+      210,
+      26
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      0,
+      396,
+      70,
+      26
+     ]
+    },
+    "throw_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      70,
+      396,
+      105,
+      26
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      175,
+      396,
+      70,
+      26
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      245,
+      396,
+      140,
+      26
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      0,
+      422,
+      140,
+      26
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      140,
+      422,
+      105,
+      26
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      245,
+      422,
+      140,
+      26
      ]
     }
    }
@@ -214,22 +582,22 @@
   "brute": {
    "frame": [
     58,
-    46
+    51
    ],
    "origin_feet": [
     22,
     43
    ],
-   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice.",
+   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice. Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 4,
      "box": [
-      124,
-      88,
+      0,
+      448,
       232,
-      46
+      51
      ]
     },
     "move": {
@@ -237,9 +605,9 @@
      "fps": 7,
      "box": [
       0,
-      134,
+      499,
       348,
-      46
+      51
      ]
     },
     "windup": {
@@ -247,9 +615,9 @@
      "fps": 5,
      "box": [
       348,
-      134,
+      499,
       116,
-      46
+      51
      ]
     },
     "swing": {
@@ -257,9 +625,9 @@
      "fps": 10,
      "box": [
       0,
-      180,
+      550,
       174,
-      46
+      51
      ]
     },
     "open": {
@@ -267,9 +635,9 @@
      "fps": 3,
      "box": [
       174,
-      180,
+      550,
       116,
-      46
+      51
      ]
     },
     "block": {
@@ -277,9 +645,9 @@
      "fps": 10,
      "box": [
       290,
-      180,
+      550,
       116,
-      46
+      51
      ]
     },
     "hit": {
@@ -287,9 +655,9 @@
      "fps": 12,
      "box": [
       0,
-      226,
+      601,
       116,
-      46
+      51
      ]
     },
     "sit": {
@@ -297,9 +665,9 @@
      "fps": 3,
      "box": [
       116,
-      226,
+      601,
       232,
-      46
+      51
      ]
     },
     "busy": {
@@ -307,9 +675,9 @@
      "fps": 5,
      "box": [
       0,
-      272,
+      652,
       232,
-      46
+      51
      ]
     },
     "notice": {
@@ -318,9 +686,9 @@
      "loop": false,
      "box": [
       232,
-      272,
+      652,
       174,
-      46
+      51
      ]
     },
     "death": {
@@ -329,32 +697,257 @@
      "loop": false,
      "box": [
       0,
-      318,
+      703,
       232,
-      46
+      51
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      232,
+      703,
+      232,
+      51
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      754,
+      348,
+      51
+     ]
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      348,
+      754,
+      116,
+      51
+     ]
+    },
+    "swing_front": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      805,
+      174,
+      51
+     ]
+    },
+    "open_front": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      174,
+      805,
+      116,
+      51
+     ]
+    },
+    "block_front": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      290,
+      805,
+      116,
+      51
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      856,
+      116,
+      51
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      116,
+      856,
+      232,
+      51
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      907,
+      232,
+      51
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      232,
+      907,
+      174,
+      51
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      958,
+      232,
+      51
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      232,
+      958,
+      232,
+      51
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      1009,
+      348,
+      51
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      348,
+      1009,
+      116,
+      51
+     ]
+    },
+    "swing_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      1060,
+      174,
+      51
+     ]
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      174,
+      1060,
+      116,
+      51
+     ]
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      290,
+      1060,
+      116,
+      51
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1111,
+      116,
+      51
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      116,
+      1111,
+      232,
+      51
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      1162,
+      232,
+      51
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      232,
+      1162,
+      174,
+      51
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      1213,
+      232,
+      51
      ]
     }
    }
   },
   "slinger_elite": {
    "frame": [
-    35,
-    26
+    37,
+    28
    ],
    "origin_feet": [
-    15,
+    17,
     24
    ],
-   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger.",
+   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger. Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
+   "drawn_big": true,
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 5,
      "box": [
       232,
-      318,
-      140,
-      26
+      1213,
+      148,
+      28
      ]
     },
     "move": {
@@ -362,39 +955,39 @@
      "fps": 9,
      "box": [
       0,
-      364,
-      210,
-      26
+      1264,
+      222,
+      28
      ]
     },
     "windup": {
      "frames": 2,
      "fps": 8,
      "box": [
-      210,
-      364,
-      70,
-      26
+      222,
+      1264,
+      74,
+      28
      ]
     },
     "throw": {
      "frames": 3,
      "fps": 10,
      "box": [
-      280,
-      364,
-      105,
-      26
+      296,
+      1264,
+      111,
+      28
      ]
     },
     "hit": {
      "frames": 2,
      "fps": 12,
      "box": [
-      385,
-      364,
-      70,
-      26
+      407,
+      1264,
+      74,
+      28
      ]
     },
     "sit": {
@@ -402,19 +995,19 @@
      "fps": 3,
      "box": [
       0,
-      390,
-      140,
-      26
+      1292,
+      148,
+      28
      ]
     },
     "busy": {
      "frames": 4,
      "fps": 4,
      "box": [
-      140,
-      390,
-      140,
-      26
+      148,
+      1292,
+      148,
+      28
      ]
     },
     "notice": {
@@ -422,10 +1015,10 @@
      "fps": 8,
      "loop": false,
      "box": [
-      280,
-      390,
-      105,
-      26
+      296,
+      1292,
+      111,
+      28
      ]
     },
     "death": {
@@ -434,33 +1027,217 @@
      "loop": false,
      "box": [
       0,
-      416,
-      140,
-      26
+      1320,
+      148,
+      28
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      148,
+      1320,
+      148,
+      28
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      0,
+      1348,
+      222,
+      28
+     ]
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      222,
+      1348,
+      74,
+      28
+     ]
+    },
+    "throw_front": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      296,
+      1348,
+      111,
+      28
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      407,
+      1348,
+      74,
+      28
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      1376,
+      148,
+      28
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      148,
+      1376,
+      148,
+      28
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      296,
+      1376,
+      111,
+      28
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      1404,
+      148,
+      28
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      148,
+      1404,
+      148,
+      28
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 9,
+     "box": [
+      0,
+      1432,
+      222,
+      28
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "box": [
+      222,
+      1432,
+      74,
+      28
+     ]
+    },
+    "throw_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      296,
+      1432,
+      111,
+      28
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      407,
+      1432,
+      74,
+      28
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      1460,
+      148,
+      28
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      148,
+      1460,
+      148,
+      28
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      296,
+      1460,
+      111,
+      28
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      0,
+      1488,
+      148,
+      28
      ]
     }
-   },
-   "drawn_big": true
+   }
   },
   "brute_elite": {
    "frame": [
     65,
-    54
+    56
    ],
    "origin_feet": [
     28,
     50
    ],
-   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow).",
+   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow). Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
+   "drawn_big": true,
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 4,
      "box": [
-      140,
-      416,
+      148,
+      1488,
       260,
-      54
+      56
      ]
     },
     "move": {
@@ -468,9 +1245,9 @@
      "fps": 7,
      "box": [
       0,
-      470,
+      1544,
       390,
-      54
+      56
      ]
     },
     "windup": {
@@ -478,9 +1255,9 @@
      "fps": 5,
      "box": [
       0,
-      524,
+      1600,
       130,
-      54
+      56
      ]
     },
     "swing": {
@@ -488,9 +1265,9 @@
      "fps": 10,
      "box": [
       130,
-      524,
+      1600,
       195,
-      54
+      56
      ]
     },
     "open": {
@@ -498,9 +1275,9 @@
      "fps": 3,
      "box": [
       325,
-      524,
+      1600,
       130,
-      54
+      56
      ]
     },
     "block": {
@@ -508,9 +1285,9 @@
      "fps": 10,
      "box": [
       0,
-      578,
+      1656,
       130,
-      54
+      56
      ]
     },
     "bash_windup": {
@@ -518,9 +1295,9 @@
      "fps": 5,
      "box": [
       130,
-      578,
+      1656,
       130,
-      54
+      56
      ]
     },
     "bash": {
@@ -528,9 +1305,9 @@
      "fps": 12,
      "box": [
       260,
-      578,
+      1656,
       195,
-      54
+      56
      ]
     },
     "hit": {
@@ -538,9 +1315,9 @@
      "fps": 12,
      "box": [
       0,
-      632,
+      1712,
       130,
-      54
+      56
      ]
     },
     "sit": {
@@ -548,9 +1325,9 @@
      "fps": 3,
      "box": [
       130,
-      632,
+      1712,
       260,
-      54
+      56
      ]
     },
     "busy": {
@@ -558,9 +1335,9 @@
      "fps": 5,
      "box": [
       0,
-      686,
+      1768,
       260,
-      54
+      56
      ]
     },
     "notice": {
@@ -569,9 +1346,9 @@
      "loop": false,
      "box": [
       260,
-      686,
+      1768,
       195,
-      54
+      56
      ]
     },
     "death": {
@@ -580,33 +1357,296 @@
      "loop": false,
      "box": [
       0,
-      740,
+      1824,
       260,
-      54
+      56
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      0,
+      1880,
+      260,
+      56
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      1936,
+      390,
+      56
+     ]
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      0,
+      1992,
+      130,
+      56
+     ]
+    },
+    "swing_front": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      130,
+      1992,
+      195,
+      56
+     ]
+    },
+    "open_front": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      325,
+      1992,
+      130,
+      56
+     ]
+    },
+    "block_front": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      2048,
+      130,
+      56
+     ]
+    },
+    "bash_windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      130,
+      2048,
+      130,
+      56
+     ]
+    },
+    "bash_front": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      260,
+      2048,
+      195,
+      56
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      2104,
+      130,
+      56
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      130,
+      2104,
+      260,
+      56
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      2160,
+      260,
+      56
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      260,
+      2160,
+      195,
+      56
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      2216,
+      260,
+      56
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      0,
+      2272,
+      260,
+      56
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 7,
+     "box": [
+      0,
+      2328,
+      390,
+      56
+     ]
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      0,
+      2384,
+      130,
+      56
+     ]
+    },
+    "swing_back": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      130,
+      2384,
+      195,
+      56
+     ]
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      325,
+      2384,
+      130,
+      56
+     ]
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      2440,
+      130,
+      56
+     ]
+    },
+    "bash_windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "box": [
+      130,
+      2440,
+      130,
+      56
+     ]
+    },
+    "bash_back": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      260,
+      2440,
+      195,
+      56
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      2496,
+      130,
+      56
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      130,
+      2496,
+      260,
+      56
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      2552,
+      260,
+      56
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      260,
+      2552,
+      195,
+      56
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      0,
+      2608,
+      260,
+      56
      ]
     }
-   },
-   "drawn_big": true
+   }
   },
   "shaman": {
    "frame": [
-    30,
-    28
+    31,
+    30
    ],
    "origin_feet": [
-    13,
+    14,
     25
    ],
-   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice.",
+   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice. Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 4,
      "box": [
       260,
-      740,
-      120,
-      28
+      2608,
+      124,
+      30
      ]
     },
     "move": {
@@ -614,29 +1654,29 @@
      "fps": 8,
      "box": [
       0,
-      794,
-      180,
-      28
+      2664,
+      186,
+      30
      ]
     },
     "cast": {
      "frames": 3,
      "fps": 6,
      "box": [
-      180,
-      794,
-      90,
-      28
+      186,
+      2664,
+      93,
+      30
      ]
     },
     "hit": {
      "frames": 2,
      "fps": 12,
      "box": [
-      270,
-      794,
-      60,
-      28
+      279,
+      2664,
+      62,
+      30
      ]
     },
     "death": {
@@ -644,10 +1684,10 @@
      "fps": 8,
      "loop": false,
      "box": [
-      330,
-      794,
-      120,
-      28
+      341,
+      2664,
+      124,
+      30
      ]
     },
     "sit": {
@@ -655,19 +1695,19 @@
      "fps": 3,
      "box": [
       0,
-      822,
-      120,
-      28
+      2694,
+      124,
+      30
      ]
     },
     "busy": {
      "frames": 4,
      "fps": 5,
      "box": [
-      120,
-      822,
-      120,
-      28
+      124,
+      2694,
+      124,
+      30
      ]
     },
     "notice": {
@@ -675,33 +1715,198 @@
      "fps": 7,
      "loop": false,
      "box": [
-      240,
-      822,
-      90,
-      28
+      248,
+      2694,
+      93,
+      30
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      341,
+      2694,
+      124,
+      30
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      2724,
+      186,
+      30
+     ]
+    },
+    "cast_front": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      186,
+      2724,
+      93,
+      30
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      279,
+      2724,
+      62,
+      30
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      341,
+      2724,
+      124,
+      30
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      2754,
+      124,
+      30
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      124,
+      2754,
+      124,
+      30
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      248,
+      2754,
+      93,
+      30
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      341,
+      2754,
+      124,
+      30
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      2784,
+      186,
+      30
+     ]
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      186,
+      2784,
+      93,
+      30
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      279,
+      2784,
+      62,
+      30
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      341,
+      2784,
+      124,
+      30
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      2814,
+      124,
+      30
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      124,
+      2814,
+      124,
+      30
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      248,
+      2814,
+      93,
+      30
      ]
     }
    }
   },
   "shaman_elite": {
    "frame": [
-    44,
-    51
+    70,
+    52
    ],
    "origin_feet": [
-    15,
+    33,
     47
    ],
-   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman.",
+   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman. Front and back (30 Nov): <anim>_front faces the camera (his weapon hand on our left), <anim>_back faces away (weapon on our right; strikes go in front of him, so behind his body).",
+   "drawn_big": true,
    "strips": {
     "idle": {
      "frames": 4,
      "fps": 4,
      "box": [
-      330,
-      822,
-      176,
-      51
+      0,
+      2844,
+      280,
+      52
      ]
     },
     "move": {
@@ -709,49 +1914,49 @@
      "fps": 8,
      "box": [
       0,
-      873,
-      264,
-      51
+      2896,
+      420,
+      52
      ]
     },
     "cast": {
      "frames": 3,
      "fps": 6,
      "box": [
-      264,
-      873,
-      132,
-      51
+      0,
+      2948,
+      210,
+      52
      ]
     },
     "ward": {
      "frames": 3,
      "fps": 6,
      "box": [
-      0,
-      924,
-      132,
-      51
+      210,
+      2948,
+      210,
+      52
      ]
     },
     "sit": {
      "frames": 4,
      "fps": 3,
      "box": [
-      132,
-      924,
-      176,
-      51
+      0,
+      3000,
+      280,
+      52
      ]
     },
     "busy": {
      "frames": 4,
      "fps": 5,
      "box": [
-      308,
-      924,
-      176,
-      51
+      0,
+      3052,
+      280,
+      52
      ]
     },
     "notice": {
@@ -759,20 +1964,20 @@
      "fps": 7,
      "loop": false,
      "box": [
-      0,
-      975,
-      132,
-      51
+      280,
+      3052,
+      210,
+      52
      ]
     },
     "hit": {
      "frames": 2,
      "fps": 12,
      "box": [
-      132,
-      975,
-      88,
-      51
+      0,
+      3104,
+      140,
+      52
      ]
     },
     "death": {
@@ -780,14 +1985,197 @@
      "fps": 8,
      "loop": false,
      "box": [
-      220,
-      975,
-      176,
-      51
+      140,
+      3104,
+      280,
+      52
+     ]
+    },
+    "idle_front": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      0,
+      3156,
+      280,
+      52
+     ]
+    },
+    "move_front": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      3208,
+      420,
+      52
+     ]
+    },
+    "cast_front": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      0,
+      3260,
+      210,
+      52
+     ]
+    },
+    "ward_front": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      210,
+      3260,
+      210,
+      52
+     ]
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      3312,
+      280,
+      52
+     ]
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      3364,
+      280,
+      52
+     ]
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      280,
+      3364,
+      210,
+      52
+     ]
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      3416,
+      140,
+      52
+     ]
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      140,
+      3416,
+      280,
+      52
+     ]
+    },
+    "idle_back": {
+     "frames": 4,
+     "fps": 4,
+     "box": [
+      0,
+      3468,
+      280,
+      52
+     ]
+    },
+    "move_back": {
+     "frames": 6,
+     "fps": 8,
+     "box": [
+      0,
+      3520,
+      420,
+      52
+     ]
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      0,
+      3572,
+      210,
+      52
+     ]
+    },
+    "ward_back": {
+     "frames": 3,
+     "fps": 6,
+     "box": [
+      210,
+      3572,
+      210,
+      52
+     ]
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      3624,
+      280,
+      52
+     ]
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "box": [
+      0,
+      3676,
+      280,
+      52
+     ]
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "loop": false,
+     "box": [
+      280,
+      3676,
+      210,
+      52
+     ]
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      3728,
+      140,
+      52
+     ]
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "loop": false,
+     "box": [
+      140,
+      3728,
+      280,
+      52
      ]
     }
-   },
-   "drawn_big": true
+   }
   },
   "hound": {
    "frame": [
@@ -805,7 +2193,7 @@
      "fps": 5,
      "box": [
       0,
-      1026,
+      3780,
       160,
       32
      ]
@@ -815,7 +2203,7 @@
      "fps": 12,
      "box": [
       160,
-      1026,
+      3780,
       240,
       32
      ]
@@ -825,7 +2213,7 @@
      "fps": 6,
      "box": [
       400,
-      1026,
+      3780,
       80,
       32
      ]
@@ -835,7 +2223,7 @@
      "fps": 12,
      "box": [
       0,
-      1058,
+      3812,
       120,
       32
      ]
@@ -845,7 +2233,7 @@
      "fps": 12,
      "box": [
       120,
-      1058,
+      3812,
       80,
       32
      ]
@@ -855,7 +2243,7 @@
      "fps": 8,
      "box": [
       200,
-      1058,
+      3812,
       160,
       32
      ]
@@ -878,7 +2266,7 @@
      "fps": 5,
      "box": [
       0,
-      1090,
+      3844,
       160,
       32
      ]
@@ -889,7 +2277,7 @@
      "rim": true,
      "box": [
       160,
-      1090,
+      3844,
       160,
       32
      ]
@@ -899,7 +2287,7 @@
      "fps": 12,
      "box": [
       0,
-      1122,
+      3876,
       240,
       32
      ]
@@ -910,7 +2298,7 @@
      "rim": true,
      "box": [
       240,
-      1122,
+      3876,
       240,
       32
      ]
@@ -920,7 +2308,7 @@
      "fps": 6,
      "box": [
       0,
-      1154,
+      3908,
       80,
       32
      ]
@@ -931,7 +2319,7 @@
      "rim": true,
      "box": [
       80,
-      1154,
+      3908,
       80,
       32
      ]
@@ -941,7 +2329,7 @@
      "fps": 12,
      "box": [
       160,
-      1154,
+      3908,
       120,
       32
      ]
@@ -952,7 +2340,7 @@
      "rim": true,
      "box": [
       280,
-      1154,
+      3908,
       120,
       32
      ]
@@ -962,7 +2350,7 @@
      "fps": 5,
      "box": [
       0,
-      1186,
+      3940,
       120,
       32
      ]
@@ -973,7 +2361,7 @@
      "rim": true,
      "box": [
       120,
-      1186,
+      3940,
       120,
       32
      ]
@@ -983,7 +2371,7 @@
      "fps": 12,
      "box": [
       240,
-      1186,
+      3940,
       80,
       32
      ]
@@ -994,7 +2382,7 @@
      "rim": true,
      "box": [
       320,
-      1186,
+      3940,
       80,
       32
      ]
@@ -1004,7 +2392,7 @@
      "fps": 8,
      "box": [
       0,
-      1218,
+      3972,
       160,
       32
      ]
@@ -1015,7 +2403,7 @@
      "rim": true,
      "box": [
       160,
-      1218,
+      3972,
       160,
       32
      ]
@@ -1038,7 +2426,7 @@
      "fps": 12,
      "box": [
       320,
-      1218,
+      3972,
       64,
       16
      ]
@@ -1048,7 +2436,7 @@
      "fps": 12,
      "box": [
       384,
-      1218,
+      3972,
       32,
       16
      ]
@@ -1058,7 +2446,7 @@
      "fps": 10,
      "box": [
       416,
-      1218,
+      3972,
       48,
       16
      ]
@@ -1068,8 +2456,8 @@
      "fps": 2,
      "note": "hanging asleep from the roof by its feet (the top of the frame), wings wrapped",
      "box": [
-      192,
-      1330,
+      464,
+      3972,
       32,
       16
      ]
@@ -1092,7 +2480,7 @@
      "fps": 6,
      "box": [
       0,
-      1250,
+      4004,
       128,
       32
      ]
@@ -1102,7 +2490,7 @@
      "fps": 6,
      "box": [
       128,
-      1250,
+      4004,
       128,
       32
      ]
@@ -1112,7 +2500,7 @@
      "fps": 6,
      "box": [
       256,
-      1250,
+      4004,
       128,
       32
      ]
@@ -1135,7 +2523,7 @@
      "fps": 6,
      "box": [
       0,
-      1282,
+      4036,
       192,
       48
      ]
@@ -1145,7 +2533,7 @@
      "fps": 6,
      "box": [
       192,
-      1282,
+      4036,
       192,
       48
      ]
@@ -1155,7 +2543,7 @@
      "fps": 6,
      "box": [
       0,
-      1330,
+      4084,
       192,
       48
      ]
@@ -1177,8 +2565,8 @@
    "fps": 12,
    "note": "The slinger's pebble, spinning. Origin at its middle; lob it over a ground shadow.",
    "box": [
-    224,
-    1330,
+    192,
+    4084,
     24,
     6
    ]
@@ -1196,8 +2584,8 @@
    "fps": 8,
    "note": "The elite's rock, turning slowly.",
    "box": [
-    248,
-    1330,
+    216,
+    4084,
     40,
     8
    ]
@@ -1215,8 +2603,8 @@
    "fps": 10,
    "note": "One flying piece of the burst rock, pointing right: turn it to its heading.",
    "box": [
-    288,
-    1330,
+    256,
+    4084,
     16,
     5
    ]
@@ -1234,8 +2622,8 @@
    "fps": 12,
    "note": "Dust where a pebble lands. Origin on the landing spot.",
    "box": [
-    304,
-    1330,
+    272,
+    4084,
     56,
     6
    ]
@@ -1254,7 +2642,7 @@
    "note": "The big rock breaks where it lands (the same burst as a rock tile breaking).",
    "box": [
     0,
-    1378,
+    4132,
     192,
     28
    ]
@@ -1273,7 +2661,7 @@
    "note": "NOT USED since 23 Nov: only bosses get marks on the floor (Art principles, rule 24). Kept so nothing that names it breaks.",
    "box": [
     192,
-    1378,
+    4132,
     112,
     14
    ]
