@@ -597,22 +597,36 @@ func _mining() -> void:
 		var p = g.players[0]
 		var tools = g.tools
 		var m: LandMap = g.map
-		var face := _face(m, int(pair[0]))
+		# The nearest tile of it with open ground beside it whose own part of the seam shows (a seam need not cross
+		# every tile of its cluster: since version 94 the nearest copper is out at the Old Quarry, a different cluster).
+		var face: Array = []
+		var tile := Vector2i(-1, -1)
+		var vein := {}
+		var all := 0
+		var mine := 0                # the pixels of the seam that belong to this tile
+		for skip in 12:
+			face = _face(m, int(pair[0]), false, skip)
+			if face.is_empty():
+				break
+			tile = face[0]
+			vein = {}
+			for v in m.veins:
+				if (v["set"] as Dictionary).has(tile):
+					vein = v
+			if vein.is_empty():
+				continue
+			all = (vein["px"] as Dictionary).size()
+			mine = 0
+			for px: Vector2i in vein["px"]:
+				var t := Vector2i(px.x >> 4, px.y >> 4)
+				if t == tile or (not (vein["set"] as Dictionary).has(t) and (vein["own"] as Dictionary).get(px, t) == tile):
+					mine += 1
+			if mine > 0:
+				break
 		_check(not face.is_empty(), "there is %s with open ground beside it" % LandMap.NAMES[int(pair[0])])
 		if face.is_empty():
 			g.queue_free()
 			continue
-		var tile: Vector2i = face[0]
-		var vein := {}
-		for v in m.veins:
-			if (v["set"] as Dictionary).has(tile):
-				vein = v
-		var all: int = (vein["px"] as Dictionary).size()
-		var mine := 0                # the pixels of the seam that belong to this tile
-		for px: Vector2i in vein["px"]:
-			var t := Vector2i(px.x >> 4, px.y >> 4)
-			if t == tile or (not (vein["set"] as Dictionary).has(t) and (vein["own"] as Dictionary).get(px, t) == tile):
-				mine += 1
 		_check(_shown(m, vein) == all and mine > 0, "before mining the whole seam is there (%d pixels, %d of them this tile's)" % [all, mine])
 		await _stand(g, p, tile, face[1])
 		var chunk := LandMap.chunk_key(floori(tile.x / 16.0), floori(tile.y / 16.0))

@@ -142,14 +142,14 @@ static func make(map: LandMap, groups: Array) -> Array:
 		if tile.x < 0:
 			continue
 		var c := {"id": i, "pocket": i, "kind": kind, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
-		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1))))
+		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from))
 		out.append(c)
 	return out
 
 
 ## What one chest holds: {coins, memory, items}. Each chest has dice of its own, so one chest's roll never moves
 ## another's.
-static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1) -> Dictionary:
+static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1, copper_here := true) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WorldGen._mix(seed_value & 0xffffffff, id, 4401)
 	var share := HIDDEN if kind == "hidden" else (RICH if kind == "site" else (FIRST if kind == "first" else 1.0))
@@ -168,6 +168,12 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1)
 		items = [["tin_ore", ORE_MIN]]
 	else:
 		items = [["copper_ore" if copper else "tin_ore", ore]]
+	if not copper_here:
+		# Nearer the cave than the Old Quarry there is no copper (version 94): the chest holds that much tin in its place.
+		var tin := 0
+		for it in items:
+			tin += int(it[1])
+		items = [["tin_ore", tin]]
 	# The accessory: rolled last, so that what chests held before version 47 is what they hold now.
 	var roll := rng.randf()
 	var pick := rng.randi_range(0, Accessories.POOL.size() - 1)

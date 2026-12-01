@@ -185,6 +185,8 @@ func _plans() -> void:
 		var ok_dressed := true
 		var dressed := 0
 		var ok_far := true
+		var copper_chests := 0
+		var copper_near := 0
 		for c in plan:
 			kinds[str(c["kind"])] = int(kinds.get(str(c["kind"]), 0)) + 1
 			by_pocket[int(c["pocket"])] = c
@@ -210,13 +212,20 @@ func _plans() -> void:
 					ok_clear = false
 			if int(c["coins"]) < 1 or int(c["memory"]) < 1 or (c["items"] as Array).is_empty():
 				ok_holds = false
+			# Nearer the cave than the Old Quarry a chest holds no copper (version 94): its tin and what was copper are
+			# one stack of tin (a hidden room's, that held both, up to twelve).
+			var near_pocket := (p["at"] as Vector2).distance_to(cave) < m.copper_from
 			for it in c["items"]:
 				if str(it[0]) == "potion":
 					potions += 1
 					if int(it[1]) != (2 if str(c["kind"]) in ["hidden", "site"] else 1):
 						ok_potions = false
-				elif not (str(it[0]) in ["tin_ore", "copper_ore"]) or int(it[1]) < 1 or int(it[1]) > 6:
+				elif not (str(it[0]) in ["tin_ore", "copper_ore"]) or int(it[1]) < 1 or int(it[1]) > (12 if near_pocket else 6):
 					ok_holds = false
+				if str(it[0]) == "copper_ore":
+					copper_chests += 1
+					if near_pocket:
+						copper_near += 1
 			if str(c["kind"]) == "first" and not (c["items"] as Array).has(["potion", 1]):
 				ok_potions = false
 			var piece := str(c.get("armour", ""))
@@ -240,8 +249,9 @@ func _plans() -> void:
 					if not bool(p.get("hidden", false)) or c["tile"] != p["chest"]:
 						ok_far = false
 					var plain_most := roundi(float(LootPlan.COINS_MAX) * 1.3 * float(LootPlan.RING_SHARE[int(p.get("ring", 1))]))
+					var stacks := 1 if (p["at"] as Vector2).distance_to(cave) < m.copper_from else 2
 					if int(c["coins"]) <= roundi(float(LootPlan.COINS_MIN) * LootPlan.RICH) or str(c["gift"]) == "" \
-							or (c["items"] as Array).filter(func(it): return str(it[0]) != "potion").size() != 2 or plain_most <= 0:
+							or (c["items"] as Array).filter(func(it): return str(it[0]) != "potion").size() != stacks or plain_most <= 0:
 						ok_far = false
 		_check(ok_ground, "world %d: every chest stands on open ground with open ground all round it (a hidden room's may have less)" % seed_value)
 		_check(ok_reach, "world %d: every chest can be walked to from the cave, but for the hidden rooms', which are under their veils (version 72)" % seed_value)
@@ -249,6 +259,7 @@ func _plans() -> void:
 		_check(ok_holds, "world %d: every chest holds coins, Memory and a little ore, never bars (Darren, 25 November)" % seed_value)
 		_check(ok_potions and potions > 1 and potions < plan.size(), "world %d: healing potions in some chests, not all: always one in the first, two in a richer one (version 70; %d of %d)" % [seed_value, potions, plan.size()])
 		_check(ok_dressed and dressed > 0 and float(dressed) < float(plan.size()) * 0.4, "world %d: scrap armour in a few chests, never the first (version 71; a third of the hidden rooms' since version 72; %d of %d)" % [seed_value, dressed, plan.size()])
+		_check(copper_near == 0 and copper_chests > 0, "world %d: no chest in a place nearer the cave than the Old Quarry holds copper (version 94; %d stacks of copper in the chests farther out)" % [seed_value, copper_chests])
 		_check(ok_far and firsts == 1, "world %d: one first chest in the safe hills, the guarded ones where somebody lives, the plain ones where nobody does, the best in the hidden rooms" % seed_value)
 		var sealed := 0
 		var hidden := 0

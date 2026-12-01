@@ -191,6 +191,9 @@ func start_slide(near = null) -> bool:
 		var ore := -1
 		if dice.randf() < SLIDE_VEIN:
 			ore = LandMap.TIN if dice.randf() < 0.5 else LandMap.COPPER
+			var mid := Nav.tile_of(spot["middle"])
+			if ore == LandMap.COPPER and not map.copper_at(mid.x, mid.y):
+				ore = LandMap.TIN      # (nearer the cave than the Old Quarry there is no copper: version 94)
 		slide = {"tiles": spot["tiles"], "middle": spot["middle"], "warn": SLIDE_WARN, "landed": false, "left": SLIDE_LASTS, "ore": ore}
 		running = "slide"
 		started += 1

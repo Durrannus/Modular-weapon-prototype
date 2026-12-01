@@ -299,7 +299,7 @@ func _rules() -> void:
 		for l in m.links:
 			var ra := int(m.pockets[int(l["a"])].get("ring", 0))
 			var rb := int(m.pockets[int(l["b"])].get("ring", 0))
-			if ra != rb:
+			if ra != rb and not l.has("section"):      # (a way cut to join a section is not one of the belt's passes: version 94)
 				var key := mini(ra, rb) * 10 + maxi(ra, rb)
 				cross[key] = int(cross.get(key, 0)) + 1
 		_check(cross.get(12, 0) == WorldGen.PASSES[1] and cross.get(23, 0) == WorldGen.PASSES[2] and cross.size() == 2, "%s: %d passes from the inner ring to the middle, %d from the middle to the outer, none farther (%s)" % [who, WorldGen.PASSES[1], WorldGen.PASSES[2], str(cross)])
@@ -340,6 +340,7 @@ func _rules() -> void:
 		_check(absf(angle_difference(0.0, west)) < 0.6, "%s: the Quarry is in the sector the seed turned 'west' to" % who)
 		# Ore: clusters of tin and copper tiles, with seams drawn through each. In the hills round the base, at least
 		# two of them in rock whose lit face you look at; never two clusters run together; some hidden for the pickaxe.
+		# Since version 94 the base's hills hold tin only: copper starts at the Old Quarry (see _copper below).
 		var tin := 0
 		var copper := 0
 		for y in range(int(m.base.position.y) - 12, int(m.base.end.y) + 12):
@@ -348,7 +349,9 @@ func _rules() -> void:
 					tin += 1
 				elif m.kind(x, y) == LandMap.COPPER:
 					copper += 1
-		_check(tin >= 4 and copper >= 4, "%s: tin and copper in the base's hills (%d and %d tiles)" % [who, tin, copper])
+		_check(tin >= 8 and copper == 0, "%s: tin in the base's hills and no copper (%d and %d tiles)" % [who, tin, copper])
+		_copper(m, who)
+		_whole(m, who)
 		var too_big := 0
 		var run_together := 0
 		var base_face := 0
@@ -502,6 +505,149 @@ func _rules() -> void:
 	_check(far_life >= 0.08 and far_life < life, "and fewer farther out, but some (%d of %d, %d%%)" % [far_lively, far_places, int(far_life * 100.0)])
 	_check(scree_worlds >= n_seeds * 3 / 4, "most worlds have some scree (%d of %d)" % [scree_worlds, n_seeds])
 	print("      %d worlds made, the slowest in %d ms, %.2f layouts tried a world" % [n_seeds, slowest, float(total_tries) / float(n_seeds)])
+
+
+## Version 94. Darren, 1 December 2026: "there is copper right next to the base needs to be further out". The Game
+## Bible, 30 November: "tin near the forge ... first copper at the Old Quarry". No copper lies nearer the cave than
+## the Old Quarry's near edge, and the Quarry's own rock always has some.
+func _copper(m: LandMap, who: String) -> void:
+	var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
+	var q: Vector2 = m.sites["quarry"]["at"]
+	_check(is_equal_approx(m.copper_from, maxf(WorldGen.COPPER_LEAST, q.distance_to(cave) - WorldGen.COPPER_KEEP)) and m.copper_from >= 48.0 and m.copper_from <= 80.0,
+			"%s: copper starts at the Old Quarry's near edge, %d tiles from the cave (the Quarry's middle is %d out)" % [who, int(m.copper_from), int(q.distance_to(cave))])
+	var nearest := INF
+	var near_tin := INF
+	var at_quarry := 0
+	var qp: Dictionary = m.pockets[int(m.sites["quarry"]["pocket"])]
+	for y in range(m.region.position.y, m.region.end.y):
+		for x in range(m.region.position.x, m.region.end.x):
+			var k := m.kind(x, y)
+			if k == LandMap.COPPER:
+				nearest = minf(nearest, Vector2(x - LandMap.MID, y - LandMap.MID).length())
+				if absf(x + 0.5 - q.x) <= float(qp["rx"]) + 9.0 and absf(y + 0.5 - q.y) <= float(qp["ry"]) + 9.0:
+					at_quarry += 1
+			elif k == LandMap.TIN:
+				near_tin = minf(near_tin, Vector2(x - LandMap.MID, y - LandMap.MID).length())
+	_check(nearest >= m.copper_from, "%s: no copper lies nearer the cave than that (the nearest is %d tiles out)" % [who, int(nearest)])
+	_check(near_tin < 24.0, "%s: tin lies right by the base (%d tiles out)" % [who, int(near_tin)])
+	_check(int(m.sites["quarry"].get("copper", 0)) == WorldGen.QUARRY_COPPER and at_quarry >= 8, "%s: the Old Quarry's rock always has copper (%d clusters of its own, %d tiles of copper round it)" % [who, int(m.sites["quarry"].get("copper", 0)), at_quarry])
+	_check(nearest <= q.distance_to(cave) + float(qp["rx"]) + 9.0, "%s: and that is the first copper you come to (the nearest is %d tiles out)" % [who, int(nearest)])
+
+
+## Version 94. Darren, 1 December 2026: "the whole of areas have to be connected, like the hound den isnt all connected
+## in this world i have to dig through to reach the other side". Two things, on the land as it is made, with the things
+## that stop you counted as walls:
+##   - Every open place is one piece of ground: from its middle you can walk to all of it without leaving it.
+##   - Every section (the snow round the Hound Den, the goblin ground before the Scrapyard's gate: WorldGen.SECTIONS)
+##     is one piece too: from the named place you can walk to every open place in the section that is not sealed in
+##     the rock, without leaving the section (by more than a way's bend).
+func _whole(m: LandMap, who: String) -> void:
+	var S := LandMap.SIZE
+	var blocked := m.kinds.duplicate()
+	for t in m.things:
+		if Painter.things.get(str(t["n"]), {}).has("solid"):
+			blocked[(int(t["y"]) / 16) * S + int(t["x"]) / 16] = LandMap.ROCK
+	# Each place: walk from its middle, inside its own box, and look at its own ground.
+	var broken := 0
+	var looked := 0
+	var first := ""
+	for idx in m.pockets.size():
+		var p: Dictionary = m.pockets[idx]
+		if bool(p["sealed"]):
+			continue
+		var at: Vector2 = p["at"]
+		var reach := float(p.get("reach", p["rx"])) + 5.0
+		var box := Rect2i(floori(at.x - reach), floori(at.y - reach), ceili(reach * 2.0) + 1, ceili(reach * 2.0) + 1)
+		# Its own ground: the tiles of its shape, a little in from the edge (the edge is ragged).
+		var own: Array = []
+		if bool(p["glen"]) or p.has("arms"):
+			var d: Vector2 = p["glen_dir"] if bool(p["glen"]) else p["arms"]["dir"]
+			var bend := float(p["glen_bend"]) if bool(p["glen"]) else float(p["arms"]["bend"])
+			var across := Vector2(-d.y, d.x).normalized()
+			var steps := int(d.length() * 2.0)
+			for s in range(-steps, steps + 1):
+				var t := float(s) / float(steps)
+				var q := at + d * t + across * (bend * (t * t - 0.35) + sin(float(s) * 0.21) * 1.0)
+				own.append(Vector2i(floori(q.x), floori(q.y)))
+		if not bool(p["glen"]):
+			var rx := float(p["rx"]) * 0.8
+			var ry := float(p["ry"]) * 0.8
+			for y in range(floori(at.y - ry), ceili(at.y + ry) + 1):
+				for x in range(floori(at.x - rx), ceili(at.x + rx) + 1):
+					var dx := (x + 0.5 - at.x) / rx
+					var dy := (y + 0.5 - at.y) / ry
+					if dx * dx + dy * dy <= 1.0:
+						own.append(Vector2i(x, y))
+		var start := Vector2i(-1, -1)
+		for t: Vector2i in own:
+			if _free(blocked, t.x, t.y) and (start.x < 0 or Vector2(t).distance_to(at) < Vector2(start).distance_to(at)):
+				start = t
+		if start.x < 0:
+			continue
+		looked += 1
+		var seen := _walk(blocked, start, func(x: int, y: int) -> bool: return box.has_point(Vector2i(x, y)))
+		var lost := 0
+		for t: Vector2i in own:
+			if _free(blocked, t.x, t.y) and not seen.has(t.y * S + t.x):
+				lost += 1
+		if lost > 0:
+			broken += 1
+			if first == "":
+				first = "%s at %s, %d tiles" % [str(p["site"]) if str(p["site"]) != "" else "a place", str(Vector2i(at)), lost]
+	_check(broken == 0 and looked >= 60, "%s: every open place is one piece of ground (%d looked at, %d are not: %s)" % [who, looked, broken, first])
+	# Each section.
+	for row in WorldGen.SECTIONS:
+		var name := str(row[0])
+		var c: Vector2 = m.sites[name]["at"]
+		var far := float(row[1]) + 14.0
+		var from := Vector2i(floori(c.x), floori(c.y))
+		for d in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(3, 3), Vector2i(-3, 3)]:
+			if _free(blocked, from.x + d.x, from.y + d.y):
+				from += d
+				break
+		var seen := _walk(blocked, from, func(x: int, y: int) -> bool: return Vector2(x + 0.5, y + 0.5).distance_to(c) <= far)
+		var places := 0
+		var cut := 0
+		for p in m.pockets:
+			if bool(p["sealed"]) or not WorldGen.in_section(m, name, p["at"]):
+				continue
+			places += 1
+			var at := Vector2i(floori(p["at"].x), floori(p["at"].y))
+			var got := false
+			for j in range(-2, 3):
+				for i in range(-2, 3):
+					if seen.has((at.y + j) * S + at.x + i):
+						got = true
+			if not got:
+				cut += 1
+		_check(cut == 0 and places >= 1, "%s: the section round the %s is one piece: all %d of its open places can be walked to from it without leaving the section (%d cannot)" % [who, name, places, cut])
+
+
+func _free(kinds: PackedByteArray, x: int, y: int) -> bool:
+	if x < 0 or y < 0 or x >= LandMap.SIZE or y >= LandMap.SIZE:
+		return false
+	var k := kinds[y * LandMap.SIZE + x]
+	return k != LandMap.ROCK and k != LandMap.TIN and k != LandMap.COPPER and k != LandMap.WATER
+
+
+## Every tile that can be walked to from `from` over tiles that `inside` allows: tile index -> true.
+func _walk(kinds: PackedByteArray, from: Vector2i, inside: Callable) -> Dictionary:
+	var S := LandMap.SIZE
+	var seen := {}
+	if not _free(kinds, from.x, from.y):
+		return seen
+	seen[from.y * S + from.x] = true
+	var stack: Array = [from]
+	while not stack.is_empty():
+		var at: Vector2i = stack.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var q := at + d
+			var qi := q.y * S + q.x
+			if seen.has(qi) or not _free(kinds, q.x, q.y) or not inside.call(q.x, q.y):
+				continue
+			seen[qi] = true
+			stack.append(q)
+	return seen
 
 
 # --- The painter ----------------------------------------------------------------------

@@ -10,7 +10,8 @@ extends RefCounted
 ##     by gaps, footpaths and old dug tunnels (Darren: "most areas to be mineable
 ##     and not big open areas"). About two thirds rock.
 ##   - The base: a clearing outside the cave mouth, ringed by hills 6 to 10 tiles
-##     thick with two to four gaps through them, and tin and copper in the hills.
+##     thick with two to four gaps through them, and tin in the hills. (Tin and
+##     copper before version 94: copper now starts at the Old Quarry. See COPPER_KEEP.)
 ##   - Rings round the cave (the Game Bible's "Highlands size", decided by Darren
 ##     on 22 November after he played the land and found it "quite small": about
 ##     350 tiles from the cave to the edge). Since version 72 a little smaller
@@ -45,6 +46,9 @@ extends RefCounted
 ##     be covered in FOW and then when u mine the entrance the FOW lifts"). Some
 ##     are hidden rooms, each with a chest and an old dug tunnel that stops dead
 ##     at its wall: the fake wall. See _veil.
+##   - Each section (the snow round the Hound Den, the goblin ground before the
+##     Scrapyard) can be walked from end to end without leaving it (version 94).
+##     See SECTIONS.
 ##   - Things are spread thin (Darren: "don't clutter it").
 ##
 ## The numbers are first guesses to tune in play, not decisions.
@@ -57,8 +61,8 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 ## land (tiles, or the things that stand on it): worlds saved before are then laid out again, without what was dug in
 ## them, in place of old holes cut into a land they do not fit. tests/saving.gd keeps a fingerprint of one land and
 ## fails if the land changes while this number does not.
-const GEN := 5
-const NEWS := "The land is a little smaller, with the places closer together, and some chests lie in hidden rooms behind a fake wall at the end of an old tunnel."   # what this making of the land brought (the card of a world laid out again says it)
+const GEN := 6
+const NEWS := "Copper now starts at the Old Quarry, with only tin nearer the cave. The snow round the Hound Den and the goblin ground before the Scrapyard can each be walked from end to end without digging."   # what this making of the land brought (the card of a world laid out again says it)
 
 const MID := LandMap.MID
 const RINGS := [24.0, 106.0, 204.0, 298.0]   # where the base hills, the inner, the middle and the outer ring end (tiles from the cave; version 72: 125, 240 and 350 before)
@@ -71,6 +75,18 @@ const FORECOURT := 6           # the middle of the ground in front of the Scrapy
 const FAULT_AT := 247.0        # the Fault's two ends are this far from the cave ...
 const FAULT_SPAN := 0.2        # ... and this far to either side of south-east (radians): a crack about 100 tiles long
 const TELL := 34.0             # a named place shows in the open places this near it (bones near the Den, goblin litter near the Scrapyard)
+## The land's sections (version 94; Darren, 1 December 2026: "the whole of areas have to be connected, like the hound
+## den isnt all connected in this world i have to dig through to reach the other side"). A section is the ground
+## round a named place that has a look and a people of its own: the snow round the Hound Den (snow.gd: REACH and the
+## EDGE it thins out over) and the goblin ground before the Scrapyard's gate (foe_plan.gd: SCRAP_REACH; the places
+## beside and behind the Scrapyard's block are not counted, the Scrapyard itself stands between). It lies across
+## the belts of rock between the rings, and a belt has only a handful of passes, so part of a section could lie
+## beyond one with no way to it but the pickaxe. Now every open place in a section that can be walked to at all can
+## be walked to from every other one without leaving the section: where the ways did not do that already, one more
+## is cut between the two nearest places of its two parts (_join_sections). The numbers are the land's own (the lab
+## can change the snow's reach, and the land must not change with it): [named place, tiles round its middle].
+const SECTIONS := [["den", 66.0], ["scrapyard", 75.0]]
+const SECTION_WAY := 46.0      # such a way is never longer than this (tiles between the middles of the two places)
 const CELL := 40               # the open places are sorted into squares this many tiles a side, so that a new one is only measured against those near it
 
 ## What differs from ring to ring. Entry 0 is not used; 1 is the inner ring (exactly as it was when it was the whole
@@ -110,6 +126,13 @@ const SPACING := 16.0          # tiles between the middles of two open places (1
 const HILL_KEEP := 9.0         # nothing but the gaps comes this close to the clearing's edge
 const BIG_MOST := 6            # never more big open places than this (Darren: "not big open areas")
 const DEEP_ORE := 28           # clusters of ore buried in the rock, away from every open place
+## Copper starts at the Old Quarry (version 94; Darren, 1 December 2026: "there is copper right next to the base needs
+## to be further out"; the Game Bible, 30 November: "tin near the forge ... first copper at the Old Quarry"). Nearer
+## the cave than the Quarry's near edge every cluster of ore is tin: in the base's hills, on the edges of the open
+## places, and buried in the rock. The Quarry's own rock always has copper. Claude's numbers.
+const COPPER_KEEP := 9.0       # copper starts this many tiles nearer the cave than the Old Quarry's middle: its near edge
+const COPPER_LEAST := 48.0     # ... and never nearer the cave than this
+const QUARRY_COPPER := 2       # the Old Quarry's rock always has this many clusters of copper (and any its dice give it besides)
 ## Small groves of pines in the open places (version 58; Darren, 25 November: "We need more trees also for wood because
 ## it seems a bit bare and they are a basic material"). They are stood after everything else, with dice of their own,
 ## so how many there are (the lab: Players > In the Highlands) moves nothing else on the land. See _groves.
@@ -147,6 +170,7 @@ var far := RandomNumberGenerator.new()    # the middle and outer rings' own dice
 var far_ore := RandomNumberGenerator.new()
 var grove := RandomNumberGenerator.new()  # the pine groves' own dice (see _groves)
 var hide := RandomNumberGenerator.new()   # the hidden rooms' own dice (see _veil)
+var join := RandomNumberGenerator.new()   # the sections' own dice (see _join_sections): the ways that join a section move no other way
 var inner_n := 0               # the open places before this number are the base's and the inner ring's
 var rings := true              # are the middle and outer rings made? (Always, but for one of the tools.)
 var yard := Rect2i()           # the Scrapyard's block of rock (tiles)
@@ -309,6 +333,7 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	far_ore.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 6000 + attempt)
 	grove.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 7000 + attempt)
 	hide.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 8000 + attempt)
+	join.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 9000 + attempt)
 	ns = rng.randi() & 0xffff
 	m.turn = rng.randf() * TAU
 	rings = not OS.has_environment("HL_INNER_ONLY")      # (for checking that the rings beyond did not move the inner one: tools/land_mark.gd)
@@ -572,6 +597,7 @@ func _sites() -> void:
 	# The Old Quarry is "west" in the plan, in the middle of the inner ring. The seed turns the compass.
 	var qa := m.turn + PI + rng.randf_range(-0.3, 0.3)
 	var q := centre + Vector2(cos(qa), sin(qa)) * rng.randf_range(61.0, 85.0)
+	m.copper_from = maxf(COPPER_LEAST, q.distance_to(centre) - COPPER_KEEP)
 	# The Keeper's Watchpost is towards the ring's edge, and never near the Quarry (named places keep at least 40 tiles apart).
 	var w := q
 	for t in 60:
@@ -1430,6 +1456,8 @@ func _cover_plants() -> void:
 func _vein(start: Vector2i, n: int, k: int, dice: RandomNumberGenerator = null) -> int:
 	if dice == null:
 		dice = ore
+	if k == COPPER and not m.copper_at(start.x, start.y):
+		k = TIN                    # (nearer the cave than the Old Quarry: tin. The same dice are rolled, so nothing else moves.)
 	if m.kind(start.x, start.y) != ROCK or _locked(start.x, start.y) or _ore_near(start, {}):
 		return 0
 	var lump: Array = [start]
@@ -1445,6 +1473,8 @@ func _vein(start: Vector2i, n: int, k: int, dice: RandomNumberGenerator = null) 
 		var grown := box.merge(Rect2i(at, Vector2i.ONE))
 		if grown.size.x > 6 or grown.size.y > 4:
 			continue
+		if k == COPPER and not m.copper_at(at.x, at.y):
+			continue               # (a cluster of copper never grows back towards the cave past where copper starts)
 		if m.kind(at.x, at.y) == ROCK and not _locked(at.x, at.y) and not _ore_near(at, own):
 			m.set_kind(at.x, at.y, k)
 			lump.append(at)
@@ -1468,9 +1498,10 @@ func _ore_near(at: Vector2i, own: Dictionary) -> bool:
 
 ## Where the ore is. It has its own dice, so a change to the ore never moves the plants and stones.
 func _ore() -> void:
-	# In the hills round the base, so the first dig is also the first ore: two clusters of tin and two of copper
-	# (the Game Bible: "tin and copper veins in the hill above the forge"). First choice is rock with open ground
-	# to its south: its lit face is what you look at from the clearing, and a seam shows brightest there.
+	# In the hills round the base, so the first dig is also the first ore: four clusters of tin (two of tin and two of
+	# copper before version 94: _vein makes tin of any copper nearer the cave than the Old Quarry). First choice is
+	# rock with open ground to its south: its lit face is what you look at from the clearing, and a seam shows
+	# brightest there.
 	var rim: Array = []
 	var faces: Array = []
 	for y in range(floori(m.base.position.y) - 4, ceili(m.base.end.y) + 5):
@@ -1551,6 +1582,20 @@ func _ore() -> void:
 						buried = false
 			if buried and _vein(at, 5 + far_ore.randi() % (3 + ring), TIN if far_ore.randf() < float(rule["deep_tin"]) else COPPER, far_ore) > 0:
 				deep += 1
+	# The Old Quarry is where copper starts: its rock always has some, in a face you look at if there is one. (Last,
+	# with the ore's own dice, so it moves nothing else.)
+	var quarry: Dictionary = m.pockets[int(m.sites["quarry"]["pocket"])]
+	var q_rim: Array = _spots(quarry)["rim"].filter(func(at): return m.copper_at(at.x, at.y))
+	var q_faces: Array = q_rim.filter(func(at): return m.walkable(at.x, at.y + 1))
+	var q_used: Array = []
+	var q_made := 0
+	for go in 24:
+		if q_made >= QUARRY_COPPER:
+			break
+		var at := _take(q_faces if go < 12 else q_rim, q_used, 6.0 if go < 18 else 4.0, ore)
+		if at.x >= 0 and _vein(at, 5 + ore.randi() % 3, COPPER) > 0:
+			q_made += 1
+	m.sites["quarry"]["copper"] = q_made
 
 
 ## Things on the land, a few to a place and well apart (Darren: "don't clutter it").
@@ -1715,6 +1760,10 @@ func _groves() -> void:
 	for t in m.things:
 		var at := Vector2(float(t["x"]) / 16.0, float(t["y"]) / 16.0)
 		_file(standing, Vector2i(floori(at.x / 8.0), floori(at.y / 8.0)), at)
+	var named: Array = []          # the middles of the named places and of the ground before the base's gaps
+	for p in m.pockets:
+		if str(p["site"]) != "" or bool(p["gate"]):
+			named.append(p["at"])
 	for idx in m.pockets.size():
 		var p: Dictionary = m.pockets[idx]
 		if str(p["site"]) != "" or bool(p["gate"]):
@@ -1725,10 +1774,15 @@ func _groves() -> void:
 			continue
 		var mid: Vector2 = p["at"]
 		var glen := bool(p["glen"])
+		var close_named: Array = named.filter(func(o): return (o as Vector2).distance_to(mid) < 48.0)
 		var spots: Array = []
 		for at: Vector2i in _spots(p)["roomy"]:
 			var here := Vector2(at) + Vector2(0.5, 0.5)
 			if not glen and here.y > mid.y + 0.5 and absf(here.x - mid.x) < float(p["rx"]) * 0.5:
+				continue
+			# Never nearer a named place's middle than its own place's: that ground is the named place's (a long
+			# place's box of spots reaches a good way down the way to its neighbour; version 94).
+			if close_named.any(func(o): return here.distance_to(o) <= here.distance_to(mid)):
 				continue
 			var open := true
 			for j in range(-3, 2):
@@ -2455,6 +2509,93 @@ func _far_links() -> void:
 		var a: int = e[0]
 		var b: int = e[1]
 		_cut_way(a, b, far, float(RING[maxi(ring[a], ring[b])]["tunnel"]), ring[a] != ring[b], a == court or b == court)
+	# The sections, last and with dice of their own: every way above is cut as it was before there were sections.
+	for e in _join_sections(state, ring, joined, court):
+		var a: int = e[0]
+		var b: int = e[1]
+		_cut_way(a, b, join, float(RING[maxi(ring[a], ring[b])]["tunnel"]), ring[a] != ring[b])
+		m.links[m.links.size() - 1]["section"] = str(e[2])
+
+
+## Is this point (tiles) in the section round that named place? (See SECTIONS. The checks ask it too.)
+static func in_section(map: LandMap, name: String, at: Vector2) -> bool:
+	if not map.sites.has(name):
+		return false
+	for row in SECTIONS:
+		if str(row[0]) != name:
+			continue
+		if at.distance_to(map.sites[name]["at"]) > float(row[1]):
+			return false
+		if name == "scrapyard" and map.sites[name].has("rect"):
+			return at.y >= float((map.sites[name]["rect"] as Rect2i).end.y)      # (before the gate: below the block's south wall)
+		return true
+	return false
+
+
+## The ways that join each section into one (see SECTIONS): [[a, b, the section's name]], in the order they are to be
+## cut. A section's places are the ones the ways above reach (state 1) whose middle lies in it. They fall into parts:
+## places joined to each other by ways between two of the section's own places. While there is more than one part,
+## the two nearest places of two different parts are joined, if a way can go between them: no longer than
+## SECTION_WAY, clear of the Scrapyard's block and the Fault, clear of the base's hills, and across no way that is
+## already there. (So the ground before the Scrapyard's gate, which had one road in, can get a second way.) A part
+## no way can be cut to stays as it is.
+func _join_sections(state: PackedByteArray, ring: PackedByteArray, joined: Dictionary, _court: int) -> Array:
+	var out: Array = []
+	for row in SECTIONS:
+		var name := str(row[0])
+		if not m.sites.has(name):
+			continue
+		var c: Vector2 = m.sites[name]["at"]
+		var members: Array = []
+		for i in m.pockets.size():
+			if state[i] == 1 and in_section(m, name, p_at[i]):
+				members.append(i)
+		# Which part each place is in: the lowest number among the places it is joined to, through the section.
+		var part := {}
+		for i: int in members:
+			part[i] = i
+		var moved := true
+		while moved:
+			moved = false
+			for i: int in members:
+				for j: int in members:
+					if j > i and joined.has(i * 4096 + j) and part[i] != part[j]:
+						var low := mini(part[i], part[j])
+						part[i] = low
+						part[j] = low
+						moved = true
+		while true:
+			var pairs: Array = []
+			for i: int in members:
+				for j: int in members:
+					if j <= i or part[i] == part[j] or absi(ring[i] - ring[j]) > 1:
+						continue
+					var d := p_at[i].distance_to(p_at[j])
+					if d <= SECTION_WAY:
+						pairs.append([d, i, j])
+			pairs.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and (x[1] < y[1] or (x[1] == y[1] and x[2] < y[2]))))
+			var made := false
+			for pair in pairs:
+				var i: int = pair[1]
+				var j: int = pair[2]
+				var a := p_at[i]
+				var b := p_at[j]
+				if not _clear_of_keeps(a, b) or ((i < inner_n or j < inner_n) and not _clear_of_base(a, b)) or _crosses_far(i, j):
+					continue
+				out.append([i, j, name])
+				_edge_note(i, j)
+				joined[i * 4096 + j] = true
+				joined[j * 4096 + i] = true
+				var from: int = maxi(part[i], part[j])
+				var to: int = mini(part[i], part[j])
+				for k: int in members:
+					if part[k] == from:
+						part[k] = to
+				made = true
+				break
+			if not made:
+				break
+	return out
 
 
 ## The ground of the Fault and of the Scrapyard's front.

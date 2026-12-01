@@ -88,6 +88,18 @@ var opened: Array = []           # the veils lifted since the land was made, in 
 ## it is (ROCK, TIN or COPPER). Saved with the world as "filled"; digging one takes it out again.
 var filled := {}
 
+## Where copper starts (version 94; Darren, 1 December 2026: "there is copper right next to the base needs to be
+## further out"): no copper lies nearer the cave than this many tiles. It is the Old Quarry's near edge (the Game Bible,
+## 30 November: "first copper at the Old Quarry"), set by world_gen.gd when the land is made. `copper_at` is asked by
+## whatever puts ore on the land or in a chest.
+var copper_from := 0.0
+
+
+## May copper lie on this tile? (Tiles; the middle of the tile is measured.)
+func copper_at(x: int, y: int) -> bool:
+	return Vector2(x - MID, y - MID).length() >= copper_from
+
+
 ## Rock that is locked for good by something cut into the land after it was made (the Throne Room's walls,
 ## version 48): tiles inside any of these can never be dug. Rect2i, in tiles. Never saved: it is set again on
 ## every opening of the world.
