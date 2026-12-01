@@ -1399,7 +1399,25 @@
  "stones": {
   "passive": "round (as before)",
   "active": "square, 24 x 24 inside the 26 x 26 frame; hook, whirlwind and leap were redrawn square under the same file names",
+  "colours_v90": "since version 90 (Art builder 2's forge ring mock-up, passed by Darren on 1 December) a passive rune's icon is teal (face 6ab0a4, shade 2f8584, rim 173f4c, glint c4ecd8, glyph 13222f) and an active rune's is purple (a886c8, 74508f, 3a2450, e0d0f0, glyph 201030): the same pixels, the amber ramp (ffc850, f06a2a, 6b3434, fff0b4, glyph 2c1a2c) swapped by tools/forge_ring/bake.py. The amber pictures are in the repository's history",
+  "mark_active": {
+   "file": "swing/ui/mark_active.png",
+   "size": [
+    6,
+    6
+   ],
+   "note": "the purple square in front of an active rune on the forge's summary line (version 90)"
+  },
+  "mark_passive": {
+   "file": "swing/ui/mark_passive.png",
+   "size": [
+    6,
+    6
+   ],
+   "note": "the teal round in front of a passive rune on the forge's summary line (version 90)"
+  },
   "active_badge": {
+   "note": "not drawn since version 90: an active rune's seat shows its real button on this corner instead (cave/ui/prompt_*.png, SwingBuild.ABILITY_PROMPTS); a rune still in the tray has none",
    "file": "swing/ui/active_badge.png",
    "size": [
     9,
@@ -1418,6 +1436,7 @@
    ]
   },
   "tray_active": {
+   "note": "since version 90 in the actives' purple (a886c8 over 74508f); it was amber",
    "file": "swing/ui/tray_active.png",
    "size": [
     60,

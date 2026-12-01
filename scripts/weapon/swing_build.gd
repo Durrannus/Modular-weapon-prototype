@@ -1408,15 +1408,16 @@ const WHEN_NTH := {"finisher": "Every third finisher", "hit": "Every third hit",
 
 
 ## One plain sentence per rune, e.g. "Your finisher sends two shockwaves forward."
-## keys: what this player's ability buttons are called (ABILITY_KEYS), for
-## active runes: "Press Q: pulls enemies in."
-static func sentence(e: Dictionary, keys: Array = ABILITY_KEYS["kbm"]) -> String:
+## An active rune's sentence does not say which button it is on, nor to press or
+## hold it: the forge shows the button itself on the rune's seat (Darren, 1
+## December: "It shows the button now so no need to say hold right click etc").
+static func sentence(e: Dictionary) -> String:
 	var n: int = e["count"]
 	var big: bool = float(e["size"]) > 1.0
 	var times := "" if n == 1 else (" twice" if n == 2 else " %d times" % n)
 	var trig: String = e["trigger"]
 	if trig == "active":
-		return _active_sentence(e, keys)
+		return _active_sentence(e)
 	if str(e["id"]) in ["pierce", "ricochet", "steady_aim"]:
 		return _bow_sentence(e)
 	if str(e["id"]) in ["momentum", "stagger", "aftershock"]:
@@ -1613,13 +1614,12 @@ static func _passive_cost() -> String:
 	return " Costs %d mana each time." % roundi(PASSIVE_MANA) if PASSIVE_MANA > 0.0 else ""
 
 
-## The sentence for a rune on an ability button: what to press, what it does, and
-## how long it takes to come back.
-static func _active_sentence(e: Dictionary, keys: Array) -> String:
+## The sentence for a rune on an ability button: what it does, and how long it
+## takes to come back. (Until version 89 it began "Hold right mouse:".)
+static func _active_sentence(e: Dictionary) -> String:
 	var f: Dictionary = FITTINGS[e["id"]]
 	var n: int = e["count"]
 	var big: bool = float(e["size"]) > 1.0
-	var key: String = str(keys[clampi(int(e.get("button", 0)), 0, keys.size() - 1)])
 	var what := ""
 	match str(e["id"]):
 		"hook":
@@ -1671,7 +1671,6 @@ static func _active_sentence(e: Dictionary, keys: Array) -> String:
 		what += ", three times as strong"
 		if e["id"] == "arrow_rain":
 			what += " and pinning enemies"
-	var how: String = {"hold": "Hold %s", "charge": "Hold %s, then let go"}.get(f["use"], "Press %s") % key
 	# (A staff's runes cost mana: said with the recharge, so that what comes after
 	# it, like Every Hit's half a second off, still reads as about the recharge.)
 	var back := "Recharges in %d seconds." % roundi(float(f["recharge"]) * slow)
@@ -1679,7 +1678,7 @@ static func _active_sentence(e: Dictionary, keys: Array) -> String:
 	if mana > 0.0:
 		back = "Costs %d mana%s and recharges in %d seconds." % [roundi(mana / (float(n) if f.get("mana", false) else 1.0)), " a pulse" if f.get("mana", false) else "",
 			roundi(float(f["recharge"]) * slow)]
-	var s := "%s: %s. %s" % [how, what, back]
+	var s := "%s%s. %s" % [what.left(1).to_upper(), what.substr(1), back]
 	if float(e.get("refund", 0.0)) > 0.0:
 		s += " Each hit you land takes half a second off."
 	if "dodge" in e.get("also", []):
@@ -1711,16 +1710,18 @@ static func _active_sentence(e: Dictionary, keys: Array) -> String:
 
 ## A rune's sentence with no thread on it: what the bare rune does. The forge
 ## writes this under the rune's name, and each thread's own line under that.
-static func base_sentence(e: Dictionary, keys: Array = ABILITY_KEYS["kbm"]) -> String:
+static func base_sentence(e: Dictionary) -> String:
 	var bare := {"id": e["id"], "slot": e.get("slot", 0), "bands": [], "band_slots": [], "trigger": FITTINGS[e["id"]]["trigger"],
 		"count": 1, "size": 1.0, "power": 1.0, "every": 1, "also": [], "mirror": false}
 	if e.has("button"):
 		bare["button"] = e["button"]
-	return sentence(bare, keys)
+	return sentence(bare)
 
 
 ## What each thread on a rune adds, a short line for each kind of thread, in the
-## order they sit on the ring: [{band, name, text}]. (Darren, 21 November: "when u
+## order they sit on the ring: [{band, name, text}]. A line says what the thread
+## does and never what it replaces: "up to twelve turns", not "..., not six"
+## (Darren, 1 December). (Darren, 21 November: "when u
 ## hover a rune, any threads affecting it to show then and what they increase.
 ## rather than just a big decription".) A thread that does nothing to this rune
 ## has no line: the forge says why under "what it does".
@@ -1765,7 +1766,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"shockwave": return "%s waves" % _num(n)
 				"shards": return "%s bursts of shards" % _num(n)
 				"weak_point": return "marks up to %s enemies" % _num(n)
-				"whirlwind": return "up to %s turns, not %s" % [_num(int(f["turns"]) * n), _num(int(f["turns"]))]
+				"whirlwind": return "up to %s turns" % _num(int(f["turns"]) * n)
 				"leap": return "then leaps to the next enemy" if n == 2 else "then %s more leaps" % _num(n - 1)
 				"ghostwield": return "the ghost copies each swing %s" % times
 				"hook": return "then a second chain, at another enemy" if n == 2 else "then %s more chains" % _num(n - 1)
@@ -1781,7 +1782,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"quake": return "then a second crack" if n == 2 else "then %s more cracks" % _num(n - 1)
 				"bulwark": return "its burst stuns for %s as long" % times
 				"orbit": return "%s orbs" % _num(n)
-				"chain": return "jumps to %s enemies, not %s" % [_num(mini(CHAIN_JUMPS * n, 9)), _num(CHAIN_JUMPS)]
+				"chain": return "jumps to %s enemies" % _num(mini(CHAIN_JUMPS * n, 9))
 				"overflow": return "every other big bolt is cast %s" % times
 				"nova": return "%s rings" % _num(n)
 				"lance": return "%d mana a pulse, so about %s seconds" % [roundi(float(RUNE_MANA.get("lance", 0.0)) / float(n)), _num(roundi(lance_time(n)))]
@@ -1796,12 +1797,12 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"weak_point": return "a bigger spot to hit"
 				"whirlwind": return "a bigger circle"
 				"leap": return "leaps from further away"
-				"ghostwield": return "the ghost stays %d seconds, not %d" % [roundi(ghost_time(size)), roundi(ghost_time(1.0))]
+				"ghostwield": return "the ghost stays %d seconds" % roundi(ghost_time(size))
 				"hook": return "the chain reaches further"
 				"pierce": return "the arrow cuts a wider path"
 				"ricochet": return "it jumps from further away"
-				"steady_aim": return "builds up to +%d%%, not +%d%%" % [roundi(steady_cap(e) * 100.0), roundi(STEADY_CAP * 100.0)]
-				"volley": return "%s arrows, not %s" % [_num(volley_arrows(size)), _num(volley_arrows(1.0))]
+				"steady_aim": return "builds up to +%d%%" % roundi(steady_cap(e) * 100.0)
+				"volley": return "%s arrows" % _num(volley_arrows(size))
 				"snipe": return "a longer moment for the perfect shot"
 				"arrow_rain": return "a bigger area"
 				"momentum": return "each step adds +%d%%" % roundi(momentum_step(e) * 100.0)
@@ -1818,7 +1819,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"overflow": return "the big bolt bursts wide where it lands"
 				"nova": return "a bigger ring"
 				"lance": return "a thicker beam"
-				"spectre": return "the ghost stays %d seconds, not %d" % [roundi(spectre_time(size)), roundi(spectre_time(1.0))]
+				"spectre": return "the ghost stays %d seconds" % roundi(spectre_time(size))
 			return "it is bigger"
 		"every_hit":
 			if active:

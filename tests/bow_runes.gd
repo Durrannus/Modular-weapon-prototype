@@ -215,13 +215,13 @@ func _run() -> void:
 		["steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +50%. Moving resets it.",
 		["wider", "on_dodge", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster, up to +80%. Walking resets it, dodging doesn't.",
 		["saved_up", "steady_aim"]: "Stand still while you shoot and you shoot faster and faster slowly, up to +50%. Once it is full, every third arrow hits three times as hard. Moving resets it.",
-		["volley"]: "Press right mouse: looses three arrows in a spread. Recharges in 4 seconds.",
-		["wider", "twice", "volley"]: "Press right mouse: looses five arrows in a spread, twice. Recharges in 4 seconds.",
-		["snipe"]: "Hold right mouse, then let go: one heavy shot that does more the farther it flies. Recharges in 6 seconds.",
-		["on_dodge", "snipe"]: "Hold right mouse, then let go: one heavy shot that does more the farther it flies. Recharges in 6 seconds. Dodging looses a quick, weak one too.",
-		["arrow_rain"]: "Press right mouse: marks the ground where you aim, and arrows pour down on it for 3 seconds. Recharges in 8 seconds.",
-		["saved_up", "arrow_rain"]: "Press right mouse: marks the ground where you aim, and arrows pour down on it for 3 seconds, three times as strong and pinning enemies. Recharges in 24 seconds.",
-		["every_hit", "twice", "arrow_rain"]: "Press right mouse: marks the ground where you aim, and arrows pour down on it for 3 seconds, then again. Recharges in 8 seconds. Each hit you land takes half a second off.",
+		["volley"]: "Looses three arrows in a spread. Recharges in 4 seconds.",
+		["wider", "twice", "volley"]: "Looses five arrows in a spread, twice. Recharges in 4 seconds.",
+		["snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds.",
+		["on_dodge", "snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds. Dodging looses a quick, weak one too.",
+		["arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds. Recharges in 8 seconds.",
+		["saved_up", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, three times as strong and pinning enemies. Recharges in 24 seconds.",
+		["every_hit", "twice", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, then again. Recharges in 8 seconds. Each hit you land takes half a second off.",
 	}
 	for line in says:
 		var said: String = SwingBuild.sentence(_effect(line))

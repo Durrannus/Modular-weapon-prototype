@@ -380,7 +380,7 @@
     13,
     13
    ],
-   "note": "the thread in the tray and in a seat"
+   "note": "the thread in the tray and in a seat. Since version 90 a hollow bronze ring (the thread icons' own ramp: 3e1c28, 6a3430, cf8a48, f0c070, ffc850, fff0b4) whose line is the thread's own stitch: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit), knots that grow (Saved Up), a zigzag (On Dodge). Drawn by tools/forge_ring/bake.py from Art builder 2's mock-up code"
   },
   "twice_line": {
    "file": "spirit/threads/twice_line.png",
@@ -419,7 +419,7 @@
     13,
     13
    ],
-   "note": "the thread in the tray and in a seat"
+   "note": "the thread in the tray and in a seat. Since version 90 a hollow bronze ring (the thread icons' own ramp: 3e1c28, 6a3430, cf8a48, f0c070, ffc850, fff0b4) whose line is the thread's own stitch: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit), knots that grow (Saved Up), a zigzag (On Dodge). Drawn by tools/forge_ring/bake.py from Art builder 2's mock-up code"
   },
   "wider_line": {
    "file": "spirit/threads/wider_line.png",
@@ -458,7 +458,7 @@
     13,
     13
    ],
-   "note": "the thread in the tray and in a seat"
+   "note": "the thread in the tray and in a seat. Since version 90 a hollow bronze ring (the thread icons' own ramp: 3e1c28, 6a3430, cf8a48, f0c070, ffc850, fff0b4) whose line is the thread's own stitch: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit), knots that grow (Saved Up), a zigzag (On Dodge). Drawn by tools/forge_ring/bake.py from Art builder 2's mock-up code"
   },
   "every_hit_line": {
    "file": "spirit/threads/every_hit_line.png",
@@ -497,7 +497,7 @@
     13,
     13
    ],
-   "note": "the thread in the tray and in a seat"
+   "note": "the thread in the tray and in a seat. Since version 90 a hollow bronze ring (the thread icons' own ramp: 3e1c28, 6a3430, cf8a48, f0c070, ffc850, fff0b4) whose line is the thread's own stitch: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit), knots that grow (Saved Up), a zigzag (On Dodge). Drawn by tools/forge_ring/bake.py from Art builder 2's mock-up code"
   },
   "saved_up_line": {
    "file": "spirit/threads/saved_up_line.png",
@@ -536,7 +536,7 @@
     13,
     13
    ],
-   "note": "the thread in the tray and in a seat"
+   "note": "the thread in the tray and in a seat. Since version 90 a hollow bronze ring (the thread icons' own ramp: 3e1c28, 6a3430, cf8a48, f0c070, ffc850, fff0b4) whose line is the thread's own stitch: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit), knots that grow (Saved Up), a zigzag (On Dodge). Drawn by tools/forge_ring/bake.py from Art builder 2's mock-up code"
   },
   "on_dodge_line": {
    "file": "spirit/threads/on_dodge_line.png",
@@ -638,6 +638,7 @@
   "part_arcs": "outside the seats (radius 108) a 1 px arc in #12383e spans each part's seats, with the part's name beside it (GRIP, BLADE)",
   "special_seat": "seat_special is for a seat a rare part gives with a rule of its own (today: the Gilded Grip's ruby socket, which doubles what is in it)",
   "thread_rule": {
+   "since_version_90": "NOT DRAWN ANY MORE. An arrow runs along the ring from each thread to the rune it changes (swing_forge.gd: links, link_span, _ring_picture): a bronze line (f0c070) a good two pixels wide with a dark pixel (0f0b18) each side and a head 7 long and 10 wide (ffc850 inside). A thread doing nothing has no arrow and its ring is dimmed. The *_line pictures are kept but not used. What follows is the rule as it was until version 89",
    "what": "A thread sits in a seat like a rune, and its line runs along the ring from its seat to the next seat. Lit (ember #ffec98 on the centre line, #ffc850 off it) when the next seat holds a rune, idle (verdigris #2a7f70 / #1a5654) when it does not. s = px along the line from the thread's seat, d = px off the centre line, u = s / length. A pixel is part of the thread when:",
    "twice": "abs(abs(d) - 1.5) < 0.6",
    "wider": "abs(d) < 0.6 or abs(abs(d) - (0.5 + 3.4 * u)) < 0.6",

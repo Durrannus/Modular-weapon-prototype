@@ -40,6 +40,7 @@ func _init() -> void:
 	test_blade_shapes()
 	test_presets()
 	test_thread_lines()
+	test_plain_words()
 	test_hand_pictures()
 	print("%d checks, %d failed" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -124,7 +125,7 @@ func test_ringed_grip() -> void:
 func test_sentences() -> void:
 	var r := SwingBuild.resolve(["twice", "shockwave", "wider", "hook"])
 	eq(SwingBuild.sentence(effect(r, "shockwave")), "Your finisher sends two shockwaves forward.", "Shockwave x2 sentence")
-	eq(SwingBuild.sentence(effect(r, "hook")), "Press right mouse: a chain drags the enemy nearest your aim to you from further away. Recharges in 4 seconds.", "wide Hook sentence")
+	eq(SwingBuild.sentence(effect(r, "hook")), "A chain drags the enemy nearest your aim to you from further away. Recharges in 4 seconds.", "wide Hook sentence")
 	for id in SwingBuild.FITTING_ORDER:
 		if SwingBuild.FITTINGS[id]["kind"] != "rune":
 			continue
@@ -173,15 +174,15 @@ func test_leap() -> void:
 	var e := effect(SwingBuild.resolve(["leap"]), "leap")
 	eq(e["trigger"], "active", "Leap waits for its button")
 	eq(SwingBuild.FITTINGS["leap"]["use"], "press", "Leap is used with a press")
-	eq(SwingBuild.sentence(e), "Press right mouse: leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds.", "Leap sentence")
+	eq(SwingBuild.sentence(e), "Leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds.", "Leap sentence")
 	var t := effect(SwingBuild.resolve(["twice", "wider", "leap"]), "leap")
-	eq(SwingBuild.sentence(t), "Press right mouse: leaps you to the nearest enemy from further away and strikes it from your blade's reach, then the next one. Recharges in 3 seconds.", "Leap x2 wide sentence")
+	eq(SwingBuild.sentence(t), "Leaps you to the nearest enemy from further away and strikes it from your blade's reach, then the next one. Recharges in 3 seconds.", "Leap x2 wide sentence")
 	eq(SwingBuild.abilities([effect(SwingBuild.resolve(["saved_up", "leap"]), "leap")])[0]["recharge"], 9.0, "Saved Up makes Leap three times as slow to recharge")
 	# Every Hit on an active rune (11 November afternoon): it stays on its button,
 	# and each hit you land takes half a second off its recharge.
 	var auto := effect(SwingBuild.resolve(["every_hit", "leap"]), "leap")
 	eq([auto["trigger"], auto["power"], auto.get("refund", 0.0)], ["active", 1.0, 0.5], "Every Hit leaves Leap on its button at full strength, with half a second back a hit")
-	eq(SwingBuild.sentence(auto), "Press right mouse: leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds. Each hit you land takes half a second off.", "Every Hit Leap sentence")
+	eq(SwingBuild.sentence(auto), "Leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds. Each hit you land takes half a second off.", "Every Hit Leap sentence")
 	check(not SwingBuild.WHEN.has("dodge_attack"), "nothing fires on an attack after a dodge any more")
 
 
@@ -225,8 +226,8 @@ func test_three_buttons() -> void:
 	var a: Array = SwingBuild.abilities(r["effects"])
 	eq(a.size(), 3, "three abilities")
 	eq([a[2]["id"], a[2]["use"], a[2]["recharge"]], ["leap", "press", 3.0], "Leap: a press, 3 seconds")
-	eq(SwingBuild.sentence(effect(r, "leap")), "Press R: leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds.", "the third active rune names the third button")
-	eq(SwingBuild.sentence(effect(r, "leap"), SwingBuild.ABILITY_KEYS["pad"]), "Press B: leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds.", "and the controller's name for it")
+	# (Version 90: the seat on the ring shows the rune's button, so its sentence no longer names one.)
+	eq(SwingBuild.sentence(effect(r, "leap")), "Leaps you to the nearest enemy and strikes it from your blade's reach. Recharges in 3 seconds.", "the third active rune's sentence is the same as the first's: no button in it")
 	for kind in ["kbm", "pad"]:
 		eq([SwingBuild.ABILITY_KEYS[kind].size(), SwingBuild.ABILITY_PROMPTS[kind].size()], [3, 3], kind + " has three ability buttons")
 	var s = SwingBuild.new()
@@ -250,15 +251,15 @@ func test_ghostwield() -> void:
 	var r := SwingBuild.resolve(["whirlwind", "leap", "ghostwield", ""])
 	var e := effect(r, "ghostwield")
 	eq(e.get("button", -1), 2, "third on the sword, third button")
-	eq(SwingBuild.sentence(e), "Press R: a ghost of your sword copies every swing for 8 seconds, at a third of its strength. Recharges in 45 seconds.", "Ghostwield sentence")
+	eq(SwingBuild.sentence(e), "A ghost of your sword copies every swing for 8 seconds, at a third of its strength. Recharges in 45 seconds.", "Ghostwield sentence")
 	eq(SwingBuild.abilities(r["effects"])[2]["recharge"], 45.0, "its button recharges in 45 seconds")
 	# The bands, as the Game Bible lists them.
 	var twice := effect(SwingBuild.resolve(["twice", "ghostwield"]), "ghostwield")
 	eq(twice["count"], 2, "Twice: two copies of each swing")
-	eq(SwingBuild.sentence(twice), "Press right mouse: a ghost of your sword copies every swing twice for 8 seconds, at a third of its strength. Recharges in 45 seconds.", "Twice Ghostwield sentence")
+	eq(SwingBuild.sentence(twice), "A ghost of your sword copies every swing twice for 8 seconds, at a third of its strength. Recharges in 45 seconds.", "Twice Ghostwield sentence")
 	var wider := effect(SwingBuild.resolve(["wider", "ghostwield"]), "ghostwield")
 	eq(snappedf(SwingBuild.ghost_time(float(wider["size"])), 0.01), 10.67, "Wider: a third longer, about 11 seconds instead of 8")
-	eq(SwingBuild.sentence(wider), "Press right mouse: a ghost of your sword copies every swing for 11 seconds, at a third of its strength. Recharges in 45 seconds.", "Wider Ghostwield sentence")
+	eq(SwingBuild.sentence(wider), "A ghost of your sword copies every swing for 11 seconds, at a third of its strength. Recharges in 45 seconds.", "Wider Ghostwield sentence")
 	check(SwingBuild.ghost_time(SwingBuild.MAX_SIZE) < 24.0, "however many Wider bands, under 24 seconds")
 	var every := effect(SwingBuild.resolve(["every_hit", "ghostwield"]), "ghostwield")
 	eq([every["trigger"], every.get("refund", 0.0)], ["active", 0.5], "Every Hit: the recharge rule, half a second a hit")
@@ -266,10 +267,10 @@ func test_ghostwield() -> void:
 	var saved := effect(saved_r, "ghostwield")
 	eq(SwingBuild.ghost_power(float(saved["power"])), 1.0, "Saved Up: the ghost copies at full strength")
 	eq(SwingBuild.abilities(saved_r["effects"])[0]["recharge"], 135.0, "and takes three times as long to come back")
-	eq(SwingBuild.sentence(saved), "Press right mouse: a ghost of your sword copies every swing for 8 seconds, at full strength. Recharges in 135 seconds.", "Saved Up Ghostwield sentence")
+	eq(SwingBuild.sentence(saved), "A ghost of your sword copies every swing for 8 seconds, at full strength. Recharges in 135 seconds.", "Saved Up Ghostwield sentence")
 	var dodge := effect(SwingBuild.resolve(["on_dodge", "ghostwield"]), "ghostwield")
 	eq(dodge["also"], ["dodge"], "On Dodge: the ghost cuts along the dodge")
-	eq(SwingBuild.sentence(dodge), "Press right mouse: a ghost of your sword copies every swing for 8 seconds, at a third of its strength. Recharges in 45 seconds. The ghost also cuts along every dodge.", "On Dodge Ghostwield sentence")
+	eq(SwingBuild.sentence(dodge), "A ghost of your sword copies every swing for 8 seconds, at a third of its strength. Recharges in 45 seconds. The ghost also cuts along every dodge.", "On Dodge Ghostwield sentence")
 	# Two Ghostwield runes share one button; a fourth kind of active rune has none.
 	var two := SwingBuild.resolve(["ghostwield", "ghostwield"])
 	eq(SwingBuild.abilities(two["effects"]).size(), 1, "two Ghostwield runes share a button")
@@ -338,8 +339,8 @@ func test_gilded_ruby() -> void:
 func test_whirlwind() -> void:
 	var e := effect(SwingBuild.resolve(["twice", "wider", "whirlwind"]), "whirlwind")
 	eq(e["trigger"], "active", "Whirlwind waits for its button")
-	eq(SwingBuild.sentence(e), "Hold right mouse: spins for up to twelve turns, cutting everything around you, in a bigger circle. Recharges in 6 seconds.", "Whirlwind x2 wide sentence")
-	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["on_dodge", "whirlwind"]), "whirlwind")), "Hold right mouse: spins for up to six turns, cutting everything around you. Recharges in 6 seconds. Dodging does it too.", "Whirlwind on dodge")
+	eq(SwingBuild.sentence(e), "Spins for up to twelve turns, cutting everything around you, in a bigger circle. Recharges in 6 seconds.", "Whirlwind x2 wide sentence")
+	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["on_dodge", "whirlwind"]), "whirlwind")), "Spins for up to six turns, cutting everything around you. Recharges in 6 seconds. Dodging does it too.", "Whirlwind on dodge")
 
 
 # --- Active and passive runes (Darren, 10 November) ----------------------------------
@@ -375,12 +376,12 @@ func test_active_runes() -> void:
 	var saved := effect(SwingBuild.resolve(["saved_up", "hook"]), "hook")
 	eq([saved["power"], saved["every"]], [3.0, 3], "Saved Up is marked on Hook (in play it stuns what the chain drags in: see tests/combat_rules.gd)")
 	eq(SwingBuild.abilities([saved])[0]["recharge"], 12.0, "and makes it three times as slow to recharge")
-	eq(SwingBuild.sentence(saved), "Press right mouse: a chain drags the enemy nearest your aim to you, stunned for 2 seconds. Recharges in 12 seconds.", "Saved Up Hook sentence")
-	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["twice", "hook"]), "hook")), "Press right mouse: a chain drags the enemy nearest your aim to you, then another. Recharges in 4 seconds.", "Twice Hook sentence")
-	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["on_dodge", "hook"]), "hook")), "Press right mouse: a chain drags the enemy nearest your aim to you. Recharges in 4 seconds. Dodging throws a quick one at the nearest enemy.", "On Dodge Hook sentence")
+	eq(SwingBuild.sentence(saved), "A chain drags the enemy nearest your aim to you, stunned for 2 seconds. Recharges in 12 seconds.", "Saved Up Hook sentence")
+	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["twice", "hook"]), "hook")), "A chain drags the enemy nearest your aim to you, then another. Recharges in 4 seconds.", "Twice Hook sentence")
+	eq(SwingBuild.sentence(effect(SwingBuild.resolve(["on_dodge", "hook"]), "hook")), "A chain drags the enemy nearest your aim to you. Recharges in 4 seconds. Dodging throws a quick one at the nearest enemy.", "On Dodge Hook sentence")
 	var auto := effect(SwingBuild.resolve(["every_hit", "whirlwind"]), "whirlwind")
 	eq([auto["trigger"], auto.get("button", -1)], ["active", 0], "Every Hit leaves Whirlwind on its button")
-	eq(SwingBuild.sentence(auto), "Hold right mouse: spins for up to six turns, cutting everything around you. Recharges in 6 seconds. Each hit you land takes half a second off.", "Every Hit Whirlwind sentence")
+	eq(SwingBuild.sentence(auto), "Spins for up to six turns, cutting everything around you. Recharges in 6 seconds. Each hit you land takes half a second off.", "Every Hit Whirlwind sentence")
 	eq(SwingBuild.abilities([auto])[0]["refund"], 0.5, "and its ability gets half a second back for each hit")
 	eq(SwingBuild.abilities([effect(SwingBuild.resolve(["whirlwind"]), "whirlwind")])[0]["refund"], 0.0, "without the band there is nothing back")
 	check(SwingBuild.resolve(["every_hit", "every_hit", "whirlwind"])["slots"][1].get("unused", false), "a second Every Hit on an active rune does nothing")
@@ -390,8 +391,7 @@ func test_active_runes() -> void:
 	var ruby := effect(SwingBuild.resolve(["", "whirlwind"], 1), "whirlwind")
 	eq(SwingBuild.abilities([ruby])[0]["turns"], 12, "the ruby slot doubles Whirlwind's turns")
 	var second := effect(SwingBuild.resolve(["whirlwind", "hook"]), "hook")
-	eq(SwingBuild.sentence(second), "Press Q: a chain drags the enemy nearest your aim to you. Recharges in 4 seconds.", "the second active rune names the second button")
-	eq(SwingBuild.sentence(second, SwingBuild.ABILITY_KEYS["pad"]), "Press LB: a chain drags the enemy nearest your aim to you. Recharges in 4 seconds.", "and the controller's name for it")
+	eq([int(second["button"]), SwingBuild.sentence(second)], [1, "A chain drags the enemy nearest your aim to you. Recharges in 4 seconds."], "the second active rune is on the second button, and its sentence does not say so (the ring shows it)")
 	# The whole sword.
 	var s = SwingBuild.new()
 	s.load_test("C")
@@ -493,23 +493,62 @@ func _threads(line: Array, id: String) -> Array:
 
 func test_thread_lines() -> void:
 	var e := effect(SwingBuild.resolve(["twice", "wider", "whirlwind"]), "whirlwind")
-	eq(SwingBuild.base_sentence(e), "Hold right mouse: spins for up to six turns, cutting everything around you. Recharges in 6 seconds.", "the bare rune's sentence leaves the threads out")
+	eq(SwingBuild.base_sentence(e), "Spins for up to six turns, cutting everything around you. Recharges in 6 seconds.", "the bare rune's sentence leaves the threads out")
 	eq(SwingBuild.base_sentence(e), SwingBuild.sentence(effect(SwingBuild.resolve(["whirlwind"]), "whirlwind")), "it is the sentence of the rune alone")
-	eq(_threads(["twice", "wider", "whirlwind"], "whirlwind"), ["Twice: up to twelve turns, not six", "Wider: a bigger circle"], "each thread on Whirlwind has its own line, in ring order")
-	eq(_threads(["twice", "twice", "whirlwind"], "whirlwind"), ["Twice x2: up to eighteen turns, not six"], "two of a thread are one line")
+	eq(_threads(["twice", "wider", "whirlwind"], "whirlwind"), ["Twice: up to twelve turns", "Wider: a bigger circle"], "each thread on Whirlwind has its own line, in ring order")
+	eq(_threads(["twice", "twice", "whirlwind"], "whirlwind"), ["Twice x2: up to eighteen turns"], "two of a thread are one line")
 	eq(_threads(["whirlwind"], "whirlwind"), [], "a rune with no threads has none")
 	eq(_threads(["every_hit", "leap"], "leap"), ["Every Hit: each hit takes half a second off"], "Every Hit on an active rune")
 	eq(_threads(["every_hit", "shockwave"], "shockwave"), ["Every Hit: on every hit, at half strength"], "and on a passive one")
 	eq(_threads(["saved_up", "on_dodge", "leap"], "leap"), ["Saved Up: three times as strong, but recharges in 9 seconds", "On Dodge: every third dodge does it too"], "Saved Up and On Dodge on Leap")
-	eq(_threads(["wider", "ghostwield"], "ghostwield"), ["Wider: the ghost stays 11 seconds, not 8"], "Wider on Ghostwield says the seconds")
+	eq(_threads(["wider", "ghostwield"], "ghostwield"), ["Wider: the ghost stays 11 seconds"], "Wider on Ghostwield says the seconds")
 	eq(_threads(["every_hit", "every_hit", "whirlwind"], "whirlwind"), ["Every Hit: each hit takes half a second off"], "a thread that does nothing more has no second line")
-	# A second seat's base sentence names its own button.
+	# A second active rune's bare sentence is the first's: no button in it.
 	var second := effect(SwingBuild.resolve(["whirlwind", "twice", "leap"]), "leap")
-	check(SwingBuild.base_sentence(second).begins_with("Press Q: "), "the bare sentence keeps the rune's own button")
+	eq(SwingBuild.base_sentence(second), SwingBuild.sentence(effect(SwingBuild.resolve(["leap"]), "leap")), "the bare sentence is the rune's alone, whichever button it is on")
 	# The gilded grip's ruby seat is a line too.
 	var ruby := effect(SwingBuild.resolve(["", "shockwave"], 1), "shockwave")
 	eq(SwingBuild.thread_lines(ruby).size(), 1, "the ruby seat has a line")
 	eq(str(SwingBuild.thread_lines(ruby)[0]["name"]), "Ruby seat", "named for the seat")
+
+
+## Darren, 1 December, when the ring began to show each active rune's button on
+## its seat: "keep the descriptions simple. It shows the button now so no need to
+## say "hold right click" etc. And state what the thread does but don't need to
+## say what it doesn't like "not six"". Every rune of every weapon, alone and
+## under each thread and each pair of threads.
+func test_plain_words() -> void:
+	var threads := ["twice", "wider", "every_hit", "saved_up", "on_dodge"]
+	var tried := 0
+	for id in SwingBuild.FITTINGS:
+		if SwingBuild.FITTINGS[id]["kind"] != "rune":
+			continue
+		var lines: Array = [[id]]
+		for a in threads:
+			lines.append([a, id])
+			for b in threads:
+				lines.append([a, b, id])
+		for line in lines:
+			var e = null
+			for x in SwingBuild.resolve(line)["effects"]:
+				if str(x["id"]) == id:
+					e = x
+			if e == null:
+				continue
+			tried += 1
+			for text in [SwingBuild.sentence(e), SwingBuild.base_sentence(e)]:
+				var said := str(text)
+				var bad: bool = said == "" or said.left(1) != said.left(1).to_upper()
+				for word in ["Press ", "Hold ", "right mouse", "button", "let go", " RB", " LB"]:
+					bad = bad or said.contains(word)
+				for key in SwingBuild.ABILITY_KEYS["kbm"] + SwingBuild.ABILITY_KEYS["pad"]:
+					bad = bad or said.begins_with(str(key) + ":") or said.contains(" %s:" % key)
+				if bad:
+					check(false, "a sentence names a button or does not start with a capital (%s): %s" % [line, said])
+			for th in SwingBuild.thread_lines(e):
+				if str(th["text"]).contains(", not ") or str(th["text"]).contains("instead of"):
+					check(false, "a thread's line says what it replaces (%s): %s" % [line, th["text"]])
+	check(tried > 400, "every rune was read alone and under one and two threads (%d sentences)" % tried)
 
 
 func test_presets() -> void:
