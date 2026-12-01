@@ -47,6 +47,16 @@ extends CanvasLayer
 ## panel reaches down over the bar (the Large Pack) leaves the bar unlit, and things go on and off it the old way.
 ## Two players have the same two pages, each on their own side, without the lit bar.
 ##
+## WORN, HEAD, BODY, LEGS AND BOOTS (version 95). Darren, 1 December 2026: "no make it legs and the boots are
+## accessories amybe with a seperate slot". WORN on the Character page has four places now, two by two: the head and
+## the body, then the legs and the boots. Each is a well with the piece's icon (or the place's faint outline when
+## nothing is worn) and the place's name under it; the piece's name, defence and what it is are in the foot when the
+## cursor is on it. The boots' place is for accessory boots, one pair, never in the satchel; there are none in the
+## game yet, so it is empty. Claude's choices: the two-by-two (four rows do not fit the page's height, and the new
+## names, "Copper breastplate", are wider than the room beside a well), the names in the foot only, the legs'
+## outline made by rule from Art builder 2's scrap leg guards icon (as the other outlines are the scrap icons' edges),
+## and the boots' outline the old feet one.
+##
 ## The rules are gear.gd's, bag.gd's and loot.gd's: this only moves a cursor and asks them. What is in your hand on this
 ## screen has not left where it was: it moves only when it is put down somewhere it fits, so nothing can be lost
 ## by closing the screen.
@@ -96,6 +106,10 @@ const FIT_X := 71.0              # the weapon's name and what is fitted to it st
 const FIT_ROOM := 88.0           # how wide a fitted line's words may run
 const NAME_ROOM := 103.0         # how wide the weapon's name may run (a longer one takes a second line)
 const WORN_BOX := 26.0           # a worn piece's plate
+const WORN_GAP := 10.0           # between the two columns of worn places (version 95)
+const WORN_NAME := 9.0           # the place's name under a worn piece's plate
+const EQ_SPOTS := 5              # the Character page's spots: the weapon, the head, body and legs, the boots
+const BOOTS_SPOT := 4            # the accessory boots' place (version 95; empty until there are boots)
 const NUM_X := 178.0             # the numbers' column starts here ...
 const NUM_W := 114.0             # ... and is this wide
 const TEAL := Color("#86d4a4")
@@ -118,7 +132,7 @@ class View:
 	var cslot := 0               # which of its slots the cursor is on
 	var shut_at := -1.0          # an emptied chest's screen closes by itself at this time
 	var page := 0                # 0 the inventory, 1 the Character page (version 92)
-	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and feet
+	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and legs, 4 the boots
 	var bar := 3                 # with `side` 2 the cursor is on the equipment bar: which of its slots (0 to 7)
 
 
@@ -333,12 +347,15 @@ func chest_rect(i: int, n: int) -> Rect2:
 	return Rect2(r.position.x + PAD + SLOT * 6.0 + GAP + float(n % CHEST_COLS) * SLOT, r.position.y + HEAD + 14.0 + float(n / CHEST_COLS) * SLOT, SLOT, SLOT)
 
 
-## On the Character page: where spot n is (0 the weapon's well; 1 to 3 the head, body and feet, one under the other).
+## On the Character page: where spot n is (0 the weapon's well; 1 to 4 the head, body, legs and boots, two by two
+## under WORN since version 95: the head and the body, then the legs and the boots).
 func eq_rect(i: int, n: int) -> Rect2:
 	var r := plate(i)
 	if n <= 0:
 		return Rect2(r.position + WELL_AT, WELL)
-	return Rect2(r.position.x + FIT_X, worn_top(i) + 11.0 + float(n - 1) * worn_step(i), WORN_BOX, WORN_BOX)
+	var col := (n - 1) % 2
+	var row := (n - 1) / 2
+	return Rect2(r.position.x + FIT_X + float(col) * (WORN_BOX + WORN_GAP), worn_top(i) + 11.0 + float(row) * worn_step(i), WORN_BOX, WORN_BOX)
 
 
 ## What is fitted to player i's weapon, a line each for the Character page: [{mark ("active", "passive" or "" for
@@ -389,10 +406,11 @@ func worn_top(i: int) -> float:
 	return plate(i).position.y + 35.0 + float(n) * fit_step(i) + 7.0 + 10.0 * float(name_rows(i).size() - 1)
 
 
-## How far apart the three worn places are: 29, closer when many fitted lines have pushed them down.
+## How far apart the two rows of worn places are: 37 (a well and its place's name under it, and a gap), closer when
+## many fitted lines have pushed them down.
 func worn_step(i: int) -> float:
 	var foot := plate(i).position.y + CHAR_TALL - 62.0
-	return minf(29.0, floorf((foot - (worn_top(i) + 11.0) - WORN_BOX) * 0.5))
+	return minf(37.0, floorf(foot - (worn_top(i) + 11.0) - WORN_BOX - WORN_NAME))
 
 
 ## The two pages' tabs, over the panel: where page n's is (a click on it turns to it).
@@ -408,9 +426,16 @@ static func _tab_w(n: int) -> float:
 	return floorf(Art.font("Silkscreen-Regular").get_string_size(PAGES[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 12.0
 
 
-## The armour place of equipment spot n ("head", "body", "feet"; "" for the weapon).
+## The place of equipment spot n ("head", "body", "legs", "boots"; "" for the weapon). Only the first three are armour.
 static func eq_slot(n: int) -> String:
+	if n == BOOTS_SPOT:
+		return "boots"
 	return str(Armour.SLOTS[n - 1]) if n >= 1 and n <= Armour.SLOTS.size() else ""
+
+
+## The name under worn place n: HEAD, BODY, LEGS, BOOTS.
+static func worn_label(n: int) -> String:
+	return "BOOTS" if n == BOOTS_SPOT else str(Armour.SLOT_NAMES.get(eq_slot(n), "")).to_upper()
 
 
 ## Is player i on the Character page?
@@ -531,6 +556,8 @@ func under_cursor(i: int) -> Dictionary:
 	if v.chest < 0 and v.page == 1:
 		if v.eq == 0:
 			return {"id": "", "n": 1, "worn": not _hands_empty(i), "weapon": true}
+		if v.eq == BOOTS_SPOT:
+			return {"id": "", "n": 1, "worn": true, "boots": true}
 		return {"id": gear.worn_in(i, eq_slot(v.eq)), "n": 1, "worn": true, "armour": eq_slot(v.eq)}
 	if v.side == 2:
 		var what: String = tools.slot_of(i, v.bar)
@@ -564,7 +591,7 @@ func _keep_in(i: int) -> void:
 	v.cell = Vector2i(clampi(v.cell.x, 0, maxi(size.x - box.x, 0)), clampi(v.cell.y, 0, maxi(size.y - box.y, 0)))
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cslot = clampi(v.cslot, 0, CHEST_COLS * CHEST_ROWS - 1)
-	v.eq = clampi(v.eq, 0, Armour.SLOTS.size())
+	v.eq = clampi(v.eq, 0, EQ_SPOTS - 1)
 	v.bar = clampi(v.bar, 0, 7)
 	if v.side == 2 and not bar_reach(i):
 		v.side = 0
@@ -590,14 +617,18 @@ func move(i: int, d: Vector2i) -> void:
 		else:
 			v.cslot = clampi(row + d.y, 0, CHEST_ROWS - 1) * CHEST_COLS + clampi(col + d.x, 0, CHEST_COLS - 1)
 	elif v.page == 1 and v.chest < 0:
-		# The Character page: the weapon on the left, the head, body and feet one under the other beside it.
+		# The Character page: the weapon on the left; beside it the head and the body, under them the legs and the
+		# boots (version 95). Left from the head or the legs goes to the weapon, right from it to the head.
 		if v.eq == 0:
 			if d.x > 0:
 				v.eq = 1
-		elif d.x < 0:
-			v.eq = 0
 		else:
-			v.eq = clampi(v.eq + d.y, 1, Armour.SLOTS.size())
+			var col := (v.eq - 1) % 2
+			var row := (v.eq - 1) / 2
+			if d.x < 0 and col == 0:
+				v.eq = 0
+			else:
+				v.eq = 1 + clampi(row + d.y, 0, 1) * 2 + clampi(col + d.x, 0, 1)
 	elif v.side == 2:
 		# The equipment bar: along it, and back up into the inventory over the slot.
 		if d.y < 0:
@@ -893,6 +924,10 @@ func _equip(i: int) -> void:
 		say(i, "Your weapon is off. Your hands are empty." if empty else "Your weapon is back in your hand.")
 		Sfx.play(self, "click" if empty else "pickup", -9.0, 0.9 if empty else 1.1)
 		return
+	if v.eq == BOOTS_SPOT:
+		say(i, "No boots are worn. There are none to find yet.")
+		Sfx.play(self, "click", -14.0, 0.7)
+		return
 	var slot := eq_slot(v.eq)
 	var id: String = gear.worn_in(i, slot)
 	if id == "":
@@ -1126,7 +1161,7 @@ func _input(event: InputEvent) -> void:
 func _point(i: int, m: Vector2) -> bool:
 	var v: View = views[i]
 	if v.chest < 0 and v.page == 1:
-		for n in Armour.SLOTS.size() + 1:
+		for n in EQ_SPOTS:
 			if eq_rect(i, n).has_point(m):
 				v.eq = n
 				return true
@@ -1450,20 +1485,20 @@ func _draw_character(i: int) -> void:
 			root.draw_string(pix, Vector2(bx + 11.0, sy), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, thread_col)
 		sy += step
 
-	# What is worn: head, body and feet, each with its place and its name.
+	# What is worn (version 95): the head and the body, then the legs and the boots, each a well with its piece's icon
+	# (or the place's faint outline) and the place's name under it. The piece's own name is in the foot.
 	var wy := worn_top(i)
 	_group_head("WORN", Vector2(bx, wy), bx + 100.0)
-	for n in range(1, Armour.SLOTS.size() + 1):
+	for n in range(1, EQ_SPOTS):
 		var box := eq_rect(i, n)
 		if not Art.draw_nine(root, "swing/ui/well.png", box, 3):
 			root.draw_rect(box, Color("#0f0b18"))
 		var slot := eq_slot(n)
-		var id: String = gear.worn_in(i, slot)
+		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else ""
 		var tex := ItemArt.icon(id) if id != "" else Art.texture("items/slot_%s.png" % slot)
 		if tex != null:
 			root.draw_texture(tex, box.position + Vector2(1, 1))
-		root.draw_string(silk, Vector2(bx + 31.0, box.position.y + 10.0), str(Armour.SLOT_NAMES[slot]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, TEAL if id != "" else FAINT)
-		root.draw_string(pix, Vector2(bx + 31.0, box.position.y + 21.0), Armour.name_of(id) if id != "" else "nothing", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK if id != "" else FAINT)
+		root.draw_string(silk, Vector2(box.position.x - 10.0, box.end.y + 8.0), worn_label(n), HORIZONTAL_ALIGNMENT_CENTER, WORN_BOX + 20.0, 8, TEAL if id != "" else FAINT)
 
 	# The numbers, in three groups.
 	var nx := r.position.x + NUM_X
@@ -1584,6 +1619,9 @@ func foot_of(i: int) -> Dictionary:
 		if u.has("weapon"):
 			return {"name": _weapon_name(i), "state": "in hand" if bool(u["worn"]) else "taken off",
 				"text": "Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work."}
+		if u.has("boots"):
+			return {"name": "Boots", "state": "nothing worn",
+				"text": "Boots are accessories, worn here one pair at a time and never in the satchel. There are none yet."}
 		var worn := str(u["id"])
 		if worn == "":
 			return {"name": str(Armour.SLOT_NAMES[str(u["armour"])]), "state": "nothing worn",

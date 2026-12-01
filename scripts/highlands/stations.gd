@@ -17,7 +17,8 @@ extends Node
 ##   workbench  the Hide Pack (a backpack: 30 slots) and the Hide Satchel (3 by 4); the weapon parts of wood, hide,
 ##              heather, gut and horn: the Wrapped Grip, the Wrapped Bow Grip, the Horn Bow Grip, the Gut String, the
 ##              Bound Haft and the Heather-Wrapped Shaft; and tin arrows, fletched with ptarmigan feathers.
-##   anvil      tin and copper armour (helm, mail, boots) and tin and copper pickaxes and axes.
+##   anvil      tin and copper armour (helm, breastplate, leg plates; "mail" and "boots" until version 95) and tin and
+##              copper pickaxes and axes.
 ## A part is made once: from then on it is yours at the forge, like a found one. A backpack, a satchel and a tool are
 ## made once too, and only when they are better than what you have. Bars and armour can be made again and again.
 ##

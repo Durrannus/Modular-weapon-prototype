@@ -253,6 +253,14 @@ var trail_layer: Node2D
 var under_lit: Node2D               # the shadow, behind the body
 var under_bright: Node2D            # the who-is-who ring, behind the body and never dimmed
 var rim: Node2D                     # the body's lit rim (its _glow image), never dimmed
+## What is worn, drawn on the body (version 95, Art builder 2's sheets in art/body/worn/): place ("legs", "body",
+## "head") -> metal ("scrap", "tin", "copper"). The Highlands' gear.gd sets it (set_worn); elsewhere nothing is worn.
+var worn_look := {}
+var worn_layers: Array = []         # a Node2D per place, in WORN_ORDER: lit by the land like the body
+var worn_rims: Array = []           # and each one's lit rim, never dimmed (drawn just after its piece)
+const WORN_ORDER := ["legs", "body", "head"]
+const WORN_FRAME := 56.0            # a worn sheet's frame: the body's own, row r for the body's strip r (worn.json)
+static var _worn_rows := {}         # strip name -> its row in a worn sheet
 var squash := Vector2.ONE           # body squash and stretch
 var lean := 0.0                     # body lean in radians
 var stepped := false                # has this swing's step forward happened
@@ -391,6 +399,20 @@ func _ready() -> void:
 	rim.material = Art.unshaded()
 	add_child(rim)
 	rim.draw.connect(_draw_rim)
+	# What is worn (version 95): over the body and its lit rim, the legs, then the body piece, then the helm, each
+	# followed by its own lit rim (Art builder 2's order, so a hair-coloured rim never shows on top of a helm).
+	for slot in WORN_ORDER:
+		var layer := Node2D.new()
+		layer.name = "Worn_%s" % slot
+		add_child(layer)
+		layer.draw.connect(_draw_worn.bind(layer, slot, false))
+		worn_layers.append(layer)
+		var shine := Node2D.new()
+		shine.name = "Worn_%s_rim" % slot
+		shine.material = Art.unshaded()
+		add_child(shine)
+		shine.draw.connect(_draw_worn.bind(shine, slot, true))
+		worn_rims.append(shine)
 	# The swing's smear glows: added on top of the picture and never dimmed.
 	trail_layer = Node2D.new()
 	var add := CanvasItemMaterial.new()
@@ -3034,6 +3056,8 @@ func _draw_spectre() -> void:
 			spectre_layer.draw_set_transform((off as Vector2) + (b["at"] as Vector2), b["angle"], b["scale"])
 			spectre_layer.draw_texture_rect_region(b["tex"], Rect2(-_body_origin(), b["src"].size), b["src"])
 			spectre_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			for slot in WORN_ORDER:      # (what you wear, version 95: its shape is yours)
+				_draw_worn_on(spectre_layer, off, b, slot, false, Color.WHITE)
 		_draw_arms_on(spectre_layer, off, "mid", Color.WHITE)
 		if not behind:
 			_draw_weapon_on(spectre_layer, off, {})
@@ -4469,6 +4493,7 @@ func _process(delta: float) -> void:
 	rise_timer = maxf(rise_timer - delta, 0.0)
 	_update_pose(delta)
 	_update_hold()
+	_update_worn()
 	_update_overflow_aura()
 	_update_spectre(delta)
 	staff_back.queue_redraw()
@@ -4656,7 +4681,70 @@ func _draw_rim() -> void:
 	rim.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## What the body looks like right now: {tex, glow, src, at, angle, scale}, or
+# --- What is worn (version 95) --------------------------------------------------------------
+
+## The Highlands say what this player wears (gear.gd): place -> metal. Nothing else changes.
+func set_worn(look: Dictionary) -> void:
+	if look == worn_look:
+		return
+	worn_look = look.duplicate()
+	for n in worn_layers + worn_rims:
+		n.queue_redraw()
+
+
+## Each frame: the worn layers take the land's light on the body, as the forearms do.
+func _update_worn() -> void:
+	if worn_look.is_empty():
+		return
+	for n in worn_layers:
+		n.self_modulate = self_modulate
+		n.queue_redraw()
+	for n in worn_rims:
+		n.queue_redraw()
+
+
+## The worn sheet's row for a body strip (-1 if it has none).
+static func worn_row(strip: String) -> int:
+	if _worn_rows.is_empty():
+		var rows: Array = Art.json("body/worn/worn.json").get("rows", [])
+		for r in rows.size():
+			_worn_rows[str(rows[r])] = r
+	return int(_worn_rows.get(strip, -1))
+
+
+## The picture of the piece worn in this place on this player, or its lit rim (null if nothing is worn there).
+func worn_texture(slot: String, lit := false) -> Texture2D:
+	var make := str(worn_look.get(slot, ""))
+	if make == "":
+		return null
+	var rel := "body/worn/%s_%s_%s.png" % [character, slot, make]
+	return Art.glow_texture(rel) if lit else Art.texture(rel)
+
+
+func _draw_worn(n: Node2D, slot: String, lit: bool) -> void:
+	if worn_look.is_empty():
+		return
+	if lit and hurt_flash > 0.0:
+		return      # (as the body's own lit rim: none while the body flashes red)
+	_draw_worn_on(n, Vector2.ZERO, _body_now(), slot, lit, Color.WHITE if lit else _flash_tint())
+
+
+## The piece worn in `slot` (or its lit rim) drawn on `ci` over the body `b` (from _body_now), moved by `off`: the
+## body's own frame, place, turn, squash and tint. Nothing for the greyed stand-in body.
+func _draw_worn_on(ci: CanvasItem, off: Vector2, b: Dictionary, slot: String, lit: bool, tint: Color) -> void:
+	if b.is_empty() or b.get("grey", false):
+		return
+	var tex := worn_texture(slot, lit)
+	var row := worn_row(str(b.get("anim", "")))
+	if tex == null or row < 0:
+		return
+	var src := Rect2(float(int(b.get("frame", 0))) * WORN_FRAME, float(row) * WORN_FRAME, WORN_FRAME, WORN_FRAME)
+	ci.draw_set_transform(off + (b["at"] as Vector2) * SIZE, b["angle"], (b["scale"] as Vector2) * SIZE)
+	ci.draw_texture_rect_region(tex, Rect2(-_body_origin(), src.size), src, tint)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## What the body looks like right now: {tex, glow, anim, frame, src, at, angle, scale}, or
 ## empty when there is no art for this character.
 func _body_now() -> Dictionary:
 	var anim := ""
@@ -4680,7 +4768,7 @@ func _body_now() -> Dictionary:
 	if tex == null:
 		return {}
 	var fw := tex.get_width() / maxi(frames, 1)
-	var out := {"tex": tex, "glow": Art.glow_texture(rel),
+	var out := {"tex": tex, "glow": Art.glow_texture(rel), "anim": anim, "frame": posmod(frame, frames),
 		"src": Rect2(float(posmod(frame, frames) * fw), 0.0, float(fw), float(tex.get_height()))}
 	if is_down and anim != "down":
 		# No knocked-out strip for this character: lying on their side, greyed.

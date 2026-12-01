@@ -9,27 +9,39 @@ extends RefCounted
 ## A piece lies in the inventory (bag.gd) one to a slot, and guards only while it is worn, in its place on the
 ## inventory's Equipment page (gear.gd keeps what each character wears). Claude's choices, until Darren says
 ## otherwise: each point of defence takes DEFENCE_SHARE off every hit (never more than DEFENCE_MOST in all); the
-## helm guards 2, the jerkin 3 and the boots 1; Pip's prices; two of the same piece do no more than one, so a chest
+## helm guarded 2, the jerkin 3 and the boots 1 (until version 95); Pip's prices; two of the same piece do no more than one, so a chest
 ## gives coins in place of a piece you have.
+##
+## Darren's test of version 92 (1 December, the armour version 95): "Armour equiped isnt showing on character", then on
+## Art builder 2's first pictures "its not chain male its plate", and "no make it legs and the boots are accessories
+## amybe with a seperate slot". So the places are the head, the body and the LEGS; the pieces that were boots are leg
+## armour now (Scrap leg guards, Tin and Copper leg plates: Art builder 2's names, passed with the look at 22:31Z),
+## the tin and copper body pieces are breastplates, and every piece is drawn on the character (player.gd, the worn
+## layers, from art/body/worn/). The ids stay as they were ("tin_mail", "scrap_boots"), so saved bags hold; a save that
+## wore something on its "feet" wears it on its legs. Accessory boots get a place of their own on the Character page
+## (pack_screen.gd), empty until there are boots. Claude's choice (fix list item 28): the defence ladder below, so that
+## what is made at the anvil guards more than found scrap.
 ##
 ## Nothing in here is random, and it knows nothing about the screen.
 
 ## Where armour is worn, top first.
-const SLOTS := ["head", "body", "feet"]
-const SLOT_NAMES := {"head": "Head", "body": "Body", "feet": "Feet"}
+const SLOTS := ["head", "body", "legs"]
+const SLOT_NAMES := {"head": "Head", "body": "Body", "legs": "Legs"}
+## The metal each piece is of: which of the worn layers draws it (art/body/worn/<crew>_<slot>_<make>.png).
+const MAKES := ["scrap", "tin", "copper"]
 
 const PIECES := {
-	"scrap_helm": {"name": "Scrap helm", "slot": "head", "text": "A dented goblin pot helm with a spike. Worn on your head, it guards you."},
-	"scrap_jerkin": {"name": "Scrap jerkin", "slot": "body", "text": "Leather with goblin iron plates on it. Worn on your body, it guards you."},
-	"scrap_boots": {"name": "Scrap boots", "slot": "feet", "text": "Leather boots with rusty shin plates. Worn on your feet, they guard you."},
+	"scrap_helm": {"name": "Scrap helm", "slot": "head", "make": "scrap", "text": "A dented goblin pot helm with a spike. Worn on your head, it guards you."},
+	"scrap_jerkin": {"name": "Scrap jerkin", "slot": "body", "make": "scrap", "text": "Leather with goblin iron plates on it. Worn on your body, it guards you."},
+	"scrap_boots": {"name": "Scrap leg guards", "slot": "legs", "make": "scrap", "text": "Leather leggings with rusty knee and shin plates. Worn on your legs, they guard you."},
 	# Made at the anvil (version 86, stations.gd): the Items doc's "tin and copper: generic armour only, just a bit of
-	# defence". The game's third place is the feet, so boots where the doc says legs. Names and numbers: Claude's.
-	"tin_helm": {"name": "Tin helm", "slot": "head", "text": "A round tin cap with a nose bar, made at the anvil. Worn on your head, it guards you."},
-	"tin_mail": {"name": "Tin mail", "slot": "body", "text": "A shirt of tin rings, made at the anvil. Worn on your body, it guards you."},
-	"tin_boots": {"name": "Tin boots", "slot": "feet", "text": "Leather boots with a tin shin plate, made at the anvil. Worn on your feet, they guard you."},
-	"copper_helm": {"name": "Copper helm", "slot": "head", "text": "A round copper cap with a nose bar, made at the anvil. Worn on your head, it guards you."},
-	"copper_mail": {"name": "Copper mail", "slot": "body", "text": "A shirt of copper rings, made at the anvil. Worn on your body, it guards you."},
-	"copper_boots": {"name": "Copper boots", "slot": "feet", "text": "Leather boots with a copper shin plate, made at the anvil. Worn on your feet, they guard you."},
+	# defence". Polished plate since version 95 (Darren: "its not chain male its plate"). Texts: Claude's.
+	"tin_helm": {"name": "Tin helm", "slot": "head", "make": "tin", "text": "A polished tin helm with a nose bar, made at the anvil. Worn on your head, it guards you."},
+	"tin_mail": {"name": "Tin breastplate", "slot": "body", "make": "tin", "text": "Polished tin plate with shoulder plates, made at the anvil. Worn on your body, it guards you."},
+	"tin_boots": {"name": "Tin leg plates", "slot": "legs", "make": "tin", "text": "Polished tin thigh, knee and shin plates, made at the anvil. Worn on your legs, they guard you."},
+	"copper_helm": {"name": "Copper helm", "slot": "head", "make": "copper", "text": "A polished copper helm with an engraved brow, made at the anvil. Worn on your head, it guards you."},
+	"copper_mail": {"name": "Copper breastplate", "slot": "body", "make": "copper", "text": "Polished copper plate with shoulder plates, made at the anvil. Worn on your body, it guards you."},
+	"copper_boots": {"name": "Copper leg plates", "slot": "legs", "make": "copper", "text": "Polished copper thigh, knee and shin plates, made at the anvil. Worn on your legs, they guard you."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)
@@ -37,9 +49,10 @@ const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
 ## The pieces made at the anvil (version 86), tin then copper.
 const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots"]
 
-## The numbers (the lab's page "Inventory").
-static var DEFENCE := {"scrap_helm": 2, "scrap_jerkin": 3, "scrap_boots": 1,
-	"tin_helm": 1, "tin_mail": 2, "tin_boots": 1, "copper_helm": 2, "copper_mail": 3, "copper_boots": 2}
+## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95;
+## until then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
+static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
+	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2}
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
@@ -57,9 +70,19 @@ static func text_of(id: String) -> String:
 	return str(PIECES[id]["text"]) if PIECES.has(id) else ""
 
 
-## Where it is worn: "head", "body" or "feet" ("" if it is not armour).
+## Where it is worn: "head", "body" or "legs" ("" if it is not armour).
 static func slot_of(id: String) -> String:
 	return str(PIECES[id]["slot"]) if PIECES.has(id) else ""
+
+
+## Its metal: "scrap", "tin" or "copper" ("" if it is not armour).
+static func make_of(id: String) -> String:
+	return str(PIECES[id]["make"]) if PIECES.has(id) else ""
+
+
+## Where a save of before version 95 says a piece was worn: its "feet" are the legs now.
+static func slot_from_save(slot: String) -> String:
+	return "legs" if slot == "feet" else slot
 
 
 static func defence_of(id: String) -> int:

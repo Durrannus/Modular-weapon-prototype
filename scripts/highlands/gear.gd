@@ -70,7 +70,7 @@ class Kit:
 	var calm := 0.0                # seconds since they last took or dealt damage (the Hearthstone Pebble)
 	var points := Vector2.INF      # where their compass points (world units; INF: nowhere)
 	var nudged := -99.0            # when something new last came for the satchel (the screen says which button opens it)
-	var armour := {"head": "", "body": "", "feet": ""}   # version 71: the piece worn in each place ("" for none)
+	var armour := {"head": "", "body": "", "legs": ""}   # version 71: the piece worn in each place ("" for none; legs since version 95)
 
 
 var game                           # the Highlands scene
@@ -245,6 +245,7 @@ func refresh(i: int) -> void:
 		var share: float = p.hp / p.max_hp
 		p.max_hp = want
 		p.hp = want * share
+	_dress(i)
 
 
 # --- Armour (version 71) --------------------------------------------------------------------
@@ -261,6 +262,7 @@ func put_on(i: int, id: String) -> bool:
 	kit.armour[slot] = id
 	if old != "":
 		bag_of(i).put_back(old)
+	_dress(i)
 	return true
 
 
@@ -272,7 +274,20 @@ func take_off(i: int, slot: String) -> bool:
 	if id == "" or bag_of(i).add(id, 1) != 1:
 		return false
 	kit.armour[slot] = ""
+	_dress(i)
 	return true
+
+
+## What player i wears is drawn on them (version 95): the metal worn in each place, for the player's worn layers.
+func _dress(i: int) -> void:
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or not players[i].has_method("set_worn"):
+		return
+	var look := {}
+	for slot in Armour.SLOTS:
+		var id := worn_in(i, slot)
+		if id != "":
+			look[slot] = Armour.make_of(id)
+	players[i].set_worn(look)
 
 
 ## What player i wears in this place ("" for nothing).
@@ -473,8 +488,13 @@ func set_kit_data(i: int, d: Dictionary) -> void:
 				kit.worn.append({"id": str(v[0]), "x": int(v[1]), "y": int(v[2]), "rot": posmod(int(v[3]), 4) if Accessories.turns(str(v[0])) else 0})
 	if d.get("armour") is Dictionary:
 		for slot in Armour.SLOTS:
-			var id = d["armour"].get(slot, "")
-			kit.armour[slot] = str(id) if Armour.has(id) and Armour.slot_of(str(id)) == slot else ""
+			kit.armour[slot] = ""
+		for key in d["armour"]:
+			# (A save of before version 95 wore its boots on its "feet": they are leg armour, worn on the legs.)
+			var slot := Armour.slot_from_save(str(key))
+			var id = d["armour"][key]
+			if kit.armour.has(slot) and Armour.has(id) and Armour.slot_of(str(id)) == slot:
+				kit.armour[slot] = str(id)
 	settle(i)
 	refresh(i)
 	# A character comes into a world whole: more health from what it wears is health it has.

@@ -1251,6 +1251,27 @@ func _equipment() -> void:
 		_check(ItemArt.icon(id) != null and ItemArt.icon(id).get_size() == Vector2(24, 24), "(the Art builder's icon for the %s is in the game)" % Armour.name_of(id))
 	for slot in Armour.SLOTS:
 		_check(Art.texture("items/slot_%s.png" % slot) != null, "(and the empty %s slot's outline)" % slot)
+	# Version 95: head, body and legs; the boots' own place; the defence ladder; every piece drawn on both crew.
+	_check(Armour.SLOTS == ["head", "body", "legs"] and Art.texture("items/slot_boots.png") != null, "armour is worn on the head, the body and the legs, and the boots' place has its outline")
+	_check(Armour.name_of("tin_mail") == "Tin breastplate" and Armour.name_of("copper_mail") == "Copper breastplate" and Armour.name_of("scrap_boots") == "Scrap leg guards" and Armour.name_of("tin_boots") == "Tin leg plates" and Armour.name_of("copper_boots") == "Copper leg plates", "the pieces' new names: breastplates and leg armour")
+	var ladder := {}
+	for id in Armour.PIECES:
+		_check(not ("ring" in Armour.text_of(id)) and not ("boot" in Armour.text_of(id).to_lower()), "(what the %s is says nothing of rings or boots)" % Armour.name_of(id))
+		ladder[Armour.make_of(id)] = int(ladder.get(Armour.make_of(id), 0)) + Armour.defence_of(id)
+	_check([Armour.defence_of("scrap_helm"), Armour.defence_of("scrap_jerkin"), Armour.defence_of("scrap_boots")] == [1, 2, 1]
+		and [Armour.defence_of("tin_helm"), Armour.defence_of("tin_mail"), Armour.defence_of("tin_boots")] == [2, 3, 1]
+		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
+		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
+	var worn_book: Dictionary = Art.json("body/worn/worn.json")
+	var body_book: Dictionary = Art.json("body/crew_a.json")
+	_check((worn_book.get("rows", []) as Array) == (body_book["strips"] as Dictionary).keys() + ["down"], "the worn sheets' rows are the body's strips, then the knocked-out one")
+	for crew in ["crew_a", "crew_b"]:
+		for slot in Armour.SLOTS:
+			for make in Armour.MAKES:
+				var rel := "body/worn/%s_%s_%s.png" % [crew, slot, make]
+				var sheet := Art.texture(rel)
+				var shine := Art.glow_texture(rel)
+				_check(sheet != null and shine != null and sheet.get_size() == Vector2(336, 2408) and shine.get_size() == sheet.get_size(), "(%s's %s %s is drawn, with its lit rim)" % [crew, make, slot])
 	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * (1.0 - 6.0 * Armour.DEFENCE_SHARE)) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
 		"each point of defence takes DEFENCE_SHARE off a hit, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
@@ -1288,7 +1309,7 @@ func _equipment() -> void:
 	p.hp = p.max_hp
 	gear.kits[0].armour["head"] = "scrap_helm"
 	gear.kits[0].armour["body"] = "scrap_jerkin"
-	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, 1.0 - float(Armour.less(5)) / 100.0) , "(without it the same hit takes more: %.2f)" % bare_lost)
+	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, 1.0 - float(Armour.less(Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"))) / 100.0) , "(without it the same hit takes more: %.2f)" % bare_lost)
 	# The Character page.
 	await _key(KEY_C)
 	_check(v.page == 1 and packs.on_equipment(0) and v.eq == 0 and packs.under_cursor(0).has("weapon"), "C turns to the Character page: the cursor is on the weapon")
@@ -1298,13 +1319,20 @@ func _equipment() -> void:
 	_check(v.eq == 0, "(up, down and left of the weapon there is nothing)")
 	await _key(KEY_D)
 	_check(v.eq == 1 and str(packs.under_cursor(0).get("armour", "")) == "head", "right of the weapon: the head")
+	# (Version 95: the head and the body, then the legs and the boots, two by two.)
 	await _key(KEY_S)
 	await _key(KEY_S)
-	await _key(KEY_S)
-	_check(v.eq == 3 and str(packs.under_cursor(0).get("armour", "")) == "feet", "down: the body, then the feet, and no farther")
-	_check(packs.foot_of(0) == {"name": "Feet", "state": "nothing worn", "text": "Armour from your bag is worn here, and guards you."} and packs.hints_of(0)[1] == "C: inventory     Tab: close", "an empty place: the foot says so (%s)" % str(packs.foot_of(0)))
+	_check(v.eq == 3 and str(packs.under_cursor(0).get("armour", "")) == "legs", "down: the legs, and no farther")
+	_check(packs.foot_of(0) == {"name": "Legs", "state": "nothing worn", "text": "Armour from your bag is worn here, and guards you."} and packs.hints_of(0)[1] == "C: inventory     Tab: close", "an empty place: the foot says so (%s)" % str(packs.foot_of(0)))
+	await _key(KEY_D)
+	_check(v.eq == PackScreen.BOOTS_SPOT and packs.under_cursor(0).has("boots") and str(packs.foot_of(0)["name"]) == "Boots" and str(packs.foot_of(0)["state"]) == "nothing worn" and packs.hints_of(0)[1] == "C: inventory     Tab: close", "right of the legs: the boots' own place, empty (%s)" % str(packs.foot_of(0)))
+	await _key(KEY_E)
+	_check(v.note == "No boots are worn. There are none to find yet." and gear.worn_in(0, "legs") == "", "E there says so (\"%s\")" % v.note)
 	await _key(KEY_W)
-	await _key(KEY_W)
+	_check(v.eq == 2 and str(packs.under_cursor(0).get("armour", "")) == "body", "up from the boots: the body")
+	await _key(KEY_D)
+	_check(v.eq == 2, "(nothing right of the body)")
+	await _key(KEY_A)
 	_check(v.eq == 1 and packs.foot_of(0) == {"name": "Scrap helm", "state": "defence %d" % Armour.defence_of("scrap_helm"), "text": Armour.text_of("scrap_helm")}, "the worn helm: its name, what it guards, what it is (%s)" % str(packs.foot_of(0)))
 	_check(packs.hints_of(0)[1] == "Q: take off     C: inventory     Tab: close", "(and the keys, on one line: %s)" % str(packs.hints_of(0)[1]))
 	await _key(KEY_Q)
@@ -1430,7 +1458,8 @@ func _equipment() -> void:
 		_check(PackScreen.lines_of(pix, Armour.text_of(id), Art.TEXT_SIZE, wide).size() <= 2, "what the %s is fits its two lines" % Armour.name_of(id))
 		_check(pix.get_string_size("You wear the %s: defence 99." % Armour.name_of(id).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= wide, "(the line for wearing the %s fits)" % Armour.name_of(id))
 		_check(silk.get_string_size(Armour.name_of(id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0 + silk.get_string_size("DEFENCE 99", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= wide, "(its name and what it guards fit one line of the foot)")
-		_check(pix_width(Armour.name_of(id)) <= PackScreen.NUM_X - PackScreen.FIT_X - 31.0 - 2.0, "(its name fits beside its place on the page)")
+		# (Version 95: a worn piece's name is in the foot, not beside its place.)
+		_check(silk.get_string_size(Armour.name_of(id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= wide * 0.6, "(its name leaves room in the foot for what it guards)")
 	for line in ["Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work.", "Armour from your bag is worn here, and guards you."]:
 		_check(PackScreen.lines_of(pix, line, Art.TEXT_SIZE, wide).size() <= 2, "\"%s\" fits its two lines" % line)
 	for line in ["Your weapon is off. Your hands are empty.", "Nothing is worn on your head.", "Q: wear or take off     C: character     Tab: close",
@@ -1451,7 +1480,7 @@ func _equipment() -> void:
 	g = _game(424242, 1, false, [], {}, ["pad"])
 	await _frames(10)
 	packs = g.packs
-	g.gear.kits[0].armour["feet"] = "scrap_boots"
+	g.gear.kits[0].armour["legs"] = "scrap_boots"
 	await _button(JOY_BUTTON_LEFT_STICK)
 	await _frames(10)
 	v = packs.views[0]
@@ -1461,9 +1490,9 @@ func _equipment() -> void:
 	await _button(JOY_BUTTON_DPAD_RIGHT)
 	await _button(JOY_BUTTON_DPAD_DOWN)
 	await _button(JOY_BUTTON_DPAD_DOWN)
-	_check(v.eq == 3 and packs.hints_of(0)[1] == "Y: take off     LB, RB: inventory     B: close", "the cross moves to the boots (%s)" % str(packs.hints_of(0)[1]))
+	_check(v.eq == 3 and packs.hints_of(0)[1] == "Y: take off     LB, RB: inventory     B: close", "the cross moves to the leg guards (%s)" % str(packs.hints_of(0)[1]))
 	await _button(JOY_BUTTON_Y)
-	_check(g.gear.worn_in(0, "feet") == "" and g.tools.bag_of(0).count("scrap_boots") == 1, "Y takes them off")
+	_check(g.gear.worn_in(0, "legs") == "" and g.tools.bag_of(0).count("scrap_boots") == 1, "Y takes them off")
 	await _button(JOY_BUTTON_LEFT_SHOULDER)
 	_check(v.page == 0, "LB turns back to the inventory")
 	await _button(JOY_BUTTON_B)
@@ -1858,7 +1887,7 @@ func _saved() -> void:
 	var on_disk := Save.read(Save.WORLDS, str(where["id"]))
 	_check(me.get("bag") is Array and int(me.get("pack", -1)) == 1 and int(me.get("satchel", -1)) == 1 and me.get("worn") is Array and (me["worn"] as Array).size() == 2, "the character's file holds its inventory, its backpack, its satchel and what is worn (%s)" % str(me.get("worn")))
 	_check(on_disk.get("visited") is Array and (on_disk["visited"] as Array).size() == seen and seen > 0, "the world's file holds where the squad has been")
-	_check(me.get("armour") is Dictionary and str(me["armour"].get("feet", "")) == "scrap_boots" and bool(me.get("bare", false)), "and the armour worn, and that the weapon is taken off (%s)" % str(me.get("armour")))
+	_check(me.get("armour") is Dictionary and str(me["armour"].get("legs", "")) == "scrap_boots" and not me["armour"].has("feet") and bool(me.get("bare", false)), "and the armour worn, and that the weapon is taken off (%s)" % str(me.get("armour")))
 	_check(SavePick.accessory_count(me) == 3 and SavePick.bag_counts(me).any(func(part): return str(part[0]) == "stone" and int(part[1]) == 120), "the pick screen counts its accessories (3) beside its materials")
 	await _leave(g)
 	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
@@ -1867,11 +1896,25 @@ func _saved() -> void:
 	bag = g.tools.bag_of(0)
 	_check(str(bag.data()) == bag_text and int(bag.pack) == 1 and bag.cap() == 30, "played again: the inventory and the backpack are as they were")
 	_check(str(gear.kit_data(0)) == kit_text and gear.size_of(0) == Vector2i(3, 4) and gear.has(0, "bandolier") and gear.has(0, "iron_bracer"), "and so are the satchel and what is worn in it, working")
-	_check(gear.worn_in(0, "feet") == "scrap_boots" and gear.defence(0) == Armour.defence_of("scrap_boots") and g.hands_empty(0) and not g.players[0].armed(), "and the boots, and the empty hands")
+	_check(gear.worn_in(0, "legs") == "scrap_boots" and gear.defence(0) == Armour.defence_of("scrap_boots") and g.hands_empty(0) and not g.players[0].armed(), "and the leg guards, and the empty hands")
+	_check(g.players[0].worn_look == {"legs": "scrap"} and g.players[0].worn_texture("legs") != null, "(and they are drawn on the character: %s)" % str(g.players[0].worn_look))
+	var me_p = g.players[0]
+	var after_rim: bool = me_p.worn_layers.size() == 3 and me_p.worn_rims.size() == 3
+	for k in me_p.worn_layers.size():
+		after_rim = after_rim and me_p.worn_layers[k].get_index() > me_p.rim.get_index() and me_p.worn_rims[k].get_index() == me_p.worn_layers[k].get_index() + 1 and me_p.worn_rims[k].material != null and me_p.worn_layers[k].material == null
+	_check(after_rim and me_p.WORN_ORDER == ["legs", "body", "head"], "the worn layers are drawn over the body's lit rim: legs, body, head, each with its own unshaded rim after it")
+	var strips_found := true
+	for strip in (Art.json("body/crew_a.json")["strips"] as Dictionary).keys() + ["down"]:
+		strips_found = strips_found and me_p.worn_row(str(strip)) >= 0
+	_check(strips_found, "(every body strip, and the knocked-out one, has its row in the worn sheets)")
 	_check(gear.visited.size() >= seen and not g.relaid, "and where the squad has been (the land is not laid out again)")
 	written = g.saves_written
 	g.save_now()
 	_check(g.saves_written == written, "nothing is written again while nothing has changed")
+	# A character saved before version 95 wore its boots on its feet: they are leg armour now, worn on the legs.
+	gear.set_kit_data(0, {"armour": {"head": "tin_helm", "feet": "tin_boots"}})
+	_check(gear.worn_in(0, "legs") == "tin_boots" and gear.worn_in(0, "head") == "tin_helm" and gear.worn_in(0, "body") == "" and not gear.kits[0].armour.has("feet"), "an older save's boots on the feet come back as leg plates on the legs (%s)" % str(gear.kits[0].armour))
+	_check(g.players[0].worn_look == {"head": "tin", "legs": "tin"}, "(and the character wears them: %s)" % str(g.players[0].worn_look))
 	await _leave(g)
 	# A character from before version 47: a materials bag of 20 stacks and nothing else.
 	var old_me := Save.read(Save.CHARACTERS, str(who["id"]))

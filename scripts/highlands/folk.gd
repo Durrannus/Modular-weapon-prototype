@@ -18,7 +18,7 @@ extends Node
 ##     be built yet). The first time you speak to him there he tells you of the horn; after that he is a shop.
 ##   - A bar costs TIN_PRICE or COPPER_PRICE coins, a healing potion POTION_PRICE (version 70). He buys nothing yet. His one accessory (ware()) costs
 ##     ACCESSORY_PRICE and changes each time the forge's level rises; he will not sell you one you already have.
-##   - Scrap armour (version 71): he sells the first piece you have not got (helm, then jerkin, then boots: armour_for()),
+##   - Scrap armour (version 71): he sells the first piece you have not got (helm, then jerkin, then leg guards: armour_for()),
 ##     at its price in armour.gd (Armour.PRICE). Claude's choice: one piece at a time, so his rows stay few.
 ##   - The waystone takes REPAIR_COPPER copper bars, from the whole squad's bags (whoever uses it first). A mended
 ##     stone takes the whole squad to the forge, and the forge's screen takes them back. Nobody travels while an

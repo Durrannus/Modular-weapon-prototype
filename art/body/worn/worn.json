@@ -1,0 +1,185 @@
+{
+ "what": "Armour worn on the players: one layer sheet for each crew member, slot and make, to draw over the body.",
+ "frame": [
+  56,
+  56
+ ],
+ "origin_feet": [
+  28,
+  52
+ ],
+ "columns": 6,
+ "rows": [
+  "idle_down",
+  "walk_down",
+  "dodge_down",
+  "idle_down_right",
+  "walk_down_right",
+  "dodge_down_right",
+  "idle_right",
+  "idle_left",
+  "walk_right",
+  "walk_left",
+  "dodge_right",
+  "dodge_left",
+  "idle_up_right",
+  "walk_up_right",
+  "dodge_up_right",
+  "idle_up",
+  "walk_up",
+  "dodge_up",
+  "idle_down_two",
+  "walk_down_two",
+  "dodge_down_two",
+  "idle_down_right_two",
+  "walk_down_right_two",
+  "dodge_down_right_two",
+  "idle_right_two",
+  "idle_left_two",
+  "walk_right_two",
+  "walk_left_two",
+  "dodge_right_two",
+  "dodge_left_two",
+  "idle_right_bow",
+  "idle_left_bow",
+  "walk_right_bow",
+  "walk_left_bow",
+  "dodge_right_bow",
+  "dodge_left_bow",
+  "idle_up_right_two",
+  "walk_up_right_two",
+  "dodge_up_right_two",
+  "idle_up_two",
+  "walk_up_two",
+  "dodge_up_two",
+  "down"
+ ],
+ "frames": {
+  "idle_down": 4,
+  "walk_down": 6,
+  "dodge_down": 3,
+  "idle_down_right": 4,
+  "walk_down_right": 6,
+  "dodge_down_right": 3,
+  "idle_right": 4,
+  "idle_left": 4,
+  "walk_right": 6,
+  "walk_left": 6,
+  "dodge_right": 3,
+  "dodge_left": 3,
+  "idle_up_right": 4,
+  "walk_up_right": 6,
+  "dodge_up_right": 3,
+  "idle_up": 4,
+  "walk_up": 6,
+  "dodge_up": 3,
+  "idle_down_two": 4,
+  "walk_down_two": 6,
+  "dodge_down_two": 3,
+  "idle_down_right_two": 4,
+  "walk_down_right_two": 6,
+  "dodge_down_right_two": 3,
+  "idle_right_two": 4,
+  "idle_left_two": 4,
+  "walk_right_two": 6,
+  "walk_left_two": 6,
+  "dodge_right_two": 3,
+  "dodge_left_two": 3,
+  "idle_right_bow": 4,
+  "idle_left_bow": 4,
+  "walk_right_bow": 6,
+  "walk_left_bow": 6,
+  "dodge_right_bow": 3,
+  "dodge_left_bow": 3,
+  "idle_up_right_two": 4,
+  "walk_up_right_two": 6,
+  "dodge_up_right_two": 3,
+  "idle_up_two": 4,
+  "walk_up_two": 6,
+  "dodge_up_two": 3,
+  "down": 3
+ },
+ "crew": [
+  "crew_a",
+  "crew_b"
+ ],
+ "slots": [
+  "head",
+  "body",
+  "legs"
+ ],
+ "makes": [
+  "scrap",
+  "tin",
+  "copper"
+ ],
+ "file": "<crew>_<slot>_<make>.png",
+ "glow": "<crew>_<slot>_<make>_glow.png",
+ "find_a_frame": "Row r = the place of the body's strip in `rows` (the order of art/body/crew_a.json, then 'down', the knocked-out strip). Frame i of that strip is the 56 x 56 square at (56 * i, 56 * r). The _left rows are already turned, like the body's own _left strips.",
+ "draw_order": [
+  "body",
+  "the body's _glow",
+  "legs",
+  "legs _glow",
+  "body piece",
+  "body piece _glow",
+  "head",
+  "head _glow"
+ ],
+ "draw_note": "Each layer takes the body's own place, turn, squash and tint; each _glow is drawn unshaded like the body's. The layers must go OVER the body's _glow, or a hair-coloured lit rim shows on top of a helm in the dark. A layer holds only the pixels that change against the bare body, so any mix of slots and makes can be worn together.",
+ "items": {
+  "scrap_helm": {
+   "slot": "head",
+   "make": "scrap",
+   "name": "Scrap helm"
+  },
+  "scrap_jerkin": {
+   "slot": "body",
+   "make": "scrap",
+   "name": "Scrap jerkin"
+  },
+  "scrap_boots": {
+   "slot": "legs",
+   "make": "scrap",
+   "name": "Scrap leg guards",
+   "icon": "scrap_legs_icon.png"
+  },
+  "tin_helm": {
+   "slot": "head",
+   "make": "tin",
+   "name": "Tin helm",
+   "icon": "tin_helm_icon.png"
+  },
+  "tin_mail": {
+   "slot": "body",
+   "make": "tin",
+   "name": "Tin breastplate",
+   "icon": "tin_mail_icon.png"
+  },
+  "tin_boots": {
+   "slot": "legs",
+   "make": "tin",
+   "name": "Tin leg plates",
+   "icon": "tin_legs_icon.png"
+  },
+  "copper_helm": {
+   "slot": "head",
+   "make": "copper",
+   "name": "Copper helm",
+   "icon": "copper_helm_icon.png"
+  },
+  "copper_mail": {
+   "slot": "body",
+   "make": "copper",
+   "name": "Copper breastplate",
+   "icon": "copper_mail_icon.png"
+  },
+  "copper_boots": {
+   "slot": "legs",
+   "make": "copper",
+   "name": "Copper leg plates",
+   "icon": "copper_legs_icon.png"
+  }
+ },
+ "items_note": "Darren, 1 Dec 2026: the armour slots are head, body and LEGS; boots are accessories, to come later. The pieces that were boots are leg armour now. Icons are in ../icons/ (24 x 24); the scrap helm and jerkin keep theirs."
+}
