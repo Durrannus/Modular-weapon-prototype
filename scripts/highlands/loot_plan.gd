@@ -63,8 +63,10 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 static var GUARDED_SHARE := 0.17   # of the inner ring's places somebody lives in, how many have a chest
 static var EMPTY_SHARE := 0.04     # of the places nobody lives in, beyond the safe hills
 static var RING_FEWER := [1.0, 1.0, 0.65, 0.6]   # in the middle and outer ring, those shares times this
-static var COINS_MIN := 24
-static var COINS_MAX := 50
+## Coins are about a third of what they were since version 93 (24 to 50 before; Darren, 1 December 2026: "you get way
+## too many coins i have 1k and things only cost like 10 in the shop"). The numbers are Claude's.
+static var COINS_MIN := 8
+static var COINS_MAX := 16
 static var ORE_MIN := 2             # a little ore (Darren, 25 November: "a small amount of ore")
 static var ORE_MAX := 4
 static var MEMORY := 40

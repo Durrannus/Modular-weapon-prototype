@@ -203,8 +203,8 @@ func _run() -> void:
 	await _frames(20)
 	_check(far.hp == hp_now, "pressing again before it's back does nothing")
 	_check(p.game_time - float(p.ability_denied[1]) < 1.0, "and the press is noted, so the HUD can shake the slot")
-	await _frames(200)
-	_check(p.ability_ready(1), "Hook is ready again after its 4 seconds (%.2f)" % p.ability_charge[1])
+	await _frames(200 + 240)
+	_check(p.ability_ready(1), "Hook is ready again after its 8 seconds (%.2f)" % p.ability_charge[1])
 	_check(swings == 0, "using Hook never swings the sword")
 	far.queue_free()
 
@@ -331,8 +331,8 @@ func _run() -> void:
 	await _press(0)
 	await _frames(30)
 	_check(absf(_lost(far) - dmg * 0.3) < 0.01 and far.stun_time > 1.8, "Saved Up makes Hook stun the enemy it drags in (bite %.1f, stunned %.1f s more)" % [_lost(far), far.stun_time])
-	await _frames(240 - 31)
-	_check(absf(float(p.ability_charge[0]) - 1.0 / 3.0) < 0.02, "and three times as slow to come back (a third full after 4 seconds: %.2f)" % p.ability_charge[0])
+	await _frames(480 - 31)
+	_check(absf(float(p.ability_charge[0]) - 1.0 / 3.0) < 0.02, "and three times as slow to come back (a third full after 8 seconds: %.2f)" % p.ability_charge[0])
 
 	# On Dodge: a dodge does it too, without touching the meter.
 	_sword(["on_dodge", "hook", "", ""])

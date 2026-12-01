@@ -372,7 +372,7 @@ func _hook() -> void:
 	_check(_far(aimed) < 60.0, "Hook drags the enemy you aim at all the way to you (200 -> %.0f)" % _far(aimed))
 	_check(_near(_lost(aimed), SWING * 0.3), "and bites it for three tenths of a swing (%.3f)" % _lost(aimed))
 	_check(_lost(side) == 0.0 and _lost(back) == 0.0 and side.global_position.distance_to(side_at) < 0.5 and back.global_position.distance_to(back_at) < 0.5, "one chain, one enemy: a nearer one to the side and one behind you are left alone")
-	_check(float(p.ability_charge[0]) < 0.2 and _near(float(p.weapon["abilities"][0]["recharge"]), 4.0), "four seconds to recharge")
+	_check(float(p.ability_charge[0]) < 0.2 and _near(float(p.weapon["abilities"][0]["recharge"]), 8.0), "eight seconds to recharge (four until version 93)")
 
 	# However heavy (short of a boss), it comes all the way.
 	await _hammer(["hook"])
@@ -468,7 +468,7 @@ func _hook() -> void:
 	await _press(0)
 	_check(aimed.stun_time > 2.4 and aimed.stun_time <= 2.5, "Saved Up: the enemy it drags in is stunned for 2 seconds more (%.2f)" % aimed.stun_time)
 	_check(_near(_lost(aimed), SWING * 0.3), "its bite is no harder (%.3f)" % _lost(aimed))
-	_check(_near(float(p.weapon["abilities"][0]["recharge"]), 12.0), "and it takes 12 seconds to recharge")
+	_check(_near(float(p.weapon["abilities"][0]["recharge"]), 24.0), "and it takes 24 seconds to recharge")
 
 	# Every Hit: each swing that lands takes half a second off the wait.
 	await _hammer(["every_hit", "hook"])

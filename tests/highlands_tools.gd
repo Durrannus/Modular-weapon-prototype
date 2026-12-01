@@ -623,7 +623,7 @@ func _mining() -> void:
 		await _frames(2)
 		await _work(p, need)
 		_check(m.kind(tile.x, tile.y) == LandMap.FLOOR, "%d blows mine a tile of %s" % [need, LandMap.NAMES[int(pair[0])]])
-		_check(tools.bag_of(0).count(str(pair[1])) == 2 and tools.bag_of(0).count("stone") == 0, "and two %s go in the bag, not stone" % str(pair[1]).replace("_", " "))
+		_check(tools.bag_of(0).count(str(pair[1])) == 1 and int(Tools.TILE_GIVES[int(pair[0])][1]) == 1 and tools.bag_of(0).count("stone") == 0, "and one %s goes in the bag, not stone (one for each piece of vein: version 93)" % str(pair[1]).replace("_", " "))
 		_check(_shown(m, vein) == all - mine, "the mined tile's own part of the seam is gone and the rest stays (%d of %d left)" % [_shown(m, vein), all])
 		_check((vein["px"] as Dictionary).size() == all, "and the seam is not worked out again")
 		await _frames(3)
@@ -770,7 +770,7 @@ func _limits() -> void:
 	_check(tools.bag_of(0).take("stone", 99) and tools.bag_of(0).room("tin_ore") == 99, "taking a stack out makes room again")
 	await _stand(g, p, ore[0], ore[1])
 	await _work(p, 4)
-	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 2, "and then the ore can be mined")
+	_check(m.kind(ore[0].x, ore[0].y) == LandMap.FLOOR and tools.bag_of(0).count("tin_ore") == 1, "and then the ore can be mined")
 	g.queue_free()
 	await _frames(3)
 

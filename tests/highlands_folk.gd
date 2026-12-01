@@ -73,6 +73,7 @@ func _run() -> void:
 		return
 	_art()
 	_plans()
+	await _smith()
 	await _cage()
 	await _pip_and_shop()
 	await _waystone()
@@ -288,6 +289,61 @@ func _plans() -> void:
 	_check(_apart(LootPlan._stand(map, map.spawn, map.spawn + Vector2(3, 3), 8.0, 9, [spot], 0.0), spot) > 2, "(a spoken-for tile keeps others two tiles off)")
 
 
+# --- The smith ---------------------------------------------------------------------------------
+
+## Version 93 (Darren, 1 December 2026: "cant see the smith at the forge"): he stands beside the cave mouth on every
+## land, in the cave's own pictures at the players' size, clear of the door, of Pip's camp and of everything else.
+func _smith() -> void:
+	for seed_value in [424242, 7, 20261201]:
+		var g = _game(seed_value, 1 if seed_value != 7 else 2)
+		await _frames(5)
+		var folk = g.folk
+		var map: LandMap = g.map
+		var s = folk.smith
+		_check(s != null and s.visible and s.anim == "idle" and s.sheet == Art.texture(Folk.SMITH_ART) and s.sheet != null, "world %d: the smith stands in the Highlands, in the cave's own picture of him" % seed_value)
+		if s == null:
+			g.queue_free()
+			await _frames(3)
+			continue
+		_check(s.frames() == 4 and is_equal_approx(s.size, Highlands.PLAYER_SIZE) and s.size < 1.0, "as big as the players are there (%.2f), four frames of standing" % s.size)
+		var home: Vector2 = folk.smith_home()
+		var tile := Vector2i(floori(home.x / TILE), floori(home.y / TILE))
+		var mouth_foot := Vector2(map.mouth.x * 16 + 8, (map.mouth.y + 1) * 16) * Art.PIXEL
+		_check(home.distance_to(mouth_foot) <= 3.5 * TILE and absi(tile.x - map.mouth.x) <= 2 and absi(tile.x - map.mouth.x) >= 1 and tile.y > map.mouth.y,
+			"beside the cave mouth, not in front of it (%s from its tile)" % str(tile - map.mouth))
+		_check(s.position.is_equal_approx(home - Vector2(0, Folk.SORT_BIAS)), "(his feet are where he stands)")
+		_check(map.walkable(tile.x, tile.y) and map.walkable(tile.x, tile.y + 1), "on open ground")
+		_check(Vector2(tile).distance_to(Vector2(folk.plan["pip"]["tile"] as Vector2i)) >= 2.5, "clear of Pip's camp")
+		_check((Vector2(tile) + Vector2(0.5, 0.5)).distance_to(map.spawn) >= 1.5, "and of where the squad comes out")
+		var foot := home / Art.PIXEL
+		var near := 9999.0
+		var span := LandMap.CHUNK * LandMap.TILE_PX
+		for cy in range(floori((foot.y - 40.0) / span), floori((foot.y + 40.0) / span) + 1):
+			for cx in range(floori((foot.x - 40.0) / span), floori((foot.x + 40.0) / span) + 1):
+				for o in map.things_in(cx, cy) + map.plants_in(cx, cy):
+					near = minf(near, foot.distance_to(Vector2(float(o["x"]), float(o["y"]))))
+		_check(near >= 16.0, "nothing stands or grows where he does: the stations, the chests, the plants (the nearest is %.0f art pixels off)" % near)
+		_check(g.players.all(func(q): return q.global_position.distance_to(home) <= 8.0 * TILE), "he is in sight of where you come out")
+		var was: int = s.frame()
+		var moved := false
+		for k in 40:
+			await physics_frame
+			moved = moved or s.frame() != was
+		_check(moved, "he breathes (his frames turn)")
+		_check(not g.interactables.any(func(it): return (it["at"] as Vector2).distance_to(home) < 4.0), "he says nothing yet: there is nothing to use where he stands")
+		var p = g.players[0]
+		p.unhurt = true
+		p.global_position = home + Vector2(0, 40)
+		p.velocity = Vector2.ZERO
+		await _frames(2)
+		p.input.move = Vector2(0, -1)
+		await _frames(50)
+		p.input.move = Vector2.ZERO
+		_check(p.global_position.y > home.y - 12.0, "and you cannot walk through him (stopped %.0f below his feet)" % (p.global_position.y - home.y))
+		g.queue_free()
+		await _frames(3)
+
+
 # --- The cage ---------------------------------------------------------------------------------
 
 func _cage() -> void:
@@ -419,7 +475,8 @@ func _pip_and_shop() -> void:
 	_check(folk.aim() == "Find a way into the Scrapyard." and folk.aim_lines().size() <= 2, "(the goal on the screen is the Bible's next line: \"%s\")" % folk.aim())
 	await _frames(6)
 	# The shop.
-	purse.coins = 20
+	var start: int = Folk.TIN_PRICE + Folk.COPPER_PRICE + 4       # enough for one of each bar, and not for another
+	purse.coins = start
 	await _press(p, "interact_pressed")
 	_check(shop.is_open and shop.who == 0 and paused and not g.ui.talking(), "speaking to him again opens his shop, and the game stands still")
 	await _frames(2)
@@ -428,11 +485,11 @@ func _pip_and_shop() -> void:
 	_check(folk.price("tin_bar") == Folk.TIN_PRICE and folk.price("copper_bar") == Folk.COPPER_PRICE, "(his prices are the lab's)")
 	await _frames(12)
 	shop.confirm()
-	_check(bag.count("tin_bar") == 1 and purse.coins == 20 - Folk.TIN_PRICE and shop.note == "Bought a tin bar for %d coins." % Folk.TIN_PRICE, "a tin bar for its price (\"%s\")" % shop.note)
+	_check(bag.count("tin_bar") == 1 and purse.coins == start - Folk.TIN_PRICE and shop.note == "Bought a tin bar for %d coins." % Folk.TIN_PRICE, "a tin bar for its price (\"%s\")" % shop.note)
 	await _key(KEY_S)
 	_check(shop.row == 1, "the keys move through the rows")
 	await _key(KEY_ENTER)
-	_check(bag.count("copper_bar") == 1 and purse.coins == 20 - Folk.TIN_PRICE - Folk.COPPER_PRICE, "Enter buys: a copper bar for its price")
+	_check(bag.count("copper_bar") == 1 and purse.coins == start - Folk.TIN_PRICE - Folk.COPPER_PRICE, "Enter buys: a copper bar for its price")
 	var left: int = purse.coins
 	shop.confirm()
 	_check(bag.count("copper_bar") == 1 and purse.coins == left and shop.note == "That is %d coins. You have %d." % [Folk.COPPER_PRICE, left], "too few coins: nothing, and why (\"%s\")" % shop.note)

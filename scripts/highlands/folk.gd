@@ -80,14 +80,27 @@ const FACE := "folk/pip_portrait.png"
 
 static var CAGE_BLOWS := 3
 static var REPAIR_COPPER := 5
-static var TIN_PRICE := 6
-static var COPPER_PRICE := 10
-static var ACCESSORY_PRICE := 40
-static var POTION_PRICE := 15
+## Pip's prices since version 93 (they were 6, 10, 40 and 15; Darren, 1 December 2026: "things only cost like 10 in the
+## shop"). Claude's numbers: with a plain chest now holding 8 to 16 coins, a bar is about a chest's worth, a potion two,
+## and his accessory about five.
+static var TIN_PRICE := 12
+static var COPPER_PRICE := 18
+static var ACCESSORY_PRICE := 60
+static var POTION_PRICE := 25
 static var SMOKE_SIGN := 0         # the far-off plume at the screen's edge that shows the way to the Roost: how many puffs tall (0: none;
                                    # Darren, 28 November: "take the smoke signal indicator off the game and only have it on the map")
 
 const NAME := "Pip"
+## THE SMITH (version 93). Darren, 1 December 2026, after playing version 92: "cant see the smith at the forge". He was
+## not in the Highlands at all: only the tutorial cave had him. The Game Bible (30 November): "he has no room and lives
+## at the forge. Once freed he wanders the base area up top, so he is always easy to find." So he stands beside the cave
+## mouth, the forge's door, on every land. Claude's choices: the cave's own pictures of him (art/cave/smith_idle.png,
+## drawn like the players and as big as they are in the Highlands); the side of the door Pip does not camp on, two
+## tiles from it; and for now he only stands there to be seen: he says nothing and cannot be used, because the six
+## lines Darren approved for him belong to steps of the story that are not built.
+const SMITH_ART := "cave/smith_idle.png"
+const SMITH_SIZE := 0.75           # the players' size in the Highlands (highlands.gd PLAYER_SIZE), if the game does not say
+const SMITH_SPOTS := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(-2, 3), Vector2i(2, 3), Vector2i(-1, 3), Vector2i(1, 3)]   # tiles from the cave mouth's, tried in turn
 ## Stand-ins, all of them: the story is Darren's to write.
 const FREED_LINES := [
 	"Out! At last. You have no idea how long I have hung in that pot.",
@@ -125,6 +138,7 @@ class Actor extends Node2D:
 	var at := 0.0                  # seconds into the strip
 	var loop := true
 	var flip := false
+	var size := 1.0                # drawn this much of its pictures' size, about its feet (the smith: the players' size)
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -168,7 +182,7 @@ class Actor extends Node2D:
 		var box: Array = s["box"]
 		var fw := float(box[2]) / float(frames())
 		_shown = frame()
-		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(-PX if flip else PX, PX))
+		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(-PX if flip else PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -207,6 +221,8 @@ var smoke_until := INF             # no new puff over the Roost after this momen
 
 var cage: Actor
 var pip_actor: Actor
+var smith: Actor                   # the forge's keeper, beside the cave mouth (version 93)
+var smith_at := Vector2.INF        # his feet (world units), once found
 var stone: Actor
 var smoke: Plume
 var fire: Actor                    # the camp fire at the smoke's foot
@@ -285,6 +301,41 @@ func stone_feet() -> Vector2:
 	return (plan["stone"]["foot"] as Vector2) * UNIT
 
 
+## Where the smith stands: beside the cave mouth, clear of the way in, of Pip's camp and of anything that grows or
+## stands there. (Within two tiles of the door to each side nothing else is ever put: stations.gd keeps it clear.)
+func smith_home() -> Vector2:
+	if smith_at != Vector2.INF:
+		return smith_at
+	var pip_tile := Vector2(-99, -99)
+	if plan.get("pip", {}).has("tile"):
+		pip_tile = Vector2(plan["pip"]["tile"] as Vector2i)
+	var pick := Vector2i(map.mouth.x - 2, map.mouth.y + 2)
+	for off in SMITH_SPOTS:
+		var t: Vector2i = map.mouth + (off as Vector2i)
+		if _smith_fits(t, pip_tile):
+			pick = t
+			break
+	smith_at = Vector2(pick.x * 16 + 8, pick.y * 16 + 12) * UNIT
+	return smith_at
+
+
+func _smith_fits(t: Vector2i, pip_tile: Vector2) -> bool:
+	for y in [t.y, t.y + 1]:
+		for x in [t.x - 1, t.x, t.x + 1]:
+			if not map.walkable(x, y) or map.kind(x, y) == LandMap.WATER:
+				return false
+	if Vector2(t).distance_to(pip_tile) < 2.5 or (Vector2(t) + Vector2(0.5, 0.5)).distance_to(map.spawn) < 1.5:
+		return false
+	var foot := Vector2(t.x * 16 + 8, t.y * 16 + 12)
+	var span := LandMap.CHUNK * LandMap.TILE_PX
+	for cy in range(floori((foot.y - 24.0) / span), floori((foot.y + 24.0) / span) + 1):
+		for cx in range(floori((foot.x - 24.0) / span), floori((foot.x + 24.0) / span) + 1):
+			for o in map.things_in(cx, cy) + map.plants_in(cx, cy):
+				if foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < 16.0:
+					return false
+	return true
+
+
 ## Where a journey to the forge ends: in front of the cave mouth, where everyone first stood.
 func forge_spot() -> Vector2:
 	return map.spawn * TILE
@@ -348,6 +399,16 @@ func setup(plan_: Dictionary) -> void:
 				"can": func(): return pip == 0 and cage.anim != "break", "strike": func(i, _at): strike_cage(i)})
 	pip_actor = _actor(sheet, book.get("pip", {}), pip_home())
 	pip_actor.visible = false
+	# The smith, beside the forge's door (version 93).
+	var his := Art.texture(SMITH_ART)
+	if his != null and map != null:
+		var cave: Dictionary = Art.json("cave/cave.json").get("props", {}).get("smith", {})
+		var idle: Dictionary = cave.get("strips", {}).get("idle", {})
+		smith = _actor(his, {"strips": {"idle": {"box": [0, 0, his.get_width(), his.get_height()], "frames": int(idle.get("frames", 4)), "fps": float(idle.get("fps", 6))}},
+			"origin_feet": cave.get("origin_feet", [28, 52])}, smith_home())
+		smith.size = float(game.get("PLAYER_SIZE")) if game != null and game.get("PLAYER_SIZE") != null else SMITH_SIZE
+		smith.play("idle")
+		_solid(smith_home(), Vector2(8, 4) * UNIT * smith.size)
 	its.append({"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
 		"can": func(_i): return pip >= 2, "use": func(i): talk(i)})
 	if has_stone():
@@ -724,7 +785,7 @@ func _arrive() -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
-	for a in [cage, pip_actor, stone, fire] + fires:
+	for a in [cage, pip_actor, stone, fire, smith] + fires:
 		if a != null:
 			a.step(delta)
 	for f in [fire] + fires:

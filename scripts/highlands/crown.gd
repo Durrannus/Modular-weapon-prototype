@@ -121,10 +121,10 @@ static var SPIKE_REST := 0.5       # and it cannot be set off again for this lon
 static var MEND_TIN := 3
 static var MEND_COPPER := 3
 static var FIRST_MEMORY := 150
-static var FIRST_COINS := 80
+static var FIRST_COINS := 27        # (80 until version 93: coins are about a third of what they were)
 static var FIRST_BARS := 4         # of tin, and of copper
 static var AGAIN_MEMORY := 40
-static var AGAIN_COINS := 40
+static var AGAIN_COINS := 13        # (40 until version 93)
 static var AGAIN_BARS := 2
 
 ## What the tip line says as the fight goes on, and as each attack begins (once crowned, TIPS_TWICE).

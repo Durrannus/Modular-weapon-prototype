@@ -614,7 +614,7 @@ func _work() -> void:
 	await _dig(g, p, LandMap.ROCK, 3)
 	_check(g.tools.bag_of(0).count("stone") == 1 and purse.memory == 0, "digging plain rock gives stone and no Memory")
 	await _dig(g, p, LandMap.TIN, 4)
-	_check(g.tools.bag_of(0).count("tin_ore") == 2 and purse.memory == int(Loot.WORK_MEMORY["tin_ore"]), "mining ore gives a little Memory (%d)" % purse.memory)
+	_check(g.tools.bag_of(0).count("tin_ore") == 1 and purse.memory == int(Loot.WORK_MEMORY["tin_ore"]), "mining ore gives a little Memory (%d)" % purse.memory)
 	await _dig(g, p, LandMap.COPPER, 4)
 	_check(purse.memory == int(Loot.WORK_MEMORY["tin_ore"]) + int(Loot.WORK_MEMORY["copper_ore"]), "and so does copper (%d)" % purse.memory)
 	await _leave(g)

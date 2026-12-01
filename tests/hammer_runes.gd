@@ -212,7 +212,7 @@ func _run() -> void:
 	var got: Array = []
 	for a in test_abilities:
 		got.append([a["id"], a["use"], a["recharge"]])
-	_check(got == [["quake", "press", 5.0], ["bulwark", "press", 10.0], ["hook", "press", 4.0]], "the arena's hammer has Quake, Bulwark and Hook on its three buttons: %s" % [got])
+	_check(got == [["quake", "press", 5.0], ["bulwark", "press", 10.0], ["hook", "press", 8.0]], "the arena's hammer has Quake, Bulwark and Hook on its three buttons: %s" % [got])
 	_check(_near(SwingBuild.momentum_step(_effect(["momentum"])), 0.08) and _near(SwingBuild.momentum_step(_effect(["wider", "momentum"])), 0.128), "Momentum: +8% a step, +13% with Wider")
 	_check(_near(SwingBuild.momentum_step(_effect(["saved_up", "momentum"])), 0.2) and _near(SwingBuild.momentum_step(_effect(["wider", "saved_up", "momentum"])), 0.2), "a step is never more than +20%: at its most Momentum doubles a swing")
 	_check(_near(SwingBuild.bulwark_time(1.0, 1.0), 3.0) and _near(SwingBuild.bulwark_time(SwingBuild.wider_size(1), 1.0), 4.0) and _near(SwingBuild.bulwark_time(1.0, 3.0), 9.0), "Bulwark: 3 seconds, 4 with Wider, 9 with Saved Up")
@@ -246,12 +246,12 @@ func _run() -> void:
 		["wider", "bulwark"]: "For 4 seconds its shields block four hits; the fourth bursts them, stunning enemies near you. Recharges in 10 seconds.",
 		["saved_up", "bulwark"]: "For 9 seconds its shields block nine hits; the ninth bursts them, stunning enemies near you. Recharges in 30 seconds.",
 		["on_dodge", "bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds. Dodging puts it up for a second.",
-		["hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 4 seconds.",
-		["twice", "hook"]: "A chain drags the enemy nearest your aim to you, then another. Recharges in 4 seconds.",
-		["wider", "hook"]: "A chain drags the enemy nearest your aim to you from further away. Recharges in 4 seconds.",
-		["every_hit", "hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 4 seconds. Each hit you land takes half a second off.",
-		["saved_up", "hook"]: "A chain drags the enemy nearest your aim to you, stunned for 2 seconds. Recharges in 12 seconds.",
-		["on_dodge", "hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 4 seconds. Dodging throws a quick one at the nearest enemy.",
+		["hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 8 seconds.",
+		["twice", "hook"]: "A chain drags the enemy nearest your aim to you, then another. Recharges in 8 seconds.",
+		["wider", "hook"]: "A chain drags the enemy nearest your aim to you from further away. Recharges in 8 seconds.",
+		["every_hit", "hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 8 seconds. Each hit you land takes half a second off.",
+		["saved_up", "hook"]: "A chain drags the enemy nearest your aim to you, stunned for 2 seconds. Recharges in 24 seconds.",
+		["on_dodge", "hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 8 seconds. Dodging throws a quick one at the nearest enemy.",
 	}
 	for line in says:
 		var said: String = SwingBuild.sentence(_effect(line))
@@ -801,7 +801,7 @@ func _run() -> void:
 	var d1: float = pulled.global_position.distance_to(p.global_position)
 	_check(d1 < 60.0, "Hook from a hammer drags a far enemy all the way to you (%.0f -> %.0f)" % [d0, d1])
 	_check(_near(_lost(pulled), SWING * 0.3), "and hurts it a little: three tenths of a swing (%.3f)" % _lost(pulled))
-	_check(float(p.ability_charge[0]) < 0.2 and _near(float(p.weapon["abilities"][0]["recharge"]), 4.0), "four seconds to recharge")
+	_check(float(p.ability_charge[0]) < 0.2 and _near(float(p.weapon["abilities"][0]["recharge"]), 8.0), "eight seconds to recharge (four until version 93)")
 	await _still()
 
 	# --- The whole kit together: the arena's hammer -------------------------------------

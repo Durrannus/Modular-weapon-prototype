@@ -491,7 +491,7 @@ func _play() -> void:
 	await _work(p, 5)
 	await _frames(90)
 	var bag: Bag = g.tools.hands[0].bag
-	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and m.kind(tin[0].x, tin[0].y) == LandMap.FLOOR and bag.count("stone") == 1 and bag.count("tin_ore") == 2 and bag.count("wood") == 3 and g.tools.hands[0].tool == 1,
+	_check(m.kind(rock[0].x, rock[0].y) == LandMap.FLOOR and m.kind(tin[0].x, tin[0].y) == LandMap.FLOOR and bag.count("stone") == 1 and bag.count("tin_ore") == 1 and bag.count("wood") == 3 and g.tools.hands[0].tool == 1,
 		"(dug a rock, mined tin, felled a pine: %s, the axe in hand)" % str(bag.data()))
 	g.swap_weapon(0, "hammer")
 	g.builds[0].preset_names[0] = "Mine"
@@ -552,14 +552,14 @@ func _play() -> void:
 	await _stand(g, g.players[0], there[0], there[1])
 	await _work(g.players[0], 4)
 	await _frames(70)
-	_check(g.tools.hands[0].bag.count("copper_ore") == 2, "(mined copper there)")
+	_check(g.tools.hands[0].bag.count("copper_ore") == 1, "(mined copper there)")
 	await _leave(g)
 	_check((Save.read(W, "world_2")["dug"] as Array).size() == 1 and _text(Save.path(W, "world_1")).contains("\"dug\"") and (Save.read(W, "world_1")["dug"] as Array).size() == 2, "each world keeps its own changes")
 	c = Save.read(C, "character_1")
 	_check(str(c.get("world", "")) == "world_2", "the character remembers the world it was last in")
 	g = _game([c], Save.read(W, "world_1"))
 	await _frames(5)
-	_check(g.map.kinds == kinds and g.tools.hands[0].bag.count("copper_ore") == 2 and g.tools.hands[0].bag.count("stone") == 2, "back in the first world, it is as it was left, and the copper from the second is in the bag")
+	_check(g.map.kinds == kinds and g.tools.hands[0].bag.count("copper_ore") == 1 and g.tools.hands[0].bag.count("stone") == 2, "back in the first world, it is as it was left, and the copper from the second is in the bag")
 	await _leave(g)
 
 
@@ -654,7 +654,7 @@ func _old_and_broken() -> void:
 	g = _game([Save.read(C, "character_1")], old)
 	await _frames(5)
 	_check(g.relaid and not g.new_world and g.map.changes() == {"dug": [], "gone": [], "added": [], "opened": [], "filled": [], "picked": []} and g.world_seed == 77, "it is laid out again from its number, without the old changes")
-	_check(g.tools.hands[0].bag.count("copper_ore") == 2, "and the character has kept everything")
+	_check(g.tools.hands[0].bag.count("copper_ore") == 1, "and the character has kept everything")
 	await _leave(g)
 	var now := Save.read(W, "world_1")
 	_check(int(now["land"]) == WorldGen.GEN and (now["dug"] as Array).is_empty() and not _text(Save.path(W, "world_1")).contains("relaid"), "its save is this making of the land from then on")

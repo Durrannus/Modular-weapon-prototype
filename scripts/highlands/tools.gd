@@ -85,8 +85,9 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## for more pines, not for quicker felling). All in the lab.
 static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
-## What it gives: [item, how many].
-const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 2], LandMap.COPPER: ["copper_ore", 2]}
+## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
+## 2026: "too mucn copper and tin come from veins, just one per mined part is fine").
+const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 1], LandMap.COPPER: ["copper_ore", 1]}
 const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2]}
 const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
 ## GATHERING (version 84). Darren, 29 November 2026: "I want flowers to be gatherable too add that to gatherables note for

@@ -99,13 +99,13 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1}, "goat": {"hide_large": 1, "goat_horn": 1}, "ptarmigan": {"feather": 2}}
 static var ELITE_MEMORY := 40
-static var ELITE_COINS_MIN := 15
-static var ELITE_COINS_MAX := 30
+static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
+static var ELITE_COINS_MAX := 10
 static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since version 60; bars before)
 static var ELITE_ORE_MAX := 5
 static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1}
 static var ELITE_GIFT := 0.5       # how often an elite leaves an accessory
-static var GIFT_COINS := 20        # what you get in place of an accessory you already have
+static var GIFT_COINS := 7         # what you get in place of an accessory you already have (20 until version 93)
 static var BLANK_CAP := 12         # the passive blanks a world's chests give at most, played solo ...
 static var BLANK_CAP_MORE := 4     # ... and how many more for each extra player
 static var BLANK_MEMORY := 100     # breaking a passive blank down at the forge

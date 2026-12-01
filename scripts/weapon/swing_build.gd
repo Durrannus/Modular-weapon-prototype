@@ -530,7 +530,7 @@ static var FITTINGS := {
 	# Hook left the sword for the hammer (Darren, 11 November afternoon) as an area
 	# pull. Since 19 November it is single target: one chain drags one enemy to
 	# you, and a boss is too heavy, so the chain pulls you towards it instead.
-	"hook": {"kind": "rune", "weapon": "hammer", "name": "Hook", "trigger": "active", "use": "press", "recharge": 4.0, "color": Color("#ff9c32"),
+	"hook": {"kind": "rune", "weapon": "hammer", "name": "Hook", "trigger": "active", "use": "press", "recharge": 8.0, "color": Color("#ff9c32"),
 		"desc": "Press its button: a chain drags the enemy you aim at to you. A boss drags you to it."},
 	# Shards replaced Cleave (Darren, 6 November). Since 19 November they burst out
 	# of the back of the enemy hit, in a cone, and fly straight.
@@ -739,8 +739,9 @@ static var QUAKE_DAMAGE := 1.5
 static var QUAKE_WIDTH := 16.0        # an enemy whose edge is this near the crack's line is caught (Wider: wider)
 static var QUAKE_STUN := 0.6
 const QUAKE_GAP := 0.3           # Twice: the next crack comes this long after
-static var QUAKE_SPEED := 600.0       # how fast the crack runs out from you along the ground (Darren, 28 November: "less
-                                      # instant ... travel out from the character"), so a plain one takes 0.4 s
+static var QUAKE_SPEED := 300.0       # how fast the crack runs out from you along the ground (Darren, 28 November: "less
+                                      # instant ... travel out from the character"), so a plain one takes 0.8 s. It was
+                                      # 600 until version 93 (Darren, 1 December: "quake has to travel slower")
 static var BULWARK_STUN := 1.5        # when enemies break the shield, its burst stuns for this long (Twice: twice as long)
 static var BULWARK_HITS := 3          # hits a shield of the usual length takes: the last one breaks it
 static var BULWARK_BURST := 90.0      # the burst reaches enemies whose edge is this near you

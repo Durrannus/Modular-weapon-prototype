@@ -42,7 +42,7 @@ static var DEFENCE := {"scrap_helm": 2, "scrap_jerkin": 3, "scrap_boots": 1,
 	"tin_helm": 1, "tin_mail": 2, "tin_boots": 1, "copper_helm": 2, "copper_mail": 3, "copper_boots": 2}
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
-static var PRICE := {"scrap_helm": 30, "scrap_jerkin": 45, "scrap_boots": 25}
+static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
 
 
 static func has(id) -> bool:
