@@ -1086,6 +1086,7 @@ func _fight() -> void:
 	var memory0: int = purse.memory
 	await _press(p, "interact_pressed")
 	_check(crown.stage == "call" and crown.fighting() and crown.phase() == 1 and crown.throne.anim == "point", "the horn is blown: he points")
+	_check(g.folk.aim() == "Defeat Rattlecrown.", "(the goal, when it comes back on the screen, is the Bible's line: \"%s\")" % g.folk.aim())
 	_check(crown.shut_in and crown.inner.anim == "shut" and g.ui.hint == Crown.SAYS["shut"] and g.loot.said != Crown.SAYS["shut"], "the gate shuts behind you, and the tip line says so (one line at a time: nothing else is printed)")
 	_check(crown.tip_next == Crown.SAYS["call"] and g.loot.said_y == Crown.NEWS_Y, "what is coming waits its turn in the same line, and the line of news moves down out of its way")
 	await _frames(3)
@@ -1300,6 +1301,7 @@ func _fight() -> void:
 	_check(purse.coins == coins0 and purse.memory == memory0 and bag.count("tin_bar") == tin0, "(nothing is thrown on the floor: it is all in the chest)")
 	var q := _quest(folk, "hoard")
 	_check(str(q.get("name", "")) == "The King's Hoard" and crown.sign_target().distance_to(crown.hoard_feet()) < 40.0, "the quest sends you to it: \"%s\"" % str(q.get("text", "")))
+	_check(g.folk.aim() == "Open the King's hoard." and g.folk.aim_lines().size() <= 2, "(and so does the goal on the screen: \"%s\")" % g.folk.aim())
 	await _wait(func(): return crown.stage == "wait", 300)
 	_check(crown.stage == "wait" and crown.throne.anim == "wreck" and crown.bars_shape.disabled, "(the wreck of the throne stands empty)")
 	# His hoard.
@@ -1313,6 +1315,7 @@ func _fight() -> void:
 	_check(g.builds[0].trophy == 1 and g.builds[0].slot_count() == g.builds[0].grip_slots() + g.builds[0].head_slots() + 1 and g.builds[0].line.size() == g.builds[0].slot_count(), "and a seat more on the spirit")
 	_check(g.players[0].weapon != null, "(the weapon is worked out again with it)")
 	_check(g.ui.hint == "" and _quest(folk, "hoard").is_empty() and _quest(folk, "horn").is_empty() and _quest(folk, "crown").is_empty(), "the horn's quests are done")
+	_check(g.folk.aim() == "" and g.folk.aim_lines().is_empty() and g.folk.aim_rect().size == Vector2.ZERO, "(Rattlecrown beaten and his hoard open: no goal is on the screen, until there is more to do)")
 	n = await _wait(func(): return g.ui.busy(), int(Crown.HOARD_CARD * 60.0) + 60)
 	_check(n >= 0 and g.ui.card_title == "Rattlecrown's hoard" and g.ui.card_body == crown.won_text(), "a card says what it held")
 	await _frames(30)

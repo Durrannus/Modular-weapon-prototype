@@ -31,6 +31,8 @@ const Sim := preload("res://scripts/sim.gd")
 const PlayerScript := preload("res://scripts/player.gd")     # (since version 56 the Highlands soften every blow by HURT_SHARE)
 const Art := preload("res://scripts/art.gd")
 const Lab := preload("res://scripts/lab.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Forge := preload("res://scripts/ui/swing_forge.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
 const ROOT := "user://test_gear_saves"
@@ -1033,7 +1035,7 @@ func _screen() -> void:
 			Bag.LAB_PACK = pack
 			Gear.LAB_SATCHEL = satchel
 			var plate: Rect2 = packs.plate(0)
-			var ok := _in(whole, plate) and plate.position.y >= 36.0
+			var ok := _in(whole, plate) and plate.position.y - 12.0 >= 0.0      # (its tabs stand 12 over it: version 92)
 			var size: Vector2i = gear.size_of(0)
 			for n in bag.cap():
 				ok = ok and _in(plate, packs.slot_rect(0, n))
@@ -1059,7 +1061,7 @@ func _screen() -> void:
 	bag.add("stone", bag.room("stone"))
 	Bag.LAB_PACK = 0
 	_check(bag.slots.size() == 30 and packs.rows_of(0) == 5 and _in(packs.plate(0), packs.slot_rect(0, 29)), "an inventory holding more than its slots (a backpack taken off) shows all of it")
-	_check(packs.title_of(0) == "INVENTORY", "(with no backpack it is called the inventory)")
+	_check(packs.title_of(0) == "BAG", "(with no backpack its heading says BAG: the tab says INVENTORY)")
 	Bag.LAB_PACK = 3
 	bag.add("stone", bag.room("stone"))
 	for n in 12:
@@ -1069,7 +1071,8 @@ func _screen() -> void:
 	await _leave(g)
 
 
-## The hotbar from the inventory (version 70): E puts a potion on or takes it off, a number key picks its slot.
+## The equipment bar from the inventory (version 70; since version 92 the cursor goes down into it): E picks a thing
+## up and puts it down in a slot, Q takes it off or puts it on the quick way, a number key picks its slot.
 func _hotbar_screen() -> void:
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
 	await _frames(10)
@@ -1079,39 +1082,168 @@ func _hotbar_screen() -> void:
 	bag.add("stone", 5)
 	bag.add("potion", 2)
 	await _frames(3)
-	_check(tools.hotbar_slot(0, "potion") == 3, "(the potions went on the hotbar by themselves)")
+	_check(tools.hotbar_slot(0, "potion") == 3, "(the potions went on the bar by themselves)")
 	await _key(KEY_TAB)
 	var v = packs.views[0]
 	await _frames(10)
+	_check(v.page == 0 and packs.bar_lit(0) and packs.bar_reach(0), "one player: the inventory opens on its own page, with the equipment bar lit under it")
+	_check(packs.plate(0).end.y <= tools.bar_plate(0).position.y - 2.0, "(the screen ends above the bar: %s over %s)" % [str(packs.plate(0)), str(tools.bar_plate(0))])
+	_check(not packs.tab_rect(0, 0).intersects(g.hud.health_plate(g.players[0])) and not packs.plate(0).intersects(g.hud.health_plate(g.players[0])), "(and it and its tabs are clear of the health plate)")
 	await _key(KEY_D)
 	_check(str(packs.under_cursor(0).get("id", "")) == "potion", "(the cursor is on the potions)")
+	_check(str(packs.foot_of(0)["name"]) == "Healing potion  x 2" and str(packs.foot_of(0)["state"]) == "on the bar, slot 4", "the foot names them and says where they stand (%s)" % str(packs.foot_of(0)))
+	_check(packs.hints_of(0) == ["E: pick up     Q: on or off the bar", "1 to 8: into that slot     C: character     Tab: close"], "and what the keys do (%s)" % str(packs.hints_of(0)))
+	# Down from the bag's last row into the bar, and back up.
+	for n in packs.rows_of(0) - 1:
+		await _key(KEY_S)
+	_check(v.side == 0 and v.slot / Bag.COLS == packs.rows_of(0) - 1, "(down to the bag's last row)")
+	await _key(KEY_S)
+	var over: float = packs.slot_rect(0, v.slot).get_center().x
+	var nearest := true
+	for k in 8:
+		nearest = nearest and absf(packs.bar_rect(0, k).get_center().x - over) >= absf(packs.bar_rect(0, v.bar).get_center().x - over)
+	_check(v.side == 2 and nearest, "down again: the cursor is on the bar, in the slot under where it was (slot %d)" % (v.bar + 1))
+	await _key(KEY_W)
+	_check(v.side == 0 and v.slot / Bag.COLS == packs.rows_of(0) - 1, "and up again: back in the bag's last row")
+	await _key(KEY_S)
+	for n in 9:
+		await _key(KEY_A)
+	_check(v.side == 2 and v.bar == 0 and packs.under_cursor(0).has("tool") and str(packs.under_cursor(0)["id"]) == "pickaxe", "left along the bar to the pickaxe, and no farther")
+	_check(str(packs.foot_of(0)["name"]) == "Pickaxe" and str(packs.foot_of(0)["state"]) == "on the bar, slot 1" and str(packs.hints_of(0)[0]) == "", "(the foot names the tool, and offers nothing to do with it)")
 	await _key(KEY_E)
-	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 2 and v.note == "Healing potion is off the hotbar.", "E takes them off the hotbar (\"%s\")" % v.note)
+	_check(v.held.is_empty() and v.note == "Slots 1 to 3 hold the tools.", "a tool cannot be picked up (\"%s\")" % v.note)
+	await _key(KEY_Q)
+	_check(tools.slot_of(0, 0) == "pickaxe" and v.note == "Slots 1 to 3 hold the tools.", "nor taken off")
+	for n in 3:
+		await _key(KEY_D)
+	_check(v.bar == 3 and str(packs.under_cursor(0)["id"]) == "potion" and int(packs.under_cursor(0)["n"]) == 2, "slot 4: the potions, and how many you carry")
+	_check(packs.foot_of(0) == {"name": "Healing potion  x 2", "state": "on the bar, slot 4", "text": PackScreen.BAR_TEXT["potion"]}, "the foot says how a thing on the bar is used (%s)" % str(packs.foot_of(0)))
+	_check(packs.hints_of(0) == ["E: pick up     Q: take off the bar", "C: character     Tab: close"], "and the keys for it (%s)" % str(packs.hints_of(0)))
 	await _key(KEY_E)
-	_check(tools.hotbar_slot(0, "potion") == 3 and v.note == "Healing potion is on the hotbar, in slot 4.", "and puts them back on, in the first free slot (\"%s\")" % v.note)
+	_check(PackScreen._holds_use(v) and str(v.held["from"]) == "bar" and tools.hotbar_slot(0, "potion") == 3, "E picks them up (they have not left their slot yet)")
+	_check(packs.hints_of(0) == ["E: put down", "Esc: let go"], "(put down, or let go: %s)" % str(packs.hints_of(0)))
+	await _key(KEY_D)
+	await _key(KEY_D)
+	await _key(KEY_E)
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 5 and tools.slot_of(0, 3) == "" and v.note == "Healing potion is on the bar, in slot 6.", "and E puts them down two slots along (\"%s\")" % v.note)
+	# Two things change places. (Only the potion goes on the bar yet: a stand-in holds the other slot.)
+	tools.hands[0].items[7 - Tools.TOOLS.size()] = "stone"
+	await _key(KEY_E)
+	await _key(KEY_D)
+	await _key(KEY_D)
+	await _key(KEY_E)
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 7 and tools.slot_of(0, 5) == "stone", "put down on a full slot, the two change places")
+	tools.hands[0].items[5 - Tools.TOOLS.size()] = ""
+	_check(tools.move_on(0, 7, 4) and tools.hotbar_slot(0, "potion") == 4 and tools.slot_of(0, 7) == "" and not tools.move_on(0, 4, 1) and not tools.move_on(0, 6, 4), "(tools.gd's move_on: to an empty slot, never onto the tools, nothing from an empty slot)")
+	v.bar = 4
+	# In hand, let go; in hand over a tool's slot.
+	await _key(KEY_E)
+	await _key(KEY_A)
+	await _key(KEY_A)
+	_check(v.bar == 2 and PackScreen._holds_use(v), "(in hand, carried over the mallet's slot)")
+	await _key(KEY_E)
+	_check(PackScreen._holds_use(v) and tools.slot_of(0, 2) == "mallet" and v.note == "Slots 1 to 3 hold the tools.", "it does not go into a tool's slot (\"%s\")" % v.note)
+	await _key(KEY_ESCAPE)
+	_check(v.held.is_empty() and v.side == 2 and v.bar == 4 and tools.hotbar_slot(0, "potion") == 4 and packs.is_open(0), "Escape lets go of it: it is where it was, and the cursor with it")
+	await _key(KEY_Q)
+	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 2 and v.note == "Healing potion is off the bar.", "Q takes them off the bar: they stay in the bag (\"%s\")" % v.note)
+	_check(str(packs.foot_of(0)["name"]) == "Slot 5" and str(packs.foot_of(0)["state"]) == "empty", "(the slot is empty now, and the foot says so)")
+	await _key(KEY_E)
+	_check(v.held.is_empty() and v.side == 2, "E on an empty slot does nothing")
+	# Out of the bag onto the bar.
+	await _key(KEY_W)
+	v.slot = 1
+	_check(v.side == 0 and str(packs.foot_of(0)["state"]) == "not on the bar", "(up in the bag, on the potions: not on the bar)")
+	await _key(KEY_E)
+	_check(PackScreen._holds_use(v) and str(v.held["from"]) == "bag" and v.side == 2 and v.bar == 3, "E picks them up out of the bag: the cursor goes down to the first free slot")
+	await _key(KEY_E)
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == 3 and v.note == "Healing potion is on the bar, in slot 4.", "and E puts them on the bar there (\"%s\")" % v.note)
+	await _key(KEY_W)
+	v.slot = 1
+	await _key(KEY_E)
+	_check(PackScreen._holds_use(v) and str(v.held["from"]) == "bar" and v.side == 2 and v.bar == 3, "picked up in the bag while on the bar: the cursor goes down to their own slot")
+	await _key(KEY_W)
+	_check(v.side == 0 and PackScreen._holds_use(v), "(carried back up into the bag)")
+	for n in 7:
+		await _key(KEY_D)
+	_check(v.side == 0, "(a thing for the bar does not go into the satchel)")
+	await _key(KEY_E)
+	_check(v.held.is_empty() and tools.hotbar_slot(0, "potion") == -1 and v.note == "Healing potion is off the bar.", "put down in the bag, they come off the bar (\"%s\")" % v.note)
+	# The quick way, and the number keys.
+	v.slot = 1
+	await _key(KEY_Q)
+	_check(tools.hotbar_slot(0, "potion") == 3 and v.note == "Healing potion is on the bar, in slot 4.", "Q in the bag puts them on, in the first free slot (\"%s\")" % v.note)
+	await _key(KEY_Q)
+	_check(tools.hotbar_slot(0, "potion") == -1 and v.held.is_empty() and v.note == "Healing potion is off the bar.", "and Q takes them off again")
 	await _key(KEY_7)
-	_check(tools.hotbar_slot(0, "potion") == 6 and v.note == "Healing potion is on the hotbar, in slot 7.", "key 7 moves them to slot 7 (\"%s\")" % v.note)
+	_check(tools.hotbar_slot(0, "potion") == 6 and v.note == "Healing potion is on the bar, in slot 7.", "key 7 puts them in slot 7 (\"%s\")" % v.note)
 	await _key(KEY_2)
 	_check(tools.hotbar_slot(0, "potion") == 6 and tools.slot_of(0, 1) == "axe" and v.note == "Slots 1 to 3 hold the tools.", "the tools' slots are not for them (\"%s\")" % v.note)
-	await _key(KEY_Q)
-	_check(tools.hotbar_slot(0, "potion") == -1 and v.held.is_empty(), "Q takes them off too")
 	await _key(KEY_A)
 	await _key(KEY_7)
-	_check(tools.hotbar_slot(0, "potion") == -1 and str(packs.under_cursor(0).get("id", "")) == "stone", "a number key on stone does nothing")
+	_check(tools.hotbar_slot(0, "potion") == 6 and str(packs.under_cursor(0).get("id", "")) == "stone", "a number key on stone does nothing")
+	# The mouse.
+	packs._point(0, packs.bar_rect(0, 6).get_center())
+	_check(v.side == 2 and v.bar == 6, "the mouse puts the cursor on the bar's slot under it")
+	packs._point(0, packs.slot_rect(0, 0).get_center())
+	_check(v.side == 0 and v.slot == 0, "(and back on a slot of the bag)")
+	# The other page: the bar stays lit, out of reach.
+	await _key(KEY_C)
+	_check(v.page == 1 and packs.bar_lit(0) and not packs.bar_reach(0) and not packs.to_bar(0, 3), "on the Character page the bar is lit but the cursor does not go into it")
+	await _key(KEY_C)
 	await _key(KEY_TAB)
 	_check(not packs.is_open(0) and tools.hands[0].slot == 0, "closing the inventory, the number keys pressed in it do not change your slot")
+	# A chest's inventory: the bar is lit, out of reach.
+	var chest := -1
+	for k in g.loot.chests.size():
+		if chest < 0 and g.loot.open(k, 0) and g.loot.has_left(k, 0):
+			chest = k
+	_check(chest >= 0 and packs.open_chest(0, chest), "(a chest is opened)")
+	await _frames(10)
+	_check(packs.bar_lit(0) and not packs.bar_reach(0), "with a chest's inventory open the bar is lit, and out of reach")
+	v.side = 0
+	v.slot = (packs.rows_of(0) - 1) * Bag.COLS
+	await _key(KEY_S)
+	_check(v.side == 0, "(down from the bag's last row goes nowhere then)")
+	packs.close(0)
+	await _frames(4)
+	# A bag so big that the screen reaches down over the bar: the bar is not lit, and things go on it the old way.
+	for pack in Bag.PACKS.size():
+		Bag.LAB_PACK = pack
+		packs.open(0)
+		var plate: Rect2 = packs.plate(0)
+		var clear: bool = plate.end.y <= PackScreen.bar_limit()
+		_check(packs.bar_lit(0) == clear and (clear or packs.rows_of(0) >= 8), "%s (%d rows): the bar is %s" % [Bag.PACKS[pack]["name"], packs.rows_of(0), "lit under it" if clear else "covered, and not lit"])
+		_check(packs.tab_rect(0, 0).position.y >= 0.0 and packs.tab_rect(0, 1).end.x <= plate.end.x, "(its tabs are on the screen: %s)" % str(packs.tab_rect(0, 0)))
+		if not clear:
+			v.side = 0
+			v.slot = packs._first_slot_of(0, "potion")
+			var was: int = tools.hotbar_slot(0, "potion")
+			await _frames(10)
+			await _key(KEY_E)
+			_check(v.held.is_empty() and (tools.hotbar_slot(0, "potion") >= 0) != (was >= 0), "there E puts a potion on the bar or takes it off, as before (\"%s\")" % v.note)
+			_check(packs.hints_of(0)[0] == "E: on or off the bar     1 to 8: into that slot", "(and the foot says so)")
+		packs.close(0)
+	Bag.LAB_PACK = 0
 	var pix := Art.font(Art.TEXT)
+	var silk := Art.font("Silkscreen-Regular")
 	var wide: float = PackScreen.WIDE - PackScreen.PAD * 2.0
-	_check(PackScreen.lines_of(pix, Bag.text_of("potion"), Art.TEXT_SIZE, wide).size() <= 2, "what a healing potion does fits its two lines")
-	for line in ["Healing potion is on the hotbar, in slot 8.", "Healing potion is off the hotbar.", "Slots 1 to 3 hold the tools.", "The hotbar is full. Take something off first.",
-			"E: on or off the hotbar     1 to 8: into that slot", "A: on or off the hotbar"]:
+	_check(PackScreen.lines_of(pix, Bag.text_of("potion"), Art.TEXT_SIZE, wide).size() <= 2 and PackScreen.lines_of(pix, PackScreen.BAR_TEXT["potion"], Art.TEXT_SIZE, wide).size() == 2, "what a healing potion does fits its two lines, in the bag and on the bar")
+	_check(not Bag.text_of("potion").to_lower().contains("hotbar"), "(no words on the screen say \"hotbar\" any more: \"%s\")" % Bag.text_of("potion"))
+	for line in ["Healing potion is on the bar, in slot 8.", "Healing potion is off the bar.", "Slots 1 to 3 hold the tools.", "The bar is full. Take something off first.",
+			"E: on or off the bar     1 to 8: into that slot", "A: on or off the bar", "E: pick up     Q: on or off the bar", "A: pick up     Y: on or off the bar",
+			"1 to 8: into that slot     C: character     Tab: close", "A: pick up     Y: take off the bar", "E: pick up     Q: take off the bar", "LB, RB: character     B: close",
+			"A tool. The tools keep the first three slots of the bar."]:
 		_check(pix.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= wide, "\"%s\" fits the plate" % line)
+	_check(PackScreen.lines_of(pix, "Pick up a thing you can use in your bag and put it down here.", Art.TEXT_SIZE, wide).size() <= 2, "(an empty slot's words fit two lines)")
+	var named: float = silk.get_string_size("HEALING POTION  X 99", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0 + silk.get_string_size("ON THE BAR, SLOT 8", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	_check(named <= wide, "a thing's name, how many and where it stands fit one line of the foot (%d of %d)" % [int(named), int(wide)])
 	_check(ItemArt.icon("potion") != null and ItemArt.icon("potion").get_size() == Vector2(24, 24) and ItemArt.icon_used("potion").size.x <= 18.0 and ItemArt.icon_used("potion").size.y <= 18.0,
-		"the Art builder's potion icon is in the game, and its flask fits a hotbar slot (%s)" % str(ItemArt.icon_used("potion")))
+		"the Art builder's potion icon is in the game, and its flask fits a slot of the bar (%s)" % str(ItemArt.icon_used("potion")))
 	await _leave(g)
 
 
-## The equipment page and the scrap armour (version 71).
+## The Character page and the scrap armour (version 71: the equipment page; its new shape, version 92).
 func _equipment() -> void:
 	for id in Armour.ORDER:
 		_check(Armour.has(id) and Armour.SLOTS.has(Armour.slot_of(id)) and Armour.defence_of(id) > 0 and Bag.stack_of(id) == 1 and Bag.name_of(id) == Armour.name_of(id),
@@ -1133,11 +1265,12 @@ func _equipment() -> void:
 	await _key(KEY_TAB)
 	var v = packs.views[0]
 	await _frames(10)
-	_check(v.page == 0, "the inventory opens on the satchel's page")
+	_check(v.page == 0 and PackScreen.PAGES == ["INVENTORY", "CHARACTER"], "the screen opens on the inventory, the first of its two pages")
 	_check(str(packs.under_cursor(0).get("id", "")) == "scrap_helm", "(the cursor is on the scrap helm)")
+	_check(str(packs.foot_of(0)["state"]) == "defence %d" % Armour.defence_of("scrap_helm") and packs.hints_of(0)[0] == "E: wear it", "(the foot says what it guards, and that E wears it)")
 	await _key(KEY_E)
 	_check(gear.worn_in(0, "head") == "scrap_helm" and bag.count("scrap_helm") == 0 and gear.defence(0) == Armour.defence_of("scrap_helm"), "E on a piece of armour wears it: on your head, out of the inventory")
-	_check(v.page == 1 and v.note == "You wear the scrap helm: defence %d." % gear.defence(0), "and turns to the equipment page to show it (\"%s\")" % v.note)
+	_check(v.page == 0 and v.note == "You wear the scrap helm: defence %d." % gear.defence(0), "the page stays where it is, and says so (\"%s\")" % v.note)
 	_check(str(packs.under_cursor(0).get("id", "")) == "scrap_jerkin", "(the jerkin moved up into the helm's slot)")
 	await _key(KEY_Q)
 	_check(gear.worn_in(0, "body") == "scrap_jerkin" and gear.defence(0) == Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"), "Q wears it too")
@@ -1156,58 +1289,153 @@ func _equipment() -> void:
 	gear.kits[0].armour["head"] = "scrap_helm"
 	gear.kits[0].armour["body"] = "scrap_jerkin"
 	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, 1.0 - float(Armour.less(5)) / 100.0) , "(without it the same hit takes more: %.2f)" % bare_lost)
-	for n in 6:
-		await _key(KEY_D)
-	_check(v.side == 1 and v.eq == 0 and packs.under_cursor(0).has("weapon"), "off the inventory's right edge the cursor is on the weapon")
+	# The Character page.
+	await _key(KEY_C)
+	_check(v.page == 1 and packs.on_equipment(0) and v.eq == 0 and packs.under_cursor(0).has("weapon"), "C turns to the Character page: the cursor is on the weapon")
+	await _key(KEY_W)
 	await _key(KEY_S)
-	_check(v.eq == 1 and str(packs.under_cursor(0).get("armour", "")) == "head", "down from the weapon: the head")
-	await _key(KEY_D)
-	await _key(KEY_D)
-	await _key(KEY_D)
-	_check(v.eq == 3, "right along the armour: body, then feet, and no farther")
 	await _key(KEY_A)
-	await _key(KEY_A)
-	await _key(KEY_E)
-	_check(gear.worn_in(0, "head") == "" and bag.count("scrap_helm") == 1 and v.note == "The scrap helm is in your inventory.", "E on the worn helm takes it off, into the inventory (\"%s\")" % v.note)
+	_check(v.eq == 0, "(up, down and left of the weapon there is nothing)")
+	await _key(KEY_D)
+	_check(v.eq == 1 and str(packs.under_cursor(0).get("armour", "")) == "head", "right of the weapon: the head")
+	await _key(KEY_S)
+	await _key(KEY_S)
+	await _key(KEY_S)
+	_check(v.eq == 3 and str(packs.under_cursor(0).get("armour", "")) == "feet", "down: the body, then the feet, and no farther")
+	_check(packs.foot_of(0) == {"name": "Feet", "state": "nothing worn", "text": "Armour from your bag is worn here, and guards you."} and packs.hints_of(0)[1] == "C: inventory     Tab: close", "an empty place: the foot says so (%s)" % str(packs.foot_of(0)))
+	await _key(KEY_W)
+	await _key(KEY_W)
+	_check(v.eq == 1 and packs.foot_of(0) == {"name": "Scrap helm", "state": "defence %d" % Armour.defence_of("scrap_helm"), "text": Armour.text_of("scrap_helm")}, "the worn helm: its name, what it guards, what it is (%s)" % str(packs.foot_of(0)))
+	_check(packs.hints_of(0)[1] == "Q: take off     C: inventory     Tab: close", "(and the keys, on one line: %s)" % str(packs.hints_of(0)[1]))
+	await _key(KEY_Q)
+	_check(gear.worn_in(0, "head") == "" and bag.count("scrap_helm") == 1 and v.note == "The scrap helm is in your inventory.", "Q on the worn helm takes it off, into the inventory (\"%s\")" % v.note)
 	await _key(KEY_E)
 	_check(v.note == "Nothing is worn on your head.", "E on an empty place says so (\"%s\")" % v.note)
-	await _key(KEY_W)
-	await _key(KEY_E)
-	_check(g.hands_empty(0) and not p.armed() and v.note == "Your weapon is off. Your hands are empty.", "E on the weapon takes it off: empty hands (\"%s\")" % v.note)
-	_check(str(packs.stats_of(0)[1][1]) == "none" and not bool(packs.under_cursor(0)["worn"]), "(its damage is shown as none)")
+	await _key(KEY_A)
+	_check(v.eq == 0 and packs.foot_of(0)["state"] == "in hand" and packs.hints_of(0)[1] == "Q: take off     C: inventory     Tab: close", "left again: the weapon, in hand")
+	await _key(KEY_Q)
+	_check(g.hands_empty(0) and not p.armed() and v.note == "Your weapon is off. Your hands are empty.", "Q on the weapon takes it off: empty hands (\"%s\")" % v.note)
+	_check(packs.stat(0, "Damage") == "none" and packs.stat(0, "Crit") == "none" and not bool(packs.under_cursor(0)["worn"]), "(its numbers are shown as none)")
+	_check(packs.foot_of(0)["state"] == "taken off" and packs.hints_of(0)[1] == "Q: put back in hand     C: inventory     Tab: close", "(the foot says it is taken off, and how to put it back)")
+	_check(packs.fitted_rows(0).size() > 0 and packs.name_rows(0) == ["Iron Broadsword"], "(it stays on the page, with its name and what is fitted to it)")
 	await _key(KEY_E)
 	_check(not g.hands_empty(0) and p.armed() and v.note == "Your weapon is back in your hand.", "and E puts it back (\"%s\")" % v.note)
+	# The numbers.
+	var groups: Array = packs.stat_groups(0)
 	var lines: Array = packs.stats_of(0)
 	var names: Array = lines.map(func(l): return str(l[0]))
-	_check(names == ["Health", "Damage", "Attack speed", "Move speed", "Defence", "Accessories", "Ember hearts", "Level"], "the page shows your numbers (%s)" % str(lines))
-	_check(str(lines[3][1]) == "100%", "(walking as fast as ever: %s)" % str(lines[3][1]))
-	_check(str(lines[4][1]) == "%d, %d%% less" % [Armour.defence_of("scrap_jerkin"), Armour.less(Armour.defence_of("scrap_jerkin"))], "(defence, and what it takes off a hit: %s)" % str(lines[4][1]))
+	_check(groups.map(func(gr): return str(gr[0])) == ["Body", "Weapon", "Journey"] and groups.all(func(gr): return (gr[1] as Array).size() == 4), "the page shows your numbers in three groups of four")
+	_check(names == ["Health", "Defence", "Move speed", "Dodges", "Damage", "Attack speed", "Reach", "Crit", "Level", "Ember hearts", "Accessories", "Coins"], "(%s)" % str(lines))
+	_check(packs.stat(0, "Move speed") == "100%", "(walking as fast as ever: %s)" % packs.stat(0, "Move speed"))
+	_check(packs.stat(0, "Defence") == "%d, %d%% less" % [Armour.defence_of("scrap_jerkin"), Armour.less(Armour.defence_of("scrap_jerkin"))], "(defence, and what it takes off a hit: %s)" % packs.stat(0, "Defence"))
+	_check(packs.stat(0, "Dodges") == str(int(p.DODGE_MAX_CHARGES)) and packs.stat(0, "Coins") == str(int(g.loot.purses[0].coins)), "(dodges and coins as they are)")
+	# Damage is what a blow really does here: in the Highlands a share of the weapon's own number, and the forge
+	# says the same (the Overseer's ruling on the mock-up).
+	var own: Dictionary = g.builds[0].compute()
+	_check(SwingBuild.DAMAGE_SHARE < 1.0 and packs.stat(0, "Damage") == PackScreen._plain(float(own["damage"])) and packs.stat(0, "Damage") == "4.9",
+		"Damage is what a hit really does in the Highlands: %s (the share is %.2f)" % [packs.stat(0, "Damage"), SwingBuild.DAMAGE_SHARE])
+	_check(is_equal_approx(float(Forge.stat_values(own)["damage"]), float(own["damage"])) and is_equal_approx(float(p.weapon["damage"]), float(own["damage"])), "and the forge's Damage is the same number (%.2f)" % float(Forge.stat_values(own)["damage"]))
+	_check(packs.stat(0, "Crit") == "%d%%, hits x%s" % [roundi(float(own["crit"]) * 100.0), PackScreen._plain(float(own["crit_damage"]))], "(crit: how often, and how hard: %s)" % packs.stat(0, "Crit"))
+	# What is fitted: a rune's name, its threads' words after it, as the forge's summary has them.
+	g.builds[0].line = ["twice", "whirlwind", "leap", "weak_point"]
+	g.builds[0].changed.emit()
+	await _frames(2)
+	var rows: Array = packs.fitted_rows(0)
+	_check(rows.size() == 3 and rows[0] == {"mark": "active", "kind": "active", "name": "Whirlwind", "text": "Whirlwind twice"} and str(rows[1]["text"]) == "Leap" and rows[2] == {"mark": "passive", "kind": "passive", "name": "Weak Point", "text": "Weak Point"},
+		"what is fitted to the weapon, a line each: %s" % str(rows.map(func(r): return r["text"])))
+	_check(SwingBuild.RUNE_INK == {"active": Color("#a886c8"), "passive": Color("#6ab0a4")} and SwingBuild.THREAD_INK == Color("#cf8a48"), "a rune's name is in its rune's colour, a thread's word in the threads' bronze (Darren, 1 December)")
+	var long: Array = packs._fit_rows([{"mark": "active", "words": ["Spectral Bulwark", "twice", "wider", "saved up", "on dodge"]}, {"mark": "passive", "words": ["Shards"]}])
+	var fits := true
+	for row in long:
+		fits = fits and pix_width(str(row["text"])) <= PackScreen.FIT_ROOM + 12.0
+	_check(long.size() >= 3 and str(long[0]["name"]) == "Spectral Bulwark" and str(long[1]["mark"]) == "" and str(long[1]["name"]) == "" and str(long[1]["kind"]) == "active" and str(long[long.size() - 1]["text"]) == "Shards" and fits,
+		"threads that do not fit a line carry on along the next, with no mark of their own (%s)" % str(long.map(func(r): return r["text"])))
 	await _key(KEY_C)
-	_check(v.page == 0 and v.side == 1 and v.cell == Vector2i.ZERO, "C turns to the satchel's page")
+	_check(v.page == 0 and v.side == 0, "C turns back to the inventory")
 	await _key(KEY_C)
-	_check(v.page == 1 and v.eq == 0, "and back")
+	_check(v.page == 1 and v.eq == 0, "and to the Character page again")
+	packs._point(0, packs.eq_rect(0, 2).get_center())
+	_check(v.eq == 2, "the mouse puts the cursor on a worn piece's place")
+	_check(not packs._point(0, Vector2(2, 2)), "(and nowhere else)")
 	# A full inventory: nothing comes off.
 	bag.add("stone", 99 * bag.cap())
 	_check(not gear.take_off(0, "body") and gear.worn_in(0, "body") == "scrap_jerkin", "with the inventory full the jerkin stays on")
 	bag.take("stone", bag.count("stone"))
-	# The page and its words fit.
+	# The page and everything on it has its place.
 	var r: Rect2 = packs.plate(0)
-	_check(r.end.y <= 356.0 and packs.eq_rect(0, 3).end.y + 10.0 < r.position.y + PackScreen.HEAD + PackScreen.EQ_TALL, "the equipment page is on the screen (%s)" % str(r))
-	var last: float = packs.eq_rect(0, 1).end.y + PackScreen.EQ_STATS + PackScreen.EQ_LINE * float(lines.size() - 1)
-	_check(last + 3.0 <= r.end.y - PackScreen.FOOT, "its numbers are above the words under it")
+	var foot: float = r.position.y + PackScreen.CHAR_TALL - 60.0
+	_check(r.size.y == PackScreen.CHAR_TALL and r.position.y - 12.0 >= 0.0 and r.end.y <= g.tools.bar_plate(0).position.y - 2.0, "the Character page is on the screen, over the equipment bar (%s)" % str(r))
+	var spots: Array = [packs.eq_rect(0, 0), packs.eq_rect(0, 1), packs.eq_rect(0, 2), packs.eq_rect(0, 3)]
+	var apart := true
+	for a in spots.size():
+		apart = apart and _in(r, spots[a]) and (spots[a] as Rect2).end.y <= foot
+		for b in range(a + 1, spots.size()):
+			apart = apart and not (spots[a] as Rect2).intersects(spots[b])
+	_check(apart and spots[0].size == PackScreen.WELL and spots[1].size == Vector2(PackScreen.WORN_BOX, PackScreen.WORN_BOX), "the weapon's well and the three worn places are on it, clear of each other and of the foot")
+	_check(packs.tab_rect(0, 0).end.x + 2.0 == packs.tab_rect(0, 1).position.x and packs.tab_rect(0, 1).end.y == r.position.y + 2.0 and packs.tab_rect(0, 0).position.x == r.position.x + 10.0, "the two tabs stand side by side on its top edge")
+	var tall := 0.0
+	for gr in groups:
+		tall += 11.0 + 12.0 * float((gr[1] as Array).size()) + 3.0
+	_check(r.position.y + 12.0 + tall <= foot, "its numbers end above the foot")
+	for l in lines + [["Health", "999 / 999"], ["Defence", "20, 60% less"], ["Level", "20, 20 perks"], ["Crit", "100%, hits x2.5"], ["Ember hearts", "5 of 5"], ["Accessories", "12 in use"], ["Coins", "99999"]]:
+		_check(pix_width(str(l[0])) + 6.0 + pix_width(str(l[1])) <= PackScreen.NUM_W, "\"%s  %s\" fits the numbers' column" % [l[0], l[1]])
+	_check(PackScreen.FIT_X + PackScreen.NAME_ROOM < PackScreen.NUM_X and PackScreen.FIT_X + 11.0 + PackScreen.FIT_ROOM < PackScreen.NUM_X, "(the weapon's name and the fitted lines stop short of the numbers)")
+	# The whole weapon in its well, whatever it is.
+	_check(packs.weapon_size(0) == Vector2(45, 157) and packs.weapon_zoom(0) == 1.0, "the Iron Broadsword stands whole in the well at the forge's own size (%s)" % str(packs.weapon_size(0)))
+	var kinds: Array = [["sword", "iron_greatsword", "long_grip"], ["staff", "wooden_apprentice", ""], ["bow", "", ""], ["hammer", "", ""]]
+	for kit in kinds:
+		if g.builds[0].weapon() != str(kit[0]):
+			g.swap_weapon(0, str(kit[0]))
+		if str(kit[1]) != "":
+			g.builds[0].set_blade(str(kit[1]))
+		if str(kit[2]) != "":
+			g.builds[0].set_grip(str(kit[2]))
+		g.builds[0].changed.emit()
+		await _frames(3)
+		var size: Vector2 = packs.weapon_size(0)
+		var zoom: float = packs.weapon_zoom(0)
+		_check(size.x > 0.0 and size.x * zoom <= PackScreen.WELL.x - 4.0 + 0.01 and size.y * zoom <= PackScreen.WELL.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > PackScreen.WELL.y - 8.0),
+			"%s (%s): the whole of it fits the well (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
+		var named: Array = packs.name_rows(0)
+		_check(named.size() <= 2 and named.all(func(n): return pix_width(str(n)) <= PackScreen.NAME_ROOM), "(its name fits beside it: %s)" % str(named))
+		_check(packs.eq_rect(0, 3).end.y <= foot and packs.eq_rect(0, 1).position.y >= packs.worn_top(0) + 11.0, "(the worn places are still above the foot under it)")
+		_check(packs.stat(0, "Range" if kit[0] in ["staff", "bow"] else "Reach") != "", "(it shows its %s)" % ("range" if kit[0] in ["staff", "bow"] else "reach"))
+	g.swap_weapon(0, "sword")
+	await _frames(3)
+	# Many fitted lines: the lines close up and the worn places move down, still above the foot.
+	var b = g.builds[0]
+	b.set_blade("iron_greatsword")
+	b.set_grip("long_grip")
+	b.trophy = 1
+	b._refit(b.grip_slots())
+	for many in [5, 6]:
+		var line: Array = []
+		for n in b.slot_count():
+			line.append(["whirlwind", "leap", "ghostwield", "weak_point", "shards", "shockwave"][n] if n < many else "")
+		b.line = line
+		b.changed.emit()
+		await _frames(2)
+		var step: float = packs.fit_step(0)
+		var last: float = r.position.y + 45.0 + float(many - 1) * step
+		_check(b.slot_count() == 6 and packs.fitted_rows(0).size() == many and step == (12.0 if many <= 5 else 11.0), "%d runes fitted: a line each, %d apart" % [many, int(step)])
+		_check(packs.worn_top(0) >= last + 3.0 and packs.worn_step(0) >= PackScreen.WORN_BOX and packs.eq_rect(0, 3).end.y <= foot and not packs.eq_rect(0, 1).intersects(packs.eq_rect(0, 2)) and not packs.eq_rect(0, 2).intersects(packs.eq_rect(0, 3)),
+			"(the three worn places still fit under them, %d apart, above the foot)" % int(packs.worn_step(0)))
+	b.trophy = 0
+	b._refit(b.grip_slots())
+	b.changed.emit()
 	var silk := Art.font("Silkscreen-Regular")
 	var pix := Art.font(Art.TEXT)
 	var wide: float = PackScreen.WIDE - PackScreen.PAD * 2.0
-	_check(silk.get_string_size("SATCHEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + silk.get_string_size("EQUIPMENT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 8.0 <= PackScreen.SLOT * 5.0, "the two pages' names fit over it")
-	for l in lines + [["Health", "999 / 999"], ["Defence", "20, 60% less"], ["Level", "20, 20 perks"]]:
-		_check(pix.get_string_size(str(l[0]) + "  " + str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= PackScreen.SLOT * 5.0, "\"%s  %s\" fits the page" % [l[0], l[1]])
-	for id in Armour.ORDER:
+	for id in Armour.ORDER + Armour.MADE:
 		_check(PackScreen.lines_of(pix, Armour.text_of(id), Art.TEXT_SIZE, wide).size() <= 2, "what the %s is fits its two lines" % Armour.name_of(id))
 		_check(pix.get_string_size("You wear the %s: defence 99." % Armour.name_of(id).to_lower(), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= wide, "(the line for wearing the %s fits)" % Armour.name_of(id))
-	for line in ["Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work.", "Armour from your inventory is worn here, and guards you."]:
+		_check(silk.get_string_size(Armour.name_of(id).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 10.0 + silk.get_string_size("DEFENCE 99", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= wide, "(its name and what it guards fit one line of the foot)")
+		_check(pix_width(Armour.name_of(id)) <= PackScreen.NUM_X - PackScreen.FIT_X - 31.0 - 2.0, "(its name fits beside its place on the page)")
+	for line in ["Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work.", "Armour from your bag is worn here, and guards you."]:
 		_check(PackScreen.lines_of(pix, line, Art.TEXT_SIZE, wide).size() <= 2, "\"%s\" fits its two lines" % line)
-	for line in ["Your weapon is off. Your hands are empty.", "Nothing is worn on your head.", "Q: wear or take off     C: equipment     Tab: close",
-			"Y: wear or take off     LB, RB: equipment     B: close", "LB, RB: satchel     B: close", "A: put back in hand"]:
+	for line in ["Your weapon is off. Your hands are empty.", "Nothing is worn on your head.", "Q: wear or take off     C: character     Tab: close",
+			"Y: wear or take off     LB, RB: character     B: close", "Y: take off     LB, RB: inventory     B: close", "Y: put back in hand     LB, RB: inventory     B: close",
+			"Q: put back in hand     C: inventory     Tab: close"]:
 		_check(pix.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= wide, "\"%s\" fits the plate" % line)
 	await _key(KEY_TAB)
 	# Empty hands outside: no attack, and the swap button takes the weapon back up.
@@ -1219,7 +1447,29 @@ func _equipment() -> void:
 	await _frames(2)
 	_check(g.swaps[0] and not g.hands_empty(0) and p.armed() and g.builds[0].weapon() == kind, "the swap button takes the same weapon back up first")
 	await _leave(g)
-	# Two players: the second one's page turns with LB, and only theirs.
+	# A controller: the same page with its own buttons.
+	g = _game(424242, 1, false, [], {}, ["pad"])
+	await _frames(10)
+	packs = g.packs
+	g.gear.kits[0].armour["feet"] = "scrap_boots"
+	await _button(JOY_BUTTON_LEFT_STICK)
+	await _frames(10)
+	v = packs.views[0]
+	_check(packs.is_open(0) and v.page == 0 and packs.hints_of(0)[1].ends_with("LB, RB: character     B: close"), "a controller: a click of the left stick opens the inventory (%s)" % str(packs.hints_of(0)))
+	await _button(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(v.page == 1, "RB turns to the Character page")
+	await _button(JOY_BUTTON_DPAD_RIGHT)
+	await _button(JOY_BUTTON_DPAD_DOWN)
+	await _button(JOY_BUTTON_DPAD_DOWN)
+	_check(v.eq == 3 and packs.hints_of(0)[1] == "Y: take off     LB, RB: inventory     B: close", "the cross moves to the boots (%s)" % str(packs.hints_of(0)[1]))
+	await _button(JOY_BUTTON_Y)
+	_check(g.gear.worn_in(0, "feet") == "" and g.tools.bag_of(0).count("scrap_boots") == 1, "Y takes them off")
+	await _button(JOY_BUTTON_LEFT_SHOULDER)
+	_check(v.page == 0, "LB turns back to the inventory")
+	await _button(JOY_BUTTON_B)
+	_check(not packs.is_open(0), "and B closes it")
+	await _leave(g)
+	# Two players: the second one's page turns with LB, and only theirs; no bar is lit under two screens.
 	g = _game(424242, 2, false, [], {}, ["kbm", "pad"])
 	await _frames(10)
 	packs = g.packs
@@ -1229,7 +1479,17 @@ func _equipment() -> void:
 	await _button(JOY_BUTTON_LEFT_SHOULDER)
 	_check(packs.views[1].page == 1 and packs.views[0].page == 0, "two players: LB turns the second player's page only")
 	_check(packs.plate(0).end.y <= 356.0 and packs.plate(1).end.y <= 356.0 and not packs.plate(0).intersects(packs.plate(1)), "(both plates on the screen, side by side)")
+	_check(not packs.bar_lit(0) and not packs.bar_lit(1) and not packs.bar_reach(0) and not packs.to_bar(0, 3), "(with two players no bar is lit under the screens, and no cursor goes into it)")
+	var tabs_ok := true
+	for i in 2:
+		for n in 2:
+			tabs_ok = tabs_ok and packs.tab_rect(i, n).position.y >= 0.0 and packs.tab_rect(i, n).end.x <= packs.plate(i).end.x and packs.tab_rect(i, n).position.x >= packs.plate(i).position.x
+	_check(tabs_ok, "(each has its two tabs over its own plate)")
 	await _leave(g)
+
+
+func pix_width(text: String) -> float:
+	return Art.font(Art.TEXT).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
 
 
 func _two_screens() -> void:

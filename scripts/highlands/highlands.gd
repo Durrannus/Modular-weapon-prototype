@@ -453,6 +453,7 @@ static var DAMAGE_TAKEN := 0.7
 
 
 func _rules() -> void:
+	HudScript.new_look = true           # (version 92: the new HUD, for one player; hud.gd)
 	PlayerScript.SIZE = PLAYER_SIZE
 	PlayerScript.PACE = PLAYER_PACE
 	PlayerScript.HURT_SHARE = DAMAGE_TAKEN
@@ -461,6 +462,7 @@ func _rules() -> void:
 
 func _exit_tree() -> void:
 	Art.solid_backings = false
+	HudScript.new_look = false
 	LandLight.reset()
 	Foe.fires = []
 	PlayerScript.SIZE = 1.0

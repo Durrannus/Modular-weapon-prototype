@@ -16,6 +16,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -301,7 +302,14 @@ func _cage() -> void:
 	var q := _quest(folk, "smoke")
 	_check(folk.quests().size() == 1 and str(q.get("name", "")) == "Smoke over the Canyon" and str(q.get("text", "")).begins_with("Follow the smoke to the stone-throwers' roost"), "the first quest is on the screen from the start: \"%s\"" % str(q.get("text", "")))
 	var under: float = (g.charts.day_rect() as Rect2).end.y if g.charts.day_shown() else (g.charts.rect() as Rect2).end.y
-	_check(folk.track_at() == Vector2(640.0 - 10.0 - Folk.TRACK_W, under + 9.0), "in the top right corner, under the small map (version 56) and its day strip (version 73)")
+	# One player (version 92, the new look): the quest list is one goal on a plate under the small map (and its day
+	# strip, version 73), in the Bible's plain words.
+	var map_box: Rect2 = g.charts.rect()
+	var aim_box: Rect2 = folk.aim_rect()
+	_check(Hud.fresh(1) and Hud.new_look and folk.aim() == "Follow the smoke on the horizon." and folk.aim_lines() == ["Follow the smoke on", "the horizon."], "one player: the goal is one plain line, the Bible's (\"%s\")" % folk.aim())
+	_check(aim_box.end.x == map_box.end.x + 3.0 and aim_box.position.y == under + (1.0 if g.charts.day_shown() else 3.0) + 4.0 and aim_box.size.y == 8.0 + 12.0 * 2.0 and folk.track_at() == aim_box.position and folk.track_rect() == aim_box,
+		"on a plate in the top right corner, under the small map (version 56) and its day strip (version 73), its right edge on the map's frame (%s)" % str(aim_box))
+	_check(aim_box.size.x <= Folk.AIM_ROOM + 22.0 and Rect2(0, 0, 640, 360).encloses(aim_box) and not aim_box.intersects(map_box), "(the plate is on the screen, clear of the map)")
 	_check(not _prompt(g, "Talk to Pip"), "(nobody to talk to at the cave mouth yet)")
 	_put(g, p, folk.pip_home() + Vector2(0, 30))
 	await _frames(4)
@@ -314,6 +322,7 @@ func _cage() -> void:
 	_check(foes.packs.has(group), "(its band is on the land)")
 	await _frames(3)
 	_check(folk.found.has("roost") and str(_quest(folk, "smoke")["text"]) == "Clear the roost and break Pip's cage.", "coming to the Roost, the quest says what to do there")
+	_check(folk.aim() == "Clear the roost and break Pip's cage." and folk.aim_lines().size() <= 2, "(and so does the goal on the screen: \"%s\")" % folk.aim())
 	_check(not folk.roost_clear() and folk.cage_words() == "Pip's cage: clear the roost first", "while its band lives the cage says so")
 	_check(_prompt(g, "Pip's cage: clear the roost first"), "(over the cage)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 0 and folk.pip == 0, "and a blow does nothing")
@@ -357,6 +366,7 @@ func _cage() -> void:
 	_check(not g.ui.talking() and not folk.speaking and presses >= Folk.FREED_LINES.size(), "(heard out in %d presses)" % presses)
 	_check(g.loot.said.contains("Pip is free") and _fits(g, g.loot.said), "the screen says he is free (\"%s\")" % g.loot.said)
 	_check(folk.pip == 1 and str(_quest(folk, "smoke")["text"]).begins_with("Pip is on his way"), "the quest sends you home to meet him")
+	_check(folk.aim() == "Meet Pip at the cave mouth." and folk.aim_lines().size() <= 2, "(the goal on the screen: \"%s\")" % folk.aim())
 	await _frames(4)
 	_check(_prompt(g, "Talk to Pip"), "he can be spoken to where he stands")
 	await _press(p, "interact_pressed")
@@ -406,6 +416,7 @@ func _pip_and_shop() -> void:
 	_check(folk.pip == 3 and g.loot.said == "Quest done: Smoke over the Canyon" and _fits(g, g.loot.said), "then the quest is done, and the screen says so (\"%s\")" % g.loot.said)
 	var q := _quest(folk, "crown")
 	_check(folk.quests().size() == 1 and str(q.get("name", "")) == "The Scrap Crown" and str(q.get("text", "")).contains("0 of 3"), "and the next quest is his: \"%s\"" % str(q.get("text", "")))
+	_check(folk.aim() == "Find a way into the Scrapyard." and folk.aim_lines().size() <= 2, "(the goal on the screen is the Bible's next line: \"%s\")" % folk.aim())
 	await _frames(6)
 	# The shop.
 	purse.coins = 20

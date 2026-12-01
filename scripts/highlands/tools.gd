@@ -42,6 +42,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -1272,17 +1273,49 @@ func _head_width(text: String) -> float:
 	return ceilf(Art.font("Silkscreen-Regular").get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 
 
-## Where player i's belt is drawn: above their swing path, at their side of the screen.
+## Is the new look on (version 92: one player, the two bars side by side at the bottom centre)?
+func fresh() -> bool:
+	return Hud.fresh(players.size())
+
+
+## Where player i's belt is drawn: above their swing path, at their side of the screen. In the new look (version
+## 92): the row of slots on the equipment bar's plate, bottom centre.
 func belt_rect(i: int) -> Rect2:
 	var w := SLOT * float(HOTBAR) + 2.0 * float(HOTBAR - 1)
+	if fresh():
+		return Rect2(Hud.equip_slot(Hud.actives(players[i]), 0).position, Vector2(w, SLOT))
 	var x := SIZE.x - MARGIN - w if i % 2 == 1 else MARGIN
 	return Rect2(x, SIZE.y - 28.0 - 18.0 - SLOT, w, SLOT)
+
+
+## The equipment bar's whole plate (the new look), or the old hotbar's backing.
+func bar_plate(i: int) -> Rect2:
+	if fresh():
+		return Hud.equip_plate(Hud.actives(players[i]))
+	var belt := belt_rect(i)
+	return Rect2(belt.position - Vector2(4, 14), belt.size + Vector2(8, 18))
 
 
 ## Hotbar slot k of player i, on the screen.
 func slot_rect(i: int, k: int) -> Rect2:
 	var belt := belt_rect(i)
 	return Rect2(belt.position + Vector2(float(k) * (SLOT + 2.0), 0.0), Vector2(SLOT, SLOT))
+
+
+## Moves what is in hotbar slot `from` of player i to slot `to` (both of the hotbar's own, 3 to 7). What was there
+## changes places with it. False if either is a tool's slot, or `from` is empty.
+func move_on(i: int, from: int, to: int) -> bool:
+	var h: Hand = hands[i]
+	if from < TOOLS.size() or to < TOOLS.size() or from >= HOTBAR or to >= HOTBAR:
+		return false
+	var a := str(h.items[from - TOOLS.size()])
+	if a == "":
+		return false
+	if from != to:
+		h.items[from - TOOLS.size()] = h.items[to - TOOLS.size()]
+		h.items[to - TOOLS.size()] = a
+	h.picked_at = clock
+	return true
 
 
 ## The buttons, in words: what this player would press.
@@ -1308,6 +1341,9 @@ const HIDE_UNDER := 0.3            # how much of the hotbar shows while an enemy
 var _fade := 1.0
 
 func _draw_hud() -> void:
+	if fresh():
+		_draw_fresh()
+		return
 	for i in hands.size():
 		var p = players[i]
 		if not is_instance_valid(p) or p.is_down:
@@ -1381,4 +1417,140 @@ func _draw_hud() -> void:
 ## A colour as the hotbar being drawn shows it (faded while an enemy in a fight is under it).
 func _f(c: Color) -> Color:
 	return Color(c.r, c.g, c.b, c.a * _fade)
+
+
+# --- The equipment bar (version 92) ------------------------------------------------------------
+# Darren, 1 December 2026: "I want a clean ability bar and equipment bar at the bottom next to each other and when I
+# open inventory the equipment bar is at the bottom that you can swap items in and out of". The hotbar on a plate of
+# the ability bar's height, left of it (hud.gd has the sizes), with no words on it. ONE RULE FOR BUTTONS ON BOTH BARS:
+# the button under a thing uses it. So the use button (LT, or F) is under the picked slot and moves with the pick, and
+# the button that picks the next slot (Select, or C) is at the bar's end with a small arrow.
+
+const GAINED_ABOVE := 5.0          # what has just come in shows this far above the bar's plate
+
+func _draw_fresh() -> void:
+	var p = players[0]
+	var hud = game.hud if game != null and "hud" in game else null
+	if not is_instance_valid(p) or p.is_down:
+		if hud != null:
+			hud.bottom_fade = 1.0
+		return
+	var h: Hand = hands[0]
+	var n: int = Hud.actives(p)
+	var plate: Rect2 = Hud.equip_plate(n)
+	# What has just come in, over the bar: a picture and how many there are now.
+	var held: Array = []
+	var bag_w := 0.0
+	for item in Bag.ORDER:
+		if h.bag.count(item) > 0 and clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
+			held.append(item)
+			bag_w += 17.0 + _head_width(str(h.bag.count(item))) + 5.0
+	var mats := Rect2(plate.position.x, plate.position.y - GAINED_ABOVE - (SLOT + 2.0), bag_w + 5.0, SLOT + 2.0)
+	# No panel covers an enemy in a fight: while one that is after somebody stands under the two bars, they fade.
+	var under := false
+	if game != null and "folk" in game and game.folk != null:
+		var boxes: Array = game.folk.foe_boxes()
+		var both: Rect2 = plate.merge(Hud.ability_plate(n)) if n > 0 else plate
+		under = game.folk._covers(both, boxes) or (not held.is_empty() and game.folk._covers(mats, boxes))
+	h.fade = move_toward(h.fade, HIDE_UNDER if under else 1.0, 0.08)
+	if hud != null:
+		hud.bottom_fade = h.fade
+	_fade = h.fade
+	draw_bar(panel, 0)
+	if not held.is_empty():
+		panel.draw_rect(mats, _f(Art.shade(SHADE)))
+	var x := mats.position.x + 3.0
+	for item in held:
+		var count := str(h.bag.count(item))
+		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(item, -9.0))) / 0.7, 0.0, 1.0)
+		_sprite(panel, "item_" + str(item), Vector2(x, mats.position.y + 3.0), 1.0, _f(Color.WHITE))
+		_head(count, Vector2(x + 17.0, mats.position.y + SLOT * 0.5 + 5.0), _f(INK.lerp(AMBER, fresh_in)))
+		x += 17.0 + _head_width(count) + 5.0
+	_fade = 1.0
+
+
+## Above here nothing of player i's bar is drawn (the inventory's nudge goes over it).
+func bar_top(i: int) -> float:
+	if not fresh():
+		return belt_rect(i).position.y - 14.0
+	var h: Hand = hands[i]
+	for item in Bag.ORDER:
+		if h.bag.count(item) > 0 and clock - float(h.gained.get(item, -99.0)) < SHOW_GAINED and not item in h.items:
+			return bar_plate(i).position.y - GAINED_ABOVE - (SLOT + 2.0)
+	return bar_plate(i).position.y
+
+
+## The equipment bar of player i, drawn on `ci` (the HUD's own panel, or the open inventory's screen, where it stays
+## lit). `hints`: the two buttons under it.
+func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
+	var p = players[i]
+	var h: Hand = hands[i]
+	var n: int = Hud.actives(p)
+	var plate: Rect2 = Hud.equip_plate(n)
+	var pad: bool = p.input.on_pad()
+	var silk := Art.font("Silkscreen-Regular")
+	if not Art.draw_nine(ci, "swing/ui/well.png", plate, 3, _f(Color.WHITE)):
+		ci.draw_rect(plate, _f(Color("#0f0b18")))
+	var lit := clampf(1.0 - (clock - h.picked_at) / 0.5, 0.0, 1.0)
+	for k in HOTBAR:
+		var r: Rect2 = Hud.equip_slot(n, k)
+		var on: bool = k == h.slot
+		ci.draw_rect(r, _f(PLATE))
+		ci.draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2(1, 1)), _f(AMBER if on else FAINT), false, 1.0)
+		if on and lit > 0.0:
+			ci.draw_rect(Rect2(r.position + Vector2(1.5, 1.5), r.size - Vector2(3, 3)), _f(Color(AMBER.r, AMBER.g, AMBER.b, 0.6 * lit)), false, 1.0)
+		var what := slot_of(i, k)
+		var tint := _f(Color.WHITE if on else Color(0.6, 0.6, 0.6))
+		if k < TOOLS.size():
+			if what != "":
+				_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+		elif what != "":
+			var count := h.bag.count(what)
+			# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
+			ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
+			var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
+			if silk != null:
+				ci.draw_string(silk, Vector2(r.position.x, r.end.y - 1.0), str(count), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0, 8, _f((INK if count > 0 else FAINT).lerp(AMBER, fresh_in)))
+		if silk != null and not pad:
+			ci.draw_string(silk, r.position + Vector2(2, 7), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _f(AMBER if on else FAINT))
+	if not hints:
+		return
+	var use := use_rect(i)
+	var next := next_rect(i)
+	var foot := plate.end.y - 3.0
+	Hud.draw_prompt(ci, "pad_lt" if pad else "f", Vector2(use.get_center().x, foot), _f(Color.WHITE))
+	Hud.draw_prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
+	# A small arrow after it: the next one.
+	var ax := next.end.x + 2.0
+	var ay := next.position.y + floorf(next.size.y * 0.5) - 3.0
+	for step in 3:
+		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(DIM))
+
+
+static func _prompt_size(name: String) -> Vector2:
+	var got: Array = Hud.prompt_piece(name)
+	return (got[1] as Rect2).size if not got.is_empty() else Vector2(14, 14)
+
+
+## Where the use button stands on player i's equipment bar: under the picked slot.
+func use_rect(i: int) -> Rect2:
+	var p = players[i]
+	var n: int = Hud.actives(p)
+	var plate: Rect2 = Hud.equip_plate(n)
+	var size := _prompt_size("pad_lt" if p.input.on_pad() else "f")
+	var slot: Rect2 = Hud.equip_slot(n, (hands[i] as Hand).slot)
+	var x := maxf(slot.position.x + 10.0 - floorf(size.x * 0.5), plate.position.x + 3.0)
+	return Rect2(x, plate.end.y - 3.0 - size.y, size.x, size.y)
+
+
+## Where the button that picks the next slot stands: at the bar's end (with its arrow after it), or at its start
+## while the use button is under one of the last slots and would stand on it.
+func next_rect(i: int) -> Rect2:
+	var p = players[i]
+	var plate: Rect2 = Hud.equip_plate(Hud.actives(p))
+	var size := _prompt_size("pad_select" if p.input.on_pad() else "c")
+	var at_end := Rect2(plate.end.x - 4.0 - 6.0 - size.x, plate.end.y - 3.0 - size.y, size.x, size.y)
+	if not at_end.grow_individual(2.0, 0.0, 6.0, 0.0).intersects(use_rect(i)):
+		return at_end
+	return Rect2(plate.position.x + 4.0, at_end.position.y, size.x, size.y)
 

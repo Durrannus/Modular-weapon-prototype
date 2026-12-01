@@ -551,9 +551,14 @@ func _draw_hud() -> void:
 			var w := ceilf(f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 			var belt: Rect2 = tools.belt_rect(i)
 			var x := belt.end.x + 4.0 - w - 8.0 if i % 2 == 1 else belt.position.x - 4.0
+			var top := belt.position.y - 30.0
+			if tools.fresh():
+				# (The new look: over the equipment bar's plate, and over what has just come in if that shows.)
+				x = (tools.bar_plate(i) as Rect2).position.x
+				top = float(tools.bar_top(i)) - 17.0
 			var a := clampf((NUDGE - since) / 0.4, 0.0, 1.0)
-			panel.draw_rect(Rect2(x, belt.position.y - 30.0, w + 8.0, 13.0), Color(SHADE.r, SHADE.g, SHADE.b, SHADE.a * a))
-			panel.draw_string(f, Vector2(x + 4.0, belt.position.y - 20.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(AMBER.r, AMBER.g, AMBER.b, a * (0.75 + 0.25 * sin(clock * 5.0))))
+			panel.draw_rect(Rect2(x, top, w + 8.0, 13.0), Color(SHADE.r, SHADE.g, SHADE.b, SHADE.a * a))
+			panel.draw_string(f, Vector2(x + 4.0, top + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(AMBER.r, AMBER.g, AMBER.b, a * (0.75 + 0.25 * sin(clock * 5.0))))
 	for i in kits.size():
 		var a := arrow_for(i)
 		if a.is_empty():

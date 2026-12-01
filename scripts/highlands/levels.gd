@@ -49,6 +49,7 @@ extends Node
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const BURST_FRAMES := 5.0          # the Art builder's payback_burst: 5 frames at 15 a second, played once
@@ -120,6 +121,7 @@ const FORGE_LINE_LATER := "More comes back to me. Not enough yet."
 
 const INK := Color("#e8e4bc")
 const AMBER := Color("#ffc850")
+const FAINT := Color("#5f8072")
 const PLATE := Color("#19142a")
 const PALE := Color("#7fe0c0")     # the Spark's verdigris, for the number it heals
 const GLINT := Color("#fff0b4")    # the Striker's pale gold (the Open mark's): Sharp's glint, Close Call, Execution
@@ -962,14 +964,24 @@ func _draw_hud() -> void:
 				if not pfill.is_empty():
 					var box: Array = (pfill[1] as Dictionary)["box"]
 					panel.draw_texture_rect_region(pfill[0], Rect2(track_at, Vector2(w, float(box[3]))), Rect2(float(box[0]), float(box[1]), w, float(box[3])))
-	# The squad's level.
+	# The squad's level: in a roundel, top middle. In the new look (version 92, one player) it is on the health plate,
+	# under the health's number: the word LEVEL, then the badge with the number in it.
 	var badge := ItemArt.size("level_badge")
-	var bx := floorf((SIZE.x - maxf(badge.x, 15.0)) * 0.5)
-	if badge == Vector2.ZERO:
-		panel.draw_rect(Rect2(bx, 4, 15, 13), PLATE)
-	else:
-		ItemArt.draw(panel, "level_badge", Vector2(bx, 4))
-	var words := str(level)
 	var f := Art.font("Silkscreen-Regular")
+	var badge_at := Vector2(floorf((SIZE.x - maxf(badge.x, 15.0)) * 0.5), 4.0)
+	if Hud.fresh(players.size()):
+		var at := level_at()
+		panel.draw_string(f, at, "LEVEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+		badge_at = Vector2(at.x + ceilf(f.get_string_size("LEVEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 2.0, at.y - 10.0)
+	if badge == Vector2.ZERO:
+		panel.draw_rect(Rect2(badge_at, Vector2(15, 13)), PLATE)
+	else:
+		ItemArt.draw(panel, "level_badge", badge_at)
+	var words := str(level)
 	var tw := ceilf(f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	panel.draw_string(f, Vector2(bx + 3.0 + floorf((9.0 - tw) * 0.5) + 1.0, 4.0 + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+	panel.draw_string(f, Vector2(badge_at.x + 3.0 + floorf((9.0 - tw) * 0.5) + 1.0, badge_at.y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+
+
+## The new look: where the word LEVEL is written on the health plate (its baseline).
+func level_at() -> Vector2:
+	return Vector2(MARGIN + Hud.NUMBER_X, 28.0)

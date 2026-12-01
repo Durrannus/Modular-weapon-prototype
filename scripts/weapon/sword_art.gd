@@ -187,6 +187,38 @@ static func pad(tex: Texture2D, size: Vector2) -> Vector2:
 	return ((tex.get_size() - size) * 0.5).floor().max(Vector2.ZERO)
 
 
+## What of its frame a weapon's pictures really fill (a pommel's picture has empty rows under it, a head empty columns
+## beside it): the Character page stands the weapon in the middle of its well by this (version 92). Worked out once
+## for each weapon.
+static var _drawn := {}
+
+static func drawn_rect(blade: String, grip: String, pommel: String, scale: String) -> Rect2:
+	var key := "%s|%s|%s|%s" % [blade, grip, pommel, scale]
+	if _drawn.has(key):
+		return _drawn[key]
+	var pieces: Array = [[part_texture("blades", blade, scale), Vector2(blade_x(blade, scale), 0), blade_size(blade, scale)],
+		[part_texture("grips", grip, scale), grip_origin(blade, scale), grip_size(grip, scale)]]
+	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
+	if not pa.is_empty():
+		pieces.append([part_texture("pommels", pommel, scale), grip_origin(blade, scale) + Vector2(pa[0], pa[1]), pommel_size(pommel, scale)])
+	var out := Rect2()
+	var any := false
+	for piece in pieces:
+		var tex: Texture2D = piece[0]
+		if tex == null or tex.get_image() == null:
+			continue
+		var used := Rect2(tex.get_image().get_used_rect())
+		if used.size == Vector2.ZERO:
+			continue
+		used.position += (piece[1] as Vector2) - pad(tex, piece[2])
+		out = out.merge(used) if any else used
+		any = true
+	if not any:
+		out = Rect2(Vector2.ZERO, frame_size(blade, grip, scale))
+	_drawn[key] = out
+	return out
+
+
 ## A pommel's (or a weight's, or a cap's) size by its numbers.
 static func pommel_size(pommel: String, scale: String) -> Vector2:
 	var s: Array = _entry("pommels", pommel).get(_base(scale) + "_size", [])

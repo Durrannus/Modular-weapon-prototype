@@ -45,7 +45,7 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"tin_bar": "For tin armour and tools at the anvil, and tin arrows at the workbench.", "copper_bar": "For copper armour and tools at the anvil, and for mending waystones.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	"active_blank": "At the forge: infuse it into an active rune, break it down for Memory, or hand it over.",
-	"potion": "Put it on your hotbar, pick its slot and press use: drinking it gives back some of your health.",
+	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
 	# Gathered by hand with the work button (version 84). Darren: "add that to gatherables note for potions later".
 	"heather": "Gathered from heather bushes. For the Heather-Wrapped Shaft, at the workbench.",
 	"harebell": "A flower of the moor. For potions, once there is brewing.", "yarrow": "A flower of the moor. For potions, once there is brewing.",

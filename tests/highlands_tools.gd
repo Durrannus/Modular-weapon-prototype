@@ -13,6 +13,8 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
+const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const SWING_TICKS := 29          # one swing of a tool that lands, in physics ticks (the swing, and the moment it holds where it struck)
 
@@ -57,6 +59,7 @@ func _run() -> void:
 	_buttons()
 	await _belt()
 	await _hotbar()
+	await _fresh_bars()
 	await _drawn()
 	await _digging()
 	await _mining()
@@ -318,6 +321,101 @@ func _slot(p, k: int) -> void:
 	await physics_frame
 	p.input.slot_pick = -1
 	await physics_frame
+
+
+## The new look's two bars at the bottom of the screen (version 92, one player in the Highlands): the equipment bar
+## and the ability bar side by side as the Art builder's mock-up has them, and the buttons under them.
+func _fresh_bars() -> void:
+	_check(Hud.BAR_H == 48.0 and Hud.BARS_END == 340.0 and Hud.EQ_W == 182.0 and Hud.EQ_SLOT == 20.0 and Hud.AB_SLOT == 30.0 and Hud.AB_STEP == 35.0 and Hud.BARS_GAP == 6.0, "the two bars' sizes are the mock-up's")
+	var screen := Rect2(0, 0, 640, 360)
+	for n in 4:
+		var eq := Hud.equip_plate(n)
+		var ab := Hud.ability_plate(n)
+		var ok := screen.encloses(eq) and eq.size == Vector2(182, 48) and eq.end.y == 340.0
+		if n == 0:
+			ok = ok and ab.size.x == 0.0 and absf(eq.get_center().x - 320.0) <= 0.5
+		else:
+			ok = ok and screen.encloses(ab) and ab.position.x == eq.end.x + 6.0 and ab.position.y == eq.position.y and ab.size == Vector2(float(n) * 30.0 + float(n - 1) * 5.0 + 8.0, 48.0)
+			ok = ok and absf((eq.position.x + ab.end.x) * 0.5 - 320.0) <= 0.5
+		for k in 8:
+			var slot := Hud.equip_slot(n, k)
+			ok = ok and eq.encloses(slot) and slot.size == Vector2(20, 20) and slot.position == Vector2(eq.position.x + 4.0 + 22.0 * float(k), eq.position.y + 9.0)
+		for k in n:
+			var seat := Hud.ability_slot(n, k)
+			ok = ok and ab.encloses(seat) and seat.size == Vector2(30, 30) and seat.position == Vector2(ab.position.x + 4.0 + 35.0 * float(k), ab.position.y + 4.0)
+		_check(ok, "%d active rune%s: the equipment bar%s, of one height, in the middle of the screen (%s%s)" % [n, "" if n == 1 else "s", " alone" if n == 0 else " and the ability bar side by side", str(eq), "" if n == 0 else ", " + str(ab)])
+	_check(Hud.equip_plate(2).position.x == 190.0, "(with two active runes the pair starts at x 190, where the mock-up has it)")
+	for name in ["pad_lt", "pad_select", "f", "c"]:
+		var tex := Art.texture("cave/ui/prompt_%s.png" % name)
+		_check(tex != null and tex.get_size() == (Vector2(24, 16) if name == "pad_lt" else Vector2(16, 16)) and not Hud.prompt_piece(name).is_empty(), "the Art builder's button picture for %s is in the game" % name)
+	# Clockwise from how far it has recharged round to the top: the part of an ability's icon still dark.
+	var face := Rect2(100, 50, 24, 24)
+	var shares := {0.0: 1.0, 0.25: 0.75, 0.5: 0.5, 0.62: 0.38, 0.75: 0.25}
+	var wedges := true
+	for charge in shares:
+		var area := _area(Hud.wait_wedge(face, float(charge)))
+		wedges = wedges and absf(area / (24.0 * 24.0) - float(shares[charge])) < 0.06
+	var half := Hud.wait_wedge(face, 0.5)
+	for pt in half:
+		wedges = wedges and pt.x <= face.get_center().x + 0.01 and face.grow(0.01).has_point(pt)
+	_check(wedges and Hud.wait_wedge(face, 1.0).is_empty(), "an ability's wait is a dark wedge that shrinks clockwise: all of the icon at the start, the left half at half, nothing when it is ready")
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var h = tools.hands[0]
+	var n: int = Hud.actives(p)
+	_check(Hud.new_look and Hud.fresh(1) and not Hud.fresh(2) and tools.fresh(), "one player in the Highlands has the new look (two players keep the old)")
+	_check(n == (p.weapon.get("abilities", []) as Array).size() and n > 0, "(the start's sword has %d active runes)" % n)
+	_check(tools.bar_plate(0) == Hud.equip_plate(n) and tools.bar_top(0) == Hud.equip_plate(n).position.y, "the hotbar is the equipment bar's plate")
+	var same := true
+	for k in Tools.HOTBAR:
+		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)
+	_check(same, "(its eight slots are the plate's)")
+	var clear := true
+	var under := true
+	for k in Tools.HOTBAR:
+		h.slot = k
+		var use: Rect2 = tools.use_rect(0)
+		var next: Rect2 = tools.next_rect(0)
+		var plate: Rect2 = tools.bar_plate(0)
+		clear = clear and plate.encloses(use) and plate.encloses(next) and not use.grow(1.0).intersects(next) and use.position.y >= tools.slot_rect(0, k).end.y + 1.0 and next.position.y >= tools.slot_rect(0, k).end.y + 1.0
+		under = under and absf(use.get_center().x - tools.slot_rect(0, k).get_center().x) <= (1.0 if use.position.x > plate.position.x + 3.0 else use.size.x)
+		if k < 6:
+			clear = clear and next.end.x > plate.end.x - 14.0      # (at the bar's end, its arrow after it)
+	h.slot = 0
+	_check(clear, "the use button and the next-slot button are on the plate under the slots, and never on each other, whichever slot is picked")
+	_check(under, "the use button stands under the picked slot, and moves with the pick")
+	# The top left plate, and what stands on it.
+	var top: Rect2 = g.hud.health_plate(p)
+	_check(top.position == Vector2(5, 3) and top.size.x == Hud.PLATE_W and screen.encloses(top), "health, level and coins share one plate in the top left corner (%s)" % str(top))
+	_check(top.encloses(g.loot.purse_rect(0)) and top.has_point(g.levels.level_at()), "(the coins and the level are on it)")
+	_check(not top.intersects(g.charts.rect()) and not top.intersects(g.folk.aim_rect()) and not g.folk.aim_rect().intersects(tools.bar_plate(0)), "(clear of the small map, the goal and the bars)")
+	# With no active rune the equipment bar stands alone; with empty hands too.
+	g.builds[0].line = ["weak_point", "", "", ""]
+	g.builds[0].changed.emit()
+	await _frames(3)
+	_check(Hud.actives(p) == 0 and absf(tools.bar_plate(0).get_center().x - 320.0) <= 0.5, "with no active rune fitted the equipment bar stands alone, in the middle")
+	g.queue_free()
+	await _frames(3)
+	# Two players keep the bars as they were, on their own sides.
+	g = _game(77, 2)
+	await _frames(5)
+	_check(not g.tools.fresh() and g.tools.belt_rect(0).position.x < 320.0 and g.tools.belt_rect(1).position.x > 320.0 and g.tools.belt_rect(0).position != Hud.equip_slot(Hud.actives(g.players[0]), 0).position,
+		"two players: each has their own hotbar on their own side, as before (%s, %s)" % [str(g.tools.belt_rect(0)), str(g.tools.belt_rect(1))])
+	g.queue_free()
+	await _frames(3)
+	_check(not Hud.new_look and not Hud.fresh(1), "leaving the Highlands, the new look is off (the arena and the cave keep the HUD they had)")
+
+
+## A shape's area (the shoelace sum).
+func _area(pts: PackedVector2Array) -> float:
+	var sum := 0.0
+	for k in pts.size():
+		var a := pts[k]
+		var b := pts[(k + 1) % pts.size()]
+		sum += a.x * b.y - b.x * a.y
+	return absf(sum) * 0.5
 
 
 func _hotbar() -> void:

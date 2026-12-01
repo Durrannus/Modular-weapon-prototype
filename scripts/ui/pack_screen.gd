@@ -31,6 +31,22 @@ extends CanvasLayer
 ## and the player's numbers. Claude's choices: the weapon taken off stays on this page, faint, and is not an
 ## inventory item (its picture is wider than a slot); wearing a piece from the inventory turns to this page.
 ##
+## THE INVENTORY AND THE CHARACTER PAGE (version 92). Darren, 1 December 2026, on the Art builder's mock-up
+## (/mnt/project-files/art/hud-and-character-page-v2/): "when I open inventory the equipment bar is at the bottom
+## that you can swap items in and out of. I [want] the whole sword displayed", then "I like it add it in". The screen
+## has two pages now, named on tabs over it (the forge's tab pictures), turned with C (LB or RB) or a click:
+##   - INVENTORY: the bag on the left (its heading says BAG, and how full), the satchel always on the right. With one
+##     player the equipment bar (tools.gd: the hotbar) stays lit under it, and the cursor goes down from the bag into
+##     it and back up: A picks a thing up and A puts it down in another slot (the two change places if that one is
+##     full), Y takes it off the bar. The tools keep the first three slots.
+##   - CHARACTER: the whole weapon as the forge draws it, upright in a well; its name and what is fitted to it (a
+##     rune's name in its rune's colour, a thread's word in the threads' bronze); WORN, the head, body and feet with
+##     their names; and the numbers in three groups. Y takes the weapon or a worn piece off (A too).
+## Claude's choices: the screen always opens on the inventory; wearing a piece from the bag no longer turns the page;
+## a weapon taller than the well is drawn smaller, by whole screen pixels, as the forge does; a bag so big that the
+## panel reaches down over the bar (the Large Pack) leaves the bar unlit, and things go on and off it the old way.
+## Two players have the same two pages, each on their own side, without the lit bar.
+##
 ## The rules are gear.gd's, bag.gd's and loot.gd's: this only moves a cursor and asks them. What is in your hand on this
 ## screen has not left where it was: it moves only when it is put down somewhere it fits, so nothing can be lost
 ## by closing the screen.
@@ -47,6 +63,8 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 const Events := preload("res://scripts/highlands/events.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 
 const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
@@ -60,37 +78,48 @@ const SLOT := 24.0               # an inventory slot and a satchel cell are the 
 const PAD := 12.0
 const GAP := 16.0                # between the two grids
 const WIDE := PAD + SLOT * 6.0 + GAP + SLOT * 5.0 + PAD      # room for the largest satchel
-const TOP := 38.0                # under the health bars
-const HEAD := 26.0               # the two titles
+const TOP := 38.0                # under the health bars (two players)
+const TOP_ONE := 24.0            # one player (version 92): higher, so that both pages end above the two bars
+const HEAD := 24.0               # the two titles
 const FOOT := 82.0               # what the cursor is on, and what the buttons do
 const MOST_ROWS := 10            # of slots drawn (eight is the largest backpack; more only when things lie past the last slot)
 const CHEST_COLS := 4            # a chest's own small inventory (as loot.gd's)
 const CHEST_ROWS := 2
 const SHUT_AFTER := 0.35         # an emptied chest's screen closes this long after
 const NOTE_TIME := 1.6           # a note on what was just done stands in the name's place this long, or until the cursor moves (version 72)
-const PAGES := ["SATCHEL", "EQUIPMENT"]     # the right side's two pages (version 71)
-const EQ_ROW := 6.0              # between the weapon and the armour on the equipment page
-const EQ_STATS := 27.0           # from the foot of the armour to the first line of numbers
-const EQ_LINE := 12.0            # one line of numbers
-const EQ_LINES := 8
-const EQ_TALL := 14.0 + SLOT + EQ_ROW + SLOT + EQ_STATS + EQ_LINE * float(EQ_LINES - 1) + 8.0      # the equipment page under its names
+const PAGES := ["INVENTORY", "CHARACTER"]     # the screen's two pages, on tabs over it (version 92)
+const TAB_ROOM := 14.0           # what the tabs need over the panel
+const CHAR_TALL := 264.0         # the Character page
+const WELL_AT := Vector2(12, 23) # on it: the weapon's well, from the panel's corner ...
+const WELL := Vector2(53, 167)   # ... and its size
+const FIT_X := 71.0              # the weapon's name and what is fitted to it start here
+const FIT_ROOM := 88.0           # how wide a fitted line's words may run
+const NAME_ROOM := 103.0         # how wide the weapon's name may run (a longer one takes a second line)
+const WORN_BOX := 26.0           # a worn piece's plate
+const NUM_X := 178.0             # the numbers' column starts here ...
+const NUM_W := 114.0             # ... and is this wide
+const TEAL := Color("#86d4a4")
+const LINE := Color("#12383e")
+const BAR_TEXT := {"potion": "Pick its slot and press use: drinking it gives back\nsome of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
 
 
 ## One player's screen.
 class View:
 	var open := false
-	var side := 0                # 0: the cursor is in the inventory, 1: in the satchel
+	var side := 0                # 0: the cursor is in the inventory, 1: in the satchel (or the chest), 2: on the equipment bar
 	var slot := 0                # which inventory slot it is on
 	var cell := Vector2i.ZERO    # which satchel cell (with something in hand: the top left cell of its box)
-	var held := {}               # what is in hand: {id, rot, from: "bag" or the piece's number in the satchel} ({}: nothing)
+	var held := {}               # what is in hand: {id, rot, from: "bag" or the piece's number in the satchel} ({}: nothing);
+	                             # a thing for the bar: {id, use: true, from: "bag" or "bar", k: the bar slot it came from}
 	var note := ""
 	var note_until := -9.0
 	var opened_at := 0.0
 	var chest := -1              # the chest whose inventory is open beside yours (loot.gd's number), or -1: the satchel
 	var cslot := 0               # which of its slots the cursor is on
 	var shut_at := -1.0          # an emptied chest's screen closes by itself at this time
-	var page := 0                # the right side: 0 the satchel, 1 the equipment (version 71); kept between openings
-	var eq := 0                  # on the equipment page: 0 the weapon, 1 to 3 the head, body and feet
+	var page := 0                # 0 the inventory, 1 the Character page (version 92)
+	var eq := 0                  # on the Character page: 0 the weapon, 1 to 3 the head, body and feet
+	var bar := 3                 # with `side` 2 the cursor is on the equipment bar: which of its slots (0 to 7)
 
 
 var game                         # the Highlands scene
@@ -146,6 +175,7 @@ func open(i: int) -> bool:
 		get_tree().paused = true
 	v.open = true
 	v.side = 0
+	v.page = 0                   # (it always opens on the inventory: the Character page is one press away)
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cell = Vector2i.ZERO
 	v.held = {}
@@ -236,21 +266,52 @@ func _slots(i: int) -> int:
 ## The whole plate of player i's screen.
 func plate(i: int) -> Rect2:
 	var v: View = views[i]
-	var right := float(CHEST_ROWS) * SLOT + 14.0 if v.chest >= 0 else float(gear.size_of(i).y) * SLOT + 14.0
-	if v.chest < 0 and v.page == 1:
-		right = EQ_TALL
-	var grid := maxf(float(rows_of(i)) * SLOT, right)
 	var x := floorf((SCREEN.x - WIDE) * 0.5)
 	if players.size() > 1:
 		x = 8.0 if i % 2 == 0 else SCREEN.x - 8.0 - WIDE
-	var tall := HEAD + grid + FOOT
-	return Rect2(x, minf(TOP, SCREEN.y - 4.0 - tall), WIDE, tall)
+	var top := TOP_ONE if players.size() < 2 else TOP
+	var tall := CHAR_TALL
+	if v.chest >= 0 or v.page == 0:
+		var right := float(CHEST_ROWS) * SLOT + 14.0 if v.chest >= 0 else float(gear.size_of(i).y) * SLOT + 14.0
+		tall = HEAD + maxf(float(rows_of(i)) * SLOT, right) + FOOT
+	var y := minf(top, SCREEN.y - 4.0 - tall)
+	# One player: a taller bag's panel rises so that it still ends above the equipment bar, while the tabs have room.
+	if _bar_there() and top + tall > bar_limit() and bar_limit() - tall >= TAB_ROOM:
+		y = bar_limit() - tall
+	return Rect2(x, y, WIDE, tall)
 
 
-## The name over player i's inventory: the backpack that makes it bigger, if they carry one; whose it is, with two.
+## Is there an equipment bar at the bottom centre (the new look: one player)?
+func _bar_there() -> bool:
+	return tools != null and tools.has_method("fresh") and tools.fresh()
+
+
+## The panel ends above here to leave the equipment bar clear.
+static func bar_limit() -> float:
+	return Hud.BARS_END - Hud.BAR_H - 2.0
+
+
+## Is player i's equipment bar lit under their open screen (it is unless the panel reaches down over it)?
+func bar_lit(i: int) -> bool:
+	return _bar_there() and is_open(i) and plate(i).end.y <= bar_limit()
+
+
+## Can player i's cursor go down into the bar now? (From the inventory page, not from a chest's.)
+func bar_reach(i: int) -> bool:
+	var v: View = views[i]
+	return bar_lit(i) and v.chest < 0 and v.page == 0
+
+
+## Where slot k of player i's equipment bar is on the screen.
+func bar_rect(i: int, k: int) -> Rect2:
+	return tools.slot_rect(i, k)
+
+
+## The name over player i's inventory: BAG (the tab says INVENTORY), or the backpack that makes it bigger; whose it
+## is, with two.
 func title_of(i: int) -> String:
 	var bag := _bag(i)
-	var title := "INVENTORY" if bag.pack_now() == 0 else str(Bag.PACKS[bag.pack_now()]["name"]).to_upper()
+	var title := "BAG" if bag.pack_now() == 0 else str(Bag.PACKS[bag.pack_now()]["name"]).to_upper()
 	return "P%d %s" % [i + 1, title] if players.size() > 1 else title
 
 
@@ -272,24 +333,79 @@ func chest_rect(i: int, n: int) -> Rect2:
 	return Rect2(r.position.x + PAD + SLOT * 6.0 + GAP + float(n % CHEST_COLS) * SLOT, r.position.y + HEAD + 14.0 + float(n / CHEST_COLS) * SLOT, SLOT, SLOT)
 
 
-## On the equipment page: where spot n is drawn (0 the weapon, as wide as the page; 1 to 3 the head, body and feet,
-## in a row under it).
+## On the Character page: where spot n is (0 the weapon's well; 1 to 3 the head, body and feet, one under the other).
 func eq_rect(i: int, n: int) -> Rect2:
 	var r := plate(i)
-	var sx := r.position.x + PAD + SLOT * 6.0 + GAP
-	var top := r.position.y + HEAD + 14.0
 	if n <= 0:
-		return Rect2(sx, top, SLOT * 5.0, SLOT)
-	return Rect2(sx + float(n - 1) * SLOT * 2.0, top + SLOT + EQ_ROW, SLOT, SLOT)
+		return Rect2(r.position + WELL_AT, WELL)
+	return Rect2(r.position.x + FIT_X, worn_top(i) + 11.0 + float(n - 1) * worn_step(i), WORN_BOX, WORN_BOX)
 
 
-## The names of the right side's two pages, over it: where page n's name is (a click on it turns to it).
+## What is fitted to player i's weapon, a line each for the Character page: [{mark ("active", "passive" or "" for
+## a line that carries on the one before), kind (whose rune), name (the rune's, "" on a carried-on line), text}].
+## A rune and its threads are one line ("Whirlwind twice"); threads that do not fit carry on along the next.
+func fitted_rows(i: int) -> Array:
+	var b = game.builds[i] if game != null and i < game.builds.size() else null
+	if b == null:
+		return []
+	var stats: Dictionary = b.compute()
+	var rows := _fit_rows(SwingBuild.summary(stats))
+	if rows.size() > 6:
+		rows = _fit_rows(SwingBuild.summary(stats, false))      # (too many to list: the names alone)
+	return rows.slice(0, 6)
+
+
+func _fit_rows(entries: Array) -> Array:
+	var pix := Art.font(Art.TEXT)
+	var rows: Array = []
+	for e in entries:
+		var words: Array = e["words"]
+		var piece := {"mark": str(e["mark"]), "kind": str(e["mark"]), "name": str(words[0]), "text": ""}
+		for k in words.size():
+			var word := str(words[k]) + ("," if k > 0 and k < words.size() - 1 else "")
+			var longer := word if str(piece["text"]) == "" else "%s %s" % [piece["text"], word]
+			if str(piece["text"]) != "" and pix.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x > FIT_ROOM:
+				rows.append(piece)
+				piece = {"mark": "", "kind": str(e["mark"]), "name": "", "text": word}
+			else:
+				piece["text"] = longer
+		rows.append(piece)
+	return rows
+
+
+## The weapon's name on the Character page: one line, or two when it is too long for one ("Wooden Apprentice Head").
+func name_rows(i: int) -> Array:
+	return lines_of(Art.font(Art.TEXT), _weapon_name(i), Art.TEXT_SIZE, NAME_ROOM).slice(0, 2)
+
+
+## How far apart the fitted lines are: 12, or 11 when there are six.
+func fit_step(i: int) -> float:
+	return 12.0 if fitted_rows(i).size() <= 5 else 11.0
+
+
+## Where the word WORN is on the Character page (its top): under four fitted lines, lower under more.
+func worn_top(i: int) -> float:
+	var n := maxi(fitted_rows(i).size(), 4)
+	return plate(i).position.y + 35.0 + float(n) * fit_step(i) + 7.0 + 10.0 * float(name_rows(i).size() - 1)
+
+
+## How far apart the three worn places are: 29, closer when many fitted lines have pushed them down.
+func worn_step(i: int) -> float:
+	var foot := plate(i).position.y + CHAR_TALL - 62.0
+	return minf(29.0, floorf((foot - (worn_top(i) + 11.0) - WORN_BOX) * 0.5))
+
+
+## The two pages' tabs, over the panel: where page n's is (a click on it turns to it).
 func tab_rect(i: int, n: int) -> Rect2:
 	var r := plate(i)
-	var sx := r.position.x + PAD + SLOT * 6.0 + GAP
-	var silk := Art.font("Silkscreen-Regular")
-	var w: float = silk.get_string_size(PAGES[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 4.0
-	return Rect2(sx - 2.0 if n == 0 else sx + SLOT * 5.0 - w + 2.0, r.position.y + 9.0, w, 13.0)
+	var x := r.position.x + 10.0
+	for k in n:
+		x += _tab_w(k) + 2.0
+	return Rect2(x, r.position.y - 12.0, _tab_w(n), TAB_ROOM)
+
+
+static func _tab_w(n: int) -> float:
+	return floorf(Art.font("Silkscreen-Regular").get_string_size(PAGES[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 12.0
 
 
 ## The armour place of equipment spot n ("head", "body", "feet"; "" for the weapon).
@@ -297,34 +413,64 @@ static func eq_slot(n: int) -> String:
 	return str(Armour.SLOTS[n - 1]) if n >= 1 and n <= Armour.SLOTS.size() else ""
 
 
-## Is the cursor of player i on the equipment page?
+## Is player i on the Character page?
 func on_equipment(i: int) -> bool:
 	var v: View = views[i]
-	return is_open(i) and v.chest < 0 and v.page == 1 and v.side == 1
+	return is_open(i) and v.chest < 0 and v.page == 1
 
 
-## Player i's numbers on the equipment page: [[name, value], ...], top first.
-func stats_of(i: int) -> Array:
+## Player i's numbers on the Character page, in three groups: [[title, [[name, value], ...]], ...].
+func stat_groups(i: int) -> Array:
 	var p = players[i]
 	var w: Dictionary = p.weapon
 	var bare: bool = not p.armed()
 	var defence: int = gear.defence(i)
 	var pace: float = 1.0 + float(w.get("move_speed", 0.0))      # (of the Highlands' own walking pace: 100% as you are)
-	var out: Array = []
-	out.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
-	out.append(["Damage", "none" if bare else _plain(float(w.get("damage", 0.0)))])
-	out.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * 100.0)])
-	out.append(["Move speed", "%d%%" % roundi(pace * 100.0)])
-	out.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
-	out.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
-	var loot = game.get("loot") if game != null else null
-	if loot != null and i < loot.purses.size():
-		out.append(["Ember hearts", "%d of %d" % [int(loot.purses[i].hearts), Events.HEARTS_MOST]])     # (version 74)
+	var body: Array = []
+	body.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
+	body.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
+	body.append(["Move speed", "%d%%" % roundi(pace * 100.0)])
+	body.append(["Dodges", str(int(p.DODGE_MAX_CHARGES))])
+	# The weapon: what a blow really does where you stand (in the Highlands every blow is a share of the weapon's own
+	# number: SwingBuild.DAMAGE_SHARE; the forge says the same).
+	var arm: Array = []
+	arm.append(["Damage", "none" if bare else _plain(float(w.get("damage", 0.0)))])
+	arm.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * 100.0)])
+	var kind := str(w.get("weapon", "sword"))
+	if kind == "bow" or kind == "staff":
+		var far: float = float(w.get("range", SwingBuild.BOW_RANGE if kind == "bow" else SwingBuild.STAFF_RANGE)) / SwingBuild.BOW_RANGE
+		arm.append(["Range", "none" if bare else "%d%%" % roundi(far * 100.0)])
+	else:
+		arm.append(["Reach", "none" if bare else "%d%%" % roundi(float(w.get("reach", 1.0)) * 100.0)])
+	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi(float(w.get("crit", 0.0)) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
+	var journey: Array = []
 	var levels = game.get("levels") if game != null else null
 	if levels != null:
 		var learnt: int = (levels.perks[i] as Array).size() if i < levels.perks.size() else 0
-		out.append(["Level", "%d, %d perk%s" % [int(levels.level), learnt, "" if learnt == 1 else "s"]])
+		journey.append(["Level", "%d, %d perk%s" % [int(levels.level), learnt, "" if learnt == 1 else "s"]])
+	var loot = game.get("loot") if game != null else null
+	if loot != null and i < loot.purses.size():
+		journey.append(["Ember hearts", "%d of %d" % [int(loot.purses[i].hearts), Events.HEARTS_MOST]])     # (version 74)
+	journey.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
+	if loot != null and i < loot.purses.size():
+		journey.append(["Coins", str(int(loot.purses[i].coins))])
+	return [["Body", body], ["Weapon", arm], ["Journey", journey]]
+
+
+## The same numbers as one list: [[name, value], ...].
+func stats_of(i: int) -> Array:
+	var out: Array = []
+	for group in stat_groups(i):
+		out.append_array(group[1])
 	return out
+
+
+## One of player i's numbers by its name ("" if it is not shown).
+func stat(i: int, name: String) -> String:
+	for row in stats_of(i):
+		if str(row[0]) == name:
+			return str(row[1])
+	return ""
 
 
 static func _plain(n: float) -> String:
@@ -374,18 +520,28 @@ func in_slot(i: int, n: int) -> Array:
 	return bag.slots[n] if n >= 0 and n < bag.slots.size() else []
 
 
-## What the cursor of player i is on: {id, n, worn: is it in the satchel, k: which piece}, or {} for nothing.
+## What the cursor of player i is on: {id, n, worn: is it in the satchel, k: which piece}, or {} for nothing. On the
+## equipment bar: {id ("" for an empty slot), n, worn: false, bar: the slot, tool: true for one of the tools}.
 func under_cursor(i: int) -> Dictionary:
 	var v: View = views[i]
+	if _holds_use(v):
+		return {"id": str(v.held["id"]), "n": _bag(i).count(str(v.held["id"])), "worn": false, "held": true, "use": true}
 	if not v.held.is_empty():
 		return {"id": str(v.held["id"]), "n": 1, "worn": str(v.held["from"]) != "bag", "held": true}
-	if v.side == 0:
-		var s := in_slot(i, v.slot)
-		return {"id": str(s[0]), "n": int(s[1]), "worn": false} if not s.is_empty() else {}
 	if v.chest < 0 and v.page == 1:
 		if v.eq == 0:
 			return {"id": "", "n": 1, "worn": not _hands_empty(i), "weapon": true}
 		return {"id": gear.worn_in(i, eq_slot(v.eq)), "n": 1, "worn": true, "armour": eq_slot(v.eq)}
+	if v.side == 2:
+		var what: String = tools.slot_of(i, v.bar)
+		if what == "":
+			return {"id": "", "n": 0, "worn": false, "bar": v.bar}
+		if v.bar < tools.TOOLS.size():
+			return {"id": what, "n": 1, "worn": false, "bar": v.bar, "tool": true}
+		return {"id": what, "n": _bag(i).count(what), "worn": false, "bar": v.bar}
+	if v.side == 0:
+		var s := in_slot(i, v.slot)
+		return {"id": str(s[0]), "n": int(s[1]), "worn": false} if not s.is_empty() else {}
 	if v.chest >= 0:
 		var c := in_chest_slot(i, v.cslot)
 		return {"id": str(c[0]), "n": int(c[1]), "worn": false, "chest": true} if not c.is_empty() else {}
@@ -393,22 +549,31 @@ func under_cursor(i: int) -> Dictionary:
 	return {"id": str(gear.kits[i].worn[k]["id"]), "n": 1, "worn": true, "k": k} if k >= 0 else {}
 
 
+## Is what is in hand a thing for the equipment bar (not an accessory)?
+static func _holds_use(v: View) -> bool:
+	return not v.held.is_empty() and bool(v.held.get("use", false))
+
+
 ## With something in hand in the satchel, its box stays inside the grid.
 func _keep_in(i: int) -> void:
 	var v: View = views[i]
 	var size: Vector2i = gear.size_of(i)
 	var box := Vector2i.ONE
-	if not v.held.is_empty():
+	if not v.held.is_empty() and not _holds_use(v):
 		box = Accessories.box(str(v.held["id"]), int(v.held["rot"]))
 	v.cell = Vector2i(clampi(v.cell.x, 0, maxi(size.x - box.x, 0)), clampi(v.cell.y, 0, maxi(size.y - box.y, 0)))
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cslot = clampi(v.cslot, 0, CHEST_COLS * CHEST_ROWS - 1)
 	v.eq = clampi(v.eq, 0, Armour.SLOTS.size())
+	v.bar = clampi(v.bar, 0, 7)
+	if v.side == 2 and not bar_reach(i):
+		v.side = 0
 
 
 # --- What the buttons do -------------------------------------------------------------------
 
-## The cursor moves one step. Off the right edge of the inventory it goes into the satchel, and back.
+## The cursor moves one step. Off the right edge of the inventory it goes into the satchel, and back. Off the foot of
+## the inventory (or of the satchel) it goes down into the equipment bar, and back up (version 92).
 func move(i: int, d: Vector2i) -> void:
 	if not is_open(i):
 		return
@@ -424,27 +589,33 @@ func move(i: int, d: Vector2i) -> void:
 			v.slot = mini(row, rows - 1) * Bag.COLS + Bag.COLS - 1
 		else:
 			v.cslot = clampi(row + d.y, 0, CHEST_ROWS - 1) * CHEST_COLS + clampi(col + d.x, 0, CHEST_COLS - 1)
-	elif v.side == 1 and v.page == 1 and v.chest < 0:
-		# The equipment page: the weapon over the head, body and feet. Off its left edge, back to the inventory
-		# (beside the weapon: the second row; beside the armour: the third).
-		if d.x < 0 and v.eq <= 1:
-			v.side = 0
-			v.slot = mini(1 if v.eq == 0 else 2, rows - 1) * Bag.COLS + Bag.COLS - 1
-		elif v.eq == 0:
-			if d.y > 0:
+	elif v.page == 1 and v.chest < 0:
+		# The Character page: the weapon on the left, the head, body and feet one under the other beside it.
+		if v.eq == 0:
+			if d.x > 0:
 				v.eq = 1
-		elif d.y < 0:
+		elif d.x < 0:
 			v.eq = 0
 		else:
-			v.eq = clampi(v.eq + d.x, 1, Armour.SLOTS.size())
+			v.eq = clampi(v.eq + d.y, 1, Armour.SLOTS.size())
+	elif v.side == 2:
+		# The equipment bar: along it, and back up into the inventory over the slot.
+		if d.y < 0:
+			v.side = 0
+			v.slot = (rows - 1) * Bag.COLS + _col_over(i, v.bar)
+		else:
+			v.bar = clampi(v.bar + d.x, 0, 7)
 	elif v.side == 0:
 		var col := v.slot % Bag.COLS
 		var row := v.slot / Bag.COLS
 		if d.x > 0 and col == Bag.COLS - 1:
-			v.side = 1
-			v.cell = Vector2i(0, mini(row, size.y - 1))
-			v.cslot = mini(row, CHEST_ROWS - 1) * CHEST_COLS
-			v.eq = 0 if row < 2 else 1
+			if not _holds_use(v):      # (a thing for the bar does not go into the satchel)
+				v.side = 1
+				v.cell = Vector2i(0, mini(row, size.y - 1))
+				v.cslot = mini(row, CHEST_ROWS - 1) * CHEST_COLS
+		elif d.y > 0 and row == rows - 1 and bar_reach(i) and (v.held.is_empty() or _holds_use(v)):
+			v.side = 2
+			v.bar = _slot_under(i, slot_rect(i, v.slot).get_center().x)
 		else:
 			col = clampi(col + d.x, 0, Bag.COLS - 1)
 			row = clampi(row + d.y, 0, rows - 1)
@@ -453,12 +624,44 @@ func move(i: int, d: Vector2i) -> void:
 		if d.x < 0 and v.cell.x == 0:
 			v.side = 0
 			v.slot = mini(v.cell.y, rows - 1) * Bag.COLS + Bag.COLS - 1
+		elif d.y > 0 and v.cell.y == size.y - 1 and v.held.is_empty() and bar_reach(i):
+			v.side = 2
+			v.bar = _slot_under(i, cell_rect(i, v.cell).get_center().x)
 		else:
 			v.cell += d
 	if not v.held.is_empty():
 		v.note = ""              # ("It does not fit there" was about where it was)
 	_keep_in(i)
 	Sfx.play(self, "click", -18.0)
+
+
+## The bar slot nearest under a place across the screen.
+func _slot_under(i: int, x: float) -> int:
+	var best := 0
+	for k in 8:
+		if absf(bar_rect(i, k).get_center().x - x) < absf(bar_rect(i, best).get_center().x - x):
+			best = k
+	return best
+
+
+## The inventory's column nearest over a bar slot.
+func _col_over(i: int, k: int) -> int:
+	var x := bar_rect(i, k).get_center().x
+	var best := 0
+	for c in Bag.COLS:
+		if absf(slot_rect(i, c).get_center().x - x) < absf(slot_rect(i, best).get_center().x - x):
+			best = c
+	return best
+
+
+## Puts player i's cursor on slot k of the equipment bar (if it can go there now). True if it did.
+func to_bar(i: int, k: int) -> bool:
+	if not is_open(i) or not bar_reach(i):
+		return false
+	var v: View = views[i]
+	v.side = 2
+	v.bar = clampi(k, 0, 7)
+	return true
 
 
 ## Pick up what the cursor is on, or put down what is in hand.
@@ -469,15 +672,24 @@ func press(i: int) -> void:
 	if v.chest >= 0:
 		_take(i)
 		return
-	if v.held.is_empty() and on_equipment(i):
+	if v.page == 1:
 		_equip(i)
 		return
+	if _holds_use(v):
+		_bar_drop(i)
+		return
 	if v.held.is_empty():
+		if v.side == 2:
+			_bar_lift(i)
+			return
 		var u := under_cursor(i)
 		if u.is_empty():
 			return
 		if _for_hotbar(str(u["id"])) and not bool(u["worn"]):
-			_hotbar(i, str(u["id"]))
+			if bar_reach(i):
+				_bar_lift(i)
+			else:
+				_hotbar(i, str(u["id"]))
 			return
 		if Armour.has(u["id"]) and not bool(u["worn"]):
 			_wear(i, str(u["id"]))
@@ -491,7 +703,6 @@ func press(i: int) -> void:
 			v.held = {"id": str(u["id"]), "rot": 0, "from": "bag"}
 			var fit: Array = gear.first_fit(i, str(u["id"]))
 			v.side = 1
-			v.page = 0           # (an accessory goes in the satchel: its page)
 			v.cell = Vector2i(int(fit[0]), int(fit[1])) if not fit.is_empty() else Vector2i.ZERO
 			if not fit.is_empty():
 				v.held["rot"] = int(fit[2])
@@ -525,11 +736,69 @@ func press(i: int) -> void:
 	_keep_in(i)
 
 
+## A thing for the bar is picked up: from its slot of the bar (the cursor is on it), or out of the inventory, where
+## the cursor then goes down to the slot it is in, or to the first free one, ready to put it down.
+func _bar_lift(i: int) -> void:
+	var v: View = views[i]
+	var u := under_cursor(i)
+	if v.side == 2:
+		if u.has("tool"):
+			say(i, "Slots 1 to 3 hold the tools.")
+			Sfx.play(self, "click", -14.0, 0.7)
+			return
+		if str(u.get("id", "")) == "":
+			return
+		v.held = {"id": str(u["id"]), "rot": 0, "use": true, "from": "bar", "k": v.bar}
+	else:
+		var id := str(u["id"])
+		var on: int = tools.hotbar_slot(i, id)
+		v.held = {"id": id, "rot": 0, "use": true, "from": "bar" if on >= 0 else "bag", "k": on}
+		v.side = 2
+		v.bar = on if on >= 0 else _free_slot(i)
+	v.note = ""
+	Sfx.play(self, "click", -9.0, 1.2)
+
+
+## The first slot of the bar with nothing in it (of those that are not the tools'), or the first of them if all are full.
+func _free_slot(i: int) -> int:
+	for k in range(tools.TOOLS.size(), 8):
+		if tools.slot_of(i, k) == "":
+			return k
+	return tools.TOOLS.size()
+
+
+## What is in hand goes down where the cursor is: into that slot of the bar (what was there changes places with it,
+## or comes off if this came from the inventory); in the inventory it is let go, and comes off the bar if it was on it.
+func _bar_drop(i: int) -> void:
+	var v: View = views[i]
+	var id := str(v.held["id"])
+	var name := Bag.name_of(id)
+	var from := int(v.held.get("k", -1))
+	if v.side == 2:
+		if v.bar < tools.TOOLS.size():
+			say(i, "Slots 1 to 3 hold the tools.")
+			Sfx.play(self, "click", -14.0, 0.7)
+			return
+		var ok: bool = tools.move_on(i, from, v.bar) if from >= 0 else tools.put_on(i, id, v.bar) >= 0
+		if not ok:
+			return
+		say(i, "%s is on the bar, in slot %d." % [name, v.bar + 1])
+		Sfx.play(self, "pickup", -9.0, 1.1)
+	elif from >= 0:
+		tools.take_off(i, id)
+		say(i, "%s is off the bar." % name)
+		Sfx.play(self, "click", -9.0, 0.9)
+	v.held = {}
+	_keep_in(i)
+
+
 ## A quarter turn: of what is in hand, or of the piece the cursor is on if it has room to turn where it lies.
 func turn(i: int) -> void:
 	if not is_open(i) or (views[i] as View).chest >= 0 or on_equipment(i):
 		return
 	var v: View = views[i]
+	if _holds_use(v) or v.side == 2:
+		return
 	if not v.held.is_empty():
 		if Accessories.turns(str(v.held["id"])):
 			v.held["rot"] = posmod(int(v.held["rot"]) + 1, 4)
@@ -565,6 +834,15 @@ func quick(i: int) -> void:
 	var u := under_cursor(i)
 	if u.is_empty():
 		return
+	if v.side == 2:
+		# On the bar: what is in the slot comes off it (it stays in the inventory). The tools stay.
+		if u.has("tool"):
+			say(i, "Slots 1 to 3 hold the tools.")
+			Sfx.play(self, "click", -14.0, 0.7)
+		elif str(u["id"]) != "" and tools.take_off(i, str(u["id"])):
+			say(i, "%s is off the bar." % Bag.name_of(str(u["id"])))
+			Sfx.play(self, "click", -9.0, 0.9)
+		return
 	var id := str(u["id"])
 	if _for_hotbar(id):
 		_hotbar(i, id)
@@ -593,12 +871,11 @@ func quick(i: int) -> void:
 	_keep_in(i)
 
 
-## A piece of armour from the inventory is worn in its place (what was worn there goes back into the inventory), and
-## the right side turns to the equipment page to show it.
+## A piece of armour from the inventory is worn in its place (what was worn there goes back into the inventory). The
+## note says so; the Character page shows it.
 func _wear(i: int, id: String) -> void:
 	if not gear.put_on(i, id):
 		return
-	(views[i] as View).page = 1
 	say(i, "You wear the %s: defence %d." % [Armour.name_of(id).to_lower(), gear.defence(i)])
 	Sfx.play(self, "pickup", -9.0, 1.1)
 	_keep_in(i)
@@ -630,8 +907,8 @@ func _equip(i: int) -> void:
 	Sfx.play(self, "click", -9.0, 0.9)
 
 
-## The right side turns to its other page, the satchel or the equipment (C, LB or RB, or a click on a page's name);
-## to page `to` if it says which. Not with a chest open or an accessory in hand.
+## The screen turns to its other page, the inventory or the Character page (C, LB or RB, or a click on a tab); to
+## page `to` if it says which. Not with a chest open or something in hand.
 func flip(i: int, to := -1) -> void:
 	if not is_open(i):
 		return
@@ -642,9 +919,9 @@ func flip(i: int, to := -1) -> void:
 	if next == v.page:
 		return
 	v.page = next
-	if v.side == 1:
-		v.cell = Vector2i.ZERO
-		v.eq = 0
+	v.note_until = -9.0
+	if next == 0:
+		v.side = 0
 	_keep_in(i)
 	Sfx.play(self, "click", -12.0, 1.2)
 
@@ -654,12 +931,13 @@ func _for_hotbar(id: String) -> bool:
 	return tools != null and id in tools.USABLE
 
 
-## On the hotbar, or off it: E, A, Q, Y or a click on it. Into slot k (0 to 7) when a number key says which.
+## On the bar, or off it, the quick way: Q or Y on it in the inventory (E, A or a click too where the cursor cannot
+## go down into the bar). Into slot k (0 to 7) when a number key says which.
 func _hotbar(i: int, id: String, k := -1) -> void:
 	var name := Bag.name_of(id)
 	if k < 0 and tools.hotbar_slot(i, id) >= 0:
 		tools.take_off(i, id)
-		say(i, "%s is off the hotbar." % name)
+		say(i, "%s is off the bar." % name)
 		Sfx.play(self, "click", -9.0, 0.9)
 		return
 	if k >= 0 and k < tools.TOOLS.size():
@@ -668,10 +946,10 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 		return
 	var got: int = tools.put_on(i, id, k)
 	if got < 0:
-		say(i, "The hotbar is full. Take something off first.")
+		say(i, "The bar is full. Take something off first.")
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
-	say(i, "%s is on the hotbar, in slot %d." % [name, got + 1])
+	say(i, "%s is on the bar, in slot %d." % [name, got + 1])
 	Sfx.play(self, "pickup", -9.0, 1.1)
 
 
@@ -737,6 +1015,9 @@ func back(i: int) -> void:
 		return
 	if str(v.held["from"]) == "bag":
 		v.side = 0
+	elif _holds_use(v):
+		v.side = 2
+		v.bar = int(v.held.get("k", v.bar))
 	v.held = {}
 	_keep_in(i)
 	Sfx.play(self, "click", -14.0, 0.7)
@@ -800,7 +1081,7 @@ func _input(event: InputEvent) -> void:
 			KEY_S, KEY_DOWN: move(i, Vector2i(0, 1))
 		if event.is_echo():
 			return
-		if code >= KEY_1 and code <= KEY_8 and v.chest < 0 and v.held.is_empty():
+		if code >= KEY_1 and code <= KEY_8 and v.chest < 0 and v.held.is_empty() and v.page == 0 and v.side != 2:
 			var u := under_cursor(i)
 			if not u.is_empty() and _for_hotbar(str(u["id"])):
 				_hotbar(i, str(u["id"]), code - KEY_1)
@@ -844,11 +1125,23 @@ func _input(event: InputEvent) -> void:
 ## The mouse is at `m`: the cursor of player i goes to the slot or the cell under it. False if it is over neither.
 func _point(i: int, m: Vector2) -> bool:
 	var v: View = views[i]
+	if v.chest < 0 and v.page == 1:
+		for n in Armour.SLOTS.size() + 1:
+			if eq_rect(i, n).has_point(m):
+				v.eq = n
+				return true
+		return false
 	for n in _slots(i):
 		if slot_rect(i, n).has_point(m):
 			v.side = 0
 			v.slot = n
 			return true
+	if bar_reach(i) and (v.held.is_empty() or _holds_use(v)):
+		for k in 8:
+			if bar_rect(i, k).has_point(m):
+				v.side = 2
+				v.bar = k
+				return true
 	if v.chest >= 0:
 		for n in CHEST_COLS * CHEST_ROWS:
 			if chest_rect(i, n).has_point(m):
@@ -856,12 +1149,7 @@ func _point(i: int, m: Vector2) -> bool:
 				v.cslot = n
 				return true
 		return false
-	if v.page == 1:
-		for n in Armour.SLOTS.size() + 1:
-			if eq_rect(i, n).has_point(m):
-				v.side = 1
-				v.eq = n
-				return true
+	if _holds_use(v):
 		return false
 	var size: Vector2i = gear.size_of(i)
 	for y in size.y:
@@ -884,16 +1172,17 @@ func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := 
 ## Words broken into lines no wider than `width`.
 static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
 	var lines: Array = []
-	var now := ""
-	for word in text.split(" ", false):
-		var longer := word if now == "" else now + " " + word
-		if now != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+	for part in text.split("\n"):      # (a break written into the words is kept)
+		var now := ""
+		for word in part.split(" ", false):
+			var longer := word if now == "" else now + " " + word
+			if now != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+				lines.append(now)
+				now = word
+			else:
+				now = longer
+		if now != "":
 			lines.append(now)
-			now = word
-		else:
-			now = longer
-	if now != "":
-		lines.append(now)
 	return lines
 
 
@@ -931,6 +1220,16 @@ func _draw_screen() -> void:
 	if not any_open() or gear == null:
 		return
 	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
+	# One player: the equipment bar stays lit, where it is, under the open screen (version 92).
+	if views.size() > 0 and bar_lit(0):
+		var v: View = views[0]
+		tools.draw_bar(root, 0)
+		if v.side == 2 and bar_reach(0):
+			var slot := bar_rect(0, v.bar)
+			if _holds_use(v):
+				# What is in hand hovers over the slot it would go into.
+				ItemArt.draw_small(root, str(v.held["id"]), Rect2(slot.position + Vector2(-1.0, -4.0 if fmod(t, 0.8) < 0.4 else -3.0), slot.size))
+			_draw_brackets(0, slot)
 	for i in views.size():
 		if (views[i] as View).open:
 			_draw_view(i)
@@ -943,13 +1242,18 @@ func _draw_view(i: int) -> void:
 	var r := plate(i)
 	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
 		root.draw_rect(r, PLATE)
+	if v.chest < 0:
+		_draw_tabs(i)
+		if v.page == 1:
+			_draw_character(i)
+			return
 	var x := r.position.x + PAD
 	var y := r.position.y
 	var sx := x + SLOT * 6.0 + GAP
 
-	# The inventory: its name, the backpack that makes it bigger, and how full it is.
-	_words(silk, Vector2(x, y + 19.0), title_of(i), 8, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else AMBER)
-	_words(silk, Vector2(x, y + 19.0), "%d / %d" % [bag.slots.size(), bag.cap()], 8, DIM if bag.slots.size() < bag.cap() else AMBER, SLOT * 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	# The inventory: BAG (or the backpack that makes it bigger), and how full it is.
+	root.draw_string(silk, Vector2(x + 1.0, y + 17.0), title_of(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else AMBER)
+	_words(silk, Vector2(x, y + 17.0), "%d / %d" % [bag.slots.size(), bag.cap()], 8, DIM if bag.slots.size() < bag.cap() else AMBER, SLOT * 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	for n in _slots(i):
 		var at := slot_rect(i, n).position
 		var over := n >= bag.cap()
@@ -970,15 +1274,11 @@ func _draw_view(i: int) -> void:
 			_draw_thing(id, int(s[1]), at)
 			var on: int = tools.hotbar_slot(i, id) if _for_hotbar(id) else -1
 			if on >= 0:
-				_words(silk, Vector2(at.x + 2.0, at.y + 8.0), str(on + 1), 8, AMBER)      # which hotbar slot it is in
+				_words(silk, Vector2(at.x + 2.0, at.y + 8.0), str(on + 1), 8, AMBER)      # which slot of the bar it is in
 
 	if v.chest >= 0:
 		_draw_chest(i, sx, y)
-	elif v.page == 1:
-		_draw_tabs(i)
-		_draw_equipment(i, sx, y)
 	else:
-		_draw_tabs(i)
 		_draw_satchel(i, sx, y)
 
 	# The cursor.
@@ -995,9 +1295,9 @@ func _draw_chest(i: int, sx: float, y: float) -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var v: View = views[i]
 	var share: Array = loot.left_in(v.chest, i)
-	_words(silk, Vector2(sx, y + 19.0), "CHEST", 8, AMBER)
-	_words(silk, Vector2(sx, y + 32.0), "TAKE WHAT YOU WANT" if not share.is_empty() else "EMPTY", 8, PALE if not share.is_empty() else DIM)
-	_words(silk, Vector2(sx, y + 19.0), "%d / %d" % [share.size(), CHEST_COLS * CHEST_ROWS], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	_words(silk, Vector2(sx, y + 17.0), "CHEST", 8, AMBER)
+	_words(silk, Vector2(sx, y + 30.0), "TAKE WHAT YOU WANT" if not share.is_empty() else "EMPTY", 8, PALE if not share.is_empty() else DIM)
+	_words(silk, Vector2(sx, y + 17.0), "%d / %d" % [share.size(), CHEST_COLS * CHEST_ROWS], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	for n in CHEST_COLS * CHEST_ROWS:
 		var at := chest_rect(i, n).position
 		if ItemArt.draw(root, "slot", at) == Vector2.ZERO:
@@ -1031,9 +1331,10 @@ func _draw_satchel(i: int, sx: float, y: float) -> void:
 	var v: View = views[i]
 	var size: Vector2i = gear.size_of(i)
 	var sat: int = gear.satchel_now(i)
-	# (Its name was over it until version 71, where the two pages' names went; a bigger one's name is here now.)
-	_words(silk, Vector2(sx, y + 32.0), "WORN: IN USE" if sat == 0 else str(Gear.SATCHELS[sat]["name"]).to_upper(), 8, PALE)
-	_words(silk, Vector2(sx, y + 32.0), "%d X %d" % [size.x, size.y], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	# (Its name is over it again since version 92; a bigger one's name is under that.)
+	_words(silk, Vector2(sx, y + 17.0), "SATCHEL", 8, AMBER)
+	_words(silk, Vector2(sx, y + 30.0), "WORN: IN USE" if sat == 0 else str(Gear.SATCHELS[sat]["name"]).to_upper(), 8, PALE)
+	_words(silk, Vector2(sx, y + 30.0), "%d X %d" % [size.x, size.y], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	var worn: Array = gear.kits[i].worn
 	var held_k := int(v.held["from"]) if not v.held.is_empty() and str(v.held["from"]) != "bag" else -1
 	var full_cells: Dictionary = gear.taken(i, held_k)
@@ -1046,7 +1347,15 @@ func _draw_satchel(i: int, sx: float, y: float) -> void:
 		_draw_piece(str(piece["id"]), int(piece["rot"]), cell_rect(i, Vector2i(int(piece["x"]), int(piece["y"]))).position, Color(1, 1, 1, 0.3) if k == held_k else Color.WHITE)
 
 	# What is in hand, and the cursor.
-	if not v.held.is_empty():
+	if _holds_use(v) or v.side == 2:
+		# (A thing for the bar, or the cursor on the bar: the screen draws those over the bar. In the inventory, on
+		# its way: it hovers over the slot.)
+		if v.side == 0:
+			var at := slot_rect(i, v.slot).position
+			if _holds_use(v):
+				ItemArt.draw_small(root, str(v.held["id"]), Rect2(at + Vector2(0, -3.0 if fmod(t, 0.8) < 0.4 else -2.0), Vector2(SLOT, SLOT)))
+			_draw_cursor(i, at)
+	elif not v.held.is_empty():
 		var id := str(v.held["id"])
 		var rot := int(v.held["rot"])
 		if v.side == 1:
@@ -1068,78 +1377,179 @@ func _draw_satchel(i: int, sx: float, y: float) -> void:
 		_draw_cursor(i, cell_rect(i, v.cell).position)
 
 
-## The right side's two pages, named over it: the one shown in amber.
+## The two pages' tabs over the panel (the forge's tab pictures: the chosen one stands proud), and beside them the
+## button that turns the page.
 func _draw_tabs(i: int) -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var v: View = views[i]
+	var r := plate(i)
+	var end := r.position.x
 	for n in PAGES.size():
-		var r := tab_rect(i, n)
-		_words(silk, Vector2(r.position.x + 2.0, r.position.y + 10.0), PAGES[n], 8, AMBER if n == v.page else FAINT)
+		var tr := tab_rect(i, n)
+		var on := n == v.page
+		if not Art.draw_nine(root, "swing/ui/tab_selected.png" if on else "swing/ui/tab.png", tr, 4):
+			root.draw_rect(tr, PLATE)
+			root.draw_rect(tr, AMBER if on else FAINT, false, 1.0)
+		root.draw_string(silk, Vector2(tr.position.x + 6.0, r.position.y + (0.0 if on else 2.0)), PAGES[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, INK if on else DIM)
+		end = tr.end.x
+	var x := end + 2.0 + 5.0
+	if players[i].input.on_pad():
+		var w: float = Hud.draw_prompt(root, "pad_lb", Vector2(x + 11.0, r.position.y + 3.0))
+		Hud.draw_prompt(root, "pad_rb", Vector2(x + w + 2.0 + 11.0, r.position.y + 3.0))
+	else:
+		Hud.draw_prompt(root, "c", Vector2(x + 7.0, r.position.y + 4.0))
 
 
-## The equipment page (version 71): the weapon in hand, the armour worn, and the player's numbers.
-func _draw_equipment(i: int, sx: float, y: float) -> void:
+## The Character page (version 92): the whole weapon as the forge draws it, its name and what is fitted to it, what is
+## worn, and the numbers in three groups.
+func _draw_character(i: int) -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var pix := Art.font(Art.TEXT)
 	var v: View = views[i]
+	var r := plate(i)
+	var x := r.position.x + PAD
+	var y := r.position.y + 12.0
 	var bare := _hands_empty(i)
-	_words(silk, Vector2(sx, y + 32.0), "WEAPON", 8, DIM)
-	_words(silk, Vector2(sx, y + 32.0), "TAKEN OFF" if bare else "IN HAND", 8, DIM if bare else PALE, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
-	# The weapon: its head's picture in a long well (faint when it is taken off).
-	var wr := eq_rect(i, 0)
-	if not Art.draw_nine(root, "swing/ui/well.png", wr, 3):
-		root.draw_rect(wr, Color(PLATE, 0.8))
-	var icon := _weapon_icon(i)
-	if icon != null:
-		root.draw_texture(icon, (wr.get_center() - icon.get_size() * 0.5).round(), Color(1, 1, 1, 0.3) if bare else Color.WHITE)
+	# The weapon, whole, upright in its well (faint when it is taken off).
+	root.draw_string(silk, Vector2(x, y + 9.0), "WEAPON", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+	var well := eq_rect(i, 0)
+	if not Art.draw_nine(root, "swing/ui/well.png", well, 3):
+		root.draw_rect(well, Color("#0f0b18"))
+	_draw_weapon(i, well, Color(1, 1, 1, 0.3) if bare else Color.WHITE)
 
-	# The armour: head, body and feet, each with its place's name under it.
+	# What it is, and what is fitted to it: a rune's name in its rune's colour, a thread's word in the threads' bronze.
+	var bx := r.position.x + FIT_X
+	root.draw_string(silk, Vector2(bx, y + 9.0), "TAKEN OFF" if bare else "IN HAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT if bare else TEAL)
+	var named := name_rows(i)
+	for k in named.size():
+		root.draw_string(pix, Vector2(bx, y + 19.0 + 10.0 * float(k)), str(named[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM if bare else INK)
+	var rows := fitted_rows(i)
+	var step := fit_step(i)
+	var sy := y + 33.0 + 10.0 * float(named.size() - 1)
+	if rows.is_empty():
+		root.draw_string(pix, Vector2(bx, sy), "No runes fitted.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, FAINT)
+	for row in rows:
+		var kind := str(row["kind"])
+		if str(row["mark"]) != "":
+			var mark := Art.texture("swing/ui/mark_%s.png" % row["mark"])
+			if mark != null:
+				root.draw_texture(mark, Vector2(bx + 1.0, sy - 6.0), Color(1, 1, 1, 0.45) if bare else Color.WHITE)
+		var name := str(row["name"])
+		var text := str(row["text"])
+		var rune_col: Color = SwingBuild.RUNE_INK[kind]
+		var thread_col: Color = SwingBuild.THREAD_INK
+		if bare:
+			rune_col = rune_col.darkened(0.45)
+			thread_col = thread_col.darkened(0.45)
+		if name != "" and text.begins_with(name):
+			root.draw_string(pix, Vector2(bx + 11.0, sy), name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, rune_col)
+			var nw := pix.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
+			root.draw_string(pix, Vector2(bx + 11.0 + nw, sy), text.substr(name.length()), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, thread_col)
+		else:
+			root.draw_string(pix, Vector2(bx + 11.0, sy), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, thread_col)
+		sy += step
+
+	# What is worn: head, body and feet, each with its place and its name.
+	var wy := worn_top(i)
+	_group_head("WORN", Vector2(bx, wy), bx + 100.0)
 	for n in range(1, Armour.SLOTS.size() + 1):
-		var at := eq_rect(i, n).position
-		if ItemArt.draw(root, "slot", at) == Vector2.ZERO:
-			Art.draw_nine(root, "swing/ui/well.png", Rect2(at, Vector2(SLOT, SLOT)), 3)
+		var box := eq_rect(i, n)
+		if not Art.draw_nine(root, "swing/ui/well.png", box, 3):
+			root.draw_rect(box, Color("#0f0b18"))
 		var slot := eq_slot(n)
 		var id: String = gear.worn_in(i, slot)
 		var tex := ItemArt.icon(id) if id != "" else Art.texture("items/slot_%s.png" % slot)
 		if tex != null:
-			root.draw_texture(tex, at)
-		_words(silk, Vector2(at.x - SLOT, at.y + SLOT + 10.0), str(Armour.SLOT_NAMES[slot]).to_upper(), 8, PALE if id != "" else FAINT, SLOT * 3.0, HORIZONTAL_ALIGNMENT_CENTER)
+			root.draw_texture(tex, box.position + Vector2(1, 1))
+		root.draw_string(silk, Vector2(bx + 31.0, box.position.y + 10.0), str(Armour.SLOT_NAMES[slot]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, TEAL if id != "" else FAINT)
+		root.draw_string(pix, Vector2(bx + 31.0, box.position.y + 21.0), Armour.name_of(id) if id != "" else "nothing", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK if id != "" else FAINT)
 
-	# The numbers.
-	var top := y + HEAD + 14.0 + SLOT + EQ_ROW + SLOT
-	root.draw_rect(Rect2(sx, top + 15.0, SLOT * 5.0, 1.0), Color(FAINT, 0.6))
-	var lines := stats_of(i)
-	for n in lines.size():
-		var at := Vector2(sx, top + EQ_STATS + EQ_LINE * float(n))
-		_words(pix, at, str(lines[n][0]), Art.TEXT_SIZE, DIM)
-		_words(pix, at, str(lines[n][1]), Art.TEXT_SIZE, INK, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	# The numbers, in three groups.
+	var nx := r.position.x + NUM_X
+	var ny := y
+	for group in stat_groups(i):
+		_group_head(str(group[0]), Vector2(nx, ny), nx + NUM_W)
+		ny += 11.0
+		for line in group[1]:
+			root.draw_string(pix, Vector2(nx, ny + 10.0), str(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+			root.draw_string(pix, Vector2(nx, ny + 10.0), str(line[1]), HORIZONTAL_ALIGNMENT_RIGHT, NUM_W, Art.TEXT_SIZE, INK)
+			ny += 12.0
+		ny += 3.0
 
-	if v.side == 1:
-		if v.eq == 0:
-			_draw_wide_cursor(i, wr)
-		else:
-			_draw_cursor(i, eq_rect(i, v.eq).position)
-	else:
-		_draw_cursor(i, slot_rect(i, v.slot).position)
+	_draw_brackets(i, eq_rect(i, v.eq))
+	_draw_char_foot(i)
 
 
-## The cursor's brackets round the weapon's long well: the slot cursor's left half at its left end, the right half
-## at its right end.
-func _draw_wide_cursor(i: int, r: Rect2) -> void:
-	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK
-	var got := ItemArt.find("slot_cursor")
-	if got.is_empty():
-		root.draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2.ONE), col, false, 1.0)
+## A small heading with a thin rule after it, out to `end` (the Character page's WORN, BODY, WEAPON, JOURNEY).
+func _group_head(title: String, at: Vector2, end: float) -> void:
+	var silk := Art.font("Silkscreen-Regular")
+	root.draw_string(silk, Vector2(at.x, at.y + 9.0), title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+	var w := ceilf(silk.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	root.draw_rect(Rect2(at.x + w + 4.0, at.y + 6.0, end - (at.x + w + 4.0) + 1.0, 1.0), LINE)
+
+
+## What of its forge frame player i's weapon fills: a sword's, hammer's or staff's own pixels (SwordArt.drawn_rect), a
+## bow's whole frame.
+func weapon_rect(i: int) -> Rect2:
+	var b = game.builds[i] if game != null and i < game.builds.size() else null
+	if b == null:
+		return Rect2()
+	if b.weapon() == "bow":
+		return Rect2(Vector2.ZERO, BowArt.forge_size(b.blade, b.grip))
+	return SwordArt.drawn_rect(b.blade, b.grip, b.pommel, "forge")
+
+
+## How big player i's weapon is as the forge draws it.
+func weapon_size(i: int) -> Vector2:
+	return weapon_rect(i).size
+
+
+## How big it is drawn in the well: its own size when that fits, else smaller by a whole number of screen pixels for
+## each of its own, as the forge does (so the pixels stay square). On a window so small that one of its pixels is one
+## of the screen's there is no such size, and it is drawn as big as fits.
+func weapon_zoom(i: int) -> float:
+	var size := weapon_size(i)
+	if size == Vector2.ZERO:
+		return 1.0
+	var fit := minf((WELL.y - 8.0) / size.y, (WELL.x - 4.0) / size.x)
+	if fit >= 1.0:
+		return 1.0
+	var screen := maxf(roundf(float(get_window().size.y) / SCREEN.y), 1.0) if is_inside_tree() else 1.0
+	var whole := floorf(fit * screen)
+	return whole / screen if whole >= 1.0 else fit
+
+
+## The whole weapon, with nothing fitted on it (the spirit holds the runes), in the middle of the well.
+func _draw_weapon(i: int, well: Rect2, tint: Color) -> void:
+	var b = game.builds[i] if game != null and i < game.builds.size() else null
+	if b == null:
 		return
-	var box: Array = (got[1] as Dictionary)["box"]
-	var half := floorf(float(box[2]) * 0.5)
-	var h := float(box[3])
-	root.draw_texture_rect_region(got[0], Rect2(r.position, Vector2(half, h)), Rect2(float(box[0]), float(box[1]), half, h), col)
-	root.draw_texture_rect_region(got[0], Rect2(Vector2(r.end.x - half, r.position.y), Vector2(half, h)), Rect2(float(box[0]) + float(box[2]) - half, float(box[1]), half, h), col)
+	var fills := weapon_rect(i)
+	var zoom := weapon_zoom(i)
+	var at := (well.position + (well.size - fills.size * zoom) * 0.5 - fills.position * zoom).floor()
+	root.draw_set_transform(at, 0.0, Vector2(zoom, zoom))
+	if b.weapon() == "bow":
+		BowArt.draw_forge(root, b.blade, b.grip, b.pommel, b.arrows, [], {}, Vector2.ZERO, tint)
+	else:
+		SwordArt.draw(root, b.blade, b.grip, [], "forge", {}, Vector2.ZERO, tint, b.pommel, false, b.arrows if b.weapon() == "staff" else "")
+	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Under the grids: what the cursor is on, a note, and what the buttons do.
+## The cursor round a box of any size (a bar slot, a worn piece's plate, the weapon's well): four bright corners on
+## its edge, pale for one player, in their own colour with two.
+func _draw_brackets(i: int, r: Rect2) -> void:
+	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK
+	for side in [[r.position.x - 1.0, 1.0], [r.end.x, -1.0]]:
+		for edge in [[r.position.y - 1.0, 1.0], [r.end.y, -1.0]]:
+			var cx: float = side[0]
+			var cy: float = edge[0]
+			root.draw_rect(Rect2(minf(cx, cx + 5.0 * float(side[1])), cy, 6.0, 1.0), col)
+			root.draw_rect(Rect2(cx, minf(cy, cy + 5.0 * float(edge[1])), 1.0, 6.0), col)
+
+
+## Under the grids: what the cursor is on (its name, how many, and in fainter words where it stands: on the bar, in
+## use, what it guards), what it is for, a note on what was just done, and what the buttons do.
 func _draw_foot(i: int) -> void:
 	var v: View = views[i]
 	var silk := Art.font("Silkscreen-Regular")
@@ -1150,73 +1560,128 @@ func _draw_foot(i: int) -> void:
 	var w := r.size.x - PAD * 2.0
 	root.draw_rect(Rect2(x, fy - 1.0, w, 1.0), Color(FAINT, 0.6))
 	var u := under_cursor(i)
-	var said_of := ""
-	if u.has("weapon") or u.has("armour"):
-		# The equipment page's weapon, or one of its armour places.
-		var id := str(u["id"])
-		var name := _weapon_name(i) if u.has("weapon") else (Armour.name_of(id) if id != "" else str(Armour.SLOT_NAMES[str(u["armour"])]))
-		var state := ("IN HAND" if bool(u["worn"]) else "TAKEN OFF") if u.has("weapon") else ("+%d DEFENCE" % Armour.defence_of(id) if id != "" else "EMPTY")
-		_words(silk, Vector2(x, fy + 12.0), name.to_upper(), 8, AMBER)
-		_words(silk, Vector2(x, fy + 12.0), state, 8, PALE if bool(u["worn"]) and (u.has("weapon") or id != "") else DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
-		if u.has("weapon"):
-			said_of = "Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work." if bool(u["worn"]) else "Taken off, it waits here: empty hands cannot fight, but the tools still work."
-		else:
-			said_of = Armour.text_of(id) if id != "" else "Armour from your inventory is worn here, and guards you."
-		var said0 := lines_of(pix, said_of, Art.TEXT_SIZE, w)
-		for n in mini(said0.size(), 2):
-			_words(pix, Vector2(x, fy + 25.0 + 11.0 * float(n)), str(said0[n]), Art.TEXT_SIZE, INK)
-	elif not u.is_empty():
-		var id := str(u["id"])
-		var name := name_of(id)
-		if int(u["n"]) > 1:
-			name = "%s  x %d" % [name, int(u["n"])]
-		_words(silk, Vector2(x, fy + 12.0), name.to_upper(), 8, AMBER)
-		if u.has("chest"):
-			_words(silk, Vector2(x, fy + 12.0), "IN THE CHEST", 8, DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
-		elif Accessories.has(id):
-			_words(silk, Vector2(x, fy + 12.0), "IN USE" if bool(u["worn"]) else "NOT IN USE", 8, PALE if bool(u["worn"]) else DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
-		elif Armour.has(id):
-			_words(silk, Vector2(x, fy + 12.0), "+%d DEFENCE" % Armour.defence_of(id), 8, DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
-		elif _for_hotbar(id):
-			var on: int = tools.hotbar_slot(i, id)
-			_words(silk, Vector2(x, fy + 12.0), "HOTBAR SLOT %d" % (on + 1) if on >= 0 else "NOT ON THE HOTBAR", 8, PALE if on >= 0 else DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
-		var said := lines_of(pix, text_of(id), Art.TEXT_SIZE, w)
-		for n in mini(said.size(), 2):
-			_words(pix, Vector2(x, fy + 25.0 + 11.0 * float(n)), str(said[n]), Art.TEXT_SIZE, INK)
-	elif v.chest >= 0:
-		_words(pix, Vector2(x, fy + 25.0), "Take what you want. What you leave stays in the chest." if loot.has_left(v.chest, i) else "The chest is empty.", Art.TEXT_SIZE, DIM)
-	else:
-		_words(pix, Vector2(x, fy + 25.0), "Armour guards you only while it is worn." if v.page == 1 else "An accessory works only while it is in the satchel.", Art.TEXT_SIZE, DIM)
+	var told := foot_of(i)
+	if str(told["name"]) != "":
+		root.draw_string(silk, Vector2(x, fy + 14.0), str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+		var nw := silk.get_string_size(str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		root.draw_string(silk, Vector2(x + nw + 10.0, fy + 14.0), str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+	var said := lines_of(pix, str(told["text"]), Art.TEXT_SIZE, w)
+	for n in mini(said.size(), 2):
+		root.draw_string(pix, Vector2(x, fy + 29.0 + 11.0 * float(n)), str(said[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK if str(told["name"]) != "" else DIM)
 	if t < v.note_until and v.note != "":
-		root.draw_rect(Rect2(x - 2.0, fy + 2.0, w + 4.0, 13.0), PLATE)
-		_words(pix, Vector2(x, fy + 12.0), v.note, Art.TEXT_SIZE, AMBER)
+		root.draw_rect(Rect2(x - 2.0, fy + 4.0, w + 4.0, 13.0), PLATE)
+		root.draw_string(pix, Vector2(x, fy + 14.0), v.note, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, AMBER)
+	var lines := hints_of(i)
+	root.draw_string(pix, Vector2(x, r.end.y - 17.0), str(lines[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+	root.draw_string(pix, Vector2(x, r.end.y - 6.0), str(lines[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
 
-	# What the buttons do, for the device this player is on.
+
+## What the foot says of what player i's cursor is on: {name ("" for nothing), state, text}.
+func foot_of(i: int) -> Dictionary:
+	var v: View = views[i]
+	var u := under_cursor(i)
+	if v.chest < 0 and v.page == 1:
+		if u.has("weapon"):
+			return {"name": _weapon_name(i), "state": "in hand" if bool(u["worn"]) else "taken off",
+				"text": "Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work."}
+		var worn := str(u["id"])
+		if worn == "":
+			return {"name": str(Armour.SLOT_NAMES[str(u["armour"])]), "state": "nothing worn",
+				"text": "Armour from your bag is worn here, and guards you."}
+		return {"name": Armour.name_of(worn), "state": "defence %d" % Armour.defence_of(worn), "text": Armour.text_of(worn)}
+	if u.has("bar"):
+		var k := int(u["bar"])
+		if u.has("tool"):
+			return {"name": tools.tool_name(i, str(u["id"])), "state": "on the bar, slot %d" % (k + 1),
+				"text": "A tool. The tools keep the first three slots of the bar."}
+		if str(u["id"]) == "":
+			if k < tools.TOOLS.size():
+				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep the first three."}
+			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "Pick up a thing you can use in your bag and put it down here."}
+	if u.is_empty():
+		if v.chest >= 0:
+			return {"name": "", "state": "", "text": "Take what you want. What you leave stays in the chest." if loot.has_left(v.chest, i) else "The chest is empty."}
+		return {"name": "", "state": "", "text": "An accessory works only while it is in the satchel."}
+	var id := str(u["id"])
+	var name := name_of(id)
+	if int(u["n"]) > 1:
+		name = "%s  x %d" % [name, int(u["n"])]
+	var state := ""
+	var text := text_of(id)
+	if u.has("chest"):
+		state = "in the chest"
+	elif Accessories.has(id):
+		state = "in use" if bool(u["worn"]) else "not in use"
+	elif Armour.has(id):
+		state = "defence %d" % Armour.defence_of(id)
+	elif _for_hotbar(id):
+		var on: int = int(u["bar"]) if u.has("bar") else tools.hotbar_slot(i, id)
+		state = "on the bar, slot %d" % (on + 1) if on >= 0 else "not on the bar"
+		if on >= 0:
+			text = str(BAR_TEXT.get(id, text))      # (it is on the bar already: only how it is used)
+	return {"name": name, "state": state, "text": text}
+
+
+## What the buttons do now, for the device player i is on: the foot's two lines (the Character page shows only the
+## second).
+func hints_of(i: int) -> Array:
+	var v: View = views[i]
+	var u := under_cursor(i)
 	var pad: bool = players[i].input.on_pad()
-	var hold := not v.held.is_empty()
-	var line1 := ("A: %s     X: turn" if pad else "E: %s     R: turn") % ("put down" if hold else "pick up")
-	var other := "satchel" if v.page == 1 else "equipment"
-	var turn_to := ("LB, RB: %s" if pad else "C: %s") % other
-	var line2 := ("B: let go" if hold else "Y: wear or take off     %s     B: close" % turn_to) if pad else ("Esc: let go" if hold else "Q: wear or take off     %s     Tab: close" % turn_to)
+	var shut := "B: close" if pad else "Tab: close"
 	if v.chest >= 0:
-		line1 = "A: take     Y: take everything" if pad else "E: take     Q: take everything"
-		line2 = "B: close" if pad else "Tab: close"
-	elif u.has("weapon") or u.has("armour"):
+		return ["A: take     Y: take everything" if pad else "E: take     Q: take everything", shut]
+	if v.page == 1:
+		var back_to := "LB, RB: inventory" if pad else "C: inventory"
 		var does := ""
 		if u.has("weapon"):
 			does = "take off" if bool(u["worn"]) else "put back in hand"
 		elif str(u["id"]) != "":
 			does = "take off"
-		line1 = (("A: %s" if pad else "E: %s") % does) if does != "" else ""
-		line2 = "%s     %s" % [turn_to, "B: close" if pad else "Tab: close"]
-	elif not hold and not u.is_empty() and Armour.has(str(u["id"])):
-		line1 = "A: wear it" if pad else "E: wear it"
-		line2 = "%s     %s" % [turn_to, "B: close" if pad else "Tab: close"]
-	elif not hold and not u.is_empty() and _for_hotbar(str(u["id"])) and not bool(u["worn"]):
-		line1 = "A: on or off the hotbar" if pad else "E: on or off the hotbar     1 to 8: into that slot"
-		line2 = "B: close" if pad else "Tab: close"
-	_words(pix, Vector2(x, r.end.y - 21.0), line1, Art.TEXT_SIZE, DIM)
-	_words(pix, Vector2(x, r.end.y - 10.0), line2, Art.TEXT_SIZE, DIM)
+		var first := (("Y: %s     " if pad else "Q: %s     ") % does) if does != "" else ""
+		return ["", "%s%s     %s" % [first, back_to, shut]]
+	var other := "LB, RB: character" if pad else "C: character"
+	if not v.held.is_empty():
+		var put := "A: put down" if pad else "E: put down"
+		if not _holds_use(v):
+			put += "     X: turn" if pad else "     R: turn"
+		return [put, "B: let go" if pad else "Esc: let go"]
+	if u.has("bar"):
+		var thing: bool = str(u["id"]) != "" and not u.has("tool")
+		return [("A: pick up     Y: take off the bar" if pad else "E: pick up     Q: take off the bar") if thing else "", "%s     %s" % [other, shut]]
+	if not u.is_empty() and Armour.has(str(u["id"])):
+		return ["A: wear it" if pad else "E: wear it", "%s     %s" % [other, shut]]
+	if not u.is_empty() and _for_hotbar(str(u["id"])) and not bool(u["worn"]):
+		if bar_reach(i):
+			if pad:
+				return ["A: pick up     Y: on or off the bar", "%s     %s" % [other, shut]]
+			return ["E: pick up     Q: on or off the bar", "1 to 8: into that slot     %s     %s" % [other, shut]]
+		return ["A: on or off the bar" if pad else "E: on or off the bar     1 to 8: into that slot", "%s     %s" % [other, shut]]
+	return ["A: pick up     X: turn" if pad else "E: pick up     R: turn",
+		("Y: wear or take off     %s     %s" if pad else "Q: wear or take off     %s     %s") % [other, shut]]
+
+
+## The Character page's foot: the weapon or the worn piece the cursor is on, what it is, and the buttons on one line.
+func _draw_char_foot(i: int) -> void:
+	var v: View = views[i]
+	var silk := Art.font("Silkscreen-Regular")
+	var pix := Art.font(Art.TEXT)
+	var r := plate(i)
+	var x := r.position.x + PAD
+	var fy := r.position.y + CHAR_TALL - 60.0
+	var w := r.size.x - PAD * 2.0
+	root.draw_rect(Rect2(x, fy, w + 1.0, 1.0), LINE)
+	var told := foot_of(i)
+	root.draw_string(silk, Vector2(x, fy + 15.0), str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+	var nw := silk.get_string_size(str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	root.draw_string(silk, Vector2(x + nw + 10.0, fy + 15.0), str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+	var said := lines_of(pix, str(told["text"]), Art.TEXT_SIZE, w)
+	for n in mini(said.size(), 2):
+		root.draw_string(pix, Vector2(x, fy + 25.0 + 11.0 * float(n)), str(said[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK)
+	if t < v.note_until and v.note != "":
+		root.draw_rect(Rect2(x - 2.0, fy + 5.0, w + 4.0, 13.0), PLATE)
+		root.draw_string(pix, Vector2(x, fy + 15.0), v.note, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, AMBER)
+	root.draw_string(pix, Vector2(x, fy + 52.0), str(hints_of(i)[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
 
 
 ## The first slot that holds this thing (what is lifted out of the inventory is shown faint there).

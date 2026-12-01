@@ -1137,8 +1137,17 @@ func _draw_help(stats: Dictionary) -> void:
 					# mock-up left five clear pixels between a mark and its name.)
 					root.draw_texture(mark, Vector2(roundf(x) - 1.0, y - 7.0))
 				x += MARK_W
-			_body(str(piece["text"]), Vector2(roundf(x), y), INK)
-			x += _text_width(str(piece["text"]))
+			# (Version 92: a rune's name in its rune's colour, a thread's word in the threads' bronze, as on the
+			# inventory's Character page. Darren, 1 December: "colour the text "whirlwind" etc in the same colour
+			# as the runes same with twice etc".)
+			var name := str(piece.get("name", ""))
+			var text := str(piece["text"])
+			if name != "" and text.begins_with(name):
+				_body(name, Vector2(roundf(x), y), SwingBuild.RUNE_INK[str(piece["kind"])])
+				_body(text.substr(name.length()), Vector2(roundf(x) + _text_width(name), y), SwingBuild.THREAD_INK)
+			else:
+				_body(text, Vector2(roundf(x), y), SwingBuild.THREAD_INK)
+			x += _text_width(text)
 		y += 12.0
 	# The help keeps to the foot of the plate, so it does not move as runes are fitted.
 	var help := help_lines(HELP_LINES - maxi(rows.size(), 1))
@@ -1165,26 +1174,12 @@ func _text_width(text: String) -> float:
 const SUMMARY_NONE := "No runes fitted yet."
 const SUMMARY_GAP := "   "        # between two runes on one row
 const MARK_W := 9.0               # a rune's mark (6 px) and the gap after it
-## What each thread is called after a rune's name ("Whirlwind twice"); the Gilded
-## Grip's ruby seat, which is no thread, says what it does.
-const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge", "ruby": "once more"}
+const SUMMARY_WORDS := SwingBuild.SUMMARY_WORDS
 
 
-## What the weapon does, a piece for every working rune in ring order:
-## [{mark ("active" or "passive"), words ([its name, then a word for each thread on it])}].
-## Two of a thread are said once ("twice x2"), as in "what it does".
+## What the weapon does, a piece for every working rune in ring order (SwingBuild.summary()).
 func summary(stats: Dictionary, with_threads := true) -> Array:
-	var out: Array = []
-	for e in stats["effects"]:
-		var words: Array = [str(SwingBuild.FITTINGS[e["id"]]["name"])]
-		if with_threads:
-			for th in SwingBuild.thread_lines(e):
-				var word := str(SUMMARY_WORDS.get(str(th["band"]), str(th["name"]).to_lower()))
-				if str(th["name"]).contains(" x"):
-					word += " x" + str(th["name"]).get_slice(" x", 1)
-				words.append(word)
-		out.append({"mark": "active" if e["trigger"] == "active" else "passive", "words": words})
-	return out
+	return SwingBuild.summary(stats, with_threads)
 
 
 ## The summary set out on the plate: rows of pieces, each {mark, text}. A rune
@@ -1208,7 +1203,8 @@ func _wrap_summary(entries: Array, room: float) -> Array:
 		var said: Array = []
 		for k in words.size():
 			said.append(str(words[k]) + ("," if k > 0 and k < words.size() - 1 else ""))
-		var whole := {"mark": str(e["mark"]), "text": " ".join(said)}
+		# ("kind" and "name": whose rune the words are and how it is called, for their colours. Version 92.)
+		var whole := {"mark": str(e["mark"]), "text": " ".join(said), "kind": str(e["mark"]), "name": str(words[0])}
 		if not rows.is_empty() and summary_width(rows[-1]) + gap + summary_width([whole]) <= room:
 			(rows[-1] as Array).append(whole)
 			continue
@@ -1216,12 +1212,13 @@ func _wrap_summary(entries: Array, room: float) -> Array:
 			rows.append([whole])
 			continue
 		# Longer than a row: break it between its words.
-		var piece := {"mark": str(e["mark"]), "text": ""}
+		var piece := {"mark": str(e["mark"]), "text": "", "kind": str(e["mark"]), "name": str(words[0])}
 		for word in said:
-			var longer := {"mark": piece["mark"], "text": word if piece["text"] == "" else "%s %s" % [piece["text"], word]}
+			var longer := piece.duplicate()
+			longer["text"] = word if piece["text"] == "" else "%s %s" % [piece["text"], word]
 			if piece["text"] != "" and summary_width([longer]) > room:
 				rows.append([piece])
-				piece = {"mark": "", "text": word}
+				piece = {"mark": "", "text": word, "kind": str(e["mark"]), "name": ""}
 			else:
 				piece = longer
 		rows.append([piece])

@@ -852,6 +852,34 @@ const ACTIVE_BUTTONS := 3
 const ABILITY_KEYS := {"kbm": ["right mouse", "Q", "R"], "pad": ["RB", "LB", "B"]}
 const ABILITY_PROMPTS := {"kbm": ["mouse_right", "q", "r"], "pad": ["pad_rb", "pad_lb", "pad_b"]}
 
+
+## The colours of a rune's name and of a thread's word wherever a weapon's fittings are written out (version 92:
+## the forge's summary and the inventory's Character page). Darren, 1 December 2026: "colour the text "whirlwind"
+## etc in the same colour as the runes same with twice etc". The rune icons' own face colours (active purple, passive
+## teal) and the thread rings' mid bronze.
+const RUNE_INK := {"active": Color("#a886c8"), "passive": Color("#6ab0a4")}
+const THREAD_INK := Color("#cf8a48")
+## What each thread is called after a rune's name ("Whirlwind twice"); the Gilded
+## Grip's ruby seat, which is no thread, says what it does.
+const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge", "ruby": "once more"}
+
+
+## What the weapon does, a piece for every working rune in ring order:
+## [{mark ("active" or "passive"), words ([its name, then a word for each thread on it])}].
+## Two of a thread are said once ("twice x2"), as in "what it does".
+static func summary(stats: Dictionary, with_threads := true) -> Array:
+	var out: Array = []
+	for e in stats.get("effects", []):
+		var words: Array = [str(FITTINGS[e["id"]]["name"])]
+		if with_threads:
+			for th in thread_lines(e):
+				var word := str(SUMMARY_WORDS.get(str(th["band"]), str(th["name"]).to_lower()))
+				if str(th["name"]).contains(" x"):
+					word += " x" + str(th["name"]).get_slice(" x", 1)
+				words.append(word)
+		out.append({"mark": "active" if e["trigger"] == "active" else "passive", "words": words})
+	return out
+
 ## The test swords from the 3 November notes, bottom to top. (Leap stands where
 ## Hook did until 11 November, when Hook left the sword for the hammer.)
 const TEST_SWORDS := {

@@ -68,6 +68,7 @@ const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -189,7 +190,7 @@ func _ready() -> void:
 	over.z_index = 40
 	add_child(over)
 	layer = CanvasLayer.new()
-	layer.layer = 5
+	layer.layer = 6                # (over the HUD's own layer: in the new look the coins are on its health plate)
 	add_child(layer)
 	panel = Control.new()
 	panel.size = SIZE
@@ -919,12 +920,23 @@ func purse_rect(i: int) -> Rect2:
 	var purse: Purse = purses[i]
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var w := 15.0 + _head_width(str(purse.coins)) + 2.0
+	if Hud.fresh(players.size()):
+		# The new look (version 92): the coins are on the health plate, under LEVEL, in the row of the dodge pips.
+		var more: float = float(game.levels.bar_extra(i)) if game != null and "levels" in game and game.levels != null else 0.0
+		return Rect2(MARGIN + Hud.NUMBER_X - 2.0, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
 	if not purse.kept.is_empty():
 		w += 5.0 + 17.0 * float(purse.kept.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
 	if i % 2 == 1:
 		x = SIZE.x - MARGIN - lead - HP_BAR - 10.0 - w
 	return Rect2(x, 7.0, w, 16.0)
+
+
+## The new look: the small plate right of the health plate where the Warhorn's pieces that are held stand (no
+## size while none is held).
+func kept_rect(i: int) -> Rect2:
+	var n: int = (purses[i] as Purse).kept.size()
+	return Rect2(MARGIN - 5.0 + Hud.PLATE_W + 3.0, 3.0, (17.0 * float(n) + 6.0) if n > 0 else 0.0, 22.0)
 
 
 ## On the screen, beside each health bar: the coins, and the Warhorn's pieces that are held. (The Memory carried is
@@ -935,8 +947,24 @@ func _draw_hud() -> void:
 			continue
 		var purse: Purse = purses[i]
 		var r := purse_rect(i)
-		panel.draw_rect(Rect2(r.position - Vector2(4, 3), r.size + Vector2(8, 6)), Art.shade(SHADE))
 		var lit_c := clampf(1.0 - (clock - float(purse.gained.get("coins", -9.0))) / 0.7, 0.0, 1.0)
+		if Hud.fresh(players.size()):
+			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
+			# their own, right of it.
+			ItemArt.draw(panel, "hud_coin", r.position)
+			_head(str(purse.coins), r.position + Vector2(14, 11), INK.lerp(AMBER, lit_c))
+			var kept_at := kept_rect(i)
+			if kept_at.size.x > 0.0:
+				if not Art.draw_nine(panel, "swing/ui/well.png", kept_at, 3):
+					panel.draw_rect(kept_at, Color("#0f0b18"))
+				var kx := kept_at.position.x + 3.0
+				for name in KEPT:
+					if purse.kept.has(name):
+						var fresh_in := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
+						ItemArt.draw(panel, "item_" + str(name), Vector2(kx + 1.0, kept_at.position.y + 3.0 - roundf(2.0 * fresh_in)))
+						kx += 17.0
+			continue
+		panel.draw_rect(Rect2(r.position - Vector2(4, 3), r.size + Vector2(8, 6)), Art.shade(SHADE))
 		ItemArt.draw(panel, "hud_coin", r.position + Vector2(0, 2))
 		_head(str(purse.coins), r.position + Vector2(15, 12), INK.lerp(AMBER, lit_c))
 		var x := r.end.x - 17.0 * float(purse.kept.size())

@@ -42,6 +42,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -982,6 +983,8 @@ func sign_height() -> float:
 
 ## Where the quests are listed, as a box (empty when there are none). `names`: the box of their names alone.
 func track_rect(names := false) -> Rect2:
+	if Hud.fresh(players.size()):
+		return aim_rect()
 	var pix := Art.font(Art.TEXT)
 	var h := 0.0
 	for q in quests():
@@ -1007,6 +1010,10 @@ func _tick_quests(delta: float) -> void:
 	var c = crown()
 	if c != null and c.fighting():
 		want = "none"
+	elif Hud.fresh(players.size()):
+		# (The new look's one line has no shorter form: it goes while a foe in a fight is under it.)
+		if aim() != "" and _covers(aim_rect(), foe_boxes()):
+			want = "none"
 	elif not quests().is_empty():
 		var boxes := foe_boxes()
 		if not boxes.is_empty():
@@ -1052,6 +1059,13 @@ static func _covers(panel_box: Rect2, boxes: Array) -> bool:
 ## The corners of the screen that are spoken for: each player's bars above and belt below, and the quests.
 func hud_corners() -> Array:
 	var out: Array = [Rect2(0.0, 0.0, 216.0, 74.0), Rect2(0.0, 262.0, 276.0, 98.0)]
+	if Hud.fresh(players.size()):
+		# The new look (version 92): the health plate top left, and the two bars at the bottom centre.
+		var n: int = Hud.actives(players[0])
+		var bars: Rect2 = Hud.equip_plate(n)
+		if n > 0:
+			bars = bars.merge(Hud.ability_plate(n))
+		out = [Rect2(0.0, 0.0, 182.0, 58.0), Rect2(bars.position.x - 8.0, bars.position.y - 30.0, bars.size.x + 16.0, SIZE.y - bars.position.y + 30.0)]
 	if players.size() > 1:
 		out.append(Rect2(SIZE.x - 216.0, 0.0, 216.0, 74.0))
 		out.append(Rect2(SIZE.x - 276.0, 262.0, 276.0, 98.0))
@@ -1142,9 +1156,82 @@ func _redraw() -> void:
 		panel.queue_redraw()
 
 
+## THE GOAL TRACKER (version 92, the new look: one player). Darren's mock-up shows ONE aim on a solid plate under the
+## small map, and his Bible lines of 1 December are the words: "Follow the smoke on the horizon.", "Find a way into
+## the Scrapyard.", "Defeat Rattlecrown." (plain wording; the horn's own tasks and Pip's waystone tip are never on the
+## tracker). The steps between those that the game has and the Bible's list does not are Claude's words, as short.
+## "": nothing to show (Rattlecrown beaten: what the Bible's later lines send you to is not built).
+func aim() -> String:
+	if pip < 3:
+		if pip == 0 and found.has("roost") or pip == 1 and not freed_said:
+			return "Clear the roost and break Pip's cage."
+		if pip >= 1:
+			return "Meet Pip at the cave mouth."
+		return "Follow the smoke on the horizon." if has_roost() else "Find the stone-throwers' roost."
+	var c = crown()
+	if c == null:
+		return "Find a way into the Scrapyard."
+	var q: Dictionary = c.quest(pieces())
+	if q.is_empty():
+		return ""
+	if str(q["id"]) == "hoard":
+		return "Open the King's hoard."
+	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
+		return "Defeat Rattlecrown."
+	return "Find a way into the Scrapyard."
+
+
+const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line
+
+## The aim's words as the plate shows them, a line each.
+func aim_lines() -> Array:
+	var words := aim()
+	return Shop.lines_of(Art.font(Art.TEXT), words, Art.TEXT_SIZE, AIM_ROOM) if words != "" else []
+
+
+## The aim's plate: under the small map (and its day strip), its right edge on the map's frame. No size: no aim.
+func aim_rect() -> Rect2:
+	var top := 10.0
+	var right := SIZE.x - MARGIN + 3.0
+	if chart != null and is_instance_valid(chart):
+		var r: Rect2 = chart.rect()
+		top = r.end.y + 3.0 + 4.0
+		if chart.day_shown():
+			top = (chart.day_rect() as Rect2).end.y + 1.0 + 4.0
+		right = r.end.x + 3.0
+	var lines := aim_lines()
+	if lines.is_empty():
+		return Rect2(right, top, 0.0, 0.0)
+	var pix := Art.font(Art.TEXT)
+	var w := 0.0
+	for l in lines:
+		w = maxf(w, pix.get_string_size(str(l), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x)
+	w = floorf(w) + 22.0
+	return Rect2(right - w, top, w, 8.0 + 12.0 * float(lines.size()))
+
+
+func _draw_aim() -> void:
+	if _quests_mode == "none":
+		return
+	var lines := aim_lines()
+	if lines.is_empty():
+		return
+	var r := aim_rect()
+	if not Art.draw_nine(panel, "swing/ui/well.png", r, 3):
+		panel.draw_rect(r, Color("#0f0b18"))
+	var mark := Art.texture("hud/objective_mark.png")
+	if mark != null:
+		panel.draw_texture(mark, r.position + Vector2(5, 6))
+	var pix := Art.font(Art.TEXT)
+	for n in lines.size():
+		panel.draw_string(pix, r.position + Vector2(16, 12.0 + 12.0 * float(n)), str(lines[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK)
+
+
 ## Where the quests are listed: the top right corner, or under the second player's bars; under the small map
 ## when there is one (version 56).
 func track_at() -> Vector2:
+	if Hud.fresh(players.size()):
+		return aim_rect().position
 	if chart != null and is_instance_valid(chart):
 		var r: Rect2 = chart.rect()
 		if chart.day_shown():
@@ -1173,6 +1260,9 @@ func _draw_hud() -> void:
 			panel.draw_texture(its, (spot[0] as Vector2) + Vector2(-floorf(its.get_width() * 0.5), 2.0 + roundf(sin(clock * 3.0))))
 	var silk := Art.font("Silkscreen-Regular")
 	var pix := Art.font(Art.TEXT)
+	if Hud.fresh(players.size()):
+		_draw_aim()
+		return
 	var at := track_at()
 	if _quests_mode == "none":
 		return
