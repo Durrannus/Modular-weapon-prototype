@@ -1136,6 +1136,17 @@ func _check_ring_look(forge, main) -> void:
 				_fail("%s: %d rows of summary and %d lines of help on a plate of %d" % [line, rows.size(), help.size(), forge.HELP_LINES])
 	if tried < 1300 or most != forge.SUMMARY_MOST:
 		_fail("the fullest rings were not tried (%d, the longest %d rows)" % [tried, most])
+	# A row of "what it does" is the rune's name and no button, with mouse and
+	# keys and on a controller (version 91: it said "Leap: Q" on the rows that
+	# show only a name).
+	for kind in ["kbm", "pad"]:
+		forge.keys = SwingBuild.ABILITY_KEYS[kind]
+		for line in [mock, ["whirlwind", "leap", "ghostwield", "shards", "weak_point", "shockwave"]]:
+			forge.build.line = (line as Array).duplicate()
+			for e in forge.build.compute()["effects"]:
+				if forge.does_title(e) != str(SwingBuild.FITTINGS[e["id"]]["name"]):
+					_fail("a row of what it does should be the rune's name alone: \"%s\"" % forge.does_title(e))
+	forge.keys = SwingBuild.ABILITY_KEYS["kbm"]
 	# The help under it: in the controller's words on a controller, and what is
 	# said nowhere else is kept when there is one line for it.
 	forge.build.line = mock.duplicate()

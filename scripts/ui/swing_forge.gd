@@ -2149,13 +2149,12 @@ func _does_seat(stats: Dictionary) -> int:
 	return int(effects[ei]["slot"]) if ei < effects.size() else -1
 
 
-## A rune's name for its row. With its sentence left out, an active rune's row
-## says which button fires it, as its seat on the ring shows.
-func _does_title(e: Dictionary, with_key: bool) -> String:
-	var name := str(SwingBuild.FITTINGS[e["id"]]["name"])
-	if with_key and e["trigger"] == "active" and int(e.get("button", -1)) >= 0 and int(e["button"]) < keys.size():
-		return "%s: %s" % [name, keys[int(e["button"])]]
-	return name
+## A rune's name for its row. (Until version 90 an active rune's row said its
+## button when its sentence was left out, "Leap: Q". Its seat on the ring shows
+## the button now, so no words say it: Darren, 1 December, "It shows the button
+## now so no need to say hold right click etc".)
+func does_title(e: Dictionary) -> String:
+	return str(SwingBuild.FITTINGS[e["id"]]["name"])
 
 
 ## A rune's words for "what it does": what the bare rune does, then one line for
@@ -2202,7 +2201,7 @@ func _plan_does(effects: Array, idle: Array, plan: Dictionary, focus: int, seat:
 		var h := line + lines.size() * line
 		if plan["icon"]:
 			h = maxf(h, 28.0)
-		rows.append({"title": _does_title(e, lines.is_empty()), "lines": lines, "h": h})
+		rows.append({"title": does_title(e), "lines": lines, "h": h})
 		height += h + float(plan["gap"])
 	# What does nothing, and why. On a crowded ring only the one pointed at says
 	# why; the others are named in one line.
