@@ -59,7 +59,7 @@ const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
 const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil"}
-const WHAT := {"smelter": "Ore into bars", "workbench": "Wood, hide, heather and gut", "anvil": "Bars into armour and tools"}
+const WHAT := {"smelter": "Ore into bars", "workbench": "Wood, hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}

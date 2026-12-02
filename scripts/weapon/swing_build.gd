@@ -68,7 +68,7 @@ const BLADES := {
 	# (no slots: its one slot is on the grip). Tin is the first real metal.
 	"wooden_blade": {"name": "Wooden Blade", "shape": "broadsword", "metal": "wood", "slots": 0, "element": "",
 		"desc": "Slash, slash, overhead: a training sword."},
-	"tin_blade": {"name": "Tin Blade", "shape": "broadsword", "metal": "tin", "slots": 1, "element": "",
+	"tin_blade": {"name": "Tin Broadsword", "shape": "broadsword", "metal": "tin", "slots": 1, "element": "",
 		"desc": "Slash, slash, overhead: soft, but real metal."},
 	"iron_dagger": {"name": "Iron Dagger", "shape": "dagger", "metal": "iron", "slots": 2, "element": ""},
 	"iron_sabre": {"name": "Iron Sabre", "shape": "sabre", "metal": "iron", "slots": 2, "element": ""},

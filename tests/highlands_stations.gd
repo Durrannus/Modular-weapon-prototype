@@ -510,7 +510,10 @@ func _anvil_pages() -> void:
 	var last: Rect2 = sc.tab_rects[-1][0]
 	_check(sc.tab_rects.size() == 7 and last.end.x <= StationScreen.BOX.end.x - 8.0, "its seven tabs fit across the plate (the last ends at %d)" % int(last.end.x))
 	var first_row_y: float = StationScreen.BOX.position.y + sc.rows_at()
-	_check(last.end.y <= first_row_y, "and sit above the list")
+	_check(last.end.y <= first_row_y - 6.0, "and sit above the list, with room for its scroll arrow")
+	sc.flip(1)
+	_check(sc.well_w("copper_greatsword") > 60.0 and sc.well_w("tin_helm") == 34.0, "a long blade's icon gets a wider well (%d)" % int(sc.well_w("copper_greatsword")))
+	sc.flip(-1)
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_D
 	key.pressed = true

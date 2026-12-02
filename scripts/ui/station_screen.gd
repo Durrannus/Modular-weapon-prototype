@@ -36,7 +36,7 @@ const BOX := Rect2(100, 18, 440, 304)
 const LIST_W := 200.0         # the list's width; what is under the cursor is on the right of it
 const ROWS_AT := 46.0         # the rows' top, down from the plate's
 const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
-const TABS_AT := 34.0         # the tabs' top, down from the plate's
+const TABS_AT := 32.0         # the tabs' top, down from the plate's
 const LEAVE := "Leave"
 const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil"}
 
@@ -330,6 +330,25 @@ func sort_of(key: String) -> String:
 	return "Material"
 
 
+var _used := {}   # a part's icon: the part of it its picture fills (worked out once)
+
+
+func _used_of(id: String, tex: Texture2D) -> Rect2:
+	if not _used.has(id):
+		var img := tex.get_image()
+		_used[id] = Rect2(img.get_used_rect()) if img != null else Rect2(Vector2.ZERO, tex.get_size())
+	return _used[id]
+
+
+## How wide the well for what a recipe makes is: 34, or wider for a long part's icon (a blade's, version 103).
+func well_w(key: String) -> float:
+	var rec: Dictionary = stations.recipe(key)
+	if str(rec.get("gives", "")) != "part":
+		return 34.0
+	var tex: Texture2D = stations.part_icon(str(rec.get("id", "")))
+	return 34.0 if tex == null else maxf(34.0, _used_of(str(rec["id"]), tex).size.x + 8.0)
+
+
 ## Draws what a recipe makes in the middle of `r`, one art pixel to one pixel.
 func draw_made(key: String, r: Rect2) -> void:
 	var rec: Dictionary = stations.recipe(key)
@@ -338,7 +357,7 @@ func draw_made(key: String, r: Rect2) -> void:
 		"part":
 			var tex: Texture2D = stations.part_icon(id)
 			if tex != null:
-				var used := Rect2(tex.get_image().get_used_rect()) if tex.get_image() != null else Rect2(Vector2.ZERO, tex.get_size())
+				var used := _used_of(id, tex)
 				root.draw_texture_rect_region(tex, Rect2((r.position + (r.size - used.size) * 0.5).floor(), used.size), used)
 		"pack", "satchel":
 			var one := ItemArt.size(id)
@@ -427,7 +446,7 @@ func _draw_screen() -> void:
 	# A list that scrolls: a small arrow at whichever end has more.
 	var mid := x + floorf(LIST_W * 0.5)
 	if top > 0:
-		var ay := y + at - 6.0
+		var ay := y + at - (5.0 if at > ROWS_AT else 6.0)   # (under the tabs on a screen with pages)
 		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay + 3.0), Vector2(mid + 4.0, ay + 3.0), Vector2(mid, ay - 1.0)]), DIM)
 	if top + seen < all.size():
 		var ay := y + at + float(seen) * pitch + 1.0
@@ -440,12 +459,12 @@ func _draw_screen() -> void:
 	var foot := y + r.size.y - 18.0
 	if row < made.size():
 		var key := str(made[row])
-		var well := Rect2(px, py, 34.0, 34.0)
+		var well := Rect2(px, py, well_w(key), 34.0)
 		if not Art.draw_nine(root, "swing/ui/well.png", well, 3):
 			root.draw_rect(well, FAINT, false, 1.0)
 		draw_made(key, well)
-		_words(silk, Vector2(px + 42.0, py + 14.0), stations.name_of(key).to_upper(), 8, AMBER)
-		_words(pix, Vector2(px + 42.0, py + 28.0), sort_of(key), Art.TEXT_SIZE, DIM)
+		_words(silk, Vector2(well.end.x + 8.0, py + 14.0), stations.name_of(key).to_upper(), 8, AMBER)
+		_words(pix, Vector2(well.end.x + 8.0, py + 28.0), sort_of(key), Art.TEXT_SIZE, DIM)
 		var ty := py + 50.0
 		var said := lines_of(pix, stations.text_of(key), Art.TEXT_SIZE, pw)
 		for n in mini(said.size(), 4):
