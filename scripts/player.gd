@@ -870,7 +870,11 @@ func _hold(delta: float) -> void:
 		hold_t = minf(hold_t + delta, SwingBuild.HOLD_TIME)
 		step_elapsed = top
 		if hold_t >= SwingBuild.HOLD_TIME and was < SwingBuild.HOLD_TIME:
-			var at := pose_hand + (anim_dir * 14.0 if _is_bow() else Vector2(0, -22))
+			var at := pose_hand + anim_dir * 14.0
+			if not _is_bow() and weapon.has("blade"):
+				# (On the sledge's head, up over you: version 102.)
+				var hs: String = _head_look()[0]
+				at = pose_hand + Vector2.RIGHT.rotated(pose_angle) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * Art.PIXEL * 0.8
 			var glint := _strip("snipe_sweet", global_position + at)
 			if glint != null:
 				glint.scale = Vector2(0.5, 0.5)
@@ -880,6 +884,11 @@ func _hold(delta: float) -> void:
 		return
 	hold_done = true
 	held_share = clampf(hold_t / maxf(SwingBuild.HOLD_TIME, 0.001), 0.0, 1.0)
+
+
+## Waiting at the top of a held blow (the button still down): the pose stays wound up and the sweep has not begun.
+func _held_now() -> bool:
+	return hold_t > 0.0 and not hold_done
 
 
 ## What holding has added to this move's blow (1.0 for a move that isn't held).
@@ -5092,6 +5101,8 @@ func _hammer_pose() -> Array:
 	var sweep_end: float = times[1]
 	var aim := anim_dir.angle()
 	var te := step_elapsed
+	if _held_now():
+		te = minf(te, sweep_start - 0.0001)   # held up at the top, shaking a little with the weight
 	var from_a := aim + pose_from_angle
 	# (Version 82: the places below are where the two hands are; the hammer is put so they hold it there.)
 	var mid := _grip_mid()
@@ -5297,7 +5308,7 @@ func _update_pose(delta: float) -> void:
 			# The body goes with it: back into the wind-up, then over the blow.
 			var fwd := signf(anim_dir.x) if absf(anim_dir.x) > 0.3 else 0.0
 			var want := 0.0
-			if step_elapsed < float(_swing_times()[0]):
+			if step_elapsed < float(_swing_times()[0]) or _held_now():
 				want = -0.13 * fwd
 			elif step_elapsed < float(_swing_times()[1]) + HAMMER_LINGER:
 				want = 0.16 * fwd
@@ -5483,6 +5494,9 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	if current_step >= 0:
 		var times := _swing_times()
 		hidden = step_elapsed >= float(times[0]) and step_elapsed < float(times[1]) and _smear_piece(_move_info()) != ""
+		# (Held at the top of a held blow, the sledge waits in the hands: the sweep has not begun.)
+		if _held_now():
+			hidden = false
 	if not hidden:
 		# Art space: x right, y down, tip at the top. Rotate so "up" points along d.
 		layer.draw_set_transform(hand, angle + PI * 0.5, Vector2(Art.PIXEL, Art.PIXEL))

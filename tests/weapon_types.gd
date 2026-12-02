@@ -403,9 +403,15 @@ func _run() -> void:
 	p.input.attack_pressed = false
 	await _frames(int(float(Player.MOVES["sledge_slam"]["windup"]) / float(p.weapon["speed"]) * 60.0) + 10)
 	var waiting: bool = p.hit_time >= 0.0 and p.hold_t > 0.0
+	# (Version 102: held up there, the sledge is still in the hands, wound up over the head, and no swing has begun.)
+	var top_a := -PI * 0.5 - 0.3
+	_check(waiting and p._held_now() and not p._attack_pose()[2] and absf(wrapf(p.pose_angle - top_a, -PI, PI)) < 0.2 and p.smear_t0 < 0.0,
+		"while it is held the sledge stays up over the head and nothing is swung yet (angle %.2f, smear %.2f)" % [p.pose_angle, p.smear_t0])
 	await _frames(int(SwingBuild.HOLD_TIME * 60.0) + 20)
 	p.input.attack_held = false
-	await _frames(120)
+	await _frames(4)
+	_check(p.smear_t0 >= 0.0, "let go, the slam comes down with its swing")
+	await _frames(116)
 	var want := 1.0 + float(Player.MOVES["sledge_slam"]["hold_power"])
 	_check(waiting and light_slam > 0.0 and _near(_lost(post) / light_slam, want, 0.02), "held, the slam waits at the top and lands %.1f times as hard (%.2f then %.2f)" % [want, light_slam, _lost(post)])
 	p.held_share = 1.0
