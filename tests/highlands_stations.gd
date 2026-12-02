@@ -110,7 +110,16 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 21, "the three stations make 21 things between them (%d)" % n)
+	_check(n == 24, "the three stations make 24 things between them (%d; bronze bars, a bronze pickaxe and axe since version 97)" % n)
+	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1},
+		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
+	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
+	# Breaking armour down (version 97): half the bars it took, rounded down, at least one; scrap gives a tin bar.
+	var halves := {"tin_helm": ["tin_bar", 1], "tin_mail": ["tin_bar", 2], "tin_boots": ["tin_bar", 1], "copper_helm": ["copper_bar", 1], "copper_mail": ["copper_bar", 2],
+		"copper_boots": ["copper_bar", 1], "scrap_helm": ["tin_bar", 1], "scrap_jerkin": ["tin_bar", 1], "scrap_boots": ["tin_bar", 1]}
+	for id in halves:
+		_check(Stations.bars_of(id) == halves[id] and str(Stations.recipe("break:" + id).get("gives", "")) == "bars" and Stations.needs_of("break:" + id) == {id: 1},
+			"%s breaks down into %d %s" % [Armour.name_of(id), int(halves[id][1]), str(halves[id][0])])
 	_check(float(Tools.POWER["copper"]) > float(Tools.POWER["tin"]) and float(Tools.POWER["bronze"]) > float(Tools.POWER["copper"]), "a copper tool is better than a tin one, and bronze better still")
 
 
@@ -312,6 +321,35 @@ func _in_game() -> void:
 	_check(st.why_not(0, "tin_pickaxe") == "You have a better one already." and st.make(0, "tin_pickaxe") != "" and bag.count("tin_bar") == bars, "a tin pickaxe is worse than a copper one: it is not made, and nothing is taken")
 	_check(st.make(0, "tin_axe") == "" and g.tools.make_of(0, "axe") == "tin" and st.make(0, "copper_axe") == "" and g.tools.make_of(0, "axe") == "copper", "a tin axe, then a copper one over it")
 	_check(st.has_it(0, "tin_axe") and st.has_it(0, "copper_axe"), "and then neither axe can be made")
+	# Bronze (version 97): the smelter mixes it only once Pip's blueprint is bought.
+	bag.add("copper_ore", 6)
+	bag.add("tin_ore", 2)
+	_check(st.locked(0, "bronze_bar") and st.why_not(0, "bronze_bar") == "Buy Pip's bronze blueprint first." and st.make(0, "bronze_bar") != "" and bag.count("copper_ore") >= 6,
+		"without the blueprint the smelter does not mix bronze: \"%s\"" % st.why_not(0, "bronze_bar"))
+	_check(g.loot.learn(0, "bronze") and not st.locked(0, "bronze_bar") and not g.loot.learn(0, "bronze"), "(the blueprint is bought: the character knows bronze)")
+	var cu: int = bag.count("copper_ore")
+	var sn: int = bag.count("tin_ore")
+	_check(st.make(0, "bronze_bar") == "" and bag.count("bronze_bar") == 2 and bag.count("copper_ore") == cu - 3 and bag.count("tin_ore") == sn - 1, "then it mixes two bronze bars from 3 copper ore and 1 tin ore")
+	_check(st.make(0, "bronze_bar") == "" and bag.count("bronze_bar") == 4, "(and two more)")
+	_check(st.make(0, "bronze_pickaxe") == "" and g.tools.make_of(0, "pickaxe") == "bronze" and g.tools.tool_name(0, "pickaxe") == "Bronze pickaxe" and bag.count("bronze_bar") == 2,
+		"the anvil makes a bronze pickaxe over the copper one")
+	_check(g.tools.boxes.has("belt_bronze_pickaxe") and g.tools.boxes.has("hand_bronze_axe") and g.tools._tex(g.tools.boxes["belt_bronze_pickaxe"]) == g.tools.bronze_sheet and g.tools.bronze_sheet != null,
+		"the bronze tools have their pictures (Claude's stand-ins)")
+	_check(g.tools._pic(g.tools.hands[0], "belt", "pickaxe") == "belt_bronze_pickaxe", "and the bar draws the bronze one")
+	# Breaking armour down (version 97): the rows are the pieces in the inventory, not the worn one.
+	var anvil_keys: Array = st.keys_for("anvil", 0)
+	_check("break:tin_helm" in anvil_keys and not "break:copper_mail" in anvil_keys and anvil_keys.size() == Stations.RECIPES["anvil"].size() + 1,
+		"the anvil has a row to break down each kind of armour you carry (the tin helms), not the copper mail you wear (%s)" % str(anvil_keys.slice(Stations.RECIPES["anvil"].size())))
+	_check(st.why_not(0, "break:copper_mail") == "It is not in your inventory. A worn piece must be taken off first.", "a worn piece must be taken off first")
+	var tb: int = bag.count("tin_bar")
+	_check(st.make(0, "break:tin_helm") == "" and bag.count("tin_helm") == 1 and bag.count("tin_bar") == tb + 1, "a tin helm breaks down into 1 tin bar (it took 3)")
+	g.gear.take_off(0, "body")
+	tb = bag.count("copper_bar")
+	_check(st.make(0, "break:copper_mail") == "" and bag.count("copper_mail") == 0 and bag.count("copper_bar") == tb + 2, "taken off, the copper breastplate breaks down into 2 copper bars (it took 5)")
+	bag.add("scrap_jerkin", 1)
+	tb = bag.count("tin_bar")
+	_check(st.make(0, "break:scrap_jerkin") == "" and bag.count("scrap_jerkin") == 0 and bag.count("tin_bar") == tb + int(Stations.SCRAP_BARS), "goblin scrap breaks down into a tin bar")
+	_check(st.name_of("break:tin_helm") == "Break down: tin helm" and st.text_of("break:tin_helm").contains("1 tin bar"), "(its row and words: \"%s\")" % st.text_of("break:tin_helm"))
 	# The workbench: parts once; the pack and the satchel once.
 	_give(bag, {"hide_small": 20, "hide_large": 6, "gut": 10, "goat_horn": 4, "feather": 6, "heather": 6, "wood": 10})
 	for key in ["wrapped_grip", "wrapped_bow_grip", "horn_bow_grip", "gut_string", "bound_haft", "heather_shaft", "tin_arrows"]:
@@ -351,19 +389,37 @@ func _screen() -> void:
 	g.player.input.using_pad = true
 	await _press(g.player, "dash_pressed")
 	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
-	_check(sc.rows().size() == 11 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: ten things and the way out (%d)" % sc.rows().size())
-	_check(StationScreen.row_pitch(11) * 11.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "and they fit on its plate")
+	_check(sc.rows().size() == 13 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: twelve things and the way out (%d)" % sc.rows().size())
+	_check(StationScreen.row_pitch(13) * 13.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0 and StationScreen.shown_rows(13) == 13, "and they fit on its plate")
+	_check(StationScreen.shown_rows(20) < 20 and StationScreen.row_pitch(20) * float(StationScreen.shown_rows(20)) + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "a longer list shows %d rows at a time, and scrolls" % StationScreen.shown_rows(20))
 	await _frames(12)
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_DPAD_UP
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.row == 10, "the d-pad moves the cursor (up from the top is the way out)")
+	_check(sc.row == 12, "the d-pad moves the cursor (up from the top is the way out)")
 	pad = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_A
 	pad.pressed = true
 	sc._input(pad)
 	_check(not sc.is_open, "A on the way out leaves")
+	await _frames(4)
+	# With armour in the inventory the anvil's list is longer than its plate: it scrolls (version 97).
+	for id in ["tin_helm", "copper_mail", "scrap_helm", "tin_boots"]:
+		bag.add(id, 1)
+	st.open(0, "anvil")
+	var many: int = sc.rows().size()
+	_check(many == 17 and str(sc.rows()[13]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
+	sc.move(-1)
+	sc.root.queue_redraw()
+	await _frames(2)
+	_check(sc.row == many - 1 and sc.top == many - StationScreen.shown_rows(many) and sc.top > 0, "up from the top goes to the way out, and the list scrolls down to it (top row %d)" % sc.top)
+	sc.move(1)
+	await _frames(2)
+	_check(sc.row == 0 and sc.top == 0, "and back round to the top")
+	sc.close()
+	for id in ["tin_helm", "copper_mail", "scrap_helm", "tin_boots"]:
+		bag.take(id, 1)
 	await _frames(4)
 	# The smelter, by the keyboard.
 	g.player.input.using_pad = false
@@ -437,9 +493,11 @@ func _saved() -> void:
 	await _frames(3)
 	_check(g.saves_written > written, "leaving a station saves what was made")
 	_check(st.make(0, "gut_string") == "" and st.make(0, "hide_pack") == "" and st.make(0, "hide_satchel") == "", "(the Gut String, the Hide Pack and the Hide Satchel)")
+	g.loot.learn(0, "bronze")
 	g.save_now()
 	var me := Save.read(Save.CHARACTERS, str(who["id"]))
 	_check(int(me.get("pack", -1)) == 1 and int(me.get("satchel", -1)) == 1 and (me.get("belt") as Dictionary).get("pickaxe") == "copper", "the Hide Pack, the Hide Satchel and the copper pickaxe are in the character's save")
+	_check(me.get("learned") == ["bronze"], "and the bronze blueprint learned (%s)" % str(me.get("learned")))
 	await _leave(g)
 	g = _game(0, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
 	await _frames(5)
@@ -449,5 +507,6 @@ func _saved() -> void:
 	_check(g.owned[0] is Array and "gut_string" in g.owned[0], "the Gut String is still theirs at the forge")
 	_check(int(bag.pack) == 1 and int(g.gear.kits[0].satchel) == 1, "the Hide Pack and the Hide Satchel are still worn")
 	_check(g.stations.spots.size() == 3, "and the stations stand where they did")
+	_check(g.loot.knows(0, "bronze") and not g.stations.locked(0, "bronze_bar"), "the smelter still mixes bronze for them")
 	await _leave(g)
 	Save.root = old_root

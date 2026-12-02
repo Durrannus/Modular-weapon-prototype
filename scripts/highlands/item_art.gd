@@ -7,7 +7,8 @@ extends RefCounted
 ## for Challenged and Open, the Spark, the shimmer, the four trees' emblems) are in the same form and are found
 ## the same way. So is the inventory art's (version 47: the inventory's slot, its cursor, the Hide Pack and the Hide
 ## Satchel), the gathered heather and flowers' (version 84: gatherables-v1), and the gut's (version 85:
-## animal-drops-v1, beside the loot art's hides, horn and feather), looked in last.
+## animal-drops-v1, beside the loot art's hides, horn and feather). Last of all, Claude's stand-ins (version 97: the
+## bronze bar, tools/standins_v97/bake.py) until the Art builder draws them.
 
 const Art := preload("res://scripts/art.gd")
 
@@ -16,7 +17,7 @@ const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "goa
 
 const BOOKS := [["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
 	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
-	["loot/gut.png", "loot/gut.json"]]
+	["loot/gut.png", "loot/gut.json"], ["items/standins.png", "items/standins.json"]]
 
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.
@@ -101,3 +102,22 @@ static func draw_small(ci: CanvasItem, name: String, rect: Rect2, tint := Color.
 	var one := size("item_" + name)
 	if one != Vector2.ZERO:
 		draw(ci, "item_" + name, (rect.position + (rect.size - one) * 0.5).floor(), 1.0, tint)
+
+
+## The double gold edge of a boss thing (version 97, fix list item 11: "a special outline that marks boss items"), round
+## the slot `r` it lies in: two rings of a pixel, a pixel apart, the outer gold and the inner paler. Claude's: gold, so
+## that it is neither the threads' bronze nor the orange of danger.
+const BOSS_EDGE := [Color("#e9bf4a"), Color("#fbe7a0")]
+
+
+static func draw_boss_edge(ci: CanvasItem, r: Rect2) -> void:
+	_ring(ci, r.grow(-1.0), BOSS_EDGE[0])
+	_ring(ci, r.grow(-3.0), Color(BOSS_EDGE[1], 0.85))
+
+
+static func _ring(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	r = Rect2(r.position.floor(), r.size.floor())
+	ci.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), col)
+	ci.draw_rect(Rect2(r.position.x, r.end.y - 1.0, r.size.x, 1), col)
+	ci.draw_rect(Rect2(r.position.x, r.position.y + 1.0, 1, r.size.y - 2.0), col)
+	ci.draw_rect(Rect2(r.end.x - 1.0, r.position.y + 1.0, 1, r.size.y - 2.0), col)

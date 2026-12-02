@@ -691,6 +691,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A tin bar costs, in coins", "folk:TIN_PRICE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A copper bar costs, in coins", "folk:COPPER_PRICE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "His accessory costs, in coins", "folk:ACCESSORY_PRICE", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "The bronze blueprint costs, in coins", "folk:BLUEPRINT_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
 	g = "The waystone"
 	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
@@ -729,6 +730,13 @@ static func _build_rows() -> void:
 	_add(p, g, "Bars for leg plates", ["stations:NEEDS/tin_boots/tin_bar", "stations:NEEDS/copper_boots/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a pickaxe or an axe", ["stations:NEEDS/tin_pickaxe/tin_bar", "stations:NEEDS/tin_axe/tin_bar",
 		"stations:NEEDS/copper_pickaxe/copper_bar", "stations:NEEDS/copper_axe/copper_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Copper ore for two bronze bars", "stations:NEEDS/bronze_bar/copper_ore", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Tin ore for two bronze bars", "stations:NEEDS/bronze_bar/tin_ore", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Bronze bars for a bronze pickaxe or axe", ["stations:NEEDS/bronze_pickaxe/bronze_bar", "stations:NEEDS/bronze_axe/bronze_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Tin bars from a piece of scrap armour", "stations:SCRAP_BARS", "n", 1.0, 1.0, 20.0)
+	g = "Chests taken up and put down"
+	_add(p, g, "Blows of the pickaxe to take a chest up", "loot:CHEST_BLOWS", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Put down this near the cave mouth, in tiles", "loot:STORE_REACH", "", 1.0, 2.0, 200.0)
 	_add(p, g, "Tin helm: defence", "armour:DEFENCE/tin_helm", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Tin breastplate: defence", "armour:DEFENCE/tin_mail", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Tin leg plates: defence", "armour:DEFENCE/tin_boots", "n", 1.0, 0.0, 20.0)

@@ -27,8 +27,11 @@ extends Node
 ##   - Elites give ore too since version 60 (the Bible: they give "the same kinds of loot as the chests"); theirs
 ##     still comes out and flies to you, since an enemy is not a chest. Rattlecrown's hoard keeps its bars (Darren:
 ##     "coins and bars can stay") and still hands everything over at once, with its card.
-##   - The Warhorn's pieces are KEPT THINGS: they take no room in the bag and cannot be lost. An elite gives its
-##     piece to whoever has not got it yet.
+##   - The Warhorn's pieces are boss things in the inventory since version 97 (fix list item 11; until then KEPT
+##     THINGS that took no room): one to a slot, with a double gold edge, and never lost (with no room one lies past
+##     the last slot, as a backpack's things do). An elite gives its piece to whoever has not got it in their
+##     inventory yet. An older character's kept pieces come back into its inventory. The small plate right of the
+##     health plate still shows which you carry.
 ##   - Darren, 24 November: the pieces come only from the three world elites (the Old Quarry's brute, the Hound
 ##     Den's hound, the Slinger Roost's slinger; foe_plan.gd marks them), never from chests, the Scrapyard's elites
 ##     or Rattlecrown's champions. The horn cracks when he falls, so for a rematch they drop again from the same
@@ -60,10 +63,26 @@ extends Node
 ##     that you cannot fit yet; somebody who can fit every rune already (a character from the pick screen) can only
 ##     break it down or hand it over.
 ##
+## CHESTS CAN BE MINED AND CARRIED (version 97, fix list item 12: "Hit a chest with the pickaxe and it becomes an item
+## in your bag; place it at the base and it works as storage. Claude's choice: whatever is still inside drops on the
+## floor as pickups when you mine it."):
+##   - An opened chest of the land (not the King's hoard, which is crown.gd's) is struck by the pickaxe as one of the
+##     tools' `extras`; after CHEST_BLOWS blows it is taken up: a "chest" in the miner's inventory (and on the bar,
+##     as a potion goes). What was left in it for anybody falls on the floor for them (coins straight to their purse).
+##     A shut chest says "Open it first". A mined chest is gone from that world for good (its id in the save's
+##     "mined").
+##   - Used from the bar, a chest is put down on the open ground in front of you, within STORE_REACH tiles of the cave
+##     mouth (the base's hills: Claude's). There it is STORAGE: the whole squad's, STORE_COLS by STORE_ROWS slots, and
+##     its inventory opens beside yours, where things can be put in (from your inventory's side) and taken out. It is
+##     saved with the world ("stores": where it stands and what is in it). Struck with the pickaxe it is taken up
+##     again, and what is in it falls on the floor for whoever struck it.
+##   - Claude's: the numbers, a placed chest being the shut chest's picture, that only the pickaxe takes one up.
+##
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what you hold changes at once, on the tick (give(),
 ## open(), tick()); the things that hop out and fly to you are looks only, with dice of their own.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -114,6 +133,11 @@ static var ACTIVE_MEMORY := 250    # and an active one
 const BLANKS := ["passive_blank", "active_blank"]
 const CHEST_COLS := 4              # a chest's own small inventory (version 60)
 const CHEST_ROWS := 2
+const STORE_COLS := 5              # a chest put down at the base: storage (version 97)
+const STORE_ROWS := 4
+const STORE_IDS := 100000          # a placed chest's id: this and up (the land's chests are numbered by their places)
+static var CHEST_BLOWS := 2        # blows of the pickaxe that take a chest up
+static var STORE_REACH := 24.0     # how far from the cave mouth a chest may be put down, in tiles (the base's hills)
 const SCREEN_AT := 0.45            # it opens for whoever opened the chest once the lid is up
 
 const INK := Color("#e8e4bc")
@@ -129,7 +153,7 @@ const HP_BAR := 92.0               # the health bar's width (scripts/ui/hud.gd):
 class Purse:
 	var coins := 0
 	var memory := 0
-	var kept := {}                 # the kept things it has: name -> true
+	var learned: Array = []        # what Pip's blueprints have taught this character ("bronze": version 97, stations.gd)
 	var embers := 0                # embers picked up towards the next Ember heart (version 74, events.gd)
 	var hearts := 0                # Ember hearts: each is events.gd's HEART_HEALTH more health for good (gear.gd's refresh)
 	var gained := {}               # what -> when some last arrived (its number lights up)
@@ -154,6 +178,8 @@ var chests: Array = []             # one for each of the plan's: {plan, sprite, 
                                    # left: what is still in it for each player ([[what, how many]] each), show: who
                                    # its inventory opens for once the lid is up (-1: nobody)}
 var opened := {}                   # chest id -> true: what the world save keeps
+var mined := {}                    # chest id -> true: the land's chests taken up with the pickaxe (version 97)
+var next_store := STORE_IDS        # the id the next chest put down gets
 var blanks_found := 0              # the passive blanks this world's chests have given (the world save keeps it)
 var purses: Array = []             # a Purse per player
 var lying: Array = []              # [{item, i, at}] what did not fit in somebody's bag
@@ -247,11 +273,19 @@ func _stand(c: Dictionary) -> void:
 	if nav != null:
 		nav.block(c["tile"])
 	var k := chests.size()
-	chests.append({"plan": c, "sprite": s, "state": 0, "t": 0.0, "left": [], "show": -1, "veiled": veiled, "shape": shape})
+	var store := bool(c.get("store", false))
+	chests.append({"plan": c, "sprite": s, "state": 2 if store else 0, "t": 0.0, "left": [], "show": -1, "veiled": veiled, "shape": shape,
+		"store": store, "slots": [], "gone": false, "hits": 0, "shook": -9.0})
 	if game != null and "interactables" in game:
 		game.interactables.append({"at": foot * UNIT - Vector2(0, 10), "radius": REACH, "lift": 46.0, "text": "Open the chest",
 			"words": func(_i): return "Open the chest" if int(chests[k]["state"]) == 0 else "Look in the chest",
-			"can": func(i): return not bool(chests[k]["veiled"]) and (int(chests[k]["state"]) == 0 or has_left(k, i)), "use": func(i): use_chest(k, i)})
+			"can": func(i): return not bool(chests[k]["veiled"]) and not bool(chests[k]["gone"]) and (int(chests[k]["state"]) == 0 or has_left(k, i) or bool(chests[k]["store"])),
+			"use": func(i): use_chest(k, i)})
+	# The pickaxe takes it up (version 97): it is one of the things a tool can strike.
+	if tools != null and "extras" in tools and not bool(c.get("hoard", false)):
+		var hit := Rect2(foot * UNIT - Vector2(size.x * 0.5 + 4.0, 34.0), Vector2(size.x + 8.0, 36.0))
+		tools.extras.append({"box": hit, "tool": "pickaxe", "can": func(): return not bool(chests[k]["veiled"]) and not bool(chests[k]["gone"]),
+			"strike": func(i, where): strike_chest(k, i, where)})
 	under.queue_redraw()
 
 
@@ -330,7 +364,7 @@ func use_chest(k: int, i: int) -> bool:
 		else:
 			chests[k]["show"] = i
 		return true
-	if has_left(k, i) and screen != null:
+	if (has_left(k, i) or is_store(k)) and screen != null and not bool(chests[k]["gone"]):
 		return bool(screen.open_chest(i, k))
 	return false
 
@@ -399,6 +433,8 @@ func _fill(k: int, by: int) -> void:
 func left_in(k: int, i: int) -> Array:
 	if k < 0 or k >= chests.size() or i < 0:
 		return []
+	if bool(chests[k]["store"]):
+		return chests[k]["slots"]      # (a chest put down at the base is the whole squad's)
 	var left: Array = chests[k]["left"]
 	return left[i] if i < left.size() else []
 
@@ -410,6 +446,8 @@ func has_left(k: int, i: int) -> bool:
 
 ## Does chest k still hold something for anybody?
 func any_left(k: int) -> bool:
+	if bool(chests[k]["store"]):
+		return not (chests[k]["slots"] as Array).is_empty()
 	for share in chests[k]["left"]:
 		if not (share as Array).is_empty():
 			return true
@@ -541,8 +579,9 @@ func gift(id: String, from: Vector2, after := 0.0, front := false) -> void:
 	Sfx.play(game, "pickup", -8.0, 1.2)
 
 
-## Gives player i so many of a thing, from a place on the land. Coins and Memory are counted at once; a kept thing
-## is kept; a thing for the bag goes in if it fits, and lies on the ground where it fell if it does not. `after` and
+## Gives player i so many of a thing, from a place on the land. Coins and Memory are counted at once; a piece of the
+## Warhorn goes into the inventory, room or not; a thing for the bag goes in if it fits, and lies on the ground where
+## it fell if it does not. `after` and
 ## `front` are looks only: how long before it is seen to come out, and whether it comes out forwards (a chest
 ## against a wall) or all round (an enemy).
 func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := false) -> void:
@@ -557,7 +596,8 @@ func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := fa
 		purse.memory += n
 		shown = clampi(ceili(float(n) / 5.0), 1, 7)
 	elif item in KEPT:
-		purse.kept[item] = true
+		if tools != null and not holds_piece(i, item):
+			tools.bag_of(i).put_back(item)      # (a boss thing is never lost: with no room it lies past the last slot)
 		shown = 1
 	else:
 		var got: int = tools.bag_of(i).add(item, n) if tools != null else 0
@@ -600,9 +640,9 @@ func foe_died(e) -> void:
 		var drops: Dictionary = DROPS.get(str(e.kind), {})
 		for item in drops:
 			give(i, str(item), int(drops[item]), at, 0.12)
-		if piece != "" and not (purses[i] as Purse).kept.has(piece):
+		if piece != "" and not holds_piece(i, piece):
 			give(i, piece, 1, at, 0.3)
-			var have := (purses[i] as Purse).kept.size()
+			var have := pieces_of(i).size()
 			say("%s the Rusted Warhorn's %s (%d of 3)" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1), str(KEPT_NAMES[piece]).trim_prefix("the Warhorn's "), have])
 			Sfx.play(game, "pickup", -8.0, 1.0)
 	# An elite may leave an accessory too. (Asked of the shared dice after everything else, and only where the
@@ -617,6 +657,34 @@ func foe_died(e) -> void:
 			if piece != "" and until > clock:
 				said = line
 				said_until = until
+
+
+## The Warhorn's pieces player i carries in their inventory, in KEPT's order.
+func pieces_of(i: int) -> Array:
+	var out: Array = []
+	if tools != null and i >= 0 and i < tools.hands.size():
+		for name in KEPT:
+			if tools.bag_of(i).count(str(name)) > 0:
+				out.append(str(name))
+	return out
+
+
+## Does player i carry this piece of the Warhorn?
+func holds_piece(i: int, name: String) -> bool:
+	return name in pieces_of(i)
+
+
+## Has player i learned what one of Pip's blueprints teaches ("bronze")?
+func knows(i: int, what: String) -> bool:
+	return i >= 0 and i < purses.size() and what in (purses[i] as Purse).learned
+
+
+## Player i learns it (Pip's shop sold them the blueprint). False if they knew it.
+func learn(i: int, what: String) -> bool:
+	if i < 0 or i >= purses.size() or knows(i, what):
+		return false
+	(purses[i] as Purse).learned.append(what)
+	return true
 
 
 ## Does the squad hold the mended Rusted Warhorn (crown.gd)? Then no elite drops a piece of it.
@@ -741,12 +809,11 @@ func hand_over(i: int, j: int, kind: String) -> String:
 
 # --- What is saved ------------------------------------------------------------------------
 
-## Player i's coins, Memory, kept things, embers and Ember hearts, as plain values for the character save.
+## Player i's coins, Memory, embers, Ember hearts and what blueprints taught them, as plain values for the character
+## save. ("kept" is always empty since version 97: the Warhorn's pieces are in the inventory, the bag's data.)
 func purse_data(i: int) -> Dictionary:
 	var purse: Purse = purses[i]
-	var kept: Array = purse.kept.keys()
-	kept.sort()
-	return {"coins": purse.coins, "memory": purse.memory, "kept": kept, "embers": purse.embers, "hearts": purse.hearts}
+	return {"coins": purse.coins, "memory": purse.memory, "kept": [], "embers": purse.embers, "hearts": purse.hearts, "learned": purse.learned.duplicate()}
 
 
 ## And back. Whatever is missing stays as it was; a kept thing this game does not know is left out.
@@ -760,11 +827,17 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 		purse.embers = maxi(int(d["embers"]), 0)
 	if d.get("hearts") is int or d.get("hearts") is float:
 		purse.hearts = maxi(int(d["hearts"]), 0)
-	if d.get("kept") is Array:
-		purse.kept = {}
+	# A character saved before version 97 kept the Warhorn's pieces in its purse: they come into its inventory (read
+	# after the bag: highlands.gd `_load_hands`).
+	if d.get("kept") is Array and tools != null and i < tools.hands.size():
 		for name in d["kept"]:
-			if name is String and name in KEPT:
-				purse.kept[name] = true
+			if name is String and name in KEPT and not holds_piece(i, name):
+				tools.bag_of(i).put_back(name)
+	if d.get("learned") is Array:
+		purse.learned = []
+		for what in d["learned"]:
+			if what is String and what in ["bronze"] and not what in purse.learned:
+				purse.learned.append(what)
 
 
 ## The passive blanks this world's chests have given, from the world save. (It stays what it was when the land is
@@ -786,7 +859,7 @@ func opened_ids() -> Array:
 func left_data() -> Dictionary:
 	var out := {}
 	for k in chests.size():
-		if int(chests[k]["state"]) != 0 and any_left(k):
+		if int(chests[k]["state"]) != 0 and not bool(chests[k]["store"]) and not bool(chests[k]["gone"]) and any_left(k):
 			out[str(int(chests[k]["plan"]["id"]))] = (chests[k]["left"] as Array).duplicate(true)
 	return out
 
@@ -829,12 +902,248 @@ func set_opened(d) -> void:
 		(chests[k]["sprite"] as Sprite2D).texture = _frame("chest_empty")
 
 
+# --- Chests mined, carried and put down (version 97) ---------------------------------------
+
+## Is chest k one put down at the base (storage)?
+func is_store(k: int) -> bool:
+	return k >= 0 and k < chests.size() and bool(chests[k]["store"])
+
+
+## How many slots chest k's inventory has, as [columns, rows]: a land's chest a player's share's, storage more.
+func grid_of(k: int) -> Vector2i:
+	return Vector2i(STORE_COLS, STORE_ROWS) if is_store(k) else Vector2i(CHEST_COLS, CHEST_ROWS)
+
+
+## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`).
+func strike_chest(k: int, i: int, _where: Vector2) -> void:
+	if k < 0 or k >= chests.size() or bool(chests[k]["gone"]) or bool(chests[k]["veiled"]):
+		return
+	var ch: Dictionary = chests[k]
+	var p = players[i]
+	if int(ch["state"]) == 0:
+		tools._tell(p, tools.hands[i], "Open it first")
+		Sfx.play(game, "click", -10.0, 0.6)
+		return
+	if int(ch["state"]) == 1:
+		return
+	ch["hits"] = int(ch["hits"]) + 1
+	ch["shook"] = clock
+	Sfx.play(game, "thud", -9.0, 1.1)
+	if int(ch["hits"]) < int(CHEST_BLOWS):
+		return
+	if tools.bag_of(i).room("chest") < 1:
+		ch["hits"] = int(CHEST_BLOWS) - 1
+		tools._tell(p, tools.hands[i], "Inventory full")
+		return
+	take_up(k, i)
+
+
+## Chest k is taken up by player i: a chest in their inventory, and what was in it on the floor (coins to the purse).
+## A chest of the land is gone from the world for good; storage goes with all its things falling for player i.
+func take_up(k: int, i: int) -> bool:
+	if k < 0 or k >= chests.size() or bool(chests[k]["gone"]):
+		return false
+	var ch: Dictionary = chests[k]
+	var at := mouth_of(k) + Vector2(0, 8)
+	if bool(ch["store"]):
+		for slot in ch["slots"]:
+			_spill(i, str(slot[0]), int(slot[1]), at)
+		ch["slots"] = []
+	else:
+		var left: Array = ch["left"]
+		for j in left.size():
+			for slot in left[j]:
+				_spill(j, str(slot[0]), int(slot[1]), at)
+		ch["left"] = []
+		mined[int(ch["plan"]["id"])] = true
+	_gone(k)
+	tools.bag_of(i).add("chest", 1)
+	if i < tools.hands.size():
+		tools.hands[i].gained["chest"] = tools.clock
+	Sfx.play(game, "slam", -12.0, 1.4)
+	Sfx.play(game, "pickup", -9.0, 0.9)
+	var screen = _screen()
+	if screen != null:
+		for j in players.size():
+			if screen.is_open(j) and int(screen.views[j].chest) == k:
+				screen.close(j)
+	return true
+
+
+## What was in a chest falls on the floor for player j: coins go straight to their purse; everything else lies there
+## until they walk over it with room in their inventory.
+func _spill(j: int, item: String, n: int, at: Vector2) -> void:
+	if n <= 0 or j < 0:
+		return
+	if item == "coins":
+		if j < purses.size():
+			give(j, "coins", n, at, 0.05)
+		return
+	for m in n:
+		var c := lying.size()
+		lying.append({"item": item, "i": j, "at": at + Vector2.from_angle(0.5 + float(c) * 2.4) * (14.0 + 5.0 * float(c % 4))})
+
+
+## Chest k is no longer on the land: unseen, walked through, no longer struck or used.
+func _gone(k: int) -> void:
+	var ch: Dictionary = chests[k]
+	ch["gone"] = true
+	(ch["sprite"] as Sprite2D).visible = false
+	(ch["shape"] as CollisionShape2D).set_deferred("disabled", true)
+	if nav != null:
+		nav.unblock(ch["plan"]["tile"])
+	under.queue_redraw()
+
+
+## Player i puts a chest down in front of them (the bar's chest, tools.gd `use`). "" if it was put down; otherwise
+## why not. It stands on the open tile the way they face, within the base's hills, clear of every other chest and
+## thing.
+func put_down(i: int) -> String:
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or map == null:
+		return "Nowhere to put it."
+	var p = players[i]
+	var dir: Vector2 = p.face_dir if p.face_dir.length() > 0.1 else Vector2.DOWN
+	if absf(dir.x) > absf(dir.y):
+		dir = Vector2(signf(dir.x), 0)
+	else:
+		dir = Vector2(0, signf(dir.y))
+	var here := Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE))
+	var tile := here + Vector2i(dir)
+	if Vector2(tile - map.mouth).length() > float(STORE_REACH):
+		return "Chests go down at your base."
+	var why := _room_for(tile)
+	if why != "":
+		return why
+	var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
+	next_store += 1
+	_stand(c)
+	Sfx.play(game, "thud", -8.0, 0.9)
+	return ""
+
+
+## Why a chest cannot stand on this tile ("" if it can): open ground, no water, not the cave's door, no other chest or
+## thing within a tile.
+func _room_for(tile: Vector2i) -> String:
+	if not map.walkable(tile.x, tile.y) or map.kind(tile.x, tile.y) == LandMap.WATER or map.is_rock(tile.x, tile.y):
+		return "No room for it there."
+	if absi(tile.x - map.mouth.x) <= 1 and tile.y - map.mouth.y <= 2 and tile.y >= map.mouth.y:
+		return "Not in front of the cave's door."
+	for ch in chests:
+		if bool(ch["gone"]) or bool(ch["veiled"]):
+			continue
+		var t: Vector2i = ch["plan"]["tile"]
+		if absi(t.x - tile.x) <= 1 and absi(t.y - tile.y) <= 1:
+			return "Too near another chest."
+	var foot := Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13)
+	var span := LandMap.CHUNK * LandMap.TILE_PX
+	var cx := floori(foot.x / span)
+	var cy := floori(foot.y / span)
+	for j in range(-1, 2):
+		for k in range(-1, 2):
+			for o in map.things_in(cx + k, cy + j):
+				if Painter.things.get(str(o["n"]), {}).has("solid") and foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < 20.0:
+					return "No room for it there."
+	return ""
+
+
+## Player i puts what is in slot n of their inventory into chest k (storage only): as much of the stack as fits. How
+## many went in.
+func put_in(k: int, i: int, n: int) -> int:
+	if not is_store(k) or bool(chests[k]["gone"]) or tools == null:
+		return 0
+	var bag: Bag = tools.bag_of(i)
+	if n < 0 or n >= bag.slots.size():
+		return 0
+	var id := str(bag.slots[n][0])
+	var many := int(bag.slots[n][1])
+	var slots: Array = chests[k]["slots"]
+	var stack := Bag.stack_of(id)
+	var cap := STORE_COLS * STORE_ROWS
+	var left := many
+	for s in slots:
+		if left <= 0:
+			break
+		if str(s[0]) == id and int(s[1]) < stack:
+			var more := mini(stack - int(s[1]), left)
+			s[1] = int(s[1]) + more
+			left -= more
+	while left > 0 and slots.size() < cap:
+		var more := mini(stack, left)
+		slots.append([id, more])
+		left -= more
+	var went := many - left
+	if went > 0:
+		bag.slots[n][1] = many - went
+		if int(bag.slots[n][1]) <= 0:
+			bag.slots.remove_at(n)
+	return went
+
+
+## The land's chests taken up, for the world save: their ids, in order.
+func mined_ids() -> Array:
+	var ids: Array = mined.keys()
+	ids.sort()
+	return ids
+
+
+## And back: those chests are gone. (After set_opened and set_left.)
+func set_mined(d) -> void:
+	if not (d is Array):
+		return
+	for v in d:
+		if not (v is int or v is float):
+			continue
+		var k := chest_of(int(v))
+		if k < 0 or is_store(k):
+			continue
+		mined[int(v)] = true
+		chests[k]["left"] = []
+		_gone(k)
+
+
+## The chests put down at the base, for the world save: [{x, y (its tile), slots}].
+func stores_data() -> Array:
+	var out: Array = []
+	for ch in chests:
+		if bool(ch["store"]) and not bool(ch["gone"]):
+			var t: Vector2i = ch["plan"]["tile"]
+			out.append({"x": t.x, "y": t.y, "slots": (ch["slots"] as Array).duplicate(true)})
+	return out
+
+
+## And back: each stands where it was put down again, with what was in it. Anything this game does not know is left
+## out.
+func set_stores(d) -> void:
+	if not (d is Array):
+		return
+	for e in d:
+		if not (e is Dictionary) or not (e.get("x") is int or e.get("x") is float) or not (e.get("y") is int or e.get("y") is float):
+			continue
+		var tile := Vector2i(int(e["x"]), int(e["y"]))
+		var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
+		next_store += 1
+		_stand(c)
+		var slots: Array = []
+		if e.get("slots") is Array:
+			for slot in e["slots"]:
+				if slot is Array and slot.size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float) and int(slot[1]) > 0 \
+						and (Bag.NAMES.has(str(slot[0])) or Accessories.has(str(slot[0])) or Armour.has(str(slot[0]))) and slots.size() < STORE_COLS * STORE_ROWS:
+					slots.append([str(slot[0]), mini(int(slot[1]), Bag.stack_of(str(slot[0])))])
+		chests[chests.size() - 1]["slots"] = slots
+
+
 # --- Looks only ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
 	for k in chests.size():
 		var ch: Dictionary = chests[k]
 		var s: Sprite2D = ch["sprite"]
+		# Struck by a pickaxe: it jolts for a moment (version 97).
+		var jolt := clock - float(ch["shook"])
+		s.offset.x = -float(book.get("chest", {}).get("foot", [9, 20])[0]) + (roundf(sin(jolt * 60.0)) if jolt < 0.18 else 0.0)
+		if bool(ch["store"]):
+			s.texture = _frame("chest", 0)      # (a chest put down: shut, whatever is in it)
+			continue
 		match int(ch["state"]):
 			1:
 				s.texture = _frame("chest", clampi(int(float(ch["t"]) * LID_FPS), 0, 4))
@@ -859,7 +1168,7 @@ func _process(delta: float) -> void:
 ## A soft shadow on the ground under every chest.
 func _draw_under(ci: Node2D) -> void:
 	for ch in chests:
-		if bool(ch["veiled"]):
+		if bool(ch["veiled"]) or bool(ch["gone"]):
 			continue
 		Art.draw_piece(ci, "shadow_m", 0, (ch["plan"]["foot"] as Vector2) * UNIT + Vector2(0, -3))
 
@@ -868,8 +1177,8 @@ func _draw_over(ci: Node2D) -> void:
 	# What lies on the ground waiting for room: it glints every second or two, as the art asks.
 	for k in lying.size():
 		var l: Dictionary = lying[k]
-		if Accessories.has(l["item"]):
-			_draw_accessory(ci, str(l["item"]), (l["at"] as Vector2) + Vector2(0, -16))
+		if Accessories.has(l["item"]) or ItemArt.size("drop_" + str(l["item"])) == Vector2.ZERO:
+			_draw_accessory(ci, str(l["item"]), (l["at"] as Vector2) + Vector2(0, -16))      # (or its icon: version 97)
 			continue
 		var name := "drop_" + str(l["item"])
 		var glint := fmod(clock + 0.37 * float(k), 1.7) < 0.14
@@ -902,7 +1211,7 @@ func _draw_over(ci: Node2D) -> void:
 
 ## An accessory's own picture, its middle at `at` (world units): what comes out of a chest, and what lies waiting.
 func _draw_accessory(ci: CanvasItem, id: String, at: Vector2) -> void:
-	var tex := Art.texture("accessories/%s_icon.png" % id)
+	var tex := Art.texture("accessories/%s_icon.png" % id) if Accessories.has(id) else ItemArt.icon(id)
 	if tex != null:
 		ci.draw_texture_rect(tex, Rect2(((at / UNIT).floor() - (tex.get_size() * 0.5).floor()) * UNIT, tex.get_size() * UNIT), false)
 
@@ -918,14 +1227,15 @@ func _head_width(text: String) -> float:
 ## Where player i's purse is drawn: beside their health bar, on its inner side.
 func purse_rect(i: int) -> Rect2:
 	var purse: Purse = purses[i]
+	var held := pieces_of(i)
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var w := 15.0 + _head_width(str(purse.coins)) + 2.0
 	if Hud.fresh(players.size()):
 		# The new look (version 92): the coins are on the health plate, under LEVEL, in the row of the dodge pips.
 		var more: float = float(game.levels.bar_extra(i)) if game != null and "levels" in game and game.levels != null else 0.0
 		return Rect2(MARGIN + Hud.NUMBER_X - 2.0, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
-	if not purse.kept.is_empty():
-		w += 5.0 + 17.0 * float(purse.kept.size())
+	if not held.is_empty():
+		w += 5.0 + 17.0 * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
 	if i % 2 == 1:
 		x = SIZE.x - MARGIN - lead - HP_BAR - 10.0 - w
@@ -935,7 +1245,7 @@ func purse_rect(i: int) -> Rect2:
 ## The new look: the small plate right of the health plate where the Warhorn's pieces that are held stand (no
 ## size while none is held).
 func kept_rect(i: int) -> Rect2:
-	var n: int = (purses[i] as Purse).kept.size()
+	var n: int = pieces_of(i).size()
 	return Rect2(MARGIN - 5.0 + Hud.PLATE_W + 3.0, 3.0, (17.0 * float(n) + 6.0) if n > 0 else 0.0, 22.0)
 
 
@@ -957,9 +1267,11 @@ func _draw_hud() -> void:
 			if kept_at.size.x > 0.0:
 				if not Art.draw_nine(panel, "swing/ui/well.png", kept_at, 3):
 					panel.draw_rect(kept_at, Color("#0f0b18"))
+				ItemArt.draw_boss_edge(panel, kept_at)      # (version 97: they are boss things)
 				var kx := kept_at.position.x + 3.0
+				var held := pieces_of(i)
 				for name in KEPT:
-					if purse.kept.has(name):
+					if name in held:
 						var fresh_in := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
 						ItemArt.draw(panel, "item_" + str(name), Vector2(kx + 1.0, kept_at.position.y + 3.0 - roundf(2.0 * fresh_in)))
 						kx += 17.0
@@ -967,9 +1279,10 @@ func _draw_hud() -> void:
 		panel.draw_rect(Rect2(r.position - Vector2(4, 3), r.size + Vector2(8, 6)), Art.shade(SHADE))
 		ItemArt.draw(panel, "hud_coin", r.position + Vector2(0, 2))
 		_head(str(purse.coins), r.position + Vector2(15, 12), INK.lerp(AMBER, lit_c))
-		var x := r.end.x - 17.0 * float(purse.kept.size())
+		var held := pieces_of(i)
+		var x := r.end.x - 17.0 * float(held.size())
 		for name in KEPT:
-			if purse.kept.has(name):
+			if name in held:
 				var fresh := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
 				ItemArt.draw(panel, "item_" + str(name), Vector2(x + 1.0, r.position.y - roundf(2.0 * fresh)))
 				x += 17.0

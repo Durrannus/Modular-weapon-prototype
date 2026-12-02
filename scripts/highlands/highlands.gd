@@ -252,8 +252,10 @@ func _ready() -> void:
 	if not world_save.is_empty() and not new_world and not relaid:
 		loot.set_opened(world_save.get("chests"))
 		loot.set_left(world_save.get("chest_left"))
+		loot.set_mined(world_save.get("mined"))         # (the land's chests taken up with the pickaxe: version 97)
 	if not world_save.is_empty() and not new_world:
 		loot.set_blanks_found(world_save.get("blanks"))
+		loot.set_stores(world_save.get("stores"))       # (the chests put down at the base, with what is in them: kept when the land is laid out again)
 	levels = Levels.new()
 	levels.game = self
 	levels.map = map
@@ -626,6 +628,8 @@ func _world_now() -> Dictionary:
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
 	world_save["chest_left"] = loot.left_data()
+	world_save["mined"] = loot.mined_ids()
+	world_save["stores"] = loot.stores_data()
 	world_save["blanks"] = loot.blanks_found
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)

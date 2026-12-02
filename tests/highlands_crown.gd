@@ -20,6 +20,7 @@ const Make := preload("res://scripts/foes/make.gd")
 const Hound := preload("res://scripts/foes/hound.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
+const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Save := preload("res://scripts/save.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -797,50 +798,54 @@ func _gate() -> void:
 	await _frames(90)
 	p.input.move = Vector2.ZERO
 	_check(p.global_position.y > crown.gate_feet().y - 8.0, "nobody walks through it")
-	# The pieces, and Pip's mending.
-	purse.kept["horn_body"] = true
+	# The pieces, in the inventory (version 97), and the horn made at the forge (Pip no longer mends it).
+	bag.put_back("horn_body")
 	_check(str(_quest(folk, "crown").get("text", "")).contains("1 of 3") and not crown.can_mend(), "a piece is counted")
-	purse.kept["horn_bell"] = true
-	purse.kept["horn_mouthpiece"] = true
+	bag.put_back("horn_bell")
+	bag.put_back("horn_mouthpiece")
 	q = _quest(folk, "mend")
-	_check(_quest(folk, "crown").is_empty() and str(q.get("name", "")) == "Mend the Horn" and str(q.get("text", "")).contains("%d tin bars and %d copper bars" % [Crown.MEND_TIN, Crown.MEND_COPPER]), "with all three the quest is Mend the Horn, and says what Pip wants: \"%s\"" % str(q.get("text", "")))
-	_check(crown.can_mend() and folk.crown_words(0).contains("%d tin bars and %d copper bars" % [Crown.MEND_TIN, Crown.MEND_COPPER]), "(and so does Pip: \"%s\")" % folk.crown_words(0))
-	_put(g, p, folk.pip_home() + Vector2(0, 28))
-	await _frames(6)
-	await _press(p, "interact_pressed")
-	var shop = folk.shop
-	_check(shop.is_open and shop.rows().has(Shop.MEND), "Pip's shop has a row to mend the horn")
+	_check(_quest(folk, "crown").is_empty() and str(q.get("name", "")) == "Make the Horn" and str(q.get("text", "")).contains("forge") and str(q.get("text", "")).contains("%d tin bars and %d copper bars" % [Crown.MEND_TIN, Crown.MEND_COPPER]),
+		"with all three the quest is Make the Horn, at the forge, and says what it wants: \"%s\"" % str(q.get("text", "")))
+	_check(crown.can_mend() and folk.crown_words(0).contains("forge") and folk.crown_words(0).contains("%d tin bars and %d copper bars" % [Crown.MEND_TIN, Crown.MEND_COPPER]), "(and Pip sends you there: \"%s\")" % folk.crown_words(0))
+	folk.shop.open(0)
+	_check(folk.shop.items().all(func(it): return not str(it).begins_with("horn")), "Pip's shop has no mending in it any more")
+	folk.shop.close()
+	var hall = g.hall
+	hall.open(0)
+	_check(hall.is_open and hall.rows().has(ForgeHall.HORN_ROW), "the forge has a row to make the Rusted Warhorn (%s)" % str(hall.rows()))
 	await _frames(12)
-	shop.row = shop.rows().find(Shop.MEND)
-	shop.confirm()
-	_check(not crown.horn and purse.kept.size() == 3 and shop.note.begins_with("The bronze wants %d tin bars and %d copper bars." % [Crown.MEND_TIN, Crown.MEND_COPPER]), "without the bars: nothing, and why (\"%s\")" % shop.note)
+	hall.row = hall.rows().find(ForgeHall.HORN_ROW)
+	hall.confirm()
+	_check(not crown.horn and g.loot.pieces_of(0).size() == 3 and hall.note.begins_with("The bronze wants %d tin bars and %d copper bars." % [Crown.MEND_TIN, Crown.MEND_COPPER]), "without the bars: nothing, and why (\"%s\")" % hall.note)
 	bag.add("tin_bar", Crown.MEND_TIN)
 	bag.add("copper_bar", Crown.MEND_COPPER + 2)
-	shop.confirm()
-	_check(crown.horn and bag.count("tin_bar") == 0 and bag.count("copper_bar") == 2 and purse.kept.is_empty(), "with them: the horn is mended, for its bars and the three pieces")
-	_check(shop.note == "The Rusted Warhorn is mended." and g.loot.said == "Quest done: Mend the Horn" and _fits(g, g.loot.said), "and the screen says so")
-	_check(not shop.rows().has(Shop.MEND) and shop.line == folk.crown_words(0) and shop.line.contains("gate"), "the row is gone, and Pip says where to take it (\"%s\")" % shop.line)
-	_check(crown.mend(0) != "" and bag.count("copper_bar") == 2, "(it cannot be mended twice)")
-	# What Pip says of the horn fits his plate, whatever has happened.
+	hall.confirm()
+	_check(crown.horn and bag.count("tin_bar") == 0 and bag.count("copper_bar") == 2 and g.loot.pieces_of(0).is_empty() and bag.count("horn_bell") == 0, "with them: the horn is made, for its bars and the three pieces out of the inventory")
+	_check(hall.note == "The Rusted Warhorn is made. Blow it at the Scrapyard gate." and g.loot.said == "Quest done: Make the Horn" and _fits(g, g.loot.said), "and the screen says so")
+	_check(not hall.rows().has(ForgeHall.HORN_ROW) and folk.crown_words(0).contains("gate"), "the row is gone, and Pip says where to take it (\"%s\")" % folk.crown_words(0))
+	_check(crown.mend(0) != "" and bag.count("copper_bar") == 2, "(it cannot be made twice)")
+	hall.close()
+	await _frames(3)
+	# What Pip says of the horn fits his panel, whatever has happened.
 	var pix := _text_font()
-	var wide: float = Shop.BOX.size.x - 36.0 - 60.0
+	var wide: float = Shop.line_width()
 	var most := 0
 	for state in [[true, false, 0], [true, true, 0], [false, true, 1]]:
 		crown.horn = bool(state[0])
 		crown.gate_open = bool(state[1])
 		crown.beaten = int(state[2])
 		for have in [[], ["horn_body"], ["horn_body", "horn_bell", "horn_mouthpiece"]]:
-			purse.kept.clear()
+			for name in Loot.KEPT:
+				bag.take(name, bag.count(name))
 			for name in have:
-				purse.kept[name] = true
+				bag.put_back(name)
 			most = maxi(most, Shop.lines_of(pix, "\"" + folk.crown_words(0) + "\"", Art.TEXT_SIZE, wide).size())
-	_check(most <= 4, "what Pip says about the horn always fits his plate (%d lines at most)" % most)
-	purse.kept.clear()
+	_check(most <= 4, "what Pip says about the horn always fits his panel (%d lines at most)" % most)
+	for name in Loot.KEPT:
+		bag.take(name, bag.count(name))
 	crown.horn = true
 	crown.gate_open = false
 	crown.beaten = 0
-	shop.close()
-	await _frames(3)
 	# Blow the Horn, and its mark at the screen's edge.
 	q = _quest(folk, "horn")
 	_check(str(q.get("name", "")) == "Blow the Horn" and str(q.get("text", "")).contains("Scrapyard gate") and str(q.get("text", "")).contains(crown.side_word()), "the quest is Blow the Horn, and says which way the gate lies: \"%s\"" % str(q.get("text", "")))
@@ -994,7 +999,7 @@ func _yard() -> void:
 	_beat(pack)
 	await _frames(70)
 	_check(bool(d["open"]) and (d["shape"] as CollisionShape2D).disabled and foes.nav.is_free(d["tile"]), "everybody in it beaten: its far door's bars go up")
-	_check(purse.kept.is_empty(), "the handler leaves elite loot, but no piece of the horn")
+	_check(g.loot.pieces_of(0).is_empty(), "the handler leaves elite loot, but no piece of the horn")
 	p.input.move = Vector2.UP
 	await _frames(60)
 	p.input.move = Vector2.ZERO
@@ -1119,7 +1124,7 @@ func _fight() -> void:
 	_check(crown.stage == "kick" and crown.throne.anim == "kick" and g.ui.hint == Crown.SAYS["kick"], "all three down: he kicks his throne apart")
 	_check(not is_instance_valid(came) or came.is_queued_for_deletion(), "what answered the howl runs")
 	await _frames(20)
-	_check(purse.kept.is_empty() and purse.coins == coins0 and purse.memory == memory0 and g.loot.lying.is_empty(), "the champions leave nothing: no piece of the horn, no loot")
+	_check(g.loot.pieces_of(0).is_empty() and purse.coins == coins0 and purse.memory == memory0 and g.loot.lying.is_empty(), "the champions leave nothing: no piece of the horn, no loot")
 	await _wait(func(): return crown.stage == "foot", 200)
 	var boss = crown.boss
 	_check(boss != null and crown.phase() == 2 and crown.throne.anim == "wreck" and g.ui.hint == Crown.SAYS["foot"], "he is on his feet, in front of the wreck of the throne")
@@ -1329,9 +1334,9 @@ func _fight() -> void:
 	await _frames(4)
 	_check(not _prompt(g, "Blow the Rusted Warhorn") and crown.gate_open, "without a mended horn he cannot be called; the gate stays open")
 	for name in Loot.KEPT:
-		purse.kept[name] = true
-	_check(str(_quest(folk, "mend").get("name", "")) == "Mend the Horn", "with three pieces again, Mend the Horn is back")
-	_check(crown.mend(0) == "" and crown.horn and crown.throne.anim == "idle" and crown.chest.texture == crown._chest_tex("chest", 0), "Pip mends it again: he is back on his throne, and his chest is full")
+		g.tools.bag_of(0).put_back(name)
+	_check(str(_quest(folk, "mend").get("name", "")) == "Make the Horn", "with three pieces again, Make the Horn is back")
+	_check(crown.mend(0) == "" and crown.horn and crown.throne.anim == "idle" and crown.chest.texture == crown._chest_tex("chest", 0), "the forge makes it again: he is back on his throne, and his chest is full")
 	_check(str(_quest(folk, "horn").get("text", "")).contains("Throne Room"), "(and the quest sends you straight to the throne)")
 	# Whoever is in with the hoard when the horn is blown is put out before the bars come down.
 	_put(g, p, crown.hoard_feet() + Vector2(-30, 6))
@@ -1452,16 +1457,16 @@ func _two_players() -> void:
 	a.unhurt = true
 	b.unhurt = true
 	# The pieces are the squad's, and so are the bars.
-	purses[0].kept["horn_body"] = true
+	g.tools.bag_of(0).put_back("horn_body")
 	for name in Loot.KEPT:
-		purses[1].kept[name] = true
+		g.tools.bag_of(1).put_back(name)
 	g.tools.bag_of(0).add("tin_bar", 1)
 	g.tools.bag_of(1).add("tin_bar", 5)
 	g.tools.bag_of(0).add("copper_bar", Crown.MEND_COPPER)
 	g.tools.bag_of(1).add("copper_bar", 1)
 	_check(folk.pieces() == 3 and crown.squad("tin_bar") == 6 and crown.can_mend(), "the squad has the three pieces between them")
 	_check(crown.mend(0) == "" and g.tools.bag_of(0).count("tin_bar") == 0 and g.tools.bag_of(1).count("tin_bar") == 5 - (Crown.MEND_TIN - 1) and g.tools.bag_of(0).count("copper_bar") == 0 and g.tools.bag_of(1).count("copper_bar") == 1, "player one has it mended: their own bars first, the rest from player two")
-	_check(purses[0].kept.is_empty() and purses[1].kept.is_empty() and crown.horn, "the pieces are in the horn now, everybody's")
+	_check(g.loot.pieces_of(0).is_empty() and g.loot.pieces_of(1).is_empty() and crown.horn, "the pieces are in the horn now, everybody's (out of both inventories)")
 	crown.gate_open = true
 	crown._show(true)
 	_put(g, a, crown.blow_spot() + Vector2(-24, 10))
@@ -1495,7 +1500,7 @@ func _two_players() -> void:
 		if corners.any(func(r): return (r as Rect2).intersects(back)) or back.end.y > Crown.NEWS_Y:
 			covered += 1
 	_check(g.ui.hint_w == Crown.TIP_W and worst <= 2 and widest <= Crown.TIP_W and covered == 0, "every tip of the fight fits under the bar in two lines at most, clear of the corners and of the line of news (%d lines, %.0f wide)" % [worst, widest])
-	for line in ["Rattlecrown sits back down", "Quest done: Blow the Horn", "Rattlecrown is beaten again", "Quest done: Mend the Horn", "The Scrapyard gate is open"]:
+	for line in ["Rattlecrown sits back down", "Quest done: Blow the Horn", "Rattlecrown is beaten again", "Quest done: Make the Horn", "The Scrapyard gate is open"]:
 		var w: float = g.loot._head_width(line) + 12.0
 		var at_bar := Rect2(320.0 - w * 0.5, 42.0, w, 14.0)
 		var low := Rect2(320.0 - w * 0.5, Crown.NEWS_Y, w, 14.0)
@@ -1561,13 +1566,13 @@ func _saved() -> void:
 	p.unhurt = true
 	# Mending saves.
 	for name in Loot.KEPT:
-		g.loot.purses[0].kept[name] = true
+		g.tools.bag_of(0).put_back(name)
 	g.tools.bag_of(0).add("tin_bar", Crown.MEND_TIN)
 	g.tools.bag_of(0).add("copper_bar", Crown.MEND_COPPER)
 	var written: int = g.saves_written
 	_check(crown.mend(0) == "" and g.saves_written > written and Save.read(Save.WORLDS, id)["crown"]["horn"] == true, "mending the horn saves the world")
 	var mine := Save.read(Save.CHARACTERS, me)
-	_check(str(mine.get("kept", [])) == "[]" or not str(mine).contains("horn_body"), "(and the character, whose pieces and bars went into it)")
+	_check(str(mine.get("kept", [])) == "[]" and not str(mine.get("bag", [])).contains("horn_body"), "(and the character, whose pieces and bars went into it)")
 	# Opening the gate saves.
 	_put(g, p, crown.gate_feet() + Vector2(0, 40))
 	await _frames(4)

@@ -419,8 +419,15 @@ func _fresh_bars() -> void:
 	for k in Tools.HOTBAR:
 		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)
 	_check(same, "(its eight slots are the plate's)")
-	var glyph := Art.texture("hud/weapon_%s.png" % str(p.weapon.get("weapon", "sword")))
-	_check(tools.slot_of(0, 0) == "weapon" and glyph != null and glyph.get_size() == Vector2(12, 12), "slot 1 shows the weapon: the HUD's glyph of its kind, 12 by 12 in the slot's 16")
+	var belt := Art.texture("items/belt_weapon_%s.png" % tools.weapon_kind(0))
+	_check(tools.slot_of(0, 0) == "weapon" and tools.weapon_kind(0) == str(p.weapon.get("weapon", "sword")) and belt != null and belt.get_size() == Vector2(16, 16),
+		"slot 1 shows the weapon: the Art builder's bar icon of its kind, 16 by 16 like a tool's (version 97)")
+	var kinds_drawn := true
+	for kind in ["sword", "bow", "hammer", "staff"]:
+		var b := Art.texture("items/belt_weapon_%s.png" % kind)
+		var c := Art.texture("items/weapon_%s_icon.png" % kind)
+		kinds_drawn = kinds_drawn and b != null and b.get_size() == Vector2(16, 16) and c != null and c.get_size() == Vector2(24, 24)
+	_check(kinds_drawn, "(each kind of weapon has its bar icon, 16 by 16, and its 24 by 24 icon)")
 	var clear := true
 	var under := true
 	for k in Tools.HOTBAR:

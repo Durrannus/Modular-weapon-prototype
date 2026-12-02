@@ -8,6 +8,10 @@ extends CanvasLayer
 ##
 ## The player who walked up has the screen; with two players the other one's controls do nothing here. The game stands
 ## still while it is open.
+##
+## Version 97: a recipe that waits for one of Pip's blueprints is listed with "learn" (bronze bars at the smelter);
+## at the anvil each kind of armour you carry has a row to break it down (stations.gd `keys_for`); and a list longer
+## than the plate (the anvil's, with those rows) scrolls, with a small arrow at the end that has more.
 
 signal closed(i: int)
 
@@ -41,6 +45,7 @@ var t := 0.0
 var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
+var top := 0                  # a long list (version 97): the first row shown
 var root: Control
 
 
@@ -55,12 +60,10 @@ func _ready() -> void:
 	root.draw.connect(_draw_screen)
 
 
-## What this station makes, top row first (its recipes' keys).
+## What this station makes, top row first (its recipes' keys; at the anvil, then a row to break down each kind of
+## armour the player carries).
 func keys() -> Array:
-	var out: Array = []
-	for r in stations.RECIPES.get(kind, []):
-		out.append(str(r["key"]))
-	return out
+	return stations.keys_for(kind, who)
 
 
 ## The rows, top first: what it makes, then the way out.
@@ -79,6 +82,7 @@ func open(i: int, which: String) -> void:
 	kind = which
 	is_open = true
 	row = 0
+	top = 0
 	note = ""
 	opened_at = t
 	root.visible = true
@@ -185,10 +189,12 @@ func confirm() -> void:
 		close_by_hand()
 		return
 	var key := str(made[row])
+	var words := _made_words(key)
 	var why: String = stations.make(who, key)
 	if why == "":
 		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
-		say(_made_words(key), 3.0)
+		say(words, 3.0)
+		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
 		say(why, 3.0)
@@ -205,6 +211,10 @@ func _made_words(key: String) -> String:
 			return "Made the %s. You are wearing it." % name
 		"tool":
 			return "Made a %s. It is on your belt." % name.to_lower()
+		"bars":
+			return "Broke the %s down: %d %s%s." % [Armour.name_of(str(r["id"])).to_lower(), int(r["n"]), Bag.name_of(str(r["bar"])).to_lower(), "" if int(r["n"]) == 1 else "s"]
+	if str(r.get("id", "")) == "bronze_bar":
+		return "Mixed %d bronze bars." % int(r.get("n", 1))
 	if Armour.has(str(r.get("id", ""))):
 		return "Made a %s. It is in your inventory." % name.to_lower()
 	return "Made a %s." % name.to_lower()
@@ -212,9 +222,24 @@ func _made_words(key: String) -> String:
 
 # --- Drawing ------------------------------------------------------------------------------
 
-## How far apart the rows are, for this many: 22, closer with more (the anvil's eleven).
+## How far apart the rows are, for this many: 22, closer with more (the anvil's thirteen).
 static func row_pitch(n: int) -> float:
 	return clampf(floorf((BOX.size.y - ROWS_AT - 14.0) / float(maxi(n, 1))), 18.0, 22.0)
+
+
+## How many rows the plate shows at once; a longer list scrolls (version 97).
+static func shown_rows(n: int) -> int:
+	return mini(n, floori((BOX.size.y - ROWS_AT - 14.0) / row_pitch(n)))
+
+
+## Keeps the row under the cursor in view.
+func _scroll(n: int) -> void:
+	var seen := shown_rows(n)
+	top = clampi(top, 0, maxi(n - seen, 0))
+	if row < top:
+		top = row
+	elif row >= top + seen:
+		top = row - seen + 1
 
 
 func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
@@ -252,6 +277,8 @@ func sort_of(key: String) -> String:
 			return "Accessory Satchel"
 		"tool":
 			return "Tool"
+		"bars":
+			return "Breaking down, for bars"
 	if Armour.has(id):
 		return "Armour, worn on the %s" % str(Armour.slot_of(id))
 	return "Material"
@@ -274,6 +301,8 @@ func draw_made(key: String, r: Rect2) -> void:
 		"tool":
 			if stations.tools != null:
 				stations.tools.draw_named(root, "belt_%s_%s" % [str(rec["make"]), id], r)
+		"bars":
+			ItemArt.draw_small(root, id, r)      # (the piece to be broken down)
 		_:
 			ItemArt.draw_small(root, id, r)
 
@@ -302,8 +331,10 @@ func _draw_screen() -> void:
 	var all := rows()
 	row = clampi(row, 0, all.size() - 1)
 	var pitch := row_pitch(all.size())
-	for k in all.size():
-		var rr := Rect2(x, y + ROWS_AT + float(k) * pitch, LIST_W, pitch - 3.0)
+	_scroll(all.size())
+	var seen := shown_rows(all.size())
+	for k in range(top, top + seen):
+		var rr := Rect2(x, y + ROWS_AT + float(k - top) * pitch, LIST_W, pitch - 3.0)
 		var on := k == row
 		rects.append([rr, k])
 		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
@@ -323,11 +354,22 @@ func _draw_screen() -> void:
 			if stations.has_it(who, key):
 				mark = "have it"
 				col = FAINT
+			elif stations.locked(who, key):
+				mark = "learn"
+				col = FAINT
 			elif stations.why_not(who, key) == "":
 				mark = "ready"
 				col = AMBER
 			if mark != "":
 				_words(pix, Vector2(rr.position.x + 6.0, base), mark, Art.TEXT_SIZE, col, rr.size.x - 12.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	# A list that scrolls: a small arrow at whichever end has more.
+	var mid := x + floorf(LIST_W * 0.5)
+	if top > 0:
+		var ay := y + ROWS_AT - 6.0
+		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay + 3.0), Vector2(mid + 4.0, ay + 3.0), Vector2(mid, ay - 1.0)]), DIM)
+	if top + seen < all.size():
+		var ay := y + ROWS_AT + float(seen) * pitch + 1.0
+		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay), Vector2(mid + 4.0, ay), Vector2(mid, ay + 4.0)]), DIM)
 
 	# The one under the cursor, on the right.
 	var px := x + LIST_W + 14.0

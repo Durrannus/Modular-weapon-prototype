@@ -26,8 +26,13 @@ extends Node
 ##   - The quests are the world's: they are saved with it. "Smoke over the Canyon" is there from the first moment
 ##     (the two quests before it, the smith's, need building). "Light the Watch" shows once the stone has been seen.
 ##   - Pip's words are stand-ins. The story is Darren's to write.
-##   - Since version 48 the horn's quests ("The Scrap Crown", "Mend the Horn", "Blow the Horn") are crown.gd's:
-##     Pip mends the horn in his shop, and what he says of it follows how things stand with Rattlecrown.
+##   - Since version 48 the horn's quests ("The Scrap Crown", "Make the Horn", "Blow the Horn") are crown.gd's, and
+##     what he says of it follows how things stand with Rattlecrown. Pip mended the horn in his shop until version 97;
+##     it is made at the forge now (fix list item 11), and he says so.
+##   - THE BRONZE BLUEPRINT (version 97, fix list item 14): he sells it for BLUEPRINT_PRICE coins ("blueprint_bronze"
+##     in his stock). Bought, the character knows bronze for good (loot.gd `learn`): the smelter mixes bronze bars.
+##     The 30 November Bible has him teach it for a goat-hide rug in his room; the rug is not in the game yet, so it
+##     is on sale now. One who knows it is not offered it again.
 ##   - Smoke (version 47, asked for in the review of version 46: the first quest had nothing to find it by in a
 ##     land 350 tiles out). While Pip is caged the camp's smoke stands over the Roost, half a screen tall, and
 ##     while the Roost is off the screen a small far-off plume stood at the screen's edge on the Roost's side,
@@ -46,6 +51,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -87,6 +93,7 @@ static var TIN_PRICE := 12
 static var COPPER_PRICE := 18
 static var ACCESSORY_PRICE := 60
 static var POTION_PRICE := 25
+static var BLUEPRINT_PRICE := 60   # the bronze blueprint (version 97; Claude's)
 static var SMOKE_SIGN := 0         # the far-off plume at the screen's edge that shows the way to the Roost: how many puffs tall (0: none;
                                    # Darren, 28 November: "take the smoke signal indicator off the game and only have it on the map")
 
@@ -112,9 +119,12 @@ const MET_LINES := [
 	"Made it. I'll camp here by your door until there is a room for me.",
 	"Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only: his war horn.",
 	"The horn is in three pieces, and three of his best carry them. The big brute in the old quarry. The white hound. And the best thrower at the roost.",
-	"Bring me all three and we can mend it. Until then I sell bars, if you have the coins.",
+	"Bring all three to your forge and it will join them. Until then I sell bars, if you have the coins.",
 ]
-const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, and goblin scrap to wear. Fair prices. What do you need?"
+const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scrap to wear, and how to make bronze. What do you need?"
+## His blueprints, by their ids in his stock: what each teaches (loot.gd `learn`), its name and what it does.
+const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze blueprint",
+	"text": "Teaches you to mix bronze bars at the smelter, from copper and tin ore, for bronze tools at the anvil."}}
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -583,6 +593,8 @@ func armour_for(i: int) -> String:
 
 ## What a thing costs at Pip's.
 func price(item: String) -> int:
+	if BLUEPRINTS.has(item):
+		return int(BLUEPRINT_PRICE)
 	if Accessories.has(item):
 		return int(ACCESSORY_PRICE)
 	if Armour.has(item):
@@ -598,6 +610,15 @@ func buy(i: int, item: String) -> String:
 		return "Nobody is there to buy."
 	var purse = loot.purses[i]
 	var cost := price(item)
+	if BLUEPRINTS.has(item):
+		var what := str(BLUEPRINTS[item]["learn"])
+		if loot.knows(i, what):
+			return "You know it already."
+		if int(purse.coins) < cost:
+			return "That is %d coins. You have %d." % [cost, int(purse.coins)]
+		purse.coins = int(purse.coins) - cost
+		loot.learn(i, what)
+		return ""
 	if Accessories.has(item) and loot.owns(i, item):
 		return "You have one. A second would do nothing more."
 	if Armour.has(item) and game != null and "gear" in game and game.gear != null and game.gear.owns_piece(i, item):
@@ -613,12 +634,36 @@ func buy(i: int, item: String) -> String:
 	return ""
 
 
-## How many of the Warhorn's three pieces the squad has (the most any one of them holds).
+## The blueprints player i is offered: those that teach what they do not know yet.
+func blueprints_for(i: int) -> Array:
+	var out: Array = []
+	if loot == null:
+		return out
+	for id in BLUEPRINTS:
+		if not loot.knows(i, str(BLUEPRINTS[id]["learn"])):
+			out.append(str(id))
+	return out
+
+
+## What a thing in his stock is called, and one line about it.
+static func ware_name(item: String) -> String:
+	return str(BLUEPRINTS[item]["name"]) if BLUEPRINTS.has(item) else Bag.name_of(item)
+
+
+static func ware_text(item: String) -> String:
+	if BLUEPRINTS.has(item):
+		return str(BLUEPRINTS[item]["text"])
+	if Armour.has(item):
+		return "%s Defence %d." % [Armour.text_of(item), Armour.defence_of(item)]
+	return Bag.text_of(item)
+
+
+## How many of the Warhorn's three pieces the squad has (the most any one of them carries in their inventory).
 func pieces() -> int:
 	var n := 0
 	if loot != null:
-		for purse in loot.purses:
-			n = maxi(n, (purse.kept as Dictionary).size())
+		for i in loot.purses.size():
+			n = maxi(n, loot.pieces_of(i).size())
 	return n
 
 
@@ -634,7 +679,10 @@ func crown_words(i: int) -> String:
 		if his.gate_open:
 			return "His gate stands open. Blow the horn again in front of his throne. He will send his three best at you first, all at once."
 		return "It is mended, and it is loud. His gate is far to the %s: follow the lanterns up the cut way, and blow it at the gate." % his.side_word()
-	var kept: Dictionary = loot.purses[i].kept if loot != null and i >= 0 and i < loot.purses.size() else {}
+	var kept := {}
+	if loot != null and i >= 0 and i < loot.purses.size():
+		for name in loot.pieces_of(i):
+			kept[name] = true
 	var lacks: Array = []
 	if not kept.has("horn_body"):
 		lacks.append("The body: the big brute in the old quarry has it.")
@@ -644,8 +692,8 @@ func crown_words(i: int) -> String:
 		lacks.append("The mouthpiece: the best thrower at the roost. You have met.")
 	if lacks.is_empty():
 		if his != null:
-			return "That is all three! Tin and copper make bronze. Bring me %d tin bars and %d copper bars and I will join them." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
-		return "That is all three! Now it wants bronze and an anvil to join them, and we have neither yet."
+			return "That is all three! Take them down to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
+		return "That is all three! Your forge could join them, in a land with a Scrap King to call."
 	if his != null and int(his.beaten) > 0:
 		# (Said shorter: by now you know where they are.)
 		var short: Array = []
@@ -1161,7 +1209,7 @@ func quests() -> Array:
 		var n := pieces()
 		var text := "Take the Rusted Warhorn's three pieces from the three elites: %d of 3." % n
 		if n >= 3:
-			text = "You have all three pieces of the Warhorn. Mending it is not built yet."
+			text = "You have all three pieces of the Warhorn. Making it is not built in this land."
 		out.append({"id": "crown", "name": "The Scrap Crown", "text": text})
 	if has_stone() and found.has("watch") and not lit(str(plan["stone"]["id"])):
 		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %d copper bars (%s %d)." \

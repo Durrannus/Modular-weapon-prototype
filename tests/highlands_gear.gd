@@ -803,7 +803,7 @@ func _found() -> void:
 	g.world.add_child(hound)
 	hound.global_position = p.global_position + Vector2(40, 0)
 	loot.foe_died(hound)
-	_check(loot.said.contains("Warhorn") and purse.kept.size() == 1, "an elite's piece of the Warhorn keeps the screen's line (\"%s\")" % loot.said)
+	_check(loot.said.contains("Warhorn") and loot.pieces_of(0).size() == 1, "an elite's piece of the Warhorn keeps the screen's line (\"%s\")" % loot.said)
 	Loot.ELITE_GIFT = was
 	elite.queue_free()
 	hound.queue_free()
@@ -1846,7 +1846,7 @@ func _pips_ware() -> void:
 	var next: String = folk.ware()
 	_check(next != ware and Accessories.POOL.has(next), "it changes when the forge's level rises (%s)" % next)
 	g.levels.level -= 1
-	_check(shop.rows() == ["Tin bar", "Copper bar", "Healing potion", "Scrap helm", Accessories.name_of(ware), Shop.ASK, Shop.LEAVE] and shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware], "his shop has a row for it, under the bars, the healing potion and the scrap helm (%s)" % str(shop.rows()))
+	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
 	_check(folk.price(ware) == int(Folk.ACCESSORY_PRICE) and folk.price("tin_bar") == int(Folk.TIN_PRICE), "(its price is the lab's)")
 	folk.pip = 3
 	folk._show()
@@ -1872,17 +1872,29 @@ func _pips_ware() -> void:
 	_check(shop.items()[3] == "scrap_jerkin", "(worn, it still counts as yours)")
 	bag.add("scrap_jerkin", 1)
 	bag.add("scrap_boots", 1)
-	_check(not shop.items().has("scrap_boots") and shop.items().size() == 4, "with all three he sells no more armour")
+	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 5, "with all three he sells no more armour (%s)" % str(shop.items()))
 	var pix := Art.font(Art.TEXT)
+	var foot_w: float = Shop.foot_width()
 	for id in Armour.ORDER:
-		_check(pix.get_string_size("Bought the %s for %d coins." % [Armour.name_of(id).to_lower(), 999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= Shop.BOX.size.x - 36.0, "(the line for the %s fits his plate)" % Armour.name_of(id))
-		_check(Shop.lines_of(pix, Shop.armour_text(id), Art.TEXT_SIZE, Shop.BOX.size.x - 36.0 - 30.0).size() <= 2, "(and what it is fits under his rows)")
+		_check(pix.get_string_size("Bought the %s for %d coins." % [Armour.name_of(id).to_lower(), 999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(the line for the %s fits his foot)" % Armour.name_of(id))
+		_check(Shop.lines_of(pix, Shop.armour_text(id), Art.TEXT_SIZE, foot_w).size() <= 2, "(and what it is fits the foot's two lines)")
 	for id in Accessories.POOL:
-		_check(pix.get_string_size("Bought the %s for %d coins." % [Accessories.name_of(id), 9999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= Shop.BOX.size.x - 36.0, "(the line for the %s fits his plate)" % Accessories.name_of(id))
-		_check(Shop.lines_of(pix, Accessories.text_of(id), Art.TEXT_SIZE, Shop.BOX.size.x - 36.0 - 30.0).size() <= 2, "(and what it does fits under his rows)")
-	for n in [6, 7, 8]:
+		_check(pix.get_string_size("Bought the %s for %d coins." % [Accessories.name_of(id), 9999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(the line for the %s fits his foot)" % Accessories.name_of(id))
+		_check(Shop.lines_of(pix, Accessories.text_of(id), Art.TEXT_SIZE, foot_w).size() <= 2, "(and what it does fits the foot's two lines)")
+	for item in ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
+		_check(Shop.lines_of(pix, folk.ware_text(item), Art.TEXT_SIZE, foot_w).size() <= 2, "(what the %s does fits the foot's two lines)" % folk.ware_name(item))
+	_check(pix.get_string_size("Bought the bronze blueprint: the smelter mixes bronze now.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(and the line for the blueprint)")
+	for line in shop.hints():
+		_check(pix.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(\"%s\" fits)" % str(line))
+	for n in [4, 5, 6, 7, 8]:
 		var box: Rect2 = Shop.box(n)
-		_check(box.position.y + Shop.ROWS_AT + float(n) * Shop.row_pitch(n) + 30.0 <= box.end.y and box.end.y <= 360.0 - 32.0 and box.position.y >= 4.0, "(%d rows and the line under them are on his plate, above the band of buttons)" % n)
+		var last: Rect2 = Shop.card_rect(box, n - 1)
+		_check(last.end.y + 2.0 <= box.end.y - Shop.FOOT and last.end.x <= box.end.x - Shop.PAD + 0.5 and box.end.y <= 360.0 - 4.0 and box.position.y >= 4.0,
+			"(a stock of %d: its grid and the foot under it are on his panel)" % n)
+	# The name on each card fits beside its picture (in small letters when it is long).
+	for id in Accessories.POOL + Armour.ORDER + ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
+		var name: String = folk.ware_name(str(id)) if not Accessories.has(id) else Accessories.name_of(id)
+		_check(pix.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= Shop.CARD_W - Shop.SLOT - 12.0, "(%s fits its card)" % name)
 	shop.close()
 	await _leave(g)
 
@@ -2175,7 +2187,7 @@ func _shots() -> void:
 			bag.take(folk.ware(), 1)
 			break
 	folk.shop.open(0)
-	folk.shop.row = 2
+	folk.shop.row = folk.shop.items().find(folk.ware())
 	await _idle(12)
 	await _snap("23_pips_accessory")
 	folk.shop.confirm()

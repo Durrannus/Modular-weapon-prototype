@@ -28,8 +28,12 @@ extends Node
 ## STAND-INS, all Claude's choices until the anvil is built:
 ##   1. (Until version 49 the Throne Room stood in a corner of the land, with the Scrapyard gate in its own door.)
 ##   2. (Gone with it.)
-##   3. Pip mends the horn himself, by his cave-mouth camp, for MEND_TIN tin bars and MEND_COPPER copper bars (tin
-##      and copper make the bronze; there is no anvil yet). It takes every player's pieces.
+##   3. The horn is made at the forge (version 97, fix list item 11: "crafted at the forge into the Rusted Warhorn. Pip
+##      no longer mends the horn"; until then Pip mended it in his shop): the forge's screen has a row for it while you
+##      carry a piece (scripts/ui/forge_hall.gd). It wants all three pieces (one of the squad carries all three, as when
+##      Pip mended it), and MEND_TIN tin bars and MEND_COPPER copper bars for the bronze (yours first, then the
+##      squad's). It takes every player's pieces out of their inventories.
+##      Claude's: the bars stay what Pip asked; the horn made is still the squad's (the world's), not an item.
 ##   4. The first kill's hoard gives everyone the Twice thread, an ACTIVE BLANK stone, a TROPHY SEAT, Memory, coins
 ##      and bars (Darren, 24 November: "Twice + an active blank + +1 seat + Memory", the blank in the golden hoard
 ##      chest with the other loot). Claude's: everybody gets their own blank, as every chest's loot; the seat is the
@@ -69,8 +73,8 @@ extends Node
 ##
 ## Claude's other choices here:
 ##   - The mended horn is the squad's (the world's), not one player's. Beating him cracks it again: for another
-##     fight the three elites must be beaten again (they come back like everything else on the land) and Pip paid
-##     again. The gate stays open once it has been opened.
+##     fight the three elites must be beaten again (they come back like everything else on the land) and the horn
+##     made again at the forge. The gate stays open once it has been opened.
 ##   - The three elites of phase 1 are called in: they leave no loot and no horn pieces (they cannot be farmed for
 ##     them). The white hound howls only once in the room. When the last of the three falls, whatever answered the
 ##     howl runs.
@@ -783,7 +787,7 @@ func _tick_rooms(_delta: float) -> void:
 
 # --- The horn and the gate --------------------------------------------------------------------
 
-## Can Pip mend the horn right now? (All three pieces, and no horn yet.)
+## Can the horn be made right now? (Somebody carries all three pieces, and there is no horn yet.)
 func can_mend() -> bool:
 	return ok() and not horn and folk != null and folk.pieces() >= 3
 
@@ -802,12 +806,13 @@ func mend_cost() -> String:
 	return "%d tin, %d copper" % [int(MEND_TIN), int(MEND_COPPER)]
 
 
-## Pip joins the three pieces with the squad's bars (player i's own first). "" if he did; otherwise why not.
+## Player i makes the horn at the forge: the three pieces (one of the squad carries all three), joined with the squad's
+## bars (their own first). Every player's pieces go into it. "" if it was made; otherwise why not.
 func mend(i: int) -> String:
 	if horn:
-		return "It is mended already."
+		return "The squad has the horn already."
 	if not can_mend():
-		return "It wants all three pieces."
+		return "It wants all three pieces. %s %d." % ["You have" if players.size() < 2 else "The most any of you has is", folk.pieces() if folk != null else 0]
 	if squad("tin_bar") < int(MEND_TIN) or squad("copper_bar") < int(MEND_COPPER):
 		return "The bronze wants %d tin bars and %d copper bars. %s %d and %d." % [int(MEND_TIN), int(MEND_COPPER),
 			"You have" if players.size() < 2 else "The squad has", squad("tin_bar"), squad("copper_bar")]
@@ -824,12 +829,12 @@ func mend(i: int) -> String:
 				bag.take(str(pair[0]), n)
 				need -= n
 	# The pieces are in the horn now: everybody's.
-	for purse in loot.purses:
+	for k in players.size():
 		for name in Loot.KEPT:
-			(purse.kept as Dictionary).erase(name)
+			tools.bag_of(k).take(str(name), tools.bag_of(k).count(str(name)))
 	horn = true
 	_show()
-	loot.say("Quest done: Mend the Horn")
+	loot.say("Quest done: Make the Horn")
 	Sfx.play(game, "anvil", -8.0, 1.1)
 	Sfx.play(game, "pickup", -9.0, 0.9)
 	if game != null:
@@ -1269,7 +1274,7 @@ func _tick_traps(delta: float) -> void:
 
 ## What the card says when the first hoard is opened. (Stand-in words: the story is Darren's to write.)
 func won_text() -> String:
-	return "His crown lies on top. It was never a crown: it is a thread of the old forge, Twice. Everyone here can thread Twice at the forge from now on.\nUnder it, an active blank stone each: infuse it at the forge. And your spirit has a new seat, on every weapon.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to Pip."
+	return "His crown lies on top. It was never a crown: it is a thread of the old forge, Twice. Everyone here can thread Twice at the forge from now on.\nUnder it, an active blank stone each: infuse it at the forge. And your spirit has a new seat, on every weapon.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -1297,7 +1302,7 @@ func quest(pieces: int) -> Dictionary:
 			text = "Fight through the Scrapyard to the Throne Room, and blow the Rusted Warhorn in front of Rattlecrown."
 		return {"id": "horn", "name": "Blow the Horn", "text": text}
 	if pieces >= 3:
-		return {"id": "mend", "name": "Mend the Horn", "text": "Take the three pieces to Pip. He joins them for %d tin bars and %d copper bars." % [int(MEND_TIN), int(MEND_COPPER)]}
+		return {"id": "mend", "name": "Make the Horn", "text": "Take the three pieces to the forge. It joins them for %d tin bars and %d copper bars." % [int(MEND_TIN), int(MEND_COPPER)]}
 	if beaten > 0:
 		return {}                  # he has been beaten: another fight is yours to choose
 	return {"id": "crown", "name": "The Scrap Crown", "text": "Take the Rusted Warhorn's three pieces from the three elites: %d of 3." % pieces}

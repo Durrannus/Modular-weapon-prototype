@@ -18,6 +18,10 @@ extends CanvasLayer
 ## only taken out (loot.gd's take() and take_all()); what you leave stays in the chest. Emptied, it closes by
 ## itself after a moment.
 ##
+## A CHEST PUT DOWN AT THE BASE (version 97, fix list item 12; loot.gd) opens the same way, with its bigger grid
+## (loot.gd `grid_of`): it is the squad's storage, so things go in too. A press on a thing in your inventory puts that
+## stack in (`_take` asks loot.gd's `put_in`), and a press on one of its slots takes it out.
+##
 ## THE HOTBAR (version 70). A healing potion (and anything else that is used up from the hotbar: tools.gd's USABLE)
 ## goes onto the hotbar from here: E (A on a controller, or a click) puts it in the first free slot or takes it off
 ## again, and a key from 1 to 8 puts it in that slot (5 to 8 since version 96: slot 1 is the weapon and 2 to 4 hold
@@ -288,7 +292,7 @@ func plate(i: int) -> Rect2:
 	var top := TOP_ONE if players.size() < 2 else TOP
 	var tall := CHAR_TALL
 	if v.chest >= 0 or v.page == 0:
-		var right := float(CHEST_ROWS) * SLOT + 14.0 if v.chest >= 0 else float(gear.size_of(i).y) * SLOT + 14.0
+		var right := float(_grid(i).y) * SLOT + 14.0 if v.chest >= 0 else float(gear.size_of(i).y) * SLOT + 14.0
 		tall = HEAD + maxf(float(rows_of(i)) * SLOT, right) + FOOT
 	var y := minf(top, SCREEN.y - 4.0 - tall)
 	# One player: a taller bag's panel rises so that it still ends above the equipment bar, while the tabs have room.
@@ -346,7 +350,23 @@ func cell_rect(i: int, c: Vector2i) -> Rect2:
 ## Where slot n of the open chest's inventory is drawn on player i's screen.
 func chest_rect(i: int, n: int) -> Rect2:
 	var r := plate(i)
-	return Rect2(r.position.x + PAD + SLOT * 6.0 + GAP + float(n % CHEST_COLS) * SLOT, r.position.y + HEAD + 14.0 + float(n / CHEST_COLS) * SLOT, SLOT, SLOT)
+	var cols := _grid(i).x
+	return Rect2(r.position.x + PAD + SLOT * 6.0 + GAP + float(n % cols) * SLOT, r.position.y + HEAD + 14.0 + float(n / cols) * SLOT, SLOT, SLOT)
+
+
+## The open chest's grid on player i's screen, columns by rows: a land's chest's 4 by 2, a chest put down at the
+## base 5 by 4 (version 97).
+func _grid(i: int) -> Vector2i:
+	var v: View = views[i]
+	if loot != null and v.chest >= 0 and loot.has_method("grid_of"):
+		return loot.grid_of(v.chest)
+	return Vector2i(CHEST_COLS, CHEST_ROWS)
+
+
+## Is the chest open on player i's screen one put down at the base (storage)?
+func in_store(i: int) -> bool:
+	var v: View = views[i]
+	return loot != null and v.chest >= 0 and loot.has_method("is_store") and loot.is_store(v.chest)
 
 
 ## On the Character page: where spot n is (0 the weapon's well; 1 to 4 the head, body, legs and boots, two by two
@@ -594,7 +614,7 @@ func _keep_in(i: int) -> void:
 		box = Accessories.box(str(v.held["id"]), int(v.held["rot"]))
 	v.cell = Vector2i(clampi(v.cell.x, 0, maxi(size.x - box.x, 0)), clampi(v.cell.y, 0, maxi(size.y - box.y, 0)))
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
-	v.cslot = clampi(v.cslot, 0, CHEST_COLS * CHEST_ROWS - 1)
+	v.cslot = clampi(v.cslot, 0, _grid(i).x * _grid(i).y - 1)
 	v.eq = clampi(v.eq, 0, EQ_SPOTS - 1)
 	v.bar = clampi(v.bar, 0, 7)
 	if v.side == 2 and not bar_reach(i):
@@ -613,13 +633,14 @@ func move(i: int, d: Vector2i) -> void:
 	var rows := rows_of(i)
 	var size: Vector2i = gear.size_of(i)
 	if v.chest >= 0 and v.side == 1:
-		var col := v.cslot % CHEST_COLS
-		var row := v.cslot / CHEST_COLS
+		var grid := _grid(i)
+		var col := v.cslot % grid.x
+		var row := v.cslot / grid.x
 		if d.x < 0 and col == 0:
 			v.side = 0
 			v.slot = mini(row, rows - 1) * Bag.COLS + Bag.COLS - 1
 		else:
-			v.cslot = clampi(row + d.y, 0, CHEST_ROWS - 1) * CHEST_COLS + clampi(col + d.x, 0, CHEST_COLS - 1)
+			v.cslot = clampi(row + d.y, 0, grid.y - 1) * grid.x + clampi(col + d.x, 0, grid.x - 1)
 	elif v.page == 1 and v.chest < 0:
 		# The Character page: the weapon on the left; beside it the head and the body, under them the legs and the
 		# boots (version 95). Left from the head or the legs goes to the weapon, right from it to the head.
@@ -647,7 +668,7 @@ func move(i: int, d: Vector2i) -> void:
 			if not _holds_use(v):      # (a thing for the bar does not go into the satchel)
 				v.side = 1
 				v.cell = Vector2i(0, mini(row, size.y - 1))
-				v.cslot = mini(row, CHEST_ROWS - 1) * CHEST_COLS
+				v.cslot = mini(row, _grid(i).y - 1) * _grid(i).x
 		elif d.y > 0 and row == rows - 1 and bar_reach(i) and (v.held.is_empty() or _holds_use(v)):
 			v.side = 2
 			v.bar = _slot_under(i, slot_rect(i, v.slot).get_center().x)
@@ -998,8 +1019,22 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 func _take(i: int) -> void:
 	var v: View = views[i]
 	if v.side == 0:
-		say(i, "Nothing can be put in a chest yet.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		if not in_store(i):
+			say(i, "Things go only into a chest put down at your base.")
+			Sfx.play(self, "click", -14.0, 0.7)
+			return
+		# Into the base's chest (version 97): the stack the cursor is on, as much of it as fits.
+		var s := in_slot(i, v.slot)
+		if s.is_empty():
+			return
+		var went: int = loot.put_in(v.chest, i, v.slot)
+		if went <= 0:
+			say(i, "The chest is full.")
+			Sfx.play(self, "click", -14.0, 0.7)
+			return
+		say(i, "Put in the chest." if went >= int(s[1]) else "The chest is full: the rest stays with you.")
+		Sfx.play(self, "pickup", -9.0, 0.9)
+		_keep_in(i)
 		return
 	var c := in_chest_slot(i, v.cslot)
 	if c.is_empty():
@@ -1038,10 +1073,10 @@ func _held_in(i: int) -> int:
 	return n
 
 
-## An emptied chest's screen closes by itself a moment later.
+## An emptied chest's screen closes by itself a moment later (not the base's chest: things go into it too).
 func _emptied(i: int) -> void:
 	var v: View = views[i]
-	if v.chest >= 0 and not loot.has_left(v.chest, i):
+	if v.chest >= 0 and not in_store(i) and not loot.has_left(v.chest, i):
 		v.shut_at = t + SHUT_AFTER
 
 
@@ -1183,7 +1218,7 @@ func _point(i: int, m: Vector2) -> bool:
 				v.bar = k
 				return true
 	if v.chest >= 0:
-		for n in CHEST_COLS * CHEST_ROWS:
+		for n in _grid(i).x * _grid(i).y:
 			if chest_rect(i, n).has_point(m):
 				v.side = 1
 				v.cslot = n
@@ -1335,10 +1370,14 @@ func _draw_chest(i: int, sx: float, y: float) -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var v: View = views[i]
 	var share: Array = loot.left_in(v.chest, i)
+	var cap := _grid(i).x * _grid(i).y
 	_words(silk, Vector2(sx, y + 17.0), "CHEST", 8, AMBER)
-	_words(silk, Vector2(sx, y + 30.0), "TAKE WHAT YOU WANT" if not share.is_empty() else "EMPTY", 8, PALE if not share.is_empty() else DIM)
-	_words(silk, Vector2(sx, y + 17.0), "%d / %d" % [share.size(), CHEST_COLS * CHEST_ROWS], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	for n in CHEST_COLS * CHEST_ROWS:
+	if in_store(i):
+		_words(silk, Vector2(sx, y + 30.0), "PUT IN, TAKE OUT", 8, PALE)
+	else:
+		_words(silk, Vector2(sx, y + 30.0), "TAKE WHAT YOU WANT" if not share.is_empty() else "EMPTY", 8, PALE if not share.is_empty() else DIM)
+	_words(silk, Vector2(sx, y + 17.0), "%d / %d" % [share.size(), cap], 8, DIM, SLOT * 5.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	for n in cap:
 		var at := chest_rect(i, n).position
 		if ItemArt.draw(root, "slot", at) == Vector2.ZERO:
 			Art.draw_nine(root, "swing/ui/well.png", Rect2(at, Vector2(SLOT, SLOT)), 3)
@@ -1351,6 +1390,8 @@ func _draw_chest(i: int, sx: float, y: float) -> void:
 ## slot).
 func _draw_thing(id: String, n: int, at: Vector2) -> void:
 	var silk := Art.font("Silkscreen-Regular")
+	if Bag.is_boss(id):
+		ItemArt.draw_boss_edge(root, Rect2(at, Vector2(SLOT, SLOT)))      # (version 97: a boss thing's double gold edge)
 	if Accessories.has(id):
 		var icon := Art.texture("accessories/%s_icon.png" % id)
 		if icon != null:
@@ -1649,6 +1690,8 @@ func foot_of(i: int) -> Dictionary:
 				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep slots 2 to 4."}
 			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "Pick up a thing you can use in your bag and put it down here."}
 	if u.is_empty():
+		if in_store(i):
+			return {"name": "", "state": "", "text": "Your base's chest, the squad's: put things in from your inventory, and take them out again."}
 		if v.chest >= 0:
 			return {"name": "", "state": "", "text": "Take what you want. What you leave stays in the chest." if loot.has_left(v.chest, i) else "The chest is empty."}
 		return {"name": "", "state": "", "text": "An accessory works only while it is in the satchel."}
@@ -1680,6 +1723,8 @@ func hints_of(i: int) -> Array:
 	var pad: bool = players[i].input.on_pad()
 	var shut := "B: close" if pad else "Tab: close"
 	if v.chest >= 0:
+		if in_store(i) and v.side == 0:
+			return ["A: put it in the chest     Y: take everything" if pad else "E: put it in the chest     Q: take everything", shut]
 		return ["A: take     Y: take everything" if pad else "E: take     Q: take everything", shut]
 	if v.page == 1:
 		var back_to := "LB, RB: inventory" if pad else "C: inventory"

@@ -11,6 +11,9 @@ extends CanvasLayer
 ##   ROLE TREES    The four trees side by side, a tree a column: the signature perk on top, three rows of two, the
 ##                 capstone at the bottom. The words of the perk you are on are underneath, with what a press would
 ##                 do or why it cannot be learnt yet. R (Y on a controller) forgets every perk for Memory.
+##   THE WARHORN   (version 97, fix list item 11: the horn's pieces "are crafted at the forge into the Rusted Warhorn.
+##                 Pip no longer mends the horn") While the squad carries a piece of it, a row MAKE THE RUSTED WARHORN
+##                 says how many of the three; with all three it joins them, for the bars crown.gd asks (`mend`).
 ##   BLANK STONES  (version 55; only while you carry one) What a blank rune stone can become: a row for each rune
 ##                 of the weapon in your hand it could be infused into, one to break a stone down for Memory, and in
 ##                 co-op one to hand a stone to a teammate (left and right choose who). The rules are loot.gd's.
@@ -47,6 +50,7 @@ const HALL := Rect2(140, 34, 360, 286)
 const ROWS := ["Give your Memory", "Role trees", "Weapons and runes", "Leave"]
 const TRAVEL_ROW := "Travel to the Watchpost"     # one more row, above "Leave", once that waystone is lit
 const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons and runes", while you carry a blank
+const HORN_ROW := "Make the Rusted Warhorn"       # one more row, above those, while the squad carries a piece of it (version 97)
 const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
 ## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
@@ -125,11 +129,18 @@ func open(i: int) -> void:
 ## The rows of the forge's own screen: what is done here.
 func rows() -> Array:
 	var out: Array = ROWS.duplicate()
+	if _horn_pieces() > 0 and folk != null and folk.crown() != null and not folk.crown().horn:
+		out.insert(out.find("Weapons and runes"), HORN_ROW)
 	if loot != null and loot.any_blank(who):
 		out.insert(out.find("Weapons and runes"), BLANK_ROW)
 	if folk != null and folk.has_stone() and folk.lit(str(folk.plan["stone"]["id"])):
 		out.insert(out.size() - 1, TRAVEL_ROW)
 	return out
+
+
+## How many of the Warhorn's three pieces the squad carries (the most any one of them has: folk.gd `pieces`).
+func _horn_pieces() -> int:
+	return int(folk.pieces()) if folk != null else 0
 
 
 ## The rows of the blank stones: [{do: "infuse" | "break" | "give", kind, rune, text, right}].
@@ -355,6 +366,15 @@ func confirm() -> void:
 			note = ""
 			blank_row = 0
 			Sfx.play(self, "click", -8.0)
+		HORN_ROW:
+			var why: String = folk.crown().mend(who)
+			if why == "":
+				Sfx.play(self, "anvil", -8.0, 1.1)
+				say("The Rusted Warhorn is made. Blow it at the Scrapyard gate.")
+				row = clampi(row, 0, rows().size() - 1)
+			else:
+				Sfx.play(self, "click", -14.0, 0.7)
+				say(why, 3.0)
 		"Weapons and runes":
 			var i := who
 			close()
@@ -584,7 +604,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "By waystone", BLANK_ROW: _carry_words()}
+		TRAVEL_ROW: "By waystone", BLANK_ROW: _carry_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces()}
 	for k in list.size():
 		var rr := Rect2(x, y + 112.0 + float(k) * 24.0, w, 21.0)
 		var on := k == row
@@ -599,7 +619,8 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 			tx += 12.0
 		_words(silk, Vector2(tx, rr.position.y + 14.0), str(list[k]).to_upper(), 8, AMBER if on else INK)
 		if rights.has(list[k]):
-			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW
+			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW \
+				or (str(list[k]) == HORN_ROW and _horn_pieces() >= 3)
 			_words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 14.0), str(rights[list[k]]), Art.TEXT_SIZE, AMBER if lit else DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	# The forge's own words: the line of the level the squad has reached. And the news.

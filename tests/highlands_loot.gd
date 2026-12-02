@@ -20,6 +20,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Rock := preload("res://scripts/foes/rock.gd")
 const Save := preload("res://scripts/save.gd")
@@ -84,6 +85,7 @@ func _run() -> void:
 	await _work()
 	await _drops()
 	await _saved()
+	await _mined()
 	await _blanks()
 	print("%s  chests and loot: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -423,7 +425,7 @@ func _chest() -> void:
 	planned.append_array(g.crown_plan.get("chests", []))
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
-	_check(purse.coins == 0 and purse.memory == 0 and purse.kept.is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
+	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
 	var k := _kind(g, "first")
 	var c: Dictionary = loot.chests[k]["plan"]
 	var tile: Vector2i = c["tile"]
@@ -471,7 +473,7 @@ func _chest() -> void:
 	_check(v.side == 0 and v.slot == 5, "left of the chest's first slot is your inventory's last column")
 	var held := str(loot.left_in(k, 0))
 	packs.press(0)
-	_check(str(loot.left_in(k, 0)) == held and v.note.contains("put in a chest"), "nothing can be put in a chest (\"%s\")" % v.note)
+	_check(str(loot.left_in(k, 0)) == held and v.note == "Things go only into a chest put down at your base.", "nothing can be put in a land's chest, only in one put down at the base (\"%s\")" % v.note)
 	packs.move(0, Vector2i(1, 0))
 	_check(v.side == 1 and v.cslot == 0, "and back")
 	packs.quick(0)
@@ -686,7 +688,7 @@ func _drops() -> void:
 		_check(purse.memory - memory == int(Loot.MEMORY_FOR[other_kind]) and purse.coins == coins, "a fallen %s leaves its Memory (%d) and nothing else" % [other_kind, purse.memory - memory])
 		memory = purse.memory
 		var piece := str(Loot.HORN[kind])
-		_check(not purse.kept.has(piece), "(no %s yet)" % piece)
+		_check(not loot.holds_piece(0, piece), "(no %s yet)" % piece)
 		pair[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(2)
 		pieces += 1
@@ -697,9 +699,9 @@ func _drops() -> void:
 		_check(got_coins >= lo and got_coins <= hi, "coins as a chest would (%d; %d to %d, with a Lucky Copper worn or not)" % [got_coins, lo, hi])
 		var got: int = g.tools.bag_of(0).count("tin_ore") + g.tools.bag_of(0).count("copper_ore") - ore
 		_check(got >= int(Loot.ELITE_ORE_MIN) and got <= int(Loot.ELITE_ORE_MAX) and g.tools.bag_of(0).count("tin_bar") + g.tools.bag_of(0).count("copper_bar") == 0, "a little ore, as a chest (%d)" % got)
-		_check(purse.kept.has(piece) and purse.kept.size() == pieces, "and its piece of the Warhorn: %s" % piece)
+		_check(loot.holds_piece(0, piece) and loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count(piece) == 1, "and its piece of the Warhorn, in the inventory (version 97): %s" % piece)
 		_check(loot.clock < loot.said_until and loot.said.contains("(%d of 3)" % pieces), "and the screen says so (\"%s\")" % loot.said)
-		_check(g._character_now(0).get("kept").size() == pieces, "the character keeps it")
+		_check(Bag.new().stack_of(piece) == 1 and Bag.is_boss(piece) and g._character_now(0).get("kept") == [] and str(g._character_now(0).get("bag")).contains(piece), "the character keeps it, a boss thing alone in its slot (in the bag's data; \"kept\" stays empty)")
 	Loot.GIFT_COINS = gift_coins
 	# The same elite again (it comes back in time): no second piece. One that was called in: nothing at all.
 	var again = Make.make("hound", true)
@@ -709,7 +711,7 @@ func _drops() -> void:
 	var memory: int = purse.memory
 	var said: float = loot.said_until
 	loot.foe_died(again)
-	_check(purse.kept.size() == pieces and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
+	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_bell") == 1 and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
 	again.summoned = true
 	memory = purse.memory
 	var coins: int = purse.coins
@@ -721,18 +723,19 @@ func _drops() -> void:
 	g.world.add_child(shaman)
 	coins = purse.coins
 	loot.foe_died(shaman)
-	_check(purse.kept.size() == pieces and purse.coins > coins, "the elite shaman leaves loot but no piece")
+	_check(loot.pieces_of(0).size() == pieces and purse.coins > coins, "the elite shaman leaves loot but no piece")
 	shaman.queue_free()
 	# Darren, 24 November: only the three world elites carry the pieces. Any other elite hound, slinger or brute
 	# (the Scrapyard's, one made in the arena) leaves elite loot and no piece, even to somebody who lacks it.
-	purse.kept.clear()
+	for name in Loot.KEPT:
+		g.tools.bag_of(0).take(name, g.tools.bag_of(0).count(name))
 	for kind in ["hound", "slinger", "scrap_brute"]:
 		var other = Make.make(kind, true)
 		g.world.add_child(other)
 		other.global_position = p.global_position + Vector2(40, 0)
 		coins = purse.coins
 		loot.foe_died(other)
-		_check(purse.kept.is_empty() and purse.coins > coins, "an elite %s that is not the world's leaves loot and no piece" % kind)
+		_check(loot.pieces_of(0).is_empty() and purse.coins > coins, "an elite %s that is not the world's leaves loot and no piece" % kind)
 		other.queue_free()
 	# While the squad holds the mended horn, not even the world's three drop one; once it cracks, they do again.
 	_check(g.crown != null, "(the land has Rattlecrown's crown)")
@@ -743,10 +746,21 @@ func _drops() -> void:
 		marked.global_position = p.global_position + Vector2(40, 0)
 		g.crown.horn = true
 		loot.foe_died(marked)
-		_check(purse.kept.is_empty(), "with the horn mended, the Quarry's brute drops no body")
+		_check(loot.pieces_of(0).is_empty(), "with the horn mended, the Quarry's brute drops no body")
 		g.crown.horn = false
 		loot.foe_died(marked)
-		_check(purse.kept.has("horn_body"), "once it has cracked (he fell), the body drops again for a rematch")
+		_check(loot.holds_piece(0, "horn_body"), "once it has cracked (he fell), the body drops again for a rematch")
+		# A boss thing is never lost: with the inventory full, it lies past the last slot (version 97).
+		var bag = g.tools.bag_of(0)
+		bag.take("horn_body", 1)
+		var filler := 0
+		while bag.slots.size() < bag.cap():
+			bag.slots.append(["passive_blank", 1])
+			filler += 1
+		loot.foe_died(marked)
+		_check(loot.holds_piece(0, "horn_body") and bag.slots.size() == bag.cap() + 1, "with a full inventory the body still comes: past the last slot, as a backpack's things do")
+		for m in filler:
+			bag.take("passive_blank", 1)
 		marked.queue_free()
 	await _leave(g)
 
@@ -760,6 +774,163 @@ func _fresh_folder(path: String) -> void:
 			for f in dir.get_files():
 				dir.remove(f)
 	Save.root = path
+
+
+## Chests taken up with the pickaxe, carried, and put down at the base as storage (version 97, Darren's v92 notes).
+func _mined() -> void:
+	var old_root := Save.root
+	_fresh_folder(ROOT)
+	var who := Save.fresh(Save.CHARACTERS)
+	var where := Save.fresh(Save.WORLDS)
+	where["seed"] = 424242
+	var g = _game(0, 1, false, [who], where)
+	await _frames(5)
+	var loot = g.loot
+	var tools = g.tools
+	var map: LandMap = g.map
+	var p = g.players[0]
+	var h = tools.hands[0]
+	var bag: Bag = tools.bag_of(0)
+	var packs = g.packs
+	# A chest of the land well away from the base.
+	var k := -1
+	for n in loot.chests.size():
+		var pl: Dictionary = loot.chests[n]["plan"]
+		if not bool(loot.chests[n]["veiled"]) and not bool(pl.get("hoard", false)) and str(pl["kind"]) != "hidden" \
+				and Vector2((pl["tile"] as Vector2i) - map.mouth).length() > float(Loot.STORE_REACH) + 3.0:
+			k = n
+			break
+	_check(k >= 0, "(a chest far from the base)")
+	if k < 0:
+		await _leave(g)
+		return
+	var c: Dictionary = loot.chests[k]["plan"]
+	var id := int(c["id"])
+	var tile: Vector2i = c["tile"]
+	_check(tools.hold_tool(0, "pickaxe"), "(the pickaxe in hand)")
+	await _before(g, p, k)
+	_check(tools.find(p, h, Vector2.UP).has("extra"), "the pickaxe aimed at a chest strikes it")
+	tools.hold_tool(0, "axe")
+	_check(not tools.find(p, h, Vector2.UP).has("extra"), "the axe does not")
+	tools.hold_tool(0, "pickaxe")
+	# Shut, it is not taken up.
+	p.input.attack_held = true
+	await _frames(SWING_TICKS * 2 + 4)
+	p.input.attack_held = false
+	await _frames(SWING_TICKS)
+	_check(int(loot.chests[k]["hits"]) == 0 and not bool(loot.chests[k]["gone"]) and int(loot.chests[k]["state"]) == 0, "a shut chest is not taken up: it is opened first")
+	loot.open(k, 0)
+	var share: Array = (loot.left_in(k, 0) as Array).duplicate(true)
+	await _wait(func(): return int(loot.chests[k]["state"]) == 2, 150)
+	var coins: int = loot.purses[0].coins
+	var things := 0
+	var want_coins := 0
+	var had := {}
+	for slot in share:
+		if str(slot[0]) == "coins":
+			want_coins += int(slot[1])
+		else:
+			things += int(slot[1])
+			had[str(slot[0])] = bag.count(str(slot[0]))
+	# Opened, the pickaxe takes it up in CHEST_BLOWS blows.
+	p.input.attack_held = true
+	var blows := await _wait(func(): return bool(loot.chests[k]["gone"]), SWING_TICKS * (int(Loot.CHEST_BLOWS) + 3))
+	p.input.attack_held = false
+	_check(blows >= SWING_TICKS * (int(Loot.CHEST_BLOWS) - 1), "opened, the pickaxe takes it up, after %d blows (%d ticks)" % [int(Loot.CHEST_BLOWS), blows])
+	await _frames(3)
+	_check(bag.count("chest") == 1 and loot.mined.has(id) and not (loot.chests[k]["sprite"] as Sprite2D).visible and (loot.chests[k]["shape"] as CollisionShape2D).disabled,
+		"it is a chest in your inventory, gone from the land: unseen, and walked through")
+	_check(g.foes.nav.is_free(tile), "the enemies' way-finding knows it is gone")
+	_check(loot.left_in(k, 0).is_empty() and loot.purses[0].coins == coins + want_coins, "what was in it came out: its coins into your purse (%d)" % want_coins)
+	var lying_mine: int = loot.lying.filter(func(l): return int(l["i"]) == 0).size()
+	var walked := 0
+	for id_ in had:
+		walked += bag.count(id_) - int(had[id_])
+	_check(lying_mine + walked == things and lying_mine > 0, "and the rest falls on the floor for you, picked up as you walk over it (%d lying, %d picked up, of %d)" % [lying_mine, walked, things])
+	await _frames(4)
+	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]) == "Open the chest"), "there is nothing to open there now")
+	_check(h.items.has("chest"), "the chest goes on the equipment bar by itself")
+	# Carried far from the base, it is not put down.
+	tools._choose(0, Tools.FIRST_ITEM + h.items.find("chest"))
+	await _frames(2)
+	await _press(p, "attack_pressed")
+	_check(bag.count("chest") == 1 and loot.chests.size() == g.chest_plan.size(), "far from the base it stays in your hands (Chests go down at your base.)")
+	_check(loot.put_down(0) == "Chests go down at your base.", "(that is what it says)")
+	# At the base: an open tile near the cave mouth, stood in front of.
+	var spot := Vector2i(-1, -1)
+	for r in range(3, 12):
+		for dx in range(-r, r + 1):
+			var t := map.mouth + Vector2i(dx, r)
+			if spot.x < 0 and map.walkable(t.x, t.y) and map.walkable(t.x, t.y + 1) and map.walkable(t.x, t.y + 2) and loot._room_for(t) == "":
+				spot = t
+	_check(spot.x >= 0, "(an open tile near the cave mouth: %s)" % str(spot))
+	p.global_position = (Vector2(spot + Vector2i(0, 1)) + Vector2(0.5, 0.5)) * TILE
+	p.input.stick_aim = Vector2.UP
+	g.rig.snap()
+	await _frames(4)
+	p.face_dir = Vector2.UP
+	var before: int = loot.chests.size()
+	await _press(p, "attack_pressed")
+	_check(bag.count("chest") == 0 and loot.chests.size() == before + 1, "at the base it is put down in front of you")
+	var s: int = loot.chests.size() - 1
+	_check(loot.is_store(s) and loot.chests[s]["plan"]["tile"] == spot and int(loot.chests[s]["state"]) == 2 and loot.grid_of(s) == Vector2i(Loot.STORE_COLS, Loot.STORE_ROWS),
+		"it is storage, with %d slots" % (Loot.STORE_COLS * Loot.STORE_ROWS))
+	_check(not g.foes.nav.is_free(spot), "the enemies' way-finding knows it stands there")
+	_check(loot.put_down(0) == "Too near another chest.", "another is not put down on top of it")
+	# Things go in and come out.
+	bag.add("tin_ore", 5)
+	var ore := bag.count("tin_ore")
+	_check(loot.use_chest(s, 0) and packs.in_chest(0) and packs.in_store(0), "the interact button opens its inventory")
+	var v = packs.views[0]
+	v.side = 0
+	v.slot = -1
+	for n in bag.slots.size():
+		if str(bag.slots[n][0]) == "tin_ore":
+			v.slot = n
+	packs.press(0)
+	_check(str(loot.left_in(s, 0)) == str([["tin_ore", ore]]) and bag.count("tin_ore") == 0, "pressing on a stack of yours puts it in (%s)" % str(loot.left_in(s, 0)))
+	_check(str(loot.left_in(s, 1)) == str(loot.left_in(s, 0)), "what is in it is the whole squad's, not a share each")
+	v.side = 1
+	v.cslot = 0
+	packs.press(0)
+	_check(loot.left_in(s, 0).is_empty() and bag.count("tin_ore") == ore, "and pressing on its slot takes it out again")
+	v.side = 0
+	for n in bag.slots.size():
+		if str(bag.slots[n][0]) == "tin_ore":
+			v.slot = n
+	packs.press(0)
+	packs.close(0)
+	await _frames(2)
+	_check(g.save_now(), "(saved)")
+	var on_disk := Save.read(Save.WORLDS, str(where["id"]))
+	_check(on_disk.get("mined") is Array and (on_disk["mined"] as Array).size() == 1 and int(on_disk["mined"][0]) == id, "the world's file holds the chest taken up (%s)" % str(on_disk.get("mined")))
+	var st = on_disk.get("stores")
+	_check(st is Array and (st as Array).size() == 1 and int(st[0]["x"]) == spot.x and int(st[0]["y"]) == spot.y and str(st[0]["slots"]).contains("tin_ore"), "and the one put down, with what is in it (%s)" % str(st))
+	await _leave(g)
+	# Played again: the chest taken up is gone, the one put down stands, still holding the ore.
+	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
+	await _frames(5)
+	loot = g.loot
+	tools = g.tools
+	p = g.players[0]
+	bag = tools.bag_of(0)
+	_check(bool(loot.chests[k]["gone"]) and not (loot.chests[k]["sprite"] as Sprite2D).visible and g.foes.nav.is_free(tile), "played again, the chest taken up is gone")
+	s = loot.chests.size() - 1
+	_check(loot.is_store(s) and loot.chests[s]["plan"]["tile"] == spot and str(loot.left_in(s, 0)) == str([["tin_ore", ore]]), "and the one put down stands at the base with the ore in it (%s)" % str(loot.left_in(s, 0)))
+	# Taken up again, what is in it falls for whoever took it up, and it is a chest in their inventory again.
+	loot.strike_chest(s, 0, Vector2.ZERO)
+	_check(not bool(loot.chests[s]["gone"]), "(one blow shakes it)")
+	loot.strike_chest(s, 0, Vector2.ZERO)
+	_check(bool(loot.chests[s]["gone"]) and bag.count("chest") == 1 and loot.lying.filter(func(l): return str(l["item"]) == "tin_ore" and int(l["i"]) == 0).size() == ore and loot.stores_data().is_empty(),
+		"storage taken up spills its things for the one who took it up, and goes back in their inventory")
+	# What a save might hold that makes no sense is passed over.
+	var n_chests: int = loot.chests.size()
+	loot.set_mined(["x", 99999, null, -1])
+	_check(loot.mined.size() == 1, "chest numbers this land does not have are passed over")
+	loot.set_stores([5, {"x": "a"}, {"x": spot.x, "y": spot.y, "slots": [["crown", 1], ["tin_ore", 500], 7, ["coins", "lots"]]}])
+	_check(loot.chests.size() == n_chests + 1 and str(loot.left_in(loot.chests.size() - 1, 0)) == str([["tin_ore", Bag.stack_of("tin_ore")]]), "and storage is read as far as it makes sense (%s)" % str(loot.left_in(loot.chests.size() - 1, 0)))
+	await _leave(g)
+	Save.root = old_root
 
 
 func _saved() -> void:
@@ -789,7 +960,7 @@ func _saved() -> void:
 	var me := Save.read(Save.CHARACTERS, str(who["id"]))
 	_check(on_disk.get("chests") is Array and (on_disk["chests"] as Array).size() == 2 and int(on_disk["chests"][0]) == mini(id, int(loot.chests[s]["plan"]["id"])), "the world's file holds the chests that were opened (%s)" % str(on_disk.get("chests")))
 	_check(on_disk.get("chest_left") is Dictionary and (on_disk["chest_left"] as Dictionary).size() == 1 and (on_disk["chest_left"] as Dictionary).has(str(int(loot.chests[s]["plan"]["id"]))), "and what was left in one of them (%s)" % str(on_disk.get("chest_left")))
-	_check(int(me.get("coins", -1)) == coins and int(me.get("memory", -1)) == memory and me.get("kept") == ["horn_bell"], "the character's file holds its coins, Memory and kept things (%s, %s, %s)" % [str(me.get("coins")), str(me.get("memory")), str(me.get("kept"))])
+	_check(int(me.get("coins", -1)) == coins and int(me.get("memory", -1)) == memory and me.get("kept") == [] and str(me.get("bag")).contains("horn_bell"), "the character's file holds its coins, Memory, and the Warhorn's bell in its inventory (%s, %s, %s)" % [str(me.get("coins")), str(me.get("memory")), str(me.get("kept"))])
 	await _leave(g)
 	# Played again: the chest is open, the purse is as it was.
 	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], Save.read(Save.WORLDS, str(where["id"])))
@@ -798,7 +969,7 @@ func _saved() -> void:
 	_check(int(loot.chests[k]["state"]) == 2 and (loot.chests[k]["sprite"] as Sprite2D).texture == loot._frame("chest_empty") and not loot.open(k, 0) and not loot.has_left(k, 0), "played again, the emptied chest stands open and empty")
 	_check(int(loot.chests[s]["state"]) == 2 and str(loot.left_in(s, 0)) == s_left and (loot.chests[s]["sprite"] as Sprite2D).texture == loot._frame("chest", 4), "the one with things left in it still holds them, its gold showing (%s)" % str(loot.left_in(s, 0)))
 	_check(int(loot.chests[shut]["state"]) == 0, "and the others are shut")
-	_check(loot.purses[0].coins == coins and loot.purses[0].memory == memory and loot.purses[0].kept.has("horn_bell") and loot.purses[0].kept.size() == 1 and str(g.tools.bag_of(0).data()) == bag_text, "the character has its coins, Memory, bars and the Warhorn's bell")
+	_check(loot.purses[0].coins == coins and loot.purses[0].memory == memory and loot.pieces_of(0) == ["horn_bell"] and str(g.tools.bag_of(0).data()) == bag_text, "the character has its coins, Memory, bars and the Warhorn's bell")
 	var written: int = g.saves_written
 	g.save_now()
 	_check(g.saves_written == written, "nothing is written again while nothing has changed")
@@ -807,8 +978,9 @@ func _saved() -> void:
 	_check(loot.opened.size() == 2, "chest numbers this land does not have are passed over")
 	loot.set_left({"x": [], "99999": [[["coins", 3]]], str(int(loot.chests[shut]["plan"]["id"])): [[["coins", 3]]], str(id): [[["coins", "lots"], ["crown", 1], ["tin_ore", 2], 7]]})
 	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["tin_ore", 2]]), "and what a save says is left in chests is read as far as it makes sense (%s)" % str(loot.left_in(k, 0)))
-	loot.set_purse_data(0, {"coins": "many", "memory": -5, "kept": ["crown", 3, "horn_body"]})
-	_check(loot.purses[0].coins == coins and loot.purses[0].memory == 0 and loot.purses[0].kept.keys() == ["horn_body"], "and a purse that makes no sense is read as far as it does")
+	loot.set_purse_data(0, {"coins": "many", "memory": -5, "kept": ["crown", 3, "horn_body", "horn_bell"], "learned": ["bronze", 7, "gold"]})
+	_check(loot.purses[0].coins == coins and loot.purses[0].memory == 0 and loot.pieces_of(0) == ["horn_body", "horn_bell"] and g.tools.bag_of(0).count("horn_bell") == 1 and loot.purses[0].learned == ["bronze"],
+		"and a purse that makes no sense is read as far as it does (an older character's kept pieces come into its inventory, once each)")
 	await _leave(g)
 	# A character from before version 44 (no purse in its file), and a world from before it (no chests).
 	var old_me := Save.read(Save.CHARACTERS, str(who["id"]))

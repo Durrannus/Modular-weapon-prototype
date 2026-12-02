@@ -22,6 +22,19 @@ extends Node
 ## A part is made once: from then on it is yours at the forge, like a found one. A backpack, a satchel and a tool are
 ## made once too, and only when they are better than what you have. Bars and armour can be made again and again.
 ##
+## BRONZE (version 97; fix list item 14). The 30 November Bible: "the smelter only mixes bronze (copper and tin) once
+## Pip has taught the recipe", in return for a goat-hide rug, and the fix list: "Pip sells the bronze blueprint". The
+## rug is not in the game yet, so the blueprint is on sale at his shop now (folk.gd). Bought, it is the character's
+## for good (loot.gd's purse, `learned`): the smelter mixes BRONZE BARS (two from 3 copper ore and 1 tin ore) and the
+## anvil makes a bronze pickaxe and axe from them. A recipe that waits for a blueprint says "learn" (`locked`).
+## Claude's: what bronze takes, two bars at a time, the tools' bars. The bronze tools' pictures are Claude's
+## stand-ins (the copper ones in bronze: tools/standins_v97/bake.py) until the Art builder draws them.
+##
+## BREAKING ARMOUR DOWN (version 97; fix list item 31): at the anvil, any piece of armour in your inventory can be
+## broken down for half the bars it took, rounded down, and at least one. Claude's: a scrap piece (found, never made)
+## gives SCRAP_BARS tin bar; a worn piece must be taken off first (only what is in the inventory is listed). Each
+## kind of piece you carry has a row of its own under the anvil's recipes ("break:<id>": `keys_for`).
+##
 ## The game stands still while a station's screen is open, and the player who opened it has it (as at Pip's shop).
 ## Nothing in here is random.
 
@@ -54,6 +67,7 @@ const RECIPES := {
 	"smelter": [
 		{"key": "tin_bar", "gives": "item", "id": "tin_bar", "n": 1},
 		{"key": "copper_bar", "gives": "item", "id": "copper_bar", "n": 1},
+		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
 	],
 	"workbench": [
 		{"key": "hide_pack", "gives": "pack", "id": "pack_hide", "level": 1},
@@ -77,11 +91,13 @@ const RECIPES := {
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
 		{"key": "copper_axe", "gives": "tool", "id": "axe", "make": "copper"},
+		{"key": "bronze_pickaxe", "gives": "tool", "id": "pickaxe", "make": "bronze"},
+		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
-	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2},
+	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1},
 	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
 	"wrapped_grip": {"hide_small": 2, "wood": 1}, "wrapped_bow_grip": {"hide_small": 2, "wood": 1},
 	"horn_bow_grip": {"goat_horn": 2, "hide_small": 1, "wood": 1}, "gut_string": {"gut": 2},
@@ -91,7 +107,12 @@ static var NEEDS := {
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
+	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 }
+## What the blueprints are called (Pip sells them: folk.gd), by what they teach.
+const BLUEPRINTS := {"bronze": "Bronze blueprint"}
+static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
+const BREAK := "break:"           # a break-down row's key: "break:tin_mail"
 
 var game                          # the Highlands scene (its interactables, `owned`, save_now)
 var map: LandMap
@@ -230,6 +251,9 @@ func spot_of(kind: String) -> Dictionary:
 # --- The rules -----------------------------------------------------------------------------
 
 static func recipe(key: String) -> Dictionary:
+	if key.begins_with(BREAK) and Armour.has(key.trim_prefix(BREAK)):
+		var id := key.trim_prefix(BREAK)
+		return {"key": key, "gives": "bars", "id": id, "bar": bars_of(id)[0], "n": bars_of(id)[1]}
 	for kind in RECIPES:
 		for r in RECIPES[kind]:
 			if str(r["key"]) == key:
@@ -238,7 +262,47 @@ static func recipe(key: String) -> Dictionary:
 
 
 static func needs_of(key: String) -> Dictionary:
+	if key.begins_with(BREAK):
+		return {key.trim_prefix(BREAK): 1}
 	return NEEDS.get(key, {})
+
+
+## What a piece of armour breaks down into at the anvil: [the bar, how many]. Half the bars it took, rounded down,
+## and at least one; a scrap piece SCRAP_BARS tin bars.
+static func bars_of(id: String) -> Array:
+	var make := Armour.make_of(id)
+	if make == "scrap" or make == "":
+		return ["tin_bar", maxi(int(SCRAP_BARS), 1)]
+	var bar := "%s_bar" % make
+	var took := int(NEEDS.get(id, {}).get(bar, 0))
+	return [bar, maxi(took / 2, 1)]
+
+
+## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
+## kind of armour in their inventory (in the order armour.gd lists the pieces).
+func keys_for(kind: String, i: int) -> Array:
+	var out: Array = []
+	for r in RECIPES.get(kind, []):
+		out.append(str(r["key"]))
+	if kind == "anvil" and tools != null and i >= 0:
+		var bag: Bag = tools.bag_of(i)
+		for id in Armour.ORDER + Armour.MADE:
+			if bag.count(str(id)) > 0:
+				out.append(BREAK + str(id))
+	return out
+
+
+## Does player i know what a recipe needs to be taught first (a blueprint)? True for a recipe that needs none.
+func knows(i: int, key: String) -> bool:
+	var learn := str(recipe(key).get("learn", ""))
+	if learn == "":
+		return true
+	return game != null and "loot" in game and game.loot != null and game.loot.knows(i, learn)
+
+
+## Is a recipe waiting for a blueprint player i has not bought?
+func locked(i: int, key: String) -> bool:
+	return not knows(i, key)
 
 
 ## The table of weapon parts a part is in: [the place it takes, the weapon], or [] if it is not a part.
@@ -279,6 +343,8 @@ func name_of(key: String) -> String:
 			return str(gear.SATCHELS[int(r["level"])]["name"]) if gear != null else "Hide Satchel"
 		"tool":
 			return "%s %s" % [str(r["make"]).capitalize(), str(r["id"])]
+		"bars":
+			return "Break down: %s" % Armour.name_of(str(r["id"])).to_lower()
 	return Bag.name_of(str(r.get("id", key)))
 
 
@@ -298,6 +364,12 @@ func text_of(key: String) -> String:
 			return "A bigger Accessory Satchel: %d by %d." % [int(size[0]), int(size[1])]
 		"tool":
 			return "Each blow is worth %s of a basic one. It takes your old %s's place." % [_times(float(tools.POWER.get(str(r["make"]), 1.0))) if tools != null else "more", id]
+		"bars":
+			var n := int(r["n"])
+			var bar := Bag.name_of(str(r["bar"])).to_lower()
+			if Armour.make_of(id) == "scrap":
+				return "Melts the goblin scrap down at the anvil: it gives %d %s%s. A worn piece must be taken off first." % [n, bar, "" if n == 1 else "s"]
+			return "Melts it down: half the bars it took, %d %s%s. A worn piece must be taken off first." % [n, bar, "" if n == 1 else "s"]
 	if Armour.has(id):
 		return "%s Defence %d." % [Armour.text_of(id), Armour.defence_of(id)]
 	return Bag.text_of(id)
@@ -337,19 +409,24 @@ func why_not(i: int, key: String) -> String:
 		if str(r["gives"]) == "part" and not (game.owned[i] is Array):
 			return "This character can use every part already."
 		return "You have a better one already." if str(r["gives"]) == "tool" else "You have it already."
+	if locked(i, key):
+		return "Buy Pip's %s first." % str(BLUEPRINTS.get(str(r["learn"]), "blueprint")).to_lower()
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
+	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
+		return "It is not in your inventory. A worn piece must be taken off first."
 	for item in needs:
 		if bag.count(str(item)) < int(needs[item]):
 			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), bag.count(str(item))]
-	if str(r["gives"]) == "item":
+	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
 		after.set_data(bag.data())
 		for item in needs:
 			after.take(str(item), int(needs[item]))
-		if after.room(str(r["id"])) < int(r.get("n", 1)):
+		var what := str(r["bar"]) if str(r["gives"]) == "bars" else str(r["id"])
+		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
 	return ""
 
@@ -379,12 +456,16 @@ func make(i: int, key: String) -> String:
 			gear.refresh(i)
 		"tool":
 			tools.give_tool(i, id, str(r["make"]))
+		"bars":
+			bag.add(str(r["bar"]), int(r["n"]))
 	if spot_of(_station_of(key)).get("kind", "") == "smelter":
 		lit_until = clock + float(LIT)
 	return ""
 
 
 static func _station_of(key: String) -> String:
+	if key.begins_with(BREAK):
+		return "anvil"
 	for kind in RECIPES:
 		for r in RECIPES[kind]:
 			if str(r["key"]) == key:

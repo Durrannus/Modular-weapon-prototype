@@ -1,0 +1,36 @@
+{
+ "note": "Claude's stand-ins (version 97, tools/standins_v97/bake.py) until the Art builder draws them.",
+ "sprites": {
+  "item_bronze_bar": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ],
+   "note": "A bronze bar: the copper bar in bronze."
+  },
+  "drop_bronze_bar": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ],
+   "note": "Frame 1 has the copper bar's glint."
+  }
+ }
+}

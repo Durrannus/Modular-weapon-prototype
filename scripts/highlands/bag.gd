@@ -5,8 +5,11 @@ extends RefCounted
 ## also want to add craftable backpacks so players can carry more later on". So this is ONE inventory (it was a
 ## materials bag until version 47): ore, bars, wood and stone lie in it in stacks, and an accessory lies in it too,
 ## one to a slot whatever its shape. An accessory does nothing in here: it works only in the Accessory Satchel
-## (gear.gd). Coins, Memory, tools and the Warhorn's pieces are not carried here. Blank rune stones are (version 55):
-## they can be handed to a teammate at the forge, so they are things, not counters.
+## (gear.gd). Coins, Memory and tools are not carried here. Blank rune stones are (version 55): they can be handed to
+## a teammate at the forge, so they are things, not counters. The Warhorn's three pieces are since version 97 (fix
+## list item 11: "horn pieces go into the inventory as items with a special outline that marks boss items"): BOSS
+## things, one to a slot, drawn with a double gold edge (ItemArt.draw_boss_edge), never lost (loot.gd puts one past
+## the last slot when the inventory is full). A chest taken up with the pickaxe is carried here too (version 97).
 ##
 ## The numbers are Claude's until Darren sets them (the Game Bible, "Inventory, accessories and backpacks"): 24
 ## slots in four rows of six, 99 to a stack, and a backpack adds rows: the Hide Pack one (30 slots), the next two
@@ -34,15 +37,18 @@ const PACKS := [
 ]
 
 ## What can be carried in stacks so far, in the order the screen lists it.
-const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
+const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "passive_blank", "active_blank"]
-const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar",
+const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
-	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather"}
+	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather",
+	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour and tools at the anvil, and tin arrows at the workbench.", "copper_bar": "For copper armour and tools at the anvil, and for mending waystones.",
+	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
+	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze tools at the anvil.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	"active_blank": "At the forge: infuse it into an active rune, break it down for Memory, or hand it over.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
@@ -56,11 +62,19 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"hide_large": "A mountain goat's hide. For the Hide Satchel, at the workbench.",
 	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
 	"goat_horn": "A mountain goat's horn. For the Horn Bow Grip, at the workbench.",
-	"feather": "From a ptarmigan. For fletching tin arrows, at the workbench."}
+	"feather": "From a ptarmigan. For fletching tin arrows, at the workbench.",
+	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
+	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
+	"horn_bell": "The Rusted Warhorn's bell, from the white hound. Take all three pieces to the forge to make the horn.",
+	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the roost's best thrower. Take all three to the forge.",
+	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
-## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters).
+## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
+## the bar too, to put it down, and stacks as materials do.
 const USED := ["potion"]
 const POTIONS := 10
+## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.
@@ -84,9 +98,14 @@ static func text_of(id: String) -> String:
 	return str(TEXTS[id]) if TEXTS.has(id) else Accessories.text_of(id)
 
 
-## How many of it lie in one slot: an accessory and a piece of armour have a slot to themselves.
+## How many of it lie in one slot: an accessory, a piece of armour and a boss thing have a slot to themselves.
 static func stack_of(id: String) -> int:
-	return 1 if Accessories.has(id) or Armour.has(id) else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS else (POTIONS if id in USED else STACK)
+
+
+## Is it a boss thing (drawn with the double gold edge)?
+static func is_boss(id) -> bool:
+	return id is String and id in BOSS
 
 
 ## The backpack in use: the character's own, or the lab's if that is larger.

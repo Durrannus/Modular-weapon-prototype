@@ -483,13 +483,18 @@ func _pip_and_shop() -> void:
 	_check(shop.is_open and shop.who == 0 and paused and not g.ui.talking(), "speaking to him again opens his shop, and the game stands still")
 	await _frames(2)
 	_check(not folk.panel.visible, "(the quests' corner is put away while a screen is up)")
-	_check(shop.row == 0 and shop.line == Folk.SHOP_LINE, "(on the first row, with a word from him)")
+	_check(shop.row == 0 and shop.line == Folk.SHOP_LINE, "(on the first thing, with a word from him)")
+	_check(shop.items().slice(0, 3) == ["tin_bar", "copper_bar", "potion"] and shop.items()[-1] == "blueprint_bronze",
+		"his stock: the bars and the potion first, the bronze blueprint last (%s)" % str(shop.items()))
 	_check(folk.price("tin_bar") == Folk.TIN_PRICE and folk.price("copper_bar") == Folk.COPPER_PRICE, "(his prices are the lab's)")
 	await _frames(12)
 	shop.confirm()
 	_check(bag.count("tin_bar") == 1 and purse.coins == start - Folk.TIN_PRICE and shop.note == "Bought a tin bar for %d coins." % Folk.TIN_PRICE, "a tin bar for its price (\"%s\")" % shop.note)
+	await _key(KEY_D)
+	_check(shop.row == 1, "the keys move through his stock: D to the right")
 	await _key(KEY_S)
-	_check(shop.row == 1, "the keys move through the rows")
+	_check(shop.row == 3, "(S down a row: two to a row)")
+	await _key(KEY_W)
 	await _key(KEY_ENTER)
 	_check(bag.count("copper_bar") == 1 and purse.coins == start - Folk.TIN_PRICE - Folk.COPPER_PRICE, "Enter buys: a copper bar for its price")
 	var left: int = purse.coins
@@ -503,39 +508,55 @@ func _pip_and_shop() -> void:
 	shop.row = 0
 	shop.confirm()
 	_check(purse.coins == 50 and shop.note == "Your inventory is full.", "a full inventory: nothing, and why (\"%s\")" % shop.note)
-	# Asking about the horn.
-	shop.row = shop.rows().find(Shop.ASK)
-	shop.confirm()
-	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost") and shop.note == "", "asked about the Scrap Crown he says where all three pieces are")
-	purse.kept["horn_body"] = true
-	shop.confirm()
+	# Asking about the horn: Q (Y on a controller).
+	await _key(KEY_Q)
+	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
+	bag.slots.pop_back()
+	bag.put_back("horn_body")
+	shop.ask()
 	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost"), "and only the ones you lack")
 	_check(str(_quest(folk, "crown")["text"]).contains("1 of 3"), "the quest counts the pieces: \"%s\"" % str(_quest(folk, "crown")["text"]))
-	purse.kept["horn_bell"] = true
-	purse.kept["horn_mouthpiece"] = true
-	shop.row = shop.rows().find(Shop.ASK)       # (with all three there is a row above it now: to mend the horn)
-	shop.confirm()
-	_check(shop.line.begins_with("That is all three"), "with all three he says so (\"%s\")" % shop.line)
-	_check(_quest(folk, "crown").is_empty() and str(_quest(folk, "mend").get("name", "")) == "Mend the Horn", "and the quest is now to have him mend it (the rest is tests/highlands_crown.gd's)")
+	bag.put_back("horn_bell")
+	bag.put_back("horn_mouthpiece")
+	var pad_y := InputEventJoypadButton.new()
+	pad_y.button_index = JOY_BUTTON_Y
+	pad_y.pressed = true
+	shop._input(pad_y)
+	_check(shop.line.begins_with("That is all three") and shop.line.contains("forge"), "with all three (Y on a controller asks) he says to take them to the forge (\"%s\")" % shop.line)
+	_check(_quest(folk, "crown").is_empty() and str(_quest(folk, "mend").get("name", "")) == "Make the Horn" and str(_quest(folk, "mend").get("text", "")).contains("forge"),
+		"and the quest is now to make it at the forge (the rest is tests/highlands_crown.gd's)")
 	# Words that fit.
 	var pix := _text_font()
-	var wide: float = Shop.BOX.size.x - 36.0 - 60.0
+	var wide: float = Shop.line_width()
 	for body in [false, true]:
 		for bell in [false, true]:
 			for mouth in [false, true]:
-				purse.kept.clear()
+				for name in ["horn_body", "horn_bell", "horn_mouthpiece"]:
+					bag.take(name, bag.count(name))
 				if body:
-					purse.kept["horn_body"] = true
+					bag.put_back("horn_body")
 				if bell:
-					purse.kept["horn_bell"] = true
+					bag.put_back("horn_bell")
 				if mouth:
-					purse.kept["horn_mouthpiece"] = true
+					bag.put_back("horn_mouthpiece")
 				var n := Shop.lines_of(pix, "\"" + folk.crown_words(0) + "\"", Art.TEXT_SIZE, wide).size()
 				_check(n <= 4, "what he says about the horn fits his plate (%d lines)" % n)
-	purse.kept.clear()
+	for name in ["horn_body", "horn_bell", "horn_mouthpiece"]:
+		bag.take(name, bag.count(name))
 	_check(Shop.lines_of(pix, "\"" + Folk.SHOP_LINE + "\"", Art.TEXT_SIZE, wide).size() <= 4, "(and his greeting)")
 	for line in Folk.FREED_LINES + Folk.MET_LINES + [Folk.WAIT_LINE]:
 		_check((g.ui._wrap(str(line), 470.0) as Array).size() <= 3, "his words fit the speech box (\"%s...\")" % str(line).substr(0, 24))
+	# The bronze blueprint (version 97): learned at once, not carried, and gone from his stock after.
+	purse.coins = Folk.BLUEPRINT_PRICE - 1
+	shop.row = shop.items().find("blueprint_bronze")
+	shop.confirm()
+	_check(not g.loot.knows(0, "bronze") and purse.coins == Folk.BLUEPRINT_PRICE - 1, "the bronze blueprint wants its price (\"%s\")" % shop.note)
+	purse.coins = Folk.BLUEPRINT_PRICE + 1
+	shop.confirm()
+	_check(g.loot.knows(0, "bronze") and purse.coins == 1 and bag.count("blueprint_bronze") == 0, "bought, the blueprint is known, not carried (%d coins left)" % purse.coins)
+	_check(shop.note == "Bought the bronze blueprint: the smelter mixes bronze now." and not shop.items().has("blueprint_bronze") and shop.row < shop.items().size(),
+		"he says what it does, and it leaves his stock (\"%s\")" % shop.note)
+	_check(folk.buy(0, "blueprint_bronze") == "You know it already." and purse.coins == 1, "(it is never sold twice)")
 	# Leaving.
 	await _key(KEY_ESCAPE)
 	_check(not shop.is_open and not paused, "Escape leaves the shop, and the game goes on")
@@ -544,9 +565,11 @@ func _pip_and_shop() -> void:
 	await _press(p, "interact_pressed")
 	_check(shop.is_open, "(and it opens again)")
 	await _frames(12)
-	shop.row = shop.rows().find(Shop.LEAVE)
-	shop.confirm()
-	_check(not shop.is_open and not paused, "LEAVE leaves it too")
+	var pad_b := InputEventJoypadButton.new()
+	pad_b.button_index = JOY_BUTTON_B
+	pad_b.pressed = true
+	shop._input(pad_b)
+	_check(not shop.is_open and not paused, "B on a controller leaves it too")
 	await _frames(3)
 	await _leave(g)
 
@@ -926,8 +949,7 @@ func _shots() -> void:
 	folk.shop.confirm()
 	await _idle(10)
 	await _snap("18_too_few_coins")
-	folk.shop.row = folk.shop.rows().find(Shop.ASK)
-	folk.shop.confirm()
+	folk.shop.ask()
 	await _idle(10)
 	await _snap("19_asked_about_the_horn")
 	folk.shop.close()

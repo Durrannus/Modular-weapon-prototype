@@ -66,7 +66,7 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion"]          # what can go on the hotbar from the inventory
+const USABLE := ["potion", "chest"] # what can go on the hotbar from the inventory (a chest to put down: version 97)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 2.0       # seconds before another potion can be drunk
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -177,7 +177,7 @@ var land                          # land_view.gd
 var players: Array = []
 var hands: Array = []             # a Hand per player
 var wear := {}                    # what has taken blows: key -> {hits, at, need, tile or thing}
-var extras: Array = []            # what else a tool can strike (folk.gd's cage): [{box: Rect2 (world units), can: Callable() -> bool, strike: Callable(i, at)}]
+var extras: Array = []            # what else a tool can strike (folk.gd's cage, loot.gd's chests): [{box: Rect2 (world units), can: Callable() -> bool, strike: Callable(i, at), tool: only that tool (optional)}]
 var clock := 0.0
 var dice := RandomNumberGenerator.new()
 var chips: Array = []             # [{at, vel, life, col, size}] in world units
@@ -190,6 +190,7 @@ var later: Array = []             # [{t, tile}] ground to paint again in a momen
 var sheet: Texture2D              # the tool pictures (art/tools/tools.png) ...
 var boxes := {}                   # ... and where each one is on it: name -> {box: [x, y, w, h], pivot, strike, foot}
 var metal_sheet: Texture2D        # the tin and copper tools (version 86: art/tools/tools_metal.png; their boxes say "metal")
+var bronze_sheet: Texture2D       # the bronze ones (version 97: Claude's stand-ins, art/tools/tools_bronze.png; "bronze")
 var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fall (art/dig_fx/dig_fx.png) ...
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
@@ -218,6 +219,12 @@ func _ready() -> void:
 	for name in metal:
 		var info: Dictionary = (metal[name] as Dictionary).duplicate(true)
 		info["metal"] = true
+		boxes[name] = info
+	bronze_sheet = Art.texture("tools/tools_bronze.png")
+	var bronze: Dictionary = Art.json("tools/tools_bronze.json").get("sprites", {})
+	for name in bronze:
+		var info: Dictionary = (bronze[name] as Dictionary).duplicate(true)
+		info["bronze"] = true
 		boxes[name] = info
 	fx_sheet = Art.texture("dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
@@ -522,6 +529,16 @@ func use(i: int) -> bool:
 			Sfx.play(game, "pickup", -8.0, 1.6)
 			h.gained[id] = clock
 			return true
+		"chest":
+			# Put down in front of you, at the base (version 97: loot.gd's storage).
+			var why: String = game.loot.put_down(i) if game != null and "loot" in game and game.loot != null else "Nowhere to put it."
+			if why != "":
+				_tell(p, h, why)
+				Sfx.play(game, "click", -10.0, 0.6)
+				return false
+			h.bag.take(id, 1)
+			h.gained[id] = clock
+			return true
 	return false
 
 
@@ -592,8 +609,10 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 				best_d = d
 				break
 			d += 3.0
-	# What is not the land's own (Pip's cage): any tool strikes it.
+	# What is not the land's own (Pip's cage): any tool strikes it. (A chest only the pickaxe: version 97.)
 	for e in extras:
+		if e.has("tool") and str(e["tool"]) != tool:
+			continue
 		if not bool((e["can"] as Callable).call()):
 			continue
 		var box: Rect2 = e["box"]
@@ -1263,8 +1282,10 @@ func _sprite(ci: CanvasItem, name: String, at: Vector2, px: float, tint := Color
 	return size
 
 
-## The sheet a tool picture is on: the basic tools' or the metal ones'.
+## The sheet a tool picture is on: the basic tools', the tin and copper ones' or the bronze ones'.
 func _tex(info: Dictionary) -> Texture2D:
+	if bool(info.get("bronze", false)):
+		return bronze_sheet
 	return metal_sheet if bool(info.get("metal", false)) else sheet
 
 
@@ -1429,12 +1450,23 @@ func weapon_name(i: int) -> String:
 	return "Weapon"
 
 
-## Slot 1's picture: the HUD's glyph of the kind of weapon in the hands (12 by 12), in the middle of the slot.
+## Slot 1's picture: the Art builder's bar icon of the kind of weapon in the hands (version 97: art/items/
+## belt_weapon_<kind>.png, 16 by 16, drawn like a tool's belt picture; from weapon-bar-icons-v1), in the middle of the
+## slot. (Version 96 had the HUD's 12 by 12 glyph there: it is still the fallback.)
 func _draw_weapon_slot(ci: CanvasItem, i: int, r: Rect2, tint: Color) -> void:
-	var kind := str(players[i].weapon.get("weapon", "sword"))
-	var glyph := Art.texture("hud/weapon_%s.png" % kind)
-	if glyph != null:
-		ci.draw_texture(glyph, (r.position + (r.size - glyph.get_size()) * 0.5).floor(), tint)
+	var kind := weapon_kind(i)
+	var pic := Art.texture("items/belt_weapon_%s.png" % kind)
+	if pic == null:
+		pic = Art.texture("hud/weapon_%s.png" % kind)
+	if pic != null:
+		ci.draw_texture(pic, (r.position + (r.size - pic.get_size()) * 0.5).floor(), tint)
+
+
+## The kind of weapon player i has ("sword", "bow", "hammer", "staff"), taken off or not.
+func weapon_kind(i: int) -> String:
+	if game != null and "builds" in game and i < game.builds.size() and game.builds[i] != null:
+		return str(game.builds[i].weapon())
+	return str(players[i].weapon.get("weapon", "sword"))
 
 
 ## How long what you win shows beside the hotbar (version 70: the hotbar takes the room the counts had, so they show
