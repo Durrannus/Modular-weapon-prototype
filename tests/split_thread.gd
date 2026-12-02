@@ -757,7 +757,7 @@ func _finds() -> void:
 		{"id": "shale_limbs", "name": "the Shale Limbs", "site": "gorge", "tile": Vector2i(30, 10), "foot": Vector2(488, 172)}]
 	finds.setup(plan)
 	await _frames(2)
-	_check(game.interactables.size() == 3 and str(game.interactables[1]["text"]) == "Take the Split thread", "each find is something to take where it lies (F, or A on a pad)")
+	_check(game.interactables.size() == 3 and str(game.interactables[1]["text"]) == "Take the Split thread", "each find is something to take where it lies (E or F, or Y on a pad)")
 	_check(finds.spots[1]["node"].visible and (game.interactables[1]["can"] as Callable).call(0), "it shows while the character has not taken it")
 	(game.interactables[1]["use"] as Callable).call(0)
 	await _frames(2)

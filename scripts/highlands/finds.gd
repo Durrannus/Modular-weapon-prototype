@@ -32,9 +32,7 @@ const SORT_BIAS := 14.0          # as land_view.gd: players sort by their middle
 const REACH := 54.0              # how near it you stand to take it
 const NEAR := 4.0                # tiles: a spot this near where it should lie will do
 const BY_REACH := 5.0            # tiles: the thing it lies by stands within the place, or this far past its edge
-const BOB := 1.5                 # the thing on the slab rises and falls this many art pixels ...
-const BOB_TIME := 2.4            # ... once in this many seconds
-const GLINT_EVERY := 1.7         # and glints this often
+const GLINT_EVERY := 1.7         # the thing on the slab glints this often
 
 var game                         # the Highlands scene (its `owned`, interactables, loot to say things, save_now)
 var world: Node2D                # the y-sorted layer everything stands in
@@ -179,8 +177,8 @@ func picture(k: int) -> Texture2D:
 	return Art.texture("swing/bow/limbs/%s_icon.png" % id)
 
 
-## One find: a slab of grey shale on the ground with the thing lying over it, rising and falling a little, a glint
-## now and then. (Claude's stand-in drawing, in art pixels.)
+## One find: a slab of grey shale on the ground with the thing lying flat on it, and a glint now and then so it can
+## be found. (Claude's stand-in drawing, in art pixels: the forge's pictures, laid down and made smaller.)
 func _draw_spot(n: Node2D, k: int) -> void:
 	n.draw_set_transform(Vector2(0, SORT_BIAS), 0.0, Vector2(UNIT, UNIT))
 	# Its shadow, then the slab: a flat stone, darker at its front edge.
@@ -191,18 +189,22 @@ func _draw_spot(n: Node2D, k: int) -> void:
 	n.draw_line(Vector2(-9, -1), Vector2(9, -1), Color("#2c2f36"), 1.0)
 	n.draw_line(Vector2(-3, -5), Vector2(1, -4), Color("#6e7674"), 1.0)
 	var tex := picture(k)
-	var lift := -10.0 - roundf(BOB * (0.5 + 0.5 * sin(TAU * clock / BOB_TIME + float(k))))
+	var top := -4.0
 	if tex != null:
+		# Laid flat on the slab: a thread's ring seen from above at a slant, a part lying across it.
 		var size := tex.get_size()
-		var at := Vector2(-roundf(size.x * 0.5), lift - size.y)
-		# A soft light under it, so it reads as something lying there to take.
-		n.draw_circle(Vector2(0, lift - size.y * 0.5), maxf(size.x, size.y) * 0.5, Color(1.0, 0.86, 0.55, 0.12))
-		n.draw_texture(tex, at)
+		var squash := Vector2(0.5, 0.3) if SwingBuild.FITTINGS.has(str(spots[k]["id"])) else Vector2(0.375, 0.375)
+		var w := roundf(size.x * squash.x)
+		var h := maxf(roundf(size.y * squash.y), 3.0)
+		top = -3.0 - h
+		n.draw_colored_polygon(PackedVector2Array([Vector2(-w * 0.5, -3), Vector2(w * 0.5, -3), Vector2(w * 0.5 - 1, -2), Vector2(-w * 0.5 + 1, -2)]),
+			Color(0.1, 0.1, 0.13, 0.5))
+		n.draw_texture_rect(tex, Rect2(Vector2(-roundf(w * 0.5), top), Vector2(w, h)), false)
 	# The glint: a small four-pointed star at its top right, for a moment.
 	var g := fmod(clock + float(k) * 0.6, GLINT_EVERY)
 	if g < 0.24:
-		var s := 3.0 if g < 0.12 else 2.0
-		var c := Vector2(7, lift - 22.0)
+		var s := 2.0 if g < 0.12 else 1.0
+		var c := Vector2(5, top)
 		var col := Color(1.0, 0.97, 0.85, 0.95)
 		n.draw_line(c - Vector2(s, 0), c + Vector2(s, 0), col, 1.0)
 		n.draw_line(c - Vector2(0, s), c + Vector2(0, s), col, 1.0)
