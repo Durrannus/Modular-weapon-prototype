@@ -1,5 +1,5 @@
 {
- "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured).",
+ "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured). Version 106: the iron head types, arrowheads and crystal cuts and every tin, copper and bronze part have their own pictures (Art builder 2), so only the found parts are left; a found blade, limb or head borrows the made part of its own metal and shape, the rest a part of their kind (`tint` is kept for a metal's part that borrows another metal's picture).",
  "tint": {
   "tin": [
    "#5a6468",
@@ -20,41 +20,9 @@
  "books": {
   "swing/bow/bow.json": {
    "limbs": {
-    "iron_recurve": "iron_shortbow",
-    "iron_hunters": "iron_longbow",
-    "tin_longbow": "iron_longbow",
-    "tin_recurve": "iron_shortbow",
-    "tin_hunters": "iron_longbow",
-    "copper_shortbow": "iron_shortbow",
-    "copper_longbow": "iron_longbow",
-    "copper_recurve": "iron_shortbow",
-    "copper_hunters": "iron_longbow",
-    "bronze_shortbow": "iron_shortbow",
-    "bronze_longbow": "iron_longbow",
-    "bronze_recurve": "iron_shortbow",
-    "bronze_hunters": "iron_longbow",
-    "goatsinew_limbs": "iron_longbow"
+    "goatsinew_limbs": "copper_longbow"
    },
-   "arrows": {
-    "iron_broadhead": "iron_arrows",
-    "iron_bodkin": "iron_arrows",
-    "iron_fletched": "iron_arrows",
-    "iron_barbed": "iron_arrows",
-    "tin_broadhead": "iron_arrows",
-    "tin_bodkin": "iron_arrows",
-    "tin_fletched": "iron_arrows",
-    "tin_barbed": "iron_arrows",
-    "copper_arrows": "iron_arrows",
-    "copper_broadhead": "iron_arrows",
-    "copper_bodkin": "iron_arrows",
-    "copper_fletched": "iron_arrows",
-    "copper_barbed": "iron_arrows",
-    "bronze_arrows": "iron_arrows",
-    "bronze_broadhead": "iron_arrows",
-    "bronze_bodkin": "iron_arrows",
-    "bronze_fletched": "iron_arrows",
-    "bronze_barbed": "iron_arrows"
-   },
+   "arrows": {},
    "grips": {
     "harehide_grip": "wrapped_bow_grip",
     "ptarmigan_grip": "wooden_bow_grip"
@@ -66,21 +34,8 @@
   },
   "swing/hammer/hammer.json": {
    "heads": {
-    "iron_spiked": "iron_warhammer",
-    "iron_sledge": "iron_maul",
-    "tin_warhammer": "iron_warhammer",
-    "tin_spiked": "iron_warhammer",
-    "tin_sledge": "iron_maul",
-    "copper_maul": "iron_maul",
-    "copper_warhammer": "iron_warhammer",
-    "copper_spiked": "iron_warhammer",
-    "copper_sledge": "iron_maul",
-    "bronze_maul": "iron_maul",
-    "bronze_warhammer": "iron_warhammer",
-    "bronze_spiked": "iron_warhammer",
-    "bronze_sledge": "iron_maul",
-    "quarry_sledge": "iron_maul",
-    "scrap_spiked": "iron_warhammer"
+    "quarry_sledge": "copper_sledge",
+    "scrap_spiked": "tin_spiked"
    },
    "hafts": {
     "goathorn_haft": "bound_haft",
@@ -92,42 +47,9 @@
   },
   "swing/staff/staff.json": {
    "heads": {
-    "iron_wand": "iron_apprentice",
-    "iron_rod": "iron_apprentice",
-    "iron_orb": "iron_storm",
-    "tin_wand": "iron_apprentice",
-    "tin_rod": "iron_apprentice",
-    "tin_orb": "iron_storm",
-    "copper_apprentice": "iron_apprentice",
-    "copper_wand": "iron_apprentice",
-    "copper_rod": "iron_apprentice",
-    "copper_orb": "iron_storm",
-    "bronze_apprentice": "iron_apprentice",
-    "bronze_wand": "iron_apprentice",
-    "bronze_rod": "iron_apprentice",
-    "bronze_orb": "iron_storm",
-    "geode_head": "iron_apprentice"
+    "geode_head": "copper_apprentice"
    },
-   "crystals": {
-    "iron_cluster": "iron_crystal",
-    "iron_shard": "iron_crystal",
-    "iron_spike": "iron_crystal",
-    "iron_ring": "iron_crystal",
-    "tin_cluster": "iron_crystal",
-    "tin_shard": "iron_crystal",
-    "tin_spike": "iron_crystal",
-    "tin_ring": "iron_crystal",
-    "copper_crystal": "iron_crystal",
-    "copper_cluster": "iron_crystal",
-    "copper_shard": "iron_crystal",
-    "copper_spike": "iron_crystal",
-    "copper_ring": "iron_crystal",
-    "bronze_crystal": "iron_crystal",
-    "bronze_cluster": "iron_crystal",
-    "bronze_shard": "iron_crystal",
-    "bronze_spike": "iron_crystal",
-    "bronze_ring": "iron_crystal"
-   },
+   "crystals": {},
    "shafts": {
     "goathorn_shaft": "twisted_shaft",
     "old_keepers_shaft": "carved_shaft"
@@ -138,28 +60,11 @@
   },
   "swing/swing_path.json": {
    "blades": {
-    "tin_dagger": "iron_dagger",
-    "tin_sabre": "iron_sabre",
-    "tin_rapier": "iron_rapier",
-    "tin_falchion": "iron_falchion",
-    "tin_greatsword": "iron_greatsword",
-    "copper_dagger": "iron_dagger",
-    "copper_sabre": "iron_sabre",
-    "copper_broadsword": "iron_broadsword",
-    "copper_rapier": "iron_rapier",
-    "copper_falchion": "iron_falchion",
-    "copper_greatsword": "iron_greatsword",
-    "bronze_dagger": "iron_dagger",
-    "bronze_sabre": "iron_sabre",
-    "bronze_broadsword": "iron_broadsword",
-    "bronze_rapier": "iron_rapier",
-    "bronze_falchion": "iron_falchion",
-    "bronze_greatsword": "iron_greatsword",
-    "copper_dirk": "iron_dagger",
-    "goblin_chopper": "iron_falchion",
-    "ochre_sabre": "iron_sabre",
-    "slingers_needle": "iron_rapier",
-    "brutes_slab": "iron_greatsword"
+    "copper_dirk": "copper_dagger",
+    "goblin_chopper": "tin_falchion",
+    "ochre_sabre": "copper_sabre",
+    "slingers_needle": "tin_rapier",
+    "brutes_slab": "copper_greatsword"
    },
    "grips": {
     "rope_grip": "wrapped_grip",

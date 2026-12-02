@@ -449,6 +449,1274 @@
      16
     ]
    }
+  },
+  "iron_recurve": {
+   "name": "Iron Recurve",
+   "slots": 2,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       2
+      ],
+      [
+       3,
+       20
+      ]
+     ],
+     [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       20
+      ]
+     ],
+     [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       20
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ],
+     [
+      6,
+      5
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     1,
+     10
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ],
+     [
+      14,
+      35,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     1,
+     23
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "iron_hunters": {
+   "name": "Iron Hunter's Bow",
+   "slots": 2,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ],
+     [
+      7,
+      8
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     5,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ],
+     [
+      14,
+      41,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     5,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "copper_shortbow": {
+   "name": "Copper Shortbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       22
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       22
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       21
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     3,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     3,
+     31
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "bronze_shortbow": {
+   "name": "Bronze Shortbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       22
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       22
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       21
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     3,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     3,
+     31
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "tin_longbow": {
+   "name": "Tin Longbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     4,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     4,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "copper_longbow": {
+   "name": "Copper Longbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     4,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     4,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "bronze_longbow": {
+   "name": "Bronze Longbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     4,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     4,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "tin_recurve": {
+   "name": "Tin Recurve",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       2
+      ],
+      [
+       3,
+       20
+      ]
+     ],
+     [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       20
+      ]
+     ],
+     [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       20
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     1,
+     10
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     1,
+     23
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "copper_recurve": {
+   "name": "Copper Recurve",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       2
+      ],
+      [
+       3,
+       20
+      ]
+     ],
+     [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       20
+      ]
+     ],
+     [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       20
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     1,
+     10
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     1,
+     23
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "bronze_recurve": {
+   "name": "Bronze Recurve",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     23
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     11
+    ],
+    "pull": 6,
+    "tips": [
+     [
+      [
+       3,
+       2
+      ],
+      [
+       3,
+       20
+      ]
+     ],
+     [
+      [
+       2,
+       2
+      ],
+      [
+       2,
+       20
+      ]
+     ],
+     [
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       20
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      6
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     59
+    ],
+    "foot": [
+     18,
+     58
+    ],
+    "tip": [
+     1,
+     10
+    ],
+    "slot_rects": [
+     [
+      14,
+      47,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     34
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     1,
+     23
+    ]
+   },
+   "icon": {
+    "size": [
+     48,
+     16
+    ]
+   }
+  },
+  "tin_hunters": {
+   "name": "Tin Hunter's Bow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     5,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     5,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "copper_hunters": {
+   "name": "Copper Hunter's Bow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     5,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     5,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
+  },
+  "bronze_hunters": {
+   "name": "Bronze Hunter's Bow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     5,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     5,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
   }
  },
  "grips": {
@@ -782,6 +2050,690 @@
      5
     ],
     "note": "slim (21 Nov); lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "iron_broadhead": {
+   "name": "Iron Broadhead Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "iron_bodkin": {
+   "name": "Iron Bodkin Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "iron_fletched": {
+   "name": "Iron Fletched Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "iron_barbed": {
+   "name": "Iron Barbed Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "copper_arrows": {
+   "name": "Copper Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "bronze_arrows": {
+   "name": "Bronze Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "tin_broadhead": {
+   "name": "Tin Broadhead Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "copper_broadhead": {
+   "name": "Copper Broadhead Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "bronze_broadhead": {
+   "name": "Bronze Broadhead Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "tin_bodkin": {
+   "name": "Tin Bodkin Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "copper_bodkin": {
+   "name": "Copper Bodkin Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "bronze_bodkin": {
+   "name": "Bronze Bodkin Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     5
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "tin_fletched": {
+   "name": "Tin Fletched Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "copper_fletched": {
+   "name": "Copper Fletched Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "bronze_fletched": {
+   "name": "Bronze Fletched Arrows",
+   "fly": {
+    "size": [
+     13,
+     3
+    ],
+    "nock": [
+     0,
+     1
+    ],
+    "tip": [
+     12,
+     1
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "tin_barbed": {
+   "name": "Tin Barbed Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "copper_barbed": {
+   "name": "Copper Barbed Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
+   },
+   "icon": {
+    "size": [
+     32,
+     13
+    ]
+   }
+  },
+  "bronze_barbed": {
+   "name": "Bronze Barbed Arrows",
+   "fly": {
+    "size": [
+     13,
+     5
+    ],
+    "nock": [
+     0,
+     2
+    ],
+    "tip": [
+     12,
+     2
+    ]
+   },
+   "stuck": {
+    "size": [
+     8,
+     3
+    ],
+    "frames": 2,
+    "note": "points right like the flying arrow; the right end is in the floor or wall"
+   },
+   "forge": {
+    "size": [
+     45,
+     7
+    ],
+    "note": "lies across the grip's hold, pointing right"
    },
    "icon": {
     "size": [

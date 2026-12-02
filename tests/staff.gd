@@ -524,7 +524,7 @@ func _run() -> void:
 		e.hp = e.max_hp
 	_check(orb != null and _near(orb.speed, 520.0 * 0.4), "the orb is slow: 208 px a second")
 	await _frames(110)
-	_check(_near(_lost(target), 4.158) and _near(_lost(neighbour), 4.158), "it bursts wide: the enemy it lands on and one 80 px from it take 4.16 each (an orb is a finisher, 110% since Darren's lab) (%.2f, %.2f)" % [_lost(target), _lost(neighbour)])
+	_check(_near(_lost(target), 4.158) and _near(_lost(neighbour), 4.158), "it bursts wide: the enemy it lands on and one 80 px from it take 4.16 each (an orb is a finisher, 110%% since Darren's lab) (%.2f, %.2f)" % [_lost(target), _lost(neighbour)])
 	_check(_lost(apart) == 0.0, "one 115 px away does not (the orb's burst reaches 88)")
 	for e in [target, neighbour, apart]:
 		e.queue_free()

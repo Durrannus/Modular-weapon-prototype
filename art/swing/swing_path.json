@@ -398,6 +398,737 @@
      13
     ]
    }
+  },
+  "tin_dagger": {
+   "name": "Tin Dagger",
+   "shape": "dagger",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     11
+    ],
+    "slot_rects": [
+     [
+      1,
+      9,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     15,
+     63
+    ],
+    "slot_rects": [
+     [
+      3,
+      49,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     7,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     28,
+     13
+    ]
+   }
+  },
+  "copper_dagger": {
+   "name": "Copper Dagger",
+   "shape": "dagger",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     11
+    ],
+    "slot_rects": [
+     [
+      1,
+      9,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     15,
+     63
+    ],
+    "slot_rects": [
+     [
+      3,
+      49,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     7,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     28,
+     13
+    ]
+   }
+  },
+  "bronze_dagger": {
+   "name": "Bronze Dagger",
+   "shape": "dagger",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     11
+    ],
+    "slot_rects": [
+     [
+      1,
+      9,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     15,
+     63
+    ],
+    "slot_rects": [
+     [
+      3,
+      49,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     7,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     28,
+     13
+    ]
+   }
+  },
+  "tin_sabre": {
+   "name": "Tin Sabre",
+   "shape": "sabre",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     93
+    ],
+    "slot_rects": [
+     [
+      9,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     26,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "copper_sabre": {
+   "name": "Copper Sabre",
+   "shape": "sabre",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     93
+    ],
+    "slot_rects": [
+     [
+      9,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     26,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "bronze_sabre": {
+   "name": "Bronze Sabre",
+   "shape": "sabre",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     93
+    ],
+    "slot_rects": [
+     [
+      9,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     26,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "copper_broadsword": {
+   "name": "Copper Broadsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     5,
+     22
+    ],
+    "slot_rects": [
+     [
+      2,
+      20,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     21,
+     99
+    ],
+    "slot_rects": [
+     [
+      6,
+      85,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     10,
+     0
+    ]
+   },
+   "shape": "broadsword",
+   "icon": {
+    "size": [
+     42,
+     13
+    ]
+   }
+  },
+  "bronze_broadsword": {
+   "name": "Bronze Broadsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     5,
+     22
+    ],
+    "slot_rects": [
+     [
+      2,
+      20,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     21,
+     99
+    ],
+    "slot_rects": [
+     [
+      6,
+      85,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     10,
+     0
+    ]
+   },
+   "shape": "broadsword",
+   "icon": {
+    "size": [
+     42,
+     13
+    ]
+   }
+  },
+  "tin_rapier": {
+   "name": "Tin Rapier",
+   "shape": "rapier",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     33
+    ],
+    "slot_rects": [
+     [
+      1,
+      31,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     13,
+     135
+    ],
+    "slot_rects": [
+     [
+      2,
+      121,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     6,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     13
+    ]
+   }
+  },
+  "copper_rapier": {
+   "name": "Copper Rapier",
+   "shape": "rapier",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     33
+    ],
+    "slot_rects": [
+     [
+      1,
+      31,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     13,
+     135
+    ],
+    "slot_rects": [
+     [
+      2,
+      121,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     6,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     13
+    ]
+   }
+  },
+  "bronze_rapier": {
+   "name": "Bronze Rapier",
+   "shape": "rapier",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     33
+    ],
+    "slot_rects": [
+     [
+      1,
+      31,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     13,
+     135
+    ],
+    "slot_rects": [
+     [
+      2,
+      121,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     6,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     13
+    ]
+   }
+  },
+  "tin_falchion": {
+   "name": "Tin Falchion",
+   "shape": "falchion",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     29,
+     93
+    ],
+    "slot_rects": [
+     [
+      10,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     13,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "copper_falchion": {
+   "name": "Copper Falchion",
+   "shape": "falchion",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     29,
+     93
+    ],
+    "slot_rects": [
+     [
+      10,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     13,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "bronze_falchion": {
+   "name": "Bronze Falchion",
+   "shape": "falchion",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     29,
+     93
+    ],
+    "slot_rects": [
+     [
+      10,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     13,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "tin_greatsword": {
+   "name": "Tin Greatsword",
+   "shape": "greatsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     36
+    ],
+    "slot_rects": [
+     [
+      3,
+      34,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     31,
+     147
+    ],
+    "slot_rects": [
+     [
+      11,
+      133,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     15,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     62,
+     13
+    ]
+   }
+  },
+  "copper_greatsword": {
+   "name": "Copper Greatsword",
+   "shape": "greatsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     36
+    ],
+    "slot_rects": [
+     [
+      3,
+      34,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     31,
+     147
+    ],
+    "slot_rects": [
+     [
+      11,
+      133,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     15,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     62,
+     13
+    ]
+   }
+  },
+  "bronze_greatsword": {
+   "name": "Bronze Greatsword",
+   "shape": "greatsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     36
+    ],
+    "slot_rects": [
+     [
+      3,
+      34,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     31,
+     147
+    ],
+    "slot_rects": [
+     [
+      11,
+      133,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     15,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     62,
+     13
+    ]
+   }
   }
  },
  "grips": {

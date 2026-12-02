@@ -190,7 +190,7 @@ func _run() -> void:
 			_check(all, "%s has its pictures (%s)" % [id, ", ".join(whats)])
 	_check(Art.json("swing/bow/bow.json")["limbs"].has("iron_recurve") and Art.json("swing/hammer/hammer.json")["heads"].has("iron_sledge") and Art.json("swing/staff/staff.json")["crystals"].has("iron_ring"),
 		"and the art books know where on it things go (lent from the part it stands in for)")
-	_check(Art.stand_in("swing/bow/limbs/iron_shortbow_hand.png") == "" and Art.stand_in("swing/bow/limbs/iron_recurve_hand.png") == "swing/bow/limbs/iron_shortbow_hand.png", "(a part with its own pictures borrows none)")
+	_check(Art.stand_in("swing/bow/limbs/iron_shortbow_hand.png") == "" and Art.stand_in("swing/bow/limbs/iron_recurve_hand.png") == "" and Art.stand_in("swing/bow/limbs/goatsinew_limbs_hand.png") == "swing/bow/limbs/copper_longbow_hand.png", "(a part with its own pictures borrows none: since version 106 only the found parts borrow, a found limb the made limb of its metal and shape)")
 
 	# --- The arrowheads and the crystals' cuts --------------------------------------------------
 	var b = SwingBuild.new()

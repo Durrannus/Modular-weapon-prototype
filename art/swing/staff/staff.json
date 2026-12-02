@@ -193,6 +193,686 @@
      21
     ]
    }
+  },
+  "iron_wand": {
+   "name": "Iron Wand Head",
+   "slots": 2,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ],
+     [
+      3,
+      11,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     2.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ],
+     [
+      8,
+      24,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     8.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "iron_rod": {
+   "name": "Iron Rod Head",
+   "slots": 2,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ],
+     [
+      3,
+      11,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ],
+     [
+      8,
+      24,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     10.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "iron_orb": {
+   "name": "Iron Orb Head",
+   "slots": 2,
+   "hand": {
+    "size": [
+     11,
+     16
+    ],
+    "slot_rects": [
+     [
+      5,
+      14,
+      1,
+      1
+     ],
+     [
+      5,
+      12,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     5.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     39,
+     48
+    ],
+    "slot_rects": [
+     [
+      15,
+      36,
+      9,
+      9
+     ],
+     [
+      15,
+      24,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     19.5,
+     11.5
+    ]
+   },
+   "icon": {
+    "size": [
+     26,
+     21
+    ]
+   }
+  },
+  "copper_apprentice": {
+   "name": "Copper-shod Crook",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     11
+    ],
+    "slot_rects": [
+     [
+      3,
+      9,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     3.5
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     36
+    ],
+    "slot_rects": [
+     [
+      9,
+      24,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     13.5,
+     11.0
+    ]
+   },
+   "icon": {
+    "size": [
+     25,
+     19
+    ]
+   }
+  },
+  "bronze_apprentice": {
+   "name": "Bronze-shod Crook",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     11
+    ],
+    "slot_rects": [
+     [
+      3,
+      9,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     3.5
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     36
+    ],
+    "slot_rects": [
+     [
+      9,
+      24,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     13.5,
+     11.0
+    ]
+   },
+   "icon": {
+    "size": [
+     25,
+     19
+    ]
+   }
+  },
+  "tin_wand": {
+   "name": "Tin Wand Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     2.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     8.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "copper_wand": {
+   "name": "Copper Wand Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     2.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     8.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "bronze_wand": {
+   "name": "Bronze Wand Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     2.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     8.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "tin_rod": {
+   "name": "Tin Rod Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     10.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "copper_rod": {
+   "name": "Copper Rod Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     10.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "bronze_rod": {
+   "name": "Bronze Rod Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     10.5
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
+  },
+  "tin_orb": {
+   "name": "Tin Orb Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     11,
+     16
+    ],
+    "slot_rects": [
+     [
+      5,
+      14,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     5.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     39,
+     48
+    ],
+    "slot_rects": [
+     [
+      15,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     19.5,
+     11.5
+    ]
+   },
+   "icon": {
+    "size": [
+     26,
+     21
+    ]
+   }
+  },
+  "copper_orb": {
+   "name": "Copper Orb Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     11,
+     16
+    ],
+    "slot_rects": [
+     [
+      5,
+      14,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     5.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     39,
+     48
+    ],
+    "slot_rects": [
+     [
+      15,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     19.5,
+     11.5
+    ]
+   },
+   "icon": {
+    "size": [
+     26,
+     21
+    ]
+   }
+  },
+  "bronze_orb": {
+   "name": "Bronze Orb Head",
+   "slots": 1,
+   "hand": {
+    "size": [
+     11,
+     16
+    ],
+    "slot_rects": [
+     [
+      5,
+      14,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     5.5,
+     5.5
+    ]
+   },
+   "forge": {
+    "size": [
+     39,
+     48
+    ],
+    "slot_rects": [
+     [
+      15,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     19.5,
+     11.5
+    ]
+   },
+   "icon": {
+    "size": [
+     26,
+     21
+    ]
+   }
   }
  },
  "shafts": {
@@ -616,6 +1296,294 @@
   },
   "iron_crystal": {
    "name": "Iron-set Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "iron_cluster": {
+   "name": "Iron Cluster Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "iron_shard": {
+   "name": "Iron Shard Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "iron_spike": {
+   "name": "Iron Spike Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "iron_ring": {
+   "name": "Iron Ring Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "copper_crystal": {
+   "name": "Copper-set Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "bronze_crystal": {
+   "name": "Bronze-set Crystal",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "tin_cluster": {
+   "name": "Tin-set Cluster",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#d0dcd8",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "copper_cluster": {
+   "name": "Copper-set Cluster",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "bronze_cluster": {
+   "name": "Bronze-set Cluster",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "tin_shard": {
+   "name": "Tin-set Shard",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#d0dcd8",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "copper_shard": {
+   "name": "Copper-set Shard",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "bronze_shard": {
+   "name": "Bronze-set Shard",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "tin_spike": {
+   "name": "Tin-set Spike",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#d0dcd8",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "copper_spike": {
+   "name": "Copper-set Spike",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "bronze_spike": {
+   "name": "Bronze-set Spike",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "tin_ring": {
+   "name": "Tin-set Ring",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#d0dcd8",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "copper_ring": {
+   "name": "Copper-set Ring",
+   "hand_size": [
+    5,
+    5
+   ],
+   "colour": "#ffec98",
+   "forge_size": [
+    13,
+    15
+   ],
+   "icon_size": [
+    22,
+    25
+   ]
+  },
+  "bronze_ring": {
+   "name": "Bronze-set Ring",
    "hand_size": [
     5,
     5
