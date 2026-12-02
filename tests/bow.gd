@@ -27,6 +27,10 @@ func _check(ok: bool, what: String) -> void:
 		fails += 1
 
 
+func _near(a: float, b: float, slack := 0.01) -> bool:
+	return absf(a - b) <= slack
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await physics_frame
@@ -461,8 +465,111 @@ func _run() -> void:
 	var ratio := bow_dps / sword_dps
 	_check(ratio > 0.6 and ratio < 0.9, "iron shortbow %.1f damage a second, iron broadsword %.1f: the bow does %.2f of the sword's" % [bow_dps, sword_dps, ratio])
 
+	await _quiver(home)
+
 	print("RESULT: " + ("all passed" if fails == 0 else "%d FAILED" % fails))
 	quit(1 if fails > 0 else 0)
+
+
+## The quiver (version 107).
+func _quiver(home: Vector2) -> void:
+	# --- The quiver (version 107, Darren's 1 December lines): about 12 shots, then it reloads by itself in about
+	# 1.5 seconds, or sooner with the reload button (G; Y on a controller); the refill is free. ---
+	p.global_position = home
+	p.reset_physics_interpolation()
+	await _still()
+	p.quiver = -1
+	p.reload_t = 0.0
+	_check(Player.QUIVER == 12 and _near(Player.RELOAD_TIME, 1.5) and p.quiver_left() == 12, "a bow's quiver holds 12 arrows, and reloads in 1.5 seconds (%d)" % p.quiver_left())
+	var q_post = _slime(Vector2(200, 0))
+	await _frames(2)
+	var spent := 0
+	var last: int = p.quiver_left()
+	p._reset_combo()
+	p.input.attack_held = true
+	p.input.attack_pressed = true
+	await _frames(1)
+	p.input.attack_pressed = false
+	for i in 60 * 30:
+		await _frames(1)
+		if p.quiver_left() < last:
+			spent += last - p.quiver_left()
+		last = p.quiver_left()
+		if p.reloading():
+			break
+	_check(spent == 12 and p.quiver_left() == 0 and p.reloading(), "twelve shots empty it, and it starts to reload by itself (%d shot)" % spent)
+	var waited := 0
+	var shot_while := false
+	var lost_before: float = _lost(q_post)
+	var loosed: float = p.bow_loosed
+	for i in 200:
+		await _frames(1)
+		if p.bow_loosed != loosed:
+			shot_while = true
+		if not p.reloading():
+			break
+		waited += 1
+	_check(absf(waited / 60.0 - 1.5) < 0.05, "the reload takes 1.5 seconds (%.2f)" % (waited / 60.0))
+	_check(not shot_while, "with the attack held all the while, no arrow goes while it reloads")
+	_check(p.quiver_left() == 12, "then it is full again, free")
+	await _frames(40)
+	_check(_lost(q_post) > lost_before, "and holding attack, the shooting goes on")
+	p.input.attack_held = false
+	q_post.queue_free()
+	await _still()
+	p.quiver = -1
+	await _shots(3)
+	_check(p.quiver_left() == 9 and not p.reloading(), "three shots leave nine")
+	p.input.reload_pressed = true
+	await _frames(1)
+	p.input.reload_pressed = false
+	_check(p.reloading(), "the reload button reloads a quiver that is not empty yet")
+	await _frames(95)
+	_check(p.quiver_left() == 12 and not p.reloading(), "and fills it in the same 1.5 seconds")
+	p.input.reload_pressed = true
+	await _frames(1)
+	p.input.reload_pressed = false
+	_check(not p.reloading(), "a full quiver isn't reloaded")
+	await _shots(1)
+	# On a controller Y is the reload, unless you stand at something it uses (then it is that).
+	p.interact_ready = true
+	p.input.using_pad = true
+	p.input.reload_pressed = true
+	await _frames(1)
+	p.input.reload_pressed = false
+	_check(not p.reloading(), "on a controller, Y at something usable uses it and doesn't reload")
+	p.input.using_pad = false
+	p.input.reload_pressed = true
+	await _frames(1)
+	p.input.reload_pressed = false
+	_check(p.reloading(), "on the keyboard G reloads there all the same")
+	p.interact_ready = false
+	await _frames(95)
+	var held := InputMap.action_get_events("reload")
+	var keys := []
+	for ev in held:
+		if ev is InputEventKey:
+			keys.append((ev as InputEventKey).physical_keycode if (ev as InputEventKey).physical_keycode != 0 else (ev as InputEventKey).keycode)
+		elif ev is InputEventJoypadButton:
+			keys.append("pad %d" % (ev as InputEventJoypadButton).button_index)
+	_check(KEY_G in keys and ("pad %d" % JOY_BUTTON_Y) in keys, "the reload is G on the keyboard and Y on a controller %s" % [keys])
+	# The counter by the character, and the reload's bar in its place.
+	_check(p.quiver_left() == 12 and not p.stowed, "(the counter shows whenever a bow is in the hand: drawn by _draw_quiver)")
+	# 0 in the lab: no quiver at all.
+	var was: int = Player.QUIVER
+	Player.QUIVER = 0
+	await _shots(3)
+	await _shots(3)
+	await _shots(3)
+	await _shots(3)
+	await _shots(3)
+	_check(not p.reloading(), "with the lab's quiver at 0 there is none: fifteen shots and no reload")
+	Player.QUIVER = was
+	p.quiver = -1
+	# Online, the reload is sent with the other buttons (flag 64).
+	var src := FileAccess.get_file_as_string("res://scripts/net/session.gd")
+	_check(src.contains("reload_pressed") and src.contains("64"), "online, the reload button goes over with the others")
+	await _still()
 
 
 func _has_art(path: String) -> bool:

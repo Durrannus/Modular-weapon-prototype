@@ -190,7 +190,7 @@ func _run() -> void:
 			_check(all, "%s has its pictures (%s)" % [id, ", ".join(whats)])
 	_check(Art.json("swing/bow/bow.json")["limbs"].has("iron_recurve") and Art.json("swing/hammer/hammer.json")["heads"].has("iron_sledge") and Art.json("swing/staff/staff.json")["crystals"].has("iron_ring"),
 		"and the art books know where on it things go (lent from the part it stands in for)")
-	_check(Art.stand_in("swing/bow/limbs/iron_shortbow_hand.png") == "" and Art.stand_in("swing/bow/limbs/iron_recurve_hand.png") == "" and Art.stand_in("swing/bow/limbs/goatsinew_limbs_hand.png") == "swing/bow/limbs/copper_longbow_hand.png", "(a part with its own pictures borrows none: since version 106 only the found parts borrow, a found limb the made limb of its metal and shape)")
+	_check(Art.stand_in("swing/bow/limbs/iron_shortbow_hand.png") == "" and Art.stand_in("swing/bow/limbs/iron_recurve_hand.png") == "" and Art.stand_in("swing/bow/limbs/goatsinew_limbs_hand.png") == "", "(a part with its own pictures borrows none: since version 107 every part has its own)")
 
 	# --- The arrowheads and the crystals' cuts --------------------------------------------------
 	var b = SwingBuild.new()
@@ -529,7 +529,27 @@ func _run() -> void:
 				for what in (["icon"] if t == "STRINGS" else ["icon", "hand"]):
 					if Art.texture("%s/%s_%s.png" % [dirs[t], id, what]) == null:
 						no_pic.append("%s_%s" % [id, what])
-	_check(no_pic.is_empty(), "each has pictures (a stand-in's until drawn) %s" % [no_pic])
+	_check(no_pic.is_empty(), "each has its own pictures (Art builder 2's, version 107) %s" % [no_pic])
+	# ...and its own entry in its book (the lender's numbers, which the pictures were drawn to; the Quarry Sledge its own,
+	# a sledge's), so stand_ins.json lends nothing now.
+	var lent_n := 0
+	var books: Dictionary = Art.json("swing/stand_ins.json").get("books", {})
+	for bk in books:
+		for sec in books[bk]:
+			lent_n += (books[bk][sec] as Dictionary).size()
+	var no_entry: Array = []
+	for id in SwingBuild.FOUND_PARTS:
+		var has := false
+		for bk in ["swing/swing_path.json", "swing/bow/bow.json", "swing/hammer/hammer.json", "swing/staff/staff.json"]:
+			for sec in Art.json(bk):
+				if Art.json(bk)[sec] is Dictionary and (Art.json(bk)[sec] as Dictionary).has(id):
+					has = true
+		if not has:
+			no_entry.append(id)
+	_check(lent_n == 0 and no_entry.is_empty(), "and its own entry in its book: nothing is lent now (%d lent, %s without)" % [lent_n, no_entry])
+	var sledge: Dictionary = Art.json("swing/hammer/hammer.json")["heads"]["quarry_sledge"]
+	_check(sledge.has("hand") and Art.texture("swing/hammer/heads/quarry_sledge_hand_q.png") != null and Art.texture("swing/hammer/heads/quarry_sledge_hand_end.png") != null,
+		"the Quarry Sledge is drawn as a sledge, with a sledge's entry and its three views in the hand")
 	var sw2 = SwingBuild.new()
 	sw2.set_data(["copper_greatsword", "rope_grip", "plain_pommel", ["", "", "", ""]])
 	var plain_slab: Dictionary = sw2.compute()

@@ -1129,6 +1129,221 @@
      13
     ]
    }
+  },
+  "copper_dirk": {
+   "name": "Copper Dagger",
+   "shape": "dagger",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     11
+    ],
+    "slot_rects": [
+     [
+      1,
+      9,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     15,
+     63
+    ],
+    "slot_rects": [
+     [
+      3,
+      49,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     7,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     28,
+     13
+    ]
+   }
+  },
+  "goblin_chopper": {
+   "name": "Tin Falchion",
+   "shape": "falchion",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     29,
+     93
+    ],
+    "slot_rects": [
+     [
+      10,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     13,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "ochre_sabre": {
+   "name": "Copper Sabre",
+   "shape": "sabre",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     20
+    ],
+    "slot_rects": [
+     [
+      3,
+      18,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     27,
+     93
+    ],
+    "slot_rects": [
+     [
+      9,
+      79,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     26,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     40,
+     13
+    ]
+   }
+  },
+  "slingers_needle": {
+   "name": "Tin Rapier",
+   "shape": "rapier",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     33
+    ],
+    "slot_rects": [
+     [
+      1,
+      31,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     13,
+     135
+    ],
+    "slot_rects": [
+     [
+      2,
+      121,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     6,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     13
+    ]
+   }
+  },
+  "brutes_slab": {
+   "name": "Copper Greatsword",
+   "shape": "greatsword",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     36
+    ],
+    "slot_rects": [
+     [
+      3,
+      34,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     31,
+     147
+    ],
+    "slot_rects": [
+     [
+      11,
+      133,
+      9,
+      9
+     ]
+    ],
+    "tip": [
+     15,
+     0
+    ]
+   },
+   "icon": {
+    "size": [
+     62,
+     13
+    ]
+   }
   }
  },
  "grips": {
@@ -1489,6 +1704,304 @@
     "pommel_at": [
      0,
      36
+    ]
+   }
+  },
+  "rope_grip": {
+   "name": "Wrapped Grip",
+   "slots": 2,
+   "kind": "craftable",
+   "special": null,
+   "hand": {
+    "size": [
+     9,
+     9
+    ],
+    "slot_rects": [
+     [
+      4,
+      8,
+      1,
+      1
+     ],
+     [
+      4,
+      6,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     3.5
+    ],
+    "pommel_at": [
+     0,
+     9
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     57
+    ],
+    "slot_rects": [
+     [
+      18,
+      37,
+      9,
+      9
+     ],
+     [
+      18,
+      25,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     16.5
+    ],
+    "pommel_at": [
+     0,
+     48
+    ]
+   }
+  },
+  "houndhide_grip": {
+   "name": "Wooden Grip",
+   "slots": 1,
+   "kind": "craftable",
+   "special": null,
+   "hand": {
+    "size": [
+     9,
+     7
+    ],
+    "slot_rects": [
+     [
+      4,
+      6,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     3.5
+    ],
+    "pommel_at": [
+     0,
+     7
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     45
+    ],
+    "slot_rects": [
+     [
+      18,
+      25,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     16.5
+    ],
+    "pommel_at": [
+     0,
+     36
+    ]
+   }
+  },
+  "ochre_grip": {
+   "name": "Tin Grip",
+   "slots": 1,
+   "kind": "craftable",
+   "special": null,
+   "hand": {
+    "size": [
+     9,
+     7
+    ],
+    "slot_rects": [
+     [
+      4,
+      6,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     3.5
+    ],
+    "pommel_at": [
+     0,
+     7
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     45
+    ],
+    "slot_rects": [
+     [
+      18,
+      25,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     16.5
+    ],
+    "pommel_at": [
+     0,
+     36
+    ]
+   }
+  },
+  "quarrymans_grip": {
+   "name": "Long Grip",
+   "slots": 3,
+   "kind": "craftable",
+   "special": null,
+   "hand": {
+    "size": [
+     9,
+     11
+    ],
+    "slot_rects": [
+     [
+      4,
+      10,
+      1,
+      1
+     ],
+     [
+      4,
+      8,
+      1,
+      1
+     ],
+     [
+      4,
+      6,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     3.5
+    ],
+    "pommel_at": [
+     0,
+     11
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     69
+    ],
+    "slot_rects": [
+     [
+      18,
+      49,
+      9,
+      9
+     ],
+     [
+      18,
+      37,
+      9,
+      9
+     ],
+     [
+      18,
+      25,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     16.5
+    ],
+    "pommel_at": [
+     0,
+     60
+    ]
+   }
+  },
+  "cliffbone_grip": {
+   "name": "Wrapped Grip",
+   "slots": 2,
+   "kind": "craftable",
+   "special": null,
+   "hand": {
+    "size": [
+     9,
+     9
+    ],
+    "slot_rects": [
+     [
+      4,
+      8,
+      1,
+      1
+     ],
+     [
+      4,
+      6,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     3.5
+    ],
+    "pommel_at": [
+     0,
+     9
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     57
+    ],
+    "slot_rects": [
+     [
+      18,
+      37,
+      9,
+      9
+     ],
+     [
+      18,
+      25,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     16.5
+    ],
+    "pommel_at": [
+     0,
+     48
     ]
    }
   }
@@ -2021,6 +2534,66 @@
   "light_pommel": {
    "name": "Light Pommel",
    "text": "Swing speed.",
+   "hand_size": [
+    9,
+    2
+   ],
+   "forge_size": [
+    45,
+    12
+   ]
+  },
+  "tin_knob": {
+   "name": "Plain Pommel",
+   "text": "No bonus.",
+   "hand_size": [
+    9,
+    2
+   ],
+   "forge_size": [
+    45,
+    12
+   ]
+  },
+  "scrapweight_pommel": {
+   "name": "Heavy Pommel",
+   "text": "Crit damage.",
+   "hand_size": [
+    9,
+    2
+   ],
+   "forge_size": [
+    45,
+    12
+   ]
+  },
+  "slingstone_pommel": {
+   "name": "Keen Pommel",
+   "text": "Crit chance.",
+   "hand_size": [
+    9,
+    2
+   ],
+   "forge_size": [
+    45,
+    12
+   ]
+  },
+  "houndtooth_pommel": {
+   "name": "Light Pommel",
+   "text": "Swing speed.",
+   "hand_size": [
+    9,
+    2
+   ],
+   "forge_size": [
+    45,
+    12
+   ]
+  },
+  "cairnstone_pommel": {
+   "name": "Heavy Pommel",
+   "text": "Crit damage.",
    "hand_size": [
     9,
     2

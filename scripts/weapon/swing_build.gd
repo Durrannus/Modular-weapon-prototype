@@ -1136,7 +1136,10 @@ static var QUAKE_RANGE := 240.0       # how long the crack is, from you (Wider: 
 static var QUAKE_DAMAGE := 1.5
 static var QUAKE_WIDTH := 16.0        # an enemy whose edge is this near the crack's line is caught (Wider: wider)
 static var QUAKE_STUN := 0.6
-const QUAKE_GAP := 0.3           # Twice: the next crack comes this long after
+static var QUAKE_GAP := 0.5       # Twice: the echo comes this long after, from where the first crack began (0.3 until version 107)
+static var QUAKE_HUGE := 1.5      # Saved Up: the huge crack, against the usual (longer and wider; version 107)
+static var QUAKE_HUGE_STUN := 2.0 # Saved Up: and it stuns this many times as long
+static var QUAKE_DODGE_SIZE := 0.6  # On Dodge: the small crack from where the dodge began, against the usual
 static var QUAKE_SPEED := 300.0       # how fast the crack runs out from you along the ground (Darren, 28 November: "less
                                       # instant ... travel out from the character"), so a plain one takes 0.8 s. It was
                                       # 600 until version 93 (Darren, 1 December: "quake has to travel slower")
@@ -2135,8 +2138,10 @@ static func _active_sentence(e: Dictionary) -> String:
 			what = "marks the ground where you aim, and arrows pour down on it for %d seconds%s%s" % [roundi(float(f["time"])),
 				" over a bigger area" if big else "", "" if n == 1 else (", then again" if n == 2 else ", then %s more times" % _num(n - 1))]
 		"quake":
-			what = "a %scrack runs along the ground the way you aim and hits every enemy on it%s" % ["longer, wider " if big else "",
-				"" if n == 1 else (", then a second one" if n == 2 else ", then %s more" % _num(n - 1))]
+			# (Version 107, the 1 December lines: Twice's echo runs along the first crack's line, Saved Up's is huge and stuns longer.)
+			var huge := float(e.get("power", 1.0)) >= 3.0
+			what = "a %scrack runs along the ground the way you aim and hits every enemy on it%s" % [("huge, wider " if big else "huge ") if huge else ("longer, wider " if big else ""),
+				"" if n == 1 else (", then a second along the same line" if n == 2 else ", then %s more along the same line" % _num(n - 1))]
 		"bulwark":
 			# Its strength is how long it lasts and how many hits it takes, so say that.
 			var secs := bulwark_time(float(e["size"]), float(e.get("power", 1.0)))
@@ -2162,6 +2167,8 @@ static func _active_sentence(e: Dictionary) -> String:
 		what += ", three times as strong"
 		if e["id"] == "arrow_rain":
 			what += " and pinning enemies"
+		if e["id"] == "quake":
+			what += ", stunning them for %s seconds" % str(snappedf(QUAKE_STUN * QUAKE_HUGE_STUN, 0.1)).trim_suffix(".0")
 	# (A staff's runes cost mana: said with the recharge, so that what comes after
 	# it, like Every Hit's half a second off, still reads as about the recharge.)
 	var back := "Recharges in %d seconds." % roundi(float(f["recharge"]) * slow)
@@ -2183,7 +2190,7 @@ static func _active_sentence(e: Dictionary) -> String:
 		elif e["id"] == "arrow_rain":
 			s += " %s drops a small shower where you were." % dodging
 		elif e["id"] == "quake":
-			s += " %s sets one off too, at half strength." % dodging
+			s += " %s leaves a small crack where you were, at half strength." % dodging
 		elif e["id"] == "nova":
 			s += " %s sets one off too, at half strength." % dodging
 		elif e["id"] == "lance":
@@ -2272,7 +2279,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"momentum": return "%s steps for each swing that lands" % _num(n)
 				"stagger": return "the meter fills %s as fast" % times
 				"aftershock": return "%s rumbles" % _num(n)
-				"quake": return "then a second crack" if n == 2 else "then %s more cracks" % _num(n - 1)
+				"quake": return "then a second along the same line" if n == 2 else "then %s more along the same line" % _num(n - 1)
 				"bulwark": return "its burst stuns for %s as long" % times
 				"orbit": return "%s orbs" % _num(n)
 				"chain": return "jumps to %s enemies" % _num(mini(CHAIN_JUMPS * n, 9))
@@ -2343,6 +2350,7 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 						return "lasts %d seconds and takes %d hits, but %s" % [roundi(secs), bulwark_hits(secs), back]
 					"hook": return "stuns the enemy for %s seconds, but %s" % [str(snappedf(HOOK_SAVED_STUN, 0.1)).trim_suffix(".0"), back]
 					"arrow_rain": return "three times as strong and pins enemies, but %s" % back
+					"quake": return "a huge crack that stuns for %s seconds, but %s" % [str(snappedf(QUAKE_STUN * QUAKE_HUGE_STUN, 0.1)).trim_suffix(".0"), back]
 				return "three times as strong, but %s" % back
 			match id:
 				"weak_point": return "only every third finisher, but a huge crit"
@@ -2361,7 +2369,8 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"volley": return "%s looses one too, at half strength" % dodge
 				"snipe": return "%s looses a quick, weak one too" % dodge
 				"arrow_rain": return "%s leaves a small shower" % dodge
-				"quake", "nova": return "%s does it too, at half strength" % dodge
+				"quake": return "%s leaves a small crack where you were" % dodge
+				"nova": return "%s does it too, at half strength" % dodge
 				"lance": return "%s fires one flash of it" % dodge
 				"spectre": return "the ghost bursts when its player dodges"
 				"hook": return "%s hooks the nearest enemy" % dodge

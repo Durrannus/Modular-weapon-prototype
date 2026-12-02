@@ -49,6 +49,11 @@ static var DODGE_TIME := 0.15
 static var DODGE_MAX_CHARGES := 1
 static var DODGE_REFILL := 2.0      # seconds per charge (Darren's lab, version 57; was 0.8)
 
+## The bow's quiver (the Bible, 1 December; version 107): shots before it must reload, and how long a reload takes.
+## Each plain shot takes one (a Recurve's double shot is one shot); runes take none. 0 shots: no quiver at all.
+static var QUIVER := 12
+static var RELOAD_TIME := 1.5
+
 ## The sword moves. A blade's shape picks three of them for its chain
 ## (SHAPES in swing_build.gd). Times are at attack speed 1.0.
 ##   windup   time before the hit lands          time    the whole move
@@ -613,6 +618,7 @@ func _physics_process(delta: float) -> void:
 	_update_momentum(delta)
 	_update_bulwark(delta)
 	_update_mana(delta)
+	_update_quiver(delta)
 	_run_orbs()
 	_run_spectre(delta)
 	if is_down:
@@ -852,7 +858,8 @@ func _update_combat(delta: float) -> void:
 		need_release = held
 		held = false
 	# (No swinging in the middle of a Whirlwind or a Leap: the swing starts as it ends.)
-	if current_step < 0 and dodge_timer <= 0.0 and hold_button < 0 and snipe_button < 0 and leap_landing.is_empty() and (input.attack_pressed or attack_buffered or held):
+	# (A bow reloading can't shoot: version 107.)
+	if current_step < 0 and dodge_timer <= 0.0 and hold_button < 0 and snipe_button < 0 and leap_landing.is_empty() and not _reloading_bow() and (input.attack_pressed or attack_buffered or held):
 		attack_buffered = false
 		_start_step()
 
@@ -980,10 +987,12 @@ func _end_step() -> void:
 	step_index = 0 if was_last else current_step + 1
 	current_step = -1
 	cast_weak = false
-	if queued or (input.attack_held and not need_release):
+	# (A bow that has started to reload stops its chain there: version 107.)
+	if (queued or (input.attack_held and not need_release)) and not _reloading_bow():
 		queued = false
 		_start_step()
 	else:
+		queued = false
 		combo_timer = COMBO_WINDOW
 		# Ease the sword back to rest from wherever the swing left it.
 		return_from = [pose_angle, pose_hand]
@@ -1145,6 +1154,7 @@ func _loose(info: Dictionary) -> void:
 		made.append(a)
 	var a = made[0]
 	bow_loosed = game_time
+	_spend_arrow()
 	var snap := _strip("bow_loose", global_position + pose_hand, dir.angle())
 	if snap != null:
 		snap.follow = self
@@ -1157,6 +1167,62 @@ func _loose(info: Dictionary) -> void:
 		fired = _trigger("finisher", [])
 	for each in made:
 		_spectre_copies(each, fired)
+
+
+## The quiver (version 107) ------------------------------------------------------------------------------------------
+var quiver := -1            # shots left (-1: full, worked out from QUIVER when first asked)
+var reload_t := 0.0         # seconds of the reload still to go (0: not reloading)
+var reload_queued := false  # the reload button pressed mid-shot: it starts when the shot ends
+
+
+## Shots left in the quiver.
+func quiver_left() -> int:
+	if quiver < 0 or quiver > int(QUIVER):
+		quiver = maxi(int(QUIVER), 0)
+	return quiver
+
+
+## Is a reload going on (the bow in the hand or not: it carries on while you hold something else)?
+func reloading() -> bool:
+	return reload_t > 0.0
+
+
+func _reloading_bow() -> bool:
+	return _is_bow() and reload_t > 0.0 and int(QUIVER) > 0
+
+
+## A plain shot takes one from the quiver; the last one starts the reload.
+func _spend_arrow() -> void:
+	if int(QUIVER) <= 0:
+		return
+	quiver = maxi(quiver_left() - 1, 0)
+	if quiver == 0 and reload_t <= 0.0:
+		_start_reload()
+
+
+func _start_reload() -> void:
+	reload_t = maxf(float(RELOAD_TIME), 0.01)
+	reload_queued = false
+	Sfx.play(self, "click", -10.0, 0.7)
+
+
+## Each tick: the reload runs down and fills the quiver; the reload button (G, or Y on a controller when there is
+## nothing there to use) starts one early, when the shot being made has gone.
+func _update_quiver(delta: float) -> void:
+	if reload_t > 0.0:
+		reload_t -= delta
+		if reload_t <= 0.0:
+			reload_t = 0.0
+			quiver = maxi(int(QUIVER), 0)
+			Sfx.play(self, "click", -8.0, 1.25)
+	if int(QUIVER) <= 0 or not _is_bow() or stowed or is_down:
+		reload_queued = false
+		return
+	# (On a controller Y also uses what you stand at: then it is that, not a reload.)
+	if input.reload_pressed and not (interact_ready and input.using_pad) and reload_t <= 0.0 and quiver_left() < int(QUIVER):
+		reload_queued = true
+	if reload_queued and current_step < 0 and reload_t <= 0.0:
+		_start_reload()
 
 
 ## One of your arrows hit an enemy (called by the arrow, on the tick it lands).
@@ -1865,7 +1931,8 @@ var momentum_full := false    # it is at its most (said once, when it gets there
 var stagger_rune := {}        # the same for Stagger: see _stagger_rune
 var last_impact := Vector2.ZERO   # where the last swing landed
 var rumbles: Array = []       # Aftershock's rumbles on their way: [{at, where, scale, dmg, col}]
-var quakes: Array = []        # Quake's cracks running out from you (version 75): [{from, dir, length, front, half, dmg, col, size, struck}]
+var quakes: Array = []        # Quake's cracks running out from you (version 75): [{from, dir, length, front, half, dmg, col, size, struck, stun}]
+var quake_lines := {}         # where each Quake's first crack began and its line, for Twice's echo (version 107): "effect" -> {at, dir}
 var hook_targets: Array = []  # enemies this press's chains already have hold of (Twice: the second takes another)
 var bulwark_left := 0.0       # seconds of Bulwark's shield left (0: it isn't up)
 var bulwark_total := 1.0      # how long this one was put up for (the HUD's bar)
@@ -2092,17 +2159,26 @@ func _run_rumbles() -> void:
 ## hurt, stunned and thrown off the line to the side when the crack's front gets
 ## to it, so one farther out is hit a moment later. A wall stops it. Wider: a
 ## longer and wider crack. (`_run_quakes` moves the fronts on, every tick.)
-func _quake(size: float, power: float, col: Color) -> void:
-	var dir := aim_dir
-	var from := global_position + FEET
+## at, dir: where it starts (a body's place: the feet are FEET below) and which way
+## it runs; you and your aim unless said (version 107: Twice's echo runs from where
+## the first crack began, On Dodge's from where the dodge began). stun: how long
+## whoever it reaches is stunned (QUAKE_STUN unless said; Saved Up's is longer).
+func _quake(size: float, power: float, col: Color, at := Vector2.INF, dir := Vector2.ZERO, stun := -1.0) -> void:
+	if at == Vector2.INF:
+		at = global_position
+	if dir == Vector2.ZERO:
+		dir = aim_dir
+	if stun < 0.0:
+		stun = SwingBuild.QUAKE_STUN
+	var from := at + FEET
 	var length := SwingBuild.QUAKE_RANGE * size
-	var q := PhysicsRayQueryParameters2D.create(global_position, global_position + dir * length, Arrow.WALLS)
+	var q := PhysicsRayQueryParameters2D.create(at, at + dir * length, Arrow.WALLS)
 	var stop := get_world_2d().direct_space_state.intersect_ray(q)
 	if not stop.is_empty():
-		length = global_position.distance_to(stop["position"])
+		length = at.distance_to(stop["position"])
 	var run := length / maxf(SwingBuild.QUAKE_SPEED, 1.0)
 	quakes.append({"from": from, "dir": dir, "length": length, "front": 0.0, "half": SwingBuild.QUAKE_WIDTH * size,
-		"dmg": float(weapon.get("damage", 8.0)) * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}})
+		"dmg": float(weapon.get("damage", 8.0)) * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}, "stun": stun})
 	# The crack itself, cut into the floor as it runs, and rock thrown up along it as the front passes.
 	var crack := RuneFx.new()
 	crack.kind = "crack"
@@ -2152,8 +2228,9 @@ func _run_quakes(delta: float) -> void:
 				continue
 			struck[e.get_instance_id()] = true
 			_dealt()
-			e.take_hit(float(q["dmg"]), across * (1.0 if side >= 0.0 else -1.0), 150.0, false, q["col"], SwingBuild.QUAKE_STUN, 0.08)
-			e.apply_stun(SwingBuild.QUAKE_STUN)
+			var stun := float(q.get("stun", SwingBuild.QUAKE_STUN))
+			e.take_hit(float(q["dmg"]), across * (1.0 if side >= 0.0 else -1.0), 150.0, false, q["col"], stun, 0.08)
+			e.apply_stun(stun)
 			hit += 1
 		if hit > 0:
 			shake = maxf(shake, 9.0 * minf(float(q["size"]), 1.6))
@@ -3559,7 +3636,20 @@ func _fire_rune_now(q: Dictionary) -> void:
 				patch *= SwingBuild.AFTERSHOCK_SMALL
 			_rumble(dodge_from + FEET if dodged else q.get("where", last_impact), patch, dmg * SwingBuild.AFTERSHOCK_DAMAGE * power, col)
 		"quake":
-			_quake(size, power * (SwingBuild.DODGE_SHARE if q.get("why", "") == "dodge" else 1.0), col)
+			# To the 1 December lines (version 107): Twice's echo runs from where the
+			# first crack began and along the same line, even if you have moved since;
+			# Saved Up's is a huge crack that stuns for longer; On Dodge's is a small
+			# one from where the dodge began, at half strength.
+			var dodged: bool = q.get("why", "") == "dodge"
+			var key := "%d%s" % [effect, " ghost" if ghost else ""]
+			var line: Dictionary = quake_lines.get(key, {}) if int(q.get("nth", 0)) > 0 else {}
+			if line.is_empty():
+				line = {"at": dodge_from if dodged else global_position, "dir": aim_dir}
+				quake_lines[key] = line
+			var huge := not dodged and int(weapon["effects"][effect].get("every", 1)) > 1
+			var grow := SwingBuild.QUAKE_HUGE if huge else (SwingBuild.QUAKE_DODGE_SIZE if dodged else 1.0)
+			_quake(minf(size * grow, SwingBuild.MAX_SIZE * SwingBuild.QUAKE_HUGE), power * (SwingBuild.DODGE_SHARE if dodged else 1.0), col, line["at"], line["dir"],
+				SwingBuild.QUAKE_STUN * (SwingBuild.QUAKE_HUGE_STUN if huge else 1.0))
 		"bulwark":
 			# (Twice: its burst stuns twice as long.)
 			var f: Dictionary = weapon["effects"][effect]
@@ -4818,8 +4908,31 @@ func _snipe_sweet_now() -> bool:
 	return snipe_t >= SwingBuild.SNIPE_CHARGE and snipe_t <= SwingBuild.SNIPE_CHARGE + sweet
 
 
+## The quiver's counter by the character (version 107), while the bow is in the hand: the shots left, or a small bar
+## filling while it reloads.
+func _draw_quiver() -> void:
+	if int(QUIVER) <= 0 or not _is_bow() or stowed or is_down or not armed():
+		return
+	var at := Vector2(14.0, -8.0)
+	var dark := Color(0.06, 0.04, 0.09)
+	if reload_t > 0.0:
+		var share := clampf(1.0 - reload_t / maxf(float(RELOAD_TIME), 0.01), 0.0, 1.0)
+		var bar := Rect2(at + Vector2(0.0, -6.0), Vector2(18.0, 6.0))
+		rim.draw_rect(bar.grow(2.0), dark)
+		rim.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), QUIVER_INK)
+		return
+	var font := Art.font("Silkscreen-Regular")
+	var left := quiver_left()
+	rim.draw_string_outline(font, at, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, 6, dark)
+	rim.draw_string(font, at, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, QUIVER_INK)
+
+
+const QUIVER_INK := Color("#e8dcc0")   # the counter: pale linen
+
+
 ## The thin lit edge along the top of the body (the strip's _glow image).
 func _draw_rim() -> void:
+	_draw_quiver()
 	if note != "":
 		var font := Art.font("Silkscreen-Regular")
 		var at := Vector2(-80.0, -64.0)

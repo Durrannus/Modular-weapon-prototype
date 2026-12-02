@@ -1,5 +1,5 @@
 {
- "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured). Version 106: the iron head types, arrowheads and crystal cuts and every tin, copper and bronze part have their own pictures (Art builder 2), so only the found parts are left; a found blade, limb or head borrows the made part of its own metal and shape, the rest a part of their kind (`tint` is kept for a metal's part that borrows another metal's picture).",
+ "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured). Version 106: the iron head types, arrowheads and crystal cuts and every tin, copper and bronze part have their own pictures (Art builder 2), so only the found parts are left; a found blade, limb or head borrows the made part of its own metal and shape, the rest a part of their kind (`tint` is kept for a metal's part that borrows another metal's picture). Version 107: the found parts have their own pictures too (Art builder 2) and their own entries in the books (the lender's numbers, which their pictures were drawn to; the Quarry Sledge its own), so nothing borrows now; the lists are left empty, ready for the next new part.",
  "tint": {
   "tin": [
    "#5a6468",
@@ -19,67 +19,26 @@
  },
  "books": {
   "swing/bow/bow.json": {
-   "limbs": {
-    "goatsinew_limbs": "copper_longbow"
-   },
+   "limbs": {},
    "arrows": {},
-   "grips": {
-    "harehide_grip": "wrapped_bow_grip",
-    "ptarmigan_grip": "wooden_bow_grip"
-   },
-   "strings": {
-    "twisted_sinew": "gut_string",
-    "goathair_string": "plain_string"
-   }
+   "grips": {},
+   "strings": {}
   },
   "swing/hammer/hammer.json": {
-   "heads": {
-    "quarry_sledge": "copper_sledge",
-    "scrap_spiked": "tin_spiked"
-   },
-   "hafts": {
-    "goathorn_haft": "bound_haft",
-    "houndleather_haft": "studded_haft"
-   },
-   "weights": {
-    "boulder_weight": "heavy_weight"
-   }
+   "heads": {},
+   "hafts": {},
+   "weights": {}
   },
   "swing/staff/staff.json": {
-   "heads": {
-    "geode_head": "copper_apprentice"
-   },
+   "heads": {},
    "crystals": {},
-   "shafts": {
-    "goathorn_shaft": "twisted_shaft",
-    "old_keepers_shaft": "carved_shaft"
-   },
-   "caps": {
-    "ptarmigan_cap": "light_cap"
-   }
+   "shafts": {},
+   "caps": {}
   },
   "swing/swing_path.json": {
-   "blades": {
-    "copper_dirk": "copper_dagger",
-    "goblin_chopper": "tin_falchion",
-    "ochre_sabre": "copper_sabre",
-    "slingers_needle": "tin_rapier",
-    "brutes_slab": "copper_greatsword"
-   },
-   "grips": {
-    "rope_grip": "wrapped_grip",
-    "houndhide_grip": "wooden_grip",
-    "ochre_grip": "tin_grip",
-    "quarrymans_grip": "long_grip",
-    "cliffbone_grip": "wrapped_grip"
-   },
-   "pommels": {
-    "tin_knob": "plain_pommel",
-    "scrapweight_pommel": "heavy_pommel",
-    "slingstone_pommel": "keen_pommel",
-    "houndtooth_pommel": "light_pommel",
-    "cairnstone_pommel": "heavy_pommel"
-   }
+   "blades": {},
+   "grips": {},
+   "pommels": {}
   }
  }
 }

@@ -55,6 +55,26 @@
      22
     ]
    }
+  },
+  "twisted_sinew": {
+   "name": "Gut String",
+   "text": "+5% draw speed.",
+   "icon": {
+    "size": [
+     26,
+     22
+    ]
+   }
+  },
+  "goathair_string": {
+   "name": "Plain String",
+   "text": "No bonus.",
+   "icon": {
+    "size": [
+     26,
+     22
+    ]
+   }
   }
  },
  "limbs": {
@@ -1717,6 +1737,102 @@
      16
     ]
    }
+  },
+  "goatsinew_limbs": {
+   "name": "Copper Longbow",
+   "slots": 1,
+   "hand": {
+    "frame": [
+     11,
+     31
+    ],
+    "frames": 3,
+    "grip_at": [
+     8,
+     15
+    ],
+    "pull": 8,
+    "tips": [
+     [
+      [
+       3,
+       0
+      ],
+      [
+       3,
+       30
+      ]
+     ],
+     [
+      [
+       2,
+       0
+      ],
+      [
+       2,
+       30
+      ]
+     ],
+     [
+      [
+       1,
+       1
+      ],
+      [
+       1,
+       29
+      ]
+     ]
+    ],
+    "slots": [
+     [
+      8,
+      10
+     ]
+    ]
+   },
+   "forge_upper": {
+    "size": [
+     25,
+     65
+    ],
+    "foot": [
+     18,
+     64
+    ],
+    "tip": [
+     4,
+     2
+    ],
+    "slot_rects": [
+     [
+      14,
+      53,
+      9,
+      9
+     ]
+    ]
+   },
+   "forge_lower": {
+    "size": [
+     25,
+     40
+    ],
+    "foot": [
+     18,
+     0
+    ],
+    "tip": [
+     4,
+     37
+    ]
+   },
+   "icon": {
+    "size": [
+     58,
+     16
+    ]
+   }
   }
  },
  "grips": {
@@ -1938,6 +2054,112 @@
    "icon": {
     "size": [
      28,
+     13
+    ]
+   }
+  },
+  "harehide_grip": {
+   "name": "Wrapped Bow Grip",
+   "slots": 2,
+   "hand": {
+    "size": [
+     3,
+     17
+    ],
+    "slots": [
+     [
+      -1,
+      7
+     ],
+     [
+      0,
+      5
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     17,
+     45
+    ],
+    "top": [
+     8,
+     0
+    ],
+    "bottom": [
+     8,
+     44
+    ],
+    "hold": [
+     8,
+     9
+    ],
+    "slot_rects": [
+     [
+      4,
+      33,
+      9,
+      9
+     ],
+     [
+      4,
+      21,
+      9,
+      9
+     ]
+    ]
+   },
+   "icon": {
+    "size": [
+     27,
+     13
+    ]
+   }
+  },
+  "ptarmigan_grip": {
+   "name": "Wooden Bow Grip",
+   "slots": 1,
+   "hand": {
+    "size": [
+     3,
+     13
+    ],
+    "slots": [
+     [
+      0,
+      5
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     17,
+     33
+    ],
+    "top": [
+     8,
+     0
+    ],
+    "bottom": [
+     8,
+     32
+    ],
+    "hold": [
+     8,
+     9
+    ],
+    "slot_rects": [
+     [
+      4,
+      21,
+      9,
+      9
+     ]
+    ]
+   },
+   "icon": {
+    "size": [
+     21,
      13
     ]
    }

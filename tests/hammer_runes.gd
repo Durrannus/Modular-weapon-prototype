@@ -236,11 +236,11 @@ func _run() -> void:
 		["saved_up", "aftershock"]: "Every third finisher sets off a huge rumble in the ground a moment later that hurts whatever is still near, three times as strong.",
 		["on_dodge", "aftershock"]: "Your finisher sets off a rumble in the ground a moment later that hurts whatever is still near. A dodge leaves one where you were.",
 		["quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds.",
-		["twice", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it, then a second one. Recharges in 5 seconds.",
+		["twice", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it, then a second along the same line. Recharges in 5 seconds.",
 		["wider", "quake"]: "A longer, wider crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds.",
 		["every_hit", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Each hit you land takes half a second off.",
-		["saved_up", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it, three times as strong. Recharges in 15 seconds.",
-		["on_dodge", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Dodging sets one off too, at half strength.",
+		["saved_up", "quake"]: "A huge crack runs along the ground the way you aim and hits every enemy on it, three times as strong, stunning them for 1.2 seconds. Recharges in 15 seconds.",
+		["on_dodge", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Dodging leaves a small crack where you were, at half strength.",
 		["bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds.",
 		["twice", "bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you for twice as long. Recharges in 10 seconds.",
 		["wider", "bulwark"]: "For 4 seconds its shields block four hits; the fourth bursts them, stunning enemies near you. Recharges in 10 seconds.",
@@ -602,10 +602,26 @@ func _run() -> void:
 	var second = _slime(Vector2(150, 150))
 	await _frames(2)
 	await _press(0)
+	# Version 107 (the 1 December lines): the echo comes about half a second after the first, from where the first
+	# began and along its line, even if you have moved and aim elsewhere since.
+	_check(_near(SwingBuild.QUAKE_GAP, 0.5), "Twice: the echo comes half a second after the first (%.2f)" % SwingBuild.QUAKE_GAP)
+	await _frames(10)
+	p.global_position = home + Vector2(0, 150)
+	p.reset_physics_interpolation()
+	p.input.stick_aim = Vector2.UP
+	var echo_from := Vector2.INF
+	for i in 40:
+		await _frames(1)
+		if p.quakes.size() > 1:
+			echo_from = p.quakes[-1]["from"]
+			break
+	await _frames(4)
+	_check(_near(_lost(target), QUAKE) and _lost(second) == 0.0, "the first crack hits the enemy on it (%.3f)" % _lost(target))
+	_check(echo_from.distance_to(home + p.FEET) < 1.0, "the echo starts where the first one did, though you have moved since (%s)" % [echo_from])
 	await _crack_to(150.0 + 4.0)
-	_check(_near(_lost(target), QUAKE) and _lost(second) == 0.0, "Twice: the first crack")
-	await _frames(30)
-	_check(_near(_lost(target), QUAKE * 2.0) and _lost(second) == 0.0, "then a second one along your aim, a moment later (%.3f)" % _lost(target))
+	_check(_near(_lost(target), QUAKE * 2.0) and _lost(second) == 0.0, "and runs along the same line though you aim up now: the first enemy is hit again, the one level with where you stand is not (%.3f, %.3f)" % [_lost(target), _lost(second)])
+	p.input.stick_aim = Vector2.RIGHT
+	await _still()
 
 	await _hammer(["wider", "quake"], home)
 	target = _slime(Vector2(340, 0))
@@ -627,11 +643,22 @@ func _run() -> void:
 	_check(_lost(target) == 0.0 and _lost(outside) == 0.0, "which a plain one misses")
 
 	await _hammer(["saved_up", "quake"], home)
-	target = _slime(Vector2(150, 0))
+	target = _slime(Vector2(150, 0), true)
 	await _frames(2)
 	await _press(0)
 	await _crack_to(150.0 + 4.0)
 	_check(_near(_lost(target), QUAKE * 3.0) and _near(float(p.weapon["abilities"][0]["recharge"]), 15.0), "Saved Up: three times as strong, 88.2, and three times the recharge (%.3f)" % _lost(target))
+	# Version 107 (the 1 December lines): "every third Quake is a huge, long crack that stuns".
+	_check(target.stun_time > 1.1 and target.stun_time <= 1.2, "and it stuns twice as long, 1.2 seconds (%.2f)" % target.stun_time)
+	await _hammer(["saved_up", "quake"], home)
+	too_far = _slime(Vector2(330, 0))
+	outside = _slime(Vector2(150, 0))
+	await _frames(2)
+	outside.global_position.y = home.y + SwingBuild.QUAKE_WIDTH + float(outside.radius) + 4.0
+	await _frames(1)
+	await _press(0)
+	await _crack_to(SwingBuild.QUAKE_RANGE * 1.6)
+	_check(_lost(too_far) > 0.0 and _lost(outside) > 0.0, "a huge crack, half as long again and as wide: it reaches one 330 px off and one just off a plain crack's edge (%.3f, %.3f)" % [_lost(too_far), _lost(outside)])
 
 	await _hammer(["on_dodge", "quake"], home)
 	target = _slime(Vector2(80, 0))
@@ -639,6 +666,17 @@ func _run() -> void:
 	await _dodge(Vector2.LEFT)
 	await _crack_to(SwingBuild.QUAKE_RANGE)
 	_check(_near(_lost(target), QUAKE * 0.5) and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge sets one off at half strength, 14.7, and leaves the button full (%.3f)" % _lost(target))
+	await _still()
+	# Version 107 (the 1 December lines): "a small crack shoots out from where you dodged".
+	await _hammer(["on_dodge", "quake"], home)
+	target = _slime(Vector2(120, 0))
+	further = _slime(Vector2(190, 0))
+	await _frames(2)
+	await _dodge(Vector2.LEFT)
+	var crack_from: Vector2 = p.quakes[0]["from"] if p.quakes.size() > 0 else Vector2.INF
+	_check(crack_from.distance_to(home + p.FEET) < 1.0 and p.global_position.distance_to(home) > 20.0, "it starts where the dodge began, not where you end up (%s)" % [crack_from])
+	await _crack_to(SwingBuild.QUAKE_RANGE)
+	_check(_near(_lost(target), QUAKE * 0.5) and _lost(further) == 0.0, "and it is a small one: 0.6 of the length, so one 190 px off is missed (%.3f, %.3f)" % [_lost(target), _lost(further)])
 	await _still()
 
 	await _hammer(["every_hit", "quake"], home)

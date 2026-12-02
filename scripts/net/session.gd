@@ -634,7 +634,7 @@ func _menu_open() -> bool:
 
 ## This computer's controls, packed into a few bytes:
 ##   byte 0      bits: 1 attack held, 2 attack pressed, 4 dodge pressed, 8 use pressed,
-##               16 on a controller, 32 menu choices follow
+##               16 on a controller, 32 menu choices follow, 64 the bow's reload pressed (version 107)
 ##   bytes 1-2   move (x, y) from -127 to 127
 ##   bytes 3-4   right stick the same way
 ##   bytes 5-12  the mouse, as an offset from the player (two 32-bit floats)
@@ -674,6 +674,8 @@ func _sample() -> PackedByteArray:
 			flags |= 4
 		if pressed[2]:
 			flags |= 8
+		if local.reload_pressed and not _need_release:
+			flags |= 64
 		b.encode_s8(1, roundi(clampf(local.move.x, -1.0, 1.0) * 127.0))
 		b.encode_s8(2, roundi(clampf(local.move.y, -1.0, 1.0) * 127.0))
 		b.encode_s8(3, roundi(clampf(local.stick_aim.x, -1.0, 1.0) * 127.0))
@@ -704,6 +706,7 @@ func _apply(i: int, b: PackedByteArray) -> void:
 	inp.dash_pressed = flags & 4 != 0
 	inp.interact_pressed = flags & 8 != 0
 	inp.using_pad = flags & 16 != 0
+	inp.reload_pressed = flags & 64 != 0
 	inp.move = (Vector2(b.decode_s8(1), b.decode_s8(2)) / 127.0).limit_length(1.0)
 	inp.stick_aim = (Vector2(b.decode_s8(3), b.decode_s8(4)) / 127.0).limit_length(1.0)
 	inp.aim_offset = Vector2(b.decode_float(5), b.decode_float(9))

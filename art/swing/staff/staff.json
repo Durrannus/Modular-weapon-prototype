@@ -873,6 +873,52 @@
      21
     ]
    }
+  },
+  "geode_head": {
+   "name": "Iron Claw",
+   "slots": 1,
+   "hand": {
+    "size": [
+     7,
+     15
+    ],
+    "slot_rects": [
+     [
+      3,
+      13,
+      1,
+      1
+     ]
+    ],
+    "crystal_at": [
+     3.5,
+     3.5
+    ]
+   },
+   "forge": {
+    "size": [
+     25,
+     48
+    ],
+    "slot_rects": [
+     [
+      8,
+      36,
+      9,
+      9
+     ]
+    ],
+    "crystal_at": [
+     12.5,
+     11.0
+    ]
+   },
+   "icon": {
+    "size": [
+     30,
+     19
+    ]
+   }
   }
  },
  "shafts": {
@@ -1193,6 +1239,150 @@
      11
     ]
    }
+  },
+  "goathorn_shaft": {
+   "name": "Twisted Shaft",
+   "slots": 3,
+   "hand": {
+    "size": [
+     9,
+     22
+    ],
+    "slot_rects": [
+     [
+      4,
+      14,
+      1,
+      1
+     ],
+     [
+      4,
+      12,
+      1,
+      1
+     ],
+     [
+      4,
+      10,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     6.5
+    ],
+    "pommel_at": [
+     0,
+     22
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     84
+    ],
+    "slot_rects": [
+     [
+      18,
+      55,
+      9,
+      9
+     ],
+     [
+      18,
+      43,
+      9,
+      9
+     ],
+     [
+      18,
+      31,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     20.0
+    ],
+    "pommel_at": [
+     0,
+     75
+    ]
+   },
+   "icon": {
+    "size": [
+     32,
+     11
+    ]
+   }
+  },
+  "old_keepers_shaft": {
+   "name": "Carved Shaft",
+   "slots": 2,
+   "hand": {
+    "size": [
+     9,
+     20
+    ],
+    "slot_rects": [
+     [
+      4,
+      12,
+      1,
+      1
+     ],
+     [
+      4,
+      10,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     6.5
+    ],
+    "pommel_at": [
+     0,
+     20
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     72
+    ],
+    "slot_rects": [
+     [
+      18,
+      43,
+      9,
+      9
+     ],
+     [
+      18,
+      31,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     20.0
+    ],
+    "pommel_at": [
+     0,
+     63
+    ]
+   },
+   "icon": {
+    "size": [
+     28,
+     11
+    ]
+   }
   }
  },
  "caps": {
@@ -1251,6 +1441,21 @@
     2
    ],
    "colour": "#e8e4bc",
+   "forge_size": [
+    45,
+    12
+   ],
+   "icon_size": [
+    26,
+    23
+   ]
+  },
+  "ptarmigan_cap": {
+   "name": "Light Cap",
+   "hand_size": [
+    9,
+    2
+   ],
    "forge_size": [
     45,
     12

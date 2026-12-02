@@ -40,12 +40,13 @@ var tool_next_pressed := false
 var tool_prev_pressed := false
 var weapon_pressed := false     # the cross's up: the weapon back in your hand
 var back_pressed := false       # the cross's down: the tool or thing you held last
+var reload_pressed := false     # the bow's reload (version 107): G, or Y on a controller
 ## The hotbar (version 70): keys 1 to 8 pick a slot straight away. The slot pressed this tick (0 to 7), or -1.
 var slot_pick := -1
 var _slot_latch := -1
 
-var _was := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false}
-var _latched := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false}
+var _was := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false, "reload": false}
+var _latched := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false, "reload": false}
 
 const STICK_DEAD := 0.25
 const TRIGGER_ON := 0.4
@@ -126,6 +127,7 @@ func _event_is(event: InputEvent, name: String) -> bool:
 			"interact": return k == KEY_E or k == KEY_F
 			"ability2": return k == KEY_Q
 			"ability3": return k == KEY_R
+			"reload": return k == KEY_G
 			"tool_next": return tools and k == KEY_C
 		return false
 	if event is InputEventJoypadButton:
@@ -138,6 +140,7 @@ func _event_is(event: InputEvent, name: String) -> bool:
 			"attack": return j == JOY_BUTTON_X
 			"dash": return j == JOY_BUTTON_A
 			"interact": return j == JOY_BUTTON_Y
+			"reload": return j == JOY_BUTTON_Y
 			"pause": return j == JOY_BUTTON_START
 			"ability1": return j == JOY_BUTTON_RIGHT_SHOULDER
 			"ability2": return j == JOY_BUTTON_LEFT_SHOULDER
@@ -162,6 +165,7 @@ func _held(name: String) -> bool:
 				"ability1": return Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 				"ability2": return Input.is_physical_key_pressed(KEY_Q)
 				"ability3": return Input.is_physical_key_pressed(KEY_R)
+				"reload": return Input.is_physical_key_pressed(KEY_G)
 		"pad":
 			match name:
 				"attack": return Input.is_joy_button_pressed(device, JOY_BUTTON_X) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT) > TRIGGER_ON
@@ -171,6 +175,7 @@ func _held(name: String) -> bool:
 				"bar_weapon": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP)
 				"bar_back": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)
 				"interact": return Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
+				"reload": return Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
 				"pause": return Input.is_joy_button_pressed(device, JOY_BUTTON_START)
 				"ability1": return Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER)
 				"ability2": return Input.is_joy_button_pressed(device, JOY_BUTTON_LEFT_SHOULDER)
@@ -229,6 +234,7 @@ func poll() -> void:
 	tool_prev_pressed = pressed["tool_prev"]
 	weapon_pressed = pressed["bar_weapon"]
 	back_pressed = pressed["bar_back"]
+	reload_pressed = pressed["reload"]
 	slot_pick = _slot_latch
 	_slot_latch = -1
 
@@ -248,5 +254,6 @@ func clear() -> void:
 	tool_prev_pressed = false
 	weapon_pressed = false
 	back_pressed = false
+	reload_pressed = false
 	slot_pick = -1
 	_slot_latch = -1

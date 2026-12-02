@@ -161,6 +161,10 @@ func _run() -> void:
 	await _frames(5)
 	p = m.player
 	p.input.kind = "script"
+	# These checks time long runs of shooting, so the bow's quiver (version 107) is off here: it has its own
+	# checks in tests/bow.gd, and how it meets Steady Aim is checked below.
+	var quiver_was: int = Player.QUIVER
+	Player.QUIVER = 0
 	m.spawning = false
 	m.min_hp = 100.0
 	for e in get_nodes_in_group("enemies"):
@@ -389,6 +393,27 @@ func _run() -> void:
 	await _dodge(Vector2.ZERO)
 	_check(p.steady == 0.0, "a dodge empties it")
 	p.global_position = home
+
+	# Version 107: a reload neither builds Steady Aim nor takes it away, standing still.
+	Player.QUIVER = quiver_was
+	await _bow(["steady_aim"], home)
+	p.quiver = 1
+	p.reload_t = 0.0
+	p.input.attack_held = true
+	p.input.attack_pressed = true
+	await _frames(1)
+	p.input.attack_pressed = false
+	for i in 120:
+		await _frames(1)
+		if p.reloading():
+			break
+	await _frames(30)
+	var at_reload: float = p.steady
+	await _frames(40)
+	_check(p.reloading() and at_reload > 0.0 and p.steady == at_reload, "a reload keeps Steady Aim as it is, neither building nor losing it (%.3f, %.3f)" % [at_reload, p.steady])
+	p.input.attack_held = false
+	await _frames(40)
+	Player.QUIVER = 0
 
 	await _bow(["on_dodge", "steady_aim"], home)
 	p.steady = 0.3

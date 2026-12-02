@@ -22,6 +22,7 @@ func _ready() -> void:
 	_add("ability3", [_key(KEY_R), _btn(JOY_BUTTON_B)])   # a first guess, to settle in testing
 	_add("build", [_key(KEY_TAB), _btn(JOY_BUTTON_Y)])
 	_add("interact", [_key(KEY_E), _key(KEY_F), _btn(JOY_BUTTON_Y)])
+	_add("reload", [_key(KEY_G), _btn(JOY_BUTTON_Y)])   # the bow (version 107): Y only when there is nothing there to use
 	# The Highlands' equipment bar (player_input.gd, `tools`; version 96): the attack button uses what is in your hand,
 	# and these step along the bar (on a controller the cross too: up the weapon, down what you held last). There the
 	# cross does not walk, so walking is read from the actions without it.

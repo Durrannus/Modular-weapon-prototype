@@ -1190,6 +1190,138 @@
      21
     ]
    }
+  },
+  "quarry_sledge": {
+   "name": "Quarry Sledge",
+   "slots": 1,
+   "hand": {
+    "size": [
+     15,
+     19
+    ],
+    "slot_rects": [
+     [
+      7,
+      17,
+      1,
+      1
+     ]
+    ]
+   },
+   "hand_q": {
+    "size": [
+     13,
+     19
+    ],
+    "slot_rects": [
+     [
+      6,
+      17,
+      1,
+      1
+     ]
+    ]
+   },
+   "hand_end": {
+    "size": [
+     11,
+     19
+    ],
+    "slot_rects": [
+     [
+      5,
+      17,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     55
+    ],
+    "slot_rects": [
+     [
+      18,
+      43,
+      9,
+      9
+     ]
+    ]
+   },
+   "icon": {
+    "size": [
+     27,
+     21
+    ]
+   }
+  },
+  "scrap_spiked": {
+   "name": "Tin Spiked Hammer",
+   "slots": 1,
+   "hand": {
+    "size": [
+     15,
+     16
+    ],
+    "slot_rects": [
+     [
+      7,
+      14,
+      1,
+      1
+     ]
+    ]
+   },
+   "hand_q": {
+    "size": [
+     11,
+     16
+    ],
+    "slot_rects": [
+     [
+      5,
+      14,
+      1,
+      1
+     ]
+    ]
+   },
+   "hand_end": {
+    "size": [
+     7,
+     16
+    ],
+    "slot_rects": [
+     [
+      3,
+      14,
+      1,
+      1
+     ]
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     48
+    ],
+    "slot_rects": [
+     [
+      18,
+      36,
+      9,
+      9
+     ]
+    ]
+   },
+   "icon": {
+    "size": [
+     24,
+     21
+    ]
+   }
   }
  },
  "hafts": {
@@ -1444,6 +1576,150 @@
      23
     ]
    }
+  },
+  "goathorn_haft": {
+   "name": "Bound Haft",
+   "slots": 2,
+   "hand": {
+    "size": [
+     9,
+     15
+    ],
+    "slot_rects": [
+     [
+      4,
+      13,
+      1,
+      1
+     ],
+     [
+      4,
+      11,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     7.0
+    ],
+    "pommel_at": [
+     0,
+     15
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     69
+    ],
+    "slot_rects": [
+     [
+      18,
+      49,
+      9,
+      9
+     ],
+     [
+      18,
+      37,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     21.5
+    ],
+    "pommel_at": [
+     0,
+     60
+    ]
+   },
+   "icon": {
+    "size": [
+     11,
+     23
+    ]
+   }
+  },
+  "houndleather_haft": {
+   "name": "Studded Haft",
+   "slots": 3,
+   "hand": {
+    "size": [
+     9,
+     17
+    ],
+    "slot_rects": [
+     [
+      4,
+      15,
+      1,
+      1
+     ],
+     [
+      4,
+      13,
+      1,
+      1
+     ],
+     [
+      4,
+      11,
+      1,
+      1
+     ]
+    ],
+    "pivot": [
+     4.5,
+     7.0
+    ],
+    "pommel_at": [
+     0,
+     17
+    ]
+   },
+   "forge": {
+    "size": [
+     45,
+     81
+    ],
+    "slot_rects": [
+     [
+      18,
+      61,
+      9,
+      9
+     ],
+     [
+      18,
+      49,
+      9,
+      9
+     ],
+     [
+      18,
+      37,
+      9,
+      9
+     ]
+    ],
+    "pivot": [
+     22.5,
+     21.5
+    ],
+    "pommel_at": [
+     0,
+     72
+    ]
+   },
+   "icon": {
+    "size": [
+     11,
+     23
+    ]
+   }
   }
  },
  "weights": {
@@ -1509,6 +1785,21 @@
    "icon_size": [
     26,
     20
+   ]
+  },
+  "boulder_weight": {
+   "name": "Heavy Weight",
+   "hand_size": [
+    9,
+    3
+   ],
+   "forge_size": [
+    45,
+    12
+   ],
+   "icon_size": [
+    26,
+    14
    ]
   }
  },

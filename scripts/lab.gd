@@ -207,6 +207,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Quick shot: time to draw", "player:MOVES/quick_shot/windup", "s", 0.01, 0.03, 0.25)
 	_add(p, g, "Charged shot: time to charge", "player:MOVES/charged_shot/windup", "s", 0.01, 0.05, 0.56)
 	_add(p, g, "Charged shot: how hard, in arrows", "player:MOVES/charged_shot/power", "%", 0.05, 0.5, 5.0)
+	_add(p, g, "Arrows in the quiver (0: no quiver)", "player:QUIVER", "n", 1.0, 0.0, 60.0)
+	_add(p, g, "Reloading the quiver takes", "player:RELOAD_TIME", "s", 0.1, 0.1, 10.0)
 	for shape in ["shortbow", "longbow", "recurve", "hunters"]:
 		g = {"hunters": "Hunter's"}.get(shape, shape.capitalize())
 		_add(p, g, "Damage", "build:BOW_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
@@ -352,6 +354,10 @@ static func _build_rows() -> void:
 	_add(p, g, "How wide it is, to each side", "build:QUAKE_WIDTH", "d", 1.0, 2.0, 200.0)
 	_add(p, g, "How fast it runs out from you", "build:QUAKE_SPEED", "d", 20.0, 100.0, 3000.0)
 	_add(p, g, "It stuns for", "build:QUAKE_STUN", "s", 0.05, 0.0, 5.0)
+	_add(p, g, "Twice: the echo comes this long after", "build:QUAKE_GAP", "s", 0.05, 0.05, 3.0)
+	_add(p, g, "Saved Up: the huge crack, against the usual", "build:QUAKE_HUGE", "%", 0.05, 1.0, 4.0)
+	_add(p, g, "Saved Up: it stuns this many times as long", "build:QUAKE_HUGE_STUN", "", 0.1, 1.0, 10.0)
+	_add(p, g, "On Dodge: the small crack, against the usual", "build:QUAKE_DODGE_SIZE", "%", 0.05, 0.1, 1.0)
 	_recharge(p, g, "quake")
 	g = "Spectral Bulwark"
 	_add(p, g, "It lasts", "build:FITTINGS/bulwark/time", "s", 0.5, 0.5, 60.0)
