@@ -294,6 +294,7 @@ var trail_layer: Node2D
 var under_lit: Node2D               # the shadow, behind the body
 var under_bright: Node2D            # the who-is-who ring, behind the body and never dimmed
 var rim: Node2D                     # the body's lit rim (its _glow image), never dimmed
+var quiver_tag: Node2D              # a bow's count of arrows left, drawn over the weapon (version 108)
 ## What is worn, drawn on the body (version 95, Art builder 2's sheets in art/body/worn/): place ("legs", "body",
 ## "head") -> metal ("scrap", "tin", "copper"). The Highlands' gear.gd sets it (set_worn); elsewhere nothing is worn.
 var worn_look := {}
@@ -507,6 +508,12 @@ func _ready() -> void:
 	light.color = Color(0.85, 0.92, 1.0)
 	light.position = Vector2(0, -10)
 	add_child(light)
+	# A bow's arrows left (version 107), over everything else of yours so the bow never hides it (version 108).
+	quiver_tag = Node2D.new()
+	quiver_tag.name = "Quiver"
+	quiver_tag.material = Art.unshaded()
+	add_child(quiver_tag)
+	quiver_tag.draw.connect(_draw_quiver)
 	_size_look()
 
 
@@ -4762,6 +4769,7 @@ func _process(delta: float) -> void:
 	weapon_layer.queue_redraw()
 	under_bright.queue_redraw()
 	rim.queue_redraw()
+	quiver_tag.queue_redraw()
 
 
 ## A puff of dust at the feet (dodging).
@@ -4910,21 +4918,32 @@ func _snipe_sweet_now() -> bool:
 
 ## The quiver's counter by the character (version 107), while the bow is in the hand: the shots left, or a small bar
 ## filling while it reloads.
+## Version 108: on a layer of its own over the weapon, and on the side away from the bow (behind you when you face
+## left or right; facing down the bow is held on your right, so it is on the left of the screen and the count on
+## the right; facing up the other way round), so the bow never covers it.
+func quiver_side() -> float:
+	return -1.0 if facing in ["right", "up"] else 1.0
+
 func _draw_quiver() -> void:
 	if int(QUIVER) <= 0 or not _is_bow() or stowed or is_down or not armed():
 		return
-	var at := Vector2(14.0, -8.0)
+	var side := quiver_side()
+	var near := 13.0 * SIZE
 	var dark := Color(0.06, 0.04, 0.09)
 	if reload_t > 0.0:
 		var share := clampf(1.0 - reload_t / maxf(float(RELOAD_TIME), 0.01), 0.0, 1.0)
-		var bar := Rect2(at + Vector2(0.0, -6.0), Vector2(18.0, 6.0))
-		rim.draw_rect(bar.grow(2.0), dark)
-		rim.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), QUIVER_INK)
+		var w := 16.0
+		var bar := Rect2(Vector2(near if side > 0.0 else -near - w, -16.0 * SIZE), Vector2(w, 4.0))
+		quiver_tag.draw_rect(bar.grow(2.0), dark)
+		quiver_tag.draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), QUIVER_INK)
 		return
 	var font := Art.font("Silkscreen-Regular")
-	var left := quiver_left()
-	rim.draw_string_outline(font, at, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, 6, dark)
-	rim.draw_string(font, at, str(left), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, QUIVER_INK)
+	var text := str(quiver_left())
+	var wide := 24.0
+	var at := Vector2(near if side > 0.0 else -near - wide, -9.0 * SIZE)
+	var align := HORIZONTAL_ALIGNMENT_LEFT if side > 0.0 else HORIZONTAL_ALIGNMENT_RIGHT
+	quiver_tag.draw_string_outline(font, at, text, align, wide, 16, 6, dark)
+	quiver_tag.draw_string(font, at, text, align, wide, 16, QUIVER_INK)
 
 
 const QUIVER_INK := Color("#e8dcc0")   # the counter: pale linen
@@ -4932,7 +4951,6 @@ const QUIVER_INK := Color("#e8dcc0")   # the counter: pale linen
 
 ## The thin lit edge along the top of the body (the strip's _glow image).
 func _draw_rim() -> void:
-	_draw_quiver()
 	if note != "":
 		var font := Art.font("Silkscreen-Regular")
 		var at := Vector2(-80.0, -64.0)

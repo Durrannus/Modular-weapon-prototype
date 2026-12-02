@@ -555,6 +555,13 @@ func _quiver(home: Vector2) -> void:
 	_check(KEY_G in keys and ("pad %d" % JOY_BUTTON_Y) in keys, "the reload is G on the keyboard and Y on a controller %s" % [keys])
 	# The counter by the character, and the reload's bar in its place.
 	_check(p.quiver_left() == 12 and not p.stowed, "(the counter shows whenever a bow is in the hand: drawn by _draw_quiver)")
+	# Version 108: it is drawn over the weapon, on the side away from the bow.
+	_check(p.quiver_tag != null and p.quiver_tag.get_index() > p.weapon_group.get_index() and p.quiver_tag.get_index() > p.rim.get_index(), "the count is drawn over the bow and the body")
+	var sides := {}
+	for f in ["right", "up", "left", "down"]:
+		p.facing = f
+		sides[f] = p.quiver_side()
+	_check(sides == {"right": -1.0, "up": -1.0, "left": 1.0, "down": 1.0}, "on the side away from the bow: behind you facing left or right, left of you facing up, right facing down %s" % [sides])
 	# 0 in the lab: no quiver at all.
 	var was: int = Player.QUIVER
 	Player.QUIVER = 0
