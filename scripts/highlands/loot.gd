@@ -1000,7 +1000,7 @@ func _gone(k: int) -> void:
 ## thing.
 func put_down(i: int) -> String:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or map == null:
-		return "Nowhere to put it."
+		return "Nowhere to put it"
 	var p = players[i]
 	var dir: Vector2 = p.face_dir if p.face_dir.length() > 0.1 else Vector2.DOWN
 	if absf(dir.x) > absf(dir.y):
@@ -1010,7 +1010,7 @@ func put_down(i: int) -> String:
 	var here := Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE))
 	var tile := here + Vector2i(dir)
 	if Vector2(tile - map.mouth).length() > float(STORE_REACH):
-		return "Chests go down at your base."
+		return "Only at your base"
 	var why := _room_for(tile)
 	if why != "":
 		return why
@@ -1025,15 +1025,15 @@ func put_down(i: int) -> String:
 ## thing within a tile.
 func _room_for(tile: Vector2i) -> String:
 	if not map.walkable(tile.x, tile.y) or map.kind(tile.x, tile.y) == LandMap.WATER or map.is_rock(tile.x, tile.y):
-		return "No room for it there."
+		return "No room here"
 	if absi(tile.x - map.mouth.x) <= 1 and tile.y - map.mouth.y <= 2 and tile.y >= map.mouth.y:
-		return "Not in front of the cave's door."
+		return "Not by the door"
 	for ch in chests:
 		if bool(ch["gone"]) or bool(ch["veiled"]):
 			continue
 		var t: Vector2i = ch["plan"]["tile"]
 		if absi(t.x - tile.x) <= 1 and absi(t.y - tile.y) <= 1:
-			return "Too near another chest."
+			return "Too near a chest"
 	var foot := Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13)
 	var span := LandMap.CHUNK * LandMap.TILE_PX
 	var cx := floori(foot.x / span)
@@ -1051,7 +1051,7 @@ func _room_for(tile: Vector2i) -> String:
 				var left := at.x - float(tf[0])
 				var top := at.y - float(tf[1])
 				if foot.x + 9.0 + 3.0 > left and foot.x - 9.0 - 3.0 < left + float(rect[2]) and foot.y + 3.0 > top and foot.y - 20.0 - 3.0 < top + float(rect[3]):
-					return "No room for it there."
+					return "No room here"
 	return ""
 
 

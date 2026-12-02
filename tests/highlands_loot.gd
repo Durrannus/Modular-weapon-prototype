@@ -20,6 +20,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
+const Art := preload("res://scripts/art.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Rock := preload("res://scripts/foes/rock.gd")
@@ -854,8 +855,11 @@ func _mined() -> void:
 	tools._choose(0, Tools.FIRST_ITEM + h.items.find("chest"))
 	await _frames(2)
 	await _press(p, "attack_pressed")
-	_check(bag.count("chest") == 1 and loot.chests.size() == g.chest_plan.size(), "far from the base it stays in your hands (Chests go down at your base.)")
-	_check(loot.put_down(0) == "Chests go down at your base.", "(that is what it says)")
+	_check(bag.count("chest") == 1 and loot.chests.size() == g.chest_plan.size(), "far from the base it stays in your hands")
+	_check(loot.put_down(0) == "Only at your base", "(and says: Only at your base)")
+	var big := Art.font(Art.TEXT_BOLD)
+	for words in ["Only at your base", "No room here", "Not by the door", "Too near a chest", "Nowhere to put it", "Open it first", "Inventory full", "None left", "At full health", "Nothing to build", "Too hard to dig"]:
+		_check(big.get_string_size(words.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_BOLD_SIZE * 2).x <= 270.0, "(\"%s\" fits the words over your head)" % words)
 	# At the base: an open tile near the cave mouth, stood in front of.
 	var spot := Vector2i(-1, -1)
 	for r in range(3, 12):
@@ -876,7 +880,7 @@ func _mined() -> void:
 	_check(loot.is_store(s) and loot.chests[s]["plan"]["tile"] == spot and int(loot.chests[s]["state"]) == 2 and loot.grid_of(s) == Vector2i(Loot.STORE_COLS, Loot.STORE_ROWS),
 		"it is storage, with %d slots" % (Loot.STORE_COLS * Loot.STORE_ROWS))
 	_check(not g.foes.nav.is_free(spot), "the enemies' way-finding knows it stands there")
-	_check(loot.put_down(0) == "Too near another chest.", "another is not put down on top of it")
+	_check(loot.put_down(0) == "Too near a chest", "another is not put down on top of it")
 	# Things go in and come out.
 	bag.add("tin_ore", 5)
 	var ore := bag.count("tin_ore")

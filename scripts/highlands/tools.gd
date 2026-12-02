@@ -510,7 +510,7 @@ func use(i: int) -> bool:
 	if id == "" or h.slot < FIRST_ITEM:
 		return false
 	if h.bag.count(id) <= 0:
-		_tell(p, h, "No %s left" % Bag.name_of(id).to_lower())
+		_tell(p, h, "None left")         # (the words over your head hold about 17 letters: version 100)
 		Sfx.play(game, "click", -10.0, 0.6)
 		return false
 	match id:
@@ -518,7 +518,7 @@ func use(i: int) -> bool:
 			if h.drink_wait > 0.0:
 				return false
 			if p.hp >= p.max_hp:
-				_tell(p, h, "Already at full health")
+				_tell(p, h, "At full health")
 				return false
 			h.bag.take(id, 1)
 			h.drink_wait = POTION_WAIT
@@ -531,7 +531,7 @@ func use(i: int) -> bool:
 			return true
 		"chest":
 			# Put down in front of you, at the base (version 97: loot.gd's storage).
-			var why: String = game.loot.put_down(i) if game != null and "loot" in game and game.loot != null else "Nowhere to put it."
+			var why: String = game.loot.put_down(i) if game != null and "loot" in game and game.loot != null else "Nowhere to put it"
 			if why != "":
 				_tell(p, h, why)
 				Sfx.play(game, "click", -10.0, 0.6)
@@ -694,7 +694,7 @@ func _strike(i: int) -> void:
 		_gather(i, t)
 		return
 	if tool == "mallet":
-		_tell(p, h, "Nothing to build yet")
+		_tell(p, h, "Nothing to build")
 		Sfx.play(game, "swing", -14.0, 0.8)
 		return
 	if t.is_empty():
