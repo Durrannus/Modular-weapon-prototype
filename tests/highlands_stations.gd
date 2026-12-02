@@ -496,7 +496,7 @@ func _anvil_pages() -> void:
 	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul").begins_with("Buy Pip's"), "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
 	g.loot.learn(0, "bronze")
 	_check(st.make(0, "bronze_maul") == "" and (g.owned[0] as Array).has("bronze_maul") and bag.count("bronze_bar") == 2, "once learned, four bronze bars make a bronze maul")
-	_check(st.text_of("copper_sabre").contains("Copper hits 10% harder than tin.") and st.text_of("tin_wand").contains("Its metal is its look"), "what each says of its metal")
+	_check(st.text_of("copper_sabre").contains("Copper hits 10% harder than tin.") and st.text_of("copper_wand").contains("Half the staff's metal, the crystal the other half. Copper hits 10% harder than tin."), "what each says of its metal")
 
 	# The screen's pages, by the keyboard, the pad and the mouse.
 	var anvil: Dictionary = st.spot_of("anvil")
@@ -505,6 +505,7 @@ func _anvil_pages() -> void:
 	st.open(0, "anvil")
 	await _frames(12)
 	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 13, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
+	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a line you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
 	sc.root.queue_redraw()
 	await _frames(2)
 	var last: Rect2 = sc.tab_rects[-1][0]

@@ -231,7 +231,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"staff_heads": 4, "shafts": 3, "caps": 4, "crystals": 5}, "and offers four heads (apprentice, wand, rod, orb: the storm head is in the lab only), three shafts, four caps and five iron crystals (a point and four cuts): %s" % [rows])
+	_check(rows == {"staff_heads": 5, "shafts": 5, "caps": 5, "crystals": 5}, "and offers five heads (apprentice, wand, rod, orb, the found Geode: the storm head is in the lab only), five shafts (two found), five caps (one found) and five iron crystals (a point and four cuts): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -250,7 +250,7 @@ func _run() -> void:
 	_check(str(change.get("damage", "")).begins_with("+") and str(change.get("range", "")).begins_with("+") and str(change.get("speed", "")).begins_with("-") and str(change.get("size", "")).begins_with("-"),
 		"pointing at the rod head shows a harder hit, more range, slower casts, smaller spells: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("tin_crystal")))
-	_check(change == {"damage": "-1.2"}, "a tin crystal only changes the damage: %s" % [change])
+	_check(change == {"damage": "-0.6"}, "a tin crystal only changes the damage, by half a step (the staff's metal is the average of its head's and its crystal's, version 105): %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("twisted_shaft")))
 	_check(change == {"slots": "+1"}, "a twisted shaft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_cap")))

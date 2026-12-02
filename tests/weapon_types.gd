@@ -249,6 +249,8 @@ func _run() -> void:
 		var butts: Dictionary = SwingBuild.butts_of(kind)
 		for id in butts:
 			var e: Dictionary = butts[id]
+			if SwingBuild.rarity(id) != "":
+				continue  # a found part keeps the Weapon Parts doc's own good and bad (version 105)
 			var gives := float(e.get("crit", 0.0)) > 0.0 or float(e.get("crit_damage", 0.0)) > 0.0 or float(e.get("speed", 0.0)) > 0.0
 			var costs := float(e.get("damage", 0.0)) < 0.0 or float(e.get("speed", 0.0)) < 0.0
 			_check(gives == costs, "%s: %s" % [e["name"], e["desc"]])
@@ -441,7 +443,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows.get("staff_heads", 0) == 4 and rows.get("crystals", 0) == 5, "the arena's forge offers four staff heads (apprentice, wand, rod, orb) and five iron crystals: %s" % [rows])
+	_check(rows.get("staff_heads", 0) == 5 and rows.get("crystals", 0) == 5, "the arena's forge offers five staff heads (apprentice, wand, rod, orb and the found Geode) and five iron crystals: %s" % [rows])
 	for t in 3:
 		await process_frame
 	var inside: bool = forge.buttons.size() > 0
@@ -491,6 +493,74 @@ func _run() -> void:
 	_check(kit_ok and kit.size() == 4, "the Highlands' tin start: a sword, a bow, a hammer and a staff, each a whole weapon")
 	var owned_kit: Array = SwingBuild.kit_owned(kit)
 	_check(owned_kit.has("tin_blade") and owned_kit.has("tin_arrows") and owned_kit.has("tin_crystal") and owned_kit.has("whirlwind") and owned_kit.has("quake") and not owned_kit.has("iron_dagger") and not owned_kit.has(""), "and it owns just those parts and runes")
+
+	# --- Version 105: a bow's and a staff's metal is the average of two parts; found parts ------------
+	var bw = SwingBuild.new()
+	bw.set_data(["tin_shortbow", "wrapped_bow_grip", "plain_string", ["", "", "", ""], "tin_arrows"])
+	var tin_bow := float(bw.compute()["damage"])
+	bw.set_arrows("copper_arrows")
+	var half_bow := float(bw.compute()["damage"])
+	bw.set_blade("copper_shortbow")
+	var copper_bow := float(bw.compute()["damage"])
+	_check(_near(copper_bow, tin_bow * 1.1) and _near(half_bow, tin_bow * 1.05), "a bow's damage is the average of its limbs' metal and its arrows': copper limbs and copper arrows +10%% over tin, tin limbs and copper arrows +5%% (%.3f, %.3f, %.3f)" % [tin_bow, half_bow, copper_bow])
+	var sf = SwingBuild.new()
+	sf.set_data(["tin_apprentice", "carved_shaft", "plain_cap", ["", "", "", ""], "tin_crystal"])
+	var tin_staff := float(sf.compute()["damage"])
+	sf.set_arrows("copper_crystal")
+	var half_staff := float(sf.compute()["damage"])
+	sf.set_blade("copper_apprentice")
+	_check(_near(float(sf.compute()["damage"]), tin_staff * 1.1) and _near(half_staff, tin_staff * 1.05), "and a staff's of its head's and its crystal's")
+	var found_ok: Array = []
+	for id in SwingBuild.FOUND_PARTS:
+		var e: Dictionary = SwingBuild.part_entry(id)
+		if e.is_empty() or str(e.get("name", "")) == "" or str(e.get("desc", "")) == "" or not (SwingBuild.rarity(id) in ["common", "found", "purple"]) or SwingBuild.ARROWS.has(id) or SwingBuild.CRYSTALS.has(id):
+			found_ok.append(id)
+	_check(found_ok.is_empty() and SwingBuild.FOUND_PARTS.size() == 29, "29 found parts, each named, said and common, found or purple; no arrows or crystals (they are only made) %s" % [found_ok])
+	var dirs := {"BLADES": "swing/blades", "GRIPS": "swing/grips", "POMMELS": "swing/pommels", "LIMBS": "swing/bow/limbs", "BOW_GRIPS": "swing/bow/grips",
+		"STRINGS": "swing/bow/strings", "HEADS": "swing/hammer/heads", "HAFTS": "swing/hammer/hafts", "WEIGHTS": "swing/hammer/weights",
+		"STAFF_HEADS": "swing/staff/heads", "SHAFTS": "swing/staff/shafts", "CAPS": "swing/staff/caps"}
+	var tables := {"BLADES": SwingBuild.BLADES, "GRIPS": SwingBuild.GRIPS, "POMMELS": SwingBuild.POMMELS, "LIMBS": SwingBuild.LIMBS, "BOW_GRIPS": SwingBuild.BOW_GRIPS,
+		"STRINGS": SwingBuild.STRINGS, "HEADS": SwingBuild.HEADS, "HAFTS": SwingBuild.HAFTS, "WEIGHTS": SwingBuild.WEIGHTS,
+		"STAFF_HEADS": SwingBuild.STAFF_HEADS, "SHAFTS": SwingBuild.SHAFTS, "CAPS": SwingBuild.CAPS}
+	var no_pic: Array = []
+	for id in SwingBuild.FOUND_PARTS:
+		for t in tables:
+			if (tables[t] as Dictionary).has(id):
+				for what in (["icon"] if t == "STRINGS" else ["icon", "hand"]):
+					if Art.texture("%s/%s_%s.png" % [dirs[t], id, what]) == null:
+						no_pic.append("%s_%s" % [id, what])
+	_check(no_pic.is_empty(), "each has pictures (a stand-in's until drawn) %s" % [no_pic])
+	var sw2 = SwingBuild.new()
+	sw2.set_data(["copper_greatsword", "rope_grip", "plain_pommel", ["", "", "", ""]])
+	var plain_slab: Dictionary = sw2.compute()
+	sw2.set_blade("brutes_slab")
+	var slab: Dictionary = sw2.compute()
+	_check(_near(float(slab["damage"]), float(plain_slab["damage"]) * 1.1), "the Brute's Slab hits 10%% harder than a copper greatsword (%.2f, %.2f)" % [slab["damage"], plain_slab["damage"]])
+	sw2.rolls = {"brutes_slab": 0.06}
+	_check(_near(float(sw2.compute()["damage"]), float(slab["damage"]) * 1.06), "and rolled +6%, 6% harder again")
+	sw2.rolls = {}
+	sw2.set_blade("copper_greatsword")
+	sw2.set_grip("houndhide_grip")
+	var hide: Dictionary = sw2.compute()
+	_check(_near(float(hide["speed"]), float(plain_slab["speed"]) * 1.08) and _near(float(hide["damage"]), float(plain_slab["damage"]) * 0.97), "a Houndhide Grip: 8% quicker swings, 3% less damage")
+	sw2.set_data(["tin_falchion", "rope_grip", "plain_pommel", ["", "", "", ""]])
+	var falchion: Dictionary = sw2.compute()
+	sw2.set_blade("goblin_chopper")
+	var chopper: Dictionary = sw2.compute()
+	_check(_near(float(chopper["knock"]), float(falchion["knock"]) * 1.3) and _near(float(chopper["finisher_stun"]), 0.5) and _near(float(chopper["speed"]), float(falchion["speed"]) * 0.95),
+		"the Goblin Chopper: shoves 30% harder, its finisher stuns half as long again, 5% slower than a tin falchion")
+	await _use("sword", ["goblin_chopper", "rope_grip", "plain_pommel", ["", "", "", ""]])
+	_check(_near(p._knock_of({"knock": 100.0}), 130.0) and _near(float(p.weapon.get("finisher_stun", 0.0)), 0.5), "in the hand: a step that shoves 100 shoves 130 (%.1f)" % p._knock_of({"knock": 100.0}))
+	await _use("bow", ["iron_shortbow", "wrapped_bow_grip", "plain_string", ["", "", "", ""], "iron_arrows"])
+	m.open_forge(0)
+	forge = m.build_menu
+	var bow_now: Dictionary = Forge.stat_values(forge.build.compute())
+	var to_tin: Dictionary = Forge.stat_changes(bow_now, Forge.stat_values(forge.stats_with("tin_arrows")))
+	_check(to_tin == {"damage": "-0.7"}, "at the forge, tin arrows on an iron bow show half a step less damage: %s" % [to_tin])
+	forge.build.rolls = {"harehide_grip": 0.06}
+	_check(forge._desc("harehide_grip").ends_with("An uncommon find: +6% damage.") and forge._desc("rope_grip").ends_with("A common find: no roll.") and forge._desc("brutes_slab").contains("A rare find"), "and a found part says how rare it is and its roll: %s" % forge._desc("harehide_grip"))
+	forge.build.rolls = {}
+	forge.close()
 
 	print("RESULT: %s (%d failed)" % ["all passed" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

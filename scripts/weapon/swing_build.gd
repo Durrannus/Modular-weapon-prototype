@@ -95,6 +95,20 @@ const BLADES := {
 	"bronze_rapier": {"name": "Bronze Rapier", "shape": "rapier", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_falchion": {"name": "Bronze Falchion", "shape": "falchion", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_greatsword": {"name": "Bronze Greatsword", "shape": "greatsword", "metal": "bronze", "slots": 1, "element": ""},
+	# Found parts (version 105; the Greystone Highlands Weapon Parts doc of 19 November). "found" is how rare: common,
+	# found or purple. Each found part's damage rolls up to a tenth either way (`rolls`). The doc's Copper Dagger is the
+	# Copper Dirk here, since every metal's plain dagger is made at the anvil (Claude's).
+	"copper_dirk": {"name": "Copper Dirk", "shape": "dagger", "metal": "copper", "slots": 1, "element": "", "found": "common",
+		"mods": {"speed": 0.05}, "desc": "Stab, slash, stab: 5% quicker than a plain dagger, with a dagger's short reach."},
+	"goblin_chopper": {"name": "Goblin Chopper", "shape": "falchion", "metal": "tin", "slots": 1, "element": "", "found": "common",
+		"mods": {"knock": 0.3, "finisher_stun": 0.5, "speed": -0.05},
+		"desc": "Heavy chops that shove 30% harder, and a finisher that stuns half as long again; 5% slower."},
+	"ochre_sabre": {"name": "Ochre Sabre", "shape": "sabre", "metal": "copper", "slots": 1, "element": "", "found": "found",
+		"mods": {"reach": 0.1}, "desc": "Slash, backslash, wide sweep, with 10% more reach than a plain sabre."},
+	"slingers_needle": {"name": "Slinger's Needle", "shape": "rapier", "metal": "tin", "slots": 1, "element": "", "found": "found",
+		"mods": {"crit": 0.05}, "desc": "Thrust, thrust, lunge: a narrow blade with +5% crit chance."},
+	"brutes_slab": {"name": "Brute's Slab", "shape": "greatsword", "metal": "copper", "slots": 2, "element": "", "found": "purple",
+		"mods": {"damage": 0.1}, "desc": "A Scrap Brute's slab: 10% more damage than a plain greatsword, and two seats. The slowest swing."},
 }
 ## Elemental blades are parked for now (Darren, 3 November), so only iron blades.
 const BLADE_ORDER := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
@@ -115,6 +129,7 @@ static func blade_info(id: String) -> Dictionary:
 		"crit": float(s.get("crit", 0.0)),
 		"swing_move": float(s.get("swing_move", SWING_MOVE)),
 		"desc": str(b.get("desc", s["desc"])),
+		"mods": b.get("mods", {}),
 	}
 
 
@@ -198,6 +213,9 @@ const LIMBS := {
 	"bronze_longbow": {"name": "Bronze Longbow", "shape": "longbow", "metal": "bronze", "slots": 1},
 	"bronze_recurve": {"name": "Bronze Recurve", "shape": "recurve", "metal": "bronze", "slots": 1},
 	"bronze_hunters": {"name": "Bronze Hunter's Bow", "shape": "hunters", "metal": "bronze", "slots": 1},
+	# Found (version 105; the Weapon Parts doc).
+	"goatsinew_limbs": {"name": "Goatsinew Limbs", "metal": "copper", "shape": "longbow", "slots": 1, "found": "found",
+		"mods": {"damage": 0.08, "knock": 0.2}, "desc": "A strong draw: long shots with 8% more damage that shove 20% harder."},
 }
 const LIMB_ORDER := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 
@@ -206,6 +224,10 @@ const BOW_GRIPS := {
 	"tin_bow_grip": {"name": "Tin Bow Grip", "slots": 1, "desc": "Gives your spirit one seat."},
 	"wrapped_bow_grip": {"name": "Wrapped Bow Grip", "slots": 2, "desc": "Gives your spirit two seats."},
 	"horn_bow_grip": {"name": "Horn Bow Grip", "slots": 3, "desc": "Gives your spirit three seats."},
+	# Found (version 105; the Weapon Parts doc).
+	"harehide_grip": {"name": "Hare-Hide Grip", "slots": 1, "found": "found", "dodge_after": 0.5,
+		"desc": "One seat. Just after a shot your dodge comes back half as fast again."},
+	"ptarmigan_grip": {"name": "Ptarmigan Grip", "slots": 1, "found": "found", "flight": 0.15, "desc": "One seat. Arrows fly 15% faster."},
 }
 const BOW_GRIP_ORDER := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
 
@@ -217,6 +239,10 @@ const STRINGS := {
 	"light_string": {"name": "Light String", "speed": 0.1, "damage": -0.05, "desc": "+10% draw speed, 5% less damage.", "color": Color("#f6faf0")},
 	# Made at the workbench from gut (version 86; the Weapon Parts doc's Gut String). Claude's number.
 	"gut_string": {"name": "Gut String", "speed": 0.05, "damage": -0.02, "desc": "+5% draw speed, 2% less damage.", "color": Color("#cc8a62")},
+	# Found (version 105; the Weapon Parts doc).
+	"twisted_sinew": {"name": "Twisted Sinew", "found": "found", "crit": 0.05, "desc": "+5% crit chance.", "color": Color("#c8a878")},
+	"goathair_string": {"name": "Goathair String", "found": "found", "finisher_speed": 0.15,
+		"desc": "The chain's last shot comes 15% quicker.", "color": Color("#ddd4c2")},
 }
 const STRING_ORDER := ["plain_string", "keen_string", "heavy_string", "light_string"]
 
@@ -326,6 +352,11 @@ const HEADS := {
 	"bronze_warhammer": {"name": "Bronze Warhammer", "shape": "warhammer", "metal": "bronze", "slots": 1},
 	"bronze_spiked": {"name": "Bronze Spiked Hammer", "shape": "spiked", "metal": "bronze", "slots": 1},
 	"bronze_sledge": {"name": "Bronze Sledge", "shape": "sledge", "metal": "bronze", "slots": 1},
+	# Found (version 105; the Weapon Parts doc).
+	"quarry_sledge": {"name": "Quarry Sledge", "shape": "sledge", "metal": "copper", "slots": 1, "found": "found",
+		"mods": {"impact": 0.15}, "desc": "Held slams, each landing on a patch 15% wider."},
+	"scrap_spiked": {"name": "Scrap Spiked Head", "shape": "spiked", "metal": "tin", "slots": 1, "found": "found",
+		"mods": {"finisher_speed": 0.15}, "desc": "Jab, swing, and a spinning sweep 15% quicker."},
 }
 const HEAD_ORDER := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 
@@ -334,6 +365,10 @@ const HAFTS := {
 	"tin_haft": {"name": "Tin Haft", "slots": 1, "desc": "Gives your spirit one seat."},
 	"bound_haft": {"name": "Bound Haft", "slots": 2, "desc": "Gives your spirit two seats."},
 	"studded_haft": {"name": "Studded Haft", "slots": 3, "desc": "Gives your spirit three seats."},
+	# Found (version 105; the Weapon Parts doc).
+	"goathorn_haft": {"name": "Goathorn Haft", "slots": 1, "found": "found", "finisher_knock": 0.4, "desc": "One seat. The finisher shoves 40% harder."},
+	"houndleather_haft": {"name": "Hound-Leather Haft", "slots": 1, "found": "found", "dodge_after": 0.5,
+		"desc": "One seat. Just after a swing your dodge comes back half as fast again."},
 }
 const HAFT_ORDER := ["wooden_haft", "bound_haft", "studded_haft"]
 
@@ -343,6 +378,8 @@ const WEIGHTS := {
 	"keen_weight": {"name": "Keen Counterweight", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
 	"heavy_weight": {"name": "Heavy Counterweight", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower swings.", "color": Color("#cf8a48")},
 	"light_weight": {"name": "Light Counterweight", "speed": 0.1, "damage": -0.05, "desc": "+10% swing speed, 5% less damage.", "color": Color("#e8e4bc")},
+	# Found (version 105; the Weapon Parts doc).
+	"boulder_weight": {"name": "Boulder Weight", "found": "found", "crit_damage": 0.2, "desc": "+20% crit damage.", "color": Color("#8c8478")},
 }
 const WEIGHT_ORDER := ["plain_weight", "keen_weight", "heavy_weight", "light_weight"]
 
@@ -362,6 +399,7 @@ static func hammer_info(id: String) -> Dictionary:
 		"crit": float(s.get("crit", 0.0)),
 		"swing_move": float(s.get("swing_move", HAMMER_MOVE)),
 		"desc": str(h.get("desc", s["desc"])),
+		"mods": h.get("mods", {}),
 	}
 
 
@@ -464,6 +502,9 @@ const STAFF_HEADS := {
 	"bronze_wand": {"name": "Bronze Wand Head", "shape": "wand", "metal": "bronze", "slots": 1},
 	"bronze_rod": {"name": "Bronze Rod Head", "shape": "rod", "metal": "bronze", "slots": 1},
 	"bronze_orb": {"name": "Bronze Orb Head", "shape": "orb", "metal": "bronze", "slots": 1},
+	# Found (version 105; the Weapon Parts doc).
+	"geode_head": {"name": "Geode Head", "metal": "copper", "shape": "apprentice", "slots": 1, "found": "found",
+		"mods": {"size": 0.25}, "desc": "Three bolts that splash a quarter wider where they land."},
 }
 ## (The storm head is not in it: it is in the lab only, version 101.)
 const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
@@ -475,6 +516,9 @@ const SHAFTS := {
 	"twisted_shaft": {"name": "Twisted Shaft", "slots": 3, "desc": "Gives your spirit three seats."},
 	# Made at the workbench from wood and heather (version 86; the Weapon Parts doc's Heather-Wrapped Shaft).
 	"heather_shaft": {"name": "Heather-Wrapped Shaft", "slots": 2, "desc": "Gives your spirit two seats."},
+	# Found (version 105; the Weapon Parts doc).
+	"goathorn_shaft": {"name": "Goathorn Shaft", "slots": 1, "found": "found", "mana_regen": 0.15, "desc": "One seat. Mana comes back 15% faster."},
+	"old_keepers_shaft": {"name": "Old Keeper's Shaft", "slots": 1, "found": "found", "crit": 0.05, "desc": "One seat and +5% crit chance."},
 }
 const SHAFT_ORDER := ["wooden_shaft", "carved_shaft", "twisted_shaft"]
 
@@ -484,6 +528,8 @@ const CAPS := {
 	"keen_cap": {"name": "Keen Cap", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
 	"heavy_cap": {"name": "Heavy Cap", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower casts.", "color": Color("#cf8a48")},
 	"light_cap": {"name": "Light Cap", "speed": 0.1, "damage": -0.05, "desc": "+10% cast speed, 5% less damage.", "color": Color("#e8e4bc")},
+	# Found (version 105; the Weapon Parts doc).
+	"ptarmigan_cap": {"name": "Ptarmigan Plume Cap", "found": "found", "crit": 0.05, "desc": "+5% crit chance.", "color": Color("#ece6da")},
 }
 const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 
@@ -569,7 +615,8 @@ static func staff_info(id: String, crystal: String) -> Dictionary:
 		"name": h["name"], "shape": h["shape"], "shape_name": s["name"], "metal": metal,
 		"slots": int(h["slots"]), "element": "",
 		"chain": s["chain"],
-		"damage": float(METALS[metal]) * STAFF_DAMAGE * float(s["damage"]),
+		"damage": both_metals(str(h.get("metal", metal)), metal) * STAFF_DAMAGE * float(s["damage"]),
+		"mods": h.get("mods", {}),
 		"speed": float(s["speed"]),
 		"reach": 1.0,
 		"range": STAFF_RANGE * float(s["range"]),
@@ -665,6 +712,42 @@ static func metal_of(id: String) -> String:
 	return ""
 
 
+## Every found part (version 105; the Weapon Parts doc), for the chests' and the elites' dice. Each has "found": how
+## rare it is (common, found or purple).
+const FOUND_PARTS := ["copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab",
+	"rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip",
+	"tin_knob", "scrapweight_pommel", "slingstone_pommel", "houndtooth_pommel", "cairnstone_pommel",
+	"goatsinew_limbs", "harehide_grip", "ptarmigan_grip", "twisted_sinew", "goathair_string",
+	"quarry_sledge", "scrap_spiked", "goathorn_haft", "houndleather_haft", "boulder_weight",
+	"geode_head", "goathorn_shaft", "old_keepers_shaft", "ptarmigan_cap"]
+## How far a found part's damage rolls either way (the doc: "Found parts still roll about ±10% damage").
+static var ROLL := 0.1
+
+
+## A part's own entry, whatever table it is in ({} if it is none).
+static func part_entry(id: String) -> Dictionary:
+	for table in [BLADES, LIMBS, HEADS, STAFF_HEADS, GRIPS, BOW_GRIPS, HAFTS, SHAFTS, POMMELS, STRINGS, WEIGHTS, CAPS, ARROWS, CRYSTALS]:
+		if (table as Dictionary).has(id):
+			return (table as Dictionary)[id]
+	return {}
+
+
+## How rare a found part is: "common", "found" or "purple"; "" for a part that is not found.
+static func rarity(id: String) -> String:
+	return str(part_entry(id).get("found", ""))
+
+
+## How rare a found part is, in words: "A common find", "An uncommon find" (the doc's "found"), "A rare find" (purple).
+static func rarity_words(r: String) -> String:
+	return {"common": "A common find", "found": "An uncommon find", "purple": "A rare find"}.get(r, "")
+
+
+## A roll as words: "+6% damage", "-3% damage", "no roll".
+static func roll_words(roll: float) -> String:
+	var n := roundi(roll * 100.0)
+	return "no roll" if n == 0 else "%+d%% damage" % n
+
+
 ## A part's line of words, as the forge says it (a head with its usual partner: tin arrows, a tin crystal).
 static func part_desc(id: String) -> String:
 	if BLADES.has(id):
@@ -754,8 +837,15 @@ static func butt_part(id: String) -> Dictionary:
 	return POMMELS[id]
 
 
+## A bow's or a staff's metal: the average of its limbs' (or head's) and its arrows' (or crystal's) metal (version
+## 105, the Overseer's call of 2 December: a copper limb that costs bars should hit harder, so a whole copper bow is
+## a tenth over tin like a copper sword, and tin limbs with copper arrows half that).
+static func both_metals(part_metal: String, shot_metal: String) -> float:
+	return (float(METALS.get(part_metal, METALS[shot_metal])) + float(METALS[shot_metal])) * 0.5
+
+
 ## Everything about a bow's limbs in one place, like blade_info. `arrows` gives
-## the damage.
+## half the damage's metal, the limbs the other half (version 105).
 static func limb_info(id: String, arrows: String) -> Dictionary:
 	var l: Dictionary = LIMBS[id]
 	var s: Dictionary = BOW_SHAPES[l["shape"]]
@@ -764,7 +854,8 @@ static func limb_info(id: String, arrows: String) -> Dictionary:
 		"name": l["name"], "shape": l["shape"], "shape_name": s["name"], "metal": metal,
 		"slots": int(l["slots"]), "element": "",
 		"chain": s["chain"],
-		"damage": float(METALS[metal]) * BOW_DAMAGE * float(s["damage"]),
+		"damage": both_metals(str(l.get("metal", metal)), metal) * BOW_DAMAGE * float(s["damage"]),
+		"mods": l.get("mods", {}),
 		"speed": float(s["speed"]),
 		"reach": 1.0,
 		"range": BOW_RANGE * float(s["range"]),
@@ -786,6 +877,14 @@ const GRIPS := {
 		"desc": "Two seats, and the thread wound into it makes every rune a bit bigger."},
 	"gilded_grip": {"name": "Gilded Grip", "slots": 2, "ruby_slot": 1,
 		"desc": "Two seats. Its ruby seat doubles what is in it: a rune fires twice, a thread counts as two."},
+	# Found grips (version 105; the Weapon Parts doc).
+	"rope_grip": {"name": "Rope-Wrapped Grip", "slots": 1, "found": "common", "desc": "One seat. Plain and reliable."},
+	"houndhide_grip": {"name": "Houndhide Grip", "slots": 1, "found": "common", "speed": 0.08, "damage": -0.03,
+		"desc": "One seat. 8% quicker attacks, 3% less damage."},
+	"ochre_grip": {"name": "Ochre Grip", "slots": 1, "found": "found", "swing_move": 0.05, "desc": "One seat. You walk 5% faster while attacking."},
+	"quarrymans_grip": {"name": "Quarryman's Grip", "slots": 2, "found": "found", "damage": 0.05, "speed": -0.05,
+		"desc": "Two seats. 5% more damage, 5% slower attacks."},
+	"cliffbone_grip": {"name": "Cliffbone Grip", "slots": 2, "found": "purple", "crit": 0.05, "desc": "Two seats and +5% crit chance."},
 }
 const GRIP_ORDER := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
 
@@ -796,6 +895,15 @@ const POMMELS := {
 	"keen_pommel": {"name": "Keen Pommel", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
 	"heavy_pommel": {"name": "Heavy Pommel", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower swings.", "color": Color("#cf8a48")},
 	"light_pommel": {"name": "Light Pommel", "speed": 0.1, "damage": -0.05, "desc": "+10% swing speed, 5% less damage.", "color": Color("#e8e4bc")},
+	# Found pommels (version 105; the Weapon Parts doc).
+	"tin_knob": {"name": "Tin Knob", "found": "common", "damage": 0.03, "desc": "3% more damage.", "color": Color("#c4ccc8")},
+	"scrapweight_pommel": {"name": "Scrapweight Pommel", "found": "common", "finisher_knock": 0.4,
+		"desc": "Your finisher shoves 40% harder: it can push enemies out of reach.", "color": Color("#8c7c62")},
+	"slingstone_pommel": {"name": "Slingstone Pommel", "found": "found", "crit": 0.05, "desc": "+5% crit chance.", "color": Color("#a89c88")},
+	"houndtooth_pommel": {"name": "Houndtooth Pommel", "found": "found", "speed": 0.06, "knock": -0.15,
+		"desc": "6% quicker attacks; blows shove 15% less.", "color": Color("#e8e0c8")},
+	"cairnstone_pommel": {"name": "Cairnstone Pommel", "found": "purple", "damage": 0.08, "move_speed": -0.05,
+		"desc": "8% more damage; you walk 5% slower.", "color": Color("#7c8a88")},
 }
 const POMMEL_ORDER := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel"]
 
@@ -2348,6 +2456,7 @@ func compute() -> Dictionary:
 		_: b = blade_info(blade)
 	var g: Dictionary = grip_part(grip)
 	var butt: Dictionary = butt_part(pommel)
+	var mods := part_mods([b.get("mods", {}), g, butt])
 	var steps: Array = []
 	for m in b["chain"]:
 		steps.append({"move": m, "name": MOVE_NAMES.get(m, m), "from": b["name"]})
@@ -2371,24 +2480,31 @@ func compute() -> Dictionary:
 		"abilities": abilities(r["effects"]),
 		"slot_info": r["slots"],
 		"steps": steps,
-		# (A butt's small cost, version 101: a bonus on one side, a little less damage or speed on the other.)
-		"damage": float(b["damage"]) * DAMAGE_SHARE * (1.0 + float(butt.get("damage", 0.0))),
+		# (A butt's small cost, version 101: a bonus on one side, a little less damage or speed on the other. Since
+		# version 105 a found head or grip has its own (`mods`), and a found part's damage roll is in `rolls`.)
+		"damage": float(b["damage"]) * DAMAGE_SHARE * (1.0 + float(mods.get("damage", 0.0))) * rolled(),
 		"pommel": pommel,
-		"speed": float(b["speed"]) * (1.0 + float(butt.get("speed", 0.0))),
-		"reach": float(b["reach"]),
-		"swing_move": float(b["swing_move"]),
-		"crit": BASE_CRIT + float(b["crit"]) + float(butt.get("crit", 0.0)),
-		"crit_damage": BASE_CRIT_DAMAGE + float(butt.get("crit_damage", 0.0)),
+		"speed": float(b["speed"]) * (1.0 + float(mods.get("speed", 0.0))),
+		"reach": float(b["reach"]) * (1.0 + float(mods.get("reach", 0.0))),
+		"swing_move": float(b["swing_move"]) * (1.0 + float(mods.get("swing_move", 0.0))),
+		"crit": BASE_CRIT + float(b["crit"]) + float(mods.get("crit", 0.0)),
+		"crit_damage": BASE_CRIT_DAMAGE + float(mods.get("crit_damage", 0.0)),
 		"area": 0.0,
-		"move_speed": 0.0,
+		"move_speed": float(mods.get("move_speed", 0.0)),
+		"knock": 1.0 + float(mods.get("knock", 0.0)),
+		"finisher_knock": float(mods.get("finisher_knock", 0.0)),
+		"finisher_speed": float(mods.get("finisher_speed", 0.0)),
+		"finisher_stun": float(mods.get("finisher_stun", 0.0)),
+		"dodge_after": float(mods.get("dodge_after", 0.0)),
+		"mana_regen": float(mods.get("mana_regen", 0.0)),
 		"elements": [element] if element != "" else [],
 		"combos": [],
 		"hit_color": hit_color,
 	}
 	if ranged(kind):
 		out["arrows"] = arrows
-		out["range"] = float(b["range"])
-		out["flight"] = float(b["flight"])
+		out["range"] = float(b["range"]) * (1.0 + float(mods.get("range", 0.0)))
+		out["flight"] = float(b["flight"]) * (1.0 + float(mods.get("flight", 0.0)))
 		# What the arrowhead or the crystal's cut does (version 101).
 		var t := shot_type(kind, arrows)
 		out["damage"] = float(out["damage"]) * float(t["damage"])
@@ -2407,9 +2523,9 @@ func compute() -> Dictionary:
 				if a["drain"]:
 					a["turns"] = maxi(int(MANA / maxf(float(a["mana"]), 0.01)), 1)
 	if kind == "hammer":
-		out["impact"] = float(b["impact"])
+		out["impact"] = float(b["impact"]) * (1.0 + float(mods.get("impact", 0.0)))
 	if kind == "staff":
-		out["size"] = float(b["size"])
+		out["size"] = float(b["size"]) * (1.0 + float(mods.get("size", 0.0)))
 		# What one whole chain costs (the forge shows it).
 		var cost := 0.0
 		for m in b["chain"]:
@@ -2417,6 +2533,34 @@ func compute() -> Dictionary:
 		out["mana"] = cost
 		out["hit_color"] = CRYSTALS[arrows]["color"] if CRYSTALS.has(arrows) else Color.WHITE
 	return out
+
+
+## What a weapon's parts add up to (version 105): each of these a share, summed over the head's `mods`, the grip's
+## and the butt's own keys (a butt's damage, speed, crit and crit damage since version 101).
+const MOD_KEYS := ["damage", "speed", "crit", "crit_damage", "reach", "swing_move", "move_speed", "range", "flight", "size",
+	"impact", "knock", "finisher_knock", "finisher_speed", "finisher_stun", "dodge_after", "mana_regen"]
+
+
+static func part_mods(parts: Array) -> Dictionary:
+	var out := {}
+	for part in parts:
+		for key in MOD_KEYS:
+			if (part as Dictionary).has(key):
+				out[key] = float(out.get(key, 0.0)) + float(part[key])
+	return out
+
+
+## A found part's damage roll (version 105): what it adds, -0.1 to 0.1, by part id. Set from the character (the
+## Highlands); empty everywhere else.
+var rolls := {}
+
+
+## The weapon's damage times its found parts' rolls.
+func rolled() -> float:
+	var k := 1.0
+	for id in [blade, grip, pommel]:
+		k *= 1.0 + float(rolls.get(str(id), 0.0))
+	return k
 
 
 static var BASE_CRIT := 0.07

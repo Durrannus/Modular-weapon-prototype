@@ -567,6 +567,14 @@ func _arm() -> void:
 			owned.append(SwingBuild.kit_owned(kit))
 			swaps.append(true)
 	can_swap = true in swaps
+	# Found parts' damage rolls (version 105): the character's, by part id.
+	for i in players.size():
+		var r = (characters[i] as Dictionary).get("rolls")
+		builds[i].rolls = {}
+		if r is Dictionary:
+			for id in r:
+				builds[i].rolls[str(id)] = clampf(float(r[id]), -float(SwingBuild.ROLL), float(SwingBuild.ROLL))
+			builds[i].changed.emit()
 	# Empty hands (version 71): a character saved with its weapon taken off comes back that way.
 	bare = []
 	for i in players.size():
@@ -609,6 +617,7 @@ func _character_now(i: int) -> Dictionary:
 	var c: Dictionary = characters[i]
 	c["weapons"] = builds[i].to_save()
 	c["owned"] = (owned[i] as Array).duplicate() if owned[i] is Array else null
+	c["rolls"] = (builds[i].rolls as Dictionary).duplicate()
 	c["spirit"] = bool(players[i].with_spirit)
 	c["swap"] = bool(swaps[i])
 	c["bare"] = hands_empty(i)

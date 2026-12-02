@@ -217,7 +217,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"limbs": 4, "bow_grips": 3, "strings": 4, "arrows": 5}, "and offers four limbs (shortbow, longbow, recurve, Hunter's), three grips, four strings and five kinds of iron arrows (plain and four heads): %s" % [rows])
+	_check(rows == {"limbs": 5, "bow_grips": 5, "strings": 6, "arrows": 5}, "and offers five limbs (shortbow, longbow, recurve, Hunter's, the found Goat-Sinew), five grips (two found), six strings (two found) and five kinds of iron arrows (plain and four heads): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():

@@ -199,7 +199,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"heads": 4, "hafts": 3, "weights": 4}, "and offers four heads (maul, warhammer, spiked, sledge), three hafts and four counterweights: %s" % [rows])
+	_check(rows == {"heads": 6, "hafts": 5, "weights": 5}, "and offers six heads (maul, warhammer, spiked, sledge and two found), five hafts (two found) and five counterweights (one found): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():

@@ -124,6 +124,15 @@ static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since versio
 static var ELITE_ORE_MAX := 5
 static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1}
 static var ELITE_GIFT := 0.5       # how often an elite leaves an accessory
+## Found weapon parts from elites (version 105; the Weapon Parts doc's "Where"; Claude's numbers): how often an elite
+## leaves one, and which (its own kind's most of the time, ELITE_OWN; otherwise any, purple ones included).
+static var ELITE_PART := 0.5
+static var ELITE_OWN := 0.6
+const ELITE_PARTS := {"scrap_brute": ["goblin_chopper", "quarrymans_grip", "brutes_slab", "scrapweight_pommel", "scrap_spiked"],
+	"slinger": ["slingers_needle", "slingstone_pommel"],
+	"hound": ["houndhide_grip", "houndtooth_pommel", "cliffbone_grip", "houndleather_haft"],
+	"scrap_hound": ["houndhide_grip", "houndtooth_pommel", "houndleather_haft"],
+	"goblin": ["goblin_chopper", "rope_grip", "scrapweight_pommel"]}
 static var GIFT_COINS := 7         # what you get in place of an accessory you already have (20 until version 93)
 static var BLANK_CAP := 12         # the passive blanks a world's chests give at most, played solo ...
 static var BLANK_CAP_MORE := 4     # ... and how many more for each extra player
@@ -420,6 +429,10 @@ func _fill(k: int, by: int) -> void:
 		say("%s again: %d coins instead" % [Accessories.name_of(gift), int(GIFT_COINS)])
 	elif piece != "" and dressed == 0:
 		say("%s again: %d coins instead" % [Armour.name_of(piece), int(GIFT_COINS)])
+	# A found weapon part (version 105): everybody finds it as the lid opens, each with a damage roll of their own.
+	var part := str(c.get("part", ""))
+	if part != "" and not SwingBuild.part_entry(part).is_empty():
+		found_by_all(part)
 	# A passive blank: one stone, for whoever opened it, while the world has not given its share.
 	if bool(c.get("blank", false)) and blanks_found < blank_cap():
 		var who := by if by >= 0 and by < players.size() and is_instance_valid(players[by]) else _first()
@@ -657,6 +670,49 @@ func foe_died(e) -> void:
 			if piece != "" and until > clock:
 				said = line
 				said_until = until
+	# And a found weapon part (version 105): asked of the dice after the accessory.
+	if elite and "owned" in game:
+		var find := Sim.chance()
+		var which := Sim.chance()
+		var own_roll := Sim.chance()
+		if find < float(ELITE_PART):
+			var own: Array = ELITE_PARTS.get(str(e.kind), [])
+			var part := str(own[clampi(floori(which * float(own.size())), 0, own.size() - 1)]) if not own.is_empty() and own_roll < float(ELITE_OWN) else LootPlan.pick_part(which, true)
+			if part != "":
+				var line := said
+				var until := said_until
+				found_by_all(part)
+				if piece != "" and until > clock:
+					said = line
+					said_until = until
+
+
+## Everybody finds a weapon part (version 105): each with a damage roll of their own, said on the screen.
+func found_by_all(id: String) -> void:
+	var name := str(SwingBuild.part_entry(id).get("name", id))
+	var rolls: Array = []
+	for i in players.size():
+		if is_instance_valid(players[i]):
+			rolls.append(find_part(i, id, roundf(Sim.between(-float(SwingBuild.ROLL), float(SwingBuild.ROLL)) * 100.0) / 100.0))
+	if rolls.is_empty():
+		return
+	say("Found the %s (%s)" % [name, SwingBuild.roll_words(float(rolls[0]))] if rolls.size() == 1 else "Found the %s: at the forge" % name)
+	Sfx.play(game, "pickup", -8.0, 1.0)
+
+
+## Player i finds a weapon part: it is theirs at the forge from now on, with this damage roll (-0.1 to 0.1). Found
+## again, the better roll is kept. Returns the roll they have now.
+func find_part(i: int, id: String, roll: float) -> float:
+	if game == null or not ("builds" in game) or i < 0 or i >= (game.builds as Array).size():
+		return roll
+	if "owned" in game and i < (game.owned as Array).size() and game.owned[i] is Array and not (id in game.owned[i]):
+		(game.owned[i] as Array).append(id)
+	var b = game.builds[i]
+	if not b.rolls.has(id) or roll > float(b.rolls[id]):
+		b.rolls[id] = roll
+	if game.has_method("weapon_stats") and is_instance_valid(players[i]) and not (game.has_method("hands_empty") and game.hands_empty(i)):
+		players[i].set_weapon(game.weapon_stats(i))
+	return float(b.rolls[id])
 
 
 ## The Warhorn's pieces player i carries in their inventory, in KEPT's order.

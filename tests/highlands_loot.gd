@@ -27,6 +27,7 @@ const Rock := preload("res://scripts/foes/rock.gd")
 const Save := preload("res://scripts/save.gd")
 const Sim := preload("res://scripts/sim.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
 const ROOT := "user://test_loot_saves"
@@ -88,6 +89,7 @@ func _run() -> void:
 	await _saved()
 	await _mined()
 	await _blanks()
+	await _found()
 	print("%s  chests and loot: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1082,6 +1084,88 @@ func _blanks() -> void:
 
 
 # --- Pictures --------------------------------------------------------------------------------
+
+## Version 105: weapon parts found in chests and on elites (the Weapon Parts doc), each with a damage roll.
+func _found() -> void:
+	# The dice: plain chests never hold a purple part, the common ones come most often, a named place's often its own.
+	var got := {}
+	for n in 1000:
+		var id := LootPlan.pick_part((float(n) + 0.5) / 1000.0, false)
+		got[SwingBuild.rarity(id)] = int(got.get(SwingBuild.rarity(id), 0)) + 1
+	_check(not got.has("purple") and not got.has("") and int(got.get("common", 0)) > int(got.get("found", 0)), "a plain chest's part: common ones most often, never a purple one (%s)" % [got])
+	got = {}
+	for n in 1000:
+		var id := LootPlan.pick_part((float(n) + 0.5) / 1000.0, true)
+		got[SwingBuild.rarity(id)] = int(got.get(SwingBuild.rarity(id), 0)) + 1
+	_check(int(got.get("purple", 0)) > 0 and int(got.get("purple", 0)) < int(got.get("found", 0)), "a named place's or a hidden room's: purple ones too, rarest of all (%s)" % [got])
+	_check(LootPlan.found_part("site", "quarry", 0.0, 0.0) == "ochre_sabre" and LootPlan.found_part("site", "quarry", 0.99, 0.0) == "quarry_sledge" and LootPlan.found_part("site", "den", 0.0, 0.0) == "cliffbone_grip",
+		"the Old Quarry's chest often holds the Ochre Sabre or the Quarry Sledge, the Den's the Cliffbone Grip")
+	var parts := 0
+	var firsts := 0
+	var odd: Array = []
+	for n in 4:
+		var m := WorldGen.make(424242 if n == 0 else 1000 + n * 7919)
+		for c in LootPlan.make(m, FoePlan.make(m)):
+			var part := str(c.get("part", ""))
+			if part != "":
+				parts += 1
+				if not (part in SwingBuild.FOUND_PARTS) or (SwingBuild.rarity(part) == "purple" and not (str(c["kind"]) in ["site", "hidden"])):
+					odd.append(part)
+				if str(c["kind"]) == "first":
+					firsts += 1
+	_check(parts >= 4 and odd.is_empty() and firsts == 0, "four lands' chests hold %d found parts, never in the first chest, purple ones only where they may be (%s)" % [parts, odd])
+	# A chest with a part: opened, the part is the player's at the forge, with a roll of their own.
+	var g = _game(424242, 1)
+	await _frames(5)
+	var loot = g.loot
+	var k := _kind(g, "guarded")
+	loot.chests[k]["plan"]["part"] = "houndhide_grip"
+	_check(g.owned[0] is Array and not ("houndhide_grip" in g.owned[0]), "(a new character does not have the Houndhide Grip)")
+	_check(loot.open(k, 0), "(the chest opens)")
+	await _wait(func(): return str(loot.said).begins_with("Found the"), 200)
+	var roll := float(g.builds[0].rolls.get("houndhide_grip", 99.0))
+	_check("houndhide_grip" in g.owned[0] and absf(roll) <= SwingBuild.ROLL + 0.0001, "opened, the Houndhide Grip is theirs at the forge, its damage rolled %+.2f (at most a tenth either way)" % roll)
+	_check(str(loot.said) == "Found the Houndhide Grip (%s)" % SwingBuild.roll_words(roll), "and the screen says so: %s" % loot.said)
+	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", -0.1), maxf(roll, -0.1)) and is_equal_approx(float(g.builds[0].rolls["houndhide_grip"]), roll), "found again with a worse roll, the better one is kept")
+	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", 0.1), 0.1) and int((g.owned[0] as Array).count("houndhide_grip")) == 1, "a better one takes its place (and it is owned once)")
+	# The roll is in the damage.
+	var b = g.builds[0]
+	var data: Array = b.get_data()
+	b.set_data(["iron_broadsword", "houndhide_grip", "plain_pommel", ["", "", "", ""]])
+	var with_roll := float(b.compute()["damage"])
+	b.rolls = {}
+	var plain := float(b.compute()["damage"])
+	_check(is_equal_approx(with_roll, plain * 1.1), "a grip rolled +10%% makes the weapon hit 10%% harder (%.2f, %.2f)" % [with_roll, plain])
+	b.rolls = {"houndhide_grip": 0.1, "brutes_slab": -0.05}
+	b.set_data(data)
+	# Saved with the character, and back when played again.
+	var me: Dictionary = g._character_now(0)
+	_check(me.get("rolls") is Dictionary and is_equal_approx(float(me["rolls"].get("houndhide_grip", 0.0)), 0.1) and "houndhide_grip" in me.get("owned", []), "the character's save keeps the part and its roll (%s)" % str(me.get("rolls")))
+	await _leave(g)
+	me["rolls"]["brutes_slab"] = 0.5   # (a roll past a tenth, from a changed file, is cut back)
+	g = _game(424242, 1, false, [me])
+	await _frames(5)
+	_check(is_equal_approx(float(g.builds[0].rolls.get("houndhide_grip", 0.0)), 0.1) and is_equal_approx(float(g.builds[0].rolls.get("brutes_slab", 0.0)), SwingBuild.ROLL), "played again, the rolls are back (%s)" % str(g.builds[0].rolls))
+	await _leave(g)
+	# An elite leaves one of its own kind's parts.
+	var chance := float(Loot.ELITE_PART)
+	var own := float(Loot.ELITE_OWN)
+	Loot.ELITE_PART = 1.0
+	Loot.ELITE_OWN = 1.0
+	g = _game(424242, 1, true)
+	await _frames(5)
+	g.players[0].unhurt = true
+	var before: Array = (g.owned[0] as Array).duplicate()
+	var pair: Array = await _wake(g, "hound")
+	if pair.size() == 2 and pair[0] != null:
+		pair[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(3)
+	var new_parts: Array = (g.owned[0] as Array).filter(func(id): return not (id in before))
+	_check(new_parts.size() == 1 and str(new_parts[0]) in Loot.ELITE_PARTS["hound"] and g.builds[0].rolls.has(str(new_parts[0])), "an elite hound leaves one of the hounds' parts: %s" % [new_parts])
+	Loot.ELITE_PART = chance
+	Loot.ELITE_OWN = own
+	await _leave(g)
+
 
 func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw

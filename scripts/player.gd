@@ -261,6 +261,7 @@ var lunge_speed := 0.0
 var dodge_timer := 0.0
 var dodge_dir := Vector2.RIGHT
 var dodge_charges := DODGE_MAX_CHARGES
+var last_attack := -9.0          # game_time the last step of a chain began (a found part's quicker dodge after it)
 var dodge_refill := 0.0
 var invuln := 0.0
 var anim_move := ""
@@ -734,9 +735,19 @@ func _update_facing(delta: float, move: Vector2) -> void:
 # Everyone has a short step. One charge that refills. Cancels the swing and
 # resets the combo. It goes the way you're pushing, or the way you face.
 
+## A found part's quicker dodge right after an attack (version 105: the Hare-Hide Grip, the Hound-Leather Haft): the
+## dodge refills this much faster while attacking and for DODGE_AFTER seconds after a step begins.
+const DODGE_AFTER := 1.0
+
+
+func _dodge_after() -> float:
+	var k := float(weapon.get("dodge_after", 0.0))
+	return 1.0 + k if k > 0.0 and game_time - last_attack < DODGE_AFTER else 1.0
+
+
 func _update_dodge(delta: float, move: Vector2) -> void:
 	if dodge_charges < DODGE_MAX_CHARGES:
-		dodge_refill += delta * (gear.dodge_speed(self) if gear != null else 1.0)      # (the Tinker's Thimble)
+		dodge_refill += delta * (gear.dodge_speed(self) if gear != null else 1.0) * _dodge_after()      # (the Tinker's Thimble)
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
@@ -777,7 +788,25 @@ func _steps() -> Array:
 func _speed() -> float:
 	# (Steady Aim's build-up is extra attack speed: nothing unless the bow has the rune.
 	# A staff's cast without the mana for it is a slow one.)
-	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0), 0.2)
+	# (A found part's quicker finisher, version 105: the Goathair String, the Scrap Spiked Head.)
+	var last := (1.0 + float(weapon.get("finisher_speed", 0.0))) if _on_finisher() else 1.0
+	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last, 0.2)
+
+
+## Is the step being made (or about to be) the chain's last, its finisher?
+func _on_finisher() -> bool:
+	var n := _steps().size()
+	var at := current_step if current_step >= 0 else step_index
+	return n > 1 and at == n - 1
+
+
+## How hard a move shoves: its own knock, times the weapon's (found parts, version 105), more on a finisher with a
+## part that shoves harder there.
+func _knock_of(info: Dictionary) -> float:
+	var k := float(info["knock"]) * float(weapon.get("knock", 1.0))
+	if _on_finisher():
+		k *= 1.0 + float(weapon.get("finisher_knock", 0.0))
+	return k
 
 
 func armed() -> bool:
@@ -902,6 +931,7 @@ func _impact_size(info: Dictionary) -> float:
 
 
 func _start_step() -> void:
+	last_attack = game_time
 	var steps := _steps()
 	if steps.is_empty():
 		return
@@ -974,8 +1004,8 @@ func _do_move(move: String) -> void:
 	var area := 1.0 + float(weapon.get("area", 0.0))
 	# (Momentum: each step built up makes the swing hit harder.)
 	var dmg: float = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info) * (1.0 + momentum_bonus())
-	var knock: float = float(info["knock"]) * (1.0 + 0.5 * held_share)
-	var stun: float = float(info.get("stun", 0.12))
+	var knock: float = _knock_of(info) * (1.0 + 0.5 * held_share)
+	var stun: float = float(info.get("stun", 0.12)) * ((1.0 + float(weapon.get("finisher_stun", 0.0))) if _on_finisher() else 1.0)
 	var freeze: float = float(info.get("freeze", 0.05))
 	var dir := anim_dir
 	var hit_list: Array = []
@@ -1087,7 +1117,7 @@ func _loose(info: Dictionary) -> void:
 		a.speed = float(weapon.get("flight", SwingBuild.BOW_FLIGHT)) * float(info.get("flight", 1.0))
 		a.left = float(weapon.get("range", SwingBuild.BOW_RANGE))
 		a.damage = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info)
-		a.knock = float(info["knock"]) * (1.0 + 0.5 * held_share)
+		a.knock = _knock_of(info) * (1.0 + 0.5 * held_share)
 		a.stun = float(info.get("stun", 0.1))
 		a.freeze = float(info.get("freeze", 0.03))
 		a.heavy = info.get("big", false)
@@ -1195,6 +1225,7 @@ var cast_weak := false           # the cast being made is a weak one
 func _update_mana(delta: float) -> void:
 	mana_rest += delta
 	var rate := SwingBuild.MANA_REGEN + (SwingBuild.MANA_REST_REGEN if mana_rest >= SwingBuild.MANA_REST else 0.0)
+	rate *= 1.0 + float(weapon.get("mana_regen", 0.0))      # (the Goathorn Shaft, version 105)
 	# (None comes back while a Lance is burning it.)
 	if _beaming():
 		rate = 0.0
@@ -1281,7 +1312,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.speed = float(weapon.get("flight", SwingBuild.STAFF_FLIGHT)) * (SwingBuild.ORB_FLIGHT if kind == "orb" else 1.0)
 	a.left = float(weapon.get("range", SwingBuild.STAFF_RANGE))
 	a.damage = float(weapon.get("damage", 4.0)) * power
-	a.knock = float(info["knock"])
+	a.knock = _knock_of(info)
 	a.stun = float(info.get("stun", 0.1))
 	a.freeze = float(info.get("freeze", 0.03))
 	a.heavy = kind == "burst" or kind == "orb"

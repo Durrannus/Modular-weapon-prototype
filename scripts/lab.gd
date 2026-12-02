@@ -181,6 +181,8 @@ static func _build_rows() -> void:
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)
+	g = "Found parts"
+	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
 
 	p = "Sword"
 	g = "Every sword"
@@ -661,6 +663,13 @@ static func _build_rows() -> void:
 	_add(p, g, "A named place's chest holds", "loot_plan:RICH", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "A hidden room's chest holds", "loot_plan:HIDDEN", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "The first chest, by the cave, holds", "loot_plan:FIRST", "%", 0.05, 0.1, 2.0)
+	_add(p, g, "Chests that hold a found weapon part", "loot_plan:PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named place's chests that hold one", "loot_plan:PART_RICH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A hidden room's chests that hold one", "loot_plan:PART_HIDDEN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named place's part that is its own", "loot_plan:SITE_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Found parts: how often a common one", "loot_plan:RARITY_WEIGHT/common", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Found parts: how often an uncommon one", "loot_plan:RARITY_WEIGHT/found", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Found parts: how often a rare one", "loot_plan:RARITY_WEIGHT/purple", "", 1.0, 0.0, 100.0)
 	g = "Memory for a kill"
 	_add(p, g, "Cliff Hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Pebble Slinger", "loot:MEMORY_FOR/slinger", "", 1.0, 0.0, 10000.0)
@@ -686,6 +695,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Least ore", "loot:ELITE_ORE_MIN", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Most ore", "loot:ELITE_ORE_MAX", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Elites that leave a found weapon part", "loot:ELITE_PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Of those, one of its own kind's", "loot:ELITE_OWN", "%", 0.05, 0.0, 1.0)
 	g = "Memory for work"
 	_add(p, g, "A tile of tin ore mined", "loot:WORK_MEMORY/tin_ore", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A tile of copper ore mined", "loot:WORK_MEMORY/copper_ore", "", 1.0, 0.0, 1000.0)

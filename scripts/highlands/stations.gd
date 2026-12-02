@@ -447,10 +447,13 @@ func text_of(key: String) -> String:
 
 ## What a made part's metal does, in a few words (version 103).
 static func _metal_words(id: String, metal: String) -> String:
-	if SwingBuild.LIMBS.has(id) or SwingBuild.STAFF_HEADS.has(id):
-		return "Its metal is its look: the %s set how hard it hits." % ("arrows" if SwingBuild.LIMBS.has(id) else "crystal")
 	var more := roundi((float(SwingBuild.METALS.get(metal, 5.0)) / float(SwingBuild.METALS["tin"]) - 1.0) * 100.0)
-	return "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
+	var said := "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
+	# (A bow's or a staff's metal is half its limbs' or head's and half its arrows' or crystal's since version 105.)
+	if SwingBuild.LIMBS.has(id) or SwingBuild.STAFF_HEADS.has(id):
+		return "Half the %s's metal, the %s the other half. %s" % ["bow" if SwingBuild.LIMBS.has(id) else "staff",
+			"arrows" if SwingBuild.LIMBS.has(id) else "crystal", said]
+	return said
 
 
 static func _times(x: float) -> String:

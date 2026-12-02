@@ -340,6 +340,19 @@ func _used_of(id: String, tex: Texture2D) -> Rect2:
 	return _used[id]
 
 
+## A row's mark when you are short of what it takes (version 105, the Overseer's ask): "need 3", what it takes of the
+## first thing you have too little of. "" if nothing is short.
+func need_mark(key: String) -> String:
+	if stations.tools == null or key.begins_with(stations.BREAK):
+		return ""
+	var bag = stations.tools.bag_of(who)
+	var needs: Dictionary = stations.needs_of(key)
+	for item in needs:
+		if bag.count(str(item)) < int(needs[item]):
+			return "need %d" % int(needs[item])
+	return ""
+
+
 ## How wide the well for what a recipe makes is: 34, or wider for a long part's icon (a blade's, version 103).
 func well_w(key: String) -> float:
 	var rec: Dictionary = stations.recipe(key)
@@ -441,6 +454,8 @@ func _draw_screen() -> void:
 			elif stations.why_not(who, key) == "" and not key.begins_with(stations.BREAK):
 				mark = "ready"            # (a break-down row is always ready: it is there only while the piece is carried)
 				col = AMBER
+			else:
+				mark = need_mark(key)     # (short of something: what it takes of the first thing short, version 105)
 			if mark != "":
 				_words(pix, Vector2(rr.position.x + 6.0, base), mark, Art.TEXT_SIZE, col, rr.size.x - 12.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	# A list that scrolls: a small arrow at whichever end has more.

@@ -541,22 +541,45 @@ const ALL_BLADES := ["wooden_blade", "tin_dagger", "tin_sabre", "tin_blade", "ti
 	"tin_greatsword", "copper_dagger", "copper_sabre", "copper_broadsword", "copper_rapier", "copper_falchion",
 	"copper_greatsword", "bronze_dagger", "bronze_sabre", "bronze_broadsword", "bronze_rapier", "bronze_falchion",
 	"bronze_greatsword", "iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion",
-	"iron_greatsword"]
-const ALL_GRIPS := ["wooden_grip", "tin_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
+	"iron_greatsword",
+	"copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab"]
+const ALL_GRIPS := ["wooden_grip", "tin_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip",
+	"rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip"]
 const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "tin_longbow", "tin_recurve", "tin_hunters",
 	"copper_shortbow", "copper_longbow", "copper_recurve", "copper_hunters", "bronze_shortbow", "bronze_longbow",
-	"bronze_recurve", "bronze_hunters", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
-const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
+	"bronze_recurve", "bronze_hunters", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters",
+	"goatsinew_limbs"]
+const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "horn_bow_grip",
+	"harehide_grip", "ptarmigan_grip"]
 const ALL_HEADS := ["wooden_maul", "tin_maul", "tin_warhammer", "tin_spiked", "tin_sledge", "copper_maul",
 	"copper_warhammer", "copper_spiked", "copper_sledge", "bronze_maul", "bronze_warhammer", "bronze_spiked",
-	"bronze_sledge", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
-const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft"]
+	"bronze_sledge", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge",
+	"quarry_sledge", "scrap_spiked"]
+const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft",
+	"goathorn_haft", "houndleather_haft"]
 ## (The storm head is in the lab only since version 101: an old save that has it keeps it, but the forge never shows it.)
 const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "tin_wand", "tin_rod", "tin_orb",
 	"copper_apprentice", "copper_wand", "copper_rod", "copper_orb", "bronze_apprentice", "bronze_wand", "bronze_rod",
-	"bronze_orb", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
-const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft"]
-const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]     # (version 86: the workbench's gut string)
+	"bronze_orb", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb",
+	"geode_head"]
+const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft",
+	"goathorn_shaft", "old_keepers_shaft"]
+const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string",
+	"twisted_sinew", "goathair_string"]     # (version 86: the workbench's gut string)
+const ALL_POMMELS := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel", "tin_knob", "scrapweight_pommel", "slingstone_pommel", "houndtooth_pommel", "cairnstone_pommel"]
+const ALL_WEIGHTS := ["plain_weight", "keen_weight", "heavy_weight", "light_weight", "boulder_weight"]
+const ALL_CAPS := ["plain_cap", "keen_cap", "heavy_cap", "light_cap", "ptarmigan_cap"]
+## What the test arena's forge offers (version 105): the test parts and every found part (at no roll), to try them.
+const ARENA_BLADES := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword", "copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab"]
+const ARENA_GRIPS := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip", "rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip"]
+const ARENA_POMMELS := ALL_POMMELS
+const ARENA_LIMBS := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters", "goatsinew_limbs"]
+const ARENA_BOW_GRIPS := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip", "harehide_grip", "ptarmigan_grip"]
+const ARENA_STRINGS := ["plain_string", "keen_string", "heavy_string", "light_string", "twisted_sinew", "goathair_string"]
+const ARENA_HEADS := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge", "quarry_sledge", "scrap_spiked"]
+const ARENA_HAFTS := ["wooden_haft", "bound_haft", "studded_haft", "goathorn_haft", "houndleather_haft"]
+const ARENA_STAFF_HEADS := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb", "geode_head"]
+const ARENA_SHAFTS := ["wooden_shaft", "carved_shaft", "twisted_shaft", "goathorn_shaft", "old_keepers_shaft"]
 const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "tin_broadhead", "tin_bodkin", "tin_fletched", "tin_barbed",
 	"copper_arrows", "copper_broadhead", "copper_bodkin", "copper_fletched", "copper_barbed", "bronze_arrows",
 	"bronze_broadhead", "bronze_bodkin", "bronze_fletched", "bronze_barbed", "iron_arrows", "iron_broadhead",
@@ -570,14 +593,14 @@ const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "tin_cluster", "tin_shard", "
 ## [heading, card kind, the ids the arena offers, every id (the cave shows the owned ones)].
 ## A sword and a hammer have three rows; a bow and a staff a fourth, for what they shoot.
 const PART_ROWS := {
-	"sword": [["Blade", "blades", SwingBuild.BLADE_ORDER, ALL_BLADES], ["Grip", "grips", SwingBuild.GRIP_ORDER, ALL_GRIPS],
-		["Pommel", "pommels", SwingBuild.POMMEL_ORDER, SwingBuild.POMMEL_ORDER]],
-	"bow": [["Limbs", "limbs", SwingBuild.LIMB_ORDER, ALL_LIMBS], ["Grip", "bow_grips", SwingBuild.BOW_GRIP_ORDER, ALL_BOW_GRIPS],
-		["String", "strings", SwingBuild.STRING_ORDER, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, ALL_ARROWS]],
-	"hammer": [["Head", "heads", SwingBuild.HEAD_ORDER, ALL_HEADS], ["Haft", "hafts", SwingBuild.HAFT_ORDER, ALL_HAFTS],
-		["Counterweight", "weights", SwingBuild.WEIGHT_ORDER, SwingBuild.WEIGHT_ORDER]],
-	"staff": [["Head", "staff_heads", SwingBuild.STAFF_HEAD_ORDER, ALL_STAFF_HEADS], ["Shaft", "shafts", SwingBuild.SHAFT_ORDER, ALL_SHAFTS],
-		["Cap", "caps", SwingBuild.CAP_ORDER, SwingBuild.CAP_ORDER], ["Crystal", "crystals", SwingBuild.CRYSTAL_ORDER, ALL_CRYSTALS]],
+	"sword": [["Blade", "blades", ARENA_BLADES, ALL_BLADES], ["Grip", "grips", ARENA_GRIPS, ALL_GRIPS],
+		["Pommel", "pommels", ARENA_POMMELS, ALL_POMMELS]],
+	"bow": [["Limbs", "limbs", ARENA_LIMBS, ALL_LIMBS], ["Grip", "bow_grips", ARENA_BOW_GRIPS, ALL_BOW_GRIPS],
+		["String", "strings", ARENA_STRINGS, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, ALL_ARROWS]],
+	"hammer": [["Head", "heads", ARENA_HEADS, ALL_HEADS], ["Haft", "hafts", ARENA_HAFTS, ALL_HAFTS],
+		["Counterweight", "weights", ALL_WEIGHTS, ALL_WEIGHTS]],
+	"staff": [["Head", "staff_heads", ARENA_STAFF_HEADS, ALL_STAFF_HEADS], ["Shaft", "shafts", ARENA_SHAFTS, ALL_SHAFTS],
+		["Cap", "caps", ALL_CAPS, ALL_CAPS], ["Crystal", "crystals", SwingBuild.CRYSTAL_ORDER, ALL_CRYSTALS]],
 }
 ## The widest a card may be in each row of a four-row tab.
 const ROW_WIDTHS := {"bow": [64, 34, 34, 40], "staff": [40, 40, 34, 34]}
@@ -1531,6 +1554,15 @@ func _on_sword(id: String) -> bool:
 
 
 func _desc(id: String) -> String:
+	var d := _desc_base(id)
+	# A found part (version 105) says how rare it is and its damage roll.
+	var r := SwingBuild.rarity(id)
+	if r != "":
+		d += " %s: %s." % [SwingBuild.rarity_words(r), SwingBuild.roll_words(float(build.rolls.get(id, 0.0)))]
+	return d
+
+
+func _desc_base(id: String) -> String:
 	if SwingBuild.POMMELS.has(id):
 		return SwingBuild.POMMELS[id]["desc"]
 	if SwingBuild.BLADES.has(id):
@@ -2611,6 +2643,7 @@ func _compare_id() -> String:
 func stats_with(id: String) -> Dictionary:
 	var b := SwingBuild.new()
 	b.set_data(build.get_data())
+	b.rolls = build.rolls      # (found parts' damage rolls, version 105)
 	_fit_part(b, id)
 	return b.compute()
 

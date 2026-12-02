@@ -33,7 +33,10 @@ extends RefCounted
 ##   - ACCESSORIES are in some chests since version 47 (the Bible: "sometimes a tier 1 accessory"): the first chest
 ##     always holds one, so the satchel is met in the safe hills; a richer chest holds one about half the time
 ##     and any other about one time in seven. Which one is the chest's own roll (`gift`).
-##   - The unique parts are NOT in the chests yet.
+##   - FOUND WEAPON PARTS since version 105 (fix list item 20; the Weapon Parts doc): some chests hold one (PART,
+##     PART_RICH, PART_HIDDEN), a named place's often its own (SITE_PARTS), the purple ones only in a named place's
+##     chest or a hidden room's. Rolled after the armour. Each player who opens it finds it with a damage roll of their
+##     own (loot.gd). The epic and unique parts are NOT in yet.
 ##   - HEALING POTIONS are in some chests since version 70 (Darren, 28 November: "things like potions for healing";
 ##     until they can be brewed they come from chests and Pip's shop): the first chest always holds one, a richer
 ##     chest two about POTION_RICH of the time, and any other one about POTION of the time. Rolled after everything
@@ -51,7 +54,8 @@ extends RefCounted
 ##
 ## A chest: {id (its place's number: what the world save keeps), pocket, kind: "first", "plain", "guarded", "hidden"
 ## or "site", tile, foot (art pixels), coins, memory, items: [[what, how many]], gift: an accessory or "", blank: true
-## if it holds a passive blank stone (while the world has not given its cap), armour: a piece of armour or ""}.
+## if it holds a passive blank stone (while the world has not given its cap), armour: a piece of armour or "", part: a
+## found weapon part or "" (version 105)}.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
@@ -59,6 +63,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 static var GUARDED_SHARE := 0.17   # of the inner ring's places somebody lives in, how many have a chest
 static var EMPTY_SHARE := 0.04     # of the places nobody lives in, beyond the safe hills
@@ -83,6 +88,16 @@ static var POTION_RICH := 0.7      # ... and a named place's or a hidden room's 
 static var ARMOUR := 0.1           # how often a chest holds a piece of scrap armour ...
 static var ARMOUR_RICH := 0.35     # ... and a named place's (never the first chest) ...
 static var ARMOUR_HIDDEN := 0.35   # ... and a hidden room's
+## Found weapon parts (version 105; the Weapon Parts doc's rarities: common "frequent in chests", found "less common,
+## chests and elites", purple "rare, mostly elites"). The numbers are Claude's.
+static var PART := 0.2             # how often a chest holds a found part ...
+static var PART_RICH := 0.6        # ... and a named place's (never the first chest) ...
+static var PART_HIDDEN := 0.8      # ... and a hidden room's
+static var RARITY_WEIGHT := {"common": 10.0, "found": 2.0, "purple": 1.0}
+static var SITE_SHARE := 0.5       # how often a named place's chest holds that place's own part
+## The parts the doc says are found at a place (its "Where").
+const SITE_PARTS := {"quarry": ["ochre_sabre", "quarry_sledge"], "roost": ["slingers_needle"], "gorge": ["ochre_grip"],
+	"den": ["cliffbone_grip", "houndtooth_pommel"], "cairns": ["cairnstone_pommel"], "watchpost": ["old_keepers_shaft"]}
 const FIRST_FROM := 12.0           # tiles from the cave: the first chest is in the nearest place at least this far out
 const TALL := 30                   # a thing at least this tall (art pixels) would hide a chest standing behind it
 
@@ -142,14 +157,14 @@ static func make(map: LandMap, groups: Array) -> Array:
 		if tile.x < 0:
 			continue
 		var c := {"id": i, "pocket": i, "kind": kind, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
-		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from))
+		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from, str(p.get("site", ""))))
 		out.append(c)
 	return out
 
 
 ## What one chest holds: {coins, memory, items}. Each chest has dice of its own, so one chest's roll never moves
 ## another's.
-static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1, copper_here := true) -> Dictionary:
+static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1, copper_here := true, site := "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = WorldGen._mix(seed_value & 0xffffffff, id, 4401)
 	var share := HIDDEN if kind == "hidden" else (RICH if kind == "site" else (FIRST if kind == "first" else 1.0))
@@ -193,8 +208,46 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1,
 	var dress := rng.randf()
 	var piece := str(Armour.ORDER[rng.randi_range(0, Armour.ORDER.size() - 1)])
 	var dressed := dress < (0.0 if kind == "first" else (ARMOUR_HIDDEN if kind == "hidden" else (ARMOUR_RICH if kind == "site" else ARMOUR)))
+	# A found weapon part (version 105): rolled after the armour.
+	var find := rng.randf()
+	var which := rng.randf()
+	var tie := rng.randf()
+	var part_chance := 0.0 if kind == "first" else (PART_HIDDEN if kind == "hidden" else (PART_RICH if kind == "site" else PART))
 	return {"coins": maxi(coins, 1), "memory": maxi(memory, 1), "items": items, "gift": str(Accessories.POOL[pick]) if roll < chance else "", "blank": blank,
-		"armour": piece if dressed else ""}
+		"armour": piece if dressed else "", "part": found_part(kind, site, which, tie) if find < part_chance else ""}
+
+
+## Which found part a chest holds (version 105), from two of its dice: a named place's chest holds that place's own
+## part about half the time (SITE_PARTS); otherwise one of all of them, the common ones most often and the purple ones
+## (RARITY_WEIGHT) only in a named place's chest or a hidden room's.
+static func found_part(kind: String, site: String, which: float, tie: float) -> String:
+	var own: Array = SITE_PARTS.get(site, [])
+	if not own.is_empty() and tie < SITE_SHARE:
+		return str(own[clampi(floori(which * float(own.size())), 0, own.size() - 1)])
+	return pick_part(which, kind in ["site", "hidden"])
+
+
+## One of the found parts by how rare each is, from a number 0 to 1. Purple ones only if `purple`.
+static func pick_part(x: float, purple: bool, pool: Array = SwingBuild.FOUND_PARTS) -> String:
+	var total := 0.0
+	for id in pool:
+		total += _weight(str(id), purple)
+	var at := x * total
+	for id in pool:
+		at -= _weight(str(id), purple)
+		if at < 0.0:
+			return str(id)
+	for k in range(pool.size() - 1, -1, -1):
+		if _weight(str(pool[k]), purple) > 0.0:
+			return str(pool[k])
+	return ""
+
+
+static func _weight(id: String, purple: bool) -> float:
+	var r := SwingBuild.rarity(id)
+	if r == "purple" and not purple:
+		return 0.0
+	return float(RARITY_WEIGHT.get(r, 0.0))
 
 
 ## The tile for a chest in an open place: one that can be walked to from the place's middle, with open ground all
