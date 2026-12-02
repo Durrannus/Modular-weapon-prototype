@@ -216,6 +216,11 @@ const LIMBS := {
 	# Found (version 105; the Weapon Parts doc).
 	"goatsinew_limbs": {"name": "Goatsinew Limbs", "metal": "copper", "shape": "longbow", "slots": 1, "found": "found",
 		"mods": {"damage": 0.08, "knock": 0.2}, "desc": "A strong draw: long shots with 8% more damage that shove 20% harder."},
+	# A unique part (version 110; the Weapon Parts doc: "Shale Limbs (unique): each Volley arrow that lands cuts Volley's
+	# cooldown"). Found at Echo Gorge, never in a chest. Tin, below the copper of the Highlands' best (the Bible: a
+	# unique part sits "a little below plain metal of the same tier"); the recurve's shape. Both Claude's.
+	"shale_limbs": {"name": "Shale Limbs", "metal": "tin", "shape": "recurve", "slots": 1, "found": "unique", "quirk": "volley_refund",
+		"desc": "Thin grey shale, bound in sinew: each Volley arrow that lands brings Volley back sooner."},
 }
 const LIMB_ORDER := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 
@@ -720,6 +725,9 @@ const FOUND_PARTS := ["copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_
 	"goatsinew_limbs", "harehide_grip", "ptarmigan_grip", "twisted_sinew", "goathair_string",
 	"quarry_sledge", "scrap_spiked", "goathorn_haft", "houndleather_haft", "boulder_weight",
 	"geode_head", "goathorn_shaft", "old_keepers_shaft", "ptarmigan_cap"]
+## Unique parts (version 110): each found in one place in the world, never in a chest, and it changes how a rune works.
+const UNIQUE_PARTS := ["shale_limbs"]
+static var SHALE_REFUND := 0.4     # Shale Limbs: seconds off Volley's recharge for each of its arrows that lands
 ## How far a found part's damage rolls either way (the doc: "Found parts still roll about ±10% damage").
 static var ROLL := 0.1
 
@@ -739,7 +747,7 @@ static func rarity(id: String) -> String:
 
 ## How rare a found part is, in words: "A common find", "An uncommon find" (the doc's "found"), "A rare find" (purple).
 static func rarity_words(r: String) -> String:
-	return {"common": "A common find", "found": "An uncommon find", "purple": "A rare find"}.get(r, "")
+	return {"common": "A common find", "found": "An uncommon find", "purple": "A rare find", "unique": "A unique find"}.get(r, "")
 
 
 ## A roll as words: "+6% damage", "-3% damage", "no roll".
@@ -1006,6 +1014,10 @@ static var FITTINGS := {
 		"desc": "The next rune happens twice."},
 	"wider": {"kind": "band", "name": "Wider", "color": Color("#86d4a4"),
 		"desc": "The next rune is bigger."},
+	# Split (version 110; the Bible's lines of 19 November, Quake's of 1 December): the rune's effect, never the swing
+	# itself, splits into three weaker copies that fan out, each rune its own way (see _thread_text and player.gd).
+	"split": {"kind": "band", "name": "Split", "color": Color("#86d4a4"),
+		"desc": "The next rune's effect splits into three weaker copies that fan out."},
 	# On an active rune it is a different rule (Darren, 11 November afternoon): the
 	# rune stays on its button, and every swing you land brings it back sooner.
 	"every_hit": {"kind": "band", "name": "Every Hit", "color": Color("#86d4a4"),
@@ -1034,7 +1046,7 @@ static func fits(id: String, kind: String) -> bool:
 const FITTING_ORDER := ["shockwave", "shards", "weak_point", "pierce", "ricochet", "steady_aim", "momentum", "stagger", "aftershock",
 	"orbit", "chain", "overflow",
 	"whirlwind", "leap", "ghostwield", "volley", "snipe", "arrow_rain", "quake", "bulwark", "hook", "nova", "lance", "spectre",
-	"twice", "wider", "every_hit", "saved_up", "on_dodge", "mirror", "relay"]
+	"twice", "wider", "split", "every_hit", "saved_up", "on_dodge", "mirror", "relay"]
 static var EVERY_HIT_POWER := 0.5
 ## Every Hit on an active rune: seconds off its recharge for each swing that lands.
 static var EVERY_HIT_REFUND := 0.5
@@ -1148,6 +1160,25 @@ static var BULWARK_HITS := 3          # hits a shield of the usual length takes:
 static var BULWARK_BURST := 90.0      # the burst reaches enemies whose edge is this near you
 static var BULWARK_LOOK := 1.0        # how strong its spectral shields look (their see-through times this; version 77)
 static var HOOK_SAVED_STUN := 2.0     # Saved Up on Hook: the enemy it drags in arrives stunned, for this much longer
+## Split (version 110). The Bible says how each rune splits (three of everything) and, for Quake, "about 60%" a fork;
+## the other numbers are Claude's, Quake's 60% for every copy.
+const SPLIT_WAYS := 3
+static var SPLIT_POWER := 0.6         # each of the three copies, against the whole effect
+static var SPLIT_SIZE := 0.7          # a smaller copy (a wave, a shower, a burst, a rumble, a beam's width), against the whole
+static var SPLIT_SPREAD := 25.0       # degrees between two copies that fan out (a Leap's landing goes three ways round, Shards' 60 apart)
+static var SPLIT_SPOT := 0.7          # copies set round a spot sit this share of the whole effect's reach from it
+static var SPLIT_MOMENTUM := 0.33     # Momentum at its most: the two nearby enemies take this share of the swing (the Bible: a third)
+static var SPLIT_NEARBY := 120.0      # ... "nearby": within this of the enemy the swing hit
+static var SPLIT_STUN := 0.5          # Stagger: the three nearest share the stun at this much of it ("each shorter")
+static var SPLIT_STAGGER_REACH := 160.0  # ... and are within this of the enemy that broke
+static var SPLIT_GAP := 0.12          # Snipe: its three shots come this far apart
+static var SPLIT_SPEED := 1.3         # ... and fly this much faster
+static var SPLIT_SHIELD_ARC := 80.0   # Bulwark: each of the three small shields blocks hits from this wide a side, in degrees
+static var SPLIT_SHIELD_TURN := 2.0   # ... and they go round you once in this many seconds
+static var SPECTRE_SPLIT := 0.67      # Spectre: each of the three ghosts copies at this much of a usual ghost (a third of the attack)
+static var SPLIT_DRIFT := 160.0       # Whirlwind: the three small whirlwinds drift out this fast (px a second) ...
+static var SPLIT_DRIFT_TIME := 0.7    # ... for this long
+static var SPLIT_REACH := 170.0       # Volley and Orbit: how far a split piece flies on from what it hit (px)
 const BULWARK_DODGE := 1.0       # On Dodge: how long a dodge puts it up for
 
 
@@ -1263,7 +1294,7 @@ const RUNE_INK := {"active": Color("#a886c8"), "passive": Color("#6ab0a4")}
 const THREAD_INK := Color("#cf8a48")
 ## What each thread is called after a rune's name ("Whirlwind twice"). (The Gilded Grip's ruby seat said "once more"
 ## there until version 96; it has a line of its own now: ruby_words.)
-const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge"}
+const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "split": "split", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge"}
 ## THE RUBY SEAT (version 96). Darren, 1 December 2026, after playing version 92: "when a slot in a weapon has a
 ## specail slot like ruby, make it glow and clear which slot does that". The forge draws the seat with the grip's own
 ## ruby on it and a soft glow round it, and wherever a weapon's fittings are written out (the forge's summary, the
@@ -1894,6 +1925,12 @@ static func _apply_band(e: Dictionary, band: String) -> String:
 			if "dodge" in e["also"]:
 				return "On Dodge doesn't stack (max)."
 			e["also"].append("dodge")
+		"split":
+			if e.get("split", false):
+				return "Split doesn't stack (max)."
+			if e["id"] == "ghostwield":
+				return "Split has no Ghostwield version yet."   # (the Bible gives Ghostwield no Split line)
+			e["split"] = true
 	return ""
 
 
@@ -1906,6 +1943,15 @@ const WHEN_NTH := {"finisher": "Every third finisher", "hit": "Every third hit",
 ## hold it: the forge shows the button itself on the rune's seat (Darren, 1
 ## December: "It shows the button now so no need to say hold right click etc").
 static func sentence(e: Dictionary) -> String:
+	var s := _sentence(e)
+	if s != "" and e.get("split", false):
+		var split := _thread_text(e, "split")
+		if split != "":
+			s += " Split: %s." % split
+	return s
+
+
+static func _sentence(e: Dictionary) -> String:
 	var n: int = e["count"]
 	var big: bool = float(e["size"]) > 1.0
 	var times := "" if n == 1 else (" twice" if n == 2 else " %d times" % n)
@@ -2321,6 +2367,35 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 				"lance": return "a thicker beam"
 				"spectre": return "the ghost stays %d seconds" % roundi(spectre_time(size))
 			return "it is bigger"
+		"split":
+			if not e.get("split", false):
+				return ""
+			var share := _strength(SPLIT_POWER)
+			match id:
+				"shockwave": return "three smaller waves in a spread, each at %s" % share
+				"shards": return "the shards spray three ways, each burst at %s" % share
+				"weak_point": return "marks three enemies, each a smaller crit"
+				"whirlwind": return "as the spin ends, three small whirlwinds drift out from you"
+				"leap": return "the landing bursts out three ways, each at %s" % share
+				"hook": return "three chains at three enemies, each at %s" % share
+				"pierce": return "the arrow splits in three after the first enemy, each at %s" % share
+				"ricochet": return "a bounce splits three ways, at three enemies, each at %s" % share
+				"steady_aim": return "once full, each arrow splits in three, each at %s" % share
+				"volley": return "each arrow splits in three as it hits, each at %s" % share
+				"snipe": return "three faster shots in quick succession, each at %s" % share
+				"arrow_rain": return "three smaller showers round the spot, each at %s" % share
+				"momentum": return "at its most, a swing that lands also hits two nearby enemies for a third"
+				"stagger": return "the stun spreads to the three nearest enemies, shorter"
+				"aftershock": return "three smaller rumbles round the hit, each at %s" % share
+				"quake": return "the crack forks three ways, each at %s" % share
+				"bulwark": return "three small shields go round you, each blocking one side"
+				"orbit": return "an orb that strikes splits into three small ones, each at %s" % share
+				"chain": return "the lightning forks into three branches, each at %s" % share
+				"overflow": return "the big bolt splits into three in a spread, each at %s" % share
+				"nova": return "three smaller bursts round you, each at %s" % share
+				"lance": return "three thinner beams in a fan, each at %s" % share
+				"spectre": return "three ghosts that spread out, each a third of the attack"
+			return ""
 		"every_hit":
 			if active:
 				if float(e.get("refund", 0.0)) <= 0.0:
@@ -2524,6 +2599,8 @@ func compute() -> Dictionary:
 		out["slow"] = float(t["slow"])
 		out["slow_time"] = float(t["slow_time"])
 		out["rune_mana"] = float(t["rune_mana"])
+		if kind == "bow" and str(LIMBS.get(blade, {}).get("quirk", "")) == "volley_refund":
+			out["volley_refund"] = SHALE_REFUND      # (Shale Limbs, version 110: see player.gd _refund_rune)
 		if float(t["rune_mana"]) != 1.0:
 			for a in out["abilities"]:
 				if a.is_empty():

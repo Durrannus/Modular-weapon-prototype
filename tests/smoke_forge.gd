@@ -42,8 +42,8 @@ func _init() -> void:
 	var thread_tab: Array = []
 	for c in forge._cards():
 		thread_tab.append(str(c.get("id", "")))
-	if thread_tab != ["twice", "wider", "every_hit", "saved_up", "on_dodge", "relay"]:
-		_fail("the threads tab should offer the five threads and then the rare Relay: %s" % [thread_tab])
+	if thread_tab != ["twice", "wider", "split", "every_hit", "saved_up", "on_dodge", "relay"]:
+		_fail("the threads tab should offer the six threads (Split since version 110) and then the rare Relay: %s" % [thread_tab])
 	forge.selected = 0
 	forge._put("mirror")
 	forge.selected = 3

@@ -4,7 +4,8 @@ extends Node2D
 ##   "ring"   a ring that snaps inwards
 ##   "chain"  Hook: a chain from the player to an enemy, following the enemy (or,
 ##            with nobody on it, out to to_at and back)
-##   "spin"   Whirlwind: a blade arc that sweeps a full circle round from_node, hitting as it passes
+##   "spin"   Whirlwind: a blade arc that sweeps a full circle round from_node, hitting as it passes (with `drift`,
+##            Split's small whirlwinds: they drift away spinning and hit everything they pass over)
 ##   "slash"  Cleave: a cross-slash on the enemy behind
 ##   "pulse"  Second Wind: a green ring bursting out from the player
 ##   "text"   floating label, like "+DODGE"
@@ -33,6 +34,7 @@ var from_offset := Vector2.ZERO
 var to_node: Node2D
 var to_at := Vector2.INF   # chain: where it flies to and comes back from, with no to_node
 var spin_side := 1.0
+var drift := Vector2.ZERO   # spin: Split's small whirlwinds (version 110) drift away this fast, spinning, and hit all round
 var drawn := true     # false when a sprite strip draws the effect instead  # Whirlwind: +1 clockwise, -1 the other way
 var reach := 240.0    # crack: how long it is
 var run := CRACK_RUN  # crack: how long it takes to run out to its full length (Quake's runs out from you, version 75)
@@ -79,7 +81,9 @@ func _physics_process(delta: float) -> void:
 		position += dir * speed * delta
 		_wave_hits()
 	elif kind == "spin":
-		if is_instance_valid(from_node):
+		if drift != Vector2.ZERO:
+			position += drift * delta
+		elif is_instance_valid(from_node):
 			global_position = from_node.global_position + from_offset
 		_spin_hits()
 	elif kind == "text":
@@ -101,7 +105,7 @@ func _wave_hits() -> void:
 
 ## Whirlwind: everything the sweeping arc has passed over (inside the circle) gets hit once.
 func _spin_hits() -> void:
-	var swept := TAU * minf(t / life * 1.15, 1.0)
+	var swept := TAU * minf(t / life * 1.15, 1.0) if drift == Vector2.ZERO else TAU
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or _hit.has(e.get_instance_id()):
 			continue
@@ -163,7 +167,7 @@ func _draw() -> void:
 			pass
 		"spin":
 			# The leading edge sweeps once round; a fading trail follows it.
-			var lead := dir.angle() + spin_side * TAU * minf(k * 1.15, 1.0)
+			var lead := dir.angle() + spin_side * TAU * (minf(k * 1.15, 1.0) if drift == Vector2.ZERO else k * 3.0)
 			var trail := 2.4
 			for i in 6:
 				var a0 := lead - spin_side * trail * (float(i) / 6.0)

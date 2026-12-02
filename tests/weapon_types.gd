@@ -536,7 +536,9 @@ func _run() -> void:
 	var books: Dictionary = Art.json("swing/stand_ins.json").get("books", {})
 	for bk in books:
 		for sec in books[bk]:
-			lent_n += (books[bk][sec] as Dictionary).size()
+			for from in books[bk][sec]:
+				if not (str(from) in SwingBuild.UNIQUE_PARTS):     # (the Shale Limbs borrow the Tin Recurve's pictures: version 110)
+					lent_n += 1
 	var no_entry: Array = []
 	for id in SwingBuild.FOUND_PARTS:
 		var has := false
@@ -546,7 +548,7 @@ func _run() -> void:
 					has = true
 		if not has:
 			no_entry.append(id)
-	_check(lent_n == 0 and no_entry.is_empty(), "and its own entry in its book: nothing is lent now (%d lent, %s without)" % [lent_n, no_entry])
+	_check(lent_n == 0 and no_entry.is_empty(), "and its own entry in its book: nothing found is lent now but a unique part's (%d lent, %s without)" % [lent_n, no_entry])
 	var sledge: Dictionary = Art.json("swing/hammer/hammer.json")["heads"]["quarry_sledge"]
 	_check(sledge.has("hand") and Art.texture("swing/hammer/heads/quarry_sledge_hand_q.png") != null and Art.texture("swing/hammer/heads/quarry_sledge_hand_end.png") != null,
 		"the Quarry Sledge is drawn as a sledge, with a sledge's entry and its three views in the hand")

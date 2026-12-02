@@ -11,7 +11,8 @@ What it writes, all under art/:
                                 colours below it re-colours what is there.
   spirit/threads/<id>_icon.png  each thread as a hollow bronze ring, 26 by 26, its line the stitch that thread has
                                 always had: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit),
-                                knots that grow (Saved Up), a zigzag (On Dodge).
+                                knots that grow (Saved Up), a zigzag (On Dodge); since version 110 a ring
+                                broken in three with a knot flying out of each break (Split, Claude's stand-in).
   swing/ui/tray_active.png      the tray's ACTIVE heading in the actives' purple (it was amber).
   swing/ui/mark_active.png, mark_passive.png
                                 the little purple square and teal round in front of each rune on the summary line.
@@ -40,7 +41,7 @@ BRONZE = [H("3e1c28"), H("6a3430"), H("cf8a48"), H("f0c070"), H("ffc850"), H("ff
 # The runes that are used with a button (FITTINGS: "trigger": "active"). Every other rune is passive.
 # tests/smoke_forge.gd checks each icon against the game's own list.
 ACTIVE = ["hook", "whirlwind", "leap", "ghostwield", "volley", "snipe", "arrow_rain", "quake", "bulwark", "nova", "lance", "spectre"]
-THREADS = ["twice", "wider", "every_hit", "saved_up", "on_dodge"]
+THREADS = ["twice", "wider", "split", "every_hit", "saved_up", "on_dodge"]
 
 
 def recolour(im, to):
@@ -95,6 +96,16 @@ def thread(id):
         ring(8.6, 9.9)
         for ang, sz in ((-2.2, 1.6), (-1.2, 2.2), (-0.1, 2.9), (1.15, 3.8)):
             knot(ang, 9.0, sz)
+    elif id == "split":
+        # Split (version 110, Claude's stand-in until the Art builder draws one): the ring broken in three, and out past
+        # each break a small knot flying off, the three copies fanning out.
+        for y in range(N):
+            for x in range(N):
+                ang = (math.degrees(math.atan2(y - c, x - c)) + 90 + 60) % 120 - 60     # 0 at a break: up, lower right, lower left
+                if 6.2 <= R(x, y) <= 8.6 and abs(ang) >= 20:
+                    a[y, x] = True
+        for k in range(3):
+            knot(math.radians(-90 + 120 * k), 10.6, 1.5)
     elif id == "on_dodge":
         m = Image.new("L", (N, N), 0)
         d = ImageDraw.Draw(m)

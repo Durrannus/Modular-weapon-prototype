@@ -1,0 +1,209 @@
+extends Node2D
+## The keepers' finds (version 110): a thread or a unique part lying at a named place, for each character to take
+## once. The fix list's group 7, items 22 to 24, and the Bible's places for them: the Wider thread "hidden in Keeper's
+## Watchpost near the keeper's journal" (19 November), the Split thread "on a keepers' shrine at the bottom of the Old
+## Quarry pit, reached by rebuilding the collapsed scaffolds with the mallet while scavenging goblins attack" (30
+## November), the Shale Limbs in Echo Gorge's sealed alcove (30 November, Claude's in the Highlands doc).
+##
+## None of the journal, the shrine and its scaffolds, or the alcove is in the game yet, so for now (Claude's) each lies
+## on a slab of grey shale: Wider by the Watchpost's cairn, Split in the Quarry's old cut, the Shale Limbs by the
+## Gorge's cairn. The slab and the thing on it are drawn here in code until the Art builder draws them.
+##
+## A character takes it once: it goes on to their `owned` (the parts and fittings they can use at the forge), which
+## their save keeps. It lies there for as long as anybody playing has still to take it, so the world's save holds
+## nothing about it. (A character who can use every part, as the test ones can, has it already.)
+
+const Art := preload("res://scripts/art.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+
+## What lies where. by: the kit things it lies beside, the first kind the place has (the one nearest the place's
+## middle whose name starts so: the cairns are "cairn_0" and "cairn_1"; a Watchpost too cramped for its cairn has only
+## its posts), or "cut" (the Quarry's old cut, WorldGen's `sites.quarry.cut`). With none of them, by the middle.
+const FINDS := [
+	{"id": "wider", "site": "watchpost", "by": ["cairn", "post"], "name": "the Wider thread"},
+	{"id": "split", "site": "quarry", "by": ["cut"], "name": "the Split thread"},
+	{"id": "shale_limbs", "site": "gorge", "by": ["cairn"], "name": "the Shale Limbs"},
+]
+const UNIT := Art.PIXEL
+const SORT_BIAS := 14.0          # as land_view.gd: players sort by their middle, things by their feet
+const REACH := 54.0              # how near it you stand to take it
+const NEAR := 4.0                # tiles: a spot this near where it should lie will do
+const BY_REACH := 5.0            # tiles: the thing it lies by stands within the place, or this far past its edge
+const BOB := 1.5                 # the thing on the slab rises and falls this many art pixels ...
+const BOB_TIME := 2.4            # ... once in this many seconds
+const GLINT_EVERY := 1.7         # and glints this often
+
+var game                         # the Highlands scene (its `owned`, interactables, loot to say things, save_now)
+var world: Node2D                # the y-sorted layer everything stands in
+var players: Array = []
+var spots: Array = []            # [{id, name, site, tile, foot, node}]
+var clock := 0.0
+
+
+## Where each find lies on this land: [{id, name, site, tile, foot}]. Worked out from the land as it was made (as the
+## chests are), clear of the chests, the waystone and Pip's camp.
+static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Array:
+	var avoid: Array = []
+	for c in chest_plan:
+		if c.get("tile") is Vector2i:
+			avoid.append(c["tile"])
+	for key in ["stone", "pip", "roost"]:
+		var f = folk_plan.get(key, {})
+		if f is Dictionary and f.get("tile") is Vector2i:
+			avoid.append(f["tile"])
+	var out: Array = []
+	for f in FINDS:
+		var site := str(f["site"])
+		if not map.sites.has(site):
+			continue
+		var s: Dictionary = map.sites[site]
+		var p: Dictionary = map.pockets[int(s["pocket"])]
+		var middle: Vector2 = p["at"]
+		var want := middle
+		if "cut" in f["by"] and s.has("cut"):
+			var cut: Rect2i = s["cut"]
+			want = Vector2(cut.position) + Vector2(cut.size) * 0.5
+		else:
+			for by in f["by"]:
+				var best_d := maxf(float(p["rx"]), float(p["ry"])) + BY_REACH
+				for th in map.things:
+					if not str(th["n"]).begins_with(str(by)):
+						continue
+					var t := Vector2(float(th["x"]) / 16.0, float(th["y"]) / 16.0)
+					if t.distance_to(middle) < best_d:
+						best_d = t.distance_to(middle)
+						want = t + Vector2(0.0, 1.6)      # (in front of it, as you look at it)
+				if want != middle:
+					break
+		# The roomiest ground near the spot, but not far from it: a tighter spot much nearer wins (a gorge is narrow).
+		var tile := Vector2i(-1, -1)
+		var tile_d := INF
+		for need in [9, 6, 4]:
+			var t := LootPlan._stand(map, middle, want, maxf(float(p["rx"]), float(p["ry"])), need, avoid)
+			if t.x < 0:
+				continue
+			var d := (Vector2(t) + Vector2(0.5, 0.5)).distance_to(want)
+			if tile.x < 0 or d < tile_d - 1.5:
+				tile = t
+				tile_d = d
+			if tile_d <= NEAR:
+				break
+		if tile.x < 0:
+			continue
+		avoid.append(tile)
+		out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)})
+	return out
+
+
+func setup(plan_: Array) -> void:
+	for f in plan_:
+		var spot: Dictionary = (f as Dictionary).duplicate()
+		var n := Node2D.new()
+		n.position = (spot["foot"] as Vector2) * UNIT - Vector2(0, SORT_BIAS)
+		world.add_child(n)
+		var k := spots.size()
+		n.draw.connect(func() -> void: _draw_spot(n, k))
+		spot["node"] = n
+		spots.append(spot)
+		if game != null and "interactables" in game:
+			game.interactables.append({"at": (spot["foot"] as Vector2) * UNIT - Vector2(0, 10), "radius": REACH, "lift": 44.0,
+				"text": "Take %s" % spot["name"], "can": func(i): return not has(i, k), "use": func(i): take(i, k)})
+	_refresh()
+
+
+## Has player i taken find k (or can they use everything)?
+func has(i: int, k: int) -> bool:
+	if game == null or not ("owned" in game) or i < 0 or i >= (game.owned as Array).size() or k < 0 or k >= spots.size():
+		return true
+	var o = game.owned[i]
+	return not (o is Array) or str(spots[k]["id"]) in o
+
+
+## Is find k still to be taken by anybody playing?
+func wanted(k: int) -> bool:
+	for i in players.size():
+		if is_instance_valid(players[i]) and not has(i, k):
+			return true
+	return false
+
+
+## Player i takes find k. False if they had it.
+func take(i: int, k: int) -> bool:
+	if has(i, k):
+		return false
+	var id := str(spots[k]["id"])
+	(game.owned[i] as Array).append(id)
+	var who := "You" if players.size() == 1 else "Player %d" % (i + 1)
+	var line := "%s found %s: thread it on a rune at the forge" % [who, spots[k]["name"]]
+	if not SwingBuild.FITTINGS.has(id):
+		line = "%s found %s, a unique bow part: fit it at the forge" % [who, spots[k]["name"]]
+	if "loot" in game and game.loot != null:
+		game.loot.say(line)
+	Sfx.play(game, "pickup", -6.0, 0.9)
+	Sfx.play(game, "click", -10.0, 1.6)
+	var at: Vector2 = (spots[k]["foot"] as Vector2) * UNIT - Vector2(0, 30)
+	if Art.piece_texture("hit_spark") != null:
+		Art.play_piece(game, "hit_spark", at, 0.0, 1.4)
+	_refresh()
+	if game.has_method("save_now"):
+		game.save_now()
+	return true
+
+
+func _refresh() -> void:
+	for k in spots.size():
+		var n: Node2D = spots[k]["node"]
+		if is_instance_valid(n):
+			n.visible = wanted(k)
+
+
+func _process(delta: float) -> void:
+	clock += delta
+	for k in spots.size():
+		var n: Node2D = spots[k]["node"]
+		if not is_instance_valid(n):
+			continue
+		n.visible = wanted(k)
+		if n.visible:
+			n.queue_redraw()
+
+
+## The picture of what lies there: a thread's ring or a part's own icon.
+func picture(k: int) -> Texture2D:
+	var id := str(spots[k]["id"])
+	if SwingBuild.FITTINGS.has(id):
+		return Art.texture("spirit/threads/%s_icon.png" % id)
+	return Art.texture("swing/bow/limbs/%s_icon.png" % id)
+
+
+## One find: a slab of grey shale on the ground with the thing lying over it, rising and falling a little, a glint
+## now and then. (Claude's stand-in drawing, in art pixels.)
+func _draw_spot(n: Node2D, k: int) -> void:
+	n.draw_set_transform(Vector2(0, SORT_BIAS), 0.0, Vector2(UNIT, UNIT))
+	# Its shadow, then the slab: a flat stone, darker at its front edge.
+	n.draw_colored_polygon(PackedVector2Array([Vector2(-10, -1), Vector2(10, -1), Vector2(11, 1), Vector2(-11, 1)]), Color(0.05, 0.04, 0.07, 0.45))
+	n.draw_colored_polygon(PackedVector2Array([Vector2(-9, -5), Vector2(8, -6), Vector2(10, -3), Vector2(9, -1), Vector2(-9, -1), Vector2(-10, -3)]),
+		Color("#5f6668"))
+	n.draw_colored_polygon(PackedVector2Array([Vector2(-8, -5), Vector2(7, -6), Vector2(9, -4), Vector2(-9, -3)]), Color("#8d9693"))
+	n.draw_line(Vector2(-9, -1), Vector2(9, -1), Color("#2c2f36"), 1.0)
+	n.draw_line(Vector2(-3, -5), Vector2(1, -4), Color("#6e7674"), 1.0)
+	var tex := picture(k)
+	var lift := -10.0 - roundf(BOB * (0.5 + 0.5 * sin(TAU * clock / BOB_TIME + float(k))))
+	if tex != null:
+		var size := tex.get_size()
+		var at := Vector2(-roundf(size.x * 0.5), lift - size.y)
+		# A soft light under it, so it reads as something lying there to take.
+		n.draw_circle(Vector2(0, lift - size.y * 0.5), maxf(size.x, size.y) * 0.5, Color(1.0, 0.86, 0.55, 0.12))
+		n.draw_texture(tex, at)
+	# The glint: a small four-pointed star at its top right, for a moment.
+	var g := fmod(clock + float(k) * 0.6, GLINT_EVERY)
+	if g < 0.24:
+		var s := 3.0 if g < 0.12 else 2.0
+		var c := Vector2(7, lift - 22.0)
+		var col := Color(1.0, 0.97, 0.85, 0.95)
+		n.draw_line(c - Vector2(s, 0), c + Vector2(s, 0), col, 1.0)
+		n.draw_line(c - Vector2(0, s), c + Vector2(0, s), col, 1.0)
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

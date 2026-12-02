@@ -1,5 +1,5 @@
 {
- "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured). Version 106: the iron head types, arrowheads and crystal cuts and every tin, copper and bronze part have their own pictures (Art builder 2), so only the found parts are left; a found blade, limb or head borrows the made part of its own metal and shape, the rest a part of their kind (`tint` is kept for a metal's part that borrows another metal's picture). Version 107: the found parts have their own pictures too (Art builder 2) and their own entries in the books (the lender's numbers, which their pictures were drawn to; the Quarry Sledge its own), so nothing borrows now; the lists are left empty, ready for the next new part.",
+ "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there. Version 103: the anvil's tin, copper and bronze parts borrow the iron part of their shape (or the one the iron part borrows), recoloured by `tint` for their metal: the steel-blue and grey pixels take the metal's three colours, dark to light, by how light they were (scripts/art.gd _tinted). Version 105: the found parts borrow the pictures of a part of their kind (a copper or tin one recoloured). Version 106: the iron head types, arrowheads and crystal cuts and every tin, copper and bronze part have their own pictures (Art builder 2), so only the found parts are left; a found blade, limb or head borrows the made part of its own metal and shape, the rest a part of their kind (`tint` is kept for a metal's part that borrows another metal's picture). Version 107: the found parts have their own pictures too (Art builder 2) and their own entries in the books (the lender's numbers, which their pictures were drawn to; the Quarry Sledge its own), so nothing borrows now; the lists are left empty, ready for the next new part. Version 110: the Shale Limbs (a unique part) borrow the Tin Recurve's pictures until the Art builder draws their own.",
  "tint": {
   "tin": [
    "#5a6468",
@@ -19,7 +19,9 @@
  },
  "books": {
   "swing/bow/bow.json": {
-   "limbs": {},
+   "limbs": {
+    "shale_limbs": "tin_recurve"
+   },
    "arrows": {},
    "grips": {},
    "strings": {}

@@ -67,6 +67,7 @@ const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
+const Finds := preload("res://scripts/highlands/finds.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -101,6 +102,8 @@ var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
+var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
+var find_plan: Array = []       # where they lie on this land (Finds.plan)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -156,6 +159,7 @@ func _ready() -> void:
 	var groups := FoePlan.make(map)
 	chest_plan = LootPlan.make(map, groups)
 	folk_plan = FolkPlan.make(map, groups, chest_plan)
+	find_plan = Finds.plan(map, chest_plan, folk_plan)     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -372,6 +376,16 @@ func _ready() -> void:
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
 	if stations != null:
 		stations.setup(station_spots)
+	# The keepers' finds (version 110): the Wider thread at the Watchpost, the Split thread in the Old Quarry's cut, the
+	# Shale Limbs in Echo Gorge. (Online, which is on hold, has none.)
+	if not Net.online():
+		finds = Finds.new()
+		finds.name = "Finds"
+		finds.game = self
+		finds.world = world
+		finds.players = players
+		add_child(finds)
+		finds.setup(find_plan)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar

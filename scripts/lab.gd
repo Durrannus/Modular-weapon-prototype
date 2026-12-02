@@ -316,6 +316,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Every Hit: each arrow that lands adds", "build:STEADY_HIT", "%", 0.01, 0.0, 1.0)
 	g = "Volley"
 	_add(p, g, "Each arrow, against a normal arrow", "build:VOLLEY_DAMAGE", "%")
+	_add(p, g, "Shale Limbs: each arrow that lands takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)
 	_recharge(p, g, "volley")
 	g = "Snipe"
 	_add(p, g, "Up close, against a normal arrow", "build:SNIPE_NEAR", "%", 0.1, 0.1, 20.0)
@@ -417,6 +418,23 @@ static func _build_rows() -> void:
 	_add(p, g, "Two threads", "build:WIDER_STEPS/1", "%", 0.05, 1.0, 4.0)
 	_add(p, g, "Three threads", "build:WIDER_STEPS/2", "%", 0.05, 1.0, 4.0)
 	_add(p, g, "The biggest a rune can get", "build:MAX_SIZE", "%", 0.05, 1.0, 4.0)
+	g = "Split"
+	_add(p, g, "Each of the three copies, against the whole", "build:SPLIT_POWER", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "A smaller copy's size, against the whole", "build:SPLIT_SIZE", "%", 0.05, 0.1, 1.0)
+	_add(p, g, "Degrees between copies that fan out", "build:SPLIT_SPREAD", "", 1.0, 2.0, 90.0)
+	_add(p, g, "Copies round a spot sit out this share", "build:SPLIT_SPOT", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Momentum: the two nearby take this share", "build:SPLIT_MOMENTUM", "%", 0.01, 0.05, 1.0)
+	_add(p, g, "Momentum: nearby is within", "build:SPLIT_NEARBY", "d", 5.0, 10.0, 600.0)
+	_add(p, g, "Stagger: their stun, against the first", "build:SPLIT_STUN", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Stagger: the three nearest are within", "build:SPLIT_STAGGER_REACH", "d", 5.0, 10.0, 600.0)
+	_add(p, g, "Snipe: the three shots come this far apart", "build:SPLIT_GAP", "s", 0.02, 0.02, 1.0)
+	_add(p, g, "Snipe: and fly this much faster", "build:SPLIT_SPEED", "%", 0.05, 0.5, 3.0)
+	_add(p, g, "Bulwark: each shield guards a side of", "build:SPLIT_SHIELD_ARC", "", 5.0, 10.0, 180.0)
+	_add(p, g, "Bulwark: the shields go round once in", "build:SPLIT_SHIELD_TURN", "s", 0.1, 0.2, 10.0)
+	_add(p, g, "Spectre: each ghost, against a usual one", "build:SPECTRE_SPLIT", "%", 0.01, 0.05, 1.0)
+	_add(p, g, "Whirlwind: the small whirlwinds drift out at", "build:SPLIT_DRIFT", "d", 10.0, 20.0, 800.0)
+	_add(p, g, "Whirlwind: for", "build:SPLIT_DRIFT_TIME", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "Volley and Orbit: a piece flies on this far", "build:SPLIT_REACH", "d", 10.0, 20.0, 800.0)
 	g = "Every Hit"
 	_add(p, g, "A passive rune, on every hit, is this strong", "build:EVERY_HIT_POWER", "%", 0.05, 0.05, 0.95)
 	_add(p, g, "An active rune: each hit recharges it by", "build:EVERY_HIT_REFUND", "s", 0.05, 0.05, 10.0)

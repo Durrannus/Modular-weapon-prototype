@@ -573,7 +573,7 @@ const ALL_CAPS := ["plain_cap", "keen_cap", "heavy_cap", "light_cap", "ptarmigan
 const ARENA_BLADES := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword", "copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab"]
 const ARENA_GRIPS := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip", "rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip"]
 const ARENA_POMMELS := ALL_POMMELS
-const ARENA_LIMBS := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters", "goatsinew_limbs"]
+const ARENA_LIMBS := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters", "goatsinew_limbs", "shale_limbs"]
 const ARENA_BOW_GRIPS := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip", "harehide_grip", "ptarmigan_grip"]
 const ARENA_STRINGS := ["plain_string", "keen_string", "heavy_string", "light_string", "twisted_sinew", "goathair_string"]
 const ARENA_HEADS := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge", "quarry_sledge", "scrap_spiked"]
@@ -1557,7 +1557,9 @@ func _desc(id: String) -> String:
 	var d := _desc_base(id)
 	# A found part (version 105) says how rare it is and its damage roll.
 	var r := SwingBuild.rarity(id)
-	if r != "":
+	if r == "unique":
+		d += " %s." % SwingBuild.rarity_words(r)      # (a unique part has no roll: version 110)
+	elif r != "":
 		d += " %s: %s." % [SwingBuild.rarity_words(r), SwingBuild.roll_words(float(build.rolls.get(id, 0.0)))]
 	return d
 
@@ -1604,6 +1606,8 @@ func _boost_text(band: String, rune: String) -> String:
 			if rune == "ghostwield":
 				return "the ghost cuts along your dodge"
 			return "when you dodge too"
+		"split":
+			return "splits into three"
 	return ""
 
 
@@ -1623,6 +1627,8 @@ func _band_line(band: String, rune: String) -> String:
 			return "%s happens every third time, three times as strong." % rn
 		"on_dodge":
 			return "%s also happens when you dodge." % rn
+		"split":
+			return "%s splits into three weaker copies." % rn
 	return ""
 
 

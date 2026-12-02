@@ -90,6 +90,7 @@ func _run() -> void:
 	await _mined()
 	await _blanks()
 	await _found()
+	await _keepers()
 	print("%s  chests and loot: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1293,4 +1294,42 @@ func _shots() -> void:
 	await _wait(func(): return not g.packs.is_open(1), 40)
 	await _frames(100)
 	await _snap("20_two_players_purses")
+	await _leave(g)
+
+
+## The keepers' finds (version 110): the Wider thread, the Split thread and the Shale Limbs lie in the land, each for a
+## character to take once with the interact button. (tests/split_thread.gd checks where they lie on other lands.)
+func _keepers() -> void:
+	var g = _game(424242, 1)
+	await _frames(5)
+	var finds = g.finds
+	_check(finds != null and finds.spots.size() == 3, "the land has the keepers' three finds (%s)" % (str(finds.spots.size()) if finds != null else "none"))
+	if finds == null or finds.spots.size() < 3:
+		await _leave(g)
+		return
+	var k := -1
+	for i in finds.spots.size():
+		if str(finds.spots[i]["id"]) == "split":
+			k = i
+	var p = g.players[0]
+	_check(k >= 0 and not ("split" in g.owned[0]) and finds.spots[k]["node"].visible, "the Split thread lies in the Old Quarry for a new character")
+	p.global_position = (finds.spots[k]["foot"] as Vector2) * 2.0 + Vector2(0, 22)
+	p.input.stick_aim = Vector2.UP
+	p.input.move = Vector2.ZERO
+	g.rig.snap()
+	await _frames(4)
+	_check(p.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Take the Split thread"), "standing at it, it can be taken (%s)" % str(g.ui.prompts))
+	await _press(p, "interact_pressed")
+	await _frames(2)
+	_check("split" in g.owned[0] and not finds.spots[k]["node"].visible, "the interact button takes it: theirs at the forge, gone from the ground")
+	var me: Dictionary = g._character_now(0)
+	_check("split" in me.get("owned", []), "their save keeps it")
+	await _leave(g)
+	g = _game(424242, 1, false, [me])
+	await _frames(5)
+	var gone := true
+	for spot in g.finds.spots:
+		if str(spot["id"]) == "split":
+			gone = not spot["node"].visible
+	_check(gone and "split" in g.owned[0], "played again, it is still theirs and does not lie there for them")
 	await _leave(g)

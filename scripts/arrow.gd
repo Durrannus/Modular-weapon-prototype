@@ -47,6 +47,7 @@ var rune := ""
 var color := Color.WHITE       # the rune's colour: the number over the enemy, and the streak's tint
 var streak := ""               # the streak's strip, if not the usual one ("pierce_trail", "snipe_trail")
 var bounce := {}               # Ricochet: what its next jump is like ({jumps, range, splinter})
+var split := ""                # Split (version 110): "pierce" splits in three after the first enemy, "volley" when it hits
 ## A staff's cast (15 November) flies the same way: "bolt", "burst", "spark" or
 ## "orb" ("" for an arrow). It is drawn from a strip tinted with `color` (the
 ## crystal's), and never sticks: it is gone where it stops.

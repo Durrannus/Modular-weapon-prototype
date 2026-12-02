@@ -622,6 +622,7 @@ func _physics_process(delta: float) -> void:
 	_run_rains()
 	_run_rumbles()
 	_run_quakes(delta)
+	_run_split_later()
 	_update_momentum(delta)
 	_update_bulwark(delta)
 	_update_mana(delta)
@@ -1043,6 +1044,7 @@ func _do_move(move: String) -> void:
 	finishing = false
 	var hits := hit_list.size()
 	_add_momentum(hits)
+	_momentum_split(hit_list, dmg, dir)
 
 	if shape == "impact":
 		# Where a hammer lands: the floor takes it, and the patch it hit shows.
@@ -1105,7 +1107,7 @@ func _do_move(move: String) -> void:
 	# A Spectre with you does the same, whatever you swing (see "The staff's runes").
 	if spectre_left > 0.0:
 		for n in spectre_count:
-			spectre_swings.append({"at": game_time + SwingBuild.SPECTRE_DELAY + float(n) * SwingBuild.SPECTRE_GAP, "move": move, "dir": dir,
+			spectre_swings.append({"at": game_time + SwingBuild.SPECTRE_DELAY + float(n) * SwingBuild.SPECTRE_GAP, "move": move, "dir": _spectre_turn(dir, n),
 				"side": -swing_side if n % 2 == 0 else swing_side, "finisher": finisher, "fired": fired,
 				"power": spectre_power, "dmg": dmg, "spectre": true})
 
@@ -1159,6 +1161,15 @@ func _loose(info: Dictionary) -> void:
 		a.global_position = global_position
 		a.reset_physics_interpolation()
 		made.append(a)
+	# Split on Steady Aim (version 110): once it is full, each arrow splits into three weaker ones in a fan.
+	if steady_rune.get("split", false) and steady >= float(steady_rune["cap"]) - 0.001:
+		for b in made.duplicate():
+			b.damage = float(b.damage) * SwingBuild.SPLIT_POWER
+			for d: Vector2 in _split_dirs(b.dir).slice(1):
+				var c := _copy_arrow(b, d)
+				c.quiet = true
+				c.finisher = false
+				made.append(c)
 	var a = made[0]
 	bow_loosed = game_time
 	_spend_arrow()
@@ -1237,6 +1248,8 @@ func arrow_hit(a, e) -> void:
 	if a.bolt != "":
 		_bolt_hit(a, e)
 		return
+	if a.split == "pierce" and a.through == 0 and int(a.pierce) > 0 and a.stamp == weapon_stamp:
+		_split_pierce(a)
 	var dmg: float = a.damage
 	# Pierce: what is behind the first enemy may take less.
 	if a.through > 0:
@@ -1358,6 +1371,15 @@ func _cast(info: Dictionary) -> void:
 		for b in made:
 			overflow_echoes.append({"at": game_time + SwingBuild.OVERFLOW_ECHO * float(n + 1), "kind": b.bolt, "dir": b.dir, "power": power * (SwingBuild.SPRAY_DAMAGE if kind == "spray" else 1.0),
 				"info": info, "over": over, "stamp": weapon_stamp})
+	if over.get("split", false):
+		# Split on Overflow (version 110): the big bolt splits into three weaker ones in a spread.
+		for b in made.duplicate():
+			b.damage = float(b.damage) * SwingBuild.SPLIT_POWER
+			for d: Vector2 in _split_dirs(b.dir).slice(1):
+				var c := _copy_arrow(b, d)
+				c.quiet = true
+				c.finisher = false
+				made.append(c)
 	var heavy: bool = info.get("big", false) and not weak
 	var flash := _strip("cast_flash", _crystal_world(), dir.angle(), 1.4 if heavy else 1.0)
 	if flash != null:
@@ -1568,6 +1590,8 @@ func _fit_arrow(a, finisher: bool) -> void:
 		a.pierce_power = minf(float(e.get("power", 1.0)), 1.0)
 		a.half_width = maxf(float(a.half_width), Arrow.HALF_WIDTH + SwingBuild.PIERCE_WIDTH * (float(e["size"]) - 1.0))
 		a.streak = "pierce_trail"
+		if e.get("split", false):
+			a.split = "pierce"     # (Split, version 110: three that fan out after the first enemy)
 		_flash_effect(i)
 	# Saved Up on Steady Aim: once it is full, every third arrow is three times as heavy.
 	if steady_rune.get("burst", false) and steady >= float(steady_rune["cap"]) - 0.001:
@@ -1579,6 +1603,17 @@ func _fit_arrow(a, finisher: bool) -> void:
 			for i in steady_rune["effects"]:
 				_flash_effect(i)
 			_label("STEADY AIM x3!", SwingBuild.FITTINGS["steady_aim"]["color"])
+
+
+## Takes `seconds` off the recharge of the button that has the rune `id` (Shale Limbs, version 110: each Volley arrow
+## that lands).
+func _refund_rune(id: String, seconds: float) -> void:
+	var list := _abilities()
+	for b in mini(list.size(), ability_charge.size()):
+		if str(list[b]["id"]) != id or float(ability_charge[b]) >= 1.0:
+			continue
+		ability_charge[b] = minf(float(ability_charge[b]) + seconds / maxf(float(list[b]["recharge"]), 0.1), 1.0)
+		ability_refunded[b] = game_time
 
 
 ## One of a rune's own arrows hit an enemy.
@@ -1606,6 +1641,11 @@ func _rune_arrow_hit(a, e, dmg: float) -> void:
 		Sfx.play(self, "hit", -10.0, 1.35)
 	if a.rune == "ricochet" and int(a.bounce.get("jumps", 0)) > 0:
 		_bounce(e.global_position, a.struck, float(a.damage), int(a.bounce["jumps"]), float(a.bounce["range"]), a.bounce.get("splinter", false), a.color, str(a.kind))
+	if a.rune == "volley" and a.stamp == weapon_stamp:
+		if float(weapon.get("volley_refund", 0.0)) > 0.0:
+			_refund_rune("volley", float(weapon["volley_refund"]))      # (Shale Limbs, version 110)
+		if a.split == "volley":
+			_split_volley(a, e)
 
 
 ## Ricochet: an arrow of the chain that hit `e` jumps on to the nearest other enemy.
@@ -1616,6 +1656,7 @@ func _ricochet(a, e, dmg: float) -> void:
 	var share := 0.0
 	var reach := 0.0
 	var splinter := false
+	var split := false
 	for i in effects.size():
 		var f: Dictionary = effects[i]
 		if f["id"] != "ricochet" or not _counts(i):
@@ -1625,10 +1666,13 @@ func _ricochet(a, e, dmg: float) -> void:
 		share = maxf(share, SwingBuild.RICOCHET_DAMAGE * float(f.get("power", 1.0)))
 		reach = maxf(reach, SwingBuild.RICOCHET_RANGE * float(f["size"]))
 		splinter = splinter or f.get("splinter", false)
+		split = split or f.get("split", false)
 	if fired.is_empty():
 		return
 	var col: Color = SwingBuild.FITTINGS["ricochet"]["color"]
-	if _bounce(e.global_position, a.struck, dmg * share, mini(jumps, SwingBuild.MAX_COUNT), reach, splinter, col, str(a.kind)) > 0:
+	# (Split, version 110: the bounce splits into three weaker ones, at three enemies.)
+	if _bounce(e.global_position, a.struck, dmg * share * (SwingBuild.SPLIT_POWER if split else 1.0), mini(jumps, SwingBuild.MAX_COUNT), reach, splinter, col,
+			str(a.kind), SwingBuild.SPLIT_WAYS if split else 0) > 0:
 		for i in fired:
 			_flash_effect(i)
 		_label("RICOCHET!", col)
@@ -1636,10 +1680,10 @@ func _ricochet(a, e, dmg: float) -> void:
 
 ## Sends a Ricochet arrow from `from` to the nearest enemy that isn't in `struck`
 ## (two of them, to the two nearest, when it splits). Returns how many went.
-func _bounce(from: Vector2, struck: Dictionary, dmg: float, jumps: int, reach: float, splinter: bool, col: Color, kind: String) -> int:
+func _bounce(from: Vector2, struck: Dictionary, dmg: float, jumps: int, reach: float, splinter: bool, col: Color, kind: String, ways := 0) -> int:
 	var taken := struck.duplicate()
 	var made := 0
-	for k in (2 if splinter else 1):
+	for k in (ways if ways > 0 else (2 if splinter else 1)):
 		var best = null
 		var best_d := reach
 		for e in get_tree().get_nodes_in_group("enemies"):
@@ -1702,12 +1746,13 @@ func _steady_rune() -> Dictionary:
 		if e["id"] != "steady_aim":
 			continue
 		if out.is_empty():
-			out = {"rate": 0.0, "cap": 0.0, "per_hit": false, "burst": false, "keep": false, "effects": []}
+			out = {"rate": 0.0, "cap": 0.0, "per_hit": false, "burst": false, "keep": false, "split": false, "effects": []}
 		out["rate"] = float(out["rate"]) + SwingBuild.steady_rate(e)
 		out["cap"] = maxf(float(out["cap"]), SwingBuild.steady_cap(e))
 		out["per_hit"] = out["per_hit"] or e.get("per_hit", false)
 		out["burst"] = out["burst"] or int(e.get("every", 1)) > 1
 		out["keep"] = out["keep"] or "dodge" in e.get("also", [])
+		out["split"] = out["split"] or e.get("split", false)
 		out["effects"].append(i)
 	return out
 
@@ -1757,13 +1802,15 @@ func steady_step() -> int:
 
 
 ## Volley: a fan of arrows from the bow. Up close all of them hit one enemy.
-func _volley(size: float, power: float, col: Color) -> void:
+func _volley(size: float, power: float, col: Color, split := false) -> void:
 	var n := SwingBuild.volley_arrows(size)
 	var dmg := float(weapon.get("damage", 8.0)) * SwingBuild.VOLLEY_DAMAGE * power
 	for k in n:
 		var a := _rune_arrow("volley", aim_dir.rotated((float(k) - float(n - 1) * 0.5) * SwingBuild.VOLLEY_SPREAD), dmg, col)
 		a.knock = 200.0
 		a.stun = 0.15
+		if split:
+			a.split = "volley"     # (Split, version 110: each splits into three weaker ones when it hits)
 	_loosed_by_rune(aim_dir)
 	var fan := _strip("volley_fan", global_position + pose_hand, aim_dir.angle(), 1.0 + 0.25 * float(n - 3) * 0.5)
 	if fan != null:
@@ -1776,17 +1823,18 @@ func _volley(size: float, power: float, col: Color) -> void:
 
 ## Snipe: one heavy arrow that flies fast and far, and lands harder the farther
 ## it flew (see _rune_arrow_hit).
-func _snipe_shot(power: float, col: Color) -> void:
-	var a := _rune_arrow("snipe", aim_dir, float(weapon.get("damage", 8.0)) * power, col)
-	a.speed = float(a.speed) * 1.6
+func _snipe_shot(power: float, col: Color, dir := Vector2.ZERO, fast := 1.0) -> void:
+	var d := aim_dir if dir == Vector2.ZERO else dir      # (Split's later shots keep the first one's line, version 110)
+	var a := _rune_arrow("snipe", d, float(weapon.get("damage", 8.0)) * power, col)
+	a.speed = float(a.speed) * 1.6 * fast
 	a.left = float(a.left) * SwingBuild.SNIPE_RANGE
 	a.knock = 380.0
 	a.stun = 0.35
 	a.freeze = 0.09
 	a.heavy = true
 	a.streak = "snipe_trail"
-	_loosed_by_rune(aim_dir)
-	var snap := _strip("bow_loose", global_position + pose_hand, aim_dir.angle(), 1.4)
+	_loosed_by_rune(d)
+	var snap := _strip("bow_loose", global_position + pose_hand, d.angle(), 1.4)
 	if snap != null:
 		snap.follow = self
 		snap.follow_offset = pose_hand
@@ -1948,6 +1996,9 @@ var bulwark_hits := 0         # hits it can still take: the last one breaks it
 var bulwark_blocked := -9.0   # game_time it last stopped a hit
 var bulwark_fx: Node2D = null # the shield's picture (since version 77 the Spectral Bulwark's shields in front of you)
 var bulwark_back: Node2D = null # and their half behind you, drawn under your body
+var bulwark_split := false    # Split (version 110): three small shields go round you instead ...
+var bulwark_shields: Array = []   # ... the hits each can still take
+var bulwark_born := 0.0       # ... game_time they went up (they turn from then)
 const BULWARK_BLOCK_GAP := 0.3   # an enemy leaning on the shield counts as a hit this often at most
 var stagger_said := -9.0         # game_time "STAGGER!" was last written (one swing can break several meters)
 
@@ -1964,12 +2015,13 @@ func _momentum_rune() -> Dictionary:
 		if e["id"] != "momentum":
 			continue
 		if out.is_empty():
-			out = {"gain": 0, "every": 1, "step": 0.0, "per_hit": false, "dodge": false, "effects": []}
+			out = {"gain": 0, "every": 1, "step": 0.0, "per_hit": false, "dodge": false, "split": false, "effects": []}
 		out["gain"] = int(out["gain"]) + int(e["count"])
 		out["every"] = maxi(int(out["every"]), int(e.get("every", 1)))
 		out["step"] = maxf(float(out["step"]), SwingBuild.momentum_step(e))
 		out["per_hit"] = out["per_hit"] or e.get("per_hit", false)
 		out["dodge"] = out["dodge"] or "dodge" in e.get("also", [])
+		out["split"] = out["split"] or e.get("split", false)
 		out["effects"].append(i)
 	return out
 
@@ -2053,11 +2105,12 @@ func _stagger_rune() -> Dictionary:
 		if e["id"] != "stagger":
 			continue
 		if out.is_empty():
-			out = {"gain": 0.0, "power": 1.0, "size": 1.0, "dodge": false, "effects": []}
+			out = {"gain": 0.0, "power": 1.0, "size": 1.0, "dodge": false, "split": false, "effects": []}
 		out["gain"] = float(out["gain"]) + float(e["count"]) / float(maxi(int(e.get("every", 1)), 1))
 		out["power"] = maxf(float(out["power"]), float(e.get("power", 1.0)))
 		out["size"] = maxf(float(out["size"]), float(e["size"]))
 		out["dodge"] = out["dodge"] or "dodge" in e.get("also", [])
+		out["split"] = out["split"] or e.get("split", false)
 		out["effects"].append(i)
 	return out
 
@@ -2098,6 +2151,11 @@ func _add_stagger(e, points: float) -> void:
 				continue
 			if o.global_position.distance_to(at) <= SwingBuild.STAGGER_REACH * size + float(o.radius):
 				o.stagger_break(time)
+	if stagger_rune.get("split", false):
+		# Split (version 110): the stun spreads to the three enemies nearest, each a shorter one.
+		for o in _nearest_enemies(at, SwingBuild.SPLIT_WAYS, SwingBuild.SPLIT_STAGGER_REACH, [e]):
+			o.stagger_break(time * SwingBuild.SPLIT_STUN)
+			_strip("stagger_break", o.global_position + Vector2(0, -float(o.radius) * 0.3), 0.0, 0.7)
 	shake = maxf(shake, 8.0)
 	Sfx.play(self, "finisher", -5.0, 1.6)
 	if game_time - stagger_said > 0.3:
@@ -2337,7 +2395,7 @@ func _hook_chain(tip: Vector2, e, to: Vector2, col: Color) -> void:
 ## whoever hit it). It takes so many hits, one for each second it was put up
 ## for, and the last one breaks it: then it bursts, and the enemies around you
 ## are stunned for `stun` seconds. If it just runs out, nothing bursts.
-func _bulwark(time: float, stun: float, col: Color) -> void:
+func _bulwark(time: float, stun: float, col: Color, split := false) -> void:
 	if is_down:
 		return
 	if is_instance_valid(bulwark_fx):
@@ -2346,6 +2404,33 @@ func _bulwark(time: float, stun: float, col: Color) -> void:
 		bulwark_back.queue_free()
 	bulwark_back = null
 	var was_up := bulwark_left > 0.0
+	if split:
+		# Split (version 110): three small shields go round you, each blocking hits from its own side and taking as
+		# many as a whole shield would. (Drawn by Claude for now: see _draw_split_shields.)
+		var each := SwingBuild.bulwark_hits(time)
+		if not (was_up and bulwark_split):
+			bulwark_shields = [0, 0, 0]
+			bulwark_born = game_time
+		for k in SwingBuild.SPLIT_WAYS:
+			bulwark_shields[k] = maxi(int(bulwark_shields[k]), each)
+		bulwark_split = true
+		bulwark_hits = 0
+		for h in bulwark_shields:
+			bulwark_hits += int(h)
+		bulwark_left = maxf(bulwark_left, time)
+		bulwark_total = bulwark_left
+		bulwark_stun = maxf(stun, bulwark_stun if was_up else 0.0)
+		var n := Node2D.new()
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_fx_root().add_child(n)
+		n.z_index = 21
+		n.global_position = global_position
+		n.draw.connect(_draw_split_shields)
+		bulwark_fx = n
+		_strip_round("bulwark_rise", 0.6, SwingBuild.BULWARK_LOOK)
+		Sfx.play(self, "ghost", -6.0, 1.8)
+		return
+	bulwark_split = false
 	bulwark_hits = maxi(SwingBuild.bulwark_hits(time), bulwark_hits if was_up else 0)
 	bulwark_left = maxf(bulwark_left, time)
 	bulwark_total = bulwark_left
@@ -2383,6 +2468,9 @@ func _bulwark(time: float, stun: float, col: Color) -> void:
 func _update_bulwark(delta: float) -> void:
 	if bulwark_left <= 0.0:
 		return
+	if bulwark_split and is_instance_valid(bulwark_fx):
+		bulwark_fx.global_position = global_position
+		bulwark_fx.queue_redraw()
 	bulwark_left -= delta
 	if bulwark_left <= 0.0:
 		_end_bulwark()
@@ -2393,6 +2481,8 @@ func _end_bulwark(quiet := false) -> void:
 	var was := bulwark_left > 0.0 or is_instance_valid(bulwark_fx)
 	bulwark_left = 0.0
 	bulwark_hits = 0
+	bulwark_split = false
+	bulwark_shields = []
 	if is_instance_valid(bulwark_fx):
 		bulwark_fx.queue_free()
 	bulwark_fx = null
@@ -2408,11 +2498,18 @@ func _end_bulwark(quiet := false) -> void:
 ## whoever dealt it. Each hit it stops is one it can take no more: the last
 ## breaks it. (An enemy leaning on it is stopped all the time, and counted once
 ## every BULWARK_BLOCK_GAP.)
-func _bulwark_block(from: Vector2) -> void:
+func _bulwark_block(from: Vector2, shield := -1) -> void:
 	if game_time - bulwark_blocked < BULWARK_BLOCK_GAP:
 		return
 	bulwark_blocked = game_time
-	bulwark_hits -= 1
+	if shield >= 0 and shield < bulwark_shields.size():
+		# (Split: the small shield on that side takes it. The last hit on the last of them breaks them all.)
+		bulwark_shields[shield] = int(bulwark_shields[shield]) - 1
+		bulwark_hits = 0
+		for h in bulwark_shields:
+			bulwark_hits += maxi(int(h), 0)
+	else:
+		bulwark_hits -= 1
 	var col: Color = SwingBuild.FITTINGS["bulwark"]["color"]
 	var away := (from - global_position).normalized() if from.distance_to(global_position) > 0.5 else Vector2.RIGHT
 	var met := _strip("bulwark_block", global_position + away * 20.0 + Vector2(0, -8), away.angle())
@@ -2428,6 +2525,49 @@ func _bulwark_block(from: Vector2) -> void:
 
 ## Enemies broke the shield: it bursts. Everything near you is stunned and
 ## shoved back a step; nothing is hurt.
+## Split on Bulwark: where small shield k is, as an angle round you (they turn together, a third of a turn apart).
+func split_shield_angle(k: int) -> float:
+	return TAU * (game_time - bulwark_born) / maxf(SwingBuild.SPLIT_SHIELD_TURN, 0.1) + TAU * float(k) / float(SwingBuild.SPLIT_WAYS) - PI * 0.5
+
+
+## The small shield (still standing) on the side a hit from `from` comes from, or -1 if none is there.
+func split_shield_for(from: Vector2) -> int:
+	if from.distance_to(global_position) < 0.5:
+		return -1
+	var ang := (from - global_position).angle()
+	var best := -1
+	var best_off := deg_to_rad(SwingBuild.SPLIT_SHIELD_ARC) * 0.5
+	for k in bulwark_shields.size():
+		if int(bulwark_shields[k]) <= 0:
+			continue
+		var off := absf(angle_difference(split_shield_angle(k), ang))
+		if off <= best_off:
+			best_off = off
+			best = k
+	return best
+
+
+## The three small shields: Claude's stand-in drawing (little kite shields in the rune's colour) until they are drawn.
+func _draw_split_shields() -> void:
+	if not is_instance_valid(bulwark_fx):
+		return
+	var col: Color = SwingBuild.FITTINGS["bulwark"]["color"]
+	var kite := [Vector2(-5, -6), Vector2(5, -6), Vector2(5, 1), Vector2(0, 7), Vector2(-5, 1)]
+	for k in bulwark_shields.size():
+		if int(bulwark_shields[k]) <= 0:
+			continue
+		var a := split_shield_angle(k)
+		var at := Vector2(cos(a) * 26.0, sin(a) * 26.0 * 0.7) + Vector2(0, -10)
+		var c := col
+		c.a = (0.45 if sin(a) < 0.0 else 0.8) * SwingBuild.BULWARK_LOOK
+		var pts := PackedVector2Array()
+		for v: Vector2 in kite:
+			pts.append(at + v)
+		bulwark_fx.draw_colored_polygon(pts, c)
+		pts.append(pts[0])
+		bulwark_fx.draw_polyline(pts, Color(1.0, 1.0, 1.0, c.a), 1.0)
+
+
 func _bulwark_burst(col: Color) -> void:
 	var stun := bulwark_stun
 	_end_bulwark(true)
@@ -2475,6 +2615,8 @@ var lance_wall := false       # it ends on a wall
 var lance_stage := 1          # its strength: 1 to 3
 var lance_size := 1.0         # Wider: a thicker beam
 var lance_fx: Node2D = null   # the beam's picture
+var lance_split := false      # Split (version 110): two more, thinner beams either side of it ...
+var lance_sides: Array = []   # ... where they end this tick: [{end, enemy, wall}]
 var spectre_left := 0.0       # seconds a Spectre has left with you (0: none)
 var spectre_total := 1.0      # how long this one was called for (the HUD's bar)
 var spectre_power := 0.5      # what its copies do, as a share of the attack they copy
@@ -2491,6 +2633,8 @@ var spectre_group: CanvasGroup   # the ghost's picture: your body and weapon aga
 var spectre_layer: Node2D
 var spectre_offset := Vector2(-20, -8)   # where the ghost stands, from you (what is on screen)
 var spectre_offset2 := Vector2(20, -8)   # and a second one, at your other shoulder
+var spectre_offset3 := Vector2(0, -16)   # and Split's third, behind you (version 110)
+var spectre_split := false    # Split: three ghosts that spread out, each copying a little to its own side
 var staff_back: Node2D        # the orbs when they pass behind you...
 var staff_front: Node2D       # ...and in front
 const ORBIT_CENTRE := Vector2(0, -4)
@@ -2514,7 +2658,7 @@ func _overflow_rune() -> Dictionary:
 		if e["id"] != "overflow":
 			continue
 		if out.is_empty():
-			out = {"bonus": 0.0, "wide": 0.0, "casts": 1, "refund": 0.0, "blast": false, "dodge_mana": 0.0, "effects": []}
+			out = {"bonus": 0.0, "wide": 0.0, "casts": 1, "refund": 0.0, "blast": false, "dodge_mana": 0.0, "split": false, "effects": []}
 		if int(e.get("every", 1)) > 1:
 			out["blast"] = true
 		else:
@@ -2526,6 +2670,7 @@ func _overflow_rune() -> Dictionary:
 		if "dodge" in e.get("also", []):
 			out["dodge_mana"] = float(out["dodge_mana"]) + SwingBuild.OVERFLOW_DODGE_MANA
 		out["casts"] = maxi(int(out["casts"]), int(e["count"]))
+		out["split"] = out["split"] or e.get("split", false)
 		out["effects"].append(i)
 	return out
 
@@ -2554,6 +2699,7 @@ func _overflow_cast(full: bool) -> Dictionary:
 	out["damage"] = (1.0 + bonus) * (SwingBuild.OVERFLOW_BLAST if blast else 1.0)
 	out["size"] = 1.0 + SwingBuild.OVERFLOW_SIZE + (SwingBuild.OVERFLOW_BLAST_SIZE if blast else 0.0)
 	out["glow"] = true
+	out["split"] = overflow_rune.get("split", false)
 	if blast:
 		out["splash"] = SwingBuild.OVERFLOW_BLAST_SPLASH * maxf(wide * SwingBuild.wider_size(1), 1.0)
 	elif wide > 0.0:
@@ -2642,13 +2788,13 @@ func _update_overflow_aura() -> void:
 
 ## Orbit: one more orb circles you. It waits for an enemy to come near (see
 ## _run_orbs). Only so many at once: a new one takes the oldest one's place.
-func _orbit(size: float, power: float, col: Color) -> void:
+func _orbit(size: float, power: float, col: Color, split := false) -> void:
 	if is_down:
 		return
 	while orbs.size() >= SwingBuild.ORBIT_MAX:
 		orbs.pop_front()
 	orbs.append({"until": game_time + SwingBuild.ORBIT_TIME, "dmg": float(weapon.get("damage", 8.0)) * SwingBuild.ORBIT_DAMAGE * power,
-		"reach": SwingBuild.ORBIT_REACH * size, "col": col})
+		"reach": SwingBuild.ORBIT_REACH * size, "col": col, "split": split})
 	Sfx.play(self, "click", -11.0, 1.8)
 
 
@@ -2698,6 +2844,8 @@ func _run_orbs() -> void:
 	var pop := _strip("orbit_hit", to + Arrow.HEIGHT * 0.5)
 	if pop != null:
 		pop.wait = 0.06
+	if o.get("split", false):
+		_split_orb(best, o)      # (Split, version 110)
 	shake = maxf(shake, 3.0)
 	Sfx.play(self, "hit", -9.0, 1.6)
 
@@ -2740,6 +2888,7 @@ func _chain_bolt(a, at: Vector2, hits: Array) -> void:
 	var jumps := 0
 	var power := 0.0
 	var reach := 0.0
+	var split := false
 	for i in effects.size():
 		var f: Dictionary = effects[i]
 		if f["id"] != "chain" or not (f["trigger"] == "hit" or (a.finisher and f["trigger"] == "finisher")):
@@ -2747,6 +2896,7 @@ func _chain_bolt(a, at: Vector2, hits: Array) -> void:
 		if not _counts(i):
 			continue
 		fired.append(i)
+		split = split or f.get("split", false)
 		jumps += SwingBuild.CHAIN_JUMPS * int(f["count"])
 		power = maxf(power, float(f.get("power", 1.0)))
 		reach = maxf(reach, SwingBuild.CHAIN_RANGE * float(f["size"]))
@@ -2765,7 +2915,8 @@ func _chain_bolt(a, at: Vector2, hits: Array) -> void:
 			break   # only the one it struck: the lightning may go on to the rest of the burst
 	ghost_fx = copied
 	var made := _chain_lightning(at, skip, mini(jumps, SwingBuild.CHAIN_JUMPS * SwingBuild.MAX_COUNT), reach,
-		float(weapon.get("damage", 8.0)) * SwingBuild.CHAIN_DAMAGE * power * (float(a.copy) if copied else 1.0), col)
+		float(weapon.get("damage", 8.0)) * SwingBuild.CHAIN_DAMAGE * power * (float(a.copy) if copied else 1.0) * (SwingBuild.SPLIT_POWER if split else 1.0), col,
+		SwingBuild.SPLIT_WAYS if split else 1)
 	ghost_fx = false
 	if made > 0 and not copied:
 		for i in fired:
@@ -2775,51 +2926,71 @@ func _chain_bolt(a, at: Vector2, hits: Array) -> void:
 
 ## Lightning from `from` to the nearest enemy that isn't in `struck`, then on to
 ## the next nearest from there, `jumps` times. Returns how many it reached.
-func _chain_lightning(from: Vector2, struck: Dictionary, jumps: int, reach: float, dmg: float, col: Color) -> int:
+func _chain_lightning(from: Vector2, struck: Dictionary, jumps: int, reach: float, dmg: float, col: Color, branches := 1) -> int:
 	var taken := struck.duplicate()
-	var at := from
 	var made := 0
-	for k in jumps:
-		var best = null
-		var best_d := reach
-		for e in get_tree().get_nodes_in_group("enemies"):
-			if not is_instance_valid(e) or e.dead or e.immune or taken.has(e.get_instance_id()):
-				continue
-			var d: float = e.global_position.distance_to(at) - float(e.radius)
-			if d < best_d:
-				best_d = d
-				best = e
-		if best == null:
-			break
-		taken[best.get_instance_id()] = true
-		var to: Vector2 = best.global_position
-		var gap := to - at
-		_dealt()
-		best.take_hit(dmg, gap.normalized() if gap.length() > 1.0 else Vector2.UP, 70.0, false, col, 0.15, 0.02)
-		# (All the jumps land on this tick. On screen each shows a moment after the last.)
-		var arc := _strip("chain_arc", at + Arrow.HEIGHT * 0.5)
-		if arc != null:
-			arc.rotation = gap.angle()
-			arc.scale = Vector2(maxf(gap.length(), 12.0) / (96.0 * Art.PIXEL), 1.0)
-			arc.wait = 0.04 * float(made)
-		else:
-			var line := Fx.new()
-			line.kind = "chain"
-			line.to = gap
-			line.color = col
-			line.life = 0.18
-			_fx_root().add_child(line)
-			line.global_position = at
-		var pop := _strip("chain_hit", to + Arrow.HEIGHT * 0.5)
-		if pop != null:
-			pop.wait = 0.04 * float(made)
-		at = to
-		made += 1
+	var heads: Array = [from]
+	if branches > 1 and jumps > 0:
+		# (Split, version 110: the first jump forks into three branches, and each goes on jumping.)
+		heads = []
+		for b in branches:
+			var to := _chain_jump(from, taken, reach, dmg, col, made)
+			if to == Vector2.INF:
+				break
+			heads.append(to)
+			made += 1
+		jumps -= 1
+	for h: Vector2 in heads:
+		var at := h
+		for k in jumps:
+			var to := _chain_jump(at, taken, reach, dmg, col, made)
+			if to == Vector2.INF:
+				break
+			at = to
+			made += 1
 	if made > 0:
 		chain_jumps += made
 		shake = maxf(shake, 4.0)
 		Sfx.play(self, "cast", -6.0, 1.8)
 	return made
+
+
+## One jump of the lightning from `at` to the nearest enemy not yet `taken`. Returns where it went (INF: nowhere).
+## made: the jumps before it (each is drawn a moment after the one before).
+func _chain_jump(at: Vector2, taken: Dictionary, reach: float, dmg: float, col: Color, made: int) -> Vector2:
+	var best = null
+	var best_d := reach
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e.dead or e.immune or taken.has(e.get_instance_id()):
+			continue
+		var d: float = e.global_position.distance_to(at) - float(e.radius)
+		if d < best_d:
+			best_d = d
+			best = e
+	if best == null:
+		return Vector2.INF
+	taken[best.get_instance_id()] = true
+	var to: Vector2 = best.global_position
+	var gap := to - at
+	_dealt()
+	best.take_hit(dmg, gap.normalized() if gap.length() > 1.0 else Vector2.UP, 70.0, false, col, 0.15, 0.02)
+	var arc := _strip("chain_arc", at + Arrow.HEIGHT * 0.5)
+	if arc != null:
+		arc.rotation = gap.angle()
+		arc.scale = Vector2(maxf(gap.length(), 12.0) / (96.0 * Art.PIXEL), 1.0)
+		arc.wait = 0.04 * float(made)
+	else:
+		var line := Fx.new()
+		line.kind = "chain"
+		line.to = gap
+		line.color = col
+		line.life = 0.18
+		_fx_root().add_child(line)
+		line.global_position = at
+	var pop := _strip("chain_hit", to + Arrow.HEIGHT * 0.5)
+	if pop != null:
+		pop.wait = 0.04 * float(made)
+	return to
 
 
 ## Nova: a ring bursts out from `at`. Everything inside it is hit and thrown
@@ -2889,13 +3060,27 @@ func _lance_scan(dir: Vector2, size: float) -> Dictionary:
 
 ## One pulse of the beam along your aim: whoever it is burning into is hurt.
 ## stage: its strength, 1 to 3. Returns whether it hit someone.
-func _lance_pulse(size: float, power: float, col: Color, stage: int) -> bool:
+func _lance_pulse(size: float, power: float, col: Color, stage: int, split := false) -> bool:
+	# (Split, version 110: three thinner beams in a fan, each weaker.)
+	lance_split = split
+	if split:
+		size *= SwingBuild.SPLIT_SIZE
+		power *= SwingBuild.SPLIT_POWER
 	var scan := _lance_scan(aim_dir, size)
 	lance_at = scan["end"]
 	lance_on = scan["enemy"]
 	lance_wall = scan["wall"]
 	lance_stage = stage
 	lance_size = size
+	lance_sides = []
+	if split:
+		for d: Vector2 in _split_dirs(aim_dir).slice(1):
+			var side := _lance_scan(d, size)
+			lance_sides.append(side)
+			var o = side["enemy"]
+			if o != null:
+				_dealt()
+				o.take_hit(float(weapon.get("damage", 8.0)) * SwingBuild.LANCE_DAMAGE * float(stage) * power, d, 30.0 * float(stage), false, col, 0.12, 0.0)
 	var e = scan["enemy"]
 	if e == null:
 		Sfx.play(self, "cast", -15.0, 0.7 + 0.15 * float(stage))
@@ -2917,6 +3102,10 @@ func _update_lance() -> void:
 	lance_at = scan["end"]
 	lance_on = scan["enemy"]
 	lance_wall = scan["wall"]
+	if lance_split:
+		lance_sides = []
+		for d: Vector2 in _split_dirs(aim_dir).slice(1):
+			lance_sides.append(_lance_scan(d, lance_size))
 	if not is_instance_valid(lance_fx):
 		lance_fx = _beam_node()
 		lance_fx.draw.connect(_draw_lance)
@@ -2947,6 +3136,9 @@ func _draw_lance() -> void:
 	if not is_instance_valid(lance_fx):
 		return
 	_draw_beam(lance_fx, _crystal_world(), lance_at + Arrow.HEIGHT * 0.6, lance_stage, lance_size, lance_on != null or lance_wall)
+	if lance_split:
+		for side: Dictionary in lance_sides:
+			_draw_beam(lance_fx, _crystal_world(), (side["end"] as Vector2) + Arrow.HEIGHT * 0.6, lance_stage, lance_size, side["enemy"] != null or side["wall"])
 
 
 ## A beam from `from` to `to`: the art's strip for its strength laid end to end,
@@ -2998,7 +3190,7 @@ func _draw_fx_frame(layer: Node2D, name: String, at: Vector2, size := 1.0) -> vo
 
 ## On Dodge on Lance: one flash of the beam at full strength, there and gone.
 func _lance_flash(size: float, power: float, col: Color) -> void:
-	var kept := [lance_at, lance_on, lance_wall, lance_stage, lance_size]
+	var kept := [lance_at, lance_on, lance_wall, lance_stage, lance_size, lance_split, lance_sides]
 	var struck := _lance_pulse(size, power * SwingBuild.LANCE_DODGE, col, SwingBuild.LANCE_STAGES)
 	var from := global_position + Arrow.HEIGHT
 	var to: Vector2 = lance_at + Arrow.HEIGHT * 0.6
@@ -3009,6 +3201,8 @@ func _lance_flash(size: float, power: float, col: Color) -> void:
 	lance_wall = kept[2]
 	lance_stage = kept[3]
 	lance_size = kept[4]
+	lance_split = kept[5]
+	lance_sides = kept[6]
 	var n := _beam_node()
 	n.draw.connect(func() -> void: _draw_beam(n, from, to, SwingBuild.LANCE_STAGES, size, capped))
 	var fade := n.create_tween()
@@ -3042,17 +3236,24 @@ func _summon_spectre(effects: Array) -> void:
 	var time := 0.0
 	var power := 0.0
 	var bursts := false
+	var split := false
 	for i in effects:
 		var e: Dictionary = weapon["effects"][i]
 		count += int(e["count"])
 		time = maxf(time, SwingBuild.spectre_time(float(e["size"])))
 		power = maxf(power, SwingBuild.spectre_power(float(e.get("power", 1.0))))
 		bursts = bursts or "dodge" in e.get("also", [])
+		split = split or e.get("split", false)
 		_flash_effect(i)
+	if split:
+		# (Split, version 110: three ghosts, each a third of the attack, spreading out. The Bible: "leave Split off for
+		# bosses"; Twice gives two at the usual strength.)
+		count = SwingBuild.SPLIT_WAYS
+		power *= SwingBuild.SPECTRE_SPLIT
 	# On Dodge: a burst worth a bolt of this staff from a half-strength ghost, two from a whole one.
 	var burst := float(weapon.get("damage", 8.0)) * SwingBuild.SPECTRE_BURST * power / SwingBuild.SPECTRE_POWER if bursts else 0.0
 	var who := _spectre_target()
-	who.take_spectre(self, time, power, clampi(count, 1, SwingBuild.MAX_COUNT), burst)
+	who.take_spectre(self, time, power, SwingBuild.SPLIT_WAYS if split else clampi(count, 1, SwingBuild.MAX_COUNT), burst, split)
 	_label("SPECTRE!" if power < 1.0 else "SPECTRE x2!", GHOST_COLOR)
 
 
@@ -3060,7 +3261,7 @@ func _summon_spectre(effects: Array) -> void:
 ## for `time` seconds it copies your basic attacks at `power` of their strength.
 ## count: how many ghosts (Twice: two).  burst: On Dodge, what each one's burst
 ## does when you dodge (0: none).
-func take_spectre(by: Node2D, time: float, power: float, count: int, burst := 0.0) -> void:
+func take_spectre(by: Node2D, time: float, power: float, count: int, burst := 0.0, split := false) -> void:
 	if is_down:
 		return
 	var fresh := spectre_left <= 0.0
@@ -3069,6 +3270,7 @@ func take_spectre(by: Node2D, time: float, power: float, count: int, burst := 0.
 	spectre_power = power if fresh or time >= spectre_left else maxf(spectre_power, power)
 	spectre_count = count if fresh or time >= spectre_left else maxi(spectre_count, count)
 	spectre_burst = burst if fresh or time >= spectre_left else maxf(spectre_burst, burst)
+	spectre_split = split if fresh or time >= spectre_left else (spectre_split or split)
 	spectre_left = maxf(spectre_left, time)
 	spectre_total = spectre_left
 	spectre_by = by
@@ -3116,6 +3318,8 @@ func spectre_out() -> float:
 
 ## Where the ghosts stand, from you: one at your shoulder, a second at the other.
 func _spectre_places() -> Array:
+	if spectre_split and spectre_count >= 3:
+		return [spectre_offset, spectre_offset2, spectre_offset3]
 	return [spectre_offset, spectre_offset2] if spectre_count > 1 else [spectre_offset]
 
 
@@ -3192,7 +3396,9 @@ func _spectre_copies(a, fired: Array) -> void:
 			"pierce", "pierce_power", "half_width", "streak", "bolt", "splash", "quiet", "halo", "big"]:
 		props[k] = a.get(k)
 	for n in spectre_count:
-		spectre_shots.append({"at": game_time + SwingBuild.SPECTRE_DELAY + float(n) * SwingBuild.SPECTRE_GAP, "arrow": props,
+		var one := props.duplicate()
+		one["dir"] = _spectre_turn(props["dir"], n)
+		spectre_shots.append({"at": game_time + SwingBuild.SPECTRE_DELAY + float(n) * SwingBuild.SPECTRE_GAP, "arrow": one,
 			"fired": fired, "power": spectre_power, "stamp": weapon_stamp})
 
 
@@ -3253,6 +3459,8 @@ func _update_spectre(delta: float) -> void:
 	spectre_offset = spectre_offset.lerp(want, 1.0 - exp(-9.0 * delta))
 	var want2 := (-face_dir.orthogonal() * side - face_dir * 9.0) * Vector2(1.0, 0.75)
 	spectre_offset2 = spectre_offset2.lerp(want2, 1.0 - exp(-9.0 * delta))
+	var want3 := (-face_dir * 24.0) * Vector2(1.0, 0.75) + Vector2(0, -4)
+	spectre_offset3 = spectre_offset3.lerp(want3, 1.0 - exp(-9.0 * delta))
 	if not shown:
 		return
 	spectre_group.show_behind_parent = spectre_offset.y < 0.0
@@ -3554,6 +3762,200 @@ func _fire_rune(q: Dictionary) -> void:
 	ghost_fx = false
 
 
+# --- Split (version 110) -----------------------------------------------------------------------------------------
+# The thread found in the Old Quarry. It splits a rune's effect, never the swing, into three weaker copies that fan out;
+# each rune does it its own way (the Bible's lines of 19 November, Quake's of 1 December), so each rune's own code
+# asks _split(effect). The numbers are SwingBuild's SPLIT_* (the lab's Threads page).
+
+const SPLIT_SHARDS := 60.0       # Shards: the three bursts spray this many degrees apart
+var split_later: Array = []      # Split's pieces still to come: Snipe's later shots, a Whirlwind's small ones [{at, kind, ...}]
+
+
+## Is the rune at `effect` split?
+func _split(effect: int) -> bool:
+	var effects: Array = weapon.get("effects", [])
+	return effect >= 0 and effect < effects.size() and effects[effect].get("split", false)
+
+
+## The three ways a split effect fans out along `dir`, the middle one first, `step` apart (SPLIT_SPREAD's degrees).
+func _split_dirs(dir: Vector2, step := -1.0) -> Array:
+	var turn := deg_to_rad(SwingBuild.SPLIT_SPREAD) if step < 0.0 else step
+	return [dir, dir.rotated(-turn), dir.rotated(turn)]
+
+
+## Three spots round `at`, a third of a turn apart, `reach` (across, down) from it, the first the way you aim.
+func _split_spots(at: Vector2, reach: Vector2) -> Array:
+	var out: Array = []
+	for k in SwingBuild.SPLIT_WAYS:
+		var d := aim_dir.rotated(TAU * float(k) / float(SwingBuild.SPLIT_WAYS))
+		out.append(at + Vector2(d.x * reach.x, d.y * reach.y))
+	return out
+
+
+## The `n` enemies nearest `at` whose edge is within `reach` of it, nearest first, leaving out those in `skip`.
+func _nearest_enemies(at: Vector2, n: int, reach: float, skip: Array = []) -> Array:
+	var found: Array = []
+	if n <= 0:
+		return found
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e.dead or e.immune or e in skip:
+			continue
+		var d: float = e.global_position.distance_to(at) - float(e.radius)
+		if d <= reach:
+			found.append([d, e])
+	found.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var out: Array = []
+	for f in found.slice(0, n):
+		out.append(f[1])
+	return out
+
+
+## Another arrow or bolt like `a`, going `dir` from where `a` is now (it has hit what `a` has hit).
+const ARROW_KEYS := ["speed", "left", "damage", "knock", "stun", "freeze", "heavy", "finisher", "kind", "crit", "crit_damage", "pierce",
+	"pierce_power", "half_width", "streak", "bolt", "splash", "small", "quiet", "halo", "big", "rune", "color", "slow", "slow_time", "through",
+	"flown", "hit_flown", "copy"]
+
+func _copy_arrow(a, dir: Vector2) -> Node2D:
+	var c := Arrow.new()
+	c.shooter = self
+	c.stamp = a.stamp
+	for k in ARROW_KEYS:
+		c.set(k, a.get(k))
+	c.dir = dir
+	c.struck = (a.struck as Dictionary).duplicate()
+	get_parent().add_child(c)
+	c.global_position = a.global_position
+	c.reset_physics_interpolation()
+	return c
+
+
+## Split's pieces that come a moment later.
+func _run_split_later() -> void:
+	var due: Array = []
+	for x in split_later:
+		if float(x["at"]) <= game_time:
+			due.append(x)
+	for x in due:
+		split_later.erase(x)
+		if int(x["stamp"]) != weapon_stamp or is_down:
+			continue
+		match str(x["kind"]):
+			"snipe":
+				_snipe_shot(float(x["power"]), x["col"], x["dir"], SwingBuild.SPLIT_SPEED)
+			"shed":
+				_shed_whirlwinds(float(x["size"]), float(x["power"]), x["col"], x.get("ghost", false))
+
+
+## Split on Whirlwind: as the spin ends, three small whirlwinds drift out from you, each weaker.
+func _shed_whirlwinds(size: float, power: float, col: Color, ghost := false) -> void:
+	for d: Vector2 in _split_dirs(aim_dir, TAU / 3.0):
+		var w := RuneFx.new()
+		w.kind = "spin"
+		w.dir = d
+		w.spin_side = 1.0 if swing_side <= 0.0 else -1.0
+		w.size = 78.0 * float(weapon.get("reach", 1.0)) * size * SwingBuild.SPLIT_SIZE * 0.5
+		w.life = SwingBuild.SPLIT_DRIFT_TIME
+		w.drift = d * SwingBuild.SPLIT_DRIFT
+		w.color = col
+		w.damage = float(weapon.get("damage", 8.0)) * WHIRLWIND_DAMAGE * power * SwingBuild.SPLIT_POWER
+		w.knock = 160.0 * size
+		_fx_root().add_child(w)
+		if ghost:
+			w.material = _ghost_glow()
+		w.global_position = global_position
+	Sfx.play(self, "cleave", -11.0 if ghost else -7.0, 1.35)
+
+
+## Snipe's shot, or with Split three faster, weaker ones in quick succession along the same line.
+func _snipe_shots(power: float, col: Color, split: bool) -> void:
+	if not split:
+		_snipe_shot(power, col)
+		return
+	_snipe_shot(power * SwingBuild.SPLIT_POWER, col, aim_dir, SwingBuild.SPLIT_SPEED)
+	for k in range(1, SwingBuild.SPLIT_WAYS):
+		split_later.append({"at": game_time + SwingBuild.SPLIT_GAP * float(k), "kind": "snipe", "power": power * SwingBuild.SPLIT_POWER,
+			"col": col, "dir": aim_dir, "stamp": weapon_stamp})
+
+
+## Split on Pierce: at the first enemy the arrow splits into three that fan out, each weaker.
+func _split_pierce(a) -> void:
+	a.split = ""
+	a.pierce_power = float(a.pierce_power) * SwingBuild.SPLIT_POWER
+	for d: Vector2 in _split_dirs(a.dir).slice(1):
+		var c := _copy_arrow(a, d)
+		c.quiet = true
+		c.finisher = false
+		c.through = 1               # (what it hits is behind the first, so it does what Pierce gives those)
+		c.pierce = int(a.pierce) - 1
+		c.flown = maxf(float(a.flown), Arrow.HIDE_FIRST)
+
+
+## Split on Volley: an arrow that hits splits into three weaker ones that fan out past the enemy.
+func _split_volley(a, e) -> void:
+	for d: Vector2 in _split_dirs(a.dir):
+		var b := _rune_arrow("volley_split", d, float(a.damage) * SwingBuild.SPLIT_POWER, a.color)
+		b.global_position = e.global_position
+		b.reset_physics_interpolation()
+		b.kind = a.kind
+		b.left = SwingBuild.SPLIT_REACH
+		b.knock = 120.0
+		b.stun = 0.08
+		b.struck = {e.get_instance_id(): true}
+		b.flown = Arrow.HIDE_FIRST   # it is drawn from where it splits
+
+
+## Split on Momentum: at its most, a swing that lands also hits the two enemies nearest what it hit, for a third.
+func _momentum_split(hit_list: Array, dmg: float, dir: Vector2) -> void:
+	if hit_list.is_empty() or not momentum_rune.get("split", false) or momentum < SwingBuild.MOMENTUM_STEPS:
+		return
+	var first = hit_list[0]
+	if not is_instance_valid(first):
+		return
+	var col: Color = SwingBuild.FITTINGS["momentum"]["color"]
+	for e in _nearest_enemies(first.global_position, SwingBuild.SPLIT_WAYS - 1, SwingBuild.SPLIT_NEARBY, hit_list):
+		var gap: Vector2 = e.global_position - first.global_position
+		_dealt()
+		e.take_hit(dmg * SwingBuild.SPLIT_MOMENTUM, gap.normalized() if gap.length() > 1.0 else dir, 90.0, false, col, 0.08, 0.02)
+		var line := Fx.new()
+		line.kind = "chain"
+		line.to = gap
+		line.color = col
+		line.life = 0.16
+		_fx_root().add_child(line)
+		line.global_position = first.global_position
+		Art.play_piece(self, "hit_spark", e.global_position, gap.angle())
+
+
+## Split on Orbit: an orb that strikes splits into three small ones that fly on to the enemies nearest it, each weaker.
+func _split_orb(struck, o: Dictionary) -> void:
+	var at: Vector2 = struck.global_position
+	var near := _nearest_enemies(at, SwingBuild.SPLIT_WAYS, SwingBuild.SPLIT_REACH, [struck])
+	var away := at - global_position
+	var dirs := _split_dirs(away.normalized() if away.length() > 1.0 else aim_dir, TAU / 3.0)
+	for k in SwingBuild.SPLIT_WAYS:
+		var to: Vector2 = near[k].global_position if k < near.size() else at + (dirs[k] as Vector2) * SwingBuild.SPLIT_REACH * 0.5
+		var zip := _strip("orbit_orb", at + Arrow.HEIGHT * 0.5, 0.0, SwingBuild.SPLIT_SIZE)
+		if zip != null:
+			zip.life = 0.1
+			zip.velocity = (to - at) / 0.1
+		if k >= near.size():
+			continue
+		var e = near[k]
+		_dealt()
+		e.take_hit(float(o["dmg"]) * SwingBuild.SPLIT_POWER, (to - at).normalized() if to.distance_to(at) > 1.0 else aim_dir, SwingBuild.ORBIT_KNOCK * 0.5,
+			false, o["col"], SwingBuild.ORBIT_STUN, 0.03)
+		var pop := _strip("orbit_hit", to + Arrow.HEIGHT * 0.5, 0.0, SwingBuild.SPLIT_SIZE)
+		if pop != null:
+			pop.wait = 0.08
+
+
+## Split on Spectre: three ghosts spread out, each copying a little to its own side.
+func _spectre_turn(dir: Vector2, n: int) -> Vector2:
+	if not spectre_split:
+		return dir
+	return dir.rotated([0.0, -1.0, 1.0][n % 3] * deg_to_rad(SwingBuild.SPLIT_SPREAD))
+
+
 func _fire_rune_now(q: Dictionary) -> void:
 	var effect: int = q["effect"]
 	var ghost: bool = q.get("ghost", false)
@@ -3568,18 +3970,21 @@ func _fire_rune_now(q: Dictionary) -> void:
 	var dmg := float(weapon.get("damage", 8.0))
 	match id:
 		"shockwave":
-			var w := RuneFx.new()
-			w.kind = "wave"
-			w.dir = aim_dir
-			w.size = size
-			w.color = col
-			w.damage = dmg * SHOCKWAVE_DAMAGE * power
-			w.knock = 380.0 * size
-			_fx_root().add_child(w)
-			if ghost:
-				w.material = _ghost_glow()
-			w.global_position = global_position + aim_dir * 30.0
-			_strip("shockwave_burst", global_position + aim_dir * 40.0, 0.0, size)
+			# (Split, version 110: three smaller waves in a spread, each weaker.)
+			var split := _split(effect)
+			for d: Vector2 in (_split_dirs(aim_dir) if split else [aim_dir]):
+				var w := RuneFx.new()
+				w.kind = "wave"
+				w.dir = d
+				w.size = size * (SwingBuild.SPLIT_SIZE if split else 1.0)
+				w.color = col
+				w.damage = dmg * SHOCKWAVE_DAMAGE * power * (SwingBuild.SPLIT_POWER if split else 1.0)
+				w.knock = 380.0 * w.size
+				_fx_root().add_child(w)
+				if ghost:
+					w.material = _ghost_glow()
+				w.global_position = global_position + d * 30.0
+				_strip("shockwave_burst", global_position + d * 40.0, 0.0, w.size)
 			shake = maxf(shake, (4.0 if ghost else 9.0) * size)
 			Sfx.play(self, "shockwave", -10.0 if ghost else -2.0, (1.4 if ghost else 1.0) / sqrt(size))
 		"hook":
@@ -3589,7 +3994,14 @@ func _fire_rune_now(q: Dictionary) -> void:
 			var dodged: bool = q.get("why", "") == "dodge"
 			var saved := int(weapon["effects"][effect].get("every", 1)) > 1
 			var share := (power / SwingBuild.SAVED_UP_POWER if saved else power) * (SwingBuild.DODGE_SHARE if dodged else 1.0)
-			if not _hook(size, dmg * HOOK_DAMAGE * share, saved, col, dodged, int(q.get("nth", 0)) > 0):
+			# (Split, version 110: three chains at three enemies, each bite weaker.)
+			var split := _split(effect)
+			var bite := dmg * HOOK_DAMAGE * share * (SwingBuild.SPLIT_POWER if split else 1.0)
+			var went := _hook(size, bite, saved, col, dodged, int(q.get("nth", 0)) > 0)
+			if split:
+				for k in SwingBuild.SPLIT_WAYS - 1:
+					_hook(size, bite, saved, col, dodged, true)
+			if not went:
 				return
 		"shards":
 			# Out of the back of each enemy hit (or from you the way you aim, on a
@@ -3601,15 +4013,18 @@ func _fire_rune_now(q: Dictionary) -> void:
 			if starts.is_empty():
 				starts.append(self)
 			var splinter: bool = weapon["effects"][effect].get("splinter", false)
+			# (Split, version 110: they spray three ways, each burst weaker.)
+			var split := _split(effect)
 			for s in starts:
-				_shards(s, size, power, dmg, col, splinter)
+				for turn: float in ([0.0, -SPLIT_SHARDS, SPLIT_SHARDS] if split else [0.0]):
+					_shards(s, size, power * (SwingBuild.SPLIT_POWER if split else 1.0), dmg, col, splinter, turn)
 			Sfx.play(self, "cleave", -13.0 if ghost else -6.0, 1.5 if ghost else 1.2)
 		"leap":
-			if not _leap(size, power, col):
+			if not _leap(size, power, col, _split(effect)):
 				return
 		"weak_point":
 			var count: int = int(weapon["effects"][effect]["count"]) + (q["merged"] as Array).size()
-			if not _weak_point(q["hits"], count, size, power, col, ghost):
+			if not _weak_point(q["hits"], count, size, power, col, ghost, _split(effect)):
 				return
 		"ghostwield":
 			# (Its button calls the ghost straight away, so this is On Dodge.)
@@ -3619,17 +4034,19 @@ func _fire_rune_now(q: Dictionary) -> void:
 			# (An arrow's hit sends its own on, see _ricochet. This is On Dodge: one
 			# leaps from you to the nearest enemy.)
 			var f: Dictionary = weapon["effects"][effect]
-			if _bounce(global_position, {}, dmg * SwingBuild.RICOCHET_DAMAGE * power, mini(int(f["count"]) + (q["merged"] as Array).size(), SwingBuild.MAX_COUNT),
-					SwingBuild.RICOCHET_RANGE * size, f.get("splinter", false), col, str(weapon.get("arrows", "wooden_arrows"))) == 0:
+			var split := _split(effect)
+			if _bounce(global_position, {}, dmg * SwingBuild.RICOCHET_DAMAGE * power * (SwingBuild.SPLIT_POWER if split else 1.0), mini(int(f["count"]) + (q["merged"] as Array).size(), SwingBuild.MAX_COUNT),
+					SwingBuild.RICOCHET_RANGE * size, f.get("splinter", false), col, str(weapon.get("arrows", "wooden_arrows")), SwingBuild.SPLIT_WAYS if split else 0) == 0:
 				return
 		"volley":
-			_volley(size, power * (SwingBuild.DODGE_SHARE if q.get("why", "") == "dodge" else 1.0), col)
+			_volley(size, power * (SwingBuild.DODGE_SHARE if q.get("why", "") == "dodge" else 1.0), col, _split(effect))
 		"snipe":
 			# On a dodge it is a quick one: not drawn at all, and half of that.
+			# (Split, version 110: three faster, weaker shots in quick succession, along the same line.)
 			if q.get("why", "") == "dodge":
-				_snipe_shot(power * SwingBuild.SNIPE_EARLY * SwingBuild.DODGE_SHARE, col)
+				_snipe_shots(power * SwingBuild.SNIPE_EARLY * SwingBuild.DODGE_SHARE, col, _split(effect))
 			else:
-				_snipe_shot(power, col)
+				_snipe_shots(power, col, _split(effect))
 				if snipe_perfect:
 					_label("PERFECT SNIPE!", col)
 					return
@@ -3641,7 +4058,13 @@ func _fire_rune_now(q: Dictionary) -> void:
 			var patch := size * (SwingBuild.AFTERSHOCK_HUGE if power >= SwingBuild.SAVED_UP_POWER else 1.0)
 			if f["trigger"] == "hit" and not dodged:
 				patch *= SwingBuild.AFTERSHOCK_SMALL
-			_rumble(dodge_from + FEET if dodged else q.get("where", last_impact), patch, dmg * SwingBuild.AFTERSHOCK_DAMAGE * power, col)
+			var where: Vector2 = dodge_from + FEET if dodged else q.get("where", last_impact)
+			if _split(effect):
+				# (Split, version 110: three smaller rumbles round the hit, each weaker.)
+				for spot: Vector2 in _split_spots(where, Vector2.ONE * SwingBuild.AFTERSHOCK_RADIUS * patch * SwingBuild.SPLIT_SPOT):
+					_rumble(spot, patch * SwingBuild.SPLIT_SIZE, dmg * SwingBuild.AFTERSHOCK_DAMAGE * power * SwingBuild.SPLIT_POWER, col)
+			else:
+				_rumble(where, patch, dmg * SwingBuild.AFTERSHOCK_DAMAGE * power, col)
 		"quake":
 			# To the 1 December lines (version 107): Twice's echo runs from where the
 			# first crack began and along the same line, even if you have moved since;
@@ -3655,26 +4078,38 @@ func _fire_rune_now(q: Dictionary) -> void:
 				quake_lines[key] = line
 			var huge := not dodged and int(weapon["effects"][effect].get("every", 1)) > 1
 			var grow := SwingBuild.QUAKE_HUGE if huge else (SwingBuild.QUAKE_DODGE_SIZE if dodged else 1.0)
-			_quake(minf(size * grow, SwingBuild.MAX_SIZE * SwingBuild.QUAKE_HUGE), power * (SwingBuild.DODGE_SHARE if dodged else 1.0), col, line["at"], line["dir"],
-				SwingBuild.QUAKE_STUN * (SwingBuild.QUAKE_HUGE_STUN if huge else 1.0))
+			# (Split, version 110, the 1 December line: the crack forks three ways, fanning out in front, each at about 60%.)
+			var split := _split(effect)
+			for d: Vector2 in (_split_dirs(line["dir"]) if split else [line["dir"]]):
+				_quake(minf(size * grow, SwingBuild.MAX_SIZE * SwingBuild.QUAKE_HUGE), power * (SwingBuild.DODGE_SHARE if dodged else 1.0) * (SwingBuild.SPLIT_POWER if split else 1.0),
+					col, line["at"], d, SwingBuild.QUAKE_STUN * (SwingBuild.QUAKE_HUGE_STUN if huge else 1.0))
 		"bulwark":
 			# (Twice: its burst stuns twice as long.)
 			var f: Dictionary = weapon["effects"][effect]
 			var times := mini(int(f["count"]) + (q["merged"] as Array).size(), SwingBuild.MAX_COUNT)
-			_bulwark(SwingBuild.bulwark_time(size, power, SwingBuild.BULWARK_DODGE if q.get("why", "") == "dodge" else -1.0), SwingBuild.BULWARK_STUN * times, col)
+			_bulwark(SwingBuild.bulwark_time(size, power, SwingBuild.BULWARK_DODGE if q.get("why", "") == "dodge" else -1.0), SwingBuild.BULWARK_STUN * times, col, _split(effect))
 		"orbit":
-			_orbit(size, power, col)
+			_orbit(size, power, col, _split(effect))
 		"chain":
 			# (A bolt that lands forks by itself, see _chain_bolt. This is On Dodge: the
 			# lightning goes out from you.)
 			var f: Dictionary = weapon["effects"][effect]
 			var jumps := SwingBuild.CHAIN_JUMPS * mini(int(f["count"]) + (q["merged"] as Array).size(), SwingBuild.MAX_COUNT)
-			if _chain_lightning(global_position, {}, jumps, SwingBuild.CHAIN_RANGE * size, dmg * SwingBuild.CHAIN_DAMAGE * power, col) == 0:
+			var split := _split(effect)
+			if _chain_lightning(global_position, {}, jumps, SwingBuild.CHAIN_RANGE * size, dmg * SwingBuild.CHAIN_DAMAGE * power * (SwingBuild.SPLIT_POWER if split else 1.0), col,
+					SwingBuild.SPLIT_WAYS if split else 1) == 0:
 				return
 		"nova":
 			# (On Dodge: a half one where the dodge began.)
 			var dodged: bool = q.get("why", "") == "dodge"
-			_nova(size, power * (SwingBuild.DODGE_SHARE if dodged else 1.0), col, dodge_from if dodged else global_position)
+			var at: Vector2 = dodge_from if dodged else global_position
+			if _split(effect):
+				# (Split, version 110: three smaller bursts round you instead of one ring, each weaker.)
+				var rad := Vector2(SwingBuild.NOVA_RADIUS, SwingBuild.NOVA_RADIUS * SwingBuild.NOVA_FLAT) * size * SwingBuild.SPLIT_SPOT
+				for spot: Vector2 in _split_spots(at, rad):
+					_nova(size * SwingBuild.SPLIT_SIZE, power * (SwingBuild.DODGE_SHARE if dodged else 1.0) * SwingBuild.SPLIT_POWER, col, spot)
+			else:
+				_nova(size, power * (SwingBuild.DODGE_SHARE if dodged else 1.0), col, at)
 		"lance":
 			if q.get("why", "") == "dodge":
 				_lance_flash(size, power, col)
@@ -3684,7 +4119,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 				var turns := int(_abilities()[hold_button]["turns"]) if _beaming() else int(SwingBuild.FITTINGS["lance"]["turns"])
 				var stage := SwingBuild.lance_stage(hold_turns, turns)
 				var grew := hold_turns > 1 and stage > lance_stage
-				_lance_pulse(size, power, col, stage)
+				_lance_pulse(size, power, col, stage, _split(effect))
 				if hold_turns > 1:
 					# (Only the first pulse of a hold is named, and each time it grows.)
 					if grew:
@@ -3698,10 +4133,17 @@ func _fire_rune_now(q: Dictionary) -> void:
 		"arrow_rain":
 			var wide := SwingBuild.rain_scale(size)
 			# (Saved Up: much heavier arrows, and they pin what they hit.)
-			if q.get("why", "") == "dodge":
-				_rain(dodge_from, SwingBuild.RAIN_DODGE_TIME, wide * SwingBuild.RAIN_DODGE_SIZE, dmg * SwingBuild.RAIN_DAMAGE * power, col, power >= 3.0)
+			var dodged: bool = q.get("why", "") == "dodge"
+			var spot: Vector2 = dodge_from if dodged else _aim_point(SwingBuild.RAIN_REACH)
+			var time := SwingBuild.RAIN_DODGE_TIME if dodged else float(SwingBuild.FITTINGS[id]["time"])
+			if dodged:
+				wide *= SwingBuild.RAIN_DODGE_SIZE
+			if _split(effect):
+				# (Split, version 110: three smaller showers round the marked spot, each weaker.)
+				for at: Vector2 in _split_spots(spot, SwingBuild.RAIN_RADIUS * wide * SwingBuild.SPLIT_SPOT):
+					_rain(at, time, wide * SwingBuild.SPLIT_SIZE, dmg * SwingBuild.RAIN_DAMAGE * power * SwingBuild.SPLIT_POWER, col, power >= 3.0)
 			else:
-				_rain(_aim_point(SwingBuild.RAIN_REACH), float(SwingBuild.FITTINGS[id]["time"]), wide, dmg * SwingBuild.RAIN_DAMAGE * power, col, power >= 3.0)
+				_rain(spot, time, wide, dmg * SwingBuild.RAIN_DAMAGE * power, col, power >= 3.0)
 		"whirlwind":
 			# One full turn. Held on its button, each turn starts where the spin began
 			# and turns the same way; fired by a band (Every Hit, On Dodge) it starts
@@ -3733,6 +4175,11 @@ func _fire_rune_now(q: Dictionary) -> void:
 			w.global_position = global_position
 			if held:
 				hold_fx = [w, spin]
+			elif _split(effect):
+				# (Split, version 110: as the spin ends, three small whirlwinds drift out from you. A held one sheds them
+				# when the hold ends: see _stop_hold.)
+				split_later.append({"at": game_time + w.life, "kind": "shed", "size": size, "power": power, "col": col, "ghost": ghost,
+					"stamp": weapon_stamp})
 			shake = maxf(shake, (3.5 if held and hold_turns > 1 else 7.0) * size)
 			Sfx.play(self, "cleave", -4.0 if not held or hold_turns <= 1 else -9.0, 0.8 if not held else 0.8 + 0.06 * minf(float(hold_turns), 6.0))
 			if held and hold_turns > 1:
@@ -3957,6 +4404,13 @@ func _stop_hold(cut: bool) -> void:
 	if hold_button < 0:
 		return
 	_end_lance()
+	# (Split on Whirlwind, version 110: a held spin sheds its three small whirlwinds as the hold ends.)
+	if hold_button < _abilities().size() and not is_down and not frozen:
+		for i in _abilities()[hold_button]["effects"]:
+			if int(i) < (weapon.get("effects", []) as Array).size():
+				var e: Dictionary = weapon["effects"][i]
+				if e["id"] == "whirlwind" and e.get("split", false):
+					_shed_whirlwinds(float(e["size"]), float(e.get("power", 1.0)), SwingBuild.FITTINGS["whirlwind"]["color"])
 	ability_wait[hold_button] = ABILITY_WAIT
 	if hold_button < _abilities().size() and _abilities()[hold_button].get("drain", false):
 		# Lance: once the beam stops it needs its whole recharge again.
@@ -4153,14 +4607,14 @@ const SHARD_WIDTH := 6.0          # a shard cuts an enemy whose edge it passes t
 var shard_queue: Array = []   # shards in the air that will cut someone: [{at, enemy, dir, dmg, size, col, ghost}]
 
 ## from: the enemy that was hit, or you (On Dodge: the burst leaves you the way you aim).
-func _shards(from: Node2D, size: float, power: float, dmg: float, col: Color, splinter := false) -> void:
-	var dir := aim_dir
-	var start := global_position + aim_dir * 14.0
+func _shards(from: Node2D, size: float, power: float, dmg: float, col: Color, splinter := false, turn := 0.0) -> void:
+	var dir := aim_dir.rotated(deg_to_rad(turn))       # (turn: Split's bursts spray three ways, version 110)
+	var start := global_position + dir * 14.0
 	var cut := {}
 	if from != self:
 		var back: Vector2 = from.global_position - global_position
 		if back.length() > 0.5:
-			dir = back.normalized()
+			dir = back.normalized().rotated(deg_to_rad(turn))
 		start = from.global_position + dir * float(from.radius)
 		cut[from.get_instance_id()] = true
 	var n := maxi(SHARD_COUNT, 1) * (2 if splinter else 1)
@@ -4245,7 +4699,7 @@ func _shard_fly(a: Vector2, b: Vector2, col: Color) -> void:
 ## you land. It picks the nearest enemy near your aim, or else the nearest one,
 ## and not one already leapt to in this burst if there is another (Twice). With nobody in range it
 ## jumps a short way where you aim. Returns false if it couldn't go at all.
-func _leap(size: float, power: float, col: Color) -> bool:
+func _leap(size: float, power: float, col: Color, split := false) -> bool:
 	if is_down or frozen:
 		return false
 	if game_time - leap_burst > 1.0:
@@ -4290,7 +4744,7 @@ func _leap(size: float, power: float, col: Color) -> bool:
 	aim_dir = dir
 	face_dir = dir
 	invuln = maxf(invuln, LEAP_TIME + 0.1)
-	leap_landing = {"at": game_time + (float(ticks) - 0.5) * tick, "dir": dir, "size": size, "power": power, "col": col, "hit": best != null}
+	leap_landing = {"at": game_time + (float(ticks) - 0.5) * tick, "dir": dir, "size": size, "power": power, "col": col, "hit": best != null, "split": split}
 	var trail := _strip("leap_trail", global_position, lunge_dir.angle(), size)
 	if trail != null:
 		trail.follow = self
@@ -4327,6 +4781,20 @@ func _run_leap() -> void:
 			e.apply_stun(LEAP_STUN)
 			Art.play_piece(self, "hit_spark", e.global_position - dir * float(e.radius) * 0.4, dir.angle())
 			struck += 1
+	if l.get("split", false):
+		# Split (version 110): the landing bursts out three ways, a third of a turn apart, each weaker. (Shockwave's
+		# wave for now: Leap's own burst is still to be drawn.)
+		for d: Vector2 in _split_dirs(dir, TAU / 3.0):
+			var w := RuneFx.new()
+			w.kind = "wave"
+			w.dir = d
+			w.size = size * SwingBuild.SPLIT_SIZE
+			w.color = col
+			w.damage = dmg * SwingBuild.SPLIT_POWER
+			w.knock = 300.0 * w.size
+			w.life = 0.3
+			_fx_root().add_child(w)
+			w.global_position = global_position + d * 20.0
 	# The cut shows as a swing: the sword snaps across in front of you.
 	if current_step < 0:
 		anim_dir = dir
@@ -4354,10 +4822,14 @@ func _hit_reach() -> float:
 ## again by it. Returns false if nothing was marked.
 ## ghost: Ghostwield's copy of the rune only marks when you have a mark to spare,
 ## so its weaker mark never takes the place of a real one.
-func _weak_point(hits: Array, count: int, size: float, power: float, col: Color, ghost := false) -> bool:
+func _weak_point(hits: Array, count: int, size: float, power: float, col: Color, ghost := false, split := false) -> bool:
+	# (Split, version 110: it marks three enemies, the ones nearest the first, each with a smaller crit.)
+	var most := clampi(count, 1, SwingBuild.MAX_COUNT) * (SwingBuild.SPLIT_WAYS if split else 1)
+	if split:
+		power *= SwingBuild.SPLIT_POWER
 	if ghost:
 		_prune_marks()
-		if weak_marks.size() >= clampi(count, 1, SwingBuild.MAX_COUNT):
+		if weak_marks.size() >= most:
 			return false
 	var targets: Array = []
 	for h in hits:
@@ -4369,8 +4841,12 @@ func _weak_point(hits: Array, count: int, size: float, power: float, col: Color,
 			targets.append(passed)
 	if targets.is_empty():
 		return false
+	if split:
+		for o in _nearest_enemies(targets[0].global_position, SwingBuild.SPLIT_WAYS - targets.size(), SwingBuild.SPLIT_NEARBY, targets):
+			if o.weak_popped > 0.05:
+				targets.append(o)
 	targets.sort_custom(func(a, b): return a.global_position.distance_squared_to(global_position) < b.global_position.distance_squared_to(global_position))
-	count = clampi(count, 1, SwingBuild.MAX_COUNT)
+	count = most
 	var placed := 0
 	var slot := 0
 	while placed < count and slot < count:
@@ -4625,9 +5101,12 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 		return
 	# Bulwark stops a hit that comes from somewhere. Enough of them break it.
 	# (Also with the arena's Invincible switch on, so the rune can be tried there.)
+	# (Split, version 110: only a hit from a side one of its three small shields is on.)
 	if bulwark_left > 0.0 and from != Vector2.INF:
-		_bulwark_block(from)
-		return
+		var shield := split_shield_for(from) if bulwark_split else -1
+		if not bulwark_split or shield >= 0:
+			_bulwark_block(from, shield)
+			return
 	if unhurt:
 		return
 	amount *= HURT_SHARE
