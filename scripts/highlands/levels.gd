@@ -439,7 +439,7 @@ func dodged(p, by) -> void:
 	by.open_for(CLOSE_CALL_OPEN)
 	if float(close_called[i]) != float(p.dodge_started):
 		close_called[i] = p.dodge_started
-		p._label("CLOSE CALL", GLINT)
+		p._word_up("CLOSE CALL", GLINT)
 		Sfx.play(game, "click", -8.0, 1.8)
 
 
@@ -498,7 +498,7 @@ func landed(p, e, crit: bool, boosted: Dictionary, was: float) -> void:
 	if crit and has(i, "expose") and not e.dead and (e.is_boss() or bool(e.elite)) and e.has_method("expose"):
 		e.expose(EXPOSE_TIME)
 	if bool(boosted.get("execution", false)):
-		p._label("EXECUTION", GLINT)
+		p._word_up("EXECUTION", GLINT)
 		if not e.dead and float(e.hp) < was and not e.is_boss() and not bool(e.elite) and float(e.hp) < float(e.max_hp) * EXECUTION_BELOW:
 			e._apply_damage(float(e.hp), true, GLINT)
 
@@ -520,7 +520,7 @@ func plate_soaks(p) -> bool:
 		return false
 	plate_wait[i] = float(PLATE_BACK)
 	plate_broke[i] = clock
-	p._label("PLATE", BRONZE)
+	p._word_up("PLATE", BRONZE)
 	Sfx.play(game, "anvil", -6.0, 1.3)
 	return true
 
@@ -589,7 +589,7 @@ func _payback(i: int, at: Vector2) -> void:
 		ring.life = 0.3
 		p._fx_root().add_child(ring)
 		ring.global_position = at
-	p._label("PAYBACK", EMBER)
+	p._word_up("PAYBACK", EMBER)
 	Sfx.play(game, "thud", -4.0, 0.8)
 
 
@@ -635,7 +635,7 @@ func unbroken(p) -> bool:
 		return false
 	unbroken_wait[who] = float(UNBROKEN_EVERY)
 	p.invuln = maxf(float(p.invuln), UNBROKEN_TIME)
-	p._label("UNBROKEN", BRONZE)
+	p._word_up("UNBROKEN", BRONZE)
 	Sfx.play(game, "anvil", -4.0, 0.8)
 	return true
 
@@ -672,7 +672,7 @@ func tick(delta: float) -> void:
 			Sfx.play(game, "click", -12.0, 2.2)
 		var full := share(i) >= 1.0
 		if full and not bool(was_full[i]):
-			p._label("ENOUGH FOR A LEVEL", AMBER)
+			p._word_up("ENOUGH FOR A LEVEL", AMBER)
 			Sfx.play(game, "pickup", -10.0, 0.8)
 		was_full[i] = full
 	# What fallen players left: whoever walks over it takes it.
@@ -701,7 +701,7 @@ func tick(delta: float) -> void:
 				continue
 			var heal: float = p.max_hp * clampf(SPARK_HEAL, 0.0, 1.0)
 			p.hp = minf(p.hp + heal, p.max_hp)
-			p._label("+%d" % roundi(heal), PALE)
+			p._word_up("+%d" % roundi(heal), PALE)
 			Sfx.play(game, "pickup", -9.0, 1.9)
 			spark_takes.append({"at": s["at"], "t": 0.0})
 			sparks.erase(s)

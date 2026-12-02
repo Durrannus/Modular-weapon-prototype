@@ -13,6 +13,7 @@ const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 signal died(enemy)
 
 const DamageNumber := preload("res://scripts/fx/damage_number.gd")
+const Words := preload("res://scripts/fx/words.gd")
 const Fx := preload("res://scripts/fx/fx.gd")
 const Art := preload("res://scripts/art.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -350,9 +351,11 @@ func is_open() -> bool:
 	return not dead and kind != "dummy" and (open_left > 0.0 or stun_time > 0.0 or staggered > 0.0)
 
 
-## A word over its head.
-## A word over its head (CHALLENGED). It keeps clear of the other words on the screen (scripts/fx/words.gd).
+## A word over its head (CHALLENGED). It keeps clear of the other words on the screen (scripts/fx/words.gd). Only with
+## the lab's switch on since version 114 (`Words.SHOWN`).
 func _word(word: String, col: Color) -> void:
+	if Words.SHOWN <= 0:
+		return
 	var n := DamageNumber.new()
 	n.text = word
 	n.color = col

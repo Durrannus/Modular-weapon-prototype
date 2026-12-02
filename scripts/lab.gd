@@ -22,6 +22,7 @@ const Version := preload("res://scripts/version.gd")
 const SCRIPTS := {
 	"build": "res://scripts/weapon/swing_build.gd",
 	"player": "res://scripts/player.gd",
+	"words": "res://scripts/fx/words.gd",
 	"enemy": "res://scripts/enemy.gd",
 	"crawler": "res://scripts/cave/crawler.gd",
 	"burrower": "res://scripts/cave/burrower.gd",
@@ -184,7 +185,7 @@ static func _build_rows() -> void:
 	g = "Found parts"
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
 	g = "Testing"
-	_add(p, g, "Name each rune over you as it fires (1 = on)", "player:RUNE_WORDS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
 
 	p = "Sword"
 	g = "Every sword"

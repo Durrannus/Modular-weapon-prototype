@@ -13,6 +13,10 @@ const GAP := 2.0           # at least this much room between two words
 const MOST := 2            # words stacked in one spot at a time; one more waits
 const WAIT_MOST := 0.8     # seconds a word may wait for room before it is dropped (a word is about 0.55 s rising clear)
 const OUTLINE := 4.0       # the dark outline round the letters (8 wide, half outside)
+## Version 113-114 (Darren, 2 December: of the rune words "I want them removed, it was just for testing", then of the
+## rest "No remove except potions text"): words over heads are off in play, but for what a potion shows. The lab's
+## switch (All weapons > Testing) turns them all back on. Damage numbers are not words and always show.
+static var SHOWN := 0      # 1: the runes', perks', enemies' and tools' words float up over heads
 
 static var live: Array = []
 

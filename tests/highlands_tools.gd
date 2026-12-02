@@ -17,6 +17,14 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
+
+
+## A word floating up over player p now that begins with `start`.
+func _word_over(p, start: String) -> bool:
+	for c in p._fx_root().get_children():
+		if c.get("kind") == "text" and str(c.get("text")).begins_with(start) and not c.is_queued_for_deletion():
+			return true
+	return false
 const SWING_TICKS := 29          # one swing of a tool that lands, in physics ticks (the swing, and the moment it holds where it struck)
 
 var fails := 0
@@ -515,6 +523,7 @@ func _hotbar() -> void:
 	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 2 and absf(p.hp - p.max_hp * (0.3 + Tools.POTION_HEAL)) < 0.01, "the attack button drinks one: %d%% of your health back (%.0f of %.0f)" % [roundi(Tools.POTION_HEAL * 100.0), p.hp, p.max_hp])
 	_check(p.current_step < 0, "(and the weapon does not swing: it is on the bar)")
+	_check(_word_over(p, "+"), "the potion's +health floats up over you (with every other word off in play: version 114)")
 	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 2, "another cannot be drunk straight after")
 	await _frames(roundi(Tools.POTION_WAIT * 60.0) + 2)
@@ -523,6 +532,7 @@ func _hotbar() -> void:
 	await _frames(roundi(Tools.POTION_WAIT * 60.0) + 2)
 	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 1, "at full health nothing is drunk")
+	_check(_word_over(p, "AT FULL HEALTH"), "and AT FULL HEALTH floats up, a potion's words too")
 	# Moved, taken off, put on again.
 	_check(tools.put_on(0, "potion", 6) == 6 and tools.slot_of(0, 4) == "" and tools.slot_of(0, 6) == "potion", "a potion moved to slot 7 leaves slot 5")
 	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "stone", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")

@@ -9,6 +9,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const Lab := preload("res://scripts/lab.gd")
+const Words := preload("res://scripts/fx/words.gd")
 const ArrowScript := preload("res://scripts/arrow.gd")
 const Art := preload("res://scripts/art.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
@@ -259,27 +260,39 @@ func _readable() -> void:
 		"Split's small whirlwinds have a dark edge, an art pixel either side of their pale arcs")
 
 
-## Version 113 (Darren: "I want them removed, it was just for testing"): no rune names float up in play; the lab's
-## switch (All weapons > Testing) brings them back.
+## Versions 113 and 114 (Darren: "I want them removed, it was just for testing", then "No remove except potions
+## text"): no rune names, perks' words, enemies' words or tools' notes float up in play; the lab's switch (All weapons
+## > Testing) brings them back. A potion's words go straight through `_label` and always show.
 func _no_words() -> void:
-	var PlayerScript: GDScript = load("res://scripts/player.gd")
-	var words := func() -> Array: return _fx("text").filter(func(c): return str(c.text).begins_with("SHOCKWAVE"))
-	_check(int(PlayerScript.get("RUNE_WORDS")) == 0, "the rune words are off in the game's own numbers")
+	var words := func(start: String) -> Array: return _fx("text").filter(func(c): return str(c.text).begins_with(start))
+	_check(Words.SHOWN == 0, "the words over heads are off in the game's own numbers")
 	await _sword("shockwave", true)
 	p._fire_rune_now(_q())
+	p._word_up("CLOSE CALL", Color.WHITE)
+	var e = _slime(Vector2(60, 0))
+	e._word("CHALLENGED", Color.WHITE)
+	p._label("+20", Color.WHITE)
 	await _frames(3)
-	_check(words.call().is_empty(), "a rune fired with the words off: no word over the player")
+	var over_enemy := func(who) -> int: return who.get_parent().get_children().filter(func(c): return str(c.get("text")) == "CHALLENGED").size()
+	_check(words.call("SHOCKWAVE").is_empty() and words.call("CLOSE CALL").is_empty() and over_enemy.call(e) == 0,
+		"with the words off: no rune's name, no perk's word, no word over an enemy")
+	_check(words.call("+20").size() == 1, "but what a potion shows (straight through _label) still floats up")
 	await _frames(60)
-	PlayerScript.set("RUNE_WORDS", 1)
+	Words.SHOWN = 1
 	await _sword("shockwave", true)
+	e = _slime(Vector2(60, 0))
 	p._fire_rune_now(_q())
+	p._word_up("CLOSE CALL", Color.WHITE)
+	e._word("CHALLENGED", Color.WHITE)
 	await _frames(3)
-	_check(words.call().size() == 1, "with the lab's switch on: SHOCKWAVE! floats up, as before (%d)" % words.call().size())
-	PlayerScript.set("RUNE_WORDS", 0)
+	_check(words.call("SHOCKWAVE").size() == 1 and words.call("CLOSE CALL").size() == 1 and over_enemy.call(e) == 1,
+		"with the lab's switch on: SHOCKWAVE!, CLOSE CALL and CHALLENGED all float up, as before")
+	Words.SHOWN = 0
 	await _frames(60)
 	Lab.setup()
-	var lab_row: Dictionary = Lab.by_id.get("player:RUNE_WORDS", {})
-	_check(not lab_row.is_empty() and str(lab_row.get("page", "")) == "All weapons", "the switch is in the lab: All weapons > Testing")
+	var lab_row: Dictionary = Lab.by_id.get("words:SHOWN", {})
+	_check(not lab_row.is_empty() and str(lab_row.get("page", "")) == "All weapons" and str(lab_row.get("group", "")) == "Testing",
+		"the switch is in the lab: All weapons > Testing")
 
 
 # --- The rules ----------------------------------------------------------------------------------------------------

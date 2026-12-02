@@ -1364,6 +1364,7 @@ func _warden_coop() -> void:
 ## The words over heads never sit on each other (the project's review of version 54): a Warden's finisher on a
 ## cluster of hounds with Payback full, a Weak Point mark and a hound's word all at once.
 func _words_apart() -> void:
+	Words.SHOWN = 1      # (words over heads are a lab switch since version 114)
 	var g = _game(424242)
 	await _frames(5)
 	var lv = g.levels
@@ -1418,6 +1419,7 @@ func _words_apart() -> void:
 	_check(Words.overlaps().is_empty(), "and still none overlap")
 	for e in foes:
 		e.queue_free()
+	Words.SHOWN = 0
 	await _leave(g)
 	await _frames(2)
 

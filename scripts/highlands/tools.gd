@@ -510,7 +510,7 @@ func use(i: int) -> bool:
 	if id == "" or h.slot < FIRST_ITEM:
 		return false
 	if h.bag.count(id) <= 0:
-		_tell(p, h, "None left")         # (the words over your head hold about 17 letters: version 100)
+		_tell(p, h, "None left", id == "potion")         # (the words over your head hold about 17 letters: version 100)
 		Sfx.play(game, "click", -10.0, 0.6)
 		return false
 	match id:
@@ -518,7 +518,7 @@ func use(i: int) -> bool:
 			if h.drink_wait > 0.0:
 				return false
 			if p.hp >= p.max_hp:
-				_tell(p, h, "At full health")
+				_tell(p, h, "At full health", true)
 				return false
 			h.bag.take(id, 1)
 			h.drink_wait = POTION_WAIT
@@ -898,12 +898,16 @@ func _middle(t: Dictionary) -> Vector2:
 	return Vector2(float(thing["x"]), float(thing["y"]) - 5.0) * UNIT
 
 
-## A few words over a player's head, not more than once in a while.
-func _tell(p, h: Hand, words: String) -> void:
+## A few words over a player's head, not more than once in a while. Since version 114 only a potion's (`potion`) show
+## in play (Darren: "No remove except potions text"); the rest wait for the lab's switch (`Words.SHOWN`).
+func _tell(p, h: Hand, words: String, potion := false) -> void:
 	if clock - h.told_at < 1.6:
 		return
 	h.told_at = clock
-	p._label(words.to_upper(), INK)
+	if potion:
+		p._label(words.to_upper(), INK)
+	else:
+		p._word_up(words.to_upper(), INK)
 
 
 # --- Looks only --------------------------------------------------------------------------

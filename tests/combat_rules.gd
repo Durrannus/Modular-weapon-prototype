@@ -11,6 +11,7 @@ extends SceneTree
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
+const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 
 ## One swing of the iron maul, read from the game (19.6 since Darren's lab in version 57;
@@ -405,10 +406,10 @@ func _hook() -> void:
 	var post = _enemy(Vector2(200, 0))
 	await _frames(2)
 	var from: Vector2 = p.global_position
-	Player.RUNE_WORDS = 1      # (the words are a lab switch since version 113)
+	Words.SHOWN = 1      # (the words are a lab switch since version 113)
 	await _press(0)
 	_check(_said("TOO HEAVY!"), "with the lab's rune words on, an enemy too heavy to drag says so")
-	Player.RUNE_WORDS = 0
+	Words.SHOWN = 0
 	await _frames(20)
 	var went: Vector2 = p.global_position - from
 	_check(_near(went.x, 60.0, 1.5) and absf(went.y) < 0.5 and _near(_far(post), 140.0, 1.5), "and the chain pulls you 60 towards it instead (%.1f)" % went.x)

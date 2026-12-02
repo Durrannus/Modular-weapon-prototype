@@ -594,9 +594,10 @@ func apply_slow(amount: float, duration: float) -> void:
 		super.apply_slow(amount, duration)
 
 
-## A word over its head (BLOCKED, WARDED), not more often than every so often.
+## A word over its head (BLOCKED, WARDED), not more often than every so often; only with the lab's switch on since
+## version 114 (`Words.SHOWN`).
 func _say(word: String, col: Color) -> void:
-	if _word_t > 0.0:
+	if _word_t > 0.0 or Words.SHOWN <= 0:
 		return
 	_word_t = WARD_WORD_EVERY
 	var n := DamageNumber.new()
