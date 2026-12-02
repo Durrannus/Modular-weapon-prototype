@@ -232,6 +232,7 @@ func _run() -> void:
 	await _frames(2)
 
 	_rules()
+	_readable()
 	await _sword_runes()
 	await _bow_runes()
 	await _hammer_runes()
@@ -242,6 +243,18 @@ func _run() -> void:
 	print("")
 	print("ALL PASSED" if fails == 0 else "%d FAILED" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+# --- Read on bright grass (version 112) ------------------------------------------------------------------------------
+
+## Split's small whirlwinds have a dark edge under their pale arcs and stay solid until near their end, and a floating
+## word (a rune's name, MARKED) keeps its letters and outline whole until its last third.
+func _readable() -> void:
+	var whole := RuneFx.held_fade(0.0) == 1.0 and RuneFx.held_fade(RuneFx.HOLD) == 1.0
+	var going := RuneFx.held_fade(0.8) > 0.0 and RuneFx.held_fade(0.8) < 1.0 and RuneFx.held_fade(1.0) == 0.0
+	_check(whole and going, "a floating word is solid, outline and all, until %d%% of its life, then fades out" % roundi(RuneFx.HOLD * 100.0))
+	_check(RuneFx.EDGE_W >= 4.0 and RuneFx.EDGE_SHARE >= 0.75 and RuneFx.EDGE_INK.get_luminance() < 0.1,
+		"Split's small whirlwinds have a dark edge, an art pixel either side of their pale arcs")
 
 
 # --- The rules ----------------------------------------------------------------------------------------------------

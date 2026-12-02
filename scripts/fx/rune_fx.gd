@@ -40,6 +40,10 @@ var reach := 240.0    # crack: how long it is
 var run := CRACK_RUN  # crack: how long it takes to run out to its full length (Quake's runs out from you, version 75)
 const CRACK_RUN := 0.1     # a crack runs out to its full length over this long
 const CRACK_TAIL := 26.0   # the end piece runs out to a point about this far along (art pixels)
+const EDGE_INK := Color(0.06, 0.04, 0.09)   # the dark of the words' outline, and of the edge under Split's small whirlwinds
+const EDGE_W := 2.0 * Art.PIXEL            # the edge shows one art pixel either side of a whirlwind's arc (version 112)
+const EDGE_SHARE := 0.9                    # ... and is this strong against the arc it is under
+const HOLD := 0.65                         # a floating word, or a small whirlwind, is solid for this share of its life, then fades (version 112)
 
 
 func _ready() -> void:
@@ -166,16 +170,30 @@ func _draw() -> void:
 		"spin" when not drawn:
 			pass
 		"spin":
-			# The leading edge sweeps once round; a fading trail follows it.
+			# The leading edge sweeps once round; a fading trail follows it. Split's small whirlwinds have a dark edge
+			# drawn under their pale arcs first, so they read on bright grass (version 112).
 			var lead := dir.angle() + spin_side * TAU * (minf(k * 1.15, 1.0) if drift == Vector2.ZERO else k * 3.0)
 			var trail := 2.4
-			for i in 6:
-				var a0 := lead - spin_side * trail * (float(i) / 6.0)
-				var a1 := lead - spin_side * trail * (float(i + 1) / 6.0)
-				var c := color
-				c.a = fade * (0.9 - i * 0.14)
-				draw_arc(Vector2.ZERO, size * 0.82, minf(a0, a1), maxf(a0, a1), 10, c, size * 0.32 * (1.0 - i * 0.1))
-			draw_arc(Vector2.ZERO, size, lead - spin_side * 0.5 if spin_side > 0 else lead, lead if spin_side > 0 else lead + 0.5, 6, Color(1, 1, 0.92, fade), 3.0)
+			var edged := drift != Vector2.ZERO
+			if edged:
+				fade = held_fade(k)    # (and they stay solid until near their end, like the words)
+			for under in ([true, false] if edged else [false]):
+				for i in 6:
+					var a0 := lead - spin_side * trail * (float(i) / 6.0)
+					var a1 := lead - spin_side * trail * (float(i + 1) / 6.0)
+					var c := color
+					c.a = fade * (0.9 - i * 0.14)
+					var thick := size * 0.32 * (1.0 - i * 0.1)
+					if under:
+						draw_arc(Vector2.ZERO, size * 0.82, minf(a0, a1), maxf(a0, a1), 10, Color(EDGE_INK, c.a * EDGE_SHARE), thick + EDGE_W)
+					else:
+						draw_arc(Vector2.ZERO, size * 0.82, minf(a0, a1), maxf(a0, a1), 10, c, thick)
+				var l0 := lead - spin_side * 0.5 if spin_side > 0 else lead
+				var l1 := lead if spin_side > 0 else lead + 0.5
+				if under:
+					draw_arc(Vector2.ZERO, size, l0, l1, 6, Color(EDGE_INK, fade * EDGE_SHARE), 3.0 + EDGE_W)
+				else:
+					draw_arc(Vector2.ZERO, size, l0, l1, 6, Color(1, 1, 0.92, fade), 3.0)
 		"ring":
 			var r := lerpf(size, size * 0.2, ease(k, 0.5))
 			var c := color
@@ -238,11 +256,20 @@ func _draw() -> void:
 			c.a = fade * 0.25
 			draw_circle(Vector2.ZERO, lerpf(20.0, 140.0 * size, k), c)
 		"text":
+			# (Solid, outline and all, for most of its life; it fades only at the end. Before version 112 it faded all
+			# the way, and half way up it was a pale ghost that bright grass swallowed.)
 			var font := Art.font(Art.TEXT_BOLD)
 			var c := color
-			c.a = fade
-			draw_string_outline(font, Vector2(-140, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 280, Art.TEXT_BOLD_SIZE * 2, 8, Color(0.06, 0.04, 0.09, fade))
+			var solid := held_fade(k)
+			c.a = solid
+			draw_string_outline(font, Vector2(-140, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 280, Art.TEXT_BOLD_SIZE * 2, 8, Color(EDGE_INK, solid))
 			draw_string(font, Vector2(-140, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 280, Art.TEXT_BOLD_SIZE * 2, c)
+
+
+## How solid a word (or one of Split's small whirlwinds) is at `k` (0 to 1) of its life: whole until HOLD, then
+## fading out (version 112).
+static func held_fade(k: float) -> float:
+	return clampf((1.0 - k) / maxf(1.0 - HOLD, 0.01), 0.0, 1.0)
 
 
 ## "text": the room its letters take, in the world (scripts/fx/words.gd).
