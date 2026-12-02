@@ -229,11 +229,11 @@ func _arena_tick() -> void:
 			print("FAIL: the hammer or the staff was hardly used (%d ticks of swinging, %d bolts)" % [hammer_ticks, bolts_seen.size()])
 			runes = false
 		# Both computers must agree on what each changed at the forge: player 1's
-		# hammer is a warhammer on a studded haft, player 2's staff a storm staff with
+		# hammer is a warhammer on a studded haft, player 2's staff an orb staff with
 		# a tin crystal (their presets B), waiting while they hold something else.
 		var hammer: Array = m.builds[0].stowed.get("hammer", [])
 		var staff: Array = m.builds[1].stowed.get("staff", [])
-		if hammer.slice(0, 3) != ["iron_warhammer", "studded_haft", "keen_weight"] or staff.slice(0, 3) != ["iron_storm", "twisted_shaft", "keen_cap"] or staff[-1] != "tin_crystal":
+		if hammer.slice(0, 3) != ["iron_warhammer", "studded_haft", "keen_weight"] or staff.slice(0, 3) != ["iron_orb", "twisted_shaft", "keen_cap"] or staff[-1] != "tin_crystal":
 			print("FAIL: the hammer or the staff wasn't changed at the forge (%s, %s)" % [hammer, staff])
 			runes = false
 		if not forged.has("hammer" if me == 0 else "staff"):
@@ -275,7 +275,7 @@ func _arena_tick() -> void:
 				var staff: bool = forge.build.weapon() == "staff"
 				forged[forge.build.weapon()] = true
 				if arena_step == 0:
-					forge.build.set_blade("iron_storm" if staff else "iron_warhammer")
+					forge.build.set_blade("iron_orb" if staff else "iron_warhammer")
 					forge.build.set_grip("twisted_shaft" if staff else "studded_haft")
 					arena_step = 1
 				elif arena_step == 1:

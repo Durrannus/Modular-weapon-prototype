@@ -28,10 +28,46 @@ static func texture(rel_path: String) -> Texture2D:
 	var tex: Texture2D = null
 	var path := ART_DIR + rel_path
 	var img := image(path)
+	if img == null and stand_in(rel_path) != "":
+		img = image(ART_DIR + stand_in(rel_path))
 	if img != null:
 		tex = ImageTexture.create_from_image(img)
 	_cache[rel_path] = tex
 	return tex
+
+
+## Stand-ins (version 101): a weapon part with no pictures of its own yet borrows another part's, as
+## art/swing/stand_ins.json says (the new head types, arrowheads and crystal cuts, until the Art builder draws them).
+## Its own pictures, and its own entry in its book, win as soon as they are there.
+const STAND_INS := "swing/stand_ins.json"
+
+
+## The picture `rel_path` borrows, or "" (swing/bow/limbs/iron_recurve_hand.png: swing/bow/limbs/iron_shortbow_hand.png).
+static func stand_in(rel_path: String) -> String:
+	var dir := rel_path.get_base_dir()
+	var file := rel_path.get_file()
+	var books: Dictionary = json(STAND_INS).get("books", {})
+	for book in books:
+		for section in books[book]:
+			if dir != str(book).get_base_dir() + "/" + str(section):
+				continue
+			for from in books[book][section]:
+				if file.begins_with(str(from) + "_"):
+					return dir + "/" + str(books[book][section][from]) + file.substr(str(from).length())
+	return ""
+
+
+## A book (bow.json, hammer.json, staff.json) lends a stand-in the entry of the part it borrows from.
+static func _lend(rel_path: String, out: Dictionary) -> void:
+	var lent: Dictionary = json(STAND_INS).get("books", {}).get(rel_path, {})
+	for section in lent:
+		var part = out.get(section, null)
+		if not part is Dictionary:
+			continue
+		for from in lent[section]:
+			var to := str(lent[section][from])
+			if not part.has(from) and part.has(to):
+				part[from] = (part[to] as Dictionary).duplicate(true)
 
 
 ## A PNG from the game's files, or null. It is read through the game's own file
@@ -185,6 +221,8 @@ static func json(rel_path: String) -> Dictionary:
 			var parsed = JSON.parse_string(f.get_as_text())
 			if parsed is Dictionary:
 				out = parsed
+		if rel_path != STAND_INS:
+			_lend(rel_path, out)
 		_json_cache[rel_path] = out
 	return _json_cache[rel_path]
 

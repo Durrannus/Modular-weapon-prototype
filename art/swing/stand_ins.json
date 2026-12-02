@@ -1,0 +1,16 @@
+{
+ "note": "Stand-ins (version 101): a part with no pictures of its own yet borrows another part's, by book and section, until the Art builder draws its own (scripts/art.gd stand_in, _lend). A part's own pictures and its own entry in the book win as soon as they are there.",
+ "books": {
+  "swing/bow/bow.json": {
+   "limbs": {"iron_recurve": "iron_shortbow", "iron_hunters": "iron_longbow"},
+   "arrows": {"iron_broadhead": "iron_arrows", "iron_bodkin": "iron_arrows", "iron_fletched": "iron_arrows", "iron_barbed": "iron_arrows"}
+  },
+  "swing/hammer/hammer.json": {
+   "heads": {"iron_spiked": "iron_warhammer", "iron_sledge": "iron_maul"}
+  },
+  "swing/staff/staff.json": {
+   "heads": {"iron_wand": "iron_apprentice", "iron_rod": "iron_apprentice", "iron_orb": "iron_storm"},
+   "crystals": {"iron_cluster": "iron_crystal", "iron_shard": "iron_crystal", "iron_spike": "iron_crystal", "iron_ring": "iron_crystal"}
+  }
+ }
+}

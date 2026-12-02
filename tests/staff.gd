@@ -231,7 +231,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"staff_heads": 2, "shafts": 3, "caps": 4, "crystals": 3}, "and offers two heads (apprentice, storm), three shafts, four caps and three crystals: %s" % [rows])
+	_check(rows == {"staff_heads": 4, "shafts": 3, "caps": 4, "crystals": 5}, "and offers four heads (apprentice, wand, rod, orb: the storm head is in the lab only), three shafts, four caps and five iron crystals (a point and four cuts): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -246,24 +246,25 @@ func _run() -> void:
 		"an iron staff reads Damage 4.2, Range 77% (of a shortbow's), Blast 100%")
 	_check(Forge.stat_text("mana", now["mana"]) == "Mana 100, +5 a second" and Forge.stat_text("cast_move", now["cast_move"]) == "Walk, casting 80%", "Mana 100, +5 a second (the bar the runes spend: %s), Walk, casting 80%%" % Forge.stat_text("mana", now["mana"]))
 	_check(Forge.stat_rows(forge.build.compute()).size() == 9, "nine numbers, on five rows")
-	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_storm")))
-	_check(change == {"damage": "-0.4", "range": "-23%", "size": "+25%"}, "pointing at the storm head shows a lighter hit, less range, bigger spells: %s" % [change])
+	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_rod")))
+	_check(str(change.get("damage", "")).begins_with("+") and str(change.get("range", "")).begins_with("+") and str(change.get("speed", "")).begins_with("-") and str(change.get("size", "")).begins_with("-"),
+		"pointing at the rod head shows a harder hit, more range, slower casts, smaller spells: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("tin_crystal")))
 	_check(change == {"damage": "-1.2"}, "a tin crystal only changes the damage: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("twisted_shaft")))
 	_check(change == {"slots": "+1"}, "a twisted shaft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_cap")))
-	_check(change == {"speed": "+10%"}, "a light cap only casts faster: %s" % [change])
-	_check(forge.info_lines("iron_storm").size() <= forge.INFO_LINES and forge._name("iron_storm") == "Iron Storm Head", "the info plate names a part and says what it is in the lines it has")
+	_check(change.size() == 2 and change.get("speed") == "+10%" and str(change.get("damage", "")).begins_with("-"), "a light cap casts faster, for a little damage: %s" % [change])
+	_check(forge.info_lines("iron_rod").size() <= forge.INFO_LINES and forge._name("iron_rod") == "Iron Rod Head", "the info plate names a part and says what it is in the lines it has")
 	# Fitting parts from the tray.
 	forge._set_tab(0)
 	var tray: Array = forge._cards()
 	for i in tray.size():
-		if tray[i]["id"] in ["iron_storm", "twisted_shaft", "heavy_cap", "tin_crystal"]:
+		if tray[i]["id"] in ["iron_rod", "twisted_shaft", "heavy_cap", "iron_cluster"]:
 			forge._use_card(i)
-	_check(m.build.get_data() == ["iron_storm", "twisted_shaft", "heavy_cap", ["nova", "lance", "", "spectre", "chain"], "tin_crystal"], "clicking a head, a shaft, a cap and a crystal fits them, and the runes stay in their slots: %s" % [m.build.get_data()])
-	_check(_near(float(p.weapon["damage"]), 5.0 * 0.6 * 0.9) and _near(float(p.weapon["range"]), 280.0) and p.weapon["steps"][2]["move"] == "orb", "and the staff in your hand is that storm staff: 2.7 a bolt's worth, 280 px, ending in an orb")
-	_check(p.weapon.get("hit_color") == Color("#d0dcd8"), "casting in the tin crystal's pale steel light")
+	_check(m.build.get_data() == ["iron_rod", "twisted_shaft", "heavy_cap", ["nova", "lance", "", "spectre", "chain"], "iron_cluster"], "clicking a head, a shaft, a cap and a crystal fits them, and the runes stay in their slots: %s" % [m.build.get_data()])
+	_check(_near(float(p.weapon["damage"]), 7.0 * 0.6 * 1.2 * float(SwingBuild.CRYSTAL_TYPES["cluster"]["damage"])) and _near(float(p.weapon["range"]), 640.0) and p.weapon["steps"][2]["move"] == "bolt", "and the staff in your hand is that rod staff with a cluster crystal: 5.0 a bolt and the cluster's third more, 640 px, three bolts")
+	_check(p.weapon.get("hit_color") == Color("#ffec98"), "casting in the iron crystal's forge light")
 	forge._load_test("A")
 	_check(m.build.weapon() == "staff", "the test-sword keys do nothing while a staff is on the anvil")
 	# Presets: a staff has three of its own.
@@ -272,7 +273,7 @@ func _run() -> void:
 	m.build.set_blade("iron_apprentice")
 	m.build.set_arrows("iron_crystal")
 	var staff_b: Array = m.build.get_data()
-	_check(m.build.preset == 1 and m.build.preset_sword(0) == staff_a, "preset B starts as a copy and is changed; A keeps the storm staff")
+	_check(m.build.preset == 1 and m.build.preset_sword(0) == staff_a, "preset B starts as a copy and is changed; A keeps the staff it had")
 	forge._really_close()
 	await _frames(2)
 	m.swap_weapon(0, "sword")

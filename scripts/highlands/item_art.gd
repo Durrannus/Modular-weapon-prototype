@@ -7,8 +7,8 @@ extends RefCounted
 ## for Challenged and Open, the Spark, the shimmer, the four trees' emblems) are in the same form and are found
 ## the same way. So is the inventory art's (version 47: the inventory's slot, its cursor, the Hide Pack and the Hide
 ## Satchel), the gathered heather and flowers' (version 84: gatherables-v1), and the gut's (version 85:
-## animal-drops-v1, beside the loot art's hides, horn and feather). Last of all, Claude's stand-ins (version 97: the
-## bronze bar, tools/standins_v97/bake.py) until the Art builder draws them.
+## animal-drops-v1, beside the loot art's hides, horn and feather). Last of all, the bronze bar's book (`art/items/standins.png`,
+## which held Claude's stand-ins in versions 97 to 100; the Art builder's bronze-items-v1 since version 101).
 
 const Art := preload("res://scripts/art.gd")
 

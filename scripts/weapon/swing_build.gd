@@ -49,7 +49,9 @@ const MOVE_NAMES := {"slash": "slash", "overhead": "overhead",
 	"chop": "chop", "cleave": "cleave",
 	"great_sweep": "sweep", "great_back": "backswing", "slam": "slam",
 	"quick_shot": "quick shot", "heavy_shot": "heavy shot", "long_shot": "long shot", "charged_shot": "charged shot",
+	"double_shot": "double shot", "held_shot": "drawn shot",
 	"maul_swing": "swing", "maul_slam": "slam", "crush": "crushing blow",
+	"spike_jab": "jab", "spike_swing": "swing", "spin_sweep": "spinning sweep", "sledge_slam": "drawn slam",
 	"bolt": "bolt", "burst": "burst", "spray": "spray", "orb": "orb"}
 
 ## A broadsword's damage in each metal. (Later metals each add about a quarter.)
@@ -121,7 +123,22 @@ static var BOW_SHAPES := {
 	"longbow": {"name": "Longbow", "chain": ["quick_shot", "quick_shot", "charged_shot"],
 		"damage": 1.0, "speed": 1.0, "range": 1.35, "swing_move": 0.7,
 		"desc": "Shot, shot, then a heavy shot that takes a moment to charge. Its arrows fly a third further. You walk slower while shooting."},
+	# The head types set on 24 November (version 101; fix list item 15). Claude's numbers: each chain does what a
+	# shortbow's does a second, within a tenth (tests/bow.gd works it out).
+	# Shot, shot, then two arrows at once, a little apart: 1 + 1 + 2 x 0.6 in 1.17 s, against the shortbow's 3 in 1.08.
+	# Its arrows fly a little shorter.
+	"recurve": {"name": "Recurve", "chain": ["quick_shot", "quick_shot", "double_shot"],
+		"damage": 1.0, "speed": 1.0, "range": 0.85,
+		"desc": "Shot, shot, then two arrows at once. Its arrows fly a little shorter."},
+	# Shot, heavy shot, then a shot you draw for as long as you hold the button (up to HOLD_TIME more), harder the
+	# longer it is drawn: 2.5 times at its fullest. Let go at once and it is a heavy shot.
+	"hunters": {"name": "Hunter's", "chain": ["quick_shot", "heavy_shot", "held_shot"],
+		"damage": 1.05, "speed": 1.0, "range": 1.15,
+		"desc": "Shot, heavy shot, then hold to draw the last arrow: the longer you hold, the harder it lands."},
 }
+## A drawn shot or a drawn slam (version 101) can be held this long past its wind-up, at most; then it goes by itself.
+static var HOLD_TIME := 0.8
+const DOUBLE_SPREAD := 0.12   # radians between the double shot's two arrows
 ## An arrow is worth this much of a broadsword's hit in the same metal. Shooting
 ## from range is safer than standing in reach, and Darren doesn't want everyone
 ## fighting from range (10 November, about Shockwave), so the bow does less a
@@ -143,8 +160,10 @@ const LIMBS := {
 		"desc": "Three quick shots: wood, shod with tin."},
 	"iron_shortbow": {"name": "Iron Shortbow", "shape": "shortbow", "slots": 2},
 	"iron_longbow": {"name": "Iron Longbow", "shape": "longbow", "slots": 2},
+	"iron_recurve": {"name": "Iron Recurve", "shape": "recurve", "slots": 2},
+	"iron_hunters": {"name": "Iron Hunter's Bow", "shape": "hunters", "slots": 2},
 }
-const LIMB_ORDER := ["iron_shortbow", "iron_longbow"]
+const LIMB_ORDER := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 
 const BOW_GRIPS := {
 	"wooden_bow_grip": {"name": "Wooden Bow Grip", "slots": 1, "desc": "Gives your spirit one seat."},
@@ -157,21 +176,42 @@ const BOW_GRIP_ORDER := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
 ## Strings: no slots, numbers only. The same four fixed test rolls as the pommels.
 const STRINGS := {
 	"plain_string": {"name": "Plain String", "desc": "No bonus.", "color": Color("#dcd6b0")},
-	"keen_string": {"name": "Keen String", "crit": 0.08, "desc": "+8% crit chance.", "color": Color("#78c0cc")},
-	"heavy_string": {"name": "Heavy String", "crit_damage": 0.4, "desc": "+40% crit damage.", "color": Color("#cf8a48")},
-	"light_string": {"name": "Light String", "speed": 0.1, "desc": "+10% draw speed.", "color": Color("#f6faf0")},
+	"keen_string": {"name": "Keen String", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
+	"heavy_string": {"name": "Heavy String", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower draw.", "color": Color("#cf8a48")},
+	"light_string": {"name": "Light String", "speed": 0.1, "damage": -0.05, "desc": "+10% draw speed, 5% less damage.", "color": Color("#f6faf0")},
 	# Made at the workbench from gut (version 86; the Weapon Parts doc's Gut String). Claude's number.
-	"gut_string": {"name": "Gut String", "speed": 0.05, "desc": "+5% draw speed.", "color": Color("#cc8a62")},
+	"gut_string": {"name": "Gut String", "speed": 0.05, "damage": -0.02, "desc": "+5% draw speed, 2% less damage.", "color": Color("#cc8a62")},
 }
 const STRING_ORDER := ["plain_string", "keen_string", "heavy_string", "light_string"]
 
-## Arrows: the bow's damage. The first kinds are the three metals and nothing else.
+## Arrows: the bow's damage. Their metal sets how hard they hit, their head the trade-off (version 101; fix list
+## item 16): the first kinds are plain heads in the three metals.
 const ARROWS := {
-	"wooden_arrows": {"name": "Wooden Arrows", "metal": "wood", "desc": "Sharpened wood: the lightest hit. Arrows never run out."},
-	"tin_arrows": {"name": "Tin Arrows", "metal": "tin", "desc": "Tin heads: a harder hit. Arrows never run out."},
-	"iron_arrows": {"name": "Iron Arrows", "metal": "iron", "desc": "Iron heads: the hardest hit so far. Arrows never run out."},
+	"wooden_arrows": {"name": "Wooden Arrows", "metal": "wood", "type": "plain", "desc": "Sharpened wood: the lightest hit. Arrows never run out."},
+	"tin_arrows": {"name": "Tin Arrows", "metal": "tin", "type": "plain", "desc": "Tin heads: a harder hit. Arrows never run out."},
+	"iron_arrows": {"name": "Iron Arrows", "metal": "iron", "type": "plain", "desc": "Iron heads: the hardest hit so far. Arrows never run out."},
+	"iron_broadhead": {"name": "Iron Broadhead Arrows", "metal": "iron", "type": "broadhead"},
+	"iron_bodkin": {"name": "Iron Bodkin Arrows", "metal": "iron", "type": "bodkin"},
+	"iron_fletched": {"name": "Iron Fletched Arrows", "metal": "iron", "type": "fletched"},
+	"iron_barbed": {"name": "Iron Barbed Arrows", "metal": "iron", "type": "barbed"},
 }
-const ARROW_ORDER := ["wooden_arrows", "tin_arrows", "iron_arrows"]
+## (What the arena offers: since version 101 the iron ones, plain and the four heads. The forge lists every kind as ALL_ARROWS.)
+const ARROW_ORDER := ["iron_arrows", "iron_broadhead", "iron_bodkin", "iron_fletched", "iron_barbed"]
+## The arrowheads (version 101; Claude's names and numbers). Each is a multiple of plain arrows of the same metal, and
+## damage x speed stays within a tenth of them: what a head gives is paid for.
+##   damage, range, flight   multiples          pierce  enemies it goes on through after the first
+##   slow, slow_time          what a hit does to how fast the enemy walks, and for how long
+static var ARROW_TYPES := {
+	"plain": {"name": "Plain", "desc": "Arrows never run out."},
+	"broadhead": {"name": "Broadhead", "damage": 1.1, "range": 0.7,
+		"desc": "A wide head: 10% more damage, but they fly 30% shorter. Arrows never run out."},
+	"bodkin": {"name": "Bodkin", "damage": 0.9, "pierce": 1,
+		"desc": "A narrow head that goes through one enemy to the next, 10% less damage. Arrows never run out."},
+	"fletched": {"name": "Fletched", "damage": 0.9, "range": 1.3, "flight": 1.25,
+		"desc": "Long feathers: they fly 30% further and faster, 10% less damage. Arrows never run out."},
+	"barbed": {"name": "Barbed", "damage": 0.9, "slow": 0.35, "slow_time": 1.2,
+		"desc": "Hooked: a hit slows the enemy for a moment, 10% less damage. Arrows never run out."},
+}
 
 # --- Hammers ---------------------------------------------------------------------
 # Game Bible, the weapons table; built 15 November. "The close-range heavy hitter:
@@ -199,6 +239,17 @@ static var HAMMER_SHAPES := {
 	"warhammer": {"name": "Warhammer", "chain": ["crush", "crush", "crush"],
 		"damage": 2.45, "speed": 0.45, "reach": 0.75, "impact": 0.85, "swing_move": 0.7,
 		"desc": "Three slow crushing blows. Each one lands on a patch of floor and leaves enemies reeling."},
+	# The head types set on 24 November (version 101; fix list item 15). Claude's numbers: each chain does what a
+	# maul's does a second, within a tenth.
+	# Jab with the spike (it reaches a quarter further, into one enemy), swing, then a sweep all the way round you.
+	"spiked": {"name": "Spiked", "chain": ["spike_jab", "spike_swing", "spin_sweep"],
+		"damage": 2.25, "speed": 0.55, "reach": 0.8, "impact": 1.0, "swing_move": 0.8,
+		"desc": "Jab, swing, then a spinning sweep that hits everything around you. A little quicker than a maul."},
+	# Three slams, each drawn up for as long as you hold the button (up to HOLD_TIME more): at its fullest a slam is
+	# 1.8 times as hard and lands on a patch a third bigger. Let go at once and it is a plain heavy slam.
+	"sledge": {"name": "Sledge", "chain": ["sledge_slam", "sledge_slam", "sledge_slam"],
+		"damage": 3.4, "speed": 0.4, "reach": 0.75, "impact": 1.15, "swing_move": 0.7,
+		"desc": "Hold to raise it higher, let go to slam: the longer you hold, the harder and wider it lands."},
 }
 static var HAMMER_IMPACT := 38.0    # the radius of a maul's slam on the floor
 static var HAMMER_MOVE := 0.8       # walking speed while swinging one
@@ -210,8 +261,10 @@ const HEADS := {
 		"desc": "Swing, swing, slam: wood, capped with tin."},
 	"iron_maul": {"name": "Iron Maul", "shape": "maul", "metal": "iron", "slots": 2},
 	"iron_warhammer": {"name": "Iron Warhammer", "shape": "warhammer", "metal": "iron", "slots": 2},
+	"iron_spiked": {"name": "Iron Spiked Hammer", "shape": "spiked", "metal": "iron", "slots": 2},
+	"iron_sledge": {"name": "Iron Sledge", "shape": "sledge", "metal": "iron", "slots": 2},
 }
-const HEAD_ORDER := ["iron_maul", "iron_warhammer"]
+const HEAD_ORDER := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 
 const HAFTS := {
 	"wooden_haft": {"name": "Wooden Haft", "slots": 1, "desc": "Gives your spirit one seat."},
@@ -224,9 +277,9 @@ const HAFT_ORDER := ["wooden_haft", "bound_haft", "studded_haft"]
 ## Counterweights: no slots, numbers only. The same four fixed test rolls as the pommels.
 const WEIGHTS := {
 	"plain_weight": {"name": "Plain Counterweight", "desc": "No bonus.", "color": Color("#94a8b8")},
-	"keen_weight": {"name": "Keen Counterweight", "crit": 0.08, "desc": "+8% crit chance.", "color": Color("#78c0cc")},
-	"heavy_weight": {"name": "Heavy Counterweight", "crit_damage": 0.4, "desc": "+40% crit damage.", "color": Color("#cf8a48")},
-	"light_weight": {"name": "Light Counterweight", "speed": 0.1, "desc": "+10% swing speed.", "color": Color("#e8e4bc")},
+	"keen_weight": {"name": "Keen Counterweight", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
+	"heavy_weight": {"name": "Heavy Counterweight", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower swings.", "color": Color("#cf8a48")},
+	"light_weight": {"name": "Light Counterweight", "speed": 0.1, "damage": -0.05, "desc": "+10% swing speed, 5% less damage.", "color": Color("#e8e4bc")},
 }
 const WEIGHT_ORDER := ["plain_weight", "keen_weight", "heavy_weight", "light_weight"]
 
@@ -275,6 +328,20 @@ static var STAFF_SHAPES := {
 	"storm": {"name": "Storm", "chain": ["spray", "spray", "orb"],
 		"damage": 0.9, "speed": 1.0, "range": 0.7, "size": 1.25,
 		"desc": "Spray, spray, orb: three sparks at a time for close work, then a big slow orb that bursts wide."},
+	# (The storm head is from before Darren's rule of 24 November that every staff head casts bolts and its type only
+	# changes their speed, range and size: since version 101 it is in the lab only, not in the forge.)
+	# The head types set on 24 November (version 101; fix list item 15): all cast three bolts. Claude's numbers: each
+	# does what an apprentice head does a second, within a tenth.
+	#   flight  how fast its bolts fly, as a multiple of STAFF_FLIGHT
+	"wand": {"name": "Wand", "chain": ["bolt", "bolt", "bolt"],
+		"damage": 0.6, "speed": 1.6, "range": 0.6, "size": 0.7, "flight": 1.25,
+		"desc": "Three small, quick bolts that fly fast but not far. Like a dagger."},
+	"rod": {"name": "Rod", "chain": ["bolt", "bolt", "bolt"],
+		"damage": 1.2, "speed": 0.8, "range": 1.6, "size": 0.8, "flight": 1.4,
+		"desc": "Three slower, narrow bolts that fly fast and far. Like a rapier."},
+	"orb": {"name": "Orb", "chain": ["bolt", "bolt", "bolt"],
+		"damage": 1.65, "speed": 0.6, "range": 0.85, "size": 1.9, "flight": 0.65,
+		"desc": "Three slow, heavy bolts with a big splash. Like a greatsword."},
 }
 ## A bolt is worth this much of a broadsword's hit in the same tier: a little
 ## less than an arrow (BOW_DAMAGE), because it hurts a very small area where it
@@ -318,8 +385,12 @@ const STAFF_HEADS := {
 		"desc": "Three bolts: wood, shod with tin."},
 	"iron_apprentice": {"name": "Iron Apprentice Head", "shape": "apprentice", "slots": 2},
 	"iron_storm": {"name": "Iron Storm Head", "shape": "storm", "slots": 2},
+	"iron_wand": {"name": "Iron Wand Head", "shape": "wand", "slots": 2},
+	"iron_rod": {"name": "Iron Rod Head", "shape": "rod", "slots": 2},
+	"iron_orb": {"name": "Iron Orb Head", "shape": "orb", "slots": 2},
 }
-const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_storm"]
+## (The storm head is not in it: it is in the lab only, version 101.)
+const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
 
 const SHAFTS := {
 	"wooden_shaft": {"name": "Wooden Shaft", "slots": 1, "desc": "Gives your spirit one seat."},
@@ -334,9 +405,9 @@ const SHAFT_ORDER := ["wooden_shaft", "carved_shaft", "twisted_shaft"]
 ## Caps: no slots, numbers only. The same four fixed test rolls as the pommels.
 const CAPS := {
 	"plain_cap": {"name": "Plain Cap", "desc": "No bonus.", "color": Color("#94a8b8")},
-	"keen_cap": {"name": "Keen Cap", "crit": 0.08, "desc": "+8% crit chance.", "color": Color("#78c0cc")},
-	"heavy_cap": {"name": "Heavy Cap", "crit_damage": 0.4, "desc": "+40% crit damage.", "color": Color("#cf8a48")},
-	"light_cap": {"name": "Light Cap", "speed": 0.1, "desc": "+10% cast speed.", "color": Color("#e8e4bc")},
+	"keen_cap": {"name": "Keen Cap", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
+	"heavy_cap": {"name": "Heavy Cap", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower casts.", "color": Color("#cf8a48")},
+	"light_cap": {"name": "Light Cap", "speed": 0.1, "damage": -0.05, "desc": "+10% cast speed, 5% less damage.", "color": Color("#e8e4bc")},
 }
 const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 
@@ -344,15 +415,57 @@ const CAP_ORDER := ["plain_cap", "keen_cap", "heavy_cap", "light_cap"]
 ## each tints the staff's bolts: verdigris, pale sea light and forge light, out
 ## of the game's own palette (they were mint, electric blue and purple until
 ## Darren found the effects neon, 21 November).
+## Since version 101 (fix list item 16) the setting's metal sets how hard it hits and its cut the trade-off: the
+## first three are Point crystals.
 const CRYSTALS := {
-	"sea_glass": {"name": "Sea Glass", "metal": "wood", "color": Color("#86d4a4"),
+	"sea_glass": {"name": "Sea Glass", "metal": "wood", "type": "point", "color": Color("#86d4a4"),
 		"desc": "A shard off the beach: the lightest hit."},
-	"tin_crystal": {"name": "Tin-bound Crystal", "metal": "tin", "color": Color("#d0dcd8"),
+	"tin_crystal": {"name": "Tin-bound Crystal", "metal": "tin", "type": "point", "color": Color("#d0dcd8"),
 		"desc": "A crystal in a tin setting: a harder hit."},
-	"iron_crystal": {"name": "Iron-bound Crystal", "metal": "iron", "color": Color("#ffec98"),
+	"iron_crystal": {"name": "Iron-bound Crystal", "metal": "iron", "type": "point", "color": Color("#ffec98"),
 		"desc": "A crystal in an iron setting: the hardest hit so far."},
+	"iron_cluster": {"name": "Iron Cluster Crystal", "metal": "iron", "type": "cluster", "color": Color("#ffec98")},
+	"iron_shard": {"name": "Iron Shard Crystal", "metal": "iron", "type": "shard", "color": Color("#ffec98")},
+	"iron_spike": {"name": "Iron Spike Crystal", "metal": "iron", "type": "spike", "color": Color("#ffec98")},
+	"iron_ring": {"name": "Iron Ring Crystal", "metal": "iron", "type": "ring", "color": Color("#ffec98")},
 }
-const CRYSTAL_ORDER := ["sea_glass", "tin_crystal", "iron_crystal"]
+## (What the arena offers: since version 101 the iron ones, the point and the four cuts. The forge lists every kind as ALL_CRYSTALS.)
+const CRYSTAL_ORDER := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
+## The crystals' cuts (version 101; Claude's names and numbers): multiples of a Point crystal of the same metal, damage
+## x speed within a tenth of it, as for the arrowheads.
+##   speed      how fast you cast       flight  how fast its bolts fly
+##   pierce     enemies a bolt goes on through after the first
+##   rune_mana  what the staff's runes cost, as a share
+static var CRYSTAL_TYPES := {
+	"point": {"name": "Point", "desc": "Balanced."},
+	"cluster": {"name": "Cluster", "damage": 1.35, "speed": 0.75, "flight": 0.8,
+		"desc": "About a third more damage, but slower casts and slower bolts."},
+	"shard": {"name": "Shard", "damage": 0.75, "speed": 1.35,
+		"desc": "A quarter less damage, but casts about a third quicker."},
+	"spike": {"name": "Spike", "damage": 0.9, "pierce": 1,
+		"desc": "Bolts go through one enemy to the next, 10% less damage."},
+	"ring": {"name": "Ring", "damage": 0.9, "rune_mana": 0.65,
+		"desc": "Runes cost about a third less mana, 10% less damage."},
+}
+
+
+## What a shot's type does (an arrowhead or a crystal's cut): {} for none. Every key is there.
+static func shot_type(kind: String, id: String) -> Dictionary:
+	var types: Dictionary = ARROW_TYPES if kind == "bow" else CRYSTAL_TYPES
+	var shots: Dictionary = shots_of(kind)
+	var t: Dictionary = types.get(str(shots.get(id, {}).get("type", "")), {})
+	return {"name": str(t.get("name", "")), "damage": float(t.get("damage", 1.0)), "speed": float(t.get("speed", 1.0)),
+		"range": float(t.get("range", 1.0)), "flight": float(t.get("flight", 1.0)), "pierce": int(t.get("pierce", 0)),
+		"slow": float(t.get("slow", 0.0)), "slow_time": float(t.get("slow_time", 0.0)),
+		"rune_mana": float(t.get("rune_mana", 1.0)), "desc": str(t.get("desc", ""))}
+
+
+## A shot's words: its own, else its metal's and its type's.
+static func shot_desc(kind: String, id: String) -> String:
+	var e: Dictionary = shots_of(kind).get(id, {})
+	if e.has("desc"):
+		return str(e["desc"])
+	return shot_type(kind, id)["desc"]
 
 
 ## Everything about a staff's head in one place, like limb_info. `crystal` gives
@@ -369,7 +482,7 @@ static func staff_info(id: String, crystal: String) -> Dictionary:
 		"speed": float(s["speed"]),
 		"reach": 1.0,
 		"range": STAFF_RANGE * float(s["range"]),
-		"flight": STAFF_FLIGHT,
+		"flight": STAFF_FLIGHT * float(s.get("flight", 1.0)),
 		"size": float(s["size"]),
 		"crit": float(s.get("crit", 0.0)),
 		"swing_move": float(s.get("swing_move", STAFF_MOVE)),
@@ -503,9 +616,9 @@ const GRIP_ORDER := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", 
 ## These are fixed test rolls; real pommels will roll stats in the rarity tiers.
 const POMMELS := {
 	"plain_pommel": {"name": "Plain Pommel", "desc": "No bonus.", "color": Color("#94a8b8")},
-	"keen_pommel": {"name": "Keen Pommel", "crit": 0.08, "desc": "+8% crit chance.", "color": Color("#78c0cc")},
-	"heavy_pommel": {"name": "Heavy Pommel", "crit_damage": 0.4, "desc": "+40% crit damage.", "color": Color("#cf8a48")},
-	"light_pommel": {"name": "Light Pommel", "speed": 0.1, "desc": "+10% swing speed.", "color": Color("#e8e4bc")},
+	"keen_pommel": {"name": "Keen Pommel", "crit": 0.08, "damage": -0.02, "desc": "+8% crit chance, 2% less damage.", "color": Color("#78c0cc")},
+	"heavy_pommel": {"name": "Heavy Pommel", "crit_damage": 0.4, "speed": -0.02, "desc": "+40% crit damage, 2% slower swings.", "color": Color("#cf8a48")},
+	"light_pommel": {"name": "Light Pommel", "speed": 0.1, "damage": -0.05, "desc": "+10% swing speed, 5% less damage.", "color": Color("#e8e4bc")},
 }
 const POMMEL_ORDER := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel"]
 
@@ -2081,7 +2194,8 @@ func compute() -> Dictionary:
 		"abilities": abilities(r["effects"]),
 		"slot_info": r["slots"],
 		"steps": steps,
-		"damage": float(b["damage"]) * DAMAGE_SHARE,
+		# (A butt's small cost, version 101: a bonus on one side, a little less damage or speed on the other.)
+		"damage": float(b["damage"]) * DAMAGE_SHARE * (1.0 + float(butt.get("damage", 0.0))),
 		"pommel": pommel,
 		"speed": float(b["speed"]) * (1.0 + float(butt.get("speed", 0.0))),
 		"reach": float(b["reach"]),
@@ -2098,6 +2212,23 @@ func compute() -> Dictionary:
 		out["arrows"] = arrows
 		out["range"] = float(b["range"])
 		out["flight"] = float(b["flight"])
+		# What the arrowhead or the crystal's cut does (version 101).
+		var t := shot_type(kind, arrows)
+		out["damage"] = float(out["damage"]) * float(t["damage"])
+		out["speed"] = float(out["speed"]) * float(t["speed"])
+		out["range"] = float(out["range"]) * float(t["range"])
+		out["flight"] = float(out["flight"]) * float(t["flight"])
+		out["pierce"] = int(t["pierce"])
+		out["slow"] = float(t["slow"])
+		out["slow_time"] = float(t["slow_time"])
+		out["rune_mana"] = float(t["rune_mana"])
+		if float(t["rune_mana"]) != 1.0:
+			for a in out["abilities"]:
+				if a.is_empty():
+					continue
+				a["mana"] = float(a["mana"]) * float(t["rune_mana"])
+				if a["drain"]:
+					a["turns"] = maxi(int(MANA / maxf(float(a["mana"]), 0.01)), 1)
 	if kind == "hammer":
 		out["impact"] = float(b["impact"])
 	if kind == "staff":

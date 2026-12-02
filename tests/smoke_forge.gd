@@ -94,7 +94,7 @@ func _init() -> void:
 			["quake", "twice", "wider", "every_hit", "saved_up"],
 			["every_hit", "on_dodge", "bulwark", "quake", "twice"],
 		])
-	await _check_other(forge, main, "staff", [["iron_storm", "twisted_shaft"], ["wooden_apprentice", "wooden_shaft"], ["iron_apprentice", "carved_shaft"]],
+	await _check_other(forge, main, "staff", [["iron_orb", "twisted_shaft"], ["wooden_apprentice", "wooden_shaft"], ["iron_apprentice", "carved_shaft"]],
 		["orbit", "chain", "overflow", "nova", "lance", "spectre"], [
 			["nova", "lance", "spectre", "chain", "orbit"],
 			["nova", "lance", "spectre", "overflow", "orbit"],
@@ -471,18 +471,18 @@ func _check_bow(forge, main) -> void:
 		_sentence_fits(forge, id)
 	for id in SwingBuild.LIMBS:
 		for what in ["hand", "forge_upper", "forge_lower", "icon"]:
-			if not FileAccess.file_exists("res://art/swing/bow/limbs/%s_%s.png" % [id, what]):
+			if not _pictured("res://art/swing/bow/limbs/%s_%s.png" % [id, what]):
 				_fail("%s has no %s picture" % [id, what])
 	for id in SwingBuild.BOW_GRIPS:
 		for what in ["hand", "forge", "icon"]:
-			if not FileAccess.file_exists("res://art/swing/bow/grips/%s_%s.png" % [id, what]):
+			if not _pictured("res://art/swing/bow/grips/%s_%s.png" % [id, what]):
 				_fail("%s has no %s picture" % [id, what])
 	for id in SwingBuild.ARROWS:
 		for what in ["fly", "stuck", "forge", "icon"]:
-			if not FileAccess.file_exists("res://art/swing/bow/arrows/%s_%s.png" % [id, what]):
+			if not _pictured("res://art/swing/bow/arrows/%s_%s.png" % [id, what]):
 				_fail("%s has no %s picture" % [id, what])
 	for id in SwingBuild.STRINGS:
-		if not FileAccess.file_exists("res://art/swing/bow/strings/%s_icon.png" % id):
+		if not _pictured("res://art/swing/bow/strings/%s_icon.png" % id):
 			_fail("%s has no icon" % id)
 	# Every tab draws with the tallest and the smallest bow; the BOW tab's cards
 	# stay inside the tray and don't touch each other.
@@ -502,18 +502,12 @@ func _check_bow(forge, main) -> void:
 		forge.root.queue_redraw()
 		await process_frame
 		await process_frame
-		var rects: Array = []
-		for k in forge.buttons:
-			if str(k).begins_with("card:"):
-				rects.append(forge.buttons[k])
+		var rects: Array = await _tray_rects(forge)
 		if rects.size() != forge._cards().size() or rects.is_empty():
 			_fail("the BOW tab drew %d cards for %d parts" % [rects.size(), forge._cards().size()])
 		for a in rects.size():
 			if not forge.TRAY.grow(-4).encloses(rects[a]):
 				_fail("a BOW tab card leaves the tray: %s" % rects[a])
-			for b in a:
-				if (rects[a] as Rect2).intersects(rects[b]):
-					_fail("two BOW tab cards overlap: %s %s" % [rects[a], rects[b]])
 	forge.owned = was_owned
 	# Threads with no rune to change: "what it does" says so for each, and still fits.
 	forge.build.set_blade("iron_longbow")
@@ -621,7 +615,7 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 			if forge.info_lines(id).is_empty() or str(forge._name(id)) == "":
 				_fail("%s has no name or no sentence" % id)
 			for what in ["hand", "forge", "icon"]:
-				if not FileAccess.file_exists("res://art/swing/%s/%s_%s.png" % [Forge.ICON_DIRS[row[1]], id, what]):
+				if not _pictured("res://art/swing/%s/%s_%s.png" % [Forge.ICON_DIRS[row[1]], id, what]):
 					_fail("%s has no %s picture" % [id, what])
 		for id in row[2]:
 			if not row[3].has(id):
@@ -646,10 +640,7 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 		forge.root.queue_redraw()
 		await process_frame
 		await process_frame
-		var rects: Array = []
-		for k in forge.buttons:
-			if str(k).begins_with("card:"):
-				rects.append(forge.buttons[k])
+		var rects: Array = await _tray_rects(forge)
 		var want := 0
 		for row in rows:
 			want += (row[2] if owned == null else row[3]).size()
@@ -658,9 +649,6 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 		for a in rects.size():
 			if not forge.TRAY.grow(-4).encloses(rects[a]):
 				_fail("a %s tab card leaves the tray: %s" % [weapon, rects[a]])
-			for b in a:
-				if (rects[a] as Rect2).intersects(rects[b]):
-					_fail("two %s tab cards overlap: %s %s" % [weapon, rects[a], rects[b]])
 	forge.owned = was_owned
 	# Threads with no rune to change: "what it does" says so for each, and still fits.
 	forge.build.set_blade(kits[0][0])
@@ -1274,4 +1262,41 @@ func _words(lines: Array) -> Array:
 	var out: Array = []
 	for l in lines:
 		out.append(str(l[0]))
+	return out
+
+
+## A part's picture is there: its own, or (version 101) the one it borrows as a stand-in (art/swing/stand_ins.json).
+func _pictured(path: String) -> bool:
+	if FileAccess.file_exists(path):
+		return true
+	var lent: String = load("res://scripts/art.gd").stand_in(path.trim_prefix("res://art/"))
+	return lent != "" and FileAccess.file_exists("res://art/" + lent)
+
+
+## Every card of the first tab where it is drawn when it is the picked one (version 101: a tray with more cards than fit
+## scrolls to show the picked card, so each must be reachable, and in the tray when it shows). Two cards drawn at once
+## must not overlap: checked at each scroll.
+func _tray_rects(forge) -> Array:
+	var out: Array = []
+	var was: int = forge.card
+	for c in forge._cards().size():
+		forge.card = c
+		forge.root.queue_redraw()
+		await process_frame
+		await process_frame
+		var shown: Array = []
+		for k in forge.buttons:
+			if str(k).begins_with("card:"):
+				shown.append(forge.buttons[k])
+				if not forge.TRAY.grow(-4).encloses(forge.buttons[k]):
+					_fail("a tray card leaves the tray, scrolled %d: %s" % [roundi(forge.tray_top), forge.buttons[k]])
+		for a in shown.size():
+			for b in a:
+				if (shown[a] as Rect2).intersects(shown[b]):
+					_fail("two tray cards overlap: %s %s" % [shown[a], shown[b]])
+		if forge.buttons.has("card:%d" % c):
+			out.append(forge.buttons["card:%d" % c])
+		else:
+			_fail("card %d (%s) can't be brought into view" % [c, forge._cards()[c]["id"]])
+	forge.card = was
 	return out

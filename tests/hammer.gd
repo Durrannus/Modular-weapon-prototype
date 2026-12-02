@@ -199,7 +199,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"heads": 2, "hafts": 3, "weights": 4}, "and offers two heads (maul, warhammer), three hafts and four counterweights: %s" % [rows])
+	_check(rows == {"heads": 4, "hafts": 3, "weights": 4}, "and offers four heads (maul, warhammer, spiked, sledge), three hafts and four counterweights: %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -218,9 +218,9 @@ func _run() -> void:
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("studded_haft")))
 	_check(change == {"slots": "+1"}, "a studded haft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_weight")))
-	_check(change == {"speed": "+5%"}, "a light counterweight only swings faster, by a tenth of the maul's 45%%: %s" % [change])
+	_check(change.size() == 2 and change.get("speed") == "+5%" and str(change.get("damage", "")).begins_with("-"), "a light counterweight swings faster, by a tenth of the maul's 45%%, for a little damage: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("heavy_weight")))
-	_check(change == {"crit_damage": "+0.4"}, "a heavy one only crits harder: %s" % [change])
+	_check(change.size() == 2 and change.get("crit_damage") == "+0.4" and str(change.get("speed", "")).begins_with("-"), "a heavy one crits harder and swings a little slower: %s" % [change])
 	_check(forge.info_lines("iron_warhammer").size() <= forge.INFO_LINES and forge._name("iron_warhammer") == "Iron Warhammer", "the info plate names a part and says what it is in the lines it has")
 	# Fitting parts from the tray.
 	forge._set_tab(0)
@@ -229,7 +229,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_warhammer", "studded_haft", "keen_weight"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_warhammer", "studded_haft", "keen_weight", ["quake", "bulwark", "", "hook", "aftershock"]], "clicking a head, a haft and a counterweight fits them, and the runes keep their places (a new slot on the haft): %s" % [m.build.get_data()])
-	_check(_near(float(p.weapon["damage"]), 17.15) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 17.15 a blow, five slots")
+	_check(_near(float(p.weapon["damage"]), 17.15 * 0.98) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 17.15 a blow less the keen weight's 2%, five slots")
 	forge._load_test("A")
 	_check(m.build.weapon() == "hammer", "the test-sword keys do nothing while a hammer is on the anvil")
 	# Presets: a hammer has three of its own.

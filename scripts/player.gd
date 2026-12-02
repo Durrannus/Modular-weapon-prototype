@@ -116,6 +116,16 @@ static var MOVES := {
 	# goes, then flies fast and lands hard. ("charge": the bow glints when it is drawn.)
 	"charged_shot": {"windup": 0.42, "time": 0.62, "shape": "shot", "power": 1.75, "knock": 340.0, "stun": 0.3, "freeze": 0.08, "shake": 6.0,
 		"curve": [0.0, 0.0, 4.0, 22.0], "big": true, "flight": 1.25, "charge": true},
+	# The recurve's last (version 101): two arrows at once, DOUBLE_SPREAD apart, each worth 0.6 of an arrow. Runes
+	# count the first one only, as with a spray.
+	#   arrows  how many leave the bow together
+	"double_shot": {"windup": 0.2, "time": HEAVY, "shape": "shot", "power": 0.6, "arrows": 2, "knock": 220.0, "stun": 0.2, "freeze": 0.06, "shake": 5.0,
+		"curve": [0.0, 0.0, 4.0, 22.0], "big": true},
+	# The Hunter's last (version 101): drawn for as long as the button is held, up to SwingBuild.HOLD_TIME past its
+	# wind-up, then it goes by itself; let go and it goes. Held all the way it is hold_power more, so 2.5 times.
+	#   hold  it waits while the button is held       hold_power  what holding it all the way adds
+	"held_shot": {"windup": 0.22, "time": HEAVY, "shape": "shot", "power": 1.1, "knock": 300.0, "stun": 0.25, "freeze": 0.08, "shake": 6.0,
+		"curve": [0.0, 0.0, 4.0, 22.0], "big": true, "flight": 1.15, "hold": true, "hold_power": 1.5},
 	# (Not on any bow now: the longbow's old move.)
 	"long_shot": {"windup": 0.25, "time": HEAVY, "shape": "shot", "power": 1.1, "knock": 340.0, "stun": 0.3, "freeze": 0.08, "shake": 6.0,
 		"curve": [0.0, 0.0, 4.0, 22.0], "big": true, "flight": 1.25},
@@ -133,6 +143,20 @@ static var MOVES := {
 		"curve": [-1.5, 0.3, 9.0, 19.0], "smear": "hammer_slam_smear", "smear_else": "overhead_smear", "big": true, "burst": "hammer_impact", "burst_else": "slam_burst"},
 	"crush": {"windup": 0.22, "time": HEAVY, "shape": "impact", "power": 1.1, "knock": 150.0, "stun": 0.7, "freeze": 0.12, "shake": 12.0,
 		"curve": [-1.5, 0.3, 9.0, 19.0], "smear": "hammer_slam_smear", "smear_else": "overhead_smear", "big": true, "burst": "hammer_impact", "burst_else": "slam_burst"},
+	# The spiked head (version 101): a jab with the spike, straight out a quarter further into one enemy; a swing; then a
+	# sweep all the way round you (shape "circle": everything within reach). "sweep": how long the head takes going round.
+	"spike_jab": {"windup": 0.12, "time": LIGHT, "shape": "line", "width": 11.0, "max_hits": 1, "reach": 1.25, "power": 1.0, "knock": 120.0, "stun": 0.3, "freeze": 0.06, "shake": 3.0,
+		"curve": [0.0, 0.0, 4.0, 22.0], "smear": "thrust_smear"},
+	"spike_swing": {"windup": 0.14, "time": LIGHT, "shape": "arc", "arc": 110.0, "power": 1.0, "knock": 130.0, "stun": 0.3, "freeze": 0.07, "shake": 4.0,
+		"curve": [-1.0, 0.9, 12.0, 16.0], "smear": "hammer_smear", "smear_else": "chop_smear"},
+	#   whirl  its smear is the swing's picture this many times round you
+	"spin_sweep": {"windup": 0.2, "time": HEAVY, "shape": "circle", "power": 1.1, "knock": 260.0, "stun": 0.45, "freeze": 0.1, "shake": 10.0,
+		"curve": [-PI, PI, 12.0, 16.0], "smear": "hammer_smear", "smear_else": "chop_smear", "whirl": 3, "big": true, "sweep": 0.16},
+	# The sledge (version 101): every blow is a slam you raise for as long as the button is held (up to
+	# SwingBuild.HOLD_TIME more); held all the way it is 1.8 times as hard and its patch hold_size bigger.
+	"sledge_slam": {"windup": 0.24, "time": HEAVY, "shape": "impact", "power": 1.1, "knock": 190.0, "stun": 0.7, "freeze": 0.12, "shake": 15.0,
+		"curve": [-1.5, 0.3, 9.0, 19.0], "smear": "hammer_slam_smear", "smear_else": "overhead_smear", "big": true, "burst": "hammer_impact", "burst_else": "slam_burst",
+		"hold": true, "hold_power": 0.8, "hold_size": 0.35},
 	# Staff casts (15 November). Like a bow's shots: "windup" is the gathering, the
 	# bolt leaves as it ends, towards wherever you are aiming at that moment.
 	#   bolt   what leaves the staff (SwingBuild.CAST_MANA has what each costs)
@@ -223,6 +247,11 @@ var current_step := -1     # step being played, -1 when idle
 var step_timer := 0.0
 var step_elapsed := 0.0
 var hit_time := -1.0       # when the current move's hit lands (-1 once landed)
+## A move you hold (version 101: the Hunter's drawn shot, the sledge's slam): how long it has been held at the top,
+## whether that is over, and how much of the most it got (0 to 1).
+var hold_t := 0.0
+var hold_done := false
+var held_share := 0.0
 var step_duration := 0.0
 var queued := false
 var combo_timer := 0.0
@@ -814,6 +843,8 @@ func _update_combat(delta: float) -> void:
 					glint.follow = self
 					glint.follow_offset = pose_hand + anim_dir * 14.0
 				Sfx.play(self, "click", -9.0, 1.7)
+		if hit_time >= 0.0 and not hold_done and _move_info().get("hold", false):
+			_hold(delta)
 		if hit_time >= 0.0 and step_elapsed >= hit_time:
 			hit_time = -1.0
 			_do_move(_steps()[current_step]["move"])
@@ -826,6 +857,39 @@ func _update_combat(delta: float) -> void:
 
 
 var need_release := false
+
+
+## A move you hold (version 101): at the top of its wind-up (just before the blow comes round) it waits while the
+## attack button is held, up to SwingBuild.HOLD_TIME, then goes. The bow glints and clicks when it is drawn all the way.
+func _hold(delta: float) -> void:
+	var top: float = _swing_times()[0]
+	if step_elapsed < top:
+		return
+	if input.attack_held and not need_release and hold_t < SwingBuild.HOLD_TIME:
+		var was := hold_t
+		hold_t = minf(hold_t + delta, SwingBuild.HOLD_TIME)
+		step_elapsed = top
+		if hold_t >= SwingBuild.HOLD_TIME and was < SwingBuild.HOLD_TIME:
+			var at := pose_hand + (anim_dir * 14.0 if _is_bow() else Vector2(0, -22))
+			var glint := _strip("snipe_sweet", global_position + at)
+			if glint != null:
+				glint.scale = Vector2(0.5, 0.5)
+				glint.follow = self
+				glint.follow_offset = at
+			Sfx.play(self, "click", -9.0, 1.7)
+		return
+	hold_done = true
+	held_share = clampf(hold_t / maxf(SwingBuild.HOLD_TIME, 0.001), 0.0, 1.0)
+
+
+## What holding has added to this move's blow (1.0 for a move that isn't held).
+func _hold_power(info: Dictionary) -> float:
+	return 1.0 + float(info.get("hold_power", 0.0)) * held_share
+
+
+## How big a hammer's patch is for this blow: a held sledge's grows.
+func _impact_size(info: Dictionary) -> float:
+	return float(weapon.get("impact", SwingBuild.HAMMER_IMPACT)) * (1.0 + float(info.get("hold_size", 0.0)) * held_share)
 
 
 func _start_step() -> void:
@@ -841,6 +905,9 @@ func _start_step() -> void:
 	cast_weak = str(info["shape"]) == "cast" and mana < _cast_cost(info)
 	var speed := _speed()
 	step_elapsed = 0.0
+	hold_t = 0.0
+	hold_done = false
+	held_share = 0.0
 	hit_time = float(info["windup"]) / speed
 	step_duration = float(info["time"]) / speed
 	if current_step == steps.size() - 1 and steps.size() > 1:
@@ -897,8 +964,8 @@ func _do_move(move: String) -> void:
 		return
 	var area := 1.0 + float(weapon.get("area", 0.0))
 	# (Momentum: each step built up makes the swing hit harder.)
-	var dmg: float = float(weapon.get("damage", 4.0)) * float(info["power"]) * (1.0 + momentum_bonus())
-	var knock: float = info["knock"]
+	var dmg: float = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info) * (1.0 + momentum_bonus())
+	var knock: float = float(info["knock"]) * (1.0 + 0.5 * held_share)
 	var stun: float = float(info.get("stun", 0.12))
 	var freeze: float = float(info.get("freeze", 0.05))
 	var dir := anim_dir
@@ -924,7 +991,7 @@ func _do_move(move: String) -> void:
 
 	if shape == "impact":
 		# Where a hammer lands: the floor takes it, and the patch it hit shows.
-		var patch := float(weapon.get("impact", SwingBuild.HAMMER_IMPACT))
+		var patch := _impact_size(info)
 		var burst := str(info.get("burst", ""))
 		if Art.piece_texture(burst) != null:
 			Art.play_piece(self, burst, global_position + dir * reach * IMPACT_AT + Vector2(0, 8), 0.0, patch / 44.0)
@@ -937,8 +1004,8 @@ func _do_move(move: String) -> void:
 
 	var fx := Fx.new()
 	fx.kind = shape
-	if shape == "arc" or shape == "impact" or (shape == "line" and Art.piece_texture(_smear_piece(info)) != null):
-		fx.kind = "none"  # the sword's own smear shows the swing
+	if shape == "arc" or shape == "impact" or (shape in ["line", "circle"] and Art.piece_texture(_smear_piece(info)) != null):
+		fx.kind = "none"  # the sword's own smear shows the swing (a spinning sweep's whirl, version 101)
 	fx.dir = dir
 	fx.radius = reach
 	fx.arc = float(info.get("arc", 120.0))
@@ -1000,25 +1067,44 @@ func _loose(info: Dictionary) -> void:
 	var dir := aim_dir
 	anim_dir = dir
 	var finisher := current_step == _steps().size() - 1 and _steps().size() > 1
-	var a := Arrow.new()
-	a.shooter = self
-	a.stamp = weapon_stamp
-	a.dir = dir
-	a.speed = float(weapon.get("flight", SwingBuild.BOW_FLIGHT)) * float(info.get("flight", 1.0))
-	a.left = float(weapon.get("range", SwingBuild.BOW_RANGE))
-	a.damage = float(weapon.get("damage", 4.0)) * float(info["power"])
-	a.knock = float(info["knock"])
-	a.stun = float(info.get("stun", 0.1))
-	a.freeze = float(info.get("freeze", 0.03))
-	a.heavy = info.get("big", false)
-	a.finisher = finisher
-	a.kind = str(weapon.get("arrows", "wooden_arrows"))
-	a.crit = float(weapon.get("crit", 0.05))
-	a.crit_damage = float(weapon.get("crit_damage", 1.5))
-	_fit_arrow(a, finisher)
-	get_parent().add_child(a)
-	a.global_position = global_position
-	a.reset_physics_interpolation()
+	# (A double shot, version 101: two arrows a little apart. Runes and perks go by the first one.)
+	var n := maxi(int(info.get("arrows", 1)), 1)
+	var made: Array = []
+	for k in n:
+		var a := Arrow.new()
+		a.shooter = self
+		a.stamp = weapon_stamp
+		a.dir = dir.rotated((float(k) - float(n - 1) * 0.5) * SwingBuild.DOUBLE_SPREAD)
+		a.speed = float(weapon.get("flight", SwingBuild.BOW_FLIGHT)) * float(info.get("flight", 1.0))
+		a.left = float(weapon.get("range", SwingBuild.BOW_RANGE))
+		a.damage = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info)
+		a.knock = float(info["knock"]) * (1.0 + 0.5 * held_share)
+		a.stun = float(info.get("stun", 0.1))
+		a.freeze = float(info.get("freeze", 0.03))
+		a.heavy = info.get("big", false)
+		a.finisher = finisher
+		a.kind = str(weapon.get("arrows", "wooden_arrows"))
+		a.crit = float(weapon.get("crit", 0.05))
+		a.crit_damage = float(weapon.get("crit_damage", 1.5))
+		# The arrowhead (version 101): a bodkin goes through one enemy, a barbed head slows what it hits.
+		a.pierce = int(weapon.get("pierce", 0))
+		a.slow = float(weapon.get("slow", 0.0))
+		a.slow_time = float(weapon.get("slow_time", 0.0))
+		if k == 0:
+			_fit_arrow(a, finisher)
+		else:
+			var first = made[0]
+			a.pierce = first.pierce
+			a.pierce_power = first.pierce_power
+			a.half_width = first.half_width
+			a.streak = first.streak
+			a.damage = float(first.damage)
+			a.quiet = true
+		get_parent().add_child(a)
+		a.global_position = global_position
+		a.reset_physics_interpolation()
+		made.append(a)
+	var a = made[0]
 	bow_loosed = game_time
 	var snap := _strip("bow_loose", global_position + pose_hand, dir.angle())
 	if snap != null:
@@ -1030,7 +1116,8 @@ func _loose(info: Dictionary) -> void:
 	if finisher:
 		shake = maxf(shake, 2.5)
 		fired = _trigger("finisher", [])
-	_spectre_copies(a, fired)
+	for each in made:
+		_spectre_copies(each, fired)
 
 
 ## One of your arrows hit an enemy (called by the arrow, on the tick it lands).
@@ -1050,7 +1137,11 @@ func arrow_hit(a, e) -> void:
 	# a recharge for it, and nothing for Steady Aim.)
 	var copied: bool = float(a.copy) > 0.0
 	_hit_enemy(e, dmg, a.dir, a.knock, a.stun, a.freeze, {}, copied, a)
+	if float(a.slow) > 0.0 and is_instance_valid(e) and e.has_method("apply_slow"):
+		e.apply_slow(float(a.slow), float(a.slow_time))     # (barbed arrows, version 101)
 	Sfx.play(self, "hit", -6.0 if a.heavy else -9.0, 1.0 if a.heavy else 1.25)
+	if a.quiet:
+		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and roles != null:
 		roles.finisher(self, [e])
@@ -1062,7 +1153,7 @@ func arrow_hit(a, e) -> void:
 		return
 	if a.through == 0 and not copied:
 		# Once for each arrow, however many enemies it goes on through.
-		if a.pierce > 0:
+		if a.pierce > 0 and a.streak == "pierce_trail":
 			_label("PIERCE!", SwingBuild.FITTINGS["pierce"]["color"])
 		_hit_refund()
 		if steady_rune.get("per_hit", false):
@@ -1116,10 +1207,11 @@ func _cast_cost(info: Dictionary) -> float:
 func _spend_passive() -> bool:
 	if not _is_staff():
 		return true
-	if mana < SwingBuild.PASSIVE_MANA - 0.0001:
+	var cost := SwingBuild.PASSIVE_MANA * float(weapon.get("rune_mana", 1.0))     # (a ring crystal's runes cost less)
+	if mana < cost - 0.0001:
 		mana_denied = game_time
 		return false
-	mana = maxf(mana - SwingBuild.PASSIVE_MANA, 0.0)
+	mana = maxf(mana - cost, 0.0)
 	mana_rest = 0.0
 	return true
 
@@ -1200,6 +1292,8 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	# (Overflow with Wider, or its blast: it bursts where it lands, at least this wide.)
 	a.splash = maxf(a.splash, float(over.get("splash", 0.0)))
 	a.small = kind == "bolt" and a.splash <= SwingBuild.BOLT_SPLASH * size + 0.01
+	if kind == "bolt" or kind == "spark":
+		a.pierce = int(weapon.get("pierce", 0))     # (a spike crystal's bolt goes on through one enemy, version 101)
 	a.big = float(over.get("size", 1.0))
 	if over.get("glow", false):
 		a.halo = "overflow_glow"
@@ -2342,7 +2436,7 @@ func _overflow_cast(full: bool) -> Dictionary:
 		out["splash"] = SwingBuild.OVERFLOW_SPLASH * wide
 	# It costs a little mana, like every passive rune of the staff's: so the bolt
 	# after this one is a plain bolt, until the bar is full again.
-	mana = maxf(mana - SwingBuild.PASSIVE_MANA, 0.0)
+	mana = maxf(mana - SwingBuild.PASSIVE_MANA * float(weapon.get("rune_mana", 1.0)), 0.0)
 	mana_rest = 0.0
 	# Twice: the first Overflow bolt, the third, the fifth... is cast again.
 	overflow_count += 1
@@ -3099,7 +3193,7 @@ func _swing_hits(info: Dictionary, dir: Vector2, reach: float) -> Array:
 			"circle":
 				hit = rel.length() <= reach + r
 			"impact":
-				hit = (rel - dir * reach * IMPACT_AT).length() <= float(weapon.get("impact", SwingBuild.HAMMER_IMPACT)) + r
+				hit = (rel - dir * reach * IMPACT_AT).length() <= _impact_size(info) + r
 			_:
 				# The arc only has to touch the enemy's body, not reach its middle.
 				var d := rel.length()
@@ -4914,8 +5008,10 @@ static func _is_thrust(curve: Array) -> bool:
 func _swing_times() -> Array:
 	var info := _move_info()
 	var hit_at := float(info["windup"]) / _speed()
-	var sweep_start := maxf(hit_at - SWEEP_TIME * 0.5, 0.0)
-	return [sweep_start, sweep_start + SWEEP_TIME]
+	# (A spinning sweep takes longer going round: "sweep", version 101.)
+	var sweep := float(info.get("sweep", SWEEP_TIME))
+	var sweep_start := maxf(hit_at - sweep * 0.5, 0.0)
+	return [sweep_start, sweep_start + sweep]
 
 
 func _attack_pose() -> Array:
@@ -4939,7 +5035,7 @@ func _attack_pose() -> Array:
 		rel = lerp_angle(pose_from_angle, start_a, k)
 		radius = SWING_RADIUS * (0.4 if thrust else 1.0)
 	elif te < sweep_end:
-		var k := (te - sweep_start) / SWEEP_TIME
+		var k := (te - sweep_start) / maxf(sweep_end - sweep_start, 0.001)
 		rel = lerpf(start_a, end_a, k)
 		radius = SWING_RADIUS * (lerpf(0.4, 1.6, k) if thrust else 1.0)
 		sweeping = true
@@ -5018,12 +5114,45 @@ func _hammer_pose() -> Array:
 				# Held at the top: it shakes a little with the weight.
 				hand += Vector2(roundf(sin(te * 60.0)), 0.0)
 		elif te < sweep_end:
-			var k := (te - sweep_start) / SWEEP_TIME
+			var k := (te - sweep_start) / maxf(sweep_end - sweep_start, 0.001)
 			angle = lerp_angle(top_a, aim, k)
 			hand = top.lerp(down, k)
 			sweeping = true
 		else:
 			hand = down
+	elif _is_thrust(info["curve"]):
+		# A jab with the spike (version 101): drawn back along the aim, then pushed straight out.
+		var back := HAMMER_CHEST - anim_dir * 5.0
+		var out := HAMMER_CHEST + anim_dir * 11.0
+		if te < sweep_start:
+			var k := clampf(te / maxf(sweep_start * 0.6, 0.001), 0.0, 1.0)
+			k = 1.0 - (1.0 - k) * (1.0 - k)
+			angle = lerp_angle(from_a, aim, k)
+			hand = from_hand.lerp(back, k)
+		elif te < sweep_end:
+			var k := (te - sweep_start) / maxf(sweep_end - sweep_start, 0.001)
+			hand = back.lerp(out, k)
+			sweeping = true
+		else:
+			hand = out
+	elif str(info.get("shape", "")) == "circle":
+		# A spinning sweep (version 101): hauled back like a swing, then once all the way round and on past the aim.
+		var side := swing_side
+		var start_a := aim - HAMMER_BACK * side
+		var end_a := aim + HAMMER_THROUGH * side + TAU * side
+		if te < sweep_start:
+			var k := clampf(te / maxf(sweep_start * 0.6, 0.001), 0.0, 1.0)
+			k = 1.0 - (1.0 - k) * (1.0 - k)
+			angle = from_a + wrapf(start_a - from_a, -PI, PI) * k
+			hand = from_hand.lerp(HAMMER_CHEST - anim_dir * 4.0, k)
+		elif te < sweep_end:
+			var k := (te - sweep_start) / maxf(sweep_end - sweep_start, 0.001)
+			angle = lerpf(start_a, end_a, k)
+			hand = HAMMER_CHEST + Vector2.RIGHT.rotated(angle) * 6.0
+			sweeping = true
+		else:
+			angle = end_a
+			hand = HAMMER_CHEST + anim_dir * 6.0
 	else:
 		# A side swing: hauled right back, then all the way through.
 		var side := swing_side
@@ -5040,7 +5169,7 @@ func _hammer_pose() -> Array:
 			if k >= 1.0:
 				angle -= 0.12 * side * clampf((te - sweep_start * 0.6) / maxf(sweep_start * 0.4, 0.001), 0.0, 1.0)
 		elif te < sweep_end:
-			var k := (te - sweep_start) / SWEEP_TIME
+			var k := (te - sweep_start) / maxf(sweep_end - sweep_start, 0.001)
 			angle = lerpf(start_a, end_a, k)
 			hand = back.lerp(out, k)
 			sweeping = true
@@ -5288,8 +5417,11 @@ func _draw_smear(layer: Node2D, sm: Dictionary) -> void:
 			layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		var back := sside < 0.0
-		Art.draw_piece(layer, piece, frame, scenter,
-			sdir + (PI if back else 0.0), back, Color.WHITE, Art.PIXEL * r_out / 80.0)
+		# (A spinning sweep, version 101: the swing's picture "whirl" times round, evenly apart.)
+		var turns := maxi(int(info.get("whirl", 1)), 1)
+		for k in turns:
+			Art.draw_piece(layer, piece, frame, scenter,
+				sdir + (PI if back else 0.0) + TAU * float(k) / float(turns), back, Color.WHITE, Art.PIXEL * r_out / 80.0)
 		return
 	var col: Color = weapon.get("hit_color", Color.WHITE).lerp(Color(0.8, 0.9, 1.0), 0.5)
 	var fade := 1.0 - age

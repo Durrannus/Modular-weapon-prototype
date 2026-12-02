@@ -27,8 +27,8 @@ extends Node
 ## rug is not in the game yet, so the blueprint is on sale at his shop now (folk.gd). Bought, it is the character's
 ## for good (loot.gd's purse, `learned`): the smelter mixes BRONZE BARS (two from 3 copper ore and 1 tin ore) and the
 ## anvil makes a bronze pickaxe and axe from them. A recipe that waits for a blueprint says "learn" (`locked`).
-## Claude's: what bronze takes, two bars at a time, the tools' bars. The bronze tools' pictures are Claude's
-## stand-ins (the copper ones in bronze: tools/standins_v97/bake.py) until the Art builder draws them.
+## Claude's: what bronze takes, two bars at a time, the tools' bars. The bronze tools' pictures are the Art builder's
+## (bronze-items-v1, version 101; Claude's stand-ins in versions 97 to 100).
 ##
 ## BREAKING ARMOUR DOWN (version 97; fix list item 31): at the anvil, any piece of armour in your inventory can be
 ## broken down for half the bars it took, rounded down, and at least one. Claude's: a scrap piece (found, never made)

@@ -37,6 +37,8 @@ var kind := "wooden_arrows"    # whose picture
 var pierce := 0                # how many more enemies it goes on through (the Pierce rune)
 var pierce_power := 1.0        # what it does to the ones behind the first, as a share
 var through := 0               # how many it has hit so far
+var slow := 0.0                # barbed arrows (version 101): a hit slows the enemy this much...
+var slow_time := 0.0           # ...for this long
 var half_width := HALF_WIDTH   # Pierce with Wider: a thicker path
 var struck := {}               # the enemies it has hit already
 ## A rune's own arrow ("volley", "snipe", "ricochet"; "" for a shot of the chain).

@@ -174,6 +174,8 @@ static func _build_rows() -> void:
 	_add(p, g, "The third hit, against a normal hit", _moves("power", 1.1), "%", 0.05, 0.5, 5.0, "chain_finisher")
 	_add(p, g, "A quick attack takes", _moves("time", 0.36), "s", 0.01, 0.26, 1.0, "chain_light")
 	_add(p, g, "A finisher takes", _moves("time", 0.45), "s", 0.01, 0.3, 1.5, "chain_heavy")
+	g = "Held blows (Hunter's bow, sledge)"
+	_add(p, g, "Held this long past the wind-up at most", "build:HOLD_TIME", "s", 0.05, 0.1, 5.0)
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)
@@ -201,22 +203,36 @@ static func _build_rows() -> void:
 	_add(p, g, "Quick shot: time to draw", "player:MOVES/quick_shot/windup", "s", 0.01, 0.03, 0.25)
 	_add(p, g, "Charged shot: time to charge", "player:MOVES/charged_shot/windup", "s", 0.01, 0.05, 0.56)
 	_add(p, g, "Charged shot: how hard, in arrows", "player:MOVES/charged_shot/power", "%", 0.05, 0.5, 5.0)
-	for shape in ["shortbow", "longbow"]:
-		g = shape.capitalize()
+	for shape in ["shortbow", "longbow", "recurve", "hunters"]:
+		g = {"hunters": "Hunter's"}.get(shape, shape.capitalize())
 		_add(p, g, "Damage", "build:BOW_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Shooting speed", "build:BOW_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its arrows fly", "build:BOW_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
 	_add(p, "Longbow", "Walking speed while shooting", "build:BOW_SHAPES/longbow/swing_move", "%", 0.05, 0.1, 1.5)
+	_add(p, "Recurve", "Double shot: each arrow, in arrows", "player:MOVES/double_shot/power", "%", 0.05, 0.1, 3.0)
+	_add(p, "Hunter's", "Held all the way: how much harder", "player:MOVES/held_shot/hold_power", "%", 0.05, 0.0, 5.0)
+	g = "Arrowheads"
+	_add(p, g, "Broadhead: damage", "build:ARROW_TYPES/broadhead/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Broadhead: how far they fly", "build:ARROW_TYPES/broadhead/range", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Bodkin: damage", "build:ARROW_TYPES/bodkin/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Fletched: damage", "build:ARROW_TYPES/fletched/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Fletched: how far they fly", "build:ARROW_TYPES/fletched/range", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Fletched: how fast they fly", "build:ARROW_TYPES/fletched/flight", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Barbed: damage", "build:ARROW_TYPES/barbed/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Barbed: a hit slows the enemy by", "build:ARROW_TYPES/barbed/slow", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Barbed: for", "build:ARROW_TYPES/barbed/slow_time", "s", 0.1, 0.0, 10.0)
 
 	p = "Hammer"
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
-	for shape in ["maul", "warhammer"]:
+	for shape in ["maul", "warhammer", "spiked", "sledge"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:HAMMER_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 6.0)
 		_add(p, g, "Swing speed", "build:HAMMER_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Reach", "build:HAMMER_SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Size of its slam, against the maul's", "build:HAMMER_SHAPES/%s/impact" % shape, "%", 0.05, 0.2, 4.0)
 		_add(p, g, "Walking speed while swinging", "build:HAMMER_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+	_add(p, "Sledge", "Held all the way: how much harder", "player:MOVES/sledge_slam/hold_power", "%", 0.05, 0.0, 5.0)
+	_add(p, "Sledge", "Held all the way: its patch bigger by", "player:MOVES/sledge_slam/hold_size", "%", 0.05, 0.0, 3.0)
 
 	p = "Staff"
 	g = "Every staff"
@@ -240,12 +256,23 @@ static func _build_rows() -> void:
 	_add(p, g, "An orb costs", "build:CAST_MANA/orb", "", 0.5, 0.0, 200.0)
 	_add(p, g, "Out of mana: a cast's damage", "build:MANA_WEAK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Out of mana: how fast you cast", "build:MANA_SLOW", "%", 0.05, 0.2, 1.0)
-	for shape in ["apprentice", "storm"]:
+	for shape in ["apprentice", "wand", "rod", "orb", "storm"]:
 		g = "%s head" % shape.capitalize()
 		_add(p, g, "Damage", "build:STAFF_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Casting speed", "build:STAFF_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its bolts fly", "build:STAFF_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Spell size", "build:STAFF_SHAPES/%s/size" % shape, "%", 0.05, 0.2, 3.0)
+		if shape in ["wand", "rod", "orb"]:
+			_add(p, g, "How fast its bolts fly", "build:STAFF_SHAPES/%s/flight" % shape, "%", 0.05, 0.2, 3.0)
+	g = "Crystal cuts"
+	_add(p, g, "Cluster: damage", "build:CRYSTAL_TYPES/cluster/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Cluster: casting speed", "build:CRYSTAL_TYPES/cluster/speed", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Cluster: how fast its bolts fly", "build:CRYSTAL_TYPES/cluster/flight", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Shard: damage", "build:CRYSTAL_TYPES/shard/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Shard: casting speed", "build:CRYSTAL_TYPES/shard/speed", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Spike: damage", "build:CRYSTAL_TYPES/spike/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Ring: damage", "build:CRYSTAL_TYPES/ring/damage", "%", 0.05, 0.1, 3.0)
+	_add(p, g, "Ring: what runes cost", "build:CRYSTAL_TYPES/ring/rune_mana", "%", 0.05, 0.1, 2.0)
 
 	p = "Sword runes"
 	_add(p, "Shockwave", "The wave, against a sword hit", "player:SHOCKWAVE_DAMAGE", "%")

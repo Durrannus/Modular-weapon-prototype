@@ -217,7 +217,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"limbs": 2, "bow_grips": 3, "strings": 4, "arrows": 3}, "and offers limbs (shortbow, longbow), three grips, four strings and three kinds of arrows: %s" % [rows])
+	_check(rows == {"limbs": 4, "bow_grips": 3, "strings": 4, "arrows": 5}, "and offers four limbs (shortbow, longbow, recurve, Hunter's), three grips, four strings and five kinds of iron arrows (plain and four heads): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -237,15 +237,15 @@ func _run() -> void:
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("horn_bow_grip")))
 	_check(change == {"slots": "+1"}, "a horn grip only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_string")))
-	_check(change == {"speed": "+10%"}, "a light string only draws faster")
+	_check(change.size() == 2 and change.get("speed") == "+10%" and str(change.get("damage", "")).begins_with("-"), "a light string draws faster, for a little damage (version 101): %s" % [change])
 	# Fitting parts from the tray.
 	forge._set_tab(0)
 	var tray: Array = forge._cards()
 	for i in tray.size():
-		if tray[i]["id"] in ["iron_longbow", "horn_bow_grip", "keen_string", "tin_arrows"]:
+		if tray[i]["id"] in ["iron_longbow", "horn_bow_grip", "keen_string", "iron_bodkin"]:
 			forge._use_card(i)
-	_check(m.build.get_data() == ["iron_longbow", "horn_bow_grip", "keen_string", ["volley", "snipe", "", "arrow_rain", "ricochet"], "tin_arrows"], "clicking limbs, a grip, a string and arrows fits them: %s" % [m.build.get_data()])
-	_check(is_equal_approx(float(p.weapon["damage"]), 5.0 * 0.7) and is_equal_approx(float(p.weapon["range"]), 702.0), "a longbow with tin arrows: 3.5 damage, 702 px")
+	_check(m.build.get_data() == ["iron_longbow", "horn_bow_grip", "keen_string", ["volley", "snipe", "", "arrow_rain", "ricochet"], "iron_bodkin"], "clicking limbs, a grip, a string and arrows fits them: %s" % [m.build.get_data()])
+	_check(is_equal_approx(float(p.weapon["damage"]), 7.0 * 0.7 * 0.9 * 0.98) and is_equal_approx(float(p.weapon["range"]), 702.0) and int(p.weapon["pierce"]) == 1, "a longbow with bodkin arrows and a keen string: 4.9 less the bodkin's tenth and the string's 2%, 702 px, through one enemy")
 	forge._load_test("A")
 	_check(m.build.weapon() == "bow", "the test-sword keys do nothing while a bow is on the anvil")
 	# Presets: a bow has three of its own.

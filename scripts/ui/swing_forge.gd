@@ -382,6 +382,8 @@ func _input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and key.begins_with("slot:"):
 			selected = int(key.split(":")[1])
 			_put("")
+		elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and TABS[tab] == "sword" and TRAY.has_point(root.get_local_mouse_position()):
+			_scroll_tray(TRAY_SCROLL * (-1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0))
 		get_viewport().set_input_as_handled()
 		root.queue_redraw()
 
@@ -508,6 +510,26 @@ func _end_rename(keep: bool) -> void:
 func _set_tab(t: int) -> void:
 	tab = posmod(t, TABS.size())
 	card = 0
+	tray_top = 0.0
+	_tray_card = -1
+
+
+## The first tab scrolls (version 101) when its cards don't all fit in the tray: the picked card is always in view
+## (the d-pad or the arrow keys walk through them), and the mouse wheel scrolls it over the tray.
+var tray_top := 0.0          # how far its cards are scrolled up
+var _tray_card := -1         # the card the scroll last brought into view
+var _tray_most := 0.0        # how far it can scroll
+const TRAY_SCROLL := 14.0    # one turn of the mouse wheel
+
+
+## The lowest a card may reach in the tray.
+static func tray_floor() -> float:
+	return TRAY.end.y - 5.0
+
+
+func _scroll_tray(by: float) -> void:
+	tray_top = clampf(tray_top + by, 0.0, _tray_most)
+	root.queue_redraw()
 
 
 ## What the arc of the spirit's own seat is called (version 55: Rattlecrown's first kill gives it).
@@ -516,13 +538,16 @@ const TROPHY_WORD := "Trophy"
 ## Every part id, in tray order (the cave shows the owned ones from this list).
 const ALL_BLADES := ["wooden_blade", "tin_blade", "iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
 const ALL_GRIPS := ["wooden_grip", "tin_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
-const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "iron_shortbow", "iron_longbow"]
+const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
-const ALL_HEADS := ["wooden_maul", "tin_maul", "iron_maul", "iron_warhammer"]
+const ALL_HEADS := ["wooden_maul", "tin_maul", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft"]
-const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "iron_apprentice", "iron_storm"]
+## (The storm head is in the lab only since version 101: an old save that has it keeps it, but the forge never shows it.)
+const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
 const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft"]
 const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]     # (version 86: the workbench's gut string)
+const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "iron_arrows", "iron_broadhead", "iron_bodkin", "iron_fletched", "iron_barbed"]
+const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
 
 ## The rows of the first tab for each weapon, top to bottom:
 ## [heading, card kind, the ids the arena offers, every id (the cave shows the owned ones)].
@@ -531,11 +556,11 @@ const PART_ROWS := {
 	"sword": [["Blade", "blades", SwingBuild.BLADE_ORDER, ALL_BLADES], ["Grip", "grips", SwingBuild.GRIP_ORDER, ALL_GRIPS],
 		["Pommel", "pommels", SwingBuild.POMMEL_ORDER, SwingBuild.POMMEL_ORDER]],
 	"bow": [["Limbs", "limbs", SwingBuild.LIMB_ORDER, ALL_LIMBS], ["Grip", "bow_grips", SwingBuild.BOW_GRIP_ORDER, ALL_BOW_GRIPS],
-		["String", "strings", SwingBuild.STRING_ORDER, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, SwingBuild.ARROW_ORDER]],
+		["String", "strings", SwingBuild.STRING_ORDER, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, ALL_ARROWS]],
 	"hammer": [["Head", "heads", SwingBuild.HEAD_ORDER, ALL_HEADS], ["Haft", "hafts", SwingBuild.HAFT_ORDER, ALL_HAFTS],
 		["Counterweight", "weights", SwingBuild.WEIGHT_ORDER, SwingBuild.WEIGHT_ORDER]],
 	"staff": [["Head", "staff_heads", SwingBuild.STAFF_HEAD_ORDER, ALL_STAFF_HEADS], ["Shaft", "shafts", SwingBuild.SHAFT_ORDER, ALL_SHAFTS],
-		["Cap", "caps", SwingBuild.CAP_ORDER, SwingBuild.CAP_ORDER], ["Crystal", "crystals", SwingBuild.CRYSTAL_ORDER, SwingBuild.CRYSTAL_ORDER]],
+		["Cap", "caps", SwingBuild.CAP_ORDER, SwingBuild.CAP_ORDER], ["Crystal", "crystals", SwingBuild.CRYSTAL_ORDER, ALL_CRYSTALS]],
 }
 ## The widest a card may be in each row of a four-row tab.
 const ROW_WIDTHS := {"bow": [64, 34, 34, 40], "staff": [40, 40, 34, 34]}
@@ -887,6 +912,8 @@ func _draw_tray() -> void:
 	for i in cards.size():
 		var c: Dictionary = cards[i]
 		var r: Rect2 = rects[i]
+		if r.size == Vector2.ZERO:
+			continue      # (scrolled out of the tray)
 		buttons["card:%d" % i] = r
 		_nine("well_selected" if i == card else "well", r)
 		if hover == "card:%d" % i and i != card:
@@ -904,6 +931,11 @@ func _draw_tray() -> void:
 				root.draw_texture(fitted, Vector2(r.end.x - 7, r.position.y + 2))
 			else:
 				root.draw_rect(Rect2(r.end.x - 6, r.position.y + 2, 4, 4), AMBER)
+
+
+## A small amber arrow at the tray's edge: more cards above (way -1) or below (way 1).
+func _tray_mark(at: Vector2, way: float) -> void:
+	root.draw_colored_polygon(PackedVector2Array([at + Vector2(-2.5, 0), at + Vector2(2.5, 0), at + Vector2(0, 3.0 * way)]), AMBER)
 
 
 ## How big a part's card is: its picture and a little room. Every card in a row
@@ -929,6 +961,7 @@ func _place_cards(cards: Array) -> Array:
 			# card as wide as its picture. A row that is full carries on underneath.
 			var part_rows: Array = PART_ROWS[build.weapon()]
 			var y := 56.0
+			var heads: Array = []
 			for ri in part_rows.size():
 				var row_h := 0.0
 				for c in cards:
@@ -937,7 +970,7 @@ func _place_cards(cards: Array) -> Array:
 						row_h = maxf(row_h, (20.0 if tex == null else float(tex.get_height())) + CARD_PAD.y)
 				if row_h <= 0.0:
 					continue
-				_head(part_rows[ri][0], Vector2(left, y + 7), DIM)
+				heads.append([part_rows[ri][0], Vector2(left, y + 7)])
 				y += 9.0
 				var x := left
 				for i in cards.size():
@@ -950,6 +983,31 @@ func _place_cards(cards: Array) -> Array:
 					rects[i] = Rect2(x, y, size.x, size.y)
 					x += size.x + 1.0
 				y += row_h + 3.0
+			# Too many to fit (version 101): scrolled so the picked card shows, a mark at the edge saying there is more.
+			var floor_y := tray_floor()
+			_tray_most = maxf(y - 3.0 - floor_y, 0.0)
+			if card != _tray_card and card >= 0 and card < rects.size() and rects[card] is Rect2:
+				var cr: Rect2 = rects[card]
+				if cr.position.y - 9.0 - tray_top < 56.0:
+					tray_top = cr.position.y - 9.0 - 56.0
+				if cr.end.y - tray_top > floor_y:
+					tray_top = cr.end.y - floor_y
+				_tray_card = card
+			tray_top = clampf(tray_top, 0.0, _tray_most)
+			for h in heads:
+				var at: Vector2 = (h[1] as Vector2) - Vector2(0, tray_top)
+				if at.y - 7.0 >= 53.0 and at.y <= floor_y:
+					_head(h[0], at, DIM)
+			for i in rects.size():
+				if not rects[i] is Rect2:
+					continue
+				var r: Rect2 = rects[i]
+				r.position.y -= tray_top
+				rects[i] = r if r.position.y >= 54.0 and r.end.y <= floor_y + 0.5 else Rect2()
+			if tray_top > 0.0:
+				_tray_mark(Vector2(TRAY.end.x - 5.0, 58.0), -1.0)
+			if tray_top < _tray_most:
+				_tray_mark(Vector2(TRAY.end.x - 5.0, floor_y - 3.0), 1.0)
 		"runes":
 			# Two groups, so the two kinds can be told apart before reading anything:
 			# passive runes (teal round stones), then active ones (purple square ones).
@@ -1468,7 +1526,12 @@ func _desc(id: String) -> String:
 		return SwingBuild.hammer_info(id)["desc"]
 	if SwingBuild.STAFF_HEADS.has(id):
 		return SwingBuild.staff_info(id, build.arrows)["desc"]
-	for table in [SwingBuild.BOW_GRIPS, SwingBuild.STRINGS, SwingBuild.ARROWS, SwingBuild.HAFTS, SwingBuild.WEIGHTS, SwingBuild.SHAFTS, SwingBuild.CAPS, SwingBuild.CRYSTALS]:
+	# (Arrows and crystals: their own words, else their head's or their cut's, version 101.)
+	if SwingBuild.ARROWS.has(id):
+		return SwingBuild.shot_desc("bow", id)
+	if SwingBuild.CRYSTALS.has(id):
+		return SwingBuild.shot_desc("staff", id)
+	for table in [SwingBuild.BOW_GRIPS, SwingBuild.STRINGS, SwingBuild.HAFTS, SwingBuild.WEIGHTS, SwingBuild.SHAFTS, SwingBuild.CAPS]:
 		if table.has(id):
 			return table[id]["desc"]
 	return SwingBuild.FITTINGS[id]["desc"]
