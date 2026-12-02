@@ -186,7 +186,8 @@ func _ready() -> void:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
 		# left off (the pick screen said so before the world was opened).
-		if int(world_save.get("land", 0)) == WorldGen.GEN:
+		# (Since version 109 a world from GEN 6 still fits unless its land is one that GEN 7 changed: WorldGen.still_fits.)
+		if WorldGen.still_fits(map, int(world_save.get("land", 0))):
 			map.apply_changes(world_save)
 		else:
 			relaid = true

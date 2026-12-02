@@ -73,6 +73,7 @@ func _run() -> void:
 		quit()
 		return
 	_rules()
+	_split_worlds()
 	_groves()
 	_painting()
 	_foliage()
@@ -87,6 +88,22 @@ func _run() -> void:
 
 
 # --- The generator ------------------------------------------------------------------
+
+## Version 109 (Darren, 2 December: "the whole of the hound den is connected"): two lands of a 48-world walk had the
+## ground before the Scrapyard gate in two parts, as no way up to WorldGen.SECTION_WAY could join them. A longer way
+## joins them now, marked "far"; a land with none is made as GEN 6 made it, so a world saved then keeps its digging.
+func _split_worlds() -> void:
+	for seed_value in [13, 25]:
+		var m := WorldGen.make(seed_value)
+		var far := 0
+		for l in m.links:
+			if l.get("far", false):
+				far += 1
+		_check(far >= 1 and not WorldGen.still_fits(m, 6) and WorldGen.still_fits(m, WorldGen.GEN), "seed %d: a longer way joins what was left over before the Scrapyard gate (%d), so a world saved before version 109 is laid out again" % [seed_value, far])
+		_whole(m, "seed %d" % seed_value)
+	var plain := WorldGen.make(77)
+	_check(WorldGen.still_fits(plain, 6) and WorldGen.still_fits(plain, WorldGen.GEN) and not WorldGen.still_fits(plain, 5), "a land with no such way is as GEN 6 made it: a world saved then keeps what was dug, one older is laid out again")
+
 
 ## Version 58. Darren, 25 November: "We need more trees also for wood because it seems a bit bare and they are a
 ## basic material". About twice the pines, in small groves, stood last with dice of their own: off the footpaths, the

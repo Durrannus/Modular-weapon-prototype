@@ -834,7 +834,7 @@ func _saved() -> void:
 	_check(Save.read(Save.WORLDS, id).get("folk") == {"pip": 0, "stones": [], "found": []} or int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 0, "(and from then on its file says so)")
 	# A world whose land is laid out again keeps what happened in it.
 	var old_land := Save.read(Save.WORLDS, id)
-	old_land["land"] = WorldGen.GEN - 1
+	old_land["land"] = WorldGen.FITS_FROM - 1
 	old_land["folk"] = {"pip": 3, "stones": ["watchpost"], "found": ["roost", "watch"]}
 	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], old_land)
 	await _frames(5)

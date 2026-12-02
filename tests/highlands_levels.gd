@@ -1763,7 +1763,7 @@ func _saved() -> void:
 	await _leave(g)
 	# A world whose land is made differently now: laid out again, but its level is kept. Its markers are not.
 	var old_land := Save.read(Save.WORLDS, str(where["id"]))
-	old_land["land"] = WorldGen.GEN - 1
+	old_land["land"] = WorldGen.FITS_FROM - 1
 	old_land["markers"] = [[100, 100, 9]]
 	old_land["level"] = 3
 	g = _game(0, 1, false, [Save.read(Save.CHARACTERS, str(who["id"]))], old_land)

@@ -371,8 +371,10 @@ static func perk_words(c: Dictionary) -> String:
 
 
 ## Was this world saved on a land that this game makes differently now?
+## (Since version 109 only one older than WorldGen.FITS_FROM is sure to be: a GEN 6 world is laid out again only if
+## its land is one GEN 7 changed, and the card on opening says so then.)
 static func older_land(w: Dictionary) -> bool:
-	return int(w.get("land", 0)) != WorldGen.GEN and not w.get("unsaved", false)
+	return int(w.get("land", 0)) < WorldGen.FITS_FROM and not w.get("unsaved", false)
 
 
 # --- Drawing ----------------------------------------------------------------------

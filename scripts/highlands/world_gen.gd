@@ -61,8 +61,12 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 ## land (tiles, or the things that stand on it): worlds saved before are then laid out again, without what was dug in
 ## them, in place of old holes cut into a land they do not fit. tests/saving.gd keeps a fingerprint of one land and
 ## fails if the land changes while this number does not.
-const GEN := 6
-const NEWS := "Copper now starts at the Old Quarry, with only tin nearer the cave. The snow round the Hound Den and the goblin ground before the Scrapyard can each be walked from end to end without digging."   # what this making of the land brought (the card of a world laid out again says it)
+const GEN := 7
+## The oldest making whose lands can still fit (version 109): GEN 7 only changed the few lands whose section was left
+## in parts (a way longer than SECTION_WAY now joins them), so a world saved at GEN 6 keeps what was dug in it unless
+## its own land is one of those (still_fits).
+const FITS_FROM := 6
+const NEWS := "The ground before the Scrapyard gate, left in two parts in a few worlds, is now joined up inside itself, as the snow round the Hound Den always is."   # what this making of the land brought (the card of a world laid out again says it)
 
 const MID := LandMap.MID
 const RINGS := [24.0, 106.0, 204.0, 298.0]   # where the base hills, the inner, the middle and the outer ring end (tiles from the cave; version 72: 125, 240 and 350 before)
@@ -86,7 +90,8 @@ const TELL := 34.0             # a named place shows in the open places this nea
 ## is cut between the two nearest places of its two parts (_join_sections). The numbers are the land's own (the lab
 ## can change the snow's reach, and the land must not change with it): [named place, tiles round its middle].
 const SECTIONS := [["den", 66.0], ["scrapyard", 75.0]]
-const SECTION_WAY := 46.0      # such a way is never longer than this (tiles between the middles of the two places)
+const SECTION_WAY := 46.0      # such a way is never longer than this (tiles between the middles of the two places) ...
+const SECTION_WAY_FAR := 80.0  # ... unless no shorter one can join a part that is left over: then up to this (version 109; Darren, 2 December: "the whole of the hound den is connected")
 const CELL := 40               # the open places are sorted into squares this many tiles a side, so that a new one is only measured against those near it
 
 ## What differs from ring to ring. Entry 0 is not used; 1 is the inner ring (exactly as it was when it was the whole
@@ -2515,6 +2520,8 @@ func _far_links() -> void:
 		var b: int = e[1]
 		_cut_way(a, b, join, float(RING[maxi(ring[a], ring[b])]["tunnel"]), ring[a] != ring[b])
 		m.links[m.links.size() - 1]["section"] = str(e[2])
+		if e[3]:
+			m.links[m.links.size() - 1]["far"] = true
 
 
 ## Is this point (tiles) in the section round that named place? (See SECTIONS. The checks ask it too.)
@@ -2564,6 +2571,9 @@ func _join_sections(state: PackedByteArray, ring: PackedByteArray, joined: Dicti
 						part[i] = low
 						part[j] = low
 						moved = true
+		# (Version 109: when no way up to SECTION_WAY can join what is left, ways up to SECTION_WAY_FAR are tried, so a
+		# section is not left in parts. Such a way is marked "far": a land with none is made as GEN 6 made it.)
+		var limit := SECTION_WAY
 		while true:
 			var pairs: Array = []
 			for i: int in members:
@@ -2571,7 +2581,7 @@ func _join_sections(state: PackedByteArray, ring: PackedByteArray, joined: Dicti
 					if j <= i or part[i] == part[j] or absi(ring[i] - ring[j]) > 1:
 						continue
 					var d := p_at[i].distance_to(p_at[j])
-					if d <= SECTION_WAY:
+					if d <= limit:
 						pairs.append([d, i, j])
 			pairs.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and (x[1] < y[1] or (x[1] == y[1] and x[2] < y[2]))))
 			var made := false
@@ -2582,7 +2592,11 @@ func _join_sections(state: PackedByteArray, ring: PackedByteArray, joined: Dicti
 				var b := p_at[j]
 				if not _clear_of_keeps(a, b) or ((i < inner_n or j < inner_n) and not _clear_of_base(a, b)) or _crosses_far(i, j):
 					continue
-				out.append([i, j, name])
+				# (A long way sways further: one that runs along under the Scrapyard's block would sway into the rock
+				# kept round it and be cut short, so a far way keeps 8 tiles off the block's foot. Seed 13.)
+				if float(pair[0]) > SECTION_WAY and yard.size.x > 0 and _hits_box(a, b, Rect2(yard.position.x - 8.0, yard.position.y - 8.0, yard.size.x + 16.0, yard.size.y + 16.0)):
+					continue
+				out.append([i, j, name, float(pair[0]) > SECTION_WAY])
 				_edge_note(i, j)
 				joined[i * 4096 + j] = true
 				joined[j * 4096 + i] = true
@@ -2594,8 +2608,24 @@ func _join_sections(state: PackedByteArray, ring: PackedByteArray, joined: Dicti
 				made = true
 				break
 			if not made:
+				if limit < SECTION_WAY_FAR:
+					limit = SECTION_WAY_FAR
+					continue
 				break
 	return out
+
+
+## Does a world saved at making `gen` still fit this land (version 109)? Only GEN 7's far ways changed any land, so a
+## GEN 6 world fits when its land has none.
+static func still_fits(map: LandMap, gen: int) -> bool:
+	if gen == GEN:
+		return true
+	if gen < FITS_FROM:
+		return false
+	for l in map.links:
+		if l.get("far", false):
+			return false
+	return true
 
 
 ## The ground of the Fault and of the Scrapyard's front.

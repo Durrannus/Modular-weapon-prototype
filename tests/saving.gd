@@ -652,8 +652,16 @@ func _old_and_broken() -> void:
 	whole = whole
 
 	# A world saved on a land that is made differently now.
+	# (Since version 109 a world from GEN 6 still fits a land GEN 7 did not change, as world 77's: WorldGen.still_fits.)
+	var kept := Save.read(W, "world_1")
+	kept["land"] = WorldGen.FITS_FROM
+	_check(not SavePick.older_land(kept), "a world from the making before (GEN %d) is not said to be laid out again on the pick screen" % WorldGen.FITS_FROM)
+	g = _game([Save.read(C, "character_1")], kept)
+	await _frames(5)
+	_check(not g.relaid and (g.map.changes()["dug"] as Array).size() == 2, "and its land being one GEN %d did not change, it keeps what was dug in it" % WorldGen.GEN)
+	await _leave(g)
 	var old := Save.read(W, "world_1")
-	old["land"] = WorldGen.GEN - 1
+	old["land"] = WorldGen.FITS_FROM - 1
 	_check(SavePick.older_land(old) and SavePick.world_words(old).contains("laid out again") and not SavePick.older_land(Save.read(W, "world_2")), "a world from an older making of the land says so on the pick screen")
 	g = _game([Save.read(C, "character_1")], old)
 	await _frames(5)
@@ -1103,7 +1111,7 @@ func _shots() -> void:
 	Save.write(C, cave)
 	var old := Save.fresh(W)
 	old["seed"] = 345678
-	old["land"] = WorldGen.GEN - 1
+	old["land"] = WorldGen.FITS_FROM - 1
 	old["dug"] = [5, 6, 7]
 	old["played"] = Time.get_unix_time_from_system() - 86400.0 * 9.0
 	old["seconds"] = 7000.0
