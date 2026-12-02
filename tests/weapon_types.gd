@@ -451,5 +451,46 @@ func _run() -> void:
 	_check(inside, "and every card fits in the tray")
 	forge.close()
 
+	# --- Copper and bronze; every type in tin, copper and bronze (version 103) ------------------
+	var mt: Dictionary = SwingBuild.METALS
+	_check(mt["wood"] < mt["tin"] and mt["tin"] < mt["copper"] and mt["copper"] < mt["bronze"] and mt["bronze"] < mt["iron"], "the metals in order: wood, tin, copper, bronze, then the test kit's iron %s" % [mt])
+	_check(_near(SwingBuild.blade_info("copper_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.1), "a copper blade hits 10% harder than the same tin one")
+	_check(SwingBuild.hammer_info("bronze_maul")["damage"] > SwingBuild.hammer_info("copper_maul")["damage"] and SwingBuild.hammer_info("copper_maul")["damage"] > SwingBuild.hammer_info("tin_maul")["damage"], "and a bronze one harder again")
+	var parts_ok: Array = []
+	var art_ok: Array = []
+	for metal in SwingBuild.CRAFT_METALS:
+		for kind in SwingBuild.WEAPON_ORDER:
+			for id in SwingBuild.made_parts(kind, metal):
+				if SwingBuild.metal_of(id) != metal or not (SwingBuild.heads_of(kind).has(id) or SwingBuild.ARROWS.has(id) or SwingBuild.CRYSTALS.has(id)):
+					parts_ok.append(id)
+	_check(parts_ok.is_empty(), "every head, arrow and crystal is there in every metal %s" % [parts_ok])
+	for pic in ["swing/blades/copper_dagger_hand.png", "swing/blades/bronze_greatsword_icon.png", "swing/bow/limbs/copper_recurve_hand.png",
+			"swing/hammer/heads/bronze_sledge_hand.png", "swing/staff/heads/tin_orb_icon.png", "swing/bow/arrows/copper_barbed_icon.png",
+			"swing/staff/crystals/bronze_ring_hand.png"]:
+		if Art.texture(pic) == null:
+			art_ok.append(pic)
+	_check(art_ok.is_empty(), "until they are drawn, each borrows the iron picture of its type %s" % [art_ok])
+	var iron_img: Image = Art.texture("swing/blades/iron_dagger_hand.png").get_image()
+	var copper_img: Image = Art.texture("swing/blades/copper_dagger_hand.png").get_image()
+	var bronze_img: Image = Art.texture("swing/blades/bronze_dagger_hand.png").get_image()
+	var warm := 0
+	var steel := 0
+	for y in copper_img.get_height():
+		for x in copper_img.get_width():
+			var c := copper_img.get_pixel(x, y)
+			if c.a > 0.5 and c.r > c.b + 0.15:
+				warm += 1
+			var ic := iron_img.get_pixel(x, y)
+			if ic.a > 0.5 and absf(ic.r - ic.b) < 0.06 and ic.v > 0.4:
+				steel += 1
+	_check(copper_img.get_size() == iron_img.get_size() and copper_img.get_data() != iron_img.get_data() and bronze_img.get_data() != copper_img.get_data() and warm > 10 and steel > 10, "and is tinted its metal's colour: the copper dagger is warm where the iron one is grey (%d warm pixels)" % warm)
+	var kit: Dictionary = SwingBuild.TIN_KIT
+	var kit_ok := true
+	for kind in kit:
+		kit_ok = kit_ok and SwingBuild.valid_data(kit[kind]) and SwingBuild.weapon_of(str(kit[kind][0])) == kind
+	_check(kit_ok and kit.size() == 4, "the Highlands' tin start: a sword, a bow, a hammer and a staff, each a whole weapon")
+	var owned_kit: Array = SwingBuild.kit_owned(kit)
+	_check(owned_kit.has("tin_blade") and owned_kit.has("tin_arrows") and owned_kit.has("tin_crystal") and owned_kit.has("whirlwind") and owned_kit.has("quake") and not owned_kit.has("iron_dagger") and not owned_kit.has(""), "and it owns just those parts and runes")
+
 	print("RESULT: %s (%d failed)" % ["all passed" if fails == 0 else "FAILED", fails])
 	quit(1 if fails > 0 else 0)

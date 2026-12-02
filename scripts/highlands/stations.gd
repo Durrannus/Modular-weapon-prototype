@@ -16,9 +16,11 @@ extends Node
 ##   smelter    a tin bar from 2 tin ore, a copper bar from 2 copper ore. It glows for a while after (smelter_lit).
 ##   workbench  the Hide Pack (a backpack: 30 slots) and the Hide Satchel (3 by 4); the weapon parts of wood, hide,
 ##              heather, gut and horn: the Wrapped Grip, the Wrapped Bow Grip, the Horn Bow Grip, the Gut String, the
-##              Bound Haft and the Heather-Wrapped Shaft; and tin arrows, fletched with ptarmigan feathers.
+##              Bound Haft and the Heather-Wrapped Shaft. (Tin arrows were made here until version 103.)
 ##   anvil      tin and copper armour (helm, breastplate, leg plates; "mail" and "boots" until version 95) and tin and
-##              copper pickaxes and axes.
+##              copper pickaxes and axes on its first page; since version 103 its other pages (PAGES) make every
+##              blade, bow limb, hammer head, staff head, arrow and crystal kind in tin and copper, and in bronze once
+##              Pip's blueprint is learned (made_recipes, PART_NEEDS).
 ## A part is made once: from then on it is yours at the forge, like a found one. A backpack, a satchel and a tool are
 ## made once too, and only when they are better than what you have. Bars and armour can be made again and again.
 ##
@@ -27,6 +29,13 @@ extends Node
 ## rug is not in the game yet, so the blueprint is on sale at his shop now (folk.gd). Bought, it is the character's
 ## for good (loot.gd's purse, `learned`): the smelter mixes BRONZE BARS (two from 3 copper ore and 1 tin ore) and the
 ## anvil makes a bronze pickaxe and axe from them. A recipe that waits for a blueprint says "learn" (`locked`).
+## WEAPON PARTS AT THE ANVIL (version 103; fix list group 6, item 19; the Weapon Parts doc's crafting rule of 24 November:
+## "any type can be crafted in any metal you have"). The anvil's screen has pages: armour and tools, then swords, bows,
+## arrows, hammers, staffs and crystals (`PAGES`): every blade shape, bow limb, hammer head and staff head, and every
+## arrowhead and crystal cut, in tin, copper and bronze (SwingBuild.CRAFT_*); bronze waits for the blueprint. Each is
+## made once and is yours at the forge from then on. Arrows moved here from the workbench. Claude's: what each takes
+## (`PART_NEEDS`, by the place it takes, in bars of its metal) and the pages.
+##
 ## Claude's: what bronze takes, two bars at a time, the tools' bars. The bronze tools' pictures are the Art builder's
 ## (bronze-items-v1, version 101; Claude's stand-ins in versions 97 to 100).
 ##
@@ -78,7 +87,6 @@ const RECIPES := {
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
 		{"key": "bound_haft", "gives": "part", "id": "bound_haft"},
 		{"key": "heather_shaft", "gives": "part", "id": "heather_shaft"},
-		{"key": "tin_arrows", "gives": "part", "id": "tin_arrows"},
 	],
 	"anvil": [
 		{"key": "tin_helm", "gives": "item", "id": "tin_helm", "n": 1},
@@ -102,13 +110,23 @@ static var NEEDS := {
 	"wrapped_grip": {"hide_small": 2, "wood": 1}, "wrapped_bow_grip": {"hide_small": 2, "wood": 1},
 	"horn_bow_grip": {"goat_horn": 2, "hide_small": 1, "wood": 1}, "gut_string": {"gut": 2},
 	"bound_haft": {"wood": 2, "hide_small": 2}, "heather_shaft": {"heather": 3, "wood": 2},
-	"tin_arrows": {"tin_bar": 1, "feather": 2, "wood": 1},
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
 }
+## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
+## every metal, by what they are (`made_keys`). Other stations have one page.
+const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"]}
+const PAGE_NAMES := {"": "Armour, tools", "sword": "Swords", "bow": "Bows", "arrows": "Arrows", "hammer": "Hammers",
+	"staff": "Staffs", "crystals": "Crystals"}
+## What a weapon part takes at the anvil, by its page ("bar": bars of its own metal). Claude's numbers.
+static var PART_NEEDS := {
+	"sword": {"bar": 3}, "bow": {"bar": 2, "wood": 2}, "arrows": {"bar": 1, "feather": 2, "wood": 1},
+	"hammer": {"bar": 4}, "staff": {"bar": 2, "wood": 1}, "crystals": {"bar": 2},
+}
+
 ## What the blueprints are called (Pip sells them: folk.gd), by what they teach.
 const BLUEPRINTS := {"bronze": "Bronze blueprint"}
 static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
@@ -250,7 +268,44 @@ func spot_of(kind: String) -> Dictionary:
 
 # --- The rules -----------------------------------------------------------------------------
 
+## The weapon parts the anvil makes (version 103): part id -> its recipe ({key, gives "part", id, page, metal, and
+## "learn" for bronze}), made the first time it is asked for.
+static var _made := {}
+
+static func made_recipes() -> Dictionary:
+	if _made.is_empty():
+		for metal in SwingBuild.CRAFT_METALS:
+			for kind in SwingBuild.WEAPON_ORDER:
+				for shape in SwingBuild.CRAFT_HEADS.get(kind, []):
+					_add_made(SwingBuild.made_head(kind, metal, shape), kind, metal)
+			for kind in SwingBuild.CRAFT_SHOTS:
+				for type in SwingBuild.CRAFT_SHOTS[kind]:
+					_add_made(SwingBuild.made_shot(kind, metal, type), "arrows" if kind == "bow" else "crystals", metal)
+	return _made
+
+
+static func _add_made(id: String, page: String, metal: String) -> void:
+	var r := {"key": id, "gives": "part", "id": id, "page": page, "metal": metal}
+	if metal == "bronze":
+		r["learn"] = "bronze"
+	_made[id] = r
+
+
+## The keys one of the anvil's weapon pages lists, top first: tin, then copper, then bronze, each in the order of
+## its types.
+static func made_keys(page: String) -> Array:
+	var out: Array = []
+	for metal in SwingBuild.CRAFT_METALS:
+		for id in made_recipes():
+			var r: Dictionary = _made[id]
+			if str(r["page"]) == page and str(r["metal"]) == metal:
+				out.append(id)
+	return out
+
+
 static func recipe(key: String) -> Dictionary:
+	if made_recipes().has(key):
+		return _made[key]
 	if key.begins_with(BREAK) and Armour.has(key.trim_prefix(BREAK)):
 		var id := key.trim_prefix(BREAK)
 		return {"key": key, "gives": "bars", "id": id, "bar": bars_of(id)[0], "n": bars_of(id)[1]}
@@ -264,6 +319,13 @@ static func recipe(key: String) -> Dictionary:
 static func needs_of(key: String) -> Dictionary:
 	if key.begins_with(BREAK):
 		return {key.trim_prefix(BREAK): 1}
+	if made_recipes().has(key):
+		var r: Dictionary = _made[key]
+		var out := {}
+		var want: Dictionary = PART_NEEDS.get(str(r["page"]), {})
+		for item in want:
+			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(item)] = int(want[item])
+		return out
 	return NEEDS.get(key, {})
 
 
@@ -280,7 +342,9 @@ static func bars_of(id: String) -> Array:
 
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
-func keys_for(kind: String, i: int) -> Array:
+func keys_for(kind: String, i: int, page := "") -> Array:
+	if page != "":
+		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
 		out.append(str(r["key"]))
@@ -308,14 +372,17 @@ func locked(i: int, key: String) -> bool:
 ## The table of weapon parts a part is in: [the place it takes, the weapon], or [] if it is not a part.
 static func part_place(id: String) -> Array:
 	for pair in [[SwingBuild.GRIPS, "grip", "sword"], [SwingBuild.BOW_GRIPS, "grip", "bow"], [SwingBuild.STRINGS, "string", "bow"],
-			[SwingBuild.ARROWS, "arrows", "bow"], [SwingBuild.HAFTS, "haft", "hammer"], [SwingBuild.SHAFTS, "shaft", "staff"]]:
+			[SwingBuild.ARROWS, "arrows", "bow"], [SwingBuild.HAFTS, "haft", "hammer"], [SwingBuild.SHAFTS, "shaft", "staff"],
+			[SwingBuild.BLADES, "blade", "sword"], [SwingBuild.LIMBS, "limbs", "bow"], [SwingBuild.HEADS, "head", "hammer"],
+			[SwingBuild.STAFF_HEADS, "head", "staff"], [SwingBuild.CRYSTALS, "crystal", "staff"]]:
 		if (pair[0] as Dictionary).has(id):
 			return [pair[1], pair[2]]
 	return []
 
 
 static func part_info(id: String) -> Dictionary:
-	for table in [SwingBuild.GRIPS, SwingBuild.BOW_GRIPS, SwingBuild.STRINGS, SwingBuild.ARROWS, SwingBuild.HAFTS, SwingBuild.SHAFTS]:
+	for table in [SwingBuild.GRIPS, SwingBuild.BOW_GRIPS, SwingBuild.STRINGS, SwingBuild.ARROWS, SwingBuild.HAFTS, SwingBuild.SHAFTS,
+			SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS, SwingBuild.CRYSTALS]:
 		if (table as Dictionary).has(id):
 			return table[id]
 	return {}
@@ -324,7 +391,8 @@ static func part_info(id: String) -> Dictionary:
 ## Where a part's small picture is (its forge tray icon).
 static func part_icon(id: String) -> Texture2D:
 	var dirs := {"grip:sword": "grips", "grip:bow": "bow/grips", "string:bow": "bow/strings", "arrows:bow": "bow/arrows",
-		"haft:hammer": "hammer/hafts", "shaft:staff": "staff/shafts"}
+		"haft:hammer": "hammer/hafts", "shaft:staff": "staff/shafts", "blade:sword": "blades", "limbs:bow": "bow/limbs",
+		"head:hammer": "hammer/heads", "head:staff": "staff/heads", "crystal:staff": "staff/crystals"}
 	var place := part_place(id)
 	if place.is_empty():
 		return null
@@ -355,6 +423,8 @@ func text_of(key: String) -> String:
 	match str(r.get("gives", "")):
 		"part":
 			var place := part_place(id)
+			if r.has("metal"):
+				return "%s %s" % [SwingBuild.part_desc(id), _metal_words(id, str(r["metal"]))]
 			return "A %s %s. %s Yours at the forge from now on." % [place[1], place[0], str(part_info(id).get("desc", ""))]
 		"pack":
 			var rows := int(Bag.PACKS[int(r["level"])]["rows"])
@@ -373,6 +443,14 @@ func text_of(key: String) -> String:
 	if Armour.has(id):
 		return "%s Defence %d." % [Armour.text_of(id), Armour.defence_of(id)]
 	return Bag.text_of(id)
+
+
+## What a made part's metal does, in a few words (version 103).
+static func _metal_words(id: String, metal: String) -> String:
+	if SwingBuild.LIMBS.has(id) or SwingBuild.STAFF_HEADS.has(id):
+		return "Its metal is its look: the %s set how hard it hits." % ("arrows" if SwingBuild.LIMBS.has(id) else "crystal")
+	var more := roundi((float(SwingBuild.METALS.get(metal, 5.0)) / float(SwingBuild.METALS["tin"]) - 1.0) * 100.0)
+	return "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
 
 
 static func _times(x: float) -> String:
@@ -464,7 +542,7 @@ func make(i: int, key: String) -> String:
 
 
 static func _station_of(key: String) -> String:
-	if key.begins_with(BREAK):
+	if key.begins_with(BREAK) or made_recipes().has(key):
 		return "anvil"
 	for kind in RECIPES:
 		for r in RECIPES[kind]:

@@ -46,9 +46,9 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
-	"tin_bar": "For tin armour and tools at the anvil, and tin arrows at the workbench.", "copper_bar": "For copper armour and tools at the anvil, and for mending waystones.",
+	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
-	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze tools at the anvil.",
+	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze tools and weapon parts at the anvil.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	"active_blank": "At the forge: infuse it into an active rune, break it down for Memory, or hand it over.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
@@ -62,7 +62,7 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"hide_large": "A mountain goat's hide. For the Hide Satchel, at the workbench.",
 	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
 	"goat_horn": "A mountain goat's horn. For the Horn Bow Grip, at the workbench.",
-	"feather": "From a ptarmigan. For fletching tin arrows, at the workbench.",
+	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
 	"horn_bell": "The Rusted Warhorn's bell, from the white hound. Take all three pieces to the forge to make the horn.",

@@ -469,7 +469,8 @@ func _play() -> void:
 		"a new character and a new world are on the disk as soon as the game starts (%d files written)" % g.saves_written)
 	var on_disk := Save.read(W, "world_1")
 	_check(int(on_disk.get("seed", 0)) == 77 and int(on_disk.get("land", 0)) == WorldGen.GEN and (on_disk.get("dug") as Array).is_empty(), "the world's file holds its number, which making of the land it is, and no changes yet")
-	_check(g.swaps == [true] and g.can_swap and g.builds[0].stowed.size() == 3 and g.owned[0] == null, "a new character carries the four test weapons")
+	_check(g.swaps == [true] and g.can_swap and g.builds[0].stowed.size() == 3 and g.owned[0] == SwingBuild.kit_owned(SwingBuild.TIN_KIT) and g.builds[0].get_data() == SwingBuild.TIN_KIT["sword"],
+		"a new character carries the four tin weapons the cave hands out, owning only their parts (version 103)")
 	var p = g.players[0]
 	var m: LandMap = g.map
 	_check(p.global_position.distance_to(m.spawn * TILE) < 80.0, "and stands outside the cave mouth")
@@ -695,8 +696,8 @@ func _two_players() -> void:
 	var carry := {"builds": [built], "owned": [["wooden_maul", "wooden_haft", "plain_weight", "quake"]], "spirit": [true]}
 	var g = _game([a, b], w, carry)
 	await _frames(5)
-	_check(g.players.size() == 2 and g.swaps == [false, true] and g.can_swap, "two players: the one from the cave has what they built, the new one the four test weapons")
-	_check(g.builds[0].get_data() == built and g.owned[0] == carry["owned"][0] and g.owned[1] == null, "(the cave's hammer and its parts)")
+	_check(g.players.size() == 2 and g.swaps == [false, true] and g.can_swap, "two players: the one from the cave has what they built, the new one the four tin weapons")
+	_check(g.builds[0].get_data() == built and g.owned[0] == carry["owned"][0] and g.owned[1] == SwingBuild.kit_owned(SwingBuild.TIN_KIT), "(the cave's hammer and its parts; the new one's tin weapons' parts)")
 	g.swap_weapon(0)
 	g.swap_weapon(1, "staff")
 	_check(g.builds[0].weapon() == "hammer" and g.builds[1].weapon() == "staff", "only the one with four weapons swaps between them")
@@ -708,7 +709,7 @@ func _two_players() -> void:
 	var cb := Save.read(C, "character_2")
 	_check(ca["weapons"]["hand"] == built and ca["swap"] == false and ca["owned"] == carry["owned"][0] and JSON.stringify(ca["bag"]).contains("stone") and not JSON.stringify(ca["bag"]).contains("wood"),
 		"each player's character is its own file: player one's has the hammer, its parts and the stone")
-	_check(cb["swap"] == true and cb["owned"] == null and JSON.stringify(cb["bag"]).contains("wood") and int(cb["tool"]) == 3 and SwingBuild.weapon_of(cb["weapons"]["hand"][0]) == "staff",
+	_check(cb["swap"] == true and cb["owned"] == SwingBuild.kit_owned(SwingBuild.TIN_KIT) and JSON.stringify(cb["bag"]).contains("wood") and int(cb["tool"]) == 3 and SwingBuild.weapon_of(cb["weapons"]["hand"][0]) == "staff",
 		"player two's has the four weapons, the wood and the mallet picked")
 	# The other way round next time: whoever picks a character plays it.
 	g = _game([cb, ca], Save.read(W, "world_1"))

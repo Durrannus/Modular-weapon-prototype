@@ -54,8 +54,12 @@ const MOVE_NAMES := {"slash": "slash", "overhead": "overhead",
 	"spike_jab": "jab", "spike_swing": "swing", "spin_sweep": "spinning sweep", "sledge_slam": "drawn slam",
 	"bolt": "bolt", "burst": "burst", "spray": "spray", "orb": "orb"}
 
-## A broadsword's damage in each metal. (Later metals each add about a quarter.)
-static var METALS := {"wood": 3.0, "tin": 5.0, "iron": 7.0}   # Darren's lab, 24 Nov (version 57; was 5, 8 and 11)
+## A broadsword's damage in each metal. Wood, tin and iron are Darren's lab, 24 Nov (version 57; were 5, 8 and 11).
+## Copper and bronze are Claude's (version 103): a tenth and a quarter over tin. The Bible's "each adds about a
+## quarter" from tin would put bronze (7.8) over the test kit's iron.
+static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 5.5, "bronze": 6.25, "iron": 7.0}
+## (Copper and bronze since version 103, Claude's: between Darren's tin and iron, about an eighth a step. The Bible's
+## "about a quarter a step" would put bronze above iron at Darren's numbers.)
 
 ## In the prototype every iron shape has two slots: slots come from a blade's
 ## tier, never from its shape.
@@ -72,6 +76,25 @@ const BLADES := {
 	"iron_rapier": {"name": "Iron Rapier", "shape": "rapier", "metal": "iron", "slots": 2, "element": ""},
 	"iron_falchion": {"name": "Iron Falchion", "shape": "falchion", "metal": "iron", "slots": 2, "element": ""},
 	"iron_greatsword": {"name": "Iron Greatsword", "shape": "greatsword", "metal": "iron", "slots": 2, "element": ""},
+	# Made at the anvil (version 103; fix list group 6): every shape in each of the Highlands' metals, one seat each (the
+	# Bible's "crafted, common" tier). The tin broadsword is the tin blade above.
+	"tin_dagger": {"name": "Tin Dagger", "shape": "dagger", "metal": "tin", "slots": 1, "element": ""},
+	"tin_sabre": {"name": "Tin Sabre", "shape": "sabre", "metal": "tin", "slots": 1, "element": ""},
+	"tin_rapier": {"name": "Tin Rapier", "shape": "rapier", "metal": "tin", "slots": 1, "element": ""},
+	"tin_falchion": {"name": "Tin Falchion", "shape": "falchion", "metal": "tin", "slots": 1, "element": ""},
+	"tin_greatsword": {"name": "Tin Greatsword", "shape": "greatsword", "metal": "tin", "slots": 1, "element": ""},
+	"copper_dagger": {"name": "Copper Dagger", "shape": "dagger", "metal": "copper", "slots": 1, "element": ""},
+	"copper_sabre": {"name": "Copper Sabre", "shape": "sabre", "metal": "copper", "slots": 1, "element": ""},
+	"copper_broadsword": {"name": "Copper Broadsword", "shape": "broadsword", "metal": "copper", "slots": 1, "element": ""},
+	"copper_rapier": {"name": "Copper Rapier", "shape": "rapier", "metal": "copper", "slots": 1, "element": ""},
+	"copper_falchion": {"name": "Copper Falchion", "shape": "falchion", "metal": "copper", "slots": 1, "element": ""},
+	"copper_greatsword": {"name": "Copper Greatsword", "shape": "greatsword", "metal": "copper", "slots": 1, "element": ""},
+	"bronze_dagger": {"name": "Bronze Dagger", "shape": "dagger", "metal": "bronze", "slots": 1, "element": ""},
+	"bronze_sabre": {"name": "Bronze Sabre", "shape": "sabre", "metal": "bronze", "slots": 1, "element": ""},
+	"bronze_broadsword": {"name": "Bronze Broadsword", "shape": "broadsword", "metal": "bronze", "slots": 1, "element": ""},
+	"bronze_rapier": {"name": "Bronze Rapier", "shape": "rapier", "metal": "bronze", "slots": 1, "element": ""},
+	"bronze_falchion": {"name": "Bronze Falchion", "shape": "falchion", "metal": "bronze", "slots": 1, "element": ""},
+	"bronze_greatsword": {"name": "Bronze Greatsword", "shape": "greatsword", "metal": "bronze", "slots": 1, "element": ""},
 }
 ## Elemental blades are parked for now (Darren, 3 November), so only iron blades.
 const BLADE_ORDER := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
@@ -154,14 +177,27 @@ static var BOW_FLIGHT := 800.0      # how fast an arrow flies, a second
 static var BOW_MOVE := 0.8          # walking speed while shooting ("slightly slowed")
 
 const LIMBS := {
-	"wooden_shortbow": {"name": "Wooden Shortbow", "shape": "shortbow", "slots": 0,
+	"wooden_shortbow": {"name": "Wooden Shortbow", "metal": "wood", "shape": "shortbow", "slots": 0,
 		"desc": "Three quick shots: a training bow."},
-	"tin_shortbow": {"name": "Tin Shortbow", "shape": "shortbow", "slots": 1,
+	"tin_shortbow": {"name": "Tin Shortbow", "metal": "tin", "shape": "shortbow", "slots": 1,
 		"desc": "Three quick shots: wood, shod with tin."},
-	"iron_shortbow": {"name": "Iron Shortbow", "shape": "shortbow", "slots": 2},
-	"iron_longbow": {"name": "Iron Longbow", "shape": "longbow", "slots": 2},
-	"iron_recurve": {"name": "Iron Recurve", "shape": "recurve", "slots": 2},
-	"iron_hunters": {"name": "Iron Hunter's Bow", "shape": "hunters", "slots": 2},
+	"iron_shortbow": {"name": "Iron Shortbow", "metal": "iron", "shape": "shortbow", "slots": 2},
+	"iron_longbow": {"name": "Iron Longbow", "metal": "iron", "shape": "longbow", "slots": 2},
+	"iron_recurve": {"name": "Iron Recurve", "metal": "iron", "shape": "recurve", "slots": 2},
+	"iron_hunters": {"name": "Iron Hunter's Bow", "metal": "iron", "shape": "hunters", "slots": 2},
+	# Made at the anvil (version 103): every limb in each metal, one seat each. A limb's metal is its look: a bow's damage
+	# is in its arrows (24 Nov).
+	"tin_longbow": {"name": "Tin Longbow", "shape": "longbow", "metal": "tin", "slots": 1},
+	"tin_recurve": {"name": "Tin Recurve", "shape": "recurve", "metal": "tin", "slots": 1},
+	"tin_hunters": {"name": "Tin Hunter's Bow", "shape": "hunters", "metal": "tin", "slots": 1},
+	"copper_shortbow": {"name": "Copper Shortbow", "shape": "shortbow", "metal": "copper", "slots": 1},
+	"copper_longbow": {"name": "Copper Longbow", "shape": "longbow", "metal": "copper", "slots": 1},
+	"copper_recurve": {"name": "Copper Recurve", "shape": "recurve", "metal": "copper", "slots": 1},
+	"copper_hunters": {"name": "Copper Hunter's Bow", "shape": "hunters", "metal": "copper", "slots": 1},
+	"bronze_shortbow": {"name": "Bronze Shortbow", "shape": "shortbow", "metal": "bronze", "slots": 1},
+	"bronze_longbow": {"name": "Bronze Longbow", "shape": "longbow", "metal": "bronze", "slots": 1},
+	"bronze_recurve": {"name": "Bronze Recurve", "shape": "recurve", "metal": "bronze", "slots": 1},
+	"bronze_hunters": {"name": "Bronze Hunter's Bow", "shape": "hunters", "metal": "bronze", "slots": 1},
 }
 const LIMB_ORDER := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 
@@ -194,6 +230,21 @@ const ARROWS := {
 	"iron_bodkin": {"name": "Iron Bodkin Arrows", "metal": "iron", "type": "bodkin"},
 	"iron_fletched": {"name": "Iron Fletched Arrows", "metal": "iron", "type": "fletched"},
 	"iron_barbed": {"name": "Iron Barbed Arrows", "metal": "iron", "type": "barbed"},
+	# Made at the anvil (version 103): every head in each metal.
+	"tin_broadhead": {"name": "Tin Broadhead Arrows", "metal": "tin", "type": "broadhead"},
+	"tin_bodkin": {"name": "Tin Bodkin Arrows", "metal": "tin", "type": "bodkin"},
+	"tin_fletched": {"name": "Tin Fletched Arrows", "metal": "tin", "type": "fletched"},
+	"tin_barbed": {"name": "Tin Barbed Arrows", "metal": "tin", "type": "barbed"},
+	"copper_arrows": {"name": "Copper Arrows", "metal": "copper", "type": "plain"},
+	"copper_broadhead": {"name": "Copper Broadhead Arrows", "metal": "copper", "type": "broadhead"},
+	"copper_bodkin": {"name": "Copper Bodkin Arrows", "metal": "copper", "type": "bodkin"},
+	"copper_fletched": {"name": "Copper Fletched Arrows", "metal": "copper", "type": "fletched"},
+	"copper_barbed": {"name": "Copper Barbed Arrows", "metal": "copper", "type": "barbed"},
+	"bronze_arrows": {"name": "Bronze Arrows", "metal": "bronze", "type": "plain"},
+	"bronze_broadhead": {"name": "Bronze Broadhead Arrows", "metal": "bronze", "type": "broadhead"},
+	"bronze_bodkin": {"name": "Bronze Bodkin Arrows", "metal": "bronze", "type": "bodkin"},
+	"bronze_fletched": {"name": "Bronze Fletched Arrows", "metal": "bronze", "type": "fletched"},
+	"bronze_barbed": {"name": "Bronze Barbed Arrows", "metal": "bronze", "type": "barbed"},
 }
 ## (What the arena offers: since version 101 the iron ones, plain and the four heads. The forge lists every kind as ALL_ARROWS.)
 const ARROW_ORDER := ["iron_arrows", "iron_broadhead", "iron_bodkin", "iron_fletched", "iron_barbed"]
@@ -263,6 +314,18 @@ const HEADS := {
 	"iron_warhammer": {"name": "Iron Warhammer", "shape": "warhammer", "metal": "iron", "slots": 2},
 	"iron_spiked": {"name": "Iron Spiked Hammer", "shape": "spiked", "metal": "iron", "slots": 2},
 	"iron_sledge": {"name": "Iron Sledge", "shape": "sledge", "metal": "iron", "slots": 2},
+	# Made at the anvil (version 103): every head in each metal, one seat each.
+	"tin_warhammer": {"name": "Tin Warhammer", "shape": "warhammer", "metal": "tin", "slots": 1},
+	"tin_spiked": {"name": "Tin Spiked Hammer", "shape": "spiked", "metal": "tin", "slots": 1},
+	"tin_sledge": {"name": "Tin Sledge", "shape": "sledge", "metal": "tin", "slots": 1},
+	"copper_maul": {"name": "Copper Maul", "shape": "maul", "metal": "copper", "slots": 1},
+	"copper_warhammer": {"name": "Copper Warhammer", "shape": "warhammer", "metal": "copper", "slots": 1},
+	"copper_spiked": {"name": "Copper Spiked Hammer", "shape": "spiked", "metal": "copper", "slots": 1},
+	"copper_sledge": {"name": "Copper Sledge", "shape": "sledge", "metal": "copper", "slots": 1},
+	"bronze_maul": {"name": "Bronze Maul", "shape": "maul", "metal": "bronze", "slots": 1},
+	"bronze_warhammer": {"name": "Bronze Warhammer", "shape": "warhammer", "metal": "bronze", "slots": 1},
+	"bronze_spiked": {"name": "Bronze Spiked Hammer", "shape": "spiked", "metal": "bronze", "slots": 1},
+	"bronze_sledge": {"name": "Bronze Sledge", "shape": "sledge", "metal": "bronze", "slots": 1},
 }
 const HEAD_ORDER := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 
@@ -379,15 +442,28 @@ static var MANA_WEAK := 0.5         # a cast with too little mana: its damage...
 static var MANA_SLOW := 0.75        # ...and how fast you cast it
 
 const STAFF_HEADS := {
-	"wooden_apprentice": {"name": "Wooden Apprentice Head", "shape": "apprentice", "slots": 0,
+	"wooden_apprentice": {"name": "Wooden Apprentice Head", "metal": "wood", "shape": "apprentice", "slots": 0,
 		"desc": "Three bolts: a training staff."},
-	"tin_apprentice": {"name": "Tin Apprentice Head", "shape": "apprentice", "slots": 1,
+	"tin_apprentice": {"name": "Tin Apprentice Head", "metal": "tin", "shape": "apprentice", "slots": 1,
 		"desc": "Three bolts: wood, shod with tin."},
-	"iron_apprentice": {"name": "Iron Apprentice Head", "shape": "apprentice", "slots": 2},
-	"iron_storm": {"name": "Iron Storm Head", "shape": "storm", "slots": 2},
-	"iron_wand": {"name": "Iron Wand Head", "shape": "wand", "slots": 2},
-	"iron_rod": {"name": "Iron Rod Head", "shape": "rod", "slots": 2},
-	"iron_orb": {"name": "Iron Orb Head", "shape": "orb", "slots": 2},
+	"iron_apprentice": {"name": "Iron Apprentice Head", "metal": "iron", "shape": "apprentice", "slots": 2},
+	"iron_storm": {"name": "Iron Storm Head", "metal": "iron", "shape": "storm", "slots": 2},
+	"iron_wand": {"name": "Iron Wand Head", "metal": "iron", "shape": "wand", "slots": 2},
+	"iron_rod": {"name": "Iron Rod Head", "metal": "iron", "shape": "rod", "slots": 2},
+	"iron_orb": {"name": "Iron Orb Head", "metal": "iron", "shape": "orb", "slots": 2},
+	# Made at the anvil (version 103): every head in each metal, one seat each. A staff head's metal is its look: a
+	# staff's damage is in its crystal (24 Nov).
+	"tin_wand": {"name": "Tin Wand Head", "shape": "wand", "metal": "tin", "slots": 1},
+	"tin_rod": {"name": "Tin Rod Head", "shape": "rod", "metal": "tin", "slots": 1},
+	"tin_orb": {"name": "Tin Orb Head", "shape": "orb", "metal": "tin", "slots": 1},
+	"copper_apprentice": {"name": "Copper Apprentice Head", "shape": "apprentice", "metal": "copper", "slots": 1},
+	"copper_wand": {"name": "Copper Wand Head", "shape": "wand", "metal": "copper", "slots": 1},
+	"copper_rod": {"name": "Copper Rod Head", "shape": "rod", "metal": "copper", "slots": 1},
+	"copper_orb": {"name": "Copper Orb Head", "shape": "orb", "metal": "copper", "slots": 1},
+	"bronze_apprentice": {"name": "Bronze Apprentice Head", "shape": "apprentice", "metal": "bronze", "slots": 1},
+	"bronze_wand": {"name": "Bronze Wand Head", "shape": "wand", "metal": "bronze", "slots": 1},
+	"bronze_rod": {"name": "Bronze Rod Head", "shape": "rod", "metal": "bronze", "slots": 1},
+	"bronze_orb": {"name": "Bronze Orb Head", "shape": "orb", "metal": "bronze", "slots": 1},
 }
 ## (The storm head is not in it: it is in the lab only, version 101.)
 const STAFF_HEAD_ORDER := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
@@ -428,6 +504,21 @@ const CRYSTALS := {
 	"iron_shard": {"name": "Iron Shard Crystal", "metal": "iron", "type": "shard", "color": Color("#ffec98")},
 	"iron_spike": {"name": "Iron Spike Crystal", "metal": "iron", "type": "spike", "color": Color("#ffec98")},
 	"iron_ring": {"name": "Iron Ring Crystal", "metal": "iron", "type": "ring", "color": Color("#ffec98")},
+	# Made at the anvil (version 103): every cut in each metal.
+	"tin_cluster": {"name": "Tin Cluster Crystal", "metal": "tin", "type": "cluster", "color": Color("#d0dcd8")},
+	"tin_shard": {"name": "Tin Shard Crystal", "metal": "tin", "type": "shard", "color": Color("#d0dcd8")},
+	"tin_spike": {"name": "Tin Spike Crystal", "metal": "tin", "type": "spike", "color": Color("#d0dcd8")},
+	"tin_ring": {"name": "Tin Ring Crystal", "metal": "tin", "type": "ring", "color": Color("#d0dcd8")},
+	"copper_crystal": {"name": "Copper-bound Crystal", "metal": "copper", "type": "point", "color": Color("#f4ac84")},
+	"copper_cluster": {"name": "Copper Cluster Crystal", "metal": "copper", "type": "cluster", "color": Color("#f4ac84")},
+	"copper_shard": {"name": "Copper Shard Crystal", "metal": "copper", "type": "shard", "color": Color("#f4ac84")},
+	"copper_spike": {"name": "Copper Spike Crystal", "metal": "copper", "type": "spike", "color": Color("#f4ac84")},
+	"copper_ring": {"name": "Copper Ring Crystal", "metal": "copper", "type": "ring", "color": Color("#f4ac84")},
+	"bronze_crystal": {"name": "Bronze-bound Crystal", "metal": "bronze", "type": "point", "color": Color("#f2d07c")},
+	"bronze_cluster": {"name": "Bronze Cluster Crystal", "metal": "bronze", "type": "cluster", "color": Color("#f2d07c")},
+	"bronze_shard": {"name": "Bronze Shard Crystal", "metal": "bronze", "type": "shard", "color": Color("#f2d07c")},
+	"bronze_spike": {"name": "Bronze Spike Crystal", "metal": "bronze", "type": "spike", "color": Color("#f2d07c")},
+	"bronze_ring": {"name": "Bronze Ring Crystal", "metal": "bronze", "type": "ring", "color": Color("#f2d07c")},
 }
 ## (What the arena offers: since version 101 the iron ones, the point and the four cuts. The forge lists every kind as ALL_CRYSTALS.)
 const CRYSTAL_ORDER := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
@@ -506,6 +597,92 @@ const TEST_BOW := ["iron_shortbow", "wrapped_bow_grip", "plain_string", ["volley
 ## (The hammer's three active runes, one on each button, and Darren's own passive.)
 const TEST_HAMMER := ["iron_maul", "bound_haft", "plain_weight", ["quake", "bulwark", "hook", "aftershock"]]
 const TEST_STAFF := ["iron_apprentice", "carved_shaft", "plain_cap", ["nova", "lance", "spectre", "chain"], "iron_crystal"]
+
+## What a new Highlands character starts with (version 103; fix list group 6, Claude's choice): the tin weapons the
+## tutorial cave hands out, all four, each with its first rune, and only their parts (`kit_owned`). The iron test
+## weapons stay in the test arena and the lab.
+const TIN_KIT := {
+	"sword": ["tin_blade", "tin_grip", "plain_pommel", ["whirlwind", ""]],
+	"bow": ["tin_shortbow", "tin_bow_grip", "plain_string", ["volley", ""], "tin_arrows"],
+	"hammer": ["tin_maul", "tin_haft", "plain_weight", ["quake", ""]],
+	"staff": ["tin_apprentice", "tin_shaft", "plain_cap", ["lance", ""], "tin_crystal"],
+}
+
+
+## Every part and rune in a kit of weapons ({kind: data}), each once: what a character with it owns.
+static func kit_owned(kit: Dictionary) -> Array:
+	var out: Array = []
+	for kind in kit:
+		var data: Array = kit[kind]
+		for id in [data[0], data[1], data[2]] + (data[3] as Array) + data.slice(4):
+			if str(id) != "" and not (id in out):
+				out.append(str(id))
+	return out
+
+
+## What the anvil makes (version 103; fix list group 6, the Weapon Parts doc's crafting rule of 24 November: "any type
+## can be crafted in any metal you have"): each weapon's head types in each of the Highlands' metals, and a bow's
+## arrowheads and a staff's crystal cuts the same. Bronze waits for Pip's blueprint (stations.gd).
+const CRAFT_METALS := ["tin", "copper", "bronze"]
+const CRAFT_HEADS := {"sword": ["dagger", "sabre", "broadsword", "rapier", "falchion", "greatsword"],
+	"bow": ["shortbow", "longbow", "recurve", "hunters"], "hammer": ["maul", "warhammer", "spiked", "sledge"],
+	"staff": ["apprentice", "wand", "rod", "orb"]}
+const CRAFT_SHOTS := {"bow": ["plain", "broadhead", "bodkin", "fletched", "barbed"], "staff": ["point", "cluster", "shard", "spike", "ring"]}
+
+
+## The id of a weapon's head of that shape in that metal (the tin broadsword is the cave's tin blade).
+static func made_head(kind: String, metal: String, shape: String) -> String:
+	if kind == "sword" and metal == "tin" and shape == "broadsword":
+		return "tin_blade"
+	return "%s_%s" % [metal, shape]
+
+
+## The id of a bow's arrows or a staff's crystal of that type in that metal (plain arrows and point crystals are the
+## metal's own: tin_arrows, copper_crystal).
+static func made_shot(kind: String, metal: String, type: String) -> String:
+	if type == "plain":
+		return metal + "_arrows"
+	if type == "point":
+		return metal + "_crystal"
+	return "%s_%s" % [metal, type]
+
+
+## Every part one weapon's anvil page makes in one metal: its heads, then its shots.
+static func made_parts(kind: String, metal: String) -> Array:
+	var out: Array = []
+	for shape in CRAFT_HEADS.get(kind, []):
+		out.append(made_head(kind, metal, shape))
+	for type in CRAFT_SHOTS.get(kind, []):
+		out.append(made_shot(kind, metal, type))
+	return out
+
+
+## What a part is made of: its metal ("" for one that has none, a grip or a pommel).
+static func metal_of(id: String) -> String:
+	for table in [BLADES, LIMBS, HEADS, STAFF_HEADS, ARROWS, CRYSTALS]:
+		if (table as Dictionary).has(id):
+			return str((table as Dictionary)[id].get("metal", ""))
+	return ""
+
+
+## A part's line of words, as the forge says it (a head with its usual partner: tin arrows, a tin crystal).
+static func part_desc(id: String) -> String:
+	if BLADES.has(id):
+		return str(blade_info(id)["desc"])
+	if LIMBS.has(id):
+		return str(limb_info(id, "tin_arrows")["desc"])
+	if HEADS.has(id):
+		return str(hammer_info(id)["desc"])
+	if STAFF_HEADS.has(id):
+		return str(staff_info(id, "tin_crystal")["desc"])
+	if ARROWS.has(id):
+		return shot_desc("bow", id)
+	if CRYSTALS.has(id):
+		return shot_desc("staff", id)
+	for table in [POMMELS, GRIPS, BOW_GRIPS, STRINGS, HAFTS, WEIGHTS, SHAFTS, CAPS]:
+		if (table as Dictionary).has(id):
+			return str((table as Dictionary)[id].get("desc", ""))
+	return ""
 
 
 ## The parts of one weapon, by the place they take: its heads (a sword's blades, a

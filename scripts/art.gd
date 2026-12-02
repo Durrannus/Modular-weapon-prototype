@@ -29,7 +29,13 @@ static func texture(rel_path: String) -> Texture2D:
 	var path := ART_DIR + rel_path
 	var img := image(path)
 	if img == null and stand_in(rel_path) != "":
-		img = image(ART_DIR + stand_in(rel_path))
+		var lent := stand_in(rel_path)
+		img = image(ART_DIR + lent)
+		# (A metal's stand-in borrowed from another metal's picture is recoloured for its own: version 103.)
+		var metal := rel_path.get_file().get_slice("_", 0)
+		var ramp = json(STAND_INS).get("tint", {}).get(metal, null)
+		if img != null and ramp is Array and not lent.get_file().begins_with(metal + "_"):
+			img = _tinted(img, ramp)
 	if img != null:
 		tex = ImageTexture.create_from_image(img)
 	_cache[rel_path] = tex
@@ -57,6 +63,29 @@ static func stand_in(rel_path: String) -> String:
 	return ""
 
 
+## A picture recoloured for a metal (version 103): its steel-blue and grey pixels (not the outline, the wood, the
+## leather or the gem) take the metal's three colours, dark to light, by how light each was.
+static func _tinted(src: Image, ramp: Array) -> Image:
+	var img := src.duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var cols: Array = ramp.map(func(c): return Color(str(c)))
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a <= 0.0 or c.v <= 0.17:
+				continue
+			var hue := c.h * 360.0
+			if not (c.s < 0.12 or (hue >= 190.0 and hue <= 270.0 and c.s < 0.5)):
+				continue
+			var l := clampf((c.v - 0.25) / 0.73, 0.0, 1.0)
+			var k: Color = (cols[0] as Color).lerp(cols[1], l / 0.5) if l < 0.5 else (cols[1] as Color).lerp(cols[2], (l - 0.5) / 0.5)
+			k.a = c.a
+			img.set_pixel(x, y, k)
+	return img
+
+
 ## A book (bow.json, hammer.json, staff.json) lends a stand-in the entry of the part it borrows from.
 static func _lend(rel_path: String, out: Dictionary) -> void:
 	var lent: Dictionary = json(STAND_INS).get("books", {}).get(rel_path, {})
@@ -68,6 +97,9 @@ static func _lend(rel_path: String, out: Dictionary) -> void:
 			var to := str(lent[section][from])
 			if not part.has(from) and part.has(to):
 				part[from] = (part[to] as Dictionary).duplicate(true)
+				# A borrowed crystal keeps its own bolt colour (SwingBuild's), not the
+				# lender's: a copper crystal's bolts are copper (version 103).
+				(part[from] as Dictionary).erase("colour")
 
 
 ## A PNG from the game's files, or null. It is read through the game's own file

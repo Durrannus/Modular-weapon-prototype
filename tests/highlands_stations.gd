@@ -62,6 +62,7 @@ func _run() -> void:
 	_where()
 	await _in_game()
 	await _screen()
+	await _anvil_pages()
 	await _saved()
 	print("%s  the crafting stations: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -110,7 +111,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 24, "the three stations make 24 things between them (%d; bronze bars, a bronze pickaxe and axe since version 97)" % n)
+	_check(n == 23, "the three stations make 23 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1},
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -352,12 +353,12 @@ func _in_game() -> void:
 	_check(st.name_of("break:tin_helm") == "Break down: tin helm" and st.text_of("break:tin_helm").contains("1 tin bar"), "(its row and words: \"%s\")" % st.text_of("break:tin_helm"))
 	# The workbench: parts once; the pack and the satchel once.
 	_give(bag, {"hide_small": 20, "hide_large": 6, "gut": 10, "goat_horn": 4, "feather": 6, "heather": 6, "wood": 10})
-	for key in ["wrapped_grip", "wrapped_bow_grip", "horn_bow_grip", "gut_string", "bound_haft", "heather_shaft", "tin_arrows"]:
+	for key in ["wrapped_grip", "wrapped_bow_grip", "horn_bow_grip", "gut_string", "bound_haft", "heather_shaft"]:
 		var id := str(Stations.recipe(key)["id"])
 		var before: int = bag.count("hide_small")
 		_check(st.why_not(0, key) == "" and st.make(0, key) == "" and id in g.owned[0], "the workbench makes the %s: it is yours at the forge" % st.name_of(key))
 		_check(st.why_not(0, key) == "You have it already." and st.make(0, key) != "", "(once)")
-	_check(bag.count("goat_horn") == 2 and bag.count("gut") == 8 and bag.count("heather") == 3 and bag.count("feather") == 4, "and each took what it needs")
+	_check(bag.count("goat_horn") == 2 and bag.count("gut") == 8 and bag.count("heather") == 3 and bag.count("feather") == 6, "and each took what it needs (feathers are the anvil's arrows' now)")
 	_check(int(bag.pack) == 0 and bag.cap() == Bag.SLOTS, "(no backpack yet: %d slots)" % bag.cap())
 	_check(st.make(0, "hide_pack") == "" and int(bag.pack) == 1 and bag.cap() == Bag.SLOTS + Bag.COLS, "the Hide Pack: your inventory grows to %d slots" % bag.cap())
 	_check(st.why_not(0, "hide_pack") == "You have it already.", "(once)")
@@ -413,7 +414,7 @@ func _screen() -> void:
 	sc.move(-1)
 	sc.root.queue_redraw()
 	await _frames(2)
-	_check(sc.row == many - 1 and sc.top == many - StationScreen.shown_rows(many) and sc.top > 0, "up from the top goes to the way out, and the list scrolls down to it (top row %d)" % sc.top)
+	_check(sc.row == many - 1 and sc.top == many - StationScreen.shown_rows(many, sc.rows_at()) and sc.top > 0, "up from the top goes to the way out, and the list scrolls down to it (top row %d)" % sc.top)
 	sc.move(1)
 	await _frames(2)
 	_check(sc.row == 0 and sc.top == 0, "and back round to the top")
@@ -455,6 +456,116 @@ func _screen() -> void:
 	key.pressed = true
 	sc._input(key)
 	_check(not sc.is_open and not g.get_tree().paused, "Backspace leaves")
+	await _leave(g)
+
+
+# --- The anvil's weapon parts (version 103) ---------------------------------------------------
+func _anvil_pages() -> void:
+	var pages: Array = Stations.PAGES["anvil"]
+	_check(pages == ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"], "the anvil has seven pages: armour and tools, then swords, bows, arrows, hammers, staffs and crystals")
+	var sizes := {"sword": 18, "bow": 12, "arrows": 15, "hammer": 12, "staff": 12, "crystals": 15}
+	for page in sizes:
+		var keys: Array = Stations.made_keys(page)
+		_check(keys.size() == sizes[page], "the %s page makes %d things: every type in tin, copper and bronze (%d)" % [page, sizes[page], keys.size()])
+		var bad: Array = []
+		for k in keys:
+			var r: Dictionary = Stations.recipe(k)
+			var info: Dictionary = Stations.part_info(k)
+			var metal := str(info.get("metal", ""))
+			if info.is_empty() or Stations.part_icon(k) == null or str(r.get("metal", "")) != metal \
+					or not Stations.needs_of(k).has(metal + "_bar") or SwingBuild.metal_of(k) != metal \
+					or (str(r.get("learn", "")) == "bronze") != (metal == "bronze") or Stations._station_of(k) != "anvil":
+				bad.append(k)
+		_check(bad.is_empty(), "each is a weapon part with its tray picture, made of its metal's bars, bronze only with Pip's blueprint %s" % str(bad))
+	_check(Stations.made_keys("sword")[0] == "tin_dagger" and Stations.made_keys("sword").has("tin_blade") and Stations.made_keys("sword")[-1] == "bronze_greatsword", "tin first, bronze last; the tin broadsword is the cave's tin blade")
+	_check(Stations.made_keys("arrows").has("copper_arrows") and Stations.made_keys("crystals").has("bronze_crystal") and Stations.made_keys("crystals").has("tin_ring"), "plain arrows and point crystals in every metal, and every cut")
+	_check(Stations.needs_of("tin_longbow") == {"tin_bar": 2, "wood": 2} and Stations.needs_of("copper_broadhead") == {"copper_bar": 1, "feather": 2, "wood": 1}, "a bow takes bars and wood, arrows bars, feathers and wood")
+	_check(not Stations.made_recipes().has("tin_storm") and not Stations.made_recipes().has("iron_dagger"), "no storm head (the lab's) and nothing of iron (the test kit's)")
+
+	var g = _game(515151)
+	await _frames(4)
+	var st = g.stations
+	var sc = st.screen
+	var bag = g.tools.bag_of(0)
+	_check(g.owned[0] is Array and (g.owned[0] as Array).has("tin_blade"), "a new character owns the cave's tin weapons")
+	_check(st.why_not(0, "tin_blade") == "You have it already.", "so the tin broadsword says it is had already")
+	_check(st.why_not(0, "copper_sabre").begins_with("You need 3 copper bar"), "without bars the copper sabre says what it needs: \"%s\"" % st.why_not(0, "copper_sabre"))
+	_give(bag, {"copper_bar": 3})
+	_check(st.make(0, "copper_sabre") == "" and (g.owned[0] as Array).has("copper_sabre") and bag.count("copper_bar") == 0, "with three copper bars it is made: the copper sabre is the character's at the forge")
+	_give(bag, {"bronze_bar": 6})
+	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul").begins_with("Buy Pip's"), "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
+	g.loot.learn(0, "bronze")
+	_check(st.make(0, "bronze_maul") == "" and (g.owned[0] as Array).has("bronze_maul") and bag.count("bronze_bar") == 2, "once learned, four bronze bars make a bronze maul")
+	_check(st.text_of("copper_sabre").contains("Copper hits 10% harder than tin.") and st.text_of("tin_wand").contains("Its metal is its look"), "what each says of its metal")
+
+	# The screen's pages, by the keyboard, the pad and the mouse.
+	var anvil: Dictionary = st.spot_of("anvil")
+	_put(g, _front(anvil))
+	await _frames(6)
+	st.open(0, "anvil")
+	await _frames(12)
+	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 13, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
+	sc.root.queue_redraw()
+	await _frames(2)
+	var last: Rect2 = sc.tab_rects[-1][0]
+	_check(sc.tab_rects.size() == 7 and last.end.x <= StationScreen.BOX.end.x - 8.0, "its seven tabs fit across the plate (the last ends at %d)" % int(last.end.x))
+	var first_row_y: float = StationScreen.BOX.position.y + sc.rows_at()
+	_check(last.end.y <= first_row_y, "and sit above the list")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_D
+	key.pressed = true
+	sc._input(key)
+	_check(sc.page == 1 and sc.page_key() == "sword" and sc.rows().size() == 19 and sc.keys()[0] == "tin_dagger", "D turns to the swords: eighteen blades and the way out (%d rows)" % sc.rows().size())
+	sc.move(1)
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_RIGHT
+	key.pressed = true
+	sc._input(key)
+	_check(sc.page == 2 and sc.row == 0 and sc.top == 0, "the right arrow turns on to the bows, back at the top")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	pad.pressed = true
+	sc._input(pad)
+	_check(sc.page_key() == "arrows", "the right bumper turns to the arrows")
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_LEFT
+	pad.pressed = true
+	sc._input(pad)
+	_check(sc.page_key() == "bow", "d-pad left turns back")
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
+	pad.pressed = true
+	sc._input(pad)
+	_check(sc.page_key() == "sword", "and the left bumper")
+	key = InputEventKey.new()
+	key.physical_keycode = KEY_A
+	key.pressed = true
+	sc._input(key)
+	sc._input(key)
+	_check(sc.page_key() == "crystals", "A turns back, round past the first page to the last")
+	sc.root.queue_redraw()
+	await _frames(2)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = (sc.tab_rects[4][0] as Rect2).get_center()
+	sc._input(click)
+	_check(sc.page_key() == "hammer", "a click on a tab turns to it")
+	sc.move(0)
+	_give(bag, {"tin_bar": 4})
+	var enter := InputEventKey.new()
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	sc.row = 0
+	sc._input(enter)
+	_check((g.owned[0] as Array).has("tin_maul") and bag.count("tin_bar") == 4, "the tin maul is the cave's: had already, nothing taken")
+	sc.row = 1
+	sc._input(enter)
+	_check((g.owned[0] as Array).has("tin_warhammer") and bag.count("tin_bar") == 0, "Enter makes the tin warhammer under the cursor")
+	sc.close()
+	st.open(0, "anvil")
+	_check(sc.page == 0, "it opens on its first page again")
+	sc.close()
 	await _leave(g)
 
 

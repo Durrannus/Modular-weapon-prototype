@@ -535,19 +535,36 @@ func _scroll_tray(by: float) -> void:
 ## What the arc of the spirit's own seat is called (version 55: Rattlecrown's first kill gives it).
 const TROPHY_WORD := "Trophy"
 
-## Every part id, in tray order (the cave shows the owned ones from this list).
-const ALL_BLADES := ["wooden_blade", "tin_blade", "iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
+## Every part id, in tray order (the cave and the Highlands show the owned ones from this list). Since version 103 the
+## anvil's tin, copper and bronze parts come between the wooden and the iron ones.
+const ALL_BLADES := ["wooden_blade", "tin_dagger", "tin_sabre", "tin_blade", "tin_rapier", "tin_falchion",
+	"tin_greatsword", "copper_dagger", "copper_sabre", "copper_broadsword", "copper_rapier", "copper_falchion",
+	"copper_greatsword", "bronze_dagger", "bronze_sabre", "bronze_broadsword", "bronze_rapier", "bronze_falchion",
+	"bronze_greatsword", "iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion",
+	"iron_greatsword"]
 const ALL_GRIPS := ["wooden_grip", "tin_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
-const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
+const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "tin_longbow", "tin_recurve", "tin_hunters",
+	"copper_shortbow", "copper_longbow", "copper_recurve", "copper_hunters", "bronze_shortbow", "bronze_longbow",
+	"bronze_recurve", "bronze_hunters", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters"]
 const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
-const ALL_HEADS := ["wooden_maul", "tin_maul", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
+const ALL_HEADS := ["wooden_maul", "tin_maul", "tin_warhammer", "tin_spiked", "tin_sledge", "copper_maul",
+	"copper_warhammer", "copper_spiked", "copper_sledge", "bronze_maul", "bronze_warhammer", "bronze_spiked",
+	"bronze_sledge", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft"]
 ## (The storm head is in the lab only since version 101: an old save that has it keeps it, but the forge never shows it.)
-const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
+const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "tin_wand", "tin_rod", "tin_orb",
+	"copper_apprentice", "copper_wand", "copper_rod", "copper_orb", "bronze_apprentice", "bronze_wand", "bronze_rod",
+	"bronze_orb", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
 const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft"]
 const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]     # (version 86: the workbench's gut string)
-const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "iron_arrows", "iron_broadhead", "iron_bodkin", "iron_fletched", "iron_barbed"]
-const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
+const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "tin_broadhead", "tin_bodkin", "tin_fletched", "tin_barbed",
+	"copper_arrows", "copper_broadhead", "copper_bodkin", "copper_fletched", "copper_barbed", "bronze_arrows",
+	"bronze_broadhead", "bronze_bodkin", "bronze_fletched", "bronze_barbed", "iron_arrows", "iron_broadhead",
+	"iron_bodkin", "iron_fletched", "iron_barbed"]
+const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "tin_cluster", "tin_shard", "tin_spike", "tin_ring",
+	"copper_crystal", "copper_cluster", "copper_shard", "copper_spike", "copper_ring", "bronze_crystal",
+	"bronze_cluster", "bronze_shard", "bronze_spike", "bronze_ring", "iron_crystal", "iron_cluster", "iron_shard",
+	"iron_spike", "iron_ring"]
 
 ## The rows of the first tab for each weapon, top to bottom:
 ## [heading, card kind, the ids the arena offers, every id (the cave shows the owned ones)].

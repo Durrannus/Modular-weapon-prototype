@@ -1285,6 +1285,11 @@ func _equipment() -> void:
 		"each point of defence takes DEFENCE_SHARE off a hit, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
 	await _frames(10)
+	# (The arena's iron test sword, as a pick-screen character had until version 103: these numbers are its.)
+	g.builds[0].load_test("D")
+	g.owned[0] = null
+	g.players[0].set_weapon(g.weapon_stats(0))
+	await _frames(2)
 	var packs = g.packs
 	var gear = g.gear
 	var p = g.players[0]

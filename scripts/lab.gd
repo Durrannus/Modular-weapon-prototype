@@ -169,6 +169,8 @@ static func _build_rows() -> void:
 	var g := "Metal: one hit of a broadsword"
 	_add(p, g, "Wood", "build:METALS/wood", "", 0.5, 0.5, 500.0)
 	_add(p, g, "Tin", "build:METALS/tin", "", 0.5, 0.5, 500.0)
+	_add(p, g, "Copper", "build:METALS/copper", "", 0.25, 0.25, 500.0)
+	_add(p, g, "Bronze", "build:METALS/bronze", "", 0.25, 0.25, 500.0)
 	_add(p, g, "Iron", "build:METALS/iron", "", 0.5, 0.5, 500.0)
 	g = "The chain of three"
 	_add(p, g, "The third hit, against a normal hit", _moves("power", 1.1), "%", 0.05, 0.5, 5.0, "chain_finisher")
@@ -761,6 +763,16 @@ static func _build_rows() -> void:
 	_add(p, g, "Tin ore for two bronze bars", "stations:NEEDS/bronze_bar/tin_ore", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Bronze bars for a bronze pickaxe or axe", ["stations:NEEDS/bronze_pickaxe/bronze_bar", "stations:NEEDS/bronze_axe/bronze_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Tin bars from a piece of scrap armour", "stations:SCRAP_BARS", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a blade", "stations:PART_NEEDS/sword/bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a bow's limbs", "stations:PART_NEEDS/bow/bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Wood for a bow's limbs", "stations:PART_NEEDS/bow/wood", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Bars for arrows", "stations:PART_NEEDS/arrows/bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Feathers for arrows", "stations:PART_NEEDS/arrows/feather", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Wood for arrows", "stations:PART_NEEDS/arrows/wood", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Bars for a hammer head", "stations:PART_NEEDS/hammer/bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a staff head", "stations:PART_NEEDS/staff/bar", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Wood for a staff head", "stations:PART_NEEDS/staff/wood", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Bars for a crystal", "stations:PART_NEEDS/crystals/bar", "n", 1.0, 1.0, 20.0)
 	g = "Chests taken up and put down"
 	_add(p, g, "Blows of the pickaxe to take a chest up", "loot:CHEST_BLOWS", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Put down this near the cave mouth, in tiles", "loot:STORE_REACH", "", 1.0, 2.0, 200.0)

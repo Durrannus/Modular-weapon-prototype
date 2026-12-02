@@ -12,6 +12,10 @@ extends CanvasLayer
 ## Version 97: a recipe that waits for one of Pip's blueprints is listed with "learn" (bronze bars at the smelter);
 ## at the anvil each kind of armour you carry has a row to break it down (stations.gd `keys_for`); and a list longer
 ## than the plate (the anvil's, with those rows) scrolls, with a small arrow at the end that has more.
+##
+## Version 103: the anvil has pages, named on tabs under its name (stations.gd `PAGES`): its armour and tools, then the
+## weapon parts it makes in every metal, by what they are. A / D, the arrow keys, the d-pad's left and right, the
+## stick or the bumpers turn them, and a click on a tab.
 
 signal closed(i: int)
 
@@ -31,6 +35,8 @@ const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
 const BOX := Rect2(100, 18, 440, 304)
 const LIST_W := 200.0         # the list's width; what is under the cursor is on the right of it
 const ROWS_AT := 46.0         # the rows' top, down from the plate's
+const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
+const TABS_AT := 34.0         # the tabs' top, down from the plate's
 const LEAVE := "Leave"
 const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil"}
 
@@ -46,6 +52,8 @@ var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
 var top := 0                  # a long list (version 97): the first row shown
+var page := 0                 # which of the station's pages is shown (version 103: the anvil's)
+var tab_rects: Array = []     # for the mouse: [[Rect2, page]]
 var root: Control
 
 
@@ -63,7 +71,31 @@ func _ready() -> void:
 ## What this station makes, top row first (its recipes' keys; at the anvil, then a row to break down each kind of
 ## armour the player carries).
 func keys() -> Array:
-	return stations.keys_for(kind, who)
+	return stations.keys_for(kind, who, page_key())
+
+
+## The station's pages: "" for its own recipes, and at the anvil the weapon parts' pages (version 103).
+func pages() -> Array:
+	return stations.PAGES.get(kind, [""])
+
+
+func page_key() -> String:
+	var all := pages()
+	return str(all[clampi(page, 0, all.size() - 1)])
+
+
+## Turns to the next page (dir 1) or the one before (-1).
+func flip(dir: int) -> void:
+	if pages().size() <= 1:
+		return
+	page = posmod(page + dir, pages().size())
+	row = 0
+	top = 0
+	Sfx.play(self, "click", -12.0, 1.1)
+
+
+func rows_at() -> float:
+	return PAGED_ROWS_AT if pages().size() > 1 else ROWS_AT
 
 
 ## The rows, top first: what it makes, then the way out.
@@ -83,6 +115,7 @@ func open(i: int, which: String) -> void:
 	is_open = true
 	row = 0
 	top = 0
+	page = 0
 	note = ""
 	opened_at = t
 	root.visible = true
@@ -135,14 +168,17 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
-		if jm.axis != JOY_AXIS_LEFT_Y:
+		if jm.axis != JOY_AXIS_LEFT_Y and jm.axis != JOY_AXIS_LEFT_X:
 			return
 		var key := "%d:%d" % [jm.device, jm.axis]
 		if absf(jm.axis_value) < 0.3:
 			stick_ready[key] = true
 		elif absf(jm.axis_value) > 0.6 and stick_ready.get(key, true):
 			stick_ready[key] = false
-			move(1 if jm.axis_value > 0.0 else -1)
+			if jm.axis == JOY_AXIS_LEFT_X:
+				flip(1 if jm.axis_value > 0.0 else -1)
+			else:
+				move(1 if jm.axis_value > 0.0 else -1)
 		return
 	if not event.is_pressed() or event.is_echo() or t - opened_at < 0.15:
 		return
@@ -152,13 +188,23 @@ func _input(event: InputEvent) -> void:
 			KEY_BACKSPACE, KEY_ESCAPE: close_by_hand()
 			KEY_W, KEY_UP: move(-1)
 			KEY_S, KEY_DOWN: move(1)
+			KEY_A, KEY_LEFT: flip(-1)
+			KEY_D, KEY_RIGHT: flip(1)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_START: confirm()
 			JOY_BUTTON_B: close_by_hand()
 			JOY_BUTTON_DPAD_UP: move(-1)
 			JOY_BUTTON_DPAD_DOWN: move(1)
+			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER: flip(-1)
+			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER: flip(1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var m := (root.make_input_local(event) as InputEventMouseButton).position
+		for tr in tab_rects:
+			if (tr[0] as Rect2).has_point(m):
+				if int(tr[1]) != page:
+					flip(int(tr[1]) - page)
+				return
 		if _under_mouse() >= 0:
 			confirm()
 
@@ -222,19 +268,19 @@ func _made_words(key: String) -> String:
 
 # --- Drawing ------------------------------------------------------------------------------
 
-## How far apart the rows are, for this many: 22, closer with more (the anvil's thirteen).
-static func row_pitch(n: int) -> float:
-	return clampf(floorf((BOX.size.y - ROWS_AT - 14.0) / float(maxi(n, 1))), 18.0, 22.0)
+## How far apart the rows are, for this many: 22, closer with more (the anvil's thirteen). `at`: where they start.
+static func row_pitch(n: int, at := ROWS_AT) -> float:
+	return clampf(floorf((BOX.size.y - at - 14.0) / float(maxi(n, 1))), 18.0, 22.0)
 
 
 ## How many rows the plate shows at once; a longer list scrolls (version 97).
-static func shown_rows(n: int) -> int:
-	return mini(n, floori((BOX.size.y - ROWS_AT - 14.0) / row_pitch(n)))
+static func shown_rows(n: int, at := ROWS_AT) -> int:
+	return mini(n, floori((BOX.size.y - at - 14.0) / row_pitch(n, at)))
 
 
 ## Keeps the row under the cursor in view.
 func _scroll(n: int) -> void:
-	var seen := shown_rows(n)
+	var seen := shown_rows(n, rows_at())
 	top = clampi(top, 0, maxi(n - seen, 0))
 	if row < top:
 		top = row
@@ -326,15 +372,31 @@ func _draw_screen() -> void:
 	if stations.players.size() > 1:
 		_words(silk, Vector2(x, y + 16.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
 
+	# The pages' tabs (the anvil's, version 103).
+	tab_rects = []
+	if pages().size() > 1:
+		var tx := x
+		for n in pages().size():
+			var label := str(stations.PAGE_NAMES.get(str(pages()[n]), pages()[n])).to_upper()
+			var tw := silk.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
+			var tr := Rect2(tx, y + TABS_AT, tw, 15.0)
+			tab_rects.append([tr, n])
+			var on := n == page
+			if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", tr, 3):
+				root.draw_rect(tr, AMBER if on else FAINT, false, 1.0)
+			_words(silk, Vector2(tr.position.x + 6.0, tr.position.y + 11.0), label, 8, AMBER if on else DIM)
+			tx += tw + 3.0
+
 	# The list.
 	var made := keys()
 	var all := rows()
+	var at := rows_at()
 	row = clampi(row, 0, all.size() - 1)
-	var pitch := row_pitch(all.size())
+	var pitch := row_pitch(all.size(), at)
 	_scroll(all.size())
-	var seen := shown_rows(all.size())
+	var seen := shown_rows(all.size(), at)
 	for k in range(top, top + seen):
-		var rr := Rect2(x, y + ROWS_AT + float(k - top) * pitch, LIST_W, pitch - 3.0)
+		var rr := Rect2(x, y + at + float(k - top) * pitch, LIST_W, pitch - 3.0)
 		var on := k == row
 		rects.append([rr, k])
 		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
@@ -365,16 +427,16 @@ func _draw_screen() -> void:
 	# A list that scrolls: a small arrow at whichever end has more.
 	var mid := x + floorf(LIST_W * 0.5)
 	if top > 0:
-		var ay := y + ROWS_AT - 6.0
+		var ay := y + at - 6.0
 		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay + 3.0), Vector2(mid + 4.0, ay + 3.0), Vector2(mid, ay - 1.0)]), DIM)
 	if top + seen < all.size():
-		var ay := y + ROWS_AT + float(seen) * pitch + 1.0
+		var ay := y + at + float(seen) * pitch + 1.0
 		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay), Vector2(mid + 4.0, ay), Vector2(mid, ay + 4.0)]), DIM)
 
 	# The one under the cursor, on the right.
 	var px := x + LIST_W + 14.0
 	var pw := r.end.x - 16.0 - px
-	var py := y + ROWS_AT
+	var py := y + at
 	var foot := y + r.size.y - 18.0
 	if row < made.size():
 		var key := str(made[row])
@@ -418,4 +480,7 @@ func _draw_screen() -> void:
 	# The bottom band: what the buttons do.
 	for band in 3:
 		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
-	root.draw_string(pix, Vector2(10, SCREEN.y - 16), "W / S or stick: choose     Enter or A: make it     Backspace or B: leave", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+	var hint := "W / S or stick: choose     Enter or A: make it     Backspace or B: leave"
+	if pages().size() > 1:
+		hint = "W / S or stick: choose     A / D or bumpers: page     Enter or A: make it     B: leave"
+	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)

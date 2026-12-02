@@ -1030,7 +1030,8 @@ func _blanks() -> void:
 	_check(g.tools.bag_of(0).count("passive_blank") == 0 and loot.blanks_found == loot.blank_cap(), "once the world has given its share, no more")
 	loot.blanks_found = 1
 	# What a stone can become.
-	_check(loot.infusions(1, "passive_blank").is_empty(), "somebody who can fit every rune already (a pick-screen character) has nothing to infuse")
+	g.owned[1] = null                       # (since version 103 a pick-screen character owns its tin weapons' parts only)
+	_check(loot.infusions(1, "passive_blank").is_empty(), "somebody who can fit every rune already (a test character) has nothing to infuse")
 	g.owned[1] = ["iron_broadsword", "wrapped_grip", "plain_pommel", "whirlwind", "leap", "ghostwield", "weak_point"]
 	_check(g.builds[1].weapon() == "sword" and loot.infusions(1, "passive_blank") == ["shockwave", "shards"], "a passive stone: the sword's passives they cannot fit yet (%s)" % str(loot.infusions(1, "passive_blank")))
 	_check(loot.infusions(1, "active_blank").is_empty(), "(they have all three of its actives)")

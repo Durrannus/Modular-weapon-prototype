@@ -534,7 +534,9 @@ func weapon_stats(i: int) -> Dictionary:
 
 
 ## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.
-## A new character made on the pick screen (and anyone who is not saved): the arena's test weapons, all four.
+## A new character made on the pick screen (and anyone who is not saved): since version 103 the tin weapons the cave
+## hands out, all four, each with its first rune, owning only their parts (SwingBuild.TIN_KIT; fix list group 6, Claude's
+## choice). Until then it was the arena's iron test weapons with every part; a character saved that way keeps them.
 func _arm() -> void:
 	var got: Array = carry.get("builds", [])
 	while characters.size() < players.size():
@@ -556,11 +558,13 @@ func _arm() -> void:
 			players[i].with_spirit = bool((carry.get("spirit", []) as Array)[i]) if i < (carry.get("spirit", []) as Array).size() else true
 			swaps.append(false)
 		else:
-			builds[i].load_test("D")
-			builds[i].stowed["bow"] = SwingBuild.TEST_BOW.duplicate(true)
-			builds[i].stowed["hammer"] = SwingBuild.TEST_HAMMER.duplicate(true)
-			builds[i].stowed["staff"] = SwingBuild.TEST_STAFF.duplicate(true)
-			owned.append(null)
+			var kit: Dictionary = SwingBuild.TIN_KIT
+			builds[i].set_data((kit["sword"] as Array).duplicate(true))
+			builds[i].stowed["bow"] = (kit["bow"] as Array).duplicate(true)
+			builds[i].stowed["hammer"] = (kit["hammer"] as Array).duplicate(true)
+			builds[i].stowed["staff"] = (kit["staff"] as Array).duplicate(true)
+			builds[i].changed.emit()
+			owned.append(SwingBuild.kit_owned(kit))
 			swaps.append(true)
 	can_swap = true in swaps
 	# Empty hands (version 71): a character saved with its weapon taken off comes back that way.
