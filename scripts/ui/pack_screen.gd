@@ -194,6 +194,7 @@ func open(i: int) -> bool:
 	if not any_open():
 		get_tree().paused = true
 	v.open = true
+	_redraw_hud()
 	v.side = 0
 	v.page = 0                   # (it always opens on the inventory: the Character page is one press away)
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
@@ -233,6 +234,7 @@ func close(i: int) -> void:
 		return
 	var v: View = views[i]
 	v.open = false
+	_redraw_hud()
 	v.held = {}
 	v.chest = -1
 	v.shut_at = -1.0
@@ -241,6 +243,13 @@ func close(i: int) -> void:
 		root.visible = false
 		get_tree().paused = false
 	closed.emit(i)
+
+
+## The chests' plate on the play screen (loot.gd) leaves the Warhorn's pieces off while the inventory is open (version
+## 98): it is drawn again now, though the game stands still.
+func _redraw_hud() -> void:
+	if loot != null and "panel" in loot and loot.panel != null:
+		loot.panel.queue_redraw()
 
 
 func close_all() -> void:
