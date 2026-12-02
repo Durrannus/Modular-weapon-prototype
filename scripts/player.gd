@@ -34,6 +34,9 @@ static var MOVE_SPEED := 220.0      # about 3.7 body heights a second, like Core
 static var SIZE := 1.0              # how big the player is drawn, and how far their swing reaches and their body takes up
 static var PACE := 1.0              # how fast they walk, as a share of MOVE_SPEED
 static var HURT_SHARE := 1.0        # how much of every blow, trap and fall they take
+## Version 113 (Darren, 2 December, of the words naming each rune as it fires: "I want them removed, it was just for
+## testing"): off in play; the lab's switch (All weapons > Testing) turns them back on.
+static var RUNE_WORDS := 0          # 1: a rune's name (or what it did) floats up over the player as it fires
 var body_circle: CircleShape2D
 const ACCEL := 3000.0          # full speed in about 4 frames
 const DECEL := 4200.0          # stops in about 3
@@ -1279,7 +1282,7 @@ func arrow_hit(a, e) -> void:
 	if a.through == 0 and not copied:
 		# Once for each arrow, however many enemies it goes on through.
 		if a.pierce > 0 and a.streak == "pierce_trail":
-			_label("PIERCE!", SwingBuild.FITTINGS["pierce"]["color"])
+			_rune_word("PIERCE!", SwingBuild.FITTINGS["pierce"]["color"])
 		_hit_refund()
 		if steady_rune.get("per_hit", false):
 			_add_steady(SwingBuild.STEADY_HIT)
@@ -1602,7 +1605,7 @@ func _fit_arrow(a, finisher: bool) -> void:
 			a.heavy = true
 			for i in steady_rune["effects"]:
 				_flash_effect(i)
-			_label("STEADY AIM x3!", SwingBuild.FITTINGS["steady_aim"]["color"])
+			_rune_word("STEADY AIM x3!", SwingBuild.FITTINGS["steady_aim"]["color"])
 
 
 ## Takes `seconds` off the recharge of the button that has the rune `id` (Shale Limbs, version 110: each Volley arrow
@@ -1675,7 +1678,7 @@ func _ricochet(a, e, dmg: float) -> void:
 			str(a.kind), SwingBuild.SPLIT_WAYS if split else 0) > 0:
 		for i in fired:
 			_flash_effect(i)
-		_label("RICOCHET!", col)
+		_rune_word("RICOCHET!", col)
 
 
 ## Sends a Ricochet arrow from `from` to the nearest enemy that isn't in `struck`
@@ -1791,7 +1794,7 @@ func _add_steady(more: float) -> void:
 		Sfx.play(self, "click", -15.0, 1.0 + 0.12 * float(steady_step()))
 	if steady >= cap - 0.0001 and not steady_full:
 		steady_full = true
-		_label("STEADY AIM +%d%%!" % roundi(cap * 100.0), SwingBuild.FITTINGS["steady_aim"]["color"])
+		_rune_word("STEADY AIM +%d%%!" % roundi(cap * 100.0), SwingBuild.FITTINGS["steady_aim"]["color"])
 
 
 ## How many of the ring's five steps are lit.
@@ -2052,7 +2055,7 @@ func _add_momentum(landed: int) -> void:
 	Sfx.play(self, "click", -14.0, 0.9 + 0.12 * float(momentum))
 	if momentum >= SwingBuild.MOMENTUM_STEPS and not momentum_full:
 		momentum_full = true
-		_label("MOMENTUM +%d%%!" % roundi(momentum_bonus() * 100.0), SwingBuild.FITTINGS["momentum"]["color"])
+		_rune_word("MOMENTUM +%d%%!" % roundi(momentum_bonus() * 100.0), SwingBuild.FITTINGS["momentum"]["color"])
 
 
 func _drop_momentum() -> void:
@@ -2160,7 +2163,7 @@ func _add_stagger(e, points: float) -> void:
 	Sfx.play(self, "finisher", -5.0, 1.6)
 	if game_time - stagger_said > 0.3:
 		stagger_said = game_time
-		_label("STAGGER!" if power <= 1.0 else "STAGGER x3!", col)
+		_rune_word("STAGGER!" if power <= 1.0 else "STAGGER x3!", col)
 
 
 ## On Dodge on Momentum and Stagger: a dodge counts as a hit (for Stagger, on the
@@ -2361,7 +2364,7 @@ func _hook(size: float, hit: float, saved: bool, col: Color, quick := false, aga
 			lunge_timer = (float(ticks) - 0.5) * tick
 			lunge_speed = travel / (float(ticks) * tick)
 			_dust(global_position + FEET)
-		_label("TOO HEAVY!", col)
+		_rune_word("TOO HEAVY!", col)
 		return false
 	if best.dead:
 		return true
@@ -2520,7 +2523,7 @@ func _bulwark_block(from: Vector2, shield := -1) -> void:
 	if bulwark_hits <= 0:
 		_bulwark_burst(col)
 	else:
-		_label("BLOCKED!", col)
+		_rune_word("BLOCKED!", col)
 
 
 ## Enemies broke the shield: it bursts. Everything near you is stunned and
@@ -2590,7 +2593,7 @@ func _bulwark_burst(col: Color) -> void:
 		e.knock = (rel.normalized() if rel.length() > 0.5 else Vector2.RIGHT) * 220.0 * float(e.knock_resist)
 	shake = maxf(shake, 10.0)
 	Sfx.play(self, "slam", -6.0, 1.5)
-	_label("SHIELD BURST!", col)
+	_rune_word("SHIELD BURST!", col)
 
 
 # --- The staff's runes ---------------------------------------------------------------
@@ -2717,11 +2720,11 @@ func _overflow_cast(full: bool) -> Dictionary:
 		_flash_effect(i)
 	if blast:
 		overflow_said = game_time
-		_label("OVERFLOW BLAST!", SwingBuild.FITTINGS["overflow"]["color"])
+		_rune_word("OVERFLOW BLAST!", SwingBuild.FITTINGS["overflow"]["color"])
 		shake = maxf(shake, 4.0)
 	elif game_time - overflow_said > 1.5:
 		overflow_said = game_time
-		_label("OVERFLOW +%d%%!" % roundi(bonus * 100.0), SwingBuild.FITTINGS["overflow"]["color"])
+		_rune_word("OVERFLOW +%d%%!" % roundi(bonus * 100.0), SwingBuild.FITTINGS["overflow"]["color"])
 	return out
 
 
@@ -2921,7 +2924,7 @@ func _chain_bolt(a, at: Vector2, hits: Array) -> void:
 	if made > 0 and not copied:
 		for i in fired:
 			_flash_effect(i)
-		_label("CHAIN!" if power <= 1.0 else "CHAIN x%s!" % str(snappedf(power, 0.5)).trim_suffix(".0"), col)
+		_rune_word("CHAIN!" if power <= 1.0 else "CHAIN x%s!" % str(snappedf(power, 0.5)).trim_suffix(".0"), col)
 
 
 ## Lightning from `from` to the nearest enemy that isn't in `struck`, then on to
@@ -3254,7 +3257,7 @@ func _summon_spectre(effects: Array) -> void:
 	var burst := float(weapon.get("damage", 8.0)) * SwingBuild.SPECTRE_BURST * power / SwingBuild.SPECTRE_POWER if bursts else 0.0
 	var who := _spectre_target()
 	who.take_spectre(self, time, power, SwingBuild.SPLIT_WAYS if split else clampi(count, 1, SwingBuild.MAX_COUNT), burst, split)
-	_label("SPECTRE!" if power < 1.0 else "SPECTRE x2!", GHOST_COLOR)
+	_rune_word("SPECTRE!" if power < 1.0 else "SPECTRE x2!", GHOST_COLOR)
 
 
 ## A Spectre comes to stand with you, called by `by` (yourself, or a teammate):
@@ -3586,7 +3589,7 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			shake = maxf(shake, 9.0 + 2.0 * minf(float(mark["power"]), 3.0))
 			hit_pause = maxf(hit_pause, 0.05)
 			Sfx.play(self, "finisher", -3.0, 1.5)
-			_label("WEAK POINT!", col)
+			_rune_word("WEAK POINT!", col)
 			_apply_elements(e, dmg * (1.0 + bonus))
 			if roles != null and not ghost:
 				roles.landed(self, e, true, boosted, was_hp)
@@ -4048,7 +4051,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			else:
 				_snipe_shots(power, col, _split(effect))
 				if snipe_perfect:
-					_label("PERFECT SNIPE!", col)
+					_rune_word("PERFECT SNIPE!", col)
 					return
 		"aftershock":
 			# Where the swing landed (On Dodge: where the dodge began). Every Hit's are
@@ -4123,7 +4126,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 				if hold_turns > 1:
 					# (Only the first pulse of a hold is named, and each time it grows.)
 					if grew:
-						_label("LANCE x%d!" % stage, col)
+						_rune_word("LANCE x%d!" % stage, col)
 					return
 		"spectre":
 			# (Its button calls it straight away, so this is On Dodge. That belongs to
@@ -4189,7 +4192,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 	if ghost:
 		return
 	if id == "weak_point":
-		_label("MARKED", col)
+		_rune_word("MARKED", col)
 	else:
 		# (A Snipe's strength also says how well it was let go, so only Saved Up is named.)
 		var shown := power
@@ -4197,7 +4200,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			shown = 3.0 if int(weapon["effects"][effect].get("every", 1)) > 1 else 1.0
 		elif id in ["quake", "nova", "lance"] and q.get("why", "") == "dodge":
 			shown = 1.0   # (a dodge's is a half one: not worth a number)
-		_label(str(SwingBuild.FITTINGS[id]["name"]).to_upper() + ("!" if shown <= 1.0 else " x%s!" % str(snappedf(shown, 0.5)).trim_suffix(".0")), col)
+		_rune_word(str(SwingBuild.FITTINGS[id]["name"]).to_upper() + ("!" if shown <= 1.0 else " x%s!" % str(snappedf(shown, 0.5)).trim_suffix(".0")), col)
 
 
 # --- Active runes ---------------------------------------------------------------
@@ -4464,7 +4467,7 @@ func _summon_ghost(b: int, effects: Array) -> void:
 		arrive.follow = self
 		arrive.follow_offset = _off_hand_point()
 	Sfx.play(self, "ghost", -5.0)
-	_label("GHOSTWIELD!" if power < 1.0 else "GHOSTWIELD x2!", GHOST_COLOR)
+	_rune_word("GHOSTWIELD!" if power < 1.0 else "GHOSTWIELD x2!", GHOST_COLOR)
 
 
 ## The ghost sword goes: its time is up, you were knocked out, or the sword
@@ -4986,6 +4989,13 @@ func _fx_root() -> Node:
 
 ## A word that floats up over the player. Two at once (PAYBACK and MARKED off one finisher) never sit on top of
 ## each other, nor on a word over an enemy: scripts/fx/words.gd finds each its room.
+## A rune's name, or what it did, floating up over the player: only with the lab's switch on (`RUNE_WORDS`, version 113).
+func _rune_word(text: String, col: Color) -> void:
+	if RUNE_WORDS > 0:
+		_label(text, col)
+
+
+## A few words floating up over the player (the tools' notes, a potion's health and the perks' words use it too).
 func _label(text: String, col: Color) -> void:
 	var l := RuneFx.new()
 	l.kind = "text"

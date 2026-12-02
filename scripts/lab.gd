@@ -183,6 +183,8 @@ static func _build_rows() -> void:
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)
 	g = "Found parts"
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
+	g = "Testing"
+	_add(p, g, "Name each rune over you as it fires (1 = on)", "player:RUNE_WORDS", "n", 1.0, 0.0, 1.0)
 
 	p = "Sword"
 	g = "Every sword"

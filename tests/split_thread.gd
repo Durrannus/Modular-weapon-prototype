@@ -8,6 +8,7 @@ extends SceneTree
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
+const Lab := preload("res://scripts/lab.gd")
 const ArrowScript := preload("res://scripts/arrow.gd")
 const Art := preload("res://scripts/art.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
@@ -233,6 +234,7 @@ func _run() -> void:
 
 	_rules()
 	_readable()
+	await _no_words()
 	await _sword_runes()
 	await _bow_runes()
 	await _hammer_runes()
@@ -255,6 +257,29 @@ func _readable() -> void:
 	_check(whole and going, "a floating word is solid, outline and all, until %d%% of its life, then fades out" % roundi(RuneFx.HOLD * 100.0))
 	_check(RuneFx.EDGE_W >= 4.0 and RuneFx.EDGE_SHARE >= 0.75 and RuneFx.EDGE_INK.get_luminance() < 0.1,
 		"Split's small whirlwinds have a dark edge, an art pixel either side of their pale arcs")
+
+
+## Version 113 (Darren: "I want them removed, it was just for testing"): no rune names float up in play; the lab's
+## switch (All weapons > Testing) brings them back.
+func _no_words() -> void:
+	var PlayerScript: GDScript = load("res://scripts/player.gd")
+	var words := func() -> Array: return _fx("text").filter(func(c): return str(c.text).begins_with("SHOCKWAVE"))
+	_check(int(PlayerScript.get("RUNE_WORDS")) == 0, "the rune words are off in the game's own numbers")
+	await _sword("shockwave", true)
+	p._fire_rune_now(_q())
+	await _frames(3)
+	_check(words.call().is_empty(), "a rune fired with the words off: no word over the player")
+	await _frames(60)
+	PlayerScript.set("RUNE_WORDS", 1)
+	await _sword("shockwave", true)
+	p._fire_rune_now(_q())
+	await _frames(3)
+	_check(words.call().size() == 1, "with the lab's switch on: SHOCKWAVE! floats up, as before (%d)" % words.call().size())
+	PlayerScript.set("RUNE_WORDS", 0)
+	await _frames(60)
+	Lab.setup()
+	var lab_row: Dictionary = Lab.by_id.get("player:RUNE_WORDS", {})
+	_check(not lab_row.is_empty() and str(lab_row.get("page", "")) == "All weapons", "the switch is in the lab: All weapons > Testing")
 
 
 # --- The rules ----------------------------------------------------------------------------------------------------
