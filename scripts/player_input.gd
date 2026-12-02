@@ -29,21 +29,23 @@ var pause_pressed := false
 var ability_held: Array = [false, false, false]
 var ability_pressed: Array = [false, false, false]
 var aim_offset := Vector2.ZERO   # "net" only: the mouse, as an offset from the player
-## Tools (the Highlands: Darren, 22 November 2026, "One work button", then "would rather cycle tools to what u need
-## rather than auto picking it"). The work button uses the tool that is picked; the cycle buttons pick the next or
-## the one before. F, C and the mouse wheel; or the left trigger and Select. They are only read where `tools` is
-## switched on. There, F is no longer a second "use" key and the left trigger no longer a second dodge button.
+## The Highlands' equipment bar (`tools` switches it on). Version 96 (Darren, 1 December 2026: "i want the weapon to be
+## in a slot 1 on the bar and you equip the tools in hand like terraria"): what is in your hand is picked on the bar,
+## and the attack button uses it, so there is no work button any more and F and the left trigger are what they are
+## everywhere else (F a second "use" key, the left trigger a second dodge button). C, the mouse wheel and Select step
+## along the bar; on a controller the cross is the bar's too (Claude's choice): left and right step along it, up puts
+## the weapon in your hand, down the tool or thing you held last. There the cross no longer walks (the left stick does).
 var tools := false
-var work_held := false
-var work_pressed := false
 var tool_next_pressed := false
 var tool_prev_pressed := false
+var weapon_pressed := false     # the cross's up: the weapon back in your hand
+var back_pressed := false       # the cross's down: the tool or thing you held last
 ## The hotbar (version 70): keys 1 to 8 pick a slot straight away. The slot pressed this tick (0 to 7), or -1.
 var slot_pick := -1
 var _slot_latch := -1
 
-var _was := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "work": false, "tool_next": false, "tool_prev": false}
-var _latched := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "work": false, "tool_next": false, "tool_prev": false}
+var _was := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false}
+var _latched := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false}
 
 const STICK_DEAD := 0.25
 const TRIGGER_ON := 0.4
@@ -121,16 +123,18 @@ func _event_is(event: InputEvent, name: String) -> bool:
 		var k := (event as InputEventKey).physical_keycode
 		match name:
 			"dash": return k == KEY_SPACE or k == KEY_SHIFT
-			"interact": return k == KEY_E or (k == KEY_F and not tools)
+			"interact": return k == KEY_E or k == KEY_F
 			"ability2": return k == KEY_Q
 			"ability3": return k == KEY_R
-			"work": return tools and k == KEY_F
 			"tool_next": return tools and k == KEY_C
 		return false
 	if event is InputEventJoypadButton:
 		var j := (event as InputEventJoypadButton).button_index
 		match name:
-			"tool_next": return tools and j == JOY_BUTTON_BACK
+			"tool_next": return tools and (j == JOY_BUTTON_BACK or j == JOY_BUTTON_DPAD_RIGHT)
+			"tool_prev": return tools and j == JOY_BUTTON_DPAD_LEFT
+			"bar_weapon": return tools and j == JOY_BUTTON_DPAD_UP
+			"bar_back": return tools and j == JOY_BUTTON_DPAD_DOWN
 			"attack": return j == JOY_BUTTON_X
 			"dash": return j == JOY_BUTTON_A
 			"interact": return j == JOY_BUTTON_Y
@@ -146,17 +150,14 @@ func _held(name: String) -> bool:
 		"any":
 			if name == "pause":
 				return false
-			if name == "work" or name == "tool_next" or name == "tool_prev":
+			if name == "tool_next" or name == "tool_prev" or name == "bar_weapon" or name == "bar_back":
 				return tools and Input.is_action_pressed(name)
-			if tools and (name == "dash" or name == "interact"):
-				return Input.is_action_pressed(name + "_tools")
 			return Input.is_action_pressed(name)
 		"kbm":
 			match name:
 				"attack": return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 				"dash": return Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_SHIFT)
-				"interact": return Input.is_physical_key_pressed(KEY_E) or (not tools and Input.is_physical_key_pressed(KEY_F))
-				"work": return tools and Input.is_physical_key_pressed(KEY_F)
+				"interact": return Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_F)
 				"tool_next": return tools and Input.is_physical_key_pressed(KEY_C)
 				"ability1": return Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 				"ability2": return Input.is_physical_key_pressed(KEY_Q)
@@ -164,9 +165,11 @@ func _held(name: String) -> bool:
 		"pad":
 			match name:
 				"attack": return Input.is_joy_button_pressed(device, JOY_BUTTON_X) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT) > TRIGGER_ON
-				"dash": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or (not tools and Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON)
-				"work": return tools and Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON
-				"tool_next": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_BACK)
+				"dash": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON
+				"tool_next": return tools and (Input.is_joy_button_pressed(device, JOY_BUTTON_BACK) or Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT))
+				"tool_prev": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)
+				"bar_weapon": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP)
+				"bar_back": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)
 				"interact": return Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
 				"pause": return Input.is_joy_button_pressed(device, JOY_BUTTON_START)
 				"ability1": return Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER)
@@ -189,7 +192,8 @@ func poll() -> void:
 		return
 	match kind:
 		"any":
-			move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			# (Where the bar is on, the cross is the bar's: the walking actions without it.)
+			move = Input.get_vector("walk_left", "walk_right", "walk_up", "walk_down") if tools else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 			stick_aim = Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down")
 		"kbm":
 			var v := Vector2.ZERO
@@ -201,10 +205,11 @@ func poll() -> void:
 			stick_aim = Vector2.ZERO
 		"pad":
 			var v := _pad_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT): v.x -= 1.0
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT): v.x += 1.0
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP): v.y -= 1.0
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN): v.y += 1.0
+			if not tools:
+				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT): v.x -= 1.0
+				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT): v.x += 1.0
+				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP): v.y -= 1.0
+				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN): v.y += 1.0
 			move = v.limit_length(1.0)
 			stick_aim = _pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	var pressed := {}
@@ -220,10 +225,10 @@ func poll() -> void:
 	pause_pressed = pressed["pause"]
 	ability_held = [_was["ability1"], _was["ability2"], _was["ability3"]]
 	ability_pressed = [pressed["ability1"], pressed["ability2"], pressed["ability3"]]
-	work_held = _was["work"]
-	work_pressed = pressed["work"]
 	tool_next_pressed = pressed["tool_next"]
 	tool_prev_pressed = pressed["tool_prev"]
+	weapon_pressed = pressed["bar_weapon"]
+	back_pressed = pressed["bar_back"]
 	slot_pick = _slot_latch
 	_slot_latch = -1
 
@@ -239,9 +244,9 @@ func clear() -> void:
 	pause_pressed = false
 	ability_held = [false, false, false]
 	ability_pressed = [false, false, false]
-	work_held = false
-	work_pressed = false
 	tool_next_pressed = false
 	tool_prev_pressed = false
+	weapon_pressed = false
+	back_pressed = false
 	slot_pick = -1
 	_slot_latch = -1

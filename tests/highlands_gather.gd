@@ -1,7 +1,7 @@
 extends "res://tests/highlands_tools.gd"
 ## Gathering heather and flowers by hand (version 84; Darren, 29 November 2026: "I want flowers to be gatherable too add
-## that to gatherables note for potions later"): what can be gathered, the work button doing it with whichever tool is
-## picked (and the tool's own work first), the inventory, what the plant leaves in the ground, growing back, the world
+## that to gatherables note for potions later"): what can be gathered, the attack button doing it with whichever tool is
+## in the hand (version 96; the work button before) (and the tool's own work first), the inventory, what the plant leaves in the ground, growing back, the world
 ## save, and the pad's button for it. Prints PASS / FAIL lines.
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_gather.gd
@@ -87,16 +87,17 @@ func _gathering() -> void:
 		g.rig.snap()
 		await _frames(4)
 		g.land.settle()
-		await _press(p, "tool_next_pressed")
-		await _press(p, "tool_next_pressed")
-		_check(tools.tool_of(0) == "mallet", "the mallet is picked")
+		_check(tools.weapon_in_hand(0), "(the weapon is in the hand to start with: version 96)")
+		for n in 3:
+			await _press(p, "tool_next_pressed")
+		_check(tools.tool_of(0) == "mallet", "the mallet is picked (three along the bar from the weapon)")
 		var before: int = tools.bag_of(0).count("heather")
 		var picked_before: int = m.picked.size()
 		var cx := int(pl["x"]) / (LandMap.CHUNK * LandMap.TILE_PX)
 		var cy := int(pl["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)
 		var whole := Painter.paint(m, cx, cy)
 		await _work(p, 1)
-		_check(tools.bag_of(0).count("heather") == before + 1 and m.picked.size() == picked_before + 1, "one press of the work button gathers a heather bush: one heather in the inventory")
+		_check(tools.bag_of(0).count("heather") == before + 1 and m.picked.size() == picked_before + 1, "one press of the attack button with a tool in the hand gathers a heather bush: one heather in the inventory")
 		var got := ""
 		for key in m.picked:
 			got = str(key)
@@ -128,7 +129,7 @@ func _gathering() -> void:
 			var kind: String = fp["item"]
 			_check(kind == Tools.flower_of(str(fp["n"])), "the clump's picture says which flower it is")
 			await _work(p, 1)
-			_check(tools.bag_of(0).count(kind) == 1 and m.is_picked(int(fp["x"]), int(fp["y"])), "the work button gathers it: one %s in the inventory" % kind)
+			_check(tools.bag_of(0).count(kind) == 1 and m.is_picked(int(fp["x"]), int(fp["y"])), "the attack button gathers it: one %s in the inventory" % kind)
 			var still := false
 			for q in tools.plants_near(p.global_position):
 				if int(q["x"]) == int(fp["x"]) and int(q["y"]) == int(fp["y"]):
@@ -151,12 +152,13 @@ func _gathering() -> void:
 		m._plants_by_chunk[ck] = kept + [{"n": "heath_0", "x": foot.x, "y": foot.y}]
 		var found: Dictionary = tools.find(p, hands, rock[1])
 		_check(tools.tool_of(0) == "pickaxe" and found.has("tile"), "with the pickaxe, rock in reach is struck before a heather bush in front of it")
-		await _press(p, "tool_prev_pressed")
+		await _slot(p, 3)
 		found = tools.find(p, hands, rock[1])
 		_check(tools.tool_of(0) == "mallet" and found.has("plant"), "with the mallet, which has nothing of its own there, the bush is gathered")
 		m._plants_by_chunk[ck] = kept
-	# The pad: the left trigger is the work button.
+	# The pad: the attack button (X or the right trigger) works the tool in the hand (version 96; it was the left trigger).
 	var src := FileAccess.get_file_as_string("res://scripts/player_input.gd")
-	_check(src.contains("\"work\": return tools and Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT)"), "on a controller the left trigger gathers (the work button)")
+	_check(src.contains("\"attack\": return Input.is_joy_button_pressed(device, JOY_BUTTON_X) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT)") and not src.contains("\"work\""),
+		"on a controller the attack button gathers with a tool in the hand (there is no work button any more)")
 	g.queue_free()
 	await _frames(3)

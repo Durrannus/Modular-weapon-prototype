@@ -118,11 +118,13 @@ func _press(p, field: String) -> void:
 	await physics_frame
 
 
-## One swing of the tool in hand, the way the player looks.
-func _work(p) -> void:
-	p.input.work_held = true
+## One swing of a tool, the way the player looks: the pickaxe in the hand (version 96: the tools are held, and the
+## attack button works them).
+func _work(g, p) -> void:
+	g.tools.hold_tool(g.players.find(p), "pickaxe")
+	p.input.attack_held = true
 	await _frames(16)
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
 
@@ -383,7 +385,7 @@ func _cage() -> void:
 	_check(_prompt(g, "Pip's cage: clear the roost first"), "(over the cage)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 0 and folk.pip == 0, "and a blow does nothing")
 	p.input.stick_aim = Vector2.UP
-	await _work(p)
+	await _work(g, p)
 	_check(folk.cage_hits == 0, "nor a tool's")
 	await _press(p, "interact_pressed")
 	_check(folk.cage_hits == 0, "nor the use button")
@@ -408,7 +410,7 @@ func _cage() -> void:
 	_check(folk.cage_hits == 2 and folk.pip == 0, "the use button is a blow")
 	await _frames(20)
 	p.input.stick_aim = Vector2.UP
-	await _work(p)
+	await _work(g, p)
 	_check(folk.cage_hits == 3 and folk.pip == 1, "a tool's blow is one too, and the third breaks it (%d blows)" % folk.cage_hits)
 	_check(str(_quest(folk, "smoke")["text"]).begins_with("Clear the roost"), "(the quest waits for him to say his piece)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 3, "(a broken cage takes no more)")
@@ -871,9 +873,10 @@ func _shots() -> void:
 	await _snap("05_a_blow")
 	p.input.stick_aim = Vector2.UP          # (a tool swings where you were aiming as the swing began)
 	await _frames(20)
-	p.input.work_held = true
+	g.tools.hold_tool(0, "pickaxe")
+	p.input.attack_held = true
 	await _frames(13)
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _snap("06_a_tool_strikes_it")
 	await _frames(SWING_TICKS + 2)
 	_put(g, p, folk.pip_landing() + Vector2(-44, 26))

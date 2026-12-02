@@ -192,10 +192,11 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 	g.land.settle()
 
 
+## Works the tool in the hand for so many swings (the attack button: version 96).
 func _work(p, swings: int) -> void:
-	p.input.work_held = true
+	p.input.attack_held = true
 	await _frames((swings - 1) * SWING_TICKS + 16)
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
 
@@ -473,7 +474,9 @@ func _play() -> void:
 	var m: LandMap = g.map
 	_check(p.global_position.distance_to(m.spawn * TILE) < 80.0, "and stands outside the cave mouth")
 
-	# Dig rock, mine tin, fell a pine, with the tools themselves.
+	# Dig rock, mine tin, fell a pine, with the tools themselves (the weapon is in the hand to start with: the pickaxe
+	# is one along the bar).
+	await _press(p, "tool_next_pressed")
 	var rock: Array = _face(m, LandMap.ROCK)
 	await _stand(g, p, rock[0], rock[1])
 	await _work(p, 3)
@@ -672,12 +675,12 @@ func _old_and_broken() -> void:
 	# Tools this game does not have, and a bag that is too full.
 	c = Save.read(C, "character_1")
 	c["belt"] = {"pickaxe": "starmetal", "axe": "", "mallet": "basic"}
-	c["tool"] = 1
+	c["tool"] = 2         # (the axe's slot)
 	c["bag"] = [["stone", 5000], ["wood", -2], "rubbish"]
 	g = _game([c], Save.read(W, "world_2"))
 	await _frames(5)
 	var h = g.tools.hands[0]
-	_check(h.belt == {"pickaxe": "basic", "axe": "", "mallet": "basic"} and h.tool == 0 and h.bag.count("stone") == 99 and h.bag.slots.size() == 1, "a make of tool this game does not have is the basic one, a tool that is not on the belt is not picked, and the bag cannot be overfilled")
+	_check(h.belt == {"pickaxe": "basic", "axe": "", "mallet": "basic"} and h.tool == -1 and h.slot == 0 and h.bag.count("stone") == 99 and h.bag.slots.size() == 1, "a make of tool this game does not have is the basic one, a tool that is not on the belt is not picked (the weapon is in the hand), and the bag cannot be overfilled")
 	await _leave(g)
 
 
@@ -705,7 +708,7 @@ func _two_players() -> void:
 	var cb := Save.read(C, "character_2")
 	_check(ca["weapons"]["hand"] == built and ca["swap"] == false and ca["owned"] == carry["owned"][0] and JSON.stringify(ca["bag"]).contains("stone") and not JSON.stringify(ca["bag"]).contains("wood"),
 		"each player's character is its own file: player one's has the hammer, its parts and the stone")
-	_check(cb["swap"] == true and cb["owned"] == null and JSON.stringify(cb["bag"]).contains("wood") and int(cb["tool"]) == 2 and SwingBuild.weapon_of(cb["weapons"]["hand"][0]) == "staff",
+	_check(cb["swap"] == true and cb["owned"] == null and JSON.stringify(cb["bag"]).contains("wood") and int(cb["tool"]) == 3 and SwingBuild.weapon_of(cb["weapons"]["hand"][0]) == "staff",
 		"player two's has the four weapons, the wood and the mallet picked")
 	# The other way round next time: whoever picks a character plays it.
 	g = _game([cb, ca], Save.read(W, "world_1"))
@@ -1010,6 +1013,7 @@ func _shots() -> void:
 		spot = _face(m, LandMap.TIN)
 	var step := Vector2i(int(spot[1].x), int(spot[1].y))
 	var next: Vector2i = spot[0]
+	await _press(p, "tool_next_pressed")      # (the pickaxe in the hand)
 	for n in 4:
 		if m.is_rock(next.x, next.y) and not m.fixed(next.x, next.y):
 			await _stand(g, p, next, spot[1])

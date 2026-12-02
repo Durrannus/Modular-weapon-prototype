@@ -220,7 +220,7 @@ func _ready() -> void:
 	tools.players = players
 	add_child(tools)
 	for p in players:
-		p.input.tools = true                  # F and the left trigger use the tool, C and Select pick the next
+		p.input.tools = true                  # the equipment bar: C, the wheel, Select and the cross step along it
 	foes = Foes.new()
 	foes.game = self
 	foes.map = map
@@ -574,9 +574,13 @@ func swap_weapon(i: int, to := "") -> void:
 	if i >= 0 and i < swaps.size() and swaps[i]:
 		if hands_empty(i) and to == "" and not players[i].is_down:
 			set_hands_empty(i, false)      # (with empty hands the swap button takes the weapon back up first)
+			if tools != null:
+				tools.hold_weapon(i)
 			Sfx.play(self, "click", -8.0)
 			return
 		super.swap_weapon(i, to)
+		if tools != null and to == "":
+			tools.hold_weapon(i)           # (the weapon swapped to is in the hand: version 96)
 
 
 ## Each saved character's tool belt, picked tool, inventory and backpack, its coins, Memory and kept things, its

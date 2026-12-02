@@ -860,9 +860,27 @@ const ABILITY_PROMPTS := {"kbm": ["mouse_right", "q", "r"], "pad": ["pad_rb", "p
 ## teal) and the thread rings' mid bronze.
 const RUNE_INK := {"active": Color("#a886c8"), "passive": Color("#6ab0a4")}
 const THREAD_INK := Color("#cf8a48")
-## What each thread is called after a rune's name ("Whirlwind twice"); the Gilded
-## Grip's ruby seat, which is no thread, says what it does.
-const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge", "ruby": "once more"}
+## What each thread is called after a rune's name ("Whirlwind twice"). (The Gilded Grip's ruby seat said "once more"
+## there until version 96; it has a line of its own now: ruby_words.)
+const SUMMARY_WORDS := {"twice": "twice", "wider": "wider", "every_hit": "every hit", "saved_up": "saved up", "on_dodge": "on dodge"}
+## THE RUBY SEAT (version 96). Darren, 1 December 2026, after playing version 92: "when a slot in a weapon has a
+## specail slot like ruby, make it glow and clear which slot does that". The forge draws the seat with the grip's own
+## ruby on it and a soft glow round it, and wherever a weapon's fittings are written out (the forge's summary, the
+## inventory's Character page) the seat has a line of its own after the runes, with the ruby in front of it: what is
+## in the seat and what the ruby does to it. Claude's: the words, and their colour (a light tint of the ruby's red, so
+## that they read on the dark plates and are not the red X's red).
+const RUBY_INK := Color("#db7f7a")
+const RUBY_REST := Color("#e8e4bc")     # the rest of its line: the plates' own ink
+const RUBY_NAME := "Ruby:"
+
+
+## The colour of a fitted line's name (a rune's, or the ruby seat's) and of the words after it.
+static func name_ink(kind: String) -> Color:
+	return RUNE_INK.get(kind, RUBY_INK)
+
+
+static func rest_ink(kind: String) -> Color:
+	return RUBY_REST if kind == "ruby" else THREAD_INK
 
 
 ## What the weapon does, a piece for every working rune in ring order:
@@ -874,12 +892,57 @@ static func summary(stats: Dictionary, with_threads := true) -> Array:
 		var words: Array = [str(FITTINGS[e["id"]]["name"])]
 		if with_threads:
 			for th in thread_lines(e):
+				if str(th["band"]) == "ruby":
+					continue      # (the ruby seat's own line says it)
 				var word := str(SUMMARY_WORDS.get(str(th["band"]), str(th["name"]).to_lower()))
 				if str(th["name"]).contains(" x"):
 					word += " x" + str(th["name"]).get_slice(" x", 1)
 				words.append(word)
 		out.append({"mark": "active" if e["trigger"] == "active" else "passive", "words": words})
+	var ruby := ruby_words(stats)
+	if not ruby.is_empty():
+		out.append({"mark": "ruby", "words": ruby})
 	return out
+
+
+## The ruby seat's line (version 96): [RUBY_NAME, what is in it and what the ruby does to it], or [] for a weapon
+## without one. Short, so that it fits a row of the forge's plate (it may break over two rows, as a rune's line may, but
+## the sword's longest, Weak Point, fits too). Claude's words.
+static func ruby_words(stats: Dictionary) -> Array:
+	var seat := int(stats.get("ruby_slot", -1))
+	var line: Array = stats.get("line", [])
+	if seat < 0 or seat >= line.size():
+		return []
+	var id := str(line[seat])
+	if id == "" or not FITTINGS.has(id):
+		return [RUBY_NAME, "doubles what is set in it"]
+	var info: Dictionary = (stats.get("slot_info", {}) as Dictionary).get(seat, {})
+	var effects: Array = stats.get("effects", [])
+	var name := str(FITTINGS[id]["name"])
+	if str(FITTINGS[id]["kind"]) == "bender" and id != "mirror":
+		return [RUBY_NAME, "%s is not doubled" % name]
+	if info.has("rune") and int(info["rune"]) < effects.size():
+		return [RUBY_NAME, "%s once more" % str(FITTINGS[str(effects[int(info["rune"])]["id"])]["name"])]
+	if info.has("band"):
+		return [RUBY_NAME, "%s counts as two" % name]
+	return [RUBY_NAME, "%s does nothing yet" % name]
+
+
+## The words of a line of the summary as they are written out, each a piece the line may break after: a rune's name
+## and its threads' words with a comma after each thread but the last ("Whirlwind twice, wider"), or the ruby seat's
+## name and then its words one by one.
+static func said_words(entry: Dictionary) -> Array:
+	var words: Array = entry["words"]
+	var said: Array = []
+	if str(entry["mark"]) == "ruby":
+		said.append(str(words[0]))
+		for w in str(" ".join(words.slice(1))).split(" ", false):
+			said.append(w)
+		return said
+	for k in words.size():
+		said.append(str(words[k]) + ("," if k > 0 and k < words.size() - 1 else ""))
+	return said
+
 
 ## The test swords from the 3 November notes, bottom to top. (Leap stands where
 ## Hook did until 11 November, when Hook left the sword for the hammer.)
@@ -1318,6 +1381,7 @@ static func resolve(slots: Array, ruby := -1) -> Dictionary:
 			var why := _apply_band(e, str(line[s]))
 			if s == ruby and why == "":
 				_apply_band(e, str(line[s]))  # the ruby counts it twice
+				e["ruby_band"] = str(line[s])
 			if s in pending:
 				info[s] = {"band": idx} if why == "" else {"unused": true, "why": why}
 		if i == ruby:
@@ -1772,6 +1836,8 @@ static func thread_lines(e: Dictionary) -> Array:
 		out.append({"band": b, "name": name, "text": text})
 	if e.get("ruby", false):
 		out.append({"band": "ruby", "name": "Ruby seat", "text": "it happens one more time"})
+	if e.has("ruby_band") and FITTINGS.has(str(e["ruby_band"])):
+		out.append({"band": "ruby", "name": "Ruby seat", "text": "the %s in it counts as two" % str(FITTINGS[str(e["ruby_band"])]["name"])})
 	return out
 
 
@@ -2008,6 +2074,7 @@ func compute() -> Dictionary:
 		"blade": blade,
 		"shape": b["shape"],
 		"grip": grip,
+		"ruby_slot": int(g.get("ruby_slot", -1)),
 		"line": line.duplicate(),
 		"grip_slots": grip_slots(),
 		"effects": r["effects"],

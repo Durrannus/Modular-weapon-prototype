@@ -1,6 +1,7 @@
 extends SceneTree
-## The basic tools of the Highlands (version 40): the tool belt, the work and cycle buttons, digging rock, mining
-## ore, felling pines, and the materials bag. Prints PASS / FAIL lines.
+## The basic tools of the Highlands (version 40): the tool belt, the bar (since version 96 the weapon in slot 1 and the
+## tools held in the hand, worked by the attack button), digging rock, mining ore, felling pines, and the materials
+## bag. Prints PASS / FAIL lines.
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_tools.gd
 ##
@@ -154,11 +155,11 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 	g.land.settle()
 
 
-## Holds the work button down for so many swings, then lets go and lets the swing end.
+## Holds the attack button down for so many swings of the tool in the hand, then lets go and lets the swing end.
 func _work(p, swings: int) -> void:
-	p.input.work_held = true
+	p.input.attack_held = true
 	await _frames((swings - 1) * SWING_TICKS + 16)      # (the last blow has landed; letting go does not cut a swing short)
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
 
@@ -203,10 +204,10 @@ func _key(code: Key) -> InputEventKey:
 
 func _buttons() -> void:
 	var inp = PlayerInput.make("kbm")
-	_check(inp._event_is(_key(KEY_F), "interact") and not inp._event_is(_key(KEY_F), "work"), "away from the Highlands F is still a use key")
+	_check(inp._event_is(_key(KEY_F), "interact"), "away from the Highlands F is a use key")
 	inp.tools = true
-	_check(inp._event_is(_key(KEY_F), "work") and not inp._event_is(_key(KEY_F), "interact") and inp._event_is(_key(KEY_E), "interact"), "with tools on, F is the work button and E still uses things")
-	_check(inp._event_is(_key(KEY_C), "tool_next"), "C picks the next tool")
+	_check(inp._event_is(_key(KEY_F), "interact") and inp._event_is(_key(KEY_E), "interact") and not ("work_held" in inp), "and in the Highlands too since version 96: there is no work button (the attack button works the tool in the hand)")
+	_check(inp._event_is(_key(KEY_C), "tool_next"), "C picks the next slot")
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	wheel.pressed = true
@@ -219,9 +220,43 @@ func _buttons() -> void:
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_BACK
 	back.pressed = true
-	_check(pad._event_is(back, "tool_next"), "Select picks the next tool on a controller")
+	_check(pad._event_is(back, "tool_next"), "Select picks the next slot on a controller")
+	# The cross is the bar's in the Highlands (version 96, Claude's choice): left and right step along it, up is the
+	# weapon, down what was held last.
+	var cross := {}
+	for b in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = true
+		cross[b] = e
+	_check(pad._event_is(cross[JOY_BUTTON_DPAD_RIGHT], "tool_next") and pad._event_is(cross[JOY_BUTTON_DPAD_LEFT], "tool_prev") and pad._event_is(cross[JOY_BUTTON_DPAD_UP], "bar_weapon")
+		and pad._event_is(cross[JOY_BUTTON_DPAD_DOWN], "bar_back"), "the cross steps along the bar (left, right), takes up the weapon (up) and what was held last (down)")
+	pad.feed(cross[JOY_BUTTON_DPAD_UP])
+	pad.poll()
+	var up_once: bool = pad.weapon_pressed
+	pad.poll()
+	pad.feed(cross[JOY_BUTTON_DPAD_DOWN])
+	pad.poll()
+	_check(up_once and not pad.weapon_pressed and pad.back_pressed, "(each for one tick a press)")
 	pad.tools = false
-	_check(not pad._event_is(back, "tool_next"), "and does nothing of the sort elsewhere")
+	_check(not pad._event_is(back, "tool_next") and not pad._event_is(cross[JOY_BUTTON_DPAD_RIGHT], "tool_next") and not pad._event_is(cross[JOY_BUTTON_DPAD_UP], "bar_weapon"), "and does nothing of the sort elsewhere")
+	# Where the cross is the bar's it does not walk: the walking actions without it (the left stick and the keys).
+	var walks := true
+	for dir in ["left", "right", "up", "down"]:
+		var stick := false
+		for e in InputMap.action_get_events("walk_" + dir):
+			walks = walks and not (e is InputEventJoypadButton)
+			stick = stick or e is InputEventJoypadMotion
+		var crossed := false
+		for e in InputMap.action_get_events("move_" + dir):
+			crossed = crossed or e is InputEventJoypadButton
+		walks = walks and stick and crossed
+	_check(walks, "in the Highlands you walk with the left stick and the keys, not the cross (elsewhere the cross still walks)")
+	var src := FileAccess.get_file_as_string("res://scripts/player_input.gd")
+	_check(src.contains("Input.get_vector(\"walk_left\", \"walk_right\", \"walk_up\", \"walk_down\") if tools") and src.contains("if not tools:\n\t\t\t\tif Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)"),
+		"(read that way for one player on their own and for a controller of their own)")
+	_check(src.contains("\"dash\": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON"),
+		"the left trigger is a dodge button again in the Highlands, as in the cave (it was the work button)")
 	# The hotbar (version 70): keys 1 to 8 pick a slot straight away, for one tick, and only where there are tools.
 	var keys = PlayerInput.make("kbm")
 	keys.tools = true
@@ -237,8 +272,9 @@ func _buttons() -> void:
 	keys.feed(_key(KEY_2))
 	keys.poll()
 	_check(keys.slot_pick == -1, "and away from the Highlands the number keys pick nothing")
-	for action in ["work", "tool_next", "tool_prev", "interact_tools", "dash_tools"]:
+	for action in ["tool_next", "tool_prev", "bar_weapon", "bar_back", "walk_left", "walk_right", "walk_up", "walk_down"]:
 		_check(InputMap.has_action(action), "the controls know \"%s\"" % action)
+	_check(not InputMap.has_action("work"), "and have no work button")
 
 
 # --- The belt ------------------------------------------------------------------------------
@@ -284,33 +320,43 @@ func _belt() -> void:
 	await _frames(5)
 	var p = g.players[0]
 	var tools = g.tools
-	_check(p.input.tools, "the Highlands switch the tool buttons on")
-	_check(tools.tool_of(0) == "pickaxe", "you start with the pickaxe picked")
-	var belt: Dictionary = tools.hands[0].belt
+	var h = tools.hands[0]
+	_check(p.input.tools, "the Highlands switch the bar's buttons on")
+	_check(tools.weapon_in_hand(0) and tools.slot_of(0, 0) == "weapon" and tools.tool_of(0) == "" and not p.stowed, "you start with the weapon in your hand, slot 1 of the bar (version 96)")
+	var belt: Dictionary = h.belt
 	_check(str(belt["pickaxe"]) == "basic" and str(belt["axe"]) == "basic" and str(belt["mallet"]) == "basic", "everyone starts with the basic three on the belt")
 	var seen: Array = []
-	for n in 3:
+	for n in 4:
 		await _press(p, "tool_next_pressed")
-		seen.append(tools.tool_of(0))
-	_check(seen == ["axe", "mallet", "pickaxe"], "the cycle button steps through pickaxe, axe, mallet and round again (%s)" % str(seen))
+		seen.append(tools.slot_of(0, h.slot))
+	_check(seen == ["pickaxe", "axe", "mallet", "weapon"], "the next button steps along the bar: pickaxe, axe, mallet and round to the weapon again (%s)" % str(seen))
 	await _press(p, "tool_prev_pressed")
 	_check(tools.tool_of(0) == "mallet", "the wheel the other way steps back")
+	# What is in the hand: a tool picked puts the weapon on the bar, and the attack button is the tool's.
+	_check(p.stowed and p._weapon_kind() == "" and p.weapon_hand() == p._hand_point(), "with a tool picked the weapon is out of the hand: not drawn, the bare fist at the side")
+	await _press(p, "weapon_pressed")
+	_check(tools.weapon_in_hand(0) and not p.stowed, "the cross's up puts the weapon back in the hand")
+	await _press(p, "back_pressed")
+	_check(tools.tool_of(0) == "mallet" and p.stowed, "and its down the tool held last (the mallet)")
+	await _slot(p, 0)
+	_check(tools.weapon_in_hand(0), "key 1 is the weapon")
 	# The mallet has nothing to build yet: swinging it changes nothing.
 	var before: PackedByteArray = g.map.kinds.duplicate()
 	var things_before: int = g.map.things.size()
 	var face := _face(g.map, LandMap.ROCK)
 	await _stand(g, p, face[0], face[1])
+	await _slot(p, 3)
 	await _work(p, 4)
-	_check(g.map.kinds == before and g.map.things.size() == things_before and tools.bag_of(0).slots.is_empty(), "the mallet changes nothing yet")
+	_check(tools.tool_of(0) == "mallet" and g.map.kinds == before and g.map.things.size() == things_before and tools.bag_of(0).slots.is_empty(), "the mallet changes nothing yet")
 	# A belt with a tool missing skips its place.
 	belt["axe"] = ""
-	await _press(p, "tool_next_pressed")
+	await _slot(p, 1)
 	await _press(p, "tool_next_pressed")
 	_check(tools.tool_of(0) == "mallet", "a tool you do not have is stepped over (%s)" % tools.tool_of(0))
 	belt["axe"] = "basic"
 	g.queue_free()
 	await _frames(3)
-	_check(not p.input.tools if is_instance_valid(p) else true, "leaving the Highlands hands F and the left trigger back")
+	_check(not p.input.tools if is_instance_valid(p) else true, "leaving the Highlands switches the bar's buttons off")
 
 
 # --- The hotbar (version 70) ---------------------------------------------------------------
@@ -345,9 +391,10 @@ func _fresh_bars() -> void:
 			ok = ok and ab.encloses(seat) and seat.size == Vector2(30, 30) and seat.position == Vector2(ab.position.x + 4.0 + 35.0 * float(k), ab.position.y + 4.0)
 		_check(ok, "%d active rune%s: the equipment bar%s, of one height, in the middle of the screen (%s%s)" % [n, "" if n == 1 else "s", " alone" if n == 0 else " and the ability bar side by side", str(eq), "" if n == 0 else ", " + str(ab)])
 	_check(Hud.equip_plate(2).position.x == 190.0, "(with two active runes the pair starts at x 190, where the mock-up has it)")
-	for name in ["pad_lt", "pad_select", "f", "c"]:
+	for name in ["pad_x", "mouse_left", "pad_select", "c"]:
 		var tex := Art.texture("cave/ui/prompt_%s.png" % name)
-		_check(tex != null and tex.get_size() == (Vector2(24, 16) if name == "pad_lt" else Vector2(16, 16)) and not Hud.prompt_piece(name).is_empty(), "the Art builder's button picture for %s is in the game" % name)
+		_check(tex != null and tex.get_size() == Vector2(16, 16) and not Hud.prompt_piece(name).is_empty(), "the button picture for %s is in the game" % name)
+	_check(Tools.use_button(true) == "pad_x" and Tools.use_button(false) == "mouse_left", "the button under the picked slot is the attack button, X or a click, as the cave shows it (version 96: it was LT or F)")
 	# Clockwise from how far it has recharged round to the top: the part of an ability's icon still dark.
 	var face := Rect2(100, 50, 24, 24)
 	var shares := {0.0: 1.0, 0.25: 0.75, 0.5: 0.5, 0.62: 0.38, 0.75: 0.25}
@@ -372,6 +419,8 @@ func _fresh_bars() -> void:
 	for k in Tools.HOTBAR:
 		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)
 	_check(same, "(its eight slots are the plate's)")
+	var glyph := Art.texture("hud/weapon_%s.png" % str(p.weapon.get("weapon", "sword")))
+	_check(tools.slot_of(0, 0) == "weapon" and glyph != null and glyph.get_size() == Vector2(12, 12), "slot 1 shows the weapon: the HUD's glyph of its kind, 12 by 12 in the slot's 16")
 	var clear := true
 	var under := true
 	for k in Tools.HOTBAR:
@@ -428,7 +477,7 @@ func _hotbar() -> void:
 	var shown: Array = []
 	for k in Tools.HOTBAR:
 		shown.append(tools.slot_of(0, k))
-	_check(Tools.HOTBAR == 8 and shown == ["pickaxe", "axe", "mallet", "", "", "", "", ""], "the hotbar has eight slots, the three tools in the first three (%s)" % str(shown))
+	_check(Tools.HOTBAR == 8 and shown == ["weapon", "pickaxe", "axe", "mallet", "", "", "", ""], "the bar has eight slots: the weapon in the first, the three tools in the next three (version 96: %s)" % str(shown))
 	var screen := Rect2(0, 0, 640, 360)
 	var inside := true
 	for k in Tools.HOTBAR:
@@ -438,55 +487,63 @@ func _hotbar() -> void:
 	# A potion that comes in goes on by itself.
 	bag.add("potion", 3)
 	await _frames(2)
-	_check(tools.hotbar_slot(0, "potion") == 3 and tools.slot_of(0, 3) == "potion" and bag.count("potion") == 3, "healing potions that come into the inventory go on the hotbar by themselves, in slot 4")
+	_check(tools.hotbar_slot(0, "potion") == 4 and tools.slot_of(0, 4) == "potion" and bag.count("potion") == 3, "healing potions that come into the inventory go on the bar by themselves, in slot 5")
 	_check(bag.slots.size() == 1 and Bag.stack_of("potion") == Bag.POTIONS and Bag.name_of("potion") == "Healing potion", "(they lie in the inventory, stacked to %d)" % Bag.POTIONS)
 	var seen: Array = []
-	for n in 4:
+	for n in 5:
 		await _press(p, "tool_next_pressed")
 		seen.append(tools.slot_of(0, h.slot))
-	_check(seen == ["axe", "mallet", "potion", "pickaxe"], "the cycle button steps over the empty slots, to the potions and round again (%s)" % str(seen))
+	_check(seen == ["pickaxe", "axe", "mallet", "potion", "weapon"], "the next button steps over the empty slots, to the potions and round to the weapon again (%s)" % str(seen))
 	await _press(p, "tool_prev_pressed")
-	_check(h.slot == 3 and tools.tool_of(0) == "" and tools.slot_name(0) == "Healing potion", "and back (%s)" % tools.slot_name(0))
+	_check(h.slot == 4 and tools.tool_of(0) == "" and tools.slot_name(0) == "Healing potion", "and back (%s)" % tools.slot_name(0))
 	await _slot(p, 6)
-	_check(h.slot == 6 and tools.slot_name(0) == "Empty slot" and tools.tool_of(0) == "", "a number key picks its slot even when it is empty")
-	await _slot(p, 1)
-	_check(h.slot == 1 and tools.tool_of(0) == "axe", "key 2 is the axe")
-	# Drinking.
-	await _slot(p, 3)
+	_check(h.slot == 6 and tools.slot_name(0) == "Empty slot" and tools.tool_of(0) == "" and p.stowed, "a number key picks its slot even when it is empty (the hand is empty then)")
+	await _slot(p, 2)
+	_check(h.slot == 2 and tools.tool_of(0) == "axe", "key 3 is the axe")
+	await _slot(p, 0)
+	_check(h.slot == 0 and tools.slot_name(0) == tools.weapon_name(0) and tools.weapon_name(0) != "Weapon", "key 1 is the weapon, called by its name (%s)" % tools.slot_name(0))
+	# Drinking: the potion in the hand, and the attack button.
+	await _slot(p, 4)
 	p.hp = p.max_hp * 0.3
-	await _press(p, "work_pressed")
-	_check(bag.count("potion") == 2 and absf(p.hp - p.max_hp * (0.3 + Tools.POTION_HEAL)) < 0.01, "the use button drinks one: %d%% of your health back (%.0f of %.0f)" % [roundi(Tools.POTION_HEAL * 100.0), p.hp, p.max_hp])
-	await _press(p, "work_pressed")
+	await _press(p, "attack_pressed")
+	_check(bag.count("potion") == 2 and absf(p.hp - p.max_hp * (0.3 + Tools.POTION_HEAL)) < 0.01, "the attack button drinks one: %d%% of your health back (%.0f of %.0f)" % [roundi(Tools.POTION_HEAL * 100.0), p.hp, p.max_hp])
+	_check(p.current_step < 0, "(and the weapon does not swing: it is on the bar)")
+	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 2, "another cannot be drunk straight after")
 	await _frames(roundi(Tools.POTION_WAIT * 60.0) + 2)
-	await _press(p, "work_pressed")
+	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 1 and is_equal_approx(p.hp, p.max_hp), "%.1f seconds later it can, and never past your health" % Tools.POTION_WAIT)
 	await _frames(roundi(Tools.POTION_WAIT * 60.0) + 2)
-	await _press(p, "work_pressed")
+	await _press(p, "attack_pressed")
 	_check(bag.count("potion") == 1, "at full health nothing is drunk")
 	# Moved, taken off, put on again.
-	_check(tools.put_on(0, "potion", 6) == 6 and tools.slot_of(0, 3) == "" and tools.slot_of(0, 6) == "potion", "a potion moved to slot 7 leaves slot 4")
-	_check(tools.put_on(0, "potion", 1) == -1 and tools.put_on(0, "stone", 4) == -1 and tools.slot_of(0, 1) == "axe", "the tools' slots, and stone, are not for the hotbar")
+	_check(tools.put_on(0, "potion", 6) == 6 and tools.slot_of(0, 4) == "" and tools.slot_of(0, 6) == "potion", "a potion moved to slot 7 leaves slot 5")
+	_check(tools.put_on(0, "potion", 0) == -1 and tools.put_on(0, "potion", 2) == -1 and tools.put_on(0, "stone", 5) == -1 and tools.slot_of(0, 2) == "axe" and tools.slot_of(0, 0) == "weapon", "the weapon's and the tools' slots, and stone, are not for the bar")
 	_check(tools.take_off(0, "potion") and tools.hotbar_slot(0, "potion") == -1, "taken off, the slot is empty")
 	await _frames(3)
 	_check(tools.hotbar_slot(0, "potion") == -1 and bag.count("potion") == 1, "and it stays off (the potion is still in the inventory)")
-	_check(tools.put_on(0, "potion") == 3, "put on again it goes in the first free slot")
+	_check(tools.put_on(0, "potion") == 4, "put on again it goes in the first free slot")
 	# None left.
 	bag.take("potion", 1)
-	await _slot(p, 3)
+	await _slot(p, 4)
 	p.hp = p.max_hp * 0.5
-	await _press(p, "work_pressed")
-	_check(bag.count("potion") == 0 and is_equal_approx(p.hp, p.max_hp * 0.5) and tools.slot_of(0, 3) == "potion", "with none left nothing happens, and the slot keeps its place for more")
-	h.slot = 0
+	await _press(p, "attack_pressed")
+	_check(bag.count("potion") == 0 and is_equal_approx(p.hp, p.max_hp * 0.5) and tools.slot_of(0, 4) == "potion", "with none left nothing happens, and the slot keeps its place for more")
+	await _slot(p, 0)
 	await _press(p, "tool_prev_pressed")
-	_check(h.slot == 2, "(and the cycle steps over it)")
+	_check(h.slot == 3, "(and the cycle steps over it: from the weapon back to the mallet)")
 	# Saved with the character.
 	var d: Dictionary = tools.hand_data(0)
-	_check(d.get("hotbar") == ["potion", "", "", "", ""] and int(d.get("tool", -1)) == 2, "the hotbar is saved with the character (%s)" % str(d.get("hotbar")))
-	d["hotbar"] = ["", "stone", "potion", 5, ""]
+	_check(d.get("hotbar") == ["potion", "", "", ""] and int(d.get("tool", -1)) == 3 and int(d.get("bar", 0)) == Tools.BAR_FORM, "the bar is saved with the character (%s, slot %d)" % [str(d.get("hotbar")), int(d.get("tool", -1))])
+	d["hotbar"] = ["", "stone", "potion", 5]
 	d["tool"] = 12
 	tools.set_hand_data(0, d)
-	_check(h.items == ["", "", "potion", "", ""] and h.slot == 7, "and comes back; what cannot go on the hotbar is left off (%s, slot %d)" % [str(h.items), h.slot])
+	_check(h.items == ["", "", "potion", ""] and h.slot == 7, "and comes back; what cannot go on the bar is left off (%s, slot %d)" % [str(h.items), h.slot])
+	# A character saved before version 96 (the tools in slots 1 to 3, five things after them, and no "bar").
+	tools.set_hand_data(0, {"tool": 1, "hotbar": ["", "", "", "", "potion"]})
+	_check(h.items == ["potion", "", "", ""] and h.slot == 0 and not p.stowed, "a character saved before version 96 has the weapon in hand, and a thing in the fifth of its old slots finds a free one (%s, slot %d)" % [str(h.items), h.slot])
+	tools.set_hand_data(0, {"tool": 4, "hotbar": ["", "potion", "", "", ""]})
+	_check(h.items == ["", "potion", "", ""] and h.slot == 0, "(its things keep their order)")
 	# The lab's potions.
 	Tools.LAB_POTIONS = 2
 	await _frames(2)
@@ -517,16 +574,24 @@ func _digging() -> void:
 	# (Since version 56 the player is smaller, so there is a little room before the rock.)
 	_check(m.is_rock(tile.x, tile.y) and p.global_position.distance_to(stood) < 12.0 and Vector2i((p.global_position / TILE).floor()) != tile, "rock stops you until it is dug")
 	await _stand(g, p, tile, dir)
-	# One blow marks it; it is not dug yet. While the tool swings, the tool is in the hand and you walk slowly.
-	p.input.work_held = true
+	# With the weapon in the hand the attack button swings it, and no tool works (version 96).
+	p.input.attack_held = true
+	await _frames(20)
+	_check(p.current_step >= 0 and p.tool_dir == Vector2.ZERO and tools.wear.is_empty(), "with the weapon in the hand the attack button swings the weapon, and the rock is not touched")
+	p.input.attack_held = false
+	await _frames(60)
+	await _press(p, "tool_next_pressed")
+	_check(tools.tool_of(0) == "pickaxe" and p.stowed, "(the pickaxe in the hand)")
+	# One blow marks it; it is not dug yet. While the tool swings you walk slowly.
+	p.input.attack_held = true
 	await _frames(8)
-	_check(p.tool_dir.distance_to(dir) < 0.01 and p.tool_move < 0.5, "while the pickaxe swings you face the work and walk slowly")
+	_check(p.tool_dir.distance_to(dir) < 0.01 and p.tool_move < 0.5, "with the pickaxe in the hand the attack button swings it: you face the work and walk slowly")
 	_check(p.current_step < 0, "and the weapon does not swing")
 	await _frames(8)
-	p.input.work_held = false
+	p.input.attack_held = false
 	_check(tools.wear.size() == 1 and m.is_rock(tile.x, tile.y), "one blow marks the rock but does not dig it")
 	await _frames(SWING_TICKS)
-	_check(p.tool_dir == Vector2.ZERO and p.tool_move == 1.0, "when the swing ends the weapon is back in the hand")
+	_check(p.tool_dir == Vector2.ZERO and p.tool_move == 1.0 and p.stowed and tools.tool_of(0) == "pickaxe", "when the swing ends you walk at your pace again, and the pickaxe stays in the hand")
 	# Left alone, the mark goes.
 	await _frames(int(Tools.FORGET * 60.0) + 10)
 	_check(tools.wear.is_empty(), "rock left alone is whole again")
@@ -565,17 +630,22 @@ func _digging() -> void:
 	await _press(p, "tool_next_pressed")
 	await _work(p, 5)
 	_check(tools.tool_of(0) == "axe" and m.is_rock(next[0].x, next[0].y), "the axe does not dig, and the game never picks the tool for you")
-	# Attacking always wins over the tool.
+	# A rune's button while a tool swings: the weapon comes back to the hand and the rune goes off (Claude's choice).
 	await _press(p, "tool_prev_pressed")
-	p.input.work_held = true
+	p.input.attack_held = true
 	await _frames(6)
-	p.input.attack_pressed = true
+	_check(p.tool_dir != Vector2.ZERO, "(the pickaxe is swinging)")
+	var charge_before: float = float(p.ability_charge[0])
 	await physics_frame
-	p.input.attack_pressed = false
-	await _frames(3)
-	_check(p.current_step >= 0 and p.tool_dir == Vector2.ZERO, "attack while a tool swings and the weapon swings instead")
-	p.input.work_held = false
-	await _frames(60)
+	p.input.ability_pressed = [true, false, false]
+	await physics_frame
+	p.input.ability_pressed = [false, false, false]
+	await _frames(2)
+	p.input.ability_held = [false, false, false]
+	var fired: bool = float(p.ability_charge[0]) < charge_before or p.hold_button == 0 or p.snipe_button == 0 or float(p.ability_wait[0]) > 0.0
+	_check(tools.weapon_in_hand(0) and not p.stowed and p.tool_dir == Vector2.ZERO and fired, "a rune's button with a tool swinging puts the weapon back in the hand, and the rune goes off")
+	p.input.attack_held = false
+	await _frames(90)
 	g.queue_free()
 	await _frames(3)
 
@@ -629,6 +699,7 @@ func _mining() -> void:
 			continue
 		_check(_shown(m, vein) == all and mine > 0, "before mining the whole seam is there (%d pixels, %d of them this tile's)" % [all, mine])
 		await _stand(g, p, tile, face[1])
+		tools.hold_tool(0, "pickaxe")
 		var chunk := LandMap.chunk_key(floori(tile.x / 16.0), floori(tile.y / 16.0))
 		var before: Image = (g.land.chunks[chunk]["sprite"] as Sprite2D).texture.get_image()
 		var need := int(Tools.NEED[Tools.TILE_NAME[int(pair[0])]])
@@ -666,6 +737,7 @@ func _felling() -> void:
 	_check(p.global_position.distance_to(_beside(pine)) < 6.0, "you can stand beside it")
 	var n_things := m.things.size()
 	# The pickaxe does not fell.
+	await _press(p, "tool_next_pressed")
 	await _work(p, 6)
 	_check(m.things.has(pine) and tools.bag_of(0).count("wood") == 0, "the pickaxe does not fell a pine")
 	await _press(p, "tool_next_pressed")
@@ -721,7 +793,7 @@ func _bronze() -> void:
 	var m: LandMap = g.map
 	_check(tools.hand_data(0)["belt"] == {"pickaxe": "basic", "axe": "basic", "mallet": "basic"}, "everyone still starts with the basic three, and nothing gives bronze (%s)" % str(tools.hand_data(0)["belt"]))
 	# A character saved with a bronze pickaxe (as one will be, once the anvil makes them) keeps it.
-	tools.set_hand_data(0, {"belt": {"pickaxe": "bronze"}, "tool": 0})
+	tools.set_hand_data(0, {"belt": {"pickaxe": "bronze"}, "tool": 1, "bar": Tools.BAR_FORM})
 	_check(tools.tool_of(0) == "pickaxe" and str(tools.hand_data(0)["belt"]["pickaxe"]) == "bronze", "a bronze pickaxe on the belt stays bronze")
 	var face := _face(m, LandMap.ROCK, false, 3)
 	_check(not face.is_empty(), "there is rock to try a bronze pickaxe on")
@@ -767,6 +839,7 @@ func _limits() -> void:
 	var hill := _face(m, LandMap.ROCK, true)
 	_check(not hill.is_empty() and m.fixed(m.mouth.x, m.mouth.y) and m.fixed(m.mouth.x - 4, m.mouth.y - 6) and not m.fixed(m.mouth.x - 5, m.mouth.y), "the hill round the cave mouth is fixed rock")
 	_check(m.fixed(m.region.position.x + 2, m.mouth.y) and not m.fixed(m.region.position.x + 3, m.mouth.y) and m.fixed(m.mouth.x, m.region.end.y - 3), "and so is the rim of the land laid out so far")
+	tools.hold_tool(0, "pickaxe")
 	if not hill.is_empty():
 		await _stand(g, p, hill[0], hill[1])
 		await _work(p, 5)
@@ -801,6 +874,8 @@ func _two_players() -> void:
 	var face := _face(m, LandMap.ROCK)
 	a.global_position = (Vector2(face[0]) + Vector2(0.5, 0.5) - (face[1] as Vector2) * 3.0) * TILE
 	await _press(a, "tool_next_pressed")
+	await _press(a, "tool_next_pressed")
+	await _press(b, "tool_next_pressed")
 	await _stand(g, b, face[0], face[1])
 	await _work(b, 3)
 	_check(tools.tool_of(0) == "axe" and tools.tool_of(1) == "pickaxe", "each player picks their own tool")
@@ -843,9 +918,10 @@ func _shots() -> void:
 		if tile.x < 0:
 			continue
 		await _stand(g, p, tile, Vector2.UP)
+		tools.hold_tool(0, "pickaxe")
 		await _frames(30)
 		await _snap("%s_0_before" % pair[1])
-		p.input.work_held = true
+		p.input.attack_held = true
 		var marks := {4: "1_raised", 13: "2_blow_1", 15: "2a_chips", 18: "2b_chips", 26: "2c_after_blow_1", 42: "3_blow_2", 44: "3a_chips", 54: "3c_after_blow_2", 71: "4_blow_3", 73: "4a_chips", 83: "4c_after_blow_3",
 			100: "5_blow_4", 102: "5a_burst", 105: "5b_burst", 110: "6_hop", 119: "6a_lying", 131: "6b_flying", 137: "6c_flying", 146: "7_bag"}
 		for f in 150:
@@ -854,7 +930,7 @@ func _shots() -> void:
 				await _snap("%s_%s" % [pair[1], marks[f]])
 			elif dense and f < 64:
 				await _snap("%s_f%03d" % [pair[1], f])
-		p.input.work_held = false
+		p.input.attack_held = false
 		await _frames(40)
 		g.land.settle()
 		await _frames(10)
@@ -871,13 +947,13 @@ func _shots() -> void:
 		# And sideways, from inside the tunnel: the cracks on the rock's dark top, and the burst out in the open.
 		p.input.stick_aim = Vector2.RIGHT
 		await _frames(4)
-		p.input.work_held = true
+		p.input.attack_held = true
 		var side := {20: "1_cracked", 50: "2_cracked", 72: "3_blow", 74: "3a_burst", 77: "3b_burst", 81: "3c_burst", 86: "3d_burst", 92: "4_lying", 101: "5_blow", 105: "5a_burst", 110: "5b_burst"}
 		for f in 112:
 			await physics_frame
 			if side.has(f):
 				await _snap("%s_side_%s" % [pair[1], side[f]])
-		p.input.work_held = false
+		p.input.attack_held = false
 		await _frames(50)
 		g.land.settle()
 		await _frames(10)
@@ -893,29 +969,29 @@ func _shots() -> void:
 		await _press(p, "tool_next_pressed")
 		await _frames(30)
 		await _snap("pine_0_before")
-		p.input.work_held = true
+		p.input.attack_held = true
 		var marks := {4: "1_raised", 13: "2_blow_1", 14: "2a_leans", 17: "2b_leans_back", 21: "2c_still", 71: "3_blow_3", 73: "3a_leans", 129: "4_blow_5", 131: "5_fall_0", 135: "5_fall_1", 139: "5_fall_2",
 			143: "5_fall_3", 147: "5_fall_4", 152: "5_fall_5", 157: "6_down", 161: "6a_down", 168: "7_wood_lying", 185: "7a_wood_flying", 196: "7b_wood_flying", 208: "7c_bag"}
 		for f in 212:
 			await physics_frame
 			if f == 131:
-				p.input.work_held = false
+				p.input.attack_held = false
 			if marks.has(f):
 				await _snap("pine_%s" % marks[f])
-		p.input.work_held = false
+		p.input.attack_held = false
 		await _frames(60)
 		g.land.settle()
 		await _frames(10)
 		await _snap("pine_8_stump")
 	# The mallet picked, and "nothing to build yet".
 	await _press(p, "tool_next_pressed")
-	p.input.work_held = true
+	p.input.attack_held = true
 	await _frames(16)
 	await _snap("mallet")
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _frames(30)
 	# Breaking a boulder (the pickaxe again).
-	await _press(p, "tool_next_pressed")
+	tools.hold_tool(0, "pickaxe")
 	var boulder := _thing(m, "boulder_", 1)
 	if not boulder.is_empty():
 		p.global_position = _beside(boulder)
@@ -925,12 +1001,12 @@ func _shots() -> void:
 		g.land.settle()
 		await _frames(30)
 		await _snap("boulder_0_before")
-		p.input.work_held = true
+		p.input.attack_held = true
 		var marks := {13: "1_blow_1", 15: "1a_chips", 22: "1b_after", 80: "2_after_blow_3", 100: "3_blow_4", 102: "3a_burst", 105: "3b_burst", 109: "3c_burst", 114: "3d_burst", 122: "4_lying", 138: "5_flying"}
 		for f in 150:
 			await physics_frame
 			if f == 102:
-				p.input.work_held = false
+				p.input.attack_held = false
 			if marks.has(f):
 				await _snap("boulder_%s" % marks[f])
 		await _frames(40)

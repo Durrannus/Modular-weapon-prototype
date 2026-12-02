@@ -1136,6 +1136,64 @@ func _check_ring_look(forge, main) -> void:
 				_fail("%s: %d rows of summary and %d lines of help on a plate of %d" % [line, rows.size(), help.size(), forge.HELP_LINES])
 	if tried < 1300 or most != forge.SUMMARY_MOST:
 		_fail("the fullest rings were not tried (%d, the longest %d rows)" % [tried, most])
+	# THE RUBY SEAT (version 96): its line is always on the plate, on a row of its own after the runes, the runes
+	# giving way to it; with no runes it is under "No runes fitted yet."; the empty seat under the mouse says what it
+	# is on the info plate.
+	forge.build.set_blade("iron_broadsword")
+	forge.build.set_grip("gilded_grip")
+	forge.build.trophy = 0
+	forge.build._refit(forge.build.grip_slots())
+	var gilded: Array = [["", "", "", ""], ["", "whirlwind", "", ""], ["wider", "twice", "whirlwind", "leap"], ["whirlwind", "shards", "weak_point", "leap"],
+		["saved_up", "on_dodge", "whirlwind", "every_hit"], ["twice", "leap", "wider", "whirlwind"], ["", "mirror", "whirlwind", "leap"]]
+	for line in gilded:
+		forge.build.line = (line as Array).duplicate()
+		var stats: Dictionary = forge.build.compute()
+		var rows: Array = forge.summary_rows(stats)
+		var no_runes: bool = (stats["effects"] as Array).is_empty()
+		var first := rows.size() - 1
+		while first > 0 and str(rows[first - 1][0]["kind"]) == "ruby" and str(rows[first][0]["mark"]) == "":
+			first -= 1
+		if rows.is_empty() or str(rows[first][0]["mark"]) != "ruby" or rows[first].size() != 1 or rows.size() - first > 2:
+			_fail("%s: the ruby seat's line should end the summary, on a row of its own (two at most): %s" % [line, _summary(forge)])
+			continue
+		var used: int = rows.size() + (1 if no_runes else 0)
+		if used > forge.SUMMARY_MOST or forge.help_lines(forge.HELP_LINES - used).is_empty():
+			_fail("%s: the ruby seat's line leaves no room for the help (%d lines)" % [line, used])
+		for row in rows:
+			if forge.summary_width(row) > forge.HELP.size.x - 14.0:
+				_fail("%s: a row of the summary is too wide with the ruby seat (%d px)" % [line, forge.summary_width(row)])
+		if not str(rows[first][0]["text"]).begins_with("Ruby:") or str(rows[first][0]["name"]) != "Ruby:":
+			_fail("%s: the ruby seat's line should start with its name: %s" % [line, rows[first][0]])
+		if rows.size() - first > 1:
+			_fail("%s: the ruby seat's line should fit one row: %s" % [line, _summary(forge)])
+		if not no_runes and first < 1:
+			_fail("%s: the runes should be said above the ruby seat" % [line])
+	forge.build.line = ["", "", "", ""]
+	if _summary(forge) != [["ruby:Ruby: doubles what is set in it"]]:
+		_fail("an empty ruby seat should say what it would do: %s" % [_summary(forge)])
+	if forge.mark_w("ruby") != forge.MARK_W + 1.0 or forge.mark_w("active") != forge.MARK_W:
+		_fail("the ruby's mark is a pixel wider than a rune's")
+	var gem: Texture2D = Art.texture(forge.RUBY_MARK)
+	if gem == null or gem.get_size() != Vector2(7, 8):
+		_fail("the ruby's picture should be 7 by 8")
+	var special := int(SwingBuild.grip_part("gilded_grip")["ruby_slot"])
+	forge.hover = "slot:%d" % special
+	if not forge.ruby_hover() or forge.ruby_lines().is_empty() or forge.ruby_lines().size() > forge.INFO_LINES:
+		_fail("the empty ruby seat under the mouse should say what it is in %d lines: %s" % [forge.INFO_LINES, forge.ruby_lines()])
+	forge.build.line[special] = "whirlwind"
+	if forge.ruby_hover():
+		_fail("a filled ruby seat under the mouse shows what is in it")
+	forge.hover = "slot:0"
+	forge.build.line = ["", "", "", ""]
+	if forge.ruby_hover():
+		_fail("only the ruby seat says it is the ruby seat")
+	forge.hover = ""
+	var at: Vector2 = Forge.ruby_at(Rect2(100, 100, 20, 20))
+	if at.y >= 100.0 or at.x < 100.0 or at.x + 7.0 > 120.0:
+		_fail("the ruby sits on the seat's rim, over its top: %s" % at)
+	forge.build.set_grip("long_grip")
+	forge.build.trophy = 1
+	forge.build._refit(forge.build.grip_slots())
 	# A row of "what it does" is the rune's name and no button, with mouse and
 	# keys and on a controller (version 91: it said "Leap: Q" on the rows that
 	# show only a name).

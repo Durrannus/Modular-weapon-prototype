@@ -20,7 +20,8 @@ extends CanvasLayer
 ##
 ## THE HOTBAR (version 70). A healing potion (and anything else that is used up from the hotbar: tools.gd's USABLE)
 ## goes onto the hotbar from here: E (A on a controller, or a click) puts it in the first free slot or takes it off
-## again, and a key from 1 to 8 puts it in that slot (4 to 8: the first three hold the tools). Only which kind is in
+## again, and a key from 1 to 8 puts it in that slot (5 to 8 since version 96: slot 1 is the weapon and 2 to 4 hold
+## the tools; 4 to 8 before). Only which kind is in
 ## which slot is kept there: the potions themselves stay in the inventory.
 ##
 ## THE EQUIPMENT PAGE (version 71). Darren, 28 November 2026: "i want an equipment screen to be visible from inventory
@@ -38,7 +39,7 @@ extends CanvasLayer
 ##   - INVENTORY: the bag on the left (its heading says BAG, and how full), the satchel always on the right. With one
 ##     player the equipment bar (tools.gd: the hotbar) stays lit under it, and the cursor goes down from the bag into
 ##     it and back up: A picks a thing up and A puts it down in another slot (the two change places if that one is
-##     full), Y takes it off the bar. The tools keep the first three slots.
+##     full), Y takes it off the bar. The weapon keeps slot 1 and the tools slots 2 to 4 (version 96).
 ##   - CHARACTER: the whole weapon as the forge draws it, upright in a well; its name and what is fitted to it (a
 ##     rune's name in its rune's colour, a thread's word in the threads' bronze); WORN, the head, body and feet with
 ##     their names; and the numbers in three groups. Y takes the weapon or a worn piece off (A too).
@@ -114,7 +115,8 @@ const NUM_X := 178.0             # the numbers' column starts here ...
 const NUM_W := 114.0             # ... and is this wide
 const TEAL := Color("#86d4a4")
 const LINE := Color("#12383e")
-const BAR_TEXT := {"potion": "Pick its slot and press use: drinking it gives back\nsome of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
+const FIXED_SLOTS := "Slot 1 is your weapon, 2 to 4 the tools."     # (version 96: they keep their places on the bar)
+const BAR_TEXT := {"potion": "Pick its slot and attack to drink it: it gives back\nsome of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
 
 
 ## One player's screen.
@@ -369,7 +371,10 @@ func fitted_rows(i: int) -> Array:
 	var rows := _fit_rows(SwingBuild.summary(stats))
 	if rows.size() > 6:
 		rows = _fit_rows(SwingBuild.summary(stats, false))      # (too many to list: the names alone)
-	return rows.slice(0, 6)
+	# (The ruby seat's line, version 96, is always said: the runes give way to it.)
+	var ruby := rows.filter(func(row): return str(row["kind"]) == "ruby")
+	var runes := rows.filter(func(row): return str(row["kind"]) != "ruby")
+	return runes.slice(0, 6 - ruby.size()) + ruby
 
 
 func _fit_rows(entries: Array) -> Array:
@@ -378,9 +383,8 @@ func _fit_rows(entries: Array) -> Array:
 	for e in entries:
 		var words: Array = e["words"]
 		var piece := {"mark": str(e["mark"]), "kind": str(e["mark"]), "name": str(words[0]), "text": ""}
-		for k in words.size():
-			var word := str(words[k]) + ("," if k > 0 and k < words.size() - 1 else "")
-			var longer := word if str(piece["text"]) == "" else "%s %s" % [piece["text"], word]
+		for word in SwingBuild.said_words(e):
+			var longer: String = word if str(piece["text"]) == "" else "%s %s" % [piece["text"], word]
 			if str(piece["text"]) != "" and pix.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x > FIT_ROOM:
 				rows.append(piece)
 				piece = {"mark": "", "kind": str(e["mark"]), "name": "", "text": word}
@@ -563,7 +567,7 @@ func under_cursor(i: int) -> Dictionary:
 		var what: String = tools.slot_of(i, v.bar)
 		if what == "":
 			return {"id": "", "n": 0, "worn": false, "bar": v.bar}
-		if v.bar < tools.TOOLS.size():
+		if v.bar < tools.FIRST_ITEM:
 			return {"id": what, "n": 1, "worn": false, "bar": v.bar, "tool": true}
 		return {"id": what, "n": _bag(i).count(what), "worn": false, "bar": v.bar}
 	if v.side == 0:
@@ -774,7 +778,7 @@ func _bar_lift(i: int) -> void:
 	var u := under_cursor(i)
 	if v.side == 2:
 		if u.has("tool"):
-			say(i, "Slots 1 to 3 hold the tools.")
+			say(i, FIXED_SLOTS)
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
 		if str(u.get("id", "")) == "":
@@ -790,12 +794,13 @@ func _bar_lift(i: int) -> void:
 	Sfx.play(self, "click", -9.0, 1.2)
 
 
-## The first slot of the bar with nothing in it (of those that are not the tools'), or the first of them if all are full.
+## The first slot of the bar with nothing in it (of those that are not the weapon's or the tools'), or the first of
+## them if all are full.
 func _free_slot(i: int) -> int:
-	for k in range(tools.TOOLS.size(), 8):
+	for k in range(tools.FIRST_ITEM, 8):
 		if tools.slot_of(i, k) == "":
 			return k
-	return tools.TOOLS.size()
+	return tools.FIRST_ITEM
 
 
 ## What is in hand goes down where the cursor is: into that slot of the bar (what was there changes places with it,
@@ -806,8 +811,8 @@ func _bar_drop(i: int) -> void:
 	var name := Bag.name_of(id)
 	var from := int(v.held.get("k", -1))
 	if v.side == 2:
-		if v.bar < tools.TOOLS.size():
-			say(i, "Slots 1 to 3 hold the tools.")
+		if v.bar < tools.FIRST_ITEM:
+			say(i, FIXED_SLOTS)
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
 		var ok: bool = tools.move_on(i, from, v.bar) if from >= 0 else tools.put_on(i, id, v.bar) >= 0
@@ -868,7 +873,7 @@ func quick(i: int) -> void:
 	if v.side == 2:
 		# On the bar: what is in the slot comes off it (it stays in the inventory). The tools stay.
 		if u.has("tool"):
-			say(i, "Slots 1 to 3 hold the tools.")
+			say(i, FIXED_SLOTS)
 			Sfx.play(self, "click", -14.0, 0.7)
 		elif str(u["id"]) != "" and tools.take_off(i, str(u["id"])):
 			say(i, "%s is off the bar." % Bag.name_of(str(u["id"])))
@@ -975,8 +980,8 @@ func _hotbar(i: int, id: String, k := -1) -> void:
 		say(i, "%s is off the bar." % name)
 		Sfx.play(self, "click", -9.0, 0.9)
 		return
-	if k >= 0 and k < tools.TOOLS.size():
-		say(i, "Slots 1 to 3 hold the tools.")
+	if k >= 0 and k < tools.FIRST_ITEM:
+		say(i, FIXED_SLOTS)
 		Sfx.play(self, "click", -14.0, 0.7)
 		return
 	var got: int = tools.put_on(i, id, k)
@@ -1462,18 +1467,20 @@ func _draw_character(i: int) -> void:
 	var rows := fitted_rows(i)
 	var step := fit_step(i)
 	var sy := y + 33.0 + 10.0 * float(named.size() - 1)
-	if rows.is_empty():
+	if rows.filter(func(row): return str(row["kind"]) != "ruby").is_empty():
 		root.draw_string(pix, Vector2(bx, sy), "No runes fitted.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, FAINT)
+		sy += step if not rows.is_empty() else 0.0
 	for row in rows:
 		var kind := str(row["kind"])
 		if str(row["mark"]) != "":
 			var mark := Art.texture("swing/ui/mark_%s.png" % row["mark"])
 			if mark != null:
-				root.draw_texture(mark, Vector2(bx + 1.0, sy - 6.0), Color(1, 1, 1, 0.45) if bare else Color.WHITE)
+				# (Its foot on the words' foot: the ruby's, 8 tall, a pixel lower than a rune's. Version 96.)
+				root.draw_texture(mark, Vector2(bx + 1.0, sy - float(mark.get_height())), Color(1, 1, 1, 0.45) if bare else Color.WHITE)
 		var name := str(row["name"])
 		var text := str(row["text"])
-		var rune_col: Color = SwingBuild.RUNE_INK[kind]
-		var thread_col: Color = SwingBuild.THREAD_INK
+		var rune_col: Color = SwingBuild.name_ink(kind)
+		var thread_col: Color = SwingBuild.rest_ink(kind)
 		if bare:
 			rune_col = rune_col.darkened(0.45)
 			thread_col = thread_col.darkened(0.45)
@@ -1629,12 +1636,17 @@ func foot_of(i: int) -> Dictionary:
 		return {"name": Armour.name_of(worn), "state": "defence %d" % Armour.defence_of(worn), "text": Armour.text_of(worn)}
 	if u.has("bar"):
 		var k := int(u["bar"])
+		if u.has("tool") and k == tools.WEAPON_SLOT:
+			return {"name": tools.weapon_name(i), "state": "in hand" if tools.weapon_in_hand(i) else "on the bar, slot 1",
+				"text": "Your weapon keeps slot 1. Pick it and the attack button swings it."}
 		if u.has("tool"):
-			return {"name": tools.tool_name(i, str(u["id"])), "state": "on the bar, slot %d" % (k + 1),
-				"text": "A tool. The tools keep the first three slots of the bar."}
+			return {"name": tools.tool_name(i, str(u["id"])), "state": "in hand" if tools.hands[i].slot == k else "on the bar, slot %d" % (k + 1),
+				"text": "A tool keeps its slot. Pick it to hold it, and the attack button works it."}
 		if str(u["id"]) == "":
-			if k < tools.TOOLS.size():
-				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep the first three."}
+			if k == tools.WEAPON_SLOT:
+				return {"name": "Slot 1", "state": "empty", "text": "Your weapon's slot. It is off: put it back in hand on the Character page."}
+			if k < tools.FIRST_ITEM:
+				return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "A tool's slot: the tools keep slots 2 to 4."}
 			return {"name": "Slot %d" % (k + 1), "state": "empty", "text": "Pick up a thing you can use in your bag and put it down here."}
 	if u.is_empty():
 		if v.chest >= 0:

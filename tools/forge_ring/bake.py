@@ -15,6 +15,8 @@ What it writes, all under art/:
   swing/ui/tray_active.png      the tray's ACTIVE heading in the actives' purple (it was amber).
   swing/ui/mark_active.png, mark_passive.png
                                 the little purple square and teal round in front of each rune on the summary line.
+  swing/ui/mark_ruby.png        the Gilded Grip's own ruby in its gold mount, 7 by 8, cut from the grip's forge picture
+                                (version 96): on the ruby seat at the forge, and in front of the ruby seat's line.
 """
 import math
 import os
@@ -131,6 +133,13 @@ def mark(active):
     return im
 
 
+def ruby():
+    """the ruby seat's mark: the Gilded Grip's ruby and its gold mount, cut as they are from the grip's forge picture
+    (the Art builder's pixels, nothing drawn here)"""
+    grip = Image.open(os.path.join(ART, "swing/grips/gilded_grip_forge.png")).convert("RGBA")
+    return grip.crop((19, 1, 26, 9))
+
+
 def heading():
     """the tray's ACTIVE heading: its two ambers swapped for the purple face and shade"""
     a = np.array(Image.open(os.path.join(ART, "swing/ui/tray_active.png")).convert("RGBA"))
@@ -156,7 +165,8 @@ def main():
     heading().save(os.path.join(ART, "swing/ui/tray_active.png"))
     mark(True).save(os.path.join(ART, "swing/ui/mark_active.png"))
     mark(False).save(os.path.join(ART, "swing/ui/mark_passive.png"))
-    print("%d rune icons, %d thread rings, the ACTIVE heading and the two marks" % (done, len(THREADS)))
+    ruby().save(os.path.join(ART, "swing/ui/mark_ruby.png"))
+    print("%d rune icons, %d thread rings, the ACTIVE heading, the two marks and the ruby" % (done, len(THREADS)))
 
 
 if __name__ == "__main__":

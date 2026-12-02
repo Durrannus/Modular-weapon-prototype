@@ -1070,6 +1070,13 @@ func _draw_info() -> void:
 	if _preset_hover() >= 0:
 		_draw_preset_info(_preset_hover())
 		return
+	if ruby_hover():
+		root.draw_string(Art.font(Art.TEXT_BOLD), at + Vector2(14, 16), RUBY_SEAT, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_BOLD_SIZE, SwingBuild.RUBY_INK)
+		var ry := at.y + 33.0
+		for l in ruby_lines():
+			_body(l, Vector2(at.x + 9, ry))
+			ry += 12
+		return
 	var id := _info_id()
 	if id == "":
 		_head("Parts", at + Vector2(14, 14), DIM)
@@ -1081,6 +1088,20 @@ func _draw_info() -> void:
 		y += 12
 	if _is_rune(id):
 		_body("Hold %s to preview" % ("LT" if _on_pad() else "Alt"), Vector2(at.x + 9, INFO.end.y - 7), DIM)
+
+
+## The empty ruby seat under the mouse (version 96): the info plate says what the seat is and what it does, as it does
+## for a part. Claude's words.
+const RUBY_SEAT := "Ruby seat"
+const RUBY_SEAT_TEXT := "The Gilded Grip's ruby. What is set in this seat counts double: a rune happens one more time, a thread counts as two."
+
+func ruby_hover() -> bool:
+	var special := int(SwingBuild.grip_part(build.grip).get("ruby_slot", -1))
+	return special >= 0 and hover == "slot:%d" % special and special < build.line.size() and str(build.line[special]) == ""
+
+
+func ruby_lines() -> Array:
+	return _wrap(RUBY_SEAT_TEXT, INFO.size.x - 18)
 
 
 ## A part's sentence, wrapped for the info plate. (Five lines fit, four above a
@@ -1122,8 +1143,11 @@ func _draw_help(stats: Dictionary) -> void:
 		return
 	var rows := summary_rows(stats)
 	var y := HELP.position.y + 13.0
-	if rows.is_empty():
+	# (Version 96: a weapon with a ruby seat and no runes says so above the seat's line.)
+	var no_runes := rows.filter(func(row): return str(row[0]["kind"]) != "ruby").is_empty()
+	if no_runes:
 		_centred(SUMMARY_NONE, y, FAINT)
+		y += 12.0
 	for row in rows:
 		var x := _centre_x(summary_width(row))
 		for k in (row as Array).size():
@@ -1134,23 +1158,25 @@ func _draw_help(stats: Dictionary) -> void:
 				var mark := Art.texture("swing/ui/mark_%s.png" % piece["mark"])
 				if mark != null:
 					# (One pixel back: the words' own first pixel is their start, and the
-					# mock-up left five clear pixels between a mark and its name.)
-					root.draw_texture(mark, Vector2(roundf(x) - 1.0, y - 7.0))
-				x += MARK_W
+					# mock-up left five clear pixels between a mark and its name. A mark's
+					# foot sits a pixel over the words' foot: the ruby's, 8 tall, on it.)
+					root.draw_texture(mark, Vector2(roundf(x) - 1.0, y - 1.0 - float(mark.get_height())))
+				x += mark_w(str(piece["mark"]))
 			# (Version 92: a rune's name in its rune's colour, a thread's word in the threads' bronze, as on the
 			# inventory's Character page. Darren, 1 December: "colour the text "whirlwind" etc in the same colour
-			# as the runes same with twice etc".)
+			# as the runes same with twice etc". Version 96: the ruby seat's name in the ruby's.)
 			var name := str(piece.get("name", ""))
 			var text := str(piece["text"])
+			var kind := str(piece["kind"])
 			if name != "" and text.begins_with(name):
-				_body(name, Vector2(roundf(x), y), SwingBuild.RUNE_INK[str(piece["kind"])])
-				_body(text.substr(name.length()), Vector2(roundf(x) + _text_width(name), y), SwingBuild.THREAD_INK)
+				_body(name, Vector2(roundf(x), y), SwingBuild.name_ink(kind))
+				_body(text.substr(name.length()), Vector2(roundf(x) + _text_width(name), y), SwingBuild.rest_ink(kind))
 			else:
-				_body(text, Vector2(roundf(x), y), SwingBuild.THREAD_INK)
+				_body(text, Vector2(roundf(x), y), SwingBuild.rest_ink(kind))
 			x += _text_width(text)
 		y += 12.0
 	# The help keeps to the foot of the plate, so it does not move as runes are fitted.
-	var help := help_lines(HELP_LINES - maxi(rows.size(), 1))
+	var help := help_lines(HELP_LINES - maxi(rows.size() + (1 if no_runes else 0), 1))
 	y = HELP.position.y + 13.0 + 12.0 * float(HELP_LINES - help.size())
 	for l in help:
 		_centred(str(l[0]), y, l[1])
@@ -1174,6 +1200,11 @@ func _text_width(text: String) -> float:
 const SUMMARY_NONE := "No runes fitted yet."
 const SUMMARY_GAP := "   "        # between two runes on one row
 const MARK_W := 9.0               # a rune's mark (6 px) and the gap after it
+
+
+## How far the words start after a mark: the ruby's (version 96) is a pixel wider than a rune's.
+static func mark_w(mark: String) -> float:
+	return MARK_W + (1.0 if mark == "ruby" else 0.0)
 const SUMMARY_WORDS := SwingBuild.SUMMARY_WORDS
 
 
@@ -1191,7 +1222,13 @@ func summary_rows(stats: Dictionary) -> Array:
 	var rows := _wrap_summary(summary(stats), room)
 	if rows.size() > SUMMARY_MOST:
 		rows = _wrap_summary(summary(stats, false), room)
-	return rows.slice(0, SUMMARY_MOST)
+	# The ruby seat's line (version 96) is always said: the runes give way to it, and with no runes it is under
+	# SUMMARY_NONE.
+	var ruby := rows.filter(func(row): return str(row[0]["kind"]) == "ruby")
+	var runes := rows.filter(func(row): return str(row[0]["kind"]) != "ruby")
+	if runes.is_empty():
+		return ruby.slice(0, SUMMARY_MOST - 1)
+	return runes.slice(0, maxi(SUMMARY_MOST - ruby.size(), 1)) + ruby.slice(0, SUMMARY_MOST - 1)
 
 
 func _wrap_summary(entries: Array, room: float) -> Array:
@@ -1199,13 +1236,12 @@ func _wrap_summary(entries: Array, room: float) -> Array:
 	var gap := _text_width(SUMMARY_GAP)
 	for e in entries:
 		var words: Array = e["words"]
-		# (A comma after each thread but the last: "Whirlwind twice, wider".)
-		var said: Array = []
-		for k in words.size():
-			said.append(str(words[k]) + ("," if k > 0 and k < words.size() - 1 else ""))
+		# (A comma after each thread but the last: "Whirlwind twice, wider". The ruby seat's words one by one.)
+		var said: Array = SwingBuild.said_words(e)
 		# ("kind" and "name": whose rune the words are and how it is called, for their colours. Version 92.)
 		var whole := {"mark": str(e["mark"]), "text": " ".join(said), "kind": str(e["mark"]), "name": str(words[0])}
-		if not rows.is_empty() and summary_width(rows[-1]) + gap + summary_width([whole]) <= room:
+		# (The ruby seat's line has a row of its own, version 96.)
+		if not rows.is_empty() and e["mark"] != "ruby" and summary_width(rows[-1]) + gap + summary_width([whole]) <= room:
 			(rows[-1] as Array).append(whole)
 			continue
 		if summary_width([whole]) <= room:
@@ -1230,7 +1266,7 @@ func summary_width(row: Array) -> float:
 	var w := 0.0
 	for k in row.size():
 		w += _text_width(SUMMARY_GAP) if k > 0 else 0.0
-		w += (MARK_W if str(row[k]["mark"]) != "" else 0.0) + _text_width(str(row[k]["text"]))
+		w += (mark_w(str(row[k]["mark"])) if str(row[k]["mark"]) != "" else 0.0) + _text_width(str(row[k]["text"]))
 	return w
 
 
@@ -1874,13 +1910,16 @@ func _draw_ring(stats: Dictionary) -> void:
 	if _link_tex != null and not pairs.is_empty():
 		root.draw_texture(_link_tex, ring_at)
 	# The seats: clickable, the chosen one marked. A rare part's own seat (the
-	# Gilded Grip's ruby one) has its own picture.
+	# Gilded Grip's ruby one) has its own picture, and since version 96 the grip's
+	# ruby on its rim and a soft glow round it (ruby_glow).
 	var special := int(SwingBuild.grip_part(build.grip).get("ruby_slot", -1))
 	var row_seat := _does_seat(stats)
 	var info: Dictionary = stats["slot_info"]
 	for i in n:
 		var r := _slot_screen(i)
 		buttons["slot:%d" % i] = r
+		if i == special:
+			ruby_glow(root, r)
 		var seat := Art.texture("spirit/forge/seat_special.png" if i == special else ("spirit/forge/seat_selected.png" if i == selected else "spirit/forge/seat.png"))
 		if seat != null:
 			root.draw_texture(seat, r.position)
@@ -1899,11 +1938,51 @@ func _draw_ring(stats: Dictionary) -> void:
 			_red_x(r.get_center() + Vector2(8, -8))
 		if hover == "slot:%d" % i or row_seat == i:
 			root.draw_rect(r.grow(1), Color(1, 1, 1, 0.5), false, 1.0)
+		if i == special:
+			var gem := Art.texture(RUBY_MARK)
+			if gem != null:
+				root.draw_texture(gem, ruby_at(r))
 		if i == selected:
 			_socket_focus(r.grow(2))
 		if shown:
 			# An active rune's button, last, so the chosen seat's corners do not cut it.
 			_tag(r.get_center(), seat_button(i, stats))
+
+
+## THE RUBY SEAT (version 96; Darren, 1 December 2026: "when a slot in a weapon has a specail slot like ruby, make it
+## glow and clear which slot does that"). The Gilded Grip's own ruby in its gold mount (art/swing/ui/mark_ruby.png, cut
+## from the grip's forge picture by tools/forge_ring/bake.py) sits on the middle of the seat's top edge, and a soft
+## glow of the ruby's red lies round the seat: RUBY_GLOW steps of a pixel, each fainter, following the seat's cut
+## corners, still like everything else in the forge. Claude's: where the ruby sits, and the glow's steps and strength.
+const RUBY_MARK := "swing/ui/mark_ruby.png"
+const RUBY_RED := Color("#c83c34")      # the ruby's own mid red (the grip's pixels)
+const RUBY_GLOW := [0.55, 0.32, 0.15]      # how strong each step of the glow is, from the seat outwards
+const SEAT_CUT := 3.0                   # how far a seat's corners are cut
+
+
+## Where the ruby is drawn on a seat (its top left).
+static func ruby_at(r: Rect2) -> Vector2:
+	return Vector2(roundf(r.get_center().x) - 3.0, r.position.y - 4.0)
+
+
+## The ruby seat's glow round seat `r`, drawn on `ci` before the seat (the Character page has none: its ruby line
+## and the weapon's own ruby say it there).
+static func ruby_glow(ci: CanvasItem, r: Rect2) -> void:
+	for k in RUBY_GLOW.size():
+		var d := float(k + 1)
+		var col := Color(RUBY_RED.r, RUBY_RED.g, RUBY_RED.b, float(RUBY_GLOW[k]))
+		var cut := SEAT_CUT + d
+		var outer := r.grow(d)
+		# A ring a pixel wide, d out from the seat: its four sides, then a pixel at each cut corner.
+		ci.draw_rect(Rect2(outer.position.x + cut, outer.position.y, outer.size.x - cut * 2.0, 1.0), col)
+		ci.draw_rect(Rect2(outer.position.x + cut, outer.end.y - 1.0, outer.size.x - cut * 2.0, 1.0), col)
+		ci.draw_rect(Rect2(outer.position.x, outer.position.y + cut, 1.0, outer.size.y - cut * 2.0), col)
+		ci.draw_rect(Rect2(outer.end.x - 1.0, outer.position.y + cut, 1.0, outer.size.y - cut * 2.0), col)
+		for c in cut:
+			var t := float(c)
+			for pt in [Vector2(outer.position.x + cut - t - 1.0, outer.position.y + t), Vector2(outer.end.x - cut + t, outer.position.y + t),
+					Vector2(outer.position.x + cut - t - 1.0, outer.end.y - 1.0 - t), Vector2(outer.end.x - cut + t, outer.end.y - 1.0 - t)]:
+				ci.draw_rect(Rect2(pt, Vector2.ONE), col)
 
 
 ## True for an empty seat that a thread's arrow passes through on its way to the

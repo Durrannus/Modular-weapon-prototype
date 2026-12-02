@@ -344,9 +344,10 @@ func _hidden_room() -> void:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
-	pl.input.work_held = true
+	g.tools.hold_tool(0, "pickaxe")
+	pl.input.attack_held = true
 	await _wait(func(): return m.veil_at(wall.x, wall.y) < 0, SWING_TICKS * 5)
-	pl.input.work_held = false
+	pl.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 	var back := true
 	var tiles: PackedInt32Array = veil["tiles"]
@@ -611,9 +612,10 @@ func _dig(g, p, kind: int, swings: int) -> void:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
-	p.input.work_held = true
+	g.tools.hold_tool(g.players.find(p), "pickaxe")
+	p.input.attack_held = true
 	await _frames((swings - 1) * SWING_TICKS + 16)
-	p.input.work_held = false
+	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
 

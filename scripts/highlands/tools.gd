@@ -16,7 +16,8 @@ extends Node2D
 ##
 ## THE HOTBAR (version 70). Darren, 28 November 2026: "i want a hot bar to hold the tools and things like potions for
 ## healing etc." It takes the tool belt's place: HOTBAR slots for each player, the pickaxe, the axe and the mallet in
-## the first three and things from the inventory in the other five (the healing potion so far: USABLE). C, the mouse
+## the first three and things from the inventory in the other five (the healing potion so far: USABLE; since version
+## 96 the weapon is in slot 1, the tools in 2 to 4 and four things after them: see below). C, the mouse
 ## wheel and Select pick the next slot with something in it to use; keys 1 to 8 pick a slot straight away; F or the
 ## left trigger uses the picked slot: a tool works, a potion is drunk. A slot holds a kind of thing, not the things
 ## themselves: what is used comes out of the inventory, and the number in the slot is how many the inventory holds, so
@@ -26,6 +27,17 @@ extends Node2D
 ## until it is, potions come from chests and Pip's shop. Claude's choices: the tools keep slots 1 to 3; a potion gives
 ## back POTION_HEAL of your health at once and another can be drunk POTION_WAIT seconds later; drinking works during
 ## a swing; at full health it is not drunk.
+##
+## THE WEAPON ON THE BAR (version 96). Darren, 1 December 2026, after playing version 92: "i want the weapon to be in a
+## slot 1 on the bar and you equip the tools in hand like terraria". This overturns the work button of 22 November.
+## Slot 1 of the bar is the weapon, slots 2 to 4 the pickaxe, the axe and the mallet, slots 5 to 8 things from the
+## inventory (so four of those now, not five). What is picked is in your hand, and the ATTACK button uses it: the weapon
+## swings, a tool works (held down, blow after blow), a potion is drunk. While a tool or a thing is picked the weapon is
+## on the bar (player.gd `stowed`): not drawn, not swinging, its runes still recharging. Claude's choices: a rune's
+## button with a tool in the hand puts the weapon back and the rune goes off; F and the left trigger are no longer the
+## bar's (they are a use key and a dodge button again, as in the cave); on a controller the cross is the bar's (left
+## and right step along it, up is the weapon, down the tool or thing held last: `last`), with Select still stepping on;
+## keys 1 to 8 pick a slot (1 is the weapon); a new character, and one saved before version 96, has the weapon in hand.
 ##
 ## Rules for the code: everything that changes the game (which tool is picked, how worn a tile is, what breaks,
 ## what goes in a bag, the moment a landed blow holds the swing) is worked out in tick(), once a physics tick, from
@@ -50,6 +62,10 @@ const CHUNK := LandMap.CHUNK * TILE
 
 const TOOLS := ["pickaxe", "axe", "mallet"]
 const HOTBAR := 8
+const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 96) ...
+const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
+const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
+const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const USABLE := ["potion"]          # what can go on the hotbar from the inventory
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 2.0       # seconds before another potion can be drunk
@@ -123,15 +139,16 @@ const SLOT := 20.0                 # a hotbar slot (version 70: 20, so the potio
 ## that sets its size belong to the character and are in its save (hand_data(), set_hand_data()); the rest is this
 ## moment's.
 class Hand:
-	var slot := 0                                                         # which hotbar slot is picked (0 to 7)
-	var items: Array = ["", "", "", "", ""]                               # slots 4 to 8: a kind of thing, or ""
+	var slot := WEAPON_SLOT                                               # which slot of the bar is picked (0 to 7)
+	var items: Array = ["", "", "", ""]                                   # slots 5 to 8: a kind of thing, or ""
+	var last := FIRST_TOOL                                                # the last slot picked that is not the weapon's
 	var drink_wait := 0.0                                                 # seconds until another potion
-	## The picked tool: one of TOOLS while a tool's slot is picked (else -1). Setting it picks that slot.
+	## The picked tool: an index into TOOLS while a tool's slot is picked (else -1). Setting it picks that slot.
 	var tool: int:
 		get:
-			return slot if slot < TOOLS.size() else -1
+			return slot - FIRST_TOOL if slot >= FIRST_TOOL and slot < FIRST_ITEM else -1
 		set(v):
-			slot = v
+			slot = v + FIRST_TOOL
 	var belt := {"pickaxe": "basic", "axe": "basic", "mallet": "basic"}   # the make of each tool ("" = none)
 	var bag := Bag.new()
 	var swing := -1.0             # seconds into the swing (-1: no tool is swinging)
@@ -214,31 +231,43 @@ func _add_hand(i: int) -> void:
 	# While a tool swings, the player's own weapon layer draws it (so it gets the weapon's outline, and sits behind
 	# or in front of the body as the weapon does).
 	players[i].tool_draw = _draw_hand.bind(i)
+	# A rune's button with a tool in the hand puts the weapon back (version 96).
+	players[i].unstow = hold_weapon.bind(i)
+	players[i].stowed = false
 
 
-## The tool player i has picked: "pickaxe", "axe" or "mallet" ("" while a slot of the hotbar's own is picked).
+## The tool player i has in hand: "pickaxe", "axe" or "mallet" ("" while the weapon or a thing is picked).
 func tool_of(i: int) -> String:
 	var h: Hand = hands[i]
-	return TOOLS[h.slot] if h.slot < TOOLS.size() else ""
+	return TOOLS[h.tool] if h.tool >= 0 else ""
 
 
-## What is in hotbar slot k of player i: a tool's name, a kind of thing, or "".
+## What is in slot k of player i's bar: "weapon" (slot 1, while there is one in the hands: none while it is taken off
+## on the Character page), a tool's name, a kind of thing, or "".
 func slot_of(i: int, k: int) -> String:
 	var h: Hand = hands[i]
-	if k < TOOLS.size():
-		return TOOLS[k] if str(h.belt.get(TOOLS[k], "")) != "" else ""
-	return str(h.items[k - TOOLS.size()]) if k < HOTBAR else ""
+	if k == WEAPON_SLOT:
+		return "weapon" if players[i].armed() else ""
+	if k >= FIRST_TOOL and k < FIRST_ITEM:
+		var tool: String = TOOLS[k - FIRST_TOOL]
+		return tool if str(h.belt.get(tool, "")) != "" else ""
+	return str(h.items[k - FIRST_ITEM]) if k >= FIRST_ITEM and k < HOTBAR else ""
 
 
-## Can slot k be used right now (a tool on the belt, or something there is some of)?
-func _has(h: Hand, k: int) -> bool:
-	if k < TOOLS.size():
-		return str(h.belt.get(TOOLS[k], "")) != ""
-	var id := str(h.items[k - TOOLS.size()])
-	return id != "" and h.bag.count(id) > 0
+## Can slot k be used right now (the weapon, a tool on the belt, or something there is some of)?
+func _has(i: int, k: int) -> bool:
+	var id := slot_of(i, k)
+	if id == "" or k < FIRST_ITEM:
+		return id != ""
+	return (hands[i] as Hand).bag.count(id) > 0
 
 
-## Puts a kind of thing from the inventory onto hotbar slot k (3 to 7) of player i, or the first free one (k = -1).
+## Is player i's weapon in their hand (slot 1 picked)?
+func weapon_in_hand(i: int) -> bool:
+	return (hands[i] as Hand).slot == WEAPON_SLOT
+
+
+## Puts a kind of thing from the inventory onto slot k (4 to 7) of player i's bar, or the first free one (k = -1).
 ## Whatever was there comes off (it stays in the inventory: the hotbar never holds the things themselves), and the
 ## same kind elsewhere on the hotbar moves here. The slot it went to, or -1 if it cannot go on.
 func put_on(i: int, id: String, k := -1, light := true) -> int:
@@ -246,18 +275,18 @@ func put_on(i: int, id: String, k := -1, light := true) -> int:
 	if not id in USABLE:
 		return -1
 	if k < 0:
-		k = TOOLS.size() + h.items.find(id)
-		if k < TOOLS.size():
+		k = FIRST_ITEM + h.items.find(id)
+		if k < FIRST_ITEM:
 			var free := h.items.find("")
 			if free < 0:
 				return -1
-			k = TOOLS.size() + free
-	if k < TOOLS.size() or k >= HOTBAR:
+			k = FIRST_ITEM + free
+	if k < FIRST_ITEM or k >= HOTBAR:
 		return -1
 	for n in h.items.size():
 		if str(h.items[n]) == id:
 			h.items[n] = ""
-	h.items[k - TOOLS.size()] = id
+	h.items[k - FIRST_ITEM] = id
 	h.kept_off.erase(id)
 	if light:
 		h.picked_at = clock
@@ -275,10 +304,10 @@ func take_off(i: int, id: String) -> bool:
 	return true
 
 
-## Which hotbar slot a kind of thing is in for player i (0 to 7), or -1.
+## Which slot of the bar a kind of thing is in for player i (4 to 7), or -1.
 func hotbar_slot(i: int, id: String) -> int:
 	var n: int = (hands[i] as Hand).items.find(id)
-	return TOOLS.size() + n if n >= 0 else -1
+	return FIRST_ITEM + n if n >= 0 else -1
 
 
 func bag_of(i: int) -> Bag:
@@ -286,13 +315,17 @@ func bag_of(i: int) -> Bag:
 
 
 ## What player i carries that belongs to their character, as plain values for the character save: the belt, the
-## tool that is picked, the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
+## slot of the bar that is picked (under "tool", as when only tools were picked), the bar's things, how the bar is laid
+## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bag": h.bag.data(), "pack": h.bag.pack}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack}
 
 
-## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was.
+## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
+## of before version 96 (no "bar") had the tools in slots 1 to 3 and five things after them: its things keep their
+## order in the four slots there are now (a fifth, if there was one, goes in a free slot or stays in the inventory),
+## and the character has the weapon in hand.
 func set_hand_data(i: int, d: Dictionary) -> void:
 	var h: Hand = hands[i]
 	var belt = d.get("belt")
@@ -300,17 +333,31 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 		for name in TOOLS:
 			if belt.get(name) is String:
 				h.belt[name] = str(belt[name]) if (belt[name] == "" or POWER.has(belt[name])) else "basic"
+	var old := not (d.get("bar") is int or d.get("bar") is float) or int(d["bar"]) < BAR_FORM
 	var hot = d.get("hotbar")
 	if hot is Array:
-		for n in mini(hot.size(), h.items.size()):
-			h.items[n] = str(hot[n]) if str(hot[n]) in USABLE else ""
-	if d.get("tool") is int or d.get("tool") is float:
+		for n in h.items.size():
+			h.items[n] = ""
+		var spare: Array = []
+		for n in hot.size():
+			var id := str(hot[n]) if str(hot[n]) in USABLE and not str(hot[n]) in h.items else ""
+			if n < h.items.size():
+				h.items[n] = id
+			elif id != "":
+				spare.append(id)
+		for id in spare:
+			var free := h.items.find("")
+			if free >= 0 and not id in h.items:
+				h.items[free] = id
+	if old:
+		h.slot = WEAPON_SLOT
+	elif d.get("tool") is int or d.get("tool") is float:
 		h.slot = clampi(int(d["tool"]), 0, HOTBAR - 1)
-	if h.slot < TOOLS.size() and str(h.belt.get(TOOLS[h.slot], "")) == "":
-		for n in TOOLS.size():
-			if str(h.belt.get(TOOLS[n], "")) != "":
-				h.slot = n
-				break
+	if h.tool >= 0 and str(h.belt.get(TOOLS[h.tool], "")) == "":
+		h.slot = WEAPON_SLOT
+	h.last = h.slot if h.slot != WEAPON_SLOT else FIRST_TOOL
+	if i < players.size() and is_instance_valid(players[i]):
+		players[i].stowed = h.slot != WEAPON_SLOT
 	if d.get("pack") is int or d.get("pack") is float:
 		h.bag.pack = clampi(int(d["pack"]), 0, Bag.PACKS.size() - 1)
 	if d.has("bag"):
@@ -326,6 +373,7 @@ func tick(delta: float, busy: bool) -> void:
 		var h: Hand = hands[i]
 		if busy or p.frozen or p.is_down:
 			_stop(p, h)
+			p.stowed = h.slot != WEAPON_SLOT
 			continue
 		var inp = p.input
 		h.drink_wait = maxf(h.drink_wait - delta, 0.0)
@@ -336,25 +384,38 @@ func tick(delta: float, busy: bool) -> void:
 		for id in USABLE:
 			if h.bag.count(id) > 0 and not id in h.items and not h.kept_off.has(id):
 				put_on(i, id, -1, false)
+		# Along the bar: the next or the one before (C, the wheel, Select, the cross's left and right), the weapon (the
+		# cross's up), what was held last (its down), or a slot by its key.
 		if inp.tool_next_pressed:
-			_pick(h, 1)
+			_pick(i, 1)
 		if inp.tool_prev_pressed:
-			_pick(h, -1)
+			_pick(i, -1)
+		if inp.weapon_pressed and h.slot != WEAPON_SLOT:
+			_choose(i, WEAPON_SLOT)
+		if inp.back_pressed and h.slot != h.last:
+			_choose(i, h.last)
 		if inp.slot_pick >= 0 and inp.slot_pick < HOTBAR and inp.slot_pick != h.slot:
-			_choose(h, inp.slot_pick)
-		# A slot of the hotbar's own: the work button uses what is in it, once a press.
-		if h.slot >= TOOLS.size():
+			_choose(i, inp.slot_pick)
+		p.stowed = h.slot != WEAPON_SLOT
+		# The weapon in the hand: the player swings it (player.gd); nothing here.
+		if h.slot == WEAPON_SLOT:
 			_stop(p, h)
-			if inp.work_pressed:
+			continue
+		# A thing of the bar's own in the hand: the attack button uses it, once a press.
+		if h.slot >= FIRST_ITEM:
+			_stop(p, h)
+			if inp.attack_pressed and not p.need_release:
 				use(i)
 			continue
-		# The weapon comes first: a tool never swings through an attack, a dodge or a rune.
-		var free: bool = p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and p.snipe_button < 0 and p.leap_landing.is_empty() \
-			and not inp.attack_pressed and not (inp.attack_held and not p.need_release)
+		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
+		# rune (a rune's button brings the weapon back), nor before the click that closed a menu has come up.
+		var free: bool = _has(i, h.slot) and p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and p.snipe_button < 0 \
+			and p.leap_landing.is_empty()
 		if not free:
 			_stop(p, h)
 			continue
-		if h.swing < 0.0 and inp.work_held:
+		var work: bool = inp.attack_held and not p.need_release
+		if h.swing < 0.0 and work:
 			_begin(p, h)
 		if h.swing < 0.0:
 			continue
@@ -366,7 +427,7 @@ func tick(delta: float, busy: bool) -> void:
 			h.struck = true
 			_strike(i)
 		if h.swing >= SWING:
-			if inp.work_held:
+			if work:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
@@ -393,30 +454,53 @@ func _stop(p, h: Hand) -> void:
 	p.tool_move = 1.0
 
 
-func _pick(h: Hand, step: int) -> void:
+## The next slot along the bar with something in it (step 1), or the one before (-1).
+func _pick(i: int, step: int) -> void:
+	var h: Hand = hands[i]
+	var k := h.slot
 	for n in HOTBAR:
-		h.slot = posmod(h.slot + step, HOTBAR)
-		if _has(h, h.slot):
+		k = posmod(k + step, HOTBAR)
+		if _has(i, k):
 			break
-	h.picked_at = clock
-	h.target = {}
-	Sfx.play(game, "click", -10.0, 1.3)
+	_choose(i, k)
 
 
-## A key from 1 to 8: that slot, whatever is in it.
-func _choose(h: Hand, k: int) -> void:
+## Slot k in player i's hand, whatever is in it (a key from 1 to 8 picks an empty one too).
+func _choose(i: int, k: int) -> void:
+	var h: Hand = hands[i]
+	if h.slot != k:
+		_stop(players[i], h)
 	h.slot = k
+	if k != WEAPON_SLOT:
+		h.last = k
 	h.picked_at = clock
 	h.target = {}
+	players[i].stowed = k != WEAPON_SLOT
 	Sfx.play(game, "click", -10.0, 1.3)
 
 
-## Player i uses what is in their picked slot of the hotbar's own (a potion is drunk). True if it was used.
+## The weapon back in player i's hand (a rune's button with a tool in it, the test kit's swap button).
+func hold_weapon(i: int) -> void:
+	if i >= 0 and i < hands.size() and (hands[i] as Hand).slot != WEAPON_SLOT:
+		_choose(i, WEAPON_SLOT)
+
+
+## Player i's tool of this kind in their hand ("pickaxe", "axe", "mallet"). False if it is not on their belt.
+func hold_tool(i: int, tool: String) -> bool:
+	var n := TOOLS.find(tool)
+	if n < 0 or i < 0 or i >= hands.size() or slot_of(i, FIRST_TOOL + n) == "":
+		return false
+	if (hands[i] as Hand).slot != FIRST_TOOL + n:
+		_choose(i, FIRST_TOOL + n)
+	return true
+
+
+## Player i uses the thing of the bar's own in their hand (a potion is drunk). True if it was used.
 func use(i: int) -> bool:
 	var p = players[i]
 	var h: Hand = hands[i]
 	var id := slot_of(i, h.slot)
-	if id == "" or h.slot < TOOLS.size():
+	if id == "" or h.slot < FIRST_ITEM:
 		return false
 	if h.bag.count(id) <= 0:
 		_tell(p, h, "No %s left" % Bag.name_of(id).to_lower())
@@ -461,9 +545,9 @@ static func thing_box(t: Dictionary) -> Rect2:
 ## What the picked tool would strike, the way `dir` points: the nearest thing it works on within reach. A tile is
 ## {tile, kind, fixed, at}; a thing is {thing, class, at}; `at` is where the blow lands. {} when there is nothing.
 func find(p, h: Hand, dir: Vector2) -> Dictionary:
-	if h.slot >= TOOLS.size():
+	if h.tool < 0:
 		return {}
-	var tool: String = TOOLS[h.slot]
+	var tool: String = TOOLS[h.tool]
 	if dir == Vector2.ZERO or str(h.belt.get(tool, "")) == "":
 		return {}
 	var from: Vector2 = p.global_position
@@ -1235,7 +1319,7 @@ func _sprite_size(name: String) -> Vector2:
 ## down onto the work. The axe's blade leads, so its picture is turned over when the swing goes the other way.
 func _draw_hand(layer: Node2D, i: int) -> void:
 	var h: Hand = hands[i]
-	if h.slot >= TOOLS.size():
+	if h.tool < 0:
 		return
 	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	if h.swing < 0.0 or sheet == null or info.is_empty():
@@ -1303,36 +1387,54 @@ func slot_rect(i: int, k: int) -> Rect2:
 	return Rect2(belt.position + Vector2(float(k) * (SLOT + 2.0), 0.0), Vector2(SLOT, SLOT))
 
 
-## Moves what is in hotbar slot `from` of player i to slot `to` (both of the hotbar's own, 3 to 7). What was there
-## changes places with it. False if either is a tool's slot, or `from` is empty.
+## Moves what is in slot `from` of player i's bar to slot `to` (both of the bar's own, 4 to 7). What was there
+## changes places with it. False if either is the weapon's or a tool's slot, or `from` is empty.
 func move_on(i: int, from: int, to: int) -> bool:
 	var h: Hand = hands[i]
-	if from < TOOLS.size() or to < TOOLS.size() or from >= HOTBAR or to >= HOTBAR:
+	if from < FIRST_ITEM or to < FIRST_ITEM or from >= HOTBAR or to >= HOTBAR:
 		return false
-	var a := str(h.items[from - TOOLS.size()])
+	var a := str(h.items[from - FIRST_ITEM])
 	if a == "":
 		return false
 	if from != to:
-		h.items[from - TOOLS.size()] = h.items[to - TOOLS.size()]
-		h.items[to - TOOLS.size()] = a
+		h.items[from - FIRST_ITEM] = h.items[to - FIRST_ITEM]
+		h.items[to - FIRST_ITEM] = a
 	h.picked_at = clock
 	return true
 
 
-## The buttons, in words: what this player would press.
+## The buttons, in words: what this player would press (two players' bars, which have words).
 static func hint(pad: bool) -> String:
-	return "LT use   Select next" if pad else "F use   C next"
+	return "X use   Select next" if pad else "Click use   C next"
 
 
-## What the picked slot is called on the hotbar's line.
+## What the picked slot is called on the bar's line.
 func slot_name(i: int) -> String:
 	var h: Hand = hands[i]
 	var what := slot_of(i, h.slot)
 	if what == "":
 		return "Empty slot"
-	if h.slot < TOOLS.size():
+	if h.slot == WEAPON_SLOT:
+		return weapon_name(i)
+	if h.tool >= 0:
 		return tool_name(i, what)
 	return Bag.name_of(what)
+
+
+## What player i's weapon is called: its head part's name ("Iron broadsword"), as the Character page has it.
+func weapon_name(i: int) -> String:
+	if game != null and "builds" in game and i < game.builds.size() and game.builds[i] != null:
+		var SwingBuild = load("res://scripts/weapon/swing_build.gd")
+		return str(SwingBuild.head_part(game.builds[i].blade).get("name", "Weapon"))
+	return "Weapon"
+
+
+## Slot 1's picture: the HUD's glyph of the kind of weapon in the hands (12 by 12), in the middle of the slot.
+func _draw_weapon_slot(ci: CanvasItem, i: int, r: Rect2, tint: Color) -> void:
+	var kind := str(players[i].weapon.get("weapon", "sword"))
+	var glyph := Art.texture("hud/weapon_%s.png" % kind)
+	if glyph != null:
+		ci.draw_texture(glyph, (r.position + (r.size - glyph.get_size()) * 0.5).floor(), tint)
 
 
 ## How long what you win shows beside the hotbar (version 70: the hotbar takes the room the counts had, so they show
@@ -1392,7 +1494,10 @@ func _draw_hud() -> void:
 				panel.draw_rect(Rect2(r.position + Vector2(1.5, 1.5), r.size - Vector2(3, 3)), _f(Color(AMBER.r, AMBER.g, AMBER.b, 0.35 + 0.5 * lit)), false, 1.0)
 			var what := slot_of(i, k)
 			var tint := _f(Color.WHITE if on else Color(0.55, 0.55, 0.6))
-			if k < TOOLS.size():
+			if k == WEAPON_SLOT:
+				if what != "":
+					_draw_weapon_slot(panel, i, r, tint)
+			elif k < FIRST_ITEM:
 				if what != "":
 					_sprite(panel, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
 			elif what != "":
@@ -1424,8 +1529,9 @@ func _f(c: Color) -> Color:
 # Darren, 1 December 2026: "I want a clean ability bar and equipment bar at the bottom next to each other and when I
 # open inventory the equipment bar is at the bottom that you can swap items in and out of". The hotbar on a plate of
 # the ability bar's height, left of it (hud.gd has the sizes), with no words on it. ONE RULE FOR BUTTONS ON BOTH BARS:
-# the button under a thing uses it. So the use button (LT, or F) is under the picked slot and moves with the pick, and
-# the button that picks the next slot (Select, or C) is at the bar's end with a small arrow.
+# the button under a thing uses it. So the use button is under the picked slot and moves with the pick (since version
+# 96 the attack button, X or a click: it was LT or F), and the button that picks the next slot (Select, or C) is at the
+# bar's end with a small arrow. Slot 1 is the weapon (version 96), shown by the HUD's glyph of its kind.
 
 const GAINED_ABOVE := 5.0          # what has just come in shows this far above the bar's plate
 
@@ -1502,7 +1608,10 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			ci.draw_rect(Rect2(r.position + Vector2(1.5, 1.5), r.size - Vector2(3, 3)), _f(Color(AMBER.r, AMBER.g, AMBER.b, 0.6 * lit)), false, 1.0)
 		var what := slot_of(i, k)
 		var tint := _f(Color.WHITE if on else Color(0.6, 0.6, 0.6))
-		if k < TOOLS.size():
+		if k == WEAPON_SLOT:
+			if what != "":
+				_draw_weapon_slot(ci, i, r, tint)
+		elif k < FIRST_ITEM:
 			if what != "":
 				_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
 		elif what != "":
@@ -1519,7 +1628,7 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	var use := use_rect(i)
 	var next := next_rect(i)
 	var foot := plate.end.y - 3.0
-	Hud.draw_prompt(ci, "pad_lt" if pad else "f", Vector2(use.get_center().x, foot), _f(Color.WHITE))
+	Hud.draw_prompt(ci, use_button(pad), Vector2(use.get_center().x, foot), _f(Color.WHITE))
 	Hud.draw_prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
 	# A small arrow after it: the next one.
 	var ax := next.end.x + 2.0
@@ -1533,12 +1642,17 @@ static func _prompt_size(name: String) -> Vector2:
 	return (got[1] as Rect2).size if not got.is_empty() else Vector2(14, 14)
 
 
+## The button that uses what is in the hand: the attack button (version 96; it was LT or F). The cave's pictures of it.
+static func use_button(pad: bool) -> String:
+	return "pad_x" if pad else "mouse_left"
+
+
 ## Where the use button stands on player i's equipment bar: under the picked slot.
 func use_rect(i: int) -> Rect2:
 	var p = players[i]
 	var n: int = Hud.actives(p)
 	var plate: Rect2 = Hud.equip_plate(n)
-	var size := _prompt_size("pad_lt" if p.input.on_pad() else "f")
+	var size := _prompt_size(use_button(p.input.on_pad()))
 	var slot: Rect2 = Hud.equip_slot(n, (hands[i] as Hand).slot)
 	var x := maxf(slot.position.x + 10.0 - floorf(size.x * 0.5), plate.position.x + 3.0)
 	return Rect2(x, plate.end.y - 3.0 - size.y, size.x, size.y)

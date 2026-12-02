@@ -182,10 +182,16 @@ var light: PointLight2D     # the small light the player carries
 var interact_ready := false    # standing at something usable: A on a controller uses it and doesn't dodge
 var note := ""                 # a word over their head ("AT THE FORGE", online, for the other player to read)
 ## A tool in use (the Highlands, scripts/highlands/tools.gd): while a pickaxe or an axe swings, the body faces the
-## work, walks slowly, and the weapon is out of the hand for that moment. It is still your weapon: attack and it swings.
+## work, walks slowly, and the tool is drawn in the hand.
 var tool_dir := Vector2.ZERO   # where the tool is swinging (zero: no tool is)
 var tool_move := 1.0           # walking speed while it swings
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
+## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
+## not in the hand. It is not drawn and does not swing (the attack button is the tool's), but it is not changed
+## either: its runes keep their recharge, and a rune's button puts it back in the hand (`unstow`, set by tools.gd)
+## and goes off at once (Claude's choice).
+var stowed := false
+var unstow := Callable()
 
 ## Screen shake goes to the shared camera.
 var shake: float:
@@ -767,11 +773,13 @@ func _ranged() -> bool:
 
 
 func _update_combat(delta: float) -> void:
-	if frozen or not armed():
+	if frozen or not armed() or stowed:
 		attack_buffered = false
 		queued = false
 		if current_step >= 0:
 			_reset_combo()
+		if not frozen and need_release:
+			need_release = input.attack_held      # (the tool in the hand waits for the button to come up too)
 		return
 	# One press, one swing. A press during a swing (or a dodge) queues the next one;
 	# holding the button keeps the chain going.
@@ -2400,7 +2408,7 @@ func _drop_overflow() -> void:
 ## bigger for a blast).
 func _update_overflow_aura() -> void:
 	var ready := not overflow_rune.is_empty() and (float(overflow_rune["bonus"]) > 0.0 or overflow_charged())
-	var on := ready and _is_staff() and mana_full() and not is_down and weapon_group.visible and visible
+	var on := ready and _is_staff() and mana_full() and not is_down and weapon_group.visible and visible and not stowed
 	if on and not is_instance_valid(overflow_aura):
 		overflow_aura = _strip("overflow_aura", _crystal_world())
 		if overflow_aura != null:
@@ -3585,7 +3593,7 @@ func _update_abilities(delta: float) -> void:
 	# The turn that's going: when it ends, the next one starts if the button is
 	# still down and there's meter for it.
 	if hold_button >= 0:
-		if hold_button >= list.size() or frozen or dodge_timer > 0.0 or not armed():
+		if hold_button >= list.size() or frozen or dodge_timer > 0.0 or not armed() or stowed:
 			_stop_hold(true)
 		else:
 			hold_left -= delta
@@ -3597,7 +3605,7 @@ func _update_abilities(delta: float) -> void:
 	# A Snipe being drawn: it goes when its button comes up (or has been held too
 	# long). A dodge drops it, and it isn't used up.
 	if snipe_button >= 0:
-		if snipe_button >= list.size() or frozen or dodge_timer > 0.0 or not armed():
+		if snipe_button >= list.size() or frozen or dodge_timer > 0.0 or not armed() or stowed:
 			snipe_button = -1
 		else:
 			var before := snipe_t
@@ -3613,6 +3621,16 @@ func _update_abilities(delta: float) -> void:
 				_loose_snipe()
 	if frozen or not armed() or dodge_timer > 0.0:
 		return
+	# A rune's button while a tool is in the hand: the weapon comes back to the hand, and the rune goes off.
+	if stowed:
+		for b in mini(list.size(), ability_charge.size()):
+			if input.ability_pressed[b]:
+				if unstow.is_valid():
+					unstow.call()
+				stowed = false
+				break
+		if stowed:
+			return
 	for b in mini(list.size(), ability_charge.size()):
 		if not input.ability_pressed[b] or hold_button == b or snipe_button == b:
 			continue
@@ -4486,7 +4504,7 @@ func _process(delta: float) -> void:
 	weapon_group.visible = not is_down and rise_timer <= 0.0
 	# The ghost sword is in the other hand: behind the body when that hand is on the far side.
 	ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "right"]
-	ghost_group.visible = _ghost_shown() and weapon_group.visible and tool_dir == Vector2.ZERO
+	ghost_group.visible = _ghost_shown() and weapon_group.visible and tool_dir == Vector2.ZERO and not stowed
 	anim_time += delta
 	if is_down:
 		down_time += delta
@@ -5314,8 +5332,8 @@ func _draw_weapon() -> void:
 ## The weapon in your hand, drawn on `layer` and moved by `off` (a Spectre's is
 ## yours again, beside you). glow: how lit each slot is.
 func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
-	if not weapon.has("blade"):
-		# Empty-handed: just the fist at the side.
+	if not weapon.has("blade") or stowed:
+		# Empty-handed (or the weapon is on the bar and a tool is picked, not swinging): just the fist at the side.
 		var bare := Art.texture("body/hand.png")
 		if bare != null:
 			layer.draw_set_transform(off + _hand_point(), 0.0, Vector2(Art.PIXEL, Art.PIXEL))
@@ -5360,7 +5378,7 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 ## The hand that holds the weapon, from the player's centre: where the forge
 ## spirit sends a rune's sign.
 func weapon_hand() -> Vector2:
-	return pose_hand if weapon.has("blade") else _hand_point()
+	return pose_hand if weapon.has("blade") and not stowed else _hand_point()
 
 
 ## Where that hand rests for the way the body faces (the spirit keeps to the other side).
@@ -5451,7 +5469,7 @@ static var _arm_cache := {}
 
 ## The kind of weapon in the hand that has a hold: "hammer", "staff", "bow", or "".
 func _weapon_kind() -> String:
-	if not weapon.has("blade"):
+	if not weapon.has("blade") or stowed:
 		return ""
 	if _is_hammer():
 		return "hammer"

@@ -332,6 +332,32 @@ func test_gilded_ruby() -> void:
 	b.line = ["", "saved_up", "hook", ""]
 	eq(b.compute()["effects"][0]["power"], 3.0, "Saved Up in the ruby slot doesn't go past its max")
 	check(b.compute()["slot_info"][1].has("band"), "Saved Up in the ruby slot still works")
+	# Version 96: the ruby seat has a line of its own in the summary, after the runes, saying what is in it and what
+	# the ruby does to it; no rune's line names it.
+	var ruby_of := func(line: Array) -> Array:
+		b.line = line
+		var s: Array = SwingBuild.summary(b.compute())
+		return s[-1]["words"] if not s.is_empty() and s[-1]["mark"] == "ruby" else []
+	eq(ruby_of.call(["", "", "", ""]), ["Ruby:", "doubles what is set in it"], "an empty ruby seat says what it would do")
+	eq(ruby_of.call(["", "shockwave", "", ""]), ["Ruby:", "Shockwave once more"], "a rune in the ruby seat")
+	eq(ruby_of.call(["", "wider", "hook", ""]), ["Ruby:", "Wider counts as two"], "a thread in the ruby seat")
+	eq(ruby_of.call(["", "twice", "", ""]), ["Ruby:", "Twice does nothing yet"], "a thread with no rune to change")
+	eq(ruby_of.call(["", "mirror", "hook", ""]).size(), 2, "a rule-bender in the ruby seat has a line")
+	b.line = ["twice", "shockwave", "wider", "hook"]
+	var said: Array = SwingBuild.summary(b.compute())
+	eq(said.size(), 3, "two runes and the ruby seat")
+	eq(said[0]["words"], ["Shockwave", "twice"], "the ruby's doubling is not a thread word on the rune's line")
+	eq(said[2]["mark"], "ruby", "the ruby seat's line comes last")
+	eq(SwingBuild.name_ink("ruby"), SwingBuild.RUBY_INK, "the seat's name in the ruby's ink")
+	eq(SwingBuild.name_ink("active"), SwingBuild.RUNE_INK["active"], "a rune's name in its rune's")
+	eq(SwingBuild.rest_ink("passive"), SwingBuild.THREAD_INK, "threads' words in bronze")
+	b.set_grip("wrapped_grip")
+	b.line = ["", "shockwave", "", ""]
+	check(SwingBuild.summary(b.compute()).all(func(e): return e["mark"] != "ruby"), "no ruby line without a ruby seat")
+	eq(SwingBuild.said_words({"mark": "ruby", "words": ["Ruby:", "Wider counts as two"]}), ["Ruby:", "Wider", "counts", "as", "two"], "the ruby's words break one by one")
+	eq(SwingBuild.said_words({"mark": "active", "words": ["Leap", "twice", "wider"]}), ["Leap", "twice,", "wider"], "a rune's threads with commas")
+	var gem: Texture2D = preload("res://scripts/art.gd").texture("swing/ui/mark_ruby.png")
+	check(gem != null and gem.get_size() == Vector2(7, 8), "the ruby's picture (7 by 8, cut from the grip)")
 
 
 # --- Whirlwind replaces Second Wind (Darren, 6 November) -----------------------------
