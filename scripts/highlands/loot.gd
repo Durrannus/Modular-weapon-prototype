@@ -1041,7 +1041,16 @@ func _room_for(tile: Vector2i) -> String:
 	for j in range(-1, 2):
 		for k in range(-1, 2):
 			for o in map.things_in(cx + k, cy + j):
-				if Painter.things.get(str(o["n"]), {}).has("solid") and foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < 20.0:
+				var info: Dictionary = Painter.thing_info(str(o["n"]))
+				if not info.has("solid"):
+					continue
+				# Its picture and the chest's (18 by 20, its foot at the middle of its bottom) a few pixels apart.
+				var rect: Array = info.get("rect", [0, 0, 16, 16])
+				var tf: Array = info.get("foot", [float(rect[2]) * 0.5, float(rect[3])])
+				var at := Vector2(float(o["x"]), float(o["y"]))
+				var left := at.x - float(tf[0])
+				var top := at.y - float(tf[1])
+				if foot.x + 9.0 + 3.0 > left and foot.x - 9.0 - 3.0 < left + float(rect[2]) and foot.y + 3.0 > top and foot.y - 20.0 - 3.0 < top + float(rect[3]):
 					return "No room for it there."
 	return ""
 
@@ -1264,7 +1273,8 @@ func _draw_hud() -> void:
 			ItemArt.draw(panel, "hud_coin", r.position)
 			_head(str(purse.coins), r.position + Vector2(14, 11), INK.lerp(AMBER, lit_c))
 			var kept_at := kept_rect(i)
-			if kept_at.size.x > 0.0:
+			var screen = _screen()
+			if kept_at.size.x > 0.0 and not (screen != null and screen.is_open(i)):      # (the bag shows them then)
 				if not Art.draw_nine(panel, "swing/ui/well.png", kept_at, 3):
 					panel.draw_rect(kept_at, Color("#0f0b18"))
 				ItemArt.draw_boss_edge(panel, kept_at)      # (version 97: they are boss things)

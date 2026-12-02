@@ -357,8 +357,8 @@ func _draw_screen() -> void:
 			elif stations.locked(who, key):
 				mark = "learn"
 				col = FAINT
-			elif stations.why_not(who, key) == "":
-				mark = "ready"
+			elif stations.why_not(who, key) == "" and not key.begins_with(stations.BREAK):
+				mark = "ready"            # (a break-down row is always ready: it is there only while the piece is carried)
 				col = AMBER
 			if mark != "":
 				_words(pix, Vector2(rr.position.x + 6.0, base), mark, Art.TEXT_SIZE, col, rr.size.x - 12.0, HORIZONTAL_ALIGNMENT_RIGHT)
