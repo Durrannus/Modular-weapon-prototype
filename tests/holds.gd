@@ -56,8 +56,8 @@ func _near(a: Vector2, b: Vector2) -> bool:
 
 
 ## On the body's own pixels: whole art pixels from the feet.
-func _on_pixels(v: Vector2) -> bool:
-	var c := (v - Player.FEET) / Art.PIXEL
+func _on_pixels(v: Vector2, unit := 0.0) -> bool:
+	var c := (v - Player.FEET) / (unit if unit > 0.0 else Art.PIXEL)
 	return absf(c.x - roundf(c.x)) < 0.001 and absf(c.y - roundf(c.y)) < 0.001
 
 
@@ -331,9 +331,39 @@ func _run() -> void:
 			var strip: String = p._body_strip()[0]
 			var drawn_arms := true
 			for f in p.hold_now.get("fists", []):
-				drawn_arms = drawn_arms and _on_pixels(f["at"])
+				drawn_arms = drawn_arms and _on_pixels(f["at"], p._body_px())     # (the new body's own pixels)
 			_check(not strip.ends_with("_two") and not strip.ends_with("_bow") and p._new_body() and drawn_arms,
 				"new body, %s facing %s: its own arms (%s), a fist on whole pixels where the hold puts one" % [kind, d, strip])
+			if kind == "bow":
+				# Version 116 (Darren, 4 December: "when walking the bow is horizontal and when shooting its vertical
+				# infront"): flat in the near hand, string behind the body, a fist round the grip; in front of the body
+				# but facing away.
+				var fists: Array = p.hold_now.get("fists", [])
+				var ends: Array = p.hold_now.get("string", [])
+				var away: bool = d == "up"
+				_check(ends.size() == 2 and fists.size() == 1 and fists[0].get("pic", "") == "flat" and fists[0]["on"] == "front"
+					and p.arms_back.visible and p.weapon_group.show_behind_parent == away,
+					"new body, bow facing %s: flat, its string behind the body, a fist round the grip, %s the body" % [d, "behind" if away else "in front of"])
+				if d in ["right", "left"]:
+					var w: Vector2 = (ends[1] as Vector2) - (ends[0] as Vector2)
+					var top: float = minf((ends[0] as Vector2).y, (ends[1] as Vector2).y)
+					_check(absf(w.x) > absf(w.y) * 3.0 and absf(angle_difference(p.pose_angle, PI * 0.5)) < 0.2 and top < p.pose_hand.y,
+						"new body, bow facing %s: lying flat, limbs fore and aft, the string on top" % d)
+	# Shooting with a new body: up in front at shoulder height, no flat hold.
+	m.swap_weapon(0, "bow")
+	await _frames(3)
+	await _face("right")
+	p.input.attack_held = true
+	p.input.attack_pressed = true
+	await _frames(1)
+	p.input.attack_pressed = false
+	await _frames(4)
+	var shoulder: float = p.FEET.y - 30.0 * p._body_px()
+	_check(p.current_step >= 0 and not p.hold_now.has("string") and p.pose_hand.y < shoulder and p.pose_hand.x > 8.0 * p._body_px()
+		and absf(angle_difference(p.pose_angle, 0.0)) < 0.3,
+		"new body shooting right: the bow upright in front at arm's length, at shoulder height")
+	p.input.attack_held = false
+	await _frames(60)
 	p.character = "crew_a"
 
 	# --- What has no hold -----------------------------------------------------------------------------------------------

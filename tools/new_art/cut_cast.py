@@ -122,18 +122,60 @@ def save(img, path):
 
 
 # ----------------------------------------------------------------------------------------------- the player
-# PixelLab's walk and stand frames were locked to a palette with no skin colours, so the skin came out a grey khaki
-# (and its shade orange). Darren, 4 Dec 22:35Z: "the colour of the character face is off". Put back the skin of the
-# picture he picked (pixellab-player-v2-style/raw/p_scarf_02.png, f_scarf_02.png): those two colours are only skin.
-SKIN = {(171, 158, 124): (216, 160, 120), (200, 120, 78): (176, 120, 80)}
+# PixelLab's walk and stand frames were locked to a palette with no skin colours: the face came out a grey khaki (the
+# shirt's own shade) with an orange shade, one hand orange and the other often the shirt's pale. Darren, 4 Dec 22:35Z:
+# "the colour of the character face is off"; 23:11Z (of the woman's hands): "hand colour not correct to other hand".
+# Version 116: the skin ramp of the picture he picked (her face: 240,200,160 / 216,160,120 / 176,120,80) goes on the
+# head (above the scarf), on every orange hand and on the hand that holds the weapon (a small box round its point);
+# the khaki stays the shirt's shade everywhere else (version 115 had made the whole shirt's shade skin).
+FACE = {(171, 158, 124): (216, 160, 120), (200, 120, 78): (176, 120, 80)}
+HAND_ORANGE = (200, 120, 78)
+LIT, MID, SHADE = (240, 200, 160), (216, 160, 120), (176, 120, 80)
+PALE = {(232, 216, 168): LIT, (171, 158, 124): MID, (168, 152, 124): MID, (101, 87, 62): SHADE, (73, 62, 46): SHADE}
+SCARF = [(122, 48, 54), (138, 58, 42), (78, 30, 48)]
+
+
+def _is(a, c):
+    return (a[..., 0] == c[0]) & (a[..., 1] == c[1]) & (a[..., 2] == c[2]) & (a[..., 3] > 0)
 
 
 def reskin(sheet):
+    """Only the sheet's two exact colours for the face, and only above each cell's scarf (the chin overlaps its top
+    row); every orange pixel below that is a hand (or a bare forearm), made the ramp's middle."""
     out = sheet.copy()
-    for was, now in SKIN.items():
-        m = (sheet[..., 0] == was[0]) & (sheet[..., 1] == was[1]) & (sheet[..., 2] == was[2]) & (sheet[..., 3] > 0)
-        out[m, 0], out[m, 1], out[m, 2] = now
+    rows, cols = sheet.shape[0] // C, sheet.shape[1] // C
+    for r in range(rows):
+        for q in range(cols):
+            cell = sheet[r * C:(r + 1) * C, q * C:(q + 1) * C]
+            o = out[r * C:(r + 1) * C, q * C:(q + 1) * C]
+            scarf = np.zeros(cell.shape[:2], bool)
+            for c in SCARF:
+                scarf |= _is(cell, c)
+            ys = np.nonzero(scarf.any(1))[0]
+            if not len(ys):
+                continue
+            chin = int(ys.min()) + 2
+            for was, now in FACE.items():
+                m = _is(cell, was)
+                m[chin:] = False
+                o[m, 0], o[m, 1], o[m, 2] = now
+            m = _is(cell, HAND_ORANGE)
+            m[:chin] = False
+            o[m, 0], o[m, 1], o[m, 2] = MID
     return out
+
+
+def skin_hand(fr, at):
+    """The hand at `at` (frame pixels) in the skin ramp: the shirt's colours in a small box round it (the
+    sprite thread's rule for her hands, Darren 23:11Z). A hand already skin is left alone."""
+    x, y = at
+    box = fr[max(0, y - 2):y + 3, max(0, x - 3):x + 3]
+    skin = sum(int(_is(box, c).sum()) for c in (LIT, MID, SHADE))
+    if skin >= 4:
+        return
+    for was, now in PALE.items():
+        m = _is(box, was)
+        box[m, 0], box[m, 1], box[m, 2] = now
 
 
 SKIN_NOW = [(216, 160, 120), (176, 120, 80)]
@@ -174,6 +216,37 @@ def hand_in(fr, origin, d):
     low = pick[:, 0].max()
     grip = pick[pick[:, 0] >= low - 3]
     return [int(round(grip[:, 1].mean())), int(round(grip[:, 0].mean()))]
+
+
+# The hand that holds the weapon in every walking and standing frame (frame pixels), read off the frames by eye
+# (version 116): side on it is the NEAR hand, the one drawn over the body (Darren, 4 Dec 23:11Z, of the bow: "bow in
+# wrong hand"; the woman's walk east is the sprite thread's NEAR_X/NEAR_Y, art/new-art-scene/code/bow_run.py);
+# facing down the hand on screen-left, facing up the one on screen-right (the right hand both ways, on the hip
+# where PixelLab put it). The diagonal stills keep hand_in's. Claude's.
+NEAR = {
+    "woman": {
+        "walk_right": [[29, 40], [31, 41], [36, 41], [41, 39], [43, 39], [43, 39], [37, 41], [36, 41]],
+        "walk_left": [[35, 45], [31, 44], [31, 44], [31, 45], [34, 46], [37, 45], [37, 46], [38, 47]],
+        "idle_right": [[36, 39], [36, 39], [39, 41], [39, 40], [38, 41], [38, 41], [39, 41], [39, 40]],
+        "idle_left": [[35, 44], [35, 44], [36, 42], [36, 42], [35, 43], [35, 43], [36, 42], [36, 43]],
+        "walk_down": [[29, 38], [28, 38], [28, 38], [27, 39], [29, 38], [28, 38], [28, 38], [27, 39]],
+        "idle_down": [[28, 39], [28, 39], [28, 39], [27, 39], [28, 39], [28, 39], [28, 39], [27, 39]],
+        "walk_up": [[38, 36], [41, 38], [42, 42], [42, 42], [44, 42], [42, 40], [39, 38], [40, 37]],
+        "idle_up": [[38, 38], [38, 38], [38, 38], [39, 38], [38, 38], [38, 38], [38, 38], [39, 38]],
+    },
+    "man": {
+        "walk_right": [[45, 38], [43, 40], [37, 44], [35, 45], [31, 46], [33, 47], [38, 46], [44, 42]],
+        "walk_left": [[32, 48], [34, 49], [38, 48], [42, 47], [40, 50], [38, 48], [36, 49], [35, 48]],
+        "idle_right": [[44, 39], [44, 38], [44, 39], [44, 38], [44, 38], [44, 38], [44, 39], [44, 39]],
+        "idle_left": [[39, 49]] * 8,
+        "walk_down": [[26, 42], [26, 41], [27, 40], [27, 40], [28, 42], [28, 41], [28, 41], [27, 41]],
+        "idle_down": [[27, 41], [28, 41], [28, 41], [27, 41], [27, 41], [27, 41], [27, 41], [27, 41]],
+        "walk_up": [[45, 46], [44, 45], [43, 45], [42, 45], [40, 41], [40, 43], [43, 45], [45, 45]],
+        "idle_up": [[41, 43], [41, 43], [41, 42], [41, 43], [39, 45], [40, 44], [40, 44], [41, 44]],
+    },
+}
+# Her other hand where PixelLab drew it the shirt's pale too (walking west it swings out in front): put in the ramp.
+OTHER_PALE = {"woman": {"walk_left": {5: [24, 41], 6: [21, 40], 7: [21, 41]}}}
 
 
 def player(sheet, block, name, old_book):
@@ -217,9 +290,16 @@ def player(sheet, block, name, old_book):
     for d, off in DIRS.items():
         walk = [F.cut(cs[1 + off][f]) for f in range(8)]
         idle = [F.cut(cs[5 + off][f]) for f in range(8)]
+        for anim, fr in (("walk", walk), ("idle", idle)):
+            key = "%s_%s" % (anim, d)
+            for i, at in enumerate(NEAR[name][key]):
+                skin_hand(fr[i], at)
+            for i, at in OTHER_PALE.get(name, {}).get(key, {}).items():
+                skin_hand(fr[i], at)
         for anim, fr in (("walk", walk), ("idle", idle), ("dodge", walk)):
             save(strip(fr), os.path.join(out, "%s_%s_%s.png" % (name, anim, d)))
-            strips["%s_%s" % (anim, d)] = {"frames": 8, "hand": own_hands(fr, d, hands("%s_%s" % (anim, d), 8), anim)}
+            near = NEAR[name]["%s_%s" % ("idle" if anim == "idle" else "walk", d)]
+            strips["%s_%s" % (anim, d)] = {"frames": 8, "hand": [list(h) for h in near]}
     for d in ("down_right", "up_right"):
         still = [F.cut(cs[0][STILL[d]])]
         save(strip(still), os.path.join(out, "%s_idle_%s.png" % (name, d)))
@@ -233,7 +313,7 @@ def player(sheet, block, name, old_book):
             "fps": {"idle": 8, "walk": 10, "dodge": 24}, "strips": strips,
             "note": "The new look's base body (PixelLab, Darren picked it 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). "
                     "8 frames to every walk and stand strip in 4 directions, the diagonals standing (one frame). px 0.8: world "
-                    "units to a picture pixel. The hand points are the old crew's moved onto this body (Claude's stand-in); "
+                    "units to a picture pixel. The hand points are each frame's NEAR hand, read off the frames (version 116, Claude's); "
                     "the dodge is the walk and the knocked-out strip is the standing frame turned over (stand-ins). No glow, "
                     "no strips without the lower arms, no worn armour yet."}
     json.dump(book, open(os.path.join(out, name + ".json"), "w"), indent=1)
@@ -247,6 +327,16 @@ def fist():
     cols = {"o": o, "L": L, "M": M, "S": S, ".": (0, 0, 0, 0)}
     a = np.array([[cols[ch] for ch in r] for r in rows], np.uint8)
     save(Image.fromarray(a, "RGBA"), os.path.join(ROOT, "art", "body", "new_fist.png"))
+    # The bow's hands (version 116, the sprite thread's HANDS in art/new-art-scene/code/bow_run.py, Darren 23:05Z:
+    # "the hand has to be actually grasped around the bow"): round a flat grip, round an upright grip (thumb over on
+    # the arrow's side, drawn for an arrow going right), and fingers hooked on the string.
+    ink, lit, mid, sh = (11, 10, 9, 255), (216, 160, 120, 255), (196, 140, 100, 255), (176, 120, 80, 255)
+    cols = {"o": ink, "L": lit, "M": mid, "D": sh, ".": (0, 0, 0, 0)}
+    for name, rows in (("flat", [".ooo.", "oLLMo", "oLDLo", "oMDMo", ".ooo."]),
+                       ("grip", [".ooo..", "oLLMoo", "oDDDLo", "oLLMoo", "oDDDo.", "oLMMo.", ".ooo.."]),
+                       ("draw", [".oo.", "oLMo", "oMDo", ".oo."])):
+        a = np.array([[cols[ch] for ch in r] for r in rows], np.uint8)
+        save(Image.fromarray(a, "RGBA"), os.path.join(ROOT, "art", "body", "new_fist_%s.png" % name))
 
 
 # ----------------------------------------------------------------------------------------------- the goblins

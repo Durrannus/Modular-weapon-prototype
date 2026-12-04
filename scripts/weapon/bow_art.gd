@@ -148,7 +148,7 @@ static func arrow_texture(arrows: String, what := "fly") -> Texture2D:
 ## The bow in the hand. draw: how far the string is drawn, 0..1. nocked: an
 ## arrow is on the string. lit: slot index -> 0..1, as for the sword.
 static func draw_hand(ci: CanvasItem, limbs: String, grip: String, string: String, arrows: String, line: Array,
-		lit: Dictionary, draw := 0.0, nocked := false, tint := Color.WHITE) -> void:
+		lit: Dictionary, draw := 0.0, nocked := false, tint := Color.WHITE, with_string := true) -> void:
 	var info := _part("limbs", limbs, "hand")
 	var g := _grip_at(limbs)
 	var limb_tex := _pic("limbs", limbs, "hand")
@@ -160,7 +160,10 @@ static func draw_hand(ci: CanvasItem, limbs: String, grip: String, string: Strin
 	var top: Vector2 = t[0] + Vector2(0.5, 0.5)
 	var bottom: Vector2 = t[1] + Vector2(0.5, 0.5)
 	var held := n + Vector2(0.5, 0.5)
-	if draw > 0.02:
+	# (A new body's flat bow at rest has its string drawn behind the body instead: with_string false, version 116.)
+	if not with_string:
+		pass
+	elif draw > 0.02:
 		ci.draw_line(top, held, cord, 1.0)
 		ci.draw_line(held, bottom, cord, 1.0)
 	else:
