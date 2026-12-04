@@ -9,6 +9,10 @@ extends SceneTree
 ## when each kind turns its back and which way round it is then drawn (its weapon on the side it faces, on the very
 ## pixels the front view stood on), that one walking straight up or down the screen keeps its side, that a blow, a
 ## fall and Flank's "behind" follow the view, and that hounds are untouched.
+##
+## Version 115: the new look's goblins (PixelLab, tools/new_art/cut_cast.py) are drawn from the side (facing right,
+## mirrored for left), the back and the FRONT, each strip a picture of its own ("views": "four"). Seen going up the
+## screen they show their back and coming down it their front, neither mirrored; across the screen their side.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -19,8 +23,6 @@ const HOME := Vector2(640, 560)
 ## The game's kinds that turn their backs, and the name each goes by in the book.
 const KINDS := {"goblin": "goblin", "slinger": "slinger", "scrap_brute": "brute", "shaman": "shaman"}
 const ELITES := ["slinger", "scrap_brute", "shaman"]
-## From behind these two hold their shield on the far side, so their outline is their own; the others' is the front's.
-const SHIELDED := ["brute", "brute_elite"]
 ## Each kind's blow, as its book names it.
 const BLOWS := {"goblin": ["windup", "chop"], "slinger": ["windup", "throw"], "scrap_brute": ["windup", "swing"], "shaman": ["cast"]}
 
@@ -72,69 +74,41 @@ func _names() -> Array:
 	return names
 
 
-## The drawn pixels of one frame of a strip, as a grid of the frame's size.
-func _mask(img: Image, box: Array, f: Array, n: int) -> Array:
-	var rows: Array = []
-	for y in int(f[1]):
-		var row := PackedByteArray()
-		row.resize(int(f[0]))
-		for x in int(f[0]):
-			row[x] = 1 if img.get_pixel(int(box[0]) + n * int(f[0]) + x, int(box[1]) + y).a > 0.0 else 0
-		rows.append(row)
-	return rows
-
-
 func _book() -> void:
 	var book: Dictionary = Art.json(Foe.BOOK).get("enemies", {})
-	var sheet: Texture2D = Art.texture(Foe.SHEET)
-	_check(sheet != null, "the enemies' sheet is there")
-	var img: Image = sheet.get_image() if sheet != null else null
-	if img != null and img.is_compressed():
-		img.decompress()
 	for name in _names():
 		var info: Dictionary = book.get(name, {})
 		var strips: Dictionary = info.get("strips", {})
 		var f: Array = info.get("frame", [0, 0])
-		var feet: Array = info.get("origin_feet", [0, 0])
-		var behind: Array = info.get("origin_feet_back", [])
 		_check(not strips.is_empty() and f.size() == 2, "%s is in the book" % name)
-		_check(behind.size() == 2 and int(behind[0]) == int(f[0]) - 1 - int(feet[0]) and int(behind[1]) == int(feet[1]),
-			"%s: from behind its feet are the front's, mirrored in the frame (%s)" % [name, str(behind)])
+		_check(str(info.get("views", "")) == "four", "%s is drawn from the side, the back and the front" % name)
 		var plain := 0
 		for anim in strips:
-			_check(not str(anim).ends_with("_front"), "%s %s: no front view (its own strips are the front)" % [name, anim])
-			if str(anim).ends_with("_back"):
-				_check(strips.has(str(anim).trim_suffix("_back")), "%s %s: it is the back of a strip it has" % [name, anim])
+			if str(anim).ends_with("_back") or str(anim).ends_with("_front"):
+				var of := str(anim).trim_suffix("_back").trim_suffix("_front")
+				_check(strips.has(of), "%s %s: it is another view of a strip it has" % [name, anim])
 				continue
 			plain += 1
-			var front: Dictionary = strips[anim]
-			var it: Dictionary = strips.get("%s_back" % anim, {})
-			_check(not it.is_empty() and int(it.get("frames", 0)) == int(front["frames"]) and float(it.get("fps", 0)) == float(front["fps"]) and it.get("loop", true) == front.get("loop", true),
-				"%s %s: it has a back view, with the front's frames and timing" % [name, anim])
-			if it.is_empty() or img == null:
-				continue
-			var box: Array = it["box"]
-			var fits := int(box[2]) == int(it["frames"]) * int(f[0]) and int(box[3]) == int(f[1]) and int(box[0]) + int(box[2]) <= img.get_width() and int(box[1]) + int(box[3]) <= img.get_height()
-			_check(fits, "%s %s_back: its strip is on the sheet, one frame wide each" % [name, anim])
-			if not fits:
-				continue
-			var empty := 0
-			var off := 0
-			for n in int(it["frames"]):
-				var back := _mask(img, box, f, n)
-				var fore := _mask(img, front["box"], f, n)
-				var any := false
-				for y in int(f[1]):
-					for x in int(f[0]):
-						any = any or back[y][x] == 1
-						if back[y][x] != fore[y][int(f[0]) - 1 - x]:
-							off += 1
-				if not any:
-					empty += 1
-			_check(empty == 0 or anim == "death", "%s %s_back: every frame is drawn (%d empty)" % [name, anim, empty])
-			# The same figure turned round: the front's outline, mirrored (the shield bearers' shield is on the far side).
-			if not (name in SHIELDED):
-				_check(off == 0, "%s %s_back: its outline is the front's, turned round (%d pixels differ)" % [name, anim, off])
+			var side: Dictionary = strips[anim]
+			for v in ["", "_back", "_front"]:
+				var it: Dictionary = strips.get(anim + v, {})
+				_check(not it.is_empty() and int(it.get("frames", 0)) == int(side["frames"]) and float(it.get("fps", 0)) == float(side["fps"]) and it.get("loop", true) == side.get("loop", true),
+					"%s %s%s: it is there, with the side's frames and timing" % [name, anim, v])
+				if it.is_empty():
+					continue
+				var tex: Texture2D = Art.texture(str(it.get("file", "")))
+				var fits := tex != null and tex.get_width() == int(it["frames"]) * int(f[0]) and tex.get_height() == int(f[1])
+				_check(fits, "%s %s%s: its picture is one frame wide each" % [name, anim, v])
+				if not fits:
+					continue
+				var img := tex.get_image()
+				if img.is_compressed():
+					img.decompress()
+				var empty := 0
+				for n in int(it["frames"]):
+					if img.get_region(Rect2i(n * int(f[0]), 0, int(f[0]), int(f[1]))).is_invisible():
+						empty += 1
+				_check(empty == 0, "%s %s%s: every frame is drawn (%d empty)" % [name, anim, v, empty])
 		_check(plain >= 8, "%s: all its strips (%d)" % [name, plain])
 	for name in ["hound", "hound_elite", "bat", "ward", "ward_big"]:
 		var strips: Dictionary = book.get(name, {}).get("strips", {})
@@ -181,6 +155,7 @@ func _put(kind: String, offset: Vector2, elite := false):
 ## What it shows facing this way, from a fresh start (facing right, from the front).
 func _seen(e, facing: Vector2) -> Dictionary:
 	e.back_now = false
+	e.front_now = false
 	e.left_now = false
 	e.facing = facing.normalized()
 	return e._sprite()
@@ -205,6 +180,20 @@ func _cover(sp: Dictionary) -> Dictionary:
 				var at := (o.x - 1.0 - float(x)) if sp["flip"] else (float(x) - o.x)
 				out["%d,%d" % [int(at), int(float(y) - o.y)]] = true
 	return out
+
+
+## The lowest drawn row of the first frame of one of its strips, about its feet (art pixels).
+func _stand_low(e, anim: String) -> int:
+	var info: Dictionary = e._art_info()
+	var tex: Texture2D = e._art_tex(anim)
+	if tex == null:
+		return 999
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	var f: Array = info["frame"]
+	var used := img.get_region(Rect2i(0, 0, int(f[0]), int(f[1]))).get_used_rect()
+	return used.end.y - 1 - int(info["origin_feet"][1])
 
 
 func _same(a: Dictionary, b: Dictionary) -> int:
@@ -256,28 +245,25 @@ func _views() -> void:
 		var u: Dictionary = _seen(e, Vector2(0, -1))
 		var d: Dictionary = _seen(e, Vector2(0, 1))
 		var anim := str(r.get("anim", ""))
-		_check(not r.is_empty() and str(r["shown"]) == anim and not r["flip"], "%s facing right: its own picture, as drawn" % label)
-		_check(not l.is_empty() and str(l["shown"]) == anim and l["flip"], "%s facing left: its own picture, mirrored" % label)
-		_check(str(dr.get("shown")) == anim and not dr["flip"] and str(dl.get("shown")) == anim and dl["flip"] and str(d.get("shown")) == anim,
-			"%s facing down the screen: its own picture, from the front" % label)
-		_check(str(ur.get("shown")) == anim + "_back" and str(ul.get("shown")) == anim + "_back" and str(u.get("shown")) == anim + "_back",
-			"%s facing up the screen: its back (%s, %s, %s)" % [label, str(ur.get("shown")), str(ul.get("shown")), str(u.get("shown"))])
-		_check(ur.get("tex") != r.get("tex") and ur.get("tex") != null, "%s: its back is another picture" % label)
-		# Which way round: the weapon stays on the side it faces, so a back view stands where the front one did.
-		_check(ur.get("flip", false) and not ul.get("flip", true), "%s: the back strip is mirrored facing right and as drawn facing left" % label)
-		var front_r := _cover(r)
-		var front_l := _cover(l)
-		var back_r := _cover(ur)
-		var back_l := _cover(ul)
-		_check(front_r.size() > 100, "(%s: its picture can be read, %d pixels)" % [label, front_r.size()])
-		if e.art_name() in SHIELDED:
-			_check(_foot_row(front_r) == _foot_row(back_r) and _foot_row(front_l) == _foot_row(back_l),
-				"%s: its feet stay where they are when it turns its back (%s, %s)" % [label, str(_foot_row(front_r)), str(_foot_row(back_r))])
-		else:
-			_check(_same(front_r, back_r) == 0, "%s facing up and right: its back view is on the pixels of its front view facing right (%d differ)" % [label, _same(front_r, back_r)])
-			_check(_same(front_l, back_l) == 0, "%s facing up and left: on the pixels of its front view facing left (%d differ)" % [label, _same(front_l, back_l)])
-		# The picture has its weapon on one side: the back view facing right must not be the front's mirror image.
-		_check(_same(front_r, back_l) > 20, "(%s: its picture is not the same both ways round)" % label)
+		_check(not r.is_empty() and str(r["shown"]) == anim and not r["flip"], "%s facing right: its side, as drawn" % label)
+		_check(not l.is_empty() and str(l["shown"]) == anim and l["flip"], "%s facing left: its side, mirrored" % label)
+		_check(str(dr.get("shown")) == anim + "_front" and str(dl.get("shown")) == anim + "_front" and str(d.get("shown")) == anim + "_front" and not dr["flip"] and not dl["flip"] and not d["flip"],
+			"%s facing down the screen: its front, never mirrored (%s, %s, %s)" % [label, str(dr.get("shown")), str(dl.get("shown")), str(d.get("shown"))])
+		_check(str(ur.get("shown")) == anim + "_back" and str(ul.get("shown")) == anim + "_back" and str(u.get("shown")) == anim + "_back" and not ur["flip"] and not ul["flip"] and not u["flip"],
+			"%s facing up the screen: its back, never mirrored (%s, %s, %s)" % [label, str(ur.get("shown")), str(ul.get("shown")), str(u.get("shown"))])
+		_check(ur.get("tex") != r.get("tex") and d.get("tex") != r.get("tex") and d.get("tex") != ur.get("tex") and ur.get("tex") != null and d.get("tex") != null, "%s: its side, back and front are three pictures" % label)
+		var side_r := _cover(r)
+		var side_l := _cover(l)
+		var back := _cover(u)
+		var front := _cover(d)
+		_check(side_r.size() > 100 and back.size() > 100 and front.size() > 100, "(%s: its pictures can be read, %d, %d and %d pixels)" % [label, side_r.size(), back.size(), front.size()])
+		# Its feet stay on the ground when it turns: standing, every view's lowest row is within a pixel of the others'.
+		var lows: Array = []
+		for v in ["", "_back", "_front"]:
+			lows.append(_stand_low(e, "idle" + v))
+		_check(lows.max() - lows.min() <= 1, "%s: standing, its feet stay where they are when it turns (%s)" % [label, str(lows)])
+		# The side picture has its weapon on one side: facing left must not be the same picture as facing right.
+		_check(_same(side_r, side_l) > 20, "(%s: its side is not the same both ways round)" % label)
 		# For keeping apart, its width is the frame's as before (the frames did not change).
 		var f: Array = Art.json(Foe.BOOK)["enemies"][e.art_name()]["frame"]
 		_check(is_equal_approx(e.body_w(), float(f[0]) * e.art_px() * 0.8), "%s: the room it keeps is as before" % label)
@@ -292,10 +278,10 @@ func _turning() -> void:
 	var e = _put("goblin", Vector2(300, 0))
 	await _frames(2)
 	_seen(e, Vector2.RIGHT)
-	_check(not e.back_now and not e.left_now, "(from the front, facing right, to start)")
+	_check(not e.back_now and not e.left_now, "(from the side, facing right, to start)")
 	e.facing = Vector2.from_angle(deg_to_rad(-15.0))
 	e._sprite()
-	_check(not e.back_now, "facing a little up the screen it is still seen from the front")
+	_check(not e.back_now, "facing a little up the screen it is still seen from the side")
 	e.facing = Vector2.from_angle(deg_to_rad(-30.0))
 	e._sprite()
 	_check(e.back_now, "facing well up the screen it turns its back")
@@ -304,7 +290,7 @@ func _turning() -> void:
 	_check(e.back_now, "turning a little back down, still its back")
 	e.facing = Vector2.from_angle(deg_to_rad(-5.0))
 	e._sprite()
-	_check(not e.back_now, "facing across the screen, from the front again")
+	_check(not e.back_now, "facing across the screen, from the side again")
 	var changes := 0
 	var was: bool = e.back_now
 	for k in 80:
@@ -314,6 +300,20 @@ func _turning() -> void:
 			changes += 1
 			was = e.back_now
 	_check(changes <= 1, "wobbling on that slant it does not flicker (%d changes)" % changes)
+	# The same coming down the screen, with its front (version 115).
+	_seen(e, Vector2.RIGHT)
+	e.facing = Vector2.from_angle(deg_to_rad(15.0))
+	e._sprite()
+	_check(not e.front_now, "facing a little down the screen it is still seen from the side")
+	e.facing = Vector2.from_angle(deg_to_rad(30.0))
+	e._sprite()
+	_check(e.front_now, "facing well down the screen it shows its front")
+	e.facing = Vector2.from_angle(deg_to_rad(15.0))
+	e._sprite()
+	_check(e.front_now, "turning a little back across, still its front")
+	e.facing = Vector2.from_angle(deg_to_rad(5.0))
+	e._sprite()
+	_check(not e.front_now, "facing across the screen, its side again")
 	# Straight up or down the screen with a little drift: it keeps its side.
 	for way in [Vector2.UP, Vector2.DOWN]:
 		for start in [Vector2.RIGHT, Vector2.LEFT]:
@@ -343,14 +343,14 @@ func _turning() -> void:
 	e.queue_free()
 
 
-## Walking: one coming down the screen at you shows its own picture, one going up the screen its back.
+## Walking: one coming down the screen at you shows its front, one going up the screen its back, one across its side.
 func _walking() -> void:
 	await _clear()
 	m._set_invincible(true)
 	var e = _put("goblin", Vector2(20, -260))
 	await _frames(40)
 	var sp: Dictionary = e._sprite()
-	_check(str(sp.get("anim", "")) == "move" and str(sp.get("shown", "")) == "move", "a goblin coming down the screen at you walks front on (%s)" % str(sp.get("shown")))
+	_check(str(sp.get("anim", "")) == "move" and str(sp.get("shown", "")) == "move_front", "a goblin coming down the screen at you walks front on (%s)" % str(sp.get("shown")))
 	e.queue_free()
 	await _frames(2)
 	e = _put("goblin", Vector2(-20, 260))
@@ -362,12 +362,12 @@ func _walking() -> void:
 	e = _put("goblin", Vector2(260, 0))
 	await _frames(40)
 	sp = e._sprite()
-	_check(str(sp.get("shown", "")) == "move" and sp.get("flip", false), "one coming across from the right walks front on, mirrored (%s)" % str(sp.get("shown")))
+	_check(str(sp.get("shown", "")) == "move" and sp.get("flip", false), "one coming across from the right walks side on, mirrored (%s)" % str(sp.get("shown")))
 	e.queue_free()
 	await _frames(2)
 
 
-## A blow goes at its target: from below you a goblin strikes in its back view, its weapon on your side.
+## A blow goes at its target: from below you a goblin strikes in its back view.
 func _blows() -> void:
 	await _clear()
 	m._set_invincible(true)
@@ -389,8 +389,8 @@ func _blows() -> void:
 			for anim in seen:
 				var it: Array = seen[anim]
 				if (it[2] as Vector2).y < -Foe.BACK_ON and absf((it[2] as Vector2).x) > Foe.SIDE_DEAD:
-					_check(str(it[0]) == str(anim) + "_back" and bool(it[1]) == (side > 0.0),
-						"%s %s at you up the screen and to its %s: its back view, its weapon on your side (%s, mirrored %s)" % [kind, anim, "right" if side > 0.0 else "left", str(it[0]), str(it[1])])
+					_check(str(it[0]) == str(anim) + "_back" and not bool(it[1]),
+						"%s %s at you up the screen and to its %s: its back view (%s, mirrored %s)" % [kind, anim, "right" if side > 0.0 else "left", str(it[0]), str(it[1])])
 			if is_instance_valid(e):
 				e.queue_free()
 			await _frames(3)
@@ -399,7 +399,7 @@ func _blows() -> void:
 ## A fall goes the way it is seen.
 func _falls() -> void:
 	await _clear()
-	for v in [[Vector2(0.3, -1.0), "death_back", true], [Vector2(-0.3, -1.0), "death_back", false], [Vector2(1.0, 0.2), "death", false], [Vector2(-1.0, 0.2), "death", true]]:
+	for v in [[Vector2(0.3, -1.0), "death_back", false], [Vector2(-0.3, -1.0), "death_back", false], [Vector2(1.0, 0.2), "death", false], [Vector2(-1.0, 0.2), "death", true], [Vector2(0.3, 1.0), "death_front", false]]:
 		var e = _put("goblin", Vector2(300, 0))
 		await _frames(2)
 		_seen(e, v[0])
@@ -429,7 +429,7 @@ func _behind() -> void:
 	_seen(e, Vector2.LEFT)
 	_check(e.behind(at + Vector2(40, 0)) and not e.behind(at + Vector2(-40, 0)), "facing left, to the right, as before")
 	_seen(e, Vector2.DOWN)
-	_check(e.behind(at + Vector2(-40, 0)) and not e.behind(at + Vector2(0, -40)), "facing down the screen, still to its side, as before")
+	_check(e.behind(at + Vector2(0, -40)) and not e.behind(at + Vector2(0, 40)), "seen from the front (version 115), behind it is up the screen")
 	e.queue_free()
 
 

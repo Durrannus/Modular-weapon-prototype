@@ -3,1513 +3,1215 @@
  "enemies": {
   "goblin": {
    "frame": [
-    34,
-    22
+    60,
+    58
    ],
    "origin_feet": [
-    13,
-    19
+    30,
+    54
    ],
-   "note": "The standard goblin (round 8, Darren 28 Nov): slinger-sized, pot helmet, cleaver, rusty buckler (looks only, it never blocks). windup: the cleaver comes up overhead (bracer on the forearm). chop: it slams down in front, frame 0 is the blow. Roaming: sit (by the fire), busy (sat, whetting the cleaver, sparks), notice (startled up to ready). `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
+   "origin_feet_back": [
+    30,
+    54
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
    "strips": {
     "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      0,
-      136,
-      22
-     ]
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/goblin_idle_front.png"
     },
     "move": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      136,
-      0,
-      204,
-      22
-     ]
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/goblin_move_front.png"
     },
     "windup": {
      "frames": 2,
      "fps": 8,
-     "box": [
-      340,
-      0,
-      68,
-      22
-     ]
+     "file": "foes/new/goblin_windup.png"
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/goblin_windup_back.png"
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/goblin_windup_front.png"
     },
     "chop": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      408,
-      0,
-      102,
-      22
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      0,
-      22,
-      68,
-      22
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      68,
-      22,
-      136,
-      22
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 6,
-     "box": [
-      204,
-      22,
-      136,
-      22
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      340,
-      22,
-      102,
-      22
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      44,
-      136,
-      22
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      1406,
-      136,
-      22
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      136,
-      1406,
-      204,
-      22
-     ]
-    },
-    "windup_back": {
-     "frames": 2,
-     "fps": 8,
-     "box": [
-      340,
-      1406,
-      68,
-      22
-     ]
+     "file": "foes/new/goblin_chop.png"
     },
     "chop_back": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      408,
-      1406,
-      102,
-      22
-     ]
+     "file": "foes/new/goblin_chop_back.png"
+    },
+    "chop_front": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/goblin_chop_front.png"
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/goblin_hit.png"
     },
     "hit_back": {
      "frames": 2,
      "fps": 12,
-     "box": [
-      0,
-      1428,
-      68,
-      22
-     ]
+     "file": "foes/new/goblin_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/goblin_hit_front.png"
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/goblin_sit.png"
     },
     "sit_back": {
      "frames": 4,
      "fps": 3,
-     "box": [
-      68,
-      1428,
-      136,
-      22
-     ]
+     "file": "foes/new/goblin_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/goblin_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 6,
+     "file": "foes/new/goblin_busy.png"
     },
     "busy_back": {
      "frames": 4,
      "fps": 6,
-     "box": [
-      204,
-      1428,
-      136,
-      22
-     ]
+     "file": "foes/new/goblin_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 6,
+     "file": "foes/new/goblin_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/goblin_notice.png",
+     "loop": false
     },
     "notice_back": {
      "frames": 3,
      "fps": 8,
-     "loop": false,
-     "box": [
-      340,
-      1428,
-      102,
-      22
-     ]
+     "file": "foes/new/goblin_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/goblin_notice_front.png",
+     "loop": false
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/goblin_death.png",
+     "loop": false
     },
     "death_back": {
      "frames": 4,
      "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      1450,
-      136,
-      22
-     ]
+     "file": "foes/new/goblin_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/goblin_death_front.png",
+     "loop": false
     }
-   },
-   "origin_feet_back": [
-    20,
-    19
-   ]
+   }
   },
   "slinger": {
    "frame": [
-    31,
-    22
+    62,
+    59
    ],
    "origin_feet": [
-    12,
-    20
+    31,
+    55
    ],
-   "note": "The Pebble Slinger (round 8): bare-headed, sling arm cocked back low. windup: the sling whirls round LOW at its side, never up by the ear. throw: the arm whips across, the empty sling flicks out (the stone is the shot). Roaming: sit, busy (bent over a scrap heap, rummaging), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
+   "origin_feet_back": [
+    31,
+    55
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
    "strips": {
     "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      136,
-      44,
-      124,
-      22
-     ]
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_idle_front.png"
     },
     "move": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      260,
-      44,
-      186,
-      22
-     ]
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_move_front.png"
     },
     "windup": {
      "frames": 2,
      "fps": 8,
-     "box": [
-      446,
-      44,
-      62,
-      22
-     ]
+     "file": "foes/new/slinger_windup.png"
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/slinger_windup_back.png"
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/slinger_windup_front.png"
     },
     "throw": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      0,
-      66,
-      93,
-      22
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      93,
-      66,
-      62,
-      22
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      155,
-      66,
-      124,
-      22
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      279,
-      66,
-      124,
-      22
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      403,
-      66,
-      93,
-      22
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      88,
-      124,
-      22
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      136,
-      1450,
-      124,
-      22
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      260,
-      1450,
-      186,
-      22
-     ]
-    },
-    "windup_back": {
-     "frames": 2,
-     "fps": 8,
-     "box": [
-      446,
-      1450,
-      62,
-      22
-     ]
+     "file": "foes/new/slinger_throw.png"
     },
     "throw_back": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      0,
-      1472,
-      93,
-      22
-     ]
+     "file": "foes/new/slinger_throw_back.png"
     },
-    "hit_back": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      93,
-      1472,
-      62,
-      22
-     ]
-    },
-    "sit_back": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      155,
-      1472,
-      124,
-      22
-     ]
-    },
-    "busy_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      279,
-      1472,
-      124,
-      22
-     ]
-    },
-    "notice_back": {
-     "frames": 3,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      403,
-      1472,
-      93,
-      22
-     ]
-    },
-    "death_back": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      1494,
-      124,
-      22
-     ]
-    }
-   },
-   "origin_feet_back": [
-    18,
-    20
-   ]
-  },
-  "brute": {
-   "frame": [
-    58,
-    46
-   ],
-   "origin_feet": [
-    22,
-    43
-   ],
-   "note": "The Scrap Brute (round 8): scrap-door shield held close, wooden club dragged. windup: the club heaved up overhead. swing: slams down in front (frame 1 is the blow). open: the door swung out to his side, front bare. block: the door shoved forward. Roaming: sit, busy (knocking a dent out of the door with the club, sparks), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      124,
-      88,
-      232,
-      46
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      0,
-      134,
-      348,
-      46
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      348,
-      134,
-      116,
-      46
-     ]
-    },
-    "swing": {
+    "throw_front": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      0,
-      180,
-      174,
-      46
-     ]
-    },
-    "open": {
-     "frames": 2,
-     "fps": 3,
-     "box": [
-      174,
-      180,
-      116,
-      46
-     ]
-    },
-    "block": {
-     "frames": 2,
-     "fps": 10,
-     "box": [
-      290,
-      180,
-      116,
-      46
-     ]
+     "file": "foes/new/slinger_throw_front.png"
     },
     "hit": {
      "frames": 2,
      "fps": 12,
-     "box": [
-      0,
-      226,
-      116,
-      46
-     ]
+     "file": "foes/new/slinger_hit.png"
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/slinger_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/slinger_hit_front.png"
     },
     "sit": {
      "frames": 4,
      "fps": 3,
-     "box": [
-      116,
-      226,
-      232,
-      46
-     ]
+     "file": "foes/new/slinger_sit.png"
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/slinger_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/slinger_sit_front.png"
     },
     "busy": {
      "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      272,
-      232,
-      46
-     ]
+     "fps": 4,
+     "file": "foes/new/slinger_busy.png"
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "file": "foes/new/slinger_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 4,
+     "file": "foes/new/slinger_busy_front.png"
     },
     "notice": {
      "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      232,
-      272,
-      174,
-      46
-     ]
+     "fps": 8,
+     "file": "foes/new/slinger_notice.png",
+     "loop": false
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/slinger_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/slinger_notice_front.png",
+     "loop": false
     },
     "death": {
      "frames": 4,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      318,
-      232,
-      46
-     ]
+     "fps": 8,
+     "file": "foes/new/slinger_death.png",
+     "loop": false
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/slinger_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/slinger_death_front.png",
+     "loop": false
+    }
+   }
+  },
+  "brute": {
+   "frame": [
+    72,
+    69
+   ],
+   "origin_feet": [
+    36,
+    65
+   ],
+   "origin_feet_back": [
+    36,
+    65
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_idle.png"
     },
     "idle_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      124,
-      1494,
-      232,
-      46
-     ]
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_idle_front.png"
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_move.png"
     },
     "move_back": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      0,
-      1540,
-      348,
-      46
-     ]
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_move_front.png"
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_windup.png"
     },
     "windup_back": {
      "frames": 2,
      "fps": 5,
-     "box": [
-      348,
-      1540,
-      116,
-      46
-     ]
+     "file": "foes/new/brute_windup_back.png"
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_windup_front.png"
+    },
+    "swing": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/brute_swing.png"
     },
     "swing_back": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      0,
-      1586,
-      174,
-      46
-     ]
+     "file": "foes/new/brute_swing_back.png"
     },
-    "open_back": {
-     "frames": 2,
-     "fps": 3,
-     "box": [
-      174,
-      1586,
-      116,
-      46
-     ]
-    },
-    "block_back": {
-     "frames": 2,
-     "fps": 10,
-     "box": [
-      290,
-      1586,
-      116,
-      46
-     ]
-    },
-    "hit_back": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      0,
-      1632,
-      116,
-      46
-     ]
-    },
-    "sit_back": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      116,
-      1632,
-      232,
-      46
-     ]
-    },
-    "busy_back": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      1678,
-      232,
-      46
-     ]
-    },
-    "notice_back": {
-     "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      232,
-      1678,
-      174,
-      46
-     ]
-    },
-    "death_back": {
-     "frames": 4,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      1724,
-      232,
-      46
-     ]
-    }
-   },
-   "origin_feet_back": [
-    35,
-    43
-   ]
-  },
-  "slinger_elite": {
-   "frame": [
-    35,
-    26
-   ],
-   "origin_feet": [
-    15,
-    24
-   ],
-   "note": "The Rock Hurler (round 8, red elite, drawn big): the slinger grown through the body, longer ears, bone necklace, spiked stone. Same moves as the slinger. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      232,
-      318,
-      140,
-      26
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      0,
-      364,
-      210,
-      26
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 8,
-     "box": [
-      210,
-      364,
-      70,
-      26
-     ]
-    },
-    "throw": {
+    "swing_front": {
      "frames": 3,
      "fps": 10,
-     "box": [
-      280,
-      364,
-      105,
-      26
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      385,
-      364,
-      70,
-      26
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      0,
-      390,
-      140,
-      26
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      140,
-      390,
-      140,
-      26
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      280,
-      390,
-      105,
-      26
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      416,
-      140,
-      26
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      232,
-      1724,
-      140,
-      26
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 9,
-     "box": [
-      0,
-      1770,
-      210,
-      26
-     ]
-    },
-    "windup_back": {
-     "frames": 2,
-     "fps": 8,
-     "box": [
-      210,
-      1770,
-      70,
-      26
-     ]
-    },
-    "throw_back": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      280,
-      1770,
-      105,
-      26
-     ]
-    },
-    "hit_back": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      385,
-      1770,
-      70,
-      26
-     ]
-    },
-    "sit_back": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      0,
-      1796,
-      140,
-      26
-     ]
-    },
-    "busy_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      140,
-      1796,
-      140,
-      26
-     ]
-    },
-    "notice_back": {
-     "frames": 3,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      280,
-      1796,
-      105,
-      26
-     ]
-    },
-    "death_back": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      0,
-      1822,
-      140,
-      26
-     ]
-    }
-   },
-   "drawn_big": true,
-   "origin_feet_back": [
-    19,
-    24
-   ]
-  },
-  "brute_elite": {
-   "frame": [
-    65,
-    54
-   ],
-   "origin_feet": [
-    28,
-    50
-   ],
-   "note": "The Warlord (round 8, red elite, drawn big): the Maw shield, scrap-plated club dragged, horned skull on the shoulder. As the brute, plus bash_windup (drops low, Maw hauled back) and bash (Maw driven out, frame 0 is the blow). `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      140,
-      416,
-      260,
-      54
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      0,
-      470,
-      390,
-      54
-     ]
-    },
-    "windup": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      0,
-      524,
-      130,
-      54
-     ]
-    },
-    "swing": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      130,
-      524,
-      195,
-      54
-     ]
+     "file": "foes/new/brute_swing_front.png"
     },
     "open": {
      "frames": 2,
      "fps": 3,
-     "box": [
-      325,
-      524,
-      130,
-      54
-     ]
+     "file": "foes/new/brute_open.png"
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "file": "foes/new/brute_open_back.png"
+    },
+    "open_front": {
+     "frames": 2,
+     "fps": 3,
+     "file": "foes/new/brute_open_front.png"
     },
     "block": {
      "frames": 2,
      "fps": 10,
-     "box": [
-      0,
-      578,
-      130,
-      54
-     ]
+     "file": "foes/new/brute_block.png"
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "file": "foes/new/brute_block_back.png"
+    },
+    "block_front": {
+     "frames": 2,
+     "fps": 10,
+     "file": "foes/new/brute_block_front.png"
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/brute_hit.png"
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/brute_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/brute_hit_front.png"
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/brute_sit.png"
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/brute_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/brute_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/brute_busy.png"
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/brute_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/brute_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/brute_notice.png",
+     "loop": false
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/brute_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/brute_notice_front.png",
+     "loop": false
+    },
+    "death": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_death.png",
+     "loop": false
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_death_front.png",
+     "loop": false
+    }
+   }
+  },
+  "slinger_elite": {
+   "frame": [
+    66,
+    64
+   ],
+   "origin_feet": [
+    33,
+    60
+   ],
+   "origin_feet_back": [
+    33,
+    60
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_idle_front.png"
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_move_front.png"
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_windup.png"
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_windup_back.png"
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_windup_front.png"
+    },
+    "throw": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_throw.png"
+    },
+    "throw_back": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_throw_back.png"
+    },
+    "throw_front": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/slinger_elite_throw_front.png"
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/slinger_elite_hit.png"
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/slinger_elite_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/slinger_elite_hit_front.png"
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/slinger_elite_sit.png"
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/slinger_elite_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/slinger_elite_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 4,
+     "file": "foes/new/slinger_elite_busy.png"
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 4,
+     "file": "foes/new/slinger_elite_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 4,
+     "file": "foes/new/slinger_elite_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_notice.png",
+     "loop": false
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_notice_front.png",
+     "loop": false
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_death.png",
+     "loop": false
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/slinger_elite_death_front.png",
+     "loop": false
+    }
+   },
+   "drawn_share": 1.043
+  },
+  "brute_elite": {
+   "frame": [
+    80,
+    76
+   ],
+   "origin_feet": [
+    40,
+    72
+   ],
+   "origin_feet_back": [
+    40,
+    72
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_elite_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_elite_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/brute_elite_idle_front.png"
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_elite_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_elite_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/brute_elite_move_front.png"
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_elite_windup.png"
+    },
+    "windup_back": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_elite_windup_back.png"
+    },
+    "windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_elite_windup_front.png"
+    },
+    "swing": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/brute_elite_swing.png"
+    },
+    "swing_back": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/brute_elite_swing_back.png"
+    },
+    "swing_front": {
+     "frames": 3,
+     "fps": 10,
+     "file": "foes/new/brute_elite_swing_front.png"
+    },
+    "open": {
+     "frames": 2,
+     "fps": 3,
+     "file": "foes/new/brute_elite_open.png"
+    },
+    "open_back": {
+     "frames": 2,
+     "fps": 3,
+     "file": "foes/new/brute_elite_open_back.png"
+    },
+    "open_front": {
+     "frames": 2,
+     "fps": 3,
+     "file": "foes/new/brute_elite_open_front.png"
+    },
+    "block": {
+     "frames": 2,
+     "fps": 10,
+     "file": "foes/new/brute_elite_block.png"
+    },
+    "block_back": {
+     "frames": 2,
+     "fps": 10,
+     "file": "foes/new/brute_elite_block_back.png"
+    },
+    "block_front": {
+     "frames": 2,
+     "fps": 10,
+     "file": "foes/new/brute_elite_block_front.png"
     },
     "bash_windup": {
      "frames": 2,
      "fps": 5,
-     "box": [
-      130,
-      578,
-      130,
-      54
-     ]
-    },
-    "bash": {
-     "frames": 3,
-     "fps": 12,
-     "box": [
-      260,
-      578,
-      195,
-      54
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      0,
-      632,
-      130,
-      54
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      130,
-      632,
-      260,
-      54
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      686,
-      260,
-      54
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      260,
-      686,
-      195,
-      54
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      740,
-      260,
-      54
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      140,
-      1822,
-      260,
-      54
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 7,
-     "box": [
-      0,
-      1876,
-      390,
-      54
-     ]
-    },
-    "windup_back": {
-     "frames": 2,
-     "fps": 5,
-     "box": [
-      0,
-      1930,
-      130,
-      54
-     ]
-    },
-    "swing_back": {
-     "frames": 3,
-     "fps": 10,
-     "box": [
-      130,
-      1930,
-      195,
-      54
-     ]
-    },
-    "open_back": {
-     "frames": 2,
-     "fps": 3,
-     "box": [
-      325,
-      1930,
-      130,
-      54
-     ]
-    },
-    "block_back": {
-     "frames": 2,
-     "fps": 10,
-     "box": [
-      0,
-      1984,
-      130,
-      54
-     ]
+     "file": "foes/new/brute_elite_bash_windup.png"
     },
     "bash_windup_back": {
      "frames": 2,
      "fps": 5,
-     "box": [
-      130,
-      1984,
-      130,
-      54
-     ]
+     "file": "foes/new/brute_elite_bash_windup_back.png"
+    },
+    "bash_windup_front": {
+     "frames": 2,
+     "fps": 5,
+     "file": "foes/new/brute_elite_bash_windup_front.png"
+    },
+    "bash": {
+     "frames": 3,
+     "fps": 12,
+     "file": "foes/new/brute_elite_bash.png"
     },
     "bash_back": {
      "frames": 3,
      "fps": 12,
-     "box": [
-      260,
-      1984,
-      195,
-      54
-     ]
+     "file": "foes/new/brute_elite_bash_back.png"
     },
-    "hit_back": {
-     "frames": 2,
+    "bash_front": {
+     "frames": 3,
      "fps": 12,
-     "box": [
-      0,
-      2038,
-      130,
-      54
-     ]
-    },
-    "sit_back": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      130,
-      2038,
-      260,
-      54
-     ]
-    },
-    "busy_back": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      2092,
-      260,
-      54
-     ]
-    },
-    "notice_back": {
-     "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      260,
-      2092,
-      195,
-      54
-     ]
-    },
-    "death_back": {
-     "frames": 4,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      2146,
-      260,
-      54
-     ]
-    }
-   },
-   "drawn_big": true,
-   "origin_feet_back": [
-    36,
-    50
-   ]
-  },
-  "shaman": {
-   "frame": [
-    30,
-    28
-   ],
-   "origin_feet": [
-    13,
-    25
-   ],
-   "note": "The Goblin Shaman (round 2 figure, TEAL robe since 28 Nov). cast: staff up, the ring lights (frame 1). Roaming: sit, busy (stirring a little bone pot with the staff), notice. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
-   "strips": {
-    "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      260,
-      740,
-      120,
-      28
-     ]
-    },
-    "move": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      0,
-      794,
-      180,
-      28
-     ]
-    },
-    "cast": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      180,
-      794,
-      90,
-      28
-     ]
+     "file": "foes/new/brute_elite_bash_front.png"
     },
     "hit": {
      "frames": 2,
      "fps": 12,
-     "box": [
-      270,
-      794,
-      60,
-      28
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      330,
-      794,
-      120,
-      28
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      0,
-      822,
-      120,
-      28
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      120,
-      822,
-      120,
-      28
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      240,
-      822,
-      90,
-      28
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      260,
-      2146,
-      120,
-      28
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      0,
-      2200,
-      180,
-      28
-     ]
-    },
-    "cast_back": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      180,
-      2200,
-      90,
-      28
-     ]
+     "file": "foes/new/brute_elite_hit.png"
     },
     "hit_back": {
      "frames": 2,
      "fps": 12,
-     "box": [
-      270,
-      2200,
-      60,
-      28
-     ]
+     "file": "foes/new/brute_elite_hit_back.png"
     },
-    "death_back": {
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/brute_elite_hit_front.png"
+    },
+    "sit": {
      "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      330,
-      2200,
-      120,
-      28
-     ]
+     "fps": 3,
+     "file": "foes/new/brute_elite_sit.png"
     },
     "sit_back": {
      "frames": 4,
      "fps": 3,
-     "box": [
-      0,
-      2228,
-      120,
-      28
-     ]
+     "file": "foes/new/brute_elite_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/brute_elite_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/brute_elite_busy.png"
     },
     "busy_back": {
      "frames": 4,
      "fps": 5,
-     "box": [
-      120,
-      2228,
-      120,
-      28
-     ]
+     "file": "foes/new/brute_elite_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/brute_elite_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/brute_elite_notice.png",
+     "loop": false
     },
     "notice_back": {
      "frames": 3,
      "fps": 7,
-     "loop": false,
-     "box": [
-      240,
-      2228,
-      90,
-      28
-     ]
+     "file": "foes/new/brute_elite_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/brute_elite_notice_front.png",
+     "loop": false
+    },
+    "death": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_elite_death.png",
+     "loop": false
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_elite_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 7,
+     "file": "foes/new/brute_elite_death_front.png",
+     "loop": false
     }
    },
-   "origin_feet_back": [
-    16,
-    25
-   ]
+   "drawn_share": 1.26
   },
-  "shaman_elite": {
+  "shaman": {
    "frame": [
-    44,
-    51
+    66,
+    63
    ],
    "origin_feet": [
-    15,
-    47
+    33,
+    59
    ],
-   "note": "The Bone Caller (red robe, drawn big): antlered skull mask, staff taller than itself. cast as the shaman; ward: the staff levelled at the goblin it shields. Roaming strips as the shaman. `<anim>_back`: the same figure facing away, for when it walks or strikes away from the camera.",
+   "origin_feet_back": [
+    33,
+    59
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
    "strips": {
     "idle": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      330,
-      822,
-      176,
-      51
-     ]
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_idle_front.png"
     },
     "move": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      0,
-      873,
-      264,
-      51
-     ]
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_move_front.png"
     },
     "cast": {
      "frames": 3,
      "fps": 6,
-     "box": [
-      264,
-      873,
-      132,
-      51
-     ]
+     "file": "foes/new/shaman_cast.png"
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_cast_back.png"
+    },
+    "cast_front": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_cast_front.png"
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/shaman_hit.png"
+    },
+    "hit_back": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/shaman_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/shaman_hit_front.png"
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/shaman_death.png",
+     "loop": false
+    },
+    "death_back": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/shaman_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/shaman_death_front.png",
+     "loop": false
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/shaman_sit.png"
+    },
+    "sit_back": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/shaman_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/shaman_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/shaman_busy.png"
+    },
+    "busy_back": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/shaman_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/shaman_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/shaman_notice.png",
+     "loop": false
+    },
+    "notice_back": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/shaman_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/shaman_notice_front.png",
+     "loop": false
+    }
+   }
+  },
+  "shaman_elite": {
+   "frame": [
+    58,
+    55
+   ],
+   "origin_feet": [
+    29,
+    51
+   ],
+   "origin_feet_back": [
+    29,
+    51
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "four",
+   "drawn_big": false,
+   "note": "The new look (PixelLab, Darren approved 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). Side strips face right (mirror for left); `_back` faces away and `_front` faces the camera, neither mirrored. idle and move are the drawn stand and walk (8 frames); every other strip is a stand-in made from those frames (moved a pixel or two, or turned over for death) until its own is drawn (STILL_TO_DO.md).",
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_elite_idle.png"
+    },
+    "idle_back": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_elite_idle_back.png"
+    },
+    "idle_front": {
+     "frames": 8,
+     "fps": 8,
+     "file": "foes/new/shaman_elite_idle_front.png"
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_elite_move.png"
+    },
+    "move_back": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_elite_move_back.png"
+    },
+    "move_front": {
+     "frames": 8,
+     "fps": 10,
+     "file": "foes/new/shaman_elite_move_front.png"
+    },
+    "cast": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_elite_cast.png"
+    },
+    "cast_back": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_elite_cast_back.png"
+    },
+    "cast_front": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_elite_cast_front.png"
     },
     "ward": {
      "frames": 3,
      "fps": 6,
-     "box": [
-      0,
-      924,
-      132,
-      51
-     ]
-    },
-    "sit": {
-     "frames": 4,
-     "fps": 3,
-     "box": [
-      132,
-      924,
-      176,
-      51
-     ]
-    },
-    "busy": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      308,
-      924,
-      176,
-      51
-     ]
-    },
-    "notice": {
-     "frames": 3,
-     "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      975,
-      132,
-      51
-     ]
-    },
-    "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      132,
-      975,
-      88,
-      51
-     ]
-    },
-    "death": {
-     "frames": 4,
-     "fps": 8,
-     "loop": false,
-     "box": [
-      220,
-      975,
-      176,
-      51
-     ]
-    },
-    "idle_back": {
-     "frames": 4,
-     "fps": 4,
-     "box": [
-      330,
-      2228,
-      176,
-      51
-     ]
-    },
-    "move_back": {
-     "frames": 6,
-     "fps": 8,
-     "box": [
-      0,
-      2279,
-      264,
-      51
-     ]
-    },
-    "cast_back": {
-     "frames": 3,
-     "fps": 6,
-     "box": [
-      264,
-      2279,
-      132,
-      51
-     ]
+     "file": "foes/new/shaman_elite_ward.png"
     },
     "ward_back": {
      "frames": 3,
      "fps": 6,
-     "box": [
-      0,
-      2330,
-      132,
-      51
-     ]
+     "file": "foes/new/shaman_elite_ward_back.png"
+    },
+    "ward_front": {
+     "frames": 3,
+     "fps": 6,
+     "file": "foes/new/shaman_elite_ward_front.png"
+    },
+    "sit": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/shaman_elite_sit.png"
     },
     "sit_back": {
      "frames": 4,
      "fps": 3,
-     "box": [
-      132,
-      2330,
-      176,
-      51
-     ]
+     "file": "foes/new/shaman_elite_sit_back.png"
+    },
+    "sit_front": {
+     "frames": 4,
+     "fps": 3,
+     "file": "foes/new/shaman_elite_sit_front.png"
+    },
+    "busy": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/shaman_elite_busy.png"
     },
     "busy_back": {
      "frames": 4,
      "fps": 5,
-     "box": [
-      308,
-      2330,
-      176,
-      51
-     ]
+     "file": "foes/new/shaman_elite_busy_back.png"
+    },
+    "busy_front": {
+     "frames": 4,
+     "fps": 5,
+     "file": "foes/new/shaman_elite_busy_front.png"
+    },
+    "notice": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/shaman_elite_notice.png",
+     "loop": false
     },
     "notice_back": {
      "frames": 3,
      "fps": 7,
-     "loop": false,
-     "box": [
-      0,
-      2381,
-      132,
-      51
-     ]
+     "file": "foes/new/shaman_elite_notice_back.png",
+     "loop": false
+    },
+    "notice_front": {
+     "frames": 3,
+     "fps": 7,
+     "file": "foes/new/shaman_elite_notice_front.png",
+     "loop": false
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/shaman_elite_hit.png"
     },
     "hit_back": {
      "frames": 2,
      "fps": 12,
-     "box": [
-      132,
-      2381,
-      88,
-      51
-     ]
+     "file": "foes/new/shaman_elite_hit_back.png"
+    },
+    "hit_front": {
+     "frames": 2,
+     "fps": 12,
+     "file": "foes/new/shaman_elite_hit_front.png"
+    },
+    "death": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/shaman_elite_death.png",
+     "loop": false
     },
     "death_back": {
      "frames": 4,
      "fps": 8,
-     "loop": false,
-     "box": [
-      220,
-      2381,
-      176,
-      51
-     ]
+     "file": "foes/new/shaman_elite_death_back.png",
+     "loop": false
+    },
+    "death_front": {
+     "frames": 4,
+     "fps": 8,
+     "file": "foes/new/shaman_elite_death_front.png",
+     "loop": false
     }
    },
-   "drawn_big": true,
-   "origin_feet_back": [
-    28,
-    47
-   ]
+   "drawn_share": 0.9
   },
   "hound": {
    "frame": [

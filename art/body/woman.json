@@ -1,0 +1,486 @@
+{
+ "character": "woman",
+ "frame": [
+  68,
+  65
+ ],
+ "origin_feet": [
+  34,
+  62
+ ],
+ "px": 0.8,
+ "new_look": true,
+ "weapon_behind_body_when_facing": [
+  "up"
+ ],
+ "fps": {
+  "idle": 8,
+  "walk": 10,
+  "dodge": 24
+ },
+ "strips": {
+  "walk_down": {
+   "frames": 8,
+   "hand": [
+    [
+     26,
+     37
+    ],
+    [
+     24,
+     30
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     25,
+     31
+    ],
+    [
+     24,
+     30
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     25,
+     32
+    ]
+   ]
+  },
+  "idle_down": {
+   "frames": 8,
+   "hand": [
+    [
+     26,
+     38
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     26,
+     38
+    ]
+   ]
+  },
+  "dodge_down": {
+   "frames": 8,
+   "hand": [
+    [
+     26,
+     37
+    ],
+    [
+     24,
+     30
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     26,
+     38
+    ],
+    [
+     25,
+     31
+    ],
+    [
+     24,
+     30
+    ],
+    [
+     26,
+     37
+    ],
+    [
+     25,
+     32
+    ]
+   ]
+  },
+  "walk_up": {
+   "frames": 8,
+   "hand": [
+    [
+     41,
+     41
+    ],
+    [
+     40,
+     41
+    ],
+    [
+     41,
+     44
+    ],
+    [
+     42,
+     44
+    ],
+    [
+     44,
+     43
+    ],
+    [
+     43,
+     41
+    ],
+    [
+     41,
+     41
+    ],
+    [
+     41,
+     41
+    ]
+   ]
+  },
+  "idle_up": {
+   "frames": 8,
+   "hand": [
+    [
+     43,
+     34
+    ],
+    [
+     41,
+     37
+    ],
+    [
+     41,
+     37
+    ],
+    [
+     42,
+     33
+    ],
+    [
+     43,
+     35
+    ],
+    [
+     43,
+     35
+    ],
+    [
+     43,
+     35
+    ],
+    [
+     42,
+     33
+    ]
+   ]
+  },
+  "dodge_up": {
+   "frames": 8,
+   "hand": [
+    [
+     41,
+     41
+    ],
+    [
+     40,
+     41
+    ],
+    [
+     41,
+     44
+    ],
+    [
+     42,
+     44
+    ],
+    [
+     44,
+     43
+    ],
+    [
+     43,
+     41
+    ],
+    [
+     41,
+     41
+    ],
+    [
+     41,
+     41
+    ]
+   ]
+  },
+  "walk_right": {
+   "frames": 8,
+   "hand": [
+    [
+     41,
+     37
+    ],
+    [
+     38,
+     32
+    ],
+    [
+     37,
+     30
+    ],
+    [
+     39,
+     38
+    ],
+    [
+     36,
+     38
+    ],
+    [
+     38,
+     38
+    ],
+    [
+     37,
+     31
+    ],
+    [
+     38,
+     30
+    ]
+   ]
+  },
+  "idle_right": {
+   "frames": 8,
+   "hand": [
+    [
+     34,
+     38
+    ],
+    [
+     34,
+     37
+    ],
+    [
+     34,
+     42
+    ],
+    [
+     34,
+     37
+    ],
+    [
+     34,
+     37
+    ],
+    [
+     34,
+     37
+    ],
+    [
+     34,
+     37
+    ],
+    [
+     35,
+     38
+    ]
+   ]
+  },
+  "dodge_right": {
+   "frames": 8,
+   "hand": [
+    [
+     41,
+     37
+    ],
+    [
+     38,
+     32
+    ],
+    [
+     37,
+     30
+    ],
+    [
+     39,
+     38
+    ],
+    [
+     36,
+     38
+    ],
+    [
+     38,
+     38
+    ],
+    [
+     37,
+     31
+    ],
+    [
+     38,
+     30
+    ]
+   ]
+  },
+  "walk_left": {
+   "frames": 8,
+   "hand": [
+    [
+     32,
+     36
+    ],
+    [
+     29,
+     32
+    ],
+    [
+     29,
+     33
+    ],
+    [
+     29,
+     34
+    ],
+    [
+     29,
+     33
+    ],
+    [
+     25,
+     36
+    ],
+    [
+     23,
+     36
+    ],
+    [
+     23,
+     41
+    ]
+   ]
+  },
+  "idle_left": {
+   "frames": 8,
+   "hand": [
+    [
+     33,
+     34
+    ],
+    [
+     32,
+     33
+    ],
+    [
+     32,
+     32
+    ],
+    [
+     32,
+     31
+    ],
+    [
+     33,
+     30
+    ],
+    [
+     28,
+     30
+    ],
+    [
+     32,
+     31
+    ],
+    [
+     32,
+     32
+    ]
+   ]
+  },
+  "dodge_left": {
+   "frames": 8,
+   "hand": [
+    [
+     32,
+     36
+    ],
+    [
+     29,
+     32
+    ],
+    [
+     29,
+     33
+    ],
+    [
+     29,
+     34
+    ],
+    [
+     29,
+     33
+    ],
+    [
+     25,
+     36
+    ],
+    [
+     23,
+     36
+    ],
+    [
+     23,
+     41
+    ]
+   ]
+  },
+  "idle_down_right": {
+   "frames": 1,
+   "hand": [
+    [
+     29,
+     38
+    ]
+   ]
+  },
+  "idle_up_right": {
+   "frames": 1,
+   "hand": [
+    [
+     39,
+     38
+    ]
+   ]
+  }
+ },
+ "note": "The new look's base body (PixelLab, Darren picked it 3 Dec 2026; in the game 4 Dec: tools/new_art/cut_cast.py). 8 frames to every walk and stand strip in 4 directions, the diagonals standing (one frame). px 0.8: world units to a picture pixel. The hand points are the old crew's moved onto this body (Claude's stand-in); the dodge is the walk and the knocked-out strip is the standing frame turned over (stand-ins). No glow, no strips without the lower arms, no worn armour yet."
+}

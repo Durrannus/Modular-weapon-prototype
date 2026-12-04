@@ -22,18 +22,24 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
-const T := 16                  # one tile, in art pixels
+## Version 115 (Darren 4 Dec: "Add these into game"; the 40 px world, 3 Dec 23:09Z): the land is painted at 40 art
+## pixels a tile from the kit baked at that size (tools/highlands_kit/bake.py --tile 40, the look Darren approved in
+## art/highlands-ground-32/40px/). The map itself still counts 16 of its own pixels a tile (LandMap.TILE_PX): where a
+## thing, a lamp, a decal or a seam is on the map is in those, and is K times that in the picture.
+const T := 40                  # one tile, in art pixels
+const MT := LandMap.TILE_PX    # one tile, in the map's own pixels (16)
+const UP := 2.5                # art pixels to one of the map's (K in the Art builder's code)
 const CH := LandMap.CHUNK
-const PX := CH * T             # a chunk's picture is 256 pixels a side
+const PX := CH * T             # a chunk's picture is 640 pixels a side
 const PAD := 2                 # tiles looked at past the chunk's edge
 const KW := CH + PAD * 2
 const COLS := 32               # pieces per row of a sheet
-const GM := 4                  # how far a ground piece reaches past its tile
-const GW := 24
-const RM_L := 4                # and a rock piece: left, top (the far sides hold its shadow)
-const RM_T := 6
-const RW := 32
-const RH := 34
+const GM := 10                 # how far a ground piece reaches past its tile (the 16 px kit's 4, times K)
+const GW := T + GM * 2
+const RM_L := 10               # and a rock piece: left, top (the far sides hold its shadow): 4, 6, 12 times K
+const RM_T := 15
+const RW := RM_L + T + 30
+const RH := RM_T + T + 30
 const KIT := "res://art/highlands/"
 const AROUND := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]   # N NE E SE S SW W NW
 
@@ -61,7 +67,10 @@ const LAMP_ADD := [Vector3(0, 0, 0), Vector3(10, 4, 0), Vector3(22, 9, 0), Vecto
 
 static var ready := false
 static var kit := {}
-static var things := {}            # name -> {rect, foot, shadow, shadow_at, solid, frames, ...}
+static var things := {}            # name -> {rect, foot, shadow, shadow_at, solid, frames, ...}: in the map's own pixels, as
+                                   # the world and the game's rules read them (the 16 px kit's numbers)
+static var art := {}               # name -> the same, in this kit's art pixels: what the land and the view draw (version 115)
+static var snow_art := {}
 static var boxes := {}             # heather and scrub bushes: name -> Rect2i of the bush itself, from its foot
 static var sheets := {}            # file name without ".png" -> Image
 static var variants := 4
@@ -98,6 +107,7 @@ static func load_kit() -> void:
 	if stump_box.size() == 4:
 		var old: Dictionary = things.get("stump", {})
 		var stump := {"rect": stump_box, "foot": [6, 10], "solid": old.get("solid", [6, 3]), "sheet": "tools"}
+		sheets["tools"] = up(Art.image("tools/tools.png"))     # (the tool art is drawn at 16 px: a stand-in at 40)
 		if old.has("shadow"):
 			stump["shadow"] = old["shadow"]
 			stump["shadow_at"] = old["shadow_at"]
@@ -106,11 +116,15 @@ static func load_kit() -> void:
 	for group in kit.get("sheets", {}).values():
 		for file in group:
 			sheets[str(file).get_basename()] = _rgba(Art.image(KIT + str(file)))
+	# The things that stand on the land are still the 16 px kit's (version 115): their numbers are the map's (the world
+	# and the game's rules read them) and their pictures are drawn at 40 px from the same sheet, each pixel K of ours,
+	# until they are drawn again at the new size (a stand-in, listed for Darren).
 	sheets["things"] = _rgba(Art.image(KIT + "things.png"))
+	sheets["art_things"] = up(sheets["things"])
 	# What each thing leaves in the ground under it (version 65: land_grow.gd); numbers, not colours.
 	var marks_art: Image = Art.image(KIT + "marks.png")
 	if marks_art != null:
-		sheets["marks"] = _rgba(marks_art)
+		sheets["marks"] = up(marks_art)
 	LandGrow.setup(kit)
 	# The three test crafting stations by the cave mouth (version 86: the Art builder's crafting-stations-v1), kit things
 	# on a sheet of their own beside the kit's: their pictures and shadows on "stations", their marks on
@@ -118,8 +132,8 @@ static func load_kit() -> void:
 	var station_art: Image = Art.image(KIT + "stations.png")
 	var station_marks: Image = Art.image(KIT + "stations_marks.png")
 	if station_art != null and station_marks != null:
-		sheets["stations"] = _rgba(station_art)
-		sheets["stations_marks"] = _rgba(station_marks)
+		sheets["stations"] = up(station_art)
+		sheets["stations_marks"] = up(station_marks)
 		LandGrow.extra_marks["stations_marks"] = sheets["stations_marks"]
 		var book: Dictionary = Art.json("highlands/stations.json").get("things", {})
 		for name in book:
@@ -132,16 +146,19 @@ static func load_kit() -> void:
 	# into the ground like the plants; one sheet for the moor and the snow, whose heather is the same picture).
 	var cut_art: Image = Art.image(KIT + "gathered.png")
 	if cut_art != null:
-		LandGrow.cut_things = Art.json("highlands/gathered.json").get("things", {})
-		LandGrow.cut_sheet = _rgba(cut_art)
+		var cuts: Dictionary = Art.json("highlands/gathered.json").get("things", {})
+		LandGrow.cut_things = {}
+		for name in cuts:
+			LandGrow.cut_things[name] = _art_of(cuts[name])
+		LandGrow.cut_sheet = up(cut_art)
 	# The Throne Room's floor, painted into the dug floor where the map says (version 50; tools/rattlecrown_kit).
 	var floor_art: Image = Art.image(Art.ART_DIR + "scrapyard/throne_floor.png")
 	if floor_art != null:
-		sheets["throne_floor"] = _rgba(floor_art)
+		sheets["throne_floor"] = up(floor_art)
 	# And the Scrapyard's other rooms' floors (version 52).
 	var rooms_art: Image = Art.image(Art.ART_DIR + "scrapyard/rooms_floor.png")
 	if rooms_art != null:
-		sheets["rooms_floor"] = _rgba(rooms_art)
+		sheets["rooms_floor"] = up(rooms_art)
 	# How big each heather and scrub bush really is (its picture has room round it), for standing them apart.
 	for name in things:
 		if not (str(name).begins_with("heath_") or str(name).begins_with("scrub_")) or str(name).ends_with("~"):
@@ -165,14 +182,40 @@ static func load_kit() -> void:
 			ramp.append(Color(str(h)))
 		vein_cols[name] = ramp
 	var slid: Image = Art.image(KIT + "slide_rock.png")
-	slide_rock = _rgba(slid) if slid != null else null
+	slide_rock = up(slid) if slid != null else null
 	var skirt: Image = Art.image(KIT + "slide_skirt.png")
-	slide_skirt = _rgba(skirt) if skirt != null else null
+	slide_skirt = up(skirt) if skirt != null else null
 	_load_snow()
-	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise).
-	var pats: Array = TUFTS + LONG
-	tuft_lit = Image.create(pats.size() * 10, 18, false, Image.FORMAT_RGBA8)
-	tuft_shade = Image.create(pats.size() * 10, 18, false, Image.FORMAT_RGBA8)
+	for name in things:
+		art[name] = _art_of(things[name])
+	# The PixelLab objects (version 115, tools/new_art/cut_objects.py), set into the ground by the Art builder's seating
+	# code: they take the place of the old kit's cairns, standing stones and boulders, drawn at 40 px as they are, with
+	# their own shadows and marks. They stop you as wide as their base (in the map's pixels, as the rest of `things`).
+	var obj_art: Image = Art.image(KIT + "objects.png")
+	var obj_marks: Image = Art.image(KIT + "objects_marks.png")
+	if obj_art != null and obj_marks != null:
+		sheets["objects"] = _rgba(obj_art)
+		sheets["objects_marks"] = _rgba(obj_marks)
+		LandGrow.extra_marks["objects_marks"] = sheets["objects_marks"]
+		var book: Dictionary = Art.json("highlands/objects.json")
+		for name in book:
+			if not things.has(name):
+				continue
+			var e: Dictionary = (book[name] as Dictionary).duplicate(true)
+			e["sheet"] = "objects"
+			e["shadow_sheet"] = "objects"
+			e["marks_sheet"] = "objects_marks"
+			e["foot_w"] = 1                 # (its foot is one of its own pixels, not a 16 px one made big)
+			art[name] = e
+			if e.has("solid_w") and things[name].has("solid"):
+				things[name]["solid"] = [int(e["solid_w"]), int(things[name]["solid"][1])]
+	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise). At 40 px each is twice as tall
+	# and wide with its blades still 1 px, spaced (the Art builder's up_pat, patch32.py).
+	var pats: Array = []
+	for pat in TUFTS + LONG:
+		pats.append(up_pat(pat, TUFT_K))
+	tuft_lit = Image.create(pats.size() * TUFT_W, TUFT_H * 3, false, Image.FORMAT_RGBA8)
+	tuft_shade = Image.create(pats.size() * TUFT_W, TUFT_H * 3, false, Image.FORMAT_RGBA8)
 	for p in pats.size():
 		var pat: Array = pats[p]
 		tuft_size.append(Vector2i(str(pat[0]).length(), pat.size()))
@@ -183,9 +226,101 @@ static func load_kit() -> void:
 					if ch == ".":
 						continue
 					var step := clampi(b + 2 + (2 if ch == "L" else (1 if ch == "l" else -1)), 0, 5)
-					tuft_lit.set_pixel(p * 10 + i, b * 6 + j, grass[step])
-					tuft_shade.set_pixel(p * 10 + i, b * 6 + j, grass[maxi(step - 2, 0)])
+					tuft_lit.set_pixel(p * TUFT_W + i, b * TUFT_H + j, grass[step])
+					tuft_shade.set_pixel(p * TUFT_W + i, b * TUFT_H + j, grass[maxi(step - 2, 0)])
 	ready = true
+
+
+const TUFT_K := 2              # how much bigger a tuft is at 40 px (the Art builder's KI(): 2.5, as a count)
+const TUFT_W := 20             # each tuft's cell in its picture
+const TUFT_H := 10
+
+
+## A tuft's rows k times as tall and wide: blades stay 1 px, spaced k apart; the shade row ("d") is filled across
+## (the Art builder's up_pat, art/highlands-ground-32/code/patch32.py).
+static func up_pat(pat: Array, k: int) -> Array:
+	var out: Array = []
+	for row in pat:
+		var r := str(row)
+		var shade_only := true
+		for ch in r:
+			if ch != "." and ch != "d":
+				shade_only = false
+		if shade_only:
+			var o := ""
+			for ch in r:
+				o += ch.repeat(k)
+			out.append(o)
+		else:
+			var o := ""
+			for ch in r:
+				o += ch + ".".repeat(k - 1)
+			for i in k:
+				out.append(o)
+	return out
+
+
+## A picture of the 16 px kit at this kit's size: each of its pixels K of ours, by nearest (so its colours, and a mark
+## sheet's numbers, stay what they were). The stand-in for what is not drawn at 40 px yet (version 115).
+static func up(img: Image) -> Image:
+	if img == null:
+		return null
+	img = _rgba(img)
+	var w := ceili(img.get_width() / 2.0) * 2       # (even, so it grows by exactly K)
+	var h := ceili(img.get_height() / 2.0) * 2
+	var src := img.duplicate() as Image
+	if w != img.get_width() or h != img.get_height():
+		src = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+		src.blit_rect(img, Rect2i(0, 0, img.get_width(), img.get_height()), Vector2i.ZERO)
+	src.resize(int(w * UP), int(h * UP), Image.INTERPOLATE_NEAREST)
+	return src
+
+
+## Where the 16 px kit's pixel edge v falls in a picture `up` made (Godot's nearest puts our pixel i on its i / K).
+static func up_n(v: float) -> int:
+	return ceili(v * UP - 0.0001)
+
+
+## A rect [x, y, w, h] of the 16 px kit, in a picture `up` made.
+static func up_rect(r: Array) -> Array:
+	var x0 := up_n(float(r[0]))
+	var y0 := up_n(float(r[1]))
+	return [x0, y0, up_n(float(r[0]) + float(r[2])) - x0, up_n(float(r[1]) + float(r[3])) - y0]
+
+
+## An offset in the map's (and the 16 px kit's) pixels, in ours.
+static func up_off(a: Array) -> Array:
+	return [roundi(float(a[0]) * UP), roundi(float(a[1]) * UP)]
+
+
+## What the kit says of a thing (rect, foot, shadow, mark, at, frames), in this kit's art pixels: for drawing it from a
+## sheet `up` made. Its foot is the middle of its foot pixel there.
+static func _art_of(info: Dictionary) -> Dictionary:
+	var a := info.duplicate(true)
+	if info.has("rect"):
+		var r: Array = info["rect"]
+		var ur := up_rect(r)
+		a["rect"] = ur
+		if info.has("foot"):
+			var f: Array = info["foot"]
+			a["foot"] = [floori((float(r[0]) + float(f[0]) + 0.5) * UP) - int(ur[0]), floori((float(r[1]) + float(f[1]) + 0.5) * UP) - int(ur[1])]
+			a["foot_at"] = [(float(r[0]) + float(f[0])) * UP - float(ur[0]), (float(r[1]) + float(f[1])) * UP - float(ur[1])]   # its foot pixel's corner (the view stands it there)
+		if info.has("frame_w"):
+			a["frame_w"] = roundi(float(info["frame_w"]) * UP)
+	for key in ["shadow", "mark"]:
+		if info.has(key):
+			a[key] = up_rect(info[key])
+	for key in ["shadow_at", "mark_at", "at"]:
+		if info.has(key):
+			a[key] = up_off(info[key])
+	return a
+
+
+## What the land and the view draw a thing from: its numbers in this kit's art pixels (the snow kit's when `snow`).
+static func art_info(name: String, snow := false) -> Dictionary:
+	if snow and snow_art.has(name):
+		return snow_art[name]
+	return art.get(name, snow_art.get(name, {}))
 
 
 ## The snow kit, beside the plain one: its sheets go in `sheets` as "snow/<name>".
@@ -198,14 +333,17 @@ static func _load_snow() -> void:
 		for file in group:
 			sheets["snow/" + str(file).get_basename()] = _rgba(Art.image(KIT + "snow/" + str(file)))
 	sheets["snow/things"] = _rgba(Art.image(KIT + "snow/things.png"))
+	sheets["snow/art_things"] = up(sheets["snow/things"])
+	for name in snow_things:
+		snow_art[name] = _art_of(snow_things[name])
 	var snow_marks: Image = Art.image(KIT + "snow/marks.png")
 	if snow_marks != null:
-		sheets["snow/marks"] = _rgba(snow_marks)
+		sheets["snow/marks"] = up(snow_marks)
 	for h in sk.get("snow", {}).get("ramp", []):
 		snow_cols.append(Color(str(h)))
 	for k in snow_cols.size():
 		snow32[(snow_cols[k] as Color).to_rgba32()] = k
-	snow_lit = _rgba(Art.image(KIT + "snow/snow_ground.png"))
+	snow_lit = up(Art.image(KIT + "snow/snow_ground.png"))     # (the Art builder's 64 px patch at 40 px: 160, four to a chunk)
 	if snow_lit == null or snow_cols.size() < 6:
 		return
 	snow_shade = snow_lit.duplicate()
@@ -217,7 +355,7 @@ static func _load_snow() -> void:
 			else:
 				snow_shade.set_pixel(x, y, snow_lit.get_pixel(x, y).darkened(0.3))
 	for name in ["rock_nat", "rock_dug", "rock_nat_foot", "rock_dug_foot", "rock_shadow", "rock_core", "hollow", "rise", "path", "yard",
-			"scree", "water", "floor", "things"]:
+			"scree", "water", "floor", "things", "art_things"]:
 		if sheets.get("snow/" + name) == null:
 			return
 	snow_ready = true
@@ -330,7 +468,7 @@ static func paint(m: LandMap, cx: int, cy: int, glow = null) -> Image:
 
 static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Image:
 	var pre := "snow/" if snow else ""
-	var kit_things: Dictionary = snow_things if snow else things
+	var kit_things: Dictionary = snow_art if snow else art      # (in this kit's art pixels: what is drawn)
 	var x0 := cx * CH
 	var y0 := cy * CH
 	var ox := x0 * T
@@ -364,16 +502,17 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 		return lit
 	var shade := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
 	if snow:
-		# Plain ground under snow: the Art builder's snowy patch, laid edge to edge (64 pixels: four to a chunk each way).
-		for j in PX / 64:
-			for i in PX / 64:
-				lit.blit_rect(snow_lit, Rect2i(0, 0, 64, 64), Vector2i(i * 64, j * 64))
-				shade.blit_rect(snow_shade, Rect2i(0, 0, 64, 64), Vector2i(i * 64, j * 64))
+		# Plain ground under snow: the Art builder's snowy patch, laid edge to edge (four to a chunk each way).
+		var sw := snow_lit.get_width()
+		for j in PX / sw:
+			for i in PX / sw:
+				lit.blit_rect(snow_lit, Rect2i(0, 0, sw, sw), Vector2i(i * sw, j * sw))
+				shade.blit_rect(snow_shade, Rect2i(0, 0, sw, sw), Vector2i(i * sw, j * sw))
 	else:
 		lit.fill(grass[3])
 		shade.fill(grass[1])
 	var mask := Image.create(PX, PX, false, Image.FORMAT_RGBA8)
-	var th: Image = sheets[pre + "things"]
+	var th: Image = sheets[pre + "art_things"]
 	# 1. The ground: hollows and rises in the grass, then what lies on it.
 	_lay(lit, shade, pre + "hollow", TN, 0, x0, y0)
 	_lay(lit, shade, pre + "rise", TN, 2, x0, y0)
@@ -397,7 +536,7 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 					continue
 				var r: Array = info["rect"]
 				var at: Array = info.get("at", [0, 0])
-				var dst := Vector2i(int(d["x"]) + int(at[0]) - ox, int(d["y"]) + int(at[1]) - oy)
+				var dst := Vector2i(int(float(d["x"]) * UP) + int(at[0]) - ox, int(float(d["y"]) * UP) + int(at[1]) - oy)
 				lit.blend_rect(th, Rect2i(r[0], r[1], r[2], r[3]), dst)
 				var r2: Array = kit_things[str(d["n"]) + "~"]["rect"]
 				shade.blend_rect(th, Rect2i(r2[0], r2[1], r2[2], r2[3]), dst)
@@ -420,21 +559,22 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 			if K[i] == FLOOR:
 				var b := Rect2i(px, py, T, T)
 				if R[i - 1] == 0 and K[i - 1] != FLOOR:
-					b.position.x += 5
-					b.size.x -= 5
+					b.position.x += FLOOR_IN
+					b.size.x -= FLOOR_IN
 				if R[i + 1] == 0 and K[i + 1] != FLOOR:
-					b.size.x -= 5
+					b.size.x -= FLOOR_IN
 				if R[i - KW] == 0 and K[i - KW] != FLOOR:
-					b.position.y += 5
-					b.size.y -= 5
+					b.position.y += FLOOR_IN
+					b.size.y -= FLOOR_IN
 				if R[i + KW] == 0 and K[i + KW] != FLOOR:
-					b.size.y -= 5
+					b.size.y -= FLOOR_IN
 				lit.fill_rect(b, floor_lit)
 				shade.fill_rect(b, floor_shade)
 				if floored != null:
 					floored.fill_rect(b, Color.WHITE)
 			elif R[i] == 1 and _near(K, i, FLOOR):
-				for q in [[-KW, 0, 0, T, 6], [KW, 0, T - 6, T, 6], [-1, 0, 0, 6, T], [1, T - 6, 0, 6, T], [-KW - 1, 0, 0, 6, 6], [-KW + 1, T - 6, 0, 6, 6], [KW - 1, 0, T - 6, 6, 6], [KW + 1, T - 6, T - 6, 6, 6]]:
+				const E := FLOOR_RIM
+				for q in [[-KW, 0, 0, T, E], [KW, 0, T - E, T, E], [-1, 0, 0, E, T], [1, T - E, 0, E, T], [-KW - 1, 0, 0, E, E], [-KW + 1, T - E, 0, E, E], [KW - 1, 0, T - E, E, E], [KW + 1, T - E, T - E, E, E]]:
 					if K[i + int(q[0])] == FLOOR:
 						var b := Rect2i(px + int(q[1]), py + int(q[2]), int(q[3]), int(q[4]))
 						lit.fill_rect(b, floor_lit)
@@ -450,9 +590,9 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 				var art: Image = sheets.get(str(d["sheet"]))
 				if art == null:
 					continue
-				var r: Array = d["rect"]
-				var r2: Array = d["shade"]
-				var dst := Vector2i(int(d["x"]) - ox, int(d["y"]) - oy)
+				var r: Array = up_rect(d["rect"])          # (the Scrapyard's floors are 16 px pictures: at 40, a stand-in)
+				var r2: Array = up_rect(d["shade"])
+				var dst := Vector2i(up_n(float(d["x"])) - ox, up_n(float(d["y"])) - oy)
 				lit.blend_rect(art, Rect2i(r[0], r[1], r[2], r[3]), dst)
 				shade.blend_rect(art, Rect2i(r2[0], r2[1], r2[2], r2[3]), dst)
 	# 2. Tufts in the grass. Nearly every tile has one; long grass stands in clumps in the hollows, against the rock and
@@ -478,15 +618,15 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 			for q in n:
 				var hq := _mix(wx * 4 + q, wy, 6)
 				var clump := (hollow or rank) and not cover
-				var tx := (mx + hq % 9 - 4) if clump else hq % 12
-				var ty := (my + (hq >> 4) % 7 - 3) if clump else (hq >> 4) % 13
+				var tx := int(float((mx + hq % 9 - 4) if clump else hq % 12) * UP)
+				var ty := int(float((my + (hq >> 4) % 7 - 3) if clump else (hq >> 4) % 13) * UP)
 				var p := (3 + (hq >> 8) % 2) if (clump and q < 2) else (hq >> 8) % 3
 				var size: Vector2i = tuft_size[p]
 				var px := (li - PAD) * T + tx
 				var py := (lj - PAD) * T + ty
 				if not _tuft_fits(K, R, px, py, size):
 					continue
-				var src := Rect2i(p * 10, tone * 6, size.x, size.y)
+				var src := Rect2i(p * TUFT_W, tone * TUFT_H, size.x, size.y)
 				lit.blend_rect(tuft_lit, src, Vector2i(px, py))
 				shade.blend_rect(tuft_shade, src, Vector2i(px, py))
 	# 3. What grows in the ground (version 65, land_grow.gd): the trodden yard, turf where the ground is damp, the
@@ -502,12 +642,13 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 			for t in m.things_in(cx + di, cy + dj):
 				# (A thing throws the shadow of the picture the view stands for it: snowy in the snow, as snow.gd says.)
 				var sn := snowy_thing(m, t)
-				var info: Dictionary = (snow_things if sn else things).get(str(t["n"]), {})
+				var info: Dictionary = (snow_art if sn else art).get(str(t["n"]), {})
 				if not info.has("shadow"):
 					continue
 				var s: Array = info["shadow"]
 				var sat: Array = info["shadow_at"]
-				mask.blend_rect(sheets["snow/things" if sn else str(info.get("shadow_sheet", "things"))], Rect2i(s[0], s[1], s[2], s[3]), Vector2i(int(t["x"]) + int(sat[0]) - ox, int(t["y"]) + int(sat[1]) - oy))
+				mask.blend_rect(sheets["snow/art_things" if sn else str(info.get("shadow_sheet", "art_things"))], Rect2i(s[0], s[1], s[2], s[3]),
+					Vector2i(int(float(t["x"]) * UP) + int(sat[0]) - ox, int(float(t["y"]) * UP) + int(sat[1]) - oy))
 	var rock_shadow: Image = sheets[pre + "rock_shadow"]
 	var rocks: Array = []       # [local index, piece number, dug]
 	for lj in range(1, KW - 1):
@@ -556,6 +697,12 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 ## Both are cells of 24 with the tile at 4..19. A straight edge has three looks, taken in turn along it so neighbours
 ## differ; an open tile with slid rock only on a diagonal gets the outer corner. (Ore that came with the slide is drawn
 ## after, by _veins, through the stones.)
+const SL := 60                 # a slide picture's cell (the Art builder's 24 at 16 px, times K: a stand-in at 40)
+const SL_M := 10               # and how far it reaches past its tile
+const FLOOR_IN := 12           # how far a dug floor's flat bed stays in from open ground beside it (5, times K)
+const FLOOR_RIM := 15          # and how far it reaches under the rock beside it (6, times K)
+
+
 static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
 	if m.filled.is_empty() or slide_rock == null:
 		return
@@ -569,7 +716,7 @@ static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
 				continue
 			any = true
 			var v := hsh(x, y, 11) % 4
-			lit.blend_rect(slide_rock, Rect2i(v * 24, 0, 24, 24), Vector2i((li - PAD) * T - 4, (lj - PAD) * T - 4))
+			lit.blend_rect(slide_rock, Rect2i(v * SL, 0, SL, SL), Vector2i((li - PAD) * T - SL_M, (lj - PAD) * T - SL_M))
 	if not any or slide_skirt == null:
 		return
 	for lj in KW:
@@ -579,29 +726,29 @@ static func _slides(lit: Image, m: LandMap, x0: int, y0: int) -> void:
 			var k := m.kind(x, y)
 			if LandMap.rocky(k) or k == WATER:
 				continue
-			var at := Vector2i((li - PAD) * T - 4, (lj - PAD) * T - 4)
+			var at := Vector2i((li - PAD) * T - SL_M, (lj - PAD) * T - SL_M)
 			var side := [slid.call(x, y - 1), slid.call(x + 1, y), slid.call(x, y + 1), slid.call(x - 1, y)]
 			for r in 4:
 				if side[r]:
 					var c := posmod(x if r % 2 == 0 else y, 3)
-					lit.blend_rect(slide_skirt, Rect2i(c * 24, r * 24, 24, 24), at)
+					lit.blend_rect(slide_skirt, Rect2i(c * SL, r * SL, SL, SL), at)
 			# The outer corners: rock only on the diagonal clockwise of a side (north: the north east, and round).
 			var diag := [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
 			for r in 4:
 				var d: Vector2i = diag[r]
 				if slid.call(x + d.x, y + d.y) and not side[r] and not side[(r + 1) % 4]:
-					lit.blend_rect(slide_skirt, Rect2i(3 * 24, r * 24, 24, 24), at)
+					lit.blend_rect(slide_skirt, Rect2i(3 * SL, r * SL, SL, SL), at)
 
 
 ## Heather and sage as separate bushes standing on the grass (the land before version 65, for a kit without marks).
 static func _old_plants(lit: Image, shade: Image, mask: Image, m: LandMap, cx: int, cy: int, kit_things: Dictionary, th: Image) -> void:
 	var ox := cx * PX
 	var oy := cy * PX
-	var plants: Array = []
+	var plants: Array = []          # (kit_things: in art pixels)
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for pl in m.plants_in(cx + di, cy + dj):
-				plants.append([int(pl["y"]) - oy, int(pl["x"]) - ox, str(pl["n"])])
+				plants.append([int(float(pl["y"]) * UP) - oy, int(float(pl["x"]) * UP) - ox, str(pl["n"])])
 	plants.sort()
 	for p in plants:
 		var info: Dictionary = kit_things[p[2]]
@@ -688,8 +835,14 @@ static func _rgba32(d: PackedByteArray, o: int) -> int:
 ## Both rules are the art thread's own (veins.gd).
 static func _veins(lit: Image, m: LandMap, cx: int, cy: int, glow = null) -> void:
 	var seams: Array = m.veins_in(cx, cy)
-	if seams.is_empty() or vein_cols.is_empty() or not sheets.has("rock_nat_part"):
+	if seams.is_empty() or vein_cols.is_empty() or not sheets.has("rock_nat_part") or not sheets.has("rock_nat_part16"):
 		return
+	# The seams are on the map, a pixel of it each (16 a tile); each is worked out there as it always was (the 16 px kit's
+	# rock parts: its face and top), and drawn K of our pixels across, as thick as the bigger world's veins (the Art
+	# builder's ore40.py), only where the 40 px rock is (version 115).
+	var mox := cx * CH * MT
+	var moy := cy * CH * MT
+	var mpx := CH * MT
 	var ox := cx * PX
 	var oy := cy * PX
 	var deep := {}                      # tile -> is every tile round it rock (then no edge is near, and nothing shows)
@@ -701,7 +854,7 @@ static func _veins(lit: Image, m: LandMap, cx: int, cy: int, glow = null) -> voi
 		var lo := Vector2i(1 << 30, 1 << 30)
 		var hi := Vector2i(-1, -1)
 		for p: Vector2i in px:
-			if p.x < ox or p.y < oy or p.x >= ox + PX or p.y >= oy + PX:
+			if p.x < mox or p.y < moy or p.x >= mox + mpx or p.y >= moy + mpx:
 				continue
 			if not m.vein_shows(v, p):
 				continue                # the ore tile this bit of the seam belongs to has been mined
@@ -723,20 +876,25 @@ static func _veins(lit: Image, m: LandMap, cx: int, cy: int, glow = null) -> voi
 		# The rock round them, pixel by pixel: where it is, and which of it is lit face and which dark top. A pixel's
 		# colour depends on rock up to 21 pixels away, so the patch reaches a little further than the seams.
 		var reach := Veins.GONE + 1
-		var tx0 := floori(float(lo.x - reach) / T)
-		var ty0 := floori(float(lo.y - reach) / T)
-		var w := (floori(float(hi.x + reach) / T) - tx0 + 1) * T
-		var h := (floori(float(hi.y + reach) / T) - ty0 + 1) * T
-		var data := rock_parts(m, tx0, ty0, w / T, h / T).get_data()
+		var tx0 := floori(float(lo.x - reach) / MT)
+		var ty0 := floori(float(lo.y - reach) / MT)
+		var tw := floori(float(hi.x + reach) / MT) - tx0 + 1
+		var tht := floori(float(hi.y + reach) / MT) - ty0 + 1
+		var w := tw * MT
+		var h := tht * MT
+		var data := rock_parts(m, tx0, ty0, tw, tht, true).get_data()
+		var big_w := tw * T
+		var big := rock_parts(m, tx0, ty0, tw, tht).get_data()     # (the 40 px rock: the seam ends where it does)
 		var top := PackedByteArray()    # 1 = the rock's dark top
 		top.resize(w * h)
 		for i in w * h:
 			if data[i * 4 + 3] != 0 and data[i * 4] == 0:
 				top[i] = 1
 		var metal: Array = vein_cols["tin" if kind == Veins.TIN else "copper"]
+		var cols := {}                  # seam pixel -> [its colour, on the face]
 		for p: Vector2i in found:
-			var x := p.x - tx0 * T
-			var y := p.y - ty0 * T
+			var x := p.x - tx0 * MT
+			var y := p.y - ty0 * MT
 			var i := y * w + x
 			if data[i * 4 + 3] == 0:
 				continue                # not rock: the seam ends where the rock does
@@ -758,16 +916,55 @@ static func _veins(lit: Image, m: LandMap, cx: int, cy: int, glow = null) -> voi
 				Veins.M_VERD: ramp = vein_cols["verd"]
 				Veins.M_FACE: ramp = vein_cols["face"]
 				Veins.M_CAP: ramp = vein_cols["cap"]
-			lit.set_pixel(p.x - ox, p.y - oy, ramp[mini(code % 8, ramp.size() - 1)])
-			if glow != null and on_face:
-				(glow as Array).append(Vector3i(p.x - ox, p.y - oy, 1 if kind != Veins.TIN else 0))
+			cols[p] = [ramp[mini(code % 8, ramp.size() - 1)], on_face]
+		# Drawn two of our pixels thick, as the Art builder's 40 px veins are (hl3.seams' offsets: "veins as thick as the
+		# bigger world"): each of the map's seam pixels a 2 x 2 block, joined to its neighbours along the seam.
+		var put := func(X: int, Y: int, col: Color, face: bool) -> void:
+			var bx := X - tx0 * T
+			var by := Y - ty0 * T
+			if bx < 0 or by < 0 or bx >= big_w or by >= tht * T or big[(by * big_w + bx) * 4 + 3] == 0:
+				return
+			if X - ox < 0 or Y - oy < 0 or X - ox >= PX or Y - oy >= PX:
+				return
+			lit.set_pixel(X - ox, Y - oy, col)
+			if glow != null and face:
+				(glow as Array).append(Vector3i(X - ox, Y - oy, 1 if kind != Veins.TIN else 0))
+		for p: Vector2i in cols:
+			var col: Color = cols[p][0]
+			var face: bool = cols[p][1]
+			var x0 := _vein_at(p.x)
+			var y0 := _vein_at(p.y)
+			var at := [Vector2i(x0, y0)]
+			for q: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				if not cols.has(p + q):
+					continue
+				var to := Vector2i(_vein_at(p.x + q.x), _vein_at(p.y + q.y))
+				var n := maxi(absi(to.x - x0), absi(to.y - y0))
+				for k in range(1, n):
+					at.append(Vector2i(x0 + roundi(float(k * (to.x - x0)) / n), y0 + roundi(float(k * (to.y - y0)) / n)))
+			for a: Vector2i in at:
+				for Y in range(a.y, a.y + 2):
+					for X in range(a.x, a.x + 2):
+						put.call(X, Y, col, face)
+
+
+## Where one of the map's seam pixels starts in ours (its 2 x 2 block: 0, 2, 5, 7, 10 ...).
+static func _vein_at(v: int) -> int:
+	return floori(float(v) * UP + 0.25)
 
 
 ## The rock of tw x th tiles from tile (tx0, ty0), as a picture: clear where there is no rock, black where it is the
 ## rock's dark top, red where it is its lit face. Laid out from the same pieces, in the same order, as the rock itself.
-static func rock_parts(m: LandMap, tx0: int, ty0: int, tw: int, th: int) -> Image:
+## `small`: from the 16 px kit's pieces (the map's own pixels: the ore's rules are worked out there), else at 40 px.
+static func rock_parts(m: LandMap, tx0: int, ty0: int, tw: int, th: int, small := false) -> Image:
 	load_kit()
-	var out := Image.create_empty(tw * T, th * T, false, Image.FORMAT_RGBA8)
+	var t := MT if small else T
+	var rw := 32 if small else RW
+	var rh := 34 if small else RH
+	var ml := 4 if small else RM_L
+	var mt := 6 if small else RM_T
+	var tag := "16" if small else ""
+	var out := Image.create_empty(tw * t, th * t, false, Image.FORMAT_RGBA8)
 	for ty in range(ty0 - 1, ty0 + th + 1):
 		for tx in range(tx0 - 1, tx0 + tw + 1):
 			if not m.is_rock(tx, ty):
@@ -781,13 +978,13 @@ static func rock_parts(m: LandMap, tx0: int, ty0: int, tw: int, th: int) -> Imag
 					cfg |= 1 << b
 				elif k == FLOOR:
 					dug = true
-			var px := (tx - tx0) * T
-			var py := (ty - ty0) * T
+			var px := (tx - tx0) * t
+			var py := (ty - ty0) * t
 			if cfg == 255:
-				out.fill_rect(Rect2i(px, py, T, T), Color(0, 0, 0, 1))
+				out.fill_rect(Rect2i(px, py, t, t), Color(0, 0, 0, 1))
 				continue
 			var n := (hsh(tx, ty, 2) % variants) * 256 + cfg
-			out.blend_rect(sheets["rock_dug_part" if dug else "rock_nat_part"], Rect2i((n % COLS) * RW, (n / COLS) * RH, RW, RH), Vector2i(px - RM_L, py - RM_T))
+			out.blend_rect(sheets[("rock_dug_part" if dug else "rock_nat_part") + tag], Rect2i((n % COLS) * rw, (n / COLS) * rh, rw, rh), Vector2i(px - ml, py - mt))
 	return out
 
 
@@ -798,7 +995,7 @@ static func _tuft_fits(K: PackedByteArray, R: PackedByteArray, px: int, py: int,
 		var i := (floori(float(c.y) / T) + PAD) * KW + floori(float(c.x) / T) + PAD
 		if not _grassy(K[i]):
 			return false
-	for c in [Vector2i(px - 4, py - 4), Vector2i(px + size.x + 3, py - 4), Vector2i(px - 4, py + size.y + 3), Vector2i(px + size.x + 3, py + size.y + 3)]:
+	for c in [Vector2i(px - 10, py - 10), Vector2i(px + size.x + 8, py - 10), Vector2i(px - 10, py + size.y + 8), Vector2i(px + size.x + 8, py + size.y + 8)]:
 		var i := (floori(float(c.y) / T) + PAD) * KW + floori(float(c.x) / T) + PAD
 		if not _grassy(K[i]) and R[i] == 0:
 			return false
@@ -812,9 +1009,9 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 	var smooth := LandLight.smooth()
 	var rim := LandLight.RIM if smooth else 1.05
 	for l in lamps:
-		var lx := int(l["x"]) - ox
-		var ly := int(l["y"]) - oy
-		var r := float(l["r"])
+		var lx := int(float(l["x"]) * UP) - ox            # (a lamp is on the map: its place and reach in the map's pixels)
+		var ly := int(float(l["y"]) * UP) - oy
+		var r := float(l["r"]) * UP
 		var rx := int(r * rim) + 1
 		var ry := int(r * rim / 1.3) + 1
 		for y in range(maxi(ly - ry, 0), mini(ly + ry + 1, PX)):
@@ -845,7 +1042,7 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 			var soft := false
 			if K[i] != FLOOR:
 				# The cut face of the rock north of a floor takes a softer light; its dark top takes none.
-				if not (LandMap.rocky(K[i]) and K[i + KW] == FLOOR and y % T >= 6):
+				if not (LandMap.rocky(K[i]) and K[i + KW] == FLOOR and y % T >= FLOOR_RIM):
 					continue
 				soft = true
 			elif floored.get_pixel(x, y).a < 0.5:

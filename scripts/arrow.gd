@@ -179,8 +179,9 @@ func _draw() -> void:
 			draw_line(Vector2(-26, 0), Vector2.ZERO, Color("#dca25c"), 2.0)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
-		var tip: Array = BowArt.data().get("arrows", {}).get(kind, {}).get("fly", {}).get("tip", [tex.get_width() - 1, tex.get_height() / 2])
-		draw_set_transform(HEIGHT, dir.angle(), Vector2(Art.PIXEL, Art.PIXEL))
+		var tip: Array = BowArt._part("arrows", kind, "fly").get("tip", [tex.get_width() - 1, tex.get_height() / 2])
+		var apx := BowArt.arrow_px(kind)   # the new art's arrows at Art.NEW_PX (version 115)
+		draw_set_transform(HEIGHT, dir.angle(), Vector2(apx, apx))
 		draw_texture(tex, -Vector2(float(tip[0]) + 1.0, float(tip[1]) + 0.5))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
@@ -189,12 +190,13 @@ func _draw() -> void:
 	var stuck := BowArt.arrow_texture(kind, "stuck")
 	if stuck == null:
 		return
-	var frames := maxi(int(BowArt.data().get("arrows", {}).get(kind, {}).get("stuck", {}).get("frames", 2)), 1)
+	var frames := maxi(int(BowArt._part("arrows", kind, "stuck").get("frames", 2)), 1)
+	var spx := BowArt.arrow_px(kind)
 	var fw := float(stuck.get_width()) / frames
 	var f := 0 if rest < 0.07 else frames - 1
 	# In a wall it stays at the height it flew; on the floor it has dropped to it.
 	var at := HEIGHT if in_wall else HEIGHT * clampf(1.0 - rest / 0.05, 0.0, 1.0) * 0.5
-	draw_set_transform(at, dir.angle() + (0.0 if in_wall else 0.35 * signf(dir.x if absf(dir.x) > 0.01 else 1.0)), Vector2(Art.PIXEL, Art.PIXEL))
+	draw_set_transform(at, dir.angle() + (0.0 if in_wall else 0.35 * signf(dir.x if absf(dir.x) > 0.01 else 1.0)), Vector2(spx, spx))
 	draw_texture_rect_region(stuck, Rect2(-fw, -stuck.get_height() * 0.5, fw, stuck.get_height()), Rect2(f * fw, 0, fw, stuck.get_height()), Color(1, 1, 1, fade))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

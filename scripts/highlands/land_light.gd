@@ -22,9 +22,13 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 
-const T := 16                       # a tile, in art pixels
+const T := 16                       # a tile, in the map's own pixels (the light works in those)
 const CH := LandMap.CHUNK
 const PX := CH * T
+## Version 115: the land is painted at 40 art pixels a tile (land_painter.gd); what glows is found in its pixels, so the
+## glow's picture is at that size (ART_PX a side), UP of them to one of the map's.
+const UP := 2.5
+const ART_PX := 640
 const PADT := 8                     # tiles looked at round a chunk (a fire's pool reaches about seven)
 const W := CH + PADT * 2            # the light's own picture of a chunk: W x W tiles
 const SEE := 6                      # how far (tiles) the way out to open ground is looked for
@@ -243,35 +247,37 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array) -> Dictionary:
 	var glow: Image = null
 	if not ore.is_empty() or not plants.is_empty():
 		var lv := PackedByteArray()
-		lv.resize(PX * PX * 2)
+		lv.resize(ART_PX * ART_PX * 2)
+		var g_out := roundi(GLOW_OUT * UP)
+		var g_in := roundi(GLOW_IN * UP)
 		for o: Vector3i in ore:
 			var hue := 0 if o.z == 1 else 128
-			if (o.x + o.y) % 2 == 0:
-				_halo(lv, o.x, o.y, GLOW_OUT, 85, hue)
-				_halo(lv, o.x, o.y, GLOW_IN, 170, hue)
+			if (o.x + o.y) % 5 == 0:        # (fewer halos than pixels: there are K x K as many of those)
+				_halo(lv, o.x, o.y, g_out, 85, hue)
+				_halo(lv, o.x, o.y, g_in, 170, hue)
 		for o: Vector3i in ore:
-			if o.x >= 0 and o.y >= 0 and o.x < PX and o.y < PX:
-				lv[(o.y * PX + o.x) * 2] = 255
-				lv[(o.y * PX + o.x) * 2 + 1] = 0 if o.z == 1 else 128
+			if o.x >= 0 and o.y >= 0 and o.x < ART_PX and o.y < ART_PX:
+				lv[(o.y * ART_PX + o.x) * 2] = 255
+				lv[(o.y * ART_PX + o.x) * 2 + 1] = 0 if o.z == 1 else 128
 		for p: Vector2 in plants:
-			var px := int(p.x) - cx * PX
-			var py := int(p.y) - cy * PX
-			_halo(lv, px, py, PLANT_OUT, 85, 255)
-			_halo(lv, px, py, PLANT_IN, 170, 255)
-		glow = Image.create_from_data(PX, PX, false, Image.FORMAT_RG8, lv)
+			var px := int(p.x * UP) - cx * ART_PX
+			var py := int(p.y * UP) - cy * ART_PX
+			_halo(lv, px, py, roundi(PLANT_OUT * UP), 85, 255)
+			_halo(lv, px, py, roundi(PLANT_IN * UP), 170, 255)
+		glow = Image.create_from_data(ART_PX, ART_PX, false, Image.FORMAT_RG8, lv)
 	return {"at": Vector2i(cx, cy), "origin": Vector2(cx * PX, cy * PX), "tiles": img, "dark": dark, "snow": snow,
 			"rock": rock, "lamps": lamps, "glow": glow}
 
 
 ## One step of a halo: every pixel within `r` of (x, y) (the chunk's own pixels) glows at least `level`.
 static func _halo(lv: PackedByteArray, x: int, y: int, r: int, level: int, hue: int) -> void:
-	for j in range(maxi(y - r, 0), mini(y + r + 1, PX)):
+	for j in range(maxi(y - r, 0), mini(y + r + 1, ART_PX)):
 		var dy := j - y
-		for i in range(maxi(x - r, 0), mini(x + r + 1, PX)):
+		for i in range(maxi(x - r, 0), mini(x + r + 1, ART_PX)):
 			var dx := i - x
 			if dx * dx + dy * dy > r * r:
 				continue
-			var o := (j * PX + i) * 2
+			var o := (j * ART_PX + i) * 2
 			if lv[o] < level:
 				lv[o] = level
 				lv[o + 1] = hue

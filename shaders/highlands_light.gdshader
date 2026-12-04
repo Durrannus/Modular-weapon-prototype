@@ -94,9 +94,12 @@ float pool(float dd, float full, vec2 w) {
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
 	vec3 B = base.rgb;
-	vec2 pix = floor(UV * 256.0);
-	vec2 p = pix + 0.5;                 // this pixel's middle, from the chunk's top left
-	vec2 w = origin + pix;              // this pixel on the map
+	// Version 115: the chunk's picture is 640 art pixels (40 a tile); the light's numbers are in the map's own pixels
+	// (16 a tile), 2.5 of ours to one of them. The dither and the checkers are on our pixels.
+	vec2 hi = floor(UV * 640.0);
+	vec2 p = (hi + 0.5) / 2.5;          // this pixel's middle, from the chunk's top left (the map's pixels)
+	vec2 w = origin * 2.5 + hi;         // this pixel, counted on the whole land (for the dither)
+	vec2 wm = origin + p;               // and on the map
 	bool top = top_at(p);
 	// How dark it is here, and how deep in the snow (both smooth between tiles, then the dark in steps).
 	vec2 q = p / 16.0 - 0.5 + PADT;
@@ -152,7 +155,7 @@ void fragment() {
 			}
 		}
 		for (int i = 0; i < player_n; i++) {
-			vec2 d = w - players[i].xy;
+			vec2 d = wm - players[i].xy;
 			d.y *= 1.3;
 			float dd = length(d) / player_reach;
 			if (dd >= 1.05) {
@@ -176,7 +179,7 @@ void fragment() {
 	}
 	vec3 col = mix(cool, min(B * warm, vec3(1.0)), L);
 	if (has_glow) {
-		vec4 g = texelFetch(glow, ivec2(pix), 0);
+		vec4 g = texelFetch(glow, ivec2(hi), 0);
 		if (g.r > 0.9) {
 			col = B;                    // ore on a lit face shines in its own colour
 		} else if (g.r > 0.1) {

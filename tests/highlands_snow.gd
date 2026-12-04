@@ -211,7 +211,8 @@ func _paint(m: LandMap) -> void:
 	_check(s_full[0] > 0.4 and s_full[1] < 0.12, "a chunk under snow is painted snowy (%.0f%% snow, %.0f%% grass: dry heads and trodden paths)" % [s_full[0] * 100.0, s_full[1] * 100.0])
 	_check(s_plain[0] < 0.02 and s_plain[1] > 0.2, "a chunk clear of it is painted as before (%.0f%% snow)" % [s_plain[0] * 100.0])
 	_check(s_edge[0] > 0.02 and s_edge[1] > 0.02, "a chunk at its edge has both (%.0f%% snow, %.0f%% grass)" % [s_edge[0] * 100.0, s_edge[1] * 100.0])
-	_check(ms_edge < 400.0, "a chunk at the edge, painted twice, is still quick (at most %.0f ms, on another thread)" % ms_edge)
+	# (Since version 115 a chunk's picture is 40 px a tile: 6.25 times the pixels of the 16 px land, so 400 ms became 2000.)
+	_check(ms_edge < 2000.0, "a chunk at the edge, painted twice, is still quick (at most %.0f ms, on another thread)" % ms_edge)
 	# The same chunk always paints the same (two chunks meet without a seam).
 	_check(Painter.paint(m, edge.x, edge.y).get_data() == Painter.paint(m, edge.x, edge.y).get_data(), "the edge paints the same every time")
 

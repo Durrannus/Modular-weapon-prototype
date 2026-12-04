@@ -200,6 +200,8 @@ var clock := 0.0
 var dice := RandomNumberGenerator.new()    # looks only
 var sheet: Texture2D
 var book := {}
+var new_chest := {}                # the PixelLab chest (version 115: art/loot/chest_new.json, tools/new_art/cut_objects.py), at 40 px
+var new_sheet: Texture2D
 var body: StaticBody2D
 var under: Layer
 var over: Layer
@@ -212,6 +214,9 @@ func _ready() -> void:
 	dice.seed = 20261123
 	sheet = Art.texture("loot/loot.png")
 	book = Art.json("loot/loot.json").get("sprites", {})
+	new_chest = Art.json("loot/chest_new.json").get("chest", {})
+	if not new_chest.is_empty():
+		new_sheet = Art.texture("loot/chest_new.png")
 	body = StaticBody2D.new()
 	body.collision_layer = 4       # as the land's rock (land_view.gd)
 	body.collision_mask = 0
@@ -245,6 +250,12 @@ func setup(plan_: Array) -> void:
 
 func _frame(name: String, frame := 0) -> AtlasTexture:
 	var key := "%s#%d" % [name, frame]
+	if not _tex.has(key) and new_sheet != null and (name == "chest" or name == "chest_empty"):
+		var nw := int(new_chest["frame"][0])
+		var t2 := AtlasTexture.new()
+		t2.atlas = new_sheet
+		t2.region = Rect2((int(new_chest.get("empty", 5)) if name == "chest_empty" else frame) * nw, 0, nw, int(new_chest["frame"][1]))
+		_tex[key] = t2
 	if not _tex.has(key):
 		var info: Dictionary = book.get(name, {})
 		var box: Array = info.get("box", [0, 0, 1, 1])
@@ -258,19 +269,20 @@ func _frame(name: String, frame := 0) -> AtlasTexture:
 
 func _stand(c: Dictionary) -> void:
 	var foot: Vector2 = c["foot"]
-	var f: Array = book.get("chest", {}).get("foot", [9, 20])
+	var f: Array = _chest_book().get("foot", [9, 20])
+	var px := _chest_px()
 	var s := Sprite2D.new()
 	s.texture = _frame("chest", 0)
 	s.centered = false
-	s.offset = Vector2(-float(f[0]), -float(f[1]) + SORT_BIAS / UNIT)
-	s.scale = Vector2(UNIT, UNIT)
+	s.offset = Vector2(-float(f[0]), -float(f[1]) + SORT_BIAS / px)
+	s.scale = Vector2(px, px)
 	s.position = foot * UNIT - Vector2(0, SORT_BIAS)
 	world.add_child(s)
 	# A hidden room's chest (version 72) is under the room's veil until somebody digs into it: not there to see or use.
 	var tile: Vector2i = c.get("tile", Vector2i(-1, -1))
 	var veiled := map != null and map.veil_at(tile.x, tile.y) >= 0
 	s.visible = not veiled
-	var solid: Array = book.get("chest", {}).get("solid", [16, 5])
+	var solid: Array = _chest_book().get("solid", [16, 5])
 	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
@@ -1205,7 +1217,7 @@ func _process(delta: float) -> void:
 		var s: Sprite2D = ch["sprite"]
 		# Struck by a pickaxe: it jolts for a moment (version 97).
 		var jolt := clock - float(ch["shook"])
-		s.offset.x = -float(book.get("chest", {}).get("foot", [9, 20])[0]) + (roundf(sin(jolt * 60.0)) if jolt < 0.18 else 0.0)
+		s.offset.x = -float(_chest_book().get("foot", [9, 20])[0]) + (roundf(sin(jolt * 60.0)) * UNIT / _chest_px() if jolt < 0.18 else 0.0)
 		if bool(ch["store"]):
 			s.texture = _frame("chest", 0)      # (a chest put down: shut, whatever is in it)
 			continue
@@ -1230,12 +1242,29 @@ func _process(delta: float) -> void:
 	panel.queue_redraw()
 
 
-## A soft shadow on the ground under every chest.
+## A soft shadow on the ground under every chest (the PixelLab chest's own, cast down and to the right: version 115).
 func _draw_under(ci: Node2D) -> void:
 	for ch in chests:
 		if bool(ch["veiled"]) or bool(ch["gone"]):
 			continue
+		if new_sheet != null and new_chest.has("shadow"):
+			var r: Array = new_chest["shadow"]
+			var at: Array = new_chest["shadow_at"]
+			var px := _chest_px()
+			ci.draw_texture_rect_region(new_sheet, Rect2((ch["plan"]["foot"] as Vector2) * UNIT + Vector2(float(at[0]), float(at[1])) * px,
+				Vector2(float(r[2]), float(r[3])) * px), Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+			continue
 		Art.draw_piece(ci, "shadow_m", 0, (ch["plan"]["foot"] as Vector2) * UNIT + Vector2(0, -3))
+
+
+## The chest's numbers (foot, solid): the PixelLab chest's when it is there.
+func _chest_book() -> Dictionary:
+	return new_chest if new_sheet != null else book.get("chest", {})
+
+
+## World units per pixel of the chest's picture.
+func _chest_px() -> float:
+	return Art.NEW_PX if new_sheet != null else UNIT
 
 
 func _draw_over(ci: Node2D) -> void:

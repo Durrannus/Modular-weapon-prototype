@@ -23,11 +23,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import look                 # the look of version 65 (the Art builder's concept v4): look.py
 
 ART_CODE = "/mnt/project-files/art/highlands-concept/v3/code"
-T = 16                      # one tile, in art pixels
+# Version 115 (Darren 4 Dec: "Add these into game"; the 40 px world approved 3 Dec 23:09Z): --tile 40 bakes from the Art
+# builder's scaled copy of the same code (patch32.py: every blur, grow, jog, face height and shadow times K = T / 16, the
+# 1 px marks kept 1 px and K x K as many), the look Darren approved in art/highlands-ground-32/40px/.
+ART_40 = "/mnt/project-files/art/highlands-ground-32/code"
+T = 16                      # one tile, in art pixels (40 with --tile 40)
+KS = 1.0                    # T / 16: how much bigger than the look was drawn
 N, C = 7, 3                 # a patch is 7x7 tiles; the tile being cut is the middle one
 ORDER = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]   # bit 0..7: N NE E SE S SW W NW (1 = same kind)
 ROCK_M = (4, 6, 12, 12)     # how far a rock piece reaches past its tile: left, top, right, bottom (the far sides hold its shadow)
 GROUND_M = (4, 4, 4, 4)
+
+
+def kp(v):
+    """A length in the look's 16 px pixels, at this tile size (whole pixels)."""
+    return int(round(v * KS))
 COLS = 32                   # pieces per atlas row; piece number = variant * 256 + neighbour bits
 
 
@@ -113,22 +123,22 @@ class Kit:
         # the top of this tile's own face, and the dark line above it, where they reach into the rock tile above
         if not (cfg >> 4) & 1:
             face_top = np.where(W.face, W.hgt, -1).max(0)                      # per column: how tall the face is
-            lip = W.capm & (W.hgt <= face_top[None, :] + 3) & (face_top[None, :] >= 0)
+            lip = W.capm & (W.hgt <= face_top[None, :] + kp(3)) & (face_top[None, :] >= 0)
             over = (W.face | lip) & (s.xx >= s.x0) & (s.xx < s.x0 + T) & (s.yy < s.y0) & (s.yy >= s.y0 - ROCK_M[1])
             keep |= over & W.rock
         rgb = s.rgb(W)
         piece = s.cut(rgb, keep, ROCK_M)
         # the shadow this tile's rock throws (down and to the right), and the dark at its foot
         cast = np.zeros_like(keep)
-        for d in range(1, 8): cast |= hl3.shiftm(keep, d, d)
+        for d in range(1, kp(8)): cast |= hl3.shiftm(keep, d, d)
         foot = keep & W.face & (W.hgt == 0)
-        cast |= hl3.shiftm(foot, 1, 0) | hl3.shiftm(foot, 2, 0)
+        for d in range(1, kp(2) + 1): cast |= hl3.shiftm(foot, d, 0)
         # rubble at the foot of the face: small stones lying on the ground, already in their shadow
         rub = (~W.rock) & (W.mat == hl3.MID["face"]) & s.nearest_own(cells, ROCK_M[3] - 1) & ~s.own
         rub_sh = W.shadow | cast
         st = np.clip(W.step.astype(int) - np.where(rub_sh, 2, 0), 0, hl3.TOPS[W.mat])
         under = s.cut(hl3.LUT[W.mat, st], rub, ROCK_M)
-        near = hl3.dil(rub, 2) & W.shadow & ~W.rock                              # the stones' own little shadows
+        near = hl3.dil(rub, kp(2)) & W.shadow & ~W.rock                              # the stones' own little shadows
         shadow = s.cut(np.full(rgb.shape, 255, np.uint8), (cast | near) & ~keep, ROCK_M)
         # which of this piece's pixels are the lit face (red) and which the dark top (black): the game's ore veins
         # are bright on a face and fade out into the top, so it needs to know one from the other
@@ -187,7 +197,7 @@ class Kit:
         hl3 = s.hl3
         W = hl3.World(["." * N] * N, seed=v + 1, tone=False)
         cells = np.array([[c == "x" for c in r] for r in rows_for(cfg, "x", ".")])
-        m = W.mask(cells, 7, 1, 0.03)
+        m = W.mask(cells, 7, 1, 0.03)          # (the scaled code scales the blur and the jog itself)
         mine = s.own | (~cell_px(cells) & s.nearest_own(cells.tolist(), GROUND_M[0]))
         keep = m & mine
         g = hl3.PAL["grass"]
@@ -506,9 +516,19 @@ def main():
     ap.add_argument("--snow", action="store_true", help="the snow kit, into art/highlands/snow/ unless --out says")
     ap.add_argument("--snow-art", default="/mnt/project-files/art/highlands-snow-v1")
     ap.add_argument("--look", default=look.LOOK_CODE, help="the Art builder's concept v4 code (version 65's look)")
+    ap.add_argument("--tile", type=int, default=16, help="the tile's size in pixels: 40 is the new art's (version 115)")
     a = ap.parse_args()
+    global T, KS, ROCK_M, GROUND_M
     sys.dont_write_bytecode = True
+    if a.tile != 16:
+        T = a.tile; KS = T / 16.0
+        ROCK_M = tuple(kp(v) for v in (4, 6, 12, 12)); GROUND_M = tuple(kp(v) for v in (4, 4, 4, 4))
+        if a.art == ART_CODE: a.art = ART_40
+        if a.look == look.LOOK_CODE: a.look = ART_40
     sys.path.insert(0, a.art)
+    if a.tile != 16:
+        import hl3 as _hl3
+        _hl3.T = T                                   # (the scaled code reads its tile size when it draws)
     LOOK = look.load(a.art, a.look)
     hl3, PR = LOOK.hl3, LOOK.PR
     SN = None

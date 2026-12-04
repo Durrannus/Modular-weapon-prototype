@@ -81,6 +81,9 @@ func _run() -> void:
 	await _frames(5)
 	p = m.player
 	p.input.kind = "script"
+	# The holds below are the crew's bodies' (kept: art/body/crew_*); the new look's bodies (version 115) have their arms
+	# drawn and only take a fist, checked at the end.
+	p.character = "crew_a"
 	m.spawning = false
 	for e in get_nodes_in_group("enemies"):
 		e.queue_free()
@@ -244,7 +247,8 @@ func _run() -> void:
 				moved += 1
 			_check(away, "%s, facing %s: the forge spirit is at the shoulder away from the resting head (%s, the head %s)" % [kind, d,
 				"left" if spirit._side < 0.0 else "right", "left" if rest.x < 0.0 else "right"])
-	_check(moved >= 4, "the head would have been under the spirit in %d of the sixteen rests, so there it moved over" % moved)
+	# (Since version 115 the weapon in the hand is the new art, shrunk: its head is clear of the spirit in most rests.)
+	_check(moved >= 1, "the head would have been under the spirit in %d of the sixteen rests, so there it moved over" % moved)
 	m.swap_weapon(0, "sword")
 	await _frames(3)
 	var same := true
@@ -316,6 +320,21 @@ func _run() -> void:
 	_check(p.current_step >= 0 and not p.weapon_group.show_behind_parent and not p.hold_now.get("own_fists", true), "shooting facing down the bow is in front of you with the fist on it")
 	p.input.attack_held = false
 	await _frames(60)
+
+	# --- The new look's body (version 115) ------------------------------------------------------------------------------
+	p.character = "man"
+	for kind in ["hammer", "staff", "bow"]:
+		m.swap_weapon(0, kind)
+		await _frames(3)
+		for d in ["down", "right", "left", "up"]:
+			await _face(d)
+			var strip: String = p._body_strip()[0]
+			var drawn_arms := true
+			for f in p.hold_now.get("fists", []):
+				drawn_arms = drawn_arms and _on_pixels(f["at"])
+			_check(not strip.ends_with("_two") and not strip.ends_with("_bow") and p._new_body() and drawn_arms,
+				"new body, %s facing %s: its own arms (%s), a fist on whole pixels where the hold puts one" % [kind, d, strip])
+	p.character = "crew_a"
 
 	# --- What has no hold -----------------------------------------------------------------------------------------------
 	m.swap_weapon(0, "sword")

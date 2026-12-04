@@ -3,7 +3,8 @@ extends Node2D
 ## standing, so two players share the screen. It moves on the physics tick, the
 ## same as the players, so the two never judder against each other.
 
-const VIEW := Vector2(1280, 720)   # world units on screen (640x360 at zoom 0.5)
+const Art := preload("res://scripts/art.gd")
+const VIEW := Vector2(1024, 576)   # world units on screen (640x360 at Art.ZOOM 0.625: 32 by 18 tiles; version 115)
 const FOLLOW := 10.0               # how fast it catches up
 const EDGE := 26.0                 # players are kept this far inside the screen
 
@@ -19,7 +20,7 @@ var bias := Vector2.ZERO           # look this far off the players (to show some
 
 func _ready() -> void:
 	camera = Camera2D.new()
-	camera.zoom = Vector2(0.5, 0.5)  # 640x360 screen, world keeps its old units
+	camera.zoom = Vector2(Art.ZOOM, Art.ZOOM)  # 640x360 screen, world keeps its old units (the new look, version 115)
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	add_child(camera)
 	camera.make_current()

@@ -525,7 +525,9 @@ func _ready() -> void:
 func _size_look() -> void:
 	if body_circle != null:
 		body_circle.radius = RADIUS * SIZE
-	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE if is_equal_approx(SIZE, 1.0) else CanvasItem.TEXTURE_FILTER_LINEAR
+	# (The new look's body and weapon are drawn one picture pixel to a window pixel whatever SIZE is, so they stay
+	# stepped: version 115.)
+	texture_filter = CanvasItem.TEXTURE_FILTER_PARENT_NODE if is_equal_approx(SIZE, 1.0) or _new_body() else CanvasItem.TEXTURE_FILTER_LINEAR
 	for n in [under_lit, under_bright, staff_back, spectre_group, rim, trail_layer, ghost_trail, ghost_group, arms_mid, weapon_group, arms_back, arms_front, staff_front, spirit]:
 		if n != null:
 			n.scale = Vector2(SIZE, SIZE)
@@ -919,7 +921,7 @@ func _hold(delta: float) -> void:
 			if not _is_bow() and weapon.has("blade"):
 				# (On the sledge's head, up over you: version 102.)
 				var hs: String = _head_look()[0]
-				at = pose_hand + Vector2.RIGHT.rotated(pose_angle) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * Art.PIXEL * 0.8
+				at = pose_hand + Vector2.RIGHT.rotated(pose_angle) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * SwordArt.hand_px(SIZE) * 0.8
 			var glint := _strip("snipe_sweet", global_position + at)
 			if glint != null:
 				glint.scale = Vector2(0.5, 0.5)
@@ -1519,7 +1521,7 @@ func _crystal_world() -> Vector2:
 	if look[1]:
 		c.x = SwordArt.blade_size(blade, hs).x - c.x   # (a three-quarter view mirrored for the left)
 	var seat := Vector2(SwordArt.blade_x(blade, hs), 0) + c - SwordArt.pivot(blade, grip, hs)
-	return global_position + (pose[1] as Vector2) + (seat * Art.PIXEL).rotated(float(pose[0]) + PI * 0.5)
+	return global_position + (pose[1] as Vector2) + (seat * SwordArt.hand_px(SIZE)).rotated(float(pose[0]) + PI * 0.5)
 
 
 # --- The bow's runes ----------------------------------------------------------------
@@ -5219,7 +5221,7 @@ func _process(delta: float) -> void:
 	facing = _facing_of(face_dir)
 	facing8 = _facing8_of(face_dir)
 	# Behind the body when facing away, or when the hand is above the body's centre.
-	weapon_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "left"]
+	weapon_group.show_behind_parent = facing8 in ["up", "up_left", "up_right"] or (facing8 == "left" and not _new_body())
 	weapon_group.visible = not is_down and rise_timer <= 0.0
 	# The ghost sword is in the other hand: behind the body when that hand is on the far side.
 	ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "right"]
@@ -5541,17 +5543,33 @@ func _body_now() -> Dictionary:
 	var fw := tex.get_width() / maxi(frames, 1)
 	var out := {"tex": tex, "glow": Art.glow_texture(rel), "anim": anim, "frame": posmod(frame, frames),
 		"src": Rect2(float(posmod(frame, frames) * fw), 0.0, float(fw), float(tex.get_height()))}
+	var px := _body_px()
 	if is_down and anim != "down":
 		# No knocked-out strip for this character: lying on their side, greyed.
 		out["at"] = FEET + Vector2(-14, -8)
 		out["angle"] = PI * 0.5
-		out["scale"] = Vector2(Art.PIXEL, Art.PIXEL)
+		out["scale"] = Vector2(px, px)
 		out["grey"] = true
 	else:
 		out["at"] = FEET
 		out["angle"] = lean
-		out["scale"] = Vector2(Art.PIXEL * squash.x * (-1.0 if mirrored else 1.0), Art.PIXEL * squash.y)
+		out["scale"] = Vector2(px * squash.x * (-1.0 if mirrored else 1.0), px * squash.y)
 	return out
+
+
+## Is this character drawn in the new look (version 115)? Its book gives its own size of pixel ("px").
+func _new_body() -> bool:
+	return _body_data().has("px")
+
+
+## World units to one of the body's picture pixels, before SIZE (which _draw and every layer scale by): the old crew
+## Art.PIXEL; the new look's bodies so that one of their pixels is one window pixel whatever SIZE is (version 115:
+## the Highlands' SIZE stays for the reach and the old pictures; the new body is drawn at the size it was drawn).
+func _body_px() -> float:
+	var d := _body_data()
+	if not d.has("px"):
+		return Art.PIXEL
+	return float(d["px"]) / maxf(SIZE, 0.05)
 
 
 ## [animation name, frame count, current frame, mirrored] for the body sprite.
@@ -5561,10 +5579,11 @@ func _body_strip() -> Array:
 	var anim := "idle"
 	var frame := 0
 	var frames := 4
+	var fresh := _new_body()       # the new look (version 115): eight frames to a walk and a stand
 	if dodge_timer > 0.0:
 		anim = "dodge"
-		frames = 3
-		frame = clampi(int((1.0 - dodge_timer / DODGE_TIME) * 3.0), 0, 2)
+		frames = 8 if fresh else 3
+		frame = clampi(int((1.0 - dodge_timer / DODGE_TIME) * float(frames)), 0, frames - 1)
 	elif is_down:
 		frame = 0
 	elif walk_vel.length() > 30.0 and hit_pause <= 0.0:
@@ -5572,14 +5591,21 @@ func _body_strip() -> Array:
 		anim = "walk"
 		frames = 6
 		frame = int(walk_phase) % frames
+		if fresh:
+			frames = 8
+			frame = int(walk_phase * 8.0 / 6.0) % frames
 	else:
 		frame = int(anim_time * 6.0) % frames
+		if fresh:
+			frames = 8
+			frame = int(anim_time * 8.0) % frames
 	# Both hands on a hammer or a staff, or the bow held out side on: the body without those lower arms (version 82).
 	var suffix := _strip_suffix()
 	if "_" in facing8:
 		var base := facing8.replace("left", "right")
 		if Art.texture("body/%s_%s_%s.png" % [character, anim, base]) != null:
-			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], frames, frame, facing8.ends_with("left")]
+			var n := int((_body_data().get("strips", {}) as Dictionary).get("%s_%s" % [anim, base], {}).get("frames", frames)) if fresh else frames
+			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], n, frame % maxi(n, 1), facing8.ends_with("left")]
 	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, false]
 
 
@@ -5620,7 +5646,7 @@ func _hand_point() -> Vector2:
 	var hx: float = float(h[0])
 	if strip[3]:
 		hx = float(_body_data().get("frame", [56, 56])[0]) - 1.0 - hx  # mirrored strip
-	var off := (Vector2(hx, h[1]) - _body_origin()) * Art.PIXEL
+	var off := (Vector2(hx, h[1]) - _body_origin()) * _body_px()
 	return FEET + off
 
 
@@ -5854,6 +5880,8 @@ const READY_ANGLE := {"right": -0.85, "left": -(PI - 0.85), "down": -1.85, "up":
 	"down_right": -1.5, "down_left": -(PI - 1.5), "up_right": -1.1, "up_left": -(PI - 1.1)}
 
 func _rest_pose() -> Array:
+	if _new_body():
+		return _new_rest()
 	var held := _hold_entry(_weapon_kind())
 	if not held.is_empty():
 		# The Art builder's rest pose (version 82): the weapon's pivot (the bow's grip) from the hand point.
@@ -5866,6 +5894,27 @@ func _rest_pose() -> Array:
 	if _is_hammer():
 		return _hammer_rest()
 	return [READY_ANGLE.get(facing8, READY_ANGLE.get(facing, -1.85)), _hand_point()]
+
+
+## The new look's bodies at rest (version 115). Darren, 4 December: "the weapons are not being held correctly", then
+## on the card "In the body's own hand tonight". The PixelLab bodies stand with their hands on their hips, so until
+## holding poses are drawn the weapon is in the hand where the picture draws it (each frame's own hand point, found in
+## the picture by tools/new_art/cut_cast.py): a sword or a hammer hangs from it, its tip a little out from the body;
+## a staff stands upright in it; a bow hangs upright at the side. No fist is drawn at rest (the body's own hand holds
+## it). Claude's: the angles.
+const NEW_HANG := 0.35       # a sword or hammer hanging: how far out from straight down
+const NEW_STAFF_LEAN := 0.45
+
+func _new_rest() -> Array:
+	var hand := _hand_point()
+	var out := signf(hand.x - FEET.x)
+	if out == 0.0:
+		out = -1.0 if facing8.ends_with("left") or facing8 == "down" else 1.0
+	if _is_bow():
+		return [0.0 if out > 0.0 else PI, hand]
+	if _is_staff():
+		return [-PI * 0.5 + NEW_STAFF_LEAN * out, hand]
+	return [PI * 0.5 - NEW_HANG * out, hand]
 
 
 ## A staff at rest stands upright in the hand, leaning a little the way you face.
@@ -6127,9 +6176,9 @@ func _draw_weapon() -> void:
 func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	if not weapon.has("blade") or stowed:
 		# Empty-handed (or the weapon is on the bar and a tool is picked, not swinging): just the fist at the side.
-		var bare := Art.texture("body/hand.png")
+		var bare := _fist_tex()
 		if bare != null:
-			layer.draw_set_transform(off + _hand_point(), 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+			layer.draw_set_transform(off + _hand_point(), 0.0, Vector2(_fist_px(), _fist_px()))
 			layer.draw_texture(bare, -(bare.get_size() * 0.5).floor())
 			layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
@@ -6149,7 +6198,7 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 			hidden = false
 	if not hidden:
 		# Art space: x right, y down, tip at the top. Rotate so "up" points along d.
-		layer.draw_set_transform(hand, angle + PI * 0.5, Vector2(Art.PIXEL, Art.PIXEL))
+		layer.draw_set_transform(hand, angle + PI * 0.5, Vector2(SwordArt.hand_px(SIZE), SwordArt.hand_px(SIZE)))
 		var blade: String = weapon["blade"]
 		var grip: String = weapon["grip"]
 		# (No runes or threads on it: the spirit holds those. An empty line draws none.)
@@ -6160,15 +6209,25 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 			str(weapon.get("arrows", "")) if _is_staff() else "")
 	# The fist sits on the grip but is drawn upright, never spun with the sword. (Both hands on a hammer or a staff:
 	# the fists go with the forearms, on the hold's layers.)
-	var fist := Art.texture("body/hand.png")
+	var fist := _fist_tex()
 	if fist != null and not hold_now.get("own_fists", false):
-		layer.draw_set_transform(hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+		layer.draw_set_transform(hand, 0.0, Vector2(_fist_px(), _fist_px()))
 		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 		if _is_hammer():
 			# A hammer is held in both hands: the other fist, further up the haft.
-			layer.draw_set_transform(hand + Vector2.RIGHT.rotated(angle) * HAMMER_HANDS * Art.PIXEL, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+			layer.draw_set_transform(hand + Vector2.RIGHT.rotated(angle) * HAMMER_HANDS * Art.PIXEL, 0.0, Vector2(_fist_px(), _fist_px()))
 			layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The fist closed over a weapon's grip, and world units to its pixel (before SIZE): the new look's small one for a
+## new body (version 115), else the crew's.
+func _fist_tex() -> Texture2D:
+	return Art.texture("body/new_fist.png") if _new_body() else Art.texture("body/hand.png")
+
+
+func _fist_px() -> float:
+	return Art.NEW_PX / maxf(SIZE, 0.05) if _new_body() else Art.PIXEL
 
 
 ## The hand that holds the weapon, from the player's centre: where the forge
@@ -6193,7 +6252,7 @@ func resting_head() -> Vector2:
 	var grip: String = weapon["grip"]
 	var r := _rest_pose()
 	var head := Vector2(SwordArt.frame_w("hand") * 0.5, SwordArt.blade_size(blade, "hand").y * 0.5) - SwordArt.pivot(blade, grip, "hand")
-	return (r[1] as Vector2) + (head * Art.PIXEL).rotated(float(r[0]) + PI * 0.5)
+	return (r[1] as Vector2) + (head * SwordArt.hand_px(SIZE)).rotated(float(r[0]) + PI * 0.5)
 
 
 ## The weapon lit by the spirit: ember when a sign has just landed in it, fading
@@ -6216,7 +6275,7 @@ func _bow_flipped() -> bool:
 func _bow_point(local: Vector2) -> Vector2:
 	if _bow_flipped():
 		local.y = -local.y
-	return pose_hand + (local * Art.PIXEL).rotated(pose_angle)
+	return pose_hand + (local * BowArt.hand_px(str(weapon.get("blade", "")), SIZE)).rotated(pose_angle)
 
 
 ## The bow in the hand: stave, string and arrow turned to the aim, then the fist
@@ -6224,12 +6283,13 @@ func _bow_point(local: Vector2) -> Vector2:
 ## whenever you aimed down, so the string is drawn back without one.)
 func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 	var limbs: String = weapon["blade"]
-	layer.draw_set_transform(off + pose_hand, pose_angle, Vector2(Art.PIXEL, -Art.PIXEL if _bow_flipped() else Art.PIXEL))
+	var bp := BowArt.hand_px(limbs, SIZE)
+	layer.draw_set_transform(off + pose_hand, pose_angle, Vector2(bp, -bp if _bow_flipped() else bp))
 	BowArt.draw_hand(layer, limbs, str(weapon["grip"]), str(weapon.get("pommel", "plain_string")), str(weapon.get("arrows", "")),
 		[], glow, bow_draw, bow_nocked, _spirit_tint(layer))
-	var fist := Art.texture("body/hand.png")
+	var fist := _fist_tex()
 	if fist != null and not hold_now.get("own_fists", false):
-		layer.draw_set_transform(off + pose_hand, 0.0, Vector2(Art.PIXEL, Art.PIXEL))
+		layer.draw_set_transform(off + pose_hand, 0.0, Vector2(_fist_px(), _fist_px()))
 		layer.draw_texture(fist, -(fist.get_size() * 0.5).floor())
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -6355,7 +6415,7 @@ func _hides_face() -> bool:
 	var hs: String = _head_look()[0]
 	var piv := SwordArt.pivot(blade, grip, hs)
 	var size := SwordArt.frame_size(blade, grip, hs)
-	var d := Vector2.RIGHT.rotated(pose_angle) * Art.PIXEL
+	var d := Vector2.RIGHT.rotated(pose_angle) * SwordArt.hand_px(SIZE)
 	var head := pose_hand + d * piv.y
 	var butt := pose_hand - d * (size.y - piv.y)
 	for k in 17:
@@ -6383,6 +6443,8 @@ func _update_hold() -> void:
 	hold_now = {}
 	var kind := _hold_kind()
 	var e := _hold_entry(kind)
+	if _new_body() and _held_still():
+		e = {}      # (at rest the new look's body holds the weapon in its own hand: version 115)
 	if not e.is_empty() and weapon_group.visible:
 		hold_now = _work_out_hold(kind, e)
 		weapon_group.show_behind_parent = hold_now["behind"]
@@ -6455,6 +6517,18 @@ func _arms_layer(name_: String, on: String) -> Node2D:
 ## The forearms and fists of the hold that are on layer `on`, moved by `off` (a Spectre's are yours again).
 func _draw_arms_on(layer: CanvasItem, off: Vector2, on: String, tint: Color) -> void:
 	if hold_now.is_empty():
+		return
+	if _new_body():
+		# The new look's body has its arms drawn already (version 115): only a fist, at the new size, closed over the
+		# weapon where the hold puts one (a stand-in until the new body's holds are drawn).
+		var nf := Art.texture("body/new_fist.png")
+		if nf != null:
+			var s := Art.NEW_PX / maxf(SIZE, 0.05)
+			for f in hold_now["fists"]:
+				if f["on"] == on:
+					layer.draw_set_transform(off + (f["at"] as Vector2), 0.0, Vector2(s, s))
+					layer.draw_texture(nf, -(nf.get_size() * 0.5).floor(), tint)
+			layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	for a in hold_now["arms"]:
 		if a["on"] != on:
@@ -6597,7 +6671,7 @@ func _draw_ghost() -> void:
 	var angle: float = pose[0]
 	var blade: String = weapon["blade"]
 	var grip: String = weapon["grip"]
-	ghost_layer.draw_set_transform(pose[1], angle + PI * 0.5, Vector2(Art.PIXEL, Art.PIXEL))
+	ghost_layer.draw_set_transform(pose[1], angle + PI * 0.5, Vector2(SwordArt.hand_px(SIZE), SwordArt.hand_px(SIZE)))
 	SwordArt.draw(ghost_layer, blade, grip, [], "hand", {}, -SwordArt.pivot(blade, grip, "hand"), Color.WHITE,
 		str(weapon.get("pommel", "plain_pommel")), SwordArt.one_edged(blade) and cos(angle) <= 0.0)
 	ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -6636,7 +6710,7 @@ func _slot_world(i: int) -> Vector2:
 	var blade: String = weapon["blade"]
 	var grip: String = weapon["grip"]
 	var hs: String = _head_look()[0]
-	var local := (SwordArt.slot_center(blade, grip, hs, i) - SwordArt.pivot(blade, grip, hs)) * Art.PIXEL
+	var local := (SwordArt.slot_center(blade, grip, hs, i) - SwordArt.pivot(blade, grip, hs)) * SwordArt.hand_px(SIZE)
 	return global_position + hand + local.rotated(angle + PI * 0.5)
 
 
@@ -6648,5 +6722,5 @@ func _tip_world() -> Vector2:
 	var d := Vector2.RIGHT.rotated(float(pose[0]))
 	var blade: String = weapon.get("blade", "iron_broadsword")
 	var grip: String = weapon.get("grip", "wooden_grip")
-	var length_px := SwordArt.pivot(blade, grip, _head_look()[0]).y * Art.PIXEL
+	var length_px := SwordArt.pivot(blade, grip, _head_look()[0]).y * SwordArt.hand_px(SIZE)
 	return global_position + pose[1] + d * length_px

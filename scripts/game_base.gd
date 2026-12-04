@@ -23,7 +23,7 @@ const Sim := preload("res://scripts/sim.gd")
 const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0  # world units per 16 px tile
-const CHARACTERS := ["crew_a", "crew_b"]
+const CHARACTERS := ["man", "woman"]   # the new look's two base bodies (version 115; the crew's are kept: art/body/crew_*)
 
 var inputs: Array = []
 var world: Node2D

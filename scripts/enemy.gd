@@ -707,7 +707,7 @@ func _feet() -> Vector2:
 
 ## How big one pixel of its picture is drawn, in world units.
 func art_px() -> float:
-	return Art.PIXEL * art_scale
+	return float(_art_info().get("px", Art.PIXEL)) * art_scale   # (the new look's pictures are 0.8: version 115)
 
 
 ## Sprites are drawn facing right and mirrored to look left. Front views say no.

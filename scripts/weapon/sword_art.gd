@@ -15,6 +15,33 @@ static func data() -> Dictionary:
 	return Art.json("swing/swing_path.json")
 
 
+## The new look's parts (version 115; Darren, 4 December 2026: "Add these into game"): their pictures are in
+## art/swing/new/ and their numbers in its parts.json (tools/new_art/cut_weapons.py), in the same form as the old
+## ones, with these differences: a box's "at" is where its picture's top left is (a guard can rise above a grip's join
+## row), and the frame's width and a pommel's height are the book's own. In the hand they are drawn Art.NEW_PX world
+## units to their pixel (hand_px). A fitting drawn in each metal (a grip, a pommel...) has a picture per metal, and a
+## weapon shows the one of its head's metal.
+const NEW := "swing/new/parts.json"
+const NEW_DIR := "swing/new/"
+
+
+static func new_book() -> Dictionary:
+	return Art.json(NEW)
+
+
+## Is this part drawn in the new look?
+static func is_new(kind: String, id: String) -> bool:
+	return (new_book().get(_weapon(kind, id), {}) as Dictionary).get(kind, {}).has(id)
+
+
+## World units to one of an in-hand picture's pixels, for something drawn at `size` (the player's SIZE): the new
+## look's pictures stay one window pixel to their pixel; the old ones were Art.PIXEL and shrank with the player.
+static func hand_px(size := 1.0) -> float:
+	if new_book().is_empty():
+		return Art.PIXEL
+	return Art.NEW_PX / maxf(size, 0.05)
+
+
 static func _k(scale: String) -> float:
 	return 1.0 if _base(scale) == "hand" else 3.0  # forge art is 3x (fits the long blade + long grip)
 
@@ -43,6 +70,9 @@ static func head_scale(head: String, view: String) -> String:
 ## Frame layout. Hand art has its own smaller layout (swing_path.json "hand_frame"):
 ## 9 px wide, blade at x 2, pommel 2 px tall. Forge art is 15*k wide, blade at x 4k.
 static func frame_w(scale: String) -> float:
+	var nb := new_book()
+	if not nb.is_empty() and _base(scale) in ["hand", "forge"]:
+		return float(nb.get(_base(scale) + "_frame", 13))
 	if _base(scale) == "hand":
 		return float(data().get("hand_frame", {}).get("frame_w", 9))
 	return 15.0 * _k(scale)
@@ -62,6 +92,9 @@ static func one_edged(blade: String) -> bool:
 
 
 static func _pommel_h(scale: String) -> float:
+	var nb := new_book()
+	if not nb.is_empty() and _base(scale) in ["hand", "forge"]:
+		return float(nb.get(_base(scale) + "_pommel_h", 6))
 	return 2.0 if _base(scale) == "hand" else 4.0 * _k(scale)
 
 
@@ -89,11 +122,32 @@ static func _weapon(kind: String, id: String) -> String:
 	return "sword"
 
 
+static var _merged := {}
+
 static func _entry(kind: String, id: String) -> Dictionary:
 	var w := _weapon(kind, id)
+	var old: Dictionary
 	if w == "sword":
-		return data().get(kind, {}).get(id, {})
-	return Art.json(BOOKS[w]["file"]).get(BOOKS[w][kind], {}).get(id, {})
+		old = data().get(kind, {}).get(id, {})
+	else:
+		old = Art.json(BOOKS[w]["file"]).get(BOOKS[w][kind], {}).get(id, {})
+	var fresh: Dictionary = (new_book().get(w, {}) as Dictionary).get(kind, {}).get(id, {})
+	if fresh.is_empty():
+		return old
+	# The new look's numbers over the old entry (its name and the rest kept); a head has no other views yet.
+	var key := "%s/%s/%s" % [w, kind, id]
+	if not _merged.has(key):
+		var e := old.duplicate(true)
+		for v in HEAD_VIEWS:
+			e.erase(v)
+		for s in fresh:
+			e[s] = fresh[s]
+		if kind == "pommels":
+			for s in ["hand", "forge", "icon"]:
+				if fresh.has(s):
+					e[s + "_size"] = fresh[s]["size"]
+		_merged[key] = e
+	return _merged[key]
 
 
 static func _part(kind: String, id: String, scale: String) -> Dictionary:
@@ -103,11 +157,17 @@ static func _part(kind: String, id: String, scale: String) -> Dictionary:
 	return e.get(_base(scale), {})
 
 
-## A part's picture: "hand", "forge" or "icon".
-static func part_texture(kind: String, id: String, what: String) -> Texture2D:
+## A part's picture: "hand", "forge" or "icon". `metal`: the head's metal, for a fitting drawn in each metal (the
+## new look).
+static func part_texture(kind: String, id: String, what: String, metal := "") -> Texture2D:
 	if kind != "blades" or not what in HEAD_VIEWS or not _entry(kind, id).has(what):
 		what = _base(what)
 	var w := _weapon(kind, id)
+	if is_new(kind, id):
+		var sub := "%s/%s/%s" % [w, kind, id]
+		if metal != "" and metal != "tin" and metal in (new_book().get("metal_fittings", {}) as Dictionary).get(sub, []):
+			return Art.texture(NEW_DIR + "%s_%s@%s.png" % [sub, what, metal])
+		return Art.texture(NEW_DIR + "%s_%s.png" % [sub, what])
 	if w == "sword":
 		return Art.texture(DIR + "%s/%s_%s.png" % [kind, id, what])
 	return Art.texture(BOOKS[w]["dir"] + "%s/%s_%s.png" % [BOOKS[w][kind], id, what])
@@ -116,6 +176,8 @@ static func part_texture(kind: String, id: String, what: String) -> Texture2D:
 ## A staff's crystal: its picture, and where it sits on the head (in the head's
 ## own picture). The bolts leave from there.
 static func crystal_texture(crystal: String, scale: String) -> Texture2D:
+	if (new_book().get("crystals", {}) as Dictionary).has(crystal):
+		return Art.texture(NEW_DIR + "staff/crystals/%s_%s.png" % [crystal, _base(scale)])
 	return Art.texture(BOOKS["staff"]["dir"] + "crystals/%s_%s.png" % [crystal, _base(scale)])
 
 
@@ -187,6 +249,19 @@ static func pad(tex: Texture2D, size: Vector2) -> Vector2:
 	return ((tex.get_size() - size) * 0.5).floor().max(Vector2.ZERO)
 
 
+## How far up and left of its box a part's picture is drawn: the new look's own "at" (negative of it), else `pad`.
+static func pic_off(kind: String, id: String, scale: String, tex: Texture2D, size: Vector2) -> Vector2:
+	var at = _part(kind, id, scale).get("at", null) if kind != "pommels" else _entry(kind, id).get(_base(scale), {}).get("at", null)
+	if at is Array and (at as Array).size() >= 2:
+		return -Vector2(float(at[0]), float(at[1]))
+	return pad(tex, size)
+
+
+## The metal a weapon's fittings are drawn in: its head's ("" when the head has none).
+static func metal_for(blade: String) -> String:
+	return SwingBuild.metal_of(blade)
+
+
 ## What of its frame a weapon's pictures really fill (a pommel's picture has empty rows under it, a head empty columns
 ## beside it): the Character page stands the weapon in the middle of its well by this (version 92). Worked out once
 ## for each weapon.
@@ -196,11 +271,12 @@ static func drawn_rect(blade: String, grip: String, pommel: String, scale: Strin
 	var key := "%s|%s|%s|%s" % [blade, grip, pommel, scale]
 	if _drawn.has(key):
 		return _drawn[key]
-	var pieces: Array = [[part_texture("blades", blade, scale), Vector2(blade_x(blade, scale), 0), blade_size(blade, scale)],
-		[part_texture("grips", grip, scale), grip_origin(blade, scale), grip_size(grip, scale)]]
+	var m := metal_for(blade)
+	var pieces: Array = [[part_texture("blades", blade, scale), Vector2(blade_x(blade, scale), 0), blade_size(blade, scale), "blades", blade],
+		[part_texture("grips", grip, scale, m), grip_origin(blade, scale), grip_size(grip, scale), "grips", grip]]
 	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
 	if not pa.is_empty():
-		pieces.append([part_texture("pommels", pommel, scale), grip_origin(blade, scale) + Vector2(pa[0], pa[1]), pommel_size(pommel, scale)])
+		pieces.append([part_texture("pommels", pommel, scale, m), grip_origin(blade, scale) + Vector2(pa[0], pa[1]), pommel_size(pommel, scale), "pommels", pommel])
 	var out := Rect2()
 	var any := false
 	for piece in pieces:
@@ -210,7 +286,7 @@ static func drawn_rect(blade: String, grip: String, pommel: String, scale: Strin
 		var used := Rect2(tex.get_image().get_used_rect())
 		if used.size == Vector2.ZERO:
 			continue
-		used.position += (piece[1] as Vector2) - pad(tex, piece[2])
+		used.position += (piece[1] as Vector2) - pic_off(piece[3], piece[4], scale, tex, piece[2])
 		out = out.merge(used) if any else used
 		any = true
 	if not any:
@@ -247,12 +323,13 @@ static func mirrored(tex: Texture2D) -> Texture2D:
 static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale: String,
 		lit: Dictionary, origin := Vector2.ZERO, tint := Color.WHITE, pommel := "plain_pommel", flip_blade := false, crystal := "") -> void:
 	var gs := int(SwingBuild.grip_part(grip)["slots"])
+	var metal := metal_for(blade)
 	var blade_tex := part_texture("blades", blade, scale)
-	var grip_tex := part_texture("grips", grip, scale)
+	var grip_tex := part_texture("grips", grip, scale, metal)
 	# On a hammer's or a staff's neck a band is the narrow one drawn for a bow's limb.
 	var head_host := "blade" if _weapon("blades", blade) == "sword" else "limb"
 	if blade_tex != null:
-		var at := origin + Vector2(blade_x(blade, scale), 0) - pad(blade_tex, blade_size(blade, scale))
+		var at := origin + Vector2(blade_x(blade, scale), 0) - pic_off("blades", blade, scale, blade_tex, blade_size(blade, scale))
 		# (A mirrored picture of its own, not a rect drawn backwards: inside the weapon's CanvasGroup a backwards
 		# rect came out displaced, which put a warhammer facing left off to the side of the hands. Version 83.)
 		ci.draw_texture(mirrored(blade_tex) if flip_blade else blade_tex, at, tint)
@@ -265,11 +342,11 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 			var seat := origin + Vector2(blade_x(blade, scale), 0) + c
 			ci.draw_texture(crystal_tex, (seat - crystal_tex.get_size() * 0.5).round(), tint)
 	if grip_tex != null:
-		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale) - pad(grip_tex, grip_size(grip, scale)), tint)
-	var pommel_tex := part_texture("pommels", pommel, scale)
+		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale) - pic_off("grips", grip, scale, grip_tex, grip_size(grip, scale)), tint)
+	var pommel_tex := part_texture("pommels", pommel, scale, metal)
 	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
 	if pommel_tex != null and not pa.is_empty():
-		ci.draw_texture(pommel_tex, origin + grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pad(pommel_tex, pommel_size(pommel, scale)), tint)
+		ci.draw_texture(pommel_tex, origin + grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pic_off("pommels", pommel, scale, pommel_tex, pommel_size(pommel, scale)), tint)
 	for i in line.size():
 		var id: String = line[i]
 		if id == "":

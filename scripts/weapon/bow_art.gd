@@ -16,14 +16,57 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
 
 const DIR := "swing/bow/"
+## The new art (version 115, Darren 4 Dec: "Add these into game"): the Art
+## builder's approved bows, grips and arrows, cut by tools/new_art/cut_weapons.py.
+## A part in this book is drawn from it, at Art.NEW_PX; any other from the old.
+const NEW_DIR := "swing/new/bow/"
 
 
 static func data() -> Dictionary:
 	return Art.json(DIR + "bow.json")
 
 
+static func new_book() -> Dictionary:
+	return Art.json("swing/new/parts.json").get("bow", {})
+
+
+static func is_new(kind: String, id: String) -> bool:
+	return new_book().get(kind, {}).has(id)
+
+
 static func _part(kind: String, id: String, scale: String) -> Dictionary:
+	if is_new(kind, id):
+		return new_book()[kind][id].get(scale, {})
 	return data().get(kind, {}).get(id, {}).get(scale, {})
+
+
+## World units per picture pixel for these limbs in the hand, inside a player's
+## SIZE-scaled transform: the new art is drawn at Art.NEW_PX on the screen.
+static func hand_px(limbs: String, size := 1.0) -> float:
+	if is_new("limbs", limbs):
+		return Art.NEW_PX / maxf(size, 0.05)
+	return Art.PIXEL
+
+
+## World units per picture pixel for a flying or stuck arrow.
+static func arrow_px(arrows: String) -> float:
+	return Art.NEW_PX if is_new("arrows", arrows) else Art.PIXEL
+
+
+## A part's picture: the new book's (a grip in the bow's own metal, "@copper",
+## when it has one) or the old one.
+static func _pic(kind: String, id: String, what: String, limbs := "") -> Texture2D:
+	if is_new(kind, id):
+		var stem := NEW_DIR + "%s/%s_%s" % [kind, id, what]
+		if kind == "grips" and limbs != "":
+			var metal := SwingBuild.metal_of(limbs)
+			var have: Array = Art.json("swing/new/parts.json").get("metal_fittings", {}).get("bow/grips/" + id, [])
+			if metal != "" and metal != "tin" and have.has(metal):
+				var t := Art.texture(stem + "@" + metal + ".png")
+				if t != null:
+					return t
+		return Art.texture(stem + ".png")
+	return Art.texture(DIR + "%s/%s_%s.png" % [kind, id, what])
 
 
 ## An effect strip's numbers ({frames, frame, fps, origin}): the bow's own
@@ -61,7 +104,8 @@ static func tips(limbs: String, draw: float) -> Array:
 	var f := frame_for(draw)
 	if f >= all.size():
 		return [Vector2(-5, -11), Vector2(-5, 11)]
-	var g := _grip_at(limbs)
+	# The new book's tips are already measured from the grip.
+	var g := Vector2.ZERO if is_new("limbs", limbs) else _grip_at(limbs)
 	return [Vector2(all[f][0][0], all[f][0][1]) - g, Vector2(all[f][1][0], all[f][1][1]) - g]
 
 
@@ -95,7 +139,7 @@ static func string_color(string: String) -> Color:
 
 
 static func arrow_texture(arrows: String, what := "fly") -> Texture2D:
-	var tex := Art.texture(DIR + "arrows/%s_%s.png" % [arrows, what])
+	var tex := _pic("arrows", arrows, what)
 	if tex == null:
 		tex = Art.texture(DIR + "arrows/wooden_arrows_%s.png" % what)
 	return tex
@@ -107,7 +151,7 @@ static func draw_hand(ci: CanvasItem, limbs: String, grip: String, string: Strin
 		lit: Dictionary, draw := 0.0, nocked := false, tint := Color.WHITE) -> void:
 	var info := _part("limbs", limbs, "hand")
 	var g := _grip_at(limbs)
-	var limb_tex := Art.texture(DIR + "limbs/%s_hand.png" % limbs)
+	var limb_tex := _pic("limbs", limbs, "hand")
 	var t := tips(limbs, draw)
 	var n := nock(limbs, draw)
 	var cord := string_color(string)
@@ -138,7 +182,7 @@ static func draw_hand(ci: CanvasItem, limbs: String, grip: String, string: Strin
 			var bend := 1.0 - pow(absf(y) / maxf(absf((t[0] as Vector2).y), 1.0), 1.7)
 			pts.append(Vector2((t[0] as Vector2).x + ((0.0 - (t[0] as Vector2).x)) * bend, y))
 		ci.draw_polyline(pts, Color("#dca25c") * tint, 1.5)
-	var grip_tex := Art.texture(DIR + "grips/%s_hand.png" % grip)
+	var grip_tex := _pic("grips", grip, "hand", limbs)
 	if grip_tex != null:
 		# Centred on the hold (grips with more slots are longer, above and below it).
 		ci.draw_texture(grip_tex, -Vector2(floorf(grip_tex.get_width() * 0.5), floorf(grip_tex.get_height() * 0.5)), tint)
@@ -214,8 +258,24 @@ static func _lower_size(limbs: String) -> Vector2:
 	return _xy(_lower(limbs), "size", Vector2(25, 34))
 
 
+# The new art (version 115) has the whole bow in one picture at the forge (the
+# Art builder's rest frame, twice the size), the grip hung on its middle: the
+# frame is the bow's own picture, the axis its grip_at.
+
+static func _new_forge(limbs: String) -> Dictionary:
+	return _part("limbs", limbs, "forge") if is_new("limbs", limbs) else {}
+
+
+## Where the grip's middle is in the new frame.
+static func _new_hold(limbs: String) -> Vector2:
+	return _xy(_new_forge(limbs), "grip_at", Vector2(21, 66))
+
+
 ## Where each of the three pictures goes in the frame: [upper limb, grip, lower limb].
 static func forge_places(limbs: String, grip: String) -> Array:
+	if is_new("limbs", limbs):
+		var c := _xy(_part("grips", grip, "forge"), "centre", Vector2(4, 8))
+		return [Vector2.ZERO, _new_hold(limbs) - c, Vector2.ZERO]
 	var up := _upper_size(limbs)
 	var g := _grip_size(grip)
 	return [
@@ -226,12 +286,17 @@ static func forge_places(limbs: String, grip: String) -> Array:
 
 
 static func forge_size(limbs: String, grip: String) -> Vector2:
+	if is_new("limbs", limbs):
+		return _xy(_new_forge(limbs), "size", Vector2(42, 134))
 	return Vector2(FORGE_W, _upper_size(limbs).y + _grip_size(grip).y + _lower_size(limbs).y)
 
 
 ## Slot i's rect in the frame (0 = the lowest slot on the grip; the limb's come
 ## after the grip's, going up the upper limb).
 static func forge_slot_rect(limbs: String, grip: String, i: int) -> Rect2:
+	if is_new("limbs", limbs):
+		# (Nothing is drawn in a bow's slots since the forge spirit holds the runes.)
+		return Rect2(_new_hold(limbs) - Vector2(4, 4 + 10 * i), Vector2(9, 9))
 	var places := forge_places(limbs, grip)
 	var grects: Array = _forge_grip(grip).get("slot_rects", [])
 	var lrects: Array = _upper(limbs).get("slot_rects", [])
@@ -250,6 +315,9 @@ static func forge_slot_rect(limbs: String, grip: String, i: int) -> Rect2:
 
 ## The two ends of the string in the frame: [top, bottom].
 static func forge_string(limbs: String, grip: String) -> Array:
+	if is_new("limbs", limbs):
+		var t: Array = _new_forge(limbs).get("tips", [[2, 2], [2, 130]])
+		return [Vector2(t[0][0], t[0][1]), Vector2(t[1][0], t[1][1])]
 	var places := forge_places(limbs, grip)
 	var top: Vector2 = places[0] + _xy(_upper(limbs), "tip", Vector2(3, 2)) - Vector2(1, 0)
 	var bottom: Vector2 = places[2] + _xy(_lower(limbs), "tip", Vector2(3, _lower_size(limbs).y - 3)) - Vector2(1, 0)
@@ -259,6 +327,9 @@ static func forge_string(limbs: String, grip: String) -> Array:
 ## The whole bow on the anvil. lit: slot index -> 0..1, as for the sword.
 static func draw_forge(ci: CanvasItem, limbs: String, grip: String, string: String, arrows: String, line: Array,
 		lit: Dictionary = {}, origin := Vector2.ZERO, tint := Color.WHITE) -> void:
+	if is_new("limbs", limbs):
+		_draw_new_forge(ci, limbs, grip, string, arrows, origin, tint)
+		return
 	var places := forge_places(limbs, grip)
 	var ends := forge_string(limbs, grip)
 	var cord := string_color(string)
@@ -299,3 +370,25 @@ static func draw_forge(ci: CanvasItem, limbs: String, grip: String, string: Stri
 	if arrow != null:
 		var hold: Vector2 = places[1] + _xy(_forge_grip(grip), "hold", Vector2(8, 9))
 		ci.draw_texture(arrow, origin + Vector2((ends[0] as Vector2).x, hold.y - floorf(arrow.get_height() * 0.5)), tint)
+
+
+## The new art's bow on the anvil: the string, the whole bow, its grip, an arrow
+## across the hold with its tail on the string.
+static func _draw_new_forge(ci: CanvasItem, limbs: String, grip: String, string: String, arrows: String,
+		origin: Vector2, tint: Color) -> void:
+	var ends := forge_string(limbs, grip)
+	var cord := string_color(string)
+	cord = Color(cord.r * tint.r, cord.g * tint.g, cord.b * tint.b, cord.a * tint.a)
+	var top: Vector2 = ends[0]
+	var bottom: Vector2 = ends[1]
+	ci.draw_rect(Rect2(origin + top, Vector2(2, bottom.y - top.y + 1.0)), cord)
+	var bow := _pic("limbs", limbs, "forge")
+	if bow != null:
+		ci.draw_texture(bow, origin, tint)
+	var g := _pic("grips", grip, "forge", limbs)
+	if g != null:
+		ci.draw_texture(g, origin + (forge_places(limbs, grip)[1] as Vector2), tint)
+	var arrow := _pic("arrows", arrows, "forge")
+	if arrow != null:
+		var nk := _xy(_part("arrows", arrows, "forge"), "nock", Vector2(0, arrow.get_height() * 0.5))
+		ci.draw_texture(arrow, origin + Vector2(top.x, _new_hold(limbs).y) - nk, tint)

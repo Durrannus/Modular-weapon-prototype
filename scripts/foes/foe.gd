@@ -17,7 +17,9 @@ extends "res://scripts/enemy.gd"
 ## unique also as they dont look like anything special atm. like a meaner and bigger variant of the original enemie."
 ## Its body reaches ELITE_SIZE times as far (it is hit, and bites, from further off) and it walks ELITE_SPEED times as
 ## fast. Until the Art builder draws the elites bigger, its picture is drawn ELITE_SIZE times bigger (a stand-in: one
-## art pixel becomes one and a half); a picture the book marks "drawn_big" is drawn as it is. Its body against the
+## art pixel becomes one and a half); a picture the book marks "drawn_big" is drawn as it is. The new look's elites
+## (version 115) are drawn about their kind's size; their books say how tall against their kind ("drawn_share"), and
+## they are drawn so they stand ELITE_SIZE times as tall as their kind. Its body against the
 ## rock stays its kind's size, so it still fits every tunnel its kind does. (Claude's: the numbers, and that.)
 ##
 ## THEY GO ABOUT THEIR DAY (version 79). Darren, 28 November 2026: "Have them roaming about too and not just still,
@@ -114,7 +116,11 @@ func _grow() -> void:
 		_kind_radius = radius
 	var big := ELITE_SIZE if elite else 1.0
 	radius = _kind_radius * big
-	art_scale = 1.0 if bool(_art_info().get("drawn_big", false)) else big
+	var info := _art_info()
+	if bool(info.get("drawn_big", false)):
+		art_scale = 1.0
+	else:   # the new look's elites (version 115) are drawn about their kind's size: "drawn_share" times as tall
+		art_scale = maxf(big / float(info.get("drawn_share", 1.0)), 1.0) if elite else 1.0
 
 
 func lab_changed() -> void:
@@ -695,6 +701,8 @@ func _art_info() -> Dictionary:
 
 func _art_tex(anim: String) -> Texture2D:
 	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
+	if strip.has("file"):
+		return Art.texture(str(strip["file"]))   # the new look's strips are pictures of their own (version 115)
 	return strip_tex(strip.get("box"))
 
 
@@ -716,6 +724,7 @@ const BACK_OFF := 0.2
 ## down the screen keeps the side it had, whatever small drift its path has.
 const SIDE_DEAD := 0.26
 var back_now := false             # seen from behind
+var front_now := false            # seen from the front (the new look's goblins, version 115: down the screen as far as BACK_ON)
 var left_now := false             # turned to the left
 
 
@@ -730,6 +739,10 @@ func _look() -> void:
 		back_now = true
 	elif facing.y > -BACK_OFF:
 		back_now = false
+	if facing.y > BACK_ON:
+		front_now = true
+	elif facing.y < BACK_OFF:
+		front_now = false
 	if absf(facing.x) > SIDE_DEAD:
 		left_now = facing.x < 0.0
 
@@ -751,6 +764,15 @@ func _shown(anim: String, info: Dictionary) -> Array:
 	if not strips.has("idle_back"):
 		return super._shown(anim, info)
 	_look()
+	if info.get("views", "") == "four":
+		# The new look (version 115): drawn from the front, the back and the right side (mirrored for the left); the
+		# front and the back are never mirrored.
+		var o4: Array = info["origin_feet"]
+		if back_now and strips.has(anim + "_back"):
+			return [anim + "_back", false, Vector2(o4[0], o4[1])]
+		if front_now and strips.has(anim + "_front"):
+			return [anim + "_front", false, Vector2(o4[0], o4[1])]
+		return [anim, left_now, Vector2(o4[0], o4[1])]
 	if back_now and strips.has(anim + "_back"):
 		var f: Array = info["origin_feet"]
 		var o: Array = info.get("origin_feet_back", [int(info["frame"][0]) - 1 - int(f[0]), f[1]])
@@ -765,6 +787,8 @@ func drawn_back() -> Vector2:
 		_look()
 		if back_now:
 			return Vector2.DOWN
+		if front_now and _art_info().get("views", "") == "four":
+			return Vector2.UP
 	return super.drawn_back()
 
 

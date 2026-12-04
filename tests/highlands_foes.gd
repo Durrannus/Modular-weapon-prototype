@@ -143,16 +143,28 @@ func _art() -> void:
 		_check(not e.is_empty(), "the book has " + name)
 		for strip in want[name]:
 			var s: Dictionary = e.get("strips", {}).get(strip, {})
-			var box: Array = s.get("box", [])
-			var ok := box.size() == 4 and int(box[0]) >= 0 and int(box[1]) >= 0 and int(box[0]) + int(box[2]) <= sheet.get_width() and int(box[1]) + int(box[3]) <= sheet.get_height()
-			if ok:
-				ok = int(box[2]) == int(e["frame"][0]) * int(s["frames"]) and int(box[3]) == int(e["frame"][1])
-			_check(ok, "%s has its %s strip, the right size, on the sheet" % [name, strip])
+			var ok := false
+			if s.has("file"):
+				# The new look (version 115): each strip a picture of its own, front, back and side.
+				ok = true
+				for view in ["", "_back", "_front"]:
+					var vs: Dictionary = e.get("strips", {}).get(strip + view, {})
+					var tex := Art.texture(str(vs.get("file", "")).trim_prefix("res://art/")) if vs.has("file") else null
+					ok = ok and tex != null and tex.get_width() == int(e["frame"][0]) * int(vs["frames"]) and tex.get_height() == int(e["frame"][1])
+			else:
+				var box: Array = s.get("box", [])
+				ok = box.size() == 4 and int(box[0]) >= 0 and int(box[1]) >= 0 and int(box[0]) + int(box[2]) <= sheet.get_width() and int(box[1]) + int(box[3]) <= sheet.get_height()
+				if ok:
+					ok = int(box[2]) == int(e["frame"][0]) * int(s["frames"]) and int(box[3]) == int(e["frame"][1])
+			_check(ok, "%s has its %s strip, the right size, on the sheet (or a picture of its own, from each side)" % [name, strip])
 			# (An elite hound still has its rim; the round 8 goblin elites are red instead, their own mark: version 79.)
 			if name == "hound_elite":
 				_check(e.get("strips", {}).has(strip + "_rim"), "%s's %s strip has its rim" % [name, strip])
 		if name.ends_with("_elite") and name != "hound_elite":
-			_check(bool(e.get("drawn_big", false)), "%s is drawn big by the Art builder (drawn as it is)" % name)
+			if bool(e.get("new_look", false)):   # (the new look's elites are drawn about their kind's size: version 115)
+				_check(not bool(e.get("drawn_big", false)) and float(e.get("drawn_share", 0.0)) > 0.5, "%s says how tall it is drawn against its kind (%.2f), so the game makes it bigger" % [name, float(e.get("drawn_share", 0.0))])
+			else:
+				_check(bool(e.get("drawn_big", false)), "%s is drawn big by the Art builder (drawn as it is)" % name)
 	# The hounds' sheet: the wild hound and the war dog sniff about, sleep, and are startled (version 79).
 	var hb: Dictionary = Art.json(ScrapHound.HOUND_BOOK)
 	var hs := Art.texture(ScrapHound.HOUND_SHEET)
@@ -766,7 +778,9 @@ func _elites_bigger() -> void:
 				shape_b = c.shape
 		_check(shape_a != null and shape_b != null and is_equal_approx(shape_a.radius, shape_b.radius), "...but its body against the rock is its kind's, so it fits the same tunnels")
 		var drawn_big := bool(b._art_info().get("drawn_big", false))
-		_check(is_equal_approx(b.art_scale, 1.0 if drawn_big else Foe.ELITE_SIZE) and is_equal_approx(a.art_scale, 1.0), "its picture is drawn %s" % ("as the Art builder drew it, bigger" if drawn_big else "%.2f times bigger (a stand-in)" % Foe.ELITE_SIZE))
+		var share := float(b._art_info().get("drawn_share", 1.0))   # (the new look's elites, version 115)
+		var want := 1.0 if drawn_big else maxf(Foe.ELITE_SIZE / share, 1.0)
+		_check(is_equal_approx(b.art_scale, want) and is_equal_approx(a.art_scale, 1.0), "its picture is drawn %s" % ("as the Art builder drew it, bigger" if drawn_big else "%.2f times bigger (a stand-in)" % want))
 		_check(b._head_y() < a._head_y() - 4.0, "its health bar sits higher, over its bigger head (%.0f against %.0f)" % [b._head_y(), a._head_y()])
 		_check(is_equal_approx(b.pace(), Foe.ELITE_SPEED) and is_equal_approx(a.pace(), 1.0), "it walks %.2f times as fast" % Foe.ELITE_SPEED)
 		var va: Vector2 = a._go(a.global_position + Vector2(-200, 0), 100.0, 1.0 / 60.0)

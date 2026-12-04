@@ -532,11 +532,11 @@ func arrow_for(i: int) -> Array:
 	if kit.points == Vector2.INF or game == null or not ("rig" in game) or game.rig == null or not is_instance_valid(players[i]) or players[i].is_down:
 		return []
 	var mid: Vector2 = game.rig.camera.get_screen_center_position()
-	var to: Vector2 = (kit.points - mid) / UNIT + SIZE * 0.5
+	var to: Vector2 = (kit.points - mid) / Art.VIEW_UNIT + SIZE * 0.5
 	var box := Rect2(26, 46, SIZE.x - 52, SIZE.y - 46 - 76)        # clear of the health bars above and the belts below
 	if box.has_point(to):
 		return []
-	var from: Vector2 = ((players[i].global_position - mid) / UNIT + SIZE * 0.5).clamp(box.position, box.end)
+	var from: Vector2 = ((players[i].global_position - mid) / Art.VIEW_UNIT + SIZE * 0.5).clamp(box.position, box.end)
 	var dir := (to - from).normalized()
 	# Along that line from the player, out to the edge of the box.
 	var far := INF

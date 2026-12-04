@@ -678,7 +678,7 @@ func _painting() -> void:
 	var a := Painter.paint(m, cx, cy)
 	var ms := Time.get_ticks_msec() - t0
 	var b := Painter.paint(m, cx, cy)
-	_check(a.get_size() == Vector2i(256, 256), "a chunk's picture is 256 pixels a side")
+	_check(a.get_size() == Vector2i(Painter.PX, Painter.PX) and Painter.PX == 640, "a chunk's picture is 640 pixels a side (40 to a tile since version 115)")
 	_check(a.get_data() == b.get_data(), "painting a chunk twice gives the same picture")
 	# Only the kit's colours: nothing blended, nothing soft. (Lamplight is the one thing that makes new colours; this chunk has none.)
 	var kit_cols := {}
@@ -927,13 +927,24 @@ func _veins() -> void:
 				for o in m.veins_in(cx, cy):
 					for p: Vector2i in o["px"]:
 						on_seam[p] = true
-				for y in 256:
-					for x in 256:
-						var c := with.get_pixel(x, y)
-						if c == without.get_pixel(x, y):
+				# (Since version 115 the picture is 40 px a tile and a seam is drawn two of its pixels thick, joined along
+				# the map's seam pixels: a drawn pixel is on the seam if one of the map's pixels at or beside it is.)
+				var wd := with.get_data()
+				var wo := without.get_data()
+				for y in Painter.PX:
+					for x in Painter.PX:
+						var k := (y * Painter.PX + x) * 4
+						if wd[k] == wo[k] and wd[k + 1] == wo[k + 1] and wd[k + 2] == wo[k + 2] and wd[k + 3] == wo[k + 3]:
 							continue
+						var c := with.get_pixel(x, y)
 						shown += 1
-						if not on_seam.has(Vector2i(cx * 256 + x, cy * 256 + y)):
+						var mp := Vector2i(floori((cx * Painter.PX + x) / Painter.UP), floori((cy * Painter.PX + y) / Painter.UP))
+						var near := false
+						for j in range(-1, 2):
+							for i in range(-1, 2):
+								if on_seam.has(mp + Vector2i(i, j)):
+									near = true
+						if not near:
 							stray += 1
 						if not ore_colours.has(c.to_rgba32()):
 							odd += 1
@@ -967,7 +978,7 @@ func _veins() -> void:
 				var with := Painter.paint(m, cx, cy)
 				for p: Vector2i in v["px"]:
 					var q := p - Vector2i(cx * 256, cy * 256)
-					if q.x >= 0 and q.y >= 0 and q.x < 256 and q.y < 256 and with.get_pixel(q.x, q.y).get_luminance() > 0.14:
+					if q.x >= 0 and q.y >= 0 and q.x < 256 and q.y < 256 and with.get_pixel(Painter._vein_at(q.x), Painter._vein_at(q.y)).get_luminance() > 0.14:
 						seen += 1
 	_check(buried >= 1 and seen == 0, "ore deep in a hill shows nothing until somebody digs near (%d clusters, %d pixels seen)" % [buried, seen])
 	# Whichever patch of rock is asked for, a pixel is the same part of the rock: so a seam never changes at a chunk's edge.
@@ -975,9 +986,10 @@ func _veins() -> void:
 	var one := Painter.rock_parts(m, at.x, at.y, 8, 8)
 	var two := Painter.rock_parts(m, at.x + 3, at.y + 2, 8, 8)
 	var differ := 0
-	for y in range(0, 6 * 16):
-		for x in range(0, 5 * 16):
-			if one.get_pixel(x + 48, y + 32) != two.get_pixel(x, y):
+	var tt := Painter.T
+	for y in range(0, 6 * tt):
+		for x in range(0, 5 * tt):
+			if one.get_pixel(x + 3 * tt, y + 2 * tt) != two.get_pixel(x, y):
 				differ += 1
 	_check(differ == 0, "the rock is the same rock whichever patch of it is asked for (%d pixels differ)" % differ)
 	# Digging towards ore brings it out: open the ground under a buried cluster and its seam shows.
@@ -1003,7 +1015,9 @@ func _veins() -> void:
 		var lit := 0
 		for p: Vector2i in v["px"]:
 			var q := p - Vector2i(cx * 256, cy * 256)
-			if q.x >= 0 and q.y >= 0 and q.x < 256 and q.y < 256 and ore_colours.has(after.get_pixel(q.x, q.y).to_rgba32()) and after.get_pixel(q.x, q.y) != before.get_pixel(q.x, q.y):
+			var qx := Painter._vein_at(q.x)
+			var qy := Painter._vein_at(q.y)
+			if q.x >= 0 and q.y >= 0 and q.x < 256 and q.y < 256 and ore_colours.has(after.get_pixel(qx, qy).to_rgba32()) and after.get_pixel(qx, qy) != before.get_pixel(qx, qy):
 				lit += 1
 		_check(lit >= 4, "digging in under hidden ore brings its seam out (%d pixels)" % lit)
 		break

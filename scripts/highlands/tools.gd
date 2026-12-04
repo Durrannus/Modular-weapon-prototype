@@ -1031,6 +1031,7 @@ func _pose(s: Sprite2D, name: String) -> void:
 		x = tex.region.size.x - 1.0 - x
 	s.texture = tex
 	s.offset = Vector2(-x, -float(f[1]) + land.SORT_BIAS / UNIT)
+	s.scale = Vector2(UNIT, UNIT)        # (the 16 px blow pictures, on a sprite the 40 px land stood: version 115)
 
 
 ## The thing's own picture again (as land_view.gd stands it).
@@ -1038,12 +1039,9 @@ func _unpose(s: Sprite2D, name: String) -> void:
 	if not is_instance_valid(s) or not Painter.things.has(name):
 		return
 	var snow := bool(s.get_meta("snow", false))      # its snowy picture, in the snow round the Hound Den (version 62)
-	var f: Array = (Painter.snow_things if snow else Painter.things)[name]["foot"]
 	s.texture = land.thing_texture(name, 0, snow)
-	var x := float(f[0])
-	if s.flip_h:
-		x = s.texture.region.size.x - 1.0 - x
-	s.offset = Vector2(-x, -float(f[1]) + land.SORT_BIAS / UNIT)
+	s.offset = land.foot_offset(name, snow, s.flip_h, s.texture.region.size.x)
+	s.scale = Vector2(land.UNIT, land.UNIT)
 
 
 ## The struck thing shivers: a pine leans away from the blow and back (the Art builder's two pictures), a boulder

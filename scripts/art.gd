@@ -15,9 +15,17 @@ extends RefCounted
 
 const ART_DIR := "res://art/"
 
-## Sprites are drawn at this many world units per art pixel. The camera is
-## zoomed to 0.5 so one art pixel = one screen pixel at 640x360.
+## Sprites are drawn at this many world units per art pixel. Until version 115 the camera was zoomed to 0.5, so one
+## art pixel was one screen pixel at 640x360. The older art keeps this size: 2.5 window pixels to its pixel now.
 const PIXEL := 2.0
+## The new look (version 115; Darren, 4 December 2026: "Add these into game", every new picture switched in together):
+## the game renders 1280x720 with a tile 40 pixels a side, so a picture of the new look is drawn NEW_PX world units to
+## its pixel (a tile is still 32 world units: every speed, reach and size in the game keeps its number) and one of its
+## pixels is one window pixel. The camera's ZOOM makes that so: 0.625 of a 640x360 screen dot to a world unit, at the
+## window's scale of 2. VIEW_UNIT is world units to a 640x360 screen dot (for the HUD's arrows to things in the world).
+const NEW_PX := 0.8
+const ZOOM := 0.625
+const VIEW_UNIT := 1.6
 
 static var _cache := {}
 

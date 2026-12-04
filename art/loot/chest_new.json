@@ -1,0 +1,30 @@
+{
+ "chest": {
+  "from": "chest_1",
+  "frame": [
+   60,
+   57
+  ],
+  "frames": 5,
+  "foot": [
+   30,
+   57
+  ],
+  "solid": [
+   20,
+   5
+  ],
+  "empty": 5,
+  "shadow": [
+   361,
+   0,
+   64,
+   7
+  ],
+  "shadow_at": [
+   -29,
+   -3
+  ],
+  "note": "Frames 0 to 4 as the old chest (shut, lifting, open with its loot); frame 5 open and emptied. The lid's opening is Claude's stand-in. solid: in the old art's pixels, as loot.gd's other numbers (world units / 2)."
+ }
+}

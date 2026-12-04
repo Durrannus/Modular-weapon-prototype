@@ -356,9 +356,10 @@ func _differ(a: Image, b: Image, u: Vector2i, cx: int, cy: int) -> int:
 	if lx < 0 or ly < 0 or lx >= LandMap.CHUNK or ly >= LandMap.CHUNK:
 		return 0
 	var n := 0
-	for j in 16:
-		for i in 16:
-			if a.get_pixel(lx * 16 + i, ly * 16 + j) != b.get_pixel(lx * 16 + i, ly * 16 + j):
+	var t := Painter.T            # (40 since version 115)
+	for j in t:
+		for i in t:
+			if a.get_pixel(lx * t + i, ly * t + j) != b.get_pixel(lx * t + i, ly * t + j):
 				n += 1
 	return n
 

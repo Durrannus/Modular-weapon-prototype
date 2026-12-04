@@ -2,10 +2,10 @@
  "bits": "N NE E SE S SW W NW",
  "cols": 32,
  "ground_margins": [
-  4,
-  4,
-  4,
-  4
+  10,
+  10,
+  10,
+  10
  ],
  "look": "v4",
  "mats": [
@@ -421,10 +421,10 @@
   ]
  },
  "rock_margins": [
-  4,
-  6,
-  12,
-  12
+  10,
+  15,
+  30,
+  30
  ],
  "sheets": {
   "floor": [
@@ -434,6 +434,10 @@
   "hollow": [
    "hollow.png",
    "hollow_shade.png"
+  ],
+  "part16": [
+   "rock_nat_part16.png",
+   "rock_dug_part16.png"
   ],
   "path": [
    "path.png",
@@ -5336,7 +5340,7 @@
    ]
   }
  },
- "tile": 16,
+ "tile": 40,
  "variants": 4,
  "vein": {
   "cap": [

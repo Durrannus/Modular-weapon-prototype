@@ -1047,7 +1047,7 @@ func edge_spot(place: Vector2, tall: float, seen: Rect2) -> Array:
 	if game == null or not ("rig" in game) or game.rig == null:
 		return []
 	var mid: Vector2 = game.rig.camera.get_screen_center_position()
-	var to: Vector2 = (place - mid) / UNIT + SIZE * 0.5
+	var to: Vector2 = (place - mid) / Art.VIEW_UNIT + SIZE * 0.5
 	if seen.has_point(to):
 		return []
 	var box := Rect2(18.0, 6.0 + tall, SIZE.x - 36.0, SIZE.y - (6.0 + tall) - 20.0)
@@ -1150,8 +1150,8 @@ func foe_boxes() -> Array:
 	for e in game.get_tree().get_nodes_in_group("highlands_foes"):
 		if not is_instance_valid(e) or e.dead or not e.fighting():
 			continue
-		var at: Vector2 = (e.global_position - mid) / UNIT + SIZE * 0.5
-		var r: float = float(e.radius) / UNIT + 4.0
+		var at: Vector2 = (e.global_position - mid) / Art.VIEW_UNIT + SIZE * 0.5
+		var r: float = float(e.radius) / Art.VIEW_UNIT + 4.0
 		out.append(Rect2(at - Vector2(r, r * 2.6), Vector2(r * 2.0, r * 3.6)))
 	return out
 

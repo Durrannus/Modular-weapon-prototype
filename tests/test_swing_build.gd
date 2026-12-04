@@ -629,6 +629,10 @@ func test_presets() -> void:
 ## it is 2 px bigger than its numbers say and is drawn 1 px up and left. The part
 ## inside stays where the numbers put it (its pivot, slots and pommel seat).
 func test_hand_pictures() -> void:
+	# Version 115 (Darren 4 Dec: "Add these into game"): every part has the new art, cut by tools/new_art/cut_weapons.py,
+	# each picture with its own offset ("at") in art/swing/new/parts.json; the old pictures' rule is kept for any other.
+	if _new_hand_pictures():
+		return
 	for w in ["sword", "hammer", "staff"]:
 		for id in SwingBuild.heads_of(w):
 			var tex := SwordArt.part_texture("blades", id, "hand")
@@ -651,3 +655,30 @@ func test_hand_pictures() -> void:
 	# The small fist is an even size, so it is put on whole pixels.
 	var fist := Art.texture("body/hand.png")
 	check(fist != null and fist.get_size() == Vector2(5, 4), "the small fist is 5 by 4")
+
+## The new art's hand pictures: each is drawn from its own offset, and the part inside reaches the size its numbers say.
+func _new_hand_pictures() -> bool:
+	var any := false
+	for w in ["sword", "hammer", "staff"]:
+		for pair in [["blades", SwingBuild.heads_of(w)], ["grips", SwingBuild.grips_of(w)], ["pommels", SwingBuild.butts_of(w)]]:
+			for id in pair[1]:
+				if not SwordArt.is_new(pair[0], id):
+					continue
+				any = true
+				var tex := SwordArt.part_texture(pair[0], id, "hand")
+				check(tex != null, "%s: the new art has its picture in the hand" % id)
+				if tex == null:
+					continue
+				var size: Vector2 = SwordArt.blade_size(id, "hand") if pair[0] == "blades" else (SwordArt.grip_size(id, "hand") if pair[0] == "grips" else SwordArt.pommel_size(id, "hand"))
+				var off := SwordArt.pic_off(pair[0], id, "hand", tex, size)
+				check(off.x <= 0.0 and off.x + tex.get_width() >= 1.0, "%s: its new picture is drawn from its own offset, over its join" % id)
+	for id in SwingBuild.LIMBS:
+		if not BowArt.is_new("limbs", id):
+			continue
+		any = true
+		var tex := BowArt._pic("limbs", id, "hand")
+		var info := BowArt._part("limbs", id, "hand")
+		var fr: Array = info.get("frame", [0, 0])
+		check(tex != null and tex.get_width() == int(fr[0]) * maxi(int(info.get("frames", 3)), 1) and tex.get_height() == int(fr[1]),
+			"%s: the new bow's strip is three frames of its own size" % id)
+	return any

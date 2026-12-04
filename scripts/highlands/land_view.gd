@@ -2,7 +2,7 @@ extends Node2D
 ## Shows the Highlands near the camera: the painted land in chunks, the rock and
 ## water that stop you, and the things standing on the land.
 ##
-## A chunk is 16 x 16 tiles (one picture of 256 art pixels, 512 world units). The
+## A chunk is 16 x 16 tiles (one picture of 640 art pixels, 512 world units: the 40 px kit, version 115). The
 ## chunks on screen and one ring beyond are kept ready; the rest are let go. The
 ## pictures are painted on other threads (scripts/highlands/land_painter.gd), so
 ## walking never waits for one; what stops you is made at once, before the picture.
@@ -14,8 +14,9 @@ const Animal := preload("res://scripts/highlands/animal.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const LIGHT_SHADER := preload("res://shaders/highlands_light.gdshader")
 
-const UNIT := Art.PIXEL                 # world units per art pixel
-const TILE := 16.0 * UNIT
+const MAP_UNIT := Art.PIXEL             # world units per pixel of the map's own (16 to a tile): where things stand, what stops you
+const UNIT := 32.0 / Painter.T          # world units per art pixel of the land's pictures (40 to a tile since version 115)
+const TILE := 16.0 * MAP_UNIT
 const CHUNK := LandMap.CHUNK * TILE
 const SORT_BIAS := 14.0                 # as the cave's props: players sort by their middle, things by their feet
 const TALL := 44                        # things at least this tall (art pixels) fade when somebody walks behind them
@@ -32,10 +33,9 @@ var chunks := {}                        # key -> {sprite, body, things: [nodes],
 var tall: Array = []                    # [sprite, Rect2 in world units, feet y]
 var ground: Node2D
 var _atlas := {}
-var _things_tex: Texture2D
-var _snow_tex: Texture2D                # the snow kit's things (version 62): what stands in the snow round the Hound Den
-var _tools_tex: Texture2D
-var _stations_tex: Texture2D            # the crafting stations (version 86: art/highlands/stations.png)
+var _sheet_tex := {}                    # a sheet of things' pictures (Painter.sheets' name) -> its texture: the kit's things
+                                        # ("art_things"), the snow kit's ("snow/art_things"), the stump ("tools"), the stations,
+                                        # the PixelLab objects (version 115: "objects")
 var _mutex := Mutex.new()
 var _painted: Array = []                # [[key, Image]], filled by the painting threads
 var _asked := {}                        # key -> task id
@@ -52,12 +52,6 @@ func _ready() -> void:
 	ground.name = "Ground"
 	ground.z_index = -10
 	add_child(ground)
-	_things_tex = ImageTexture.create_from_image(Painter.sheets["things"])
-	if Painter.snow_ready:
-		_snow_tex = ImageTexture.create_from_image(Painter.sheets["snow/things"])
-	_tools_tex = Art.texture("tools/tools.png")     # the stump a felled pine leaves is on the tool art's sheet
-	if Painter.sheets.has("stations"):
-		_stations_tex = ImageTexture.create_from_image(Painter.sheets["stations"])
 	_no_glow = ImageTexture.create_from_image(Image.create_empty(1, 1, false, Image.FORMAT_RG8))
 
 
@@ -73,35 +67,46 @@ func _exit_tree() -> void:
 func thing_texture(name: String, frame := 0, snow := false) -> AtlasTexture:
 	var key := "%s#%d%s" % [name, frame, "@snow" if snow else ""]
 	if not _atlas.has(key):
-		var info: Dictionary = Painter.snow_things[name] if snow else Painter.things[name]
+		var info: Dictionary = Painter.snow_art[name] if snow else Painter.art[name]
 		var r: Array = info["rect"]
 		var w := int(info.get("frame_w", r[2]))
 		var t := AtlasTexture.new()
 		var sheet := str(info.get("sheet", ""))
-		t.atlas = _snow_tex if snow else (_tools_tex if sheet == "tools" else (_stations_tex if sheet == "stations" else _things_tex))
+		t.atlas = _texture_of("snow/art_things" if snow else (sheet if sheet != "" else "art_things"))
 		t.region = Rect2(int(r[0]) + frame * w, r[1], w, r[3])
 		_atlas[key] = t
 	return _atlas[key]
 
 
-## A thing standing on the land, with its feet at `foot` (art pixels on the map). `snow`: its snowy picture.
+func _texture_of(sheet: String) -> Texture2D:
+	if not _sheet_tex.has(sheet):
+		_sheet_tex[sheet] = ImageTexture.create_from_image(Painter.sheets[sheet])
+	return _sheet_tex[sheet]
+
+
+## A thing standing on the land, with its feet at `foot` (pixels on the map). `snow`: its snowy picture.
 func stand(name: String, foot: Vector2, flip := false, snow := false) -> Sprite2D:
-	var info: Dictionary = Painter.snow_things[name] if snow else Painter.things[name]
-	var f: Array = info["foot"]
 	var s := Sprite2D.new()
 	s.texture = thing_texture(name, 0, snow)
 	if snow:
 		s.set_meta("snow", true)
 	s.centered = false
 	s.flip_h = flip
-	var fx := float(f[0])
-	if flip:
-		fx = float(s.texture.region.size.x) - 1.0 - fx
-	s.offset = Vector2(-fx, -float(f[1]) + SORT_BIAS / UNIT)
+	s.offset = foot_offset(name, snow, flip, s.texture.region.size.x)
 	s.scale = Vector2(UNIT, UNIT)
-	s.position = foot * UNIT - Vector2(0, SORT_BIAS)
+	s.position = foot * MAP_UNIT - Vector2(0, SORT_BIAS)
 	world.add_child(s)
 	return s
+
+
+## Where a thing's picture sits from its feet (art pixels of the picture, `w` wide): its foot pixel's corner on them.
+static func foot_offset(name: String, snow: bool, flip: bool, w: float) -> Vector2:
+	var info: Dictionary = Painter.snow_art[name] if snow else Painter.art[name]
+	var f: Array = info.get("foot_at", info["foot"])
+	var fx := float(f[0])
+	if flip:
+		fx = w - float(info.get("foot_w", Painter.UP)) - fx
+	return Vector2(-fx, -float(f[1]) + SORT_BIAS / UNIT)
 
 
 ## The chunks that must be ready now: what the camera sees, and one ring more.
@@ -189,12 +194,12 @@ func _stand_things(c: Dictionary) -> void:
 			s.add_child(life)
 			life.start(self, s, name, float(Painter.hsh(int(foot.x), int(foot.y), 9) % 300) / 100.0)
 		if info.has("solid"):
-			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * UNIT
-			_box(c["body"], foot * UNIT - Vector2(0, size.y * 0.5), size)
+			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
+			_box(c["body"], foot * MAP_UNIT - Vector2(0, size.y * 0.5), size)
 		var r: Array = info["rect"]
 		if int(r[3]) >= TALL:
 			var f: Array = info["foot"]
-			tall.append([s, Rect2((foot - Vector2(float(f[0]), float(f[1])) + Vector2(4, 0)) * UNIT, Vector2(float(r[2]) - 8.0, float(r[3]) - 10.0) * UNIT), foot.y * UNIT])
+			tall.append([s, Rect2((foot - Vector2(float(f[0]), float(f[1])) + Vector2(4, 0)) * MAP_UNIT, Vector2(float(r[2]) - 8.0, float(r[3]) - 10.0) * MAP_UNIT), foot.y * MAP_UNIT])
 
 
 ## The picture of a thing that stands on the land now (null if its chunk is not shown).
@@ -371,8 +376,8 @@ func _renew() -> void:
 		for t in map.things_in(at.x, at.y):
 			var info: Dictionary = Painter.thing_info(str(t["n"]))
 			if info.has("solid"):
-				var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * UNIT
-				_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * UNIT - Vector2(0, size.y * 0.5), size)
+				var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
+				_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
 		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y))
 
 
@@ -434,7 +439,7 @@ func _shared(mat: ShaderMaterial) -> void:
 	var k := 0
 	for p in players:
 		if k < 4 and is_instance_valid(p) and p.visible:
-			var at: Vector2 = p.global_position / UNIT
+			var at: Vector2 = p.global_position / MAP_UNIT
 			carried[k] = Vector4(at.x, at.y, 0, 0)
 			k += 1
 	mat.set_shader_parameter("players", carried)
@@ -445,14 +450,14 @@ func _shared(mat: ShaderMaterial) -> void:
 
 ## The light at a point (world units) as a tint; `carried`: count everybody's small light too.
 func light_at(at: Vector2, carried := false) -> Color:
-	var art := at / UNIT
-	var key := LandMap.chunk_key(floori(art.x / Painter.PX), floori(art.y / Painter.PX))
+	var art := at / MAP_UNIT
+	var key := LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX))
 	var c: Dictionary = chunks.get(key, {})
 	var lights: Array = []
 	if carried:
 		for p in players:
 			if is_instance_valid(p) and p.visible:
-				lights.append(p.global_position / UNIT)
+				lights.append(p.global_position / MAP_UNIT)
 	if c.is_empty() or not c.has("light"):
 		return LandLight.sample(null, PackedVector4Array(), art, lights)
 	return LandLight.sample(c["light"], c["lamps"], art, lights)
