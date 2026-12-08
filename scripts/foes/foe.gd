@@ -344,10 +344,22 @@ func _gap_to(e) -> float:
 	return 0.75 * (body_w() + float(e.body_w()))
 
 
-## About how wide its picture is (world units): its frame, less the frame's spare edge.
+## About how wide its picture is (world units): its frame, less the frame's spare edge. (Since version 118 a goblin's
+## frame also holds its raised club and its body lying down: "stand_w" is the frame it had standing.)
 func body_w() -> float:
-	var f: Array = _art_info().get("frame", [24, 24])
-	return float(f[0]) * art_px() * 0.8
+	var info := _art_info()
+	var f: Array = info.get("frame", [24, 24])
+	return float(info.get("stand_w", f[0])) * art_px() * 0.8
+
+
+## A strip played over a stretch of the game's own time, `share` (0 to 1) of the way through it, whatever its frames
+## and their times (version 118): the approved moves are drawn as one clip each, cut where the blow lands, and each
+## half is fitted to the kind's own wind-up and blow (which the lab can change), so the drawn wind-up always ends as
+## the blow lands. Every view of a strip has the same length (tools/new_art/cut_goblin_moves.py).
+func _fit(anim: String, share: float) -> Array:
+	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
+	var length := float(strip.get("frames", 1)) / maxf(float(strip.get("fps", 10.0)), 0.01)
+	return [anim, clampf(share, 0.0, 1.0) * length * 0.999, false]
 
 
 ## Standing still with one of its group well inside the gap (walked into, or both stopped on one spot): it steps aside,
@@ -653,22 +665,23 @@ static func strip_tex(box, from := SHEET) -> Texture2D:
 
 
 ## Something a slinger throws, or another loose piece of the sheet ("shots" in the book): {tex, frames, fps,
-## origin}, or empty.
+## origin}, or empty. Since version 118 a piece may be a picture of its own ("file": the elite slinger's big rock).
 static func shot(name: String) -> Dictionary:
 	var info: Dictionary = Art.json(BOOK).get("shots", {}).get(name, {})
-	var tex := strip_tex(info.get("box"))
+	var tex: Texture2D = Art.texture(str(info["file"])) if info.has("file") else strip_tex(info.get("box"))
 	if tex == null:
 		return {}
 	var o: Array = info.get("origin", [0, 0])
 	return {"tex": tex, "frames": int(info.get("frames", 1)), "fps": float(info.get("fps", 10)), "origin": Vector2(o[0], o[1])}
 
 
-## Draws frame `frame` of a loose piece with its origin at `at` (false if the art has none).
-static func draw_shot(ci: CanvasItem, name: String, frame: int, at: Vector2, angle := 0.0) -> bool:
+## Draws frame `frame` of a loose piece with its origin at `at` (false if the art has none), `px` world units to its
+## pixel (the old sheet's pieces are Art.PIXEL).
+static func draw_shot(ci: CanvasItem, name: String, frame: int, at: Vector2, angle := 0.0, px := Art.PIXEL) -> bool:
 	var s := shot(name)
 	if s.is_empty():
 		return false
-	Art.draw_strip(ci, s["tex"], s["frames"], frame, at, s["origin"], false, Color.WHITE, Art.PIXEL, angle)
+	Art.draw_strip(ci, s["tex"], s["frames"], frame, at, s["origin"], false, Color.WHITE, px, angle)
 	return true
 
 

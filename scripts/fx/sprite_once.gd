@@ -27,6 +27,7 @@ var wait := 0.0           # > 0: stay hidden this long before playing (a row of 
 var hold := 0.0           # > 0: once the strip has played, its last frame stays this long and fades
 var fade_tail := 0.0      # > 0 (with life): it fades out over this many of its last seconds
 var backwards := false    # the strip plays from its last frame to its first (something leaving the way it came)
+var ms: Array = []        # each frame's own time (Art.strip_frame); fps must then give the strip's whole length
 var t := 0.0
 
 
@@ -69,7 +70,9 @@ func _process(delta: float) -> void:
 
 func _frame() -> int:
 	var frame := int(t * fps)
-	if life <= 0.0:
+	if ms.size() == frames:
+		frame = Art.frame_at(ms, t, life > 0.0)
+	elif life <= 0.0:
 		frame = mini(frame, frames - 1)
 	if backwards:
 		frame = frames - 1 - posmod(frame, frames)

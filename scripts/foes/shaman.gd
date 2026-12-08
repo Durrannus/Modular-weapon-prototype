@@ -27,6 +27,8 @@ static var WARD_TIME := 3.0          # how long the warded goblin cannot be hurt
 static var WARD_CAST := 0.7
 static var WARD_REACH := 280.0
 const BEHIND := 80.0                 # how far behind the other goblins it stands
+const CAST_AFTER := 0.3              # the approved cast's last frames (the staff pointed, coming down) after the bat comes (version 118)
+var cast_done_at := -99.0            # its anim_time when the last bat came
 
 var bats: Array = []
 var cast_in := 1.2
@@ -103,6 +105,7 @@ func _fight(delta: float) -> Vector2:
 		"cast":
 			if mode_t <= 0.0:
 				_call_bats()
+				cast_done_at = anim_time
 				_set_mode("move")
 				cast_in = CAST_EVERY
 		"ward":
@@ -190,9 +193,14 @@ func _anim() -> Array:
 	if not doing.is_empty():
 		return doing
 	match mode:
+		# Version 118: the approved cast, cut where the staff points: raised over the cast, then (standing) its last
+		# frames as the bat comes. Only a picture: it may walk off at once, and then it walks.
 		"cast":
-			# The staff goes up, and comes down as the bat comes (the strip's middle frame is that moment).
-			return ["cast", 0.0 if mode_t > 0.15 else 0.2, false]
+			return _fit("cast", 1.0 - mode_t / maxf(CAST_TIME, 0.01))
+		"move":
+			var since := anim_time - cast_done_at
+			if since < CAST_AFTER and velocity.length() <= 15.0 and strips.has("release"):
+				return _fit("release", since / CAST_AFTER)
 		"ward":
 			return ["ward" if strips.has("ward") else "cast", 0.0 if mode_t > 0.15 else 0.2, false]
 	if velocity.length() > 15.0:

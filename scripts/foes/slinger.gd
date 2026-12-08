@@ -27,13 +27,14 @@ static var ELITE_ROCK := 12.0
 static var ELITE_WINDUP := 0.8
 static var ELITE_RELOAD_MIN := 2.6
 static var ELITE_RELOAD_MAX := 3.4
-static var ELITE_FLIGHT := 0.85
+static var ELITE_FLIGHT := 1.1      # (version 118, was 0.85: Darren 7 Dec, the big rock "maybe travel slower")
 static var ELITE_SPLASH := 46.0
 static var SHARDS := 6
 static var SHARD_DAMAGE := 5.0
 static var SHARD_REACH := 110.0
 static var MISS_OPEN := 0.5          # how long it is Open after a pebble of its lands on nobody (Darren's lab, version 57; was 1.0)
 const THROW_TIME := 0.3
+const THROW_UP := 42.0               # how high over its feet the shot leaves its hands, in its own pixels (the approved throw, version 118)
 const THROW_MOST := 320.0            # it does not throw farther than this
 const COVER_EVERY := 1.0
 const COVER_FAR := 300.0             # how far it will go for something to stand behind
@@ -134,6 +135,8 @@ func _throw() -> void:
 	r.from = global_position + facing * 8.0
 	r.to = aim_at
 	r.flight = ELITE_FLIGHT if elite else FLIGHT
+	r.px = art_px()
+	r.lift = THROW_UP * art_px()
 	r.damage = ELITE_ROCK if elite else PEBBLE
 	r.splash = ELITE_SPLASH if elite else SPLASH
 	r.shards = SHARDS if elite else 0
@@ -171,10 +174,12 @@ func _anim() -> Array:
 	if not doing.is_empty():
 		return doing
 	match mode:
+		# Version 118: the approved throw, cut where the shot leaves: the sling going round (the elite heaving his rock
+		# up) over the wind-up, the throw and recovery after.
 		"windup":
-			return ["windup", anim_time, true]
+			return _fit("windup", 1.0 - mode_t / maxf(ELITE_WINDUP if elite else WINDUP, 0.01))
 		"throw":
-			return ["throw", THROW_TIME - mode_t, false]
+			return _fit("throw", 1.0 - mode_t / THROW_TIME)
 	if velocity.length() > 15.0:
 		return ["move", anim_time, true]
 	return ["idle", anim_time, true]

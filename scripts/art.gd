@@ -130,6 +130,35 @@ static func part_grid(id: String) -> Texture2D:
 	return texture("parts/%s_grid.png" % id)
 
 
+## Which frame of a strip shows `t` seconds into it. Most strips are `fps` frames a second; one may give each frame a
+## time of its own, "ms" (version 118: the goblins' approved moves, drawn with a held wind-up and a long last fall),
+## and its fps then gives the same whole length for anything that only reads fps. Past its end a strip stays on its
+## last frame, unless it loops (a looping strip's frame number keeps counting: draw_strip wraps it).
+static func strip_frame(strip: Dictionary, t: float, loop := false) -> int:
+	var n := maxi(int(strip.get("frames", 1)), 1)
+	var ms: Array = strip.get("ms", [])
+	if ms.size() != n:
+		var f := int(t * float(strip.get("fps", 10)))
+		return f if loop else mini(f, n - 1)
+	return frame_at(ms, t, loop)
+
+
+## The frame showing `t` seconds into frames that last `ms` milliseconds each.
+static func frame_at(ms: Array, t: float, loop := false) -> int:
+	var total := 0.0
+	for m in ms:
+		total += float(m)
+	var at := t * 1000.0
+	if loop and total > 0.0:
+		at = fposmod(at, total)
+	var upto := 0.0
+	for i in ms.size():
+		upto += float(ms[i])
+		if at < upto:
+			return i
+	return ms.size() - 1
+
+
 ## Draws frame `frame` of a horizontal strip with its feet origin at `feet`.
 ## Sprites face right (or are already drawn per direction); flip mirrors them.
 static func draw_strip(ci: CanvasItem, tex: Texture2D, frames: int, frame: int, feet: Vector2,

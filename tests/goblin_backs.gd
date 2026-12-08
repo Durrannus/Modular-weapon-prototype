@@ -13,12 +13,18 @@ extends SceneTree
 ## Version 115: the new look's goblins (PixelLab, tools/new_art/cut_cast.py) are drawn from the side (facing right,
 ## mirrored for left), the back and the FRONT, each strip a picture of its own ("views": "four"). Seen going up the
 ## screen they show their back and coming down it their front, neither mirrored; across the screen their side.
+##
+## Version 118: Darren's approved attack, hurt and death moves (tools/new_art/cut_goblin_moves.py) fitted to each
+## kind's own times (`_moves`): the drawn wind-up ends as the blow lands, the blow plays on through what follows, the
+## fall is drawn at the goblin's own size and lies a moment, the elite slinger throws his own boulder, slower.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const Art := preload("res://scripts/art.gd")
+const Rock := preload("res://scripts/foes/rock.gd")
+const Slinger := preload("res://scripts/foes/slinger.gd")
 const HOME := Vector2(640, 560)
 ## The game's kinds that turn their backs, and the name each goes by in the book.
 const KINDS := {"goblin": "goblin", "slinger": "slinger", "scrap_brute": "brute", "shaman": "shaman"}
@@ -57,6 +63,7 @@ func _run() -> void:
 	await _walking()
 	await _blows()
 	await _falls()
+	await _moves()
 	await _behind()
 	await _hounds()
 	m.queue_free()
@@ -90,10 +97,24 @@ func _book() -> void:
 				continue
 			plain += 1
 			var side: Dictionary = strips[anim]
+			var length := float(side["frames"]) / float(side["fps"])
 			for v in ["", "_back", "_front"]:
 				var it: Dictionary = strips.get(anim + v, {})
-				_check(not it.is_empty() and int(it.get("frames", 0)) == int(side["frames"]) and float(it.get("fps", 0)) == float(side["fps"]) and it.get("loop", true) == side.get("loop", true),
-					"%s %s%s: it is there, with the side's frames and timing" % [name, anim, v])
+				# Version 118: a drawn move may have more or fewer frames in one view than another (each frame with
+				# its own time, "ms"); every view still lasts as long as the side's (foe.gd _fit plays them by share).
+				var same: bool = not it.is_empty() and it.get("loop", true) == side.get("loop", true)
+				if same and int(it.get("frames", 0)) != int(side["frames"]):
+					same = it.has("ms") and side.has("ms")
+				if same:
+					same = absf(float(it["frames"]) / float(it["fps"]) - length) < 0.002
+				_check(same, "%s %s%s: it is there, as long as the side's (%d frames)" % [name, anim, v, int(it.get("frames", 0))])
+				var ms: Array = it.get("ms", [])
+				if not ms.is_empty():
+					var total := 0.0
+					for m in ms:
+						total += float(m)
+					_check(ms.size() == int(it["frames"]) and absf(total / 1000.0 - float(it["frames"]) / float(it["fps"])) < 0.002,
+						"%s %s%s: a time for each frame, adding up to its length" % [name, anim, v])
 				if it.is_empty():
 					continue
 				var tex: Texture2D = Art.texture(str(it.get("file", "")))
@@ -264,9 +285,12 @@ func _views() -> void:
 		_check(lows.max() - lows.min() <= 1, "%s: standing, its feet stay where they are when it turns (%s)" % [label, str(lows)])
 		# The side picture has its weapon on one side: facing left must not be the same picture as facing right.
 		_check(_same(side_r, side_l) > 20, "(%s: its side is not the same both ways round)" % label)
-		# For keeping apart, its width is the frame's as before (the frames did not change).
-		var f: Array = Art.json(Foe.BOOK)["enemies"][e.art_name()]["frame"]
-		_check(is_equal_approx(e.body_w(), float(f[0]) * e.art_px() * 0.8), "%s: the room it keeps is as before" % label)
+		# For keeping apart, its width is its standing frame's, as before (version 118's frames grew round the drawn
+		# moves: a raised club, a body lying down; "stand_w" is the width it had standing).
+		var info: Dictionary = Art.json(Foe.BOOK)["enemies"][e.art_name()]
+		var f: Array = info["frame"]
+		_check(int(info.get("stand_w", 0)) > 0 and int(info["stand_w"]) <= int(f[0]) and is_equal_approx(e.body_w(), float(info["stand_w"]) * e.art_px() * 0.8),
+			"%s: the room it keeps is its standing frame's, as before" % label)
 		e.queue_free()
 		await _frames(1)
 
@@ -405,15 +429,117 @@ func _falls() -> void:
 		_seen(e, v[0])
 		var want: Texture2D = e._art_tex(str(v[1]))
 		var parent: Node = e.get_parent()
+		var before := parent.get_children()      # (the last one's body may still lie there: version 118's falls last longer)
 		e.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(1)
 		var found := false
 		for c in parent.get_children():
-			if c is SpriteOnce and c.texture == want:
+			if c is SpriteOnce and c.texture == want and not before.has(c):
 				found = true
 				_check(c.flip == bool(v[2]), "a goblin facing %s falls the way round it stood" % str(v[0]))
 		_check(found, "a goblin facing %s falls in its %s picture" % [str(v[0]), str(v[1])])
 		await _frames(30)
+
+
+## Version 118's approved moves, fitted to the game's own times.
+func _moves() -> void:
+	await _clear()
+	# A strip may give each frame its own time.
+	var st := {"frames": 3, "fps": 10.0, "ms": [100, 50, 150]}
+	_check(Art.strip_frame(st, 0.0) == 0 and Art.strip_frame(st, 0.12) == 1 and Art.strip_frame(st, 0.16) == 2 and Art.strip_frame(st, 9.0) == 2,
+		"a strip with a time for each frame shows each for its own time, then stays on its last")
+	_check(Art.strip_frame(st, 0.31, true) == 0, "a looping one goes round")
+	_check(Art.strip_frame({"frames": 4, "fps": 8.0}, 0.3) == 2 and Art.strip_frame({"frames": 4, "fps": 8.0}, 0.9, true) == 7,
+		"one without shows fps frames a second, as before")
+	# Each wind-up is drawn up to the blow: its last frame shows just before the blow, the blow's first as it lands.
+	var cases := [["goblin", false, "windup", "chop", "WINDUP"], ["slinger", false, "windup", "throw", "WINDUP"],
+		["slinger", true, "windup", "throw", "ELITE_WINDUP"], ["scrap_brute", false, "windup", "swing", "WINDUP"],
+		["scrap_brute", true, "windup", "swing", "WINDUP"], ["shaman", false, "cast", "", "CAST_TIME"], ["shaman", true, "cast", "", "CAST_TIME"]]
+	for c in cases:
+		var e = _put(str(c[0]), Vector2(0, 220), bool(c[1]))
+		await _frames(2)
+		var label := "%s%s" % [c[0], " elite" if c[1] else ""]
+		var wind: float = e.get(str(c[4]))
+		for face in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			_seen(e, face)
+			e.hit_anim = 99.0
+			e.startled = 0.0
+			e.mode = str(c[2])
+			e.mode_t = wind
+			var first: Dictionary = e._sprite()
+			e.mode_t = wind * 0.01
+			var last: Dictionary = e._sprite()
+			_check(str(first.get("anim")) == str(c[2]) and int(first.get("frame", -1)) == 0 and int(last.get("frame", -1)) == int(last.get("frames", 0)) - 1 and int(last["frames"]) >= 4,
+				"%s facing %s: its drawn wind-up runs from its first frame to its last over the wind-up (%d of %d)" % [label, str(face), int(last.get("frame", -1)), int(last.get("frames", 0))])
+			if str(c[3]) != "":
+				e.mode = str(c[3])
+				e.mode_t = {"chop": e.get("CHOP_TIME"), "throw": e.get("THROW_TIME"), "swing": e.get("SWING_TIME")}[str(c[3])]
+				var blow: Dictionary = e._sprite()
+				_check(str(blow.get("anim")) == str(c[3]) and int(blow.get("frame", -1)) == 0, "%s facing %s: the blow's first frame as it lands" % [label, str(face)])
+		# What comes after the blow goes on from it.
+		_seen(e, Vector2.RIGHT)
+		if str(c[0]) == "goblin":
+			e.mode = "rest"
+			e.mode_t = e.REST * 0.5
+			var rest: Dictionary = e._sprite()
+			e.mode_t = 0.01
+			var end: Dictionary = e._sprite()
+			_check(str(rest.get("anim")) == "chop" and int(rest["frame"]) > 0 and int(end["frame"]) == int(end["frames"]) - 1,
+				"a goblin's stab plays on through its rest and stays drawn back (%d, %d)" % [int(rest.get("frame", -1)), int(end.get("frame", -1))])
+		elif str(c[0]) == "scrap_brute":
+			e.mode = "open"
+			e.after_swing = true
+			var open: Dictionary = e._sprite()
+			_check(str(open.get("anim")) == "swing" and int(open["frame"]) == int(open["frames"]) - 1, "%s: Open after a swing, it stays as the swing ended, the club down" % label)
+			e.after_swing = false
+			_check(str(e._sprite().get("anim")) == "open", "%s: Open after a bash, as before" % label)
+			e.mode = "windup"
+			e.mode_t = 0.2
+			e.hit_anim = 0.0
+			_check(str(e._sprite().get("anim")) == "windup", "%s: a hit does not hide its wind-up" % label)
+			e.hit_anim = 99.0
+		elif str(c[0]) == "shaman":
+			e.mode = "move"
+			e.velocity = Vector2.ZERO
+			e.cast_done_at = e.anim_time - 0.01
+			var rel: Dictionary = e._sprite()
+			_check(str(rel.get("anim")) == "release" and int(rel["frame"]) == 0, "%s: as the bat comes, the staff points (the drawn cast's end)" % label)
+			e.cast_done_at = e.anim_time - 1.0
+			_check(str(e._sprite().get("anim")) == "idle", "%s: then it stands as before" % label)
+		e.mode = "idle"
+		e.queue_free()
+		await _frames(2)
+	# The fall is drawn at the goblin's own size, each frame for its own time, and its body lies a moment.
+	for elite in [false, true]:
+		var e = _put("scrap_brute", Vector2(300, 0), elite)
+		await _frames(2)
+		var px: float = e.art_px()
+		var parent: Node = e.get_parent()
+		var before := parent.get_children()
+		e.take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(1)
+		var fall = null
+		for c in parent.get_children():
+			if c is SpriteOnce and not before.has(c) and c.frames == 8:
+				fall = c
+		_check(fall != null and is_equal_approx(fall.size * Art.PIXEL, px) and fall.ms.size() == 8 and fall.hold > 0.0,
+			"a brute%s falls at its own size (%.2f world units a pixel), its fall drawn in eight frames, then lies a moment" % [" elite" if elite else "", px])
+	# The elite slinger heaves his own boulder, slower than a pebble, from his hands.
+	var s = _put("slinger", Vector2(0, 160), true)
+	await _frames(2)
+	s.target = p
+	s._throw()
+	var rock = null
+	for c in s.get_parent().get_children():
+		if c is Rock and c.kind == "rock":
+			rock = c
+	_check(not Foe.shot("big_rock").is_empty(), "the elite slinger's boulder is in the book")
+	_check(rock != null and is_equal_approx(rock.px, s.art_px()) and rock.lift > 30.0 and rock.flight == Slinger.ELITE_FLIGHT and Slinger.ELITE_FLIGHT > Slinger.FLIGHT * 2.0,
+		"he throws it at his own size from over his head, slower than a pebble (%.2f s against %.2f)" % [Slinger.ELITE_FLIGHT, Slinger.FLIGHT])
+	if rock != null:
+		rock.queue_free()
+	s.queue_free()
+	await _frames(2)
 
 
 ## Flank's "behind" follows the view: seen from behind, its back is down the screen.

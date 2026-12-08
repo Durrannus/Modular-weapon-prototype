@@ -38,6 +38,7 @@ var bash_left := 0.0
 var struck := {}
 var swung := false
 var swing_missed := false           # its last swing hit nobody
+var after_swing := false       # Open after a swing (not a bash): it stays as its swing ended, the club down (version 118)
 var block_anim := 9.0          # seconds since a blow last landed on the shield
 var _blocked_tick := -1
 
@@ -124,12 +125,14 @@ func _fight(delta: float) -> Vector2:
 						p.take_damage(ELITE_CLUB if elite else CLUB, global_position, self)
 			if mode_t <= 0.0:
 				_set_mode("open", OPEN)
+				after_swing = true
 				# A swing that hit nobody: it is Open (the Striker's word) for the second its shield is down.
 				if swing_missed:
 					open_for(OPEN)
 		"open":
 			if mode_t <= 0.0:
 				_set_mode("advance")
+				after_swing = false
 				cool = 0.5
 		"bash_windup":
 			if mode_t > LOCK_TIME:
@@ -155,6 +158,7 @@ func _fight(delta: float) -> Vector2:
 						Sfx.play(self, "anvil", -12.0, 0.7)
 			if bash_left <= 0.0 or (get_slide_collision_count() > 0 and bash_left < BASH_DIST - 40.0):
 				_set_mode("open", OPEN + 0.2)
+				after_swing = false
 				if struck.is_empty():
 					open_for(OPEN + 0.2)
 				return Vector2.ZERO
@@ -233,17 +237,22 @@ func _anim() -> Array:
 	if not block_strip.is_empty() and block_anim < float(block_strip["frames"]) / float(block_strip["fps"]) and guarding():
 		return ["block", block_anim, false]
 	var hit_strip: Dictionary = strips.get("hit", {})
-	if not mode in ["bash", "bash_windup"] and not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
+	# (It does not flinch while it winds up and swings either, version 118: the drawn wind-up stays readable.)
+	if not mode in ["bash", "bash_windup", "windup", "swing"] and not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
 		return ["hit", hit_anim, false]
 	var doing := _life_anim()
 	if not doing.is_empty():
 		return doing
 	match mode:
+		# Version 118: the approved swing, cut where the club comes down: the raise over the wind-up, the blow over
+		# the swing (the club lands a tenth of a second in), and Open after it, the club still down.
 		"windup":
-			return ["windup", anim_time, true]
+			return _fit("windup", 1.0 - mode_t / maxf(WINDUP, 0.01))
 		"swing":
-			return ["swing", SWING_TIME - mode_t, false]
+			return _fit("swing", 1.0 - mode_t / SWING_TIME)
 		"open":
+			if after_swing and strips.has("swing"):
+				return _fit("swing", 1.0)
 			return ["open", anim_time, true]
 		"bash_windup":
 			return ["bash_windup", anim_time, true]

@@ -148,11 +148,13 @@ func _anim() -> Array:
 		return doing
 	match mode:
 		"windup":
-			return ["windup", WINDUP - mode_t, false]
+			return _fit("windup", 1.0 - mode_t / maxf(WINDUP, 0.01))
+		# Version 118: the approved stab lands on its first frame and plays as drawn (about half a second), on through
+		# the rest that follows; its last frame (the spear drawn back) stays until the rest is over.
 		"chop":
 			return ["chop", CHOP_TIME - mode_t, false]
 		"rest":
-			return ["chop", 9.0, false]          # (the last frame held: the cleaver on the ground)
+			return ["chop", CHOP_TIME + REST - mode_t, false]
 	if velocity.length() > 15.0:
 		return ["move", anim_time, true]
 	return ["idle", anim_time, true]

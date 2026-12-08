@@ -35,6 +35,8 @@ var dir := Vector2.RIGHT       # a shard's heading
 var left := 0.0                # a shard: how far it still flies
 var t := 0.0
 var done := false
+var px := Art.NEW_PX * 1.44    # the big rock is drawn at its thrower's pixel size (slinger.gd sets it; this is an elite's)
+var lift := 0.0                # how high over the ground it leaves the thrower's hands (world units): it starts there
 
 
 func _ready() -> void:
@@ -128,7 +130,7 @@ func _draw() -> void:
 			draw_rect(Rect2(-3, -11, 6, 6), Color("#8c8894"))
 		return
 	var k := clampf(t / flight, 0.0, 1.0)
-	var up := sin(k * PI) * ARC * (1.3 if kind == "rock" else 1.0)
+	var up := sin(k * PI) * ARC * (1.3 if kind == "rock" else 1.0) + (1.0 - k) * lift
 	# Its own shadow on the ground under it (not a mark of where it will hurt): small and faint while the rock is
 	# high, and growing broad and dark as it comes down, so you see it fall. Three rows, in whole art pixels.
 	var near := 1.0 - sin(k * PI)
@@ -137,7 +139,11 @@ func _draw() -> void:
 	draw_rect(Rect2(-half + Art.PIXEL, -2.0 * Art.PIXEL, half * 2.0 - 2.0 * Art.PIXEL, Art.PIXEL), shade)
 	draw_rect(Rect2(-half, -Art.PIXEL, half * 2.0, 2.0 * Art.PIXEL), shade)
 	draw_rect(Rect2(-half + Art.PIXEL, Art.PIXEL, half * 2.0 - 2.0 * Art.PIXEL, Art.PIXEL), shade)
-	var info := Foe.shot(kind)
+	# The elite's rock is the boulder of his approved throw since version 118, drawn at his own pixel size and
+	# turning slowly; the slinger's pebble is the old sheet's.
+	var shown := "big_rock" if kind == "rock" and not Foe.shot("big_rock").is_empty() else kind
+	var info := Foe.shot(shown)
 	var frame := int(t * float(info.get("fps", 10))) if not info.is_empty() else 0
-	if not Foe.draw_shot(self, kind, frame, Vector2(0, -up - 10.0)):
+	var big := shown == "big_rock"
+	if not Foe.draw_shot(self, shown, frame, Vector2(0, -up - (14.0 if big else 10.0)), 0.0, px if big else Art.PIXEL):
 		draw_rect(Rect2(-4, -up - 14.0, 8, 8), Color("#8c8894"))

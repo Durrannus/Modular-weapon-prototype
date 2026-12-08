@@ -648,6 +648,11 @@ func _die() -> void:
 		splat.glow_texture = _art_tex(fall + "_glow")
 		splat.frames = int(info["strips"][fall]["frames"])
 		splat.fps = float(info["strips"][fall]["fps"])
+		# Version 118: each frame its own time, the last (lying) frame held a moment, fading; and at the enemy's own
+		# pixel size (the new look's goblins are 0.8 world units a pixel times an elite's growth, not Art.PIXEL).
+		splat.ms = info["strips"][fall].get("ms", [])
+		splat.hold = float(info["strips"][fall].get("hold", 0.0))
+		splat.size = art_px() / Art.PIXEL
 		splat.origin = seen[2]
 		splat.feet = _feet()
 		splat.flip = bool(seen[1])
@@ -743,9 +748,7 @@ func _sprite() -> Dictionary:
 		glow = _art_tex("glow")
 	if tex == null or strip.is_empty():
 		return {}
-	var frame := int(float(a[1]) * float(strip["fps"]))
-	if not a[2]:
-		frame = mini(frame, int(strip["frames"]) - 1)
+	var frame := Art.strip_frame(strip, float(a[1]), bool(a[2]))
 	return {"tex": tex, "glow": glow, "frames": int(strip["frames"]), "frame": frame, "origin": seen[2], "flip": bool(seen[1]), "anim": anim, "shown": shown}
 
 
