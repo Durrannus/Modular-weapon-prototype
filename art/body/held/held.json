@@ -1,0 +1,625 @@
+{
+ "note": "Darren's approved player weapon animations (sprite thread hand-off, 7 Dec 2026), baked by tools/new_art/cut_held.py. Rows: flow south, east, north, then walk south, east, north (west = east mirrored). Flow columns 0-7 standing, 8-9 readying, 10-15 the blow, 16-17 back. 'ms' are the approved frame times; 'hit' is the column the blow lands (the arrow or bolt leaves) on. Two examples of each kind are drawn; a copper or bronze one is recoloured to the weapon's metal.",
+ "rows": [
+  "flow_south",
+  "flow_east",
+  "flow_north",
+  "walk_south",
+  "walk_east",
+  "walk_north"
+ ],
+ "cols": 18,
+ "walk_ms": 110,
+ "kinds": {
+  "sword": {
+   "ms": [
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    70,
+    70,
+    90,
+    90,
+    140,
+    50,
+    110,
+    170,
+    90,
+    90
+   ],
+   "hit": 13,
+   "box": [
+    0,
+    0
+   ]
+  },
+  "hammer": {
+   "ms": [
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    80,
+    80,
+    140,
+    90,
+    130,
+    50,
+    180,
+    120,
+    90,
+    90
+   ],
+   "hit": 14,
+   "box": [
+    16,
+    14
+   ]
+  },
+  "bow": {
+   "ms": [
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    90,
+    90,
+    110,
+    110,
+    260,
+    70,
+    130,
+    160,
+    110,
+    110
+   ],
+   "hit": 14,
+   "box": [
+    0,
+    0
+   ]
+  },
+  "staff": {
+   "ms": [
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    120,
+    90,
+    90,
+    100,
+    130,
+    240,
+    90,
+    110,
+    120,
+    100,
+    100
+   ],
+   "hit": 12,
+   "box": [
+    24,
+    20
+   ]
+  }
+ },
+ "items": {
+  "copper_sabre": {
+   "kind": "sword",
+   "metal": "copper",
+   "shapes": [
+    "sabre",
+    "falchion"
+   ]
+  },
+  "bronze_broadsword": {
+   "kind": "sword",
+   "metal": "bronze",
+   "shapes": []
+  },
+  "tin_maul": {
+   "kind": "hammer",
+   "metal": "tin",
+   "shapes": []
+  },
+  "copper_warhammer": {
+   "kind": "hammer",
+   "metal": "copper",
+   "shapes": [
+    "warhammer",
+    "spiked"
+   ]
+  },
+  "tin_shortbow": {
+   "kind": "bow",
+   "metal": "tin",
+   "shapes": []
+  },
+  "copper_recurve": {
+   "kind": "bow",
+   "metal": "copper",
+   "shapes": [
+    "recurve"
+   ]
+  },
+  "tin_crook": {
+   "kind": "staff",
+   "metal": "tin",
+   "shapes": []
+  },
+  "copper_orb": {
+   "kind": "staff",
+   "metal": "copper",
+   "shapes": [
+    "orb"
+   ]
+  }
+ },
+ "bodies": {
+  "man": {
+   "copper_sabre": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      51,
+      80
+     ],
+     "north": [
+      48,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "man_copper_sabre_tin.png",
+     "copper": "man_copper_sabre_copper.png",
+     "bronze": "man_copper_sabre_bronze.png"
+    }
+   },
+   "bronze_broadsword": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      51,
+      80
+     ],
+     "north": [
+      48,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "man_bronze_broadsword_tin.png",
+     "copper": "man_bronze_broadsword_copper.png",
+     "bronze": "man_bronze_broadsword_bronze.png"
+    }
+   },
+   "tin_maul": {
+    "cell": [
+     128,
+     110
+    ],
+    "feet": {
+     "south": [
+      67,
+      94
+     ],
+     "east": [
+      68,
+      94
+     ],
+     "north": [
+      62,
+      91
+     ]
+    },
+    "sheets": {
+     "tin": "man_tin_maul_tin.png"
+    }
+   },
+   "copper_warhammer": {
+    "cell": [
+     128,
+     110
+    ],
+    "feet": {
+     "south": [
+      67,
+      94
+     ],
+     "east": [
+      68,
+      94
+     ],
+     "north": [
+      62,
+      91
+     ]
+    },
+    "sheets": {
+     "tin": "man_copper_warhammer_tin.png",
+     "copper": "man_copper_warhammer_copper.png",
+     "bronze": "man_copper_warhammer_bronze.png"
+    }
+   },
+   "tin_shortbow": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      51,
+      80
+     ],
+     "north": [
+      46,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "man_tin_shortbow_tin.png"
+    }
+   },
+   "copper_recurve": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      51,
+      80
+     ],
+     "north": [
+      46,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "man_copper_recurve_tin.png",
+     "copper": "man_copper_recurve_copper.png",
+     "bronze": "man_copper_recurve_bronze.png"
+    }
+   },
+   "tin_crook": {
+    "cell": [
+     144,
+     136
+    ],
+    "feet": {
+     "south": [
+      75,
+      100
+     ],
+     "east": [
+      75,
+      100
+     ],
+     "north": [
+      72,
+      97
+     ]
+    },
+    "sheets": {
+     "tin": "man_tin_crook_tin.png"
+    },
+    "tip": {
+     "south": [
+      97.0,
+      52.0
+     ],
+     "east": [
+      106.0,
+      49.0
+     ],
+     "north": [
+      93.0,
+      43.0
+     ]
+    }
+   },
+   "copper_orb": {
+    "cell": [
+     144,
+     136
+    ],
+    "feet": {
+     "south": [
+      75,
+      100
+     ],
+     "east": [
+      75,
+      100
+     ],
+     "north": [
+      72,
+      97
+     ]
+    },
+    "sheets": {
+     "tin": "man_copper_orb_tin.png",
+     "copper": "man_copper_orb_copper.png",
+     "bronze": "man_copper_orb_bronze.png"
+    },
+    "tip": {
+     "south": [
+      95.0,
+      48.0
+     ],
+     "east": [
+      104.0,
+      44.0
+     ],
+     "north": [
+      88.0,
+      39.0
+     ]
+    }
+   }
+  },
+  "woman": {
+   "copper_sabre": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      52,
+      79
+     ],
+     "east": [
+      50,
+      80
+     ],
+     "north": [
+      47,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "woman_copper_sabre_tin.png",
+     "copper": "woman_copper_sabre_copper.png",
+     "bronze": "woman_copper_sabre_bronze.png"
+    }
+   },
+   "bronze_broadsword": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      52,
+      79
+     ],
+     "east": [
+      50,
+      80
+     ],
+     "north": [
+      47,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "woman_bronze_broadsword_tin.png",
+     "copper": "woman_bronze_broadsword_copper.png",
+     "bronze": "woman_bronze_broadsword_bronze.png"
+    }
+   },
+   "tin_maul": {
+    "cell": [
+     128,
+     110
+    ],
+    "feet": {
+     "south": [
+      66,
+      93
+     ],
+     "east": [
+      68,
+      93
+     ],
+     "north": [
+      63,
+      92
+     ]
+    },
+    "sheets": {
+     "tin": "woman_tin_maul_tin.png"
+    }
+   },
+   "copper_warhammer": {
+    "cell": [
+     128,
+     110
+    ],
+    "feet": {
+     "south": [
+      66,
+      93
+     ],
+     "east": [
+      68,
+      93
+     ],
+     "north": [
+      63,
+      92
+     ]
+    },
+    "sheets": {
+     "tin": "woman_copper_warhammer_tin.png",
+     "copper": "woman_copper_warhammer_copper.png",
+     "bronze": "woman_copper_warhammer_bronze.png"
+    }
+   },
+   "tin_shortbow": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      50,
+      80
+     ],
+     "north": [
+      46,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "woman_tin_shortbow_tin.png"
+    }
+   },
+   "copper_recurve": {
+    "cell": [
+     96,
+     96
+    ],
+    "feet": {
+     "south": [
+      51,
+      80
+     ],
+     "east": [
+      50,
+      80
+     ],
+     "north": [
+      46,
+      77
+     ]
+    },
+    "sheets": {
+     "tin": "woman_copper_recurve_tin.png",
+     "copper": "woman_copper_recurve_copper.png",
+     "bronze": "woman_copper_recurve_bronze.png"
+    }
+   },
+   "tin_crook": {
+    "cell": [
+     144,
+     136
+    ],
+    "feet": {
+     "south": [
+      75,
+      100
+     ],
+     "east": [
+      74,
+      99
+     ],
+     "north": [
+      71,
+      97
+     ]
+    },
+    "sheets": {
+     "tin": "woman_tin_crook_tin.png"
+    },
+    "tip": {
+     "south": [
+      95.0,
+      52.0
+     ],
+     "east": [
+      105.0,
+      50.0
+     ],
+     "north": [
+      90.0,
+      44.0
+     ]
+    }
+   },
+   "copper_orb": {
+    "cell": [
+     144,
+     136
+    ],
+    "feet": {
+     "south": [
+      75,
+      100
+     ],
+     "east": [
+      74,
+      99
+     ],
+     "north": [
+      71,
+      97
+     ]
+    },
+    "sheets": {
+     "tin": "woman_copper_orb_tin.png",
+     "copper": "woman_copper_orb_copper.png",
+     "bronze": "woman_copper_orb_bronze.png"
+    },
+    "tip": {
+     "south": [
+      93.0,
+      48.0
+     ],
+     "east": [
+      103.0,
+      45.0
+     ],
+     "north": [
+      86.0,
+      40.0
+     ]
+    }
+   }
+  }
+ }
+}

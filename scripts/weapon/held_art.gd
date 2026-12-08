@@ -1,0 +1,128 @@
+extends RefCounted
+## The new look's bodies holding their weapon (version 117): Darren's approved animations (the sprite thread's
+## hand-off, 7 Dec 2026, "Pass all approved to prototype builder"), each frame the whole body with the weapon drawn in
+## its hands. Baked by tools/new_art/cut_held.py into art/body/held/ (its book, held.json, says what each row and
+## column is, the approved frame times and the column each blow lands on).
+##
+## Two examples of each weapon kind are drawn (sword: copper sabre, bronze broadsword; hammer: tin maul, copper
+## warhammer; bow: tin shortbow, copper recurve; staff: tin crook, copper orb). A weapon is shown as the example its
+## head's shape is nearest to, in its own metal: a copper or bronze example is baked again in each other metal, a tin
+## one is not (so a copper or bronze maul, shortbow or crook shows the other example). Drawing every forge part in the
+## hands from a hand track is the agreed next step; until then other shapes are shown as one of the two (Claude's).
+
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Art := preload("res://scripts/art.gd")
+
+const DIR := "body/held/"
+const ROWS := {"flow": 0, "walk": 3}
+const DIRS := {"down": 0, "right": 1, "left": 1, "up": 2}
+const FLOW_STAND := 8        # columns 0-7: standing
+const FLOW_READY := 8        # 8-9: readying
+const FLOW_BLOW := 10        # 10-15: the blow
+const FLOW_BACK := 16        # 16-17: back to standing
+
+
+static func book() -> Dictionary:
+	return Art.json(DIR + "held.json")
+
+
+## The table a weapon's head is in, by kind.
+static func _head_shape(weapon: Dictionary) -> String:
+	var id := str(weapon.get("blade", ""))
+	for table in [SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS]:
+		if (table as Dictionary).has(id):
+			return str((table as Dictionary)[id].get("shape", ""))
+	return ""
+
+
+## [example, metal] to show this weapon as, or [] when there is none for it.
+static func pick(weapon: Dictionary) -> Array:
+	var kind := str(weapon.get("weapon", "sword"))
+	var items: Dictionary = book().get("items", {})
+	var shape := _head_shape(weapon)
+	var metal := SwingBuild.metal_of(str(weapon.get("blade", "")))
+	var plain := ""       # the kind's example with no shapes of its own: every other shape
+	var chosen := ""
+	var coloured := ""    # the kind's copper or bronze example (it can be any metal)
+	for id in items:
+		var info: Dictionary = items[id]
+		if str(info.get("kind", "")) != kind:
+			continue
+		if str(info.get("metal", "")) != "tin":
+			coloured = id
+		if shape in (info.get("shapes", []) as Array):
+			chosen = id
+		elif (info.get("shapes", []) as Array).is_empty():
+			plain = id
+	if chosen == "":
+		chosen = plain
+	if chosen == "":
+		return []
+	var own := str(items[chosen].get("metal", ""))
+	if metal == own or not metal in ["tin", "copper", "bronze"]:
+		return [chosen, own]          # (iron, wood and found parts show the example as it was drawn)
+	if own == "tin" and coloured != "":
+		chosen = coloured             # (a tin example is never recoloured)
+	return [chosen, metal]
+
+
+## What a body shows for this weapon: {tex, cell, feet: {down, right, up}, tip, kind, ms, hit, item, metal}, or {}.
+static func look(body: String, weapon: Dictionary) -> Dictionary:
+	var p := pick(weapon)
+	if p.is_empty():
+		return {}
+	var b: Dictionary = book().get("bodies", {}).get(body, {}).get(p[0], {})
+	var sheet := str(b.get("sheets", {}).get(p[1], ""))
+	if sheet == "":
+		return {}
+	var tex := Art.texture(DIR + sheet)
+	if tex == null:
+		return {}
+	var kind := str(book()["items"][p[0]]["kind"])
+	var k: Dictionary = book().get("kinds", {}).get(kind, {})
+	var cell: Array = b.get("cell", [96, 96])
+	var feet := {}
+	var tip := {}
+	for d in ["south", "east", "north"]:
+		var f: Array = b.get("feet", {}).get(d, [48, 80])
+		feet[d] = Vector2(float(f[0]), float(f[1]))
+		if b.has("tip"):
+			var t: Array = b["tip"][d]
+			tip[d] = Vector2(float(t[0]), float(t[1]))
+	return {"tex": tex, "cell": Vector2(float(cell[0]), float(cell[1])), "feet": feet, "tip": tip, "kind": kind,
+		"ms": k.get("ms", []), "hit": int(k.get("hit", 13)), "item": p[0], "metal": p[1],
+		"walk_ms": float(book().get("walk_ms", 110))}
+
+
+## The row's direction name for a facing ("left" is "right" mirrored).
+static func dir_name(facing: String) -> String:
+	return ["south", "east", "north"][int(DIRS.get(facing, 0))]
+
+
+## Which of the blow's columns shows at `t` into a blow whose hit lands at `hit_at` and which ends at `end`: the
+## columns before the hit (from `first`) share the time up to it, the hit column and those after it the rest, each by
+## its approved time ("ms"), so the blow lands, or the arrow or bolt leaves, as the hit column starts.
+static func blow_column(ms: Array, hit: int, first: int, t: float, hit_at: float, end: float) -> int:
+	if t < hit_at and hit > first:
+		return _share(ms, first, hit, clampf(t / maxf(hit_at, 0.001), 0.0, 0.9999))
+	return _share(ms, hit, FLOW_BACK, clampf((t - hit_at) / maxf(end - hit_at, 0.001), 0.0, 0.9999))
+
+
+## The approved time (ms) of the columns from `first` up to the hit column: the readying and the wind-up.
+static func windup_ms(ms: Array, hit: int, first: int) -> float:
+	var total := 0.0
+	for c in range(first, hit):
+		total += float(ms[c]) if c < ms.size() else 100.0
+	return total
+
+
+static func _share(ms: Array, from: int, to: int, share: float) -> int:
+	var total := 0.0
+	for c in range(from, to):
+		total += float(ms[c]) if c < ms.size() else 100.0
+	var at := share * total
+	for c in range(from, to):
+		at -= float(ms[c]) if c < ms.size() else 100.0
+		if at < 0.0:
+			return c
+	return to - 1

@@ -90,7 +90,7 @@ func _shots(count: int) -> void:
 		await _frames(1)
 		if p.current_step < 0:
 			break
-	await _frames(40)
+	await _frames(50)     # (40, and 10 more since version 117: the shot leaves later in its step, after the wind-up)
 	p._reset_combo()
 
 

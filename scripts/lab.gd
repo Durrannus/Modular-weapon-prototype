@@ -179,6 +179,8 @@ static func _build_rows() -> void:
 	_add(p, g, "A finisher takes", _moves("time", 0.45), "s", 0.01, 0.3, 1.5, "chain_heavy")
 	g = "Held blows (Hunter's bow, sledge)"
 	_add(p, g, "Held this long past the wind-up at most", "build:HOLD_TIME", "s", 0.05, 0.1, 5.0)
+	g = "The new look's attack frames"
+	_add(p, g, "Wind-up shown, of the drawn time", "player:HELD_WINDUP", "%", 0.05, 0.0, 1.0)
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)

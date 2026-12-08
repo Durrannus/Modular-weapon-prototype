@@ -304,7 +304,8 @@ func _run() -> void:
 	p.input.attack_pressed = true
 	await _frames(1)
 	p.input.attack_pressed = false
-	var wind := float(Player.MOVES["held_shot"]["windup"]) / float(p.weapon["speed"])
+	# (Plus the new look's lead-in, the approved wind-up shown first: version 117.)
+	var wind: float = float(Player.MOVES["held_shot"]["windup"]) / float(p.weapon["speed"]) + p.step_lead
 	await _frames(int(wind * 60.0) + 15)
 	_check(p.hit_time >= 0.0 and _arrows().is_empty() and p.hold_t > 0.0, "held, the arrow waits on the string past its wind-up")
 	var waited := 15
@@ -403,13 +404,15 @@ func _run() -> void:
 	p.input.attack_pressed = true
 	await _frames(1)
 	p.input.attack_pressed = false
-	await _frames(int(float(Player.MOVES["sledge_slam"]["windup"]) / float(p.weapon["speed"]) * 60.0) + 10)
+	await _frames(int((float(Player.MOVES["sledge_slam"]["windup"]) / float(p.weapon["speed"]) + p.step_lead) * 60.0) + 10)
 	var waiting: bool = p.hit_time >= 0.0 and p.hold_t > 0.0
 	# (Version 102: held up there, the sledge is still in the hands, wound up over the head, and no swing has begun.)
 	var top_a := -PI * 0.5 - 0.3
 	_check(waiting and p._held_now() and not p._attack_pose()[2] and absf(wrapf(p.pose_angle - top_a, -PI, PI)) < 0.2 and p.smear_t0 < 0.0,
 		"while it is held the sledge stays up over the head and nothing is swung yet (angle %.2f, smear %.2f)" % [p.pose_angle, p.smear_t0])
-	await _frames(int(SwingBuild.HOLD_TIME * 60.0) + 20)
+	# (Let go 6 ticks after it would have gone by itself: since version 117 the time after the hit is shorter, the
+	# wind-up shown first, so 20 ticks would already chain into the next blow.)
+	await _frames(int(SwingBuild.HOLD_TIME * 60.0) + 6)
 	p.input.attack_held = false
 	await _frames(4)
 	_check(p.smear_t0 >= 0.0, "let go, the slam comes down with its swing")

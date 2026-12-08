@@ -168,7 +168,8 @@ func _run() -> void:
 	slowest_scale = 1.0
 	var sx: float = slime.global_position.x
 	await _tap_attack(3)
-	await _frames(10)
+	# (Plus the new look's lead-in, the approved wind-up shown first: version 117.)
+	await _frames(10 + int(p.step_lead * 60.0))
 	var stunned: bool = slime.hit_stun > 0.0 or slime.freeze > 0.0
 	await _frames(20)
 	_check(slime.hp < 500.0, "a slash hits the enemy in front")

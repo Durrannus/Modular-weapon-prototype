@@ -19,6 +19,7 @@ const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
@@ -249,6 +250,22 @@ var spirit: Node2D         # the forge spirit at your shoulder: it holds the run
 var spirit_lit := -9.0     # when an active rune's sign last landed in the weapon (it lights for a moment)
 var with_spirit := true    # false until the spirit has joined you (the tutorial cave: at the forge)
 var step_index := 0        # next combo step
+## The new look holding its weapon (version 117, HeldArt): when the current blow lands from its start, whether it
+## began from standing (its readying frames shown) or straight on from the last blow of a chain, and the look itself.
+var step_hit_at := 0.0
+var step_ready := true
+## The wind-up shown (version 117, Darren 7 Dec: "the readying flashes by"): with the approved animations a blow waits
+## until this share of its approved readying and wind-up frames (at their approved times, over the weapon's speed) have
+## played before it lands, or the move's own windup when that is longer; 0 = the move's own windup (as at first). The
+## wait is a lead-in (`step_lead`: step_elapsed starts below 0, so the move's own wind-up and a held blow's hold come
+## after it) taken from the time after the hit, never more than HELD_AFTER_GIVE of it: a blow takes as long as before,
+## so blows come as often and do as much a second; each lands later in its swing and the follow-through is quicker.
+static var HELD_WINDUP := 0.5
+const HELD_AFTER_GIVE := 0.6
+var step_lead := 0.0
+var _chained := false
+var _held_key := ""
+var _held_look := {}
 var current_step := -1     # step being played, -1 when idle
 var step_timer := 0.0
 var step_elapsed := 0.0
@@ -966,9 +983,16 @@ func _start_step() -> void:
 	hold_done = false
 	held_share = 0.0
 	hit_time = float(info["windup"]) / speed
+	step_hit_at = hit_time
+	step_ready = not _chained
+	_chained = false
 	step_duration = float(info["time"]) / speed
 	if current_step == steps.size() - 1 and steps.size() > 1:
 		step_duration += FINISHER_RECOVERY / speed
+	# (The new look's wind-up shown first, taken from after the hit, so a blow takes as long as before: version 117.)
+	step_lead = _held_lead(info, speed, step_duration)
+	step_elapsed = -step_lead
+	step_duration -= step_lead
 	queued = false
 	anim_move = move
 	anim_dir = aim_dir
@@ -1001,6 +1025,7 @@ func _end_step() -> void:
 	# (A bow that has started to reload stops its chain there: version 107.)
 	if (queued or (input.attack_held and not need_release)) and not _reloading_bow():
 		queued = false
+		_chained = true
 		_start_step()
 	else:
 		queued = false
@@ -1512,6 +1537,14 @@ func _bolt_burst(a, at: Vector2, skip: Dictionary) -> Array:
 
 ## Where the staff's crystal is, in the world: bolts and the cast's flash start there.
 func _crystal_world() -> Vector2:
+	var h := _held()
+	if not h.is_empty() and not (h["tip"] as Dictionary).is_empty():
+		# The new look's staff (version 117): its tip on the thrust, as the approved frames draw it.
+		var d := HeldArt.dir_name(facing)
+		var rel: Vector2 = (h["tip"][d] as Vector2) - (h["feet"][d] as Vector2)
+		if facing == "left":
+			rel.x = -rel.x
+		return global_position + FEET * SIZE + rel * Art.NEW_PX
 	var pose := _sword_pose()
 	var blade: String = weapon.get("blade", "wooden_apprentice")
 	var grip: String = weapon.get("grip", "wooden_shaft")
@@ -3491,7 +3524,7 @@ func _draw_spectre() -> void:
 			spectre_layer.draw_circle(off, RADIUS, Color.WHITE)
 		else:
 			spectre_layer.draw_set_transform((off as Vector2) + (b["at"] as Vector2), b["angle"], b["scale"])
-			spectre_layer.draw_texture_rect_region(b["tex"], Rect2(-_body_origin(), b["src"].size), b["src"])
+			spectre_layer.draw_texture_rect_region(b["tex"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"])
 			spectre_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			for slot in WORN_ORDER:      # (what you wear, version 95: its shape is yours)
 				_draw_worn_on(spectre_layer, off, b, slot, false, Color.WHITE)
@@ -5300,7 +5333,7 @@ func _draw() -> void:
 	if not b.is_empty():
 		var tint := Color(0.55, 0.55, 0.62) if b.get("grey", false) else _flash_tint()
 		draw_set_transform(b["at"] * SIZE, b["angle"], b["scale"] * SIZE)
-		draw_texture_rect_region(b["tex"], Rect2(-_body_origin(), b["src"].size), b["src"], tint)
+		draw_texture_rect_region(b["tex"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"], tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	# Stand-in body: a circle with eyes showing which way it faces.
@@ -5450,7 +5483,7 @@ func _draw_rim() -> void:
 	if b.is_empty() or b["glow"] == null or hurt_flash > 0.0 or b.get("grey", false):
 		return
 	rim.draw_set_transform(b["at"], b["angle"], b["scale"])
-	rim.draw_texture_rect_region(b["glow"], Rect2(-_body_origin(), b["src"].size), b["src"])
+	rim.draw_texture_rect_region(b["glow"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"])
 	rim.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -5513,13 +5546,22 @@ func _draw_worn_on(ci: CanvasItem, off: Vector2, b: Dictionary, slot: String, li
 		return
 	var src := Rect2(float(int(b.get("frame", 0))) * WORN_FRAME, float(row) * WORN_FRAME, WORN_FRAME, WORN_FRAME)
 	ci.draw_set_transform(off + (b["at"] as Vector2) * SIZE, b["angle"], (b["scale"] as Vector2) * SIZE)
-	ci.draw_texture_rect_region(tex, Rect2(-_body_origin(), src.size), src, tint)
+	ci.draw_texture_rect_region(tex, Rect2(-(b.get("origin", _body_origin()) as Vector2), src.size), src, tint)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## What the body looks like right now: {tex, glow, anim, frame, src, at, angle, scale}, or
-## empty when there is no art for this character.
+## What the body looks like right now: {tex, glow, anim, frame, src, origin, at, angle, scale}, or
+## empty when there is no art for this character. The new look holding its weapon is drawn from HeldArt (version 117).
 func _body_now() -> Dictionary:
+	var h := _held()
+	if not h.is_empty():
+		var hf := _held_frame(h)
+		var cell: Vector2 = h["cell"]
+		var hpx := _body_px()
+		return {"tex": h["tex"], "glow": null, "anim": "held", "frame": int(hf[1]),
+			"src": Rect2(float(hf[1]) * cell.x, float(hf[0]) * cell.y, cell.x, cell.y),
+			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": lean,
+			"scale": Vector2(hpx * squash.x * (-1.0 if hf[2] else 1.0), hpx * squash.y)}
 	var anim := ""
 	var frames := 1
 	var frame := 0
@@ -5542,7 +5584,7 @@ func _body_now() -> Dictionary:
 		return {}
 	var fw := tex.get_width() / maxi(frames, 1)
 	var out := {"tex": tex, "glow": Art.glow_texture(rel), "anim": anim, "frame": posmod(frame, frames),
-		"src": Rect2(float(posmod(frame, frames) * fw), 0.0, float(fw), float(tex.get_height()))}
+		"src": Rect2(float(posmod(frame, frames) * fw), 0.0, float(fw), float(tex.get_height())), "origin": _body_origin()}
 	var px := _body_px()
 	if is_down and anim != "down":
 		# No knocked-out strip for this character: lying on their side, greyed.
@@ -5555,6 +5597,64 @@ func _body_now() -> Dictionary:
 		out["angle"] = lean
 		out["scale"] = Vector2(px * squash.x * (-1.0 if mirrored else 1.0), px * squash.y)
 	return out
+
+
+## The new look's body holding its weapon (version 117: Darren's approved animations, HeldArt): its look, or {} when it
+## is not shown (the old crew, empty hands, the weapon on the bar while a tool is picked or swinging, knocked out).
+## Then the weapon, the fists and the smear are not drawn by the code: they are in the frames.
+func _held() -> Dictionary:
+	if not _holding_art():
+		return {}
+	var key := "%s|%d|%s|%s|%s" % [character, weapon_stamp, str(weapon.get("weapon", "sword")), str(weapon["blade"]), str(weapon.get("grip", ""))]
+	if key != _held_key:
+		_held_key = key
+		_held_look = HeldArt.look(character, weapon)
+	return _held_look
+
+
+## Is the new look drawn holding its weapon now (the held art: Darren's approved animations, version 117)?
+func _holding_art() -> bool:
+	return _new_body() and weapon.has("blade") and not stowed and tool_dir == Vector2.ZERO and not is_down and rise_timer <= 0.0
+
+
+## The lead-in before a blow whose wind-up the held art shows (HELD_WINDUP): what the approved readying (unless the blow
+## follows on in a chain) and wind-up frames take at HELD_WINDUP of their times, beyond the move's own windup, and at
+## most HELD_AFTER_GIVE of the time after the hit (`duration` is the whole blow). Worked out from the book's numbers
+## only (never whether a picture loaded), so it is the same for every player online.
+func _held_lead(info: Dictionary, speed: float, duration: float) -> float:
+	if HELD_WINDUP <= 0.0 or info.has("dash") or not _holding_art() or HeldArt.pick(weapon).is_empty():
+		return 0.0
+	var k: Dictionary = HeldArt.book().get("kinds", {}).get(str(weapon.get("weapon", "sword")), {})
+	if k.is_empty():
+		return 0.0
+	var want := HeldArt.windup_ms(k.get("ms", []), int(k.get("hit", 13)), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
+	var lead := want * 0.001 * HELD_WINDUP / maxf(speed, 0.05) - hit_time
+	return clampf(lead, 0.0, maxf(duration - hit_time, 0.0) * HELD_AFTER_GIVE)
+
+
+## [row, column, mirrored] of the held sheet for now: the blow (its columns timed by HeldArt.blow_column so the blow
+## lands, or the arrow or bolt leaves, as the approved hit column starts), back to standing, a Snipe drawn at the jaw,
+## dodging and walking (the walk's steps keep pace with the ground), else standing. Facing left is right mirrored.
+func _held_frame(h: Dictionary) -> Array:
+	var row := int(HeldArt.DIRS.get(facing, 0))
+	var ms: Array = h["ms"]
+	var col := 0
+	if current_step >= 0:
+		col = HeldArt.blow_column(ms, int(h["hit"]), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW,
+			step_elapsed + step_lead, step_hit_at + step_lead, step_duration + step_lead)
+	elif return_t > 0.0:
+		col = HeldArt.FLOW_BACK + (0 if return_t > RETURN_TIME * 0.5 else 1)
+	elif snipe_button >= 0 and _is_bow():
+		col = int(h["hit"]) - 2       # (the long hold at the jaw)
+	elif dodge_timer > 0.0:
+		row += int(HeldArt.ROWS["walk"])
+		col = clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)
+	elif walk_vel.length() > 30.0 and hit_pause <= 0.0:
+		row += int(HeldArt.ROWS["walk"])
+		col = int(walk_phase * 8.0 / 6.0) % 8
+	else:
+		col = int(anim_time * 1000.0 / maxf(float(ms[0]) if not ms.is_empty() else 120.0, 1.0)) % HeldArt.FLOW_STAND
+	return [row, col, facing == "left"]
 
 
 ## Is this character drawn in the new look (version 115)? Its book gives its own size of pixel ("px").
@@ -6174,7 +6274,8 @@ func _start_smear() -> void:
 
 func _draw_trail() -> void:
 	_draw_snipe_ring()
-	if smear_t0 < 0.0 or not weapon.has("blade") or _is_bow():
+	# (The new look's held frames have the slash drawn in: version 117.)
+	if smear_t0 < 0.0 or not weapon.has("blade") or _is_bow() or not _held().is_empty():
 		return
 	_draw_smear(trail_layer, {"t0": smear_t0, "a0": smear_a0, "a1": smear_a1, "center": smear_center,
 		"dir": smear_dir, "side": smear_side, "move": smear_move})
@@ -6284,6 +6385,8 @@ func _draw_weapon() -> void:
 ## The weapon in your hand, drawn on `layer` and moved by `off` (a Spectre's is
 ## yours again, beside you). glow: how lit each slot is.
 func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
+	if not _held().is_empty():
+		return      # (the new look's held frames have the weapon in the hands: version 117)
 	if not weapon.has("blade") or stowed:
 		# Empty-handed (or the weapon is on the bar and a tool is picked, not swinging): just the fist at the side.
 		var bare := _fist_tex()
@@ -6655,7 +6758,7 @@ func _arms_layer(name_: String, on: String) -> Node2D:
 
 ## The forearms and fists of the hold that are on layer `on`, moved by `off` (a Spectre's are yours again).
 func _draw_arms_on(layer: CanvasItem, off: Vector2, on: String, tint: Color) -> void:
-	if hold_now.is_empty():
+	if hold_now.is_empty() or not _held().is_empty():
 		return
 	if _new_body():
 		# The new look's body has its arms drawn already (version 115): only a fist, at the new size, closed over the

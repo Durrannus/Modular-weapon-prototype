@@ -112,6 +112,9 @@ func _brute(offset: Vector2):
 
 
 ## The first swing of the chain, once, aimed along `dir`. Returns after it has landed.
+var swing_ticks := 31   # how many ticks the last _swing took
+
+
 func _swing(dir := Vector2.RIGHT) -> void:
 	p._reset_combo()
 	p.input.stick_aim = dir
@@ -119,7 +122,9 @@ func _swing(dir := Vector2.RIGHT) -> void:
 	p.input.attack_pressed = true
 	await _frames(1)
 	p.input.attack_pressed = false
-	await _frames(28)
+	var more := int(ceilf(p.step_lead * 60.0))     # (plus the new look's lead-in: version 117)
+	await _frames(28 + more)
+	swing_ticks = 31 + more
 	p._reset_combo()
 
 
@@ -680,7 +685,7 @@ func _ghostwield_checks(dmg: float) -> void:
 	p.input.attack_pressed = true
 	await _frames(1)
 	p.input.attack_pressed = false
-	await _frames(6)
+	await _frames(6 + int(ceilf(p.step_lead * 60.0)))     # (plus the new look's lead-in: version 117)
 	var first := _lost(near)
 	await _frames(22)
 	p._reset_combo()
@@ -729,14 +734,14 @@ func _ghostwield_checks(dmg: float) -> void:
 	var c0 := float(p.ability_charge[0])
 	await _swing()
 	var gained := float(p.ability_charge[0]) - c0
-	_check(gained < 31.5 / 60.0 / 45.0, "Every Hit: no time off while the ghost is still out (%.4f)" % gained)
+	_check(gained < (float(swing_ticks) + 0.5) / 60.0 / 45.0, "Every Hit: no time off while the ghost is still out (%.4f)" % gained)
 	p.ghost_left = 0.01
 	await _frames(3)
 	c0 = float(p.ability_charge[0])
 	near.hp = 5000.0
 	await _swing()
 	gained = float(p.ability_charge[0]) - c0
-	_check(absf(gained - (0.5 / 45.0 + 31.0 / 60.0 / 45.0)) < 0.002, "once it has gone, a landed swing takes half a second off (%.4f)" % gained)
+	_check(absf(gained - (0.5 / 45.0 + float(swing_ticks) / 60.0 / 45.0)) < 0.002, "once it has gone, a landed swing takes half a second off (%.4f)" % gained)
 
 	# The ghost's copies aren't your hits: they give no time back to another rune.
 	_sword_exact(["every_hit", "leap", "ghostwield", ""])
