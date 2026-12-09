@@ -150,7 +150,7 @@ func _physics_process(delta: float) -> void:
 # --- Seen through him (version 50, after the Overseer's review) ----------------------------------------------------
 # At his new size (134 by 120 art pixels) his body covers what is just behind it: his own marks on the floor, and a
 # player above him on the screen. A hazard must be seen, and so must your own character, so both show through his
-# body, clipped to it: his marks in their warning orange, a little see-through, and anyone behind him as a flat
+# body, clipped to it: his marks in their warning red (orange until version 120), a little see-through, and anyone behind him as a flat
 # shape in their own colour. Outside his body nothing changes (the marks lie on the floor, under everyone).
 
 const THROUGH_MARKS := 0.85            # how strongly his marks show through his body
@@ -591,7 +591,7 @@ func _anim() -> Array:
 	return ["idle", anim_time, true]
 
 
-## The marks on the floor: the Club Slam's ring and the Charge's lane, in the game's warning orange.
+## The marks on the floor: the Club Slam's ring and the Charge's lane, in the game's danger red (orange until version 120).
 func _draw_ground(ci: CanvasItem) -> void:
 	if dead or held:
 		return
@@ -601,11 +601,11 @@ func _draw_ground(ci: CanvasItem) -> void:
 			_ring(ci, _feet() + aim * slam_dist, clampi(int(k * 3.0), 0, 2))
 		"charge_windup":
 			if not Warn.lane(ci, "wide", mode_t <= LOCK, Vector2(0, radius * 0.5), aim, CHARGE_DIST + radius, anim_time):
-				ci.draw_line(Vector2.ZERO, aim * (CHARGE_DIST + radius), Color("#ff8a3c"), 6.0)
+				ci.draw_line(Vector2.ZERO, aim * (CHARGE_DIST + radius), Color("#e0362c"), 6.0)
 	if blow_t < BLOW_SHOW:
 		_ring(ci, blow_at - global_position, 3)
 
 
 func _ring(ci: CanvasItem, at: Vector2, frame: int) -> void:
 	if not Scrap.draw_shot(ci, "slam_mark", frame, at):
-		ci.draw_arc(at, slam_reach.x, 0.0, TAU, 28, Color("#ff8a3c"), 2.0)
+		ci.draw_arc(at, slam_reach.x, 0.0, TAU, 28, Color("#e0362c"), 2.0)

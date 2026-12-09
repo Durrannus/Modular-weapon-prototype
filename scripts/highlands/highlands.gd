@@ -259,6 +259,8 @@ func _ready() -> void:
 		loot.set_left(world_save.get("chest_left"))
 		loot.set_mined(world_save.get("mined"))         # (the land's chests taken up with the pickaxe: version 97)
 	if not world_save.is_empty() and not new_world:
+		loot.drops.set_data(world_save.get("drops"))    # (what lies on the ground: version 120)
+	if not world_save.is_empty() and not new_world:
 		loot.set_blanks_found(world_save.get("blanks"))
 		loot.set_stores(world_save.get("stores"))       # (the chests put down at the base, with what is in them: kept when the land is laid out again)
 	levels = Levels.new()
@@ -658,6 +660,7 @@ func _world_now() -> Dictionary:
 	world_save["chest_left"] = loot.left_data()
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
+	world_save["drops"] = loot.drops.data()
 	world_save["blanks"] = loot.blanks_found
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
@@ -985,7 +988,13 @@ func _update_interactions() -> void:
 		if not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var words: String = it["words"].call(i) if it.has("words") else it["text"]
-			ui.prompts.append({"at": it["at"] - Vector2(0, float(it.get("lift", 0.0))), "text": words, "pad": pad, "side": 0})
+			# (A thing on the ground says how high its prompt stands for whoever reads it: over their head when
+			# they stand right behind it, so the words do not cover them. Version 120.)
+			var lift: float = float(it["lift_for"].call(i)) if it.has("lift_for") else float(it.get("lift", 0.0))
+			var prompt := {"at": it["at"] - Vector2(0, lift), "text": words, "pad": pad, "side": 0}
+			if it.has("ink"):
+				prompt["ink"] = it["ink"]      # (a thing on the ground is named in its rarity's colour: version 120)
+			ui.prompts.append(prompt)
 		if p.input.interact_pressed or (pad and p.input.dash_pressed):
 			it["use"].call(i)
 			return

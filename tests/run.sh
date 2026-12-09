@@ -61,11 +61,14 @@ one() {
   timeout 900 "$GODOT" --headless --path . --fixed-fps 60 -s "tests/$t.gd" > "$LOG/$t.txt" 2>&1
   local code=$? secs=$(( $(date +%s) - start ))
   local fails=$(grep -c '^FAIL' "$LOG/$t.txt")
-  if [ $code -eq 0 ] && [ "$fails" -eq 0 ]; then
+  # A script error stops only the function it is in: the suite goes on, skips that function's remaining checks and
+  # can still end "0 failed". So an error is a failure too (version 120).
+  local errs=$(grep -c -E '^(SCRIPT ERROR|Parse Error)' "$LOG/$t.txt")
+  if [ $code -eq 0 ] && [ "$fails" -eq 0 ] && [ "$errs" -eq 0 ]; then
     echo "PASS  $t  (${secs} s)" > "$LOG/$t.line"
   else
     {
-      echo "FAIL  $t  (exit $code, $fails failed, ${secs} s; whole output: $LOG/$t.txt)"
+      echo "FAIL  $t  (exit $code, $fails failed, $errs script errors, ${secs} s; whole output: $LOG/$t.txt)"
       failures "$LOG/$t.txt" | sed 's/^/      /'
     } > "$LOG/$t.line"
   fi

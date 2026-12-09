@@ -6,7 +6,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 
-const HOT := Color("#ff5a3c")
+const HOT := Color("#e0362c")       # the danger red (orange until version 120: Darren, 8 December, "Change to red")
 
 
 ## A lane from `from` along `dir`, `length` world units long. width "thin" is 18

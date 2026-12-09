@@ -127,4 +127,4 @@ func _draw_over(ci: CanvasItem) -> void:
 	if int(k * k * 9.0) % 2 != 0:
 		return
 	if not Art.draw_piece(ci, "warn_ring", 1 if k > 0.6 else 0, Vector2(0, -2)):
-		ci.draw_arc(Vector2(0, -2), radius + 9.0, 0.0, TAU, 20, Color("#ff5a3c"), 2.0)
+		ci.draw_arc(Vector2(0, -2), radius + 9.0, 0.0, TAU, 20, Color("#e0362c"), 2.0)

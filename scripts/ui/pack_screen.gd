@@ -62,6 +62,17 @@ extends CanvasLayer
 ## outline made by rule from Art builder 2's scrap leg guards icon (as the other outlines are the scrap icons' edges),
 ## and the boots' outline the old feet one.
 ##
+## DROPPING A THING, AND THE RARITY COLOURS (version 120). Darren, 8 December 2026: all loot is world loot, "they have
+## to be traded to the player that wants", and "No trade screen": a thing is passed on by dropping it on the ground. So
+## G (Select on a controller) drops the stack the cursor is on in your bag: it lies in front of you (drops.gd) for
+## whoever picks it up with the interact button. The foot's name line says so at its right end while it can be done.
+## Claude's: the whole stack goes at once; only things in the bag are dropped (an accessory in the satchel or a worn
+## piece is taken off first; the weapon and the tools are never dropped); the button (nothing else on this screen used
+## G or Select). And a slot that holds a thing with a rarity has an edge of that rarity's colour, in the bag and in a
+## chest (rarity.gd; the Bible: "the item's slot in chest windows, your inventory and the part storage"), and the foot
+## names it in that colour. A weapon part found in a chest is a thing in one of its slots now (taken, it is yours at
+## the forge).
+##
 ## The rules are gear.gd's, bag.gd's and loot.gd's: this only moves a cursor and asks them. What is in your hand on this
 ## screen has not left where it was: it moves only when it is put down somewhere it fits, so nothing can be lost
 ## by closing the screen.
@@ -76,6 +87,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Events := preload("res://scripts/highlands/events.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
@@ -565,11 +577,11 @@ func in_chest_slot(i: int, n: int) -> Array:
 
 ## What a thing is called on this screen (coins are not carried in the bag, but a chest holds them).
 static func name_of(id: String) -> String:
-	return "Coins" if id == "coins" else Bag.name_of(id)
+	return Rarity.name_of(id)      # (coins and a weapon part in a chest's slot among them: version 120)
 
 
 static func text_of(id: String) -> String:
-	return "Spent at Pip's shop. They go straight into your purse." if id == "coins" else Bag.text_of(id)
+	return Rarity.text_of(id)
 
 
 ## What is in inventory slot n of player i: [id, how many], or [] if it is empty.
@@ -937,6 +949,39 @@ func quick(i: int) -> void:
 	_keep_in(i)
 
 
+## Can player i drop what their cursor is on? Only a thing in the bag, with nothing in hand and no chest open.
+func can_drop(i: int) -> bool:
+	if not is_open(i) or loot == null or not ("drops" in loot) or loot.drops == null:
+		return false
+	var v: View = views[i]
+	return v.chest < 0 and v.page == 0 and v.side == 0 and v.held.is_empty() and not in_slot(i, v.slot).is_empty()
+
+
+## What the foot says of it ("" when nothing can be dropped): the button, for the device player i is on.
+func drop_hint(i: int) -> String:
+	if not can_drop(i):
+		return ""
+	return "Select: drop" if players[i].input.on_pad() else "G: drop"
+
+
+## Drops the stack the cursor is on onto the ground in front of player i (version 120), for whoever picks it up.
+func drop(i: int) -> void:
+	if not can_drop(i):
+		return
+	var v: View = views[i]
+	var s := in_slot(i, v.slot)
+	var id := str(s[0])
+	var n := int(s[1])
+	var went: int = loot.drops.let_go(i, id, n)
+	if went <= 0:
+		Sfx.play(self, "click", -14.0, 0.7)
+		return
+	if _for_hotbar(id) and _bag(i).count(id) <= 0 and tools.hotbar_slot(i, id) >= 0:
+		tools.take_off(i, id)      # (none left: its slot on the bar is free again)
+	say(i, "Dropped %s. It lies in front of you." % (name_of(id) if went <= 1 else "%s x %d" % [name_of(id), went]))
+	_keep_in(i)
+
+
 ## A piece of armour from the inventory is worn in its place (what was worn there goes back into the inventory). The
 ## note says so; the Character page shows it.
 func _wear(i: int, id: String) -> void:
@@ -1175,6 +1220,7 @@ func _input(event: InputEvent) -> void:
 			KEY_R: turn(i)
 			KEY_Q: quick(i)
 			KEY_C: flip(i)
+			KEY_G: drop(i)
 			KEY_ESCAPE, KEY_BACKSPACE: back(i)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
@@ -1187,6 +1233,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_Y: quick(i)
 			JOY_BUTTON_B: back(i)
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: flip(i)
+			JOY_BUTTON_BACK: drop(i)
 			JOY_BUTTON_START: close(i)
 	elif event is InputEventMouseButton:
 		var b := (event as InputEventMouseButton).button_index
@@ -1351,6 +1398,7 @@ func _draw_view(i: int) -> void:
 		var id := str(s[0])
 		var lifted: bool = not v.held.is_empty() and str(v.held["from"]) == "bag" and v.held["id"] == id and n == _first_slot_of(i, id)
 		if Accessories.has(id):
+			Rarity.draw_edge(root, Rect2(at, Vector2(SLOT, SLOT)), id)
 			var icon := Art.texture("accessories/%s_icon.png" % id)
 			if icon != null:
 				root.draw_texture(icon, at, Color(1, 1, 1, 0.3) if lifted else Color.WHITE)
@@ -1401,10 +1449,15 @@ func _draw_thing(id: String, n: int, at: Vector2) -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	if Bag.is_boss(id):
 		ItemArt.draw_boss_edge(root, Rect2(at, Vector2(SLOT, SLOT)))      # (version 97: a boss thing's double gold edge)
+	else:
+		Rarity.draw_edge(root, Rect2(at, Vector2(SLOT, SLOT)), id)        # (version 120: its rarity's colour)
 	if Accessories.has(id):
 		var icon := Art.texture("accessories/%s_icon.png" % id)
 		if icon != null:
 			root.draw_texture(icon, at)
+		return
+	if Rarity.is_part(id):
+		Rarity.draw_in(root, id, Rect2(at + Vector2(2, 2), Vector2(SLOT - 4.0, SLOT - 4.0)))      # (a found part in a chest)
 		return
 	var icon := ItemArt.icon(id)
 	if icon != null:
@@ -1654,9 +1707,17 @@ func _draw_foot(i: int) -> void:
 	var u := under_cursor(i)
 	var told := foot_of(i)
 	if str(told["name"]) != "":
-		root.draw_string(silk, Vector2(x, fy + 14.0), str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+		# Its name, in its rarity's colour if it has one (version 120); then how it stands; and at the right end the
+		# button that drops it, while there is room.
+		var rare := Rarity.of(str(u["id"])) if u.has("id") else ""
+		root.draw_string(silk, Vector2(x, fy + 14.0), str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Rarity.ink_of(rare) if rare != "" else AMBER)
 		var nw := silk.get_string_size(str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		root.draw_string(silk, Vector2(x + nw + 10.0, fy + 14.0), str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+		var sw := silk.get_string_size(str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var hint := drop_hint(i).to_upper()
+		var hw := silk.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		if hint != "" and x + nw + 10.0 + sw + 8.0 <= x + w - hw:
+			root.draw_string(silk, Vector2(x + w - hw, fy + 14.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, DIM)
 	var said := lines_of(pix, str(told["text"]), Art.TEXT_SIZE, w)
 	for n in mini(said.size(), 2):
 		root.draw_string(pix, Vector2(x, fy + 29.0 + 11.0 * float(n)), str(said[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK if str(told["name"]) != "" else DIM)
@@ -1711,7 +1772,7 @@ func foot_of(i: int) -> Dictionary:
 	var state := ""
 	var text := text_of(id)
 	if u.has("chest"):
-		state = "in the chest"
+		state = "in the chest" if not Rarity.is_part(id) else "%s, in the chest" % str(Rarity.WORDS[Rarity.of(id)]).to_lower()
 	elif Accessories.has(id):
 		state = "in use" if bool(u["worn"]) else "not in use"
 	elif Armour.has(id):

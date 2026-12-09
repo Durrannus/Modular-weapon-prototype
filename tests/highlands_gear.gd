@@ -759,43 +759,47 @@ func _found() -> void:
 	_check(purse.coins == coins + int(Loot.GIFT_COINS) and bag.count("stone") == 0, "(a chest with no accessory gives none)")
 	for id in Accessories.POOL:
 		_check(_fits(g, "Found: %s" % Accessories.name_of(id)) and _fits(g, "%s again: %d coins instead" % [Accessories.name_of(id), int(Loot.GIFT_COINS)]), "the lines for the %s end short of the quests" % Accessories.name_of(id))
-	# A full inventory: it lies on the ground until there is room.
+	# Version 120: an accessory the squad lacks lies on the ground in its beam, ONE for the squad, until somebody picks
+	# it up with the interact button. Nothing with a rarity is picked up by walking over it. With a full inventory it
+	# stays where it is.
 	var other := "iron_bracer" if gift != "iron_bracer" else "thorn_charm"
+	var drops = loot.drops
+	loot.gift(other, p.global_position + Vector2(60, 0))
+	_check(bag.count(other) == 0 and drops.lying.size() == 1 and str(drops.lying[0]["item"]) == other and not bool(drops.lying[0]["walk"]),
+		"one the squad lacks lies where it fell, not picked up for you")
+	_check(loot.said == "%s lies where it fell" % Accessories.name_of(other) and _fits(g, loot.said), "and the screen says so (\"%s\")" % loot.said)
 	bag.add("stone", bag.room("stone"))
 	bag.add("wood", bag.room("wood"))
-	loot.gift(other, p.global_position + Vector2(60, 0))
-	_check(bag.count(other) == 0 and loot.lying.size() == 1 and str(loot.lying[0]["item"]) == other, "with a full inventory the accessory lies where it fell")
+	p.global_position = (drops.lying[0]["at"] as Vector2) + Vector2(0, 6)
 	await _frames(60)
-	_check(loot.lying.size() == 1, "(it stays there while there is no room)")
+	_check(drops.lying.size() == 1 and bag.count(other) == 0, "walked over, it stays on the ground")
+	_check(not drops.take(drops.lying[0], 0) and drops.lying.size() == 1 and bag.count(other) == 0 and loot.said == "Your inventory is full", "with a full inventory the button leaves it there, and the screen says why (\"%s\")" % loot.said)
 	bag.take("stone", 99)
-	p.global_position = (loot.lying[0]["at"] as Vector2) + Vector2(0, 6)
 	await _frames(8)
-	_check(bag.count(other) == 1 and loot.lying.is_empty(), "and is picked up once there is room")
+	_check(drops.lying.size() == 1, "(room alone does not pick it up either)")
+	await _press(p, "interact_pressed")
+	_check(bag.count(other) == 1 and drops.lying.is_empty() and not gear.has(0, other), "and the interact button picks it up once there is room: in the inventory, not in use")
+	_check(loot.said == "Found: %s" % Accessories.name_of(other), "and the screen says so (\"%s\")" % loot.said)
 	bag.take("stone", bag.count("stone"))
-	# Elites.
+	bag.take("wood", bag.count("wood"))
+	# Elites: the accessory lies where the elite fell.
 	var was := float(Loot.ELITE_GIFT)
+	var part_was := float(Loot.ELITE_PART)
 	Loot.ELITE_GIFT = 1.0
+	Loot.ELITE_PART = 0.0
 	Sim.seed_with(11)
 	var elite = Make.make("shaman", true)
 	g.world.add_child(elite)
 	elite.global_position = p.global_position + Vector2(40, 0)
-	var before := 0
-	for id in Accessories.ORDER:
-		before += _has(g, 0, id)
 	coins = purse.coins
 	loot.foe_died(elite)
-	var after := 0
-	for id in Accessories.ORDER:
-		after += _has(g, 0, id)
-	_check(after == before + 1 or (after == before and loot.said.contains("again")), "an elite leaves an accessory when the dice say so (\"%s\")" % loot.said)
-	_check(bag.count("dowsing_rod") == 0, "(never the Dowsing Rod)")
+	var left: Array = drops.lying.filter(func(l): return Accessories.has(str(l["item"])))
+	_check((left.size() == 1 and _has(g, 0, str(left[0]["item"])) == 0 and drops.lying.size() == 1) or (left.is_empty() and loot.said.contains("again")), "an elite leaves an accessory when the dice say so, on the ground where it fell (\"%s\")" % loot.said)
+	_check(bag.count("dowsing_rod") == 0 and not drops.has("dowsing_rod"), "(never the Dowsing Rod)")
 	Loot.ELITE_GIFT = 0.0
-	before = after
+	var lay: int = drops.lying.size()
 	loot.foe_died(elite)
-	after = 0
-	for id in Accessories.ORDER:
-		after += _has(g, 0, id)
-	_check(after == before, "and none when they do not")
+	_check(drops.lying.size() == lay, "and none when they do not")
 	# With its piece of the Warhorn, the piece's line is the one that stays up.
 	Loot.ELITE_GIFT = 1.0
 	var hound = Make.make("hound", true)
@@ -803,23 +807,24 @@ func _found() -> void:
 	g.world.add_child(hound)
 	hound.global_position = p.global_position + Vector2(40, 0)
 	loot.foe_died(hound)
-	_check(loot.said.contains("Warhorn") and loot.pieces_of(0).size() == 1, "an elite's piece of the Warhorn keeps the screen's line (\"%s\")" % loot.said)
+	_check(loot.said.contains("Warhorn") and drops.has(str(Loot.HORN["hound"])) and loot.pieces_of(0).is_empty(), "an elite's piece of the Warhorn keeps the screen's line (\"%s\")" % loot.said)
 	Loot.ELITE_GIFT = was
+	Loot.ELITE_PART = part_was
 	elite.queue_free()
 	hound.queue_free()
 	await _leave(g)
-	# Two players: each their own.
+	# Two players (version 120): ONE accessory in the chest, for whoever takes it.
 	g = _game(424242, 2)
 	await _frames(5)
 	loot = g.loot
 	g.tools.bag_of(1).add(gift, 1)
 	coins = loot.purses[1].coins
 	loot.open(_kind(g, "first"), 0)
+	_check(str(loot.left_in(_kind(g, "first"), 0)).contains(gift) and loot.left_in(_kind(g, "first"), 0) == loot.left_in(_kind(g, "first"), 1), "two players: one of them lacks it, so the accessory is in the chest, the same chest for both")
 	loot.take_all(_kind(g, "first"), 0)
 	loot.take_all(_kind(g, "first"), 1)
-	_check(g.tools.bag_of(0).count(gift) == 1 and g.tools.bag_of(1).count(gift) == 1, "two players: everybody gets the accessory, each their own")
-	_check(loot.said == "Found: %s" % Accessories.name_of(gift), "(the screen says it was found, as it is new to one of them)")
-	_check(g.gear.kits[0].nudged > 0.0 and g.gear.kits[1].nudged < 0.0, "(the button is shown to the one it is new to)")
+	_check(g.tools.bag_of(0).count(gift) == 1 and g.tools.bag_of(1).count(gift) == 1 and not str(loot.left_in(_kind(g, "first"), 1)).contains(gift), "the one who takes it has it; there was one, not one each")
+	_check(g.gear.kits[0].nudged > 0.0 and g.gear.kits[1].nudged < 0.0, "(the button is shown to the one who took it)")
 	await _leave(g)
 
 

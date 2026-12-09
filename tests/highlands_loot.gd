@@ -28,6 +28,9 @@ const Save := preload("res://scripts/save.gd")
 const Sim := preload("res://scripts/sim.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const Drops := preload("res://scripts/highlands/drops.gd")
+const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
 const ROOT := "user://test_loot_saves"
@@ -91,6 +94,7 @@ func _run() -> void:
 	await _blanks()
 	await _found()
 	await _keepers()
+	await _ground()
 	print("%s  chests and loot: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -461,7 +465,7 @@ func _chest() -> void:
 	var want: Array = [["coins", int(c["coins"])]] + (c["items"] as Array) + ([[gift, 1]] if gift != "" else [])
 	_check(str(share) == str(want), "everything else waits in the chest for you (%s)" % str(share))
 	_check(purse.coins == 0 and bag.count("tin_ore") == 0 and bag.count("tin_bar") == 0, "nothing has come out of it")
-	_check(loot.flies.all(func(f): return bool(f["mote"])) and loot.lying.is_empty(), "nothing spills on the floor: only the Memory is seen to rise")
+	_check(loot.flies.all(func(f): return bool(f["mote"])) and loot.drops.lying.is_empty(), "nothing spills on the floor: only the Memory is seen to rise")
 	await _frames(20)
 	_check((loot.chests[k]["sprite"] as Sprite2D).texture == loot._frame("chest", 3), "the lid is seen to open, a picture at a time")
 	_check(not packs.is_open(0), "(its inventory is not open while the lid is still going up)")
@@ -517,26 +521,32 @@ func _two_players() -> void:
 	await _before(g, g.players[1], k)
 	await _press(g.players[1], "interact_pressed")
 	_check(int(loot.chests[k]["state"]) == 1, "the second player opens a chest")
-	for i in 2:
-		var share: Array = loot.left_in(k, i)
-		_check(loot.purses[i].memory == int(c["memory"]) and share.size() >= 2 and str(share[0]) == str(["coins", int(c["coins"])]) and str(share[1]) == str(c["items"][0]), "player %d has their own full share of it waiting in it (%s)" % [i + 1, str(share)])
+	# All loot is world loot (version 120): the chest holds ONE set, the same whoever looks; its Memory is everybody's.
+	var share: Array = loot.left_in(k, 1)
+	_check(share.size() >= 2 and str(share[0]) == str(["coins", int(c["coins"])]) and str(share[1]) == str(c["items"][0]), "the chest holds one set of loot (%s)" % str(share))
+	_check(is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "the same for both players: it is the squad's, not a share each")
+	_check(loot.purses[0].memory == int(c["memory"]) and loot.purses[1].memory == int(c["memory"]), "its Memory is everybody's")
 	var packs = g.packs
 	_check(await _wait(func(): return packs.in_chest(1), 40) >= 0 and not packs.is_open(0), "its inventory opens for the one who opened it")
 	_check(packs.plate(1).position.x > 320.0 - 8.0, "on their side of the screen")
-	packs.quick(1)
-	await _wait(func(): return not packs.is_open(1), 40)
-	_check(g.tools.bag_of(1).count(str(c["items"][0][0])) == int(c["items"][0][1]) and loot.left_in(k, 1).is_empty() and loot.has_left(k, 0), "they take theirs; the first player's is still there")
+	# The first player looks in too, while it still holds everything, and takes the coins; the second takes the rest.
+	packs.close(1)
 	await _before(g, g.players[0], k)
 	g.players[1].global_position += Vector2(400, 0)
 	await _frames(3)
-	_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Look in the chest"), "the chest is offered to the first player (\"Look in the chest\")")
+	_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Look in the chest"), "the chest is offered to the first player too (\"Look in the chest\")")
 	await _press(g.players[0], "interact_pressed")
-	_check(packs.in_chest(0), "and opens at once for them")
-	packs.quick(0)
-	await _wait(func(): return not packs.is_open(0), 40)
-	_check(loot.purses[0].coins == int(c["coins"]) and g.tools.bag_of(0).count(str(c["items"][0][0])) == int(c["items"][0][1]) and not loot.any_left(k), "who takes their own")
+	_check(packs.in_chest(0) and str(packs.under_cursor(0).get("id")) == "coins", "and opens at once for them, on the same coins")
+	packs.press(0)
+	_check(loot.purses[0].coins == int(c["coins"]) and loot.purses[1].coins == 0 and not str(loot.left_in(k, 1)).contains("coins"), "they take the coins: gone from the chest for both, and only the taker has them")
+	packs.close(0)
+	loot.take_all(k, 1)
+	_check(g.tools.bag_of(1).count(str(c["items"][0][0])) == int(c["items"][0][1]) and g.tools.bag_of(0).count(str(c["items"][0][0])) == 0 and not loot.any_left(k) and not loot.has_left(k, 0),
+		"the second player takes the rest: nothing is left in it for anybody")
+	await _frames(3)
+	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]) == "Look in the chest"), "and the emptied chest is not offered again")
 	await _frames(70)
-	_check((loot.chests[k]["sprite"] as Sprite2D).texture == loot._frame("chest_empty"), "and only then does it stand empty")
+	_check((loot.chests[k]["sprite"] as Sprite2D).texture == loot._frame("chest_empty"), "it stands empty")
 	var a: Rect2 = loot.purse_rect(0)
 	var b: Rect2 = loot.purse_rect(1)
 	_check(Rect2(0, 0, 640, 360).encloses(a.grow(4)) and Rect2(0, 0, 640, 360).encloses(b.grow(4)) and not a.grow(4).intersects(b.grow(4)) and b.position.x > 320.0, "each has a purse on their side of the screen (%s, %s)" % [str(a), str(b)])
@@ -568,7 +578,7 @@ func _bag_full() -> void:
 	_check(loot.purses[0].coins >= int(c["coins"]) and loot.purses[0].memory == int(c["memory"]), "with a full bag, a chest's coins and Memory are still yours")
 	var left := func(): return loot.left_in(k, 0).filter(func(sl): return str(sl[0]).ends_with("_ore")).reduce(func(n, sl): return n + int(sl[1]), 0)
 	_check(int(left.call()) == ore and bag.count("tin_ore") + bag.count("copper_ore") == 0, "and its ore stays in the chest (%d of %d)" % [int(left.call()), ore])
-	_check(loot.lying.is_empty(), "nothing lies on the floor")
+	_check(loot.drops.lying.is_empty(), "nothing lies on the floor")
 	_check(packs.is_open(0) and packs.views[0].note.contains("full"), "the screen stays open and says why (\"%s\")" % packs.views[0].note)
 	packs.back(0)
 	_check(not packs.is_open(0) and not paused, "(closed)")
@@ -677,6 +687,12 @@ func _drops() -> void:
 	var pieces := 0
 	var gift_coins := int(Loot.GIFT_COINS)
 	Loot.GIFT_COINS = 0               # (an accessory the dice give twice would be coins too; that is tested in highlands_gear.gd)
+	# (No accessory and no weapon part here: only the piece lies where an elite fell. Those are _ground()'s.)
+	var gift_chance := float(Loot.ELITE_GIFT)
+	var part_chance := float(Loot.ELITE_PART)
+	Loot.ELITE_GIFT = 0.0
+	Loot.ELITE_PART = 0.0
+	var drops = loot.drops
 	for kind in ["hound", "slinger", "scrap_brute"]:
 		var pair: Array = await _wake(g, kind)
 		_check(pair.size() == 2 and pair[0] != null and pair[1] != null, "(the elite %s and its group are on the land)" % kind)
@@ -692,7 +708,7 @@ func _drops() -> void:
 		_check(purse.memory - memory == int(Loot.MEMORY_FOR[other_kind]) and purse.coins == coins, "a fallen %s leaves its Memory (%d) and nothing else" % [other_kind, purse.memory - memory])
 		memory = purse.memory
 		var piece := str(Loot.HORN[kind])
-		_check(not loot.holds_piece(0, piece), "(no %s yet)" % piece)
+		_check(not loot.holds_piece(0, piece) and not drops.has(piece), "(no %s yet)" % piece)
 		pair[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(2)
 		pieces += 1
@@ -703,7 +719,21 @@ func _drops() -> void:
 		_check(got_coins >= lo and got_coins <= hi, "coins as a chest would (%d; %d to %d, with a Lucky Copper worn or not)" % [got_coins, lo, hi])
 		var got: int = g.tools.bag_of(0).count("tin_ore") + g.tools.bag_of(0).count("copper_ore") - ore
 		_check(got >= int(Loot.ELITE_ORE_MIN) and got <= int(Loot.ELITE_ORE_MAX) and g.tools.bag_of(0).count("tin_bar") + g.tools.bag_of(0).count("copper_bar") == 0, "a little ore, as a chest (%d)" % got)
-		_check(loot.holds_piece(0, piece) and loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count(piece) == 1, "and its piece of the Warhorn, in the inventory (version 97): %s" % piece)
+		# Its piece of the Warhorn lies on the ground where it fell (version 120), in the quest items' green, until
+		# somebody picks it up with the interact button.
+		var lies: Array = drops.lying.filter(func(l): return str(l["item"]) == piece)
+		_check(lies.size() == 1 and not bool(lies[0]["walk"]) and int(lies[0]["n"]) == 1 and not loot.holds_piece(0, piece) and Rarity.of(piece) == "quest",
+			"and its piece of the Warhorn lies where it fell, one for the squad, not picked up for you: %s" % piece)
+		_check(loot.clock < loot.said_until and loot.said.contains("lies where it fell"), "and the screen says so (\"%s\")" % loot.said)
+		if lies.size() == 1:
+			# (Stood right on it: a chest or Pip may stand close by, and the nearest thing is the one the button works.)
+			p.global_position = lies[0]["it"]["at"]
+			await _frames(3)
+			var want_words := "Pick up %s" % Bag.name_of(piece)
+			_check(p.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == want_words and pr.get("ink") == Rarity.INK["quest"]),
+				"standing by it, the prompt names it in the quest items' green (%s)" % str(g.ui.prompts))
+			await _press(p, "interact_pressed")
+		_check(loot.holds_piece(0, piece) and loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count(piece) == 1 and not drops.has(piece), "the interact button picks it up: in the inventory (version 97): %s" % piece)
 		_check(loot.clock < loot.said_until and loot.said.contains("(%d of 3)" % pieces), "and the screen says so (\"%s\")" % loot.said)
 		_check(Bag.new().stack_of(piece) == 1 and Bag.is_boss(piece) and g._character_now(0).get("kept") == [] and str(g._character_now(0).get("bag")).contains(piece), "the character keeps it, a boss thing alone in its slot (in the bag's data; \"kept\" stays empty)")
 	Loot.GIFT_COINS = gift_coins
@@ -715,7 +745,7 @@ func _drops() -> void:
 	var memory: int = purse.memory
 	var said: float = loot.said_until
 	loot.foe_died(again)
-	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_bell") == 1 and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
+	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_bell") == 1 and not drops.has("horn_bell") and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
 	again.summoned = true
 	memory = purse.memory
 	var coins: int = purse.coins
@@ -727,7 +757,7 @@ func _drops() -> void:
 	g.world.add_child(shaman)
 	coins = purse.coins
 	loot.foe_died(shaman)
-	_check(loot.pieces_of(0).size() == pieces and purse.coins > coins, "the elite shaman leaves loot but no piece")
+	_check(loot.pieces_of(0).size() == pieces and drops.lying.is_empty() and purse.coins > coins, "the elite shaman leaves loot but no piece")
 	shaman.queue_free()
 	# Darren, 24 November: only the three world elites carry the pieces. Any other elite hound, slinger or brute
 	# (the Scrapyard's, one made in the arena) leaves elite loot and no piece, even to somebody who lacks it.
@@ -739,7 +769,7 @@ func _drops() -> void:
 		other.global_position = p.global_position + Vector2(40, 0)
 		coins = purse.coins
 		loot.foe_died(other)
-		_check(loot.pieces_of(0).is_empty() and purse.coins > coins, "an elite %s that is not the world's leaves loot and no piece" % kind)
+		_check(loot.pieces_of(0).is_empty() and drops.lying.is_empty() and purse.coins > coins, "an elite %s that is not the world's leaves loot and no piece" % kind)
 		other.queue_free()
 	# While the squad holds the mended horn, not even the world's three drop one; once it cracks, they do again.
 	_check(g.crown != null, "(the land has Rattlecrown's crown)")
@@ -750,22 +780,25 @@ func _drops() -> void:
 		marked.global_position = p.global_position + Vector2(40, 0)
 		g.crown.horn = true
 		loot.foe_died(marked)
-		_check(loot.pieces_of(0).is_empty(), "with the horn mended, the Quarry's brute drops no body")
+		_check(loot.pieces_of(0).is_empty() and not drops.has("horn_body"), "with the horn mended, the Quarry's brute drops no body")
 		g.crown.horn = false
 		loot.foe_died(marked)
-		_check(loot.holds_piece(0, "horn_body"), "once it has cracked (he fell), the body drops again for a rematch")
+		_check(drops.has("horn_body") and not loot.holds_piece(0, "horn_body"), "once it has cracked (he fell), the body drops again for a rematch")
+		loot.foe_died(marked)
+		_check(drops.lying.filter(func(l): return str(l["item"]) == "horn_body").size() == 1, "while one lies on the ground, no second one drops")
 		# A boss thing is never lost: with the inventory full, it lies past the last slot (version 97).
 		var bag = g.tools.bag_of(0)
-		bag.take("horn_body", 1)
 		var filler := 0
 		while bag.slots.size() < bag.cap():
 			bag.slots.append(["passive_blank", 1])
 			filler += 1
-		loot.foe_died(marked)
-		_check(loot.holds_piece(0, "horn_body") and bag.slots.size() == bag.cap() + 1, "with a full inventory the body still comes: past the last slot, as a backpack's things do")
+		var body: Dictionary = drops.lying.filter(func(l): return str(l["item"]) == "horn_body")[0]
+		_check(drops.take(body, 0) and loot.holds_piece(0, "horn_body") and bag.slots.size() == bag.cap() + 1 and not drops.has("horn_body"), "picked up with a full inventory the body still comes: past the last slot, as a backpack's things do")
 		for m in filler:
 			bag.take("passive_blank", 1)
 		marked.queue_free()
+	Loot.ELITE_GIFT = gift_chance
+	Loot.ELITE_PART = part_chance
 	await _leave(g)
 
 
@@ -833,7 +866,7 @@ func _mined() -> void:
 	for slot in share:
 		if str(slot[0]) == "coins":
 			want_coins += int(slot[1])
-		else:
+		elif not Rarity.is_part(str(slot[0])):
 			things += int(slot[1])
 			had[str(slot[0])] = bag.count(str(slot[0]))
 	# Opened, the pickaxe takes it up in CHEST_BLOWS blows.
@@ -846,11 +879,16 @@ func _mined() -> void:
 		"it is a chest in your inventory, gone from the land: unseen, and walked through")
 	_check(g.foes.nav.is_free(tile), "the enemies' way-finding knows it is gone")
 	_check(loot.left_in(k, 0).is_empty() and loot.purses[0].coins == coins + want_coins, "what was in it came out: its coins into your purse (%d)" % want_coins)
-	var lying_mine: int = loot.lying.filter(func(l): return int(l["i"]) == 0).size()
+	# The rest lies on the floor, a drop a stack, for whoever picks it up (version 120): nothing jumps into a bag.
+	var fell: Array = loot.drops.lying.filter(func(l): return not Rarity.is_part(str(l["item"])))
+	var lying_n: int = fell.reduce(func(n, l): return n + int(l["n"]), 0)
+	_check(lying_n == things and things > 0 and fell.size() == had.size() and fell.all(func(l): return not bool(l["walk"])), "and the rest falls on the floor, a drop a stack, for whoever picks it up (%d lying of %d)" % [lying_n, things])
+	for l in loot.drops.lying.duplicate():
+		loot.drops.take(l, 0)
 	var walked := 0
 	for id_ in had:
 		walked += bag.count(id_) - int(had[id_])
-	_check(lying_mine + walked == things and lying_mine > 0, "and the rest falls on the floor for you, picked up as you walk over it (%d lying, %d picked up, of %d)" % [lying_mine, walked, things])
+	_check(walked == things and loot.drops.lying.is_empty(), "picked up, it is all in your inventory (%d of %d)" % [walked, things])
 	await _frames(4)
 	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]) == "Open the chest"), "there is nothing to open there now")
 	_check(h.items.has("chest"), "the chest goes on the equipment bar by itself")
@@ -928,8 +966,8 @@ func _mined() -> void:
 	loot.strike_chest(s, 0, Vector2.ZERO)
 	_check(not bool(loot.chests[s]["gone"]), "(one blow shakes it)")
 	loot.strike_chest(s, 0, Vector2.ZERO)
-	_check(bool(loot.chests[s]["gone"]) and bag.count("chest") == 1 and loot.lying.filter(func(l): return str(l["item"]) == "tin_ore" and int(l["i"]) == 0).size() == ore and loot.stores_data().is_empty(),
-		"storage taken up spills its things for the one who took it up, and goes back in their inventory")
+	_check(bool(loot.chests[s]["gone"]) and bag.count("chest") == 1 and loot.drops.lying.filter(func(l): return str(l["item"]) == "tin_ore" and int(l["n"]) == ore).size() == 1 and loot.stores_data().is_empty(),
+		"storage taken up spills its things on the floor, and goes back in the inventory of whoever took it up")
 	# What a save might hold that makes no sense is passed over.
 	var n_chests: int = loot.chests.size()
 	loot.set_mined(["x", 99999, null, -1])
@@ -984,7 +1022,9 @@ func _saved() -> void:
 	loot.set_opened(["x", 99999, -3, null])
 	_check(loot.opened.size() == 2, "chest numbers this land does not have are passed over")
 	loot.set_left({"x": [], "99999": [[["coins", 3]]], str(int(loot.chests[shut]["plan"]["id"])): [[["coins", 3]]], str(id): [[["coins", "lots"], ["crown", 1], ["tin_ore", 2], 7]]})
-	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["tin_ore", 2]]), "and what a save says is left in chests is read as far as it makes sense (%s)" % str(loot.left_in(k, 0)))
+	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["tin_ore", 2]]), "and what an older save says is left in chests (a share for each player) is read as far as it makes sense: the first share that holds anything (%s)" % str(loot.left_in(k, 0)))
+	loot.set_left({str(id): [["coins", 4], ["crown", 1], ["part:nothing_there_is:3", 1], [Rarity.part_thing("ochre_sabre", 0.05), 1], ["tin_ore", "x"], ["tin_ore", 1], 7]})
+	_check(str(loot.left_in(k, 0)) == str([["coins", 4], ["part:ochre_sabre:5", 1], ["tin_ore", 1]]) and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "a save since version 120 holds one set for the chest, a weapon part among its things (%s)" % str(loot.left_in(k, 0)))
 	loot.set_purse_data(0, {"coins": "many", "memory": -5, "kept": ["crown", 3, "horn_body", "horn_bell"], "learned": ["bronze", 7, "gold"]})
 	_check(loot.purses[0].coins == coins and loot.purses[0].memory == 0 and loot.pieces_of(0) == ["horn_body", "horn_bell"] and g.tools.bag_of(0).count("horn_bell") == 1 and loot.purses[0].learned == ["bronze"],
 		"and a purse that makes no sense is read as far as it does (an older character's kept pieces come into its inventory, once each)")
@@ -1018,9 +1058,9 @@ func _blanks() -> void:
 	var c: Dictionary = loot.chests[k]["plan"]
 	c["blank"] = true
 	_check(loot.open(k, 1), "(player two opens a chest with a passive blank in it)")
-	_check(str(loot.left_in(k, 1)).contains("passive_blank") and not str(loot.left_in(k, 0)).contains("passive_blank"), "ONE stone, in the share of whoever opened it (Claude's: it is meant to be handed round)")
-	loot.take_all(k, 0)
+	_check(str(loot.left_in(k, 1)).count("passive_blank") == 1 and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "ONE stone, in the chest for whoever takes it (it is meant to be handed round)")
 	loot.take_all(k, 1)
+	loot.take_all(k, 0)
 	_check(g.tools.bag_of(1).count("passive_blank") == 1 and g.tools.bag_of(0).count("passive_blank") == 0, "(taken: it is theirs)")
 	_check(loot.blanks_found == 1 and loot.said.contains("passive blank stone"), "the world counts it, and the screen says so (\"%s\")" % loot.said)
 	_check(g._world_now().get("blanks") == 1, "(the world save keeps the count)")
@@ -1123,9 +1163,17 @@ func _found() -> void:
 	loot.chests[k]["plan"]["part"] = "houndhide_grip"
 	_check(g.owned[0] is Array and not ("houndhide_grip" in g.owned[0]), "(a new character does not have the Houndhide Grip)")
 	_check(loot.open(k, 0), "(the chest opens)")
-	await _wait(func(): return str(loot.said).begins_with("Found the"), 200)
-	var roll := float(g.builds[0].rolls.get("houndhide_grip", 99.0))
-	_check("houndhide_grip" in g.owned[0] and absf(roll) <= SwingBuild.ROLL + 0.0001, "opened, the Houndhide Grip is theirs at the forge, its damage rolled %+.2f (at most a tenth either way)" % roll)
+	# Version 120: the part is a thing in one of the chest's slots, one for the squad, with the damage roll it was
+	# found with. Nobody has it until somebody takes it.
+	var slots: Array = (loot.left_in(k, 0) as Array).filter(func(sl): return Rarity.is_part(str(sl[0])))
+	_check(slots.size() == 1 and Rarity.part_of(str(slots[0][0])) == "houndhide_grip" and int(slots[0][1]) == 1 and not ("houndhide_grip" in g.owned[0]),
+		"opened, the Houndhide Grip is a thing in the chest, not yet anybody's (%s)" % str(loot.left_in(k, 0)))
+	var thing := str(slots[0][0]) if slots.size() == 1 else Rarity.part_thing("houndhide_grip", 0.0)
+	var roll := Rarity.roll_of(thing)
+	_check(absf(roll) <= SwingBuild.ROLL + 0.0001 and Rarity.of(thing) == "common" and Rarity.of(thing) == Rarity.OF_PART[SwingBuild.rarity("houndhide_grip")] and Rarity.name_of(thing) == "Houndhide Grip" and Rarity.icon(thing) != null,
+		"its damage rolled %+.2f (at most a tenth either way); it is common (white), as its table says, and has its name and its picture" % roll)
+	loot.take_all(k, 0)
+	_check("houndhide_grip" in g.owned[0] and is_equal_approx(float(g.builds[0].rolls.get("houndhide_grip", 99.0)), roll) and not str(loot.left_in(k, 0)).contains("part:"), "taken, it is theirs at the forge, with that roll, and gone from the chest")
 	_check(str(loot.said) == "Found the Houndhide Grip (%s)" % SwingBuild.roll_words(roll), "and the screen says so: %s" % loot.said)
 	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", -0.1), maxf(roll, -0.1)) and is_equal_approx(float(g.builds[0].rolls["houndhide_grip"]), roll), "found again with a worse roll, the better one is kept")
 	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", 0.1), 0.1) and int((g.owned[0] as Array).count("houndhide_grip")) == 1, "a better one takes its place (and it is owned once)")
@@ -1161,8 +1209,20 @@ func _found() -> void:
 	if pair.size() == 2 and pair[0] != null:
 		pair[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(3)
+	# It lies on the ground where the elite fell (version 120), in its rarity's beam, one for the squad.
+	var fell: Array = g.loot.drops.lying.filter(func(l): return Rarity.is_part(str(l["item"])))
+	_check(fell.size() == 1 and Rarity.part_of(str(fell[0]["item"])) in Loot.ELITE_PARTS["hound"] and not bool(fell[0]["walk"]) and (g.owned[0] as Array) == before,
+		"an elite hound leaves one of the hounds' parts on the ground, not yet anybody's: %s" % [fell.map(func(l): return l["item"])])
+	if fell.size() == 1:
+		var item := str(fell[0]["item"])
+		_check(Drops.BEAM.has(Rarity.of(item)) and g.loot.said.contains("lies where it fell"), "it has a rarity (%s), so a beam, and the screen says it lies there (\"%s\")" % [Rarity.of(item), g.loot.said])
+		g.players[0].global_position = (fell[0]["at"] as Vector2) + Vector2(0, 16)
+		await _frames(3)
+		_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Rarity.name_of(item) and pr.get("ink") == Rarity.ink(item)), "the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
+		await _press(g.players[0], "interact_pressed")
 	var new_parts: Array = (g.owned[0] as Array).filter(func(id): return not (id in before))
-	_check(new_parts.size() == 1 and str(new_parts[0]) in Loot.ELITE_PARTS["hound"] and g.builds[0].rolls.has(str(new_parts[0])), "an elite hound leaves one of the hounds' parts: %s" % [new_parts])
+	_check(new_parts.size() == 1 and str(new_parts[0]) in Loot.ELITE_PARTS["hound"] and g.builds[0].rolls.has(str(new_parts[0])) and g.loot.drops.lying.filter(func(l): return Rarity.is_part(str(l["item"]))).is_empty(),
+		"picked up, it is theirs at the forge, with its roll: %s" % [new_parts])
 	Loot.ELITE_PART = chance
 	Loot.ELITE_OWN = own
 	await _leave(g)
@@ -1333,3 +1393,224 @@ func _keepers() -> void:
 			gone = not spot["node"].visible
 	_check(gone and "split" in g.owned[0], "played again, it is still theirs and does not lie there for them")
 	await _leave(g)
+
+
+# --- Loot on the ground, and all loot the squad's (version 120) ------------------------------
+
+func _ground() -> void:
+	# How rare things are, and the colours.
+	_check(Rarity.of("tinkers_thimble") == "common" and Rarity.of("scrap_helm") == "common" and Rarity.of("passive_blank") == "rare" and Rarity.of("active_blank") == "epic"
+		and Rarity.of("horn_bell") == "quest" and Rarity.of("tin_ore") == "" and Rarity.of("coins") == "" and Rarity.ink("tin_ore").a == 0.0,
+		"an accessory and scrap armour are common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
+	var odd: Array = []
+	for id in SwingBuild.FOUND_PARTS + SwingBuild.UNIQUE_PARTS:
+		var thing := Rarity.part_thing(str(id), 0.03)
+		var want := str(Rarity.OF_PART.get(SwingBuild.rarity(str(id)), "?"))
+		if Rarity.of(thing) != want or not (want in Rarity.ORDER) or Rarity.icon(thing) == null or Rarity.name_of(thing) == "" or not Rarity.known(thing):
+			odd.append(id)
+	_check(odd.is_empty() and Rarity.of(Rarity.part_thing("ochre_sabre")) == "rare" and Rarity.of(Rarity.part_thing("brutes_slab")) == "epic" and Rarity.of(Rarity.part_thing("shale_limbs")) == "legendary",
+		"every found part has its rarity, its name and its picture as a thing (the tables' \"found\" is rare, \"purple\" epic, a unique part legendary): %s" % [odd])
+	var inks: Array = Rarity.ORDER.map(func(r): return (Rarity.INK[r] as Color).to_html(false))
+	var same := false
+	for n in inks.size():
+		if inks.count(inks[n]) > 1 or inks[n] == Rarity.DANGER.to_html(false):
+			same = true
+	var c := Rarity.INK
+	_check(not same and (c["common"] as Color).s < 0.2 and (c["rare"] as Color).b > (c["rare"] as Color).r and absf((c["epic"] as Color).h - 0.75) < 0.08
+		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06,
+		"common white, rare blue, epic purple, legendary orange, quest items green: five colours, none the danger marks' red (%s)" % [inks])
+	_check(Rarity.part_thing("ochre_sabre", -0.07) == "part:ochre_sabre:-7" and Rarity.part_of("part:ochre_sabre:-7") == "ochre_sabre" and is_equal_approx(Rarity.roll_of("part:ochre_sabre:-7"), -0.07)
+		and is_equal_approx(Rarity.roll_of("part:ochre_sabre:55"), SwingBuild.ROLL) and not Rarity.known("part:no_such_part:1") and not Rarity.known("crown") and Rarity.known("coins"),
+		"a part as a thing carries its roll, cut back to a tenth; a thing the game does not know is not one")
+	# The danger marks are red now (legendary is orange).
+	var Warn = load("res://scripts/fx/warn.gd")
+	var hue: float = (Warn.HOT as Color).h
+	var orange := 0
+	for file in ["fx/warn_circle_r58.png", "fx/warn_lane_wide_lock.png", "fx/warn_lane_thin_aim.png", "fx/warn_ring.png"]:
+		var img: Image = Art.texture(file).get_image()
+		for y in img.get_height():
+			for x in img.get_width():
+				var px := img.get_pixel(x, y)
+				if px.a > 0.0 and px.s > 0.4 and px.h > 0.045 and px.h < 0.2:
+					orange += 1
+	_check(Warn.HOT == Rarity.DANGER and (hue < 0.03 or hue > 0.97) and orange == 0, "the danger marks are red: the code's own colour, and no orange is left in their pictures (%d orange pixels)" % orange)
+
+	var gift_chance := float(Loot.ELITE_GIFT)
+	var part_chance := float(Loot.ELITE_PART)
+	Loot.ELITE_GIFT = 1.0
+	Loot.ELITE_PART = 0.0
+	var g = _game(424242, 2)
+	await _frames(5)
+	var loot = g.loot
+	var drops = loot.drops
+	var a = g.players[0]
+	var b = g.players[1]
+	a.unhurt = true
+	b.unhurt = true
+	# Small on the ground (Darren, 10 December 2026: "Make loot a little smaller, accessories are huge"), and low in
+	# the beam ("Probably a bit high above the bottom of the beam too").
+	var big: Array = []
+	var things: Array = Accessories.ORDER.duplicate()
+	for id in SwingBuild.FOUND_PARTS + SwingBuild.UNIQUE_PARTS:
+		things.append(Rarity.part_thing(str(id)))
+	things.append_array(["scrap_helm", "scrap_jerkin", "scrap_boots", "horn_bell", "horn_body", "horn_mouthpiece", "passive_blank", "active_blank", "tin_ore", "wood"])
+	for it in things:
+		var look: Dictionary = drops.look_of(str(it))
+		var size: Vector2 = look.get("size", Vector2.ZERO)
+		var most := Vector2(16, 13) if Accessories.has(str(it)) else Vector2(30, 24)
+		if look.is_empty() or size.x > most.x or size.y > most.y or maxf(size.x, size.y) < 8.0:
+			big.append([it, size])
+		elif look.has("tex"):
+			var img: Image = (look["tex"] as Texture2D).get_image()
+			var full: Image = Rarity.icon(str(it)).get_image()
+			if img == null or img.get_used_rect().size != img.get_size() or size.x > Rarity.GROUND_BOX.x or size.y > Rarity.GROUND_BOX.y or size.y >= float(full.get_used_rect().size.y) * 0.75 + 1.0:
+				big.append([it, size, "picture"])
+	var thimble: Vector2 = drops.look_of("tinkers_thimble")["size"]
+	_check(big.is_empty() and thimble.y <= 13.0 and thimble.x <= 12.0 and float(drops.HOVER) <= 6.0,
+		"on the ground an accessory is no bigger than 16 by 13 pixels, a part no longer than 30, each under three quarters of its icon, and it hovers no more than 6 over the beam's foot (thimble %s; too big: %s)" % [thimble, big])
+	Sim.seed_with(11)
+	var home: Vector2 = a.global_position
+	b.global_position = home + Vector2(-110, 0)
+	var e = Make.make("slinger", true)
+	g.world.add_child(e)
+	e.global_position = home + Vector2(40, 0)
+	var coins := [int(loot.purses[0].coins), int(loot.purses[1].coins)]
+	var memory := [int(loot.purses[0].memory), int(loot.purses[1].memory)]
+	loot.foe_died(e)
+	e.queue_free()
+	var ore := func(i: int) -> int: return g.tools.bag_of(i).count("tin_ore") + g.tools.bag_of(i).count("copper_ore")
+	_check(loot.purses[0].memory - int(memory[0]) == int(Loot.ELITE_MEMORY) and loot.purses[1].memory - int(memory[1]) == int(Loot.ELITE_MEMORY), "two players, an elite falls: its Memory is everybody's")
+	_check(loot.purses[0].coins > int(coins[0]) and loot.purses[1].coins == int(coins[1]) and int(ore.call(0)) >= int(Loot.ELITE_ORE_MIN) and int(ore.call(1)) == 0,
+		"its coins and its ore are ONE lot, for the player nearest where it fell (coins %d and %d, ore %d and %d)" % [loot.purses[0].coins, loot.purses[1].coins, int(ore.call(0)), int(ore.call(1))])
+	var lies: Array = drops.lying.filter(func(l): return Accessories.has(str(l["item"])))
+	_check(lies.size() == 1 and drops.lying.size() == 1 and int(lies[0]["n"]) == 1 and not bool(lies[0]["walk"]), "its accessory lies on the ground: ONE, for the squad (%s)" % [drops.data()])
+	if lies.size() != 1:
+		Loot.ELITE_GIFT = gift_chance
+		Loot.ELITE_PART = part_chance
+		await _leave(g)
+		return
+	var d: Dictionary = lies[0]
+	var id := str(d["item"])
+	var at: Vector2 = d["at"]
+	var tile := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+	_check(g.tools.bag_of(0).count(id) == 0 and g.tools.bag_of(1).count(id) == 0 and loot.said == "%s lies where it fell" % Accessories.name_of(id), "nobody has it yet, and the screen says it lies there (\"%s\")" % loot.said)
+	_check(g.map.walkable(tile.x, tile.y) and not g.map.is_rock(tile.x, tile.y) and at.distance_to(home + Vector2(40, 0)) < 120.0, "on open ground, where the elite fell")
+	_check(d.get("node") is Node2D and (d["node"] as Node2D).get_parent() == g.world and (d["node"] as Node2D).is_in_group("unlit") and Drops.BEAM.has(Rarity.of(id)),
+		"it stands in the world in its beam, which the dark does not dim")
+	a.global_position = home + Vector2(-300, 0)
+	b.global_position = home + Vector2(-340, 0)
+	await _frames(3)
+	_check(not g.ui.prompts.any(func(pr): return str(pr["text"]).begins_with("Pick up")), "far from it, nothing is offered")
+	b.global_position = at + Vector2(0, 16)
+	await _frames(3)
+	_check(b.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Accessories.name_of(id) and pr.get("ink") == Rarity.INK["common"]),
+		"standing by it, the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
+	await _frames(40)
+	_check(g.tools.bag_of(1).count(id) == 0 and drops.has(id), "it is not picked up by standing there")
+	await _press(b, "interact_pressed")
+	_check(g.tools.bag_of(1).count(id) == 1 and g.tools.bag_of(0).count(id) == 0 and not drops.has(id) and loot.said == "Found: %s" % Accessories.name_of(id),
+		"the interact button picks it up: whoever does has it, and nobody else (\"%s\")" % loot.said)
+	_check(not is_instance_valid(d["node"]) or (d["node"] as Node).is_queued_for_deletion(), "(its picture is gone from the land)")
+	_check(g.interactables.filter(func(it): return it.has("ink")).is_empty(), "(and so is its button)")
+	# Passing it on: there is no trade screen. Player two drops it from the inventory, player one picks it up.
+	var packs = g.packs
+	b.face_dir = Vector2.DOWN
+	_check(packs.open(1), "(player two opens the inventory)")
+	var v = packs.views[1]
+	var bag1: Bag = g.tools.bag_of(1)
+	for n in bag1.slots.size():
+		if str(bag1.slots[n][0]) == id:
+			v.slot = n
+	_check(packs.can_drop(1) and packs.drop_hint(1) == "G: drop" and packs.drop_hint(0) == "", "on a thing in the bag, the foot offers to drop it (\"%s\")" % packs.drop_hint(1))
+	packs.drop(1)
+	lies = drops.lying.filter(func(l): return str(l["item"]) == id)
+	_check(bag1.count(id) == 0 and lies.size() == 1 and v.note == "Dropped %s. It lies in front of you." % Accessories.name_of(id), "dropped, it is out of the bag and on the ground (\"%s\")" % v.note)
+	packs.close(1)
+	if lies.size() == 1:
+		d = lies[0]
+		var gap: float = (d["at"] as Vector2).distance_to(b.global_position)
+		_check(gap > 8.0 and gap < 90.0 and not bool(d["walk"]), "in front of whoever dropped it (%.0f away)" % gap)
+		_check((d["it"]["at"] as Vector2).distance_to(b.global_position) < Drops.REACH - 6.0, "within reach: whoever dropped it could pick it straight back up")
+		# Dropped facing down the screen it lies in front of their feet, so its prompt stands over their head, not
+		# across their picture (about 43 tall); for somebody standing in front of it, it is just over the thing.
+		var top: float = (d["it"]["at"] as Vector2).y - drops.lift_for(d, 1)
+		_check(top < b.global_position.y - 50.0, "its prompt stands over the head of whoever stands right behind it (%.0f over their feet)" % (b.global_position.y - top))
+		await _frames(40)
+		_check(bag1.count(id) == 0 and drops.has(id), "it does not jump back into their bag: it waits for the button")
+		b.global_position = home + Vector2(-340, 0)
+		a.global_position = (d["at"] as Vector2) + Vector2(0, 16)
+		await _frames(3)
+		_check(is_equal_approx(drops.lift_for(d, 0), 44.0) and g.ui.prompts.any(func(pr): return is_equal_approx((pr["at"] as Vector2).y, (d["it"]["at"] as Vector2).y - 44.0)), "(and just over the thing for somebody in front of it)")
+		await _press(a, "interact_pressed")
+		_check(g.tools.bag_of(0).count(id) == 1 and bag1.count(id) == 0 and not drops.has(id), "the other player picks it up: that is how a thing is passed on")
+	# A whole stack goes at once; a material glows no colour, and waits for the button like anything dropped by hand.
+	var bag0: Bag = g.tools.bag_of(0)
+	bag0.add("tin_ore", 12)
+	var stack := bag0.count("tin_ore")
+	a.face_dir = Vector2.DOWN
+	packs.open(0)
+	for n in bag0.slots.size():
+		if str(bag0.slots[n][0]) == "tin_ore":
+			packs.views[0].slot = n
+	packs.drop(0)
+	packs.close(0)
+	lies = drops.lying.filter(func(l): return str(l["item"]) == "tin_ore")
+	_check(bag0.count("tin_ore") == 0 and lies.size() == 1 and int(lies[0]["n"]) == stack and not bool(lies[0]["walk"]) and drops.words(lies[0]) == "Pick up Tin ore x %d" % stack and Rarity.of("tin_ore") == "",
+		"a stack is dropped whole, as one drop (%s)" % [drops.data()])
+	packs.open(0)
+	packs.views[0].side = 1
+	_check(not packs.can_drop(0) and packs.drop_hint(0) == "", "nothing is dropped from the satchel's side")
+	packs.close(0)
+	# An accessory everybody has already: coins in its place, for whoever is nearest.
+	bag1.add(id, 1)
+	var had: int = loot.purses[0].coins
+	var n_lying: int = drops.lying.size()
+	loot.gift(id, a.global_position)
+	_check(loot.purses[0].coins - had == int(Loot.GIFT_COINS) and drops.lying.size() == n_lying and loot.said.contains("again"), "an accessory everybody playing has already turns into coins for the nearest (\"%s\")" % loot.said)
+	bag1.take(id, 1)
+	loot.gift(id, a.global_position)
+	_check(drops.lying.size() == n_lying + 1 and drops.has(id), "one that somebody lacks lies there, to be passed on")
+	# A material that does not fit lies there for whoever walks over it with room, as it did.
+	b.global_position = home + Vector2(-340, 0)
+	a.global_position = home
+	bag0.add("stone", Bag.SLOTS * Bag.STACK)
+	_check(bag0.room("copper_bar") == 0, "(player one's bag is full)")
+	loot.give(0, "copper_bar", 3, home)
+	lies = drops.lying.filter(func(l): return str(l["item"]) == "copper_bar")
+	_check(lies.size() == 1 and int(lies[0]["n"]) == 3 and bool(lies[0]["walk"]) and not lies[0].has("it"), "a material that does not fit lies where it fell, with no button: it is walked over")
+	await _frames(20)
+	_check(drops.has("copper_bar") and bag0.count("copper_bar") == 0, "(not by somebody with no room)")
+	if lies.size() == 1:
+		b.global_position = lies[0]["at"]
+		await _frames(3)
+		_check(bag1.count("copper_bar") == 3 and not drops.has("copper_bar"), "whoever walks over it with room has it: here the other player")
+	# The world keeps what lies on it.
+	drops.drop("horn_bell", 1, home + Vector2(60, 30))
+	drops.drop(Rarity.part_thing("ochre_sabre", 0.05), 1, home + Vector2(-60, 30))
+	var data: Array = g._world_now().get("drops")
+	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_bell") and str(data).contains("part:ochre_sabre:5") and str(data).contains("tin_ore"),
+		"what lies on the ground is in the world's save (%s)" % [data])
+	var buttons: int = g.interactables.filter(func(it): return it.has("ink")).size()
+	drops.set_data(data + [{"item": "crown", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": "part:nope:1", "n": 1, "x": 4, "y": 4}])
+	_check(str(drops.data()) == str(data) and g.interactables.filter(func(it): return it.has("ink")).size() == buttons, "read back as written (what makes no sense is passed over), with one button for each")
+	var world: Dictionary = g._world_now().duplicate(true)
+	await _leave(g)
+	g = _game(424242, 1, false, [], world)
+	await _frames(5)
+	_check(str(g.loot.drops.data()) == str(data), "played again, it all lies where it lay (%s)" % [g.loot.drops.data()])
+	# The Warhorn's bell lying there: the Den's elite drops no second one, and somebody who carries it cannot take another.
+	var again = Make.make("hound", true)
+	again.set_meta("horn", true)
+	g.world.add_child(again)
+	again.global_position = g.players[0].global_position + Vector2(40, 0)
+	Loot.ELITE_GIFT = 0.0
+	g.loot.foe_died(again)
+	again.queue_free()
+	_check(g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell").size() == 1, "a piece that lies on the ground is not dropped a second time")
+	var bell: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell")[0]
+	g.tools.bag_of(0).put_back("horn_bell")
+	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_bell") == 1 and g.loot.drops.has("horn_bell"), "whoever carries that piece already leaves it lying")
+	Loot.ELITE_GIFT = gift_chance
+	Loot.ELITE_PART = part_chance
+	await _leave(g)
+

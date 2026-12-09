@@ -104,7 +104,7 @@ func draw_mark(ci: CanvasItem, at: Vector2) -> void:
 	var k := clampf(t / maxf(wait + flight, 0.01), 0.0, 1.0)
 	var frame := 3 if landed else clampi(int(k * 3.0), 0, 2)
 	if not draw_shot(ci, "scrap_mark", frame, at):
-		ci.draw_arc(at, reach.x * (1.0 - 0.5 * k), 0.0, TAU, 24, Color("#ff8a3c"), 2.0)
+		ci.draw_arc(at, reach.x * (1.0 - 0.5 * k), 0.0, TAU, 24, Color("#e0362c"), 2.0)
 
 
 func _draw_lump() -> void:

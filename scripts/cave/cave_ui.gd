@@ -446,7 +446,7 @@ func _draw_ui() -> void:
 			root.draw_texture(icon, Vector2(x, at.y - 9 - bob))
 		else:
 			_head("A" if pr["pad"] else "E", Vector2(x + 4, at.y + 3 - bob), AMBER)
-		_head(text, Vector2(x + 20, at.y + 2 - bob), INK)
+		_head(text, Vector2(x + 20, at.y + 2 - bob), pr.get("ink", INK))
 
 	# Objective and hint, top centre.
 	if objective != "" and not busy():

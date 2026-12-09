@@ -104,10 +104,11 @@ static func draw_small(ci: CanvasItem, name: String, rect: Rect2, tint := Color.
 		draw(ci, "item_" + name, (rect.position + (rect.size - one) * 0.5).floor(), 1.0, tint)
 
 
-## The double gold edge of a boss thing (version 97, fix list item 11: "a special outline that marks boss items"), round
-## the slot `r` it lies in: two rings of a pixel, a pixel apart, the outer gold and the inner paler. Claude's: gold, so
-## that it is neither the threads' bronze nor the orange of danger.
-const BOSS_EDGE := [Color("#e9bf4a"), Color("#fbe7a0")]
+## The double edge of a boss thing (version 97, fix list item 11: "a special outline that marks boss items"), round the
+## slot `r` it lies in: two rings of a pixel, a pixel apart, the outer in the quest items' soft green and the inner
+## paler. (Gold until version 120, Claude's; Darren, 8 December 2026, of the quest items' colour: "Yes green good", and
+## the Bible wants a thing's slot in the colour of its beam. The Warhorn's pieces are the quest items: rarity.gd.)
+const BOSS_EDGE := [Color("#86d88e"), Color("#cdf2d0")]
 
 
 static func draw_boss_edge(ci: CanvasItem, r: Rect2) -> void:

@@ -1124,7 +1124,7 @@ func _fight() -> void:
 	_check(crown.stage == "kick" and crown.throne.anim == "kick" and g.ui.hint == Crown.SAYS["kick"], "all three down: he kicks his throne apart")
 	_check(not is_instance_valid(came) or came.is_queued_for_deletion(), "what answered the howl runs")
 	await _frames(20)
-	_check(g.loot.pieces_of(0).is_empty() and purse.coins == coins0 and purse.memory == memory0 and g.loot.lying.is_empty(), "the champions leave nothing: no piece of the horn, no loot")
+	_check(g.loot.pieces_of(0).is_empty() and purse.coins == coins0 and purse.memory == memory0 and g.loot.drops.lying.is_empty(), "the champions leave nothing: no piece of the horn, no loot")
 	await _wait(func(): return crown.stage == "foot", 200)
 	var boss = crown.boss
 	_check(boss != null and crown.phase() == 2 and crown.throne.anim == "wreck" and g.ui.hint == Crown.SAYS["foot"], "he is on his feet, in front of the wreck of the throne")
@@ -1316,7 +1316,12 @@ func _fight() -> void:
 	await _press(p, "interact_pressed")
 	_check(crown.hoard == "" and purse.coins == coins0 + Crown.FIRST_COINS and purse.memory == memory0 + Crown.FIRST_MEMORY and bag.count("tin_bar") == tin0 + Crown.FIRST_BARS and bag.count("copper_bar") == copper0 + Crown.FIRST_BARS, "the first hoard: %d Memory, %d coins, %d bars of each" % [Crown.FIRST_MEMORY, Crown.FIRST_COINS, Crown.FIRST_BARS])
 	_check((g.owned[0] as Array).has("twice"), "and the Twice thread, to use at the forge")
-	_check(bag.count("active_blank") == 1, "and an active blank stone (Darren, 24 November)")
+	# (Darren, 24 November: an active blank stone. Since version 120 there is ONE, on the ground by the hoard in its
+	# beam, for whoever picks it up.)
+	var stone: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "active_blank")
+	_check(bag.count("active_blank") == 0 and stone.size() == 1 and not bool(stone[0]["walk"]) and (stone[0]["at"] as Vector2).distance_to(crown.hoard_feet()) < 120.0,
+		"and an active blank stone (Darren, 24 November), lying by the hoard in its beam")
+	_check(stone.size() == 1 and g.loot.drops.take(stone[0], 0) and bag.count("active_blank") == 1 and not g.loot.drops.has("active_blank"), "picked up, it is in the inventory")
 	_check(g.builds[0].trophy == 1 and g.builds[0].slot_count() == g.builds[0].grip_slots() + g.builds[0].head_slots() + 1 and g.builds[0].line.size() == g.builds[0].slot_count(), "and a seat more on the spirit")
 	_check(g.players[0].weapon != null, "(the weapon is worked out again with it)")
 	_check(g.ui.hint == "" and _quest(folk, "hoard").is_empty() and _quest(folk, "horn").is_empty() and _quest(folk, "crown").is_empty(), "the horn's quests are done")
@@ -1524,14 +1529,22 @@ func _two_players() -> void:
 	_put(g, b, crown.blow_spot() + Vector2(24, 60))
 	# He falls: the hoard is everybody's.
 	var before: Array = [purses[0].coins, purses[1].coins, purses[0].memory, purses[1].memory]
+	var bars: Array = [g.tools.bag_of(0).count("tin_bar"), g.tools.bag_of(0).count("copper_bar"), g.tools.bag_of(1).count("tin_bar"), g.tools.bag_of(1).count("copper_bar")]
 	g.owned[0] = ["shockwave"]
 	g.owned[1] = ["shockwave", "twice"]
 	boss.take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	await _frames(3)
 	_check(crown.hoard == "first" and crown.open_hoard(1), "he falls, and player two opens his hoard")
-	_check(purses[0].coins == before[0] + Crown.FIRST_COINS and purses[1].coins == before[1] + Crown.FIRST_COINS and purses[0].memory == before[2] + Crown.FIRST_MEMORY and purses[1].memory == before[3] + Crown.FIRST_MEMORY, "everybody gets their own full share")
+	# Version 120, all loot is world loot: ONE hoard. Its coins and bars are the opener's; its Memory is everybody's.
+	_check(purses[0].coins == before[0] and purses[1].coins == before[1] + Crown.FIRST_COINS and purses[0].memory == before[2] + Crown.FIRST_MEMORY and purses[1].memory == before[3] + Crown.FIRST_MEMORY, "one hoard: its coins are the opener's, its Memory everybody's")
+	_check(g.tools.bag_of(0).count("tin_bar") == bars[0] and g.tools.bag_of(0).count("copper_bar") == bars[1] and g.tools.bag_of(1).count("tin_bar") == bars[2] + Crown.FIRST_BARS and g.tools.bag_of(1).count("copper_bar") == bars[3] + Crown.FIRST_BARS,
+		"and its bars (%s before; now %d and %d, %d and %d)" % [str(bars), g.tools.bag_of(0).count("tin_bar"), g.tools.bag_of(0).count("copper_bar"), g.tools.bag_of(1).count("tin_bar"), g.tools.bag_of(1).count("copper_bar")])
 	_check((g.owned[0] as Array).has("twice") and (g.owned[1] as Array).count("twice") == 1, "and the Twice thread, once each")
-	_check(g.tools.bag_of(0).count("active_blank") == 1 and g.tools.bag_of(1).count("active_blank") == 1 and g.builds[0].trophy == 1 and g.builds[1].trophy == 1, "an active blank stone each, and a seat each")
+	_check(g.builds[0].trophy == 1 and g.builds[1].trophy == 1, "and a seat each")
+	var stones: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "active_blank")
+	_check(stones.size() == 1 and int(stones[0]["n"]) == 1 and not bool(stones[0]["walk"]) and g.tools.bag_of(0).count("active_blank") == 0 and g.tools.bag_of(1).count("active_blank") == 0,
+		"ONE active blank stone, on the ground by the hoard in its beam, for whoever picks it up")
+	_check(stones.size() == 1 and g.loot.drops.take(stones[0], 0) and g.tools.bag_of(0).count("active_blank") == 1 and not g.loot.drops.has("active_blank"), "player one picks it up: theirs, and gone from the ground")
 	await _leave(g)
 
 
@@ -1632,7 +1645,9 @@ func _saved() -> void:
 	_check(crown.hoard == "" and g.loot.purses[0].coins == coins0 + Crown.FIRST_COINS and (g.owned[0] as Array).has("twice"), "(opened)")
 	mine = Save.read(Save.CHARACTERS, me)
 	_check(g.saves_written > written and str(Save.read(Save.WORLDS, id)["crown"]["hoard"]) == "" and mine.get("owned") is Array and (mine["owned"] as Array).has("twice") and int(mine.get("coins", -1)) == coins0 + Crown.FIRST_COINS, "opening the hoard saves the world and the character: the Twice thread and the coins are theirs")
-	_check(int((mine.get("weapons", {}) as Dictionary).get("trophy", 0)) == 1 and (mine.get("bag", []) as Array).any(func(sl): return sl is Array and str(sl[0]) == "active_blank"), "and the seat and the active blank stone")
+	var lies: Array = (Save.read(Save.WORLDS, id).get("drops", []) as Array).filter(func(d): return d is Dictionary and str(d.get("item", "")) == "active_blank")
+	_check(int((mine.get("weapons", {}) as Dictionary).get("trophy", 0)) == 1 and lies.size() == 1 and not (mine.get("bag", []) as Array).any(func(sl): return sl is Array and str(sl[0]) == "active_blank"),
+		"and the seat; the active blank stone lies on the ground by the hoard, in the world's file (version 120)")
 	await _wait(func(): return g.ui.busy(), 200)
 	await _frames(30)
 	await _press(p, "interact_pressed")
@@ -1641,7 +1656,10 @@ func _saved() -> void:
 	await _frames(5)
 	crown = g.crown
 	_check(crown.beaten == 1 and crown.hoard == "" and not crown.horn and crown.gate_open and crown.chest.texture == crown._chest_tex("chest_empty") and (g.owned[0] as Array).has("twice"), "played again: he is beaten, the chest is empty, and the character still has Twice")
-	_check(g.builds[0].trophy == 1 and g.builds[0].line.size() == g.builds[0].slot_count() and g.tools.bag_of(0).count("active_blank") == 1, "and the seat, and the stone")
+	_check(g.builds[0].trophy == 1 and g.builds[0].line.size() == g.builds[0].slot_count() and g.loot.drops.has("active_blank") and g.tools.bag_of(0).count("active_blank") == 0, "and the seat; the stone still lies where it was left")
+	var stone: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "active_blank")[0]
+	_check(g.loot.drops.take(stone, 0) and g.tools.bag_of(0).count("active_blank") == 1 and not g.loot.drops.has("active_blank") and (Save.read(Save.WORLDS, id).get("drops", []) as Array).is_empty(),
+		"picked up, it is in the inventory and off the world's file")
 	_check(_quest(g.folk, "crown").is_empty() and _quest(g.folk, "horn").is_empty() and _quest(g.folk, "hoard").is_empty(), "(and the horn has no quest until its pieces are found again)")
 	# What a save might hold that makes no sense is passed over.
 	crown.set_world_data({"crown": "king"})

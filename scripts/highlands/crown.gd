@@ -69,7 +69,7 @@ extends Node
 ##     first thing you cross, and the place to learn what they do.
 ##   - Since version 50 the slabs are painted into the floor from the Art builder's still of the hall (the floor's
 ##     own paving, sunk below a kerb, three collared holes), and the spikes are its pictures (spike_trap_warn, _rise
-##     and _up in the Scrapyard's sheet); while a trap rattles its rim is drawn in warning orange.
+##     and _up in the Scrapyard's sheet); while a trap rattles its rim is drawn in the danger red (orange until version 120).
 ##
 ## Claude's other choices here:
 ##   - The mended horn is the squad's (the world's), not one player's. Beating him cracks it again: for another
@@ -215,7 +215,7 @@ class Trap extends Node2D:
 	const COLLAR := Color("#6e6a7c")
 	const IRON := Color("#8c8894")
 	const TIP := Color("#e0e2d0")
-	const WARN := Color("#ff8a3c")    # the game's warning orange, as the marks of his attacks
+	const WARN := Color("#e0362c")    # the danger red, as the marks of his attacks (orange until version 120)
 
 	var tile := Vector2i.ZERO
 	var sheet: Texture2D
@@ -300,7 +300,7 @@ class Trap extends Node2D:
 				k = maxi(n - 1 - int(t * float(info.get("fps", 12))), 0)
 			var o: Array = info.get("origin", [8, 27])
 			# The trap is the hall's own flagstones with holes cut through them, painted into the floor
-			# (CrownPlan.stamp). While it rattles the warning is the sprite's own: its holes glow warning orange
+			# (CrownPlan.stamp). While it rattles the warning is the sprite's own: its holes glow the danger red
 			# (version 70, the Art builder's traps redone: no orange rim round the tile, which brought back the
 			# hard edge of a plate set on the floor).
 			draw_set_transform(Vector2(0, 16), 0.0, Vector2(PX, PX))
@@ -310,7 +310,7 @@ class Trap extends Node2D:
 		# The stand-in, after the Art builder's still of the hall: the floor's own paving, sunk below a kerb, with an
 		# iron collar round each of its four holes and the spikes' tips showing in them (Darren, 23 November, of the
 		# traps and the paving: "it has to look part of the world and not just a thing placed onto"). While it
-		# rattles the collars and the slab's rim are warning orange and the tips jump. The spikes themselves are draw_spikes'.
+		# rattles the collars and the slab's rim are the danger red and the tips jump. The spikes themselves are draw_spikes'.
 		draw_rect(Rect2(-16, -16, 32, 32), STONE)
 		draw_rect(Rect2(-16, 14, 32, 2), JOINT)
 		draw_rect(Rect2(14, -16, 2, 32), JOINT)
@@ -1041,8 +1041,11 @@ func _won() -> void:
 		game.save_now()
 
 
-## Somebody opens his hoard. Everybody gets what is in it, each their own full share (as the land's chests). False
-## if there is nothing in it, or a fight is on.
+## Somebody opens his hoard. It is ONE hoard, the squad's, since version 120 (the Bible, 9 December: "one shared
+## hoard, not one per player"): its coins and bars go to whoever opened it, and the first hoard's active blank stone
+## lies on the ground in front of the chest in its beam, for whoever picks it up. Memory is still everybody's, and so
+## (until the new fight and the parts plan are built) are the Twice thread and the trophy seat: they are not things that
+## can be passed on. False if there is nothing in it, or a fight is on.
 func open_hoard(_by := -1) -> bool:
 	if hoard == "" or fighting() or not ok():
 		return false
@@ -1050,16 +1053,19 @@ func open_hoard(_by := -1) -> bool:
 	hoard = ""
 	chest_t = 0.0
 	var at := hoard_feet() + Vector2(0, -14)
+	var who: int = _by if _by >= 0 and _by < players.size() and is_instance_valid(players[_by]) else loot.nearest(at)
+	if who >= 0:
+		loot.give(who, "coins", loot._lucky(who, int(FIRST_COINS) if first else int(AGAIN_COINS)), at, HOARD_OUT, true)
+		loot.give(who, "tin_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), at, HOARD_OUT + 0.05, true)
+		loot.give(who, "copper_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), at, HOARD_OUT + 0.1, true)
+	if first:
+		loot.drops.drop("active_blank", 1, hoard_feet() + Vector2(0, 30), false, at)
 	for i in players.size():
 		if not is_instance_valid(players[i]):
 			continue
-		loot.give(i, "coins", loot._lucky(i, int(FIRST_COINS) if first else int(AGAIN_COINS)), at, HOARD_OUT, true)
-		loot.give(i, "tin_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), at, HOARD_OUT + 0.05, true)
-		loot.give(i, "copper_bar", int(FIRST_BARS) if first else int(AGAIN_BARS), at, HOARD_OUT + 0.1, true)
 		loot.give(i, "memory", int(FIRST_MEMORY) if first else int(AGAIN_MEMORY), at, HOARD_OUT + 0.25, true)
 		if first:
 			give_twice(i)
-			loot.give(i, "active_blank", 1, at, HOARD_OUT + 0.35, true)
 			give_seat(i)
 	if first:
 		card_in = HOARD_CARD

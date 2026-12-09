@@ -78,6 +78,33 @@ extends Node
 ##     again, and what is in it falls on the floor for whoever struck it.
 ##   - Claude's: the numbers, a placed chest being the shut chest's picture, that only the pickaxe takes one up.
 ##
+## ALL LOOT IS WORLD LOOT, AND THE GOOD THINGS LIE ON THE GROUND (version 120). Darren, 8 December 2026: "I want all
+## loot to be world loot so not every player gets one each, they have to be traded to the player that wants", and "I
+## want the 'quest items' and parts to drop on the ground and glow the colour of their rarity and not be automatically
+## picked up ... same with accessories". The Bible (Items, 8 and 9 December): "each enemy or chest rolls once, the drop
+## appears for everyone, and anyone can pick it up"; "Coins, Memory, ore and other materials go straight into your
+## inventory automatically"; "Chests show their loot when opened, rather than taking it all at once"; passing a thing
+## on means dropping it on the ground ("No trade screen"). This REPLACES "everyone gets their own full share" above,
+## wherever the two differ:
+##   - A CHEST holds ONE set of loot, the whole squad's: whoever looks in it sees the same slots, and what one player
+##     takes is gone for the others. Its accessory, its piece of armour and its weapon part (a thing in a slot now,
+##     with the one damage roll it was found with: rarity.gd `part_thing`) are single things. A slot's edge is the
+##     colour of the thing's rarity.
+##   - An ELITE's accessory, its weapon part and its piece of the Warhorn lie ON THE GROUND where it fell, each in a
+##     beam of its rarity's colour (drops.gd), one for the squad, until somebody picks it up with the interact button.
+##     They are saved with the world.
+##   - Memory is still everybody's (the squad's levels are shared). An enemy's coins, ore and hides are ONE lot.
+##   - Claude's, until Darren says: that one lot goes straight to the player NEAREST where the enemy fell (the Bible has
+##     both "automatically" and, as Claude's unconfirmed reading, "to whoever walks over them"; nearest keeps it
+##     automatic and needs no new coin pick-ups); Lucky Copper counts for whoever that is, and for whoever opens a
+##     chest; an accessory or a piece of armour that EVERYBODY playing has already still turns into coins (a second one
+##     does nothing, and nobody buys one yet), but one that somebody lacks is there to be passed on; a chest's blank
+##     stone is in the chest for anyone (it was the opener's); what is left in a chest taken up with the pickaxe lies
+##     on the ground for anyone (its coins go to whoever took it up).
+##   - NOT changed yet: the keepers' finds (finds.gd), and the thread and the seat of Rattlecrown's hoard, are still
+##     everybody's own. They are not things that can be dropped for somebody else, so one for the squad would lock the
+##     others out; they wait for the parts plan of 9 December and the new Rattlecrown fight.
+##
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what you hold changes at once, on the tick (give(),
 ## open(), tick()); the things that hop out and fly to you are looks only, with dice of their own.
 
@@ -93,6 +120,8 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const Drops := preload("res://scripts/highlands/drops.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -184,14 +213,14 @@ var tools                          # tools.gd: the bags
 var nav                            # the enemies' way-finding, told where the chests stand (may be null)
 var plan: Array = []               # loot_plan.gd's chests
 var chests: Array = []             # one for each of the plan's: {plan, sprite, state: 0 shut, 1 opening, 2 open, t,
-                                   # left: what is still in it for each player ([[what, how many]] each), show: who
-                                   # its inventory opens for once the lid is up (-1: nobody)}
+                                   # left: what is still in it, the whole squad's ([[what, how many]]: version 120),
+                                   # show: who its inventory opens for once the lid is up (-1: nobody)}
 var opened := {}                   # chest id -> true: what the world save keeps
 var mined := {}                    # chest id -> true: the land's chests taken up with the pickaxe (version 97)
 var next_store := STORE_IDS        # the id the next chest put down gets
 var blanks_found := 0              # the passive blanks this world's chests have given (the world save keeps it)
 var purses: Array = []             # a Purse per player
-var lying: Array = []              # [{item, i, at}] what did not fit in somebody's bag
+var drops: Drops                   # what lies on the ground (version 120: drops.gd)
 var flies: Array = []              # looks only: [{item, i, from, spot, t, wait, mote}]
 var said := ""                     # a line for everyone to read for a few seconds
 var said_until := -9.0
@@ -239,6 +268,14 @@ func _ready() -> void:
 	panel.draw.connect(_draw_hud)
 	for i in players.size():
 		purses.append(Purse.new())
+	drops = Drops.new()
+	drops.loot = self
+	drops.game = game
+	drops.map = map
+	drops.world = world
+	drops.players = players
+	drops.tools = tools
+	add_child(drops)
 
 
 ## Stands the plan's chests on the land. (The plan is made by the game, from the land as it was first made.)
@@ -395,12 +432,14 @@ func _screen():
 	return game.packs if game != null and "packs" in game and game.packs != null else null
 
 
-## Puts everybody's own share into chest k as its lid first opens: its coins (Lucky Copper counted), its ore, its
-## accessory (coins in its place for whoever has it already), and for whoever opened it a passive blank stone while
-## the world has not given its share.
+## Puts chest k's loot into it as its lid first opens: ONE set, the squad's (version 120). Its coins (Lucky Copper
+## counted for whoever opened it), its ore, its accessory and its piece of armour (coins in their place if everybody
+## playing has one already), its weapon part with the damage roll it is found with, and a passive blank stone while the
+## world has not given its share.
 func _fill(k: int, by: int) -> void:
 	var ch: Dictionary = chests[k]
 	var c: Dictionary = ch["plan"]
+	var who := by if by >= 0 and by < players.size() and is_instance_valid(players[by]) else _first()
 	var gift := str(c.get("gift", ""))
 	if not Accessories.has(gift) or _gear() == null:
 		gift = ""
@@ -408,60 +447,64 @@ func _fill(k: int, by: int) -> void:
 	if not Armour.has(piece) or _gear() == null:
 		piece = ""
 	var left: Array = []
-	var new_to := 0
-	var dressed := 0
-	for i in players.size():
-		var share: Array = []
-		if is_instance_valid(players[i]):
-			var coins := _lucky(i, int(c["coins"]))
-			var accessory := ""
-			if gift != "":
-				if owns(i, gift):
-					coins += int(GIFT_COINS)
-				else:
-					accessory = gift
-					new_to += 1
-			var armour := ""
-			if piece != "":
-				if _gear().owns_piece(i, piece):
-					coins += int(GIFT_COINS)      # (two of the same piece guard no more than one)
-				else:
-					armour = piece
-					dressed += 1
-			share.append(["coins", coins])
-			for it in c["items"]:
-				if int(it[1]) > 0:
-					share.append([str(it[0]), int(it[1])])
-			if accessory != "":
-				share.append([accessory, 1])
-			if armour != "":
-				share.append([armour, 1])
-		left.append(share)
-	if gift != "" and new_to == 0:
-		say("%s again: %d coins instead" % [Accessories.name_of(gift), int(GIFT_COINS)])
-	elif piece != "" and dressed == 0:
-		say("%s again: %d coins instead" % [Armour.name_of(piece), int(GIFT_COINS)])
-	# A found weapon part (version 105): everybody finds it as the lid opens, each with a damage roll of their own.
-	var part := str(c.get("part", ""))
-	if part != "" and not SwingBuild.part_entry(part).is_empty():
-		found_by_all(part)
-	# A passive blank: one stone, for whoever opened it, while the world has not given its share.
-	if bool(c.get("blank", false)) and blanks_found < blank_cap():
-		var who := by if by >= 0 and by < players.size() and is_instance_valid(players[by]) else _first()
-		if who >= 0:
+	if who >= 0:
+		var coins := _lucky(who, int(c["coins"]))
+		if gift != "" and _all_own(gift):
+			coins += int(GIFT_COINS)
+			say("%s again: %d coins instead" % [Accessories.name_of(gift), int(GIFT_COINS)])
+			gift = ""
+		if piece != "" and _all_wear(piece):
+			coins += int(GIFT_COINS)      # (two of the same piece guard no more than one)
+			say("%s again: %d coins instead" % [Armour.name_of(piece), int(GIFT_COINS)])
+			piece = ""
+		left.append(["coins", coins])
+		for it in c["items"]:
+			if int(it[1]) > 0:
+				left.append([str(it[0]), int(it[1])])
+		if gift != "":
+			left.append([gift, 1])
+		if piece != "":
+			left.append([piece, 1])
+		# A found weapon part (version 105): one, with one damage roll (asked of the shared dice as the lid opens).
+		var part := str(c.get("part", ""))
+		if part != "" and not SwingBuild.part_entry(part).is_empty():
+			left.append([Rarity.part_thing(part, part_roll()), 1])
+		# A passive blank: one stone, while the world has not given its share.
+		if bool(c.get("blank", false)) and blanks_found < blank_cap():
 			blanks_found += 1
-			(left[who] as Array).append(["passive_blank", 1])
+			left.append(["passive_blank", 1])
 	ch["left"] = left
 
 
-## What chest k still holds for player i: [[what, how many]] ("coins" among them). [] if nothing.
+## Does everybody playing have this accessory already?
+func _all_own(id: String) -> bool:
+	for i in players.size():
+		if is_instance_valid(players[i]) and not owns(i, id):
+			return false
+	return true
+
+
+## Does everybody playing have this piece of armour already?
+func _all_wear(id: String) -> bool:
+	for i in players.size():
+		if is_instance_valid(players[i]) and not _gear().owns_piece(i, id):
+			return false
+	return true
+
+
+## The damage roll a found part drops with (the shared dice: -ROLL to ROLL, in whole percents).
+func part_roll() -> float:
+	return roundf(Sim.between(-float(SwingBuild.ROLL), float(SwingBuild.ROLL)) * 100.0) / 100.0
+
+
+## What chest k still holds: [[what, how many]] ("coins" among them), the same for whoever asks since version 120 (it
+## is the squad's). [] if nothing.
 func left_in(k: int, i: int) -> Array:
 	if k < 0 or k >= chests.size() or i < 0:
 		return []
 	if bool(chests[k]["store"]):
 		return chests[k]["slots"]      # (a chest put down at the base is the whole squad's)
-	var left: Array = chests[k]["left"]
-	return left[i] if i < left.size() else []
+	return chests[k]["left"]
 
 
 ## Does chest k still hold something for player i?
@@ -473,14 +516,11 @@ func has_left(k: int, i: int) -> bool:
 func any_left(k: int) -> bool:
 	if bool(chests[k]["store"]):
 		return not (chests[k]["slots"] as Array).is_empty()
-	for share in chests[k]["left"]:
-		if not (share as Array).is_empty():
-			return true
-	return false
+	return not (chests[k]["left"] as Array).is_empty()
 
 
-## Player i takes what is in slot n of their share of chest k: into their purse (coins) or their bag, as much as
-## fits; the rest stays in the chest. How many were taken. `fly`: it is seen to come out and fly to them (looks only).
+## Player i takes what is in slot n of chest k: into their purse (coins), their forge (a weapon part) or their bag, as
+## much as fits; the rest stays in the chest. How many were taken. `fly`: it is seen to come out and fly to them (looks only).
 func take(k: int, i: int, n: int, fly := false) -> int:
 	var share := left_in(k, i)
 	if n < 0 or n >= share.size():
@@ -497,7 +537,7 @@ func take(k: int, i: int, n: int, fly := false) -> int:
 	return got
 
 
-## Player i takes everything in their share of chest k that fits. How many things were taken (coins count as one).
+## Player i takes everything in chest k that fits. How many things were taken (coins count as one).
 ## True when the chest is empty for them after.
 func take_all(k: int, i: int, fly := false) -> bool:
 	var share := left_in(k, i)
@@ -527,6 +567,11 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 	var got := n
 	if item == "coins":
 		purse.coins += n
+	elif Rarity.is_part(item):
+		# A weapon part (version 120): theirs at the forge, with the roll it was found with.
+		say("Found the %s (%s)" % [Rarity.name_of(item), SwingBuild.roll_words(find_part(i, Rarity.part_of(item), Rarity.roll_of(item)))])
+		Sfx.play(game, "pickup", -8.0, 1.0)
+		return n
 	else:
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 	if got <= 0:
@@ -581,32 +626,43 @@ func owns(i: int, id: String) -> bool:
 	return (tools != null and tools.bag_of(i).count(id) > 0) or (gear != null and gear.has(i, id))
 
 
-## An accessory for everybody, each their own, from a place on the land. Whoever has it already gets coins in its
-## place. "" gives nothing.
+## An accessory from a place on the land: ONE, for the squad, lying on the ground in its beam (version 120). If
+## everybody playing has it already, coins for whoever is nearest in its place. "" gives nothing.
 func gift(id: String, from: Vector2, after := 0.0, front := false) -> void:
 	if not Accessories.has(id) or _gear() == null:
 		return
-	var new_to := 0
-	for i in players.size():
-		if not is_instance_valid(players[i]):
-			continue
-		if owns(i, id):
-			give(i, "coins", int(GIFT_COINS), from, after, front)
-		else:
-			give(i, id, 1, from, after, front)
-			new_to += 1
-			_gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
-	var name := Accessories.name_of(id)
-	if new_to == 0:
-		say("%s again: %d coins instead" % [name, int(GIFT_COINS)])
-	else:
-		say("Found: %s" % name)
+	if _all_own(id):
+		var who := nearest(from)
+		if who >= 0:
+			give(who, "coins", int(GIFT_COINS), from, after, front)
+		say("%s again: %d coins instead" % [Accessories.name_of(id), int(GIFT_COINS)])
+		Sfx.play(game, "pickup", -8.0, 1.2)
+		return
+	drops.drop(id, 1, from + Vector2(0, 14))
+	say("%s lies where it fell" % Accessories.name_of(id))
 	Sfx.play(game, "pickup", -8.0, 1.2)
+
+
+## The player nearest a place, of those on their feet (of everybody, if nobody is): -1 if there is nobody.
+func nearest(at: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for pass_n in 2:
+		for i in players.size():
+			if not is_instance_valid(players[i]) or (pass_n == 0 and players[i].is_down):
+				continue
+			var d: float = players[i].global_position.distance_to(at)
+			if d < best_d:
+				best = i
+				best_d = d
+		if best >= 0:
+			break
+	return best
 
 
 ## Gives player i so many of a thing, from a place on the land. Coins and Memory are counted at once; a piece of the
 ## Warhorn goes into the inventory, room or not; a thing for the bag goes in if it fits, and lies on the ground where
-## it fell if it does not. `after` and
+## it fell if it does not (for whoever walks over it with room: drops.gd). `after` and
 ## `front` are looks only: how long before it is seen to come out, and whether it comes out forwards (a chest
 ## against a wall) or all round (an enemy).
 func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := false) -> void:
@@ -627,18 +683,17 @@ func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := fa
 	else:
 		var got: int = tools.bag_of(i).add(item, n) if tools != null else 0
 		shown = got
-		for m in n - got:
-			# Round where it fell, each in a place of its own (no dice: where it lies is part of the rules).
-			var k := lying.size()
-			lying.append({"item": item, "i": i, "at": from + Vector2(0, 14) + Vector2.from_angle(0.5 + float(k) * 2.4) * (16.0 + 6.0 * float(k % 3))})
+		if n > got:
+			drops.drop(item, n - got, from + Vector2(0, 14), true)
 	for m in shown:
 		var turn := dice.randf_range(0.2, PI - 0.2) if front else dice.randf_range(0.0, TAU)
 		var spot := from + Vector2(0, 14 if front else 0) + Vector2.from_angle(turn) * dice.randf_range(14.0, 30.0) * Vector2(1.0, 0.7)
 		flies.append({"item": item, "i": i, "from": from, "spot": spot, "t": -after - 0.03 * float(m), "wait": (0.0 if item == "memory" else LIE) + 0.07 * float(m), "mote": item == "memory"})
 
 
-## One of the land's enemies fell (foes.gd tells us). Everyone gets its Memory; an elite also leaves what a chest
-## would, and its piece of the Warhorn for whoever has not got it. One that was called into the fight leaves nothing.
+## One of the land's enemies fell (foes.gd tells us). Everyone gets its Memory; its coins, ore and hides are one lot,
+## for the player nearest where it fell; an elite's accessory, its weapon part and its piece of the Warhorn lie on the
+## ground there, one each for the squad (version 120). One that was called into the fight leaves nothing.
 func foe_died(e) -> void:
 	if not is_instance_valid(e) or bool(e.get("summoned")):
 		return
@@ -655,21 +710,25 @@ func foe_died(e) -> void:
 		coins = floori(Sim.between(float(ELITE_COINS_MIN), float(ELITE_COINS_MAX) + 0.999))
 		ore = floori(Sim.between(float(ELITE_ORE_MIN), float(maxi(ELITE_ORE_MAX, ELITE_ORE_MIN)) + 0.999))
 		kind = "copper_ore" if Sim.chance() < 0.6 else "tin_ore"
-	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
 	for i in players.size():
-		if not is_instance_valid(players[i]):
-			continue
-		give(i, "memory", memory, at, 0.15)
-		give(i, "coins", _lucky(i, coins), at, 0.1)
-		give(i, kind, ore, at, 0.1)
-		var drops: Dictionary = DROPS.get(str(e.kind), {})
-		for item in drops:
-			give(i, str(item), int(drops[item]), at, 0.12)
-		if piece != "" and not holds_piece(i, piece):
-			give(i, piece, 1, at, 0.3)
-			var have := pieces_of(i).size()
-			say("%s the Rusted Warhorn's %s (%d of 3)" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1), str(KEPT_NAMES[piece]).trim_prefix("the Warhorn's "), have])
-			Sfx.play(game, "pickup", -8.0, 1.0)
+		if is_instance_valid(players[i]):
+			give(i, "memory", memory, at, 0.15)
+	var who := nearest(at)
+	if who >= 0:
+		give(who, "coins", _lucky(who, coins), at, 0.1)
+		give(who, kind, ore, at, 0.1)
+		var left: Dictionary = DROPS.get(str(e.kind), {})
+		for item in left:
+			give(who, str(item), int(left[item]), at, 0.12)
+	# Its piece of the Warhorn: one, on the ground, while nobody carries that piece and none lies anywhere.
+	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
+	if piece != "" and (squad_holds(piece) or drops.has(piece)):
+		piece = ""
+	var feet: Vector2 = e.global_position
+	if piece != "":
+		drops.drop(piece, 1, feet, false, at)
+		say("The Rusted Warhorn's %s lies where it fell" % str(KEPT_NAMES[piece]).trim_prefix("the Warhorn's "))
+		Sfx.play(game, "pickup", -8.0, 1.0)
 	# An elite may leave an accessory too. (Asked of the shared dice after everything else, and only where the
 	# game has accessories. A Warhorn piece's line is the one that stays on the screen.)
 	if elite and _gear() != null:
@@ -678,7 +737,7 @@ func foe_died(e) -> void:
 		if roll < float(ELITE_GIFT):
 			var line := said
 			var until := said_until
-			gift(str(Accessories.POOL[clampi(pick, 0, Accessories.POOL.size() - 1)]), at, 0.45)
+			gift(str(Accessories.POOL[clampi(pick, 0, Accessories.POOL.size() - 1)]), feet, 0.45)
 			if piece != "" and until > clock:
 				said = line
 				said_until = until
@@ -693,23 +752,29 @@ func foe_died(e) -> void:
 			if part != "":
 				var line := said
 				var until := said_until
-				found_by_all(part)
+				drop_part(part, feet, at)
 				if piece != "" and until > clock:
 					said = line
 					said_until = until
 
 
-## Everybody finds a weapon part (version 105): each with a damage roll of their own, said on the screen.
-func found_by_all(id: String) -> void:
-	var name := str(SwingBuild.part_entry(id).get("name", id))
-	var rolls: Array = []
+## Does anybody playing carry this piece of the Warhorn?
+func squad_holds(name: String) -> bool:
 	for i in players.size():
-		if is_instance_valid(players[i]):
-			rolls.append(find_part(i, id, roundf(Sim.between(-float(SwingBuild.ROLL), float(SwingBuild.ROLL)) * 100.0) / 100.0))
-	if rolls.is_empty():
-		return
-	say("Found the %s (%s)" % [name, SwingBuild.roll_words(float(rolls[0]))] if rolls.size() == 1 else "Found the %s: at the forge" % name)
+		if is_instance_valid(players[i]) and holds_piece(i, name):
+			return true
+	return false
+
+
+## A found weapon part lies on the ground (version 120): one for the squad, with one damage roll, in its rarity's beam.
+## Returns the drop.
+func drop_part(id: String, where: Vector2, from = null) -> Dictionary:
+	if SwingBuild.part_entry(id).is_empty():
+		return {}
+	var d := drops.drop(Rarity.part_thing(id, part_roll()), 1, where, false, from)
+	say("%s lies where it fell" % str(SwingBuild.part_entry(id).get("name", id)))
 	Sfx.play(game, "pickup", -8.0, 1.0)
+	return d
 
 
 ## Player i finds a weapon part: it is theirs at the forge from now on, with this damage roll (-0.1 to 0.1). Found
@@ -765,7 +830,7 @@ func worked(i: int, item: String, at: Vector2, after := 0.0) -> void:
 	give(i, "memory", int(WORK_MEMORY.get(item, 0)), at, after + 0.1)
 
 
-## Once a tick: the lids, and what lies on the ground for somebody who now has room for it.
+## Once a tick: the lids, and what lies on the ground (drops.gd).
 func tick(delta: float) -> void:
 	clock += delta
 	for k in chests.size():
@@ -782,21 +847,7 @@ func tick(delta: float) -> void:
 					screen.open_chest(who, k)
 			if float(ch["t"]) >= SHOW_TIME:
 				ch["state"] = 2
-	if lying.is_empty() or tools == null:
-		return
-	for l in lying.duplicate():
-		var i := int(l["i"])
-		if i >= players.size() or not is_instance_valid(players[i]) or players[i].is_down:
-			continue
-		var p = players[i]
-		if p.global_position.distance_to(l["at"]) > PICK:
-			continue
-		if tools.bag_of(i).add(str(l["item"]), 1) == 1:
-			lying.erase(l)
-			flies.append({"item": str(l["item"]), "i": i, "from": l["at"], "spot": l["at"], "t": HOP, "wait": 0.0, "mote": false})
-		elif clock - (purses[i] as Purse).told_at > 1.6:
-			(purses[i] as Purse).told_at = clock
-			p._label("INVENTORY FULL", INK)
+	drops.tick(delta)
 
 
 ## A line for everyone, for a few seconds.
@@ -922,8 +973,8 @@ func opened_ids() -> Array:
 	return ids
 
 
-## What is still in the opened chests, for the world save: {chest id: [each player's [[what, how many]]]}, only
-## for the chests that hold something for somebody (version 60).
+## What is still in the opened chests, for the world save: {chest id: [[what, how many]]}, only for the chests that
+## hold something (version 60; one set for the squad since version 120).
 func left_data() -> Dictionary:
 	var out := {}
 	for k in chests.size():
@@ -934,7 +985,8 @@ func left_data() -> Dictionary:
 
 ## And back, after set_opened(): what was left in them is there again. Anything this game does not know, or a chest
 ## that is not open, is passed over. (A world saved before version 60 has none: its opened chests are empty, as
-## they were.)
+## they were. One saved before version 120 kept a share for each player: the first player's that holds anything is
+## the chest's now.)
 func set_left(d) -> void:
 	if not (d is Dictionary):
 		return
@@ -942,17 +994,26 @@ func set_left(d) -> void:
 		var k := chest_of(int(str(key))) if str(key).is_valid_int() else -1
 		if k < 0 or int(chests[k]["state"]) == 0 or not (d[key] is Array):
 			continue
-		var left: Array = []
-		for share in d[key]:
-			var slots: Array = []
-			if share is Array:
-				for slot in share:
-					if slot is Array and slot.size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float) and int(slot[1]) > 0 \
-							and (str(slot[0]) == "coins" or Bag.NAMES.has(str(slot[0])) or Accessories.has(str(slot[0]))) and slots.size() < CHEST_COLS * CHEST_ROWS:
-						slots.append([str(slot[0]), int(slot[1])])
-			left.append(slots)
-		chests[k]["left"] = left
+		var from: Array = d[key]
+		if not from.is_empty() and from[0] is Array and ((from[0] as Array).is_empty() or (from[0] as Array)[0] is Array):
+			# The old save: a share for each player.
+			var first: Array = []
+			for share in from:
+				if share is Array and not (share as Array).is_empty():
+					first = share
+					break
+			from = first
+		var slots: Array = []
+		for slot in from:
+			if _is_slot(slot) and int(slot[1]) > 0 and Rarity.known(slot[0]) and slots.size() < CHEST_COLS * CHEST_ROWS:
+				slots.append([str(slot[0]), int(slot[1])])
+		chests[k]["left"] = slots
 		(chests[k]["sprite"] as Sprite2D).texture = _frame("chest", 4) if any_left(k) else _frame("chest_empty")
+
+
+## Is this a saved slot: [what, how many]?
+func _is_slot(slot) -> bool:
+	return slot is Array and (slot as Array).size() == 2 and slot[0] is String and (slot[1] is int or slot[1] is float)
 
 
 ## And back: those chests stand open and empty. An id this land has no chest for is passed over.
@@ -1018,10 +1079,8 @@ func take_up(k: int, i: int) -> bool:
 			_spill(i, str(slot[0]), int(slot[1]), at)
 		ch["slots"] = []
 	else:
-		var left: Array = ch["left"]
-		for j in left.size():
-			for slot in left[j]:
-				_spill(j, str(slot[0]), int(slot[1]), at)
+		for slot in ch["left"]:
+			_spill(i, str(slot[0]), int(slot[1]), at)
 		ch["left"] = []
 		mined[int(ch["plan"]["id"])] = true
 	_gone(k)
@@ -1038,8 +1097,8 @@ func take_up(k: int, i: int) -> bool:
 	return true
 
 
-## What was in a chest falls on the floor for player j: coins go straight to their purse; everything else lies there
-## until they walk over it with room in their inventory.
+## What was in a chest falls on the floor: its coins go straight to the purse of player j, who took it up; everything
+## else lies there for anybody to pick up (version 120: one drop a stack).
 func _spill(j: int, item: String, n: int, at: Vector2) -> void:
 	if n <= 0 or j < 0:
 		return
@@ -1047,9 +1106,7 @@ func _spill(j: int, item: String, n: int, at: Vector2) -> void:
 		if j < purses.size():
 			give(j, "coins", n, at, 0.05)
 		return
-	for m in n:
-		var c := lying.size()
-		lying.append({"item": item, "i": j, "at": at + Vector2.from_angle(0.5 + float(c) * 2.4) * (14.0 + 5.0 * float(c % 4))})
+	drops.drop(item, n, at + Vector2(0, 10), false, at)
 
 
 ## Chest k is no longer on the land: unseen, walked through, no longer struck or used.
@@ -1268,15 +1325,7 @@ func _chest_px() -> float:
 
 
 func _draw_over(ci: Node2D) -> void:
-	# What lies on the ground waiting for room: it glints every second or two, as the art asks.
-	for k in lying.size():
-		var l: Dictionary = lying[k]
-		if Accessories.has(l["item"]) or ItemArt.size("drop_" + str(l["item"])) == Vector2.ZERO:
-			_draw_accessory(ci, str(l["item"]), (l["at"] as Vector2) + Vector2(0, -16))      # (or its icon: version 97)
-			continue
-		var name := "drop_" + str(l["item"])
-		var glint := fmod(clock + 0.37 * float(k), 1.7) < 0.14
-		ItemArt.draw(ci, name, (((l["at"] as Vector2) / UNIT).floor() - Vector2(6, 12)) * UNIT, UNIT, Color.WHITE, 1 if glint else 0)
+	# (What lies on the ground is drops.gd's since version 120.)
 	for f in flies:
 		if int(f["i"]) >= players.size() or not is_instance_valid(players[int(f["i"])]):
 			continue

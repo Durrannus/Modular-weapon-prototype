@@ -1,0 +1,414 @@
+extends Node
+## Loot that lies on the ground and glows (version 120).
+##
+## Darren, 8 December 2026: "I want the 'quest items' and parts to drop on the ground and glow the colour of their
+## rarity and not be automatically picked up so there's a excitement point if you see something good or item you need,
+## same with accessories". And from the Game Bible (Items, 8 and 9 December):
+##   - "Parts and accessories wait on the ground in their beam until someone presses E (the interact button on a
+##     controller). No inspecting on the ground: hover it once it's in your inventory."
+##   - The beam's colour is the thing's rarity (rarity.gd): common white, rare blue, epic purple, legendary orange, and
+##     a soft green for quest items. "Keep the beams soft, to suit the 'part of the world, no neon' rule."
+##   - "All loot is world loot": ONE drop for the whole group. Whoever picks it up has it, and passes it on by dropping
+##     it on the ground for the other player ("No trade screen").
+##   - "Coins, Memory, ore and other materials go straight into your inventory automatically."
+##
+## So this keeps everything that lies on the land: what an elite leaves (its accessory, its weapon part, its piece of
+## the Rusted Warhorn), what a player drops from the inventory (scripts/ui/pack_screen.gd), what was in a chest that
+## was taken up with the pickaxe, and a material that did not fit in anybody's bag. It is saved with the world, so
+## nothing is lost by leaving (quest items least of all).
+##
+## Claude's choices, until Darren says otherwise (in the README and the Game Bible):
+##   - A thing with a rarity stands in a BEAM and waits for the interact button; the prompt over it names it in its
+##     rarity's colour. A thing somebody dropped by hand waits for the button too, whatever it is (or it would jump
+##     straight back into the bag of whoever dropped it). Only a material that did not FIT lies there as before: it
+##     comes to the first player who walks over it with room (`walk`).
+##   - A material with no rarity glows no colour: a small pale glint, no beam.
+##   - The beam is taller the rarer the thing; it breathes slowly, and a few motes rise in it. It is never dimmed by
+##     the night (it is a light).
+##   - A weapon part is not an inventory thing yet (the forge keeps it: loot.gd `find_part`), so whoever picks one up
+##     has it at their forge and cannot pass it on. That waits for the parts plan of 9 December, where parts are things.
+##
+## THE RULES AND THE LOOKS ARE KEPT APART: what lies where, and who takes it, change on the tick (drop(), take(),
+## tick()) and use no dice; the hop, the beam and the motes are looks only.
+
+const Art := preload("res://scripts/art.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Accessories := preload("res://scripts/highlands/accessories.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+
+const UNIT := Art.PIXEL
+const PX := Art.NEW_PX             # a drop is drawn in the new look's pixels (one to a window pixel)
+const TILE := 16.0 * UNIT
+const SORT_BIAS := 14.0            # as land_view.gd
+const REACH := 48.0                # how near a drop you stand to pick it up
+const WALK := 44.0                 # how near you come to a material that did not fit, for it to come to you
+const LET_GO := 44.0               # how far in front of you a thing you drop lies (clear of your own picture, within REACH)
+const OVER_HEAD := 56.0            # the prompt of a thing lying right in front of you stands this far over your feet
+const OVER_W := 70.0               # ... when you are no further to its side than this
+const APART := 38.0                # two drops lie at least this far apart (their beams stand clear of each other)
+const HOP := 0.3                   # looks: it hops out to where it lies
+const HOVER := 5.0                 # looks: a thing in a beam hovers this far over the beam's foot, in our pixels
+const GROUND_PX := 2.0             # looks: a pixel of a picture made for the ground ("drop_<it>") is this many of ours
+const MOST := 400                  # what a world's save may hold at the very most
+const INK := Color("#e8e4bc")
+## How tall each rarity's beam is, in window pixels (a player is about 54 tall).
+const BEAM := {"common": 84.0, "rare": 100.0, "epic": 116.0, "legendary": 136.0, "quest": 116.0}
+
+var loot                           # loot.gd (the purses, the bags, what is said)
+var game                           # the Highlands scene (its interactables, save_now)
+var map: LandMap
+var world: Node2D                  # the y-sorted layer everything stands in
+var players: Array = []
+var tools                          # tools.gd: the bags
+var lying: Array = []              # the rules: [{id, item, n, at: Vector2, walk, born, from, node, it}]
+var next_id := 1
+var clock := 0.0
+var _looks := {}                   # look_of()'s memory
+
+
+## Puts `n` of a thing on the ground at (or near) `where`: one drop, for whoever takes it. `walk`: a material that did
+## not fit in a bag, which comes to whoever walks over it. `from` (looks only): where it is seen to hop out from.
+## Returns the drop ({} if there is nothing to drop).
+func drop(item: String, n: int, where: Vector2, walk := false, from = null) -> Dictionary:
+	if n <= 0 or not Rarity.known(item) or item == "coins":
+		return {}
+	var d := {"id": next_id, "item": item, "n": n, "at": _spot(where), "walk": walk, "born": clock, "from": from if from is Vector2 else where}
+	next_id += 1
+	lying.append(d)
+	_stand(d)
+	return d
+
+
+## A clear place for a drop at or near `where`: on open ground (no rock, no water) and APART from every other drop.
+## Round where it fell, each in a place of its own (no dice: where it lies is part of the rules).
+func _spot(where: Vector2) -> Vector2:
+	for k in 40:
+		var at := where if k == 0 else where + Vector2.from_angle(0.5 + float(k) * 2.4) * (APART * (1.1 + floorf(float(k - 1) / 6.0) * 0.9)) * Vector2(1.0, 0.8)
+		if _clear(at):
+			return at
+	return where
+
+
+func _clear(at: Vector2) -> bool:
+	if map != null:
+		var t := Vector2i(floori(at.x / TILE), floori(at.y / TILE))
+		if not map.walkable(t.x, t.y) or map.is_rock(t.x, t.y) or map.kind(t.x, t.y) == LandMap.WATER:
+			return false
+	for d in lying:
+		if (d["at"] as Vector2).distance_to(at) < APART:
+			return false
+	return true
+
+
+## The drop's picture in the world, and the button that picks it up.
+func _stand(d: Dictionary) -> void:
+	if world != null:
+		var n := Node2D.new()
+		n.position = (d["at"] as Vector2) - Vector2(0, SORT_BIAS)
+		n.add_to_group("unlit")        # (a light: never dimmed by the dark)
+		world.add_child(n)
+		n.draw.connect(func() -> void: _draw_drop(n, d))
+		d["node"] = n
+	if game != null and "interactables" in game and not bool(d["walk"]):
+		var rarity := Rarity.of(str(d["item"]))
+		var it := {"at": (d["at"] as Vector2) + Vector2(0, -6), "radius": REACH, "lift": 30.0 if rarity == "" else 44.0, "text": words(d),
+			"ink": Rarity.ink_of(rarity) if rarity != "" else INK,
+			"lift_for": func(i): return lift_for(d, i),
+			"can": func(_i): return lying.has(d), "use": func(i): take(d, i)}
+		game.interactables.append(it)
+		d["it"] = it
+
+
+## How far over a drop its prompt stands for player i: just over the thing, or, when they stand right behind it (up
+## the screen: a thing dropped facing down lies there), over their own head, so the words never cover who reads them.
+func lift_for(d: Dictionary, i: int) -> float:
+	var base := 30.0 if Rarity.of(str(d["item"])) == "" else 44.0
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
+		return base
+	var gap: Vector2 = (d["at"] as Vector2) - (players[i].global_position as Vector2)
+	if gap.y > 4.0 and absf(gap.x) < OVER_W:
+		return maxf(base, gap.y + OVER_HEAD)
+	return base
+
+
+## What the prompt over a drop says.
+func words(d: Dictionary) -> String:
+	var name := Rarity.name_of(str(d["item"]))
+	return "Pick up %s" % name if int(d["n"]) <= 1 else "Pick up %s x %d" % [name, int(d["n"])]
+
+
+## The drop is no longer on the land.
+func _lift(d: Dictionary) -> void:
+	lying.erase(d)
+	if d.has("node") and is_instance_valid(d["node"]):
+		(d["node"] as Node2D).queue_free()
+	if d.has("it") and game != null and "interactables" in game:
+		var its: Array = game.interactables
+		for k in its.size():
+			if is_same(its[k], d["it"]):
+				its.remove_at(k)
+				break
+
+
+## Is one of these lying somewhere?
+func has(item: String) -> bool:
+	for d in lying:
+		if str(d["item"]) == item:
+			return true
+	return false
+
+
+## Player i picks drop `d` up (the interact button): a weapon part is theirs at the forge; anything else goes into
+## their inventory, as much of it as fits (the rest stays lying). True if they took any of it.
+func take(d: Dictionary, i: int) -> bool:
+	if not lying.has(d) or i < 0 or i >= players.size() or not is_instance_valid(players[i]) or tools == null:
+		return false
+	var item := str(d["item"])
+	var n := int(d["n"])
+	var got := 0
+	if Rarity.is_part(item):
+		var roll: float = loot.find_part(i, Rarity.part_of(item), Rarity.roll_of(item))
+		loot.say("Found the %s (%s)" % [Rarity.name_of(item), SwingBuild.roll_words(roll)])
+		got = n
+	elif Bag.is_boss(item):
+		if loot.holds_piece(i, item):
+			loot.say("You carry that piece already")
+			return false
+		tools.bag_of(i).put_back(item)      # (a boss thing is never lost: with no room it lies past the last slot)
+		loot.say("%s the Rusted Warhorn's %s (%d of 3)" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1),
+			str(loot.KEPT_NAMES[item]).trim_prefix("the Warhorn's "), loot.pieces_of(i).size()])
+		got = n
+	else:
+		got = tools.bag_of(i).add(item, n)
+		if got <= 0:
+			loot.say("Your inventory is full")
+			Sfx.play(game, "click", -14.0, 0.7)
+			return false
+		if Accessories.has(item):
+			if loot._gear() != null:
+				loot._gear().nudge(i)      # the screen tells whoever it is for which button opens the inventory
+			loot.say("Found: %s" % Accessories.name_of(item))
+	if i < tools.hands.size():
+		tools.hands[i].gained[item] = tools.clock
+	Sfx.play(game, "pickup", -8.0, 1.2 if Rarity.of(item) != "" else 1.0)
+	if got >= n:
+		_lift(d)
+	else:
+		d["n"] = n - got
+		if d.has("it"):
+			d["it"]["text"] = words(d)
+		loot.say("Your inventory is full: the rest stays on the ground")
+	_keep()
+	return true
+
+
+## Player i drops `n` of a thing out of their inventory onto the ground in front of them (the inventory screen asks):
+## one drop, for whoever picks it up. How many left the bag.
+func let_go(i: int, item: String, n: int) -> int:
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or tools == null or n <= 0:
+		return 0
+	var bag: Bag = tools.bag_of(i)
+	n = mini(n, bag.count(item))
+	if n <= 0 or not bag.take(item, n):
+		return 0
+	var p = players[i]
+	var dir: Vector2 = p.face_dir.normalized() if p.face_dir.length() > 0.1 else Vector2.DOWN
+	drop(item, n, p.global_position + dir * LET_GO * Vector2(1.0, 0.8), false, p.global_position + Vector2(0, -10))
+	Sfx.play(game, "click", -9.0, 0.8)
+	_keep()
+	return n
+
+
+## What moved between a character and the land is written down at once: both saves together, so nothing is in both or
+## in neither.
+func _keep() -> void:
+	if game != null and game.has_method("save_now"):
+		game.save_now()
+
+
+## Once a tick: a material that did not fit comes to the first player who walks over it with room.
+func tick(delta: float) -> void:
+	clock += delta
+	if tools == null:
+		return
+	for d in lying.duplicate():
+		if not bool(d["walk"]):
+			continue
+		var best := -1
+		var best_d := WALK
+		for i in players.size():
+			if not is_instance_valid(players[i]) or players[i].is_down:
+				continue
+			var gap: float = players[i].global_position.distance_to(d["at"])
+			if gap <= best_d and tools.bag_of(i).room(str(d["item"])) > 0:
+				best = i
+				best_d = gap
+		if best < 0:
+			continue
+		var got: int = tools.bag_of(best).add(str(d["item"]), int(d["n"]))
+		if got <= 0:
+			continue
+		for m in mini(got, 5):
+			loot.flies.append({"item": str(d["item"]), "i": best, "from": d["at"], "spot": d["at"], "t": loot.HOP, "wait": 0.04 * float(m), "mote": false})
+		if got >= int(d["n"]):
+			_lift(d)
+		else:
+			d["n"] = int(d["n"]) - got
+
+
+## What lies on the land, for the world save: [{item, n, x, y, walk}].
+func data() -> Array:
+	var out: Array = []
+	for d in lying:
+		out.append({"item": str(d["item"]), "n": int(d["n"]), "x": snappedf((d["at"] as Vector2).x, 0.1), "y": snappedf((d["at"] as Vector2).y, 0.1), "walk": bool(d["walk"])})
+	return out
+
+
+## And back. Anything this game does not know is passed over; a drop that would now lie in rock is moved to the nearest
+## open ground.
+func set_data(d) -> void:
+	for old in lying.duplicate():
+		_lift(old)
+	if not (d is Array):
+		return
+	for e in d:
+		if lying.size() >= MOST:
+			break
+		if not (e is Dictionary) or not (e.get("item") is String) or not Rarity.known(e["item"]) or str(e["item"]) == "coins":
+			continue
+		var n := int(e.get("n", 1)) if (e.get("n", 1) is int or e.get("n", 1) is float) else 1
+		if n <= 0 or not ((e.get("x") is int or e.get("x") is float) and (e.get("y") is int or e.get("y") is float)):
+			continue
+		var made := drop(str(e["item"]), mini(n, 9999), Vector2(float(e["x"]), float(e["y"])), bool(e.get("walk", false)))
+		if not made.is_empty():
+			made["born"] = -9.0        # (it has lain there a while: no hop)
+
+
+func _process(_delta: float) -> void:
+	for d in lying:
+		if d.has("node") and is_instance_valid(d["node"]):
+			(d["node"] as Node2D).queue_redraw()
+
+
+# --- How a drop looks ---------------------------------------------------------------------
+
+## One drop, in window pixels from where it lies: the pool of light on the ground and the beam (a thing with a
+## rarity), its shadow, and its picture floating a little over the ground.
+func _draw_drop(n: Node2D, d: Dictionary) -> void:
+	var item := str(d["item"])
+	var rarity := Rarity.of(item)
+	var age := clock - float(d["born"])
+	var phase := float(int(d["id"]) % 17) * 0.61
+	var off := Vector2.ZERO
+	if age < HOP:
+		var k := clampf(age / HOP, 0.0, 1.0)
+		off = (((d["from"] as Vector2) - (d["at"] as Vector2)) * (1.0 - k) + Vector2(0, -22.0 * sin(k * PI))) / PX
+	n.draw_set_transform(Vector2(0, SORT_BIAS), 0.0, Vector2(PX, PX))
+	var landed := age >= HOP
+	var breath := 0.86 + 0.14 * sin(clock * 1.7 + phase)
+	if rarity != "" and landed:
+		var col: Color = Rarity.INK[rarity]
+		var grow := clampf((age - HOP) / 0.35, 0.0, 1.0)      # the beam rises as the thing lands
+		# The pool of light on the ground.
+		_oval(n, Vector2(0, -1), 22.0, 8.0, Color(col, 0.16 * breath))
+		_oval(n, Vector2(0, -1), 15.0, 5.0, Color(col, 0.26 * breath))
+		_oval(n, Vector2(0, -1), 8.0, 3.0, Color(col.lightened(0.4), 0.55 * breath))
+		_beam(n, col, float(BEAM[rarity]) * grow, breath, phase)
+	else:
+		_oval(n, off * Vector2(1, 0) + Vector2(0, -1), 8.0, 3.0, Color(0.05, 0.04, 0.07, 0.4))
+	# Its picture, small (`_picture`): a thing with a rarity hovers just over the foot of its beam and bobs a pixel; a
+	# material lies on the ground.
+	if rarity != "":
+		var bob := roundf(sin(clock * 2.1 + phase)) if landed else 0.0
+		_oval(n, Vector2(0, -1), clampf(_wide(item) * 0.4, 4.0, 9.0), 2.0, Color(0.05, 0.04, 0.07, 0.35))
+		_picture(n, item, off + Vector2(0, -HOVER + bob))
+	else:
+		_picture(n, item, off, 1 if fmod(clock + phase, 1.7) < 0.14 else 0)
+		# The pale glint, now and then, so that it can be found.
+		var g := fmod(clock + phase, 2.2)
+		if landed and g < 0.24:
+			var s := 3.0 if g < 0.12 else 2.0
+			var c := Vector2(5, -12)
+			n.draw_rect(Rect2(c.x - s, c.y, s * 2.0 + 1.0, 1), Color(1.0, 0.97, 0.85, 0.9))
+			n.draw_rect(Rect2(c.x, c.y - s, 1, s * 2.0 + 1.0), Color(1.0, 0.97, 0.85, 0.9))
+	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## How a thing is drawn on the ground: {tex, size} for its small picture (Rarity.small: accessories, parts, armour),
+## or {name, px, size} for a picture of the loot sheets: the one made for the ground ("drop_<it>": the Warhorn's
+## pieces, the blank stones, ore, bars, hides) drawn GROUND_PX to a pixel, else the bag's own as it is. `size` is
+## what it fills in our pixels. Empty if it has no picture at all.
+func look_of(item: String) -> Dictionary:
+	var key := Rarity.part_of(item) if Rarity.is_part(item) else item
+	if _looks.has(key):
+		return _looks[key]
+	var got := {}
+	var tex := Rarity.small(item)
+	if tex != null:
+		got = {"tex": tex, "size": tex.get_size()}
+	else:
+		for pair in [["drop_" + item, GROUND_PX], ["item_" + item, 1.0]]:
+			var one := ItemArt.size(str(pair[0]))
+			if one != Vector2.ZERO:
+				got = {"name": str(pair[0]), "px": float(pair[1]), "size": one * float(pair[1])}
+				break
+	_looks[key] = got
+	return got
+
+
+func _wide(item: String) -> float:
+	return (look_of(item).get("size", Vector2(14, 0)) as Vector2).x
+
+
+## Draws it standing on `foot` (the middle of its bottom edge).
+func _picture(n: Node2D, item: String, foot: Vector2, frame := 0) -> void:
+	var look := look_of(item)
+	if look.is_empty():
+		return
+	var size: Vector2 = look["size"]
+	var at := (foot - Vector2(size.x * 0.5, size.y)).floor()
+	if look.has("tex"):
+		n.draw_texture(look["tex"], at)
+	else:
+		ItemArt.draw(n, str(look["name"]), at, float(look["px"]), Color.WHITE, frame)
+
+
+## The beam: a soft column of the rarity's colour rising from the thing and fading out at its top, in steps (pixel art:
+## no smooth blur), with a paler core, and a few motes rising in it.
+func _beam(n: Node2D, col: Color, tall: float, breath: float, phase: float) -> void:
+	if tall < 4.0:
+		return
+	var step := 4.0
+	var steps := int(tall / step)
+	var core := col.lightened(0.55)
+	var edge := col.darkened(0.45)
+	for k in steps:
+		var up := float(k) / float(steps)
+		var fade := pow(1.0 - up, 1.15) * breath
+		var y := -4.0 - float(k + 1) * step
+		# Narrower as it rises: a wide soft foot, a thin top. A darker hem each side keeps a pale beam off pale ground.
+		var wide := roundf(lerpf(10.0, 4.0, up))
+		n.draw_rect(Rect2(-wide - 1.0, y, 1, step), Color(edge, 0.14 * fade))
+		n.draw_rect(Rect2(wide, y, 1, step), Color(edge, 0.14 * fade))
+		n.draw_rect(Rect2(-wide, y, wide * 2.0, step), Color(col, 0.2 * fade))
+		var mid := roundf(lerpf(6.0, 2.0, up))
+		n.draw_rect(Rect2(-mid, y, mid * 2.0, step), Color(col, 0.42 * fade))
+		n.draw_rect(Rect2(-1, y, 2, step), Color(core, 0.95 * fade))
+	for j in 5:
+		var rise := fmod(clock * (11.0 + 2.0 * float(j)) + float(j) * tall * 0.23 + phase * 9.0, tall)
+		var x := roundf(sin(clock * 1.1 + float(j) * 2.3 + phase) * 6.0)
+		var big := rise < tall * 0.5
+		n.draw_rect(Rect2(x, -6.0 - rise, 2 if big else 1, 2 if big else 1), Color(core, 0.85 * (1.0 - rise / tall) * breath))
+
+
+## A flat oval on the ground, in rows of a pixel.
+func _oval(n: Node2D, c: Vector2, rx: float, ry: float, col: Color) -> void:
+	var rows := int(ry)
+	for j in range(-rows, rows + 1):
+		var w := roundf(rx * sqrt(maxf(1.0 - pow(float(j) / (ry + 0.5), 2.0), 0.0)))
+		if w > 0.0:
+			n.draw_rect(Rect2(roundf(c.x) - w, roundf(c.y) + float(j), w * 2.0, 1), col)
