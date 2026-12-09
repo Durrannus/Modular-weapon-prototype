@@ -38,7 +38,7 @@ const SPAWNABLE := [
 	["crawler", "Cave crawler", "Rears up, then bites"],
 	["burrower", "Cave burrower", "Digs under, comes up and lunges"],
 	["guardian", "Forge guardian", "The tutorial cave's boss"],
-	["hound", "Cliff Hound", "Circles, crouches, lunges"],
+	["hound", "Snow hound", "Circles, crouches, lunges"],
 	["slinger", "Pebble Slinger", "Keeps away, lobs pebbles"],
 	["goblin", "Goblin Warrior", "Comes at you, raises its cleaver and chops"],
 	["scrap_brute", "Scrap Brute", "Blocks in front, open after its swing"],

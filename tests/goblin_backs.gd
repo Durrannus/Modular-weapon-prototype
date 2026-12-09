@@ -17,6 +17,8 @@ extends SceneTree
 ## Version 118: Darren's approved attack, hurt and death moves (tools/new_art/cut_goblin_moves.py) fitted to each
 ## kind's own times (`_moves`): the drawn wind-up ends as the blow lands, the blow plays on through what follows, the
 ## fall is drawn at the goblin's own size and lies a moment, the elite slinger throws his own boulder, slower.
+##
+## Version 119: the hounds are Darren's approved PixelLab hounds, drawn by facing (`_hounds`).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -25,6 +27,8 @@ const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const Art := preload("res://scripts/art.gd")
 const Rock := preload("res://scripts/foes/rock.gd")
 const Slinger := preload("res://scripts/foes/slinger.gd")
+const Hound := preload("res://scripts/foes/hound.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
 const HOME := Vector2(640, 560)
 ## The game's kinds that turn their backs, and the name each goes by in the book.
 const KINDS := {"goblin": "goblin", "slinger": "slinger", "scrap_brute": "brute", "shaman": "shaman"}
@@ -559,17 +563,151 @@ func _behind() -> void:
 	e.queue_free()
 
 
-## Hounds are untouched: one view, and they turn to a side at once.
+## Version 119: Darren's approved hounds (tools/new_art/cut_hounds.py), drawn by facing: standing and walking in all
+## eight facings, the rest from the front, the side (mirrored for the left; a slant shows the side) and behind; drawn
+## running the way it runs, never the way a blow knocks it; the attack cut into its crouch, lunge and landing, each over
+## the hound's own time; asleep it lies down, sleeps and gets up, and startled awake it jumps up; it falls the way it is
+## seen, at its own size; the leader is drawn as drawn and howls; Flank's "behind" is away from the way it is drawn.
 func _hounds() -> void:
 	await _clear()
+	var book: Dictionary = Art.json(Foe.BOOK).get("enemies", {})
+	for name in ["hound", "hound_elite", "scrap_hound"]:
+		var e: Dictionary = book.get(name, {})
+		var bad := []
+		var anims := ["idle", "move", "crouch", "lunge", "land", "hit", "death", "liedown", "sleep", "wake"]
+		if name == "hound_elite":
+			anims.append("howl")
+		for anim in anims:
+			var views: Array = Hound.VIEW8 if anim in ["idle", "move"] else ["", "_s", "_n"]
+			for v in views:
+				var st: Dictionary = e.get("strips", {}).get(anim + v, {})
+				var tex: Texture2D = Art.texture(str(st["file"])) if st.has("file") else null
+				if tex == null or tex.get_width() != int(e["frame"][0]) * int(st["frames"]) or tex.get_height() != int(e["frame"][1]):
+					bad.append(anim + v)
+		_check(e.get("views", "") == "eight" and is_equal_approx(float(e.get("px", 0.0)), 0.8) and bad.is_empty(), "%s: every strip from every side it is drawn from, the right size %s" % [name, bad])
+	_check(bool(book["hound_elite"].get("drawn_big", false)) and float(book["hound_elite"].get("drawn_share", 0.0)) > 1.0, "the leader is drawn bigger than the snow hound by the art thread, and the game draws it as drawn")
+
 	var h = _put("hound", Vector2(300, 0))
 	await _frames(2)
-	_check(not h.turns(), "a hound is not a kind that turns its back")
+	h.set_physics_process(false)
+	h.velocity = Vector2.ZERO
+	h.knock = Vector2.ZERO
+	h.hit_anim = 99.0
+	h._set_mode("idle")
+	_check(not h.turns(), "a hound is not a kind that turns its back the goblins' way")
+	var wrong := []
+	for i in 8:
+		h.view8 = -1
+		h.facing = Vector2.from_angle(float(i) * PI / 4.0)
+		h._look8()
+		var sp: Dictionary = h._sprite()
+		if str(sp.get("shown", "")) != "idle" + str(Hound.VIEW8[i]) or bool(sp.get("flip", true)):
+			wrong.append(i)
+	_check(wrong.is_empty(), "standing, it is drawn in each of its eight facings, none mirrored %s" % [wrong])
+	h.view8 = -1
+	h.facing = Vector2.RIGHT
+	h._look8()
+	h.facing = Vector2.from_angle(PI / 8.0 + 0.1)
+	h._look8()
+	var kept: bool = h.view8 == 0
+	h.facing = Vector2.from_angle(PI / 4.0)
+	h._look8()
+	_check(kept and h.view8 == 1, "a little past the edge of an eighth it keeps its facing; further, it turns")
 	h.facing = Vector2.UP
-	var u: Dictionary = h._sprite()
-	_check(not u.is_empty() and str(u["shown"]) == str(u["anim"]), "a hound facing up the screen is drawn as before")
-	h.facing = Vector2(-0.01, -1.0).normalized()
-	_check(bool(h._sprite()["flip"]), "and it turns to a side at once, as before")
-	_check(h.behind(h.global_position + Vector2(40, 0)), "its back is to the side")
-	h.queue_free()
+	h.velocity = Vector2(150, 0)
+	h._look8()
+	var sp2: Dictionary = h._sprite()
+	_check(str(sp2["shown"]) == "move" and not bool(sp2["flip"]), "circling you (facing you, running across), it is drawn running the way it goes")
+	h.knock = Vector2(-500, 0)
+	h.velocity = Vector2(150, 0) + h.knock
+	h._look8()
+	_check(h.view8 == 0, "a blow knocking it back does not turn it round")
+	h.knock = Vector2.ZERO
+	h.velocity = Vector2.ZERO
+
+	# The attack: crouch, lunge and landing, each over the hound's own time, from each side.
+	h._set_mode("crouch", Hound.CROUCH_TIME)
+	var ok := true
+	for c in [[Vector2.LEFT, "crouch", true], [Vector2(-1, 1), "crouch", true], [Vector2(1, -1), "crouch", false], [Vector2.DOWN, "crouch_s", false], [Vector2.UP, "crouch_n", false]]:
+		h.view8 = -1
+		h.facing = (c[0] as Vector2).normalized()
+		h._look8()
+		var cs: Dictionary = h._sprite()
+		ok = ok and str(cs["shown"]) == c[1] and bool(cs["flip"]) == c[2]
+	_check(ok, "its crouch is seen from the side (mirrored for the left, the side for a slant), the front or behind")
+	h.view8 = -1
+	h.facing = Vector2.RIGHT
+	h._look8()
+	var first: int = h._sprite()["frame"]
+	h.mode_t = 0.001
+	var last: int = h._sprite()["frame"]
+	_check(first == 0 and last == int(book["hound"]["strips"]["crouch"]["frames"]) - 1, "the drawn crouch plays over the crouch's own time (%d to %d)" % [first, last])
+	h._set_mode("lunge")
+	h.lunge_left = Hound.LUNGE_DIST
+	var ls: Dictionary = h._sprite()
+	h.lunge_left = 1.0
+	var le: Dictionary = h._sprite()
+	_check(str(ls["anim"]) == "lunge" and int(ls["frame"]) == 0 and int(le["frame"]) == int(book["hound"]["strips"]["lunge"]["frames"]) - 1, "the lunge over the leap")
+	h._recover(Hound.RECOVER_TIME)
+	var land: Dictionary = h._sprite()
+	h.mode_t = Hound.RECOVER_TIME - Hound.LAND_TIME - 0.05
+	_check(str(land["anim"]) == "land" and int(land["frame"]) == 0 and str(h._sprite()["anim"]) == "idle", "it lands as it gathers itself, then stands")
+	h._set_mode("idle")
+
+	# Asleep: it lies down, sleeps, gets up; startled awake it jumps up.
+	var pk = Pack.new()
+	pk.members = [h]
+	h.pack = pk
+	h._set_life("sleep", 10.0)
+	var down: String = h._sprite()["anim"]
+	h.life_t = 10.0 - h._length("liedown") - 0.2
+	var asleep: String = h._sprite()["anim"]
+	h.life_t = 0.3
+	var up: String = h._sprite()["anim"]
+	_check(down == "liedown" and asleep == "sleep" and up == "wake", "asleep it lies down, sleeps and gets up at the end (%s, %s, %s)" % [down, asleep, up])
+	h.life_t = 5.0
+	h.noticed(false)
+	_check(h.startled > 0.0 and str(h._sprite()["anim"]) == "wake", "woken by you, it jumps up")
+	h.startled = 0.0
+	h.pack = null
+
+	# It falls the way it is seen, at its own size, and lies a moment.
+	h.view8 = -1
+	h.facing = Vector2.DOWN
+	h._look8()
+	_check(h.behind(h.global_position + Vector2(0, -40)) and not h.behind(h.global_position + Vector2(0, 40)), "facing down the screen, behind it is up the screen")
+	var before := {}
+	for c in m.world.get_children():
+		before[c] = true
+	var px: float = h.art_px()
+	h._die()
+	await _frames(1)
+	var fall = null
+	for c in m.world.get_children():
+		if c is SpriteOnce and not before.has(c):
+			fall = c
+	var ds: Dictionary = book["hound"]["strips"]["death_s"]
+	_check(fall != null and fall.texture == Art.texture(str(ds["file"])) and is_equal_approx(fall.size, px / Art.PIXEL) and fall.hold > 0.0 and fall.ms.size() == int(ds["frames"]), "it falls the way it is seen (from the front), at its own size, and lies a moment")
+	if fall != null:
+		fall.queue_free()
+
+	# The leader: drawn as drawn, its reach the elite's; it howls from the side, the front or behind.
+	var ld = _put("hound", Vector2(300, 0), true)
+	await _frames(2)
+	ld.set_physics_process(false)
+	ld.velocity = Vector2.ZERO
+	ld.hit_anim = 99.0
+	_check(ld.art_name() == "hound_elite" and is_equal_approx(ld.art_scale, 1.0) and ld.radius > 11.0 * 1.4, "the leader is drawn as drawn (%.2f), its reach the elite's" % ld.art_scale)
+	ld._set_mode("howl", Hound.HOWL_TIME)
+	ld.view8 = -1
+	ld.facing = Vector2.DOWN
+	ld._look8()
+	var hs: Dictionary = ld._sprite()
+	ld.mode_t = 0.001
+	_check(str(hs["shown"]) == "howl_s" and int(hs["frame"]) == 0 and int(ld._sprite()["frame"]) == int(book["hound_elite"]["strips"]["howl"]["frames"]) - 1, "it howls (from the front), over the howl's own time")
+	ld.queue_free()
+	var wd = _put("scrap_hound", Vector2(300, 0))
+	await _frames(2)
+	_check(wd.art_name() == "scrap_hound" and str(wd._art_info().get("views", "")) == "eight" and not wd._sprite().is_empty(), "the war dog is drawn from its own pictures")
+	wd.queue_free()
 	await _frames(2)

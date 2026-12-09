@@ -9,6 +9,9 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## The ELITE is the pack's white, scarred leader: tougher, bites harder, and it HOWLS to call more hounds in
 ## ("so take it down first"). A hit while it howls cuts the howl off.
+##
+## Since version 119 the wild hound is drawn as Darren's approved snow hound (it replaces the grey Cliff Hound) and the
+## leader as the goblin-kept white hound with the red mane: see "Its pictures" below.
 
 const Rest := preload("res://scripts/foes/pack.gd")
 
@@ -176,6 +179,7 @@ func _nearest_round() -> float:
 
 func _recover(time: float) -> void:
 	_set_mode("recover", time)
+	recover_len = time
 	rest = Sim.between(REST_MIN, REST_MAX)
 
 
@@ -207,30 +211,10 @@ func _on_hit() -> void:
 		howl_in = 5.0
 
 
-## Going about its day (version 79, foe.gd): a hound wanders about, sniffs at the ground, and now and then lies down
-## and sleeps. The wild hound's pictures for that (sniff, sleep, notice) are on the hounds sheet beside the war dog's
-## (art/foes/hounds.json, the Art builder's: the rest of its strips there are its own, pixel for pixel), so a wild hound
-## is drawn from that sheet. The white leader has none yet and shows its idle.
+## Going about its day (version 79, foe.gd): a hound wanders about, sniffs at the ground (standing, as it has no
+## picture of its own for that), and now and then lies down and sleeps.
 func _doings() -> Dictionary:
 	return {"stand": 1.0, "wander": 4.0, "sniff": 3.0, "sleep": 1.5, "mate": 0.5}
-
-
-const ROAM_SHEET := "foes/hounds.png"
-const ROAM_BOOK := "foes/hounds.json"
-
-func _art_info() -> Dictionary:
-	if not elite:
-		var info: Dictionary = Art.json(ROAM_BOOK).get("enemies", {}).get("hound", {})
-		if not info.is_empty():
-			return info
-	return super._art_info()
-
-
-func _art_tex(anim: String) -> Texture2D:
-	if not elite and Art.json(ROAM_BOOK).get("enemies", {}).has("hound"):
-		var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
-		return strip_tex(strip.get("box"), ROAM_SHEET)
-	return super._art_tex(anim)
 
 
 func _stand_down() -> void:
@@ -238,6 +222,106 @@ func _stand_down() -> void:
 	howl_in = Sim.between(2.0, 3.0)
 
 
+# --- Its pictures (version 119) -----------------------------------------------------------------
+# Darren's approved PixelLab hounds (the hounds art thread's hand-off, art/hounds-approved-v1/; tools/new_art/cut_hounds.py):
+# the snow hound is the wild hound (Darren: it replaces the grey Cliff Hound), the white leader with the red mane its
+# elite, and the war dog scrap_hound.gd. Each stands and walks in all eight facings and is seen from the front, the
+# side and behind for the rest (the side mirrored for the left): the book's "views": "eight", the strips' endings in
+# VIEW8 ("" is the side facing right). The facing it is drawn in is the way it runs while it runs, else the way it
+# faces (so a hound circling you is seen running round you, and turns to face you as it crouches: Claude's), kept
+# until it has turned VIEW_KEEP past the edge of that eighth so it does not flicker between two.
+const VIEW8 := ["", "_se", "_s", "_sw", "_w", "_nw", "_n", "_ne"]   # by angle, east first, going round clockwise on the screen
+const VIEW_KEEP := 0.15
+const LAND_TIME := 0.2              # the attack's last frames (landing) play over the start of the recovery
+var view8 := -1                     # which of VIEW8 it is drawn in (worked out each tick)
+var recover_len := RECOVER_TIME     # how long this recovery is
+var _life_len := 0.0                # how long what it is doing lasts, all told
+var _woke := false                  # startled out of its sleep: it jumps up (its wake strip) instead
+var _startle_len := 0.0
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	_look8()
+
+
+func _look8() -> void:
+	var run: Vector2 = velocity - knock      # (never the way a blow knocks it)
+	var v: Vector2 = run if run.length() > 15.0 and mode not in ["crouch", "howl"] else facing
+	if v.length() < 0.01:
+		return
+	var a := v.angle()
+	if view8 >= 0 and absf(angle_difference(a, float(view8) * PI / 4.0)) < PI / 8.0 + VIEW_KEEP:
+		return
+	view8 = posmod(roundi(a / (PI / 4.0)), 8)
+
+
+func _eight(info: Dictionary) -> bool:
+	return info.get("views", "") == "eight"
+
+
+func _shown(anim: String, info: Dictionary) -> Array:
+	if not _eight(info):
+		return super._shown(anim, info)
+	if view8 < 0:
+		_look8()
+	var o: Array = info["origin_feet"]
+	var at := Vector2(o[0], o[1])
+	var sfx: String = VIEW8[maxi(view8, 0)]
+	if sfx != "" and (info.get("strips", {}) as Dictionary).has(anim + sfx):
+		return [anim + sfx, false, at]
+	return [anim, view8 in [3, 4, 5], at]
+
+
+func _flip(anim: String) -> bool:
+	if not _eight(_art_info()):
+		return super._flip(anim)
+	return view8 in [3, 4, 5]
+
+
+## Its back is away from the way it is drawn facing (what Flank asks).
+func drawn_back() -> Vector2:
+	if not _eight(_art_info()) or view8 < 0:
+		return super.drawn_back()
+	return -Vector2.from_angle(float(view8) * PI / 4.0)
+
+
+func _length(anim: String) -> float:
+	var s: Dictionary = _art_info().get("strips", {}).get(anim, {})
+	return float(s.get("frames", 1)) / maxf(float(s.get("fps", 10.0)), 0.01)
+
+
+func _set_life(what: String, time: float) -> void:
+	super._set_life(what, time)
+	_life_len = time
+
+
+func noticed(was_hit: bool) -> void:
+	var was := life
+	super.noticed(was_hit)
+	_woke = was == "sleep" and startled > 0.0
+	_startle_len = startled
+
+
+## Asleep it lies down first, sleeps, and gets up again at the end; startled out of its sleep it jumps up.
+func _life_anim() -> Array:
+	var strips: Dictionary = _art_info().get("strips", {})
+	if startled > 0.0 and _woke and strips.has("wake"):
+		return _fit("wake", 1.0 - startled / maxf(_startle_len, 0.01))
+	if life == "sleep" and strips.has("liedown") and pack != null and not fighting() and velocity.length() <= 15.0:
+		var down := _length("liedown")
+		var up := _length("wake")
+		var gone := _life_len - life_t
+		if gone < down:
+			return ["liedown", gone, false]
+		if life_t < up:
+			return ["wake", up - life_t, false]
+		return ["sleep", gone - down, true]
+	return super._life_anim()
+
+
+## The attack is drawn as one clip, cut into the crouch, the lunge and the landing (cut_hounds.py), each played over
+## the game's own time for it (foe.gd `_fit`); the howl over the howl's time.
 func _anim() -> Array:
 	var strips: Dictionary = _art_info().get("strips", {})
 	var hit_strip: Dictionary = strips.get("hit", {})
@@ -248,14 +332,15 @@ func _anim() -> Array:
 		return doing
 	match mode:
 		"crouch":
-			return ["crouch", 0.0 if mode_t > CROUCH_TIME * 0.5 else 0.2, false]
+			return _fit("crouch", 1.0 - mode_t / maxf(CROUCH_TIME, 0.01))
 		"lunge":
-			return ["lunge", 0.0 if lunge_left > LUNGE_DIST * 0.6 else 0.1, false]
+			return _fit("lunge", 1.0 - lunge_left / maxf(LUNGE_DIST, 0.01))
 		"recover":
-			if mode_t > RECOVER_TIME - 0.2:
-				return ["lunge", 0.2, false]
+			var gone := recover_len - mode_t
+			if gone < LAND_TIME and strips.has("land"):
+				return _fit("land", gone / LAND_TIME)
 		"howl":
-			return ["howl", HOWL_TIME - mode_t, false]
+			return _fit("howl", 1.0 - mode_t / maxf(HOWL_TIME, 0.01))
 	if velocity.length() > 15.0:
 		return ["move", anim_time, true]
 	return ["idle", anim_time, true]

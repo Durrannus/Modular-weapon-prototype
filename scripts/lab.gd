@@ -529,7 +529,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Stunned after a miss for", "burrower:STUN_MISS", "s", 0.1, 0.0, 10.0)
 
 	p = "Highlands enemies"
-	g = "Cliff Hound"
+	g = "Snow hound (the wild hound)"
 	_add(p, g, "Health", "hound:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Circling speed", "hound:SPEED", "d", 5.0, 0.0, 600.0)
 	_add(p, g, "Running speed", "hound:RUN", "d", 5.0, 0.0, 600.0)
@@ -700,7 +700,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Found parts: how often an uncommon one", "loot_plan:RARITY_WEIGHT/found", "", 1.0, 0.0, 100.0)
 	_add(p, g, "Found parts: how often a rare one", "loot_plan:RARITY_WEIGHT/purple", "", 1.0, 0.0, 100.0)
 	g = "Memory for a kill"
-	_add(p, g, "Cliff Hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "Snow hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Pebble Slinger", "loot:MEMORY_FOR/slinger", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Goblin Warrior", "loot:MEMORY_FOR/goblin", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Scrap Brute", "loot:MEMORY_FOR/scrap_brute", "", 1.0, 0.0, 10000.0)

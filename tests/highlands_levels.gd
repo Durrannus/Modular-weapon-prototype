@@ -683,7 +683,12 @@ func _striker() -> void:
 	e.rest = 99.0
 	e.knock_resist = 0.0
 	await _frames(2)
+	# (Since version 119 a hound is drawn the way it runs, in eight views, looked up each tick: stood still and
+	# turned right here, as a tick would have it.)
 	e.facing = Vector2.RIGHT
+	e.velocity = Vector2.ZERO
+	e.knock = Vector2.ZERO
+	e._look8()
 	_check(e.behind(e.global_position + Vector2(-40, 0)) and e.behind(e.global_position + Vector2(-40, 30)), "behind an enemy is the side its back is drawn on")
 	_check(not e.behind(e.global_position + Vector2(40, 0)) and not e.behind(e.global_position + Vector2(0, 40)) and not e.behind(e.global_position + Vector2(-10, 40)), "not in front of it, nor beside it")
 	p.global_position = e.global_position + Vector2(-40, 0)

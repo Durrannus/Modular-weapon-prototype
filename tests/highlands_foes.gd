@@ -124,8 +124,10 @@ func _art() -> void:
 	if sheet == null:
 		return
 	var want := {
-		"hound": ["idle", "move", "crouch", "lunge", "hit", "death"],
-		"hound_elite": ["idle", "move", "crouch", "lunge", "howl", "hit", "death"],
+		# (version 119: Darren's approved PixelLab hounds, drawn by facing; tests/goblin_backs.gd checks every side)
+		"hound": ["idle", "move", "crouch", "lunge", "land", "hit", "death", "liedown", "sleep", "wake"],
+		"hound_elite": ["idle", "move", "crouch", "lunge", "land", "howl", "hit", "death", "liedown", "sleep", "wake"],
+		"scrap_hound": ["idle", "move", "crouch", "lunge", "land", "hit", "death", "liedown", "sleep", "wake"],
 		# (round 8, version 79: every goblin, elites too, sits, gets busy and is startled)
 		"goblin": ["idle", "move", "windup", "chop", "hit", "death", "sit", "busy", "notice"],
 		"slinger": ["idle", "move", "windup", "throw", "hit", "death", "sit", "busy", "notice"],
@@ -147,7 +149,7 @@ func _art() -> void:
 			if s.has("file"):
 				# The new look (version 115): each strip a picture of its own, front, back and side.
 				ok = true
-				for view in ["", "_back", "_front"]:
+				for view in (["", "_s", "_n"] if e.get("views", "") == "eight" else ["", "_back", "_front"]):
 					var vs: Dictionary = e.get("strips", {}).get(strip + view, {})
 					var tex := Art.texture(str(vs.get("file", "")).trim_prefix("res://art/")) if vs.has("file") else null
 					ok = ok and tex != null and tex.get_width() == int(e["frame"][0]) * int(vs["frames"]) and tex.get_height() == int(e["frame"][1])
@@ -157,23 +159,13 @@ func _art() -> void:
 				if ok:
 					ok = int(box[2]) == int(e["frame"][0]) * int(s["frames"]) and int(box[3]) == int(e["frame"][1])
 			_check(ok, "%s has its %s strip, the right size, on the sheet (or a picture of its own, from each side)" % [name, strip])
-			# (An elite hound still has its rim; the round 8 goblin elites are red instead, their own mark: version 79.)
-			if name == "hound_elite":
-				_check(e.get("strips", {}).has(strip + "_rim"), "%s's %s strip has its rim" % [name, strip])
-		if name.ends_with("_elite") and name != "hound_elite":
+		if name == "hound_elite":   # (version 119: the art thread drew the leader bigger; the game draws it as drawn)
+			_check(bool(e.get("drawn_big", false)) and float(e.get("drawn_share", 0.0)) > 1.0, "the leader is drawn bigger than its kind (%.2f) and drawn as drawn" % float(e.get("drawn_share", 0.0)))
+		elif name.ends_with("_elite"):
 			if bool(e.get("new_look", false)):   # (the new look's elites are drawn about their kind's size: version 115)
 				_check(not bool(e.get("drawn_big", false)) and float(e.get("drawn_share", 0.0)) > 0.5, "%s says how tall it is drawn against its kind (%.2f), so the game makes it bigger" % [name, float(e.get("drawn_share", 0.0))])
 			else:
 				_check(bool(e.get("drawn_big", false)), "%s is drawn big by the Art builder (drawn as it is)" % name)
-	# The hounds' sheet: the wild hound and the war dog sniff about, sleep, and are startled (version 79).
-	var hb: Dictionary = Art.json(ScrapHound.HOUND_BOOK)
-	var hs := Art.texture(ScrapHound.HOUND_SHEET)
-	for name in ["hound", "scrap_hound"]:
-		var e: Dictionary = hb.get("enemies", {}).get(name, {})
-		for strip in ["idle", "move", "crouch", "lunge", "hit", "death", "sniff", "sleep", "notice"]:
-			var st: Dictionary = e.get("strips", {}).get(strip, {})
-			var box: Array = st.get("box", [])
-			_check(hs != null and box.size() == 4 and int(box[0]) + int(box[2]) <= hs.get_width() and int(box[1]) + int(box[3]) <= hs.get_height() and int(box[2]) == int(e["frame"][0]) * int(st["frames"]), "the hounds' sheet has the %s's %s strip" % [name, strip])
 	for name in ["pebble", "rock", "shard", "pebble_puff", "rock_burst"]:
 		_check(not Foe.shot(name).is_empty(), "the book has the " + name)
 
@@ -436,7 +428,7 @@ func _scrap_hound() -> void:
 	_check(h.kind == "scrap_hound" and h.is_in_group("hounds") and not h.elite, "a scrap hound is a hound of its own kind")
 	_check(is_equal_approx(h.max_hp, Hound.HP * ScrapHound.HP_MORE), "its plate gives it more health than a wild hound (%.0f against %.0f)" % [h.max_hp, Hound.HP])
 	var sp: Dictionary = h._sprite()
-	_check(not sp.is_empty() and Art.json(ScrapHound.HOUND_BOOK).get("enemies", {}).has("scrap_hound"), "it is drawn from the Art builder's hound sheet")
+	_check(not sp.is_empty() and Art.json(Foe.BOOK).get("enemies", {}).has("scrap_hound") and h._art_info().get("views", "") == "eight", "it is drawn from its own pictures (the approved war dog, version 119)")
 	var wild = _put("hound", Vector2(-260, 0))
 	await _frames(2)
 	_check(wild._art_info() != h._art_info() and not wild._sprite().is_empty(), "and a wild hound keeps its own pictures")
@@ -804,7 +796,7 @@ func _elite_hound() -> void:
 	var h = _put("hound_elite", Vector2(140, 0))
 	await _frames(2)
 	_check(h.elite and h.max_hp == Hound.ELITE_HP, "the pack leader is an elite with more health")
-	_check(h.art_name() == "hound_elite" and h._art_tex("idle_rim") != null, "it has its own pictures and its rim")
+	_check(h.art_name() == "hound_elite" and h._art_tex("howl") != null, "it has its own pictures (the approved red-maned leader, version 119)")
 	h.rest = 99.0
 	h.howl_in = 0.1
 	var t := await _wait(func(): return h.mode == "howl", 60)

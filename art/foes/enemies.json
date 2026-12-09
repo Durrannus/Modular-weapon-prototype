@@ -1938,237 +1938,569 @@
    "drawn_share": 0.9
   },
   "hound": {
+   "note": "Version 119: the hounds art thread's approved PixelLab hound (hand-off art/hounds-approved-v1/, folder snow_hound), cut by tools/new_art/cut_hounds.py. Strips with no ending face right (east); _s front, _n back; idle and move also _se, _sw, _w, _nw, _ne. Three-way strips are mirrored for the left.",
    "frame": [
-    40,
-    32
+    78,
+    65
    ],
    "origin_feet": [
-    19,
-    28
+    38,
+    60
    ],
-   "note": "The Cliff Hound: a lean grey wild dog with a black mane. Circles (move); crouch: rump up, chest down, tail up; then lunges with its jaws open.",
+   "px": 0.8,
+   "new_look": true,
+   "views": "eight",
+   "drawn_big": false,
+   "stand_w": 63,
+   "front_h": 50,
    "strips": {
     "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      1026,
-      160,
-      32
-     ]
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle.png"
+    },
+    "idle_se": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_se.png"
+    },
+    "idle_s": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_s.png"
+    },
+    "idle_sw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_sw.png"
+    },
+    "idle_w": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_w.png"
+    },
+    "idle_nw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_nw.png"
+    },
+    "idle_n": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_n.png"
+    },
+    "idle_ne": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_idle_ne.png"
     },
     "move": {
-     "frames": 6,
-     "fps": 12,
-     "box": [
-      160,
-      1026,
-      240,
-      32
-     ]
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move.png"
+    },
+    "move_se": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_se.png"
+    },
+    "move_s": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_s.png"
+    },
+    "move_sw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_sw.png"
+    },
+    "move_w": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_w.png"
+    },
+    "move_nw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_nw.png"
+    },
+    "move_n": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_n.png"
+    },
+    "move_ne": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_move_ne.png"
     },
     "crouch": {
-     "frames": 2,
-     "fps": 6,
-     "box": [
-      400,
-      1026,
-      80,
-      32
-     ]
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_crouch.png"
     },
     "lunge": {
      "frames": 3,
-     "fps": 12,
-     "box": [
-      0,
-      1058,
-      120,
-      32
-     ]
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_lunge.png"
+    },
+    "land": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_land.png"
+    },
+    "crouch_s": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_crouch_s.png"
+    },
+    "lunge_s": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_lunge_s.png"
+    },
+    "land_s": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_land_s.png"
+    },
+    "crouch_n": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_crouch_n.png"
+    },
+    "lunge_n": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_lunge_n.png"
+    },
+    "land_n": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_land_n.png"
     },
     "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      120,
-      1058,
-      80,
-      32
-     ]
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_hit.png"
+    },
+    "hit_s": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_hit_s.png"
+    },
+    "hit_n": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_hit_n.png"
     },
     "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      200,
-      1058,
-      160,
-      32
-     ]
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_death.png"
+    },
+    "death_s": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_death_s.png"
+    },
+    "death_n": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_death_n.png"
+    },
+    "liedown": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_liedown.png"
+    },
+    "liedown_s": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_liedown_s.png"
+    },
+    "liedown_n": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_liedown_n.png"
+    },
+    "sleep": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_sleep.png"
+    },
+    "sleep_s": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_sleep_s.png"
+    },
+    "sleep_n": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_sleep_n.png"
+    },
+    "wake": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_wake.png"
+    },
+    "wake_s": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_wake_s.png"
+    },
+    "wake_n": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_wake_n.png"
     }
    }
   },
   "hound_elite": {
+   "note": "Version 119: the hounds art thread's approved PixelLab hound (hand-off art/hounds-approved-v1/, folder leader), cut by tools/new_art/cut_hounds.py. Strips with no ending face right (east); _s front, _n back; idle and move also _se, _sw, _w, _nw, _ne. Three-way strips are mirrored for the left.",
    "frame": [
-    40,
-    32
+    92,
+    81
    ],
    "origin_feet": [
-    19,
-    28
+    42,
+    75
    ],
-   "note": "The elite Cliff Hound: the white, scarred pack leader, with a thick black ruff and its tail carried high. It howls with its head thrown back to call more hounds.",
+   "px": 0.8,
+   "new_look": true,
+   "views": "eight",
+   "drawn_big": true,
+   "stand_w": 72,
+   "front_h": 67,
    "strips": {
     "idle": {
-     "frames": 4,
-     "fps": 5,
-     "box": [
-      0,
-      1090,
-      160,
-      32
-     ]
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle.png"
     },
-    "idle_rim": {
-     "frames": 4,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      160,
-      1090,
-      160,
-      32
-     ]
+    "idle_se": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_se.png"
+    },
+    "idle_s": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_s.png"
+    },
+    "idle_sw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_sw.png"
+    },
+    "idle_w": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_w.png"
+    },
+    "idle_nw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_nw.png"
+    },
+    "idle_n": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_n.png"
+    },
+    "idle_ne": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/hound_elite_idle_ne.png"
     },
     "move": {
-     "frames": 6,
-     "fps": 12,
-     "box": [
-      0,
-      1122,
-      240,
-      32
-     ]
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move.png"
     },
-    "move_rim": {
-     "frames": 6,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      240,
-      1122,
-      240,
-      32
-     ]
+    "move_se": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_se.png"
+    },
+    "move_s": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_s.png"
+    },
+    "move_sw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_sw.png"
+    },
+    "move_w": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_w.png"
+    },
+    "move_nw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_nw.png"
+    },
+    "move_n": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_n.png"
+    },
+    "move_ne": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/hound_elite_move_ne.png"
     },
     "crouch": {
-     "frames": 2,
-     "fps": 6,
-     "box": [
-      0,
-      1154,
-      80,
-      32
-     ]
-    },
-    "crouch_rim": {
-     "frames": 2,
-     "fps": 6,
-     "rim": true,
-     "box": [
-      80,
-      1154,
-      80,
-      32
-     ]
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_crouch.png"
     },
     "lunge": {
      "frames": 3,
-     "fps": 12,
-     "box": [
-      160,
-      1154,
-      120,
-      32
-     ]
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_lunge.png"
     },
-    "lunge_rim": {
-     "frames": 3,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      280,
-      1154,
-      120,
-      32
-     ]
+    "land": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_land.png"
     },
-    "howl": {
-     "frames": 3,
-     "fps": 5,
-     "box": [
-      0,
-      1186,
-      120,
-      32
-     ]
+    "crouch_s": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_crouch_s.png"
     },
-    "howl_rim": {
+    "lunge_s": {
      "frames": 3,
-     "fps": 5,
-     "rim": true,
-     "box": [
-      120,
-      1186,
-      120,
-      32
-     ]
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_lunge_s.png"
+    },
+    "land_s": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_land_s.png"
+    },
+    "crouch_n": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_crouch_n.png"
+    },
+    "lunge_n": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_lunge_n.png"
+    },
+    "land_n": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/hound_elite_land_n.png"
     },
     "hit": {
-     "frames": 2,
-     "fps": 12,
-     "box": [
-      240,
-      1186,
-      80,
-      32
-     ]
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_elite_hit.png"
     },
-    "hit_rim": {
-     "frames": 2,
-     "fps": 12,
-     "rim": true,
-     "box": [
-      320,
-      1186,
-      80,
-      32
-     ]
+    "hit_s": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_elite_hit_s.png"
+    },
+    "hit_n": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/hound_elite_hit_n.png"
     },
     "death": {
-     "frames": 4,
-     "fps": 8,
-     "box": [
-      0,
-      1218,
-      160,
-      32
-     ]
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_elite_death.png"
     },
-    "death_rim": {
-     "frames": 4,
-     "fps": 8,
-     "rim": true,
-     "box": [
-      160,
-      1218,
-      160,
-      32
-     ]
+    "death_s": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_elite_death_s.png"
+    },
+    "death_n": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/hound_elite_death_n.png"
+    },
+    "liedown": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_elite_liedown.png"
+    },
+    "liedown_s": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_elite_liedown_s.png"
+    },
+    "liedown_n": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/hound_elite_liedown_n.png"
+    },
+    "sleep": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_elite_sleep.png"
+    },
+    "sleep_s": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_elite_sleep_s.png"
+    },
+    "sleep_n": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/hound_elite_sleep_n.png"
+    },
+    "wake": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_elite_wake.png"
+    },
+    "wake_s": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_elite_wake_s.png"
+    },
+    "wake_n": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/hound_elite_wake_n.png"
+    },
+    "howl": {
+     "frames": 12,
+     "fps": 9.0909,
+     "loop": false,
+     "file": "foes/new/hound_elite_howl.png"
+    },
+    "howl_s": {
+     "frames": 12,
+     "fps": 9.0909,
+     "loop": false,
+     "file": "foes/new/hound_elite_howl_s.png"
+    },
+    "howl_n": {
+     "frames": 12,
+     "fps": 9.0909,
+     "loop": false,
+     "file": "foes/new/hound_elite_howl_n.png"
     }
-   }
+   },
+   "drawn_share": 1.34
   },
   "bat": {
    "frame": [
@@ -2307,6 +2639,279 @@
       192,
       48
      ]
+    }
+   }
+  },
+  "scrap_hound": {
+   "note": "Version 119: the hounds art thread's approved PixelLab hound (hand-off art/hounds-approved-v1/, folder war_dog), cut by tools/new_art/cut_hounds.py. Strips with no ending face right (east); _s front, _n back; idle and move also _se, _sw, _w, _nw, _ne. Three-way strips are mirrored for the left.",
+   "frame": [
+    82,
+    70
+   ],
+   "origin_feet": [
+    36,
+    62
+   ],
+   "px": 0.8,
+   "new_look": true,
+   "views": "eight",
+   "drawn_big": false,
+   "stand_w": 63,
+   "front_h": 53,
+   "strips": {
+    "idle": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle.png"
+    },
+    "idle_se": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_se.png"
+    },
+    "idle_s": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_s.png"
+    },
+    "idle_sw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_sw.png"
+    },
+    "idle_w": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_w.png"
+    },
+    "idle_nw": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_nw.png"
+    },
+    "idle_n": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_n.png"
+    },
+    "idle_ne": {
+     "frames": 8,
+     "fps": 6.6667,
+     "file": "foes/new/scrap_hound_idle_ne.png"
+    },
+    "move": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move.png"
+    },
+    "move_se": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_se.png"
+    },
+    "move_s": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_s.png"
+    },
+    "move_sw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_sw.png"
+    },
+    "move_w": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_w.png"
+    },
+    "move_nw": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_nw.png"
+    },
+    "move_n": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_n.png"
+    },
+    "move_ne": {
+     "frames": 8,
+     "fps": 10.0,
+     "file": "foes/new/scrap_hound_move_ne.png"
+    },
+    "crouch": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_crouch.png"
+    },
+    "lunge": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_lunge.png"
+    },
+    "land": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_land.png"
+    },
+    "crouch_s": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_crouch_s.png"
+    },
+    "lunge_s": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_lunge_s.png"
+    },
+    "land_s": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_land_s.png"
+    },
+    "crouch_n": {
+     "frames": 7,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_crouch_n.png"
+    },
+    "lunge_n": {
+     "frames": 3,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_lunge_n.png"
+    },
+    "land_n": {
+     "frames": 2,
+     "fps": 12.5,
+     "loop": false,
+     "file": "foes/new/scrap_hound_land_n.png"
+    },
+    "hit": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/scrap_hound_hit.png"
+    },
+    "hit_s": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/scrap_hound_hit_s.png"
+    },
+    "hit_n": {
+     "frames": 4,
+     "fps": 14.2857,
+     "loop": false,
+     "file": "foes/new/scrap_hound_hit_n.png"
+    },
+    "death": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/scrap_hound_death.png"
+    },
+    "death_s": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/scrap_hound_death_s.png"
+    },
+    "death_n": {
+     "frames": 8,
+     "ms": [
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      110,
+      500
+     ],
+     "fps": 6.2992,
+     "loop": false,
+     "hold": 0.5,
+     "file": "foes/new/scrap_hound_death_n.png"
+    },
+    "liedown": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/scrap_hound_liedown.png"
+    },
+    "liedown_s": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/scrap_hound_liedown_s.png"
+    },
+    "liedown_n": {
+     "frames": 8,
+     "fps": 8.3333,
+     "loop": false,
+     "file": "foes/new/scrap_hound_liedown_n.png"
+    },
+    "sleep": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/scrap_hound_sleep.png"
+    },
+    "sleep_s": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/scrap_hound_sleep_s.png"
+    },
+    "sleep_n": {
+     "frames": 8,
+     "fps": 5.5556,
+     "file": "foes/new/scrap_hound_sleep_n.png"
+    },
+    "wake": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/scrap_hound_wake.png"
+    },
+    "wake_s": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/scrap_hound_wake_s.png"
+    },
+    "wake_n": {
+     "frames": 8,
+     "fps": 11.1111,
+     "loop": false,
+     "file": "foes/new/scrap_hound_wake_n.png"
     }
    }
   }
