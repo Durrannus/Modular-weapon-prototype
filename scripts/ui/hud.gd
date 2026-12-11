@@ -47,6 +47,7 @@ signal lab_pressed
 
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
+const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const PLAYER_COLORS := Art.PLAYER_COLORS
 const INK := Color("#e8e4bc")
@@ -195,6 +196,8 @@ func _draw_hud() -> void:
 	for q in players:
 		if is_instance_valid(q):
 			q.quiver_on_hud = on_hud      # (the bow's count is drawn here then, not by the character: version 121)
+			if is_instance_valid(q.spirit):
+				q.spirit.on_hud = on_hud  # (and the forge spirit, beside it)
 	if on_hud:
 		if is_instance_valid(players[0]):
 			_draw_fresh(players[0])
@@ -629,6 +632,7 @@ func _draw_fresh(p) -> void:
 				_head(held.left(1), Vector2(bar.x + 46, y + 22 + drop), DIM)
 	_draw_ability_bar(p)
 	_draw_quiver(p)
+	_draw_spirit(p)
 
 
 ## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it
@@ -664,6 +668,34 @@ func _draw_quiver(p) -> void:
 	panel.draw_line(Vector2(x, y - 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
 	panel.draw_line(Vector2(x, y + 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
 	_head(str(p.quiver_left()), Vector2(plate.position.x + 17.0, plate.position.y + 11.0), _fa(ink))
+
+
+## The forge spirit, just left of where the arrow count sits (Darren, 11 December: "The forge fire spirit is blocking
+## some weapons can we remove it until I decide how I want it to show, just put it next to ammo for now"), whatever
+## the weapon: one of its pixels to one of the HUD's, its loop and its flare when a rune goes off. No marks: the
+## ability bar shows each rune's wait.
+static func spirit_at(n: int) -> Vector2:
+	var q := quiver_plate(n)
+	return Vector2(q.position.x - 12.0, q.position.y + 8.0)
+
+
+func _draw_spirit(p) -> void:
+	if not is_instance_valid(p.spirit):
+		return
+	var look: Dictionary = p.spirit.hud_look()
+	var there := float(look["there"])
+	if there <= 0.0:
+		return
+	var at := spirit_at(actives(p))
+	var tex := Art.texture(ForgeSpirit.PLAY + "spirit.png")
+	if tex != null:
+		Art.draw_strip(panel, tex, ForgeSpirit.FRAMES, int(look["frame"]), at, ForgeSpirit.ORIGIN, false, _fa(Color(1, 1, 1, there)), 1.0)
+		var glow := float(look["glow"])
+		if glow > 0.0:
+			Art.draw_strip(panel, tex, ForgeSpirit.FRAMES, int(look["frame"]), at, ForgeSpirit.ORIGIN, false, _fa(Color(1.4, 1.2, 0.8, 0.6 * glow * there)), 1.0)
+	var cast := Art.texture(ForgeSpirit.PLAY + "cast.png")
+	if cast != null and int(look["flare"]) >= 0:
+		Art.draw_strip(panel, cast, ForgeSpirit.BURST_FRAMES, int(look["flare"]), at, Vector2(16, 16), false, _fa(Color(1, 1, 1, there)), 1.0)
 
 
 ## The ability bar, bottom centre, right of the equipment bar: a slot of 30 for each fitted active rune with the

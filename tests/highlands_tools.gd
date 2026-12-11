@@ -11,6 +11,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
+const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -432,6 +433,15 @@ func _fresh_bars() -> void:
 	_check(n == (p.weapon.get("abilities", []) as Array).size() and n > 0, "(the start's sword has %d active runes)" % n)
 	_check(tools.bar_plate(0) == Hud.equip_plate(n) and tools.bar_top(0) == Hud.equip_plate(n).position.y, "the hotbar is the equipment bar's plate")
 	_check(p.quiver_on_hud, "with the new look the HUD draws a bow's arrow count, so the character does not (version 121)")
+	await _frames(30)
+	_check(p.spirit.on_hud and float(p.spirit.hud_look()["there"]) > 0.99, "and the forge spirit, beside the count: the character does not draw it (Darren, version 121)")
+	var sat := true
+	for k in 4:
+		var q2 := Hud.quiver_plate(k)
+		var sp := Hud.spirit_at(k)
+		var frame := Rect2(sp - ForgeSpirit.ORIGIN, ForgeSpirit.FRAME)
+		sat = sat and screen.encloses(frame) and frame.end.x <= q2.position.x and frame.end.y <= (Hud.ability_plate(k) if k > 0 else Hud.equip_plate(0)).position.y
+	_check(sat, "(the spirit is just left of the arrow count, clear of the bars)")
 	var same := true
 	for k in Tools.HOTBAR:
 		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)

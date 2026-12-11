@@ -67,6 +67,11 @@ var _leaps: Array = []        # signs on their way: {id, t0, from, dropped}
 var _flares: Array = []       # flares on the spirit: when each began
 var _lands: Array = []        # bursts on the weapon hand: when each began
 var _pings: Dictionary = {}   # button -> when its mark came back
+## Drawn on the HUD beside a bow's arrow count instead of at the shoulder (Darren, 11 December: "The forge fire spirit
+## is blocking some weapons can we remove it until I decide how I want it to show, just put it next to ammo for now").
+## Set each frame by hud.gd (the new HUD only). Then nothing is drawn by the character but the weapon lighting up:
+## a rune's sign does not fly, the weapon is lit at once.
+var on_hud := false
 
 
 func _ready() -> void:
@@ -197,6 +202,10 @@ func _send(id: String) -> void:
 	if _there <= 0.0:
 		return
 	_flares.append(_t)
+	if on_hud:
+		_lands.append(_t)
+		player.spirit_lit = player.game_time
+		return
 	_leaps.append({"id": id, "t0": _t, "from": ember_at(), "dropped": 0.0})
 
 
@@ -246,7 +255,7 @@ func _spark(at: Vector2) -> void:
 
 
 func _draw() -> void:
-	if not is_instance_valid(player) or _there <= 0.0:
+	if not is_instance_valid(player) or _there <= 0.0 or on_hud:
 		return
 	var at := ember_at()
 	var tint := Color(1, 1, 1, _there)
@@ -269,6 +278,9 @@ func _draw_glow() -> void:
 	if not is_instance_valid(player) or _there <= 0.0:
 		return
 	var at := ember_at()
+	if on_hud:
+		_draw_lands()
+		return
 	# A rune going off (any rune): the ember glows for a moment.
 	var glow := _rune_glow()
 	var tex := Art.texture(PLAY + "spirit.png")
@@ -278,11 +290,7 @@ func _draw_glow() -> void:
 	if cast != null:
 		for t0 in _flares:
 			Art.draw_strip(_glow, cast, BURST_FRAMES, mini(int((_t - float(t0)) * BURST_FPS), BURST_FRAMES - 1), at, Vector2(16, 16))
-	var infuse := Art.texture(PLAY + "infuse.png")
-	if infuse != null:
-		for t0 in _lands:
-			Art.draw_strip(_glow, infuse, BURST_FRAMES, mini(int((_t - float(t0)) * BURST_FPS), BURST_FRAMES - 1),
-				player.weapon_hand(), Vector2(16, 16))
+	_draw_lands()
 	var ping := Art.texture(PLAY + "mark_ping.png")
 	if ping != null and not _pings.is_empty():
 		# A mark's place is its place among the marks drawn, which skips no button
@@ -297,6 +305,24 @@ func _draw_glow() -> void:
 				Art.draw_strip(_glow, ping, PING_FRAMES, mini(int((_t - float(_pings[b])) * PING_FPS), PING_FRAMES - 1),
 					at + mark_at(i, n) * Art.PIXEL, Vector2(4, 4))
 			i += 1
+
+
+## The burst on the weapon hand as a sign lands in it.
+func _draw_lands() -> void:
+	var infuse := Art.texture(PLAY + "infuse.png")
+	if infuse != null:
+		for t0 in _lands:
+			Art.draw_strip(_glow, infuse, BURST_FRAMES, mini(int((_t - float(t0)) * BURST_FPS), BURST_FRAMES - 1),
+				player.weapon_hand(), Vector2(16, 16))
+
+
+## What the HUD draws of it (`on_hud`): how much it is there (0..1), its loop's frame, the flare's frame (-1: none) and
+## how much it glows because a rune has just gone off.
+func hud_look() -> Dictionary:
+	var flare := -1
+	if not _flares.is_empty():
+		flare = mini(int((_t - float(_flares[-1])) * BURST_FPS), BURST_FRAMES - 1)
+	return {"there": _there, "frame": int(_t * FPS), "flare": flare, "glow": _rune_glow()}
 
 
 ## 0..1: how much the ember glows because a rune has just gone off.
