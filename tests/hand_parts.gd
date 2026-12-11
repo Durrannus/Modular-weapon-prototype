@@ -1,0 +1,576 @@
+extends SceneTree
+## Checks for THE HAND TRACK (version 121). Darren, 11 December 2026: "make it so that the player holds whatever they
+## forge". A new body (the man, the woman) holding a weapon is drawn empty-handed with the weapon's own parts laid in
+## its fist (HandArt; art/body/hand/ and the parts' turned cells in art/swing/new/, baked by tools/new_art/cut_hand.py
+## from Darren's approved animations). Checked here:
+##  - the book and its sheets, for both bodies and all four weapons;
+##  - every part the Highlands makes, finds or gives has its cells, so nothing forged there falls back to an example;
+##  - a weapon made of an approved example's own parts comes out as the approved frame (the baker's own check,
+##    `cut_hand.py --check`, proves the bodies and the track pixel for pixel; this one proves the game's side);
+##  - every frame of every weapon lays its layers inside its pictures and by the body, in the right order;
+##  - different parts show as themselves (a dagger is not a greatsword; a grip, a pommel, a string, the arrows);
+##  - in the arena: the player draws them standing, walking and striking; a part with no cells, or the switch off,
+##    keeps version 117's frames; a staff's bolt leaves from the forged staff's own crystal.
+##   godot --headless --path . --fixed-fps 60 -s tests/hand_parts.gd
+
+const Player := preload("res://scripts/player.gd")
+const Art := preload("res://scripts/art.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const HeldArt := preload("res://scripts/weapon/held_art.gd")
+const HandArt := preload("res://scripts/weapon/hand_art.gd")
+
+const KINDS := ["sword", "hammer", "staff", "bow"]
+const BODIES := ["man", "woman"]
+const FACINGS := {"down": Vector2(0, 1), "right": Vector2(1, 0), "up": Vector2(0, -1), "left": Vector2(-1, 0)}
+## The approved examples that can still be forged (the copper orb staff and the copper recurve were drawn with heads
+## that are found parts now, each with one look of its own): [kind, head, grip, pommel-type part, shot].
+const EXAMPLES := {
+	"copper_sabre": ["sword", "copper_sabre", "wrapped_grip", "plain_pommel", ""],
+	"bronze_broadsword": ["sword", "bronze_broadsword", "ringed_grip", "heavy_pommel", ""],
+	"tin_maul": ["hammer", "tin_maul", "wooden_haft", "plain_weight", ""],
+	"copper_warhammer": ["hammer", "copper_warhammer", "bound_haft", "heavy_weight", ""],
+	"tin_crook": ["staff", "tin_apprentice", "wooden_shaft", "plain_cap", "tin_crystal"],
+	"tin_shortbow": ["bow", "tin_shortbow", "tin_bow_grip", "plain_string", "tin_arrows"],
+}
+## How near a forged example is to its approved frames. The bodies, the fists and where the weapon is held are the
+## approved frames' own to the pixel (the baker's check); the weapon itself is not, quite: the approved examples were
+## turned in one piece and here each part is turned on its own, so along a part's edge a pixel can fall the other way
+## (never the whole weapon a pixel over: that would be several times these). What was measured when this was written,
+## and a tenth: [pixels of another shape in any one frame, of another colour in any one frame, and both over all 78
+## frames of a body].
+const NEAR := {"sword": [62, 164, 2040, 6390], "hammer": [99, 297, 2970, 10680], "staff": [60, 134, 1910, 5740], "bow": [31, 124, 990, 2650]}
+
+var m
+var p
+var fails := 0
+var _imgs := {}
+
+
+func _init() -> void:
+	m = load("res://scripts/main.gd").new()
+	root.add_child(m)
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+		await process_frame
+
+
+func _face(d: String) -> void:
+	p._reset_combo()
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	p.input.stick_aim = (FACINGS[d] as Vector2).normalized()
+	await _frames(25)
+
+
+## A weapon as the player carries it (what HandArt reads of it): the kind's tin kit with the parts named put in.
+func _weapon(kind: String, parts := {}) -> Dictionary:
+	var kit: Array = SwingBuild.TIN_KIT[kind]
+	var w := {"weapon": kind, "blade": str(kit[0]), "grip": str(kit[1]), "pommel": str(kit[2]), "arrows": str(kit[4]) if kit.size() > 4 else ""}
+	for k in parts:
+		w[k] = str(parts[k])
+	for k in ["blade", "grip", "pommel", "arrows"]:
+		if str(w[k]) != "":
+			SwingBuild.know(str(w[k]))
+	return w
+
+
+func _example(item: String) -> Dictionary:
+	var e: Array = EXAMPLES[item]
+	return _weapon(e[0], {"blade": e[1], "grip": e[2], "pommel": e[3], "arrows": e[4]})
+
+
+## Where a part goes in a weapon and which weapon's it is: ["blade" | "grip" | "pommel" | "arrows", kind], or [].
+func _place(id: String) -> Array:
+	SwingBuild.know(id)
+	for pair in [[SwingBuild.BLADES, "blade", "sword"], [SwingBuild.LIMBS, "blade", "bow"], [SwingBuild.HEADS, "blade", "hammer"],
+			[SwingBuild.STAFF_HEADS, "blade", "staff"], [SwingBuild.GRIPS, "grip", "sword"], [SwingBuild.BOW_GRIPS, "grip", "bow"],
+			[SwingBuild.HAFTS, "grip", "hammer"], [SwingBuild.SHAFTS, "grip", "staff"], [SwingBuild.POMMELS, "pommel", "sword"],
+			[SwingBuild.STRINGS, "pommel", "bow"], [SwingBuild.WEIGHTS, "pommel", "hammer"], [SwingBuild.CAPS, "pommel", "staff"],
+			[SwingBuild.ARROWS, "arrows", "bow"], [SwingBuild.CRYSTALS, "arrows", "staff"]]:
+		if (pair[0] as Dictionary).has(id):
+			return [pair[1], pair[2]]
+	return []
+
+
+## Every part a Highlands character can come to hold: what the anvil and the workbench make, every found part in each
+## rarity, hidden metal and epic effect, the uniques, and what a new character or one from the cave starts with (as
+## the lab's Drop parts page lists them).
+func _highlands_parts() -> Array:
+	var out: Array = []
+	for id in SwingBuild.UNIQUE_PARTS:
+		out.append(str(id))
+	for kind in KINDS:
+		for metal in SwingBuild.CRAFT_METALS:
+			for id in SwingBuild.made_parts(kind, str(metal)):
+				out.append(str(id))
+	out.append("gut_string")
+	for base in SwingBuild.BASE_ORDER:
+		for metal in SwingBuild.CRAFT_METALS:
+			out.append(SwingBuild.found_id(str(base), "common", str(metal), 0, ""))
+			out.append(SwingBuild.found_id(str(base), "rare", str(metal), 0, ""))
+			for effect in SwingBuild.effects_for(str(base)):
+				out.append(SwingBuild.found_id(str(base), "epic", str(metal), 0, str(effect)))
+	for kit in [SwingBuild.TIN_KIT, SwingBuild.STARTERS]:
+		for kind in kit:
+			var data: Array = kit[kind]
+			for id in [data[0], data[1], data[2]] + data.slice(4):
+				if not (str(id) in out):
+					out.append(str(id))
+	return out
+
+
+func _img(tex: Texture2D) -> Image:
+	var id := tex.get_instance_id()
+	if not _imgs.has(id):
+		var im := tex.get_image()
+		if im.is_compressed():
+			im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		_imgs[id] = im
+	return _imgs[id]
+
+
+## One frame put together from its layers, as the player draws them.
+func _frame(l: Dictionary, row: int, col: int, only := []) -> Image:
+	var cell: Vector2 = l["cell"]
+	var out := Image.create(int(cell.x), int(cell.y), false, Image.FORMAT_RGBA8)
+	for lay in HandArt.layers(l, row, col):
+		if only.is_empty() or lay[0] in only:
+			out.blend_rect(_img(lay[0]), Rect2i(lay[1]), Vector2i(lay[2]))
+	return out
+
+
+## How two pictures of one size differ: [pixels drawn in one and clear in the other, pixels drawn in both in another
+## colour].
+func _differ(a: Image, b: Image) -> Array:
+	var da := a.get_data()
+	var db := b.get_data()
+	if da == db:
+		return [0, 0]
+	var shape := 0
+	var colour := 0
+	for i in range(0, mini(da.size(), db.size()), 4):
+		if da.decode_u32(i) != db.decode_u32(i):
+			var on_a := da[i + 3] > 0
+			var on_b := db[i + 3] > 0
+			if on_a != on_b:
+				shape += 1
+			elif on_a:
+				colour += 1
+	return [shape, colour]
+
+
+## The body's own pictures of a look (what is not the weapon).
+func _body_sheets(l: Dictionary) -> Array:
+	var out: Array = [l["under"], l["over"]]
+	for k in ["fx", "top"]:
+		if l.get(k) != null:
+			out.append(l[k])
+	return out
+
+
+func _run() -> void:
+	await process_frame
+	await _frames(5)
+	p = m.player
+	p.input.kind = "script"
+	m.spawning = false
+	for e in get_nodes_in_group("enemies"):
+		e.queue_free()
+	p.global_position = Vector2(900, 560)
+	p.reset_physics_interpolation()
+	await _frames(2)
+	_book()
+	_every_part()
+	_examples()
+	_every_frame()
+	_as_themselves()
+	await _in_the_arena()
+	print("RESULT: %s (%d failed)" % ["all passed" if fails == 0 else "FAILED", fails])
+	quit(1 if fails > 0 else 0)
+
+
+# --- The book and its sheets ----------------------------------------------------------------------------------------
+func _book() -> void:
+	var book := HandArt.book()
+	var held := HeldArt.book()
+	var whole := true
+	var sized := true
+	var same_canvas := true
+	for body in BODIES:
+		for kind in KINDS:
+			var rig: Dictionary = book.get("bodies", {}).get(body, {}).get(kind, {})
+			var k: Dictionary = book.get("kinds", {}).get(kind, {})
+			whole = whole and HandArt.rigged(body, kind) and not (k.get("turns", []) as Array).is_empty() and (rig.get("track", []) as Array).size() == 6
+			if rig.is_empty():
+				continue
+			for r in (rig["track"] as Array).size():
+				var line: Array = rig["track"][r]
+				# (Three rows of the whole flow, then three of the walk's eight frames.)
+				whole = whole and line.size() == (int(held["cols"]) if r < 3 else HeldArt.FLOW_STAND)
+				for t in line:
+					whole = whole and (t as Array).size() >= 5 and int(t[2]) >= 0 and int(t[2]) < (k["turns"] as Array).size()
+			var cell: Array = rig["cell"]
+			for layer in ["under", "over"] + (["fx"] if rig.get("fx", false) else []) + (["top"] if rig.get("top", false) else []):
+				var tex := Art.texture(HandArt.DIR + "%s_%s_%s.png" % [body, kind, layer])
+				sized = sized and tex != null and tex.get_width() == int(cell[0]) * int(held["cols"]) and tex.get_height() == int(cell[1]) * 6
+			# (The hand track's frames stand where the approved frames do: the same canvas, so the same feet.)
+			for item in held["bodies"][body]:
+				if str(held["items"][item]["kind"]) == kind:
+					same_canvas = same_canvas and held["bodies"][body][item]["cell"] == cell
+	_check(whole, "the hand book has a track for the man and the woman with each of the four weapons: three rows of %d frames and three of the walk's %d, every frame at a turn its kind has" % [int(held["cols"]), HeldArt.FLOW_STAND])
+	_check(sized, "every body sheet of the hand track (under, over, the slash or dust, the bow's fists on top) is six rows of %d of its canvas" % int(held["cols"]))
+	_check(same_canvas, "each kind's canvas is the approved frames' own, so the feet stand where they stood")
+	var fx_ok: bool = book["bodies"]["man"]["sword"].get("fx", false) and book["bodies"]["man"]["hammer"].get("fx", false) and book["bodies"]["man"]["bow"].get("top", false)
+	_check(fx_ok, "the sword has its slash and the hammer its dust on a layer of their own, the bow its fists over the arrow")
+
+
+# --- Every part has its cells ---------------------------------------------------------------------------------------
+func _every_part() -> void:
+	var ids := _highlands_parts()
+	var none: Array = []
+	var odd: Array = []
+	for id in ids:
+		var place := _place(str(id))
+		if place.is_empty():
+			odd.append(id)
+			continue
+		for body in BODIES:
+			if HandArt.look(body, _weapon(place[1], {place[0]: id})).is_empty() and not (id in none):
+				none.append(id)
+	_check(odd.is_empty(), "every part the Highlands makes, finds or gives is a part of one of the four weapons (%d ids)%s" % [ids.size(), "" if odd.is_empty() else ": not " + str(odd)])
+	_check(none.is_empty(), "each of them can be drawn in the man's and the woman's hand%s" % ("" if none.is_empty() else ": NOT " + str(none.slice(0, 12))))
+	# Every sheet named in the cells' book is there, a whole number of cells across and down, colours over ink.
+	var cells := HandArt.cells()
+	var sheets_ok := true
+	var bad := ""
+	for name in cells:
+		var tex := Art.texture(HandArt.PARTS + str(name) + ".png")
+		var c := int(cells[name])
+		var ok := tex != null and c > 0 and tex.get_width() % c == 0 and tex.get_height() % (2 * c) == 0
+		if not ok and bad == "":
+			bad = str(name)
+		sheets_ok = sheets_ok and ok
+	_check(sheets_ok and cells.size() > 300, "all %d part sheets are whole cells: the colours' rows over the same rows of ink%s" % [cells.size(), "" if bad == "" else " (not " + bad + ")"])
+	# What has no cells keeps the version 117 example (the arena's and the lab's oldest test parts).
+	var kept: Array = []
+	for table in [SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS, SwingBuild.GRIPS, SwingBuild.BOW_GRIPS,
+			SwingBuild.HAFTS, SwingBuild.SHAFTS, SwingBuild.POMMELS, SwingBuild.WEIGHTS, SwingBuild.CAPS]:
+		for id in table:
+			var place := _place(str(id))
+			if not place.is_empty() and HandArt.look("man", _weapon(place[1], {place[0]: id})).is_empty():
+				kept.append(str(id))
+	print("      (parts with no cells, shown as the version 117 example: %s)" % ("none" if kept.is_empty() else ", ".join(kept)))
+
+
+# --- The approved examples, forged ----------------------------------------------------------------------------------
+func _examples() -> void:
+	for item in EXAMPLES:
+		var w := _example(item)
+		var kind := str(w["weapon"])
+		var picked := HeldArt.pick(w)
+		for body in BODIES:
+			var l := HandArt.look(body, w)
+			var h := HeldArt.look(body, w)
+			if l.is_empty() or h.is_empty() or picked != [item, str(HeldArt.book()["items"][item]["metal"])]:
+				_check(false, "%s's %s forged from its own parts is drawn from the hand track beside its approved frames (%s)" % [body, item, picked])
+				continue
+			var approved := _img(h["tex"])
+			var cell: Vector2 = l["cell"]
+			var same := 0
+			var n := 0
+			var worst := [0, 0]
+			var sum := [0, 0]
+			var where := ""
+			for row in 6:
+				for col in (int(HeldArt.book()["cols"]) if row < 3 else HeldArt.FLOW_STAND):
+					var d := _differ(_frame(l, row, col), approved.get_region(Rect2i(col * int(cell.x), row * int(cell.y), int(cell.x), int(cell.y))))
+					n += 1
+					same += 1 if d == [0, 0] else 0
+					sum = [sum[0] + d[0], sum[1] + d[1]]
+					if d[0] > worst[0] or (d[0] == worst[0] and d[1] > worst[1]):
+						where = "row %d, frame %d" % [row, col]
+					worst = [maxi(worst[0], d[0]), maxi(worst[1], d[1])]
+			var near: Array = NEAR[kind]
+			_check(worst[0] <= int(near[0]) and worst[1] <= int(near[1]) and sum[0] <= int(near[2]) and sum[1] <= int(near[3]),
+				"%s's %s forged from its own parts is the approved animation but for pixels along the weapon's edges: at most %d px of another shape and %d of another colour in a frame (%s), %d and %d over its %d frames (%d to the pixel)" % [body, item, worst[0], worst[1], where, sum[0], sum[1], n, same])
+
+
+# --- Every frame of every weapon ------------------------------------------------------------------------------------
+## Weapons from one end of each kind to the other: the kit, the smallest and the largest found heads, a unique.
+func _samples() -> Array:
+	var f := func(base: String, rarity := "common", effect := "") -> String: return SwingBuild.found_id(base, rarity, "bronze", 0, effect)
+	return [
+		_weapon("sword"), _weapon("sword", {"blade": "bronze_falchion", "grip": "bronze_grip", "pommel": "bronze_knob"}),
+		_weapon("sword", {"blade": f.call("dagger"), "grip": f.call("ochre_grip", "rare"), "pommel": f.call("houndtooth_pommel")}),
+		_weapon("sword", {"blade": f.call("rapier", "epic", "wind"), "grip": f.call("cliffbone_grip", "epic", "anchor")}),
+		_weapon("sword", {"blade": f.call("greatsword", "epic", "earth"), "pommel": f.call("scrapweight_pommel", "rare")}),
+		_weapon("sword", {"blade": "faultline_blade"}),
+		_weapon("hammer"), _weapon("hammer", {"blade": "copper_warhammer", "grip": "copper_haft", "pommel": "copper_weight"}),
+		_weapon("hammer", {"blade": "bronze_spiked"}), _weapon("hammer", {"blade": f.call("sledge", "rare"), "grip": f.call("goathorn_haft")}),
+		_weapon("hammer", {"blade": f.call("mallet", "epic", "wind"), "pommel": f.call("boulder_weight", "rare")}),
+		_weapon("hammer", {"blade": f.call("greathaft", "epic", "earth")}), _weapon("hammer", {"blade": "cairn_head"}),
+		_weapon("staff"), _weapon("staff", {"blade": "bronze_knot", "grip": "bronze_shaft", "pommel": "bronze_cap", "arrows": "bronze_crystal"}),
+		_weapon("staff", {"blade": "copper_fork"}), _weapon("staff", {"blade": f.call("shard"), "grip": f.call("heather_shaft", "rare")}),
+		_weapon("staff", {"blade": f.call("spire", "epic", "damage"), "pommel": f.call("cairnstone_cap")}),
+		_weapon("staff", {"blade": f.call("orb", "rare"), "arrows": "geode_crystal"}),
+		_weapon("bow"), _weapon("bow", {"blade": "copper_flatbow", "grip": "copper_bow_grip", "arrows": "copper_arrows"}),
+		_weapon("bow", {"blade": "bronze_warbow", "pommel": "plain_string"}), _weapon("bow", {"blade": f.call("longbow", "rare"), "grip": f.call("harehide_grip")}),
+		_weapon("bow", {"blade": f.call("recurve", "epic", "wind"), "grip": f.call("cliffhorn_grip", "epic", "grit")}),
+		_weapon("bow", {"blade": f.call("greatbow", "epic", "earth"), "arrows": ""}), _weapon("bow", {"blade": "cliffstone_limbs"}),
+	]
+
+
+func _every_frame() -> void:
+	var looks := 0
+	var frames := 0
+	var order_ok := true
+	var inside := true
+	var by_body := true
+	var hidden_ok := true
+	var cached := true
+	var far := 0.0
+	var bad := ""
+	for w in _samples():
+		for body in BODIES:
+			var l := HandArt.look(body, w)
+			if l.is_empty():
+				order_ok = false
+				bad = "no look for %s" % str(w)
+				continue
+			looks += 1
+			var cell: Vector2 = l["cell"]
+			var canvas := Rect2(Vector2.ZERO, cell)
+			var own := _body_sheets(l)
+			for row in 6:
+				for col in (int(HeldArt.book()["cols"]) if row < 3 else HeldArt.FLOW_STAND):
+					var lays := HandArt.layers(l, row, col)
+					frames += 1
+					cached = cached and is_same(lays, HandArt.layers(l, row, col))
+					var under := -1
+					var over := -1
+					var parts := 0
+					for i in lays.size():
+						var lay: Array = lays[i]
+						var tex: Texture2D = lay[0]
+						var src: Rect2 = lay[1]
+						if tex == null or not Rect2(Vector2.ZERO, tex.get_size()).encloses(src) or src.size.x <= 0.0 or src.size.y <= 0.0:
+							inside = false
+							bad = "%s %s row %d frame %d layer %d" % [body, w["blade"], row, col, i]
+							continue
+						if tex == l["under"]:
+							under = i if under < 0 else 99
+						elif tex == l["over"]:
+							over = i if over < 0 else 99
+						elif not (tex in own):
+							# A part of the weapon (or the bow's string): it lies by the body, its middle no further out
+							# of the frame than the body is wide.
+							parts += 1
+							var mid: Vector2 = (lay[2] as Vector2) + src.size * 0.5
+							var out_by := maxf(maxf(-mid.x, mid.x - cell.x), maxf(-mid.y, mid.y - cell.y))
+							far = maxf(far, out_by)
+							if out_by > 24.0:
+								by_body = false
+								bad = "%s %s row %d frame %d: a part %d px outside the frame" % [body, w["blade"], row, col, int(out_by)]
+					if under < 0 or over < 0 or under >= over or over == 99 or under == 99:
+						order_ok = false
+						bad = "%s %s row %d frame %d: under %d, over %d" % [body, w["blade"], row, col, under, over]
+					# (A hammer in front of a body seen from behind is not drawn at all: mode 1.)
+					var t: Array = l["track"][row][col]
+					if str(l["kind"]) == "hammer" and t.size() > 5 and int(t[5]) == 1:
+						hidden_ok = hidden_ok and parts == 0
+					else:
+						hidden_ok = hidden_ok and parts > 0
+	_check(order_ok and looks == _samples().size() * 2, "%d weapons from one end of each kind to the other, on both bodies: every one of %d frames has the body under the weapon and the hand over it%s" % [_samples().size(), frames, "" if order_ok else " (" + bad + ")"])
+	_check(inside, "every layer is cut from inside its own picture%s" % ("" if inside else " (" + bad + ")"))
+	_check(by_body, "every part lies by the body (its middle at most %d px outside the frame)%s" % [int(far), "" if by_body else " (" + bad + ")"])
+	_check(hidden_ok, "a weapon is in every frame but where a hammer is hidden in front of a body seen from behind")
+	_check(cached, "a frame's layers are worked out once and kept")
+
+
+# --- Different parts show as themselves -----------------------------------------------------------------------------
+## How many pixels of a frame the weapon changes (against the same frame with only the body's own pictures).
+func _weapon_px(l: Dictionary, row: int, col: int) -> int:
+	var d := _differ(_frame(l, row, col), _frame(l, row, col, _body_sheets(l)))
+	return int(d[0]) + int(d[1])
+
+
+func _as_themselves() -> void:
+	var f := func(base: String, rarity := "common", effect := "") -> String: return SwingBuild.found_id(base, rarity, "tin", 0, effect)
+	# Standing facing right (row 1, frame 0) on the man.
+	var px := {}
+	for name in ["dagger", "greatsword", "rapier"]:
+		px[name] = _weapon_px(HandArt.look("man", _weapon("sword", {"blade": f.call(name)})), 1, 0)
+	px["broadsword"] = _weapon_px(HandArt.look("man", _weapon("sword")), 1, 0)
+	_check(px["dagger"] > 10 and px["dagger"] < px["broadsword"] and px["broadsword"] < px["greatsword"],
+		"a dagger in the hand is a dagger (%d px), smaller than the broadsword (%d), smaller than the greatsword (%d; a rapier %d)" % [px["dagger"], px["broadsword"], px["greatsword"], px["rapier"]])
+	var pairs := [
+		["a sword's grip", _weapon("sword"), _weapon("sword", {"grip": f.call("ochre_grip")})],
+		["a sword's pommel", _weapon("sword"), _weapon("sword", {"pommel": f.call("slingstone_pommel")})],
+		["a blade's metal", _weapon("sword", {"blade": "tin_sabre"}), _weapon("sword", {"blade": "bronze_sabre"})],
+		["a found blade's rarity", _weapon("sword", {"blade": f.call("rapier")}), _weapon("sword", {"blade": f.call("rapier", "rare")})],
+		["an epic blade's effect", _weapon("sword", {"blade": f.call("rapier", "epic", "wind")}), _weapon("sword", {"blade": f.call("rapier", "epic", "earth")})],
+		["a hammer's head", _weapon("hammer"), _weapon("hammer", {"blade": "tin_spiked"})],
+		["a hammer's haft", _weapon("hammer"), _weapon("hammer", {"grip": f.call("moor_oak_haft")})],
+		["a hammer's weight", _weapon("hammer"), _weapon("hammer", {"pommel": f.call("ochre_weight")})],
+		["a staff's head", _weapon("staff"), _weapon("staff", {"blade": "tin_fork"})],
+		["a staff's shaft", _weapon("staff"), _weapon("staff", {"grip": f.call("shalebone_shaft")})],
+		["a staff's cap", _weapon("staff"), _weapon("staff", {"pommel": f.call("old_keepers_cap")})],
+		["a staff's crystal", _weapon("staff"), _weapon("staff", {"arrows": "geode_crystal"})],
+		["a bow's limbs", _weapon("bow"), _weapon("bow", {"blade": f.call("longbow")})],
+		["a bow's grip", _weapon("bow"), _weapon("bow", {"grip": f.call("ptarmigan_grip")})],
+	]
+	var deaf: Array = []
+	for pair in pairs:
+		var seen := false
+		for body in BODIES:
+			var a := HandArt.look(body, pair[1])
+			var b := HandArt.look(body, pair[2])
+			if a.is_empty() or b.is_empty():
+				continue
+			for row in 3:
+				var d := _differ(_frame(a, row, 0), _frame(b, row, 0))
+				seen = seen or int(d[0]) + int(d[1]) > 0
+		if not seen:
+			deaf.append(pair[0])
+	_check(deaf.is_empty(), "changing any one part changes what is in the hand (%d kinds of change)%s" % [pairs.size(), "" if deaf.is_empty() else ": NOT " + str(deaf)])
+	# The bow's string is the string part's own colour, and the arrow on it the arrows forged (none: an empty string).
+	var hit := int(HeldArt.book()["kinds"]["bow"]["hit"])
+	var draw_col := hit - 1                                    # (the last frame before the arrow leaves: full draw)
+	var gut := HandArt.look("man", _weapon("bow"))
+	var plain := HandArt.look("man", _weapon("bow", {"pommel": "plain_string"}))
+	var bare := HandArt.look("man", _weapon("bow", {"arrows": ""}))
+	var copper := HandArt.look("man", _weapon("bow", {"arrows": "copper_arrows"}))
+	var cord_differs: bool = gut["cord"] != plain["cord"]
+	var d_cord := _differ(_frame(gut, 1, draw_col), _frame(plain, 1, draw_col))
+	_check(not cord_differs or (int(d_cord[0]) == 0 and int(d_cord[1]) > 0),
+		"a bow's string is drawn in the string's own colour (gut %s, plain %s: %d px of another colour at full draw, the shape the same)" % [(gut["cord"] as Color).to_html(false), (plain["cord"] as Color).to_html(false), int(d_cord[1])])
+	var with := _weapon_px(gut, 1, draw_col)
+	var without := _weapon_px(bare, 1, draw_col)
+	var d_arrow := _differ(_frame(gut, 1, draw_col), _frame(copper, 1, draw_col))
+	_check(with > without + 5 and int(d_arrow[0]) + int(d_arrow[1]) > 0,
+		"at full draw side-on the forged arrow is on the string (%d px with tin arrows, %d with none; copper arrows %d px different)" % [with, without, int(d_arrow[0]) + int(d_arrow[1])])
+	# A staff's crystal is in the forged head, wherever that head holds it.
+	var tips := {}
+	for id in ["tin_apprentice", "tin_fork", f.call("spire"), f.call("orb")]:
+		var l := HandArt.look("man", _weapon("staff", {"blade": id}))
+		tips[id] = HandArt.point(l, 1, int(HeldArt.book()["kinds"]["staff"]["hit"]))
+	var spread := 0.0
+	for a in tips:
+		for b in tips:
+			spread = maxf(spread, (tips[a] as Vector2).distance_to(tips[b]))
+	_check(spread >= 2.0, "a staff's crystal sits where the forged head holds it (four heads' crystals up to %d px apart on the thrust)" % int(spread))
+
+
+# --- In the arena ---------------------------------------------------------------------------------------------------
+func _give(data: Array) -> void:
+	m.swap_weapon(0, SwingBuild.weapon_of(str(data[0])))
+	m.builds[0].set_data(data)
+	p.set_weapon(m.builds[0].compute())
+	await _frames(3)
+
+
+func _in_the_arena() -> void:
+	_check(Player.HAND_PARTS, "the forged parts in the hand are switched on (Player.HAND_PARTS)")
+	for who in BODIES:
+		p.character = who
+		for kind in KINDS:
+			var kit: Array = (SwingBuild.TIN_KIT[kind] as Array).duplicate(true)
+			await _give(kit)
+			var h: Dictionary = p._held()
+			var hand: Dictionary = h.get("hand", {})
+			_check(not h.is_empty() and not hand.is_empty() and str(hand.get("kind", "")) == kind and is_same(h, p._held()),
+				"%s with the tin %s: its own parts are in the hand, the look made once and kept" % [who, kind])
+			if hand.is_empty():
+				continue
+			var standing := true
+			for d in FACINGS:
+				await _face(d)
+				var b: Dictionary = p._body_now()
+				var hf: Array = p._held_frame(h)
+				standing = standing and b.get("anim", "") == "held" and b.has("layers") and is_same(b["layers"], HandArt.layers(hand, int(hf[0]), int(hf[1]))) \
+					and int(hf[0]) == int(HeldArt.DIRS[d]) and int(hf[1]) < HeldArt.FLOW_STAND and ((b["scale"] as Vector2).x < 0.0) == (d == "left") \
+					and b["origin"] == h["feet"][HeldArt.dir_name(d)]
+			_check(standing, "%s with the tin %s standing each way: the layers of that way's frame, the right-facing ones mirrored for the left, on the approved feet" % [who, kind])
+			# Walking right: the walk's rows.
+			await _face("right")
+			p.input.move = Vector2.RIGHT
+			await _frames(20)
+			var walking: Array = p._held_frame(h)
+			var wb: Dictionary = p._body_now()
+			p.input.move = Vector2.ZERO
+			_check(int(walking[0]) >= 3 and wb.has("layers") and is_same(wb["layers"], HandArt.layers(hand, int(walking[0]), int(walking[1]))),
+				"%s with the tin %s walking: the walk's own frames, the weapon carried in them" % [who, kind])
+			await _frames(20)
+			# A blow: every column it shows is drawn from the hand track, through the approved hit column.
+			await _face("right")
+			p.input.attack_pressed = true
+			await _frames(1)
+			p.input.attack_pressed = false
+			var cols: Array = []
+			var layered := true
+			for i in 160:
+				if p.current_step < 0:
+					break
+				var hf: Array = p._held_frame(h)
+				var b: Dictionary = p._body_now()
+				layered = layered and b.has("layers") and is_same(b["layers"], HandArt.layers(hand, int(hf[0]), int(hf[1])))
+				if not (int(hf[1]) in cols):
+					cols.append(int(hf[1]))
+				await _frames(1)
+			_check(layered and int(h["hit"]) in cols and cols.size() >= 5, "%s with the tin %s striking: the blow's frames %s are the hand track's, through the hit" % [who, kind, str(cols)])
+			await _frames(40)
+	# What the player forges is what shows: another head, and the look is made again.
+	p.character = "man"
+	await _give(SwingBuild.TIN_KIT["sword"])
+	var before: Dictionary = p._held()["hand"]
+	var dagger := SwingBuild.found_id("dagger", "rare", "copper", 0, "")
+	var forged: Array = (SwingBuild.TIN_KIT["sword"] as Array).duplicate(true)
+	forged[0] = dagger
+	await _give(forged)
+	var after: Dictionary = p._held().get("hand", {})
+	_check(not after.is_empty() and not is_same(before, after) and (after["parts"][0]["name"] as String).contains("dagger@rare")
+		and (before["parts"][0]["name"] as String).contains("tin_blade"),
+		"forging a found dagger onto the tin sword puts the dagger in the hand (%s, was %s)" % [after.get("parts", [{}])[0].get("name", "-"), before["parts"][0]["name"]])
+	# The staff's bolt leaves from the forged staff's own crystal.
+	await _give(SwingBuild.TIN_KIT["staff"])
+	await _face("right")
+	var crook: Vector2 = p._crystal_world() - p.global_position
+	var spire: Array = (SwingBuild.TIN_KIT["staff"] as Array).duplicate(true)
+	spire[0] = SwingBuild.found_id("spire", "common", "tin", 0, "")
+	await _give(spire)
+	await _face("right")
+	var hand: Dictionary = p._held()["hand"]
+	var tip: Vector2 = HandArt.point(hand, 1, int(p._held()["hit"])) - (p._held()["feet"]["east"] as Vector2)
+	var want: Vector2 = Player.FEET * p.SIZE + tip * Art.NEW_PX
+	var got: Vector2 = p._crystal_world() - p.global_position
+	await _face("left")
+	var left: Vector2 = p._crystal_world() - p.global_position
+	_check(got.distance_to(want) < 0.01 and got.distance_to(crook) > 1.0 and absf(left.x + got.x - 2.0 * Player.FEET.x * p.SIZE) < 0.01 and absf(left.y - got.y) < 0.01,
+		"a staff's bolt leaves from the forged head's crystal (a spire's at %s, the crook's at %s), mirrored facing left" % [str(got.round()), str(crook.round())])
+	# The switch off, or a part with no cells: version 117's frames, as before.
+	Player.HAND_PARTS = false
+	await _give(SwingBuild.TIN_KIT["sword"])
+	var off: Dictionary = p._held()
+	var off_body: Dictionary = p._body_now()
+	Player.HAND_PARTS = true
+	_check(not off.is_empty() and (off["hand"] as Dictionary).is_empty() and not off_body.has("layers") and off_body.get("anim", "") == "held" and off_body["tex"] == off["tex"],
+		"with the switch off the body is drawn from version 117's example frames")
+	await _give(SwingBuild.TIN_KIT["hammer"])
+	_check(not (p._held()["hand"] as Dictionary).is_empty(), "and switched on again the next weapon is in the hand")
+	# The old crew is not touched.
+	p.character = "crew_a"
+	await _frames(3)
+	_check(p._held().is_empty() and not p._body_now().has("layers"), "the old crew's bodies hold their weapons as before")
+	p.character = "man"

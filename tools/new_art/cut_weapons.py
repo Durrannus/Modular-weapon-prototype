@@ -349,6 +349,9 @@ def limbs_out(book, icons, gid, a, e, standin_tips=False):
     hand = {"frame": [W, H], "frames": n, "grip_at": [g[0] - box[0], g[1] - box[1]], "pull": max(2, round(6 * W / 11)), "tips": tips, "slots": []}
     rest = frames[0]
     save(x2(rest), "bow/limbs/%s_forge.png" % gid)
+    # The three frames at the approved size, as drawn (version 121): what tools/new_art/cut_hand.py turns for a new
+    # body's hand, which holds the bow at the examples' size and not shrunk.
+    save(a[:, :n * fw], "bow/limbs/%s_draw.png" % gid)
     rb = bbox(rest)
     ic = np.rot90(rest[rb[1]:rb[3], rb[0]:rb[2]], -1)
     save(ic, "bow/limbs/%s_icon.png" % gid)
@@ -356,6 +359,7 @@ def limbs_out(book, icons, gid, a, e, standin_tips=False):
     rt = tips_in[0]
     book["bow"]["limbs"][gid] = {"hand": hand, "forge": {"size": [fw * 2, fh * 2], "grip_at": [e["grip_at"][0] * 2, e["grip_at"][1] * 2],
                                                      "tips": [[rt[0][0] * 2, rt[0][1] * 2], [rt[1][0] * 2, rt[1][1] * 2]]},
+                                 "draw": {"frame": [fw, fh], "frames": n, "grip_at": [e["grip_at"][0], e["grip_at"][1]], "tips": tips_in},
                                  "icon": {"size": [int(ic.shape[1]), int(ic.shape[0])]}}
 
 

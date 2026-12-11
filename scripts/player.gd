@@ -20,6 +20,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
+const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
@@ -262,6 +263,10 @@ var step_ready := true
 ## so blows come as often and do as much a second; each lands later in its swing and the follow-through is quicker.
 static var HELD_WINDUP := 0.5
 const HELD_AFTER_GIVE := 0.6
+## The forged parts themselves drawn in the hand (the hand track, HandArt, version 121; Darren: "make it so that the
+## player holds whatever they forge"). Off, a weapon is shown as the nearest of its kind's two drawn examples, as in
+## version 117 (kept for the checks that compare the two, and for a weapon with a part that has no turned sheet).
+static var HAND_PARTS := true
 var step_lead := 0.0
 var _chained := false
 var _held_key := ""
@@ -1570,9 +1575,13 @@ func _bolt_burst(a, at: Vector2, skip: Dictionary) -> Array:
 func _crystal_world() -> Vector2:
 	var h := _held()
 	if not h.is_empty() and not (h["tip"] as Dictionary).is_empty():
-		# The new look's staff (version 117): its tip on the thrust, as the approved frames draw it.
+		# The new look's staff (version 117): its tip on the thrust, as the approved frames draw it; the forged staff's
+		# own crystal when its parts are drawn in the hand (version 121).
 		var d := HeldArt.dir_name(facing)
-		var rel: Vector2 = (h["tip"][d] as Vector2) - (h["feet"][d] as Vector2)
+		var tip: Vector2 = h["tip"][d]
+		if not (h["hand"] as Dictionary).is_empty():
+			tip = HandArt.point(h["hand"], int(HeldArt.DIRS.get(facing, 0)), int(h["hit"]))
+		var rel: Vector2 = tip - (h["feet"][d] as Vector2)
 		if facing == "left":
 			rel.x = -rel.x
 		return global_position + FEET * SIZE + rel * Art.NEW_PX
@@ -3555,7 +3564,7 @@ func _draw_spectre() -> void:
 			spectre_layer.draw_circle(off, RADIUS, Color.WHITE)
 		else:
 			spectre_layer.draw_set_transform((off as Vector2) + (b["at"] as Vector2), b["angle"], b["scale"])
-			spectre_layer.draw_texture_rect_region(b["tex"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"])
+			_draw_body_on(spectre_layer, b, Color.WHITE)
 			spectre_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			for slot in WORN_ORDER:      # (what you wear, version 95: its shape is yours)
 				_draw_worn_on(spectre_layer, off, b, slot, false, Color.WHITE)
@@ -5369,7 +5378,7 @@ func _draw() -> void:
 	if not b.is_empty():
 		var tint := Color(0.55, 0.55, 0.62) if b.get("grey", false) else _flash_tint()
 		draw_set_transform(b["at"] * SIZE, b["angle"], b["scale"] * SIZE)
-		draw_texture_rect_region(b["tex"], Rect2(-(b["origin"] as Vector2), b["src"].size), b["src"], tint)
+		_draw_body_on(self, b, tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	# Stand-in body: a circle with eyes showing which way it faces.
@@ -5586,18 +5595,33 @@ func _draw_worn_on(ci: CanvasItem, off: Vector2, b: Dictionary, slot: String, li
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## The body's picture drawn on `ci`, whose place, turn and size are already set: its one frame, or (the hand track,
+## version 121) its layers: the body under the weapon, the forged parts, the hand over them, the slash.
+func _draw_body_on(ci: CanvasItem, b: Dictionary, tint: Color) -> void:
+	var origin: Vector2 = b["origin"]
+	if b.has("layers"):
+		for l in b["layers"]:
+			ci.draw_texture_rect_region(l[0], Rect2((l[2] as Vector2) - origin, (l[1] as Rect2).size), l[1], tint)
+		return
+	ci.draw_texture_rect_region(b["tex"], Rect2(-origin, b["src"].size), b["src"], tint)
+
+
 ## What the body looks like right now: {tex, glow, anim, frame, src, origin, at, angle, scale}, or
-## empty when there is no art for this character. The new look holding its weapon is drawn from HeldArt (version 117).
+## empty when there is no art for this character. The new look holding its weapon is drawn from HeldArt (version 117),
+## and with "layers" when its own parts are laid in its hand (HandArt, version 121: `_draw_body_on` draws either).
 func _body_now() -> Dictionary:
 	var h := _held()
 	if not h.is_empty():
 		var hf := _held_frame(h)
 		var cell: Vector2 = h["cell"]
 		var hpx := _body_px()
-		return {"tex": h["tex"], "glow": null, "anim": "held", "frame": int(hf[1]),
+		var out := {"tex": h["tex"], "glow": null, "anim": "held", "frame": int(hf[1]),
 			"src": Rect2(float(hf[1]) * cell.x, float(hf[0]) * cell.y, cell.x, cell.y),
 			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": lean,
 			"scale": Vector2(hpx * squash.x * (-1.0 if hf[2] else 1.0), hpx * squash.y)}
+		if not (h["hand"] as Dictionary).is_empty():
+			out["layers"] = HandArt.layers(h["hand"], int(hf[0]), int(hf[1]))
+		return out
 	var anim := ""
 	var frames := 1
 	var frame := 0
@@ -5641,10 +5665,14 @@ func _body_now() -> Dictionary:
 func _held() -> Dictionary:
 	if not _holding_art():
 		return {}
-	var key := "%s|%d|%s|%s|%s" % [character, weapon_stamp, str(weapon.get("weapon", "sword")), str(weapon["blade"]), str(weapon.get("grip", ""))]
+	var key := "%s|%d|%s|%s|%s|%s" % [character, weapon_stamp, str(weapon.get("weapon", "sword")), str(weapon["blade"]), str(weapon.get("grip", "")),
+		str(weapon.get("pommel", ""))]
 	if key != _held_key:
 		_held_key = key
 		_held_look = HeldArt.look(character, weapon)
+		if not _held_look.is_empty():
+			# The forged parts themselves in the hand (the hand track, version 121); {} keeps the drawn example.
+			_held_look["hand"] = HandArt.look(character, weapon) if HAND_PARTS else {}
 	return _held_look
 
 

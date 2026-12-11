@@ -267,12 +267,12 @@ func _draw_ghosts() -> void:
 			_through_ghosts.draw_circle(off, 15.0, col)
 			continue
 		# A pale edge one art pixel wide all round, then the body in the player's colour, so it reads on his rust.
-		var rect := Rect2(-p._body_origin(), (b["src"] as Rect2).size)
+		# (The player's own drawing of it, so a new body shows with the weapon it has forged in its hand: version 121.)
 		for edge in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 			_through_ghosts.draw_set_transform(off + (b["at"] as Vector2) + edge * Art.PIXEL, float(b["angle"]), b["scale"])
-			_through_ghosts.draw_texture_rect_region(b["tex"], rect, b["src"], GHOST_EDGE)
+			p._draw_body_on(_through_ghosts, b, GHOST_EDGE)
 		_through_ghosts.draw_set_transform(off + (b["at"] as Vector2), float(b["angle"]), b["scale"])
-		_through_ghosts.draw_texture_rect_region(b["tex"], rect, b["src"], col)
+		p._draw_body_on(_through_ghosts, b, col)
 		_through_ghosts.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

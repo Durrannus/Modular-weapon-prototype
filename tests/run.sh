@@ -30,7 +30,7 @@ FULL=0
 JOBS=3
 
 HIGHLANDS="highlands highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving"
-WEAPONS="test_swing_build blade_shapes holds bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab weapon_types split_thread"
+WEAPONS="test_swing_build blade_shapes holds hand_parts bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab weapon_types split_thread"
 CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches"
 
 suites=()

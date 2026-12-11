@@ -331,7 +331,8 @@ func _run() -> void:
 		"copper_flatbow": ["copper_recurve", "copper"], "tin_apprentice": ["tin_crook", "tin"], "bronze_knot": ["copper_orb", "bronze"],
 		"iron_sabre": ["copper_sabre", "copper"], "cliffstone_limbs": ["copper_recurve", "bronze"],
 		# A rolled found part (version 121) shows its example as it was drawn, whatever its hidden metal: the metal must
-		# not show (until the parts themselves are drawn in the hand, a later batch).
+		# not show. (Since the hand track, also version 121, the example is only what is drawn when a part has no cells
+		# or Player.HAND_PARTS is off; it still gives the frames' times, feet and hit column: tests/hand_parts.gd.)
 		"recurve~rare~bronze~0": ["copper_recurve", "copper"], "recurve~common~tin~4": ["copper_recurve", "copper"],
 		"longbow~common~copper~0": ["tin_shortbow", "tin"], "greatbow~epic~bronze~0~wind": ["tin_shortbow", "tin"],
 		"orb~common~tin~0": ["copper_orb", "copper"], "shard~rare~bronze~0": ["tin_crook", "tin"],
