@@ -40,6 +40,7 @@ var checks := 0
 var shot_dir := ""
 var shot_seed := 424242
 var seeds := 12
+var enemy_part := float(Loot.ENEMY_PART)     # (what the game ships with, put back after each test that changes it)
 
 
 func _init() -> void:
@@ -95,6 +96,7 @@ func _run() -> void:
 	await _found()
 	await _keepers()
 	await _ground()
+	await _lab_drop()
 	print("%s  chests and loot: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -126,6 +128,17 @@ func _press(p, field: String) -> void:
 	await physics_frame
 	p.input.set(field, false)
 	await physics_frame
+
+
+## A controller's button, pressed and let go.
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = button
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await _frames(3)
 
 
 ## Stands a player in front of a chest (just south of it), looking at it.
@@ -692,6 +705,7 @@ func _drops() -> void:
 	var part_chance := float(Loot.ELITE_PART)
 	Loot.ELITE_GIFT = 0.0
 	Loot.ELITE_PART = 0.0
+	Loot.ENEMY_PART = 0.0
 	var drops = loot.drops
 	for kind in ["hound", "slinger", "scrap_brute"]:
 		var pair: Array = await _wake(g, kind)
@@ -799,6 +813,7 @@ func _drops() -> void:
 		marked.queue_free()
 	Loot.ELITE_GIFT = gift_chance
 	Loot.ELITE_PART = part_chance
+	Loot.ENEMY_PART = enemy_part
 	await _leave(g)
 
 
@@ -1023,8 +1038,10 @@ func _saved() -> void:
 	_check(loot.opened.size() == 2, "chest numbers this land does not have are passed over")
 	loot.set_left({"x": [], "99999": [[["coins", 3]]], str(int(loot.chests[shut]["plan"]["id"])): [[["coins", 3]]], str(id): [[["coins", "lots"], ["crown", 1], ["tin_ore", 2], 7]]})
 	_check(not loot.has_left(shut, 0) and str(loot.left_in(k, 0)) == str([["tin_ore", 2]]), "and what an older save says is left in chests (a share for each player) is read as far as it makes sense: the first share that holds anything (%s)" % str(loot.left_in(k, 0)))
-	loot.set_left({str(id): [["coins", 4], ["crown", 1], ["part:nothing_there_is:3", 1], [Rarity.part_thing("ochre_sabre", 0.05), 1], ["tin_ore", "x"], ["tin_ore", 1], 7]})
-	_check(str(loot.left_in(k, 0)) == str([["coins", 4], ["part:ochre_sabre:5", 1], ["tin_ore", 1]]) and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "a save since version 120 holds one set for the chest, a weapon part among its things (%s)" % str(loot.left_in(k, 0)))
+	var rapier := SwingBuild.found_id("rapier", "rare", "bronze", 5)
+	loot.set_left({str(id): [["coins", 4], ["crown", 1], ["part:nothing_there_is:3", 1], [Rarity.part_thing(rapier), 1], ["part:ochre_sabre:5", 1], ["tin_ore", "x"], ["tin_ore", 1], 7]})
+	_check(str(loot.left_in(k, 0)) == str([["coins", 4], ["part:%s:0" % rapier, 1], ["part:ochre_sabre:5", 1], ["tin_ore", 1]]) and is_same(loot.left_in(k, 0), loot.left_in(k, 1)), "a save since version 120 holds one set for the chest, a weapon part among its things (%s)" % str(loot.left_in(k, 0)))
+	_check(Rarity.part_of("part:ochre_sabre:5") == "copper_sabre" and Rarity.name_of("part:ochre_sabre:5") == "Copper Sabre", "(a part of version 120's that is retired, left in a chest, is the part it became: the Ochre Sabre a %s)" % Rarity.name_of("part:ochre_sabre:5"))
 	loot.set_purse_data(0, {"coins": "many", "memory": -5, "kept": ["crown", 3, "horn_body", "horn_bell"], "learned": ["bronze", 7, "gold"]})
 	_check(loot.purses[0].coins == coins and loot.purses[0].memory == 0 and loot.pieces_of(0) == ["horn_body", "horn_bell"] and g.tools.bag_of(0).count("horn_bell") == 1 and loot.purses[0].learned == ["bronze"],
 		"and a purse that makes no sense is read as far as it does (an older character's kept pieces come into its inventory, once each)")
@@ -1126,93 +1143,194 @@ func _blanks() -> void:
 
 # --- Pictures --------------------------------------------------------------------------------
 
-## Version 105: weapon parts found in chests and on elites (the Weapon Parts doc), each with a damage roll.
+## Every found part there is to try as a thing: each base at each rarity (in that rarity's first hidden metal), each
+## effect an epic of that base can have, and the four uniques.
+func _part_ids() -> Array:
+	var ids: Array = SwingBuild.UNIQUE_PARTS.duplicate()
+	for base in SwingBuild.BASE_ORDER:
+		for r in SwingBuild.RARITIES:
+			if str(r) != "epic":
+				ids.append(SwingBuild.found_id(str(base), str(r), str(SwingBuild.FOUND_METALS[r][0])))
+		for effect in SwingBuild.effects_for(str(base)):
+			ids.append(SwingBuild.found_id(str(base), "epic", "bronze", 0, str(effect)))
+	return ids
+
+
+## Version 121: found weapon parts are ROLLED (the 9 December parts plan). Where it was found sets how rare it is
+## likely to be; then any found base, the rarity's hidden metal, a roll of up to a tenth either way and, for an epic
+## one, an effect its kind of part can have. What was rolled is the part's id. (Version 105's named parts, each
+## elite's own parts and the roll kept beside the part are retired.)
 func _found() -> void:
-	# The dice: plain chests never hold a purple part, the common ones come most often, a named place's often its own.
-	var got := {}
-	for n in 1000:
-		var id := LootPlan.pick_part((float(n) + 0.5) / 1000.0, false)
-		got[SwingBuild.rarity(id)] = int(got.get(SwingBuild.rarity(id), 0)) + 1
-	_check(not got.has("purple") and not got.has("") and int(got.get("common", 0)) > int(got.get("found", 0)), "a plain chest's part: common ones most often, never a purple one (%s)" % [got])
-	got = {}
-	for n in 1000:
-		var id := LootPlan.pick_part((float(n) + 0.5) / 1000.0, true)
-		got[SwingBuild.rarity(id)] = int(got.get(SwingBuild.rarity(id), 0)) + 1
-	_check(int(got.get("purple", 0)) > 0 and int(got.get("purple", 0)) < int(got.get("found", 0)), "a named place's or a hidden room's: purple ones too, rarest of all (%s)" % [got])
-	_check(LootPlan.found_part("site", "quarry", 0.0, 0.0) == "ochre_sabre" and LootPlan.found_part("site", "quarry", 0.99, 0.0) == "quarry_sledge" and LootPlan.found_part("site", "den", 0.0, 0.0) == "cliffbone_grip",
-		"the Old Quarry's chest often holds the Ochre Sabre or the Quarry Sledge, the Den's the Cliffbone Grip")
-	var parts := 0
-	var firsts := 0
+	# The dice. (The first number picks the rarity: a thousand even steps of it give the weights to a part in a
+	# thousand.)
 	var odd: Array = []
+	var counts := {}
+	var seen := {}
+	for source in ["enemy", "chest", "site", "elite", "hidden"]:
+		var got := {"common": 0, "rare": 0, "epic": 0}
+		for n in 1000:
+			var x := (float(n) + 0.5) / 1000.0
+			var id := LootPlan.roll_part(source, [x, fmod(x * 37.0, 1.0), fmod(x * 11.0, 1.0), fmod(x * 53.0, 1.0), fmod(x * 7.0, 1.0)])
+			var bits := SwingBuild.found_bits(id)
+			if bits.is_empty() or not SwingBuild.know(id):
+				odd.append(id)
+				continue
+			var r := str(bits["rarity"])
+			got[r] = int(got[r]) + 1
+			seen[str(bits["base"])] = true
+			var effect := str(bits["effect"])
+			if not (str(bits["metal"]) in SwingBuild.FOUND_METALS[r]) or absf(float(bits["roll"])) > float(SwingBuild.ROLL) + 0.0001 or (r == "epic") != (effect != "") or (effect != "" and not (effect in SwingBuild.effects_for(str(bits["base"])))):
+				odd.append(id)
+		counts[source] = got
+	_check(odd.is_empty(), "every rolled part is one the game knows: a common one tin or copper, a rare or an epic one bronze, its roll within a tenth, and only an epic has an effect, one its kind of part can have %s" % [odd.slice(0, 6)])
+	_check(seen.size() == SwingBuild.BASE_ORDER.size() and seen.size() == 36, "any of the %d found bases can turn up (%d seen)" % [SwingBuild.BASE_ORDER.size(), seen.size()])
+	var off: Array = []
+	for source in counts:
+		var w: Array = LootPlan.PART_RARITY[source]
+		var total := float(w[0]) + float(w[1]) + float(w[2])
+		for k in 3:
+			if absf(float(counts[source][SwingBuild.RARITIES[k]]) / 1000.0 - float(w[k]) / total) > 0.002:
+				off.append([source, SwingBuild.RARITIES[k]])
+	_check(off.is_empty(), "how rare it is goes by where it was found, as the weights say: %s %s" % [counts, off])
+	_check(LootPlan.PART_RARITY["enemy"] == [90.0, 9.0, 1.0] and LootPlan.PART_RARITY["chest"] == [75.0, 22.0, 3.0] and LootPlan.PART_RARITY["elite"] == [65.0, 30.0, 5.0] and LootPlan.PART_RARITY["hidden"] == [40.0, 45.0, 15.0],
+		"the plan's weights: an enemy 90/9/1, a chest 75/22/3, an elite 65/30/5, a hidden room's chest 40/45/15")
+	_check(is_equal_approx(float(LootPlan.PART_ODDS["chest"]), 0.4) and is_equal_approx(float(LootPlan.PART_ODDS["hidden"]), 1.0) and is_equal_approx(float(Loot.ELITE_PART), 0.6) and is_equal_approx(float(Loot.ENEMY_PART), 0.03),
+		"and its odds: a chest holds a part 40% of the time, a hidden room's always; an elite leaves one 60% of the time, an ordinary enemy 3%")
+	var least := LootPlan.roll_part("chest", [0.0, 0.0, 0.0, 0.0, 0.0])
+	var most := LootPlan.roll_part("hidden", [0.9999, 0.9999, 0.9999, 1.0, 0.9999])
+	var last_effects: Array = SwingBuild.effects_for(str(SwingBuild.BASE_ORDER.back()))
+	_check(least == "%s~common~tin~-10" % SwingBuild.BASE_ORDER[0] and most == "%s~epic~bronze~10~%s" % [SwingBuild.BASE_ORDER.back(), last_effects.back()] and SwingBuild.know(least) and SwingBuild.know(most),
+		"the dice's two ends: %s and %s" % [least, most])
+	# Four lands' chests.
+	var with := {}
+	var all := {}
+	odd = []
 	for n in 4:
 		var m := WorldGen.make(424242 if n == 0 else 1000 + n * 7919)
 		for c in LootPlan.make(m, FoePlan.make(m)):
+			var kind := str(c["kind"])
+			var source := kind if kind in ["first", "hidden", "site"] else "chest"
 			var part := str(c.get("part", ""))
+			all[source] = int(all.get(source, 0)) + 1
 			if part != "":
-				parts += 1
-				if not (part in SwingBuild.FOUND_PARTS) or (SwingBuild.rarity(part) == "purple" and not (str(c["kind"]) in ["site", "hidden"])):
+				with[source] = int(with.get(source, 0)) + 1
+				if SwingBuild.found_bits(part).is_empty():
 					odd.append(part)
-				if str(c["kind"]) == "first":
-					firsts += 1
-	_check(parts >= 4 and odd.is_empty() and firsts == 0, "four lands' chests hold %d found parts, never in the first chest, purple ones only where they may be (%s)" % [parts, odd])
-	# A chest with a part: opened, the part is the player's at the forge, with a roll of their own.
+	var plain_share := float(with.get("chest", 0)) / maxf(float(all.get("chest", 0)), 1.0)
+	_check(odd.is_empty() and int(with.get("first", 0)) == 0 and int(with.get("hidden", 0)) == int(all.get("hidden", 0)) and int(all.get("hidden", 0)) > 0,
+		"four lands' chests: every part in them is a rolled one, never in the first chest, always in a hidden room's (%s of %s) %s" % [with, all, odd])
+	_check(int(all.get("chest", 0)) >= 20 and absf(plain_share - float(LootPlan.PART_ODDS["chest"])) < 0.2, "and in about two in five of the ordinary ones (%d of %d)" % [int(with.get("chest", 0)), int(all.get("chest", 0))])
+	# A chest with a part: opened, the part is a thing in it, one for the squad; taken, it is the taker's at the forge.
 	var g = _game(424242, 1)
 	await _frames(5)
 	var loot = g.loot
 	var k := _kind(g, "guarded")
-	loot.chests[k]["plan"]["part"] = "houndhide_grip"
-	_check(g.owned[0] is Array and not ("houndhide_grip" in g.owned[0]), "(a new character does not have the Houndhide Grip)")
+	var grip := SwingBuild.found_id("cliffbone_grip", "rare", "bronze", 7)
+	loot.chests[k]["plan"]["part"] = grip
+	_check(g.owned[0] is Array and not (grip in g.owned[0]), "(a new character does not have this Cliffbone Grip)")
 	_check(loot.open(k, 0), "(the chest opens)")
-	# Version 120: the part is a thing in one of the chest's slots, one for the squad, with the damage roll it was
-	# found with. Nobody has it until somebody takes it.
 	var slots: Array = (loot.left_in(k, 0) as Array).filter(func(sl): return Rarity.is_part(str(sl[0])))
-	_check(slots.size() == 1 and Rarity.part_of(str(slots[0][0])) == "houndhide_grip" and int(slots[0][1]) == 1 and not ("houndhide_grip" in g.owned[0]),
-		"opened, the Houndhide Grip is a thing in the chest, not yet anybody's (%s)" % str(loot.left_in(k, 0)))
-	var thing := str(slots[0][0]) if slots.size() == 1 else Rarity.part_thing("houndhide_grip", 0.0)
-	var roll := Rarity.roll_of(thing)
-	_check(absf(roll) <= SwingBuild.ROLL + 0.0001 and Rarity.of(thing) == "common" and Rarity.of(thing) == Rarity.OF_PART[SwingBuild.rarity("houndhide_grip")] and Rarity.name_of(thing) == "Houndhide Grip" and Rarity.icon(thing) != null,
-		"its damage rolled %+.2f (at most a tenth either way); it is common (white), as its table says, and has its name and its picture" % roll)
+	_check(slots.size() == 1 and Rarity.part_of(str(slots[0][0])) == grip and int(slots[0][1]) == 1 and not (grip in g.owned[0]),
+		"opened, the Cliffbone Grip is a thing in the chest, not yet anybody's (%s)" % str(loot.left_in(k, 0)))
+	var thing := str(slots[0][0]) if slots.size() == 1 else Rarity.part_thing(grip)
+	_check(is_equal_approx(Rarity.roll_of(thing), 0.07) and Rarity.of(thing) == "rare" and Rarity.ink(thing) == Rarity.INK["rare"] and Rarity.name_of(thing) == "Cliffbone Grip" and Rarity.icon(thing) != null,
+		"it is rare (blue), as it was rolled, with its name and its picture; its roll is +%d%%" % roundi(Rarity.roll_of(thing) * 100.0))
+	_check(not Rarity.text_of(thing).contains("bronze") and not Rarity.text_of(thing).contains("7%"), "its words never name its hidden metal or its roll: \"%s\"" % Rarity.text_of(thing))
+	# What a part says in a chest's window or the inventory's foot: what it is, its seats, its Power or what it adds,
+	# an epic's effect, in the foot's two lines (the first pictures of version 121 cut a Greatbow of Stone's words
+	# off before its Power). And a long name leaves room for less of how it stands.
+	var pix := Art.font(Art.TEXT)
+	var silk := Art.font("Silkscreen-Regular")
+	var foot_w := PackScreen.WIDE - PackScreen.PAD * 2.0
+	var cut: Array = []
+	var cramped: Array = []
+	var forged: Array = ["gut_string"]
+	for kind in SwingBuild.WEAPON_ORDER:
+		forged.append_array(SwingBuild.made_parts(kind, "bronze"))
+	for id in _part_ids() + forged:
+		var told := Rarity.text_of(Rarity.part_thing(str(id)))
+		if told == "" or PackScreen.lines_of(pix, told, Art.TEXT_SIZE, foot_w).size() > 2:
+			cut.append(id)
+		var nw := silk.get_string_size(Rarity.name_of(Rarity.part_thing(str(id))).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var state := PackScreen.foot_state(silk, ("%s, in the chest" % SwingBuild.rarity(str(id))).to_upper(), foot_w - nw - 10.0)
+		if nw > foot_w or nw + 10.0 + silk.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > foot_w:
+			cramped.append(id)
+	_check(cut.is_empty(), "every part's words fit the foot's two lines (%d parts; too long: %s)" % [(_part_ids() + forged).size(), str(cut)])
+	_check(cramped.is_empty(), "and its name, with how it stands after it, fits the line above (too long: %s)" % str(cramped))
+	_check(Rarity.text_of(Rarity.part_thing("greatbow~epic~bronze~5~earth")) == "Bow limbs. Two seats. Power 6.6. +25% damage to enemies with shields."
+		and Rarity.text_of(Rarity.part_thing("moor_oak_haft~epic~bronze~0~anchor")) == "Hammer haft. Three seats. +6% damage, -6% attack speed. First rune +10% while you stand still."
+		and Rarity.text_of(Rarity.part_thing("twisted_sinew~common~tin~0")).begins_with("Bowstring. +") and Rarity.text_of(Rarity.part_thing("bronze_knob")) == "Sword pommel. +2% crit chance.",
+		"it says what it is first: \"%s\" / \"%s\" / \"%s\"" % [Rarity.text_of(Rarity.part_thing("greatbow~epic~bronze~5~earth")), Rarity.text_of(Rarity.part_thing("moor_oak_haft~epic~bronze~0~anchor")), Rarity.text_of(Rarity.part_thing("twisted_sinew~common~tin~0"))])
+	_check(PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 200.0) == "EPIC, IN THE CHEST" and PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 60.0) == "EPIC" and PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 10.0) == "",
+		"(how it stands is cut to what comes before its comma, then to nothing, as the room runs out)")
 	loot.take_all(k, 0)
-	_check("houndhide_grip" in g.owned[0] and is_equal_approx(float(g.builds[0].rolls.get("houndhide_grip", 99.0)), roll) and not str(loot.left_in(k, 0)).contains("part:"), "taken, it is theirs at the forge, with that roll, and gone from the chest")
-	_check(str(loot.said) == "Found the Houndhide Grip (%s)" % SwingBuild.roll_words(roll), "and the screen says so: %s" % loot.said)
-	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", -0.1), maxf(roll, -0.1)) and is_equal_approx(float(g.builds[0].rolls["houndhide_grip"]), roll), "found again with a worse roll, the better one is kept")
-	_check(is_equal_approx(loot.find_part(0, "houndhide_grip", 0.1), 0.1) and int((g.owned[0] as Array).count("houndhide_grip")) == 1, "a better one takes its place (and it is owned once)")
+	_check(grip in g.owned[0] and not str(loot.left_in(k, 0)).contains("part:"), "taken, it is theirs at the forge and gone from the chest")
+	_check(str(loot.said) == "Found the Cliffbone Grip", "and the screen says so: %s" % loot.said)
+	loot.find_part(0, grip)
+	_check(int((g.owned[0] as Array).count(grip)) == 1, "the very same part found again is kept once")
+	var twin := SwingBuild.found_id("cliffbone_grip", "rare", "bronze", -4)
+	loot.find_part(0, twin)
+	_check(twin in g.owned[0] and grip in g.owned[0], "one that rolled differently is another part: both are kept")
+	var had: int = (g.owned[0] as Array).size()
+	loot.find_part(0, "cliffbone_grip~rare~gold~3")
+	loot.find_part(0, "no_such_part")
+	loot.find_part(0, "rapier~rare~bronze~3~wind")
+	_check((g.owned[0] as Array).size() == had, "an id that could not have been rolled is no part, and is not kept")
 	# The roll is in the damage.
 	var b = g.builds[0]
 	var data: Array = b.get_data()
-	b.set_data(["iron_broadsword", "houndhide_grip", "plain_pommel", ["", "", "", ""]])
-	var with_roll := float(b.compute()["damage"])
-	b.rolls = {}
+	var blade := SwingBuild.found_id("rapier", "rare", "bronze", 7)
+	var flat_blade := SwingBuild.found_id("rapier", "rare", "bronze", 0)
+	loot.find_part(0, blade)
+	var flat: Array = data.duplicate(true)
+	flat[0] = flat_blade
+	b.set_data(flat)
 	var plain := float(b.compute()["damage"])
-	_check(is_equal_approx(with_roll, plain * 1.1), "a grip rolled +10%% makes the weapon hit 10%% harder (%.2f, %.2f)" % [with_roll, plain])
-	b.rolls = {"houndhide_grip": 0.1, "brutes_slab": -0.05}
-	b.set_data(data)
-	# Saved with the character, and back when played again.
+	var rolled: Array = data.duplicate(true)
+	rolled[0] = blade
+	b.set_data(rolled)
+	var with_roll := float(b.compute()["damage"])
+	_check(str(b.get_data()[0]) == blade and plain > 0.0 and is_equal_approx(with_roll, plain * 1.07), "a blade rolled +7%% hits 7%% harder (%.3f, %.3f)" % [with_roll, plain])
+	# Saved with the character, and back when played again. An older character's parts become what they are now.
 	var me: Dictionary = g._character_now(0)
-	_check(me.get("rolls") is Dictionary and is_equal_approx(float(me["rolls"].get("houndhide_grip", 0.0)), 0.1) and "houndhide_grip" in me.get("owned", []), "the character's save keeps the part and its roll (%s)" % str(me.get("rolls")))
+	_check(not me.has("rolls") and grip in me.get("owned", []) and twin in me.get("owned", []) and blade in me.get("owned", []), "the character's save keeps the parts by their ids (no rolls beside them any more)")
 	await _leave(g)
-	me["rolls"]["brutes_slab"] = 0.5   # (a roll past a tenth, from a changed file, is cut back)
+	(me["owned"] as Array).append_array(["houndhide_grip", "ochre_sabre"])
+	me["rolls"] = {"houndhide_grip": 0.1, "brutes_slab": 0.5}
 	g = _game(424242, 1, false, [me])
 	await _frames(5)
-	_check(is_equal_approx(float(g.builds[0].rolls.get("houndhide_grip", 0.0)), 0.1) and is_equal_approx(float(g.builds[0].rolls.get("brutes_slab", 0.0)), SwingBuild.ROLL), "played again, the rolls are back (%s)" % str(g.builds[0].rolls))
+	var mine: Array = g.owned[0]
+	_check(grip in mine and twin in mine and blade in mine and str(g.builds[0].get_data()[0]) == blade and is_equal_approx(float(g.builds[0].compute()["damage"]), with_roll),
+		"played again, the parts are back and the rolled blade is in the hand, hitting as hard")
+	_check(not ("houndhide_grip" in mine) and not ("ochre_sabre" in mine) and SwingBuild.renew("houndhide_grip", true) in mine and "copper_sabre" in mine,
+		"an older character's Houndhide Grip and Ochre Sabre are the parts they became (%s, the Copper Sabre)" % SwingBuild.renew("houndhide_grip", true))
+	_check(not g._character_now(0).has("rolls"), "and the rolls an older character kept beside its parts are let go")
 	await _leave(g)
-	# An elite leaves one of its own kind's parts.
+	# An elite leaves a rolled part where it fell; an ordinary enemy now and then.
 	var chance := float(Loot.ELITE_PART)
-	var own := float(Loot.ELITE_OWN)
+	var enemy_chance := float(Loot.ENEMY_PART)
+	var gift_chance := float(Loot.ELITE_GIFT)
 	Loot.ELITE_PART = 1.0
-	Loot.ELITE_OWN = 1.0
+	Loot.ENEMY_PART = 0.0
+	Loot.ELITE_GIFT = 0.0
 	g = _game(424242, 1, true)
 	await _frames(5)
 	g.players[0].unhurt = true
 	var before: Array = (g.owned[0] as Array).duplicate()
 	var pair: Array = await _wake(g, "hound")
+	_check(pair.size() == 2 and pair[0] != null and pair[1] != null, "(the elite hound and its pack are on the land)")
+	var lying := func(): return g.loot.drops.lying.filter(func(l): return Rarity.is_part(str(l["item"])))
+	if pair.size() == 2 and pair[1] != null:
+		pair[1].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(3)
+		_check((lying.call() as Array).is_empty(), "(with the odds at nothing, an ordinary hound leaves no part)")
 	if pair.size() == 2 and pair[0] != null:
 		pair[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(3)
 	# It lies on the ground where the elite fell (version 120), in its rarity's beam, one for the squad.
-	var fell: Array = g.loot.drops.lying.filter(func(l): return Rarity.is_part(str(l["item"])))
-	_check(fell.size() == 1 and Rarity.part_of(str(fell[0]["item"])) in Loot.ELITE_PARTS["hound"] and not bool(fell[0]["walk"]) and (g.owned[0] as Array) == before,
-		"an elite hound leaves one of the hounds' parts on the ground, not yet anybody's: %s" % [fell.map(func(l): return l["item"])])
+	var fell: Array = lying.call()
+	_check(fell.size() == 1 and not SwingBuild.found_bits(Rarity.part_of(str(fell[0]["item"]))).is_empty() and not bool(fell[0]["walk"]) and (g.owned[0] as Array) == before,
+		"an elite hound leaves one rolled part on the ground, not yet anybody's: %s" % [fell.map(func(l): return l["item"])])
 	if fell.size() == 1:
 		var item := str(fell[0]["item"])
 		_check(Drops.BEAM.has(Rarity.of(item)) and g.loot.said.contains("lies where it fell"), "it has a rarity (%s), so a beam, and the screen says it lies there (\"%s\")" % [Rarity.of(item), g.loot.said])
@@ -1221,10 +1339,134 @@ func _found() -> void:
 		_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Rarity.name_of(item) and pr.get("ink") == Rarity.ink(item)), "the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
 		await _press(g.players[0], "interact_pressed")
 	var new_parts: Array = (g.owned[0] as Array).filter(func(id): return not (id in before))
-	_check(new_parts.size() == 1 and str(new_parts[0]) in Loot.ELITE_PARTS["hound"] and g.builds[0].rolls.has(str(new_parts[0])) and g.loot.drops.lying.filter(func(l): return Rarity.is_part(str(l["item"]))).is_empty(),
-		"picked up, it is theirs at the forge, with its roll: %s" % [new_parts])
+	_check(new_parts.size() == 1 and not SwingBuild.found_bits(str(new_parts[0])).is_empty() and (lying.call() as Array).is_empty(), "picked up, it is theirs at the forge: %s" % [new_parts])
+	# An ordinary enemy, with the odds made certain: one part, rolled by an enemy's weights. The moor's creatures and
+	# the wildlife leave none.
+	Loot.ELITE_PART = 0.0
+	Loot.ENEMY_PART = 1.0
+	var other = null
+	for pack in g.foes.packs.values():
+		for e in pack.members:
+			if is_instance_valid(e) and not e.elite and float(e.hp) > 0.0 and other == null and str(e.kind) in Loot.PART_KINDS:
+				other = e
+	_check(other != null, "(another ordinary enemy is awake)")
+	if other != null:
+		var other_kind := str(other.kind)
+		other.take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(3)
+		fell = lying.call()
+		_check(fell.size() == 1 and not SwingBuild.found_bits(Rarity.part_of(str(fell[0]["item"]))).is_empty(), "with the odds made certain, an ordinary %s leaves a rolled part too: %s" % [other_kind, fell.map(func(l): return l["item"])])
+	_check(Loot.part_source("goblin", false) == "enemy" and Loot.part_source("boar", true) == "elite"
+		and ["boar", "badger", "capercaillie", "rock_hare", "ptarmigan", "goat", "bat", "rock"].all(func(kind): return Loot.part_source(str(kind), false) == ""),
+		"the goblins and the hounds are the enemies that can; the moor's creatures and the wildlife leave no part")
+	# (A boar, and a hound that was called in, with the odds still certain.)
+	for made in [["boar", false], ["hound", true]]:
+		var beast = Make.make(str(made[0]))
+		g.world.add_child(beast)
+		beast.global_position = g.players[0].global_position + Vector2(40, 0)
+		beast.summoned = bool(made[1])
+		var lay: int = (lying.call() as Array).size()
+		g.loot.foe_died(beast)
+		await _frames(2)
+		_check((lying.call() as Array).size() == lay, "a %s%s that falls leaves none, whatever the odds" % [made[0], " that was called in" if bool(made[1]) else ""])
+		beast.queue_free()
 	Loot.ELITE_PART = chance
-	Loot.ELITE_OWN = own
+	Loot.ENEMY_PART = enemy_chance
+	Loot.ELITE_GIFT = gift_chance
+	await _leave(g)
+
+
+## Version 121. Darren, 11 December 2026: "Make the lab allow me to drop any part at my feet".
+func _lab_drop() -> void:
+	var g = _game(424242, 1)
+	await _frames(5)
+	var p = g.players[0]
+	var drops = g.loot.drops
+	var lying := func(): return drops.lying.filter(func(l): return Rarity.is_part(str(l["item"])))
+	# The game's side: any part there is, a made one, a found one as it was rolled, a unique.
+	var before: Array = (g.owned[0] as Array).duplicate()
+	var near := true
+	for id in ["bronze_warbow", "rapier~epic~bronze~4~wind", "cairn_head"]:
+		var said := str(g.lab_drop_part(id))
+		var fell: Array = lying.call()
+		var ok: bool = said.begins_with("At your feet: %s" % str(SwingBuild.part_entry(id)["name"])) and not fell.is_empty() and Rarity.part_of(str(fell.back()["item"])) == id
+		near = near and ok and (fell.back()["at"] as Vector2).distance_to(p.global_position) <= Drops.APART * 2.0 and not bool(fell.back()["walk"])
+		_check(ok, "the lab drops %s: \"%s\"" % [id, said])
+	_check(near and (lying.call() as Array).size() == 3 and (g.owned[0] as Array) == before, "they lie at the player's feet, each in a place of its own, as loot does: nobody's yet")
+	var told := str(g.lab_drop_part("rapier~epic~bronze~4~wind"))
+	_check(told.contains("epic, hidden metal bronze, roll +4%"), "of a found part the lab says what was rolled: \"%s\"" % told)
+	_check(str(g.lab_drop_part("no_such_part")) == "That part cannot be dropped here." and str(g.lab_drop_part("rapier~rare~gold~0")) == "That part cannot be dropped here." and (lying.call() as Array).size() == 4,
+		"what is no part is not dropped (%d lie there)" % (lying.call() as Array).size())
+	# Picked up, it is theirs at the forge.
+	var head: Array = (lying.call() as Array).filter(func(l): return Rarity.part_of(str(l["item"])) == "cairn_head")
+	p.global_position = (head[0]["at"] as Vector2) + Vector2(0, 16)
+	await _frames(3)
+	_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up Cairn Head" and pr.get("ink") == Rarity.INK["legendary"]), "the prompt names the Cairn Head in orange (%s)" % str(g.ui.prompts))
+	await _press(p, "interact_pressed")
+	_check("cairn_head" in g.owned[0] and (lying.call() as Array).size() == 3, "picked up, it is theirs at the forge")
+	for d in (lying.call() as Array).duplicate():
+		drops._lift(d)
+	# The lab's page: a button for every part of the plan. On a controller the way in is the pause menu: A on its
+	# "Lab" row (A pressed nothing in the pause menu or the lab before version 121).
+	g.pause_menu.open()
+	await _frames(2)
+	var rows: Array = g.pause_menu.panel.find_children("*", "Button", true, false).filter(func(b): return (b as Button).text.begins_with("LAB"))
+	_check(rows.size() == 1, "(the pause menu has its Lab row)")
+	if rows.size() == 1:
+		(rows[0] as Button).grab_focus()
+		await _pad(JOY_BUTTON_A)
+	var s = g.lab_screen
+	_check(s.is_open and not g.pause_menu.is_open() and paused, "on a controller, A on the pause menu's Lab row opens the lab")
+	g.open_lab()
+	_check(s.is_open and s._page_buttons.has("Drop parts"), "the Highlands' lab has a Drop parts page")
+	s._show_page("Drop parts")
+	await _frames(2)
+	var buttons: Array = s._list.find_children("*", "Button", true, false)
+	var all_focus: bool = buttons.all(func(b): return (b as Button).focus_mode == Control.FOCUS_ALL and not (b as Button).disabled)
+	for b in buttons:
+		(b as Button).pressed.emit()
+	var got := {}
+	var odd: Array = []
+	for l in lying.call():
+		var id := Rarity.part_of(str(l["item"]))
+		got[id] = true
+		var bits := SwingBuild.found_bits(id)
+		if not bits.is_empty() and (not (str(bits["metal"]) in SwingBuild.FOUND_METALS[bits["rarity"]]) or absf(float(bits["roll"])) > float(SwingBuild.ROLL) + 0.0001):
+			odd.append(id)
+	var missing: Array = []
+	for id in SwingBuild.UNIQUE_PARTS + ["gut_string"]:
+		if not got.has(id):
+			missing.append(id)
+	for kind in ["sword", "bow", "hammer", "staff"]:
+		for metal in SwingBuild.CRAFT_METALS:
+			for id in SwingBuild.made_parts(kind, str(metal)):
+				if not got.has(id):
+					missing.append(id)
+	var found := {}
+	for id in got:
+		var bits := SwingBuild.found_bits(str(id))
+		if not bits.is_empty():
+			found["%s %s %s" % [bits["base"], bits["rarity"], bits["effect"]]] = true
+	for base in SwingBuild.BASE_ORDER:
+		for want in ["%s common " % base, "%s rare " % base] + SwingBuild.effects_for(str(base)).map(func(e): return "%s epic %s" % [base, e]):
+			if not found.has(want):
+				missing.append(want)
+	_check(buttons.size() == (lying.call() as Array).size() and buttons.size() == got.size() and buttons.size() > 250, "each of its %d buttons drops a part of its own (%d lie there)" % [buttons.size(), (lying.call() as Array).size()])
+	_check(missing.is_empty(), "every part of the plan has one: each made part in tin, copper and bronze, the gut string, each found part as a common one, a rare one and an epic one with each effect its kind can have, the four uniques %s" % [missing.slice(0, 8)])
+	_check(odd.is_empty(), "a found part's hidden metal and roll are thrown as loot's are (a common one tin or copper, a rare or an epic one bronze, within a tenth) %s" % [odd.slice(0, 6)])
+	_check(s.is_open and s._hint.text.begins_with("At your feet: "), "the lab stays open and says what fell: \"%s\"" % s._hint.text)
+	# A controller: the buttons take the focus, and A presses the one that has it.
+	for d in (lying.call() as Array).duplicate():
+		drops._lift(d)
+	var first: Button = buttons[0]
+	first.grab_focus()
+	await _frames(2)
+	await _pad(JOY_BUTTON_A)
+	_check(all_focus and first.has_focus() and (lying.call() as Array).size() == 1 and Rarity.part_of(str((lying.call() as Array)[0]["item"])) == str(SwingBuild.UNIQUE_PARTS[0]),
+		"on a controller every button can take the focus, and A drops the one it is on (%s)" % [(lying.call() as Array).map(func(l): return l["item"])])
+	s.close()
+	await _frames(2)
+	_check(not s.is_open and not paused and (lying.call() as Array).size() == 1, "closed, the game goes on with the part lying there")
 	await _leave(g)
 
 
@@ -1403,13 +1645,15 @@ func _ground() -> void:
 		and Rarity.of("horn_bell") == "quest" and Rarity.of("tin_ore") == "" and Rarity.of("coins") == "" and Rarity.ink("tin_ore").a == 0.0,
 		"an accessory and scrap armour are common, a passive blank rare, an active one epic, the Warhorn's pieces quest items; ore and coins have no rarity")
 	var odd: Array = []
-	for id in SwingBuild.FOUND_PARTS + SwingBuild.UNIQUE_PARTS:
-		var thing := Rarity.part_thing(str(id), 0.03)
-		var want := str(Rarity.OF_PART.get(SwingBuild.rarity(str(id)), "?"))
+	var ids := _part_ids()
+	for id in ids:
+		var thing := Rarity.part_thing(str(id))
+		var want := SwingBuild.rarity(str(id))
 		if Rarity.of(thing) != want or not (want in Rarity.ORDER) or Rarity.icon(thing) == null or Rarity.name_of(thing) == "" or not Rarity.known(thing):
 			odd.append(id)
-	_check(odd.is_empty() and Rarity.of(Rarity.part_thing("ochre_sabre")) == "rare" and Rarity.of(Rarity.part_thing("brutes_slab")) == "epic" and Rarity.of(Rarity.part_thing("shale_limbs")) == "legendary",
-		"every found part has its rarity, its name and its picture as a thing (the tables' \"found\" is rare, \"purple\" epic, a unique part legendary): %s" % [odd])
+	_check(odd.is_empty() and ids.size() > 200 and Rarity.of(Rarity.part_thing("rapier~rare~bronze~0")) == "rare" and Rarity.of(Rarity.part_thing("greatsword~epic~bronze~0~damage")) == "epic"
+		and Rarity.of(Rarity.part_thing("cliffstone_limbs")) == "legendary" and Rarity.of(Rarity.part_thing("copper_sabre")) == "common",
+		"each of %d found parts (every base at every rarity, every effect an epic can have, the four uniques) has its rarity, its name and its picture as a thing; a made part is common: %s" % [ids.size(), odd])
 	var inks: Array = Rarity.ORDER.map(func(r): return (Rarity.INK[r] as Color).to_html(false))
 	var same := false
 	for n in inks.size():
@@ -1419,9 +1663,10 @@ func _ground() -> void:
 	_check(not same and (c["common"] as Color).s < 0.2 and (c["rare"] as Color).b > (c["rare"] as Color).r and absf((c["epic"] as Color).h - 0.75) < 0.08
 		and absf((c["legendary"] as Color).h - 0.08) < 0.04 and absf((c["quest"] as Color).h - 0.35) < 0.06,
 		"common white, rare blue, epic purple, legendary orange, quest items green: five colours, none the danger marks' red (%s)" % [inks])
-	_check(Rarity.part_thing("ochre_sabre", -0.07) == "part:ochre_sabre:-7" and Rarity.part_of("part:ochre_sabre:-7") == "ochre_sabre" and is_equal_approx(Rarity.roll_of("part:ochre_sabre:-7"), -0.07)
-		and is_equal_approx(Rarity.roll_of("part:ochre_sabre:55"), SwingBuild.ROLL) and not Rarity.known("part:no_such_part:1") and not Rarity.known("crown") and Rarity.known("coins"),
-		"a part as a thing carries its roll, cut back to a tenth; a thing the game does not know is not one")
+	# (Version 121: what was rolled is the part's id, so the thing's own roll is always 0.)
+	_check(Rarity.part_thing("rapier~rare~bronze~-7") == "part:rapier~rare~bronze~-7:0" and Rarity.part_of("part:rapier~rare~bronze~-7:0") == "rapier~rare~bronze~-7" and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~-7:0"), -0.07)
+		and is_equal_approx(Rarity.roll_of("part:rapier~rare~bronze~55:0"), SwingBuild.ROLL) and not Rarity.known("part:no_such_part:1") and not Rarity.known("part:rapier~rare~gold~3:0") and not Rarity.known("crown") and Rarity.known("coins"),
+		"a part as a thing carries what was rolled in its id, the roll cut back to a tenth; a thing the game does not know is not one")
 	# The danger marks are red now (legendary is orange).
 	var Warn = load("res://scripts/fx/warn.gd")
 	var hue: float = (Warn.HOT as Color).h
@@ -1439,6 +1684,7 @@ func _ground() -> void:
 	var part_chance := float(Loot.ELITE_PART)
 	Loot.ELITE_GIFT = 1.0
 	Loot.ELITE_PART = 0.0
+	Loot.ENEMY_PART = 0.0
 	var g = _game(424242, 2)
 	await _frames(5)
 	var loot = g.loot
@@ -1451,7 +1697,7 @@ func _ground() -> void:
 	# the beam ("Probably a bit high above the bottom of the beam too").
 	var big: Array = []
 	var things: Array = Accessories.ORDER.duplicate()
-	for id in SwingBuild.FOUND_PARTS + SwingBuild.UNIQUE_PARTS:
+	for id in _part_ids():
 		things.append(Rarity.part_thing(str(id)))
 	things.append_array(["scrap_helm", "scrap_jerkin", "scrap_boots", "horn_bell", "horn_body", "horn_mouthpiece", "passive_blank", "active_blank", "tin_ore", "wood"])
 	for it in things:
@@ -1487,6 +1733,7 @@ func _ground() -> void:
 	if lies.size() != 1:
 		Loot.ELITE_GIFT = gift_chance
 		Loot.ELITE_PART = part_chance
+		Loot.ENEMY_PART = enemy_part
 		await _leave(g)
 		return
 	var d: Dictionary = lies[0]
@@ -1586,9 +1833,9 @@ func _ground() -> void:
 		_check(bag1.count("copper_bar") == 3 and not drops.has("copper_bar"), "whoever walks over it with room has it: here the other player")
 	# The world keeps what lies on it.
 	drops.drop("horn_bell", 1, home + Vector2(60, 30))
-	drops.drop(Rarity.part_thing("ochre_sabre", 0.05), 1, home + Vector2(-60, 30))
+	drops.drop(Rarity.part_thing("rapier~rare~bronze~5"), 1, home + Vector2(-60, 30))
 	var data: Array = g._world_now().get("drops")
-	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_bell") and str(data).contains("part:ochre_sabre:5") and str(data).contains("tin_ore"),
+	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_bell") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
 		"what lies on the ground is in the world's save (%s)" % [data])
 	var buttons: int = g.interactables.filter(func(it): return it.has("ink")).size()
 	drops.set_data(data + [{"item": "crown", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": "part:nope:1", "n": 1, "x": 4, "y": 4}])
@@ -1612,5 +1859,6 @@ func _ground() -> void:
 	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_bell") == 1 and g.loot.drops.has("horn_bell"), "whoever carries that piece already leaves it lying")
 	Loot.ELITE_GIFT = gift_chance
 	Loot.ELITE_PART = part_chance
+	Loot.ENEMY_PART = enemy_part
 	await _leave(g)
 

@@ -182,14 +182,15 @@ func _run() -> void:
 	_check(not SwingBuild.valid_data(["iron_shortbow", "wrapped_bow_grip", "plain_string", ["", "", "", ""], "iron_crystal"]), "a bow doesn't shoot crystals either")
 	_check(not SwingBuild.valid_data(["iron_apprentice", "carved_shaft", "plain_cap", ["", ""], "iron_crystal"]), "the slots must fit the head and shaft (iron apprentice 2 + carved shaft 2)")
 	_check(SwingBuild.weapon_of("iron_apprentice") == "staff" and SwingBuild.weapon_of("iron_storm") == "staff" and SwingBuild.ranged("staff"), "an apprentice and a storm head are staffs, and a staff fights from range")
+	# (A part's picture is the new look's where it has one, version 115 and 121, else the old one: SwordArt.part_texture.)
 	for id in SwingBuild.STAFF_HEADS:
-		_check(_has_art("swing/staff/heads/%s_hand.png" % id), "%s has its picture" % SwingBuild.STAFF_HEADS[id]["name"])
+		_check(SwordArt.part_texture("blades", id, "hand") != null, "%s has its picture" % SwingBuild.STAFF_HEADS[id]["name"])
 	for id in SwingBuild.SHAFTS:
-		_check(_has_art("swing/staff/shafts/%s_hand.png" % id), "%s has its picture" % SwingBuild.SHAFTS[id]["name"])
+		_check(SwordArt.part_texture("grips", id, "hand") != null, "%s has its picture" % SwingBuild.SHAFTS[id]["name"])
 	for id in SwingBuild.CAPS:
-		_check(_has_art("swing/staff/caps/%s_hand.png" % id), "%s has its picture" % SwingBuild.CAPS[id]["name"])
+		_check(SwordArt.part_texture("pommels", id, "hand") != null, "%s has its picture" % SwingBuild.CAPS[id]["name"])
 	for id in SwingBuild.CRYSTALS:
-		_check(_has_art("swing/staff/crystals/%s_hand.png" % id), "%s has its picture" % SwingBuild.CRYSTALS[id]["name"])
+		_check(SwordArt.crystal_texture(id, "hand") != null, "%s has its picture" % SwingBuild.CRYSTALS[id]["name"])
 		_check(SwordArt.crystal_color(id) == SwingBuild.CRYSTALS[id]["color"], "and the game tints its bolts the colour the art gives it")
 	for name in ["bolt_fly", "bolt_trail", "bolt_hit", "burst_fly", "burst_hit", "spark_fly", "orb_fly", "orb_hit", "cast_flash"]:
 		_check(BowArt.fx_texture(name) != null and not BowArt.fx(name).is_empty(), "the %s effect has its picture and its numbers" % name)
@@ -231,7 +232,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"staff_heads": 5, "shafts": 5, "caps": 5, "crystals": 5}, "and offers five heads (apprentice, wand, rod, orb, the found Geode: the storm head is in the lab only), five shafts (two found), five caps (one found) and five iron crystals (a point and four cuts): %s" % [rows])
+	_check(rows == {"staff_heads": 7, "shafts": 6, "caps": 7, "crystals": 6}, "and offers seven heads (the iron crook, shard, spire and orb and the three found ones: version 121; the storm head is in the lab only), six shafts (three found), seven caps (three found) and six crystals (the iron point and four cuts, and the unique Geode): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -255,7 +256,7 @@ func _run() -> void:
 	_check(change == {"slots": "+1"}, "a twisted shaft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_cap")))
 	_check(change.size() == 2 and change.get("speed") == "+10%" and str(change.get("damage", "")).begins_with("-"), "a light cap casts faster, for a little damage: %s" % [change])
-	_check(forge.info_lines("iron_rod").size() <= forge.INFO_LINES and forge._name("iron_rod") == "Iron Rod Head", "the info plate names a part and says what it is in the lines it has")
+	_check(forge.info_lines("iron_rod").size() <= forge.INFO_LINES and forge._name("iron_rod") == "Iron Spire", "the info plate names a part and says what it is in the lines it has")
 	# Fitting parts from the tray.
 	forge._set_tab(0)
 	var tray: Array = forge._cards()

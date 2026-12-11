@@ -177,8 +177,6 @@ static func _build_rows() -> void:
 	_add(p, g, "The third hit, against a normal hit", _moves("power", 1.1), "%", 0.05, 0.5, 5.0, "chain_finisher")
 	_add(p, g, "A quick attack takes", _moves("time", 0.36), "s", 0.01, 0.26, 1.0, "chain_light")
 	_add(p, g, "A finisher takes", _moves("time", 0.45), "s", 0.01, 0.3, 1.5, "chain_heavy")
-	g = "Held blows (Hunter's bow, sledge)"
-	_add(p, g, "Held this long past the wind-up at most", "build:HOLD_TIME", "s", 0.05, 0.1, 5.0)
 	g = "The new look's attack frames"
 	_add(p, g, "Wind-up shown, of the drawn time", "player:HELD_WINDUP", "%", 0.05, 0.0, 1.0)
 	g = "Crits"
@@ -214,14 +212,15 @@ static func _build_rows() -> void:
 	_add(p, g, "Charged shot: how hard, in arrows", "player:MOVES/charged_shot/power", "%", 0.05, 0.5, 5.0)
 	_add(p, g, "Arrows in the quiver (0: no quiver)", "player:QUIVER", "n", 1.0, 0.0, 60.0)
 	_add(p, g, "Reloading the quiver takes", "player:RELOAD_TIME", "s", 0.1, 0.1, 10.0)
-	for shape in ["shortbow", "longbow", "recurve", "hunters"]:
-		g = {"hunters": "Hunter's"}.get(shape, shape.capitalize())
+	for shape in ["shortbow", "flatbow", "warbow", "longbow", "recurve", "greatbow"]:
+		g = shape.capitalize()
 		_add(p, g, "Damage", "build:BOW_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Shooting speed", "build:BOW_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its arrows fly", "build:BOW_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
-	_add(p, "Longbow", "Walking speed while shooting", "build:BOW_SHAPES/longbow/swing_move", "%", 0.05, 0.1, 1.5)
-	_add(p, "Recurve", "Double shot: each arrow, in arrows", "player:MOVES/double_shot/power", "%", 0.05, 0.1, 3.0)
-	_add(p, "Hunter's", "Held all the way: how much harder", "player:MOVES/held_shot/hold_power", "%", 0.05, 0.0, 5.0)
+	_add(p, "Longbow", "How fast its arrows fly", "build:BOW_SHAPES/longbow/flight", "%", 0.05, 0.2, 3.0)
+	_add(p, "Recurve", "Walking speed while shooting", "build:BOW_SHAPES/recurve/swing_move", "%", 0.05, 0.1, 1.5)
+	_add(p, "Greatbow", "Walking speed while shooting", "build:BOW_SHAPES/greatbow/swing_move", "%", 0.05, 0.1, 1.5)
+	_add(p, "Warbow", "Pushes enemies back harder by", "build:BOW_SHAPES/warbow/mods/knock", "%", 0.05, 0.0, 3.0)
 	g = "Arrowheads"
 	_add(p, g, "Broadhead: damage", "build:ARROW_TYPES/broadhead/damage", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Broadhead: how far they fly", "build:ARROW_TYPES/broadhead/range", "%", 0.05, 0.1, 3.0)
@@ -235,15 +234,13 @@ static func _build_rows() -> void:
 
 	p = "Hammer"
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
-	for shape in ["maul", "warhammer", "spiked", "sledge"]:
+	for shape in ["maul", "warhammer", "spiked", "sledge", "mallet", "greathaft"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:HAMMER_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 6.0)
 		_add(p, g, "Swing speed", "build:HAMMER_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Reach", "build:HAMMER_SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Size of its slam, against the maul's", "build:HAMMER_SHAPES/%s/impact" % shape, "%", 0.05, 0.2, 4.0)
 		_add(p, g, "Walking speed while swinging", "build:HAMMER_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
-	_add(p, "Sledge", "Held all the way: how much harder", "player:MOVES/sledge_slam/hold_power", "%", 0.05, 0.0, 5.0)
-	_add(p, "Sledge", "Held all the way: its patch bigger by", "player:MOVES/sledge_slam/hold_size", "%", 0.05, 0.0, 3.0)
 
 	p = "Staff"
 	g = "Every staff"
@@ -267,8 +264,8 @@ static func _build_rows() -> void:
 	_add(p, g, "An orb costs", "build:CAST_MANA/orb", "", 0.5, 0.0, 200.0)
 	_add(p, g, "Out of mana: a cast's damage", "build:MANA_WEAK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Out of mana: how fast you cast", "build:MANA_SLOW", "%", 0.05, 0.2, 1.0)
-	for shape in ["apprentice", "wand", "rod", "orb", "storm"]:
-		g = "%s head" % shape.capitalize()
+	for shape in ["apprentice", "fork", "knot", "wand", "rod", "orb", "storm"]:
+		g = "%s head" % str({"apprentice": "Crook", "wand": "Shard", "rod": "Spire"}.get(shape, shape.capitalize()))
 		_add(p, g, "Damage", "build:STAFF_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Casting speed", "build:STAFF_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its bolts fly", "build:STAFF_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
@@ -321,7 +318,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Every Hit: each arrow that lands adds", "build:STEADY_HIT", "%", 0.01, 0.0, 1.0)
 	g = "Volley"
 	_add(p, g, "Each arrow, against a normal arrow", "build:VOLLEY_DAMAGE", "%")
-	_add(p, g, "Shale Limbs: each arrow that lands takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)
+	_add(p, g, "Cliffstone Limbs: each hit takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)
 	_recharge(p, g, "volley")
 	g = "Snipe"
 	_add(p, g, "Up close, against a normal arrow", "build:SNIPE_NEAR", "%", 0.1, 0.1, 20.0)
@@ -692,13 +689,17 @@ static func _build_rows() -> void:
 	_add(p, g, "A named place's chest holds", "loot_plan:RICH", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "A hidden room's chest holds", "loot_plan:HIDDEN", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "The first chest, by the cave, holds", "loot_plan:FIRST", "%", 0.05, 0.1, 2.0)
-	_add(p, g, "Chests that hold a found weapon part", "loot_plan:PART", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A named place's chests that hold one", "loot_plan:PART_RICH", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A hidden room's chests that hold one", "loot_plan:PART_HIDDEN", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A named place's part that is its own", "loot_plan:SITE_SHARE", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Found parts: how often a common one", "loot_plan:RARITY_WEIGHT/common", "", 1.0, 0.0, 100.0)
-	_add(p, g, "Found parts: how often an uncommon one", "loot_plan:RARITY_WEIGHT/found", "", 1.0, 0.0, 100.0)
-	_add(p, g, "Found parts: how often a rare one", "loot_plan:RARITY_WEIGHT/purple", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Chests that hold a found weapon part", "loot_plan:PART_ODDS/chest", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A named place's chests that hold one", "loot_plan:PART_ODDS/site", "%", 0.05, 0.0, 1.0)
+	g = "Found weapon parts"
+	_add(p, g, "Ordinary enemies that leave one", "loot:ENEMY_PART", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Elites that leave one", "loot:ELITE_PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Of Stone and of Wind: more damage by", "build:ELEMENT_BONUS", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Of Might: more damage by", "build:MIGHT", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "An epic grip's seat quirk is worth", "build:QUIRK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A quick grip: attack speed", "build:LEANS/fast/speed", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A light-footed grip: walk speed, attacking", "build:LEANS/move/swing_move", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A two-seat grip: damage", "build:LEANS/heavy/damage", "%", 0.01, 0.0, 1.0)
 	g = "Memory for a kill"
 	_add(p, g, "Snow hound", "loot:MEMORY_FOR/hound", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Pebble Slinger", "loot:MEMORY_FOR/slinger", "", 1.0, 0.0, 10000.0)
@@ -724,8 +725,6 @@ static func _build_rows() -> void:
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Least ore", "loot:ELITE_ORE_MIN", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Most ore", "loot:ELITE_ORE_MAX", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "Elites that leave a found weapon part", "loot:ELITE_PART", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Of those, one of its own kind's", "loot:ELITE_OWN", "%", 0.05, 0.0, 1.0)
 	g = "Memory for work"
 	_add(p, g, "A tile of tin ore mined", "loot:WORK_MEMORY/tin_ore", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A tile of copper ore mined", "loot:WORK_MEMORY/copper_ore", "", 1.0, 0.0, 1000.0)

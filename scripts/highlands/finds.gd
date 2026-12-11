@@ -17,6 +17,7 @@ const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 ## What lies where. by: the kit things it lies beside, the first kind the place has (the one nearest the place's
@@ -25,7 +26,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const FINDS := [
 	{"id": "wider", "site": "watchpost", "by": ["cairn", "post"], "name": "the Wider thread"},
 	{"id": "split", "site": "quarry", "by": ["cut"], "name": "the Split thread"},
-	{"id": "shale_limbs", "site": "gorge", "by": ["cairn"], "name": "the Shale Limbs"},
+	{"id": "cliffstone_limbs", "site": "gorge", "by": ["cairn"], "name": "the Cliffstone Limbs"},
 ]
 const UNIT := Art.PIXEL
 const SORT_BIAS := 14.0          # as land_view.gd: players sort by their middle, things by their feet
@@ -174,7 +175,7 @@ func picture(k: int) -> Texture2D:
 	var id := str(spots[k]["id"])
 	if SwingBuild.FITTINGS.has(id):
 		return Art.texture("spirit/threads/%s_icon.png" % id)
-	return Art.texture("swing/bow/limbs/%s_icon.png" % id)
+	return SwordArt.lying(id)          # (a part's approved picture, lying across: version 121)
 
 
 ## One find: a slab of grey shale on the ground with the thing lying flat on it, and a glint now and then so it can
@@ -193,7 +194,9 @@ func _draw_spot(n: Node2D, k: int) -> void:
 	if tex != null:
 		# Laid flat on the slab: a thread's ring seen from above at a slant, a part lying across it.
 		var size := tex.get_size()
-		var squash := Vector2(0.5, 0.3) if SwingBuild.FITTINGS.has(str(spots[k]["id"])) else Vector2(0.375, 0.375)
+		# (A part's picture is in the new look's pixels, one to a window pixel: 0.3 of them to one of ours is three
+		# quarters of its true size, so the longest limbs still lie on the slab. Version 121.)
+		var squash := Vector2(0.5, 0.3) if SwingBuild.FITTINGS.has(str(spots[k]["id"])) else Vector2(0.3, 0.3)
 		var w := roundf(size.x * squash.x)
 		var h := maxf(roundf(size.y * squash.y), 3.0)
 		top = -3.0 - h

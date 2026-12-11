@@ -1,15 +1,18 @@
 extends CanvasLayer
 ## The lab's screen: the game's numbers in pages, each with - and + and a box to
 ## type in, a search box that finds a number on any page, (in the test
-## arena) a page that puts any enemy in the room, and (wherever there is a boss)
-## a page that starts and ends any boss fight (version 69).
+## arena) a page that puts any enemy in the room, (wherever there is a boss)
+## a page that starts and ends any boss fight (version 69), and (wherever loot
+## lies on the ground) a page that drops any weapon part at your feet (version 121).
 ## The numbers themselves live in scripts/lab.gd.
 ##
 ## It pauses the game while it is open, like the pause menu. It is never there
 ## in an online game: both computers must have the same numbers.
 
 const Art := preload("res://scripts/art.gd")
+const Pad := preload("res://scripts/input_setup.gd")
 const Lab := preload("res://scripts/lab.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 signal closed
 
@@ -21,6 +24,10 @@ const DARK := Color("#19142a")
 const SPAWN := "Spawn"
 const BOSSES := "Bosses"
 const BOSSES_NOTE := "Start or end any boss fight. Start closes the lab, so the fight begins."
+const PARTS := "Drop parts"
+const PARTS_NOTE := "Drops a weapon part at your feet, as loot. Close the lab to pick them up."
+## The Drop parts page's colours for a rarity's buttons (the loot's own: Rarity.INK).
+const RARITY_INK := {"common": Color("#e9e5d2"), "rare": Color("#5fa0e8"), "epic": Color("#a874de"), "legendary": Color("#f0912e")}
 const HINT := "Hold - or + to keep going. Shift: bigger steps. Click a number to type it. Distances: the screen is 640 wide."
 const FOUND_NOTE := "Every number with those words, from all the pages. Esc or a page's button goes back."
 const NONE_NOTE := "No number has those words. Try one word: dagger, recharge, health."
@@ -217,6 +224,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pick_page(page)
 		get_viewport().set_input_as_handled()
 		return
+	# A presses the button the lab is on (version 121).
+	if Pad.pad_accept(event, _root):
+		get_viewport().set_input_as_handled()
+		return
 	var back: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
 	if esc or back or event.is_action_pressed("lab"):
 		close()
@@ -255,6 +266,8 @@ func _make_pages() -> void:
 		names.append(SPAWN)
 	if _can_boss():
 		names.append(BOSSES)
+	if _can_parts():
+		names.append(PARTS)
 	for n in names:
 		var b := _button(str(n), 104.0, 17.0)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -269,6 +282,10 @@ func _can_spawn() -> bool:
 
 func _can_boss() -> bool:
 	return is_instance_valid(game) and game.has_method("boss_fights")
+
+
+func _can_parts() -> bool:
+	return is_instance_valid(game) and game.has_method("lab_drop_part")
 
 
 ## A page's button: the page, and the search is put away.
@@ -300,6 +317,9 @@ func _show_page(which: String) -> void:
 	elif which == BOSSES:
 		_note.text = BOSSES_NOTE
 		_make_boss_page()
+	elif which == PARTS:
+		_note.text = PARTS_NOTE
+		_make_parts_page()
 	else:
 		_note.text = str(Lab.PAGE_NOTES.get(which, ""))
 		var group := ""
@@ -344,7 +364,7 @@ func _refresh_status() -> void:
 	_reset_page_button.text = "RESET THIS PAGE" if query == "" else "RESET THESE"
 	for n in _page_buttons:
 		var b: Button = _page_buttons[n]
-		var changed := Lab.changed_on(str(n)) if not n in [SPAWN, BOSSES] else 0
+		var changed := Lab.changed_on(str(n)) if not n in [SPAWN, BOSSES, PARTS] else 0
 		b.text = ("%s (%d)" % [n, changed] if changed > 0 else str(n)).to_upper()
 		b.add_theme_color_override("font_color", AMBER if n == page and query == "" else (INK if changed == 0 else Color("#86d4a4")))
 	var total := Lab.changed_count()
@@ -599,6 +619,86 @@ func _end_boss(id: String) -> void:
 func _back_boss(id: String) -> void:
 	_say(str(game.back_boss(id)))
 	_refresh_bosses()
+
+
+# --- The Drop parts page (version 121) -------------------------------------------------------
+# Darren, 11 December 2026: "Make the lab allow me to drop any part at my feet". Every part of the 9 December plan has a
+# button: a crafted part in each metal, a found part as a common one, a rare one and an epic one with each effect its
+# kind can roll, and the four Highlands uniques. A found part's hidden metal and its roll are thrown as loot's are
+# (Claude's: so that what lies there is what a chest could have held). Any game with `lab_drop_part(id)` gets the
+# page; the buttons take the focus like every button here, so a controller walks them and A presses.
+
+func _make_parts_page() -> void:
+	_list.add_child(_heading("Highlands uniques (legendary)", false))
+	var uniques: Array = []
+	for id in SwingBuild.UNIQUE_PARTS:
+		uniques.append([str(SwingBuild.part_entry(str(id)).get("name", id)), "legendary", _drop_part.bind(str(id))])
+	_list.add_child(_part_row("One of each", uniques))
+	for kind in ["sword", "bow", "hammer", "staff"]:
+		_list.add_child(_heading("%s: made at the anvil" % kind, true))
+		var made: Array = []       # [what the row is called, the id's ending or a whole id for each metal]
+		for shape in SwingBuild.CRAFT_HEADS.get(kind, []):
+			made.append([str(SwingBuild.shapes_of(kind)[shape]["name"]), func(m: String) -> String: return SwingBuild.made_head(kind, m, str(shape))])
+		for fit in SwingBuild.CRAFT_FITS.get(kind, []):
+			made.append([str(SwingBuild.part_entry("tin_" + str(fit)).get("name", fit)).trim_prefix("Tin "), func(m: String) -> String: return "%s_%s" % [m, str(fit)]])
+		for type in SwingBuild.CRAFT_SHOTS.get(kind, []):
+			made.append(["Arrows" if kind == "bow" else "Crystal", func(m: String) -> String: return SwingBuild.made_shot(kind, m, str(type))])
+		for row in made:
+			var buttons: Array = []
+			for m in SwingBuild.CRAFT_METALS:
+				buttons.append([str(m), "common", _drop_part.bind(str((row[1] as Callable).call(str(m))))])
+			_list.add_child(_part_row(str(row[0]), buttons))
+		if kind == "bow":
+			_list.add_child(_part_row("Gut String", [["drop", "common", _drop_part.bind("gut_string")]]))
+		_list.add_child(_heading("%s: found" % kind, true))
+		for base in SwingBuild.BASE_ORDER:
+			var b: Dictionary = SwingBuild.BASES[base]
+			if str(b["kind"]) != kind:
+				continue
+			var buttons: Array = [["common", "common", _drop_found.bind(str(base), "common", "")], ["rare", "rare", _drop_found.bind(str(base), "rare", "")]]
+			for effect in SwingBuild.effects_for(str(base)):
+				var word := str(SwingBuild.EFFECT_NAMES.get(effect, effect)).trim_prefix("of the ").trim_prefix("of ")
+				buttons.append([word, "epic", _drop_found.bind(str(base), "epic", str(effect))])
+			_list.add_child(_part_row(str(b["name"]), buttons))
+	var tip := _words("White is common, blue rare, purple epic (each button one effect), orange legendary. A part you pick up is yours at the forge.", DIM)
+	tip.custom_minimum_size = Vector2(LIST_W, 30)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_list.add_child(tip)
+
+
+## One row of the Drop parts page: what the part is, then its buttons ([[words, rarity, what it does]]), going on to
+## a second line when there are many (an epic cap has seven effects).
+func _part_row(what: String, buttons: Array) -> Control:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	var name_label := _words(what, INK)
+	name_label.custom_minimum_size = Vector2(128, 16)
+	name_label.clip_text = true
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	box.add_child(name_label)
+	var flow := HFlowContainer.new()
+	flow.custom_minimum_size = Vector2(LIST_W - 134.0, 16)
+	flow.add_theme_constant_override("h_separation", 3)
+	flow.add_theme_constant_override("v_separation", 2)
+	box.add_child(flow)
+	for item in buttons:
+		var b := _button(str(item[0]), 14.0 + 7.0 * str(item[0]).length(), 16.0)
+		b.add_theme_color_override("font_color", RARITY_INK.get(str(item[1]), INK))
+		b.pressed.connect(item[2])
+		flow.add_child(b)
+	return box
+
+
+## A found part of that base, rarity and effect, its hidden metal and its roll thrown as loot's are.
+func _drop_found(base: String, rarity: String, effect: String) -> void:
+	var metals: Array = SwingBuild.FOUND_METALS[rarity]
+	var most := roundi(float(SwingBuild.ROLL) * 100.0)
+	_drop_part(SwingBuild.found_id(base, rarity, str(metals[randi() % metals.size()]), randi_range(-most, most), effect))
+
+
+func _drop_part(id: String) -> void:
+	if _can_parts():
+		_say(str(game.lab_drop_part(id)))
 
 
 # --- The kit --------------------------------------------------------------------------------

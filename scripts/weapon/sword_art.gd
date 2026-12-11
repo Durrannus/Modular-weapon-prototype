@@ -7,6 +7,7 @@ extends RefCounted
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
+const Joined := preload("res://scripts/weapon/joined.gd")
 
 const DIR := "swing/"
 
@@ -29,9 +30,15 @@ static func new_book() -> Dictionary:
 	return Art.json(NEW)
 
 
+## The name a part's pictures go by (version 121): its own id, but a found part's is its base and its look
+## ("rapier@rare", "orb@epic_earth": whatever it rolled, it has one of six pictures) and a unique's "<id>@legendary".
+static func art(id: String) -> String:
+	return SwingBuild.art_of(id)
+
+
 ## Is this part drawn in the new look?
 static func is_new(kind: String, id: String) -> bool:
-	return (new_book().get(_weapon(kind, id), {}) as Dictionary).get(kind, {}).has(id)
+	return (new_book().get(_weapon(kind, id), {}) as Dictionary).get(kind, {}).has(art(id))
 
 
 ## World units to one of an in-hand picture's pixels, for something drawn at `size` (the player's SIZE): the new
@@ -111,6 +118,8 @@ const BOOKS := {
 ## Whose part this is: "sword", "hammer" or "staff". `kind` is the sword's word
 ## for its place ("blades", "grips" or "pommels").
 static func _weapon(kind: String, id: String) -> String:
+	if id.contains("~"):
+		SwingBuild.know(id)        # (a found part is in its table from the first time its id is read)
 	for w in ["hammer", "staff"]:
 		var parts: Dictionary
 		match kind:
@@ -126,16 +135,17 @@ static var _merged := {}
 
 static func _entry(kind: String, id: String) -> Dictionary:
 	var w := _weapon(kind, id)
+	var a := art(id)
 	var old: Dictionary
 	if w == "sword":
-		old = data().get(kind, {}).get(id, {})
+		old = data().get(kind, {}).get(a, {})
 	else:
-		old = Art.json(BOOKS[w]["file"]).get(BOOKS[w][kind], {}).get(id, {})
-	var fresh: Dictionary = (new_book().get(w, {}) as Dictionary).get(kind, {}).get(id, {})
+		old = Art.json(BOOKS[w]["file"]).get(BOOKS[w][kind], {}).get(a, {})
+	var fresh: Dictionary = (new_book().get(w, {}) as Dictionary).get(kind, {}).get(a, {})
 	if fresh.is_empty():
 		return old
 	# The new look's numbers over the old entry (its name and the rest kept); a head has no other views yet.
-	var key := "%s/%s/%s" % [w, kind, id]
+	var key := "%s/%s/%s" % [w, kind, a]
 	if not _merged.has(key):
 		var e := old.duplicate(true)
 		for v in HEAD_VIEWS:
@@ -164,7 +174,7 @@ static func part_texture(kind: String, id: String, what: String, metal := "") ->
 		what = _base(what)
 	var w := _weapon(kind, id)
 	if is_new(kind, id):
-		var sub := "%s/%s/%s" % [w, kind, id]
+		var sub := "%s/%s/%s" % [w, kind, art(id)]
 		if metal != "" and metal != "tin" and metal in (new_book().get("metal_fittings", {}) as Dictionary).get(sub, []):
 			return Art.texture(NEW_DIR + "%s_%s@%s.png" % [sub, what, metal])
 		return Art.texture(NEW_DIR + "%s_%s.png" % [sub, what])
@@ -173,11 +183,70 @@ static func part_texture(kind: String, id: String, what: String, metal := "") ->
 	return Art.texture(BOOKS[w]["dir"] + "%s/%s_%s.png" % [BOOKS[w][kind], id, what])
 
 
+# --- Small pictures (version 121) ------------------------------------------------------------------------------
+## Where a part with no icon in the new look keeps its old tray picture (art/swing/<here>/<id>_icon.png).
+static func _old_icon_dirs() -> Array:
+	return [[SwingBuild.BLADES, "blades"], [SwingBuild.GRIPS, "grips"], [SwingBuild.POMMELS, "pommels"], [SwingBuild.LIMBS, "bow/limbs"],
+		[SwingBuild.BOW_GRIPS, "bow/grips"], [SwingBuild.STRINGS, "bow/strings"], [SwingBuild.ARROWS, "bow/arrows"], [SwingBuild.HEADS, "hammer/heads"],
+		[SwingBuild.HAFTS, "hammer/hafts"], [SwingBuild.WEIGHTS, "hammer/weights"], [SwingBuild.STAFF_HEADS, "staff/heads"],
+		[SwingBuild.SHAFTS, "staff/shafts"], [SwingBuild.CAPS, "staff/caps"], [SwingBuild.CRYSTALS, "staff/crystals"]]
+
+
+## A part's icon, for every tray and slot (the forge, the inventory, a chest, the anvil): the art thread's approved
+## 40 x 40 one (art/swing/new/icons/, listed in the book's "icons"; drawn one of its pixels to a window pixel: Art.half),
+## else the old tray picture, else null.
+static func icon(id: String) -> Texture2D:
+	var a := art(id)
+	if (new_book().get("icons", {}) as Dictionary).has(a):
+		return Art.half(NEW_DIR + "icons/%s.png" % a)
+	for pair in _old_icon_dirs():
+		if (pair[0] as Dictionary).has(id):
+			return Art.texture(DIR + "%s/%s_icon.png" % [str(pair[1]), id])
+	return null
+
+
+## The soft glow drawn in a slot UNDER a rare, an epic or a legendary part's icon (Darren, 11 December 2026, 00:39Z: an
+## icon has a plain outline and no halo, its rarity is a glow behind it in the slot). Null for any other rarity.
+static func slot_glow(rarity: String) -> Texture2D:
+	if not rarity in ["rare", "epic", "legendary"]:
+		return null
+	return Art.half(NEW_DIR + "icons/slot_glow_%s.png" % rarity)
+
+
+## Draws a part's icon with its middle on `center`, its rarity's glow under it. False if it has no icon.
+static func draw_icon(ci: CanvasItem, id: String, center: Vector2, tint := Color.WHITE, glow := true) -> bool:
+	var tex := icon(id)
+	if tex == null:
+		return false
+	var g := slot_glow(SwingBuild.rarity(id)) if glow else null
+	if g != null:
+		ci.draw_texture(g, (center - g.get_size() * 0.5).round(), Color(1, 1, 1, tint.a))
+	ci.draw_texture(tex, (center - tex.get_size() * 0.5).round(), tint)
+	return true
+
+
+## A part's approved picture as it was drawn, a blade or a head lying across with its tip to the right (the icon above
+## stands long parts on a slant to fit its square): what lies on the ground is made small from this one.
+static func lying(id: String) -> Texture2D:
+	var a := art(id)
+	var nb := new_book()
+	for w in ["sword", "hammer", "staff"]:
+		for kind in ["blades", "grips", "pommels"]:
+			if ((nb.get(w, {}) as Dictionary).get(kind, {}) as Dictionary).has(a):
+				return Art.texture(NEW_DIR + "%s/%s/%s_icon.png" % [w, kind, a])
+	if (nb.get("crystals", {}) as Dictionary).has(a):
+		return Art.texture(NEW_DIR + "staff/crystals/%s_icon.png" % a)
+	for kind in ["limbs", "grips", "arrows"]:
+		if ((nb.get("bow", {}) as Dictionary).get(kind, {}) as Dictionary).has(a):
+			return Art.texture(NEW_DIR + "bow/%s/%s_icon.png" % [kind, a])
+	return icon(id)
+
+
 ## A staff's crystal: its picture, and where it sits on the head (in the head's
 ## own picture). The bolts leave from there.
 static func crystal_texture(crystal: String, scale: String) -> Texture2D:
-	if (new_book().get("crystals", {}) as Dictionary).has(crystal):
-		return Art.texture(NEW_DIR + "staff/crystals/%s_%s.png" % [crystal, _base(scale)])
+	if (new_book().get("crystals", {}) as Dictionary).has(art(crystal)):
+		return Art.texture(NEW_DIR + "staff/crystals/%s_%s.png" % [art(crystal), _base(scale)])
 	return Art.texture(BOOKS["staff"]["dir"] + "crystals/%s_%s.png" % [crystal, _base(scale)])
 
 
@@ -317,6 +386,39 @@ static func mirrored(tex: Texture2D) -> Texture2D:
 	return _mirrors[tex]
 
 
+## A sword, a hammer or a staff put together by the join rule (Joined, version 121), at the forge's size: the parts
+## where `draw` puts them, their joins softened, one outline round the whole in each part's rarity colour, and the
+## rare, epic and unique parts' glow under it. {"tex", "at"} (where it is drawn from the frame's corner), or {} when a
+## part is not drawn in the new look. A crystal counts as part of the head it sits in.
+static func joined(blade: String, grip: String, pommel := "", crystal := "") -> Dictionary:
+	var scale := "forge"
+	if not is_new("blades", blade) or not is_new("grips", grip) or (pommel != "" and not is_new("pommels", pommel)):
+		return {}
+	var metal := metal_for(blade)
+	var key := "%s|%s|%s|%s|%s" % [art(blade), art(grip), art(pommel), art(crystal), metal]
+	if Joined._made.has(key):
+		return Joined._made[key]
+	var blade_tex := part_texture("blades", blade, scale)
+	var grip_tex := part_texture("grips", grip, scale, metal)
+	if blade_tex == null or grip_tex == null:
+		return {}
+	var pieces: Array = [{"tex": blade_tex, "rarity": SwingBuild.rarity(blade),
+		"at": Vector2(blade_x(blade, scale), 0) - pic_off("blades", blade, scale, blade_tex, blade_size(blade, scale))}]
+	if crystal != "":
+		var crystal_tex := crystal_texture(crystal, scale)
+		if crystal_tex != null:
+			var seat := Vector2(blade_x(blade, scale), 0) + crystal_at(blade, scale)
+			pieces.append({"tex": crystal_tex, "at": (seat - crystal_tex.get_size() * 0.5).round(), "of": 0})
+	pieces.append({"tex": grip_tex, "rarity": SwingBuild.rarity(grip),
+		"at": grip_origin(blade, scale) - pic_off("grips", grip, scale, grip_tex, grip_size(grip, scale))})
+	var pommel_tex := part_texture("pommels", pommel, scale, metal) if pommel != "" else null
+	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
+	if pommel_tex != null and not pa.is_empty():
+		pieces.append({"tex": pommel_tex, "rarity": SwingBuild.rarity(pommel),
+			"at": grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pic_off("pommels", pommel, scale, pommel_tex, pommel_size(pommel, scale))})
+	return Joined.of(key, pieces)
+
+
 ## lit: slot index -> 0..1. A slot above 0.4 swaps to its _lit image.
 ## flip_blade: the blade's picture mirrored left to right, so a one-edged blade
 ## can cut the other way (its sockets sit on the centre line and stay put).
@@ -324,10 +426,16 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 		lit: Dictionary, origin := Vector2.ZERO, tint := Color.WHITE, pommel := "plain_pommel", flip_blade := false, crystal := "") -> void:
 	var gs := int(SwingBuild.grip_part(grip)["slots"])
 	var metal := metal_for(blade)
-	var blade_tex := part_texture("blades", blade, scale)
-	var grip_tex := part_texture("grips", grip, scale, metal)
+	# At the forge and on the Character page the weapon is one picture, put together by the join rule (version 121).
+	var whole := joined(blade, grip, pommel, crystal) if scale == "forge" and not flip_blade else {}
+	var blade_tex := part_texture("blades", blade, scale) if whole.is_empty() else null
+	var grip_tex := part_texture("grips", grip, scale, metal) if whole.is_empty() else null
 	# On a hammer's or a staff's neck a band is the narrow one drawn for a bow's limb.
 	var head_host := "blade" if _weapon("blades", blade) == "sword" else "limb"
+	if not whole.is_empty():
+		ci.draw_texture(whole["tex"], origin + (whole["at"] as Vector2), tint)
+		crystal = ""
+		pommel = ""
 	if blade_tex != null:
 		var at := origin + Vector2(blade_x(blade, scale), 0) - pic_off("blades", blade, scale, blade_tex, blade_size(blade, scale))
 		# (A mirrored picture of its own, not a rect drawn backwards: inside the weapon's CanvasGroup a backwards
@@ -343,7 +451,7 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 			ci.draw_texture(crystal_tex, (seat - crystal_tex.get_size() * 0.5).round(), tint)
 	if grip_tex != null:
 		ci.draw_texture(grip_tex, origin + grip_origin(blade, scale) - pic_off("grips", grip, scale, grip_tex, grip_size(grip, scale)), tint)
-	var pommel_tex := part_texture("pommels", pommel, scale, metal)
+	var pommel_tex := part_texture("pommels", pommel, scale, metal) if pommel != "" else null
 	var pa: Array = _part("grips", grip, scale).get("pommel_at", [])
 	if pommel_tex != null and not pa.is_empty():
 		ci.draw_texture(pommel_tex, origin + grip_origin(blade, scale) + Vector2(pa[0], pa[1]) - pic_off("pommels", pommel, scale, pommel_tex, pommel_size(pommel, scale)), tint)

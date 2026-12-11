@@ -9,6 +9,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
 const Arrow := preload("res://scripts/arrow.gd")
+const BowArt := preload("res://scripts/weapon/bow_art.gd")
 
 var m
 var p
@@ -164,10 +165,11 @@ func _run() -> void:
 	_check(not SwingBuild.valid_data(["iron_shortbow", "wrapped_bow_grip", "plain_string", ["", "", "", ""]]), "a bow with no arrows isn't one")
 	_check(not SwingBuild.valid_data(["iron_broadsword", "wrapped_grip", "plain_pommel", ["", "", "", ""], "iron_arrows"]), "and a sword doesn't come with arrows")
 	_check(not SwingBuild.valid_data(["iron_shortbow", "wrapped_bow_grip", "plain_string", ["", ""], "iron_arrows"]), "the slots must fit the limbs and grip (iron shortbow 2 + wrapped grip 2)")
+	# (A part's picture is the new look's where it has one, version 115 and 121, else the old one: BowArt._pic.)
 	for id in SwingBuild.LIMBS:
-		_check(_has_art("swing/bow/limbs/%s_hand.png" % id), "%s has its picture" % SwingBuild.LIMBS[id]["name"])
+		_check(BowArt._pic("limbs", id, "hand") != null, "%s has its picture" % SwingBuild.LIMBS[id]["name"])
 	for id in SwingBuild.BOW_GRIPS:
-		_check(_has_art("swing/bow/grips/%s_hand.png" % id), "%s has its picture" % SwingBuild.BOW_GRIPS[id]["name"])
+		_check(BowArt._pic("grips", id, "hand") != null, "%s has its picture" % SwingBuild.BOW_GRIPS[id]["name"])
 	for id in SwingBuild.ARROWS:
 		_check(_has_art("swing/bow/arrows/%s_fly.png" % id) and _has_art("swing/bow/arrows/%s_stuck.png" % id), "%s have their pictures (flying and stuck)" % SwingBuild.ARROWS[id]["name"])
 
@@ -221,7 +223,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"limbs": 6, "bow_grips": 5, "strings": 6, "arrows": 5}, "and offers six limbs (shortbow, longbow, recurve, Hunter's, the found Goat-Sinew, the unique Shale Limbs since version 110), five grips (two found), six strings (two found) and five kinds of iron arrows (plain and four heads): %s" % [rows])
+	_check(rows == {"limbs": 7, "bow_grips": 6, "strings": 7, "arrows": 5}, "and offers seven limbs (the iron shortbow, longbow and recurve, the three found ones and the unique Cliffstone Limbs: version 121), six grips (three found), seven strings (three found) and five kinds of iron arrows (plain and four heads): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():
@@ -235,7 +237,8 @@ func _run() -> void:
 	_check(now.has("range") and now.has("shoot_move") and not now.has("reach"), "a bow's numbers show range and walking while shooting")
 	_check(Forge.stat_text("damage", now["damage"]) == "Damage 4.9" and Forge.stat_text("range", now["range"]) == "Range 100%", "an iron shortbow reads Damage 4.9, Range 100%")
 	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_longbow")))
-	_check(str(change.get("range", "")) == "+35%" and not change.has("damage") and str(change.get("shoot_move", "")) == "-10%", "pointing at the longbow shows more range and slower feet, the same arrows: %s" % [change])
+	# (Since version 121 the longbow is the rapier of bows: a fifth harder and half as far again, drawn a fifth slower.)
+	_check(change == {"damage": "+1.0", "speed": "-20%", "range": "+50%"}, "pointing at the longbow shows a harder hit, more range and a slower draw: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("tin_arrows")))
 	_check(change.size() == 1 and str(change.get("damage", "")).begins_with("-"), "tin arrows only change the damage: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("horn_bow_grip")))
@@ -249,7 +252,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_longbow", "horn_bow_grip", "keen_string", "iron_bodkin"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_longbow", "horn_bow_grip", "keen_string", ["volley", "snipe", "", "arrow_rain", "ricochet"], "iron_bodkin"], "clicking limbs, a grip, a string and arrows fits them: %s" % [m.build.get_data()])
-	_check(is_equal_approx(float(p.weapon["damage"]), 7.0 * 0.7 * 0.9 * 0.98) and is_equal_approx(float(p.weapon["range"]), 702.0) and int(p.weapon["pierce"]) == 1, "a longbow with bodkin arrows and a keen string: 4.9 less the bodkin's tenth and the string's 2%, 702 px, through one enemy")
+	_check(is_equal_approx(float(p.weapon["damage"]), 7.0 * 0.7 * 1.2 * 0.9 * 0.98) and is_equal_approx(float(p.weapon["range"]), 780.0) and int(p.weapon["pierce"]) == 1, "a longbow with bodkin arrows and a keen string: 5.88 less the bodkin's tenth and the string's 2%, 780 px, through one enemy")
 	forge._load_test("A")
 	_check(m.build.weapon() == "bow", "the test-sword keys do nothing while a bow is on the anvil")
 	# Presets: a bow has three of its own.
@@ -417,7 +420,8 @@ func _run() -> void:
 	p.is_down = false
 	await _still()
 
-	# --- The longbow: shot, shot, a charged heavy shot; further; within a tenth of the shortbow ----
+	# --- The longbow (since version 121, the 9 December plan): three slow, strong shots that fly far and fast; within a
+	# tenth of the shortbow ----
 	m.swap_weapon(0, "bow")
 	await _frames(2)
 	m.build.set_blade("iron_longbow")
@@ -425,15 +429,15 @@ func _run() -> void:
 	var long_steps: Array = []
 	for st in p.weapon["steps"]:
 		long_steps.append(st["move"])
-	_check(long_steps == ["quick_shot", "quick_shot", "charged_shot"], "longbow: shot, shot, charged shot (the later part with the heavy last arrow)")
+	_check(long_steps == ["quick_shot", "quick_shot", "quick_shot"], "longbow: three plain shots (its charged last arrow went with the 9 December plan)")
 	var far_post = _slime(Vector2(650, 0))
 	await _frames(2)
 	await _shots(1)
-	_check(is_equal_approx(_lost(far_post), 4.9), "a longbow's arrow reaches an enemy 650 px away for 4.9 (%.3f)" % _lost(far_post))
+	_check(is_equal_approx(_lost(far_post), 4.9 * 1.2), "a longbow's arrow reaches an enemy 650 px away for 5.88 (%.3f)" % _lost(far_post))
 	far_post.hp = far_post.max_hp
 	await _shots(3)
-	_check(absf(_lost(far_post) - 4.9 * (2.0 + float(Player.MOVES["charged_shot"]["power"]))) < 0.001, "its whole chain: 4.9 + 4.9 + a charged 8.6 (%.3f)" % _lost(far_post))
-	_check(float(Player.MOVES["charged_shot"]["windup"]) > float(Player.MOVES["quick_shot"]["windup"]) * 2.0, "the last arrow takes a moment to charge")
+	_check(absf(_lost(far_post) - 4.9 * 1.2 * 3.0) < 0.001, "its whole chain: three of 5.88 (%.3f)" % _lost(far_post))
+	_check(is_equal_approx(float(p.weapon["flight"]), SwingBuild.BOW_FLIGHT * 1.35) and is_equal_approx(float(p.weapon["range"]), SwingBuild.BOW_RANGE * 1.5) and is_equal_approx(float(p.weapon["speed"]), 0.8), "its arrows fly a third faster and half as far again, and it is drawn a fifth slower")
 	far_post.queue_free()
 	p.input.move = Vector2.LEFT
 	p.input.attack_held = true
@@ -441,7 +445,7 @@ func _run() -> void:
 	var v_long: float = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_long - Player.MOVE_SPEED * 0.7) < 1.0, "you walk at 70%% speed while shooting a longbow (%d of %d)" % [roundi(v_long), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_long - Player.MOVE_SPEED * SwingBuild.BOW_MOVE) < 1.0, "you walk at a bow's usual 80%% speed while shooting a longbow (%d of %d)" % [roundi(v_long), roundi(Player.MOVE_SPEED)])
 	p.global_position = home
 	p.reset_physics_interpolation()
 	await _still()

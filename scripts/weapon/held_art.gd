@@ -29,6 +29,7 @@ static func book() -> Dictionary:
 ## The table a weapon's head is in, by kind.
 static func _head_shape(weapon: Dictionary) -> String:
 	var id := str(weapon.get("blade", ""))
+	SwingBuild.know(id)      # (a found part's entry is made the first time its id is met: version 121)
 	for table in [SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS]:
 		if (table as Dictionary).has(id):
 			return str((table as Dictionary)[id].get("shape", ""))
@@ -59,8 +60,10 @@ static func pick(weapon: Dictionary) -> Array:
 	if chosen == "":
 		return []
 	var own := str(items[chosen].get("metal", ""))
-	if metal == own or not metal in ["tin", "copper", "bronze"]:
-		return [chosen, own]          # (iron, wood and found parts show the example as it was drawn)
+	# (Iron and wood show the example as it was drawn. So does a rolled found part, version 121: its metal is hidden
+	# (Darren, 10 December: one look each, no metal versions), so the hand must not show it by its colour. Claude's.)
+	if metal == own or not metal in ["tin", "copper", "bronze"] or SwingBuild.part_entry(str(weapon.get("blade", ""))).has("base"):
+		return [chosen, own]
 	if own == "tin" and coloured != "":
 		chosen = coloured             # (a tin example is never recoloured)
 	return [chosen, metal]

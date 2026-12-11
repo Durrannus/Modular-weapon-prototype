@@ -9,6 +9,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
 const Art := preload("res://scripts/art.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
 ## The runes the forge offers a hammer: its three passive ones, then its three active ones.
 const RUNES := ["momentum", "stagger", "aftershock", "quake", "bulwark", "hook"]
@@ -155,12 +156,13 @@ func _run() -> void:
 	_check(not SwingBuild.valid_data(["iron_maul", "bound_haft", "plain_weight", ["", "", "", ""], "iron_arrows"]), "a hammer has no fourth part")
 	_check(not SwingBuild.valid_data(["iron_maul", "bound_haft", "plain_weight", ["", ""]]), "the slots must fit the head and haft (iron maul 2 + bound haft 2)")
 	_check(SwingBuild.weapon_of("iron_maul") == "hammer" and SwingBuild.weapon_of("iron_warhammer") == "hammer" and not SwingBuild.ranged("hammer"), "a maul and a warhammer are hammers, and a hammer fights up close")
+	# (A part's picture is the new look's where it has one, version 115 and 121, else the old one: SwordArt.part_texture.)
 	for id in SwingBuild.HEADS:
-		_check(_has_art("swing/hammer/heads/%s_hand.png" % id), "%s has its picture" % SwingBuild.HEADS[id]["name"])
+		_check(SwordArt.part_texture("blades", id, "hand") != null, "%s has its picture" % SwingBuild.HEADS[id]["name"])
 	for id in SwingBuild.HAFTS:
-		_check(_has_art("swing/hammer/hafts/%s_hand.png" % id), "%s has its picture" % SwingBuild.HAFTS[id]["name"])
+		_check(SwordArt.part_texture("grips", id, "hand") != null, "%s has its picture" % SwingBuild.HAFTS[id]["name"])
 	for id in SwingBuild.WEIGHTS:
-		_check(_has_art("swing/hammer/weights/%s_hand.png" % id), "%s has its picture" % SwingBuild.WEIGHTS[id]["name"])
+		_check(SwordArt.part_texture("pommels", id, "hand") != null, "%s has its picture" % SwingBuild.WEIGHTS[id]["name"])
 	for name in ["hammer_smear", "hammer_slam_smear", "hammer_impact", "hammer_hit"]:
 		_check(Art.piece_texture(name) != null, "the %s effect has its picture" % name)
 
@@ -199,7 +201,7 @@ func _run() -> void:
 	var rows := {}
 	for c in forge._cards():
 		rows[c["kind"]] = int(rows.get(c["kind"], 0)) + 1
-	_check(rows == {"heads": 6, "hafts": 5, "weights": 5}, "and offers six heads (maul, warhammer, spiked, sledge and two found), five hafts (two found) and five counterweights (one found): %s" % [rows])
+	_check(rows == {"heads": 8, "hafts": 6, "weights": 7}, "and offers eight heads (the iron maul, warhammer, spiked and sledge, the three found ones and the unique Cairn Head: version 121), six hafts (three found) and seven counterweights (three found): %s" % [rows])
 	forge._set_tab(1)
 	var offered: Array = []
 	for c in forge._cards():

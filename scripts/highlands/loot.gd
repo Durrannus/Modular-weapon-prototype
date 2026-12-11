@@ -153,15 +153,14 @@ static var ELITE_ORE_MIN := 3       # an elite leaves a little ore (since versio
 static var ELITE_ORE_MAX := 5
 static var WORK_MEMORY := {"tin_ore": 1, "copper_ore": 1, "wood": 1}
 static var ELITE_GIFT := 0.5       # how often an elite leaves an accessory
-## Found weapon parts from elites (version 105; the Weapon Parts doc's "Where"; Claude's numbers): how often an elite
-## leaves one, and which (its own kind's most of the time, ELITE_OWN; otherwise any, purple ones included).
-static var ELITE_PART := 0.5
-static var ELITE_OWN := 0.6
-const ELITE_PARTS := {"scrap_brute": ["goblin_chopper", "quarrymans_grip", "brutes_slab", "scrapweight_pommel", "scrap_spiked"],
-	"slinger": ["slingers_needle", "slingstone_pommel"],
-	"hound": ["houndhide_grip", "houndtooth_pommel", "cliffbone_grip", "houndleather_haft"],
-	"scrap_hound": ["houndhide_grip", "houndtooth_pommel", "houndleather_haft"],
-	"goblin": ["goblin_chopper", "rope_grip", "scrapweight_pommel"]}
+## Found weapon parts from enemies (the 9 December plan, version 121): an elite leaves one 60% of the time, an
+## ordinary enemy 3% (Darren's odds), rolled as it falls (LootPlan.roll_part, by PART_RARITY's "elite" and "enemy"). The parts
+## each kind of elite used to leave (version 105's ELITE_PARTS) are retired with the old found parts.
+static var ELITE_PART := 0.6
+static var ENEMY_PART := 0.03
+## The ordinary enemies that can leave one: the goblins and the hounds. The moor's creatures and the wildlife are
+## animals, not enemies, and leave none (Claude's reading of the plan's "enemy").
+const PART_KINDS := ["hound", "scrap_hound", "slinger", "goblin", "scrap_brute", "shaman"]
 static var GIFT_COINS := 7         # what you get in place of an accessory you already have (20 until version 93)
 static var BLANK_CAP := 12         # the passive blanks a world's chests give at most, played solo ...
 static var BLANK_CAP_MORE := 4     # ... and how many more for each extra player
@@ -465,10 +464,10 @@ func _fill(k: int, by: int) -> void:
 			left.append([gift, 1])
 		if piece != "":
 			left.append([piece, 1])
-		# A found weapon part (version 105): one, with one damage roll (asked of the shared dice as the lid opens).
+		# A found weapon part: one for the squad, rolled when the world's chests were planned (loot_plan.gd).
 		var part := str(c.get("part", ""))
 		if part != "" and not SwingBuild.part_entry(part).is_empty():
-			left.append([Rarity.part_thing(part, part_roll()), 1])
+			left.append([Rarity.part_thing(part), 1])
 		# A passive blank: one stone, while the world has not given its share.
 		if bool(c.get("blank", false)) and blanks_found < blank_cap():
 			blanks_found += 1
@@ -492,9 +491,10 @@ func _all_wear(id: String) -> bool:
 	return true
 
 
-## The damage roll a found part drops with (the shared dice: -ROLL to ROLL, in whole percents).
-func part_roll() -> float:
-	return roundf(Sim.between(-float(SwingBuild.ROLL), float(SwingBuild.ROLL)) * 100.0) / 100.0
+## A found part rolled now, from the shared dice (so two computers playing together agree): `source` is one of
+## LootPlan.PART_RARITY's ("enemy", "elite", "chest", "site", "hidden").
+func roll_part(source: String) -> String:
+	return LootPlan.roll_part(source, [Sim.chance(), Sim.chance(), Sim.chance(), Sim.chance(), Sim.chance()])
 
 
 ## What chest k still holds: [[what, how many]] ("coins" among them), the same for whoever asks since version 120 (it
@@ -568,8 +568,9 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 	if item == "coins":
 		purse.coins += n
 	elif Rarity.is_part(item):
-		# A weapon part (version 120): theirs at the forge, with the roll it was found with.
-		say("Found the %s (%s)" % [Rarity.name_of(item), SwingBuild.roll_words(find_part(i, Rarity.part_of(item), Rarity.roll_of(item)))])
+		# A weapon part (version 120): theirs at the forge.
+		find_part(i, Rarity.part_of(item))
+		say("Found the %s" % Rarity.name_of(item))
 		Sfx.play(game, "pickup", -8.0, 1.0)
 		return n
 	else:
@@ -741,14 +742,13 @@ func foe_died(e) -> void:
 			if piece != "" and until > clock:
 				said = line
 				said_until = until
-	# And a found weapon part (version 105): asked of the dice after the accessory.
-	if elite and "owned" in game:
+	# And a found weapon part (the 9 December plan's odds, version 121): asked of the dice after the accessory. An
+	# ordinary enemy can leave one too (part_source).
+	var source := part_source(str(e.kind), elite)
+	if source != "" and "owned" in game:
 		var find := Sim.chance()
-		var which := Sim.chance()
-		var own_roll := Sim.chance()
-		if find < float(ELITE_PART):
-			var own: Array = ELITE_PARTS.get(str(e.kind), [])
-			var part := str(own[clampi(floori(which * float(own.size())), 0, own.size() - 1)]) if not own.is_empty() and own_roll < float(ELITE_OWN) else LootPlan.pick_part(which, true)
+		if find < float(ELITE_PART if elite else ENEMY_PART):
+			var part := roll_part(source)
 			if part != "":
 				var line := said
 				var until := said_until
@@ -756,6 +756,12 @@ func foe_died(e) -> void:
 				if piece != "" and until > clock:
 					said = line
 					said_until = until
+
+
+## Whose weights a fallen enemy's found part is rolled by: "elite", "enemy", or "" for one that leaves none (the
+## moor's creatures, the wildlife).
+static func part_source(kind: String, elite: bool) -> String:
+	return "elite" if elite else ("enemy" if kind in PART_KINDS else "")
 
 
 ## Does anybody playing carry this piece of the Warhorn?
@@ -766,30 +772,23 @@ func squad_holds(name: String) -> bool:
 	return false
 
 
-## A found weapon part lies on the ground (version 120): one for the squad, with one damage roll, in its rarity's beam.
-## Returns the drop.
+## A found weapon part lies on the ground (version 120): one for the squad, in its rarity's beam. Returns the drop.
 func drop_part(id: String, where: Vector2, from = null) -> Dictionary:
 	if SwingBuild.part_entry(id).is_empty():
 		return {}
-	var d := drops.drop(Rarity.part_thing(id, part_roll()), 1, where, false, from)
+	var d := drops.drop(Rarity.part_thing(id), 1, where, false, from)
 	say("%s lies where it fell" % str(SwingBuild.part_entry(id).get("name", id)))
 	Sfx.play(game, "pickup", -8.0, 1.0)
 	return d
 
 
-## Player i finds a weapon part: it is theirs at the forge from now on, with this damage roll (-0.1 to 0.1). Found
-## again, the better roll is kept. Returns the roll they have now.
-func find_part(i: int, id: String, roll: float) -> float:
-	if game == null or not ("builds" in game) or i < 0 or i >= (game.builds as Array).size():
-		return roll
+## Player i finds a weapon part: it is theirs at the forge from now on. (What was rolled is in its id since version
+## 121, so the very same part found twice is kept once.)
+func find_part(i: int, id: String, _roll := 0.0) -> void:
+	if game == null or not ("builds" in game) or i < 0 or i >= (game.builds as Array).size() or not SwingBuild.know(id):
+		return
 	if "owned" in game and i < (game.owned as Array).size() and game.owned[i] is Array and not (id in game.owned[i]):
 		(game.owned[i] as Array).append(id)
-	var b = game.builds[i]
-	if not b.rolls.has(id) or roll > float(b.rolls[id]):
-		b.rolls[id] = roll
-	if game.has_method("weapon_stats") and is_instance_valid(players[i]) and not (game.has_method("hands_empty") and game.hands_empty(i)):
-		players[i].set_weapon(game.weapon_stats(i))
-	return float(b.rolls[id])
 
 
 ## The Warhorn's pieces player i carries in their inventory, in KEPT's order.

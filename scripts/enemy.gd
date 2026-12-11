@@ -93,6 +93,17 @@ static var exposed_more := 0.15 # an Exposed enemy takes this much more from eve
 const FLANK_BEHIND := 0.34      # Flank: behind is within about 70 degrees of straight behind it
 
 
+
+## What an epic main part's element asks (version 121): does it carry a shield ("of Stone" hits it harder), does it
+## fly ("of Wind")? The Scrap Brute and the bat say yes.
+func carries_shield() -> bool:
+	return false
+
+
+func flies() -> bool:
+	return false
+
+
 func _ready() -> void:
 	add_to_group("enemies")
 	add_to_group("foes")

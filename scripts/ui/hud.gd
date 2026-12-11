@@ -148,7 +148,7 @@ func _holds(p, kind: String) -> bool:
 const MANA_BLUE := Color("#50a8ff")
 
 func _draw_mana(p, at: Vector2) -> void:
-	var frac := clampf(p.mana / SwingBuild.MANA, 0.0, 1.0)
+	var frac := clampf(p.mana / p.mana_cap(), 0.0, 1.0)
 	var denied: bool = p.game_time - p.mana_denied < 0.22
 	var frame := Art.texture("hud/mana_frame.png")
 	var fill := Art.texture("hud/mana_fill.png")

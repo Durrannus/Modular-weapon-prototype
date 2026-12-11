@@ -7,9 +7,8 @@ extends RefCounted
 ## marks are RED ("Change to red").
 ##
 ## What has which rarity today:
-##   - A found weapon part keeps the rarity its table gives it (SwingBuild.rarity): what the tables call "found" is
-##     RARE and what they call "purple" is EPIC (the old words, from before Darren named them); a unique part is
-##     LEGENDARY.
+##   - A found weapon part has the rarity it was rolled with (SwingBuild.rarity, version 121: common, rare or epic);
+##     a unique part is LEGENDARY.
 ##   - The Rusted Warhorn's pieces are QUEST items.
 ##   - Claude's, until Darren says: an accessory and a piece of scrap armour are COMMON (nothing in the Bible gives
 ##     them a rarity yet); a passive blank stone is RARE and an active one EPIC (they are the rarest things a chest and
@@ -17,8 +16,9 @@ extends RefCounted
 ##
 ## A WEAPON PART AS A THING. A found part is not carried in the inventory (it is the forge's from the moment it is
 ## picked up: loot.gd `find_part`), but it lies on the ground and in a chest like anything else. There it is written
-## "part:<id>:<its damage roll in percent>" (`part_thing`), so the one roll made when it dropped is the roll whoever
-## takes it gets.
+## "part:<id>:0" (`part_thing`). Since version 121 what was rolled when it dropped is in the id itself
+## (SwingBuild.found_id), so whoever takes it gets that very part; the number after it is version 120's damage roll
+## and is no longer read. A part from before the 9 December plan is read as what it became (SwingBuild.renew).
 ##
 ## Nothing in here is random, and it knows nothing about the screen.
 
@@ -27,30 +27,23 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
 
 const ORDER := ["common", "rare", "epic", "legendary", "quest"]
 ## The colours: clear of each other and of the danger marks' red, and soft enough to belong to the land (no neon).
 const INK := {"common": Color("#e9e5d2"), "rare": Color("#5fa0e8"), "epic": Color("#a874de"), "legendary": Color("#f0912e"), "quest": Color("#86d88e")}
 const WORDS := {"common": "Common", "rare": "Rare", "epic": "Epic", "legendary": "Legendary", "quest": "Quest item"}
-## What the parts' tables call each rarity (SwingBuild's "found").
-const OF_PART := {"common": "common", "found": "rare", "purple": "epic", "unique": "legendary"}
+## What the parts' tables call each rarity (SwingBuild's "found"): the same words since version 121.
+const OF_PART := {"common": "common", "rare": "rare", "epic": "epic", "legendary": "legendary"}
 ## The bosses' danger marks (Darren, 8 December: red, so that they never mix with legendary orange).
 const DANGER := Color("#e0362c")
 const PART := "part:"
 
 
-## Where each table's parts keep their small pictures (art/swing/<here>/<id>_icon.png).
-static func part_dirs() -> Array:
-	return [[SwingBuild.BLADES, "blades"], [SwingBuild.GRIPS, "grips"], [SwingBuild.POMMELS, "pommels"], [SwingBuild.LIMBS, "bow/limbs"],
-		[SwingBuild.BOW_GRIPS, "bow/grips"], [SwingBuild.STRINGS, "bow/strings"], [SwingBuild.ARROWS, "bow/arrows"], [SwingBuild.HEADS, "hammer/heads"],
-		[SwingBuild.HAFTS, "hammer/hafts"], [SwingBuild.WEIGHTS, "hammer/weights"], [SwingBuild.STAFF_HEADS, "staff/heads"],
-		[SwingBuild.SHAFTS, "staff/shafts"], [SwingBuild.CAPS, "staff/caps"], [SwingBuild.CRYSTALS, "staff/crystals"]]
-
-
-## A weapon part as a thing that lies somewhere, with the damage roll it dropped with (-0.1 to 0.1).
-static func part_thing(id: String, roll := 0.0) -> String:
-	return "%s%s:%d" % [PART, id, roundi(roll * 100.0)]
+## A weapon part as a thing that lies somewhere.
+static func part_thing(id: String, _roll := 0.0) -> String:
+	return "%s%s:0" % [PART, id]
 
 
 static func is_part(item) -> bool:
@@ -61,14 +54,13 @@ static func is_part(item) -> bool:
 static func part_of(item: String) -> String:
 	if not is_part(item):
 		return ""
-	var id := item.trim_prefix(PART).get_slice(":", 0)
+	var id := SwingBuild.renew(item.trim_prefix(PART).get_slice(":", 0), true)
 	return id if not SwingBuild.part_entry(id).is_empty() else ""
 
 
-## The damage roll a part-thing dropped with.
+## A found part's roll, as a share (it is in its id since version 121).
 static func roll_of(item: String) -> float:
-	var bits := item.trim_prefix(PART).split(":")
-	return clampf(float(int(bits[1])) / 100.0, -float(SwingBuild.ROLL), float(SwingBuild.ROLL)) if is_part(item) and bits.size() > 1 and bits[1].is_valid_int() else 0.0
+	return float(SwingBuild.part_entry(part_of(item)).get("roll", 0.0))
 
 
 ## Is this something the game knows: a thing for the bag, coins, or a part there is?
@@ -118,19 +110,16 @@ static func text_of(item: String) -> String:
 	if item == "coins":
 		return "Spent at Pip's shop. They go straight into your purse."
 	if is_part(item):
-		return "A weapon part, %s. Whoever takes it can fit it at the forge." % SwingBuild.roll_words(roll_of(item))
+		# (Version 121: what it is and its numbers, short enough for the foot's two lines. SwingBuild.brief.)
+		return SwingBuild.brief(part_of(item))
 	return Bag.text_of(item)
 
 
-## Its picture: a part's forge icon, an accessory's, or the thing's own 24 by 24 icon (null: it has only the bag's
-## 16 by 16 picture, which ItemArt draws by name).
+## Its picture: a part's icon (SwordArt.icon), an accessory's, or the thing's own 24 by 24 icon (null: it has only the
+## bag's 16 by 16 picture, which ItemArt draws by name).
 static func icon(item: String) -> Texture2D:
 	if is_part(item):
-		var id := part_of(item)
-		for pair in part_dirs():
-			if (pair[0] as Dictionary).has(id):
-				return Art.texture("swing/%s/%s_icon.png" % [str(pair[1]), id])
-		return null
+		return SwordArt.icon(part_of(item))
 	if Accessories.has(item):
 		return Art.texture("accessories/%s_icon.png" % item)
 	return ItemArt.icon(item)
@@ -153,7 +142,8 @@ static func small(item: String) -> Texture2D:
 	if _small.has(key):
 		return _small[key]
 	var got: Texture2D = null
-	var tex := icon(item)
+	# (A part's is made from its picture lying across, not from its square icon: version 121.)
+	var tex := SwordArt.lying(part_of(item)) if is_part(item) else icon(item)
 	if tex != null:
 		var img := tex.get_image()
 		if img != null and not img.is_empty():
@@ -236,6 +226,11 @@ static func shrunk(src: Image, box: Vector2, most := 1.0) -> Image:
 			if edge and dark != best and float(h[dark]) >= 0.25 * drawn:
 				best = dark
 			out.set_pixel(ox, oy, Color.hex(best))
+	# (A thin edge, a rapier's point or a wisp of an epic's wind, can fall under half and leave an empty row or
+	# column: the picture is cut to what is drawn, so that it stands on its foot. Version 121.)
+	var kept := out.get_used_rect()
+	if kept.size.x > 0 and kept.size.y > 0 and kept.size != out.get_size():
+		out = out.get_region(kept)
 	return out
 
 
@@ -255,6 +250,11 @@ static func draw_in(ci: CanvasItem, item: String, rect: Rect2, px := 1.0, tint :
 					break
 			ItemArt.draw(ci, name, (rect.position + (rect.size - one * by) * 0.5).floor(), by, tint)
 		return
+	if is_part(item):
+		# (Its rarity's soft glow in the slot, under the icon: version 121.)
+		var g := SwordArt.slot_glow(of(item))
+		if g != null:
+			ci.draw_texture(g, (rect.get_center() - g.get_size() * 0.5).round(), Color(1, 1, 1, tint.a))
 	var size := tex.get_size() * px
 	for k in range(most, 1, -1):
 		if size.x * float(k) <= rect.size.x and size.y * float(k) <= rect.size.y:

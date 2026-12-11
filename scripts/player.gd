@@ -647,6 +647,7 @@ func _physics_process(delta: float) -> void:
 	_update_bulwark(delta)
 	_update_mana(delta)
 	_update_quiver(delta)
+	_update_quirk()
 	_run_orbs()
 	_run_spectre(delta)
 	if is_down:
@@ -1246,8 +1247,38 @@ func _spend_arrow() -> void:
 		_start_reload()
 
 
+## How long a reload takes: RELOAD_TIME, less with a part that reloads faster (a found string "of the Quiver", version 121).
+func reload_time() -> float:
+	return maxf(float(RELOAD_TIME) / (1.0 + float(weapon.get("reload", 0.0))), 0.01)
+
+
+## How much mana a full bar is: SwingBuild.MANA, more with a part that deepens it (a found cap "of Depth", version 121).
+func mana_cap() -> float:
+	return SwingBuild.MANA * (1.0 + float(weapon.get("max_mana", 0.0)))
+
+
+## An epic grip's seat quirk (version 121): the rune it is on is QUIRK stronger while you stand still ("anchor"), while
+## you move ("restless") or while you are below half health ("grit"). The rune's power in `weapon` is kept at what it
+## is worth right now, so everything that reads it gets it.
+const QUIRK_STILL := 6.0      # slower than this (world units a second) is standing still
+
+func _update_quirk() -> void:
+	for e in weapon.get("effects", []):
+		var q := str(e.get("quirk", ""))
+		if q == "" or q == "quickened":
+			continue
+		if not e.has("power_base"):
+			e["power_base"] = float(e["power"])
+		var on := false
+		match q:
+			"anchor": on = velocity.length() < QUIRK_STILL
+			"restless": on = velocity.length() >= QUIRK_STILL
+			"grit": on = hp < max_hp * 0.5
+		e["power"] = float(e["power_base"]) * ((1.0 + SwingBuild.QUIRK) if on else 1.0)
+
+
 func _start_reload() -> void:
-	reload_t = maxf(float(RELOAD_TIME), 0.01)
+	reload_t = reload_time()
 	reload_queued = false
 	Sfx.play(self, "click", -10.0, 0.7)
 
@@ -1343,7 +1374,7 @@ func _update_mana(delta: float) -> void:
 	# (None comes back while a Lance is burning it.)
 	if _beaming():
 		rate = 0.0
-	mana = minf(mana + rate * delta, SwingBuild.MANA)
+	mana = minf(mana + rate * delta, mana_cap())
 	# (Saved Up on Overflow counts how long it has stayed full.)
 	var was_ready := overflow_charged()
 	overflow_charge = overflow_charge + delta if mana_full() else 0.0
@@ -2712,7 +2743,7 @@ func _overflow_rune() -> Dictionary:
 
 
 func mana_full() -> bool:
-	return mana >= SwingBuild.MANA - MANA_FULL
+	return mana >= mana_cap() - MANA_FULL
 
 
 ## Saved Up on Overflow: the blast is ready (mana has stayed full long enough).
@@ -2785,14 +2816,14 @@ func _run_overflow_echoes() -> void:
 func _overflow_refund() -> void:
 	if overflow_rune.is_empty() or float(overflow_rune["refund"]) <= 0.0:
 		return
-	mana = minf(mana + float(overflow_rune["refund"]), SwingBuild.MANA)
+	mana = minf(mana + float(overflow_rune["refund"]), mana_cap())
 
 
 ## On Dodge on Overflow: each dodge gives a little mana back.
 func _overflow_dodge() -> void:
 	if overflow_rune.is_empty() or float(overflow_rune["dodge_mana"]) <= 0.0 or not _is_staff():
 		return
-	mana = minf(mana + float(overflow_rune["dodge_mana"]), SwingBuild.MANA)
+	mana = minf(mana + float(overflow_rune["dodge_mana"]), mana_cap())
 	for i in overflow_rune["effects"]:
 		_flash_effect(i)
 
@@ -3602,6 +3633,11 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 		var fin: bool = finishing if shot == null else (bool(shot.finisher) and str(shot.rune) == "" and not ("quiet" in shot and bool(shot.quiet)))
 		boosted = roles.boost(self, e, fin)
 		dmg *= float(boosted["times"])
+	# An epic main part's element (version 121): "of Stone" hits what carries a shield harder, "of Wind" what flies.
+	if float(weapon.get("vs_shield", 0.0)) > 0.0 and e.has_method("carries_shield") and e.carries_shield():
+		dmg *= 1.0 + float(weapon["vs_shield"])
+	if float(weapon.get("vs_flying", 0.0)) > 0.0 and e.has_method("flies") and e.flies():
+		dmg *= 1.0 + float(weapon["vs_flying"])
 	var was_hp: float = float(e.hp) if "hp" in e else 0.0
 	# A Weak Point mark turns this hit into a big crit, whoever's mark it is.
 	var mark: Dictionary = {}
@@ -3745,7 +3781,7 @@ func lab_changed() -> void:
 	var frac := hp / max_hp if max_hp > 0.0 else 1.0
 	max_hp = MAX_HP
 	hp = max_hp * frac
-	mana = minf(mana, SwingBuild.MANA)
+	mana = minf(mana, mana_cap())
 	dodge_charges = mini(dodge_charges, DODGE_MAX_CHARGES)
 
 
@@ -5454,7 +5490,7 @@ func _draw_quiver() -> void:
 	var near := 13.0 * SIZE
 	var dark := Color(0.06, 0.04, 0.09)
 	if reload_t > 0.0:
-		var share := clampf(1.0 - reload_t / maxf(float(RELOAD_TIME), 0.01), 0.0, 1.0)
+		var share := clampf(1.0 - reload_t / reload_time(), 0.0, 1.0)
 		var w := 16.0
 		var bar := Rect2(Vector2(near if side > 0.0 else -near - w, -16.0 * SIZE), Vector2(w, 4.0))
 		quiver_tag.draw_rect(bar.grow(2.0), dark)

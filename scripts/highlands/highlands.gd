@@ -561,17 +561,21 @@ func _arm() -> void:
 	for i in players.size():
 		var c: Dictionary = characters[i]
 		if c.get("weapons") is Dictionary:
-			for problem in builds[i].from_save(c["weapons"]):
+			for problem in builds[i].from_save(c["weapons"], true):
 				unreadable.append(str(problem))
 			builds[i].changed.emit()
+			# (Parts from before the 9 December plan become what they are now, version 121: SwingBuild.renew.)
 			var parts = c.get("owned")
-			owned.append((parts as Array).filter(func(id): return id is String) if parts is Array else null)
+			owned.append(SwingBuild.renew_owned(parts as Array, true) if parts is Array else null)
 			players[i].with_spirit = bool(c.get("spirit", true))
 			swaps.append(bool(c.get("swap", false)))
 		elif i < got.size() and SwingBuild.valid_data(got[i]):
-			builds[i].set_data(got[i])
+			# (Version 121: the cave's plain end parts are the anvil's tin ones up here, at once, as a saved character's
+			# are when it is read: what you hold when you arrive is what you hold when you come back.)
+			builds[i].set_data(SwingBuild.renew_data(got[i], true))
 			builds[i].changed.emit()
-			owned.append((carry.get("owned", []) as Array)[i] if i < (carry.get("owned", []) as Array).size() else null)
+			var brought = (carry.get("owned", []) as Array)[i] if i < (carry.get("owned", []) as Array).size() else null
+			owned.append(SwingBuild.renew_owned(brought as Array, true) if brought is Array else null)
 			players[i].with_spirit = bool((carry.get("spirit", []) as Array)[i]) if i < (carry.get("spirit", []) as Array).size() else true
 			swaps.append(false)
 		else:
@@ -584,14 +588,7 @@ func _arm() -> void:
 			owned.append(SwingBuild.kit_owned(kit))
 			swaps.append(true)
 	can_swap = true in swaps
-	# Found parts' damage rolls (version 105): the character's, by part id.
-	for i in players.size():
-		var r = (characters[i] as Dictionary).get("rolls")
-		builds[i].rolls = {}
-		if r is Dictionary:
-			for id in r:
-				builds[i].rolls[str(id)] = clampf(float(r[id]), -float(SwingBuild.ROLL), float(SwingBuild.ROLL))
-			builds[i].changed.emit()
+	# (A found part's roll is in its id since version 121; an older character's "rolls" are let go.)
 	# Empty hands (version 71): a character saved with its weapon taken off comes back that way.
 	bare = []
 	for i in players.size():
@@ -634,7 +631,7 @@ func _character_now(i: int) -> Dictionary:
 	var c: Dictionary = characters[i]
 	c["weapons"] = builds[i].to_save()
 	c["owned"] = (owned[i] as Array).duplicate() if owned[i] is Array else null
-	c["rolls"] = (builds[i].rolls as Dictionary).duplicate()
+	c.erase("rolls")
 	c["spirit"] = bool(players[i].with_spirit)
 	c["swap"] = bool(swaps[i])
 	c["bare"] = hands_empty(i)
@@ -1029,6 +1026,22 @@ func boss_fights() -> Array:
 		state = "Just beaten."
 	return [{"id": "rattlecrown", "name": "Rattlecrown", "about": "The Scrapyard's Throne Room. Start takes everybody in front of his throne, no horn needed. A win here counts as a win.",
 		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}]
+
+
+## The lab's Drop parts page (version 121). Darren, 11 December 2026: "Make the lab allow me to drop any part at my
+## feet". Any part there is (a crafted one, a found one as it was rolled, a unique) is put on the ground by the first
+## player's feet, lying there as loot does: whoever picks it up has it at the forge. What to say.
+func lab_drop_part(id: String) -> String:
+	if loot == null or players.is_empty() or not SwingBuild.know(id):
+		return "That part cannot be dropped here."
+	var p = players[0]
+	if loot.drop_part(id, p.global_position + Vector2(0, 14), p.global_position).is_empty():
+		return "There was no room for it."
+	var e: Dictionary = SwingBuild.part_entry(id)
+	var more := ""
+	if e.has("base"):
+		more = " (%s, hidden metal %s, roll %s%%)" % [str(e["found"]), str(e["metal"]), SwingBuild._signed(float(e["roll"]) * 100.0)]
+	return "At your feet: %s%s." % [str(e.get("name", id)), more]
 
 
 ## Starts a boss fight: "" if it started, else why not.

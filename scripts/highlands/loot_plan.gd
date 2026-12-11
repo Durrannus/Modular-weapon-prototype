@@ -33,10 +33,11 @@ extends RefCounted
 ##   - ACCESSORIES are in some chests since version 47 (the Bible: "sometimes a tier 1 accessory"): the first chest
 ##     always holds one, so the satchel is met in the safe hills; a richer chest holds one about half the time
 ##     and any other about one time in seven. Which one is the chest's own roll (`gift`).
-##   - FOUND WEAPON PARTS since version 105 (fix list item 20; the Weapon Parts doc): some chests hold one (PART,
-##     PART_RICH, PART_HIDDEN), a named place's often its own (SITE_PARTS), the purple ones only in a named place's
-##     chest or a hidden room's. Rolled after the armour. Each player who opens it finds it with a damage roll of their
-##     own (loot.gd). The epic and unique parts are NOT in yet.
+##   - FOUND WEAPON PARTS (the 9 December plan, version 121; version 105's named parts are retired): some chests hold
+##     one (PART_ODDS: a chest 40% of the time, a hidden room's always; a named place's richer chest 60%, Claude's),
+##     ROLLED (roll_part): its rarity by the source's weights (PART_RARITY), then any found base, the rarity's hidden
+##     metal, a roll of up to a tenth either way and, for an epic one, an effect. Rolled after the armour, when the
+##     world's chests are planned. One for the squad. The unique parts are not in chests.
 ##   - HEALING POTIONS are in some chests since version 70 (Darren, 28 November: "things like potions for healing";
 ##     until they can be brewed they come from chests and Pip's shop): the first chest always holds one, a richer
 ##     chest two about POTION_RICH of the time, and any other one about POTION of the time. Rolled after everything
@@ -88,16 +89,12 @@ static var POTION_RICH := 0.7      # ... and a named place's or a hidden room's 
 static var ARMOUR := 0.1           # how often a chest holds a piece of scrap armour ...
 static var ARMOUR_RICH := 0.35     # ... and a named place's (never the first chest) ...
 static var ARMOUR_HIDDEN := 0.35   # ... and a hidden room's
-## Found weapon parts (version 105; the Weapon Parts doc's rarities: common "frequent in chests", found "less common,
-## chests and elites", purple "rare, mostly elites"). The numbers are Claude's.
-static var PART := 0.2             # how often a chest holds a found part ...
-static var PART_RICH := 0.6        # ... and a named place's (never the first chest) ...
-static var PART_HIDDEN := 0.8      # ... and a hidden room's
-static var RARITY_WEIGHT := {"common": 10.0, "found": 2.0, "purple": 1.0}
-static var SITE_SHARE := 0.5       # how often a named place's chest holds that place's own part
-## The parts the doc says are found at a place (its "Where").
-const SITE_PARTS := {"quarry": ["ochre_sabre", "quarry_sledge"], "roost": ["slingers_needle"], "gorge": ["ochre_grip"],
-	"den": ["cliffbone_grip", "houndtooth_pommel"], "cairns": ["cairnstone_pommel"], "watchpost": ["old_keepers_shaft"]}
+## Found weapon parts (the 9 December plan's drop odds, Darren's): how often each source gives one, and how the
+## rarity falls, common / rare / epic in hundredths. "site" (a named place's richer chest) is not in the plan: it is
+## as good as an elite (Claude's). The first chest never holds one.
+static var PART_ODDS := {"chest": 0.4, "site": 0.6, "hidden": 1.0}      # (enemies: loot.gd ELITE_PART, ENEMY_PART)
+static var PART_RARITY := {"enemy": [90.0, 9.0, 1.0], "chest": [75.0, 22.0, 3.0], "site": [65.0, 30.0, 5.0],
+	"elite": [65.0, 30.0, 5.0], "hidden": [40.0, 45.0, 15.0]}
 const FIRST_FROM := 12.0           # tiles from the cave: the first chest is in the nearest place at least this far out
 const TALL := 30                   # a thing at least this tall (art pixels) would hide a chest standing behind it
 
@@ -210,44 +207,40 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1,
 	var dressed := dress < (0.0 if kind == "first" else (ARMOUR_HIDDEN if kind == "hidden" else (ARMOUR_RICH if kind == "site" else ARMOUR)))
 	# A found weapon part (version 105): rolled after the armour.
 	var find := rng.randf()
-	var which := rng.randf()
-	var tie := rng.randf()
-	var part_chance := 0.0 if kind == "first" else (PART_HIDDEN if kind == "hidden" else (PART_RICH if kind == "site" else PART))
+	var dice: Array = [rng.randf(), rng.randf(), rng.randf(), rng.randf(), rng.randf()]
+	var source := "hidden" if kind == "hidden" else ("site" if kind == "site" else "chest")
+	var part_chance := 0.0 if kind == "first" else float(PART_ODDS[source])
 	return {"coins": maxi(coins, 1), "memory": maxi(memory, 1), "items": items, "gift": str(Accessories.POOL[pick]) if roll < chance else "", "blank": blank,
-		"armour": piece if dressed else "", "part": found_part(kind, site, which, tie) if find < part_chance else ""}
+		"armour": piece if dressed else "", "part": roll_part(source, dice) if find < part_chance else ""}
 
 
-## Which found part a chest holds (version 105), from two of its dice: a named place's chest holds that place's own
-## part about half the time (SITE_PARTS); otherwise one of all of them, the common ones most often and the purple ones
-## (RARITY_WEIGHT) only in a named place's chest or a hidden room's.
-static func found_part(kind: String, site: String, which: float, tie: float) -> String:
-	var own: Array = SITE_PARTS.get(site, [])
-	if not own.is_empty() and tie < SITE_SHARE:
-		return str(own[clampi(floori(which * float(own.size())), 0, own.size() - 1)])
-	return pick_part(which, kind in ["site", "hidden"])
-
-
-## One of the found parts by how rare each is, from a number 0 to 1. Purple ones only if `purple`.
-static func pick_part(x: float, purple: bool, pool: Array = SwingBuild.FOUND_PARTS) -> String:
+## A found part, rolled from five numbers 0 to 1 (the plan: "rarity, then a random found base, then that rarity's
+## rules"): its rarity by the source's weights, any of the found bases, the rarity's hidden metal (a common part tin or
+## copper, a rare or an epic one bronze), a roll of up to SwingBuild.ROLL either way in whole hundredths and, for an
+## epic one, one of the effects its kind of part can have. Returns the part's id (SwingBuild.found_id).
+static func roll_part(source: String, dice: Array) -> String:
+	var weights: Array = PART_RARITY.get(source, PART_RARITY["chest"])
 	var total := 0.0
-	for id in pool:
-		total += _weight(str(id), purple)
-	var at := x * total
-	for id in pool:
-		at -= _weight(str(id), purple)
+	for w in weights:
+		total += float(w)
+	var at := float(dice[0]) * total
+	var rarity := "common"
+	for k in weights.size():
+		at -= float(weights[k])
 		if at < 0.0:
-			return str(id)
-	for k in range(pool.size() - 1, -1, -1):
-		if _weight(str(pool[k]), purple) > 0.0:
-			return str(pool[k])
-	return ""
+			rarity = str(SwingBuild.RARITIES[k])
+			break
+	var base := str(_one_of(SwingBuild.BASE_ORDER, float(dice[1])))
+	var metal := str(_one_of(SwingBuild.FOUND_METALS[rarity], float(dice[2])))
+	var most := roundi(float(SwingBuild.ROLL) * 100.0)
+	var roll := clampi(roundi(lerpf(-float(most), float(most), float(dice[3]))), -most, most)
+	var effect := str(_one_of(SwingBuild.effects_for(base), float(dice[4]))) if rarity == "epic" else ""
+	return SwingBuild.found_id(base, rarity, metal, roll, effect)
 
 
-static func _weight(id: String, purple: bool) -> float:
-	var r := SwingBuild.rarity(id)
-	if r == "purple" and not purple:
-		return 0.0
-	return float(RARITY_WEIGHT.get(r, 0.0))
+static func _one_of(from: Array, x: float):
+	return from[clampi(floori(x * float(from.size())), 0, from.size() - 1)] if not from.is_empty() else ""
+
 
 
 ## The tile for a chest in an open place: one that can be walked to from the place's middle, with open ground all

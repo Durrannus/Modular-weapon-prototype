@@ -4,6 +4,7 @@ extends CanvasLayer
 ## the game carries on behind it and your character stands still.
 
 const Art := preload("res://scripts/art.gd")
+const Pad := preload("res://scripts/input_setup.gd")
 
 signal to_title
 signal resumed
@@ -26,6 +27,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var start: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and pad_start
 	var back: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B and is_open()
 	if locked and not is_open():
+		return
+	# A presses the button the menu is on (version 121).
+	if is_open() and Pad.pad_accept(event, panel):
+		get_viewport().set_input_as_handled()
 		return
 	if esc or start or back:
 		if is_open():

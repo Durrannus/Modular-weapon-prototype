@@ -552,9 +552,7 @@ func _weapon_icon(i: int) -> Texture2D:
 	var b = game.builds[i] if game != null and i < game.builds.size() else null
 	if b == null:
 		return null
-	if b.weapon() == "bow":
-		return Art.texture("swing/bow/limbs/%s_icon.png" % b.blade)
-	return SwordArt.part_texture("blades", b.blade, "icon")
+	return SwordArt.icon(b.blade)
 
 
 func _weapon_name(i: int) -> String:
@@ -1712,8 +1710,9 @@ func _draw_foot(i: int) -> void:
 		var rare := Rarity.of(str(u["id"])) if u.has("id") else ""
 		root.draw_string(silk, Vector2(x, fy + 14.0), str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Rarity.ink_of(rare) if rare != "" else AMBER)
 		var nw := silk.get_string_size(str(told["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		root.draw_string(silk, Vector2(x + nw + 10.0, fy + 14.0), str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
-		var sw := silk.get_string_size(str(told["state"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var state := foot_state(silk, str(told["state"]).to_upper(), w - nw - 10.0)
+		root.draw_string(silk, Vector2(x + nw + 10.0, fy + 14.0), state, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+		var sw := silk.get_string_size(state, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var hint := drop_hint(i).to_upper()
 		var hw := silk.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		if hint != "" and x + nw + 10.0 + sw + 8.0 <= x + w - hw:
@@ -1727,6 +1726,15 @@ func _draw_foot(i: int) -> void:
 	var lines := hints_of(i)
 	root.draw_string(pix, Vector2(x, r.end.y - 17.0), str(lines[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
 	root.draw_string(pix, Vector2(x, r.end.y - 6.0), str(lines[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+
+
+## How a thing stands, as much of it as there is room for after its name: all of it ("EPIC, IN THE CHEST"), else what
+## comes before its comma ("EPIC"), else nothing. (Version 121: an epic found part's name can fill most of the line.)
+static func foot_state(f: Font, state: String, room: float) -> String:
+	for words in [state, state.get_slice(",", 0)]:
+		if f.get_string_size(str(words), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= room:
+			return str(words)
+	return ""
 
 
 ## What the foot says of what player i's cursor is on: {name ("" for nothing), state, text}.

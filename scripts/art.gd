@@ -50,6 +50,23 @@ static func texture(rel_path: String) -> Texture2D:
 	return tex
 
 
+## A picture drawn at HALF its size (version 121). The screens are laid out in dots of two window pixels (640 x 360 in
+## a 1280 x 720 window), and the new look's part icons are drawn one picture pixel to a WINDOW pixel ("at true pixel
+## size", the art thread's hand-off): so a 40 x 40 icon is a texture that says it is 20 x 20, and every draw that goes by
+## a texture's size puts it right. `get_image()` still gives the whole picture.
+static func half(rel_path: String) -> Texture2D:
+	var key := "half:" + rel_path
+	if _cache.has(key):
+		return _cache[key]
+	var tex: ImageTexture = null
+	var img := image(ART_DIR + rel_path)
+	if img != null:
+		tex = ImageTexture.create_from_image(img)
+		tex.set_size_override(Vector2i(ceili(img.get_width() * 0.5), ceili(img.get_height() * 0.5)))
+	_cache[key] = tex
+	return tex
+
+
 ## Stand-ins (version 101): a weapon part with no pictures of its own yet borrows another part's, as
 ## art/swing/stand_ins.json says (the new head types, arrowheads and crystal cuts, until the Art builder draws them).
 ## Its own pictures, and its own entry in its book, win as soon as they are there.

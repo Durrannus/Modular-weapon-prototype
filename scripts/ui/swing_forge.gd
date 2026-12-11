@@ -70,6 +70,7 @@ const LOSS := Color("#ff6a4a")              # compare: it would go down
 const SWORD_TOP := 4.0
 const SWORD_SLACK := 7.0     # what a sword too tall for that may borrow (4 above, 3 below)
 const CENTRE_X := 214.0      # the weapon stands here, between the tray and the niche
+const WELL_W := 104.0        # the room there: a head wider than this at its size is drawn a size smaller (version 121)
 const SWORD_BOTTOM := 326.0  # the pommel sits just above the anvil
 var sword_bottom := SWORD_BOTTOM
 
@@ -536,58 +537,60 @@ func _scroll_tray(by: float) -> void:
 const TROPHY_WORD := "Trophy"
 
 ## Every part id, in tray order (the cave and the Highlands show the owned ones from this list). Since version 103 the
-## anvil's tin, copper and bronze parts come between the wooden and the iron ones.
-const ALL_BLADES := ["wooden_blade", "tin_dagger", "tin_sabre", "tin_blade", "tin_rapier", "tin_falchion",
-	"tin_greatsword", "copper_dagger", "copper_sabre", "copper_broadsword", "copper_rapier", "copper_falchion",
-	"copper_greatsword", "bronze_dagger", "bronze_sabre", "bronze_broadsword", "bronze_rapier", "bronze_falchion",
-	"bronze_greatsword", "iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion",
-	"iron_greatsword",
-	"copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab"]
-const ALL_GRIPS := ["wooden_grip", "tin_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip",
-	"rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip"]
-const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "tin_longbow", "tin_recurve", "tin_hunters",
-	"copper_shortbow", "copper_longbow", "copper_recurve", "copper_hunters", "bronze_shortbow", "bronze_longbow",
-	"bronze_recurve", "bronze_hunters", "iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters",
-	"goatsinew_limbs"]
-const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "wrapped_bow_grip", "horn_bow_grip",
-	"harehide_grip", "ptarmigan_grip"]
-const ALL_HEADS := ["wooden_maul", "tin_maul", "tin_warhammer", "tin_spiked", "tin_sledge", "copper_maul",
-	"copper_warhammer", "copper_spiked", "copper_sledge", "bronze_maul", "bronze_warhammer", "bronze_spiked",
-	"bronze_sledge", "iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge",
-	"quarry_sledge", "scrap_spiked"]
-const ALL_HAFTS := ["wooden_haft", "tin_haft", "bound_haft", "studded_haft",
-	"goathorn_haft", "houndleather_haft"]
+## anvil's tin, copper and bronze parts come between the wooden and the iron ones; since version 121 (the 9 December
+## plan) the anvil makes each weapon's three middle types and one grip and one pommel-type part, and a found part,
+## whose id says what was rolled (SwingBuild.BASES), comes after its row's own (`_found_owned`).
+const ALL_BLADES := ["wooden_blade", "tin_sabre", "tin_blade", "tin_falchion", "copper_sabre", "copper_broadsword",
+	"copper_falchion", "bronze_sabre", "bronze_broadsword", "bronze_falchion", "iron_dagger", "iron_sabre",
+	"iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword", "faultline_blade"]
+const ALL_GRIPS := ["wooden_grip", "tin_grip", "copper_grip", "bronze_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip"]
+const ALL_LIMBS := ["wooden_shortbow", "tin_shortbow", "tin_flatbow", "tin_warbow", "copper_shortbow", "copper_flatbow",
+	"copper_warbow", "bronze_shortbow", "bronze_flatbow", "bronze_warbow", "iron_shortbow", "iron_longbow", "iron_recurve",
+	"cliffstone_limbs"]
+const ALL_BOW_GRIPS := ["wooden_bow_grip", "tin_bow_grip", "copper_bow_grip", "bronze_bow_grip", "wrapped_bow_grip", "horn_bow_grip"]
+const ALL_HEADS := ["wooden_maul", "tin_maul", "tin_warhammer", "tin_spiked", "copper_maul", "copper_warhammer",
+	"copper_spiked", "bronze_maul", "bronze_warhammer", "bronze_spiked", "iron_maul", "iron_warhammer", "iron_spiked",
+	"iron_sledge", "cairn_head"]
+const ALL_HAFTS := ["wooden_haft", "tin_haft", "copper_haft", "bronze_haft", "bound_haft", "studded_haft"]
 ## (The storm head is in the lab only since version 101: an old save that has it keeps it, but the forge never shows it.)
-const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "tin_wand", "tin_rod", "tin_orb",
-	"copper_apprentice", "copper_wand", "copper_rod", "copper_orb", "bronze_apprentice", "bronze_wand", "bronze_rod",
-	"bronze_orb", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb",
-	"geode_head"]
-const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "heather_shaft", "carved_shaft", "twisted_shaft",
-	"goathorn_shaft", "old_keepers_shaft"]
-const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string",
-	"twisted_sinew", "goathair_string"]     # (version 86: the workbench's gut string)
-const ALL_POMMELS := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel", "tin_knob", "scrapweight_pommel", "slingstone_pommel", "houndtooth_pommel", "cairnstone_pommel"]
-const ALL_WEIGHTS := ["plain_weight", "keen_weight", "heavy_weight", "light_weight", "boulder_weight"]
-const ALL_CAPS := ["plain_cap", "keen_cap", "heavy_cap", "light_cap", "ptarmigan_cap"]
-## What the test arena's forge offers (version 105): the test parts and every found part (at no roll), to try them.
-const ARENA_BLADES := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword", "copper_dirk", "goblin_chopper", "ochre_sabre", "slingers_needle", "brutes_slab"]
-const ARENA_GRIPS := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip", "rope_grip", "houndhide_grip", "ochre_grip", "quarrymans_grip", "cliffbone_grip"]
-const ARENA_POMMELS := ALL_POMMELS
-const ARENA_LIMBS := ["iron_shortbow", "iron_longbow", "iron_recurve", "iron_hunters", "goatsinew_limbs", "shale_limbs"]
-const ARENA_BOW_GRIPS := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip", "harehide_grip", "ptarmigan_grip"]
-const ARENA_STRINGS := ["plain_string", "keen_string", "heavy_string", "light_string", "twisted_sinew", "goathair_string"]
-const ARENA_HEADS := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge", "quarry_sledge", "scrap_spiked"]
-const ARENA_HAFTS := ["wooden_haft", "bound_haft", "studded_haft", "goathorn_haft", "houndleather_haft"]
-const ARENA_STAFF_HEADS := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb", "geode_head"]
-const ARENA_SHAFTS := ["wooden_shaft", "carved_shaft", "twisted_shaft", "goathorn_shaft", "old_keepers_shaft"]
-const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "tin_broadhead", "tin_bodkin", "tin_fletched", "tin_barbed",
-	"copper_arrows", "copper_broadhead", "copper_bodkin", "copper_fletched", "copper_barbed", "bronze_arrows",
-	"bronze_broadhead", "bronze_bodkin", "bronze_fletched", "bronze_barbed", "iron_arrows", "iron_broadhead",
+const ALL_STAFF_HEADS := ["wooden_apprentice", "tin_apprentice", "tin_fork", "tin_knot", "copper_apprentice", "copper_fork",
+	"copper_knot", "bronze_apprentice", "bronze_fork", "bronze_knot", "iron_apprentice", "iron_wand", "iron_rod", "iron_orb"]
+const ALL_SHAFTS := ["wooden_shaft", "tin_shaft", "copper_shaft", "bronze_shaft", "carved_shaft", "twisted_shaft"]
+const ALL_STRINGS := ["plain_string", "gut_string", "keen_string", "heavy_string", "light_string"]
+const ALL_POMMELS := ["plain_pommel", "tin_knob", "copper_knob", "bronze_knob", "keen_pommel", "heavy_pommel", "light_pommel"]
+const ALL_WEIGHTS := ["plain_weight", "tin_weight", "copper_weight", "bronze_weight", "keen_weight", "heavy_weight", "light_weight"]
+const ALL_CAPS := ["plain_cap", "tin_cap", "copper_cap", "bronze_cap", "keen_cap", "heavy_cap", "light_cap"]
+## What the test arena's forge offers: the test parts, each found base as a rare one at no roll (version 121; it was
+## version 105's found parts) and the Highlands' unique parts, to try them.
+const ARENA_BLADES := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword",
+	"dagger~rare~bronze~0", "rapier~rare~bronze~0", "greatsword~rare~bronze~0", "faultline_blade"]
+const ARENA_GRIPS := ["wooden_grip", "wrapped_grip", "long_grip", "ringed_grip", "gilded_grip",
+	"cliffbone_grip~rare~bronze~0", "ochre_grip~rare~bronze~0", "quarrymans_grip~rare~bronze~0"]
+const ARENA_POMMELS := ["plain_pommel", "keen_pommel", "heavy_pommel", "light_pommel",
+	"slingstone_pommel~rare~bronze~0", "houndtooth_pommel~rare~bronze~0", "scrapweight_pommel~rare~bronze~0"]
+const ARENA_LIMBS := ["iron_shortbow", "iron_longbow", "iron_recurve",
+	"longbow~rare~bronze~0", "recurve~rare~bronze~0", "greatbow~rare~bronze~0", "cliffstone_limbs"]
+const ARENA_BOW_GRIPS := ["wooden_bow_grip", "wrapped_bow_grip", "horn_bow_grip",
+	"ptarmigan_grip~rare~bronze~0", "harehide_grip~rare~bronze~0", "cliffhorn_grip~rare~bronze~0"]
+const ARENA_STRINGS := ["plain_string", "keen_string", "heavy_string", "light_string",
+	"twisted_sinew~rare~bronze~0", "goathair_string~rare~bronze~0", "ochre_cord~rare~bronze~0"]
+const ARENA_HEADS := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge",
+	"sledge~rare~bronze~0", "mallet~rare~bronze~0", "greathaft~rare~bronze~0", "cairn_head"]
+const ARENA_HAFTS := ["wooden_haft", "bound_haft", "studded_haft",
+	"goathorn_haft~rare~bronze~0", "houndleather_haft~rare~bronze~0", "moor_oak_haft~rare~bronze~0"]
+const ARENA_WEIGHTS := ["plain_weight", "keen_weight", "heavy_weight", "light_weight",
+	"boulder_weight~rare~bronze~0", "ochre_weight~rare~bronze~0", "slag_weight~rare~bronze~0"]
+const ARENA_STAFF_HEADS := ["iron_apprentice", "iron_wand", "iron_rod", "iron_orb",
+	"shard~rare~bronze~0", "spire~rare~bronze~0", "orb~rare~bronze~0"]
+const ARENA_SHAFTS := ["wooden_shaft", "carved_shaft", "twisted_shaft",
+	"goathorn_shaft~rare~bronze~0", "heather_shaft~rare~bronze~0", "shalebone_shaft~rare~bronze~0"]
+const ARENA_CAPS := ["plain_cap", "keen_cap", "heavy_cap", "light_cap",
+	"ptarmigan_cap~rare~bronze~0", "old_keepers_cap~rare~bronze~0", "cairnstone_cap~rare~bronze~0"]
+const ARENA_CRYSTALS := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring", "geode_crystal"]
+const ALL_ARROWS := ["wooden_arrows", "tin_arrows", "copper_arrows", "bronze_arrows", "iron_arrows", "iron_broadhead",
 	"iron_bodkin", "iron_fletched", "iron_barbed"]
-const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "tin_cluster", "tin_shard", "tin_spike", "tin_ring",
-	"copper_crystal", "copper_cluster", "copper_shard", "copper_spike", "copper_ring", "bronze_crystal",
-	"bronze_cluster", "bronze_shard", "bronze_spike", "bronze_ring", "iron_crystal", "iron_cluster", "iron_shard",
-	"iron_spike", "iron_ring"]
+const ALL_CRYSTALS := ["sea_glass", "tin_crystal", "copper_crystal", "bronze_crystal", "iron_crystal", "iron_cluster", "iron_shard",
+	"iron_spike", "iron_ring", "geode_crystal"]
 
 ## The rows of the first tab for each weapon, top to bottom:
 ## [heading, card kind, the ids the arena offers, every id (the cave shows the owned ones)].
@@ -598,9 +601,9 @@ const PART_ROWS := {
 	"bow": [["Limbs", "limbs", ARENA_LIMBS, ALL_LIMBS], ["Grip", "bow_grips", ARENA_BOW_GRIPS, ALL_BOW_GRIPS],
 		["String", "strings", ARENA_STRINGS, ALL_STRINGS], ["Arrows", "arrows", SwingBuild.ARROW_ORDER, ALL_ARROWS]],
 	"hammer": [["Head", "heads", ARENA_HEADS, ALL_HEADS], ["Haft", "hafts", ARENA_HAFTS, ALL_HAFTS],
-		["Counterweight", "weights", ALL_WEIGHTS, ALL_WEIGHTS]],
+		["Counterweight", "weights", ARENA_WEIGHTS, ALL_WEIGHTS]],
 	"staff": [["Head", "staff_heads", ARENA_STAFF_HEADS, ALL_STAFF_HEADS], ["Shaft", "shafts", ARENA_SHAFTS, ALL_SHAFTS],
-		["Cap", "caps", ALL_CAPS, ALL_CAPS], ["Crystal", "crystals", SwingBuild.CRYSTAL_ORDER, ALL_CRYSTALS]],
+		["Cap", "caps", ARENA_CAPS, ALL_CAPS], ["Crystal", "crystals", ARENA_CRYSTALS, ALL_CRYSTALS]],
 }
 ## The widest a card may be in each row of a four-row tab.
 const ROW_WIDTHS := {"bow": [64, 34, 34, 40], "staff": [40, 40, 34, 34]}
@@ -641,6 +644,33 @@ func _has(id: String) -> bool:
 	return owned == null or id in owned
 
 
+## The found parts this player owns for one row of the first tab (0 the heads, 1 the grips, 2 the butts), in the
+## bases' order, the better rarities first (version 121).
+func _found_owned(kind: String, row: int) -> Array:
+	var out: Array = []
+	if owned == null or row > 2:
+		return out
+	var part: String = ["head", "grip", "butt"][row]
+	for id in owned:
+		var bits := SwingBuild.found_bits(str(id))
+		if bits.is_empty():
+			continue
+		var b: Dictionary = SwingBuild.BASES[bits["base"]]
+		if str(b["kind"]) == kind and str(b["part"]) == part:
+			out.append(str(id))
+	out.sort_custom(func(x: String, y: String) -> bool:
+		var bx := SwingBuild.found_bits(x)
+		var by := SwingBuild.found_bits(y)
+		var ix := SwingBuild.BASE_ORDER.find(bx["base"])
+		var iy := SwingBuild.BASE_ORDER.find(by["base"])
+		if ix != iy:
+			return ix < iy
+		var rx := SwingBuild.RARITIES.find(bx["rarity"])
+		var ry := SwingBuild.RARITIES.find(by["rarity"])
+		return rx > ry if rx != ry else x < y)
+	return out
+
+
 ## The cards on the current tab: [{id, name, locked}]
 func _cards() -> Array:
 	var out: Array = []
@@ -649,8 +679,8 @@ func _cards() -> Array:
 			# The weapon's own parts, a row for each kind.
 			var rows: Array = PART_ROWS[build.weapon()]
 			for ri in rows.size():
-				for id in (rows[ri][2] if owned == null else rows[ri][3]):
-					if _has(id):
+				for id in ((rows[ri][2] as Array) if owned == null else (rows[ri][3] as Array) + _found_owned(build.weapon(), ri)):
+					if _has(id) and SwingBuild.know(id):
 						var part: Dictionary = _part_table(id)[id]
 						out.append({"id": id, "name": part["name"], "locked": part.get("locked", false), "row": ri, "kind": rows[ri][1]})
 		"runes":
@@ -787,9 +817,9 @@ func _icon_texture(kind: String, id: String) -> Texture2D:
 	match kind:
 		"threads":
 			return Art.texture("spirit/threads/%s_icon.png" % id)
-		"runes", "rare", "pommels", "blades", "grips":
+		"runes", "rare":
 			return Art.texture("swing/%s/%s_icon.png" % [kind, id])
-	return Art.texture("swing/%s/%s_icon.png" % [ICON_DIRS.get(kind, kind), id])
+	return SwordArt.icon(id)          # (a part: the approved icon, else its old tray picture; version 121)
 
 
 func _icon(kind: String, id: String, center: Vector2, part_scale := 2.0, tint := Color.WHITE) -> void:
@@ -812,9 +842,7 @@ func _icon(kind: String, id: String, center: Vector2, part_scale := 2.0, tint :=
 					_:
 						root.draw_colored_polygon(PackedVector2Array([center + Vector2(0, -8), center + Vector2(7, 0), center + Vector2(0, 8), center + Vector2(-7, 0)]), c)
 		"pommels":
-			var ptex := Art.texture("swing/pommels/%s_icon.png" % id)
-			if ptex != null:
-				root.draw_texture(ptex, (center - ptex.get_size() * 0.5).round(), tint)
+			if SwordArt.draw_icon(root, id, center, tint):
 				return
 			# No art: a round knob in the pommel's colour.
 			var pc: Color = SwingBuild.POMMELS[id]["color"]
@@ -822,18 +850,15 @@ func _icon(kind: String, id: String, center: Vector2, part_scale := 2.0, tint :=
 			root.draw_circle(center, 6.5, pc)
 			root.draw_circle(center + Vector2(-2, -2), 2.0, pc.lightened(0.5))
 		"limbs", "bow_grips", "strings", "arrows", "heads", "hafts", "weights", "staff_heads", "shafts", "caps", "crystals":
-			var btex := Art.texture("swing/%s/%s_icon.png" % [ICON_DIRS[kind], id])
-			if btex != null:
-				root.draw_texture(btex, (center - btex.get_size() * 0.5).round(), tint)
+			if SwordArt.draw_icon(root, id, center, tint):
+				pass
 			elif kind == "strings":
 				root.draw_rect(Rect2(center - Vector2(9, 1), Vector2(18, 2)), BowArt.string_color(id))
 			else:
 				root.draw_rect(Rect2(center - Vector2(10, 2), Vector2(20, 4)), Color("#8a6a48"))
 		"blades", "grips":
 			# Its own picture for the tray, lying down with the tip to the right.
-			var card_tex := Art.texture("swing/%s/%s_icon.png" % [kind, id])
-			if card_tex != null:
-				root.draw_texture(card_tex, (center - card_tex.get_size() * 0.5).round(), tint)
+			if SwordArt.draw_icon(root, id, center, tint):
 				return
 			# No picture: the in-hand sprite at 2x, turned on its side.
 			var tex := Art.texture("swing/%s/%s_hand.png" % [kind, id])
@@ -1146,6 +1171,7 @@ func _info_id() -> String:
 
 
 func _name(id: String) -> String:
+	SwingBuild.know(id)      # (a rolled found part is in its table from the first time its id is met: version 121)
 	for w in SwingBuild.WEAPON_ORDER:
 		for table in [SwingBuild.heads_of(w), SwingBuild.grips_of(w), SwingBuild.butts_of(w), SwingBuild.shots_of(w)]:
 			if table.has(id):
@@ -1179,11 +1205,21 @@ func _draw_info() -> void:
 	if id == "":
 		_head("Parts", at + Vector2(14, 14), DIM)
 		return
-	root.draw_string(info_name_font(id), at + Vector2(14, 16), _name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, info_name_size(id), AMBER)
+	var named := info_name_lines(id)
 	var y := at.y + 33.0
+	var step := 12.0
+	if named.size() == 1:
+		root.draw_string(info_name_font(id), at + Vector2(14, 16), _name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, info_name_size(id), AMBER)
+	else:
+		# (A found part's long name, "Heather-Wrapped Shaft of Restlessness", on two lines in the text's own font, and
+		# its sentence a pixel closer so that five lines still fit: version 121.)
+		for k in named.size():
+			root.draw_string(Art.font(Art.TEXT), at + Vector2(14, 12 + 11 * k), str(named[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, AMBER)
+		y = at.y + 37.0
+		step = 11.0
 	for l in info_lines(id):
 		_body(l, Vector2(at.x + 9, y))
-		y += 12
+		y += step
 	if _is_rune(id):
 		_body("Hold %s to preview" % ("LT" if _on_pad() else "Alt"), Vector2(at.x + 9, INFO.end.y - 7), DIM)
 
@@ -1222,6 +1258,23 @@ func info_name_size(id: String) -> int:
 
 func info_name_font(id: String) -> Font:
 	return Art.font(Art.TEXT_BOLD if info_name_size(id) == Art.TEXT_BOLD_SIZE else Art.TEXT)
+
+
+## The name as the plate writes it: one line whenever it fits (bold, or the text's own font), else two lines in the
+## text's font, broken before its "of ..." when both halves fit (an epic found part: "Hound-Leather Haft" / "of the
+## Anchor"). Version 121.
+func info_name_lines(id: String) -> Array:
+	var name := _name(id)
+	var f := Art.font(Art.TEXT)
+	if info_name_size(id) == Art.TEXT_BOLD_SIZE or f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM:
+		return [name]
+	var cut := name.rfind(" of ")
+	if cut > 0:
+		var halves := [name.substr(0, cut), name.substr(cut + 1)]
+		if f.get_string_size(str(halves[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM \
+				and f.get_string_size(str(halves[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM:
+			return halves
+	return _wrap(name, INFO_NAME_ROOM)
 
 
 ## The plate under the spirit (version 90). First what the weapon does, in one
@@ -1555,16 +1608,17 @@ func _on_sword(id: String) -> bool:
 
 func _desc(id: String) -> String:
 	var d := _desc_base(id)
-	# A found part (version 105) says how rare it is and its damage roll.
+	# A found part says how rare it is (its hidden metal and its roll show only in its numbers: version 121).
 	var r := SwingBuild.rarity(id)
-	if r == "unique":
-		d += " %s." % SwingBuild.rarity_words(r)      # (a unique part has no roll: version 110)
-	elif r != "":
-		d += " %s: %s." % [SwingBuild.rarity_words(r), SwingBuild.roll_words(float(build.rolls.get(id, 0.0)))]
+	if r != "":
+		d += " %s." % SwingBuild.rarity_words(r)
 	return d
 
 
 func _desc_base(id: String) -> String:
+	var entry := SwingBuild.part_entry(id)
+	if entry.has("base") or entry.has("made"):
+		return SwingBuild.part_desc(id)
 	if SwingBuild.POMMELS.has(id):
 		return SwingBuild.POMMELS[id]["desc"]
 	if SwingBuild.BLADES.has(id):
@@ -1650,18 +1704,37 @@ func _draw_weapon(ci: CanvasItem) -> void:
 			build.arrows if build.weapon() == "staff" else "")
 
 
+## What of its frame the weapon's picture really fills, in the frame's own pixels: "top" (where it starts, its glow
+## too), "bottom" (where its parts end: what stands on the anvil) and "wide" (how wide its parts are). A weapon put
+## together by the join rule (version 121) is measured as drawn: a found pommel, weight or cap hangs further below
+## its grip than the frame reckons, and a rare, epic or unique head has a glow above it. Any other fills its frame.
+func _drawn_span(size: Vector2) -> Dictionary:
+	var whole: Dictionary = BowArt.joined(build.blade, build.grip) if _bow() \
+		else SwordArt.joined(build.blade, build.grip, build.pommel, build.arrows if build.weapon() == "staff" else "")
+	if whole.is_empty():
+		return {"top": 0.0, "bottom": size.y, "wide": size.x}
+	var solid: Rect2 = whole["solid"]
+	var used: Rect2 = whole["used"]
+	return {"top": minf(used.position.y, 0.0), "bottom": maxf(solid.end.y, size.y), "wide": maxf(solid.size.x, size.x)}
+
+
 ## The weapon big over the anvil, between the tray and the niche.
 func _draw_sword(_stats: Dictionary) -> void:
 	var size := _frame_size()
+	var span := _drawn_span(size)
+	var tall := float(span["bottom"]) - float(span["top"])
 	# Twice its size whenever that fits. A taller sword is drawn smaller, by a
 	# whole number of screen pixels for each of its own, so they stay square.
 	# The very tallest (a greatsword on a long grip) may use the few pixels above
 	# SWORD_TOP and sit a little lower on the anvil, rather than drop a whole size.
+	# (Version 121: by what is really drawn, and a head too wide for the room between
+	# the tray and the spirit's seats is drawn smaller too.)
 	var screen := maxf(roundf(float(get_window().size.y) / 360.0), 1.0)
-	var fit := minf((SWORD_BOTTOM - SWORD_TOP + SWORD_SLACK) / size.y, 2.0)
+	var fit := minf(minf((SWORD_BOTTOM - SWORD_TOP + SWORD_SLACK) / tall, WELL_W / float(span["wide"])), 2.0)
 	zoom = maxf(floorf(fit * screen) / screen, 1.0 / screen)
-	var top_y := maxf(SWORD_BOTTOM - size.y * zoom, minf(SWORD_TOP, 0.0) if size.y * zoom > SWORD_BOTTOM - SWORD_TOP else SWORD_TOP)
-	sword_bottom = top_y + size.y * zoom
+	var roof := minf(SWORD_TOP, 0.0) if tall * zoom > SWORD_BOTTOM - SWORD_TOP else SWORD_TOP
+	var top_y := maxf(SWORD_BOTTOM - float(span["bottom"]) * zoom, roof - float(span["top"]) * zoom)
+	sword_bottom = top_y + float(span["bottom"]) * zoom
 	var top := Vector2(CENTRE_X - size.x * zoom * 0.5, top_y).round()
 	sword_top = top
 	sword_size = size * zoom
@@ -2649,7 +2722,6 @@ func _compare_id() -> String:
 func stats_with(id: String) -> Dictionary:
 	var b := SwingBuild.new()
 	b.set_data(build.get_data())
-	b.rolls = build.rolls      # (found parts' damage rolls, version 105)
 	_fit_part(b, id)
 	return b.compute()
 

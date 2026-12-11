@@ -48,6 +48,24 @@ func _ready() -> void:
 	_add("menu_preset", [_key(KEY_C), _btn(JOY_BUTTON_BACK)])   # the forge: the next loadout preset
 
 
+## A ON A CONTROLLER AS A MENU'S "ACCEPT" (version 121). Godot's own accept action is keys only (Enter, Space), so a
+## screen made of Godot's buttons (the pause menu, the lab) could be walked with the stick or the d-pad but A pressed
+## nothing. Such a screen hands the events it did not use to this: A, down and up, goes on to whichever of the
+## screen's buttons has the focus as the accept action, just as Enter would (so a held - or + in the lab keeps going).
+## True if it was passed on (the caller marks the event handled).
+static func pad_accept(event: InputEvent, screen: Node) -> bool:
+	if not (event is InputEventJoypadButton) or (event as InputEventJoypadButton).button_index != JOY_BUTTON_A or screen == null or not screen.is_inside_tree():
+		return false
+	var at := screen.get_viewport().gui_get_focus_owner()
+	if at == null or not (screen == at or screen.is_ancestor_of(at)):
+		return false
+	var accept := InputEventAction.new()
+	accept.action = "ui_accept"
+	accept.pressed = event.is_pressed()
+	Input.parse_input_event(accept)
+	return true
+
+
 func _add(action: String, events: Array) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action, 0.35)

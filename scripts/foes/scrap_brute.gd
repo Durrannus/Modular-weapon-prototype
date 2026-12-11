@@ -263,3 +263,7 @@ func _anim() -> Array:
 	if velocity.length() > 10.0:
 		return ["move", anim_time, true]
 	return ["idle", anim_time, true]
+
+
+func carries_shield() -> bool:
+	return true

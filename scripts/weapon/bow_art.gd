@@ -14,6 +14,7 @@ extends RefCounted
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
+const Joined := preload("res://scripts/weapon/joined.gd")
 
 const DIR := "swing/bow/"
 ## The new art (version 115, Darren 4 Dec: "Add these into game"): the Art
@@ -30,13 +31,18 @@ static func new_book() -> Dictionary:
 	return Art.json("swing/new/parts.json").get("bow", {})
 
 
+## The name a part's pictures go by (a found part's is its base and its look: SwordArt.art, version 121).
+static func art(id: String) -> String:
+	return SwingBuild.art_of(id)
+
+
 static func is_new(kind: String, id: String) -> bool:
-	return new_book().get(kind, {}).has(id)
+	return new_book().get(kind, {}).has(art(id))
 
 
 static func _part(kind: String, id: String, scale: String) -> Dictionary:
 	if is_new(kind, id):
-		return new_book()[kind][id].get(scale, {})
+		return new_book()[kind][art(id)].get(scale, {})
 	return data().get(kind, {}).get(id, {}).get(scale, {})
 
 
@@ -57,10 +63,10 @@ static func arrow_px(arrows: String) -> float:
 ## when it has one) or the old one.
 static func _pic(kind: String, id: String, what: String, limbs := "") -> Texture2D:
 	if is_new(kind, id):
-		var stem := NEW_DIR + "%s/%s_%s" % [kind, id, what]
+		var stem := NEW_DIR + "%s/%s_%s" % [kind, art(id), what]
 		if kind == "grips" and limbs != "":
 			var metal := SwingBuild.metal_of(limbs)
-			var have: Array = Art.json("swing/new/parts.json").get("metal_fittings", {}).get("bow/grips/" + id, [])
+			var have: Array = Art.json("swing/new/parts.json").get("metal_fittings", {}).get("bow/grips/" + art(id), [])
 			if metal != "" and metal != "tin" and have.has(metal):
 				var t := Art.texture(stem + "@" + metal + ".png")
 				if t != null:
@@ -375,6 +381,22 @@ static func draw_forge(ci: CanvasItem, limbs: String, grip: String, string: Stri
 		ci.draw_texture(arrow, origin + Vector2((ends[0] as Vector2).x, hold.y - floorf(arrow.get_height() * 0.5)), tint)
 
 
+## A new bow's limbs and grip put together by the join rule (Joined, version 121), at the forge's size: {"tex", "at",
+## "solid", "used"}, measured from the frame's corner, or {} when either is not drawn in the new look.
+static func joined(limbs: String, grip: String) -> Dictionary:
+	if not is_new("limbs", limbs) or not is_new("grips", grip):
+		return {}
+	var key := "bow|%s|%s|%s" % [art(limbs), art(grip), SwingBuild.metal_of(limbs)]
+	if Joined._made.has(key):
+		return Joined._made[key]
+	var bow := _pic("limbs", limbs, "forge")
+	var g := _pic("grips", grip, "forge", limbs)
+	if bow == null or g == null:
+		return {}
+	return Joined.of(key, [{"tex": bow, "at": Vector2.ZERO, "rarity": SwingBuild.rarity(limbs)},
+		{"tex": g, "at": forge_places(limbs, grip)[1], "rarity": SwingBuild.rarity(grip)}])
+
+
 ## The new art's bow on the anvil: the string, the whole bow, its grip, an arrow
 ## across the hold with its tail on the string.
 static func _draw_new_forge(ci: CanvasItem, limbs: String, grip: String, string: String, arrows: String,
@@ -386,11 +408,16 @@ static func _draw_new_forge(ci: CanvasItem, limbs: String, grip: String, string:
 	var bottom: Vector2 = ends[1]
 	ci.draw_rect(Rect2(origin + top, Vector2(2, bottom.y - top.y + 1.0)), cord)
 	var bow := _pic("limbs", limbs, "forge")
-	if bow != null:
-		ci.draw_texture(bow, origin, tint)
 	var g := _pic("grips", grip, "forge", limbs)
-	if g != null:
-		ci.draw_texture(g, origin + (forge_places(limbs, grip)[1] as Vector2), tint)
+	# The limbs and the grip are one picture, put together by the join rule (version 121).
+	var whole := joined(limbs, grip)
+	if not whole.is_empty():
+		ci.draw_texture(whole["tex"], origin + (whole["at"] as Vector2), tint)
+	else:
+		if bow != null:
+			ci.draw_texture(bow, origin, tint)
+		if g != null:
+			ci.draw_texture(g, origin + (forge_places(limbs, grip)[1] as Vector2), tint)
 	var arrow := _pic("arrows", arrows, "forge")
 	if arrow != null:
 		var nk := _xy(_part("arrows", arrows, "forge"), "nock", Vector2(0, arrow.get_height() * 0.5))

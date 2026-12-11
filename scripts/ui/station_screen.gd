@@ -359,7 +359,7 @@ func well_w(key: String) -> float:
 	if str(rec.get("gives", "")) != "part":
 		return 34.0
 	var tex: Texture2D = stations.part_icon(str(rec.get("id", "")))
-	return 34.0 if tex == null else maxf(34.0, _used_of(str(rec["id"]), tex).size.x + 8.0)
+	return 34.0 if tex == null else maxf(34.0, tex.get_size().x + 8.0)
 
 
 ## Draws what a recipe makes in the middle of `r`, one art pixel to one pixel.
@@ -368,10 +368,10 @@ func draw_made(key: String, r: Rect2) -> void:
 	var id := str(rec.get("id", ""))
 	match str(rec.get("gives", "")):
 		"part":
+			# (Its icon whole, in the middle: the new look's icons are all one size, version 121.)
 			var tex: Texture2D = stations.part_icon(id)
 			if tex != null:
-				var used := _used_of(id, tex)
-				root.draw_texture_rect_region(tex, Rect2((r.position + (r.size - used.size) * 0.5).floor(), used.size), used)
+				root.draw_texture(tex, (r.position + (r.size - tex.get_size()) * 0.5).floor())
 		"pack", "satchel":
 			var one := ItemArt.size(id)
 			if one != Vector2.ZERO:

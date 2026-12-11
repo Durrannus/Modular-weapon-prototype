@@ -326,12 +326,20 @@ func _run() -> void:
 	# --- The new look's body (version 117): Darren's approved animations, the weapon drawn into the frames -------------
 	# (The sprite thread's hand-off, 7 December: "Pass all approved to prototype builder"; HeldArt, art/body/held/.)
 	var unit := {"tin_blade": ["bronze_broadsword", "tin"], "tin_sabre": ["copper_sabre", "tin"], "copper_falchion": ["copper_sabre", "copper"],
-		"bronze_greatsword": ["bronze_broadsword", "bronze"], "tin_maul": ["tin_maul", "tin"], "copper_maul": ["copper_warhammer", "copper"],
-		"tin_spiked": ["copper_warhammer", "tin"], "tin_shortbow": ["tin_shortbow", "tin"], "bronze_recurve": ["copper_recurve", "bronze"],
-		"copper_longbow": ["copper_recurve", "copper"], "tin_apprentice": ["tin_crook", "tin"], "tin_orb": ["copper_orb", "tin"],
-		"iron_sabre": ["copper_sabre", "copper"]}
+		"copper_broadsword": ["bronze_broadsword", "copper"], "tin_maul": ["tin_maul", "tin"], "copper_maul": ["copper_warhammer", "copper"],
+		"tin_spiked": ["copper_warhammer", "tin"], "tin_shortbow": ["tin_shortbow", "tin"], "bronze_warbow": ["copper_recurve", "bronze"],
+		"copper_flatbow": ["copper_recurve", "copper"], "tin_apprentice": ["tin_crook", "tin"], "bronze_knot": ["copper_orb", "bronze"],
+		"iron_sabre": ["copper_sabre", "copper"], "cliffstone_limbs": ["copper_recurve", "bronze"],
+		# A rolled found part (version 121) shows its example as it was drawn, whatever its hidden metal: the metal must
+		# not show (until the parts themselves are drawn in the hand, a later batch).
+		"recurve~rare~bronze~0": ["copper_recurve", "copper"], "recurve~common~tin~4": ["copper_recurve", "copper"],
+		"longbow~common~copper~0": ["tin_shortbow", "tin"], "greatbow~epic~bronze~0~wind": ["tin_shortbow", "tin"],
+		"orb~common~tin~0": ["copper_orb", "copper"], "shard~rare~bronze~0": ["tin_crook", "tin"],
+		"greatsword~epic~bronze~0~damage": ["bronze_broadsword", "bronze"], "dagger~common~tin~-3": ["bronze_broadsword", "bronze"],
+		"sledge~rare~bronze~0": ["tin_maul", "tin"], "greathaft~common~copper~0": ["tin_maul", "tin"]}
 	for id in unit:
 		var kind := "sword"
+		SwingBuild.know(id)
 		for pair in [[SwingBuild.LIMBS, "bow"], [SwingBuild.HEADS, "hammer"], [SwingBuild.STAFF_HEADS, "staff"]]:
 			if (pair[0] as Dictionary).has(id):
 				kind = pair[1]

@@ -171,8 +171,8 @@ func take(d: Dictionary, i: int) -> bool:
 	var n := int(d["n"])
 	var got := 0
 	if Rarity.is_part(item):
-		var roll: float = loot.find_part(i, Rarity.part_of(item), Rarity.roll_of(item))
-		loot.say("Found the %s (%s)" % [Rarity.name_of(item), SwingBuild.roll_words(roll)])
+		loot.find_part(i, Rarity.part_of(item))
+		loot.say("Found the %s" % Rarity.name_of(item))
 		got = n
 	elif Bag.is_boss(item):
 		if loot.holds_piece(i, item):

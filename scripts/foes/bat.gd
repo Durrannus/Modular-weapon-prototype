@@ -156,3 +156,7 @@ func _anim() -> Array:
 	if mode == "dive":
 		return ["dive", anim_time, true]
 	return ["fly", anim_time, true]
+
+
+func flies() -> bool:
+	return true

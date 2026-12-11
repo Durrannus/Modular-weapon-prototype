@@ -4,6 +4,9 @@ extends SceneTree
 ##   godot --headless --path . -s tests/smoke_forge.gd
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const Art := preload("res://scripts/art.gd")
 
 func _init() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -171,9 +174,36 @@ func _check_words(forge) -> void:
 	parts.append_array(SwingBuild.GRIPS.keys())
 	parts.append_array(SwingBuild.POMMELS.keys())
 	parts.append_array(SwingBuild.FITTINGS.keys())
+	# Version 121: the anvil's parts of every weapon, and the found parts as they are rolled (each base common, rare
+	# and epic with each effect it can have) and the four uniques. A found head says its type in a short line, and an
+	# epic's long name takes two lines of the plate.
+	for kind in SwingBuild.WEAPON_ORDER:
+		for metal in SwingBuild.CRAFT_METALS:
+			for id in SwingBuild.made_parts(kind, metal):
+				if not (id in parts):
+					parts.append(id)
+	parts.append_array(SwingBuild.UNIQUE_PARTS)
+	var long_names := 0
+	var rolled: Array = []
+	for base in SwingBuild.BASE_ORDER:
+		rolled.append(SwingBuild.found_id(str(base), "common", "tin", -10))
+		rolled.append(SwingBuild.found_id(str(base), "rare", "bronze", 10))
+		for effect in SwingBuild.effects_for(str(base)):
+			rolled.append(SwingBuild.found_id(str(base), "epic", "bronze", 10, str(effect)))
+	for id in rolled:
+		SwingBuild.know(str(id))
+		parts.append(str(id))
+		if (forge.info_name_lines(str(id)) as Array).size() > 1:
+			long_names += 1
 	for id in parts:
 		_sentence_fits(forge, id)
-	print("sentences fit: ", parts.size(), " parts")
+	print("sentences fit: ", parts.size(), " parts (", long_names, " names on two lines)")
+	if long_names == 0 or (forge.info_name_lines("heather_shaft~epic~bronze~10~restless") as Array) != ["Heather-Wrapped Shaft", "of Restlessness"]:
+		_fail("an epic's long name should break before its \"of\": %s" % [forge.info_name_lines("heather_shaft~epic~bronze~10~restless")])
+	# (The parts rolled for this are taken out of their tables again: the checks below try every part of a table
+	# against every other, and two hundred more would make them many times as long.)
+	for id in rolled:
+		SwingBuild._base_table(str(SwingBuild.found_bits(str(id))["base"])).erase(str(id))
 	# Every rune in the tray has its "hold Alt" picture.
 	for id in SwingBuild.FITTING_ORDER:
 		var fit: Dictionary = SwingBuild.FITTINGS[id]
@@ -469,21 +499,10 @@ func _check_bow(forge, main) -> void:
 		parts.append_array(table.keys())
 	for id in parts:
 		_sentence_fits(forge, id)
-	for id in SwingBuild.LIMBS:
-		for what in ["hand", "forge_upper", "forge_lower", "icon"]:
-			if not _pictured("res://art/swing/bow/limbs/%s_%s.png" % [id, what]):
+	for pair in [["limbs", SwingBuild.LIMBS], ["bow_grips", SwingBuild.BOW_GRIPS], ["strings", SwingBuild.STRINGS], ["arrows", SwingBuild.ARROWS]]:
+		for id in pair[1]:
+			for what in _unpictured(str(pair[0]), str(id)):
 				_fail("%s has no %s picture" % [id, what])
-	for id in SwingBuild.BOW_GRIPS:
-		for what in ["hand", "forge", "icon"]:
-			if not _pictured("res://art/swing/bow/grips/%s_%s.png" % [id, what]):
-				_fail("%s has no %s picture" % [id, what])
-	for id in SwingBuild.ARROWS:
-		for what in ["fly", "stuck", "forge", "icon"]:
-			if not _pictured("res://art/swing/bow/arrows/%s_%s.png" % [id, what]):
-				_fail("%s has no %s picture" % [id, what])
-	for id in SwingBuild.STRINGS:
-		if not _pictured("res://art/swing/bow/strings/%s_icon.png" % id):
-			_fail("%s has no icon" % id)
 	# Every tab draws with the tallest and the smallest bow; the BOW tab's cards
 	# stay inside the tray and don't touch each other.
 	for bow in [["iron_longbow", "horn_bow_grip"], ["wooden_shortbow", "wooden_bow_grip"], ["iron_shortbow", "wrapped_bow_grip"]]:
@@ -614,11 +633,19 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 			_sentence_fits(forge, id)
 			if forge.info_lines(id).is_empty() or str(forge._name(id)) == "":
 				_fail("%s has no name or no sentence" % id)
-			for what in ["hand", "forge", "icon"]:
-				if not _pictured("res://art/swing/%s/%s_%s.png" % [Forge.ICON_DIRS[row[1]], id, what]):
-					_fail("%s has no %s picture" % [id, what])
+			for what in _unpictured(str(row[1]), str(id)):
+				_fail("%s has no %s picture" % [id, what])
 		for id in row[2]:
-			if not row[3].has(id):
+			# (Version 121: a found part is rolled, so it is in no list: a character sees the ones it owns. The
+			# arena's are checked as the listed ones are, and are in the fullest tray below.)
+			if str(id).contains("~"):
+				parts.append(id)
+				_sentence_fits(forge, id)
+				if forge.info_lines(id).is_empty() or str(forge._name(id)) == "":
+					_fail("%s has no name or no sentence" % id)
+				for what in _unpictured(str(row[1]), str(id)):
+					_fail("%s has no %s picture" % [id, what])
+			elif not row[3].has(id):
 				_fail("%s is offered in the arena but is not in the full list" % id)
 	if forge.TABS[0] != "sword" or forge._tab_label(0).to_lower() != weapon:
 		_fail("the first tab should be named after the %s: %s" % [weapon, forge._tab_label(0)])
@@ -643,7 +670,8 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 		var rects: Array = await _tray_rects(forge)
 		var want := 0
 		for row in rows:
-			want += (row[2] if owned == null else row[3]).size()
+			# (The fullest tray: every listed part, and the found ones this character owns: the arena's.)
+			want += (row[2] as Array).size() if owned == null else (row[3] as Array).size() + (row[2] as Array).filter(func(id): return str(id).contains("~")).size()
 		if rects.size() != forge._cards().size() or rects.size() != want:
 			_fail("the %s tab drew %d cards for %d parts" % [weapon, rects.size(), want])
 		for a in rects.size():
@@ -764,9 +792,15 @@ func _sentence_fits(forge, id: String) -> void:
 		_fail("%s has no sentence" % id)
 	if n > room:
 		_fail("%s: its sentence takes %d lines on the info plate (%d fit)" % [id, n, room])
-	var w: float = forge.info_name_font(id).get_string_size(str(forge._name(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, forge.info_name_size(id)).x
-	if w > forge.INFO_NAME_ROOM:
-		_fail("%s: its name is too wide for the info plate (%d px)" % [id, w])
+	# Its name: one line in the bold font or the text's, or two lines in the text's font (version 121).
+	var named: Array = forge.info_name_lines(id)
+	if named.size() > 2:
+		_fail("%s: its name takes %d lines on the info plate" % [id, named.size()])
+	for line in named:
+		var f: Font = forge.info_name_font(id) if named.size() == 1 else Art.font(Art.TEXT)
+		var w: float = f.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, forge.info_name_size(id) if named.size() == 1 else Art.TEXT_SIZE).x
+		if w > forge.INFO_NAME_ROOM:
+			_fail("%s: its name is too wide for the info plate (\"%s\", %d px)" % [id, line, w])
 
 
 ## "What it does" fits its plate with each seat chosen in turn. (On a crowded ring
@@ -1265,12 +1299,38 @@ func _words(lines: Array) -> Array:
 	return out
 
 
-## A part's picture is there: its own, or (version 101) the one it borrows as a stand-in (art/swing/stand_ins.json).
-func _pictured(path: String) -> bool:
-	if FileAccess.file_exists(path):
-		return true
-	var lent: String = load("res://scripts/art.gd").stand_in(path.trim_prefix("res://art/"))
-	return lent != "" and FileAccess.file_exists("res://art/" + lent)
+## What of a part's pictures is missing: in the hand, at the forge, its icon. `row`: the card kind of its row in the
+## forge (Forge.PART_ROWS). (Version 121: a part of the new look keeps its pictures in art/swing/new/, a found one
+## under its look's name, so the art scripts that draw them are asked, not a folder.)
+func _unpictured(row: String, id: String) -> Array:
+	var missing: Array = []
+	match row:
+		"limbs":
+			for what in (["hand", "forge"] if BowArt.is_new("limbs", id) else ["hand", "forge_upper", "forge_lower"]):
+				if BowArt._pic("limbs", id, what) == null:
+					missing.append(what)
+		"bow_grips":
+			for what in ["hand", "forge"]:
+				if BowArt._pic("grips", id, what) == null:
+					missing.append(what)
+		"strings":
+			pass                        # (a string is drawn in code: it has only its icon)
+		"arrows":
+			for what in ["fly", "stuck", "forge"]:
+				if BowArt._pic("arrows", id, what) == null:
+					missing.append(what)
+		"crystals":
+			for what in ["hand", "forge"]:
+				if SwordArt.crystal_texture(id, what) == null:
+					missing.append(what)
+		_:
+			var kind := "blades" if row in ["blades", "heads", "staff_heads"] else ("grips" if row in ["grips", "hafts", "shafts"] else "pommels")
+			for what in ["hand", "forge"]:
+				if SwordArt.part_texture(kind, id, what) == null:
+					missing.append(what)
+	if SwordArt.icon(id) == null:
+		missing.append("icon")
+	return missing
 
 
 ## Every card of the first tab where it is drawn when it is the picked one (version 101: a tray with more cards than fit

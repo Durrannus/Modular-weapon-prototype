@@ -329,11 +329,12 @@ func _rules() -> void:
 	var mixed := SwingBuild.resolve(["twice", "split", "shockwave"])
 	_check(int(mixed["effects"][0]["count"]) == 2 and mixed["effects"][0].get("split", false), "Split goes with the other threads (Twice and Split on one Shockwave)")
 	_check(SwingBuild.sentence(SwingBuild.resolve(["shockwave"])["effects"][0]).find("Split") < 0, "a rune without Split says nothing of it")
-	# The Shale Limbs: a unique find, never in a chest.
-	var shale: Dictionary = SwingBuild.LIMBS.get("shale_limbs", {})
-	_check(shale.get("found", "") == "unique" and SwingBuild.rarity("shale_limbs") == "unique" and SwingBuild.rarity_words("unique") == "A unique find", "the Shale Limbs are a unique find")
-	_check("shale_limbs" in SwingBuild.UNIQUE_PARTS and not ("shale_limbs" in SwingBuild.FOUND_PARTS), "they are never in a chest or dropped (not among the found parts)")
-	_check(SwingBuild.valid_data(["shale_limbs", "wrapped_bow_grip", "plain_string", ["volley", "", "", ""], "iron_arrows"]), "they make a bow")
+	# The Cliffstone Limbs (version 121; they were version 110's Shale Limbs): a unique find, never in a chest.
+	var shale: Dictionary = SwingBuild.LIMBS.get("cliffstone_limbs", {})
+	_check(shale.get("found", "") == "legendary" and SwingBuild.rarity("cliffstone_limbs") == "legendary" and SwingBuild.rarity_words("legendary") == "Legendary", "the Cliffstone Limbs are a unique part: legendary")
+	_check("cliffstone_limbs" in SwingBuild.UNIQUE_PARTS and not SwingBuild.BASES.has("cliffstone_limbs") and not SwingBuild.LIMBS.has("shale_limbs") and SwingBuild.renew("shale_limbs") == "cliffstone_limbs",
+		"they are never in a chest or dropped (not among the bases loot rolls), and an older save's Shale Limbs become them")
+	_check(SwingBuild.valid_data(["cliffstone_limbs", "wrapped_bow_grip", "plain_string", ["volley", "", "", ""], "iron_arrows"]), "they make a bow")
 
 
 # --- The sword ----------------------------------------------------------------------------------------------------
@@ -714,12 +715,12 @@ func _staff_runes() -> void:
 
 func _shale() -> void:
 	var back := []
-	for limbs in ["tin_recurve", "shale_limbs"]:
+	for limbs in ["recurve~rare~bronze~0", "cliffstone_limbs"]:
 		await _bow("volley", false, limbs)
 		back.append(float(p.weapon.get("volley_refund", 0.0)))
-	_check(back == [0.0, SwingBuild.SHALE_REFUND], "only the Shale Limbs bring Volley back sooner (%s)" % str(back))
+	_check(back == [0.0, SwingBuild.SHALE_REFUND], "only the Cliffstone Limbs bring Volley back sooner, not a found Recurve (%s)" % str(back))
 	var gained := []
-	for limbs in ["tin_recurve", "shale_limbs"]:
+	for limbs in ["recurve~rare~bronze~0", "cliffstone_limbs"]:
 		await _bow("volley", false, limbs)
 		_slime(Vector2(110, 0))
 		p._fire_rune_now(_q())
@@ -788,7 +789,7 @@ func _finds() -> void:
 				print("      seed %d: %s at %s, %.1f tiles from %s" % [seed_value, f["id"], str(t), Vector2(t).distance_to(want), str(want)])
 	_check(all == 5, "every world has its three finds, the same each time it is made (%d of 5)" % all)
 	_check(placed == 15 and clear == 15, "each lies on open ground, clear of the chests, the waystone and Pip (%d, %d of 15)" % [placed, clear])
-	_check(by_place == 15, "the Wider thread and the Shale Limbs by their place's cairn, the Split thread in the Quarry's old cut (%d of 15)" % by_place)
+	_check(by_place == 15, "the Wider thread and the Cliffstone Limbs by their place's cairn, the Split thread in the Quarry's old cut (%d of 15)" % by_place)
 
 	# Taking one: a stand-in for the Highlands scene.
 	var game := FakeGame.new()
@@ -805,7 +806,7 @@ func _finds() -> void:
 	game.add_child(finds)
 	var plan := [{"id": "wider", "name": "the Wider thread", "site": "watchpost", "tile": Vector2i(10, 10), "foot": Vector2(168, 172)},
 		{"id": "split", "name": "the Split thread", "site": "quarry", "tile": Vector2i(20, 10), "foot": Vector2(328, 172)},
-		{"id": "shale_limbs", "name": "the Shale Limbs", "site": "gorge", "tile": Vector2i(30, 10), "foot": Vector2(488, 172)}]
+		{"id": "cliffstone_limbs", "name": "the Cliffstone Limbs", "site": "gorge", "tile": Vector2i(30, 10), "foot": Vector2(488, 172)}]
 	finds.setup(plan)
 	await _frames(2)
 	_check(game.interactables.size() == 3 and str(game.interactables[1]["text"]) == "Take the Split thread", "each find is something to take where it lies (E or F, or Y on a pad)")
@@ -816,7 +817,7 @@ func _finds() -> void:
 	_check(not finds.spots[1]["node"].visible and not (game.interactables[1]["can"] as Callable).call(0) and not finds.take(0, 1), "then it is gone for them, and can't be taken twice")
 	_check(loot.said.size() == 1 and str(loot.said[0]).contains("the Split thread") and str(loot.said[0]).contains("forge"), "and they are told where to use it (\"%s\")" % (loot.said[0] if not loot.said.is_empty() else ""))
 	finds.take(0, 2)
-	_check("shale_limbs" in game.owned[0] and str(loot.said[-1]).contains("unique bow part"), "the Shale Limbs go to the parts they can fit at the forge")
+	_check("cliffstone_limbs" in game.owned[0] and str(loot.said[-1]).contains("unique bow part"), "the Cliffstone Limbs go to the parts they can fit at the forge")
 	_check(finds.spots[0]["node"].visible, "what they have not taken still lies there")
 	game.owned = [null]
 	_check(finds.has(0, 0) and not finds.wanted(0), "a character who can use every part (the test ones) has them all already")

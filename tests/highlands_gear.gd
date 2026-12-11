@@ -787,6 +787,8 @@ func _found() -> void:
 	var part_was := float(Loot.ELITE_PART)
 	Loot.ELITE_GIFT = 1.0
 	Loot.ELITE_PART = 0.0
+	var enemy_part_was := float(Loot.ENEMY_PART)
+	Loot.ENEMY_PART = 0.0
 	Sim.seed_with(11)
 	var elite = Make.make("shaman", true)
 	g.world.add_child(elite)
@@ -810,6 +812,7 @@ func _found() -> void:
 	_check(loot.said.contains("Warhorn") and drops.has(str(Loot.HORN["hound"])) and loot.pieces_of(0).is_empty(), "an elite's piece of the Warhorn keeps the screen's line (\"%s\")" % loot.said)
 	Loot.ELITE_GIFT = was
 	Loot.ELITE_PART = part_was
+	Loot.ENEMY_PART = enemy_part_was
 	elite.queue_free()
 	hound.queue_free()
 	await _leave(g)
@@ -1457,8 +1460,10 @@ func _equipment() -> void:
 		_check(pix_width(str(l[0])) + 6.0 + pix_width(str(l[1])) <= PackScreen.NUM_W, "\"%s  %s\" fits the numbers' column" % [l[0], l[1]])
 	_check(PackScreen.FIT_X + PackScreen.NAME_ROOM < PackScreen.NUM_X and PackScreen.FIT_X + 11.0 + PackScreen.FIT_ROOM < PackScreen.NUM_X, "(the weapon's name and the fitted lines stop short of the numbers)")
 	# The whole weapon in its well, whatever it is.
-	# (Version 115: its grip and pommel are the approved parts' pictures, its iron blade the old one, a stand-in.)
-	_check(packs.weapon_size(0) == Vector2(38, 126) and packs.weapon_zoom(0) == 1.0, "the Iron Broadsword stands whole in the well at the forge's own size (%s)" % str(packs.weapon_size(0)))
+	# (Version 115: its grip and pommel are the approved parts' pictures, its iron blade the old one, a stand-in.
+	# Version 121: a Highlands character's wrapped grip and plain pommel are the anvil's tin grip and tin knob now, whose
+	# pictures are two pixels shorter together.)
+	_check(packs.weapon_size(0) == Vector2(38, 122) and packs.weapon_zoom(0) == 1.0, "the Iron Broadsword stands whole in the well at the forge's own size (%s)" % str(packs.weapon_size(0)))
 	var kinds: Array = [["sword", "iron_greatsword", "long_grip"], ["staff", "wooden_apprentice", ""], ["bow", "", ""], ["hammer", "", ""]]
 	for kit in kinds:
 		if g.builds[0].weapon() != str(kit[0]):

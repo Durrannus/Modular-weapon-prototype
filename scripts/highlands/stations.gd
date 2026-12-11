@@ -52,6 +52,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
@@ -81,12 +82,9 @@ const RECIPES := {
 	"workbench": [
 		{"key": "hide_pack", "gives": "pack", "id": "pack_hide", "level": 1},
 		{"key": "hide_satchel", "gives": "satchel", "id": "satchel_hide", "level": 1},
-		{"key": "wrapped_grip", "gives": "part", "id": "wrapped_grip"},
-		{"key": "wrapped_bow_grip", "gives": "part", "id": "wrapped_bow_grip"},
-		{"key": "horn_bow_grip", "gives": "part", "id": "horn_bow_grip"},
+		# (Version 86's two-seat and three-seat grips are gone from here with the 9 December plan, version 121: each
+		# weapon has one crafted grip, made at the anvil in each metal, and the rest are found.)
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
-		{"key": "bound_haft", "gives": "part", "id": "bound_haft"},
-		{"key": "heather_shaft", "gives": "part", "id": "heather_shaft"},
 	],
 	"anvil": [
 		{"key": "tin_helm", "gives": "item", "id": "tin_helm", "n": 1},
@@ -107,9 +105,7 @@ const RECIPES := {
 static var NEEDS := {
 	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1},
 	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
-	"wrapped_grip": {"hide_small": 2, "wood": 1}, "wrapped_bow_grip": {"hide_small": 2, "wood": 1},
-	"horn_bow_grip": {"goat_horn": 2, "hide_small": 1, "wood": 1}, "gut_string": {"gut": 2},
-	"bound_haft": {"wood": 2, "hide_small": 2}, "heather_shaft": {"heather": 3, "wood": 2},
+	"gut_string": {"gut": 2},
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
@@ -121,10 +117,12 @@ static var NEEDS := {
 const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"]}
 const PAGE_NAMES := {"": "Armour, tools", "sword": "Swords", "bow": "Bows", "arrows": "Arrows", "hammer": "Hammers",
 	"staff": "Staffs", "crystals": "Crystals"}
-## What a weapon part takes at the anvil, by its page ("bar": bars of its own metal). Claude's numbers.
+## What a weapon part takes at the anvil, by its page ("bar": bars of its own metal). Claude's numbers. "grip" and
+## "butt" (version 121) are a weapon's crafted grip-type and pommel-type part, on its own page.
 static var PART_NEEDS := {
 	"sword": {"bar": 3}, "bow": {"bar": 2, "wood": 2}, "arrows": {"bar": 1, "feather": 2, "wood": 1},
 	"hammer": {"bar": 4}, "staff": {"bar": 2, "wood": 1}, "crystals": {"bar": 2},
+	"grip": {"bar": 1, "wood": 1}, "butt": {"bar": 1},
 }
 
 ## What the blueprints are called (Pip sells them: folk.gd), by what they teach.
@@ -278,6 +276,10 @@ static func made_recipes() -> Dictionary:
 			for kind in SwingBuild.WEAPON_ORDER:
 				for shape in SwingBuild.CRAFT_HEADS.get(kind, []):
 					_add_made(SwingBuild.made_head(kind, metal, shape), kind, metal)
+				for fit in SwingBuild.CRAFT_FITS.get(kind, []):
+					var id := "%s_%s" % [metal, fit]
+					_add_made(id, kind, metal)
+					_made[id]["needs"] = str(SwingBuild.part_entry(id).get("made", "grip"))
 			for kind in SwingBuild.CRAFT_SHOTS:
 				for type in SwingBuild.CRAFT_SHOTS[kind]:
 					_add_made(SwingBuild.made_shot(kind, metal, type), "arrows" if kind == "bow" else "crystals", metal)
@@ -322,7 +324,7 @@ static func needs_of(key: String) -> Dictionary:
 	if made_recipes().has(key):
 		var r: Dictionary = _made[key]
 		var out := {}
-		var want: Dictionary = PART_NEEDS.get(str(r["page"]), {})
+		var want: Dictionary = PART_NEEDS.get(str(r.get("needs", r["page"])), {})
 		for item in want:
 			out["%s_bar" % str(r["metal"]) if str(item) == "bar" else str(item)] = int(want[item])
 		return out
@@ -374,29 +376,23 @@ static func part_place(id: String) -> Array:
 	for pair in [[SwingBuild.GRIPS, "grip", "sword"], [SwingBuild.BOW_GRIPS, "grip", "bow"], [SwingBuild.STRINGS, "string", "bow"],
 			[SwingBuild.ARROWS, "arrows", "bow"], [SwingBuild.HAFTS, "haft", "hammer"], [SwingBuild.SHAFTS, "shaft", "staff"],
 			[SwingBuild.BLADES, "blade", "sword"], [SwingBuild.LIMBS, "limbs", "bow"], [SwingBuild.HEADS, "head", "hammer"],
-			[SwingBuild.STAFF_HEADS, "head", "staff"], [SwingBuild.CRYSTALS, "crystal", "staff"]]:
+			[SwingBuild.STAFF_HEADS, "head", "staff"], [SwingBuild.CRYSTALS, "crystal", "staff"],
+			# (The pommel-type parts the anvil makes since version 121: a knob, a plain weight, an end cap.)
+			[SwingBuild.POMMELS, "pommel", "sword"], [SwingBuild.WEIGHTS, "counterweight", "hammer"], [SwingBuild.CAPS, "cap", "staff"]]:
 		if (pair[0] as Dictionary).has(id):
 			return [pair[1], pair[2]]
 	return []
 
 
 static func part_info(id: String) -> Dictionary:
-	for table in [SwingBuild.GRIPS, SwingBuild.BOW_GRIPS, SwingBuild.STRINGS, SwingBuild.ARROWS, SwingBuild.HAFTS, SwingBuild.SHAFTS,
-			SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS, SwingBuild.CRYSTALS]:
-		if (table as Dictionary).has(id):
-			return table[id]
-	return {}
+	return SwingBuild.part_entry(id)
 
 
-## Where a part's small picture is (its forge tray icon).
+## A part's small picture (its icon: SwordArt.icon, version 121).
 static func part_icon(id: String) -> Texture2D:
-	var dirs := {"grip:sword": "grips", "grip:bow": "bow/grips", "string:bow": "bow/strings", "arrows:bow": "bow/arrows",
-		"haft:hammer": "hammer/hafts", "shaft:staff": "staff/shafts", "blade:sword": "blades", "limbs:bow": "bow/limbs",
-		"head:hammer": "hammer/heads", "head:staff": "staff/heads", "crystal:staff": "staff/crystals"}
-	var place := part_place(id)
-	if place.is_empty():
+	if part_place(id).is_empty():
 		return null
-	return Art.texture("swing/%s/%s_icon.png" % [dirs["%s:%s" % [place[0], place[1]]], id])
+	return SwordArt.icon(id)
 
 
 ## What a recipe makes is called.
@@ -447,6 +443,8 @@ func text_of(key: String) -> String:
 
 ## What a made part's metal does, in a few words (version 103).
 static func _metal_words(id: String, metal: String) -> String:
+	if SwingBuild.part_entry(id).has("made"):
+		return ""      # (a crafted grip or pommel-type part says what its metal gives in its own words)
 	var more := roundi((float(SwingBuild.METALS.get(metal, 5.0)) / float(SwingBuild.METALS["tin"]) - 1.0) * 100.0)
 	var said := "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
 	# (A bow's or a staff's metal is half its limbs' or head's and half its arrows' or crystal's since version 105.)

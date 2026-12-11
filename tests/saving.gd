@@ -700,12 +700,15 @@ func _two_players() -> void:
 	var b := Save.fresh(C, [a["id"]])
 	var w := Save.fresh(W)
 	w["seed"] = 77
-	var built := ["wooden_maul", "wooden_haft", "plain_weight", ["quake"]]
-	var carry := {"builds": [built], "owned": [["wooden_maul", "wooden_haft", "plain_weight", "quake"]], "spirit": [true]}
+	# (Version 121: up here the cave's plain counterweight is the anvil's tin one, from the moment they arrive.)
+	var brought := ["wooden_maul", "wooden_haft", "plain_weight", ["quake"]]
+	var built := ["wooden_maul", "wooden_haft", "tin_weight", ["quake"]]
+	var carry := {"builds": [brought], "owned": [["wooden_maul", "wooden_haft", "plain_weight", "quake"]], "spirit": [true]}
+	var had := ["wooden_maul", "wooden_haft", "tin_weight", "quake"]
 	var g = _game([a, b], w, carry)
 	await _frames(5)
 	_check(g.players.size() == 2 and g.swaps == [false, true] and g.can_swap, "two players: the one from the cave has what they built, the new one the four tin weapons")
-	_check(g.builds[0].get_data() == built and g.owned[0] == carry["owned"][0] and g.owned[1] == SwingBuild.kit_owned(SwingBuild.TIN_KIT), "(the cave's hammer and its parts; the new one's tin weapons' parts)")
+	_check(g.builds[0].get_data() == built and g.owned[0] == had and g.owned[1] == SwingBuild.kit_owned(SwingBuild.TIN_KIT), "(the cave's hammer and its parts, its plain counterweight the tin one up here; the new one's tin weapons' parts)")
 	g.swap_weapon(0)
 	g.swap_weapon(1, "staff")
 	_check(g.builds[0].weapon() == "hammer" and g.builds[1].weapon() == "staff", "only the one with four weapons swaps between them")
@@ -715,14 +718,14 @@ func _two_players() -> void:
 	await _leave(g)
 	var ca := Save.read(C, "character_1")
 	var cb := Save.read(C, "character_2")
-	_check(ca["weapons"]["hand"] == built and ca["swap"] == false and ca["owned"] == carry["owned"][0] and JSON.stringify(ca["bag"]).contains("stone") and not JSON.stringify(ca["bag"]).contains("wood"),
+	_check(ca["weapons"]["hand"] == built and ca["swap"] == false and ca["owned"] == had and JSON.stringify(ca["bag"]).contains("stone") and not JSON.stringify(ca["bag"]).contains("wood"),
 		"each player's character is its own file: player one's has the hammer, its parts and the stone")
 	_check(cb["swap"] == true and cb["owned"] == SwingBuild.kit_owned(SwingBuild.TIN_KIT) and JSON.stringify(cb["bag"]).contains("wood") and int(cb["tool"]) == 3 and SwingBuild.weapon_of(cb["weapons"]["hand"][0]) == "staff",
 		"player two's has the four weapons, the wood and the mallet picked")
 	# The other way round next time: whoever picks a character plays it.
 	g = _game([cb, ca], Save.read(W, "world_1"))
 	await _frames(5)
-	_check(g.swaps == [true, false] and g.builds[1].get_data() == built and g.owned[1] == carry["owned"][0] and g.tools.hands[0].bag.count("wood") == 6 and g.tools.hands[1].bag.count("stone") == 4 and g.tools.hands[0].tool == 2,
+	_check(g.swaps == [true, false] and g.builds[1].get_data() == built and g.owned[1] == had and g.tools.hands[0].bag.count("wood") == 6 and g.tools.hands[1].bag.count("stone") == 4 and g.tools.hands[0].tool == 2,
 		"the characters can change hands: each brings its own weapons, parts, tools and bag")
 	_check(g.players[1].with_spirit, "(and its forge spirit)")
 	await _leave(g)
@@ -919,14 +922,15 @@ func _front_door() -> void:
 	_check(is_instance_valid(boot.title) and JSON.stringify(Save.read(C, "character_1")["bag"]).contains("stone"), "going back to the title saves")
 
 	# Up the cave's stairs.
-	var built := ["wooden_shortbow", "wooden_bow_grip", "plain_string", ["volley"], "wooden_arrows"]
+	# (Version 121: up here the cave's plain string is the gut string, every bow's crafted one, from the moment you arrive.)
+	var built := ["wooden_shortbow", "wooden_bow_grip", "gut_string", ["volley"], "wooden_arrows"]
 	boot.last_inputs = [PlayerInput.make("script")]
-	boot._out_of_cave({"builds": [built], "owned": [["wooden_shortbow", "wooden_bow_grip", "plain_string", "wooden_arrows", "volley"]], "spirit": [true]})
+	boot._out_of_cave({"builds": [["wooden_shortbow", "wooden_bow_grip", "plain_string", ["volley"], "wooden_arrows"]], "owned": [["wooden_shortbow", "wooden_bow_grip", "plain_string", "wooden_arrows", "volley"]], "spirit": [true]})
 	await _frames(40)
 	_check(boot.game is Highlands and boot.game.characters[0].get("id") == "character_2" and boot.game.world_save.get("id") == "world_2" and boot.game.builds[0].get_data() == built and boot.game.swaps == [false],
 		"climbing out of the cave makes a new character with the bow that was built there, in a new world")
 	var c := Save.read(C, "character_2")
-	_check(c.get("weapons", {}).get("hand") == built and (c.get("owned") as Array).has("volley") and c.get("world") == "world_2" and int(Save.read(W, "world_2").get("seed", 0)) == boot.game.world_seed,
+	_check(c.get("weapons", {}).get("hand") == built and (c.get("owned") as Array).has("volley") and (c.get("owned") as Array).has("gut_string") and not (c.get("owned") as Array).has("plain_string") and c.get("world") == "world_2" and int(Save.read(W, "world_2").get("seed", 0)) == boot.game.world_seed,
 		"and both are saved at once")
 	boot._chosen("arena", [PlayerInput.make("script")])
 	await _frames(5)
