@@ -1080,7 +1080,9 @@ func _do_move(move: String) -> void:
 	_add_momentum(hits)
 	_momentum_split(hit_list, dmg, dir)
 
-	if shape == "impact":
+	if _holding_art():
+		pass      # (the new bodies' approved frames draw the hit's own dust and slash: the old burst came out a white blob)
+	elif shape == "impact":
 		# Where a hammer lands: the floor takes it, and the patch it hit shows.
 		var patch := _impact_size(info)
 		var burst := str(info.get("burst", ""))
