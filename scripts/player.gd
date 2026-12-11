@@ -318,6 +318,7 @@ var under_lit: Node2D               # the shadow, behind the body
 var under_bright: Node2D            # the who-is-who ring, behind the body and never dimmed
 var rim: Node2D                     # the body's lit rim (its _glow image), never dimmed
 var quiver_tag: Node2D              # a bow's count of arrows left, drawn over the weapon (version 108)
+var quiver_on_hud := false          # the HUD draws the count above the ability bar instead (set by hud.gd, version 121)
 ## What is worn, drawn on the body (version 95, Art builder 2's sheets in art/body/worn/): place ("legs", "body",
 ## "head") -> metal ("scrap", "tin", "copper"). The Highlands' gear.gd sets it (set_worn); elsewhere nothing is worn.
 var worn_look := {}
@@ -5494,8 +5495,13 @@ func _snipe_sweet_now() -> bool:
 func quiver_side() -> float:
 	return -1.0 if facing in ["right", "up"] else 1.0
 
+## Is a bow's count of arrows to be shown (by the character, or on the HUD above the ability bar)?
+func quiver_shown() -> bool:
+	return int(QUIVER) > 0 and _is_bow() and not stowed and not is_down and armed()
+
+
 func _draw_quiver() -> void:
-	if int(QUIVER) <= 0 or not _is_bow() or stowed or is_down or not armed():
+	if quiver_on_hud or not quiver_shown():
 		return
 	var side := quiver_side()
 	var near := 13.0 * SIZE

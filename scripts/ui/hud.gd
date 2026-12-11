@@ -191,7 +191,11 @@ func _draw_hud() -> void:
 		players = [player]
 	if players.is_empty():
 		return
-	if fresh(players.size()) and mode == "highlands":
+	var on_hud := fresh(players.size()) and mode == "highlands"
+	for q in players:
+		if is_instance_valid(q):
+			q.quiver_on_hud = on_hud      # (the bow's count is drawn here then, not by the character: version 121)
+	if on_hud:
 		if is_instance_valid(players[0]):
 			_draw_fresh(players[0])
 		return
@@ -624,6 +628,42 @@ func _draw_fresh(p) -> void:
 			else:
 				_head(held.left(1), Vector2(bar.x + 46, y + 22 + drop), DIM)
 	_draw_ability_bar(p)
+	_draw_quiver(p)
+
+
+## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it
+## just above the ability bar"); above the equipment bar's right end when no active rune is fitted. While the bow
+## reloads, the bar filling in its place.
+const QUIVER_W := 34.0
+const QUIVER_H := 15.0
+
+static func quiver_plate(n: int) -> Rect2:
+	var under := ability_plate(n) if n > 0 else equip_plate(0)
+	var x := under.position.x + floorf((under.size.x - QUIVER_W) * 0.5) if n > 0 else under.end.x - QUIVER_W
+	return Rect2(x, under.position.y - QUIVER_H - 2.0, QUIVER_W, QUIVER_H)
+
+
+func _draw_quiver(p) -> void:
+	if not p.quiver_shown():
+		return
+	var plate := quiver_plate(actives(p))
+	if not Art.draw_nine(panel, "swing/ui/well.png", plate, 3, _fa(Color.WHITE)):
+		panel.draw_rect(plate, _fa(WELL))
+	var ink: Color = p.QUIVER_INK
+	if p.reload_t > 0.0:
+		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
+		var bar := Rect2(plate.position + Vector2(5, 6), Vector2(plate.size.x - 10.0, 3.0))
+		panel.draw_rect(bar, _fa(Color(0.06, 0.05, 0.1, 0.85)))
+		panel.draw_rect(Rect2(bar.position, Vector2(ceilf(bar.size.x * share), bar.size.y)), _fa(ink))
+		return
+	# A small arrow, then the count.
+	var y := plate.position.y + 7.5
+	var x := plate.position.x + 5.0
+	panel.draw_line(Vector2(x, y), Vector2(x + 9.0, y), _fa(ink), 1.0)
+	panel.draw_colored_polygon(PackedVector2Array([Vector2(x + 11.0, y), Vector2(x + 8.0, y - 2.5), Vector2(x + 8.0, y + 2.5)]), _fa(ink))
+	panel.draw_line(Vector2(x, y - 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
+	panel.draw_line(Vector2(x, y + 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
+	_head(str(p.quiver_left()), Vector2(plate.position.x + 17.0, plate.position.y + 11.0), _fa(ink))
 
 
 ## The ability bar, bottom centre, right of the equipment bar: a slot of 30 for each fitted active rune with the

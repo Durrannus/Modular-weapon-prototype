@@ -399,6 +399,14 @@ func _fresh_bars() -> void:
 			ok = ok and ab.encloses(seat) and seat.size == Vector2(30, 30) and seat.position == Vector2(ab.position.x + 4.0 + 35.0 * float(k), ab.position.y + 4.0)
 		_check(ok, "%d active rune%s: the equipment bar%s, of one height, in the middle of the screen (%s%s)" % [n, "" if n == 1 else "s", " alone" if n == 0 else " and the ability bar side by side", str(eq), "" if n == 0 else ", " + str(ab)])
 	_check(Hud.equip_plate(2).position.x == 190.0, "(with two active runes the pair starts at x 190, where the mock-up has it)")
+	var above := true
+	for n in 4:
+		var q := Hud.quiver_plate(n)
+		var under := Hud.ability_plate(n) if n > 0 else Hud.equip_plate(0)
+		above = above and screen.encloses(q) and q.end.y == under.position.y - 2.0 and q.position.x >= under.position.x and q.end.x <= under.end.x
+		if n > 0:
+			above = above and absf(q.get_center().x - under.get_center().x) <= 1.0
+	_check(above, "a bow's arrow count is just above the ability bar, in its middle (above the equipment bar's right end with no active rune): Darren, version 121")
 	for name in ["pad_x", "mouse_left", "pad_select", "c"]:
 		var tex := Art.texture("cave/ui/prompt_%s.png" % name)
 		_check(tex != null and tex.get_size() == Vector2(16, 16) and not Hud.prompt_piece(name).is_empty(), "the button picture for %s is in the game" % name)
@@ -423,6 +431,7 @@ func _fresh_bars() -> void:
 	_check(Hud.new_look and Hud.fresh(1) and not Hud.fresh(2) and tools.fresh(), "one player in the Highlands has the new look (two players keep the old)")
 	_check(n == (p.weapon.get("abilities", []) as Array).size() and n > 0, "(the start's sword has %d active runes)" % n)
 	_check(tools.bar_plate(0) == Hud.equip_plate(n) and tools.bar_top(0) == Hud.equip_plate(n).position.y, "the hotbar is the equipment bar's plate")
+	_check(p.quiver_on_hud, "with the new look the HUD draws a bow's arrow count, so the character does not (version 121)")
 	var same := true
 	for k in Tools.HOTBAR:
 		same = same and tools.slot_rect(0, k) == Hud.equip_slot(n, k)

@@ -461,6 +461,26 @@ func _as_themselves() -> void:
 	var d_arrow := _differ(_frame(gut, 1, draw_col), _frame(copper, 1, draw_col))
 	_check(with > without + 5 and int(d_arrow[0]) + int(d_arrow[1]) > 0,
 		"at full draw side-on the forged arrow is on the string (%d px with tin arrows, %d with none; copper arrows %d px different)" % [with, without, int(d_arrow[0]) + int(d_arrow[1])])
+	# A greatbow is drawn a fifth smaller in the hand (Darren, 11 December: "A fifth smaller in the hand"); its string
+	# still ties on at its tips.
+	var great := HandArt.look("man", _weapon("bow", {"blade": f.call("greatbow", "epic", "wind")}))
+	var longbow := HandArt.look("man", _weapon("bow", {"blade": f.call("longbow")}))
+	var span := func(l: Dictionary) -> float:
+		var tips: Array = HandArt.bow_tips(l, l["track"][1][0])
+		return (tips[0] as Vector2).distance_to(tips[1])
+	var whole: float = float(SwordArt.new_book()["bow"]["limbs"]["greatbow@epic_wind"]["draw"]["tips"][0][1][1]) - float(SwordArt.new_book()["bow"]["limbs"]["greatbow@epic_wind"]["draw"]["tips"][0][0][1])
+	var kept: float = float(SwordArt.new_book()["bow"]["limbs"]["longbow@common"]["draw"]["tips"][0][1][1]) - float(SwordArt.new_book()["bow"]["limbs"]["longbow@common"]["draw"]["tips"][0][0][1])
+	var drawn := func(id: String) -> int:
+		var img: Image = Art.texture("swing/new/bow/limbs/%s_held.png" % id).get_image()
+		var n := 0
+		for y in img.get_height() / 2:
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.0:
+					n += 1
+		return n
+	var thick: float = float(drawn.call("greatbow@common")) / float(drawn.call("longbow@common"))
+	_check(absf(span.call(great) / span.call(longbow) - whole / kept) < 0.08 and thick < 1.35,
+		"a greatbow keeps its size in the hand, its string tip to tip %.0f px (a longbow's %.0f), but its limbs are drawn thinner: %.2f times a longbow's pixels (1.70 as drawn): Darren, 11 December" % [span.call(great), span.call(longbow), thick])
 	# A staff's crystal is in the forged head, wherever that head holds it.
 	var tips := {}
 	for id in ["tin_apprentice", "tin_fork", f.call("spire"), f.call("orb")]:

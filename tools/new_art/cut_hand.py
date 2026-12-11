@@ -1134,6 +1134,31 @@ class Bow:
         return out
 
 
+## Limbs drawn thinner in the hand than the examples, by found base: Darren, 11 December, of the greatbow in the hand
+## ("just looks too chunky", then "It's the thickness of the great bow not really the size"). Each row of the stave is
+## made that share as wide about its own middle (its outline kept), so its length and its bend are unchanged. The forge
+## and the ground keep it as drawn.
+HAND_THIN = {"greatbow": 0.6}
+
+
+def thinned(a, share):
+    """Each row's drawn run made `share` as wide (at least 3 px) about its middle, nearest: the outline stays."""
+    if share >= 0.999:
+        return a
+    out = np.zeros_like(a)
+    for y in range(a.shape[0]):
+        xs = np.nonzero(a[y, :, 3] > 0)[0]
+        if len(xs) == 0:
+            continue
+        x0, x1 = int(xs[0]), int(xs[-1]) + 1
+        w = x1 - x0
+        nw = max(min(w, 3), int(round(w * share)))
+        run = Image.fromarray(np.ascontiguousarray(a[y:y + 1, x0:x1])).resize((nw, 1), Image.NEAREST)
+        nx = x0 + (w - nw) // 2
+        out[y, nx:nx + nw] = np.asarray(run)[0]
+    return out
+
+
 def bow_cells(group, art, tail, entry, turns, blocks_by_dir):
     """A bow part turned every way its track needs: {(0, turn index): (fill, anchor)}; a turn is ("any", angle, 1.0,
     the limbs' frame, edge-on). Joining points: the limbs' "grip_at", the grip's centre, the arrow's nock (an arrow
@@ -1148,7 +1173,8 @@ def bow_cells(group, art, tail, entry, turns, blocks_by_dir):
         dr = entry["draw"]
         strip = np.asarray(Image.open(os.path.join(NEW, "bow", "limbs", "%s_draw.png" % art)).convert("RGBA"))
         fw = dr["frame"][0]
-        frames = [np.ascontiguousarray(strip[:, i * fw:(i + 1) * fw]) for i in range(int(dr["frames"]))]
+        thin = HAND_THIN.get(art.split("@")[0], 1.0)
+        frames = [thinned(np.ascontiguousarray(strip[:, i * fw:(i + 1) * fw]), thin) for i in range(int(dr["frames"]))]
         pt = (int(dr["grip_at"][0]), int(dr["grip_at"][1]))
     else:
         frames = [forge("bow/grips/%s_forge%s.png" % (art, tail))]
@@ -1371,6 +1397,7 @@ def main():
         with Pool(4) as pool:
             for name, c, n in pool.imap_unordered(bake_part, jobs):
                 cells[name] = c
+                nums.pop(name, None)          # (a part re-baked keeps only what it gives now)
                 if n:
                     nums[name] = n
         print(kind, len(jobs), "part sheets")
