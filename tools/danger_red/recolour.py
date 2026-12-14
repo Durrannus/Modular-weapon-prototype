@@ -31,9 +31,9 @@ FILES = ["fx/warn_circle_r92.png", "fx/warn_circle_r58.png", "fx/warn_lane_wide_
          "fx/warn_lane_wide_lock.png", "fx/warn_lane_wide_lock_cap.png", "fx/warn_lane_thin_aim.png", "fx/warn_lane_thin_aim_cap.png",
          "fx/warn_lane_thin_lock.png", "fx/warn_lane_thin_lock_cap.png", "fx/warn_ring.png"]
 # Parts of a sheet: [picture, its book, the book's table, the names].
-PARTS = [["foes/rattlecrown.png", "foes/rattlecrown.json", "shots", ["slam_mark", "scrap_mark"]],
-         ["foes/enemies.png", "foes/enemies.json", "shots", ["pebble_mark"]],
-         ["scrapyard/scrapyard.png", "scrapyard/scrapyard.json", "sprites", ["spike_trap_warn"]]]
+# (Version 120 also recoloured the old Rattlecrown sheet's slam and scrap marks and the old Scrapyard sheet's spike
+# warning; those sheets left the game with version 122.)
+PARTS = [["foes/enemies.png", "foes/enemies.json", "shots", ["pebble_mark"]]]
 
 
 def recolour(im, box=None):

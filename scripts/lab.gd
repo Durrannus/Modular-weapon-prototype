@@ -59,6 +59,7 @@ const SCRIPTS := {
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
 	"crown": "res://scripts/highlands/crown.gd",
+	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
 	"charts": "res://scripts/highlands/charts.gd",
 	"tools": "res://scripts/highlands/tools.gd",
@@ -102,7 +103,7 @@ const PAGE_NOTES := {
 	"Levelling": "The forge's levels, what falling costs, and the four signature perks of the role trees.",
 	"Pip and waystone": "Pip's cage and his prices, and what the Watchpost's waystone takes to mend.",
 	"Inventory": "Inventory and accessories. Until backpacks are sewn, the first three say what all carry.",
-	"Rattlecrown": "The Highlands' boss, his Throne Room and his rewards. He is in the arena too: see Spawn.",
+	"Rattlecrown": "The Highlands' boss, his Scrapyard and his rewards. He is in the arena too: see Spawn.",
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
 }
 
@@ -846,28 +847,51 @@ static func _build_rows() -> void:
 	_add(p, g, "Health (one player)", "rattlecrown:HP", "", 5.0, 5.0, 100000.0)
 	_add(p, g, "Each extra player adds", "rattlecrown:HP_PER_PLAYER", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "Walking speed", "rattlecrown:SPEED", "d", 2.0, 0.0, 400.0)
-	_add(p, g, "The crown goes on at this much health", "rattlecrown:CROWN_AT", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Rest after an attack (your time to hit him)", "rattlecrown:REST", "s", 0.05, 0.1, 10.0)
-	g = "Club Slam"
-	_add(p, g, "What it does", "rattlecrown:SLAM", "", 1.0, 0.0, 1000.0)
-	_add(p, g, "Warning before it lands", "rattlecrown:SLAM_WINDUP", "s", 0.05, 0.3, 5.0)
-	g = "Scrap Toss"
-	_add(p, g, "What it does", "rattlecrown:TOSS", "", 1.0, 0.0, 1000.0)
-	_add(p, g, "Warning before he throws", "rattlecrown:TOSS_WINDUP", "s", 0.05, 0.2, 5.0)
-	_add(p, g, "The scrap is in the air for", "rattlecrown:TOSS_FLIGHT", "s", 0.05, 0.3, 5.0)
-	g = "Charge"
-	_add(p, g, "What it does", "rattlecrown:CHARGE", "", 1.0, 0.0, 1000.0)
-	_add(p, g, "Warning before he runs", "rattlecrown:CHARGE_WINDUP", "s", 0.05, 0.4, 5.0)
-	_add(p, g, "How fast he runs", "rattlecrown:CHARGE_SPEED", "d", 10.0, 100.0, 2000.0)
-	_add(p, g, "How far he runs", "rattlecrown:CHARGE_DIST", "d", 10.0, 100.0, 1000.0)
-	g = "Crowned: every attack twice"
-	_add(p, g, "The wait before the second go", "rattlecrown:AGAIN", "s", 0.05, 0.1, 3.0)
-	_add(p, g, "Second warning, as a share of the first", "rattlecrown:SECOND", "%", 0.05, 0.4, 1.5)
+	_add(p, g, "Walking speed, red (phase 4)", "rattlecrown:RED_SPEED", "d", 2.0, 0.0, 400.0)
+	_add(p, g, "Phase 3 (the goblin wave) at this much health", "rattlecrown:PHASE3_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Phase 4 (the crown) at this much health", "rattlecrown:PHASE4_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Rest after an attack", "rattlecrown:REST", "s", 0.05, 0.1, 10.0)
+	g = "The spin"
+	_add(p, g, "How long he spins (twice this in phase 4)", "rattlecrown:SPIN_TIME", "s", 0.1, 0.5, 20.0)
+	_add(p, g, "How fast the spin travels (a run is 220)", "rattlecrown:SPIN_SPEED", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "What each touch does", "rattlecrown:SPIN_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "It can touch you again after", "rattlecrown:SPIN_EVERY", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "Dizzy afterwards (your time to hit him)", "rattlecrown:DIZZY", "s", 0.05, 0.1, 10.0)
+	g = "The grab"
+	_add(p, g, "Wind-up before the dive", "rattlecrown:GRAB_WINDUP", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "How far the dive goes", "rattlecrown:GRAB_DIST", "d", 5.0, 40.0, 800.0)
+	_add(p, g, "He grabs once you are this near", "rattlecrown:GRAB_NEAR", "d", 5.0, 40.0, 800.0)
+	_add(p, g, "The landing takes this share of your health", "rattlecrown:THROW_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "How far you are thrown", "rattlecrown:THROW_FAR", "d", 10.0, 40.0, 800.0)
+	_add(p, g, "On the floor after landing", "player:LAND_STUN", "s", 0.05, 0.0, 5.0)
+	g = "The ground pound"
+	_add(p, g, "Slams in one pound", "rattlecrown:POUND_SLAMS", "n", 1.0, 1.0, 12.0)
+	_add(p, g, "From slam to slam", "rattlecrown:POUND_GAP", "s", 0.02, 0.4, 5.0)
+	_add(p, g, "How fast a ring rolls out", "rattlecrown:RING_SPEED", "d", 5.0, 20.0, 600.0)
+	_add(p, g, "A ring takes this share of your health", "rattlecrown:RING_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "How wide each gap is (degrees)", "rattlecrown:RING_GAP", "", 1.0, 5.0, 90.0)
+	_add(p, g, "Phase 4: between a pair's two rings", "rattlecrown:PAIR_GAP", "s", 0.05, 0.3, 5.0)
+	_add(p, g, "Phase 4: the rings turn (degrees a second)", "rattlecrown:RING_SPIN", "", 1.0, 0.0, 180.0)
+	g = "Falling scrap"
+	_add(p, g, "A lump falls every (phase 4: twice as often)", "rattlecrown:SCRAP_EVERY", "s", 0.05, 0.2, 10.0)
+	_add(p, g, "Its shadow warns for", "rattlecrown:SCRAP_FALL", "s", 0.05, 0.3, 5.0)
+	_add(p, g, "What it does", "rattlecrown:SCRAP_HURT", "", 1.0, 0.0, 1000.0)
+	g = "Getting up off his knee"
+	_add(p, g, "How far the burst reaches", "rattlecrown:BURST_REACH", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "How far it shoves you", "rattlecrown:BURST_PUSH", "d", 2.0, 0.0, 600.0)
 	g = "The Throne Room"
 	_add(p, g, "The fight ends with nobody in it for", "crown:RESET_AFTER", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "A wave goblin's extra health per extra player", "crown:WAVE_HP", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "What a spike trap does", "crown:SPIKES", "", 1.0, 0.0, 1000.0)
-	_add(p, g, "A spike trap rattles first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)
-	_add(p, g, "Its spikes stay up for", "crown:SPIKE_UP", "s", 0.1, 0.2, 10.0)
+	_add(p, g, "A spike trap flickers first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "Its spikes stay up for", "crown:SPIKE_UP", "s", 0.05, 0.1, 10.0)
+	_add(p, g, "It cannot be set off again for", "crown:SPIKE_REST", "s", 0.05, 0.0, 10.0)
+	_add(p, g, "The rolling rows fire every", "crown:SPIKE_ROLL", "s", 0.1, 1.0, 20.0)
+	g = "The Scrapyard's rooms"
+	_add(p, g, "What a fire jet does", "yard:JET", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A jet can burn you again after", "yard:JET_AGAIN", "s", 0.05, 0.1, 5.0)
+	_add(p, g, "How near a grate's middle burns", "yard:JET_REACH", "d", 1.0, 4.0, 80.0)
+	_add(p, g, "How fast the crate is pushed", "yard:PUSH", "d", 2.0, 5.0, 300.0)
 	g = "The horn, and what he gives"
 	_add(p, g, "Tin bars to mend the horn", "crown:MEND_TIN", "n", 1.0, 0.0, 99.0)
 	_add(p, g, "Copper bars to mend the horn", "crown:MEND_COPPER", "n", 1.0, 0.0, 99.0)

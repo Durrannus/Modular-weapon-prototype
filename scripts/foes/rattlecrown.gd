@@ -1,128 +1,123 @@
 extends "res://scripts/foes/foe.gd"
-## Rattlecrown, the Scrap King (version 48): the boss of the Greystone Highlands, once he is on his feet.
+## Rattlecrown, the Scrap King, on his feet (version 122: Darren's approved PixelLab Rattlecrown and his four-phase
+## fight; the Game Bible, 8 to 14 December). crown.gd runs phase 1 (he sits and his three elites fight) and stands
+## him up; this is phases 2 to 4.
 ##
-## The Game Bible: "a goblin chief on a fixed scrap throne; his crown is the broken Twice thread. Phase 1: he
-## watches from the throne and does not attack while the three horn elites fight you all at once. Phase 2: he kicks
-## the throne apart and fights on foot with a scrap club: Club Slam, Scrap Toss, Charge. No crown yet, so each
-## attack goes off once. Phase 3: he puts on the crown and every attack goes off twice." And its rules: "every
-## attack shows on the floor before it lands, the tip line names each attack, health scales with players like the
-## guardian."
+## No attack of his is marked on the floor (Darren, 9 December). What he does:
+##   THE SPIN     He points his hammer at one player, then spins after them for about four seconds, a bit slower
+##                than a run, hurting a little whoever he touches. Then he is DIZZY for about a second: the one
+##                opening of the fight (he is Open).
+##   THE GRAB     A second's wind-up, then a short straight dive. Whoever his fist reaches is lifted, thrown, and
+##                lands hard: about a fifth of their health and half a second on the floor. A miss leaves no opening.
+##   THE POUND    (from phase 3) Four slams, a ring of heaved-up floor rolling out from each, with four gaps to
+##                stand in that turn from slam to slam. A ring takes about a fifth of your health.
+##   FALLING SCRAP comes down through phase 2 from his war cry, a shadow growing where each lump will land; it stops
+##                in phase 3 and comes back twice as often in phase 4.
+## PHASE 3, at about half his health: he roars for his boys (crown.gd sends the goblins in through the side doors;
+## once more later). He cannot be hurt while he shouts.
+## PHASE 4, at about a quarter: he drops to one knee, gets up with a burst that shoves away whoever is near, walks
+## to the skull on the floor, puts on its gold rings facing away, turns and roars, and goes RED. Nothing hurts him
+## from the knee to the end of that roar. Then every attack comes twice: one spin twice as long, the grab tried
+## twice with a fast walk between, the pound's rings in pairs that turn opposite ways as they roll.
+## He cannot fall before phase 4. When he falls the rings roll off him and he fades.
 ##
-## Phase 1 is not his: the throne and the three elites are crown.gd's (scripts/highlands/crown.gd), which puts this
-## enemy on the floor when the throne is kicked apart. In the test arena he is simply put down on his feet.
+## His pictures are a book of their own (art/foes/rattlecrown.json, tools/new_art/cut_rattlecrown.py): strips named
+## <form>_<move>_<facing>, form g (green) or r (red), each with its feet point and each frame's time.
 ##
-##   CLUB SLAM   he walks up to you, raises the club (an orange ring closes in on the floor in front of him), and
-##               brings it down. Whoever stands in the ring is hurt.
-##   SCRAP TOSS  he draws his arm back (a smaller ring where you stand), and lobs a lump of scrap onto it.
-##   CHARGE      he lowers his head (a lane on the floor), and runs down it. If he ends against rock he is dazed.
-##
-## After each attack he stands a moment: that is when to hit him. Nothing knocks him back or stuns him (as the
-## forge guardian). His first three attacks are one of each, so every one is seen early; after that he picks, never
-## the same one twice running.
-##
-## CROWNED (at CROWN_AT of his health he stops, puts the crown on, and cannot be hurt while he does): each attack
-## goes off twice. So that both can be read on the floor (asked for in the review of the plan): the second slam's
-## ring and the second charge's lane only appear once the first has landed, and the second toss's ring, which is
-## on the floor together with the first, is never laid on top of it (TOSS_APART).
-##
-## Claude's choices, until Darren says otherwise: every number here (they are in the lab), the three attacks'
-## shapes, when the crown goes on, and that he stays in the Throne Room.
-##
-## Everything runs on game ticks and asks the game's shared dice (Sim), so the same fight plays the same way twice.
+## Claude's (lab numbers, the Bible gives "about"): his health, what each attack does, how near he comes before each
+## attack, the rest between attacks, and that the grab is drawn facing left or right only (his fist is only measured
+## in those views).
 
-const Scrap := preload("res://scripts/foes/scrap.gd")
+const CrownFx := preload("res://scripts/foes/crown_fx.gd")
 
-signal attack_started(kind, twice)     # "slam", "toss" or "charge", as he begins it: the tip line names it
-signal crown_put_on
+signal attack_started(kind, twice)     # "spin", "grab" or "pound", as he begins it
+signal crown_put_on                    # phase 4 has begun (the red roar is over)
+signal called                          # he roars for his boys: the goblins come in
+signal skull_changed(bare)             # the floor skull's rings are on him (true) or back on it
+signal phase_changed(to)
+signal kneeling                        # phase 4 begins: he drops to one knee
 
-static var HP := 420.0
+const RC_BOOK := "foes/rattlecrown.json"
+
+static var HP := 600.0
 static var HP_PER_PLAYER := 0.7        # each player after the first adds this share of it (the guardian's rule)
 static var SPEED := 72.0
-static var CROWN_AT := 0.5             # the crown goes on at this share of his health
-static var SLAM := 20.0
-static var SLAM_WINDUP := 0.95
-static var TOSS := 14.0
-static var TOSS_WINDUP := 0.7
-static var TOSS_FLIGHT := 0.75
-static var CHARGE := 20.0
-static var CHARGE_WINDUP := 1.0
-static var CHARGE_SPEED := 500.0
-static var CHARGE_DIST := 330.0
-static var REST := 1.1                 # he stands this long after an attack
-static var AGAIN := 0.3                # crowned: the wait between an attack and its second go
-static var SECOND := 0.75              # crowned: the second go's warning is this share of the first's
+static var RED_SPEED := 125.0          # his faster, hunched walk in phase 4
+static var PHASE3_AT := 0.5            # the share of his health at which he calls the wave
+static var PHASE4_AT := 0.25           # and at which he goes for the crown
+static var REST := 1.0                 # he stands this long after an attack
+static var SPIN_TIME := 4.0
+static var SPIN_SPEED := 180.0         # how fast the spin travels (a run is 220)
+static var SPIN_HURT := 7.0            # each touch of the spin
+static var SPIN_EVERY := 0.45          # and how often it can touch the same player
+static var DIZZY := 1.0
+static var GRAB_WINDUP := 1.0
+static var GRAB_DIST := 190.0          # how far the dive goes
+static var GRAB_NEAR := 210.0          # he grabs once you are this near
+static var THROW_SHARE := 0.2          # the landing takes this share of your health
+static var THROW_FAR := 240.0          # how far you are thrown
+const SKULL_WALK := 10.0               # the longest his walk to the floor skull may take (then he is simply there)
+const SKULL_HURRY := 1.5               # how much faster than his walk he goes to it
+static var POUND_GAP := 1.24           # seconds from slam to slam
+static var POUND_SLAMS := 4
+static var RING_SPEED := 80.0          # the picture's pixels a second (64 world units)
+static var RING_SHARE := 0.2           # a ring takes this share of your health
+static var RING_GAP := 40.0            # degrees
+static var RING_SPIN := 20.0           # phase 4: degrees a second, each ring the other way
+static var PAIR_GAP := 1.0             # phase 4: seconds between a pair's two rings
+static var SCRAP_EVERY := 1.0          # seconds between lumps of falling scrap (half that in phase 4)
+static var SCRAP_FALL := 1.4
+static var SCRAP_HURT := 14.0
+static var BURST_REACH := 95.0         # the picture's pixels
+static var BURST_PUSH := 56.0          # world units (70 of the picture's pixels)
 
-const FIRST := ["slam", "toss", "charge"]
-## What follows from how big he is drawn is measured for the first draft's king (a picture 72 art pixels wide) and
-## grows with the picture (`big`), so a redrawn, larger king needs no new numbers here. The rings' reach is read
-## from the rings' own pictures.
-const DRAWN := 72.0
-const BODY := 17.0                     # his body's radius
-const SLAM_OUT := 52.0                 # the club comes down this far in front of his feet (26 art pixels)
-const SLAM_REACH := Vector2(56.0, 28.0)    # the ring's reach from its middle if the art does not say: across and deep
-const SLAM_NEAR := 66.0                # he slams once you are this near
-const SLAM_CHOKE := 0.65               # the nearest the club comes down, as a share of its reach
-const SLAM_TIME := 0.3
-const SLAM_AT := 0.1                   # the blow lands this long into the swing (the strip's second picture)
-const BLOW_SHOW := 0.2                 # the ring's last picture stays this long
-const LOCK := 0.25                     # he stops turning this long before a slam or a charge
-const TOSS_TIME := 0.3
-const TOSS_FAR := 560.0
-const TOSS_REACH := Vector2(36.0, 18.0)    # the same for the scrap's ring
-const TOSS_APART := 84.0               # crowned: the second ring is at least this far from the first
-const HAND := Vector2(30.0, 58.0)      # where the scrap leaves his hand: in front of him, and up
-const CROWN_TIME := 0.8
-const WALK_MOST := 4.0                 # seconds he walks after you for one attack before he thinks of another
-const DAZED := 0.8                     # longer on his heels when a charge ends against rock
-const PUSH := 520.0                    # how hard a charge throws you aside
+const BODY := 28.0
+const ROTS := [0.0, 45.0, 85.0, 40.0]  # where the gaps are, slam by slam (degrees)
+const FIST_LUNGE := {3: Vector2(207, 131), 4: Vector2(207, 139), 5: Vector2(213, 139), 6: Vector2(207, 135), 7: Vector2(168, 146)}   # his fist in the lunge's frames, facing right, on the 240 canvas whose feet are (120, 187)
+const FIST_THROW := Vector2(162, 135)
+const CANVAS_FEET := Vector2(120, 187)
+const LET_GO := 5                      # the throw's frame at which he lets go
+const FLY := 0.84                      # seconds a thrown player is in the air
+const WALK_MOST := 3.0                 # seconds he walks after you for one attack before he does it anyway
+const SPIN_REACH := 60.0               # the spin touches this far from his middle
 
 var team := 0                          # how many players his health is for (0: he counts them)
-var big := 1.0                         # how much bigger than the first draft's king he is drawn
-var slam_out := SLAM_OUT               # how far in front of his feet the club comes down (world units; from his art)
-var hand := HAND                       # where the scrap leaves his hand (world units; from his art)
-var slam_near := SLAM_NEAR             # he slams once you are this near (world units; follows slam_out)
-var slam_dist := SLAM_OUT              # how far out this slam's club comes down (world units; _reach_for)
-var slam_reach := SLAM_REACH
-var toss_reach := TOSS_REACH
 var room := Rect2()                    # with a size (world units): he fights only those inside it, and stays in it
-var crowned := false
-var attacks := 0
-var done := {}                         # the attacks he has made at least once
-var next := ""                         # what he is walking up to do
-var last := ""
-var goes := 1                          # goes of this attack still to come, this one counted
-var first_go := true
+var skull_at := Vector2.INF            # where he stands to take the rings off the floor skull (world; INF: where he is)
+var floor: Node2D                      # what the pound's rings are drawn inside (crown.gd's; null in the arena)
+var form := "g"
+var stage := 2                         # the fight's phase: 2, 3 or 4
+var next := ""
+var turn := 0                          # which attack of the round is next
 var walk_t := 0.0
-var windup := 1.0                      # how long this warning lasts in all
-var aim := Vector2.RIGHT               # the way a slam or a charge goes
-var aim_at := Vector2.ZERO             # where a toss is aimed
-var first_mark := Vector2.INF          # where the first of two tosses was aimed
-var struck := {}
-var charge_left := 0.0
-var hit_any := false                   # this attack (both goes) has hurt somebody
-var blow_done := false
-var blow_t := 9.0                      # seconds since a slam landed
-var blow_at := Vector2.ZERO
+var aim := Vector2.RIGHT
+var side := "e"                        # the grab's view
+var mode_len := 1.0                    # how long this mode lasts in all (its pictures are spread over it)
+var mode_age := 0.0
+var slams := 0                         # rings of this pound already out
+var slam_out := false                  # this slam's ring is out
+var goes := 1                          # goes of this attack still to come, this one counted
+var spin_hit := {}                     # player index -> seconds until the spin can touch them again
+var held_player = null                 # who he has hold of
+var thrown: Array = []                 # [{p, t, from, to}]: whoever is in the air
+var wave_due := false                  # crown.gd has asked for the second wave
+var skull_bare := false
+var scrap_t := 0.0
+var scrapping := false
+var book := {}
+var _dir := "s"
 
 
 func _setup() -> void:
 	kind = "rattlecrown"
+	book = Art.json(RC_BOOK)
 	_stats()
-	var info: Dictionary = Art.json(Scrap.BOOK).get("enemies", {}).get("rattlecrown", {})
-	var frame: Array = info.get("frame", [DRAWN, DRAWN])
-	big = clampf(float(frame[0]) / DRAWN, 1.0, 2.5)
-	radius = roundf(minf(BODY * big, 28.0))
-	# Where his art puts the club's head on the slam's blow and the lump as it leaves his hand, if it says (art
-	# pixels in front of his feet, and up; version 50's animated art does): the ring is laid where the club lands.
-	var reach: Dictionary = info.get("reach", {})
-	slam_out = float(reach["slam"][0]) * Art.PIXEL if reach.has("slam") else SLAM_OUT * big
-	hand = Vector2(float(reach["hand"][0]), float(reach["hand"][1])) * Art.PIXEL if reach.has("hand") else HAND * big
-	slam_near = slam_out + (SLAM_NEAR - SLAM_OUT) * big     # he slams once you are about where the club comes down
-	slam_reach = Scrap.reach_of("slam_mark", SLAM_REACH)
-	toss_reach = Scrap.reach_of("scrap_mark", TOSS_REACH)
+	radius = BODY
 	contact_damage = 0.0
 	knock_resist = 0.0                 # nothing knocks him back or stuns him
-	color = Color("#c9923a")
+	color = Color("#6f8f4a")
+	_set_mode("war_cry", _len("war_cry"))
+	immune = true
 
 
 func _stats() -> void:
@@ -133,32 +128,662 @@ func _stats() -> void:
 	speed = SPEED
 
 
-## 1 on the throne's wreck, 2 on foot, 3 crowned (the throne's own phase is crown.gd's).
 func phase() -> int:
-	return 3 if crowned else 2
+	return stage
+
+
+func art_px() -> float:
+	return float(book.get("px", 0.8))
+
+
+func apply_stun(_duration: float) -> void:
+	pass
+
+
+func _head_y() -> float:
+	return _feet().y - 128.0 * art_px()
+
+
+# --- What he is doing ----------------------------------------------------------------------------
+
+func _set_mode(m: String, time := 0.0) -> void:
+	super._set_mode(m, time)
+	mode_len = maxf(time, 0.001)
+	mode_age = 0.0
+
+
+## How long a move's strip lasts as drawn (seconds), in the view he is seen in.
+func _len(move: String) -> float:
+	var s: Dictionary = _strip(move)
+	var total := 0.0
+	for m in s.get("ms", []):
+		total += float(m)
+	return maxf(total / 1000.0, 0.1)
+
+
+func _strip(move: String) -> Dictionary:
+	var strips: Dictionary = book.get("strips", {})
+	if strips.has(move):
+		return strips[move]
+	var name := "%s_%s_%s" % [form, move, _view(move)]
+	if strips.has(name):
+		return strips[name]
+	return strips.get("g_%s_%s" % [move, _view(move)], strips.get("g_idle_s", {}))
+
+
+## The view a move is drawn in: all eight for standing and walking, four for the rest, left or right for the grab.
+func _view(move: String) -> String:
+	if move.begins_with("grab"):
+		return side
+	if move == "spin":
+		return "s"
+	if move == "idle" or move == "walk":
+		return _dir
+	return {"se": "s", "sw": "s", "ne": "n", "nw": "n"}.get(_dir, _dir)
+
+
+func _turn_to(v: Vector2) -> void:
+	if v.length() < 0.01:
+		return
+	facing = v.normalized()
+	_dir = ["e", "se", "s", "sw", "w", "nw", "n", "ne"][posmod(roundi(facing.angle() / (PI / 4.0)), 8)]
 
 
 func _physics_process(delta: float) -> void:
-	blow_t += delta
+	mode_age += delta
+	for i in spin_hit.keys():
+		spin_hit[i] = float(spin_hit[i]) - delta
+		if float(spin_hit[i]) <= 0.0:
+			spin_hit.erase(i)
 	super._physics_process(delta)
+	if dead:
+		return
+	_tick_thrown(delta)
+	_tick_scrap(delta)
 	_see_through()
 	_through.queue_redraw()
-	_through_marks.queue_redraw()
 	_through_ghosts.queue_redraw()
 
 
-# --- Seen through him (version 50, after the Overseer's review) ----------------------------------------------------
-# At his new size (134 by 120 art pixels) his body covers what is just behind it: his own marks on the floor, and a
-# player above him on the screen. A hazard must be seen, and so must your own character, so both show through his
-# body, clipped to it: his marks in their warning red (orange until version 120), a little see-through, and anyone behind him as a flat
-# shape in their own colour. Outside his body nothing changes (the marks lie on the floor, under everyone).
+func _think(delta: float) -> Vector2:
+	mode_t -= delta
+	if room.has_area() and (target == null or not room.has_point(target.global_position)):
+		target = _room_target()
+	return _fight(delta)
 
-const THROUGH_MARKS := 0.85            # how strongly his marks show through his body
-const THROUGH_GHOST := 0.9             # how strongly a player behind him shows through it
+
+func _room_target():
+	var best = null
+	var best_d := INF
+	for p in players():
+		var d: float = p.global_position.distance_squared_to(global_position)
+		if room.has_point(p.global_position) and d < best_d and str(p.carried) == "":
+			best = p
+			best_d = d
+	return best
+
+
+func _keep_in(v: Vector2, delta: float) -> Vector2:
+	if not room.has_area():
+		return v
+	var to := global_position + v * delta
+	var r := room.grow(-BODY)
+	if to.x < r.position.x or to.x > r.end.x:
+		v.x = 0.0
+	if to.y < r.position.y or to.y > r.end.y:
+		v.y = 0.0
+	return v
+
+
+func _fight(delta: float) -> Vector2:
+	var at: Vector2 = target.global_position if target != null else global_position + facing * 80.0
+	var to_p := at - global_position
+	match mode:
+		"idle":
+			if not _again and _change_phase():
+				return Vector2.ZERO
+			if target == null:
+				next = ""
+				return Vector2.ZERO
+			if next == "":
+				next = _pick()
+				walk_t = 0.0
+			walk_t += delta
+			_turn_to(to_p)
+			var near: bool = to_p.length() <= (float(GRAB_NEAR) if next == "grab" else 330.0)
+			if near or walk_t >= WALK_MOST or next == "pound":
+				if _again:                 # (phase 4's second grab: the same attack, not a new one)
+					_again = false
+					var what := next
+					next = ""
+					_start(what)
+				else:
+					_begin(next)
+				return Vector2.ZERO
+			return _keep_in(_go(at, float(RED_SPEED) if form == "r" else speed, delta), delta)
+		"rest":
+			if mode_t <= 0.0:
+				_set_mode("idle")
+			return Vector2.ZERO
+		"war_cry":
+			if mode_t <= 0.0:
+				immune = false
+				scrapping = stage != 3
+				scrap_t = 0.4
+				if stage == 4:
+					crown_put_on.emit()
+				_set_mode("rest", 0.4)
+			return Vector2.ZERO
+		"roar":
+			if mode_t <= 0.0:
+				immune = false
+				_set_mode("rest", 0.5)
+			return Vector2.ZERO
+		"spin_windup":
+			_turn_to(to_p)
+			if mode_t <= 0.0:
+				_set_mode("spin", float(SPIN_TIME) * (2.0 if stage == 4 else 1.0))
+				Sfx.play(self, "dodge", -6.0, 0.5)
+			return Vector2.ZERO
+		"spin":
+			if int(mode_age * 3.0) != int((mode_age - delta) * 3.0):
+				Sfx.play(self, "swing", -10.0, 0.6)
+			for p in players():
+				if not spin_hit.has(int(p.index)) and p.global_position.distance_to(global_position + _feet() * 0.5) <= SPIN_REACH + 14.0 and p.can_be_hit(self):
+					spin_hit[int(p.index)] = float(SPIN_EVERY)
+					p.take_damage(float(SPIN_HURT), global_position, self)
+			if mode_t <= 0.0:
+				_set_mode("dizzy", float(DIZZY))
+				open_for(float(DIZZY))
+				return Vector2.ZERO
+			if to_p.length() > 8.0:
+				aim = aim.lerp(to_p.normalized(), minf(delta * 3.0, 1.0)).normalized()
+			return _keep_in(aim * float(SPIN_SPEED), delta)
+		"dizzy":
+			if mode_t <= 0.0:
+				_rest_or_again()
+			return Vector2.ZERO
+		"grab_windup":
+			if mode_t > 0.25 and to_p.length() > 4.0:      # (he stops turning a quarter of a second before the dive)
+				aim = to_p.normalized()
+				side = "e" if aim.x >= 0.0 else "w"
+				_turn_to(Vector2(1.0 if side == "e" else -1.0, 0.0))
+			if mode_t <= 0.0:
+				_set_mode("grab_lunge", _len("grab_lunge"))
+				Sfx.play(self, "dodge", -5.0, 0.7)
+			return Vector2.ZERO
+		"grab_lunge":
+			var k := _frame("grab_lunge")
+			if held_player == null and k >= 3 and k <= 6:
+				_catch()
+			if held_player != null:
+				_hold_at(FIST_LUNGE.get(k, FIST_LUNGE[7]), mode_age)
+			if mode_t <= 0.0:
+				if held_player != null:
+					_set_mode("grab_throw", _len("grab_throw"))
+				else:
+					_rest_or_again()           # (a miss: no opening)
+				return Vector2.ZERO
+			# The dive: over the lunge's first four frames.
+			var dive := 4.0 * 0.12
+			return _keep_in(aim * float(GRAB_DIST) / dive, delta) if mode_age < dive and held_player == null else Vector2.ZERO
+		"grab_throw":
+			var k := _frame("grab_throw")
+			if held_player != null:
+				if k >= LET_GO:
+					_let_go()
+				else:
+					_hold_at(FIST_THROW, mode_age + 1.0)
+			if mode_t <= 0.0:
+				_rest_or_again()
+			return Vector2.ZERO
+		"pound_windup":
+			if mode_t <= 0.0:
+				slam_out = false
+				_set_mode("pound", _len("pound"))
+			return Vector2.ZERO
+		"pound":
+			if not slam_out and mode_age >= 0.33:
+				slam_out = true
+				_slam()
+			if mode_t <= 0.0:
+				var per := float(PAIR_GAP) if stage == 4 else float(POUND_GAP)
+				if slams >= int(POUND_SLAMS) * (2 if stage == 4 else 1):
+					slams = 0
+					_rest_or_again()
+				else:
+					_set_mode("pound_windup", maxf(per - _len("pound"), 0.05))
+			return Vector2.ZERO
+		"knee_down":
+			if mode_t <= 0.0:
+				_set_mode("knee_up", _len("defeat") * 0.6)
+			return Vector2.ZERO
+		"knee_up":
+			if mode_t <= 0.0:
+				_burst()
+				_set_mode("to_skull", SKULL_WALK)
+			return Vector2.ZERO
+		"to_skull":
+			var spot := (skull_at if skull_at != Vector2.INF else global_position + _feet()) - _feet()
+			if global_position.distance_to(spot) <= 8.0 or mode_t <= 0.0:
+				global_position = spot
+				reset_physics_interpolation()
+				_turn_to(Vector2.DOWN)
+				_set_mode("crown_on", _len("crown_on"))
+				return Vector2.ZERO
+			_turn_to(spot - global_position)
+			return _go(spot, speed * SKULL_HURRY, delta)          # round the braziers, not through them
+		"crown_on":
+			var k := _frame("crown_on")
+			var s: Dictionary = _strip("crown_on")
+			if not skull_bare and k >= int(s.get("skull_bare_from", 7)):
+				skull_bare = true
+				skull_changed.emit(true)
+				Sfx.play(self, "pickup", -8.0, 0.6)
+			if form == "g" and k >= int(s.get("red_from", 26)):
+				form = "r"
+				Sfx.play(self, "forged", -8.0, 0.6)
+			if mode_t <= 0.0:
+				form = "r"
+				stage = 4
+				turn = 0
+				phase_changed.emit(4)
+				_turn_to(Vector2.DOWN)
+				_set_mode("war_cry", _len("war_cry"))
+				Sfx.play(self, "warn", -3.0, 0.3)
+				Sfx.play(self, "rumble", -10.0, 1.2)
+			return Vector2.ZERO
+	return Vector2.ZERO
+
+
+## Is it time for the next phase? Begins it and says so.
+func _change_phase() -> bool:
+	if stage == 2 and hp <= max_hp * float(PHASE3_AT):
+		stage = 3
+		turn = 0
+		scrapping = false
+		_call_wave()
+		phase_changed.emit(3)
+		return true
+	if stage == 3 and hp <= max_hp * float(PHASE4_AT):
+		immune = true
+		scrapping = false
+		_set_mode("knee_down", _len("defeat"))
+		Sfx.play(self, "thud", -6.0, 0.6)
+		kneeling.emit()
+		return true
+	if stage == 3 and wave_due:
+		wave_due = false
+		_call_wave()
+		return true
+	return false
+
+
+## crown.gd asks for the wave's second call (the first is cleared): he roars again once he is between attacks.
+func call_again() -> void:
+	if stage == 3 and not dead:
+		wave_due = true
+
+
+func _call_wave() -> void:
+	immune = true                      # (only while he shouts)
+	_turn_to(Vector2.DOWN)
+	_set_mode("roar", _len("roar"))
+	Sfx.play(self, "warn", -3.0, 0.35)
+	Sfx.play(self, "rumble", -12.0, 1.3)
+	called.emit()
+
+
+func _pick() -> String:
+	var round_: Array = ["spin", "grab"] if stage == 2 else ["spin", "grab", "pound"]
+	var what: String = round_[turn % round_.size()]
+	turn += 1
+	return what
+
+
+func _begin(what: String) -> void:
+	next = ""
+	goes = 2 if stage == 4 and what == "grab" else 1
+	attack_started.emit(what, stage == 4)
+	_start(what)
+
+
+func _start(what: String) -> void:
+	var to: Vector2 = (target.global_position - global_position) if target != null else facing
+	match what:
+		"spin":
+			aim = to.normalized() if to.length() > 1.0 else facing
+			_turn_to(aim)
+			_set_mode("spin_windup", _len("spin_windup"))
+			Sfx.play(self, "warn", -8.0, 0.8)
+		"grab":
+			aim = to.normalized() if to.length() > 1.0 else facing
+			side = "e" if aim.x >= 0.0 else "w"
+			_turn_to(Vector2(1.0 if side == "e" else -1.0, 0.0))
+			_set_mode("grab_windup", float(GRAB_WINDUP))
+			Sfx.play(self, "warn", -8.0, 1.1)
+		"pound":
+			_turn_to(Vector2.DOWN)
+			slams = 0
+			_set_mode("pound_windup", _len("pound_windup"))
+			Sfx.play(self, "warn", -8.0, 0.6)
+
+
+## An attack is over: the same again (phase 4's second grab, after a fast walk), or a rest.
+func _rest_or_again() -> void:
+	goes -= 1
+	if goes > 0 and target != null:
+		next = "grab"
+		walk_t = WALK_MOST - 1.2       # (he comes after you fast, and grabs again within about a second)
+		_again = true
+		_set_mode("idle")
+		return
+	_again = false
+	_set_mode("rest", float(REST))
+
+var _again := false
+
+
+# --- The grab ------------------------------------------------------------------------------------
+
+func _frame(move: String) -> int:
+	var s := _strip(move)
+	var ms: Array = s.get("ms", [])
+	var total := 0.0
+	for m in ms:
+		total += float(m)
+	if total <= 0.0:
+		return 0
+	return Art.frame_at(ms, mode_age * (total / 1000.0) / mode_len, false)
+
+
+## His fist's place in the world for a point of the 240 canvas (drawn facing right; mirrored when he faces left).
+func fist(canvas: Vector2) -> Vector2:
+	var off := (canvas - CANVAS_FEET) * art_px()
+	if side == "w":
+		off.x = -off.x
+	return global_position + _feet() + off
+
+
+func _catch() -> void:
+	var at := fist(FIST_LUNGE[4])
+	var ahead := global_position + aim * 52.0          # (a dive up or down the screen catches what is in front of him too)
+	for p in players():
+		var body: Vector2 = p.global_position + Vector2(0, -6)
+		if str(p.carried) == "" and (body.distance_to(at) <= 42.0 or body.distance_to(ahead) <= 42.0) and p.can_be_hit(self):
+			held_player = p
+			p.carry("grabbed", side == "e", Art.texture("body/grabbed/grip_%s.png" % p.carried_who()))
+			Sfx.play(self, "hook", -6.0, 0.7)
+			return
+
+
+func _hold_at(canvas: Vector2, age: float) -> void:
+	var p = held_player
+	if not is_instance_valid(p) or p.is_down:
+		held_player = null
+		return
+	var at := fist(canvas)
+	var ground := Vector2(at.x + (4.0 if side == "e" else -4.0), global_position.y + _feet().y + 2.0)
+	p.carried_at(ground, ground.y - at.y, age)
+
+
+func _let_go() -> void:
+	var p = held_player
+	held_player = null
+	if not is_instance_valid(p) or p.is_down:
+		return
+	var from := fist(FIST_THROW)
+	var dir := 1.0 if side == "e" else -1.0
+	var to := Vector2(from.x + dir * float(THROW_FAR), global_position.y + _feet().y + 24.0)
+	if room.has_area():
+		var r := room.grow(-40.0)
+		to = Vector2(clampf(to.x, r.position.x, r.end.x), clampf(to.y, r.position.y, r.end.y))
+	for k in 9:                           # never onto a brazier or a heap: a shorter throw until it is open floor
+		var c := to.lerp(Vector2(from.x, to.y), float(k) / 8.0)
+		if _on_floor(c, Vector2(26, 14)):          # (room for somebody lying down)
+			to = c
+			break
+	p.carry("thrown", side == "e", null)
+	thrown.append({"p": p, "t": 0.0, "from": from, "ground": global_position.y + _feet().y, "to": to})
+	Sfx.play(self, "swing", -5.0, 0.6)
+
+
+## Is this open floor (clear of whatever stands in the room)? Always so where there is no room to ask.
+func _on_floor(c: Vector2, half := Vector2(9, 6)) -> bool:
+	if floor == null or not ("rects" in floor):
+		return true
+	for off in [Vector2.ZERO, Vector2(-half.x, -half.y), Vector2(half.x, -half.y), Vector2(-half.x, half.y), Vector2(half.x, half.y)]:
+		var inside := false
+		for r: Rect2 in floor.rects:
+			if r.has_point(c + off):
+				inside = true
+				break
+		if not inside:
+			return false
+	return true
+
+
+func _tick_thrown(delta: float) -> void:
+	for d in thrown.duplicate():
+		var p = d["p"]
+		if not is_instance_valid(p) or p.is_down or str(p.carried) != "thrown":
+			thrown.erase(d)
+			continue
+		d["t"] = float(d["t"]) + delta
+		var t := clampf(float(d["t"]) / FLY, 0.0, 1.0)
+		var from: Vector2 = d["from"]
+		var to: Vector2 = d["to"]
+		var ground := Vector2(lerpf(from.x, to.x, t), lerpf(float(d["ground"]), to.y, t))
+		var high := (float(d["ground"]) - from.y) * (1.0 - t) + 56.0 * sin(PI * t)
+		p.carried_at(ground, high, float(d["t"]))
+		if t >= 1.0:
+			thrown.erase(d)
+			p.land(p.max_hp * float(THROW_SHARE), global_position, self)
+			Sfx.play(self, "thud", -4.0, 0.7)
+			if p.rig != null:
+				p.rig.add_shake(5.0)
+
+
+## Everybody he has hold of or has thrown is let down where they are (the fight is called off, or he fell).
+func drop_all() -> void:
+	for p in get_tree().get_nodes_in_group("player"):
+		if is_instance_valid(p) and str(p.carried) != "":
+			p.carry("", false, null)
+	held_player = null
+	thrown.clear()
+
+
+# --- The pound, the burst, the scrap -------------------------------------------------------------
+
+func _slam() -> void:
+	var n := slams
+	slams += 1
+	var ring := CrownFx.Ring.new()
+	ring.by = self
+	ring.speed = float(RING_SPEED)
+	ring.gap = deg_to_rad(float(RING_GAP))
+	ring.share = float(RING_SHARE)
+	ring.seed_n = 11 + n
+	if stage == 4:
+		ring.rot = deg_to_rad(float(ROTS[(n / 2) % ROTS.size()]) + (45.0 if n % 2 == 1 else 0.0))
+		ring.spin = deg_to_rad(float(RING_SPIN)) * (1.0 if n % 2 == 0 else -1.0)
+	else:
+		ring.rot = deg_to_rad(float(ROTS[n % ROTS.size()]))
+	var at := global_position + _feet()
+	if floor != null and is_instance_valid(floor):
+		floor.add_child(ring)
+		ring.global_position = at
+		ring.most = (room.size.length() if room.has_area() else 900.0) / CrownFx.PX
+	else:
+		ring.z_index = -5
+		get_parent().add_child(ring)
+		ring.global_position = at
+		ring.most = 520.0
+	Sfx.play(self, "slam", -4.0, 0.7)
+	Sfx.play(self, "rumble", -14.0, 1.5)
+	for p in players():
+		if p.rig != null:
+			p.rig.add_shake(4.0)
+			break
+
+
+func _burst() -> void:
+	var b := CrownFx.Burst.new()
+	b.reach = float(BURST_REACH)
+	get_parent().add_child(b)
+	b.global_position = global_position + _feet()
+	CrownFx.Burst.shove(self, global_position + _feet(), float(BURST_REACH), float(BURST_PUSH))
+	Sfx.play(self, "shockwave", -6.0, 1.2)
+
+
+func _tick_scrap(delta: float) -> void:
+	if not scrapping or dead or held:
+		return
+	scrap_t -= delta
+	if scrap_t > 0.0:
+		return
+	scrap_t = float(SCRAP_EVERY) * (0.5 if stage == 4 else 1.0) * Sim.between(0.85, 1.15)
+	var area := room.grow(-48.0) if room.has_area() else Rect2(global_position - Vector2(300, 200), Vector2(600, 400))
+	var at := Vector2.INF
+	var ps := players()
+	for tries in 12:
+		var c := Vector2(Sim.between(area.position.x, area.end.x), Sim.between(area.position.y, area.end.y))
+		if tries < 6 and not ps.is_empty() and Sim.chance() < 0.5:
+			var p = ps[mini(int(Sim.between(0.0, float(ps.size()))), ps.size() - 1)]
+			c = p.global_position + Vector2(Sim.between(-30.0, 30.0), Sim.between(-20.0, 30.0))
+		if not area.has_point(c) or c.distance_to(global_position + _feet()) < 56.0:
+			continue
+		if nav != null and not nav.map.walkable(nav.tile_of(c).x, nav.tile_of(c).y):
+			continue
+		if not _on_floor(c):
+			continue
+		at = c
+		break
+	if at == Vector2.INF:
+		return
+	var d := CrownFx.Drop.new()
+	d.by = self
+	d.fall = float(SCRAP_FALL)
+	d.damage = float(SCRAP_HURT)
+	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % (1 + mini(int(Sim.between(0.0, 8.0)), 7)))
+	d.flip = Sim.chance() < 0.5
+	d.seed_n = int(Sim.between(0.0, 100000.0))
+	get_parent().add_child(d)
+	d.global_position = at
+
+
+# --- Being hit, and falling ----------------------------------------------------------------------
+
+## He cannot fall before phase 4: a blow that would end him sooner leaves him a breath.
+func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
+	if stage < 4 or mode in ["crown_on", "to_skull", "knee_down", "knee_up"]:
+		dmg = minf(dmg, hp - 1.0)
+		if dmg <= 0.0:
+			return
+	super._apply_damage(dmg, crit, num_color)
+
+
+func _die() -> void:
+	dead = true
+	drop_all()
+	if skull_bare:
+		skull_changed.emit(false)
+	var s: Dictionary = _strip("crown_off") if form == "r" else _strip("defeat")
+	var tex := Art.texture(str(s.get("file", "")))
+	if tex != null:
+		var fall := SpriteOnce.new()
+		fall.texture = tex
+		fall.frames = int(s["frames"])
+		fall.ms = s.get("ms", [])
+		fall.fps = float(fall.frames) / _len("crown_off" if form == "r" else "defeat")     # (with `ms`, fps gives the strip's whole length)
+		fall.hold = 1.2
+		fall.size = art_px() / Art.PIXEL
+		fall.origin = Vector2(float(s["origin"][0]), float(s["origin"][1]))
+		fall.feet = _feet()
+		fall.add_to_group("unlit")
+		get_parent().add_child(fall)
+		fall.global_position = global_position
+	Sfx.play(self, "anvil", -6.0, 0.5)
+	died.emit(self)
+	queue_free()
+
+
+# --- His pictures --------------------------------------------------------------------------------
+
+func _move_now() -> Array:             # [move, seconds into it, loops, over how long it is spread (0: its own times)]
+	match mode:
+		"idle":
+			return ["walk" if velocity.length() > 8.0 else "idle", mode_age, true, 0.0]
+		"rest":
+			return ["idle", mode_age, true, 0.0]
+		"spin":
+			return ["spin", mode_age, true, 0.0]
+		"dizzy":
+			return ["dizzy", mode_age, false, mode_len]
+		"knee_down":
+			return ["defeat", mode_age, false, mode_len]
+		"knee_up":
+			return ["defeat", mode_len - mode_age, false, mode_len / 0.6]
+		"to_skull":
+			return ["walk", mode_age, true, 0.0]
+		"grab_windup", "spin_windup", "pound_windup", "grab_lunge", "grab_throw", "pound", "roar", "war_cry", "crown_on":
+			return [mode, mode_age, false, mode_len]
+	return ["idle", mode_age, true, 0.0]
+
+
+func _sprite() -> Dictionary:
+	var m := _move_now()
+	var move := str(m[0])
+	var s := _strip(move)
+	if s.is_empty():
+		return {}
+	var tex := Art.texture(str(s["file"]))
+	if tex == null:
+		return {}
+	var ms: Array = s.get("ms", [])
+	var n := int(s["frames"])
+	var total := 0.0
+	for v in ms:
+		total += float(v)
+	var t := float(m[1])
+	if float(m[3]) > 0.0 and total > 0.0:
+		t = t * (total / 1000.0) / float(m[3])
+	var frame := 0
+	if move == "spin":
+		var from := int(s.get("loop_from", 1))
+		var k := int(t / 0.08)
+		frame = k if k < from else from + (k - from) % maxi(n - from, 1)
+	elif move == "pound_windup" and slams != 0:
+		frame = clampi(n - 3 + int(float(m[1]) / maxf(mode_len, 0.01) * 3.0), 0, n - 1)     # (a later slam: only the lift's end)
+	else:
+		frame = Art.frame_at(ms, maxf(t, 0.0), bool(m[2]))
+	return {"tex": tex, "glow": null, "frames": n, "frame": frame, "origin": Vector2(float(s["origin"][0]), float(s["origin"][1])), "flip": false,
+		"anim": move, "shown": move}
+
+
+func _draw() -> void:
+	if mode == "spin" and not dead:
+		_draw_wind("wind_back")
+	super._draw()
+	if mode == "spin" and not dead:
+		_draw_wind("wind_front")
+
+
+func _draw_wind(name: String) -> void:
+	var s: Dictionary = book.get("strips", {}).get(name, {})
+	var tex := Art.texture(str(s.get("file", "")))
+	if tex == null:
+		return
+	var n := int(s["frames"])
+	Art.draw_strip(self, tex, n, int(mode_age / 0.08) % n, _feet(), Vector2(float(s["origin"][0]), float(s["origin"][1])), false, Color.WHITE, art_px())
+
+
+# --- Players behind him show through him -----------------------------------------------------------
+
+const THROUGH_GHOST := 0.9             # how strongly a player behind him shows through his body
 const GHOST_EDGE := Color("#fff1d6")   # the pale edge round that shape
 
 var _through: Node2D                   # his body again, as a mask only (nothing of it is drawn)
-var _through_marks: Node2D             # his marks, inside the mask
 var _through_ghosts: Node2D            # players behind him, inside the mask
 static var _ghost_mat: ShaderMaterial = null
 
@@ -172,18 +797,12 @@ func _see_through() -> void:
 	_through.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	add_child(_through)
 	_through.draw.connect(_draw_body_mask)
-	_through_marks = Node2D.new()
-	_through_marks.material = Art.unshaded()
-	_through_marks.self_modulate = Color(1, 1, 1, THROUGH_MARKS)
-	_through.add_child(_through_marks)
-	_through_marks.draw.connect(_draw_marks_through)
 	_through_ghosts = Node2D.new()
 	_through_ghosts.material = _ghost_material()
 	_through.add_child(_through_ghosts)
 	_through_ghosts.draw.connect(_draw_ghosts)
 
 
-## A flat shape in the colour it is drawn with, cut to the picture's own outline; the dark never dims it.
 static func _ghost_material() -> ShaderMaterial:
 	if _ghost_mat == null:
 		var sh := Shader.new()
@@ -197,10 +816,10 @@ func _draw_body_mask() -> void:
 	var sp := _sprite()
 	if sp.is_empty():
 		return
-	Art.draw_strip(_through, sp["tex"], sp["frames"], sp["frame"], _feet(), sp["origin"], sp["flip"])
+	Art.draw_strip(_through, sp["tex"], sp["frames"], sp["frame"], _feet(), sp["origin"], sp["flip"], Color.WHITE, art_px())
 
 
-## His picture's box right now, in the world.
+## The box his picture fills right now (world).
 func body_box() -> Rect2:
 	var sp := _sprite()
 	if sp.is_empty():
@@ -208,49 +827,14 @@ func body_box() -> Rect2:
 	var tex: Texture2D = sp["tex"]
 	var size := Vector2(float(tex.get_width()) / float(maxi(int(sp["frames"]), 1)), float(tex.get_height()))
 	var o: Vector2 = sp["origin"]
-	var left := (size.x - o.x) if bool(sp["flip"]) else o.x
-	return Rect2(global_position + _feet() - Vector2(left, o.y) * Art.PIXEL, size * Art.PIXEL)
+	return Rect2(global_position + _feet() - o * art_px(), size * art_px())
 
 
-## His tossed scrap whose rings are still on the floor.
-func through_shots() -> Array:
-	var out: Array = []
-	for s in get_tree().get_nodes_in_group("crown_shots"):
-		if is_instance_valid(s) and s.by == self:
-			out.append(s)
-	return out
-
-
-## The marks his body is over right now: his own (the slam's ring, the charge's lane, a landed slam) and his
-## scrap's rings, as [what, where in the world].
-func marks_under_him() -> Array:
-	var out: Array = []
-	var box := body_box()
-	if not dead and not held:
-		if mode == "slam_windup":
-			out.append(["slam", global_position + _feet() + aim * slam_dist])
-		elif mode == "charge_windup":
-			out.append(["charge", global_position])
-	if blow_t < BLOW_SHOW:
-		out.append(["blow", blow_at])
-	for s in through_shots():
-		out.append(["scrap", s.global_position])
-	return out.filter(func(m): return m[0] == "charge" or box.grow(maxf(slam_reach.x, toss_reach.x)).has_point(m[1]))
-
-
-func _draw_marks_through() -> void:
-	_draw_ground(_through_marks)
-	for s in through_shots():
-		s.draw_mark(_through_marks, s.global_position - global_position)
-
-
-## Players his body hides: anyone higher up the screen than he is (so drawn before him) whose body overlaps his
-## picture.
 func behind_him() -> Array:
 	var out: Array = []
 	var box := body_box()
 	for p in get_tree().get_nodes_in_group("player"):
-		if not is_instance_valid(p) or not p.visible or p.global_position.y >= global_position.y:
+		if not is_instance_valid(p) or not p.visible or p.global_position.y >= global_position.y or str(p.carried) != "":
 			continue
 		if box.intersects(Rect2(p.global_position + Vector2(-16.0, -50.0), Vector2(32.0, 56.0))):
 			out.append(p)
@@ -266,346 +850,9 @@ func _draw_ghosts() -> void:
 		if b.is_empty():
 			_through_ghosts.draw_circle(off, 15.0, col)
 			continue
-		# A pale edge one art pixel wide all round, then the body in the player's colour, so it reads on his rust.
-		# (The player's own drawing of it, so a new body shows with the weapon it has forged in its hand: version 121.)
 		for edge in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 			_through_ghosts.draw_set_transform(off + (b["at"] as Vector2) + edge * Art.PIXEL, float(b["angle"]), b["scale"])
 			p._draw_body_on(_through_ghosts, b, GHOST_EDGE)
 		_through_ghosts.draw_set_transform(off + (b["at"] as Vector2), float(b["angle"]), b["scale"])
 		p._draw_body_on(_through_ghosts, b, col)
 		_through_ghosts.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _think(delta: float) -> Vector2:
-	mode_t -= delta
-	if room.has_area() and (target == null or not room.has_point(target.global_position)):
-		target = _room_target()
-	return _fight(delta)
-
-
-## The nearest player who is in his room.
-func _room_target():
-	var best = null
-	var best_d := INF
-	for p in players():
-		var d: float = p.global_position.distance_squared_to(global_position)
-		if room.has_point(p.global_position) and d < best_d:
-			best = p
-			best_d = d
-	return best
-
-
-func _fight(delta: float) -> Vector2:
-	var at: Vector2 = target.global_position if target != null else global_position + aim * 80.0
-	var to_p := at - global_position
-	var dist := to_p.length()
-	match mode:
-		"idle":
-			if target == null:
-				next = ""
-				return _walk_home(delta)
-			if not crowned and hp <= max_hp * CROWN_AT:
-				_set_mode("crown_on", CROWN_TIME)
-				immune = true
-				Sfx.play(self, "anvil", -9.0, 0.7)
-				return Vector2.ZERO
-			if next == "":
-				next = _pick()
-				walk_t = 0.0
-			walk_t += delta
-			if dist > 1.0:
-				facing = to_p.normalized()
-			var ready := false
-			match next:
-				"slam":
-					ready = dist <= slam_near
-				"toss":
-					ready = dist <= TOSS_FAR and sees(at)
-				"charge":
-					ready = dist <= CHARGE_DIST and _lane_clear(at)
-			if ready:
-				goes = 2 if crowned else 1
-				first_go = true
-				hit_any = false
-				first_mark = Vector2.INF
-				attacks += 1
-				done[next] = true
-				last = next
-				attack_started.emit(next, crowned)
-				_begin(next, 1.0)
-				return Vector2.ZERO
-			if walk_t > WALK_MOST:
-				# He cannot get to what he wanted: something else.
-				next = "toss" if next != "toss" and sees(at) else "slam"
-				walk_t = 0.0
-			return _go(at, speed, delta)
-		"slam_windup":
-			if mode_t > LOCK and target != null and dist > 1.0:
-				aim = to_p.normalized()
-				facing = aim
-				_reach_for(target.global_position)
-			if mode_t <= 0.0:
-				_set_mode("slam", SLAM_TIME)
-				blow_done = false
-				Sfx.play(self, "swing", -5.0, 0.5)
-		"slam":
-			if not blow_done and mode_t <= SLAM_TIME - SLAM_AT:
-				blow_done = true
-				_blow()
-			if mode_t <= 0.0:
-				_after()
-		"toss_windup":
-			if mode_t <= 0.0:
-				_set_mode("toss", TOSS_TIME)
-		"toss":
-			if mode_t <= 0.0:
-				_after()
-		"charge_windup":
-			if mode_t > LOCK and target != null and dist > 1.0:
-				aim = to_p.normalized()
-				facing = aim
-			if mode_t <= 0.0:
-				_set_mode("charge")
-				charge_left = CHARGE_DIST
-				struck.clear()
-				Sfx.play(self, "dodge", -4.0, 0.5)
-		"charge":
-			charge_left -= CHARGE_SPEED * delta
-			for p in players():
-				if struck.has(int(p.index)):
-					continue
-				var rel: Vector2 = p.global_position - global_position
-				if rel.length() < radius + 16.0 + 6.0 and p.can_be_hit(self):
-					struck[int(p.index)] = true
-					var before: float = p.hp
-					p.take_damage(CHARGE, global_position - aim * 20.0, self)
-					if p.hp < before or p.knocked_out_timer > 0.0:
-						hit_any = true
-						var off := rel - aim * rel.dot(aim)
-						if off.length() < 1.0:
-							off = aim.orthogonal()
-						p.hurt_vel = (aim * 0.5 + off.normalized()).normalized() * PUSH
-						Sfx.play(self, "anvil", -12.0, 0.7)
-			if get_slide_collision_count() > 0 and charge_left < CHARGE_DIST - 48.0:
-				# He ends against rock: dazed, and there is no second go.
-				goes = 1
-				Sfx.play(self, "slam", -7.0, 0.8)
-				_shake(4.0)
-				_set_mode("rest", REST + DAZED)
-				open_for(REST + DAZED)
-				next = ""
-				return Vector2.ZERO
-			if charge_left <= 0.0:
-				_after()
-				return Vector2.ZERO
-			return aim * CHARGE_SPEED
-		"again":
-			if target != null and dist > 1.0:
-				facing = to_p.normalized()
-			if mode_t <= 0.0:
-				goes -= 1
-				first_go = false
-				_begin(last, SECOND)
-				return Vector2.ZERO
-			# Between two slams he steps after you, so the second is not struck at the air.
-			if last == "slam" and target != null and dist > slam_near * 0.8:
-				return _go(at, speed * 1.6, delta)
-		"rest":
-			if mode_t <= 0.0:
-				next = ""
-				_set_mode("idle")
-		"crown_on":
-			if mode_t <= 0.0:
-				crowned = true
-				immune = false
-				crown_put_on.emit()
-				_set_mode("rest", 0.4)
-	return Vector2.ZERO
-
-
-## What he does next: one of each first, then whichever the dice say, never the same one twice running.
-func _pick() -> String:
-	for k in FIRST:
-		if not done.has(k):
-			return k
-	var from: Array = FIRST.filter(func(k): return k != last)
-	return str(from[clampi(floori(Sim.between(0.0, float(from.size()) - 0.001)), 0, from.size() - 1)])
-
-
-## How far out the club comes down: where you are, but no nearer than about two thirds of its reach and no farther
-## than all of it (his long club's head lands 81 art pixels out at most, in version 50's art).
-func _reach_for(at: Vector2) -> void:
-	slam_dist = clampf((at - global_position - _feet()).dot(aim), slam_out * SLAM_CHOKE, slam_out)
-
-
-## The warning of an attack begins. `share`: how much of its usual length it lasts (the second go's is shorter).
-func _begin(what: String, share: float) -> void:
-	var at: Vector2 = target.global_position if target != null else global_position + aim * 80.0
-	var to_p := at - global_position
-	if to_p.length() > 1.0:
-		aim = to_p.normalized()
-		facing = aim
-	match what:
-		"slam":
-			_set_mode("slam_windup", SLAM_WINDUP * share)
-			_reach_for(at)
-			Sfx.play(self, "warn", -11.0, 0.6)
-		"toss":
-			_set_mode("toss_windup", TOSS_WINDUP * share)
-			aim_at = _in_room(at)
-			if first_go:
-				first_mark = aim_at
-			else:
-				# The second leads you, and never comes down on top of the first.
-				aim_at = _apart(at + (target.velocity as Vector2) * 0.4 if target != null else at)
-			var s := Scrap.new()
-			s.by = self
-			s.from = global_position + Vector2((-1.0 if facing.x < 0.0 else 1.0) * hand.x, _feet().y)
-			s.from_up = hand.y
-			s.to = aim_at
-			s.wait = mode_t
-			s.flight = TOSS_FLIGHT
-			s.damage = TOSS
-			s.reach = toss_reach
-			get_parent().add_child(s)
-			Sfx.play(self, "warn", -12.0, 0.9)
-		"charge":
-			_set_mode("charge_windup", CHARGE_WINDUP * share)
-			Sfx.play(self, "warn", -10.0, 0.5)
-	windup = mode_t
-
-
-## A place for a ring that is on the floor of his room, clear of its walls.
-func _in_room(at: Vector2) -> Vector2:
-	return at.clamp(room.position + Vector2(44, 30), room.end - Vector2(44, 30)) if room.has_area() else at
-
-
-## Where the second of two tosses comes down: never on top of the first, so both rings can be read.
-func _apart(at: Vector2) -> Vector2:
-	at = _in_room(at)
-	if first_mark == Vector2.INF or at.distance_to(first_mark) >= TOSS_APART:
-		return at
-	var away := at - first_mark
-	if away.length() < 4.0:
-		# You have not moved: it comes down beside the first, on the side the dice say.
-		away = (first_mark - global_position).orthogonal() * (1.0 if Sim.chance() < 0.5 else -1.0)
-	if away.length() < 0.01:
-		away = Vector2.RIGHT
-	away = away.normalized()
-	# (Against a wall that side may have no room: then another side of the first.)
-	for turn in [0.0, PI, PI * 0.5, -PI * 0.5]:
-		var spot := _in_room(first_mark + away.rotated(turn) * TOSS_APART)
-		if spot.distance_to(first_mark) >= TOSS_APART - 1.0:
-			return spot
-	return _in_room(first_mark + away * TOSS_APART)
-
-
-## A go of an attack is over: the second go if there is one to come, or he stands and gets his breath.
-func _after() -> void:
-	if goes > 1:
-		_set_mode("again", AGAIN)
-		return
-	_set_mode("rest", REST)
-	next = ""
-	if not hit_any and last != "toss":
-		open_for(REST)
-
-
-## The club comes down.
-func _blow() -> void:
-	blow_at = global_position + _feet() + aim * slam_dist
-	blow_t = 0.0
-	Sfx.play(self, "slam", -5.0, 0.9)
-	for p in players():
-		if Scrap.on_mark(p.global_position, blow_at, slam_reach):
-			var before: float = p.hp
-			p.take_damage(SLAM, global_position, self)
-			if p.hp < before or p.knocked_out_timer > 0.0:
-				hit_any = true
-	_shake(3.0)
-
-
-## A lump he threw came down on nobody (scrap.gd tells him): he is Open for what is left of his rest.
-func toss_missed() -> void:
-	if mode == "rest" and not hit_any and mode_t > 0.0:
-		open_for(mode_t)
-
-
-func _shake(by: float) -> void:
-	for p in players():
-		if p.rig != null:
-			p.rig.add_shake(by)
-			break
-
-
-func _lane_clear(at: Vector2) -> bool:
-	return nav == null or nav.clear(global_position, at)
-
-
-## Nobody to fight: he walks back to where he first stood.
-func _walk_home(delta: float) -> Vector2:
-	if home != Vector2.INF and global_position.distance_to(home) > 26.0:
-		var v := _go(home, speed, delta)
-		if v.length() > 1.0:
-			facing = v.normalized()
-		return v
-	return Vector2.ZERO
-
-
-# --- His pictures (a sheet and a book of his own: scrap.gd cuts them) ----------------------------
-
-func art_name() -> String:
-	return "rattlecrown_crowned" if crowned else "rattlecrown"
-
-
-func _art_info() -> Dictionary:
-	return Art.json(Scrap.BOOK).get("enemies", {}).get(art_name(), {})
-
-
-func _art_tex(anim: String) -> Texture2D:
-	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
-	return Scrap.strip_tex(strip.get("box"))
-
-
-func _anim() -> Array:
-	match mode:
-		"slam_windup":
-			return ["slam_windup", anim_time, true]
-		"slam":
-			return ["slam", SLAM_TIME - mode_t, false]
-		"toss_windup":
-			return ["toss_windup", anim_time, true]
-		"toss":
-			return ["toss", TOSS_TIME - mode_t, false]
-		"charge_windup":
-			return ["charge_windup", anim_time, true]
-		"charge":
-			return ["charge", anim_time, true]
-		"crown_on":
-			return ["crown_on", CROWN_TIME - mode_t, false]
-	var hit_strip: Dictionary = _art_info().get("strips", {}).get("hit", {})
-	if not hit_strip.is_empty() and hit_anim < float(hit_strip["frames"]) / float(hit_strip["fps"]):
-		return ["hit", hit_anim, false]
-	if velocity.length() > 10.0:
-		return ["move", anim_time, true]
-	return ["idle", anim_time, true]
-
-
-## The marks on the floor: the Club Slam's ring and the Charge's lane, in the game's danger red (orange until version 120).
-func _draw_ground(ci: CanvasItem) -> void:
-	if dead or held:
-		return
-	match mode:
-		"slam_windup":
-			var k := 1.0 - clampf(mode_t / maxf(windup, 0.01), 0.0, 1.0)
-			_ring(ci, _feet() + aim * slam_dist, clampi(int(k * 3.0), 0, 2))
-		"charge_windup":
-			if not Warn.lane(ci, "wide", mode_t <= LOCK, Vector2(0, radius * 0.5), aim, CHARGE_DIST + radius, anim_time):
-				ci.draw_line(Vector2.ZERO, aim * (CHARGE_DIST + radius), Color("#e0362c"), 6.0)
-	if blow_t < BLOW_SHOW:
-		_ring(ci, blow_at - global_position, 3)
-
-
-func _ring(ci: CanvasItem, at: Vector2, frame: int) -> void:
-	if not Scrap.draw_shot(ci, "slam_mark", frame, at):
-		ci.draw_arc(at, slam_reach.x, 0.0, TAU, 28, Color("#e0362c"), 2.0)

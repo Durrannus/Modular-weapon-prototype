@@ -151,14 +151,8 @@ static func load_kit() -> void:
 		for name in cuts:
 			LandGrow.cut_things[name] = _art_of(cuts[name])
 		LandGrow.cut_sheet = up(cut_art)
-	# The Throne Room's floor, painted into the dug floor where the map says (version 50; tools/rattlecrown_kit).
-	var floor_art: Image = Art.image(Art.ART_DIR + "scrapyard/throne_floor.png")
-	if floor_art != null:
-		sheets["throne_floor"] = up(floor_art)
-	# And the Scrapyard's other rooms' floors (version 52).
-	var rooms_art: Image = Art.image(Art.ART_DIR + "scrapyard/rooms_floor.png")
-	if rooms_art != null:
-		sheets["rooms_floor"] = up(rooms_art)
+	# (The Scrapyard's floors were painted in here until version 121. Since version 122 its rooms are one painted
+	# picture laid over the land by yard.gd, and nothing is painted into its dug floor.)
 	# How big each heather and scrub bush really is (its picture has room round it), for standing them apart.
 	for name in things:
 		if not (str(name).begins_with("heath_") or str(name).begins_with("scrub_")) or str(name).ends_with("~"):

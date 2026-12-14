@@ -921,7 +921,7 @@ func _physics_process(delta: float) -> void:
 	var busy: bool = ui.busy()
 	for i in players.size():
 		var p = players[i]
-		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling())
+		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != ""
 		if was_busy and not busy:
 			p.need_release = true
 	was_busy = busy
@@ -1014,17 +1014,19 @@ var _boss_from: Array = []      # where everybody stood when the lab started Rat
 func boss_fights() -> Array:
 	if crown == null or not crown.ok():
 		return []
-	var state := "On his throne, waiting for the Rusted Warhorn."
+	var state := "On his throne, waiting for somebody to walk in."
 	match crown.phase():
 		1:
-			state = "Fighting, phase 1: he watches from the throne while the three elites fight."
+			state = "Fighting, phase 1: he watches from the throne while his three champions fight."
 		2:
-			state = "Fighting, phase 2: on his feet."
+			state = "Fighting, phase 2: on his feet. The spin, the grab, falling scrap."
 		3:
-			state = "Fighting, phase 3: crowned."
+			state = "Fighting, phase 3: the goblin waves and the ground pound."
+		4:
+			state = "Fighting, phase 4: crowned and red. Everything twice."
 	if crown.stage == "won":
 		state = "Just beaten."
-	return [{"id": "rattlecrown", "name": "Rattlecrown", "about": "The Scrapyard's Throne Room. Start takes everybody in front of his throne, no horn needed. A win here counts as a win.",
+	return [{"id": "rattlecrown", "name": "Rattlecrown", "about": "The Scrapyard's Throne Room. Start takes everybody into the room, no horn or levers needed. A win here counts as a win.",
 		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}]
 
 

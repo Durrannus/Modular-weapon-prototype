@@ -670,6 +670,9 @@ func _physics_process(delta: float) -> void:
 		velocity = hurt_vel
 		move_and_slide()
 		return
+	if carried != "":
+		_tick_carried(delta)
+		return
 
 	var move := Vector2.ZERO if frozen else input.move
 	_update_facing(delta, move)
@@ -5383,6 +5386,13 @@ func _draw() -> void:
 		draw_set_transform(b["at"] * SIZE, b["angle"], b["scale"] * SIZE)
 		_draw_body_on(self, b, tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if carried == "grabbed" and carried_grip != null and b.get("anim", "") == "carried":
+			# His fingers round the waist, over the body (the art's hand layer, centred on his fist).
+			var px := _body_px() * SIZE
+			var mid: Vector2 = (b["at"] as Vector2) * SIZE - Vector2((5.0 if carried_flip else -5.0) * px, 0.0)
+			draw_set_transform(mid, 0.0, Vector2(px if carried_flip else -px, px))
+			draw_texture(carried_grip, -carried_grip.get_size() * 0.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	# Stand-in body: a circle with eyes showing which way it faces.
 	var body := Color(1, 1, 1) if blink else color
@@ -5399,6 +5409,109 @@ func _draw() -> void:
 		else:
 			var x := 7.0 if facing == "right" else -10.0
 			draw_rect(Rect2(Vector2(x, -3), Vector2(3, 5)), eye)
+
+
+# --- Carried (version 122): Rattlecrown has hold of this player, has thrown them, or they are getting up ---------
+# rattlecrown.gd says so with `carry`, puts the player with `carried_at` each tick and ends the flight with `land`.
+# While `carried` is set the controls do nothing, nothing hurts, and the body is drawn from the art thread's
+# approved frames (art/body/grabbed/, tools/new_art/cut_grabbed.py): no weapon, as approved.
+
+const GRABBED := "body/grabbed/grabbed.json"
+const LAND_UP := 0.5                   # after the stun: getting up, which walking cuts short
+static var LAND_STUN := 0.5            # seconds on the floor after being thrown
+
+var carried := ""                      # "", "grabbed", "thrown" or "landing"
+var carried_t := 0.0                   # seconds into it
+var carried_flip := false              # drawn mirrored (the frames face right; a held player faces him)
+var carried_lift := 0.0                # how far above the ground point the body is drawn (world units)
+var carried_grip: Texture2D            # his fingers, drawn over the body while he holds it
+var _carried_seen := 0.0               # seconds since whoever carries this player last said where
+
+
+## Whose frames this character is drawn with while carried (the old crew borrow the man's).
+func carried_who() -> String:
+	return character if Art.json(GRABBED).get("strips", {}).has("%s_grabbed_east" % character) else "man"
+
+
+func carry(how: String, flip: bool, grip: Texture2D) -> void:
+	if how != "" and carried == "":
+		_stop_hold(true)
+		snipe_button = -1
+		current_step = -1
+		dodge_timer = 0.0
+		lunge_timer = 0.0
+	carried = how
+	carried_t = 0.0
+	carried_flip = flip
+	carried_grip = grip
+	_carried_seen = 0.0
+	if how == "":
+		carried_lift = 0.0
+	walk_vel = Vector2.ZERO
+	hurt_vel = Vector2.ZERO
+	queue_redraw()
+
+
+## Whoever carries this player puts their ground point here, the body `lift` above it, `age` seconds in.
+func carried_at(ground: Vector2, lift: float, age: float) -> void:
+	global_position = ground - FEET * SIZE
+	carried_lift = lift
+	carried_t = age
+	_carried_seen = 0.0
+	reset_physics_interpolation()
+
+
+## Thrown, and down on the floor: the landing's hurt, then LAND_STUN seconds before the controls come back.
+func land(damage: float, from: Vector2, by) -> void:
+	carried = "landing"
+	carried_t = 0.0
+	carried_lift = 0.0
+	carried_grip = null
+	invuln = 0.0
+	take_damage(damage, from, by)
+	hurt_vel = Vector2.ZERO
+	if is_down:
+		carried = ""
+
+
+func _tick_carried(delta: float) -> void:
+	walk_vel = Vector2.ZERO
+	hurt_vel = Vector2.ZERO
+	velocity = Vector2.ZERO
+	invuln = maxf(invuln, 0.12)
+	if carried == "landing":
+		carried_t += delta
+		if carried_t >= float(LAND_STUN) + LAND_UP or (carried_t >= float(LAND_STUN) and input != null and input.move.length() > 0.3):
+			carried = ""
+	else:
+		_carried_seen += delta
+		if _carried_seen > 0.6:            # (whoever held this player is gone)
+			carry("", false, null)
+	queue_redraw()
+
+
+func _carried_now() -> Dictionary:
+	var book: Dictionary = Art.json(GRABBED)
+	var s: Dictionary = book.get("strips", {}).get("%s_%s_east" % [carried_who(), carried], {})
+	var tex := Art.texture(str(s.get("file", ""))) if not s.is_empty() else null
+	if tex == null:
+		return {}
+	var n := int(s["frames"])
+	var frame := 0
+	match carried:
+		"grabbed":                         # snatched up (0 to 3), then dangling (4 to 7, looped)
+			var k := int(carried_t / 0.12)
+			frame = mini(1 + k, 3) if k < 3 else 4 + (k - 3) % 4
+		"thrown":
+			frame = int(carried_t / 0.06) % n
+		_:                                 # the first eight frames over the stun, the last four getting up
+			frame = mini(int(carried_t / float(LAND_STUN) * 8.0), 7) if carried_t < float(LAND_STUN) else mini(8 + int((carried_t - float(LAND_STUN)) / LAND_UP * 4.0), n - 1)
+	var cell := float(book.get("cell", 96))
+	var pt: Array = s["pts"][frame]
+	var px := _body_px()
+	return {"tex": tex, "glow": null, "anim": "carried", "frame": frame, "src": Rect2(float(frame) * cell, 0.0, cell, cell),
+		"origin": Vector2(float(pt[0]), float(pt[1])), "at": FEET - Vector2(0, carried_lift / maxf(SIZE, 0.05)), "angle": 0.0,
+		"scale": Vector2(-px if carried_flip else px, px)}
 
 
 ## The body's flash: red when hurt, white while it blinks (the forearms of a hold flash with it).
@@ -5618,6 +5731,10 @@ func _draw_body_on(ci: CanvasItem, b: Dictionary, tint: Color) -> void:
 ## empty when there is no art for this character. The new look holding its weapon is drawn from HeldArt (version 117),
 ## and with "layers" when its own parts are laid in its hand (HandArt, version 121: `_draw_body_on` draws either).
 func _body_now() -> Dictionary:
+	if carried != "":
+		var c := _carried_now()
+		if not c.is_empty():
+			return c
 	var h := _held()
 	if not h.is_empty():
 		var hf := _held_frame(h)

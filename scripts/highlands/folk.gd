@@ -677,7 +677,9 @@ func crown_words(i: int) -> String:
 	var his = crown()
 	if his != null and his.horn:
 		if his.gate_open:
-			return "His gate stands open. Blow the horn again in front of his throne. He will send his three best at you first, all at once."
+			if his.yard != null and his.yard.all_pulled():
+				return "His door stands open. Walk in on him. His three best come at you first, and then the king himself."
+			return "His gate stands open. Beat each room to open the next. Three of them hide a lever: pull all three and his own door opens."
 		return "It is mended, and it is loud. His gate is far to the %s: follow the lanterns up the cut way, and blow it at the gate." % his.side_word()
 	var kept := {}
 	if loot != null and i >= 0 and i < loot.purses.size():
