@@ -1,21 +1,21 @@
-# Test version 121 (Windows)
+# Test version 122 (Windows)
 
-Download: [test Version121.zip](test%20Version121.zip) (71 MB), then press "Download raw file".
+Download: [test Version122.zip](test%20Version122.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version121.exe".
+2. Double-click "test Version122.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version121 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version122 - changes.txt" lists what changed.
 
-## What changed in version 121
+## What changed in version 122
 
-- You hold what you forge: the weapon in the man's and the woman's hands is now made from the parts you actually forged (blade or head, grip, pommel, and a bow's arrow), turned to fit every frame of the drawn animations.
-- New weapon parts: six types for each weapon, three made at the anvil in tin, copper or bronze and three only found, plus a made grip and pommel (or weight, or cap) and three found ones.
-- Found parts are rolled like loot: common (worn), rare (clean, blue edge), epic (shiny, purple edge, a special effect), and four named legendary ones.
-- New pictures for every part in the forge, the character page, the inventory and on the ground.
-- Playing alone in the Highlands, the bow's arrow count sits just above the ability bar (a bar fills there while it reloads), and the forge spirit sits beside it for now, so it no longer covers your weapon.
-- The lab (L, or Start then Lab) has a "Drop parts" page that drops any part at your feet. On a controller, A presses the button you are on in the lab and the pause menu.
+- The Scrapyard, the goblins' dungeon, is redrawn in the new look, room by room: the Gatehouse, two side rooms, the Crane Yard, the Shaman's Furnace with a maze of fire jets cut into its wall, and Rattlecrown's Throne Room. The Rusted Warhorn still opens its main gate.
+- Each room's door stays barred until you have beaten the enemies in that room.
+- Three levers open Rattlecrown's own door: one behind the kennel gate in the Gatehouse (it opens when the hounds' handler falls), one in the padlocked crane house (push the barred crate onto the marks, turn the capstan until the crane hangs over it, and the load drops and leaves the key), and one at the end of the fire-jet maze (its gate opens when both shamans fall).
+- Rattlecrown is redrawn and his fight is new, in four parts: his three champions come first while he watches from the throne; then he leaps down, spins after you, grabs and throws you, and scrap falls from above; at half health he calls more goblins in and pounds the ground (stand in the gaps of the rings); at a quarter he takes his crown from the skull on the floor, turns red, and everything comes twice. Beat him and the bars on his hoard lift.
+- Your character has new pictures for being grabbed, thrown and landing.
+- The lab (L, or Start then Lab) can start his fight from anywhere on its Bosses page, and its Rattlecrown page has every number of the fight.
 
-Still to come: rune moves show the standing picture and a dodge plays the walk; a part you pick up cannot be passed on, stored or taken apart yet; the legendary parts' own effects; anything not yet redrawn in the new look is the old picture drawn bigger (it looks chunkier: expected).
+Still to come: the spike traps are simple ones drawn by the game for now; his rewards are the same as before; in a world made before this version the dungeon's doors, levers and crane start fresh; rune moves show the standing picture and a dodge plays the walk; a part you pick up cannot be passed on, stored or taken apart yet; anything not yet redrawn in the new look is the old picture drawn bigger (it looks chunkier: expected).
