@@ -1,0 +1,18 @@
+{
+ "note": "Version 124: the Twice thread lying on the ground is Rattlecrown's gold rings as they come to rest in his approved fall (the last frame of r_crown_off, cut by tools/new_art/cut_rattlecrown.py). \"px\": one of its pixels is one of the new look's.",
+ "sprites": {
+  "drop_twice_thread": {
+   "box": [
+    0,
+    0,
+    25,
+    9
+   ],
+   "px": 1,
+   "foot": [
+    12,
+    9
+   ]
+  }
+ }
+}

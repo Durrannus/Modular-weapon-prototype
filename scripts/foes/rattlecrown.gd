@@ -534,6 +534,13 @@ func fist(canvas: Vector2) -> Vector2:
 	return global_position + _feet() + off
 
 
+## His fingers over the body he holds: the red hand while he is red (version 124, approved 14 December; versions 122
+## and 123 drew the green hand in both forms).
+func grip_for(who: String) -> Texture2D:
+	var red: Texture2D = Art.texture("body/grabbed/grip_red_%s.png" % who) if form == "r" else null
+	return red if red != null else Art.texture("body/grabbed/grip_%s.png" % who)
+
+
 func _catch() -> void:
 	var at := fist(FIST_LUNGE[4])
 	var ahead := global_position + aim * 52.0          # (a dive up or down the screen catches what is in front of him too)
@@ -541,7 +548,7 @@ func _catch() -> void:
 		var body: Vector2 = p.global_position + Vector2(0, -6)
 		if str(p.carried) == "" and (body.distance_to(at) <= 42.0 or body.distance_to(ahead) <= 42.0) and p.can_be_hit(self):
 			held_player = p
-			p.carry("grabbed", side == "e", Art.texture("body/grabbed/grip_%s.png" % p.carried_who()))
+			p.carry("grabbed", side == "e", grip_for(str(p.carried_who())))
 			Sfx.play(self, "hook", -6.0, 0.7)
 			return
 
@@ -710,6 +717,29 @@ func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
 		if dmg <= 0.0:
 			return
 	super._apply_damage(dmg, crit, num_color)
+
+
+## Where his gold rings come to rest when he falls now (world): the red fall's last frame says where they lie from his
+## feet (the book's "rings", version 124: crown.gd leaves the Twice thread there). Never off the open floor: a spot in
+## a wall or on the dais is brought back towards him. His feet, for a fall without the rings.
+func rings_at() -> Vector2:
+	var feet := global_position + _feet()
+	var r = _strip("crown_off").get("rings") if form == "r" else null
+	if not (r is Array and (r as Array).size() == 2):
+		return feet
+	var at := feet + Vector2(float(r[0]), float(r[1])) * art_px()
+	for k in 8:
+		# (The rings lie ON that spot: the box asked about is their own, from the spot up, so a fall with his feet
+		# against the room's bottom wall still leaves them beside him.)
+		if _on_floor(at - Vector2(0, 4), Vector2(10, 3.5)):
+			return at
+		at = at.lerp(feet, 0.25)
+	return feet
+
+
+## ... and how long after his fall begins they lie still.
+func rings_after() -> float:
+	return _len("crown_off") if form == "r" else 0.0
 
 
 func _die() -> void:

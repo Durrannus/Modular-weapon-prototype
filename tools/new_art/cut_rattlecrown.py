@@ -28,7 +28,9 @@ are in a frame ("origin"); frame times ("ms") are the art thread's (order.json, 
                                   he turns away, bends over the skull, turns round crowned, roars and goes red). The
                                   scene frames have the throne behind him; his own pixels are the ones under the
                                   outline of the frame the art thread laid there (its code/phase4_skull.py says which).
-  r_crown_off_<facing>            approved_defeat_crown_off (the rings roll off, his body fades, the rings stay)
+  r_crown_off_<facing>            approved_defeat_crown_off (the rings roll off, his body fades, the rings stay);
+                                  version 124: "rings" says where they lie at the end, and `rings()` cuts them out
+                                  as the Twice thread's pictures (`--rings` does only that, from the baked strips)
   skull_crowned, skull_bare       approved_floor_skull
 """
 import json
@@ -269,7 +271,48 @@ def crown_off():
         yield "crown_off %s: the 240 canvas at %s (%d of %d)" % (short, at, n, of)
 
 
+def rings():
+    """Version 124 (Darren, 14 December: the Twice thread "can drop off him ... as the animation lands it on ground").
+    Read from the BAKED strips and the book, so it can be run by itself (`--rings`): where the gold rings lie in the
+    last frame of each red fall, from his feet ("rings": the middle of their bottom edge, in the strip's pixels), and
+    the rings themselves as the thread's picture on the ground (art/items/twice.png, one of its pixels to one of the
+    new look's) and in the inventory (art/items/twice_thread_icon.png: 24 by 24, the rings without their last column
+    of two shadow pixels, which would not fit the slot). The four falls end on the same rings."""
+    with open(BOOK) as f:
+        book = json.load(f)
+    cut = None
+    for _long, short in FOUR:
+        e = book["strips"]["r_crown_off_" + short]
+        sheet = Image.open(os.path.join(ROOT, "art", e["file"])).convert("RGBA")
+        w = sheet.width // e["frames"]
+        last = sheet.crop(((e["frames"] - 1) * w, 0, e["frames"] * w, sheet.height))
+        ys, xs = np.nonzero(np.array(last)[:, :, 3])
+        e["rings"] = [round((int(xs.min()) + int(xs.max()) + 1) / 2.0 - e["origin"][0], 1), int(ys.max()) + 1 - e["origin"][1]]
+        one = last.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
+        if cut is None:
+            cut = one
+        elif not np.array_equal(np.array(cut), np.array(one)):
+            raise SystemExit("the falls do not end on the same rings: %s" % short)
+    with open(BOOK, "w") as f:
+        json.dump(book, f, indent=1, sort_keys=True)
+        f.write("\n")
+    items = os.path.join(ROOT, "art", "items")
+    save_png(cut, os.path.join(items, "twice.png"))
+    with open(os.path.join(items, "twice.json"), "w") as f:
+        json.dump({"note": "Version 124: the Twice thread lying on the ground is Rattlecrown's gold rings as they come to rest in his approved fall (the last frame of r_crown_off, cut by tools/new_art/cut_rattlecrown.py). \"px\": one of its pixels is one of the new look's.",
+                   "sprites": {"drop_twice_thread": {"box": [0, 0, cut.width, cut.height], "px": 1, "foot": [cut.width // 2, cut.height]}}}, f, indent=1)
+        f.write("\n")
+    icon = Image.new("RGBA", (24, 24))
+    fits = cut.crop((0, 0, min(cut.width, 24), cut.height))
+    icon.paste(fits, ((24 - fits.width) // 2, (24 - fits.height) // 2))
+    save_png(icon, os.path.join(items, "twice_thread_icon.png"))
+    return "rings: %s, %d x %d" % (", ".join("%s %s" % (s, book["strips"]["r_crown_off_" + s]["rings"]) for _l, s in FOUR), cut.width, cut.height)
+
+
 def main():
+    if "--rings" in sys.argv:
+        print(rings())
+        return
     os.makedirs(OUT, exist_ok=True)
     for f in os.listdir(OUT):
         if f.endswith(".png"):
@@ -286,6 +329,7 @@ def main():
     with open(BOOK, "w") as f:
         json.dump(book, f, indent=1, sort_keys=True)
         f.write("\n")
+    print(rings())
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
     print("%d strips, %.1f MB" % (len(strips), total / 1e6))
 

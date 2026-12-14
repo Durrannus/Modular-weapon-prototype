@@ -21,6 +21,7 @@ const Make := preload("res://scripts/foes/make.gd")
 const Hound := preload("res://scripts/foes/hound.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Save := preload("res://scripts/save.gd")
@@ -278,6 +279,10 @@ func _art() -> void:
 				held.append("%s_%s" % [who, move])
 		if Art.texture("body/grabbed/grip_%s.png" % who) == null:
 			held.append("grip_" + who)
+		# (Version 124: the same hand in his red form, on the same canvas.)
+		var red: Texture2D = Art.texture("body/grabbed/grip_red_%s.png" % who)
+		if red == null or red.get_size() != Art.texture("body/grabbed/grip_%s.png" % who).get_size():
+			held.append("grip_red_" + who)
 	_check(held.is_empty(), "both bodies grabbed, thrown and landing, and his hand round each (%s)" % str(held))
 	for k in range(1, 9):
 		if Art.texture("scrapyard/new/chunk_%d.png" % k) == null:
@@ -354,6 +359,8 @@ func _gate() -> void:
 	var gt: Vector2i = crown.plan["gate"]
 	_check(not nav.is_free(gt), "no enemy finds a way through the shut gate")
 	_check(crown.traps.size() == 12 + 12 + 6 + 6 + 7 and crown.traps.all(func(tr): return tr.state == "down" and tr.is_in_group("unlit")), "its %d spike traps lie in the floor, down, never dimmed by the light" % crown.traps.size())
+	var spikes: Texture2D = Art.texture("scrapyard/new/spikes.png")
+	_check(spikes != null and spikes.get_size() == Vector2(160, 64) and crown.traps.all(func(tr): return tr.rows.size() == 2 and tr.rows[0].tex == spikes and tr.rows[0].frame == 0 and tr.rows[1].frame == 0 and tr.rows[0].position.y > tr.position.y and tr.rows[0].position.y < tr.rows[1].position.y and tr.rows[1].position.y < tr.position.y + TILE and tr.rows[0].is_in_group("unlit")), "each one's spikes are the approved picture, down: a back pair and a front pair, each standing at its own holes (version 124)")
 	_check(crown.hoard == "" and not crown.bars.visible and not crown.chest.visible, "his hoard stands behind its bars")
 	folk.pip = 3
 	folk._show()
@@ -630,9 +637,12 @@ func _hazards() -> void:
 	var hp0: float = p.hp
 	_put(g, p, mid + Vector2(0, -8))
 	n = await _wait(func(): return tr.state == "warn", 10)
-	_check(n >= 0 and p.hp == hp0, "standing on one: it flickers first, and does not hurt yet")
+	_check(n >= 0 and p.hp == hp0 and tr.frame() <= 1 and tr.rows.all(func(r): return r.frame == tr.frame()), "standing on one: its tips flicker first, and it does not hurt yet")
 	n = await _wait(func(): return p.hp < hp0, 120)
 	_check(n >= 0 and absf(float(n) / 60.0 - Crown.SPIKE_WARN) < 0.12 and absf(hp0 - p.hp - Crown.SPIKES * PlayerScript.HURT_SHARE) < 0.01, "half a second later the spikes are up and hurt whoever is on it (%.0f, after %.2f s)" % [hp0 - p.hp, float(n) / 60.0])
+	_check(tr.frame() >= 2 and tr.rows.all(func(r): return r.frame == tr.frame()), "(drawn coming up: the approved frames)")
+	n = await _wait(func(): return tr.state == "up", 20)
+	_check(n >= 0 and tr.frame() == 3 and tr.rows.all(func(r): return r.frame == 3), "(and up: the last of them)")
 	n = await _wait(func(): return tr.state == "lower" or tr.state == "down", 120)
 	_check(n >= 0 and float(n) / 60.0 <= Crown.SPIKE_UP + 0.2, "and they go down again quickly (%.2f s)" % (float(n) / 60.0))
 	var rolling: Array = crown.traps.filter(func(t): return t.roll >= 0.0)
@@ -804,6 +814,11 @@ func _fight() -> void:
 	_force_grab(boss)
 	n = await _wait(func(): return boss.held_player == p, 400)
 	_check(n >= 0 and begun == [["grab", true]] and boss.goes == 2, "red and in reach: the grab is named as coming twice, and it catches (%s)" % str(begun))
+	var who: String = str(p.carried_who())
+	_check(n >= 0 and p.carried_grip == Art.texture("body/grabbed/grip_red_%s.png" % who) and p.carried_grip != Art.texture("body/grabbed/grip_%s.png" % who), "the hand round them is his red one (version 124)")
+	boss.form = "g"
+	_check(boss.grip_for(who) == Art.texture("body/grabbed/grip_%s.png" % who), "(green, it is the green hand)")
+	boss.form = "r"
 	n = await _wait(func(): return str(p.carried) == "thrown", 200)
 	var flew: bool = n >= 0
 	n = await _wait(func(): return boss.mode == "grab_windup", 500)
@@ -815,9 +830,12 @@ func _fight() -> void:
 	# Beaten.
 	var coins0: int = purse.coins
 	boss.immune = false
+	var fell: Vector2 = boss.global_position
+	var fell_red: bool = str(boss.form) == "r"
 	_kill(boss)
 	await _frames(3)
 	_check(crown.stage == "won" and crown.beaten == 1 and not crown.horn and crown.hoard == "first" and crown.boss == null, "he falls: beaten, and the horn is cracked")
+	_check(fell_red and crown.thread_in > 1.0 and not crown.twice_out and g.loot.thread_about() == "", "his rings are still rolling: nothing lies there yet")
 	_check(not crown.shut_in and yard.is_open("throne") and not crown.skull.visible and get_nodes_in_group("crown_shots").all(func(s): return s.is_queued_for_deletion()), "his door opens, the rings are back on the skull, and nothing of the fight is left in the air")
 	_check(crown.bars.visible and crown.bars_t >= 0.0 and g.ui.hint == Crown.HOARD_TIP, "the bars of his hoard lift")
 	await _frames(int(Crown.WON_TIME * 60.0) + 20)
@@ -829,10 +847,24 @@ func _fight() -> void:
 	await _press(p, "interact_pressed")
 	await _frames(60)
 	_check(crown.hoard == "" and crown.chest.visible and purse.coins >= coins0 + Crown.FIRST_COINS and bag.count("tin_bar") == Crown.FIRST_BARS and bag.count("copper_bar") == Crown.FIRST_BARS, "opened: its coins and bars")
-	_check((g.owned[0] as Array).has("twice") and g.builds[0].trophy == 1, "the Twice thread, and a seat more on the spirit")
+	_check(not (g.owned[0] as Array).has("twice") and g.builds[0].trophy == 0, "no Twice out of the hoard, and no seat on anybody's spirit (version 124)")
 	var stone: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "active_blank")
-	_check(stone.size() == 1 and (stone[0]["at"] as Vector2).distance_to(crown.hoard_feet()) < 120.0, "and an active blank stone on the ground in front of it")
+	_check(stone.size() == 1 and (stone[0]["at"] as Vector2).distance_to(crown.hoard_feet()) < 120.0, "and ONE active blank stone on the ground in front of it")
 	_check(not crown.open_hoard(0), "an empty hoard gives nothing more")
+	# His rings come to rest: the Twice thread, carried to the forge (version 124).
+	n = await _wait(func(): return crown.twice_out, 600)
+	var rings: Array = g.loot.drops.lying.filter(func(l): return str(l["item"]) == Loot.THREAD)
+	var lies: float = (rings[0]["at"] as Vector2).distance_to(fell) if rings.size() == 1 else -1.0
+	_check(n >= 0 and rings.size() == 1 and lies > 30.0 and lies < 140.0, "his rings come to rest as the Twice thread, lying where his fall left them (%.0f from where he stood)" % lies)
+	_check(g.loot.drops.look_of(Loot.THREAD).get("size") == Vector2(25, 9) and Art.texture("items/twice_thread_icon.png") != null and Bag.is_boss(Loot.THREAD), "drawn as his own rings, and a boss thing in the inventory")
+	_check(str(_quest(g.folk, "twice").get("text", "")).contains("Pick them up"), "the quest says to pick them up")
+	_check(rings.size() == 1 and g.loot.drops.take(rings[0], 0) and bag.count(Loot.THREAD) == 1 and g.loot.thread_about() == "carried", "picked up: it is in their inventory")
+	_check(str(_quest(g.folk, "twice").get("text", "")).contains("forge") and (g.forge_words(0).contains("Twice thread") or g.levels.points(0) > 0 or g.levels.share(0) >= 1.0), "the quest and the cave mouth send it to the forge")
+	_check(not (g.owned[0] as Array).has("twice"), "(carrying it is not having it)")
+	_check(g.loot.hand_in_thread(0) == "" and (g.owned[0] as Array).has("twice") and bag.count(Loot.THREAD) == 0 and _quest(g.folk, "twice").is_empty(), "handed in at the forge: Twice is theirs to thread, and the rings are gone")
+	_check(g.loot.hand_in_thread(0) != "", "(once)")
+	crown._drop_thread(fell)
+	_check(g.loot.thread_about() == "" and bool(crown.world_data()["crown"]["twice"]), "one Twice a world: no more rings, and the world save says so")
 	# No horn, no fight; with a new horn he is back.
 	_put(g, p, crown.blow_spot())
 	await _frames(10)
@@ -1046,6 +1078,7 @@ func _saved() -> void:
 	crown.beaten = 2
 	crown.found = true
 	crown.hoard = "again"
+	crown.twice_out = true
 	var data: Dictionary = crown.world_data()
 	_check(data.has("crown") and data["crown"]["yard"] is Dictionary, "the world save has his part")
 	data["seed"] = 424242              # (a world save without its seed is a new world)
@@ -1056,6 +1089,7 @@ func _saved() -> void:
 	await _frames(5)
 	var c2 = g2.crown
 	_check(c2.horn and c2.gate_open and c2.beaten == 2 and c2.found and c2.hoard == "again" and c2.yard.is_open("main"), "written out and read back, it is as it was")
+	_check(c2.twice_out and g2.loot.thread_about() == "", "(and its Twice thread has been out: no rings)")
 	_check(c2.bars.visible and c2.seated.visible, "(beaten before, with a new horn: his hoard's bars are up, and he is back on his throne)")
 	await _leave(g2)
 	# A save from before the dungeon was painted (version 121) has no rooms' part.
@@ -1063,6 +1097,16 @@ func _saved() -> void:
 	await _frames(5)
 	_check(g3.crown.gate_open and g3.crown.yard.is_open("main") and not g3.crown.yard.all_pulled() and g3.crown.yard.stage == 0, "an older world's save: the gate as it was, the rooms as new")
 	await _leave(g3)
+	# Worlds where he was beaten before version 124 (no "twice" in the save).
+	var g5 = _game(424242, 1, false, [], {"seed": 424242, "crown": {"horn": false, "gate": true, "beaten": 1, "found": true, "hoard": "first"}})
+	await _frames(5)
+	var owed: Array = g5.loot.drops.lying.filter(func(l): return str(l["item"]) == Loot.THREAD)
+	_check(g5.crown.twice_out and owed.size() == 1 and (owed[0]["at"] as Vector2).distance_to(g5.crown.hoard_feet()) < 140.0, "beaten before version 124, the first hoard unopened: the Twice thread lies by the hoard")
+	await _leave(g5)
+	var g6 = _game(424242, 1, false, [], {"seed": 424242, "crown": {"horn": false, "gate": true, "beaten": 1, "found": true, "hoard": ""}})
+	await _frames(5)
+	_check(g6.crown.twice_out and g6.loot.thread_about() == "", "the first hoard opened then: Twice was given the old way, and there are no rings")
+	await _leave(g6)
 	var g4 = _game(424242, 1, false, [], {"crown": "nonsense"})
 	await _frames(5)
 	_check(g4.crown.ok() and not g4.crown.gate_open and not g4.crown.horn, "a damaged save: nothing opened, nothing broken")

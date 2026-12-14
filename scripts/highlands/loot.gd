@@ -140,6 +140,7 @@ const SAY_TIME := 4.0
 const HORN := {"scrap_brute": "horn_body", "hound": "horn_bell", "slinger": "horn_mouthpiece"}
 const KEPT := ["horn_body", "horn_bell", "horn_mouthpiece"]
 const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhorn's bell", "horn_mouthpiece": "the Warhorn's mouthpiece"}
+const THREAD := "twice_thread"     # Rattlecrown's rings, carried to the forge (version 124: "Carried to the forge", below)
 
 static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5,
 	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
@@ -193,6 +194,7 @@ class Purse:
 	var learned: Array = []        # what Pip's blueprints have taught this character ("bronze": version 97, stations.gd)
 	var embers := 0                # embers picked up towards the next Ember heart (version 74, events.gd)
 	var hearts := 0                # Ember hearts: each is events.gd's HEART_HEALTH more health for good (gear.gd's refresh)
+	var picks := 0                 # active runes still to choose at the forge: one for each active blank stone handed in (version 124)
 	var gained := {}               # what -> when some last arrived (its number lights up)
 	var told_at := -9.0
 
@@ -893,6 +895,8 @@ func infusions(i: int, kind: String) -> Array:
 ## Player i infuses one of their blanks into a rune: it is theirs to fit from now on. "" if it was done, otherwise
 ## why not.
 func infuse(i: int, kind: String, rune: String) -> String:
+	if kind == "active_blank":
+		return "An active stone is handed in, for everybody."      # (version 124: `hand_in_stone`, then `pick_rune`)
 	if blanks(i, kind) <= 0:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if not (rune in infusions(i, kind)):
@@ -925,13 +929,112 @@ func hand_over(i: int, j: int, kind: String) -> String:
 	return ""
 
 
+# --- Carried to the forge and handed in for everybody (version 124) -----------------------------
+##
+## Darren, 14 December 2026, of Rattlecrown's rewards: "No seat, one thread but that can drop off him when he does as
+## the animation lands it on ground", "Whoever picks it up has to take back to forge", "Then it unlocks for everyone
+## at forge". And of the hoard's active blank stone: "Same with active blank I think", "But that comes from chest",
+## "it does allow another active rune to be picked and used. Doesn't add a new button per say though as the player can
+## use no active abilities if they want to, it just allows them access to another one", "the active rune unlocks a new
+## ability chosen by the player out of the ones we have created for each weapon depending on what weapon they have
+## chosen. They can then choose to use that ability by slotting it into a seat on their weapon", "once anyone hands it
+## in it unlocks one per player for the team".
+##
+## So two things are carried to the forge. THE TWICE THREAD (`THREAD`, a boss thing in the inventory: crown.gd drops
+## it where his rings come to rest): handing it in teaches Twice to everybody playing. AN ACTIVE BLANK STONE (the
+## hoard's one): handing it in gives everybody playing one active rune to CHOOSE (`picks`, kept with the character),
+## of the weapon in their hand, when they like. Neither stone is infused, broken down or handed over any more: the
+## forge's screen offers only to hand it in. (Claude's: the choice waits for somebody who can fit every active rune of
+## the weapon in their hand, and they are told so; whoever is not playing when it is handed in gets nothing.)
+
+## Player i can fit this rune or thread from now on. False for somebody who could already (a test character, who can
+## fit everything, among them).
+func teach(i: int, id: String) -> bool:
+	if game == null or not ("owned" in game) or i < 0 or i >= (game.owned as Array).size():
+		return false
+	if game.owned[i] is Array and not (id in game.owned[i]):
+		(game.owned[i] as Array).append(id)
+		return true
+	return false
+
+
+## Does player i carry the Twice thread?
+func carries_thread(i: int) -> bool:
+	return tools != null and i >= 0 and i < players.size() and tools.bag_of(i).count(THREAD) > 0
+
+
+## Where the Twice thread is, if it is about: "carried" (in somebody's inventory), "ground" (lying on the land), or "".
+func thread_about() -> String:
+	for i in players.size():
+		if is_instance_valid(players[i]) and carries_thread(i):
+			return "carried"
+	return "ground" if drops != null and drops.has(THREAD) else ""
+
+
+## Player i hands the Twice thread in at the forge: everybody playing can thread Twice from now on. "" if it was
+## done, otherwise why not.
+func hand_in_thread(i: int) -> String:
+	if not carries_thread(i):
+		return "You do not carry the Twice thread."
+	tools.bag_of(i).take(THREAD, 1)
+	for k in players.size():
+		teach(k, "twice")
+	say("Twice is everyone's: thread it at the forge")
+	_keep()
+	return ""
+
+
+## The active runes player i may still choose at the forge.
+func picks(i: int) -> int:
+	return (purses[i] as Purse).picks if i >= 0 and i < purses.size() else 0
+
+
+## Player i hands an active blank stone in at the forge: everybody playing may choose one more active rune. "" if it
+## was done, otherwise why not.
+func hand_in_stone(i: int) -> String:
+	if blanks(i, "active_blank") <= 0:
+		return "You carry no active blank stone."
+	tools.bag_of(i).take("active_blank", 1)
+	for k in mini(purses.size(), players.size()):
+		if is_instance_valid(players[k]):
+			(purses[k] as Purse).picks += 1
+	say("Everyone may choose a new active rune at the forge")
+	_keep()
+	return ""
+
+
+## Player i chooses an active rune of the weapon in their hand: it is theirs to fit in a seat from now on. "" if it
+## was done, otherwise why not.
+func pick_rune(i: int, rune: String) -> String:
+	if picks(i) <= 0:
+		return "You have no rune to choose."
+	if not (rune in infusions(i, "active_blank")):
+		return "You cannot choose %s." % str(SwingBuild.FITTINGS.get(rune, {}).get("name", rune))
+	(purses[i] as Purse).picks -= 1
+	(game.owned[i] as Array).append(rune)
+	_keep()
+	return ""
+
+
+## Is there something of player i's to see to at the forge's blank stones: a stone carried, or a rune to choose?
+func forge_stones(i: int) -> bool:
+	return any_blank(i) or picks(i) > 0
+
+
+## Both saves at once, so that what left an inventory and what it taught are never one without the other.
+func _keep() -> void:
+	if game != null and game.has_method("save_now"):
+		game.save_now()
+
+
 # --- What is saved ------------------------------------------------------------------------
 
 ## Player i's coins, Memory, embers, Ember hearts and what blueprints taught them, as plain values for the character
 ## save. ("kept" is always empty since version 97: the Warhorn's pieces are in the inventory, the bag's data.)
 func purse_data(i: int) -> Dictionary:
 	var purse: Purse = purses[i]
-	return {"coins": purse.coins, "memory": purse.memory, "kept": [], "embers": purse.embers, "hearts": purse.hearts, "learned": purse.learned.duplicate()}
+	return {"coins": purse.coins, "memory": purse.memory, "kept": [], "embers": purse.embers, "hearts": purse.hearts, "learned": purse.learned.duplicate(),
+		"picks": purse.picks}
 
 
 ## And back. Whatever is missing stays as it was; a kept thing this game does not know is left out.
@@ -945,6 +1048,8 @@ func set_purse_data(i: int, d: Dictionary) -> void:
 		purse.embers = maxi(int(d["embers"]), 0)
 	if d.get("hearts") is int or d.get("hearts") is float:
 		purse.hearts = maxi(int(d["hearts"]), 0)
+	if d.get("picks") is int or d.get("picks") is float:
+		purse.picks = clampi(int(d["picks"]), 0, 99)
 	# A character saved before version 97 kept the Warhorn's pieces in its purse: they come into its inventory (read
 	# after the bag: highlands.gd `_load_hands`).
 	if d.get("kept") is Array and tools != null and i < tools.hands.size():

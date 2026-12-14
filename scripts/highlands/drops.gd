@@ -175,12 +175,17 @@ func take(d: Dictionary, i: int) -> bool:
 		loot.say("Found the %s" % Rarity.name_of(item))
 		got = n
 	elif Bag.is_boss(item):
-		if loot.holds_piece(i, item):
-			loot.say("You carry that piece already")
-			return false
-		tools.bag_of(i).put_back(item)      # (a boss thing is never lost: with no room it lies past the last slot)
-		loot.say("%s the Rusted Warhorn's %s (%d of 3)" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1),
-			str(loot.KEPT_NAMES[item]).trim_prefix("the Warhorn's "), loot.pieces_of(i).size()])
+		if item in loot.KEPT:
+			if loot.holds_piece(i, item):
+				loot.say("You carry that piece already")
+				return false
+			tools.bag_of(i).put_back(item)      # (a boss thing is never lost: with no room it lies past the last slot)
+			loot.say("%s the Rusted Warhorn's %s (%d of 3)" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1),
+				str(loot.KEPT_NAMES[item]).trim_prefix("the Warhorn's "), loot.pieces_of(i).size()])
+		else:
+			# The Twice thread (version 124): whoever picks it up carries it to the forge.
+			tools.bag_of(i).put_back(item)
+			loot.say("%s the %s: take it to the forge" % ["You have" if players.size() == 1 else "Player %d has" % (i + 1), Bag.name_of(item)])
 		got = n
 	else:
 		got = tools.bag_of(i).add(item, n)
@@ -347,14 +352,18 @@ func look_of(item: String) -> Dictionary:
 	if _looks.has(key):
 		return _looks[key]
 	var got := {}
-	var tex := Rarity.small(item)
+	# A ground picture made in the new look's own pixels says so ("px" in its book) and is drawn as it is, before any
+	# icon made small: the Twice thread is Rattlecrown's rings exactly as his fall leaves them (version 124).
+	var own := ItemArt.find("drop_" + item)
+	var tex: Texture2D = null if not own.is_empty() and (own[1] as Dictionary).has("px") else Rarity.small(item)
 	if tex != null:
 		got = {"tex": tex, "size": tex.get_size()}
 	else:
 		for pair in [["drop_" + item, GROUND_PX], ["item_" + item, 1.0]]:
 			var one := ItemArt.size(str(pair[0]))
 			if one != Vector2.ZERO:
-				got = {"name": str(pair[0]), "px": float(pair[1]), "size": one * float(pair[1])}
+				var px := float((ItemArt.find(str(pair[0]))[1] as Dictionary).get("px", pair[1]))
+				got = {"name": str(pair[0]), "px": px, "size": one * px}
 				break
 	_looks[key] = got
 	return got

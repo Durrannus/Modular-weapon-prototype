@@ -43,14 +43,16 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather",
-	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest"}
+	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
+	"twice_thread": "Twice thread"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
 	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze tools and weapon parts at the anvil.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
-	"active_blank": "At the forge: infuse it into an active rune, break it down for Memory, or hand it over.",
+	# Version 124 (Darren, 14 December): the hoard's one stone is carried to the forge and handed in for everybody.
+	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
 	# Gathered by hand with the work button (version 84). Darren: "add that to gatherables note for potions later".
 	"heather": "Gathered from heather bushes. For the Heather-Wrapped Shaft, at the workbench.",
@@ -67,14 +69,16 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
 	"horn_bell": "The Rusted Warhorn's bell, from the white hound. Take all three pieces to the forge to make the horn.",
 	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the roost's best thrower. Take all three to the forge.",
-	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things."}
+	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things.",
+	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
+	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
 const USED := ["potion"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.

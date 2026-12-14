@@ -4,12 +4,14 @@
 Darren approved the frames on 10 December (the art thread's frozen folders, read only):
   arena-v1/approved_player_grabbed/frames/<him|her>/<grabbed|thrown|landing>_<south|east|north|west>_<n>.png
   arena-v1/approved_player_grabbed/grip/grip_<him|her>.png     his fingers, drawn over the held player
+  arena-v1/approved_red_grip/grip/grip_red_<him|her>.png       the same hand in his red form (approved 14 December,
+                                                               version 124)
   arena-v1/approved_falling_scrap/chunks/chunk_<1..8>.png
 
 Rattlecrown's grab is drawn facing left or right only (his fist is only measured in those views), and a held player
 faces him, so the game uses the EAST frames (mirrored when he faces right). Writes art/body/grabbed/:
   <man|woman>_<move>_east.png   a strip of 96 x 96 cells
-  grip_<man|woman>.png
+  grip_<man|woman>.png, grip_red_<man|woman>.png
   grabbed.json                  {cell, strips: {name: {file, frames, pts}}}: `pts` is, for each frame, the point of the
                                 cell the game puts where the body is held: grabbed = the chest his fist holds (the
                                 middle of the body, 16 px under the top of the head: the art thread's rule), thrown =
@@ -61,13 +63,17 @@ def main():
             save_png(sheet, os.path.join(OUT, name + ".png"))
             strips[name] = {"file": "body/grabbed/%s.png" % name, "frames": n, "pts": pts}
         save_png(Image.open("%s/approved_player_grabbed/grip/grip_%s.png" % (SRC, theirs)).convert("RGBA"), os.path.join(OUT, "grip_%s.png" % who))
+        green = Image.open("%s/approved_player_grabbed/grip/grip_%s.png" % (SRC, theirs))
+        red = Image.open("%s/approved_red_grip/grip/grip_red_%s.png" % (SRC, theirs)).convert("RGBA")
+        assert red.size == green.size, (red.size, green.size)       # (the same canvas and place as the green hand)
+        save_png(red, os.path.join(OUT, "grip_red_%s.png" % who))
     with open(os.path.join(OUT, "grabbed.json"), "w") as f:
         json.dump({"note": "Version 122: the player grabbed, thrown and landing (tools/new_art/cut_grabbed.py).", "cell": CELL, "strips": strips}, f, indent=1, sort_keys=True)
         f.write("\n")
     yard = os.path.join(REPO, "art", "scrapyard", "new")
     for i in range(1, 9):
         save_png(Image.open("%s/approved_falling_scrap/chunks/chunk_%d.png" % (SRC, i)).convert("RGBA"), os.path.join(yard, "chunk_%d.png" % i))
-    print("%d strips, 2 grips, 8 lumps" % len(strips))
+    print("%d strips, 2 grips and their red copies, 8 lumps" % len(strips))
 
 
 if __name__ == "__main__":

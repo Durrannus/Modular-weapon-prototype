@@ -10,8 +10,8 @@ approved the art ("Yep get it built for me to test", 14 Dec 14:00Z). All of it i
 
 It writes art/scrapyard/new/: the two pictures joined into ONE (the Throne Room above the Scrapyard, its door over the
 way up from the top linking room), every gate's bars and frame, what hides the rooms nobody has reached, the crane, the
-crate, the levers, the fire jets' flames, the hoard, the elites' seats, and dungeon.json: where everything is, where
-feet may go, and what is solid. `--look` also writes pictures of that plan laid over the rooms, to check it by eye.
+crate, the levers, the fire jets' flames, the hoard, the elites' seats, the spike traps' frames (version 124), and
+dungeon.json: where everything is, where feet may go, and what is solid. `--look` also writes pictures of that plan laid over the rooms, to check it by eye.
 
 THE JOINED PICTURE is 1800 wide and 3800 tall: 30 pixels of dark, the Throne Room's picture (its top 1090 rows) 130
 pixels in, then the Scrapyard's picture. Every position in dungeon.json is in its pixels. The game lays it with tile
@@ -105,9 +105,11 @@ SOLID = [
     # the low linking room: a table, a brazier, a pile, two bits of fence
     [1340, 2920, 1425, 2975], [1222, 3000, 1265, 3025], [1320, 3005, 1420, 3072], [970, 2920, 1030, 2960],
     [940, 3050, 1060, 3072],
-    # the Gatehouse: piles, braziers, the gong, the trough; the kennel pen's wall, fence, hut and lever
+    # the Gatehouse: piles, braziers, the trough; the kennel pen's wall, fence, hut and lever. (Version 124: the
+    # handler's platform with the gong is gone from the masters, Darren's "Just remove the gong" of 14 December, and
+    # its box, [305, 3470, 425, 3590], with it.)
     [305, 3240, 440, 3355], [590, 3285, 632, 3310], [890, 3285, 932, 3310], [590, 3645, 632, 3670],
-    [890, 3645, 932, 3670], [305, 3470, 425, 3590], [1085, 3482, 1205, 3520], [1080, 3560, 1205, 3660],
+    [890, 3645, 932, 3670], [1085, 3482, 1205, 3520], [1080, 3560, 1205, 3660],
     [995, 3200, 1012, 3425], [1012, 3325, 1060, 3422], [1177, 3325, 1240, 3422], [1028, 3200, 1122, 3305],
     [1177, 3200, 1215, 3232],
 ]
@@ -406,6 +408,22 @@ def main():
                       "ms": 90, "sleep_ms": 180}
     seats["shadow"] = {"at": th(448, 409), "rx": 30, "ry": 10.5}
     book["seats"] = seats
+
+    # The spike traps' own picture (version 124; approved 14 December, approved_spike_traps/): ONE trap tile's four
+    # spikes on a canvas of 40 x 64 that lies 24 pixels over the tile's top; frames down, tips, half, up, kept as one
+    # strip. `split` is the canvas row that parts the back pair of holes from the front pair in every frame (the game
+    # sorts each pair with whoever stands by it); `rows` the two pairs' hole rows, from the tile's top.
+    info = json.load(open(ARENA + "approved_spike_traps/frames/info.json"))
+    fr = [rgba(ARENA + "approved_spike_traps/frames/spikes_%d.png" % i) for i in range(4)]
+    assert all(f.shape[:2] == (64, 40) for f in fr) and info["tile_canvas"] == [40, 64] and info["tile_top_left_offset"] == [0, -24]
+    hole_rows = sorted(set(int(h[1]) for h in info["holes_in_canvas"]))
+    assert len(hole_rows) == 2, hole_rows
+    split = 38
+    for f in fr:        # (nothing of a frame may straddle the split: a row over it belongs to the back pair)
+        drawn = np.nonzero((f[..., 3] > 0).any(axis=1))[0]
+        assert all(y <= hole_rows[0] + 2 or y >= split for y in drawn), drawn
+    book["spikes"] = {"file": cut("spikes", np.concatenate(fr, 1)), "frames": 4, "w": 40, "h": 64, "off": info["tile_top_left_offset"],
+                      "split": split, "rows": [hole_rows[0] + info["tile_top_left_offset"][1], hole_rows[1] + info["tile_top_left_offset"][1]]}
 
     with open(os.path.join(OUT, "dungeon.json"), "w") as f:
         json.dump(book, f, indent=1, sort_keys=True)

@@ -1287,6 +1287,8 @@ func aim() -> String:
 		return ""
 	if str(q["id"]) == "hoard":
 		return "Open the King's hoard."
+	if str(q["id"]) == "twice":      # (version 124: his rings, until they are handed in)
+		return "Take Rattlecrown's rings to the forge."
 	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
 		return "Defeat Rattlecrown."
 	return "Find a way into the Scrapyard."

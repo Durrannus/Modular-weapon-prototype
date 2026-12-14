@@ -17,14 +17,19 @@ extends Node
 ##     side doors (four goblins, two slingers and a shaman, the same however many play, each with a little more
 ##     health for each extra player); once it is cleared he calls one more a little later, only once.
 ##   - Nobody standing in the room for a few seconds calls the fight off: he sits back down.
-##   - Beaten: the gate opens, the horn cracks, and his hoard's bars lift. What the hoard gives is as it was in
-##     version 120 (the Bible's newer "no seat, one Twice a world" is not built: that is loot's own batch).
+##   - Beaten: the gate opens, the horn cracks, and his hoard's bars lift. HIS REWARDS (version 124; Darren, 14
+##     December: "No seat, one thread but that can drop off him when he does as the animation lands it on ground",
+##     "Whoever picks it up has to take back to forge", "Then it unlocks for everyone at forge"): nobody's spirit
+##     gains a seat. The first time he is beaten in a world his gold rings stay where his fall leaves them, as the
+##     TWICE THREAD lying on the ground (`twice_out`, `_drop_thread`; never again in that world). The hoard is one lot
+##     for the squad as in version 120, the first with ONE active blank stone. Both are carried to the forge and
+##     handed in for everybody (loot.gd, "Carried to the forge").
 ##   - THE SPIKE TRAPS in his floor are quicker (Darren: "so slow there's never a chance of being hit"): a flicker
 ##     of half a second, then up fast and only briefly. The two big patches fire under whoever steps on them; the
 ##     small ones and the row inside the door fire by themselves, column after column, so you time your way through.
 ##
-## Claude's (nobody has confirmed): which patches roll; the spikes themselves are drawn by the code (there is no
-## spike art in the hand-off: the holes are in the painted floor); the fight starts when the first player is two and
+## Claude's (nobody has confirmed): which patches roll; the spikes' times (their pictures are the art thread's since
+## version 124) and their tips flickering as the warning; the fight starts when the first player is two and
 ## a half tiles inside the door; the elites' pictures grow to the game's elite size as they stand up; the wave's
 ## second call comes eight seconds after the first is cleared; the lab starts the fight with nobody's horn.
 
@@ -126,6 +131,9 @@ var first_win := false
 var hoard := ""                    # what his hoard's chest holds, unopened: "" nothing, "first" (the first kill's), "again"
 var shut_in := false               # his door has shut behind the squad (a fight is on)
 var card_in := 0.0                 # seconds until the card says what the first hoard held
+var twice_out := false             # this world's one Twice thread has dropped (or was given the old way, before version 124)
+var thread_in := 0.0               # seconds until it does: his rings are still rolling
+var thread_at := Vector2.INF       # ... and where they come to rest (world)
 var tip_left := 0.0
 var tip_next := ""                 # the tip that follows the one showing, and in how long
 var tip_next_in := 0.0
@@ -157,56 +165,71 @@ var again_in := -1.0               # seconds until he calls the second (under 0:
 var boss = null
 
 
-## A spike trap: one tile of the painted floor's holes. The spikes are drawn by the code (Claude's stand-in: the
-## hand-off has no spike art), four to a tile, out of the painted holes.
+## A spike trap: one tile of the painted floor's holes. Since version 124 its spikes are the art thread's own (Darren
+## approved them on 14 December 2026: approved_spike_traps/, one tile's four spikes drawn down, tips, half and up),
+## cut by tools/new_art/cut_scrapyard.py into the book's "spikes". The times are still the game's. The tips flicker
+## as the warning (Claude's: versions 122 and 123 flickered a red tick of the code's own).
 class Trap extends Node2D:
 	const RISE := 0.07             # seconds the spikes take to come up, and to go down
-	const HIGH := 15.0             # how far they stand out of the floor (the picture's pixels)
-	const HOLES := [Vector2(11, 11), Vector2(27, 11), Vector2(11, 27), Vector2(27, 27)]   # where the holes are in a tile (the picture's pixels)
-	const STEEL := Color("#bdb8a8")
-	const SHADE := Color("#6f685c")
-	const EDGE := Color("#2a2420")
-	const WARN := Color("#c8372d")  # the danger marks' red (rarity.gd)
 	var tile := Vector2i.ZERO
 	var state := "down"            # down, warn, rise, up, lower
 	var t := 0.0
 	var rest := 0.0
 	var hit := {}
 	var roll := -1.0               # 0 or more: it fires by itself, this long into each round
+	var rows: Array = []           # its two pairs of spikes (Spikes): the back holes' and the front holes'
 
 	func go(to: String) -> void:
 		state = to
 		t = 0.0
-		queue_redraw()
+		_show()
 
 	func step(delta: float) -> void:
 		t += delta
-		queue_redraw()
+		_show()
 
-	func out() -> float:
+	## Which of the four drawn frames shows now: 0 down, 1 tips, 2 half, 3 up.
+	func frame() -> int:
 		match state:
 			"warn":
-				return 2.0 if int(t * 14.0) % 2 == 0 else 0.0
+				return 1 if int(t * 14.0) % 2 == 0 else 0
 			"rise":
-				return HIGH * clampf(t / RISE, 0.0, 1.0)
+				return 2 if t < RISE * 0.5 else 3
 			"up":
-				return HIGH
+				return 3
 			"lower":
-				return HIGH * (1.0 - clampf(t / RISE, 0.0, 1.0))
-		return 0.0
+				return 2 if t < RISE * 0.5 else 1
+		return 0
+
+	func _show() -> void:
+		var f := frame()
+		for r in rows:
+			r.show_frame(f)
+
+
+## One pair of a trap tile's spikes (the two back holes, or the two front ones): its rows of the tile's frame, standing
+## in the world at its holes' own row, so that it is sorted with whoever walks round it: in front of somebody
+## standing behind those holes, behind somebody standing before them.
+class Spikes extends Node2D:
+	var tex: Texture2D
+	var cell := Vector2(40, 64)    # one frame of the strip
+	var from := 0                  # the frame's rows this pair is: from, up to (not with) `to`
+	var to := 64
+	var lift := 0.0                # row `from` from this node, in the picture's pixels (under 0: above it)
+	var px := 0.8
+	var frame := 0
+
+	func show_frame(f: int) -> void:
+		if f != frame:
+			frame = f
+			queue_redraw()
 
 	func _draw() -> void:
-		var h := out()
-		if h <= 0.0:
+		if tex == null:
 			return
-		for at: Vector2 in HOLES:
-			if state == "warn":
-				draw_rect(Rect2(at.x - 1.0, at.y - 3.0, 2.0, 3.0), WARN)
-				continue
-			var half := 3.0
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-half - 1.0, 1.0), at + Vector2(half + 1.0, 1.0), at + Vector2(0, -h - 1.0)]), EDGE)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-half, 0.0), at + Vector2(0.0, 0.0), at + Vector2(0, -h)]), STEEL)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(0.0, 0.0), at + Vector2(half, 0.0), at + Vector2(0, -h)]), SHADE)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(px, px))
+		draw_texture_rect_region(tex, Rect2(0.0, lift, cell.x, float(to - from)), Rect2(float(frame) * cell.x, float(from), cell.x, float(to - from)))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## One frame of a strip standing in the world (Rattlecrown on his throne, an elite on its seat, the hound): drawn as
@@ -396,12 +419,11 @@ func setup(plan_: Dictionary) -> void:
 				var tr := Trap.new()
 				tr.tile = (plan["corner"] as Vector2i) + Vector2i(tx, ty)
 				tr.position = Vector2(tr.tile) * TILE
-				tr.scale = Vector2(PX, PX)
-				tr.z_index = -4
-				tr.add_to_group("unlit")          # a trap's warning is a danger mark: never dimmed by the light
+				tr.add_to_group("unlit")          # (like the painted floor they rise out of: never dimmed by the light)
 				if ROLLING.has(k):
 					tr.roll = float(tx - int(patch[0])) * ROLL_STEP + float(k) * 0.4
 				world.add_child(tr)
+				_stand_spikes(tr)
 				traps.append(tr)
 				trap_at[tr.tile] = tr
 	if game != null and "ui" in game and game.ui != null:
@@ -586,26 +608,21 @@ func mend(i: int) -> String:
 	return ""
 
 
-## Player i can thread Twice at the forge from now on. (Somebody who can already use every part has it.)
-func give_twice(i: int) -> bool:
-	if game == null or not ("owned" in game) or i < 0 or i >= (game.owned as Array).size():
-		return false
-	if game.owned[i] is Array and not ("twice" in game.owned[i]):
-		(game.owned[i] as Array).append("twice")
-		return true
-	return false
-
-
-## Player i's spirit gains its trophy seat, on every weapon (once a character: one who has it already gets nothing).
-func give_seat(i: int) -> bool:
-	if game == null or not ("builds" in game) or i < 0 or i >= (game.builds as Array).size():
-		return false
-	return game.builds[i].add_trophy()
+## The world's one Twice thread comes to lie at (or near) `where`: his rings, for whoever picks them up.
+func _drop_thread(where: Vector2) -> void:
+	thread_in = 0.0
+	if twice_out or loot == null or loot.drops == null:
+		return
+	twice_out = true
+	loot.drops.drop(Loot.THREAD, 1, where, false, where)
+	loot.say("His rings lie where they fell")
+	Sfx.play(game, "pickup", -10.0, 0.7)
+	keep()
 
 
 ## What the card says when the first hoard is opened. (Stand-in words: the story is Darren's to write.)
 func won_text() -> String:
-	return "His crown lies on top. It was never a crown: it is a thread of the old forge, Twice. Everyone here can thread Twice at the forge from now on.\nUnder it, an active blank stone each: infuse it at the forge. And your spirit has a new seat, on every weapon.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
+	return "One active blank stone lies in front of the hoard. Carry it to the forge and hand it in: every player may then choose a new active rune for their weapon.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too, and everyone can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -947,6 +964,10 @@ func _send_wave(kind: String, door: int) -> void:
 func _on_boss_died(e) -> void:
 	if foes != null:
 		foes.credit(e)      # (the killing blow's kill runes; Kill Rush)
+	# The first time in a world, his rings stay where his fall leaves them: the Twice thread (version 124).
+	if not twice_out and e != null and e.has_method("rings_at"):
+		thread_at = e.rings_at()
+		thread_in = maxf(float(e.rings_after()), 0.05)
 	_won()
 
 
@@ -981,9 +1002,10 @@ func _won() -> void:
 
 
 ## Somebody opens his hoard. It is ONE hoard, the squad's, since version 120 (the Bible, 9 December: "one shared
-## hoard, not one per player"): its coins and bars go to whoever opened it, and the first hoard's active blank stone
-## lies on the ground in front of the bars in its beam, for whoever picks it up. Memory is still everybody's, and so
-## (until loot's own batch) are the Twice thread and the trophy seat: they are not things that can be passed on.
+## hoard, not one per player"): its coins and bars go to whoever opened it, and the first hoard's ONE active blank
+## stone lies on the ground in front of the bars in its beam, for whoever picks it up and carries it to the forge
+## (loot.gd `hand_in_stone`). Memory is still everybody's. Since version 124 it gives no Twice and no seat: the
+## thread is his rings, on the ground where he fell (`_drop_thread`), and nobody's spirit gains a seat.
 ## False if there is nothing in it, or a fight is on.
 func open_hoard(_by := -1) -> bool:
 	if hoard == "" or fighting() or not ok():
@@ -1003,9 +1025,6 @@ func open_hoard(_by := -1) -> bool:
 		if not is_instance_valid(players[i]):
 			continue
 		loot.give(i, "memory", int(FIRST_MEMORY) if first else int(AGAIN_MEMORY), from, HOARD_OUT + 0.25, true)
-		if first:
-			give_twice(i)
-			give_seat(i)
 	if first:
 		card_in = HOARD_CARD
 	tip_left = 0.0
@@ -1115,6 +1134,14 @@ func tick(delta: float) -> void:
 			for d: Sprite2D in doors:
 				d.visible = false
 			Sfx.play(game, "gate", -11.0, 0.8)
+	# His rings come to rest: the Twice thread lies there. (A world where he was beaten and the thread never dropped,
+	# as one saved in the moment between, or before version 124 with its first hoard unopened, finds it by the hoard.)
+	if thread_in > 0.0:
+		thread_in -= delta
+		if thread_in <= 0.0:
+			_drop_thread(thread_at if thread_at != Vector2.INF else hoard_feet() + Vector2(-44, 34))
+	elif beaten > 0 and not twice_out and not fighting():
+		_drop_thread(hoard_feet() + Vector2(-44, 34))
 	if card_in > 0.0:
 		card_in = maxf(card_in - delta, 0.001)
 		if card_in <= 0.001 and game != null and "ui" in game and game.ui != null and not game.ui.busy():
@@ -1220,6 +1247,31 @@ func tile_under(p) -> Vector2i:
 	return Vector2i(floori(feet.x / TILE), floori(feet.y / TILE))
 
 
+## A trap's two pairs of spikes, each a picture of its own in the world at its holes' row (see Spikes). The book's
+## "spikes": the strip, a frame's size, where a frame lies from its tile's top-left ("off"), the row that parts the
+## back pair from the front pair ("split") and the two pairs' hole rows from the tile's top ("rows").
+func _stand_spikes(tr: Trap) -> void:
+	var sp: Dictionary = book.get("spikes", {})
+	var tex: Texture2D = Art.texture(str(sp["file"])) if sp.has("file") else null
+	if tex == null:
+		return
+	var split := int(sp["split"])
+	var off := _v(sp["off"])
+	for k in 2:
+		var row := Spikes.new()
+		row.tex = tex
+		row.cell = Vector2(float(sp["w"]), float(sp["h"]))
+		row.from = 0 if k == 0 else split
+		row.to = split if k == 0 else int(sp["h"])
+		row.px = PX
+		var hole := float(sp["rows"][k]) + 1.0          # (the row under the holes: what stands on it is in front)
+		row.lift = off.y + float(row.from) - hole
+		row.position = tr.position + Vector2(off.x, hole) * PX
+		row.add_to_group("unlit")
+		world.add_child(row)
+		tr.rows.append(row)
+
+
 ## The spike traps. The big patches fire under whoever steps on them; the rolling ones fire by themselves, column
 ## after column, while anybody is in the room. A flicker, then up fast, hurting whoever is on it, and down again.
 func _tick_traps(delta: float) -> void:
@@ -1280,6 +1332,12 @@ func quest(pieces: int) -> Dictionary:
 		return {"id": "horn", "name": "Blow the Horn", "text": "Beat Rattlecrown, the Scrap King."}
 	if hoard != "":
 		return {"id": "hoard", "name": "The King's Hoard", "text": "Open the hoard in the back wall of the Throne Room, right of the throne."}
+	# His rings, until they are handed in (version 124; the name is a stand-in).
+	var thread: String = loot.thread_about() if loot != null else ""
+	if thread == "ground":
+		return {"id": "twice", "name": "The Twice Thread", "text": "Rattlecrown's rings lie where they fell. Pick them up."}
+	if thread == "carried":
+		return {"id": "twice", "name": "The Twice Thread", "text": "Carry Rattlecrown's rings to the forge and hand them in: everyone can thread Twice from then on."}
 	if horn:
 		var text := "Blow the Rusted Warhorn at the Scrapyard gate, far to the %s in the outer ring." % side_word()
 		if gate_open:
@@ -1313,7 +1371,7 @@ func sign_target() -> Vector2:
 # --- What is saved (with the world) ---------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"crown": {"horn": horn, "gate": gate_open, "beaten": beaten, "found": found, "hoard": hoard,
+	return {"crown": {"horn": horn, "gate": gate_open, "beaten": beaten, "found": found, "hoard": hoard, "twice": twice_out,
 		"yard": yard.data() if yard != null else {}}}
 
 
@@ -1332,6 +1390,11 @@ func set_world_data(d) -> void:
 		found = c.get("found") is bool and bool(c["found"])
 		if c.get("hoard") is String and str(c["hoard"]) in ["first", "again"]:
 			hoard = str(c["hoard"])
+	# The world's one Twice thread (version 124). A world saved before then gave Twice when the first hoard was
+	# opened: if it has been, the thread is out; if he was beaten and it still waits, the thread is owed (`tick`).
+	twice_out = bool(c["twice"]) if c is Dictionary and c.get("twice") is bool else (beaten > 0 and hoard != "first")
+	thread_in = 0.0
+	thread_at = Vector2.INF
 	stage = "wait"
 	shut_in = false
 	lab_door = false

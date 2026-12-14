@@ -17,6 +17,11 @@ extends CanvasLayer
 ##   BLANK STONES  (version 55; only while you carry one) What a blank rune stone can become: a row for each rune
 ##                 of the weapon in your hand it could be infused into, one to break a stone down for Memory, and in
 ##                 co-op one to hand a stone to a teammate (left and right choose who). The rules are loot.gd's.
+##                 Since version 124 that is a PASSIVE stone's. An ACTIVE stone has one row, HAND IN THE ACTIVE STONE:
+##                 the stone is gone and every player has an active rune to choose, and while you have one to choose
+##                 there is a row for each active rune of the weapon in your hand that you cannot fit yet (CHOOSE: ...).
+##   THE TWICE THREAD (version 124; only while you carry Rattlecrown's rings) A row HAND IN THE TWICE THREAD: the
+##                 rings are gone and everybody playing can thread Twice.
 ##
 ## The player who used the cave mouth has the screen; with two players the other one's controls do nothing here.
 ## The game stands still while it is open, as it does for the forge screen. It is words on the menu kit's plates,
@@ -51,6 +56,7 @@ const ROWS := ["Give your Memory", "Role trees", "Weapons and runes", "Leave"]
 const TRAVEL_ROW := "Travel to the Watchpost"     # one more row, above "Leave", once that waystone is lit
 const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons and runes", while you carry a blank
 const HORN_ROW := "Make the Rusted Warhorn"       # one more row, above those, while the squad carries a piece of it (version 97)
+const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blank stones', while you carry Rattlecrown's rings (version 124)
 const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
 ## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
@@ -118,7 +124,9 @@ func open(i: int) -> void:
 	opened_at = t
 	# On what there is to do: Memory to give, else points to spend, else a blank stone, else the weapons.
 	var list := rows()
-	row = 0 if levels.carried(who) > 0 and levels.need(levels.level) > 0.0 else (1 if levels.points(who) > 0 else (list.find(BLANK_ROW) if BLANK_ROW in list else list.find("Weapons and runes")))
+	# (And before a blank stone, the Twice thread to hand in: version 124.)
+	row = 0 if levels.carried(who) > 0 and levels.need(levels.level) > 0.0 else (1 if levels.points(who) > 0 else (list.find(TWICE_ROW) if TWICE_ROW in list
+		else (list.find(BLANK_ROW) if BLANK_ROW in list else list.find("Weapons and runes"))))
 	blank_row = 0
 	give_to = -1
 	root.visible = true
@@ -131,7 +139,9 @@ func rows() -> Array:
 	var out: Array = ROWS.duplicate()
 	if _horn_pieces() > 0 and folk != null and folk.crown() != null and not folk.crown().horn:
 		out.insert(out.find("Weapons and runes"), HORN_ROW)
-	if loot != null and loot.any_blank(who):
+	if loot != null and loot.carries_thread(who):
+		out.insert(out.find("Weapons and runes"), TWICE_ROW)
+	if loot != null and loot.forge_stones(who):
 		out.insert(out.find("Weapons and runes"), BLANK_ROW)
 	if folk != null and folk.has_stone() and folk.lit(str(folk.plan["stone"]["id"])):
 		out.insert(out.size() - 1, TRAVEL_ROW)
@@ -143,22 +153,29 @@ func _horn_pieces() -> int:
 	return int(folk.pieces()) if folk != null else 0
 
 
-## The rows of the blank stones: [{do: "infuse" | "break" | "give", kind, rune, text, right}].
+## The rows of the blank stones: [{do: "pick" | "none" | "infuse" | "break" | "give" | "hand_in", kind, rune, text,
+## right}]. First an active rune to choose, if you have one to choose (version 124: "pick", a row for each active rune
+## of the weapon in your hand you cannot fit yet; "none" when there is no such rune). Then a passive stone's rows, as
+## they have been since version 55. Last an active stone's one row: hand it in, for everybody.
 func blank_rows() -> Array:
 	var out: Array = []
 	if loot == null:
 		return out
-	for kind in ["passive_blank", "active_blank"]:
-		var n: int = loot.blanks(who, kind)
-		if n <= 0:
-			continue
-		var words := ("an " if kind == "active_blank" else "a ") + str(KIND_WORDS[kind])
+	if loot.picks(who) > 0:
+		var runes: Array = loot.infusions(who, "active_blank")
+		for id in runes:
+			out.append({"do": "pick", "kind": "active_blank", "rune": id, "text": "Choose: %s" % str(SwingBuild.FITTINGS[id]["name"]), "right": "an active rune"})
+		if runes.is_empty():
+			out.append({"do": "none", "kind": "active_blank", "rune": "", "text": "No active rune to choose", "right": "with this weapon"})
+	if loot.blanks(who, "passive_blank") > 0:
+		var kind := "passive_blank"
 		for id in loot.infusions(who, kind):
-			out.append({"do": "infuse", "kind": kind, "rune": id, "text": "Infuse: %s" % str(SwingBuild.FITTINGS[id]["name"]), "right": "%s stone" % words})
-		out.append({"do": "break", "kind": kind, "rune": "", "text": "Break down %s stone" % words,
-			"right": "+%d Memory" % (int(loot.ACTIVE_MEMORY) if kind == "active_blank" else int(loot.BLANK_MEMORY))})
+			out.append({"do": "infuse", "kind": kind, "rune": id, "text": "Infuse: %s" % str(SwingBuild.FITTINGS[id]["name"]), "right": "a passive stone"})
+		out.append({"do": "break", "kind": kind, "rune": "", "text": "Break down a passive stone", "right": "+%d Memory" % int(loot.BLANK_MEMORY)})
 		if players.size() > 1:
-			out.append({"do": "give", "kind": kind, "rune": "", "text": "Hand %s stone over" % words, "right": "to player %d" % (_give_target() + 1)})
+			out.append({"do": "give", "kind": kind, "rune": "", "text": "Hand a passive stone over", "right": "to player %d" % (_give_target() + 1)})
+	if loot.blanks(who, "active_blank") > 0:
+		out.append({"do": "hand_in", "kind": "active_blank", "rune": "", "text": "Hand in the active stone", "right": "a rune for everyone" if players.size() > 1 else "a rune to choose"})
 	return out
 
 
@@ -366,6 +383,15 @@ func confirm() -> void:
 			note = ""
 			blank_row = 0
 			Sfx.play(self, "click", -8.0)
+		TWICE_ROW:
+			var why: String = loot.hand_in_thread(who)
+			if why == "":
+				Sfx.play(self, "anvil", -8.0, 1.2)
+				say("%s thread Twice now. Fit it under Weapons and runes." % ("Everyone can" if players.size() > 1 else "You can"), 8.0)
+				row = clampi(rows().find("Weapons and runes"), 0, rows().size() - 1)
+			else:
+				Sfx.play(self, "click", -14.0, 0.7)
+				say(why, 3.0)
 		HORN_ROW:
 			var why: String = folk.crown().mend(who)
 			if why == "":
@@ -419,6 +445,26 @@ func _blank_do() -> void:
 	var r: Dictionary = list[clampi(blank_row, 0, list.size() - 1)]
 	var kind := str(r["kind"])
 	match str(r["do"]):
+		"pick":
+			var why: String = loot.pick_rune(who, str(r["rune"]))
+			if why == "":
+				Sfx.play(self, "anvil", -8.0, 1.2)
+				say("%s is yours. Fit it in a seat under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
+			else:
+				Sfx.play(self, "click", -14.0, 0.7)
+				say(why, 2.5)
+		"none":
+			Sfx.play(self, "click", -14.0, 0.7)
+			say("Come back with another weapon in your hand.", 3.0)
+		"hand_in":
+			var why: String = loot.hand_in_stone(who)
+			if why == "":
+				Sfx.play(self, "anvil", -8.0, 1.1)
+				say("Handed in. %s." % ("Everyone has an active rune to choose" if players.size() > 1 else "You have an active rune to choose"), 6.0)
+				blank_row = 0
+			else:
+				Sfx.play(self, "click", -14.0, 0.7)
+				say(why, 2.5)
 		"infuse":
 			var why: String = loot.infuse(who, kind, str(r["rune"]))
 			if why == "":
@@ -604,7 +650,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "By waystone", BLANK_ROW: _carry_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces()}
+		TRAVEL_ROW: "By waystone", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Twice for everyone" if players.size() > 1 else "Rattlecrown's rings"}
 	for k in list.size():
 		var rr := Rect2(x, y + 112.0 + float(k) * 24.0, w, 21.0)
 		var on := k == row
@@ -619,7 +665,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 			tx += 12.0
 		_words(silk, Vector2(tx, rr.position.y + 14.0), str(list[k]).to_upper(), 8, AMBER if on else INK)
 		if rights.has(list[k]):
-			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW \
+			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW or str(list[k]) == TWICE_ROW \
 				or (str(list[k]) == HORN_ROW and _horn_pieces() >= 3)
 			_words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 14.0), str(rights[list[k]]), Art.TEXT_SIZE, AMBER if lit else DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -649,6 +695,33 @@ func _carry_words() -> String:
 	return ", ".join(bits)
 
 
+## The hall's words beside the blank stones' row: what you carry, or the rune you have to choose (version 124).
+func _stones_words() -> String:
+	if loot != null and loot.picks(who) > 0:
+		return "A rune to choose" if loot.picks(who) == 1 else "%d runes to choose" % loot.picks(who)
+	return _carry_words()
+
+
+## The line under the blank stones' name.
+func _stones_tell() -> String:
+	var carry := _carry_words()
+	var n: int = loot.picks(who) if loot != null else 0
+	var choose := "an active rune to choose" if n == 1 else "%d active runes to choose" % n
+	var weapon := str(weapon_name.call(who))
+	if n > 0 and carry != "":
+		return "You carry %s, and have %s: one of the %s in your hand." % [carry, choose, weapon]
+	if n > 0:
+		return "You have %s: one of the %s in your hand, yours for good." % [choose, weapon]
+	# (An active stone is not made into a rune any more: it is handed in, for everybody. Version 124.)
+	var passive: int = loot.blanks(who, "passive_blank") if loot != null else 0
+	var active: int = loot.blanks(who, "active_blank") if loot != null else 0
+	if active > 0 and passive > 0:
+		return "You carry %s. A passive stone becomes a rune of the %s in your hand; an active stone is handed in." % [carry, weapon]
+	if active > 0:
+		return "You carry %s. An active stone is handed in here: %s a new active rune." % [carry, "every player may then choose" if players.size() > 1 else "you may then choose"]
+	return "You carry %s. A stone becomes a rune of the %s in your hand, yours for good." % [carry, weapon]
+
+
 func _draw_blanks(silk: Font, pix: Font) -> void:
 	var list := blank_rows()
 	var step := 21.0
@@ -663,7 +736,7 @@ func _draw_blanks(silk: Font, pix: Font) -> void:
 	if players.size() > 1:
 		_words(silk, Vector2(x, y + 28.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
 	ItemArt.draw(root, "item_passive_blank", Vector2(x, y + 40.0))
-	var tell := lines_of(pix, "You carry %s. A stone becomes a rune of the %s in your hand, yours for good." % [_carry_words(), str(weapon_name.call(who))], Art.TEXT_SIZE, w - 21.0)
+	var tell := lines_of(pix, _stones_tell(), Art.TEXT_SIZE, w - 21.0)
 	for n in mini(tell.size(), 2):
 		_words(pix, Vector2(x + 21.0, y + 48.0 + 12.0 * float(n)), str(tell[n]), Art.TEXT_SIZE, INK)
 	var ry := y + 74.0
@@ -686,13 +759,17 @@ func _draw_blanks(silk: Font, pix: Font) -> void:
 	if not list.is_empty():
 		var on_row: Dictionary = list[clampi(blank_row, 0, list.size() - 1)]
 		match str(on_row["do"]):
-			"infuse":
+			"infuse", "pick":
 				about = str(SwingBuild.FITTINGS[on_row["rune"]].get("desc", ""))
+			"none":
+				about = "You can fit every active rune of your %s already. Your choice waits: come back with another weapon in your hand." % str(weapon_name.call(who))
+			"hand_in":
+				about = "The stone is gone, and %s, here at the forge. It works once it is fitted in a seat." % ("every player may choose one new active rune of the weapon in their hand" if players.size() > 1 else "you may choose one new active rune of the weapon in your hand")
 			"break":
 				about = "The stone is gone, and its Memory is yours to give to the forge."
 			"give":
 				about = "The stone goes into player %d's inventory.%s" % [_give_target() + 1, " Left and right choose who." if players.size() > 2 else ""]
-		if loot.infusions(who, str(on_row["kind"])).is_empty() and str(on_row["do"]) != "infuse" and loot.blanks(who, str(on_row["kind"])) > 0:
+		if str(on_row["kind"]) == "passive_blank" and loot.infusions(who, str(on_row["kind"])).is_empty() and str(on_row["do"]) != "infuse" and loot.blanks(who, str(on_row["kind"])) > 0:
 			about += " You can fit every %s rune of your %s already." % [str(KIND_WORDS[on_row["kind"]]), str(weapon_name.call(who))]
 	var ay := ry + float(list.size()) * step + 8.0
 	var lines := lines_of(pix, about, Art.TEXT_SIZE, w)

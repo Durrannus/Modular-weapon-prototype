@@ -884,6 +884,12 @@ func forge_words(i: int) -> String:
 		return "Go down to the forge: %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
 	if levels.share(i) >= 1.0:
 		return "Go down to the forge: you carry enough for a level"
+	if loot != null and loot.carries_thread(i):
+		return "Go down to the forge: the Twice thread to hand in"
+	if loot != null and loot.picks(i) > 0:
+		return "Go down to the forge: an active rune to choose"
+	if loot != null and loot.blanks(i, "active_blank") > 0:
+		return "Go down to the forge: an active stone to hand in"
 	if loot != null and loot.any_blank(i):
 		return "Go down to the forge: a blank stone to infuse"
 	return "Go down to the forge"

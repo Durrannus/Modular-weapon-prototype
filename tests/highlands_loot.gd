@@ -1118,18 +1118,62 @@ func _blanks() -> void:
 	var m0: int = loot.purses[0].memory
 	_check(loot.break_down(0, "passive_blank") == Loot.BLANK_MEMORY and loot.purses[0].memory == m0 + Loot.BLANK_MEMORY, "a stone broken down: %d Memory to give" % Loot.BLANK_MEMORY)
 	_check(loot.break_down(0, "passive_blank") == 0, "(one stone, once)")
-	# Handing one over.
-	_check(loot.hand_over(0, 1, "active_blank") == "" and g.tools.bag_of(0).count("active_blank") == 0 and g.tools.bag_of(1).count("active_blank") == 1, "a stone handed to a teammate is in their inventory")
-	_check(loot.hand_over(0, 1, "active_blank") != "" and loot.hand_over(1, 1, "active_blank") != "", "(nothing to hand, or nobody to hand it to)")
-	_check(loot.infusions(1, "active_blank").is_empty(), "(an active stone, for somebody with every active rune of their weapon: nothing to infuse)")
+	# Handing one over (a passive stone: an active one is handed in, below).
+	g.tools.bag_of(0).add("passive_blank", 1)
+	_check(loot.hand_over(0, 1, "passive_blank") == "" and g.tools.bag_of(0).count("passive_blank") == 0 and g.tools.bag_of(1).count("passive_blank") == 1, "a stone handed to a teammate is in their inventory")
+	_check(loot.hand_over(0, 1, "passive_blank") != "" and loot.hand_over(1, 1, "passive_blank") != "", "(nothing to hand, or nobody to hand it to)")
 	hall.open(1)
 	hall.row = hall.rows().find(hall.BLANK_ROW)
 	hall.confirm()
 	rows = hall.blank_rows()
-	_check(rows.size() == 2 and str(rows[0]["do"]) == "break", "then only breaking down or handing over (%s)" % str(rows.map(func(r): return r["text"])))
-	hall.blank_row = 1
+	_check(rows.size() == 3 and str(rows[0]["rune"]) == "shockwave" and str(rows[1]["do"]) == "break" and str(rows[2]["do"]) == "give", "the one rune it could still become, breaking down, handing over (%s)" % str(rows.map(func(r): return r["text"])))
+	hall.blank_row = 2
 	hall.confirm()
-	_check(g.tools.bag_of(0).count("active_blank") == 1 and g.tools.bag_of(1).count("active_blank") == 0, "handed back from the forge's screen")
+	_check(g.tools.bag_of(0).count("passive_blank") == 1 and g.tools.bag_of(1).count("passive_blank") == 0, "handed back from the forge's screen")
+	hall.close()
+	# AN ACTIVE STONE IS HANDED IN, FOR EVERYBODY (version 124; Darren, 14 December: "once anyone hands it in it
+	# unlocks one per player for the team").
+	var pick := func(r): return str(r["do"]) == "pick"
+	g.owned[0] = ["iron_broadsword", "wrapped_grip", "plain_pommel", "shockwave"]
+	_check(g.builds[0].weapon() == "sword" and loot.infusions(0, "active_blank").size() == 3 and loot.infuse(0, "active_blank", "leap") != "" and g.tools.bag_of(0).count("active_blank") == 1, "an active stone is not infused any more")
+	_check(loot.picks(0) == 0 and loot.pick_rune(0, "leap") != "", "(and nobody chooses a rune without one handed in)")
+	hall.open(0)
+	hall.row = hall.rows().find(hall.BLANK_ROW)
+	hall.confirm()
+	rows = hall.blank_rows()
+	_check(str(rows[rows.size() - 1]["do"]) == "hand_in" and rows.filter(func(r): return str(r["kind"]) == "active_blank").size() == 1, "at the forge an active stone has one row: hand it in (%s)" % str(rows.map(func(r): return r["text"])))
+	hall.blank_row = rows.size() - 1
+	hall.confirm()
+	_check(g.tools.bag_of(0).count("active_blank") == 0 and loot.picks(0) == 1 and loot.picks(1) == 1, "handed in: the stone is gone, and each player has an active rune to choose")
+	rows = hall.blank_rows()
+	_check(hall.view == "blanks" and hall.blank_row == 0 and rows.filter(pick).size() == 3 and str(rows[0]["do"]) == "pick", "whoever handed it in can choose at once: a row for each active rune of their sword (%s)" % str(rows.map(func(r): return r["text"])))
+	var chosen := str(rows[0]["rune"])
+	var fitted: Array = (g.builds[0].line as Array).duplicate(true)
+	hall.confirm()
+	_check((g.owned[0] as Array).has(chosen) and loot.picks(0) == 0 and hall.blank_rows().filter(pick).is_empty(), "chosen: %s is theirs to fit in a seat, and that was their one choice" % chosen)
+	hall.close()
+	_check((g.builds[0].line as Array) == fitted, "(choosing fits nothing: the weapon is as it was until they seat the rune themselves)")
+	# The other player has every active rune of the sword in their hand: their choice waits.
+	_check(g.forge_words(1) == "Go down to the forge: an active rune to choose" or g.levels.share(1) >= 1.0 or g.levels.points(1) > 0, "the cave mouth tells the other player there is a rune to choose (\"%s\")" % g.forge_words(1))
+	hall.open(1)
+	_check(hall.BLANK_ROW in hall.rows(), "the forge has the row for them though they carry no stone")
+	hall.row = hall.rows().find(hall.BLANK_ROW)
+	hall.confirm()
+	rows = hall.blank_rows()
+	_check(rows.size() == 1 and str(rows[0]["do"]) == "none", "with every active rune of their weapon already: nothing to choose now (%s)" % str(rows.map(func(r): return r["text"])))
+	hall.confirm()
+	_check(loot.picks(1) == 1 and hall.view == "blanks" and loot.pick_rune(1, "pierce") != "", "the choice waits, and it is never another weapon's rune")
+	hall.close()
+	_check(int(loot.purse_data(1).get("picks", 0)) == 1 and int(loot.purse_data(0).get("picks", 0)) == 0, "the character save keeps a choice still to make")
+	loot.set_purse_data(1, {"picks": 0})
+	# THE TWICE THREAD is handed in the same way.
+	g.tools.bag_of(0).put_back(Loot.THREAD)
+	hall.open(0)
+	list = hall.rows()
+	_check(hall.TWICE_ROW in list and list.find(hall.TWICE_ROW) < list.find("Weapons and runes") and (str(list[hall.row]) == hall.TWICE_ROW or g.levels.points(0) > 0 or loot.purses[0].memory > 0), "carrying Rattlecrown's rings, the forge has a row to hand them in (%s)" % str(list))
+	hall.row = list.find(hall.TWICE_ROW)
+	hall.confirm()
+	_check(g.tools.bag_of(0).count(Loot.THREAD) == 0 and (g.owned[0] as Array).has("twice") and (g.owned[1] as Array).has("twice") and not (hall.TWICE_ROW in hall.rows()), "handed in: both players can thread Twice, and the row is gone")
 	hall.close()
 	_check(g.forge_words(0) == "Go down to the forge: a blank stone to infuse" or g.levels.share(0) >= 1.0 or g.levels.points(0) > 0, "the cave mouth says there is a stone to infuse (\"%s\")" % g.forge_words(0))
 	# The world save.
@@ -1699,7 +1743,7 @@ func _ground() -> void:
 	var things: Array = Accessories.ORDER.duplicate()
 	for id in _part_ids():
 		things.append(Rarity.part_thing(str(id)))
-	things.append_array(["scrap_helm", "scrap_jerkin", "scrap_boots", "horn_bell", "horn_body", "horn_mouthpiece", "passive_blank", "active_blank", "tin_ore", "wood"])
+	things.append_array(["scrap_helm", "scrap_jerkin", "scrap_boots", "horn_bell", "horn_body", "horn_mouthpiece", "passive_blank", "active_blank", "tin_ore", "wood", Loot.THREAD])
 	for it in things:
 		var look: Dictionary = drops.look_of(str(it))
 		var size: Vector2 = look.get("size", Vector2.ZERO)
