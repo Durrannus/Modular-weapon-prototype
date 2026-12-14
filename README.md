@@ -1,21 +1,25 @@
-# Test version 122 (Windows)
+# Test version 123 (Windows)
 
-Download: [test Version122.zip](test%20Version122.zip) (82 MB), then press "Download raw file".
+Download: [test Version123.zip](test%20Version123.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version122.exe".
+2. Double-click "test Version123.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version122 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version123 - changes.txt" lists what changed.
 
-## What changed in version 122
+## What changed in version 123
 
-- The Scrapyard, the goblins' dungeon, is redrawn in the new look, room by room: the Gatehouse, two side rooms, the Crane Yard, the Shaman's Furnace with a maze of fire jets cut into its wall, and Rattlecrown's Throne Room. The Rusted Warhorn still opens its main gate.
-- Each room's door stays barred until you have beaten the enemies in that room.
-- Three levers open Rattlecrown's own door: one behind the kennel gate in the Gatehouse (it opens when the hounds' handler falls), one in the padlocked crane house (push the barred crate onto the marks, turn the capstan until the crane hangs over it, and the load drops and leaves the key), and one at the end of the fire-jet maze (its gate opens when both shamans fall).
-- Rattlecrown is redrawn and his fight is new, in four parts: his three champions come first while he watches from the throne; then he leaps down, spins after you, grabs and throws you, and scrap falls from above; at half health he calls more goblins in and pounds the ground (stand in the gaps of the rings); at a quarter he takes his crown from the skull on the floor, turns red, and everything comes twice. Beat him and the bars on his hoard lift.
-- Your character has new pictures for being grabbed, thrown and landing.
-- The lab (L, or Start then Lab) can start his fight from anywhere on its Bosses page, and its Rattlecrown page has every number of the fight.
+- Rattlecrown's grab can be outrun. He walks at you before he grabs; if he cannot get near you within 3 seconds he gives it up, with no dive.
+- In his red form (the last part of the fight) he always tries a second grab: after giving one up, after a dive that missed, and after he has thrown you.
+- The lab's Rattlecrown page has a number for those 3 seconds.
 
-Still to come: the spike traps are simple ones drawn by the game for now; his rewards are the same as before; in a world made before this version the dungeon's doors, levers and crane start fresh; rune moves show the standing picture and a dodge plays the walk; a part you pick up cannot be passed on, stored or taken apart yet; anything not yet redrawn in the new look is the old picture drawn bigger (it looks chunkier: expected).
+## Version 122, in short
+
+- The Scrapyard, the goblins' dungeon, is redrawn in the new look, room by room, and each room's door stays barred until its enemies are beaten.
+- Three levers open Rattlecrown's own door: behind the kennel gate in the Gatehouse, in the padlocked crane house (push the crate onto the marks, turn the capstan, take the key from the wreck), and at the end of the fire-jet maze.
+- Rattlecrown is redrawn and his fight has four parts: his three champions; then spins, grabs and falling scrap; more goblins and ground pounds at half health; and at a quarter he puts on his crown, turns red, and everything comes twice.
+- The lab (L, or Start then Lab) can start his fight from anywhere on its Bosses page.
+
+Still to come: the spike traps are simple ones drawn by the game for now; his rewards are the same as before; in a world made before version 122 the dungeon's doors, levers and crane start fresh; rune moves show the standing picture and a dodge plays the walk; a part you pick up cannot be passed on, stored or taken apart yet; anything not yet redrawn in the new look is the old picture drawn bigger (it looks chunkier: expected).
