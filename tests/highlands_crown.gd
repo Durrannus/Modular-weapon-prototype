@@ -715,6 +715,23 @@ func _fight() -> void:
 	_check(n >= 0 and absf(float(n) / 60.0 - Rattlecrown.SPIN_TIME) < 0.2 and absf(boss.mode_len - Rattlecrown.DIZZY) < 0.05, "he spins about %.0f seconds, then is dizzy: his one opening (%.2f s)" % [Rattlecrown.SPIN_TIME, float(n) / 60.0])
 	n = await _wait(func(): return boss.mode == "grab_windup", 400)
 	_check(n >= 0 and g.ui.hint == Crown.TIPS["grab"], "then the grab")
+	# The grab given up (Darren, 14 December): not near in time, he stops, with no wind-up and no dive.
+	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 600)
+	var gave: Array = []
+	var begun: Array = []
+	boss.gave_up.connect(func(again): gave.append(again))
+	boss.attack_started.connect(func(kind, twice): begun.append([kind, twice]))
+	var chase: float = Rattlecrown.GRAB_CHASE
+	var back: Vector2 = p.global_position
+	Rattlecrown.GRAB_CHASE = 0.5
+	p.hp = p.max_hp
+	_put(g, p, _far_from(boss))
+	_force_grab(boss)
+	n = await _wait(func(): return gave.size() > 0, 120)
+	_check(n >= 0 and p.global_position.distance_to(boss.global_position) > Rattlecrown.GRAB_NEAR and absf(float(n) / 60.0 - 0.5) < 0.1, "kept away from, he walks after you for the grab's time (%.2f s of 0.5)" % (float(n) / 60.0))
+	_check(gave == [false] and begun.is_empty() and boss.mode == "rest" and boss.next == "", "then gives the grab up: no wind-up, no dive, and in the green form no second try")
+	Rattlecrown.GRAB_CHASE = chase
+	_put(g, p, back)
 	# He cannot fall before phase 4.
 	boss.hp = 5.0
 	_kill(boss)
@@ -758,6 +775,43 @@ func _fight() -> void:
 	n = await _wait(func(): return boss.mode == "spin", 600)
 	n = await _wait(func(): return boss.mode == "dizzy", int(Rattlecrown.SPIN_TIME * 120.0) + 30)
 	_check(n >= 0 and absf(float(n) / 60.0 - Rattlecrown.SPIN_TIME * 2.0) < 0.3, "one spin twice as long (%.2f s)" % (float(n) / 60.0))
+	# The red form's second grab (Darren, 14 December): after one given up, and after a throw.
+	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 600)
+	back = p.global_position
+	Rattlecrown.GRAB_CHASE = 0.5
+	gave.clear()
+	begun.clear()
+	p.hp = p.max_hp
+	_put(g, p, _far_from(boss))
+	_force_grab(boss)
+	n = await _wait(func(): return gave.size() >= 2, 200)
+	_check(n >= 0 and gave == [true, false] and begun.is_empty() and boss.mode == "rest", "red, and kept away from: he gives the grab up, tries once more, and gives that up too (%s)" % str(gave))
+	gave.clear()
+	_put(g, p, _far_from(boss))
+	_force_grab(boss)
+	n = await _wait(func(): return gave.size() >= 1, 120)
+	var inward: float = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
+	_put(g, p, boss.global_position + Vector2(inward * 150.0, 0))
+	n = await _wait(func(): return boss.mode == "grab_windup", 120)
+	_check(n >= 0 and gave == [true] and begun == [["grab", false]] and boss.goes == 1, "given up once, then near enough on the second try: one grab, and no third (%s)" % str(begun))
+	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
+	Rattlecrown.GRAB_CHASE = chase
+	gave.clear()
+	begun.clear()
+	p.hp = p.max_hp
+	inward = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
+	_put(g, p, boss.global_position + Vector2(inward * 260.0, 0))
+	_force_grab(boss)
+	n = await _wait(func(): return boss.held_player == p, 400)
+	_check(n >= 0 and begun == [["grab", true]] and boss.goes == 2, "red and in reach: the grab is named as coming twice, and it catches (%s)" % str(begun))
+	n = await _wait(func(): return str(p.carried) == "thrown", 200)
+	var flew: bool = n >= 0
+	n = await _wait(func(): return boss.mode == "grab_windup", 500)
+	_check(flew and n >= 0 and begun.size() == 1 and boss.goes == 1 and gave.is_empty(), "and after the throw he comes for his second grab")
+	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
+	_check(n >= 0 and boss.goes <= 0, "which is the last of it")
+	p.hp = p.max_hp
+	_put(g, p, back)
 	# Beaten.
 	var coins0: int = purse.coins
 	boss.immune = false
@@ -788,6 +842,27 @@ func _fight() -> void:
 	crown._show()
 	_check(crown.seated.visible and crown.seats.values().all(func(s): return s.visible) and not crown.chest.visible, "the horn made again: he and his champions are back")
 	await _leave(g)
+
+
+## The open floor of his room farthest from him.
+func _far_from(boss) -> Vector2:
+	var r: Rect2 = (boss.room as Rect2).grow(-70.0)
+	var best: Vector2 = boss.global_position
+	for i in 10:
+		for j in 6:
+			var c := r.position + Vector2(r.size.x * (i + 0.5) / 10.0, r.size.y * (j + 0.5) / 6.0)
+			if boss._on_floor(c, Vector2(20, 14)) and c.distance_to(boss.global_position) > best.distance_to(boss.global_position):
+				best = c
+	return best
+
+
+## His next attack is a grab, starting now.
+func _force_grab(boss) -> void:
+	boss._again = false
+	boss._retry = false
+	boss.next = "grab"
+	boss.walk_t = 0.0
+	boss._set_mode("idle")
 
 
 ## What his fight throws: a ring's gaps, a falling lump, the burst, and being grabbed.

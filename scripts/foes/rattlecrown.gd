@@ -31,6 +31,7 @@ extends "res://scripts/foes/foe.gd"
 const CrownFx := preload("res://scripts/foes/crown_fx.gd")
 
 signal attack_started(kind, twice)     # "spin", "grab" or "pound", as he begins it
+signal gave_up(again)                  # he could not get near enough to grab; `again`: the red form tries once more
 signal crown_put_on                    # phase 4 has begun (the red roar is over)
 signal called                          # he roars for his boys: the goblins come in
 signal skull_changed(bare)             # the floor skull's rings are on him (true) or back on it
@@ -78,7 +79,9 @@ const FIST_THROW := Vector2(162, 135)
 const CANVAS_FEET := Vector2(120, 187)
 const LET_GO := 5                      # the throw's frame at which he lets go
 const FLY := 0.84                      # seconds a thrown player is in the air
-const WALK_MOST := 3.0                 # seconds he walks after you for one attack before he does it anyway
+const WALK_MOST := 3.0                 # seconds he walks after you for a spin before he does it anyway
+static var GRAB_CHASE := 3.0           # seconds he walks after you for a grab; not near by then, he gives it up
+const GIVE_UP_PAUSE := 0.4             # the red form stands this long between giving a grab up and trying again
 const SPIN_REACH := 60.0               # the spin touches this far from his middle
 
 var team := 0                          # how many players his health is for (0: he counts them)
@@ -244,6 +247,7 @@ func _fight(delta: float) -> Vector2:
 				return Vector2.ZERO
 			if target == null:
 				next = ""
+				_retry = false
 				return Vector2.ZERO
 			if next == "":
 				next = _pick()
@@ -251,6 +255,9 @@ func _fight(delta: float) -> Vector2:
 			walk_t += delta
 			_turn_to(to_p)
 			var near: bool = to_p.length() <= (float(GRAB_NEAR) if next == "grab" else 330.0)
+			if next == "grab" and not near and walk_t >= float(GRAB_CHASE):
+				_give_up()
+				return Vector2.ZERO
 			if near or walk_t >= WALK_MOST or next == "pound":
 				if _again:                 # (phase 4's second grab: the same attack, not a new one)
 					_again = false
@@ -443,8 +450,9 @@ func _pick() -> String:
 
 func _begin(what: String) -> void:
 	next = ""
-	goes = 2 if stage == 4 and what == "grab" else 1
-	attack_started.emit(what, stage == 4)
+	goes = 2 if stage == 4 and what == "grab" and not _retry else 1
+	attack_started.emit(what, stage == 4 and not (_retry and what == "grab"))
+	_retry = false
 	_start(what)
 
 
@@ -469,19 +477,40 @@ func _start(what: String) -> void:
 			Sfx.play(self, "warn", -8.0, 0.6)
 
 
-## An attack is over: the same again (phase 4's second grab, after a fast walk), or a rest.
+## An attack is over: the same again (phase 4's second grab, after a fast walk), or a rest. The red form's
+## second grab comes whether the first missed or he threw somebody (Darren, 14 December), and has its own
+## GRAB_CHASE seconds to get near.
 func _rest_or_again() -> void:
 	goes -= 1
 	if goes > 0 and target != null:
 		next = "grab"
-		walk_t = WALK_MOST - 1.2       # (he comes after you fast, and grabs again within about a second)
+		walk_t = 0.0
 		_again = true
 		_set_mode("idle")
 		return
 	_again = false
 	_set_mode("rest", float(REST))
 
+
+## He walked after somebody for a grab and could not get near in GRAB_CHASE seconds: he gives it up, with no
+## wind-up and no dive (Darren, 14 December: "he gives up"). In the red form he then tries once more, as he
+## does after a throw or a miss; a second try that runs out too is the end of it.
+func _give_up() -> void:
+	var last := _again or _retry or stage != 4 or target == null
+	_again = false
+	_retry = false
+	next = ""
+	gave_up.emit(not last)
+	if last:
+		_set_mode("rest", float(REST))
+		return
+	_retry = true
+	next = "grab"
+	walk_t = 0.0
+	_set_mode("rest", GIVE_UP_PAUSE)       # (he stops a moment, so the giving up shows, then comes on again)
+
 var _again := false
+var _retry := false                    # the red form's second walk, after he gave the first grab up
 
 
 # --- The grab ------------------------------------------------------------------------------------
