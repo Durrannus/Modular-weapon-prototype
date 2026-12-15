@@ -28,11 +28,14 @@ const PX_TILE := 40.0              # the picture's pixels to a tile
 const HALL := 3                    # the way in below the gate is this many tiles wide
 const CHEST_ID := 100000           # the side rooms' chests are numbered from here (the land's are numbered by their place)
 ## Who is in the rooms: [room, what, where they live (the picture's tiles), how far round it, members]. A member may
-## say who it stands in for ("handler": the Gatehouse's elite, who has no piece of the horn).
+## say who it stands in for ("handler": the Gatehouse's elite, who has no piece of the horn). Version 125 (Darren): two
+## warriors with the Crane Yard's slingers; the Furnace has three shamans, two warriors and a brute. The new ones are
+## at the END of their lists, so what an older world remembers fallen (by a member's place in the list) still means
+## the same enemy.
 const GROUPS := [
 	["gatehouse", "hounds", Vector2(17.0, 86.0), 5.0, [["scrap_hound", false], ["scrap_hound", false], ["scrap_hound", false], ["scrap_hound", false], ["slinger", true, "handler"]]],
-	["crane", "goblins", Vector2(14.0, 60.0), 5.0, [["slinger", false], ["slinger", false], ["slinger", false], ["slinger", false]]],
-	["furnace", "goblins", Vector2(21.0, 43.0), 5.0, [["shaman", false], ["shaman", false], ["goblin", false], ["goblin", false]]],
+	["crane", "goblins", Vector2(14.0, 60.0), 5.0, [["slinger", false], ["slinger", false], ["slinger", false], ["slinger", false], ["goblin", false], ["goblin", false]]],
+	["furnace", "goblins", Vector2(21.0, 43.0), 5.0, [["shaman", false], ["shaman", false], ["goblin", false], ["goblin", false], ["shaman", false], ["scrap_brute", false]]],
 	["side_a", "goblins", Vector2(30.0, 75.0), 2.0, [["scrap_brute", false], ["goblin", false], ["slinger", false]]],
 	["side_b", "goblins", Vector2(7.0, 32.0), 2.0, [["scrap_brute", false], ["goblin", false], ["slinger", false]]],
 ]

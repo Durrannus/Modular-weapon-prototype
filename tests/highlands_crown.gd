@@ -339,7 +339,12 @@ func _plans() -> void:
 		_check((plan["groups"] as Array).size() == 5 and (plan["chests"] as Array).size() == 2 and (plan["cover"] as Array).size() == 1, "seed %d: five groups, two side-room chests, the Crane Yard's pile for cover" % seed_value)
 	var g0: Array = CrownPlan.GROUPS[0]
 	_check(str(g0[0]) == "gatehouse" and (g0[4] as Array).size() == 5 and str(g0[4][4][0]) == "slinger" and bool(g0[4][4][1]), "the Gatehouse: four war dogs and their elite handler")
-	_check((CrownPlan.GROUPS[2][4] as Array).filter(func(m): return str(m[0]) == "shaman").size() == 2 and str(CrownPlan.GROUPS[2][4][0][0]) == "shaman" and str(CrownPlan.GROUPS[2][4][1][0]) == "shaman", "the Furnace: two shamans first")
+	var kinds := func(row: Array, kind: String) -> int: return (row[4] as Array).filter(func(m): return str(m[0]) == kind).size()
+	var g1: Array = CrownPlan.GROUPS[1]
+	_check(str(g1[0]) == "crane" and (g1[4] as Array).size() == 6 and kinds.call(g1, "slinger") == 4 and kinds.call(g1, "goblin") == 2, "the Crane Yard: four slingers and two warriors (version 125)")
+	var g2: Array = CrownPlan.GROUPS[2]
+	_check(str(g2[0]) == "furnace" and (g2[4] as Array).size() == 6 and kinds.call(g2, "shaman") == 3 and kinds.call(g2, "goblin") == 2 and kinds.call(g2, "scrap_brute") == 1, "the Furnace: three shamans, two warriors and a brute (version 125)")
+	_check(str(g1[4][0][0]) == "slinger" and str(g1[4][3][0]) == "slinger" and str(g2[4][0][0]) == "shaman" and str(g2[4][1][0]) == "shaman" and str(g2[4][2][0]) == "goblin" and str(g2[4][3][0]) == "goblin", "(the new ones are at the end of their lists: an older world's fallen stay who they were)")
 
 
 # --- The gate and the horn ------------------------------------------------------------------------
@@ -506,12 +511,15 @@ func _rooms() -> void:
 	_fall(g, "crane")
 	await _frames(3)
 	_check(yard.is_open("crane") and not yard.is_open("furnace"), "the Crane Yard beaten: its door opens")
-	# The Furnace: the maze's gate when the two shamans are down.
-	_fall(g, "furnace", [2, 3])
+	# The Furnace: the maze's gate when its three shamans are down.
+	_fall(g, "furnace", [2, 3, 5])
 	await _frames(3)
-	_check(not yard.is_open("maze") and not yard.is_open("furnace") and yard.hidden("maze"), "the Furnace's goblins down, its shamans standing: nothing opens")
+	_check(not yard.is_open("maze") and not yard.is_open("furnace") and yard.hidden("maze") and yard.shamans_left(g.crown.group_of["furnace"]) == 3, "the Furnace's warriors and its brute down, its shamans standing: nothing opens")
 	_check(not yard._lever_shown("furnace"), "(the lever at the maze's end is not to be seen or pulled yet)")
 	_fall(g, "furnace", [0, 1])
+	await _frames(3)
+	_check(not yard.is_open("maze") and not yard.is_open("furnace") and yard.hidden("maze") and yard.shamans_left(g.crown.group_of["furnace"]) == 1, "two shamans down, the third standing: still nothing opens (version 125)")
+	_fall(g, "furnace", [4])
 	await _frames(3)
 	_check(yard.is_open("maze") and not yard.hidden("maze") and yard.is_open("furnace") and not yard.hidden("upper"), "the shamans down: the maze's gate opens and the maze is seen; the room beaten, its door opens")
 	await _frames(int(yard.FADE * 60.0) + 10)

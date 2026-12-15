@@ -19,7 +19,7 @@ extends Node
 ##   - CRANE YARD: a barred crate holds a key. Push the crate (walk into it) onto the mud marks, turn the capstan
 ##     to swing the crane over it, and the load drops and breaks it open. The key unlocks the crane house, where
 ##     the lever is.
-##   - SHAMAN'S FURNACE: the maze's gate opens when both shamans fall. Its fire jets burn in pairs, a second and a
+##   - SHAMAN'S FURNACE: the maze's gate opens when every shaman of the room has fallen (three since version 125). Its fire jets burn in pairs, a second and a
 ##     half on and off, each pair out of step with the next along the way. The lever is at the end.
 ##
 ## Claude's (the Bible does not say): how fast the crate is pushed and that it locks on the marks; that the capstan
@@ -324,11 +324,24 @@ func _tick_rules() -> void:
 		set_gate("pen", true)
 		crown.keep()
 	if not opened.has("maze") and of.has("furnace"):
-		var gone: Dictionary = foes.fallen.get(int(of["furnace"]), {})
-		if gone.has(0) and gone.has(1):
+		if shamans_left(int(of["furnace"])) == 0:
 			set_gate("maze", true)
 			reveal("maze")
 			crown.keep()
+
+
+## How many of a room's shamans still stand (the Furnace's maze opens when none do: three of them since version 125).
+func shamans_left(g: int) -> int:
+	var foes = crown.foes
+	if foes == null or g < 0 or g >= foes.plan.size():
+		return 0
+	var gone: Dictionary = foes.fallen.get(g, {})
+	var members: Array = foes.plan[g]["members"]
+	var n := 0
+	for k in members.size():
+		if str(members[k][0]) == "shaman" and not gone.has(k):
+			n += 1
+	return n
 
 
 # --- The Crane Yard ------------------------------------------------------------------------------
