@@ -267,6 +267,9 @@ const HELD_AFTER_GIVE := 0.6
 ## player holds whatever they forge"). Off, a weapon is shown as the nearest of its kind's two drawn examples, as in
 ## version 117 (kept for the checks that compare the two, and for a weapon with a part that has no turned sheet).
 static var HAND_PARTS := true
+## The legs keep walking under a blow struck on the move (version 126, Darren: "the character attack animation makes
+## them stop walking"): `_stride_step`, HandArt.stride. Off, a blow shows its approved frame whole, feet planted.
+static var STRIDE := true
 var step_lead := 0.0
 var _chained := false
 var _held_key := ""
@@ -679,6 +682,10 @@ func _physics_process(delta: float) -> void:
 	_update_dodge(delta, move)
 	_update_abilities(delta)
 	_update_lance()
+	# A held Whirlwind goes after the mouse (version 126, Darren: "it follows your mouse rather than direction keys
+	# although it's overridden by direction keys if pressed but goes back to mouse direction if let go").
+	if move.length() <= 0.2 and not frozen and _whirling():
+		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
 	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0)))
@@ -1586,7 +1593,11 @@ func _crystal_world() -> Vector2:
 		var d := HeldArt.dir_name(facing)
 		var tip: Vector2 = h["tip"][d]
 		if not (h["hand"] as Dictionary).is_empty():
-			tip = HandArt.point(h["hand"], int(HeldArt.DIRS.get(facing, 0)), int(h["hit"]))
+			var row := int(HeldArt.DIRS.get(facing, 0))
+			tip = HandArt.point(h["hand"], row, int(h["hit"]))
+			var step := _stride_step(h, row, int(h["hit"]))
+			if step >= 0:           # (cast on the move: the staff rides the walking hips)
+				tip += HandArt.stride_shift(h["hand"], row, int(h["hit"]), step)
 		var rel: Vector2 = tip - (h["feet"][d] as Vector2)
 		if facing == "left":
 			rel.x = -rel.x
@@ -3103,6 +3114,28 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 	shake = maxf(shake, (8.0 if struck > 0 else 4.0) * minf(size, 1.6))
 	squash = Vector2(1.08, 0.93)
 	Sfx.play(self, "shockwave", -4.0 if struck > 0 else -9.0, 1.3 / sqrt(size))
+
+
+## Is a Whirlwind being held?
+func _whirling() -> bool:
+	var list := _abilities()
+	return hold_button >= 0 and hold_button < list.size() and str(list[hold_button]["id"]) == "whirlwind"
+
+
+## The way a held Whirlwind walks with no direction pressed (version 126): toward the mouse, slowing to a stop as it
+## comes onto it; on a controller, the way the aim stick is pushed (it stands in for the mouse there), and standing
+## where it is with the stick let go.
+const WHIRL_STOP := 14.0        # nearer the mouse than this it stands
+const WHIRL_FULL := 64.0        # and from this far it goes at its whole speed
+func _whirl_way() -> Vector2:
+	if input.uses_mouse():
+		var to: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+		var far := to.length()
+		if far <= WHIRL_STOP:
+			return Vector2.ZERO
+		return to / far * clampf((far - WHIRL_STOP) / (WHIRL_FULL - WHIRL_STOP), 0.3, 1.0)
+	var stick: Vector2 = input.stick_aim
+	return stick.normalized() if stick.length() > 0.3 else Vector2.ZERO
 
 
 ## Is Lance's beam being held?
@@ -5181,6 +5214,12 @@ func can_be_hit(by = null) -> bool:
 	return false
 
 
+## In a dodge's untouchable moment right now (not the moment after a hurt or a landing)? Rattlecrown's grab asks
+## (version 126): a dodge during his dive is a miss for the whole of it.
+func dodging() -> bool:
+	return invuln > 0.0 and game_time - dodge_started <= DODGE_TIME + 0.06
+
+
 func _dodged_through(by) -> void:
 	if roles != null and by != null and game_time - dodge_started <= DODGE_TIME + 0.06:
 		roles.dodged(self, by)
@@ -5745,7 +5784,8 @@ func _body_now() -> Dictionary:
 			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": lean,
 			"scale": Vector2(hpx * squash.x * (-1.0 if hf[2] else 1.0), hpx * squash.y)}
 		if not (h["hand"] as Dictionary).is_empty():
-			out["layers"] = HandArt.layers(h["hand"], int(hf[0]), int(hf[1]))
+			var step := _stride_step(h, int(hf[0]), int(hf[1]))
+			out["layers"] = HandArt.layers(h["hand"], int(hf[0]), int(hf[1])) if step < 0 else HandArt.stride(h["hand"], int(hf[0]), int(hf[1]), step)
 		return out
 	var anim := ""
 	var frames := 1
@@ -5799,6 +5839,22 @@ func _held() -> Dictionary:
 			# The forged parts themselves in the hand (the hand track, version 121); {} keeps the drawn example.
 			_held_look["hand"] = HandArt.look(character, weapon) if HAND_PARTS else {}
 	return _held_look
+
+
+## The walking step whose legs go under this held frame (version 126, Darren: "the character attack animation makes
+## them stop walking"), or -1 when the frame is drawn as it is: not a blow's frame, standing still, dodging, or the
+## pause of a landed hit. The body always kept moving through a blow; now its legs do too (HandArt.stride). Walking
+## against the way the body faces, the stride runs backwards.
+func _stride_step(h: Dictionary, row: int, col: int) -> int:
+	if not STRIDE or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0:
+		return -1
+	if (h["hand"] as Dictionary).is_empty() or not HandArt.strides(h["hand"], row, col):
+		return -1
+	var step := int(walk_phase * 8.0 / 6.0) % 8
+	var way: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP}.get(facing, Vector2.DOWN)
+	if walk_vel.normalized().dot(way) < -0.35:
+		step = 7 - step
+	return step
 
 
 ## Is the new look drawn holding its weapon now (the held art: Darren's approved animations, version 117)?

@@ -22,7 +22,9 @@ extends CanvasLayer
 ##                 there is a row for each active rune of the weapon in your hand that you cannot fit yet (CHOOSE: ...).
 ##   THE TWICE THREAD (version 124; only while you carry Rattlecrown's rings) A row HAND IN THE TWICE THREAD: the
 ##                 rings are gone and everybody playing can thread Twice (and, since version 125, whoever joins
-##                 the world later: the hand-ins stay with the world's forge, loot.gd `forge_share`).
+##                 the world later). Both hand-ins UPGRADE THIS WORLD'S FORGE (version 126, Darren: "It's forge
+##                 unlocks so need an upgraded forge"): Twice and a chosen rune are had in this world only
+##                 (loot.gd `forge_settle`), and the rows and lines say so.
 ##
 ## The player who used the cave mouth has the screen; with two players the other one's controls do nothing here.
 ## The game stands still while it is open, as it does for the forge screen. It is words on the menu kit's plates,
@@ -176,7 +178,7 @@ func blank_rows() -> Array:
 		if players.size() > 1:
 			out.append({"do": "give", "kind": kind, "rune": "", "text": "Hand a passive stone over", "right": "to player %d" % (_give_target() + 1)})
 	if loot.blanks(who, "active_blank") > 0:
-		out.append({"do": "hand_in", "kind": "active_blank", "rune": "", "text": "Hand in the active stone", "right": "a rune for everyone" if players.size() > 1 else "a rune to choose"})
+		out.append({"do": "hand_in", "kind": "active_blank", "rune": "", "text": "Hand in the active stone", "right": "upgrades this forge"})
 	return out
 
 
@@ -388,7 +390,7 @@ func confirm() -> void:
 			var why: String = loot.hand_in_thread(who)
 			if why == "":
 				Sfx.play(self, "anvil", -8.0, 1.2)
-				say("%s thread Twice now. Fit it under Weapons and runes." % ("Everyone can" if players.size() > 1 else "You can"), 8.0)
+				say("This world's forge has Twice now. Fit it under Weapons and runes.", 8.0)
 				row = clampi(rows().find("Weapons and runes"), 0, rows().size() - 1)
 			else:
 				Sfx.play(self, "click", -14.0, 0.7)
@@ -461,7 +463,7 @@ func _blank_do() -> void:
 			var why: String = loot.hand_in_stone(who)
 			if why == "":
 				Sfx.play(self, "anvil", -8.0, 1.1)
-				say("Handed in. %s." % ("Everyone has an active rune to choose" if players.size() > 1 else "You have an active rune to choose"), 6.0)
+				say("This world's forge is upgraded. %s." % ("Everyone has an active rune to choose" if players.size() > 1 else "You have an active rune to choose"), 6.0)
 				blank_row = 0
 			else:
 				Sfx.play(self, "click", -14.0, 0.7)
@@ -651,7 +653,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "By waystone", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Twice for everyone" if players.size() > 1 else "Rattlecrown's rings"}
+		TRAVEL_ROW: "By waystone", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge"}
 	for k in list.size():
 		var rr := Rect2(x, y + 112.0 + float(k) * 24.0, w, 21.0)
 		var on := k == row
@@ -712,7 +714,7 @@ func _stones_tell() -> String:
 	if n > 0 and carry != "":
 		return "You carry %s, and have %s: one of the %s in your hand." % [carry, choose, weapon]
 	if n > 0:
-		return "You have %s: one of the %s in your hand, yours for good." % [choose, weapon]
+		return "You have %s: one of the %s in your hand, yours in this world." % [choose, weapon]
 	# (An active stone is not made into a rune any more: it is handed in, for everybody. Version 124.)
 	var passive: int = loot.blanks(who, "passive_blank") if loot != null else 0
 	var active: int = loot.blanks(who, "active_blank") if loot != null else 0

@@ -1164,8 +1164,7 @@ func _blanks() -> void:
 	hall.confirm()
 	_check(loot.picks(1) == 1 and hall.view == "blanks" and loot.pick_rune(1, "pierce") != "", "the choice waits, and it is never another weapon's rune")
 	hall.close()
-	_check(int(loot.purse_data(1).get("picks", 0)) == 1 and int(loot.purse_data(0).get("picks", 0)) == 0, "the character save keeps a choice still to make")
-	loot.set_purse_data(1, {"picks": 0})
+	_check(int(loot.purse_data(1).get("picks", 0)) == 0 and loot.forge_runes.get("player 0") == [chosen] and loot.forge_lent(0) == ["twice", chosen], "the WORLD'S FORGE keeps what was chosen and the choice still to make; a character's save holds neither (version 126)")
 	# THE TWICE THREAD is handed in the same way.
 	g.tools.bag_of(0).put_back(Loot.THREAD)
 	hall.open(0)
@@ -1185,7 +1184,7 @@ func _blanks() -> void:
 	await _leave(g2)
 	# WHAT IS HANDED IN STAYS WITH THE WORLD'S FORGE (version 125; Darren, 15 December, of somebody who joins the
 	# world later: "Yes it's active on the worlds forge").
-	_check(w.get("forge") is Dictionary and bool(w["forge"].get("twice", false)) and int(w["forge"].get("stones", 0)) == 1 and (w["forge"].get("had", {}) as Dictionary).size() == 2, "the world's save holds what its forge was handed, and who has had it (%s)" % str(w.get("forge")))
+	_check(w.get("forge") is Dictionary and bool(w["forge"].get("twice", false)) and int(w["forge"].get("stones", 0)) == 1 and (w["forge"].get("runes", {}) as Dictionary).size() == 1 and (w["forge"].get("told", []) as Array).size() == 2, "the world's save holds what its forge was handed, and who has chosen what at it (%s)" % str(w.get("forge")))
 	var old_root := Save.root
 	_fresh_folder(ROOT)
 	var late := Save.fresh(Save.CHARACTERS)
@@ -1195,15 +1194,58 @@ func _blanks() -> void:
 	_check(g3.owned[0] is Array and (g3.owned[0] as Array).has("twice") and g3.loot.picks(0) == 1, "somebody who comes to the world later can thread Twice and has an active rune to choose (owns %s, %d to choose)" % [str(g3.owned[0]), g3.loot.picks(0)])
 	_check(str(g3.loot.said).contains("forge") and str(g3.loot.said).contains("Twice"), "and is told so (\"%s\")" % str(g3.loot.said))
 	_check(g3.forge_words(0).contains("an active rune to choose") or g3.levels.share(0) >= 1.0 or g3.levels.points(0) > 0, "the cave mouth says there is a rune to choose (\"%s\")" % g3.forge_words(0))
-	_check(g3.loot.forge_arrive() == 0 and g3.loot.picks(0) == 1, "(once: arriving again gives nothing more)")
+	g3.loot.said = ""
+	g3.loot.forge_arrive()
+	_check(g3.loot.picks(0) == 1 and (g3.owned[0] as Array).count("twice") == 1 and not str(g3.loot.said).contains("Twice"), "(once: arriving again gives nothing more, and Twice is not told twice)")
 	var w3: Dictionary = g3._world_now()
 	var c3: Dictionary = g3._character_now(0)
 	await _leave(g3)
-	_check(int((w3["forge"]["had"] as Dictionary).get(str(late["id"]), 0)) == 1 and int(c3.get("picks", 0)) == 1, "the world keeps that this character has had its choice; the character keeps the choice")
+	# TWICE AND THE CHOSEN RUNE STAY WITH THE WORLD (version 126; Darren, 15 December: "Twice and rune stays with
+	# world", "It's forge unlocks so need an upgraded forge").
+	_check(int(c3.get("picks", 0)) == 0 and c3.get("owned") is Array and not (c3["owned"] as Array).has("twice") and (w3["forge"].get("told", []) as Array).has(str(late["id"])), "the character's save holds neither Twice nor the choice: both are the world's forge's")
 	var g4 = _game(424242, 1, false, [c3], w3)
 	await _frames(5)
-	_check(g4.loot.picks(0) == 1, "back in that world another day, they have the one choice still, not a second")
+	_check(g4.loot.picks(0) == 1 and (g4.owned[0] as Array).has("twice"), "back in that world another day they can thread Twice, and have the one choice still, not a second")
+	var mine: String = str(g4.loot.infusions(0, "active_blank")[0])
+	_check(g4.builds[0].weapon() == "sword" and g4.loot.pick_rune(0, mine) == "" and (g4.owned[0] as Array).has(mine) and g4.loot.picks(0) == 0, "they choose %s at this world's forge" % mine)
+	g4.builds[0].set_slot(1, "twice")
+	var bow4: Array = g4.builds[0].stowed["bow"]
+	(bow4[3] as Array)[1] = "twice"
+	var w4: Dictionary = g4._world_now()
+	var c4: Dictionary = g4._character_now(0)
 	await _leave(g4)
+	_check(not (c4["owned"] as Array).has(mine) and not (c4["owned"] as Array).has("twice") and (w4["forge"]["runes"] as Dictionary).get(str(late["id"])) == [mine], "the world's save keeps the rune they chose; their character's does not")
+	# Another world: its forge has not been upgraded, so neither is theirs there, and Twice comes off their weapons.
+	var g6 = _game(515151, 1, false, [c4.duplicate(true)], {})
+	await _frames(5)
+	_check(not (g6.owned[0] as Array).has("twice") and not (g6.owned[0] as Array).has(mine) and g6.loot.picks(0) == 0, "in another world they cannot thread Twice or fit %s: that world's forge has had nothing" % mine)
+	_check(str(g6.builds[0].line[1]) == "" and str((g6.builds[0].stowed["bow"] as Array)[3][1]) == "" and str(g6.builds[0].line[0]) == "whirlwind", "Twice is out of its seat on the weapon in their hand and on the one put away; their own rune stays (%s)" % str(g6.builds[0].line))
+	_check(str(g6.loot.said).contains("Twice") and str(g6.loot.said).contains("left at the forge of the world"), "and they are told why (\"%s\")" % str(g6.loot.said))
+	var c6: Dictionary = g6._character_now(0)
+	await _leave(g6)
+	# Home again: the forge there has both for them still.
+	var g7 = _game(424242, 1, false, [c6], w4)
+	await _frames(5)
+	_check((g7.owned[0] as Array).has("twice") and (g7.owned[0] as Array).has(mine) and g7.loot.picks(0) == 0, "home again, Twice and %s are theirs at that forge as before, with no second choice" % mine)
+	_check(str(g7.builds[0].line[1]) == "", "(the seat is as they left it: empty, until they thread Twice again)")
+	await _leave(g7)
+	# Characters and worlds from before version 126. A world of version 125: its forge says who was GIVEN a choice,
+	# and the character kept the choice not yet made (and Twice). The choice is the world's to give again.
+	var old_c := Save.fresh(Save.CHARACTERS)
+	old_c["owned"] = SwingBuild.kit_owned(SwingBuild.TIN_KIT) + ["twice"]
+	old_c["weapons"] = c4["weapons"].duplicate(true)
+	old_c["picks"] = 1
+	var old_w := {"seed": 424242, "land": WorldGen.GEN, "forge": {"twice": true, "stones": 1, "had": {str(old_c["id"]): 1}}, "game": 125}
+	var g8 = _game(424242, 1, false, [old_c], old_w)
+	await _frames(5)
+	_check((g8.owned[0] as Array).has("twice") and g8.loot.picks(0) == 1 and g8.loot.purses[0].picks == 0 and int(g8._character_now(0).get("picks", 0)) == 0, "a version 125 character in its version 125 world: Twice still, and the choice it had not made is the forge's to give")
+	var c8: Dictionary = g8._character_now(0)
+	await _leave(g8)
+	# A world of version 124, whose forge kept no record: its rings dropped and are nowhere, so they were handed in.
+	var g9 = _game(424242, 1, false, [c8], {"seed": 424242, "land": WorldGen.GEN, "crown": {"beaten": 1, "hoard": "", "twice": true}, "game": 124})
+	await _frames(5)
+	_check(g9.loot.forge_twice and (g9.owned[0] as Array).has("twice"), "a world whose rings were handed in before its forge kept a record is taken to have Twice")
+	await _leave(g9)
 	# A world whose forge was handed nothing gives nothing; and what a save might hold that makes no sense is passed over.
 	var g5 = _game(424242, 1, false, [Save.fresh(Save.CHARACTERS)], {})
 	await _frames(5)

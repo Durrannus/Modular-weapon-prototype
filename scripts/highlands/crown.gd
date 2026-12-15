@@ -25,10 +25,12 @@ extends Node
 ##     for the squad as in version 120, the first with ONE active blank stone. Both are carried to the forge and
 ##     handed in for everybody (loot.gd, "Carried to the forge").
 ##   - THE SPIKE TRAPS in his floor are quicker (Darren: "so slow there's never a chance of being hit"): a flicker
-##     of half a second, then up fast and only briefly. The two big patches fire under whoever steps on them; the
-##     small ones and the row inside the door fire by themselves, column after column, so you time your way through.
+##     of half a second, then up fast and only briefly. Since version 126 EVERY one fires only under whoever stands
+##     on it, after that flicker (Darren, 15 December: "spike traps dont constantly go off only when u stand on them
+##     after small delay"); before, the small patches and the row inside the door fired by themselves, column after
+##     column (`ROLLING`, now empty; the rolling code is kept for whoever wants a patch to roll again).
 ##
-## Claude's (nobody has confirmed): which patches roll; the spikes' times (their pictures are the art thread's since
+## Claude's (nobody has confirmed): the spikes' times (their pictures are the art thread's since
 ## version 124) and their tips flickering as the warning; the fight starts when the first player is two and
 ## a half tiles inside the door; the elites' pictures grow to the game's elite size as they stand up; the wave's
 ## second call comes eight seconds after the first is cleared; the lab starts the fight with nobody's horn.
@@ -67,7 +69,7 @@ const SHOUT_EVERY := 7.0           # phase 1: he shouts from the throne this oft
 const WAVE := ["goblin", "slinger", "goblin", "goblin", "slinger", "goblin", "shaman"]
 const WAVE_GAP := 0.45             # seconds between one of the wave coming through a door and the next
 const WAVE_AGAIN := 8.0            # the second wave is called this long after the first is cleared
-const ROLLING := [2, 3, 4]         # which of the book's trap patches fire by themselves, column after column
+const ROLLING := []                # which of the book's trap patches fire by themselves, column after column: none (version 126, Darren; 2, 3 and 4 before)
 const ROLL_STEP := 0.16            # seconds from one column to the next
 
 static var RESET_AFTER := 5.0      # nobody standing in the room for this long: the fight is called off
@@ -149,6 +151,7 @@ var chain_cut := false
 var skull: Sprite2D                # the floor skull without its rings (shown while he wears them)
 var chest: Sprite2D                # the hoard's chest, open
 var bars: Sprite2D                 # the hoard's bars, lifting or up
+var bars_mouth: Sprite2D           # the hoard's gate without its bars, laid under them while they are up (version 126)
 var bars_t := -1.0                 # seconds since they started up (under 0: not moving)
 var bars_up := false
 var doors: Array = []              # the two side doors, open (Sprite2D)
@@ -395,6 +398,10 @@ func setup(plan_: Dictionary) -> void:
 	# over the painted floor when it is so.
 	skull = _flat(th["skull_bare"])
 	chest = _flat(th["chest_open"])
+	# (Version 126, Darren: "hoard chest gate doesnt open when hes been beat". The shut bars are painted into the floor
+	# picture and the lifting frames are clear between the bars, so over the floor alone they never looked open: the
+	# gate's mouth without bars goes under them first. `tools/new_art/cut_scrapyard.py` `hoard_mouth`.)
+	bars_mouth = _flat(th["bars_mouth"]) if th.has("bars_mouth") else null
 	bars = _flat(th["bars_open"])
 	doors = [_flat(th["door_left"]), _flat(th["door_right"])]
 	its.append({"at": hoard_feet() + Vector2(0, 10), "radius": HOARD_REACH, "lift": 104.0, "text": "Open Rattlecrown's hoard",
@@ -547,6 +554,8 @@ func _show(at_once := false) -> void:
 	skull.visible = boss != null and is_instance_valid(boss) and bool(boss.skull_bare)
 	bars_up = (beaten > 0 or hoard != "") and not shut_in
 	bars.visible = bars_up
+	if bars_mouth != null:
+		bars_mouth.visible = bars_up
 	if at_once or not bars_up:
 		bars_t = -1.0
 		bars.texture = Art.texture(str(book["throne"]["bars_open"]["file"]))
@@ -622,7 +631,7 @@ func _drop_thread(where: Vector2) -> void:
 
 ## What the card says when the first hoard is opened. (Stand-in words: the story is Darren's to write.)
 func won_text() -> String:
-	return "One active blank stone lies in front of the hoard. Carry it to the forge and hand it in: every player may then choose a new active rune for their weapon.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too, and everyone can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
+	return "One active blank stone lies in front of the hoard. Carry it to the forge and hand it in: it upgrades this world's forge, and every player may then choose a new active rune for their weapon here.\n\nHis gold rings were never a crown: they are a thread of the old forge, Twice. Carry them to the forge too: with them, everyone in this world can thread Twice.\n\nThe Rusted Warhorn cracked as he fell. For another fight, take its three pieces from the elites again and bring them to the forge."
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -1272,8 +1281,9 @@ func _stand_spikes(tr: Trap) -> void:
 		tr.rows.append(row)
 
 
-## The spike traps. The big patches fire under whoever steps on them; the rolling ones fire by themselves, column
-## after column, while anybody is in the room. A flicker, then up fast, hurting whoever is on it, and down again.
+## The spike traps. Each fires under whoever stands on it: a flicker (`SPIKE_WARN`), then up fast, hurting whoever is
+## on it, and down again. (A patch named in `ROLLING` would fire by itself, column after column, while anybody is in
+## the room: none is since version 126.)
 func _tick_traps(delta: float) -> void:
 	var on := {}                   # tile -> the players standing on it
 	var anyone := false
@@ -1337,7 +1347,7 @@ func quest(pieces: int) -> Dictionary:
 	if thread == "ground":
 		return {"id": "twice", "name": "The Twice Thread", "text": "Rattlecrown's rings lie where they fell. Pick them up."}
 	if thread == "carried":
-		return {"id": "twice", "name": "The Twice Thread", "text": "Carry Rattlecrown's rings to the forge and hand them in: everyone can thread Twice from then on."}
+		return {"id": "twice", "name": "The Twice Thread", "text": "Carry Rattlecrown's rings to the forge and hand them in: this world's forge can thread Twice from then on."}
 	if horn:
 		var text := "Blow the Rusted Warhorn at the Scrapyard gate, far to the %s in the outer ring." % side_word()
 		if gate_open:

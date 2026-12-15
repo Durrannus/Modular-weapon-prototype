@@ -55,10 +55,26 @@ static var DIZZY := 1.0
 static var GRAB_WINDUP := 1.0
 static var GRAB_DIST := 190.0          # how far the dive goes
 static var GRAB_NEAR := 210.0          # he grabs once you are this near
+static var GRAB_CATCH := 54.0          # how near his reaching arm catches you (version 126: it was 42, round his fist alone)
+static var GRAB_TURN := 70.0           # degrees a second his dive bends after whoever he dives at (0: dead straight)
+# The plain blow (version 126, Darren: "think rattle crown needs an auto attack also for inbetween moves"): between
+# his big moves he walks up and brings the hammer down on whoever is in front of him. It is the pound's own approved
+# lift and slam, turned the way he faces, with no rings and no mark.
+static var SMASH_COUNT := 1            # plain blows between two big moves (0: none)
+static var SMASH_NEAR := 90.0          # he swings once you are this near
+static var SMASH_CHASE := 1.5          # seconds he walks after you for it; not near by then, he goes on to his next big move
+static var SMASH_WINDUP := 0.7         # the lift before the hammer comes down
+static var SMASH_HURT := 18.0           # (before the share every hurt is cut by: about 12 of a player's 100)
+static var SMASH_REACH := 54.0         # how far from where the hammer lands it hurts
+static var SMASH_REST := 0.5           # he stands this long after it
+const SMASH_OUT := 52.0                # where the hammer lands: this far out from him, the way he is drawn facing
 static var THROW_SHARE := 0.2          # the landing takes this share of your health
 static var THROW_FAR := 240.0          # how far you are thrown
 const SKULL_WALK := 10.0               # the longest his walk to the floor skull may take (then he is simply there)
 const SKULL_HURRY := 1.5               # how much faster than his walk he goes to it
+const SKULL_STEP := 34.0               # this near his place by the skull he steps in through what is in the way (version 126)
+const SKULL_BEFORE := Vector2(0, 24)   # where he walks to first: clear floor just before that place
+const SKULL_OUT := Vector2(0, 20)      # and how far he steps back out of it, crowned, before the walls hold him again
 static var POUND_GAP := 1.24           # seconds from slam to slam
 static var POUND_SLAMS := 4
 static var RING_SPEED := 80.0          # the picture's pixels a second (64 world units)
@@ -74,7 +90,9 @@ static var BURST_PUSH := 56.0          # world units (70 of the picture's pixels
 
 const BODY := 28.0
 const ROTS := [0.0, 45.0, 85.0, 40.0]  # where the gaps are, slam by slam (degrees)
-const FIST_LUNGE := {3: Vector2(207, 131), 4: Vector2(207, 139), 5: Vector2(213, 139), 6: Vector2(207, 135), 7: Vector2(168, 146)}   # his fist in the lunge's frames, facing right, on the 240 canvas whose feet are (120, 187)
+const GRAB_REACH := 62.0               # his arm's length: the dive stops this short of you, so his hand ends on you and not past you
+const GRAB_FROM := 2                   # the lunge's frame at which his hand is out (it stays out to frame 6)
+const FIST_LUNGE := {2: Vector2(206, 131), 3: Vector2(207, 131), 4: Vector2(207, 139), 5: Vector2(213, 139), 6: Vector2(207, 135), 7: Vector2(168, 146)}   # his fist in the lunge's frames, facing right, on the 240 canvas whose feet are (120, 187)
 const FIST_THROW := Vector2(162, 135)
 const CANVAS_FEET := Vector2(120, 187)
 const LET_GO := 5                      # the throw's frame at which he lets go
@@ -99,6 +117,9 @@ var mode_len := 1.0                    # how long this mode lasts in all (its pi
 var mode_age := 0.0
 var slams := 0                         # rings of this pound already out
 var slam_out := false                  # this slam's ring is out
+var plain_left := 0                    # plain blows still to come before his next big move (version 126)
+var plain_t := 0.0                     # how long he has walked after somebody for one
+var smash_view := "s"                  # the way the plain blow is drawn: e, w, n or s, whichever his target is most
 var goes := 1                          # goes of this attack still to come, this one counted
 var spin_hit := {}                     # player index -> seconds until the spin can touch them again
 var held_player = null                 # who he has hold of
@@ -155,6 +176,20 @@ func _set_mode(m: String, time := 0.0) -> void:
 	mode_age = 0.0
 
 
+## Lets go of the walls (and of whoever he would shove), or takes hold of them again: for the step in to the floor
+## skull, whose place is nearer the throne than his body may walk (version 126).
+var _mask_kept := -1
+var _out_to := Vector2.INF             # stepping back out to here (INF: he is not)
+
+func _walls(on: bool) -> void:
+	if on and _mask_kept >= 0:
+		collision_mask = _mask_kept
+		_mask_kept = -1
+	elif not on and _mask_kept < 0:
+		_mask_kept = collision_mask
+		collision_mask = 0
+
+
 ## How long a move's strip lasts as drawn (seconds), in the view he is seen in.
 func _len(move: String) -> float:
 	var s: Dictionary = _strip(move)
@@ -178,6 +213,8 @@ func _strip(move: String) -> Dictionary:
 func _view(move: String) -> String:
 	if move.begins_with("grab"):
 		return side
+	if mode.begins_with("smash") and move.begins_with("pound"):
+		return smash_view
 	if move == "spin":
 		return "s"
 	if move == "idle" or move == "walk":
@@ -210,6 +247,11 @@ func _physics_process(delta: float) -> void:
 
 func _think(delta: float) -> Vector2:
 	mode_t -= delta
+	if _out_to != Vector2.INF:
+		global_position = global_position.move_toward(_out_to, speed * pace() * delta)
+		if global_position.distance_to(_out_to) <= 0.5:
+			_out_to = Vector2.INF
+			_walls(true)
 	if room.has_area() and (target == null or not room.has_point(target.global_position)):
 		target = _room_target()
 	return _fight(delta)
@@ -249,6 +291,16 @@ func _fight(delta: float) -> Vector2:
 				next = ""
 				_retry = false
 				return Vector2.ZERO
+			if plain_left > 0 and not _again and not _retry:
+				plain_t += delta
+				_turn_to(to_p)
+				if to_p.length() <= float(SMASH_NEAR):
+					plain_left -= 1
+					_start("smash")
+					return Vector2.ZERO
+				if plain_t < float(SMASH_CHASE):
+					return _keep_in(_go(at, float(RED_SPEED) if form == "r" else speed, delta), delta)
+				plain_left = 0             # (not near in time: on to his next big move)
 			if next == "":
 				next = _pick()
 				walk_t = 0.0
@@ -274,6 +326,8 @@ func _fight(delta: float) -> Vector2:
 			return Vector2.ZERO
 		"war_cry":
 			if mode_t <= 0.0:
+				if _mask_kept >= 0:
+					_out_to = global_position + SKULL_OUT          # (back out of the throne's step before the walls hold again)
 				immune = false
 				scrapping = stage != 3
 				scrap_t = 0.4
@@ -311,17 +365,25 @@ func _fight(delta: float) -> Vector2:
 				_rest_or_again()
 			return Vector2.ZERO
 		"grab_windup":
-			if mode_t > 0.25 and to_p.length() > 4.0:      # (he stops turning a quarter of a second before the dive)
+			# He keeps his eye on you until he dives (version 126; before, the dive went where you stood a quarter
+			# of a second earlier). The way he is drawn still stops turning that quarter of a second before.
+			if to_p.length() > 4.0:
 				aim = to_p.normalized()
-				side = "e" if aim.x >= 0.0 else "w"
-				_turn_to(Vector2(1.0 if side == "e" else -1.0, 0.0))
+				if mode_t > 0.25:
+					side = "e" if aim.x >= 0.0 else "w"
+					_turn_to(Vector2(1.0 if side == "e" else -1.0, 0.0))
 			if mode_t <= 0.0:
+				_slipped.clear()
 				_set_mode("grab_lunge", _len("grab_lunge"))
 				Sfx.play(self, "dodge", -5.0, 0.7)
 			return Vector2.ZERO
 		"grab_lunge":
 			var k := _frame("grab_lunge")
-			if held_player == null and k >= 3 and k <= 6:
+			# A dodge at any moment of the dive is a miss, wherever it ends: his hand does not find you again.
+			for p in players():
+				if p.dodging() and not _slipped.has(p):
+					_slipped.append(p)
+			if held_player == null and k >= GRAB_FROM and k <= 6:
 				_catch()
 			if held_player != null:
 				_hold_at(FIST_LUNGE.get(k, FIST_LUNGE[7]), mode_age)
@@ -333,7 +395,19 @@ func _fight(delta: float) -> Vector2:
 				return Vector2.ZERO
 			# The dive: over the lunge's first four frames.
 			var dive := 4.0 * 0.12
-			return _keep_in(aim * float(GRAB_DIST) / dive, delta) if mode_age < dive and held_player == null else Vector2.ZERO
+			if mode_age >= dive or held_player != null:
+				return Vector2.ZERO
+			# Version 126 (Darren: "his grab doesn't actually grab the character"): the dive went its whole length
+			# whatever was in the way, so he dived straight through anybody nearer than that. Now it bends a
+			# little after whoever he dives at, and stops an arm's length short of them.
+			if target != null and is_instance_valid(target) and not _slipped.has(target):
+				var to_t: Vector2 = target.global_position - global_position
+				if to_t.length() > 8.0:
+					var most := deg_to_rad(float(GRAB_TURN)) * delta
+					aim = aim.rotated(clampf(aim.angle_to(to_t), -most, most))
+				if to_t.dot(aim) <= GRAB_REACH and absf(to_t.cross(aim)) <= float(GRAB_CATCH):
+					return Vector2.ZERO
+			return _keep_in(aim * float(GRAB_DIST) / dive, delta)
 		"grab_throw":
 			var k := _frame("grab_throw")
 			if held_player != null:
@@ -343,6 +417,18 @@ func _fight(delta: float) -> Vector2:
 					_hold_at(FIST_THROW, mode_age + 1.0)
 			if mode_t <= 0.0:
 				_rest_or_again()
+			return Vector2.ZERO
+		"smash_windup":
+			if mode_t > 0.2 and to_p.length() > 4.0:       # (he stops turning a fifth of a second before it lands)
+				_turn_smash(to_p)
+			if mode_t <= 0.0:
+				_set_mode("smash", _len("pound"))
+				_smash()
+			return Vector2.ZERO
+		"smash":
+			if mode_t <= 0.0:
+				plain_t = 0.0
+				_set_mode("rest", float(SMASH_REST))
 			return Vector2.ZERO
 		"pound_windup":
 			if mode_t <= 0.0:
@@ -371,15 +457,27 @@ func _fight(delta: float) -> Vector2:
 				_set_mode("to_skull", SKULL_WALK)
 			return Vector2.ZERO
 		"to_skull":
+			# (Version 126, Darren: "RATTLECROWN STRUGGLES TO PICK UP CROWN TOO". His place by the skull is hard against
+			# the throne's step: 18 units nearer than his body can walk. He pushed at the step for the whole of SKULL_WALK,
+			# was put there, and was pushed straight out again, so the crown came off thin air beside the skull. Now he
+			# walks to the clear floor just before it and steps the last of the way in with the walls let go of, which
+			# he takes hold of again when his war cry ends.)
 			var spot := (skull_at if skull_at != Vector2.INF else global_position + _feet()) - _feet()
-			if global_position.distance_to(spot) <= 8.0 or mode_t <= 0.0:
-				global_position = spot
-				reset_physics_interpolation()
-				_turn_to(Vector2.DOWN)
-				_set_mode("crown_on", _len("crown_on"))
+			var left := global_position.distance_to(spot)
+			if left <= SKULL_STEP or mode_t <= 0.0:
+				_walls(false)
+				if left <= 1.0 or mode_t <= 0.0:
+					global_position = spot
+					if left > 1.0:
+						reset_physics_interpolation()
+					_turn_to(Vector2.DOWN)
+					_set_mode("crown_on", _len("crown_on"))
+				else:
+					_turn_to(spot - global_position)
+					global_position = global_position.move_toward(spot, speed * SKULL_HURRY * pace() * delta)
 				return Vector2.ZERO
 			_turn_to(spot - global_position)
-			return _go(spot, speed * SKULL_HURRY, delta)          # round the braziers, not through them
+			return _go(spot + SKULL_BEFORE, speed * SKULL_HURRY, delta)          # round the braziers, not through them
 		"crown_on":
 			var k := _frame("crown_on")
 			var s: Dictionary = _strip("crown_on")
@@ -470,6 +568,10 @@ func _start(what: String) -> void:
 			_turn_to(Vector2(1.0 if side == "e" else -1.0, 0.0))
 			_set_mode("grab_windup", float(GRAB_WINDUP))
 			Sfx.play(self, "warn", -8.0, 1.1)
+		"smash":
+			_turn_smash(to if to.length() > 1.0 else facing)
+			_set_mode("smash_windup", float(SMASH_WINDUP))
+			Sfx.play(self, "swing", -8.0, 0.5)
 		"pound":
 			_turn_to(Vector2.DOWN)
 			slams = 0
@@ -489,6 +591,8 @@ func _rest_or_again() -> void:
 		_set_mode("idle")
 		return
 	_again = false
+	plain_left = int(SMASH_COUNT)          # (the plain blows come after the rest, before his next big move)
+	plain_t = 0.0
 	_set_mode("rest", float(REST))
 
 
@@ -510,6 +614,7 @@ func _give_up() -> void:
 	_set_mode("rest", GIVE_UP_PAUSE)       # (he stops a moment, so the giving up shows, then comes on again)
 
 var _again := false
+var _slipped: Array = []               # who dodged during this dive (version 126)
 var _retry := false                    # the red form's second walk, after he gave the first grab up
 
 
@@ -541,12 +646,21 @@ func grip_for(who: String) -> Texture2D:
 	return red if red != null else Art.texture("body/grabbed/grip_%s.png" % who)
 
 
+## Who his hand closes on: anybody within GRAB_CATCH of his arm (from his middle, GRAB_REACH out the way he dives)
+## or of his drawn fist, who is not behind him and has not dodged this dive. Until version 126 it was 42 round the
+## fist's farthest place only, from the lunge's fourth frame.
 func _catch() -> void:
-	var at := fist(FIST_LUNGE[4])
-	var ahead := global_position + aim * 52.0          # (a dive up or down the screen catches what is in front of him too)
+	var hand := fist(FIST_LUNGE.get(_frame("grab_lunge"), FIST_LUNGE[4]))
+	var from := global_position + Vector2(0, -6)
+	var ahead := from + aim * GRAB_REACH               # (a dive up or down the screen catches what is in front of him too)
 	for p in players():
+		if str(p.carried) != "" or _slipped.has(p):
+			continue
 		var body: Vector2 = p.global_position + Vector2(0, -6)
-		if str(p.carried) == "" and (body.distance_to(at) <= 42.0 or body.distance_to(ahead) <= 42.0) and p.can_be_hit(self):
+		if (body - from).dot(aim) < -10.0:
+			continue
+		var arm: float = body.distance_to(Geometry2D.get_closest_point_to_segment(body, from, ahead))
+		if minf(arm, body.distance_to(hand)) <= float(GRAB_CATCH) and p.can_be_hit(self):
 			held_player = p
 			p.carry("grabbed", side == "e", grip_for(str(p.carried_who())))
 			Sfx.play(self, "hook", -6.0, 0.7)
@@ -630,6 +744,35 @@ func drop_all() -> void:
 
 
 # --- The pound, the burst, the scrap -------------------------------------------------------------
+
+## The plain blow is drawn the way his target mostly is: to a side when they are more beside him than above or
+## below (the pound's own four views; the eight ways he walks would send a blow at somebody low to his side
+## straight down the screen).
+func _turn_smash(v: Vector2) -> void:
+	_turn_to(v)
+	if absf(v.x) >= absf(v.y):
+		smash_view = "e" if v.x >= 0.0 else "w"
+	else:
+		smash_view = "s" if v.y >= 0.0 else "n"
+
+
+## Where the plain blow's hammer lands.
+func smash_at() -> Vector2:
+	var way: Vector2 = {"e": Vector2.RIGHT, "w": Vector2.LEFT, "n": Vector2.UP, "s": Vector2.DOWN}[smash_view]
+	return global_position + Vector2(0, 8) + way * SMASH_OUT
+
+
+## The plain blow lands: whoever is within SMASH_REACH of the hammer's head is hurt, unless they dodge it.
+func _smash() -> void:
+	var at := smash_at()
+	for p in players():
+		if str(p.carried) == "" and p.global_position.distance_to(at) <= float(SMASH_REACH) and p.can_be_hit(self):
+			p.take_damage(float(SMASH_HURT), global_position, self)
+	Sfx.play(self, "slam", -9.0, 0.9)
+	for p in players():
+		if p.rig != null:
+			p.rig.add_shake(2.0)
+			break
 
 func _slam() -> void:
 	var n := slams
@@ -787,6 +930,10 @@ func _move_now() -> Array:             # [move, seconds into it, loops, over how
 			return ["walk", mode_age, true, 0.0]
 		"grab_windup", "spin_windup", "pound_windup", "grab_lunge", "grab_throw", "pound", "roar", "war_cry", "crown_on":
 			return [mode, mode_age, false, mode_len]
+		"smash_windup":
+			return ["pound_windup", mode_age, false, mode_len]
+		"smash":
+			return ["pound", mode_age, false, mode_len]
 	return ["idle", mode_age, true, 0.0]
 
 

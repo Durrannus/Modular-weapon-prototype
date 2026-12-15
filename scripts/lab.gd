@@ -857,10 +857,20 @@ static func _build_rows() -> void:
 	_add(p, g, "What each touch does", "rattlecrown:SPIN_HURT", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "It can touch you again after", "rattlecrown:SPIN_EVERY", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "Dizzy afterwards (your time to hit him)", "rattlecrown:DIZZY", "s", 0.05, 0.1, 10.0)
+	g = "The plain blow"
+	_add(p, g, "Plain blows between two big moves (0 = none)", "rattlecrown:SMASH_COUNT", "", 1.0, 0.0, 6.0)
+	_add(p, g, "He swings once you are this near", "rattlecrown:SMASH_NEAR", "d", 5.0, 30.0, 400.0)
+	_add(p, g, "He walks after you for it this long", "rattlecrown:SMASH_CHASE", "s", 0.25, 0.0, 10.0)
+	_add(p, g, "The lift before the hammer comes down", "rattlecrown:SMASH_WINDUP", "s", 0.05, 0.2, 3.0)
+	_add(p, g, "What it does", "rattlecrown:SMASH_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "It hurts this far from where the hammer lands", "rattlecrown:SMASH_REACH", "d", 2.0, 10.0, 300.0)
+	_add(p, g, "He stands this long after it", "rattlecrown:SMASH_REST", "s", 0.05, 0.0, 5.0)
 	g = "The grab"
 	_add(p, g, "Wind-up before the dive", "rattlecrown:GRAB_WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "How far the dive goes", "rattlecrown:GRAB_DIST", "d", 5.0, 40.0, 800.0)
 	_add(p, g, "He grabs once you are this near", "rattlecrown:GRAB_NEAR", "d", 5.0, 40.0, 800.0)
+	_add(p, g, "His arm catches you this near it", "rattlecrown:GRAB_CATCH", "d", 2.0, 10.0, 200.0)
+	_add(p, g, "The dive bends after you (degrees a second)", "rattlecrown:GRAB_TURN", "", 5.0, 0.0, 360.0)
 	_add(p, g, "He gives a grab up after this long", "rattlecrown:GRAB_CHASE", "s", 0.25, 0.5, 10.0)
 	_add(p, g, "The landing takes this share of your health", "rattlecrown:THROW_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "How far you are thrown", "rattlecrown:THROW_FAR", "d", 10.0, 40.0, 800.0)
@@ -887,7 +897,6 @@ static func _build_rows() -> void:
 	_add(p, g, "A spike trap flickers first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "Its spikes stay up for", "crown:SPIKE_UP", "s", 0.05, 0.1, 10.0)
 	_add(p, g, "It cannot be set off again for", "crown:SPIKE_REST", "s", 0.05, 0.0, 10.0)
-	_add(p, g, "The rolling rows fire every", "crown:SPIKE_ROLL", "s", 0.1, 1.0, 20.0)
 	g = "The Scrapyard's rooms"
 	_add(p, g, "What a fire jet does", "yard:JET", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A jet can burn you again after", "yard:JET_AGAIN", "s", 0.05, 0.1, 5.0)

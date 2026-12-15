@@ -551,6 +551,36 @@ func _in_the_arena() -> void:
 				await _frames(1)
 			_check(layered and int(h["hit"]) in cols and cols.size() >= 5, "%s with the tin %s striking: the blow's frames %s are the hand track's, through the hit" % [who, kind, str(cols)])
 			await _frames(40)
+			# Walking while striking (version 126, Darren: "the character attack animation makes them stop walking"):
+			# the body always kept moving, but a blow's approved frames have standing legs, so it slid. Now the blow's
+			# frames above the belt sit on the walk's own legs, step by step.
+			await _face("right")
+			p.input.move = Vector2.RIGHT
+			await _frames(20)
+			p.input.attack_pressed = true
+			await _frames(1)
+			p.input.attack_pressed = false
+			var legs = (hand.get("stride", {}) as Dictionary).get("legs")
+			var strode := 0
+			var steps: Array = []
+			var on_legs := true
+			for i in 160:
+				if p.current_step < 0:
+					break
+				var hf: Array = p._held_frame(h)
+				var st: int = p._stride_step(h, int(hf[0]), int(hf[1]))
+				var b: Dictionary = p._body_now()
+				if st >= 0:
+					strode += 1
+					if not (st in steps):
+						steps.append(st)
+					on_legs = on_legs and b.has("layers") and is_same(b["layers"], HandArt.stride(hand, int(hf[0]), int(hf[1]), st)) \
+						and (b["layers"] as Array).any(func(lay): return lay[0] == legs)
+				await _frames(1)
+			p.input.move = Vector2.ZERO
+			_check(Player.STRIDE and legs != null and strode >= 6 and steps.size() >= 2 and on_legs,
+				"%s with the tin %s striking while walking: %d of the blow's frames stand on the walk's own legs, through %d steps of the stride" % [who, kind, strode, steps.size()])
+			await _frames(40)
 	# What the player forges is what shows: another head, and the look is made again.
 	p.character = "man"
 	await _give(SwingBuild.TIN_KIT["sword"])

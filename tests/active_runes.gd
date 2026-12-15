@@ -46,8 +46,11 @@ func _frames(n: int) -> void:
 		lowest = minf(lowest, float(p.ability_charge[0]))
 
 
-## One tick of a button going down. Leaves it held if `hold` is true.
+## One tick of a button going down. Leaves it held if `hold` is true (the aim stick let go then: since version 126
+## a held Whirlwind goes the way it is pushed).
 func _press(b: int, hold := false) -> void:
+	if hold:
+		p.input.stick_aim = Vector2.ZERO
 	p.input.ability_pressed[b] = true
 	p.input.ability_held[b] = true
 	await _frames(1)
@@ -292,6 +295,50 @@ func _run() -> void:
 	p.input.dash_pressed = false
 	await _frames(2)
 	_check(p.hold_button < 0 and _spins() == 0, "a dodge ends the spin and takes its blade off the screen")
+	_release()
+
+	# A held Whirlwind goes after the mouse; a direction pressed wins; let go, it is the mouse's again (version 126,
+	# Darren). On a controller the aim stick stands in for the mouse.
+	await _rest()
+	p.input.stick_aim = Vector2.ZERO
+	await _press(0, true)
+	var w0: Vector2 = p.global_position
+	await _frames(20)
+	_check(p.hold_button == 0 and p.global_position.distance_to(w0) < 2.0, "a held Whirlwind with nothing pushed stands where it is")
+	p.input.stick_aim = Vector2.RIGHT
+	w0 = p.global_position
+	await _frames(20)
+	var went: Vector2 = p.global_position - w0
+	_check(p.hold_button == 0 and went.x > 20.0 and absf(went.y) < 3.0, "the aim stick pushed, it goes that way with no direction pressed (%s)" % str(went))
+	p.input.move = Vector2.DOWN
+	await _frames(8)
+	w0 = p.global_position
+	await _frames(16)
+	went = p.global_position - w0
+	_check(went.y > 16.0 and absf(went.x) < 3.0, "a direction pressed wins over it (%s)" % str(went))
+	p.input.move = Vector2.ZERO
+	await _frames(8)
+	w0 = p.global_position
+	await _frames(16)
+	went = p.global_position - w0
+	_check(p.hold_button == 0 and went.x > 16.0 and absf(went.y) < 3.0, "and let go, it goes the aim's way again (%s)" % str(went))
+	_release()
+	await _rest()
+	# The mouse itself (read here the way an online player's arrives: as a place from the player).
+	p.input.kind = "net"
+	p.input.using_pad = false
+	p.input.aim_offset = Vector2(0, -300)
+	await _press(0, true)
+	w0 = p.global_position
+	await _frames(20)
+	went = p.global_position - w0
+	_check(p.hold_button == 0 and went.y < -20.0 and absf(went.x) < 3.0, "with a mouse it goes to where the mouse is (%s)" % str(went))
+	p.input.aim_offset = Vector2(0, -6)
+	await _frames(10)
+	w0 = p.global_position
+	await _frames(12)
+	_check(p.global_position.distance_to(w0) < 2.0, "and stands once it is on it")
+	p.input.kind = "script"
 	_release()
 	for e in ring:
 		e.queue_free()

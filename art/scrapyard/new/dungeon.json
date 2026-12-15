@@ -9708,6 +9708,13 @@
   "w": 40
  },
  "throne": {
+  "bars_mouth": {
+   "file": "scrapyard/new/throne_bars_mouth.png",
+   "h": 111,
+   "w": 126,
+   "x": 1037,
+   "y": 254
+  },
   "bars_open": {
    "file": "scrapyard/new/throne_bars_open.png",
    "h": 111,

@@ -17,6 +17,13 @@ extends RefCounted
 ## examples' look: no glow, no rarity rim and no softened seams in the hand).
 ##
 ## A weapon with a part that has no such sheet (the arena's iron test parts) keeps the version 117 example.
+##
+## LEGS THAT KEEP WALKING UNDER A BLOW (version 126). Darren, 15 December: "ok the character attack animation makes
+## them stop walking": the body always went on moving through a blow, but the approved attack frames stand on planted
+## feet, so it slid. tools/new_art/cut_stride.py cuts each blow's frame at the belt (<body>_<kind>_up.png, _up_over.png:
+## the frame without its legs) and the hammer walk's legs alone (<body>_legs.png: the one walk whose hands are clear
+## of them), with every frame's waist in art/body/hand/stride.json. `stride` lays a blow's frame on a walking step:
+## the legs where the kind's own walk stands, everything else moved so its waist sits on theirs and rides their bob.
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -30,6 +37,11 @@ const CUT := 3.0       # a sword: the grip's rows down to this many above its ho
 
 static func book() -> Dictionary:
 	return Art.json(DIR + "hand.json")
+
+
+## The walking legs and each blow's waist (version 126, cut_stride.py).
+static func stride_book() -> Dictionary:
+	return Art.json(DIR + "stride.json")
 
 
 ## The side of each part sheet's square cells, by the sheet's name.
@@ -95,6 +107,86 @@ static func look(body: String, weapon: Dictionary) -> Dictionary:
 		return {}
 	var cell: Array = rig.get("cell", [96, 96])
 	out["cell"] = Vector2(float(cell[0]), float(cell[1]))
+	out["stride"] = _stride_look(body, kind)
+	return out
+
+
+## What `stride` needs of a body and a kind: the legs' sheet and waists, the blow's frames without their legs and
+## their waists, or {} when they are not baked (the frames are then drawn as they are).
+static func _stride_look(body: String, kind: String) -> Dictionary:
+	var b: Dictionary = stride_book()
+	var who: Dictionary = b.get("bodies", {}).get(body, {})
+	var k: Dictionary = who.get(kind, {})
+	var legs: Dictionary = who.get("legs", {})
+	if k.is_empty() or legs.is_empty():
+		return {}
+	var out := {"first": int(b.get("first", 8)), "cols": int(b.get("cols", 10)), "at": k["at"], "off": k["off"], "back": k["back"],
+		"legs": Art.texture(DIR + str(legs["file"])), "legs_at": legs["at"],
+		"legs_cell": Vector2(float(legs["cell"][0]), float(legs["cell"][1])),
+		"up": Art.texture(DIR + "%s_%s_up.png" % [body, kind]),
+		"up_over": Art.texture(DIR + "%s_%s_up_over.png" % [body, kind]) if k.get("over", false) else null}
+	if out["legs"] == null or out["up"] == null or (k.get("over", false) and out["up_over"] == null):
+		return {}
+	return out
+
+
+## Can this frame of a look be laid on walking legs (a blow's frame, and the legs baked)?
+static func strides(l: Dictionary, row: int, col: int) -> bool:
+	var s: Dictionary = l.get("stride", {})
+	return not s.is_empty() and row >= 0 and row < (s["at"] as Array).size() and col >= int(s["first"]) and col < int(s["first"]) + int(s["cols"])
+
+
+## How far a blow's frame is moved to sit on the walking legs of this step.
+static func stride_shift(l: Dictionary, row: int, col: int, step: int) -> Vector2:
+	if not strides(l, row, col):
+		return Vector2.ZERO
+	var s: Dictionary = l["stride"]
+	var legs: Array = s["legs_at"][row][posmod(step, (s["legs_at"][row] as Array).size())]
+	var off: Array = s["off"][row]
+	var top: Array = s["at"][row][col - int(s["first"])]
+	return Vector2(float(legs[0]) + float(off[0]) - float(top[0]), float(legs[1]) + float(off[1]) - float(top[1]))
+
+
+## A blow's frame on walking legs (version 126): `layers` with the body's two sheets swapped for the ones without legs,
+## everything moved by `stride_shift`, and the walking legs of this step laid under it all, or, where the weapon
+## passes behind the body, just under what is drawn over the weapon. Worked out once for each frame and step.
+static func stride(l: Dictionary, row: int, col: int, step: int) -> Array:
+	if not strides(l, row, col):
+		return layers(l, row, col)
+	var s: Dictionary = l["stride"]
+	var steps: int = (s["legs_at"][row] as Array).size()
+	step = posmod(step, steps)
+	var made: Dictionary = l["made"]
+	var key := 100000 + (row * 64 + col) * 16 + step
+	if made.has(key):
+		return made[key]
+	var c := col - int(s["first"])
+	var cell: Vector2 = l["cell"]
+	var lc: Vector2 = s["legs_cell"]
+	var shift := stride_shift(l, row, col, step)
+	var src := Rect2(float(c) * cell.x, float(row) * cell.y, cell.x, cell.y)
+	var off: Array = s["off"][row]
+	var legs := [s["legs"], Rect2(float(step) * lc.x, float(row) * lc.y, lc.x, lc.y), Vector2(float(off[0]), float(off[1]))]
+	var back := int(s["back"][row][c]) == 1
+	var out := []
+	var laid := false
+	for p in layers(l, row, col):
+		var tex = p[0]
+		if tex == l["under"]:
+			if not back and not laid:
+				out.append(legs)
+				laid = true
+			out.append([s["up"], src, shift])
+		elif tex == l["over"]:
+			if not laid:
+				out.append(legs)
+				laid = true
+			out.append([s["up_over"], src, shift] if s["up_over"] != null else [tex, p[1], (p[2] as Vector2) + shift])
+		else:
+			out.append([tex, p[1], (p[2] as Vector2) + shift])
+	if not laid:
+		out.push_front(legs)
+	made[key] = out
 	return out
 
 

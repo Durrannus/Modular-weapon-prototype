@@ -425,7 +425,7 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
-	loot.forge_arrive()                       # (whoever comes to a world whose forge was handed Twice or an active stone has them too: version 125)
+	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
 	pause_menu.quitting.connect(save_now.bind(true))
@@ -632,7 +632,9 @@ func _load_hands() -> void:
 func _character_now(i: int) -> Dictionary:
 	var c: Dictionary = characters[i]
 	c["weapons"] = builds[i].to_save()
-	c["owned"] = (owned[i] as Array).duplicate() if owned[i] is Array else null
+	# (What this world's forge lends, Twice and the active runes chosen at it, stays with the world: version 126.)
+	var lent: Array = loot.forge_lent(i) if loot != null else []
+	c["owned"] = (owned[i] as Array).filter(func(id): return not (id in lent)) if owned[i] is Array else null
 	c.erase("rolls")
 	c["spirit"] = bool(players[i].with_spirit)
 	c["swap"] = bool(swaps[i])

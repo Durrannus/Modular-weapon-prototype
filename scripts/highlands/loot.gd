@@ -222,7 +222,10 @@ var next_store := STORE_IDS        # the id the next chest put down gets
 var blanks_found := 0              # the passive blanks this world's chests have given (the world save keeps it)
 var forge_twice := false           # the Twice thread has been handed in at this world's forge (version 125; the world save's "forge")
 var forge_given := 0               # how many active blank stones have been handed in at it
-var forge_had := {}                # a character's id -> how many of those stones' choices it has been given
+var forge_had := {}                # a character's id -> how many of those choices it used up before version 126 (those runes went with the character)
+var forge_runes := {}              # a character's id -> the active runes it has chosen at this world's forge (version 126): its own in this world only
+var forge_told := []               # the characters this forge's Twice has been told to (so somebody who joins later hears of it once)
+const FORGE_KEEPS := 126           # the version from which a world's save says all of this
 var purses: Array = []             # a Purse per player
 var drops: Drops                   # what lies on the ground (version 120: drops.gd)
 var flies: Array = []              # looks only: [{item, i, from, spot, t, wait, mote}]
@@ -945,7 +948,7 @@ func hand_over(i: int, j: int, kind: String) -> String:
 ##
 ## So two things are carried to the forge. THE TWICE THREAD (`THREAD`, a boss thing in the inventory: crown.gd drops
 ## it where his rings come to rest): handing it in teaches Twice to everybody playing. AN ACTIVE BLANK STONE (the
-## hoard's one): handing it in gives everybody playing one active rune to CHOOSE (`picks`, kept with the character),
+## hoard's one): handing it in gives everybody playing one active rune to CHOOSE (`picks`; kept with the world's forge since version 126),
 ## of the weapon in their hand, when they like. Neither stone is infused, broken down or handed over any more: the
 ## forge's screen offers only to hand it in. (Claude's: the choice waits for somebody who can fit every active rune of
 ## the weapon in their hand, and they are told so.)
@@ -953,9 +956,9 @@ func hand_over(i: int, j: int, kind: String) -> String:
 ## WHAT IS HANDED IN STAYS WITH THE WORLD'S FORGE (version 125). Version 124 gave nothing to whoever was not playing
 ## at the hand-in (Claude's choice). Darren, 15 December, asked whether somebody who joins the world later gets it
 ## too: "Yes it's active on the worlds forge". So the world remembers what its forge was given (`forge_twice`,
-## `forge_given`, the world save's "forge") and how many of the stones' choices each character has had from it
-## (`forge_had`, by the character's id), and `forge_share` gives a player whatever of it they have not had: when
-## something is handed in, and when they arrive in the world (`forge_arrive`, after the characters are loaded).
+## `forge_given`, the world save's "forge"), and whoever arrives in the world has it (`forge_arrive`, after the
+## characters are loaded). Since version 126 it is the world's and nobody's to take away: see "TWICE AND THE CHOSEN
+## RUNES STAY WITH THE WORLD" below.
 
 ## Player i can fit this rune or thread from now on. False for somebody who could already (a test character, who can
 ## fit everything, among them).
@@ -981,47 +984,54 @@ func thread_about() -> String:
 	return "ground" if drops != null and drops.has(THREAD) else ""
 
 
-## Player i hands the Twice thread in at the forge: everybody playing can thread Twice from now on, and so can
-## whoever comes to this world later. "" if it was done, otherwise why not.
+## Player i hands the Twice thread in at the forge: this world's forge is upgraded, and everybody playing in this
+## world, now or later, can thread Twice here. "" if it was done, otherwise why not.
 func hand_in_thread(i: int) -> String:
 	if not carries_thread(i):
 		return "You do not carry the Twice thread."
 	tools.bag_of(i).take(THREAD, 1)
 	forge_twice = true
 	for k in players.size():
-		forge_share(k)
-	say("Twice is everyone's: thread it at the forge")
+		forge_settle(k)
+		if not (_forge_name(k) in forge_told):
+			forge_told.append(_forge_name(k))
+	say("This world's forge is upgraded: Twice can be threaded here")
 	_keep()
 	return ""
 
 
-## The active runes player i may still choose at the forge.
+## The active runes player i may still choose at this world's forge: one for each stone handed in here, less the
+## ones their character has chosen here.
 func picks(i: int) -> int:
-	return (purses[i] as Purse).picks if i >= 0 and i < purses.size() else 0
+	if i < 0 or i >= players.size():
+		return 0
+	var who := _forge_name(i)
+	return maxi(forge_given - int(forge_had.get(who, 0)) - (forge_runes.get(who, []) as Array).size(), 0)
 
 
-## Player i hands an active blank stone in at the forge: everybody playing may choose one more active rune, and so
-## may whoever comes to this world later. "" if it was done, otherwise why not.
+## Player i hands an active blank stone in at the forge: this world's forge is upgraded, and everybody playing in
+## this world, now or later, may choose one more active rune here. "" if it was done, otherwise why not.
 func hand_in_stone(i: int) -> String:
 	if blanks(i, "active_blank") <= 0:
 		return "You carry no active blank stone."
 	tools.bag_of(i).take("active_blank", 1)
 	forge_given += 1
-	for k in players.size():
-		forge_share(k)
-	say("Everyone may choose a new active rune at the forge")
+	say("This world's forge is upgraded: %s a new active rune there" % ("everyone may choose" if players.size() > 1 else "choose"))
 	_keep()
 	return ""
 
 
-## Player i chooses an active rune of the weapon in their hand: it is theirs to fit in a seat from now on. "" if it
-## was done, otherwise why not.
+## Player i chooses an active rune of the weapon in their hand: it is theirs to fit in a seat in this world from now
+## on (the world's forge keeps it: `forge_runes`). "" if it was done, otherwise why not.
 func pick_rune(i: int, rune: String) -> String:
 	if picks(i) <= 0:
 		return "You have no rune to choose."
 	if not (rune in infusions(i, "active_blank")):
 		return "You cannot choose %s." % str(SwingBuild.FITTINGS.get(rune, {}).get("name", rune))
-	(purses[i] as Purse).picks -= 1
+	var who := _forge_name(i)
+	if not (forge_runes.get(who) is Array):
+		forge_runes[who] = []
+	(forge_runes[who] as Array).append(rune)
 	(game.owned[i] as Array).append(rune)
 	_keep()
 	return ""
@@ -1035,47 +1045,110 @@ func _forge_name(i: int) -> String:
 	return id if id != "" else "player %d" % i
 
 
-## Gives player i whatever this world's forge was handed and they have not had from it: Twice, and one active rune
-## to choose for each stone. Returns what was new to them: {twice, picks}.
-func forge_share(i: int) -> Dictionary:
-	var got := {"twice": false, "picks": 0}
-	if i < 0 or i >= players.size() or i >= purses.size() or not is_instance_valid(players[i]):
+# TWICE AND THE CHOSEN RUNES STAY WITH THE WORLD (version 126). Version 125 kept what was handed in with the world's
+# forge but, once given, a character took Twice and its chosen rune along to any other world (Claude's choice).
+# Darren, 15 December: "Twice and rune stays with world", "It's forge unlocks so need an upgraded forge". So they are
+# upgrades to THIS world's forge: Twice can be threaded, and a chosen active rune fitted, only in a world whose
+# forge has them; a character who goes to another world does not have them there, and that world's forge has to be
+# upgraded by its own hand-ins. What a player may fit is still `game.owned[i]`, so: arriving in a world,
+# `forge_settle` puts this world's Twice and the character's choices here into it and takes Twice out where the
+# forge has none; the character's save leaves them out (`forge_lent`, asked by highlands.gd `_character_now`); and
+# whatever a weapon carries that its bearer cannot fit here comes out of its seat (SwingBuild `unfit`), with a line
+# of words. (Claude's: an active rune chosen before version 126 stays with its character, since nothing noted which
+# rune that was; a choice not yet made then is the world's to give again; a world whose rings were handed in before
+# its forge kept a record is taken to have Twice.)
+
+## What of player i's fittings is this world's forge's and not their character's: Twice, and the active runes they
+## chose here. The character's save leaves them out.
+func forge_lent(i: int) -> Array:
+	var out: Array = ["twice"]
+	for r in forge_runes.get(_forge_name(i), []):
+		if not (r in out):
+			out.append(r)
+	return out
+
+
+## Makes what player i can fit match this world's forge: Twice if it has it (and not otherwise), and the active runes
+## their character chose here; then whatever their weapons carry that they cannot fit here comes out of its seat.
+## Returns {twice: Twice is new to them, picks: runes they may still choose, left: what came off their weapons}.
+func forge_settle(i: int) -> Dictionary:
+	var got := {"twice": false, "picks": 0, "left": []}
+	if game == null or not ("owned" in game) or i < 0 or i >= players.size() or i >= (game.owned as Array).size() or not is_instance_valid(players[i]):
 		return got
+	got["picks"] = picks(i)
+	if not (game.owned[i] is Array):
+		return got                 # (a test character fits everything, everywhere)
+	var mine: Array = game.owned[i]
 	if forge_twice:
 		got["twice"] = teach(i, "twice")
-	var who := _forge_name(i)
-	var had := int(forge_had.get(who, 0))
-	if forge_given > had:
-		got["picks"] = forge_given - had
-		(purses[i] as Purse).picks += forge_given - had
-		forge_had[who] = forge_given
+	else:
+		mine.erase("twice")
+	for r in forge_runes.get(_forge_name(i), []):
+		teach(i, str(r))
+	if "builds" in game and i < (game.builds as Array).size():
+		var off: Array = []
+		for id in SwingBuild.FITTING_ORDER:
+			var f: Dictionary = SwingBuild.FITTINGS[id]
+			if not (id in mine) and (id == "twice" or (str(f["kind"]) == "rune" and str(f.get("trigger", "")) == "active")):
+				off.append(id)
+		got["left"] = game.builds[i].unfit(off)
 	return got
 
 
-## Everybody playing has just arrived in the world (highlands.gd, once the characters are loaded): each gets what
-## its forge keeps for them, and is told. Returns how many of them got something.
+## Everybody playing has just arrived in the world (highlands.gd, once the characters are loaded): each is given what
+## its forge keeps for them, loses what belongs to another world's, and is told. Returns how many of them had
+## something to be told.
 func forge_arrive() -> int:
+	# (A world whose rings were handed in before its forge kept a record, version 124 and the old way before it: in
+	# a world last saved before version 126 the thread has dropped and is neither lying about nor carried, so its
+	# forge has it.)
+	var old_world: bool = game != null and "world_save" in game and game.world_save is Dictionary and int((game.world_save as Dictionary).get("game", FORGE_KEEPS)) < FORGE_KEEPS
+	if not forge_twice and old_world and "crown" in game and game.crown != null and bool(game.crown.twice_out) and thread_about() == "":
+		forge_twice = true
 	var twice := false
-	var picks := false
+	var choose := false
+	var left: Array = []
 	var n := 0
 	for i in players.size():
-		var got := forge_share(i)
-		twice = twice or bool(got["twice"])
-		picks = picks or int(got["picks"]) > 0
-		if bool(got["twice"]) or int(got["picks"]) > 0:
+		if i >= purses.size() or not is_instance_valid(players[i]):
+			continue
+		# (A choice a character was given in version 124 or 125 and had not made: the world's to give again.)
+		var purse: Purse = purses[i]
+		var who := _forge_name(i)
+		if purse.picks > 0:
+			forge_had[who] = maxi(int(forge_had.get(who, 0)) - purse.picks, 0)
+			purse.picks = 0
+		var got := forge_settle(i)
+		var told := false
+		if forge_twice and not (who in forge_told):
+			forge_told.append(who)
+			var fits_some: bool = "owned" in game and i < (game.owned as Array).size() and game.owned[i] is Array
+			twice = twice or fits_some
+			told = fits_some
+		if int(got["picks"]) > 0:
+			choose = true
+			told = true
+		for id in got["left"]:
+			if not (id in left):
+				left.append(id)
+			told = true
+		if told:
 			n += 1
-	if twice and picks:
-		say("This world's forge has Twice for you, and an active rune to choose")
+	if not left.is_empty():
+		var names: Array = left.map(func(id): return str(SwingBuild.FITTINGS.get(id, {}).get("name", id)))
+		say("%s: left at the forge of the world %s. Off your weapon here" % [" and ".join(names), "it came from" if names.size() == 1 else "they came from"])
+	elif twice and choose:
+		say("This world's forge has Twice, and an active rune for you to choose")
 	elif twice:
-		say("This world's forge has Twice for you: thread it there")
-	elif picks:
+		say("This world's forge has Twice: thread it there")
+	elif choose:
 		say("This world's forge has an active rune for you to choose")
 	return n
 
 
-## What this world's forge was handed, for the world save.
+## What this world's forge was handed and who has chosen what at it, for the world save.
 func forge_data() -> Dictionary:
-	return {"twice": forge_twice, "stones": forge_given, "had": forge_had.duplicate()}
+	return {"twice": forge_twice, "stones": forge_given, "had": forge_had.duplicate(), "runes": forge_runes.duplicate(true), "told": forge_told.duplicate()}
 
 
 ## And back. Whatever is missing or misshapen stays as it was.
@@ -1091,6 +1164,13 @@ func set_forge_data(d) -> void:
 		for who in d["had"]:
 			if who is String and (d["had"][who] is int or d["had"][who] is float):
 				forge_had[who] = clampi(int(d["had"][who]), 0, 99)
+	if d.get("runes") is Dictionary:
+		forge_runes = {}
+		for who in d["runes"]:
+			if who is String and d["runes"][who] is Array:
+				forge_runes[who] = (d["runes"][who] as Array).filter(func(r): return r is String and SwingBuild.FITTINGS.has(r))
+	if d.get("told") is Array:
+		forge_told = (d["told"] as Array).filter(func(w): return w is String)
 
 
 ## Is there something of player i's to see to at the forge's blank stones: a stone carried, or a rune to choose?

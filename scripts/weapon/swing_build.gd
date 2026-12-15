@@ -1946,6 +1946,26 @@ func set_arrows(id: String) -> void:
 	changed.emit()
 
 
+## Takes these runes and threads out of their seats, on the weapon in the hand and on the ones put away (version 126:
+## what belongs to another world's forge stays there). Returns the ones that came out, each once. Saved presets are
+## seen to when one is switched to (`use_preset` leaves off what is not owned).
+func unfit(ids: Array) -> Array:
+	var out: Array = []
+	var lines: Array = [line]
+	for kind in stowed:
+		if stowed[kind] is Array and (stowed[kind] as Array).size() > 3 and stowed[kind][3] is Array:
+			lines.append(stowed[kind][3])
+	for l in lines:
+		for k in (l as Array).size():
+			if str(l[k]) != "" and l[k] in ids:
+				if not (l[k] in out):
+					out.append(l[k])
+				l[k] = ""
+	if not out.is_empty():
+		changed.emit()
+	return out
+
+
 ## The whole weapon as plain values, to send to the other computer online. A
 ## sword or a hammer is [head, grip, butt, line]; a bow or a staff has a fifth
 ## value, its arrows or its crystal.

@@ -231,9 +231,69 @@ def rects_of(mask):
     return out
 
 
+def hoard_mouth(tp):
+    """The hoard's gate with its bars gone: what the game lays over the floor picture once he is beaten, UNDER the
+    lifting bars (version 126; Darren, 15 December: "hoard chest gate doesnt open when hes been beat"). The art
+    thread's base has the shut bars painted into it and its rise frames are clear between the bars, so laid over the
+    base alone the bars never looked open. Behind the bars is the stone front of the chest's stand: it is taken from
+    the picture Darren approved the hoard on (approved_hoard/A_hoard_open.png, where the bars are up), and made as
+    dark as this room's stone, row by row, from what shows between the base's bars (Claude's toning: the two
+    paintings are lit differently). The floor at the gate's foot is the base's own, filled in under the bars' tips
+    from the pixel beside. Returns {file, x, y, w, h} in joined pixels."""
+    TP = tp["pieces"]
+    q = TP["hoard_bars_rise_0"]
+    base = rgba(LAYERS + "throne_room/throne_room_base_gate_open.png")
+    bars = rgba(LAYERS + "throne_room/" + q["file"])[..., 3] > 0
+    frame = rgba(LAYERS + "throne_room/" + TP["hoard_bars_open"]["file"])[..., 3] > 0     # posts and lintel
+    ref = rgba(ARENA + "approved_hoard/A_hoard_open.png")
+    X, Y = int(q["x"]), int(q["y"])
+    RX, RY = 627, 197                       # where the same gate stands in the approved picture (its posts matched)
+    FLOOR = 103                             # from this row of the piece down, the room's floor shows, not the stand
+    H, W = bars.shape
+    reg = base[Y:Y + H, X:X + W, :3].astype(float)
+    face = ref[RY:RY + H, RX:RX + W, :3].astype(float)
+    gap = ~bars
+    inside = np.zeros((H, W), bool)         # between the posts, under the lintel
+    top = int(np.where(frame[:, W // 2])[0].max()) + 1
+    for r in range(top, H):
+        o = np.where(frame[r])[0]
+        left = int(o[o < W // 2].max()) if (o < W // 2).any() else -1
+        right = int(o[o > W // 2].min()) if (o > W // 2).any() else W
+        inside[r, left + 1:right] = True
+    rows = [r for r in range(top, FLOOR) if (gap[r] & inside[r]).sum() >= 20]
+    gain = np.zeros((H, 3))
+    for c in range(3):
+        ratio = [reg[r][gap[r] & inside[r]][:, c].mean() / max(face[r][gap[r] & inside[r]][:, c].mean(), 1.0) for r in rows]
+        k, b = np.polyfit(rows, ratio, 1)
+        gain[:, c] = np.clip(k * np.arange(H) + b, 0.3, 1.5)
+    toned = np.clip(face * gain[:, None, :], 0, 255)
+    out = np.zeros((H, W, 4), np.uint8)
+    for r in range(top, H):
+        seen = np.where(gap[r] & inside[r])[0]
+        for x in np.where(inside[r])[0]:
+            if r < FLOOR or seen.size == 0:
+                v = toned[r, x]
+            else:
+                v = reg[r, seen[np.abs(seen - x).argmin()]]
+            out[r, x, :3] = v
+            out[r, x, 3] = 255
+    at = th(X, Y)
+    return {"file": cut("throne_bars_mouth", out), "x": int(at[0]), "y": int(at[1]), "w": W, "h": H}
+
+
 def main():
     look = sys.argv[sys.argv.index("--look") + 1] if "--look" in sys.argv else ""
     os.makedirs(OUT, exist_ok=True)
+    if "--mouth" in sys.argv:
+        # Only the hoard's gate without its bars (version 126), into the book as it stands.
+        path = os.path.join(OUT, "dungeon.json")
+        book = json.load(open(path))
+        book["throne"]["bars_mouth"] = hoard_mouth(json.load(open(LAYERS + "throne_room/pieces.json")))
+        with open(path, "w") as f:
+            json.dump(book, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print("the hoard's gate without its bars:", book["throne"]["bars_mouth"])
+        return
     for f in os.listdir(OUT):
         # (Not the falling scrap's lumps, chunk_<n>.png: those are cut_grabbed.py's, in the same folder.)
         if (f.endswith(".png") or f.endswith(".json")) and not f.startswith("chunk_"):
@@ -387,6 +447,7 @@ def main():
         throne[key] = piece("throne_" + key, LAYERS + "throne_room/" + q["file"], th(q["x"], q["y"]))
     throne["bars_rise"] = [piece("throne_bars_%d" % i, LAYERS + "throne_room/" + TP["hoard_bars_rise_%d" % i]["file"],
                                  th(TP["hoard_bars_rise_%d" % i]["x"], TP["hoard_bars_rise_%d" % i]["y"])) for i in range(7)]
+    throne["bars_mouth"] = hoard_mouth(tp)  # (version 126: what is behind the bars, laid under them as they lift)
     throne["hoard"] = th(970, 335)          # the foot of the hoard's bars, in the middle
     throne["doors"] = [th(256 + 54, 207 + 127), th(1006 + 54, 207 + 127)]   # the side doors' feet
     throne["land"] = [throne["seat"][0] - 59 + 157, throne["seat"][1] - 105 + 351]   # where his leap lands (the art thread's LAND)

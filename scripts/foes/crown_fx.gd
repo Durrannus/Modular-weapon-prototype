@@ -72,6 +72,9 @@ class Floor extends Node2D:
 
 class Ring extends Node2D:
 	const BAND := 7.0              # how near the ring's line your feet are for it to hit (the picture's pixels)
+	const PARTS := 24              # it is drawn in this many slices, and only those that lie on the floor (version 126)
+	const GRAINS := 512            # how many grains of dust and how many chips are thrown for it, once
+	const CHIPS := 256
 	var r := 14.0                  # its radius now (the picture's pixels)
 	var speed := 80.0              # pixels a second
 	var rot := 0.0                 # where the first gap's middle is (radians)
@@ -83,17 +86,92 @@ class Ring extends Node2D:
 	var by = null
 	var hit := {}
 	var seed_n := 1
+	# THE FRAME RATE (version 126; Darren, 15 December: "the fram rate drops a lot when shockwave is going off").
+	# Every ring threw every one of its stones, grains and chips again on every frame, dice and all, drew them all
+	# although most of a big ring is past the walls, and lived until it was the room's whole diagonal wide (14
+	# seconds, so eight at once in his red form): about 2,500 small rectangles a ring, each frame. Now the stones
+	# are thrown once and kept (the same stones as before, in the same order), the dust and chips come from a table
+	# thrown once, only the slices of the ring that lie on the floor are gone through, and a ring is spent as soon
+	# as all of it has left the floor.
+	var _stones := PackedFloat32Array()    # for each stone: its slice, angle, cos, sin, how far off the line, wide, high, colour
+	var _dice := RandomNumberGenerator.new()
+	var _dust := PackedFloat32Array()      # for each grain: its slice, angle, cos, sin, how far out (0 to 1)
+	var _chips := PackedFloat32Array()     # for each chip: its slice, angle, cos, sin, how far out, how high, colour
+	var _view := Rect2()                   # the floor's own box, in this ring's pixels (no area: there is none to ask)
+	var _seen: Array = []                  # which slices lie on the floor now
 
 	func _ready() -> void:
 		scale = Vector2(PX, PX)
 		add_to_group("crown_shots")
 		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_dice.seed = seed_n
+		var d := RandomNumberGenerator.new()
+		d.seed = seed_n * 7919 + 13
+		_dust.resize(GRAINS * 5)
+		for i in GRAINS:
+			var a := d.randf_range(0.0, TAU)
+			_put(_dust, i * 5, a)
+			_dust[i * 5 + 4] = d.randf() * d.randf()
+		_chips.resize(CHIPS * 7)
+		for i in CHIPS:
+			var a := d.randf_range(0.0, TAU)
+			_put(_chips, i * 7, a)
+			_chips[i * 7 + 4] = d.randf_range(2.0, 14.0)
+			_chips[i * 7 + 5] = d.randf_range(4.0, 14.0)
+			_chips[i * 7 + 6] = float(d.randi_range(0, 3))
+		_seen.resize(PARTS)
+		_seen.fill(true)
+
+	static func _put(into: PackedFloat32Array, at: int, a: float) -> void:
+		into[at] = float(mini(int(a / TAU * float(PARTS)), PARTS - 1))
+		into[at + 1] = a
+		into[at + 2] = cos(a)
+		into[at + 3] = sin(a)
+
+	## More stones as it grows: stone i is what the dice gave it the first time, as it always was.
+	func _throw(n: int) -> void:
+		var have := _stones.size() / 8
+		if n <= have:
+			return
+		_stones.resize(n * 8)
+		for i in range(have, n):
+			var a := _dice.randf_range(0.0, TAU)
+			_put(_stones, i * 8, a)
+			_stones[i * 8 + 4] = _dice.randf_range(-2.0, 2.0)
+			_stones[i * 8 + 5] = float(_dice.randi_range(3, 6))
+			_stones[i * 8 + 6] = float(_dice.randi_range(3, 5))
+			_stones[i * 8 + 7] = float(_dice.randi_range(0, 3))
+
+	## The floor it is drawn inside (its parent, a Floor), as one box in this ring's own pixels; and it is spent once
+	## it has left that box altogether.
+	func _look_at_floor() -> void:
+		var f := get_parent()
+		if f == null or not ("rects" in f) or (f.rects as Array).is_empty():
+			return
+		var box: Rect2 = f.rects[0]
+		for q: Rect2 in f.rects:
+			box = box.merge(q)
+		_view = Rect2((box.position - position) / PX, box.size / PX).grow(24.0)
+		var far := 0.0
+		for c in [_view.position, Vector2(_view.end.x, _view.position.y), _view.end, Vector2(_view.position.x, _view.end.y)]:
+			far = maxf(far, Vector2(c.x, c.y / SQ).length())
+		most = minf(most, far + 16.0)
+
+	## Which slices of the ring lie on the floor now (each slice's two ends on the line, and some room round them).
+	func _slices() -> void:
+		if not _view.has_area():
+			return
+		var step := TAU / float(PARTS)
+		var room := 34.0 + r * (1.0 - cos(step * 0.5))
+		var last := Vector2(r, 0.0)
+		for k in PARTS:
+			var a := step * float(k + 1)
+			var next := Vector2(cos(a) * r, sin(a) * r * SQ)
+			_seen[k] = _view.intersects(Rect2(last, Vector2.ZERO).expand(next).grow(room))
+			last = next
 
 	func in_gap(angle: float) -> bool:
-		for k in 4:
-			if absf(angle_difference(rot + float(k) * PI * 0.5, angle)) < gap * 0.5:
-				return true
-		return false
+		return fposmod(angle - rot + gap * 0.5, PI * 0.5) < gap
 
 	## Is this place (world) on the ring's line right now, and not in a gap?
 	func touches(at: Vector2) -> bool:
@@ -102,6 +180,8 @@ class Ring extends Node2D:
 		return absf(d.length() - r) <= BAND and not in_gap(d.angle())
 
 	func _physics_process(delta: float) -> void:
+		if not _view.has_area() and r <= 14.0 + speed * delta:
+			_look_at_floor()
 		r += speed * delta
 		rot += spin * delta
 		if r >= most:
@@ -115,8 +195,9 @@ class Ring extends Node2D:
 
 	func _draw() -> void:
 		var life := clampf(1.0 - 0.6 * r / most, 0.4, 1.0)
+		_slices()
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, SQ))
-		var n := maxi(int(r * 0.35), 10)
+		var n := clampi(int(r * 0.35), 10, 40)
 		for k in 4:
 			var a0 := rot + float(k) * PI * 0.5 + gap * 0.5
 			var a1 := rot + float(k + 1) * PI * 0.5 - gap * 0.5
@@ -127,37 +208,42 @@ class Ring extends Node2D:
 			draw_arc(Vector2.ZERO, r + 2.75, a0, a1, n, STONE[2], 2.5)
 			draw_arc(Vector2.ZERO, r + 4.5, a0, a1, n, Color8(70, 58, 50), 1.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = seed_n
+		var quarter := PI * 0.5
+		var from := gap * 0.5 - rot
 		# Broken stones standing up in the lip: little blocks with a lit top and a dark side.
-		for i in int(r * 0.5):
-			var a := rng.randf_range(0.0, TAU)
-			var rad := r + rng.randf_range(-2.0, 2.0)
-			var w := float(rng.randi_range(3, 6))
-			var h := float(rng.randi_range(3, 5))
-			var col: Color = STONE[rng.randi_range(0, 3)]
-			if in_gap(a):
+		var stones := int(r * 0.5)
+		_throw(stones)
+		for i in stones:
+			var j := i * 8
+			if not _seen[int(_stones[j])] or fposmod(_stones[j + 1] + from, quarter) < gap:
 				continue
-			var at := Vector2(cos(a) * rad, sin(a) * rad * SQ).floor()
+			var rad := r + _stones[j + 4]
+			var w := _stones[j + 5]
+			var h := _stones[j + 6]
+			var col: Color = STONE[int(_stones[j + 7])]
+			var at := Vector2(_stones[j + 2] * rad, _stones[j + 3] * rad * SQ).floor()
 			draw_rect(Rect2(at.x, at.y - h, w, h), col)
 			draw_rect(Rect2(at.x, at.y - h, w, 1.0), col.lightened(0.12))
 			draw_rect(Rect2(at.x + w - 1.0, at.y - h, 1.0, h), col.darkened(0.4))
 			draw_rect(Rect2(at.x, at.y, w, 1.0), DARK)
-		# Dust thrown out ahead of it, and chips.
-		for i in int(r * 0.7 * life):
-			var a := rng.randf_range(0.0, TAU)
-			var out := r + 5.0 + rng.randf() * rng.randf() * 16.0 * life
-			if in_gap(a):
+		# Dust thrown out ahead of it, and chips: other grains of the table each time it has grown a stone, so they
+		# shimmer as they did.
+		var turn := stones * 7
+		var grain := Color(DUST, 0.8)
+		for i in mini(int(r * 0.7 * life), GRAINS):
+			var j := ((i + turn) % GRAINS) * 5
+			if not _seen[int(_dust[j])] or fposmod(_dust[j + 1] + from, quarter) < gap:
 				continue
-			draw_rect(Rect2(floorf(cos(a) * out), floorf(sin(a) * out * SQ), 2.0, 1.0), Color(DUST, 0.8))
-		for i in int(r * 0.25 * life):
-			var a := rng.randf_range(0.0, TAU)
-			var out := r + rng.randf_range(2.0, 14.0)
-			var up := rng.randf_range(4.0, 14.0) * life
-			var col: Color = STONE[rng.randi_range(0, 3)]
-			if in_gap(a):
+			var out := r + 5.0 + _dust[j + 4] * 16.0 * life
+			draw_rect(Rect2(floorf(_dust[j + 2] * out), floorf(_dust[j + 3] * out * SQ), 2.0, 1.0), grain)
+		for i in mini(int(r * 0.25 * life), CHIPS):
+			var j := ((i + turn) % CHIPS) * 7
+			if not _seen[int(_chips[j])] or fposmod(_chips[j + 1] + from, quarter) < gap:
 				continue
-			var at := Vector2(cos(a) * out, sin(a) * out * SQ - up).floor()
+			var out := r + _chips[j + 4]
+			var up := _chips[j + 5] * life
+			var col: Color = STONE[int(_chips[j + 6])]
+			var at := Vector2(_chips[j + 2] * out, _chips[j + 3] * out * SQ - up).floor()
 			draw_rect(Rect2(at.x, at.y, 2.0, 2.0), col)
 			draw_rect(Rect2(at.x, at.y + 2.0, 2.0, 1.0), DARK)
 

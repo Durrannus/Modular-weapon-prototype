@@ -653,19 +653,30 @@ func _hazards() -> void:
 	_check(n >= 0 and tr.frame() == 3 and tr.rows.all(func(r): return r.frame == 3), "(and up: the last of them)")
 	n = await _wait(func(): return tr.state == "lower" or tr.state == "down", 120)
 	_check(n >= 0 and float(n) / 60.0 <= Crown.SPIKE_UP + 0.2, "and they go down again quickly (%.2f s)" % (float(n) / 60.0))
-	var rolling: Array = crown.traps.filter(func(t): return t.roll >= 0.0)
-	_check(rolling.size() == 6 + 6 + 7, "the small patches and the row inside the door fire by themselves")
+	# (Version 126, Darren: "spike traps dont constantly go off only when u stand on them after small delay".)
+	_check(crown.traps.all(func(t): return t.roll < 0.0), "no trap fires by itself any more: the small patches and the row inside the door wait too")
 	_put(g, p, crown.room_rect().get_center() + Vector2(0, 150))
+	await _wait(func(): return crown.traps.all(func(t): return t.state == "down"), 300)
 	var fired := {}
-	for i in int(Crown.SPIKE_ROLL * 60.0) + 60:
-		for t in rolling:
-			if t.state == "up":
+	for i in 300:
+		for t in crown.traps:
+			if t.state != "down":
 				fired[t] = true
 		await physics_frame
-	_check(fired.size() == rolling.size(), "with somebody in the room every one of them comes up within a round (%d of %d)" % [fired.size(), rolling.size()])
-	var row: Array = rolling.filter(func(t): return t.tile.y == (crown.plan["corner"] as Vector2i).y + 22)
-	row.sort_custom(func(a, c): return a.tile.x < c.tile.x)
-	_check(row.size() == 7 and row[1].roll > row[0].roll and row[6].roll > row[5].roll, "column after column")
+	_check(crown.tile_under(p) not in crown.trap_at and fired.is_empty(), "with somebody in the room but on no trap, five seconds pass and none stirs (%d did)" % fired.size())
+	var door_row: Array = crown.traps.filter(func(t): return t.tile.y == (crown.plan["corner"] as Vector2i).y + 22)
+	door_row.sort_custom(func(a, c): return a.tile.x < c.tile.x)
+	var small = door_row[3]
+	var small_mid: Vector2 = (Vector2(small.tile) + Vector2(0.5, 0.5)) * TILE
+	p.hp = p.max_hp
+	await _frames(60)
+	hp0 = p.hp
+	_put(g, p, small_mid + Vector2(0, -8))
+	n = await _wait(func(): return small.state == "warn", 10)
+	var others_still: bool = door_row.all(func(t): return t == small or t.state == "down")
+	_check(door_row.size() == 7 and n >= 0 and p.hp == hp0 and others_still, "the row inside the door: the one stood on flickers, its neighbours stay down")
+	n = await _wait(func(): return p.hp < hp0, 120)
+	_check(n >= 0 and absf(float(n) / 60.0 - Crown.SPIKE_WARN) < 0.12, "and after that small delay it comes up under them (%.2f s)" % (float(n) / 60.0))
 	await _leave(g)
 
 
@@ -731,8 +742,30 @@ func _fight() -> void:
 	n = await _wait(func(): return boss.mode == "spin", 200)
 	n = await _wait(func(): return boss.mode == "dizzy", int(Rattlecrown.SPIN_TIME * 60.0) + 30)
 	_check(n >= 0 and absf(float(n) / 60.0 - Rattlecrown.SPIN_TIME) < 0.2 and absf(boss.mode_len - Rattlecrown.DIZZY) < 0.05, "he spins about %.0f seconds, then is dizzy: his one opening (%.2f s)" % [Rattlecrown.SPIN_TIME, float(n) / 60.0])
+	# The plain blow (version 126, Darren: "think rattle crown needs an auto attack also for inbetween moves"): after
+	# a big move and his rest he walks up and brings the hammer down on whoever is by him. No tip line, no rings.
+	n = await _wait(func(): return boss.mode == "rest", 120)
+	_put(g, p, boss.global_position + Vector2(70.0 if boss.room.get_center().x >= boss.global_position.x else -70.0, 14))
+	p.unhurt = false
+	p.max_hp = 500.0
+	p.hp = 500.0
+	var rings0: int = get_nodes_in_group("crown_shots").filter(func(sh): return sh is Fx.Ring).size()
+	n = await _wait(func(): return boss.mode == "smash_windup", 200)
+	_check(n >= 0 and boss.smash_view in ["e", "w"] and str(boss._sprite().get("anim", "")) == "pound_windup" and absf(boss.mode_len - Rattlecrown.SMASH_WINDUP) < 0.01, "between his big moves he lifts the hammer at whoever is by him: the plain blow, drawn from the pound's own lift (%s)" % boss.smash_view)
+	_check(g.ui.hint != Crown.TIPS["pound"], "with no tip line of its own")
+	var hp0: float = p.hp
+	for i in 120:
+		if boss.mode == "smash":
+			break
+		hp0 = p.hp
+		await physics_frame
+	_check(boss.mode == "smash" and hp0 - p.hp > 1.0 and hp0 - p.hp <= Rattlecrown.SMASH_HURT + 0.01 and str(boss._sprite().get("anim", "")) == "pound", "it comes down on them (%.0f of their health, of the blow's %.0f)" % [hp0 - p.hp, Rattlecrown.SMASH_HURT])
+	_check(get_nodes_in_group("crown_shots").filter(func(sh): return sh is Fx.Ring).size() == rings0, "and sends no ring out")
+	p.unhurt = true
+	p.hp = p.max_hp
 	n = await _wait(func(): return boss.mode == "grab_windup", 400)
 	_check(n >= 0 and g.ui.hint == Crown.TIPS["grab"], "then the grab")
+	Rattlecrown.SMASH_COUNT = 0            # (the rest of this fight is about his big moves)
 	# The grab given up (Darren, 14 December): not near in time, he stops, with no wind-up and no dive.
 	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 600)
 	var gave: Array = []
@@ -749,6 +782,41 @@ func _fight() -> void:
 	_check(n >= 0 and p.global_position.distance_to(boss.global_position) > Rattlecrown.GRAB_NEAR and absf(float(n) / 60.0 - 0.5) < 0.1, "kept away from, he walks after you for the grab's time (%.2f s of 0.5)" % (float(n) / 60.0))
 	_check(gave == [false] and begun.is_empty() and boss.mode == "rest" and boss.next == "", "then gives the grab up: no wind-up, no dive, and in the green form no second try")
 	Rattlecrown.GRAB_CHASE = chase
+	# The grab really grabs (version 126, Darren: "his grab doesn't actually grab the character"): he dived his whole
+	# length whatever was in the way, so anybody nearer than that was dived through. From close by, from farther off
+	# and from below him, a player standing there is caught.
+	var in_x: float = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
+	var in_y: float = 1.0 if boss.room.get_center().y >= boss.global_position.y else -1.0
+	var caught: Array = []
+	for off in [Vector2(in_x * 60.0, 0), Vector2(in_x * 150.0, 0), Vector2(0, in_y * 90.0)]:
+		n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
+		in_x = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
+		in_y = 1.0 if boss.room.get_center().y >= boss.global_position.y else -1.0
+		_put(g, p, boss.global_position + Vector2(absf(off.x) * in_x, absf(off.y) * in_y))
+		_force_grab(boss)
+		n = await _wait(func(): return boss.held_player == p or boss.mode == "rest", 400)
+		caught.append(boss.held_player == p)
+	_check(caught == [true, true, true], "standing close by him, farther off, or below him: his grab catches you (%s)" % str(caught))
+	# A dodge as he dives is a miss, for the whole of the dive.
+	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
+	in_x = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
+	_put(g, p, boss.global_position + Vector2(in_x * 80.0, 0))
+	p.dodge_charges = 1
+	_force_grab(boss)
+	n = await _wait(func(): return boss.mode == "grab_lunge", 200)
+	await _frames(6)
+	p.input.move = Vector2.UP
+	p.input.dash_pressed = true
+	await _frames(1)
+	p.input.dash_pressed = false
+	p.input.move = Vector2.ZERO
+	var slipped := true
+	for i in 120:
+		if boss.mode != "grab_lunge":
+			break
+		slipped = slipped and boss.held_player == null
+		await physics_frame
+	_check(n >= 0 and slipped and boss.mode == "rest" and str(p.carried) == "", "a dodge as he dives: he misses, and his hand does not find you again")
 	_put(g, p, back)
 	# He cannot fall before phase 4.
 	boss.hp = 5.0
@@ -784,12 +852,20 @@ func _fight() -> void:
 	_check(n >= 0 and p.hurt_vel.length() > 100.0, "getting up, he bursts whoever is near away from him")
 	n = await _wait(func(): return boss.mode == "crown_on", 900)
 	_check(n >= 0 and boss.global_position.distance_to(crown.at(Vector2(824, 509))) < 40.0, "he walks to the skull on the floor")
+	# (Version 126, Darren: "RATTLECROWN STRUGGLES TO PICK UP CROWN TOO": his place by the skull is hard against the
+	# throne's step, so he pushed at it for ten seconds and took the crown off thin air beside the skull.)
+	var skull_spot: Vector2 = boss.skull_at - boss._feet()
+	_check(n >= 0 and n < 420 and boss.global_position.distance_to(skull_spot) < 1.5, "straight there, and right at it (%.1f s, %.1f off)" % [float(n) / 60.0, boss.global_position.distance_to(skull_spot)])
+	await _frames(30)
+	_check(boss.global_position.distance_to(skull_spot) < 1.5, "where he stays while he takes the rings")
 	n = await _wait(func(): return boss.skull_bare, 300)
 	_check(n >= 0 and crown.skull.visible, "takes its gold rings (the skull lies bare)")
 	n = await _wait(func(): return boss.stage == 4, 600)
 	_check(n >= 0 and boss.form == "r" and crown.phase() == 4 and boss.immune, "turns crowned, and goes red: phase 4")
 	n = await _wait(func(): return not boss.immune, 300)
 	_check(n >= 0 and g.ui.hint == Crown.SAYS["crown"] and boss.scrapping, "after his war cry everything comes twice, and the scrap is back")
+	n = await _wait(func(): return boss.collision_mask != 0 and boss._out_to == Vector2.INF, 120)
+	_check(n >= 0 and boss.global_position.distance_to(skull_spot) > 12.0, "and he has stepped back out onto clear floor, the walls holding him again")
 	n = await _wait(func(): return boss.mode == "spin", 600)
 	n = await _wait(func(): return boss.mode == "dizzy", int(Rattlecrown.SPIN_TIME * 120.0) + 30)
 	_check(n >= 0 and absf(float(n) / 60.0 - Rattlecrown.SPIN_TIME * 2.0) < 0.3, "one spin twice as long (%.2f s)" % (float(n) / 60.0))
@@ -846,6 +922,9 @@ func _fight() -> void:
 	_check(fell_red and crown.thread_in > 1.0 and not crown.twice_out and g.loot.thread_about() == "", "his rings are still rolling: nothing lies there yet")
 	_check(not crown.shut_in and yard.is_open("throne") and not crown.skull.visible and get_nodes_in_group("crown_shots").all(func(s): return s.is_queued_for_deletion()), "his door opens, the rings are back on the skull, and nothing of the fight is left in the air")
 	_check(crown.bars.visible and crown.bars_t >= 0.0 and g.ui.hint == Crown.HOARD_TIP, "the bars of his hoard lift")
+	# (Version 126, Darren: "hoard chest gate doesnt open when hes been beat": the shut bars are painted into the
+	# floor's own picture, so the lifting ones were drawn over bars that never went away.)
+	_check(crown.bars_mouth != null and crown.bars_mouth.visible and crown.bars_mouth.texture != null and crown.bars_mouth.get_index() < crown.bars.get_index(), "over the gate's open mouth, which covers the shut bars painted on the floor")
 	await _frames(int(Crown.WON_TIME * 60.0) + 20)
 	_check(crown.stage == "wait" and not crown.seated.visible and crown.bars_t < 0.0, "his throne stands empty")
 	_check(str(_quest(g.folk, "hoard").get("name", "")) == "The King's Hoard" and crown.sign_target().distance_to(crown.hoard_feet()) < 40.0, "the quest and its mark send you to the hoard")
@@ -881,6 +960,7 @@ func _fight() -> void:
 	crown.horn = true
 	crown._show()
 	_check(crown.seated.visible and crown.seats.values().all(func(s): return s.visible) and not crown.chest.visible, "the horn made again: he and his champions are back")
+	Rattlecrown.SMASH_COUNT = 1
 	await _leave(g)
 
 
@@ -898,6 +978,7 @@ func _far_from(boss) -> Vector2:
 
 ## His next attack is a grab, starting now.
 func _force_grab(boss) -> void:
+	boss.plain_left = 0
 	boss._again = false
 	boss._retry = false
 	boss.next = "grab"
@@ -932,6 +1013,26 @@ func _thrown_things() -> void:
 			_check(absf(p.max_hp - p.hp - p.max_hp * 0.2 * PlayerScript.HURT_SHARE) < 0.01, "on its line it takes a fifth of your health (%.0f)" % (p.max_hp - p.hp))
 		ring.queue_free()
 		await _frames(90)
+	# (Version 126, Darren: "the fram rate drops a lot when shockwave is going off". A ring threw its dice for every
+	# stone on every frame, was drawn whole though most of it lay under the walls, and rolled on for 14 seconds to
+	# the room's far diagonal. Its stones are thrown once and kept, only the part on the floor is drawn, and it is
+	# over once it is wholly off the floor.)
+	var wide := Fx.Ring.new()
+	wide.most = 99999.0
+	wide.share = 0.0
+	wide.damage = 0.0
+	crown.floor.add_child(wide)
+	wide.global_position = crown.room_rect().get_center()
+	await _frames(3)
+	var diagonal: float = crown.room_rect().size.length() / Fx.PX
+	_check(wide.most < diagonal * 0.8 and wide.most > 100.0, "a ring from the room's middle is over at the room's corners, not at the room's whole diagonal (%.0f of %.0f px)" % [wide.most, diagonal])
+	var kept: int = wide._stones.size()
+	wide.r = wide.most * 0.85
+	await _frames(3)
+	var seen: int = wide._seen.count(true)
+	_check(kept > 0 and wide._stones.size() >= kept and seen > 0 and seen < Fx.Ring.PARTS, "its stones are kept from frame to frame, and near the walls only the slices on the floor are drawn (%d of %d)" % [seen, Fx.Ring.PARTS])
+	wide.queue_free()
+	await _frames(3)
 	# A lump of scrap.
 	p.hp = p.max_hp
 	p.invuln = 0.0
