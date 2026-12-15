@@ -1,22 +1,27 @@
-# Test version 124 (Windows)
+# Test version 125 (Windows)
 
-Download: [test Version124.zip](test%20Version124.zip) (82 MB), then press "Download raw file".
+Download: [test Version125.zip](test%20Version125.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version124.exe".
+2. Double-click "test Version125.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version124 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version125 - changes.txt" lists what changed.
 
-## What changed in version 124
+## What changed in version 125
+
+- More goblins in two rooms of the Scrapyard, the goblins' dungeon.
+- The Crane Yard has two warriors with its four slingers.
+- The Shaman's Furnace has three shamans, two warriors and a brute. The maze in its wall opens when all three shamans are beaten.
+- What you hand in at the forge stays with that world's forge. A friend who joins your world later gets Twice and their own new active rune to choose as well, the moment they arrive.
+
+## Version 124, in short
 
 - Rattlecrown's rewards are carried to the forge. Nobody gets a seat from him any more.
-- His gold rings are the Twice thread. When you beat him they roll off him and stay where they stop, in a green beam. Pick them up and take them to the forge: "Hand in the Twice thread". From then on every player can thread Twice. There is one in a world.
-- The hoard's active blank stone is handed in too: at the forge, under Blank stones, "Hand in the active stone". Then each player picks one new active rune for the weapon in their hand. It only works once it is fitted in a seat.
-- In his red form the hand that grabs you is red.
-- The spike traps have their proper spikes. The tips flicker for a moment before they come up.
-- The gong is gone from the Gatehouse.
+- His gold rings are the Twice thread: pick them up where they stop rolling and hand them in at the forge, and every player can thread Twice. There is one in a world.
+- The hoard's active blank stone is handed in too. Then each player picks one new active rune for the weapon in their hand.
+- In his red form the hand that grabs you is red, the spike traps have their proper spikes, and the gong is gone from the Gatehouse.
 
 ## Version 123, in short
 
