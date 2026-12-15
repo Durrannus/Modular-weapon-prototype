@@ -220,6 +220,9 @@ var opened := {}                   # chest id -> true: what the world save keeps
 var mined := {}                    # chest id -> true: the land's chests taken up with the pickaxe (version 97)
 var next_store := STORE_IDS        # the id the next chest put down gets
 var blanks_found := 0              # the passive blanks this world's chests have given (the world save keeps it)
+var forge_twice := false           # the Twice thread has been handed in at this world's forge (version 125; the world save's "forge")
+var forge_given := 0               # how many active blank stones have been handed in at it
+var forge_had := {}                # a character's id -> how many of those stones' choices it has been given
 var purses: Array = []             # a Purse per player
 var drops: Drops                   # what lies on the ground (version 120: drops.gd)
 var flies: Array = []              # looks only: [{item, i, from, spot, t, wait, mote}]
@@ -945,7 +948,14 @@ func hand_over(i: int, j: int, kind: String) -> String:
 ## hoard's one): handing it in gives everybody playing one active rune to CHOOSE (`picks`, kept with the character),
 ## of the weapon in their hand, when they like. Neither stone is infused, broken down or handed over any more: the
 ## forge's screen offers only to hand it in. (Claude's: the choice waits for somebody who can fit every active rune of
-## the weapon in their hand, and they are told so; whoever is not playing when it is handed in gets nothing.)
+## the weapon in their hand, and they are told so.)
+##
+## WHAT IS HANDED IN STAYS WITH THE WORLD'S FORGE (version 125). Version 124 gave nothing to whoever was not playing
+## at the hand-in (Claude's choice). Darren, 15 December, asked whether somebody who joins the world later gets it
+## too: "Yes it's active on the worlds forge". So the world remembers what its forge was given (`forge_twice`,
+## `forge_given`, the world save's "forge") and how many of the stones' choices each character has had from it
+## (`forge_had`, by the character's id), and `forge_share` gives a player whatever of it they have not had: when
+## something is handed in, and when they arrive in the world (`forge_arrive`, after the characters are loaded).
 
 ## Player i can fit this rune or thread from now on. False for somebody who could already (a test character, who can
 ## fit everything, among them).
@@ -971,14 +981,15 @@ func thread_about() -> String:
 	return "ground" if drops != null and drops.has(THREAD) else ""
 
 
-## Player i hands the Twice thread in at the forge: everybody playing can thread Twice from now on. "" if it was
-## done, otherwise why not.
+## Player i hands the Twice thread in at the forge: everybody playing can thread Twice from now on, and so can
+## whoever comes to this world later. "" if it was done, otherwise why not.
 func hand_in_thread(i: int) -> String:
 	if not carries_thread(i):
 		return "You do not carry the Twice thread."
 	tools.bag_of(i).take(THREAD, 1)
+	forge_twice = true
 	for k in players.size():
-		teach(k, "twice")
+		forge_share(k)
 	say("Twice is everyone's: thread it at the forge")
 	_keep()
 	return ""
@@ -989,15 +1000,15 @@ func picks(i: int) -> int:
 	return (purses[i] as Purse).picks if i >= 0 and i < purses.size() else 0
 
 
-## Player i hands an active blank stone in at the forge: everybody playing may choose one more active rune. "" if it
-## was done, otherwise why not.
+## Player i hands an active blank stone in at the forge: everybody playing may choose one more active rune, and so
+## may whoever comes to this world later. "" if it was done, otherwise why not.
 func hand_in_stone(i: int) -> String:
 	if blanks(i, "active_blank") <= 0:
 		return "You carry no active blank stone."
 	tools.bag_of(i).take("active_blank", 1)
-	for k in mini(purses.size(), players.size()):
-		if is_instance_valid(players[k]):
-			(purses[k] as Purse).picks += 1
+	forge_given += 1
+	for k in players.size():
+		forge_share(k)
 	say("Everyone may choose a new active rune at the forge")
 	_keep()
 	return ""
@@ -1014,6 +1025,72 @@ func pick_rune(i: int, rune: String) -> String:
 	(game.owned[i] as Array).append(rune)
 	_keep()
 	return ""
+
+
+## Who player i is to this world's forge: their character's id (a game with no saved characters: their place).
+func _forge_name(i: int) -> String:
+	var id := ""
+	if game != null and "characters" in game and i >= 0 and i < (game.characters as Array).size() and game.characters[i] is Dictionary:
+		id = str((game.characters[i] as Dictionary).get("id", ""))
+	return id if id != "" else "player %d" % i
+
+
+## Gives player i whatever this world's forge was handed and they have not had from it: Twice, and one active rune
+## to choose for each stone. Returns what was new to them: {twice, picks}.
+func forge_share(i: int) -> Dictionary:
+	var got := {"twice": false, "picks": 0}
+	if i < 0 or i >= players.size() or i >= purses.size() or not is_instance_valid(players[i]):
+		return got
+	if forge_twice:
+		got["twice"] = teach(i, "twice")
+	var who := _forge_name(i)
+	var had := int(forge_had.get(who, 0))
+	if forge_given > had:
+		got["picks"] = forge_given - had
+		(purses[i] as Purse).picks += forge_given - had
+		forge_had[who] = forge_given
+	return got
+
+
+## Everybody playing has just arrived in the world (highlands.gd, once the characters are loaded): each gets what
+## its forge keeps for them, and is told. Returns how many of them got something.
+func forge_arrive() -> int:
+	var twice := false
+	var picks := false
+	var n := 0
+	for i in players.size():
+		var got := forge_share(i)
+		twice = twice or bool(got["twice"])
+		picks = picks or int(got["picks"]) > 0
+		if bool(got["twice"]) or int(got["picks"]) > 0:
+			n += 1
+	if twice and picks:
+		say("This world's forge has Twice for you, and an active rune to choose")
+	elif twice:
+		say("This world's forge has Twice for you: thread it there")
+	elif picks:
+		say("This world's forge has an active rune for you to choose")
+	return n
+
+
+## What this world's forge was handed, for the world save.
+func forge_data() -> Dictionary:
+	return {"twice": forge_twice, "stones": forge_given, "had": forge_had.duplicate()}
+
+
+## And back. Whatever is missing or misshapen stays as it was.
+func set_forge_data(d) -> void:
+	if not (d is Dictionary):
+		return
+	if d.get("twice") is bool:
+		forge_twice = d["twice"]
+	if d.get("stones") is int or d.get("stones") is float:
+		forge_given = clampi(int(d["stones"]), 0, 99)
+	if d.get("had") is Dictionary:
+		forge_had = {}
+		for who in d["had"]:
+			if who is String and (d["had"][who] is int or d["had"][who] is float):
+				forge_had[who] = clampi(int(d["had"][who]), 0, 99)
 
 
 ## Is there something of player i's to see to at the forge's blank stones: a stone carried, or a rune to choose?

@@ -1183,6 +1183,35 @@ func _blanks() -> void:
 	await _frames(5)
 	_check(g2.loot.blanks_found == 1, "a world played again remembers how many stones it has given")
 	await _leave(g2)
+	# WHAT IS HANDED IN STAYS WITH THE WORLD'S FORGE (version 125; Darren, 15 December, of somebody who joins the
+	# world later: "Yes it's active on the worlds forge").
+	_check(w.get("forge") is Dictionary and bool(w["forge"].get("twice", false)) and int(w["forge"].get("stones", 0)) == 1 and (w["forge"].get("had", {}) as Dictionary).size() == 2, "the world's save holds what its forge was handed, and who has had it (%s)" % str(w.get("forge")))
+	var old_root := Save.root
+	_fresh_folder(ROOT)
+	var late := Save.fresh(Save.CHARACTERS)
+	var g3 = _game(424242, 1, false, [late], w.duplicate(true))
+	await _frames(5)
+	_check(g3.loot.forge_twice and g3.loot.forge_given == 1, "a world played again remembers what its forge was handed")
+	_check(g3.owned[0] is Array and (g3.owned[0] as Array).has("twice") and g3.loot.picks(0) == 1, "somebody who comes to the world later can thread Twice and has an active rune to choose (owns %s, %d to choose)" % [str(g3.owned[0]), g3.loot.picks(0)])
+	_check(str(g3.loot.said).contains("forge") and str(g3.loot.said).contains("Twice"), "and is told so (\"%s\")" % str(g3.loot.said))
+	_check(g3.forge_words(0).contains("an active rune to choose") or g3.levels.share(0) >= 1.0 or g3.levels.points(0) > 0, "the cave mouth says there is a rune to choose (\"%s\")" % g3.forge_words(0))
+	_check(g3.loot.forge_arrive() == 0 and g3.loot.picks(0) == 1, "(once: arriving again gives nothing more)")
+	var w3: Dictionary = g3._world_now()
+	var c3: Dictionary = g3._character_now(0)
+	await _leave(g3)
+	_check(int((w3["forge"]["had"] as Dictionary).get(str(late["id"]), 0)) == 1 and int(c3.get("picks", 0)) == 1, "the world keeps that this character has had its choice; the character keeps the choice")
+	var g4 = _game(424242, 1, false, [c3], w3)
+	await _frames(5)
+	_check(g4.loot.picks(0) == 1, "back in that world another day, they have the one choice still, not a second")
+	await _leave(g4)
+	# A world whose forge was handed nothing gives nothing; and what a save might hold that makes no sense is passed over.
+	var g5 = _game(424242, 1, false, [Save.fresh(Save.CHARACTERS)], {})
+	await _frames(5)
+	_check(not g5.loot.forge_twice and g5.loot.forge_given == 0 and g5.loot.picks(0) == 0 and not (g5.owned[0] as Array).has("twice"), "a world whose forge was handed nothing gives a newcomer nothing")
+	g5.loot.set_forge_data({"twice": "yes", "stones": "many", "had": {"a": "lots", 3: 1, "b": 2}})
+	_check(not g5.loot.forge_twice and g5.loot.forge_given == 0 and g5.loot.forge_had == {"b": 2}, "(a forge record that makes no sense is passed over: %s)" % str(g5.loot.forge_data()))
+	await _leave(g5)
+	Save.root = old_root
 
 
 # --- Pictures --------------------------------------------------------------------------------

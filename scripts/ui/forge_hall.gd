@@ -21,7 +21,8 @@ extends CanvasLayer
 ##                 the stone is gone and every player has an active rune to choose, and while you have one to choose
 ##                 there is a row for each active rune of the weapon in your hand that you cannot fit yet (CHOOSE: ...).
 ##   THE TWICE THREAD (version 124; only while you carry Rattlecrown's rings) A row HAND IN THE TWICE THREAD: the
-##                 rings are gone and everybody playing can thread Twice.
+##                 rings are gone and everybody playing can thread Twice (and, since version 125, whoever joins
+##                 the world later: the hand-ins stay with the world's forge, loot.gd `forge_share`).
 ##
 ## The player who used the cave mouth has the screen; with two players the other one's controls do nothing here.
 ## The game stands still while it is open, as it does for the forge screen. It is words on the menu kit's plates,

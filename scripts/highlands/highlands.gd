@@ -262,6 +262,7 @@ func _ready() -> void:
 		loot.drops.set_data(world_save.get("drops"))    # (what lies on the ground: version 120)
 	if not world_save.is_empty() and not new_world:
 		loot.set_blanks_found(world_save.get("blanks"))
+		loot.set_forge_data(world_save.get("forge"))    # (what was handed in at this world's forge: version 125)
 		loot.set_stores(world_save.get("stores"))       # (the chests put down at the base, with what is in them: kept when the land is laid out again)
 	levels = Levels.new()
 	levels.game = self
@@ -424,6 +425,7 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
+	loot.forge_arrive()                       # (whoever comes to a world whose forge was handed Twice or an active stone has them too: version 125)
 	_make_note()
 	pause_menu.opened.connect(save_now)
 	pause_menu.quitting.connect(save_now.bind(true))
@@ -659,6 +661,7 @@ func _world_now() -> Dictionary:
 	world_save["stores"] = loot.stores_data()
 	world_save["drops"] = loot.drops.data()
 	world_save["blanks"] = loot.blanks_found
+	world_save["forge"] = loot.forge_data()
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
