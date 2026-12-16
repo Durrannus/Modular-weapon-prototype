@@ -29,6 +29,7 @@ const ScrapBrute := preload("res://scripts/foes/scrap_brute.gd")
 const Shaman := preload("res://scripts/foes/shaman.gd")
 const Bat := preload("res://scripts/foes/bat.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Night := preload("res://scripts/highlands/night.gd")
@@ -105,6 +106,7 @@ func _run() -> void:
 	await _elite_shaman()
 	await _elites_bigger()
 	await _scrap_hound()
+	await _held_by_blows()
 	await _arena_close()
 	await _land()
 	await _roaming()
@@ -437,6 +439,72 @@ func _scrap_hound() -> void:
 	_check(t >= 0, "it circles and crouches as a hound does")
 	_check(str(h._sprite().get("anim", "")) == "crouch", "with its own crouch")
 	_check(not Make.knows("scrap_hound_elite"), "it has no elite")
+
+
+## Version 127 (Darren: enemies "annoying to fight rn with running away constantly"): a blow holds an ordinary enemy
+## until the next one and pushes it only part of the way unless it is the finisher; for a moment after a hit a slinger
+## or shaman stands its ground and a hound does not go back out to its circle.
+func _held_by_blows() -> void:
+	await _reset()
+	p.unhurt = true
+	var s = _put("slinger", Vector2(60, 0))
+	s.max_hp = 9999.0
+	s.hp = 9999.0
+	await _frames(2)
+	p.finishing = false
+	p._hit_enemy(s, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)
+	_check(s.hit_stun >= EnemyScript.HIT_HOLD - 0.001, "a light blow holds a slinger at least %.2f s (%.2f)" % [EnemyScript.HIT_HOLD, s.hit_stun])
+	_check(absf(s.knock.length() - 240.0 * EnemyScript.HIT_PUSH) < 1.0, "and pushes it only part of the way (%.0f of 240)" % s.knock.length())
+	_check(s.pressed > EnemyScript.PRESSED - 0.01, "and keeps it from backing off for %.1f s" % EnemyScript.PRESSED)
+	var most := 0.0
+	for i in int((EnemyScript.PRESSED - 0.1) * 60.0):
+		await physics_frame
+		most = maxf(most, s.global_position.distance_to(p.global_position))
+	_check(most < 90.0, "a slinger just hit stands its ground though you are near (at most %.0f away)" % most)
+	var gone := await _wait(func(): return s.global_position.distance_to(p.global_position) > 110.0, 150)
+	_check(gone >= 0, "and backs off again once you leave it alone")
+	var f = _put("slinger", Vector2(0, 60))
+	f.max_hp = 9999.0
+	f.hp = 9999.0
+	await _frames(2)
+	p.finishing = true
+	p._hit_enemy(f, 1.0, Vector2.DOWN, 400.0, 0.3, 0.09)
+	p.finishing = false
+	_check(absf(f.knock.length() - 400.0) < 1.0, "the combo's finisher pushes it the whole way (%.0f of 400)" % f.knock.length())
+	await _reset()
+	p.unhurt = true
+	var sh = _put("shaman", Vector2(60, 0))
+	sh.max_hp = 9999.0
+	sh.hp = 9999.0
+	await _frames(2)
+	p._hit_enemy(sh, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)
+	most = 0.0
+	for i in int((EnemyScript.PRESSED - 0.1) * 60.0):
+		await physics_frame
+		most = maxf(most, sh.global_position.distance_to(p.global_position))
+	_check(most < 90.0, "so does a shaman (at most %.0f away)" % most)
+	await _reset()
+	p.unhurt = true
+	var h = _put("hound", Vector2(70, 0))
+	h.max_hp = 9999.0
+	h.hp = 9999.0
+	await _frames(2)
+	h.rest = 99.0
+	p._hit_enemy(h, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)
+	h.rest = 99.0
+	most = 0.0
+	for i in int((EnemyScript.PRESSED - 0.1) * 60.0):
+		await physics_frame
+		most = maxf(most, h.global_position.distance_to(p.global_position))
+	_check(most < 95.0, "a hound just hit does not go back out to its circle (at most %.0f away)" % most)
+	gone = await _wait(func(): return h.global_position.distance_to(p.global_position) > 105.0, 150)
+	_check(gone >= 0, "and does once you leave it alone")
+	await _reset()
+	var g = _put("goblin", Vector2(50, 0))
+	await _frames(2)
+	p._hit_enemy(g, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)
+	_check(g.hit_stun == 0.0 and g.knock.length() == 0.0, "a Goblin Warrior is still neither held nor pushed (it comes to you)")
+	await _reset()
 
 
 func _hound_pack() -> void:

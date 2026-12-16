@@ -122,13 +122,19 @@ func _fight(delta: float) -> Vector2:
 				var d := _nearest_round()
 				if absf(d) < minf(TAU / float(maxi(_pack_hounds(), 2)) * SPREAD_SHARE, SPREAD_MOST) and d != 0.0:
 					side = signf(d)
-			var v := facing.orthogonal() * side + facing * clampf((dist - ring) / 40.0, -1.0, 1.0)
+			var out := clampf((dist - ring) / 40.0, -1.0, 1.0)
+			var pace := speed
+			# Just hit, it does not go back out to its ring, and edges round slowly (version 127, `pressed`).
+			if pressed > 0.0:
+				out = maxf(out, 0.0)
+				pace *= PRESSED_PACE
+			var v := facing.orthogonal() * side + facing * out
 			# And not on top of another hound.
 			for e in allies():
 				var gap: Vector2 = global_position - e.global_position
 				if gap.length() < 46.0 and gap.length() > 0.1:
 					v += gap.normalized() * 0.6
-			return v.normalized() * speed
+			return v.normalized() * pace
 		"crouch":
 			if mode_t > LOCK_TIME and dist > 0.01:
 				facing = to_p / dist

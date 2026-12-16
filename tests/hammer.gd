@@ -342,7 +342,9 @@ func _run() -> void:
 	for i in 60:
 		await _frames(1)
 		stunned = maxf(stunned, held.hit_stun)
-	_check(stunned > 0.25 and stunned <= 0.3 + 0.001, "an enemy a swing hits can't act for 0.3 s (%.2f)" % stunned)
+	# (A blow holds an ordinary enemy at least HIT_HOLD since version 127.)
+	var hold := maxf(0.3, EnemyScript.HIT_HOLD)
+	_check(stunned > hold - 0.05 and stunned <= hold + 0.001, "an enemy a swing hits can't act for %.2f s (%.2f)" % [hold, stunned])
 	_check(held.global_position.distance_to(home) < 40.0 + 40.0, "and is still within reach afterwards (%d px away)" % roundi(held.global_position.distance_to(home)))
 	held.queue_free()
 	await _still()

@@ -527,6 +527,11 @@ static func _build_rows() -> void:
 	_add(p, g, "Stunned after a miss for", "burrower:STUN_MISS", "s", 0.1, 0.0, 10.0)
 
 	p = "Highlands enemies"
+	g = "When your weapon hits them"
+	_add(p, g, "A blow holds it at least", "enemy:HIT_HOLD", "s", 0.05, 0.0, 3.0)
+	_add(p, g, "A blow pushes it (finisher: the whole way)", "enemy:HIT_PUSH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "After a hit it doesn't back off for", "enemy:PRESSED", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "A hound circles meanwhile at", "enemy:PRESSED_PACE", "%", 0.05, 0.0, 1.0)
 	g = "Snow hound (the wild hound)"
 	_add(p, g, "Health", "hound:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Circling speed", "hound:SPEED", "d", 5.0, 0.0, 600.0)

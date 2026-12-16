@@ -174,7 +174,8 @@ func _run() -> void:
 	await _frames(20)
 	_check(slime.hp < 500.0, "a slash hits the enemy in front")
 	_check(stunned, "the enemy reels from the hit")
-	_check(slime.global_position.x > sx + 10.0, "and is knocked back (%.0f)" % (slime.global_position.x - sx))
+	# (An ordinary blow pushes only HIT_PUSH of the way since version 127, so it stays in reach.)
+	_check(slime.global_position.x > sx + 3.0 and slime.global_position.x < sx + 20.0, "and is knocked back a little (%.0f)" % (slime.global_position.x - sx))
 	# Finish the chain on it: the finisher plants the player, the game clock never changes.
 	slime.global_position = p.global_position + Vector2(52, 0)
 	p.input.attack_held = true

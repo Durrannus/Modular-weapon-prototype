@@ -77,7 +77,8 @@ func _fight(delta: float) -> Vector2:
 				return Vector2.ZERO
 			if dist < NEAR:
 				cover_at = Vector2.INF
-				return _away(target.global_position, delta) * FLEE
+				# (Just hit, it stands its ground a moment and does not back off: version 127, `pressed`.)
+				return Vector2.ZERO if pressed > 0.0 else _away(target.global_position, delta) * FLEE
 			_cover_t -= delta
 			if _cover_t <= 0.0:
 				_cover_t = COVER_EVERY

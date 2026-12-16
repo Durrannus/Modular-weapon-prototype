@@ -45,6 +45,16 @@ var lift := 1.0           # sprite brightness; set above 1 for an enemy that sin
 var art_scale := 1.0      # its picture drawn this much bigger than the art (a Highlands elite, version 69)
 var freeze := 0.0          # frozen on the frame it was hit
 var hit_stun := 0.0        # can't move or attack after a hit
+# A blow from a player's weapon (version 127, Darren: enemies are "annoying to fight rn with running away constantly").
+# Every ordinary blow holds it at least HIT_HOLD (times its share), longer than the gap to the next blow of a combo, and
+# pushes it only HIT_PUSH of the blow's knockback, so it stays in reach; the combo's finisher pushes it the whole way
+# (and so ends the hold). For PRESSED after a blow it does not back away (slinger, shaman) or circle out (hound).
+static var HIT_HOLD := 0.4
+static var HIT_PUSH := 0.5
+static var PRESSED := 1.5
+static var PRESSED_PACE := 0.35   # a hound's circling pace meanwhile, against its own
+var flinch := -1.0         # the share of a hit's hold it takes; below 0 worked out from knock_resist as before
+var pressed := 0.0         # seconds left of PRESSED
 var burn_time := 0.0
 var burn_tick := 0.0
 var burn_damage := 2.0
@@ -251,6 +261,7 @@ func _physics_process(delta: float) -> void:
 	slow_time = maxf(slow_time - delta, 0.0)
 	stun_time = maxf(stun_time - delta, 0.0)
 	hit_stun = maxf(hit_stun - delta, 0.0)
+	pressed = maxf(pressed - delta, 0.0)
 	challenge_left = maxf(challenge_left - delta, 0.0)
 	challenge_rest = maxf(challenge_rest - delta, 0.0)
 	open_left = maxf(open_left - delta, 0.0)
@@ -547,7 +558,7 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 	flash = maxf(0.1, freeze_time + 0.05)
 	hit_anim = 0.0
 	knock = dir * knockback * knock_resist
-	hit_stun = maxf(hit_stun, stun * minf(knock_resist * 1.5, 1.0))
+	hit_stun = maxf(hit_stun, stun * (flinch if flinch >= 0.0 else minf(knock_resist * 1.5, 1.0)))
 	freeze = maxf(freeze, freeze_time)
 	_on_hit()
 	# Exposed (a Striker's Expose): every hit on it does more, whoever's.

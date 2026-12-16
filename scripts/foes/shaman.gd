@@ -73,7 +73,9 @@ func _fight(delta: float) -> Vector2:
 			ward_in -= delta
 			if dist > 0.01:
 				facing = to_p / dist
-			if dist < NEAR:
+			# (Just hit, it stands its ground a moment and does not back off: version 127, `pressed`.)
+			var cornered := dist < NEAR and pressed > 0.0
+			if dist < NEAR and not cornered:
 				return _away(target.global_position, delta) * FLEE
 			if elite and ward_in <= 0.0:
 				ward_on = _pick_ward()
@@ -85,6 +87,8 @@ func _fight(delta: float) -> Vector2:
 			if cast_in <= 0.0 and _my_bats() < (ELITE_BATS if elite else BATS):
 				_set_mode("cast", CAST_TIME)
 				Sfx.play(self, "warn", -16.0, 1.0)
+				return Vector2.ZERO
+			if cornered:
 				return Vector2.ZERO
 			# Behind the others, as seen from you; with nobody to stand behind, just a good way off.
 			var others := _goblins()

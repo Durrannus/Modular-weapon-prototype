@@ -18,6 +18,7 @@ const Fx := preload("res://scripts/fx/fx.gd")
 const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
+const EnemyScript := preload("res://scripts/enemy.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const HandArt := preload("res://scripts/weapon/hand_art.gd")
@@ -3674,6 +3675,15 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 		gear.dealt(self)      # (the Hearthstone Pebble warms only out of the fight)
 	if "last_hit_by" in e:
 		e.last_hit_by = self      # (whose kill it is, if this is the blow that kills it)
+	# A blow of a combo (version 127, Darren: enemies "running away constantly"): it holds an ordinary enemy at least
+	# HIT_HOLD and pushes it only HIT_PUSH of the way, so it stays in reach for the next one; the finisher pushes it the
+	# whole way. Arrows and bolts keep their own. Every hit keeps it from backing off for a moment (`pressed`).
+	if shot == null:
+		stun = maxf(stun, EnemyScript.HIT_HOLD)
+		if not finishing:
+			knock *= EnemyScript.HIT_PUSH
+	if "pressed" in e:
+		e.pressed = EnemyScript.PRESSED
 	# The Striker's perks that change what this hit is worth (Sharp, Execution): only your own finisher's. A melee
 	# finisher is told by `finishing`; an arrow or a bolt carries whether it is one.
 	var boosted := {"times": 1.0, "execution": false}
