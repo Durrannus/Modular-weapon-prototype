@@ -26,11 +26,56 @@ COPY = ['ground/grass_a.png', 'ground/grass_b.png', 'ground/grass_c.png', 'groun
         'dressing/tufts.png', 'dressing/heather.png', 'dressing/gorse.png', 'dressing/rubble.png']
 for f in COPY:
     shutil.copyfile(os.path.join(HAND, f), os.path.join(OUT, os.path.basename(f)))
+# Version 129: batch 2 (the art thread's "batch2-v1", Darren 16 Dec: "Push them in"): the pond's water, the snow
+# ground and the snowy rock top (the granite paintings wait until the game has granite).
+B2 = os.path.join(os.path.dirname(HAND.rstrip('/')), 'batch2-v1')
+for f, to in [('ground/water_px.png', 'water.png'), ('ground/snow_px.png', 'snow.png'), ('ground/topS_0.png', 'top_snow.png')]:
+    shutil.copyfile(os.path.join(B2, f), os.path.join(OUT, to))
 
 # --- the objects on one sheet ---
 book = json.load(open(os.path.join(HAND, 'objects', 'pieces.json')))['pieces']
 order = ['smelter', 'anvil', 'workbench', 'pine', 'boulder', 'flowers_a', 'flowers_b', 'flowers_c']
 pics = {n: Image.open(os.path.join(HAND, 'objects', n + '.png')).convert('RGBA') for n in order}
+for n in order:
+    book[n]['kind'] = 'flowers' if n.startswith('flowers') else 'thing'
+# Version 129: batch 2's pieces (pine_a there is objects-v2's pine; the animals and the bat are cut_wild.py's).
+b2 = json.load(open(os.path.join(B2, 'picked', 'pieces', 'pieces.json')))['pieces']
+for n, e in b2.items():
+    if n == 'pine_a' or e['kind'] in ('animal', 'flyer'):
+        continue
+    book[n] = e
+    order.append(n)
+    pics[n] = Image.open(os.path.join(B2, 'picked', 'pieces', n + '.png')).convert('RGBA')
+# Version 129 (Darren 17 Dec: "Need another type of boulder or two"): the art thread's boulders-v1, two more boulder
+# types (Darren's picks "9,14": boulder_b, a low layered slab; boulder_c, a jagged outcrop), added at the sheet's end.
+B3 = os.path.join(os.path.dirname(HAND.rstrip('/')), 'boulders-v1', 'pieces')
+if os.path.exists(os.path.join(B3, 'pieces.json')):
+    for n, e in json.load(open(os.path.join(B3, 'pieces.json')))['pieces'].items():
+        book[n] = e
+        order.append(n)
+        pics[n] = Image.open(os.path.join(B3, n + '.png')).convert('RGBA')
+# Version 129, batch 3 (the art thread's "batch3-v1", Darren 17 Dec: "Do all but animals", then "Yes"): the crisp cairns
+# and standing stones (cairn_a, cairn_b, stone_a, stone_b), the lit waystone and smelter (each with its cold piece's
+# foot), and every snowy picture "<piece>_snow" (the same size and foot as its piece: pine_a there is our "pine").
+B4 = os.path.join(os.path.dirname(HAND.rstrip('/')), 'batch3-v1')
+if os.path.exists(os.path.join(B4, 'pieces', 'pieces.json')):
+    for n, e in json.load(open(os.path.join(B4, 'pieces', 'pieces.json')))['pieces'].items():
+        book[n] = e
+        order.append(n)
+        pics[n] = Image.open(os.path.join(B4, 'pieces', n + '.png')).convert('RGBA')
+    for n, cold in [('waystone_lit', 'waystone'), ('smelter_lit', 'smelter')]:
+        book[n] = dict(book[cold])
+        order.append(n)
+        pics[n] = Image.open(os.path.join(B4, 'lit', n + '.png')).convert('RGBA')
+        assert pics[n].size == pics[cold].size, n
+    for f in sorted(os.listdir(os.path.join(B4, 'snow'))):
+        cold = f[:-len('_snow.png')]
+        cold = 'pine' if cold == 'pine_a' else cold
+        n = cold + '_snow'
+        book[n] = dict(book[cold])
+        order.append(n)
+        pics[n] = Image.open(os.path.join(B4, 'snow', f)).convert('RGBA')
+        assert pics[n].size == pics[cold].size, n
 W = sum(p.size[0] + 1 for p in pics.values()) + 1
 H = max(p.size[1] for p in pics.values()) + 2
 sheet = Image.new('RGBA', (W, H), (0, 0, 0, 0))
@@ -45,7 +90,7 @@ for n in order:
     low = xs[ys >= fy - 3]
     e = book[n]
     objects[n] = {'rect': [x, 1, p.size[0], p.size[1]], 'foot': e['foot'], 'stands_x': e['stands_x'],
-                  'ground_shadow': bool(e['ground_shadow']), 'low': [int(low.min()), int(low.max()), fy]}
+                  'ground_shadow': bool(e['ground_shadow']), 'low': [int(low.min()), int(low.max()), fy], 'kind': e['kind']}
     x += p.size[0] + 1
 sheet.save(os.path.join(OUT, 'objects.png'))
 

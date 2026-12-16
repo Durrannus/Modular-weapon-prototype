@@ -40,6 +40,9 @@ var rig                          # the camera rig: where the view is
 var shown := 0.0                 # how much the falling snow shows now (0 to 1)
 var clock := 0.0
 var _tex := {}                   # "far" / "near" -> Texture2D
+var _runs: Array = []            # version 129: where the flakes fall in the view, as runs of tiles (Rect2, in art pixels of the world)
+var _runs_at := Vector2i(-99999, -99999)
+var _runs_age := 0.0
 
 
 ## The middle of the snow, in tiles (INF if there is none: the lab turned it off, or a land made without the Den).
@@ -206,6 +209,7 @@ func wanted() -> bool:
 
 func _process(delta: float) -> void:
 	clock += delta
+	_runs_age += delta
 	shown = move_toward(shown, 1.0 if wanted() else 0.0, delta / FADE)
 	visible = shown > 0.0
 	if visible:
@@ -219,7 +223,7 @@ func _draw() -> void:
 	# In screen space: the flakes move with the screen, whatever the camera does, so they are drawn from where the
 	# view is with their own drift as the texture's offset.
 	draw_set_transform(view.position, 0.0, Vector2(UNIT, UNIT))
-	var size := view.size / UNIT
+	var runs := _sky(view)
 	for k in clampi(FALL, 0, 2):
 		for layer in LAYERS:
 			var tex: Texture2D = _tex.get(layer[0])
@@ -228,4 +232,44 @@ func _draw() -> void:
 			var v: Vector2 = layer[1]
 			var off := Vector2(clock * v.x + float(layer[2]) * sin(clock * TAU / float(layer[3]) + k * 2.0), clock * v.y).floor()
 			off += Vector2(53, 71) * k            # (thick: the same flakes again, half a sheet over)
-			draw_texture_rect_region(tex, Rect2(Vector2.ZERO, size), Rect2(-off, size), Color(1, 1, 1, shown))
+			for r: Rect2 in runs:
+				var at := r.position - view.position / UNIT
+				draw_texture_rect_region(tex, Rect2(at, r.size), Rect2(at - off, r.size), Color(1, 1, 1, shown))
+
+
+## Where the snow falls in this view (version 129): only over open sky and the rock's edge beside it, a tile at a
+## time. Over the black of the rock's top flakes read as stars (the Overseer's note on version 129's pictures).
+## A tile shows them if it or one of its eight neighbours is open ground (not rock, not dug floor). Worked out
+## again when the view moves a tile or every half second (digging changes it).
+func _sky(view: Rect2) -> Array:
+	var t0 := Vector2i((view.position / TILE).floor())
+	if t0 == _runs_at and _runs_age < 0.5 and not _runs.is_empty():
+		return _runs
+	_runs_at = t0
+	_runs_age = 0.0
+	_runs.clear()
+	var t1 := Vector2i(((view.position + view.size) / TILE).floor()) + Vector2i(1, 1)     # (a tile spare: the view moves inside its first tile)
+	var w := t1.x - t0.x + 3
+	var h := t1.y - t0.y + 3
+	var sky := PackedByteArray()
+	sky.resize(w * h)
+	for j in h:
+		for i in w:
+			var k := map.kind(t0.x - 1 + i, t0.y - 1 + j)
+			sky[j * w + i] = 0 if LandMap.rocky(k) or k == LandMap.FLOOR else 1
+	var px := TILE / UNIT
+	for j in range(1, h - 1):
+		var start := -1
+		for i in range(1, w):
+			var on := false
+			if i < w - 1:
+				for b in range(-1, 2):
+					var r := (j + b) * w + i
+					on = on or sky[r - 1] == 1 or sky[r] == 1 or sky[r + 1] == 1
+			if on and start < 0:
+				start = i
+			elif not on and start >= 0:
+				var at := Vector2(t0.x - 1 + start, t0.y - 1 + j) * TILE / UNIT
+				_runs.append(Rect2(at, Vector2((i - start) * px, px)))
+				start = -1
+	return _runs

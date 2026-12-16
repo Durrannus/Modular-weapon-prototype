@@ -770,17 +770,101 @@ func _painted_look() -> void:
 	var heart := Painter.paint(m, m.region.position.x / LandMap.CHUNK, m.region.position.y / LandMap.CHUNK)
 	var hc := heart.get_pixel(320, 320)
 	_check(hc.a8 == Painted.TOP_A and hc.get_luminance() < 0.05, "the heart of a hill is all black")
-	# The crisp objects stand for the pines, rowans, boulders and the stations; the juniper keeps its old picture.
+	# The crisp objects stand for the pines, rowans, boulders and the stations (version 129: and the batch's stump,
+	# bracken, gorse and juniper, reeds, cotton grass and the cave mouth; batch 3: the cairns and standing stones too).
 	var crisp := 0
-	var other_ok := true
 	for n in Painter.art:
 		var sh := str((Painter.art[n] as Dictionary).get("sheet", ""))
-		if str(n).begins_with("pine_") or str(n).begins_with("boulder_") or n == "anvil":
+		var nm := str(n)
+		if nm.begins_with("pine_") or nm.begins_with("boulder_") or nm == "anvil" or nm.begins_with("juniper_") or nm.begins_with("rowan_") \
+				or nm in ["cairn_0", "cairn_1", "stone_0", "stone_1"]:
 			if sh == "painted_objects":
 				crisp += 1
-		elif str(n).begins_with("juniper") and sh == "painted_objects":
-			other_ok = false
-	_check(crisp >= 3 and other_ok and Painter.sheets.has("painted_objects"), "pines, boulders and the anvil are the crisp pictures (%d), the juniper is not" % crisp)
+	_check(crisp >= 9 and Painter.sheets.has("painted_objects"), "pines, rowans, junipers, boulders, cairns, standing stones and the anvil are the crisp pictures (%d)" % crisp)
+	# Batch 3: the cairns and standing stones are the new pieces, the lit smelter has its fire, the lit waystone its own
+	# picture, and every standing tree, stump, boulder, cairn and stone has a snowy picture of the same size and foot.
+	_check(Painter._piece_for("cairn_0") == "cairn_a" and Painter._piece_for("stone_1") == "stone_b" and Painter._piece_for("smelter_lit") == "smelter_lit"
+			and Painted.pieces.has("waystone_lit"), "the cairns and standing stones are the new pieces; the smelter and the waystone have lit pictures")
+	var snow_ok := true
+	for pn in ["pine", "pine_b", "rowan", "stump", "cave_mouth", "gorse", "heather_a", "bracken_b"] + Painted.BOULDERS + Painted.STONES:
+		var sp: Dictionary = Painted.pieces.get(pn + Painted.SNOWY, {})
+		snow_ok = snow_ok and not sp.is_empty() and sp["rect"][2] == Painted.pieces[pn]["rect"][2] and sp["rect"][3] == Painted.pieces[pn]["rect"][3] \
+				and sp["foot"] == Painted.pieces[pn]["foot"]
+	_check(snow_ok and Painter.painted_snow.has("pine_0") and Painter.painted_snow.has("boulder_3") and Painter.painted_snow.has("cairn_1"),
+			"every tree, stump, boulder, cairn, standing stone and bush has a snowy picture of its own size and foot")
+	# Version 129's pieces: two pines, the rowan its own, and a felled pine leaves the stump (version 128 drew the pine).
+	_check(Painter._piece_for("pine_0") == "pine" and Painter._piece_for("pine_1") == "pine_b" and Painter._piece_for("rowan_0") == "rowan",
+			"the pines take turns between the two pine pictures, and a rowan is the rowan")
+	_check(Painter._piece_for("pine_stump") == "stump" and Painted.pieces.has("stump"), "a felled pine leaves the stump, not the pine")
+	_check(Painted.pieces.has("cave_mouth") and Painted.pieces.has("waystone"), "the cave mouth and the waystone are in the painted objects")
+	# Grown in, not stuck on (version 129, Darren 16 December: "every object needs to join the world not look like it's
+	# stuck ontop"). Every crisp piece on the land is stood (a picture of its own) or a low plant painted into the
+	# ground: never a shadow with nothing over it (version 129's first build drew bracken, junipers, reeds and cotton
+	# grass as a shadow only).
+	var orphans := 0
+	for n in Painted.piece_of:
+		if not (Painter.things.get(n, {}) as Dictionary).has("rect") and not Painted.painted_in.has(n):
+			orphans += 1
+	_check(orphans == 0 and Painted.painted_in.has("bracken_0") and Painted.painted_in.has("juniper_0"),
+			"every crisp piece on the land is stood or painted into the ground; bracken and juniper are painted in (%d with neither)" % orphans)
+	var low_t := {}
+	var mw := WorldGen.make(77)
+	for j in range(mw.region.position.y / LandMap.CHUNK, mw.region.end.y / LandMap.CHUNK):
+		for i in range(mw.region.position.x / LandMap.CHUNK, mw.region.end.x / LandMap.CHUNK):
+			if not low_t.is_empty():
+				break
+			for t in mw.things_in(i, j):
+				if str(t["n"]).begins_with("bracken_") and not Snow.snowy_px(mw, Vector2(float(t["x"]), float(t["y"]))):
+					low_t = t
+					break
+	var shown := 0
+	var drawn := 0
+	if not low_t.is_empty():
+		var lx := roundi(float(low_t["x"]) * 2.5)
+		var ly := roundi(float(low_t["y"]) * 2.5)
+		var lim := Painter.paint(mw, lx / Painter.PX, ly / Painter.PX)
+		var pn := str(Painted.piece_of[str(low_t["n"])])
+		var pc: Dictionary = Painted.pieces[pn]
+		var r: Array = pc["rect"]
+		var flip := bool(low_t.get("f", false))
+		var sx := int(pc["stands_x"])
+		for yy in int(r[3]) - 6:           # (the lowest rows are under the grass over its foot)
+			for xx in int(r[2]):
+				var src := Painted.objects.get_pixel(int(r[0]) + xx, int(r[1]) + yy)
+				if src.a < 0.5:
+					continue
+				var x := posmod(lx, Painter.PX) + (sx - xx if flip else xx - sx)
+				var y := posmod(ly, Painter.PX) - int(pc["foot"][1]) + yy
+				if x < 0 or x >= Painter.PX or y < 0 or y >= Painter.PX:
+					continue
+				drawn += 1
+				var c := lim.get_pixel(x, y)
+				if c.r8 == src.r8 and c.g8 == src.g8 and c.b8 == src.b8:
+					shown += 1
+	_check(drawn > 100 and shown * 10 >= drawn * 6, "a bracken is painted into the ground where it stands (%d of %d of its pixels)" % [shown, drawn])
+	# A standing piece's grass over its foot (land_view.gd `_feet`): for pines, rowans, the stump and boulders, grass
+	# and snow, each overlay with something drawn in it.
+	var feet_ok := Painted.feet != null and Painter.sheets.has("painted_feet")
+	for pn in ["pine", "pine_b", "rowan", "stump"] + Painted.BOULDERS:
+		if not Painted.feet_at.has(pn):
+			feet_ok = false
+			continue
+		var at: Array = Painted.feet_at[pn]
+		for v in Painted.FEET_N:
+			for row in 2:
+				var used := Painted.feet.get_region(Rect2i(int(at[0]) + v * int(at[1]), row * Painted.FEET_H, int(at[1]), Painted.FEET_H)).get_used_rect()
+				feet_ok = feet_ok and used.size.x > 20
+	_check(feet_ok, "pines, the rowan, the stump and boulders have grass over their feet (and snow in the snow), four of each")
+	# The boulders' three types (Darren 17 December: "Need another type of boulder or two") take the map's six kinds of
+	# boulder in turn, and nothing paints the fern he did not like.
+	var types := {}
+	for b in 6:
+		types[Painter._piece_for("boulder_%d" % b)] = true
+	var fern := false
+	for kind in Painted.DRIFTS:
+		fern = fern or "fern" in Painted.DRIFTS[kind]
+	_check(types.size() == 3 and types.has("boulder_b") and types.has("boulder_c"), "three types of boulder in the world (%s)" % [types.keys()])
+	_check(not fern, "no fern in the drifts of small plants")
 	# Ore: a copper or tin face shines (its pixels go to the light as Vector3i), and is painted in its own stone.
 	var ore_chunk := Vector2i(-1, -1)
 	for y in range(m.region.position.y, m.region.end.y):
@@ -824,8 +908,7 @@ func _painted_look() -> void:
 	var before := Painter.paint(m, hx, hy)
 	m.pick(int(heath["x"]), int(heath["y"]), 1000.0)
 	_check(before.get_data() != Painter.paint(m, hx, hy).get_data(), "a heather bush is painted where it grows and is gone once picked")
-	# The snow keeps the old kit's look for now: a chunk all under snow is the old kit's, and at the snow's edge the
-	# old snow is laid over the painted land where it lies.
+	# The snow (version 129): every chunk is painted, snow too; under snow open ground is the snow painting.
 	var snowy := Vector2i(-1, -1)
 	var edge := Vector2i(-1, -1)
 	for j in range(m.region.position.y / LandMap.CHUNK, m.region.end.y / LandMap.CHUNK):
@@ -835,8 +918,57 @@ func _painted_look() -> void:
 				snowy = Vector2i(i, j)
 			if edge.x < 0 and sn == 1:
 				edge = Vector2i(i, j)
-	_check(snowy.x >= 0 and not Painter.paint(m, snowy.x, snowy.y).has_meta("painted"), "a chunk under snow is painted in the old kit's look")
-	_check(edge.x >= 0 and Painter.paint(m, edge.x, edge.y).has_meta("painted"), "a chunk at the snow's edge is the painted land with the old snow laid where it lies")
+	var sp := Painter.paint(m, snowy.x, snowy.y) if snowy.x >= 0 else Image.new()
+	_check(snowy.x >= 0 and sp.has_meta("painted"), "a chunk under snow is painted in the new look")
+	_check(edge.x >= 0 and Painter.paint(m, edge.x, edge.y).has_meta("painted"), "a chunk at the snow's edge is painted in the new look")
+	var white := 0
+	var open_s := 0
+	if snowy.x >= 0:
+		for ty in range(1, LandMap.CHUNK - 1):
+			for tx in range(1, LandMap.CHUNK - 1):
+				var x := snowy.x * LandMap.CHUNK + tx
+				var y := snowy.y * LandMap.CHUNK + ty
+				var near_rock := false
+				for j in range(-2, 3):
+					for i in range(-2, 3):
+						near_rock = near_rock or LandMap.rocky(m.kind(x + i, y + j))
+				if near_rock or m.kind(x, y) != LandMap.GRASS or Snow.depth(m, x + 0.5, y + 0.5) < 0.5:
+					continue
+				open_s += 1
+				var c := sp.get_pixel(tx * 40 + 20, ty * 40 + 20)
+				if c.get_luminance() > 0.6 and c.b >= c.r:
+					white += 1
+	_check(open_s == 0 or white * 10 >= open_s * 9, "open ground deep in the snow is the snow painting (%d of %d tiles)" % [white, open_s])
+	# The snow test for a pixel outside the chunk (a neighbour's dressing reaching in) is the chunk's own, pixel for
+	# pixel, so nothing painted from a neighbour's tile lands on snow at a chunk's edge (version 129's seam).
+	var same := 0
+	var tried := 0
+	if edge.x >= 0:
+		var sn: PackedByteArray = Painted.paint(m, edge.x, edge.y, Painter.art, Painter.sheets)["snow"]
+		for k in 2000:
+			var px := (k * 37) % 640
+			var py := (k * 91 + k / 7) % 640
+			tried += 1
+			if (sn[py * 640 + px] == 1) == Painted.snow_px(m, edge.x * 640 + px, edge.y * 640 + py):
+				same += 1
+	_check(tried > 0 and same == tried, "the snow test outside a chunk is the chunk's own (%d of %d pixels)" % [same, tried])
+	# Water (version 129): a pond's tiles are painted as water (floor mark 3: no dressing on it).
+	var wet := Vector2i(-1, -1)
+	for j in range(m.region.position.y / LandMap.CHUNK, m.region.end.y / LandMap.CHUNK):
+		for i in range(m.region.position.x / LandMap.CHUNK, m.region.end.x / LandMap.CHUNK):
+			if wet.x >= 0:
+				break
+			var n := 0
+			for ty in LandMap.CHUNK:
+				for tx in LandMap.CHUNK:
+					if m.kind(i * LandMap.CHUNK + tx, j * LandMap.CHUNK + ty) == LandMap.WATER:
+						n += 1
+			if n >= 4:
+				wet = Vector2i(i, j)
+	var water_px := 0
+	if wet.x >= 0:
+		water_px = (Painted.paint(m, wet.x, wet.y, Painter.art, Painter.sheets)["floor"] as PackedByteArray).count(3)
+	_check(wet.x < 0 or water_px > 1000, "a pond is painted as water (%d pixels)" % water_px)
 	_check(ms < 4000, "one chunk painted in %d ms" % ms)
 
 
@@ -1446,6 +1578,17 @@ func _walking() -> void:
 		if g.land.chunks[key]["sprite"] != null:
 			painted += 1
 	_check(painted == g.land.chunks.size(), "every chunk in view has its picture before the first frame (%d of %d)" % [painted, g.land.chunks.size()])
+	# Version 129: every painted tree, stump and boulder that stands here has the grass over its foot.
+	var crisp := 0
+	var seated := 0
+	for key in g.land.chunks:
+		for s in g.land.chunks[key]["things"]:
+			var pc := str((Painter.art.get(str(s.get_meta("land", "")), {}) as Dictionary).get("piece", ""))
+			if pc in Painted.FEET_OF:
+				crisp += 1
+				if s.get_node_or_null("Feet") != null:
+					seated += 1
+	_check(crisp > 0 and seated == crisp, "every painted tree, stump and boulder in view has grass over its foot (%d of %d)" % [seated, crisp])
 	# North is the hill the cave mouth is set in: you cannot walk into it.
 	for q in g.players:
 		q.input.move = Vector2.UP

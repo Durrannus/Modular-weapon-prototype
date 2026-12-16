@@ -102,12 +102,31 @@ func art_name() -> String:
 
 
 func _art_info() -> Dictionary:
+	var p := painted_info()
+	if not p.is_empty():
+		return p
 	return Art.json(MOOR_BOOK).get("actors", {}).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:
-	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
-	return strip_tex(strip.get("box"), MOOR_SHEET)
+	var info := _art_info()
+	var strip: Dictionary = info.get("strips", {}).get(anim, {})
+	return strip_tex(strip.get("box"), str(info.get("sheet", MOOR_SHEET)))
+
+
+## THE PAINTED LOOK (version 129): the art thread's one still of each animal, every strip made from it by
+## tools/new_art/cut_wild.py (art/foes/painted_wild.json: its own "sheet", "px" 0.8). A kind with a second picture
+## ("<kind>_b") shows it on every other one. {} while PAINTED is off or the book has no such kind (the old sheets then).
+static var PAINTED := true
+const PAINTED_BOOK := "foes/painted_wild.json"
+
+func painted_info() -> Dictionary:
+	if not PAINTED:
+		return {}
+	var actors: Dictionary = Art.json(PAINTED_BOOK).get("actors", {})
+	if _own % 2 == 1 and actors.has(kind + "_b"):
+		return actors[kind + "_b"]
+	return actors.get(kind, {})
 
 
 func _art_key() -> String:

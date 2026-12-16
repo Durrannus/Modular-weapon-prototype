@@ -18,7 +18,8 @@
     7,
     33,
     63
-   ]
+   ],
+   "kind": "thing"
   },
   "anvil": {
    "rect": [
@@ -37,7 +38,8 @@
     4,
     41,
     51
-   ]
+   ],
+   "kind": "thing"
   },
   "workbench": {
    "rect": [
@@ -56,7 +58,8 @@
     5,
     64,
     49
-   ]
+   ],
+   "kind": "thing"
   },
   "pine": {
    "rect": [
@@ -75,7 +78,8 @@
     36,
     83,
     144
-   ]
+   ],
+   "kind": "thing"
   },
   "boulder": {
    "rect": [
@@ -94,7 +98,8 @@
     9,
     51,
     47
-   ]
+   ],
+   "kind": "thing"
   },
   "flowers_a": {
    "rect": [
@@ -113,7 +118,8 @@
     1,
     24,
     19
-   ]
+   ],
+   "kind": "flowers"
   },
   "flowers_b": {
    "rect": [
@@ -132,7 +138,8 @@
     2,
     22,
     19
-   ]
+   ],
+   "kind": "flowers"
   },
   "flowers_c": {
    "rect": [
@@ -151,7 +158,1028 @@
     2,
     22,
     21
-   ]
+   ],
+   "kind": "flowers"
+  },
+  "pine_b": {
+   "rect": [
+    468,
+    1,
+    143,
+    146
+   ],
+   "foot": [
+    71,
+    145
+   ],
+   "stands_x": 74,
+   "ground_shadow": true,
+   "low": [
+    60,
+    94,
+    145
+   ],
+   "kind": "thing"
+  },
+  "rowan": {
+   "rect": [
+    612,
+    1,
+    139,
+    145
+   ],
+   "foot": [
+    69,
+    144
+   ],
+   "stands_x": 62,
+   "ground_shadow": true,
+   "low": [
+    36,
+    83,
+    144
+   ],
+   "kind": "thing"
+  },
+  "heather_a": {
+   "rect": [
+    752,
+    1,
+    62,
+    36
+   ],
+   "foot": [
+    31,
+    35
+   ],
+   "stands_x": 33,
+   "ground_shadow": true,
+   "low": [
+    12,
+    54,
+    35
+   ],
+   "kind": "bush"
+  },
+  "heather_b": {
+   "rect": [
+    815,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    13,
+    44,
+    49
+   ],
+   "kind": "bush"
+  },
+  "gorse": {
+   "rect": [
+    872,
+    1,
+    46,
+    48
+   ],
+   "foot": [
+    23,
+    47
+   ],
+   "stands_x": 24,
+   "ground_shadow": true,
+   "low": [
+    10,
+    34,
+    47
+   ],
+   "kind": "bush"
+  },
+  "bracken_a": {
+   "rect": [
+    919,
+    1,
+    59,
+    47
+   ],
+   "foot": [
+    29,
+    46
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    19,
+    42,
+    46
+   ],
+   "kind": "bush"
+  },
+  "bracken_b": {
+   "rect": [
+    979,
+    1,
+    56,
+    53
+   ],
+   "foot": [
+    28,
+    52
+   ],
+   "stands_x": 31,
+   "ground_shadow": true,
+   "low": [
+    12,
+    44,
+    52
+   ],
+   "kind": "bush"
+  },
+  "thistle_a": {
+   "rect": [
+    1036,
+    1,
+    26,
+    28
+   ],
+   "foot": [
+    13,
+    27
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    6,
+    23,
+    27
+   ],
+   "kind": "plant"
+  },
+  "thistle_b": {
+   "rect": [
+    1063,
+    1,
+    26,
+    28
+   ],
+   "foot": [
+    13,
+    27
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    2,
+    23,
+    27
+   ],
+   "kind": "plant"
+  },
+  "cotton_grass_a": {
+   "rect": [
+    1090,
+    1,
+    23,
+    29
+   ],
+   "foot": [
+    11,
+    28
+   ],
+   "stands_x": 10,
+   "ground_shadow": false,
+   "low": [
+    6,
+    16,
+    28
+   ],
+   "kind": "plant"
+  },
+  "cotton_grass_b": {
+   "rect": [
+    1114,
+    1,
+    23,
+    28
+   ],
+   "foot": [
+    11,
+    27
+   ],
+   "stands_x": 10,
+   "ground_shadow": false,
+   "low": [
+    5,
+    15,
+    27
+   ],
+   "kind": "plant"
+  },
+  "reeds_a": {
+   "rect": [
+    1138,
+    1,
+    24,
+    29
+   ],
+   "foot": [
+    12,
+    28
+   ],
+   "stands_x": 12,
+   "ground_shadow": false,
+   "low": [
+    3,
+    20,
+    28
+   ],
+   "kind": "plant"
+  },
+  "reeds_b": {
+   "rect": [
+    1163,
+    1,
+    24,
+    28
+   ],
+   "foot": [
+    12,
+    27
+   ],
+   "stands_x": 12,
+   "ground_shadow": false,
+   "low": [
+    2,
+    21,
+    27
+   ],
+   "kind": "plant"
+  },
+  "reeds_c": {
+   "rect": [
+    1188,
+    1,
+    22,
+    29
+   ],
+   "foot": [
+    11,
+    28
+   ],
+   "stands_x": 10,
+   "ground_shadow": false,
+   "low": [
+    2,
+    19,
+    28
+   ],
+   "kind": "plant"
+  },
+  "reeds_d": {
+   "rect": [
+    1211,
+    1,
+    21,
+    28
+   ],
+   "foot": [
+    10,
+    27
+   ],
+   "stands_x": 10,
+   "ground_shadow": false,
+   "low": [
+    3,
+    17,
+    27
+   ],
+   "kind": "plant"
+  },
+  "fern": {
+   "rect": [
+    1233,
+    1,
+    30,
+    24
+   ],
+   "foot": [
+    15,
+    23
+   ],
+   "stands_x": 15,
+   "ground_shadow": false,
+   "low": [
+    8,
+    24,
+    23
+   ],
+   "kind": "plant"
+  },
+  "toadstools": {
+   "rect": [
+    1264,
+    1,
+    26,
+    23
+   ],
+   "foot": [
+    13,
+    22
+   ],
+   "stands_x": 14,
+   "ground_shadow": false,
+   "low": [
+    5,
+    22,
+    22
+   ],
+   "kind": "plant"
+  },
+  "stump": {
+   "rect": [
+    1291,
+    1,
+    58,
+    49
+   ],
+   "foot": [
+    29,
+    48
+   ],
+   "stands_x": 33,
+   "ground_shadow": true,
+   "low": [
+    15,
+    46,
+    48
+   ],
+   "kind": "thing"
+  },
+  "log": {
+   "rect": [
+    1350,
+    1,
+    60,
+    38
+   ],
+   "foot": [
+    30,
+    37
+   ],
+   "stands_x": 14,
+   "ground_shadow": true,
+   "low": [
+    6,
+    21,
+    37
+   ],
+   "kind": "thing"
+  },
+  "dead_tree": {
+   "rect": [
+    1411,
+    1,
+    45,
+    60
+   ],
+   "foot": [
+    22,
+    59
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    11,
+    32,
+    59
+   ],
+   "kind": "thing"
+  },
+  "waystone": {
+   "rect": [
+    1457,
+    1,
+    55,
+    75
+   ],
+   "foot": [
+    27,
+    74
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    10,
+    46,
+    74
+   ],
+   "kind": "thing"
+  },
+  "cave_mouth": {
+   "rect": [
+    1513,
+    1,
+    71,
+    69
+   ],
+   "foot": [
+    35,
+    68
+   ],
+   "stands_x": 37,
+   "ground_shadow": true,
+   "low": [
+    4,
+    69,
+    68
+   ],
+   "kind": "thing"
+  },
+  "boulder_b": {
+   "rect": [
+    1585,
+    1,
+    60,
+    34
+   ],
+   "foot": [
+    30,
+    33
+   ],
+   "stands_x": 27,
+   "ground_shadow": true,
+   "low": [
+    3,
+    52,
+    33
+   ],
+   "kind": "thing"
+  },
+  "boulder_c": {
+   "rect": [
+    1646,
+    1,
+    52,
+    42
+   ],
+   "foot": [
+    26,
+    41
+   ],
+   "stands_x": 25,
+   "ground_shadow": true,
+   "low": [
+    4,
+    48,
+    41
+   ],
+   "kind": "thing"
+  },
+  "cairn_a": {
+   "rect": [
+    1699,
+    1,
+    64,
+    65
+   ],
+   "foot": [
+    32,
+    64
+   ],
+   "stands_x": 32,
+   "ground_shadow": true,
+   "low": [
+    8,
+    52,
+    64
+   ],
+   "kind": "thing"
+  },
+  "cairn_b": {
+   "rect": [
+    1764,
+    1,
+    71,
+    63
+   ],
+   "foot": [
+    35,
+    62
+   ],
+   "stands_x": 29,
+   "ground_shadow": true,
+   "low": [
+    7,
+    53,
+    62
+   ],
+   "kind": "thing"
+  },
+  "stone_a": {
+   "rect": [
+    1836,
+    1,
+    55,
+    80
+   ],
+   "foot": [
+    27,
+    79
+   ],
+   "stands_x": 41,
+   "ground_shadow": true,
+   "low": [
+    32,
+    50,
+    79
+   ],
+   "kind": "thing"
+  },
+  "stone_b": {
+   "rect": [
+    1892,
+    1,
+    54,
+    76
+   ],
+   "foot": [
+    27,
+    75
+   ],
+   "stands_x": 25,
+   "ground_shadow": true,
+   "low": [
+    8,
+    45,
+    75
+   ],
+   "kind": "thing"
+  },
+  "waystone_lit": {
+   "rect": [
+    1947,
+    1,
+    55,
+    75
+   ],
+   "foot": [
+    27,
+    74
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    10,
+    46,
+    74
+   ],
+   "kind": "thing"
+  },
+  "smelter_lit": {
+   "rect": [
+    2003,
+    1,
+    65,
+    64
+   ],
+   "foot": [
+    32,
+    63
+   ],
+   "stands_x": 23,
+   "ground_shadow": true,
+   "low": [
+    7,
+    33,
+    63
+   ],
+   "kind": "thing"
+  },
+  "boulder_b_snow": {
+   "rect": [
+    2069,
+    1,
+    60,
+    34
+   ],
+   "foot": [
+    30,
+    33
+   ],
+   "stands_x": 27,
+   "ground_shadow": true,
+   "low": [
+    3,
+    52,
+    33
+   ],
+   "kind": "thing"
+  },
+  "boulder_c_snow": {
+   "rect": [
+    2130,
+    1,
+    52,
+    42
+   ],
+   "foot": [
+    26,
+    41
+   ],
+   "stands_x": 25,
+   "ground_shadow": true,
+   "low": [
+    4,
+    48,
+    41
+   ],
+   "kind": "thing"
+  },
+  "boulder_snow": {
+   "rect": [
+    2183,
+    1,
+    58,
+    48
+   ],
+   "foot": [
+    29,
+    47
+   ],
+   "stands_x": 27,
+   "ground_shadow": true,
+   "low": [
+    9,
+    51,
+    47
+   ],
+   "kind": "thing"
+  },
+  "bracken_a_snow": {
+   "rect": [
+    2242,
+    1,
+    59,
+    47
+   ],
+   "foot": [
+    29,
+    46
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    19,
+    42,
+    46
+   ],
+   "kind": "bush"
+  },
+  "bracken_b_snow": {
+   "rect": [
+    2302,
+    1,
+    56,
+    53
+   ],
+   "foot": [
+    28,
+    52
+   ],
+   "stands_x": 31,
+   "ground_shadow": true,
+   "low": [
+    12,
+    44,
+    52
+   ],
+   "kind": "bush"
+  },
+  "cairn_a_snow": {
+   "rect": [
+    2359,
+    1,
+    64,
+    65
+   ],
+   "foot": [
+    32,
+    64
+   ],
+   "stands_x": 32,
+   "ground_shadow": true,
+   "low": [
+    8,
+    52,
+    64
+   ],
+   "kind": "thing"
+  },
+  "cairn_b_snow": {
+   "rect": [
+    2424,
+    1,
+    71,
+    63
+   ],
+   "foot": [
+    35,
+    62
+   ],
+   "stands_x": 29,
+   "ground_shadow": true,
+   "low": [
+    7,
+    53,
+    62
+   ],
+   "kind": "thing"
+  },
+  "cave_mouth_snow": {
+   "rect": [
+    2496,
+    1,
+    71,
+    69
+   ],
+   "foot": [
+    35,
+    68
+   ],
+   "stands_x": 37,
+   "ground_shadow": true,
+   "low": [
+    4,
+    69,
+    68
+   ],
+   "kind": "thing"
+  },
+  "dead_tree_snow": {
+   "rect": [
+    2568,
+    1,
+    45,
+    60
+   ],
+   "foot": [
+    22,
+    59
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    11,
+    32,
+    59
+   ],
+   "kind": "thing"
+  },
+  "gorse_snow": {
+   "rect": [
+    2614,
+    1,
+    46,
+    48
+   ],
+   "foot": [
+    23,
+    47
+   ],
+   "stands_x": 24,
+   "ground_shadow": true,
+   "low": [
+    10,
+    34,
+    47
+   ],
+   "kind": "bush"
+  },
+  "heather_a_snow": {
+   "rect": [
+    2661,
+    1,
+    62,
+    36
+   ],
+   "foot": [
+    31,
+    35
+   ],
+   "stands_x": 33,
+   "ground_shadow": true,
+   "low": [
+    12,
+    54,
+    35
+   ],
+   "kind": "bush"
+  },
+  "heather_b_snow": {
+   "rect": [
+    2724,
+    1,
+    56,
+    50
+   ],
+   "foot": [
+    28,
+    49
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    13,
+    44,
+    49
+   ],
+   "kind": "bush"
+  },
+  "log_snow": {
+   "rect": [
+    2781,
+    1,
+    60,
+    38
+   ],
+   "foot": [
+    30,
+    37
+   ],
+   "stands_x": 14,
+   "ground_shadow": true,
+   "low": [
+    6,
+    21,
+    37
+   ],
+   "kind": "thing"
+  },
+  "pine_snow": {
+   "rect": [
+    2842,
+    1,
+    139,
+    145
+   ],
+   "foot": [
+    69,
+    144
+   ],
+   "stands_x": 59,
+   "ground_shadow": true,
+   "low": [
+    36,
+    83,
+    144
+   ],
+   "kind": "thing"
+  },
+  "pine_b_snow": {
+   "rect": [
+    2982,
+    1,
+    143,
+    146
+   ],
+   "foot": [
+    71,
+    145
+   ],
+   "stands_x": 74,
+   "ground_shadow": true,
+   "low": [
+    60,
+    94,
+    145
+   ],
+   "kind": "thing"
+  },
+  "rowan_snow": {
+   "rect": [
+    3126,
+    1,
+    139,
+    145
+   ],
+   "foot": [
+    69,
+    144
+   ],
+   "stands_x": 62,
+   "ground_shadow": true,
+   "low": [
+    36,
+    83,
+    144
+   ],
+   "kind": "thing"
+  },
+  "stone_a_snow": {
+   "rect": [
+    3266,
+    1,
+    55,
+    80
+   ],
+   "foot": [
+    27,
+    79
+   ],
+   "stands_x": 41,
+   "ground_shadow": true,
+   "low": [
+    32,
+    50,
+    79
+   ],
+   "kind": "thing"
+  },
+  "stone_b_snow": {
+   "rect": [
+    3322,
+    1,
+    54,
+    76
+   ],
+   "foot": [
+    27,
+    75
+   ],
+   "stands_x": 25,
+   "ground_shadow": true,
+   "low": [
+    8,
+    45,
+    75
+   ],
+   "kind": "thing"
+  },
+  "stump_snow": {
+   "rect": [
+    3377,
+    1,
+    58,
+    49
+   ],
+   "foot": [
+    29,
+    48
+   ],
+   "stands_x": 33,
+   "ground_shadow": true,
+   "low": [
+    15,
+    46,
+    48
+   ],
+   "kind": "thing"
+  },
+  "waystone_lit_snow": {
+   "rect": [
+    3436,
+    1,
+    55,
+    75
+   ],
+   "foot": [
+    27,
+    74
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    10,
+    46,
+    74
+   ],
+   "kind": "thing"
+  },
+  "waystone_snow": {
+   "rect": [
+    3492,
+    1,
+    55,
+    75
+   ],
+   "foot": [
+    27,
+    74
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    10,
+    46,
+    74
+   ],
+   "kind": "thing"
   }
  },
  "noise": {

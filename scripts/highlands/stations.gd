@@ -250,6 +250,9 @@ func _process(delta: float) -> void:
 		if str(sprite.get_meta("shown", "smelter")) != want:
 			sprite.texture = land.thing_texture(want)
 			sprite.set_meta("shown", want)
+			# (version 129, batch 3: the painted fire is a light of its own, so the dark does not dim it while it burns)
+			sprite.set_meta("glows", want == "smelter_lit")
+			sprite.modulate = Color.WHITE if want == "smelter_lit" else land.light_at(sprite.position + Vector2(0, land.SORT_BIAS))
 
 
 ## Is the smelter glowing (a bar was made in the last LIT seconds)?

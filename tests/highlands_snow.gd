@@ -18,6 +18,7 @@ const Charts := preload("res://scripts/highlands/charts.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Lab := preload("res://scripts/lab.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
 const TILE := 32.0
 const SEEDS := [424242, 77, 1234, 99999, 555, 31337]
 
@@ -175,6 +176,28 @@ func _paint(m: LandMap) -> void:
 	_check(full.x >= 0 and not edges.is_empty() and plain.x >= 0, "there are open chunks under snow, at its edge and clear of it")
 	if full.x < 0 or edges.is_empty() or plain.x < 0:
 		return
+	# (Version 129: the snow is painted in the new look too. These are the old look's own checks, run with it off;
+	# the new look's follow, and are in tests/highlands.gd's _painted_look.)
+	var was_on := Painted.ON
+	Painted.ON = false
+	_old_paint(m, full, edges, plain)
+	Painted.ON = was_on
+	var sn_full: PackedByteArray = Painted.paint(m, full.x, full.y, Painter.art, Painter.sheets)["snow"]
+	var sn_plain: PackedByteArray = Painted.paint(m, plain.x, plain.y, Painter.art, Painter.sheets)["snow"]
+	var best := 0.0
+	for e in edges.slice(0, 10):
+		var sn: PackedByteArray = Painted.paint(m, e.x, e.y, Painter.art, Painter.sheets)["snow"]
+		var share := float(sn.count(1)) / float(maxi(sn.size(), 1))
+		best = maxf(best, minf(share, 1.0 - share))
+	var full_share := float(sn_full.count(1)) / float(maxi(sn_full.size(), 1))
+	_check(full_share > 0.95, "in the painted look a chunk under snow is snow (%.0f%% of it)" % [full_share * 100.0])
+	_check(sn_plain.count(1) == 0, "in the painted look a chunk clear of it has no snow")
+	_check(best > 0.02, "in the painted look a chunk at its edge has snow and ground (%.0f%% the smaller)" % [best * 100.0])
+	var e0: Vector2i = edges[0]
+	_check(Painter.paint(m, e0.x, e0.y).get_data() == Painter.paint(m, e0.x, e0.y).get_data(), "in the painted look the edge paints the same every time")
+
+
+func _old_paint(m: LandMap, full: Vector2i, edges: Array, plain: Vector2i) -> void:
 	LandGrow.note = true
 	LandGrow.noted.clear()
 	var t := Time.get_ticks_usec()
@@ -338,12 +361,41 @@ func _game() -> void:
 			else:
 				plain += 1
 	_check(snowy > 3, "the things round it stand in their snowy pictures (%d snowy, %d not)" % [snowy, plain])
+	# Version 129, batch 3: a painted tree, stump, boulder, cairn or stone in the snow stands in its own snowy picture.
+	var painted_snowy := 0
+	for key in g.land.chunks:
+		for sp in g.land.chunks[key]["things"]:
+			var nm := str((sp as Sprite2D).get_meta("land", ""))
+			if Painter.painted_snow.has(nm) and bool((sp as Sprite2D).get_meta("snow", false)):
+				var pr: Array = Painter.painted_snow[nm]["rect"]
+				if (sp as Sprite2D).texture.region.position == Vector2(float(pr[0]), float(pr[1])):
+					painted_snowy += 1
+	_check(painted_snowy > 0, "the painted trees and rocks in the snow stand in their snowy pictures (%d)" % painted_snowy)
 	var fall = g.snowfall
 	_check(fall.wanted(), "snow falls at the Den")
 	await _frames(int(Snow.FADE * 60.0) + 10)
 	_check(is_equal_approx(fall.shown, 1.0) and fall.visible, "and has faded in after about a second")
 	_check(fall.z_index > g.land.ground.z_index and fall.z_index < 0 and fall.z_index < -5, "it is drawn over the land and under everybody and every mark on the floor (z %d)" % fall.z_index)
 	_check(fall.get_index() < g.tools.get_index(), "and under the tool's mark on the land")
+	# Version 129: the flakes fall over open ground and the rock's edge beside it, never over the rock's black top.
+	var runs: Array = fall._sky(g.rig.view_rect())
+	var over_open := false
+	var over_deep := false
+	var tile_px := Snow.TILE / Snow.UNIT
+	for r: Rect2 in runs:
+		for i in roundi(r.size.x / tile_px):
+			var t := Vector2i(roundi(r.position.x / tile_px) + i, roundi(r.position.y / tile_px))
+			var deep := true
+			for b in range(-1, 2):
+				for a in range(-1, 2):
+					var k := m.kind(t.x + a, t.y + b)
+					if not LandMap.rocky(k) and k != LandMap.FLOOR:
+						deep = false
+			if deep:
+				over_deep = true
+			elif not LandMap.rocky(m.kind(t.x, t.y)):
+				over_open = true
+	_check(not runs.is_empty() and over_open and not over_deep, "the flakes fall over open ground, never over the rock's black top")
 	q.global_position = m.spawn * TILE
 	q.reset_physics_interpolation()
 	g.rig.snap()

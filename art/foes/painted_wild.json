@@ -1,0 +1,585 @@
+{
+ "note": "The animals and the bat in the painted look (version 129, tools/new_art/cut_wild.py): the art thread's one still of each (batch2-v1, Claude's picks), every strip made from it (a bob, hops, a lift, a recoil, a fall onto its back, the badger's sink). Facing right; the bat from the front. px 0.8.",
+ "actors": {
+  "rock_hare": {
+   "frame": [
+    42,
+    51
+   ],
+   "origin_feet": [
+    19,
+    48
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "hare",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      0,
+      42,
+      51
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      51,
+      84,
+      51
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      102,
+      84,
+      51
+     ]
+    },
+    "run": {
+     "frames": 4,
+     "fps": 10,
+     "box": [
+      0,
+      153,
+      168,
+      51
+     ]
+    }
+   }
+  },
+  "ptarmigan": {
+   "frame": [
+    43,
+    50
+   ],
+   "origin_feet": [
+    23,
+    47
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "ptarmigan_a",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      204,
+      43,
+      50
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      254,
+      172,
+      50
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      304,
+      86,
+      50
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      354,
+      86,
+      50
+     ]
+    },
+    "flush": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      0,
+      404,
+      129,
+      50
+     ]
+    },
+    "fly": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      454,
+      86,
+      50
+     ]
+    }
+   }
+  },
+  "ptarmigan_b": {
+   "frame": [
+    43,
+    50
+   ],
+   "origin_feet": [
+    23,
+    47
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "ptarmigan_b",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      504,
+      43,
+      50
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      554,
+      172,
+      50
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      604,
+      86,
+      50
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      654,
+      86,
+      50
+     ]
+    },
+    "flush": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      0,
+      704,
+      129,
+      50
+     ]
+    },
+    "fly": {
+     "frames": 2,
+     "fps": 10,
+     "box": [
+      0,
+      754,
+      86,
+      50
+     ]
+    }
+   }
+  },
+  "goat": {
+   "frame": [
+    67,
+    73
+   ],
+   "origin_feet": [
+    27,
+    70
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "goat",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      804,
+      67,
+      73
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      877,
+      268,
+      73
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      950,
+      134,
+      73
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      1023,
+      134,
+      73
+     ]
+    },
+    "graze": {
+     "frames": 2,
+     "fps": 2,
+     "box": [
+      0,
+      1096,
+      134,
+      73
+     ]
+    }
+   }
+  },
+  "boar": {
+   "frame": [
+    68,
+    67
+   ],
+   "origin_feet": [
+    30,
+    64
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "boar",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      1169,
+      68,
+      67
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      1236,
+      272,
+      67
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1303,
+      136,
+      67
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      1370,
+      136,
+      67
+     ]
+    },
+    "charge_windup": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      1437,
+      136,
+      67
+     ]
+    },
+    "charge": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      0,
+      1504,
+      204,
+      67
+     ]
+    }
+   }
+  },
+  "badger": {
+   "frame": [
+    51,
+    46
+   ],
+   "origin_feet": [
+    26,
+    43
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "badger",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      1571,
+      51,
+      46
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      1617,
+      204,
+      46
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1663,
+      102,
+      46
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      1709,
+      102,
+      46
+     ]
+    },
+    "bite": {
+     "frames": 3,
+     "fps": 10,
+     "box": [
+      0,
+      1755,
+      153,
+      46
+     ]
+    },
+    "dig": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      1801,
+      204,
+      46
+     ]
+    }
+   }
+  },
+  "capercaillie": {
+   "frame": [
+    51,
+    59
+   ],
+   "origin_feet": [
+    29,
+    56
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "capercaillie",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      1847,
+      51,
+      59
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      1906,
+      204,
+      59
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      1965,
+      102,
+      59
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      2024,
+      102,
+      59
+     ]
+    },
+    "display": {
+     "frames": 2,
+     "fps": 3,
+     "box": [
+      0,
+      2083,
+      102,
+      59
+     ]
+    },
+    "flee": {
+     "frames": 4,
+     "fps": 12,
+     "box": [
+      0,
+      2142,
+      204,
+      59
+     ]
+    }
+   }
+  },
+  "bat": {
+   "frame": [
+    52,
+    57
+   ],
+   "origin_feet": [
+    26,
+    36
+   ],
+   "px": 0.8,
+   "sheet": "foes/painted_wild.png",
+   "piece": "bat",
+   "strips": {
+    "idle": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      2201,
+      52,
+      57
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 8,
+     "box": [
+      0,
+      2258,
+      208,
+      57
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      2315,
+      104,
+      57
+     ]
+    },
+    "death": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      2372,
+      104,
+      57
+     ]
+    },
+    "fly": {
+     "frames": 4,
+     "fps": 12,
+     "box": [
+      0,
+      2429,
+      208,
+      57
+     ]
+    },
+    "dive": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      2486,
+      104,
+      57
+     ]
+    },
+    "roost": {
+     "frames": 1,
+     "fps": 2,
+     "box": [
+      0,
+      2543,
+      52,
+      57
+     ]
+    }
+   }
+  }
+ }
+}
