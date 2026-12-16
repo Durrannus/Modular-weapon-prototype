@@ -1,19 +1,24 @@
-# Test version 127 (Windows)
+# Test version 128 (Windows)
 
-Download: [test Version127.zip](test%20Version127.zip) (83 MB), then press "Download raw file".
+Download: [test Version128.zip](test%20Version128.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version127.exe".
+2. Double-click "test Version128.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version127 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version128 - changes.txt" lists what changed.
 
-## What changed in version 127
+## What changed in version 128
 
-- Enemies no longer keep running away while you hit them: every sword or hammer blow holds an enemy for a moment (long enough to reach your next blow) and pushes it only half as far. The last blow of a combo still knocks it back the full way.
-- Slingers and shamans you hit stop backing off for a second and a half, and a wild hound you hit stops circling out of reach.
-- The goblin warrior, the brute and Rattlecrown still fight through your blows. The numbers are in the lab: Highlands enemies, "When your weapon hits them".
+- The Highlands are repainted in the same painted style as Rattlecrown's dungeon: painted grass, earth paths, and grey crag walls with a band of rock on top that fades into black. Copper and tin are their own coloured walls.
+- Digging repaints as you go. The trees, boulders, smelter, anvil and workbench are new pictures, each with a soft shadow; tufts, gorse, rubble and heather are painted into the ground.
+- Deep tunnels go dark under the hill; lamps still light the floor.
+- Still the old look for now: the snow round the Hound Den, water, juniper, cairns, standing stones, the waystone, the cave mouths and the animals. A rockslide leaves plain rock wall.
+
+## Version 127, in short
+
+- Enemies no longer keep running away while you hit them: a sword or hammer blow holds an ordinary enemy for a moment and pushes it half as far, and slingers, shamans and wild hounds you hit stop backing off for a second and a half.
 
 ## Version 126, in short
 
