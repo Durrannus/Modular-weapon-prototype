@@ -1,20 +1,29 @@
-# Test version 125 (Windows)
+# Test version 126 (Windows)
 
-Download: [test Version125.zip](test%20Version125.zip) (82 MB), then press "Download raw file".
+Download: [test Version126.zip](test%20Version126.zip) (83 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version125.exe".
+2. Double-click "test Version126.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version125 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version126 - changes.txt" lists what changed.
 
-## What changed in version 125
+## What changed in version 126
 
-- More goblins in two rooms of the Scrapyard, the goblins' dungeon.
-- The Crane Yard has two warriors with its four slingers.
-- The Shaman's Furnace has three shamans, two warriors and a brute. The maze in its wall opens when all three shamans are beaten.
-- What you hand in at the forge stays with that world's forge. A friend who joins your world later gets Twice and their own new active rune to choose as well, the moment they arrive.
+- Your legs keep walking while you attack: no more sliding along on standing feet.
+- Rattlecrown's grab really grabs, and a dodge in his dive still gets you out.
+- Between his big moves he walks up and slams his hammer down in front of himself; step away while he lifts it.
+- He walks straight to the floor skull and puts his crown on properly.
+- When he is beaten the bars on his hoard lift, and the loot comes out of the chest.
+- His ground pound's rings no longer slow the game down as much.
+- Spike traps only go off when someone stands on them, after a short flicker.
+- Hold Whirlwind and it goes toward the mouse (or the right stick); a direction key wins while pressed.
+- Twice and the active rune you choose belong to the world whose forge was upgraded.
+
+## Version 125, in short
+
+- More goblins in the Crane Yard and the Shaman's Furnace; what you hand in at the forge stays with that world.
 
 ## Version 124, in short
 
