@@ -191,7 +191,8 @@ func _paint(m: LandMap) -> void:
 		if minf(sh[0], sh[1]) > minf(s_edge[0], s_edge[1]):
 			s_edge = sh
 			edge = e
-	var s_plain := _shares(Painter.paint(m, plain.x, plain.y))
+	var plain_img := Painter.paint(m, plain.x, plain.y)
+	var s_plain := _shares(plain_img)
 	# The snow's own foliage (version 66): frosted heather, frozen grass, snowdrops, lichen stones; the moor's out of it.
 	var snow_kinds := ["fol_frosted", "fol_frozen", "fol_snowdrops", "fol_lichen", "fol_glow"]
 	var in_snow := 0
@@ -209,7 +210,8 @@ func _paint(m: LandMap) -> void:
 	_check(in_snow > 0 and wrong == 0, "the snow has its own foliage and the moor's stays out of it (%d plants in the snow, %d wrong)" % [in_snow, wrong])
 	print("      painted: under snow %s in %.0f ms, at the edge %s in %.0f ms, clear %s (snow, grass)" % [str(s_full), ms_full, str(s_edge), ms_edge, str(s_plain)])
 	_check(s_full[0] > 0.4 and s_full[1] < 0.12, "a chunk under snow is painted snowy (%.0f%% snow, %.0f%% grass: dry heads and trodden paths)" % [s_full[0] * 100.0, s_full[1] * 100.0])
-	_check(s_plain[0] < 0.02 and s_plain[1] > 0.2, "a chunk clear of it is painted as before (%.0f%% snow)" % [s_plain[0] * 100.0])
+	# (Version 128: clear of the snow the land is painted in the new look, whose grass is the painted grass, not the kit's.)
+	_check(s_plain[0] < 0.02 and (s_plain[1] > 0.2 or plain_img.has_meta("painted")), "a chunk clear of it is painted without snow (%.0f%% snow)" % [s_plain[0] * 100.0])
 	_check(s_edge[0] > 0.02 and s_edge[1] > 0.02, "a chunk at its edge has both (%.0f%% snow, %.0f%% grass)" % [s_edge[0] * 100.0, s_edge[1] * 100.0])
 	# (Since version 115 a chunk's picture is 40 px a tile: 6.25 times the pixels of the 16 px land, so 400 ms became 2000.)
 	_check(ms_edge < 2000.0, "a chunk at the edge, painted twice, is still quick (at most %.0f ms, on another thread)" % ms_edge)

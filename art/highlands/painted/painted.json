@@ -1,0 +1,204 @@
+{
+ "note": "version 128: the painted Highlands world look (tools/new_art/cut_world.py from the art thread hand-off highlands-world-pl-v1/handoff-v1). A noise byte b is (b - 128) / 127 * its amount.",
+ "objects": {
+  "smelter": {
+   "rect": [
+    1,
+    1,
+    65,
+    64
+   ],
+   "foot": [
+    32,
+    63
+   ],
+   "stands_x": 23,
+   "ground_shadow": true,
+   "low": [
+    7,
+    33,
+    63
+   ]
+  },
+  "anvil": {
+   "rect": [
+    67,
+    1,
+    49,
+    52
+   ],
+   "foot": [
+    24,
+    51
+   ],
+   "stands_x": 21,
+   "ground_shadow": true,
+   "low": [
+    4,
+    41,
+    51
+   ]
+  },
+  "workbench": {
+   "rect": [
+    117,
+    1,
+    70,
+    50
+   ],
+   "foot": [
+    35,
+    49
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    5,
+    64,
+    49
+   ]
+  },
+  "pine": {
+   "rect": [
+    188,
+    1,
+    139,
+    145
+   ],
+   "foot": [
+    69,
+    144
+   ],
+   "stands_x": 59,
+   "ground_shadow": true,
+   "low": [
+    36,
+    83,
+    144
+   ]
+  },
+  "boulder": {
+   "rect": [
+    328,
+    1,
+    58,
+    48
+   ],
+   "foot": [
+    29,
+    47
+   ],
+   "stands_x": 27,
+   "ground_shadow": true,
+   "low": [
+    9,
+    51,
+    47
+   ]
+  },
+  "flowers_a": {
+   "rect": [
+    387,
+    1,
+    26,
+    20
+   ],
+   "foot": [
+    13,
+    19
+   ],
+   "stands_x": 13,
+   "ground_shadow": false,
+   "low": [
+    1,
+    24,
+    19
+   ]
+  },
+  "flowers_b": {
+   "rect": [
+    414,
+    1,
+    26,
+    20
+   ],
+   "foot": [
+    13,
+    19
+   ],
+   "stands_x": 12,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    19
+   ]
+  },
+  "flowers_c": {
+   "rect": [
+    441,
+    1,
+    26,
+    22
+   ],
+   "foot": [
+    13,
+    21
+   ],
+   "stands_x": 12,
+   "ground_shadow": false,
+   "low": [
+    2,
+    22,
+    21
+   ]
+  }
+ },
+ "noise": {
+  "open": [
+   "a",
+   0,
+   0.32
+  ],
+  "hvar": [
+   "a",
+   1,
+   8
+  ],
+  "path": [
+   "a",
+   2,
+   0.26
+  ],
+  "floor": [
+   "b",
+   0,
+   0.08
+  ],
+  "scree": [
+   "b",
+   1,
+   0.2
+  ],
+  "ore": [
+   "b",
+   2,
+   0.22
+  ],
+  "wob": [
+   "c",
+   0,
+   9
+  ],
+  "reach": [
+   "c",
+   1,
+   8
+  ],
+  "under": [
+   "c",
+   2,
+   0.1
+  ]
+ }
+}

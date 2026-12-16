@@ -261,7 +261,7 @@ func _paint(key: int, cx: int, cy: int) -> void:
 		return
 	var ore: Array = []
 	var img := Painter.paint(map, cx, cy, ore)
-	var light := LandLight.make(map, cx, cy, ore)
+	var light := LandLight.make(map, cx, cy, ore, not img.has_meta("painted"))
 	_mutex.lock()
 	_painted.append([key, img, light])
 	_mutex.unlock()
@@ -288,6 +288,7 @@ func _take_painted() -> void:
 			ground.add_child(s)
 			c["sprite"] = s
 		(c["sprite"] as Sprite2D).texture = ImageTexture.create_from_image(pair[1])
+		c["painted"] = (pair[1] as Image).has_meta("painted")
 		_lit(c, pair[2])
 
 
@@ -398,6 +399,7 @@ func _lit(c: Dictionary, light: Dictionary) -> void:
 	mat.set_shader_parameter("glow", ImageTexture.create_from_image(glow) if glow != null else _no_glow)
 	mat.set_shader_parameter("has_glow", glow != null)
 	mat.set_shader_parameter("origin", light["origin"])
+	mat.set_shader_parameter("painted", c.get("painted", false))
 	mat.set_shader_parameter("night_col", LandLight.NIGHT)
 	mat.set_shader_parameter("snow_day", LandLight.SNOW_DAY)
 	mat.set_shader_parameter("snow_night", LandLight.SNOW_NIGHT)

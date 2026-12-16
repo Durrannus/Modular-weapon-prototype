@@ -33,6 +33,8 @@ uniform float player_reach = 30.0;
 uniform float player_light = 0.5;
 uniform float ring_soft = 1.0;          // 0: the hard rings of version 68; 1: neighbouring steps dithered right into each other; 2: further
 uniform float ring_steps = 6.0;         // how many steps a pool has when soft
+uniform bool painted = false;           // version 128: the painted land marks its rock's tops in the picture's alpha (254),
+                                        // pixel by pixel; there the dark under the hill falls on the tops too
 
 const float PADT = 8.0;
 const vec3 COOLTINT = vec3(0.62, 0.66, 1.0);
@@ -100,7 +102,7 @@ void fragment() {
 	vec2 p = (hi + 0.5) / 2.5;          // this pixel's middle, from the chunk's top left (the map's pixels)
 	vec2 w = origin * 2.5 + hi;         // this pixel, counted on the whole land (for the dither)
 	vec2 wm = origin + p;               // and on the map
-	bool top = top_at(p);
+	bool top = painted ? base.a < 0.998 : top_at(p);
 	// How dark it is here, and how deep in the snow (both smooth between tiles, then the dark in steps).
 	vec2 q = p / 16.0 - 0.5 + PADT;
 	vec2 i0 = floor(q);
@@ -112,7 +114,7 @@ void fragment() {
 	vec4 t01 = texelFetch(tiles, ivec2(a.x, b.y), 0);
 	vec4 t11 = texelFetch(tiles, b, 0);
 	vec4 tm = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
-	float dark = top ? 0.0 : steps3(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
+	float dark = (top && !painted) ? 0.0 : steps3(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
 	float snow = smoothstep(0.0, 1.0, tm.b);
 	vec3 away = mix(mix(vec3(1.0), night_col, night), deep_col, dark);
 	away *= mix(vec3(1.0), mix(snow_day, snow_night, night), snow);
@@ -188,5 +190,5 @@ void fragment() {
 			col = mix(col, max(col, min(B * hue, vec3(1.0))), h);
 		}
 	}
-	COLOR = vec4(col, base.a);
+	COLOR = vec4(col, painted ? 1.0 : base.a);
 }

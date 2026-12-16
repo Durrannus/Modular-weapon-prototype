@@ -7,6 +7,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Events := preload("res://scripts/highlands/events.gd")
@@ -142,11 +143,20 @@ func _slide() -> void:
 	var u0: Vector2i = tiles[0]
 	var cx := floori(float(u0.x) / LandMap.CHUNK)
 	var cy := floori(float(u0.y) / LandMap.CHUNK)
-	var heaped := Painter.paint(map, cx, cy)
+	# (Version 128: the heap is the old look's; in the painted look slid rock is the rock's own wall and top.)
+	var painted := Painter.paint(map, cx, cy)
+	var painted_bare := Painter.paint(WorldGen.make(SEED), cx, cy)     # (the land before the slide)
 	var keep: Dictionary = map.filled.duplicate()
+	var new_rock := 0
+	for u: Vector2i in tiles:
+		new_rock += _differ(painted, painted_bare, u, cx, cy)
+	_check(painted.has_meta("painted") and new_rock > 0, "in the painted look the slid rock is painted as rock (%d pixels changed)" % new_rock)
+	Painted.ON = false
+	var heaped := Painter.paint(map, cx, cy)
 	map.filled.clear()
 	var bare := Painter.paint(map, cx, cy)
 	map.filled = keep
+	Painted.ON = true
 	var on_rock := 0
 	var round_it := 0
 	for u: Vector2i in _around_slide(tiles, map):

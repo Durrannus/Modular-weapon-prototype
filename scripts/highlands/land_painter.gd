@@ -21,6 +21,7 @@ const Veins := preload("res://scripts/highlands/veins.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
 
 ## Version 115 (Darren 4 Dec: "Add these into game"; the 40 px world, 3 Dec 23:09Z): the land is painted at 40 art
 ## pixels a tile from the kit baked at that size (tools/highlands_kit/bake.py --tile 40, the look Darren approved in
@@ -203,6 +204,21 @@ static func load_kit() -> void:
 			art[name] = e
 			if e.has("solid_w") and things[name].has("solid"):
 				things[name]["solid"] = [int(e["solid_w"]), int(things[name]["solid"][1])]
+	# THE PAINTED HIGHLANDS (version 128, painted_land.gd): the land is painted from the art thread's pieces, and the
+	# crisp objects stand in for the pines and rowans (one pine, until more trees are painted), the boulders and the
+	# three stations (the lit smelter too: only the cold one is painted). Their feet are where what touches the ground
+	# is ("stands_x"); what stops you stays the game's own; their shadow is an oval of the ground the painter draws.
+	Painted.load_art()
+	if Painted.ready:
+		sheets["painted_objects"] = Painted.objects
+		for name in things.keys():
+			var pc := _piece_for(str(name))
+			if pc == "":
+				continue
+			var p: Dictionary = Painted.pieces[pc]
+			Painted.piece_of[name] = pc
+			var f := [int(p["stands_x"]), int(p["foot"][1])]
+			art[name] = {"rect": p["rect"], "foot": f, "foot_at": f, "foot_w": 1, "sheet": "painted_objects", "piece": pc}
 	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise). At 40 px each is twice as tall
 	# and wide with its blades still 1 px, spaced (the Art builder's up_pat, patch32.py).
 	var pats: Array = []
@@ -223,6 +239,21 @@ static func load_kit() -> void:
 					tuft_lit.set_pixel(p * TUFT_W + i, b * TUFT_H + j, grass[step])
 					tuft_shade.set_pixel(p * TUFT_W + i, b * TUFT_H + j, grass[maxi(step - 2, 0)])
 	ready = true
+
+
+## Which crisp piece of the painted Highlands (version 128) a thing of the map is drawn as, or "".
+static func _piece_for(name: String) -> String:
+	if name.ends_with("~"):
+		return ""
+	if name.begins_with("pine_") or name.begins_with("rowan_"):
+		return "pine"
+	if name.begins_with("boulder_"):
+		return "boulder"
+	if name == "smelter" or name == "smelter_lit":
+		return "smelter"
+	if name == "anvil" or name == "workbench":
+		return name
+	return ""
 
 
 const TUFT_K := 2              # how much bigger a tuft is at 40 px (the Art builder's KI(): 2.5, as a count)
@@ -461,6 +492,8 @@ static func paint(m: LandMap, cx: int, cy: int, glow = null) -> Image:
 
 
 static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Image:
+	if not snow and Painted.ON and Painted.ready:
+		return _painted(m, cx, cy, glow)
 	var pre := "snow/" if snow else ""
 	var kit_things: Dictionary = snow_art if snow else art      # (in this kit's art pixels: what is drawn)
 	var x0 := cx * CH
@@ -682,6 +715,39 @@ static func _paint(m: LandMap, cx: int, cy: int, snow: bool, glow = null) -> Ima
 	# 6. Lamplight on dug floor and the cut rock beside it.
 	if floored != null:
 		_light(lit, floored, lamps, K, ox, oy)
+	return lit
+
+
+## The painted Highlands (version 128, painted_land.gd), then what is still the old kit's over it: water, and the
+## lamplight on dug floor.
+static func _painted(m: LandMap, cx: int, cy: int, glow = null) -> Image:
+	var got: Dictionary = Painted.paint(m, cx, cy, art, sheets, glow)
+	var lit: Image = got["img"]
+	var x0 := cx * CH
+	var y0 := cy * CH
+	var K := PackedByteArray()
+	K.resize(KW * KW)
+	var wet := false
+	for lj in KW:
+		for li in KW:
+			var k := m.kind(x0 + li - PAD, y0 + lj - PAD)
+			K[lj * KW + li] = k
+			wet = wet or k == WATER
+	if wet:
+		_lay(lit, null, "water", K, WATER, x0, y0)
+	var lamps: Array = []
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			lamps.append_array(m.lamps_in(cx + di, cy + dj))
+	if not lamps.is_empty():
+		var fl: PackedByteArray = got["floor"]
+		var d := PackedByteArray()
+		d.resize(PX * PX * 4)
+		for i in PX * PX:
+			if fl[i] == 2:
+				d[i * 4 + 3] = 255
+		_light(lit, Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, d), lamps, K, x0 * T, y0 * T)
+	lit.set_meta("painted", true)    # (land_view tells the light's shader: the rock's tops are in its alpha)
 	return lit
 
 

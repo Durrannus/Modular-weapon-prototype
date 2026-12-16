@@ -153,7 +153,7 @@ static func reset() -> void:
 ##   glow: the shining ore and fungi (a PX x PX Image: r 255 shines in its own colour, 170 and 85 its halo; g which
 ##     glow: 0 copper, 128 tin, 255 fungi), or null.
 ## `ore` is what the painter found: [x, y (the chunk's own pixels), copper?] for each pixel of ore on a lit face.
-static func make(m: LandMap, cx: int, cy: int, ore: Array) -> Dictionary:
+static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dictionary:
 	var x0 := cx * CH - PADT
 	var y0 := cy * CH - PADT
 	# How far each tile is from open ground (out under the sky: not rock, not dug floor), up to SEE tiles: a chamfer
@@ -243,7 +243,8 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array) -> Dictionary:
 				if box.grow_individual(r * 1.05, r * 0.82, r * 1.05, r * 0.82).has_point(at):
 					lamps.append([at.x, at.y, r, false])
 	# What glows: the ore on the lit faces, and the fungi of the old tunnels (their halos reach a little past the chunk).
-	var plants := LandGrow.glow_spots(m, cx * CH - 1, cy * CH - 1, cx * CH + CH + 1, cy * CH + CH + 1)
+	# (Version 128: the painted look draws no fungi, so a painted chunk asks for none: `fungi` false.)
+	var plants: Array = LandGrow.glow_spots(m, cx * CH - 1, cy * CH - 1, cx * CH + CH + 1, cy * CH + CH + 1) if fungi else []
 	var glow: Image = null
 	if not ore.is_empty() or not plants.is_empty():
 		var lv := PackedByteArray()

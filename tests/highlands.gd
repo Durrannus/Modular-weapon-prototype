@@ -16,6 +16,8 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Veins := preload("res://scripts/highlands/veins.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const TILE := 32.0
@@ -75,9 +77,13 @@ func _run() -> void:
 	_rules()
 	_split_worlds()
 	_groves()
+	# (Version 128: these are the old look's own checks; the snow still paints in it. The new look's are _painted_look.)
+	Painted.ON = false
 	_painting()
 	_foliage()
 	_veins()
+	Painted.ON = true
+	_painted_look()
 	_light()
 	await _walking()
 	await _light_in_game()
@@ -717,6 +723,126 @@ func _painting() -> void:
 				mats[str(LandGrow.names[cd >> 4])] = true
 	_check(mats.has("grass") and mats.has("earth"), "the base's chunk shows moor grass and the earth of its paths (%s)" % str(mats.keys()))
 	print("      one chunk painted in %d ms" % ms)
+
+
+# --- The painted look (version 128) --------------------------------------------------------
+
+## The world in the painted PixelLab look (Darren, 15 December; the art thread's hand-off): the grass paintings, the
+## painted rock faces and tops fading into black, ore in its own wall, the crisp objects stood on the land.
+func _painted_look() -> void:
+	Painter.load_kit()
+	_check(Painted.ready, "the painted look's pictures are loaded (art/highlands/painted/)")
+	var m := WorldGen.make(77)
+	var cx := LandMap.MID / LandMap.CHUNK
+	var cy := (LandMap.MID + 2) / LandMap.CHUNK
+	var t0 := Time.get_ticks_msec()
+	var a := Painter.paint(m, cx, cy)
+	var ms := Time.get_ticks_msec() - t0
+	_check(a.has_meta("painted") and a.get_size() == Vector2i(640, 640), "a chunk by the base is painted in the new look, 640 pixels a side")
+	_check(a.get_data() == Painter.paint(m, cx, cy).get_data(), "painting it twice gives the same picture")
+	# Open ground well away from rock is ground (not dark, not marked as the rock's top); rock far from any open
+	# ground is the black, marked for the light's shader.
+	var open_n := 0
+	var open_bad := 0
+	var deep_n := 0
+	var deep_bad := 0
+	for ty in LandMap.CHUNK:
+		for tx in LandMap.CHUNK:
+			var x := cx * LandMap.CHUNK + tx
+			var y := cy * LandMap.CHUNK + ty
+			var rocky := 0
+			for j in range(-3, 4):
+				for i in range(-3, 4):
+					if LandMap.rocky(m.kind(x + i, y + j)):
+						rocky += 1
+			var c := a.get_pixel(tx * 40 + 20, ty * 40 + 20)
+			var a8 := c.a8
+			if rocky == 0 and m.kind(x, y) != LandMap.WATER:
+				open_n += 1
+				if a8 != 255 or c.get_luminance() < 0.2:
+					open_bad += 1
+			elif rocky == 49:
+				deep_n += 1
+				if a8 != Painted.TOP_A or c.get_luminance() > 0.05:
+					deep_bad += 1
+	_check(open_n > 10 and open_bad == 0, "open ground is painted ground (%d tiles, %d not)" % [open_n, open_bad])
+	_check(deep_n > 3 and deep_bad == 0, "rock far from open ground is the black, marked as the rock's top (%d tiles, %d not)" % [deep_n, deep_bad])
+	var heart := Painter.paint(m, m.region.position.x / LandMap.CHUNK, m.region.position.y / LandMap.CHUNK)
+	var hc := heart.get_pixel(320, 320)
+	_check(hc.a8 == Painted.TOP_A and hc.get_luminance() < 0.05, "the heart of a hill is all black")
+	# The crisp objects stand for the pines, rowans, boulders and the stations; the juniper keeps its old picture.
+	var crisp := 0
+	var other_ok := true
+	for n in Painter.art:
+		var sh := str((Painter.art[n] as Dictionary).get("sheet", ""))
+		if str(n).begins_with("pine_") or str(n).begins_with("boulder_") or n == "anvil":
+			if sh == "painted_objects":
+				crisp += 1
+		elif str(n).begins_with("juniper") and sh == "painted_objects":
+			other_ok = false
+	_check(crisp >= 3 and other_ok and Painter.sheets.has("painted_objects"), "pines, boulders and the anvil are the crisp pictures (%d), the juniper is not" % crisp)
+	# Ore: a copper or tin face shines (its pixels go to the light as Vector3i), and is painted in its own stone.
+	var ore_chunk := Vector2i(-1, -1)
+	for y in range(m.region.position.y, m.region.end.y):
+		for x in range(m.region.position.x, m.region.end.x):
+			var k := m.kind(x, y)
+			if (k == LandMap.COPPER or k == LandMap.TIN) and not LandMap.rocky(m.kind(x, y + 1)):
+				ore_chunk = Vector2i(x / LandMap.CHUNK, y / LandMap.CHUNK)
+				break
+		if ore_chunk.x >= 0:
+			break
+	var glow: Array = []
+	if ore_chunk.x >= 0:
+		Painter.paint(m, ore_chunk.x, ore_chunk.y, glow)
+	_check(not glow.is_empty() and glow[0] is Vector3i, "an ore face shines in the light (%d pixels)" % glow.size())
+	# Digging: the dug tile is painted as the dug floor.
+	var floor0 := _floor_px(m, cx, cy)
+	var dug := Vector2i(-1, -1)
+	for ty in range(2, LandMap.CHUNK - 2):
+		for tx in range(2, LandMap.CHUNK - 2):
+			var x := cx * LandMap.CHUNK + tx
+			var y := cy * LandMap.CHUNK + ty
+			if dug.x < 0 and m.kind(x, y) == LandMap.ROCK and not LandMap.rocky(m.kind(x, y + 1)) and m.dig(x, y) >= 0:
+				dug = Vector2i(x, y)
+	var floor1 := _floor_px(m, cx, cy)
+	_check(dug.x >= 0 and floor1 > floor0 + 400, "a dug tile is painted as dug floor (%d floor pixels, then %d)" % [floor0, floor1])
+	# The heather you can gather is painted where it grows, and gone once picked.
+	var heath := {}
+	for pl in m.plants:
+		var px := int(pl["x"]) * 5 / 2
+		var py := int(pl["y"]) * 5 / 2
+		if str(pl["n"]).begins_with("heath_") and px / Painter.PX == cx and py / Painter.PX == cy:
+			heath = pl
+			break
+	if heath.is_empty():
+		for pl in m.plants:
+			if str(pl["n"]).begins_with("heath_"):
+				heath = pl
+				break
+	var hx := int(heath["x"]) * 5 / 2 / Painter.PX
+	var hy := int(heath["y"]) * 5 / 2 / Painter.PX
+	var before := Painter.paint(m, hx, hy)
+	m.pick(int(heath["x"]), int(heath["y"]), 1000.0)
+	_check(before.get_data() != Painter.paint(m, hx, hy).get_data(), "a heather bush is painted where it grows and is gone once picked")
+	# The snow keeps the old kit's look for now: a chunk all under snow is the old kit's, and at the snow's edge the
+	# old snow is laid over the painted land where it lies.
+	var snowy := Vector2i(-1, -1)
+	var edge := Vector2i(-1, -1)
+	for j in range(m.region.position.y / LandMap.CHUNK, m.region.end.y / LandMap.CHUNK):
+		for i in range(m.region.position.x / LandMap.CHUNK, m.region.end.x / LandMap.CHUNK):
+			var sn := Snow.chunk(m, i, j)
+			if snowy.x < 0 and sn == 2:
+				snowy = Vector2i(i, j)
+			if edge.x < 0 and sn == 1:
+				edge = Vector2i(i, j)
+	_check(snowy.x >= 0 and not Painter.paint(m, snowy.x, snowy.y).has_meta("painted"), "a chunk under snow is painted in the old kit's look")
+	_check(edge.x >= 0 and Painter.paint(m, edge.x, edge.y).has_meta("painted"), "a chunk at the snow's edge is the painted land with the old snow laid where it lies")
+	_check(ms < 4000, "one chunk painted in %d ms" % ms)
+
+
+func _floor_px(m: LandMap, cx: int, cy: int) -> int:
+	var fl: PackedByteArray = Painted.paint(m, cx, cy, Painter.art, Painter.sheets)["floor"]
+	return fl.count(2)
 
 
 # --- Foliage (version 66) ----------------------------------------------------------------
