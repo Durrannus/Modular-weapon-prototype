@@ -1,25 +1,23 @@
-# Test version 126 (Windows)
+# Test version 127 (Windows)
 
-Download: [test Version126.zip](test%20Version126.zip) (83 MB), then press "Download raw file".
+Download: [test Version127.zip](test%20Version127.zip) (83 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version126.exe".
+2. Double-click "test Version127.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version126 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version127 - changes.txt" lists what changed.
 
-## What changed in version 126
+## What changed in version 127
 
-- Your legs keep walking while you attack: no more sliding along on standing feet.
-- Rattlecrown's grab really grabs, and a dodge in his dive still gets you out.
-- Between his big moves he walks up and slams his hammer down in front of himself; step away while he lifts it.
-- He walks straight to the floor skull and puts his crown on properly.
-- When he is beaten the bars on his hoard lift, and the loot comes out of the chest.
-- His ground pound's rings no longer slow the game down as much.
-- Spike traps only go off when someone stands on them, after a short flicker.
-- Hold Whirlwind and it goes toward the mouse (or the right stick); a direction key wins while pressed.
-- Twice and the active rune you choose belong to the world whose forge was upgraded.
+- Enemies no longer keep running away while you hit them: every sword or hammer blow holds an enemy for a moment (long enough to reach your next blow) and pushes it only half as far. The last blow of a combo still knocks it back the full way.
+- Slingers and shamans you hit stop backing off for a second and a half, and a wild hound you hit stops circling out of reach.
+- The goblin warrior, the brute and Rattlecrown still fight through your blows. The numbers are in the lab: Highlands enemies, "When your weapon hits them".
+
+## Version 126, in short
+
+- Your legs keep walking while you attack. Rattlecrown's grab really grabs, he slams his hammer between big moves, walks straight to the skull for his crown, and his hoard's bars lift when he is beaten. Fewer slowdowns from his rings; spike traps only fire under whoever stands on them; a held Whirlwind follows the mouse; Twice and the active rune you choose belong to the world whose forge was upgraded.
 
 ## Version 125, in short
 
