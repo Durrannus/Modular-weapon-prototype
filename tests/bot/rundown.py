@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""The bot's rundown page (Darren, 17 December 2026: "a rundown and an easily readable sort of overview of different
+sections of the game. How well it played and any problems"). Reads the report.json of one or more bot runs (and any
+pictures beside them) and writes one HTML page, split by the game's sections.
+
+    python3 tests/bot/rundown.py /tmp/bot/run1 /tmp/bot/run2 ... --out /tmp/bot/rundown.html [--title "..."]
+"""
+import argparse
+import base64
+import html
+import io
+import json
+import os
+import statistics
+
+# The game's sections, in the order the page shows them, with what tests each (later batches fill the rest in).
+SECTIONS = [
+    ("Menus and controller", "Title screen, picking a character and world, the pause menu, all on the controller."),
+    ("Moving about", "Walking the land round the cave mouth with the left stick."),
+    ("Gathering", "Mining rock and ore, felling trees, what goes in the bag."),
+    ("Saving and loading", "Back to the title, then the same character and world again: is everything still there?"),
+    ("Crafting", "Smelter, workbench, anvil and every recipe."),
+    ("Fighting", "Goblins and hounds with each weapon and its runes."),
+    ("Rattlecrown", "The four-phase boss fight."),
+]
+LATER = {"Crafting": "batch 5 (every recipe)", "Fighting": "batch 2", "Rattlecrown": "batches 2 and 3"}
+SLOW_MS = 16.7
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+def picture(path):
+    """A run's picture as a small JPEG data URI (the PNGs are big)."""
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((1280, 720))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        data = buf.getvalue()
+        kind = "jpeg"
+    except Exception:
+        data = open(path, "rb").read()
+        kind = "png"
+    return "data:image/%s;base64,%s" % (kind, base64.b64encode(data).decode())
+
+
+def plain(note):
+    """A note as the page says it: game bugs and the bot's own troubles told apart."""
+    n = note.replace("PROBLEM: ", "")
+    if n.startswith("GAME BUG: "):
+        return "bug", n[len("GAME BUG: "):]
+    if note.startswith("PROBLEM: "):
+        return "stuck", n
+    return "note", n
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("runs", nargs="+")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--title", default="")
+    a = ap.parse_args()
+
+    runs = []
+    for d in a.runs:
+        p = os.path.join(d, "report.json")
+        if os.path.exists(p):
+            r = json.load(open(p))
+            r["dir"] = d
+            runs.append(r)
+    if not runs:
+        raise SystemExit("no report.json in " + ", ".join(a.runs))
+    # A run with a window is there for its pictures: the counts and timings come from the runs without one.
+    shown = runs
+    played = [r for r in runs if not r.get("window")] or runs
+    runs = played
+    version = runs[0].get("version", "?")
+
+    # Gather each section's steps over every run.
+    by = {s[0]: [] for s in SECTIONS}
+    for r in runs:
+        for st in r["steps"]:
+            by.setdefault(st.get("section", "Other"), []).append((r, st))
+
+    # Problems are told once, however many runs met them, with the worlds they came up in.
+    def problems(items):
+        out = {}
+        for r, st in items:
+            for n in st["notes"]:
+                kind, text = plain(n)
+                if kind == "note":
+                    continue
+                key = (kind, text.split(" at tile ")[0] if kind == "stuck" else text)
+                out.setdefault(key, {"kind": kind, "text": text, "seeds": []})["seeds"].append(r["seed"])
+        return list(out.values())
+
+    all_errors = {}
+    for r in runs:
+        for e in r.get("errors", []):
+            if e["kind"] == "warning":
+                continue
+            k = (e["what"], e["where"])
+            all_errors.setdefault(k, {"e": e, "seeds": []})["seeds"].append(r["seed"])
+
+    # Frames and loading.
+    frames = []
+    worst = (0.0, "")
+    slow = 0
+    total = 0
+    timed = runs
+    for r in timed:
+        for st in r["steps"]:
+            f = st["frames"]
+            total += f["n"]
+            slow += f["slow"]
+            if f["n"]:
+                frames.append(f["mean_ms"])
+            if f["worst_ms"] > worst[0]:
+                worst = (f["worst_ms"], st["name"])
+    loads = [l for r in timed for l in r.get("loading", [])]
+
+    cards = []
+    bug_count = 0
+    for name, what in SECTIONS:
+        items = by.get(name, [])
+        if not items:
+            cards.append(dict(name=name, what=what, state="later", line="Not tested yet: comes in %s." % LATER.get(name, "a later batch"), probs=[], facts=[]))
+            continue
+        probs = problems(items)
+        bug_count += sum(1 for p in probs if p["kind"] == "bug")
+        ok = sum(1 for _, st in items if st["ok"])
+        facts = []
+        # A few telling facts from the first run, in plain words.
+        first = [st for r, st in items if r is runs[0]]
+        for st in first:
+            for n in st["notes"]:
+                kind, text = plain(n)
+                if kind == "note" and not text.startswith("the bot ") and not text.startswith("saved characters"):
+                    facts.append(text[0].upper() + text[1:])
+        state = "good" if not probs else ("bug" if any(p["kind"] == "bug" for p in probs) else "stuck")
+        line = "%d of %d steps played through cleanly over %d run%s." % (ok, len(items), len(runs), "" if len(runs) == 1 else "s")
+        cards.append(dict(name=name, what=what, state=state, line=line, probs=probs, facts=facts[:7]))
+
+    mean_ms = statistics.mean(frames) if frames else 0.0
+    perf_probs = []
+    if slow:
+        perf_probs.append("%d of %d frames took longer than %.1f ms (the game's own work, without drawing)." % (slow, total, SLOW_MS))
+    perf_line = "Average frame %.1f ms of the game's own work (a smooth 60 frames a second needs under %.1f). Worst: %.0f ms, during \"%s\"." % (mean_ms, SLOW_MS, worst[0], worst[1])
+    load_line = ""
+    if loads:
+        new = [s for n, s in loads if "new" in n.lower()]
+        old = [s for n, s in loads if "load" in n.lower()]
+        bits = []
+        if new:
+            bits.append("a new world %.0f s" % statistics.mean(new))
+        if old:
+            bits.append("a saved world %.0f s" % statistics.mean(old))
+        load_line = "Loading screens on the bot's computer: " + ", ".join(bits) + ". (Your Steam Deck will differ.)"
+
+    errs = list(all_errors.values())
+    total_problems = bug_count + len(errs)
+    headline = ("%d problem%s found" % (total_problems, "" if total_problems == 1 else "s")) if total_problems else "No problems found"
+    seeds = ", ".join(str(r["seed"]) for r in runs)
+
+    pics = []
+    for r in sorted(shown, key=lambda r: not r.get("window")):
+        for nm in ["arrived", "mined", "felled", "loaded"]:
+            p = os.path.join(r["dir"], nm + ".png")
+            if os.path.exists(p):
+                pics.append((nm, picture(p)))
+        if pics:
+            break
+    hero = pics[1][1] if len(pics) > 1 else (pics[0][1] if pics else "")
+    cap = {"arrived": "Arriving at the cave mouth", "mined": "After mining rock and tin", "felled": "After felling a pine", "loaded": "Back in after loading the save"}
+
+    chip = {"good": ("Played fine", "good"), "bug": ("Bug found", "bug"), "stuck": ("Bot got stuck", "stuck"), "later": ("Not tested yet", "later")}
+    sec_html = []
+    for c in cards:
+        label, cls = chip[c["state"]]
+        probs = "".join(
+            '<li class="%s"><b>%s</b> %s<span class="seeds">World%s %s</span></li>' % (
+                p["kind"], "Bug:" if p["kind"] == "bug" else "Stuck:", esc(p["text"]), "" if len(p["seeds"]) == 1 else "s",
+                esc(", ".join(str(s) for s in p["seeds"]))) for p in c["probs"])
+        facts = "".join("<li>%s</li>" % esc(f) for f in c["facts"])
+        sec_html.append(
+            '<section class="card %s"><header><h3>%s</h3><span class="chip %s">%s</span></header><p class="what">%s</p><p>%s</p>%s%s</section>' % (
+                cls, esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
+                '<ul class="probs">%s</ul>' % probs if probs else "",
+                '<ul class="facts">%s</ul>' % facts if facts else ""))
+    perf_state = "good" if not total or slow / total < 0.005 else "stuck"
+    sec_html.append(
+        '<section class="card %s"><header><h3>Speed</h3><span class="chip %s">%s</span></header><p class="what">How hard the game works each frame, and how long the loading screens take.</p><p>%s</p>%s<p>%s</p></section>' % (
+            perf_state, perf_state, ("Smooth" if not slow else "Smooth, a few hitches") if perf_state == "good" else "Some slow frames", esc(perf_line),
+            '<ul class="probs">%s</ul>' % "".join('<li class="stuck">%s</li>' % esc(p) for p in perf_probs) if perf_probs else "",
+            esc(load_line)))
+    err_html = ""
+    if errs:
+        err_html = '<section class="errs"><h2>Script errors</h2><ul>%s</ul></section>' % "".join(
+            "<li><b>%s</b><br><code>%s</code> &middot; %d time%s, in &ldquo;%s&rdquo;</li>" % (
+                esc(x["e"]["what"]), esc(x["e"]["where"]), x["e"]["count"], "" if x["e"]["count"] == 1 else "s", esc(x["e"]["first_step"])) for x in errs)
+    else:
+        err_html = '<section class="errs ok"><h2>Script errors</h2><p>None. The game printed no script errors in any run.</p></section>'
+    gallery = "".join('<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>' % (src, esc(cap.get(n, n)), esc(cap.get(n, n))) for n, src in pics)
+
+    title = a.title or "Test bot rundown: version %s" % version
+    page = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%(title)s</title>
+<meta name="claude:search" content="A rundown of an automated test run of a pixel-art crafting game prototype. Each section of the game (menus, moving, gathering, saving, crafting, fighting, the boss, speed) gets a status and its problems in plain words, with screenshots from the run. Like a QA test report.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#19142a;--plate:#241d3a;--ink:#e8e4bc;--dim:#a9b59c;--amber:#ffc850;--verd:#8ba688;--red:#f0604a;--blue:#7fb2d8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;align-items:center;padding:28px 0}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+h1{font:400 clamp(30px,5vw,48px)/1.05 Silkscreen,monospace;margin:0 0 14px;color:var(--amber)}
+.sub{color:var(--dim);margin:0 0 18px}
+.big{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 6px}
+.big div{background:var(--plate);border:2px solid #3a3058;padding:10px 14px}
+.big b{display:block;font:400 28px/1.1 Silkscreen,monospace;color:var(--ink)}
+.big .bad b{color:var(--red)}
+.big span{font-size:13px;color:var(--dim)}
+.hero{width:100%%;border:3px solid #3a3058;image-rendering:pixelated;display:block}
+h2{font:400 22px/1.2 Silkscreen,monospace;color:var(--amber);margin:30px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%%,360px),1fr));gap:16px}
+.card{background:var(--plate);border:2px solid #3a3058;padding:14px 16px}
+.card header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.card h3{margin:0;font:600 18px/1.2 Inter,sans-serif}
+.what{color:var(--dim);font-size:14px;margin:6px 0}
+.chip{font:400 12px/1 Silkscreen,monospace;padding:6px 8px;background:#2f2748}
+.chip.good{color:#9fe07f}.chip.bug{color:var(--red)}.chip.stuck{color:var(--amber)}.chip.later{color:var(--dim)}
+.card.later{opacity:.7}
+ul{padding-left:18px;margin:8px 0}
+.probs li{margin:6px 0}.probs .bug b{color:var(--red)}.probs .stuck b{color:var(--amber)}
+.facts{color:var(--dim);font-size:14px}
+.seeds{display:block;font-size:12px;color:var(--dim)}
+.errs{margin-top:8px}.errs.ok p{color:#9fe07f}
+code{font-size:13px;overflow-wrap:anywhere;color:var(--blue)}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%%,280px),1fr));gap:14px;margin-bottom:30px}
+figure{margin:0}figure img{width:100%%;display:block;border:2px solid #3a3058}figcaption{font-size:13px;color:var(--dim);margin-top:4px}
+footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
+</style></head><body><div class="wrap">
+<div class="top"><div>
+<h1>%(headline)s</h1>
+<p class="sub">Version %(version)s, played by the test bot on a pretend controller. %(nruns)d run%(s)s, world number%(s)s %(seeds)s.</p>
+<div class="big"><div class="%(bugcls)s"><b>%(bugs)d</b><span>game bugs</span></div><div class="%(errcls)s"><b>%(errs)d</b><span>script errors</span></div><div><b>%(steps_ok)d/%(steps)d</b><span>steps played clean</span></div></div>
+</div>%(hero)s</div>
+<h2>Section by section</h2>
+<div class="grid">%(sections)s</div>
+%(errors)s
+%(gallery)s
+<footer>The bot plays from the title screen with controller presses only, faster than real time and with no screen (pictures come from a second run with one). It can't judge feel, fun, balance or art, and it is not your Steam Deck: its timings are for spotting changes between versions.</footer>
+</div></body></html>""" % dict(
+        title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s",
+        seeds=esc(seeds), bugs=bug_count, errs=len(errs), bugcls="bad" if bug_count else "", errcls="bad" if errs else "",
+        steps_ok=sum(1 for r in runs for st in r["steps"] if st["ok"]), steps=sum(len(r["steps"]) for r in runs),
+        hero='<img class="hero" src="%s" alt="The Highlands during the run">' % hero if hero else "",
+        sections="".join(sec_html), errors=err_html,
+        gallery=('<h2>Pictures from the run</h2><div class="shots">%s</div>' % gallery) if gallery else "")
+    with open(a.out, "w") as f:
+        f.write(page)
+    print("rundown written: %s (%d runs, %d game bugs, %d script errors)" % (a.out, len(runs), bug_count, len(errs)))
+
+
+if __name__ == "__main__":
+    main()
