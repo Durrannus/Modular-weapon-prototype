@@ -1,20 +1,28 @@
-# Test version 128 (Windows)
+# Test version 129 (Windows)
 
-Download: [test Version128.zip](test%20Version128.zip) (82 MB), then press "Download raw file".
+Download: [test Version129.zip](test%20Version129.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version128.exe".
+2. Double-click "test Version129.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version128 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version129 - changes.txt" lists what changed.
 
-## What changed in version 128
+## What changed in version 129
 
-- The Highlands are repainted in the same painted style as Rattlecrown's dungeon: painted grass, earth paths, and grey crag walls with a band of rock on top that fades into black. Copper and tin are their own coloured walls.
-- Digging repaints as you go. The trees, boulders, smelter, anvil and workbench are new pictures, each with a soft shadow; tufts, gorse, rubble and heather are painted into the ground.
-- Deep tunnels go dark under the hill; lamps still light the floor.
-- Still the old look for now: the snow round the Hound Den, water, juniper, cairns, standing stones, the waystone, the cave mouths and the animals. A rockslide leaves plain rock wall.
+- New trees and bushes in the painted look: two pine shapes, the rowan, the stump a felled pine leaves, bracken, gorse, reeds and cotton grass. Little drifts of thistles, bracken and toadstools (no ferns).
+- Three types of boulder: the square block, a low layered slab and a jagged outcrop.
+- Trees, stumps, boulders, bushes and plants grow out of the ground instead of sitting on top of it.
+- Ponds are painted water, and the snow round the Hound Den is in the painted look, with snow lying on the trees, boulders, bushes, cairns and standing stones there.
+- New cairns, standing stones, waystone and cave mouth. A lit waystone glows amber, and the smelter shows its fire while it works.
+- The animals and bats are new pictures (one each so far, so they bob and hop rather than walk).
+- Fixed: a felled pine left a whole pine behind; it leaves a stump now.
+- Still the old look for now: the Scrapyard's block and the little crows.
+
+## Version 128, in short
+
+- The Highlands are repainted in the painted style of Rattlecrown's dungeon: painted grass, earth paths, grey crag walls fading into black, copper and tin walls of their own. Digging repaints as you go; deep tunnels go dark under the hill.
 
 ## Version 127, in short
 
