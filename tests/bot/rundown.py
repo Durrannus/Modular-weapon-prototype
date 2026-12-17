@@ -22,6 +22,7 @@ SECTIONS = [
     ("Crafting", "Smelter, workbench, anvil and every recipe."),
     ("Fighting", "Goblins and hounds with each weapon and its runes."),
     ("Rattlecrown", "The four-phase boss fight, started the way the lab starts it (everybody taken into his Throne Room)."),
+    ("Speed round the land", "The bot taken to each named place of the land, walking about it while every frame is timed."),
 ]
 LATER = {"Crafting": "batch 5 (every recipe)"}
 WEAPON = {"sword": "Sword", "bow": "Bow", "hammer": "Hammer", "staff": "Staff"}
@@ -34,14 +35,14 @@ def esc(s):
     return html.escape(str(s), quote=True)
 
 
-def picture(path):
+def picture(path, most=(1280, 720), q=80):
     """A run's picture as a small JPEG data URI (the PNGs are big)."""
     try:
         from PIL import Image
         im = Image.open(path).convert("RGB")
-        im.thumbnail((1280, 720))
+        im.thumbnail(most)
         buf = io.BytesIO()
-        im.save(buf, "JPEG", quality=80)
+        im.save(buf, "JPEG", quality=q)
         data = buf.getvalue()
         kind = "jpeg"
     except Exception:
@@ -192,6 +193,88 @@ def sim_table(runs):
             '"Lives used" is the health the win cost, in whole health bars of 100. One run each, so a few seconds either way is luck.</p>')
 
 
+AREA_CAP = {"mouth": "The cave mouth", "quarry": "The Old Quarry", "watchpost": "The Watchpost", "roost": "The Slinger Roost",
+            "den": "The Hound Den", "cairns": "The Cairns", "gorge": "The Gorge", "fault": "The Fault", "scrapyard": "Outside the Scrapyard"}
+MENU_CAP = {"menu_pause": "Pause menu", "menu_inventory": "Inventory", "menu_character": "Character page", "menu_map": "Whole map",
+            "menu_lab": "Lab", "menu_forge": "Forge", "menu_smelter": "Smelter", "menu_workbench": "Workbench", "menu_anvil": "Anvil"}
+
+
+def menu_table(runs):
+    rows = [m for r in runs for m in r.get("look", {}).get("menus", [])]
+    if not rows:
+        return ""
+    out = []
+    for m in rows:
+        notes = [n.replace("PROBLEM: ", "").replace("GAME BUG: ", "") for n in m["notes"]]
+        out.append("<tr><td>%s</td><td>%s</td><td class=\"%s\">%s</td><td>%s</td><td>%s</td></tr>" % (
+            esc(m["screen"]), esc(m["button"]), "won" if m["ok"] else "lost", "Works" if m["ok"] else "Problem",
+            "%.0f ms" % m["open_ms"] if m["open_ms"] >= 0 else "", esc("; ".join(notes))))
+    return '<h4>Every screen on the controller</h4><div class="tbl"><table><tr><th>Screen</th><th>Opened with</th><th></th><th>Took to open</th><th>What the bot saw</th></tr>%s</table></div>' % "".join(out)
+
+
+def tour_table(runs):
+    rows = [t for r in runs for t in r.get("look", {}).get("tour", [])]
+    if not rows:
+        return ""
+    out = []
+    for t in rows:
+        out.append("<tr><td>%s</td><td>%.1f ms</td><td>%.1f ms</td><td class=\"%s\">%.0f ms</td><td>%.0f ms</td><td class=\"%s\">%.1f s</td><td class=\"%s\">%d</td><td>%d</td><td>%.0f MB</td></tr>" % (
+            esc(t["area"]), t["mean_ms"], t["p95_ms"], "lost" if t["worst_ms"] > SLOW_MS * 2 else "", t["worst_ms"],
+            t["settle"]["worst_ms"], "lost" if t["arrive_s"] > 1.0 else "", t["arrive_s"], "lost" if t.get("grey_frames", 0) else "", t.get("grey_frames", 0), t["nodes"], t["memory_mb"]))
+    return ('<h4>Each place, walking about it</h4><div class="tbl"><table><tr><th>Place</th><th>Average frame</th><th>95%% of frames under</th><th>Worst frame</th>'
+            '<th>Worst in the first 2 s there</th><th>Ground grey after jumping there</th><th>Frames with grey ground while walking</th><th>Things in the game</th><th>Memory</th></tr>%s</table></div>'
+            '<p class="facts">A frame must take under %.1f ms for 60 a second. These are the game&rsquo;s own work on the bot&rsquo;s computer, without drawing (it has no graphics card), so your Steam Deck will differ: the numbers are for comparing places and versions.</p>') % ("".join(out), SLOW_MS)
+
+
+def load_table(runs):
+    rows = [l for r in runs for l in r.get("loading", [])]
+    if not rows:
+        return ""
+    return '<h4>Loading times</h4><div class="tbl"><table><tr><th>What</th><th>Took</th></tr>%s</table></div>' % "".join(
+        "<tr><td>%s</td><td>%.1f s</td></tr>" % (esc(n), sec) for n, sec in rows)
+
+
+def looks_section(shown, out_dir):
+    """Batch 4's pictures: the automatic checks, Claude's own look at the contact sheets, the sheets and pictures."""
+    run = next((r for r in shown if os.path.exists(os.path.join(r["dir"], "look.json"))), None)
+    if run is None:
+        return ""
+    lj = json.load(open(os.path.join(run["dir"], "look.json")))
+    review = []
+    for cand in [os.path.join(out_dir, "review.json"), os.path.join(run["dir"], "review.json")]:
+        if os.path.exists(cand):
+            review = json.load(open(cand))
+            break
+    parts = []
+    probs = lj.get("problems", [])
+    auto = "".join('<li class="stuck">%s</li>' % esc(p) for p in probs) or '<li>Nothing: no one-frame flashes, no blank frames, no black or dark pictures.</li>'
+    old = [c for c in lj.get("census", []) if c["old"]]
+    old_rows = "".join("<tr><td><code>%s</code></td><td>%s</td><td>%s</td></tr>" % (
+        esc(c["path"].replace("res://", "")), esc(c["known"] or "not on the list of known old art"), esc(", ".join(sorted(c["steps"])[:4]))) for c in old)
+    parts.append('<section class="card wide"><header><h3>How it looks</h3><span class="chip %s">%s</span></header>'
+                 '<p class="what">The bot filmed each action in a window and checked every frame; Claude then looked at the contact sheets below.</p>'
+                 '%s<h4>Automatic checks</h4><ul class="probs">%s</ul>%s</section>' % (
+                     "bug" if any(v.get("kind") == "bug" for v in review) else ("stuck" if probs or old else "good"),
+                     "Problems seen" if any(v.get("kind") == "bug" for v in review) else ("Needs a look" if probs or old else "Looks right"),
+                     ('<h4>What Claude saw in the sheets</h4><ul class="probs">%s</ul>' % "".join(
+                         '<li class="%s"><b>%s</b> %s</li>' % ("bug" if v.get("kind") == "bug" else ("stuck" if v.get("kind") == "look" else "ok"),
+                                                              {"bug": "Problem:", "look": "Worth a look:"}.get(v.get("kind"), "Fine:"), esc(v["text"])) for v in review)) if review else "",
+                     auto,
+                     ('<h4>Old-look pictures still on the screen</h4><div class="tbl"><table><tr><th>Picture</th><th>What it is</th><th>Seen in</th></tr>%s</table></div>' % old_rows) if old_rows else ""))
+    sheets = "".join('<figure class="sheet"><img src="%s" alt="%s"><figcaption>%s: %d frames, one every %d frame%s of the game</figcaption></figure>' % (
+        picture(f["sheet"], (1400, 2400), 72), esc(f["title"]), esc(f["title"]), f["frames"], f["every"], "" if f["every"] == 1 else "s") for f in lj.get("films", []))
+    if sheets:
+        parts.append('<h2>Contact sheets</h2><p class="sub">Each action cut out round the player, frame by frame (numbered), left to right.</p><div class="sheets">%s</div>' % sheets)
+    pics = []
+    for nm, cap in list(MENU_CAP.items()) + [("area_" + k, v) for k, v in AREA_CAP.items()]:
+        pth = os.path.join(run["dir"], nm + ".png")
+        if os.path.exists(pth):
+            pics.append('<figure><img src="%s" alt="%s"><figcaption>%s</figcaption></figure>' % (picture(pth, (960, 540), 75), esc(cap), esc(cap)))
+    if pics:
+        parts.append('<h2>Every screen and place</h2><div class="shots">%s</div>' % "".join(pics))
+    return "".join(parts)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -278,7 +361,7 @@ def main():
                 if kind == "note" and not text.startswith("the bot ") and not text.startswith("saved characters"):
                     facts.append(text[0].upper() + text[1:])
         state = "good" if not probs else ("bug" if any(p["kind"] == "bug" for p in probs) else probs[0]["kind"])
-        if name in ("Fighting", "Rattlecrown"):
+        if name in ("Fighting", "Rattlecrown", "Speed round the land"):
             facts = []          # (these two get a table of their own instead)
         line = "%d of %d steps played through cleanly over %d run%s." % (ok, len(items), len(runs), "" if len(runs) == 1 else "s")
         cards.append(dict(name=name, what=what, state=state, line=line, probs=probs, facts=facts[:7]))
@@ -327,10 +410,11 @@ def main():
         facts = "".join("<li>%s</li>" % esc(f) for f in c["facts"])
         sec_html.append(
             '<section class="card %s%s"><header><h3>%s</h3><span class="chip %s">%s</span></header><p class="what">%s</p><p>%s</p>%s%s%s</section>' % (
-                cls, " wide" if c["name"] in ("Fighting", "Rattlecrown") and c["state"] != "later" else "", esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
+                cls, " wide" if c["name"] in ("Fighting", "Rattlecrown", "Speed round the land", "Menus and controller") and c["state"] != "later" else "", esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
                 '<ul class="probs">%s</ul>' % probs if probs else "",
                 '<ul class="facts">%s</ul>' % facts if facts else "",
-                fight_table(runs) if c["name"] == "Fighting" else ((sim_table(runs) or (boss_table(runs) + hurt_summary(runs))) if c["name"] == "Rattlecrown" else "")))
+                fight_table(runs) if c["name"] == "Fighting" else ((sim_table(runs) or (boss_table(runs) + hurt_summary(runs))) if c["name"] == "Rattlecrown" else (
+                    tour_table(runs) if c["name"] == "Speed round the land" else (menu_table(runs) if c["name"] == "Menus and controller" else "")))))
     perf_state = "good" if not total or slow / total < 0.005 else "stuck"
     if all(r.get("sim") for r in runs) and len(runs) > 1:
         perf_state = "later"
@@ -339,7 +423,7 @@ def main():
         '<section class="card %s"><header><h3>Speed</h3><span class="chip %s">%s</span></header><p class="what">How hard the game works each frame, and how long the loading screens take.</p><p>%s</p>%s<p>%s</p></section>' % (
             perf_state, perf_state, ("Smooth" if not slow else "Smooth, a few hitches") if perf_state == "good" else ("Not timed here" if perf_state == "later" else "Some slow frames"), esc(perf_line),
             '<ul class="probs">%s</ul>' % "".join('<li class="stuck">%s</li>' % esc(p) for p in perf_probs) if perf_probs else "",
-            esc(load_line)))
+            esc(load_line) + load_table(runs)))
     err_html = ""
     if errs:
         err_html = '<section class="errs"><h2>Script errors</h2><ul>%s</ul></section>' % "".join(
@@ -391,6 +475,7 @@ figure{margin:0}figure img{width:100%%;display:block;border:2px solid #3a3058}fi
 th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #3a3058;vertical-align:top}th{color:var(--dim);font-weight:600}
 td.won{color:#9fe07f}td.lost{color:var(--amber)}
 .card.wide{grid-column:1/-1}
+.sheets{display:grid;gap:18px;margin-bottom:24px}.sheet img{image-rendering:pixelated;max-width:100%%;width:auto}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%%,300px),1fr));gap:18px}
 h4{margin:16px 0 4px;color:var(--amber);font:400 15px/1.2 Silkscreen,monospace}
 footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
@@ -402,6 +487,7 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 </div>%(hero)s</div>
 <h2>Section by section</h2>
 <div class="grid">%(sections)s</div>
+%(looks)s
 %(errors)s
 %(gallery)s
 <footer>The bot plays from the title screen with controller presses only, faster than real time and with no screen (pictures come from a second run with one). It can't judge feel, fun, balance or art, and it is not your Steam Deck: its timings are for spotting changes between versions.</footer>
@@ -410,7 +496,7 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
         seeds=esc(seeds), bugs=bug_count, errs=len(errs), bugcls="bad" if bug_count else "", errcls="bad" if errs else "",
         steps_ok=sum(1 for r in runs for st in r["steps"] if st["ok"]), steps=sum(len(r["steps"]) for r in runs),
         hero='<img class="hero" src="%s" alt="The Highlands during the run">' % hero if hero else "",
-        sections="".join(sec_html), errors=err_html,
+        sections="".join(sec_html), errors=err_html, looks=looks_section(shown, os.path.dirname(os.path.abspath(a.out))),
         gallery=('<h2>Pictures from the run</h2><div class="shots">%s</div>' % gallery) if gallery else "")
     with open(a.out, "w") as f:
         f.write(page)

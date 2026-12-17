@@ -28,6 +28,8 @@ const Nav := preload("res://scripts/highlands/nav.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const Debug := preload("res://tests/bot/debug.gd")
+const Look := preload("res://tests/bot/look.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const TILE := 32.0
 const SLOW_MS := 16.7            # a frame that takes longer than this cannot keep 60 a second
@@ -72,11 +74,15 @@ var sim_weapons: PackedStringArray = ["sword", "bow", "hammer", "staff"]
 var sim_fair := 5                 # fair runs (to the first fall) for each weapon
 var sim_topped := 3               # runs with health topped up (to the win) for each weapon
 var sim_all := false              # every weapon head a player can make or find (Debug.test_weapons), not just the start kit
+var look_mode := false            # BATCH 4 (look.gd): menus, frame rate round the land, loading times, pictures
+var lk: Look
+var _boot_us := 0
 var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
 var cur := {}
 var stuck_events: Array = []
 var _last_us := 0
+var _slept_us := 0                 # time look.gd slept to hold the game to real speed (not the game's own work)
 var _frame_ms := PackedFloat32Array()
 var _frame_at := PackedFloat32Array()     # seconds into the step each timed frame ended
 var _skip := 0                    # frames not to time (the one that was the loading screen's)
@@ -110,6 +116,9 @@ func _init() -> void:
 			sim_fair = int(a.substr(5))
 		elif a.begins_with("topped="):
 			sim_topped = int(a.substr(7))
+		elif a == "look":
+			look_mode = true
+			shots = true
 		elif a == "all_weapons":
 			sim_all = true
 		elif a.begins_with("part="):
@@ -145,9 +154,10 @@ func _on_frame() -> void:
 	if _skip > 0:
 		_skip -= 1
 	elif _last_us > 0 and not cur.is_empty():
-		_frame_ms.append((now - _last_us) / 1000.0)
+		_frame_ms.append(maxf(0.0, (now - _last_us - _slept_us) / 1000.0))
 		_frame_at.append(game_seconds - float(cur.get("t0", game_seconds)))
 	_last_us = now
+	_slept_us = 0
 	game_seconds += 1.0 / 60.0
 
 
@@ -195,6 +205,9 @@ func _end() -> void:
 
 func _play() -> void:
 	await physics_frame
+	_boot_us = Time.get_ticks_usec()
+	if look_mode:
+		lk = Look.new(self)
 	boot = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(boot)
 
@@ -206,6 +219,9 @@ func _play() -> void:
 	await _shot("arrived")
 	if sim:
 		await _sim()
+		return _finish()
+	if look_mode:
+		await _look()
 		return _finish()
 
 	_begin("Walk round the cave mouth", "Moving about")
@@ -285,8 +301,13 @@ func _title_to_highlands() -> bool:
 	if not await _until(func(): return is_instance_valid(boot.get("title")), 30.0):
 		_fail("the title screen never came up")
 		return false
+	if _boot_us > 0:
+		loading_s.append(["The game starting up, to the title screen", (Time.get_ticks_usec() - _boot_us) / 1000000.0])
+		_boot_us = 0
 	await pad.frames(50)                       # (it fades in)
 	var title = boot.title
+	if look_mode and lk.title_items.is_empty():
+		await lk.title_tour(title)
 	if title.joined.is_empty():
 		await pad.press(JOY_BUTTON_A)          # A joins
 	elif not (["pad", Pad.DEVICE] in title.joined):
@@ -395,10 +416,12 @@ func _to_title() -> void:
 		_fail("could not move to Back to title in the pause menu with the cross (on: '%s')" % _focused())
 		return
 	var saved: int = g.saves_written
-	await pad.press(JOY_BUTTON_A)
+	var t0 := Time.get_ticks_usec()
+	await pad.press(JOY_BUTTON_A, 4, 0)
 	if not await _until(func(): return is_instance_valid(boot.get("title")), 10.0):
 		_fail("A on Back to title did not go back to the title screen")
 		return
+	loading_s.append(["Saving and going back to the title", (Time.get_ticks_usec() - t0) / 1000000.0])
 	_note("back on the title screen (the game wrote %d save file(s) while playing)" % saved)
 	paused = false
 
@@ -583,6 +606,8 @@ func _work_at(at: Vector2, done: Callable, limit: float) -> bool:
 	await pad.frames(4)
 	pad.aim((at - p.global_position).normalized())
 	await pad.frames(4)
+	if lk != null:
+		lk.start_pending()
 	pad.hold(JOY_BUTTON_X)
 	var ok := await _until(done, limit)
 	pad.release(JOY_BUTTON_X)
@@ -1157,7 +1182,10 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 		return
 	dbg.heal(0)
 	var twice_before: bool = g.crown.twice_out
+	var t_in := Time.get_ticks_usec()
 	var why := dbg.start_boss()
+	if look_mode:
+		loading_s.append(["Into Rattlecrown's Throne Room (the lab's start)", (Time.get_ticks_usec() - t_in) / 1000000.0])
 	if why != "":
 		_fail("his fight would not start: " + why)
 		return
@@ -1292,6 +1320,148 @@ func _compare() -> void:
 	await _wander(1)
 
 
+# --- Batch 4 (look.gd) ------------------------------------------------------------------------
+
+func _look() -> void:
+	dbg = Debug.new(_game())
+	_player().knocked_out.connect(func(_p): falls += 1)
+	LandLight.fixed = 0.0          # (pictures in daylight; the night is its own step)
+
+	if OS.get_environment("BOT_STOP") == "area":
+		_begin("probe", "Speed round the land")
+		await lk.area("quarry")
+		_end()
+		return
+	_begin("Menus on the controller", "Menus and controller")
+	await _clear_cards()
+	await lk.pause_menu()
+	await lk.inventory()
+	await lk.map()
+	await lk.lab()
+	await lk.forge()
+	for k in ["smelter", "workbench", "anvil"]:
+		await lk.station(k)
+	await pad.frames(30)
+	_why_still()
+	_end()
+	if OS.get_environment("BOT_STOP") == "menus":
+		return
+
+	_begin("Walking and dodging", "Moving about")
+	await _walk_to(_open_ground(), 14.0, "open ground near the cave mouth")
+	await lk.still_watch()
+	await lk.walk_film()
+	await lk.dodge_film()
+	if not _open_screens().is_empty():
+		_fail("GAME BUG: dodging (A) opened %s: A is the controller's dodge and its use button too" % ", ".join(_open_screens()))
+		await _close_screens()
+	_end()
+
+	_begin("Mine rock with the pickaxe", "Gathering")
+	lk.film_at_work("pickaxe_rock", "The pickaxe on rock", 2, 1.2, 90)
+	await _mine(LandMap.ROCK, "stone")
+	lk.cut()
+	_end()
+	_begin("Mine tin ore", "Gathering")
+	lk.film_at_work("pickaxe_tin", "The pickaxe on tin ore", 2, 1.2, 90)
+	await _mine(LandMap.TIN, "tin_ore")
+	lk.cut()
+	_end()
+	_begin("Fell a tree with the axe", "Gathering")
+	lk.film_at_work("axe_pine", "The axe on a pine, to its fall", 2, 1.8, 150)
+	await _fell()
+	await pad.frames(60)
+	lk.cut()
+	_end()
+
+	_begin("Each weapon in the air", "Fighting")
+	await _walk_to(_open_ground(), 14.0, "open ground near the cave mouth")
+	for w in ["sword", "bow", "hammer", "staff"]:
+		await lk.weapon_film(w)
+	_end()
+	_begin("Hammer against goblins (filmed)", "Fighting")
+	lk.kill_film()
+	await _fight("hammer", ["goblins"])
+	lk.cut()
+	_end()
+
+	for a in ["mouth"] + Array(Look.AREAS) + ["night"]:
+		_begin("Frame rate: %s" % Look.AREA_NAMES.get(a, a), "Speed round the land")
+		await lk.area(a)
+		_end()
+		if OS.get_environment("BOT_STOP") == "area":
+			return
+	LandLight.fixed = 0.0
+
+	_begin("Rattlecrown, every phase (health kept topped up)", "Rattlecrown")
+	lk.boss_film()
+	await _boss(true)
+	lk.cut()
+	_end()
+
+	_begin("Pause menu, back to the title", "Menus and controller")
+	dbg.teleport(0, _player().spawn_point)
+	_skip = 3
+	await pad.frames(30)
+	_remember()
+	await _to_title()
+	_end()
+	_begin("Load the same character and world", "Saving and loading")
+	await _load_game()
+	_end()
+	if _game() != null:
+		dbg = Debug.new(_game())
+		_begin("Everything still there after loading", "Saving and loading")
+		await _compare()
+		_end()
+		_begin("The map after loading", "Menus and controller")
+		await _clear_cards()
+		await lk.map(true)
+		_end()
+		await _shot("loaded")
+	LandLight.fixed = -1.0
+
+
+## Open ground near the cave mouth, well away from anything A would use (the forge's door, stations, chests).
+func _open_ground() -> Vector2:
+	var g = _game()
+	var nav = g.foes.nav
+	var home: Vector2 = _player().spawn_point
+	var c := Nav.tile_of(home)
+	for r in range(3, 30):
+		for k in 24:
+			var a := float(k) * TAU / 24.0
+			var t := c + Vector2i(roundi(cos(a) * r), roundi(sin(a) * r))
+			var m := Nav.middle_of(t)
+			if not nav.is_free(t) or nav.steps(home, m) < 0:
+				continue
+			var clear := true
+			for d in [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2), Vector2i(0, 2), Vector2i(-2, -2), Vector2i(2, 2), Vector2i(-2, 2), Vector2i(2, -2)]:
+				if not nav.is_free(t + d):
+					clear = false
+			for it in g.interactables:
+				if (it["at"] as Vector2).distance_to(m) < float(it.get("radius", 40.0)) + 48.0:
+					clear = false
+			if clear:
+				return m
+	_note("found no open ground clear of the things A uses near the cave mouth")
+	return home
+
+
+## Says why the player cannot move, if it cannot.
+func _why_still() -> void:
+	var p = _player()
+	var g = _game()
+	var why: Array = []
+	if paused: why.append("the game is paused")
+	if p.frozen: why.append("the player is frozen")
+	if g.ui.busy(): why.append("a card is up")
+	if p.get("need_release") == true: why.append("the player waits for the buttons to be let go")
+	if not _open_screens().is_empty(): why.append(", ".join(_open_screens()) + " open")
+	if g.packs != null and not g.packs.allowed: why.append("the inventory is not allowed")
+	print("BOT  still? ", why, " in hand: ", g.tools.tool_of(0), " weapon ", g.builds[0].weapon())
+
+
 # --- Pictures and the report -------------------------------------------------------------------
 
 func _shot(name: String) -> void:
@@ -1341,7 +1511,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")
