@@ -21,9 +21,12 @@ SECTIONS = [
     ("Saving and loading", "Back to the title, then the same character and world again: is everything still there?"),
     ("Crafting", "Smelter, workbench, anvil and every recipe."),
     ("Fighting", "Goblins and hounds with each weapon and its runes."),
-    ("Rattlecrown", "The four-phase boss fight."),
+    ("Rattlecrown", "The four-phase boss fight, started the way the lab starts it (everybody taken into his Throne Room)."),
 ]
-LATER = {"Crafting": "batch 5 (every recipe)", "Fighting": "batch 2", "Rattlecrown": "batches 2 and 3"}
+LATER = {"Crafting": "batch 5 (every recipe)"}
+WEAPON = {"sword": "Sword", "bow": "Bow", "hammer": "Hammer", "staff": "Staff"}
+WHAT = {"goblins": "goblins", "hounds": "hounds", "creatures": "moor creatures", "wildlife": "wildlife"}
+END = {"won": "Won", "fell": "Fell", "time": "Out of time", "unreached": "Couldn't reach them", "gone": "Game closed"}
 SLOW_MS = 16.7
 
 
@@ -53,8 +56,55 @@ def plain(note):
     if n.startswith("GAME BUG: "):
         return "bug", n[len("GAME BUG: "):]
     if note.startswith("PROBLEM: "):
-        return "stuck", n
+        return "stuck" if n.startswith("stuck ") else "trouble", n
     return "note", n
+
+
+def fight_table(runs):
+    """Every fight of every run: weapon, against what, how it ended, how long, damage taken, dodges, runes."""
+    rows = []
+    for r in runs:
+        for f in r.get("fights", []):
+            foes = ", ".join("%d %s" % (n, k.replace("_", " ")) for k, n in f.get("enemies", {}).items())
+            rows.append("<tr><td>%s<span class=\"seeds\">world %s</span></td><td>%s<span class=\"seeds\">%s</span></td><td class=\"%s\">%s</td><td>%.0f s</td><td>%d/%d</td><td>%.0f</td><td>%d</td><td>%d</td></tr>" % (
+                esc(WEAPON.get(f["weapon"], f["weapon"])), esc(r["seed"]), esc(WHAT.get(f["what"], f["what"])), esc(foes),
+                "won" if f["end"] == "won" else "lost", esc(END.get(f["end"], f["end"])), f["seconds"], f["kills"], f["foes"],
+                f["taken"], f["dodges"], f["runes"]))
+    if not rows:
+        return ""
+    # One line for each weapon: how often it won.
+    tally = {}
+    for r in runs:
+        for f in r.get("fights", []):
+            w = tally.setdefault(f["weapon"], [0, 0, f["what"]])
+            w[0] += f["end"] == "won"
+            w[1] += 1
+    summary = "; ".join("%s won %d of %d against %s" % (WEAPON.get(k, k), v[0], v[1], WHAT.get(v[2], v[2])) for k, v in tally.items())
+    return ('<p><b>%s.</b></p>' % esc(summary)) + ('<div class="tbl"><table><thead><tr><th>Weapon</th><th>Against</th><th>Result</th><th>Time</th><th>Beaten</th>'
+            '<th>Damage taken</th><th>Dodges</th><th>Runes</th></tr></thead><tbody>%s</tbody></table></div>'
+            '<p class="what">Health is 100. Each fight starts at full health. "Fell" is how the fight ended, not a bug.</p>' % "".join(rows))
+
+
+def boss_table(runs):
+    """Rattlecrown's runs: fair (to the first fall) and with health topped up (to see every phase)."""
+    rows = []
+    for r in runs:
+        for b in r.get("boss", []):
+            ph = b.get("phases", {})
+            cells = "".join("<td>%s</td>" % ("%.0f s" % ph[str(n)] if str(n) in ph else "&ndash;") for n in (1, 2, 3, 4))
+            res = END.get(b["end"], b["end"])
+            if b["end"] == "won":
+                res = "Won" + ("" if b.get("twice", True) else " (no thread!)")
+            elif b.get("phase_end", 0) > 1:
+                res += " (him %.0f/%.0f)" % (b.get("boss_hp", 0), b.get("boss_max", 0))
+            rows.append("<tr><td>%s<span class=\"seeds\">world %s</span></td>%s<td class=\"%s\">%s</td><td>%.0f s</td><td>%.0f</td></tr>" % (
+                "Topped up" if b.get("topped") else "Fair", esc(r["seed"]), cells, "won" if b["end"] == "won" else "lost",
+                esc(res), b["seconds"], b["taken"]))
+    if not rows:
+        return ""
+    return ('<div class="tbl"><table><thead><tr><th>Run</th><th>Phase 1</th><th>2</th><th>3</th><th>4</th><th>Result</th>'
+            '<th>Time</th><th>Damage taken</th></tr></thead><tbody>%s</tbody></table></div>'
+            '<p class="what">Phase columns say when each phase began. "Fair" stops at the first fall. "Topped up" refills health below half, to check every phase and the win work.</p>' % "".join(rows))
 
 
 def main():
@@ -140,7 +190,9 @@ def main():
                 kind, text = plain(n)
                 if kind == "note" and not text.startswith("the bot ") and not text.startswith("saved characters"):
                     facts.append(text[0].upper() + text[1:])
-        state = "good" if not probs else ("bug" if any(p["kind"] == "bug" for p in probs) else "stuck")
+        state = "good" if not probs else ("bug" if any(p["kind"] == "bug" for p in probs) else probs[0]["kind"])
+        if name in ("Fighting", "Rattlecrown"):
+            facts = []          # (these two get a table of their own instead)
         line = "%d of %d steps played through cleanly over %d run%s." % (ok, len(items), len(runs), "" if len(runs) == 1 else "s")
         cards.append(dict(name=name, what=what, state=state, line=line, probs=probs, facts=facts[:7]))
 
@@ -167,29 +219,31 @@ def main():
 
     pics = []
     for r in sorted(shown, key=lambda r: not r.get("window")):
-        for nm in ["arrived", "mined", "felled", "loaded"]:
+        for nm in ["arrived", "mined", "felled", "fought", "boss", "loaded"]:
             p = os.path.join(r["dir"], nm + ".png")
             if os.path.exists(p):
                 pics.append((nm, picture(p)))
         if pics:
             break
     hero = pics[1][1] if len(pics) > 1 else (pics[0][1] if pics else "")
-    cap = {"arrived": "Arriving at the cave mouth", "mined": "After mining rock and tin", "felled": "After felling a pine", "loaded": "Back in after loading the save"}
+    cap = {"arrived": "Arriving at the cave mouth", "mined": "After mining rock and tin", "felled": "After felling a pine", "fought": "After the fights", "boss": "In Rattlecrown's Throne Room", "loaded": "Back in after loading the save"}
 
-    chip = {"good": ("Played fine", "good"), "bug": ("Bug found", "bug"), "stuck": ("Bot got stuck", "stuck"), "later": ("Not tested yet", "later")}
+    chip = {"good": ("Played fine", "good"), "bug": ("Bug found", "bug"), "stuck": ("Bot got stuck", "stuck"), "trouble": ("Needs a look", "stuck"), "later": ("Not tested yet", "later")}
+    tag = {"bug": "Bug:", "stuck": "Stuck:", "trouble": "Needs a look:"}
     sec_html = []
     for c in cards:
         label, cls = chip[c["state"]]
         probs = "".join(
             '<li class="%s"><b>%s</b> %s<span class="seeds">World%s %s</span></li>' % (
-                p["kind"], "Bug:" if p["kind"] == "bug" else "Stuck:", esc(p["text"]), "" if len(p["seeds"]) == 1 else "s",
+                "bug" if p["kind"] == "bug" else "stuck", tag[p["kind"]], esc(p["text"]), "" if len(p["seeds"]) == 1 else "s",
                 esc(", ".join(str(s) for s in p["seeds"]))) for p in c["probs"])
         facts = "".join("<li>%s</li>" % esc(f) for f in c["facts"])
         sec_html.append(
-            '<section class="card %s"><header><h3>%s</h3><span class="chip %s">%s</span></header><p class="what">%s</p><p>%s</p>%s%s</section>' % (
-                cls, esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
+            '<section class="card %s%s"><header><h3>%s</h3><span class="chip %s">%s</span></header><p class="what">%s</p><p>%s</p>%s%s%s</section>' % (
+                cls, " wide" if c["name"] in ("Fighting", "Rattlecrown") and c["state"] != "later" else "", esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
                 '<ul class="probs">%s</ul>' % probs if probs else "",
-                '<ul class="facts">%s</ul>' % facts if facts else ""))
+                '<ul class="facts">%s</ul>' % facts if facts else "",
+                fight_table(runs) if c["name"] == "Fighting" else (boss_table(runs) if c["name"] == "Rattlecrown" else "")))
     perf_state = "good" if not total or slow / total < 0.005 else "stuck"
     sec_html.append(
         '<section class="card %s"><header><h3>Speed</h3><span class="chip %s">%s</span></header><p class="what">How hard the game works each frame, and how long the loading screens take.</p><p>%s</p>%s<p>%s</p></section>' % (
@@ -243,6 +297,10 @@ ul{padding-left:18px;margin:8px 0}
 code{font-size:13px;overflow-wrap:anywhere;color:var(--blue)}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%%,280px),1fr));gap:14px;margin-bottom:30px}
 figure{margin:0}figure img{width:100%%;display:block;border:2px solid #3a3058}figcaption{font-size:13px;color:var(--dim);margin-top:4px}
+.tbl{overflow-x:auto;margin:10px 0 4px}table{border-collapse:collapse;font-size:13px;width:100%%}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #3a3058;vertical-align:top}th{color:var(--dim);font-weight:600}
+td.won{color:#9fe07f}td.lost{color:var(--amber)}
+.card.wide{grid-column:1/-1}
 footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 </style></head><body><div class="wrap">
 <div class="top"><div>

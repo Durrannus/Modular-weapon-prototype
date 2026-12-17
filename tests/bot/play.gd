@@ -5,11 +5,15 @@ extends SceneTree
 ## buttons through Godot's own input, so the menus and the player read them exactly as they read a Steam Deck's).
 ## It makes a new character in a new world, walks about, mines rock and ore, fells a tree, goes back to the title
 ## through the pause menu, loads the same character and world again and checks that nothing was lost.
+## Then (batch 2) it fights: each of the four weapons against a group of goblins, hounds or the moor's creatures,
+## dodging wind-ups with A and firing the rune with RB, and Rattlecrown twice (played fair to the first fall, and with
+## its health kept topped up to see all four phases, the win and the Twice thread). The debug mode (tests/bot/debug.gd)
+## only sets the fights up and reads the numbers; "walk_only" leaves the fights out.
 ## All the while it watches for what a tester would hate: script errors (every one, with where it happened),
 ## getting stuck (the player not getting anywhere, a screen that never lets go), and slow frames (how long the
 ## computer took over each frame: the game's own work, not the drawing, which depends on the machine).
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- [seed=123456] [out=/tmp/bot] [shots]
+##   godot --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- [seed=123456] [out=/tmp/bot] [shots] [walk_only]
 ##   tests/bot/run.sh [seed=...]             (the same, plus a quick look through the game's printed output)
 ##
 ## "shots" needs a window (leave out --headless; xvfb-run works): it saves pictures in the Highlands at set moments.
@@ -23,6 +27,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Title := preload("res://scripts/ui/title.gd")
+const Debug := preload("res://tests/bot/debug.gd")
 
 const TILE := 32.0
 const SLOW_MS := 16.7            # a frame that takes longer than this cannot keep 60 a second
@@ -61,16 +66,24 @@ var boot: Node
 var out := "/tmp/bot"
 var seed_value := 0
 var shots := false
+var only_walk := false            # batch 1's steps only (no fights)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
 var cur := {}
 var stuck_events: Array = []
 var _last_us := 0
 var _frame_ms := PackedFloat32Array()
+var _frame_at := PackedFloat32Array()     # seconds into the step each timed frame ended
 var _skip := 0                    # frames not to time (the one that was the loading screen's)
 var expect := {}                  # what was done before saving, to compare after loading
 var game_seconds := 0.0
 var rng := RandomNumberGenerator.new()   # the bot's own dice (seeded by the world's number: a run repeats exactly)
 var loading_s := []                      # [what, seconds of real time] for each world opened
+var fights: Array = []                   # one entry per fight: what it was, how it went (for the rundown's numbers)
+var boss_runs: Array = []                # one entry per Rattlecrown run
+var dbg: Debug                           # the debug mode (tests/bot/debug.gd): reads the game and sets up tests
+var _last_card := ""
+var opened_in_fight := {}         # screens a fight opened by itself (each told once)
+var falls := 0                           # times the player's health ran out (the player's own signal)
 
 
 func _init() -> void:
@@ -81,6 +94,8 @@ func _init() -> void:
 			out = a.substr(4).rstrip("/")
 		elif a == "shots":
 			shots = true
+		elif a == "walk_only":
+			only_walk = true
 	if seed_value <= 0:
 		randomize()
 		seed_value = 100000 + randi() % 900000
@@ -112,6 +127,7 @@ func _on_frame() -> void:
 		_skip -= 1
 	elif _last_us > 0 and not cur.is_empty():
 		_frame_ms.append((now - _last_us) / 1000.0)
+		_frame_at.append(game_seconds - float(cur.get("t0", game_seconds)))
 	_last_us = now
 	game_seconds += 1.0 / 60.0
 
@@ -121,6 +137,7 @@ func _on_frame() -> void:
 func _begin(name: String, section: String) -> void:
 	cur = {"name": name, "section": section, "ok": true, "notes": [], "t0": game_seconds}
 	_frame_ms = PackedFloat32Array()
+	_frame_at = PackedFloat32Array()
 	catcher.step = name
 	print("BOT  step: " + name)
 
@@ -139,11 +156,14 @@ func _end() -> void:
 	pad.let_go()
 	var f := {"n": _frame_ms.size(), "slow": 0, "worst_ms": 0.0, "mean_ms": 0.0}
 	var total := 0.0
-	for ms in _frame_ms:
+	for n in _frame_ms.size():
+		var ms := _frame_ms[n]
 		total += ms
 		if ms > SLOW_MS:
 			f["slow"] += 1
-		f["worst_ms"] = maxf(f["worst_ms"], ms)
+		if ms > f["worst_ms"]:
+			f["worst_ms"] = ms
+			f["worst_at"] = _frame_at[n] if n < _frame_at.size() else 0.0
 	if _frame_ms.size() > 0:
 		f["mean_ms"] = total / _frame_ms.size()
 	cur["frames"] = f
@@ -183,6 +203,21 @@ func _play() -> void:
 	await _fell()
 	_end()
 	await _shot("felled")
+
+	if _game() != null and not only_walk:
+		dbg = Debug.new(_game())
+		_player().knocked_out.connect(func(_p): falls += 1)
+		for f in FIGHTS:
+			_begin(f["name"], "Fighting")
+			await _fight(f["weapon"], f["what"])
+			_end()
+		await _shot("fought")
+		_begin("Rattlecrown, played fair (no help)", "Rattlecrown")
+		await _boss(false)
+		_end()
+		_begin("Rattlecrown, every phase (health kept topped up)", "Rattlecrown")
+		await _boss(true)
+		_end()
 
 	_begin("Pause menu, back to the title", "Menus and controller")
 	_remember()
@@ -299,7 +334,8 @@ func _arrive() -> void:
 	var took := (Time.get_ticks_msec() - t0) / 1000.0
 	loading_s.append([cur.get("name", ""), took])
 	_note("the world took %.1f s of real time to make and open (world number %d)" % [took, _game().world_seed])
-	_frame_ms = PackedFloat32Array()          # (the loading screen's long frames are counted as loading, not as slow play)
+	_frame_ms = PackedFloat32Array()
+	_frame_at = PackedFloat32Array()          # (the loading screen's long frames are counted as loading, not as slow play)
 	_skip = 2
 	await pad.frames(30)
 	var g = _game()
@@ -642,6 +678,434 @@ func _fell() -> void:
 	_fail("no tree the player can walk up to near the cave mouth")
 
 
+# --- Fighting (batch 2) ------------------------------------------------------------------------
+# The bot fights the way a player does, on the pretend controller: the left stick keeps it at its weapon's distance,
+# the right stick aims, X strikes, RB fires the rune when it is ready, A dodges when an enemy close by winds up.
+# The debug mode only sets each fight up (takes the player near a group, fills health between fights) and reads the
+# numbers. Each fight is one weapon against one kind of group.
+
+const FIGHTS := [
+	{"name": "Sword against goblins", "weapon": "sword", "what": ["goblins"]},
+	{"name": "Bow against hounds", "weapon": "bow", "what": ["hounds"]},
+	{"name": "Hammer against goblins", "weapon": "hammer", "what": ["goblins", "hounds"]},
+	{"name": "Staff against the moor's creatures", "weapon": "staff", "what": ["creatures", "hounds"]},
+]
+const FIGHT_LIMIT := 150.0       # seconds of play a fight may take
+const NO_HIT_LIMIT := 30.0       # seconds with no blow landing before the bot calls the enemies out of its reach
+## How far from its target the bot tries to stand with each weapon: [nearest, furthest] in world units.
+const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
+## An enemy in one of these is about to strike: a player near it dodges.
+const WINDUPS := ["windup", "crouch", "lunge", "swing", "throw", "cast", "pound_windup", "smash_windup", "spin_windup",
+	"grab_windup", "spin", "grab_lunge", "smash", "pound", "charge"]
+const DODGE_NEAR := 70.0
+
+
+## A card or a talk over the game (a new level, Pip, a find): read it as a player would, then put it away with A.
+## Notes what it said, once per card. False if it would not go.
+func _clear_cards() -> bool:
+	var g = _game()
+	if g == null or not g.ui.busy():
+		return true
+	var tries := 0
+	while g.ui.busy() and tries < 16:
+		var said := str(g.ui.card_title) if str(g.ui.card_title) != "" else (str(g.ui.lines[g.ui.line_i]) if g.ui.talking() else "a cutscene")
+		if said != _last_card:
+			_last_card = said
+			_note("a card came up over the game: \"%s\" (put away with A)" % said.strip_edges().replace("\n", " "))
+		await pad.press(JOY_BUTTON_A, 4, 24)
+		tries += 1
+	if g.ui.busy():
+		_fail("a card over the game would not go away with A")
+		return false
+	await pad.frames(10)
+	return true
+
+
+## Swaps (right stick click) until `weapon` is the one carried, and puts it in the hand (the cross up).
+func _arm(weapon: String) -> bool:
+	var g = _game()
+	if not await _clear_cards():
+		return false
+	var tries := 0
+	while str(g.builds[0].weapon()) != weapon and tries < 5:
+		await pad.press(JOY_BUTTON_RIGHT_STICK, 4, 10)
+		tries += 1
+	if str(g.builds[0].weapon()) != weapon:
+		_fail("could not swap to the %s with the right stick (carrying: %s)" % [weapon, g.builds[0].weapon()])
+		return false
+	if not g.tools.weapon_in_hand(0):
+		await pad.press(JOY_BUTTON_DPAD_UP)
+	if not g.tools.weapon_in_hand(0):
+		_fail("the %s is carried but the cross (up) did not put it in the hand" % weapon)
+		return false
+	var runes: Array = (_player().weapon.get("abilities", []) as Array).map(func(a): return str(a.get("id", "?")))
+	_note("%s in hand after %d swap(s); its rune(s): %s" % [weapon, tries, ", ".join(runes) if not runes.is_empty() else "none"])
+	return true
+
+
+## A group of one of these kinds to fight, nearest the cave mouth first, not one walled in the Scrapyard.
+func _pick_group(kinds: Array) -> Dictionary:
+	var g = _game()
+	var from: Vector2 = g.players[0].spawn_point
+	var best := {}
+	var best_d := INF
+	for what in kinds:
+		for gr in dbg.groups(what):
+			if gr["room"] or g.foes.quiet.has(gr["i"]) or g.foes.packs.has(gr["i"]):
+				continue
+			if (g.foes.fallen.get(gr["i"], {}) as Dictionary).size() >= int(gr["members"]):
+				continue
+			var d: float = (gr["home"] as Vector2).distance_to(from)
+			if d < best_d:
+				best_d = d
+				best = gr
+		if not best.is_empty():
+			return best
+	return best
+
+
+## Open ground about `tiles` tiles from `home`, that walks to it.
+func _stand_near(home: Vector2, tiles: int) -> Vector2:
+	var nav = _game().foes.nav
+	var c := Nav.tile_of(home)
+	for r in range(tiles, tiles + 6):
+		for k in 16:
+			var a := float(k) * TAU / 16.0 + rng.randf() * 0.2
+			var t := c + Vector2i(roundi(cos(a) * r), roundi(sin(a) * r))
+			if not nav.is_free(t):
+				continue
+			var s: int = nav.steps(Nav.middle_of(t), home)
+			if s >= 0 and s <= r * 2:
+				return Nav.middle_of(t)
+	return Vector2.INF
+
+
+func _fight(weapon: String, kinds: Array) -> void:
+	var g = _game()
+	if g == null:
+		return
+	var gr := _pick_group(kinds)
+	if gr.is_empty():
+		_fail("no group of %s left on this land to fight" % " or ".join(kinds))
+		return
+	var at := _stand_near(gr["home"], 9)
+	if at == Vector2.INF:
+		_fail("no open ground near the %s at %s" % [gr["what"], Nav.tile_of(gr["home"])])
+		return
+	dbg.heal(0)
+	dbg.teleport(0, at)
+	_skip = 3                  # (the land is painted all at once round the new spot: the debug mode's, not the game's)
+	await pad.frames(10)
+	if not await _arm(weapon):
+		return
+	if not await _until(func(): return g.foes.packs.has(gr["i"]), 6.0):
+		_fail("the %s at %s never came onto the land" % [gr["what"], Nav.tile_of(gr["home"])])
+		return
+	var pack = g.foes.packs[gr["i"]]
+	var kinds_now := {}
+	for e in pack.living():
+		var k := str(e.kind) + (" (elite)" if e.elite else "")
+		kinds_now[k] = int(kinds_now.get(k, 0)) + 1
+	_note("fighting a group of %s: %s" % [gr["what"], ", ".join(kinds_now.keys().map(func(k): return "%d %s" % [kinds_now[k], k]))])
+	var r: Dictionary = await _brawl(weapon, func(): return pack.living(), FIGHT_LIMIT, false)
+	r["what"] = gr["what"]
+	r["weapon"] = weapon
+	r["enemies"] = kinds_now
+	fights.append(r)
+	var how := {"won": "won", "fell": "the player fell", "time": "ran out of time", "unreached": "could not reach them"}
+	var left := "" if r["end"] == "fell" else " (health %.0f of %.0f at the end)" % [r["hp_left"], r["max_hp"]]
+	_note("%s in %.0f s: %d of %d enemies beaten, %.0f damage taken%s, %d dodge(s), rune used %d time(s)" % [
+		how.get(r["end"], r["end"]), r["seconds"], r["kills"], r["foes"], r["taken"], left, r["dodges"], r["runes"]])
+	if r["end"] == "unreached":
+		_fail("for %.0f s no blow landed: the %s kept out of the bot's reach (or the blows do not land)" % [NO_HIT_LIMIT, gr["what"]])
+	elif r["end"] == "time":
+		_fail("the fight was not over after %.0f s" % FIGHT_LIMIT)
+	elif r["end"] == "fell":
+		_note("(falling is not a fault of the game: it is the fight's outcome)")
+	if r["runes"] == 0:
+		_fail("RB never fired the %s's rune in the whole fight" % weapon)
+	pad.let_go()
+	dbg.heal(0)
+	await pad.frames(30)
+
+
+## Fights whoever `foes_of` gives until they are all down, the player falls, or `limit` seconds go by.
+## `topped`: the player's health is filled again whenever it gets low (the boss's every-phase run).
+## Returns {end: won/fell/time/unreached, seconds, kills, foes, taken, hp_left, max_hp, dodges, runes, hits}.
+func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_tick := Callable()) -> Dictionary:
+	var g = _game()
+	var p = _player()
+	var keep: Array = KEEP.get(weapon, [30.0, 50.0])
+	var t := 0.0
+	var seen := {}                 # every enemy met: node -> its health when last seen
+	var taken := 0.0
+	var last_hp: float = p.hp
+	var falls_at := falls
+	var dodges := 0
+	var runes := 0
+	var dodge_cd := 0.0
+	var last_dodge := -9.0
+	var swing_t := 0
+	var rune_cd := 2.0
+	var since_hit := 0.0
+	var dealt := 0.0
+	var way := PackedVector2Array()
+	var way_t := 0.0
+	var holding := 0.0
+	var rune_check := -1.0           # a moment after RB goes down: did the rune go off?
+	var used_before := 0.0
+	var end := "time"
+	while t < limit:
+		await physics_frame
+		var dt := 1.0 / 60.0
+		t += dt
+		if _game() == null or not is_instance_valid(p):
+			end = "gone"
+			break
+		if on_tick.is_valid() and on_tick.call() == true:
+			end = "won"
+			break
+		var screens := _open_screens()
+		if not screens.is_empty():
+			pad.release(JOY_BUTTON_X)
+			pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+			holding = 0.0
+			var what := ", ".join(screens)
+			if not opened_in_fight.has(what):
+				opened_in_fight[what] = true
+				if t - last_dodge < 0.8:
+					_fail("GAME BUG: in the middle of a fight a dodge (A) opened %s and stopped the game. On a controller A is both dodge and use, so dodging beside a chest opens its lid, and its inventory comes up a moment later with enemies all round" % what)
+				else:
+					_fail("GAME BUG: in the middle of a fight %s opened by itself and stopped the game (the bot pressed only X, A, RB and the sticks)" % what)
+			await _close_screens()
+			continue
+		if g.ui.busy():
+			pad.release(JOY_BUTTON_X)
+			pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+			holding = 0.0
+			var f0 := game_seconds
+			await _clear_cards()
+			t += game_seconds - f0
+			last_hp = p.hp
+			continue
+		# What it has taken and dealt.
+		if p.hp < last_hp:
+			taken += last_hp - p.hp
+		if falls > falls_at:
+			end = "fell"
+			# Falling wakes the player at the cave mouth: how long did the game take over that?
+			var f0 := Time.get_ticks_usec()
+			await physics_frame
+			await physics_frame
+			var ms := (Time.get_ticks_usec() - f0) / 1000.0
+			if ms > 250.0:
+				_fail("SLOW: after falling, the game froze for %.1f s while the player woke at the cave mouth (%.0f tiles away) on the bot's computer" % [ms / 1000.0, p.fell_at.distance_to(p.global_position) / TILE])
+			break
+		if topped and p.hp < p.max_hp * 0.5:
+			dbg.heal(0)
+		last_hp = p.hp
+		var living: Array = foes_of.call()
+		for e in living:
+			if not seen.has(e):
+				seen[e] = float(e.hp)
+			elif float(e.hp) < float(seen[e]):
+				dealt += float(seen[e]) - float(e.hp)
+				seen[e] = float(e.hp)
+				since_hit = 0.0
+		for e in seen.keys():
+			if not is_instance_valid(e) or e.dead:
+				if float(seen[e]) > 0.0:
+					dealt += float(seen[e])
+					since_hit = 0.0
+				seen[e] = 0.0
+		since_hit += dt
+		if living.is_empty():
+			if not on_tick.is_valid():
+				end = "won"
+				break
+			pad.walk(Vector2.ZERO)
+			continue
+		if since_hit > NO_HIT_LIMIT and not topped:
+			end = "unreached"
+			var near_e = null
+			for e in living:
+				if near_e == null or p.global_position.distance_to(e.global_position) < p.global_position.distance_to(near_e.global_position):
+					near_e = e
+			if near_e != null:
+				_note("at the end the nearest was a %s%s, %.0f tiles away (doing: %s)" % [near_e.kind, " (elite)" if near_e.elite else "",
+					p.global_position.distance_to(near_e.global_position) / TILE, str(near_e.get("mode"))])
+			break
+		# Who to go for: the nearest one that can be hurt.
+		var at: Vector2 = p.global_position
+		var target = null
+		var best := INF
+		for e in living:
+			var d: float = at.distance_to(e.global_position) + (400.0 if e.immune else 0.0)
+			if e == _boss_node():
+				d -= 120.0             # (the boss first, when he can be hurt: his adds only when they are closer by far)
+			if d < best:
+				best = d
+				target = e
+		var to: Vector2 = target.global_position - at
+		var dist := to.length()
+		# Danger first: something near winding up its blow.
+		dodge_cd -= dt
+		if dodge_cd <= 0.0:
+			for e in living:
+				var m = e.get("mode")
+				if m == null:
+					m = e.get("state")
+				if str(m) in WINDUPS and at.distance_to(e.global_position) < DODGE_NEAR + float(e.radius) * 2.0:
+					var away: Vector2 = (at - e.global_position).normalized()
+					pad.walk(away.rotated(0.6 if rng.randf() < 0.5 else -0.6))
+					pad.hold(JOY_BUTTON_A)
+					await pad.frames(3)
+					pad.release(JOY_BUTTON_A)
+					dodges += 1
+					last_dodge = t
+					dodge_cd = 0.9
+					t += 3.0 / 60.0
+					break
+		# Keep the weapon's distance: walk in (round the rock when far), back off, or circle a little.
+		var move := Vector2.ZERO
+		if dist > keep[1]:
+			if dist > 70.0:
+				way_t -= dt
+				if way_t <= 0.0 or way.is_empty():
+					way = g.foes.nav.path(at, target.global_position)
+					way_t = 0.5
+				while way.size() > 1 and at.distance_to(way[0]) < 14.0:
+					way.remove_at(0)
+				move = ((way[0] if not way.is_empty() else target.global_position) - at).normalized()
+			else:
+				move = to.normalized()
+		elif dist < keep[0]:
+			move = -to.normalized() * 0.8
+		else:
+			move = to.normalized().orthogonal() * 0.35
+		pad.walk(move)
+		pad.aim(to.normalized())
+		# Strike: X tapped (down 3 ticks, up 5), as a player taps through the combo.
+		swing_t = (swing_t + 1) % 8
+		if dist < keep[1] + 40.0:
+			if swing_t == 0:
+				pad.hold(JOY_BUTTON_X)
+			elif swing_t == 3:
+				pad.release(JOY_BUTTON_X)
+		else:
+			pad.release(JOY_BUTTON_X)
+		# The rune (RB) whenever it is ready and an enemy is in reach. A hold rune (Whirlwind, Lance) is held.
+		rune_cd -= dt
+		if rune_check > 0.0:
+			rune_check -= dt
+			if rune_check <= 0.0 and (float(p.ability_used[0]) != used_before or p.hold_button == 0):
+				runes += 1
+		if holding > 0.0:
+			holding -= dt
+			if holding <= 0.0:
+				pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+		elif rune_cd <= 0.0 and dist < keep[1] + 60.0 and p.ability_ready(0):
+			used_before = float(p.ability_used[0])
+			pad.hold(JOY_BUTTON_RIGHT_SHOULDER)
+			holding = 1.2
+			rune_check = 0.25
+			rune_cd = 3.0
+	pad.release(JOY_BUTTON_X)
+	pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+	pad.walk(Vector2.ZERO)
+	pad.aim(Vector2.ZERO)
+	var kills := 0
+	for e in seen.keys():
+		if float(seen[e]) <= 0.0:
+			kills += 1
+	return {"end": end, "seconds": t, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
+		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes}
+
+
+func _boss_node():
+	var g = _game()
+	if g == null or g.crown == null:
+		return null
+	var b = g.crown.get("boss")
+	return b if b != null and is_instance_valid(b) and not b.immune else null
+
+
+## Rattlecrown (the lab's start: everybody into his Throne Room). `topped`: the player's health is filled whenever it
+## gets low, so every phase is reached and checked; otherwise played fair, to the first fall.
+func _boss(topped: bool) -> void:
+	var g = _game()
+	if g == null:
+		return
+	if g.crown == null or not g.crown.ok():
+		_fail("this world has no Rattlecrown to fight")
+		return
+	await _arm("sword")
+	dbg.heal(0)
+	var why := dbg.start_boss()
+	if why != "":
+		_fail("his fight would not start: " + why)
+		return
+	_skip = 3
+	await pad.frames(20)
+	var phases := {}               # phase -> seconds it began
+	var t0 := game_seconds
+	var tick := func() -> bool:
+		var st: Dictionary = dbg.boss_state()
+		var ph := int(st.get("phase", 0))
+		if ph > 0 and not phases.has(ph):
+			phases[ph] = game_seconds - t0
+			print("BOT    phase %d at %.0f s" % [ph, game_seconds - t0])
+		return str(st.get("stage", "")) == "won"
+	var who := func() -> Array:
+		return dbg.foes_near(_player().global_position, 900.0).map(func(f): return f["node"])
+	var limit := 900.0 if topped else 360.0
+	var r: Dictionary = await _brawl("sword", who, limit, topped, tick)
+	if topped:
+		await _shot("boss")
+	var st: Dictionary = dbg.boss_state()
+	r["phases"] = phases
+	r["topped"] = topped
+	r["phase_end"] = int(st.get("phase", 0)) if r["end"] != "won" else 5
+	r["boss_hp"] = st.get("boss_hp", 0.0)
+	r["boss_max"] = st.get("boss_max", 0.0)
+	var parts: Array = []
+	for ph in [1, 2, 3, 4]:
+		if phases.has(ph):
+			parts.append("phase %d at %.0f s" % [ph, phases[ph]])
+	_note("reached: %s" % (", ".join(parts) if not parts.is_empty() else "no phase"))
+	if r["end"] == "won":
+		_note("WON in %.0f s, %.0f damage taken, %d dodge(s), rune used %d time(s)" % [r["seconds"], r["taken"], r["dodges"], r["runes"]])
+		# The Twice thread falls from him a moment after (crown.gd counts it down).
+		await _until(func(): return g.crown.twice_out, 8.0)
+		r["twice"] = bool(g.crown.twice_out)
+		if g.crown.twice_out:
+			_note("the Twice thread dropped")
+		else:
+			_fail("he was beaten but the Twice thread never dropped")
+	else:
+		var how := {"fell": "the player fell", "time": "ran out of time"}
+		var his := "fighting his three champions, before he got up" if r["phase_end"] <= 1 else "his health %.0f of %.0f" % [r["boss_hp"], r["boss_max"]]
+		_note("%s in phase %d after %.0f s (%s), %.0f damage taken, %d dodge(s), rune used %d time(s)" % [
+			how.get(r["end"], r["end"]), r["phase_end"], r["seconds"], his, r["taken"], r["dodges"], r["runes"]])
+		if topped:
+			_fail("with health kept topped up the bot still did not beat him in %.0f s (stopped in phase %d)" % [limit, r["phase_end"]])
+		if g.crown.fighting():
+			dbg.end_boss()
+			_skip = 3                  # (the debug mode took everybody back: the land is painted all at once there)
+	boss_runs.append(r)
+	# Back where the lab took everybody from, healed, for whatever comes next.
+	await pad.frames(30)
+	if g.crown.fighting():
+		dbg.end_boss()
+		_skip = 3                  # (the debug mode took everybody back: the land is painted all at once there)
+	g.back_boss("rattlecrown")
+	_skip = 3
+	dbg.heal(0)
+	await pad.frames(30)
+	if g.crown.stage == "won":
+		g.crown.stage = "wait"         # (so the next run can start him again; the lab does the same)
+
+
 # --- Saving and loading ------------------------------------------------------------------------
 
 func _remember() -> void:
@@ -736,12 +1200,23 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")
 	print("BOT PASSED" if passed else "BOT FAILED")
 	quit(0 if passed else 1)
+
+
+## Numbers and words only, for the json (no nodes as keys).
+func _plain(runs: Array) -> Array:
+	var out_: Array = []
+	for r in runs:
+		var c := {}
+		for k in r:
+			c[k] = r[k]
+		out_.append(c)
+	return out_
 
 
 func _version() -> String:
