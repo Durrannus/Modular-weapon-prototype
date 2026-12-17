@@ -29,6 +29,7 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Look := preload("res://tests/bot/look.gd")
+const Recipes := preload("res://tests/bot/recipes.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const TILE := 32.0
@@ -76,6 +77,9 @@ var sim_topped := 3               # runs with health topped up (to the win) for 
 var sim_all := false              # every weapon head a player can make or find (Debug.test_weapons), not just the start kit
 var look_mode := false            # BATCH 4 (look.gd): menus, frame rate round the land, loading times, pictures
 var lk: Look
+var recipes_mode := false         # BATCH 5 (recipes.gd): every recipe, where its materials come from, how hard
+var gather_too := false           # and (the first world) get each material for real, timed
+var rc: Recipes
 var _boot_us := 0
 var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
@@ -119,6 +123,10 @@ func _init() -> void:
 		elif a == "look":
 			look_mode = true
 			shots = true
+		elif a == "recipes":
+			recipes_mode = true
+		elif a == "gather":
+			gather_too = true
 		elif a == "all_weapons":
 			sim_all = true
 		elif a.begins_with("part="):
@@ -222,6 +230,9 @@ func _play() -> void:
 		return _finish()
 	if look_mode:
 		await _look()
+		return _finish()
+	if recipes_mode:
+		await _recipes()
 		return _finish()
 
 	_begin("Walk round the cave mouth", "Moving about")
@@ -1471,6 +1482,32 @@ func _shot(name: String) -> void:
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, name])
 
 
+## BATCH 5: every recipe (recipes.gd).
+func _recipes() -> void:
+	var g = _game()
+	dbg = Debug.new(g)
+	rc = Recipes.new(self)
+	await _clear_cards()
+	_begin("Where every material comes from on this land", "Crafting")
+	rc.census()
+	for item in rc.sources:
+		var s: Dictionary = rc.sources[item]
+		if s.has("nearest"):
+			_note("%s: %s; the nearest %s" % [item, s["note"], ("%d tiles' walk from the cave mouth" % int(s["nearest"])) if int(s["nearest"]) >= 0 else "CANNOT BE WALKED TO"])
+			if int(s["nearest"]) < 0 and int(s["count"]) > 0:
+				_fail("no %s the player can walk to from the cave mouth" % item)
+			elif int(s["count"]) == 0:
+				_fail("there is no %s on this land" % item)
+		else:
+			_note("%s: %s" % [item, s["note"]])
+	_end()
+	if gather_too:
+		await rc.gather()
+	_begin("Make every recipe at its station", "Crafting")
+	rc.make_all()
+	_end()
+
+
 func _finish() -> void:
 	pad.let_go()
 	var errors: Array = []
@@ -1511,7 +1548,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")
