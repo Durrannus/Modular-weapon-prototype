@@ -61,12 +61,16 @@ func _dist() -> float:
 # --- Its pictures -------------------------------------------------------------------------
 
 func _art_info() -> Dictionary:
+	var p := painted_info()      # the painted look's still (creature.gd, version 129)
+	if not p.is_empty():
+		return p
 	return Art.json(WILD_BOOK).get("actors", {}).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:
-	var strip: Dictionary = _art_info().get("strips", {}).get(anim, {})
-	return strip_tex(strip.get("box"), WILD_SHEET)
+	var info := _art_info()
+	var strip: Dictionary = info.get("strips", {}).get(anim, {})
+	return strip_tex(strip.get("box"), str(info.get("sheet", WILD_SHEET)))
 
 
 func _art_key() -> String:

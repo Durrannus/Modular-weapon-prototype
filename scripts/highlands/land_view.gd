@@ -13,6 +13,8 @@ const Art := preload("res://scripts/art.gd")
 const Animal := preload("res://scripts/highlands/animal.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const LIGHT_SHADER := preload("res://shaders/highlands_light.gdshader")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
 
 const MAP_UNIT := Art.PIXEL             # world units per pixel of the map's own (16 to a tile): where things stand, what stops you
 const UNIT := 32.0 / Painter.T          # world units per art pixel of the land's pictures (40 to a tile since version 115)
@@ -67,12 +69,15 @@ func _exit_tree() -> void:
 func thing_texture(name: String, frame := 0, snow := false) -> AtlasTexture:
 	var key := "%s#%d%s" % [name, frame, "@snow" if snow else ""]
 	if not _atlas.has(key):
-		var info: Dictionary = Painter.snow_art[name] if snow else Painter.art[name]
+		var info: Dictionary = Painter.art_info(name, snow) if snow else Painter.art[name]
 		var r: Array = info["rect"]
 		var w := int(info.get("frame_w", r[2]))
 		var t := AtlasTexture.new()
 		var sheet := str(info.get("sheet", ""))
-		t.atlas = _texture_of("snow/art_things" if snow else (sheet if sheet != "" else "art_things"))
+		if info.has("piece"):
+			t.atlas = _texture_of(sheet)          # (a painted piece: its snowy picture is on the same sheet, version 129)
+		else:
+			t.atlas = _texture_of("snow/art_things" if snow else (sheet if sheet != "" else "art_things"))
 		t.region = Rect2(int(r[0]) + frame * w, r[1], w, r[3])
 		_atlas[key] = t
 	return _atlas[key]
@@ -101,7 +106,7 @@ func stand(name: String, foot: Vector2, flip := false, snow := false) -> Sprite2
 
 ## Where a thing's picture sits from its feet (art pixels of the picture, `w` wide): its foot pixel's corner on them.
 static func foot_offset(name: String, snow: bool, flip: bool, w: float) -> Vector2:
-	var info: Dictionary = Painter.snow_art[name] if snow else Painter.art[name]
+	var info: Dictionary = Painter.art_info(name, snow) if snow else Painter.art[name]
 	var f: Array = info.get("foot_at", info["foot"])
 	var fx := float(f[0])
 	if flip:
@@ -179,13 +184,15 @@ func _stand_things(c: Dictionary) -> void:
 	var at: Vector2i = c["at"]
 	for t in map.things_in(at.x, at.y):
 		var name := str(t["n"])
-		var snow := Painter.snowy_thing(map, t) and Painter.snow_things.has(name)      # (the stations have no snowy picture)
-		var info: Dictionary = Painter.snow_things.get(name, {}) if snow else Painter.things.get(name, {})
+		var snow := Painter.snowy_thing(map, t) and (Painter.snow_things.has(name) or Painter.painted_snow.has(name))      # (the stations have no snowy picture)
+		# (a painted piece in the snow stops you and stands as it does out of it: version 129)
+		var info: Dictionary = Painter.snow_things.get(name, {}) if snow and not (Painted.ON and Painter.painted_snow.has(name)) else Painter.things.get(name, {})
 		if info.is_empty() or not info.has("rect"):
 			continue              # (a small plant drawn into the ground has no picture of its own: land_grow.gd)
 		var foot := Vector2(float(t["x"]), float(t["y"]))
 		var s := stand(name, foot, bool(t.get("f", false)), snow)
 		s.set_meta("land", name)
+		_feet(s, name, foot, bool(t.get("f", false)))
 		c["things"].append(s)
 		c["by_thing"][LandMap.thing_key(t)] = s
 		if info.has("frames"):
@@ -200,6 +207,34 @@ func _stand_things(c: Dictionary) -> void:
 		if int(r[3]) >= TALL:
 			var f: Array = info["foot"]
 			tall.append([s, Rect2((foot - Vector2(float(f[0]), float(f[1])) + Vector2(4, 0)) * MAP_UNIT, Vector2(float(r[2]) - 8.0, float(r[3]) - 10.0) * MAP_UNIT), foot.y * MAP_UNIT])
+
+
+## The moor's grass in front of a painted tree's, stump's or boulder's foot, or a bank of snow in the snow (version 129,
+## Darren: "every object needs to join the world not look like it's stuck ontop"): a picture of its own over the
+## thing's picture (painted_land.gd `_make_feet`, one of FEET_N by where it stands), so the thing's art is left as drawn.
+func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
+	var pc := str(Painter.art.get(name, {}).get("piece", ""))
+	if pc == "" or not Painted.ON or not Painted.feet_at.has(pc) or not Painter.sheets.has("painted_feet"):
+		return
+	var at: Array = Painted.feet_at[pc]
+	var v := Painter.hsh(int(foot.x), int(foot.y), 29) % Painted.FEET_N
+	var snow := Snow.snowy_px(map, foot)
+	var key := "feet:%s#%d%s" % [pc, v, "@snow" if snow else ""]
+	if not _atlas.has(key):
+		var t := AtlasTexture.new()
+		t.atlas = _texture_of("painted_feet")
+		t.region = Rect2(int(at[0]) + v * int(at[1]), Painted.FEET_H if snow else 0, int(at[1]), Painted.FEET_H)
+		_atlas[key] = t
+	var f := Sprite2D.new()
+	f.name = "Feet"
+	f.texture = _atlas[key]
+	f.centered = false
+	f.flip_h = flip
+	var fx := float(at[2])
+	if flip:
+		fx = float(at[1]) - 1.0 - fx
+	f.offset = Vector2(-fx, -float(Painted.FEET_UP) + SORT_BIAS / UNIT)
+	s.add_child(f)
 
 
 ## The picture of a thing that stands on the land now (null if its chunk is not shown).
@@ -473,7 +508,7 @@ func _tint_things(c: Dictionary) -> void:
 	for s: Sprite2D in c["things"]:
 		if not is_instance_valid(s):
 			continue
-		var tint := Color.WHITE if UNLIT.has(str(s.get_meta("land", ""))) else light_at(s.position + Vector2(0, SORT_BIAS))
+		var tint := Color.WHITE if UNLIT.has(str(s.get_meta("land", ""))) or s.get_meta("glows", false) else light_at(s.position + Vector2(0, SORT_BIAS))
 		s.modulate = Color(tint.r, tint.g, tint.b, s.modulate.a)
 
 

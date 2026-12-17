@@ -46,6 +46,7 @@ extends Node
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Snow := preload("res://scripts/highlands/snow.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
@@ -149,6 +150,7 @@ class Actor extends Node2D:
 	var loop := true
 	var flip := false
 	var size := 1.0                # drawn this much of its pictures' size, about its feet (the smith: the players' size)
+	var shadow := Vector2.ZERO     # half the size of a shadow under its feet, in its pictures' pixels (the painted waystone)
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -192,9 +194,20 @@ class Actor extends Node2D:
 		var box: Array = s["box"]
 		var fw := float(box[2]) / float(frames())
 		_shown = frame()
+		if shadow != Vector2.ZERO:
+			# the ground darkened under it, as the painted land's objects (painted_land.gd _oval): two flat tones
+			draw_set_transform(Vector2(3.0 * PX * size, LIFT + PX * size), 0.0, Vector2(PX, PX) * size)
+			_ellipse(shadow, Color(0, 0, 0, 0.2))
+			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13))
 		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(-PX if flip else PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _ellipse(r: Vector2, c: Color) -> void:
+		var pts := PackedVector2Array()
+		for k in 20:
+			pts.append(Vector2(cos(TAU * k / 20.0) * r.x, sin(TAU * k / 20.0) * r.y))
+		draw_colored_polygon(pts, c)
 
 
 ## The camp's smoke: drawn over everything on the land, by the clock (folk.draw_plume).
@@ -427,7 +440,16 @@ func setup(plan_: Dictionary) -> void:
 		for name in (sbook.get("sprites", {}) as Dictionary):
 			strips[name] = sbook["sprites"][name]
 		var foot: Array = sbook.get("foot", [13, 46])
-		stone = _actor(Art.texture("waystone/waystone.png"), {"strips": strips, "origin_feet": foot}, stone_feet())
+		var stone_sheet := Art.texture("waystone/waystone.png")
+		var painted := _painted_stone()
+		if not painted.is_empty():
+			stone_sheet = painted["sheet"]
+			strips = painted["strips"]
+			foot = painted["foot"]
+		stone = _actor(stone_sheet, {"strips": strips, "origin_feet": foot}, stone_feet())
+		if not painted.is_empty():
+			stone.size = Art.NEW_PX / Actor.PX
+			stone.shadow = painted["shadow"]
 		stone.play("waystone_broken")
 		var solid: Array = sbook.get("solid", [18, 5])
 		_solid(stone_feet(), Vector2(float(solid[0]), float(solid[1])) * UNIT)
@@ -435,6 +457,35 @@ func setup(plan_: Dictionary) -> void:
 		its.append({"at": stone_feet() - Vector2(0, 6), "radius": REACH + 6.0, "lift": 100.0, "text": "The waystone",
 			"words": func(i): return stone_words(i), "can": func(_i): return not mending and travel.is_empty(), "use": func(i): use_stone(i)})
 	_show()
+
+
+## THE PAINTED WAYSTONE (version 129, the art thread's batch 2): one standing stone, so the broken, mending and mended
+## states show the same picture: Claude's choice. Batch 3 (Darren: "Do all but animals", "Yes"): the lit stone has its
+## own picture (the carved spiral glowing amber), never dimmed by the dark (`_glow_stone`), and in the snow both are
+## the snowy pictures. Its pieces' sheet is the painted land's (art/highlands/painted/objects.png). {} when that piece
+## is missing or the painted look is off.
+static var PAINTED_STONE := true
+var stone_glows := false          # (the painted stone has a lit picture of its own)
+
+func _painted_stone() -> Dictionary:
+	if not PAINTED_STONE:
+		return {}
+	var objects: Dictionary = Art.json("highlands/painted/painted.json").get("objects", {})
+	var e: Dictionary = objects.get("waystone", {})
+	var sheet := Art.texture("highlands/painted/objects.png")
+	if e.is_empty() or sheet == null:
+		return {}
+	var snowy := map != null and Snow.snowy_px(map, stone_feet() / UNIT)
+	var plain: Dictionary = objects.get("waystone_snow", e) if snowy else e
+	var lit_e: Dictionary = objects.get("waystone_lit_snow" if snowy else "waystone_lit", {})
+	stone_glows = not lit_e.is_empty()
+	var r: Array = plain["rect"]
+	var strips := {}
+	for name in ["waystone_broken", "waystone_repair", "waystone_repaired", "waystone_lit"]:
+		strips[name] = {"box": lit_e["rect"] if name == "waystone_lit" and stone_glows else r, "frames": 1, "fps": 1.0}
+	var low: Array = e.get("low", [0, int(r[2]) - 1])
+	return {"sheet": sheet, "strips": strips, "foot": [int(e["stands_x"]), int(e["foot"][1])],
+		"shadow": Vector2(float(int(low[1]) - int(low[0])) * 0.5 + 4.0, 5.0)}
 
 
 func _actor(sheet: Texture2D, info: Dictionary, feet: Vector2) -> Actor:
@@ -484,6 +535,7 @@ func _show() -> void:
 			pip_shape = _solid(pip_home(), Vector2(10, 4) * UNIT)
 	if stone != null and not mending:
 		stone.play("waystone_lit" if lit("watchpost") else "waystone_broken")
+		_glow_stone()
 	_quiet()
 
 
@@ -902,6 +954,19 @@ func tick(delta: float) -> void:
 	if stone != null and mending and stone.done():
 		mending = false
 		stone.play("waystone_lit")
+		_glow_stone()
+
+
+## The painted lit waystone's spiral is a light of its own (batch 3): never dimmed by the dark while it is lit.
+func _glow_stone() -> void:
+	if stone == null or not stone_glows:
+		return
+	if stone.anim == "waystone_lit":
+		if not stone.is_in_group("unlit"):
+			stone.add_to_group("unlit")
+			stone.modulate = Color.WHITE
+	elif stone.is_in_group("unlit"):
+		stone.remove_from_group("unlit")
 
 
 func _near(at: Vector2, far: float) -> bool:

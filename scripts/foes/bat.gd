@@ -13,6 +13,7 @@ static var NIP := 4.0
 static var HOVER := 78.0             # how far from you it flutters
 static var REST_MIN := 1.0           # seconds between its swoops (Darren's lab, version 57; was 1.6)
 static var REST_MAX := 2.0  # Darren's lab, 24 Nov (version 57; was 2.8)
+const Creature := preload("res://scripts/foes/creature.gd")
 const FLY_HEIGHT := 22.0             # how far above its shadow it is drawn (world units)
 const DIVE_PAST := 70.0              # a swoop carries on this far past where you stood
 
@@ -107,7 +108,7 @@ func scatter() -> void:
 
 
 func _puff() -> void:
-	var info: Dictionary = _art_info().get("strips", {}).get("puff", {})
+	var info: Dictionary = super._art_info().get("strips", {}).get("puff", {})   # (the old sheet's puff, painted look too)
 	var tex := strip_tex(info.get("box"))
 	if tex == null:
 		return
@@ -160,3 +161,20 @@ func _anim() -> Array:
 
 func flies() -> bool:
 	return true
+
+
+## THE PAINTED LOOK (version 129): the art thread's bat, one still seen from the front, its fly, dive and roost made
+## from it (tools/new_art/cut_wild.py, art/foes/painted_wild.json). The old sheet's while `Creature.PAINTED` is off.
+func _art_info() -> Dictionary:
+	if Creature.PAINTED:
+		var p: Dictionary = Art.json(Creature.PAINTED_BOOK).get("actors", {}).get("bat", {})
+		if not p.is_empty():
+			return p
+	return super._art_info()
+
+
+func _art_tex(anim: String) -> Texture2D:
+	var info := _art_info()
+	if info.has("sheet"):
+		return strip_tex(info.get("strips", {}).get(anim, {}).get("box"), str(info["sheet"]))
+	return super._art_tex(anim)

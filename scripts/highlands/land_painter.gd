@@ -72,6 +72,7 @@ static var things := {}            # name -> {rect, foot, shadow, shadow_at, sol
                                    # the world and the game's rules read them (the 16 px kit's numbers)
 static var art := {}               # name -> the same, in this kit's art pixels: what the land and the view draw (version 115)
 static var snow_art := {}
+static var painted_snow := {}   # (version 129, batch 3) a painted thing's snowy picture: as `art`, from the "<piece>_snow" piece
 static var boxes := {}             # heather and scrub bushes: name -> Rect2i of the bush itself, from its foot
 static var sheets := {}            # file name without ".png" -> Image
 static var variants := 4
@@ -211,14 +212,25 @@ static func load_kit() -> void:
 	Painted.load_art()
 	if Painted.ready:
 		sheets["painted_objects"] = Painted.objects
+		if Painted.feet != null:
+			sheets["painted_feet"] = Painted.feet       # (version 129: the grass, or the snow, over a standing piece's foot)
 		for name in things.keys():
 			var pc := _piece_for(str(name))
 			if pc == "":
 				continue
 			var p: Dictionary = Painted.pieces[pc]
 			Painted.piece_of[name] = pc
+			if not things[name].has("rect"):
+				Painted.painted_in[name] = true          # (version 129: a low plant with no picture of its own: painted into the ground)
 			var f := [int(p["stands_x"]), int(p["foot"][1])]
 			art[name] = {"rect": p["rect"], "foot": f, "foot_at": f, "foot_w": 1, "sheet": "painted_objects", "piece": pc}
+			if Painted.pieces.has(pc + Painted.SNOWY):
+				painted_snow[name] = {"rect": Painted.pieces[pc + Painted.SNOWY]["rect"], "foot": f, "foot_at": f, "foot_w": 1,
+						"sheet": "painted_objects", "piece": pc}
+			if pc in Painted.STONES and things[name].has("solid"):
+				# (batch 3: the crisp cairns and standing stones stop you a quarter of their picture's width, as the
+				# 4 December ones did)
+				things[name]["solid"] = [roundi(float(p["rect"][2]) * 0.25), int(things[name]["solid"][1])]
 	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise). At 40 px each is twice as tall
 	# and wide with its blades still 1 px, spaced (the Art builder's up_pat, patch32.py).
 	var pats: Array = []
@@ -245,12 +257,38 @@ static func load_kit() -> void:
 static func _piece_for(name: String) -> String:
 	if name.ends_with("~"):
 		return ""
-	if name.begins_with("pine_") or name.begins_with("rowan_"):
-		return "pine"
+	# Version 129 (the art thread's batch 2): two pines, the rowan, the stump, bracken, gorse (and juniper: Claude's
+	# choice, there is no juniper picture), reeds, cotton grass and the cave mouth.
+	var n := int(name.get_slice("_", name.get_slice_count("_") - 1)) if name.contains("_") else 0
+	var b2 := Painted.pieces.has("rowan")
+	if name == "pine_stump":
+		return "stump" if b2 else ""     # (what a felled pine leaves: version 128 wrongly drew it as the pine)
+	if name.begins_with("pine_"):
+		return "pine_b" if b2 and n % 2 == 1 else "pine"
+	if name.begins_with("rowan_"):
+		return "rowan" if b2 else "pine"
+	if b2:
+		if name == "stump" or name == "cave_mouth":
+			return name
+		if name.begins_with("bracken_"):
+			return "bracken_b" if n % 2 == 1 else "bracken_a"
+		if name.begins_with("gorse_") or name.begins_with("juniper_"):
+			return "gorse"
+		if name.begins_with("reeds_"):
+			return ["reeds_a", "reeds_b", "reeds_c", "reeds_d"][n % 4]
+		if name.begins_with("cotton_"):
+			return "cotton_grass_b" if n % 2 == 1 else "cotton_grass_a"
 	if name.begins_with("boulder_"):
-		return "boulder"
+		# Version 129 (Darren 17 December: "Need another type of boulder or two"): the boulders' types in turn.
+		var types: Array = Painted.BOULDERS.filter(func(t): return Painted.pieces.has(t))
+		return str(types[n % types.size()]) if not types.is_empty() else "boulder"
+	if name == "smelter_lit" and Painted.pieces.has("smelter_lit"):
+		return "smelter_lit"           # (batch 3: fire in its mouth)
 	if name == "smelter" or name == "smelter_lit":
 		return "smelter"
+	# Batch 3 (Darren: "Do all but animals", "Yes"): the crisp cairns and standing stones.
+	if name in ["cairn_0", "cairn_1", "stone_0", "stone_1"] and Painted.pieces.has("cairn_a"):
+		return {"cairn_0": "cairn_a", "cairn_1": "cairn_b", "stone_0": "stone_a", "stone_1": "stone_b"}[name]
 	if name == "anvil" or name == "workbench":
 		return name
 	return ""
@@ -343,6 +381,8 @@ static func _art_of(info: Dictionary) -> Dictionary:
 
 ## What the land and the view draw a thing from: its numbers in this kit's art pixels (the snow kit's when `snow`).
 static func art_info(name: String, snow := false) -> Dictionary:
+	if snow and Painted.ON and painted_snow.has(name):
+		return painted_snow[name]
 	if snow and snow_art.has(name):
 		return snow_art[name]
 	return art.get(name, snow_art.get(name, {}))
@@ -390,6 +430,9 @@ static func _load_snow() -> void:
 ## snow kit, so it always does.
 static func snowy_thing(m: LandMap, t: Dictionary) -> bool:
 	var name := str(t["n"])
+	if Painted.piece_of.has(name) and Painted.ON:
+		# (version 129, batch 3: a painted piece with a snowy picture shows it where it stands in snow)
+		return painted_snow.has(name) and Snow.snowy_px(m, Vector2(float(t["x"]), float(t["y"])))
 	if not snow_ready or not snow_things.has(name) or things.get(name, {}).has("frames"):
 		return false             # (an animal is never snowed on)
 	return not things.has(name) or Snow.snowy_px(m, Vector2(float(t["x"]), float(t["y"])))
@@ -481,6 +524,8 @@ static func _lay(lit: Image, shade: Image, name: String, a: PackedByteArray, k: 
 ## copper?] each, for the light (land_light.gd, version 68).
 static func paint(m: LandMap, cx: int, cy: int, glow = null) -> Image:
 	load_kit()
+	if Painted.ON and Painted.ready and not Painted.snow.is_empty():
+		return _painted(m, cx, cy, glow)       # (version 129: the painted look paints its own snow)
 	var snow := Snow.chunk(m, cx, cy) if snow_ready else 0
 	if snow == 0:
 		return _paint(m, cx, cy, false, glow)
@@ -733,8 +778,8 @@ static func _painted(m: LandMap, cx: int, cy: int, glow = null) -> Image:
 			var k := m.kind(x0 + li - PAD, y0 + lj - PAD)
 			K[lj * KW + li] = k
 			wet = wet or k == WATER
-	if wet:
-		_lay(lit, null, "water", K, WATER, x0, y0)
+	if wet and Painted.water.is_empty():
+		_lay(lit, null, "water", K, WATER, x0, y0)      # (since version 129 the painted look paints its own water)
 	var lamps: Array = []
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
