@@ -161,7 +161,7 @@ def sim_table(runs):
             return h if h is not None else 1e9
         rows.sort(key=key)
         if key(rows[0]) < 1e9:
-            best.append("%s: %s (%.0f s)" % (WEAPON[kind], rows[0][0], key(rows[0])))
+            best.append("%s: %s (%.0f s on him)" % (WEAPON[kind], rows[0][0], key(rows[0])))
         trs = []
         for n, e in rows:
             t = e.get("topped")
@@ -173,13 +173,14 @@ def sim_table(runs):
                     t["seconds"], ("%.0f s" % ph["2"]) if "2" in ph else "&ndash;", ("%.0f s" % h) if h is not None else "&ndash;",
                     t["taken"] / 100.0, ("%.0f" % (t.get("boss_dealt", 0) / h * 60.0)) if h else "&ndash;")
             elif t:
-                won = "<td class=\"lost\" colspan=\"5\">not beaten in %.0f min (got to phase %d)</td>" % (t["seconds"] / 60.0, t.get("phase_end", 0))
+                why = " (the bot kept walking into a wall: its own fault, not the weapon's)" if t.get("press_ins", 0) > 100 else ""
+                won = "<td class=\"lost\" colspan=\"5\">not beaten in %.0f min, stopped in phase %d%s</td>" % (t["seconds"] / 60.0, t.get("phase_end", 0), why)
             else:
                 won = "<td colspan=\"5\">&ndash;</td>"
             fair = "&ndash;"
             if f:
                 fair = "Won!" if f["end"] == "won" else "phase %d, %.0f s" % (f.get("phase_end", 0), f["seconds"])
-            trs.append("<tr><td>%s<span class=\"seeds\">%s</span></td><td>%.0f</td>%s<td>%s</td></tr>" % (
+            trs.append("<tr><td>%s<span class=\"seeds\">%s</span></td><td>%.1f</td>%s<td>%s</td></tr>" % (
                 esc(n), esc(e["source"]), e["damage"], won, esc(fair)))
         out.append("<h4>%s</h4><div class=\"tbl\"><table><thead><tr><th>Weapon</th><th>Damage</th><th>Beat him in</th><th>Champions</th>"
                    "<th>Him (phases 2-4)</th><th>Lives used</th><th>His health lost a minute</th><th>Fair run got to</th></tr></thead><tbody>%s</tbody></table></div>" % (
@@ -301,7 +302,7 @@ def main():
     errs = list(all_errors.values())
     total_problems = bug_count + len(errs)
     headline = ("%d problem%s found" % (total_problems, "" if total_problems == 1 else "s")) if total_problems else "No problems found"
-    seeds = ", ".join(str(r["seed"]) for r in runs)
+    seeds = ", ".join(dict.fromkeys(str(r["seed"]) for r in runs))
 
     pics = []
     for r in sorted(shown, key=lambda r: not r.get("window")):
@@ -331,9 +332,12 @@ def main():
                 '<ul class="facts">%s</ul>' % facts if facts else "",
                 fight_table(runs) if c["name"] == "Fighting" else ((sim_table(runs) or (boss_table(runs) + hurt_summary(runs))) if c["name"] == "Rattlecrown" else "")))
     perf_state = "good" if not total or slow / total < 0.005 else "stuck"
+    if all(r.get("sim") for r in runs) and len(runs) > 1:
+        perf_state = "later"
+        perf_probs = ["%d games ran side by side on the bot's 4 cores to save time, so these frames are slower than one game alone. Batch 4 times frames properly." % len(runs)]
     sec_html.append(
         '<section class="card %s"><header><h3>Speed</h3><span class="chip %s">%s</span></header><p class="what">How hard the game works each frame, and how long the loading screens take.</p><p>%s</p>%s<p>%s</p></section>' % (
-            perf_state, perf_state, ("Smooth" if not slow else "Smooth, a few hitches") if perf_state == "good" else "Some slow frames", esc(perf_line),
+            perf_state, perf_state, ("Smooth" if not slow else "Smooth, a few hitches") if perf_state == "good" else ("Not timed here" if perf_state == "later" else "Some slow frames"), esc(perf_line),
             '<ul class="probs">%s</ul>' % "".join('<li class="stuck">%s</li>' % esc(p) for p in perf_probs) if perf_probs else "",
             esc(load_line)))
     err_html = ""
@@ -393,7 +397,7 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 </style></head><body><div class="wrap">
 <div class="top"><div>
 <h1>%(headline)s</h1>
-<p class="sub">Version %(version)s, played by the test bot on a pretend controller. %(nruns)d run%(s)s, world number%(s)s %(seeds)s.</p>
+<p class="sub">Version %(version)s, played by the test bot on a pretend controller. %(nruns)d run%(s)s, world number%(ws)s %(seeds)s.</p>
 <div class="big"><div class="%(bugcls)s"><b>%(bugs)d</b><span>game bugs</span></div><div class="%(errcls)s"><b>%(errs)d</b><span>script errors</span></div><div><b>%(steps_ok)d/%(steps)d</b><span>steps played clean</span></div></div>
 </div>%(hero)s</div>
 <h2>Section by section</h2>
@@ -402,7 +406,7 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 %(gallery)s
 <footer>The bot plays from the title screen with controller presses only, faster than real time and with no screen (pictures come from a second run with one). It can't judge feel, fun, balance or art, and it is not your Steam Deck: its timings are for spotting changes between versions.</footer>
 </div></body></html>""" % dict(
-        title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s",
+        title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s", ws="" if "," not in seeds else "s",
         seeds=esc(seeds), bugs=bug_count, errs=len(errs), bugcls="bad" if bug_count else "", errcls="bad" if errs else "",
         steps_ok=sum(1 for r in runs for st in r["steps"] if st["ok"]), steps=sum(len(r["steps"]) for r in runs),
         hero='<img class="hero" src="%s" alt="The Highlands during the run">' % hero if hero else "",
