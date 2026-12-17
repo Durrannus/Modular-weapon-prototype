@@ -17,6 +17,7 @@ extends RefCounted
 ##   dbg.start_boss() / end_boss()
 
 const Nav := preload("res://scripts/highlands/nav.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 var g
 
@@ -124,3 +125,68 @@ func boss_state() -> Dictionary:
 	var alive: bool = b != null and is_instance_valid(b)
 	return {"stage": str(c.stage), "phase": int(c.phase()), "boss_hp": float(b.hp) if alive else 0.0,
 		"boss_max": float(b.max_hp) if alive else 0.0, "mode": str(b.get("mode")) if alive else "", "twice_out": bool(c.twice_out)}
+
+
+## Puts a whole weapon (get_data's form: [head, grip, pommel, seats, shots]) in player i's hand, as the forge would.
+## False if the game would not take it.
+func equip(i: int, data: Array) -> bool:
+	if not SwingBuild.valid_data(data):
+		return false
+	g.builds[i].set_data(data)
+	g.builds[i].changed.emit()
+	g.tools.hold_weapon(i)
+	return str(g.builds[i].get_data()) == str(data)
+
+
+## Every weapon head a player can make or find, each as a whole weapon to test (batch 3, Darren: "Do boss run each
+## with different obtainable weapon type, so can judge based on damage"): the anvil's three heads of each weapon in
+## tin, copper and bronze; the three found heads of each weapon as a common (copper) and a rare (bronze) find with an
+## even roll; the four unique parts. The other parts are plain: the same metal's made grip and pommel (bronze for a
+## found or unique head), the gut string, that metal's arrows or crystal, and the weapon's starting rune in its first seat.
+## [{name, kind, source ("made", "found", "unique"), metal, data}]
+static func test_weapons() -> Array:
+	var out: Array = []
+	var rune := {"sword": "whirlwind", "bow": "volley", "hammer": "quake", "staff": "lance"}
+	for kind in SwingBuild.WEAPON_ORDER:
+		for metal in SwingBuild.CRAFT_METALS:
+			for shape in SwingBuild.CRAFT_HEADS.get(kind, []):
+				var head := SwingBuild.made_head(kind, metal, shape)
+				var named := str(SwingBuild.part_entry(head).get("name", "%s %s" % [metal.capitalize(), _shape_name(shape)]))
+				out.append({"name": named, "kind": kind, "source": "made", "metal": metal,
+					"data": _whole(kind, head, metal, "", rune[kind])})
+		for base in SwingBuild.BASE_ORDER:
+			var b: Dictionary = SwingBuild.BASES[base]
+			if str(b["kind"]) != kind or str(b["part"]) != "head":
+				continue
+			for pick in [["common", "copper"], ["rare", "bronze"]]:
+				var id := SwingBuild.found_id(base, pick[0], pick[1], 0)
+				out.append({"name": "%s (found %s)" % [str(b["name"]), pick[0]], "kind": kind, "source": "found", "metal": pick[1],
+					"data": _whole(kind, id, pick[1], "", rune[kind])})
+		for u in SwingBuild.UNIQUE_PARTS:
+			SwingBuild.know(u)
+			if SwingBuild.heads_of(kind).has(u):
+				out.append({"name": _shape_name(u) + " (unique)", "kind": kind, "source": "unique", "metal": "bronze",
+					"data": _whole(kind, u, "bronze", "", rune[kind])})
+			elif SwingBuild.ranged(kind) and SwingBuild.shots_of(kind).has(u):
+				out.append({"name": _shape_name(u) + " (unique) on a bronze head", "kind": kind, "source": "unique", "metal": "bronze",
+					"data": _whole(kind, SwingBuild.made_head(kind, "bronze", SwingBuild.CRAFT_HEADS[kind][0]), "bronze", u, rune[kind])})
+	return out
+
+
+static func _shape_name(s: String) -> String:
+	return s.replace("_", " ").capitalize()
+
+
+static func _whole(kind: String, head: String, metal: String, shot: String, rune: String) -> Array:
+	var grip := {"sword": "_grip", "bow": "_bow_grip", "hammer": "_haft", "staff": "_shaft"}
+	var butt := {"sword": "_knob", "hammer": "_weight", "staff": "_cap"}
+	var g_id: String = metal + grip[kind]
+	var b_id: String = "gut_string" if kind == "bow" else metal + butt[kind]
+	var seats := int(SwingBuild.grip_part(g_id)["slots"]) + int(SwingBuild.head_part(head)["slots"])
+	var line: Array = [rune]
+	for n in seats - 1:
+		line.append("")
+	var data: Array = [head, g_id, b_id, line]
+	if SwingBuild.ranged(kind):
+		data.append(shot if shot != "" else SwingBuild.made_shot(kind, metal, "plain" if kind == "bow" else "point"))
+	return data

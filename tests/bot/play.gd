@@ -67,6 +67,12 @@ var out := "/tmp/bot"
 var seed_value := 0
 var shots := false
 var only_walk := false            # batch 1's steps only (no fights)
+var sim := false                  # THE BOSS SIMULATOR (batch 3): only Rattlecrown, again and again
+var sim_weapons: PackedStringArray = ["sword", "bow", "hammer", "staff"]
+var sim_fair := 5                 # fair runs (to the first fall) for each weapon
+var sim_topped := 3               # runs with health topped up (to the win) for each weapon
+var sim_all := false              # every weapon head a player can make or find (Debug.test_weapons), not just the start kit
+var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
 var cur := {}
 var stuck_events: Array = []
@@ -96,6 +102,19 @@ func _init() -> void:
 			shots = true
 		elif a == "walk_only":
 			only_walk = true
+		elif a == "sim":
+			sim = true
+		elif a.begins_with("weapon="):
+			sim_weapons = a.substr(7).split(",")
+		elif a.begins_with("fair="):
+			sim_fair = int(a.substr(5))
+		elif a.begins_with("topped="):
+			sim_topped = int(a.substr(7))
+		elif a == "all_weapons":
+			sim_all = true
+		elif a.begins_with("part="):
+			var pp := a.substr(5).split("/")
+			sim_part = [int(pp[0]), maxi(int(pp[1]), 1)]
 	if seed_value <= 0:
 		randomize()
 		seed_value = 100000 + randi() % 900000
@@ -185,6 +204,9 @@ func _play() -> void:
 	if _game() == null:
 		return _finish()
 	await _shot("arrived")
+	if sim:
+		await _sim()
+		return _finish()
 
 	_begin("Walk round the cave mouth", "Moving about")
 	await _wander(4)
@@ -832,7 +854,7 @@ func _fight(weapon: String, kinds: Array) -> void:
 ## Fights whoever `foes_of` gives until they are all down, the player falls, or `limit` seconds go by.
 ## `topped`: the player's health is filled again whenever it gets low (the boss's every-phase run).
 ## Returns {end: won/fell/time/unreached, seconds, kills, foes, taken, hp_left, max_hp, dodges, runes, hits}.
-func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_tick := Callable()) -> Dictionary:
+func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_tick := Callable(), on_hurt := Callable()) -> Dictionary:
 	var g = _game()
 	var p = _player()
 	var keep: Array = KEEP.get(weapon, [30.0, 50.0])
@@ -845,6 +867,8 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	var runes := 0
 	var dodge_cd := 0.0
 	var last_dodge := -9.0
+	var press_in := 0.0            # seconds left of going right up to the target (see below)
+	var press_ins := 0
 	var swing_t := 0
 	var rune_cd := 2.0
 	var since_hit := 0.0
@@ -891,6 +915,8 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 		# What it has taken and dealt.
 		if p.hp < last_hp:
 			taken += last_hp - p.hp
+			if on_hurt.is_valid():
+				on_hurt.call(last_hp - p.hp)
 		if falls > falls_at:
 			end = "fell"
 			# Falling wakes the player at the cave mouth: how long did the game take over that?
@@ -925,7 +951,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 				break
 			pad.walk(Vector2.ZERO)
 			continue
-		if since_hit > NO_HIT_LIMIT and not topped:
+		if since_hit > NO_HIT_LIMIT and not topped and press_ins > 6:
 			end = "unreached"
 			var near_e = null
 			for e in living:
@@ -948,6 +974,8 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 				target = e
 		var to: Vector2 = target.global_position - at
 		var dist := to.length()
+		if OS.has_environment("BOT_TRACE") and int(t * 60.0) % 600 == 0:
+			print("BOT TRACE t=%.0f living=%d target=%s%s d=%.0f hp=%.0f/%.0f mode=%s me=%s" % [t, living.size(), target.kind, " (elite)" if target.elite else "", dist, target.hp, target.max_hp, str(target.get("mode")), Nav.tile_of(at)])
 		# Danger first: something near winding up its blow.
 		dodge_cd -= dt
 		if dodge_cd <= 0.0:
@@ -968,7 +996,22 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 					break
 		# Keep the weapon's distance: walk in (round the rock when far), back off, or circle a little.
 		var move := Vector2.ZERO
-		if dist > keep[1]:
+		# Nothing landing for a while (a pillar in the way of the shots, or the enemy stuck behind something):
+		# go right up to it for a few seconds, round the rock, as a player would.
+		if since_hit > 5.0 and press_in <= 0.0:
+			press_in = 3.0
+			since_hit = 2.0
+			press_ins += 1
+		press_in -= dt
+		if press_in > 0.0 and dist > 26.0:
+			way_t -= dt
+			if way_t <= 0.0 or way.is_empty():
+				way = g.foes.nav.path(at, target.global_position)
+				way_t = 0.5
+			while way.size() > 1 and at.distance_to(way[0]) < 14.0:
+				way.remove_at(0)
+			move = ((way[0] if not way.is_empty() else target.global_position) - at).normalized()
+		elif dist > keep[1]:
 			if dist > 70.0:
 				way_t -= dt
 				if way_t <= 0.0 or way.is_empty():
@@ -1018,7 +1061,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	for e in seen.keys():
 		if float(seen[e]) <= 0.0:
 			kills += 1
-	return {"end": end, "seconds": t, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
+	return {"end": end, "seconds": t, "press_ins": press_ins, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
 		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes}
 
 
@@ -1030,17 +1073,90 @@ func _boss_node():
 	return b if b != null and is_instance_valid(b) and not b.immune else null
 
 
+## What most likely hurt the player just now: the game does not say, so the bot reads who was near and what they
+## were doing (his move by name, a champion or wave goblin by kind, else the room: rings, falling scrap, spikes).
+const HIS_MOVES := {"spin_windup": "his spin", "spin": "his spin", "dizzy": "his spin",
+	"grab_windup": "his grab and throw", "grab_lunge": "his grab and throw", "grab_throw": "his grab and throw",
+	"pound_windup": "his ground pound rings", "pound": "his ground pound rings",
+	"smash_windup": "his plain blow", "smash": "his plain blow"}
+
+func _hurt_by() -> String:
+	var p = _player()
+	var g = _game()
+	if str(p.carried) != "":
+		return "his grab and throw"
+	var b = g.crown.get("boss")
+	var boss_here: bool = b != null and is_instance_valid(b) and not b.dead
+	if boss_here and str(b.mode) in ["pound_windup", "pound"]:
+		return "his ground pound rings"
+	if boss_here and b.global_position.distance_to(p.global_position) < 130.0 and HIS_MOVES.has(str(b.mode)):
+		return HIS_MOVES[str(b.mode)]
+	var near = null
+	var best := 110.0
+	for f in dbg.foes_near(p.global_position, 110.0):
+		if f["node"] != b and f["d"] < best:
+			best = f["d"]
+			near = f["node"]
+	if near != null:
+		var who := str(near.kind).replace("scrap_", "").replace("_", " ")
+		return ("a champion: the " if near.elite else "a goblin wave: ") + who if g.crown.phase() <= 1 or near.elite else "a goblin wave: " + who
+	if boss_here and bool(b.scrapping):
+		return "falling scrap"
+	if boss_here and HIS_MOVES.has(str(b.mode)):
+		return HIS_MOVES[str(b.mode)]
+	return "rings, falling scrap or spikes (nothing in reach)"
+
+
+## THE BOSS SIMULATOR (batch 3, Darren: "the boss fight simulator thing where it would run the boss ... over and
+## over"). For each weapon: `sim_fair` fair runs (to the first fall: how far a player gets) and `sim_topped` runs with
+## health topped up (to the win: how long he takes to kill and how much health that costs). Each run is the lab's
+## start: straight into his room, health full.
+func _sim() -> void:
+	dbg = Debug.new(_game())
+	_player().knocked_out.connect(func(_p): falls += 1)
+	await _clear_cards()
+	await _close_screens()
+	if sim_all:
+		var all: Array = Debug.test_weapons()
+		for n in all.size():
+			if n % int(sim_part[1]) != int(sim_part[0]):
+				continue
+			var w: Dictionary = all[n]
+			for k in sim_fair + sim_topped:
+				var topped := k >= sim_fair
+				_begin("Rattlecrown sim: %s, %s run" % [w["name"], "topped-up" if topped else "fair"], "Rattlecrown")
+				if not dbg.equip(0, w["data"]):
+					_fail("the game would not take the weapon %s" % str(w["data"]))
+					_end()
+					break
+				_note("weapon: %s (damage %s)" % [w["name"], str(_player().weapon.get("damage", "?"))])
+				await _boss(topped, w["kind"], w)
+				_end()
+		return
+	for w in sim_weapons:
+		for k in sim_fair:
+			_begin("Rattlecrown sim, %s, fair run %d" % [w, k + 1], "Rattlecrown")
+			await _boss(false, w)
+			_end()
+		for k in sim_topped:
+			_begin("Rattlecrown sim, %s, topped-up run %d" % [w, k + 1], "Rattlecrown")
+			await _boss(true, w)
+			_end()
+
+
 ## Rattlecrown (the lab's start: everybody into his Throne Room). `topped`: the player's health is filled whenever it
 ## gets low, so every phase is reached and checked; otherwise played fair, to the first fall.
-func _boss(topped: bool) -> void:
+func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 	var g = _game()
 	if g == null:
 		return
 	if g.crown == null or not g.crown.ok():
 		_fail("this world has no Rattlecrown to fight")
 		return
-	await _arm("sword")
+	if not await _arm(weapon):
+		return
 	dbg.heal(0)
+	var twice_before: bool = g.crown.twice_out
 	var why := dbg.start_boss()
 	if why != "":
 		_fail("his fight would not start: " + why)
@@ -1049,7 +1165,13 @@ func _boss(topped: bool) -> void:
 	await pad.frames(20)
 	var phases := {}               # phase -> seconds it began
 	var t0 := game_seconds
+	var bd := {"hp": -1.0, "dealt": 0.0}   # the damage that landed on HIM (not his champions or waves)
 	var tick := func() -> bool:
+		var bb = g.crown.get("boss")
+		if bb != null and is_instance_valid(bb):
+			if float(bd["hp"]) >= 0.0 and float(bb.hp) < float(bd["hp"]):
+				bd["dealt"] = float(bd["dealt"]) + float(bd["hp"]) - float(bb.hp)
+			bd["hp"] = float(bb.hp)
 		var st: Dictionary = dbg.boss_state()
 		var ph := int(st.get("phase", 0))
 		if ph > 0 and not phases.has(ph):
@@ -1059,7 +1181,23 @@ func _boss(topped: bool) -> void:
 	var who := func() -> Array:
 		return dbg.foes_near(_player().global_position, 900.0).map(func(f): return f["node"])
 	var limit := 900.0 if topped else 360.0
-	var r: Dictionary = await _brawl("sword", who, limit, topped, tick)
+	var hurt := {}                 # what hurt the player (best guess from who was near): name -> damage
+	var by_phase := {}             # phase -> damage taken in it
+	var on_hurt := func(amount: float) -> void:
+		var what := _hurt_by()
+		hurt[what] = float(hurt.get(what, 0.0)) + amount
+		var ph := int(g.crown.phase())
+		by_phase[ph] = float(by_phase.get(ph, 0.0)) + amount
+	var r: Dictionary = await _brawl(weapon, who, limit, topped, tick, on_hurt)
+	r["hurt"] = hurt
+	r["by_phase"] = by_phase
+	r["weapon"] = weapon
+	r["boss_dealt"] = bd["dealt"]
+	r["damage"] = float(_player().weapon.get("damage", 0.0))
+	if not build.is_empty():
+		r["build"] = build["name"]
+		r["source"] = build["source"]
+		r["metal"] = build["metal"]
 	if topped:
 		await _shot("boss")
 	var st: Dictionary = dbg.boss_state()
@@ -1076,12 +1214,15 @@ func _boss(topped: bool) -> void:
 	if r["end"] == "won":
 		_note("WON in %.0f s, %.0f damage taken, %d dodge(s), rune used %d time(s)" % [r["seconds"], r["taken"], r["dodges"], r["runes"]])
 		# The Twice thread falls from him a moment after (crown.gd counts it down).
-		await _until(func(): return g.crown.twice_out, 8.0)
-		r["twice"] = bool(g.crown.twice_out)
-		if g.crown.twice_out:
-			_note("the Twice thread dropped")
+		if twice_before:
+			r["twice"] = true                # (this world's one thread fell in an earlier run)
 		else:
-			_fail("he was beaten but the Twice thread never dropped")
+			await _until(func(): return g.crown.twice_out, 8.0)
+			r["twice"] = bool(g.crown.twice_out)
+			if g.crown.twice_out:
+				_note("the Twice thread dropped")
+			else:
+				_fail("he was beaten but the Twice thread never dropped")
 	else:
 		var how := {"fell": "the player fell", "time": "ran out of time"}
 		var his := "fighting his three champions, before he got up" if r["phase_end"] <= 1 else "his health %.0f of %.0f" % [r["boss_hp"], r["boss_max"]]
@@ -1200,7 +1341,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")

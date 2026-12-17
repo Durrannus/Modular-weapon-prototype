@@ -107,6 +107,90 @@ def boss_table(runs):
             '<p class="what">Phase columns say when each phase began. "Fair" stops at the first fall. "Topped up" refills health below half, to check every phase and the win work.</p>' % "".join(rows))
 
 
+def hurt_summary(runs):
+    """What hurt the bot most over every topped-up Rattlecrown run (the bot's best guess from who was near), and the
+    health each phase cost on average."""
+    hurt = {}
+    phase = {}
+    n = 0
+    for r in runs:
+        for b in r.get("boss", []):
+            if not b.get("topped") or b["end"] != "won":
+                continue
+            n += 1
+            for k, v in b.get("hurt", {}).items():
+                hurt[k] = hurt.get(k, 0.0) + v
+            for k, v in b.get("by_phase", {}).items():
+                phase[k] = phase.get(k, 0.0) + v
+    if not n:
+        return ""
+    total = sum(hurt.values()) or 1.0
+    top = sorted(hurt.items(), key=lambda kv: -kv[1])[:8]
+    items = "".join("<li>%s: <b>%.0f%%</b></li>" % (esc(k[0].upper() + k[1:]), v * 100.0 / total) for k, v in top)
+    ph = ", ".join("phase %s %.1f" % (k, phase[k] / n / 100.0) for k in sorted(phase))
+    return ('<div class="two"><div><h4>What hurt most</h4><ul class="facts">%s</ul><p class="what">Share of all the health lost in the %d '
+            'wins. A best guess: the game does not say who hit, so the bot goes by who was near and what they were doing.</p></div>'
+            '<div><h4>Health bars each phase costs</h4><p>%s</p><p class="what">On average over the wins, in whole bars of 100. '
+            'A bar or more in a phase means a fair player would fall there.</p></div></div>' % (items, n, esc(ph)))
+
+
+def sim_table(runs):
+    """The boss simulator (batch 3): every weapon a player can make or find against Rattlecrown, one fair run (to the
+    first fall) and one topped-up run (to the win). Grouped by weapon, quickest kill first."""
+    builds = {}
+    for r in runs:
+        for b in r.get("boss", []):
+            if "build" not in b:
+                continue
+            e = builds.setdefault(b["build"], {"kind": b["weapon"], "source": b.get("source", ""), "damage": b.get("damage", 0)})
+            e["topped" if b.get("topped") else "fair"] = b
+    if not builds:
+        return ""
+    def his_time(t):
+        ph = t.get("phases", {})
+        return t["seconds"] - ph["2"] if t["end"] == "won" and "2" in ph else None
+    out = []
+    best = []
+    for kind in ["sword", "bow", "hammer", "staff"]:
+        rows = [(n, e) for n, e in builds.items() if e["kind"] == kind]
+        if not rows:
+            continue
+        def key(ne):
+            t = ne[1].get("topped")
+            h = his_time(t) if t else None
+            return h if h is not None else 1e9
+        rows.sort(key=key)
+        if key(rows[0]) < 1e9:
+            best.append("%s: %s (%.0f s)" % (WEAPON[kind], rows[0][0], key(rows[0])))
+        trs = []
+        for n, e in rows:
+            t = e.get("topped")
+            f = e.get("fair")
+            if t and t["end"] == "won":
+                ph = t.get("phases", {})
+                h = his_time(t)
+                won = "<td class=\"won\">%.0f s</td><td>%s</td><td>%s</td><td>%.1f</td><td>%s</td>" % (
+                    t["seconds"], ("%.0f s" % ph["2"]) if "2" in ph else "&ndash;", ("%.0f s" % h) if h is not None else "&ndash;",
+                    t["taken"] / 100.0, ("%.0f" % (t.get("boss_dealt", 0) / h * 60.0)) if h else "&ndash;")
+            elif t:
+                won = "<td class=\"lost\" colspan=\"5\">not beaten in %.0f min (got to phase %d)</td>" % (t["seconds"] / 60.0, t.get("phase_end", 0))
+            else:
+                won = "<td colspan=\"5\">&ndash;</td>"
+            fair = "&ndash;"
+            if f:
+                fair = "Won!" if f["end"] == "won" else "phase %d, %.0f s" % (f.get("phase_end", 0), f["seconds"])
+            trs.append("<tr><td>%s<span class=\"seeds\">%s</span></td><td>%.0f</td>%s<td>%s</td></tr>" % (
+                esc(n), esc(e["source"]), e["damage"], won, esc(fair)))
+        out.append("<h4>%s</h4><div class=\"tbl\"><table><thead><tr><th>Weapon</th><th>Damage</th><th>Beat him in</th><th>Champions</th>"
+                   "<th>Him (phases 2-4)</th><th>Lives used</th><th>His health lost a minute</th><th>Fair run got to</th></tr></thead><tbody>%s</tbody></table></div>" % (
+                       WEAPON[kind], "".join(trs)))
+    head = ("<p><b>Quickest on him with each weapon: %s.</b></p>" % esc("; ".join(best))) if best else ""
+    return (head + hurt_summary(runs) + "".join(out) +
+            '<p class="what">Each weapon is fought once with health topped up (to the win) and once fair (to the first fall). '
+            '"Damage" is the weapon\'s own number. "Champions" is how long phase 1 took. "Him" is from his getting up to his fall. '
+            '"Lives used" is the health the win cost, in whole health bars of 100. One run each, so a few seconds either way is luck.</p>')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("runs", nargs="+")
@@ -176,6 +260,8 @@ def main():
     bug_count = 0
     for name, what in SECTIONS:
         items = by.get(name, [])
+        if not items and all(r.get("sim") for r in runs):
+            continue           # (the boss simulator plays only Rattlecrown: the other sections are not part of it)
         if not items:
             cards.append(dict(name=name, what=what, state="later", line="Not tested yet: comes in %s." % LATER.get(name, "a later batch"), probs=[], facts=[]))
             continue
@@ -243,7 +329,7 @@ def main():
                 cls, " wide" if c["name"] in ("Fighting", "Rattlecrown") and c["state"] != "later" else "", esc(c["name"]), cls, label, esc(c["what"]), esc(c["line"]),
                 '<ul class="probs">%s</ul>' % probs if probs else "",
                 '<ul class="facts">%s</ul>' % facts if facts else "",
-                fight_table(runs) if c["name"] == "Fighting" else (boss_table(runs) if c["name"] == "Rattlecrown" else "")))
+                fight_table(runs) if c["name"] == "Fighting" else ((sim_table(runs) or (boss_table(runs) + hurt_summary(runs))) if c["name"] == "Rattlecrown" else "")))
     perf_state = "good" if not total or slow / total < 0.005 else "stuck"
     sec_html.append(
         '<section class="card %s"><header><h3>Speed</h3><span class="chip %s">%s</span></header><p class="what">How hard the game works each frame, and how long the loading screens take.</p><p>%s</p>%s<p>%s</p></section>' % (
@@ -301,6 +387,8 @@ figure{margin:0}figure img{width:100%%;display:block;border:2px solid #3a3058}fi
 th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #3a3058;vertical-align:top}th{color:var(--dim);font-weight:600}
 td.won{color:#9fe07f}td.lost{color:var(--amber)}
 .card.wide{grid-column:1/-1}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%%,300px),1fr));gap:18px}
+h4{margin:16px 0 4px;color:var(--amber);font:400 15px/1.2 Silkscreen,monospace}
 footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 </style></head><body><div class="wrap">
 <div class="top"><div>
