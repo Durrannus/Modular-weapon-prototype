@@ -693,6 +693,9 @@ func _blare() -> void:
 const OPEN_TIME := 3.4             # his opening line is read this long before he calls his champions
 const GET_UP := 0.9                # they take this long to stand (the art's nine frames)
 const SEAT_OUT := {"brute": 28.0}  # how far a champion steps clear of its seat as it stands, where the book's `forward` says less (the picture's pixels: the brute's chair is solid)
+## His champion brute's blows and bash, against a land elite brute's (version 130, the test bot's boss simulator: in
+## version 128 it did 37% of all the damage of the fight and no fair run got past phase 1).
+static var CHAMPION_HIT := 0.65
 const SEAT_KIND := {"brute": "scrap_brute", "slinger": "slinger", "hound": "hound"}
 const BARS_STEP := 0.09            # seconds a frame of the hoard's bars lifting
 
@@ -840,6 +843,8 @@ func _send_elites() -> void:
 		e.pack = pack
 		e.nav = pack.nav
 		e.summoned = true          # his own: they leave no loot, and no piece of the horn
+		if name == "brute":
+			e.hit_share = CHAMPION_HIT
 		e.home = spot
 		e.position = spot
 		e.facing = Vector2.DOWN

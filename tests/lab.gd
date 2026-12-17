@@ -247,18 +247,18 @@ func _file() -> void:
 	Lab.set_value("guardian:HP", 400.0)
 	_check(FileAccess.file_exists(FILE), "a change is written to the file at once")
 	var text := Lab.summary()
-	_check(text.contains("Bow > Every bow > An arrow, against a sword hit in that metal: 70% -> 90%  [build:BOW_DAMAGE = 0.9]"), "the copied list says it in words and exactly: %s" % text)
+	_check(text.contains("Bow > Every bow > An arrow, against a sword hit in that metal: 95% -> 90%  [build:BOW_DAMAGE = 0.9]"), "the copied list says it in words and exactly: %s" % text)
 	_check(text.contains("[guardian:HP = 400]") and text.begins_with("Lab numbers changed (2)"), "...for both numbers")
 	# The game is started again: forget everything, then read the file.
 	Lab.changes = {}
 	Lab._apply_all()
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.7), "(forgotten: the game's own number)")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95), "(forgotten: the game's own number)")
 	Lab.started = false
 	Lab.start()
 	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9) and is_equal_approx(Guardian.HP, 400.0) and Lab.changed_count() == 2, "started again: both changes are back in force")
 	# Online: the game's own numbers, and the lab remembers its own for afterwards.
 	Lab.set_in_force(false)
-	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.7) and is_equal_approx(Guardian.HP, 255.0), "an online game plays with the game's own numbers")
+	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95) and is_equal_approx(Guardian.HP, 255.0), "an online game plays with the game's own numbers")
 	_check(Lab.changed_count() == 2, "...and the lab still remembers its own")
 	Lab.set_in_force(true)
 	_check(is_equal_approx(SwingBuild.BOW_DAMAGE, 0.9) and is_equal_approx(Guardian.HP, 400.0), "back offline: the lab's numbers again")
@@ -271,7 +271,7 @@ func _file() -> void:
 	_check(Lab.changed_count() == 1 and is_equal_approx(SwingBuild.BOW_DAMAGE, 5.0), "a bad file: numbers the game doesn't have are dropped, the rest kept inside their limits")
 	_check(is_equal_approx(Guardian.HP, 255.0), "...and the guardian's health is the game's own")
 	Lab.reset_all()
-	_check(Lab.changed_count() == 0 and is_equal_approx(SwingBuild.BOW_DAMAGE, 0.7), "reset everything: all the game's own")
+	_check(Lab.changed_count() == 0 and is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95), "reset everything: all the game's own")
 
 
 ## The screen and the spawner, in the real arena with a scripted player.

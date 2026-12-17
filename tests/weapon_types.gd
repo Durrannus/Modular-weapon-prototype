@@ -230,7 +230,10 @@ func _run() -> void:
 				continue      # (its three slams are behind a maul since Darren's lab made finishers 110%: tests/hammer.gd has its own measure)
 			# (A sword's shapes are made to damage x speed: tests/blade_shapes.gd has their moves.)
 			var r: float = float(sh["damage"]) * float(sh["speed"]) if kind == "sword" else _chain_rate(sh["chain"], float(sh["damage"]), float(sh["speed"])) / first_rate
-			_check(absf(r - 1.0) <= 0.1 + 0.0001, "a %s does %.2f of a %s's a second (within a tenth)" % [sh["name"], r, first["name"]])
+			# (Version 130, the boss simulator: the Recurve and the Shard, the shortest reach of their kind, may do up to an
+			# eighth more, paying for the risk of standing close.)
+			var most := 0.125 if s in ["recurve", "wand"] else 0.1
+			_check(absf(r - 1.0) <= most + 0.0001, "a %s does %.2f of a %s's a second (within %s)" % [sh["name"], r, first["name"], "an eighth" if most > 0.1 else "a tenth"])
 	for s in ["shortbow", "flatbow", "warbow", "longbow", "recurve", "greatbow"]:
 		_check(SwingBuild.BOW_SHAPES[s]["chain"] == ["quick_shot", "quick_shot", "quick_shot"], "a %s shoots three plain shots" % SwingBuild.BOW_SHAPES[s]["name"])
 	for s in ["apprentice", "fork", "knot", "wand", "rod", "orb"]:
@@ -578,7 +581,7 @@ func _run() -> void:
 	forge = m.build_menu
 	var bow_now: Dictionary = Forge.stat_values(forge.build.compute())
 	var to_tin: Dictionary = Forge.stat_changes(bow_now, Forge.stat_values(forge.stats_with("tin_arrows")))
-	_check(to_tin == {"damage": "-0.7"}, "at the forge, tin arrows on an iron bow show half a step less damage: %s" % [to_tin])
+	_check(to_tin == {"damage": "-1.0"}, "at the forge, tin arrows on an iron bow show half a step less damage: %s" % [to_tin])
 
 	# --- Found parts: what was rolled is the part's id ---------------------------------------------
 	var per := {}

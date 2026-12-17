@@ -185,6 +185,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)
 	g = "Found parts"
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
+	_add(p, g, "A unique part, against bronze of its shape", "build:UNIQUE_POWER", "%", 0.05, 0.5, 3.0)
 	g = "Testing"
 	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
 
@@ -897,6 +898,7 @@ static func _build_rows() -> void:
 	_add(p, g, "How far it shoves you", "rattlecrown:BURST_PUSH", "d", 2.0, 0.0, 600.0)
 	g = "The Throne Room"
 	_add(p, g, "The fight ends with nobody in it for", "crown:RESET_AFTER", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "His champion brute's blows, of an elite's", "crown:CHAMPION_HIT", "%", 0.05, 0.0, 3.0)
 	_add(p, g, "A wave goblin's extra health per extra player", "crown:WAVE_HP", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "What a spike trap does", "crown:SPIKES", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A spike trap flickers first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)

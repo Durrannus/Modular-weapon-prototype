@@ -152,7 +152,7 @@ static var BOW_SHAPES := {
 		"desc": "Three slow, strong shots that fly half as far again, and fast."},
 	# Like the dagger.
 	"recurve": {"name": "Recurve", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 0.6, "speed": 1.6, "range": 0.7, "swing_move": 1.0,
+		"damage": 0.7, "speed": 1.6, "range": 0.7, "swing_move": 1.0,
 		"desc": "Three light, very quick shots that don't fly far, and you keep your full speed while shooting."},
 	# Like the greatsword. (The plan's "bigger hit area" for its arrows is not built.)
 	"greatbow": {"name": "Greatbow", "chain": ["quick_shot", "quick_shot", "quick_shot"],
@@ -170,7 +170,9 @@ const DOUBLE_SPREAD := 0.12   # radians between the double shot's two arrows
 ## "too much damage also as its ranged so too easy to stay safe"): a wooden arrow
 ## is 3.5, so a crawler takes four (2.1 and seven since Darren's lab metals, version 57). It hits one enemy, a little harder than a
 ## staff's bolt (STAFF_DAMAGE), which hurts a very small area.
-static var BOW_DAMAGE := 0.7
+## Version 130 (the test bot's boss simulator, Darren: "Go"): 0.95, from 0.7; bows took about twice the hammer's time
+## on Rattlecrown.
+static var BOW_DAMAGE := 0.95
 static var BOW_RANGE := 520.0       # how far a shortbow's arrow flies (a sword reaches 91)
 ## (1300 until 21 November: "the arrows fly too fast, its too easy to land shots".)
 static var BOW_FLIGHT := 800.0      # how fast an arrow flies, a second
@@ -412,7 +414,7 @@ static var STAFF_SHAPES := {
 	# Found only.
 	#   flight  how fast its bolts fly, as a multiple of STAFF_FLIGHT
 	"wand": {"name": "Shard", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 0.6, "speed": 1.6, "range": 0.6, "size": 0.7, "flight": 1.25,
+		"damage": 0.7, "speed": 1.6, "range": 0.6, "size": 0.7, "flight": 1.25,
 		"desc": "Three small, quick bolts that fly fast but not far. Like a dagger."},
 	"rod": {"name": "Spire", "chain": ["bolt", "bolt", "bolt"],
 		"damage": 1.2, "speed": 0.8, "range": 1.6, "size": 0.8, "flight": 1.4,
@@ -425,7 +427,8 @@ static var STAFF_SHAPES := {
 ## less than an arrow (BOW_DAMAGE), because it hurts a very small area where it
 ## lands and an arrow hits one enemy (Darren, 21 November). A wooden bolt is 3,
 ## so a crawler takes five.
-static var STAFF_DAMAGE := 0.6
+## Version 130 (the boss simulator, as BOW_DAMAGE): 0.8, from 0.6.
+static var STAFF_DAMAGE := 0.8
 static var STAFF_RANGE := 400.0     # how far an apprentice's bolt flies (an arrow: 520)
 ## (760 until 21 November: "the staff progectiles are also too fast".)
 static var STAFF_FLIGHT := 520.0    # how fast, a second (an arrow: 800)
@@ -796,6 +799,9 @@ const STAT_WORDS := {"damage": "damage", "speed": "attack speed", "crit": "crit 
 ## The Highlands' unique parts (legendary; the art thread's four of 11 December). Each is in one place in the world,
 ## never rolled. Their own effects are not built yet (the Cliffstone Limbs keep the Shale Limbs' way with Volley).
 const UNIQUE_PARTS := ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"]
+## A unique hits this much harder than the bronze part of its shape (version 130: the boss simulator found the
+## Cliffstone Limbs and the Geode Crystal no better than made bronze). Asked by compute().
+static var UNIQUE_POWER := 1.15
 static var SHALE_REFUND := 0.4     # Cliffstone Limbs: seconds off Volley's recharge for each of its arrows that lands
 
 
@@ -3012,6 +3018,8 @@ func compute() -> Dictionary:
 	# A found main part (version 121): its roll and, on an epic one, its effect.
 	var effect := str(head.get("effect", ""))
 	var found_share := (1.0 + float(head.get("roll", 0.0))) * ((1.0 + MIGHT) if effect == "damage" else 1.0)
+	if blade in UNIQUE_PARTS or (kind == "staff" and arrows in UNIQUE_PARTS):
+		found_share *= UNIQUE_POWER
 	var steps: Array = []
 	for m in b["chain"]:
 		steps.append({"move": m, "name": MOVE_NAMES.get(m, m), "from": b["name"]})

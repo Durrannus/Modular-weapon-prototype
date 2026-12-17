@@ -32,6 +32,7 @@ const SWING_TIME := 0.3
 const LOCK_TIME := 0.2
 
 var attacks := 0               # how many it has made (the elite counts to its bash)
+var hit_share := 1.0           # its blows and bash times this (Rattlecrown's champion: crown.gd `CHAMPION_HIT`, version 130)
 var cool := 0.6                # seconds before it may attack again
 var bash_dir := Vector2.RIGHT
 var bash_left := 0.0
@@ -122,7 +123,7 @@ func _fight(delta: float) -> Vector2:
 					if rel.length() < REACH + 16.0 and absf(facing.angle_to(rel)) <= SWING_ARC:
 						if p.can_be_hit(self):
 							swing_missed = false
-						p.take_damage(ELITE_CLUB if elite else CLUB, global_position, self)
+						p.take_damage((ELITE_CLUB if elite else CLUB) * hit_share, global_position, self)
 			if mode_t <= 0.0:
 				_set_mode("open", OPEN)
 				after_swing = true
@@ -152,7 +153,7 @@ func _fight(delta: float) -> Vector2:
 				if p.global_position.distance_to(global_position) < radius + 16.0 + 6.0 and p.can_be_hit(self):
 					struck[p.get_instance_id()] = true
 					var before: float = p.hp
-					p.take_damage(BASH, global_position - bash_dir * 20.0, self)
+					p.take_damage(BASH * hit_share, global_position - bash_dir * 20.0, self)
 					if p.hp < before or p.knocked_out_timer > 0.0:
 						p.hurt_vel = bash_dir * BASH_PUSH
 						Sfx.play(self, "anvil", -12.0, 0.7)
