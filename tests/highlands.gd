@@ -19,6 +19,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Levels := preload("res://scripts/highlands/levels.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const TILE := 32.0
@@ -156,6 +157,18 @@ func _buried_ore() -> void:
 				if plain.get_pixel(x, y) != hid.get_pixel(x, y):
 					differ += 1
 		_check(differ > 0, "so it is not painted on the rock's top (%d pixels differ)" % differ)
+	# Stand near it: it shows from then on (Darren: "see it if ur standing next to it like terraria"), and the
+	# world save keeps it.
+	var far := m.see_ore(Vector2(deep) + Vector2(0.5, 0.5) + Vector2(Tools.SEE_ORE + 2.0, 0), Tools.SEE_ORE)
+	_check(not far.has(deep) and not m.seen_ore.has(deep.y * LandMap.SIZE + deep.x), "a few tiles off it stays hidden")
+	var near_seen := m.see_ore(Vector2(deep) + Vector2(0.5, 0.5) + Vector2(1.5, 0), Tools.SEE_ORE)
+	var s1: LandMap = m.frozen()
+	s1.hide_buried(c.x, c.y)
+	_check(near_seen.has(deep) and s1.kind(deep.x, deep.y) == m.kind(deep.x, deep.y), "standing within %.1f tiles of it, it shows (%d tiles seen)" % [Tools.SEE_ORE, near_seen.size()])
+	_check(not m.see_ore(Vector2(deep) + Vector2(0.5, 0.5), Tools.SEE_ORE).has(deep), "and it is seen once, not again")
+	var back: LandMap = WorldGen.make(77)
+	back.apply_changes(m.changes())
+	_check(back.seen_ore == m.seen_ore, "the world save keeps what was seen")
 	# Dig up to it: it shows.
 	var next := deep + Vector2i(0, 1)
 	m.dig(next.x, next.y)

@@ -870,6 +870,20 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	m.regrow_at(pine, m.age)
 	await _frames(int(60 * 5))
 	_check(not m.things.has(pine) and m.regrow.has(key), "while somebody is by it, it waits")
+	# Buried ore shows once you stand near it (version 133): the game looks four times a second.
+	var ore := Vector2i(-1, -1)
+	for y in range(m.mouth.y - 60, m.mouth.y + 60):
+		for x in range(m.mouth.x - 60, m.mouth.x + 60):
+			if ore.x < 0 and (m.kind(x, y) == LandMap.TIN or m.kind(x, y) == LandMap.COPPER) and not m.ore_shows(x, y) and m.walkable(x, y + 2):
+				ore = Vector2i(x, y)
+	_check(ore.x >= 0, "there is buried ore just behind a face")
+	if ore.x >= 0:
+		var idx := ore.y * LandMap.SIZE + ore.x
+		_check(not m.seen_ore.has(idx), "nobody has seen it yet")
+		p.global_position = (Vector2(ore) + Vector2(0.5, 2.5)) * 32.0
+		g.rig.snap()
+		await _frames(20)
+		_check(m.seen_ore.has(idx), "standing by it, it shows")
 
 
 # --- Darren's numbers (version 58), and bronze ---------------------------------------------

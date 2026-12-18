@@ -129,6 +129,13 @@ static var GATHER_EACH := 1         # how many one plant gives
 static var TREE_NIGHTS := 3.0       # whole days and nights before a felled tree may grow back
 const OUT_OF_SIGHT := 3.0 * TILE    # world units past the edge of any screen
 const TREE_REACH := Vector2(3.0, 7.0) * TILE    # how far a tree's picture can stand out from its foot: sideways, upwards
+## BURIED ORE SEEN CLOSE UP (version 133). Darren, 18 December: "I'd like u to be able to see it if ur standing next to
+## it like terraria but the perks acts like terraria's speluker potion". Ore with no open ground beside it is painted as
+## rock (LandMap.hide_buried) until somebody stands within SEE_ORE tiles of it; then it shows for good (saved with the
+## world). The Delver's Ore Sense shows all of it much further off (levels.gd ORE_SENSE_TILES). Claude's: 2.5 tiles,
+## and that what was seen stays seen.
+static var SEE_ORE := 2.5
+var _ore_look := 0.0
 ## The petals that fly off each flower as it is gathered: steps of the art's flower ramps (kit.json's palette).
 const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f0d4"], "thrift": ["b44a90", "e48ac0"], "tormentil": ["f0b030", "fcd858"],
 	"scabious": ["2a3a6a", "4a6aa8"], "eyebright": ["a8ae98", "f6f0d4"]}
@@ -386,6 +393,10 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 # --- The rules: once a tick --------------------------------------------------------------
 
 func tick(delta: float, busy: bool) -> void:
+	_ore_look -= delta
+	if _ore_look <= 0.0 and map != null and land != null:
+		_ore_look = 0.25
+		look_for_ore()
 	clock += delta
 	for i in players.size():
 		var p = players[i]
@@ -866,6 +877,18 @@ func grow_back() -> void:
 	for foot in map.grow_back():
 		land.changed(Vector2i((foot as Vector2i).x / LandMap.TILE_PX, (foot as Vector2i).y / LandMap.TILE_PX))
 	regrow_trees()
+
+
+## Buried ore near any player is seen from now on, and its ground painted again (version 133). Returns how many tiles.
+func look_for_ore() -> int:
+	var n := 0
+	for p in players:
+		if not is_instance_valid(p):
+			continue
+		for t: Vector2i in map.see_ore(p.global_position / TILE, SEE_ORE):
+			land.changed(t)
+			n += 1
+	return n
 
 
 ## Seconds of play before a felled tree may grow back (version 133).

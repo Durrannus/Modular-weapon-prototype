@@ -121,6 +121,10 @@ var picked := {}
 ## (thing_key -> the thing), so a tree comes back as it stood.
 var regrow := {}
 var _taken := {}
+## Buried ore somebody has stood near (version 133, Darren: "I'd like u to be able to see it if ur standing next to
+## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
+## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
+var seen_ore := {}
 var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
 
 var _things_by_chunk := {}
@@ -171,6 +175,7 @@ func frozen() -> RefCounted:
 	f.age = age
 	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())
 	f.regrow = regrow
+	f.seen_ore = seen_ore
 	f.dug = dug.duplicate()
 	f.filled = filled.duplicate()
 	f.gone = gone.duplicate()
@@ -205,7 +210,7 @@ func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
 		var row := y * SIZE
 		for x in range(x0, x1):
 			var k := kinds[row + x]
-			if k != TIN and k != COPPER:
+			if k != TIN and k != COPPER or seen_ore.has(row + x):
 				continue
 			var buried := true
 			for j in [-SIZE, 0, SIZE]:
@@ -216,6 +221,27 @@ func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
 				hide.append(row + x)
 	for i in hide:
 		kinds[i] = ROCK
+
+
+## Buried ore within `r` tiles of `at` (tiles) that nobody had seen is seen from now on. Returns the tiles newly seen
+## (Vector2i), for whoever shows the land to paint again.
+func see_ore(at: Vector2, r: float) -> Array:
+	var out: Array = []
+	var ri := int(ceilf(r))
+	var mid := Vector2i(floori(at.x), floori(at.y))
+	for y in range(mid.y - ri, mid.y + ri + 1):
+		for x in range(mid.x - ri, mid.x + ri + 1):
+			var k := kind(x, y)
+			if (k != TIN and k != COPPER) or seen_ore.has(y * SIZE + x) or ore_shows(x, y):
+				continue
+			if Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(at) <= r:
+				out.append(Vector2i(x, y))
+	if not out.is_empty():
+		var now := seen_ore.duplicate()
+		for t: Vector2i in out:
+			now[t.y * SIZE + t.x] = true
+		seen_ore = now
+	return out
 
 
 ## Is the ore on tile (x, y) seen (open ground beside it, corners too)? False for anything but ore.
@@ -526,7 +552,9 @@ func changes() -> Dictionary:
 	trees.sort()
 	for k in trees:
 		waits.append([int(k), float(regrow[k])])
-	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell, "picked": gathered, "regrow": waits}
+	var seen: Array = seen_ore.keys()
+	seen.sort()
+	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell, "picked": gathered, "regrow": waits, "seen_ore": seen}
 
 
 ## Does to a newly made map what was done to it when it was saved. Call it once, after the map is made (the seams
@@ -593,6 +621,15 @@ func apply_changes(d) -> int:
 			else:
 				odd += 1
 		regrow = now
+	# Buried ore that somebody has stood near (version 133).
+	if d.get("seen_ore") is Array:
+		var now := {}
+		for v in d["seen_ore"]:
+			if (v is int or v is float) and int(v) >= 0 and int(v) < SIZE * SIZE:
+				now[int(v)] = true
+			else:
+				odd += 1
+		seen_ore = now
 	if d.get("added") is Array:
 		for t in d["added"]:
 			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
