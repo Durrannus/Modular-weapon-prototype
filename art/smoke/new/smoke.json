@@ -1,0 +1,24 @@
+{
+ "note": "APPROVED by Darren 18 Dec 2026 21:36Z (\"Yep\" to Claude's pick A, light grey) and FROZEN. New-look smoke puffs for the Roost's column, one picture pixel = one window pixel (draw at Art.NEW_PX). 3 rows = shapes, 7 columns = ages of one puff. See-through by alpha steps; no outline.",
+ "file": "smoke.png",
+ "cell": [
+  62,
+  44
+ ],
+ "origin": [
+  31,
+  22
+ ],
+ "shapes": 3,
+ "ages": 7,
+ "ages_at_s": [
+  0,
+  1.2,
+  3.2,
+  6.5,
+  12,
+  20,
+  28
+ ],
+ "column": "Keep folk.gd column() as it is (5 strands, a puff each 0.5 s, 7 old px/s for 36 s, spread 22 old px, drift 1.5, sway 1) with every position times 2.5 (old px to new px, i.e. drawn at Art.NEW_PX). Age column = the last ages_at_s passed (replaces COLUMN_AGES and the 'last fifth breaks up' rule: the last ages fade by themselves). Shape row = the puff's number mod 3; mirror as now. Newest drawn last, over everything, as now; SMOKE_THIN still applies."
+}

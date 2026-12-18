@@ -495,6 +495,16 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## New smoke over Pip's cage (version 134, 18 December)
+
+Darren, 18 December: *"The smoke needs updated at pips cage area"*; shown light grey (A, Claude's pick) and darker wood smoke (B): *"Yep"*.
+
+- **The tall smoke over the Roost's camp fire** is drawn with the art thread's approved puffs (`art/smoke/new/`, from `tools/new_art/cut_smoke.py`): three shapes, each in seven ages from a small dense puff to a wide faint one, one picture pixel to one window pixel like the players and Pip. The old puffs were the 23 November ones drawn two and a half times too big for the new look, so they looked blocky.
+- **The column itself is unchanged**: five strands, a puff every half second, rising for 36 seconds, drifting and swaying as before, at the same places in the world. Only the puffs are finer. A puff's age picks its picture by the art thread's times (0, 1.2, 3.2, 6.5, 12, 20 and 28 seconds); the last ones fade away by themselves, so the old rule that broke a puff up in its last fifth is gone. A puff's shape is its number in turn, and every other one is mirrored, as before.
+- **Not changed:** the camp fire and its embers, no new smoke once Pip is free, the column thinning while somebody stands in it, and the far-off plume and the map mark (they keep the old puffs).
+
+**What is Claude's here:** only the Roost's column taking the new puffs (the far-off plume, which only the lab turns on, and the map's mark keep the old ones); the old puffs still drawn when the new folk are switched off. They are also under "Choices made here that nobody has confirmed".
+
 ## The map-painting crash, trees growing back, ore you dig to (version 133, 18 December)
 
 Darren, 18 December, after the test bot's overnight run: *"Ok fix map painting crash, and allow trees to regrow after 3 night cycles but when player is off screen"*, then *"Also we should have ore deep in the rock also so only visible if u dig in like terraria and also gives delver tree perk purpose"*.
@@ -2190,7 +2200,9 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 ### Choices made here that nobody has confirmed
 
-These are Claude's, and Darren can overturn any of them. **Version 133.** Darren's: fix the map-painting crash; felled trees grow back after three nights, only off screen; buried ore seen only when you stand next to it, Ore Sense like the Spelunker potion. Claude's: 2.5 tiles, seen ore staying seen, Ore Sense at 20 tiles; the three nights as 36 minutes of play from the felling; older worlds' felled trees starting their wait when opened; a tree under slid rock waiting until it is dug out; boulders not coming back; off screen as a screen round every player plus three tiles; buried ore as ore with no open ground beside it, corners too, nor a seen face of its ore within two tiles in front of it; the amount of deep ore left as it was.
+These are Claude's, and Darren can overturn any of them. **New smoke over Pip's cage (version 134).** Darren's: the art (pick A, light grey). Claude's: only the Roost's column taking it (the lab's far-off plume and the map mark keep the old puffs); the old puffs with the new folk switched off.
+
+**Version 133.** Darren's: fix the map-painting crash; felled trees grow back after three nights, only off screen; buried ore seen only when you stand next to it, Ore Sense like the Spelunker potion. Claude's: 2.5 tiles, seen ore staying seen, Ore Sense at 20 tiles; the three nights as 36 minutes of play from the felling; older worlds' felled trees starting their wait when opened; a tree under slid rock waiting until it is dug out; boulders not coming back; off screen as a screen round every player plus three tiles; buried ore as ore with no open ground beside it, corners too, nor a seen face of its ore within two tiles in front of it; the amount of deep ore left as it was.
 
 **Pip, the smith, the cage and the camp (version 132).** Darren's: the art (Pip 1, the smith 12, the cage 2, fire 1, pot 5, barrel 9, banner 13, every move, Pip's portrait, the smith's portrait 3). Claude's: the figures facing you; Pip bare for 0.6 s out of the cage and cheering once at the cave mouth when the first quest is done; the camp's pieces and places; the fire and pot burning on after the break; the cage's shadow; the barrel stopping you; grass and snow over the feet; the portrait centred; the tutorial cave's smith unchanged.
 

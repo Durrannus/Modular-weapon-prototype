@@ -80,6 +80,15 @@ const COLUMN_RISE := 7.0           # art pixels a second, so it stands about 250
 const COLUMN_SPREAD := Vector3(4.0, 1.4, 22.0)   # the side strands start this far out (art pixels), move out this much a second, up to this
 const COLUMN_AGES := [0.0, 1.0, 4.0]   # a puff is the art's fresh one, then opened, then wide from these ages; it breaks up for the last fifth of its life
 const SMOKE_THIN := 0.4            # how much of the column shows while somebody stands in it (it is drawn over them)
+## THE NEW LOOK'S SMOKE (version 134, Darren 18 December: "The smoke needs updated at pips cage area", then "Yep" to the
+## art thread's light grey): its approved puffs (art/smoke/new/, tools/new_art/cut_smoke.py from
+## /mnt/project-files/art/highlands-smoke-pl-v1/approved/), one picture pixel to one window pixel, 3 shapes by 7 ages of
+## a puff. The column is the same (every COLUMN_ number holds, in the old art's pixels), but column() gives each puff's
+## place in the new pictures' pixels (2.5 to an old one: smoke_px), so it rises and drifts a new pixel at a time; a
+## puff's age picks its picture by the book's "ages_at_s" (the last ages fade out by themselves, nothing breaks up) and
+## its number its shape (mod 3). With NEW_FOLK off the old puffs are drawn as before.
+const NEW_SMOKE := "smoke/new/smoke.png"
+const NEW_SMOKE_BOOK := "smoke/new/smoke.json"
 const EMBERS := 9                  # sparks rising off the fire at a time
 ## The camp fire is bigger too: the Art builder's fire three times over, its stone rings run together into one hearth,
 ## two of them a little behind and to the sides of the first, each a beat apart (art pixels from the fire's foot).
@@ -1252,7 +1261,24 @@ func draw_plume(ci: CanvasItem) -> void:
 			var at := Vector2(roundf(sin(float(k) * 1.7 + clock * 1.3) * (1.5 + t * 3.0)), -roundf(up) + 4.0)
 			var col: Color = EMBER_COLS[mini(int(t * 4.0), 3)]
 			ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT, UNIT)), Color(col, 1.0 - t * 0.6))
-	_draw_puffs(ci, Vector2.ZERO, UNIT, column(clock, smoke_until))
+	if smoke_book().is_empty():
+		_draw_puffs(ci, Vector2.ZERO, UNIT, column(clock, smoke_until))
+	else:
+		_draw_new_puffs(ci, column(clock, smoke_until))
+
+
+## The new look's puffs (version 134): each where column() puts it, in the new pictures' pixels, its age's picture
+## from its shape's row, mirrored about its middle every other one, the newest last.
+func _draw_new_puffs(ci: CanvasItem, list: Array) -> void:
+	var book := smoke_book()
+	var tex := Art.texture(NEW_SMOKE)
+	var cell := _vec(book.get("cell", [62, 44]))
+	var mid := _vec(book.get("origin", [31, 22]))
+	var px := Art.NEW_PX
+	for p in list:
+		ci.draw_set_transform((p[0] as Vector2) * px, 0.0, Vector2(-px if bool(p[2]) else px, px))
+		ci.draw_texture_rect_region(tex, Rect2(-mid, cell), Rect2(cell.x * float(int(p[1])), cell.y * float(int(p[3])), cell.x, cell.y))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Is this spot (world units) in the Roost's column, or just round it?
@@ -1262,13 +1288,30 @@ func in_smoke(at: Vector2) -> bool:
 	return d.y < 16.0 and d.y > -COLUMN_RISE * SMOKE_LIFE and d.x > -lean - COLUMN_SPREAD.z - 12.0 and d.x < -lean + COLUMN_SPREAD.z + 12.0
 
 
-## The Roost's column (see SMOKE_LIFE): [[where from its foot (art pixels), which of the art's four ages, mirrored]],
-## the oldest and highest first. Five strands, each its own puffs a part of a beat apart; now and then a side strand
-## leaves out a puff, so the edges are ragged. `until` is the last moment a puff was made (the cage broken).
+## The new look's smoke book ({} while the old puffs are drawn: NEW_FOLK off, or no new sheet). (version 134)
+func smoke_book() -> Dictionary:
+	if not new_look():
+		return {}
+	var b: Dictionary = Art.json(NEW_SMOKE_BOOK)
+	return b if b.has("ages_at_s") and Art.texture(NEW_SMOKE) != null else {}
+
+
+## World units to one of column()'s pixels: a new picture's pixel in the new look, the old art's (UNIT) in the old.
+func smoke_px() -> float:
+	return UNIT if smoke_book().is_empty() else Art.NEW_PX
+
+
+## The Roost's column (see SMOKE_LIFE): [[where from its foot (smoke_px pixels), which age's picture, mirrored, which
+## shape]], the oldest and highest first. Five strands, each its own puffs a part of a beat apart; now and then a side
+## strand leaves out a puff, so the edges are ragged. `until` is the last moment a puff was made (the cage broken). The
+## old look's puffs have four ages (COLUMN_AGES, breaking up for the last fifth) and one shape; the new look's
+## (version 134) the book's ages and three shapes.
 func column(now: float, until := INF) -> Array:
 	var rules: Dictionary = Art.json("smoke/smoke.json").get("plume", {})
 	var drift := float(rules.get("drift_px_per_s", 1.5))
 	var sway := float(rules.get("sway_px", 1.0))
+	var ages: Array = smoke_book().get("ages_at_s", [])
+	var up := UNIT / smoke_px()       # (1 in the old look, 2.5 in the new)
 	var all: Array = []
 	for j in [-2, -1, 0, 1, 2]:
 		var phase: float = COLUMN_EVERY * float([0.0, 0.6, 0.3, 0.8, 0.45][j + 2])
@@ -1280,17 +1323,23 @@ func column(now: float, until := INF) -> Array:
 				continue
 			if j != 0 and posmod(k * 7 + j * 3, 5 if absi(j) == 1 else 3) == 0:
 				continue
-			var frame := 3 if age >= SMOKE_LIFE * 0.8 else 0
-			if frame == 0:
-				for n in COLUMN_AGES.size():
-					if age >= float(COLUMN_AGES[n]):
+			var frame := 0
+			if not ages.is_empty():
+				for n in ages.size():
+					if age >= float(ages[n]):
 						frame = n
+			else:
+				frame = 3 if age >= SMOKE_LIFE * 0.8 else 0
+				if frame == 0:
+					for n in COLUMN_AGES.size():
+						if age >= float(COLUMN_AGES[n]):
+							frame = n
 			var out := float(j) * 0.5 * minf(COLUMN_SPREAD.x + COLUMN_SPREAD.y * age, COLUMN_SPREAD.z)
-			var at := Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age).round()
-			all.append([at, frame, posmod(k + j, 2) == 1, age])
-	all.sort_custom(func(a, b): return float(a[3]) > float(b[3]))
+			var at := (Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age) * up).round()
+			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3), age])
+	all.sort_custom(func(a, b): return float(a[4]) > float(b[4]))
 	for q in all:
-		q.resize(3)
+		q.resize(4)
 	return all
 
 

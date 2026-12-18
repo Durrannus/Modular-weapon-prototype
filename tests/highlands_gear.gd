@@ -250,6 +250,10 @@ func _art() -> void:
 	_check(smoke != null and int(puff.get("frames", 0)) == 4 and puff.get("frame") == [18.0, 14.0] or (smoke != null and int(puff.get("frames", 0)) == 4 and int(puff["frame"][0]) == 18 and int(puff["frame"][1]) == 14), "the smoke's four puffs are in the game")
 	if smoke != null and puff.has("box"):
 		_check(int(puff["box"][0]) + int(puff["box"][2]) <= smoke.get_width() and int(puff["box"][1]) + int(puff["box"][3]) <= smoke.get_height(), "(inside their sheet)")
+	var fresh_smoke := Art.texture(Folk.NEW_SMOKE)
+	var fresh_book: Dictionary = Art.json(Folk.NEW_SMOKE_BOOK)
+	_check(fresh_smoke != null and fresh_smoke.get_size() == Vector2(62 * 7, 44 * 3) and fresh_book.get("cell") == [62.0, 44.0] and (fresh_book.get("ages_at_s", []) as Array).size() == 7,
+		"the new look's smoke is in the game: 3 shapes by 7 ages of a puff, 62 by 44 (version 134)")
 	var face := Art.texture(Folk.OLD_FACE)
 	_check(face != null and face.get_size() == Vector2(48, 48) and face.get_size() == Art.texture("cave/smith_portrait.png").get_size(), "Pip's old portrait is in the game, the cave smith's size")
 	# Version 132: the new look's portraits (Darren's pick for the smith's: "Smith portrait has to be 3").
@@ -1696,8 +1700,11 @@ func _smoke() -> void:
 			ordered = false
 		if bool(list[n][2]):
 			mirrored += 1
-	var lows: Array = list.filter(func(q): return (q[0] as Vector2).y > -14.0)
-	var highs: Array = list.filter(func(q): return (q[0] as Vector2).y < -150.0 and (q[0] as Vector2).y > -170.0)
+	# (column() gives places in the pictures' own pixels: the old art's, or since version 134 the new puffs', 2.5 to an
+	# old one; `up` turns the old art's numbers into them.)
+	var up: float = Folk.UNIT / folk.smoke_px()
+	var lows: Array = list.filter(func(q): return (q[0] as Vector2).y > -14.0 * up)
+	var highs: Array = list.filter(func(q): return (q[0] as Vector2).y < -150.0 * up and (q[0] as Vector2).y > -170.0 * up)
 	for group in [[lows, 0], [highs, 1]]:
 		var xs: Array = (group[0] as Array).map(func(q): return (q[0] as Vector2).x)
 		if not xs.is_empty():
@@ -1709,10 +1716,21 @@ func _smoke() -> void:
 	_check(ordered, "the oldest and highest first, the newest and lowest drawn last")
 	_check(mirrored > list.size() / 3 and mirrored < list.size() * 2 / 3, "about every other puff mirrored (%d of %d)" % [mirrored, list.size()])
 	_check(whole, "always on whole pixels")
-	_check(top < -240.0 and top > -260.0, "the column climbs about 250 art pixels, past the top of the screen (%d)" % int(-top))
-	_check(low_wide <= 16.0 and high_wide >= 30.0, "it widens as it rises: %d pixels across at the fire, %d up high" % [int(low_wide), int(high_wide)])
-	_check(int(list[0][1]) == 3 and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, breaking up at the top")
-	_check(list.filter(func(q): return int(q[1]) == 2).size() > list.size() / 2, "most of the column is the art's wide puffs")
+	_check(top < -240.0 * up and top > -260.0 * up, "the column climbs about 250 old art pixels, past the top of the screen (%d)" % int(-top / up))
+	_check(low_wide <= 16.0 * up and high_wide >= 30.0 * up, "it widens as it rises: %d old pixels across at the fire, %d up high" % [int(low_wide / up), int(high_wide / up)])
+	if folk.smoke_book().is_empty():
+		_check(int(list[0][1]) == 3 and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, breaking up at the top")
+		_check(list.filter(func(q): return int(q[1]) == 2).size() > list.size() / 2, "most of the column is the art's wide puffs")
+	else:
+		# Version 134 (Darren: "The smoke needs updated at pips cage area", "Yep" to the light grey): the approved puffs.
+		var last: int = (folk.smoke_book()["ages_at_s"] as Array).size() - 1
+		_check(folk.new_look() and is_equal_approx(folk.smoke_px(), Art.NEW_PX), "the new look's smoke: one picture pixel to one window pixel, as Pip and the camp")
+		_check(int(list[0][1]) == last and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, the last, faded age at the top")
+		_check(list.filter(func(q): return int(q[1]) >= 4).size() > list.size() / 2, "most of the column is the older, opened puffs")
+		var shapes := {}
+		for q in list:
+			shapes[int(q[3])] = true
+		_check(shapes.size() == 3, "the three shapes of puff take turns")
 	if folk.new_look():
 		_check(folk.fire != null and folk.fire.visible and folk.fires.is_empty() and folk.fire.anim == "burn", "the camp fire is the new look's one big fire (version 132)")
 	else:
