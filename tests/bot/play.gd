@@ -32,6 +32,12 @@ const Look := preload("res://tests/bot/look.gd")
 const Recipes := preload("res://tests/bot/recipes.gd")
 const Long := preload("res://tests/bot/long.gd")
 const Pics := preload("res://tests/bot/pics.gd")
+const Duels := preload("res://tests/bot/duels.gd")
+const Coop := preload("res://tests/bot/coop.gd")
+const Seeds := preload("res://tests/bot/seeds.gd")
+const Goals := preload("res://tests/bot/goals.gd")
+const Mash := preload("res://tests/bot/mash.gd")
+const Rebind := preload("res://tests/bot/rebind.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const TILE := 32.0
@@ -86,6 +92,21 @@ var rc: Recipes
 var long_hours := 0.0               # BATCH 6 (long.gd): the overnight long run, this many hours of real time
 var lr: Long
 var pics_mode := false            # BATCH 7 (pics.gd): the same pictures in every version, to compare two
+var duels_mode := false           # BATCH 8 (duels.gd): one enemy against one weapon, every pairing: the balance numbers
+var du: Duels
+var co: Coop
+var coop_mode := false            # BATCH 9 (coop.gd): two pretend controllers playing together
+var sd: Seeds
+var seeds_count := 0              # BATCH 10 (seeds.gd): this many random worlds made and checked fair (no title, no window)
+var seeds_first := 0
+var gl: Goals
+var goals_mode := false           # BATCH 11 (goals.gd): the goals played in order, each timed
+var ms: Mash
+var rb: Rebind
+var rebind_mode := false          # BATCH 13 (rebind.gd): every controller button, and after rebinding
+var mash_mode := false            # BATCH 12 (mash.gd): button mashing and saving at awkward moments
+var focus := ""                   # a run that plays one thing only (batches 8 on): its name, so the page leaves out the rest
+var duel_foes: PackedStringArray = []
 var _boot_us := 0
 var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
@@ -134,6 +155,24 @@ func _init() -> void:
 		elif a == "pics":
 			pics_mode = true
 			shots = true
+		elif a == "seeds":
+			seeds_count = maxi(seeds_count, 100)
+		elif a.begins_with("count="):
+			seeds_count = int(a.substr(6))
+		elif a.begins_with("first="):
+			seeds_first = int(a.substr(6))
+		elif a == "mash":
+			mash_mode = true
+		elif a == "rebind":
+			rebind_mode = true
+		elif a == "goals":
+			goals_mode = true
+		elif a == "coop":
+			coop_mode = true
+		elif a == "duels":
+			duels_mode = true
+		elif a.begins_with("foes="):
+			duel_foes = a.substr(5).split(",")
 		elif a == "gather":
 			gather_too = true
 		elif a == "long":
@@ -234,6 +273,17 @@ func _play() -> void:
 	boot = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(boot)
 
+	if seeds_count > 0:
+		focus = "seeds"
+		sd = Seeds.new(self, seeds_count, seeds_first, sim_part)
+		await sd.run()
+		return _finish()
+	if coop_mode:
+		focus = "coop"
+		co = Coop.new(self)
+		dbg = null
+		await co.run()
+		return _finish()
 	_begin("Title screen to a new character in a new world", "Menus and controller")
 	await _new_game()
 	_end()
@@ -252,6 +302,30 @@ func _play() -> void:
 	if pics_mode:
 		dbg = Debug.new(_game())
 		await Pics.new(self).run()
+		return _finish()
+	if rebind_mode:
+		focus = "rebind"
+		dbg = Debug.new(_game())
+		rb = Rebind.new(self)
+		await rb.run()
+		return _finish()
+	if mash_mode:
+		focus = "mash"
+		dbg = Debug.new(_game())
+		ms = Mash.new(self)
+		await ms.run()
+		return _finish()
+	if goals_mode:
+		focus = "goals"
+		dbg = Debug.new(_game())
+		gl = Goals.new(self)
+		await gl.run()
+		return _finish()
+	if duels_mode:
+		focus = "duels"
+		dbg = Debug.new(_game())
+		du = Duels.new(self, sim_kinds, duel_foes, sim_part)
+		await du.run()
 		return _finish()
 	if long_hours > 0.0:
 		dbg = Debug.new(_game())
@@ -1575,7 +1649,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "duels": du.report() if du != null else {}, "focus": focus, "coop": co.report() if co != null else {}, "seeds": sd.report() if sd != null else {}, "goals": gl.report() if gl != null else {}, "mash": ms.report() if ms != null else {}, "rebind": rb.report() if rb != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")

@@ -1,0 +1,3460 @@
+{
+ "duels": {
+  "sword": {
+   "tin": {
+    "goblin": [
+     {
+      "s": 4.45,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.55,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 4.1,
+      "killed": true,
+      "taken": 4.9
+     },
+     {
+      "s": 1.95,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 4.73,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.93,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 4.03,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 4.03,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "boar": [
+     {
+      "s": 6.32,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 6.07,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.35,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.35,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 7.08,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 11.07,
+      "killed": true,
+      "taken": 3.5
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 38.23,
+      "killed": true,
+      "taken": 81.2
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 86.8
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 11.13,
+      "killed": true,
+      "taken": 9.1
+     },
+     {
+      "s": 10.77,
+      "killed": true,
+      "taken": 18.2
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 17.13,
+      "killed": true,
+      "taken": 12.6
+     },
+     {
+      "s": 17.98,
+      "killed": true,
+      "taken": 12.6
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 5.13,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.03,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.32,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 10.13,
+      "killed": true,
+      "taken": 2.8
+     },
+     {
+      "s": 8.45,
+      "killed": true,
+      "taken": 0.0
+     }
+    ]
+   },
+   "copper": {
+    "goblin": [
+     {
+      "s": 4.02,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.62,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 16.23,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 15.25,
+      "killed": true,
+      "taken": 12.6
+     }
+    ],
+    "shaman": [
+     {
+      "s": 5.15,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.88,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 5.03,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.03,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "boar": [
+     {
+      "s": 5.57,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 5.8,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.32,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     },
+     {
+      "s": 5.72,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 8.57,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.78,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 9.08,
+      "killed": true,
+      "taken": 9.1
+     },
+     {
+      "s": 8.78,
+      "killed": true,
+      "taken": 9.1
+     }
+    ],
+    "slinger": [
+     {
+      "s": 1.95,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.72,
+      "killed": true,
+      "taken": 4.9
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.38,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 3.18,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.07,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 37.13,
+      "killed": true,
+      "taken": 81.2
+     },
+     {
+      "s": 37.45,
+      "killed": true,
+      "taken": 65.8
+     }
+    ]
+   },
+   "bronze": {
+    "slinger": [
+     {
+      "s": 1.28,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.83,
+      "killed": true,
+      "taken": 4.9
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 14.57,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 13.3,
+      "killed": true,
+      "taken": 25.2
+     }
+    ],
+    "hound": [
+     {
+      "s": 4.02,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 3.73,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 3.1,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.47,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.9,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.28,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.28,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 96.6
+     },
+     {
+      "s": 31.58,
+      "killed": true,
+      "taken": 65.8
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 7.1,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 7.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "goblin": [
+     {
+      "s": 3.68,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.87,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 4.17,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.83,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 4.75,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 5.72,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 5.63,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 8.32,
+      "killed": true,
+      "taken": 9.1
+     },
+     {
+      "s": 7.75,
+      "killed": true,
+      "taken": 9.1
+     }
+    ]
+   }
+  },
+  "bow": {
+   "tin": {
+    "goblin": [
+     {
+      "s": 4.02,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.73,
+      "killed": true,
+      "taken": 7.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 3.13,
+      "killed": true,
+      "taken": 4.9
+     },
+     {
+      "s": 2.17,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 3.42,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.67,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.32,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.73,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 6.23,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.77,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.22,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.15,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 7.88,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 7.67,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     },
+     {
+      "s": 30.47,
+      "killed": true,
+      "taken": 61.6
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 19.33,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 12.77,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 14.28,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 13.68,
+      "killed": true,
+      "taken": 50.4
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 6.38,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 5.62,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.9,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 9.98,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.25,
+      "killed": true,
+      "taken": 0.0
+     }
+    ]
+   },
+   "copper": {
+    "goblin": [
+     {
+      "s": 2.13,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.98,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 12.98,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 11.48,
+      "killed": true,
+      "taken": 37.8
+     }
+    ],
+    "shaman": [
+     {
+      "s": 5.18,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.03,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 6.3,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.27,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 6.67,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.45,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 2.4,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.93,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 7.18,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 6.98,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 8.4,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.63,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 17.93,
+      "killed": true,
+      "taken": 12.6
+     },
+     {
+      "s": 7.9,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 2.23,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.23,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.65,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.27,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.12,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.08,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     }
+    ]
+   },
+   "bronze": {
+    "slinger": [
+     {
+      "s": 2.72,
+      "killed": true,
+      "taken": 4.9
+     },
+     {
+      "s": 2.72,
+      "killed": true,
+      "taken": 4.9
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 10.3,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 11.67,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 2.27,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.03,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 5.23,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.75,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.03,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.72,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 0.0
+     },
+     {
+      "s": 2.48,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 22.9,
+      "killed": true,
+      "taken": 46.2
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 86.8
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 8.27,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.02,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "goblin": [
+     {
+      "s": 3.08,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.13,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 2.93,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.27,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 5.28,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.88,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 6.22,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 5.7,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 7.52,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 10.0,
+      "killed": true,
+      "taken": 9.1
+     }
+    ]
+   }
+  },
+  "hammer": {
+   "tin": {
+    "goblin": [
+     {
+      "s": 4.48,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.1,
+      "killed": true,
+      "taken": 7.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 3.07,
+      "killed": true,
+      "taken": 4.9
+     },
+     {
+      "s": 1.68,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 2.52,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.2,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.63,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.43,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "boar": [
+     {
+      "s": 2.52,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.33,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.13,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.15,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 5.52,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.73,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 27.32,
+      "killed": true,
+      "taken": 75.6
+     },
+     {
+      "s": 27.3,
+      "killed": true,
+      "taken": 65.8
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 7.15,
+      "killed": true,
+      "taken": 18.2
+     },
+     {
+      "s": 6.93,
+      "killed": true,
+      "taken": 9.1
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 12.48,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 11.0,
+      "killed": true,
+      "taken": 25.2
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 3.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.33,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.68,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.68,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 98.0
+     },
+     {
+      "s": 8.2,
+      "killed": true,
+      "taken": 2.8
+     }
+    ]
+   },
+   "copper": {
+    "goblin": [
+     {
+      "s": 2.25,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.65,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 9.23,
+      "killed": true,
+      "taken": 25.2
+     },
+     {
+      "s": 10.83,
+      "killed": true,
+      "taken": 25.2
+     }
+    ],
+    "shaman": [
+     {
+      "s": 4.55,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.18,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 4.28,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.75,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "boar": [
+     {
+      "s": 2.5,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.5,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     },
+     {
+      "s": 4.63,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 7.23,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 32.17,
+      "killed": true,
+      "taken": 28.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 7.2,
+      "killed": true,
+      "taken": 9.1
+     },
+     {
+      "s": 7.47,
+      "killed": true,
+      "taken": 18.2
+     }
+    ],
+    "slinger": [
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.35,
+      "killed": true,
+      "taken": 4.9
+     }
+    ],
+    "hound": [
+     {
+      "s": 2.55,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 2.22,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "badger": [
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 30.4,
+      "killed": true,
+      "taken": 54.6
+     },
+     {
+      "s": 29.95,
+      "killed": true,
+      "taken": 65.8
+     }
+    ]
+   },
+   "bronze": {
+    "slinger": [
+     {
+      "s": 1.65,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.72,
+      "killed": true,
+      "taken": 4.9
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 7.4,
+      "killed": true,
+      "taken": 12.6
+     },
+     {
+      "s": 12.25,
+      "killed": true,
+      "taken": 12.6
+     }
+    ],
+    "hound": [
+     {
+      "s": 2.77,
+      "killed": true,
+      "taken": 6.3
+     },
+     {
+      "s": 2.67,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 2.15,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.67,
+      "killed": true,
+      "taken": 6.3
+     }
+    ],
+    "badger": [
+     {
+      "s": 1.65,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.65,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 1.02,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.02,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": 22.5,
+      "killed": true,
+      "taken": 50.4
+     },
+     {
+      "s": 27.73,
+      "killed": true,
+      "taken": 75.6
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 7.18,
+      "killed": true,
+      "taken": 8.4
+     },
+     {
+      "s": 6.48,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "goblin": [
+     {
+      "s": 2.2,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.63,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 2.18,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.73,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 2.47,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.47,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 3.77,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.97,
+      "killed": true,
+      "taken": 3.5
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 7.22,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.35,
+      "killed": true,
+      "taken": 9.1
+     }
+    ]
+   }
+  },
+  "staff": {
+   "tin": {
+    "goblin": [
+     {
+      "s": 4.02,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.12,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 2.05,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.1,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 4.93,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.82,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 4.88,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.62,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 5.18,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.82,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.32,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 7.5,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 7.88,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     },
+     {
+      "s": 31.82,
+      "killed": true,
+      "taken": 77.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 10.47,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 11.58,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 13.63,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 14.38,
+      "killed": true,
+      "taken": 50.4
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 4.05,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.43,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 2.82,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.33,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 9.72,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.85,
+      "killed": true,
+      "taken": 0.0
+     }
+    ]
+   },
+   "copper": {
+    "goblin": [
+     {
+      "s": 3.82,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.12,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 12.27,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 13.15,
+      "killed": true,
+      "taken": 63.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 3.82,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.43,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 4.7,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.15,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 5.48,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 5.27,
+      "killed": true,
+      "taken": 8.4
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 2.57,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 6.93,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.77,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 8.53,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 8.07,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 11.32,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 9.62,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger": [
+     {
+      "s": 2.05,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.05,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.85,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.05,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.32,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 86.8
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 86.8
+     }
+    ]
+   },
+   "bronze": {
+    "slinger": [
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.67,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute": [
+     {
+      "s": 11.65,
+      "killed": true,
+      "taken": 37.8
+     },
+     {
+      "s": 11.63,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound": [
+     {
+      "s": 3.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.97,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_hound": [
+     {
+      "s": 6.23,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.65,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "badger": [
+     {
+      "s": 2.05,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 1.93,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "capercaillie": [
+     {
+      "s": 2.22,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 2.57,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "scrap_brute_elite": [
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 86.8
+     },
+     {
+      "s": -1.0,
+      "killed": false,
+      "taken": 92.4
+     }
+    ],
+    "shaman_elite": [
+     {
+      "s": 7.52,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 7.37,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "goblin": [
+     {
+      "s": 3.12,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.23,
+      "killed": true,
+      "taken": 7.0
+     }
+    ],
+    "shaman": [
+     {
+      "s": 4.07,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 3.07,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "boar": [
+     {
+      "s": 3.97,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 4.7,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "slinger_elite": [
+     {
+      "s": 5.95,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 6.0,
+      "killed": true,
+      "taken": 0.0
+     }
+    ],
+    "hound_elite": [
+     {
+      "s": 9.7,
+      "killed": true,
+      "taken": 0.0
+     },
+     {
+      "s": 8.6,
+      "killed": true,
+      "taken": 0.0
+     }
+    ]
+   }
+  }
+ },
+ "boss": {
+  "sword": {
+   "tin": [
+    {
+     "topped": false,
+     "s": 33.9,
+     "taken": 97.7,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 176.8,
+     "taken": 636.2,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 37.4,
+     "taken": 98.4,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 204.0,
+     "taken": 614.5,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 31.0,
+     "taken": 97.8,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 900.0,
+     "taken": 1974.8,
+     "end": "time",
+     "phase": 1
+    }
+   ],
+   "copper": [
+    {
+     "topped": false,
+     "s": 55.3,
+     "taken": 96.9,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 171.9,
+     "taken": 523.7,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 29.9,
+     "taken": 90.0,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 173.4,
+     "taken": 538.0,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 34.5,
+     "taken": 99.6,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 167.5,
+     "taken": 468.1,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "bronze": [
+    {
+     "topped": false,
+     "s": 20.6,
+     "taken": 93.6,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 157.1,
+     "taken": 527.1,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 29.2,
+     "taken": 99.5,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 155.6,
+     "taken": 499.1,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 37.8,
+     "taken": 91.7,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 143.3,
+     "taken": 432.4,
+     "end": "won",
+     "phase": 5
+    }
+   ]
+  },
+  "bow": {
+   "tin": [
+    {
+     "topped": false,
+     "s": 34.8,
+     "taken": 95.3,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 206.4,
+     "taken": 539.3,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 43.4,
+     "taken": 90.7,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 214.4,
+     "taken": 532.6,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 37.3,
+     "taken": 93.7,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 200.0,
+     "taken": 485.3,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "copper": [
+    {
+     "topped": false,
+     "s": 37.6,
+     "taken": 97.2,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 152.5,
+     "taken": 328.3,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 52.9,
+     "taken": 92.8,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 223.2,
+     "taken": 683.2,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 49.7,
+     "taken": 96.0,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 203.9,
+     "taken": 561.1,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "bronze": [
+    {
+     "topped": false,
+     "s": 99.0,
+     "taken": 99.8,
+     "end": "fell",
+     "phase": 3
+    },
+    {
+     "topped": true,
+     "s": 156.7,
+     "taken": 330.4,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 40.9,
+     "taken": 98.4,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 196.9,
+     "taken": 416.7,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 42.8,
+     "taken": 96.3,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 175.3,
+     "taken": 455.8,
+     "end": "won",
+     "phase": 5
+    }
+   ]
+  },
+  "hammer": {
+   "tin": [
+    {
+     "topped": false,
+     "s": 49.6,
+     "taken": 99.4,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 144.3,
+     "taken": 403.3,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 34.5,
+     "taken": 91.3,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 174.3,
+     "taken": 610.3,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 33.4,
+     "taken": 96.4,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 149.3,
+     "taken": 449.7,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "copper": [
+    {
+     "topped": false,
+     "s": 31.3,
+     "taken": 97.9,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 127.7,
+     "taken": 412.2,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 40.8,
+     "taken": 94.6,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 147.3,
+     "taken": 477.4,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 32.5,
+     "taken": 93.5,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 144.3,
+     "taken": 415.6,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "bronze": [
+    {
+     "topped": false,
+     "s": 32.7,
+     "taken": 97.9,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 111.9,
+     "taken": 325.9,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 55.6,
+     "taken": 97.1,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 130.0,
+     "taken": 462.6,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 31.3,
+     "taken": 95.5,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 125.0,
+     "taken": 301.2,
+     "end": "won",
+     "phase": 5
+    }
+   ]
+  },
+  "staff": {
+   "tin": [
+    {
+     "topped": false,
+     "s": 33.3,
+     "taken": 96.2,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 211.1,
+     "taken": 531.8,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 33.2,
+     "taken": 99.5,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 199.5,
+     "taken": 618.5,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 34.3,
+     "taken": 97.4,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 218.1,
+     "taken": 460.4,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "copper": [
+    {
+     "topped": false,
+     "s": 68.4,
+     "taken": 87.7,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 180.6,
+     "taken": 442.1,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 49.0,
+     "taken": 98.7,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 196.3,
+     "taken": 443.9,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 83.5,
+     "taken": 94.2,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 170.0,
+     "taken": 368.6,
+     "end": "won",
+     "phase": 5
+    }
+   ],
+   "bronze": [
+    {
+     "topped": false,
+     "s": 57.2,
+     "taken": 95.9,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 167.7,
+     "taken": 293.0,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 53.5,
+     "taken": 95.2,
+     "end": "fell",
+     "phase": 2
+    },
+    {
+     "topped": true,
+     "s": 199.4,
+     "taken": 348.6,
+     "end": "won",
+     "phase": 5
+    },
+    {
+     "topped": false,
+     "s": 53.2,
+     "taken": 92.4,
+     "end": "fell",
+     "phase": 1
+    },
+    {
+     "topped": true,
+     "s": 140.8,
+     "taken": 244.3,
+     "end": "won",
+     "phase": 5
+    }
+   ]
+  }
+ },
+ "worlds": [
+  {
+   "seed": 866206,
+   "copper": 133,
+   "tin": 5,
+   "roost": 539,
+   "quarry": 73,
+   "den": 269,
+   "waystone": 137,
+   "gate": 556
+  },
+  {
+   "seed": 269553,
+   "copper": 230,
+   "tin": 6,
+   "roost": 254,
+   "quarry": 206,
+   "den": 475,
+   "waystone": 314,
+   "gate": 667
+  },
+  {
+   "seed": 488562,
+   "copper": 209,
+   "tin": 6,
+   "roost": 340,
+   "quarry": 329,
+   "den": 222,
+   "waystone": 255,
+   "gate": 463
+  },
+  {
+   "seed": 483451,
+   "copper": 161,
+   "tin": 7,
+   "roost": 281,
+   "quarry": 114,
+   "den": 422,
+   "waystone": 292,
+   "gate": 370
+  },
+  {
+   "seed": 786209,
+   "copper": 184,
+   "tin": 7,
+   "roost": 288,
+   "quarry": 116,
+   "den": 281,
+   "waystone": 107,
+   "gate": 504
+  },
+  {
+   "seed": 507468,
+   "copper": 193,
+   "tin": 5,
+   "roost": 395,
+   "quarry": 188,
+   "den": 532,
+   "waystone": 267,
+   "gate": 503
+  },
+  {
+   "seed": 463779,
+   "copper": 222,
+   "tin": 7,
+   "roost": 298,
+   "quarry": 207,
+   "den": 212,
+   "waystone": 131,
+   "gate": 700
+  },
+  {
+   "seed": 691791,
+   "copper": 246,
+   "tin": 6,
+   "roost": 182,
+   "quarry": 306,
+   "den": 292,
+   "waystone": 204,
+   "gate": 396
+  },
+  {
+   "seed": 174066,
+   "copper": 155,
+   "tin": 8,
+   "roost": 156,
+   "quarry": 63,
+   "den": 257,
+   "waystone": 189,
+   "gate": 355
+  },
+  {
+   "seed": 923835,
+   "copper": 163,
+   "tin": 7,
+   "roost": 189,
+   "quarry": 106,
+   "den": 348,
+   "waystone": 180,
+   "gate": 447
+  },
+  {
+   "seed": 800070,
+   "copper": 154,
+   "tin": 7,
+   "roost": 252,
+   "quarry": 154,
+   "den": 199,
+   "waystone": 138,
+   "gate": 481
+  },
+  {
+   "seed": 706034,
+   "copper": 161,
+   "tin": 5,
+   "roost": 270,
+   "quarry": 135,
+   "den": 315,
+   "waystone": 137,
+   "gate": 278
+  },
+  {
+   "seed": 649298,
+   "copper": 399,
+   "tin": 8,
+   "roost": 457,
+   "quarry": 64,
+   "den": 222,
+   "waystone": 277,
+   "gate": 656
+  },
+  {
+   "seed": 762414,
+   "copper": 115,
+   "tin": 7,
+   "roost": 312,
+   "quarry": 232,
+   "den": 259,
+   "waystone": 88,
+   "gate": 381
+  },
+  {
+   "seed": 560959,
+   "copper": 160,
+   "tin": 7,
+   "roost": 303,
+   "quarry": 136,
+   "den": 217,
+   "waystone": 115,
+   "gate": 432
+  },
+  {
+   "seed": 692440,
+   "copper": 171,
+   "tin": 8,
+   "roost": 229,
+   "quarry": 159,
+   "den": 314,
+   "waystone": 108,
+   "gate": 322
+  },
+  {
+   "seed": 399425,
+   "copper": 138,
+   "tin": 9,
+   "roost": 417,
+   "quarry": 167,
+   "den": 269,
+   "waystone": 291,
+   "gate": 416
+  },
+  {
+   "seed": 692590,
+   "copper": 143,
+   "tin": 5,
+   "roost": 560,
+   "quarry": 90,
+   "den": 307,
+   "waystone": 129,
+   "gate": 766
+  },
+  {
+   "seed": 129400,
+   "copper": 257,
+   "tin": 6,
+   "roost": 424,
+   "quarry": 96,
+   "den": 236,
+   "waystone": 359,
+   "gate": 535
+  },
+  {
+   "seed": 360666,
+   "copper": 143,
+   "tin": 7,
+   "roost": 302,
+   "quarry": 88,
+   "den": 263,
+   "waystone": 92,
+   "gate": 465
+  },
+  {
+   "seed": 438025,
+   "copper": 103,
+   "tin": 5,
+   "roost": 357,
+   "quarry": 160,
+   "den": 483,
+   "waystone": 108,
+   "gate": 449
+  },
+  {
+   "seed": 471188,
+   "copper": 279,
+   "tin": 7,
+   "roost": 298,
+   "quarry": 246,
+   "den": 345,
+   "waystone": 430,
+   "gate": 681
+  },
+  {
+   "seed": 962437,
+   "copper": 231,
+   "tin": 9,
+   "roost": 355,
+   "quarry": 77,
+   "den": 193,
+   "waystone": 255,
+   "gate": 413
+  },
+  {
+   "seed": 768591,
+   "copper": 164,
+   "tin": 7,
+   "roost": 309,
+   "quarry": 138,
+   "den": 216,
+   "waystone": 107,
+   "gate": 349
+  },
+  {
+   "seed": 224613,
+   "copper": 143,
+   "tin": 7,
+   "roost": 626,
+   "quarry": 87,
+   "den": 351,
+   "waystone": 163,
+   "gate": 922
+  },
+  {
+   "seed": 782419,
+   "copper": 160,
+   "tin": 6,
+   "roost": 233,
+   "quarry": 210,
+   "den": 400,
+   "waystone": 101,
+   "gate": 330
+  },
+  {
+   "seed": 624939,
+   "copper": 242,
+   "tin": 5,
+   "roost": 352,
+   "quarry": 142,
+   "den": 314,
+   "waystone": 92,
+   "gate": 393
+  },
+  {
+   "seed": 791821,
+   "copper": 207,
+   "tin": 6,
+   "roost": 158,
+   "quarry": 100,
+   "den": 371,
+   "waystone": 101,
+   "gate": 432
+  },
+  {
+   "seed": 371197,
+   "copper": 141,
+   "tin": 6,
+   "roost": 181,
+   "quarry": 249,
+   "den": 379,
+   "waystone": 110,
+   "gate": 523
+  },
+  {
+   "seed": 352949,
+   "copper": 187,
+   "tin": 6,
+   "roost": 296,
+   "quarry": 345,
+   "den": 413,
+   "waystone": 135,
+   "gate": 510
+  },
+  {
+   "seed": 720130,
+   "copper": 175,
+   "tin": 6,
+   "roost": 388,
+   "quarry": 91,
+   "den": 238,
+   "waystone": 163,
+   "gate": 427
+  },
+  {
+   "seed": 364355,
+   "copper": 140,
+   "tin": 7,
+   "roost": 249,
+   "quarry": 135,
+   "den": 197,
+   "waystone": 114,
+   "gate": 431
+  },
+  {
+   "seed": 907630,
+   "copper": 143,
+   "tin": 6,
+   "roost": 234,
+   "quarry": 122,
+   "den": 161,
+   "waystone": 159,
+   "gate": 356
+  },
+  {
+   "seed": 278685,
+   "copper": 162,
+   "tin": 8,
+   "roost": 221,
+   "quarry": 399,
+   "den": 261,
+   "waystone": 123,
+   "gate": 587
+  },
+  {
+   "seed": 754766,
+   "copper": 289,
+   "tin": 9,
+   "roost": 423,
+   "quarry": 154,
+   "den": 379,
+   "waystone": 169,
+   "gate": 446
+  },
+  {
+   "seed": 451575,
+   "copper": 233,
+   "tin": 6,
+   "roost": 293,
+   "quarry": 61,
+   "den": 278,
+   "waystone": 143,
+   "gate": 369
+  },
+  {
+   "seed": 749315,
+   "copper": 187,
+   "tin": 7,
+   "roost": 436,
+   "quarry": 61,
+   "den": 322,
+   "waystone": 194,
+   "gate": 502
+  },
+  {
+   "seed": 497073,
+   "copper": 145,
+   "tin": 8,
+   "roost": 373,
+   "quarry": 151,
+   "den": 268,
+   "waystone": 88,
+   "gate": 439
+  },
+  {
+   "seed": 662604,
+   "copper": 118,
+   "tin": 8,
+   "roost": 269,
+   "quarry": 125,
+   "den": 403,
+   "waystone": 90,
+   "gate": 372
+  },
+  {
+   "seed": 113845,
+   "copper": 150,
+   "tin": 5,
+   "roost": 317,
+   "quarry": 117,
+   "den": 295,
+   "waystone": 151,
+   "gate": 442
+  },
+  {
+   "seed": 116245,
+   "copper": 140,
+   "tin": 5,
+   "roost": 202,
+   "quarry": 92,
+   "den": 128,
+   "waystone": 92,
+   "gate": 466
+  },
+  {
+   "seed": 581221,
+   "copper": 156,
+   "tin": 6,
+   "roost": 343,
+   "quarry": 232,
+   "den": 247,
+   "waystone": 185,
+   "gate": 436
+  },
+  {
+   "seed": 896764,
+   "copper": 213,
+   "tin": 7,
+   "roost": 229,
+   "quarry": 142,
+   "den": 329,
+   "waystone": 378,
+   "gate": 543
+  },
+  {
+   "seed": 747838,
+   "copper": 190,
+   "tin": 7,
+   "roost": 275,
+   "quarry": 219,
+   "den": 199,
+   "waystone": 140,
+   "gate": 418
+  },
+  {
+   "seed": 973993,
+   "copper": 183,
+   "tin": 7,
+   "roost": 328,
+   "quarry": 84,
+   "den": 210,
+   "waystone": 159,
+   "gate": 451
+  },
+  {
+   "seed": 135935,
+   "copper": 158,
+   "tin": 7,
+   "roost": 347,
+   "quarry": 135,
+   "den": 200,
+   "waystone": 175,
+   "gate": 424
+  },
+  {
+   "seed": 964204,
+   "copper": 142,
+   "tin": 6,
+   "roost": 476,
+   "quarry": 97,
+   "den": 364,
+   "waystone": 215,
+   "gate": 458
+  },
+  {
+   "seed": 698372,
+   "copper": 202,
+   "tin": 7,
+   "roost": 362,
+   "quarry": 203,
+   "den": 394,
+   "waystone": 413,
+   "gate": 360
+  },
+  {
+   "seed": 106244,
+   "copper": 180,
+   "tin": 5,
+   "roost": 392,
+   "quarry": 84,
+   "den": 293,
+   "waystone": 183,
+   "gate": 488
+  },
+  {
+   "seed": 904451,
+   "copper": 142,
+   "tin": 4,
+   "roost": 458,
+   "quarry": 185,
+   "den": 283,
+   "waystone": 262,
+   "gate": 423
+  },
+  {
+   "seed": 574057,
+   "copper": 187,
+   "tin": 7,
+   "roost": 384,
+   "quarry": 173,
+   "den": 287,
+   "waystone": 119,
+   "gate": 373
+  },
+  {
+   "seed": 336744,
+   "copper": 247,
+   "tin": 8,
+   "roost": 423,
+   "quarry": 241,
+   "den": 190,
+   "waystone": 77,
+   "gate": 553
+  },
+  {
+   "seed": 801102,
+   "copper": 121,
+   "tin": 6,
+   "roost": 287,
+   "quarry": 334,
+   "den": 403,
+   "waystone": 305,
+   "gate": 463
+  },
+  {
+   "seed": 129049,
+   "copper": 212,
+   "tin": 7,
+   "roost": 289,
+   "quarry": 74,
+   "den": 269,
+   "waystone": 211,
+   "gate": 378
+  },
+  {
+   "seed": 736868,
+   "copper": 170,
+   "tin": 5,
+   "roost": 215,
+   "quarry": 291,
+   "den": 373,
+   "waystone": 300,
+   "gate": 354
+  },
+  {
+   "seed": 771616,
+   "copper": 156,
+   "tin": 5,
+   "roost": 414,
+   "quarry": 149,
+   "den": 291,
+   "waystone": 124,
+   "gate": 379
+  },
+  {
+   "seed": 292504,
+   "copper": 185,
+   "tin": 6,
+   "roost": 224,
+   "quarry": 114,
+   "den": 353,
+   "waystone": 250,
+   "gate": 361
+  },
+  {
+   "seed": 194141,
+   "copper": 157,
+   "tin": 7,
+   "roost": 206,
+   "quarry": 125,
+   "den": 161,
+   "waystone": 142,
+   "gate": 282
+  },
+  {
+   "seed": 836404,
+   "copper": 156,
+   "tin": 4,
+   "roost": 199,
+   "quarry": 239,
+   "den": 178,
+   "waystone": 179,
+   "gate": 426
+  },
+  {
+   "seed": 426545,
+   "copper": 103,
+   "tin": 6,
+   "roost": 222,
+   "quarry": 95,
+   "den": 255,
+   "waystone": 192,
+   "gate": 587
+  },
+  {
+   "seed": 617450,
+   "copper": 232,
+   "tin": 6,
+   "roost": 167,
+   "quarry": 103,
+   "den": 275,
+   "waystone": 106,
+   "gate": 345
+  },
+  {
+   "seed": 256680,
+   "copper": 219,
+   "tin": 6,
+   "roost": 504,
+   "quarry": 118,
+   "den": 307,
+   "waystone": 226,
+   "gate": 520
+  },
+  {
+   "seed": 568133,
+   "copper": 123,
+   "tin": 5,
+   "roost": 232,
+   "quarry": 236,
+   "den": 247,
+   "waystone": 172,
+   "gate": 475
+  },
+  {
+   "seed": 697323,
+   "copper": 172,
+   "tin": 4,
+   "roost": 234,
+   "quarry": 128,
+   "den": 315,
+   "waystone": 196,
+   "gate": 315
+  },
+  {
+   "seed": 581458,
+   "copper": 157,
+   "tin": 6,
+   "roost": 294,
+   "quarry": 164,
+   "den": 165,
+   "waystone": 242,
+   "gate": 357
+  },
+  {
+   "seed": 713652,
+   "copper": 134,
+   "tin": 5,
+   "roost": 160,
+   "quarry": 155,
+   "den": 180,
+   "waystone": 136,
+   "gate": 417
+  },
+  {
+   "seed": 308647,
+   "copper": 100,
+   "tin": 5,
+   "roost": 221,
+   "quarry": 308,
+   "den": 210,
+   "waystone": 253,
+   "gate": 322
+  },
+  {
+   "seed": 884916,
+   "copper": 150,
+   "tin": 7,
+   "roost": 276,
+   "quarry": 164,
+   "den": 149,
+   "waystone": 296,
+   "gate": 355
+  },
+  {
+   "seed": 894829,
+   "copper": 159,
+   "tin": 8,
+   "roost": 214,
+   "quarry": 91,
+   "den": 317,
+   "waystone": 125,
+   "gate": 293
+  },
+  {
+   "seed": 171947,
+   "copper": 107,
+   "tin": 7,
+   "roost": 236,
+   "quarry": 96,
+   "den": 228,
+   "waystone": 124,
+   "gate": 403
+  },
+  {
+   "seed": 461013,
+   "copper": 160,
+   "tin": 8,
+   "roost": 257,
+   "quarry": 219,
+   "den": 258,
+   "waystone": 70,
+   "gate": 411
+  },
+  {
+   "seed": 101146,
+   "copper": 238,
+   "tin": 7,
+   "roost": 354,
+   "quarry": 110,
+   "den": 206,
+   "waystone": 98,
+   "gate": 384
+  },
+  {
+   "seed": 589134,
+   "copper": 144,
+   "tin": 6,
+   "roost": 231,
+   "quarry": 107,
+   "den": 218,
+   "waystone": 133,
+   "gate": 314
+  },
+  {
+   "seed": 990608,
+   "copper": 216,
+   "tin": 7,
+   "roost": 416,
+   "quarry": 120,
+   "den": 188,
+   "waystone": 229,
+   "gate": 442
+  },
+  {
+   "seed": 853852,
+   "copper": 137,
+   "tin": 8,
+   "roost": 272,
+   "quarry": 185,
+   "den": 216,
+   "waystone": 244,
+   "gate": 336
+  },
+  {
+   "seed": 679849,
+   "copper": 162,
+   "tin": 9,
+   "roost": 208,
+   "quarry": 142,
+   "den": 343,
+   "waystone": 145,
+   "gate": 498
+  },
+  {
+   "seed": 483284,
+   "copper": 180,
+   "tin": 7,
+   "roost": 364,
+   "quarry": 70,
+   "den": 291,
+   "waystone": 174,
+   "gate": 469
+  },
+  {
+   "seed": 724406,
+   "copper": 316,
+   "tin": 6,
+   "roost": 327,
+   "quarry": 104,
+   "den": 373,
+   "waystone": 120,
+   "gate": 435
+  },
+  {
+   "seed": 198595,
+   "copper": 160,
+   "tin": 8,
+   "roost": 466,
+   "quarry": 67,
+   "den": 298,
+   "waystone": 326,
+   "gate": 517
+  },
+  {
+   "seed": 937882,
+   "copper": 132,
+   "tin": 8,
+   "roost": 229,
+   "quarry": 392,
+   "den": 433,
+   "waystone": 198,
+   "gate": 542
+  },
+  {
+   "seed": 698396,
+   "copper": 271,
+   "tin": 7,
+   "roost": 409,
+   "quarry": 137,
+   "den": 383,
+   "waystone": 122,
+   "gate": 500
+  },
+  {
+   "seed": 284483,
+   "copper": 131,
+   "tin": 7,
+   "roost": 171,
+   "quarry": 166,
+   "den": 228,
+   "waystone": 136,
+   "gate": 310
+  },
+  {
+   "seed": 545619,
+   "copper": 143,
+   "tin": 7,
+   "roost": 229,
+   "quarry": 302,
+   "den": 399,
+   "waystone": 169,
+   "gate": 408
+  },
+  {
+   "seed": 926586,
+   "copper": 205,
+   "tin": 5,
+   "roost": 195,
+   "quarry": 180,
+   "den": 160,
+   "waystone": 128,
+   "gate": 280
+  },
+  {
+   "seed": 319280,
+   "copper": 164,
+   "tin": 7,
+   "roost": 249,
+   "quarry": 263,
+   "den": 363,
+   "waystone": 461,
+   "gate": 300
+  },
+  {
+   "seed": 533927,
+   "copper": 161,
+   "tin": 9,
+   "roost": 422,
+   "quarry": 103,
+   "den": 186,
+   "waystone": 120,
+   "gate": 524
+  },
+  {
+   "seed": 975465,
+   "copper": 124,
+   "tin": 5,
+   "roost": 231,
+   "quarry": 101,
+   "den": 317,
+   "waystone": 102,
+   "gate": 291
+  },
+  {
+   "seed": 842128,
+   "copper": 176,
+   "tin": 5,
+   "roost": 254,
+   "quarry": 182,
+   "den": 203,
+   "waystone": 122,
+   "gate": 338
+  },
+  {
+   "seed": 619163,
+   "copper": 195,
+   "tin": 5,
+   "roost": 334,
+   "quarry": 108,
+   "den": 212,
+   "waystone": 114,
+   "gate": 336
+  },
+  {
+   "seed": 915466,
+   "copper": 151,
+   "tin": 6,
+   "roost": 357,
+   "quarry": 64,
+   "den": 238,
+   "waystone": 132,
+   "gate": 449
+  },
+  {
+   "seed": 237932,
+   "copper": 251,
+   "tin": 6,
+   "roost": 399,
+   "quarry": 70,
+   "den": 373,
+   "waystone": 175,
+   "gate": 496
+  },
+  {
+   "seed": 369257,
+   "copper": 167,
+   "tin": 8,
+   "roost": 333,
+   "quarry": 126,
+   "den": 233,
+   "waystone": 212,
+   "gate": 603
+  },
+  {
+   "seed": 510202,
+   "copper": 179,
+   "tin": 5,
+   "roost": 257,
+   "quarry": 90,
+   "den": 342,
+   "waystone": 82,
+   "gate": 298
+  },
+  {
+   "seed": 458571,
+   "copper": 152,
+   "tin": 5,
+   "roost": 264,
+   "quarry": 164,
+   "den": 257,
+   "waystone": 98,
+   "gate": 357
+  },
+  {
+   "seed": 465911,
+   "copper": 398,
+   "tin": 6,
+   "roost": 366,
+   "quarry": 224,
+   "den": 186,
+   "waystone": 280,
+   "gate": 529
+  },
+  {
+   "seed": 648732,
+   "copper": 114,
+   "tin": 5,
+   "roost": 313,
+   "quarry": 330,
+   "den": 415,
+   "waystone": 116,
+   "gate": 374
+  },
+  {
+   "seed": 257780,
+   "copper": 217,
+   "tin": 5,
+   "roost": 324,
+   "quarry": 136,
+   "den": 369,
+   "waystone": 123,
+   "gate": 366
+  },
+  {
+   "seed": 168607,
+   "copper": 171,
+   "tin": 7,
+   "roost": 320,
+   "quarry": 125,
+   "den": 280,
+   "waystone": 173,
+   "gate": 708
+  },
+  {
+   "seed": 597934,
+   "copper": 123,
+   "tin": 5,
+   "roost": 265,
+   "quarry": 286,
+   "den": 147,
+   "waystone": 81,
+   "gate": 357
+  },
+  {
+   "seed": 380387,
+   "copper": 106,
+   "tin": 7,
+   "roost": 293,
+   "quarry": 130,
+   "den": 182,
+   "waystone": 126,
+   "gate": 375
+  }
+ ],
+ "ore_s": {
+  "copper_ore": 18.2,
+  "tin_ore": 2.8,
+  "wood": 2.8
+ },
+ "made_from": {
+  "boss_0": "/tmp/sim130b",
+  "boss_1": "/tmp/simham",
+  "duels": "/tmp/duels",
+  "seeds": "/tmp/seeds",
+  "recipes": "/tmp/recipes130b"
+ }
+}
