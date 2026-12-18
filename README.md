@@ -1,21 +1,22 @@
-# Test version 130 (Windows)
+# Test version 132 (Windows)
 
-Download: [test Version130.zip](test%20Version130.zip) (86 MB), then press "Download raw file".
+Download: [test Version132.zip](test%20Version132.zip) (86 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version130.exe".
+2. Double-click "test Version132.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version130 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version132 - changes.txt" lists what changed.
 
-## What changed in version 130
+## What changed in versions 131 and 132
 
-- Every Scrap Brute's shield breaks: 8 blows on the shield (12 for the elite and the Throne Room's champion), a hammer's finisher counts 2, a rune once a use. The breaking blow stuns it for 1.5 seconds; after that it never blocks and swings a quarter faster.
-- Copper is further out: only from the middle ring outward (the Old Quarry has tin only). Chests hold at most 2 copper ore; elites drop tin. Older worlds are laid out again and lose what was dug in them; characters keep everything.
-- Hares, ptarmigan and goats can be caught: they run slower than you walk, stop a short way off, and only run again when hit.
-- Rattlecrown's fight balanced from the test bot's boss simulator: his champion brute hits softer, arrows and staff bolts hit harder, the Recurve and the Shard a little harder, unique parts 15% over bronze.
-- Hammers hit 15% less.
+- Version 132: Pip, the smith, Pip's cage and the Roost's camp in Darren's approved new art. Pip and the smith are the size of your character, with portraits in the speech box. The cage hangs from a gallows post and sways; three blows break it and Pip climbs out. A goblin camp stands round it: a big fire under the smoke, a banner, a barrel and a cooking pot. Pip cheers once when you first meet him at the cave mouth.
+- Version 131: the moor's ground is green (Darren's pick, "green ground B"), with the maps green to match. The gorse keeps its yellow flowers.
+
+## Version 130, in short
+
+- Scrap Brutes' shields break, copper is only from the middle ring outward, wild animals can be caught, Rattlecrown's fight is balanced from the test bot's boss simulator, and hammers hit 15% less.
 
 ## Version 129, in short
 
