@@ -1,24 +1,25 @@
-# Test version 129 (Windows)
+# Test version 130 (Windows)
 
-Download: [test Version129.zip](test%20Version129.zip) (82 MB), then press "Download raw file".
+Download: [test Version130.zip](test%20Version130.zip) (86 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version129.exe".
+2. Double-click "test Version130.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version129 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version130 - changes.txt" lists what changed.
 
-## What changed in version 129
+## What changed in version 130
 
-- New trees and bushes in the painted look: two pine shapes, the rowan, the stump a felled pine leaves, bracken, gorse, reeds and cotton grass. Little drifts of thistles, bracken and toadstools (no ferns).
-- Three types of boulder: the square block, a low layered slab and a jagged outcrop.
-- Trees, stumps, boulders, bushes and plants grow out of the ground instead of sitting on top of it.
-- Ponds are painted water, and the snow round the Hound Den is in the painted look, with snow lying on the trees, boulders, bushes, cairns and standing stones there.
-- New cairns, standing stones, waystone and cave mouth. A lit waystone glows amber, and the smelter shows its fire while it works.
-- The animals and bats are new pictures (one each so far, so they bob and hop rather than walk).
-- Fixed: a felled pine left a whole pine behind; it leaves a stump now.
-- Still the old look for now: the Scrapyard's block and the little crows.
+- Every Scrap Brute's shield breaks: 8 blows on the shield (12 for the elite and the Throne Room's champion), a hammer's finisher counts 2, a rune once a use. The breaking blow stuns it for 1.5 seconds; after that it never blocks and swings a quarter faster.
+- Copper is further out: only from the middle ring outward (the Old Quarry has tin only). Chests hold at most 2 copper ore; elites drop tin. Older worlds are laid out again and lose what was dug in them; characters keep everything.
+- Hares, ptarmigan and goats can be caught: they run slower than you walk, stop a short way off, and only run again when hit.
+- Rattlecrown's fight balanced from the test bot's boss simulator: his champion brute hits softer, arrows and staff bolts hit harder, the Recurve and the Shard a little harder, unique parts 15% over bronze.
+- Hammers hit 15% less.
+
+## Version 129, in short
+
+- The rest of the Highlands world art: new trees, bushes, boulders, cairns, standing stones, waystone, cave mouth, water, snow and animals, all growing out of the ground.
 
 ## Version 128, in short
 
