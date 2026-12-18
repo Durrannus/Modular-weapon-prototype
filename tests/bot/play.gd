@@ -73,6 +73,7 @@ var shots := false
 var only_walk := false            # batch 1's steps only (no fights)
 var sim := false                  # THE BOSS SIMULATOR (batch 3): only Rattlecrown, again and again
 var sim_weapons: PackedStringArray = ["sword", "bow", "hammer", "staff"]
+var sim_kinds: PackedStringArray = []   # all_weapons only these kinds (kinds=hammer)
 var sim_fair := 5                 # fair runs (to the first fall) for each weapon
 var sim_topped := 3               # runs with health topped up (to the win) for each weapon
 var sim_all := false              # every weapon head a player can make or find (Debug.test_weapons), not just the start kit
@@ -134,6 +135,8 @@ func _init() -> void:
 			long_hours = maxf(long_hours, 6.0)
 		elif a.begins_with("hours="):
 			long_hours = float(a.substr(6))
+		elif a.begins_with("kinds="):
+			sim_kinds = a.substr(6).split(",")
 		elif a == "all_weapons":
 			sim_all = true
 		elif a.begins_with("part="):
@@ -1167,6 +1170,8 @@ func _sim() -> void:
 	await _close_screens()
 	if sim_all:
 		var all: Array = Debug.test_weapons()
+		if not sim_kinds.is_empty():
+			all = all.filter(func(w): return sim_kinds.has(str(w["kind"])))
 		for n in all.size():
 			if n % int(sim_part[1]) != int(sim_part[0]):
 				continue

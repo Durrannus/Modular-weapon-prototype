@@ -175,7 +175,7 @@ func _run() -> void:
 	_check(p.weapon.get("weapon") == "hammer" and p._is_hammer() and not p._ranged(), "and the player knows it is a hammer")
 	_check(m.build.stowed.get("sword") == sword and m.build.stowed.has("bow") and not m.build.stowed.has("hammer"), "the sword and the bow wait, exactly as they were")
 	_check(m.hud.swap_button.text == "SWAP TO STAFF (B)", "the button now offers the staff")
-	_check(_near(float(p.weapon["damage"]), 7.0 * 2.8) and _near(float(p.weapon["damage"]), 19.6), "an iron maul's swing does 19.6: nearly three of an iron sword's 7 (slow but heavy since version 34; Darren's lab metals since version 57)")
+	_check(_near(float(p.weapon["damage"]), 7.0 * 2.8 * SwingBuild.HAMMER_DAMAGE) and _near(float(p.weapon["damage"]), 16.66), "an iron maul's swing does 16.66: 2.8 iron sword hits less version 130's 15% (slow but heavy since version 34; Darren's lab metals since version 57)")
 	_check(_near(float(p.weapon["speed"]), 0.45) and _near(float(p.weapon["reach"]), 0.75), "it swings at under half a sword's speed and reaches three quarters as far")
 	_check(_near(float(p.weapon["impact"]), 38.0), "its slam lands on a patch 38 px round")
 	var chain: Array = []
@@ -187,7 +187,7 @@ func _run() -> void:
 	fresh.set_data(SwingBuild.STARTERS["sword"])
 	fresh.take("hammer")
 	_check(fresh.get_data() == SwingBuild.STARTERS["hammer"] and fresh.compute()["weapon"] == "hammer", "someone who never had a hammer gets the wooden maul")
-	_check(_near(float(fresh.compute()["damage"]), 8.4), "whose swing does 8.4: two swings for a crawler's 14")
+	_check(_near(float(fresh.compute()["damage"]), 8.4 * 0.85), "whose swing does 7.14 (8.4 less version 130's 15%): two swings for a crawler's 14")
 	await _still()
 
 	# --- The hammer at the forge: its own parts, its own numbers, its own presets ---------
@@ -212,11 +212,11 @@ func _run() -> void:
 	# The numbers plate: impact beside reach, and what a part would change.
 	var now: Dictionary = Forge.stat_values(forge.build.compute())
 	_check(now.has("reach") and now.has("impact") and now.has("move") and not now.has("range"), "a hammer's numbers show reach, impact and walking while swinging")
-	_check(Forge.stat_text("damage", now["damage"]) == "Damage 19.6" and Forge.stat_text("impact", now["impact"]) == "Impact 100%" and Forge.stat_text("move", now["move"]) == "Walk, swinging 80%",
-		"an iron maul reads Damage 19.6, Impact 100%, Walk, swinging 80%")
+	_check(Forge.stat_text("damage", now["damage"]) == "Damage 16.7" and Forge.stat_text("impact", now["impact"]) == "Impact 100%" and Forge.stat_text("move", now["move"]) == "Walk, swinging 80%",
+		"an iron maul reads Damage 16.7, Impact 100%, Walk, swinging 80%")
 	_check(Forge.stat_rows(forge.build.compute()).size() == 8, "eight numbers, on five rows")
 	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_warhammer")))
-	_check(change == {"damage": "-2.4", "impact": "-15%", "move": "-10%"}, "pointing at the warhammer shows a lighter hit, a smaller patch, slower feet: %s" % [change])
+	_check(change == {"damage": "-2.1", "impact": "-15%", "move": "-10%"}, "pointing at the warhammer shows a lighter hit, a smaller patch, slower feet: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("studded_haft")))
 	_check(change == {"slots": "+1"}, "a studded haft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_weight")))
@@ -231,7 +231,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_warhammer", "studded_haft", "keen_weight"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_warhammer", "studded_haft", "keen_weight", ["quake", "bulwark", "", "hook", "aftershock"]], "clicking a head, a haft and a counterweight fits them, and the runes keep their places (a new slot on the haft): %s" % [m.build.get_data()])
-	_check(_near(float(p.weapon["damage"]), 17.15 * 0.98) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 17.15 a blow less the keen weight's 2%, five slots")
+	_check(_near(float(p.weapon["damage"]), 17.15 * 0.85 * 0.98) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 14.58 a blow less the keen weight's 2%, five slots")
 	forge._load_test("A")
 	_check(m.build.weapon() == "hammer", "the test-sword keys do nothing while a hammer is on the anvil")
 	# Presets: a hammer has three of its own.
@@ -257,10 +257,10 @@ func _run() -> void:
 	var post = _slime(Vector2(40, 0))
 	await _frames(2)
 	await _swings(1)
-	_check(_near(_lost(post), 19.6), "a swing hits an enemy in front for 19.6 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), 19.6 * 0.85), "a swing hits an enemy in front for 16.66 (%.3f)" % _lost(post))
 	post.hp = post.max_hp
 	await _swings(3)
-	_check(_near(_lost(post), 19.6 + 19.6 + 21.56), "the whole chain: 19.6 + 19.6 + a slam's 21.56 = 60.76 (%.3f)" % _lost(post))
+	_check(_near(_lost(post), (19.6 + 19.6 + 21.56) * 0.85), "the whole chain: 16.66 + 16.66 + a slam's 18.33 = 51.65 (%.3f)" % _lost(post))
 	_check(get_nodes_in_group("arrows").is_empty(), "nothing flies off a hammer")
 	_check(is_equal_approx(p.global_position.x, home.x) and is_equal_approx(p.global_position.y, home.y), "swinging doesn't move you")
 	post.queue_free()
@@ -298,7 +298,7 @@ func _run() -> void:
 	var wide = _slime(Vector2(30, 85))                         # outside both
 	await _frames(2)
 	await _swings(2)
-	_check(_near(_lost(mid), 39.2) and _lost(beyond) == 0.0, "two swings: the one in front is hit twice, the one a step further not at all")
+	_check(_near(_lost(mid), 39.2 * 0.85) and _lost(beyond) == 0.0, "two swings: the one in front is hit twice, the one a step further not at all")
 	for e in [mid, up, down, beyond, wide]:
 		e.hp = e.max_hp
 	# The slam alone: the third move of a chain.
@@ -319,8 +319,8 @@ func _run() -> void:
 		if p.current_step < 0:
 			break
 	await _frames(10)
-	_check(_near(_lost(mid), 21.56) and _near(_lost(up), 21.56) and _near(_lost(down), 21.56), "the slam hits everything on its patch for 21.56: the middle and 40 px to either side (%.2f, %.2f, %.2f)" % [_lost(mid), _lost(up), _lost(down)])
-	_check(_near(_lost(beyond), 21.56), "it comes down a little further out than the swings reach")
+	_check(_near(_lost(mid), 21.56 * 0.85) and _near(_lost(up), 21.56 * 0.85) and _near(_lost(down), 21.56 * 0.85), "the slam hits everything on its patch for 18.33: the middle and 40 px to either side (%.2f, %.2f, %.2f)" % [_lost(mid), _lost(up), _lost(down)])
+	_check(_near(_lost(beyond), 21.56 * 0.85), "it comes down a little further out than the swings reach")
 	_check(_lost(wide) == 0.0, "and misses whatever stands off the patch")
 	for e in [mid, up, down, beyond, wide]:
 		e.queue_free()
@@ -368,12 +368,12 @@ func _run() -> void:
 	for st in p.weapon["steps"]:
 		chain.append(st["move"])
 	_check(chain == ["crush", "crush", "crush"], "warhammer: three crushing blows")
-	_check(_near(float(p.weapon["damage"]), 17.15) and _near(float(p.weapon["impact"]), 38.0 * 0.85), "each is 17.15 before its weight, on a patch a little smaller than a maul's (32 px)")
+	_check(_near(float(p.weapon["damage"]), 17.15 * 0.85) and _near(float(p.weapon["impact"]), 38.0 * 0.85), "each is 14.58 before its weight, on a patch a little smaller than a maul's (32 px)")
 	post = _slime(Vector2(centre, 0))
 	var side = _slime(Vector2(centre, 36))
 	await _frames(2)
 	await _swings(1)
-	_check(_near(_lost(post), 18.865) and _near(_lost(side), 18.865), "a crushing blow hits everything on its patch for 18.9 (%.2f, %.2f)" % [_lost(post), _lost(side)])
+	_check(_near(_lost(post), 18.865 * 0.85) and _near(_lost(side), 18.865 * 0.85), "a crushing blow hits everything on its patch for 16.0 (%.2f, %.2f)" % [_lost(post), _lost(side)])
 	post.queue_free()
 	side.queue_free()
 	p.input.move = Vector2.LEFT
@@ -399,7 +399,7 @@ func _run() -> void:
 	var want: float = war_chain / maul_chain
 	_check(absf(war_dps / maul_dps - want) < 0.05, "warhammer %.1f damage a second, maul %.1f: %.2f of it, as the finishers make it (%.2f)" % [war_dps, maul_dps, war_dps / maul_dps, want])
 
-	# --- Against the sword: a fifth more a second, from closer in --------------------------------
+	# --- Against the sword: a little more a second (version 130: a fifth more before the 15% cut), from closer in --------------------------------
 	m.swap_weapon(0, "sword")
 	await _frames(2)
 	for i in m.build.line.size():
@@ -408,7 +408,7 @@ func _run() -> void:
 	await _still()
 	var sword_dps: float = await _dps(Vector2(34, 0))
 	var ratio := maul_dps / sword_dps
-	_check(ratio > 1.1 and ratio < 1.3, "the iron maul does %.1f a second, the iron broadsword %.1f: about a fifth more (%.2f)" % [maul_dps, sword_dps, ratio])
+	_check(ratio > 1.0 and ratio < 1.15, "the iron maul does %.1f a second, the iron broadsword %.1f: a little more since version 130's 15%% cut (%.2f)" % [maul_dps, sword_dps, ratio])
 	m.swap_weapon(0, "hammer")
 	await _frames(2)
 	_check(m.build.get_data() == BARE, "and back on the hammer it is as it was")

@@ -235,6 +235,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Barbed: for", "build:ARROW_TYPES/barbed/slow_time", "s", 0.1, 0.0, 10.0)
 
 	p = "Hammer"
+	_add(p, "Every hammer", "Damage, against what its shape says", "build:HAMMER_DAMAGE", "%", 0.05, 0.05, 2.0)
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
 	for shape in ["maul", "warhammer", "spiked", "sledge", "mallet", "greathaft"]:
 		g = shape.capitalize()

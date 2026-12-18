@@ -242,8 +242,17 @@ def load_table(runs):
     rows = [l for r in runs for l in r.get("loading", [])]
     if not rows:
         return ""
+    # The same screen many times (the overnight run saves and loads 166 times): one row, the middle and the range.
+    seen = {}
+    for n, sec in rows:
+        seen.setdefault(n, []).append(sec)
+    def took(xs):
+        if len(xs) == 1:
+            return "%.1f s" % xs[0]
+        xs = sorted(xs)
+        return "%.1f s (%d times, %.1f to %.1f s)" % (xs[len(xs) // 2], len(xs), xs[0], xs[-1])
     return '<h4>Loading times</h4><div class="tbl"><table><tr><th>What</th><th>Took</th></tr>%s</table></div>' % "".join(
-        "<tr><td>%s</td><td>%.1f s</td></tr>" % (esc(n), sec) for n, sec in rows)
+        "<tr><td>%s</td><td>%s</td></tr>" % (esc(n), took(xs)) for n, xs in seen.items())
 
 
 def looks_section(shown, out_dir):
@@ -499,10 +508,10 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 <p class="sub">Version %(version)s, played by the test bot on a pretend controller. %(nruns)d run%(s)s, world number%(ws)s %(seeds)s.</p>
 <div class="big"><div class="%(bugcls)s"><b>%(bugs)d</b><span>game bugs</span></div><div class="%(errcls)s"><b>%(errs)d</b><span>script errors</span></div><div><b>%(steps_ok)d/%(steps)d</b><span>steps played clean</span></div></div>
 </div>%(hero)s</div>
+%(long)s
 <h2>Section by section</h2>
 <div class="grid">%(sections)s</div>
 %(recipes)s
-%(long)s
 %(looks)s
 %(errors)s
 %(gallery)s

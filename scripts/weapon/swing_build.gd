@@ -271,7 +271,7 @@ static var ARROW_TYPES := {
 #   counterweight  (`pommel`)  numbers only
 
 ## Head shapes. The numbers are multiples of the broadsword of the same metal.
-## A hammer does about a quarter more a second than a sword to what it can reach
+## A hammer does about a quarter more a second than a sword to what it can reach (a tenth since version 130's HAMMER_DAMAGE)
 ## (it reaches three quarters as far, swings very slowly and slows your feet), and
 ## it pins what it hits where a sword shoves it away.
 ## (Darren, 21 November: "the hammer needs alot slower attack speed ... slow but
@@ -306,6 +306,10 @@ static var HAMMER_SHAPES := {
 		"desc": "Jab, jab, slam: a head on a long haft that reaches a long way straight ahead."},
 }
 static var HAMMER_IMPACT := 38.0    # the radius of a maul's slam on the floor
+## Every hammer head's damage is this much of what its shape says (version 130, Darren 18 December: "Cut hammer 15%"
+## after the test bot's boss simulator had the middle hammer beating Rattlecrown in 81 s against 113 to 129 for the
+## other weapons). Like BOW_DAMAGE and STAFF_DAMAGE, one number for every hammer, made, found or unique.
+static var HAMMER_DAMAGE := 0.85
 static var HAMMER_MOVE := 0.8       # walking speed while swinging one
 
 static var HEADS := {
@@ -366,7 +370,7 @@ static func hammer_info(id: String) -> Dictionary:
 		"name": h["name"], "shape": h["shape"], "shape_name": s["name"], "metal": h["metal"],
 		"slots": int(h["slots"]), "element": "",
 		"chain": s["chain"],
-		"damage": float(METALS[h["metal"]]) * float(s["damage"]),
+		"damage": float(METALS[h["metal"]]) * float(s["damage"]) * HAMMER_DAMAGE,
 		"speed": float(s["speed"]),
 		"reach": float(s["reach"]),
 		"impact": HAMMER_IMPACT * float(s["impact"]),
