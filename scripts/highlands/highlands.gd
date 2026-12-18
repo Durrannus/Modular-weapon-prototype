@@ -224,6 +224,7 @@ func _ready() -> void:
 	tools.land = land
 	tools.players = players
 	add_child(tools)
+	tools.date_felled()                       # (trees felled in a world saved before version 133 start their wait now)
 	for p in players:
 		p.input.tools = true                  # the equipment bar: C, the wheel, Select and the cross step along it
 	foes = Foes.new()
@@ -942,7 +943,8 @@ func _physics_process(delta: float) -> void:
 		charts.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
-	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84).
+	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
+	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()

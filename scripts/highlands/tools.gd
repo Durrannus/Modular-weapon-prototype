@@ -55,6 +55,7 @@ const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -117,6 +118,17 @@ const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
 const FLOWERS := ["harebell", "yarrow", "thrift", "tormentil", "scabious", "eyebright"]     # flower_0 .. flower_5
 static var REGROW := 720.0          # seconds of play before a gathered plant grows back (one day and night is 720)
 static var GATHER_EACH := 1         # how many one plant gives
+## FELLED TREES GROW BACK (version 133). Darren, 18 December 2026: "allow trees to regrow after 3 night cycles but when
+## player is off screen" (the test bot's overnight run found no tree left near the cave after an hour and a half). A
+## felled pine or rowan stands again, as it stood, once the world has been played TREE_NIGHTS whole days and nights
+## (LandLight.DAY_MINUTES each: 36 minutes) and nobody can see the spot: off the screen, and off a screen's width round
+## every player (an online partner's screen is their own), by OUT_OF_SIGHT more. Its stump goes. Until then it waits,
+## however long. Claude's choices: the wait is counted in played time from the felling (not by nights seen); a
+## felled tree in a save from before this version starts its wait when the world is opened; a tree whose foot rock has
+## slid over waits until it is dug out; boulders do not come back.
+static var TREE_NIGHTS := 3.0       # whole days and nights before a felled tree may grow back
+const OUT_OF_SIGHT := 3.0 * TILE    # world units past the edge of any screen
+const TREE_REACH := Vector2(3.0, 7.0) * TILE    # how far a tree's picture can stand out from its foot: sideways, upwards
 ## The petals that fly off each flower as it is gathered: steps of the art's flower ramps (kit.json's palette).
 const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f0d4"], "thrift": ["b44a90", "e48ac0"], "tormentil": ["f0b030", "fcd858"],
 	"scabious": ["2a3a6a", "4a6aa8"], "eyebright": ["a8ae98", "f6f0d4"]}
@@ -784,6 +796,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			var lands := _fell(thing, p.global_position)
 			map.remove_thing(thing)
 			map.add_thing({"n": "pine_stump", "x": int(thing["x"]), "y": int(thing["y"]), "f": false})
+			map.regrow_at(thing, map.age + tree_wait())
 			Sfx.play(game, "slam", -14.0, 1.3)
 			Sfx.play(game, "swing", -10.0, 0.6)
 			at = lands[0]
@@ -852,6 +865,61 @@ func _gather(i: int, t: Dictionary) -> void:
 func grow_back() -> void:
 	for foot in map.grow_back():
 		land.changed(Vector2i((foot as Vector2i).x / LandMap.TILE_PX, (foot as Vector2i).y / LandMap.TILE_PX))
+	regrow_trees()
+
+
+## Seconds of play before a felled tree may grow back (version 133).
+static func tree_wait() -> float:
+	return TREE_NIGHTS * LandLight.DAY_MINUTES * 60.0
+
+
+## A world saved before version 133: its felled trees start their wait now.
+func date_felled() -> void:
+	var taken := map.taken_all()
+	for key in taken:
+		if thing_class(taken[key]) == "pine" and not map.regrow.has(key):
+			map.regrow_at(taken[key], map.age + tree_wait())
+
+
+## The felled trees whose time has come stand again, where nobody can see (version 133). Returns how many.
+func regrow_trees() -> int:
+	var n := 0
+	for key in map.regrow_due():
+		var t := map.taken(int(key))
+		if t.is_empty():
+			map.put_back(int(key))           # (nothing to put back: it stops waiting)
+			continue
+		var foot := Vector2(float(t["x"]), float(t["y"]))
+		var tile := Vector2i(int(foot.x) / LandMap.TILE_PX, int(foot.y) / LandMap.TILE_PX)
+		if not map.walkable(tile.x, tile.y) or seen(foot):
+			continue
+		for s in map.things_in(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)):
+			if str(s["n"]) == "pine_stump" and LandMap.thing_key(s) == int(key):
+				map.remove_thing(s)
+				break
+		map.put_back(int(key))
+		land.changed(tile)
+		land.things_changed(foot)
+		_tell_nav(Vector2i.ZERO, foot)
+		n += 1
+	return n
+
+
+## Could anybody see a tree standing at this foot (art pixels)? On the screen, or within a screen's width round any
+## player, by OUT_OF_SIGHT more.
+func seen(foot: Vector2) -> bool:
+	var at := foot * UNIT
+	var tree := Rect2(at - Vector2(TREE_REACH.x, TREE_REACH.y), Vector2(TREE_REACH.x * 2.0, TREE_REACH.y + TILE))
+	var size := Vector2(1024, 576)        # (camera_rig.gd VIEW)
+	var rig = game.rig if game != null and "rig" in game else null
+	if rig != null:
+		size = rig.view_rect().size
+		if rig.view_rect().grow(OUT_OF_SIGHT).intersects(tree):
+			return true
+	for p in players:
+		if is_instance_valid(p) and Rect2(p.global_position - size * 0.5, size).grow(OUT_OF_SIGHT).intersects(tree):
+			return true
+	return false
 
 
 ## Where the tool's head is on the screen as the blow lands (world units): chips and sparks come from there. The

@@ -10,6 +10,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -810,8 +811,65 @@ func _felling() -> void:
 		await _frames(40)
 		p.input.move = Vector2.ZERO
 		_check(p.global_position.x > float(rock["x"]) * 2.0 - 4.0, "and you can walk where it was")
+	await _regrow(g, pine, stump)
 	g.queue_free()
 	await _frames(3)
+
+
+## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
+## screen"): after TREE_NIGHTS days and nights of play, only where nobody can see, as they stood; saved with the world.
+func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	var key := LandMap.thing_key(pine)
+	_check(is_equal_approx(Tools.tree_wait(), 3.0 * 12.0 * 60.0), "a felled tree waits three whole days and nights of play (%.0f s)" % Tools.tree_wait())
+	_check(m.regrow.has(key) and absf(float(m.regrow[key]) - (m.age + Tools.tree_wait())) < 30.0, "the felled pine waits to grow back (at %.0f s, the world is at %.0f s)" % [float(m.regrow.get(key, -1.0)), m.age])
+	var saved: Dictionary = m.changes()
+	_check(saved["regrow"] == [[key, float(m.regrow.get(key, -1.0))]], "the world save holds the wait (%s)" % str(saved["regrow"]))
+	# Saved and opened again: the wait is the same. A save from before this version has none: the wait starts on opening.
+	var again: LandMap = WorldGen.make(77)
+	again.apply_changes(saved)
+	_check(again.regrow == m.regrow and not again.taken(key).is_empty(), "opened again, the land still waits for it")
+	var older := saved.duplicate()
+	older.erase("regrow")
+	var old: LandMap = WorldGen.make(77)
+	_check(old.apply_changes(older) == 0 and old.regrow.is_empty(), "a save from before version 133 has no waits")
+	var t2 = Tools.new()
+	t2.map = old
+	t2.date_felled()
+	_check(old.regrow.has(key) and is_equal_approx(float(old.regrow[key]), snappedf(old.age + Tools.tree_wait(), 0.1)), "and its felled pines start waiting when it is opened")
+	t2.free()
+	# Not yet.
+	m.age = float(m.regrow[key]) - 5.0
+	_check(tools.regrow_trees() == 0 and not m.things.has(pine), "it does not grow back before its time")
+	# Its time has come, but somebody stands right by it.
+	m.age = float(m.regrow[key]) + 1.0
+	p.global_position = _beside(pine) + Vector2(200, 0)
+	g.rig.snap()
+	await _frames(3)
+	_check(tools.seen(Vector2(float(pine["x"]), float(pine["y"]))) and tools.regrow_trees() == 0 and not m.things.has(pine), "its time has come, but it does not grow back while anybody can see the spot")
+	# Half a screen further than a screen away: still seen by the margin? A screen and a half away it is out of sight.
+	p.global_position = _beside(pine) + Vector2(1024 * 1.5, 0)
+	g.rig.snap()
+	await _frames(3)
+	_check(not tools.seen(Vector2(float(pine["x"]), float(pine["y"]))), "a screen and a half away nobody can see it")
+	_check(tools.regrow_trees() == 1 and m.things.has(pine) and not m.things.has(stump), "then it grows back as it stood, and its stump goes")
+	_check(not m.gone.has(key) and not m.regrow.has(key) and not m.added.has(stump) and m.changes()["regrow"] == [], "the world save has it standing again, with nothing waiting")
+	# And the game does it by itself, every two seconds of play: fell it again (by the map), wait, walk away.
+	m.remove_thing(pine)
+	m.add_thing({"n": "pine_stump", "x": int(pine["x"]), "y": int(pine["y"]), "f": false})
+	m.regrow_at(pine, m.age + 3.0)
+	await _frames(int(60 * 6))
+	_check(m.things.has(pine) and m.regrow.is_empty(), "the game puts it back by itself once its time comes, out of sight")
+	# Seen from the camera: back beside it, fell it once more, and it waits however long nobody looks away.
+	p.global_position = _beside(pine)
+	g.rig.snap()
+	await _frames(3)
+	m.remove_thing(pine)
+	m.regrow_at(pine, m.age)
+	await _frames(int(60 * 5))
+	_check(not m.things.has(pine) and m.regrow.has(key), "while somebody is by it, it waits")
 
 
 # --- Darren's numbers (version 58), and bronze ---------------------------------------------

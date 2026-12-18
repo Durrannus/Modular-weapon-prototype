@@ -54,6 +54,7 @@ var region := Rect2i()           # the part of the map that has anything but sol
 ## from its tiles as the land was made, and the seed.
 var veins: Array:
 	get:
+		_lump_lock.lock()
 		if not _veins_whole:
 			_veins_done = []
 			for lump: Dictionary in _lumps:
@@ -62,7 +63,9 @@ var veins: Array:
 				if lump["v"] != null:
 					_veins_done.append(lump["v"])
 			_veins_whole = true
-		return _veins_done
+		var out := _veins_done
+		_lump_lock.unlock()
+		return out
 
 ## What has changed since the map was made, for the world save: tiles that were dug or mined (tile index -> what it
 ## is now), things that were taken away (thing_key -> true) and things that were put there (a felled pine's stump).
@@ -111,6 +114,13 @@ var keeps: Array = []
 ## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
 ## ("picked"); `age` too, beside the time of day.
 var picked := {}
+## FELLED TREES GROW BACK (version 133; Darren 18 December: "allow trees to regrow after 3 night cycles but when player
+## is off screen"): the key of a tree that was felled (thing_key) -> the world's `age` from which it may stand again
+## (tools.gd puts it back once nobody can see it). Swapped for a new dictionary, never changed in place, as `picked`.
+## Saved with the world ("regrow"). `_taken` keeps every thing the land was made with that was taken away since
+## (thing_key -> the thing), so a tree comes back as it stood.
+var regrow := {}
+var _taken := {}
 var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
 
 var _things_by_chunk := {}
@@ -123,13 +133,117 @@ var _lumps_by_chunk := {}        # chunk -> [the numbers of the clusters whose s
 var _veins_done: Array = []
 var _veins_whole := false
 var _indexed := false
+var _lump_lock := Mutex.new()    # (version 133) a cluster's seams are worked out once, by whichever thread asks first
 
 
-func _init() -> void:
+func _init(fresh := true) -> void:
+	if not fresh:
+		return                   # (frozen(): every field is set from the land it copies)
 	kinds.resize(SIZE * SIZE)
 	kinds.fill(ROCK)
 	tones.resize(SIZE * SIZE)
 	tones.fill(1)
+
+
+## THE LAND AS IT IS NOW, FOR A PAINTER (version 133; Darren 18 December: "fix map painting crash"). A chunk is
+## painted on another thread while the game goes on changing the land (digging, mining, a rockslide, a felled pine),
+## and a painter that read the live map could find a list or the tiles half way through being changed: the game
+## stopped with "Out of bounds get index" (the test bot saw it 14 times in its overnight run). So each picture is
+## painted from a copy taken on the main thread when it is asked for. It costs little beside the painting: the
+## tiles are copied (a packed array is shared, not copied, when it is handed on), and the lists by chunk are never
+## changed in place (add_thing, remove_thing and the stamps put a new list in), so the copy only needs new
+## dictionaries over the same lists. The clusters of ore are shared: their seams are worked out under `_lump_lock`.
+func frozen() -> RefCounted:
+	var f = get_script().new(false)
+	f.seed_value = seed_value
+	f.kinds = kinds.duplicate()
+	f.tones = tones.duplicate()
+	f.sites = sites
+	f.pockets = pockets
+	f.base = base
+	f.base_at = base_at
+	f.base_r = base_r
+	f.mouth = mouth
+	f.spawn = spawn
+	f.turn = turn
+	f.region = region
+	f.copper_from = copper_from
+	f.age = age
+	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())
+	f.regrow = regrow
+	f.dug = dug.duplicate()
+	f.filled = filled.duplicate()
+	f.gone = gone.duplicate()
+	f.veil_of = veil_of.duplicate()
+	f.keeps = keeps.duplicate()
+	f._things_by_chunk = _things_by_chunk.duplicate()
+	f._decals_by_chunk = _decals_by_chunk.duplicate()
+	f._floor_decals_by_chunk = _floor_decals_by_chunk.duplicate()
+	f._plants_by_chunk = _plants_by_chunk.duplicate()
+	f._lamps_by_chunk = _lamps_by_chunk.duplicate()
+	f._lumps = _lumps                         # (add_vein puts a new list in, never adds to this one)
+	f._lumps_by_chunk = _lumps_by_chunk.duplicate()
+	f._lump_lock = _lump_lock
+	f._indexed = _indexed
+	f._veins_whole = false
+	return f
+
+
+## ORE YOU HAVE TO DIG TO (version 133; Darren 18 December: "we should have ore deep in the rock also so only
+## visible if u dig in like terraria and also gives delver tree perk purpose"). Ore that has no open ground beside it
+## (not even at a corner) is not seen: it is painted as plain rock, its seams too, until a tile next to it is dug or
+## falls open. The Delver's Ore Sense (levels.gd) still shows it through the rock. Done to a painter's own copy
+## (frozen()), on the painting thread, for chunk (cx, cy) and `margin` tiles round it: the game's own map, mining,
+## the maps and Ore Sense know where all the ore is.
+func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
+	var x0 := maxi(cx * CHUNK - margin, 1)
+	var y0 := maxi(cy * CHUNK - margin, 1)
+	var x1 := mini((cx + 1) * CHUNK + margin, SIZE - 1)
+	var y1 := mini((cy + 1) * CHUNK + margin, SIZE - 1)
+	var hide := PackedInt32Array()
+	for y in range(y0, y1):
+		var row := y * SIZE
+		for x in range(x0, x1):
+			var k := kinds[row + x]
+			if k != TIN and k != COPPER:
+				continue
+			var buried := true
+			for j in [-SIZE, 0, SIZE]:
+				for i in [-1, 0, 1]:
+					if not rocky(kinds[row + x + j + i]):
+						buried = false
+			if buried:
+				hide.append(row + x)
+	for i in hide:
+		kinds[i] = ROCK
+
+
+## Is the ore on tile (x, y) seen (open ground beside it, corners too)? False for anything but ore.
+func ore_shows(x: int, y: int) -> bool:
+	var k := kind(x, y)
+	if k != TIN and k != COPPER:
+		return false
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			if not rocky(kind(x + i, y + j)):
+				return true
+	return false
+
+
+## Puts `it` in the list of chunk `key` of `by` as a NEW list (a painter may be reading the old one: frozen()).
+static func _put_in(by: Dictionary, key: int, it) -> void:
+	var now: Array = (by.get(key, []) as Array).duplicate()
+	now.append(it)
+	by[key] = now
+
+
+## Takes `it` out of the list of chunk `key` of `by` the same way.
+static func _take_out(by: Dictionary, key: int, it) -> void:
+	if not by.has(key):
+		return
+	var now: Array = (by[key] as Array).duplicate()
+	now.erase(it)
+	by[key] = now
 
 
 func inside(x: int, y: int) -> bool:
@@ -196,14 +310,15 @@ func add_vein(cells: Array, k: int) -> void:
 	for c: Vector2i in cells:
 		lo = lo.min(c)
 		hi = hi.max(c)
-	_lumps.append({"kind": Veins.TIN if k == TIN else Veins.COPPER, "cells": cells.duplicate(), "v": null, "done": false})
+	_lump_lock.lock()
+	var lumps := _lumps.duplicate()            # (a new list: a painter may be reading the old one, frozen())
+	lumps.append({"kind": Veins.TIN if k == TIN else Veins.COPPER, "cells": cells.duplicate(), "v": null, "done": false})
+	_lumps = lumps
 	_veins_whole = false
+	_lump_lock.unlock()
 	for cy in range(maxi(lo.y * TILE_PX - SEAM_STRAY, 0) / side, (hi.y * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
 		for cx in range(maxi(lo.x * TILE_PX - SEAM_STRAY, 0) / side, (hi.x * TILE_PX + TILE_PX - 1 + SEAM_STRAY) / side + 1):
-			var key := chunk_key(cx, cy)
-			if not _lumps_by_chunk.has(key):
-				_lumps_by_chunk[key] = []
-			_lumps_by_chunk[key].append(_lumps.size() - 1)
+			_put_in(_lumps_by_chunk, chunk_key(cx, cy), _lumps.size() - 1)
 
 
 ## Rock that can never be dug: the hill the cave mouth is set into (the way down to the forge must stay), and the
@@ -245,10 +360,7 @@ func unveil(v: int) -> bool:
 		stamp_lamp(l)
 	for pl in veil["plants"]:
 		plants.append(pl)
-		var key := chunk_key(int(pl["x"]) / (CHUNK * TILE_PX), int(pl["y"]) / (CHUNK * TILE_PX))
-		if not _plants_by_chunk.has(key):
-			_plants_by_chunk[key] = []
-		(_plants_by_chunk[key] as Array).append(pl)
+		_put_in(_plants_by_chunk, chunk_key(int(pl["x"]) / (CHUNK * TILE_PX), int(pl["y"]) / (CHUNK * TILE_PX)), pl)
 	animals.append_array(veil["animals"])
 	opened.append(v)
 	return true
@@ -271,12 +383,12 @@ static func thing_key(t: Dictionary) -> int:
 func remove_thing(t: Dictionary) -> void:
 	things.erase(t)
 	var key := chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX))
-	if _things_by_chunk.has(key):
-		(_things_by_chunk[key] as Array).erase(t)
+	_take_out(_things_by_chunk, key, t)
 	if added.has(t):
 		added.erase(t)
 	else:
 		gone[thing_key(t)] = true
+		_taken[thing_key(t)] = t
 
 
 ## One number for a plant (a heather bush or a flower), from where its foot is, as for a thing.
@@ -312,51 +424,78 @@ func grow_back() -> Array:
 	return feet
 
 
+## A tree that was felled (taken away with remove_thing) may stand again once the world's `age` reaches `when`.
+func regrow_at(t: Dictionary, when: float) -> void:
+	var now := regrow.duplicate()
+	now[thing_key(t)] = snappedf(when, 0.1)
+	regrow = now
+
+
+## The keys of the felled trees whose time to grow back has come, nearest first in no order (tools.gd asks).
+func regrow_due() -> Array:
+	var due: Array = []
+	for key in regrow:
+		if float(regrow[key]) <= age:
+			due.append(key)
+	return due
+
+
+## The thing the land was made with under this key that was taken away since ({} if there is none).
+func taken(key: int) -> Dictionary:
+	return _taken.get(key, {})
+
+
+## Things the land was made with that were taken away (thing_key -> thing), for whoever dates older saves' trees.
+func taken_all() -> Dictionary:
+	return _taken
+
+
+## A felled tree stands again, as it stood when the land was made: no longer gone, no longer waiting. Its stump is
+## the caller's to take away. Returns the tree ({} if the key is not one taken away).
+func put_back(key: int) -> Dictionary:
+	var t: Dictionary = _taken.get(key, {})
+	var now := regrow.duplicate()
+	now.erase(key)
+	regrow = now
+	if t.is_empty():
+		return {}
+	_taken.erase(key)
+	gone.erase(key)
+	things.append(t)
+	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
+	return t
+
+
 ## A thing is put on the land after the map was made (a stump where a pine stood).
 func add_thing(t: Dictionary) -> void:
 	things.append(t)
 	added.append(t)
-	var key := chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX))
-	if not _things_by_chunk.has(key):
-		_things_by_chunk[key] = []
-	(_things_by_chunk[key] as Array).append(t)
+	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
 
 
 ## A thing that belongs to the land but is put there after it is made, on every opening of the world (the Throne
 ## Room's lanterns): it is not a change, so no save holds it.
 func stamp_thing(t: Dictionary) -> void:
 	things.append(t)
-	var key := chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX))
-	if not _things_by_chunk.has(key):
-		_things_by_chunk[key] = []
-	(_things_by_chunk[key] as Array).append(t)
+	_put_in(_things_by_chunk, chunk_key(int(t["x"]) / (CHUNK * TILE_PX), int(t["y"]) / (CHUNK * TILE_PX)), t)
 
 
 ## Lantern light put there the same way.
 func stamp_lamp(l: Dictionary) -> void:
 	lamps.append(l)
-	var key := chunk_key(int(l["x"]) / (CHUNK * TILE_PX), int(l["y"]) / (CHUNK * TILE_PX))
-	if not _lamps_by_chunk.has(key):
-		_lamps_by_chunk[key] = []
-	(_lamps_by_chunk[key] as Array).append(l)
+	_put_in(_lamps_by_chunk, chunk_key(int(l["x"]) / (CHUNK * TILE_PX), int(l["y"]) / (CHUNK * TILE_PX)), l)
 
 
 ## A flat piece painted into the ground, put there the same way (the Hound Den's trodden snow and paw prints: snow.gd).
 func stamp_decal(d: Dictionary) -> void:
 	decals.append(d)
-	var key := chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX))
-	if not _decals_by_chunk.has(key):
-		_decals_by_chunk[key] = []
-	(_decals_by_chunk[key] as Array).append(d)
+	_put_in(_decals_by_chunk, chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX)), d)
 
 
 ## A picture painted into dug floor, put there the same way (CrownPlan.stamp).
 func stamp_floor_decal(d: Dictionary) -> void:
 	floor_decals.append(d)
-	var key := chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX))
-	if not _floor_decals_by_chunk.has(key):
-		_floor_decals_by_chunk[key] = []
-	(_floor_decals_by_chunk[key] as Array).append(d)
+	_put_in(_floor_decals_by_chunk, chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX)), d)
 
 
 ## What has changed on this land since it was made, as plain values for the world save: the tiles that were dug or
@@ -382,7 +521,12 @@ func changes() -> Dictionary:
 	keys.sort()
 	for k in keys:
 		gathered.append([int(k), float(picked[k])])
-	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell, "picked": gathered}
+	var waits: Array = []
+	var trees: Array = regrow.keys()
+	trees.sort()
+	for k in trees:
+		waits.append([int(k), float(regrow[k])])
+	return {"dug": tiles, "gone": taken, "added": put, "opened": lifted, "filled": fell, "picked": gathered, "regrow": waits}
 
 
 ## Does to a newly made map what was done to it when it was saved. Call it once, after the map is made (the seams
@@ -440,6 +584,15 @@ func apply_changes(d) -> int:
 			else:
 				odd += 1
 		picked = now
+	# Felled trees waiting to grow back (version 133): only trees that were taken away.
+	if d.get("regrow") is Array:
+		var now := {}
+		for v in d["regrow"]:
+			if v is Array and (v as Array).size() == 2 and (v[0] is int or v[0] is float) and (v[1] is int or v[1] is float) and _taken.has(int(v[0])):
+				now[int(v[0])] = float(v[1])
+			else:
+				odd += 1
+		regrow = now
 	if d.get("added") is Array:
 		for t in d["added"]:
 			if t is Dictionary and t.get("n") is String and str(t["n"]) in ADDABLE and (t.get("x") is int or t.get("x") is float) and (t.get("y") is int or t.get("y") is float) \
@@ -581,6 +734,7 @@ func _lump_finish(lump: Dictionary) -> void:
 func veins_in(cx: int, cy: int) -> Array:
 	var out: Array = []
 	var side := CHUNK * TILE_PX
+	_lump_lock.lock()
 	for n: int in _lumps_by_chunk.get(chunk_key(cx, cy), []):
 		var lump: Dictionary = _lumps[n]
 		if not bool(lump["done"]):
@@ -590,6 +744,7 @@ func veins_in(cx: int, cy: int) -> Array:
 		var box: Rect2i = lump["v"]["box"]
 		if cx >= box.position.x / side and cx <= (box.end.x - 1) / side and cy >= box.position.y / side and cy <= (box.end.y - 1) / side:
 			out.append(lump["v"])
+	_lump_lock.unlock()
 	return out
 
 

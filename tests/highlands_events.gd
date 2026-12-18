@@ -20,6 +20,21 @@ const SEED := 424242
 
 var fails := 0
 var checks := 0
+var LIVE := false             # (paint from the live map, as before version 133: shows the check can see the crash)
+
+
+## Counts the errors the engine reports from any thread (version 133's paint race).
+class Catcher extends Logger:
+	var lock := Mutex.new()
+	var errors: Array = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _script_backtraces: Array) -> void:
+		lock.lock()
+		errors.append("%s:%d (%s) %s" % [file, line, function, rationale if rationale != "" else code])
+		lock.unlock()
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
 
 
 func _init() -> void:
@@ -52,6 +67,7 @@ func _run() -> void:
 	_rules()
 	await _slide()
 	await _embers()
+	await _paint_race()
 	print("%s  the Highlands' events: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -383,3 +399,75 @@ func _rock_near(m: LandMap) -> Vector2i:
 				if m.is_rock(t.x, t.y) and m.walkable(t.x + 1, t.y) and m.veil_at(t.x, t.y) < 0 and not m.fixed(t.x, t.y):
 					return t
 	return m.mouth
+
+
+# --- The map painted while the game changes it (version 133, Darren: "fix map painting crash") ----------------
+
+const RACE_ROUNDS := 12
+const RACE_CHUNKS := 1        # chunks out from the dug spot each way: 3 x 3 painted at once
+
+
+func _paint_race() -> void:
+	LIVE = OS.get_cmdline_user_args().has("live")
+	var m: LandMap = WorldGen.make(SEED)
+	var t := _rock_near(m)
+	var c := Vector2i(t.x / LandMap.CHUNK, t.y / LandMap.CHUNK)
+	# A copy for a painter sees the land as it was when it was taken, whatever the game does after.
+	var f: LandMap = m.frozen()
+	var was := m.kind(t.x, t.y)
+	var things := f.things_in(c.x, c.y).size()
+	m.dig(t.x, t.y)
+	var stump := {"n": "pine_stump", "x": t.x * LandMap.TILE_PX + 8, "y": t.y * LandMap.TILE_PX + 15}
+	m.add_thing(stump)
+	_check(f.kind(t.x, t.y) == was and m.kind(t.x, t.y) == LandMap.FLOOR, "a painter's copy of the land keeps the tile as it was when the copy was taken; the land itself is dug")
+	_check(f.things_in(c.x, c.y).size() == things and m.things_in(c.x, c.y).size() == things + 1, "and keeps the things as they stood (%d), while the land has the new stump (%d)" % [f.things_in(c.x, c.y).size(), m.things_in(c.x, c.y).size()])
+	m.remove_thing(stump)
+	_check(m.things_in(c.x, c.y).size() == things and not m.added.has(stump), "taking the stump away again leaves the land's list as it was")
+	_check(f.seed_value == m.seed_value and f.sites.size() == m.sites.size() and f.veins_in(c.x, c.y).size() == m.veins_in(c.x, c.y).size(), "the copy has the seed, the places and the ore seams")
+	# Then the race itself: the chunks round a stretch of rock painted again and again on other threads, while
+	# the main thread digs it, lets rock slide back onto it, and stands and takes away stumps there, as the
+	# test bot's overnight run did for hours (it saw "Out of bounds get index" 14 times there).
+	var catcher := Catcher.new()
+	OS.add_logger(catcher)
+	var spots: Array = []
+	for j in range(-6, 7):
+		for i in range(-6, 7):
+			var u := t + Vector2i(i, j)
+			if m.inside(u.x, u.y) and m.veil_at(u.x, u.y) < 0 and not m.fixed(u.x, u.y) and (m.is_rock(u.x, u.y) or m.walkable(u.x, u.y)):
+				spots.append(u)
+	var painted := 0
+	var started := Time.get_ticks_msec()
+	for r in RACE_ROUNDS:
+		var jobs: Array = []
+		for cj in range(-RACE_CHUNKS, RACE_CHUNKS + 1):
+			for ci in range(-RACE_CHUNKS, RACE_CHUNKS + 1):
+				var at := c + Vector2i(ci, cj)
+				var src: LandMap = m if LIVE else m.frozen()
+				jobs.append(WorkerThreadPool.add_task(func():
+					var ore: Array = []
+					var img := Painter.paint(src, at.x, at.y, ore)
+					LandLight.make(src, at.x, at.y, ore, not img.has_meta("painted"))))
+		# While they paint: change the land under them, many times.
+		var k := 0
+		while not jobs.all(func(id): return WorkerThreadPool.is_task_completed(id)):
+			var u: Vector2i = spots[(r * 31 + k * 7) % spots.size()]
+			if m.is_rock(u.x, u.y):
+				m.dig(u.x, u.y)
+			elif m.walkable(u.x, u.y):
+				m.fill(u.x, u.y)
+			if k % 2 == 0:
+				stump = {"n": "pine_stump", "x": u.x * LandMap.TILE_PX + 8, "y": u.y * LandMap.TILE_PX + 15}
+				m.add_thing(stump)
+			else:
+				m.remove_thing(stump)
+			k += 1
+		for id in jobs:
+			WorkerThreadPool.wait_for_task_completion(id)
+		if k % 2 == 1:
+			m.remove_thing(stump)
+		painted += jobs.size()
+	OS.remove_logger(catcher)
+	print("  painted %d chunks in %d rounds (%.1f s) while the land changed under them%s; errors: %d" % [painted, RACE_ROUNDS, (Time.get_ticks_msec() - started) / 1000.0, " (FROM THE LIVE MAP)" if LIVE else "", catcher.errors.size()])
+	for e in catcher.errors.slice(0, 5):
+		print("    " + str(e))
+	_check(catcher.errors.is_empty(), "painting the land on other threads while the game digs, fills and stands things on it gives no errors (%d)" % catcher.errors.size())

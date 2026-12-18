@@ -505,6 +505,7 @@ static func _build_rows() -> void:
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool (none yet)", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A gathered plant grows back after", "tools:REGROW", "s", 30.0, 10.0, 7200.0)
+	_add(p, g, "A felled tree grows back after (nights)", "tools:TREE_NIGHTS", "", 0.5, 0.0, 30.0)
 
 	p = "Enemies"
 	g = "The arena"

@@ -18,6 +18,7 @@ const Veins := preload("res://scripts/highlands/veins.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Levels := preload("res://scripts/highlands/levels.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const TILE := 32.0
@@ -84,6 +85,7 @@ func _run() -> void:
 	_veins()
 	Painted.ON = true
 	_painted_look()
+	_buried_ore()
 	_light()
 	await _walking()
 	await _light_in_game()
@@ -91,6 +93,92 @@ func _run() -> void:
 	_title()
 	print("%s  the Highlands: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
+
+
+# --- Ore you have to dig to (version 133) --------------------------------------------
+
+## Darren, 18 December: "we should have ore deep in the rock also so only visible if u dig in like terraria and also
+## gives delver tree perk purpose". Ore with no open ground beside it is painted as rock until it is dug to.
+func _buried_ore() -> void:
+	var m := WorldGen.make(77)
+	var shown := 0
+	var hidden: Array = []
+	for y in range(m.region.position.y, m.region.end.y):
+		for x in range(m.region.position.x, m.region.end.x):
+			var k := m.kind(x, y)
+			if k == LandMap.TIN or k == LandMap.COPPER:
+				if m.ore_shows(x, y):
+					shown += 1
+				else:
+					hidden.append(Vector2i(x, y))
+	_check(hidden.size() > 300 and shown > 300, "the land has ore you can see (%d tiles) and ore buried deep in the rock (%d tiles)" % [shown, hidden.size()])
+	# A cluster with nothing open near it: a whole chunk's picture with and without hiding.
+	var deep := Vector2i(-1, -1)
+	for t: Vector2i in hidden:
+		var alone := true
+		for j in range(-3, 4):
+			for i in range(-3, 4):
+				if not LandMap.rocky(m.kind(t.x + i, t.y + j)):
+					alone = false
+		if alone:
+			deep = t
+			break
+	_check(deep.x >= 0, "some of it lies three tiles or more inside the rock")
+	if deep.x < 0:
+		return
+	var c := Vector2i(deep.x / LandMap.CHUNK, deep.y / LandMap.CHUNK)
+	var f: LandMap = m.frozen()
+	f.hide_buried(c.x, c.y)
+	_check(f.kind(deep.x, deep.y) == LandMap.ROCK and m.kind(deep.x, deep.y) != LandMap.ROCK, "a painter's copy has it as plain rock; the land itself still has the ore (for mining and Ore Sense)")
+	var seen_kept := true
+	for y in range(c.y * LandMap.CHUNK, (c.y + 1) * LandMap.CHUNK):
+		for x in range(c.x * LandMap.CHUNK, (c.x + 1) * LandMap.CHUNK):
+			if m.ore_shows(x, y) and f.kind(x, y) != m.kind(x, y):
+				seen_kept = false
+	_check(seen_kept, "ore with open ground beside it is painted as ore")
+	# Ore just behind a face (two tiles from open ground) showed on the rock's top before: now it is rock there too.
+	# (Deeper than that the rock's top was always black, so those never showed.)
+	var near := Vector2i(-1, -1)
+	for t: Vector2i in hidden:
+		if not LandMap.rocky(m.kind(t.x, t.y + 2)) and m.veil_at(t.x, t.y) < 0:
+			near = t
+			break
+	_check(near.x >= 0, "some buried ore lies just behind a face")
+	if near.x >= 0:
+		var nc := Vector2i(near.x / LandMap.CHUNK, near.y / LandMap.CHUNK)
+		var nf: LandMap = m.frozen()
+		nf.hide_buried(nc.x, nc.y)
+		var plain: Image = Painter.paint(m.frozen(), nc.x, nc.y)
+		var hid: Image = Painter.paint(nf, nc.x, nc.y)
+		var differ := 0
+		for y in range(0, plain.get_height(), 2):
+			for x in range(0, plain.get_width(), 2):
+				if plain.get_pixel(x, y) != hid.get_pixel(x, y):
+					differ += 1
+		_check(differ > 0, "so it is not painted on the rock's top (%d pixels differ)" % differ)
+	# Dig up to it: it shows.
+	var next := deep + Vector2i(0, 1)
+	m.dig(next.x, next.y)
+	var g: LandMap = m.frozen()
+	g.hide_buried(c.x, c.y)
+	_check(m.ore_shows(deep.x, deep.y) and g.kind(deep.x, deep.y) == m.kind(deep.x, deep.y), "dug up to, it shows")
+	# The Delver's Ore Sense finds it through the rock: it asks the land itself.
+	var lv = Levels.new()
+	var who := Node2D.new()
+	root.add_child(who)
+	who.global_position = (Vector2(deep) + Vector2(0.5, 0.5)) * TILE
+	lv.map = m
+	lv.players = [who]
+	lv.perks = [["ore_sense"]]
+	lv.level = 1
+	lv._sense()
+	var found := false
+	for s in lv.sensed:
+		if s[0] == deep:
+			found = true
+	_check(lv.has(0, "ore_sense") and found, "the Delver's Ore Sense shows buried ore through the rock")
+	who.free()
+	lv.free()
 
 
 # --- The generator ------------------------------------------------------------------

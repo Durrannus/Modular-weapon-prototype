@@ -176,7 +176,7 @@ func _ensure(cx: int, cy: int) -> void:
 	_stand_things(c)
 	chunks[key] = c
 	if not _asked.has(key):       # (a picture asked for before the chunk was let go is still on its way)
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy))
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy, map.frozen()))
 
 
 ## Stands a chunk's things on it, with the boxes of those that stop you.
@@ -290,13 +290,15 @@ func _restand(key: int) -> void:
 			(c["by_thing"][k] as Sprite2D).modulate.a = faded[k]
 
 
-## Runs on another thread.
-func _paint(key: int, cx: int, cy: int) -> void:
+## Runs on another thread, from `m`: the land as it was when the picture was asked for (LandMap.frozen(), version
+## 133), never the live map, which the game may be changing meanwhile.
+func _paint(key: int, cx: int, cy: int, m: LandMap) -> void:
 	if _closing:
 		return
+	m.hide_buried(cx, cy)         # (ore nobody has dug to is painted as rock: version 133)
 	var ore: Array = []
-	var img := Painter.paint(map, cx, cy, ore)
-	var light := LandLight.make(map, cx, cy, ore, not img.has_meta("painted"))
+	var img := Painter.paint(m, cx, cy, ore)
+	var light := LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))
 	_mutex.lock()
 	_painted.append([key, img, light])
 	_mutex.unlock()
@@ -414,7 +416,7 @@ func _renew() -> void:
 			if info.has("solid"):
 				var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
 				_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y))
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, map.frozen()))
 
 
 # --- The light (version 68: land_light.gd) ------------------------------------------------------------------------
