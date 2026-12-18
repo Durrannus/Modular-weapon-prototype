@@ -594,6 +594,9 @@ static func _build_rows() -> void:
 	_add(p, g, "Warning before it swings", "scrap_brute:WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "Open after a swing for (your time to hit it)", "scrap_brute:OPEN", "s", 0.05, 0.2, 10.0)
 	_add(p, g, "How far its swing reaches", "scrap_brute:REACH", "d", 2.0, 20.0, 300.0)
+	_add(p, g, "Blows on its shield that break it", "scrap_brute:BREAK_HITS", "n", 1.0, 1.0, 100.0)
+	_add(p, g, "Stunned when its shield breaks", "scrap_brute:BREAK_STUN", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "Swing speed with its shield gone", "scrap_brute:BROKEN_PACE", "%", 0.05, 0.5, 3.0)
 	g = "Elite brute"
 	_add(p, g, "Health", "scrap_brute:ELITE_HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "What its swing does", "scrap_brute:ELITE_CLUB", "", 1.0, 0.0, 1000.0)
@@ -601,6 +604,7 @@ static func _build_rows() -> void:
 	_add(p, g, "What the bash does", "scrap_brute:BASH", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Warning before the bash", "scrap_brute:BASH_WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "How hard the bash throws you back", "scrap_brute:BASH_PUSH", "d", 10.0, 0.0, 2000.0)
+	_add(p, g, "Blows on its bronze shield that break it", "scrap_brute:ELITE_BREAK_HITS", "n", 1.0, 1.0, 100.0)
 	g = "Goblin Shaman"
 	_add(p, g, "Health", "shaman:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Walking speed", "shaman:SPEED", "d", 5.0, 0.0, 600.0)
@@ -651,19 +655,20 @@ static func _build_rows() -> void:
 	_add(p, g, "Bolting speed", "rock_hare:BOLT", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "One burst lasts", "rock_hare:BOLT_TIME", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "It sits up to look between bursts for", "rock_hare:LOOK", "s", 0.05, 0.0, 5.0)
-	_add(p, g, "It bolts again while you are within", "rock_hare:SAFE", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "It stops once you are this far", "rock_hare:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "Ptarmigan (flies off from you)"
 	_add(p, g, "Health", "ptarmigan:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "It goes up when you come within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Flying speed", "ptarmigan:FLY", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "It flies this long before coming down", "ptarmigan:FLY_TIME", "s", 0.05, 0.1, 10.0)
+	_add(p, g, "It comes down once you are this far", "ptarmigan:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "Mountain goat (walks off, runs when hit)"
 	_add(p, g, "Health", "goat:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "It walks off when you come within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Walking-off speed", "goat:WALK", "d", 5.0, 0.0, 600.0)
 	_add(p, g, "Running speed, once hit", "goat:RUN", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "It runs this long after a blow", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
-	_add(p, g, "It keeps going while you are within", "goat:SAFE", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "It stops once you are this far", "goat:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "All three moor creatures"
 	_add(p, g, "They amble about home, up to (tiles)", "creature:WANDER", "n", 1.0, 0.0, 12.0)
 	_add(p, g, "Ambling, the share of their speed", "creature:AMBLE", "%", 0.05, 0.1, 1.0)
@@ -692,6 +697,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Most coins in a chest", "loot_plan:COINS_MAX", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Least ore in a chest", "loot_plan:ORE_MIN", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Most ore in a chest", "loot_plan:ORE_MAX", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Most copper ore in a chest", "loot_plan:COPPER_MOST", "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Memory in a chest", "loot_plan:MEMORY", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "A named place's chest holds", "loot_plan:RICH", "%", 0.1, 1.0, 10.0)
 	_add(p, g, "A hidden room's chest holds", "loot_plan:HIDDEN", "%", 0.1, 1.0, 10.0)

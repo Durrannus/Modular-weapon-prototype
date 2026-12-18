@@ -61,12 +61,12 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 ## land (tiles, or the things that stand on it): worlds saved before are then laid out again, without what was dug in
 ## them, in place of old holes cut into a land they do not fit. tests/saving.gd keeps a fingerprint of one land and
 ## fails if the land changes while this number does not.
-const GEN := 7
+const GEN := 8
 ## The oldest making whose lands can still fit (version 109): GEN 7 only changed the few lands whose section was left
 ## in parts (a way longer than SECTION_WAY now joins them), so a world saved at GEN 6 keeps what was dug in it unless
 ## its own land is one of those (still_fits).
-const FITS_FROM := 6
-const NEWS := "The ground before the Scrapyard gate, left in two parts in a few worlds, is now joined up inside itself, as the snow round the Hound Den always is."   # what this making of the land brought (the card of a world laid out again says it)
+const FITS_FROM := 8
+const NEWS := "Copper now lies only out in the middle ring and beyond: the Old Quarry and everything nearer the cave has tin."   # what this making of the land brought (the card of a world laid out again says it)
 
 const MID := LandMap.MID
 const RINGS := [24.0, 106.0, 204.0, 298.0]   # where the base hills, the inner, the middle and the outer ring end (tiles from the cave; version 72: 125, 240 and 350 before)
@@ -135,9 +135,13 @@ const DEEP_ORE := 28           # clusters of ore buried in the rock, away from e
 ## to be further out"; the Game Bible, 30 November: "tin near the forge ... first copper at the Old Quarry"). Nearer
 ## the cave than the Quarry's near edge every cluster of ore is tin: in the base's hills, on the edges of the open
 ## places, and buried in the rock. The Quarry's own rock always has copper. Claude's numbers.
-const COPPER_KEEP := 9.0       # copper starts this many tiles nearer the cave than the Old Quarry's middle: its near edge
-const COPPER_LEAST := 48.0     # ... and never nearer the cave than this
-const QUARRY_COPPER := 2       # the Old Quarry's rock always has this many clusters of copper (and any its dice give it besides)
+## VERSION 130 (Darren, 17 December: "copper is too easy to acquire, move it farther from base", and on the card "Keep
+## the Quarry, copper beyond it"): copper starts where the middle ring does, COPPER_FROM tiles out, and the Old Quarry
+## (in the inner ring) has none. Every cluster nearer is tin. (COPPER_KEEP and COPPER_LEAST were the version 94 rule.)
+const COPPER_FROM := 106.0     # no copper nearer the cave than this (RINGS[1], the middle ring's start)
+const COPPER_KEEP := 9.0       # (version 94 to 129: copper started this many tiles nearer than the Old Quarry's middle)
+const COPPER_LEAST := 48.0     # (... and never nearer the cave than this)
+const QUARRY_COPPER := 0       # clusters of copper the Old Quarry's rock always has (2 before version 130)
 ## Small groves of pines in the open places (version 58; Darren, 25 November: "We need more trees also for wood because
 ## it seems a bit bare and they are a basic material"). They are stood after everything else, with dice of their own,
 ## so how many there are (the lab: Players > In the Highlands) moves nothing else on the land. See _groves.
@@ -602,7 +606,7 @@ func _sites() -> void:
 	# The Old Quarry is "west" in the plan, in the middle of the inner ring. The seed turns the compass.
 	var qa := m.turn + PI + rng.randf_range(-0.3, 0.3)
 	var q := centre + Vector2(cos(qa), sin(qa)) * rng.randf_range(61.0, 85.0)
-	m.copper_from = maxf(COPPER_LEAST, q.distance_to(centre) - COPPER_KEEP)
+	m.copper_from = COPPER_FROM
 	# The Keeper's Watchpost is towards the ring's edge, and never near the Quarry (named places keep at least 40 tiles apart).
 	var w := q
 	for t in 60:

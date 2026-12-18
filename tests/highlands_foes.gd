@@ -99,6 +99,7 @@ func _run() -> void:
 	await _slinger()
 	await _goblin()
 	await _brute()
+	await _brute_breaks()
 	await _shaman()
 	await _elite_hound()
 	await _elite_slinger()
@@ -762,6 +763,73 @@ func _brute() -> void:
 	b.stun_time = 1.0
 	_strike(b, 10.0)
 	_check(is_equal_approx(b.hp, b.max_hp - 10.0), "a stunned brute's shield is down")
+
+
+## Version 130 (the Bible's rule, Darren 17 December): blows on the shield break it.
+func _blows(b, n: int, weight: int) -> void:
+	for i in n:
+		b.blow_weight = weight
+		_strike(b, 10.0)
+
+
+func _brute_breaks() -> void:
+	await _reset()
+	var b = _put("scrap_brute", Vector2(120, 0))
+	b.facing = Vector2.LEFT
+	b.cool = 99.0
+	await _frames(2)
+	_blows(b, ScrapBrute.BREAK_HITS - 1, 1)
+	_check(b.guarding() and not b.broken and b.hp == b.max_hp, "%d blows on a brute's shield do not break it" % (ScrapBrute.BREAK_HITS - 1))
+	_blows(b, 1, 1)
+	_check(b.broken and not b.guarding() and not b.carries_shield(), "the %dth breaks it" % ScrapBrute.BREAK_HITS)
+	_check(b.hp == b.max_hp and absf(b.stun_time - ScrapBrute.BREAK_STUN) < 0.02, "the breaking blow does no harm but stuns it %.1f s" % b.stun_time)
+	b.stun_time = 0.0
+	_strike(b, 10.0)
+	_check(is_equal_approx(b.hp, b.max_hp - 10.0), "after that a blow from the front lands")
+	await _frames(int(ScrapBrute.OPEN * 60.0) + 10)
+	_strike(b, 10.0)
+	_check(is_equal_approx(b.hp, b.max_hp - 20.0), "and the shield stays broken")
+	# A hammer's finisher counts twice.
+	await _reset()
+	b = _put("scrap_brute", Vector2(120, 0))
+	b.facing = Vector2.LEFT
+	b.cool = 99.0
+	await _frames(2)
+	_blows(b, ScrapBrute.BREAK_HITS / 2, 2)
+	_check(b.broken, "%d hammer finishers break it" % (ScrapBrute.BREAK_HITS / 2))
+	# A rune's effect counts once a use, however many of its pieces land.
+	await _reset()
+	b = _put("scrap_brute", Vector2(120, 0))
+	b.facing = Vector2.LEFT
+	b.cool = 99.0
+	await _frames(2)
+	_blows(b, 5, 0)
+	await _frames(10)
+	_blows(b, 3, 0)
+	_check(b.shield_hits == 1, "a rune's hits close together count once (%d)" % b.shield_hits)
+	await _frames(int(ScrapBrute.RUNE_USE * 60.0) + 6)
+	_blows(b, 1, 0)
+	_check(b.shield_hits == 2, "a later use counts again (%d)" % b.shield_hits)
+	# What the player hands over.
+	_check(p._blow_weight(null) == 1, "the player's plain blow counts 1")
+	# The elite's bronze shield takes more, and once broken it never bashes and swings faster.
+	await _reset()
+	b = _put("scrap_brute_elite", Vector2(48, 0))
+	b.facing = Vector2.LEFT
+	b.cool = 99.0
+	await _frames(2)
+	_blows(b, ScrapBrute.ELITE_BREAK_HITS - 1, 1)
+	_check(not b.broken, "%d blows do not break the elite's shield" % (ScrapBrute.ELITE_BREAK_HITS - 1))
+	_blows(b, 1, 1)
+	_check(b.broken, "the %dth does" % ScrapBrute.ELITE_BREAK_HITS)
+	b.stun_time = 0.0
+	b.attacks = ScrapBrute.BASH_EVERY - 1
+	b.cool = 0.0
+	await _wait(func(): return b.mode in ["windup", "bash_windup"], 120)
+	_check(b.mode == "windup", "with its shield gone it swings instead of bashing (%s)" % b.mode)
+	var wind := await _wait(func(): return b.mode != "windup", 90)
+	var want: float = ScrapBrute.WINDUP / ScrapBrute.BROKEN_PACE
+	_check(absf(float(wind) / 60.0 - want) < 0.05, "and its warning is shorter (%.2f s, want %.2f)" % [float(wind) / 60.0, want])
 
 
 func _shaman() -> void:

@@ -10,6 +10,14 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## The ELITE has a bronze-plated shield and, every third attack, BASHES with it: a short charge, shield first,
 ## that knocks you a long way back. After the bash it is open like after a swing.
+##
+## THE SHIELD BREAKS (version 130; the Bible's rule of 7 to 14 December, Darren 17 December "every brute as range
+## struggles if not"): blows that land on the shield are counted (`shield_hits`): a weapon's hit 1, a hammer's finisher
+## 2 (the player's `_blow_weight`, handed over in `blow_weight`), a rune's effect once a use (`RUNE_USE`: its hits
+## with no longer gap than that are one use; a Snipe through the shield too). At `BREAK_HITS` (`ELITE_BREAK_HITS` for
+## the elite's bronze shield) it breaks: `broken`, stunned `BREAK_STUN`, and from then on it never blocks, the elite
+## never bashes and it swings `BROKEN_PACE` times as fast (its wind-up and its rest between swings), until it dies (a
+## brute that comes back is a new one). Its pictures still show the shield until the art of a brute without one exists.
 
 static var HP := 75.0
 static var SPEED := 70.0  # Darren's lab, 24 Nov (version 57; was 62.0)
@@ -27,6 +35,11 @@ static var BASH_SPEED := 430.0
 static var BASH_DIST := 170.0
 static var BASH := 14.0
 static var BASH_PUSH := 640.0        # how hard a bash throws you back (a plain hit is 330)
+static var BREAK_HITS := 8          # blows on the shield that break a brute's
+static var ELITE_BREAK_HITS := 12   # and the elite's bronze one
+static var BREAK_STUN := 1.5        # how long the break stuns it
+static var BROKEN_PACE := 1.25      # how much faster it swings with its shield gone
+const RUNE_USE := 0.6               # a rune's hits on the shield with no longer gap than this are one use
 const SWING_ARC := 1.25              # the swing reaches this far to each side of where it points (radians)
 const SWING_TIME := 0.3
 const LOCK_TIME := 0.2
@@ -42,6 +55,9 @@ var swing_missed := false           # its last swing hit nobody
 var after_swing := false       # Open after a swing (not a bash): it stays as its swing ended, the club down (version 118)
 var block_anim := 9.0          # seconds since a blow last landed on the shield
 var _blocked_tick := -1
+var shield_hits := 0           # what has landed on the shield so far (see the top)
+var broken := false            # its shield is gone
+var _rune_last := -99.0        # when a rune's effect last landed on the shield (seconds of play)
 
 
 func _setup() -> void:
@@ -62,7 +78,7 @@ func _stats() -> void:
 
 ## Is the shield up?
 func guarding() -> bool:
-	return not dead and stun_time <= 0.0 and staggered <= 0.0 and mode in ["idle", "advance", "windup", "bash_windup", "bash"]
+	return not dead and not broken and stun_time <= 0.0 and staggered <= 0.0 and mode in ["idle", "advance", "windup", "bash_windup", "bash"]
 
 
 ## Would a blow travelling in direction `dir` land on the shield? (A blow from above, with no direction, never does.)
@@ -95,19 +111,19 @@ func _fight(delta: float) -> Vector2:
 			_turn_to(to_p, delta)
 			var facing_it := dist > 0.01 and absf(facing.angle_to(to_p)) < 0.5
 			if cool <= 0.0 and facing_it:
-				if elite and attacks % BASH_EVERY == BASH_EVERY - 1 and dist < BASH_DIST + 30.0 and sees(target.global_position):
+				if elite and not broken and attacks % BASH_EVERY == BASH_EVERY - 1 and dist < BASH_DIST + 30.0 and sees(target.global_position):
 					_set_mode("bash_windup", BASH_WINDUP)
 					bash_dir = facing
 					Sfx.play(self, "warn", -11.0, 0.6)
 					return Vector2.ZERO
 				if dist < REACH + 8.0:
-					_set_mode("windup", WINDUP)
+					_set_mode("windup", WINDUP / _pace())
 					Sfx.play(self, "warn", -13.0, 0.8)
 					return Vector2.ZERO
 			if dist > REACH - 6.0:
 				return _go(target.global_position, speed, delta)
 		"windup":
-			if mode_t > WINDUP - LOCK_TIME:
+			if mode_t > WINDUP / _pace() - LOCK_TIME:
 				_turn_to(to_p, delta)
 			if mode_t <= 0.0:
 				_set_mode("swing", SWING_TIME)
@@ -134,7 +150,7 @@ func _fight(delta: float) -> Vector2:
 			if mode_t <= 0.0:
 				_set_mode("advance")
 				after_swing = false
-				cool = 0.5
+				cool = 0.5 / _pace()
 		"bash_windup":
 			if mode_t > LOCK_TIME:
 				_turn_to(to_p, delta * 2.0)
@@ -170,11 +186,15 @@ func _fight(delta: float) -> Vector2:
 func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
 	if dead or immune:
 		return
+	var weight := blow_weight
+	blow_weight = 0
 	if warded <= 0.0 and blocks(dir):
 		if pack != null:
 			pack.wake(self)
 		_blocked_tick = Engine.get_physics_frames()
 		block_anim = 0.0
+		if _count_shield(weight):
+			return
 		_say("BLOCKED", Color("#e0e2d0"))
 		Sfx.play(self, "anvil", -15.0, 1.5)
 		Sfx.play(self, "click", -8.0, 0.5)
@@ -189,11 +209,56 @@ func pierced(dmg: float, dir: Vector2, knockback: float, num_color: Color) -> vo
 	if dead or immune:
 		return
 	block_anim = 0.0
+	blow_weight = 0
+	if _count_shield(0):
+		return
 	_say("THROUGH", Color("#ffc850"))
 	Sfx.play(self, "anvil", -9.0, 1.05)
 	Sfx.play(self, "finisher", -12.0, 1.8)
 	_blocked_tick = Engine.get_physics_frames()       # (so what rides on a blow does not ride on this one)
 	super.take_hit(dmg, dir, knockback, false, num_color, 0.0, 0.0)
+
+
+## A blow landed on the shield (`weight` as `blow_weight` says; 0 a rune's effect, counted once a use): true if that
+## broke it.
+func _count_shield(weight: int) -> bool:
+	if broken or dead:
+		return false
+	if weight > 0:
+		shield_hits += weight
+	else:
+		var now := float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
+		if now - _rune_last > RUNE_USE:
+			shield_hits += 1
+		_rune_last = now
+	if shield_hits < break_hits():
+		return false
+	_break_shield()
+	return true
+
+
+## How many blows on the shield break it.
+func break_hits() -> int:
+	return ELITE_BREAK_HITS if elite else BREAK_HITS
+
+
+## The shield breaks: it is stunned, and from now on it never blocks or bashes and swings faster.
+func _break_shield() -> void:
+	broken = true
+	block_anim = 9.0
+	if mode in ["bash_windup", "bash"]:
+		_set_mode("advance")
+	super.apply_stun(BREAK_STUN)
+	_word_t = 0.0
+	_say("SHIELD BROKEN", Color("#ffc850"))
+	Sfx.play(self, "anvil", -6.0, 0.8)
+	Sfx.play(self, "finisher", -6.0, 0.7)
+	Art.play_piece(self, "weak_break", global_position + facing * radius, 0.0, 1.6)
+
+
+## Its wind-up and its rest, quicker once the shield is gone.
+func _pace() -> float:
+	return BROKEN_PACE if broken else 1.0
 
 
 ## What rides on a blow the shield stopped (a stun, a stagger, a burn) is stopped with it.
@@ -248,7 +313,7 @@ func _anim() -> Array:
 		# Version 118: the approved swing, cut where the club comes down: the raise over the wind-up, the blow over
 		# the swing (the club lands a tenth of a second in), and Open after it, the club still down.
 		"windup":
-			return _fit("windup", 1.0 - mode_t / maxf(WINDUP, 0.01))
+			return _fit("windup", 1.0 - mode_t / maxf(WINDUP / _pace(), 0.01))
 		"swing":
 			return _fit("swing", 1.0 - mode_t / SWING_TIME)
 		"open":
@@ -267,4 +332,4 @@ func _anim() -> Array:
 
 
 func carries_shield() -> bool:
-	return true
+	return not broken

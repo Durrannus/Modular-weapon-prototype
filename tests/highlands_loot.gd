@@ -210,6 +210,7 @@ func _plans() -> void:
 		var ok_far := true
 		var copper_chests := 0
 		var copper_near := 0
+		var copper_most := 0
 		for c in plan:
 			kinds[str(c["kind"])] = int(kinds.get(str(c["kind"]), 0)) + 1
 			by_pocket[int(c["pocket"])] = c
@@ -247,6 +248,7 @@ func _plans() -> void:
 					ok_holds = false
 				if str(it[0]) == "copper_ore":
 					copper_chests += 1
+					copper_most = maxi(copper_most, int(it[1]))
 					if near_pocket:
 						copper_near += 1
 			if str(c["kind"]) == "first" and not (c["items"] as Array).has(["potion", 1]):
@@ -282,7 +284,8 @@ func _plans() -> void:
 		_check(ok_holds, "world %d: every chest holds coins, Memory and a little ore, never bars (Darren, 25 November)" % seed_value)
 		_check(ok_potions and potions > 1 and potions < plan.size(), "world %d: healing potions in some chests, not all: always one in the first, two in a richer one (version 70; %d of %d)" % [seed_value, potions, plan.size()])
 		_check(ok_dressed and dressed > 0 and float(dressed) < float(plan.size()) * 0.4, "world %d: scrap armour in a few chests, never the first (version 71; a third of the hidden rooms' since version 72; %d of %d)" % [seed_value, dressed, plan.size()])
-		_check(copper_near == 0 and copper_chests > 0, "world %d: no chest in a place nearer the cave than the Old Quarry holds copper (version 94; %d stacks of copper in the chests farther out)" % [seed_value, copper_chests])
+		_check(copper_near == 0 and copper_chests > 0, "world %d: no chest in a place nearer the cave than the middle ring holds copper (version 130; %d stacks of copper in the chests farther out)" % [seed_value, copper_chests])
+		_check(copper_most <= LootPlan.COPPER_MOST, "world %d: and a chest's copper is only a little (at most %d; version 130)" % [seed_value, copper_most])
 		_check(ok_far and firsts == 1, "world %d: one first chest in the safe hills, the guarded ones where somebody lives, the plain ones where nobody does, the best in the hidden rooms" % seed_value)
 		var sealed := 0
 		var hidden := 0
@@ -301,7 +304,8 @@ func _plans() -> void:
 			_check(by_pocket.has(pocket) and str(by_pocket[pocket]["kind"]) == "site", "world %d: the %s has its chest" % [seed_value, site])
 			if by_pocket.has(pocket):
 				var plain_most := roundi(float(LootPlan.COINS_MAX) * 1.3)
-				_check(int(by_pocket[pocket]["coins"]) >= roundi(float(LootPlan.COINS_MIN) * LootPlan.RICH) and (by_pocket[pocket]["items"] as Array).filter(func(it): return str(it[0]) != "potion").size() == 2 and int(by_pocket[pocket]["memory"]) > roundi(float(LootPlan.MEMORY) * 1.3) and plain_most > 0,
+				var ores := 2 if (m.sites[site]["at"] as Vector2).distance_to(cave) >= m.copper_from else 1      # (no copper nearer than the middle ring: version 130)
+				_check(int(by_pocket[pocket]["coins"]) >= roundi(float(LootPlan.COINS_MIN) * LootPlan.RICH) and (by_pocket[pocket]["items"] as Array).filter(func(it): return str(it[0]) != "potion").size() == ores and int(by_pocket[pocket]["memory"]) > roundi(float(LootPlan.MEMORY) * 1.3) and plain_most > 0,
 					"world %d: and it is a richer one (%s)" % [seed_value, str(by_pocket[pocket])])
 		var inner := plan.filter(func(c): return int(m.pockets[int(c["pocket"])].get("ring", 1)) == 1).size()
 		_check(inner >= 6 and inner <= 30 and plan.size() >= 40 and plan.size() <= 100, "world %d: a sensible number of chests (%d in the inner ring, %d in all, for %d open places)" % [seed_value, inner, plan.size(), m.pockets.size()])
@@ -520,7 +524,8 @@ func _chest() -> void:
 	# A richer chest.
 	var s := _kind(g, "site")
 	var before: int = purse.coins
-	_check(loot.open(s, 0) and loot.take_all(s, 0) and purse.coins - before >= int(loot.chests[s]["plan"]["coins"]) and bag.count("tin_ore") > 0 and bag.count("copper_ore") > 0 and bag.count("tin_bar") + bag.count("copper_bar") == 0, "a named place's chest holds both kinds of ore")
+	var s_far: bool = (g.map.pockets[int(loot.chests[s]["plan"]["pocket"])]["at"] as Vector2).distance_to(Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)) >= g.map.copper_from
+	_check(loot.open(s, 0) and loot.take_all(s, 0) and purse.coins - before >= int(loot.chests[s]["plan"]["coins"]) and bag.count("tin_ore") > 0 and (bag.count("copper_ore") > 0) == s_far and bag.count("copper_ore") <= LootPlan.COPPER_MOST and bag.count("tin_bar") + bag.count("copper_bar") == 0, "a named place's chest holds tin, and a little copper out where copper lies")
 	_check(g._world_now().get("chests").size() == 2, "(two chests opened now)")
 	await _leave(g)
 

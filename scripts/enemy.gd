@@ -61,6 +61,7 @@ var burn_damage := 2.0
 var slow_time := 0.0
 var slow_amount := 0.0
 var stun_time := 0.0
+var blow_weight := 0       # what the hit now landing counts for against a shield (version 130): set by the player's `_hit_enemy` just before it; 0 for a rune's effect
 var facing := Vector2.RIGHT
 var anim_time := randf() * 2.0
 var hit_anim := 99.0  # time since the last hit, while the hit animation plays

@@ -105,10 +105,11 @@ func _split_worlds() -> void:
 		for l in m.links:
 			if l.get("far", false):
 				far += 1
-		_check(far >= 1 and not WorldGen.still_fits(m, 6) and WorldGen.still_fits(m, WorldGen.GEN), "seed %d: a longer way joins what was left over before the Scrapyard gate (%d), so a world saved before version 109 is laid out again" % [seed_value, far])
+		_check(far >= 1 and not WorldGen.still_fits(m, 6) and not WorldGen.still_fits(m, 7) and WorldGen.still_fits(m, WorldGen.GEN), "seed %d: a longer way joins what was left over before the Scrapyard gate (%d), so a world saved before version 109 is laid out again" % [seed_value, far])
 		_whole(m, "seed %d" % seed_value)
 	var plain := WorldGen.make(77)
-	_check(WorldGen.still_fits(plain, 6) and WorldGen.still_fits(plain, WorldGen.GEN) and not WorldGen.still_fits(plain, 5), "a land with no such way is as GEN 6 made it: a world saved then keeps what was dug, one older is laid out again")
+	# Version 130 (GEN 8): copper moved out to the middle ring, so every world saved before is laid out again.
+	_check(WorldGen.still_fits(plain, WorldGen.GEN) and not WorldGen.still_fits(plain, 7) and not WorldGen.still_fits(plain, 6), "a world saved before version 130 (copper moved) is laid out again; one saved since keeps what was dug")
 
 
 ## Version 58. Darren, 25 November: "We need more trees also for wood because it seems a bit bare and they are a
@@ -530,22 +531,22 @@ func _rules() -> void:
 	print("      %d worlds made, the slowest in %d ms, %.2f layouts tried a world" % [n_seeds, slowest, float(total_tries) / float(n_seeds)])
 
 
-## Version 94. Darren, 1 December 2026: "there is copper right next to the base needs to be further out". The Game
-## Bible, 30 November: "tin near the forge ... first copper at the Old Quarry". No copper lies nearer the cave than
-## the Old Quarry's near edge, and the Quarry's own rock always has some.
+## Version 94, then version 130 (Darren, 17 December: "copper is too easy to acquire, move it farther from base";
+## "Keep the Quarry, copper beyond it"): no copper nearer the cave than the middle ring, none at the Old Quarry, and
+## there is copper out there.
 func _copper(m: LandMap, who: String) -> void:
-	var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
 	var q: Vector2 = m.sites["quarry"]["at"]
-	_check(is_equal_approx(m.copper_from, maxf(WorldGen.COPPER_LEAST, q.distance_to(cave) - WorldGen.COPPER_KEEP)) and m.copper_from >= 48.0 and m.copper_from <= 80.0,
-			"%s: copper starts at the Old Quarry's near edge, %d tiles from the cave (the Quarry's middle is %d out)" % [who, int(m.copper_from), int(q.distance_to(cave))])
+	_check(is_equal_approx(m.copper_from, WorldGen.COPPER_FROM) and WorldGen.COPPER_FROM >= WorldGen.RINGS[1] - 0.5, "%s: copper starts at the middle ring, %d tiles from the cave" % [who, int(m.copper_from)])
 	var nearest := INF
 	var near_tin := INF
 	var at_quarry := 0
+	var copper := 0
 	var qp: Dictionary = m.pockets[int(m.sites["quarry"]["pocket"])]
 	for y in range(m.region.position.y, m.region.end.y):
 		for x in range(m.region.position.x, m.region.end.x):
 			var k := m.kind(x, y)
 			if k == LandMap.COPPER:
+				copper += 1
 				nearest = minf(nearest, Vector2(x - LandMap.MID, y - LandMap.MID).length())
 				if absf(x + 0.5 - q.x) <= float(qp["rx"]) + 9.0 and absf(y + 0.5 - q.y) <= float(qp["ry"]) + 9.0:
 					at_quarry += 1
@@ -553,8 +554,8 @@ func _copper(m: LandMap, who: String) -> void:
 				near_tin = minf(near_tin, Vector2(x - LandMap.MID, y - LandMap.MID).length())
 	_check(nearest >= m.copper_from, "%s: no copper lies nearer the cave than that (the nearest is %d tiles out)" % [who, int(nearest)])
 	_check(near_tin < 24.0, "%s: tin lies right by the base (%d tiles out)" % [who, int(near_tin)])
-	_check(int(m.sites["quarry"].get("copper", 0)) == WorldGen.QUARRY_COPPER and at_quarry >= 8, "%s: the Old Quarry's rock always has copper (%d clusters of its own, %d tiles of copper round it)" % [who, int(m.sites["quarry"].get("copper", 0)), at_quarry])
-	_check(nearest <= q.distance_to(cave) + float(qp["rx"]) + 9.0, "%s: and that is the first copper you come to (the nearest is %d tiles out)" % [who, int(nearest)])
+	_check(at_quarry == 0 and int(m.sites["quarry"].get("copper", 0)) == 0, "%s: the Old Quarry has no copper (%d tiles round it)" % [who, at_quarry])
+	_check(copper >= 200 and nearest < WorldGen.RINGS[2], "%s: but there is copper out in the middle ring (%d tiles; the nearest %d out)" % [who, copper, int(nearest)])
 
 
 ## Version 94. Darren, 1 December 2026: "the whole of areas have to be connected, like the hound den isnt all connected

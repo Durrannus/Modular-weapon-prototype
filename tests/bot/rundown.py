@@ -32,6 +32,11 @@ except ImportError:
     import importlib.util as _u, sys as _s
     _spec = _u.spec_from_file_location("recipes", os.path.join(os.path.dirname(os.path.abspath(__file__)), "recipes.py"))
     RECIPES = _u.module_from_spec(_spec); _spec.loader.exec_module(RECIPES)
+try:
+    import long as LONG                # batch 6 (tests/bot/long.py)
+except ImportError:
+    _spec = _u.spec_from_file_location("long", os.path.join(os.path.dirname(os.path.abspath(__file__)), "long.py"))
+    LONG = _u.module_from_spec(_spec); _spec.loader.exec_module(LONG)
 WEAPON = {"sword": "Sword", "bow": "Bow", "hammer": "Hammer", "staff": "Staff"}
 WHAT = {"goblins": "goblins", "hounds": "hounds", "creatures": "moor creatures", "wildlife": "wildlife"}
 END = {"won": "Won", "fell": "Fell", "time": "Out of time", "unreached": "Couldn't reach them", "gone": "Game closed"}
@@ -351,7 +356,7 @@ def main():
     bug_count = 0
     for name, what in SECTIONS:
         items = by.get(name, [])
-        if not items and all(r.get("sim") for r in runs):
+        if not items and all(r.get("sim") or r.get("long") for r in runs):
             continue           # (the boss simulator plays only Rattlecrown: the other sections are not part of it)
         if not items:
             cards.append(dict(name=name, what=what, state="later", line="Not tested yet: comes in %s." % LATER.get(name, "a later batch"), probs=[], facts=[]))
@@ -487,6 +492,7 @@ td.won{color:#9fe07f}td.lost{color:var(--amber)}
 h4{margin:16px 0 4px;color:var(--amber);font:400 15px/1.2 Silkscreen,monospace}
 footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 %(recipes_css)s
+%(long_css)s
 </style></head><body><div class="wrap">
 <div class="top"><div>
 <h1>%(headline)s</h1>
@@ -496,12 +502,13 @@ footer{color:var(--dim);font-size:13px;padding:20px 0 40px}
 <h2>Section by section</h2>
 <div class="grid">%(sections)s</div>
 %(recipes)s
+%(long)s
 %(looks)s
 %(errors)s
 %(gallery)s
 <footer>The bot plays from the title screen with controller presses only, faster than real time and with no screen (pictures come from a second run with one). It can't judge feel, fun, balance or art, and it is not your Steam Deck: its timings are for spotting changes between versions.</footer>
 </div></body></html>""" % dict(
-        recipes_css=RECIPES.CSS, title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s", ws="" if "," not in seeds else "s",
+        recipes_css=RECIPES.CSS, long_css=LONG.CSS, long=LONG.section(runs), title=esc(title), headline=esc(headline), version=esc(version), nruns=len(runs), s="" if len(runs) == 1 else "s", ws="" if "," not in seeds else "s",
         seeds=esc(seeds), bugs=bug_count, errs=len(errs), bugcls="bad" if bug_count else "", errcls="bad" if errs else "",
         steps_ok=sum(1 for r in runs for st in r["steps"] if st["ok"]), steps=sum(len(r["steps"]) for r in runs),
         hero='<img class="hero" src="%s" alt="The Highlands during the run">' % hero if hero else "",

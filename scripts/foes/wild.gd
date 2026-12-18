@@ -9,6 +9,11 @@ extends "res://scripts/foes/creature.gd"
 ## walks away and runs once it is hit. Left alone a while, they settle where they ended up: that is their home now,
 ## until they are put away and come back (foes.gd).
 ##
+## CATCHABLE (version 130, Darren 17 December: "Slow down the animals so they can be caught and killed ... Maybe they
+## run a little till they are a short distance from player then stop until hit again"): each kind runs off slower than
+## a player walks, only until whoever it runs from is its `SAFE` away, and then STOPS (`stopped`): it watches you and
+## does not run again, however near you come, until it is hit (`_startled`). Left alone it settles as before.
+##
 ## THEIR PICTURES are the Art builder's wildlife sheet (art/foes/wildlife.png and wildlife.json), in the moor
 ## sheet's form: one book of "actors" by name, everything facing right.
 
@@ -17,6 +22,7 @@ const WILD_BOOK := "foes/wildlife.json"
 
 var shy := 0.0                   # a player this near (world units, in sight) sets its group off; set by each kind
 var _was_fighting := false
+var stopped := false             # it has run its short way and stands until it is hit (version 130)
 
 
 func _setup() -> void:
@@ -30,6 +36,7 @@ func _setup() -> void:
 func _calm(delta: float) -> Vector2:
 	if _was_fighting:
 		_was_fighting = false
+		stopped = false
 		# Settled again where it ran to: that is its home now (if it can stand there).
 		if nav == null or nav.is_free(nav.tile_of(global_position)):
 			home = global_position
@@ -38,7 +45,31 @@ func _calm(delta: float) -> Vector2:
 
 func _fight(delta: float) -> Vector2:
 	_was_fighting = true
+	if stopped:
+		if _dist() > 0.01:
+			facing = (target.global_position - global_position).normalized()
+		return Vector2.ZERO
 	return _flee(delta)
+
+
+## Hit: a stopped one runs again.
+func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color: Color, stun := 0.0, freeze_time := 0.0) -> void:
+	if not dead and stopped:
+		stopped = false
+		_startled()
+	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
+
+
+## It has run its short way: it stands until it is hit. Each kind sets its own mode too.
+func _stop() -> void:
+	stopped = true
+	if target != null and _dist() > 0.01:
+		facing = (target.global_position - global_position).normalized()
+
+
+## A blow sets a stopped one off again: each kind starts its own run.
+func _startled() -> void:
+	pass
 
 
 ## What it does once its group is set off: the velocity it wants. Each kind has its own.

@@ -2,13 +2,15 @@ extends "res://scripts/foes/wild.gd"
 ## The ptarmigan (version 85; the Art builder's wildlife sheet). It sits among the heather and pecks about, hardly
 ## moving. Come within SHY of it and it BURSTS UP out of the heather (flush), then FLIES OFF away from you, low and
 ## quick, and comes down to sit again a good way off; come near again and it goes up again. It leaves feathers
-## (loot.gd). (Claude's numbers.)
+## (loot.gd). Since version 130 (wild.gd) it flies slower than you walk, only until you are SAFE away, and once down
+## it stays down until it is hit. (Claude's numbers.)
 
 static var HP := 4.0
 static var SPEED := 30.0             # pottering about
 static var SHY := 70.0               # it goes up when you come this near
-static var FLY := 230.0              # flying off
+static var FLY := 140.0              # flying off (230 before version 130; a player walks at 165)
 static var FLY_TIME := 1.3           # before it comes down again
+static var SAFE := 160.0             # it comes down sooner once you are this far away, and stays down (version 130)
 const FLUSH := 0.25                  # bursting up (the flush strip: 3 frames at 12 a second)
 
 
@@ -39,8 +41,8 @@ func _flee(delta: float) -> Vector2:
 				_set_mode("fly", FLY_TIME)
 			return Vector2.ZERO
 		"fly":
-			if mode_t <= 0.0:
-				_set_mode("down", 0.0)
+			if mode_t <= 0.0 or _dist() >= SAFE:
+				_stop()
 				return Vector2.ZERO
 			return _run_from(FLY, delta)
 		"down":
@@ -52,6 +54,16 @@ func _flee(delta: float) -> Vector2:
 			_set_mode("flush", FLUSH)
 			Sfx.play(self, "swing", -16.0, 1.6)
 	return Vector2.ZERO
+
+
+func _stop() -> void:
+	super._stop()
+	_set_mode("down", 0.0)
+
+
+func _startled() -> void:
+	_set_mode("flush", FLUSH)
+	Sfx.play(self, "swing", -16.0, 1.6)
 
 
 func _anim() -> Array:

@@ -30,6 +30,7 @@ const Title := preload("res://scripts/ui/title.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Look := preload("res://tests/bot/look.gd")
 const Recipes := preload("res://tests/bot/recipes.gd")
+const Long := preload("res://tests/bot/long.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const TILE := 32.0
@@ -80,6 +81,8 @@ var lk: Look
 var recipes_mode := false         # BATCH 5 (recipes.gd): every recipe, where its materials come from, how hard
 var gather_too := false           # and (the first world) get each material for real, timed
 var rc: Recipes
+var long_hours := 0.0               # BATCH 6 (long.gd): the overnight long run, this many hours of real time
+var lr: Long
 var _boot_us := 0
 var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
@@ -127,6 +130,10 @@ func _init() -> void:
 			recipes_mode = true
 		elif a == "gather":
 			gather_too = true
+		elif a == "long":
+			long_hours = maxf(long_hours, 6.0)
+		elif a.begins_with("hours="):
+			long_hours = float(a.substr(6))
 		elif a == "all_weapons":
 			sim_all = true
 		elif a.begins_with("part="):
@@ -233,6 +240,12 @@ func _play() -> void:
 		return _finish()
 	if recipes_mode:
 		await _recipes()
+		return _finish()
+	if long_hours > 0.0:
+		dbg = Debug.new(_game())
+		_player().knocked_out.connect(func(_p): falls += 1)
+		lr = Long.new(self, long_hours)
+		await lr.run()
 		return _finish()
 
 	_begin("Walk round the cave mouth", "Moving about")
@@ -1548,7 +1561,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")

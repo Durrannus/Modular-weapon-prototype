@@ -242,22 +242,25 @@ func _hare() -> void:
 	var h = _put("rock_hare", Vector2(60, 0))
 	await _frames(2)
 	_check(h.max_hp == Hare.HP and h.timid and h.contact_damage == 0.0 and not h._sprite().is_empty(), "a rock hare has its health, is timid, hurts nobody, and is drawn from its pictures")
+	_check(Hare.BOLT < 165.0, "it bolts slower than you walk (%d)" % int(Hare.BOLT))
 	var hp0: float = p.hp
 	var t := await _wait(func(): return h.mode == "bolt", 30)
 	_check(t >= 0, "come near a rock hare and it bolts")
 	await _frames(6)
 	_check(_anim(h) == "run", "bolting, it shows its run strip (%s)" % _anim(h))
-	t = await _wait(func(): return h.mode == "look", int(Hare.BOLT_TIME * 60.0) + 10)
+	t = await _wait(func(): return h.stopped, 600)
 	var d: float = h.global_position.distance_to(p.global_position)
-	_check(t >= 0 and d > 60.0 + Hare.BOLT * Hare.BOLT_TIME * 0.6, "a burst takes it well away (%.0f world units) before it sits up to look" % d)
-	_check(h.facing.dot(h.global_position - p.global_position) > 0.0, "sitting up, it faces away from you")
-	t = await _wait(func(): return h.mode == "bolt", int(Hare.LOOK * 60.0) + 10)
-	_check(t >= 0, "and while you are within %d it bolts again" % int(Hare.SAFE))
-	t = await _wait(func(): return h.mode == "look" and h.global_position.distance_to(p.global_position) >= Hare.SAFE, 600)
-	_check(t >= 0, "it goes on in bursts until it is %d away" % int(Hare.SAFE))
+	_check(t >= 0 and h.mode == "look" and d >= Hare.SAFE - 4.0 and d < Hare.SAFE + 40.0, "it runs until it is %d away, then sits (%.0f)" % [int(Hare.SAFE), d])
+	# Version 130 (Darren: "stop until hit again"): coming near does not set it off again.
+	p.global_position = h.global_position + Vector2(-30, 0)
+	p.reset_physics_interpolation()
 	var at: Vector2 = h.global_position
-	await _frames(int(Hare.LOOK * 60.0) + 30)
-	_check(h.global_position.distance_to(at) < 4.0, "then it stays sat")
+	await _frames(60)
+	_check(h.global_position.distance_to(at) < 4.0, "walk right up to it and it stays sat")
+	_check(h.facing.dot(p.global_position - h.global_position) > 0.0, "watching you")
+	h.take_hit(0.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(2)
+	_check(not h.stopped and h.mode == "bolt", "hit, it bolts again")
 	_check(p.hp == hp0, "a hare never hurts you")
 	var kills: int = m.kills
 	h.take_hit(Hare.HP, Vector2.RIGHT, 0.0, false, Color.WHITE)
@@ -270,6 +273,7 @@ func _bird() -> void:
 	var b = _put("ptarmigan", Vector2(40, 0))
 	await _frames(2)
 	_check(b.max_hp == Bird.HP and b.timid and b.contact_damage == 0.0 and not b._sprite().is_empty(), "a ptarmigan has its health, is timid, hurts nobody, and is drawn from its pictures")
+	_check(Bird.FLY < 165.0, "it flies slower than you walk (%d)" % int(Bird.FLY))
 	var hp0: float = p.hp
 	var t := await _wait(func(): return b.mode == "flush", 30)
 	_check(t >= 0, "come near a ptarmigan and it bursts up")
@@ -281,15 +285,16 @@ func _bird() -> void:
 	_check(_anim(b) == "fly", "flying, it shows its fly strip (%s)" % _anim(b))
 	t = await _wait(func(): return b.mode == "down", int(Bird.FLY_TIME * 60.0) + 10)
 	var d: float = b.global_position.distance_to(p.global_position)
-	_check(t >= 0 and d > 40.0 + Bird.FLY * Bird.FLY_TIME * 0.7, "and comes down a good way off (%.0f world units)" % d)
-	var at: Vector2 = b.global_position
-	await _frames(60)
-	_check(b.global_position.distance_to(at) < 4.0, "where it sits while nobody comes near")
-	# Walk up to it again: up it goes again.
+	_check(t >= 0 and b.stopped and d > 100.0, "and comes down a little way off (%.0f world units)" % d)
+	# Walk up to it again: it stays down until it is hit (version 130).
 	p.global_position = b.global_position + (p.global_position - b.global_position).normalized() * (Bird.SHY - 20.0)
 	p.reset_physics_interpolation()
-	t = await _wait(func(): return b.mode == "flush", 20)
-	_check(t >= 0, "come near again and it goes up again")
+	var at: Vector2 = b.global_position
+	await _frames(60)
+	_check(b.mode == "down" and b.global_position.distance_to(at) < 4.0, "come near again and it stays down")
+	b.take_hit(0.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(2)
+	_check(b.mode == "flush" and not b.stopped, "hit, it goes up again")
 	_check(p.hp == hp0, "a ptarmigan never hurts you")
 	var kills: int = m.kills
 	b.take_hit(Bird.HP, Vector2.RIGHT, 0.0, false, Color.WHITE)
@@ -299,30 +304,36 @@ func _bird() -> void:
 
 func _goat() -> void:
 	await _reset()
-	var gt = _put("goat", Vector2(120, 0))
+	var gt = _put("goat", Vector2(100, 0))
 	await _frames(2)
 	_check(gt.max_hp == Goat.HP and gt.timid and gt.contact_damage == 0.0 and not gt._sprite().is_empty(), "a mountain goat has its health, is timid, hurts nobody, and is drawn from its pictures")
 	_check(Goat.HP >= Hare.HP * 3.0 and Goat.SHY > Hare.SHY and Goat.SHY > Bird.SHY, "it takes more blows than a hare and sees you coming from farther off")
+	_check(Goat.RUN < 165.0, "even running it is slower than you walk (%d)" % int(Goat.RUN))
 	var hp0: float = p.hp
-	await _frames(30)
+	await _frames(10)
 	var a: Vector2 = gt.global_position
-	await _frames(60)
-	var walked: float = gt.global_position.distance_to(a)
+	await _frames(30)
+	var walked: float = gt.global_position.distance_to(a) * 2.0
 	_check(walked > Goat.WALK * 0.7 and walked < Goat.WALK * 1.2, "it walks off, keeping its distance (%.0f a second; walking %d)" % [walked, int(Goat.WALK)])
 	_check(_anim(gt) == "move", "walking, it shows its move strip (%s)" % _anim(gt))
-	_check(gt.global_position.distance_to(p.global_position) > 120.0 + walked * 0.8, "away from you")
-	gt.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
-	await _frames(20)
+	var t := await _wait(func(): return gt.stopped, 300)
+	var d: float = gt.global_position.distance_to(p.global_position)
+	_check(t >= 0 and d >= Goat.SAFE - 4.0, "%.0f away it stops" % d)
+	_check(gt.facing.dot(p.global_position - gt.global_position) > 0.0, "and watches you")
+	p.global_position = gt.global_position + Vector2(-60, 0)
+	p.reset_physics_interpolation()
 	a = gt.global_position
-	await _frames(60)
-	var ran: float = gt.global_position.distance_to(a)
-	_check(ran > Goat.RUN * 0.8, "hit, it runs about as fast as you walk (%.0f a second; running %d)" % [ran, int(Goat.RUN)])
-	_check(not gt.dead and gt.hp < gt.max_hp, "one small blow does not finish it")
-	await _frames(int(Goat.RUN_TIME * 60.0))
+	await _frames(40)
+	_check(gt.global_position.distance_to(a) < 4.0, "walk up to it and it stays (until it is hit)")
+	gt.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(10)
 	a = gt.global_position
 	await _frames(30)
-	_check(gt.global_position.distance_to(a) < Goat.WALK * 0.6 and gt.global_position.distance_to(p.global_position) >= Goat.SAFE - 10.0, "well clear of you (%.0f away) it stops" % gt.global_position.distance_to(p.global_position))
-	_check(gt.facing.dot(p.global_position - gt.global_position) > 0.0, "and watches you")
+	var ran: float = gt.global_position.distance_to(a) * 2.0
+	_check(ran > Goat.RUN * 0.8 and ran < Goat.RUN * 1.2, "hit, it runs (%.0f a second; running %d)" % [ran, int(Goat.RUN)])
+	_check(not gt.dead and gt.hp < gt.max_hp, "one small blow does not finish it")
+	t = await _wait(func(): return gt.stopped, 300)
+	_check(t >= 0 and gt.global_position.distance_to(p.global_position) >= Goat.SAFE - 4.0, "and stops again once %d away" % int(Goat.SAFE))
 	_check(p.hp == hp0, "a goat never hurts you")
 
 

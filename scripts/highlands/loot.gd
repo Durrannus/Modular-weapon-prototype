@@ -718,7 +718,8 @@ func foe_died(e) -> void:
 		# What decides what you get is asked of the game's shared dice, so two computers playing together agree.
 		coins = floori(Sim.between(float(ELITE_COINS_MIN), float(ELITE_COINS_MAX) + 0.999))
 		ore = floori(Sim.between(float(ELITE_ORE_MIN), float(maxi(ELITE_ORE_MAX, ELITE_ORE_MIN)) + 0.999))
-		kind = "copper_ore" if Sim.chance() < 0.6 else "tin_ore"
+		Sim.chance()          # (the dice once decided copper here: still thrown, so every later roll is as before)
+		kind = "tin_ore"      # version 130, Darren: "enemies don't drop any" copper
 	for i in players.size():
 		if is_instance_valid(players[i]):
 			give(i, "memory", memory, at, 0.15)

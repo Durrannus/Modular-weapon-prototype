@@ -3675,6 +3675,10 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 		gear.dealt(self)      # (the Hearthstone Pebble warms only out of the fight)
 	if "last_hit_by" in e:
 		e.last_hit_by = self      # (whose kill it is, if this is the blow that kills it)
+	# What this hit counts for against a brute's shield (version 130, the Bible: any weapon hit 1, a hammer's finisher
+	# 2; a rune's effect is counted by the brute, once a use).
+	if "blow_weight" in e:
+		e.blow_weight = _blow_weight(shot)
 	# A blow of a combo (version 127, Darren: enemies "running away constantly"): it holds an ordinary enemy at least
 	# HIT_HOLD and pushes it only HIT_PUSH of the way, so it stays in reach for the next one; the finisher pushes it the
 	# whole way. Arrows and bolts keep their own. Every hit keeps it from backing off for a moment (`pressed`).
@@ -6813,6 +6817,16 @@ static var _arm_cache := {}
 
 
 ## The kind of weapon in the hand that has a hold: "hammer", "staff", "bow", or "".
+## What a hit of this weapon counts for against a brute's shield (`scrap_brute.gd` `shield_hits`): 0 a rune's arrow or
+## bolt (the brute counts those once a use), 2 a hammer's finisher, else 1.
+func _blow_weight(shot) -> int:
+	if shot != null and str(shot.rune) != "":
+		return 0
+	if shot == null and finishing and _is_hammer():
+		return 2
+	return 1
+
+
 func _weapon_kind() -> String:
 	if not weapon.has("blade") or stowed:
 		return ""

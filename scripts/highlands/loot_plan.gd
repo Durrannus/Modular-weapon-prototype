@@ -75,6 +75,7 @@ static var COINS_MIN := 8
 static var COINS_MAX := 16
 static var ORE_MIN := 2             # a little ore (Darren, 25 November: "a small amount of ore")
 static var ORE_MAX := 4
+static var COPPER_MOST := 2          # a chest's copper ore is only 1 to this (version 130, Darren: "cut it down to a small amount in chests")
 static var MEMORY := 40
 static var BLANK := 0.04           # how often a chest holds a passive blank stone (Darren: "about 4% per chest")
 static var RICH := 2.5             # a named place's chest holds this many times the coins and Memory ...
@@ -172,14 +173,15 @@ static func _holds(seed_value: int, id: int, kind: String, far: bool, ring := 1,
 	var ore := rng.randi_range(ORE_MIN, maxi(ORE_MAX, ORE_MIN))
 	var more := rng.randi_range(ORE_MIN, maxi(ORE_MAX, ORE_MIN))
 	var items: Array = []
+	var little := clampi(more - ORE_MIN + 1, 1, maxi(COPPER_MOST, 1))      # (version 130: copper only a little)
 	if kind == "hidden":
-		items = [["tin_ore", ore + 2], ["copper_ore", more + 2]]
+		items = [["tin_ore", ore + 2], ["copper_ore", little]]
 	elif kind == "site":
-		items = [["tin_ore", ore + 1], ["copper_ore", more + 1]]
+		items = [["tin_ore", ore + 1], ["copper_ore", little]]
 	elif kind == "first":
 		items = [["tin_ore", ORE_MIN]]
 	else:
-		items = [["copper_ore" if copper else "tin_ore", ore]]
+		items = [["copper_ore", clampi(ore - ORE_MIN + 1, 1, maxi(COPPER_MOST, 1))] if copper else ["tin_ore", ore]]
 	if not copper_here:
 		# Nearer the cave than the Old Quarry there is no copper (version 94): the chest holds that much tin in its place.
 		var tin := 0
