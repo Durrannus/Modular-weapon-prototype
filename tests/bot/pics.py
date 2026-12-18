@@ -23,14 +23,14 @@ from PIL import Image, ImageDraw
 DIFF = 24          # a pixel counts as changed when a colour channel moved more than this (of 255)
 CELL = 16          # changed pixels are gathered in cells this size to find the changed areas
 CELL_SHARE = 0.08  # a cell with this share of its pixels changed is part of a changed area
-SAME = 0.003       # under this share of the picture changed: the same
+SAME = 0.0005      # under this share of the picture changed (after what moves by itself is taken out): the same
 SMALL = 0.03       # under this: a small change
 LABEL_BOX = (0, 686, 330, 720)   # the version number in the corner, "+ changes" too (always differs), at 1280 x 720
 SECTIONS = [("Places", "The land at each named place and the nearest ore faces, in daylight, enemies and animals hidden."),
             ("The land", "The cave mouth as you arrive, and at night."),
             ("Screens", "Each screen opened on the controller at the cave mouth.")]
 VERDICT = {"same": "Same", "small": "Small change", "changed": "Changed", "missing": "Missing"}
-KIND = {"expected": ("Expected", "good"), "ok": ("Fine", "good"), "look": ("Worth a look", "stuck"), "bug": ("Problem", "bug")}
+KIND = {"fixed": ("Caught, now fixed", "stuck"), "expected": ("Expected", "good"), "ok": ("Fine", "good"), "look": ("Worth a look", "stuck"), "bug": ("Problem", "bug")}
 
 
 def esc(s):
