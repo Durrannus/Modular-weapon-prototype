@@ -9,7 +9,7 @@ extends Node
 ##     (REVEAL), worked out four times a second. It is the world's, saved with it, and shared by the whole squad.
 ##   - The small map is one screen pixel to a tile, 80 tiles a side (two screens wide), around the middle of the
 ##     screen; the quests' list moves down under it.
-##   - Its colours are the land's own (the Highlands kit's palette): ochre ground, pale footpaths, blue-grey rock,
+##   - Its colours are the land's own (the Highlands kit's palette): moor green ground (ochre before version 131), pale footpaths, blue-grey rock,
 ##     lighter dug floor, dark water. Ore is drawn as the rock it is in, so the map stays plain. Land nobody has
 ##     seen is the dark of the screens' plates.
 ##   - Marks: each player as a dot in their colour, the cave mouth as a small pale arch. The whole map adds the
@@ -59,10 +59,14 @@ const SLIDE_COLS := [Color8(168, 160, 148), Color8(118, 108, 104), Color8(78, 70
 ## The lab (version 57): 1 shows the whole map, and a click on the whole map takes the squad there.
 static var LAB_MAP := 0
 
-## Each kind of land's colour on the map, from the Highlands kit's palette (art/highlands/kit.json).
+## Each kind of land's colour on the map, from the Highlands kit's palette (art/highlands/kit.json). Version 131 (the
+## moor green ground, Darren: "I like green ground B"): grass, scrub, heath and the yard toned as the art thread toned
+## the ground's paintings (grass hue +30 degrees, saturation x 0.60; earth saturation x 0.66, value x 0.80), the grass
+## kept lighter than the paintings' (value x 0.88, not 0.74) so the map still reads on its dark plate, and the paths
+## pale as they were (Claude's choices). The ochre ones were a68e52, 8a7448 and 6a5642.
 const COLOURS := {
-	LandMap.GRASS: "a68e52", LandMap.SCRUB: "8a7448", LandMap.HEATH: "8a7448", LandMap.PATH: "dcc888",
-	LandMap.YARD: "6a5642", LandMap.WATER: "1a5654", LandMap.ROCK: "2b3247", LandMap.TIN: "2b3247",
+	LandMap.GRASS: "899266", LandMap.SCRUB: "747957", LandMap.HEATH: "747957", LandMap.PATH: "dcc888",
+	LandMap.YARD: "554a40", LandMap.WATER: "1a5654", LandMap.ROCK: "2b3247", LandMap.TIN: "2b3247",
 	LandMap.COPPER: "2b3247", LandMap.FLOOR: "446264", LandMap.SCREE: "6e6a7c",
 }
 ## And under the snow round the Hound Den (version 62): the snow's own ramp (art/highlands/snow/kit.json), the water

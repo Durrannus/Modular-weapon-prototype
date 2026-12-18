@@ -104,7 +104,10 @@ static var painted_in := {}       # a thing's name on the map -> true: a low pla
 ## stump's and boulder's foot, rooted in the ground before it; in the snow a little bank of snow lies against it instead.
 ## Round a tree, stump or boulder the ground is damper and greener, a tree's crown shades the ground beside it, and
 ## what falls from it lies there (needles, berries, twigs, chips, pebbles). Claude's, from Darren's rule.
-const BLADE := [[91, 90, 35], [102, 95, 36], [135, 116, 53], [145, 117, 51], [178, 148, 66], [192, 158, 71]]
+## Version 131: the moor green ground (Darren 18 December, "I like green ground B"): the same six colours put
+## through the art thread's B tone (grass hue +30 degrees, saturation x 0.60, value x 0.74), which are the colours
+## of its re-toned tufts.png (the ochre ones were 91,90,35 102,95,36 135,116,53 145,117,51 178,148,66 192,158,71).
+const BLADE := [[55, 67, 42], [64, 75, 46], [90, 100, 63], [99, 107, 66], [120, 132, 82], [130, 142, 88]]
 const BANK := [[206, 213, 224], [163, 168, 176], [151, 157, 167]]   # the drift's lit rim, its snow in the object's shade, a fleck
 const DAMP := [0.78, 0.85, 0.74]  # the ground round a foot: darker and greener
 const CROWN := [0.84, 0.85, 0.88] # under a tree's crown
