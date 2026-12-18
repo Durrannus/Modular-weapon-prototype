@@ -31,6 +31,15 @@ for f in COPY:
 B2 = os.path.join(os.path.dirname(HAND.rstrip('/')), 'batch2-v1')
 for f, to in [('ground/water_px.png', 'water.png'), ('ground/snow_px.png', 'snow.png'), ('ground/topS_0.png', 'top_snow.png')]:
     shutil.copyfile(os.path.join(B2, f), os.path.join(OUT, to))
+# Version 131: the moor green ground (Darren 18 Dec: "Ok perfect I like green ground B"). The art thread's
+# "ground-examples-v1/B_ready" holds the same 16 pictures toned (grass hue +30 degrees, saturation x 0.60, value x 0.74;
+# path earth calmed; its HANDOFF.md has the numbers; the scree's rubble added 18 Dec after the game showed it ochre);
+# they are copied over the ochre ones as they are.
+GB = os.path.join(os.path.dirname(HAND.rstrip('/')), 'ground-examples-v1', 'B_ready')
+if os.path.exists(GB):
+    for f in sorted(os.listdir(GB)):
+        if f.endswith('.png'):
+            shutil.copyfile(os.path.join(GB, f), os.path.join(OUT, f))
 
 # --- the objects on one sheet ---
 book = json.load(open(os.path.join(HAND, 'objects', 'pieces.json')))['pieces']

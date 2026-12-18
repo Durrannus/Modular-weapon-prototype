@@ -250,8 +250,11 @@ func _art() -> void:
 	_check(smoke != null and int(puff.get("frames", 0)) == 4 and puff.get("frame") == [18.0, 14.0] or (smoke != null and int(puff.get("frames", 0)) == 4 and int(puff["frame"][0]) == 18 and int(puff["frame"][1]) == 14), "the smoke's four puffs are in the game")
 	if smoke != null and puff.has("box"):
 		_check(int(puff["box"][0]) + int(puff["box"][2]) <= smoke.get_width() and int(puff["box"][1]) + int(puff["box"][3]) <= smoke.get_height(), "(inside their sheet)")
-	var face := Art.texture(Folk.FACE)
-	_check(face != null and face.get_size() == Vector2(48, 48) and face.get_size() == Art.texture("cave/smith_portrait.png").get_size(), "Pip's portrait is in the game, the smith's size")
+	var face := Art.texture(Folk.OLD_FACE)
+	_check(face != null and face.get_size() == Vector2(48, 48) and face.get_size() == Art.texture("cave/smith_portrait.png").get_size(), "Pip's old portrait is in the game, the cave smith's size")
+	# Version 132: the new look's portraits (Darren's pick for the smith's: "Smith portrait has to be 3").
+	var fresh := Art.texture(Folk.FACE)
+	_check(fresh != null and fresh.get_size() == Vector2(64, 64) and Art.texture(Folk.SMITH_FACE) != null and Art.texture(Folk.SMITH_FACE).get_size() == fresh.get_size(), "Pip's and the smith's new portraits are in the game, 64 pixels square")
 
 
 # --- Shapes and turning ---------------------------------------------------------------------
@@ -1710,7 +1713,10 @@ func _smoke() -> void:
 	_check(low_wide <= 16.0 and high_wide >= 30.0, "it widens as it rises: %d pixels across at the fire, %d up high" % [int(low_wide), int(high_wide)])
 	_check(int(list[0][1]) == 3 and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, breaking up at the top")
 	_check(list.filter(func(q): return int(q[1]) == 2).size() > list.size() / 2, "most of the column is the art's wide puffs")
-	_check(folk.fire != null and folk.fire.visible and folk.fires.size() == 2 and folk.fires.all(func(f): return f.visible), "the camp fire is a bigger hearth: three of the Art builder's fires together")
+	if folk.new_look():
+		_check(folk.fire != null and folk.fire.visible and folk.fires.is_empty() and folk.fire.anim == "burn", "the camp fire is the new look's one big fire (version 132)")
+	else:
+		_check(folk.fire != null and folk.fire.visible and folk.fires.size() == 2 and folk.fires.all(func(f): return f.visible), "the camp fire is a bigger hearth: three of the Art builder's fires together")
 	var slow := true
 	for step in 120:
 		var a: Array = folk.column(50.0 + float(step) / 60.0)
@@ -1826,7 +1832,10 @@ func _smoke() -> void:
 	_check(folk.column(folk.clock + Folk.SMOKE_LIFE + 1.0, folk.smoke_until).is_empty(), "and then there is none")
 	_check(folk.smoke_sign().is_empty(), "(and no far-off plume: Pip is out)")
 	await _frames(2)
-	_check(not folk.fire.visible and folk.fires.all(func(f): return not f.visible), "the fire is left to die")
+	if folk.new_look():
+		_check(folk.fire.visible, "the new look's camp fire burns on: only the tall smoke stops (version 132)")
+	else:
+		_check(not folk.fire.visible and folk.fires.all(func(f): return not f.visible), "the fire is left to die")
 	_check(g.charts.smoke_tile() == Vector2.INF, "and the maps have no smoke on them")
 	# Pip speaks with his face beside his words.
 	await _wait(func(): return g.ui.talking(), 400)

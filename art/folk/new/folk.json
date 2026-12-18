@@ -1,0 +1,409 @@
+{
+ "note": "Pip, the smith, Pip's cage and the Roost's camp, APPROVED by Darren 18 December 2026 (\"The rest fine\"; the smith's portrait his pick 3) and frozen: tools/new_art/cut_folk.py from the art thread's highlands-folk-pl-v1/moves-v1. One picture pixel to one window pixel. Side views face right.",
+ "actors": {
+  "pip": {
+   "cell": [
+    64,
+    64
+   ],
+   "origin_feet": [
+    32,
+    60
+   ],
+   "strips": {
+    "idle": {
+     "box": [
+      0,
+      0,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "front"
+    },
+    "idle_side": {
+     "box": [
+      0,
+      64,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "side"
+    },
+    "idle_back": {
+     "box": [
+      0,
+      128,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "back"
+    },
+    "walk": {
+     "box": [
+      0,
+      192,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 9,
+     "loop": true,
+     "view": "front"
+    },
+    "walk_side": {
+     "box": [
+      0,
+      256,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 9,
+     "loop": true,
+     "view": "side"
+    },
+    "walk_back": {
+     "box": [
+      0,
+      320,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 9,
+     "loop": true,
+     "view": "back"
+    },
+    "talk": {
+     "box": [
+      0,
+      384,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    },
+    "work": {
+     "box": [
+      0,
+      448,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    },
+    "cheer": {
+     "box": [
+      0,
+      512,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 10,
+     "loop": false,
+     "view": "front"
+    },
+    "bare_idle": {
+     "box": [
+      0,
+      576,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "front"
+    }
+   }
+  },
+  "smith": {
+   "cell": [
+    64,
+    64
+   ],
+   "origin_feet": [
+    32,
+    60
+   ],
+   "strips": {
+    "idle": {
+     "box": [
+      0,
+      640,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "front"
+    },
+    "idle_side": {
+     "box": [
+      0,
+      704,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "side"
+    },
+    "idle_back": {
+     "box": [
+      0,
+      768,
+      256,
+      64
+     ],
+     "frames": 4,
+     "fps": 4,
+     "loop": true,
+     "view": "back"
+    },
+    "walk": {
+     "box": [
+      0,
+      832,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    },
+    "walk_side": {
+     "box": [
+      0,
+      896,
+      448,
+      64
+     ],
+     "frames": 7,
+     "fps": 8,
+     "loop": true,
+     "view": "side"
+    },
+    "walk_back": {
+     "box": [
+      0,
+      960,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "back"
+    },
+    "talk": {
+     "box": [
+      0,
+      1024,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    }
+   }
+  },
+  "pip_cage": {
+   "cell": [
+    128,
+    128
+   ],
+   "origin_feet": [
+    33,
+    118
+   ],
+   "strips": {
+    "idle": {
+     "box": [
+      0,
+      1088,
+      512,
+      128
+     ],
+     "frames": 4,
+     "fps": 3,
+     "loop": true,
+     "view": "front"
+    },
+    "hit": {
+     "box": [
+      0,
+      1216,
+      512,
+      128
+     ],
+     "frames": 4,
+     "fps": 10,
+     "loop": false,
+     "view": "front"
+    },
+    "break": {
+     "box": [
+      0,
+      1344,
+      1664,
+      128
+     ],
+     "frames": 13,
+     "fps": 10,
+     "loop": false,
+     "view": "front"
+    },
+    "empty": {
+     "box": [
+      0,
+      1472,
+      512,
+      128
+     ],
+     "frames": 4,
+     "fps": 2,
+     "loop": true,
+     "view": "front"
+    }
+   },
+   "cage_mid": [
+    44,
+    -52
+   ],
+   "cage_size": [
+    55,
+    94
+   ],
+   "pip_lands": [
+    61,
+    3
+   ]
+  },
+  "camp_fire": {
+   "cell": [
+    64,
+    64
+   ],
+   "origin_feet": [
+    31,
+    61
+   ],
+   "strips": {
+    "burn": {
+     "box": [
+      0,
+      1600,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    }
+   },
+   "smoke_from": [
+    0,
+    -58
+   ]
+  },
+  "cook_pot": {
+   "cell": [
+    64,
+    64
+   ],
+   "origin_feet": [
+    31,
+    62
+   ],
+   "strips": {
+    "burn": {
+     "box": [
+      0,
+      1664,
+      512,
+      64
+     ],
+     "frames": 8,
+     "fps": 8,
+     "loop": true,
+     "view": "front"
+    }
+   }
+  },
+  "barrel": {
+   "cell": [
+    41,
+    56
+   ],
+   "origin_feet": [
+    20,
+    54
+   ],
+   "strips": {
+    "still": {
+     "box": [
+      0,
+      1728,
+      41,
+      56
+     ],
+     "frames": 1,
+     "fps": 1,
+     "loop": true,
+     "view": "front"
+    }
+   }
+  },
+  "banner": {
+   "cell": [
+    37,
+    61
+   ],
+   "origin_feet": [
+    18,
+    60
+   ],
+   "strips": {
+    "still": {
+     "box": [
+      0,
+      1784,
+      37,
+      61
+     ],
+     "frames": 1,
+     "fps": 1,
+     "loop": true,
+     "view": "front"
+    }
+   }
+  }
+ },
+ "portraits": {
+  "pip": "folk/new/pip_portrait.png",
+  "smith": "folk/new/smith_portrait.png"
+ }
+}
