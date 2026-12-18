@@ -12,6 +12,7 @@ extends RefCounted
 
 const SIZE := 768            # tiles a side: room for the whole Highlands (about 350 tiles out, plus the edge)
 const MID := 384             # the tile of the cave mouth
+const UNDER_FACE := 2       # buried ore this many tiles straight behind a seen ore face of its kind shows (ore_shows)
 const CHUNK := 16            # tiles a side of one painted piece of land
 const TILE_PX := 16
 const Veins := preload("res://scripts/highlands/veins.gd")
@@ -212,12 +213,7 @@ func hide_buried(cx: int, cy: int, margin := CHUNK) -> void:
 			var k := kinds[row + x]
 			if k != TIN and k != COPPER or seen_ore.has(row + x):
 				continue
-			var buried := true
-			for j in [-SIZE, 0, SIZE]:
-				for i in [-1, 0, 1]:
-					if not rocky(kinds[row + x + j + i]):
-						buried = false
-			if buried:
+			if not ore_shows(x, y):
 				hide.append(row + x)
 	for i in hide:
 		kinds[i] = ROCK
@@ -245,10 +241,24 @@ func see_ore(at: Vector2, r: float) -> Array:
 
 
 ## Is the ore on tile (x, y) seen (open ground beside it, corners too)? False for anything but ore.
+## Ore just behind (north of, or north and one across) a seen ore tile of its own kind shows too (the batch 7
+## pictures, 18 December): the painted face draws its ore up into the top behind it, so with that tile painted as
+## rock the face's top broke into streaks. Only the tiles the face's ore reaches up into (`UNDER_FACE`: the painted face is 64 px and its ore climbs
+## about 110 px above its foot, nearly three tiles of 40): the vein's own top, as a face of it always looked.
 func ore_shows(x: int, y: int) -> bool:
 	var k := kind(x, y)
 	if k != TIN and k != COPPER:
 		return false
+	if _opens(x, y):
+		return true
+	for d in range(1, UNDER_FACE + 1):
+		for i in range(-1, 2):
+			if kind(x + i, y + d) == k and (seen_ore.has((y + d) * SIZE + x + i) or _opens(x + i, y + d)):
+				return true
+	return false
+
+
+func _opens(x: int, y: int) -> bool:
 	for j in range(-1, 2):
 		for i in range(-1, 2):
 			if not rocky(kind(x + i, y + j)):

@@ -31,6 +31,7 @@ const Debug := preload("res://tests/bot/debug.gd")
 const Look := preload("res://tests/bot/look.gd")
 const Recipes := preload("res://tests/bot/recipes.gd")
 const Long := preload("res://tests/bot/long.gd")
+const Pics := preload("res://tests/bot/pics.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const TILE := 32.0
@@ -84,6 +85,7 @@ var gather_too := false           # and (the first world) get each material for 
 var rc: Recipes
 var long_hours := 0.0               # BATCH 6 (long.gd): the overnight long run, this many hours of real time
 var lr: Long
+var pics_mode := false            # BATCH 7 (pics.gd): the same pictures in every version, to compare two
 var _boot_us := 0
 var sim_part := [0, 1]            # [k, n]: this process plays every nth weapon from the kth (several run side by side)
 var steps: Array = []            # [{name, ok, seconds, notes: [], frames: {n, slow, worst_ms, mean_ms}}]
@@ -129,6 +131,9 @@ func _init() -> void:
 			shots = true
 		elif a == "recipes":
 			recipes_mode = true
+		elif a == "pics":
+			pics_mode = true
+			shots = true
 		elif a == "gather":
 			gather_too = true
 		elif a == "long":
@@ -243,6 +248,10 @@ func _play() -> void:
 		return _finish()
 	if recipes_mode:
 		await _recipes()
+		return _finish()
+	if pics_mode:
+		dbg = Debug.new(_game())
+		await Pics.new(self).run()
 		return _finish()
 	if long_hours > 0.0:
 		dbg = Debug.new(_game())
