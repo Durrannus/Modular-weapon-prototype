@@ -1,18 +1,24 @@
-# Test version 132 (Windows)
+# Test version 133 (Windows)
 
-Download: [test Version132.zip](test%20Version132.zip) (86 MB), then press "Download raw file".
+Download: [test Version133.zip](test%20Version133.zip) (86 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version132.exe".
+2. Double-click "test Version133.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version132 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version133 - changes.txt" lists what changed.
 
-## What changed in versions 131 and 132
+## What changed in version 133
 
-- Version 132: Pip, the smith, Pip's cage and the Roost's camp in Darren's approved new art. Pip and the smith are the size of your character, with portraits in the speech box. The cage hangs from a gallows post and sways; three blows break it and Pip climbs out. A goblin camp stands round it: a big fire under the smoke, a banner, a barrel and a cooking pot. Pip cheers once when you first meet him at the cave mouth.
-- Version 131: the moor's ground is green (Darren's pick, "green ground B"), with the maps green to match. The gorse keeps its yellow flowers.
+- The map-painting crash is fixed (the game could stop with an error while you dug, mined or felled).
+- Felled trees grow back after three days and nights of play (about 36 minutes), only where nobody can see.
+- Buried ore shows only once you stand close to it, like Terraria; the Delver's Ore Sense shows all ore within 20 tiles, like the Spelunker potion.
+
+## Versions 131 and 132, in short
+
+- Version 132: Pip, the smith, Pip's cage and the Roost's camp in Darren's approved new art.
+- Version 131: the moor's ground is green (Darren's pick, "green ground B").
 
 ## Version 130, in short
 
