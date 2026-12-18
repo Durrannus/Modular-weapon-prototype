@@ -197,6 +197,24 @@ func _art() -> void:
 			var n := int(s.get("frames", 0))
 			_check(n >= 1 and int(box[2]) == n * int(frame[0]) and int(box[3]) == int(frame[1]) and int(box[0]) + int(box[2]) <= sheet.get_width() and int(box[1]) + int(box[3]) <= sheet.get_height(),
 				"%s's strip \"%s\" lies inside the sheet, in whole frames" % [pair[0], name])
+	# Version 132: the new look's folk (Darren's approved art, tools/new_art/cut_folk.py).
+	var nbook: Dictionary = Art.json(Folk.NEW_BOOK).get("actors", {})
+	var nsheet := Art.texture(Folk.NEW_SHEET)
+	_check(nsheet != null and Art.texture(Folk.FACE) != null and Art.texture(Folk.SMITH_FACE) != null, "the new look's sheet and the two new portraits are in the game")
+	if nsheet != null:
+		for pair in [["pip", ["idle", "walk", "talk", "work", "cheer", "bare_idle"]], ["smith", ["idle", "walk", "talk"]], ["pip_cage", ["idle", "hit", "break", "empty"]],
+				["camp_fire", ["burn"]], ["cook_pot", ["burn"]], ["barrel", ["still"]], ["banner", ["still"]]]:
+			var it: Dictionary = nbook.get(pair[0], {})
+			var cell: Array = it.get("cell", [0, 0])
+			var feet: Array = it.get("origin_feet", [-1, -1])
+			_check(int(feet[0]) >= 0 and int(feet[0]) < int(cell[0]) and int(feet[1]) < int(cell[1]), "%s's feet are inside its picture" % pair[0])
+			for name in pair[1]:
+				var s: Dictionary = it.get("strips", {}).get(name, {})
+				var box: Array = s.get("box", [0, 0, 0, 0])
+				var n := int(s.get("frames", 0))
+				_check(n >= 1 and int(box[2]) == n * int(cell[0]) and int(box[3]) == int(cell[1]) and int(box[0]) + int(box[2]) <= nsheet.get_width() and int(box[1]) + int(box[3]) <= nsheet.get_height(),
+					"(new) %s's strip \"%s\" lies inside the sheet, in whole frames" % [pair[0], name])
+		_check(nbook.get("pip_cage", {}).has("cage_mid") and nbook.get("pip_cage", {}).has("pip_lands") and nbook.get("camp_fire", {}).has("smoke_from"), "(the book says where the cage hangs, where Pip lands and where the smoke rises)")
 	var sbook: Dictionary = Art.json("waystone/waystone.json")
 	var stone := Art.texture("waystone/waystone.png")
 	_check(stone != null and sbook.has("sprites") and sbook.has("foot") and sbook.has("solid"), "the waystone's sheet and its book are in the game")
@@ -302,12 +320,17 @@ func _smith() -> void:
 		var folk = g.folk
 		var map: LandMap = g.map
 		var s = folk.smith
-		_check(s != null and s.visible and s.anim == "idle" and s.sheet == Art.texture(Folk.SMITH_ART) and s.sheet != null, "world %d: the smith stands in the Highlands, in the cave's own picture of him" % seed_value)
+		var fresh: bool = folk.new_look()
+		_check(s != null and s.visible and s.anim == "idle" and s.sheet == Art.texture(Folk.NEW_SHEET if fresh else Folk.SMITH_ART) and s.sheet != null,
+			"world %d: the smith stands in the Highlands, in %s" % [seed_value, "the new look's picture of him (version 132)" if fresh else "the cave's own picture of him"])
 		if s == null:
 			g.queue_free()
 			await _frames(3)
 			continue
-		_check(s.frames() == 4 and is_equal_approx(s.size, Highlands.PLAYER_SIZE) and s.size < 1.0, "as big as the players are there (%.2f), four frames of standing" % s.size)
+		if fresh:
+			_check(s.frames() == 4 and is_equal_approx(s.size * 2.0, Art.NEW_PX) and s.under == "shadow_m", "one picture pixel to one window pixel, as the players (%.2f), four frames of standing, a player's shadow" % s.size)
+		else:
+			_check(s.frames() == 4 and is_equal_approx(s.size, Highlands.PLAYER_SIZE) and s.size < 1.0, "as big as the players are there (%.2f), four frames of standing" % s.size)
 		var home: Vector2 = folk.smith_home()
 		var tile := Vector2i(floori(home.x / TILE), floori(home.y / TILE))
 		var mouth_foot := Vector2(map.mouth.x * 16 + 8, (map.mouth.y + 1) * 16) * Art.PIXEL
@@ -404,7 +427,7 @@ func _cage() -> void:
 	_check(_prompt(g, "Break the cage"), "(the prompt says so)")
 	# Three blows: by hand, by the use button, by a tool.
 	_check(folk.strike_cage(0) and folk.cage_hits == 1 and folk.cage.anim == "hit" and folk.pip == 0, "a blow shakes it")
-	await _frames(20)
+	await _frames(30)
 	_check(folk.cage.anim == "idle", "(and it hangs still again)")
 	await _press(p, "interact_pressed")
 	_check(folk.cage_hits == 2 and folk.pip == 0, "the use button is a blow")
@@ -415,9 +438,12 @@ func _cage() -> void:
 	_check(str(_quest(folk, "smoke")["text"]).begins_with("Clear the roost"), "(the quest waits for him to say his piece)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 3, "(a broken cage takes no more)")
 	await _wait(func(): return folk.cage.anim == "empty", 60)
-	_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "cheer", "the cage hangs open and Pip is out, cheering")
+	if folk.new_look():
+		_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "bare_idle", "the cage hangs open and Pip is out, without his pack (the new look: its break shows him climb out)")
+	else:
+		_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "cheer", "the cage hangs open and Pip is out, cheering")
 	_check(folk.pip_actor.position.distance_to(folk.pip_landing() - Vector2(0, Folk.SORT_BIAS)) < 0.5, "under where the cage hung")
-	_check(not _prompt(g, "Talk to Pip") and not g.ui.talking(), "(he cheers before he speaks)")
+	_check(not _prompt(g, "Talk to Pip") and not g.ui.talking(), "(he stands a moment before he speaks)")
 	await _wait(func(): return g.ui.talking(), 120)
 	_check(g.ui.talking() and g.ui.speaker == "Pip" and g.ui.lines == Folk.FREED_LINES and folk.speaking, "then he says his piece")
 	var presses := await _hear_out(g, p)
@@ -544,8 +570,10 @@ func _pip_and_shop() -> void:
 	for name in ["horn_body", "horn_bell", "horn_mouthpiece"]:
 		bag.take(name, bag.count(name))
 	_check(Shop.lines_of(pix, "\"" + Folk.SHOP_LINE + "\"", Art.TEXT_SIZE, wide).size() <= 4, "(and his greeting)")
+	# (the room the speech box leaves beside his face: cave_ui.gd, 500 wide, the face 14 in and 10 before the words, 16 at the end)
+	var room := 500.0 - 14.0 - float(Art.texture(Folk.FACE).get_width()) - 10.0 - 16.0
 	for line in Folk.FREED_LINES + Folk.MET_LINES + [Folk.WAIT_LINE]:
-		_check((g.ui._wrap(str(line), 470.0) as Array).size() <= 3, "his words fit the speech box (\"%s...\")" % str(line).substr(0, 24))
+		_check((g.ui._wrap(str(line), room) as Array).size() <= 3, "his words fit the speech box beside his face (\"%s...\", %d wide)" % [str(line).substr(0, 24), int(room)])
 	# The bronze blueprint (version 97): learned at once, not carried, and gone from his stock after.
 	purse.coins = Folk.BLUEPRINT_PRICE - 1
 	shop.row = shop.items().find("blueprint_bronze")

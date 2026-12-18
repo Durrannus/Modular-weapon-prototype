@@ -1206,11 +1206,23 @@ static func _shadow(out: PackedByteArray, O: PackedByteArray, sheet: Image, src:
 			out[o + 2] = int(out[o + 2] * SHADOW_K)
 
 
+## A piece's entry and its lowest rows: the land's (`pieces`, `bottoms`), or a one-off picture's (`ones`, a name
+## starting "_": `feet_for`, on the main thread only, so the painting threads never meet it).
+static var ones := {}
+
+static func _pc(name: String) -> Dictionary:
+	return ones[name]["pc"] if name.begins_with("_") else pieces[name]
+
+
+static func _bot(name: String) -> PackedInt32Array:
+	return ones[name]["bot"] if name.begins_with("_") else bottoms[name]
+
+
 ## GROWN IN, NOT STUCK ON (version 129; the rule at the top of the file). Which columns of a piece touch the ground:
 ## [first, last] (those whose lowest drawn row is within 4 of the foot's row), or [] if none do.
 static func _span(name: String) -> Array:
-	var bot: PackedInt32Array = bottoms[name]
-	var sy := int(pieces[name]["foot"][1])
+	var bot: PackedInt32Array = _bot(name)
+	var sy := int(_pc(name)["foot"][1])
 	var g0 := -1
 	var g1 := -1
 	for c in bot.size():
@@ -1256,7 +1268,7 @@ static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, n
 	var sp := _span(name)
 	if sp.is_empty():
 		return
-	var pc: Dictionary = pieces[name]
+	var pc: Dictionary = _pc(name)
 	var s := clampf(float(pc["rect"][3]) / 60.0, 0.5, 1.6)     # a tree's tufts are bigger than a thistle's
 	var g0 := int(sp[0])
 	var width := int(sp[1]) - g0 + 1
@@ -1267,7 +1279,7 @@ static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, n
 	# First the ground over the foot's lowest drawn rows (1 to 3 of them, unevenly), so it stands in the ground and its
 	# outline does not end in a hard line: in the chunk the ground's own colour just in front of it, in an overlay the
 	# shaded ground's dark olive.
-	var bot: PackedInt32Array = bottoms[name]
+	var bot: PackedInt32Array = _bot(name)
 	var sy := int(pc["foot"][1])
 	for c in range(g0, int(sp[1]) + 1):
 		if bot[c] < sy - 4:
@@ -1318,7 +1330,7 @@ static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int,
 	var sp := _span(name)
 	if sp.is_empty():
 		return
-	var pc: Dictionary = pieces[name]
+	var pc: Dictionary = _pc(name)
 	var x0 := int(sp[0]) - 2
 	var x1 := int(sp[1]) + 2
 	var p1 := float(seed % 628) / 100.0
@@ -1369,6 +1381,37 @@ static func _make_feet() -> void:
 			_tufts(buf, x, FEET_H * 2, PackedByteArray(), name, fx, FEET_UP, false, _h(v, str(name).hash() & 0xffff, 31))
 			_bank(buf, x, FEET_H * 2, name, fx, FEET_H + FEET_UP, _h(v, str(name).hash() & 0xffff, 37))
 	feet = Image.create_from_data(x, FEET_H * 2, false, Image.FORMAT_RGBA8, buf)
+
+
+## The same overlay for a picture that is not one of the land's pieces (version 132: the Roost's cage post, fire, pot,
+## barrel and banner, folk.gd): the moor's grass over its foot, or in the snow a bank of snow, as for a tree or a
+## boulder. `foot` is where it stands in the picture; the overlay is FEET_H tall and FEET_M wider each side, its foot at
+## {fx, FEET_UP}. {} when nothing of the picture touches the ground.
+static func feet_for(img: Image, foot: Vector2i, seed: int, snow := false) -> Dictionary:
+	const ONE := "_one"
+	var w := img.get_width()
+	var bot := PackedInt32Array()
+	bot.resize(w)
+	for c in w:
+		bot[c] = -1
+		for yy in range(img.get_height() - 1, -1, -1):
+			if img.get_pixel(c, yy).a >= 0.5:
+				bot[c] = yy
+				break
+	ones[ONE] = {"pc": {"rect": [0, 0, w, img.get_height()], "foot": [foot.x, foot.y], "stands_x": foot.x}, "bot": bot}
+	var out := {}
+	if not _span(ONE).is_empty():
+		var fw := w + FEET_M * 2
+		var buf := PackedByteArray()
+		buf.resize(fw * FEET_H * 4)
+		var fx := foot.x + FEET_M
+		if snow:
+			_bank(buf, fw, FEET_H, ONE, fx, FEET_UP, seed)
+		else:
+			_tufts(buf, fw, FEET_H, PackedByteArray(), ONE, fx, FEET_UP, false, seed)
+		out = {"img": Image.create_from_data(fw, FEET_H, false, Image.FORMAT_RGBA8, buf), "fx": fx, "fy": FEET_UP}
+	ones.erase(ONE)
+	return out
 
 
 ## The ground multiplied by k (per colour) inside an oval, its outer part (past `edge` of the way out) dithered away;

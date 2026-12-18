@@ -495,6 +495,19 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Pip, the smith, Pip's cage and the Roost's camp in the new look (version 132, 18 December)
+
+Darren, 17 December: *"We need new art for pip and the smith, alongside pips cage and that part of the game"*; 17 December of the first smiths: *"Make smith same height as player and less angry looking"*, then *"12"*; 18 December of the finished set: *"Smith portrait has to be 3 as the beards the same"*, *"The rest fine"*.
+
+- **Pip and the smith** are the art thread's approved PixelLab figures, drawn one picture pixel to one window pixel like the players (Pip as tall as a goblin, the smith as tall as the player), with a player's shadow under their feet. Pip stands, works at the cave mouth, talks with his mouth moving and cheers; the smith stands beside the cave mouth breathing, still silent. Both face you (their front pictures).
+- **Pip's cage** hangs from its gallows post at the Slinger Roost and sways; a blow shakes it; the third breaks it open and Pip climbs out without his pack (the break's own frames), stands a moment, then says his piece. The cage then hangs open and empty.
+- **The Roost's camp**: the big camp fire the smoke rises from, a cooking pot over its own fire, a barrel and a goblin banner round the cage. Each has the moor's grass grown over its foot (a snow bank in the snow) and a shadow, as the land's own things since version 129; the barrel stops you. A piece whose ground is not open (rock, water, a plant or a stone there) is left out; the fire never is.
+- **The portraits** in the speech box are the new 64 pixel faces (the smith's is Darren's pick 3, with the beard his figure has); the box makes room for the bigger face. Pip's shop shows the new Pip talking at the same size as before.
+- **When you first meet Pip at the cave mouth** and the quest is done, he cheers once with his pack on.
+- **Not changed:** the tutorial cave keeps its old smith (the new set has no caged smith yet), what Pip says and sells, the quests, where everybody stands, and saves.
+
+**What is Claude's here:** both figures facing you rather than turning to you (the side and back pictures wait for them to walk); Pip standing without his pack for 0.6 seconds after the break in place of the old cheer, and the cheer moved to the cave mouth when the first quest is done (1 second); the camp's pieces and where each stands round the cage (the fire a little farther out than the old one for its ring of stones); the camp's fire and pot **burning on after Pip is free** (only the tall smoke stops; the old fire went out); the cage's shadow under the hanging cage (darker than the other pieces' so it reads on the grass, `CAGE_SHADOW`); the barrel stopping you; the grass and snow over the pieces' feet; the portrait centred in the speech box. They are also under "Choices made here that nobody has confirmed".
+
 ## The moor green ground (version 131, 18 December)
 
 Darren, 17 December, of the painted ground: *"It kinda feels like a different game"*, *"Give me some examples of what it could be"*; 18 December, of the six examples: *"Ok perfect I like green ground B"*.
@@ -2165,7 +2178,9 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 ### Choices made here that nobody has confirmed
 
-These are Claude's, and Darren can overturn any of them. **The moor green ground (version 131).** Darren's: the ground in look B, the same painting in moor green. Claude's: the gorse keeping its yellow flowers; the rock faces' grass green too; the crisp objects not re-toned; the maps' green lighter than the ground's; the paths pale on the maps.
+These are Claude's, and Darren can overturn any of them. **Pip, the smith, the cage and the camp (version 132).** Darren's: the art (Pip 1, the smith 12, the cage 2, fire 1, pot 5, barrel 9, banner 13, every move, Pip's portrait, the smith's portrait 3). Claude's: the figures facing you; Pip bare for 0.6 s out of the cage and cheering once at the cave mouth when the first quest is done; the camp's pieces and places; the fire and pot burning on after the break; the cage's shadow; the barrel stopping you; grass and snow over the feet; the portrait centred; the tutorial cave's smith unchanged.
+
+**The moor green ground (version 131).** Darren's: the ground in look B, the same painting in moor green. Claude's: the gorse keeping its yellow flowers; the rock faces' grass green too; the crisp objects not re-toned; the maps' green lighter than the ground's; the paths pale on the maps.
 
 **Balance from the boss simulator (version 130).** Darren's: "Go" on Claude's list (the champion brute, bows and staffs, the Recurve and the Shard, the uniques). Claude's: every number (the brute's blows at 65%, an arrow 95% and a bolt 80% of a sword hit, the Recurve and the Shard 0.7, uniques 15% over bronze), leaving the land's elite brute as it was, the uniques' bonus on all four. **Breaking shields (version 130).** Darren's: every brute's shield breaks (the Bible's 8, 12 for the elite, 1.5 s stun, hammer finisher 2, a rune once a use, 25% faster swings, until it dies). Claude's: only blows on the shield count; a rune's hits 0.6 s apart or closer are one use; faster swings as a quarter off the warning and the rest; no bash once broken; the stand-in burst until the art comes. **Hammers (version 130).** Darren's: cut 15%. Claude's: one share for every hammer head rather than cutting each shape. **Copper and animals (version 130).** Darren's: copper further out (beyond the Quarry), little in chests, none from enemies; animals catchable, stopping a short way off until hit. Claude's: the middle ring as the line (106 tiles), at most 2 copper ore in a chest, elites dropping tin instead; every speed and distance (slower than a walk, stops at 150 to 200), and walking up to a stopped animal not startling it.
 

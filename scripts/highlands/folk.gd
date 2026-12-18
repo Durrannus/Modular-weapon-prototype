@@ -47,6 +47,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
@@ -61,6 +62,8 @@ const REACH := 60.0                # how near you stand to use any of them (worl
 const SEEN := 14.0 * TILE          # a place has been found once somebody has come this near
 const PIP_GOES := 760.0            # Pip leaves the Roost once nobody is this near him (farther than a corner of the screen is from its middle)
 const CHEER := 1.3                 # seconds he cheers before he speaks
+const OUT_PAUSE := 0.6             # the new look: seconds he stands out of the cage before he speaks
+const BASE_CHEER := 1.0            # the new look: seconds he cheers at the cave mouth when the first quest is done (the strip is 0.8)
 const FADE_OUT := 0.35             # a waystone's journey: the screen goes dark ...
 const FADE_IN := 0.5               # ... and comes back somewhere else
 const CAGE_AT := Vector2(20, -27)  # the cage's middle from the foot of its post, in art pixels (the art's README)
@@ -83,7 +86,35 @@ const EMBERS := 9                  # sparks rising off the fire at a time
 ## (A stand-in until the Art builder draws a big camp fire.)
 const FIRE_MORE := [Vector2(-8, -3), Vector2(8, -2)]
 const EMBER_COLS := [Color8(255, 236, 152), Color8(255, 200, 80), Color8(255, 156, 50), Color8(240, 106, 42)]   # the fire's own colours
-const FACE := "folk/pip_portrait.png"
+const FACE := "folk/new/pip_portrait.png"     # (version 132; the old look's was folk/pip_portrait.png, OLD_FACE)
+const OLD_FACE := "folk/pip_portrait.png"
+## THE NEW LOOK'S FOLK (version 132, Darren 17 December: "We need new art for pip and the smith, alongside pips cage and
+## that part of the game"; 18 December of the art thread's page: "Smith portrait has to be 3 as the beards the same",
+## "The rest fine"). Pip, the smith, Pip's cage and the Roost's camp are the art thread's approved strips
+## (art/folk/new/, tools/new_art/cut_folk.py from /mnt/project-files/art/highlands-folk-pl-v1/moves-v1/), one picture
+## pixel to one window pixel like the players. Claude's choices: Pip and the smith face you (their front views, never
+## mirrored; the side and back views wait for them to walk); out of the cage Pip stands without his pack (the break
+## ends with him out, so no cheer there) and cheers once, pack on, when you first meet him at the cave mouth; the camp
+## is one fire, the cooking pot, the barrel and the banner round the cage (CAMP), and its fire and pot burn on after
+## Pip is free (only the tall smoke stops); the cage post, fire, pot, barrel and banner have the moor's grass over their
+## feet and a shadow, as the land's things (painted_land.gd `feet_for`), and the barrel stops you. Off (NEW_FOLK false),
+## the old pictures as before.
+static var NEW_FOLK := true
+const NEW_BOOK := "folk/new/folk.json"
+const NEW_SHEET := "folk/new/folk.png"
+const SMITH_FACE := "folk/new/smith_portrait.png"
+## The camp round the cage: where each piece's feet may stand from the foot of the cage's post, in the new pictures'
+## pixels, the first spot that fits taken (the cage hangs right of the post and Pip lands right of it: pip_cage
+## "pip_lands"). The fire stands where the old one did, a little farther out for its ring of stones; the banner left of
+## it, clear of its smoke. A spot fits on open, dry ground with nothing growing or standing near it, no chest and no
+## other piece (`_camp_fits`); a piece with no spot that fits is left out; the fire never is (its smoke is the quest's sign).
+const CAMP := [["camp_fire", [Vector2(-62, 34)]],
+	["banner", [Vector2(-118, -10), Vector2(-150, 30), Vector2(-124, 72), Vector2(150, 64), Vector2(-24, 76)]],
+	["barrel", [Vector2(120, -28), Vector2(150, 12), Vector2(104, 74), Vector2(-136, 40), Vector2(-112, -34)]],
+	["cook_pot", [Vector2(112, 40), Vector2(70, 66), Vector2(-20, 72), Vector2(154, 52), Vector2(-132, 64)]]]
+const CAMP_APART := 34.0               # how far apart two camp pieces' feet stay (new pictures' pixels)
+const BARREL_SOLID := Vector2(26, 8)   # world units: what of the barrel stops you
+const CAGE_SHADOW := 1.9               # the hanging cage's shadow this much darker than a still's, so it reads on grass
 
 static var CAGE_BLOWS := 3
 static var REPAIR_COPPER := 5
@@ -151,6 +182,11 @@ class Actor extends Node2D:
 	var flip := false
 	var size := 1.0                # drawn this much of its pictures' size, about its feet (the smith: the players' size)
 	var shadow := Vector2.ZERO     # half the size of a shadow under its feet, in its pictures' pixels (the painted waystone)
+	var shadow_at := Vector2(3, 1) # that shadow's middle from the feet, in its pictures' pixels
+	var shadow_k := 1.0            # how dark that shadow is (the hanging cage's darker: CAGE_SHADOW)
+	var under := ""                # a shadow piece under the feet, as a player's (Art's "shadow_m"; version 132)
+	var feet_tex: Texture2D        # the moor's grass over its foot (painted_land.gd feet_for), drawn over the picture
+	var feet_at := Vector2.ZERO    # where that overlay's foot is in it
 	var _shown := -1
 
 	func play(name: String, loop_ := true, again := false) -> void:
@@ -194,13 +230,17 @@ class Actor extends Node2D:
 		var box: Array = s["box"]
 		var fw := float(box[2]) / float(frames())
 		_shown = frame()
+		if under != "":
+			Art.draw_piece(self, under, 0, Vector2(0, LIFT))
 		if shadow != Vector2.ZERO:
 			# the ground darkened under it, as the painted land's objects (painted_land.gd _oval): two flat tones
-			draw_set_transform(Vector2(3.0 * PX * size, LIFT + PX * size), 0.0, Vector2(PX, PX) * size)
-			_ellipse(shadow, Color(0, 0, 0, 0.2))
-			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13))
+			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
+			_ellipse(shadow, Color(0, 0, 0, 0.2 * shadow_k))
+			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13 * shadow_k))
 		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(-PX if flip else PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
+		if feet_tex != null:
+			draw_texture(feet_tex, -feet_at)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	func _ellipse(r: Vector2, c: Color) -> void:
@@ -249,7 +289,10 @@ var smith_at := Vector2.INF        # his feet (world units), once found
 var stone: Actor
 var smoke: Plume
 var fire: Actor                    # the camp fire at the smoke's foot
-var fires: Array = []              # and the two behind it (FIRE_MORE)
+var fires: Array = []              # and the two behind it (FIRE_MORE; not in the new look)
+var camp: Array = []               # the new look's other pieces of the Roost's camp (CAMP)
+var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest done (the new look)
+var _new := {}                     # the new look's book (art/folk/new/folk.json "actors"), {} while it is off
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
 var layer: CanvasLayer
@@ -294,16 +337,38 @@ func cage_feet() -> Vector2:
 
 
 func cage_middle() -> Vector2:
+	if new_look():
+		return cage_feet() + _vec(_new["pip_cage"]["cage_mid"]) * Art.NEW_PX
 	return cage_feet() + CAGE_AT * UNIT
+
+
+## The new look's folk are in (NEW_FOLK and its pictures are there).
+func new_look() -> bool:
+	if NEW_FOLK and _new.is_empty() and Art.texture(NEW_SHEET) != null:
+		_new = Art.json(NEW_BOOK).get("actors", {})
+	return NEW_FOLK and not _new.is_empty()
+
+
+static func _vec(a: Array) -> Vector2:
+	return Vector2(float(a[0]), float(a[1]))
+
+
+## How far right of the cage's post its middle hangs (world units): where it is struck and Pip is spoken to.
+func _cage_x() -> float:
+	return (cage_middle() - cage_feet()).x if new_look() else DROP_AT.x * UNIT
 
 
 ## Where the camp's fire stands (its foot), and where its smoke rises from: the fire's own picture says how far
 ## above its foot (`smoke_from`, in art/smoke).
 func fire_feet() -> Vector2:
+	if new_look():
+		return cage_feet() + (CAMP[0][1][0] as Vector2) * Art.NEW_PX
 	return cage_feet() + FIRE_AT * UNIT
 
 
 func smoke_feet() -> Vector2:
+	if new_look():
+		return fire_feet() + _vec(_new["camp_fire"].get("smoke_from", [0, -40])) * Art.NEW_PX
 	var its: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("roost_fire", {})
 	if not its.has("box"):
 		return cage_feet() + SMOKE_AT * UNIT
@@ -313,6 +378,8 @@ func smoke_feet() -> Vector2:
 
 
 func pip_landing() -> Vector2:
+	if new_look():
+		return cage_feet() + _vec(_new["pip_cage"]["pip_lands"]) * Art.NEW_PX
 	return cage_feet() + DROP_AT * UNIT
 
 
@@ -388,7 +455,11 @@ func setup(plan_: Dictionary) -> void:
 	var book: Dictionary = Art.json("folk/folk.json").get("actors", {})
 	var sheet := Art.texture("folk/folk.png")
 	var its: Array = game.interactables if game != null and "interactables" in game else []
-	if has_roost():
+	var fresh := new_look()
+	var nsheet := Art.texture(NEW_SHEET) if fresh else null
+	if has_roost() and fresh:
+		_new_roost(nsheet)
+	elif has_roost():
 		cage = _actor(sheet, book.get("pip_cage", {}), cage_feet())
 		cage.play("idle")
 		# The camp fire the smoke rises from (the Art builder's, version 48): it stands on the ground among the
@@ -405,6 +476,7 @@ func setup(plan_: Dictionary) -> void:
 			fire = _actor(Art.texture("smoke/smoke.png"), {"strips": {"burn": its_fire}, "origin_feet": its_fire.get("origin", [10, 17])}, fire_feet())
 			fire.play("burn")
 			fire.add_to_group("unlit")
+	if has_roost():
 		smoke = Plume.new()
 		smoke.folk = self
 		smoke.z_index = 41             # over everything that stands on the land, and over the rock tops
@@ -412,19 +484,28 @@ func setup(plan_: Dictionary) -> void:
 		add_child(smoke)
 		_solid(cage_feet(), Vector2(6, 4) * UNIT)
 		_block(plan["roost"]["tile"])
-		its.append({"at": cage_feet() + Vector2(DROP_AT.x * UNIT, -6.0), "radius": REACH + 12.0, "lift": 122.0, "text": "Break the cage",
+		its.append({"at": cage_feet() + Vector2(_cage_x(), -6.0), "radius": REACH + 12.0, "lift": 122.0, "text": "Break the cage",
 			"words": func(_i): return cage_words(), "can": func(_i): return pip == 0 and cage != null and cage.anim != "break", "use": func(i): strike_cage(i)})
 		its.append({"at": pip_landing(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
 			"can": func(_i): return pip == 1 and cheer_left <= 0.0 and freed_said and pip_actor.visible, "use": func(i): talk(i)})
 		if tools != null:
 			# (The box reaches from the cage down to the ground under it: you strike it standing under it or beside it.)
-			tools.extras.append({"box": Rect2(cage_feet() + Vector2(DROP_AT.x * UNIT - 22.0, -84.0), Vector2(44, 84)),
+			tools.extras.append({"box": Rect2(cage_feet() + Vector2(_cage_x() - 22.0, -84.0), Vector2(44, 84)),
 				"can": func(): return pip == 0 and cage.anim != "break", "strike": func(i, _at): strike_cage(i)})
-	pip_actor = _actor(sheet, book.get("pip", {}), pip_home())
+	if fresh:
+		pip_actor = _new_actor(nsheet, "pip", pip_home())
+		pip_actor.under = "shadow_s"
+	else:
+		pip_actor = _actor(sheet, book.get("pip", {}), pip_home())
 	pip_actor.visible = false
 	# The smith, beside the forge's door (version 93).
 	var his := Art.texture(SMITH_ART)
-	if his != null and map != null:
+	if fresh and map != null:
+		smith = _new_actor(nsheet, "smith", smith_home())
+		smith.under = "shadow_m"
+		smith.play("idle")
+		_solid(smith_home(), Vector2(12, 6))
+	elif his != null and map != null:
 		var cave: Dictionary = Art.json("cave/cave.json").get("props", {}).get("smith", {})
 		var idle: Dictionary = cave.get("strips", {}).get("idle", {})
 		smith = _actor(his, {"strips": {"idle": {"box": [0, 0, his.get_width(), his.get_height()], "frames": int(idle.get("frames", 4)), "fps": float(idle.get("fps", 6))}},
@@ -500,6 +581,112 @@ func _actor(sheet: Texture2D, info: Dictionary, feet: Vector2) -> Actor:
 	else:
 		add_child(a)
 	return a
+
+
+## One of the new look's folk (art/folk/new/folk.json), drawn one picture pixel to one window pixel.
+func _new_actor(sheet: Texture2D, who: String, feet: Vector2) -> Actor:
+	var info: Dictionary = _new.get(who, {})
+	var a := _actor(sheet, {"strips": info.get("strips", {}), "origin_feet": info.get("origin_feet", [0, 0])}, feet)
+	a.size = Art.NEW_PX / Actor.PX
+	return a
+
+
+## The new look's Roost (version 132): the cage on its post, Pip in it, and round it the camp (CAMP), each grown into
+## the ground.
+func _new_roost(nsheet: Texture2D) -> void:
+	cage = _new_actor(nsheet, "pip_cage", cage_feet())
+	cage.play("idle")
+	var mid := _vec(_new["pip_cage"]["cage_mid"])
+	var wide := _vec(_new["pip_cage"].get("cage_size", [54, 90]))
+	cage.shadow = Vector2(wide.x * 0.42, 5.0)        # the hanging cage's shadow on the ground under it
+	cage.shadow_at = Vector2(mid.x, 2.0)
+	cage.shadow_k = CAGE_SHADOW
+	_grow_in(cage, "pip_cage", "idle")
+	var placed: Array = []
+	for piece in CAMP:
+		var who := str(piece[0])
+		var feet := Vector2.INF
+		for spot in piece[1]:
+			var at := cage_feet() + (spot as Vector2) * Art.NEW_PX
+			if who == "camp_fire" or _camp_fits(at, placed):
+				feet = at
+				break
+		if feet == Vector2.INF:
+			continue
+		placed.append(feet)
+		var a := _new_actor(nsheet, who, feet)
+		var strip := "burn" if who in ["camp_fire", "cook_pot"] else "still"
+		a.play(strip)
+		_grow_in(a, who, strip)
+		if strip == "burn":
+			a.add_to_group("unlit")      # the fire is a light itself (version 68), and so is the pot's
+			a.at = 0.37 * float(camp.size())
+		else:
+			var cell := _vec(_new[who]["cell"])
+			a.shadow = Vector2(cell.x * 0.4, 4.0)
+			a.shadow_at = Vector2(1.0, 0.0)
+		if who == "camp_fire":
+			fire = a
+		else:
+			camp.append(a)
+		if who == "barrel":
+			_solid(feet, BARREL_SOLID)
+			_block(Vector2i(floori(feet.x / TILE), floori(feet.y / TILE)))
+
+
+## A camp piece may stand here (world units): open, dry ground with nothing growing or standing near it, clear of the
+## cage, of where Pip lands, of the chests and of the pieces already placed.
+func _camp_fits(feet: Vector2, placed: Array = []) -> bool:
+	var m := feet / UNIT                               # map pixels
+	var t := Vector2i(floori(m.x / 16.0), floori(m.y / 16.0))
+	for y in [t.y - 1, t.y]:
+		for x in [t.x - 1, t.x, t.x + 1]:
+			if not map.walkable(x, y) or map.kind(x, y) == LandMap.WATER:
+				return false
+	if feet.distance_to(pip_landing()) < 40.0 or feet.distance_to(cage_feet()) < 30.0 or (m / 16.0).distance_to(Vector2(map.mouth)) < 4.0:
+		return false
+	for o in placed:
+		if feet.distance_to(o) < CAMP_APART * Art.NEW_PX:
+			return false
+	if game != null and "chest_plan" in game:
+		for c in game.chest_plan:
+			if c.has("foot") and m.distance_to(c["foot"]) < 30.0:
+				return false
+	var span := LandMap.CHUNK * LandMap.TILE_PX
+	for cy in range(floori((m.y - 24.0) / span), floori((m.y + 24.0) / span) + 1):
+		for cx in range(floori((m.x - 24.0) / span), floori((m.x + 24.0) / span) + 1):
+			for o in map.things_in(cx, cy):
+				if m.distance_to(Vector2(float(o["x"]), float(o["y"]))) < 18.0:
+					return false
+			for o in map.plants_in(cx, cy):
+				if m.distance_to(Vector2(float(o["x"]), float(o["y"]))) < 14.0:
+					return false
+	return true
+
+
+## The moor's grass over a piece's foot (or a bank of snow in the snow), as the land's trees and boulders have
+## (painted_land.gd `feet_for`); worked out from the first picture of the strip it stands in.
+func _grow_in(a: Actor, who: String, strip: String) -> void:
+	if not PaintedLand.ON or a.sheet == null:
+		return
+	var info: Dictionary = _new.get(who, {})
+	var box: Array = info["strips"][strip]["box"]
+	var cell := _vec(info["cell"])
+	var img := a.sheet.get_image()
+	if img == null:
+		return
+	if img.is_compressed():
+		img.decompress()
+	img = img.get_region(Rect2i(int(box[0]), int(box[1]), int(cell.x), int(cell.y)))
+	img.convert(Image.FORMAT_RGBA8)
+	var feet := a.position + Vector2(0, SORT_BIAS)
+	var snowy := map != null and Snow.snowy_px(map, feet / UNIT)
+	var o := _vec(info["origin_feet"])
+	var f := PaintedLand.feet_for(img, Vector2i(o), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, snowy)
+	if f.is_empty():
+		return
+	a.feet_tex = ImageTexture.create_from_image(f["img"])
+	a.feet_at = Vector2(float(f["fx"]), float(f["fy"]))
 
 
 func _solid(feet: Vector2, size: Vector2) -> CollisionShape2D:
@@ -602,6 +789,8 @@ func talk(i: int) -> void:
 	elif pip == 2:
 		_say(MET_LINES, func():
 			pip = 3
+			if new_look():
+				cheer_base = BASE_CHEER
 			loot.say("Quest done: Smoke over the Canyon")
 			Sfx.play(game, "pickup", -8.0, 1.0)
 			game.save_now())
@@ -611,7 +800,7 @@ func talk(i: int) -> void:
 
 func _say(lines: Array, done := Callable()) -> void:
 	speaking = true
-	game.ui.say(NAME, FACE, lines, func():
+	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
@@ -887,12 +1076,12 @@ func _arrive() -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
-	for a in [cage, pip_actor, stone, fire, smith] + fires:
+	for a in [cage, pip_actor, stone, fire, smith] + fires + camp:
 		if a != null:
 			a.step(delta)
 	for f in [fire] + fires:
 		if f != null:
-			f.visible = smoke_until == INF      # (once the cage is broken the fire is left to die)
+			f.visible = smoke_until == INF or new_look()   # (once the cage is broken the old fire is left to die; the new camp's burns on)
 	if smoke != null:
 		smoke.visible = smoking()
 		if smoke.visible:
@@ -921,8 +1110,13 @@ func tick(delta: float) -> void:
 			cage.play("empty")
 			pip_actor.position = pip_landing() - Vector2(0, SORT_BIAS)
 			pip_actor.visible = true
-			pip_actor.play("cheer")
-			cheer_left = CHEER
+			if new_look():
+				# (the cage's own strip showed him climb out, without his pack: he stands a moment before he speaks)
+				pip_actor.play("bare_idle")
+				cheer_left = OUT_PAUSE
+			else:
+				pip_actor.play("cheer")
+				cheer_left = CHEER
 	# Pip.
 	if pip == 1 and pip_actor != null and pip_actor.visible:
 		if cheer_left > 0.0:
@@ -941,10 +1135,13 @@ func tick(delta: float) -> void:
 	if pip >= 1 and pip_actor != null and pip_actor.visible and cheer_left <= 0.0:
 		var at := pip_at()
 		var who = _nearest(at)
-		if who != null and at.distance_to(who.global_position) < 150.0:
-			pip_actor.face(who.global_position.x < at.x)
+		if who != null and at.distance_to(who.global_position) < 150.0 and not new_look():
+			pip_actor.face(who.global_position.x < at.x)   # (the old pictures face right; the new ones face you)
 		var idle := "bare_idle" if pip == 1 else "idle"
-		if speaking:
+		if cheer_base > 0.0:
+			cheer_base -= delta
+			pip_actor.play("cheer", false)
+		elif speaking:
 			pip_actor.play("talk" if pip >= 2 else idle)
 		elif pip >= 2 and fmod(clock, 11.0) < 2.6 and (who == null or at.distance_to(who.global_position) > 90.0):
 			pip_actor.play("work")

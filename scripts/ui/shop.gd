@@ -423,7 +423,9 @@ func _draw_screen() -> void:
 		var n := maxi(int(s.get("frames", 1)), 1)
 		var fw := float(strip[2]) / float(n)
 		var k := int(t * float(s.get("fps", 5))) % n
-		root.draw_texture_rect_region(actor.sheet, Rect2(x - 8.0, y + 22.0, fw * 2.0, float(strip[3]) * 2.0), Rect2(float(strip[0]) + fw * float(k), float(strip[1]), fw, float(strip[3])))
+		# The old 32 px cell twice its size; the new look's 64 px cell (version 132) one to one, the same room.
+		var up := 64.0 / float(strip[3])
+		root.draw_texture_rect_region(actor.sheet, Rect2(x - 8.0, y + 22.0, fw * up, float(strip[3]) * up), Rect2(float(strip[0]) + fw * float(k), float(strip[1]), fw, float(strip[3])))
 	var said := lines_of(pix, "\"" + line + "\"", Art.TEXT_SIZE, line_width())
 	for m in mini(said.size(), 4):
 		_words(pix, Vector2(x + FACE_W, y + 40.0 + 12.0 * float(m)), str(said[m]), Art.TEXT_SIZE, INK)

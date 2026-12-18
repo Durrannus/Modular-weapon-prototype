@@ -501,8 +501,10 @@ func _draw_ui() -> void:
 		var face := Art.texture(portrait)
 		var tx := r.position.x + 14.0
 		if face != null:
-			root.draw_texture(face, r.position + Vector2(12, 18))
-			tx += 58.0
+			# Centred down the box by its own size: the old faces are 48 px, the new look's 64 (version 132).
+			var fh := float(face.get_height())
+			root.draw_texture(face, r.position + Vector2(12, roundf((r.size.y - fh) * 0.5)) if fh > 48.0 else r.position + Vector2(12, 18))
+			tx += float(face.get_width()) + 10.0
 		if speaker != "":
 			var nw := silk.get_string_size(speaker.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 			root.draw_style_box(_box("dialogue_name", [4, 2, 2, 3]), Rect2(r.position.x + 10, r.position.y - 9, nw + 14, 14))
