@@ -1,19 +1,21 @@
-# Test version 133 (Windows)
+# Test version 134 (Windows)
 
-Download: [test Version133.zip](test%20Version133.zip) (86 MB), then press "Download raw file".
+Download: [test Version134.zip](test%20Version134.zip) (86 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version133.exe".
+2. Double-click "test Version134.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version133 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version134 - changes.txt" lists what changed.
 
-## What changed in version 133
+## What changed in version 134
 
-- The map-painting crash is fixed (the game could stop with an error while you dug, mined or felled).
-- Felled trees grow back after three days and nights of play (about 36 minutes), only where nobody can see.
-- Buried ore shows only once you stand close to it, like Terraria; the Delver's Ore Sense shows all ore within 20 tiles, like the Spelunker potion.
+- The tall smoke over the camp fire by Pip's cage uses Darren's approved light grey smoke: soft puffs at the same pixel size as the characters, in place of the old big blocky ones. The column rises, drifts and sways as before.
+
+## Version 133, in short
+
+- The map-painting crash is fixed, felled trees grow back after about 36 minutes of play where nobody can see, and buried ore shows only once you stand close to it (Ore Sense shows all ore within 20 tiles).
 
 ## Versions 131 and 132, in short
 
