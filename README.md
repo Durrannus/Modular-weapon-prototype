@@ -1,15 +1,24 @@
-# Test version 134 (Windows)
+# Test version 135 (Windows)
 
-Download: [test Version134.zip](test%20Version134.zip) (86 MB), then press "Download raw file".
+Download: [test Version135.zip](test%20Version135.zip) (88 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version134.exe".
+2. Double-click "test Version135.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version134 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version135 - changes.txt" lists what changed.
 
-## What changed in version 134
+## What changed in version 135
+
+- The new menus in Darren's approved "no plates" style: no panels, the world dims behind an open menu, a pale gold cursor, stone button pictures.
+- The play screen: health with its number, the weapon's meter, then level and coins on one row; the map a little see-through with the goal under it; the new rune icons on the bars.
+- The inventory, Character page and chests: bag and satchel side by side with a card on the right for the thing under the cursor.
+- The pause menu has a new Settings screen (Game, Sound, Controls); full screen moved into it (F11 still works).
+- The title screen shows the Highlands behind it.
+- The forge: the weapon big in the middle of a carved stone ring over live coals, with a thin rarity line and a soft glow, and the seats as bronze sockets on the ring.
+
+## Version 134, in short
 
 - The tall smoke over the camp fire by Pip's cage uses Darren's approved light grey smoke: soft puffs at the same pixel size as the characters, in place of the old big blocky ones. The column rises, drifts and sways as before.
 
