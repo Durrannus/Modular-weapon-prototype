@@ -138,6 +138,7 @@ var drag_key := ""         # the button the press started on
 var drag_start := Vector2.ZERO
 var dragging := false      # true once the mouse has moved far enough            # the sword is drawn this many times its forge size
 var sword_size := Vector2.ZERO
+var sword_drawn := Rect2()               # the new look: what of the weapon is really drawn, on the screen (version 137)
 var heat_mask: Control     # draws the sword; its child is clipped to the sword's pixels
 var heat_fill: Control
 var fx_top: Control
@@ -2823,10 +2824,10 @@ static var NEW_LOOK := true           # (a switch, not in the lab; the checks of
 const NL_RING := Vector2(320, 191)     # the carved ring's middle (dots: the 1280 picture's 640, 382)
 const NL_R := 113.0                    # its radius, to the middle of the band
 const NL_SOCKET := 18.0                # a socket's bronze rim
-const NL_TOP := 25.0                   # the weapon's top
-const NL_ROOF := 12.0                  # ... or up to here, so a tall one keeps its three window pixels to one of its own
-const NL_FOOT := 285.0                 # ... and the lowest its parts may reach (above the foot socket)
-const NL_WIDE := 180.0                 # the widest it may be
+const NL_FIT := 92.0                   # the weapon stays within this of the ring's middle: clear of the band and its sockets (version 137)
+const NL_ZOOMS := [2.0, 1.5, 1.0, 0.5] # its sizes, biggest first: 4, 3, 2 or 1 window pixels to each of its own
+const NL_SEAT_ICON := 52               # a seated rune's or thread's icon (window pixels; 60 before version 137)...
+const NL_HOLE := NL_SOCKET - 4.0       # ... cut to a round this far across from its middle, inside the socket's hole
 const NL_LEFT := 17.0                  # the left column
 const NL_LEFT_W := 175.0
 const NL_TRAY_TOP := 64.0              # the tray's cards and headings, from here
@@ -2844,39 +2845,29 @@ func centre_x() -> float:
 	return NL_RING.x if NEW_LOOK else CENTRE_X
 
 
-## Seat `i`'s angle on the carved ring, in degrees (0 right, 90 down), by what gives it. The kit's places: the grip's
-## seats along the bottom from the left (one at the lower left, two at the lower left and right, a third between
-## them), the blade's along the top from the left (upper left, then upper right), a trophy seat at the left, a second
-## at the right. The ring is read the way it always was, grip first, so up and down step through them in that order.
+## Seat `i`'s angle on the carved ring, in degrees (0 right, 90 down). Every seat sits side by side in ONE group,
+## however many the parts give (Darren, 19 December: "if a weapon parts give it two seats, just put two next to each
+## other on the circle"; the head's no longer at the top and the grip's at the bottom): the group is centred at the
+## ring's top, `NL_STEP` apart, read clockwise in the line's order (grip's seats first, then the head's, then a
+## trophy seat), so the next seat along is the one a thread acts on. Six or more seats would reach down the left side
+## over the picked part's words, so a long group starts at `NL_FROM` (just above the ring's left) and closes up to
+## span `NL_SPAN` at most, running on down the right side.
 func nl_seat_angle(i: int) -> float:
-	var n := build.line.size()
-	var gs := mini(build.grip_slots(), n)
-	return nl_angle_for(i, gs, mini(build.head_slots(), maxi(n - gs, 0)))
+	return nl_angle_of(i, build.line.size())
 
 
-const NL_GRIP_ANGLES := [[150.0], [150.0, 30.0], [150.0, 90.0, 30.0], [150.0, 110.0, 70.0, 30.0]]
-const NL_BLADE_ANGLES := [[-150.0], [-150.0, -30.0], [-160.0, -120.0, -30.0], [-160.0, -120.0, -60.0, -20.0]]
+const NL_STEP := 40.0
+const NL_FROM := -170.0
+const NL_SPAN := 200.0
 
 
-## The same for seat i of a weapon whose grip gives `gs` seats and head `hs` (what comes after them is a trophy seat).
-static func nl_angle_for(i: int, gs: int, hs: int) -> float:
-	if i < gs:
-		var row: Array = NL_GRIP_ANGLES[mini(gs, NL_GRIP_ANGLES.size()) - 1]
-		if gs <= NL_GRIP_ANGLES.size():
-			return float(row[i])
-		return 150.0 - float(i) * 120.0 / float(gs - 1)
-	if i < gs + hs:
-		var k := i - gs
-		if hs <= NL_BLADE_ANGLES.size():
-			return float(NL_BLADE_ANGLES[hs - 1][k])
-		return -160.0 + float(k) * 140.0 / float(hs - 1)
-	return 180.0 if (i - gs - hs) % 2 == 0 else 0.0
-
-
-## Where "BLADE / 2 seats" (or GRIP, TROPHY) is written: inside the ring beside the first of those seats (the kit's
-## "beside the upper-left and lower-left seats").
-func nl_label_at(first: int) -> Vector2:
-	return nl_seat_at(first) + Vector2(24, -14)
+## The same for seat i of `n` seats.
+static func nl_angle_of(i: int, n: int) -> float:
+	if n <= 1:
+		return -90.0
+	var step := minf(NL_STEP, NL_SPAN / float(n - 1))
+	var start := maxf(-90.0 - step * float(n - 1) * 0.5, NL_FROM)
+	return start + step * float(i)
 
 
 func nl_seat_at(i: int) -> Vector2:
@@ -2933,32 +2924,68 @@ func _card_kind(id: String) -> String:
 	return "blades"
 
 
-## The weapon, the screen's hero (the kit: "at 3x, top at y=50"): drawn by the join rule's new look (`Joined.hero`:
-## a thin line in each part's rarity colour, a soft aura behind), three window pixels to each forge pixel when it fits
-## between NL_ROOF and NL_FOOT, else two, else one. Its top is at NL_TOP, or higher for a tall one.
+## The weapon, the screen's hero: drawn by the join rule's new look (`Joined.hero`: a thin line in each part's rarity
+## colour, a soft aura behind), INSIDE THE RING (version 137, Darren: "weapons like dagger arent centered in circle
+## because they are different size they cover the top, make all weapons fit into the circle"; the kit had it hang from
+## y=50 over the ring's top): what is really drawn is centred on the ring's middle, at the biggest of `NL_ZOOMS` (whole
+## window pixels to each of its own) whose corners stay within `NL_FIT` of it, clear of the band and its sockets.
 func _nl_weapon() -> void:
 	SwordArt.Joined.hero = true
 	var size := _frame_size()
-	var span := _drawn_span(size)
-	var tall := float(span["bottom"]) - float(span["top"])
-	zoom = 0.5
-	for z in [1.5, 1.0]:
-		if tall * z <= NL_FOOT - NL_ROOF and float(span["wide"]) * z <= NL_WIDE:
+	var drawn := _drawn_rect(size)
+	zoom = NL_ZOOMS[NL_ZOOMS.size() - 1]
+	for z: float in NL_ZOOMS:
+		if (drawn.size * z * 0.5).length() <= NL_FIT:
 			zoom = z
 			break
-	var top_y := clampf(NL_FOOT - tall * zoom, NL_ROOF, NL_TOP) - float(span["top"]) * zoom
-	sword_bottom = top_y + float(span["bottom"]) * zoom
-	var top := Vector2(roundf((NL_RING.x - size.x * zoom * 0.5) * 2.0) * 0.5, roundf(top_y * 2.0) * 0.5)
+	var top := ((NL_RING - drawn.get_center() * zoom) * 2.0).round() * 0.5
 	sword_top = top
 	sword_size = size * zoom
+	sword_bottom = top.y + drawn.end.y * zoom
+	sword_drawn = Rect2(top + drawn.position * zoom, drawn.size * zoom)
 	root.draw_set_transform(top, 0.0, Vector2(zoom, zoom))
 	_draw_weapon(root)
 	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	SwordArt.Joined.hero = false
 
 
-## The sockets in the ring: a bronze rim, a dark hole with its shadow, the fitted icon (60 px), an active rune's
-## button at its lower right, the picked seat in a pale gold ring; BLADE and GRIP inside the ring by their seats.
+## What of its frame the weapon's pictures really fill, with the hero look's line (its frame when there is no joined
+## picture).
+func _drawn_rect(size: Vector2) -> Rect2:
+	var whole: Dictionary = BowArt.joined(build.blade, build.grip) if _bow() \
+		else SwordArt.joined(build.blade, build.grip, build.pommel, build.arrows if build.weapon() == "staff" else "")
+	if whole.is_empty():
+		return Rect2(Vector2.ZERO, size)
+	return (whole["solid"] as Rect2).merge(whole["used"] as Rect2)
+
+
+## A fitted rune or thread in a seat (version 137, Darren: "icons for runes they overlap seat circles"): the
+## `NL_SEAT_ICON` icon cut to a round `NL_HOLE` across, inside the socket's dark hole, so no corner or glow reaches the
+## bronze rim.
+func _nl_seat_icon(id: String, mid: Vector2, tint: Color) -> void:
+	var tex: Texture2D = Plain.icon(id, NL_SEAT_ICON) if SwingBuild.FITTINGS.has(id) else null
+	var size := Vector2.ZERO
+	if tex != null:
+		size = tex.get_size()
+	elif SwingBuild.FITTINGS.has(id):
+		tex = Plain.old_icon(id)
+		size = Vector2.ONE * float(NL_SEAT_ICON) * 0.5
+	if tex == null:
+		_nl_icon(id, mid, NL_SEAT_ICON, tint)
+		return
+	var at := (mid - size * 0.5).floor()
+	var pts := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	for k in 48:
+		var p := mid + Vector2.from_angle(TAU * float(k) / 48.0) * NL_HOLE
+		pts.append(p)
+		uvs.append((p - at) / size)
+	root.draw_colored_polygon(pts, tint, uvs, tex)
+
+
+## The sockets in the ring: a bronze rim, a dark hole with its shadow, the fitted icon (clipped to the hole), an active
+## rune's button at its lower right, the picked seat in a pale gold ring. No BLADE or GRIP words since version 137: the
+## seats are one group (`nl_seat_angle`).
 func _nl_seats(stats: Dictionary) -> void:
 	var n := build.line.size()
 	var live := _live(stats)
@@ -2982,7 +3009,7 @@ func _nl_seats(stats: Dictionary) -> void:
 		var id: String = build.line[i]
 		var shown := id != "" and not (dragging and drag_from == i)
 		if shown:
-			_nl_icon(id, c, 60, Color.WHITE if live[i] else Color(0.55, 0.6, 0.62, 0.8))
+			_nl_seat_icon(id, c, Color.WHITE if live[i] else Color(0.55, 0.6, 0.62, 0.8))
 			if (info.get(i, {}) as Dictionary).get("dup", false):
 				_red_x(c + Vector2(11, -11))
 		if i == special:
@@ -2998,20 +3025,6 @@ func _nl_seats(stats: Dictionary) -> void:
 			var names: Array = SwingBuild.ABILITY_PROMPTS["pad" if _on_pad() else "kbm"]
 			if b >= 0 and b < names.size():
 				Plain.prompt_mid(root, str(names[b]), c + Vector2(14, 17))
-	# What gives the seats, inside the ring beside the first of them (the left-hand one).
-	var gs := mini(build.grip_slots(), n)
-	var hs := mini(build.head_slots(), maxi(n - gs, 0))
-	if hs > 0:
-		_nl_label(_part_word(true), hs, nl_label_at(gs))
-	if gs > 0:
-		_nl_label(_part_word(false), gs, nl_label_at(0))
-	if n > gs + hs:
-		_nl_label(TROPHY_WORD, n - gs - hs, nl_label_at(gs + hs))
-
-
-func _nl_label(word: String, seats: int, at: Vector2) -> void:
-	Plain.text(root, at, word.to_upper(), "caps", Plain.BRONZE_HEAD)
-	Plain.text(root, at + Vector2(0, 9), "%d seat%s" % [seats, "" if seats == 1 else "s"], "small", Plain.DIM)
 
 
 ## THE FORGE (the ember title), the button that goes back beside it, a bronze rule under it; whose weapon it is when

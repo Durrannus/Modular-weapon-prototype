@@ -64,6 +64,10 @@ static var DAY_MINUTES := 12.0      # one whole day and night, in minutes
 static var DEEP := 0.7              # how dark the deepest tunnels get (0.7: 30% of the light is left)
 static var RING_SOFT := 1.0         # how smooth a pool of light is: 0 the hard rings of version 68, 1 its steps dithered right into each other (version 78), up to 2 further still
 static var RING_STEPS := 6          # how many steps a pool has when smooth (the hard rings had three)
+## Version 137 (Darren, 19 December: "ore glows at night for some reason, only with delver perk it should sparkle a
+## little like spelunker potion from terraria"): ore on a lit face no longer shines; only the Delver's Ore Sense shows
+## it (levels.gd, its glints). True brings the old shine back (a switch, not in the lab).
+static var ORE_SHINES := false
 
 static var clock := 0.0             # seconds into the day (it starts in the morning)
 static var night := 0.0             # 0 day, 1 night (what is shown now)
@@ -245,6 +249,8 @@ static func make(m: LandMap, cx: int, cy: int, ore: Array, fungi := true) -> Dic
 	# What glows: the ore on the lit faces, and the fungi of the old tunnels (their halos reach a little past the chunk).
 	# (Version 128: the painted look draws no fungi, so a painted chunk asks for none: `fungi` false.)
 	var plants: Array = LandGrow.glow_spots(m, cx * CH - 1, cy * CH - 1, cx * CH + CH + 1, cy * CH + CH + 1) if fungi else []
+	if not ORE_SHINES:
+		ore = []
 	var glow: Image = null
 	if not ore.is_empty() or not plants.is_empty():
 		var lv := PackedByteArray()

@@ -811,7 +811,10 @@ func _use_forge(i: int) -> void:
 	if Net.online():
 		_open_weapons(i)
 	elif not hall.is_open and not build_menu.is_open:
+		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
 		hall.open(i)
+		if not kept.is_empty():
+			hall.say(("The forge keeps the %s." % kept[0]) if kept.size() == 1 else "The forge keeps %d parts: %s." % [kept.size(), ", ".join(kept)], 5.0)
 
 
 ## The forge screen there has always been: weapons, runes and threads.
@@ -942,6 +945,9 @@ func _on_player_down(p) -> void:
 	if levels != null and not Net.online():
 		levels.fell(players.find(p), p.fell_at)
 	Music.sting(self, "sting_death")     # (version 136)
+	# Up again at the cave mouth: the land there is painted under a dark cover (version 137: no grey ground).
+	if p.auto_respawn and land != null and not Net.online():
+		land.jumped()
 
 
 ## A hound answering its pack leader's howl (scripts/foes/hound.gd asks the game for it).
@@ -1121,7 +1127,7 @@ func start_boss(id: String) -> String:
 	if rig != null:
 		rig.snap()
 	if land != null:
-		land.settle()
+		land.prime()                          # (settle alone waited only for chunks already asked: version 137)
 	if not crown.start():
 		return "He cannot be fought right now."
 	return ""
@@ -1147,5 +1153,5 @@ func back_boss(_id: String) -> String:
 	if rig != null:
 		rig.snap()
 	if land != null:
-		land.settle()
+		land.prime()
 	return "Everybody is back where they stood."

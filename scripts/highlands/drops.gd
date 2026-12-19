@@ -25,8 +25,9 @@ extends Node
 ##   - A material with no rarity glows no colour: a small pale glint, no beam.
 ##   - The beam is taller the rarer the thing; it breathes slowly, and a few motes rise in it. It is never dimmed by
 ##     the night (it is a light).
-##   - A weapon part is not an inventory thing yet (the forge keeps it: loot.gd `find_part`), so whoever picks one up
-##     has it at their forge and cannot pass it on. That waits for the parts plan of 9 December, where parts are things.
+##   - A weapon part goes into the inventory of whoever picks it up (version 137, Darren: "all items should show in
+##     inventory including parts, where you take them to the forge storage to keep"); using the forge puts it in the
+##     forge's keeping (loot.gd `keep_parts`). Until then it can be dropped for a friend like anything else.
 ##
 ## THE RULES AND THE LOOKS ARE KEPT APART: what lies where, and who takes it, change on the tick (drop(), take(),
 ## tick()) and use no dice; the hop, the beam and the motes are looks only.
@@ -171,9 +172,13 @@ func take(d: Dictionary, i: int) -> bool:
 	var n := int(d["n"])
 	var got := 0
 	if Rarity.is_part(item):
-		loot.find_part(i, Rarity.part_of(item))
-		loot.say("Found the %s" % Rarity.name_of(item))
-		got = n
+		# Into the inventory (version 137); the forge keeps it once it is taken there.
+		got = tools.bag_of(i).add(item, n)
+		if got <= 0:
+			loot.say("Your inventory is full")
+			Sfx.play(game, "click", -14.0, 0.7)
+			return false
+		loot.say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
 	elif Bag.is_boss(item):
 		if item in loot.KEPT:
 			if loot.holds_piece(i, item):

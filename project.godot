@@ -28,6 +28,10 @@ window/stretch/scale_mode="integer"
 
 common/physics_interpolation=true
 
+[threading]
+
+worker_pool/low_priority_thread_ratio=0.5
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

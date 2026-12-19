@@ -1374,45 +1374,42 @@ func _check_new_look(forge, main) -> void:
 	Forge.NEW_LOOK = true
 	var b = forge.build
 	var tried := 0
-	# Grips give up to 4 seats (a found one: 2, heavy, an effect), heads up to 3, and there is one trophy seat.
-	for gs in range(0, 5):
-		for hs in range(0, 4):
-			for tr in 2:
-				var n := gs + hs + tr
-				if n == 0:
-					continue
-				var seats: Array = []
-				for i in n:
-					var a := deg_to_rad(Forge.nl_angle_for(i, gs, hs))
-					var c: Vector2 = (Forge.NL_RING + Vector2(cos(a), sin(a)) * Forge.NL_R).round()
-					seats.append(Rect2(c - Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET), Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET) * 2.0))
-				var what := "%d grip, %d blade and %d trophy seats" % [gs, hs, tr]
-				for i in n:
-					var r: Rect2 = seats[i]
-					if not Rect2(0, 0, 640, 345).encloses(r):
-						_fail("new forge, %s: seat %d leaves the screen above the spirit %s" % [what, i + 1, r])
-					# (The left column: the tray's cards, and the picked part's words from y 210; the right: what it does.)
-					var cards := Rect2(Forge.NL_LEFT, Forge.NL_TRAY_TOP, Forge.NL_PITCH * Forge.NL_PER_ROW, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP)
-					var words := Rect2(Forge.NL_LEFT, 210.0, Forge.NL_LEFT_W + 10.0, 120.0)
-					if r.intersects(cards) or r.intersects(words) or r.end.x > Forge.NL_RIGHT:
-						_fail("new forge, %s: seat %d is over a column %s" % [what, i + 1, r])
-					for j in i:
-						if r.intersects(seats[j]):
-							_fail("new forge, %s: seats %d and %d overlap" % [what, j + 1, i + 1])
-				# Each "BLADE / 2 seats" beside the first of its own seats (the Overseer, 19 December: GRIP floated away
-				# from a lone grip seat at the bottom), clear of every seat.
-				for g in [[0, gs, "grip"], [gs, hs, "blade"], [gs + hs, tr, "trophy"]]:
-					if int(g[1]) == 0:
-						continue
-					var first: Rect2 = seats[int(g[0])]
-					var at: Vector2 = first.get_center() + Vector2(24, -14)
-					var label := Rect2(at - Vector2(0, 2), Vector2(44, 20))
-					if label.get_center().distance_to(first.get_center()) > 50.0:
-						_fail("new forge, %s: the %s label is not beside its first seat" % [what, g[2]])
-					for i in n:
-						if label.intersects(seats[i]):
-							_fail("new forge, %s: the %s label is over seat %d" % [what, g[2], i + 1])
-				tried += 1
+	# Grips give up to 4 seats (a found one: 2, heavy, an effect), heads up to 3, and there is one trophy seat: up to 8.
+	# Since version 137 they are ONE group side by side (Darren: "just put two next to each other on the circle"),
+	# centred at the ring's top and read left to right in the line's order.
+	for n in range(1, 9):
+		var seats: Array = []
+		for i in n:
+			var a := deg_to_rad(Forge.nl_angle_of(i, n))
+			var c: Vector2 = (Forge.NL_RING + Vector2(cos(a), sin(a)) * Forge.NL_R).round()
+			seats.append(Rect2(c - Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET), Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET) * 2.0))
+		var what := "%d seats" % n
+		var mid := Vector2.ZERO
+		for i in n:
+			var r: Rect2 = seats[i]
+			mid += r.get_center() / float(n)
+			if not Rect2(0, 0, 640, 345).encloses(r):
+				_fail("new forge, %s: seat %d leaves the screen above the spirit %s" % [what, i + 1, r])
+			# (The left column: the tray's cards, and the picked part's words from y 210; the right: what it does.)
+			var cards := Rect2(Forge.NL_LEFT, Forge.NL_TRAY_TOP, Forge.NL_PITCH * Forge.NL_PER_ROW, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP)
+			var words := Rect2(Forge.NL_LEFT, 210.0, Forge.NL_LEFT_W + 10.0, 120.0)
+			if r.intersects(cards) or r.intersects(words) or r.end.x > Forge.NL_RIGHT:
+				_fail("new forge, %s: seat %d is over a column %s" % [what, i + 1, r])
+			for j in i:
+				if r.intersects(seats[j]):
+					_fail("new forge, %s: seats %d and %d overlap" % [what, j + 1, i + 1])
+			if i > 0:
+				var gap: float = (seats[i] as Rect2).get_center().distance_to((seats[i - 1] as Rect2).get_center())
+				if absf(gap - (seats[1] as Rect2).get_center().distance_to((seats[0] as Rect2).get_center())) > 2.0:
+					_fail("new forge, %s: seats %d and %d are not the same step apart as the rest" % [what, i, i + 1])
+				var was: Vector2 = (seats[i - 1] as Rect2).get_center() - Forge.NL_RING
+				var now: Vector2 = r.get_center() - Forge.NL_RING
+				if was.cross(now) <= 0.0:
+					_fail("new forge, %s: seat %d does not follow seat %d clockwise" % [what, i + 1, i])
+		# Up to five sit centred at the ring's top; more start at its upper left and run on down the right.
+		if n <= 5 and (absf(mid.x - Forge.NL_RING.x) > 1.0 or mid.y > Forge.NL_RING.y):
+			_fail("new forge, %s: the group is not centred at the ring's top (middle %s)" % [what, mid])
+		tried += 1
 	# The real screen: kits from one seat to five, every tab drawn.
 	var kits := [["wooden_blade", "wooden_grip", 1], ["tin_blade", "wooden_grip", 2], ["iron_broadsword", "wooden_grip", 3],
 		["iron_broadsword", "wrapped_grip", 4], ["iron_greatsword", "long_grip", 5], ["iron_broadsword", "gilded_grip", 4]]
@@ -1442,10 +1439,16 @@ func _check_new_look(forge, main) -> void:
 			for k in ["back", "preset:0", "preset:1", "preset:2", "rename", "tab:0", "tab:1", "tab:2"]:
 				if not forge.buttons.has(k):
 					_fail("new forge: no %s button" % k)
-			if absf(forge.sword_top.x + forge.sword_size.x * 0.5 - Forge.NL_RING.x) > 1.0:
-				_fail("new forge, %s: the weapon is not in the ring's middle (%s, %s)" % [kit[0], forge.sword_top, forge.sword_size])
-	# The kit's own example (HANDOFF.md "Forge": "at 3x"): an epic greatsword on a rare grip with an epic pommel stands
-	# three window pixels to each of its forge pixels, between the roof and the foot socket, with a soft aura.
+			# (Version 137, Darren: "make all weapons fit into the circle": what is drawn is centred on the ring's middle
+			# and stays inside it.)
+			var dr: Rect2 = forge.sword_drawn
+			if dr.get_center().distance_to(Forge.NL_RING) > 1.0:
+				_fail("new forge, %s: the weapon is not in the ring's middle (%s)" % [kit[0], dr])
+			if (dr.size * 0.5).length() > Forge.NL_FIT + 0.01:
+				_fail("new forge, %s: the weapon reaches past the ring's inside (%s)" % [kit[0], dr])
+	# The kit's own example (HANDOFF.md "Forge"): an epic greatsword on a rare grip with an epic pommel, with a soft
+	# aura. Version 137: inside the ring (two window pixels to each of its own), not at the kit's 3x over its top; a
+	# small dagger is drawn bigger than it.
 	b.set_blade("greatsword~epic~copper~0~damage")
 	b.set_grip("cliffbone_grip~rare~bronze~0")
 	b.set_pommel("houndtooth_pommel~epic~copper~0")
@@ -1453,10 +1456,23 @@ func _check_new_look(forge, main) -> void:
 	forge.root.queue_redraw()
 	await process_frame
 	await process_frame
-	if forge.zoom != 1.5:
-		_fail("new forge: the kit's greatsword should be drawn at 3x (zoom 1.5), got %s" % forge.zoom)
-	if forge.sword_top.y < Forge.NL_ROOF - 0.5 or forge.sword_bottom > Forge.NL_FOOT + 0.5:
-		_fail("new forge: the kit's greatsword leaves its room (%s to %s)" % [forge.sword_top.y, forge.sword_bottom])
+	var great_zoom: float = forge.zoom
+	if (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01 or forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0:
+		_fail("new forge: the kit's greatsword is not inside the ring's middle (%s)" % forge.sword_drawn)
+	if forge.sword_drawn.position.y < Forge.NL_RING.y - Forge.NL_R:
+		_fail("new forge: the greatsword reaches over the ring's top (%s)" % forge.sword_drawn)
+	var keep_blade: String = b.blade
+	b.set_blade("dagger~rare~bronze~0")
+	forge.root.queue_redraw()
+	await process_frame
+	await process_frame
+	if forge.zoom <= great_zoom:
+		_fail("new forge: a dagger should be drawn bigger than the greatsword (%s, %s)" % [forge.zoom, great_zoom])
+	if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
+		_fail("new forge: the dagger is not inside the ring's middle (%s)" % forge.sword_drawn)
+	b.set_blade(keep_blade)
+	forge.root.queue_redraw()
+	await process_frame
 	SwordArt.Joined.hero = true
 	var hero: Dictionary = SwordArt.joined(b.blade, b.grip, b.pommel)
 	SwordArt.Joined.hero = false
@@ -1481,7 +1497,7 @@ func _check_new_look(forge, main) -> void:
 			forge._set_tab(t)
 			forge.root.queue_redraw()
 			await process_frame
-		if absf(forge.sword_top.x + forge.sword_size.x * 0.5 - Forge.NL_RING.x) > 1.0:
-			_fail("new forge: the %s is not in the ring's middle" % w)
+		if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
+			_fail("new forge: the %s is not inside the ring's middle (%s)" % [w, forge.sword_drawn])
 	Forge.NEW_LOOK = false
 	print("new forge: %d seat counts in place, seats and cards are buttons where drawn, every weapon drawn" % tried)

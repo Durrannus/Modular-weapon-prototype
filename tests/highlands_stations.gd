@@ -116,7 +116,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 18, "the three stations make 18 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121)" % n)
+	_check(n == 19, "the three stations make 19 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1},
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -330,7 +330,7 @@ func _in_game() -> void:
 	# Bronze (version 97): the smelter mixes it only once Pip's blueprint is bought.
 	bag.add("copper_ore", 6)
 	bag.add("tin_ore", 2)
-	_check(st.locked(0, "bronze_bar") and st.why_not(0, "bronze_bar") == "Buy Pip's bronze blueprint first." and st.make(0, "bronze_bar") != "" and bag.count("copper_ore") >= 6,
+	_check(st.locked(0, "bronze_bar") and st.why_not(0, "bronze_bar") == Stations.BLUEPRINTS["bronze"] and st.make(0, "bronze_bar") != "" and bag.count("copper_ore") >= 6,
 		"without the blueprint the smelter does not mix bronze: \"%s\"" % st.why_not(0, "bronze_bar"))
 	_check(g.loot.learn(0, "bronze") and not st.locked(0, "bronze_bar") and not g.loot.learn(0, "bronze"), "(the blueprint is bought: the character knows bronze)")
 	var cu: int = bag.count("copper_ore")
@@ -511,7 +511,7 @@ func _anvil_pages() -> void:
 	_give(bag, {"copper_bar": 3})
 	_check(st.make(0, "copper_sabre") == "" and (g.owned[0] as Array).has("copper_sabre") and bag.count("copper_bar") == 0, "with three copper bars it is made: the copper sabre is the character's at the forge")
 	_give(bag, {"bronze_bar": 6})
-	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul").begins_with("Buy Pip's"), "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
+	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul") == Stations.BLUEPRINTS["bronze"], "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
 	g.loot.learn(0, "bronze")
 	_check(st.make(0, "bronze_maul") == "" and (g.owned[0] as Array).has("bronze_maul") and bag.count("bronze_bar") == 2, "once learned, four bronze bars make a bronze maul")
 	_check(st.text_of("copper_sabre").contains("Copper hits 10% harder than tin.") and st.text_of("copper_fork").contains("Half the staff's metal, the crystal the other half. Copper hits 10% harder than tin."), "what each says of its metal")

@@ -29,10 +29,14 @@ extends Node
 ##   - Since version 48 the horn's quests ("The Scrap Crown", "Make the Horn", "Blow the Horn") are crown.gd's, and
 ##     what he says of it follows how things stand with Rattlecrown. Pip mended the horn in his shop until version 97;
 ##     it is made at the forge now (fix list item 11), and he says so.
-##   - THE BRONZE BLUEPRINT (version 97, fix list item 14): he sells it for BLUEPRINT_PRICE coins ("blueprint_bronze"
-##     in his stock). Bought, the character knows bronze for good (loot.gd `learn`): the smelter mixes bronze bars.
-##     The 30 November Bible has him teach it for a goat-hide rug in his room; the rug is not in the game yet, so it
-##     is on sale now. One who knows it is not offered it again.
+##   - BRONZE (version 137, Darren's test of version 134: "i was able to buy bronze blueprint from pip without giving
+##     him the rug"; the Bible: "Pip teaches bronze; it is not sold as a blueprint. Bring him a goat-hide rug"). It
+##     stays in his stock as "blueprint_bronze", locked. Picked without a rug he says the Bible's line, spoken
+##     (RUG_LINE), and from then on the workbench shows the rug (found "rug_asked"; stations.gd). Picked while the
+##     player carries a goat-hide rug, the rug goes on his floor (found "rug", saved with the world) and he teaches
+##     bronze for nothing: everybody playing learns it then, and anybody who picks it after (Claude's: the rug is the
+##     world's). Learned, the character knows bronze for good (loot.gd `learn`). From version 97 to 136 he sold it
+##     for BLUEPRINT_PRICE coins (the lab still lists that number; nothing reads it now).
 ##   - Smoke (version 47, asked for in the review of version 46: the first quest had nothing to find it by in a
 ##     land 350 tiles out). While Pip is caged the camp's smoke stands over the Roost, half a screen tall, and
 ##     while the Roost is off the screen a small far-off plume stood at the screen's edge on the Roost's side,
@@ -173,8 +177,10 @@ const MET_LINES := [
 const MET_VOICES := ["", "pip_rattlecrown_goal", "pip_rattlecrown_goal", "", ""]
 const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scrap to wear, and how to make bronze. What do you need?"
 ## His blueprints, by their ids in his stock: what each teaches (loot.gd `learn`), its name and what it does.
-const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze blueprint",
-	"text": "Teaches you to mix bronze bars at the smelter, from copper and tin ore, for bronze tools at the anvil."}}
+const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze",
+	"text": "He teaches you to mix bronze bars at the smelter, from copper and tin ore. He wants a goat-hide rug for his floor."}}
+const RUG := "goat_rug"            # what he wants for bronze (made at the workbench: stations.gd)
+const RUG_LINE := "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -920,7 +926,7 @@ func armour_for(i: int) -> String:
 ## What a thing costs at Pip's.
 func price(item: String) -> int:
 	if BLUEPRINTS.has(item):
-		return int(BLUEPRINT_PRICE)
+		return 0                  # (a goat-hide rug, not coins: version 137)
 	if Accessories.has(item):
 		return int(ACCESSORY_PRICE)
 	if Armour.has(item):
@@ -940,9 +946,16 @@ func buy(i: int, item: String) -> String:
 		var what := str(BLUEPRINTS[item]["learn"])
 		if loot.knows(i, what):
 			return "You know it already."
-		if int(purse.coins) < cost:
-			return "That is %d coins. You have %d." % [cost, int(purse.coins)]
-		purse.coins = int(purse.coins) - cost
+		if not found.has("rug"):
+			if tools.bag_of(i).count(RUG) < 1:
+				found["rug_asked"] = true
+				if game != null:
+					Voice.say(game, "pip_bronze")
+				return RUG_LINE
+			tools.bag_of(i).take(RUG, 1)
+			found["rug"] = true
+			for k in loot.purses.size():
+				loot.learn(k, what)
 		loot.learn(i, what)
 		return ""
 	if Accessories.has(item) and loot.owns(i, item):

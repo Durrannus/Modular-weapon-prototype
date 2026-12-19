@@ -118,7 +118,10 @@ func has(i: int, k: int) -> bool:
 	if game == null or not ("owned" in game) or i < 0 or i >= (game.owned as Array).size() or k < 0 or k >= spots.size():
 		return true
 	var o = game.owned[i]
-	return not (o is Array) or str(spots[k]["id"]) in o
+	if not (o is Array) or str(spots[k]["id"]) in o:
+		return true
+	# (A part found here is carried to the forge in the inventory since version 137: carried, it is had.)
+	return "tools" in game and game.tools != null and i < game.tools.hands.size() and game.tools.bag_of(i).count("part:%s:0" % str(spots[k]["id"])) > 0
 
 
 ## Is find k still to be taken by anybody playing?
@@ -134,11 +137,22 @@ func take(i: int, k: int) -> bool:
 	if has(i, k):
 		return false
 	var id := str(spots[k]["id"])
-	(game.owned[i] as Array).append(id)
 	var who := "You" if players.size() == 1 else "Player %d" % (i + 1)
 	var line := "%s found %s: thread it on a rune at the forge" % [who, spots[k]["name"]]
-	if not SwingBuild.FITTINGS.has(id):
-		line = "%s found %s, a unique bow part: fit it at the forge" % [who, spots[k]["name"]]
+	if SwingBuild.FITTINGS.has(id):
+		(game.owned[i] as Array).append(id)        # (a thread is the forge's at once: it is no inventory thing)
+	else:
+		# A part goes into the inventory, and the forge keeps it once it is taken there (version 137). (With no
+		# inventories, the forge keeps it at once.)
+		line = "%s found %s, a unique bow part: take it to the forge" % [who, spots[k]["name"]]
+		if "tools" in game and game.tools != null:
+			if game.tools.bag_of(i).add("part:%s:0" % id, 1) < 1:
+				if "loot" in game and game.loot != null:
+					game.loot.say("Your inventory is full")
+				return false
+		else:
+			(game.owned[i] as Array).append(id)
+			line = "%s found %s, a unique bow part: fit it at the forge" % [who, spots[k]["name"]]
 	if "loot" in game and game.loot != null:
 		game.loot.say(line)
 	Sfx.play(game, "pickup", -6.0, 0.9)

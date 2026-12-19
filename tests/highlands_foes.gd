@@ -46,6 +46,7 @@ var shot_seed := 424242
 var debug_seed := 0
 var trace := 0                         # "-- trace=30": the long fights print where everybody is every 30 ticks (two runs must print the same)
 var soak := 0                          # "-- soak=8": only the long fights, eight times over with different dice
+var first_dice := 0                    # "-- soak=1 dice=43": the long fights with those dice (the suite's own are 43)
 var m                                  # the arena
 var p                                  # its player
 
@@ -60,6 +61,8 @@ func _init() -> void:
 			soak = int(a.substr(5))
 		elif a.begins_with("land="):
 			debug_seed = int(a.substr(5))
+		elif a.begins_with("dice="):
+			first_dice = int(a.substr(5))
 		elif a.begins_with("trace="):
 			trace = int(a.substr(6))
 	_run()
@@ -86,7 +89,7 @@ func _run() -> void:
 		return
 	if soak > 0:
 		for k in range(1, soak + 1):
-			await _long_fights(k)
+			await _long_fights(k if first_dice == 0 else first_dice + k - 1)
 		print("%s  long fights, %d times: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", soak, checks, fails])
 		quit(1 if fails > 0 else 0)
 		return

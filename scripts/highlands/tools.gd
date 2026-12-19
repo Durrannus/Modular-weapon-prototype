@@ -791,6 +791,8 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		if map.dig(tile.x, tile.y) < 0:
 			return
 		land.changed(tile)
+		if land.has_method("dug_now"):
+			land.dug_now(tile)         # (the dug floor shows at once, before the chunk is painted again: version 137)
 		_tell_nav(tile, Vector2.INF)
 		if game != null and game.has_method("dug_at"):
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
@@ -1136,6 +1138,54 @@ func _unpose(s: Sprite2D, name: String) -> void:
 	s.scale = Vector2(land.UNIT, land.UNIT)
 
 
+## A tree in the painted look (version 137, Darren: "trees glitch when cutting and go between old art and new and have
+## no new art for falling down"). The old look's shake and fall pictures are never put on it: it sways and falls as
+## itself (`_shake`, `_fell_painted`), Claude's stand-in until the art thread draws its fall.
+const PAINTED_SWAY := [0.07, -0.035]   # radians its top leans (skew): away from the blow, then back past upright
+const PAINTED_SETTLE := 0.08           # seconds to stand straight again
+const PAINTED_FADE := 0.18             # seconds a fallen painted tree fades as its crown breaks up
+
+
+func _painted_tree(name: String) -> bool:
+	return (Painter.art.get(name, {}) as Dictionary).has("piece")
+
+
+## A painted tree comes down off its stump, away from whoever felled it: its own picture turned about its foot
+## through the Art builder's angles and times for the old pine's fall (`fall_deg`, `fall_ms`), then faded. Returns
+## [where its crown comes to lie, how long the fall takes], as `_fell`.
+func _fell_painted(thing: Dictionary, right: bool) -> Array:
+	var name := str(thing["n"])
+	var foot := Vector2(float(thing["x"]), float(thing["y"])) * UNIT
+	var flip := bool(thing.get("f", false))
+	var s: Sprite2D = land.sprite_of(thing)
+	var snow := s != null and bool(s.get_meta("snow", false))
+	var copy := Sprite2D.new()
+	copy.texture = land.thing_texture(name, 0, snow)
+	copy.centered = false
+	copy.flip_h = flip
+	copy.offset = land.foot_offset(name, snow, flip, copy.texture.region.size.x) - Vector2(0, land.SORT_BIAS / land.UNIT)
+	copy.scale = Vector2(land.UNIT, land.UNIT)
+	copy.position = foot                  # (turned about its very foot)
+	if s != null:
+		copy.modulate = s.modulate
+	land.world.add_child(copy)
+	var rules: Dictionary = fx_rules.get("pines", {})
+	var times: Array = rules.get("fall_ms", [70, 70, 70, 60, 60, 110])
+	var degs: Array = rules.get("fall_deg", [5, 14, 28, 47, 68, 88])
+	var dir := 1.0 if right else -1.0
+	var tw := copy.create_tween()
+	var took := 0.0
+	for k in mini(times.size(), degs.size()):
+		tw.tween_property(copy, "rotation", deg_to_rad(float(degs[k])) * dir, float(times[k]) / 1000.0)
+		took += float(times[k]) / 1000.0
+	tw.tween_property(copy, "modulate:a", 0.0, PAINTED_FADE)
+	tw.tween_callback(copy.queue_free)
+	# The crown lies where the middle of the picture comes to rest.
+	var mid: Vector2 = (copy.offset + copy.texture.region.size * 0.5) * land.UNIT
+	var last := deg_to_rad(float(degs[mini(times.size(), degs.size()) - 1])) * dir
+	return [foot + mid.rotated(last), took]
+
+
 ## The struck thing shivers: a pine leans away from the blow and back (the Art builder's two pictures), a boulder
 ## jumps a pixel each way.
 func _shake(thing: Dictionary, from: Vector2) -> void:
@@ -1147,6 +1197,14 @@ func _shake(thing: Dictionary, from: Vector2) -> void:
 	var name := str(thing["n"])
 	var tw := s.create_tween()
 	s.set_meta("shake", tw)
+	if _painted_tree(name):
+		# Its top leans away from the blow and back past upright, its foot kept where it stands.
+		var away := 1.0 if from.x <= float(thing["x"]) * UNIT else -1.0
+		s.skew = 0.0
+		tw.tween_property(s, "skew", PAINTED_SWAY[0] * away, SWAY[0])
+		tw.tween_property(s, "skew", PAINTED_SWAY[1] * away, SWAY[1])
+		tw.tween_property(s, "skew", 0.0, PAINTED_SETTLE)
+		return
 	if fx.has(name + "_shake_r") and fx.has(name + "_shake_l"):
 		# A blow from the left sends it right first. A pine that stands mirrored uses the other picture, mirrored.
 		var right := from.x <= float(thing["x"]) * UNIT
@@ -1170,6 +1228,8 @@ func _fell(thing: Dictionary, from: Vector2) -> Array:
 	var foot := Vector2(float(thing["x"]), float(thing["y"]))
 	var flip := bool(thing.get("f", false))
 	var right := float(thing["x"]) * UNIT >= from.x
+	if _painted_tree(name):
+		return _fell_painted(thing, right)
 	var side := "r" if right != flip else "l"
 	var times: Array = fx_rules.get("pines", {}).get("fall_ms", [])
 	var s: Sprite2D = land.sprite_of(thing)

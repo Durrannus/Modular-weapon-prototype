@@ -14,8 +14,8 @@ extends RefCounted
 ##     them a rarity yet); a passive blank stone is RARE and an active one EPIC (they are the rarest things a chest and
 ##     a boss hold). Coins, ore, bars and the other materials have no rarity: they glow no colour.
 ##
-## A WEAPON PART AS A THING. A found part is not carried in the inventory (it is the forge's from the moment it is
-## picked up: loot.gd `find_part`), but it lies on the ground and in a chest like anything else. There it is written
+## A WEAPON PART AS A THING. Since version 137 a found part is carried in the inventory, one to a slot, until its
+## finder uses the forge, which keeps it (loot.gd `keep_parts`); it lies on the ground and in a chest like anything else. There it is written
 ## "part:<id>:0" (`part_thing`). Since version 121 what was rolled when it dropped is in the id itself
 ## (SwingBuild.found_id), so whoever takes it gets that very part; the number after it is version 120's damage roll
 ## and is no longer read. A part from before the 9 December plan is read as what it became (SwingBuild.renew).

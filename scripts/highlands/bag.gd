@@ -38,11 +38,11 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "passive_blank", "active_blank"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
-	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather",
+	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
 	"twice_thread": "Twice thread"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
@@ -55,15 +55,17 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
 	# Gathered by hand with the work button (version 84). Darren: "add that to gatherables note for potions later".
-	"heather": "Gathered from heather bushes. For the Heather-Wrapped Shaft, at the workbench.",
+	"heather": "Gathered from heather bushes. For Pip's goat-hide rug, at the workbench.",
 	"harebell": "A flower of the moor. For potions, once there is brewing.", "yarrow": "A flower of the moor. For potions, once there is brewing.",
 	"thrift": "A flower of the moor. For potions, once there is brewing.", "tormentil": "A flower of the moor. For potions, once there is brewing.",
 	"scabious": "A flower of the moor. For potions, once there is brewing.", "eyebright": "A flower of the moor. For potions, once there is brewing.",
 	# What the wildlife leaves (version 85).
-	"hide_small": "A rock hare's hide. For the Hide Pack and wrapped grips, at the workbench.",
-	"hide_large": "A mountain goat's hide. For the Hide Satchel, at the workbench.",
+	"hide_small": "A rock hare's hide. For the Hide Pack, at the workbench.",
+	"hide_large": "A mountain goat's hide. For the Hide Satchel and Pip's goat-hide rug, at the workbench.",
 	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
-	"goat_horn": "A mountain goat's horn. For the Horn Bow Grip, at the workbench.",
+	"goat_horn": "A mountain goat's horn. Nothing is made from it yet.",
+	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). The large hide's picture for now.
+	"goat_rug": "Six goat hides, heather and copper, for Pip's floor. Give it to him in his shop: he teaches bronze for it.",
 	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
@@ -104,6 +106,8 @@ static func text_of(id: String) -> String:
 
 ## How many of it lie in one slot: an accessory, a piece of armour and a boss thing have a slot to themselves.
 static func stack_of(id: String) -> int:
+	if id.begins_with("part:"):
+		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
 	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS else (POTIONS if id in USED else STACK)
 
 

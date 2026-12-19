@@ -5362,6 +5362,9 @@ func _process(delta: float) -> void:
 	weapon_group.visible = not is_down and rise_timer <= 0.0
 	# The ghost sword is in the other hand: behind the body when that hand is on the far side.
 	ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "right"]
+	_keep_ghost_frame()
+	if not ghost_frames.is_empty():       # (the new look's replay: behind the body when facing away or side on)
+		ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "left", "right"]
 	ghost_group.visible = _ghost_shown() and weapon_group.visible and tool_dir == Vector2.ZERO and not stowed
 	anim_time += delta
 	if is_down:
@@ -6543,8 +6546,8 @@ func _draw_trail() -> void:
 ## Ghostwield's copies of your swings: the same smears from the other hand, in
 ## the ghost's colour (the layer's material recolours them).
 func _draw_ghost_trail() -> void:
-	if not weapon.has("blade") or _is_bow():
-		return
+	if not weapon.has("blade") or _is_bow() or not ghost_frames.is_empty():
+		return                    # (the new look's ghost brings its own slash: version 137)
 	for sm in ghost_smears:
 		_draw_smear(ghost_trail, sm)
 
@@ -7187,6 +7190,8 @@ func _ghost_pose() -> Array:
 func _draw_ghost() -> void:
 	if not weapon.has("blade") or _is_bow():
 		return
+	if _ghost_replay():
+		return
 	var pose := _ghost_pose()
 	if pose[2]:
 		return
@@ -7197,6 +7202,65 @@ func _draw_ghost() -> void:
 	SwordArt.draw(ghost_layer, blade, grip, [], "hand", {}, -SwordArt.pivot(blade, grip, "hand"), Color.WHITE,
 		str(weapon.get("pommel", "plain_pommel")), SwordArt.one_edged(blade) and cos(angle) <= 0.0)
 	ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## GHOSTWIELD IN THE NEW LOOK (version 137, Darren: "the ghos wield animation is weird"): the old ghost was the old
+## look's sword picture at the old crew's other hand, with the old drawn smear, beside a body drawn from the approved
+## frames. Now, while the body holds its forged weapon (HandArt), the ghost is that weapon itself as the approved frames
+## hold and swing it, GHOST_DELAY later (when its copy of the swing lands), from the other side: mirrored about the feet
+## facing us or away, and a step behind the body seen side on (the far hand). The slash comes with it; no old smear.
+const GHOST_KEEP := 0.4         # seconds of the weapon's frames kept for the replay
+const GHOST_SIDE := Vector2(-5.0, -3.0)   # seen side on: how far back (against the facing) and up the far hand's ghost is
+
+var ghost_frames: Array = []    # [[game_time, {layers, origin, at, angle, scale}]], oldest first
+
+
+## Each frame while a ghost is out: what the weapon is drawn as now (its parts and its slash, not the body).
+func _keep_ghost_frame() -> void:
+	if not _ghost_shown() or not _holding_art():
+		ghost_frames.clear()
+		return
+	var b := _body_now()
+	var h := _held()
+	if not b.has("layers") or h.is_empty() or (h["hand"] as Dictionary).is_empty():
+		ghost_frames.clear()
+		return
+	var l: Dictionary = h["hand"]
+	var own := {}
+	for part in l.get("parts", []):
+		own[part["tex"]] = true
+	if l.get("fx") != null:
+		own[l["fx"]] = true
+	var keep: Array = []
+	for layer in b["layers"]:
+		if own.has(layer[0]):
+			keep.append(layer)
+	ghost_frames.append([game_time, {"layers": keep, "origin": b["origin"], "at": b["at"], "angle": b["angle"], "scale": b["scale"]}])
+	while ghost_frames.size() > 2 and float(ghost_frames[1][0]) <= game_time - GHOST_KEEP:
+		ghost_frames.pop_front()
+
+
+## Draws the replay: false when there is nothing to replay (the old look's ghost is drawn then).
+func _ghost_replay() -> bool:
+	if ghost_frames.is_empty():
+		return false
+	var want := game_time - GHOST_DELAY
+	var g: Dictionary = ghost_frames[0][1]
+	for f in ghost_frames:
+		if float(f[0]) > want:
+			break
+		g = f[1]
+	var scale: Vector2 = g["scale"]
+	var at: Vector2 = g["at"]
+	if facing8 == "left" or facing8 == "right":
+		var back := -1.0 if facing8 == "right" else 1.0
+		at += Vector2(GHOST_SIDE.x * back, GHOST_SIDE.y) * _body_px()
+	else:
+		scale.x = -scale.x
+	ghost_layer.draw_set_transform(at * SIZE, g["angle"], scale * SIZE)
+	_draw_body_on(ghost_layer, g, Color.WHITE)
+	ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
 
 
 ## A one-edged blade (sabre, falchion) is drawn with its edge on the left of the

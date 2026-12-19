@@ -1947,7 +1947,7 @@ func _pips_ware() -> void:
 		_check(Shop.lines_of(pix, Accessories.text_of(id), Art.TEXT_SIZE, foot_w).size() <= 2, "(and what it does fits the foot's two lines)")
 	for item in ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
 		_check(Shop.lines_of(pix, folk.ware_text(item), Art.TEXT_SIZE, foot_w).size() <= 2, "(what the %s does fits the foot's two lines)" % folk.ware_name(item))
-	_check(pix.get_string_size("Bought the bronze blueprint: the smelter mixes bronze now.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(and the line for the blueprint)")
+	_check(pix.get_string_size("Pip teaches you bronze: the smelter mixes bronze bars now.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(and the line for bronze)")
 	for line in shop.hints():
 		_check(pix.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(\"%s\" fits)" % str(line))
 	for n in [4, 5, 6, 7, 8]:

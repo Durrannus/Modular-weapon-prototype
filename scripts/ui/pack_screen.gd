@@ -2225,6 +2225,8 @@ func foot_of(i: int) -> Dictionary:
 	var text := text_of(id)
 	if u.has("chest"):
 		state = "in the chest" if not Rarity.is_part(id) else "%s, in the chest" % str(Rarity.WORDS[Rarity.of(id)]).to_lower()
+	elif Rarity.is_part(id):
+		state = "take it to the forge to keep"      # (version 137: parts are carried until the forge keeps them)
 	elif Accessories.has(id):
 		state = "in use" if bool(u["worn"]) else "not in use"
 	elif Armour.has(id):

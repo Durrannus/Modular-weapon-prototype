@@ -25,6 +25,9 @@ const TALL := 44                        # things at least this tall (art pixels)
 const GIVE := 4.0                       # how far rock and water stand back from open ground (world units: two art pixels)
 const UNLIT := ["lantern"]              # things that are lights themselves: never dimmed (version 68)
 const SKIP_GROUPS := ["unlit", "hazards", "crown_shots"]   # what stands in the world and is never dimmed: danger marks, the boss
+const AHEAD := 1.0                      # how far past the screen's edge chunks are painted, in chunks (0.6 before version 137)
+const VEIL_FADE := 0.35                 # seconds the cover takes to fade once the land on screen is painted (version 137)
+const VEIL_MOST := 8.0                  # the cover never stays longer than this
 const RELIGHT_EVERY := 12               # frames between two tints of somebody who is not a player or a foe (chests, folk)
 
 var map: LandMap
@@ -46,9 +49,25 @@ var _closing := false
 var _frame := 0
 var _night_shown := 0.0                 # the night the chunks' things were last tinted for
 var _no_glow: ImageTexture              # (a chunk with nothing glowing)
+## Version 137 (Darren: "the wall image stays too long when mining it allows you to walk onto it before
+## dissapearing"): a chunk's new picture takes a moment to paint, so a dug tile is covered with the dug floor at once
+## (`dug_now`), until a picture asked for after the dig comes (each paint job carries its number: `_asks`).
+var _asks := 0                          # paint jobs asked for so far
+var _patches := {}                      # chunk key -> [[Sprite2D, the jobs asked for before it]]
+## Version 137 (Darren: "granite rockfalls happen then the art takes too long to appear"): a rockslide's chunks are
+## painted with its rock while its dust falls (`paint_ahead`), and shown the moment it lands (`show_ahead`).
+var _veil: ColorRect                    # the dark over the world after a jump, until its chunks are painted (`jumped`)
+var _veil_t := 0.0
+var _was_clear := Color(0.3, 0.3, 0.3)  # the window's colour before the land came (version 137)
+var _ahead_jobs := {}                   # chunk key -> task id
+var _ahead_done: Array = []             # [[key, Image, light, ask]], filled by the painting threads
 
 
 func _ready() -> void:
+	# Where a chunk's picture has not come yet the screen shows the window's own colour: the dark of the rock's
+	# tops (version 137), not Godot's grey. Put back when the land goes.
+	_was_clear = RenderingServer.get_default_clear_color()
+	RenderingServer.set_default_clear_color(Color8(Painted.BLACK[0], Painted.BLACK[1], Painted.BLACK[2]))
 	Painter.load_kit()
 	ground = Node2D.new()
 	ground.name = "Ground"
@@ -58,11 +77,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	RenderingServer.set_default_clear_color(_was_clear)
 	# Let any painting still under way finish before the pictures it reads go away.
 	_closing = true
 	for key in _asked:
 		WorkerThreadPool.wait_for_task_completion(_asked[key])
 	_asked.clear()
+	for key in _ahead_jobs:
+		WorkerThreadPool.wait_for_task_completion(_ahead_jobs[key])
+	_ahead_jobs.clear()
 
 
 ## The picture of one thing from the kit's sheet (or the snow kit's: its snowy picture).
@@ -114,9 +137,11 @@ static func foot_offset(name: String, snow: bool, flip: bool, w: float) -> Vecto
 	return Vector2(-fx, -float(f[1]) + SORT_BIAS / UNIT)
 
 
-## The chunks that must be ready now: what the camera sees, and one ring more.
+## The chunks that must be ready now: what the camera sees, and one ring more. (Version 137, Darren: "a big grey
+## block appears then the world appears": a whole chunk past the screen's edge, not 0.6 of one, so a walk never
+## reaches a chunk before its picture.)
 func _wanted() -> Rect2i:
-	var view: Rect2 = rig.view_rect().grow(CHUNK * 0.6)
+	var view: Rect2 = rig.view_rect().grow(CHUNK * AHEAD)
 	var c0 := Vector2i(floori(view.position.x / CHUNK), floori(view.position.y / CHUNK))
 	var c1 := Vector2i(floori(view.end.x / CHUNK), floori(view.end.y / CHUNK))
 	return Rect2i(c0, c1 - c0 + Vector2i.ONE)
@@ -145,11 +170,9 @@ func settle() -> void:
 func _process(delta: float) -> void:
 	if map == null or rig == null:
 		return
-	var want := _wanted()
-	for cy in range(want.position.y, want.end.y):
-		for cx in range(want.position.x, want.end.x):
-			_ensure(cx, cy)
+	var want := _ask_wanted()
 	_take_painted()
+	_tick_veil(delta)
 	if not _dirty.is_empty():
 		_renew()
 	var keep := want.grow(2)
@@ -167,6 +190,78 @@ func _process(delta: float) -> void:
 	_light(delta)
 
 
+## Asks for every chunk that must be ready and is not, nearest the screen's middle first: the painting threads take
+## them in the order asked (version 137). Gives the chunks wanted.
+func _ask_wanted() -> Rect2i:
+	var want := _wanted()
+	var mid: Vector2 = rig.view_rect().get_center() / CHUNK - Vector2(0.5, 0.5)
+	var missing: Array = []
+	for cy in range(want.position.y, want.end.y):
+		for cx in range(want.position.x, want.end.x):
+			if not chunks.has(LandMap.chunk_key(cx, cy)):
+				missing.append(Vector2i(cx, cy))
+	missing.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
+	for at: Vector2i in missing:
+		_ensure(at.x, at.y)
+	return want
+
+
+## How many chunks on screen have no picture yet.
+func unpainted_in_view() -> int:
+	var view: Rect2 = rig.view_rect()
+	var n := 0
+	for cy in range(floori(view.position.y / CHUNK), floori((view.end.y - 1.0) / CHUNK) + 1):
+		for cx in range(floori(view.position.x / CHUNK), floori((view.end.x - 1.0) / CHUNK) + 1):
+			var c = chunks.get(LandMap.chunk_key(cx, cy))
+			if c == null or c["sprite"] == null:
+				n += 1
+	return n
+
+
+## A jump across the land without a loading screen (getting up at the cave mouth after a fall: version 137, Darren:
+## "this happens on spawn ... it take too long to load"): the chunks round the camera are asked at once, and the
+## world is covered in the rock's dark until those on screen are painted, then the cover fades (`VEIL_FADE`). The
+## HUD stays over it. Never longer than `VEIL_MOST` seconds.
+func jumped() -> void:
+	if rig == null or map == null:
+		return
+	_ask_wanted()
+	if _veil == null:
+		_veil = ColorRect.new()
+		_veil.name = "Veil"
+		_veil.color = Color8(Painted.BLACK[0], Painted.BLACK[1], Painted.BLACK[2])
+		_veil.z_as_relative = false
+		_veil.z_index = RenderingServer.CANVAS_ITEM_Z_MAX
+		_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_veil)
+	_veil.visible = true
+	_veil.modulate.a = 1.0
+	_veil_t = 0.0
+	_place_veil()
+
+
+func veiled() -> bool:
+	return _veil != null and _veil.visible
+
+
+func _place_veil() -> void:
+	var view: Rect2 = rig.view_rect().grow(64.0)
+	_veil.position = view.position
+	_veil.size = view.size
+
+
+func _tick_veil(delta: float) -> void:
+	if not veiled():
+		return
+	_veil_t += delta
+	_place_veil()
+	if _veil.modulate.a >= 1.0 and unpainted_in_view() > 0 and _veil_t < VEIL_MOST:
+		return
+	_veil.modulate.a = maxf(0.0, _veil.modulate.a - delta / VEIL_FADE)
+	if _veil.modulate.a <= 0.0:
+		_veil.visible = false
+
+
 func _ensure(cx: int, cy: int) -> void:
 	var key := LandMap.chunk_key(cx, cy)
 	if chunks.has(key):
@@ -176,7 +271,10 @@ func _ensure(cx: int, cy: int) -> void:
 	_stand_things(c)
 	chunks[key] = c
 	if not _asked.has(key):       # (a picture asked for before the chunk was let go is still on its way)
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy, map.frozen()))
+		_asks += 1
+		# (Low priority, as the repaints: a high-priority task may take every core and the game's own tick waits. Version
+		# 137 gives the low-priority tasks half the cores, `project.godot`'s low_priority_thread_ratio 0.5, not 0.3.)
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy, map.frozen(), _asks))
 
 
 ## Stands a chunk's things on it, with the boxes of those that stop you.
@@ -292,7 +390,7 @@ func _restand(key: int) -> void:
 
 ## Runs on another thread, from `m`: the land as it was when the picture was asked for (LandMap.frozen(), version
 ## 133), never the live map, which the game may be changing meanwhile.
-func _paint(key: int, cx: int, cy: int, m: LandMap) -> void:
+func _paint(key: int, cx: int, cy: int, m: LandMap, ask := 0) -> void:
 	if _closing:
 		return
 	m.hide_buried(cx, cy)         # (ore nobody has dug to is painted as rock: version 133)
@@ -300,7 +398,7 @@ func _paint(key: int, cx: int, cy: int, m: LandMap) -> void:
 	var img := Painter.paint(m, cx, cy, ore)
 	var light := LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))
 	_mutex.lock()
-	_painted.append([key, img, light])
+	_painted.append([key, img, light, ask])
 	_mutex.unlock()
 
 
@@ -327,9 +425,11 @@ func _take_painted() -> void:
 		(c["sprite"] as Sprite2D).texture = ImageTexture.create_from_image(pair[1])
 		c["painted"] = (pair[1] as Image).has_meta("painted")
 		_lit(c, pair[2])
+		_unpatch(key, int(pair[3]) if pair.size() > 3 else 0)
 
 
 func _drop(key: int) -> void:
+	_unpatch(key, _asks + 1)
 	var c: Dictionary = chunks[key]
 	if c["sprite"] != null:
 		c["sprite"].queue_free()
@@ -338,6 +438,104 @@ func _drop(key: int) -> void:
 		tall = tall.filter(func(t): return t[0] != s)
 		s.queue_free()
 	chunks.erase(key)
+
+
+## A change about to happen (a rockslide's rock, while its dust falls: version 137): each chunk it touches that is
+## shown now is painted as it will be, on a copy of the map with `fills` ([[tile, kind]]) laid in. `show_ahead` puts
+## those pictures up the moment the change is made.
+func paint_ahead(fills: Array) -> void:
+	var keys := {}
+	for f in fills:
+		var t: Vector2i = f[0]
+		for dj in range(-1, 2):
+			for di in range(-1, 2):
+				var at := Vector2i(floori(float(t.x + di * 3) / LandMap.CHUNK), floori(float(t.y + dj * 3) / LandMap.CHUNK))
+				keys[LandMap.chunk_key(at.x, at.y)] = at
+	for key in keys:
+		if not chunks.has(key) or _ahead_jobs.has(key):
+			continue
+		var m = map.frozen()          # (one copy for each painting thread: a painter changes its own copy)
+		for f in fills:
+			m.fill((f[0] as Vector2i).x, (f[0] as Vector2i).y, int(f[1]))
+		_asks += 1
+		_ahead_jobs[key] = WorkerThreadPool.add_task(_paint_ahead.bind(key, keys[key].x, keys[key].y, m, _asks), true)
+
+
+func _paint_ahead(key: int, cx: int, cy: int, m: LandMap, ask: int) -> void:
+	if _closing:
+		return
+	m.hide_buried(cx, cy)
+	var ore: Array = []
+	var img := Painter.paint(m, cx, cy, ore)
+	var light := LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))
+	_mutex.lock()
+	_ahead_done.append([key, img, light, ask])
+	_mutex.unlock()
+
+
+## The change `paint_ahead` was for has been made: its pictures go up now (waiting for any not done yet). The chunks
+## are painted again as usual after (land.changed), for anything else that changed meanwhile.
+func show_ahead() -> void:
+	for key in _ahead_jobs:
+		WorkerThreadPool.wait_for_task_completion(_ahead_jobs[key])
+	_ahead_jobs.clear()
+	_mutex.lock()
+	var got := _ahead_done
+	_ahead_done = []
+	_mutex.unlock()
+	for pair in got:
+		var key: int = pair[0]
+		if not chunks.has(key) or chunks[key]["sprite"] == null:
+			continue
+		var c: Dictionary = chunks[key]
+		(c["sprite"] as Sprite2D).texture = ImageTexture.create_from_image(pair[1])
+		c["painted"] = (pair[1] as Image).has_meta("painted")
+		_lit(c, pair[2])
+		_unpatch(key, int(pair[3]))
+
+
+## A tile was just dug (version 137): the dug floor over it at once, in the light that is there, until its chunk's
+## picture is painted again. (Painting a chunk takes about a second; the way is open from the first moment.)
+func dug_now(tile: Vector2i) -> void:
+	var key := LandMap.chunk_key(floori(float(tile.x) / LandMap.CHUNK), floori(float(tile.y) / LandMap.CHUNK))
+	if not chunks.has(key) or chunks[key]["sprite"] == null or not bool(chunks[key].get("painted", false)):
+		return
+	var tex := Art.texture("highlands/painted/dug_floor.png")
+	if tex == null:
+		return
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.region_enabled = true
+	s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# (The painter takes the dug floor's pixel for art pixel (x, y) of the land from (x + 37, y + 211): painted_land.gd.)
+	var px := Vector2(tile * Painter.T)
+	s.region_rect = Rect2(px + Vector2(37, 211), Vector2(Painter.T, Painter.T))
+	s.scale = Vector2(UNIT, UNIT)
+	s.position = Vector2(tile) * TILE
+	s.modulate = light_at(s.position + Vector2(TILE, TILE) * 0.5, true) if LandLight.on else Color.WHITE
+	ground.add_child(s)
+	if not _patches.has(key):
+		_patches[key] = []
+	(_patches[key] as Array).append([s, _asks])
+
+
+## A chunk's picture has come, from job `ask`: the patches laid before that job was asked for go.
+func _unpatch(key: int, ask: int) -> void:
+	if not _patches.has(key):
+		return
+	var keep: Array = []
+	for pt in _patches[key]:
+		if int(pt[1]) < ask:
+			if is_instance_valid(pt[0]):
+				(pt[0] as Node).queue_free()
+		else:
+			keep.append(pt)
+	if keep.is_empty():
+		_patches.erase(key)
+	else:
+		_patches[key] = keep
 
 
 ## What stops you in one chunk: a box for every run of rock or water that has
@@ -416,7 +614,8 @@ func _renew() -> void:
 			if info.has("solid"):
 				var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
 				_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, map.frozen()))
+		_asks += 1
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, map.frozen(), _asks))
 
 
 # --- The light (version 68: land_light.gd) ------------------------------------------------------------------------

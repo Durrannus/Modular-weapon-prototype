@@ -18,7 +18,7 @@ const LINES := {
 		"text": "Oi! Big one! Get me out of here and I'll make it worth your while."},
 	"pip_room": {"who": "Pip", "db": 0.7, "when": "Back at the forge, wanting a room", "in": "not yet: Pip's room is not built",
 		"text": "I'm not sleeping on stairs. Dig me a room, get a bed in it, and I'll open shop."},
-	"pip_bronze": {"who": "Pip", "db": 5.9, "when": "You look at the locked bronze recipe", "in": "not yet: the goat-hide rug's lock is not built",
+	"pip_bronze": {"who": "Pip", "db": 5.9, "when": "You look at the locked bronze recipe", "in": "folk.gd buy (version 137): bronze picked in his shop without a goat-hide rug",
 		"text": "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."},
 	"pip_waystone": {"who": "Pip", "db": 1.2, "when": "Pointing you to the first waystone", "in": "not yet: the game's waystone is at the Watchpost, not by the quarry",
 		"text": "There's an old stone out by the quarry. Fix it and you won't wear your boots out."},

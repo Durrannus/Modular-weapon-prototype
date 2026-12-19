@@ -43,6 +43,7 @@ const vec3 TIN = vec3(1.0, 1.06, 1.1);
 const vec3 FUNGI = vec3(1.3, 1.1, 0.7);
 const float RIM = 1.05;                 // where a soft pool's light runs out (a share of its reach)
 const float FADE = 0.85;                // (a touch under a straight line, so the pool reaches about as far as the rings did)
+const float BLOCK_FADE = 14.0;           // version 137: map pixels a painted pool fades over past a rock's top in its way
 const float LAMP_FULL = 0.42;           // out to here a lamp's pool is at its brightest (the old inner ring)...
 const float PLAYER_FULL = 0.5;          // ...and the small light everybody carries
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -145,11 +146,20 @@ void fragment() {
 				continue;
 			}
 			bool blocked = false;
+			float into = 0.0;
 			for (int j = 1; j < 12; j++) {
 				if (top_at(mix(l.xy, p, float(j) / 12.0))) {
 					blocked = true;
+					into = (1.0 - float(j) / 12.0) * length(p - l.xy);
 					break;
 				}
+			}
+			// (Version 137, Darren: the light "just gets cut off rather than fading". The tiles' tops cut a pool in a
+			// straight line across the painted face, below its own ragged top: in the painted look the light fades out
+			// over BLOCK_FADE past where the way to the lamp first meets a top, and the picture's own top stops it.)
+			if (blocked && painted) {
+				lv *= clamp(1.0 - into / BLOCK_FADE, 0.0, 1.0);
+				blocked = lv <= L;
 			}
 			if (!blocked) {
 				L = lv;

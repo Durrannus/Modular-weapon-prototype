@@ -1542,14 +1542,26 @@ func _light() -> void:
 			tried[ck] = true
 			Painter.paint(m, ck.x, ck.y, ore)
 			if not ore.is_empty():
-				od = LandLight.make(m, ck.x, ck.y, ore)
+				LandLight.ORE_SHINES = true
+				od = LandLight.make(m, ck.x, ck.y, ore.duplicate())
+				LandLight.ORE_SHINES = false
 				break
 	var shine := 0
 	if not od.is_empty() and od["glow"] != null:
 		for e: Vector3i in ore:
 			if (od["glow"] as Image).get_pixel(e.x, e.y).r > 0.99:
 				shine += 1
-	_check(not ore.is_empty() and shine == ore.size(), "ore on a lit face of rock shines in its own colour (%d of %d)" % [shine, ore.size()])
+	_check(not ore.is_empty() and shine == ore.size(), "with the old switch on, ore on a lit face of rock shines in its own colour (%d of %d)" % [shine, ore.size()])
+	# Version 137 (Darren: "ore glows at night ... only with delver perk it should sparkle"): it shines no more.
+	if not ore.is_empty():
+		var ck2: Vector2i = od["at"]
+		var dim := LandLight.make(m, ck2.x, ck2.y, ore.duplicate())
+		var lit := 0
+		if dim["glow"] != null:
+			for e: Vector3i in ore:
+				if (dim["glow"] as Image).get_pixel(e.x, e.y).r > 0.1:
+					lit += 1
+		_check(lit == 0, "ore does not shine in the dark any more: only Ore Sense shows it (%d pixels lit)" % lit)
 	# The Scrapyard's rooms are no darker than one step: its fights must read.
 	var yard: Rect2i = m.sites["scrapyard"]["rect"]
 	var yc := yard.get_center()

@@ -1386,8 +1386,12 @@ func _found() -> void:
 	_check(PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 200.0) == "EPIC, IN THE CHEST" and PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 60.0) == "EPIC" and PackScreen.foot_state(silk, "EPIC, IN THE CHEST", 10.0) == "",
 		"(how it stands is cut to what comes before its comma, then to nothing, as the room runs out)")
 	loot.take_all(k, 0)
-	_check(grip in g.owned[0] and not str(loot.left_in(k, 0)).contains("part:"), "taken, it is theirs at the forge and gone from the chest")
-	_check(str(loot.said) == "Found the Cliffbone Grip", "and the screen says so: %s" % loot.said)
+	var carried := func(id): return g.tools.bag_of(0).count(Rarity.part_thing(id))
+	_check(not (grip in g.owned[0]) and int(carried.call(grip)) == 1 and not str(loot.left_in(k, 0)).contains("part:"),
+		"taken, it is in their inventory (version 137) and gone from the chest")
+	_check(str(loot.said) == "Found the Cliffbone Grip: take it to the forge to keep it", "and the screen says so: %s" % loot.said)
+	var kept: Array = loot.keep_parts(0)
+	_check(grip in g.owned[0] and int(carried.call(grip)) == 0 and kept == ["Cliffbone Grip"], "at the forge it is kept there, out of the inventory (%s)" % str(kept))
 	loot.find_part(0, grip)
 	_check(int((g.owned[0] as Array).count(grip)) == 1, "the very same part found again is kept once")
 	var twin := SwingBuild.found_id("cliffbone_grip", "rare", "bronze", -4)
@@ -1460,8 +1464,11 @@ func _found() -> void:
 		await _frames(3)
 		_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up %s" % Rarity.name_of(item) and pr.get("ink") == Rarity.ink(item)), "the prompt names it in its rarity's colour (%s)" % str(g.ui.prompts))
 		await _press(g.players[0], "interact_pressed")
+	var in_bag: Array = (g.tools.bag_of(0).slots as Array).filter(func(sl): return Rarity.is_part(str(sl[0])))
+	_check(in_bag.size() == 1 and (g.owned[0] as Array) == before and (lying.call() as Array).is_empty(), "picked up, it is in their inventory: %s" % [in_bag])
+	g.loot.keep_parts(0)
 	var new_parts: Array = (g.owned[0] as Array).filter(func(id): return not (id in before))
-	_check(new_parts.size() == 1 and not SwingBuild.found_bits(str(new_parts[0])).is_empty() and (lying.call() as Array).is_empty(), "picked up, it is theirs at the forge: %s" % [new_parts])
+	_check(new_parts.size() == 1 and not SwingBuild.found_bits(str(new_parts[0])).is_empty(), "and the forge keeps it: %s" % [new_parts])
 	# An ordinary enemy, with the odds made certain: one part, rolled by an enemy's weights. The moor's creatures and
 	# the wildlife leave none.
 	Loot.ELITE_PART = 0.0
@@ -1525,7 +1532,9 @@ func _lab_drop() -> void:
 	await _frames(3)
 	_check(g.ui.prompts.any(func(pr): return str(pr["text"]) == "Pick up Cairn Head" and pr.get("ink") == Rarity.INK["legendary"]), "the prompt names the Cairn Head in orange (%s)" % str(g.ui.prompts))
 	await _press(p, "interact_pressed")
-	_check("cairn_head" in g.owned[0] and (lying.call() as Array).size() == 3, "picked up, it is theirs at the forge")
+	_check(g.tools.bag_of(0).count(Rarity.part_thing("cairn_head")) == 1 and (lying.call() as Array).size() == 3, "picked up, it is in their inventory")
+	g.loot.keep_parts(0)
+	_check("cairn_head" in g.owned[0] and g.tools.bag_of(0).count(Rarity.part_thing("cairn_head")) == 0, "(and the forge keeps it)")
 	for d in (lying.call() as Array).duplicate():
 		drops._lift(d)
 	# The lab's page: a button for every part of the plan. On a controller the way in is the pause menu: A on its

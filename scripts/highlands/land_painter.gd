@@ -1107,6 +1107,41 @@ static func _tuft_fits(K: PackedByteArray, R: PackedByteArray, px: int, py: int,
 	return true
 
 
+const LAMP_FADE := 40.0        # open ground beside a lit floor takes a lamp's light, less and less out to this (pixels: version 137)
+const LAMP_EDGE := 0.55        # ... starting from this share of it at the floor's edge, where the floor's own light has come down to it
+const FLOOR_EDGE := 24.0       # ... over this much of the floor (pixels from its open edge)
+const FACE_FULL := 8.0         # the cut face over a lit floor takes its softer light whole this far up from the floor...
+const FACE_FADE := 64.0        # ... fading out by here (the painted face's height)
+
+const EDGE_STEP := [-1, 1, -KW, KW, -KW - 1, -KW + 1, KW - 1, KW + 1]
+
+
+## How far pixel (gx, gy) of tile i is from the nearest of its eight neighbours that is open ground (`open`: not floor,
+## rock or water) or else floor, at most `most`.
+static func _edge_d(K: PackedByteArray, i: int, gx: int, gy: int, open: bool, most: float) -> float:
+	var d := most
+	var x0 := float(gx)
+	var y0 := float(gy)
+	var x1 := float(T - 1 - gx)
+	var y1 := float(T - 1 - gy)
+	for n in 8:
+		var j: int = i + int(EDGE_STEP[n])
+		var k: int = K[j]
+		var hit := (k != FLOOR and k != LandMap.WATER and not LandMap.rocky(k)) if open else k == FLOOR
+		if not hit:
+			continue
+		match n:
+			0: d = minf(d, x0)
+			1: d = minf(d, x1)
+			2: d = minf(d, y0)
+			3: d = minf(d, y1)
+			4: d = minf(d, Vector2(x0, y0).length())
+			5: d = minf(d, Vector2(x1, y0).length())
+			6: d = minf(d, Vector2(x0, y1).length())
+			7: d = minf(d, Vector2(x1, y1).length())
+	return d
+
+
 static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray, ox: int, oy: int) -> void:
 	var level := PackedFloat32Array()     # 0 none, 1 the brightest (3 of LAMP_GAIN's levels)
 	level.resize(PX * PX)
@@ -1144,14 +1179,36 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 			if lv <= 0.0:
 				continue
 			var i := (y / T + PAD) * KW + x / T + PAD
+			var k: int = K[i]
+			# How much of the lamp's light this pixel takes (version 137, Darren: "lighting is weird when entering cave it
+			# just gets cut off rather than fading"): the floor all of it; open ground beside the floor (a tunnel's mouth
+			# onto the moor) less the further from it, out to LAMP_FADE; the cut face over the floor a softer light that
+			# fades out up it, by FACE_FADE; rock's dark tops and water none. Until now the light stopped dead at the edge
+			# of the floor's tiles and partway up the face, in straight lines.
+			var share := 1.0
 			var soft := false
-			if K[i] != FLOOR:
-				# The cut face of the rock north of a floor takes a softer light; its dark top takes none.
-				if not (LandMap.rocky(K[i]) and K[i + KW] == FLOOR and y % T >= FLOOR_RIM):
+			if k == FLOOR:
+				# Toward a tunnel's mouth the floor's light comes down to LAMP_EDGE at the open ground, so it carries on
+				# out over the moor with no edge.
+				share = lerpf(LAMP_EDGE, 1.0, clampf(_edge_d(K, i, x % T, y % T, true, FLOOR_EDGE) / FLOOR_EDGE, 0.0, 1.0))
+				if floored.get_pixel(x, y).a < 0.5:
+					share = minf(share, 0.7)           # grass showing at the floor's ragged edge
+			elif LandMap.rocky(k):
+				var up := -1.0
+				if K[i + KW] == FLOOR:
+					up = float(T - y % T)
+				elif LandMap.rocky(K[i + KW]) and K[i + 2 * KW] == FLOOR:
+					up = float(2 * T - y % T)
+				if up < 0.0:
 					continue
+				share = clampf(1.0 - (up - FACE_FULL) / (FACE_FADE - FACE_FULL), 0.0, 1.0)
 				soft = true
-			elif floored.get_pixel(x, y).a < 0.5:
-				continue              # grass showing at the floor's ragged edge
+			elif k == LandMap.WATER:
+				continue
+			else:
+				share = LAMP_EDGE * (1.0 - _edge_d(K, i, x % T, y % T, false, LAMP_FADE) / LAMP_FADE)
+			if share <= 0.0:
+				continue
 			var c := lit.get_pixel(x, y)
 			var lo := mini(int(lv), 2)
 			var f := lv - float(lo)
@@ -1162,4 +1219,8 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 				gain = 1.0 + (gain - 1.0) * 0.42
 				warm = Vector3.ONE + (warm - Vector3.ONE) * 0.5
 				add *= 0.4
+			if share < 1.0:
+				gain = 1.0 + (gain - 1.0) * share
+				warm = Vector3.ONE + (warm - Vector3.ONE) * share
+				add *= share
 			lit.set_pixel(x, y, Color(minf(c.r * gain * warm.x + add.x, 1.0), minf(c.g * gain * warm.y + add.y, 1.0), minf(c.b * gain * warm.z + add.z, 1.0)))
