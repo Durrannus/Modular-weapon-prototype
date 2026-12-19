@@ -50,6 +50,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -1640,15 +1641,14 @@ func _draw_aim() -> void:
 	var lines := aim_lines()
 	if lines.is_empty():
 		return
+	if Hud.covered:      # (version 135: it hides while a menu is open)
+		return
+	# The no-plates look (version 135): the words on a soft shade, a pale diamond before them.
 	var r := aim_rect()
-	if not Art.draw_nine(panel, "swing/ui/well.png", r, 3):
-		panel.draw_rect(r, Color("#0f0b18"))
-	var mark := Art.texture("hud/objective_mark.png")
-	if mark != null:
-		panel.draw_texture(mark, r.position + Vector2(5, 6))
-	var pix := Art.font(Art.TEXT)
+	Plain.shade(panel, r, 90.0 / 255.0)
+	Plain.diamond(panel, r.position + Vector2(8, 8), 3.0, Plain.HEAD)
 	for n in lines.size():
-		panel.draw_string(pix, r.position + Vector2(16, 12.0 + 12.0 * float(n)), str(lines[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK)
+		Plain.text(panel, r.position + Vector2(15, 2.0 + 12.0 * float(n)), str(lines[n]))
 
 
 ## Where the quests are listed: the top right corner, or under the second player's bars; under the small map

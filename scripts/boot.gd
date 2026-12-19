@@ -21,6 +21,7 @@ const Session := preload("res://scripts/net/session.gd")
 const Net := preload("res://scripts/net/net.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Lab := preload("res://scripts/lab.gd")
+const Settings := preload("res://scripts/settings.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Save := preload("res://scripts/save.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
@@ -36,7 +37,9 @@ var notice := ""   # shown once on the title screen ("Your friend left the game.
 
 
 func _ready() -> void:
-	# The lab's numbers (scripts/lab.gd), if this computer has changed any.
+	# The player's settings (version 135), then the lab's numbers (scripts/lab.gd), if this computer has changed any:
+	# a lab line wins over a setting.
+	Settings.start()
 	Lab.start()
 	var args := OS.get_cmdline_user_args()
 	if "cave" in args:

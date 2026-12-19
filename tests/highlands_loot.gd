@@ -519,7 +519,9 @@ func _chest() -> void:
 	_check(g._character_now(0).get("coins") == purse.coins and g._character_now(0).get("memory") == purse.memory, "the character knows its coins and Memory")
 	# The purse on the screen.
 	var r: Rect2 = loot.purse_rect(0)
-	_check(Rect2(0, 0, 640, 360).encloses(r.grow(4)) and r.position.x > 10.0 + 92.0, "the purse is drawn beside the health bar (%s)" % str(r))
+	# (Version 135, the menus kit's HUD: on the row under the health bar, after the level.)
+	_check(Rect2(0, 0, 640, 360).encloses(r.grow(4)) and r.position.x > g.levels.level_end() and r.position.y > 7.0 + 11.0,
+		"the purse is drawn under the health bar, after the level (%s)" % str(r))
 	_check(not r.grow(4).intersects(g.tools.belt_rect(0).grow(4)), "clear of the tool belt")
 	# A richer chest.
 	var s := _kind(g, "site")

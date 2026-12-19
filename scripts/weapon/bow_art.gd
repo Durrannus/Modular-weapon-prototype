@@ -387,8 +387,8 @@ static func joined(limbs: String, grip: String) -> Dictionary:
 	if not is_new("limbs", limbs) or not is_new("grips", grip):
 		return {}
 	var key := "bow|%s|%s|%s" % [art(limbs), art(grip), SwingBuild.metal_of(limbs)]
-	if Joined._made.has(key):
-		return Joined._made[key]
+	if Joined.has(key):
+		return Joined.made(key)
 	var bow := _pic("limbs", limbs, "forge")
 	var g := _pic("grips", grip, "forge", limbs)
 	if bow == null or g == null:
@@ -406,11 +406,14 @@ static func _draw_new_forge(ci: CanvasItem, limbs: String, grip: String, string:
 	cord = Color(cord.r * tint.r, cord.g * tint.g, cord.b * tint.b, cord.a * tint.a)
 	var top: Vector2 = ends[0]
 	var bottom: Vector2 = ends[1]
+	# The limbs and the grip are one picture, put together by the join rule (version 121); the forge's new look
+	# (version 135) lays its aura under the string.
+	var whole := joined(limbs, grip)
+	if whole.has("aura"):
+		ci.draw_texture_rect(whole["aura"], Rect2(origin + (whole["aura_at"] as Vector2), whole["aura_size"]), false, tint)
 	ci.draw_rect(Rect2(origin + top, Vector2(2, bottom.y - top.y + 1.0)), cord)
 	var bow := _pic("limbs", limbs, "forge")
 	var g := _pic("grips", grip, "forge", limbs)
-	# The limbs and the grip are one picture, put together by the join rule (version 121).
-	var whole := joined(limbs, grip)
 	if not whole.is_empty():
 		ci.draw_texture(whole["tex"], origin + (whole["at"] as Vector2), tint)
 	else:

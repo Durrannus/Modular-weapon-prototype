@@ -105,6 +105,7 @@ func cutscene(dir: String, two_players: bool, done: Callable) -> void:
 	_cut_bed = AudioStreamPlayer.new()
 	_cut_bed.stream = Sfx.stream("storm")
 	_cut_bed.volume_db = CUT_BED_DB
+	_cut_bed.bus = Sfx.Settings.bus("Sounds")
 	_cut_bed.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_cut_bed)
 	_cut_bed.play()

@@ -396,8 +396,8 @@ static func joined(blade: String, grip: String, pommel := "", crystal := "") -> 
 		return {}
 	var metal := metal_for(blade)
 	var key := "%s|%s|%s|%s|%s" % [art(blade), art(grip), art(pommel), art(crystal), metal]
-	if Joined._made.has(key):
-		return Joined._made[key]
+	if Joined.has(key):
+		return Joined.made(key)
 	var blade_tex := part_texture("blades", blade, scale)
 	var grip_tex := part_texture("grips", grip, scale, metal)
 	if blade_tex == null or grip_tex == null:
@@ -433,6 +433,8 @@ static func draw(ci: CanvasItem, blade: String, grip: String, line: Array, scale
 	# On a hammer's or a staff's neck a band is the narrow one drawn for a bow's limb.
 	var head_host := "blade" if _weapon("blades", blade) == "sword" else "limb"
 	if not whole.is_empty():
+		if whole.has("aura"):
+			ci.draw_texture_rect(whole["aura"], Rect2(origin + (whole["aura_at"] as Vector2), whole["aura_size"]), false, tint)
 		ci.draw_texture(whole["tex"], origin + (whole["at"] as Vector2), tint)
 		crystal = ""
 		pommel = ""

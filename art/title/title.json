@@ -1,45 +1,16 @@
 {
- "note": "Title screen background, second design, 12 November (the fight: four players, four weapons, four abilities, against the forge guardian). 320 x 180 art pixels at scale 2, like the opening cutscene. Layers back to front. Everything that moves except the roof smoke is baked into the 'front' loop, so no code embers are needed. The first design (sunrise headland) is kept in design1/.",
- "scale": 2,
+ "note": "Title screen background, third design, version 135 (the new menus): the painted Highlands' cave clearing by day, taken from the game and darkened on the left behind the menu (tools/new_art/title_view.py; the menus thread's title.png). 'fit' draws a picture over the whole screen whatever its size (this one is 1280 x 720, one of its pixels to a window pixel). 'look': 'plain' draws the words and the menu in the new menus' look (scripts/ui/plain.gd). The second design (the fight with the forge guardian: back.png, smoke.png, front.png, 48 frames at 8 a second) and the first (design1/) are no longer drawn.",
+ "scale": 1,
  "size": [
-  320,
-  180
+  640,
+  360
  ],
  "layers": [
   {
-   "file": "back.png"
-  },
-  {
-   "file": "smoke.png",
-   "at": [
-    0,
-    0
-   ],
-   "scroll": [
-    -3.0,
-    0
-   ]
-  },
-  {
-   "file": "front.png",
-   "frames": 48,
-   "fps": 8,
-   "cols": 8
+   "file": "highlands.png",
+   "fit": true
   }
  ],
- "logo": {
-  "at": [
-   14,
-   12
-  ]
- },
- "menu": {
-  "at": [
-   14,
-   60
-  ],
-  "width": 100,
-  "plate": 0.45
- },
+ "look": "plain",
  "music": "cave_calm"
 }

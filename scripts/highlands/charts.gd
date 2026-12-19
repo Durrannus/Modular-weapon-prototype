@@ -32,6 +32,8 @@ extends Node
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -86,11 +88,15 @@ uniform sampler2D seen : filter_nearest;
 uniform sampler2D palette : filter_nearest;
 uniform sampler2D snow : filter_nearest;
 uniform bool all_seen = false;
+uniform bool clear_dark = false;
 void fragment() {
 	int k = int(texture(TEXTURE, UV).r * 255.0 + 0.5);
 	bool s = texture(seen, UV).r > 0.5 || all_seen;
 	int row = texture(snow, UV).r > 0.5 ? 1 : 0;
 	COLOR = texelFetch(palette, ivec2(s ? k : 15, s ? row : 0), 0);
+	if (clear_dark && max(COLOR.r, max(COLOR.g, COLOR.b)) < 70.0 / 255.0) {
+		COLOR.a = 0.0;
+	}
 }
 """
 
@@ -101,6 +107,7 @@ var rig                            # the camera (camera_rig.gd)
 var allowed := true                # the game says whether the whole map may be opened now
 var can_swap := false              # the test setup's weapon swap has the right stick's click
 
+var corner_mat: ShaderMaterial     # the small map's own copy of the map's look (version 135)
 var explored := PackedByteArray()  # SIZE x SIZE: 255 where somebody has seen the land, 0 where nobody has
 var is_open := false
 var clock := 0.0
@@ -173,7 +180,10 @@ func _ready() -> void:
 	corner_land = Control.new()
 	corner_land.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	corner_land.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	corner_land.material = mat
+	# (Version 135: the small map is a little see-through, the unseen land and the rock left out: its own copy.)
+	corner_mat = mat.duplicate()
+	corner_mat.set_shader_parameter("clear_dark", true)
+	corner_land.material = corner_mat
 	corner.add_child(corner_land)
 	corner_land.draw.connect(_draw_corner_land)
 	corner_marks = Control.new()
@@ -327,6 +337,9 @@ func _process(delta: float) -> void:
 	clock += delta
 	if mat != null:
 		mat.set_shader_parameter("all_seen", lab_on())
+	if corner_mat != null:
+		corner_mat.set_shader_parameter("all_seen", lab_on())
+		corner_mat.set_shader_parameter("clear_dark", Hud.fresh(players.size()))
 	var shown := _corner_shown()
 	corner.visible = shown
 	if shown:
@@ -443,7 +456,7 @@ func set_world_data(d: Dictionary) -> void:
 # --- Looks only ---------------------------------------------------------------------------------
 
 func _corner_shown() -> bool:
-	if get_tree().paused or is_open:
+	if get_tree().paused or is_open or Hud.covered:      # (version 135: it hides while a menu is open)
 		return false
 	if game != null and game.ui != null and (game.ui.busy() or game.ui.fade > 0.5):
 		return false
@@ -463,7 +476,11 @@ func corner_from() -> Vector2:
 
 func _draw_corner() -> void:
 	var r := rect()
-	if not Art.draw_nine(corner, "swing/ui/well.png", r.grow(3.0), 3):
+	# The no-plates look (version 135, one player): no frame, the map a little see-through over a soft shade.
+	corner_land.self_modulate.a = 0.85 if Hud.fresh(players.size()) else 1.0
+	if Hud.fresh(players.size()):
+		Plain.shade(corner, r.grow(1.0), 80.0 / 255.0, 3)
+	elif not Art.draw_nine(corner, "swing/ui/well.png", r.grow(3.0), 3):
 		corner.draw_rect(r.grow(3.0), PLATE)
 	if day_shown():
 		_draw_day(corner, day_rect())

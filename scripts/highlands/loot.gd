@@ -115,6 +115,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -1636,9 +1637,14 @@ func purse_rect(i: int) -> Rect2:
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var w := 15.0 + _head_width(str(purse.coins)) + 2.0
 	if Hud.fresh(players.size()):
-		# The new look (version 92): the coins are on the health plate, under LEVEL, in the row of the dodge pips.
-		var more: float = float(game.levels.bar_extra(i)) if game != null and "levels" in game and game.levels != null else 0.0
-		return Rect2(MARGIN + Hud.NUMBER_X - 2.0, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
+		# The new look (version 92): the coins are on the health plate. Since version 135 (the menus kit's HUD) on the
+		# row under the health bar and its meter, after the level: "LEVEL 4  (coin) 24".
+		var lv = game.levels if game != null and "levels" in game else null
+		var more: float = float(lv.bar_extra(i)) if lv != null else 0.0
+		var x := MARGIN + Hud.NUMBER_X - 2.0
+		if lv != null:
+			x = roundf(float(lv.level_end()) + 9.0)
+		return Rect2(x, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
 	if not held.is_empty():
 		w += 5.0 + 17.0 * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
@@ -1666,8 +1672,9 @@ func _draw_hud() -> void:
 		if Hud.fresh(players.size()):
 			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
 			# their own, right of it.
-			ItemArt.draw(panel, "hud_coin", r.position)
-			_head(str(purse.coins), r.position + Vector2(14, 11), INK.lerp(AMBER, lit_c))
+			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			ItemArt.draw(panel, "hud_coin", r.position, 1.0, Color(1, 1, 1, fade))
+			Plain.text(panel, r.position + Vector2(13, 0.5), str(purse.coins), "text", Color(Plain.CREAM.lerp(AMBER, lit_c), fade))
 			var kept_at := kept_rect(i)
 			var screen = _screen()
 			if kept_at.size.x > 0.0 and not (screen != null and screen.is_open(i)):      # (the bag shows them then)

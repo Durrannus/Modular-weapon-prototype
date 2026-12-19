@@ -25,6 +25,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Music := preload("res://scripts/music.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 
 const SCENE := "title/title.json"
 const DIR := "title/"
@@ -272,6 +273,10 @@ func _draw_layer(n: Node2D, l: Dictionary) -> void:
 	var size := Vector2(float(tex.get_width() / cols), float(tex.get_height() / rows))
 	var frame := int(t * float(l.get("fps", 0.0))) % frames
 	var src := Rect2(Vector2((frame % cols) * size.x, (frame / cols) * size.y), size)
+	if bool(l.get("fit", false)):
+		# (version 135) the whole screen, whatever the picture's size: a 1280 x 720 one is drawn a pixel to a window pixel
+		n.draw_texture_rect_region(tex, Rect2(Vector2.ZERO, SCREEN / art_scale), src)
+		return
 	var at := _pair(l.get("at"), Vector2.ZERO)
 	var bob = l.get("bob")
 	if bob is Array and bob.size() >= 3:
@@ -358,6 +363,9 @@ func _words(f: Font, at: Vector2, text: String, size: int, col: Color) -> void:
 
 
 func _draw_title() -> void:
+	if str(scene.get("look", "")) == "plain":
+		_draw_plain()
+		return
 	var silk := Art.font("Silkscreen-Regular")
 	var pix := Art.font(Art.TEXT)
 	if scene.get("layers", []).is_empty():
@@ -442,6 +450,64 @@ func _draw_title() -> void:
 		right -= 16.0
 
 	# Up out of black when the screen opens, and back down to it when a game starts.
+	var dark := maxf(1.0 - t / FADE_IN, 0.0 if leaving.is_empty() else leave_t / FADE_OUT)
+	if dark > 0.0:
+		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.05, minf(dark, 1.0)))
+
+
+## THE NEW LOOK (version 135, the menus build kit's title.png): the name over a list of words on the darkened left of
+## the picture, the one you are on in a pale gold frame, what it is under the list, the buttons along the foot. No
+## glint along the name (Claude's choice: the mock-up has none).
+const PLAIN_MENU := Vector2(50, 130)
+const PLAIN_STEP := 23.0
+const PLAIN_W := 159.0
+
+
+func _draw_plain() -> void:
+	Plain.text(root, Vector2(48, 55), NAME, "big", Color8(246, 232, 200))
+	Plain.text(root, Vector2(50, 85), "PROTOTYPE", "caps", Plain.HEAD)
+	rects = []
+	for i in ITEMS.size():
+		var at := Vector2(PLAIN_MENU.x, PLAIN_MENU.y + i * PLAIN_STEP)
+		var r := Rect2(at.x - 9.0, at.y - 4.0, PLAIN_W, 19.0)
+		rects.append(r)
+		var on := i == cursor
+		if on:
+			Plain.box(root, r, 8, Color(Plain.SEL, 24.0 / 255.0), Color(Plain.SEL, 200.0 / 255.0), 2)
+		Plain.text(root, at + Vector2(0, -1.0 if on else 0.0), str(ITEMS[i][1]), "bold" if on else "text", Plain.CREAM if on else Plain.DIM)
+	var y := PLAIN_MENU.y + ITEMS.size() * PLAIN_STEP + 10.0
+	for l in Plain.lines(str(ITEMS[cursor][2]), "text", 236.0):
+		Plain.text(root, Vector2(PLAIN_MENU.x, y), str(l), "text", Plain.DIM)
+		y += 12.0
+	# News from the last game, top middle.
+	if notice != "":
+		var nw := Plain.width(notice)
+		Plain.shade(root, Rect2(floorf((SCREEN.x - nw) * 0.5) - 8.0, 6.0, nw + 16.0, 16.0), 0.6)
+		Plain.text(root, Vector2(floorf((SCREEN.x - nw) * 0.5), 9.0), notice, "text", EMBER)
+	# The buttons along the foot, and who is playing at the right.
+	var pad: bool = (joined.is_empty() and not Input.get_connected_joypads().is_empty()) or (not joined.is_empty() and joined[0][0] == "pad")
+	var items: Array
+	if joined.is_empty():
+		items = [["pad_a" if pad else "", "join" if pad else "Enter or A: join"]]
+	elif pad:
+		items = [["pad_a", "choose"], ["pad_b", "back"]]
+	else:
+		items = [["", "Enter: choose"], ["", "Backspace: back"]]
+	Plain.prompts(root, Vector2(PLAIN_MENU.x, 320.0), items)
+	var right := SCREEN.x - 50.0
+	for i in range(MAX_PLAYERS - 1, -1, -1):
+		var here := i < joined.size()
+		if not here and i != joined.size():
+			continue
+		var words := "A or Enter to join"
+		if here:
+			words = "Keyboard + mouse" if joined[i][0] == "kbm" else "Controller %d" % (int(joined[i][1]) + 1)
+		var w := Plain.width(words, "small")
+		right -= w
+		Plain.text(root, Vector2(right, 324.0), words, "small", Plain.CREAM if here else Color(Plain.DIM, 0.8 if fmod(t, 1.0) < 0.6 else 0.45))
+		right -= 18.0
+		Plain.text(root, Vector2(right, 324.0), "P%d" % (i + 1), "caps", PLAYER_COLORS[i] if here else Plain.DIM)
+		right -= 16.0
 	var dark := maxf(1.0 - t / FADE_IN, 0.0 if leaving.is_empty() else leave_t / FADE_OUT)
 	if dark > 0.0:
 		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.05, minf(dark, 1.0)))

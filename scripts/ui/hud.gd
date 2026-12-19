@@ -26,6 +26,7 @@ var clock := 0.0
 var trail: Array = []      # per player: the pale bar that trails behind lost health, 0..1
 var under_bar := 0.0       # room kept right under every health bar for something drawn by somebody else (the Highlands' Memory bar)
 var under_more: Callable   # (player index) -> more room under one player's bar (the Highlands' Payback meter), or unset
+var dim_rect: Control     # the new look's dimmer (version 135)
 var bottom_fade := 1.0     # the new look: how much of the two bottom bars shows (tools.gd lowers it while a foe in a fight is under them)
 
 ## THE NEW LOOK (version 92). Darren, 1 December 2026, on the Art builder's mock-up
@@ -39,6 +40,9 @@ var bottom_fade := 1.0     # the new look: how much of the two bottom bars shows
 ##     it and its wait as a dark wedge that shrinks clockwise.
 ##   - The swing path's chain is not on the screen: its facts are on the inventory's Character page.
 static var new_look := false
+## A menu is open over the Highlands (the inventory, the Character page, a chest: version 135). The world is dimmed
+## under the HUD (the dimmer, a layer of its own under it), the top left fades, the small map and the goal hide.
+static var covered := false
 
 signal pause_pressed
 signal invincible_pressed
@@ -46,6 +50,7 @@ signal swap_pressed
 signal lab_pressed
 
 const Net := preload("res://scripts/net/net.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -75,6 +80,17 @@ func _ready() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
 	panel.draw.connect(_draw_hud)
+	# The new look's dimmer: under every layer of the HUD, over the world (version 135).
+	var dimmer := CanvasLayer.new()
+	dimmer.layer = 4
+	add_child(dimmer)
+	dim_rect = Control.new()
+	dim_rect.size = SIZE
+	dim_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dimmer.add_child(dim_rect)
+	dim_rect.draw.connect(func():
+		if covered and fresh(players.size()) and mode == "highlands":
+			Plain.dim(dim_rect))
 	# The arena's two switches as buttons, top right (their keys do the same).
 	pause_button = _switch(6.0)
 	pause_button.pressed.connect(func(): pause_pressed.emit())
@@ -138,6 +154,8 @@ func _process(delta: float) -> void:
 		var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
 		trail[i] = maxf(frac, (trail[i] if trail[i] != null else frac) - delta * 0.45)
 	panel.queue_redraw()
+	if dim_rect != null:
+		dim_rect.queue_redraw()
 
 
 func _holds(p, kind: String) -> bool:
@@ -534,8 +552,11 @@ static func ability_slot(n: int, k: int) -> Rect2:
 ## How far the row under the bars (pips, coins) is moved down for this player beyond the Memory bar: a staff's mana
 ## bar, and whatever `more` the Highlands' levels ask for (a Warden's Payback meter).
 static func row_drop(p, more := 0.0) -> float:
-	var mana := 7.0 if is_instance_valid(p) and p.weapon.get("weapon", "sword") == "staff" and not p.is_down else 0.0
-	return mana + more
+	if not is_instance_valid(p) or p.is_down:
+		return more
+	var held := str(p.weapon.get("weapon", "sword"))
+	var meter := 7.0 if held == "staff" or (held == "bow" and new_look and int(p.QUIVER) > 0) else 0.0
+	return meter + more
 
 
 ## The health plate, top left.
@@ -572,67 +593,86 @@ func _fa(c: Color) -> Color:
 
 
 func _draw_fresh(p) -> void:
+	# THE NO-PLATES LOOK (version 135, Darren's "Build it"; the build kit's screens/hud.png): no plate behind the top
+	# left, a rounded health bar with its number, the weapon's meter under it, the dodges under the number (the level
+	# and the coins on the row under the meter: levels.gd, loot.gd); while a menu is open the
+	# world is dimmed (the dimmer, a layer under this one) and this top left fades to Plain.HUD_FADE.
+	var fade := Plain.HUD_FADE if covered else 1.0
 	var x := MARGIN
-	var y := 7.0
+	var y := 8.0
 	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
-	var mana_drop := 7.0 if _holds(p, "staff") and not p.is_down else 0.0
-	var drop := under_bar + mana_drop + more
-	var plate := health_plate(p)
-	if not Art.draw_nine(panel, "swing/ui/well.png", plate, 3):
-		panel.draw_rect(plate, WELL)
-	var bar := Vector2(x, y)
-	# Health: the frame, the pale trail of what was just lost, then what is left (as it was).
+	var meter := row_drop(p) > 0.0
+	var drop := under_bar + row_drop(p) + more
+	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
+	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
-	var frame := Art.texture("hud/hp_frame.png")
-	if frame != null:
-		panel.draw_texture(frame, bar)
-	else:
-		panel.draw_rect(Rect2(bar, BAR), Color(0, 0, 0, 0.6))
 	var was: float = trail[0] if trail.size() > 0 and trail[0] != null else frac
-	var lost := Art.texture("hud/hp_lost.png")
-	if lost != null and was > frac:
-		var lw := roundf(FILL.x * was)
-		panel.draw_texture_rect_region(lost, Rect2(bar + FILL_AT, Vector2(lw, FILL.y)), Rect2(0, 0, lw, FILL.y))
-	var fill := Art.texture("hud/hp_fill_a.png")
-	var fw := ceilf(FILL.x * frac)
-	if fill != null:
-		panel.draw_texture_rect_region(fill, Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), Rect2(0, 0, fw, FILL.y))
-	else:
-		panel.draw_rect(Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), PLAYER_COLORS[0])
-	if mana_drop > 0.0:
-		_draw_mana(p, bar + Vector2(0, 11 + under_bar + more))
-	# The number, beside the bar: what is left in the bright ink, then what a full bar is.
-	var nx := x + NUMBER_X
+	_health_bar(track, frac, was, fade)
+	if meter and _holds(p, "staff"):
+		_draw_mana(p, Vector2(x, 18.0 + under_bar + more))
+	elif meter and _holds(p, "bow"):
+		_draw_arrows(p, Vector2(x, 18.0 + under_bar + more), fade)
+	# The number, beside the bar: what is left, then what a full bar is.
 	var left := "%d" % ceili(p.hp)
-	_head(left, Vector2(nx, y + 10), INK)
-	_head("/%d" % roundi(p.max_hp), Vector2(nx + _head_width(left) + 1.0, y + 10), FAINT)
-	# Dodge charges, or the bad news.
+	var nx := x + NUMBER_X
+	nx += Plain.text(panel, Vector2(nx, y - 3.0), left, "text", Color(Plain.CREAM, fade))
+	Plain.text(panel, Vector2(nx, y - 3.0), "/%d" % roundi(p.max_hp), "text", Color(Plain.DIM, fade))
+	# Dodge charges, or the bad news: under the number (since version 135, after the Overseer's look: the level and
+	# the coins have the row under the meter, as the kit; a lone pip there read as a stray dot). A single dodge shows
+	# its pip only while it comes back, as a stamina wheel does; more than one show all the time.
+	var under := Vector2(x + NUMBER_X, y + 10.0)
 	if p.is_down:
-		_head("Knocked out", Vector2(bar.x + 2, y + 22 + drop), EMBER)
-	else:
-		var full_pip := Art.texture("hud/pip_full.png")
-		var empty_pip := Art.texture("hud/pip_empty.png")
+		Plain.text(panel, under, "Knocked out", "text", Color(EMBER, fade))
+	elif p.DODGE_MAX_CHARGES > 1 or p.dodge_charges < p.DODGE_MAX_CHARGES:
 		for d in maxi(p.DODGE_MAX_CHARGES, p.dodge_charges):
-			var at := Vector2(bar.x + 2 + d * 10, y + 15 + drop)
+			var at := under + Vector2(3.0 + d * 8.0, 5.0)
 			var have: bool = d < p.dodge_charges
-			if full_pip == null or empty_pip == null:
-				panel.draw_circle(at + Vector2(4, 4), 3.0, TEAL if have else FAINT)
-				continue
-			panel.draw_texture(full_pip if have else empty_pip, at)
-			if d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
+			panel.draw_circle(at, 2.5, Color(0, 0, 0, 0.5 * fade))
+			panel.draw_circle(at, 2.0, Color(Plain.CREAM, fade) if have else Color(0.35, 0.33, 0.31, 0.8 * fade))
+			if not have and d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
 				var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
-				panel.draw_texture(full_pip, at, Color(1, 1, 1, back * 0.55))
-		# Which weapon is in their hand, where they can swap (where it was).
-		if show_weapon:
-			var held := str(p.weapon.get("weapon", "sword"))
-			var glyph := Art.texture("hud/weapon_%s.png" % held)
-			if glyph != null:
-				panel.draw_texture(glyph, Vector2(bar.x + 44, y + 13 + drop))
-			else:
-				_head(held.left(1), Vector2(bar.x + 46, y + 22 + drop), DIM)
+				panel.draw_circle(at, 2.0, Color(Plain.CREAM, back * 0.55 * fade))
 	_draw_ability_bar(p)
-	_draw_quiver(p)
 	_draw_spirit(p)
+
+
+## The new look's health bar in `r`: a dark rounded track, the trail of what was just lost, and what is left in the red
+## ramp (a light band along its top), with a faint pale edge.
+func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
+	Plain.box(panel, r, 8, Color(0, 0, 0, 140.0 / 255.0 * fade))
+	if was > frac:
+		Plain.box(panel, Rect2(r.position, Vector2(maxf(roundf(r.size.x * was), 4.0), r.size.y)), 8, Color(0.93, 0.85, 0.78, 0.45 * fade))
+	if frac > 0.0:
+		var w := maxf(roundf(r.size.x * frac), 4.0)
+		var ramp: Array = Plain.HEALTH
+		Plain.box(panel, Rect2(r.position, Vector2(w, r.size.y)), 8, Color(ramp[2], 235.0 / 255.0 * fade))
+		Plain.box(panel, Rect2(r.position + Vector2(1.0, 1.0), Vector2(maxf(w - 2.0, 1.0), 2.0)), 3, Color(ramp[3], 0.9 * fade))
+		Plain.box(panel, Rect2(r.position + Vector2(0.5, r.size.y - 2.0), Vector2(maxf(w - 1.0, 1.0), 1.5)), 2, Color(ramp[1], 0.9 * fade))
+	Plain.box(panel, r, 8, Color(0, 0, 0, 0), Color(1.0, 0.96, 0.86, 60.0 / 255.0 * fade))
+
+
+## A bow's arrows under the health bar (the build kit's HUD: "meters go under health", the Bible 14 December): a
+## small arrow for each the quiver holds, pale while it is there and dark once shot; while it reloads, a thin bar
+## filling in their place.
+func _draw_arrows(p, at: Vector2, fade: float) -> void:
+	var most := int(p.QUIVER)
+	if most <= 0:
+		return
+	var ink: Color = Color(Plain.CREAM, fade)
+	if p.reload_t > 0.0:
+		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
+		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(90, 3)), 3, Color(0, 0, 0, 0.55 * fade))
+		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(maxf(ceilf(90.0 * share), 2.0), 3)), 3, ink)
+		return
+	var full: int = p.quiver_left()
+	var step := minf(13.0, floorf(90.0 / float(most) * 2.0) * 0.5)
+	for k in most:
+		var col := ink if k < full else Color(0.35, 0.33, 0.31, 0.8 * fade)
+		var ax := at.x + float(k) * step
+		var ay := at.y + 2.5
+		var w := step - 2.0
+		panel.draw_line(Vector2(ax, ay), Vector2(ax + w - 2.0, ay), col, 1.0)
+		panel.draw_colored_polygon(PackedVector2Array([Vector2(ax + w, ay), Vector2(ax + w - 2.0, ay - 1.5), Vector2(ax + w - 2.0, ay + 1.5)]), col)
 
 
 ## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it
@@ -712,9 +752,6 @@ func _draw_ability_bar(p) -> void:
 	var pad: bool = p.input.on_pad()
 	var prompts: Array = SwingBuild.ABILITY_PROMPTS["pad" if pad else "kbm"]
 	var names: Array = SwingBuild.ABILITY_KEYS["pad" if pad else "kbm"]
-	var plate := ability_plate(n)
-	if not Art.draw_nine(panel, "swing/ui/well.png", plate, 3, _fa(Color.WHITE)):
-		panel.draw_rect(plate, _fa(WELL))
 	for b in n:
 		var a: Dictionary = list[b]
 		var slot := ability_slot(n, b)
@@ -723,9 +760,8 @@ func _draw_ability_bar(p) -> void:
 		var going: bool = p.hold_button == b or p.snipe_button == b or p.game_time - float(p.ability_used[b]) < 0.12
 		var since_no: float = p.game_time - float(p.ability_denied[b])
 		var at := slot.position + Vector2(roundf(sin(since_no * 70.0) * 1.5) if since_no < 0.2 else 0.0, 0.0)
-		if not Art.draw_nine(panel, "hud/ability_ready.png" if ready else "hud/ability_slot.png", Rect2(at, slot.size), 4, _fa(Color.WHITE)):
-			panel.draw_rect(Rect2(at, slot.size), _fa(PLATE))
-			panel.draw_rect(Rect2(at + Vector2(0.5, 0.5), slot.size - Vector2.ONE), _fa(EMBER if ready else FAINT), false, 1.0)
+		# (Version 135: a soft slot, no plate; a rune that can be used has a brighter edge.)
+		Plain.box(panel, Rect2(at, slot.size), 8, _fa(Color(0, 0, 0, 70.0 / 255.0)), _fa(Color(1, 1, 1, (90.0 if ready else 30.0) / 255.0)))
 		var ghost_out: bool = a["id"] == "ghostwield" and p.ghost_button == b and p.ghost_left > 0.0
 		var shield_out: bool = a["id"] == "bulwark" and p.bulwark_left > 0.0
 		var out_col: Color = SwingBuild.FITTINGS["bulwark"]["color"] if shield_out else GHOST
@@ -736,32 +772,29 @@ func _draw_ability_bar(p) -> void:
 		if spectre_left > 0.0:
 			out_left = spectre_left
 		ghost_out = ghost_out or shield_out or spectre_left > 0.0
-		var icon := Art.texture("swing/runes/%s_icon.png" % a["id"])
-		var face := Rect2(at + Vector2(3, 3), Vector2(24, 24))     # the icon's own square (its picture has a clear edge of 1)
+		var mid := Rect2(at, slot.size).get_center()
+		var face := Rect2(mid - Vector2(13, 13), Vector2(26, 26))     # the new icon's own square (52 window pixels)
 		# (Recharged but without the mana for it: the whole icon is dim.)
 		var dim := Color.WHITE if ready or ghost_out or charge < 1.0 else Color(0.55, 0.55, 0.6)
-		if icon != null:
-			panel.draw_texture(icon, at + Vector2(2, 2), _fa(dim))
-		else:
-			_head(str(a["id"]).substr(0, 1), at + Vector2(11, 19), _fa(AMBER if ready else FAINT))
+		Plain.draw_icon(panel, str(a["id"]), mid, 52, _fa(dim))
 		if ghost_out:
-			panel.draw_rect(Rect2(at + Vector2(1.5, 1.5), slot.size - Vector2(3, 3)), _fa(Color(out_col.r, out_col.g, out_col.b, 0.9)), false, 1.0)
-			panel.draw_rect(Rect2(face.position.x, face.end.y - 4.0, face.size.x, 3), _fa(Color(0.06, 0.05, 0.1, 0.85)))
-			panel.draw_rect(Rect2(face.position.x, face.end.y - 4.0, ceilf(face.size.x * out_left), 3), _fa(out_col))
+			Plain.box(panel, Rect2(at, slot.size).grow(-0.5), 8, Color(0, 0, 0, 0), _fa(Color(out_col.r, out_col.g, out_col.b, 0.9)), 2)
+			panel.draw_rect(Rect2(face.position.x + 2.0, face.end.y - 4.0, face.size.x - 4.0, 3), _fa(Color(0.06, 0.05, 0.1, 0.85)))
+			panel.draw_rect(Rect2(face.position.x + 2.0, face.end.y - 4.0, ceilf((face.size.x - 4.0) * out_left), 3), _fa(out_col))
 		elif charge < 1.0:
-			var wedge := wait_wedge(face, charge)
+			var wedge := wait_wedge(face.grow(-1.0), charge)
 			if wedge.size() >= 3:
-				panel.draw_colored_polygon(wedge, _fa(Color(WELL.r, WELL.g, WELL.b, 0.7)))
+				panel.draw_colored_polygon(wedge, _fa(Color(0.02, 0.02, 0.03, 0.66)))
 		if going:
-			panel.draw_rect(face, _fa(Color(1.0, 0.94, 0.7, 0.35)))
+			Plain.box(panel, face, 12, _fa(Color(1.0, 0.94, 0.7, 0.35)))
 		var since_back: float = p.game_time - float(p.ability_refunded[b])
 		if since_back < 0.14:
-			panel.draw_rect(face, _fa(Color(0.53, 0.83, 0.64, 0.5 * (1.0 - since_back / 0.14))))
-		# Its button, under it (it does not shake with the slot).
+			Plain.box(panel, face, 12, _fa(Color(0.53, 0.83, 0.64, 0.5 * (1.0 - since_back / 0.14))))
+		# Its button, under it (it does not shake with the slot), in pale stone.
 		var foot := Vector2(slot.position.x + 15.0, BARS_END - 3.0)
 		var tint := Color.WHITE if ready else Color(0.72, 0.72, 0.72)
-		if draw_prompt(panel, str(prompts[b]), foot, _fa(tint)) <= 0.0:
-			_head(names[b], Vector2(slot.position.x, foot.y - 2.0), _fa(INK if ready else FAINT), 8, AB_SLOT, HORIZONTAL_ALIGNMENT_CENTER)
+		if Plain.prompt(panel, str(prompts[b]), foot, _fa(tint)) <= 0.0:
+			Plain.text(panel, Vector2(slot.position.x, foot.y - 9.0), names[b], "caps", _fa(Plain.CREAM if ready else Plain.DIM), HORIZONTAL_ALIGNMENT_CENTER, AB_SLOT)
 
 
 ## The part of an ability's icon that is still to wait, as a shape: everything clockwise from `charge` of a turn

@@ -429,6 +429,10 @@ func _ready() -> void:
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
+	pause_menu.opened.connect(screens_changed)      # (version 135: no "press" prompt under the pause menu)
+	pause_menu.resumed.connect(screens_changed)
+	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
+	build_menu.closed.connect(screens_changed)
 	pause_menu.quitting.connect(save_now.bind(true))
 	if welcome:
 		ui.fade = 1.0
@@ -485,6 +489,7 @@ func _rules() -> void:
 func _exit_tree() -> void:
 	Art.solid_backings = false
 	HudScript.new_look = false
+	HudScript.covered = false
 	LandLight.reset()
 	Foe.fires = []
 	PlayerScript.SIZE = 1.0
@@ -742,6 +747,7 @@ func save_now(leaving := false, tell := true) -> bool:
 
 ## The clock: how long each save has been played, and the autosave.
 func _process(delta: float) -> void:
+	HudScript.covered = packs != null and packs.any_open()      # (version 135: the world dims under the HUD)
 	if note_panel != null and (save_note > 0.0 or note_panel.visible):
 		save_note = maxf(save_note - delta, 0.0)
 		note_panel.visible = save_note > 0.0
@@ -834,7 +840,35 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open)
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open) \
+		or (pause_menu != null and pause_menu.is_open())
+
+
+var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
+
+
+## A screen over the game was opened or closed (version 135): the world dims under the HUD while the inventory is open,
+## the small map and the goal hide, the top left fades. The inventory stops the game, so nothing would be drawn
+## again by itself: everything is asked to.
+func screens_changed() -> void:
+	HudScript.covered = packs != null and packs.any_open()
+	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
+	# the screens are hidden while it is open and shown again after.
+	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK)
+	if hide and _hidden_layers.is_empty():
+		for n in find_children("*", "CanvasLayer", true, false):
+			var c := n as CanvasLayer
+			if c.layer >= 1 and c.layer <= 9 and c.visible:
+				c.visible = false
+				_hidden_layers.append(c)
+	elif not hide:
+		for c in _hidden_layers:
+			if is_instance_valid(c):
+				(c as CanvasLayer).visible = true
+		_hidden_layers.clear()
+	propagate_call("queue_redraw")
+	if charts != null and charts.corner != null:
+		charts.corner.visible = charts._corner_shown()
 
 
 ## Somebody has closed their inventory: what was moved is saved.

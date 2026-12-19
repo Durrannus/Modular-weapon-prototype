@@ -23,6 +23,7 @@ const Gear := preload("res://scripts/highlands/gear.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -1051,7 +1052,10 @@ func _screen() -> void:
 			Bag.LAB_PACK = pack
 			Gear.LAB_SATCHEL = satchel
 			var plate: Rect2 = packs.plate(0)
-			var ok := _in(whole, plate) and plate.position.y - 12.0 >= 0.0      # (its tabs stand 12 over it: version 92)
+			# (Its tabs stand 12 over it since version 92; in the plain look of version 135 they are on it, and the
+			# buttons along its foot take N_FOOT.)
+			var ok := _in(whole, plate) and plate.position.y - (0.0 if packs.plain() else 12.0) >= 0.0
+			var foot_room: float = PackScreen.N_FOOT if packs.plain() else PackScreen.FOOT
 			var size: Vector2i = gear.size_of(0)
 			for n in bag.cap():
 				ok = ok and _in(plate, packs.slot_rect(0, n))
@@ -1059,8 +1063,8 @@ func _screen() -> void:
 				for cx in size.x:
 					var cr: Rect2 = packs.cell_rect(0, Vector2i(cx, cy))
 					ok = ok and _in(plate, cr) and cr.position.x >= packs.slot_rect(0, Bag.COLS - 1).end.x + 8.0
-			ok = ok and packs.slot_rect(0, bag.cap() - 1).end.y <= plate.end.y - PackScreen.FOOT + 1.0
-			ok = ok and packs.cell_rect(0, Vector2i(0, size.y - 1)).end.y <= plate.end.y - PackScreen.FOOT + 1.0
+			ok = ok and packs.slot_rect(0, bag.cap() - 1).end.y <= plate.end.y - foot_room + 1.0
+			ok = ok and packs.cell_rect(0, Vector2i(0, size.y - 1)).end.y <= plate.end.y - foot_room + 1.0
 			_check(ok, "%s and %s: every slot and cell is on the plate, clear of each other and of the words below" % [Bag.PACKS[pack]["name"], Gear.SATCHELS[satchel]["name"]])
 	Bag.LAB_PACK = 0
 	Gear.LAB_SATCHEL = 0
@@ -1404,7 +1408,7 @@ func _equipment() -> void:
 	var long: Array = packs._fit_rows([{"mark": "active", "words": ["Spectral Bulwark", "twice", "wider", "saved up", "on dodge"]}, {"mark": "passive", "words": ["Shards"]}])
 	var fits := true
 	for row in long:
-		fits = fits and pix_width(str(row["text"])) <= PackScreen.FIT_ROOM + 12.0
+		fits = fits and pix_width(str(row["text"])) <= packs.fit_room() + 12.0
 	_check(long.size() >= 3 and str(long[0]["name"]) == "Spectral Bulwark" and str(long[1]["mark"]) == "" and str(long[1]["name"]) == "" and str(long[1]["kind"]) == "active" and str(long[long.size() - 1]["text"]) == "Shards" and fits,
 		"threads that do not fit a line carry on along the next, with no mark of their own (%s)" % str(long.map(func(r): return r["text"])))
 	# The ruby seat (version 96): a line of its own after the runes, with the ruby in front of it, the seat's name
@@ -1420,7 +1424,7 @@ func _equipment() -> void:
 	var ruby_at := gilded.map(func(r): return r["kind"]).find("ruby")
 	var fit_all := true
 	for row in gilded:
-		fit_all = fit_all and pix_width(str(row["text"])) <= PackScreen.FIT_ROOM + 12.0
+		fit_all = fit_all and pix_width(str(row["text"])) <= packs.fit_room() + 12.0
 	_check(ruby_at >= 3 and gilded[ruby_at] == {"mark": "ruby", "kind": "ruby", "name": "Ruby:", "text": str(gilded[ruby_at]["text"])} and str(gilded[ruby_at]["text"]).begins_with("Ruby:")
 		and gilded.slice(ruby_at + 1).all(func(r): return r["mark"] == "" and r["kind"] == "ruby") and fit_all and gilded.size() <= 6,
 		"the ruby seat has its own line after the runes: %s" % str(gilded.map(func(r): return r["text"])))
@@ -1449,23 +1453,37 @@ func _equipment() -> void:
 	bag.take("stone", bag.count("stone"))
 	# The page and everything on it has its place.
 	var r: Rect2 = packs.plate(0)
-	var foot: float = r.position.y + PackScreen.CHAR_TALL - 60.0
-	_check(r.size.y == PackScreen.CHAR_TALL and r.position.y - 12.0 >= 0.0 and r.end.y <= g.tools.bar_plate(0).position.y - 2.0, "the Character page is on the screen, over the equipment bar (%s)" % str(r))
+	# (Version 135's plain look: the page is the inventory's plate, its tabs on it and its buttons along its foot.)
+	var plain: bool = packs.plain()
+	var foot: float = r.end.y - 22.0 if plain else r.position.y + PackScreen.CHAR_TALL - 60.0
+	var well: Vector2 = packs.eq_rect(0, 0).size if plain else PackScreen.WELL
+	_check(r.size.y == (PackScreen.N_PLATE.size.y if plain else PackScreen.CHAR_TALL) and r.position.y - (0.0 if plain else 12.0) >= 0.0 and r.end.y <= g.tools.bar_plate(0).position.y - 2.0, "the Character page is on the screen, over the equipment bar (%s)" % str(r))
 	var spots: Array = [packs.eq_rect(0, 0), packs.eq_rect(0, 1), packs.eq_rect(0, 2), packs.eq_rect(0, 3)]
 	var apart := true
 	for a in spots.size():
 		apart = apart and _in(r, spots[a]) and (spots[a] as Rect2).end.y <= foot
 		for b in range(a + 1, spots.size()):
 			apart = apart and not (spots[a] as Rect2).intersects(spots[b])
-	_check(apart and spots[0].size == PackScreen.WELL and spots[1].size == Vector2(PackScreen.WORN_BOX, PackScreen.WORN_BOX), "the weapon's well and the three worn places are on it, clear of each other and of the foot")
-	_check(packs.tab_rect(0, 0).end.x + 2.0 == packs.tab_rect(0, 1).position.x and packs.tab_rect(0, 1).end.y == r.position.y + 2.0 and packs.tab_rect(0, 0).position.x == r.position.x + 10.0, "the two tabs stand side by side on its top edge")
+	var worn_size := Vector2(PackScreen.N_WORN, PackScreen.N_WORN) if plain else Vector2(PackScreen.WORN_BOX, PackScreen.WORN_BOX)
+	_check(apart and spots[0].size == well and spots[1].size == worn_size, "the weapon's well and the three worn places are on it, clear of each other and of the foot")
+	if plain:
+		var t0: Rect2 = packs.tab_rect(0, 0)
+		var t1: Rect2 = packs.tab_rect(0, 1)
+		_check(t0.end.x < t1.position.x and t0.position.y == t1.position.y and r.encloses(t0) and r.encloses(t1) and t1.end.y <= packs.eq_rect(0, 0).position.y, "the two tabs stand side by side along its top")
+	else:
+		_check(packs.tab_rect(0, 0).end.x + 2.0 == packs.tab_rect(0, 1).position.x and packs.tab_rect(0, 1).end.y == r.position.y + 2.0 and packs.tab_rect(0, 0).position.x == r.position.x + 10.0, "the two tabs stand side by side on its top edge")
 	var tall := 0.0
 	for gr in groups:
-		tall += 11.0 + 12.0 * float((gr[1] as Array).size()) + 3.0
-	_check(r.position.y + 12.0 + tall <= foot, "its numbers end above the foot")
+		tall += (17.0 if plain else 14.0) + 12.0 * float((gr[1] as Array).size())
+	# (The plain look: the last group's 5 under it is no line.)
+	_check(r.position.y + (36.0 + tall - 5.0 if plain else 12.0 + tall) <= (r.end.y if plain else foot), "its numbers end above the foot (%d groups, %d high)" % [groups.size(), int(tall)])
+	var num_w: float = r.size.x - 305.0 if plain else PackScreen.NUM_W
 	for l in lines + [["Health", "999 / 999"], ["Defence", "20, 60% less"], ["Level", "20, 20 perks"], ["Crit", "100%, hits x2.5"], ["Ember hearts", "5 of 5"], ["Accessories", "12 in use"], ["Coins", "99999"]]:
-		_check(pix_width(str(l[0])) + 6.0 + pix_width(str(l[1])) <= PackScreen.NUM_W, "\"%s  %s\" fits the numbers' column" % [l[0], l[1]])
-	_check(PackScreen.FIT_X + PackScreen.NAME_ROOM < PackScreen.NUM_X and PackScreen.FIT_X + 11.0 + PackScreen.FIT_ROOM < PackScreen.NUM_X, "(the weapon's name and the fitted lines stop short of the numbers)")
+		_check(pix_width(str(l[0])) + 6.0 + pix_width(str(l[1])) <= num_w, "\"%s  %s\" fits the numbers' column" % [l[0], l[1]])
+	if plain:
+		_check(98.0 + 170.0 < 290.0 and 98.0 + 9.0 + packs.fit_room() < 290.0, "(the weapon's name and the fitted lines stop short of the numbers)")
+	else:
+		_check(PackScreen.FIT_X + PackScreen.NAME_ROOM < PackScreen.NUM_X and PackScreen.FIT_X + 11.0 + PackScreen.FIT_ROOM < PackScreen.NUM_X, "(the weapon's name and the fitted lines stop short of the numbers)")
 	# The whole weapon in its well, whatever it is.
 	# (Version 115: its grip and pommel are the approved parts' pictures, its iron blade the old one, a stand-in.
 	# Version 121: a Highlands character's wrapped grip and plain pommel are the anvil's tin grip and tin knob now, whose
@@ -1483,10 +1501,10 @@ func _equipment() -> void:
 		await _frames(3)
 		var size: Vector2 = packs.weapon_size(0)
 		var zoom: float = packs.weapon_zoom(0)
-		_check(size.x > 0.0 and size.x * zoom <= PackScreen.WELL.x - 4.0 + 0.01 and size.y * zoom <= PackScreen.WELL.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > PackScreen.WELL.y - 8.0),
+		_check(size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
 			"%s (%s): the whole of it fits the well (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
 		var named: Array = packs.name_rows(0)
-		_check(named.size() <= 2 and named.all(func(n): return pix_width(str(n)) <= PackScreen.NAME_ROOM), "(its name fits beside it: %s)" % str(named))
+		_check(named.size() <= 2 and named.all(func(n): return (Plain.width(str(n), "bold") <= 170.0 if plain else pix_width(str(n)) <= PackScreen.NAME_ROOM)), "(its name fits beside it: %s)" % str(named))
 		_check(packs.eq_rect(0, 3).end.y <= foot and packs.eq_rect(0, 1).position.y >= packs.worn_top(0) + 11.0, "(the worn places are still above the foot under it)")
 		_check(packs.stat(0, "Range" if kit[0] in ["staff", "bow"] else "Reach") != "", "(it shows its %s)" % ("range" if kit[0] in ["staff", "bow"] else "reach"))
 	g.swap_weapon(0, "sword")
@@ -1504,10 +1522,13 @@ func _equipment() -> void:
 		b.line = line
 		b.changed.emit()
 		await _frames(2)
-		var step: float = packs.fit_step(0)
+		var step: float = 12.0 if plain else packs.fit_step(0)
 		var last: float = r.position.y + 45.0 + float(many - 1) * step
-		_check(b.slot_count() == 6 and packs.fitted_rows(0).size() == many and step == (12.0 if many <= 5 else 11.0), "%d runes fitted: a line each, %d apart" % [many, int(step)])
-		_check(packs.worn_top(0) >= last + 3.0 and packs.worn_step(0) >= PackScreen.WORN_BOX and packs.eq_rect(0, 3).end.y <= foot and not packs.eq_rect(0, 1).intersects(packs.eq_rect(0, 2)) and not packs.eq_rect(0, 2).intersects(packs.eq_rect(0, 3)),
+		if plain:
+			last = r.position.y + 66.0 + 13.0 * float(packs.name_rows(0).size() - 1) + float(many) * step
+		_check(b.slot_count() == 6 and packs.fitted_rows(0).size() == many and (plain or step == (12.0 if many <= 5 else 11.0)), "%d runes fitted: a line each, %d apart" % [many, int(step)])
+		var spaced: bool = packs.eq_rect(0, 4).end.y + 12.0 <= foot if plain else packs.worn_step(0) >= PackScreen.WORN_BOX
+		_check(packs.worn_top(0) >= last + 3.0 and spaced and packs.eq_rect(0, 3).end.y <= foot and not packs.eq_rect(0, 1).intersects(packs.eq_rect(0, 2)) and not packs.eq_rect(0, 2).intersects(packs.eq_rect(0, 3)),
 			"(the three worn places still fit under them, %d apart, above the foot)" % int(packs.worn_step(0)))
 	b.trophy = 0
 	b._refit(b.grip_slots())

@@ -55,6 +55,7 @@ const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const UNIT := Art.PIXEL
@@ -1720,19 +1721,21 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	var n: int = Hud.actives(p)
 	var plate: Rect2 = Hud.equip_plate(n)
 	var pad: bool = p.input.on_pad()
-	var silk := Art.font("Silkscreen-Regular")
-	if not Art.draw_nine(ci, "swing/ui/well.png", plate, 3, _f(Color.WHITE)):
-		ci.draw_rect(plate, _f(Color("#0f0b18")))
+	# THE NO-PLATES LOOK (version 135; the build kit's screens/hud.png): soft rounded slots on the world, the picked
+	# one in the pale gold cursor, the slot's number small in its corner, the buttons in pale stone.
 	var lit := clampf(1.0 - (clock - h.picked_at) / 0.5, 0.0, 1.0)
+	var fade := _f(Color.WHITE).a
 	for k in HOTBAR:
 		var r: Rect2 = Hud.equip_slot(n, k)
 		var on: bool = k == h.slot
-		ci.draw_rect(r, _f(PLATE))
-		ci.draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2(1, 1)), _f(AMBER if on else FAINT), false, 1.0)
-		if on and lit > 0.0:
-			ci.draw_rect(Rect2(r.position + Vector2(1.5, 1.5), r.size - Vector2(3, 3)), _f(Color(AMBER.r, AMBER.g, AMBER.b, 0.6 * lit)), false, 1.0)
+		Plain.slot(ci, r, fade)
+		if on:
+			Plain.cursor(ci, r, Color(Plain.SEL, fade))
+			if lit > 0.0:
+				Plain.box(ci, r, 8, _f(Color(Plain.SEL.r, Plain.SEL.g, Plain.SEL.b, 0.25 * lit)))
 		var what := slot_of(i, k)
-		var tint := _f(Color.WHITE if on else Color(0.6, 0.6, 0.6))
+		var tint := _f(Color.WHITE if on else Color(0.75, 0.75, 0.75))
+		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 		if k == WEAPON_SLOT:
 			if what != "":
 				_draw_weapon_slot(ci, i, r, tint)
@@ -1744,22 +1747,19 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
 			ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
 			var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
-			if silk != null:
-				ci.draw_string(silk, Vector2(r.position.x, r.end.y - 1.0), str(count), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0, 8, _f((INK if count > 0 else FAINT).lerp(AMBER, fresh_in)))
-		if silk != null and not pad:
-			ci.draw_string(silk, r.position + Vector2(2, 7), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _f(AMBER if on else FAINT))
+			Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 	if not hints:
 		return
 	var use := use_rect(i)
 	var next := next_rect(i)
 	var foot := plate.end.y - 3.0
-	Hud.draw_prompt(ci, use_button(pad), Vector2(use.get_center().x, foot), _f(Color.WHITE))
-	Hud.draw_prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
+	Plain.prompt(ci, use_button(pad), Vector2(use.get_center().x, foot), _f(Color.WHITE))
+	Plain.prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
 	# A small arrow after it: the next one.
 	var ax := next.end.x + 2.0
 	var ay := next.position.y + floorf(next.size.y * 0.5) - 3.0
 	for step in 3:
-		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(DIM))
+		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(Plain.DIM))
 
 
 static func _prompt_size(name: String) -> Vector2:

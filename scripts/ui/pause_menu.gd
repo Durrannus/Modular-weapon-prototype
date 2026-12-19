@@ -1,10 +1,12 @@
 extends CanvasLayer
-## Esc pause menu: Resume, Fullscreen on/off, Back to title, Quit. Pauses the whole game.
+## Esc pause menu: Resume, Settings (version 135; Fullscreen is there now), Lab, Back to title, Quit. Pauses the whole game.
 ## Online it can't pause (the other player is still playing), so it is just a menu:
 ## the game carries on behind it and your character stands still.
 
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
+const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
 
 signal to_title
 signal resumed
@@ -28,6 +30,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	var back: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B and is_open()
 	if locked and not is_open():
 		return
+	# The Settings screen over it takes every press while it is up (B or Esc brings the list back).
+	if settings != null and settings.visible:
+		settings.press(event)
+		get_viewport().set_input_as_handled()
+		return
 	# A presses the button the menu is on (version 121).
 	if is_open() and Pad.pad_accept(event, panel):
 		get_viewport().set_input_as_handled()
@@ -49,65 +56,63 @@ func _ready() -> void:
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	panel.visible = false
 	add_child(panel)
-	var dim := ColorRect.new()
-	dim.color = Color(0.06, 0.04, 0.09, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel.add_child(dim)
-	# A dark plate with a bronze edge, from the menu kit.
-	var plate := Panel.new()
-	plate.position = Vector2(230, 91 if pauses else 104)
-	plate.size = Vector2(180, 176 if pauses else 150)
-	var plate_box: StyleBox = Art.nine("swing/ui/panel.png", 8)
-	if plate_box == null:
-		var flat := StyleBoxFlat.new()
-		flat.bg_color = Color("#19142a")
-		plate_box = flat
-	plate.add_theme_stylebox_override("panel", plate_box)
-	panel.add_child(plate)
-	var box := VBoxContainer.new()
-	box.position = Vector2(246, 101 if pauses else 114)
-	box.custom_minimum_size = Vector2(148, 0)
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	var title := Label.new()
-	title.text = "PAUSED" if pauses else "MENU"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.custom_minimum_size = Vector2(0, 20)
-	var f := Art.font("Silkscreen-Regular")
-	if f != null:
-		title.add_theme_font_override("font", f)
-	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color("#ffc850"))
-	box.add_child(title)
-	# Buttons: verdigris when idle, ember (with dark words) on the one you're on.
-	var idle := Art.nine("swing/ui/button.png", 3)
-	var hot := Art.nine("swing/ui/button_hot.png", 3)
-	var ink := Color("#e8e4bc")
-	var dark := Color("#19142a")
-	var items: Array = [["Resume", resume], ["Fullscreen on/off", _toggle_full], ["Back to title" if pauses else "Leave the game", _title], ["Quit game", _quit]]
+	# THE NEW LOOK (version 135, the menus build kit's pause.png): no plate, the world dimmed, the title over a list of
+	# words; the one you are on in a pale gold frame. The Buttons are still there for the focus, the mouse and A, but
+	# drawn by `_draw_menu` (they show nothing of their own).
+	var items: Array = [["Resume", resume], ["Settings", open_settings], ["Back to title" if pauses else "Leave the game", _title], ["Quit game", _quit]]
 	if pauses:
 		# The lab is not there online: both computers must have the same numbers.
-		items.insert(2, ["Lab: change numbers", func(): lab_pressed.emit()])
-	for item in items:
+		items.insert(2, ["Lab", func(): lab_pressed.emit()])
+	var empty := StyleBoxEmpty.new()
+	for k in items.size():
 		var b := Button.new()
-		b.text = str(item[0]).to_upper()
+		b.text = str(items[k][0]).to_upper()
+		b.set_meta("words", str(items[k][0]))
 		b.focus_mode = Control.FOCUS_ALL
-		b.custom_minimum_size = Vector2(148, 20)
-		if f != null:
-			b.add_theme_font_override("font", f)
-		b.add_theme_font_size_override("font_size", 8)
-		if idle != null and hot != null:
-			b.add_theme_stylebox_override("normal", idle)
-			b.add_theme_stylebox_override("hover", hot)
-			b.add_theme_stylebox_override("pressed", hot)
-			b.add_theme_stylebox_override("focus", hot)
-			b.add_theme_color_override("font_color", ink)
-			for state in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-				b.add_theme_color_override(state, dark)
-		b.pressed.connect(item[1])
-		box.add_child(b)
+		b.position = Vector2(LIST.x - 9.0, LIST.y + k * STEP - 4.0)
+		b.size = Vector2(FRAME_W, 19)
+		b.clip_text = true
+		for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
+			b.add_theme_stylebox_override(state, empty)
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(state, Color(0, 0, 0, 0))
+		b.pressed.connect(items[k][1])
+		b.mouse_entered.connect(b.grab_focus)
+		b.focus_entered.connect(func(): art.queue_redraw())
+		panel.add_child(b)
+		buttons.append(b)
 		if first_button == null:
 			first_button = b
+	art = Control.new()
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.draw.connect(_draw_menu)
+	panel.add_child(art)
+	panel.move_child(art, 0)   # under the (empty) buttons, so they keep the mouse
+
+
+const LIST := Vector2(260, 135)   # the first row's words (dots)
+const STEP := 22.0
+const FRAME_W := 159.0
+
+var buttons: Array = []
+var art: Control
+var settings          # scripts/ui/settings_screen.gd, made the first time
+
+
+func _draw_menu() -> void:
+	Plain.dim(art, Plain.PAUSE_DIM)
+	var title := "PAUSED" if pauses else "MENU"
+	Plain.text(art, Vector2(320.0 - Plain.width(title, "big") * 0.5, 85.0), title, "big", Plain.HEAD)
+	for k in buttons.size():
+		var b: Button = buttons[k]
+		var at := Vector2(LIST.x, LIST.y + k * STEP)
+		var on := b.has_focus()
+		if on:
+			Plain.box(art, Rect2(at.x - 9.0, at.y - 4.0, FRAME_W, 19.0), 8, Color(Plain.SEL, 24.0 / 255.0), Color(Plain.SEL, 200.0 / 255.0), 2)
+		Plain.text(art, at + Vector2(0, -1.0 if on else 0.0), str(b.get_meta("words")), "bold" if on else "text", Plain.CREAM if on else Plain.DIM)
+	var pad := not Input.get_connected_joypads().is_empty()
+	Plain.prompts(art, Vector2(LIST.x, LIST.y + buttons.size() * STEP + 16.0), [["pad_a" if pad else "mouse_left", "choose"], ["pad_b" if pad else "esc", "back"]])
 
 
 func is_open() -> bool:
@@ -119,19 +124,37 @@ func open() -> void:
 	if pauses:
 		get_tree().paused = true
 	first_button.grab_focus()
+	art.queue_redraw()
 	opened.emit()
 
 
 func resume() -> void:
+	if settings != null:
+		settings.visible = false
 	panel.visible = false
 	if pauses:
 		get_tree().paused = false
 	resumed.emit()
 
 
-func _toggle_full() -> void:
-	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+## "Settings": the Settings screen over the dimmed game, the list hidden until it closes.
+func open_settings() -> void:
+	if settings == null:
+		settings = SettingsScreen.new()
+		add_child(settings)
+		settings.closed.connect(_settings_closed)
+	art.visible = false
+	for b in buttons:
+		(b as Button).visible = false
+	settings.open()
+
+
+func _settings_closed() -> void:
+	art.visible = true
+	for b in buttons:
+		(b as Button).visible = true
+	(buttons[1] as Button).grab_focus()
+	art.queue_redraw()
 
 
 ## True where Start should pause (the cave). In the arena Start pauses the enemies.

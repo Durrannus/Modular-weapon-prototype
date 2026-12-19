@@ -8,6 +8,7 @@ extends Node
 
 const DIR := "res://art/music/"
 ## How loud each track sits under the sound effects, in dB.
+const Settings := preload("res://scripts/settings.gd")
 const VOLUME := {"cave_calm": -9.0, "cave_boss": -10.0}
 const SILENT := -60.0
 
@@ -23,6 +24,7 @@ func _ready() -> void:
 	for i in 2:
 		var p := AudioStreamPlayer.new()
 		p.volume_db = SILENT
+		p.bus = Settings.bus("Music")   # the Settings screen's Music (version 135)
 		add_child(p)
 		_players.append(p)
 
