@@ -1,6 +1,6 @@
 extends Control
 ## THE SETTINGS SCREEN (version 135, the menus build kit's settings.png), opened from the pause menu: three pages on
-## tabs. GAME: damage numbers, words over heads, screen shake, fullscreen. SOUND: music and sounds. CONTROLS: what each
+## tabs. GAME: damage numbers, words over heads, screen shake, fullscreen. SOUND: music, sounds and (version 136) voices. CONTROLS: what each
 ## button does, read from the game's own buttons (nothing to change there yet). What is set is kept on this computer
 ## (scripts/settings.gd). Claude's choices: the Sound and Controls pages' rows, keys for a keyboard.
 ## The pause menu hands it every press while it is up (`press`); B or Esc closes it.
@@ -14,7 +14,7 @@ const PAGES := ["GAME", "SOUND", "CONTROLS"]
 ## [label, setting, "toggle" or "slider"]
 const ROWS := {
 	"GAME": [["Damage numbers", "damage_numbers", "toggle"], ["Words over heads", "words", "toggle"], ["Screen shake", "shake", "slider"], ["Fullscreen", "fullscreen", "toggle"]],
-	"SOUND": [["Music", "music", "slider"], ["Sounds", "sounds", "slider"]],
+	"SOUND": [["Music", "music", "slider"], ["Sounds", "sounds", "slider"], ["Voices", "voices", "slider"]],
 }
 ## The Controls page: [what it does, the action whose buttons it shows]; an action that starts with "=" is not an
 ## action but the buttons themselves, [pad, keys] after a "|".

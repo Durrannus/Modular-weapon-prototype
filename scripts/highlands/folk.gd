@@ -55,6 +55,9 @@ const Shop := preload("res://scripts/ui/shop.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Voice := preload("res://scripts/voice.gd")
+const Music := preload("res://scripts/music.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -157,12 +160,17 @@ const FREED_LINES := [
 	"You came out of the old forge, didn't you? I know the way. Go on: I'll see you at your cave.",
 ]
 const WAIT_LINE := "Go on, don't wait for me. I'll see you at your cave."
+## (Version 136: his second line is the Bible's angry Rattlecrown goal, spoken, over two of the box's lines:
+## MET_VOICES. It was "Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only:
+## his war horn.")
 const MET_LINES := [
 	"Made it. I'll camp here by your door until there is a room for me.",
-	"Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only: his war horn.",
+	"Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it.",
+	"Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils.",
 	"The horn is in three pieces, and three of his best carry them. The big brute in the old quarry. The white hound. And the best thrower at the roost.",
 	"Bring all three to your forge and it will join them. Until then I sell bars, if you have the coins.",
 ]
+const MET_VOICES := ["", "pip_rattlecrown_goal", "pip_rattlecrown_goal", "", ""]
 const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scrap to wear, and how to make bronze. What do you need?"
 ## His blueprints, by their ids in his stock: what each teaches (loot.gd `learn`), its name and what it does.
 const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze blueprint",
@@ -788,6 +796,73 @@ func strike_cage(i: int) -> bool:
 	return true
 
 
+# --- Spoken lines (version 136, Darren: "put what we have in for now") ------------------------------
+
+const SMITH_NAME := "Old smith"     # (the tutorial cave's name for him)
+const SMITH_HEARS := 110.0          # world units: somebody this near him in the dark hears his Watchpost hint
+const BOX_CHARS := 130              # a spoken line longer than this is shown over more of the speech box's lines
+
+var smith_queue: Array = []         # the smith's lines still to say, as soon as the forge's screen is shut
+
+
+## Pip, still in his cage, calls out the first time somebody finds the roost: on the line at the top of the screen,
+## not in the speech box, which would stop a fight with the slingers (Claude's choice).
+func _caged_call() -> void:
+	if game == null:
+		return
+	Voice.say(game, "pip_caged")
+	if loot != null:
+		loot.say("Pip: \"%s\"" % Voice.text("pip_caged"), maxf(Voice.length("pip_caged") + 1.0, 4.0))
+
+
+## The smith will say this line (scripts/voice.gd), once a world, as soon as nothing else is being said and the
+## forge's screen is shut: the first Memory given to the forge ("smith_memory", forge_hall.gd), the Twice thread
+## handed in ("smith_crown_thread"), his Watchpost hint (below). Kept in `found` as "said_<id>".
+func smith_will_say(id: String) -> void:
+	if found.has("said_" + id) or smith_queue.has(id) or Voice.text(id) == "":
+		return
+	smith_queue.append(id)
+
+
+func _tick_smith() -> void:
+	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and not lit("watchpost") and _near(smith_at, SMITH_HEARS):
+		smith_will_say("smith_watchpost")
+	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
+		return
+	if "hall" in game and game.hall != null and game.hall.is_open:
+		return
+	var id := str(smith_queue.pop_front())
+	found["said_" + id] = true
+	var parts := box_lines(Voice.text(id))
+	var spoken: Array = []
+	for _k in parts:
+		spoken.append(id)
+	game.ui.say(SMITH_NAME, SMITH_FACE if new_look() else "cave/smith_portrait.png", parts, func():
+		game._swallow_presses()
+		game.save_now(), spoken)
+
+
+## A long line cut for the speech box: whole sentences together, each piece at most BOX_CHARS where it can be.
+static func box_lines(text: String) -> Array:
+	var out: Array = []
+	var now := ""
+	for word in text.split(" ", false):
+		var more := word if now == "" else now + " " + word
+		if now != "" and more.length() > BOX_CHARS:
+			out.append(now)
+			now = word
+			continue
+		now = more
+		var ends := word.ends_with(".") or word.ends_with("!") or word.ends_with("?")
+		if ends and now.length() >= BOX_CHARS * 0.55:
+			out.append(now)
+			now = ""
+	if now != "":
+		out.append(now)
+	return out
+
+
 # --- Pip --------------------------------------------------------------------------------------
 
 ## Somebody speaks to Pip.
@@ -795,9 +870,9 @@ func talk(i: int) -> void:
 	if game == null or game.ui == null or game.ui.busy():
 		return
 	if pip == 1:
-		_say([WAIT_LINE])
+		_say([WAIT_LINE], [])
 	elif pip == 2:
-		_say(MET_LINES, func():
+		_say(MET_LINES, MET_VOICES, func():
 			pip = 3
 			if new_look():
 				cheer_base = BASE_CHEER
@@ -808,13 +883,13 @@ func talk(i: int) -> void:
 		shop.open(i)
 
 
-func _say(lines: Array, done := Callable()) -> void:
+func _say(lines: Array, spoken: Array, done := Callable()) -> void:
 	speaking = true
 	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
-			done.call())
+			done.call(), spoken)
 
 
 func _shop_closed(_i: int) -> void:
@@ -1014,6 +1089,7 @@ func mend(i: int) -> bool:
 	mending = true
 	stone.play("waystone_repair", false, true)
 	Sfx.play(game, "anvil", -8.0, 1.2)
+	Music.sting(game, "sting_waystone")     # (version 136)
 	Sfx.play(game, "pickup", -10.0, 0.8)
 	loot.say("Quest done: Light the Watch")
 	_quiet()
@@ -1086,6 +1162,7 @@ func _arrive() -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
+	_tick_smith()
 	for a in [cage, pip_actor, stone, fire, smith] + fires + camp:
 		if a != null:
 			a.step(delta)
@@ -1110,6 +1187,8 @@ func tick(delta: float) -> void:
 	# What has been found.
 	if has_roost() and not found.has("roost") and _near(cage_feet(), SEEN):
 		found["roost"] = true
+		if pip == 0:
+			_caged_call()
 	if has_stone() and not found.has("watch") and _near(stone_feet(), SEEN):
 		found["watch"] = true
 	# The cage.
@@ -1136,7 +1215,7 @@ func tick(delta: float) -> void:
 				pip_actor.play("bare_idle")
 		elif not freed_said and game != null and game.ui != null and not game.ui.busy():
 			freed_said = true
-			_say(FREED_LINES, func():
+			_say(FREED_LINES, [], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
 				game.save_now())
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):

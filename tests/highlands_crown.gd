@@ -717,7 +717,7 @@ func _fight() -> void:
 	_check(g.ui.hint == Crown.SAYS["open"] and str(_quest(g.folk, "horn").get("text", "")) == "Beat Rattlecrown, the Scrap King.", "he says his piece: %s" % str(g.ui.hint))
 	_check(crown.seated.visible and crown.seats.values().all(func(s): return s.visible) and crown.elites.is_empty(), "he and his champions still sit")
 	var n: int = await _wait(func(): return crown.called_out, int(Crown.OPEN_TIME * 60.0) + 20)
-	_check(n >= 0 and g.ui.hint == Crown.SAYS["call"] and crown.seat_move == "seat_shout", "then: \"Get 'em, lads!\"")
+	_check(n >= 0 and g.ui.hint == Crown.SAYS["call"] and crown.seat_move == "seat_shout", "then: \"Get 'em, boys!\"")
 	n = await _wait(func(): return crown.stage == "elites", 120)
 	_check(n >= 0 and crown.elites.size() == 3 and crown.chain_cut and crown.seats.values().all(func(s): return not s.visible), "the three get up (the hound snaps its chain)")
 	var kinds: Array = crown.elites.map(func(e): return str(e.kind))
@@ -921,7 +921,9 @@ func _fight() -> void:
 	_check(crown.stage == "won" and crown.beaten == 1 and not crown.horn and crown.hoard == "first" and crown.boss == null, "he falls: beaten, and the horn is cracked")
 	_check(fell_red and crown.thread_in > 1.0 and not crown.twice_out and g.loot.thread_about() == "", "his rings are still rolling: nothing lies there yet")
 	_check(not crown.shut_in and yard.is_open("throne") and not crown.skull.visible and get_nodes_in_group("crown_shots").all(func(s): return s.is_queued_for_deletion()), "his door opens, the rings are back on the skull, and nothing of the fight is left in the air")
-	_check(crown.bars.visible and crown.bars_t >= 0.0 and g.ui.hint == Crown.HOARD_TIP, "the bars of his hoard lift")
+	_check(crown.bars.visible and crown.bars_t >= 0.0 and g.ui.hint == Crown.SAYS["fall"], "the bars of his hoard lift, and he says his last words (version 136)")
+	n = await _wait(func(): return g.ui.hint == Crown.HOARD_TIP, int(Crown.fall_time() * 60.0) + 20)
+	_check(n >= 0, "then the tip sends you to his hoard")
 	# (Version 126, Darren: "hoard chest gate doesnt open when hes been beat": the shut bars are painted into the
 	# floor's own picture, so the lifting ones were drawn over bars that never went away.)
 	_check(crown.bars_mouth != null and crown.bars_mouth.visible and crown.bars_mouth.texture != null and crown.bars_mouth.get_index() < crown.bars.get_index(), "over the gate's open mouth, which covers the shut bars painted on the floor")
@@ -1087,7 +1089,7 @@ func _called_off() -> void:
 	_ready_for_him(g)
 	_put(g, p, crown.blow_spot())
 	await _frames(3)
-	await _wait(func(): return crown.stage == "elites", 400)
+	await _wait(func(): return crown.stage == "elites", int(Crown.OPEN_TIME * 60.0) + 200)
 	_check(crown.stage == "elites", "(a fight is on)")
 	_put(g, p, crown.inner_feet() + Vector2(0, 300))
 	await _frames(int(Crown.RESET_AFTER * 60.0) - 30)
@@ -1098,7 +1100,7 @@ func _called_off() -> void:
 	# On his feet, the same.
 	_put(g, p, crown.blow_spot())
 	await _frames(3)
-	await _wait(func(): return crown.stage == "elites", 400)
+	await _wait(func(): return crown.stage == "elites", int(Crown.OPEN_TIME * 60.0) + 200)
 	p.unhurt = true
 	_fell_court(crown)
 	await _wait(func(): return crown.stage == "fight", 300)
@@ -1122,7 +1124,7 @@ func _two_players() -> void:
 	_put(g, a, crown.blow_spot())
 	await _frames(3)
 	_check(crown.fighting() and crown.room_rect().has_point(b.global_position), "one walks in: whoever is just outside is brought in before the door shuts")
-	await _wait(func(): return crown.stage == "elites", 400)
+	await _wait(func(): return crown.stage == "elites", int(Crown.OPEN_TIME * 60.0) + 200)
 	a.unhurt = true
 	b.unhurt = true
 	_fell_court(crown)
@@ -1158,7 +1160,7 @@ func _lab_bosses() -> void:
 	_check(g.start_boss("rattlecrown") != "", "it cannot be started twice")
 	fights = g.boss_fights()
 	_check(bool(fights[0]["can_end"]) and bool(fights[0]["can_back"]) and not bool(fights[0]["can_start"]) and str(fights[0]["state"]).contains("phase 1"), "now the page offers End and Take everybody back (%s)" % str(fights[0]["state"]))
-	await _wait(func(): return crown.stage == "elites", 400)
+	await _wait(func(): return crown.stage == "elites", int(Crown.OPEN_TIME * 60.0) + 200)
 	_check(crown.stage == "elites" and crown.elites.size() == 3, "his champions get up, as in a fight walked into")
 	_check(g.folk.quests_shown() == "none", "during a boss fight the quest list is put away")
 	_check(g.end_boss("rattlecrown") != "", "End")

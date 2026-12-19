@@ -8,7 +8,7 @@ const Words := preload("res://scripts/fx/words.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
 const PATH := "user://settings.cfg"
-const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0}
+const DEFAULTS := {"damage_numbers": true, "words": false, "shake": 1.0, "fullscreen": true, "music": 1.0, "sounds": 1.0, "voices": 1.0}
 
 static var values := DEFAULTS.duplicate()
 static var file := PATH     # (the checks keep theirs elsewhere)
@@ -53,13 +53,14 @@ static func apply(window := false) -> void:
 	CameraRig.SHAKE = clampf(float(values["shake"]), 0.0, 1.0)
 	_volume("Music", float(values["music"]))
 	_volume("Sounds", float(values["sounds"]))
+	_volume("Voices", float(values["voices"]))
 	if window and DisplayServer.get_name() != "headless":
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		if bool(values["fullscreen"]) != full:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if bool(values["fullscreen"]) else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-## The sound bus `name` ("Music", "Sounds"), made the first time it is asked for, sending to the master bus.
+## The sound bus `name` ("Music", "Sounds", "Voices": version 136), made the first time it is asked for, sending to the master bus.
 static func bus(name: String) -> StringName:
 	if AudioServer.get_bus_index(name) < 0:
 		AudioServer.add_bus()

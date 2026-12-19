@@ -1,5 +1,5 @@
 {
- "note": "Title screen background, third design, version 135 (the new menus): the painted Highlands' cave clearing by day, taken from the game and darkened on the left behind the menu (tools/new_art/title_view.py; the menus thread's title.png). 'fit' draws a picture over the whole screen whatever its size (this one is 1280 x 720, one of its pixels to a window pixel). 'look': 'plain' draws the words and the menu in the new menus' look (scripts/ui/plain.gd). The second design (the fight with the forge guardian: back.png, smoke.png, front.png, 48 frames at 8 a second) and the first (design1/) are no longer drawn.",
+ "note": "Title screen background, third design, version 135 (the new menus): the painted Highlands' cave clearing by day, taken from the game and darkened on the left behind the menu (tools/new_art/title_view.py; the menus thread's title.png). 'fit' draws a picture over the whole screen whatever its size (this one is 1280 x 720, one of its pixels to a window pixel). 'look': 'plain' draws the words and the menu in the new menus' look (scripts/ui/plain.gd). The second design (the fight with the forge guardian: back.png, smoke.png, front.png, 48 frames at 8 a second) and the first (design1/) are no longer drawn. Its music since version 136 is the approved title_intro (the sea-swell once, then the tune loops).",
  "scale": 1,
  "size": [
   640,
@@ -12,5 +12,5 @@
   }
  ],
  "look": "plain",
- "music": "cave_calm"
+ "music": "title_intro"
 }

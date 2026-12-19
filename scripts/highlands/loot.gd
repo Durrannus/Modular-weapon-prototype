@@ -860,9 +860,9 @@ func tick(delta: float) -> void:
 
 
 ## A line for everyone, for a few seconds.
-func say(text: String) -> void:
+func say(text: String, seconds := SAY_TIME) -> void:
 	said = text
-	said_until = clock + SAY_TIME
+	said_until = clock + seconds
 
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------

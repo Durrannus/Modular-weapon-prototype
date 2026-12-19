@@ -495,6 +495,61 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The music, the stings and the voices (version 136, 19 December)
+
+Darren, 19 December, after hearing every track and line in the music thread: *"hand over for now"*, then *"put what we have in for now"*. The music thread's hand-off is `/mnt/project-files/audio/game-handoff-v1/` (read only; its HANDOFF.md says where each piece plays). Every track and line in it is Darren's approved, frozen ElevenLabs audio. The originals are untouched in `/mnt/project-files/audio/approved-v1/`.
+
+- **The title screen** plays the title track: the sea swell once, then the tune loops (`art/title/title.json`).
+- **The Highlands choose their music by where you are** (`scripts/highlands/tunes.gd`). Home, the safe hills round the cave mouth where nothing lives, plays the base and forge track. The Old Quarry, the Hound Den and the Fault play the underground track, and the Scrapyard's block plays the Scrapyard's. Everywhere else is the moor. A new place's music waits a moment and fades in, so walking along an edge changes nothing.
+- **The moor** plays the day, night and fight tracks together from one start (`scripts/music.gd`, Godot's AudioStreamSynchronized). They are on one 96-beats-a-minute grid, and only their loudness changes. Day crosses to night at dusk and back at dawn. When something is after a player near them, the fight layer comes in on the next beat; it goes out over a bar once the fight is over. A recording of it in Godot showed the fight coming in on the beat.
+- **Rattlecrown.** He speaks his opening line over the Scrapyard's music, which goes down under his voice. His elites rise on "Get 'em, boys!", and the text now says "boys" (it said "lads"). His fight music starts at that moment. His red phase 4 music starts when he drops to his knee ("Enough of this! Where's my crown?"). He roars "Boys, get in here!" each time he calls a wave. When he falls the music fades and he says his last words: there is no victory music, as Darren asked on 17 December. His words show on the tip line, then the hoard's tip follows.
+- **Pip.** He shouts "Oi! Big one!..." from his cage the first time the roost is found. It shows on the line at the top of the screen, because a speech box would stop the fight with the slingers. At the cave mouth, his second line is now the Bible's angry Rattlecrown line, spoken over two of the speech box's lines.
+- **The smith.** In the tutorial cave his first line ("...You came from the sea. Then it's started again.") and the line as he hands over the tin parts are now the Bible's and spoken. In the Highlands he speaks three of his lines once a world, in the speech box as you come out of the forge's screen:
+  - the first time Memory is given to the forge;
+  - after the Twice thread is handed in;
+  - the first night somebody comes home near him before the Watchpost's waystone is lit, his hint about the Watchpost.
+- **Stings:** a level gained at the forge, the waystone mended, and a player knocked out. The music dips a little under a sting, and further under a voice. Voices replace the speech box's typing blips. Pressing on to the next line stops the voice.
+- **Settings > Sound** has a third slider, **Voices**, beside Music and Sounds.
+- **Not in yet, because the game has no moment for them:**
+  - Pip's room line (his room isn't built);
+  - Pip's locked bronze line (the goat-hide rug's lock isn't built);
+  - Pip's waystone line (it says "out by the quarry", but the game's waystone is at the Watchpost);
+  - the smith's journal and Greenwood lines;
+  - the Shale Wyrm's music.
+
+  The voice files are in the game, ready for those moments. The Wyrm's track is not, to keep the download small. The tutorial cave keeps its own two tracks.
+
+**What is Claude's here:**
+- **Sound quality and loudness.** The music and stings are encoded at Ogg quality 4 (about 128 kbit/s) rather than the hand-off's quality 6, so the tester download stays under GitHub's 100 MB file limit. The voices are as handed over. Each track is levelled to the cave music's loudness.
+- **Where each place starts and ends.**
+  - Home is the 40 tiles of safe hills, and you leave it 4 tiles further out than you come in.
+  - A named place's music covers its open ground made a quarter wider plus 6 tiles.
+  - A fight is anything not timid that is hunting within 16 tiles of a player, and it is over 4 seconds after that stops.
+- **Fights away from the moor** keep that place's own music, because only the moor's tracks share the fight layer's beat.
+- **Timings.**
+  - A place's music waits 1.5 seconds before it changes, and the fade takes 3 seconds.
+  - The fight layer takes a beat to come in and a bar to go.
+  - Day and night cross over 8 seconds.
+  - After his fall there is quiet while he speaks, plus 2 seconds.
+- **Ducking.** The music dips 9 dB under a voice and 6 dB under a sting.
+- **Rattlecrown.**
+  - His opening now takes 8.8 seconds before he calls his champions (it was 3.4), so "Get 'em, boys!" lands where the voice says it.
+  - His fight music starts with the call, not as you walk in.
+- **Pip.**
+  - His cage call goes on the top line.
+  - His goal line replaces "Now listen. Rattlecrown, the Scrap King, sits behind his wall...".
+  - His other lines are kept.
+- **The smith.**
+  - In the cave, his first line replaces "You woke the forge. I'd stopped hoping anyone would...".
+  - The tin parts line replaces "Those sticks won't last on the surface. Here, take these."
+  - In the Highlands he speaks as you leave the forge, under the name "Old smith".
+  - Long lines are cut into whole sentences for the box.
+  - His Watchpost hint plays within about three tiles of him at night.
+- **Stings.** The death sting plays when any player is knocked out.
+- **Voices.** Pressing on stops a voice. The new Voices slider is also mine.
+
+They are also under "Choices made here that nobody has confirmed".
+
 ## The new menus (version 135, 19 December)
 
 Darren, 15 December, of the menu styles: *"no plates"*; 18 December, of the new rune icons: *"Icons good but take some ideas from the concept art as it looks bland still, remember this is all about the weapon and it's just small on that screen"*; 19 December, of the new forge: *"That's ok for now"*, then *"Build it"*. The art thread's build kit is `/mnt/project-files/art/menus-v2/build-kit/` (read only): a target picture for each screen and the approved rune and thread icons. **Only the look changes**: every tab, every controller path, what each button does and the rarity colours are as they were.
@@ -2214,7 +2269,9 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 ### Choices made here that nobody has confirmed
 
-These are Claude's, and Darren can overturn any of them. **The new menus (version 135).** Darren's: the plain style ("no plates"), the icons, the forge, every target picture, "Build it". Claude's: the item card in place of the foot; the satchel's slots touching; a bow's arrows under health; the version 92 places kept, but the level and coins on the kit's row; no weapon picture at the top left; round dodge pips under the health number, a lone one shown only while it comes back; a thin bronze Memory bar; Stagger's old icon; no 96 px icons; the shop, stations, lab and forge hall in the old look; the Settings screen's pages, rows and file, full screen moved into it; no HUD under the pause menu or the forge; the title's picture a still of world 424242's cave clearing with no glint; at the forge, the seats' places for numbers of seats the kit does not show, the trophy seat at the left, the weapon rising toward the top to keep its 3x, crafted parts' white line, the aura's colour by the best part, no thread arrows (overturning version 90's arrows, 1 December), WHAT IT DOES following the picked seat, the prompts along the foot, the spirit always lit.
+These are Claude's, and Darren can overturn any of them. **The music, stings and voices (version 136).** Darren's: every track and line (approved and frozen in the music thread), "put what we have in for now", no victory music. Claude's: the Ogg quality 4 copies; each track levelled to the cave music; home as the 40 tiles of safe hills (4 more to leave); the underground places' reach; a fight as anything hunting within 16 tiles, over 4 s after; fights off the moor keeping their place's music; the waits and fades; the music dipping 9 dB under voices and 6 under stings; his opening taking 8.8 s and his music starting with the call; the cage call on the top line; Pip's goal line and the smith's two cave lines replacing older words; the smith's Highlands lines said as you leave the forge, as "Old smith", cut into whole sentences; his Watchpost hint near him at night; the death sting on any knock-out; pressing on stopping a voice; the Voices slider; the lines with no moment yet left out.
+
+**The new menus (version 135).** Darren's: the plain style ("no plates"), the icons, the forge, every target picture, "Build it". Claude's: the item card in place of the foot; the satchel's slots touching; a bow's arrows under health; the version 92 places kept, but the level and coins on the kit's row; no weapon picture at the top left; round dodge pips under the health number, a lone one shown only while it comes back; a thin bronze Memory bar; Stagger's old icon; no 96 px icons; the shop, stations, lab and forge hall in the old look; the Settings screen's pages, rows and file, full screen moved into it; no HUD under the pause menu or the forge; the title's picture a still of world 424242's cave clearing with no glint; at the forge, the seats' places for numbers of seats the kit does not show, the trophy seat at the left, the weapon rising toward the top to keep its 3x, crafted parts' white line, the aura's colour by the best part, no thread arrows (overturning version 90's arrows, 1 December), WHAT IT DOES following the picked seat, the prompts along the foot, the spirit always lit.
 
 **New smoke over Pip's cage (version 134).** Darren's: the art (pick A, light grey). Claude's: only the Roost's column taking it (the lab's far-off plume and the map mark keep the old puffs); the old puffs with the new folk switched off.
 

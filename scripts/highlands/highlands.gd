@@ -72,6 +72,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
+const Tunes := preload("res://scripts/highlands/tunes.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 
@@ -113,7 +114,8 @@ var owned: Array = []           # per player: the part ids they can use at the f
 var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), use: Callable(i), words: Callable(i) or none}]
 var was_busy := false
 var welcome := true             # show the arrival card (tests switch it off)
-var music                       # the calm cave tune, standing in until the Highlands have one of their own
+var music                       # the music player (scripts/music.gd)
+var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
 var swaps: Array = []           # per player: carries all four weapons, and B swaps between them
@@ -415,7 +417,7 @@ func _ready() -> void:
 		packs.closed.connect(_packs_closed)
 	music = Music.new()
 	add_child(music)
-	music.play("cave_calm", 4.0)
+	tunes = Tunes.new(self, music)      # (version 136: the Highlands' own music; it starts once the land is up)
 	hud.show_weapon = can_swap
 	build_menu.hotkey = false
 	build_menu.sandbox = false
@@ -939,6 +941,7 @@ func forge_words(i: int) -> String:
 func _on_player_down(p) -> void:
 	if levels != null and not Net.online():
 		levels.fell(players.find(p), p.fell_at)
+	Music.sting(self, "sting_death")     # (version 136)
 
 
 ## A hound answering its pack leader's howl (scripts/foes/hound.gd asks the game for it).
@@ -995,6 +998,11 @@ func _physics_process(delta: float) -> void:
 		folk.tick(delta)
 	if crown != null:
 		crown.tick(delta)
+	if tunes != null:
+		if tunes.place == "":
+			tunes.start()
+		else:
+			tunes.tick(delta)
 	ui.prompts = []
 	for p in players:
 		p.interact_ready = false

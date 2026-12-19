@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Voice := preload("res://scripts/voice.gd")
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -25,6 +26,7 @@ var cam: Camera2D
 
 # Speech
 var lines: Array = []
+var voices: Array = []          # version 136: a spoken line's id for each line ("" none); the same id on the next line goes on speaking
 var line_i := 0
 var speaker := ""
 var portrait := ""
@@ -205,14 +207,34 @@ func talking() -> bool:
 	return not lines.is_empty()
 
 
-## The smith speaks. `text` is an array of lines; `done` runs after the last one.
-func say(who: String, face: String, text: Array, done: Callable = Callable()) -> void:
+## The smith speaks. `text` is an array of lines; `done` runs after the last one. `spoken` (version 136) gives some
+## lines their voice (scripts/voice.gd), a voice id for each line or "": the voice starts with its line and stops when
+## the box moves on to a line that is not its own (the same id on two lines in a row is one line said over both).
+func say(who: String, face: String, text: Array, done: Callable = Callable(), spoken: Array = []) -> void:
 	speaker = who
 	portrait = face
 	lines = text
+	voices = spoken
 	line_i = 0
 	typed = 0.0
 	on_said = done
+	_voice(-1)
+
+
+## The voice of the line now shown (after line `was`).
+func _voice(was: int) -> void:
+	var now := _voice_of(line_i) if line_i < lines.size() else ""
+	var before := _voice_of(was)
+	if now != "" and now == before and Voice.speaking(now):
+		return
+	if before != "" and Voice.speaking(before):
+		Voice.stop()
+	if now != "":
+		Voice.say(self, now)
+
+
+func _voice_of(k: int) -> String:
+	return str(voices[k]) if k >= 0 and k < voices.size() else ""
 
 
 ## A message card. seconds <= 0 waits for a button.
@@ -247,7 +269,7 @@ func advance(pressed: bool, delta: float) -> void:
 		var full := float((lines[line_i] as String).length())
 		var before := int(typed)
 		typed = minf(typed + delta * 46.0, full)
-		if int(typed) != before and int(typed) % 3 == 0 and typed < full:
+		if int(typed) != before and int(typed) % 3 == 0 and typed < full and _voice_of(line_i) == "":
 			Sfx.play(self, "talk", -14.0, 0.9)
 		if pressed:
 			if typed < full:
@@ -255,8 +277,10 @@ func advance(pressed: bool, delta: float) -> void:
 			else:
 				line_i += 1
 				typed = 0.0
+				_voice(line_i - 1)
 				if line_i >= lines.size():
 					lines = []
+					voices = []
 					if on_said.is_valid():
 						on_said.call()
 	elif card_title != "":
