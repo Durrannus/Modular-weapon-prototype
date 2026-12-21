@@ -1,20 +1,25 @@
-# Test version 136 (Windows)
+# Test version 137 (Windows)
 
-Download: [test Version136.zip](test%20Version136.zip) (101 MB), then press "Download raw file".
+Download: [test Version137.zip](test%20Version137.zip) (101 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version136.exe".
+2. Double-click "test Version137.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version136 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version137 - changes.txt" lists what changed.
 
-## What changed in version 136
+## What changed in version 137
 
-- The approved music, stings and voices are in. The title track; in the Highlands the music follows where you are (home, underground, the Scrapyard, the moor), and the moor's day, night and fight tracks play in time together.
-- Rattlecrown speaks his lines, his fight music starts on "Get 'em, boys!", and the red music starts when he drops to his knee.
-- Pip and the smith speak their lines; stings for a level gained, the waystone mended and a knock-out.
-- Settings > Sound has a new Voices slider.
+- Darren's test notes of 19 December. The forge: every weapon fits inside the ring, rune icons sit inside their seats, and the seats sit side by side as one group at the top.
+- No more grey blocks: the land paints faster and nearest first, and after a fall the screen stays dark until the cave mouth is painted.
+- Every item goes into the inventory, weapon parts too; using the forge keeps the parts you carry.
+- Pip teaches bronze for the goat-hide rug (made at the workbench), not coins. Ore only glows with Ore Sense.
+- A mined wall goes at once, a rockslide shows as it lands, lamplight fades instead of stopping, painted trees sway and fall as themselves, Ghostwield's ghost replays your swing, and Rattlecrown's fist stays on his arm facing left.
+
+## Version 136, in short
+
+- The approved music, stings and voices are in: the music follows where you are, Rattlecrown, Pip and the smith speak their lines, and Settings > Sound has a Voices slider.
 
 ## Version 135, in short
 
