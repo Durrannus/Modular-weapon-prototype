@@ -792,20 +792,35 @@ static func _painted(m: LandMap, cx: int, cy: int, glow = null) -> Image:
 			wet = wet or k == WATER
 	if wet and Painted.water.is_empty():
 		_lay(lit, null, "water", K, WATER, x0, y0)      # (since version 129 the painted look paints its own water)
+	light_painted(m, cx, cy, lit, got["floor"])
+	lit.set_meta("painted", true)    # (land_view tells the light's shader: the rock's tops are in its alpha)
+	return lit
+
+
+## The lamps of a chunk and of the eight chunks round it, painted into its painted picture (`fl`: painted_land.gd's
+## ground, a byte a pixel). False if no lamp is near. `by_tiles` lays the light by each pixel's tile alone, as it was
+## before version 138: only for the check that a straight cut in the light can be seen (tests/highlands.gd).
+static func light_painted(m: LandMap, cx: int, cy: int, lit: Image, fl: PackedByteArray, by_tiles := false) -> bool:
 	var lamps: Array = []
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			lamps.append_array(m.lamps_in(cx + di, cy + dj))
-	if not lamps.is_empty():
-		var fl: PackedByteArray = got["floor"]
-		var d := PackedByteArray()
-		d.resize(PX * PX * 4)
-		for i in PX * PX:
-			if fl[i] == 2:
-				d[i * 4 + 3] = 255
-		_light(lit, Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, d), lamps, K, x0 * T, y0 * T)
-	lit.set_meta("painted", true)    # (land_view tells the light's shader: the rock's tops are in its alpha)
-	return lit
+	if lamps.is_empty():
+		return false
+	var x0 := cx * CH
+	var y0 := cy * CH
+	var K := PackedByteArray()
+	K.resize(KW * KW)
+	for lj in KW:
+		for li in KW:
+			K[lj * KW + li] = m.kind(x0 + li - PAD, y0 + lj - PAD)
+	var d := PackedByteArray()
+	d.resize(PX * PX * 4)
+	for i in PX * PX:
+		if fl[i] == 2:
+			d[i * 4 + 3] = 255
+	_light(lit, Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, d), lamps, K, x0 * T, y0 * T, PackedByteArray() if by_tiles else fl)
+	return true
 
 
 ## A rockslide (version 76; the rock came in version 74, events.gd): the Art builder's jumble of boulders over every
@@ -1124,6 +1139,10 @@ const LAMP_EDGE := 0.55        # ... starting from this share of it at the floor
 const FLOOR_EDGE := 24.0       # ... over this much of the floor (pixels from its open edge)
 const FACE_FULL := 8.0         # the cut face over a lit floor takes its softer light whole this far up from the floor...
 const FACE_FADE := 64.0        # ... fading out by here (the painted face's height)
+const RIM_FADE := 40.0         # the chipped rim of the rock's top beside a lit floor catches its softer light, less and less
+                               # into the rock (by the depth painted in its alpha, Painted.RIM_D) and out to this from
+                               # the floor's tiles (pixels, a tile: version 138)
+const RIM_LIGHT := 1.0         # ... starting from this share of it
 
 const EDGE_STEP := [-1, 1, -KW, KW, -KW - 1, -KW + 1, KW - 1, KW + 1]
 
@@ -1154,7 +1173,31 @@ static func _edge_d(K: PackedByteArray, i: int, gx: int, gy: int, open: bool, mo
 	return d
 
 
-static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray, ox: int, oy: int) -> void:
+const FACE_FOOT := 10          # the ground a painted face stands on is looked at this far below its foot (pixels)
+
+
+## How much of a lamp's light the ground at a pixel of the chunk's picture takes, by the tiles round it (the pixel
+## may lie up to PAD tiles outside the chunk): all of it on a dug floor and less and less a tile out from the floor's
+## tiles, and LAMP_EDGE of that on open ground and near it (over FLOOR_EDGE). One rule for floor, rock and open
+## ground, so it has no jump where two kinds of tile meet. Water takes none.
+static func _ground_share(K: PackedByteArray, x: int, y: int) -> float:
+	var tx := clampi(floori(float(x) / T) + PAD, 1, KW - 2)
+	var ty := clampi(floori(float(y) / T) + PAD, 1, KW - 2)
+	var gx := posmod(x, T)
+	var gy := posmod(y, T)
+	var i := ty * KW + tx
+	var k: int = K[i]
+	if k == LandMap.WATER:
+		return 0.0
+	var open := k != FLOOR and not LandMap.rocky(k)
+	var by_floor := 1.0 if k == FLOOR else 1.0 - _edge_d(K, i, gx, gy, false, RIM_FADE) / RIM_FADE
+	var by_open := 1.0 if open else 1.0 - _edge_d(K, i, gx, gy, true, FLOOR_EDGE) / FLOOR_EDGE
+	return by_floor * (1.0 - (1.0 - LAMP_EDGE) * by_open)
+
+
+## The lamps' light painted into a chunk's picture. `painted` is the painted look's ground, pixel by pixel (1 path,
+## 2 dug floor: painted_land.gd; empty for the old look), and its picture marks the rock's top in its alpha.
+static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray, ox: int, oy: int, painted := PackedByteArray()) -> void:
 	var level := PackedFloat32Array()     # 0 none, 1 the brightest (3 of LAMP_GAIN's levels)
 	level.resize(PX * PX)
 	var any := false
@@ -1199,29 +1242,60 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 			# of the floor's tiles and partway up the face, in straight lines.
 			var share := 1.0
 			var soft := false
-			if k == FLOOR:
+			var c := lit.get_pixel(x, y)
+			# (Version 138, the Overseer on Darren's note again: in the painted look the light still "stops in dead
+			# straight lines", on the tile's edge to the left, the right and below a lit floor, "with the chipped rock
+			# outline ignored". The rock's edge is painted pixel by pixel, off the tile grid, so the light goes by what
+			# is painted on a pixel, not by its tile: dug floor is lit as floor wherever it lies, even under a chipped
+			# edge inside a tile of rock, and the rock's top takes the softer light on its rim, fading out a tile into
+			# the rock, where the tile's rule lit it whole inside a floor's tile and not at all beside it.)
+			# (The picture's alpha says what each pixel of rock is: painted_land.gd, TOP_A.)
+			var a8 := c.a8 if not painted.is_empty() else 255
+			var top := Painted.is_top(a8)
+			var ground: int = painted[y * PX + x] if not painted.is_empty() else 0
+			if top:
+				var depth := Painted.rim_depth(a8)
+				if depth == 0:
+					continue
+				var from := 0.0 if k == FLOOR else _edge_d(K, i, x % T, y % T, false, RIM_FADE)
+				share = RIM_LIGHT * (1.0 - float(depth - 1) / float(Painted.RIM_D)) * (1.0 - from / RIM_FADE)
+				soft = true
+			elif Painted.face_up(a8) > 0:
+				# A painted face, on whichever tiles its pixels lie (its foot hangs into the floor's tile, its side
+				# reaches over the next tile of rock): by its own height above its own painted foot, and by how much
+				# light the ground under that foot takes. By its tile it was lit in blocks: bright below the tile's
+				# line, cut off on the line beside it.
+				var up := Painted.face_up(a8)
+				share = clampf(1.0 - (float(up) - FACE_FULL) / (FACE_FADE - FACE_FULL), 0.0, 1.0) * _ground_share(K, x, y + up + FACE_FOOT)
+				soft = true
+			elif ground == 2 and LandMap.rocky(k):
+				share = lerpf(LAMP_EDGE, 1.0, clampf(_edge_d(K, i, x % T, y % T, true, FLOOR_EDGE) / FLOOR_EDGE, 0.0, 1.0))
+			elif k == FLOOR:
 				# Toward a tunnel's mouth the floor's light comes down to LAMP_EDGE at the open ground, so it carries on
 				# out over the moor with no edge.
 				share = lerpf(LAMP_EDGE, 1.0, clampf(_edge_d(K, i, x % T, y % T, true, FLOOR_EDGE) / FLOOR_EDGE, 0.0, 1.0))
 				if floored.get_pixel(x, y).a < 0.5:
 					share = minf(share, 0.7)           # grass showing at the floor's ragged edge
 			elif LandMap.rocky(k):
-				var up := -1.0
-				if K[i + KW] == FLOOR:
-					up = float(T - y % T)
-				elif LandMap.rocky(K[i + KW]) and K[i + 2 * KW] == FLOOR:
-					up = float(2 * T - y % T)
-				if up < 0.0:
-					continue
-				share = clampf(1.0 - (up - FACE_FULL) / (FACE_FADE - FACE_FULL), 0.0, 1.0)
-				soft = true
+				if not painted.is_empty():
+					share = _ground_share(K, x, y)       # (open ground showing under a wall's chipped edge)
+				else:
+					# The old look knows a face only by its tile: the one or two tiles of rock over a floor.
+					var up := -1.0
+					if K[i + KW] == FLOOR:
+						up = float(T - y % T)
+					elif LandMap.rocky(K[i + KW]) and K[i + 2 * KW] == FLOOR:
+						up = float(2 * T - y % T)
+					if up < 0.0:
+						continue
+					share = clampf(1.0 - (up - FACE_FULL) / (FACE_FADE - FACE_FULL), 0.0, 1.0)
+					soft = true
 			elif k == LandMap.WATER:
 				continue
 			else:
 				share = LAMP_EDGE * (1.0 - _edge_d(K, i, x % T, y % T, false, LAMP_FADE) / LAMP_FADE)
 			if share <= 0.0:
 				continue
-			var c := lit.get_pixel(x, y)
 			var lo := mini(int(lv), 2)
 			var f := lv - float(lo)
 			var gain: float = lerpf(LAMP_GAIN[lo], LAMP_GAIN[lo + 1], f)
@@ -1235,4 +1309,5 @@ static func _light(lit: Image, floored: Image, lamps: Array, K: PackedByteArray,
 				gain = 1.0 + (gain - 1.0) * share
 				warm = Vector3.ONE + (warm - Vector3.ONE) * share
 				add *= share
-			lit.set_pixel(x, y, Color(minf(c.r * gain * warm.x + add.x, 1.0), minf(c.g * gain * warm.y + add.y, 1.0), minf(c.b * gain * warm.z + add.z, 1.0)))
+			# (The alpha is kept: the painted look's mark of the rock's top.)
+			lit.set_pixel(x, y, Color(minf(c.r * gain * warm.x + add.x, 1.0), minf(c.g * gain * warm.y + add.y, 1.0), minf(c.b * gain * warm.z + add.z, 1.0), 1.0 if painted.is_empty() else c.a))

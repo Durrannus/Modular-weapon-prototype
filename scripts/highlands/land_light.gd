@@ -46,6 +46,9 @@ const FADE := 0.85                  # (it fades a touch under a straight line, s
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
 const PLAYER_FULL := 0.5            # ... and the small light everybody carries
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
+const BLOCK_FREE := 3.0             # a light goes through this much rock (map pixels) on its way untouched ...
+const BLOCK_FADE := 14.0            # ... and dies away over this much more (the shader's own numbers)
+const BLOCK_OUT := 8.0              # a point this far inside a tile of rock is taken as the open tile's beside it
 const ACTOR_MIN := 0.72             # nobody is drawn darker than this (readability first; the concept's 0.7)
 const ACTOR_KEEP := 0.35            # and everybody keeps this much of their own colour whatever the light
 
@@ -379,12 +382,8 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 		var lv := pool(dd, LAMP_FULL, 0, 0, false) * s if smooth() else float(3 if dd < 0.42 else (2 if dd < 0.72 else 1)) / 3.0 * s
 		if lv <= L:
 			continue
-		var blocked := false
-		for k in range(1, 12):
-			if _top(rock, Vector2(l.x, l.y).lerp(p, float(k) / 12.0)):
-				blocked = true
-				break
-		if not blocked:
+		lv *= past_rock(rock, _out_of_rock(rock, Vector2(l.x, l.y)), _out_of_rock(rock, p))
+		if lv > L:
 			L = lv
 			warm = wc
 	for c: Vector2 in carried:
@@ -415,9 +414,74 @@ static func _bilinear(a: PackedFloat32Array, q: Vector2) -> float:
 	return lerpf(lerpf(a[j0 * W + i0], a[j0 * W + i1], fx), lerpf(a[j1 * W + i0], a[j1 * W + i1], fx), fy)
 
 
-## Is this point (the chunk's own pixels) on the rock's dark top?
-static func _top(rock: PackedByteArray, p: Vector2) -> bool:
-	var i := clampi(floori(p.x / T) + PADT, 0, W - 1)
-	var j := clampi(floori(p.y / T) + PADT, 0, W - 1)
-	var r := rock[j * W + i]
-	return r == 2 or (r == 1 and fposmod(p.y, T) < 6.0)
+## Is tile (i, j) of the chunk rock? (`rock` is the chunk's own picture of itself, PADT tiles wider each way.)
+static func _rock_tile(rock: PackedByteArray, i: int, j: int) -> bool:
+	return rock[clampi(j + PADT, 0, W - 1) * W + clampi(i + PADT, 0, W - 1)] > 0
+
+
+## How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels), walked tile by tile: the
+## shader's `rock_between`.
+static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float:
+	var d := b - a
+	var far := d.length()
+	if far < 0.01:
+		return 0.0
+	var dir := d / far
+	var ti := floori(a.x / T)
+	var tj := floori(a.y / T)
+	var si := 1 if dir.x >= 0.0 else -1
+	var sj := 1 if dir.y >= 0.0 else -1
+	var per_x := float(T) / absf(dir.x) if absf(dir.x) > 0.00001 else 1.0e9
+	var per_y := float(T) / absf(dir.y) if absf(dir.y) > 0.00001 else 1.0e9
+	var next_x := (float(ti + 1) * T - a.x if dir.x >= 0.0 else a.x - float(ti) * T) / float(T) * per_x
+	var next_y := (float(tj + 1) * T - a.y if dir.y >= 0.0 else a.y - float(tj) * T) / float(T) * per_y
+	var at := 0.0
+	var sum := 0.0
+	for n in 28:
+		var to := minf(minf(next_x, next_y), far)
+		if _rock_tile(rock, ti, tj):
+			sum += to - at
+		if to >= far:
+			break
+		at = to
+		if next_x < next_y:
+			ti += si
+			next_x += per_x
+		else:
+			tj += sj
+			next_y += per_y
+	return sum
+
+
+## A point in a tile of rock, moved just out into the nearest open tile beside it (if one is within BLOCK_OUT): the
+## shader's `out_of_rock`.
+static func _out_of_rock(rock: PackedByteArray, q: Vector2) -> Vector2:
+	var ti := floori(q.x / T)
+	var tj := floori(q.y / T)
+	if not _rock_tile(rock, ti, tj):
+		return q
+	var fx := q.x - float(ti * T)
+	var fy := q.y - float(tj * T)
+	var best := BLOCK_OUT
+	var r := q
+	if float(T) - fy <= best and not _rock_tile(rock, ti, tj + 1):
+		best = float(T) - fy
+		r = Vector2(q.x, float(tj + 1) * T + 0.5)
+	if fy <= best and not _rock_tile(rock, ti, tj - 1):
+		best = fy
+		r = Vector2(q.x, float(tj) * T - 0.5)
+	if fx <= best and not _rock_tile(rock, ti - 1, tj):
+		best = fx
+		r = Vector2(float(ti) * T - 0.5, q.y)
+	if float(T) - fx <= best and not _rock_tile(rock, ti + 1, tj):
+		best = float(T) - fx
+		r = Vector2(float(ti + 1) * T + 0.5, q.y)
+	return r
+
+
+## How much of a light gets past the rock on its way from `from` to `to` (1 all of it, 0 none): all of it through
+## BLOCK_FREE map pixels of rock, less and less through the next BLOCK_FADE. The shader's `past_rock`, so somebody's
+## tint dies away behind a wall as the ground under them does (version 138, Darren: "we don't want it to be cut off
+## like the lantern was. We want to keep that for all lighting"; before, a tint was lit or not).
+static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2) -> float:
+	return clampf(1.0 - maxf(rock_between(rock, from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)

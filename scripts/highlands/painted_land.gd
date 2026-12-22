@@ -52,6 +52,11 @@ const RTOP := 62                  # where the top is black
 const LIP := 8                    # a face's top rows blend into the top behind
 const FOOT := 12                  # the face's foot rows dithered into the ground
 const SHADE := 7                  # and the contact shadow under it
+const FLOOR_RAG := 1.6            # how far the paths' noise moves a dug floor's edge against open ground (version 138:
+                                  # up to 12 px each way, 7 as a rule; the floor's own "floor" noise is about 1 px)
+const FLOOR_DITHER := 0.7         # ... and how wide the edge is dithered there (about 8 px, as a path's: the path's 0.35
+                                  # on a slope half as steep)
+const FLOOR_WORN := 0.32          # and how far outside that edge the ground is worn (dithered a tenth darker, as a path's rim)
 const ORE_UP := 110               # how far above a face's foot the ore tile's own top can reach (64 + 46)
 const BLACK := [7, 6, 9]
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -69,7 +74,38 @@ const SHADOW_K := 0.74            # the ground under an object's shadow
 const SHADOW_IN := 0.64           # and under its middle (version 129)
 ## The rock's top (seen from above, and the black past it) is marked in the picture's alpha, so the light's shader
 ## knows it pixel by pixel (shaders/highlands_light.gdshader `painted`): lamps do not light it.
+## Version 138 (Darren, 22 December: "we don't want it to be cut off like the lantern was. We want to keep that for
+## all lighting"): the same alpha says how deep in the rock each pixel of a top's RIM is, and how high up its wall
+## each pixel of a FACE is, so every light follows what is painted (the chipped edge, the face down to its own foot)
+## and never stops on a tile's line:
+##   255                  ground (open ground, paths, dug floor, water) and anything laid over the land;
+##   TOP_A (254)          the rock's top deeper than RIM_D in;
+##   RIM_A - (d - 1)      the top's rim, d steps (four ways, 1 to RIM_D) from open ground or a face: 253 down to 214;
+##   1 to FACE_MOST       a face, as many steps (four ways, over the face) from open ground: its height above its
+##                        own foot, or less beside a step in the wall, where the higher foot is nearer.
+## `is_top`, `rim_depth` and `face_up` read it back; the shader and land_painter.gd `_light` do the same.
 const TOP_A := 254
+const RIM_D := 40
+const RIM_A := 253
+const TOP_LOW := 200
+const FACE_MOST := 120
+
+
+## Is this alpha (0 to 255) the mark of a rock's top?
+static func is_top(a8: int) -> bool:
+	return a8 >= TOP_LOW and a8 < 255
+
+
+## How deep in the rock a top pixel with this alpha is: 1 to RIM_D on the rim, 0 deeper (or not a top).
+static func rim_depth(a8: int) -> int:
+	if a8 <= RIM_A and a8 > RIM_A - RIM_D:
+		return RIM_A - a8 + 1
+	return 0
+
+
+## How many pixels up its wall, from the open ground at its foot, a face pixel with this alpha is (0: not a face).
+static func face_up(a8: int) -> int:
+	return a8 if a8 > 0 and a8 < TOP_LOW else 0
 
 static var ON := true             # (a switch for the tests: false paints the old 40 px kit's land everywhere)
 static var ready := false
@@ -453,34 +489,59 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			if x - s < 14:
 				for q in range(s, x):
 					F[r + q] = 0
-	# 3. How far each rock pixel is (steps, four ways) from open ground or a face: the top's fade.
+	# 3. How far each rock pixel is (steps, four ways) from open ground or a face: the top's fade (D). And in the same
+	# two passes, how far each FACE pixel is from open ground going over the face itself, the rock's top in the way
+	# (G): the face's mark for the light (version 138). Straight up a wall that is its height above its foot; where a
+	# wall steps back a tile, the pixels beside the step are near the higher foot too, so the mark has no jump on the
+	# tile's line as the plain height (UPA) has, and neither has the light that climbs the wall by it. (From the
+	# bottom right first: a face's ground is below it, so the second pass carries it sideways and up.)
 	var D := PackedByteArray()
 	D.resize(N)
+	var G := PackedByteArray()
+	G.resize(N)
+	G.fill(255)
 	for i in N:
-		D[i] = 0 if (O[i] == 1 or F[i] == 1) else 255
-	for y in RH:
-		var r := y * RW
-		for x in RW:
-			var i := r + x
-			var v := int(D[i])
-			if v == 0:
-				continue
-			if x > 0:
-				v = mini(v, int(D[i - 1]) + 1)
-			if y > 0:
-				v = mini(v, int(D[i - RW]) + 1)
-			D[i] = mini(v, 255)
+		if O[i] == 1:
+			G[i] = 0
+		elif F[i] == 0:
+			D[i] = 255
 	for y in range(RH - 1, -1, -1):
 		var r := y * RW
 		for x in range(RW - 1, -1, -1):
 			var i := r + x
 			var v := int(D[i])
 			if v == 0:
+				if F[i] == 1:
+					var g := 255
+					if x < RW - 1:
+						g = mini(g, int(G[i + 1]) + 1)
+					if y < RH - 1:
+						g = mini(g, int(G[i + RW]) + 1)
+					G[i] = g
 				continue
 			if x < RW - 1:
 				v = mini(v, int(D[i + 1]) + 1)
 			if y < RH - 1:
 				v = mini(v, int(D[i + RW]) + 1)
+			D[i] = mini(v, 255)
+	for y in RH:
+		var r := y * RW
+		for x in RW:
+			var i := r + x
+			var v := int(D[i])
+			if v == 0:
+				if F[i] == 1:
+					var g := int(G[i])
+					if x > 0:
+						g = mini(g, int(G[i - 1]) + 1)
+					if y > 0:
+						g = mini(g, int(G[i - RW]) + 1)
+					G[i] = g
+				continue
+			if x > 0:
+				v = mini(v, int(D[i - 1]) + 1)
+			if y > 0:
+				v = mini(v, int(D[i - RW]) + 1)
 			D[i] = mini(v, 255)
 	# 4. Where the rock is copper or tin, for its top: each ore's tiles blurred (8 px) with noise, only near them.
 	var FC := PackedFloat32Array()
@@ -556,6 +617,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var w10: PackedFloat32Array = wt[10]
 	var a_path := float(amount["path"][2]) / 127.0
 	var a_floor := float(amount["floor"][2]) / 127.0
+	var a_rag := FLOOR_RAG / 127.0
 	var a_scree := float(amount["scree"][2]) / 127.0
 	var bufs := PackedFloat32Array()
 	bufs.resize(T * T)
@@ -619,12 +681,25 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 							out[o + 1] = int(out[o + 1] * 0.9)
 							out[o + 2] = int(out[o + 2] * 0.9)
 					var flr := false
-					if near_f and bufs[v * T + u] + float(int(nB[ni]) - 128) * a_floor + (b - 0.5) * 0.06 > other[v * T + u]:
-						flr = true
-						FL[y * PX + x] = 2
-						out[o] = floor_[e]
-						out[o + 1] = floor_[e + 1]
-						out[o + 2] = floor_[e + 2]
+					if near_f:
+						# (Version 138, the Overseer: at a tunnel's mouth "the lit floor also ends in a near-straight
+						# vertical line against the grass ... the floor edge should be ragged like the paths' edges".
+						# The floor's own noise moves its edge about a pixel. Where open ground is near, the edge takes
+						# the paths' noise, as far as theirs goes (FLOOR_RAG), and the same dithered worn rim outside
+						# it; under the hill, with no open ground near, nothing changes.)
+						var ot := other[v * T + u]
+						var by := clampf(minf(ot, bufs[v * T + u]) * 4.0, 0.0, 1.0)      # (only where the two meet: no islands further off)
+						var fv := bufs[v * T + u] + float(int(nB[ni]) - 128) * a_floor * (1.0 - by) + float(int(nA[ni + 2]) - 128) * a_rag * by + (b - 0.5) * lerpf(0.06, FLOOR_DITHER, by) - ot
+						if fv > 0.0:
+							flr = true
+							FL[y * PX + x] = 2
+							out[o] = floor_[e]
+							out[o + 1] = floor_[e + 1]
+							out[o + 2] = floor_[e + 2]
+						elif fv > -FLOOR_WORN and b < 0.5 and not path and not (snowy and SN[y * PX + x] == 1):
+							out[o] = int(out[o] * 0.9)
+							out[o + 1] = int(out[o + 1] * 0.9)
+							out[o + 2] = int(out[o + 2] * 0.9)
 					if near_s and not flr and not path and b < 0.6 and not (snowy and SN[y * PX + x] == 1) \
 							and scree[v * T + u] + float(int(nB[ni + 1]) - 128) * a_scree > 0.5:
 						out[o] = int(out[o] * 0.88)
@@ -748,9 +823,10 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				out[o] = cr
 				out[o + 1] = cg
 				out[o + 2] = cb
+				out[o + 3] = clampi(mini(UPA[i], int(G[i])), 1, FACE_MOST)      # (how far up its wall, for the light: version 138)
 				continue
 			var d := int(D[i])
-			out[o + 3] = TOP_A
+			out[o + 3] = TOP_A if d > RIM_D else RIM_A - (d - 1)      # (the rim's depth, for the light: version 138)
 			if d > RTOP:
 				out[o] = BLACK[0]
 				out[o + 1] = BLACK[1]
@@ -1256,7 +1332,8 @@ static func _px(dst: PackedByteArray, dw: int, dh: int, x: int, y: int, c: Array
 	if x < 0 or x >= dw or y < 0 or y >= dh:
 		return
 	var o := (y * dw + x) * 4
-	if dst[o + 3] == TOP_A:
+	var a8 := dst[o + 3]
+	if a8 >= TOP_LOW and a8 < 255:      # (`is_top`, written out: this runs for every pixel laid)
 		return
 	dst[o] = int(c[0])
 	dst[o + 1] = int(c[1])
@@ -1450,7 +1527,7 @@ static func _ellipse(out: PackedByteArray, O: PackedByteArray, cxp: float, cyp: 
 			if O[(y + PL) * RW + x + PL] == 0:
 				continue
 			var o := (y * PX + x) * 4
-			if out[o + 3] == TOP_A:
+			if out[o + 3] >= TOP_LOW and out[o + 3] < 255:      # (`is_top`)
 				continue
 			out[o] = int(float(out[o]) * float(k[0]))
 			out[o + 1] = int(float(out[o + 1]) * float(k[1]))

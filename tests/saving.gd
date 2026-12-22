@@ -60,6 +60,22 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
+## THE NAME CHANGED, THE SAVES DID NOT MOVE (version 138). Darren, 22 December 2026: "Do Aldervast, that's okay." The
+## game's shown name is the working title; Godot would keep its saves in a folder named after it, and everybody's
+## characters and worlds would seem lost. The project says where its files are kept, and that is the folder they
+## were always in (Claude's choice: nothing is copied, and an older copy of the game finds the same saves).
+func _name_and_folder() -> void:
+	_check(str(ProjectSettings.get_setting("application/config/name")) == "Aldervast", "the game is called Aldervast (the window's title)")
+	var title_script: GDScript = load("res://scripts/ui/title.gd")
+	_check(str(title_script.get_script_constant_map().get("NAME", "")) == "ALDERVAST", "and the title screen says so")
+	var dir := OS.get_user_data_dir().replace("\\", "/")
+	_check(dir.to_lower().ends_with("/godot/app_userdata/modular weapon prototype"),
+			"its saves, settings and lab file are kept where they always were (%s)" % dir.get_slice("/", dir.get_slice_count("/") - 3) + "/.../" + dir.get_file())
+	_check(bool(ProjectSettings.get_setting("application/config/use_custom_user_dir"))
+			and str(ProjectSettings.get_setting("application/config/custom_user_dir_name")) == "godot/app_userdata/Modular Weapon Prototype",
+			"because the project names that folder itself, with Godot's own folder in small letters (Linux tells them apart; Windows does not)")
+
+
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
@@ -71,6 +87,7 @@ func _run() -> void:
 		quit()
 		return
 	_fresh_folder(ROOT)
+	_name_and_folder()
 	_files()
 	_words()
 	_weapons()

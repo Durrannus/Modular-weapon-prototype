@@ -37,7 +37,7 @@ func _work() -> Dictionary:
 	var gateway := u.get_gateway()
 	if gateway == null or not gateway.is_valid_gateway():
 		return {"ok": false}
-	if u.add_port_mapping(_port, _port, "Modular Weapon Prototype", "UDP", 0) != UPNP.UPNP_RESULT_SUCCESS:
+	if u.add_port_mapping(_port, _port, "Aldervast", "UDP", 0) != UPNP.UPNP_RESULT_SUCCESS:
 		return {"ok": false}
 	if _closing:
 		# The player left while we were asking: put things back.

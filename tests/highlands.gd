@@ -22,6 +22,7 @@ const Levels := preload("res://scripts/highlands/levels.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Title := preload("res://scripts/ui/title.gd")
+const Cuts := preload("res://tests/cut_finder.gd")
 const TILE := 32.0
 
 var fails := 0
@@ -86,6 +87,7 @@ func _run() -> void:
 	_veins()
 	Painted.ON = true
 	_painted_look()
+	_lamp_light()
 	_buried_ore()
 	_light()
 	await _walking()
@@ -1094,6 +1096,81 @@ func _painted_look() -> void:
 	_check(ms < 4000, "one chunk painted in %d ms" % ms)
 
 
+## NO LIGHT IS CUT OFF (version 138; Darren, 22 December 2026: "we don't want it to be cut off like the lantern was.
+## We want to keep that for all lighting"; the Overseer: "Add a check that would catch a square cut"). The lantern
+## posts' light is painted into the ground's picture. Here it is laid over an even grey in place of the painting, so
+## only the light is left, at the first lantern posts of a world, and looked through for a STRAIGHT CUT (a jump along
+## one row or column, as it had on the tiles' lines: tests/cut_finder.gd). The same lamps laid by the tiles alone, the
+## old way, must show such cuts, or the search could not see one. (Every other kind of light goes through the
+## shader: tests/light_cuts.gd, which needs a window.)
+func _lamp_light() -> void:
+	Painter.load_kit()
+	var m := WorldGen.make(77)
+	m.index()
+	var PX := Painter.PX
+	var seen := {}
+	var places := 0
+	var marks_bad := 0
+	var rims := 0
+	var faces := 0
+	var cut_now := 0
+	var cut_tiles := 0
+	var lit_px := 0
+	var worst := ""
+	for l in m.lamps:
+		var cx := floori(float(l["x"]) / 16.0 / LandMap.CHUNK)
+		var cy := floori(float(l["y"]) / 16.0 / LandMap.CHUNK)
+		if seen.has(Vector2i(cx, cy)):
+			continue
+		seen[Vector2i(cx, cy)] = true
+		places += 1
+		if places > 6:
+			break
+		var got: Dictionary = Painted.paint(m, cx, cy, Painter.art, Painter.sheets, null)
+		var src: PackedByteArray = (got["img"] as Image).get_data()
+		var fl: PackedByteArray = got["floor"]
+		# What each pixel is, by the picture's alpha (painted_land.gd): the rock's top, a face, or ground.
+		var kd := PackedByteArray()
+		kd.resize(PX * PX)
+		var grey := PackedByteArray()
+		grey.resize(PX * PX * 4)
+		grey.fill(60)
+		for i in PX * PX:
+			var a8 := src[i * 4 + 3]
+			var up := Painted.face_up(a8)
+			if not (a8 == 255 or a8 == Painted.TOP_A or Painted.rim_depth(a8) > 0 or (up >= 1 and up <= Painted.FACE_MOST)):
+				marks_bad += 1
+			rims += 1 if Painted.rim_depth(a8) > 0 else 0
+			faces += 1 if up > 0 else 0
+			kd[i] = 0 if Painted.is_top(a8) else (128 if up > 0 else 255)
+			grey[i * 4 + 3] = a8
+		for by_tiles in [false, true]:
+			var lit := Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, grey.duplicate())
+			Painter.light_painted(m, cx, cy, lit, fl, by_tiles)
+			var ld := lit.get_data()
+			var most := 61
+			for i in PX * PX:
+				most = maxi(most, ld[i * 4 + 1])
+			var d := PackedByteArray()
+			d.resize(PX * PX)
+			for i in PX * PX:
+				d[i] = clampi((int(ld[i * 4 + 1]) - 60) * 255 / (most - 60), 0, 255)
+				if not by_tiles and ld[i * 4 + 1] > 60:
+					lit_px += 1
+			var found := Cuts.cuts(d, kd, PX, PX, true)
+			if by_tiles:
+				cut_tiles += found.size()
+			else:
+				cut_now += found.size()
+				if not found.is_empty() and worst == "":
+					worst = " chunk (%d, %d)%s" % [cx, cy, Cuts.words(found, 4)]
+	_check(places >= 6, "the world has lantern posts in six places or more")
+	_check(marks_bad == 0 and rims > 1000 and faces > 1000,
+			"every pixel of a painted chunk is marked ground, a face by its height, the top's rim by its depth, or deep top (%d rim, %d face, %d not)" % [rims, faces, marks_bad])
+	_check(lit_px > 20000 and cut_now == 0, "the lanterns' painted light has no straight cut (%d lit pixels, %d cuts%s)" % [lit_px, cut_now, worst])
+	_check(cut_tiles > 6, "laid by the tiles alone, as before, the same light is cut in straight lines, so the check can see one (%d)" % cut_tiles)
+
+
 func _floor_px(m: LandMap, cx: int, cy: int) -> int:
 	var fl: PackedByteArray = Painted.paint(m, cx, cy, Painter.art, Painter.sheets)["floor"]
 	return fl.count(2)
@@ -1495,6 +1572,31 @@ func _light() -> void:
 	var near_side := LandLight.sample(fake, one, Vector2(160, 100))
 	var far_side := LandLight.sample(fake, one, Vector2(185, 100))
 	_check(near_side.r > 0.9 and far_side.r < 0.5, "the rock's top stops a lamp's light (this side %.2f, behind the rock %.2f)" % [near_side.r, far_side.r])
+	# Version 138 (Darren: "we don't want it to be cut off like the lantern was. We want to keep that for all
+	# lighting"): somebody's tint dies away round a corner of rock as the ground's light does; it does not jump from
+	# lit to dark between one step and the next. A wall's end, a lamp on this side, and a walk past the corner behind it.
+	var corner := PackedByteArray()
+	corner.resize(LandLight.W * LandLight.W)
+	for j in LandLight.PADT + 6:
+		corner[j * LandLight.W + 18] = 2
+	fake["rock"] = corner
+	var by_corner := PackedVector4Array([Vector4(150, 90, 100, 1.0)])
+	var jump := 0.0
+	var last := -1.0
+	var least := 9.0
+	var best := 0.0
+	for y in range(60, 131):
+		var v := LandLight.sample(fake, by_corner, Vector2(186, float(y))).r
+		if last >= 0.0:
+			jump = maxf(jump, absf(v - last))
+		last = v
+		least = minf(least, v)
+		best = maxf(best, v)
+	# (The old rule went from lit to dark in one pixel: a step of the whole range. A shallow ray leaves a tile's
+	# rock quickly, so a step of up to about a sixth of the range is the fade itself.)
+	_check(best - least > 0.3 and jump < (best - least) * 0.25, "a tint fades round a corner of rock, with no jump (dark %.2f, lit %.2f, the biggest step in one pixel %.3f)" % [least, best, jump])
+	_check(is_equal_approx(LandLight.rock_between(corner, Vector2(150, 40), Vector2(190, 40)), 16.0) and LandLight.rock_between(corner, Vector2(150, 120), Vector2(190, 120)) == 0.0, "the rock on a light's way is measured tile by tile (a tile of wall is 16, past its end there is none)")
+	fake["rock"] = rock
 	# Smooth pools (version 78, Darren: "can we smooth the rings? They look quite harsh"): full in the middle, nothing
 	# past the rim, less and less between with no ring's jump, and the dither averaging out to the fade itself.
 	var was_soft := LandLight.RING_SOFT
