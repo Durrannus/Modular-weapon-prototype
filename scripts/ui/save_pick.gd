@@ -12,8 +12,13 @@ extends CanvasLayer
 ## A save is deleted with Delete (X on a controller) and a second press to make sure. Deleted saves are moved to the
 ## saves/deleted folder, not destroyed.
 ##
-## Nothing here is new art: it is words on the menu kit's plates, and the bag's own little pictures. The game gives
-## the names ("Character 3", "World 2"); typing your own comes later.
+## THE LOOK (version 141; the menus thread's start screens kit `/mnt/project-files/art/menus-v3/build-kit-preplay/`,
+## read only, its HANDOFF.md the rules, `target_who_1280.png` and `target_which_1280.png` the targets; every piece of
+## it drawn by code is A STAND-IN until the proper art): step 1 is the cave's clearing, the saved characters standing
+## in a row on the grass, each under a paper label, every player's ring at the feet of the one they are on; step 2 is
+## a wooden table with a map sheet for each world, the one you are on lifted. The rows run left to right now, so
+## left and right move along them; up and down still do (down is the next one), as before.
+## The game gives the names ("Character 3", "World 2"); typing your own comes later.
 
 signal chosen(characters: Array, world: Dictionary)
 signal back
@@ -24,23 +29,33 @@ const Save := preload("res://scripts/save.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
-const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 
 const SCREEN := Vector2(640, 360)
-const INK := Color("#e8e4bc")
-const DIM := Color("#8ba688")
-const AMBER := Color("#ffc850")
-const EMBER := Color("#f06a40")
-const FAINT := Color("#5f8072")
-const PLATE := Color("#19142a")
-const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
 const PLAYER_COLORS := Art.PLAYER_COLORS
-const ROW := 34.0             # how tall one save's row is
-const ROW_STEP := 36.0
-const LIST_TOP := 92.0
-const ROWS := 6               # rows a list shows at once (it scrolls when there are more)
 const FADE := 0.3
+# The new look's places (the 640 x 360 view) and colours, as the kit gives them.
+const PRE := "ui/preplay/"
+const BODIES := ["man", "woman"]                # player one's body and player two's (game_base.gd CHARACTERS)
+const SPOTS := [85.0, 190.0, 295.0, 400.0]      # where the characters stand: their feet's x ...
+const FEET_Y := 220.0                           # ... and y
+const LABEL_TOP := 54.0
+const LABEL_W := 100.0
+const SHEETS := [60.0, 230.0, 400.0]            # the world sheets' left edges ...
+const SHEET_TOP := 64.0                         # ... their top ...
+const SHEET := Vector2(150, 200)                # ... and size
+const LIFT := 10.0                              # the sheet you are on is this much higher
+const PAPER_INK := Color8(52, 36, 30)
+const PAPER_INK2 := Color8(112, 84, 60)
+const PAPER_WARN := Color8(150, 50, 44)
+const DANGER := Color8(170, 50, 44)
+const RINGS := [Color8(246, 226, 160), Color8(120, 180, 230)]   # player one's ring (the cursor's pale gold), player two's
+const POOL_STEPS := 8
+const LINE_STEP := {"bold": 14.0, "text": 12.0, "small": 10.0}
+const WHO_SAYS := "A character keeps its weapons, runes, tools, inventory, coins and perks, and can go into any world."
+const WORLD_SAYS := "A world keeps its land and the squad's level."
+const ASK_SAYS := "It leaves the lists and is moved to the game's saves/deleted folder, where it can still be put back by hand."
 
 var inputs: Array = []        # the players' controls, from the title screen (empty: one player on every device)
 var count := 1                # how many are playing
@@ -48,7 +63,9 @@ var step := 0                 # 0: who is playing, 1: which world
 var characters: Array = []    # every saved character, the one played last first
 var worlds: Array = []        # every saved world, the same
 var cursor: Array = []        # per player: the row they are on in the character list (the last row is "New character")
-var top: Array = []           # per player: the first row their column shows
+var char_top := 0             # the first character the row shows (it scrolls to whoever moved last: `last_moved`)
+var last_moved := 0
+var pad_last := false         # the last press came from a controller: the buttons are shown as its pictures
 var locked: Array = []         # per player: they have picked
 var world_cursor := 0
 var world_top := 0
@@ -57,18 +74,16 @@ var t := 0.0
 var leaving: Array = []       # [characters, world] once everything is picked: the screen fades, then the game starts
 var leave_t := 0.0
 var stick_ready := {}
+var stick_at := {}            # a controller's left stick, as its last two messages left it
 var rects: Array = []         # for the mouse: [[Rect2, player or -1 for the world list, row]]
 var root: Control
-var sheet: Texture2D          # the bag's pictures are on the tool art's sheet
-var boxes := {}
+var _nines := {}              # the stretched papers, made once: name -> StyleBoxTexture
 
 
 func _ready() -> void:
 	layer = 20
 	count = clampi(inputs.size(), 1, 2)
 	Input.set_custom_mouse_cursor(null)
-	sheet = Art.texture("tools/tools.png")
-	boxes = Art.json("tools/tools.json").get("sprites", {})
 	root = Control.new()
 	root.size = SCREEN
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,8 +93,11 @@ func _ready() -> void:
 	for i in count:
 		# Player one starts on the character played last, player two on the one before it.
 		cursor.append(mini(i, characters.size()))
-		top.append(0)
 		locked.append(false)
+	if inputs.is_empty():
+		pad_last = not Input.get_connected_joypads().is_empty()
+	else:
+		pad_last = inputs[0].kind == "pad" or (inputs[0].kind == "any" and bool(inputs[0].get("using_pad")))
 
 
 ## The lists, from the disk.
@@ -131,31 +149,43 @@ func _input(event: InputEvent) -> void:
 				cursor[who] = int(hit[2])
 		return
 	if event is InputEventJoypadMotion:
-		# The left stick moves the choice: one step for each push.
+		# The left stick moves the choice: one step for each push, right or down to the next one (the rows run left
+		# to right since version 141; a push is read once, by the way it leans most).
 		var jm := event as InputEventJoypadMotion
-		if jm.axis != JOY_AXIS_LEFT_Y:
+		if jm.axis != JOY_AXIS_LEFT_Y and jm.axis != JOY_AXIS_LEFT_X:
 			return
-		if absf(jm.axis_value) < 0.3:
+		var lean: Vector2 = stick_at.get(jm.device, Vector2.ZERO)
+		if jm.axis == JOY_AXIS_LEFT_X:
+			lean.x = jm.axis_value
+		else:
+			lean.y = jm.axis_value
+		stick_at[jm.device] = lean
+		var most := lean.x if absf(lean.x) > absf(lean.y) else lean.y
+		if maxf(absf(lean.x), absf(lean.y)) < 0.3:
 			stick_ready[jm.device] = true
-		elif absf(jm.axis_value) > 0.6 and stick_ready.get(jm.device, true):
+		elif absf(most) > 0.6 and stick_ready.get(jm.device, true):
 			stick_ready[jm.device] = false
-			move(who, 1 if jm.axis_value > 0.0 else -1)
+			if who == 0:
+				pad_last = true
+			move(who, 1 if most > 0.0 else -1)
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
+	if who == 0 and (event is InputEventKey or event is InputEventJoypadButton):
+		pad_last = event is InputEventJoypadButton
 	if event is InputEventKey:
 		match (event as InputEventKey).physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: confirm(who)
 			KEY_BACKSPACE, KEY_ESCAPE: go_back(who)
-			KEY_W, KEY_UP: move(who, -1)
-			KEY_S, KEY_DOWN: move(who, 1)
+			KEY_W, KEY_UP, KEY_A, KEY_LEFT: move(who, -1)
+			KEY_S, KEY_DOWN, KEY_D, KEY_RIGHT: move(who, 1)
 			KEY_DELETE: ask_delete(who)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_START: confirm(who)
 			JOY_BUTTON_B: go_back(who)
-			JOY_BUTTON_DPAD_UP: move(who, -1)
-			JOY_BUTTON_DPAD_DOWN: move(who, 1)
+			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT: move(who, -1)
+			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT: move(who, 1)
 			JOY_BUTTON_X: ask_delete(who)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
@@ -183,6 +213,7 @@ func move(who: int, dy: int) -> void:
 		if locked[who]:
 			return
 		cursor[who] = posmod(int(cursor[who]) + dy, characters.size() + 1)
+		last_moved = who
 	else:
 		world_cursor = posmod(world_cursor + dy, worlds.size() + 1)
 	Sfx.play(self, "click", -16.0)
@@ -379,15 +410,6 @@ static func older_land(w: Dictionary) -> bool:
 
 # --- Drawing ----------------------------------------------------------------------
 
-func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
-	root.draw_string(f, at, text, align, width, size, col)
-
-
-func _width(f: Font, text: String, size: int) -> float:
-	return ceilf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-
-
 ## Keeps the row the cursor is on inside the rows a list shows.
 static func window(first: int, on: int, rows: int, total: int) -> int:
 	first = clampi(first, maxi(on - rows + 1, 0), on)
@@ -395,169 +417,394 @@ static func window(first: int, on: int, rows: int, total: int) -> int:
 
 
 func _draw_screen() -> void:
-	var silk := Art.font("Silkscreen-Regular")
-	var pix := Art.font(Art.TEXT)
-	var backdrop := Art.texture("swing/ui/title_backdrop.png")
-	if backdrop != null:
-		root.draw_texture(backdrop, Vector2.ZERO)
-	else:
-		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), PLATE)
-	var plate := Rect2(16, 12, 608, 316)
-	if not Art.draw_nine(root, "swing/ui/panel.png", plate, 8):
-		root.draw_rect(plate, PLATE)
 	rects = []
-
-	_words(silk, Vector2(32, 38), "WHO IS PLAYING?" if step == 0 else "WHICH WORLD?", 16, AMBER)
-	_words(silk, Vector2(32, 38), "STEP %d OF 2" % (step + 1), 8, DIM, 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	if step == 0:
-		_words(pix, Vector2(32, 56), "A character keeps its weapons, runes, tools, inventory, coins and perks, and can go into any world.", Art.TEXT_SIZE, INK)
-		var width := 280.0 if count > 1 else 360.0
-		for p in count:
-			var x := 32.0 + float(p) * 296.0 if count > 1 else 140.0
-			_draw_characters(p, x, width, silk, pix)
+		_draw_who()
 	else:
-		var who: Array = []
-		for p in count:
-			var row := int(cursor[p])
-			var name := str(characters[row]["name"]) if row < characters.size() else "a new character"
-			who.append(("Player %d: %s" % [p + 1, name]) if count > 1 else "Playing %s" % name)
-		_words(pix, Vector2(32, 56), ".   ".join(who) + ".   A world keeps its land and the squad's level.", Art.TEXT_SIZE, INK)
-		_draw_worlds(120.0, 400.0, silk, pix)
-
-	# The bottom band: what the buttons do.
-	for band in 3:
-		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.22))
-	var hint := "W / S or stick: choose     Enter or A: pick     Delete or X: delete     Backspace or B: back"
+		_draw_which()
 	if not asking.is_empty():
-		hint = "Enter or A: delete it     Backspace or B: keep it"
-	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
-
-	if not asking.is_empty():
-		_draw_asking(silk, pix)
-
+		_draw_asking()
 	# Up out of black when the screen opens, and back down to it when the game starts.
 	var dark := maxf(1.0 - t / FADE, 0.0 if leaving.is_empty() else leave_t / FADE)
 	if dark > 0.0:
 		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.05, minf(dark, 1.0)))
 
 
-## One player's column: their name, and the characters to pick from.
-func _draw_characters(p: int, x: float, width: float, silk: Font, pix: Font) -> void:
+## The characters the row shows now, first to last: it scrolls to keep whoever moved last in sight. The last row
+## of the list is "New character".
+func shown_characters() -> Array:
 	var total := characters.size() + 1
-	top[p] = window(int(top[p]), int(cursor[p]), ROWS, total)
-	var head := LIST_TOP - 8.0
-	if count > 1:
-		var device := "Keyboard + mouse"
-		if inputs[p].kind == "pad":
-			device = "Controller %d" % (int(inputs[p].device) + 1)
-		_words(silk, Vector2(x, head), "PLAYER %d" % (p + 1), 8, PLAYER_COLORS[p])
-		_words(pix, Vector2(x + 62.0, head), device, Art.TEXT_SIZE, DIM)
-	if locked[p]:
-		_words(silk, Vector2(x, head), "READY", 8, AMBER, width, HORIZONTAL_ALIGNMENT_RIGHT)
-	elif total > ROWS:
-		_words(silk, Vector2(x, head), "%d TO %d OF %d" % [int(top[p]) + 1, mini(int(top[p]) + ROWS, total), total], 8, FAINT, width, HORIZONTAL_ALIGNMENT_RIGHT)
-	for n in mini(ROWS, total - int(top[p])):
-		var row := int(top[p]) + n
-		var r := Rect2(x, LIST_TOP + float(n) * ROW_STEP, width, ROW)
-		var on := row == int(cursor[p])
-		var faded: bool = locked[p] and not on
-		if not locked[p]:
-			rects.append([r, p, row])
-		if row >= characters.size():
-			_draw_row(r, on, faded, "+ New character", "", DIM, ["Four test weapons and the basic tools."], "", silk, pix)
-			continue
-		var c: Dictionary = characters[row]
-		var other := taken_by(row, p)
-		var parts: Array = [weapon_words(c)]
-		if c.get("newer", false):
-			parts = ["Saved by a newer version of the game: it cannot be played here."]
-		elif c.get("restored", false):
-			parts = [weapon_words(c), "(from its backup)"]
-		if not c.get("newer", false):
-			if perk_words(c) != "":
-				parts[0] = "%s, %s" % [parts[0], perk_words(c)]
-			if (c.get("coins") is int or c.get("coins") is float) and int(c["coins"]) > 0:
-				parts.append(["coins", int(c["coins"])])
-			var worn := accessory_count(c)
-			if worn > 0:
-				parts.append("1 accessory" if worn == 1 else "%d accessories" % worn)
-			# The bag from its dearest thing to its cheapest, so what is left off a full row is the stone.
-			var held := bag_counts(c)
-			held.reverse()
-			parts.append_array(held)
-		var right := Save.when(float(c.get("played", 0.0)))
-		var right_col := DIM
-		if other >= 0:
-			right = "PLAYER %d" % (other + 1)
-			right_col = PLAYER_COLORS[other]
-		_draw_row(r, on, faded or other >= 0 or c.get("newer", false), str(c["name"]), right, right_col, parts, Save.how_long(float(c.get("seconds", 0.0))) + " played", silk, pix)
+	char_top = window(char_top, int(cursor[clampi(last_moved, 0, count - 1)]), SPOTS.size(), total)
+	return range(char_top, mini(char_top + SPOTS.size(), total))
 
 
-func _draw_worlds(x: float, width: float, silk: Font, pix: Font) -> void:
+## What of the screen is the n-th shown character's, for the mouse: its label down to the words under its feet.
+static func spot_rect(n: int) -> Rect2:
+	return Rect2(float(SPOTS[n]) - LABEL_W * 0.5, LABEL_TOP, LABEL_W, FEET_Y + 24.0 - LABEL_TOP)
+
+
+## The worlds whose sheets are on the table now (the last of the list is "New world").
+func shown_worlds() -> Array:
 	var total := worlds.size() + 1
-	world_top = window(world_top, world_cursor, ROWS, total)
-	if total > ROWS:
-		_words(silk, Vector2(x, LIST_TOP - 8.0), "%d TO %d OF %d" % [world_top + 1, mini(world_top + ROWS, total), total], 8, FAINT, width, HORIZONTAL_ALIGNMENT_RIGHT)
-	for n in mini(ROWS, total - world_top):
-		var row := world_top + n
-		var r := Rect2(x, LIST_TOP + float(n) * ROW_STEP, width, ROW)
-		var on := row == world_cursor
-		rects.append([r, -1, row])
-		if row >= worlds.size():
-			_draw_row(r, on, false, "+ New world", "", DIM, ["A land nobody has seen, laid out from a new number."], "", silk, pix)
+	world_top = window(world_top, world_cursor, SHEETS.size(), total)
+	return range(world_top, mini(world_top + SHEETS.size(), total))
+
+
+## The n-th sheet's place, lifted or not.
+static func sheet_rect(n: int) -> Rect2:
+	return Rect2(float(SHEETS[n]), SHEET_TOP - LIFT, SHEET.x, SHEET.y + LIFT)
+
+
+## A player's ring and words: player one's the cursor's pale gold, player two's blue, the others their own colours.
+static func ring_ink(p: int) -> Color:
+	return RINGS[p] if p < RINGS.size() else PLAYER_COLORS[p % PLAYER_COLORS.size()]
+
+
+## Which body a character is drawn as here: the body of the player whose ring is on it (who it will be in the game:
+## player one's man, player two's woman), else player one's. (Claude's choice: a save does not say a body.)
+func body_of(row: int) -> String:
+	for p in count:
+		if int(cursor[p]) == row:
+			return BODIES[p % BODIES.size()]
+	return BODIES[0]
+
+
+## What a character's paper label says, top to bottom: [[words, "bold" / "text" / "small", colour], ...].
+func label_of(row: int) -> Array:
+	if row >= characters.size():
+		return [["+ New character", "text", PAPER_INK], ["four test weapons", "small", PAPER_INK2], ["and the basic tools", "small", PAPER_INK2]]
+	var c: Dictionary = characters[row]
+	if c.get("newer", false):
+		var cannot: Array = [[str(c["name"]), "bold", PAPER_INK2]]
+		for l in Plain.lines("Saved by a newer version of the game: it cannot be played here.", "small", LABEL_W - 8.0):
+			cannot.append([str(l), "small", PAPER_WARN])
+		return cannot
+	var out: Array = [[str(c["name"]), "bold", PAPER_INK]]
+	var first := weapon_words(c)
+	if perk_words(c) != "":
+		first = "%s, %s" % [first, perk_words(c)]
+	out.append([first, "small", PAPER_INK2])
+	if (c.get("coins") is int or c.get("coins") is float) and int(c["coins"]) > 0:
+		out.append(["1 coin" if int(c["coins"]) == 1 else "%d coins" % int(c["coins"]), "small", PAPER_INK2])
+	var worn := accessory_count(c)
+	if worn > 0:
+		out.append(["1 accessory" if worn == 1 else "%d accessories" % worn, "small", PAPER_INK2])
+	out.append([Save.when(float(c.get("played", 0.0))), "small", PAPER_INK2])
+	out.append([Save.how_long(float(c.get("seconds", 0.0))) + " played", "small", PAPER_INK2])
+	if c.get("restored", false):
+		out.append(["(from its backup)", "small", PAPER_INK2])
+	return out
+
+
+## How tall a label of these lines is (the kit: 12, and each line's step).
+static func label_tall(lines: Array) -> float:
+	var tall := 12.0
+	for l in lines:
+		tall += float(LINE_STEP[str(l[1])])
+	return tall
+
+
+## What a world's sheet says under its island: the same kind of list.
+func sheet_of(row: int) -> Array:
+	if row >= worlds.size():
+		return [["New world", "bold", PAPER_INK], ["a land nobody", "text", PAPER_INK2], ["has seen", "text", PAPER_INK2]]
+	var w: Dictionary = worlds[row]
+	var out: Array = [[str(w["name"]), "bold", PAPER_INK]]
+	var dug: int = (w["dug"] as Array).size() if w.get("dug") is Array else 0
+	var felled: int = (w["added"] as Array).size() if w.get("added") is Array else 0
+	if squad_level(w) > 0:
+		out.append(["Squad level %d" % squad_level(w), "text", PAPER_INK2])
+	elif dug == 0 and felled == 0 and not w.get("newer", false):
+		out.append(["Untouched", "text", PAPER_INK2])
+	out.append(["%s, %s played" % [Save.when(float(w.get("played", 0.0))), Save.how_long(float(w.get("seconds", 0.0)))], "small", PAPER_INK2])
+	if w.get("newer", false) or older_land(w):
+		for l in Plain.lines(world_words(w), "small", SHEET.x - 10.0):
+			out.append([str(l), "small", PAPER_WARN])
+		return out
+	# (Its number and what has been done to it, as the old row said: Claude's choice, the kit's sheet has room.)
+	var more := "Number %d" % int(w.get("seed", 0))
+	if dug > 0:
+		more += ", %d dug" % dug
+	if felled > 0:
+		more += ", %d felled" % felled
+	for l in Plain.lines(more, "small", SHEET.x - 10.0):
+		out.append([str(l), "small", PAPER_INK2])
+	if w.get("restored", false):
+		out.append(["(from its backup)", "small", PAPER_INK2])
+	return out
+
+
+## A paper picture stretched to any size: its corners kept, its middle stretched (made once for each).
+func _nine(name: String, left: float, top_m: float, right: float, bottom: float, region := Rect2()) -> StyleBoxTexture:
+	if _nines.has(name):
+		return _nines[name]
+	var box: StyleBoxTexture = null
+	var tex := Art.texture(PRE + name + ".png")
+	if tex != null:
+		box = StyleBoxTexture.new()
+		box.texture = tex
+		if region.size.x > 0.0:
+			box.region_rect = region
+		box.set_texture_margin(SIDE_LEFT, left)
+		box.set_texture_margin(SIDE_TOP, top_m)
+		box.set_texture_margin(SIDE_RIGHT, right)
+		box.set_texture_margin(SIDE_BOTTOM, bottom)
+	_nines[name] = box
+	return box
+
+
+## Lines of ink on paper, centred in `wide` from `left`, no shadows. Where they ended.
+func _ink_lines(lines: Array, left: float, y: float, wide: float) -> float:
+	for l in lines:
+		var kind := str(l[1])
+		Plain.text(root, Vector2(left, y), str(l[0]), kind, l[2], HORIZONTAL_ALIGNMENT_CENTER, wide, false)
+		y += float(LINE_STEP[kind])
+	return y
+
+
+## The sheet's paper without its pin, for the delete note (made once): the pin is the picture's rows 0 to 8 and
+## columns 70 to 79, and the paper and its edge from the ten columns to its left are laid over it. The paper's
+## middle is laid side by side, not stretched, so its grain stays as drawn.
+func _note_paper() -> StyleBoxTexture:
+	if _nines.has("note"):
+		return _nines["note"]
+	var box: StyleBoxTexture = null
+	var tex := Art.texture(PRE + "which_sheet.png")
+	var img: Image = tex.get_image() if tex != null else null
+	if img != null and img.get_width() >= 154 and img.get_height() >= 208:
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		img.blit_rect(img.duplicate(), Rect2i(60, 0, 10, 9), Vector2i(70, 0))
+		box = StyleBoxTexture.new()
+		box.texture = ImageTexture.create_from_image(img)
+		box.set_texture_margin(SIDE_LEFT, 10.0)
+		box.set_texture_margin(SIDE_TOP, 9.0)
+		box.set_texture_margin(SIDE_RIGHT, 12.0)
+		box.set_texture_margin(SIDE_BOTTOM, 14.0)
+		box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	_nines["note"] = box
+	return box
+
+
+## A soft pool of light on the grass: ovals one inside the other, so it fades out and has no edge.
+func _pool(mid: Vector2, size: Vector2, most: float) -> void:
+	for k in POOL_STEPS:
+		_ellipse(mid, size * (1.0 - 0.75 * float(k) / float(POOL_STEPS)), Color(Plain.SEL, most / float(POOL_STEPS)))
+
+
+func _ellipse(mid: Vector2, size: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 32:
+		var a := TAU * float(k) / 32.0
+		pts.append(mid + Vector2(cos(a) * size.x * 0.5, sin(a) * size.y * 0.5))
+	root.draw_colored_polygon(pts, col)
+
+
+## A player's ring round a character's feet: a thin oval, dotted for everybody but player one.
+func _ring(mid: Vector2, size: Vector2, col: Color, dotted: bool) -> void:
+	var n := 56
+	var pts := PackedVector2Array()
+	for k in n + 1:
+		var a := TAU * float(k) / float(n)
+		pts.append(mid + Vector2(cos(a) * size.x * 0.5, sin(a) * size.y * 0.5))
+	if dotted:
+		for k in range(0, n, 2):
+			root.draw_line(pts[k], pts[k + 1], col, 1.0)
+	else:
+		root.draw_polyline(pts, col, 1.0)
+
+
+## A small pale arrow at a row's end, when there is more that way; beside it the players whose ring is out there.
+func _more(at: Vector2, way: float, who: Array) -> void:
+	var col := Color(Plain.HEAD, 0.75 if fmod(t, 1.0) < 0.6 else 0.5)
+	root.draw_colored_polygon(PackedVector2Array([at + Vector2(-3.0 * way, -5.0), at + Vector2(4.0 * way, 0.0), at + Vector2(-3.0 * way, 5.0)]), col)
+	for k in who.size():
+		Plain.text(root, Vector2(at.x - 8.0, at.y + 9.0 + 9.0 * float(k)), "P%d" % (int(who[k]) + 1), "caps", ring_ink(int(who[k])), HORIZONTAL_ALIGNMENT_CENTER, 16.0)
+
+
+## The buttons along the foot: a controller's as pictures, a keyboard's as words (the kit has no Enter key). They
+## start at x 220, or further left when a keyboard's words would not fit from there.
+func _draw_foot(items: Array) -> void:
+	var w := Plain.prompts_width(items)
+	Plain.prompts(root, Vector2(minf(220.0, floorf((SCREEN.x - w) * 0.5)), 325.0), items)
+
+
+func foot_items() -> Array:
+	var act := "pick" if step == 0 else "go"
+	if pad_last:
+		return [["pad_a", act], ["pad_x", "delete"], ["pad_b", "back"]]
+	return [["", "A / D: choose"], ["", "Enter: %s" % act], ["", "Delete: delete"], ["", "Backspace: back"]]
+
+
+## Step 1: the clearing, the characters in a row on the grass.
+func _draw_who() -> void:
+	var back := Art.texture(PRE + "who_backdrop_1280.png")
+	if back != null:
+		root.draw_texture_rect(back, Rect2(Vector2.ZERO, SCREEN), false)
+	else:
+		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color8(18, 22, 16))
+	# A soft dark band behind the words along the foot.
+	for k in 98:
+		root.draw_rect(Rect2(0.0, 262.0 + float(k), SCREEN.x, 1.0), Color(Color8(6, 5, 8), 120.0 / 255.0 * clampf(float(k) / 20.0, 0.0, 1.0)))
+	Plain.text(root, Vector2(20, 13), "WHO IS PLAYING?", "bold", Plain.HEAD)
+	Plain.text(root, Vector2(0, 15), "STEP 1 OF 2", "caps", Plain.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 620.0)
+	var total := characters.size() + 1
+	var shown := shown_characters()
+	for n in shown.size():
+		var row: int = shown[n]
+		var x: float = SPOTS[n]
+		var feet := Vector2(x, FEET_Y)
+		var mine := int(cursor[0]) == row
+		for p in count:
+			if not locked[p]:
+				rects.append([spot_rect(n), p, row])
+		# The pool of light at the feet (stronger under player one's pick), then the body, or a new one's outline.
+		_pool(feet + Vector2(0, -1), Vector2(88, 22), 0.30 if mine else 0.16)
+		if row >= characters.size():
+			var outline := Art.texture(PRE + "who_new_outline.png")
+			if outline != null:
+				root.draw_texture(outline, feet - Vector2(35, 65))
+		else:
+			_draw_body(body_of(row), feet, 0.45 if characters[row].get("newer", false) else 1.0)
+		var lines := label_of(row)
+		var tall := label_tall(lines)
+		var paper := _nine("who_label_h58" if tall <= 62.0 else ("who_label_h68" if tall <= 72.0 else "who_label_h78"), 4.0, 4.0, 7.0, 8.0)
+		var lr := Rect2(x - LABEL_W * 0.5, LABEL_TOP, LABEL_W, tall)
+		if paper != null:
+			paper.draw(root.get_canvas_item(), Rect2(lr.position, lr.size + Vector2(3, 4)))
+		else:
+			root.draw_rect(lr, Color8(226, 208, 164))
+		_ink_lines(lines, lr.position.x, LABEL_TOP + 6.0, LABEL_W)
+	# Everybody's ring at the feet of the character they are on, and who they are under it (READY once picked).
+	var off_left: Array = []
+	var off_right: Array = []
+	var on_spot := {}
+	for p in count:
+		var row := int(cursor[p])
+		if row < char_top:
+			off_left.append(p)
 			continue
-		var w: Dictionary = worlds[row]
-		_draw_row(r, on, w.get("newer", false), str(w["name"]), Save.when(float(w.get("played", 0.0))), DIM, [world_words(w)],
-			Save.how_long(float(w.get("seconds", 0.0))) + " played", silk, pix)
+		if row >= char_top + SPOTS.size():
+			off_right.append(p)
+			continue
+		var feet := Vector2(float(SPOTS[row - char_top]), FEET_Y)
+		var nth := int(on_spot.get(row, 0))        # (two players on one character: the second ring is a little wider)
+		on_spot[row] = nth + 1
+		_ring(feet + Vector2(0, -1), Vector2(68.0 + 8.0 * float(nth), 16.0 + 4.0 * float(nth)), ring_ink(p), p > 0)
+		var words := "READY" if locked[p] else ""
+		if count > 1:
+			words = ("PLAYER %d READY" if locked[p] else "PLAYER %d") % (p + 1)
+		if words != "":
+			Plain.text(root, Vector2(feet.x - 60.0, 233.0 + 10.0 * float(nth)), words, "caps", ring_ink(p), HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+	if char_top > 0:
+		_more(Vector2(22.0, 150.0), -1.0, off_left)
+	if char_top + SPOTS.size() < total:
+		_more(Vector2(463.0, 150.0), 1.0, off_right)
+	var said := Plain.lines(WHO_SAYS, "text", 360.0)
+	for n in said.size():
+		Plain.text(root, Vector2(0, 280.0 + 12.0 * float(n)), str(said[n]), "text", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	if asking.is_empty():
+		_draw_foot(foot_items())
 
 
-## One row: its name and when it was last played on the first line; what it holds and how long it has been played
-## on the second. `parts` are the second line's pieces: words, or [item, how many] for something in the bag.
-func _draw_row(r: Rect2, on: bool, faded: bool, title: String, right: String, right_col: Color, parts: Array, right2: String, silk: Font, pix: Font) -> void:
-	var a := 0.45 if faded else 1.0
-	if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", r, 3, Color(1, 1, 1, a)):
-		root.draw_rect(r, Color(AMBER if on else FAINT, a), false, 1.0)
-	var x := r.position.x + 8.0
-	if on:
-		var arrow := Art.texture("swing/ui/cursor.png")
-		if arrow != null:
-			root.draw_texture(arrow, Vector2(x + (1.0 if fmod(t, 0.8) < 0.4 and not faded else 0.0), r.position.y + 4.0))
-		x += 12.0
-	var inner := r.size.x - 16.0
-	_words(silk, Vector2(x, r.position.y + 13.0), title.to_upper(), 8, Color(AMBER if on else INK, a))
-	if right != "":
-		_words(pix, Vector2(r.position.x + 8.0, r.position.y + 13.0), right, Art.TEXT_SIZE, Color(right_col, a), inner, HORIZONTAL_ALIGNMENT_RIGHT)
-	if right2 != "":
-		_words(pix, Vector2(r.position.x + 8.0, r.position.y + 28.0), right2, Art.TEXT_SIZE, Color(FAINT, a), inner, HORIZONTAL_ALIGNMENT_RIGHT)
-	# What it holds stops short of the words at the right: what does not fit is counted ("+3 more").
-	var limit := r.position.x + 8.0 + inner - (_width(pix, right2, Art.TEXT_SIZE) + 12.0 if right2 != "" else 0.0)
-	for k in parts.size():
-		var part = parts[k]
-		var more := "+%d more" % (parts.size() - k)
-		var room := limit - (_width(pix, more, Art.TEXT_SIZE) + 4.0 if k < parts.size() - 1 else 0.0)
-		if part is String:
-			if x + _width(pix, part, Art.TEXT_SIZE) > room and k > 0:
-				_words(pix, Vector2(x, r.position.y + 28.0), more, Art.TEXT_SIZE, Color(DIM, a))
-				break
-			_words(pix, Vector2(x, r.position.y + 28.0), part, Art.TEXT_SIZE, Color(DIM, a))
-			x += _width(pix, part, Art.TEXT_SIZE) + 10.0
-		elif part is Array and ItemArt.size("item_" + str(part[0])) != Vector2.ZERO:
-			var n := str(int(part[1]))
-			if x + ItemArt.size("item_" + str(part[0])).x + 1.0 + _width(silk, n, 8) > room:
-				_words(pix, Vector2(x, r.position.y + 28.0), more, Art.TEXT_SIZE, Color(DIM, a))
-				break
-			x += ItemArt.draw(root, "item_" + str(part[0]), Vector2(x, r.position.y + 16.0), 1.0, Color(1, 1, 1, a)).x + 1.0
-			_words(silk, Vector2(x, r.position.y + 28.0), n, 8, Color(INK, a))
-			x += _width(silk, n, 8) + 6.0
+## One frame of a body standing, facing us, its feet at `feet` (one of its pixels to a dot of the view).
+func _draw_body(who: String, feet: Vector2, alpha: float) -> void:
+	var tex := Art.texture("body/%s_idle_down.png" % who)
+	if tex == null:
+		return
+	var book: Dictionary = Art.json("body/%s.json" % who)
+	var cell := Vector2(70, 68)
+	var origin := Vector2(35, 65)
+	if book.get("frame") is Array and (book["frame"] as Array).size() >= 2:
+		cell = Vector2(float(book["frame"][0]), float(book["frame"][1]))
+	if book.get("origin_feet") is Array and (book["origin_feet"] as Array).size() >= 2:
+		origin = Vector2(float(book["origin_feet"][0]), float(book["origin_feet"][1]))
+	root.draw_texture_rect_region(tex, Rect2(feet - origin, cell), Rect2(Vector2.ZERO, cell), Color(1, 1, 1, alpha))
 
 
-## "Delete Character 3?", over everything else.
-func _draw_asking(silk: Font, pix: Font) -> void:
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
-	var r := Rect2(150, 126, 340, 92)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	_words(silk, Vector2(r.position.x, r.position.y + 26.0), "DELETE %s?" % str(asking["name"]).to_upper(), 16, AMBER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 46.0), "It leaves the lists and is moved to the game's", Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 59.0), "saves/deleted folder, where it can still be put back by hand.", Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 79.0), "Enter or A: delete it        Backspace or B: keep it", Art.TEXT_SIZE, DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+## Step 2: the table, a map sheet for each world.
+func _draw_which() -> void:
+	var table := Art.texture(PRE + "which_table.png")
+	if table != null:
+		root.draw_texture(table, Vector2.ZERO)
+	else:
+		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color8(40, 28, 22))
+	Plain.text(root, Vector2(20, 13), "WHICH WORLD?", "bold", Plain.HEAD)
+	Plain.text(root, Vector2(0, 15), "STEP 2 OF 2", "caps", Plain.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 620.0)
+	var total := worlds.size() + 1
+	var shown := shown_worlds()
+	for n in shown.size():
+		var row: int = shown[n]
+		var x: float = SHEETS[n]
+		var on := row == world_cursor
+		var top := SHEET_TOP - (LIFT if on else 0.0)
+		rects.append([sheet_rect(n), -1, row])
+		var paper := Art.texture(PRE + ("which_sheet_lifted.png" if on else "which_sheet.png"))
+		if paper != null:
+			root.draw_texture(paper, Vector2(x, top - 3.0))
+		else:
+			root.draw_rect(Rect2(x, top, SHEET.x, SHEET.y), Color8(226, 208, 164))
+		var fresh := row >= worlds.size()
+		var faded: bool = not fresh and worlds[row].get("newer", false)
+		var island := Art.texture(PRE + ("which_island_new.png" if fresh else "which_island_%d.png" % posmod(int(worlds[row].get("seed", 0)), 4)))
+		if island != null:
+			root.draw_texture(island, Vector2(x + 10.0, top + 12.0), Color(1, 1, 1, 0.45 if faded else 1.0))
+		if fresh:
+			var mid := Vector2(x + 75.0, top + 67.0)
+			root.draw_rect(Rect2(mid.x - 7.0, mid.y - 1.5, 14.0, 3.0), PAPER_INK2)
+			root.draw_rect(Rect2(mid.x - 1.5, mid.y - 7.0, 3.0, 14.0), PAPER_INK2)
+		_ink_lines(sheet_of(row), x + 5.0, top + 128.0, SHEET.x - 10.0)
+		if on:
+			Plain.box(root, Rect2(x - 4.0, top - 4.0, SHEET.x + 8.0, SHEET.y + 8.0), 4, Color(0, 0, 0, 0), Plain.SEL, 2)
+	if world_top > 0:
+		_more(Vector2(40.0, 164.0), -1.0, [])
+	if world_top + SHEETS.size() < total:
+		_more(Vector2(572.0, 164.0), 1.0, [])
+	var who: Array = []
+	for p in count:
+		var row := int(cursor[p])
+		who.append(str(characters[row]["name"]) if row < characters.size() else "a new character")
+	Plain.text(root, Vector2(0, 291.0), "Playing %s" % " and ".join(who), "text", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	Plain.text(root, Vector2(0, 304.0), WORLD_SAYS, "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	if asking.is_empty():
+		_draw_foot(foot_items())
+
+
+## "Delete Character 3?", on a paper note over everything else.
+func _draw_asking() -> void:
+	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(Color8(6, 5, 6), 0.6))
+	var r := ask_rect()
+	var note := _note_paper()
+	if note != null:
+		note.draw(root.get_canvas_item(), Rect2(r.position - Vector2(2, 5), r.size + Vector2(6, 12)))
+	else:
+		root.draw_rect(r, Color8(226, 208, 164))
+	var y := r.position.y + 12.0
+	Plain.text(root, Vector2(r.position.x, y), "DELETE %s?" % str(asking["name"]).to_upper(), "bold", PAPER_INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, false)
+	y += 20.0
+	for l in Plain.lines(ASK_SAYS, "text", r.size.x - 28.0):
+		Plain.text(root, Vector2(r.position.x, y), str(l), "text", PAPER_INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, false)
+		y += 12.0
+	# The two buttons, in ink (the danger word in red).
+	var items := ask_items()
+	var x := floorf(r.position.x + (r.size.x - Plain.prompts_width(items)) * 0.5)
+	var top := r.end.y - 26.0
+	for n in items.size():
+		var got: Array = Plain.prompt_piece(str(items[n][0])) if str(items[n][0]) != "" else []
+		if not got.is_empty():
+			var box: Rect2 = got[1]
+			root.draw_texture_rect_region(got[0], Rect2(Vector2(x, top), box.size), box)
+			x += box.size.x + 4.0
+		x += Plain.text(root, Vector2(x, top + 1.0), str(items[n][1]), "text", DANGER if n == 0 else PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false) + 13.0
+
+
+func ask_rect() -> Rect2:
+	return Rect2(170, 125, 300, 110)
+
+
+func ask_items() -> Array:
+	if pad_last:
+		return [["pad_a", "delete it"], ["pad_b", "keep it"]]
+	return [["", "Enter: delete it"], ["", "Backspace: keep it"]]

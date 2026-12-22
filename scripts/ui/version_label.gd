@@ -19,10 +19,11 @@ extends CanvasLayer
 const Version := preload("res://scripts/version.gd")
 const Art := preload("res://scripts/art.gd")
 const Lab := preload("res://scripts/lab.gd")
-const DIM := Color("#8ba688")
+# (Version 141, the start screens kit: the number in the menus' cream on a plain dark shade, the same on every screen.)
+const DIM := Color8(214, 204, 184)
 const EMBER := Color("#f06a40")
 const AMBER := Color("#ffc850")
-const SHADE := Color(0.098, 0.078, 0.165, 0.5)
+const SHADE := Color(0.0, 0.0, 0.0, 120.0 / 255.0)
 const AT := Vector2(10, 357)       # where the words start (their baseline)
 const BUDGET_MSEC := 2             # how long the file check may take each frame
 

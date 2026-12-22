@@ -119,16 +119,41 @@ func _run() -> void:
 				_check(not r.intersects(title.rects[i - 1]), "row %s does not overlap the one above" % Title.ITEMS[i][1])
 			most_lines = maxi(most_lines, title._wrap(str(Title.ITEMS[i][2]), r.size.x - 8.0, pix).size())
 		if plain:
-			# The new look (version 135): the picked row's words in bold inside its frame; what a row does under the
-			# rows, above the buttons along the foot.
+			# The Aldervast look (version 141, the start screens kit): the rows are words centred on the screen, the
+			# picked one in bold between two diamonds; what a row does in two lines under them, over the buttons.
+			for i in Title.ITEMS.size():
+				var r: Rect2 = title.rects[i]
+				_check(is_equal_approx(r.get_center().x, Title.SCREEN.x * 0.5) and is_equal_approx(r.position.y + 3.0, Title.PLAIN_MENU.y + i * Title.PLAIN_STEP),
+						"row %s is centred, at its place under the name" % Title.ITEMS[i][1])
 			for label in ["New game", "Continue"] + Title.ITEMS.map(func(it): return it[1]):
 				var w := Title.Plain.width(str(label), "bold")
-				_check(w + 18.0 <= first.size.x, "\"%s\" fits a row (%d of %d)" % [label, int(w) + 18, int(first.size.x)])
+				_check(w + 34.0 <= first.size.x, "\"%s\" and its two diamonds fit a row (%d of %d)" % [label, int(w) + 34, int(first.size.x)])
 			var lines := 0
 			for it in Title.ITEMS:
-				lines = maxi(lines, Title.Plain.lines(str(it[2]), "text", 236.0).size())
-			var end := Title.PLAIN_MENU.y + Title.ITEMS.size() * Title.PLAIN_STEP + 10.0 + 12.0 * lines
-			_check(lines <= 3 and end <= 318.0, "what a row does is told in three lines or fewer, above the buttons (%d lines, to %d)" % [lines, int(end)])
+				lines = maxi(lines, Title.Plain.lines(str(it[2]), "text", Title.PLAIN_SAYS).size())
+			var last: Rect2 = title.rects[Title.ITEMS.size() - 1]
+			_check(lines <= 2 and last.end.y <= Title.PLAIN_SAYS_Y and Title.PLAIN_SAYS_Y + 12.0 * lines <= Title.PLAIN_FOOT.y,
+					"what a row does is told in two lines, under the rows and over the buttons (%d lines)" % lines)
+			var logo_tex := Art.texture(Title.LOGO)
+			_check(Title.NAME == Title.LOGO_NAME and logo_tex != null and Rect2(Vector2.ZERO, Title.SCREEN).encloses(Rect2(Title.LOGO_AT, logo_tex.get_size()))
+					and absf(Title.LOGO_AT.x + logo_tex.get_size().x * 0.5 - Title.SCREEN.x * 0.5) <= 1.0 and Title.LOGO_AT.y + logo_tex.get_size().y <= Title.UNDER_NAME_Y,
+					"the name is the kit's logo, centred over \"%s\"" % Title.UNDER_NAME)
+			_check(Art.texture(Title.TITLE_SHADE) != null and Art.texture(Title.TITLE_SHADE).get_size() == Title.SCREEN * 2.0, "the kit's shade covers the picture behind the words")
+			# The buttons never run into who has joined, with a controller's pictures or a keyboard's words.
+			for who in [[], [["pad", 0]], [["kbm", 0]], [["kbm", 0], ["pad", 0]], [["pad", 0], ["kbm", 0]]]:
+				title.joined = who.duplicate(true)
+				var right: float = Title.JOINED_END
+				for k in range(Title.MAX_PLAYERS - 1, -1, -1):
+					if k > who.size():
+						continue
+					var words := "A or Enter to join"
+					if k < who.size():
+						words = "Keyboard + mouse" if who[k][0] == "kbm" else "Controller %d" % (int(who[k][1]) + 1)
+					right -= Title.Plain.width(words, "small") + 34.0
+				var items: Array = title.foot_items()
+				var from := minf(Title.PLAIN_FOOT.x, right - 4.0 - Title.Plain.prompts_width(items))
+				_check(from >= 8.0 and from + Title.Plain.prompts_width(items) <= right, "the foot's buttons end before who has joined (%s: %d to %d, joined from %d)" % [str(who), int(from), int(from + Title.Plain.prompts_width(items)), int(right)])
+			title.joined = []
 		else:
 			for label in ["New game", "Continue"] + Title.ITEMS.map(func(it): return it[1]):
 				var w := silk.get_string_size(str(label).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x

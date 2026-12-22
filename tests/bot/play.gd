@@ -407,7 +407,11 @@ func _new_game() -> void:
 ## The land is made ("Forging the land..."), then the arrival card: A puts it away.
 func _arrive() -> void:
 	var t0 := Time.get_ticks_msec()
-	if not await _until(func(): return _game() != null and _game().ui != null, 60.0):
+	# (Version 141: the land is made on threads of its own while the loading screen plays, so frames go by meanwhile,
+	# and without a window they go by far faster than real time. This wait is by the clock, two minutes at most.)
+	while (_game() == null or _game().ui == null) and Time.get_ticks_msec() - t0 < 120000:
+		await physics_frame
+	if _game() == null or _game().ui == null:
 		_fail("the Highlands never started after the pick screen")
 		return
 	var took := (Time.get_ticks_msec() - t0) / 1000.0

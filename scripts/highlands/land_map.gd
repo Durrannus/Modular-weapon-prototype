@@ -195,6 +195,15 @@ func frozen() -> RefCounted:
 	return f
 
 
+## One number for everything a painter reads off the land (what `frozen()` hands on): it is another number once
+## anything that can show in a picture has changed. (Version 141: the first view's chunks are painted while the
+## loading screen plays, before the game's nodes are made; a picture painted then is put up only if the land has
+## this same mark when the view is made: highlands.gd.)
+func mark() -> int:
+	return hash([kinds, tones, things, plants, decals, floor_decals, lamps, picked, regrow, seen_ore, dug, filled,
+		gone, veil_of, keeps, age, copper_from])
+
+
 ## ORE YOU HAVE TO DIG TO (version 133; Darren 18 December: "we should have ore deep in the rock also so only
 ## visible if u dig in like terraria and also gives delver tree perk purpose"). Ore that has no open ground beside it
 ## (not even at a corner) is not seen: it is painted as plain rock, its seams too, until a tile next to it is dug or

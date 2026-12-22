@@ -19,6 +19,8 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Save := preload("res://scripts/save.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
+const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Boot := preload("res://scripts/boot.gd")
 const Arena := preload("res://scripts/main.gd")
@@ -98,6 +100,7 @@ func _run() -> void:
 	await _old_and_broken()
 	await _two_players()
 	await _pick_screen()
+	await _pick_look()
 	await _front_door()
 	_closing_the_game()
 	print("%s  saving: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -907,7 +910,213 @@ func _pick_screen() -> void:
 	await _frames(2)
 
 
+## Version 141: the pick screen in the start screens kit's look (the characters in a row on the grass under paper
+## labels, the worlds as map sheets on a table). What it does is `_pick_screen`'s; here are its places and words.
+func _stick(device: int, axis: JoyAxis, value: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.device = device
+	e.axis = axis
+	e.axis_value = value
+	return e
+
+
+func _pick_look() -> void:
+	_fresh_folder(ROOT)
+	for i in 6:
+		var c := Save.fresh(C)
+		c["played"] = Time.get_unix_time_from_system() - 3000.0 * float(i)
+		c["seconds"] = 11100.0 - 1500.0 * float(i)
+		if i == 0:
+			c["perks"] = ["punish", "second_wind"]
+			c["coins"] = 1240
+			c["worn"] = [["tinkers_thimble", 0], ["lucky_copper", 1]]
+		Save.write(C, c)
+	for i in 5:
+		var w := Save.fresh(W)
+		w["played"] = Time.get_unix_time_from_system() - 4000.0 * float(i)
+		w["seconds"] = 18720.0
+		w["seed"] = 424242 + i
+		w["land"] = WorldGen.GEN if i != 1 else 1
+		w["level"] = 4 if i == 0 else 0
+		w["dug"] = [1, 2, 3] if i < 3 else []
+		w["added"] = [4] if i == 0 else []
+		Save.write(W, w)
+	var raw: Dictionary = JSON.parse_string(_text(Save.path(C, "character_3")))
+	raw["format"] = Save.FORMAT + 1
+	var f := FileAccess.open(Save.path(C, "character_3"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(raw))
+	f.close()
+	raw = JSON.parse_string(_text(Save.path(W, "world_3")))
+	raw["format"] = Save.FORMAT + 1
+	f = FileAccess.open(Save.path(W, "world_3"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(raw))
+	f.close()
+
+	var s := _pick([PlayerInput.make("kbm"), PlayerInput.make("pad", 1)])
+	await _frames(3)
+	_check(s.characters.size() == 6 and s.worlds.size() == 5, "(six characters and five worlds to show)")
+
+	# The labels: every line fits the paper, and the paper ends above the head of whoever stands under it.
+	var fits := true
+	var clear := true
+	var tallest := 0.0
+	for row in s.characters.size() + 1:
+		var lines := s.label_of(row)
+		for l in lines:
+			if Plain.width(str(l[0]), str(l[1])) > SavePick.LABEL_W - 6.0:
+				fits = false
+				print("    too wide: \"%s\" (%d of %d)" % [str(l[0]), int(Plain.width(str(l[0]), str(l[1]))), int(SavePick.LABEL_W - 6.0)])
+		tallest = maxf(tallest, SavePick.label_tall(lines))
+		if SavePick.LABEL_TOP + SavePick.label_tall(lines) + 4.0 > SavePick.FEET_Y - 65.0:
+			clear = false
+	_check(fits, "every line of every character's label fits its paper")
+	_check(clear, "and the tallest label (%d dots) ends above the character's head" % int(tallest))
+	var first := s.label_of(0)
+	var said := first.map(func(l): return str(l[0]))
+	_check(str(first[0][1]) == "bold" and said[0] == "Character 1" and said.has("Sword, 2 perks") and said.has("1240 coins") and said.has("2 accessories") and said.has("3 h 05 played"),
+		"a label says the name, the weapon and perks, the coins, the accessories, when and how long it was played (%s)" % " / ".join(said))
+	s.characters[0]["restored"] = true
+	var backed := s.label_of(0)
+	_check(str(backed[-1][0]) == "(from its backup)" and SavePick.LABEL_TOP + SavePick.label_tall(backed) + 4.0 <= SavePick.FEET_Y - 65.0, "one read from its backup says so, and that label too ends above the head (%d dots)" % int(SavePick.label_tall(backed)))
+	s.characters[0].erase("restored")
+	var newer := -1
+	for row in s.characters.size():
+		if s.characters[row].get("newer", false):
+			newer = row
+	var cannot := s.label_of(newer) if newer >= 0 else []
+	_check(newer >= 0 and cannot.size() >= 3 and cannot[0][2] == SavePick.PAPER_INK2 and cannot[1][2] == SavePick.PAPER_WARN and " ".join(cannot.slice(1).map(func(l): return str(l[0]))) == "Saved by a newer version of the game: it cannot be played here.",
+		"a character saved by a newer game says so on its label, in the warning's red")
+	_check(str(s.label_of(6)[0][0]) == "+ New character", "the last label is the new character's")
+
+	# The row: four at once, left and right move along it, and it scrolls to keep whoever moved last in sight.
+	_check(s.shown_characters() == [0, 1, 2, 3] and s.cursor == [0, 1], "four characters stand in the row at once, the newest first")
+	s._input(_key(KEY_D))
+	_check(s.cursor[0] == 1, "D moves player one to the next character")
+	s._input(_key(KEY_LEFT))
+	_check(s.cursor[0] == 0, "the left arrow back")
+	s._input(_key(KEY_S))
+	s._input(_key(KEY_W))
+	_check(s.cursor[0] == 0, "(S and W still do the same, as before)")
+	s._input(_button(1, JOY_BUTTON_DPAD_RIGHT))
+	_check(s.cursor[1] == 2, "the d-pad's right moves player two on")
+	s._input(_button(1, JOY_BUTTON_DPAD_LEFT))
+	_check(s.cursor[1] == 1, "and its left back")
+	s._input(_stick(1, JOY_AXIS_LEFT_X, 0.9))
+	s._input(_stick(1, JOY_AXIS_LEFT_X, 0.95))
+	_check(s.cursor[1] == 2, "a push of the stick to the right is one step, however long it is held")
+	s._input(_stick(1, JOY_AXIS_LEFT_X, 0.0))
+	s._input(_stick(1, JOY_AXIS_LEFT_Y, 0.9))
+	_check(s.cursor[1] == 3, "a push down is the next one too")
+	s._input(_stick(1, JOY_AXIS_LEFT_Y, 0.0))
+	s._input(_stick(1, JOY_AXIS_LEFT_X, -0.9))
+	s._input(_stick(1, JOY_AXIS_LEFT_X, 0.0))
+	_check(s.cursor[1] == 2, "and a push left the one before")
+	s._input(_stick(0, JOY_AXIS_LEFT_X, 0.9))
+	s._input(_stick(0, JOY_AXIS_LEFT_X, 0.0))
+	_check(s.cursor == [0, 2], "(a controller that did not join moves nobody)")
+	for k in 5:
+		s._input(_key(KEY_D))
+	_check(s.cursor[0] == 5 and s.shown_characters() == [2, 3, 4, 5], "the row scrolls to keep player one in sight (%s)" % str(s.shown_characters()))
+	s._input(_key(KEY_D))
+	_check(s.cursor[0] == 6 and s.shown_characters() == [3, 4, 5, 6], "on to \"New character\" at its end")
+	s._input(_button(1, JOY_BUTTON_DPAD_LEFT))
+	_check(s.cursor[1] == 1 and s.shown_characters() == [1, 2, 3, 4], "and back to player two when they move (%s)" % str(s.shown_characters()))
+	s._input(_key(KEY_D))
+	_check(s.cursor[0] == 0 and s.shown_characters() == [0, 1, 2, 3], "right from the last goes round to the first")
+	_check(s.body_of(0) == "man" and s.body_of(1) == "woman" and s.body_of(4) == "man", "a character is drawn as the body of the player whose ring is on it")
+	_check(SavePick.ring_ink(0) == Plain.SEL and SavePick.ring_ink(1) != SavePick.ring_ink(0) and SavePick.ring_ink(0) != Color(Art.PLAYER_COLORS[0]), "player one's ring is the cursor's pale gold, not the orange-red; player two's is another colour")
+
+	# The places: each spot's own part of the screen, apart from the next, all of it on screen.
+	var screen := Rect2(Vector2.ZERO, SavePick.SCREEN)
+	var apart := true
+	for n in SavePick.SPOTS.size():
+		var r := SavePick.spot_rect(n)
+		if not screen.encloses(r) or (n > 0 and SavePick.spot_rect(n - 1).intersects(r)):
+			apart = false
+	_check(apart, "the four characters' places are on screen and apart")
+	await _frames(3)
+	_check(s.rects.size() == 8 and s.rects.all(func(r): return int(r[1]) in [0, 1] and int(r[2]) in s.shown_characters()), "the mouse has every shown character, for each player who has not picked (%d)" % s.rects.size())
+
+	# The buttons along the foot, a controller's and a keyboard's.
+	s.pad_last = true
+	_check(s.foot_items() == [["pad_a", "pick"], ["pad_x", "delete"], ["pad_b", "back"]], "a controller's buttons: A pick, X delete, B back")
+	s.pad_last = false
+	var keys := s.foot_items()
+	_check(keys.size() == 4 and str(keys[0][1]).contains("choose") and str(keys[1][1]) == "Enter: pick" and Plain.prompts_width(keys) <= SavePick.SCREEN.x - 40.0, "a keyboard's as words, and they fit the screen (%d dots)" % int(Plain.prompts_width(keys)))
+
+	# The delete note.
+	s._input(_key(KEY_DELETE))
+	var note := s.ask_rect()
+	var told := Plain.lines(SavePick.ASK_SAYS, "text", note.size.x - 28.0)
+	_check(s.asking.get("id") == s.characters[0]["id"] and screen.encloses(note) and absf(note.get_center().x - 320.0) <= 1.0, "the delete note is in the middle of the screen")
+	_check(12.0 + 20.0 + 12.0 * float(told.size()) <= note.size.y - 30.0, "its words (%d lines) end above its buttons" % told.size())
+	for pad in [true, false]:
+		s.pad_last = pad
+		_check(Plain.prompts_width(s.ask_items()) <= note.size.x - 20.0 and str(s.ask_items()[0][1]).contains("delete it") and str(s.ask_items()[1][1]).contains("keep it"), "its two buttons fit it (%s)" % ("a controller" if pad else "a keyboard"))
+	s._input(_key(KEY_BACKSPACE))
+	_check(s.asking.is_empty() and Save.ids(C).size() == 6, "(and it is kept)")
+
+	# The worlds: three sheets at once, the same way.
+	s._input(_key(KEY_ENTER))
+	s._input(_button(1, JOY_BUTTON_A))
+	_check(s.step == 1 and s.shown_worlds().size() == 3, "on to the worlds: three sheets on the table")
+	var sheet_fits := true
+	var sheet_ends := true
+	for row in s.worlds.size() + 1:
+		var lines := s.sheet_of(row)
+		var tall := 0.0
+		for l in lines:
+			tall += float(SavePick.LINE_STEP[str(l[1])])
+			if Plain.width(str(l[0]), str(l[1])) > SavePick.SHEET.x - 10.0:
+				sheet_fits = false
+				print("    too wide: \"%s\"" % str(l[0]))
+		if 128.0 + tall > SavePick.SHEET.y - 6.0:
+			sheet_ends = false
+	_check(sheet_fits and sheet_ends, "every sheet's words fit its paper, across and down")
+	var one := s.sheet_of(0).map(func(l): return str(l[0]))
+	_check(one[0] == "World 1" and one.has("Squad level 4") and one.any(func(l): return l.ends_with("5 h 12 played")) and one.any(func(l): return l.contains("Number 424242") and l.contains("3 dug") and l.contains("1 felled")),
+		"a sheet says the name, the squad's level, when and how long, its number and what was dug and felled (%s)" % " / ".join(one))
+	var old_row := -1
+	var new_row := -1
+	for row in s.worlds.size():
+		if s.worlds[row].get("newer", false):
+			new_row = row
+		elif SavePick.older_land(s.worlds[row]):
+			old_row = row
+	_check(old_row >= 0 and s.sheet_of(old_row).any(func(l): return l[2] == SavePick.PAPER_WARN and str(l[0]).begins_with("Older land")), "an older land says it will be laid out again, in the warning's red")
+	_check(new_row >= 0 and s.sheet_of(new_row).any(func(l): return l[2] == SavePick.PAPER_WARN and str(l[0]).begins_with("Saved by a newer")), "a world from a newer game says it cannot be opened")
+	_check(str(s.sheet_of(5)[0][0]) == "New world", "the last sheet is the new world's")
+	var at := s.world_cursor
+	s._input(_key(KEY_D))
+	s._input(_button(1, JOY_BUTTON_DPAD_RIGHT))
+	_check(s.world_cursor == posmod(at + 2, 6), "left and right move along the sheets for anybody")
+	for k in 6:
+		s._input(_key(KEY_D))
+		var shown := s.shown_worlds()
+		if not shown.has(s.world_cursor):
+			sheet_fits = false
+	_check(sheet_fits, "and the table scrolls to keep the sheet you are on in sight")
+	var sheets_apart := true
+	for n in SavePick.SHEETS.size():
+		var r := SavePick.sheet_rect(n)
+		if not screen.encloses(r) or (n > 0 and SavePick.sheet_rect(n - 1).intersects(r)) or r.end.y > 280.0:
+			sheets_apart = false
+	_check(sheets_apart, "the three sheets are on screen, apart, and above the words under them")
+	s.pad_last = true
+	_check(s.foot_items()[0] == ["pad_a", "go"], "A is \"go\" here")
+	s.queue_free()
+	await _frames(2)
+
+
 # --- From the title screen and from the cave -------------------------------------------------
+
+## Waits for the front door's Highlands game to be in the tree (version 141: its land is made on threads of its own
+## while the loading screen plays, so it is there some frames later; by the clock, two minutes at most).
+func _game_up(boot) -> void:
+	var from := Time.get_ticks_msec()
+	while not (boot.game is Highlands) and Time.get_ticks_msec() - from < 120000:
+		await process_frame
+
 
 func _front_door() -> void:
 	_fresh_folder(ROOT)
@@ -930,7 +1139,14 @@ func _front_door() -> void:
 	await _frames(3)
 	boot.pick.confirm(0)
 	boot.pick.confirm(0)
+	var from := Time.get_ticks_msec()
+	while not is_instance_valid(boot.forging) and boot.game == null and Time.get_ticks_msec() - from < 20000:
+		await process_frame
+	await _frames(3)
+	_check(is_instance_valid(boot.forging) and boot.game == null and boot.making != null and not is_instance_valid(boot.pick), "(version 141: the loading screen is up while the land is made, and the game is not in the tree yet)")
+	await _game_up(boot)
 	await _frames(40)
+	_check(not is_instance_valid(boot.forging), "(and gone once the game is)")
 	_check(boot.game is Highlands and not is_instance_valid(boot.pick) and boot.game.world_save.get("id") == "world_1" and boot.game.characters.size() == 1 and FileAccess.file_exists(Save.path(C, "character_1")) and FileAccess.file_exists(Save.path(W, "world_1")),
 		"picking a new character and a new world starts the Highlands with both saved")
 	boot.game.tools.hands[0].bag.add("stone", 2)
@@ -943,6 +1159,7 @@ func _front_door() -> void:
 	var built := ["wooden_shortbow", "wooden_bow_grip", "gut_string", ["volley"], "wooden_arrows"]
 	boot.last_inputs = [PlayerInput.make("script")]
 	boot._out_of_cave({"builds": [["wooden_shortbow", "wooden_bow_grip", "plain_string", ["volley"], "wooden_arrows"]], "owned": [["wooden_shortbow", "wooden_bow_grip", "plain_string", "wooden_arrows", "volley"]], "spirit": [true]})
+	await _game_up(boot)
 	await _frames(40)
 	_check(boot.game is Highlands and boot.game.characters[0].get("id") == "character_2" and boot.game.world_save.get("id") == "world_2" and boot.game.builds[0].get_data() == built and boot.game.swaps == [false],
 		"climbing out of the cave makes a new character with the bow that was built there, in a new world")

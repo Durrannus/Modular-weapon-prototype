@@ -16,6 +16,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -435,7 +436,11 @@ func _cage() -> void:
 	await _frames(20)
 	p.input.stick_aim = Vector2.UP
 	await _work(g, p)
-	_check(folk.cage_hits == 3 and folk.pip == 1, "a tool's blow is one too, and the third breaks it (%d blows)" % folk.cage_hits)
+	_check(folk.cage_hits == 3 and folk.pip == 1, "a tool's blow counts too, and the third breaks it (%d blows)" % int(folk.cage_hits))
+	# (Version 141: a tool's swing at the cage is a slow one, standing for one and a half of the cage's three blows,
+	# so two swings of a tool alone break it in the time its three quick blows took.)
+	_check(int(Tools.plan(int(Folk.CAGE_BLOWS))[0]) == 2 and is_equal_approx(Tools.worth(float(Tools.plan(int(Folk.CAGE_BLOWS))[1])) * 2.0, float(int(Folk.CAGE_BLOWS))),
+		"with a tool alone the cage's %d blows are two slow swings, over the same time" % int(Folk.CAGE_BLOWS))
 	_check(str(_quest(folk, "smoke")["text"]).begins_with("Clear the roost"), "(the quest waits for him to say his piece)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 3, "(a broken cage takes no more)")
 	await _wait(func(): return folk.cage.anim == "empty", 60)
