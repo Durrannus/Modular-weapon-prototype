@@ -84,6 +84,8 @@ var _dig_ready := {}                    # tile -> {chunk key -> [Image, light]}:
 var _dig_due := {}                      # chunk key -> [tile, ask, the job's number]: the tile broke before its picture was done
 var _dig_tasks := {}                    # task id -> whether it runs at high priority: every such job not yet waited for
 var _dig_high := 0                      # such jobs running at high priority now (never more than `dig_cap()`)
+var _ahead_high := 0                    # a rockslide's jobs asked at high priority and not shown yet (counted with those: version 141)
+static var AHEAD_CAP := true            # (a switch for the checks and for timing, not in the lab: false asks every one of a slide's chunks at high priority, as until version 141)
 var _dig_out := 0                       # such jobs whose pictures have not been taken yet
 var _body_due := {}                     # chunk key -> true: what stops you there is to be made again (`changed`)
 var ready_made := {}                    # chunk key -> [picture, light]: painted before the view was made (the loading
@@ -516,6 +518,10 @@ func _drop(key: int) -> void:
 ## A change about to happen (a rockslide's rock, while its dust falls: version 137): each chunk it touches that is
 ## shown now is painted as it will be, on a copy of the map with `fills` ([[tile, kind]]) laid in. `show_ahead` puts
 ## those pictures up the moment the change is made.
+## Version 141: these jobs keep to the dig jobs' rule, never filling the pool of threads. Only `dig_cap()` of them
+## (with any dig job's) go at high priority, the rest at low: timed in a window at real speed, a slide over a corner of
+## four chunks, all four at high priority, gave a dozen frames of 50 to 60 ms in a row on four cores. The dust
+## falls for 2.5 s, far longer than the painting takes either way, and `show_ahead` still waits for any not done.
 func paint_ahead(fills: Array) -> void:
 	var keys := {}
 	for f in fills:
@@ -531,7 +537,10 @@ func paint_ahead(fills: Array) -> void:
 		for f in fills:
 			m.fill((f[0] as Vector2i).x, (f[0] as Vector2i).y, int(f[1]))
 		_asks += 1
-		_ahead_jobs[key] = WorkerThreadPool.add_task(_paint_ahead.bind(key, keys[key].x, keys[key].y, m, _asks), true)
+		var high: bool = not AHEAD_CAP or _dig_high + _ahead_high < dig_cap()
+		if high:
+			_ahead_high += 1
+		_ahead_jobs[key] = WorkerThreadPool.add_task(_paint_ahead.bind(key, keys[key].x, keys[key].y, m, _asks), high)
 
 
 func _paint_ahead(key: int, cx: int, cy: int, m: LandMap, ask: int) -> void:
@@ -552,6 +561,7 @@ func show_ahead() -> void:
 	for key in _ahead_jobs:
 		WorkerThreadPool.wait_for_task_completion(_ahead_jobs[key])
 	_ahead_jobs.clear()
+	_ahead_high = 0
 	_mutex.lock()
 	var got := _ahead_done
 	_ahead_done = []
@@ -639,7 +649,7 @@ func dig_ahead(tile: Vector2i, before: Array = []) -> void:
 		for t: Vector2i in dug:
 			m.dig(t.x, t.y)
 		_dig_serial += 1
-		var high: bool = key == own and _dig_high < dig_cap()
+		var high: bool = key == own and _dig_high + _ahead_high < dig_cap()
 		var id := WorkerThreadPool.add_task(_paint_dig.bind(tile, key, keys[key].x, keys[key].y, m, _dig_serial), high)
 		_dig_tasks[id] = high
 		if high:
