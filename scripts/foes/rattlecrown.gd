@@ -865,7 +865,9 @@ func _tick_scrap(delta: float) -> void:
 	d.by = self
 	d.fall = float(SCRAP_FALL)
 	d.damage = float(SCRAP_HURT)
-	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % (1 + mini(int(Sim.between(0.0, 8.0)), 7)))
+	var lump := 1 + mini(int(Sim.between(0.0, 8.0)), 7)
+	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % lump)
+	d.turn = Art.texture("scrapyard/new/chunk_%d_turn.png" % lump)      # (the same lump turning as it falls, version 140)
 	d.flip = Sim.chance() < 0.5
 	d.seed_n = int(Sim.between(0.0, 100000.0))
 	get_parent().add_child(d)

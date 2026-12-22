@@ -254,8 +254,13 @@ class Drop extends Node2D:
 	const AREA := 28.0             # and lands on this much floor
 	var fall := 1.4                # seconds in the air: the shadow under it is the warning
 	var damage := 14.0
+	const TURNS := 1.5             # times round in the fall
+	const STEPS := 16              # cells in a lump's turning strip
 	var chunk: Texture2D
-	var flip := false
+	## The lump turning (version 140, the sprite thread's tumble-approved-v1): STEPS square cells in a row, the
+	## cell's side the strip's height; cell 0 is the lump itself in the cell's middle, cell f it turned f sixteenths.
+	var turn: Texture2D
+	var flip := false              # the whole thing the other way round, in the air and lying
 	var by = null
 	var t := 0.0
 	var landed := false
@@ -326,29 +331,56 @@ class Drop extends Node2D:
 				draw_rect(Rect2(floorf(at.x), floorf(at.y), 2.0, 1.0), STONE[i % 4])
 				draw_rect(Rect2(floorf(at.x), floorf(at.y) + 1.0, 1.0, 1.0), DARK)
 
+	## Which cell of the turning strip shows `p` of the way down (0 let go, 1 landing): it comes down on cell 0, the
+	## lump as it lies, so nothing changes at the landing.
+	static func turn_cell(p: float) -> int:
+		return posmod(int(round((1.0 - clampf(p, 0.0, 1.0)) * TURNS * float(STEPS))), STEPS)
+
+	## Where the lump lies in a cell of its strip, from the cell's top left (mirrored, it sits the other way).
+	static func turn_pad(side: float, size: Vector2, mirrored: bool) -> Vector2:
+		var pad := Vector2(floorf((side - size.x) * 0.5), floorf((side - size.y) * 0.5))
+		if mirrored:
+			pad.x = side - size.x - pad.x
+		return pad
+
+	## A piece of a picture with its top left at `corner`, mirrored where it stands or not. (Until version 140 the
+	## mirrored lump was drawn with a negative width one lump further right; a negative width mirrors in place, so
+	## half the lumps fell and lay a lump's width to the right of their shadow and of where they hit.)
+	func _put(tex: Texture2D, corner: Vector2, src: Rect2, mirrored: bool, tint := Color.WHITE) -> void:
+		if mirrored:
+			air.draw_set_transform(corner + Vector2(src.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+			air.draw_texture_rect_region(tex, Rect2(Vector2.ZERO, src.size), src, tint)
+			air.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			air.draw_texture_rect_region(tex, Rect2(corner, src.size), src, tint)
+
 	func _draw_air() -> void:
 		if chunk == null:
 			return
 		var size := chunk.get_size()
 		if not landed:
 			var p := clampf(t / fall, 0.0, 1.0)
-			var turned := flip != (int(p * 8.0) % 2 == 1)      # it tumbles
-			var at := Vector2(-size.x * 0.5, -size.y + 6.0 - HIGH * (1.0 - p * p)).floor()
-			air.draw_texture_rect(chunk, Rect2(at + (Vector2(size.x, 0) if turned else Vector2.ZERO), Vector2(-size.x if turned else size.x, size.y)), false)
+			var at := Vector2(-size.x * 0.5, -size.y + 6.0 - HIGH * (1.0 - p * p)).floor()      # (the lump's top left)
+			if turn != null:
+				var side := float(turn.get_height())
+				_put(turn, at - turn_pad(side, size, flip), Rect2(float(turn_cell(p)) * side, 0.0, side, side), flip)
+			else:                              # (no strip: it tumbles by turning over, as before version 140)
+				_put(chunk, at, Rect2(Vector2.ZERO, size), flip != (int(p * 8.0) % 2 == 1))
 			return
 		var k := (t - fall) / FRAME
 		if k >= 15.0:
 			return
 		var corner := Vector2(-size.x * 0.5, -size.y + 6.0).floor()
 		if k < 3.0:
-			air.draw_texture_rect(chunk, Rect2(corner + (Vector2(size.x, 0) if flip else Vector2.ZERO), Vector2(-size.x if flip else size.x, size.y)), false)
+			_put(chunk, corner, Rect2(Vector2.ZERO, size), flip)
 			return
 		var kk := k - 3.0                      # four bits slide apart, hop and fade
 		var half := (size * 0.5).floor()
 		for q in 4:
-			var b := Vector2(half.x if q % 2 == 1 else 0.0, half.y if q >= 2 else 0.0)
+			var b := Vector2(half.x if q % 2 == 1 else 0.0, half.y if q >= 2 else 0.0)      # (where the bit lies)
 			var off := Vector2((1.0 if q % 2 == 1 else -1.0) * kk * 1.6, (1.0 if q >= 2 else -1.0) * kk * 0.6 - maxf(0.0, 3.0 * kk - 0.4 * kk * kk))
-			air.draw_texture_rect_region(chunk, Rect2((corner + b + off).floor(), half), Rect2(b, half), Color(1, 1, 1, clampf(1.0 - kk / 12.0, 0.0, 1.0)))
+			var from := Vector2(size.x - half.x - b.x, b.y) if flip else b      # (of a mirrored lump, the left bit is the picture's right end)
+			_put(chunk, (corner + b + off).floor(), Rect2(from, half), flip, Color(1, 1, 1, clampf(1.0 - kk / 12.0, 0.0, 1.0)))
 
 
 class Burst extends Node2D:

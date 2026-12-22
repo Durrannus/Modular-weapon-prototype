@@ -61,6 +61,31 @@ var _veil_t := 0.0
 var _was_clear := Color(0.3, 0.3, 0.3)  # the window's colour before the land came (version 137)
 var _ahead_jobs := {}                   # chunk key -> task id
 var _ahead_done: Array = []             # [[key, Image, light, ask]], filled by the painting threads
+## Version 140 (the Overseer, of version 139's tunnel: "a hard-edged grey square of dug floor sits there for about
+## 0.4 s before the ragged edge is drawn"): a rock tile's chunks are painted AS THEY WILL BE WITH IT DUG while the
+## pickaxe is still swinging at it (`dig_ahead`, asked by tools.gd at each swing's start), and that picture goes up
+## the moment the tile breaks (`dug_now`). The square patch is only what shows if the picture is not done yet (a
+## tile broken by its first blow), and goes when it comes.
+## THE JOBS NEVER FILL THE POOL OF THREADS (`dig_cap`): the engine's own work each tick (the physics step) goes through
+## the same pool and waits for it. With every thread painting, the game stood still until a picture was done: 0.3 to
+## 0.5 s each time a tile broke that shows in three or four chunks, on four cores (seen filming the tunnel in a window
+## at real speed; version 137 met the same with missing chunks). So only a tile's own chunk is painted at high
+## priority, `dig_cap()` of those at once, and every other such job at low priority, which the pool itself keeps to
+## its share of the threads.
+const DIG_AHEAD := 4                    # tiles kept painted ahead at once (the oldest is forgotten)
+static var DIG_NOW := true              # (a switch for the checks, not in the lab: false is version 137's patch alone)
+var _changes := {}                      # chunk key -> how many times the land changed there (`changed`)
+var _digs := {}                         # tile -> {chunk key -> [task id, `_changes` there its picture is good for, the
+                                        # tiles its picture has dug, the job's number, those of the tiles counted dug]}
+var _dig_serial := 0                    # the last such job's number
+var _dig_order: Array = []              # those tiles, the oldest first
+var _dig_done: Array = []               # [[tile, key, Image, light, the job's number]], filled by the painting threads
+var _dig_ready := {}                    # tile -> {chunk key -> [Image, light]}: painted, waiting for the tile to break
+var _dig_due := {}                      # chunk key -> [tile, ask, the job's number]: the tile broke before its picture was done
+var _dig_tasks := {}                    # task id -> whether it runs at high priority: every such job not yet waited for
+var _dig_high := 0                      # such jobs running at high priority now (never more than `dig_cap()`)
+var _dig_out := 0                       # such jobs whose pictures have not been taken yet
+var _body_due := {}                     # chunk key -> true: what stops you there is to be made again (`changed`)
 
 
 func _ready() -> void:
@@ -86,6 +111,10 @@ func _exit_tree() -> void:
 	for key in _ahead_jobs:
 		WorkerThreadPool.wait_for_task_completion(_ahead_jobs[key])
 	_ahead_jobs.clear()
+	for id in _dig_tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_dig_tasks.clear()
+	_dig_high = 0
 
 
 ## The picture of one thing from the kit's sheet (or the snow kit's: its snowy picture).
@@ -159,12 +188,21 @@ func prime() -> void:
 ## Waits for every picture that is on its way, and shows them. (The game never
 ## calls this while you play; the start does, and the tests.)
 func settle() -> void:
-	if not _dirty.is_empty():
-		_renew()
-	for key in _asked.keys():
-		WorkerThreadPool.wait_for_task_completion(_asked[key])
-	_asked.clear()
-	_take_painted()
+	for id in _dig_tasks.keys():
+		WorkerThreadPool.wait_for_task_completion(id)
+	_dig_tasks.clear()
+	_dig_high = 0
+	_take_digs()
+	# (Until nothing is left to paint: a chunk that changed while its picture was on its way is painted again.)
+	for turn in 8:
+		if not _dirty.is_empty() or not _body_due.is_empty():
+			_renew()
+		if _asked.is_empty():
+			break
+		for key in _asked.keys():
+			WorkerThreadPool.wait_for_task_completion(_asked[key])
+		_asked.clear()
+		_take_painted()
 
 
 func _process(delta: float) -> void:
@@ -172,8 +210,9 @@ func _process(delta: float) -> void:
 		return
 	var want := _ask_wanted()
 	_take_painted()
+	_take_digs()
 	_tick_veil(delta)
-	if not _dirty.is_empty():
+	if not _dirty.is_empty() or not _body_due.is_empty():
 		_renew()
 	var keep := want.grow(2)
 	for key in chunks.keys():
@@ -412,24 +451,35 @@ func _take_painted() -> void:
 		if _asked.has(key):
 			WorkerThreadPool.wait_for_task_completion(_asked[key])
 			_asked.erase(key)
-		if not chunks.has(key):
-			continue
-		var c: Dictionary = chunks[key]
-		if c["sprite"] == null:
-			var s := Sprite2D.new()
-			s.centered = false
-			s.scale = Vector2(UNIT, UNIT)
-			s.position = Vector2(c["at"]) * CHUNK
-			ground.add_child(s)
-			c["sprite"] = s
-		(c["sprite"] as Sprite2D).texture = ImageTexture.create_from_image(pair[1])
-		c["painted"] = (pair[1] as Image).has_meta("painted")
-		_lit(c, pair[2])
-		_unpatch(key, int(pair[3]) if pair.size() > 3 else 0)
+		_show(key, pair[1], pair[2], int(pair[3]) if pair.size() > 3 else 0)
+
+
+## A chunk's picture has come from paint job `ask`: it goes up, unless a later job's picture is up already (version
+## 140: a dug tile's picture painted ahead can be shown before an older job is done; the older one must not put the
+## wall back).
+func _show(key: int, img: Image, light: Dictionary, ask: int) -> void:
+	if not chunks.has(key):
+		return
+	var c: Dictionary = chunks[key]
+	if ask < int(c.get("ask", 0)):
+		return
+	c["ask"] = ask
+	if c["sprite"] == null:
+		var s := Sprite2D.new()
+		s.centered = false
+		s.scale = Vector2(UNIT, UNIT)
+		s.position = Vector2(c["at"]) * CHUNK
+		ground.add_child(s)
+		c["sprite"] = s
+	(c["sprite"] as Sprite2D).texture = ImageTexture.create_from_image(img)
+	c["painted"] = img.has_meta("painted")
+	_lit(c, light)
+	_unpatch(key, ask)
 
 
 func _drop(key: int) -> void:
 	_unpatch(key, _asks + 1)
+	_dig_due.erase(key)
 	var c: Dictionary = chunks[key]
 	if c["sprite"] != null:
 		c["sprite"].queue_free()
@@ -492,13 +542,181 @@ func show_ahead() -> void:
 		c["painted"] = (pair[1] as Image).has_meta("painted")
 		_lit(c, pair[2])
 		_unpatch(key, int(pair[3]))
+		# (Version 140: a picture asked for before the rock came down and still on its way would take the rock off
+		# again until the repaint; it is older than this one now.)
+		_asks += 1
+		c["ask"] = _asks
 
 
-## A tile was just dug (version 137): the dug floor over it at once, in the light that is there, until its chunk's
-## picture is painted again. (Painting a chunk takes about a second; the way is open from the first moment.)
+## The chunks a change at `tile` is painted in: its own, and a neighbour's if the tile is near that edge (a face is
+## 64 px tall and a top's rim 62 px deep, so a tile shows up to three tiles away).
+static func _chunks_of(tile: Vector2i) -> Dictionary:
+	var keys := {}
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			var at := Vector2i(floori(float(tile.x + di * 3) / LandMap.CHUNK), floori(float(tile.y + dj * 3) / LandMap.CHUNK))
+			keys[LandMap.chunk_key(at.x, at.y)] = at
+	return keys
+
+
+## How many paint-ahead jobs may run at high priority at once: the pool's threads, less those low-priority jobs may
+## take (the project's `low_priority_thread_ratio`, worked out as the engine does), less one that is always left for
+## the engine's own work. 0 on a machine with too few threads: there they all go at low priority.
+static func dig_cap() -> int:
+	var threads := pool_threads()
+	return maxi(threads - low_threads(threads) - 1, 0)
+
+
+## The pool's threads (the project's `max_threads`, or one for each core).
+static func pool_threads() -> int:
+	var threads := int(ProjectSettings.get_setting("threading/worker_pool/max_threads", -1))
+	return threads if threads > 0 else OS.get_processor_count()
+
+
+## The most threads the pool gives to low-priority jobs at once, of `threads`.
+static func low_threads(threads: int) -> int:
+	var ratio := float(ProjectSettings.get_setting("threading/worker_pool/low_priority_thread_ratio", 0.3))
+	return clampi(int(float(threads) * ratio), 1, maxi(threads - 1, 1))
+
+
+## Somebody is swinging at a tile of rock, or is about to (tools.gd `_dig_soon`; version 140): each chunk it shows in
+## is painted as it will be with the tile dug, on a copy of the map, unless that is done or on its way. `before`: the
+## rock tiles that will be dug before it (the tile in front of it, when one blow breaks that): the copy has those dug
+## too. Nothing is shown until the tile breaks (`dug_now`), and the picture is used only if the land has changed
+## there in no other way than by those tiles being dug. The tile's own chunk is always asked for (at high priority
+## while `dig_cap()` allows); a neighbouring chunk it shows in only while fewer low-priority jobs of these are out
+## than the pool gives threads to, so a quick pickaxe near a chunk's corner cannot pile jobs up: one left out is
+## painted the usual way after the break, about half a second late, as every chunk was before this version.
+func dig_ahead(tile: Vector2i, before: Array = []) -> void:
+	if not DIG_NOW or map == null or _closing or not LandMap.rocky(map.kind(tile.x, tile.y)):
+		return
+	var dug: Array = []
+	for t: Vector2i in before:
+		if LandMap.rocky(map.kind(t.x, t.y)) and not dug.has(t) and t != tile:
+			dug.append(t)
+	dug.append(tile)
+	var keys := _chunks_of(tile)
+	var own := LandMap.chunk_key(floori(float(tile.x) / LandMap.CHUNK), floori(float(tile.y) / LandMap.CHUNK))
+	var order: Array = [own]          # (the tile's own chunk first: its picture is the one the square patch waits for)
+	for key in keys:
+		if key != own:
+			order.append(key)
+	var had: Dictionary = _digs.get(tile, {})
+	var asked := {}
+	for key in order:
+		if not chunks.has(key) or chunks[key]["sprite"] == null:
+			continue
+		var now := int(_changes.get(key, 0))
+		if had.has(key) and int(had[key][1]) == now and _still_rock(had[key][2]) == dug:
+			asked[key] = had[key]
+			continue
+		if key != own and _dig_out - _dig_high >= low_threads(pool_threads()) - 1:
+			continue              # (no room: the usual repaint paints this one, after the break)
+		var m = map.frozen()
+		for t: Vector2i in dug:
+			m.dig(t.x, t.y)
+		_dig_serial += 1
+		var high: bool = key == own and _dig_high < dig_cap()
+		var id := WorkerThreadPool.add_task(_paint_dig.bind(tile, key, keys[key].x, keys[key].y, m, _dig_serial), high)
+		_dig_tasks[id] = high
+		if high:
+			_dig_high += 1
+		_dig_out += 1
+		asked[key] = [id, now, dug.duplicate(), _dig_serial, {}]
+		if _dig_ready.has(tile):
+			(_dig_ready[tile] as Dictionary).erase(key)
+	if asked.is_empty():
+		return
+	_digs[tile] = asked
+	_dig_order.erase(tile)
+	_dig_order.append(tile)
+	while _dig_order.size() > DIG_AHEAD:
+		var old: Vector2i = _dig_order.pop_front()
+		_digs.erase(old)
+		_dig_ready.erase(old)
+
+
+## Those of `tiles` that are rock now, in their order.
+func _still_rock(tiles: Array) -> Array:
+	var out: Array = []
+	for t: Vector2i in tiles:
+		if LandMap.rocky(map.kind(t.x, t.y)):
+			out.append(t)
+	return out
+
+
+func _paint_dig(tile: Vector2i, key: int, cx: int, cy: int, m: LandMap, serial: int) -> void:
+	if _closing:
+		return
+	m.hide_buried(cx, cy)
+	var ore: Array = []
+	var img := Painter.paint(m, cx, cy, ore)
+	var light := LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))
+	_mutex.lock()
+	_dig_done.append([tile, key, img, light, serial])
+	_mutex.unlock()
+
+
+## The pictures painted ahead that are done: kept until their tile breaks, or put up now if it broke already.
+func _take_digs() -> void:
+	if _dig_out == 0 and _dig_tasks.is_empty():
+		return
+	for id in _dig_tasks.keys():
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+			if bool(_dig_tasks[id]):
+				_dig_high -= 1
+			_dig_tasks.erase(id)
+	_mutex.lock()
+	var got := _dig_done
+	_dig_done = []
+	_mutex.unlock()
+	_dig_out -= got.size()
+	for d in got:
+		var tile: Vector2i = d[0]
+		var key: int = d[1]
+		# (the job's number too: a picture asked for the same tile with other tiles dug is not the one waited for)
+		if _dig_due.has(key) and _dig_due[key][0] == tile and int(_dig_due[key][2]) == int(d[4]):
+			var ask: int = _dig_due[key][1]
+			_dig_due.erase(key)
+			_show(key, d[2], d[3], ask)
+		elif _digs.has(tile) and (_digs[tile] as Dictionary).has(key) and int(_digs[tile][key][3]) == int(d[4]):
+			if not _dig_ready.has(tile):
+				_dig_ready[tile] = {}
+			_dig_ready[tile][key] = [d[2], d[3]]
+
+
+## A tile was just dug (tools.gd calls `changed` first). Version 140: where its chunks were painted ahead with it
+## dug (`dig_ahead`) and nothing else has changed there since, that picture is the chunk's new one: up now if it is
+## done, the moment it is done if not, and the chunk is not painted again. Version 137, still the fallback: the dug
+## floor laid over the tile at once, in the light that is there, until a picture with the tile dug comes. (Painting
+## a chunk takes about half a second; the way is open from the first moment.)
 func dug_now(tile: Vector2i) -> void:
-	var key := LandMap.chunk_key(floori(float(tile.x) / LandMap.CHUNK), floori(float(tile.y) / LandMap.CHUNK))
-	if not chunks.has(key) or chunks[key]["sprite"] == null or not bool(chunks[key].get("painted", false)):
+	var own := LandMap.chunk_key(floori(float(tile.x) / LandMap.CHUNK), floori(float(tile.y) / LandMap.CHUNK))
+	_take_digs()                  # (a picture done since the last frame counts as done)
+	var ahead: Dictionary = _digs.get(tile, {})
+	var ready: Dictionary = _dig_ready.get(tile, {})
+	_digs.erase(tile)
+	_dig_ready.erase(tile)
+	_dig_order.erase(tile)
+	var shown := false
+	var due := -1
+	for key in ahead:
+		# (`changed` has just counted this dig, and counted on the picture's side every dig the picture has too: the
+		# two are level only if nothing else has changed there. And every tile it has dug must be dug.)
+		if not chunks.has(key) or int(ahead[key][1]) != int(_changes.get(key, 0)) or not _still_rock(ahead[key][2]).is_empty():
+			continue
+		_asks += 1                # (the picture is what a job asked now would paint)
+		_dirty.erase(key)
+		_rebody(key)
+		if ready.has(key):
+			_show(key, ready[key][0], ready[key][1], _asks)
+			shown = shown or key == own
+		else:
+			_dig_due[key] = [tile, _asks, int(ahead[key][3])]
+			if key == own:
+				due = _asks
+	if shown or not chunks.has(own) or chunks[own]["sprite"] == null or not bool(chunks[own].get("painted", false)):
 		return
 	var tex := Art.texture("highlands/painted/dug_floor.png")
 	if tex == null:
@@ -516,9 +734,10 @@ func dug_now(tile: Vector2i) -> void:
 	s.position = Vector2(tile) * TILE
 	s.modulate = light_at(s.position + Vector2(TILE, TILE) * 0.5, true) if LandLight.on else Color.WHITE
 	ground.add_child(s)
-	if not _patches.has(key):
-		_patches[key] = []
-	(_patches[key] as Array).append([s, _asks])
+	if not _patches.has(own):
+		_patches[own] = []
+	# (The patch goes with the first picture that has the tile dug: the one painted ahead, or a job asked from now on.)
+	(_patches[own] as Array).append([s, due - 1 if due > 0 else _asks])
 
 
 ## A chunk's picture has come, from job `ask`: the patches laid before that job was asked for go.
@@ -591,29 +810,57 @@ func _box(body: StaticBody2D, centre: Vector2, size: Vector2) -> void:
 ## and its neighbours if the tile is near their edge, and what stops you there is
 ## made again.
 func changed(tile: Vector2i) -> void:
-	for dj in range(-1, 2):
-		for di in range(-1, 2):
-			var cx := floori(float(tile.x + di * 3) / LandMap.CHUNK)
-			var cy := floori(float(tile.y + dj * 3) / LandMap.CHUNK)
-			_dirty[LandMap.chunk_key(cx, cy)] = true
+	var keys := _chunks_of(tile)
+	var is_dug := map != null and not LandMap.rocky(map.kind(tile.x, tile.y))
+	for key in keys:
+		_dirty[key] = true
+		_body_due[key] = true
+		_changes[key] = int(_changes.get(key, 0)) + 1
+		# (Version 140: a picture painted ahead that has this very tile dug is no further behind for it. Once only.)
+		for t in _digs:
+			var rec = (_digs[t] as Dictionary).get(key)
+			if is_dug and rec != null and (rec[2] as Array).has(tile) and not (rec[4] as Dictionary).has(tile):
+				rec[4][tile] = true
+				rec[1] = int(rec[1]) + 1
+
+
+## What stops you in a chunk, made again from the map as it is now.
+func _rebody(key: int) -> void:
+	_body_due.erase(key)
+	if not chunks.has(key):
+		return
+	var c: Dictionary = chunks[key]
+	var at: Vector2i = c["at"]
+	c["body"].queue_free()
+	c["body"] = _make_body(at.x, at.y)
+	for t in map.things_in(at.x, at.y):
+		var info: Dictionary = Painter.thing_info(str(t["n"]))
+		if info.has("solid"):
+			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
+			_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
 
 
 func _renew() -> void:
+	# What stops you follows the map at once (version 140: it waited for a picture on its way, so a tile dug while
+	# the last one's picture was still being painted stayed shut for that long).
+	for key in _body_due.keys():
+		_rebody(key)
+	# While a picture is being painted ahead of a pickaxe (version 140), repaints leave one of the threads that
+	# low-priority jobs get: a tile's own chunk painted ahead at low priority (the high place taken) was kept
+	# waiting behind its neighbours' repaints, half a second and more with a bronze pickaxe near a chunk's edge.
+	# A chunk left out stays to be painted, and is, the moment there is room.
+	var room := 1 << 30
+	if _dig_out > 0:
+		room = maxi(low_threads(pool_threads()) - 1, 1)
 	for key in _dirty.keys():
 		if _asked.has(key):
 			continue              # wait for the picture on its way, then paint again
+		if _asked.size() >= room:
+			break
 		_dirty.erase(key)
 		if not chunks.has(key):
 			continue
-		var c: Dictionary = chunks[key]
-		var at: Vector2i = c["at"]
-		c["body"].queue_free()
-		c["body"] = _make_body(at.x, at.y)
-		for t in map.things_in(at.x, at.y):
-			var info: Dictionary = Painter.thing_info(str(t["n"]))
-			if info.has("solid"):
-				var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
-				_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
+		var at: Vector2i = chunks[key]["at"]
 		_asks += 1
 		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, map.frozen(), _asks))
 

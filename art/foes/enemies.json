@@ -3041,10 +3041,10 @@
     16,
     16
    ],
-   "frames": 4,
-   "fps": 6,
+   "frames": 16,
+   "fps": 24,
    "px": "thrower",
-   "note": "Version 118: the elite slinger's boulder, cut from his own approved frame (Darren 7 Dec: bigger, and slower). Drawn at its thrower's pixel size (rock.gd px), turning a quarter a frame."
+   "note": "Version 118: the elite slinger's boulder, cut from his own approved frame (Darren 7 Dec: bigger, and slower). Drawn at its thrower's pixel size (rock.gd px). Version 140: it turns in 16 small steps (the sprite thread's tumble-approved-v1; frames 0, 4, 8 and 12 are the four approved pictures), as fast and the same way round as before."
   }
  }
 }

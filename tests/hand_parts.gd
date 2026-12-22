@@ -41,6 +41,30 @@ const EXAMPLES := {
 ## frames of a body].
 const NEAR := {"sword": [62, 164, 2040, 6390], "hammer": [99, 297, 2970, 10680], "staff": [60, 134, 1910, 5740], "bow": [31, 124, 990, 2650]}
 
+## THE TURNED SWINGS (version 140, the sprite thread's hand-offs of 22 December 2026, each approved by Darren): the
+## hammer's lift with a solid head turned round its haft, the sword's blow with its edge turned into the swing, the
+## bow rolled as it comes up to the shot, all seen facing you (row 0) and facing away (row 2). These frames are newer
+## than the approved example frames in art/body/held/, so they are not held against those: kind -> {row: [columns]}.
+## (The game's own frames of them were compared once, pixel for pixel, with the frames the sprite thread checked and
+## the Overseer passed: 9 hammers, 10 swords and 9 bows, both bodies; only the string's colour, which is the game's,
+## and a level of rounding in a wind blade's wisps differed.)
+const TURNED := {
+	"sword": {0: [8, 9, 10, 11, 12, 13, 14], 2: [9, 10, 11, 12, 13]},
+	"hammer": {0: [9, 10, 11, 12], 2: [9, 10, 11, 12]},
+	"bow": {0: [8, 9, 16, 17], 2: [8, 9]},
+}
+const TURNED_HERS := {"hammer": {0: [13]}}       # (her frame before the hit is the hit frame itself now)
+## What the turned frames of each forged example are, as they went in: how far they are from the OLDER frames beside
+## them, over all of a body's turned frames: [pixels of another shape, of another colour]. A changed sheet, a changed
+## number of the track or a change in how HandArt lays the parts moves these; renew them only for newly approved art.
+const TURNED_NOW := {
+	"man/copper_sabre": [716, 843], "woman/copper_sabre": [700, 741],
+	"man/bronze_broadsword": [345, 946], "woman/bronze_broadsword": [291, 879],
+	"man/tin_maul": [2591, 2956], "woman/tin_maul": [2425, 3213],
+	"man/copper_warhammer": [2523, 2716], "woman/copper_warhammer": [2332, 3046],
+	"man/tin_shortbow": [335, 771], "woman/tin_shortbow": [341, 820],
+}
+
 var m
 var p
 var fails := 0
@@ -293,9 +317,17 @@ func _examples() -> void:
 			var worst := [0, 0]
 			var sum := [0, 0]
 			var where := ""
+			var turned := 0
+			var moved := 0
+			var turn_sum := [0, 0]
 			for row in 6:
 				for col in (int(HeldArt.book()["cols"]) if row < 3 else HeldArt.FLOW_STAND):
 					var d := _differ(_frame(l, row, col), approved.get_region(Rect2i(col * int(cell.x), row * int(cell.y), int(cell.x), int(cell.y))))
+					if _turned(kind, body, row, col):
+						turned += 1
+						moved += 1 if d != [0, 0] else 0
+						turn_sum = [turn_sum[0] + d[0], turn_sum[1] + d[1]]
+						continue
 					n += 1
 					same += 1 if d == [0, 0] else 0
 					sum = [sum[0] + d[0], sum[1] + d[1]]
@@ -305,6 +337,17 @@ func _examples() -> void:
 			var near: Array = NEAR[kind]
 			_check(worst[0] <= int(near[0]) and worst[1] <= int(near[1]) and sum[0] <= int(near[2]) and sum[1] <= int(near[3]),
 				"%s's %s forged from its own parts is the approved animation but for pixels along the weapon's edges: at most %d px of another shape and %d of another colour in a frame (%s), %d and %d over its %d frames (%d to the pixel)" % [body, item, worst[0], worst[1], where, sum[0], sum[1], n, same])
+			if TURNED.has(kind):
+				var want: Array = TURNED_NOW.get(body + "/" + item, [])
+				_check(turned > 0 and moved == turned and turn_sum == want,
+					"and its %d turned frames (version 140) are the newly approved ones, as they went in (%d px of another shape and %d of another colour than the older frames: %s)" % [turned, turn_sum[0], turn_sum[1], str(want)])
+
+
+## Is this frame one of version 140's turned ones?
+func _turned(kind: String, body: String, row: int, col: int) -> bool:
+	if col in (TURNED.get(kind, {}) as Dictionary).get(row, []):
+		return true
+	return body == "woman" and col in (TURNED_HERS.get(kind, {}) as Dictionary).get(row, [])
 
 
 # --- Every frame of every weapon ------------------------------------------------------------------------------------
@@ -481,6 +524,41 @@ func _as_themselves() -> void:
 	var thick: float = float(drawn.call("greatbow@common")) / float(drawn.call("longbow@common"))
 	_check(absf(span.call(great) / span.call(longbow) - whole / kept) < 0.08 and thick < 1.35,
 		"a greatbow keeps its size in the hand, its string tip to tip %.0f px (a longbow's %.0f), but its limbs are drawn thinner: %.2f times a longbow's pixels (1.70 as drawn): Darren, 11 December" % [span.call(great), span.call(longbow), thick])
+	# Rolled as it comes up to the shot (version 140: a bow turn's third number is the share of its width that
+	# shows), the string still ends on the limbs' tips: each end within a pixel and a half of a drawn pixel of the limbs.
+	var off_tip := 0.0
+	var ends := 0
+	var rolled := 0
+	var where_off := ""
+	for body in BODIES:
+		for id in ["tin_shortbow", "tin_flatbow", "bronze_warbow", f.call("longbow"), f.call("recurve", "rare"), f.call("greatbow", "epic", "wind"), "cliffstone_limbs"]:
+			var l := HandArt.look(body, _weapon("bow", {"blade": id}))
+			var limbs: Dictionary = l["parts"][0]
+			var pic := _img(limbs["tex"])
+			for row in [0, 2]:
+				for col in (TURNED["bow"] as Dictionary)[row]:
+					var t: Array = l["track"][row][col]
+					if t.size() <= 5 or int(t[5]) == 0:
+						continue
+					var turn: Array = l["turns"][int(t[2])]
+					rolled += 1 if float(turn[2]) < 1.0 else 0
+					var c: Array = HandArt._cell(l, limbs, int(t[2]), Vector2(float(t[0]), float(t[1])))
+					for tip in HandArt.bow_tips(l, t):
+						var near := 99.0
+						for dy in range(-4, 5):
+							for dx in range(-4, 5):
+								var q: Vector2 = (tip as Vector2) + Vector2(dx, dy) - (c[3] as Vector2)      # (in the limbs' cell)
+								if q.x < 0.0 or q.y < 0.0 or q.x >= float(limbs["cell"]) or q.y >= float(limbs["cell"]):
+									continue
+								for src in [c[1], c[2]]:
+									if pic.get_pixelv(Vector2i((src as Rect2).position + q)).a > 0.0:
+										near = minf(near, Vector2(dx, dy).length())
+						ends += 1
+						if near > off_tip:
+							off_tip = near
+							where_off = "%s's %s, row %d, frame %d" % [body, id, row, col]
+	_check(ends > 0 and rolled * 2 == ends and off_tip <= 1.5,
+		"a bow rolled up to the shot keeps its string on its tips: %d string ends on %d rolled frames, the furthest %.1f px from the limbs (%s)" % [ends, rolled, off_tip, where_off])
 	# A staff's crystal is in the forged head, wherever that head holds it.
 	var tips := {}
 	for id in ["tin_apprentice", "tin_fork", f.call("spire"), f.call("orb")]:

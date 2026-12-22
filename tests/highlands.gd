@@ -88,6 +88,7 @@ func _run() -> void:
 	Painted.ON = true
 	_painted_look()
 	_rock_tops()
+	_face_sides()
 	_lamp_light()
 	_buried_ore()
 	_light()
@@ -909,6 +910,70 @@ func _rock_tops() -> void:
 				if absi(d[o] - d[u]) + absi(d[o + 1] - d[u + 1]) + absi(d[o + 2] - d[u + 2]) > 36:
 					steps += 1
 	_check(pairs >= 30 and steps * 4 < pairs, "beside the deep tunnel lantern the rock's lit rim has no level step where the top's pieces met (%d of %d pairs of pixels across that row change; 51 of 73 before)" % [steps, pairs])
+
+
+## The Overseer's second note on version 139 (version 140): where a wall face ends at its side against ROCK, not
+## open ground, it ended in a dead straight upright edge with the top's bright rim running down it, square to the
+## face's top: a pale box in the rock (seen by the tunnel of the tool films, world 424242).
+func _face_sides() -> void:
+	Painter.load_kit()
+	# The rule: the top's outermost pixels are a step brighter beside open ground and over a face, not down a
+	# face's side.
+	var w: int = Painted.RW
+	var i := 3 * w + 10
+	var said: Array = []
+	for near: Array in [[[], []], [[1], []], [[-2], []], [[1, w], []], [[2], [-w]], [[-1, 2 * w], []], [[1], [w + 1]]]:
+		var O := PackedByteArray()
+		O.resize(w * 7)
+		var F := PackedByteArray()
+		F.resize(w * 7)
+		for o: int in near[0]:
+			F[i + o] = 1
+		for o: int in near[1]:
+			O[i + o] = 1
+		said.append(Painted._rim_lit(O, F, i))
+	_check(said == [true, false, false, true, true, true, true],
+			"a top's edge is lit a step brighter by open ground and over a face, but not where only a face's side is beside it (%s)" % str(said))
+	# The place it was seen: the tunnel dug east along row 402. Of the rows of a wall face that end at a side against
+	# rock, how many stand as tall there as 8 px further in (square to the top), how many 5 px or more lower (the
+	# corner rounded off). Version 139's painter: 68 square, 24 rounded.
+	var m := WorldGen.make(424242)
+	m.index()
+	for tx in range(365, 369):
+		m.dig(tx, 402)
+	var d: PackedByteArray = (Painted.paint(m, 22, 25, Painter.art, Painter.sheets, null)["img"] as Image).get_data()
+	var square := 0
+	var rounded := 0
+	for y in range(14, 640):
+		var x := 9
+		while x < 631:
+			if Painted.face_up(d[(y * 640 + x) * 4 + 3]) <= 0:
+				x += 1
+				continue
+			var s := x
+			while x < 631 and Painted.face_up(d[(y * 640 + x) * 4 + 3]) > 0:
+				x += 1
+			if x - s < 20 or s == 9 or x == 631:
+				continue
+			for side in 2:
+				if not Painted.is_top(d[(y * 640 + (s - 1 if side == 0 else x)) * 4 + 3]):
+					continue          # (open ground at that side, not rock)
+				var x0 := s if side == 0 else x - 1
+				var x8 := x0 + (8 if side == 0 else -8)
+				var h0 := 0
+				while h0 <= y and Painted.face_up(d[((y - h0) * 640 + x0) * 4 + 3]) > 0:
+					h0 += 1
+				var h8 := 0
+				while h8 <= y and Painted.face_up(d[((y - h8) * 640 + x8) * 4 + 3]) > 0:
+					h8 += 1
+				if h8 < 12 or h8 > y:
+					continue
+				if h0 >= h8 - 2:
+					square += 1
+				elif h0 <= h8 - 5:
+					rounded += 1
+	_check(rounded >= 40 and square * 4 < rounded,
+			"by the film's tunnel a wall face that ends against rock rounds into the top, not square to it (%d rows square, %d rounded; 68 and 24 before)" % [square, rounded])
 
 
 func _painted_look() -> void:

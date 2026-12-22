@@ -288,6 +288,49 @@ func _art() -> void:
 		if Art.texture("scrapyard/new/chunk_%d.png" % k) == null:
 			held.append(k)
 	_check(held.is_empty(), "eight lumps of falling scrap")
+	# Version 140: each lump turning as it falls (the sprite thread's tumble-approved-v1), 16 square cells in a row.
+	var turning := 0
+	var as_lies := 0
+	for k in range(1, 9):
+		var lump: Texture2D = Art.texture("scrapyard/new/chunk_%d.png" % k)
+		var strip: Texture2D = Art.texture("scrapyard/new/chunk_%d_turn.png" % k)
+		if lump == null or strip == null:
+			continue
+		var side := strip.get_height()
+		if strip.get_width() == side * Fx.Drop.STEPS and side >= maxi(lump.get_width(), lump.get_height()):
+			turning += 1
+		# (Cell 0 is the lump itself where the falling code puts it, so nothing changes as it lands.)
+		var pad: Vector2 = Fx.Drop.turn_pad(float(side), lump.get_size(), false)
+		var cell: Image = strip.get_image().get_region(Rect2i(0, 0, side, side))
+		var lies: Image = lump.get_image()
+		cell.convert(Image.FORMAT_RGBA8)
+		lies.convert(Image.FORMAT_RGBA8)
+		var same := true
+		for y in side:
+			for x in side:
+				var lx := x - int(pad.x)
+				var ly := y - int(pad.y)
+				var want := lies.get_pixel(lx, ly) if lx >= 0 and ly >= 0 and lx < lies.get_width() and ly < lies.get_height() else Color(0, 0, 0, 0)
+				var got := cell.get_pixel(x, y)
+				if (want.a > 0.0 or got.a > 0.0) and not got.is_equal_approx(want):
+					same = false
+		# (Mirrored, the lump sits the same way from the cell's other side.)
+		var there: Vector2 = Fx.Drop.turn_pad(float(side), lump.get_size(), true)
+		if same and is_equal_approx(there.x, float(side) - lump.get_size().x - pad.x) and is_equal_approx(there.y, pad.y):
+			as_lies += 1
+	_check(turning == 8 and as_lies == 8, "each lump has its turning strip of %d square cells, and the first cell is the lump as it lies (%d, %d of 8)" % [Fx.Drop.STEPS, turning, as_lies])
+	var cells := []
+	var one_way := true
+	for i in 101:
+		var raw := (1.0 - float(i) / 100.0) * Fx.Drop.TURNS * float(Fx.Drop.STEPS)
+		var c: int = Fx.Drop.turn_cell(float(i) / 100.0)
+		if c != posmod(int(round(raw)), Fx.Drop.STEPS):
+			one_way = false
+		if cells.is_empty() or cells[-1] != c:
+			if not cells.is_empty() and posmod(int(cells[-1]) - c, Fx.Drop.STEPS) != 1:
+				one_way = false                # (it never skips a cell or turns back)
+			cells.append(c)
+	_check(one_way and Fx.Drop.turn_cell(1.0) == 0 and cells.size() == int(Fx.Drop.TURNS * float(Fx.Drop.STEPS)) + 1, "a lump turns one way, a cell at a time, %.1f times round in its fall, and lands on the lump as it lies (%d steps)" % [Fx.Drop.TURNS, cells.size() - 1])
 
 
 # --- Where it stands on the land ----------------------------------------------------------------
@@ -1042,6 +1085,8 @@ func _thrown_things() -> void:
 	d.fall = 0.5
 	d.damage = 14.0
 	d.chunk = Art.texture("scrapyard/new/chunk_1.png")
+	d.turn = Art.texture("scrapyard/new/chunk_1_turn.png")
+	d.flip = true                                                 # (the mirrored one: the one that was drawn a lump aside)
 	g.world.add_child(d)
 	d.global_position = p.global_position + Vector2(0, 10)       # (the ring knocked the player back: where they stand now)
 	await _frames(20)

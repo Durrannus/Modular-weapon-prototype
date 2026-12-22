@@ -224,8 +224,24 @@ def goblin(sheet, i, name, old):
     return book
 
 
+TUMBLE = cc.ART + "tumble-approved-v1/dropin/art/foes/new/big_rock.png"
+
+
 def big_rock():
-    """The elite slinger's boulder, turning: the hand-off's four quarter turns, each centred in one square frame."""
+    """The elite slinger's boulder, turning. Since version 140 it is the sprite thread's 16-step strip (tumble-approved-v1,
+    read only: the four approved quarter turns are its frames 0, 4, 8 and 12), copied as it is; the same turning speed.
+    Without that folder: the hand-off's four quarter turns, each centred in one square frame."""
+    dest = os.path.join(cc.ROOT, "art", "foes", "new", "big_rock.png")
+    note = ("Version 118: the elite slinger's boulder, cut from his own approved frame (Darren 7 Dec: bigger, "
+            "and slower). Drawn at its thrower's pixel size (rock.gd px).")
+    if os.path.exists(TUMBLE):
+        strip = load(TUMBLE)
+        side = strip.shape[0]
+        cc.save(Image.fromarray(strip, "RGBA"), dest)
+        return {"file": "foes/new/big_rock.png", "frame": [side, side], "origin": [side // 2, side // 2],
+                "frames": strip.shape[1] // side, "fps": 24, "px": "thrower",
+                "note": note + " Version 140: it turns in 16 small steps (the sprite thread's tumble-approved-v1; frames "
+                        "0, 4, 8 and 12 are the four approved pictures), as fast and the same way round as before."}
     pics = [load(os.path.join(HAND, "projectiles", n)) for n in ("big_rock.png", "big_rock_1.png", "big_rock_2.png", "big_rock_3.png")]
     side = max(max(p.shape[:2]) for p in pics)
     side += side % 2
@@ -235,11 +251,9 @@ def big_rock():
         h, w = p.shape[:2]
         c[(side - h) // 2:(side - h) // 2 + h, (side - w) // 2:(side - w) // 2 + w] = p
         cells.append(c)
-    cc.save(Image.fromarray(np.concatenate(cells, axis=1), "RGBA"), os.path.join(cc.ROOT, "art", "foes", "new", "big_rock.png"))
+    cc.save(Image.fromarray(np.concatenate(cells, axis=1), "RGBA"), dest)
     return {"file": "foes/new/big_rock.png", "frame": [side, side], "origin": [side // 2, side // 2], "frames": 4, "fps": 6,
-            "px": "thrower",
-            "note": "Version 118: the elite slinger's boulder, cut from his own approved frame (Darren 7 Dec: bigger, "
-                    "and slower). Drawn at its thrower's pixel size (rock.gd px), turning a quarter a frame."}
+            "px": "thrower", "note": note + " Turning a quarter a frame."}
 
 
 def main():

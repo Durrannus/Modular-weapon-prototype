@@ -18,6 +18,7 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
+const LandView := preload("res://scripts/highlands/land_view.gd")
 const TILE := 32.0
 
 
@@ -73,6 +74,7 @@ func _run() -> void:
 	await _fresh_bars()
 	await _drawn()
 	await _digging()
+	await _dug_at_once()
 	await _mining()
 	await _felling()
 	await _approved_felling()
@@ -685,6 +687,294 @@ func _digging() -> void:
 	_check(tools.weapon_in_hand(0) and not p.stowed and p.tool_dir == Vector2.ZERO and fired, "a rune's button with a tool swinging puts the weapon back in the hand, and the rune goes off")
 	p.input.attack_held = false
 	await _frames(90)
+	g.queue_free()
+	await _frames(3)
+
+
+# --- A broken tile shows its real picture at once (version 140) -----------------------------
+
+## Rock with open ground beside it and `deep` more tiles of plain, diggable rock behind it: [the tile, the way in].
+func _deep_face(m: LandMap, deep: int, skip := 0) -> Array:
+	for n in 60:
+		var face := _face(m, LandMap.ROCK, false, n)
+		if face.is_empty():
+			return []
+		var ok := true
+		for k in range(1, deep + 1):
+			var t: Vector2i = face[0] + Vector2i(face[1]) * k
+			if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_at(t.x, t.y) >= 0:
+				ok = false
+		if ok:
+			if skip == 0:
+				return face
+			skip -= 1
+	return []
+
+
+## Waits (in real time: the painting is on other threads) until every picture asked ahead for these tiles is done.
+func _painted_ahead(g, tiles: Array) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		var done := true
+		for t in tiles:
+			var want: Dictionary = g.land._digs.get(t, {})
+			if want.is_empty() or (g.land._dig_ready.get(t, {}) as Dictionary).size() != want.size():
+				done = false
+		if done:
+			return true
+		OS.delay_msec(3)
+		await process_frame
+	return false
+
+
+## The tile breaks, exactly as a tool breaks it (tools.gd `_break`).
+func _dig(g, t: Vector2i) -> void:
+	g.map.dig(t.x, t.y)
+	g.land.changed(t)
+	g.land.dug_now(t)
+
+
+## How many of the chunks a tile shows in do NOT show, now, exactly what painting them afresh gives. `only`: just
+## these chunks (those painted ahead: a neighbouring chunk left out is painted the usual way, a moment later).
+func _not_as_painted(g, tile: Vector2i, only: Array = []) -> int:
+	var bad := 0
+	var keys: Dictionary = LandView._chunks_of(tile)
+	for key in keys:
+		if not g.land.chunks.has(key) or g.land.chunks[key]["sprite"] == null or (not only.is_empty() and not only.has(key)):
+			continue
+		var at: Vector2i = keys[key]
+		var f = g.map.frozen()
+		f.hide_buried(at.x, at.y)
+		var ore: Array = []
+		var img: Image = Painter.paint(f, at.x, at.y, ore)
+		if img.get_data() != (g.land.chunks[key]["sprite"] as Sprite2D).texture.get_image().get_data():
+			bad += 1
+	return bad
+
+
+func _patches_on(g) -> int:
+	var n := 0
+	for key in g.land._patches:
+		n += (g.land._patches[key] as Array).size()
+	return n
+
+
+func _key_of(t: Vector2i) -> int:
+	return LandMap.chunk_key(floori(t.x / 16.0), floori(t.y / 16.0))
+
+
+## Two tiles of plain rock side by side, within three tiles of a corner where four shown chunks meet: [a, b], or [].
+func _corner_rock(g) -> Array:
+	var m: LandMap = g.map
+	for key in g.land.chunks:
+		if g.land.chunks[key]["sprite"] == null:
+			continue
+		var at: Vector2i = g.land.chunks[key]["at"]
+		var all := true
+		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			var k := LandMap.chunk_key(at.x + d.x, at.y + d.y)
+			if not g.land.chunks.has(k) or g.land.chunks[k]["sprite"] == null:
+				all = false
+		if not all:
+			continue
+		for dy in [14, 13, 15]:
+			for dx in [13, 14]:
+				var a := Vector2i(at.x * 16 + dx, at.y * 16 + dy)
+				var b := a + Vector2i(1, 0)
+				var ok := true
+				for t in [a, b]:
+					if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_at(t.x, t.y) >= 0:
+						ok = false
+				if ok:
+					return [a, b]
+	return []
+
+
+## The Overseer's note on version 139: a broken tile left a hard-edged square of dug floor for about half a second,
+## until the chunk was painted again. Now the chunk is painted with the tile dug while the tool still swings at it,
+## and that picture goes up the moment the tile breaks.
+func _dug_at_once() -> void:
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	var land = g.land
+	var face := _deep_face(m, 7)
+	_check(not face.is_empty(), "there is a rock face with seven tiles of plain rock behind it")
+	if face.is_empty():
+		g.queue_free()
+		await _frames(3)
+		return
+	var dir := Vector2i(face[1])
+	var T: Array = []
+	for k in 8:
+		T.append(face[0] + dir * k)
+	await _stand(g, p, T[0], face[1])
+	var own := LandMap.chunk_key(floori(T[0].x / 16.0), floori(T[0].y / 16.0))
+	# 1. Painted ahead and done before the tile breaks: its picture is up at once, there is no square, and the chunk
+	# is not painted a second time.
+	land.dig_ahead(T[0])
+	_check(land._digs.has(T[0]), "a tile of rock can be painted ahead, as it will be when dug")
+	_check(await _painted_ahead(g, [T[0]]), "(its picture is done)")
+	var before: PackedByteArray = (land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data()
+	_check(m.is_rock(T[0].x, T[0].y) and _not_as_painted(g, T[0]) == 0, "nothing of it shows while the tile stands")
+	var keys: Array = (land._digs[T[0]] as Dictionary).keys()      # (its own chunk, and a neighbour where there was room)
+	_check(keys.has(own), "its own chunk is always among them")
+	_dig(g, T[0])
+	var again := 0
+	for key in keys:
+		if land._dirty.has(key) or land._asked.has(key):
+			again += 1
+	_check(_patches_on(g) == 0, "the moment the tile breaks no square of dug floor is laid over it (%d)" % _patches_on(g))
+	_check((land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data() != before, "the chunk shows a new picture on that very tick")
+	_check(_not_as_painted(g, T[0], keys) == 0, "and it is exactly the picture that painting the chunk afresh gives")
+	_check(again == 0, "so the chunk is not painted a second time (%d asked)" % again)
+	# What stops you is made again at once too: you can walk in on the next tick.
+	p.input.move = face[1]
+	await _frames(24)
+	p.input.move = Vector2.ZERO
+	_check(Vector2i((p.global_position / TILE).floor()) == T[0], "and the way in is open at once (at %s, the tile is %s)" % [str(Vector2i((p.global_position / TILE).floor())), str(T[0])])
+	# An older picture never takes a newer one's place.
+	var up: PackedByteArray = (land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data()
+	land._show(own, Image.create_from_data(640, 640, false, Image.FORMAT_RGBA8, before), land.chunks[own]["light"], 0)
+	_check((land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data() == up, "a picture asked for before the one that is up is never put up over it")
+	# 2. The land changed there in another way first: the picture is not used. The square stands in, as in version
+	# 137, until the chunk is painted again.
+	land.dig_ahead(T[1])
+	_check(await _painted_ahead(g, [T[1]]), "(the next tile's picture is done)")
+	land.changed(T[2])                      # (something else changed beside it: ore seen, a plant gathered)
+	_dig(g, T[1])
+	_check(_patches_on(g) == 1, "if the land changed there in another way first, the picture painted ahead is not used: the square of dug floor stands in (%d)" % _patches_on(g))
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[1]) == 0, "until the chunk is painted again, as before (%d squares left)" % _patches_on(g))
+	# 3. Two tiles ahead (a pickaxe that breaks rock in one blow): the second is painted with the first dug too, before
+	# the first breaks.
+	land.dig_ahead(T[2])
+	land.dig_ahead(T[3], [T[2]])
+	_check(await _painted_ahead(g, [T[2], T[3]]), "(two tiles' pictures are done, the second with both dug)")
+	_dig(g, T[2])
+	var first_ok := _patches_on(g) == 0 and _not_as_painted(g, T[2], [_key_of(T[2])]) == 0
+	_dig(g, T[3])
+	_check(first_ok and _patches_on(g) == 0 and _not_as_painted(g, T[3], [_key_of(T[3])]) == 0, "two tiles painted ahead, the second with both dug: each shows its real picture as it breaks, with no square")
+	# 4. A wrong guess: the tile behind was painted with the one in front dug, but the one in front still stands.
+	land.dig_ahead(T[5], [T[4]])
+	_check(await _painted_ahead(g, [T[5]]), "(a picture with two tiles dug is done)")
+	_dig(g, T[5])
+	_check(m.is_rock(T[4].x, T[4].y) and _patches_on(g) == 1, "a picture that has a tile dug which still stands is never used (%d squares)" % _patches_on(g))
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[5]) == 0, "(painted again, the tile in front still rock)")
+	# 5. The switch off: version 137's square alone.
+	LandView.DIG_NOW = false
+	land.dig_ahead(T[4])
+	var asked_off: bool = land._digs.has(T[4])
+	_dig(g, T[4])
+	_check(not asked_off and _patches_on(g) == 1, "with the switch off nothing is painted ahead and the square stands in, as in version 137")
+	LandView.DIG_NOW = true
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0, "(and goes with the repaint)")
+	# 6. The pickaxe asks by itself: at a swing's start for the rock in front, and once the next blow will break
+	# that, for the tile behind it too.
+	var face2 := _deep_face(m, 3, 1)
+	_check(not face2.is_empty(), "(a second rock face)")
+	if not face2.is_empty():
+		var a: Vector2i = face2[0]
+		var b: Vector2i = a + Vector2i(face2[1])
+		await _stand(g, p, a, face2[1])
+		tools.hold_tool(0, "pickaxe")
+		await _frames(2)
+		p.input.attack_held = true
+		await _frames(4)
+		_check(land._digs.has(a) and not land._digs.has(b), "a swing of the pickaxe at rock asks for that tile's picture as it will be, from the swing's start")
+		await _frames(17)
+		p.input.attack_held = false
+		var rec: Dictionary = land._digs.get(b, {})
+		var both := not rec.is_empty()
+		for key in rec:
+			both = both and rec[key][2] == [a, b]
+		_check(m.is_rock(a.x, a.y) and both, "after the blow that leaves it one blow from breaking, the tile behind it is asked for too, painted with both dug")
+		await _frames(SWING_TICKS + 2)
+		# The axe asks for nothing.
+		land.settle()
+		land._digs.clear()
+		land._dig_ready.clear()
+		land._dig_order.clear()
+		tools.hold_tool(0, "axe")
+		await _frames(2)
+		await _work(p, 1)
+		_check(tools.tool_of(0) == "axe" and land._digs.is_empty(), "the axe asks for nothing (%s)" % str(land._digs.keys()))
+	# 7. THE JOBS NEVER FILL THE POOL OF THREADS. The engine's own work each tick waits for the same pool: with every
+	# thread painting ahead the game stood still 0.3 to 0.5 s as a tile broke near a chunk's corner (seen filming the
+	# tunnel in a window at real speed, on four cores).
+	land.settle()
+	await _frames(2)
+	var threads := LandView.pool_threads()
+	var cap := LandView.dig_cap()
+	var low := LandView.low_threads(threads)
+	_check(cap + low <= maxi(threads - 1, 1), "painting ahead at high priority and every low-priority job together always leave the game a thread (%d and %d of %d)" % [cap, low, threads])
+	var corner := _corner_rock(g)
+	_check(not corner.is_empty(), "(two tiles of rock by a corner where four shown chunks meet)")
+	if not corner.is_empty():
+		var a: Vector2i = corner[0]
+		var b: Vector2i = corner[1]
+		land.dig_ahead(a)
+		land.dig_ahead(b, [a])
+		var high := 0
+		for id in land._dig_tasks:
+			if bool(land._dig_tasks[id]):
+				high += 1
+		var rec_a: Dictionary = land._digs.get(a, {})
+		var rec_b: Dictionary = land._digs.get(b, {})
+		_check(LandView._chunks_of(a).size() == 4 and rec_a.has(_key_of(a)) and rec_b.has(_key_of(b)), "a tile that shows in four chunks, and the tile behind it: each one's own chunk is always painted ahead")
+		_check(high <= cap and high == land._dig_high and (cap == 0 or high >= 1), "never more than %d of those jobs at high priority (%d of %d jobs)" % [cap, high, land._dig_tasks.size()])
+		var others := rec_a.size() + rec_b.size() - 2
+		_check(others <= maxi(low - 1, 0), "and of the neighbouring chunks only as many as leave a low-priority thread free (%d of %d)" % [others, LandView._chunks_of(a).size() + LandView._chunks_of(b).size() - 2])
+		# The usual repaints leave that thread too, while pictures are painted ahead.
+		for key in LandView._chunks_of(a):
+			land._dirty[key] = true
+		land._renew()
+		_check(land._asked.size() <= maxi(low - 1, 1) and land._dirty.size() >= 4 - maxi(low - 1, 1), "while pictures are painted ahead, the usual repaints leave one low-priority thread for them (%d asked, %d waiting)" % [land._asked.size(), land._dirty.size()])
+		_check(await _painted_ahead(g, [a, b]), "(those pictures are done)")
+		await _frames(3)
+		_check(land._dig_tasks.is_empty() and land._dig_high == 0, "a job that is done gives its place back (%d jobs kept, %d high)" % [land._dig_tasks.size(), land._dig_high])
+		land.settle()
+		_check(land._dirty.is_empty() and land._asked.is_empty(), "(the chunks kept waiting are painted, once there is room)")
+		land.dig_ahead(a)
+		_check(await _painted_ahead(g, [a]), "(painted ahead again: the land was painted since)")
+		var ahead: Array = (land._digs[a] as Dictionary).keys()
+		_dig(g, a)
+		_check(_patches_on(g) == 0 and _not_as_painted(g, a, ahead) == 0, "the corner tile breaks: its picture is up at once, with no square")
+		await _frames(2)
+		land.settle()
+		await _frames(2)
+		_check(_not_as_painted(g, a) == 0, "and a neighbouring chunk that was not painted ahead is painted the usual way, a moment later")
+	# 8. A picture asked for the same tile with other tiles dug is never taken for the one waited for.
+	var own7 := _key_of(T[7])
+	land.dig_ahead(T[7], [T[6]])            # (painted with the tile in front dug too)
+	var wrong := int(land._digs[T[7]][own7][3])
+	land.dig_ahead(T[7])                    # (asked again with the tile in front standing: another job)
+	var right := int(land._digs[T[7]][own7][3])
+	_dig(g, T[7])                           # (at once: neither picture can be done)
+	_check(wrong != right and land._dig_due.has(own7) and int(land._dig_due[own7][2]) == right, "a tile that breaks before its picture is done waits for that very job's picture")
+	var shown: PackedByteArray = (land.chunks[own7]["sprite"] as Sprite2D).texture.get_image().get_data()
+	var other := Image.create(640, 640, false, Image.FORMAT_RGBA8)
+	other.fill(Color(1, 0, 1))
+	land._mutex.lock()
+	land._dig_done.append([T[7], own7, other, land.chunks[own7]["light"], wrong])
+	land._mutex.unlock()
+	land._dig_out += 1
+	land._take_digs()
+	_check((land.chunks[own7]["sprite"] as Sprite2D).texture.get_image().get_data() == shown and land._dig_due.has(own7), "the other job's picture, done first, is not put up in its place")
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[7]) == 0, "(the right one comes, and is exactly a fresh paint)")
+	land.settle()
 	g.queue_free()
 	await _frames(3)
 

@@ -505,8 +505,10 @@ static func _turn_at(turns: Array, facing: String, angle: float) -> int:
 
 # --- The bow ----------------------------------------------------------------------------------------------------
 ## A bow is its limbs and its grip, both turned about the grip (the limbs' "grip_at", the grip's centre), a string
-## and, while it is drawn side-on, an arrow. A turn of the bow's track is ["any", angle, 1, the limbs' drawn frame
-## (0 at rest, 1 half drawn, 2 drawn), edge-on (facing us or away while shooting the bow is a thin upright stave)],
+## and, while it is drawn side-on, an arrow. A turn of the bow's track is ["any", angle, the share of the bow's width
+## that shows (1 flat on; 0.866 and 0.5 on the two frames where it rolls up to the shot, version 140), the limbs'
+## drawn frame (0 at rest, 1 half drawn, 2 drawn), edge-on (facing us or away while shooting the bow is a thin
+## upright stave)],
 ## and a frame of the track ends in: the string (0 none, 1 from tip to tip, 2 from each tip to the string hand), the
 ## string hand's x and y, and whether an arrow is on the string (its nock in that hand, level, pointing ahead).
 ## The string is one pixel wide in the string part's colour, drawn here: it is the only thing of a weapon in the
@@ -544,7 +546,8 @@ static func bow_tips(l: Dictionary, t: Array) -> Array:
 	var at := Vector2(float(t[0]), float(t[1]))
 	var out := []
 	for tip in tips:
-		var side := 0.0 if edge else (float(tip[0]) - float(l["grip_at"][0])) * k
+		# (A bow turn's third number is the share of the bow's width that shows: under 1 while it is rolled up to the shot.)
+		var side := 0.0 if edge else (float(tip[0]) - float(l["grip_at"][0])) * k * float(turn[2])
 		var down := (float(tip[1]) - float(l["grip_at"][1])) * k
 		out.append(at + Vector2(floorf(side * cos(th) + down * sin(th) + 0.5), floorf(-side * sin(th) + down * cos(th) + 0.5)))
 	return out

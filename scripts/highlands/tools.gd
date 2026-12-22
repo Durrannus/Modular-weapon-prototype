@@ -507,6 +507,7 @@ func _begin(p, h: Hand) -> void:
 	h.struck = false
 	h.dir = p.aim_dir.normalized() if p.aim_dir.length() > 0.1 else p.face_dir
 	h.target = find(p, h, h.dir)
+	_dig_soon(p, h)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
 	p.tool_look = _move_look(p, h)
@@ -880,6 +881,36 @@ func _strike(i: int) -> void:
 	if gives_way:
 		wear.erase(key)
 		_break(i, t, gives)
+	if t.has("tile"):
+		_dig_soon(p, h)
+
+
+## The rock the pickaxe is about to break, the way it is swung (version 140): painted ahead as it will be, so that
+## its real picture is up the moment it breaks and no square of dug floor has to stand in for it (land_view.gd
+## `dig_ahead`). Asked at each swing's start and after each blow: the first rock tile within a tile and a half past the
+## tool's reach (so also the one being walked up to), and, when the next blow will break that one, the tile behind it too,
+## painted with both dug. (Painting a chunk takes about half a second, a blow lands `STRIKE` into its swing.)
+func _dig_soon(p, h: Hand) -> void:
+	if land == null or not land.has_method("dig_ahead") or h.tool < 0 or TOOLS[h.tool] != "pickaxe":
+		return
+	var power := float(POWER.get(str(h.belt.get("pickaxe", "")), 1.0))
+	var before: Array = []
+	var far := REACH + TILE * 1.5
+	var d := 8.0
+	while d <= far:
+		var q: Vector2 = p.global_position + h.dir * d
+		var t := Vector2i(floori(q.x / TILE), floori(q.y / TILE))
+		if map.is_rock(t.x, t.y) and not before.has(t):
+			if map.fixed(t.x, t.y):
+				return
+			land.dig_ahead(t, before)
+			var target := {"tile": t, "kind": map.kind(t.x, t.y)}
+			var hits := float(wear.get(_wear_key(target), {"hits": 0.0})["hits"])
+			if not before.is_empty() or hits + power < need_of(target) - 0.001:
+				return
+			before.append(t)
+			far = d + TILE * 1.5
+		d += 4.0
 
 
 ## It gives way: the tile becomes dug floor, the pine a stump, the boulder nothing; what it held goes in the bag.
