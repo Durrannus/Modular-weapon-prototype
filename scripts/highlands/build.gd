@@ -126,6 +126,7 @@ var lost := 0                     # pieces of a save that no longer fit the land
 var _want := {}                   # wall tiles whose picture is to be made (again)
 var _frame := 0
 var lamps_put: Array = []         # the land's lamps that are ours (LandMap.stamp_lamp): one for each built light
+var _lists := {}                  # chunk key -> the shown picture's light data, as last looked at (_lamps_kept)
 
 
 func _ready() -> void:
@@ -1191,30 +1192,58 @@ func _lamp_shown(l: Dictionary, on: bool) -> void:
 	var at := Vector2(float(l["x"]), float(l["y"]))
 	var r := float(l["r"])
 	for key in land.chunks:
-		var c: Dictionary = land.chunks[key]
-		if not c.has("light") or not (c["light"] is Dictionary) or not c["light"].has("lamps"):
-			continue
-		var d: Dictionary = c["light"]
-		var o: Vector2 = d["origin"]
-		if not Rect2(o, Vector2(LandLight.PX, LandLight.PX)).grow_individual(r * 1.05, r * 0.82, r * 1.05, r * 0.82).has_point(at):
-			continue
-		var list: Array = d["lamps"]
-		var found := -1
-		for n in list.size():
-			if float(list[n][0]) == at.x and float(list[n][1]) == at.y and float(list[n][2]) == r:
-				found = n
-		if on and found < 0:
-			list.append([at.x, at.y, r, false])
-		elif not on and found >= 0:
-			list.remove_at(found)
+		_lamp_in(land.chunks[key], at, r, on)
 	var t := Vector2i(int(at.x) / LandMap.TILE_PX, int(at.y) / LandMap.TILE_PX)
 	for d in [Vector2i(0, 0), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(3, 3)]:
 		if map.inside(t.x + d.x, t.y + d.y):
 			land.changed(t + d)
 
 
+## Puts a lamp on one shown chunk's list, or takes it off. True if that changed anything.
+static func _lamp_in(c: Dictionary, at: Vector2, r: float, on: bool) -> bool:
+	if not c.has("light") or not (c["light"] is Dictionary) or not c["light"].has("lamps"):
+		return false
+	var d: Dictionary = c["light"]
+	var o: Vector2 = d["origin"]
+	if not Rect2(o, Vector2(LandLight.PX, LandLight.PX)).grow_individual(r * 1.05, r * 0.82, r * 1.05, r * 0.82).has_point(at):
+		return false
+	var list: Array = d["lamps"]
+	var found := -1
+	for n in list.size():
+		if float(list[n][0]) == at.x and float(list[n][1]) == at.y and float(list[n][2]) == r:
+			found = n
+	if on and found < 0:
+		list.append([at.x, at.y, r, false])
+		return true
+	if not on and found >= 0:
+		list.remove_at(found)
+		return true
+	return false
+
+
+## A picture asked for before a torch went up (the tile dug a moment earlier) can be shown after it, and brings the
+## list of lamps as it was: ours go back on it the frame it is shown, so the light never blinks out.
+func _lamps_kept() -> void:
+	if land == null or lamps_put.is_empty():
+		return
+	var any := false
+	for key in land.chunks:
+		var c: Dictionary = land.chunks[key]
+		if not c.has("light") or not (c["light"] is Dictionary) or is_same(_lists.get(key), c["light"]):
+			continue
+		_lists[key] = c["light"]
+		for l in lamps_put:
+			any = _lamp_in(c, Vector2(float(l["x"]), float(l["y"])), float(l["r"]), true) or any
+	for key in _lists.keys():
+		if not land.chunks.has(key):
+			_lists.erase(key)
+	if any:
+		land.lights_changed()
+
+
 func _process(_delta: float) -> void:
 	_frame += 1
+	_lamps_kept()
 	# The wall pictures waiting to be made: a few a frame, the nearest to the first player first.
 	if not _want.is_empty():
 		var keys: Array = _want.keys()

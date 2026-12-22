@@ -789,8 +789,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Satchel: 0 the first, 1 Hide, 2 Leather, 3 Large", "gear:LAB_SATCHEL", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Give everyone every accessory: 1 is yes", "gear:LAB_GIVE", "n", 1.0, 0.0, 1.0)
 	g = "Base building"
-	_add(p, g, "Building kit: 1 gives everybody some of every piece", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
-	_add(p, g, "Test stations by the cave: 0 none (next world opened)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
 	_add(p, g, "A piece can be placed this many tiles away", "homes:REACH", "", 0.5, 1.5, 6.0)
 	_add(p, g, "A wall torch lights this far (16 is a tile)", "homes:TORCH_REACH", "", 2.0, 16.0, 120.0)
 	_add(p, g, "A tin lantern lights this far (16 is a tile)", "homes:LANTERN_REACH", "", 2.0, 16.0, 120.0)

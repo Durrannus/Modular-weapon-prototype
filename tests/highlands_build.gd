@@ -268,6 +268,8 @@ func _put(g, tile: Vector2i) -> void:
 
 
 ## The top left tile of a block of w by h open tiles near the cave that nothing stands on and anything may be built on.
+var _told_tree := false
+
 func _site(g, w: int, h: int, not_near: Array = []) -> Vector2i:
 	var b = g.homes
 	var from: Vector2i = g.map.spawn
@@ -285,10 +287,24 @@ func _site(g, w: int, h: int, not_near: Array = []) -> Vector2i:
 						break
 					for dx in w:
 						var t := Vector2i(x + dx, y + dy)
-						if not g.map.walkable(t.x, t.y) or b._free(t, false) != "" or b._zone(t) != "" or g.map.kind(t.x, t.y) == LandMap.FLOOR:
+						if not g.map.walkable(t.x, t.y) or (b._free(t, false) != "" and not b._stands_on(t)) or b._zone(t) != "" or g.map.kind(t.x, t.y) == LandMap.FLOOR:
 							ok = false
 							break
 				if ok:
+					# (Trees and boulders on it are cleared first, as a player would: nothing is built on their feet.)
+					for dy in h:
+						for dx in w:
+							var t := Vector2i(x + dx, y + dy)
+							if not b._stands_on(t):
+								continue
+							if not _told_tree:
+								_told_tree = true
+								_check(b.why_not("wall_wood", t, t + Vector2i(0, 1)) == "Something is in the way", "nothing is built on a tree's or a boulder's foot")
+							for th in g.map.things_in(t.x / LandMap.CHUNK, t.y / LandMap.CHUNK).duplicate():
+								if int(th["x"]) / LandMap.TILE_PX == t.x and int(th["y"]) / LandMap.TILE_PX == t.y:
+									g.map.remove_thing(th)
+									g.foes.nav.things_changed(Vector2(float(th["x"]), float(th["y"])))
+							g.land.changed(t)
 					return Vector2i(x, y)
 	return Vector2i(-1, -1)
 
