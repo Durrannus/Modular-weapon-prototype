@@ -351,7 +351,7 @@ func _stand(c: Dictionary) -> void:
 	if tools != null and "extras" in tools and not bool(c.get("hoard", false)):
 		var hit := Rect2(foot * UNIT - Vector2(size.x * 0.5 + 4.0, 34.0), Vector2(size.x + 8.0, 36.0))
 		tools.extras.append({"box": hit, "tool": "pickaxe", "can": func(): return not bool(chests[k]["veiled"]) and not bool(chests[k]["gone"]),
-			"strike": func(i, where): strike_chest(k, i, where)})
+			"blows": func(): return int(CHEST_BLOWS), "strike": func(i, where, worth := 1.0): strike_chest(k, i, where, worth)})
 	under.queue_redraw()
 
 
@@ -1325,8 +1325,9 @@ func grid_of(k: int) -> Vector2i:
 	return Vector2i(STORE_COLS, STORE_ROWS) if is_store(k) else Vector2i(CHEST_COLS, CHEST_ROWS)
 
 
-## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`).
-func strike_chest(k: int, i: int, _where: Vector2) -> void:
+## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`). `worth`: how many of CHEST_BLOWS the
+## blow counts for (version 141: one slow swing stands for two quick blows, tools.gd `worth`).
+func strike_chest(k: int, i: int, _where: Vector2, worth := 1.0) -> void:
 	if k < 0 or k >= chests.size() or bool(chests[k]["gone"]) or bool(chests[k]["veiled"]):
 		return
 	var ch: Dictionary = chests[k]
@@ -1337,13 +1338,13 @@ func strike_chest(k: int, i: int, _where: Vector2) -> void:
 		return
 	if int(ch["state"]) == 1:
 		return
-	ch["hits"] = int(ch["hits"]) + 1
+	ch["hits"] = minf(float(ch["hits"]) + worth, float(int(CHEST_BLOWS)))
 	ch["shook"] = clock
 	Sfx.play(game, "thud", -9.0, 1.1)
-	if int(ch["hits"]) < int(CHEST_BLOWS):
+	if float(ch["hits"]) < float(int(CHEST_BLOWS)) - 0.001:
 		return
 	if tools.bag_of(i).room("chest") < 1:
-		ch["hits"] = int(CHEST_BLOWS) - 1
+		ch["hits"] = maxf(float(int(CHEST_BLOWS)) - worth, 0.0)
 		tools._tell(p, tools.hands[i], "Inventory full")
 		return
 	take_up(k, i)
@@ -1691,7 +1692,7 @@ func _draw_hud() -> void:
 		if Hud.fresh(players.size()):
 			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
 			# their own, right of it.
-			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var fade := Hud.top_fade()
 			ItemArt.draw(panel, "hud_coin", r.position, 1.0, Color(1, 1, 1, fade))
 			Plain.text(panel, r.position + Vector2(13, 0.5), str(purse.coins), "text", Color(Plain.CREAM.lerp(AMBER, lit_c), fade))
 			var kept_at := kept_rect(i)

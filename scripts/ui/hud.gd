@@ -43,6 +43,9 @@ static var new_look := false
 ## A menu is open over the Highlands (the inventory, the Character page, a chest: version 135). The world is dimmed
 ## under the HUD (the dimmer, a layer of its own under it), the top left fades, the small map and the goal hide.
 static var covered := false
+static var belt_up := false        # (version 141) the inventory is open as a satchel: its belt is the equipment bar, so
+                                   # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
+const BELT_DIM := 150.0 / 255.0
 
 signal pause_pressed
 signal invincible_pressed
@@ -90,7 +93,7 @@ func _ready() -> void:
 	dimmer.add_child(dim_rect)
 	dim_rect.draw.connect(func():
 		if covered and fresh(players.size()) and mode == "highlands":
-			Plain.dim(dim_rect))
+			Plain.dim(dim_rect, BELT_DIM if belt_up else Plain.WORLD_DIM.a))
 	# The arena's two switches as buttons, top right (their keys do the same).
 	pause_button = _switch(6.0)
 	pause_button.pressed.connect(func(): pause_pressed.emit())
@@ -588,6 +591,14 @@ static func draw_prompt(ci: CanvasItem, name: String, foot: Vector2, tint := Col
 	return box.size.x
 
 
+## How strongly the top left is drawn (health, the level, the coins): whole, faded under an open menu (version 135),
+## or not at all under the open satchel (version 141: its tabs stand there, as the kit's picture; the game is paused).
+static func top_fade() -> float:
+	if belt_up:
+		return 0.0
+	return Plain.HUD_FADE if covered else 1.0
+
+
 func _fa(c: Color) -> Color:
 	return Color(c.r, c.g, c.b, c.a * bottom_fade)
 
@@ -597,7 +608,11 @@ func _draw_fresh(p) -> void:
 	# left, a rounded health bar with its number, the weapon's meter under it, the dodges under the number (the level
 	# and the coins on the row under the meter: levels.gd, loot.gd); while a menu is open the
 	# world is dimmed (the dimmer, a layer under this one) and this top left fades to Plain.HUD_FADE.
-	var fade := Plain.HUD_FADE if covered else 1.0
+	# (Version 141: under the open satchel none of it is drawn. Its tabs stand in this corner, as the kit's picture, and
+	# the game is paused meanwhile.)
+	if belt_up:
+		return
+	var fade := top_fade()
 	var x := MARGIN
 	var y := 8.0
 	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0

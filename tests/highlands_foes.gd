@@ -26,6 +26,7 @@ const ScrapHound := preload("res://scripts/foes/scrap_hound.gd")
 const Slinger := preload("res://scripts/foes/slinger.gd")
 const Goblin := preload("res://scripts/foes/goblin.gd")
 const ScrapBrute := preload("res://scripts/foes/scrap_brute.gd")
+const ShieldPieces := preload("res://scripts/foes/shield_pieces.gd")
 const Shaman := preload("res://scripts/foes/shaman.gd")
 const Bat := preload("res://scripts/foes/bat.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
@@ -786,6 +787,103 @@ func _brute_breaks() -> void:
 	_blows(b, 1, 1)
 	_check(b.broken and not b.guarding() and not b.carries_shield(), "the %dth breaks it" % ScrapBrute.BREAK_HITS)
 	_check(b.hp == b.max_hp and absf(b.stun_time - ScrapBrute.BREAK_STUN) < 0.02, "the breaking blow does no harm but stuns it %.1f s" % b.stun_time)
+	# THE APPROVED PICTURES WITHOUT THE SHIELD (version 141, Darren 22 December: "yes hes good"): from the blow that
+	# breaks it a plain brute is drawn from `brute_broken`, its shattering strip first, played once.
+	var book: Dictionary = Art.json(Foe.BOOK).get("enemies", {})
+	var whole: Dictionary = book.get("brute", {})
+	var bare: Dictionary = book.get(ScrapBrute.BROKEN_ART, {})
+	_check(not bare.is_empty() and b.art_name() == ScrapBrute.BROKEN_ART, "a brute whose shield has broken is drawn from its own pictures, without the shield (%s)" % b.art_name())
+	var twins := not bare.is_empty()
+	var files := 0
+	for name in whole.get("strips", {}):
+		var w: Dictionary = whole["strips"][name]
+		var t: Dictionary = bare.get("strips", {}).get(name, {})
+		var tex := Art.texture(str(t.get("file", ""))) if t.has("file") else null
+		if t.is_empty() or tex == null or int(t["frames"]) != int(w["frames"]) or float(t["fps"]) != float(w["fps"]) or t.get("ms") != w.get("ms") \
+				or tex.get_width() != int(whole["frame"][0]) * int(w["frames"]) or tex.get_height() != int(whole["frame"][1]):
+			twins = false
+		files += 1
+	_check(twins and files >= 33 and bare.get("frame") == whole.get("frame") and bare.get("origin_feet") == whole.get("origin_feet") and bare.get("stand_w") == whole.get("stand_w"),
+		"every one of the brute's %d strips has its twin without the shield: the same frames, pace, picture size and feet, so nothing else about him changes" % files)
+	var sp: Dictionary = b._sprite()
+	_check(str(sp.get("anim", "")) == "crack" and str(sp.get("shown", "")).begins_with("crack") and int(sp.get("frames", 0)) == 1 and is_equal_approx(b.crack_len(), 0.07),
+		"first the shield cracks: one frame, from the blow that broke it (%s, %.2f s)" % [sp.get("shown", ""), b.crack_len()])
+	_check(not (bare.get("strips", {}) as Dictionary).has("break"), "(the old shattering strip, with flat pieces painted in, is not in the game)")
+	# THE SHIELD'S PIECES (Darren, 22 December: "yeah go for it"): a thing of their own in the world, at his feet.
+	var bits = b.pieces
+	var feet: Vector2 = b.global_position + b._feet()
+	_check(bits != null and is_instance_valid(bits) and bits.get_parent() == b.get_parent() and not bits.visible and is_equal_approx(bits.wait, 0.07),
+		"its pieces are a thing of their own in the world, kept back while the crack shows")
+	if bits != null and is_instance_valid(bits):
+		_check(bits.at.distance_to(feet) < 0.01 and is_equal_approx(bits.px, b.art_px()) and bits.frames == 13 and is_equal_approx(bits.flight(), 0.65) and bits.origin == Vector2(66, 82),
+			"they start at his feet, at his own pixel size: 13 frames in 0.65 s")
+		_check(bits.flip == (b.left_now and not b.back_now and not b.front_now) and bits.behind == b.back_now, "mirrored as he is, and behind him only when he faces away (flip %s, behind %s)" % [bits.flip, bits.behind])
+		var cracked := 0
+		var flown: Array = []
+		var over := true
+		for k in 60:
+			await physics_frame
+			await process_frame
+			if not is_instance_valid(bits):
+				break
+			sp = b._sprite()
+			if str(sp.get("anim", "")) == "crack":
+				cracked += 1
+				if bits.visible:
+					over = false
+			if bits.visible and not bits.lying:
+				if flown.is_empty() or int(flown[-1]) != bits.frame():
+					flown.append(bits.frame())
+				# (Over him: a hair further down the screen than he stands, so the world draws them after him.)
+				if bits.global_position.y <= b.global_position.y or bits.z_index != 0:
+					over = false
+			if bits.lying:
+				break
+		sp = b._sprite()
+		_check(cracked >= 3 and cracked <= 6 and str(sp.get("anim", "")) != "crack" and b._art_tex(str(sp.get("shown", ""))) == sp.get("tex"),
+			"the crack shows for its 70 ms (%d ticks), then he stands stunned without the shield (%s)" % [cracked, sp.get("anim", "")])
+		_check(flown.size() >= 10 and flown[0] == 0 and over, "then the pieces fly, each frame in turn, drawn over him as he faces the side (%s)" % str(flown))
+		_check(is_instance_valid(bits) and bits.lying and bits.frame() == 12 and bits.z_index == ShieldPieces.LYING_Z and bits.z_index < 0 and bits.global_position.distance_to(feet) < 0.01,
+			"landed, their last frame lies on the ground where his feet were, under everybody")
+		# They are not his: he walks off, and dies, and they lie there.
+		b.global_position += Vector2(60, 0)
+		await _frames(2)
+		_check(is_instance_valid(bits) and bits.global_position.distance_to(feet) < 0.01, "they do not follow him")
+		bits.t = bits.flight() + bits.lie - 0.05
+		await _frames(8)
+		_check(is_instance_valid(bits) and bits.modulate.a < 1.0 and bits.modulate.a > 0.5 and is_equal_approx(bits.lie, 5.0) and is_equal_approx(bits.fade, 1.0), "after 5 s they begin to fade (%.2f)" % bits.modulate.a)
+		bits.t = bits.flight() + bits.lie + bits.fade - 0.02
+		await _frames(6)
+		_check(not is_instance_valid(bits), "and a second later they are gone")
+		b.global_position -= Vector2(60, 0)
+	# Seen from behind, the pieces are behind him in every frame (the facing-away rule: the body is in front).
+	var away = _put("scrap_brute", Vector2(120, 80))
+	away.facing = Vector2.UP
+	away.cool = 99.0
+	await _frames(3)
+	_blows(away, ScrapBrute.BREAK_HITS, 1)
+	_check(away.broken, "(another, with its back to us; its shield breaks from the front it faces)")
+	var back_bits = away.pieces
+	_check(back_bits != null and is_instance_valid(back_bits) and back_bits.behind and not back_bits.flip and back_bits.texture == Art.texture("foes/new/brute_shards_back.png"),
+		"a brute seen from behind throws the pieces drawn for that view")
+	if back_bits != null and is_instance_valid(back_bits):
+		var under := true
+		var seen_fly := 0
+		for k in 50:
+			await physics_frame
+			await process_frame
+			if not is_instance_valid(back_bits) or back_bits.lying:
+				break
+			if back_bits.visible:
+				seen_fly += 1
+				if back_bits.global_position.y >= away.global_position.y:
+					under = false
+		_check(under and seen_fly >= 30, "and they are drawn behind him all the way down (%d ticks)" % seen_fly)
+	if back_bits != null and is_instance_valid(back_bits):
+		back_bits.queue_free()
+	away.queue_free()
+	await _frames(2)
+	_check(is_equal_approx(b.body_w(), float(whole["stand_w"]) * b.art_px() * 0.8), "he takes the room he took and is drawn at the size he was")
 	b.stun_time = 0.0
 	_strike(b, 10.0)
 	_check(is_equal_approx(b.hp, b.max_hp - 10.0), "after that a blow from the front lands")
@@ -825,6 +923,7 @@ func _brute_breaks() -> void:
 	_check(not b.broken, "%d blows do not break the elite's shield" % (ScrapBrute.ELITE_BREAK_HITS - 1))
 	_blows(b, 1, 1)
 	_check(b.broken, "the %dth does" % ScrapBrute.ELITE_BREAK_HITS)
+	_check(b.art_name() == "brute_elite" and str(b._sprite().get("anim", "")) != "break", "the elite keeps his own pictures, shield and all, until his are drawn (%s)" % b.art_name())
 	b.stun_time = 0.0
 	b.attacks = ScrapBrute.BASH_EVERY - 1
 	b.cool = 0.0

@@ -916,7 +916,7 @@ func _draw_hud() -> void:
 		var fill_at := at + Vector2(float(inner[0]), float(inner[1]))
 		if Hud.fresh(players.size()):
 			# The no-plates look (version 135): a thin rounded bar in pale gold under the health bar, no frame.
-			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var fade := Hud.top_fade()
 			var track := Rect2(at.x, at.y + 1.0, 90.0, 3.0)
 			Plain.box(panel, track, 3, Color(0, 0, 0, 0.55 * fade))
 			if frac > 0.0:
@@ -983,7 +983,7 @@ func _draw_hud() -> void:
 	var badge_at := Vector2(floorf((SIZE.x - maxf(badge.x, 15.0)) * 0.5), 4.0)
 	if Hud.fresh(players.size()):
 		# The no-plates look (version 135): the word LEVEL in the headings' pale colour, the number beside it.
-		var fade := Plain.HUD_FADE if Hud.covered else 1.0
+		var fade := Hud.top_fade()
 		var top := level_at() - Vector2(0, Plain.ascent("caps"))
 		var lw := Plain.text(panel, top, "LEVEL", "caps", Color(Plain.HEAD, fade))
 		Plain.text(panel, Vector2(top.x + lw + 4.0, top.y - 1.5), str(level), "text", Color(Plain.CREAM, fade))
