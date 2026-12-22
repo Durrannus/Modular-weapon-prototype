@@ -76,6 +76,7 @@ func _run() -> void:
 	await _mining()
 	await _felling()
 	await _approved_felling()
+	await _approved_moves()
 	await _bronze()
 	await _limits()
 	await _two_players()
@@ -169,7 +170,7 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 ## Holds the attack button down for so many swings of the tool in the hand, then lets go and lets the swing end.
 func _work(p, swings: int) -> void:
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 16)      # (the last blow has landed; letting go does not cut a swing short)
+	await _frames((swings - 1) * SWING_TICKS + 19)      # (the last blow has landed; letting go does not cut a swing short)
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
@@ -625,7 +626,7 @@ func _digging() -> void:
 	await _frames(8)
 	_check(p.tool_dir.distance_to(dir) < 0.01 and p.tool_move < 0.5, "with the pickaxe in the hand the attack button swings it: you face the work and walk slowly")
 	_check(p.current_step < 0, "and the weapon does not swing")
-	await _frames(8)
+	await _frames(11)
 	p.input.attack_held = false
 	_check(tools.wear.size() == 1 and m.is_rock(tile.x, tile.y), "one blow marks the rock but does not dig it")
 	await _frames(SWING_TICKS)
@@ -973,6 +974,229 @@ func _approved_felling() -> void:
 
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
 ## screen"): after TREE_NIGHTS days and nights of play, only where nobody can see, as they stood; saved with the world.
+## THE APPROVED TOOL MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the
+## art thread's frames: "that's great for the axe and pick"): while a tool swings the man and the woman are drawn from
+## the approved sheets, the frames by the swing's own clock, the blow on the hit's frame; and, Claude's, on walking legs
+## while the body really moves.
+func _approved_moves() -> void:
+	var book: Dictionary = Tools.moves()
+	var ms: Array = book.get("ms", [])
+	_check(int(book.get("frames", 0)) == 8 and int(book.get("hit", 0)) == 5 and ms.size() == 8 and book.get("bodies", []) == ["man", "woman"] and book.get("cell", []) == [128.0, 122.0],
+		"the approved moves' book is read: 8 frames, the hit on frame 5, the man and the woman (%s frames, hit %s, %s)" % [str(book.get("frames")), str(book.get("hit")), str(book.get("bodies"))])
+	# Every sheet, and the same frames without their legs beside it.
+	var missing: Array = []
+	for body in book.get("bodies", []):
+		for tool in book.get("tools", []):
+			for end in ["", "_up"]:
+				var tex: Texture2D = Art.texture("body/tools/%s_%s%s.png" % [body, tool, end])
+				if tex == null or tex.get_size() != Vector2(8 * 128, 3 * 122):
+					missing.append("%s_%s%s" % [body, tool, end])
+	_check((book.get("tools", []) as Array).size() == 9 and missing.is_empty(), "each of the 18 approved sheets and its legless twin is there, 8 frames by 3 rows of 128 x 122 (missing: %s)" % str(missing))
+	_check(Tools.move_sheet("man", "pickaxe", "tin") == "body/tools/man_tin_pickaxe" and Tools.move_sheet("woman", "axe", "bronze") == "body/tools/woman_bronze_axe"
+		and Tools.move_sheet("man", "mallet", "bronze") == "body/tools/man_basic_mallet" and Tools.move_sheet("crew_a", "pickaxe", "basic") == "",
+		"a tool's sheet is its body's and its make's, the basic one where the make has none (the mallet), and the old crew have none (%s, %s, '%s')" % [
+			Tools.move_sheet("man", "pickaxe", "tin"), Tools.move_sheet("man", "mallet", "bronze"), Tools.move_sheet("crew_a", "pickaxe", "basic")])
+	# The legless twin is the approved frame with pixels taken out below the waist, and nothing else.
+	var stride: Dictionary = Art.json(Tools.MOVE_STRIDE)
+	for pair in [["man", "basic_pickaxe"], ["woman", "bronze_axe"]]:
+		var whole: Image = Art.image(Art.ART_DIR + "body/tools/%s_%s.png" % pair)
+		var up: Image = Art.image(Art.ART_DIR + "body/tools/%s_%s_up.png" % pair)
+		whole.convert(Image.FORMAT_RGBA8)
+		up.convert(Image.FORMAT_RGBA8)
+		var a := whole.get_data()
+		var b := up.get_data()
+		var changed := 0
+		var wrong := 0
+		var high := 0
+		var least := 1000000
+		var waists: Array = stride.get("bodies", {}).get(pair[0], {}).get("at", [])
+		for row in 3:
+			for f in 8:
+				var gone := 0
+				var waist := int(waists[row][f][1]) if waists.size() == 3 else 0
+				for y in 122:
+					var at := ((row * 122 + y) * 1024 + f * 128) * 4
+					for x in 128:
+						var i := at + x * 4
+						if a[i + 3] == b[i + 3] and a[i] == b[i] and a[i + 1] == b[i + 1] and a[i + 2] == b[i + 2]:
+							continue
+						gone += 1
+						if b[i + 3] != 0:
+							wrong += 1
+						if y < waist:
+							high += 1
+				changed += gone
+				least = mini(least, gone)
+		_check(wrong == 0 and high == 0 and least >= 100, "%s's %s without legs is the approved sheet with only leg pixels taken out: %d in all, at least %d a frame, none above the waist (%d), none changed to something else (%d)" % [
+			pair[0], pair[1], changed, least, high, wrong])
+	# The frames by the swing's own clock: every frame shows, in order, the hit's frame from the tick the blow lands.
+	var at_strike := Tools.strike_at()
+	var seen: Array = []
+	var back := false
+	for k in int(ceil(Tools.SWING * 60.0)):
+		var f := Tools.move_frame(float(k) / 60.0, false)
+		if not seen.is_empty() and f < int(seen[-1]):
+			back = true
+		if seen.is_empty() or f != int(seen[-1]):
+			seen.append(f)
+	_check(seen == [0, 1, 2, 3, 4, 5, 6, 7] and not back, "from rest a swing shows all 8 frames in order at 60 ticks a second (%s)" % str(seen))
+	_check(Tools.move_frame(at_strike - 0.001, false) == 4 and Tools.move_frame(at_strike, false) == 5 and Tools.move_frame(Tools.SWING - 0.001, false) == 7 and Tools.move_frame(Tools.SWING + 1.0, false) == 7,
+		"the frame before the hit shows until the blow lands, the hit's frame from that moment, and the last frame to the swing's end")
+	var chain: Array = []
+	for k in int(ceil(Tools.SWING * 60.0)):
+		var f := Tools.move_frame(float(k) / 60.0, true)
+		if chain.is_empty() or f != int(chain[-1]):
+			chain.append(f)
+	_check(chain == [1, 2, 3, 4, 5, 6, 7], "a swing that follows on at once leaves out the readying frame (%s)" % str(chain))
+	# At the art's own pace (the lab can set it) each frame shows for its own time.
+	var was := [Tools.SWING, Tools.STRIKE]
+	Tools.SWING = float(book.get("length_ms", 800)) / 1000.0
+	Tools.STRIKE = float(book.get("hit_at_ms", 450)) / 1000.0
+	var own := true
+	var start := 0.0
+	for k in ms.size():
+		var end := start + float(ms[k]) / 1000.0
+		if Tools.move_frame(start + 0.001, false) != k or Tools.move_frame(end - 0.001, false) != k:
+			own = false
+		start = end
+	_check(own, "with the lab's swing at the art's 0.8 s and its blow at 0.45 s, each frame shows for its own time")
+	Tools.STRIKE = 5.0
+	_check(Tools.strike_at() < Tools.SWING and Tools.move_frame(Tools.SWING - 0.001, false) == 7, "a blow the lab sets later than the swing is long still lands inside it (%.2f of %.2f s)" % [Tools.strike_at(), Tools.SWING])
+	Tools.SWING = was[0]
+	Tools.STRIKE = was[1]
+	_check(Tools.jolt_piece(Vector2i(17, 35), 640.0) == Rect2(40, 120, 40, 40) and Tools.jolt_piece(Vector2i(-1, 16), 640.0) == Rect2(600, 0, 40, 40),
+		"a struck tile's piece of its chunk's picture is cut by the picture's own size (%s)" % str(Tools.jolt_piece(Vector2i(17, 35), 640.0)))
+
+	# In the game: the mallet (it needs nothing to strike) each way.
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var h = tools.hands[0]
+	_check(str(p.character) == "man", "(the first player is the man)")
+	tools.hold_tool(0, "mallet")
+	await _frames(4)
+	var ways: Array = []
+	for way in [[Vector2.DOWN, 0, false], [Vector2.RIGHT, 1, false], [Vector2.UP, 2, false], [Vector2.LEFT, 1, true]]:
+		p.input.stick_aim = way[0]
+		await _frames(4)
+		p.input.attack_held = true
+		await _frames(6)
+		var b: Dictionary = p._body_now()
+		var good: bool = str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_mallet.png") and not b.has("layers") \
+			and int((b["src"] as Rect2).position.y) == int(way[1]) * 122 and (b["src"] as Rect2).size == Vector2(128, 122) and ((b["scale"] as Vector2).x < 0.0) == bool(way[2]) and b["origin"] == Vector2(64, 103)
+		ways.append(good)
+		p.input.attack_held = false
+		await _frames(SWING_TICKS + 4)
+	_check(ways == [true, true, true, true], "the mallet's swing is drawn from its approved sheet: the row for the way you face (south, east, north), west the east row mirrored, the feet on the body's feet (%s)" % str(ways))
+	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "when the swing ends the body is its own again")
+
+	# Walking: on walking legs while the body really moves, whole when it stands.
+	p.input.stick_aim = Vector2.RIGHT
+	p.input.move = Vector2.ZERO
+	await _frames(4)
+	var open := true
+	for k in range(1, 4):
+		var t := Vector2i((p.global_position / TILE).floor()) + Vector2i(k, 0)
+		open = open and g.map.walkable(t.x, t.y)
+	p.input.attack_held = true
+	p.input.move = Vector2.RIGHT if open else Vector2.LEFT
+	await _frames(14)
+	var wb: Dictionary = p._body_now()
+	var layers: Array = wb.get("layers", [])
+	_check(str(wb.get("anim", "")) == "tool" and layers.size() == 2 and p.get_real_velocity().length() > 30.0 and layers[0][0] == Art.texture("body/hand/man_legs.png") and layers[1][0] == Art.texture("body/tools/man_basic_mallet_up.png")
+		and (layers[0][1] as Rect2).size == Vector2(96, 96) and layers[1][1] == wb["src"],
+		"walking while it swings, the frame without its legs is drawn on the walking legs (%d layers at %.0f units a second)" % [layers.size(), p.get_real_velocity().length()])
+	var steps := {}
+	for k in 40:
+		await physics_frame
+		var lb: Array = p._body_now().get("layers", [])
+		if lb.size() == 2:
+			steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
+	_check(steps.size() >= 4, "and the legs go on striding (%d of the walk's 8 steps in 40 ticks)" % steps.size())
+	p.input.move = Vector2.ZERO
+	await _frames(20)
+	_check(not p._body_now().has("layers") and str(p._body_now().get("anim", "")) == "tool", "standing still again, the approved frame is drawn whole")
+	p.input.attack_held = false
+	await _frames(SWING_TICKS + 4)
+
+	# The pickaxe at rock: from rest, then following on; the blow on the hit's frame; pushing at the rock, the frame whole.
+	var face := _face(g.map, LandMap.ROCK, true)      # (rock that cannot be dug: it takes every blow and stays)
+	if face.is_empty():
+		face = _face(g.map, LandMap.ROCK)
+	var tile: Vector2i = face[0]
+	var dir: Vector2 = face[1]
+	await _stand(g, p, tile, dir)
+	tools.hold_tool(0, "pickaxe")
+	p.input.move = dir
+	await _frames(24)
+	p.input.attack_held = true
+	var frames: Array = []
+	var hit_frames: Array = []
+	var before_hit: Array = []
+	var paused_other := 0
+	var slid := 0
+	var first := -1
+	var second: Array = []
+	var struck_was := false
+	var last := -1
+	for k in SWING_TICKS * 2 + 6:
+		await physics_frame
+		if h.swing < 0.0:
+			continue
+		var b: Dictionary = p._body_now()
+		var f := int(b.get("frame", -1)) if str(b.get("anim", "")) == "tool" else -1
+		if first < 0:
+			first = f
+		if b.has("layers"):
+			slid += 1
+		if h.struck and not struck_was:
+			hit_frames.append(f)
+			before_hit.append(last)
+		if h.pause > 0.0 and f != 5:
+			paused_other += 1
+		if h.chained and (second.is_empty() or f != int(second[-1])):
+			second.append(f)
+		struck_was = h.struck
+		last = f
+		frames.append(f)
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	_check(first == 0 and hit_frames.size() >= 2 and hit_frames.all(func(f): return f == 5) and before_hit.all(func(f): return f == 4) and paused_other == 0,
+		"at the rock the pickaxe starts on the readying frame, each blow lands on the tick the hit's frame first shows, and that frame holds through the blow's pause (first %d, hits on %s after %s)" % [first, str(hit_frames), str(before_hit)])
+	_check(second.size() >= 7 and second.slice(0, 7) == [1, 2, 3, 4, 5, 6, 7], "with the button held the next swing follows from the lift, not the readying (%s)" % str(second))
+	_check(slid == 0 and not frames.has(-1), "pushing at the rock you dig, you are not moving: every frame is the approved one, whole (%d on walking legs)" % slid)
+	await _frames(SWING_TICKS + 4)
+
+	# Where the chips fly from: the tool's working end on the hit's frame.
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(3)
+	p.input.attack_held = true
+	await _frames(5)
+	var pt: Array = book.get("strike", {}).get("man", {}).get("pickaxe", {}).get("east", [])
+	var tip: Vector2 = tools._tip(p, h, {})
+	_check(pt.size() == 2 and tip.distance_to(p.tool_point(Vector2(float(pt[0]), float(pt[1])))) < 0.01 and tip.x > p.global_position.x + 16.0 and tip.distance_to(p.global_position) < 60.0,
+		"the chips fly from the picture's own pick head at the hit (%s from the feet in its pixels: %s in the world, the player at %s)" % [str(pt), str(tip.round()), str(p.global_position.round())])
+	var boxed: Vector2 = tools._tip(p, h, {"tile": Vector2i((p.global_position / TILE).floor()) + Vector2i(1, 0), "kind": LandMap.ROCK})
+	_check(Rect2(Vector2(Vector2i((p.global_position / TILE).floor()) + Vector2i(1, 0)) * TILE, Vector2(TILE, TILE)).has_point(boxed), "and on a tile, from inside that tile")
+	# A better make has its own sheet.
+	tools.give_tool(0, "pickaxe", "tin")
+	await _frames(2)
+	_check(p._body_now().get("tex") == Art.texture("body/tools/man_tin_pickaxe.png"), "a tin pickaxe swings the tin pickaxe's sheet")
+	# The woman has hers; the old crew, without sheets, keep the tool turned in the hand.
+	p.character = "woman"
+	await _frames(2)
+	_check(p.tool_look.get("tex") == Art.texture("body/tools/woman_tin_pickaxe.png"), "the woman swings her own sheet")
+	p.character = "crew_a"
+	await _frames(2)
+	_check(h.swing >= 0.0 and p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "one of the old crew has no such sheet: the tool is drawn in the hand as before")
+	p.character = "man"
+	p.input.attack_held = false
+	await _frames(SWING_TICKS + 4)
+	g.queue_free()
+	await _frames(2)
+
+
 func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	var p = g.players[0]
 	var tools = g.tools

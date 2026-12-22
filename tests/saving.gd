@@ -212,7 +212,7 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 ## Works the tool in the hand for so many swings (the attack button: version 96).
 func _work(p, swings: int) -> void:
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 16)
+	await _frames((swings - 1) * SWING_TICKS + 19)
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 

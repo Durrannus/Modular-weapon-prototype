@@ -1,0 +1,310 @@
+{
+ "_note": "Mining, chopping and mallet moves, approved by Darren 22 Dec 2026. See HANDOFF.md. FROZEN: never change.",
+ "cell": [
+  128,
+  122
+ ],
+ "feet": [
+  64,
+  103
+ ],
+ "rows": [
+  "south",
+  "east",
+  "north"
+ ],
+ "west": "east mirrored about x = 64",
+ "frames": 8,
+ "ms": [
+  100,
+  90,
+  90,
+  110,
+  60,
+  150,
+  90,
+  110
+ ],
+ "hit": 5,
+ "hit_at_ms": 450,
+ "length_ms": 800,
+ "frame_names": [
+  "ready",
+  "lift",
+  "wound_up",
+  "wound_up_2",
+  "coming_down",
+  "hit",
+  "bounce",
+  "back"
+ ],
+ "bodies": [
+  "man",
+  "woman"
+ ],
+ "tools": [
+  "basic_pickaxe",
+  "tin_pickaxe",
+  "copper_pickaxe",
+  "bronze_pickaxe",
+  "basic_axe",
+  "tin_axe",
+  "copper_axe",
+  "bronze_axe",
+  "basic_mallet"
+ ],
+ "file": "<body>_<tool>.png",
+ "move": {
+  "basic_pickaxe": "mine",
+  "tin_pickaxe": "mine",
+  "copper_pickaxe": "mine",
+  "bronze_pickaxe": "mine",
+  "basic_axe": "chop",
+  "tin_axe": "chop",
+  "copper_axe": "chop",
+  "bronze_axe": "chop",
+  "basic_mallet": "mine"
+ },
+ "strike": {
+  "man": {
+   "axe": {
+    "south": [
+     8,
+     7
+    ],
+    "east": [
+     40,
+     -21
+    ],
+    "north": [
+     -8,
+     -43
+    ],
+    "west": [
+     -40,
+     -21
+    ]
+   },
+   "pickaxe": {
+    "south": [
+     9,
+     6
+    ],
+    "east": [
+     41,
+     -23
+    ],
+    "north": [
+     -8,
+     -46
+    ],
+    "west": [
+     -41,
+     -23
+    ]
+   },
+   "mallet": {
+    "south": [
+     8,
+     1
+    ],
+    "east": [
+     36,
+     -25
+    ],
+    "north": [
+     -6,
+     -46
+    ],
+    "west": [
+     -36,
+     -25
+    ]
+   }
+  },
+  "woman": {
+   "axe": {
+    "south": [
+     8,
+     10
+    ],
+    "east": [
+     39,
+     -21
+    ],
+    "north": [
+     -8,
+     -42
+    ],
+    "west": [
+     -39,
+     -21
+    ]
+   },
+   "pickaxe": {
+    "south": [
+     9,
+     9
+    ],
+    "east": [
+     40,
+     -23
+    ],
+    "north": [
+     -8,
+     -45
+    ],
+    "west": [
+     -40,
+     -23
+    ]
+   },
+   "mallet": {
+    "south": [
+     8,
+     4
+    ],
+    "east": [
+     35,
+     -25
+    ],
+    "north": [
+     -6,
+     -45
+    ],
+    "west": [
+     -35,
+     -25
+    ]
+   }
+  }
+ },
+ "built_on": {
+  "east": [
+   {
+    "hammer_col": 8,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 9,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 10,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 11,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 13,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 14,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 14,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 16,
+    "layer": "mid",
+    "dip": 0
+   }
+  ],
+  "north": [
+   {
+    "hammer_col": 8,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 1
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 0
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 0
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 0
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 1
+   },
+   {
+    "hammer_col": 13,
+    "layer": "back",
+    "dip": 0
+   },
+   {
+    "hammer_col": 16,
+    "layer": "mid",
+    "dip": 0
+   }
+  ],
+  "south": [
+   {
+    "hammer_col": 8,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 9,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 11,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 12,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 12,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 14,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 15,
+    "layer": "mid",
+    "dip": 0
+   },
+   {
+    "hammer_col": 16,
+    "layer": "front",
+    "dip": 0
+   }
+  ]
+ }
+}

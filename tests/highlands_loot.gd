@@ -650,7 +650,7 @@ func _dig(g, p, kind: int, swings: int) -> void:
 	g.land.settle()
 	g.tools.hold_tool(g.players.find(p), "pickaxe")
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 16)
+	await _frames((swings - 1) * SWING_TICKS + 19)
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 

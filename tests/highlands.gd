@@ -87,6 +87,7 @@ func _run() -> void:
 	_veins()
 	Painted.ON = true
 	_painted_look()
+	_rock_tops()
 	_lamp_light()
 	_buried_ore()
 	_light()
@@ -833,6 +834,83 @@ func _painting() -> void:
 
 ## The world in the painted PixelLab look (Darren, 15 December; the art thread's hand-off): the grass paintings, the
 ## painted rock faces and tops fading into black, ore in its own wall, the crisp objects stood on the land.
+## The rock's top has no straight step in it (version 139; the Overseer, 22 December, of the deep tunnel lantern's
+## picture: a level line "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel ...
+## where two pieces of rock painting meet without matching"). The approved grey top is four 256 px pieces that do not
+## meet along its middle row and column, and the snowy top does not meet itself at its edges; laid edge to edge each
+## drew that step every 512 px. The game paints `tools/new_art/join_tops.py`'s joined pictures: the approved ones are
+## not changed, and every pixel of a joined one is the approved painting's, from its own place or half a picture away.
+func _rock_tops() -> void:
+	Painter.load_kit()
+	var n := 512
+	var names := ["the grey top", "the copper top", "the tin top", "the snowy top"]
+	var datas: Array = [Painted.tops[0], Painted.tops[1], Painted.tops[2], Painted.top_snow]
+	for i in 4:
+		var found := Cuts.seam(datas[i], n)
+		_check(found["row_share"] < Cuts.SEAM and found["column_share"] < Cuts.SEAM,
+				"%s, laid edge to edge, has no straight step along a row or a column (most: row %d %d%%, column %d %d%%)"
+				% [names[i], found["row"], roundi(found["row_share"] * 100.0), found["column"], roundi(found["column_share"] * 100.0)])
+	# The approved paintings as they came have it (so this check would find it), and the joined ones are made of
+	# nothing but their pixels: each from its own place or from half a picture away, and none moved further than
+	# 64 px from a bad line (the grey top's are its middle row and column, the snowy top's its edges).
+	for pair in [["top_grey", 256, 0], ["top_snow", 0, 3]]:
+		var name: String = pair[0]
+		var line: int = pair[1]
+		var was: Image = Painted.Art.image(Painted.DIR + name + ".png")
+		was.convert(Image.FORMAT_RGBA8)
+		var a := was.get_data()
+		var b: PackedByteArray = datas[pair[2]]
+		var found := Cuts.seam(a, n)
+		_check(found["row_share"] > Cuts.SEAM and found["column_share"] > Cuts.SEAM and found["row"] == line and found["column"] == line,
+				"the approved %s.png itself does not meet along its row and column %d (row %d %d%%, column %d %d%%): the check finds it"
+				% [name, line, found["row"], roundi(found["row_share"] * 100.0), found["column"], roundi(found["column_share"] * 100.0)])
+		var not_its := 0
+		var far := 0
+		var moved := 0
+		for y in n:
+			for x in n:
+				var o := (y * n + x) * 4
+				if a[o] == b[o] and a[o + 1] == b[o + 1] and a[o + 2] == b[o + 2]:
+					continue
+				moved += 1
+				var dx: int = mini(posmod(x - line, n), posmod(line - x, n))
+				var dy: int = mini(posmod(y - line, n), posmod(line - y, n))
+				if dx > 64 and dy > 64:
+					far += 1
+				var its := false
+				for q: int in [(y * n + (x ^ 256)) * 4, ((y ^ 256) * n + x) * 4, ((y ^ 256) * n + (x ^ 256)) * 4]:
+					if a[q] == b[o] and a[q + 1] == b[o + 1] and a[q + 2] == b[o + 2]:
+						its = true
+				if not its:
+					not_its += 1
+		_check(moved > 0 and not_its == 0 and far == 0 and FileAccess.file_exists(Painted.DIR + name + "_joined.png"),
+				"the joined %s is the approved painting's own pixels: %d moved, each from half a picture away (%d not), none further than 64 px from a bad line (%d)"
+				% [name, moved, not_its, far])
+	# The place the Overseer saw it: both walls of the tunnel by the deep lantern (world 424242), along the row where
+	# the grey top's pieces met. Of the pairs of lit rim pixels across that row, 51 of 73 changed; now 6 do.
+	var m := WorldGen.make(424242)
+	m.index()
+	var pairs := 0
+	var steps := 0
+	for cx: int in [6, 7]:
+		var img: Image = Painted.paint(m, cx, 20, Painter.art, Painter.sheets, null)["img"]
+		var d := img.get_data()
+		for y in range(1, 640):
+			if ((20 * 640 + y + 133) & 511) != 256:
+				continue
+			for x in 640:
+				var o := (y * 640 + x) * 4
+				var u := o - 640 * 4
+				var da := Painted.rim_depth(d[o + 3])
+				var db := Painted.rim_depth(d[u + 3])
+				if da < 3 or da > Painted.BAND or db < 3 or db > Painted.BAND:
+					continue
+				pairs += 1
+				if absi(d[o] - d[u]) + absi(d[o + 1] - d[u + 1]) + absi(d[o + 2] - d[u + 2]) > 36:
+					steps += 1
+	_check(pairs >= 30 and steps * 4 < pairs, "beside the deep tunnel lantern the rock's lit rim has no level step where the top's pieces met (%d of %d pairs of pixels across that row change; 51 of 73 before)" % [steps, pairs])
+
+
 func _painted_look() -> void:
 	Painter.load_kit()
 	_check(Painted.ready, "the painted look's pictures are loaded (art/highlands/painted/)")

@@ -81,8 +81,10 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
 ## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
 ## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
 static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
-const SWING := 0.42                 # seconds one swing takes
-const STRIKE := 0.2                 # how far into it the blow lands
+static var SWING := 0.42            # seconds one swing takes (the lab's since version 139)
+static var STRIKE := 0.24           # how far into it the blow lands (the lab's; `strike_at` keeps it inside the swing).
+                                    # 0.2 until version 139: 0.24 is the approved move's own share, its hit 450 ms into
+                                    # its 800, so every frame keeps its share of the swing as the art's hand-off asks
 const HIT_STOP := 0.05              # a blow that lands holds the tool there this long
 const REACH := 46.0                 # how far from your middle a tool reaches (world units; a tile is 32)
 const HAND_PIVOT := Vector2(0, -14) # the swing goes round this point of the body, as the sword's does
@@ -90,6 +92,29 @@ const HAND_RADIUS := 9.0
 const STRUCK_AT := 0.3              # how far past your aim the tool has come round as the blow lands (radians)
 const RAISED := -1.9                # where it is held before a blow, back over the shoulder
 const WALK := 0.35                  # walking speed while a tool swings
+## THE APPROVED MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the art
+## thread's page: "And yes that's great for the axe and pick do this every time we are needing it"). The art thread's
+## sheets (art/body/tools/, copied as they are by tools/new_art/cut_tool_moves.py from its frozen hand-off): for the man
+## and the woman, each tool of each make, 8 frames by 3 rows (seen from the south, east, north; west is east mirrored),
+## each frame the whole picture: the body, both hands and the tool. While one plays, the player draws it in place of
+## the body and nothing draws a tool or a fist beside it (player.gd `tool_look`, `_tool_frame`; `_draw_hand` here
+## draws nothing). The old crew have no such sheets and keep the tool turned in the hand.
+## The frames keep the swing's own clock, so digging is as fast as it was (Claude's choice: the art is drawn for a
+## blow of 0.8 s with the hit 0.45 s in; the game's blow is `SWING`, 0.42 s, with the hit at `STRIKE`, and both are in
+## the lab. The hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same
+## share so the hit stays 56% of the way through", which is why `STRIKE` went from 0.2 to 0.24):
+## up to the blow the frames before the hit, each for its share of their own times; the hit's frame from the tick the
+## blow lands (the chips, the sound, the tile's jolt and the tree's shake are on its first tick, as the hand-off
+## asks), held through the blow's pause; then the frames after it over the rest. A swing that follows on at once
+## (the button held) skips frame 0, the readying, as the hand-off says.
+## LEGS THAT KEEP WALKING UNDER IT (Claude's, as the weapons' blows since version 126): you may creep along while a
+## tool swings (digging a tunnel), and the approved frames stand on planted feet, so the body slid. While the body is
+## really moving (not walking into the rock it digs) the player draws the frame without its legs (`<sheet>_up.png`,
+## cut by tools/new_art/cut_tool_moves.py) on the walking legs of the weapons' stride (`MOVE_STRIDE`; player.gd
+## `_tool_step`). Standing still shows the approved frame whole.
+const MOVES := "body/tools/moves.json"
+const MOVE_STRIDE := "body/tools/stride.json"
+const MOVE_FACING := {"down": "south", "right": "east", "up": "north", "left": "west"}
 const FORGET := 4.0                 # a part-dug tile is whole again after this long without a blow
 ## Looks only.
 const JOLT := 0.1                   # how long a struck tile jolts
@@ -172,6 +197,7 @@ class Hand:
 	var belt := {"pickaxe": "basic", "axe": "basic", "mallet": "basic"}   # the make of each tool ("" = none)
 	var bag := Bag.new()
 	var swing := -1.0             # seconds into the swing (-1: no tool is swinging)
+	var chained := false          # this swing followed on from one before (the button held): no readying frame
 	var struck := false           # this swing's blow has landed
 	var pause := 0.0              # the tool stays where it struck for a moment (a blow that lands has weight)
 	var dir := Vector2.DOWN       # where this swing goes
@@ -457,9 +483,10 @@ func tick(delta: float, busy: bool) -> void:
 			continue
 		if h.pause > 0.0:
 			h.pause -= delta
+			p.tool_look = _move_look(p, h)
 			continue
 		h.swing += delta
-		if not h.struck and h.swing >= STRIKE:
+		if not h.struck and h.swing >= strike_at():
 			h.struck = true
 			_strike(i)
 		if h.swing >= SWING:
@@ -467,6 +494,7 @@ func tick(delta: float, busy: bool) -> void:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
+		p.tool_look = _move_look(p, h)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -474,20 +502,100 @@ func tick(delta: float, busy: bool) -> void:
 
 
 func _begin(p, h: Hand) -> void:
+	h.chained = h.swing >= 0.0
 	h.swing = 0.0
 	h.struck = false
 	h.dir = p.aim_dir.normalized() if p.aim_dir.length() > 0.1 else p.face_dir
 	h.target = find(p, h, h.dir)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
+	p.tool_look = _move_look(p, h)
 
 
 func _stop(p, h: Hand) -> void:
 	h.swing = -1.0
+	h.chained = false
 	h.pause = 0.0
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
 	p.tool_move = 1.0
+	p.tool_look = {}
+
+
+## When in a swing the blow lands: `STRIKE`, kept inside the swing whatever the lab sets.
+static func strike_at() -> float:
+	return clampf(STRIKE, 0.02, maxf(SWING - 0.02, 0.02))
+
+
+## The approved moves' book (art/body/tools/moves.json; {} when it is not there).
+static func moves() -> Dictionary:
+	return Art.json(MOVES)
+
+
+## Which of the approved move's frames shows `swing` seconds into a swing (`chained`: it followed on from one before).
+## Before the blow the frames before the hit share the time up to it by their own times; from the blow on, the hit's
+## frame and those after it share the rest the same way.
+static func move_frame(swing: float, chained: bool) -> int:
+	var book := moves()
+	var ms: Array = book.get("ms", [])
+	var hit := int(book.get("hit", 5))
+	if hit < 1 or ms.size() <= hit:
+		return 0
+	var at := strike_at()
+	var first := 1 if chained and hit > 1 else 0
+	var last := hit - 1
+	var share := clampf(swing / at, 0.0, 1.0)
+	if swing >= at:
+		first = hit
+		last = ms.size() - 1
+		share = clampf((swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+	var total := 0.0
+	for k in range(first, last + 1):
+		total += float(ms[k])
+	var t := share * total
+	for k in range(first, last + 1):
+		t -= float(ms[k])
+		if t < 0.0:
+			return k
+	return last
+
+
+## The approved move's sheet for this body, tool and make: its name under art/ without ".png", or "" (a character
+## without the sheets: the old crew). A make without its own sheet takes the basic one's (the mallet has only the basic).
+static func move_sheet(who: String, tool: String, make: String) -> String:
+	if not who in moves().get("bodies", []):
+		return ""
+	for m in [make, "basic"]:
+		var name := "body/tools/%s_%s_%s" % [who, m, tool]
+		if Art.texture(name + ".png") != null:
+			return name
+	return ""
+
+
+## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
+## feet}, or {} (no tool swinging, a character without the sheets, or a tool with none). With the legless sheet and the
+## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
+func _move_look(p, h: Hand) -> Dictionary:
+	if h.swing < 0.0 or h.tool < 0:
+		return {}
+	var book := moves()
+	var who := str(p.character)
+	var tool: String = TOOLS[h.tool]
+	var name := move_sheet(who, tool, str(h.belt.get(tool, "basic")))
+	var cell: Array = book.get("cell", [])
+	var feet: Array = book.get("feet", [])
+	if name == "" or cell.size() != 2 or feet.size() != 2:
+		return {}
+	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained), "cell": Vector2(float(cell[0]), float(cell[1])),
+		"feet": Vector2(float(feet[0]), float(feet[1]))}
+	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
+	var up: Texture2D = Art.texture(name + "_up.png")
+	var legs: Texture2D = Art.texture(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
+	if up != null and legs != null:
+		out["up"] = up
+		out["legs"] = legs
+		out["stride"] = s
+	return out
 
 
 ## The next slot along the bar with something in it (step 1), or the one before (-1).
@@ -992,6 +1100,16 @@ func seen(foot: Vector2) -> bool:
 ## Where the tool's head is on the screen as the blow lands (world units): chips and sparks come from there. The
 ## ground a blow lands on is hidden behind your own head when you dig up the screen, so the looks follow the tool.
 func _tip(p, h: Hand, t: Dictionary) -> Vector2:
+	if not (p.tool_look as Dictionary).is_empty():
+		# The approved move (version 139): where its picture's tool has its working end on the hit's frame, from the
+		# feet (the book's "strike" for this body, tool and facing); on a tile, kept on that tile as before.
+		var pt: Array = moves().get("strike", {}).get(str(p.character), {}).get(str(TOOLS[h.tool]), {}).get(str(MOVE_FACING.get(str(p.facing), "south")), [])
+		if pt.size() == 2:
+			var end: Vector2 = p.tool_point(Vector2(float(pt[0]), float(pt[1])))
+			if t.has("tile"):
+				var box := Rect2(Vector2(t["tile"]) * TILE, Vector2(TILE, TILE)).grow(-4.0)
+				end = end.clamp(box.position, box.end)
+			return end
 	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var along := 11.0
@@ -1525,17 +1643,28 @@ func _draw_crack(w: Dictionary) -> void:
 
 
 ## A struck tile jolts: for a moment its picture is drawn again a pixel along the blow, then a pixel back.
+## Not in the painted look (version 139): a painted chunk's picture keeps the rock's marks in its alpha and gets its
+## light from the land's shader, so a piece of it drawn here came out see-through or unlit; the crack, the chips and
+## the spark carry the blow there. And the piece is cut by the picture's own size (version 139: since the land's
+## pictures became 40 px a tile, version 115, this cut a 16 px piece from the wrong place, and a struck tile flashed
+## as a square of some other rock, often black).
 func _draw_jolt(j: Dictionary) -> void:
 	var tile: Vector2i = j["tile"]
 	var cx := floori(float(tile.x) / LandMap.CHUNK)
 	var cy := floori(float(tile.y) / LandMap.CHUNK)
 	var c = land.chunks.get(LandMap.chunk_key(cx, cy))
-	if c == null or c["sprite"] == null or (c["sprite"] as Sprite2D).texture == null:
+	if c == null or c["sprite"] == null or (c["sprite"] as Sprite2D).texture == null or bool(c.get("painted", false)):
 		return
+	var tex: Texture2D = (c["sprite"] as Sprite2D).texture
 	var px := LandMap.TILE_PX
-	var local := Rect2(float((tile.x - cx * LandMap.CHUNK) * px), float((tile.y - cy * LandMap.CHUNK) * px), float(px), float(px))
 	var push: Vector2 = (j["dir"] as Vector2) * (1.0 if float(j["t"]) < JOLT * 0.5 else -1.0)
-	draw_texture_rect_region((c["sprite"] as Sprite2D).texture, Rect2((Vector2(tile) * float(px) + push) * UNIT, Vector2(px, px) * UNIT), local)
+	draw_texture_rect_region(tex, Rect2((Vector2(tile) * float(px) + push) * UNIT, Vector2(px, px) * UNIT), jolt_piece(tile, float(tex.get_width())))
+
+
+## The piece of its chunk's picture a tile is, for a picture so many pixels wide (640 since version 115).
+static func jolt_piece(tile: Vector2i, width: float) -> Rect2:
+	var cut := width / float(LandMap.CHUNK)      # the picture's pixels to a tile
+	return Rect2(float(posmod(tile.x, LandMap.CHUNK)) * cut, float(posmod(tile.y, LandMap.CHUNK)) * cut, cut, cut)
 
 
 ## The box the corners go round: the tile, or the foot of the thing.
@@ -1662,16 +1791,19 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	if h.swing < 0.0 or sheet == null or info.is_empty():
 		return
+	if not (players[i].tool_look as Dictionary).is_empty():
+		return      # (the approved move's frame holds the tool and the hands: version 139)
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var aim := h.dir.angle()
 	var a: float
-	if h.swing < STRIKE:
-		var t := h.swing / STRIKE
+	var at := strike_at()
+	if h.swing < at:
+		var t := h.swing / at
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	else:
 		# It springs back off the work and is carried up again for the next blow, so what it struck is seen at once
 		# (its new crack, the pine leaning): a tool that lay on the tile after the blow hid them.
-		var t := 1.0 - clampf((h.swing - STRIKE) / (SWING - STRIKE), 0.0, 1.0)
+		var t := 1.0 - clampf((h.swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	var hand := HAND_PIVOT + Vector2.RIGHT.rotated(a) * HAND_RADIUS
 	var box: Array = info["box"]

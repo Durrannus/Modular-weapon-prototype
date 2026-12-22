@@ -205,7 +205,7 @@ static func load_art() -> void:
 	face = _img("face_grey").get_data()
 	foot = _img("face_grey_foot").get_data()
 	for n in ["top_grey", "top_copper", "top_tin"]:
-		tops.append(_img(n).get_data())
+		tops.append(_top(n).get_data())
 	for n in ["face_copper_a", "face_copper_b", "face_tin_a", "face_tin_b"]:
 		ore_face.append(_img(n).get_data())
 		var mk := Art.image(DIR + n + "_oremask.png")
@@ -223,7 +223,7 @@ static func load_art() -> void:
 	if Art.image(DIR + "water.png") != null:
 		water = _img("water").get_data()
 		snow = _img("snow").get_data()
-		top_snow = _img("top_snow").get_data()
+		top_snow = _top("top_snow").get_data()
 	pieces = book.get("objects", {})
 	_make_feet()
 	# The grey top's lightness, so an ore top's join runs along the painted cracks (the thread's "SNAP").
@@ -257,6 +257,17 @@ static func _img(name: String) -> Image:
 	var im := Art.image(DIR + name + ".png")
 	im.convert(Image.FORMAT_RGBA8)
 	return im
+
+
+## A rock top's painting: the one joined to meet itself where there is one (version 139). The approved grey top is four
+## 256 px pieces that do not match along its middle row and column, and the snowy top does not meet itself at its
+## edges, so laid edge to edge each drew a dead straight level and upright step across the rock every 512 px (the
+## Overseer, 22 December: "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel").
+## `tools/new_art/join_tops.py` makes "<name>_joined.png" beside the approved painting, which is not changed: a band
+## along each bad line is the same painting from half a picture away, cut in along the paths where the two differ
+## least, so every pixel is still one of the painting's own.
+static func _top(name: String) -> Image:
+	return _img(name + "_joined") if FileAccess.file_exists(DIR + name + "_joined.png") else _img(name)
 
 
 ## A pixel's share of the five tiles round its own (-2 .. 2) under a blur of size s: the blur of a tile map worked out

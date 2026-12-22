@@ -220,6 +220,9 @@ var note := ""                 # a word over their head ("AT THE FORGE", online,
 var tool_dir := Vector2.ZERO   # where the tool is swinging (zero: no tool is)
 var tool_move := 1.0           # walking speed while it swings
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
+var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
+                               # feet}; {}: none (the old crew), the tool is drawn in the hand as before
+const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging tool's frame goes on walking legs
 ## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
 ## not in the hand. It is not drawn and does not swing (the attack button is the tool's), but it is not changed
 ## either: its runes keep their recharge, and a rune's button puts it back in the hand (`unstow`, set by tools.gd)
@@ -5792,6 +5795,9 @@ func _body_now() -> Dictionary:
 		var c := _carried_now()
 		if not c.is_empty():
 			return c
+	var tf := _tool_frame()
+	if not tf.is_empty():
+		return tf
 	var h := _held()
 	if not h.is_empty():
 		var hf := _held_frame(h)
@@ -5840,6 +5846,56 @@ func _body_now() -> Dictionary:
 		out["angle"] = lean
 		out["scale"] = Vector2(px * squash.x * (-1.0 if mirrored else 1.0), px * squash.y)
 	return out
+
+
+## The approved mining, chopping or mallet frame for now (version 139; tools.gd's `tool_look`, Darren 22 December 2026:
+## "that's great for the axe and pick"): the WHOLE picture, body, both hands and the tool, so nothing else is drawn for
+## them, as with the held weapon's frames. Its row by the way the body faces (seen from the south, east, north; facing
+## left is the east row mirrored about the feet). {} when no tool swings, for a character without the sheets, and
+## while down.
+func _tool_frame() -> Dictionary:
+	if tool_look.is_empty() or tool_dir == Vector2.ZERO or is_down or rise_timer > 0.0:
+		return {}
+	var cell: Vector2 = tool_look["cell"]
+	var col := int(tool_look["col"])
+	var row := int({"down": 0, "right": 1, "left": 1, "up": 2}.get(facing, 0))
+	var px := _body_px()
+	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
+		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
+		"scale": Vector2(px * squash.x * (-1.0 if facing == "left" else 1.0), px * squash.y)}
+	var step := _tool_step()
+	if step >= 0:
+		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).
+		var s: Dictionary = tool_look["stride"]
+		var lc: Array = s["legs"]["cell"]
+		var off: Array = s["off"][row]
+		var hips: Array = s["legs"]["at"][row][step]
+		var waist: Array = s["at"][row][col]
+		var at := Vector2(float(off[0]), float(off[1]))
+		out["layers"] = [[tool_look["legs"], Rect2(float(step) * float(lc[0]), float(row) * float(lc[1]), float(lc[0]), float(lc[1])), at],
+			[tool_look["up"], out["src"], at + Vector2(float(hips[0]) - float(waist[0]), float(hips[1]) - float(waist[1]))]]
+	return out
+
+
+## The walking step whose legs go under the tool's frame (version 139, as `_stride_step` for a weapon's blow), or -1
+## when the approved frame is drawn whole: standing still, dodging, hurt's pause, and walking into what stops you
+## (digging at the rock you push against: it is the body's REAL speed that counts here, not the stick's). Walking
+## against the way the body faces, the stride runs backwards.
+func _tool_step() -> int:
+	var real := get_real_velocity()      # (`velocity` stays what was asked for when rock stops the body)
+	if not STRIDE or not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
+		return -1
+	var step := int(walk_phase * 8.0 / 6.0) % 8
+	var way: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP}.get(facing, Vector2.DOWN)
+	if real.normalized().dot(way) < -0.35:
+		step = 7 - step
+	return step
+
+
+## Where in the world a point of the body's picture is, given from its feet in the picture's pixels (the approved tool
+## moves' "strike", where the chips fly from: tools.gd `_tip`).
+func tool_point(from_feet: Vector2) -> Vector2:
+	return global_position + (FEET + from_feet * _body_px()) * SIZE
 
 
 ## The new look's body holding its weapon (version 117: Darren's approved animations, HeldArt): its look, or {} when it

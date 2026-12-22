@@ -9,6 +9,7 @@ const STEP := 0.18          # the light jumps this much between two 4 x 4 blocks
 const SHARP := 0.10         # ... and that much more than it changes just before and just after (a ramp does not)
 const RUN := 24             # so many pixels in a row (a tile is 40)
 const BAND := 0.10          # the dark under the hill never changes this much between two blocks side by side: `steepest`
+const SEAM := 0.5           # no row or column of a painting laid edge to edge changes along more than this share: `seam`
 
 
 ## The straight cuts: [[x, y, length, "row" or "column"]]. `d`: the light, a byte a pixel (0 none, 255 the most).
@@ -117,3 +118,37 @@ static func steepest(d: PackedByteArray, w: int, h: int) -> float:
 			var below := I[(y + 8) * iw + x + 4] - I[(y + 4) * iw + x + 4] - I[(y + 8) * iw + x] + I[(y + 4) * iw + x]
 			most = maxi(most, maxi(absi(right - a), absi(below - a)))
 	return float(most) / 4080.0
+
+
+## The straightest line in a painting laid edge to edge (the 512 px rock tops, version 139; the Overseer, 22 December:
+## a level step in the rock "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel",
+## which was the grey top's four pieces not meeting along its middle row and column). For every row and every column:
+## the share of its pixels whose colour differs by more than `step` (the three channels together) from the pixel just
+## across the line before it, wrapping round the picture's edges. A painting's own cracks and stones' edges cross a
+## row and change part of it (a third at most in these); where two pieces meet without matching, two thirds or more
+## of the row changes at once. `data`: RGBA8, n x n. Returns {"row", "row_share", "column", "column_share"}.
+static func seam(data: PackedByteArray, n: int, step := 36) -> Dictionary:
+	var rows := PackedInt32Array()
+	rows.resize(n)
+	var cols := PackedInt32Array()
+	cols.resize(n)
+	for y in n:
+		var up := ((y + n - 1) % n) * n * 4
+		var r := y * n * 4
+		for x in n:
+			var o := r + x * 4
+			var u := up + x * 4
+			var l := r + ((x + n - 1) % n) * 4
+			if absi(data[o] - data[u]) + absi(data[o + 1] - data[u + 1]) + absi(data[o + 2] - data[u + 2]) > step:
+				rows[y] += 1
+			if absi(data[o] - data[l]) + absi(data[o + 1] - data[l + 1]) + absi(data[o + 2] - data[l + 2]) > step:
+				cols[x] += 1
+	var found := {"row": 0, "row_share": 0.0, "column": 0, "column_share": 0.0}
+	for i in n:
+		if float(rows[i]) / n > found["row_share"]:
+			found["row"] = i
+			found["row_share"] = float(rows[i]) / n
+		if float(cols[i]) / n > found["column_share"]:
+			found["column"] = i
+			found["column_share"] = float(cols[i]) / n
+	return found
