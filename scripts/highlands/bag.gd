@@ -45,7 +45,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
 	"twice_thread": "Twice thread"}
-const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled pines. For building, once there is something to build.",
+const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled trees. For tools, bows, arrows, staffs and grips, at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).

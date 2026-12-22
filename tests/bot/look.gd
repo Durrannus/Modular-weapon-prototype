@@ -367,17 +367,30 @@ func inventory() -> void:
 	await _screen("Inventory (closed with Start)", JOY_BUTTON_LEFT_STICK, "the left stick's click", func(): return packs.is_open(0), Callable(), JOY_BUTTON_START, "Start", "")
 
 
-## The whole map: the right stick's click (M on keys). A character on the test kit swaps weapons with that click.
+## The whole map: HOLD the right stick's click (version 138; M on keys). A tap of it swaps the weapon, as before.
+## (Until version 138 a character on the starting kit could not open the map on a controller at all: the click was
+## the weapon swap. The bot found that.)
 func map(after_load := false) -> void:
 	var g = b._game()
 	var charts = g.charts
 	var name := "Whole map" + (" (after loading)" if after_load else "")
 	var weapon_was := str(g.builds[0].weapon())
-	var row := {"screen": name, "button": "the right stick's click", "ok": true, "open_ms": -1.0, "notes": []}
-	var t0 := Time.get_ticks_usec()
-	await b.pad.press(JOY_BUTTON_RIGHT_STICK, 4, 2)
-	if await b._until(func(): return charts.is_open, 1.0):
-		row["open_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+	var row := {"screen": name, "button": "the right stick, held", "ok": true, "open_ms": -1.0, "notes": []}
+	b.pad.hold(JOY_BUTTON_RIGHT_STICK)
+	var opened: bool = await b._until(func(): return charts.is_open, 1.5)
+	b.pad.release(JOY_BUTTON_RIGHT_STICK)
+	await b.pad.frames(6)
+	if opened:
+		if str(g.builds[0].weapon()) != weapon_was:
+			row["ok"] = false
+			row["notes"].append("PROBLEM: holding the right stick opened the map AND swapped the %s for the %s" % [weapon_was, g.builds[0].weapon()])
+			b._fail("holding the right stick opened the map and swapped the weapon too")
+		if not charts.is_open:
+			row["ok"] = false
+			row["notes"].append("PROBLEM: the map shut again when the stick was let go")
+			b._fail("the map shut when the held stick was let go")
+			menus.append(row)
+			return
 		await b.pad.frames(20)
 		await b._shot("menu_map")
 		await b.pad.press(JOY_BUTTON_B, 4, 14)
@@ -387,12 +400,26 @@ func map(after_load := false) -> void:
 			b._fail("the map would not close with B")
 			await b._close_screens()
 		else:
-			row["notes"].append("opens on the right stick's click, closes with B")
+			row["notes"].append("opens when the right stick is held (%.2f s), closes with B" % charts.MAP_HOLD)
+		# And a tap still swaps the weapon (where there is one to swap to), without the map.
+		if g.can_swap and not charts.is_open:
+			await b.pad.press(JOY_BUTTON_RIGHT_STICK, 4, 10)
+			if charts.is_open or str(g.builds[0].weapon()) == weapon_was:
+				row["ok"] = false
+				row["notes"].append("PROBLEM: a tap of the right stick did not swap the weapon (%s)" % ("the map opened" if charts.is_open else "nothing happened"))
+				b._fail("a tap of the right stick did not swap the weapon")
+				await b._close_screens()
+			else:
+				row["notes"].append("a tap still swaps the weapon")
+			var tries := 0
+			while str(g.builds[0].weapon()) != weapon_was and tries < 4:
+				await b.pad.press(JOY_BUTTON_RIGHT_STICK, 4, 10)
+				tries += 1
 		menus.append(row)
 		return
 	row["ok"] = false
 	if str(g.builds[0].weapon()) != weapon_was:
-		var t := "GAME BUG: on a controller the whole map cannot be opened: the right stick's click is the map's button, but a character on the starting kit (four weapons to swap) has it as the weapon swap, so it changed the %s to the %s instead. Only M on the keyboard opens the map then" % [weapon_was, g.builds[0].weapon()]
+		var t := "GAME BUG: on a controller the whole map cannot be opened: holding the right stick swapped the %s for the %s instead" % [weapon_was, g.builds[0].weapon()]
 		row["notes"].append("PROBLEM: " + t)
 		b._fail(t)
 		var tries := 0
@@ -400,8 +427,8 @@ func map(after_load := false) -> void:
 			await b.pad.press(JOY_BUTTON_RIGHT_STICK, 4, 10)
 			tries += 1
 	else:
-		row["notes"].append("PROBLEM: the right stick's click did nothing (no map, no swap)")
-		b._fail("the right stick's click did not open the map")
+		row["notes"].append("PROBLEM: holding the right stick did nothing (no map, no swap)")
+		b._fail("holding the right stick did not open the map")
 	menus.append(row)
 
 

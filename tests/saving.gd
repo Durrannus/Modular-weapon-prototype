@@ -532,8 +532,8 @@ func _play() -> void:
 		_check(again[key] == state[key], "and so does %s (%s)" % [{"things": "everything that stands on it", "changes": "what was changed", "bag": "the bag", "belt": "the tool belt",
 			"tool": "the tool that was picked", "hotbar": "the hotbar", "weapons": "every weapon and preset", "weapon": "the weapon in the hand", "owned": "what can be used at the forge"}[key], str(again[key]).left(60)])
 	_check(_painted(g.map, rock[0]) == ground[0] and _painted(g.map, tin[0]) == ground[1], "the dug ground is painted the same, pixel for pixel")
-	_check(not g.map.things.any(func(t): return Tools.thing_class(t) == "pine" and LandMap.thing_key(t) == pine_key) and g.map.things.any(func(t): return str(t["n"]) == "pine_stump" and LandMap.thing_key(t) == pine_key),
-		"the felled pine is still a stump")
+	_check(not g.map.things.any(func(t): return Tools.thing_class(t) == "pine" and LandMap.thing_key(t) == pine_key) and g.map.things.any(func(t): return Tools.is_stump(str(t["n"])) and LandMap.thing_key(t) == pine_key),
+		"the felled pine is still a stump (since version 138 the tree's own)")
 	_check(g.players[0].global_position.distance_to(g.map.spawn * TILE) < 80.0, "you arrive at the cave mouth")
 	_check(g.builds[0].weapon() == "hammer" and g.swaps == [true] and g.builds[0].preset_names[0] == "Mine", "with the hammer in your hand, and its preset's name")
 	_check(g.saves_written == 0, "reading a save does not write it again")

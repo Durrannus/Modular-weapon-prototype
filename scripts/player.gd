@@ -213,6 +213,7 @@ var unhurt := false            # nothing can hurt them (the test arena's "Invinc
 var show_marker := false       # coloured ring under the feet (two players)
 var light: PointLight2D     # the small light the player carries
 var interact_ready := false    # standing at something usable: A on a controller uses it and doesn't dodge
+var use_on_dodge := true       # false while enemies are after you (the Highlands, version 138): A is only the dodge, Y uses
 var note := ""                 # a word over their head ("AT THE FORGE", online, for the other player to read)
 ## A tool in use (the Highlands, scripts/highlands/tools.gd): while a pickaxe or an axe swings, the body faces the
 ## work, walks slowly, and the tool is drawn in the hand.
@@ -803,7 +804,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
-	if input.dash_pressed and interact_ready and input.using_pad:
+	if input.dash_pressed and interact_ready and use_on_dodge and input.using_pad:
 		return
 	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
 		dodge_charges -= 1

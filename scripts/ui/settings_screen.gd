@@ -18,16 +18,18 @@ const ROWS := {
 }
 ## The Controls page: [what it does, the action whose buttons it shows]; an action that starts with "=" is not an
 ## action but the buttons themselves, [pad, keys] after a "|".
-## (Version 135, after the Overseer's look: the right stick's click swaps the weapon, so on a controller the map has
-## no button yet (charts.gd opens it on that click only where there is no swap); Y reloads a bow only when nothing
-## is in reach to use, so its row is marked and said under the list.)
+## (The right stick's click swaps the weapon, and since version 138 HOLDING it opens the whole map (charts.gd): a
+## name ending "_hold" is drawn as the stick's picture and "hold", as "_press" is "click". Y reloads a bow only when
+## nothing is in reach to use, so its row is marked and said under the list.)
 const CONTROLS := [
 	["Move", "=stick_l|W A S D"], ["Aim", "=stick_r|Mouse"], ["Attack, use", "attack"], ["Dodge", "dash"],
 	["First rune", "ability1"], ["Second rune", "ability2"], ["Third rune", "ability3"], ["Use, talk, pick up", "interact"],
 	["Reload a bow *", "reload"], ["Next on the bar", "tool_next"], ["Swap weapon", "swap_weapon"],
-	["Inventory", "=stick_l_press|Tab"], ["Map", "=~not yet|M"], ["Pause", "=pad_start|Esc"],
+	["Inventory", "=stick_l_press|Tab"], ["Map", "=stick_r_hold|M"], ["Pause", "=pad_start|Esc"],
 ]
 const CONTROLS_NOTE := "* Y reloads when there is nothing in reach to use."
+## Version 138: A (the dodge) also uses what is in reach on a controller, but not with enemies after you.
+const CONTROLS_NOTE_2 := "A also uses what is in reach. With enemies after you it only dodges: use with Y."
 
 const TOP := Vector2(75, 46)       # "SETTINGS"
 const TABS := Vector2(165, 48)
@@ -252,19 +254,20 @@ func _draw_controls() -> void:
 		var bx := x + 104.0
 		for name in got[0]:
 			var w := 0.0
-			var pic := str(name).trim_suffix("_press")       # a stick's click: the stick's picture and "click"
+			var pic := str(name).trim_suffix("_press").trim_suffix("_hold")       # a stick's click: the stick's picture and "click" (or "hold")
 			if not str(name).begins_with("~"):
 				var piece := Plain.prompt_piece(pic)
 				if not piece.is_empty():
 					w = Plain.prompt_mid(self, pic, Vector2(bx + (piece[1] as Rect2).size.x * 0.5, y + 5.0))
 			if w > 0.0 and pic != str(name):
-				w += 3.0 + Plain.text(self, Vector2(bx + w + 3.0, y + 1.0), "click", "small", Plain.CREAM)
+				w += 3.0 + Plain.text(self, Vector2(bx + w + 3.0, y + 1.0), "hold" if str(name).ends_with("_hold") else "click", "small", Plain.CREAM)
 			if w <= 0.0:
 				w = Plain.text(self, Vector2(bx, y + 1.0), str(name).trim_prefix("~"), "small",
 					Plain.DIM if str(name) == "~not yet" else Plain.CREAM)
 			bx += w + 4.0
 		Plain.text(self, Vector2(maxf(x + 168.0, bx + 4.0), y + 1.0), ", ".join(got[1]), "small", Plain.DIM)
 	Plain.text(self, Vector2(LABEL_X, ROW_Y + 4.0 + per * 28.0 + 4.0), CONTROLS_NOTE, "small", Plain.DIM)
+	Plain.text(self, Vector2(LABEL_X, ROW_Y + 4.0 + per * 28.0 + 15.0), CONTROLS_NOTE_2, "small", Plain.DIM)
 
 
 ## [the controller's buttons as prompt names (or "~words" where there is no picture), the keyboard's keys as words].

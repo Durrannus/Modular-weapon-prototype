@@ -24,6 +24,8 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
+const Make := preload("res://scripts/foes/make.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -62,6 +64,7 @@ func _run() -> void:
 	_where()
 	await _in_game()
 	await _screen()
+	await _mid_fight()
 	await _anvil_pages()
 	await _saved()
 	print("%s  the crafting stations: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -379,6 +382,130 @@ func _in_game() -> void:
 		bag.add("stone", 99)
 	var helms: int = bag.count("tin_helm")
 	_check(bag.room("tin_helm") == 0 and st.why_not(0, "tin_helm") == "There is no room in your inventory." and st.make(0, "tin_helm") != "" and bag.count("tin_helm") == helms, "with no room in the inventory, armour is not made: \"%s\"" % st.why_not(0, "tin_helm"))
+	await _leave(g)
+
+
+## A group of `kind` standing `tiles` off the player, put on the land by hand as night.gd puts its hunting packs.
+func _group(g, key: int, kind: String, tiles: float, n := 1) -> Pack:
+	var pack := Pack.new()
+	pack.id = key
+	pack.plan = {"what": "test", "members": [], "home": g.player.global_position / 32.0, "r": 3.0}
+	pack.nav = g.foes.nav
+	pack.home = g.player.global_position
+	pack.reach = 2000.0
+	g.foes.packs[key] = pack
+	for k in n:
+		var e = Make.make(kind, false)
+		e.pack = pack
+		e.nav = g.foes.nav
+		e.position = g.player.global_position + Vector2(tiles * 32.0, float(k) * 20.0)
+		e.home = e.position
+		g.foes.world.add_child(e)
+		pack.members.append(e)
+	return pack
+
+
+func _rid(g, key: int) -> void:
+	var pack: Pack = g.foes.packs.get(key, null)
+	if pack == null:
+		return
+	for e in pack.members:
+		if is_instance_valid(e):
+			e.queue_free()
+	g.foes.packs.erase(key)
+
+
+func _y_prompt(g) -> bool:
+	return g.ui.prompts.any(func(pr): return str(pr.get("button", "a")) == "y")
+
+
+## Version 138 (Darren's list: A must not open a chest or the forge when it is a dodge mid-fight; how is Claude's):
+## on a controller, with enemies after you close by, A only dodges, Y still uses and the prompt shows Y. And the
+## press that puts a card away uses nothing (the arrival card's A also opened the forge).
+func _mid_fight() -> void:
+	var g = _game(424242)
+	await _frames(4)
+	var st = g.stations
+	var sc = st.screen
+	var p = g.player
+	var anvil: Dictionary = st.spot_of("anvil")
+	_put(g, _front(anvil))
+	p.input.using_pad = true
+	await _frames(6)
+	_check(p.interact_ready and p.use_on_dodge and not g.fight_near(0) and not g.ui.prompts.is_empty() and not _y_prompt(g), "by the anvil with nothing about: A uses, and the prompt shows A")
+	# A flock of something timid running off is not a fight.
+	var birds := _group(g, -901, "capercaillie", 6.0, 2)
+	birds.wake()
+	await _frames(3)
+	_check(birds.alert and not birds.hunting() and not g.fight_near(0) and p.use_on_dodge, "a startled flock running off is not a fight")
+	_rid(g, -901)
+	# Hounds that have not noticed you, and hounds after you but far off: A still uses.
+	var hounds := _group(g, -902, "hound", 10.0)
+	await _frames(3)
+	_check(not hounds.alert and not g.fight_near(0) and p.use_on_dodge, "hounds near by that have not noticed you: A still uses")
+	_rid(g, -902)
+	hounds = _group(g, -903, "hound", Highlands.USE_FIGHT + 8.0)
+	hounds.wake()
+	await _frames(3)
+	_check(hounds.hunting() and not g.fight_near(0) and p.use_on_dodge, "hounds after you %d tiles off: A still uses" % int(Highlands.USE_FIGHT + 8.0))
+	_rid(g, -903)
+	# After you and close: A is the dodge and nothing else.
+	_put(g, _front(anvil))
+	await _frames(3)
+	hounds = _group(g, -904, "hound", 10.0)
+	hounds.wake()
+	await _frames(3)
+	_check(g.fight_near(0) and p.interact_ready and not p.use_on_dodge, "hounds after you within %d tiles: A no longer uses what is in reach" % int(Highlands.USE_FIGHT))
+	_check(_y_prompt(g), "and the prompt shows Y")
+	var charges: int = p.dodge_charges
+	await _press(p, "dash_pressed")
+	_check(not sc.is_open, "A beside the anvil mid-fight does not open it")
+	_check(p.dodge_charges == charges - 1 and p.dodge_timer > 0.0, "it dodges (%d dodges left of %d)" % [p.dodge_charges, charges])
+	await _frames(30)
+	_put(g, _front(anvil))
+	await _frames(3)
+	p.input.using_pad = true
+	_check(g.fight_near(0) and _y_prompt(g), "(still mid-fight, back by the anvil)")
+	await _press(p, "interact_pressed")
+	_check(sc.is_open and sc.kind == "anvil", "Y still opens it mid-fight")
+	sc.close()
+	paused = false
+	await _frames(4)
+	# The keyboard is as it was: Space dodges, E uses (the prompt shows the key).
+	p.input.using_pad = false
+	_put(g, _front(anvil))
+	await _frames(3)
+	_check(not _y_prompt(g), "on the keyboard the prompt is as it was")
+	p.input.using_pad = true
+	# The fight over, A uses again.
+	_rid(g, -904)
+	_put(g, _front(anvil))
+	await _frames(6)
+	_check(not g.fight_near(0) and p.use_on_dodge and not _y_prompt(g), "with the hounds gone the prompt shows A again")
+	await _press(p, "dash_pressed")
+	_check(sc.is_open, "and A opens the anvil")
+	sc.close()
+	paused = false
+	await _frames(4)
+	# A card put away beside the anvil: that press only puts it away.
+	_put(g, _front(anvil))
+	g.ui.card("A card", "Some words.")
+	await _frames(30)
+	_check(g.ui.busy(), "(a card is up)")
+	await _press(p, "dash_pressed")
+	_check(not g.ui.busy() and not sc.is_open, "A puts the card away and opens nothing")
+	await _frames(4)
+	_check(not sc.is_open, "nor a moment later")
+	await _press(p, "dash_pressed")
+	_check(sc.is_open, "the next A opens the anvil")
+	sc.close()
+	paused = false
+	await _frames(4)
+	p.input.using_pad = false
+	g.ui.card("A card", "Some words.")
+	await _frames(30)
+	await _press(p, "interact_pressed")
+	_check(not g.ui.busy() and not sc.is_open, "the same on the keyboard: E puts the card away and opens nothing")
 	await _leave(g)
 
 

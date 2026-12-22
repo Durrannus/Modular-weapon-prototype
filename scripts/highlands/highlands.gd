@@ -227,6 +227,7 @@ func _ready() -> void:
 	tools.players = players
 	add_child(tools)
 	tools.date_felled()                       # (trees felled in a world saved before version 133 start their wait now)
+	tools.own_stumps()                        # (and their stumps become their trees' own: version 138)
 	for p in players:
 		p.input.tools = true                  # the equipment bar: C, the wheel, Select and the cross step along it
 	foes = Foes.new()
@@ -359,6 +360,7 @@ func _ready() -> void:
 		charts.players = players
 		charts.rig = rig
 		charts.can_swap = can_swap
+		charts.swap_tapped.connect(_stick_tapped)     # (version 138: a tap of the right stick swaps, a hold is the map)
 		charts.nav = foes.nav
 		if not world_save.is_empty() and not new_world and not relaid:
 			charts.set_world_data(world_save)
@@ -955,6 +957,17 @@ func call_foe(by, kind: String):
 	return foes.call_in(by, kind)
 
 
+## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
+func _stick_tapped(device: int) -> void:
+	if not can_swap or Net.online() or get_tree().paused or ui.busy():
+		return
+	for i in players.size():
+		var inp = players[i].input
+		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
+			swap_weapon(i)
+			return
+
+
 func _swap_key_player() -> int:
 	for i in players.size():
 		var inp = players[i].input
@@ -971,6 +984,9 @@ func _physics_process(delta: float) -> void:
 		var inp = p.input
 		if inp.attack_pressed or inp.interact_pressed or (inp.using_pad and inp.dash_pressed):
 			pressed = true
+	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
+	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
+	var card_up: bool = ui.busy()
 	ui.advance(pressed, delta)
 	_tick_players()
 	var busy: bool = ui.busy()
@@ -1012,19 +1028,51 @@ func _physics_process(delta: float) -> void:
 	ui.prompts = []
 	for p in players:
 		p.interact_ready = false
+		p.use_on_dodge = true
 	if busy:
 		return
 	if not Net.online():
-		if can_swap and Input.is_action_just_pressed("swap_weapon"):
+		# (Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap:
+		# charts.gd tells them apart, since holding it opens the whole map. Without the maps, online, it is as it was.)
+		if can_swap and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
 			swap_weapon(_swap_key_player())
 		# (The lab's other button, a click of the left stick, is the inventory's here: the lab is on L and in the
 		# pause menu.)
 		if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 			open_lab()
-	_update_interactions()
+	_update_interactions(not card_up)
 
 
-func _update_interactions() -> void:
+## Is anything after player i, close by? Then, on a controller, A is the dodge and nothing else (version 138: a
+## dodge beside a chest or the forge door opened it in the middle of a fight). A group of the land that is hunting
+## (not a flock running off), Rattlecrown's court, his waves and himself, within USE_FIGHT tiles.
+const USE_FIGHT := 14.0
+
+func fight_near(i: int) -> bool:
+	if i < 0 or i >= players.size():
+		return false
+	var at: Vector2 = players[i].global_position
+	var reach := USE_FIGHT * TILE
+	var near := func(e) -> bool:
+		return is_instance_valid(e) and not e.dead and e.get("timid") != true and e.global_position.distance_to(at) < reach
+	if foes != null:
+		for k in foes.packs:
+			var pack = foes.packs[k]
+			if pack.hunting() and pack.living().any(near):
+				return true
+	if crown != null and crown.fighting():
+		var his: Array = crown.elites + crown.wave_out
+		if crown.court != null:
+			his += crown.court.living()
+		if crown.boss != null:
+			his.append(crown.boss)
+		if his.any(near):
+			return true
+	return false
+
+
+## `may_use` false: the prompts are worked out but nothing is used this tick (a card was put away by this press).
+func _update_interactions(may_use := true) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
@@ -1043,6 +1091,9 @@ func _update_interactions() -> void:
 		var it: Dictionary = interactables[best]
 		p.interact_ready = true
 		var pad: bool = p.input.using_pad
+		# With enemies after you, A dodges and Y is the button that uses (the prompt shows Y then).
+		var dodge_only: bool = pad and fight_near(i)
+		p.use_on_dodge = not dodge_only
 		if not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var words: String = it["words"].call(i) if it.has("words") else it["text"]
@@ -1050,10 +1101,12 @@ func _update_interactions() -> void:
 			# they stand right behind it, so the words do not cover them. Version 120.)
 			var lift: float = float(it["lift_for"].call(i)) if it.has("lift_for") else float(it.get("lift", 0.0))
 			var prompt := {"at": it["at"] - Vector2(0, lift), "text": words, "pad": pad, "side": 0}
+			if dodge_only:
+				prompt["button"] = "y"
 			if it.has("ink"):
 				prompt["ink"] = it["ink"]      # (a thing on the ground is named in its rarity's colour: version 120)
 			ui.prompts.append(prompt)
-		if p.input.interact_pressed or (pad and p.input.dash_pressed):
+		if may_use and (p.input.interact_pressed or (pad and not dodge_only and p.input.dash_pressed)):
 			it["use"].call(i)
 			return
 

@@ -215,6 +215,9 @@ var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fal
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
 var _fx_tex := {}                 # name -> AtlasTexture
+var fell_sheet: Texture2D         # the painted trees' shake and fall (version 138: art/highlands/painted/felling.png) ...
+var fell := {}                    # ... and where each frame is: "<tree>_shake_r" -> {box, foot} (felling.json; "_note" the times)
+var _fell_tex := {}               # name -> AtlasTexture
 
 
 func _ready() -> void:
@@ -249,6 +252,8 @@ func _ready() -> void:
 	fx_sheet = Art.texture("dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
 	fx = fx_rules.get("sprites", {})
+	fell_sheet = Art.texture("highlands/painted/felling.png")
+	fell = Art.json("highlands/painted/felling.json") if fell_sheet != null else {}
 	for i in players.size():
 		_add_hand(i)
 
@@ -809,7 +814,9 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		if str(t["class"]) == "pine":
 			var lands := _fell(thing, p.global_position)
 			map.remove_thing(thing)
-			map.add_thing({"n": "pine_stump", "x": int(thing["x"]), "y": int(thing["y"]), "f": false})
+			var left := stump_of(str(thing["n"]))
+			# (A tree's own stump is cut from its trunk, so it is mirrored where the tree stood mirrored.)
+			map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
 			map.regrow_at(thing, map.age + tree_wait())
 			Sfx.play(game, "slam", -14.0, 1.3)
 			Sfx.play(game, "swing", -10.0, 0.6)
@@ -894,6 +901,40 @@ func look_for_ore() -> int:
 	return n
 
 
+## What a felled tree leaves. In the painted look each tree leaves its OWN stump (version 138, the art thread's
+## approved felling: cut from that tree's trunk, so never wider than the tree; the rowan's is grey): the things
+## "stump_pine", "stump_pine_b" and "stump_rowan" (land_painter.gd OWN_STUMPS). Otherwise the old "pine_stump".
+static func stump_of(tree: String) -> String:
+	if Painter.Painted.ON:
+		var own := "stump_" + str(Painter.Painted.piece_of.get(tree, ""))
+		if own in Painter.OWN_STUMPS and Painter.Painted.piece_of.get(own, "") == own:
+			return own
+	return "pine_stump"
+
+
+static func is_stump(name: String) -> bool:
+	return name == "pine_stump" or name in Painter.OWN_STUMPS
+
+
+## A world felled in before version 138: its stumps become their trees' own (the tree that stood there is still
+## known to the map, as it is what grows back). Returns how many changed.
+func own_stumps() -> int:
+	var n := 0
+	for s in map.things.duplicate():
+		if str(s["n"]) != "pine_stump":
+			continue
+		var tree := map.taken(LandMap.thing_key(s))
+		if tree.is_empty():
+			continue
+		var own := stump_of(str(tree["n"]))
+		if own == "pine_stump":
+			continue
+		map.remove_thing(s)
+		map.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
+		n += 1
+	return n
+
+
 ## Seconds of play before a felled tree may grow back (version 133).
 static func tree_wait() -> float:
 	return TREE_NIGHTS * LandLight.DAY_MINUTES * 60.0
@@ -920,7 +961,7 @@ func regrow_trees() -> int:
 		if not map.walkable(tile.x, tile.y) or seen(foot):
 			continue
 		for s in map.things_in(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)):
-			if str(s["n"]) == "pine_stump" and LandMap.thing_key(s) == int(key):
+			if is_stump(str(s["n"])) and LandMap.thing_key(s) == int(key):
 				map.remove_thing(s)
 				break
 		map.put_back(int(key))
@@ -1139,21 +1180,131 @@ func _unpose(s: Sprite2D, name: String) -> void:
 
 
 ## A tree in the painted look (version 137, Darren: "trees glitch when cutting and go between old art and new and have
-## no new art for falling down"). The old look's shake and fall pictures are never put on it: it sways and falls as
-## itself (`_shake`, `_fell_painted`), Claude's stand-in until the art thread draws its fall.
+## no new art for falling down"). The old look's shake and fall pictures are never put on it.
+## VERSION 138: THE APPROVED FELLING (Darren, 22 December: "Tree is fine"; the art thread's batch4-v1/approved_felling,
+## its HANDOFF.md the rules). Each painted tree (pine, pine_b, rowan, and each with snow on) has its own two shake
+## pictures and six fall pictures on `fell_sheet`, one picture pixel to one of the land's: a blow from the left shows
+## shake_r for 50 ms, shake_l for 60 ms, then the tree again (from the right, l first); the last blow puts the tree's
+## own stump down at once and plays fall_<side>0..5 over 70, 70, 70, 60, 60, 110 ms, away from the feller (the frames
+## hold only the tree above the cut). A tree that stands mirrored shows the other side's pictures, mirrored. A
+## painted tree with no pictures there (none today) still sways and falls as itself (version 137's stand-in).
 const PAINTED_SWAY := [0.07, -0.035]   # radians its top leans (skew): away from the blow, then back past upright
 const PAINTED_SETTLE := 0.08           # seconds to stand straight again
 const PAINTED_FADE := 0.18             # seconds a fallen painted tree fades as its crown breaks up
+const FELL_SHAKE_MS := [50, 60]        # (felling.json's "_note" says them too: it wins)
+const FELL_FALL_MS := [70, 70, 70, 60, 60, 110]
+const FELL_FADE := 0.10                # seconds the last fall picture fades as the crown breaks up (Claude's: no pop)
 
 
 func _painted_tree(name: String) -> bool:
 	return (Painter.art.get(name, {}) as Dictionary).has("piece")
 
 
+## The name of a painted tree's felling pictures: "pine", "rowan_snow" ("" if it has none).
+func _fell_name(name: String, snow: bool) -> String:
+	var pc := str(Painter.Painted.piece_of.get(name, ""))
+	if pc == "" or fell.is_empty():
+		return ""
+	var key := pc + ("_snow" if snow else "")
+	if not fell.has(key + "_shake_r"):
+		key = pc                         # (no snowy pictures: the plain ones)
+	return key if fell.has(key + "_shake_r") and fell.has(key + "_fall_r0") else ""
+
+
+func _fell_texture(frame: String) -> AtlasTexture:
+	if not _fell_tex.has(frame):
+		var box: Array = (fell.get(frame, {}) as Dictionary).get("box", [])
+		if fell_sheet == null or box.size() != 4:
+			return null
+		var tex := AtlasTexture.new()
+		tex.atlas = fell_sheet
+		tex.region = Rect2(box[0], box[1], box[2], box[3])
+		_fell_tex[frame] = tex
+	return _fell_tex[frame]
+
+
+## Where a felling picture sits from the tree's foot, as land_view.gd `foot_offset` says it for the tree's own picture:
+## a frame is drawn with its "foot" on the tree's foot, and the land stands a painted tree by its `stands_x`.
+func _fell_anchor(name: String, frame: String) -> Vector2:
+	var pc: Dictionary = Painter.Painted.pieces[str(Painter.Painted.piece_of[name])]
+	var f: Array = fell[frame].get("foot", [0, 0])
+	return Vector2(float(f[0]) + float(pc["stands_x"]) - float(pc["foot"][0]), float(f[1]))
+
+
+## Shows one felling picture on a sprite that stands as the land stands the tree (its foot where the tree's is).
+func _pose_fell(s: Sprite2D, name: String, frame: String) -> void:
+	var tex := _fell_texture(frame)
+	if tex == null or not is_instance_valid(s):
+		return
+	var at := _fell_anchor(name, frame)
+	if s.flip_h:
+		at.x = tex.region.size.x - 1.0 - at.x
+	s.texture = tex
+	s.offset = Vector2(-at.x, -at.y + land.SORT_BIAS / land.UNIT)
+	s.scale = Vector2(land.UNIT, land.UNIT)
+	s.skew = 0.0
+
+
+func _fell_ms(key: String, fallback: Array) -> Array:
+	var got = (fell.get("_note", {}) as Dictionary).get(key, [])
+	return got if got is Array and (got as Array).size() == fallback.size() else fallback
+
+
+## The approved fall: the tree's six pictures off its stump, away from the feller. [where the crown comes to lie, how
+## long it takes], or [] if this tree has no pictures.
+func _fell_frames(thing: Dictionary, right: bool) -> Array:
+	var name := str(thing["n"])
+	var s: Sprite2D = land.sprite_of(thing)
+	var snow := s != null and bool(s.get_meta("snow", false))
+	var key := _fell_name(name, snow)
+	if key == "":
+		return []
+	var flip := bool(thing.get("f", false))
+	var side := "r" if right != flip else "l"
+	var times := _fell_ms("fall_ms", FELL_FALL_MS)
+	var foot := Vector2(float(thing["x"]), float(thing["y"]))
+	var copy := Sprite2D.new()
+	copy.centered = false
+	copy.flip_h = flip
+	copy.position = foot * land.MAP_UNIT - Vector2(0, land.SORT_BIAS)
+	if s != null:
+		copy.modulate = s.modulate
+	land.world.add_child(copy)
+	var tw := copy.create_tween()
+	var took := 0.0
+	var last := ""
+	for k in times.size():
+		var frame := "%s_fall_%s%d" % [key, side, k]
+		if _fell_texture(frame) == null:
+			break
+		if last == "":
+			_pose_fell(copy, name, frame)
+		else:
+			tw.tween_callback(_pose_fell.bind(copy, name, frame))
+		tw.tween_interval(float(times[k]) / 1000.0)
+		took += float(times[k]) / 1000.0
+		last = frame
+	if last == "":
+		copy.queue_free()
+		return []
+	tw.tween_property(copy, "modulate:a", 0.0, FELL_FADE)
+	tw.tween_callback(copy.queue_free)
+	# The crown lies where the middle of the last picture is.
+	var box: Array = fell[last]["box"]
+	var at := _fell_anchor(name, last)
+	var mid := Vector2(float(box[2]) * 0.5 - at.x, float(box[3]) * 0.5 - at.y)
+	if flip:
+		mid.x = -mid.x
+	return [foot * land.MAP_UNIT + mid * land.UNIT, took]
+
+
 ## A painted tree comes down off its stump, away from whoever felled it: its own picture turned about its foot
 ## through the Art builder's angles and times for the old pine's fall (`fall_deg`, `fall_ms`), then faded. Returns
 ## [where its crown comes to lie, how long the fall takes], as `_fell`.
 func _fell_painted(thing: Dictionary, right: bool) -> Array:
+	var drawn := _fell_frames(thing, right)      # (version 138: the approved pictures)
+	if not drawn.is_empty():
+		return drawn
 	var name := str(thing["n"])
 	var foot := Vector2(float(thing["x"]), float(thing["y"])) * UNIT
 	var flip := bool(thing.get("f", false))
@@ -1198,6 +1349,18 @@ func _shake(thing: Dictionary, from: Vector2) -> void:
 	var tw := s.create_tween()
 	s.set_meta("shake", tw)
 	if _painted_tree(name):
+		var key := _fell_name(name, bool(s.get_meta("snow", false)))
+		if key != "":
+			# The approved pictures (version 138): a blow from the left sends it right first.
+			var to_right := from.x <= float(thing["x"]) * UNIT
+			var first := "r" if to_right != s.flip_h else "l"
+			var ms := _fell_ms("shake_ms", FELL_SHAKE_MS)
+			_pose_fell(s, name, "%s_shake_%s" % [key, first])
+			tw.tween_interval(float(ms[0]) / 1000.0)
+			tw.tween_callback(_pose_fell.bind(s, name, "%s_shake_%s" % [key, "l" if first == "r" else "r"]))
+			tw.tween_interval(float(ms[1]) / 1000.0)
+			tw.tween_callback(_unpose.bind(s, name))
+			return
 		# Its top leans away from the blow and back past upright, its foot kept where it stands.
 		var away := 1.0 if from.x <= float(thing["x"]) * UNIT else -1.0
 		s.skew = 0.0

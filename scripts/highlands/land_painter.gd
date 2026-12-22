@@ -98,6 +98,11 @@ static var snow_lit: Image         # plain snowy ground, a tileable 64 x 64 patc
 static var snow_shade: Image       # and the same in shadow, two steps darker
 
 
+## Each painted tree's own stump (version 138: the art thread's approved felling), things of their own on the land
+## (tools.gd `stump_of`). In the old look they are the old stump's picture.
+const OWN_STUMPS := ["stump_pine", "stump_pine_b", "stump_rowan"]
+
+
 static func load_kit() -> void:
 	if ready:
 		return
@@ -114,6 +119,8 @@ static func load_kit() -> void:
 			stump["shadow"] = old["shadow"]
 			stump["shadow_at"] = old["shadow_at"]
 		things["pine_stump"] = stump
+		for own in OWN_STUMPS:
+			things[own] = stump.duplicate(true)
 	variants = int(kit.get("variants", 4))
 	for group in kit.get("sheets", {}).values():
 		for file in group:
@@ -263,6 +270,11 @@ static func _piece_for(name: String) -> String:
 	var b2 := Painted.pieces.has("rowan")
 	if name == "pine_stump":
 		return "stump" if b2 else ""     # (what a felled pine leaves: version 128 wrongly drew it as the pine)
+	if name in OWN_STUMPS:
+		return name if Painted.pieces.has(name) else ("stump" if b2 else "")     # (version 138: each tree's own)
+	if name == "lantern":
+		# Version 138 (Darren, 21 December: "First lantern is good"): lantern post A, at the tunnels' and the quarry's lamps.
+		return "lantern" if Painted.pieces.has("lantern") else ""
 	if name.begins_with("pine_"):
 		return "pine_b" if b2 and n % 2 == 1 else "pine"
 	if name.begins_with("rowan_"):

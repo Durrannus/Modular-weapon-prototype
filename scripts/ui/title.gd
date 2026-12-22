@@ -125,6 +125,10 @@ func set_joined(inputs: Array) -> void:
 	for inp in inputs:
 		if inp.kind == "pad":
 			joined.append(["pad", inp.device])
+		elif inp.kind == "any" and inp.using_pad:
+			# (Version 138: somebody who played alone on a controller is that controller. Written down as the
+			# keyboard, their A joined the controller as a second player and A again began a game for two.)
+			joined.append(["pad", int(inp.pad_seen)])
 		elif inp.kind == "kbm" or inp.kind == "any":
 			joined.append(["kbm", 0])
 
@@ -235,6 +239,7 @@ func _choose() -> void:
 		inputs.append(PlayerInput.make("any"))
 		if not joined.is_empty() and joined[0][0] == "pad":
 			inputs[0].using_pad = true
+			inputs[0].pad_seen = int(joined[0][1])       # (which controller: the title asks when they come back, version 138)
 	else:
 		for j in joined:
 			inputs.append(PlayerInput.make(j[0], int(j[1])))

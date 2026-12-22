@@ -117,13 +117,25 @@ const LITTER := {
 	"rowan": [[178, 38, 42], [96, 104, 46]],                                               # berries, leaves
 	"dead_tree": [[118, 104, 92], [84, 74, 68]], "log": [[198, 164, 112], [150, 112, 76]], # twigs, chips
 	"stump": [[198, 164, 112], [150, 112, 76]], "boulder": [[150, 150, 156], [104, 104, 112]],   # chips, pebbles
+	"stump_pine": [[198, 164, 112], [150, 112, 76]], "stump_pine_b": [[198, 164, 112], [150, 112, 76]],
+	"stump_rowan": [[190, 178, 150], [132, 124, 108]], "lantern": [[150, 150, 156], [104, 104, 112]],
 	"boulder_b": [[150, 150, 156], [104, 104, 112]], "boulder_c": [[150, 150, 156], [104, 104, 112]],
 	"cairn_a": [[150, 150, 156], [104, 104, 112]], "cairn_b": [[150, 150, 156], [104, 104, 112]],
 	"stone_a": [[150, 150, 156], [104, 104, 112]], "stone_b": [[150, 150, 156], [104, 104, 112]],
 }
 const TREES := ["pine", "pine_b", "rowan", "dead_tree"]
 const FEET_OF := ["pine", "pine_b", "rowan", "dead_tree", "stump", "log", "boulder", "boulder_b", "boulder_c",
-		"cairn_a", "cairn_b", "stone_a", "stone_b"]   # the standing pieces with grass at their feet
+		"cairn_a", "cairn_b", "stone_a", "stone_b",
+		"stump_pine", "stump_pine_b", "stump_rowan"]   # the standing pieces with grass at their feet (version 138: each tree's own stump)
+## Lantern post A (version 138) stands on dug floor, where no grass grows: the floor round its foot is a little
+## darker (SOOT) with a few chips of stone, and its contact shadow lies under it, but no grass is laid over its foot.
+const SET_IN := ["lantern"]
+const SOOT := [0.80, 0.80, 0.83]
+## ... and dust is heaped a pixel or three up its foot, as grass grows up a tree's (the art thread's hand-off: "Grow
+## its foot into the ground like the other painted pieces"). A lantern is never dimmed and always stands in its own
+## lamp's light, so the dust is the dug floor's colour AS THAT LIGHT SHOWS IT (read off the game's own picture, by
+## day in a tunnel): the heap's lit top, the dust in the post's shade, a darker grain. Claude's stand-in.
+const DUST := [[214, 152, 100], [178, 124, 78], [146, 100, 62]]
 ## The crisp cairns and standing stones (version 129, the art thread's batch 3: Darren "Do all but animals", "Yes"), in
 ## place of the 4 December teal ones; pebbles lie round them as round the boulders.
 const STONES := ["cairn_a", "cairn_b", "stone_a", "stone_b"]
@@ -1326,7 +1338,8 @@ static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, n
 ## In the snow: snow drifted against the foot instead of grass, over its lowest rows (2 to 6 px, in soft humps, lower
 ## at its ends): the snow painting's colour in the object's shade (as the ground's shadow there), its top lit. For the
 ## overlays only (a sprite mirrors it).
-static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int, fy: int, seed: int, flip := false) -> void:
+## `tones` DUST and `low`: the dug floor's dust heaped 1 to 3 px up a lantern post's foot (version 138).
+static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int, fy: int, seed: int, flip := false, tones: Array = BANK, low := false) -> void:
 	var sp := _span(name)
 	if sp.is_empty():
 		return
@@ -1338,10 +1351,11 @@ static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int,
 	for c in range(x0, x1 + 1):
 		var hump := 0.5 + 0.5 * sin(float(c) * 0.42 + p1)
 		var fine := 0.5 + 0.5 * sin(float(c) * 0.95 + p2)
-		var hgt := mini(2 + roundi(2.6 * hump + 1.4 * fine), 1 + mini(c - x0, x1 - c))
+		var up := 1 + roundi(1.3 * hump + 0.9 * fine) if low else 2 + roundi(2.6 * hump + 1.4 * fine)
+		var hgt := mini(up, 1 + mini(c - x0, x1 - c))
 		for r in hgt:
 			var y := fy - r
-			var tone: Array = BANK[0] if r == hgt - 1 else (BANK[1] if _h(seed, c * 8 + r, 923) % 5 != 0 else BANK[2])
+			var tone: Array = tones[0] if r == hgt - 1 else (tones[1] if _h(seed, c * 8 + r, 923) % 5 != 0 else tones[2])
 			_px(dst, dw, dh, _col(pc, fx, c, flip), y, tone)
 
 
@@ -1363,7 +1377,7 @@ static func _make_feet() -> void:
 					break
 		bottoms[name] = bot
 	var x := 0
-	for name in FEET_OF:
+	for name in FEET_OF + SET_IN:
 		if not pieces.has(name):
 			continue
 		var fw := int(pieces[name]["rect"][2]) + FEET_M * 2
@@ -1378,6 +1392,11 @@ static func _make_feet() -> void:
 		var at: Array = feet_at[name]
 		for v in FEET_N:
 			var fx := int(at[0]) + v * int(at[1]) + int(at[2])
+			if name in SET_IN:
+				# (On dug floor: dust against the foot, in both rows. No grass grows there and no snow lies.)
+				_bank(buf, x, FEET_H * 2, name, fx, FEET_UP, _h(v, str(name).hash() & 0xffff, 41), false, DUST, true)
+				_bank(buf, x, FEET_H * 2, name, fx, FEET_H + FEET_UP, _h(v, str(name).hash() & 0xffff, 41), false, DUST, true)
+				continue
 			_tufts(buf, x, FEET_H * 2, PackedByteArray(), name, fx, FEET_UP, false, _h(v, str(name).hash() & 0xffff, 31))
 			_bank(buf, x, FEET_H * 2, name, fx, FEET_H + FEET_UP, _h(v, str(name).hash() & 0xffff, 37))
 	feet = Image.create_from_data(x, FEET_H * 2, false, Image.FORMAT_RGBA8, buf)
@@ -1452,7 +1471,7 @@ static func _near(out: PackedByteArray, O: PackedByteArray, name: String, fx: in
 ## comes from the upper left); round the foot the ground is damper and greener; and what falls from it lies about:
 ## needles under a pine, berries and leaves under the rowan, twigs, chips, pebbles. In the snow only the crown's shade.
 static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: int, fy: int, flip: bool, in_snow: bool, ox: int, oy: int) -> void:
-	if not (piece in FEET_OF):
+	if not (piece in FEET_OF or piece in SET_IN):
 		return
 	var sp := _span(piece)
 	if sp.is_empty():
@@ -1466,7 +1485,7 @@ static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: i
 		_ellipse(out, O, cxp + 8.0, float(fy) + 3.0, float(w) * 0.40, 13.0, CROWN, 0.55, ox, oy)
 	if in_snow:
 		return
-	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, DAMP, 0.45, ox, oy)
+	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, SOOT if piece in SET_IN else DAMP, 0.45, ox, oy)
 	var lit: Array = LITTER.get(piece, [])
 	if lit.is_empty():
 		return
@@ -1489,7 +1508,7 @@ static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: i
 			else:
 				_px(out, PX, PX, x, y, c1)                       # a leaf
 				_px(out, PX, PX, x + 1, y, c1)
-		elif piece in BOULDERS or piece in STONES or piece in ["stump", "log"]:
+		elif piece in BOULDERS or piece in STONES or piece in SET_IN or piece == "log" or piece.begins_with("stump"):
 			_px(out, PX, PX, x, y, c0)                           # a pebble or a chip: lit above, dark under
 			_px(out, PX, PX, x + 1, y, c0)
 			_px(out, PX, PX, x, y + 1, c1)

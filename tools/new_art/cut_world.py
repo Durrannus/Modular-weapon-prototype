@@ -8,6 +8,8 @@ are (approved art is never changed). Besides them it writes:
   noise_a.png, noise_b.png, noise_c.png: smooth value noise anchored to the world, 512 px and seamless, one kind in each
     of R, G, B (128 = 0; the amounts in painted.json's "noise"), the noises of the thread's compose.py worked out once
     here so the game only reads them.
+Version 138 adds lantern post A and each tree's own stump to the sheet, and copies the approved felling frames
+(felling.png, felling.json): see "batch4-v1" below.
 usage: python3 tools/new_art/cut_world.py [handoff dir]
 """
 import json, os, sys, shutil
@@ -85,6 +87,47 @@ if os.path.exists(os.path.join(B4, 'pieces', 'pieces.json')):
         order.append(n)
         pics[n] = Image.open(os.path.join(B4, 'snow', f)).convert('RGBA')
         assert pics[n].size == pics[cold].size, n
+# Version 138, the art thread's "batch4-v1" (read only, each folder's HANDOFF.md the rules):
+#  - approved_lamp (Darren 21 Dec: "First lantern is good"): lantern post A, lit, as the piece "lantern" (its foot
+#    x 10 on the bottom row). It takes the old kit lantern's place at the cave mouth and along the dug tunnels.
+#  - approved_felling (Darren 22 Dec: "Tree is fine"): felling.png and felling.json are copied as they are (the game
+#    plays the shake and fall frames from them: tools.gd), and each tree's own stump is cut from the sheet as the
+#    piece "stump_<tree>" (and "stump_<tree>_snow"). A stump's foot is its tree's foot, so it stands where the tree
+#    stood (stands_x moved as the tree's is from its foot). A snowy picture must have its piece's size and foot (the
+#    game's rule for every "<piece>_snow"), so the two are laid on one canvas that holds both: clear pixels are
+#    added round them, none is changed.
+B5 = os.path.join(os.path.dirname(HAND.rstrip('/')), 'batch4-v1')
+LAMP = os.path.join(B5, 'approved_lamp', 'lamp_a_lit.png')
+if os.path.exists(LAMP):
+    pics['lantern'] = Image.open(LAMP).convert('RGBA')
+    # (its HANDOFF.md says 23 x 55 with the foot on row 54; the picture is 23 x 54, so the foot is its bottom row, 53)
+    book['lantern'] = {'foot': [10, pics['lantern'].size[1] - 1], 'stands_x': 10, 'ground_shadow': True, 'kind': 'thing'}
+    order.append('lantern')
+    assert pics['lantern'].size[0] == 23
+FELL = os.path.join(B5, 'approved_felling')
+if os.path.exists(os.path.join(FELL, 'felling.json')):
+    for f in ['felling.png', 'felling.json']:
+        shutil.copyfile(os.path.join(FELL, f), os.path.join(OUT, f))
+    fell = json.load(open(os.path.join(FELL, 'felling.json')))
+    fsheet = Image.open(os.path.join(FELL, 'felling.png')).convert('RGBA')
+    for tree in ['pine', 'pine_b', 'rowan']:
+        cut = {}
+        for snow in ['', '_snow']:
+            e = fell[tree + snow + '_stump']
+            x0, y0, w0, h0 = e['box']
+            cut[snow] = (fsheet.crop((x0, y0, x0 + w0, y0 + h0)), e['foot'])
+        left = max(f[0] for _, f in cut.values())
+        up = max(f[1] for _, f in cut.values())
+        right = max(p.size[0] - f[0] for p, f in cut.values())
+        down = max(p.size[1] - f[1] for p, f in cut.values())
+        for snow, (p, f) in cut.items():
+            n = 'stump_' + tree + snow
+            canvas = Image.new('RGBA', (left + right, up + down), (0, 0, 0, 0))
+            canvas.paste(p, (left - f[0], up - f[1]))
+            book[n] = {'foot': [left, up], 'stands_x': left + book[tree]['stands_x'] - book[tree]['foot'][0],
+                       'ground_shadow': True, 'kind': 'thing'}
+            order.append(n)
+            pics[n] = canvas
 W = sum(p.size[0] + 1 for p in pics.values()) + 1
 H = max(p.size[1] for p in pics.values()) + 2
 sheet = Image.new('RGBA', (W, H), (0, 0, 0, 0))

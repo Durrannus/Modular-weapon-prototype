@@ -14,9 +14,9 @@ extends Node
 ##
 ## What each makes, and from what, is Claude's choice from the Weapon Parts doc and the Items doc:
 ##   smelter    a tin bar from 2 tin ore, a copper bar from 2 copper ore. It glows for a while after (smelter_lit).
-##   workbench  the Hide Pack (a backpack: 30 slots) and the Hide Satchel (3 by 4); the weapon parts of wood, hide,
-##              heather, gut and horn: the Wrapped Grip, the Wrapped Bow Grip, the Horn Bow Grip, the Gut String, the
-##              Bound Haft and the Heather-Wrapped Shaft. (Tin arrows were made here until version 103.)
+##   workbench  the Hide Pack (a backpack: 30 slots), the Hide Satchel (3 by 4), the Gut String and, since version
+##              137, the goat-hide rug Pip asks for. (Until version 121 it also made wood, hide, heather and horn
+##              weapon parts: the Wrapped Grip, the Horn Bow Grip, the Bound Haft, the Heather-Wrapped Shaft.)
 ##   anvil      tin and copper armour (helm, breastplate, leg plates; "mail" and "boots" until version 95) and tin and
 ##              copper pickaxes and axes on its first page; since version 103 its other pages (PAGES) make every
 ##              blade, bow limb, hammer head, staff head, arrow and crystal kind in tin and copper, and in bronze once
@@ -60,7 +60,7 @@ const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
 const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil"}
-const WHAT := {"smelter": "Ore into bars", "workbench": "Wood, hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
+const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}

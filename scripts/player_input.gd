@@ -16,6 +16,7 @@ extends RefCounted
 var kind := "any"
 var device := 0            # controller id for "pad"
 var using_pad := false     # what this player touched last (aim source and button prompts)
+var pad_seen := 0          # an "any" player's controller: the one touched last (the title asks: version 138)
 
 var move := Vector2.ZERO
 var stick_aim := Vector2.ZERO
@@ -101,8 +102,10 @@ func feed(event: InputEvent) -> void:
 			using_pad = false
 		elif event is InputEventJoypadButton:
 			using_pad = true
+			pad_seen = event.device
 		elif event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) > 0.4:
 			using_pad = true
+			pad_seen = event.device
 	if event is InputEventJoypadMotion or event.is_echo() or not event.is_pressed():
 		return
 	if tools and event is InputEventKey:

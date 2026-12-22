@@ -466,11 +466,15 @@ func _draw_ui() -> void:
 		if not Art.draw_nine(root, "cave/ui/prompt_plate.png", Rect2(x - 3, at.y - 10 - bob, w + 28, 18), 4):
 			root.draw_rect(Rect2(x - 3, at.y - 10 - bob, w + 28, 18), PLATE)
 		var down := fmod(t, 0.8) > 0.6
-		var icon := Art.texture("cave/ui/%s%s.png" % ["prompt_pad_a" if pr["pad"] else "prompt_e", "_down" if down else ""])
+		# (A prompt may name its controller button: "y" while A is only the dodge, the Highlands, version 138.)
+		var piece := "prompt_pad_%s" % str(pr.get("button", "a")) if pr["pad"] else "prompt_e"
+		var icon := Art.texture("cave/ui/%s%s.png" % [piece, "_down" if down else ""])
+		if icon == null and down:
+			icon = Art.texture("cave/ui/%s.png" % piece)       # (only A and E are drawn pressed)
 		if icon != null:
 			root.draw_texture(icon, Vector2(x, at.y - 9 - bob))
 		else:
-			_head("A" if pr["pad"] else "E", Vector2(x + 4, at.y + 3 - bob), AMBER)
+			_head(str(pr.get("button", "a")).to_upper() if pr["pad"] else "E", Vector2(x + 4, at.y + 3 - bob), AMBER)
 		_head(text, Vector2(x + 20, at.y + 2 - bob), pr.get("ink", INK))
 
 	# Objective and hint, top centre.

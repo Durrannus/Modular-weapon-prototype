@@ -172,6 +172,35 @@ func _run() -> void:
 	_check(title.cursor == Title.ITEMS.size() - 1, "up from the top row wraps to the bottom one")
 	title.queue_free()
 
+	# Back at the title after playing alone on a controller (version 138): they are that controller, so their A
+	# chooses a row. Written down as the keyboard, their A joined the controller as a second player and A again
+	# began a game for two.
+	title = _open()
+	await _frames(2)
+	_pad(title, JOY_BUTTON_A, 1)
+	_check(title.joined == [["pad", 1]], "(a controller joins alone)")
+	_pad(title, JOY_BUTTON_A, 1)
+	await _frames(int(Title.FADE_OUT * 60.0) + 4)
+	var lone: Array = started[1] if started.size() == 2 else []
+	_check(lone.size() == 1 and lone[0].kind == "any" and lone[0].using_pad and lone[0].pad_seen == 1, "alone on a controller the game starts for one, on any device, knowing which controller")
+	title.queue_free()
+	title = _open()
+	await _frames(2)
+	title.set_joined(lone)
+	_check(title.joined == [["pad", 1]], "back at the title they are still that controller (%s)" % str(title.joined))
+	_pad(title, JOY_BUTTON_A, 1)
+	_check(title.joined == [["pad", 1]] and not title.leaving.is_empty(), "their A chooses the row: nobody joins twice")
+	await _frames(int(Title.FADE_OUT * 60.0) + 4)
+	_check(started.size() == 2 and started[1].size() == 1, "and the game starts for one again")
+	title.queue_free()
+	# Somebody who played alone on the keyboard is the keyboard, as before.
+	title = _open()
+	await _frames(2)
+	var keys = Title.PlayerInput.make("any")
+	title.set_joined([keys])
+	_check(title.joined == [["kbm", 0]], "alone on the keyboard they come back as the keyboard")
+	title.queue_free()
+
 	# The picture's helpers.
 	var cover: Array = Title._repeats(-37.0, 100.0, 640.0)
 	_check(cover.front() <= 0.0 and cover.back() + 100.0 >= 640.0, "a drifting layer always covers the screen")

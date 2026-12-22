@@ -75,6 +75,7 @@ func _run() -> void:
 	await _digging()
 	await _mining()
 	await _felling()
+	await _approved_felling()
 	await _bronze()
 	await _limits()
 	await _two_players()
@@ -787,11 +788,14 @@ func _felling() -> void:
 	_check(tools.bag_of(0).count("wood") == 3, "and three wood go in the bag (%d)" % tools.bag_of(0).count("wood"))
 	var stump := {}
 	for t in m.things:
-		if str(t["n"]) == "pine_stump" and int(t["x"]) == int(pine["x"]) and int(t["y"]) == int(pine["y"]):
+		if Tools.is_stump(str(t["n"])) and int(t["x"]) == int(pine["x"]) and int(t["y"]) == int(pine["y"]):
 			stump = t
 	_check(not stump.is_empty() and m.things.size() == n_things, "its stump is left where it stood")
+	# Version 138: the stump is the felled tree's own (cut from that tree's trunk), turned the way the tree was.
+	var own: String = Tools.stump_of(str(pine["n"]))
+	_check(not stump.is_empty() and str(stump["n"]) == own and bool(stump.get("f", false)) == bool(pine.get("f", false)), "and it is that tree's own stump, turned the way the tree stood (%s for %s)" % [str(stump.get("n", "")), str(pine["n"])])
 	_check(m.gone.has(LandMap.thing_key(pine)) and m.added.has(stump), "the map remembers the pine went and the stump came, for the world save")
-	_check(Painter.things.has("pine_stump") and g.land.sprite_of(stump) != null, "the stump is drawn")
+	_check(Painter.things.has(own) and not stump.is_empty() and g.land.sprite_of(stump) != null, "the stump is drawn")
 	await _work(p, 6)
 	_check(m.things.has(stump) and tools.bag_of(0).count("wood") == 3, "a stump gives nothing more")
 	# A boulder breaks up under the pickaxe.
@@ -812,6 +816,157 @@ func _felling() -> void:
 		p.input.move = Vector2.ZERO
 		_check(p.global_position.x > float(rock["x"]) * 2.0 - 4.0, "and you can walk where it was")
 	await _regrow(g, pine, stump)
+	g.queue_free()
+	await _frames(3)
+
+
+# --- The approved felling (version 138) ----------------------------------------------------
+
+## A drawn pixel of a sprite at a place in the sprite's own pixels (clear where it has none): its picture's region of
+## its sheet, mirrored as the sprite is.
+func _pixel_of(s: Sprite2D, sheet: Image, at: Vector2i) -> Color:
+	var tex := s.texture as AtlasTexture
+	var r := Rect2i(tex.region)
+	var q := at - Vector2i(s.offset)
+	if q.x < 0 or q.y < 0 or q.x >= r.size.x or q.y >= r.size.y:
+		return Color(0, 0, 0, 0)
+	if s.flip_h:
+		q.x = r.size.x - 1 - q.x
+	return sheet.get_pixel(r.position.x + q.x, r.position.y + q.y)
+
+
+## The trunk's drawn pixels, in the sprite's own pixels: the 20 rows above its foot, 20 pixels each way.
+func _trunk(s: Sprite2D, sheet: Image, foot: Vector2i) -> Dictionary:
+	var out := {}
+	for dy in 20:
+		for dx in range(-20, 21):
+			var at := foot + Vector2i(dx, -dy)
+			var c := _pixel_of(s, sheet, at)
+			if c.a > 0.0:
+				out[at] = c
+	return out
+
+
+## THE APPROVED FELLING (version 138, Darren 22 December: "Tree is fine"; the art thread's approved_felling): each
+## painted tree shakes and falls in its own pictures, foot on its own foot, mirrored where it stands mirrored, in the
+## snow too, and leaves its own stump.
+func _approved_felling() -> void:
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	var land = g.land
+	var pieces: Dictionary = Painter.Painted.pieces
+	_check(tools.fell_sheet != null and not tools.fell.is_empty(), "the approved felling pictures are loaded")
+	var missing: Array = []
+	for tree in ["pine", "pine_b", "rowan"]:
+		for snow in ["", "_snow"]:
+			for fr in ["shake_r", "shake_l"]:
+				if tools._fell_texture("%s%s_%s" % [tree, snow, fr]) == null:
+					missing.append("%s%s_%s" % [tree, snow, fr])
+			for side in ["r", "l"]:
+				for k in 6:
+					if tools._fell_texture("%s%s_fall_%s%d" % [tree, snow, side, k]) == null:
+						missing.append("%s%s_fall_%s%d" % [tree, snow, side, k])
+	_check(missing.is_empty(), "every painted tree has its two shake and twelve fall pictures, in the snow too (%s)" % str(missing))
+	var shake_ms: Array = (tools._fell_ms("shake_ms", Tools.FELL_SHAKE_MS) as Array).map(func(v): return int(v))
+	var fall_ms: Array = (tools._fell_ms("fall_ms", Tools.FELL_FALL_MS) as Array).map(func(v): return int(v))
+	_check(shake_ms == [50, 60] and fall_ms == [70, 70, 70, 60, 60, 110], "at the art thread's times: 50 and 60 ms a shake, 70, 70, 70, 60, 60, 110 ms the fall (%s, %s)" % [str(shake_ms), str(fall_ms)])
+	# Each tree's own stump: a piece of the painted sheet, never wider than its tree, its snowy picture the same size.
+	for tree in ["pine", "pine_b", "rowan"]:
+		var st: String = "stump_" + str(tree)
+		var ok: bool = pieces.has(st) and pieces.has(st + "_snow") and pieces.has(tree)
+		_check(ok and int(pieces[st]["rect"][2]) <= int(pieces[tree]["rect"][2]) and (pieces[st]["rect"] as Array).slice(2) == (pieces[st + "_snow"]["rect"] as Array).slice(2) and pieces[st]["foot"] == pieces[st + "_snow"]["foot"],
+				"the %s has its own stump, no wider than the tree, plain and snowy alike (%s)" % [tree, str(pieces.get(st, {}))])
+		_check(Painter._piece_for(st) == st and Painter.things.has(st) and Painter.art.get(st, {}).get("piece", "") == st and st in LandMap.ADDABLE, "and the land can stand it and a world save can hold it")
+	_check(Tools.stump_of("pine_0") == "stump_pine" and Tools.stump_of("pine_1") == "stump_pine_b" and Tools.stump_of("rowan_0") == "stump_rowan", "a felled pine, the other pine and a rowan each leave their own (%s, %s, %s)" % [Tools.stump_of("pine_0"), Tools.stump_of("pine_1"), Tools.stump_of("rowan_0")])
+	Painter.Painted.ON = false
+	_check(Tools.stump_of("pine_0") == "pine_stump", "in the old look a felled pine still leaves the old stump")
+	Painter.Painted.ON = true
+	# One standing tree of each sort, as it stands and mirrored: its shake and its fall.
+	var sheet_trees: Image = Art.image("res://art/highlands/painted/objects.png")
+	var sheet_fell: Image = Art.image("res://art/highlands/painted/felling.png")
+	# (The land is made with every tree as drawn; a mirrored one is tried by turning one round where it stands.)
+	var seen := {}
+	var tries: Array = []
+	for t in m.things:
+		var pc0 := str(Painter.Painted.piece_of.get(str(t["n"]), ""))
+		if pc0 in ["pine", "pine_b", "rowan"] and not tries.any(func(e): return e[1] == pc0):
+			tries.append([t, pc0, false])
+			tries.append([t, pc0, true])
+	for e in tries:
+		var t: Dictionary = e[0]
+		var name := str(t["n"])
+		var pc := str(e[1])
+		var flip := bool(e[2])
+		var id := "%s/%s" % [pc, "mirrored" if flip else "as drawn"]
+		var foot := Vector2(float(t["x"]), float(t["y"])) * 2.0
+		t["f"] = flip
+		land.things_changed(Vector2(float(t["x"]), float(t["y"])))
+		p.global_position = foot + Vector2(-40, 0)
+		g.rig.snap()
+		await _frames(4)
+		land.settle()
+		var s: Sprite2D = land.sprite_of(t)
+		if s == null or bool(s.get_meta("snow", false)) or s.flip_h != flip:
+			continue
+		seen[id] = true
+		var own := s.texture
+		var own_off := s.offset
+		# (Where the tree's foot is in the sprite's own pixels: under its origin, the sorting lift taken back.)
+		var at := Vector2i(0, int(land.SORT_BIAS / land.UNIT))
+		var trunk := _trunk(s, sheet_trees, at)
+		_check(trunk.size() > 200, "%s: its trunk is drawn over its foot (%d pixels)" % [id, trunk.size()])
+		# A blow from the left: it leans right first (a mirrored tree shows the other picture, mirrored), then left.
+		for from_left in [true, false]:
+			tools._shake(t, foot + Vector2(-30.0 if from_left else 30.0, 0))
+			var first := "r" if from_left != flip else "l"
+			var second := "l" if first == "r" else "r"
+			var how := "from the left" if from_left else "from the right"
+			_check(s.texture == tools._fell_texture("%s_shake_%s" % [pc, first]), "%s, struck %s: the approved shake_%s picture first" % [id, how, first])
+			var same := 0
+			for q in trunk:
+				if _pixel_of(s, sheet_fell, q) == trunk[q]:
+					same += 1
+			_check(same == trunk.size(), "%s, struck %s: its trunk does not move a pixel in the shake (%d of %d)" % [id, how, same, trunk.size()])
+			await _frames(4)
+			_check(s.texture == tools._fell_texture("%s_shake_%s" % [pc, second]), "%s, struck %s: then shake_%s" % [id, how, second])
+			same = 0
+			for q in trunk:
+				if _pixel_of(s, sheet_fell, q) == trunk[q]:
+					same += 1
+			_check(same == trunk.size(), "%s, struck %s: nor in the second picture (%d of %d)" % [id, how, same, trunk.size()])
+			await _frames(8)
+			_check(s.texture == own and s.offset == own_off and is_zero_approx(s.skew), "%s, struck %s: then the tree as it stood" % [id, how])
+		# The fall: the six pictures on a copy of its own, away from the feller, on the stump the land puts down.
+		var before: int = land.world.get_child_count()
+		var out: Array = tools._fell(t, foot + Vector2(-30, 0))
+		var side := "r" if not flip else "l"
+		var copy: Sprite2D = land.world.get_child(land.world.get_child_count() - 1) if land.world.get_child_count() == before + 1 else null
+		_check(copy != null and copy.texture == tools._fell_texture("%s_fall_%s0" % [pc, side]) and copy.flip_h == flip, "%s, felled from the left: the approved fall_%s pictures on a copy of its own" % [id, side])
+		_check(out.size() == 2 and is_equal_approx(float(out[1]), 0.44) and float(out[0].x) > foot.x, "%s: it comes down to the right in 0.44 s (%s)" % [id, str(out)])
+		if copy != null:
+			# The cut end of the falling tree starts on the stump: the first fall picture's lowest drawn row is within
+			# a few pixels of the stump's top, over the foot.
+			var stump_name: String = Tools.stump_of(name)
+			var cut_y := -int(pieces[stump_name]["foot"][1])       # the stump's top row, from the foot
+			var low := -9999
+			for dy in range(0, 60):
+				for dx in range(-30, 31):
+					if _pixel_of(copy, sheet_fell, at + Vector2i(dx, -dy)).a > 0.0 and low == -9999:
+						low = -dy
+			_check(low != -9999 and absi(low - cut_y) <= 8, "%s: the falling tree starts at the cut, on its stump (lowest row %d, the stump's top %d)" % [id, low, cut_y])
+			var shown := {}
+			for k in 30:
+				shown[copy.texture] = true
+				await _frames(1)
+				if not is_instance_valid(copy):
+					break
+			_check(shown.size() == 6, "%s: all six fall pictures are shown (%d)" % [id, shown.size()])
+			await _frames(12)
+			_check(not is_instance_valid(copy), "%s: and the fallen crown is gone after its short fade" % id)
+	_check(seen.size() == 6, "a pine, the other pine and a rowan were tried, as drawn and mirrored (%s)" % str(seen.keys()))
 	g.queue_free()
 	await _frames(3)
 
@@ -859,6 +1014,12 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	# And the game does it by itself, every two seconds of play: fell it again (by the map), wait, walk away.
 	m.remove_thing(pine)
 	m.add_thing({"n": "pine_stump", "x": int(pine["x"]), "y": int(pine["y"]), "f": false})
+	# A world felled in before version 138 holds the old stump: on opening it becomes the tree's own.
+	var own: String = Tools.stump_of(str(pine["n"]))
+	var turned: int = tools.own_stumps()
+	var now_own := m.things.filter(func(t): return Tools.is_stump(str(t["n"])) and LandMap.thing_key(t) == key)
+	_check(turned == 1 and now_own.size() == 1 and str(now_own[0]["n"]) == own and bool(now_own[0].get("f", false)) == bool(pine.get("f", false)), "an older world's stump becomes its tree's own, turned as the tree was (%d changed, %s)" % [turned, str(now_own)])
+	_check(tools.own_stumps() == 0, "and only once")
 	m.regrow_at(pine, m.age + 3.0)
 	await _frames(int(60 * 6))
 	_check(m.things.has(pine) and m.regrow.is_empty(), "the game puts it back by itself once its time comes, out of sight")

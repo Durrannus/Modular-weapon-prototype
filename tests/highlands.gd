@@ -899,6 +899,26 @@ func _painted_look() -> void:
 			"the pines take turns between the two pine pictures, and a rowan is the rowan")
 	_check(Painter._piece_for("pine_stump") == "stump" and Painted.pieces.has("stump"), "a felled pine leaves the stump, not the pine")
 	_check(Painted.pieces.has("cave_mouth") and Painted.pieces.has("waystone"), "the cave mouth and the waystone are in the painted objects")
+	# Version 138 (Darren 21 December: "First lantern is good"): the lantern post, at the tunnels' and the quarry's lamps.
+	var lp: Dictionary = Painted.pieces.get("lantern", {})
+	_check(Painter._piece_for("lantern") == "lantern" and not lp.is_empty() and int(lp["rect"][2]) == 23 and int(lp["rect"][3]) == 54
+			and str((Painter.art.get("lantern", {}) as Dictionary).get("piece", "")) == "lantern", "a lantern is the approved lantern post, 23 by 54 (%s)" % str(lp.get("rect", [])))
+	_check("lantern" in Painted.SET_IN and not ("lantern" in Painted.FEET_OF) and Painted.feet_at.has("lantern"), "it stands on dug floor: the floor's dust is heaped at its foot, no grass")
+	# (That overlay is dust in both of its rows, and never taller than three pixels.)
+	if Painted.feet != null and Painted.feet_at.has("lantern"):
+		var fa: Array = Painted.feet_at["lantern"]
+		var dust_ok := true
+		var drawn := 0
+		for row in 2:
+			for y in Painted.FEET_H:
+				for x in range(int(fa[0]), int(fa[0]) + int(fa[1]) * Painted.FEET_N):
+					var c: Color = Painted.feet.get_pixel(x, row * Painted.FEET_H + y)
+					if c.a > 0.0:
+						drawn += 1
+						var rgb := [c.r8, c.g8, c.b8]
+						if not (rgb in Painted.DUST) or y < Painted.FEET_UP - 2 or y > Painted.FEET_UP:
+							dust_ok = false
+		_check(drawn > 20 and dust_ok, "the dust is the lit floor's three colours, one to three pixels up the foot (%d pixels)" % drawn)
 	# Grown in, not stuck on (version 129, Darren 16 December: "every object needs to join the world not look like it's
 	# stuck ontop"). Every crisp piece on the land is stood (a picture of its own) or a low plant painted into the
 	# ground: never a shadow with nothing over it (version 129's first build drew bracken, junipers, reeds and cotton
@@ -1647,6 +1667,16 @@ func _light_in_game() -> void:
 			if str(s.get_meta("land", "")) == "lantern" and s.modulate.r < 0.999:
 				lantern_ok = false
 	_check(lantern_ok, "a lantern is a light itself and is never dimmed")
+	# Version 138: each lantern here is the approved post, with the floor's dust at its foot.
+	var posts := 0
+	var posts_ok := 0
+	for key in g.land.chunks:
+		for s in g.land.chunks[key]["things"]:
+			if str(s.get_meta("land", "")) == "lantern":
+				posts += 1
+				if s.texture is AtlasTexture and (s.texture as AtlasTexture).region.size == Vector2(23, 54) and s.get_node_or_null("Feet") != null:
+					posts_ok += 1
+	_check(posts > 0 and posts_ok == posts, "the lanterns down there are the approved posts, dust at their feet (%d of %d)" % [posts_ok, posts])
 	var there: Color = g.land.light_at(dark_at + Vector2(0, 40))
 	_check(there.r < 0.5, "what stands down there takes the dark (%.2f)" % there.r)
 	# Night (held, as the lab's day and night would bring it): the open land and its things go blue-violet.

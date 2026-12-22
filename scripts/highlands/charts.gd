@@ -106,6 +106,13 @@ var players: Array = []
 var rig                            # the camera (camera_rig.gd)
 var allowed := true                # the game says whether the whole map may be opened now
 var can_swap := false              # the test setup's weapon swap has the right stick's click
+## THE WHOLE MAP ON A CONTROLLER (version 138, the Overseer's pick, shown to Darren 22 December): where a click of the
+## right stick swaps the weapon, HOLDING it for MAP_HOLD seconds opens the whole map instead, and a tap still swaps
+## (the swap is now on letting go: `swap_tapped`, which highlands.gd answers). Where nothing swaps, a click opens
+## the map at once, as before. With the map open the click shuts it either way.
+const MAP_HOLD := 0.35
+signal swap_tapped(device: int)
+var _stick_at := {}                # a controller -> the clock when its right stick went down (a tap or a hold yet to be told)
 
 var corner_mat: ShaderMaterial     # the small map's own copy of the map's look (version 135)
 var explored := PackedByteArray()  # SIZE x SIZE: 255 where somebody has seen the land, 0 where nobody has
@@ -314,10 +321,20 @@ func _input(event: InputEvent) -> void:
 		if lab_on() and clock - _opened_at >= 0.12:
 			click((screen.make_input_local(event) as InputEventMouseButton).position)
 		return
+	var stick: bool = event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK
+	if stick and can_swap and not is_open:
+		# A tap or a hold: told when it is let go, or when MAP_HOLD has passed (_process).
+		if event.is_pressed():
+			if not get_tree().paused:
+				_stick_at[event.device] = clock
+		elif _stick_at.has(event.device):
+			_stick_at.erase(event.device)
+			swap_tapped.emit(event.device)
+		return
 	if not (event is InputEventKey or event is InputEventJoypadButton) or not event.is_pressed() or event.is_echo():
 		return
 	var toggles: bool = (event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_M) \
-		or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK and not can_swap)
+		or (stick and (is_open or not can_swap))
 	if is_open:
 		get_viewport().set_input_as_handled()
 		if clock - _opened_at < 0.12:
@@ -335,6 +352,11 @@ func _input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	for device in _stick_at.keys():
+		if clock - float(_stick_at[device]) >= MAP_HOLD:
+			_stick_at.erase(device)        # held: the whole map, and no swap when it is let go
+			if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK):
+				open()
 	if mat != null:
 		mat.set_shader_parameter("all_seen", lab_on())
 	if corner_mat != null:
