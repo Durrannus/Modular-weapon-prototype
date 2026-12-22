@@ -179,12 +179,51 @@ static func prompt_mid(ci: CanvasItem, name: String, mid: Vector2, tint := Color
 	return r.size.x
 
 
-## A row of buttons and what they do, from `top` (its top left): [[button, words], ...]; a button "" is words alone.
-## Where the row ended.
+## A key the kit has no stone for (G), drawn by code in the stones' own colours, from `top` (version 141, Claude's
+## stand-in: the kit's keys are 14 by 15 with a darker lip under them). How wide it was.
+static func key_cap(ci: CanvasItem, top: Vector2, letter: String, tint := Color.WHITE) -> float:
+	var ink := Color(Color8(15, 11, 24), tint.a)
+	var w := maxf(14.0, ceilf(width(letter, "caps")) + 7.0)
+	ci.draw_rect(Rect2(top, Vector2(w, 13.0)), ink)
+	ci.draw_rect(Rect2(top + Vector2(1, 1), Vector2(w - 2.0, 11.0)), Color(Color8(194, 200, 160), tint.a))
+	ci.draw_rect(Rect2(top + Vector2(1, 1), Vector2(w - 2.0, 1.0)), Color(Color8(232, 228, 188), tint.a))
+	ci.draw_rect(Rect2(top + Vector2(0, 13), Vector2(w, 1.0)), Color(Color8(68, 98, 100), tint.a))
+	ci.draw_rect(Rect2(top + Vector2(1, 14), Vector2(w - 2.0, 1.0)), Color(Color8(68, 98, 100), tint.a))
+	text(ci, top + Vector2(0.0, 2.0), letter, "caps", ink, HORIZONTAL_ALIGNMENT_CENTER, w, false)
+	return w
+
+
+## How wide `prompts` draws a row (to its last word's end).
+static func prompts_width(items: Array) -> float:
+	var x := 0.0
+	var last := 0.0
+	for item in items:
+		var name := str(item[0])
+		if name.begins_with("key:"):
+			x += maxf(14.0, ceilf(width(name.substr(4), "caps")) + 7.0) + 4.0
+			name = ""
+		var got := prompt_piece(name) if name != "" else []
+		if not got.is_empty():
+			x += (got[1] as Rect2).size.x + 4.0
+		var words := str(item[1])
+		if words != "":
+			last = x + width(words, "text")
+			x = last + 13.0
+		else:
+			last = x
+			x += 3.0
+	return last
+
+
+## A row of buttons and what they do, from `top` (its top left): [[button, words], ...]; a button "" is words alone,
+## a button "key:G" a key drawn by `key_cap`. Where the row ended.
 static func prompts(ci: CanvasItem, top: Vector2, items: Array, tint := Color.WHITE) -> float:
 	var x := top.x
 	for item in items:
 		var name := str(item[0])
+		if name.begins_with("key:"):
+			x += key_cap(ci, Vector2(x, top.y), name.substr(4), tint) + 4.0
+			name = ""
 		var got := prompt_piece(name) if name != "" else []
 		if not got.is_empty():
 			var r: Rect2 = got[1]

@@ -1058,18 +1058,24 @@ static func is_stump(name: String) -> bool:
 ## A world felled in before version 138: its stumps become their trees' own (the tree that stood there is still
 ## known to the map, as it is what grows back). Returns how many changed.
 func own_stumps() -> int:
+	return own_stumps_on(map)
+
+
+## The same for a land that is not in a game yet (version 141: `highlands.gd` `lay_land` asks it on the land's own
+## thread, so that the first view painted beforehand already shows them; it reads nothing but the land).
+static func own_stumps_on(m: LandMap) -> int:
 	var n := 0
-	for s in map.things.duplicate():
+	for s in m.things.duplicate():
 		if str(s["n"]) != "pine_stump":
 			continue
-		var tree := map.taken(LandMap.thing_key(s))
+		var tree := m.taken(LandMap.thing_key(s))
 		if tree.is_empty():
 			continue
 		var own := stump_of(str(tree["n"]))
 		if own == "pine_stump":
 			continue
-		map.remove_thing(s)
-		map.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
+		m.remove_thing(s)
+		m.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
 		n += 1
 	return n
 
@@ -1081,10 +1087,15 @@ static func tree_wait() -> float:
 
 ## A world saved before version 133: its felled trees start their wait now.
 func date_felled() -> void:
-	var taken := map.taken_all()
+	date_felled_on(map)
+
+
+## (For a land not in a game yet: see `own_stumps_on`.)
+static func date_felled_on(m: LandMap) -> void:
+	var taken := m.taken_all()
 	for key in taken:
-		if thing_class(taken[key]) == "pine" and not map.regrow.has(key):
-			map.regrow_at(taken[key], map.age + tree_wait())
+		if thing_class(taken[key]) == "pine" and not m.regrow.has(key):
+			m.regrow_at(taken[key], m.age + tree_wait())
 
 
 ## The felled trees whose time has come stand again, where nobody can see (version 133). Returns how many.
@@ -2074,6 +2085,8 @@ func _draw_fresh() -> void:
 	h.fade = move_toward(h.fade, HIDE_UNDER if under else 1.0, 0.08)
 	if hud != null:
 		hud.bottom_fade = h.fade
+	if Hud.belt_up:
+		return                    # (version 141: the open satchel's belt is the bar; nothing of this one shows under it)
 	_fade = h.fade
 	draw_bar(panel, 0)
 	if not held.is_empty():
@@ -2119,21 +2132,9 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			Plain.cursor(ci, r, Color(Plain.SEL, fade))
 			if lit > 0.0:
 				Plain.box(ci, r, 8, _f(Color(Plain.SEL.r, Plain.SEL.g, Plain.SEL.b, 0.25 * lit)))
-		var what := slot_of(i, k)
 		var tint := _f(Color.WHITE if on else Color(0.75, 0.75, 0.75))
 		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
-		if k == WEAPON_SLOT:
-			if what != "":
-				_draw_weapon_slot(ci, i, r, tint)
-		elif k < FIRST_ITEM:
-			if what != "":
-				_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
-		elif what != "":
-			var count := h.bag.count(what)
-			# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
-			ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
-			var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
-			Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
+		draw_slot(ci, i, k, r, tint)
 	if not hints:
 		return
 	var use := use_rect(i)
@@ -2146,6 +2147,25 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	var ay := next.position.y + floorf(next.size.y * 0.5) - 3.0
 	for step in 3:
 		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(Plain.DIM))
+
+
+## What is in slot k of player i's bar, drawn in `r` (a slot's size): the weapon's glyph, a tool, or a thing and how
+## many of it there are. (Version 141: on its own, so that the open satchel's belt draws the same things in its loops.)
+func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
+	var h: Hand = hands[i]
+	var what := slot_of(i, k)
+	if what == "":
+		return
+	if k == WEAPON_SLOT:
+		_draw_weapon_slot(ci, i, r, tint)
+	elif k < FIRST_ITEM:
+		_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+	else:
+		var count := h.bag.count(what)
+		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
+		ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
+		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
+		Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 
 
 static func _prompt_size(name: String) -> Vector2:

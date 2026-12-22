@@ -25,12 +25,16 @@ const Settings := preload("res://scripts/settings.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Save := preload("res://scripts/save.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
+const Opening := preload("res://scripts/highlands/opening.gd")
+const GameBase := preload("res://scripts/game_base.gd")
 
 var title
 var game
 var online_menu
 var pick           # the screen where a character and a world are picked
-var forging        # "Forging the land...", while a Highlands world is made
+var forging        # the loading screen (the walker), while a Highlands world is made
+var making         # the work of opening that world while the screen plays (scripts/highlands/opening.gd), or null
+var open_times := {}   # how long the last world took to open: {land, paint} in seconds
 var opening := 0   # raised whenever the screen changes: a world still waiting to be made is not made after all
 var last_inputs: Array = []
 var notice := ""   # shown once on the title screen ("Your friend left the game.")
@@ -50,6 +54,15 @@ func _ready() -> void:
 		_start("highlands", [])
 	else:
 		_show_title()
+
+
+## The window shut while a world was being made: its thread is waited for, never left running.
+func _exit_tree() -> void:
+	if making != null:
+		making.abandon()
+		if is_instance_valid(making.game) and not making.game.is_inside_tree():
+			making.game.free()
+		making = null
 
 
 func _clear() -> void:
@@ -116,27 +129,67 @@ func _start(mode: String, inputs: Array, carry := {}, saves := {}) -> void:
 	last_inputs = inputs
 	_clear()
 	if mode == "highlands":
-		# Making the land takes a few seconds, all at once: "Forging the land..." is on the screen meanwhile.
-		var ticket := opening
-		var w: Dictionary = saves.get("world", {})
-		forging = Forging.new()
-		forging.world_name = str(w.get("name", "")) if not w.get("unsaved", false) else ""
-		forging.older = not w.is_empty() and SavePick.older_land(w)
-		add_child(forging)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		if ticket != opening:
-			return
-	game = {"cave": Cave, "highlands": Highlands}.get(mode, Arena).new()
+		_open_highlands(inputs, carry, saves)
+		return
+	game = {"cave": Cave}.get(mode, Arena).new()
 	game.inputs = inputs
 	if mode == "cave":
 		# The stairs at the end of the cave lead out onto the Highlands, with what you built.
 		game.leads_outside = true
 		game.go_outside.connect(_out_of_cave, CONNECT_DEFERRED)
-	elif mode == "highlands":
-		game.carry = carry
-		game.characters = saves.get("characters", [])
-		game.world_save = saves.get("world", {})
+	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	add_child(game)
+
+
+## Opens a Highlands world behind the loading screen (version 141: the walker keeps walking, because the land is made
+## on a thread of its own and its first view on the painting threads: scripts/highlands/opening.gd). The game is kept
+## in `making`, out of the tree and out of `game`, until its land is there; if the screen changes meanwhile
+## (`opening` is no longer this call's ticket) the work is waited for and thrown away.
+func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> void:
+	var ticket := opening
+	var w: Dictionary = saves.get("world", {})
+	forging = Forging.new()
+	forging.world_name = str(w.get("name", "")) if not w.get("unsaved", false) else ""
+	forging.older = not w.is_empty() and SavePick.older_land(w)
+	forging.who = GameBase.CHARACTERS[0]
+	add_child(forging)
+	var screen = forging
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if ticket != opening:
+		return
+	var g = Highlands.new()
+	g.inputs = inputs
+	g.carry = carry
+	g.characters = saves.get("characters", [])
+	g.world_save = saves.get("world", {})
+	var job := Opening.new()
+	making = job
+	job.start(g)
+	while not job.tick():
+		await get_tree().process_frame
+		if ticket != opening:
+			job.abandon()
+			g.free()
+			if making == job:
+				making = null
+			return
+	open_times = job.times
+	making = null
+	if g.welcome and is_instance_valid(screen):
+		# The game fades in from cream: the loading screen goes to that cream first, so that the short stop while the
+		# game's nodes are made is on a flat screen.
+		screen.leave()
+		await screen.left
+		if ticket != opening:
+			g.free()
+			return
+		await get_tree().process_frame
+		if ticket != opening:
+			g.free()
+			return
+	game = g
 	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	add_child(game)

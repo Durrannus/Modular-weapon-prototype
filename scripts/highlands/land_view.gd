@@ -86,6 +86,8 @@ var _dig_tasks := {}                    # task id -> whether it runs at high pri
 var _dig_high := 0                      # such jobs running at high priority now (never more than `dig_cap()`)
 var _dig_out := 0                       # such jobs whose pictures have not been taken yet
 var _body_due := {}                     # chunk key -> true: what stops you there is to be made again (`changed`)
+var ready_made := {}                    # chunk key -> [picture, light]: painted before the view was made (the loading
+										# screen, version 141); `_ensure` puts each up where it would have asked for it
 
 
 func _ready() -> void:
@@ -170,7 +172,13 @@ static func foot_offset(name: String, snow: bool, flip: bool, w: float) -> Vecto
 ## block appears then the world appears": a whole chunk past the screen's edge, not 0.6 of one, so a walk never
 ## reaches a chunk before its picture.)
 func _wanted() -> Rect2i:
-	var view: Rect2 = rig.view_rect().grow(CHUNK * AHEAD)
+	return wanted_in(rig.view_rect())
+
+
+## The same for any part of the world on screen (version 141: the loading screen paints the first view's chunks before
+## there is a camera, from where the players will stand).
+static func wanted_in(on_screen: Rect2) -> Rect2i:
+	var view: Rect2 = on_screen.grow(CHUNK * AHEAD)
 	var c0 := Vector2i(floori(view.position.x / CHUNK), floori(view.position.y / CHUNK))
 	var c1 := Vector2i(floori(view.end.x / CHUNK), floori(view.end.y / CHUNK))
 	return Rect2i(c0, c1 - c0 + Vector2i.ONE)
@@ -309,6 +317,15 @@ func _ensure(cx: int, cy: int) -> void:
 	c["body"] = _make_body(cx, cy)
 	_stand_things(c)
 	chunks[key] = c
+	if ready_made.has(key):
+		# (Painted already, while the loading screen showed: version 141. It is the land as it is now, so it goes up as
+		# the newest picture asked for.)
+		var made: Array = ready_made[key]
+		ready_made.erase(key)
+		if not _asked.has(key):
+			_asks += 1
+			_show(key, made[0], made[1], _asks)
+			return
 	if not _asked.has(key):       # (a picture asked for before the chunk was let go is still on its way)
 		_asks += 1
 		# (Low priority, as the repaints: a high-priority task may take every core and the game's own tick waits. Version
@@ -432,13 +449,19 @@ func _restand(key: int) -> void:
 func _paint(key: int, cx: int, cy: int, m: LandMap, ask := 0) -> void:
 	if _closing:
 		return
+	var made := paint_one(m, cx, cy)
+	_mutex.lock()
+	_painted.append([key, made[0], made[1], ask])
+	_mutex.unlock()
+
+
+## One chunk's picture and its light, [Image, light], from `m`: a copy of the land that is this job's own
+## (`LandMap.frozen()`). Runs on a painting thread; it needs no view (the loading screen asks it too: version 141).
+static func paint_one(m: LandMap, cx: int, cy: int) -> Array:
 	m.hide_buried(cx, cy)         # (ore nobody has dug to is painted as rock: version 133)
 	var ore: Array = []
 	var img := Painter.paint(m, cx, cy, ore)
-	var light := LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))
-	_mutex.lock()
-	_painted.append([key, img, light, ask])
-	_mutex.unlock()
+	return [img, LandLight.make(m, cx, cy, ore, not img.has_meta("painted"))]
 
 
 func _take_painted() -> void:

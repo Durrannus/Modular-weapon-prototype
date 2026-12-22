@@ -1691,7 +1691,7 @@ func _draw_hud() -> void:
 		if Hud.fresh(players.size()):
 			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
 			# their own, right of it.
-			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var fade := Hud.top_fade()
 			ItemArt.draw(panel, "hud_coin", r.position, 1.0, Color(1, 1, 1, fade))
 			Plain.text(panel, r.position + Vector2(13, 0.5), str(purse.coins), "text", Color(Plain.CREAM.lerp(AMBER, lit_c), fade))
 			var kept_at := kept_rect(i)

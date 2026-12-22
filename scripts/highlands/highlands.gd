@@ -133,7 +133,27 @@ var _saved_text := {}           # a save's name -> what was last written for it,
 var _saved_at := {}             # a save's name -> when
 
 
-func _ready() -> void:
+## OPENING A WORLD IN THREE PARTS (version 141, the loading screen's walker: he must keep walking while the land is
+## made, and `_ready` used to do everything in one go with the screen standing still):
+##   `begin()`     the rules, the light's clock and the world's number. On the main thread.
+##   `lay_land()`  the land from its number, the plans of what is on it, what is cut and stood on it every time, and a
+##                 save's digging done to it again. It touches nothing but this object and the land it makes (the
+##                 art it reads goes through `Art.json`, which is locked), so the loading screen runs it on a thread
+##                 of its own (scripts/highlands/opening.gd), and then paints the first view's chunks on the painting
+##                 threads into `first_view`.
+##   `_ready()`    everything else: the nodes. It calls the two above itself where nobody has (the checks, which
+##                 `add_child` a game and have it whole when that returns: nothing changes for them).
+## The same number gives the same land whichever way it is opened: tests/highlands_opening.gd.
+var first_view := {}            # chunk key -> [its picture, its light], painted while the loading screen showed
+var first_view_used := 0        # how many of them went up (0 where the land changed after they were painted)
+var _begun := false
+var _laid := 0                  # the land's mark (`LandMap.mark()`) as `lay_land` left it
+
+
+func begin() -> void:
+	if _begun:
+		return
+	_begun = true
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
@@ -155,6 +175,9 @@ func _ready() -> void:
 				world_seed = int(a.substr(5))
 	if world_seed <= 0:
 		world_seed = 100000 + randi() % 900000     # six figures: easy to read out
+
+
+func lay_land() -> void:
 	map = WorldGen.make(world_seed)
 	# Where the chests stand is worked out from the land as it was made, before a save's digging and felling are
 	# done to it again: the same world always has the same chests in the same places.
@@ -201,11 +224,24 @@ func _ready() -> void:
 		var age = world_save.get("age", 0.0)
 		if age is float or age is int:
 			map.age = maxf(float(age), 0.0)
+		# An older save's felled trees (their wait: version 133; their own stumps: version 138) are put right here
+		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
+		Tools.date_felled_on(map)
+		Tools.own_stumps_on(map)
+	_laid = map.mark()
+
+
+func _ready() -> void:
+	begin()
+	if map == null:
+		lay_land()
 	_make_world()
 	land = LandView.new()
 	land.map = map
 	land.world = world
 	land.rig = rig
+	land.ready_made = first_view         # (the first view's pictures, where the loading screen painted them: version 141)
+	first_view = {}
 	add_child(land)
 	snowfall = Snow.new()
 	snowfall.name = "Snowfall"
@@ -369,7 +405,14 @@ func _ready() -> void:
 			folk.chart = charts
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
+	# The first view's pictures were painted from the land as `lay_land` left it. If anything since has changed what a
+	# painter reads (nothing does today), they are thrown away and the view paints its own, as it always did.
+	if not land.ready_made.is_empty() and map.mark() != _laid:
+		land.ready_made.clear()
+	first_view_used = land.ready_made.size()
 	land.prime()
+	first_view_used -= land.ready_made.size()      # (those nobody wanted stay behind: none, if the camera starts where it was thought to)
+	land.ready_made.clear()
 	# The cave mouth, set into the hill north of the clearing.
 	var mouth_feet := Vector2(map.mouth.x * 16 + 8, (map.mouth.y + 1) * 16)
 	land.stand("cave_mouth", mouth_feet)
@@ -494,6 +537,7 @@ func _exit_tree() -> void:
 	Art.solid_backings = false
 	HudScript.new_look = false
 	HudScript.covered = false
+	HudScript.belt_up = false
 	LandLight.reset()
 	Foe.fires = []
 	PlayerScript.SIZE = 1.0
@@ -752,6 +796,7 @@ func save_now(leaving := false, tell := true) -> bool:
 ## The clock: how long each save has been played, and the autosave.
 func _process(delta: float) -> void:
 	HudScript.covered = packs != null and packs.any_open()      # (version 135: the world dims under the HUD)
+	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	if note_panel != null and (save_note > 0.0 or note_panel.visible):
 		save_note = maxf(save_note - delta, 0.0)
 		note_panel.visible = save_note > 0.0
@@ -859,6 +904,7 @@ var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu
 ## again by itself: everything is asked to.
 func screens_changed() -> void:
 	HudScript.covered = packs != null and packs.any_open()
+	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
 	# the screens are hidden while it is open and shown again after.
 	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK)
