@@ -1,21 +1,27 @@
-# Test version 137 (Windows)
+# Aldervast, test version 138 (Windows)
 
-Download: [test Version137.zip](test%20Version137.zip) (101 MB), then press "Download raw file".
+Aldervast is the game's working title. Until now it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
+
+Download: [test Version138.zip](test%20Version138.zip) (85 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version137.exe".
+2. Double-click "test Version138.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version137 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version138 - changes.txt" lists what changed.
 
-## What changed in version 137
+## What changed in version 138
 
-- Darren's test notes of 19 December. The forge: every weapon fits inside the ring, rune icons sit inside their seats, and the seats sit side by side as one group at the top.
-- No more grey blocks: the land paints faster and nearest first, and after a fall the screen stays dark until the cave mouth is painted.
-- Every item goes into the inventory, weapon parts too; using the forge keeps the parts you carry.
-- Pip teaches bronze for the goat-hide rug (made at the workbench), not coins. Ore only glows with Ore Sense.
-- A mined wall goes at once, a rockslide shows as it lands, lamplight fades instead of stopping, painted trees sway and fall as themselves, Ghostwield's ghost replays your swing, and Rattlecrown's fist stays on his arm facing left.
+- The game is called Aldervast on the window and the title screen (a working title). Your saves are untouched.
+- No light is cut off: lanterns, the cave mouth, the Roost's fire, embers and the small light you carry all fade and follow the painted rock. The dark inside a tunnel fades in too, and you grow dim behind rock a little at a time.
+- The lantern post stands at every lamp, and trees shake, fall and leave their own stumps.
+- Controller: hold the right stick's click for the whole map (a tap still swaps the weapon). In a fight A only dodges and Y uses things.
+- A smaller download: 85 MB, where version 137 was 101 MB.
+
+## Version 137, in short
+
+- The 19 December test notes: every weapon fits inside the forge's ring with its seats side by side, no more grey blocks, every item (parts too) goes into the inventory, Pip teaches bronze for the goat-hide rug, and ore only glows with Ore Sense.
 
 ## Version 136, in short
 
