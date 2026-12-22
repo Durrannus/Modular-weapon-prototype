@@ -1,7 +1,7 @@
 // The Highlands' light on the land (version 68: step 3 of the new look, after the Art builder's light concept v2/v4).
 // Every chunk of painted land is drawn through this, with what scripts/highlands/land_light.gd worked out for it.
-// What lies away from light takes the light of where it is: daylight out in the open, the dark under the hill (three
-// hard steps, deeper the further from open ground), night if the lab's day and night is on. Away from daylight its
+// What lies away from light takes the light of where it is: daylight out in the open, the dark under the hill (deeper the
+// further from open ground: three hard steps until version 138, the pools' dithered steps since, `dark_steps`), night if the lab's day and night is on. Away from daylight its
 // colours go part way to their own brightness in a cool hue, so the dark is blue-violet, not muddy. Lamps, fires and
 // everybody's small light light pools: in fine steps dithered into each other since version 78 (Darren: "can we smooth
 // the rings? They look quite harsh"; LandLight.RING_SOFT and RING_STEPS, the lab's), the three hard steps with a
@@ -36,6 +36,7 @@ uniform float ring_soft = 1.0;          // 0: the hard rings of version 68; 1: n
 uniform float ring_steps = 6.0;         // how many steps a pool has when soft
 uniform bool only_light = false;        // a check's switch (version 138): draw only how much pool light each pixel takes, as a grey
 uniform bool only_kind = false;         // and another: draw only what each pixel is painted as (white ground, grey a face, black a top)
+uniform bool only_dark = false;         // and a third: draw only the dark under the hill (white open, black the deepest)
 uniform bool painted = false;           // version 128: the painted land marks its rock's tops in the picture's alpha,
                                         // pixel by pixel; there the dark under the hill falls on the tops too.
                                         // (Version 138, painted_land.gd TOP_A: 255 ground; 200 to 254 a top; 1 to
@@ -267,6 +268,15 @@ float pool(float dd, float full, vec2 w) {
 	return in_steps(pool_share(dd, full), w);
 }
 
+// The dark under the hill at a point (0 out in the open, 1 the deepest), in steps. With hard rings (ring_soft 0): the
+// three bands of version 68, a checker where two meet. Soft (version 138, Darren: "we don't want it to be cut off
+// like the lantern was. We want to keep that for all lighting", and of a cave's way in, "it just gets cut off rather
+// than fading"): the bands' edges were straight lines across a tunnel's floor and through a lantern's pool, so the
+// dark now comes on like a pool goes out, in ring_steps steps dithered right into each other.
+float dark_steps(float v, vec2 w) {
+	return ring_soft > 0.0 ? in_steps(clamp(v, 0.0, 1.0), w) : steps3(v, w);
+}
+
 void fragment() {
 	vec4 base = texture(TEXTURE, UV);
 	vec3 B = base.rgb;
@@ -304,7 +314,7 @@ void fragment() {
 	vec4 t01 = texelFetch(tiles, ivec2(a.x, b.y), 0);
 	vec4 t11 = texelFetch(tiles, b, 0);
 	vec4 tm = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
-	float dark = (top && !painted) ? 0.0 : steps3(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
+	float dark = (top && !painted) ? 0.0 : dark_steps(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
 	float snow = smoothstep(0.0, 1.0, tm.b);
 	vec3 away = mix(mix(vec3(1.0), night_col, night), deep_col, dark);
 	away *= mix(vec3(1.0), mix(snow_day, snow_night, night), snow);
@@ -406,6 +416,8 @@ void fragment() {
 	}
 	if (only_light) {
 		col = vec3(L);
+	} else if (only_dark) {
+		col = vec3(1.0 - dark);
 	} else if (only_kind) {
 		col = vec3(top ? 0.0 : (face ? 0.5 : 1.0));
 	}

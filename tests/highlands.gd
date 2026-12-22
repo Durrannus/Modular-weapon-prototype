@@ -1499,8 +1499,9 @@ func _game(seed_value: int, players := 1, carry := {}):
 
 # --- The light (version 68) -----------------------------------------------------------------
 
-## Step 3 of the new look (the Art builder's light concept): daylight in the open, dark under the hill in three steps,
-## lamps lighting pools that the rock's top stops, a lab switch for day and night.
+## Step 3 of the new look (the Art builder's light concept): daylight in the open, dark under the hill (in three
+## steps then; fading in since version 138), lamps lighting pools (stopped by the rock's top then; dimmed by rock in the
+## way since version 138), a lab switch for day and night.
 func _light() -> void:
 	var m := WorldGen.make(1)
 	m.index()
@@ -1597,6 +1598,28 @@ func _light() -> void:
 	_check(best - least > 0.3 and jump < (best - least) * 0.25, "a tint fades round a corner of rock, with no jump (dark %.2f, lit %.2f, the biggest step in one pixel %.3f)" % [least, best, jump])
 	_check(is_equal_approx(LandLight.rock_between(corner, Vector2(150, 40), Vector2(190, 40)), 16.0) and LandLight.rock_between(corner, Vector2(150, 120), Vector2(190, 120)) == 0.0, "the rock on a light's way is measured tile by tile (a tile of wall is 16, past its end there is none)")
 	fake["rock"] = rock
+	# The dark under the hill comes on the same way (version 138): somebody walking into a tunnel grows dim a little at
+	# a time, as the ground under them does, not in the three jumps of the old bands.
+	var ramp := PackedFloat32Array()
+	ramp.resize(LandLight.W * LandLight.W)
+	for j in LandLight.W:
+		for i in LandLight.W:
+			ramp[j * LandLight.W + i] = clampf(float(i - LandLight.PADT - 2) / 4.0, 0.0, 1.0)
+	var bare := PackedByteArray()
+	bare.resize(LandLight.W * LandLight.W)
+	var way_in := {"origin": Vector2.ZERO, "dark": ramp, "snow": fake["snow"], "rock": bare}
+	var dim_jump := 0.0
+	var dim_last := -1.0
+	var dim_lo := 9.0
+	var dim_hi := 0.0
+	for x in range(16, 140):
+		var v := LandLight.sample(way_in, PackedVector4Array(), Vector2(float(x), 100.0)).r
+		if dim_last >= 0.0:
+			dim_jump = maxf(dim_jump, absf(v - dim_last))
+		dim_last = v
+		dim_lo = minf(dim_lo, v)
+		dim_hi = maxf(dim_hi, v)
+	_check(dim_hi - dim_lo > 0.4 and dim_jump < 0.03, "a tint grows dim a little at a time going under the hill (open %.2f, deep %.2f, the biggest step in one pixel %.3f)" % [dim_hi, dim_lo, dim_jump])
 	# Smooth pools (version 78, Darren: "can we smooth the rings? They look quite harsh"): full in the middle, nothing
 	# past the rim, less and less between with no ring's jump, and the dither averaging out to the fade itself.
 	var was_soft := LandLight.RING_SOFT

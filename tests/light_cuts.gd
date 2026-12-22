@@ -8,6 +8,8 @@ extends SceneTree
 ## at once, as it did on the tiles' lines before. One jump is the land's own shape and is let be: where a wall's
 ## painted face meets the rock's top (the top edge of a wall, or the corner where a side wall begins), found with the
 ## shader's other switch `only_kind`. There the light follows the painted rock, which is what is wanted.
+## The dark under the hill is looked at the same way wherever a place has both dark and open ground in view
+## (`only_dark`): it fades in dithered steps and draws no band's edge across a tunnel's floor (`Cuts.steepest`).
 ##
 ## It needs a window:
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- out=<folder>/]
@@ -65,20 +67,25 @@ func _beside(m, at: Vector2) -> Vector2:
 
 
 ## Everything but the land's own pictures out of sight (the player stays "visible", so their small light stays).
-func _only_land(g, on: bool, kinds := false) -> void:
+func _only_land(g, on: bool, kinds := false, dark := false) -> void:
 	var keep := {}
 	for key in g.land.chunks:
 		var s = g.land.chunks[key]["sprite"]
 		if s == null:
 			continue
-		(s.material as ShaderMaterial).set_shader_parameter("only_light", on and not kinds)
+		(s.material as ShaderMaterial).set_shader_parameter("only_light", on and not kinds and not dark)
 		(s.material as ShaderMaterial).set_shader_parameter("only_kind", on and kinds)
+		(s.material as ShaderMaterial).set_shader_parameter("only_dark", on and dark)
 		var n: Node = s
 		while n != null:
 			keep[n] = true
 			n = n.get_parent()
 	if not on:
 		return
+	# (The Roost's smoke is shown again every tick, so it is told to draw nothing.)
+	if g.folk != null and g.folk.smoke != null:
+		g.folk.smoke.folk = null
+		g.folk.smoke.queue_redraw()
 	var todo: Array = [root]
 	while not todo.is_empty():
 		var n: Node = todo.pop_back()
@@ -117,6 +124,22 @@ func _look(g, name: String, stand: Vector2) -> void:
 	var cuts := Cuts.cuts(probe.get_data(), kinds.get_data(), probe.get_width(), probe.get_height())
 	_check(most > 60, "%s: there is light to look at (the brightest %d of 255)" % [name, most])
 	_check(cuts.is_empty(), "%s: no light is cut off in a straight line%s" % [name, Cuts.words(cuts)])
+	# The dark under the hill is light too: it comes on in dithered steps as a pool goes out, with no band's edge
+	# drawn across a tunnel's floor (the shader's third switch, `only_dark`).
+	_only_land(g, true, false, true)
+	await _frames(4)
+	var shade := root.get_texture().get_image()
+	if out != "":
+		shade.save_png(out + name + "_dark.png")
+	shade.convert(Image.FORMAT_L8)
+	var least := 255
+	var top := 0
+	for b in shade.get_data():
+		least = mini(least, b)
+		top = maxi(top, b)
+	if top - least > 60:
+		var steep := Cuts.steepest(shade.get_data(), shade.get_width(), shade.get_height())
+		_check(steep < Cuts.BAND, "%s: the dark under the hill fades in, with no band's edge (its steepest step %.3f of the whole, under %.2f)" % [name, steep, Cuts.BAND])
 	_only_land(g, false)
 	# (What was hidden stays hidden: only the land is looked at from here on.)
 

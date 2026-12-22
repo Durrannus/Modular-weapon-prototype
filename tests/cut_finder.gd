@@ -8,6 +8,7 @@ extends RefCounted
 const STEP := 0.18          # the light jumps this much between two 4 x 4 blocks of pixels side by side ...
 const SHARP := 0.10         # ... and that much more than it changes just before and just after (a ramp does not)
 const RUN := 24             # so many pixels in a row (a tile is 40)
+const BAND := 0.10          # the dark under the hill never changes this much between two blocks side by side: `steepest`
 
 
 ## The straight cuts: [[x, y, length, "row" or "column"]]. `d`: the light, a byte a pixel (0 none, 255 the most).
@@ -93,3 +94,26 @@ static func _kind(kd: PackedByteArray, w: int, h: int, x: int, y: int) -> int:
 			var v: int = kd[mini(y + dy, h - 1) * w + mini(x + dx, w - 1)]
 			n[0 if v < 64 else (1 if v < 192 else 2)] += 1
 	return 0 if n[0] >= n[1] and n[0] >= n[2] else (1 if n[1] >= n[2] else 2)
+
+
+## The biggest change between two 4 x 4 blocks of pixels side by side, or one over the other, as a share of the whole
+## range (0 to 1). For the dark under the hill: it fades, in steps dithered 4 x 4 into each other, so no two blocks
+## differ by much (about 0.03 at its steepest); the three bands it came on in before version 138 stepped a sixth of
+## the range at each edge's checker, and a third without one. `BAND` is the most let through.
+static func steepest(d: PackedByteArray, w: int, h: int) -> float:
+	var iw := w + 1
+	var I := PackedInt32Array()
+	I.resize(iw * (h + 1))
+	for y in h:
+		var row := 0
+		for x in w:
+			row += d[y * w + x]
+			I[(y + 1) * iw + x + 1] = I[y * iw + x + 1] + row
+	var most := 0
+	for y in range(0, h - 7, 4):
+		for x in range(0, w - 7, 4):
+			var a := I[(y + 4) * iw + x + 4] - I[y * iw + x + 4] - I[(y + 4) * iw + x] + I[y * iw + x]
+			var right := I[(y + 4) * iw + x + 8] - I[y * iw + x + 8] - I[(y + 4) * iw + x + 4] + I[y * iw + x + 4]
+			var below := I[(y + 8) * iw + x + 4] - I[(y + 4) * iw + x + 4] - I[(y + 8) * iw + x] + I[(y + 4) * iw + x]
+			most = maxi(most, maxi(absi(right - a), absi(below - a)))
+	return float(most) / 4080.0

@@ -3,7 +3,9 @@ extends RefCounted
 ## of 25 November).
 ##
 ## Out in the open it is daylight, and the land looks as it is painted. Under the hill it grows dark: a tunnel or a
-## room somebody dug goes darker in three hard steps the further it is from open ground, and its lamps light pools.
+## room somebody dug goes darker the further it is from open ground (in three hard steps until version 138; since then
+## in the pools' fine dithered steps, so no band's edge is drawn across a tunnel: the shader's `dark_steps`, and
+## `sample` here), and its lamps light pools.
 ## Since version 78 (Darren, 28 November: "can we smooth the rings? They look quite harsh") a pool is bright out to the
 ## old inner ring, then fades straight down to nothing just past the old rim, in RING_STEPS fine steps that a 4 x 4
 ## ordered dither blends into each other (`pool`); before, it was three hard steps with a one-pixel checker where two
@@ -360,7 +362,9 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 	var q := p / float(T) - Vector2(0.5, 0.5) + Vector2(PADT, PADT)
 	var dk := _bilinear(d["dark"], q)
 	var sn := _bilinear(d["snow"], q)
-	var steps := clampf(floorf(dk * 3.0 + 0.09) / 3.0, 0.0, 1.0)
+	# (The dark in the shader's steps: the three bands of version 68 when the rings are hard; soft, what its dither
+	# averages to, the dark itself: version 138.)
+	var steps := clampf(dk, 0.0, 1.0) if smooth() else clampf(floorf(dk * 3.0 + 0.09) / 3.0, 0.0, 1.0)
 	away = away.lerp(deep_col(), steps)
 	var cool := SNOW_DAY.lerp(SNOW_NIGHT, night)
 	sn = sn * sn * (3.0 - 2.0 * sn)
