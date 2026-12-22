@@ -1,23 +1,27 @@
-# Aldervast, test version 138 (Windows)
+# Aldervast, test version 139 (Windows)
 
-Aldervast is the game's working title. Until now it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
+Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version138.zip](test%20Version138.zip) (85 MB), then press "Download raw file".
+Download: [test Version139.zip](test%20Version139.zip) (85 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version138.exe".
+2. Double-click "test Version139.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version138 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version139 - changes.txt" lists what changed.
 
-## What changed in version 138
+## What changed in version 139
 
-- The game is called Aldervast on the window and the title screen (a working title). Your saves are untouched.
-- No light is cut off: lanterns, the cave mouth, the Roost's fire, embers and the small light you carry all fade and follow the painted rock. The dark inside a tunnel fades in too, and you grow dim behind rock a little at a time.
-- The lantern post stands at every lamp, and trees shake, fall and leave their own stumps.
-- Controller: hold the right stick's click for the whole map (a tap still swaps the weapon). In a fight A only dodges and Y uses things.
-- A smaller download: 85 MB, where version 137 was 101 MB.
+- The pickaxe, the axe and the mallet swing in their approved moves, seen from the front, the side and behind. The chips, the spark and the sound come on the frame the tool hits.
+- Digging is as fast as it was. To see the swing at the speed it was drawn for, open the lab (L, or Start then Lab), page Players, group Tools.
+- The legs keep walking under a swinging tool, so digging a tunnel no longer slides the body along.
+- A black square no longer flashes on the tile you strike.
+- The dead straight line in lit rock is gone: the rock tops are painted from joined copies of the approved paintings.
+
+## Version 138, in short
+
+- The game is called Aldervast (a working title), no light is cut off, the lantern post and the trees' own fall are in, the whole map is on a held right stick, and in a fight A only dodges.
 
 ## Version 137, in short
 
