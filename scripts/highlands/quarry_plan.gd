@@ -366,9 +366,9 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 			was.append(LandMap.FLOOR)
 			map.kinds[i] = LandMap.ROCK
 			map.veil_of[i] = v
-		# What is left in it: fallen stone. (The hook and its key are quarry.gd's. No barrel: it would be taken for a keg.)
-		var things: Array = [
-			{"n": "rubble", "x": (room.end.x - 1) * 16 + 8, "y": (room.end.y - 1) * 16 + 10, "f": false}]
+		# (Nothing else lies in it: the hook and its key are quarry.gd's, a barrel would be taken for a keg, and the
+		# kit's rubble is still an old picture.)
+		var things: Array = []
 		map.veils.append({"pocket": -1, "pockets": [], "tiles": tiles, "kinds": was, "things": things, "plants": [], "decals": [],
 			"lamps": [], "animals": [], "hidden": true, "wall": wall, "hut": true})
 		hut["veil"] = v

@@ -110,38 +110,34 @@ def rockfall():
                 d.point((x, y + 2), fill=INK)
         im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", im.size, 0), mask))
         frames.append(im)
-    # Open: the halves that are left, low, against the rock either side of the way.
-    def shard(piece, box, flip=False):
-        p = piece.transpose(Image.FLIP_LEFT_RIGHT) if flip else piece
-        p = p.crop(box)
-        d = ImageDraw.Draw(p)
-        # its broken edge, dark
-        return p
+    # Open: broken stone lying along the rock either side of the way, small pieces of the boulders' own colours, each
+    # with its top lit from the upper left, its front in shade and a dark outline, the nearer over the further.
+    def lump(im, cx, foot, w, h, moss):
+        """One broken stone, w wide and h high, its foot at (cx, foot)."""
+        d = ImageDraw.Draw(im)
+        x0, x1, y1, y0 = cx - w // 2, cx - w // 2 + w - 1, foot, foot - h + 1
+        cut = rnd.randint(1, max(w // 4, 1)); cut2 = rnd.randint(1, max(w // 3, 1)); fold = y0 + max(h * 2 // 5, 2)
+        d.polygon([(x0 + cut, y0), (x1 - cut2, y0), (x1, fold), (x1 - 1, y1), (x0 + 1, y1), (x0, fold + 1)], fill=(70, 78, 86, 255), outline=INK)
+        d.polygon([(x0 + cut + 1, y0 + 1), (x1 - cut2 - 1, y0 + 1), (x1 - 2, fold), (x0 + 1, fold)], fill=(150, 160, 166, 255))
+        d.line((x0 + cut + 1, y0 + 1, x1 - cut2 - 1, y0 + 1), fill=(190, 199, 203, 255))
+        d.line((x0 + w // 2, fold + 1, x0 + w // 2 - 1, y1 - 1), fill=(48, 54, 62, 255))
+        d.rectangle((x0 + 1, fold + 1, x0 + w // 2 - 2, y1 - 1), fill=(98, 107, 114, 255))
+        if moss:
+            d.line((x0 + cut + 1, y0 + 1, x0 + cut + max(w // 3, 2), y0 + 1), fill=(140, 134, 48, 255))
+            d.line((x0 + cut, y0 + 2, x0 + cut + max(w // 4, 1), y0 + 2), fill=(108, 106, 40, 255))
     for across in (False, True):
         im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        low_b = B["boulder_b"]          # 60 x 34
-        low_c = B["boulder_c"]          # 52 x 42
         if not across:
             # the way goes up or down the screen: rock to the left and right
-            im.alpha_composite(low_c.crop((0, 14, 17, 42)), (X0 - 2, Y0 + 20))
-            im.alpha_composite(low_b.crop((0, 8, 16, 34)), (X0 - 3, Y0 + 52))
-            im.alpha_composite(low_b.transpose(Image.FLIP_LEFT_RIGHT).crop((44, 6, 60, 34)), (X0 + 66, Y0 + 12))
-            im.alpha_composite(low_c.transpose(Image.FLIP_LEFT_RIGHT).crop((34, 12, 52, 42)), (X0 + 65, Y0 + 46))
-            edges = [(X0 + 14, Y0 + 22, X0 + 14, Y0 + 47), (X0 + 12, Y0 + 54, X0 + 12, Y0 + 77), (X0 + 66, Y0 + 14, X0 + 66, Y0 + 39), (X0 + 65, Y0 + 48, X0 + 65, Y0 + 75)]
+            row = [(5, 14, 16, 13), (75, 17, 17, 14), (12, 24, 10, 8), (68, 29, 9, 7), (3, 34, 14, 12), (77, 42, 14, 12), (9, 46, 17, 14), (69, 52, 12, 9),
+                (3, 60, 12, 10), (76, 64, 18, 15), (14, 66, 9, 7), (6, 78, 19, 16), (66, 73, 9, 7), (74, 79, 13, 10)]
         else:
             # the way goes across the screen: rock above (its face) and below
-            im.alpha_composite(low_b.crop((0, 6, 44, 24)), (X0 + 2, Y0 + 2))
-            im.alpha_composite(low_c.transpose(Image.FLIP_LEFT_RIGHT).crop((8, 10, 46, 30)), (X0 + 40, Y0 + 0))
-            im.alpha_composite(low_c.crop((2, 22, 44, 42)), (X0 + 4, Y0 + 62))
-            im.alpha_composite(low_b.transpose(Image.FLIP_LEFT_RIGHT).crop((10, 16, 56, 34)), (X0 + 34, Y0 + 64))
-            edges = [(X0 + 2, Y0 + 19, X0 + 45, Y0 + 19), (X0 + 40, Y0 + 19, X0 + 77, Y0 + 19), (X0 + 4, Y0 + 62, X0 + 45, Y0 + 62), (X0 + 34, Y0 + 64, X0 + 79, Y0 + 64)]
-        a = im.getchannel("A")
-        for x0, y0, x1, y1 in edges:
-            for x in range(x0, x1 + 1):
-                for y in range(y0, y1 + 1):
-                    if 0 <= x < W and 0 <= y < H and a.getpixel((x, y)) > 0:
-                        im.putpixel((x, y), CRACK if (x * 7 + y * 3) % 5 else (60, 66, 72, 255))
+            row = [(6, 13, 15, 12), (22, 11, 18, 11), (38, 13, 12, 10), (54, 11, 17, 11), (72, 14, 15, 13), (30, 19, 9, 7), (64, 20, 9, 7),
+                (8, 76, 17, 13), (25, 79, 14, 10), (42, 77, 18, 13), (60, 79, 12, 9), (74, 77, 14, 12), (34, 70, 8, 6), (54, 69, 9, 7)]
+        for k, (x, foot_y, w, h) in enumerate(sorted(row, key=lambda r: r[1])):
+            lump(im, X0 + x, Y0 + foot_y, w, h, k % 3 == 0)
         # stone scattered on the floor between them
         for k in range(26):
             x = rnd.randrange(X0 + 6, X0 + 74); y = rnd.randrange(Y0 + 8, Y0 + 76)
