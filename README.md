@@ -1,23 +1,27 @@
-# Aldervast, test version 140 (Windows)
+# Aldervast, test version 141 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version140.zip](test%20Version140.zip) (81 MB), then press "Download raw file".
+Download: [test Version141.zip](test%20Version141.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version140.exe".
+2. Double-click "test Version141.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version140 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version141 - changes.txt" lists what changed.
 
-## What changed in version 140
+## What changed in version 141
 
-- The hammer's lift, the sword's edge turned into the swing and the bow rolling as it comes up to the shot, facing you and facing away, for every hammer, sword and bow. The staff is unchanged.
-- The elite slinger's boulder and Rattlecrown's falling scrap turn smoothly, and the scrap falls on its shadow.
-- A broken rock tile shows its real picture at once: the grey square that sat on it for half a second is gone with the first pickaxe and rare with a bronze one.
-- A pale upright block in dug rock is closed: a wall face's side blends into the rock, with a rounded corner.
-- Only looks change: no timing, hit, reach or damage is different.
+- The inventory is an open leather satchel with a belt under it, and the title, the character and world pickers and the loading screen have Aldervast's own look (stand-ins until the proper art). Buttons and saves are as they were.
+- A tool's swing is slower and each blow is worth more: every tile, tree, chest and cage takes exactly as long as before.
+- A Scrap Brute whose shield breaks is drawn without it, and the shield cracks into pieces that tumble and lie at his feet. The Warlord's come after 3 January.
+- A rockslide's new rock is painted without taking every thread from the game.
+- Next, in version 142: the problem list of 22 December (land loading late, ore blocks, rockfalls, tools in hand, animals, the glow, snow, the Den's entrance).
+
+## Version 140, in short
+
+- The hammer's lift, the sword's edge and the bow's roll, turning boulders and scrap, and a broken rock tile showing its real picture at once.
 
 ## Version 139, in short
 
