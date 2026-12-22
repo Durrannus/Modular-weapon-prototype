@@ -44,7 +44,9 @@ var clock := 0.0
 
 ## Where each find lies on this land: [{id, name, site, tile, foot}]. Worked out from the land as it was made (as the
 ## chests are), clear of the chests, the waystone and Pip's camp.
-static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Array:
+## `fixed`: {a find's id: the tile it lies on}, for a find whose place has been built (quarry_plan.gd: Split on its
+## shrine's slab, behind the rockfall).
+static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: Dictionary = {}) -> Array:
 	var avoid: Array = []
 	for c in chest_plan:
 		if c.get("tile") is Vector2i:
@@ -57,6 +59,10 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Arra
 	for f in FINDS:
 		var site := str(f["site"])
 		if not map.sites.has(site):
+			continue
+		if fixed.get(str(f["id"])) is Vector2i:
+			var on: Vector2i = fixed[str(f["id"])]
+			out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": on, "foot": Vector2(on.x * 16 + 8, on.y * 16 + 12), "fixed": true})
 			continue
 		var s: Dictionary = map.sites[site]
 		var p: Dictionary = map.pockets[int(s["pocket"])]

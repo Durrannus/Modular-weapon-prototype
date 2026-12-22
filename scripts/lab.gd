@@ -66,6 +66,7 @@ const SCRIPTS := {
 	"stations": "res://scripts/highlands/stations.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
+	"quarry": "res://scripts/highlands/quarry.gd",
 }
 
 ## How a number is shown and stepped:
@@ -781,6 +782,14 @@ static func _build_rows() -> void:
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
 	g = "The waystone"
 	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
+	g = "The Old Quarry's blasting kegs"
+	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
+	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
+	_add(p, g, "How far a blast reaches", "quarry:BLAST", "d", 4.0, 20.0, 400.0)
+	_add(p, g, "A blast's damage to a player", "quarry:BLAST_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A blast's damage to an enemy", "quarry:BLAST_FOE", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 0.5, 0.5, 120.0)
+	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 0.5, 0.5, 120.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

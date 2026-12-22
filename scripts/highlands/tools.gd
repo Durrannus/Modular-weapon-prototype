@@ -433,7 +433,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		var p = players[i]
 		var h: Hand = hands[i]
-		if busy or p.frozen or p.is_down:
+		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
 			continue

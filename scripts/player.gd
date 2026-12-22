@@ -229,6 +229,10 @@ const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging to
 ## and goes off at once (Claude's choice).
 var stowed := false
 var unstow := Callable()
+## Something heavy in both arms (the Old Quarry's blasting kegs, quarry.gd): no blow, no rune, no tool (tools.gd),
+## and walking at `burden` of your speed. Whoever hands it to you says so each tick.
+var hands_full := false
+var burden := 1.0
 
 ## Screen shake goes to the shared camera.
 var shake: float:
@@ -693,7 +697,7 @@ func _physics_process(delta: float) -> void:
 		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
-	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0)))
+	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0))) * burden
 	var target := move * speed
 	if hold_button >= 0:
 		target *= SwingBuild.LANCE_MOVE if _beaming() else HOLD_MOVE
@@ -887,7 +891,7 @@ func _ranged() -> bool:
 
 
 func _update_combat(delta: float) -> void:
-	if frozen or not armed() or stowed:
+	if frozen or not armed() or stowed or hands_full:
 		attack_buffered = false
 		queued = false
 		if current_step >= 0:
@@ -4435,7 +4439,7 @@ func _update_abilities(delta: float) -> void:
 				Sfx.play(self, "click", -6.0, 1.8)
 			if not input.ability_held[snipe_button] or snipe_t >= SwingBuild.SNIPE_HOLD:
 				_loose_snipe()
-	if frozen or not armed() or dodge_timer > 0.0:
+	if frozen or not armed() or dodge_timer > 0.0 or hands_full:
 		return
 	# A rune's button while a tool is in the hand: the weapon comes back to the hand, and the rune goes off.
 	if stowed:
