@@ -17,7 +17,10 @@ extends "res://scripts/foes/foe.gd"
 ## with no longer gap than that are one use; a Snipe through the shield too). At `BREAK_HITS` (`ELITE_BREAK_HITS` for
 ## the elite's bronze shield) it breaks: `broken`, stunned `BREAK_STUN`, and from then on it never blocks, the elite
 ## never bashes and it swings `BROKEN_PACE` times as fast (its wind-up and its rest between swings), until it dies (a
-## brute that comes back is a new one). Its pictures still show the shield until the art of a brute without one exists.
+## brute that comes back is a new one). A plain brute is then drawn without it (version 141: the approved `brute_broken`
+## pictures, `art_name`; first its "crack" frame for 70 ms, `break_anim`, `crack_len`, then the shield's three pieces
+## tumble, land and lie where they fell: `_throw_pieces`, `pieces`, shield_pieces.gd); the elite's pictures still show
+## his shield until his are drawn (Darren, 22 December: "do the smae for warlord on jan 3rd").
 
 static var HP := 75.0
 static var SPEED := 70.0  # Darren's lab, 24 Nov (version 57; was 62.0)
@@ -57,6 +60,11 @@ var block_anim := 9.0          # seconds since a blow last landed on the shield
 var _blocked_tick := -1
 var shield_hits := 0           # what has landed on the shield so far (see the top)
 var broken := false            # its shield is gone
+var break_anim := 9.0          # seconds since it broke: the first crack shows once (version 141)
+var pieces: Node2D = null      # the shield's pieces, flying or lying (a thing of their own in the world: shield_pieces.gd)
+const BROKEN_ART := "brute_broken"   # the plain brute's own pictures without the shield (Darren, 22 December: "yes hes good")
+const ShieldPieces := preload("res://scripts/foes/shield_pieces.gd")
+const PIECES_FLASH := 0.9            # the break's flash where pieces fly (it was 1.6: see `_break_shield`)
 var _rune_last := -99.0        # when a rune's effect last landed on the shield (seconds of play)
 
 
@@ -90,7 +98,45 @@ func blocks(dir: Vector2) -> bool:
 
 func _physics_process(delta: float) -> void:
 	block_anim += delta
+	break_anim += delta
 	super._physics_process(delta)
+
+
+## The name its pictures go by. A plain brute whose shield has broken has pictures of its own, with the shield arm
+## empty (version 141: `art/foes/new/brute_broken_*.png`, tools/new_art/cut_brute_broken.py; every strip the same
+## size, feet and pace as `brute`'s). The Warlord keeps his bronze shield in the picture until his are drawn.
+func art_name() -> String:
+	if broken and not elite and Art.json(BOOK).get("enemies", {}).has(BROKEN_ART):
+		return BROKEN_ART
+	return super.art_name()
+
+
+## How long the first crack shows (the book's "crack": one frame of 70 ms), before the pieces fly.
+func crack_len() -> float:
+	var strip: Dictionary = Art.json(BOOK).get("enemies", {}).get(BROKEN_ART, {}).get("strips", {}).get("crack", {})
+	if strip.is_empty():
+		return 0.0
+	var ms: Array = strip.get("ms", [])
+	if ms.size() != int(strip.get("frames", 0)):
+		return float(strip["frames"]) / maxf(float(strip.get("fps", 10)), 0.01)
+	var total := 0.0
+	for m in ms:
+		total += float(m)
+	return total / 1000.0
+
+
+## The shield's pieces leave him (version 141): the strip of the view he is seen in, at his feet, mirrored as he is,
+## from the moment the crack has shown. They are not his: they stay where they fall.
+func _throw_pieces() -> void:
+	var info: Dictionary = Art.json(BOOK).get("enemies", {}).get(BROKEN_ART, {})
+	if info.is_empty() or not info.get("strips", {}).has("crack"):
+		return
+	var seen := _shown("crack", info)
+	pieces = ShieldPieces.throw(self, global_position + _feet(), str(seen[0]).trim_prefix("crack"), bool(seen[1]), art_px())
+	if pieces != null:
+		pieces.wait = crack_len()
+		pieces.visible = pieces.wait <= 0.0
+		pieces.self_modulate = Color(self_modulate.r, self_modulate.g, self_modulate.b, 1.0)    # (the light he stands in, until the land's own tint reaches them)
 
 
 func _turn_to(dir: Vector2, delta: float) -> void:
@@ -246,6 +292,9 @@ func break_hits() -> int:
 func _break_shield() -> void:
 	broken = true
 	block_anim = 9.0
+	break_anim = 0.0
+	if not elite:
+		_throw_pieces()
 	if mode in ["bash_windup", "bash"]:
 		_set_mode("advance")
 	super.apply_stun(BREAK_STUN)
@@ -253,7 +302,9 @@ func _break_shield() -> void:
 	_say("SHIELD BROKEN", Color("#ffc850"))
 	Sfx.play(self, "anvil", -6.0, 0.8)
 	Sfx.play(self, "finisher", -6.0, 0.7)
-	Art.play_piece(self, "weak_break", global_position + facing * radius, 0.0, 1.6)
+	# (Version 141: where the shield's pieces fly the flash is smaller, `PIECES_FLASH`: at 1.6 it hid the crack and
+	# the first third of the pieces' flight. Claude's choice. The elite, who has no pieces yet, keeps the big one.)
+	Art.play_piece(self, "weak_break", global_position + facing * radius, 0.0, PIECES_FLASH if pieces != null and is_instance_valid(pieces) else 1.6)
 
 
 ## Its wind-up and its rest, quicker once the shield is gone.
@@ -299,6 +350,10 @@ func _stand_down() -> void:
 
 func _anim() -> Array:
 	var strips: Dictionary = _art_info().get("strips", {})
+	# The shield cracks (version 141): one frame, from the blow that broke it, before anything else is shown. Then
+	# he is drawn without it, and its pieces fly as a thing of their own (`_throw_pieces`).
+	if broken and strips.has("crack") and break_anim < crack_len():
+		return ["crack", break_anim, false]
 	var block_strip: Dictionary = strips.get("block", {})
 	if not block_strip.is_empty() and block_anim < float(block_strip["frames"]) / float(block_strip["fps"]) and guarding():
 		return ["block", block_anim, false]
