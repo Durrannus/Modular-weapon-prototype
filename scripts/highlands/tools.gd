@@ -10,7 +10,7 @@ extends Node2D
 ##
 ##   pickaxe   digs rock (it becomes dug floor and gives stone), mines tin and copper out of it, breaks up boulders
 ##   axe       fells pines for wood, and leaves the stump
-##   mallet    is for building, and there is nothing to build yet
+##   mallet    the Builder's Tool (base building): it takes down what was built (build.gd `tool_target`)
 ##
 ## Until there is a workbench to make them at, everyone starts with the basic three (Claude's choice).
 ##
@@ -57,6 +57,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -68,11 +69,11 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] # what can go on the hotbar from the inventory (a chest to put down: version 97)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 2.0       # seconds before another potion can be drunk
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
-const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
+const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
 ## tools to bronze". So bronze is ready here, at twice a basic blow (a bronze pickaxe digs rock in one blow and ore in
@@ -677,6 +678,19 @@ func use(i: int) -> bool:
 			h.bag.take(id, 1)
 			h.gained[id] = clock
 			return true
+		_:
+			# One of base building's pieces: built on the tile you aim at (build.gd).
+			if not BuildPieces.has(id) or game == null or not ("homes" in game) or game.homes == null:
+				return false
+			var why: String = game.homes.place(i, id)
+			if why != "":
+				_tell(p, h, why)
+				Sfx.play(game, "click", -10.0, 0.6)
+				return false
+			h.bag.take(id, 1)
+			h.gained[id] = clock
+			game.homes.built_by(i)
+			return true
 	return false
 
 
@@ -708,6 +722,10 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 	var from: Vector2 = p.global_position
 	var best := {}
 	var best_d := REACH + 1.0
+	if tool == "mallet" and game != null and "homes" in game and game.homes != null:
+		var built: Dictionary = game.homes.tool_target(p)      # (the Builder's Tool takes down what was built: build.gd)
+		if not built.is_empty():
+			return built
 	if tool == "pickaxe":
 		var d := 8.0
 		while d <= REACH:
@@ -832,7 +850,7 @@ func _strike(i: int) -> void:
 		_gather(i, t)
 		return
 	if tool == "mallet":
-		_tell(p, h, "Nothing to build")
+		_tell(p, h, "Nothing to take down")
 		Sfx.play(game, "swing", -14.0, 0.8)
 		return
 	if t.is_empty():

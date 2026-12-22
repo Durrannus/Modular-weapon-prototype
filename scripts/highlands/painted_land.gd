@@ -30,6 +30,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
+const BuildPaint := preload("res://scripts/highlands/build_paint.gd")   # (base building: floors and coverings on rock)
 
 const DIR := "res://art/highlands/painted/"
 const T := 40                     # a tile, in art pixels
@@ -434,6 +435,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 					var ni := ((wy << 9) | ((ox - PL + px0 + u) & 511)) * 3
 					if buf[v * T + u] + float(int(nA[ni]) - 128) * a_open > 0.5:
 						O[r + u] = 1
+	BuildPaint.square(m, x0, y0, O)          # (base building: the rock is square round a covered tile)
 	# QUICKER, NOTHING PAINTED DIFFERENTLY (version 140): most tiles of a chunk are nowhere near the rock's edge, and
 	# every pixel of such a tile comes out the same whatever is worked out for it. TC classes each region tile:
 	#   1 OPEN: all 25 tiles round it are open ground. Every pixel is open, and rock is at least two tiles above.
@@ -1142,6 +1144,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			_near(out, O, pn, fx, fy, flip, ox, oy)
 		_piece(out, pn, fx, fy, flip)
 		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5))
+	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade, coverings on rock)
 	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
 
 
