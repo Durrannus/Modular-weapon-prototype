@@ -1,23 +1,27 @@
-# Aldervast, test version 139 (Windows)
+# Aldervast, test version 140 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version139.zip](test%20Version139.zip) (85 MB), then press "Download raw file".
+Download: [test Version140.zip](test%20Version140.zip) (81 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
 1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version139.exe".
+2. Double-click "test Version140.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version139 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version140 - changes.txt" lists what changed.
 
-## What changed in version 139
+## What changed in version 140
 
-- The pickaxe, the axe and the mallet swing in their approved moves, seen from the front, the side and behind. The chips, the spark and the sound come on the frame the tool hits.
-- Digging is as fast as it was. To see the swing at the speed it was drawn for, open the lab (L, or Start then Lab), page Players, group Tools.
-- The legs keep walking under a swinging tool, so digging a tunnel no longer slides the body along.
-- A black square no longer flashes on the tile you strike.
-- The dead straight line in lit rock is gone: the rock tops are painted from joined copies of the approved paintings.
+- The hammer's lift, the sword's edge turned into the swing and the bow rolling as it comes up to the shot, facing you and facing away, for every hammer, sword and bow. The staff is unchanged.
+- The elite slinger's boulder and Rattlecrown's falling scrap turn smoothly, and the scrap falls on its shadow.
+- A broken rock tile shows its real picture at once: the grey square that sat on it for half a second is gone with the first pickaxe and rare with a bronze one.
+- A pale upright block in dug rock is closed: a wall face's side blends into the rock, with a rounded corner.
+- Only looks change: no timing, hit, reach or damage is different.
+
+## Version 139, in short
+
+- The pickaxe, the axe and the mallet swing in their approved moves on walking legs, the black square on a struck tile is gone, and so is the dead straight line in lit rock.
 
 ## Version 138, in short
 
