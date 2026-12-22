@@ -538,6 +538,13 @@ func _moves() -> void:
 		if c is Rock and c.kind == "rock":
 			rock = c
 	_check(not Foe.shot("big_rock").is_empty(), "the elite slinger's boulder is in the book")
+	# Version 140: it turns in 16 small steps, as fast as its four quarter turns did (4 frames at 6 a second).
+	var boulder: Dictionary = Foe.shot("big_rock")
+	var strip: Texture2D = boulder.get("tex")
+	var frames := int(boulder.get("frames", 0))
+	_check(frames == 16 and strip != null and strip.get_width() == frames * strip.get_height()
+		and is_equal_approx(float(frames) / float(boulder.get("fps", 1)), 4.0 / 6.0),
+		"it turns in %d small steps, once round in %.2f s as before" % [frames, float(frames) / float(boulder.get("fps", 1))])
 	_check(rock != null and is_equal_approx(rock.px, s.art_px()) and rock.lift > 30.0 and rock.flight == Slinger.ELITE_FLIGHT and Slinger.ELITE_FLIGHT > Slinger.FLIGHT * 2.0,
 		"he throws it at his own size from over his head, slower than a pebble (%.2f s against %.2f)" % [Slinger.ELITE_FLIGHT, Slinger.FLIGHT])
 	if rock != null:

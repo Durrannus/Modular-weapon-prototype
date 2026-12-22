@@ -55,6 +55,7 @@ const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const UNIT := Art.PIXEL
@@ -80,8 +81,10 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
 ## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
 ## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
 static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
-const SWING := 0.42                 # seconds one swing takes
-const STRIKE := 0.2                 # how far into it the blow lands
+static var SWING := 0.42            # seconds one swing takes (the lab's since version 139)
+static var STRIKE := 0.24           # how far into it the blow lands (the lab's; `strike_at` keeps it inside the swing).
+                                    # 0.2 until version 139: 0.24 is the approved move's own share, its hit 450 ms into
+                                    # its 800, so every frame keeps its share of the swing as the art's hand-off asks
 const HIT_STOP := 0.05              # a blow that lands holds the tool there this long
 const REACH := 46.0                 # how far from your middle a tool reaches (world units; a tile is 32)
 const HAND_PIVOT := Vector2(0, -14) # the swing goes round this point of the body, as the sword's does
@@ -89,6 +92,29 @@ const HAND_RADIUS := 9.0
 const STRUCK_AT := 0.3              # how far past your aim the tool has come round as the blow lands (radians)
 const RAISED := -1.9                # where it is held before a blow, back over the shoulder
 const WALK := 0.35                  # walking speed while a tool swings
+## THE APPROVED MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the art
+## thread's page: "And yes that's great for the axe and pick do this every time we are needing it"). The art thread's
+## sheets (art/body/tools/, copied as they are by tools/new_art/cut_tool_moves.py from its frozen hand-off): for the man
+## and the woman, each tool of each make, 8 frames by 3 rows (seen from the south, east, north; west is east mirrored),
+## each frame the whole picture: the body, both hands and the tool. While one plays, the player draws it in place of
+## the body and nothing draws a tool or a fist beside it (player.gd `tool_look`, `_tool_frame`; `_draw_hand` here
+## draws nothing). The old crew have no such sheets and keep the tool turned in the hand.
+## The frames keep the swing's own clock, so digging is as fast as it was (Claude's choice: the art is drawn for a
+## blow of 0.8 s with the hit 0.45 s in; the game's blow is `SWING`, 0.42 s, with the hit at `STRIKE`, and both are in
+## the lab. The hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same
+## share so the hit stays 56% of the way through", which is why `STRIKE` went from 0.2 to 0.24):
+## up to the blow the frames before the hit, each for its share of their own times; the hit's frame from the tick the
+## blow lands (the chips, the sound, the tile's jolt and the tree's shake are on its first tick, as the hand-off
+## asks), held through the blow's pause; then the frames after it over the rest. A swing that follows on at once
+## (the button held) skips frame 0, the readying, as the hand-off says.
+## LEGS THAT KEEP WALKING UNDER IT (Claude's, as the weapons' blows since version 126): you may creep along while a
+## tool swings (digging a tunnel), and the approved frames stand on planted feet, so the body slid. While the body is
+## really moving (not walking into the rock it digs) the player draws the frame without its legs (`<sheet>_up.png`,
+## cut by tools/new_art/cut_tool_moves.py) on the walking legs of the weapons' stride (`MOVE_STRIDE`; player.gd
+## `_tool_step`). Standing still shows the approved frame whole.
+const MOVES := "body/tools/moves.json"
+const MOVE_STRIDE := "body/tools/stride.json"
+const MOVE_FACING := {"down": "south", "right": "east", "up": "north", "left": "west"}
 const FORGET := 4.0                 # a part-dug tile is whole again after this long without a blow
 ## Looks only.
 const JOLT := 0.1                   # how long a struck tile jolts
@@ -171,6 +197,7 @@ class Hand:
 	var belt := {"pickaxe": "basic", "axe": "basic", "mallet": "basic"}   # the make of each tool ("" = none)
 	var bag := Bag.new()
 	var swing := -1.0             # seconds into the swing (-1: no tool is swinging)
+	var chained := false          # this swing followed on from one before (the button held): no readying frame
 	var struck := false           # this swing's blow has landed
 	var pause := 0.0              # the tool stays where it struck for a moment (a blow that lands has weight)
 	var dir := Vector2.DOWN       # where this swing goes
@@ -214,6 +241,9 @@ var fx_sheet: Texture2D           # cracks, bursts, and the pines' shake and fal
 var fx_rules := {}                # ... what the Art builder says about them (the times, which crack after which blow) ...
 var fx := {}                      # ... and where each one is: name -> {box, origin or foot, frames}
 var _fx_tex := {}                 # name -> AtlasTexture
+var fell_sheet: Texture2D         # the painted trees' shake and fall (version 138: art/highlands/painted/felling.png) ...
+var fell := {}                    # ... and where each frame is: "<tree>_shake_r" -> {box, foot} (felling.json; "_note" the times)
+var _fell_tex := {}               # name -> AtlasTexture
 
 
 func _ready() -> void:
@@ -248,6 +278,8 @@ func _ready() -> void:
 	fx_sheet = Art.texture("dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
 	fx = fx_rules.get("sprites", {})
+	fell_sheet = Art.texture("highlands/painted/felling.png")
+	fell = Art.json("highlands/painted/felling.json") if fell_sheet != null else {}
 	for i in players.size():
 		_add_hand(i)
 
@@ -451,9 +483,10 @@ func tick(delta: float, busy: bool) -> void:
 			continue
 		if h.pause > 0.0:
 			h.pause -= delta
+			p.tool_look = _move_look(p, h)
 			continue
 		h.swing += delta
-		if not h.struck and h.swing >= STRIKE:
+		if not h.struck and h.swing >= strike_at():
 			h.struck = true
 			_strike(i)
 		if h.swing >= SWING:
@@ -461,6 +494,7 @@ func tick(delta: float, busy: bool) -> void:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
+		p.tool_look = _move_look(p, h)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -468,20 +502,101 @@ func tick(delta: float, busy: bool) -> void:
 
 
 func _begin(p, h: Hand) -> void:
+	h.chained = h.swing >= 0.0
 	h.swing = 0.0
 	h.struck = false
 	h.dir = p.aim_dir.normalized() if p.aim_dir.length() > 0.1 else p.face_dir
 	h.target = find(p, h, h.dir)
+	_dig_soon(p, h)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
+	p.tool_look = _move_look(p, h)
 
 
 func _stop(p, h: Hand) -> void:
 	h.swing = -1.0
+	h.chained = false
 	h.pause = 0.0
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
 	p.tool_move = 1.0
+	p.tool_look = {}
+
+
+## When in a swing the blow lands: `STRIKE`, kept inside the swing whatever the lab sets.
+static func strike_at() -> float:
+	return clampf(STRIKE, 0.02, maxf(SWING - 0.02, 0.02))
+
+
+## The approved moves' book (art/body/tools/moves.json; {} when it is not there).
+static func moves() -> Dictionary:
+	return Art.json(MOVES)
+
+
+## Which of the approved move's frames shows `swing` seconds into a swing (`chained`: it followed on from one before).
+## Before the blow the frames before the hit share the time up to it by their own times; from the blow on, the hit's
+## frame and those after it share the rest the same way.
+static func move_frame(swing: float, chained: bool) -> int:
+	var book := moves()
+	var ms: Array = book.get("ms", [])
+	var hit := int(book.get("hit", 5))
+	if hit < 1 or ms.size() <= hit:
+		return 0
+	var at := strike_at()
+	var first := 1 if chained and hit > 1 else 0
+	var last := hit - 1
+	var share := clampf(swing / at, 0.0, 1.0)
+	if swing >= at:
+		first = hit
+		last = ms.size() - 1
+		share = clampf((swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+	var total := 0.0
+	for k in range(first, last + 1):
+		total += float(ms[k])
+	var t := share * total
+	for k in range(first, last + 1):
+		t -= float(ms[k])
+		if t < 0.0:
+			return k
+	return last
+
+
+## The approved move's sheet for this body, tool and make: its name under art/ without ".png", or "" (a character
+## without the sheets: the old crew). A make without its own sheet takes the basic one's (the mallet has only the basic).
+static func move_sheet(who: String, tool: String, make: String) -> String:
+	if not who in moves().get("bodies", []):
+		return ""
+	for m in [make, "basic"]:
+		var name := "body/tools/%s_%s_%s" % [who, m, tool]
+		if Art.texture(name + ".png") != null:
+			return name
+	return ""
+
+
+## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
+## feet}, or {} (no tool swinging, a character without the sheets, or a tool with none). With the legless sheet and the
+## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
+func _move_look(p, h: Hand) -> Dictionary:
+	if h.swing < 0.0 or h.tool < 0:
+		return {}
+	var book := moves()
+	var who := str(p.character)
+	var tool: String = TOOLS[h.tool]
+	var name := move_sheet(who, tool, str(h.belt.get(tool, "basic")))
+	var cell: Array = book.get("cell", [])
+	var feet: Array = book.get("feet", [])
+	if name == "" or cell.size() != 2 or feet.size() != 2:
+		return {}
+	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained), "cell": Vector2(float(cell[0]), float(cell[1])),
+		"feet": Vector2(float(feet[0]), float(feet[1]))}
+	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
+	var up: Texture2D = Art.texture(name + "_up.png")
+	var legs: Texture2D = Art.texture(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
+	if up != null and legs != null:
+		out["up"] = up
+		out["legs"] = legs
+		out["stride"] = s
+	return out
 
 
 ## The next slot along the bar with something in it (step 1), or the one before (-1).
@@ -766,6 +881,36 @@ func _strike(i: int) -> void:
 	if gives_way:
 		wear.erase(key)
 		_break(i, t, gives)
+	if t.has("tile"):
+		_dig_soon(p, h)
+
+
+## The rock the pickaxe is about to break, the way it is swung (version 140): painted ahead as it will be, so that
+## its real picture is up the moment it breaks and no square of dug floor has to stand in for it (land_view.gd
+## `dig_ahead`). Asked at each swing's start and after each blow: the first rock tile within a tile and a half past the
+## tool's reach (so also the one being walked up to), and, when the next blow will break that one, the tile behind it too,
+## painted with both dug. (Painting a chunk takes about half a second, a blow lands `STRIKE` into its swing.)
+func _dig_soon(p, h: Hand) -> void:
+	if land == null or not land.has_method("dig_ahead") or h.tool < 0 or TOOLS[h.tool] != "pickaxe":
+		return
+	var power := float(POWER.get(str(h.belt.get("pickaxe", "")), 1.0))
+	var before: Array = []
+	var far := REACH + TILE * 1.5
+	var d := 8.0
+	while d <= far:
+		var q: Vector2 = p.global_position + h.dir * d
+		var t := Vector2i(floori(q.x / TILE), floori(q.y / TILE))
+		if map.is_rock(t.x, t.y) and not before.has(t):
+			if map.fixed(t.x, t.y):
+				return
+			land.dig_ahead(t, before)
+			var target := {"tile": t, "kind": map.kind(t.x, t.y)}
+			var hits := float(wear.get(_wear_key(target), {"hits": 0.0})["hits"])
+			if not before.is_empty() or hits + power < need_of(target) - 0.001:
+				return
+			before.append(t)
+			far = d + TILE * 1.5
+		d += 4.0
 
 
 ## It gives way: the tile becomes dug floor, the pine a stump, the boulder nothing; what it held goes in the bag.
@@ -790,6 +935,8 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		if map.dig(tile.x, tile.y) < 0:
 			return
 		land.changed(tile)
+		if land.has_method("dug_now"):
+			land.dug_now(tile)         # (the dug floor shows at once, before the chunk is painted again: version 137)
 		_tell_nav(tile, Vector2.INF)
 		if game != null and game.has_method("dug_at"):
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
@@ -806,7 +953,9 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		if str(t["class"]) == "pine":
 			var lands := _fell(thing, p.global_position)
 			map.remove_thing(thing)
-			map.add_thing({"n": "pine_stump", "x": int(thing["x"]), "y": int(thing["y"]), "f": false})
+			var left := stump_of(str(thing["n"]))
+			# (A tree's own stump is cut from its trunk, so it is mirrored where the tree stood mirrored.)
+			map.add_thing({"n": left, "x": int(thing["x"]), "y": int(thing["y"]), "f": left != "pine_stump" and bool(thing.get("f", false))})
 			map.regrow_at(thing, map.age + tree_wait())
 			Sfx.play(game, "slam", -14.0, 1.3)
 			Sfx.play(game, "swing", -10.0, 0.6)
@@ -891,6 +1040,40 @@ func look_for_ore() -> int:
 	return n
 
 
+## What a felled tree leaves. In the painted look each tree leaves its OWN stump (version 138, the art thread's
+## approved felling: cut from that tree's trunk, so never wider than the tree; the rowan's is grey): the things
+## "stump_pine", "stump_pine_b" and "stump_rowan" (land_painter.gd OWN_STUMPS). Otherwise the old "pine_stump".
+static func stump_of(tree: String) -> String:
+	if Painter.Painted.ON:
+		var own := "stump_" + str(Painter.Painted.piece_of.get(tree, ""))
+		if own in Painter.OWN_STUMPS and Painter.Painted.piece_of.get(own, "") == own:
+			return own
+	return "pine_stump"
+
+
+static func is_stump(name: String) -> bool:
+	return name == "pine_stump" or name in Painter.OWN_STUMPS
+
+
+## A world felled in before version 138: its stumps become their trees' own (the tree that stood there is still
+## known to the map, as it is what grows back). Returns how many changed.
+func own_stumps() -> int:
+	var n := 0
+	for s in map.things.duplicate():
+		if str(s["n"]) != "pine_stump":
+			continue
+		var tree := map.taken(LandMap.thing_key(s))
+		if tree.is_empty():
+			continue
+		var own := stump_of(str(tree["n"]))
+		if own == "pine_stump":
+			continue
+		map.remove_thing(s)
+		map.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
+		n += 1
+	return n
+
+
 ## Seconds of play before a felled tree may grow back (version 133).
 static func tree_wait() -> float:
 	return TREE_NIGHTS * LandLight.DAY_MINUTES * 60.0
@@ -917,7 +1100,7 @@ func regrow_trees() -> int:
 		if not map.walkable(tile.x, tile.y) or seen(foot):
 			continue
 		for s in map.things_in(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)):
-			if str(s["n"]) == "pine_stump" and LandMap.thing_key(s) == int(key):
+			if is_stump(str(s["n"])) and LandMap.thing_key(s) == int(key):
 				map.remove_thing(s)
 				break
 		map.put_back(int(key))
@@ -948,6 +1131,16 @@ func seen(foot: Vector2) -> bool:
 ## Where the tool's head is on the screen as the blow lands (world units): chips and sparks come from there. The
 ## ground a blow lands on is hidden behind your own head when you dig up the screen, so the looks follow the tool.
 func _tip(p, h: Hand, t: Dictionary) -> Vector2:
+	if not (p.tool_look as Dictionary).is_empty():
+		# The approved move (version 139): where its picture's tool has its working end on the hit's frame, from the
+		# feet (the book's "strike" for this body, tool and facing); on a tile, kept on that tile as before.
+		var pt: Array = moves().get("strike", {}).get(str(p.character), {}).get(str(TOOLS[h.tool]), {}).get(str(MOVE_FACING.get(str(p.facing), "south")), [])
+		if pt.size() == 2:
+			var end: Vector2 = p.tool_point(Vector2(float(pt[0]), float(pt[1])))
+			if t.has("tile"):
+				var box := Rect2(Vector2(t["tile"]) * TILE, Vector2(TILE, TILE)).grow(-4.0)
+				end = end.clamp(box.position, box.end)
+			return end
 	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var along := 11.0
@@ -1135,6 +1328,164 @@ func _unpose(s: Sprite2D, name: String) -> void:
 	s.scale = Vector2(land.UNIT, land.UNIT)
 
 
+## A tree in the painted look (version 137, Darren: "trees glitch when cutting and go between old art and new and have
+## no new art for falling down"). The old look's shake and fall pictures are never put on it.
+## VERSION 138: THE APPROVED FELLING (Darren, 22 December: "Tree is fine"; the art thread's batch4-v1/approved_felling,
+## its HANDOFF.md the rules). Each painted tree (pine, pine_b, rowan, and each with snow on) has its own two shake
+## pictures and six fall pictures on `fell_sheet`, one picture pixel to one of the land's: a blow from the left shows
+## shake_r for 50 ms, shake_l for 60 ms, then the tree again (from the right, l first); the last blow puts the tree's
+## own stump down at once and plays fall_<side>0..5 over 70, 70, 70, 60, 60, 110 ms, away from the feller (the frames
+## hold only the tree above the cut). A tree that stands mirrored shows the other side's pictures, mirrored. A
+## painted tree with no pictures there (none today) still sways and falls as itself (version 137's stand-in).
+const PAINTED_SWAY := [0.07, -0.035]   # radians its top leans (skew): away from the blow, then back past upright
+const PAINTED_SETTLE := 0.08           # seconds to stand straight again
+const PAINTED_FADE := 0.18             # seconds a fallen painted tree fades as its crown breaks up
+const FELL_SHAKE_MS := [50, 60]        # (felling.json's "_note" says them too: it wins)
+const FELL_FALL_MS := [70, 70, 70, 60, 60, 110]
+const FELL_FADE := 0.10                # seconds the last fall picture fades as the crown breaks up (Claude's: no pop)
+
+
+func _painted_tree(name: String) -> bool:
+	return (Painter.art.get(name, {}) as Dictionary).has("piece")
+
+
+## The name of a painted tree's felling pictures: "pine", "rowan_snow" ("" if it has none).
+func _fell_name(name: String, snow: bool) -> String:
+	var pc := str(Painter.Painted.piece_of.get(name, ""))
+	if pc == "" or fell.is_empty():
+		return ""
+	var key := pc + ("_snow" if snow else "")
+	if not fell.has(key + "_shake_r"):
+		key = pc                         # (no snowy pictures: the plain ones)
+	return key if fell.has(key + "_shake_r") and fell.has(key + "_fall_r0") else ""
+
+
+func _fell_texture(frame: String) -> AtlasTexture:
+	if not _fell_tex.has(frame):
+		var box: Array = (fell.get(frame, {}) as Dictionary).get("box", [])
+		if fell_sheet == null or box.size() != 4:
+			return null
+		var tex := AtlasTexture.new()
+		tex.atlas = fell_sheet
+		tex.region = Rect2(box[0], box[1], box[2], box[3])
+		_fell_tex[frame] = tex
+	return _fell_tex[frame]
+
+
+## Where a felling picture sits from the tree's foot, as land_view.gd `foot_offset` says it for the tree's own picture:
+## a frame is drawn with its "foot" on the tree's foot, and the land stands a painted tree by its `stands_x`.
+func _fell_anchor(name: String, frame: String) -> Vector2:
+	var pc: Dictionary = Painter.Painted.pieces[str(Painter.Painted.piece_of[name])]
+	var f: Array = fell[frame].get("foot", [0, 0])
+	return Vector2(float(f[0]) + float(pc["stands_x"]) - float(pc["foot"][0]), float(f[1]))
+
+
+## Shows one felling picture on a sprite that stands as the land stands the tree (its foot where the tree's is).
+func _pose_fell(s: Sprite2D, name: String, frame: String) -> void:
+	var tex := _fell_texture(frame)
+	if tex == null or not is_instance_valid(s):
+		return
+	var at := _fell_anchor(name, frame)
+	if s.flip_h:
+		at.x = tex.region.size.x - 1.0 - at.x
+	s.texture = tex
+	s.offset = Vector2(-at.x, -at.y + land.SORT_BIAS / land.UNIT)
+	s.scale = Vector2(land.UNIT, land.UNIT)
+	s.skew = 0.0
+
+
+func _fell_ms(key: String, fallback: Array) -> Array:
+	var got = (fell.get("_note", {}) as Dictionary).get(key, [])
+	return got if got is Array and (got as Array).size() == fallback.size() else fallback
+
+
+## The approved fall: the tree's six pictures off its stump, away from the feller. [where the crown comes to lie, how
+## long it takes], or [] if this tree has no pictures.
+func _fell_frames(thing: Dictionary, right: bool) -> Array:
+	var name := str(thing["n"])
+	var s: Sprite2D = land.sprite_of(thing)
+	var snow := s != null and bool(s.get_meta("snow", false))
+	var key := _fell_name(name, snow)
+	if key == "":
+		return []
+	var flip := bool(thing.get("f", false))
+	var side := "r" if right != flip else "l"
+	var times := _fell_ms("fall_ms", FELL_FALL_MS)
+	var foot := Vector2(float(thing["x"]), float(thing["y"]))
+	var copy := Sprite2D.new()
+	copy.centered = false
+	copy.flip_h = flip
+	copy.position = foot * land.MAP_UNIT - Vector2(0, land.SORT_BIAS)
+	if s != null:
+		copy.modulate = s.modulate
+	land.world.add_child(copy)
+	var tw := copy.create_tween()
+	var took := 0.0
+	var last := ""
+	for k in times.size():
+		var frame := "%s_fall_%s%d" % [key, side, k]
+		if _fell_texture(frame) == null:
+			break
+		if last == "":
+			_pose_fell(copy, name, frame)
+		else:
+			tw.tween_callback(_pose_fell.bind(copy, name, frame))
+		tw.tween_interval(float(times[k]) / 1000.0)
+		took += float(times[k]) / 1000.0
+		last = frame
+	if last == "":
+		copy.queue_free()
+		return []
+	tw.tween_property(copy, "modulate:a", 0.0, FELL_FADE)
+	tw.tween_callback(copy.queue_free)
+	# The crown lies where the middle of the last picture is.
+	var box: Array = fell[last]["box"]
+	var at := _fell_anchor(name, last)
+	var mid := Vector2(float(box[2]) * 0.5 - at.x, float(box[3]) * 0.5 - at.y)
+	if flip:
+		mid.x = -mid.x
+	return [foot * land.MAP_UNIT + mid * land.UNIT, took]
+
+
+## A painted tree comes down off its stump, away from whoever felled it: its own picture turned about its foot
+## through the Art builder's angles and times for the old pine's fall (`fall_deg`, `fall_ms`), then faded. Returns
+## [where its crown comes to lie, how long the fall takes], as `_fell`.
+func _fell_painted(thing: Dictionary, right: bool) -> Array:
+	var drawn := _fell_frames(thing, right)      # (version 138: the approved pictures)
+	if not drawn.is_empty():
+		return drawn
+	var name := str(thing["n"])
+	var foot := Vector2(float(thing["x"]), float(thing["y"])) * UNIT
+	var flip := bool(thing.get("f", false))
+	var s: Sprite2D = land.sprite_of(thing)
+	var snow := s != null and bool(s.get_meta("snow", false))
+	var copy := Sprite2D.new()
+	copy.texture = land.thing_texture(name, 0, snow)
+	copy.centered = false
+	copy.flip_h = flip
+	copy.offset = land.foot_offset(name, snow, flip, copy.texture.region.size.x) - Vector2(0, land.SORT_BIAS / land.UNIT)
+	copy.scale = Vector2(land.UNIT, land.UNIT)
+	copy.position = foot                  # (turned about its very foot)
+	if s != null:
+		copy.modulate = s.modulate
+	land.world.add_child(copy)
+	var rules: Dictionary = fx_rules.get("pines", {})
+	var times: Array = rules.get("fall_ms", [70, 70, 70, 60, 60, 110])
+	var degs: Array = rules.get("fall_deg", [5, 14, 28, 47, 68, 88])
+	var dir := 1.0 if right else -1.0
+	var tw := copy.create_tween()
+	var took := 0.0
+	for k in mini(times.size(), degs.size()):
+		tw.tween_property(copy, "rotation", deg_to_rad(float(degs[k])) * dir, float(times[k]) / 1000.0)
+		took += float(times[k]) / 1000.0
+	tw.tween_property(copy, "modulate:a", 0.0, PAINTED_FADE)
+	tw.tween_callback(copy.queue_free)
+	# The crown lies where the middle of the picture comes to rest.
+	var mid: Vector2 = (copy.offset + copy.texture.region.size * 0.5) * land.UNIT
+	var last := deg_to_rad(float(degs[mini(times.size(), degs.size()) - 1])) * dir
+	return [foot + mid.rotated(last), took]
+
+
 ## The struck thing shivers: a pine leans away from the blow and back (the Art builder's two pictures), a boulder
 ## jumps a pixel each way.
 func _shake(thing: Dictionary, from: Vector2) -> void:
@@ -1146,6 +1497,26 @@ func _shake(thing: Dictionary, from: Vector2) -> void:
 	var name := str(thing["n"])
 	var tw := s.create_tween()
 	s.set_meta("shake", tw)
+	if _painted_tree(name):
+		var key := _fell_name(name, bool(s.get_meta("snow", false)))
+		if key != "":
+			# The approved pictures (version 138): a blow from the left sends it right first.
+			var to_right := from.x <= float(thing["x"]) * UNIT
+			var first := "r" if to_right != s.flip_h else "l"
+			var ms := _fell_ms("shake_ms", FELL_SHAKE_MS)
+			_pose_fell(s, name, "%s_shake_%s" % [key, first])
+			tw.tween_interval(float(ms[0]) / 1000.0)
+			tw.tween_callback(_pose_fell.bind(s, name, "%s_shake_%s" % [key, "l" if first == "r" else "r"]))
+			tw.tween_interval(float(ms[1]) / 1000.0)
+			tw.tween_callback(_unpose.bind(s, name))
+			return
+		# Its top leans away from the blow and back past upright, its foot kept where it stands.
+		var away := 1.0 if from.x <= float(thing["x"]) * UNIT else -1.0
+		s.skew = 0.0
+		tw.tween_property(s, "skew", PAINTED_SWAY[0] * away, SWAY[0])
+		tw.tween_property(s, "skew", PAINTED_SWAY[1] * away, SWAY[1])
+		tw.tween_property(s, "skew", 0.0, PAINTED_SETTLE)
+		return
 	if fx.has(name + "_shake_r") and fx.has(name + "_shake_l"):
 		# A blow from the left sends it right first. A pine that stands mirrored uses the other picture, mirrored.
 		var right := from.x <= float(thing["x"]) * UNIT
@@ -1169,6 +1540,8 @@ func _fell(thing: Dictionary, from: Vector2) -> Array:
 	var foot := Vector2(float(thing["x"]), float(thing["y"]))
 	var flip := bool(thing.get("f", false))
 	var right := float(thing["x"]) * UNIT >= from.x
+	if _painted_tree(name):
+		return _fell_painted(thing, right)
 	var side := "r" if right != flip else "l"
 	var times: Array = fx_rules.get("pines", {}).get("fall_ms", [])
 	var s: Sprite2D = land.sprite_of(thing)
@@ -1301,17 +1674,28 @@ func _draw_crack(w: Dictionary) -> void:
 
 
 ## A struck tile jolts: for a moment its picture is drawn again a pixel along the blow, then a pixel back.
+## Not in the painted look (version 139): a painted chunk's picture keeps the rock's marks in its alpha and gets its
+## light from the land's shader, so a piece of it drawn here came out see-through or unlit; the crack, the chips and
+## the spark carry the blow there. And the piece is cut by the picture's own size (version 139: since the land's
+## pictures became 40 px a tile, version 115, this cut a 16 px piece from the wrong place, and a struck tile flashed
+## as a square of some other rock, often black).
 func _draw_jolt(j: Dictionary) -> void:
 	var tile: Vector2i = j["tile"]
 	var cx := floori(float(tile.x) / LandMap.CHUNK)
 	var cy := floori(float(tile.y) / LandMap.CHUNK)
 	var c = land.chunks.get(LandMap.chunk_key(cx, cy))
-	if c == null or c["sprite"] == null or (c["sprite"] as Sprite2D).texture == null:
+	if c == null or c["sprite"] == null or (c["sprite"] as Sprite2D).texture == null or bool(c.get("painted", false)):
 		return
+	var tex: Texture2D = (c["sprite"] as Sprite2D).texture
 	var px := LandMap.TILE_PX
-	var local := Rect2(float((tile.x - cx * LandMap.CHUNK) * px), float((tile.y - cy * LandMap.CHUNK) * px), float(px), float(px))
 	var push: Vector2 = (j["dir"] as Vector2) * (1.0 if float(j["t"]) < JOLT * 0.5 else -1.0)
-	draw_texture_rect_region((c["sprite"] as Sprite2D).texture, Rect2((Vector2(tile) * float(px) + push) * UNIT, Vector2(px, px) * UNIT), local)
+	draw_texture_rect_region(tex, Rect2((Vector2(tile) * float(px) + push) * UNIT, Vector2(px, px) * UNIT), jolt_piece(tile, float(tex.get_width())))
+
+
+## The piece of its chunk's picture a tile is, for a picture so many pixels wide (640 since version 115).
+static func jolt_piece(tile: Vector2i, width: float) -> Rect2:
+	var cut := width / float(LandMap.CHUNK)      # the picture's pixels to a tile
+	return Rect2(float(posmod(tile.x, LandMap.CHUNK)) * cut, float(posmod(tile.y, LandMap.CHUNK)) * cut, cut, cut)
 
 
 ## The box the corners go round: the tile, or the foot of the thing.
@@ -1438,16 +1822,19 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var info: Dictionary = boxes.get(_pic(h, "hand", str(TOOLS[h.tool])), {})
 	if h.swing < 0.0 or sheet == null or info.is_empty():
 		return
+	if not (players[i].tool_look as Dictionary).is_empty():
+		return      # (the approved move's frame holds the tool and the hands: version 139)
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var aim := h.dir.angle()
 	var a: float
-	if h.swing < STRIKE:
-		var t := h.swing / STRIKE
+	var at := strike_at()
+	if h.swing < at:
+		var t := h.swing / at
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	else:
 		# It springs back off the work and is carried up again for the next blow, so what it struck is seen at once
 		# (its new crack, the pine leaning): a tool that lay on the tile after the blow hid them.
-		var t := 1.0 - clampf((h.swing - STRIKE) / (SWING - STRIKE), 0.0, 1.0)
+		var t := 1.0 - clampf((h.swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	var hand := HAND_PIVOT + Vector2.RIGHT.rotated(a) * HAND_RADIUS
 	var box: Array = info["box"]
@@ -1720,19 +2107,21 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	var n: int = Hud.actives(p)
 	var plate: Rect2 = Hud.equip_plate(n)
 	var pad: bool = p.input.on_pad()
-	var silk := Art.font("Silkscreen-Regular")
-	if not Art.draw_nine(ci, "swing/ui/well.png", plate, 3, _f(Color.WHITE)):
-		ci.draw_rect(plate, _f(Color("#0f0b18")))
+	# THE NO-PLATES LOOK (version 135; the build kit's screens/hud.png): soft rounded slots on the world, the picked
+	# one in the pale gold cursor, the slot's number small in its corner, the buttons in pale stone.
 	var lit := clampf(1.0 - (clock - h.picked_at) / 0.5, 0.0, 1.0)
+	var fade := _f(Color.WHITE).a
 	for k in HOTBAR:
 		var r: Rect2 = Hud.equip_slot(n, k)
 		var on: bool = k == h.slot
-		ci.draw_rect(r, _f(PLATE))
-		ci.draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2(1, 1)), _f(AMBER if on else FAINT), false, 1.0)
-		if on and lit > 0.0:
-			ci.draw_rect(Rect2(r.position + Vector2(1.5, 1.5), r.size - Vector2(3, 3)), _f(Color(AMBER.r, AMBER.g, AMBER.b, 0.6 * lit)), false, 1.0)
+		Plain.slot(ci, r, fade)
+		if on:
+			Plain.cursor(ci, r, Color(Plain.SEL, fade))
+			if lit > 0.0:
+				Plain.box(ci, r, 8, _f(Color(Plain.SEL.r, Plain.SEL.g, Plain.SEL.b, 0.25 * lit)))
 		var what := slot_of(i, k)
-		var tint := _f(Color.WHITE if on else Color(0.6, 0.6, 0.6))
+		var tint := _f(Color.WHITE if on else Color(0.75, 0.75, 0.75))
+		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 		if k == WEAPON_SLOT:
 			if what != "":
 				_draw_weapon_slot(ci, i, r, tint)
@@ -1744,22 +2133,19 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
 			ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
 			var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
-			if silk != null:
-				ci.draw_string(silk, Vector2(r.position.x, r.end.y - 1.0), str(count), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0, 8, _f((INK if count > 0 else FAINT).lerp(AMBER, fresh_in)))
-		if silk != null and not pad:
-			ci.draw_string(silk, r.position + Vector2(2, 7), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _f(AMBER if on else FAINT))
+			Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 	if not hints:
 		return
 	var use := use_rect(i)
 	var next := next_rect(i)
 	var foot := plate.end.y - 3.0
-	Hud.draw_prompt(ci, use_button(pad), Vector2(use.get_center().x, foot), _f(Color.WHITE))
-	Hud.draw_prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
+	Plain.prompt(ci, use_button(pad), Vector2(use.get_center().x, foot), _f(Color.WHITE))
+	Plain.prompt(ci, "pad_select" if pad else "c", Vector2(next.get_center().x, foot), _f(Color(0.8, 0.8, 0.8)))
 	# A small arrow after it: the next one.
 	var ax := next.end.x + 2.0
 	var ay := next.position.y + floorf(next.size.y * 0.5) - 3.0
 	for step in 3:
-		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(DIM))
+		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(Plain.DIM))
 
 
 static func _prompt_size(name: String) -> Vector2:

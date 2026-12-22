@@ -50,6 +50,7 @@ const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const BURST_FRAMES := 5.0          # the Art builder's payback_burst: 5 frames at 15 a second, played once
@@ -913,6 +914,17 @@ func _draw_hud() -> void:
 		if loot != null and i < loot.purses.size():
 			lit = clampf(1.0 - (float(loot.clock) - float(loot.purses[i].gained.get("memory", -9.0))) / 0.7, 0.0, 1.0)
 		var fill_at := at + Vector2(float(inner[0]), float(inner[1]))
+		if Hud.fresh(players.size()):
+			# The no-plates look (version 135): a thin rounded bar in pale gold under the health bar, no frame.
+			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var track := Rect2(at.x, at.y + 1.0, 90.0, 3.0)
+			Plain.box(panel, track, 3, Color(0, 0, 0, 0.55 * fade))
+			if frac > 0.0:
+				Plain.box(panel, Rect2(track.position, Vector2(maxf(ceilf(90.0 * frac), 2.0), 3.0)), 3, Color(Plain.BRONZE_HEAD, fade))
+			var shine := maxf(lit * 0.45, 0.22 + 0.12 * sin(clock * 2.4) if frac >= 1.0 else 0.0)
+			if shine > 0.0 and frac > 0.0:
+				Plain.box(panel, Rect2(track.position, Vector2(maxf(ceilf(90.0 * frac), 2.0), 3.0)), 3, Color(1.0, 0.96, 0.8, shine * fade))
+			continue
 		if fill.is_empty() or empty.is_empty() or frame.is_empty():
 			panel.draw_rect(Rect2(fill_at - Vector2(1, 1), Vector2(82, 5)), PLATE)
 			panel.draw_rect(Rect2(fill_at, Vector2(ceilf(80.0 * frac), 3)), AMBER)
@@ -970,6 +982,13 @@ func _draw_hud() -> void:
 	var f := Art.font("Silkscreen-Regular")
 	var badge_at := Vector2(floorf((SIZE.x - maxf(badge.x, 15.0)) * 0.5), 4.0)
 	if Hud.fresh(players.size()):
+		# The no-plates look (version 135): the word LEVEL in the headings' pale colour, the number beside it.
+		var fade := Plain.HUD_FADE if Hud.covered else 1.0
+		var top := level_at() - Vector2(0, Plain.ascent("caps"))
+		var lw := Plain.text(panel, top, "LEVEL", "caps", Color(Plain.HEAD, fade))
+		Plain.text(panel, Vector2(top.x + lw + 4.0, top.y - 1.5), str(level), "text", Color(Plain.CREAM, fade))
+		return
+	if Hud.fresh(players.size()):
 		var at := level_at()
 		panel.draw_string(f, at, "LEVEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
 		badge_at = Vector2(at.x + ceilf(f.get_string_size("LEVEL", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 2.0, at.y - 10.0)
@@ -982,6 +1001,14 @@ func _draw_hud() -> void:
 	panel.draw_string(f, Vector2(badge_at.x + 3.0 + floorf((9.0 - tw) * 0.5) + 1.0, badge_at.y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
 
 
-## The new look: where the word LEVEL is written on the health plate (its baseline).
+## The new look: where the word LEVEL is written on the health plate (its baseline). Since version 135 (the menus
+## kit's HUD: "Then LEVEL and coins") it starts the row under the health bar and its meter, the coins after it
+## (loot.gd `purse_rect`); its top lines up with the coins' number.
 func level_at() -> Vector2:
-	return Vector2(MARGIN + Hud.NUMBER_X, 28.0)
+	var p = players[0] if not players.is_empty() else null
+	return Vector2(MARGIN + 1.0, 32.0 + Hud.row_drop(p, bar_extra(0)) + Plain.ascent("caps"))
+
+
+## Where the level's row ends (its number's right edge): the coins come after it.
+func level_end() -> float:
+	return level_at().x + Plain.width("LEVEL", "caps") + 4.0 + Plain.width(str(level), "text")

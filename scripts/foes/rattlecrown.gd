@@ -94,6 +94,13 @@ const GRAB_REACH := 62.0               # his arm's length: the dive stops this s
 const GRAB_FROM := 2                   # the lunge's frame at which his hand is out (it stays out to frame 6)
 const FIST_LUNGE := {2: Vector2(206, 131), 3: Vector2(207, 131), 4: Vector2(207, 139), 5: Vector2(213, 139), 6: Vector2(207, 135), 7: Vector2(168, 146)}   # his fist in the lunge's frames, facing right, on the 240 canvas whose feet are (120, 187)
 const FIST_THROW := Vector2(162, 135)
+## His fist in the WEST strips (version 137, Darren: "the grab by rattle crown his hand detatches from his body"): the
+## west frames are drawn on their own, not as the east ones mirrored, and in them he pulls whoever he caught back behind
+## him and throws them forward; the east's points mirrored left the held body hanging away from his hand. Measured off
+## the frames: [x, y from his feet in the strip's pixels, 1 when the hand is on his far side (who he holds is drawn
+## behind him)]. The red strips are the same drawings.
+const FIST_LUNGE_W := {2: [-33, -46, 0], 3: [-88, -47, 0], 4: [-84, -38, 0], 5: [-55, -29, 0], 6: [-13, -40, 0], 7: [28, -47, 1]}
+const FIST_THROW_W := {0: [27, -50, 1], 1: [27, -50, 1], 2: [27, -48, 1], 3: [-20, -50, 0], 4: [-42, -74, 0]}
 const CANVAS_FEET := Vector2(120, 187)
 const LET_GO := 5                      # the throw's frame at which he lets go
 const FLY := 0.84                      # seconds a thrown player is in the air
@@ -386,7 +393,7 @@ func _fight(delta: float) -> Vector2:
 			if held_player == null and k >= GRAB_FROM and k <= 6:
 				_catch()
 			if held_player != null:
-				_hold_at(FIST_LUNGE.get(k, FIST_LUNGE[7]), mode_age)
+				_hold_at(_fist_in("grab_lunge", k), mode_age)
 			if mode_t <= 0.0:
 				if held_player != null:
 					_set_mode("grab_throw", _len("grab_throw"))
@@ -414,7 +421,7 @@ func _fight(delta: float) -> Vector2:
 				if k >= LET_GO:
 					_let_go()
 				else:
-					_hold_at(FIST_THROW, mode_age + 1.0)
+					_hold_at(_fist_in("grab_throw", k), mode_age + 1.0)
 			if mode_t <= 0.0:
 				_rest_or_again()
 			return Vector2.ZERO
@@ -639,6 +646,16 @@ func fist(canvas: Vector2) -> Vector2:
 	return global_position + _feet() + off
 
 
+## Where his grabbing hand is in this frame of the lunge or the throw: [its place in the world, on his far side].
+func _fist_in(move: String, k: int) -> Array:
+	if side == "w":
+		var w: Dictionary = FIST_LUNGE_W if move == "grab_lunge" else FIST_THROW_W
+		var e: Array = w.get(k, w[w.keys().max()] if k > int(w.keys().max()) else w[w.keys().min()])
+		return [global_position + _feet() + Vector2(float(e[0]), float(e[1])) * art_px(), int(e[2]) == 1]
+	var c: Vector2 = FIST_LUNGE.get(k, FIST_LUNGE[7]) if move == "grab_lunge" else FIST_THROW
+	return [fist(c), false]
+
+
 ## His fingers over the body he holds: the red hand while he is red (version 124, approved 14 December; versions 122
 ## and 123 drew the green hand in both forms).
 func grip_for(who: String) -> Texture2D:
@@ -650,7 +667,7 @@ func grip_for(who: String) -> Texture2D:
 ## or of his drawn fist, who is not behind him and has not dodged this dive. Until version 126 it was 42 round the
 ## fist's farthest place only, from the lunge's fourth frame.
 func _catch() -> void:
-	var hand := fist(FIST_LUNGE.get(_frame("grab_lunge"), FIST_LUNGE[4]))
+	var hand: Vector2 = _fist_in("grab_lunge", maxi(_frame("grab_lunge"), 2))[0]
 	var from := global_position + Vector2(0, -6)
 	var ahead := from + aim * GRAB_REACH               # (a dive up or down the screen catches what is in front of him too)
 	for p in players():
@@ -667,13 +684,17 @@ func _catch() -> void:
 			return
 
 
-func _hold_at(canvas: Vector2, age: float) -> void:
+func _hold_at(spot: Array, age: float) -> void:
 	var p = held_player
 	if not is_instance_valid(p) or p.is_down:
 		held_player = null
 		return
-	var at := fist(canvas)
+	var at: Vector2 = spot[0]
+	# In front of him, or behind him when his hand is on his far side (version 137): drawn in the same place either
+	# way (the lift makes up the difference), but sorted by where the player's own origin is against his.
 	var ground := Vector2(at.x + (4.0 if side == "e" else -4.0), global_position.y + _feet().y + 2.0)
+	if spot[1]:
+		ground.y = global_position.y + p.FEET.y * p.SIZE - 2.0
 	p.carried_at(ground, ground.y - at.y, age)
 
 
@@ -682,7 +703,7 @@ func _let_go() -> void:
 	held_player = null
 	if not is_instance_valid(p) or p.is_down:
 		return
-	var from := fist(FIST_THROW)
+	var from: Vector2 = _fist_in("grab_throw", LET_GO - 1)[0]
 	var dir := 1.0 if side == "e" else -1.0
 	var to := Vector2(from.x + dir * float(THROW_FAR), global_position.y + _feet().y + 24.0)
 	if room.has_area():
@@ -844,7 +865,9 @@ func _tick_scrap(delta: float) -> void:
 	d.by = self
 	d.fall = float(SCRAP_FALL)
 	d.damage = float(SCRAP_HURT)
-	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % (1 + mini(int(Sim.between(0.0, 8.0)), 7)))
+	var lump := 1 + mini(int(Sim.between(0.0, 8.0)), 7)
+	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % lump)
+	d.turn = Art.texture("scrapyard/new/chunk_%d_turn.png" % lump)      # (the same lump turning as it falls, version 140)
 	d.flip = Sim.chance() < 0.5
 	d.seed_n = int(Sim.between(0.0, 100000.0))
 	get_parent().add_child(d)

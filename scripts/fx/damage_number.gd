@@ -4,6 +4,7 @@ extends Node2D
 const Art := preload("res://scripts/art.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const LIFE := 0.7
+static var SHOWN := true   # the Settings screen's "Damage numbers" (version 135): off, no number shows (words still do)
 
 var text := ""
 var color := Color.WHITE
@@ -23,6 +24,10 @@ func _ready() -> void:
 	material = Art.unshaded()   # numbers stay bright in the dark
 	drift = Vector2(randf_range(-25.0, 25.0), -70.0)
 	word = text != "" and not (text.substr(0, 1).is_valid_int())
+	if not word and not SHOWN:
+		visible = false
+		queue_free()
+		return
 	if word:
 		drift = Vector2(0.0, -Words.RISE)
 		visible = false

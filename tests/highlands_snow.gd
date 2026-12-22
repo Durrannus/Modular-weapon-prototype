@@ -84,9 +84,11 @@ func _kit() -> void:
 	var missing: Array = []
 	for name in Painter.things:
 		# (flower_: drawn into the moor's flower beds, which the snow has none of; heap_: only in front of the Scrapyard;
-		# fol_: the moor's foliage, while the snow has its own; the crafting stations, version 86: only by the cave mouth)
+		# fol_: the moor's foliage, while the snow has its own; the crafting stations, version 86: only by the cave mouth;
+		# a felled tree's stump, and since version 138 each painted tree's own: their snowy pictures are the painted
+		# look's "<stump>_snow" pieces, checked in tests/highlands_tools.gd)
 		var by_mouth := str(Painter.things[name].get("sheet", "")) == "stations"
-		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
+		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not name in Painter.OWN_STUMPS and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
 			missing.append(name)
 	_check(missing.is_empty(), "every thing on the land has its snowy picture (missing: %s)" % str(missing))
 	for name in ["den", "trample", "tracks_e", "tracks_se", "tracks_ne"]:

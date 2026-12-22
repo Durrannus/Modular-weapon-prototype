@@ -60,6 +60,22 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
+## THE NAME CHANGED, THE SAVES DID NOT MOVE (version 138). Darren, 22 December 2026: "Do Aldervast, that's okay." The
+## game's shown name is the working title; Godot would keep its saves in a folder named after it, and everybody's
+## characters and worlds would seem lost. The project says where its files are kept, and that is the folder they
+## were always in (Claude's choice: nothing is copied, and an older copy of the game finds the same saves).
+func _name_and_folder() -> void:
+	_check(str(ProjectSettings.get_setting("application/config/name")) == "Aldervast", "the game is called Aldervast (the window's title)")
+	var title_script: GDScript = load("res://scripts/ui/title.gd")
+	_check(str(title_script.get_script_constant_map().get("NAME", "")) == "ALDERVAST", "and the title screen says so")
+	var dir := OS.get_user_data_dir().replace("\\", "/")
+	_check(dir.to_lower().ends_with("/godot/app_userdata/modular weapon prototype"),
+			"its saves, settings and lab file are kept where they always were (%s)" % dir.get_slice("/", dir.get_slice_count("/") - 3) + "/.../" + dir.get_file())
+	_check(bool(ProjectSettings.get_setting("application/config/use_custom_user_dir"))
+			and str(ProjectSettings.get_setting("application/config/custom_user_dir_name")) == "godot/app_userdata/Modular Weapon Prototype",
+			"because the project names that folder itself, with Godot's own folder in small letters (Linux tells them apart; Windows does not)")
+
+
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
@@ -71,6 +87,7 @@ func _run() -> void:
 		quit()
 		return
 	_fresh_folder(ROOT)
+	_name_and_folder()
 	_files()
 	_words()
 	_weapons()
@@ -195,7 +212,7 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 ## Works the tool in the hand for so many swings (the attack button: version 96).
 func _work(p, swings: int) -> void:
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 16)
+	await _frames((swings - 1) * SWING_TICKS + 19)
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
@@ -532,8 +549,8 @@ func _play() -> void:
 		_check(again[key] == state[key], "and so does %s (%s)" % [{"things": "everything that stands on it", "changes": "what was changed", "bag": "the bag", "belt": "the tool belt",
 			"tool": "the tool that was picked", "hotbar": "the hotbar", "weapons": "every weapon and preset", "weapon": "the weapon in the hand", "owned": "what can be used at the forge"}[key], str(again[key]).left(60)])
 	_check(_painted(g.map, rock[0]) == ground[0] and _painted(g.map, tin[0]) == ground[1], "the dug ground is painted the same, pixel for pixel")
-	_check(not g.map.things.any(func(t): return Tools.thing_class(t) == "pine" and LandMap.thing_key(t) == pine_key) and g.map.things.any(func(t): return str(t["n"]) == "pine_stump" and LandMap.thing_key(t) == pine_key),
-		"the felled pine is still a stump")
+	_check(not g.map.things.any(func(t): return Tools.thing_class(t) == "pine" and LandMap.thing_key(t) == pine_key) and g.map.things.any(func(t): return Tools.is_stump(str(t["n"])) and LandMap.thing_key(t) == pine_key),
+		"the felled pine is still a stump (since version 138 the tree's own)")
 	_check(g.players[0].global_position.distance_to(g.map.spawn * TILE) < 80.0, "you arrive at the cave mouth")
 	_check(g.builds[0].weapon() == "hammer" and g.swaps == [true] and g.builds[0].preset_names[0] == "Mine", "with the hammer in your hand, and its preset's name")
 	_check(g.saves_written == 0, "reading a save does not write it again")

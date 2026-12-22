@@ -38,6 +38,7 @@ signal travel(i: int)         # player i chose the waystone: the game sends the 
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Music := preload("res://scripts/music.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -391,6 +392,8 @@ func confirm() -> void:
 			if why == "":
 				Sfx.play(self, "anvil", -8.0, 1.2)
 				say("This world's forge has Twice now. Fit it under Weapons and runes.", 8.0)
+				if folk != null:
+					folk.smith_will_say("smith_crown_thread")     # (version 136: as you leave the forge)
 				row = clampi(rows().find("Weapons and runes"), 0, rows().size() - 1)
 			else:
 				Sfx.play(self, "click", -14.0, 0.7)
@@ -428,10 +431,13 @@ func _give() -> void:
 		say("You carry no Memory. Everything you kill, mine and chop gives some.")
 		return
 	var got: Dictionary = levels.pour(who)
+	if folk != null and int(got["poured"]) > 0:
+		folk.smith_will_say("smith_memory")     # (version 136: the first time, as you leave the forge)
 	var to: float = float(levels.level) + (levels.banked / levels.need(levels.level) if levels.need(levels.level) > 0.0 else 0.0)
 	pour = {"from": float(got["from"]) + float(got["was"]), "to": to, "to_level": levels.level, "t": 0.0, "levels": int(got["levels"])}
 	Sfx.play(self, "pickup", -8.0, 0.9)
 	if int(got["levels"]) > 0:
+		Music.sting(self, "sting_level_up")     # (version 136)
 		say("The squad is level %d. Everyone has %s to spend." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"])], 8.0)
 		if levels.points(who) > 0:
 			row = 1

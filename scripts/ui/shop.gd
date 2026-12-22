@@ -250,7 +250,7 @@ func confirm() -> void:
 	if why == "":
 		Sfx.play(self, "pickup", -8.0, 1.1)
 		if folk.BLUEPRINTS.has(item):
-			say("Bought the %s: the smelter mixes bronze now." % folk.ware_name(item).to_lower(), 4.0)
+			say("Pip teaches you bronze: the smelter mixes bronze bars now.", 4.0)
 		elif Accessories.has(item):
 			say("Bought the %s for %d coins." % [Bag.name_of(item), cost], 3.5)
 		elif Armour.has(item):
@@ -258,6 +258,11 @@ func confirm() -> void:
 		else:
 			say("Bought a %s for %d coins." % [Bag.name_of(item).to_lower(), cost])
 		row = clampi(row, 0, maxi(items().size() - 1, 0))      # (a piece of armour or a blueprint leaves his stock)
+	elif why == folk.RUG_LINE:
+		# Bronze without a goat-hide rug (version 137): he says so himself, spoken.
+		line = why
+		note = ""
+		note_until = -9.0
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
 		say(why)
@@ -325,16 +330,25 @@ func have_it(item: String) -> bool:
 	return false
 
 
+## Is it bronze, still locked: no goat-hide rug on his floor and none in the inventory (version 137)?
+func locked(item: String) -> bool:
+	if folk == null or not folk.BLUEPRINTS.has(item) or have_it(item) or folk.found.has("rug"):
+		return false
+	return folk.tools == null or folk.tools.bag_of(who).count(folk.RUG) < 1
+
+
 ## The words under its name on its card: its price, or that you have it.
 func price_words(item: String) -> String:
 	if have_it(item):
 		return "you know it" if folk.BLUEPRINTS.has(item) else "you have it"
+	if folk.BLUEPRINTS.has(item):
+		return "for a goat-hide rug" if locked(item) else ("taught free" if folk.found.has("rug") else "give your rug")
 	return "%d coins" % int(folk.price(item))
 
 
 ## What the foot says beside its name: how many you carry of a thing that stacks, else its price.
 func state_of(item: String) -> String:
-	if have_it(item):
+	if have_it(item) or folk.BLUEPRINTS.has(item):
 		return price_words(item)
 	var bag = folk.tools.bag_of(who) if folk != null and folk.tools != null else null
 	if bag != null and Bag.stack_of(item) > 1:
@@ -445,6 +459,9 @@ func _draw_screen() -> void:
 		if ItemArt.draw(root, "slot", slot.position) == Vector2.ZERO:
 			Art.draw_nine(root, "swing/ui/well.png", slot, 3)
 		draw_ware(item, slot)
+		var shut := locked(item)
+		if shut:
+			root.draw_rect(slot.grow(-2.0), Color(0.06, 0.05, 0.1, 0.55))      # greyed out and locked until the rug (the Bible)
 		var nx := slot.end.x + 6.0
 		var room := card.end.x - nx - 4.0
 		var name := name_of(item).to_upper()
@@ -454,7 +471,7 @@ func _draw_screen() -> void:
 			_words(pix, Vector2(nx, card.position.y + 12.0), name_of(item), Art.TEXT_SIZE, AMBER if on else INK)
 		var dear := int(folk.price(item)) > int(purse.coins)
 		var known := have_it(item)
-		_words(pix, Vector2(nx, card.position.y + 24.0), price_words(item), Art.TEXT_SIZE, FAINT if known else (DIM if dear else AMBER))
+		_words(pix, Vector2(nx, card.position.y + 24.0), price_words(item), Art.TEXT_SIZE, FAINT if known or shut else (DIM if dear else AMBER))
 		if on:
 			var arrow := Art.texture("swing/ui/cursor.png")
 			if arrow != null:

@@ -72,6 +72,15 @@ func _leave(g) -> void:
 	paused = false
 
 
+## A controller's right stick clicked in, or let go.
+func _stick(down: bool) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = 0
+	e.button_index = JOY_BUTTON_RIGHT_STICK
+	e.pressed = down
+	return e
+
+
 func _key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
@@ -213,6 +222,58 @@ func _whole_map() -> void:
 	c._input(_key(KEY_M))
 	_check(not c.is_open, "M does nothing while the inventory is open")
 	g.packs.close(0)
+	await _frames(2)
+	# Version 138 (the Overseer's pick, shown to Darren): on a controller HOLDING the right stick opens the whole map;
+	# a tap still swaps the weapon, now when the stick is let go.
+	_check(g.can_swap and c.can_swap, "(a new character carries every weapon, so the right stick swaps)")
+	var taps: Array = []
+	c.swap_tapped.connect(func(d): taps.append(d))
+	p.input.kind = "any"                # (one player on whatever was touched last, as the game is started)
+	var held: String = g.builds[0].weapon()
+	Input.parse_input_event(_stick(true))
+	await _frames(6)                    # (a tenth of a second)
+	_check(not c.is_open and taps.is_empty() and g.builds[0].weapon() == held, "the right stick pressed: nothing yet")
+	Input.parse_input_event(_stick(false))
+	await _frames(3)
+	_check(taps == [0] and not c.is_open and g.builds[0].weapon() != held, "let go at once: the weapon is swapped (%s to %s) and the map stays shut" % [held, g.builds[0].weapon()])
+	await _frames(int(Charts.MAP_HOLD * 60.0) + 6)
+	_check(not c.is_open, "and the map does not open afterwards")
+	held = g.builds[0].weapon()
+	Input.parse_input_event(_stick(true))
+	await _frames(int(Charts.MAP_HOLD * 60.0) - 4)
+	_check(not c.is_open, "held, but not yet for %.2f s: still shut" % Charts.MAP_HOLD)
+	await _frames(8)
+	_check(c.is_open and paused, "held for %.2f s: the whole map opens" % Charts.MAP_HOLD)
+	Input.parse_input_event(_stick(false))
+	await _frames(3)
+	_check(c.is_open and taps.size() == 1 and g.builds[0].weapon() == held, "letting go after a hold neither shuts the map nor swaps the weapon")
+	c.clock += 1.0
+	Input.parse_input_event(_stick(true))
+	await _frames(2)
+	_check(not c.is_open and not paused, "a click of the stick shuts the open map")
+	Input.parse_input_event(_stick(false))
+	await _frames(3)
+	_check(taps.size() == 1 and g.builds[0].weapon() == held, "and letting go of that click swaps nothing")
+	# With a screen up the tap swaps nothing (as B never did), and a hold cannot open the map over it.
+	g.packs.open(0)
+	Input.parse_input_event(_stick(true))
+	await _frames(int(Charts.MAP_HOLD * 60.0) + 6)
+	Input.parse_input_event(_stick(false))
+	await _frames(3)
+	_check(not c.is_open, "held with the inventory open: no map")
+	g.packs.close(0)
+	await _frames(2)
+	# Where nothing swaps (a character brought in with one weapon), a click opens the map at once, as before.
+	c.can_swap = false
+	c.clock += 1.0
+	Input.parse_input_event(_stick(true))
+	await _frames(2)
+	_check(c.is_open, "where no weapon swaps, a click of the right stick opens the map at once")
+	Input.parse_input_event(_stick(false))
+	await _frames(2)
+	c.close()
+	c.can_swap = true
+	p.input.kind = "script"
 	await _frames(2)
 	# Once a lot has been seen, it all fits.
 	for x in range(0, LandMap.SIZE, 30):

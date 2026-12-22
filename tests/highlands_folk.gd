@@ -24,6 +24,7 @@ const Shop := preload("res://scripts/ui/shop.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
+const Voice := preload("res://scripts/voice.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
 const ROOT := "user://test_folk_saves"
@@ -574,17 +575,33 @@ func _pip_and_shop() -> void:
 	var room := 500.0 - 14.0 - float(Art.texture(Folk.FACE).get_width()) - 10.0 - 16.0
 	for line in Folk.FREED_LINES + Folk.MET_LINES + [Folk.WAIT_LINE]:
 		_check((g.ui._wrap(str(line), room) as Array).size() <= 3, "his words fit the speech box beside his face (\"%s...\", %d wide)" % [str(line).substr(0, 24), int(room)])
-	# The bronze blueprint (version 97): learned at once, not carried, and gone from his stock after.
-	purse.coins = Folk.BLUEPRINT_PRICE - 1
+	# Bronze (version 137, the Bible: "Pip teaches bronze; it is not sold as a blueprint. Bring him a goat-hide rug").
+	purse.coins = 999
+	var coins_before: int = purse.coins
 	shop.row = shop.items().find("blueprint_bronze")
+	_check(shop.locked("blueprint_bronze") and shop.price_words("blueprint_bronze") == "for a goat-hide rug", "bronze is in his stock, greyed out and locked, for a goat-hide rug")
+	_check(not g.stations.keys_for("workbench", 0).has("goat_rug"), "(the workbench has no rug until he asks for one)")
 	shop.confirm()
-	_check(not g.loot.knows(0, "bronze") and purse.coins == Folk.BLUEPRINT_PRICE - 1, "the bronze blueprint wants its price (\"%s\")" % shop.note)
-	purse.coins = Folk.BLUEPRINT_PRICE + 1
+	_check(not g.loot.knows(0, "bronze") and purse.coins == coins_before and shop.line == Folk.RUG_LINE and folk.found.has("rug_asked"),
+		"picked without a rug, he says the Bible's line and teaches nothing, whatever the coins (\"%s\")" % shop.line)
+	_check(Voice.speaking("pip_bronze") or not Voice.ON, "(and says it out loud)")
+	_check(g.stations.keys_for("workbench", 0).has("goat_rug"), "once he has asked, the workbench shows the goat-hide rug")
+	_check(g.stations.why_not(0, "bronze_bar") == g.stations.BLUEPRINTS["bronze"], "(the smelter's bronze says what it waits for: \"%s\")" % g.stations.why_not(0, "bronze_bar"))
+	bag.slots.clear()                       # (the stones of the full bag above)
+	for item in g.stations.NEEDS["goat_rug"]:
+		bag.add(str(item), int(g.stations.NEEDS["goat_rug"][item]))
+	var rug_made: String = g.stations.make(0, "goat_rug")
+	_check(rug_made == "" and bag.count("goat_rug") == 1 and bag.count("hide_large") == 0, "the rug is made at the workbench from six goat hides, heather and copper (\"%s\")" % rug_made)
+	_check(not shop.locked("blueprint_bronze") and shop.price_words("blueprint_bronze") == "give your rug", "(with a rug in the inventory it is open)")
 	shop.confirm()
-	_check(g.loot.knows(0, "bronze") and purse.coins == 1 and bag.count("blueprint_bronze") == 0, "bought, the blueprint is known, not carried (%d coins left)" % purse.coins)
-	_check(shop.note == "Bought the bronze blueprint: the smelter mixes bronze now." and not shop.items().has("blueprint_bronze") and shop.row < shop.items().size(),
+	_check(g.loot.knows(0, "bronze") and bag.count("goat_rug") == 0 and purse.coins == coins_before and folk.found.has("rug"), "given the rug, he teaches bronze, for no coins")
+	_check(shop.note == "Pip teaches you bronze: the smelter mixes bronze bars now." and not shop.items().has("blueprint_bronze") and shop.row < shop.items().size(),
 		"he says what it does, and it leaves his stock (\"%s\")" % shop.note)
-	_check(folk.buy(0, "blueprint_bronze") == "You know it already." and purse.coins == 1, "(it is never sold twice)")
+	_check(folk.buy(0, "blueprint_bronze") == "You know it already.", "(it is never taught twice)")
+	_check(not g.stations.keys_for("workbench", 0).has("goat_rug"), "(and the workbench stops showing the rug)")
+	var saved_folk: Dictionary = folk.world_data()
+	_check("rug" in saved_folk["folk"]["found"], "(the rug on his floor is saved with the world)")
+	Voice.stop()
 	# Leaving.
 	await _key(KEY_ESCAPE)
 	_check(not shop.is_open and not paused, "Escape leaves the shop, and the game goes on")

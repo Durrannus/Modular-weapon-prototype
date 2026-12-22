@@ -115,6 +115,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -576,11 +577,10 @@ func _hand(i: int, item: String, n: int, from: Vector2, fly := false, after := 0
 	if item == "coins":
 		purse.coins += n
 	elif Rarity.is_part(item):
-		# A weapon part (version 120): theirs at the forge.
-		find_part(i, Rarity.part_of(item))
-		say("Found the %s" % Rarity.name_of(item))
-		Sfx.play(game, "pickup", -8.0, 1.0)
-		return n
+		# A weapon part: into the inventory since version 137 (the forge keeps it once it is taken there: keep_parts).
+		got = tools.bag_of(i).add(item, n) if tools != null else 0
+		if got > 0:
+			say("Found the %s: take it to the forge to keep it" % Rarity.name_of(item))
 	else:
 		got = tools.bag_of(i).add(item, n) if tools != null else 0
 	if got <= 0:
@@ -791,13 +791,33 @@ func drop_part(id: String, where: Vector2, from = null) -> Dictionary:
 	return d
 
 
-## Player i finds a weapon part: it is theirs at the forge from now on. (What was rolled is in its id since version
-## 121, so the very same part found twice is kept once.)
+## Player i's forge keeps a weapon part from now on (version 137: what `keep_parts` does with each part carried in;
+## made parts and the keepers' finds come here straight). (What was rolled is in its id since version 121, so the very
+## same part found twice is kept once.)
 func find_part(i: int, id: String, _roll := 0.0) -> void:
 	if game == null or not ("builds" in game) or i < 0 or i >= (game.builds as Array).size() or not SwingBuild.know(id):
 		return
 	if "owned" in game and i < (game.owned as Array).size() and game.owned[i] is Array and not (id in game.owned[i]):
 		(game.owned[i] as Array).append(id)
+
+
+## Player i is at the forge: every weapon part carried in their inventory goes into the forge's keeping (version 137,
+## Darren: "all items should show in inventory including parts, where you take them to the forge storage to keep").
+## The names of those kept, in the inventory's order (one already kept there goes too: it is the very same part).
+func keep_parts(i: int) -> Array:
+	var kept: Array = []
+	if tools == null or i < 0 or i >= tools.hands.size():
+		return kept
+	var bag = tools.bag_of(i)
+	for s in (bag.slots as Array).duplicate():
+		var item := str(s[0])
+		if not Rarity.is_part(item):
+			continue
+		var n := int(s[1])
+		find_part(i, Rarity.part_of(item))
+		bag.take(item, n)
+		kept.append(Rarity.name_of(item))
+	return kept
 
 
 ## The Warhorn's pieces player i carries in their inventory, in KEPT's order.
@@ -859,9 +879,9 @@ func tick(delta: float) -> void:
 
 
 ## A line for everyone, for a few seconds.
-func say(text: String) -> void:
+func say(text: String, seconds := SAY_TIME) -> void:
 	said = text
-	said_until = clock + SAY_TIME
+	said_until = clock + seconds
 
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
@@ -1636,9 +1656,14 @@ func purse_rect(i: int) -> Rect2:
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var w := 15.0 + _head_width(str(purse.coins)) + 2.0
 	if Hud.fresh(players.size()):
-		# The new look (version 92): the coins are on the health plate, under LEVEL, in the row of the dodge pips.
-		var more: float = float(game.levels.bar_extra(i)) if game != null and "levels" in game and game.levels != null else 0.0
-		return Rect2(MARGIN + Hud.NUMBER_X - 2.0, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
+		# The new look (version 92): the coins are on the health plate. Since version 135 (the menus kit's HUD) on the
+		# row under the health bar and its meter, after the level: "LEVEL 4  (coin) 24".
+		var lv = game.levels if game != null and "levels" in game else null
+		var more: float = float(lv.bar_extra(i)) if lv != null else 0.0
+		var x := MARGIN + Hud.NUMBER_X - 2.0
+		if lv != null:
+			x = roundf(float(lv.level_end()) + 9.0)
+		return Rect2(x, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
 	if not held.is_empty():
 		w += 5.0 + 17.0 * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
@@ -1666,8 +1691,9 @@ func _draw_hud() -> void:
 		if Hud.fresh(players.size()):
 			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
 			# their own, right of it.
-			ItemArt.draw(panel, "hud_coin", r.position)
-			_head(str(purse.coins), r.position + Vector2(14, 11), INK.lerp(AMBER, lit_c))
+			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			ItemArt.draw(panel, "hud_coin", r.position, 1.0, Color(1, 1, 1, fade))
+			Plain.text(panel, r.position + Vector2(13, 0.5), str(purse.coins), "text", Color(Plain.CREAM.lerp(AMBER, lit_c), fade))
 			var kept_at := kept_rect(i)
 			var screen = _screen()
 			if kept_at.size.x > 0.0 and not (screen != null and screen.is_open(i)):      # (the bag shows them then)

@@ -11,7 +11,7 @@ extends Node
 ##   - RATTLECROWN'S DOOR, the gate in the Throne Room's bottom wall, opens when the three levers are pulled
 ##     (yard.gd). The fight begins when the squad walks in (Darren, 14 December): the gate slams shut behind them.
 ##   - PHASE 1. He sits. The Elite Scrap Brute sits in a spiked chair, the Elite Pebble Slinger on a crate, the white
-##     pack-leader hound sleeps chained to a spike. "Get 'em, lads!": they get up (the hound snaps its chain) and
+##     pack-leader hound sleeps chained to a spike. "Get 'em, boys!": they get up (the hound snaps its chain) and
 ##     fight as they do anywhere. He stays seated, shouting now and then. All three down: phase 2.
 ##   - PHASES 2 to 4: he leaps down and fights (rattlecrown.gd). At phase 3 he calls a goblin wave in through the two
 ##     side doors (four goblins, two slingers and a shaman, the same however many play, each with a little more
@@ -37,6 +37,7 @@ extends Node
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Voice := preload("res://scripts/voice.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
@@ -88,13 +89,16 @@ static var AGAIN_MEMORY := 40
 static var AGAIN_COINS := 13
 static var AGAIN_BARS := 2
 
-## What the tip line says as the fight goes on (his own lines are the Bible's), and as each attack begins.
+## What the tip line says as the fight goes on (his own lines are the Bible's), and as each attack begins. Since version
+## 136 he speaks them too (scripts/voice.gd: the opening, the war cry, the knee, the fall; "lads" is now the Bible's
+## and the voice's "boys"), and his last words come before the hoard's tip, with no victory music (Darren, 17 December).
 const SAYS := {
 	"open": "\"Hrrm... Pip sent you, did he? After my crown? Heh. That little rat can't have it, and neither can you.\"",
-	"call": "\"Get 'em, lads!\" His three champions come first.",
+	"call": "\"Get 'em, boys!\" His three champions come first.",
 	"foot": "His champions are down. Rattlecrown leaps into the room.",
 	"wave": "\"Boys, get in here!\" Nothing hurts him while he shouts.",
 	"knee": "\"Enough of this! Where's my crown?\"",
+	"fall": "\"No... not my crown... Pip, you little rat...\"",
 	"crown": "He wears the crown. Every attack now comes twice.",
 }
 const TIPS := {
@@ -690,7 +694,7 @@ func _blare() -> void:
 
 # --- The fight --------------------------------------------------------------------------------
 
-const OPEN_TIME := 3.4             # his opening line is read this long before he calls his champions
+const OPEN_TIME := 8.8             # his opening line is spoken this long before he calls his champions (3.4 before version 136: where "Get 'em, boys!" begins in the voiced line)
 const GET_UP := 0.9                # they take this long to stand (the art's nine frames)
 const SEAT_OUT := {"brute": 28.0}  # how far a champion steps clear of its seat as it stands, where the book's `forward` says less (the picture's pixels: the brute's chair is solid)
 ## His champion brute's blows and bash, against a land elite brute's (version 130, the test bot's boss simulator: in
@@ -700,7 +704,7 @@ const SEAT_KIND := {"brute": "scrap_brute", "slinger": "slinger", "hound": "houn
 const BARS_STEP := 0.09            # seconds a frame of the hoard's bars lifting
 
 var lab_door := false              # the lab started a fight with the levers unpulled: his door stands open afterwards (this visit only)
-var called_out := false            # phase 1: "Get 'em, lads!" has been shouted
+var called_out := false            # phase 1: "Get 'em, boys!" has been shouted
 var landed := false                # the leap has landed
 var again_asked := false           # the wave's second call has been asked of him
 
@@ -783,7 +787,13 @@ func start() -> bool:
 	_show()
 	_top(true)
 	_tip(SAYS["open"])
+	Voice.say(game, "rattlecrown_opening")
 	return true
+
+
+## How long his last words take (version 136): the hoard's tip comes after them.
+static func fall_time() -> float:
+	return maxf(Voice.length("rattlecrown_defeat"), 3.0)
 
 
 func _top(on: bool) -> void:
@@ -918,7 +928,9 @@ func _stand_boss() -> void:
 	boss.attack_started.connect(_on_attack)
 	boss.crown_put_on.connect(_on_crown)
 	boss.called.connect(_on_called)
-	boss.kneeling.connect(func(): _tip(SAYS["knee"]))
+	boss.kneeling.connect(func():
+		_tip(SAYS["knee"])
+		Voice.say(game, "rattlecrown_phase4"))
 	boss.skull_changed.connect(_on_skull)
 	boss.died.connect(_on_boss_died)
 	if game != null and "ui" in game and game.ui != null:
@@ -950,6 +962,7 @@ func _on_called() -> void:
 		d.visible = true
 	Sfx.play(game, "gate", -9.0, 1.2)
 	_tip(SAYS["wave"])
+	Voice.say(game, "rattlecrown_warcry")
 
 
 func _send_wave(kind: String, door: int) -> void:
@@ -1008,8 +1021,12 @@ func _won() -> void:
 		bars_t = 0.0
 		bars.texture = Art.texture(str(book["throne"]["bars_rise"][0]["file"]))
 		Sfx.play(game, "gate", -8.0, 0.9)
-	_tip(HOARD_TIP)
-	tip_left = 12.0
+	# His last words first (version 136), then the hoard.
+	_tip(SAYS["fall"])
+	Voice.say(game, "rattlecrown_defeat")
+	tip_next = HOARD_TIP
+	tip_next_in = fall_time()
+	tip_left = 12.0 + tip_next_in
 	loot.say("Quest done: Blow the Horn" if first_win else "Rattlecrown is beaten again")
 	Sfx.play(game, "forged", -7.0, 1.0)
 	keep()

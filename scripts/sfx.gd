@@ -3,6 +3,7 @@ extends Node
 ## Each rune has its own sound so you can hear which one fired.
 ## Usage: Sfx.play(self, "shockwave")
 
+const Settings := preload("res://scripts/settings.gd")
 const RATE := 22050
 ## The storm sounds of the opening cutscene, and how long each is in seconds.
 const WEATHER := {"thunder": 2.6, "wave": 1.8, "crash": 1.2, "rockfall": 1.8, "storm": 4.0}
@@ -16,6 +17,7 @@ static func play(from: Node, kind: String, volume_db := -6.0, pitch := 1.0) -> v
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)
 	p.volume_db = volume_db
+	p.bus = Settings.bus("Sounds")   # the Settings screen's Sounds (version 135)
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	from.get_tree().root.add_child(p)

@@ -22,6 +22,7 @@ const Levels := preload("res://scripts/highlands/levels.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Title := preload("res://scripts/ui/title.gd")
+const Cuts := preload("res://tests/cut_finder.gd")
 const TILE := 32.0
 
 var fails := 0
@@ -86,6 +87,9 @@ func _run() -> void:
 	_veins()
 	Painted.ON = true
 	_painted_look()
+	_rock_tops()
+	_face_sides()
+	_lamp_light()
 	_buried_ore()
 	_light()
 	await _walking()
@@ -831,6 +835,147 @@ func _painting() -> void:
 
 ## The world in the painted PixelLab look (Darren, 15 December; the art thread's hand-off): the grass paintings, the
 ## painted rock faces and tops fading into black, ore in its own wall, the crisp objects stood on the land.
+## The rock's top has no straight step in it (version 139; the Overseer, 22 December, of the deep tunnel lantern's
+## picture: a level line "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel ...
+## where two pieces of rock painting meet without matching"). The approved grey top is four 256 px pieces that do not
+## meet along its middle row and column, and the snowy top does not meet itself at its edges; laid edge to edge each
+## drew that step every 512 px. The game paints `tools/new_art/join_tops.py`'s joined pictures: the approved ones are
+## not changed, and every pixel of a joined one is the approved painting's, from its own place or half a picture away.
+func _rock_tops() -> void:
+	Painter.load_kit()
+	var n := 512
+	var names := ["the grey top", "the copper top", "the tin top", "the snowy top"]
+	var datas: Array = [Painted.tops[0], Painted.tops[1], Painted.tops[2], Painted.top_snow]
+	for i in 4:
+		var found := Cuts.seam(datas[i], n)
+		_check(found["row_share"] < Cuts.SEAM and found["column_share"] < Cuts.SEAM,
+				"%s, laid edge to edge, has no straight step along a row or a column (most: row %d %d%%, column %d %d%%)"
+				% [names[i], found["row"], roundi(found["row_share"] * 100.0), found["column"], roundi(found["column_share"] * 100.0)])
+	# The approved paintings as they came have it (so this check would find it), and the joined ones are made of
+	# nothing but their pixels: each from its own place or from half a picture away, and none moved further than
+	# 64 px from a bad line (the grey top's are its middle row and column, the snowy top's its edges).
+	for pair in [["top_grey", 256, 0], ["top_snow", 0, 3]]:
+		var name: String = pair[0]
+		var line: int = pair[1]
+		var was: Image = Painted.Art.image(Painted.DIR + name + ".png")
+		was.convert(Image.FORMAT_RGBA8)
+		var a := was.get_data()
+		var b: PackedByteArray = datas[pair[2]]
+		var found := Cuts.seam(a, n)
+		_check(found["row_share"] > Cuts.SEAM and found["column_share"] > Cuts.SEAM and found["row"] == line and found["column"] == line,
+				"the approved %s.png itself does not meet along its row and column %d (row %d %d%%, column %d %d%%): the check finds it"
+				% [name, line, found["row"], roundi(found["row_share"] * 100.0), found["column"], roundi(found["column_share"] * 100.0)])
+		var not_its := 0
+		var far := 0
+		var moved := 0
+		for y in n:
+			for x in n:
+				var o := (y * n + x) * 4
+				if a[o] == b[o] and a[o + 1] == b[o + 1] and a[o + 2] == b[o + 2]:
+					continue
+				moved += 1
+				var dx: int = mini(posmod(x - line, n), posmod(line - x, n))
+				var dy: int = mini(posmod(y - line, n), posmod(line - y, n))
+				if dx > 64 and dy > 64:
+					far += 1
+				var its := false
+				for q: int in [(y * n + (x ^ 256)) * 4, ((y ^ 256) * n + x) * 4, ((y ^ 256) * n + (x ^ 256)) * 4]:
+					if a[q] == b[o] and a[q + 1] == b[o + 1] and a[q + 2] == b[o + 2]:
+						its = true
+				if not its:
+					not_its += 1
+		_check(moved > 0 and not_its == 0 and far == 0 and FileAccess.file_exists(Painted.DIR + name + "_joined.png"),
+				"the joined %s is the approved painting's own pixels: %d moved, each from half a picture away (%d not), none further than 64 px from a bad line (%d)"
+				% [name, moved, not_its, far])
+	# The place the Overseer saw it: both walls of the tunnel by the deep lantern (world 424242), along the row where
+	# the grey top's pieces met. Of the pairs of lit rim pixels across that row, 51 of 73 changed; now 6 do.
+	var m := WorldGen.make(424242)
+	m.index()
+	var pairs := 0
+	var steps := 0
+	for cx: int in [6, 7]:
+		var img: Image = Painted.paint(m, cx, 20, Painter.art, Painter.sheets, null)["img"]
+		var d := img.get_data()
+		for y in range(1, 640):
+			if ((20 * 640 + y + 133) & 511) != 256:
+				continue
+			for x in 640:
+				var o := (y * 640 + x) * 4
+				var u := o - 640 * 4
+				var da := Painted.rim_depth(d[o + 3])
+				var db := Painted.rim_depth(d[u + 3])
+				if da < 3 or da > Painted.BAND or db < 3 or db > Painted.BAND:
+					continue
+				pairs += 1
+				if absi(d[o] - d[u]) + absi(d[o + 1] - d[u + 1]) + absi(d[o + 2] - d[u + 2]) > 36:
+					steps += 1
+	_check(pairs >= 30 and steps * 4 < pairs, "beside the deep tunnel lantern the rock's lit rim has no level step where the top's pieces met (%d of %d pairs of pixels across that row change; 51 of 73 before)" % [steps, pairs])
+
+
+## The Overseer's second note on version 139 (version 140): where a wall face ends at its side against ROCK, not
+## open ground, it ended in a dead straight upright edge with the top's bright rim running down it, square to the
+## face's top: a pale box in the rock (seen by the tunnel of the tool films, world 424242).
+func _face_sides() -> void:
+	Painter.load_kit()
+	# The rule: the top's outermost pixels are a step brighter beside open ground and over a face, not down a
+	# face's side.
+	var w: int = Painted.RW
+	var i := 3 * w + 10
+	var said: Array = []
+	for near: Array in [[[], []], [[1], []], [[-2], []], [[1, w], []], [[2], [-w]], [[-1, 2 * w], []], [[1], [w + 1]]]:
+		var O := PackedByteArray()
+		O.resize(w * 7)
+		var F := PackedByteArray()
+		F.resize(w * 7)
+		for o: int in near[0]:
+			F[i + o] = 1
+		for o: int in near[1]:
+			O[i + o] = 1
+		said.append(Painted._rim_lit(O, F, i))
+	_check(said == [true, false, false, true, true, true, true],
+			"a top's edge is lit a step brighter by open ground and over a face, but not where only a face's side is beside it (%s)" % str(said))
+	# The place it was seen: the tunnel dug east along row 402. Of the rows of a wall face that end at a side against
+	# rock, how many stand as tall there as 8 px further in (square to the top), how many 5 px or more lower (the
+	# corner rounded off). Version 139's painter: 68 square, 24 rounded.
+	var m := WorldGen.make(424242)
+	m.index()
+	for tx in range(365, 369):
+		m.dig(tx, 402)
+	var d: PackedByteArray = (Painted.paint(m, 22, 25, Painter.art, Painter.sheets, null)["img"] as Image).get_data()
+	var square := 0
+	var rounded := 0
+	for y in range(14, 640):
+		var x := 9
+		while x < 631:
+			if Painted.face_up(d[(y * 640 + x) * 4 + 3]) <= 0:
+				x += 1
+				continue
+			var s := x
+			while x < 631 and Painted.face_up(d[(y * 640 + x) * 4 + 3]) > 0:
+				x += 1
+			if x - s < 20 or s == 9 or x == 631:
+				continue
+			for side in 2:
+				if not Painted.is_top(d[(y * 640 + (s - 1 if side == 0 else x)) * 4 + 3]):
+					continue          # (open ground at that side, not rock)
+				var x0 := s if side == 0 else x - 1
+				var x8 := x0 + (8 if side == 0 else -8)
+				var h0 := 0
+				while h0 <= y and Painted.face_up(d[((y - h0) * 640 + x0) * 4 + 3]) > 0:
+					h0 += 1
+				var h8 := 0
+				while h8 <= y and Painted.face_up(d[((y - h8) * 640 + x8) * 4 + 3]) > 0:
+					h8 += 1
+				if h8 < 12 or h8 > y:
+					continue
+				if h0 >= h8 - 2:
+					square += 1
+				elif h0 <= h8 - 5:
+					rounded += 1
+	_check(rounded >= 40 and square * 4 < rounded,
+			"by the film's tunnel a wall face that ends against rock rounds into the top, not square to it (%d rows square, %d rounded; 68 and 24 before)" % [square, rounded])
+
+
 func _painted_look() -> void:
 	Painter.load_kit()
 	_check(Painted.ready, "the painted look's pictures are loaded (art/highlands/painted/)")
@@ -899,6 +1044,26 @@ func _painted_look() -> void:
 			"the pines take turns between the two pine pictures, and a rowan is the rowan")
 	_check(Painter._piece_for("pine_stump") == "stump" and Painted.pieces.has("stump"), "a felled pine leaves the stump, not the pine")
 	_check(Painted.pieces.has("cave_mouth") and Painted.pieces.has("waystone"), "the cave mouth and the waystone are in the painted objects")
+	# Version 138 (Darren 21 December: "First lantern is good"): the lantern post, at the tunnels' and the quarry's lamps.
+	var lp: Dictionary = Painted.pieces.get("lantern", {})
+	_check(Painter._piece_for("lantern") == "lantern" and not lp.is_empty() and int(lp["rect"][2]) == 23 and int(lp["rect"][3]) == 54
+			and str((Painter.art.get("lantern", {}) as Dictionary).get("piece", "")) == "lantern", "a lantern is the approved lantern post, 23 by 54 (%s)" % str(lp.get("rect", [])))
+	_check("lantern" in Painted.SET_IN and not ("lantern" in Painted.FEET_OF) and Painted.feet_at.has("lantern"), "it stands on dug floor: the floor's dust is heaped at its foot, no grass")
+	# (That overlay is dust in both of its rows, and never taller than three pixels.)
+	if Painted.feet != null and Painted.feet_at.has("lantern"):
+		var fa: Array = Painted.feet_at["lantern"]
+		var dust_ok := true
+		var drawn := 0
+		for row in 2:
+			for y in Painted.FEET_H:
+				for x in range(int(fa[0]), int(fa[0]) + int(fa[1]) * Painted.FEET_N):
+					var c: Color = Painted.feet.get_pixel(x, row * Painted.FEET_H + y)
+					if c.a > 0.0:
+						drawn += 1
+						var rgb := [c.r8, c.g8, c.b8]
+						if not (rgb in Painted.DUST) or y < Painted.FEET_UP - 2 or y > Painted.FEET_UP:
+							dust_ok = false
+		_check(drawn > 20 and dust_ok, "the dust is the lit floor's three colours, one to three pixels up the foot (%d pixels)" % drawn)
 	# Grown in, not stuck on (version 129, Darren 16 December: "every object needs to join the world not look like it's
 	# stuck ontop"). Every crisp piece on the land is stood (a picture of its own) or a low plant painted into the
 	# ground: never a shadow with nothing over it (version 129's first build drew bracken, junipers, reeds and cotton
@@ -1072,6 +1237,81 @@ func _painted_look() -> void:
 		water_px = (Painted.paint(m, wet.x, wet.y, Painter.art, Painter.sheets)["floor"] as PackedByteArray).count(3)
 	_check(wet.x < 0 or water_px > 1000, "a pond is painted as water (%d pixels)" % water_px)
 	_check(ms < 4000, "one chunk painted in %d ms" % ms)
+
+
+## NO LIGHT IS CUT OFF (version 138; Darren, 22 December 2026: "we don't want it to be cut off like the lantern was.
+## We want to keep that for all lighting"; the Overseer: "Add a check that would catch a square cut"). The lantern
+## posts' light is painted into the ground's picture. Here it is laid over an even grey in place of the painting, so
+## only the light is left, at the first lantern posts of a world, and looked through for a STRAIGHT CUT (a jump along
+## one row or column, as it had on the tiles' lines: tests/cut_finder.gd). The same lamps laid by the tiles alone, the
+## old way, must show such cuts, or the search could not see one. (Every other kind of light goes through the
+## shader: tests/light_cuts.gd, which needs a window.)
+func _lamp_light() -> void:
+	Painter.load_kit()
+	var m := WorldGen.make(77)
+	m.index()
+	var PX := Painter.PX
+	var seen := {}
+	var places := 0
+	var marks_bad := 0
+	var rims := 0
+	var faces := 0
+	var cut_now := 0
+	var cut_tiles := 0
+	var lit_px := 0
+	var worst := ""
+	for l in m.lamps:
+		var cx := floori(float(l["x"]) / 16.0 / LandMap.CHUNK)
+		var cy := floori(float(l["y"]) / 16.0 / LandMap.CHUNK)
+		if seen.has(Vector2i(cx, cy)):
+			continue
+		seen[Vector2i(cx, cy)] = true
+		places += 1
+		if places > 6:
+			break
+		var got: Dictionary = Painted.paint(m, cx, cy, Painter.art, Painter.sheets, null)
+		var src: PackedByteArray = (got["img"] as Image).get_data()
+		var fl: PackedByteArray = got["floor"]
+		# What each pixel is, by the picture's alpha (painted_land.gd): the rock's top, a face, or ground.
+		var kd := PackedByteArray()
+		kd.resize(PX * PX)
+		var grey := PackedByteArray()
+		grey.resize(PX * PX * 4)
+		grey.fill(60)
+		for i in PX * PX:
+			var a8 := src[i * 4 + 3]
+			var up := Painted.face_up(a8)
+			if not (a8 == 255 or a8 == Painted.TOP_A or Painted.rim_depth(a8) > 0 or (up >= 1 and up <= Painted.FACE_MOST)):
+				marks_bad += 1
+			rims += 1 if Painted.rim_depth(a8) > 0 else 0
+			faces += 1 if up > 0 else 0
+			kd[i] = 0 if Painted.is_top(a8) else (128 if up > 0 else 255)
+			grey[i * 4 + 3] = a8
+		for by_tiles in [false, true]:
+			var lit := Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, grey.duplicate())
+			Painter.light_painted(m, cx, cy, lit, fl, by_tiles)
+			var ld := lit.get_data()
+			var most := 61
+			for i in PX * PX:
+				most = maxi(most, ld[i * 4 + 1])
+			var d := PackedByteArray()
+			d.resize(PX * PX)
+			for i in PX * PX:
+				d[i] = clampi((int(ld[i * 4 + 1]) - 60) * 255 / (most - 60), 0, 255)
+				if not by_tiles and ld[i * 4 + 1] > 60:
+					lit_px += 1
+			var found := Cuts.cuts(d, kd, PX, PX, true)
+			if by_tiles:
+				cut_tiles += found.size()
+			else:
+				cut_now += found.size()
+				if not found.is_empty() and worst == "":
+					worst = " chunk (%d, %d)%s" % [cx, cy, Cuts.words(found, 4)]
+	_check(places >= 6, "the world has lantern posts in six places or more")
+	_check(marks_bad == 0 and rims > 1000 and faces > 1000,
+			"every pixel of a painted chunk is marked ground, a face by its height, the top's rim by its depth, or deep top (%d rim, %d face, %d not)" % [rims, faces, marks_bad])
+	_check(lit_px > 20000 and cut_now == 0, "the lanterns' painted light has no straight cut (%d lit pixels, %d cuts%s)" % [lit_px, cut_now, worst])
+	_check(cut_tiles > 6, "laid by the tiles alone, as before, the same light is cut in straight lines, so the check can see one (%d)" % cut_tiles)
 
 
 func _floor_px(m: LandMap, cx: int, cy: int) -> int:
@@ -1402,8 +1642,9 @@ func _game(seed_value: int, players := 1, carry := {}):
 
 # --- The light (version 68) -----------------------------------------------------------------
 
-## Step 3 of the new look (the Art builder's light concept): daylight in the open, dark under the hill in three steps,
-## lamps lighting pools that the rock's top stops, a lab switch for day and night.
+## Step 3 of the new look (the Art builder's light concept): daylight in the open, dark under the hill (in three
+## steps then; fading in since version 138), lamps lighting pools (stopped by the rock's top then; dimmed by rock in the
+## way since version 138), a lab switch for day and night.
 func _light() -> void:
 	var m := WorldGen.make(1)
 	m.index()
@@ -1475,6 +1716,53 @@ func _light() -> void:
 	var near_side := LandLight.sample(fake, one, Vector2(160, 100))
 	var far_side := LandLight.sample(fake, one, Vector2(185, 100))
 	_check(near_side.r > 0.9 and far_side.r < 0.5, "the rock's top stops a lamp's light (this side %.2f, behind the rock %.2f)" % [near_side.r, far_side.r])
+	# Version 138 (Darren: "we don't want it to be cut off like the lantern was. We want to keep that for all
+	# lighting"): somebody's tint dies away round a corner of rock as the ground's light does; it does not jump from
+	# lit to dark between one step and the next. A wall's end, a lamp on this side, and a walk past the corner behind it.
+	var corner := PackedByteArray()
+	corner.resize(LandLight.W * LandLight.W)
+	for j in LandLight.PADT + 6:
+		corner[j * LandLight.W + 18] = 2
+	fake["rock"] = corner
+	var by_corner := PackedVector4Array([Vector4(150, 90, 100, 1.0)])
+	var jump := 0.0
+	var last := -1.0
+	var least := 9.0
+	var best := 0.0
+	for y in range(60, 131):
+		var v := LandLight.sample(fake, by_corner, Vector2(186, float(y))).r
+		if last >= 0.0:
+			jump = maxf(jump, absf(v - last))
+		last = v
+		least = minf(least, v)
+		best = maxf(best, v)
+	# (The old rule went from lit to dark in one pixel: a step of the whole range. A shallow ray leaves a tile's
+	# rock quickly, so a step of up to about a sixth of the range is the fade itself.)
+	_check(best - least > 0.3 and jump < (best - least) * 0.25, "a tint fades round a corner of rock, with no jump (dark %.2f, lit %.2f, the biggest step in one pixel %.3f)" % [least, best, jump])
+	_check(is_equal_approx(LandLight.rock_between(corner, Vector2(150, 40), Vector2(190, 40)), 16.0) and LandLight.rock_between(corner, Vector2(150, 120), Vector2(190, 120)) == 0.0, "the rock on a light's way is measured tile by tile (a tile of wall is 16, past its end there is none)")
+	fake["rock"] = rock
+	# The dark under the hill comes on the same way (version 138): somebody walking into a tunnel grows dim a little at
+	# a time, as the ground under them does, not in the three jumps of the old bands.
+	var ramp := PackedFloat32Array()
+	ramp.resize(LandLight.W * LandLight.W)
+	for j in LandLight.W:
+		for i in LandLight.W:
+			ramp[j * LandLight.W + i] = clampf(float(i - LandLight.PADT - 2) / 4.0, 0.0, 1.0)
+	var bare := PackedByteArray()
+	bare.resize(LandLight.W * LandLight.W)
+	var way_in := {"origin": Vector2.ZERO, "dark": ramp, "snow": fake["snow"], "rock": bare}
+	var dim_jump := 0.0
+	var dim_last := -1.0
+	var dim_lo := 9.0
+	var dim_hi := 0.0
+	for x in range(16, 140):
+		var v := LandLight.sample(way_in, PackedVector4Array(), Vector2(float(x), 100.0)).r
+		if dim_last >= 0.0:
+			dim_jump = maxf(dim_jump, absf(v - dim_last))
+		dim_last = v
+		dim_lo = minf(dim_lo, v)
+		dim_hi = maxf(dim_hi, v)
+	_check(dim_hi - dim_lo > 0.4 and dim_jump < 0.03, "a tint grows dim a little at a time going under the hill (open %.2f, deep %.2f, the biggest step in one pixel %.3f)" % [dim_hi, dim_lo, dim_jump])
 	# Smooth pools (version 78, Darren: "can we smooth the rings? They look quite harsh"): full in the middle, nothing
 	# past the rim, less and less between with no ring's jump, and the dither averaging out to the fade itself.
 	var was_soft := LandLight.RING_SOFT
@@ -1542,14 +1830,26 @@ func _light() -> void:
 			tried[ck] = true
 			Painter.paint(m, ck.x, ck.y, ore)
 			if not ore.is_empty():
-				od = LandLight.make(m, ck.x, ck.y, ore)
+				LandLight.ORE_SHINES = true
+				od = LandLight.make(m, ck.x, ck.y, ore.duplicate())
+				LandLight.ORE_SHINES = false
 				break
 	var shine := 0
 	if not od.is_empty() and od["glow"] != null:
 		for e: Vector3i in ore:
 			if (od["glow"] as Image).get_pixel(e.x, e.y).r > 0.99:
 				shine += 1
-	_check(not ore.is_empty() and shine == ore.size(), "ore on a lit face of rock shines in its own colour (%d of %d)" % [shine, ore.size()])
+	_check(not ore.is_empty() and shine == ore.size(), "with the old switch on, ore on a lit face of rock shines in its own colour (%d of %d)" % [shine, ore.size()])
+	# Version 137 (Darren: "ore glows at night ... only with delver perk it should sparkle"): it shines no more.
+	if not ore.is_empty():
+		var ck2: Vector2i = od["at"]
+		var dim := LandLight.make(m, ck2.x, ck2.y, ore.duplicate())
+		var lit := 0
+		if dim["glow"] != null:
+			for e: Vector3i in ore:
+				if (dim["glow"] as Image).get_pixel(e.x, e.y).r > 0.1:
+					lit += 1
+		_check(lit == 0, "ore does not shine in the dark any more: only Ore Sense shows it (%d pixels lit)" % lit)
 	# The Scrapyard's rooms are no darker than one step: its fights must read.
 	var yard: Rect2i = m.sites["scrapyard"]["rect"]
 	var yc := yard.get_center()
@@ -1635,6 +1935,16 @@ func _light_in_game() -> void:
 			if str(s.get_meta("land", "")) == "lantern" and s.modulate.r < 0.999:
 				lantern_ok = false
 	_check(lantern_ok, "a lantern is a light itself and is never dimmed")
+	# Version 138: each lantern here is the approved post, with the floor's dust at its foot.
+	var posts := 0
+	var posts_ok := 0
+	for key in g.land.chunks:
+		for s in g.land.chunks[key]["things"]:
+			if str(s.get_meta("land", "")) == "lantern":
+				posts += 1
+				if s.texture is AtlasTexture and (s.texture as AtlasTexture).region.size == Vector2(23, 54) and s.get_node_or_null("Feet") != null:
+					posts_ok += 1
+	_check(posts > 0 and posts_ok == posts, "the lanterns down there are the approved posts, dust at their feet (%d of %d)" % [posts_ok, posts])
 	var there: Color = g.land.light_at(dark_at + Vector2(0, 40))
 	_check(there.r < 0.5, "what stands down there takes the dark (%.2f)" % there.r)
 	# Night (held, as the lab's day and night would bring it): the open land and its things go blue-violet.

@@ -1180,6 +1180,146 @@
     74
    ],
    "kind": "thing"
+  },
+  "lantern": {
+   "rect": [
+    3548,
+    1,
+    23,
+    54
+   ],
+   "foot": [
+    10,
+    53
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    6,
+    17,
+    53
+   ],
+   "kind": "thing"
+  },
+  "stump_pine": {
+   "rect": [
+    3572,
+    1,
+    66,
+    32
+   ],
+   "foot": [
+    44,
+    31
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    15,
+    54,
+    30
+   ],
+   "kind": "thing"
+  },
+  "stump_pine_snow": {
+   "rect": [
+    3639,
+    1,
+    66,
+    32
+   ],
+   "foot": [
+    44,
+    31
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    11,
+    51,
+    31
+   ],
+   "kind": "thing"
+  },
+  "stump_pine_b": {
+   "rect": [
+    3706,
+    1,
+    64,
+    32
+   ],
+   "foot": [
+    31,
+    31
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    20,
+    54,
+    31
+   ],
+   "kind": "thing"
+  },
+  "stump_pine_b_snow": {
+   "rect": [
+    3771,
+    1,
+    64,
+    32
+   ],
+   "foot": [
+    31,
+    31
+   ],
+   "stands_x": 34,
+   "ground_shadow": true,
+   "low": [
+    20,
+    54,
+    31
+   ],
+   "kind": "thing"
+  },
+  "stump_rowan": {
+   "rect": [
+    3836,
+    1,
+    64,
+    32
+   ],
+   "foot": [
+    35,
+    31
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    2,
+    42,
+    31
+   ],
+   "kind": "thing"
+  },
+  "stump_rowan_snow": {
+   "rect": [
+    3901,
+    1,
+    64,
+    32
+   ],
+   "foot": [
+    35,
+    31
+   ],
+   "stands_x": 28,
+   "ground_shadow": true,
+   "low": [
+    2,
+    42,
+    31
+   ],
+   "kind": "thing"
   }
  },
  "noise": {

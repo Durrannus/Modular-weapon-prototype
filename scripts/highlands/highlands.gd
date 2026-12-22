@@ -72,6 +72,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
+const Tunes := preload("res://scripts/highlands/tunes.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 
@@ -113,7 +114,8 @@ var owned: Array = []           # per player: the part ids they can use at the f
 var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), use: Callable(i), words: Callable(i) or none}]
 var was_busy := false
 var welcome := true             # show the arrival card (tests switch it off)
-var music                       # the calm cave tune, standing in until the Highlands have one of their own
+var music                       # the music player (scripts/music.gd)
+var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
 var swaps: Array = []           # per player: carries all four weapons, and B swaps between them
@@ -225,6 +227,7 @@ func _ready() -> void:
 	tools.players = players
 	add_child(tools)
 	tools.date_felled()                       # (trees felled in a world saved before version 133 start their wait now)
+	tools.own_stumps()                        # (and their stumps become their trees' own: version 138)
 	for p in players:
 		p.input.tools = true                  # the equipment bar: C, the wheel, Select and the cross step along it
 	foes = Foes.new()
@@ -357,6 +360,7 @@ func _ready() -> void:
 		charts.players = players
 		charts.rig = rig
 		charts.can_swap = can_swap
+		charts.swap_tapped.connect(_stick_tapped)     # (version 138: a tap of the right stick swaps, a hold is the map)
 		charts.nav = foes.nav
 		if not world_save.is_empty() and not new_world and not relaid:
 			charts.set_world_data(world_save)
@@ -415,7 +419,7 @@ func _ready() -> void:
 		packs.closed.connect(_packs_closed)
 	music = Music.new()
 	add_child(music)
-	music.play("cave_calm", 4.0)
+	tunes = Tunes.new(self, music)      # (version 136: the Highlands' own music; it starts once the land is up)
 	hud.show_weapon = can_swap
 	build_menu.hotkey = false
 	build_menu.sandbox = false
@@ -429,6 +433,10 @@ func _ready() -> void:
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
+	pause_menu.opened.connect(screens_changed)      # (version 135: no "press" prompt under the pause menu)
+	pause_menu.resumed.connect(screens_changed)
+	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
+	build_menu.closed.connect(screens_changed)
 	pause_menu.quitting.connect(save_now.bind(true))
 	if welcome:
 		ui.fade = 1.0
@@ -485,6 +493,7 @@ func _rules() -> void:
 func _exit_tree() -> void:
 	Art.solid_backings = false
 	HudScript.new_look = false
+	HudScript.covered = false
 	LandLight.reset()
 	Foe.fires = []
 	PlayerScript.SIZE = 1.0
@@ -742,6 +751,7 @@ func save_now(leaving := false, tell := true) -> bool:
 
 ## The clock: how long each save has been played, and the autosave.
 func _process(delta: float) -> void:
+	HudScript.covered = packs != null and packs.any_open()      # (version 135: the world dims under the HUD)
 	if note_panel != null and (save_note > 0.0 or note_panel.visible):
 		save_note = maxf(save_note - delta, 0.0)
 		note_panel.visible = save_note > 0.0
@@ -803,7 +813,10 @@ func _use_forge(i: int) -> void:
 	if Net.online():
 		_open_weapons(i)
 	elif not hall.is_open and not build_menu.is_open:
+		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
 		hall.open(i)
+		if not kept.is_empty():
+			hall.say(("The forge keeps the %s." % kept[0]) if kept.size() == 1 else "The forge keeps %d parts: %s." % [kept.size(), ", ".join(kept)], 5.0)
 
 
 ## The forge screen there has always been: weapons, runes and threads.
@@ -834,7 +847,35 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open)
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open) \
+		or (pause_menu != null and pause_menu.is_open())
+
+
+var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
+
+
+## A screen over the game was opened or closed (version 135): the world dims under the HUD while the inventory is open,
+## the small map and the goal hide, the top left fades. The inventory stops the game, so nothing would be drawn
+## again by itself: everything is asked to.
+func screens_changed() -> void:
+	HudScript.covered = packs != null and packs.any_open()
+	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
+	# the screens are hidden while it is open and shown again after.
+	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK)
+	if hide and _hidden_layers.is_empty():
+		for n in find_children("*", "CanvasLayer", true, false):
+			var c := n as CanvasLayer
+			if c.layer >= 1 and c.layer <= 9 and c.visible:
+				c.visible = false
+				_hidden_layers.append(c)
+	elif not hide:
+		for c in _hidden_layers:
+			if is_instance_valid(c):
+				(c as CanvasLayer).visible = true
+		_hidden_layers.clear()
+	propagate_call("queue_redraw")
+	if charts != null and charts.corner != null:
+		charts.corner.visible = charts._corner_shown()
 
 
 ## Somebody has closed their inventory: what was moved is saved.
@@ -905,11 +946,26 @@ func forge_words(i: int) -> String:
 func _on_player_down(p) -> void:
 	if levels != null and not Net.online():
 		levels.fell(players.find(p), p.fell_at)
+	Music.sting(self, "sting_death")     # (version 136)
+	# Up again at the cave mouth: the land there is painted under a dark cover (version 137: no grey ground).
+	if p.auto_respawn and land != null and not Net.online():
+		land.jumped()
 
 
 ## A hound answering its pack leader's howl (scripts/foes/hound.gd asks the game for it).
 func call_foe(by, kind: String):
 	return foes.call_in(by, kind)
+
+
+## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
+func _stick_tapped(device: int) -> void:
+	if not can_swap or Net.online() or get_tree().paused or ui.busy():
+		return
+	for i in players.size():
+		var inp = players[i].input
+		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
+			swap_weapon(i)
+			return
 
 
 func _swap_key_player() -> int:
@@ -928,6 +984,9 @@ func _physics_process(delta: float) -> void:
 		var inp = p.input
 		if inp.attack_pressed or inp.interact_pressed or (inp.using_pad and inp.dash_pressed):
 			pressed = true
+	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
+	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
+	var card_up: bool = ui.busy()
 	ui.advance(pressed, delta)
 	_tick_players()
 	var busy: bool = ui.busy()
@@ -961,22 +1020,59 @@ func _physics_process(delta: float) -> void:
 		folk.tick(delta)
 	if crown != null:
 		crown.tick(delta)
+	if tunes != null:
+		if tunes.place == "":
+			tunes.start()
+		else:
+			tunes.tick(delta)
 	ui.prompts = []
 	for p in players:
 		p.interact_ready = false
+		p.use_on_dodge = true
 	if busy:
 		return
 	if not Net.online():
-		if can_swap and Input.is_action_just_pressed("swap_weapon"):
+		# (Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap:
+		# charts.gd tells them apart, since holding it opens the whole map. Without the maps, online, it is as it was.)
+		if can_swap and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
 			swap_weapon(_swap_key_player())
 		# (The lab's other button, a click of the left stick, is the inventory's here: the lab is on L and in the
 		# pause menu.)
 		if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 			open_lab()
-	_update_interactions()
+	_update_interactions(not card_up)
 
 
-func _update_interactions() -> void:
+## Is anything after player i, close by? Then, on a controller, A is the dodge and nothing else (version 138: a
+## dodge beside a chest or the forge door opened it in the middle of a fight). A group of the land that is hunting
+## (not a flock running off), Rattlecrown's court, his waves and himself, within USE_FIGHT tiles.
+const USE_FIGHT := 14.0
+
+func fight_near(i: int) -> bool:
+	if i < 0 or i >= players.size():
+		return false
+	var at: Vector2 = players[i].global_position
+	var reach := USE_FIGHT * TILE
+	var near := func(e) -> bool:
+		return is_instance_valid(e) and not e.dead and e.get("timid") != true and e.global_position.distance_to(at) < reach
+	if foes != null:
+		for k in foes.packs:
+			var pack = foes.packs[k]
+			if pack.hunting() and pack.living().any(near):
+				return true
+	if crown != null and crown.fighting():
+		var his: Array = crown.elites + crown.wave_out
+		if crown.court != null:
+			his += crown.court.living()
+		if crown.boss != null:
+			his.append(crown.boss)
+		if his.any(near):
+			return true
+	return false
+
+
+## `may_use` false: the prompts are worked out but nothing is used this tick (a card was put away by this press).
+func _update_interactions(may_use := true) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
@@ -995,6 +1091,9 @@ func _update_interactions() -> void:
 		var it: Dictionary = interactables[best]
 		p.interact_ready = true
 		var pad: bool = p.input.using_pad
+		# With enemies after you, A dodges and Y is the button that uses (the prompt shows Y then).
+		var dodge_only: bool = pad and fight_near(i)
+		p.use_on_dodge = not dodge_only
 		if not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var words: String = it["words"].call(i) if it.has("words") else it["text"]
@@ -1002,10 +1101,12 @@ func _update_interactions() -> void:
 			# they stand right behind it, so the words do not cover them. Version 120.)
 			var lift: float = float(it["lift_for"].call(i)) if it.has("lift_for") else float(it.get("lift", 0.0))
 			var prompt := {"at": it["at"] - Vector2(0, lift), "text": words, "pad": pad, "side": 0}
+			if dodge_only:
+				prompt["button"] = "y"
 			if it.has("ink"):
 				prompt["ink"] = it["ink"]      # (a thing on the ground is named in its rarity's colour: version 120)
 			ui.prompts.append(prompt)
-		if p.input.interact_pressed or (pad and p.input.dash_pressed):
+		if may_use and (p.input.interact_pressed or (pad and not dodge_only and p.input.dash_pressed)):
 			it["use"].call(i)
 			return
 
@@ -1079,7 +1180,7 @@ func start_boss(id: String) -> String:
 	if rig != null:
 		rig.snap()
 	if land != null:
-		land.settle()
+		land.prime()                          # (settle alone waited only for chunks already asked: version 137)
 	if not crown.start():
 		return "He cannot be fought right now."
 	return ""
@@ -1105,5 +1206,5 @@ func back_boss(_id: String) -> String:
 	if rig != null:
 		rig.snap()
 	if land != null:
-		land.settle()
+		land.prime()
 	return "Everybody is back where they stood."

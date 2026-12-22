@@ -1,12 +1,13 @@
 // The Highlands' light on the land (version 68: step 3 of the new look, after the Art builder's light concept v2/v4).
 // Every chunk of painted land is drawn through this, with what scripts/highlands/land_light.gd worked out for it.
-// What lies away from light takes the light of where it is: daylight out in the open, the dark under the hill (three
-// hard steps, deeper the further from open ground), night if the lab's day and night is on. Away from daylight its
+// What lies away from light takes the light of where it is: daylight out in the open, the dark under the hill (deeper the
+// further from open ground: three hard steps until version 138, the pools' dithered steps since, `dark_steps`), night if the lab's day and night is on. Away from daylight its
 // colours go part way to their own brightness in a cool hue, so the dark is blue-violet, not muddy. Lamps, fires and
 // everybody's small light light pools: in fine steps dithered into each other since version 78 (Darren: "can we smooth
 // the rings? They look quite harsh"; LandLight.RING_SOFT and RING_STEPS, the lab's), the three hard steps with a
 // one-pixel checker where two steps meet before (RING_SOFT 0). Never a gradient, never bloom. A pool takes its colour toward the light's warmth, never past the colour's own top. The undug rock's top
-// stops light and takes none; the cut face of a wall catches it. Ore on a lit face shines in its own colour, with a
+// stops light and (in the old look) takes none; the cut face of a wall catches it. In the painted look (version 138)
+// no light is cut off anywhere: see `reaches`. Ore on a lit face shines in its own colour, with a
 // two-step halo (copper warm, tin cool), and the old tunnels' fungi glow gold.
 shader_type canvas_item;
 render_mode unshaded;
@@ -33,8 +34,13 @@ uniform float player_reach = 30.0;
 uniform float player_light = 0.5;
 uniform float ring_soft = 1.0;          // 0: the hard rings of version 68; 1: neighbouring steps dithered right into each other; 2: further
 uniform float ring_steps = 6.0;         // how many steps a pool has when soft
-uniform bool painted = false;           // version 128: the painted land marks its rock's tops in the picture's alpha (254),
-                                        // pixel by pixel; there the dark under the hill falls on the tops too
+uniform bool only_light = false;        // a check's switch (version 138): draw only how much pool light each pixel takes, as a grey
+uniform bool only_kind = false;         // and another: draw only what each pixel is painted as (white ground, grey a face, black a top)
+uniform bool only_dark = false;         // and a third: draw only the dark under the hill (white open, black the deepest)
+uniform bool painted = false;           // version 128: the painted land marks its rock's tops in the picture's alpha,
+                                        // pixel by pixel; there the dark under the hill falls on the tops too.
+                                        // (Version 138, painted_land.gd TOP_A: 255 ground; 200 to 254 a top; 1 to
+                                        // 120 a face, that many of our pixels above its own painted foot.)
 
 const float PADT = 8.0;
 const vec3 COOLTINT = vec3(0.62, 0.66, 1.0);
@@ -43,6 +49,15 @@ const vec3 TIN = vec3(1.0, 1.06, 1.1);
 const vec3 FUNGI = vec3(1.3, 1.1, 0.7);
 const float RIM = 1.05;                 // where a soft pool's light runs out (a share of its reach)
 const float FADE = 0.85;                // (a touch under a straight line, so the pool reaches about as far as the rings did)
+const float BLOCK_FADE = 14.0;           // version 137: map pixels a painted pool fades over past a rock's top in its way
+                                        // (version 138: over this much ROCK on the way from the light, see rock_between)
+const float BLOCK_FREE = 3.0;           // ... after this much of it
+const float BLOCK_OUT = 8.0;            // a point this far inside a tile of rock is taken as the open tile's beside it
+const float SHADOW_SOFT = 6.0;          // a shadow's edge is dithered over this far each side (map pixels), never a hard line
+const float SOAK = 16.0;                // light soaks this far into rock from the open ground beside it (map pixels: a tile)
+const float FOOT_OUT = 4.0;             // a face's foot is looked at this far out from the wall (map pixels)
+const float FACE_FULL = 25.0;           // a painted face takes its foot's light whole this far up (our pixels) ...
+const float FACE_FADE = 35.0;           // ... and less and less over this much more (as version 137's faces did)
 const float LAMP_FULL = 0.42;           // out to here a lamp's pool is at its brightest (the old inner ring)...
 const float PLAYER_FULL = 0.5;          // ...and the small light everybody carries
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -56,6 +71,158 @@ vec4 tile_at(vec2 p) {
 bool top_at(vec2 p) {
 	float g = tile_at(p).g;
 	return g > 0.75 || (g > 0.25 && mod(p.y, 16.0) < 6.0);
+}
+
+// Is this tile (counted from the chunk's first) rock? (The painted look: every tile of rock stops light.)
+bool rock_tile(ivec2 t) {
+	return texelFetch(tiles, clamp(t + ivec2(8), ivec2(0), ivec2(31)), 0).g > 0.25;
+}
+
+// How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels): the way is walked tile
+// by tile, so it is exact and changes smoothly as either end moves. Version 138 (Darren: "we don't want it to be cut
+// off like the lantern was. We want to keep that for all lighting"): a light is no longer blocked or not, with a hard
+// line where the answer changes; it is let through less the more rock is in its way, so the shadow of a corner has
+// a soft edge and a light dies away into a wall.
+float rock_between(vec2 a, vec2 b) {
+	vec2 d = b - a;
+	float len = length(d);
+	if (len < 0.01) {
+		return 0.0;
+	}
+	vec2 dir = d / len;
+	ivec2 t = ivec2(floor(a / 16.0));
+	ivec2 st = ivec2(dir.x >= 0.0 ? 1 : -1, dir.y >= 0.0 ? 1 : -1);
+	vec2 per = vec2(abs(dir.x) > 0.00001 ? 16.0 / abs(dir.x) : 1.0e9, abs(dir.y) > 0.00001 ? 16.0 / abs(dir.y) : 1.0e9);
+	vec2 edge = vec2(dir.x >= 0.0 ? (float(t.x) + 1.0) * 16.0 - a.x : a.x - float(t.x) * 16.0,
+			dir.y >= 0.0 ? (float(t.y) + 1.0) * 16.0 - a.y : a.y - float(t.y) * 16.0);
+	vec2 nxt = edge / 16.0 * per;       // how far along the way the next line of tiles is, each way
+	float at = 0.0;
+	float rock = 0.0;
+	for (int n = 0; n < 28; n++) {
+		float to = min(min(nxt.x, nxt.y), len);
+		if (rock_tile(t)) {
+			rock += to - at;
+		}
+		if (to >= len) {
+			break;
+		}
+		at = to;
+		if (nxt.x < nxt.y) {
+			t.x += st.x;
+			nxt.x += per.x;
+		} else {
+			t.y += st.y;
+			nxt.y += per.y;
+		}
+	}
+	return rock;
+}
+
+// A point in a tile of rock, moved just out into the nearest open tile beside it (if one is within BLOCK_OUT): a
+// light's way is measured to open ground, so a light skimming along a wall's foot is not stopped by the wall's own
+// tiles in a straight line (version 138).
+vec2 out_of_rock(vec2 q) {
+	ivec2 t = ivec2(floor(q / 16.0));
+	if (!rock_tile(t)) {
+		return q;
+	}
+	vec2 f = q - vec2(t) * 16.0;
+	float best = BLOCK_OUT;
+	vec2 r = q;
+	if (16.0 - f.y <= best && !rock_tile(t + ivec2(0, 1))) {
+		best = 16.0 - f.y;
+		r = vec2(q.x, (float(t.y) + 1.0) * 16.0 + 0.5);
+	}
+	if (f.y <= best && !rock_tile(t + ivec2(0, -1))) {
+		best = f.y;
+		r = vec2(q.x, float(t.y) * 16.0 - 0.5);
+	}
+	if (f.x <= best && !rock_tile(t + ivec2(-1, 0))) {
+		best = f.x;
+		r = vec2(float(t.x) * 16.0 - 0.5, q.y);
+	}
+	if (16.0 - f.x <= best && !rock_tile(t + ivec2(1, 0))) {
+		best = 16.0 - f.x;
+		r = vec2((float(t.x) + 1.0) * 16.0 + 0.5, q.y);
+	}
+	return r;
+}
+
+// How much of a light gets past the rock on its way from `from` to `to` (1 all of it, 0 none).
+float past_rock(vec2 from, vec2 to) {
+	return clamp(1.0 - max(rock_between(from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0);
+}
+
+// THE PAINTED LOOK'S RULE FOR EVERY LIGHT (version 138; Darren: "we don't want it to be cut off like the lantern
+// was. We want to keep that for all lighting"). How much of a light standing at `from` reaches point p (1 all, 0
+// none), by the rock about. It goes by where p is, so it changes smoothly from pixel to pixel:
+//   on open ground: what gets past the rock on the straight way there;
+//   in a tile of rock: the light of the open ground beside that tile, soaking in from each open side (and corner)
+//     and gone SOAK in, so it fades across the last tile and is nothing at the far edge.
+// (A painted face also takes the light at its own foot, up the wall: the fragment's `climb`.)
+// `jit` moves where each way is measured to (the 4 x 4 dither's places within SHADOW_SOFT), so a shadow's edge is
+// dithered out like a pool's own steps. `ways` false: a light that rock does not stop (the small one you carry).
+float reaches(vec2 from, vec2 p, vec2 jit, bool ways) {
+	ivec2 t = ivec2(floor(p / 16.0));
+	if (!rock_tile(t)) {
+		return ways ? past_rock(from, out_of_rock(p + jit)) : 1.0;
+	}
+	vec2 o = vec2(t) * 16.0;
+	vec2 f = p - o;
+	bool n = rock_tile(t + ivec2(0, -1));
+	bool s = rock_tile(t + ivec2(0, 1));
+	bool w = rock_tile(t + ivec2(-1, 0));
+	bool e = rock_tile(t + ivec2(1, 0));
+	float best = 0.0;
+	float k;
+	if (!s) {
+		k = 1.0 - (16.0 - f.y) / SOAK;
+		best = k * (ways ? past_rock(from, out_of_rock(vec2(p.x, o.y + 17.0) + jit)) : 1.0);
+	}
+	if (!n) {
+		k = 1.0 - f.y / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(p.x, o.y - 1.0) + jit)) : 1.0));
+		}
+	}
+	if (!w) {
+		k = 1.0 - f.x / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(o.x - 1.0, p.y) + jit)) : 1.0));
+		}
+	}
+	if (!e) {
+		k = 1.0 - (16.0 - f.x) / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(vec2(o.x + 17.0, p.y) + jit)) : 1.0));
+		}
+	}
+	// A corner: the open tile cornerwise, where both tiles beside it are rock.
+	if (n && e && !rock_tile(t + ivec2(1, -1))) {
+		k = 1.0 - length(vec2(16.0 - f.x, f.y)) / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(17.0, -1.0) + jit)) : 1.0));
+		}
+	}
+	if (n && w && !rock_tile(t + ivec2(-1, -1))) {
+		k = 1.0 - length(f) / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(-1.0, -1.0) + jit)) : 1.0));
+		}
+	}
+	if (s && e && !rock_tile(t + ivec2(1, 1))) {
+		k = 1.0 - length(vec2(16.0 - f.x, 16.0 - f.y)) / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(17.0, 17.0) + jit)) : 1.0));
+		}
+	}
+	if (s && w && !rock_tile(t + ivec2(-1, 1))) {
+		k = 1.0 - length(vec2(f.x, 16.0 - f.y)) / SOAK;
+		if (k > best) {
+			best = max(best, k * (ways ? past_rock(from, out_of_rock(o + vec2(-1.0, 17.0) + jit)) : 1.0));
+		}
+	}
+	return best;
 }
 
 // Three hard steps, with a one-pixel checker on the rim of each (the concept's bands3).
@@ -85,12 +252,29 @@ int ring_of(float dd, vec2 w) {
 // How much of a pool reaches a point dd out (a share of its reach) when the rings are soft (version 78): all of it out to
 // `full`, then less and less (a touch under a straight line: FADE) down to nothing at RIM, in ring_steps steps; the
 // map's pixels (w) take the step above or below by a 4 x 4 ordered dither, as much as ring_soft says. As LandLight.pool.
-float pool(float dd, float full, vec2 w) {
-	float c = pow(clamp((RIM - dd) / (RIM - full), 0.0, 1.0), FADE);
+float pool_share(float dd, float full) {
+	return pow(clamp((RIM - dd) / (RIM - full), 0.0, 1.0), FADE);
+}
+
+// A share of light (0 to 1) in ring_steps steps, dithered into each other on our pixels (w).
+float in_steps(float c, vec2 w) {
 	float n = max(ring_steps, 1.0);
 	int i = int(mod(w.x, 4.0)) + int(mod(w.y, 4.0)) * 4;
 	float t = 0.5 + ((BAYER[i] + 0.5) / 16.0 - 0.5) * ring_soft;
 	return clamp(floor(c * n + t), 0.0, n) / n;
+}
+
+float pool(float dd, float full, vec2 w) {
+	return in_steps(pool_share(dd, full), w);
+}
+
+// The dark under the hill at a point (0 out in the open, 1 the deepest), in steps. With hard rings (ring_soft 0): the
+// three bands of version 68, a checker where two meet. Soft (version 138, Darren: "we don't want it to be cut off
+// like the lantern was. We want to keep that for all lighting", and of a cave's way in, "it just gets cut off rather
+// than fading"): the bands' edges were straight lines across a tunnel's floor and through a lantern's pool, so the
+// dark now comes on like a pool goes out, in ring_steps steps dithered right into each other.
+float dark_steps(float v, vec2 w) {
+	return ring_soft > 0.0 ? in_steps(clamp(v, 0.0, 1.0), w) : steps3(v, w);
 }
 
 void fragment() {
@@ -102,7 +286,23 @@ void fragment() {
 	vec2 p = (hi + 0.5) / 2.5;          // this pixel's middle, from the chunk's top left (the map's pixels)
 	vec2 w = origin * 2.5 + hi;         // this pixel, counted on the whole land (for the dither)
 	vec2 wm = origin + p;               // and on the map
-	bool top = painted ? base.a < 0.998 : top_at(p);
+	float a8 = floor(base.a * 255.0 + 0.5);
+	bool top = painted ? (a8 > 199.5 && a8 < 254.5) : top_at(p);
+	// (The painted look, version 138: where a light's way is measured to is moved a little for each pixel, by the
+	// 4 x 4 dither, two ways round: see `reaches`.)
+	int jx = int(mod(w.x + 2.0, 4.0)) + int(mod(w.y + 1.0, 4.0)) * 4;
+	int jy = int(mod(w.y + 3.0, 4.0)) + int(mod(w.x, 4.0)) * 4;
+	vec2 jit = (vec2(BAYER[jx], BAYER[jy]) / 15.0 - 0.5) * 2.0 * SHADOW_SOFT;
+	// A painted face (the alpha says how high up its wall this pixel is) takes the light of the ground at its own
+	// painted foot, all of it low down and less up toward its top: `climb`, measured to `foot`. The foot is the
+	// picture's own, pixel by pixel, so a cliff whose foot runs across the tiles is lit along it with no steps.
+	bool face = painted && a8 > 0.5 && a8 < 199.5;
+	float climb = 0.0;
+	vec2 foot = p;
+	if (face) {
+		climb = clamp(1.0 - max(a8 - FACE_FULL, 0.0) / FACE_FADE, 0.0, 1.0);
+		foot = out_of_rock(p + vec2(0.0, a8 / 2.5 + FOOT_OUT) + jit);
+	}
 	// How dark it is here, and how deep in the snow (both smooth between tiles, then the dark in steps).
 	vec2 q = p / 16.0 - 0.5 + PADT;
 	vec2 i0 = floor(q);
@@ -114,7 +314,7 @@ void fragment() {
 	vec4 t01 = texelFetch(tiles, ivec2(a.x, b.y), 0);
 	vec4 t11 = texelFetch(tiles, b, 0);
 	vec4 tm = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
-	float dark = (top && !painted) ? 0.0 : steps3(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
+	float dark = (top && !painted) ? 0.0 : dark_steps(tm.r, w);   // (the rock's top keeps its own dark colour under the hill: it is not lit)
 	float snow = smoothstep(0.0, 1.0, tm.b);
 	vec3 away = mix(mix(vec3(1.0), night_col, night), deep_col, dark);
 	away *= mix(vec3(1.0), mix(snow_day, snow_night, night), snow);
@@ -125,10 +325,12 @@ void fragment() {
 	float k = 0.45 * dim;
 	float lum = dot(B, vec3(0.30, 0.59, 0.11));
 	vec3 cool = B * away * (1.0 - k) + lum * away * COOLTINT * k * 1.15;
-	// The pools: the brightest light that reaches here, unless the rock's top is in its way.
+	// The pools: the brightest light that reaches here. In the old look the rock's top takes none and stops a lamp's
+	// dead. In the painted look (version 138) nothing is cut off: see `reaches`. (The rock's top is painted fading
+	// to black, so light soaking into it shows on its chipped rim and nowhere further in.)
 	float L = 0.0;
 	vec3 warm = lamp_warm;
-	if (!top) {
+	if (painted || !top) {
 		for (int i = 0; i < lamp_n; i++) {
 			vec4 l = lamps[i];
 			float s = l.w;
@@ -140,6 +342,27 @@ void fragment() {
 			vec2 d = p - l.xy;
 			d.y *= 1.3;
 			float dd = length(d) / l.z;
+			if (painted) {
+				if (dd >= RIM) {
+					continue;
+				}
+				float c = ring_soft > 0.0 ? pool_share(dd, LAMP_FULL) : float(ring_of(dd, w)) / 3.0;
+				if (c * s <= L) {
+					continue;
+				}
+				vec2 from = out_of_rock(l.xy);
+				float r = reaches(from, p, jit, true);
+				if (climb > r) {
+					r = max(r, climb * past_rock(from, foot));
+				}
+				c *= r;
+				float lv = (ring_soft > 0.0 ? in_steps(c, w) : c) * s;
+				if (lv > L) {
+					L = lv;
+					warm = wc;
+				}
+				continue;
+			}
 			float lv = (ring_soft > 0.0 ? pool(dd, LAMP_FULL, w) : float(ring_of(dd, w)) / 3.0) * s;
 			if (lv <= L) {
 				continue;
@@ -163,15 +386,16 @@ void fragment() {
 			if (dd >= 1.05) {
 				continue;
 			}
+			float into = painted ? max(reaches(vec2(0.0), p, vec2(0.0), false), climb) : 1.0;
 			float lv;
 			if (ring_soft > 0.0) {
-				lv = pool(dd, PLAYER_FULL, w) * player_light;
+				lv = in_steps(pool_share(dd, PLAYER_FULL) * into, w) * player_light;
 			} else {
 				float r = dd < 0.55 ? 2.0 : (dd < 1.0 ? 1.0 : 0.0);
 				if ((abs(dd - 0.55) < 0.06 || abs(dd - 1.0) < 0.06) && mod(w.x + w.y, 4.0) < 2.0 && r > 0.0) {
 					r -= 1.0;
 				}
-				lv = r / 2.0 * player_light;
+				lv = r / 2.0 * player_light * into;
 			}
 			if (lv > L) {
 				L = lv;
@@ -189,6 +413,13 @@ void fragment() {
 			float h = (g.r > 0.5 ? 0.8 : 0.4) * dim;
 			col = mix(col, max(col, min(B * hue, vec3(1.0))), h);
 		}
+	}
+	if (only_light) {
+		col = vec3(L);
+	} else if (only_dark) {
+		col = vec3(1.0 - dark);
+	} else if (only_kind) {
+		col = vec3(top ? 0.0 : (face ? 0.5 : 1.0));
 	}
 	COLOR = vec4(col, painted ? 1.0 : base.a);
 }

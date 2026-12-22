@@ -3,7 +3,7 @@ extends SceneTree
 ## install, nothing to unzip. This is the copy to send to a friend.
 ##
 ##   godot --headless --path . -s tools/make_exe.gd -- \
-##       template=/path/to/windows_release_x86_64.exe  out="/path/to/Modular Weapon Prototype.exe"
+##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe"
 ##
 ## `template` is Godot's own empty game runner for the same Godot version as the
 ## editor you run this with. It comes in "Export templates" on the Godot download

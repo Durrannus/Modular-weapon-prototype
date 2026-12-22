@@ -89,10 +89,13 @@ func _run() -> void:
 		if l.has("scroll"):
 			var s: Array = l["scroll"]
 			_check(maxf(absf(float(s[0])), absf(float(s[1]))) * scale <= 16.0, "%s drifts slowly (at most 16 screen pixels a second)" % file)
-	_check(moving >= 1 or scene.has("embers"), "something in the picture moves")
+	var plain := str(scene.get("look", "")) == "plain"
+	# (version 135: the new look's picture is a still of the painted Highlands, drawn over the whole screen)
+	_check(moving >= 1 or scene.has("embers") or plain, "something in the picture moves")
 	if layers.size() > 0:
 		var back := Art.texture(Title.DIR + str(layers[0].get("file", "")))
-		_check(back != null and back.get_size() * scale == Title.SCREEN, "the back layer fills the screen")
+		_check(back != null and (back.get_size() * scale == Title.SCREEN or (bool(layers[0].get("fit", false)) and back.get_size() == Title.SCREEN * 2.0)),
+				"the back layer fills the screen")
 	var logo: Dictionary = scene.get("logo", {})
 	if str(logo.get("file", "")) != "":
 		_check(Art.texture(Title.DIR + str(logo["file"])) != null, "the logo picture is there")
@@ -115,12 +118,24 @@ func _run() -> void:
 			if i > 0:
 				_check(not r.intersects(title.rects[i - 1]), "row %s does not overlap the one above" % Title.ITEMS[i][1])
 			most_lines = maxi(most_lines, title._wrap(str(Title.ITEMS[i][2]), r.size.x - 8.0, pix).size())
-		for label in ["New game", "Continue"] + Title.ITEMS.map(func(it): return it[1]):
-			var w := silk.get_string_size(str(label).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			_check(w + 26.0 <= first.size.x, "\"%s\" fits a row (%d of %d)" % [label, int(w) + 26, int(first.size.x)])
-		_check(most_lines <= 3, "what a row does is told in three lines or fewer (%d)" % most_lines)
-		_check(room_end + 10.0 + 13.0 * most_lines <= Title.SCREEN.y - Title.STRIP,
-				"six rows and their words stay above the bottom band (%d of %d)" % [int(room_end + 10.0 + 13.0 * most_lines), int(Title.SCREEN.y - Title.STRIP)])
+		if plain:
+			# The new look (version 135): the picked row's words in bold inside its frame; what a row does under the
+			# rows, above the buttons along the foot.
+			for label in ["New game", "Continue"] + Title.ITEMS.map(func(it): return it[1]):
+				var w := Title.Plain.width(str(label), "bold")
+				_check(w + 18.0 <= first.size.x, "\"%s\" fits a row (%d of %d)" % [label, int(w) + 18, int(first.size.x)])
+			var lines := 0
+			for it in Title.ITEMS:
+				lines = maxi(lines, Title.Plain.lines(str(it[2]), "text", 236.0).size())
+			var end := Title.PLAIN_MENU.y + Title.ITEMS.size() * Title.PLAIN_STEP + 10.0 + 12.0 * lines
+			_check(lines <= 3 and end <= 318.0, "what a row does is told in three lines or fewer, above the buttons (%d lines, to %d)" % [lines, int(end)])
+		else:
+			for label in ["New game", "Continue"] + Title.ITEMS.map(func(it): return it[1]):
+				var w := silk.get_string_size(str(label).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+				_check(w + 26.0 <= first.size.x, "\"%s\" fits a row (%d of %d)" % [label, int(w) + 26, int(first.size.x)])
+			_check(most_lines <= 3, "what a row does is told in three lines or fewer (%d)" % most_lines)
+			_check(room_end + 10.0 + 13.0 * most_lines <= Title.SCREEN.y - Title.STRIP,
+					"six rows and their words stay above the bottom band (%d of %d)" % [int(room_end + 10.0 + 13.0 * most_lines), int(Title.SCREEN.y - Title.STRIP)])
 
 	# Joining and choosing.
 	_check(title.joined.is_empty(), "nobody has joined at first")
@@ -155,6 +170,35 @@ func _run() -> void:
 	_check(title.joined.is_empty(), "Backspace leaves again")
 	_key(title, KEY_W)
 	_check(title.cursor == Title.ITEMS.size() - 1, "up from the top row wraps to the bottom one")
+	title.queue_free()
+
+	# Back at the title after playing alone on a controller (version 138): they are that controller, so their A
+	# chooses a row. Written down as the keyboard, their A joined the controller as a second player and A again
+	# began a game for two.
+	title = _open()
+	await _frames(2)
+	_pad(title, JOY_BUTTON_A, 1)
+	_check(title.joined == [["pad", 1]], "(a controller joins alone)")
+	_pad(title, JOY_BUTTON_A, 1)
+	await _frames(int(Title.FADE_OUT * 60.0) + 4)
+	var lone: Array = started[1] if started.size() == 2 else []
+	_check(lone.size() == 1 and lone[0].kind == "any" and lone[0].using_pad and lone[0].pad_seen == 1, "alone on a controller the game starts for one, on any device, knowing which controller")
+	title.queue_free()
+	title = _open()
+	await _frames(2)
+	title.set_joined(lone)
+	_check(title.joined == [["pad", 1]], "back at the title they are still that controller (%s)" % str(title.joined))
+	_pad(title, JOY_BUTTON_A, 1)
+	_check(title.joined == [["pad", 1]] and not title.leaving.is_empty(), "their A chooses the row: nobody joins twice")
+	await _frames(int(Title.FADE_OUT * 60.0) + 4)
+	_check(started.size() == 2 and started[1].size() == 1, "and the game starts for one again")
+	title.queue_free()
+	# Somebody who played alone on the keyboard is the keyboard, as before.
+	title = _open()
+	await _frames(2)
+	var keys = Title.PlayerInput.make("any")
+	title.set_joined([keys])
+	_check(title.joined == [["kbm", 0]], "alone on the keyboard they come back as the keyboard")
 	title.queue_free()
 
 	# The picture's helpers.

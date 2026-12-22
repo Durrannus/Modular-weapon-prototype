@@ -16,7 +16,7 @@ const UNDER_FACE := 2       # buried ore this many tiles straight behind a seen 
 const CHUNK := 16            # tiles a side of one painted piece of land
 const TILE_PX := 16
 const Veins := preload("res://scripts/highlands/veins.gd")
-const ADDABLE := ["pine_stump"]   # what can be put on the land after it is made (a world save may hold nothing else)
+const ADDABLE := ["pine_stump", "stump_pine", "stump_pine_b", "stump_rowan"]   # what can be put on the land after it is made (a world save may hold nothing else; each tree's own stump: version 138)
 
 ## What a tile is made of.
 enum { GRASS, SCRUB, HEATH, PATH, YARD, WATER, ROCK, TIN, COPPER, FLOOR, SCREE }

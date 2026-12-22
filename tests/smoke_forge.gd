@@ -20,6 +20,8 @@ func _init() -> void:
 		print("FAIL: no forge found")
 		quit(1)
 		return
+	# (Version 135: these checks are of the plates' places in the old look; the new look's are in _check_new_look.)
+	preload("res://scripts/ui/swing_forge.gd").NEW_LOOK = false
 	forge.open()
 	var lines := [
 		["twice", "shockwave", "relay", "leap"],
@@ -124,6 +126,7 @@ func _init() -> void:
 			["every_hit", "on_dodge", "spectre", "lance", "twice"],
 			["every_hit", "on_dodge", "spectre", "nova", "lance"],
 		])
+	await _check_new_look(forge, main)
 	forge._set_tab(0)
 	for i in forge._cards().size():
 		forge._use_card(i)
@@ -1360,3 +1363,141 @@ func _tray_rects(forge) -> Array:
 			_fail("card %d (%s) can't be brought into view" % [c, forge._cards()[c]["id"]])
 	forge.card = was
 	return out
+
+
+## THE FORGE'S NEW LOOK (version 135, the menus kit's forge.png; Darren: "Build it"): the seats are sockets on the
+## carved ring, inside the screen, clear of the left and right columns and of each other, for every number of seats a
+## weapon can have; every seat, tab, preset and the back button is a button where it is drawn; the tray's cards stay
+## in the left column; the weapon stands in the ring's middle; and every weapon's screen draws with every tab.
+func _check_new_look(forge, main) -> void:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
+	Forge.NEW_LOOK = true
+	var b = forge.build
+	var tried := 0
+	# Grips give up to 4 seats (a found one: 2, heavy, an effect), heads up to 3, and there is one trophy seat: up to 8.
+	# Since version 137 they are ONE group side by side (Darren: "just put two next to each other on the circle"),
+	# centred at the ring's top and read left to right in the line's order.
+	for n in range(1, 9):
+		var seats: Array = []
+		for i in n:
+			var a := deg_to_rad(Forge.nl_angle_of(i, n))
+			var c: Vector2 = (Forge.NL_RING + Vector2(cos(a), sin(a)) * Forge.NL_R).round()
+			seats.append(Rect2(c - Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET), Vector2(Forge.NL_SOCKET, Forge.NL_SOCKET) * 2.0))
+		var what := "%d seats" % n
+		var mid := Vector2.ZERO
+		for i in n:
+			var r: Rect2 = seats[i]
+			mid += r.get_center() / float(n)
+			if not Rect2(0, 0, 640, 345).encloses(r):
+				_fail("new forge, %s: seat %d leaves the screen above the spirit %s" % [what, i + 1, r])
+			# (The left column: the tray's cards, and the picked part's words from y 210; the right: what it does.)
+			var cards := Rect2(Forge.NL_LEFT, Forge.NL_TRAY_TOP, Forge.NL_PITCH * Forge.NL_PER_ROW, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP)
+			var words := Rect2(Forge.NL_LEFT, 210.0, Forge.NL_LEFT_W + 10.0, 120.0)
+			if r.intersects(cards) or r.intersects(words) or r.end.x > Forge.NL_RIGHT:
+				_fail("new forge, %s: seat %d is over a column %s" % [what, i + 1, r])
+			for j in i:
+				if r.intersects(seats[j]):
+					_fail("new forge, %s: seats %d and %d overlap" % [what, j + 1, i + 1])
+			if i > 0:
+				var gap: float = (seats[i] as Rect2).get_center().distance_to((seats[i - 1] as Rect2).get_center())
+				if absf(gap - (seats[1] as Rect2).get_center().distance_to((seats[0] as Rect2).get_center())) > 2.0:
+					_fail("new forge, %s: seats %d and %d are not the same step apart as the rest" % [what, i, i + 1])
+				var was: Vector2 = (seats[i - 1] as Rect2).get_center() - Forge.NL_RING
+				var now: Vector2 = r.get_center() - Forge.NL_RING
+				if was.cross(now) <= 0.0:
+					_fail("new forge, %s: seat %d does not follow seat %d clockwise" % [what, i + 1, i])
+		# Up to five sit centred at the ring's top; more start at its upper left and run on down the right.
+		if n <= 5 and (absf(mid.x - Forge.NL_RING.x) > 1.0 or mid.y > Forge.NL_RING.y):
+			_fail("new forge, %s: the group is not centred at the ring's top (middle %s)" % [what, mid])
+		tried += 1
+	# The real screen: kits from one seat to five, every tab drawn.
+	var kits := [["wooden_blade", "wooden_grip", 1], ["tin_blade", "wooden_grip", 2], ["iron_broadsword", "wooden_grip", 3],
+		["iron_broadsword", "wrapped_grip", 4], ["iron_greatsword", "long_grip", 5], ["iron_broadsword", "gilded_grip", 4]]
+	var trophy: int = b.trophy
+	b.trophy = 0
+	for kit in kits:
+		b.set_blade(kit[0])
+		b.set_grip(kit[1])
+		b._refit(b.grip_slots())
+		for t in forge.TABS.size():
+			forge._set_tab(t)
+			forge.root.queue_redraw()
+			await process_frame
+			await process_frame
+			var drawn := 0
+			for k in forge.buttons:
+				if str(k).begins_with("slot:"):
+					drawn += 1
+					if not (forge.buttons[k] as Rect2).has_point(forge.nl_seat_at(int(str(k).split(":")[1]))):
+						_fail("new forge, %s on a %s: %s's button is not where it is drawn" % [kit[0], kit[1], k])
+				elif str(k).begins_with("card:"):
+					var r: Rect2 = forge.buttons[k]
+					if r.position.x < Forge.NL_LEFT - 1.0 or r.end.x > Forge.NL_LEFT + Forge.NL_LEFT_W or r.position.y < Forge.NL_TRAY_TOP - 1.0 or r.end.y > Forge.NL_TRAY_FLOOR + 1.0:
+						_fail("new forge, tab %d: %s leaves the tray %s" % [t, k, r])
+			if drawn != kit[2]:
+				_fail("new forge, %s on a %s: %d seats drawn, %d wanted (never a locked one)" % [kit[0], kit[1], drawn, kit[2]])
+			for k in ["back", "preset:0", "preset:1", "preset:2", "rename", "tab:0", "tab:1", "tab:2"]:
+				if not forge.buttons.has(k):
+					_fail("new forge: no %s button" % k)
+			# (Version 137, Darren: "make all weapons fit into the circle": what is drawn is centred on the ring's middle
+			# and stays inside it.)
+			var dr: Rect2 = forge.sword_drawn
+			if dr.get_center().distance_to(Forge.NL_RING) > 1.0:
+				_fail("new forge, %s: the weapon is not in the ring's middle (%s)" % [kit[0], dr])
+			if (dr.size * 0.5).length() > Forge.NL_FIT + 0.01:
+				_fail("new forge, %s: the weapon reaches past the ring's inside (%s)" % [kit[0], dr])
+	# The kit's own example (HANDOFF.md "Forge"): an epic greatsword on a rare grip with an epic pommel, with a soft
+	# aura. Version 137: inside the ring (two window pixels to each of its own), not at the kit's 3x over its top; a
+	# small dagger is drawn bigger than it.
+	b.set_blade("greatsword~epic~copper~0~damage")
+	b.set_grip("cliffbone_grip~rare~bronze~0")
+	b.set_pommel("houndtooth_pommel~epic~copper~0")
+	b._refit(b.grip_slots())
+	forge.root.queue_redraw()
+	await process_frame
+	await process_frame
+	var great_zoom: float = forge.zoom
+	if (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01 or forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0:
+		_fail("new forge: the kit's greatsword is not inside the ring's middle (%s)" % forge.sword_drawn)
+	if forge.sword_drawn.position.y < Forge.NL_RING.y - Forge.NL_R:
+		_fail("new forge: the greatsword reaches over the ring's top (%s)" % forge.sword_drawn)
+	var keep_blade: String = b.blade
+	b.set_blade("dagger~rare~bronze~0")
+	forge.root.queue_redraw()
+	await process_frame
+	await process_frame
+	if forge.zoom <= great_zoom:
+		_fail("new forge: a dagger should be drawn bigger than the greatsword (%s, %s)" % [forge.zoom, great_zoom])
+	if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
+		_fail("new forge: the dagger is not inside the ring's middle (%s)" % forge.sword_drawn)
+	b.set_blade(keep_blade)
+	forge.root.queue_redraw()
+	await process_frame
+	SwordArt.Joined.hero = true
+	var hero: Dictionary = SwordArt.joined(b.blade, b.grip, b.pommel)
+	SwordArt.Joined.hero = false
+	var plain: Dictionary = SwordArt.joined(b.blade, b.grip, b.pommel)
+	if not hero.has("aura") or hero.get("tex") == plain.get("tex"):
+		_fail("new forge: the hero look should be its own picture with an aura")
+	elif (hero["used"] as Rect2).size.y > (hero["solid"] as Rect2).size.y + 2.5:
+		_fail("new forge: the hero picture should be its parts and a one-pixel line, no glow (%s, %s)" % [hero["used"], hero["solid"]])
+	b.trophy = trophy
+	b._refit(b.grip_slots())
+	# A click on a seat chooses it.
+	forge._set_tab(1)
+	forge.root.queue_redraw()
+	await process_frame
+	forge._click("slot:1")
+	if forge.selected != 1:
+		_fail("new forge: clicking the second seat should choose it, got %d" % (forge.selected + 1))
+	# Every weapon's screen, every tab.
+	for w in ["bow", "hammer", "staff", "sword"]:
+		main.swap_weapon(0, w)
+		for t in forge.TABS.size():
+			forge._set_tab(t)
+			forge.root.queue_redraw()
+			await process_frame
+		if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
+			_fail("new forge: the %s is not inside the ring's middle (%s)" % [w, forge.sword_drawn])
+	Forge.NEW_LOOK = false
+	print("new forge: %d seat counts in place, seats and cards are buttons where drawn, every weapon drawn" % tried)

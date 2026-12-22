@@ -490,9 +490,11 @@ func _run() -> void:
 	for t in 3:
 		await process_frame
 	var inside: bool = forge.buttons.size() > 0
+	# (Version 135: the new look's tray is the left column under the tabs.)
+	var tray: Rect2 = Rect2(Forge.NL_LEFT - 1.0, Forge.NL_TRAY_TOP - 1.0, Forge.NL_LEFT_W + 1.0, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP + 2.0) if Forge.NEW_LOOK else Forge.TRAY
 	for key in forge.buttons:
 		if str(key).begins_with("card:"):
-			inside = inside and Forge.TRAY.encloses(forge.buttons[key])
+			inside = inside and tray.encloses(forge.buttons[key])
 	_check(inside, "and every card that shows fits in the tray")
 	forge.close()
 	var offered := 0

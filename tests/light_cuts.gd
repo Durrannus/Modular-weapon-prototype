@@ -1,0 +1,243 @@
+extends SceneTree
+## NO LIGHT IS CUT OFF (version 138). Darren, 22 December 2026: "we don't want it to be cut off like the lantern
+## was. We want to keep that for all lighting." Every kind of light the Highlands have is looked at in the running
+## game, through the real shader: the lantern posts (by open ground, deep in a tunnel, in the Old Quarry), the cave
+## mouth, the Roost's fire, an ember beside a cliff, and the small light everybody carries in a dark tunnel. The
+## shader's switch `only_light` draws how much pool light each pixel takes as a grey; with everything but the land
+## hidden, that picture may hold no STRAIGHT CUT: a run of pixels along one row or one column where the light jumps
+## at once, as it did on the tiles' lines before. One jump is the land's own shape and is let be: where a wall's
+## painted face meets the rock's top (the top edge of a wall, or the corner where a side wall begins), found with the
+## shader's other switch `only_kind`. There the light follows the painted rock, which is what is wanted.
+## The dark under the hill is looked at the same way wherever a place has both dark and open ground in view
+## (`only_dark`): it fades in dithered steps and draws no band's edge across a tunnel's floor (`Cuts.steepest`).
+##
+## It needs a window:
+##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 -s tests/light_cuts.gd [-- out=<folder>/]
+## (`out=` keeps each place's picture and its light picture.)
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+
+const Cuts := preload("res://tests/cut_finder.gd")      # what a straight cut is: its STEP, SHARP and RUN
+
+var out := ""
+var fails := 0
+var checks := 0
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("out="):
+			out = a.substr(4)
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+	print(("ok    " if ok else "FAIL  ") + what)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _go(g, at: Vector2) -> void:
+	var p = g.players[0]
+	p.get_up(at, 1.0)
+	p.input.move = Vector2.ZERO
+	g.rig.snap()
+	g.land.prime()
+	await _frames(30)
+	g.land.settle()
+	await _frames(10)
+
+
+## Open ground to stand on beside a spot (world units).
+func _beside(m, at: Vector2) -> Vector2:
+	for off in [Vector2(-44, 4), Vector2(44, 4), Vector2(-30, 26), Vector2(30, 26), Vector2(0, 40), Vector2(-60, 0), Vector2(60, 0)]:
+		var q: Vector2 = at + off
+		if m.walkable(floori(q.x / 32.0), floori(q.y / 32.0)):
+			return q
+	return at + Vector2(0, 40)
+
+
+## Everything but the land's own pictures out of sight (the player stays "visible", so their small light stays).
+func _only_land(g, on: bool, kinds := false, dark := false) -> void:
+	var keep := {}
+	for key in g.land.chunks:
+		var s = g.land.chunks[key]["sprite"]
+		if s == null:
+			continue
+		(s.material as ShaderMaterial).set_shader_parameter("only_light", on and not kinds and not dark)
+		(s.material as ShaderMaterial).set_shader_parameter("only_kind", on and kinds)
+		(s.material as ShaderMaterial).set_shader_parameter("only_dark", on and dark)
+		var n: Node = s
+		while n != null:
+			keep[n] = true
+			n = n.get_parent()
+	if not on:
+		return
+	# (The Roost's smoke is shown again every tick, so it is told to draw nothing.)
+	if g.folk != null and g.folk.smoke != null:
+		g.folk.smoke.folk = null
+		g.folk.smoke.queue_redraw()
+	var todo: Array = [root]
+	while not todo.is_empty():
+		var n: Node = todo.pop_back()
+		# (A layer under something hidden still draws, so everything is gone through.)
+		if n is CanvasLayer:
+			(n as CanvasLayer).visible = false
+		elif n in g.players:
+			(n as CanvasItem).modulate.a = 0.0
+		elif n is CanvasItem and not keep.has(n):
+			(n as CanvasItem).visible = false
+		for c in n.get_children():
+			todo.append(c)
+
+
+func _look(g, name: String, stand: Vector2) -> void:
+	await _go(g, stand)
+	await _frames(6)
+	if out != "":
+		root.get_texture().get_image().save_png(out + name + ".png")
+	_only_land(g, true)
+	await _frames(4)
+	var img := root.get_texture().get_image()
+	if out != "":
+		img.save_png(out + name + "_light.png")
+	var most := 0
+	var probe := img.duplicate() as Image
+	probe.convert(Image.FORMAT_L8)
+	for b in probe.get_data():
+		most = maxi(most, b)
+	_only_land(g, true, true)
+	await _frames(4)
+	var kinds := root.get_texture().get_image()
+	if out != "":
+		kinds.save_png(out + name + "_kinds.png")
+	kinds.convert(Image.FORMAT_L8)
+	var cuts := Cuts.cuts(probe.get_data(), kinds.get_data(), probe.get_width(), probe.get_height())
+	_check(most > 60, "%s: there is light to look at (the brightest %d of 255)" % [name, most])
+	_check(cuts.is_empty(), "%s: no light is cut off in a straight line%s" % [name, Cuts.words(cuts)])
+	# The dark under the hill is light too: it comes on in dithered steps as a pool goes out, with no band's edge
+	# drawn across a tunnel's floor (the shader's third switch, `only_dark`).
+	_only_land(g, true, false, true)
+	await _frames(4)
+	var shade := root.get_texture().get_image()
+	if out != "":
+		shade.save_png(out + name + "_dark.png")
+	shade.convert(Image.FORMAT_L8)
+	var least := 255
+	var top := 0
+	for b in shade.get_data():
+		least = mini(least, b)
+		top = maxi(top, b)
+	if top - least > 60:
+		var steep := Cuts.steepest(shade.get_data(), shade.get_width(), shade.get_height())
+		_check(steep < Cuts.BAND, "%s: the dark under the hill fades in, with no band's edge (its steepest step %.3f of the whole, under %.2f)" % [name, steep, Cuts.BAND])
+	_only_land(g, false)
+	# (What was hidden stays hidden: only the land is looked at from here on.)
+
+
+func _run() -> void:
+	await physics_frame
+	Painter.load_kit()
+	var g = Highlands.new()
+	g.inputs = [PlayerInput.make("script")]
+	g.world_seed = 424242
+	g.with_foes = false
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	await _frames(10)
+	LandLight.fixed = 1.0           # night: the fire, the cave mouth and embers burn
+	var m = g.map
+	g.players[0].unhurt = true
+	# The lantern posts: the one nearest open ground, the one furthest from it, the Old Quarry's.
+	var lamps: Array = []
+	for t in m.things:
+		if str(t["n"]) == "lantern":
+			lamps.append(t)
+	var quarry: Vector2 = Vector2(m.sites["quarry"]["at"]) * 32.0 if m.sites.has("quarry") else Vector2.ZERO
+	var near_open = null
+	var near_d := 99
+	var deep = null
+	var deep_d := 0
+	var at_quarry = null
+	var q_d := INF
+	for t in lamps:
+		var tx := int(t["x"]) / 16
+		var ty := int(t["y"]) / 16
+		var near := 99
+		for dy in range(-8, 9):
+			for dx in range(-8, 9):
+				if m.kind(tx + dx, ty + dy) in [LandMap.GRASS, LandMap.SCRUB, LandMap.HEATH, LandMap.PATH]:
+					near = mini(near, absi(dx) + absi(dy))
+		var qd := (Vector2(float(t["x"]), float(t["y"])) * 2.0).distance_to(quarry)
+		if qd < q_d:
+			q_d = qd
+			at_quarry = t
+		if near < near_d:
+			near_d = near
+			near_open = t
+		if near > deep_d:
+			deep_d = near
+			deep = t
+	_check(lamps.size() > 3, "the land has lantern posts (%d)" % lamps.size())
+	for pair in [["a lantern by open ground", near_open], ["a lantern deep in a tunnel", deep], ["the Old Quarry's lantern", at_quarry]]:
+		if pair[1] != null:
+			var foot := Vector2(float(pair[1]["x"]), float(pair[1]["y"])) * 2.0
+			await _look(g, str(pair[0]), _beside(m, foot))
+	# The cave mouth (the forge's light spilling out) and the Roost's fire.
+	await _look(g, "the cave mouth", Vector2(m.mouth.x * 32 + 16, (m.mouth.y + 2) * 32 + 20))
+	if g.folk != null:
+		await _look(g, "the Roost's fire", g.folk.fire_feet() + Vector2(70, 30))
+	# An ember, set down on open ground right under a cliff (the land's own fall wherever the dusk puts them).
+	var mouth := Vector2i(m.mouth)
+	var spot := Vector2i(-1, -1)
+	var best := INF
+	for ty in range(mouth.y - 40, mouth.y + 40):
+		for tx in range(mouth.x - 40, mouth.x + 40):
+			if not m.walkable(tx, ty) or m.kind(tx, ty) == LandMap.FLOOR or not LandMap.rocky(m.kind(tx, ty - 1)) or not LandMap.rocky(m.kind(tx + 1, ty)):
+				continue
+			var d := Vector2(tx - mouth.x, ty - mouth.y).length()
+			if d > 12.0 and d < best:
+				best = d
+				spot = Vector2i(tx, ty)
+	_check(spot.x >= 0, "there is open ground in a cliff's corner for an ember")
+	if spot.x >= 0:
+		var at := Vector2(spot.x * 16 + 8, spot.y * 16 + 8)
+		LandLight.extra.append({"x": at.x, "y": at.y - 2.0, "r": 40.0, "night": true, "fire": true, "strength": 0.8, "ember": true})
+		g.land.lights_changed()
+		await _look(g, "an ember under a cliff", at * 2.0 + Vector2(-70, 40) if m.walkable(spot.x - 2, spot.y + 1) else at * 2.0 + Vector2(0, 34))
+	# Somebody's own small light, in a dug tunnel no lamp reaches: beside a wall, and in a corner.
+	var dark := Vector2i(-1, -1)
+	for l in lamps:
+		var tx := int(l["x"]) / 16
+		var ty := int(l["y"]) / 16
+		for r in range(6, 14):
+			for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var q: Vector2i = Vector2i(tx, ty) + dir * r
+				if m.kind(q.x, q.y) != LandMap.FLOOR or not LandMap.rocky(m.kind(q.x - 1, q.y)):
+					continue
+				var lit := false
+				for l2 in lamps:
+					if Vector2(float(l2["x"]) / 16.0 - q.x, float(l2["y"]) / 16.0 - q.y).length() < 5.5:
+						lit = true
+				if not lit:
+					dark = q
+					break
+			if dark.x >= 0:
+				break
+		if dark.x >= 0:
+			break
+	_check(dark.x >= 0, "there is a dug tunnel no lamp reaches")
+	if dark.x >= 0:
+		await _look(g, "the small light you carry, by a tunnel's wall", Vector2(dark.x * 32 + 6, dark.y * 32 + 16))
+	print("\n%d checks, %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)

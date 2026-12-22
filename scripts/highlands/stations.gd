@@ -14,9 +14,9 @@ extends Node
 ##
 ## What each makes, and from what, is Claude's choice from the Weapon Parts doc and the Items doc:
 ##   smelter    a tin bar from 2 tin ore, a copper bar from 2 copper ore. It glows for a while after (smelter_lit).
-##   workbench  the Hide Pack (a backpack: 30 slots) and the Hide Satchel (3 by 4); the weapon parts of wood, hide,
-##              heather, gut and horn: the Wrapped Grip, the Wrapped Bow Grip, the Horn Bow Grip, the Gut String, the
-##              Bound Haft and the Heather-Wrapped Shaft. (Tin arrows were made here until version 103.)
+##   workbench  the Hide Pack (a backpack: 30 slots), the Hide Satchel (3 by 4), the Gut String and, since version
+##              137, the goat-hide rug Pip asks for. (Until version 121 it also made wood, hide, heather and horn
+##              weapon parts: the Wrapped Grip, the Horn Bow Grip, the Bound Haft, the Heather-Wrapped Shaft.)
 ##   anvil      tin and copper armour (helm, breastplate, leg plates; "mail" and "boots" until version 95) and tin and
 ##              copper pickaxes and axes on its first page; since version 103 its other pages (PAGES) make every
 ##              blade, bow limb, hammer head, staff head, arrow and crystal kind in tin and copper, and in bronze once
@@ -60,7 +60,7 @@ const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
 const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil"}
-const WHAT := {"smelter": "Ore into bars", "workbench": "Wood, hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
+const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}
@@ -85,6 +85,8 @@ const RECIPES := {
 		# (Version 86's two-seat and three-seat grips are gone from here with the 9 December plan, version 121: each
 		# weapon has one crafted grip, made at the anvil in each metal, and the rest are found.)
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
+		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
+		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
 		{"key": "tin_helm", "gives": "item", "id": "tin_helm", "n": 1},
@@ -106,6 +108,7 @@ static var NEEDS := {
 	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1},
 	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
 	"gut_string": {"gut": 2},
+	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
@@ -125,8 +128,8 @@ static var PART_NEEDS := {
 	"grip": {"bar": 1, "wood": 1}, "butt": {"bar": 1},
 }
 
-## What the blueprints are called (Pip sells them: folk.gd), by what they teach.
-const BLUEPRINTS := {"bronze": "Bronze blueprint"}
+## What a locked recipe waits for, by what it needs taught (version 137: Pip teaches bronze for a goat-hide rug).
+const BLUEPRINTS := {"bronze": "Bring Pip a goat-hide rug first: he teaches bronze for it."}
 static var SCRAP_BARS := 1        # tin bars a piece of scrap armour breaks down into (it was never made from bars)
 const BREAK := "break:"           # a break-down row's key: "break:tin_mail"
 
@@ -352,6 +355,8 @@ func keys_for(kind: String, i: int, page := "") -> Array:
 		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
+		if r.has("asked") and not _asked_for(str(r["asked"])):
+			continue
 		out.append(str(r["key"]))
 	if kind == "anvil" and tools != null and i >= 0:
 		var bag: Bag = tools.bag_of(i)
@@ -359,6 +364,15 @@ func keys_for(kind: String, i: int, page := "") -> Array:
 			if bag.count(str(id)) > 0:
 				out.append(BREAK + str(id))
 	return out
+
+
+## Has Pip asked for it (the goat-hide rug: he asks when bronze is picked in his shop without one), and does he still
+## want it? (Version 137: the Bible's "the recipe shows at the workbench as soon as Pip asks for the rug".)
+func _asked_for(what: String) -> bool:
+	var folk = game.folk if game != null and "folk" in game else null
+	if folk == null or what != "rug":
+		return false
+	return folk.found.has("rug_asked") and not folk.found.has("rug")
 
 
 ## Does player i know what a recipe needs to be taught first (a blueprint)? True for a recipe that needs none.
@@ -492,7 +506,7 @@ func why_not(i: int, key: String) -> String:
 			return "This character can use every part already."
 		return "You have a better one already." if str(r["gives"]) == "tool" else "You have it already."
 	if locked(i, key):
-		return "Buy Pip's %s first." % str(BLUEPRINTS.get(str(r["learn"]), "blueprint")).to_lower()
+		return str(BLUEPRINTS.get(str(r["learn"]), "Somebody has to teach you this first."))
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:

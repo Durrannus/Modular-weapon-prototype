@@ -280,17 +280,21 @@ func _embers() -> void:
 	_check(spots.size() == Events.EMBERS, "%d of them" % spots.size())
 	var me := Nav.tile_of(q.global_position)
 	var fine := true
+	var why: Array = []
 	for k in spots.size():
 		var u: Vector2i = spots[k]
 		if not map.walkable(u.x, u.y) or not ev._open(u) or Snow.depth(map, float(u.x) + 0.5, float(u.y) + 0.5) > 0.0:
 			fine = false
+			why.append("%s not open moor" % str(u))
 		var d := Vector2(u - me).length()
 		if d < Events.EMBER_NEAR - 1.0 or d > Events.EMBER_FAR + 1.0:
 			fine = false
+			why.append("%s %.2f tiles away" % [str(u), d])
 		for j in k:
 			if Vector2(u - (spots[j] as Vector2i)).length() < Events.EMBER_APART:
 				fine = false
-	_check(fine, "on open moor, near but not on top of the squad, apart, never in the snow")
+				why.append("%s by %s" % [str(u), str(spots[j])])
+	_check(fine, "on open moor, near but not on top of the squad, apart, never in the snow %s" % str(why))
 	_check(ev.marks().is_empty(), "while they are still coming down there is nothing to mark")
 	t = await _wait(func(): return ev.marks().size() == spots.size(), int((Events.EMBER_AHEAD + Events.EMBER_FALL + 0.7 * float(Events.EMBERS)) * 60.0) + 60)
 	_check(t >= 0, "once they lie on the land, the maps mark every one")

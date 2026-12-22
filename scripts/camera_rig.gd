@@ -13,6 +13,7 @@ var targets: Array = []
 var others: Array = []             # online: the other players, watched only while everyone in `targets` is down
 var leashed := true                # two players on one screen can't walk off it; online each has their own screen
 var shake := 0.0
+static var SHAKE := 1.0            # the Settings screen's "Screen shake" (version 135): every shake times this
 var limits := Rect2()
 var has_limits := false
 var bias := Vector2.ZERO           # look this far off the players (to show something tall)
@@ -70,7 +71,7 @@ func snap() -> void:
 
 
 func add_shake(amount: float) -> void:
-	shake = maxf(shake, amount)
+	shake = maxf(shake, amount * SHAKE)
 
 
 ## The part of the world on screen right now.

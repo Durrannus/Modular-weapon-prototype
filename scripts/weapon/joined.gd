@@ -32,6 +32,33 @@ const BIG := 2                                 # forge pixels to one approved pi
 
 static var _made := {}
 
+## THE FORGE'S NEW LOOK (version 135, the menus kit `/mnt/project-files/art/menus-v2/build-kit/`, HANDOFF.md "Forge"):
+## the weapon is the hero, shown three window pixels to each of the forge picture's. Steps 1 to 4 as above; then, in
+## place of steps 5 and 6, a line one forge pixel wide round the whole OUTSIDE its ink, in each part's rarity colour
+## (LINE, the kit's colours: a crafted part counts as common), and a soft aura (AURA, `AURA_ALPHA`) behind the whole
+## in the best part's colour when one is rare, epic or unique, made smooth at three times the forge's pixels. The
+## forge sets `hero` while it draws; the Character page keeps steps 5 and 6.
+static var hero := false
+const LINE := {"": [232, 232, 226], "common": [232, 232, 226], "rare": [120, 170, 240], "epic": [190, 130, 236], "legendary": [240, 158, 70]}
+const AURA := {"rare": [96, 150, 232], "epic": [170, 110, 230], "legendary": [236, 146, 60]}
+const AURA_ALPHA := 0.42
+const AURA_PAD := 10               # forge pixels round the weapon for the aura
+const AURA_UP := 3                 # its picture's pixels to a forge pixel (one to a window pixel at the forge's 3x)
+const BEST := ["", "common", "rare", "epic", "legendary"]
+
+
+## The name a build is kept under (the forge's new look keeps its own).
+static func key_of(key: String) -> String:
+	return key + ("|hero" if hero else "")
+
+
+static func has(key: String) -> bool:
+	return _made.has(key_of(key))
+
+
+static func made(key: String) -> Dictionary:
+	return _made.get(key_of(key), {})
+
 
 ## The weapon as one picture. `pieces`, in the order they are laid down: {"tex": a forge picture, "at": where its top
 ## left goes (forge pixels), "rarity": "" / "common" / "rare" / "epic" / "legendary", and optionally "of": the number of
@@ -39,12 +66,13 @@ static var _made := {}
 ## where to draw it, in the same pixels, with "solid" (what the parts themselves fill) and "used" (that and their glow),
 ## both measured as "at" is; {} if a piece has no picture. `key` names the build (it is made once).
 static func of(key: String, pieces: Array, rim := true) -> Dictionary:
-	if not _made.has(key):
-		_made[key] = make(pieces, rim)
-	return _made[key]
+	var k := key_of(key)
+	if not _made.has(k):
+		_made[k] = make(pieces, rim, hero)
+	return _made[k]
 
 
-static func make(pieces: Array, rim := true) -> Dictionary:
+static func make(pieces: Array, rim := true, big_look := false) -> Dictionary:
 	# The pieces in the approved pictures' pixels, and the box they fill.
 	var smalls: Array = []
 	var box := Rect2i()
@@ -107,6 +135,8 @@ static func make(pieces: Array, rim := true) -> Dictionary:
 	px = _fade(px, lab, w, h)
 	# (What the parts themselves fill, before any glow: the forge stands the weapon on its anvil by this.)
 	var solid := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, px).get_used_rect()
+	if big_look:
+		return _hero(px, lab, w, h, rarity, box, solid)
 	if rim:
 		_rim(px, lab, w, h, rarity)
 		px = _glow(px, lab, w, h, rarity)
@@ -117,6 +147,110 @@ static func make(pieces: Array, rim := true) -> Dictionary:
 	return {"tex": ImageTexture.create_from_image(out), "at": at,
 		"solid": Rect2(at + Vector2(solid.position * BIG), Vector2(solid.size * BIG)),
 		"used": Rect2(at + Vector2(used.position * BIG), Vector2(used.size * BIG))}
+
+
+## The forge's new look: the picture at the forge's pixels with its line, and the aura apart ("aura", drawn at
+## "aura_at" over "aura_size", both in forge pixels like "at").
+static func _hero(px: PackedByteArray, lab: PackedByteArray, w: int, h: int, rarity: Dictionary, box: Rect2i,
+		solid: Rect2i) -> Dictionary:
+	var img := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, px)
+	img.resize(w * BIG, h * BIG, Image.INTERPOLATE_NEAREST)
+	var bw := w * BIG
+	var bh := h * BIG
+	var big := img.get_data()
+	var out := big.duplicate()
+	for y in bh:
+		for x in bw:
+			var i := y * bw + x
+			if big[i * 4 + 3] > 0:
+				continue
+			var near := -1
+			for d in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
+				var yy: int = y + d[0]
+				var xx: int = x + d[1]
+				if yy < 0 or yy >= bh or xx < 0 or xx >= bw or big[(yy * bw + xx) * 4 + 3] == 0:
+					continue
+				near = lab[(yy / BIG) * w + xx / BIG]
+				break
+			if near < 0:
+				continue
+			var col: Array = LINE.get(str(rarity.get(near, "")), LINE[""])
+			for c in 3:
+				out[i * 4 + c] = col[c]
+			out[i * 4 + 3] = 255
+	var whole := Image.create_from_data(bw, bh, false, Image.FORMAT_RGBA8, out)
+	var at := Vector2(box.position * BIG)
+	var used := whole.get_used_rect()
+	var result := {"tex": ImageTexture.create_from_image(whole), "at": at,
+		"solid": Rect2(at + Vector2(solid.position * BIG), Vector2(solid.size * BIG)),
+		"used": Rect2(at + Vector2(used.position), Vector2(used.size))}
+	var best := ""
+	for l in rarity:
+		if BEST.find(str(rarity[l])) > BEST.find(best):
+			best = str(rarity[l])
+	if not AURA.has(best):
+		return result
+	# The aura: what the weapon and its line cover, a pixel wider all round, blurred (three box blurs, about a
+	# Gaussian of 3.5 forge pixels: the kit's 10 window pixels), in the best part's colour.
+	var m := AURA_PAD
+	var aw := bw + 2 * m
+	var ah := bh + 2 * m
+	var a := PackedFloat32Array()
+	a.resize(aw * ah)
+	for y in bh:
+		for x in bw:
+			if out[(y * bw + x) * 4 + 3] == 0:
+				continue
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					a[(y + m + dy) * aw + x + m + dx] = 1.0
+	for k in 3:
+		a = _box(a, aw, ah, 3)
+	var col: Array = AURA[best]
+	var ai := PackedByteArray()
+	ai.resize(aw * ah * 4)
+	for i in aw * ah:
+		ai[i * 4] = col[0]
+		ai[i * 4 + 1] = col[1]
+		ai[i * 4 + 2] = col[2]
+		ai[i * 4 + 3] = clampi(roundi(a[i] * AURA_ALPHA * 255.0), 0, 255)
+	var aura := Image.create_from_data(aw, ah, false, Image.FORMAT_RGBA8, ai)
+	aura.resize(aw * AURA_UP, ah * AURA_UP, Image.INTERPOLATE_CUBIC)
+	result["aura"] = ImageTexture.create_from_image(aura)
+	result["aura_at"] = at - Vector2(m, m)
+	result["aura_size"] = Vector2(aw, ah)
+	return result
+
+
+## One box blur of radius `r` across and then down (outside counts as nothing).
+static func _box(a: PackedFloat32Array, w: int, h: int, r: int) -> PackedFloat32Array:
+	var k := 1.0 / float(2 * r + 1)
+	var t := PackedFloat32Array()
+	t.resize(w * h)
+	for y in h:
+		var row := y * w
+		var s := 0.0
+		for x in mini(r, w - 1) + 1:
+			s += a[row + x]
+		for x in w:
+			t[row + x] = s * k
+			if x + r + 1 < w:
+				s += a[row + x + r + 1]
+			if x - r >= 0:
+				s -= a[row + x - r]
+	var o := PackedFloat32Array()
+	o.resize(w * h)
+	for x in w:
+		var s := 0.0
+		for y in mini(r, h - 1) + 1:
+			s += t[y * w + x]
+		for y in h:
+			o[y * w + x] = s * k
+			if y + r + 1 < h:
+				s += t[(y + r + 1) * w + x]
+			if y - r >= 0:
+				s -= t[(y - r) * w + x]
+	return o
 
 
 static func _ink(px: PackedByteArray, i: int) -> bool:

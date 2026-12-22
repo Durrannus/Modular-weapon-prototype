@@ -213,12 +213,16 @@ var unhurt := false            # nothing can hurt them (the test arena's "Invinc
 var show_marker := false       # coloured ring under the feet (two players)
 var light: PointLight2D     # the small light the player carries
 var interact_ready := false    # standing at something usable: A on a controller uses it and doesn't dodge
+var use_on_dodge := true       # false while enemies are after you (the Highlands, version 138): A is only the dodge, Y uses
 var note := ""                 # a word over their head ("AT THE FORGE", online, for the other player to read)
 ## A tool in use (the Highlands, scripts/highlands/tools.gd): while a pickaxe or an axe swings, the body faces the
 ## work, walks slowly, and the tool is drawn in the hand.
 var tool_dir := Vector2.ZERO   # where the tool is swinging (zero: no tool is)
 var tool_move := 1.0           # walking speed while it swings
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
+var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
+                               # feet}; {}: none (the old crew), the tool is drawn in the hand as before
+const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging tool's frame goes on walking legs
 ## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
 ## not in the hand. It is not drawn and does not swing (the attack button is the tool's), but it is not changed
 ## either: its runes keep their recharge, and a rune's button puts it back in the hand (`unstow`, set by tools.gd)
@@ -803,7 +807,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
-	if input.dash_pressed and interact_ready and input.using_pad:
+	if input.dash_pressed and interact_ready and use_on_dodge and input.using_pad:
 		return
 	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
 		dodge_charges -= 1
@@ -5362,6 +5366,9 @@ func _process(delta: float) -> void:
 	weapon_group.visible = not is_down and rise_timer <= 0.0
 	# The ghost sword is in the other hand: behind the body when that hand is on the far side.
 	ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "right"]
+	_keep_ghost_frame()
+	if not ghost_frames.is_empty():       # (the new look's replay: behind the body when facing away or side on)
+		ghost_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "left", "right"]
 	ghost_group.visible = _ghost_shown() and weapon_group.visible and tool_dir == Vector2.ZERO and not stowed
 	anim_time += delta
 	if is_down:
@@ -5788,6 +5795,9 @@ func _body_now() -> Dictionary:
 		var c := _carried_now()
 		if not c.is_empty():
 			return c
+	var tf := _tool_frame()
+	if not tf.is_empty():
+		return tf
 	var h := _held()
 	if not h.is_empty():
 		var hf := _held_frame(h)
@@ -5836,6 +5846,56 @@ func _body_now() -> Dictionary:
 		out["angle"] = lean
 		out["scale"] = Vector2(px * squash.x * (-1.0 if mirrored else 1.0), px * squash.y)
 	return out
+
+
+## The approved mining, chopping or mallet frame for now (version 139; tools.gd's `tool_look`, Darren 22 December 2026:
+## "that's great for the axe and pick"): the WHOLE picture, body, both hands and the tool, so nothing else is drawn for
+## them, as with the held weapon's frames. Its row by the way the body faces (seen from the south, east, north; facing
+## left is the east row mirrored about the feet). {} when no tool swings, for a character without the sheets, and
+## while down.
+func _tool_frame() -> Dictionary:
+	if tool_look.is_empty() or tool_dir == Vector2.ZERO or is_down or rise_timer > 0.0:
+		return {}
+	var cell: Vector2 = tool_look["cell"]
+	var col := int(tool_look["col"])
+	var row := int({"down": 0, "right": 1, "left": 1, "up": 2}.get(facing, 0))
+	var px := _body_px()
+	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
+		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
+		"scale": Vector2(px * squash.x * (-1.0 if facing == "left" else 1.0), px * squash.y)}
+	var step := _tool_step()
+	if step >= 0:
+		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).
+		var s: Dictionary = tool_look["stride"]
+		var lc: Array = s["legs"]["cell"]
+		var off: Array = s["off"][row]
+		var hips: Array = s["legs"]["at"][row][step]
+		var waist: Array = s["at"][row][col]
+		var at := Vector2(float(off[0]), float(off[1]))
+		out["layers"] = [[tool_look["legs"], Rect2(float(step) * float(lc[0]), float(row) * float(lc[1]), float(lc[0]), float(lc[1])), at],
+			[tool_look["up"], out["src"], at + Vector2(float(hips[0]) - float(waist[0]), float(hips[1]) - float(waist[1]))]]
+	return out
+
+
+## The walking step whose legs go under the tool's frame (version 139, as `_stride_step` for a weapon's blow), or -1
+## when the approved frame is drawn whole: standing still, dodging, hurt's pause, and walking into what stops you
+## (digging at the rock you push against: it is the body's REAL speed that counts here, not the stick's). Walking
+## against the way the body faces, the stride runs backwards.
+func _tool_step() -> int:
+	var real := get_real_velocity()      # (`velocity` stays what was asked for when rock stops the body)
+	if not STRIDE or not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
+		return -1
+	var step := int(walk_phase * 8.0 / 6.0) % 8
+	var way: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP}.get(facing, Vector2.DOWN)
+	if real.normalized().dot(way) < -0.35:
+		step = 7 - step
+	return step
+
+
+## Where in the world a point of the body's picture is, given from its feet in the picture's pixels (the approved tool
+## moves' "strike", where the chips fly from: tools.gd `_tip`).
+func tool_point(from_feet: Vector2) -> Vector2:
+	return global_position + (FEET + from_feet * _body_px()) * SIZE
 
 
 ## The new look's body holding its weapon (version 117: Darren's approved animations, HeldArt): its look, or {} when it
@@ -6543,8 +6603,8 @@ func _draw_trail() -> void:
 ## Ghostwield's copies of your swings: the same smears from the other hand, in
 ## the ghost's colour (the layer's material recolours them).
 func _draw_ghost_trail() -> void:
-	if not weapon.has("blade") or _is_bow():
-		return
+	if not weapon.has("blade") or _is_bow() or not ghost_frames.is_empty():
+		return                    # (the new look's ghost brings its own slash: version 137)
 	for sm in ghost_smears:
 		_draw_smear(ghost_trail, sm)
 
@@ -7187,6 +7247,8 @@ func _ghost_pose() -> Array:
 func _draw_ghost() -> void:
 	if not weapon.has("blade") or _is_bow():
 		return
+	if _ghost_replay():
+		return
 	var pose := _ghost_pose()
 	if pose[2]:
 		return
@@ -7197,6 +7259,65 @@ func _draw_ghost() -> void:
 	SwordArt.draw(ghost_layer, blade, grip, [], "hand", {}, -SwordArt.pivot(blade, grip, "hand"), Color.WHITE,
 		str(weapon.get("pommel", "plain_pommel")), SwordArt.one_edged(blade) and cos(angle) <= 0.0)
 	ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## GHOSTWIELD IN THE NEW LOOK (version 137, Darren: "the ghos wield animation is weird"): the old ghost was the old
+## look's sword picture at the old crew's other hand, with the old drawn smear, beside a body drawn from the approved
+## frames. Now, while the body holds its forged weapon (HandArt), the ghost is that weapon itself as the approved frames
+## hold and swing it, GHOST_DELAY later (when its copy of the swing lands), from the other side: mirrored about the feet
+## facing us or away, and a step behind the body seen side on (the far hand). The slash comes with it; no old smear.
+const GHOST_KEEP := 0.4         # seconds of the weapon's frames kept for the replay
+const GHOST_SIDE := Vector2(-5.0, -3.0)   # seen side on: how far back (against the facing) and up the far hand's ghost is
+
+var ghost_frames: Array = []    # [[game_time, {layers, origin, at, angle, scale}]], oldest first
+
+
+## Each frame while a ghost is out: what the weapon is drawn as now (its parts and its slash, not the body).
+func _keep_ghost_frame() -> void:
+	if not _ghost_shown() or not _holding_art():
+		ghost_frames.clear()
+		return
+	var b := _body_now()
+	var h := _held()
+	if not b.has("layers") or h.is_empty() or (h["hand"] as Dictionary).is_empty():
+		ghost_frames.clear()
+		return
+	var l: Dictionary = h["hand"]
+	var own := {}
+	for part in l.get("parts", []):
+		own[part["tex"]] = true
+	if l.get("fx") != null:
+		own[l["fx"]] = true
+	var keep: Array = []
+	for layer in b["layers"]:
+		if own.has(layer[0]):
+			keep.append(layer)
+	ghost_frames.append([game_time, {"layers": keep, "origin": b["origin"], "at": b["at"], "angle": b["angle"], "scale": b["scale"]}])
+	while ghost_frames.size() > 2 and float(ghost_frames[1][0]) <= game_time - GHOST_KEEP:
+		ghost_frames.pop_front()
+
+
+## Draws the replay: false when there is nothing to replay (the old look's ghost is drawn then).
+func _ghost_replay() -> bool:
+	if ghost_frames.is_empty():
+		return false
+	var want := game_time - GHOST_DELAY
+	var g: Dictionary = ghost_frames[0][1]
+	for f in ghost_frames:
+		if float(f[0]) > want:
+			break
+		g = f[1]
+	var scale: Vector2 = g["scale"]
+	var at: Vector2 = g["at"]
+	if facing8 == "left" or facing8 == "right":
+		var back := -1.0 if facing8 == "right" else 1.0
+		at += Vector2(GHOST_SIDE.x * back, GHOST_SIDE.y) * _body_px()
+	else:
+		scale.x = -scale.x
+	ghost_layer.draw_set_transform(at * SIZE, g["angle"], scale * SIZE)
+	_draw_body_on(ghost_layer, g, Color.WHITE)
+	ghost_layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
 
 
 ## A one-edged blade (sabre, falchion) is drawn with its edge on the left of the

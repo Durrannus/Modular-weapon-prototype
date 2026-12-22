@@ -52,6 +52,11 @@ const RTOP := 62                  # where the top is black
 const LIP := 8                    # a face's top rows blend into the top behind
 const FOOT := 12                  # the face's foot rows dithered into the ground
 const SHADE := 7                  # and the contact shadow under it
+const FLOOR_RAG := 1.6            # how far the paths' noise moves a dug floor's edge against open ground (version 138:
+                                  # up to 12 px each way, 7 as a rule; the floor's own "floor" noise is about 1 px)
+const FLOOR_DITHER := 0.7         # ... and how wide the edge is dithered there (about 8 px, as a path's: the path's 0.35
+                                  # on a slope half as steep)
+const FLOOR_WORN := 0.32          # and how far outside that edge the ground is worn (dithered a tenth darker, as a path's rim)
 const ORE_UP := 110               # how far above a face's foot the ore tile's own top can reach (64 + 46)
 const BLACK := [7, 6, 9]
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -69,7 +74,38 @@ const SHADOW_K := 0.74            # the ground under an object's shadow
 const SHADOW_IN := 0.64           # and under its middle (version 129)
 ## The rock's top (seen from above, and the black past it) is marked in the picture's alpha, so the light's shader
 ## knows it pixel by pixel (shaders/highlands_light.gdshader `painted`): lamps do not light it.
+## Version 138 (Darren, 22 December: "we don't want it to be cut off like the lantern was. We want to keep that for
+## all lighting"): the same alpha says how deep in the rock each pixel of a top's RIM is, and how high up its wall
+## each pixel of a FACE is, so every light follows what is painted (the chipped edge, the face down to its own foot)
+## and never stops on a tile's line:
+##   255                  ground (open ground, paths, dug floor, water) and anything laid over the land;
+##   TOP_A (254)          the rock's top deeper than RIM_D in;
+##   RIM_A - (d - 1)      the top's rim, d steps (four ways, 1 to RIM_D) from open ground or a face: 253 down to 214;
+##   1 to FACE_MOST       a face, as many steps (four ways, over the face) from open ground: its height above its
+##                        own foot, or less beside a step in the wall, where the higher foot is nearer.
+## `is_top`, `rim_depth` and `face_up` read it back; the shader and land_painter.gd `_light` do the same.
 const TOP_A := 254
+const RIM_D := 40
+const RIM_A := 253
+const TOP_LOW := 200
+const FACE_MOST := 120
+
+
+## Is this alpha (0 to 255) the mark of a rock's top?
+static func is_top(a8: int) -> bool:
+	return a8 >= TOP_LOW and a8 < 255
+
+
+## How deep in the rock a top pixel with this alpha is: 1 to RIM_D on the rim, 0 deeper (or not a top).
+static func rim_depth(a8: int) -> int:
+	if a8 <= RIM_A and a8 > RIM_A - RIM_D:
+		return RIM_A - a8 + 1
+	return 0
+
+
+## How many pixels up its wall, from the open ground at its foot, a face pixel with this alpha is (0: not a face).
+static func face_up(a8: int) -> int:
+	return a8 if a8 > 0 and a8 < TOP_LOW else 0
 
 static var ON := true             # (a switch for the tests: false paints the old 40 px kit's land everywhere)
 static var ready := false
@@ -117,13 +153,25 @@ const LITTER := {
 	"rowan": [[178, 38, 42], [96, 104, 46]],                                               # berries, leaves
 	"dead_tree": [[118, 104, 92], [84, 74, 68]], "log": [[198, 164, 112], [150, 112, 76]], # twigs, chips
 	"stump": [[198, 164, 112], [150, 112, 76]], "boulder": [[150, 150, 156], [104, 104, 112]],   # chips, pebbles
+	"stump_pine": [[198, 164, 112], [150, 112, 76]], "stump_pine_b": [[198, 164, 112], [150, 112, 76]],
+	"stump_rowan": [[190, 178, 150], [132, 124, 108]], "lantern": [[150, 150, 156], [104, 104, 112]],
 	"boulder_b": [[150, 150, 156], [104, 104, 112]], "boulder_c": [[150, 150, 156], [104, 104, 112]],
 	"cairn_a": [[150, 150, 156], [104, 104, 112]], "cairn_b": [[150, 150, 156], [104, 104, 112]],
 	"stone_a": [[150, 150, 156], [104, 104, 112]], "stone_b": [[150, 150, 156], [104, 104, 112]],
 }
 const TREES := ["pine", "pine_b", "rowan", "dead_tree"]
 const FEET_OF := ["pine", "pine_b", "rowan", "dead_tree", "stump", "log", "boulder", "boulder_b", "boulder_c",
-		"cairn_a", "cairn_b", "stone_a", "stone_b"]   # the standing pieces with grass at their feet
+		"cairn_a", "cairn_b", "stone_a", "stone_b",
+		"stump_pine", "stump_pine_b", "stump_rowan"]   # the standing pieces with grass at their feet (version 138: each tree's own stump)
+## Lantern post A (version 138) stands on dug floor, where no grass grows: the floor round its foot is a little
+## darker (SOOT) with a few chips of stone, and its contact shadow lies under it, but no grass is laid over its foot.
+const SET_IN := ["lantern"]
+const SOOT := [0.80, 0.80, 0.83]
+## ... and dust is heaped a pixel or three up its foot, as grass grows up a tree's (the art thread's hand-off: "Grow
+## its foot into the ground like the other painted pieces"). A lantern is never dimmed and always stands in its own
+## lamp's light, so the dust is the dug floor's colour AS THAT LIGHT SHOWS IT (read off the game's own picture, by
+## day in a tunnel): the heap's lit top, the dust in the post's shade, a darker grain. Claude's stand-in.
+const DUST := [[214, 152, 100], [178, 124, 78], [146, 100, 62]]
 ## The crisp cairns and standing stones (version 129, the art thread's batch 3: Darren "Do all but animals", "Yes"), in
 ## place of the 4 December teal ones; pebbles lie round them as round the boulders.
 const STONES := ["cairn_a", "cairn_b", "stone_a", "stone_b"]
@@ -157,7 +205,7 @@ static func load_art() -> void:
 	face = _img("face_grey").get_data()
 	foot = _img("face_grey_foot").get_data()
 	for n in ["top_grey", "top_copper", "top_tin"]:
-		tops.append(_img(n).get_data())
+		tops.append(_top(n).get_data())
 	for n in ["face_copper_a", "face_copper_b", "face_tin_a", "face_tin_b"]:
 		ore_face.append(_img(n).get_data())
 		var mk := Art.image(DIR + n + "_oremask.png")
@@ -175,7 +223,7 @@ static func load_art() -> void:
 	if Art.image(DIR + "water.png") != null:
 		water = _img("water").get_data()
 		snow = _img("snow").get_data()
-		top_snow = _img("top_snow").get_data()
+		top_snow = _top("top_snow").get_data()
 	pieces = book.get("objects", {})
 	_make_feet()
 	# The grey top's lightness, so an ore top's join runs along the painted cracks (the thread's "SNAP").
@@ -209,6 +257,17 @@ static func _img(name: String) -> Image:
 	var im := Art.image(DIR + name + ".png")
 	im.convert(Image.FORMAT_RGBA8)
 	return im
+
+
+## A rock top's painting: the one joined to meet itself where there is one (version 139). The approved grey top is four
+## 256 px pieces that do not match along its middle row and column, and the snowy top does not meet itself at its
+## edges, so laid edge to edge each drew a dead straight level and upright step across the rock every 512 px (the
+## Overseer, 22 December: "dead straight and at exactly the same height in the rock on BOTH sides of the tunnel").
+## `tools/new_art/join_tops.py` makes "<name>_joined.png" beside the approved painting, which is not changed: a band
+## along each bad line is the same painting from half a picture away, cut in along the paths where the two differ
+## least, so every pixel is still one of the painting's own.
+static func _top(name: String) -> Image:
+	return _img(name + "_joined") if FileAccess.file_exists(DIR + name + "_joined.png") else _img(name)
 
 
 ## A pixel's share of the five tiles round its own (-2 .. 2) under a blur of size s: the blur of a tile map worked out
@@ -347,12 +406,15 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	# 1. Open ground or rock, the edges chipped off the tile grid.
 	var O := PackedByteArray()
 	O.resize(N)
+	var CA := PackedByteArray()          # each region tile's open tiles among the 25 round it
+	CA.resize(RTW * RTH)
 	var w15: PackedFloat32Array = wt[15]
 	for rty in RTH:
 		for rtx in RTW:
 			var gi := rtx + TPL - PL / T
 			var gj := rty + TPL - PL / T
 			var c := _around(NR, gi, gj)
+			CA[rty * RTW + rtx] = c
 			if c == 0:
 				continue
 			var py0 := rty * T
@@ -372,66 +434,136 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 					var ni := ((wy << 9) | ((ox - PL + px0 + u) & 511)) * 3
 					if buf[v * T + u] + float(int(nA[ni]) - 128) * a_open > 0.5:
 						O[r + u] = 1
+	# QUICKER, NOTHING PAINTED DIFFERENTLY (version 140): most tiles of a chunk are nowhere near the rock's edge, and
+	# every pixel of such a tile comes out the same whatever is worked out for it. TC classes each region tile:
+	#   1 OPEN: all 25 tiles round it are open ground. Every pixel is open, and rock is at least two tiles above.
+	#   2 DEEP: rock with no tile that may hold an open pixel (CA > 0) in the two tiles each side and above and the
+	#     four below (a face stands at most FACE_H + the noise, under two tiles, over the open pixel at its foot).
+	#     Every pixel is rock, no face, and more than RTOP from open ground and from any face: black.
+	#   0: worked out pixel by pixel, as before.
+	# Steps 2, 3 and 6 step over the tiles of classes 1 and 2 whole. (Checked: the pictures, marks, floor, snow and
+	# glow of 456 chunks of three worlds are the same to the byte as before.)
+	var up_most := FACE_H + roundi(128.0 * a_hvar)       # no face pixel is further above its foot than this
+	var TC := PackedByteArray()
+	TC.resize(RTW * RTH)
+	for rty in RTH:
+		for rtx in RTW:
+			var c := int(CA[rty * RTW + rtx])
+			if c == 25:
+				TC[rty * RTW + rtx] = 1
+			elif c == 0 and up_most <= 2 * T:
+				var deep := true
+				for b in range(maxi(rty - 2, 0), mini(rty + 5, RTH)):
+					for a in range(maxi(rtx - 2, 0), mini(rtx + 3, RTW)):
+						if CA[b * RTW + a] > 0:
+							deep = false
+							break
+					if not deep:
+						break
+				if deep:
+					TC[rty * RTW + rtx] = 2
 	# 2. Down each column: how much rock is above (RUN), how far below the rock an open pixel is (FY0); then up each
 	# column: how far above its foot a rock pixel is (UPA), where its foot is (FOOTA), and whether it is face (F),
-	# with TDA how far below the face's top it is.
+	# with TDA how far below the face's top it is. (An OPEN or DEEP tile is crossed in one step: nothing of these is
+	# read in a DEEP tile, and an OPEN tile's FY0 is 80 or more, which reads as none: 255.)
 	var RUN := PackedInt32Array()
 	RUN.resize(N)
 	var FY0 := PackedByteArray()
 	FY0.resize(N)
+	FY0.fill(255)
 	var UPA := PackedInt32Array()
 	UPA.resize(N)
 	var FOOTA := PackedInt32Array()
 	FOOTA.resize(N)
+	FOOTA.fill(-1)
 	var F := PackedByteArray()
 	F.resize(N)
 	var TDA := PackedByteArray()
 	TDA.resize(N)
 	for x in RW:
+		var rtx := x / T
 		var run := 0
 		var f := -1
 		var i := x
-		for y in RH:
-			if O[i] == 0:
-				run += 1
-				RUN[i] = run
-				f = -2
-				FY0[i] = 255
-			else:
+		for rty in RTH:
+			var rows := mini(T, RH - rty * T)
+			var tc := TC[rty * RTW + rtx]
+			if tc == 1:
 				run = 0
 				if f == -2:
-					f = 0
+					f = rows - 1
 				elif f >= 0:
-					f = mini(f + 1, 254)
-				FY0[i] = f if f >= 0 else 255
-			i += RW
+					f = mini(f + rows, 254)
+				i += rows * RW
+				continue
+			if tc == 2:
+				run += rows
+				f = -2
+				i += rows * RW
+				continue
+			for v in rows:
+				if O[i] == 0:
+					run += 1
+					RUN[i] = run
+					f = -2
+				else:
+					run = 0
+					if f == -2:
+						f = 0
+					elif f >= 0:
+						f = mini(f + 1, 254)
+					if f >= 0:
+						FY0[i] = f
+				i += RW
 		var up := 0
 		var ft := -1
-		i = (RH - 1) * RW + x
-		for y in range(RH - 1, -1, -1):
-			if O[i] == 1:
+		for rty in range(RTH - 1, -1, -1):
+			var rows := mini(T, RH - rty * T)
+			var tc := TC[rty * RTW + rtx]
+			if tc == 1:
 				up = 0
-				ft = y
-				FOOTA[i] = -1
-			elif ft < 0:
-				FOOTA[i] = -1
-			else:
-				up += 1
-				UPA[i] = up
-				FOOTA[i] = ft
-				var wx := (ox - PL + x) & 511
-				var wy := (oy - PL + y) & 511
-				var hv := roundi(float(int(nA[((wy << 9) | wx) * 3 + 1]) - 128) * a_hvar)
-				var hcol := mini(FACE_H + hv, RUN[(ft - 1) * RW + x] - 12)
-				if up <= hcol:
-					F[i] = 1
-					TDA[i] = mini(hcol - up, 255)
-			i -= RW
+				ft = rty * T
+				continue
+			if tc == 2:
+				if ft >= 0:
+					up += rows
+				continue
+			i = (rty * T + rows - 1) * RW + x
+			for y in range(rty * T + rows - 1, rty * T - 1, -1):
+				if O[i] == 1:
+					up = 0
+					ft = y
+				elif ft >= 0:
+					up += 1
+					UPA[i] = up
+					FOOTA[i] = ft
+					if up <= up_most:
+						var wx := (ox - PL + x) & 511
+						var wy := (oy - PL + y) & 511
+						var hv := roundi(float(int(nA[((wy << 9) | wx) * 3 + 1]) - 128) * a_hvar)
+						var hcol := mini(FACE_H + hv, RUN[(ft - 1) * RW + x] - 12)
+						if up <= hcol:
+							F[i] = 1
+							TDA[i] = mini(hcol - up, 255)
+				i -= RW
 	# A face is at least 14 px wide along its row; thinner is a side edge, drawn as the top.
+	# Version 140 (the Overseer, of a tunnel dug along a thin ridge of rock: "a pale straight upright line with a
+	# square corner ... reads as a box"): where a face ends sideways against rock, not against open ground, it stopped
+	# in a dead straight upright edge, square at the top, with the top's bright rim drawn round it. SDA is how far a
+	# face pixel is, along its row, from such a side (255: none within LIP). There the face's last LIP pixels blend
+	# into the top behind as its top rows do, its top corner is rounded off (those pixels are top), and the top's
+	# bright rim is not drawn down a face's side (step 6, `_rim_lit`).
+	var SDA := PackedByteArray()
+	SDA.resize(N)
+	SDA.fill(255)
 	for y in RH:
 		var r := y * RW
+		var trow := (y / T) * RTW
 		var x := 0
 		while x < RW:
+			if x % T == 0 and TC[trow + x / T] != 0:
+				x += T            # (no face in an OPEN or DEEP tile)
+				continue
 			if F[r + x] == 0:
 				x += 1
 				continue
@@ -441,35 +573,106 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			if x - s < 14:
 				for q in range(s, x):
 					F[r + q] = 0
-	# 3. How far each rock pixel is (steps, four ways) from open ground or a face: the top's fade.
+				continue
+			for side in 2:
+				# (the run's left end, then its right: only where rock is past it)
+				if (s == 0 or O[r + s - 1] == 1) if side == 0 else (x == RW or O[r + x] == 1):
+					continue
+				for sd in LIP:
+					var q := s + sd if side == 0 else x - 1 - sd
+					SDA[r + q] = mini(int(SDA[r + q]), sd)
+					var td := int(TDA[r + q])
+					if td < LIP and (LIP - td) * (LIP - td) + (LIP - sd) * (LIP - sd) > LIP * LIP:
+						F[r + q] = 0
+	# 3. How far each rock pixel is (steps, four ways) from open ground or a face: the top's fade (D). And in the same
+	# two passes, how far each FACE pixel is from open ground going over the face itself, the rock's top in the way
+	# (G): the face's mark for the light (version 138). Straight up a wall that is its height above its foot; where a
+	# wall steps back a tile, the pixels beside the step are near the higher foot too, so the mark has no jump on the
+	# tile's line as the plain height (UPA) has, and neither has the light that climbs the wall by it. (From the
+	# bottom right first: a face's ground is below it, so the second pass carries it sideways and up.)
+	# (Version 140: a DEEP tile keeps 255, which reads as black like any distance over RTOP, and no distance of RTOP
+	# or less is counted through one; of an OPEN tile only the outermost pixels are ever read, by the tiles beside it.)
 	var D := PackedByteArray()
 	D.resize(N)
-	for i in N:
-		D[i] = 0 if (O[i] == 1 or F[i] == 1) else 255
-	for y in RH:
-		var r := y * RW
-		for x in RW:
-			var i := r + x
-			var v := int(D[i])
-			if v == 0:
+	D.fill(255)
+	var G := PackedByteArray()
+	G.resize(N)
+	G.fill(255)
+	for rty in RTH:
+		var rows := mini(T, RH - rty * T)
+		for rtx in RTW:
+			var tc := TC[rty * RTW + rtx]
+			if tc == 2:
 				continue
-			if x > 0:
-				v = mini(v, int(D[i - 1]) + 1)
-			if y > 0:
-				v = mini(v, int(D[i - RW]) + 1)
-			D[i] = mini(v, 255)
+			var base := rty * T * RW + rtx * T
+			if tc == 1:
+				var last := base + (rows - 1) * RW
+				for u in T:
+					D[base + u] = 0
+					G[base + u] = 0
+					D[last + u] = 0
+					G[last + u] = 0
+				for v in rows:
+					var r := base + v * RW
+					D[r] = 0
+					G[r] = 0
+					D[r + T - 1] = 0
+					G[r + T - 1] = 0
+				continue
+			for v in rows:
+				var r := base + v * RW
+				for u in T:
+					if O[r + u] == 1:
+						D[r + u] = 0
+						G[r + u] = 0
+					elif F[r + u] == 1:
+						D[r + u] = 0
 	for y in range(RH - 1, -1, -1):
 		var r := y * RW
-		for x in range(RW - 1, -1, -1):
-			var i := r + x
-			var v := int(D[i])
-			if v == 0:
+		var trow := (y / T) * RTW
+		for rtx in range(RTW - 1, -1, -1):
+			if TC[trow + rtx] != 0:
 				continue
-			if x < RW - 1:
-				v = mini(v, int(D[i + 1]) + 1)
-			if y < RH - 1:
-				v = mini(v, int(D[i + RW]) + 1)
-			D[i] = mini(v, 255)
+			for x in range(rtx * T + T - 1, rtx * T - 1, -1):
+				var i := r + x
+				var v := int(D[i])
+				if v == 0:
+					if F[i] == 1:
+						var g := 255
+						if x < RW - 1:
+							g = mini(g, int(G[i + 1]) + 1)
+						if y < RH - 1:
+							g = mini(g, int(G[i + RW]) + 1)
+						G[i] = g
+					continue
+				if x < RW - 1:
+					v = mini(v, int(D[i + 1]) + 1)
+				if y < RH - 1:
+					v = mini(v, int(D[i + RW]) + 1)
+				D[i] = mini(v, 255)
+	for y in RH:
+		var r := y * RW
+		var trow := (y / T) * RTW
+		for rtx in RTW:
+			if TC[trow + rtx] != 0:
+				continue
+			for x in range(rtx * T, rtx * T + T):
+				var i := r + x
+				var v := int(D[i])
+				if v == 0:
+					if F[i] == 1:
+						var g := int(G[i])
+						if x > 0:
+							g = mini(g, int(G[i - 1]) + 1)
+						if y > 0:
+							g = mini(g, int(G[i - RW]) + 1)
+						G[i] = g
+					continue
+				if x > 0:
+					v = mini(v, int(D[i - 1]) + 1)
+				if y > 0:
+					v = mini(v, int(D[i - RW]) + 1)
+				D[i] = mini(v, 255)
 	# 4. Where the rock is copper or tin, for its top: each ore's tiles blurred (8 px) with noise, only near them.
 	var FC := PackedFloat32Array()
 	var FT := PackedFloat32Array()
@@ -510,6 +713,15 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			if r.size.x <= 0 or r.size.y <= 0:
 				continue
 			ground.blit_rect(grass[pick], Rect2i(posmod(r.position.x + 100, 512), posmod(r.position.y + 60, 512), r.size.x, r.size.y), r.position - Vector2i(ox, oy))
+	# (Version 140: the black of the DEEP tiles is laid here in one go. Not in a snowy chunk: the snow is laid over the
+	# ground next, so there step 6 lays the black pixel by pixel as before.)
+	var black_laid := snow.is_empty() or Snow.chunk(m, cx, cy) <= 0
+	if black_laid:
+		var ink := Color8(BLACK[0], BLACK[1], BLACK[2], TOP_A)
+		for cty in CH:
+			for ctx in CH:
+				if TC[(cty + PL / T) * RTW + ctx + PL / T] == 2:
+					ground.fill_rect(Rect2i(ctx * T, cty * T, T, T), ink)
 	out = ground.get_data()
 	# Where snow lies (version 129): the snow's depth at the tile corners, each pixel's from the four round it with a
 	# jitter of its own so the edge is ragged (as the old painter's _snow_edge); there the snow painting is the ground.
@@ -544,6 +756,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var w10: PackedFloat32Array = wt[10]
 	var a_path := float(amount["path"][2]) / 127.0
 	var a_floor := float(amount["floor"][2]) / 127.0
+	var a_rag := FLOOR_RAG / 127.0
 	var a_scree := float(amount["scree"][2]) / 127.0
 	var bufs := PackedFloat32Array()
 	bufs.resize(T * T)
@@ -607,12 +820,25 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 							out[o + 1] = int(out[o + 1] * 0.9)
 							out[o + 2] = int(out[o + 2] * 0.9)
 					var flr := false
-					if near_f and bufs[v * T + u] + float(int(nB[ni]) - 128) * a_floor + (b - 0.5) * 0.06 > other[v * T + u]:
-						flr = true
-						FL[y * PX + x] = 2
-						out[o] = floor_[e]
-						out[o + 1] = floor_[e + 1]
-						out[o + 2] = floor_[e + 2]
+					if near_f:
+						# (Version 138, the Overseer: at a tunnel's mouth "the lit floor also ends in a near-straight
+						# vertical line against the grass ... the floor edge should be ragged like the paths' edges".
+						# The floor's own noise moves its edge about a pixel. Where open ground is near, the edge takes
+						# the paths' noise, as far as theirs goes (FLOOR_RAG), and the same dithered worn rim outside
+						# it; under the hill, with no open ground near, nothing changes.)
+						var ot := other[v * T + u]
+						var by := clampf(minf(ot, bufs[v * T + u]) * 4.0, 0.0, 1.0)      # (only where the two meet: no islands further off)
+						var fv := bufs[v * T + u] + float(int(nB[ni]) - 128) * a_floor * (1.0 - by) + float(int(nA[ni + 2]) - 128) * a_rag * by + (b - 0.5) * lerpf(0.06, FLOOR_DITHER, by) - ot
+						if fv > 0.0:
+							flr = true
+							FL[y * PX + x] = 2
+							out[o] = floor_[e]
+							out[o + 1] = floor_[e + 1]
+							out[o + 2] = floor_[e + 2]
+						elif fv > -FLOOR_WORN and b < 0.5 and not path and not (snowy and SN[y * PX + x] == 1):
+							out[o] = int(out[o] * 0.9)
+							out[o + 1] = int(out[o + 1] * 0.9)
+							out[o + 2] = int(out[o + 2] * 0.9)
 					if near_s and not flr and not path and b < 0.6 and not (snowy and SN[y * PX + x] == 1) \
 							and scree[v * T + u] + float(int(nB[ni + 1]) - 128) * a_scree > 0.5:
 						out[o] = int(out[o] * 0.88)
@@ -640,141 +866,153 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	for y in PX:
 		var ry := y + PL
 		var wy := oy + y
-		for x in PX:
-			var rx := x + PL
-			var i := ry * RW + rx
-			var wx := ox + x
-			var bi := ((wy & 3) << 2) | (wx & 3)
-			var b := BY[bi]
-			var o := (y * PX + x) * 4
-			if O[i] == 1:
-				var f := int(FY0[i])
-				if snowy and f < 12 and SN[y * PX + x] == 1:
-					continue      # (in the snow no ochre foot and no shadow: the snow lies up to the wall)
-				if f < FOOT:
-					if FL[y * PX + x] < 2 and b > float(f) / float(FOOT):
-						var s := (f * 512 + ((wx + 300) & 511)) * 4
-						out[o] = ft[s]
-						out[o + 1] = ft[s + 1]
-						out[o + 2] = ft[s + 2]
-					if f < SHADE:
-						var k := 0.72 + 0.04 * float(f)
-						out[o] = int(out[o] * k)
-						out[o + 1] = int(out[o + 1] * k)
-						out[o + 2] = int(out[o + 2] * k)
+		var trow := (ry / T) * RTW + PL / T
+		for ctx in CH:
+			# (Version 140: nothing is laid on an OPEN tile here, and a DEEP tile is black already unless snow was laid.)
+			var tc := TC[trow + ctx]
+			if tc == 1 or (tc == 2 and black_laid):
 				continue
-			var ti := (((wy + 133) & 511) << 9) | ((wx + 71) & 511)
-			if F[i] == 1:
-				var row := clampi(FACE_H - UPA[i], 0, FACE_H - 1)
-				var s := (row * 512 + ((wx + 300) & 511)) * 4
-				var cr := int(fc[s])
-				var cg := int(fc[s + 1])
-				var cb := int(fc[s + 2])
-				var lip_ore := -1
-				var ftp := FOOTA[i]
+			for x in range(ctx * T, ctx * T + T):
+				var rx := x + PL
+				var i := ry * RW + rx
+				var wx := ox + x
+				var bi := ((wy & 3) << 2) | (wx & 3)
+				var b := BY[bi]
+				var o := (y * PX + x) * 4
+				if O[i] == 1:
+					var f := int(FY0[i])
+					if snowy and f < 12 and SN[y * PX + x] == 1:
+						continue      # (in the snow no ochre foot and no shadow: the snow lies up to the wall)
+					if f < FOOT:
+						if FL[y * PX + x] < 2 and b > float(f) / float(FOOT):
+							var s := (f * 512 + ((wx + 300) & 511)) * 4
+							out[o] = ft[s]
+							out[o + 1] = ft[s + 1]
+							out[o + 2] = ft[s + 2]
+						if f < SHADE:
+							var k := 0.72 + 0.04 * float(f)
+							out[o] = int(out[o] * k)
+							out[o + 1] = int(out[o + 1] * k)
+							out[o + 2] = int(out[o + 2] * k)
+					continue
+				var ti := (((wy + 133) & 511) << 9) | ((wx + 71) & 511)
+				if F[i] == 1:
+					var row := clampi(FACE_H - UPA[i], 0, FACE_H - 1)
+					var s := (row * 512 + ((wx + 300) & 511)) * 4
+					var cr := int(fc[s])
+					var cg := int(fc[s + 1])
+					var cb := int(fc[s + 2])
+					var lip_ore := -1
+					var ftp := FOOTA[i]
+					if n_ore > 0:
+						# The nearest ore tile in the row of tiles this face hangs from: its piece, centred on it.
+						var gj := (ftp - 1) / T + TPL - PL / T
+						var gi := rx / T + TPL - PL / T
+						if RK[gj * TW + gi] == 0:
+							gj -= 1
+						var best := 999
+						var bk := 0
+						var bgi := 0
+						for dt in range(-1, 2):
+							var k2 := KG[gj * TW + gi + dt]
+							if k2 == LandMap.COPPER or k2 == LandMap.TIN:
+								var off := rx - ((gi + dt - TPL + PL / T) * T + 20)
+								if absi(off) < absi(best):
+									best = off
+									bk = k2
+									bgi = gi + dt
+						if absi(best) <= 62:
+							var tile_x := x0 - TPL + bgi
+							var p := (0 if bk == LandMap.COPPER else 2) + posmod(tile_x * 7 + 3, 2)
+							var pc: PackedByteArray = ore_face[p]
+							var q := row * 125 + 62 + best
+							cr = int(pc[q * 4])
+							cg = int(pc[q * 4 + 1])
+							cb = int(pc[q * 4 + 2])
+							if (ore_mask[p] as PackedByteArray)[q] > 127:
+								lip_ore = 1 if bk == LandMap.COPPER else 2
+								if glow != null:
+									glow.append(Vector3i(x, y, 1 if bk == LandMap.COPPER else 0))
+					var td := int(TDA[i])
+					# (Version 140: how far inside its lip the pixel is, by its top or by a side against rock, round the corner.)
+					var in_lip := float(td)
+					var sd := int(SDA[i])
+					if sd < LIP:
+						in_lip = float(sd) if td >= LIP else maxf(float(LIP) - sqrt(float((LIP - td) * (LIP - td) + (LIP - sd) * (LIP - sd))), 0.0)
+					if in_lip < float(LIP):
+						var k := 0.55 + floorf(clampf(in_lip / float(LIP) + (b - 0.5) * 0.14, 0.0, 1.0) * 4.0) / 4.0 * 0.45
+						var tp: PackedByteArray = top_s if snowy and SN[y * PX + x] == 1 else (top_g if lip_ore < 0 else (top_c if lip_ore == 1 else top_t))
+						cr = int(float(cr) * k + float(tp[ti * 4]) * (1.0 - k))
+						cg = int(float(cg) * k + float(tp[ti * 4 + 1]) * (1.0 - k))
+						cb = int(float(cb) * k + float(tp[ti * 4 + 2]) * (1.0 - k))
+					# A face standing on dug floor is fresh cut: no grass on it.
+					var fy := ftp - PL
+					if fy < PX and FL[fy * PX + x] == 2 and cr > cb + 40:
+						var gr := int(float(cr + cg + cb) / 3.0 * 0.8)
+						cr = gr
+						cg = gr
+						cb = gr
+					if snowy and SN[y * PX + x] == 1:
+						# Snow on the face (version 129): a cornice along its top (about 5 px, wobbling) with a thin
+						# shadow under it, broken flecks below, and snow banked 1 to 4 px against its foot.
+						var wob := float(int(nC[(((wy & 511) << 9) | (wx & 511)) * 3]) - 128) / 127.0 * 2.5
+						var sq := ((((wy + 60) & 511) << 9) | ((wx + 100) & 511)) * 4
+						var up := UPA[i]
+						if float(td) < 5.0 + wob or float(up) <= 4.0 + wob * 1.2:
+							cr = snow[sq]
+							cg = snow[sq + 1]
+							cb = snow[sq + 2]
+						elif float(td) < 6.0 + wob:
+							cr = int(float(cr) * 0.7)
+							cg = int(float(cg) * 0.7)
+							cb = int(float(cb) * 0.7)
+						elif float(td) < 16.0 + wob * 2.4 and (_h(wx >> 1, wy >> 1, 93) & 255) > 185:
+							cr = int(float(snow[sq]) * 0.9)
+							cg = int(float(snow[sq + 1]) * 0.9)
+							cb = int(float(snow[sq + 2]) * 0.9)
+					out[o] = cr
+					out[o + 1] = cg
+					out[o + 2] = cb
+					out[o + 3] = clampi(mini(UPA[i], int(G[i])), 1, FACE_MOST)      # (how far up its wall, for the light: version 138)
+					continue
+				var d := int(D[i])
+				out[o + 3] = TOP_A if d > RIM_D else RIM_A - (d - 1)      # (the rim's depth, for the light: version 138)
+				if d > RTOP:
+					out[o] = BLACK[0]
+					out[o + 1] = BLACK[1]
+					out[o + 2] = BLACK[2]
+					continue
+				var tp := top_s if snowy and SN[y * PX + x] == 1 else top_g
 				if n_ore > 0:
-					# The nearest ore tile in the row of tiles this face hangs from: its piece, centred on it.
-					var gj := (ftp - 1) / T + TPL - PL / T
-					var gi := rx / T + TPL - PL / T
-					if RK[gj * TW + gi] == 0:
-						gj -= 1
-					var best := 999
-					var bk := 0
-					var bgi := 0
-					for dt in range(-1, 2):
-						var k2 := KG[gj * TW + gi + dt]
-						if k2 == LandMap.COPPER or k2 == LandMap.TIN:
-							var off := rx - ((gi + dt - TPL + PL / T) * T + 20)
-							if absi(off) < absi(best):
-								best = off
-								bk = k2
-								bgi = gi + dt
-					if absi(best) <= 62:
-						var tile_x := x0 - TPL + bgi
-						var p := (0 if bk == LandMap.COPPER else 2) + posmod(tile_x * 7 + 3, 2)
-						var pc: PackedByteArray = ore_face[p]
-						var q := row * 125 + 62 + best
-						cr = int(pc[q * 4])
-						cg = int(pc[q * 4 + 1])
-						cb = int(pc[q * 4 + 2])
-						if (ore_mask[p] as PackedByteArray)[q] > 127:
-							lip_ore = 1 if bk == LandMap.COPPER else 2
-							if glow != null:
-								glow.append(Vector3i(x, y, 1 if bk == LandMap.COPPER else 0))
-				var td := int(TDA[i])
-				if td < LIP:
-					var k := 0.55 + floorf(clampf(float(td) / float(LIP) + (b - 0.5) * 0.14, 0.0, 1.0) * 4.0) / 4.0 * 0.45
-					var tp: PackedByteArray = top_s if snowy and SN[y * PX + x] == 1 else (top_g if lip_ore < 0 else (top_c if lip_ore == 1 else top_t))
-					cr = int(float(cr) * k + float(tp[ti * 4]) * (1.0 - k))
-					cg = int(float(cg) * k + float(tp[ti * 4 + 1]) * (1.0 - k))
-					cb = int(float(cb) * k + float(tp[ti * 4 + 2]) * (1.0 - k))
-				# A face standing on dug floor is fresh cut: no grass on it.
-				var fy := ftp - PL
-				if fy < PX and FL[fy * PX + x] == 2 and cr > cb + 40:
-					var gr := int(float(cr + cg + cb) / 3.0 * 0.8)
-					cr = gr
-					cg = gr
-					cb = gr
-				if snowy and SN[y * PX + x] == 1:
-					# Snow on the face (version 129): a cornice along its top (about 5 px, wobbling) with a thin
-					# shadow under it, broken flecks below, and snow banked 1 to 4 px against its foot.
-					var wob := float(int(nC[(((wy & 511) << 9) | (wx & 511)) * 3]) - 128) / 127.0 * 2.5
-					var sq := ((((wy + 60) & 511) << 9) | ((wx + 100) & 511)) * 4
-					var up := UPA[i]
-					if float(td) < 5.0 + wob or float(up) <= 4.0 + wob * 1.2:
-						cr = snow[sq]
-						cg = snow[sq + 1]
-						cb = snow[sq + 2]
-					elif float(td) < 6.0 + wob:
-						cr = int(float(cr) * 0.7)
-						cg = int(float(cg) * 0.7)
-						cb = int(float(cb) * 0.7)
-					elif float(td) < 16.0 + wob * 2.4 and (_h(wx >> 1, wy >> 1, 93) & 255) > 185:
-						cr = int(float(snow[sq]) * 0.9)
-						cg = int(float(snow[sq + 1]) * 0.9)
-						cb = int(float(snow[sq + 2]) * 0.9)
-				out[o] = cr
-				out[o + 1] = cg
-				out[o + 2] = cb
-				continue
-			var d := int(D[i])
-			out[o + 3] = TOP_A
-			if d > RTOP:
-				out[o] = BLACK[0]
-				out[o + 1] = BLACK[1]
-				out[o + 2] = BLACK[2]
-				continue
-			var tp := top_s if snowy and SN[y * PX + x] == 1 else top_g
-			if n_ore > 0:
-				var thr := 0.40 + (b - 0.5) * 0.08 + (0.5 - float(gl[ti]) / 255.0) * 0.30
-				var vc := FC[i]
-				var vt := FT[i]
-				var ftp := FOOTA[i]
-				if ftp > 0:
-					var ni := (((wy & 511) << 9) | (wx & 511)) * 3
-					if UPA[i] <= ORE_UP + roundi(float(int(nC[ni + 1]) - 128) * a_reach):
-						var wob := clampi(rx + roundi(float(int(nC[ni]) - 128) * a_wob), 0, RW - 1)
-						var at := (ftp - 1) * RW + wob
-						var und := float(int(nC[ni + 2]) - 128) * a_under
-						vc = maxf(vc, FC[at] + und)
-						vt = maxf(vt, FT[at] + und)
-				if vc > thr:
-					tp = top_c
-				if vt > thr:
-					tp = top_t
-				if snowy and SN[y * PX + x] == 1:
-					tp = top_s       # (snow hides the ore on the top; the face still shows it)
-			var k := KK[d * 16 + bi]
-			var cr := float(tp[ti * 4]) * k + float(BLACK[0]) * (1.0 - k)
-			var cg := float(tp[ti * 4 + 1]) * k + float(BLACK[1]) * (1.0 - k)
-			var cb := float(tp[ti * 4 + 2]) * k + float(BLACK[2]) * (1.0 - k)
-			if d <= 2:
-				cr = cr * 1.22 + 6.0
-				cg = cg * 1.22 + 6.0
-				cb = cb * 1.22 + 6.0
-			out[o] = mini(int(cr), 255)
-			out[o + 1] = mini(int(cg), 255)
-			out[o + 2] = mini(int(cb), 255)
+					var thr := 0.40 + (b - 0.5) * 0.08 + (0.5 - float(gl[ti]) / 255.0) * 0.30
+					var vc := FC[i]
+					var vt := FT[i]
+					var ftp := FOOTA[i]
+					if ftp > 0:
+						var ni := (((wy & 511) << 9) | (wx & 511)) * 3
+						if UPA[i] <= ORE_UP + roundi(float(int(nC[ni + 1]) - 128) * a_reach):
+							var wob := clampi(rx + roundi(float(int(nC[ni]) - 128) * a_wob), 0, RW - 1)
+							var at := (ftp - 1) * RW + wob
+							var und := float(int(nC[ni + 2]) - 128) * a_under
+							vc = maxf(vc, FC[at] + und)
+							vt = maxf(vt, FT[at] + und)
+					if vc > thr:
+						tp = top_c
+					if vt > thr:
+						tp = top_t
+					if snowy and SN[y * PX + x] == 1:
+						tp = top_s       # (snow hides the ore on the top; the face still shows it)
+				var k := KK[d * 16 + bi]
+				var cr := float(tp[ti * 4]) * k + float(BLACK[0]) * (1.0 - k)
+				var cg := float(tp[ti * 4 + 1]) * k + float(BLACK[1]) * (1.0 - k)
+				var cb := float(tp[ti * 4 + 2]) * k + float(BLACK[2]) * (1.0 - k)
+				if d <= 2 and _rim_lit(O, F, i):
+					cr = cr * 1.22 + 6.0
+					cg = cg * 1.22 + 6.0
+					cb = cb * 1.22 + 6.0
+				out[o] = mini(int(cr), 255)
+				out[o + 1] = mini(int(cg), 255)
+				out[o + 2] = mini(int(cb), 255)
 	# 7. Dressing painted into the grass, never on paths or dug floor.
 	var world := int(m.seed_value & 0xffff) * 31
 	for gty in range(y0 - 2, y0 + CH + 2):
@@ -909,6 +1147,23 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 
 ## A blob of dressing (painted into grass b) with its middle at (px, py) of the chunk, a dithered round edge, only on
 ## open ground that is neither path nor dug floor.
+## Is the top's outermost rim a step brighter at region pixel i (a pixel of the chunk itself, so two pixels each way
+## are inside the region)? Along open ground and along the crest over a face, yes. Version 140: not down a face's
+## side, where the only thing within two pixels is the face beside it: that was a straight upright pale line at
+## every wall's end.
+static func _rim_lit(O: PackedByteArray, F: PackedByteArray, i: int) -> bool:
+	if F[i - 1] == 0 and F[i + 1] == 0 and F[i - 2] == 0 and F[i + 2] == 0:
+		return true
+	if F[i + RW] == 1 or F[i + 2 * RW] == 1:
+		return true
+	for dy in range(-2, 3):
+		var n := 2 - absi(dy)
+		for dx in range(-n, n + 1):
+			if O[i + dy * RW + dx] == 1:
+				return true
+	return false
+
+
 static func _put(out: PackedByteArray, O: PackedByteArray, FL: PackedByteArray, name: String, i: int, px: int, py: int, ox: int, oy: int) -> void:
 	var r: Array = DRESS[name]
 	var rx := int(r[0])
@@ -1244,7 +1499,8 @@ static func _px(dst: PackedByteArray, dw: int, dh: int, x: int, y: int, c: Array
 	if x < 0 or x >= dw or y < 0 or y >= dh:
 		return
 	var o := (y * dw + x) * 4
-	if dst[o + 3] == TOP_A:
+	var a8 := dst[o + 3]
+	if a8 >= TOP_LOW and a8 < 255:      # (`is_top`, written out: this runs for every pixel laid)
 		return
 	dst[o] = int(c[0])
 	dst[o + 1] = int(c[1])
@@ -1326,7 +1582,8 @@ static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, n
 ## In the snow: snow drifted against the foot instead of grass, over its lowest rows (2 to 6 px, in soft humps, lower
 ## at its ends): the snow painting's colour in the object's shade (as the ground's shadow there), its top lit. For the
 ## overlays only (a sprite mirrors it).
-static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int, fy: int, seed: int, flip := false) -> void:
+## `tones` DUST and `low`: the dug floor's dust heaped 1 to 3 px up a lantern post's foot (version 138).
+static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int, fy: int, seed: int, flip := false, tones: Array = BANK, low := false) -> void:
 	var sp := _span(name)
 	if sp.is_empty():
 		return
@@ -1338,10 +1595,11 @@ static func _bank(dst: PackedByteArray, dw: int, dh: int, name: String, fx: int,
 	for c in range(x0, x1 + 1):
 		var hump := 0.5 + 0.5 * sin(float(c) * 0.42 + p1)
 		var fine := 0.5 + 0.5 * sin(float(c) * 0.95 + p2)
-		var hgt := mini(2 + roundi(2.6 * hump + 1.4 * fine), 1 + mini(c - x0, x1 - c))
+		var up := 1 + roundi(1.3 * hump + 0.9 * fine) if low else 2 + roundi(2.6 * hump + 1.4 * fine)
+		var hgt := mini(up, 1 + mini(c - x0, x1 - c))
 		for r in hgt:
 			var y := fy - r
-			var tone: Array = BANK[0] if r == hgt - 1 else (BANK[1] if _h(seed, c * 8 + r, 923) % 5 != 0 else BANK[2])
+			var tone: Array = tones[0] if r == hgt - 1 else (tones[1] if _h(seed, c * 8 + r, 923) % 5 != 0 else tones[2])
 			_px(dst, dw, dh, _col(pc, fx, c, flip), y, tone)
 
 
@@ -1363,7 +1621,7 @@ static func _make_feet() -> void:
 					break
 		bottoms[name] = bot
 	var x := 0
-	for name in FEET_OF:
+	for name in FEET_OF + SET_IN:
 		if not pieces.has(name):
 			continue
 		var fw := int(pieces[name]["rect"][2]) + FEET_M * 2
@@ -1378,6 +1636,11 @@ static func _make_feet() -> void:
 		var at: Array = feet_at[name]
 		for v in FEET_N:
 			var fx := int(at[0]) + v * int(at[1]) + int(at[2])
+			if name in SET_IN:
+				# (On dug floor: dust against the foot, in both rows. No grass grows there and no snow lies.)
+				_bank(buf, x, FEET_H * 2, name, fx, FEET_UP, _h(v, str(name).hash() & 0xffff, 41), false, DUST, true)
+				_bank(buf, x, FEET_H * 2, name, fx, FEET_H + FEET_UP, _h(v, str(name).hash() & 0xffff, 41), false, DUST, true)
+				continue
 			_tufts(buf, x, FEET_H * 2, PackedByteArray(), name, fx, FEET_UP, false, _h(v, str(name).hash() & 0xffff, 31))
 			_bank(buf, x, FEET_H * 2, name, fx, FEET_H + FEET_UP, _h(v, str(name).hash() & 0xffff, 37))
 	feet = Image.create_from_data(x, FEET_H * 2, false, Image.FORMAT_RGBA8, buf)
@@ -1431,7 +1694,7 @@ static func _ellipse(out: PackedByteArray, O: PackedByteArray, cxp: float, cyp: 
 			if O[(y + PL) * RW + x + PL] == 0:
 				continue
 			var o := (y * PX + x) * 4
-			if out[o + 3] == TOP_A:
+			if out[o + 3] >= TOP_LOW and out[o + 3] < 255:      # (`is_top`)
 				continue
 			out[o] = int(float(out[o]) * float(k[0]))
 			out[o + 1] = int(float(out[o + 1]) * float(k[1]))
@@ -1452,7 +1715,7 @@ static func _near(out: PackedByteArray, O: PackedByteArray, name: String, fx: in
 ## comes from the upper left); round the foot the ground is damper and greener; and what falls from it lies about:
 ## needles under a pine, berries and leaves under the rowan, twigs, chips, pebbles. In the snow only the crown's shade.
 static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: int, fy: int, flip: bool, in_snow: bool, ox: int, oy: int) -> void:
-	if not (piece in FEET_OF):
+	if not (piece in FEET_OF or piece in SET_IN):
 		return
 	var sp := _span(piece)
 	if sp.is_empty():
@@ -1466,7 +1729,7 @@ static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: i
 		_ellipse(out, O, cxp + 8.0, float(fy) + 3.0, float(w) * 0.40, 13.0, CROWN, 0.55, ox, oy)
 	if in_snow:
 		return
-	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, DAMP, 0.45, ox, oy)
+	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, SOOT if piece in SET_IN else DAMP, 0.45, ox, oy)
 	var lit: Array = LITTER.get(piece, [])
 	if lit.is_empty():
 		return
@@ -1489,7 +1752,7 @@ static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: i
 			else:
 				_px(out, PX, PX, x, y, c1)                       # a leaf
 				_px(out, PX, PX, x + 1, y, c1)
-		elif piece in BOULDERS or piece in STONES or piece in ["stump", "log"]:
+		elif piece in BOULDERS or piece in STONES or piece in SET_IN or piece == "log" or piece.begins_with("stump"):
 			_px(out, PX, PX, x, y, c0)                           # a pebble or a chip: lit above, dark under
 			_px(out, PX, PX, x + 1, y, c0)
 			_px(out, PX, PX, x, y + 1, c1)

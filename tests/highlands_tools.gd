@@ -18,6 +18,7 @@ const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Art := preload("res://scripts/art.gd")
+const LandView := preload("res://scripts/highlands/land_view.gd")
 const TILE := 32.0
 
 
@@ -73,8 +74,11 @@ func _run() -> void:
 	await _fresh_bars()
 	await _drawn()
 	await _digging()
+	await _dug_at_once()
 	await _mining()
 	await _felling()
+	await _approved_felling()
+	await _approved_moves()
 	await _bronze()
 	await _limits()
 	await _two_players()
@@ -168,7 +172,7 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 ## Holds the attack button down for so many swings of the tool in the hand, then lets go and lets the swing end.
 func _work(p, swings: int) -> void:
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 16)      # (the last blow has landed; letting go does not cut a swing short)
+	await _frames((swings - 1) * SWING_TICKS + 19)      # (the last blow has landed; letting go does not cut a swing short)
 	p.input.attack_held = false
 	await _frames(SWING_TICKS + 2)
 
@@ -624,7 +628,7 @@ func _digging() -> void:
 	await _frames(8)
 	_check(p.tool_dir.distance_to(dir) < 0.01 and p.tool_move < 0.5, "with the pickaxe in the hand the attack button swings it: you face the work and walk slowly")
 	_check(p.current_step < 0, "and the weapon does not swing")
-	await _frames(8)
+	await _frames(11)
 	p.input.attack_held = false
 	_check(tools.wear.size() == 1 and m.is_rock(tile.x, tile.y), "one blow marks the rock but does not dig it")
 	await _frames(SWING_TICKS)
@@ -683,6 +687,294 @@ func _digging() -> void:
 	_check(tools.weapon_in_hand(0) and not p.stowed and p.tool_dir == Vector2.ZERO and fired, "a rune's button with a tool swinging puts the weapon back in the hand, and the rune goes off")
 	p.input.attack_held = false
 	await _frames(90)
+	g.queue_free()
+	await _frames(3)
+
+
+# --- A broken tile shows its real picture at once (version 140) -----------------------------
+
+## Rock with open ground beside it and `deep` more tiles of plain, diggable rock behind it: [the tile, the way in].
+func _deep_face(m: LandMap, deep: int, skip := 0) -> Array:
+	for n in 60:
+		var face := _face(m, LandMap.ROCK, false, n)
+		if face.is_empty():
+			return []
+		var ok := true
+		for k in range(1, deep + 1):
+			var t: Vector2i = face[0] + Vector2i(face[1]) * k
+			if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_at(t.x, t.y) >= 0:
+				ok = false
+		if ok:
+			if skip == 0:
+				return face
+			skip -= 1
+	return []
+
+
+## Waits (in real time: the painting is on other threads) until every picture asked ahead for these tiles is done.
+func _painted_ahead(g, tiles: Array) -> bool:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 20000:
+		var done := true
+		for t in tiles:
+			var want: Dictionary = g.land._digs.get(t, {})
+			if want.is_empty() or (g.land._dig_ready.get(t, {}) as Dictionary).size() != want.size():
+				done = false
+		if done:
+			return true
+		OS.delay_msec(3)
+		await process_frame
+	return false
+
+
+## The tile breaks, exactly as a tool breaks it (tools.gd `_break`).
+func _dig(g, t: Vector2i) -> void:
+	g.map.dig(t.x, t.y)
+	g.land.changed(t)
+	g.land.dug_now(t)
+
+
+## How many of the chunks a tile shows in do NOT show, now, exactly what painting them afresh gives. `only`: just
+## these chunks (those painted ahead: a neighbouring chunk left out is painted the usual way, a moment later).
+func _not_as_painted(g, tile: Vector2i, only: Array = []) -> int:
+	var bad := 0
+	var keys: Dictionary = LandView._chunks_of(tile)
+	for key in keys:
+		if not g.land.chunks.has(key) or g.land.chunks[key]["sprite"] == null or (not only.is_empty() and not only.has(key)):
+			continue
+		var at: Vector2i = keys[key]
+		var f = g.map.frozen()
+		f.hide_buried(at.x, at.y)
+		var ore: Array = []
+		var img: Image = Painter.paint(f, at.x, at.y, ore)
+		if img.get_data() != (g.land.chunks[key]["sprite"] as Sprite2D).texture.get_image().get_data():
+			bad += 1
+	return bad
+
+
+func _patches_on(g) -> int:
+	var n := 0
+	for key in g.land._patches:
+		n += (g.land._patches[key] as Array).size()
+	return n
+
+
+func _key_of(t: Vector2i) -> int:
+	return LandMap.chunk_key(floori(t.x / 16.0), floori(t.y / 16.0))
+
+
+## Two tiles of plain rock side by side, within three tiles of a corner where four shown chunks meet: [a, b], or [].
+func _corner_rock(g) -> Array:
+	var m: LandMap = g.map
+	for key in g.land.chunks:
+		if g.land.chunks[key]["sprite"] == null:
+			continue
+		var at: Vector2i = g.land.chunks[key]["at"]
+		var all := true
+		for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			var k := LandMap.chunk_key(at.x + d.x, at.y + d.y)
+			if not g.land.chunks.has(k) or g.land.chunks[k]["sprite"] == null:
+				all = false
+		if not all:
+			continue
+		for dy in [14, 13, 15]:
+			for dx in [13, 14]:
+				var a := Vector2i(at.x * 16 + dx, at.y * 16 + dy)
+				var b := a + Vector2i(1, 0)
+				var ok := true
+				for t in [a, b]:
+					if m.kind(t.x, t.y) != LandMap.ROCK or m.fixed(t.x, t.y) or m.veil_at(t.x, t.y) >= 0:
+						ok = false
+				if ok:
+					return [a, b]
+	return []
+
+
+## The Overseer's note on version 139: a broken tile left a hard-edged square of dug floor for about half a second,
+## until the chunk was painted again. Now the chunk is painted with the tile dug while the tool still swings at it,
+## and that picture goes up the moment the tile breaks.
+func _dug_at_once() -> void:
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	var land = g.land
+	var face := _deep_face(m, 7)
+	_check(not face.is_empty(), "there is a rock face with seven tiles of plain rock behind it")
+	if face.is_empty():
+		g.queue_free()
+		await _frames(3)
+		return
+	var dir := Vector2i(face[1])
+	var T: Array = []
+	for k in 8:
+		T.append(face[0] + dir * k)
+	await _stand(g, p, T[0], face[1])
+	var own := LandMap.chunk_key(floori(T[0].x / 16.0), floori(T[0].y / 16.0))
+	# 1. Painted ahead and done before the tile breaks: its picture is up at once, there is no square, and the chunk
+	# is not painted a second time.
+	land.dig_ahead(T[0])
+	_check(land._digs.has(T[0]), "a tile of rock can be painted ahead, as it will be when dug")
+	_check(await _painted_ahead(g, [T[0]]), "(its picture is done)")
+	var before: PackedByteArray = (land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data()
+	_check(m.is_rock(T[0].x, T[0].y) and _not_as_painted(g, T[0]) == 0, "nothing of it shows while the tile stands")
+	var keys: Array = (land._digs[T[0]] as Dictionary).keys()      # (its own chunk, and a neighbour where there was room)
+	_check(keys.has(own), "its own chunk is always among them")
+	_dig(g, T[0])
+	var again := 0
+	for key in keys:
+		if land._dirty.has(key) or land._asked.has(key):
+			again += 1
+	_check(_patches_on(g) == 0, "the moment the tile breaks no square of dug floor is laid over it (%d)" % _patches_on(g))
+	_check((land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data() != before, "the chunk shows a new picture on that very tick")
+	_check(_not_as_painted(g, T[0], keys) == 0, "and it is exactly the picture that painting the chunk afresh gives")
+	_check(again == 0, "so the chunk is not painted a second time (%d asked)" % again)
+	# What stops you is made again at once too: you can walk in on the next tick.
+	p.input.move = face[1]
+	await _frames(24)
+	p.input.move = Vector2.ZERO
+	_check(Vector2i((p.global_position / TILE).floor()) == T[0], "and the way in is open at once (at %s, the tile is %s)" % [str(Vector2i((p.global_position / TILE).floor())), str(T[0])])
+	# An older picture never takes a newer one's place.
+	var up: PackedByteArray = (land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data()
+	land._show(own, Image.create_from_data(640, 640, false, Image.FORMAT_RGBA8, before), land.chunks[own]["light"], 0)
+	_check((land.chunks[own]["sprite"] as Sprite2D).texture.get_image().get_data() == up, "a picture asked for before the one that is up is never put up over it")
+	# 2. The land changed there in another way first: the picture is not used. The square stands in, as in version
+	# 137, until the chunk is painted again.
+	land.dig_ahead(T[1])
+	_check(await _painted_ahead(g, [T[1]]), "(the next tile's picture is done)")
+	land.changed(T[2])                      # (something else changed beside it: ore seen, a plant gathered)
+	_dig(g, T[1])
+	_check(_patches_on(g) == 1, "if the land changed there in another way first, the picture painted ahead is not used: the square of dug floor stands in (%d)" % _patches_on(g))
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[1]) == 0, "until the chunk is painted again, as before (%d squares left)" % _patches_on(g))
+	# 3. Two tiles ahead (a pickaxe that breaks rock in one blow): the second is painted with the first dug too, before
+	# the first breaks.
+	land.dig_ahead(T[2])
+	land.dig_ahead(T[3], [T[2]])
+	_check(await _painted_ahead(g, [T[2], T[3]]), "(two tiles' pictures are done, the second with both dug)")
+	_dig(g, T[2])
+	var first_ok := _patches_on(g) == 0 and _not_as_painted(g, T[2], [_key_of(T[2])]) == 0
+	_dig(g, T[3])
+	_check(first_ok and _patches_on(g) == 0 and _not_as_painted(g, T[3], [_key_of(T[3])]) == 0, "two tiles painted ahead, the second with both dug: each shows its real picture as it breaks, with no square")
+	# 4. A wrong guess: the tile behind was painted with the one in front dug, but the one in front still stands.
+	land.dig_ahead(T[5], [T[4]])
+	_check(await _painted_ahead(g, [T[5]]), "(a picture with two tiles dug is done)")
+	_dig(g, T[5])
+	_check(m.is_rock(T[4].x, T[4].y) and _patches_on(g) == 1, "a picture that has a tile dug which still stands is never used (%d squares)" % _patches_on(g))
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[5]) == 0, "(painted again, the tile in front still rock)")
+	# 5. The switch off: version 137's square alone.
+	LandView.DIG_NOW = false
+	land.dig_ahead(T[4])
+	var asked_off: bool = land._digs.has(T[4])
+	_dig(g, T[4])
+	_check(not asked_off and _patches_on(g) == 1, "with the switch off nothing is painted ahead and the square stands in, as in version 137")
+	LandView.DIG_NOW = true
+	await _frames(2)
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0, "(and goes with the repaint)")
+	# 6. The pickaxe asks by itself: at a swing's start for the rock in front, and once the next blow will break
+	# that, for the tile behind it too.
+	var face2 := _deep_face(m, 3, 1)
+	_check(not face2.is_empty(), "(a second rock face)")
+	if not face2.is_empty():
+		var a: Vector2i = face2[0]
+		var b: Vector2i = a + Vector2i(face2[1])
+		await _stand(g, p, a, face2[1])
+		tools.hold_tool(0, "pickaxe")
+		await _frames(2)
+		p.input.attack_held = true
+		await _frames(4)
+		_check(land._digs.has(a) and not land._digs.has(b), "a swing of the pickaxe at rock asks for that tile's picture as it will be, from the swing's start")
+		await _frames(17)
+		p.input.attack_held = false
+		var rec: Dictionary = land._digs.get(b, {})
+		var both := not rec.is_empty()
+		for key in rec:
+			both = both and rec[key][2] == [a, b]
+		_check(m.is_rock(a.x, a.y) and both, "after the blow that leaves it one blow from breaking, the tile behind it is asked for too, painted with both dug")
+		await _frames(SWING_TICKS + 2)
+		# The axe asks for nothing.
+		land.settle()
+		land._digs.clear()
+		land._dig_ready.clear()
+		land._dig_order.clear()
+		tools.hold_tool(0, "axe")
+		await _frames(2)
+		await _work(p, 1)
+		_check(tools.tool_of(0) == "axe" and land._digs.is_empty(), "the axe asks for nothing (%s)" % str(land._digs.keys()))
+	# 7. THE JOBS NEVER FILL THE POOL OF THREADS. The engine's own work each tick waits for the same pool: with every
+	# thread painting ahead the game stood still 0.3 to 0.5 s as a tile broke near a chunk's corner (seen filming the
+	# tunnel in a window at real speed, on four cores).
+	land.settle()
+	await _frames(2)
+	var threads := LandView.pool_threads()
+	var cap := LandView.dig_cap()
+	var low := LandView.low_threads(threads)
+	_check(cap + low <= maxi(threads - 1, 1), "painting ahead at high priority and every low-priority job together always leave the game a thread (%d and %d of %d)" % [cap, low, threads])
+	var corner := _corner_rock(g)
+	_check(not corner.is_empty(), "(two tiles of rock by a corner where four shown chunks meet)")
+	if not corner.is_empty():
+		var a: Vector2i = corner[0]
+		var b: Vector2i = corner[1]
+		land.dig_ahead(a)
+		land.dig_ahead(b, [a])
+		var high := 0
+		for id in land._dig_tasks:
+			if bool(land._dig_tasks[id]):
+				high += 1
+		var rec_a: Dictionary = land._digs.get(a, {})
+		var rec_b: Dictionary = land._digs.get(b, {})
+		_check(LandView._chunks_of(a).size() == 4 and rec_a.has(_key_of(a)) and rec_b.has(_key_of(b)), "a tile that shows in four chunks, and the tile behind it: each one's own chunk is always painted ahead")
+		_check(high <= cap and high == land._dig_high and (cap == 0 or high >= 1), "never more than %d of those jobs at high priority (%d of %d jobs)" % [cap, high, land._dig_tasks.size()])
+		var others := rec_a.size() + rec_b.size() - 2
+		_check(others <= maxi(low - 1, 0), "and of the neighbouring chunks only as many as leave a low-priority thread free (%d of %d)" % [others, LandView._chunks_of(a).size() + LandView._chunks_of(b).size() - 2])
+		# The usual repaints leave that thread too, while pictures are painted ahead.
+		for key in LandView._chunks_of(a):
+			land._dirty[key] = true
+		land._renew()
+		_check(land._asked.size() <= maxi(low - 1, 1) and land._dirty.size() >= 4 - maxi(low - 1, 1), "while pictures are painted ahead, the usual repaints leave one low-priority thread for them (%d asked, %d waiting)" % [land._asked.size(), land._dirty.size()])
+		_check(await _painted_ahead(g, [a, b]), "(those pictures are done)")
+		await _frames(3)
+		_check(land._dig_tasks.is_empty() and land._dig_high == 0, "a job that is done gives its place back (%d jobs kept, %d high)" % [land._dig_tasks.size(), land._dig_high])
+		land.settle()
+		_check(land._dirty.is_empty() and land._asked.is_empty(), "(the chunks kept waiting are painted, once there is room)")
+		land.dig_ahead(a)
+		_check(await _painted_ahead(g, [a]), "(painted ahead again: the land was painted since)")
+		var ahead: Array = (land._digs[a] as Dictionary).keys()
+		_dig(g, a)
+		_check(_patches_on(g) == 0 and _not_as_painted(g, a, ahead) == 0, "the corner tile breaks: its picture is up at once, with no square")
+		await _frames(2)
+		land.settle()
+		await _frames(2)
+		_check(_not_as_painted(g, a) == 0, "and a neighbouring chunk that was not painted ahead is painted the usual way, a moment later")
+	# 8. A picture asked for the same tile with other tiles dug is never taken for the one waited for.
+	var own7 := _key_of(T[7])
+	land.dig_ahead(T[7], [T[6]])            # (painted with the tile in front dug too)
+	var wrong := int(land._digs[T[7]][own7][3])
+	land.dig_ahead(T[7])                    # (asked again with the tile in front standing: another job)
+	var right := int(land._digs[T[7]][own7][3])
+	_dig(g, T[7])                           # (at once: neither picture can be done)
+	_check(wrong != right and land._dig_due.has(own7) and int(land._dig_due[own7][2]) == right, "a tile that breaks before its picture is done waits for that very job's picture")
+	var shown: PackedByteArray = (land.chunks[own7]["sprite"] as Sprite2D).texture.get_image().get_data()
+	var other := Image.create(640, 640, false, Image.FORMAT_RGBA8)
+	other.fill(Color(1, 0, 1))
+	land._mutex.lock()
+	land._dig_done.append([T[7], own7, other, land.chunks[own7]["light"], wrong])
+	land._mutex.unlock()
+	land._dig_out += 1
+	land._take_digs()
+	_check((land.chunks[own7]["sprite"] as Sprite2D).texture.get_image().get_data() == shown and land._dig_due.has(own7), "the other job's picture, done first, is not put up in its place")
+	land.settle()
+	await _frames(2)
+	_check(_patches_on(g) == 0 and _not_as_painted(g, T[7]) == 0, "(the right one comes, and is exactly a fresh paint)")
+	land.settle()
 	g.queue_free()
 	await _frames(3)
 
@@ -787,11 +1079,14 @@ func _felling() -> void:
 	_check(tools.bag_of(0).count("wood") == 3, "and three wood go in the bag (%d)" % tools.bag_of(0).count("wood"))
 	var stump := {}
 	for t in m.things:
-		if str(t["n"]) == "pine_stump" and int(t["x"]) == int(pine["x"]) and int(t["y"]) == int(pine["y"]):
+		if Tools.is_stump(str(t["n"])) and int(t["x"]) == int(pine["x"]) and int(t["y"]) == int(pine["y"]):
 			stump = t
 	_check(not stump.is_empty() and m.things.size() == n_things, "its stump is left where it stood")
+	# Version 138: the stump is the felled tree's own (cut from that tree's trunk), turned the way the tree was.
+	var own: String = Tools.stump_of(str(pine["n"]))
+	_check(not stump.is_empty() and str(stump["n"]) == own and bool(stump.get("f", false)) == bool(pine.get("f", false)), "and it is that tree's own stump, turned the way the tree stood (%s for %s)" % [str(stump.get("n", "")), str(pine["n"])])
 	_check(m.gone.has(LandMap.thing_key(pine)) and m.added.has(stump), "the map remembers the pine went and the stump came, for the world save")
-	_check(Painter.things.has("pine_stump") and g.land.sprite_of(stump) != null, "the stump is drawn")
+	_check(Painter.things.has(own) and not stump.is_empty() and g.land.sprite_of(stump) != null, "the stump is drawn")
 	await _work(p, 6)
 	_check(m.things.has(stump) and tools.bag_of(0).count("wood") == 3, "a stump gives nothing more")
 	# A boulder breaks up under the pickaxe.
@@ -816,8 +1111,382 @@ func _felling() -> void:
 	await _frames(3)
 
 
+# --- The approved felling (version 138) ----------------------------------------------------
+
+## A drawn pixel of a sprite at a place in the sprite's own pixels (clear where it has none): its picture's region of
+## its sheet, mirrored as the sprite is.
+func _pixel_of(s: Sprite2D, sheet: Image, at: Vector2i) -> Color:
+	var tex := s.texture as AtlasTexture
+	var r := Rect2i(tex.region)
+	var q := at - Vector2i(s.offset)
+	if q.x < 0 or q.y < 0 or q.x >= r.size.x or q.y >= r.size.y:
+		return Color(0, 0, 0, 0)
+	if s.flip_h:
+		q.x = r.size.x - 1 - q.x
+	return sheet.get_pixel(r.position.x + q.x, r.position.y + q.y)
+
+
+## The trunk's drawn pixels, in the sprite's own pixels: the 20 rows above its foot, 20 pixels each way.
+func _trunk(s: Sprite2D, sheet: Image, foot: Vector2i) -> Dictionary:
+	var out := {}
+	for dy in 20:
+		for dx in range(-20, 21):
+			var at := foot + Vector2i(dx, -dy)
+			var c := _pixel_of(s, sheet, at)
+			if c.a > 0.0:
+				out[at] = c
+	return out
+
+
+## THE APPROVED FELLING (version 138, Darren 22 December: "Tree is fine"; the art thread's approved_felling): each
+## painted tree shakes and falls in its own pictures, foot on its own foot, mirrored where it stands mirrored, in the
+## snow too, and leaves its own stump.
+func _approved_felling() -> void:
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	var land = g.land
+	var pieces: Dictionary = Painter.Painted.pieces
+	_check(tools.fell_sheet != null and not tools.fell.is_empty(), "the approved felling pictures are loaded")
+	var missing: Array = []
+	for tree in ["pine", "pine_b", "rowan"]:
+		for snow in ["", "_snow"]:
+			for fr in ["shake_r", "shake_l"]:
+				if tools._fell_texture("%s%s_%s" % [tree, snow, fr]) == null:
+					missing.append("%s%s_%s" % [tree, snow, fr])
+			for side in ["r", "l"]:
+				for k in 6:
+					if tools._fell_texture("%s%s_fall_%s%d" % [tree, snow, side, k]) == null:
+						missing.append("%s%s_fall_%s%d" % [tree, snow, side, k])
+	_check(missing.is_empty(), "every painted tree has its two shake and twelve fall pictures, in the snow too (%s)" % str(missing))
+	var shake_ms: Array = (tools._fell_ms("shake_ms", Tools.FELL_SHAKE_MS) as Array).map(func(v): return int(v))
+	var fall_ms: Array = (tools._fell_ms("fall_ms", Tools.FELL_FALL_MS) as Array).map(func(v): return int(v))
+	_check(shake_ms == [50, 60] and fall_ms == [70, 70, 70, 60, 60, 110], "at the art thread's times: 50 and 60 ms a shake, 70, 70, 70, 60, 60, 110 ms the fall (%s, %s)" % [str(shake_ms), str(fall_ms)])
+	# Each tree's own stump: a piece of the painted sheet, never wider than its tree, its snowy picture the same size.
+	for tree in ["pine", "pine_b", "rowan"]:
+		var st: String = "stump_" + str(tree)
+		var ok: bool = pieces.has(st) and pieces.has(st + "_snow") and pieces.has(tree)
+		_check(ok and int(pieces[st]["rect"][2]) <= int(pieces[tree]["rect"][2]) and (pieces[st]["rect"] as Array).slice(2) == (pieces[st + "_snow"]["rect"] as Array).slice(2) and pieces[st]["foot"] == pieces[st + "_snow"]["foot"],
+				"the %s has its own stump, no wider than the tree, plain and snowy alike (%s)" % [tree, str(pieces.get(st, {}))])
+		_check(Painter._piece_for(st) == st and Painter.things.has(st) and Painter.art.get(st, {}).get("piece", "") == st and st in LandMap.ADDABLE, "and the land can stand it and a world save can hold it")
+	_check(Tools.stump_of("pine_0") == "stump_pine" and Tools.stump_of("pine_1") == "stump_pine_b" and Tools.stump_of("rowan_0") == "stump_rowan", "a felled pine, the other pine and a rowan each leave their own (%s, %s, %s)" % [Tools.stump_of("pine_0"), Tools.stump_of("pine_1"), Tools.stump_of("rowan_0")])
+	Painter.Painted.ON = false
+	_check(Tools.stump_of("pine_0") == "pine_stump", "in the old look a felled pine still leaves the old stump")
+	Painter.Painted.ON = true
+	# One standing tree of each sort, as it stands and mirrored: its shake and its fall.
+	var sheet_trees: Image = Art.image("res://art/highlands/painted/objects.png")
+	var sheet_fell: Image = Art.image("res://art/highlands/painted/felling.png")
+	# (The land is made with every tree as drawn; a mirrored one is tried by turning one round where it stands.)
+	var seen := {}
+	var tries: Array = []
+	for t in m.things:
+		var pc0 := str(Painter.Painted.piece_of.get(str(t["n"]), ""))
+		if pc0 in ["pine", "pine_b", "rowan"] and not tries.any(func(e): return e[1] == pc0):
+			tries.append([t, pc0, false])
+			tries.append([t, pc0, true])
+	for e in tries:
+		var t: Dictionary = e[0]
+		var name := str(t["n"])
+		var pc := str(e[1])
+		var flip := bool(e[2])
+		var id := "%s/%s" % [pc, "mirrored" if flip else "as drawn"]
+		var foot := Vector2(float(t["x"]), float(t["y"])) * 2.0
+		t["f"] = flip
+		land.things_changed(Vector2(float(t["x"]), float(t["y"])))
+		p.global_position = foot + Vector2(-40, 0)
+		g.rig.snap()
+		await _frames(4)
+		land.settle()
+		var s: Sprite2D = land.sprite_of(t)
+		if s == null or bool(s.get_meta("snow", false)) or s.flip_h != flip:
+			continue
+		seen[id] = true
+		var own := s.texture
+		var own_off := s.offset
+		# (Where the tree's foot is in the sprite's own pixels: under its origin, the sorting lift taken back.)
+		var at := Vector2i(0, int(land.SORT_BIAS / land.UNIT))
+		var trunk := _trunk(s, sheet_trees, at)
+		_check(trunk.size() > 200, "%s: its trunk is drawn over its foot (%d pixels)" % [id, trunk.size()])
+		# A blow from the left: it leans right first (a mirrored tree shows the other picture, mirrored), then left.
+		for from_left in [true, false]:
+			tools._shake(t, foot + Vector2(-30.0 if from_left else 30.0, 0))
+			var first := "r" if from_left != flip else "l"
+			var second := "l" if first == "r" else "r"
+			var how := "from the left" if from_left else "from the right"
+			_check(s.texture == tools._fell_texture("%s_shake_%s" % [pc, first]), "%s, struck %s: the approved shake_%s picture first" % [id, how, first])
+			var same := 0
+			for q in trunk:
+				if _pixel_of(s, sheet_fell, q) == trunk[q]:
+					same += 1
+			_check(same == trunk.size(), "%s, struck %s: its trunk does not move a pixel in the shake (%d of %d)" % [id, how, same, trunk.size()])
+			await _frames(4)
+			_check(s.texture == tools._fell_texture("%s_shake_%s" % [pc, second]), "%s, struck %s: then shake_%s" % [id, how, second])
+			same = 0
+			for q in trunk:
+				if _pixel_of(s, sheet_fell, q) == trunk[q]:
+					same += 1
+			_check(same == trunk.size(), "%s, struck %s: nor in the second picture (%d of %d)" % [id, how, same, trunk.size()])
+			await _frames(8)
+			_check(s.texture == own and s.offset == own_off and is_zero_approx(s.skew), "%s, struck %s: then the tree as it stood" % [id, how])
+		# The fall: the six pictures on a copy of its own, away from the feller, on the stump the land puts down.
+		var before: int = land.world.get_child_count()
+		var out: Array = tools._fell(t, foot + Vector2(-30, 0))
+		var side := "r" if not flip else "l"
+		var copy: Sprite2D = land.world.get_child(land.world.get_child_count() - 1) if land.world.get_child_count() == before + 1 else null
+		_check(copy != null and copy.texture == tools._fell_texture("%s_fall_%s0" % [pc, side]) and copy.flip_h == flip, "%s, felled from the left: the approved fall_%s pictures on a copy of its own" % [id, side])
+		_check(out.size() == 2 and is_equal_approx(float(out[1]), 0.44) and float(out[0].x) > foot.x, "%s: it comes down to the right in 0.44 s (%s)" % [id, str(out)])
+		if copy != null:
+			# The cut end of the falling tree starts on the stump: the first fall picture's lowest drawn row is within
+			# a few pixels of the stump's top, over the foot.
+			var stump_name: String = Tools.stump_of(name)
+			var cut_y := -int(pieces[stump_name]["foot"][1])       # the stump's top row, from the foot
+			var low := -9999
+			for dy in range(0, 60):
+				for dx in range(-30, 31):
+					if _pixel_of(copy, sheet_fell, at + Vector2i(dx, -dy)).a > 0.0 and low == -9999:
+						low = -dy
+			_check(low != -9999 and absi(low - cut_y) <= 8, "%s: the falling tree starts at the cut, on its stump (lowest row %d, the stump's top %d)" % [id, low, cut_y])
+			var shown := {}
+			for k in 30:
+				shown[copy.texture] = true
+				await _frames(1)
+				if not is_instance_valid(copy):
+					break
+			_check(shown.size() == 6, "%s: all six fall pictures are shown (%d)" % [id, shown.size()])
+			await _frames(12)
+			_check(not is_instance_valid(copy), "%s: and the fallen crown is gone after its short fade" % id)
+	_check(seen.size() == 6, "a pine, the other pine and a rowan were tried, as drawn and mirrored (%s)" % str(seen.keys()))
+	g.queue_free()
+	await _frames(3)
+
+
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
 ## screen"): after TREE_NIGHTS days and nights of play, only where nobody can see, as they stood; saved with the world.
+## THE APPROVED TOOL MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the
+## art thread's frames: "that's great for the axe and pick"): while a tool swings the man and the woman are drawn from
+## the approved sheets, the frames by the swing's own clock, the blow on the hit's frame; and, Claude's, on walking legs
+## while the body really moves.
+func _approved_moves() -> void:
+	var book: Dictionary = Tools.moves()
+	var ms: Array = book.get("ms", [])
+	_check(int(book.get("frames", 0)) == 8 and int(book.get("hit", 0)) == 5 and ms.size() == 8 and book.get("bodies", []) == ["man", "woman"] and book.get("cell", []) == [128.0, 122.0],
+		"the approved moves' book is read: 8 frames, the hit on frame 5, the man and the woman (%s frames, hit %s, %s)" % [str(book.get("frames")), str(book.get("hit")), str(book.get("bodies"))])
+	# Every sheet, and the same frames without their legs beside it.
+	var missing: Array = []
+	for body in book.get("bodies", []):
+		for tool in book.get("tools", []):
+			for end in ["", "_up"]:
+				var tex: Texture2D = Art.texture("body/tools/%s_%s%s.png" % [body, tool, end])
+				if tex == null or tex.get_size() != Vector2(8 * 128, 3 * 122):
+					missing.append("%s_%s%s" % [body, tool, end])
+	_check((book.get("tools", []) as Array).size() == 9 and missing.is_empty(), "each of the 18 approved sheets and its legless twin is there, 8 frames by 3 rows of 128 x 122 (missing: %s)" % str(missing))
+	_check(Tools.move_sheet("man", "pickaxe", "tin") == "body/tools/man_tin_pickaxe" and Tools.move_sheet("woman", "axe", "bronze") == "body/tools/woman_bronze_axe"
+		and Tools.move_sheet("man", "mallet", "bronze") == "body/tools/man_basic_mallet" and Tools.move_sheet("crew_a", "pickaxe", "basic") == "",
+		"a tool's sheet is its body's and its make's, the basic one where the make has none (the mallet), and the old crew have none (%s, %s, '%s')" % [
+			Tools.move_sheet("man", "pickaxe", "tin"), Tools.move_sheet("man", "mallet", "bronze"), Tools.move_sheet("crew_a", "pickaxe", "basic")])
+	# The legless twin is the approved frame with pixels taken out below the waist, and nothing else.
+	var stride: Dictionary = Art.json(Tools.MOVE_STRIDE)
+	for pair in [["man", "basic_pickaxe"], ["woman", "bronze_axe"]]:
+		var whole: Image = Art.image(Art.ART_DIR + "body/tools/%s_%s.png" % pair)
+		var up: Image = Art.image(Art.ART_DIR + "body/tools/%s_%s_up.png" % pair)
+		whole.convert(Image.FORMAT_RGBA8)
+		up.convert(Image.FORMAT_RGBA8)
+		var a := whole.get_data()
+		var b := up.get_data()
+		var changed := 0
+		var wrong := 0
+		var high := 0
+		var least := 1000000
+		var waists: Array = stride.get("bodies", {}).get(pair[0], {}).get("at", [])
+		for row in 3:
+			for f in 8:
+				var gone := 0
+				var waist := int(waists[row][f][1]) if waists.size() == 3 else 0
+				for y in 122:
+					var at := ((row * 122 + y) * 1024 + f * 128) * 4
+					for x in 128:
+						var i := at + x * 4
+						if a[i + 3] == b[i + 3] and a[i] == b[i] and a[i + 1] == b[i + 1] and a[i + 2] == b[i + 2]:
+							continue
+						gone += 1
+						if b[i + 3] != 0:
+							wrong += 1
+						if y < waist:
+							high += 1
+				changed += gone
+				least = mini(least, gone)
+		_check(wrong == 0 and high == 0 and least >= 100, "%s's %s without legs is the approved sheet with only leg pixels taken out: %d in all, at least %d a frame, none above the waist (%d), none changed to something else (%d)" % [
+			pair[0], pair[1], changed, least, high, wrong])
+	# The frames by the swing's own clock: every frame shows, in order, the hit's frame from the tick the blow lands.
+	var at_strike := Tools.strike_at()
+	var seen: Array = []
+	var back := false
+	for k in int(ceil(Tools.SWING * 60.0)):
+		var f := Tools.move_frame(float(k) / 60.0, false)
+		if not seen.is_empty() and f < int(seen[-1]):
+			back = true
+		if seen.is_empty() or f != int(seen[-1]):
+			seen.append(f)
+	_check(seen == [0, 1, 2, 3, 4, 5, 6, 7] and not back, "from rest a swing shows all 8 frames in order at 60 ticks a second (%s)" % str(seen))
+	_check(Tools.move_frame(at_strike - 0.001, false) == 4 and Tools.move_frame(at_strike, false) == 5 and Tools.move_frame(Tools.SWING - 0.001, false) == 7 and Tools.move_frame(Tools.SWING + 1.0, false) == 7,
+		"the frame before the hit shows until the blow lands, the hit's frame from that moment, and the last frame to the swing's end")
+	var chain: Array = []
+	for k in int(ceil(Tools.SWING * 60.0)):
+		var f := Tools.move_frame(float(k) / 60.0, true)
+		if chain.is_empty() or f != int(chain[-1]):
+			chain.append(f)
+	_check(chain == [1, 2, 3, 4, 5, 6, 7], "a swing that follows on at once leaves out the readying frame (%s)" % str(chain))
+	# At the art's own pace (the lab can set it) each frame shows for its own time.
+	var was := [Tools.SWING, Tools.STRIKE]
+	Tools.SWING = float(book.get("length_ms", 800)) / 1000.0
+	Tools.STRIKE = float(book.get("hit_at_ms", 450)) / 1000.0
+	var own := true
+	var start := 0.0
+	for k in ms.size():
+		var end := start + float(ms[k]) / 1000.0
+		if Tools.move_frame(start + 0.001, false) != k or Tools.move_frame(end - 0.001, false) != k:
+			own = false
+		start = end
+	_check(own, "with the lab's swing at the art's 0.8 s and its blow at 0.45 s, each frame shows for its own time")
+	Tools.STRIKE = 5.0
+	_check(Tools.strike_at() < Tools.SWING and Tools.move_frame(Tools.SWING - 0.001, false) == 7, "a blow the lab sets later than the swing is long still lands inside it (%.2f of %.2f s)" % [Tools.strike_at(), Tools.SWING])
+	Tools.SWING = was[0]
+	Tools.STRIKE = was[1]
+	_check(Tools.jolt_piece(Vector2i(17, 35), 640.0) == Rect2(40, 120, 40, 40) and Tools.jolt_piece(Vector2i(-1, 16), 640.0) == Rect2(600, 0, 40, 40),
+		"a struck tile's piece of its chunk's picture is cut by the picture's own size (%s)" % str(Tools.jolt_piece(Vector2i(17, 35), 640.0)))
+
+	# In the game: the mallet (it needs nothing to strike) each way.
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var h = tools.hands[0]
+	_check(str(p.character) == "man", "(the first player is the man)")
+	tools.hold_tool(0, "mallet")
+	await _frames(4)
+	var ways: Array = []
+	for way in [[Vector2.DOWN, 0, false], [Vector2.RIGHT, 1, false], [Vector2.UP, 2, false], [Vector2.LEFT, 1, true]]:
+		p.input.stick_aim = way[0]
+		await _frames(4)
+		p.input.attack_held = true
+		await _frames(6)
+		var b: Dictionary = p._body_now()
+		var good: bool = str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_mallet.png") and not b.has("layers") \
+			and int((b["src"] as Rect2).position.y) == int(way[1]) * 122 and (b["src"] as Rect2).size == Vector2(128, 122) and ((b["scale"] as Vector2).x < 0.0) == bool(way[2]) and b["origin"] == Vector2(64, 103)
+		ways.append(good)
+		p.input.attack_held = false
+		await _frames(SWING_TICKS + 4)
+	_check(ways == [true, true, true, true], "the mallet's swing is drawn from its approved sheet: the row for the way you face (south, east, north), west the east row mirrored, the feet on the body's feet (%s)" % str(ways))
+	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "when the swing ends the body is its own again")
+
+	# Walking: on walking legs while the body really moves, whole when it stands.
+	p.input.stick_aim = Vector2.RIGHT
+	p.input.move = Vector2.ZERO
+	await _frames(4)
+	var open := true
+	for k in range(1, 4):
+		var t := Vector2i((p.global_position / TILE).floor()) + Vector2i(k, 0)
+		open = open and g.map.walkable(t.x, t.y)
+	p.input.attack_held = true
+	p.input.move = Vector2.RIGHT if open else Vector2.LEFT
+	await _frames(14)
+	var wb: Dictionary = p._body_now()
+	var layers: Array = wb.get("layers", [])
+	_check(str(wb.get("anim", "")) == "tool" and layers.size() == 2 and p.get_real_velocity().length() > 30.0 and layers[0][0] == Art.texture("body/hand/man_legs.png") and layers[1][0] == Art.texture("body/tools/man_basic_mallet_up.png")
+		and (layers[0][1] as Rect2).size == Vector2(96, 96) and layers[1][1] == wb["src"],
+		"walking while it swings, the frame without its legs is drawn on the walking legs (%d layers at %.0f units a second)" % [layers.size(), p.get_real_velocity().length()])
+	var steps := {}
+	for k in 40:
+		await physics_frame
+		var lb: Array = p._body_now().get("layers", [])
+		if lb.size() == 2:
+			steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
+	_check(steps.size() >= 4, "and the legs go on striding (%d of the walk's 8 steps in 40 ticks)" % steps.size())
+	p.input.move = Vector2.ZERO
+	await _frames(20)
+	_check(not p._body_now().has("layers") and str(p._body_now().get("anim", "")) == "tool", "standing still again, the approved frame is drawn whole")
+	p.input.attack_held = false
+	await _frames(SWING_TICKS + 4)
+
+	# The pickaxe at rock: from rest, then following on; the blow on the hit's frame; pushing at the rock, the frame whole.
+	var face := _face(g.map, LandMap.ROCK, true)      # (rock that cannot be dug: it takes every blow and stays)
+	if face.is_empty():
+		face = _face(g.map, LandMap.ROCK)
+	var tile: Vector2i = face[0]
+	var dir: Vector2 = face[1]
+	await _stand(g, p, tile, dir)
+	tools.hold_tool(0, "pickaxe")
+	p.input.move = dir
+	await _frames(24)
+	p.input.attack_held = true
+	var frames: Array = []
+	var hit_frames: Array = []
+	var before_hit: Array = []
+	var paused_other := 0
+	var slid := 0
+	var first := -1
+	var second: Array = []
+	var struck_was := false
+	var last := -1
+	for k in SWING_TICKS * 2 + 6:
+		await physics_frame
+		if h.swing < 0.0:
+			continue
+		var b: Dictionary = p._body_now()
+		var f := int(b.get("frame", -1)) if str(b.get("anim", "")) == "tool" else -1
+		if first < 0:
+			first = f
+		if b.has("layers"):
+			slid += 1
+		if h.struck and not struck_was:
+			hit_frames.append(f)
+			before_hit.append(last)
+		if h.pause > 0.0 and f != 5:
+			paused_other += 1
+		if h.chained and (second.is_empty() or f != int(second[-1])):
+			second.append(f)
+		struck_was = h.struck
+		last = f
+		frames.append(f)
+	p.input.attack_held = false
+	p.input.move = Vector2.ZERO
+	_check(first == 0 and hit_frames.size() >= 2 and hit_frames.all(func(f): return f == 5) and before_hit.all(func(f): return f == 4) and paused_other == 0,
+		"at the rock the pickaxe starts on the readying frame, each blow lands on the tick the hit's frame first shows, and that frame holds through the blow's pause (first %d, hits on %s after %s)" % [first, str(hit_frames), str(before_hit)])
+	_check(second.size() >= 7 and second.slice(0, 7) == [1, 2, 3, 4, 5, 6, 7], "with the button held the next swing follows from the lift, not the readying (%s)" % str(second))
+	_check(slid == 0 and not frames.has(-1), "pushing at the rock you dig, you are not moving: every frame is the approved one, whole (%d on walking legs)" % slid)
+	await _frames(SWING_TICKS + 4)
+
+	# Where the chips fly from: the tool's working end on the hit's frame.
+	p.input.stick_aim = Vector2.RIGHT
+	await _frames(3)
+	p.input.attack_held = true
+	await _frames(5)
+	var pt: Array = book.get("strike", {}).get("man", {}).get("pickaxe", {}).get("east", [])
+	var tip: Vector2 = tools._tip(p, h, {})
+	_check(pt.size() == 2 and tip.distance_to(p.tool_point(Vector2(float(pt[0]), float(pt[1])))) < 0.01 and tip.x > p.global_position.x + 16.0 and tip.distance_to(p.global_position) < 60.0,
+		"the chips fly from the picture's own pick head at the hit (%s from the feet in its pixels: %s in the world, the player at %s)" % [str(pt), str(tip.round()), str(p.global_position.round())])
+	var boxed: Vector2 = tools._tip(p, h, {"tile": Vector2i((p.global_position / TILE).floor()) + Vector2i(1, 0), "kind": LandMap.ROCK})
+	_check(Rect2(Vector2(Vector2i((p.global_position / TILE).floor()) + Vector2i(1, 0)) * TILE, Vector2(TILE, TILE)).has_point(boxed), "and on a tile, from inside that tile")
+	# A better make has its own sheet.
+	tools.give_tool(0, "pickaxe", "tin")
+	await _frames(2)
+	_check(p._body_now().get("tex") == Art.texture("body/tools/man_tin_pickaxe.png"), "a tin pickaxe swings the tin pickaxe's sheet")
+	# The woman has hers; the old crew, without sheets, keep the tool turned in the hand.
+	p.character = "woman"
+	await _frames(2)
+	_check(p.tool_look.get("tex") == Art.texture("body/tools/woman_tin_pickaxe.png"), "the woman swings her own sheet")
+	p.character = "crew_a"
+	await _frames(2)
+	_check(h.swing >= 0.0 and p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "one of the old crew has no such sheet: the tool is drawn in the hand as before")
+	p.character = "man"
+	p.input.attack_held = false
+	await _frames(SWING_TICKS + 4)
+	g.queue_free()
+	await _frames(2)
+
+
 func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	var p = g.players[0]
 	var tools = g.tools
@@ -859,6 +1528,12 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	# And the game does it by itself, every two seconds of play: fell it again (by the map), wait, walk away.
 	m.remove_thing(pine)
 	m.add_thing({"n": "pine_stump", "x": int(pine["x"]), "y": int(pine["y"]), "f": false})
+	# A world felled in before version 138 holds the old stump: on opening it becomes the tree's own.
+	var own: String = Tools.stump_of(str(pine["n"]))
+	var turned: int = tools.own_stumps()
+	var now_own := m.things.filter(func(t): return Tools.is_stump(str(t["n"])) and LandMap.thing_key(t) == key)
+	_check(turned == 1 and now_own.size() == 1 and str(now_own[0]["n"]) == own and bool(now_own[0].get("f", false)) == bool(pine.get("f", false)), "an older world's stump becomes its tree's own, turned as the tree was (%d changed, %s)" % [turned, str(now_own)])
+	_check(tools.own_stumps() == 0, "and only once")
 	m.regrow_at(pine, m.age + 3.0)
 	await _frames(int(60 * 6))
 	_check(m.things.has(pine) and m.regrow.is_empty(), "the game puts it back by itself once its time comes, out of sight")

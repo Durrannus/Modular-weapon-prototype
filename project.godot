@@ -5,7 +5,9 @@ config_version=5
 
 [application]
 
-config/name="Modular Weapon Prototype"
+config/name="Aldervast"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Modular Weapon Prototype"
 run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
@@ -27,6 +29,10 @@ window/stretch/scale_mode="integer"
 [physics]
 
 common/physics_interpolation=true
+
+[threading]
+
+worker_pool/low_priority_thread_ratio=0.5
 
 [rendering]
 

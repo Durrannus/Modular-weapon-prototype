@@ -195,6 +195,19 @@ func start_slide(near = null) -> bool:
 			if ore == LandMap.COPPER and not map.copper_at(mid.x, mid.y):
 				ore = LandMap.TIN      # (nearer the cave than the Old Quarry there is no copper: version 94)
 		slide = {"tiles": spot["tiles"], "middle": spot["middle"], "warn": SLIDE_WARN, "landed": false, "left": SLIDE_LASTS, "ore": ore}
+		# Which of its tiles bring ore is known from the start (version 137), so its rock can be painted while the
+		# dust falls (land_view.gd `paint_ahead`) and shows the moment it lands.
+		var tiles: Array = spot["tiles"]
+		var veined: Array = []
+		if ore >= 0:
+			veined.append(tiles[dice.randi_range(0, tiles.size() - 1)])
+			if dice.randf() < 0.5:
+				var more: Vector2i = tiles[dice.randi_range(0, tiles.size() - 1)]
+				if not veined.has(more):
+					veined.append(more)
+		slide["veined"] = veined
+		if game != null and game.land != null and game.land.has_method("paint_ahead"):
+			game.land.paint_ahead(tiles.map(func(u): return [u, ore if veined.has(u) else LandMap.ROCK]))
 		running = "slide"
 		started += 1
 		_pebble = 0.0
@@ -332,13 +345,7 @@ func _land_slide() -> void:
 	_fall = null
 	var tiles: Array = slide["tiles"]
 	var ore := int(slide["ore"])
-	var veined: Array = []
-	if ore >= 0:
-		veined.append(tiles[dice.randi_range(0, tiles.size() - 1)])
-		if dice.randf() < 0.5:
-			var more: Vector2i = tiles[dice.randi_range(0, tiles.size() - 1)]
-			if not veined.has(more):
-				veined.append(more)
+	var veined: Array = slide.get("veined", [])
 	var set := {}
 	for u: Vector2i in tiles:
 		set[u] = true
@@ -356,6 +363,8 @@ func _land_slide() -> void:
 		map.fill(u.x, u.y, ore if veined.has(u) else LandMap.ROCK)
 	if not veined.is_empty():
 		map.add_vein(veined, ore)
+	if game != null and game.land != null and game.land.has_method("show_ahead"):
+		game.land.show_ahead()             # (painted while the dust fell: version 137)
 	var foes = game.foes if game != null else null
 	for u: Vector2i in tiles:
 		if game != null and game.land != null:
@@ -423,7 +432,9 @@ func ember_spots() -> Array:
 		if not _free(p):
 			continue
 		var c := Nav.tile_of(p.global_position)
-		var t := c + Vector2i(Vector2.from_angle(dice.randf_range(0.0, TAU)) * dice.randf_range(EMBER_NEAR, EMBER_FAR))
+		# (rounded, not cut toward nothing, so a spot is never more than half a tile in each way nearer than EMBER_NEAR:
+		# version 137)
+		var t := c + Vector2i((Vector2.from_angle(dice.randf_range(0.0, TAU)) * dice.randf_range(EMBER_NEAR, EMBER_FAR)).round())
 		if not map.walkable(t.x, t.y) or map.veil_at(t.x, t.y) >= 0 or not _open(t):
 			continue
 		var at := Nav.middle_of(t)

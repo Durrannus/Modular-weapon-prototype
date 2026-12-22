@@ -1,4 +1,5 @@
 extends Node
+const Settings := preload("res://scripts/settings.gd")
 ## Registers every input action in code, so keyboard/mouse and controller
 ## bindings live in one readable place. Loaded as an autoload.
 
@@ -108,4 +109,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		if k.keycode == KEY_F11 or (k.keycode == KEY_ENTER and k.alt_pressed):
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			Settings.values["fullscreen"] = not full     # (the Settings screen shows it; kept the next time one is changed)
 			get_viewport().set_input_as_handled()

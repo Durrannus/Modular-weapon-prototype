@@ -29,10 +29,14 @@ extends Node
 ##   - Since version 48 the horn's quests ("The Scrap Crown", "Make the Horn", "Blow the Horn") are crown.gd's, and
 ##     what he says of it follows how things stand with Rattlecrown. Pip mended the horn in his shop until version 97;
 ##     it is made at the forge now (fix list item 11), and he says so.
-##   - THE BRONZE BLUEPRINT (version 97, fix list item 14): he sells it for BLUEPRINT_PRICE coins ("blueprint_bronze"
-##     in his stock). Bought, the character knows bronze for good (loot.gd `learn`): the smelter mixes bronze bars.
-##     The 30 November Bible has him teach it for a goat-hide rug in his room; the rug is not in the game yet, so it
-##     is on sale now. One who knows it is not offered it again.
+##   - BRONZE (version 137, Darren's test of version 134: "i was able to buy bronze blueprint from pip without giving
+##     him the rug"; the Bible: "Pip teaches bronze; it is not sold as a blueprint. Bring him a goat-hide rug"). It
+##     stays in his stock as "blueprint_bronze", locked. Picked without a rug he says the Bible's line, spoken
+##     (RUG_LINE), and from then on the workbench shows the rug (found "rug_asked"; stations.gd). Picked while the
+##     player carries a goat-hide rug, the rug goes on his floor (found "rug", saved with the world) and he teaches
+##     bronze for nothing: everybody playing learns it then, and anybody who picks it after (Claude's: the rug is the
+##     world's). Learned, the character knows bronze for good (loot.gd `learn`). From version 97 to 136 he sold it
+##     for BLUEPRINT_PRICE coins (the lab still lists that number; nothing reads it now).
 ##   - Smoke (version 47, asked for in the review of version 46: the first quest had nothing to find it by in a
 ##     land 350 tiles out). While Pip is caged the camp's smoke stands over the Roost, half a screen tall, and
 ##     while the Roost is off the screen a small far-off plume stood at the screen's edge on the Roost's side,
@@ -50,10 +54,14 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Voice := preload("res://scripts/voice.gd")
+const Music := preload("res://scripts/music.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -80,6 +88,15 @@ const COLUMN_RISE := 7.0           # art pixels a second, so it stands about 250
 const COLUMN_SPREAD := Vector3(4.0, 1.4, 22.0)   # the side strands start this far out (art pixels), move out this much a second, up to this
 const COLUMN_AGES := [0.0, 1.0, 4.0]   # a puff is the art's fresh one, then opened, then wide from these ages; it breaks up for the last fifth of its life
 const SMOKE_THIN := 0.4            # how much of the column shows while somebody stands in it (it is drawn over them)
+## THE NEW LOOK'S SMOKE (version 134, Darren 18 December: "The smoke needs updated at pips cage area", then "Yep" to the
+## art thread's light grey): its approved puffs (art/smoke/new/, tools/new_art/cut_smoke.py from
+## /mnt/project-files/art/highlands-smoke-pl-v1/approved/), one picture pixel to one window pixel, 3 shapes by 7 ages of
+## a puff. The column is the same (every COLUMN_ number holds, in the old art's pixels), but column() gives each puff's
+## place in the new pictures' pixels (2.5 to an old one: smoke_px), so it rises and drifts a new pixel at a time; a
+## puff's age picks its picture by the book's "ages_at_s" (the last ages fade out by themselves, nothing breaks up) and
+## its number its shape (mod 3). With NEW_FOLK off the old puffs are drawn as before.
+const NEW_SMOKE := "smoke/new/smoke.png"
+const NEW_SMOKE_BOOK := "smoke/new/smoke.json"
 const EMBERS := 9                  # sparks rising off the fire at a time
 ## The camp fire is bigger too: the Art builder's fire three times over, its stone rings run together into one hearth,
 ## two of them a little behind and to the sides of the first, each a beat apart (art pixels from the fire's foot).
@@ -147,16 +164,23 @@ const FREED_LINES := [
 	"You came out of the old forge, didn't you? I know the way. Go on: I'll see you at your cave.",
 ]
 const WAIT_LINE := "Go on, don't wait for me. I'll see you at your cave."
+## (Version 136: his second line is the Bible's angry Rattlecrown goal, spoken, over two of the box's lines:
+## MET_VOICES. It was "Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only:
+## his war horn.")
 const MET_LINES := [
 	"Made it. I'll camp here by your door until there is a room for me.",
-	"Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only: his war horn.",
+	"Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it.",
+	"Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils.",
 	"The horn is in three pieces, and three of his best carry them. The big brute in the old quarry. The white hound. And the best thrower at the roost.",
 	"Bring all three to your forge and it will join them. Until then I sell bars, if you have the coins.",
 ]
+const MET_VOICES := ["", "pip_rattlecrown_goal", "pip_rattlecrown_goal", "", ""]
 const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scrap to wear, and how to make bronze. What do you need?"
 ## His blueprints, by their ids in his stock: what each teaches (loot.gd `learn`), its name and what it does.
-const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze blueprint",
-	"text": "Teaches you to mix bronze bars at the smelter, from copper and tin ore, for bronze tools at the anvil."}}
+const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze",
+	"text": "He teaches you to mix bronze bars at the smelter, from copper and tin ore. He wants a goat-hide rug for his floor."}}
+const RUG := "goat_rug"            # what he wants for bronze (made at the workbench: stations.gd)
+const RUG_LINE := "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -778,6 +802,73 @@ func strike_cage(i: int) -> bool:
 	return true
 
 
+# --- Spoken lines (version 136, Darren: "put what we have in for now") ------------------------------
+
+const SMITH_NAME := "Old smith"     # (the tutorial cave's name for him)
+const SMITH_HEARS := 110.0          # world units: somebody this near him in the dark hears his Watchpost hint
+const BOX_CHARS := 130              # a spoken line longer than this is shown over more of the speech box's lines
+
+var smith_queue: Array = []         # the smith's lines still to say, as soon as the forge's screen is shut
+
+
+## Pip, still in his cage, calls out the first time somebody finds the roost: on the line at the top of the screen,
+## not in the speech box, which would stop a fight with the slingers (Claude's choice).
+func _caged_call() -> void:
+	if game == null:
+		return
+	Voice.say(game, "pip_caged")
+	if loot != null:
+		loot.say("Pip: \"%s\"" % Voice.text("pip_caged"), maxf(Voice.length("pip_caged") + 1.0, 4.0))
+
+
+## The smith will say this line (scripts/voice.gd), once a world, as soon as nothing else is being said and the
+## forge's screen is shut: the first Memory given to the forge ("smith_memory", forge_hall.gd), the Twice thread
+## handed in ("smith_crown_thread"), his Watchpost hint (below). Kept in `found` as "said_<id>".
+func smith_will_say(id: String) -> void:
+	if found.has("said_" + id) or smith_queue.has(id) or Voice.text(id) == "":
+		return
+	smith_queue.append(id)
+
+
+func _tick_smith() -> void:
+	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and not lit("watchpost") and _near(smith_at, SMITH_HEARS):
+		smith_will_say("smith_watchpost")
+	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
+		return
+	if "hall" in game and game.hall != null and game.hall.is_open:
+		return
+	var id := str(smith_queue.pop_front())
+	found["said_" + id] = true
+	var parts := box_lines(Voice.text(id))
+	var spoken: Array = []
+	for _k in parts:
+		spoken.append(id)
+	game.ui.say(SMITH_NAME, SMITH_FACE if new_look() else "cave/smith_portrait.png", parts, func():
+		game._swallow_presses()
+		game.save_now(), spoken)
+
+
+## A long line cut for the speech box: whole sentences together, each piece at most BOX_CHARS where it can be.
+static func box_lines(text: String) -> Array:
+	var out: Array = []
+	var now := ""
+	for word in text.split(" ", false):
+		var more := word if now == "" else now + " " + word
+		if now != "" and more.length() > BOX_CHARS:
+			out.append(now)
+			now = word
+			continue
+		now = more
+		var ends := word.ends_with(".") or word.ends_with("!") or word.ends_with("?")
+		if ends and now.length() >= BOX_CHARS * 0.55:
+			out.append(now)
+			now = ""
+	if now != "":
+		out.append(now)
+	return out
+
+
 # --- Pip --------------------------------------------------------------------------------------
 
 ## Somebody speaks to Pip.
@@ -785,9 +876,9 @@ func talk(i: int) -> void:
 	if game == null or game.ui == null or game.ui.busy():
 		return
 	if pip == 1:
-		_say([WAIT_LINE])
+		_say([WAIT_LINE], [])
 	elif pip == 2:
-		_say(MET_LINES, func():
+		_say(MET_LINES, MET_VOICES, func():
 			pip = 3
 			if new_look():
 				cheer_base = BASE_CHEER
@@ -798,13 +889,13 @@ func talk(i: int) -> void:
 		shop.open(i)
 
 
-func _say(lines: Array, done := Callable()) -> void:
+func _say(lines: Array, spoken: Array, done := Callable()) -> void:
 	speaking = true
 	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
-			done.call())
+			done.call(), spoken)
 
 
 func _shop_closed(_i: int) -> void:
@@ -835,7 +926,7 @@ func armour_for(i: int) -> String:
 ## What a thing costs at Pip's.
 func price(item: String) -> int:
 	if BLUEPRINTS.has(item):
-		return int(BLUEPRINT_PRICE)
+		return 0                  # (a goat-hide rug, not coins: version 137)
 	if Accessories.has(item):
 		return int(ACCESSORY_PRICE)
 	if Armour.has(item):
@@ -855,9 +946,16 @@ func buy(i: int, item: String) -> String:
 		var what := str(BLUEPRINTS[item]["learn"])
 		if loot.knows(i, what):
 			return "You know it already."
-		if int(purse.coins) < cost:
-			return "That is %d coins. You have %d." % [cost, int(purse.coins)]
-		purse.coins = int(purse.coins) - cost
+		if not found.has("rug"):
+			if tools.bag_of(i).count(RUG) < 1:
+				found["rug_asked"] = true
+				if game != null:
+					Voice.say(game, "pip_bronze")
+				return RUG_LINE
+			tools.bag_of(i).take(RUG, 1)
+			found["rug"] = true
+			for k in loot.purses.size():
+				loot.learn(k, what)
 		loot.learn(i, what)
 		return ""
 	if Accessories.has(item) and loot.owns(i, item):
@@ -1004,6 +1102,7 @@ func mend(i: int) -> bool:
 	mending = true
 	stone.play("waystone_repair", false, true)
 	Sfx.play(game, "anvil", -8.0, 1.2)
+	Music.sting(game, "sting_waystone")     # (version 136)
 	Sfx.play(game, "pickup", -10.0, 0.8)
 	loot.say("Quest done: Light the Watch")
 	_quiet()
@@ -1076,6 +1175,7 @@ func _arrive() -> void:
 func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
+	_tick_smith()
 	for a in [cage, pip_actor, stone, fire, smith] + fires + camp:
 		if a != null:
 			a.step(delta)
@@ -1100,6 +1200,8 @@ func tick(delta: float) -> void:
 	# What has been found.
 	if has_roost() and not found.has("roost") and _near(cage_feet(), SEEN):
 		found["roost"] = true
+		if pip == 0:
+			_caged_call()
 	if has_stone() and not found.has("watch") and _near(stone_feet(), SEEN):
 		found["watch"] = true
 	# The cage.
@@ -1126,7 +1228,7 @@ func tick(delta: float) -> void:
 				pip_actor.play("bare_idle")
 		elif not freed_said and game != null and game.ui != null and not game.ui.busy():
 			freed_said = true
-			_say(FREED_LINES, func():
+			_say(FREED_LINES, [], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
 				game.save_now())
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):
@@ -1252,7 +1354,24 @@ func draw_plume(ci: CanvasItem) -> void:
 			var at := Vector2(roundf(sin(float(k) * 1.7 + clock * 1.3) * (1.5 + t * 3.0)), -roundf(up) + 4.0)
 			var col: Color = EMBER_COLS[mini(int(t * 4.0), 3)]
 			ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT, UNIT)), Color(col, 1.0 - t * 0.6))
-	_draw_puffs(ci, Vector2.ZERO, UNIT, column(clock, smoke_until))
+	if smoke_book().is_empty():
+		_draw_puffs(ci, Vector2.ZERO, UNIT, column(clock, smoke_until))
+	else:
+		_draw_new_puffs(ci, column(clock, smoke_until))
+
+
+## The new look's puffs (version 134): each where column() puts it, in the new pictures' pixels, its age's picture
+## from its shape's row, mirrored about its middle every other one, the newest last.
+func _draw_new_puffs(ci: CanvasItem, list: Array) -> void:
+	var book := smoke_book()
+	var tex := Art.texture(NEW_SMOKE)
+	var cell := _vec(book.get("cell", [62, 44]))
+	var mid := _vec(book.get("origin", [31, 22]))
+	var px := Art.NEW_PX
+	for p in list:
+		ci.draw_set_transform((p[0] as Vector2) * px, 0.0, Vector2(-px if bool(p[2]) else px, px))
+		ci.draw_texture_rect_region(tex, Rect2(-mid, cell), Rect2(cell.x * float(int(p[1])), cell.y * float(int(p[3])), cell.x, cell.y))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Is this spot (world units) in the Roost's column, or just round it?
@@ -1262,13 +1381,30 @@ func in_smoke(at: Vector2) -> bool:
 	return d.y < 16.0 and d.y > -COLUMN_RISE * SMOKE_LIFE and d.x > -lean - COLUMN_SPREAD.z - 12.0 and d.x < -lean + COLUMN_SPREAD.z + 12.0
 
 
-## The Roost's column (see SMOKE_LIFE): [[where from its foot (art pixels), which of the art's four ages, mirrored]],
-## the oldest and highest first. Five strands, each its own puffs a part of a beat apart; now and then a side strand
-## leaves out a puff, so the edges are ragged. `until` is the last moment a puff was made (the cage broken).
+## The new look's smoke book ({} while the old puffs are drawn: NEW_FOLK off, or no new sheet). (version 134)
+func smoke_book() -> Dictionary:
+	if not new_look():
+		return {}
+	var b: Dictionary = Art.json(NEW_SMOKE_BOOK)
+	return b if b.has("ages_at_s") and Art.texture(NEW_SMOKE) != null else {}
+
+
+## World units to one of column()'s pixels: a new picture's pixel in the new look, the old art's (UNIT) in the old.
+func smoke_px() -> float:
+	return UNIT if smoke_book().is_empty() else Art.NEW_PX
+
+
+## The Roost's column (see SMOKE_LIFE): [[where from its foot (smoke_px pixels), which age's picture, mirrored, which
+## shape]], the oldest and highest first. Five strands, each its own puffs a part of a beat apart; now and then a side
+## strand leaves out a puff, so the edges are ragged. `until` is the last moment a puff was made (the cage broken). The
+## old look's puffs have four ages (COLUMN_AGES, breaking up for the last fifth) and one shape; the new look's
+## (version 134) the book's ages and three shapes.
 func column(now: float, until := INF) -> Array:
 	var rules: Dictionary = Art.json("smoke/smoke.json").get("plume", {})
 	var drift := float(rules.get("drift_px_per_s", 1.5))
 	var sway := float(rules.get("sway_px", 1.0))
+	var ages: Array = smoke_book().get("ages_at_s", [])
+	var up := UNIT / smoke_px()       # (1 in the old look, 2.5 in the new)
 	var all: Array = []
 	for j in [-2, -1, 0, 1, 2]:
 		var phase: float = COLUMN_EVERY * float([0.0, 0.6, 0.3, 0.8, 0.45][j + 2])
@@ -1280,17 +1416,23 @@ func column(now: float, until := INF) -> Array:
 				continue
 			if j != 0 and posmod(k * 7 + j * 3, 5 if absi(j) == 1 else 3) == 0:
 				continue
-			var frame := 3 if age >= SMOKE_LIFE * 0.8 else 0
-			if frame == 0:
-				for n in COLUMN_AGES.size():
-					if age >= float(COLUMN_AGES[n]):
+			var frame := 0
+			if not ages.is_empty():
+				for n in ages.size():
+					if age >= float(ages[n]):
 						frame = n
+			else:
+				frame = 3 if age >= SMOKE_LIFE * 0.8 else 0
+				if frame == 0:
+					for n in COLUMN_AGES.size():
+						if age >= float(COLUMN_AGES[n]):
+							frame = n
 			var out := float(j) * 0.5 * minf(COLUMN_SPREAD.x + COLUMN_SPREAD.y * age, COLUMN_SPREAD.z)
-			var at := Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age).round()
-			all.append([at, frame, posmod(k + j, 2) == 1, age])
-	all.sort_custom(func(a, b): return float(a[3]) > float(b[3]))
+			var at := (Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age) * up).round()
+			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3), age])
+	all.sort_custom(func(a, b): return float(a[4]) > float(b[4]))
 	for q in all:
-		q.resize(3)
+		q.resize(4)
 	return all
 
 
@@ -1591,15 +1733,14 @@ func _draw_aim() -> void:
 	var lines := aim_lines()
 	if lines.is_empty():
 		return
+	if Hud.covered:      # (version 135: it hides while a menu is open)
+		return
+	# The no-plates look (version 135): the words on a soft shade, a pale diamond before them.
 	var r := aim_rect()
-	if not Art.draw_nine(panel, "swing/ui/well.png", r, 3):
-		panel.draw_rect(r, Color("#0f0b18"))
-	var mark := Art.texture("hud/objective_mark.png")
-	if mark != null:
-		panel.draw_texture(mark, r.position + Vector2(5, 6))
-	var pix := Art.font(Art.TEXT)
+	Plain.shade(panel, r, 90.0 / 255.0)
+	Plain.diamond(panel, r.position + Vector2(8, 8), 3.0, Plain.HEAD)
 	for n in lines.size():
-		panel.draw_string(pix, r.position + Vector2(16, 12.0 + 12.0 * float(n)), str(lines[n]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, INK)
+		Plain.text(panel, r.position + Vector2(15, 2.0 + 12.0 * float(n)), str(lines[n]))
 
 
 ## Where the quests are listed: the top right corner, or under the second player's bars; under the small map

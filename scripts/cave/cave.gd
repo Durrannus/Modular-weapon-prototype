@@ -19,6 +19,7 @@ const Burrower := preload("res://scripts/cave/burrower.gd")
 const Guardian := preload("res://scripts/cave/guardian.gd")
 const Hazard := preload("res://scripts/cave/hazard.gd")
 const StripSprite := preload("res://scripts/cave/strip_sprite.gd")
+const Voice := preload("res://scripts/voice.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
 
@@ -1349,18 +1350,18 @@ func _talk_smith(_i: int) -> void:
 		# The words for players whose weapons differ, then for one kind of weapon.
 		var rune := "Those stones your spirits hold are runes. A rune gives a weapon a new trick: %s." % _list(kinds.map(func(kind): return WORDS[kind]["each"]))
 		var read := "So read the ring from its mark, the way the little arrows point."
-		var sticks := "Those sticks won't last on the surface. Here, take these."
+		# (Version 136: his first words and the tin parts' are the Bible's, and spoken: scripts/voice.gd.)
+		var sticks := Voice.text("smith_tin_parts")
 		var spark := "And it gave each of you a spark of itself. A forge spirit holds your runes, and your weapon draws on it."
 		var tin := "with another seat for your spirit. Forge it, set your runes"
 		if same:
 			var words: Dictionary = WORDS[kinds[0]]
 			rune = "That stone your spirit holds is a rune. %s" % words["trick"]
-			sticks = "That stick won't last on the surface. Here, take these."
 			if players.size() == 1:
 				spark = "And it gave you a spark of itself. A forge spirit holds your runes, and your %s draws on it." % what
 			tin = "and %s. Forge it, set your rune" % words["slot"]
 		ui.say("Old smith", "cave/smith_portrait.png", [
-			"You woke the forge. I'd stopped hoping anyone would. That thing has kept me in here since the roof came down.",
+			Voice.text("smith_freed"),
 			spark,
 			rune,
 			stones,
@@ -1380,7 +1381,7 @@ func _talk_smith(_i: int) -> void:
 			stage = "tin_card"
 			ui.card(_by_weapon("tin", "Tin parts"), "Real metal, with another seat for your spirit. Take them to the forge.", 0.0, func():
 				stage = "tin"
-				_forge_objective()))
+				_forge_objective()), ["smith_freed", "", "", "", "", "", "smith_tin_parts", ""])
 	elif stage == "tin":
 		ui.say("Old smith", "cave/smith_portrait.png", [_by_weapon("tin_say", "The tin parts first, on the first tab. Then the rune, back on a seat by your spirit.")], done)
 	else:
