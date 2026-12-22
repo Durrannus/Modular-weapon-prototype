@@ -293,7 +293,7 @@ var foes                           # foes.gd: who guards the Roost (may be null)
 var plan := {}                     # folk_plan.gd's
 
 var pip := 0                       # 0 caged, 1 freed and still at the Roost, 2 at the base, 3 met there (his shop is open)
-var cage_hits := 0
+var cage_hits := 0.0             # (a tool's slow swing counts for more than one since version 141)
 var stones := {}                   # waystone id -> true: mended and lit
 var found := {}                    # "roost", "watch" -> true: somebody has been there
 var chart = null                   # the small map in the corner (charts.gd), which the quests go under
@@ -515,7 +515,8 @@ func setup(plan_: Dictionary) -> void:
 		if tools != null:
 			# (The box reaches from the cage down to the ground under it: you strike it standing under it or beside it.)
 			tools.extras.append({"box": Rect2(cage_feet() + Vector2(_cage_x() - 22.0, -84.0), Vector2(44, 84)),
-				"can": func(): return pip == 0 and cage.anim != "break", "strike": func(i, _at): strike_cage(i)})
+				"can": func(): return pip == 0 and cage.anim != "break", "blows": func(): return int(CAGE_BLOWS),
+				"strike": func(i, _at, worth := 1.0): strike_cage(i, worth)})
 	if fresh:
 		pip_actor = _new_actor(nsheet, "pip", pip_home())
 		pip_actor.under = "shadow_s"
@@ -775,18 +776,19 @@ func cage_words() -> String:
 	return "Break the cage" if roost_clear() else "Pip's cage: clear the roost first"
 
 
-## Somebody strikes the cage (the use button, or any tool). True if the blow counted.
-func strike_cage(i: int) -> bool:
+## Somebody strikes the cage (the use button, or any tool). True if the blow counted. `worth`: how many of
+## CAGE_BLOWS it counts for (the use button one; a tool's slow swing what tools.gd `worth` says, version 141).
+func strike_cage(i: int, worth := 1.0) -> bool:
 	if pip != 0 or cage == null or cage.anim == "break":
 		return false
 	if not roost_clear():
 		_tell(i, "Clear the roost first")
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
-	cage_hits += 1
+	cage_hits = minf(cage_hits + worth, float(int(CAGE_BLOWS)))      # (never more than it takes: a slow swing may count past it)
 	Sfx.play(game, "anvil", -12.0, 1.7)
 	Sfx.play(game, "click", -6.0, 0.8)
-	if cage_hits < int(CAGE_BLOWS):
+	if cage_hits < float(int(CAGE_BLOWS)) - 0.001:
 		cage.play("hit", false, true)
 		return true
 	# It gives way: the floor swings down and Pip drops out.

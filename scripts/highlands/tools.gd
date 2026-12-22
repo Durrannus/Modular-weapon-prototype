@@ -81,10 +81,23 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
 ## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
 ## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
 static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
-static var SWING := 0.42            # seconds one swing takes (the lab's since version 139)
-static var STRIKE := 0.24           # how far into it the blow lands (the lab's; `strike_at` keeps it inside the swing).
-                                    # 0.2 until version 139: 0.24 is the approved move's own share, its hit 450 ms into
-                                    # its 800, so every frame keeps its share of the swing as the art's hand-off asks
+## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
+## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
+## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
+## in seconds is what it was. The rule (Claude's, every number in the lab):
+##   - `PACE` is the old swing (0.42 s). NEED and POWER still say how many of those quick blows a thing takes
+##     (rock 2 with a basic pickaxe, a pine 5 with a basic axe), and with each blow's pause (`HIT_STOP`) how long.
+##   - That time is shared between as few swings as come nearest `SWING` (0.8 s, the art's own): `plan(blows)`.
+##     Rock that took 2 quick blows takes 1 swing of 0.89 s; ore that took 3 takes 2 of 0.655 s; a pine that took 5
+##     takes 3 of 0.733 s. So the time for each thing is EXACTLY what it was, for every make of tool.
+##   - What took one quick blow (rock with a bronze pickaxe, a plant gathered) cannot take fewer: it keeps the
+##     quick swing. The better tool swings faster there.
+##   - A swing's blow is worth the quick blows its length stands for (`worth`), whatever it lands on.
+##   - The blow lands `STRIKE` into a swing of `SWING` (0.45 of 0.8 s, the art's), and at the same share of a
+##     shorter or longer one (`strike_at`); the frames keep their shares (`move_frame`).
+static var SWING := 0.8             # seconds a swing aims to take: the approved moves' own length (the lab's)
+static var STRIKE := 0.45           # how far into a swing of that length the blow lands (the lab's): the art's 450 ms
+static var PACE := 0.42             # seconds one blow counted by NEED and POWER costs: the swing until version 141
 const HIT_STOP := 0.05              # a blow that lands holds the tool there this long
 const REACH := 46.0                 # how far from your middle a tool reaches (world units; a tile is 32)
 const HAND_PIVOT := Vector2(0, -14) # the swing goes round this point of the body, as the sword's does
@@ -99,10 +112,10 @@ const WALK := 0.35                  # walking speed while a tool swings
 ## each frame the whole picture: the body, both hands and the tool. While one plays, the player draws it in place of
 ## the body and nothing draws a tool or a fist beside it (player.gd `tool_look`, `_tool_frame`; `_draw_hand` here
 ## draws nothing). The old crew have no such sheets and keep the tool turned in the hand.
-## The frames keep the swing's own clock, so digging is as fast as it was (Claude's choice: the art is drawn for a
-## blow of 0.8 s with the hit 0.45 s in; the game's blow is `SWING`, 0.42 s, with the hit at `STRIKE`, and both are in
-## the lab. The hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same
-## share so the hit stays 56% of the way through", which is why `STRIKE` went from 0.2 to 0.24):
+## The frames keep the swing's own clock (the art is drawn for a blow of 0.8 s with the hit 0.45 s in, which is what
+## `SWING` and `STRIKE` are since version 141; a swing of another length, see THE SLOWER SWING above, follows the
+## hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same share so the
+## hit stays 56% of the way through"):
 ## up to the blow the frames before the hit, each for its share of their own times; the hit's frame from the tick the
 ## blow lands (the chips, the sound, the tile's jolt and the tree's shake are on its first tick, as the hand-off
 ## asks), held through the blow's pause; then the frames after it over the rest. A swing that follows on at once
@@ -198,6 +211,8 @@ class Hand:
 	var bag := Bag.new()
 	var swing := -1.0             # seconds into the swing (-1: no tool is swinging)
 	var chained := false          # this swing followed on from one before (the button held): no readying frame
+	var length := -1.0            # how long this swing is, seconds (version 141; -1 between swings: a blow struck
+	                              # then, as the checks strike some, is one quick blow)
 	var struck := false           # this swing's blow has landed
 	var pause := 0.0              # the tool stays where it struck for a moment (a blow that lands has weight)
 	var dir := Vector2.DOWN       # where this swing goes
@@ -486,10 +501,10 @@ func tick(delta: float, busy: bool) -> void:
 			p.tool_look = _move_look(p, h)
 			continue
 		h.swing += delta
-		if not h.struck and h.swing >= strike_at():
+		if not h.struck and h.swing >= strike_at(h.length):
 			h.struck = true
 			_strike(i)
-		if h.swing >= SWING:
+		if h.swing >= swing_of(h):
 			if work:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
@@ -507,6 +522,7 @@ func _begin(p, h: Hand) -> void:
 	h.struck = false
 	h.dir = p.aim_dir.normalized() if p.aim_dir.length() > 0.1 else p.face_dir
 	h.target = find(p, h, h.dir)
+	h.length = length_for(h, h.target)
 	_dig_soon(p, h)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
@@ -516,6 +532,7 @@ func _begin(p, h: Hand) -> void:
 func _stop(p, h: Hand) -> void:
 	h.swing = -1.0
 	h.chained = false
+	h.length = -1.0
 	h.pause = 0.0
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
@@ -523,9 +540,51 @@ func _stop(p, h: Hand) -> void:
 	p.tool_look = {}
 
 
-## When in a swing the blow lands: `STRIKE`, kept inside the swing whatever the lab sets.
-static func strike_at() -> float:
-	return clampf(STRIKE, 0.02, maxf(SWING - 0.02, 0.02))
+## When the blow lands in a swing of this length (none given: one of `SWING`): `STRIKE` into a swing of `SWING`,
+## the same share of any other, kept inside the swing whatever the lab sets.
+static func strike_at(length := -1.0) -> float:
+	var whole := SWING if length <= 0.0 else length
+	return clampf(STRIKE * whole / maxf(SWING, 0.01), 0.02, maxf(whole - 0.02, 0.02))
+
+
+## How a thing that took so many quick blows is worked now: [the swings it takes, how long each is, seconds]. The
+## time is the same: the blows' own (`PACE` and the pause where each lands), shared between as few swings as come
+## nearest `SWING`. One quick blow stays one quick blow.
+static func plan(blows: int) -> Array:
+	var whole := float(maxi(blows, 1)) * (PACE + HIT_STOP)
+	var n := maxi(roundi(whole / (maxf(SWING, PACE) + HIT_STOP)), 1)
+	return [n, whole / float(n) - HIT_STOP]
+
+
+## How many quick blows the blow of a swing this long is worth (between swings: one).
+static func worth(length: float) -> float:
+	return 1.0 if length <= 0.0 else (length + HIT_STOP) / (PACE + HIT_STOP)
+
+
+## How long the swing in this hand is.
+static func swing_of(h: Hand) -> float:
+	return h.length if h.length > 0.0 else PACE
+
+
+## How many quick blows of the tool in this hand a fresh thing takes (0: nothing a blow wears down: the air, rock
+## too hard to dig).
+func blows_for(h: Hand, t: Dictionary) -> int:
+	if t.is_empty() or h.tool < 0 or t.get("fixed", false):
+		return 0
+	if t.has("plant"):
+		return 1
+	if t.has("extra"):
+		return maxi(int((t["extra"]["blows"] as Callable).call()), 1) if (t["extra"] as Dictionary).has("blows") else 1
+	if TOOLS[h.tool] == "mallet":
+		return 0
+	var power := maxf(float(POWER.get(str(h.belt.get(TOOLS[h.tool], "")), 1.0)), 0.01)
+	return maxi(ceili(need_of(t) / power - 0.001), 1)
+
+
+## How long a swing at this is: `SWING` at nothing, else its plan's.
+func length_for(h: Hand, t: Dictionary) -> float:
+	var blows := blows_for(h, t)
+	return SWING if blows <= 0 else float(plan(blows)[1])
 
 
 ## The approved moves' book (art/body/tools/moves.json; {} when it is not there).
@@ -533,23 +592,24 @@ static func moves() -> Dictionary:
 	return Art.json(MOVES)
 
 
-## Which of the approved move's frames shows `swing` seconds into a swing (`chained`: it followed on from one before).
-## Before the blow the frames before the hit share the time up to it by their own times; from the blow on, the hit's
-## frame and those after it share the rest the same way.
-static func move_frame(swing: float, chained: bool) -> int:
+## Which of the approved move's frames shows `swing` seconds into a swing of this length (none given: `SWING`;
+## `chained`: it followed on from one before). Before the blow the frames before the hit share the time up to it by
+## their own times; from the blow on, the hit's frame and those after it share the rest the same way.
+static func move_frame(swing: float, chained: bool, length := -1.0) -> int:
 	var book := moves()
 	var ms: Array = book.get("ms", [])
 	var hit := int(book.get("hit", 5))
 	if hit < 1 or ms.size() <= hit:
 		return 0
-	var at := strike_at()
+	var whole := SWING if length <= 0.0 else length
+	var at := strike_at(whole)
 	var first := 1 if chained and hit > 1 else 0
 	var last := hit - 1
 	var share := clampf(swing / at, 0.0, 1.0)
 	if swing >= at:
 		first = hit
 		last = ms.size() - 1
-		share = clampf((swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+		share = clampf((swing - at) / maxf(whole - at, 0.001), 0.0, 1.0)
 	var total := 0.0
 	for k in range(first, last + 1):
 		total += float(ms[k])
@@ -587,7 +647,7 @@ func _move_look(p, h: Hand) -> Dictionary:
 	var feet: Array = book.get("feet", [])
 	if name == "" or cell.size() != 2 or feet.size() != 2:
 		return {}
-	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained), "cell": Vector2(float(cell[0]), float(cell[1])),
+	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)), "cell": Vector2(float(cell[0]), float(cell[1])),
 		"feet": Vector2(float(feet[0]), float(feet[1]))}
 	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
 	var up: Texture2D = Art.texture(name + "_up.png")
@@ -826,7 +886,7 @@ func _strike(i: int) -> void:
 		_spark(where, 0.8)
 		h.pause = HIT_STOP
 		p.squash = Vector2(1.06, 0.95)
-		(t["extra"]["strike"] as Callable).call(i, where)
+		(t["extra"]["strike"] as Callable).call(i, where, worth(h.length))
 		return
 	if t.has("plant"):
 		_gather(i, t)
@@ -858,7 +918,7 @@ func _strike(i: int) -> void:
 	var key := _wear_key(t)
 	var need := need_of(t)
 	var w: Dictionary = wear.get(key, {"hits": 0.0})
-	w["hits"] = float(w["hits"]) + float(POWER.get(str(h.belt[tool]), 1.0))
+	w["hits"] = float(w["hits"]) + float(POWER.get(str(h.belt[tool]), 1.0)) * worth(h.length)
 	w["at"] = clock
 	w["need"] = need
 	w["target"] = t
@@ -906,7 +966,8 @@ func _dig_soon(p, h: Hand) -> void:
 			land.dig_ahead(t, before)
 			var target := {"tile": t, "kind": map.kind(t.x, t.y)}
 			var hits := float(wear.get(_wear_key(target), {"hits": 0.0})["hits"])
-			if not before.is_empty() or hits + power < need_of(target) - 0.001:
+			var blow := power * worth(length_for(h, target))      # what the swing at it will be worth
+			if not before.is_empty() or hits + blow < need_of(target) - 0.001:
 				return
 			before.append(t)
 			far = d + TILE * 1.5
@@ -1838,14 +1899,14 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var aim := h.dir.angle()
 	var a: float
-	var at := strike_at()
+	var at := strike_at(swing_of(h))
 	if h.swing < at:
 		var t := h.swing / at
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	else:
 		# It springs back off the work and is carried up again for the next blow, so what it struck is seen at once
 		# (its new crack, the pine leaning): a tool that lay on the tile after the blow hid them.
-		var t := 1.0 - clampf((h.swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+		var t := 1.0 - clampf((h.swing - at) / maxf(swing_of(h) - at, 0.001), 0.0, 1.0)
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	var hand := HAND_PIVOT + Vector2.RIGHT.rotated(a) * HAND_RADIUS
 	var box: Array = info["box"]
