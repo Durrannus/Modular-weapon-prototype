@@ -28,6 +28,7 @@ extends RefCounted
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const Art := preload("res://scripts/art.gd")
 
 const DIR := "body/hand/"
@@ -54,6 +55,29 @@ static func rigged(body: String, kind: String) -> bool:
 	return book().get("bodies", {}).get(body, {}).has(kind)
 
 
+## THE NEW BLOWS (22 December 2026, Darren: "check this for all weapons and fix it": every shape of a weapon was drawn
+## with the kind's one approved blow, so a rapier's thrust and a hammer's side swing hit one way and looked another).
+## A blow of its own (a sword's "thrust", "lunge", "sweep" and "back", a hammer's "swing", "back", "jab" and "spin") has
+## an entry in art/body/hand/moves.json: "bodies" > body > kind > blow > {cell, feet {south, east, north}, hit (the
+## column it lands on), track (3 rows of the ten columns 8 to 17, each as in hand.json, its turns in the kind's own
+## list), fx, top, stride {off, at, back, over}}; its sheets are <body>_<kind>_<blow>_under, _over, _fx, _top, _up and
+## _up_over.png, 3 rows of 10 cells; "fx_shapes" (optional) names types with a streak of their own, <..>_fx_<type>.png. A blow with no entry is drawn with the kind's approved one, as before.
+## `BLOWS` off draws every blow that way.
+static var BLOWS := true
+static var blow_book_now := {}      # (the checks' own book; empty: the file's)
+
+
+static func blow_book() -> Dictionary:
+	return blow_book_now if not blow_book_now.is_empty() else Art.json(DIR + "moves.json")      # ({} without the file)
+
+
+## The entry of one blow of its own, or {} when it is drawn as the kind's approved blow.
+static func blow_info(body: String, kind: String, blow: String) -> Dictionary:
+	if blow == "" or not BLOWS:
+		return {}
+	return blow_book().get("bodies", {}).get(body, {}).get(kind, {}).get(blow, {})
+
+
 ## A part's sheet of turned cells: {tex, cell (a cell's side)}, or {} when it has none. `group` is the sword's word for the part's
 ## place ("blades", "grips", "pommels"); a fitting drawn in each metal takes the head's.
 static func sheet(weapon: String, group: String, id: String, metal := "") -> Dictionary:
@@ -75,15 +99,16 @@ static func sheet(weapon: String, group: String, id: String, metal := "") -> Dic
 
 
 ## What a body shows holding this weapon: its sheets, its track and the weapon's parts, or {} when the kind has no
-## track yet or a part has no sheet. `layers` reads it.
-static func look(body: String, weapon: Dictionary) -> Dictionary:
+## track yet or a part has no sheet. `layers` reads it. With a `blow` it is that blow's own frames ({} when it has none);
+## its columns are still the held sheets' (8 to 17), so everything asks for the same column either way ("from").
+static func look(body: String, weapon: Dictionary, blow := "") -> Dictionary:
 	var kind := str(weapon.get("weapon", "sword"))
-	var rig: Dictionary = book().get("bodies", {}).get(body, {}).get(kind, {})
+	var rig: Dictionary = book().get("bodies", {}).get(body, {}).get(kind, {}) if blow == "" else blow_info(body, kind, blow)
 	var k: Dictionary = book().get("kinds", {}).get(kind, {})
 	if rig.is_empty() or k.is_empty():
 		return {}
 	var out := {"kind": kind, "track": rig["track"], "turns": k["turns"], "blocks": k["blocks"],
-		"grid": int(k.get("grid", 12)), "made": {}}
+		"grid": int(k.get("grid", 12)), "made": {}, "from": 0 if blow == "" else 8}
 	match kind:
 		"sword":
 			if not _sword(out, weapon):
@@ -99,24 +124,28 @@ static func look(body: String, weapon: Dictionary) -> Dictionary:
 				return {}
 		_:
 			return {}
-	out["under"] = Art.texture(DIR + "%s_%s_under.png" % [body, kind])
-	out["over"] = Art.texture(DIR + "%s_%s_over.png" % [body, kind])
-	out["fx"] = Art.texture(DIR + "%s_%s_fx.png" % [body, kind]) if rig.get("fx", false) else null
-	out["top"] = Art.texture(DIR + "%s_%s_top.png" % [body, kind]) if rig.get("top", false) else null
+	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
+	out["under"] = Art.texture(DIR + name + "_under.png")
+	out["over"] = Art.texture(DIR + name + "_over.png")
+	# (A blow's streak may be drawn again for a type that reaches further or less far: "fx_shapes" names those types.)
+	var shape := HeldArt.head_shape(weapon)
+	var streak := name + "_fx" + ("_" + shape if shape in (rig.get("fx_shapes", []) as Array) else "")
+	out["fx"] = Art.texture(DIR + streak + ".png") if rig.get("fx", false) else null
+	out["top"] = Art.texture(DIR + name + "_top.png") if rig.get("top", false) else null
 	if out["under"] == null or out["over"] == null:
 		return {}
 	var cell: Array = rig.get("cell", [96, 96])
 	out["cell"] = Vector2(float(cell[0]), float(cell[1]))
-	out["stride"] = _stride_look(body, kind)
+	out["stride"] = _stride_look(body, kind) if blow == "" else _stride_look(body, name.trim_prefix(body + "_"), rig.get("stride", {}))
 	return out
 
 
 ## What `stride` needs of a body and a kind: the legs' sheet and waists, the blow's frames without their legs and
 ## their waists, or {} when they are not baked (the frames are then drawn as they are).
-static func _stride_look(body: String, kind: String) -> Dictionary:
+static func _stride_look(body: String, kind: String, own := {}) -> Dictionary:
 	var b: Dictionary = stride_book()
 	var who: Dictionary = b.get("bodies", {}).get(body, {})
-	var k: Dictionary = who.get(kind, {})
+	var k: Dictionary = who.get(kind, own)
 	var legs: Dictionary = who.get("legs", {})
 	if k.is_empty() or legs.is_empty():
 		return {}
@@ -199,8 +228,8 @@ static func layers(l: Dictionary, row: int, col: int) -> Array:
 		return made[key]
 	var cell: Vector2 = l["cell"]
 	var line: Array = l["track"][clampi(row, 0, (l["track"] as Array).size() - 1)]
-	var t: Array = line[clampi(col, 0, line.size() - 1)]
-	var src := Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y)
+	var t: Array = line[clampi(col - int(l["from"]), 0, line.size() - 1)]
+	var src := Rect2(float(col - int(l["from"])) * cell.x, float(row) * cell.y, cell.x, cell.y)
 	var out := []
 	var behind := int(t[4]) == 1
 	var hammer: bool = l["kind"] == "hammer"
@@ -267,7 +296,7 @@ static func _off(l: Dictionary, p: Dictionary, turn: Array) -> Vector2:
 ## Where a point of the weapon is in the frame at this row and column (the staff's crystal: "tip"), or the hold itself.
 static func point(l: Dictionary, row: int, col: int, what := "tip") -> Vector2:
 	var line: Array = l["track"][clampi(row, 0, (l["track"] as Array).size() - 1)]
-	var t: Array = line[clampi(col, 0, line.size() - 1)]
+	var t: Array = line[clampi(col - int(l["from"]), 0, line.size() - 1)]
 	var at := Vector2(float(t[0]), float(t[1]))
 	if not l.has(what):
 		return at

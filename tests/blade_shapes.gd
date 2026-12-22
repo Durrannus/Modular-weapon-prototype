@@ -148,7 +148,7 @@ func _run() -> void:
 	p.input.move = Vector2.ZERO
 	_check(absf(v_dagger - Player.MOVE_SPEED) < 1.0, "Dagger: you walk at full speed while attacking (%d)" % roundi(v_dagger))
 
-	# --- Greatsword: 70% speed while swinging ---------------------------------------
+	# --- Greatsword: 50% speed while swinging ---------------------------------------
 	_blade("iron_greatsword")
 	await _still()
 	p.global_position = home
@@ -158,7 +158,7 @@ func _run() -> void:
 	var v_great: float = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_great - Player.MOVE_SPEED * 0.7) < 1.0, "Greatsword: you walk at 70%% speed while swinging (%d of %d)" % [roundi(v_great), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_great - Player.MOVE_SPEED * 0.5) < 1.0, "Greatsword: you walk at 50%% speed while swinging (%d of %d)" % [roundi(v_great), roundi(Player.MOVE_SPEED)])
 	await _still()
 	p.global_position = home
 	# A sweep is half a circle: it hits enemies straight out to each side.
@@ -199,14 +199,14 @@ func _run() -> void:
 	for e in [r1, r2, r3, off]:
 		e.queue_free()
 	await _frames(2)
-	# The lunge reaches a quarter further than the thrusts, and doesn't move you.
-	var far = _slime(Vector2(p._hit_reach() * 1.25 + 12.0 - 4.0, 0))
+	# The lunge reaches a tenth further than the thrusts, and doesn't move you.
+	var far = _slime(Vector2(p._hit_reach() * 1.1 + 12.0 - 4.0, 0))
 	await _frames(2)
 	var before: Vector2 = p.global_position
 	await _swings(2)
 	var two: float = _lost(far)
 	await _swings(3)
-	_check(two == 0.0 and _lost(far) > 0.0, "Rapier: only the lunge reaches an enemy a quarter further out")
+	_check(two == 0.0 and _lost(far) > 0.0, "Rapier: only the lunge reaches an enemy a tenth further out")
 	_check(p.global_position.distance_to(before) < 1.0, "Rapier: the lunge doesn't carry you forward")
 	far.queue_free()
 	await _frames(2)
@@ -257,7 +257,7 @@ func _run() -> void:
 	# --- Sabre: +10% crit chance, wide cuts ----------------------------------------
 	m.build.set_blade("iron_sabre")
 	m.build.changed.emit()
-	_check(is_equal_approx(float(p.weapon["crit"]), SwingBuild.BASE_CRIT + 0.1), "Sabre: 10%% more crit chance (%d%%)" % roundi(float(p.weapon["crit"]) * 100.0))
+	_check(is_equal_approx(float(p.weapon["crit"]), SwingBuild.BASE_CRIT + 0.15), "Sabre: 15%% more crit chance (%d%%)" % roundi(float(p.weapon["crit"]) * 100.0))
 	_blade("iron_sabre")
 	await _still()
 	p.global_position = home

@@ -139,11 +139,11 @@ static var started := false        # the lab file has been read (the real game, 
 ## own, "script:TABLE/key/key" for one inside a table, or a list of those for a
 ## number kept in several places (they all get it). step, lo and hi come from the
 ## unit unless given.
-static func _add(page: String, group: String, label: String, at, unit := "", step := -1.0, lo := -1.0, hi := -1.0, id := "") -> void:
+static func _add(page: String, group: String, label: String, at, unit := "", step := -1.0, lo := -99.0, hi := -1.0, id := "") -> void:
 	var places: Array = at if at is Array else [at]
 	var u: Dictionary = UNITS[unit]
 	var row := {"id": str(places[0]) if id == "" else id, "page": page, "group": group, "label": label, "at": places, "unit": unit,
-		"step": float(u["step"]) if step < 0.0 else step, "lo": float(u["lo"]) if lo < 0.0 else lo, "hi": float(u["hi"]) if hi < 0.0 else hi}
+		"step": float(u["step"]) if step < 0.0 else step, "lo": float(u["lo"]) if lo <= -99.0 else lo, "hi": float(u["hi"]) if hi < 0.0 else hi}
 	row["find"] = _find_words(row)
 	rows.append(row)
 	by_id[row["id"]] = row
@@ -163,6 +163,9 @@ static func _moves(key: String, value: float) -> Array:
 		if is_equal_approx(float(moves[m].get(key, -1.0)), value):
 			out.append("player:MOVES/%s/%s" % [m, key])
 	return out
+
+
+const PUSHES := "Pushes enemies back harder by (below 0: less)"
 
 
 static func _build_rows() -> void:
@@ -201,8 +204,11 @@ static func _build_rows() -> void:
 		_add(p, g, "Reach", "build:SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		if shape == "sabre":
 			_add(p, g, "Extra crit chance", "build:SHAPES/sabre/crit", "%", 0.01, 0.0, 1.0)
-		if shape in ["dagger", "greatsword"]:
+		if shape != "broadsword":
 			_add(p, g, "Walking speed while swinging", "build:SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+		# (22 December 2026: the wider gaps between the types. The broadsword is the middle one: it has neither.)
+		if shape != "broadsword":
+			_add(p, g, PUSHES, "build:SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 
 	p = "Bow"
 	g = "Every bow"
@@ -220,10 +226,12 @@ static func _build_rows() -> void:
 		_add(p, g, "Damage", "build:BOW_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Shooting speed", "build:BOW_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its arrows fly", "build:BOW_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
+		if shape != "shortbow":
+			_add(p, g, "Walking speed while shooting", "build:BOW_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+			_add(p, g, "Arrows in its quiver, against a shortbow's", "build:BOW_SHAPES/%s/quiver" % shape, "%", 0.05, 0.1, 5.0)
+			if shape != "longbow":
+				_add(p, g, PUSHES, "build:BOW_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 	_add(p, "Longbow", "How fast its arrows fly", "build:BOW_SHAPES/longbow/flight", "%", 0.05, 0.2, 3.0)
-	_add(p, "Recurve", "Walking speed while shooting", "build:BOW_SHAPES/recurve/swing_move", "%", 0.05, 0.1, 1.5)
-	_add(p, "Greatbow", "Walking speed while shooting", "build:BOW_SHAPES/greatbow/swing_move", "%", 0.05, 0.1, 1.5)
-	_add(p, "Warbow", "Pushes enemies back harder by", "build:BOW_SHAPES/warbow/mods/knock", "%", 0.05, 0.0, 3.0)
 	g = "Arrowheads"
 	_add(p, g, "Broadhead: damage", "build:ARROW_TYPES/broadhead/damage", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Broadhead: how far they fly", "build:ARROW_TYPES/broadhead/range", "%", 0.05, 0.1, 3.0)
@@ -245,6 +253,8 @@ static func _build_rows() -> void:
 		_add(p, g, "Reach", "build:HAMMER_SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Size of its slam, against the maul's", "build:HAMMER_SHAPES/%s/impact" % shape, "%", 0.05, 0.2, 4.0)
 		_add(p, g, "Walking speed while swinging", "build:HAMMER_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+		if not shape in ["maul", "greathaft"]:
+			_add(p, g, PUSHES, "build:HAMMER_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 
 	p = "Staff"
 	g = "Every staff"
@@ -274,8 +284,12 @@ static func _build_rows() -> void:
 		_add(p, g, "Casting speed", "build:STAFF_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its bolts fly", "build:STAFF_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Spell size", "build:STAFF_SHAPES/%s/size" % shape, "%", 0.05, 0.2, 3.0)
-		if shape in ["wand", "rod", "orb"]:
+		if shape in ["wand", "rod", "orb", "knot"]:
 			_add(p, g, "How fast its bolts fly", "build:STAFF_SHAPES/%s/flight" % shape, "%", 0.05, 0.2, 3.0)
+		if not shape in ["apprentice", "storm"]:
+			_add(p, g, "Walking speed while casting", "build:STAFF_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+			if shape != "rod":
+				_add(p, g, PUSHES, "build:STAFF_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 	g = "Crystal cuts"
 	_add(p, g, "Cluster: damage", "build:CRYSTAL_TYPES/cluster/damage", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Cluster: casting speed", "build:CRYSTAL_TYPES/cluster/speed", "%", 0.05, 0.1, 3.0)
@@ -320,6 +334,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Shooting speed gained each second", "build:STEADY_RATE", "%", 0.01, 0.01, 2.0)
 	_add(p, g, "The most it gives", "build:STEADY_CAP", "%", 0.05, 0.05, 3.0)
 	_add(p, g, "Every Hit: each arrow that lands adds", "build:STEADY_HIT", "%", 0.01, 0.0, 1.0)
+	_add(p, "Every bow rune", "Volley and Arrow Rain: the bow is drawn for", "player:RUNE_DRAW", "s", 0.02, 0.0, 1.0)
 	g = "Volley"
 	_add(p, g, "Each arrow, against a normal arrow", "build:VOLLEY_DAMAGE", "%")
 	_add(p, g, "Cliffstone Limbs: each hit takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)

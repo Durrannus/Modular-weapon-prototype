@@ -486,7 +486,7 @@ func tick(delta: float, busy: bool) -> void:
 			continue
 		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
 		# rune (a rune's button brings the weapon back), nor before the click that closed a menu has come up.
-		var free: bool = _has(i, h.slot) and p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and p.snipe_button < 0 \
+		var free: bool = _has(i, h.slot) and p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and not p._drawing_rune() \
 			and p.leap_landing.is_empty()
 		if not free:
 			_stop(p, h)

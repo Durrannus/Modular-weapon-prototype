@@ -2824,8 +2824,8 @@ static var NEW_LOOK := true           # (a switch, not in the lab; the checks of
 const NL_RING := Vector2(320, 191)     # the carved ring's middle (dots: the 1280 picture's 640, 382)
 const NL_R := 113.0                    # its radius, to the middle of the band
 const NL_SOCKET := 18.0                # a socket's bronze rim
-const NL_FIT := 92.0                   # the weapon stays within this of the ring's middle: clear of the band and its sockets (version 137)
-const NL_ZOOMS := [2.0, 1.5, 1.0, 0.5] # its sizes, biggest first: 4, 3, 2 or 1 window pixels to each of its own
+const NL_FIT := 97.0                   # the biggest weapon stays within this of the ring's middle: clear of the band (version 137)
+const NL_ZOOM := 1.0                   # ONE SIZE FOR EVERY WEAPON (22 December 2026): two window pixels to each of its own
 const NL_SEAT_ICON := 52               # a seated rune's or thread's icon (window pixels; 60 before version 137)...
 const NL_HOLE := NL_SOCKET - 4.0       # ... cut to a round this far across from its middle, inside the socket's hole
 const NL_LEFT := 17.0                  # the left column
@@ -2891,6 +2891,7 @@ func _draw_forge_new() -> void:
 	_nl_layer("coal_bed")
 	_nl_layer("sparks")
 	_nl_weapon()
+	_nl_ways(stats)
 	_nl_seats(stats)
 	var spirit := Art.texture("spirit/forge/spirit_forge_lit.png")
 	if spirit != null:
@@ -2927,17 +2928,17 @@ func _card_kind(id: String) -> String:
 ## The weapon, the screen's hero: drawn by the join rule's new look (`Joined.hero`: a thin line in each part's rarity
 ## colour, a soft aura behind), INSIDE THE RING (version 137, Darren: "weapons like dagger arent centered in circle
 ## because they are different size they cover the top, make all weapons fit into the circle"; the kit had it hang from
-## y=50 over the ring's top): what is really drawn is centred on the ring's middle, at the biggest of `NL_ZOOMS` (whole
-## window pixels to each of its own) whose corners stay within `NL_FIT` of it, clear of the band and its sockets.
+## y=50 over the ring's top): what is really drawn is centred on the ring's middle.
+## ONE SCALE (22 December 2026, Darren: "when changing hammer parts it makes the hammer look bigger or smaller ... check
+## all weapons dont do this unless the part is actually a bit bigger"): until then each build took the biggest of four
+## sizes that fitted the ring, so a counterweight two pixels longer shrank the whole hammer by a third. Now every
+## weapon, whatever its parts, is drawn at NL_ZOOM, the size at which the longest build of all still fits (`NL_FIT`),
+## so only a part that is drawn bigger looks bigger.
 func _nl_weapon() -> void:
 	SwordArt.Joined.hero = true
 	var size := _frame_size()
 	var drawn := _drawn_rect(size)
-	zoom = NL_ZOOMS[NL_ZOOMS.size() - 1]
-	for z: float in NL_ZOOMS:
-		if (drawn.size * z * 0.5).length() <= NL_FIT:
-			zoom = z
-			break
+	zoom = NL_ZOOM
 	var top := ((NL_RING - drawn.get_center() * zoom) * 2.0).round() * 0.5
 	sword_top = top
 	sword_size = size * zoom
@@ -2981,6 +2982,67 @@ func _nl_seat_icon(id: String, mid: Vector2, tint: Color) -> void:
 		pts.append(p)
 		uvs.append((p - at) / size)
 	root.draw_colored_polygon(pts, tint, uvs, tex)
+
+
+## WHICH WAY IT WORKS (22 December 2026, Darren: "need a clearer way to show which way threads and runes affect ...
+## maybe a little arrow as part of the circle"). Every seat's circle has a small arrow growing out of its rim towards the
+## next seat, the way the ring is read. It is dull bronze while nothing passes that way. A thread at work has it bright, with a
+## lit line along the ring's band to the rune it changes and a second arrowhead coming in at that rune's circle, so
+## the pair is one picture whatever stands between them. An arrow is a triangle NL_ARROW_W wide on the rim, its tip NL_ARROW off it, shorter
+## where the seats stand close. The last seat has none (nothing comes after it).
+const NL_ARROW := 12.0
+const NL_ARROW_W := 9.0           # (half its width)
+const NL_WAY_DULL := Color8(150, 104, 62)
+const NL_WAY_LIT := Color8(255, 206, 110)
+const NL_WAY_EDGE := Color8(12, 7, 6)
+
+
+## [the arrow out of seat `i`'s circle, or into it (`into`)] as three points: the tip, then the two on the wider side.
+func nl_arrow(i: int, into := false) -> PackedVector2Array:
+	var n := build.line.size()
+	var j := i - 1 if into else i + 1
+	if i < 0 or i >= n or j < 0 or j >= n:
+		return PackedVector2Array()
+	var rim := NL_SOCKET + 1.5
+	var a := deg_to_rad(nl_seat_angle(i))
+	var gap := deg_to_rad(absf(nl_seat_angle(j) - nl_seat_angle(i))) * NL_R - rim * 2.0     # (the band free between the two)
+	var tall := clampf(gap * 0.5 - 1.0, 4.0, NL_ARROW)
+	var near := rim - 2.5                       # (its foot goes in under the rim, so it is one shape with the circle)
+	var at := func(along: float, off: float) -> Vector2:
+		var b := a + (-along if into else along) / NL_R
+		return NL_RING + Vector2(cos(b), sin(b)) * (NL_R + off)
+	if into:
+		return PackedVector2Array([at.call(rim + 0.5, 0.0), at.call(rim + tall, NL_ARROW_W), at.call(rim + tall, -NL_ARROW_W)])
+	return PackedVector2Array([at.call(rim + tall, 0.0), at.call(near, NL_ARROW_W), at.call(near, -NL_ARROW_W)])
+
+
+func _nl_ways(stats: Dictionary) -> void:
+	var n := build.line.size()
+	var from := {}      # the seats of the threads at work
+	var to := {}
+	for pair in links(stats):
+		from[int(pair[0])] = true
+		to[int(pair[1])] = true
+		var a := deg_to_rad(nl_seat_angle(int(pair[0]))) + (NL_SOCKET + 2.0) / NL_R
+		var b := deg_to_rad(nl_seat_angle(int(pair[1]))) - (NL_SOCKET + 8.0) / NL_R
+		if b > a:
+			root.draw_arc(NL_RING, NL_R, a, b, 48, NL_WAY_EDGE, 5.0)
+			root.draw_arc(NL_RING, NL_R, a, b, 48, NL_WAY_LIT, 2.5)
+	for i in n:
+		_nl_arrow(nl_arrow(i), NL_WAY_LIT if from.has(i) else NL_WAY_DULL)
+		if to.has(i):
+			_nl_arrow(nl_arrow(i, true), NL_WAY_LIT)
+
+
+func _nl_arrow(pts: PackedVector2Array, col: Color) -> void:
+	if pts.is_empty():
+		return
+	var mid := (pts[0] + pts[1] + pts[2]) / 3.0
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p + (p - mid).normalized() * 2.5)
+	root.draw_colored_polygon(out, NL_WAY_EDGE)
+	root.draw_colored_polygon(pts, col)
 
 
 ## The sockets in the ring: a bronze rim, a dark hole with its shadow, the fitted icon (clipped to the hole), an active

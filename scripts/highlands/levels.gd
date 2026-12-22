@@ -511,7 +511,7 @@ func landed(p, e, crit: bool, boosted: Dictionary, was: float) -> void:
 
 ## Is player p in the middle of a move that Unmoved keeps going: a swing, a held rune, a Snipe's draw or a Leap?
 func unmoved(p) -> bool:
-	return has_p(p, "unmoved") and (int(p.current_step) >= 0 or int(p.hold_button) >= 0 or int(p.snipe_button) >= 0 or not (p.leap_landing as Dictionary).is_empty())
+	return has_p(p, "unmoved") and (int(p.current_step) >= 0 or int(p.hold_button) >= 0 or p._drawing_rune() or not (p.leap_landing as Dictionary).is_empty())
 
 
 ## Plate: does player p's bronze plate soak this hit, whole? It breaks, and grows back PLATE_BACK later.

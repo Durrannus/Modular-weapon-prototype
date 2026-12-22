@@ -22,12 +22,31 @@ const FLOW_BLOW := 10        # 10-15: the blow
 const FLOW_BACK := 16        # 16-17: back to standing
 
 
+## FEET THAT STAY PUT UNDER THE HAMMER (22 December 2026, Darren: "character wobbles when attacking with the hammer").
+## In the hammer's approved blow the boots stand a few pixels away from the standing frame's from picture to picture. No
+## picture is changed: each of columns 8 to 17 is moved by this much across (and STEADY_DOWN down), measured by the
+## art thread, so the boots stay where they stood. By body, then seen from the south, east and north; not asked for a
+## blow laid on walking legs, which stands on its own hips.
+const STEADY := {
+	"man": [[1, -1, -1, -1, -1, 0, 0, 0, 1, 1], [0, 0, 0, 0, 0, 0, 0, 0, 4, 1], [0, -3, -3, -3, -3, -3, -3, -2, -3, -1]],
+	"woman": [[0, -2, -1, -1, -1, -1, -1, -1, 0, 0], [0, 0, 0, 0, 0, 0, -1, -1, 4, 1], [0, -4, -4, -4, -4, -4, -3, -1, -3, 1]],
+}
+const STEADY_DOWN := {"man": [1, 16]}      # [row, column]: one pixel down
+
+
+## How far the approved frame at this row and column is moved so the feet stay put, in its own pixels.
+static func steady(body: String, kind: String, row: int, col: int) -> Vector2:
+	if kind != "hammer" or row > 2 or col < FLOW_READY or not STEADY.has(body):
+		return Vector2.ZERO
+	return Vector2(float(STEADY[body][row][clampi(col - FLOW_READY, 0, 9)]), 1.0 if STEADY_DOWN.get(body, []) == [row, col] else 0.0)
+
+
 static func book() -> Dictionary:
 	return Art.json(DIR + "held.json")
 
 
 ## The table a weapon's head is in, by kind.
-static func _head_shape(weapon: Dictionary) -> String:
+static func head_shape(weapon: Dictionary) -> String:
 	var id := str(weapon.get("blade", ""))
 	SwingBuild.know(id)      # (a found part's entry is made the first time its id is met: version 121)
 	for table in [SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS]:
@@ -40,7 +59,7 @@ static func _head_shape(weapon: Dictionary) -> String:
 static func pick(weapon: Dictionary) -> Array:
 	var kind := str(weapon.get("weapon", "sword"))
 	var items: Dictionary = book().get("items", {})
-	var shape := _head_shape(weapon)
+	var shape := head_shape(weapon)
 	var metal := SwingBuild.metal_of(str(weapon.get("blade", "")))
 	var plain := ""       # the kind's example with no shapes of its own: every other shape
 	var chosen := ""
@@ -107,8 +126,8 @@ static func dir_name(facing: String) -> String:
 ## its approved time ("ms"), so the blow lands, or the arrow or bolt leaves, as the hit column starts.
 static func blow_column(ms: Array, hit: int, first: int, t: float, hit_at: float, end: float) -> int:
 	if t < hit_at and hit > first:
-		return _share(ms, first, hit, clampf(t / maxf(hit_at, 0.001), 0.0, 0.9999))
-	return _share(ms, hit, FLOW_BACK, clampf((t - hit_at) / maxf(end - hit_at, 0.001), 0.0, 0.9999))
+		return share_column(ms, first, hit, clampf(t / maxf(hit_at, 0.001), 0.0, 0.9999))
+	return share_column(ms, hit, FLOW_BACK, clampf((t - hit_at) / maxf(end - hit_at, 0.001), 0.0, 0.9999))
 
 
 ## The approved time (ms) of the columns from `first` up to the hit column: the readying and the wind-up.
@@ -119,7 +138,8 @@ static func windup_ms(ms: Array, hit: int, first: int) -> float:
 	return total
 
 
-static func _share(ms: Array, from: int, to: int, share: float) -> int:
+## Which of the columns `from` up to (not) `to` shows at this share (0 to 1) of their approved times together.
+static func share_column(ms: Array, from: int, to: int, share: float) -> int:
 	var total := 0.0
 	for c in range(from, to):
 		total += float(ms[c]) if c < ms.size() else 100.0

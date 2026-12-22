@@ -670,7 +670,7 @@ func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
 ## small arrow for each the quiver holds, pale while it is there and dark once shot; while it reloads, a thin bar
 ## filling in their place.
 func _draw_arrows(p, at: Vector2, fade: float) -> void:
-	var most := int(p.QUIVER)
+	var most: int = p.quiver_most()
 	if most <= 0:
 		return
 	var ink: Color = Color(Plain.CREAM, fade)
