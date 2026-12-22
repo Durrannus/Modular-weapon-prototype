@@ -38,6 +38,7 @@ const BUTTONS := [
 	{"button": "D-pad down (weapon in hand)", "how": ["btn", JOY_BUTTON_DPAD_DOWN], "means": "the tool held last", "read": "back", "did": "slot"},
 	{"button": "L3 (left stick click)", "how": ["btn", JOY_BUTTON_LEFT_STICK], "means": "inventory", "read": "", "did": "inventory"},
 	{"button": "R3 (right stick click)", "how": ["btn", JOY_BUTTON_RIGHT_STICK], "means": "swap weapon", "read": "", "did": "swap"},
+	{"button": "R3 held (right stick held down)", "how": ["btn", JOY_BUTTON_RIGHT_STICK], "hold": 36, "means": "whole map", "read": "", "did": "the map", "not": ["swap"]},   # (version 138: held MAP_HOLD seconds)
 ]
 
 # The rebinding: action, old button, new button, what to read and see. (Steam Deck back grips: L4, R4, L5, R5 are
@@ -148,7 +149,7 @@ func _beside_station(kind: String) -> Vector2:
 
 
 ## What the game made of the press, and what came of it.
-func _watch(how: Array, down := true) -> Dictionary:
+func _watch(how: Array, hold := 10) -> Dictionary:
 	var g = b._game()
 	var p = b._player()
 	var inp = p.input
@@ -158,14 +159,14 @@ func _watch(how: Array, down := true) -> Dictionary:
 	var read := {}
 	var seen := {"swing": false, "aim": Vector2.ZERO, "reload": false}
 	_push(how, true)
-	for t in WATCH_TICKS:
+	for t in maxi(WATCH_TICKS, hold + 14):
 		await b.pad.frames(1)
 		_read_into(inp, read)
 		if p.current_step >= 0 or p.step_index != before["steps"]:
 			seen["swing"] = true
 		if float(p.get("reload_t")) > 0.0:
 			seen["reload"] = true
-		if t == 10:
+		if t == hold:
 			seen["aim"] = p.aim_dir
 			_push(how, false)
 	await b.pad.frames(4)
@@ -232,7 +233,7 @@ func _check(c: Dictionary) -> void:
 		if not p.ability_ready(rune_k):
 			did = ""
 			r["note"] = "no rune on this button for the %s in hand, so only the press is checked" % b._game().builds[0].weapon()
-	var w := await _watch(c["how"])
+	var w := await _watch(c["how"], int(c.get("hold", 10)))
 	r["read_as"] = w["read"]
 	r["happened"] = w["happened"]
 	var problems := []
@@ -240,6 +241,9 @@ func _check(c: Dictionary) -> void:
 		problems.append("the game did not read it as %s" % c["means"])
 	if did != "" and not (w["happened"] as Array).has(did):
 		problems.append("nothing came of it (wanted: %s)" % _did_words(did))
+	for unwanted in c.get("not", []):
+		if (w["happened"] as Array).has(unwanted):
+			problems.append("it also did what it should not: %s" % _did_words(str(unwanted)))
 	if not problems.is_empty():
 		r["ok"] = false
 		r["note"] = ("; ".join(problems) + ("; " + r["note"] if r["note"] != "" else "")).strip_edges()
@@ -252,7 +256,7 @@ func _did_words(did: String) -> String:
 	return {"moved": "the player walks", "aimed": "the aim turns", "swing": "a blow starts", "dodge": "a dodge starts",
 		"rune0": "the rune goes off", "rune1": "the rune goes off", "rune2": "the rune goes off", "station": "the smelter's screen opens",
 		"reload": "the bow reloads", "pause": "the pause menu opens", "slot": "the bar's slot moves", "weapon": "the weapon comes to the hand",
-		"inventory": "the inventory opens", "swap": "the next weapon is carried"}.get(did, did)
+		"inventory": "the inventory opens", "swap": "the next weapon is carried", "the map": "the whole map opens"}.get(did, did)
 
 
 func _say_buttons() -> void:
@@ -261,7 +265,6 @@ func _say_buttons() -> void:
 		if r["ok"]:
 			good += 1
 	b._note("%d of %d buttons and sticks did what their binding says" % [good, buttons.size()])
-	b._note("the whole map has no controller button for a character on the starting kit (R3 swaps weapons instead): known bug, M on keys only")
 
 
 func _find_rebind_screen() -> bool:
