@@ -126,7 +126,7 @@ var _taken := {}
 ## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
 ## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
 var seen_ore := {}
-## BASE BUILDING (the build version after 140; build.gd owns these and saves them as the world's "built"): what a paint
+## BASE BUILDING (version 143; build.gd owns these and saves them as the world's "built"): what a paint
 ## job needs of what the players built. `laid`: tile number -> a floor's material; `clad`: a rock tile's number -> the
 ## material of the wall piece covering it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
 ## (build_pieces.gd says what the numbers mean). Each is only ever swapped for a new dictionary, never changed in place.

@@ -1,5 +1,5 @@
 extends RefCounted
-## BASE BUILDING'S PIECES (the build version after 140): what can be built, as plain data, and the thin wall's rule.
+## BASE BUILDING'S PIECES (version 143): what can be built, as plain data, and the thin wall's rule.
 ## Nothing here knows the game: build.gd (placing, taking down, saving), build_art.gd (a wall tile's picture),
 ## build_paint.gd (floors and rock coverings painted into the land, on the painting threads), tools.gd (the bar) and
 ## stations.gd (the recipes) all read it.

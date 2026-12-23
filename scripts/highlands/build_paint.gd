@@ -1,5 +1,5 @@
 extends RefCounted
-## BASE BUILDING PAINTED INTO THE LAND (the build version after 140): laid floors, and wall pieces put on standing rock
+## BASE BUILDING PAINTED INTO THE LAND (version 143): laid floors, and wall pieces put on standing rock
 ## (coverings), are part of a chunk's own picture, so the land's light falls on them as on any ground and rock, and
 ## nothing is cut off at a tile's edge (Darren, 22 December 2026: all light fades).
 ##

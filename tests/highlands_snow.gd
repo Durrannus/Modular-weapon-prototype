@@ -294,6 +294,24 @@ func _mouth(maps: Array) -> void:
 		var names: Array = m.decals.map(func(d): return str(d["n"]))
 		_check(names.has("trample") and names.has("tracks_e") and names.has("tracks_ne"), "world %d: trodden snow in front of it and paw prints leading off" % m.seed_value)
 		_check(m.changes()["added"].is_empty(), "world %d: and no save holds any of it" % m.seed_value)
+		_check(_reaches_a_path(m), "world %d: the slush runs from the mouth to a footpath without a gap (%d tiles)" % [m.seed_value, m.trodden.size()])
+
+
+## Do the trodden tiles lead, side by side, from the mouth to a footpath? (Version 143: they stopped two or three short.)
+func _reaches_a_path(m: LandMap) -> bool:
+	var ways := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]
+	var foot: Vector2 = m.sites["den"]["den_foot"]
+	var open: Array = [Vector2i((foot / 16.0).floor())]
+	var seen := {open[0]: true}
+	while not open.is_empty():
+		var t: Vector2i = open.pop_back()
+		for d in ways:
+			if m.kind(t.x + d.x, t.y + d.y) == LandMap.PATH:
+				return true
+			if m.trodden.has(t + d) and not seen.has(t + d):
+				seen[t + d] = true
+				open.append(t + d)
+	return false
 
 
 ## Who lives there: every open place in the snow and near it holds hounds, none is empty, and no goblins.
