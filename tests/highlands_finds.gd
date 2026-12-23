@@ -20,10 +20,15 @@ const Night := preload("res://scripts/highlands/night.gd")
 const NightBats := preload("res://scripts/highlands/night_bats.gd")
 const RareElites := preload("res://scripts/highlands/rare_elites.gd")
 const Dowsing := preload("res://scripts/highlands/dowsing.gd")
+const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
+const Errands := preload("res://scripts/highlands/errands.gd")
+const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const Nib := preload("res://scripts/highlands/nib.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
@@ -128,6 +133,15 @@ func _plans() -> void:
 			held[s["holds"]] = true
 		_check(held.size() == plan.size() and held.keys().all(func(id): return Accessories.POOL.has(id)), "  each with an accessory, no two the same")
 		_check(plan.all(func(s): return g.den.nib.caches.all(func(c): return Vector2(c["tile"]).distance_to(Vector2(s["tile"])) >= 9.0)), "  none on a buried cache")
+		# (The small sites, the streams, the Sparks, the mites' nests, the trees by the cave and the waystones came with others' versions.)
+		var others: Array = []
+		for t in g.spark_plan["spots"].map(func(o): return o["tile"]) + g.sparks.spots.map(func(o): return o.tile) + g.mite_plan.map(func(n): return n["home"]) + g.waystone_plan.map(func(w): return w["tile"]):
+			others.append([Vector2(t), 9.0])
+		for t in g.home_trees:
+			others.append([Vector2(t[1], t[2]) / 16.0, 4.0])
+		for c in SitesPlan.clear_of(g.sites_plan) + Errands.clear_of(g.map):
+			others.append([Vector2(c[0]), float(c[1])])
+		_check(others.size() > 20 and plan.all(func(s): return others.all(func(o): return (o[0] as Vector2).distance_to(Vector2(s["tile"])) >= o[1])), "  and clear of all %d things of the others" % others.size())
 		await _end(g)
 
 
@@ -191,6 +205,7 @@ func _pip() -> void:
 		top = Shop.top_for(k, 17, top)
 		seen = seen and k / 2 >= top and k / 2 < top + Shop.ROWS_MOST
 	_check(seen and top == 0 and Shop.top_for(11, 12, 0) == 0, "with more than six rows it scrolls, and the picked thing always shows")
+	await _shop_by_hand(g, folk.shop)
 	for level in 12:
 		g.levels.level = level
 		_check(folk.second_ware() != folk.ware(), "(level %d: never the same one twice)" % level)
@@ -212,6 +227,50 @@ func _pip() -> void:
 	_check(nib.hidden() == 0 and not ("cache_map" in folk.shop.items()) and folk.buy(0, "cache_map") != "", "when all are known he has no more maps")
 	_check(spent == Wares.MAP_PRICE * 9 and nib.data()["caches"].size() == 10, "ten maps, ten caches, kept with the world")
 	await _end(g)
+
+
+## The longest stock there is, by controller, by the mouse's wheel and by the mouse, and turned to what he buys and back.
+func _shop_by_hand(g, shop) -> void:
+	g.owned[0].append(SwingBuild.found_id("dagger", "common", "tin", 0))
+	shop.open(0)
+	for i in 20:
+		await process_frame
+	var n: int = shop.items().size()
+	var met := {}
+	for k in n * 2:
+		met[shop.row] = true
+		_push(shop, JOY_BUTTON_DPAD_DOWN if k % 2 == 1 else JOY_BUTTON_DPAD_RIGHT)
+		await process_frame
+		if not shop.rects.any(func(r): return int(r[1]) == shop.row):
+			met["lost"] = true
+	_check(n > 12 and met.size() == n and not met.has("lost"), "a controller gets to all %d things, and the picked one is always drawn (%d)" % [n, met.size()])
+	while shop.row >= 2:
+		_push(shop, JOY_BUTTON_DPAD_UP)
+	await process_frame
+	await process_frame
+	for k in shop.ROWS_MOST:
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.pressed = true
+		shop._input(w)
+	await process_frame
+	await process_frame
+	_check(shop.top > 0 and shop.rects.any(func(r): return int(r[1]) >= shop.ROWS_MOST * 2) and shop.rects.all(func(r): return shop.box(n).encloses(r[0])), "the wheel scrolls it, and what shows is what the mouse can press (from row %d)" % shop.top)
+	_push(shop, JOY_BUTTON_X)
+	await process_frame
+	_check(shop.selling and shop.top == 0 and shop.row == 0 and shop.items().size() == 1, "X: what he buys, from its top")
+	_push(shop, JOY_BUTTON_X)
+	await process_frame
+	_check(not shop.selling and shop.items().size() == n and shop.row == 0, "and back")
+	shop.close()
+
+
+func _push(shop, button: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		shop._input(e)
 
 
 # --- The Dowsing Rod -----------------------------------------------------------------------------------------------------
@@ -486,19 +545,32 @@ func _saved() -> void:
 	await _frames(4)
 	g.stashes.undo(0, 0)
 	g.den.nib.chart()
-	var world: Dictionary = g.stashes.world_data()
+	var world: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
+	var plan: Array = g.stash_plan
 	var nib: Dictionary = g.den.nib.data()
-	g.stashes.set_world_data({})
-	_check(not g.stashes.is_undone(0), "(an older world: every bundle is tied)")
-	g.stashes.set_world_data(JSON.parse_string(JSON.stringify(world)))
-	_check(g.stashes.is_undone(0) and not g.stashes.is_undone(1), "the world remembers which are undone")
-	for bad in [{"stashes": 3}, {"stashes": [1, [2], ["a", "b", 3]]}, {"stashes": [[0, 0]]}]:
-		g.stashes.set_world_data(bad)
-	_check(g.stashes.undone.is_empty(), "a broken save is no trouble")
+	_check(world["stashes"].size() == plan.size() and int(world["stashes"][0][3]) == 1 and int(world["stashes"][1][3]) == 0, "the world's save has where each bundle lies and which is undone")
+	for bad in [[1, [2], ["a", "b", "ashen_locket", 0]], [[0, 0, "no such thing", 0]], [[-4, 9, "ashen_locket", 1]]]:
+		_check(StashPlan.make(g.map, [], [], {}, bad).is_empty(), "a broken save is no trouble")
 	_check(nib["caches"].size() == 1 and nib["caches"][0][2] == "found", "and the cross Pip made")
 	# Words.
 	var st = g.stations
 	g.tools.bag_of(0).add("tin_ore", 4)
 	_check(st.why_not(0, "tin_bar").begins_with("It needs fuel"), "no wood: %s" % st.why_not(0, "tin_bar"))
 	_check(ItemArt.size("item_wood") != Vector2.ZERO, "and the wood's picture stands before it")
+	_check(st.screen.sort_of("feathered_boots") == "Boots", "the workbench calls the Feathered Boots boots")
+	await _end(g)
+	# The same world opened again, with a bundle moved in its save: the save is believed, not the dice.
+	world["stashes"][2][0] = float(plan[2]["tile"].x + 1)
+	g = _game(WORLD, 1, false, world)
+	await _frames(4)
+	_check(g.stash_plan.size() == plan.size() and g.stash_plan[2]["tile"] == plan[2]["tile"] + Vector2i(1, 0) and g.stash_plan[1]["holds"] == plan[1]["holds"], "opened again, they lie where the save says")
+	_check(g.stashes.is_undone(0) and not g.stashes.is_undone(1), "and the one undone stays undone")
+	await _end(g)
+	# A world from before there were any, where somebody has dug just where the first would lie.
+	world.erase("stashes")
+	var there: Vector2i = plan[0]["tile"]
+	world["dug"] = (world["dug"] if world.get("dug") is Array else []) + [(there.y - 2) * LandMap.SIZE + there.x]
+	g = _game(WORLD, 1, false, world)
+	await _frames(4)
+	_check(g.stash_plan.size() >= 3 and not g.stash_plan.any(func(o): return o["tile"] == there) and g.stashes.undone.is_empty(), "an older world gets its own, all tied, none where the players have been digging")
 	await _end(g)

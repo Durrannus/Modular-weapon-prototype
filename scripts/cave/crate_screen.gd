@@ -12,6 +12,7 @@ extends CanvasLayer
 const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Pad := preload("res://scripts/input_setup.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
 
 const COLS := 4                       # as every chest: 4 by 2
@@ -211,7 +212,7 @@ func _input(event: InputEvent) -> void:
 				_tell(i, ["crate", over])
 			get_viewport().set_input_as_handled()
 		elif event.is_pressed() and not event.is_echo() and ((event is InputEventKey and (event as InputEventKey).physical_keycode in [KEY_ESCAPE, KEY_BACKSPACE, KEY_TAB]) \
-				or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_START])):
+				or Pad.is_pad(event, "menu_back") or Pad.is_pad(event, "pause")):
 			_tell(i, ["crate"])
 			get_viewport().set_input_as_handled()
 		return

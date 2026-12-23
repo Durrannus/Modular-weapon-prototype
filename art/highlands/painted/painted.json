@@ -1340,6 +1340,426 @@
     70
    ],
    "kind": "thing"
+  },
+  "rubble_a": {
+   "rect": [
+    4057,
+    1,
+    58,
+    28
+   ],
+   "foot": [
+    29,
+    27
+   ],
+   "stands_x": 29,
+   "ground_shadow": true,
+   "low": [
+    0,
+    57,
+    27
+   ],
+   "kind": "low"
+  },
+  "rubble_a_snow": {
+   "rect": [
+    4116,
+    1,
+    58,
+    28
+   ],
+   "foot": [
+    29,
+    27
+   ],
+   "stands_x": 29,
+   "ground_shadow": true,
+   "low": [
+    0,
+    57,
+    27
+   ],
+   "kind": "low"
+  },
+  "rubble_b": {
+   "rect": [
+    4175,
+    1,
+    52,
+    25
+   ],
+   "foot": [
+    26,
+    24
+   ],
+   "stands_x": 26,
+   "ground_shadow": true,
+   "low": [
+    1,
+    51,
+    24
+   ],
+   "kind": "low"
+  },
+  "rubble_b_snow": {
+   "rect": [
+    4228,
+    1,
+    52,
+    25
+   ],
+   "foot": [
+    26,
+    24
+   ],
+   "stands_x": 26,
+   "ground_shadow": true,
+   "low": [
+    1,
+    51,
+    24
+   ],
+   "kind": "low"
+  },
+  "rubble_c": {
+   "rect": [
+    4281,
+    1,
+    45,
+    28
+   ],
+   "foot": [
+    22,
+    27
+   ],
+   "stands_x": 22,
+   "ground_shadow": true,
+   "low": [
+    0,
+    44,
+    27
+   ],
+   "kind": "low"
+  },
+  "rubble_c_snow": {
+   "rect": [
+    4327,
+    1,
+    45,
+    28
+   ],
+   "foot": [
+    22,
+    27
+   ],
+   "stands_x": 22,
+   "ground_shadow": true,
+   "low": [
+    0,
+    44,
+    27
+   ],
+   "kind": "low"
+  },
+  "bones_a": {
+   "rect": [
+    4373,
+    1,
+    20,
+    10
+   ],
+   "foot": [
+    10,
+    9
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    0,
+    19,
+    9
+   ],
+   "kind": "low"
+  },
+  "bones_a_snow": {
+   "rect": [
+    4394,
+    1,
+    20,
+    10
+   ],
+   "foot": [
+    10,
+    9
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    0,
+    19,
+    9
+   ],
+   "kind": "low"
+  },
+  "bones_b": {
+   "rect": [
+    4415,
+    1,
+    20,
+    10
+   ],
+   "foot": [
+    10,
+    9
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    1,
+    18,
+    9
+   ],
+   "kind": "low"
+  },
+  "bones_b_snow": {
+   "rect": [
+    4436,
+    1,
+    20,
+    10
+   ],
+   "foot": [
+    10,
+    9
+   ],
+   "stands_x": 10,
+   "ground_shadow": true,
+   "low": [
+    1,
+    18,
+    9
+   ],
+   "kind": "low"
+  },
+  "bones_c": {
+   "rect": [
+    4457,
+    1,
+    16,
+    13
+   ],
+   "foot": [
+    8,
+    12
+   ],
+   "stands_x": 8,
+   "ground_shadow": true,
+   "low": [
+    2,
+    15,
+    12
+   ],
+   "kind": "low"
+  },
+  "bones_c_snow": {
+   "rect": [
+    4474,
+    1,
+    16,
+    13
+   ],
+   "foot": [
+    8,
+    12
+   ],
+   "stands_x": 8,
+   "ground_shadow": true,
+   "low": [
+    2,
+    15,
+    12
+   ],
+   "kind": "low"
+  },
+  "scrap_a": {
+   "rect": [
+    4491,
+    1,
+    137,
+    74
+   ],
+   "foot": [
+    68,
+    73
+   ],
+   "stands_x": 68,
+   "ground_shadow": true,
+   "low": [
+    15,
+    125,
+    73
+   ],
+   "kind": "thing"
+  },
+  "scrap_a_snow": {
+   "rect": [
+    4629,
+    1,
+    137,
+    74
+   ],
+   "foot": [
+    68,
+    73
+   ],
+   "stands_x": 68,
+   "ground_shadow": true,
+   "low": [
+    15,
+    125,
+    73
+   ],
+   "kind": "thing"
+  },
+  "scrap_b": {
+   "rect": [
+    4767,
+    1,
+    113,
+    67
+   ],
+   "foot": [
+    56,
+    66
+   ],
+   "stands_x": 56,
+   "ground_shadow": true,
+   "low": [
+    10,
+    109,
+    66
+   ],
+   "kind": "thing"
+  },
+  "scrap_b_snow": {
+   "rect": [
+    4881,
+    1,
+    113,
+    67
+   ],
+   "foot": [
+    56,
+    66
+   ],
+   "stands_x": 56,
+   "ground_shadow": true,
+   "low": [
+    10,
+    109,
+    66
+   ],
+   "kind": "thing"
+  },
+  "scrap_c": {
+   "rect": [
+    4995,
+    1,
+    92,
+    63
+   ],
+   "foot": [
+    46,
+    62
+   ],
+   "stands_x": 46,
+   "ground_shadow": true,
+   "low": [
+    1,
+    78,
+    62
+   ],
+   "kind": "thing"
+  },
+  "scrap_c_snow": {
+   "rect": [
+    5088,
+    1,
+    92,
+    63
+   ],
+   "foot": [
+    46,
+    62
+   ],
+   "stands_x": 46,
+   "ground_shadow": true,
+   "low": [
+    1,
+    78,
+    62
+   ],
+   "kind": "thing"
+  },
+  "post": {
+   "rect": [
+    5181,
+    1,
+    32,
+    45
+   ],
+   "foot": [
+    16,
+    44
+   ],
+   "stands_x": 16,
+   "ground_shadow": true,
+   "low": [
+    3,
+    29,
+    44
+   ],
+   "kind": "thing"
+  },
+  "post_snow": {
+   "rect": [
+    5214,
+    1,
+    32,
+    45
+   ],
+   "foot": [
+    16,
+    44
+   ],
+   "stands_x": 16,
+   "ground_shadow": true,
+   "low": [
+    3,
+    29,
+    44
+   ],
+   "kind": "thing"
+  },
+  "barrel": {
+   "rect": [
+    5247,
+    1,
+    41,
+    56
+   ],
+   "foot": [
+    20,
+    55
+   ],
+   "stands_x": 20,
+   "ground_shadow": true,
+   "low": [
+    6,
+    34,
+    55
+   ],
+   "kind": "thing"
   }
  },
  "noise": {

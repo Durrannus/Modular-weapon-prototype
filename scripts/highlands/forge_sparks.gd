@@ -126,12 +126,13 @@ func setup(plan: Dictionary, saved = null, fits := true) -> void:
 
 
 ## Has a later version put a place of its own where this Spark lies buried (the Deep Quarry, version 146: older worlds have
-## it too)? Its rock belongs to a sealed place now, or only a bronze pickaxe breaks it. One already dug free stays.
+## it too)? Its rock belongs to a sealed place now, only a bronze pickaxe breaks it, or none does (the rock a stream comes
+## out of: `LandMap.keeps`). One already dug free stays.
 func _built_over(tile: Vector2i) -> bool:
 	if not LandMap.rocky(map.kind(tile.x, tile.y)):
 		return false
 	for t: Vector2i in SparkPlan.room(tile):
-		if map.veil_at(t.x, t.y) >= 0 or map.is_granite(t.x, t.y):
+		if map.veil_at(t.x, t.y) >= 0 or map.is_granite(t.x, t.y) or map.fixed(t.x, t.y):
 			return true
 	return false
 

@@ -1768,7 +1768,7 @@ func _keepers() -> void:
 		if str(finds.spots[i]["id"]) == "split":
 			k = i
 	var p = g.players[0]
-	_check(k >= 0 and not ("split" in g.owned[0]) and finds.spots[k]["node"].visible, "the Split thread lies in the Old Quarry for a new character")
+	_check(k >= 0 and not ("split" in g.owned[0]) and finds.lies(k), "the Split thread lies in the Old Quarry for a new character")
 	p.global_position = (finds.spots[k]["foot"] as Vector2) * 2.0 + Vector2(0, 22)
 	p.input.stick_aim = Vector2.UP
 	p.input.move = Vector2.ZERO
@@ -1777,16 +1777,16 @@ func _keepers() -> void:
 	_check(p.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Take the Split thread"), "standing at it, it can be taken (%s)" % str(g.ui.prompts))
 	await _press(p, "interact_pressed")
 	await _frames(2)
-	_check("split" in g.owned[0] and not finds.spots[k]["node"].visible, "the interact button takes it: theirs at the forge, gone from the ground")
+	_check("split" in g.owned[0] and not finds.lies(k), "the interact button takes it: theirs at the forge, gone from its slab")
 	var me: Dictionary = g._character_now(0)
 	_check("split" in me.get("owned", []), "their save keeps it")
 	await _leave(g)
 	g = _game(424242, 1, false, [me])
 	await _frames(5)
 	var gone := true
-	for spot in g.finds.spots:
-		if str(spot["id"]) == "split":
-			gone = not spot["node"].visible
+	for i in g.finds.spots.size():
+		if str(g.finds.spots[i]["id"]) == "split":
+			gone = not g.finds.lies(i)
 	_check(gone and "split" in g.owned[0], "played again, it is still theirs and does not lie there for them")
 	await _leave(g)
 

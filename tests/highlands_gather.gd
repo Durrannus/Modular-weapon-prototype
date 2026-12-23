@@ -101,7 +101,7 @@ func _gathering() -> void:
 		var got := ""
 		for key in m.picked:
 			got = str(key)
-		_check(m.changes().get("picked", []).size() == m.picked.size(), "the world save holds what was gathered")
+		_check(m.changes().get("picked", []).size() == m.picked.values().filter(func(v): return float(v) < LandMap.NEVER).size(), "the world save holds what was gathered")
 		var cut := Painter.paint(m, cx, cy)
 		var differs := whole.get_data() != cut.get_data()
 		_check(differs, "the bush is painted out of the ground, its cut stems left in its place")
@@ -157,8 +157,13 @@ func _gathering() -> void:
 		_check(tools.tool_of(0) == "mallet" and found.has("plant"), "with the mallet, which has nothing of its own there, the bush is gathered")
 		m._plants_by_chunk[ck] = kept
 	# The pad: the attack button (X or the right trigger) works the tool in the hand (version 96; it was the left trigger).
-	var src := FileAccess.get_file_as_string("res://scripts/player_input.gd")
-	_check(src.contains("\"attack\": return Input.is_joy_button_pressed(device, JOY_BUTTON_X) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT)") and not src.contains("\"work\""),
+	var pad_buttons: Array = []
+	for e in InputMap.action_get_events("attack"):
+		if e is InputEventJoypadButton:
+			pad_buttons.append((e as InputEventJoypadButton).button_index)
+		elif e is InputEventJoypadMotion:
+			pad_buttons.append((e as InputEventJoypadMotion).axis)
+	_check(pad_buttons == [JOY_BUTTON_X, JOY_AXIS_TRIGGER_RIGHT] and not InputMap.has_action("work"),
 		"on a controller the attack button gathers with a tool in the hand (there is no work button any more)")
 	g.queue_free()
 	await _frames(3)

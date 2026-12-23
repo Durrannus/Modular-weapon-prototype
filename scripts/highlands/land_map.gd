@@ -109,12 +109,18 @@ func copper_at(x: int, y: int) -> bool:
 ## every opening of the world.
 var keeps: Array = []
 
+## Tiles somebody keeps clear, or that water runs over (sites_plan.gd: a hut's floor, a pen, a stream): tile -> true. The
+## painter lets no drift of wild plants stand on them. Swapped for a new one, never changed in place; worked out again on
+## every opening of the world.
+var tidy: Dictionary = {}
+
 ## Plants gathered by hand (version 84; Darren, 29 November: "I want flowers to be gatherable too"): a heather bush (one
 ## of `plants`) or a flower (one of the tall clumps in a bed, land_grow.gd flower_clumps()) -> the world's `age` when it
 ## grows back. A gathered plant is painted as what it leaves in the ground. The dictionary is only ever swapped for a
 ## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
 ## ("picked"); `age` too, beside the time of day.
 var picked := {}
+const NEVER := 1.0e12                   # (seconds: an age no world reaches; what never grows back is not in a save)
 ## FELLED TREES GROW BACK (version 133; Darren 18 December: "allow trees to regrow after 3 night cycles but when player
 ## is off screen"): the key of a tree that was felled (thing_key) -> the world's `age` from which it may stand again
 ## (tools.gd puts it back once nobody can see it). Swapped for a new dictionary, never changed in place, as `picked`.
@@ -200,6 +206,7 @@ func frozen(same = null) -> RefCounted:
 	f.walled = walled
 	f.trodden = trodden
 	f.granite = granite
+	f.tidy = tidy
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled
 	f.gone = gone.duplicate() if same == null else same.gone
@@ -593,7 +600,8 @@ func changes() -> Dictionary:
 	var keys: Array = picked.keys()
 	keys.sort()
 	for k in keys:
-		gathered.append([int(k), float(picked[k])])
+		if float(picked[k]) < NEVER:             # (what lies under a small site is worked out each time: sites_plan.gd)
+			gathered.append([int(k), float(picked[k])])
 	var waits: Array = []
 	var trees: Array = regrow.keys()
 	trees.sort()

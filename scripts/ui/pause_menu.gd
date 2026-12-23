@@ -26,8 +26,8 @@ var pauses := true   # false online (set before adding it to the scene)
 func _unhandled_input(event: InputEvent) -> void:
 	var esc: bool = event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_ESCAPE
 	# Start on a controller pauses too (and B backs out of this menu).
-	var start: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_START and pad_start
-	var back: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B and is_open()
+	var start: bool = event.is_pressed() and Pad.is_pad(event, "pause") and pad_start
+	var back: bool = event.is_pressed() and Pad.is_pad(event, "menu_back") and is_open()
 	if locked and not is_open():
 		return
 	# The Settings screen over it takes every press while it is up (B or Esc brings the list back).

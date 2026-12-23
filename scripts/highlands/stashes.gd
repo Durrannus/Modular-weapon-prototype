@@ -1,11 +1,12 @@
 extends "res://scripts/highlands/place.gd"
 ## ACCESSORY STASHES (stash_plan.gd says where): somebody's bundle, tied up and tucked in at the foot of the rocks. Undo
 ## it and an accessory lies there in its beam, one for the squad, as an elite's does (or coins, if everybody playing has
-## that one). Each is undone once; the world's save keeps which ("stashes").
+## that one). Each is undone once; the world's save keeps where they lie and which are undone ("stashes").
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/stash/, tools/new_art/make_finds.py).
 
 const Sfx := preload("res://scripts/sfx.gd")
+const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
 
 const REACH := 44.0
 
@@ -15,8 +16,10 @@ var spots: Array = []
 
 
 func setup(plan_: Array) -> void:
-	# (In a world from before them, not where the players have built or laid something since.)
-	plan = plan_.filter(func(s): return not _built(s["tile"]))
+	plan = plan_
+	for s in plan:
+		if bool(s.get("undone", false)):
+			undone[s["tile"]] = true
 	if plan.is_empty():
 		return
 	_load("stash")
@@ -30,11 +33,6 @@ func setup(plan_: Array) -> void:
 		_block(plan[k]["tile"])
 		spots.append(n)
 		_use(foot + Vector2(0, 4), REACH, 38.0, "Undo the bundle", func(_i): return not is_undone(k), func(i): undo(i, k))
-
-
-func _built(t: Vector2i) -> bool:
-	var k := t.y * LandMap.SIZE + t.x
-	return map.laid.has(k) or map.walled.has(k) or game != null and "homes" in game and game.homes != null and game.homes.stands(t)
 
 
 ## Where stash k's foot stands (world units).
@@ -63,13 +61,4 @@ func holds(t: Vector2i) -> bool:
 
 
 func world_data() -> Dictionary:
-	return {"stashes": undone.keys().map(func(t): return [t.x, t.y])} if not plan.is_empty() else {}
-
-
-func set_world_data(d) -> void:
-	undone.clear()
-	for row in (d["stashes"] if d is Dictionary and d.get("stashes") is Array else []):
-		if row is Array and row.size() == 2 and plan.any(func(s): return s["tile"] == Vector2i(int(row[0]), int(row[1]))):
-			undone[Vector2i(int(row[0]), int(row[1]))] = true
-	for n in spots:
-		n.queue_redraw()
+	return {"stashes": StashPlan.data(plan, undone)}

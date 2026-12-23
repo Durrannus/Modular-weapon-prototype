@@ -228,7 +228,7 @@ static func load_kit() -> void:
 				continue
 			var p: Dictionary = Painted.pieces[pc]
 			Painted.piece_of[name] = pc
-			if not things[name].has("rect"):
+			if not things[name].has("rect") or Painted.VARIED.has(pc):
 				Painted.painted_in[name] = true          # (version 129: a low plant with no picture of its own: painted into the ground)
 			var f := [int(p["stands_x"]), int(p["foot"][1])]
 			art[name] = {"rect": p["rect"], "foot": f, "foot_at": f, "foot_w": 1, "sheet": "painted_objects", "piece": pc}
@@ -313,6 +313,14 @@ static func _piece_for(name: String) -> String:
 		return {"cairn_0": "cairn_a", "cairn_1": "cairn_b", "stone_0": "stone_a", "stone_1": "stone_b"}[name]
 	if name == "anvil" or name == "workbench":
 		return name
+	# The moor's last old pictures (the places builder, 23 December: tools/new_art/make_moor.py): fallen stone and bones
+	# (Painted.VARIED: which of three, by where it lies), the goblins' barrel, the scrap heaps and the keepers' post.
+	if name in ["rubble", "bones"] and Painted.pieces.has(name + "_a"):
+		return name + "_a"
+	if name in ["barrel", "post"] and Painted.pieces.has(name):
+		return name
+	if name in ["heap_0", "heap_1", "heap_2"] and Painted.pieces.has("scrap_a"):
+		return "scrap_" + "abc"[n]
 	return ""
 
 

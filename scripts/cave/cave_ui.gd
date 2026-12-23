@@ -51,12 +51,14 @@ var cut_dir := ""                # the folder under art/ that holds it
 var cut_time := 0.0              # seconds in. Counted in game ticks, so two computers online stay on the same picture
 var cut_two := false             # two players: draw player two's patches on top
 var cut_skip := 0.0              # after one press: seconds left to press again and skip
+var cut_film: RefCounted        # draws the picture itself (the new opening), or null: the pictures in `cut_dir`
 var on_cut: Callable
 var _cut_frame := -1             # the picture the two textures below hold
 var _cut_tex: ImageTexture
 var _cut_tex2: ImageTexture      # player two's patch for this picture, when there is one
 var _cut_cue := 0                # the next sound to play
 var _cut_bed: AudioStreamPlayer  # wind and rain under the whole thing
+var _cut_sound: Node             # the new opening's own sounds and music, in place of that (boat_sound.gd)
 
 # Fade
 var fade := 0.0
@@ -88,8 +90,10 @@ func cutting() -> bool:
 ## Plays the pictures in art/<dir>/ full screen, then calls `done`. The json
 ## beside them says how fast, what the captions are and when the sounds come.
 ## The first press shows "press again to skip"; a second press skips.
-func cutscene(dir: String, two_players: bool, done: Callable) -> void:
-	var info: Dictionary = Art.json(dir + "/intro.json")
+## `film` (scripts/cave/boat_intro.gd) draws itself instead of being a set of pictures.
+func cutscene(dir: String, two_players: bool, done: Callable, film: RefCounted = null) -> void:
+	var info: Dictionary = film.info() if film != null else Art.json(dir + "/intro.json")
+	cut_film = film
 	if int(info.get("frames", 0)) <= 0 or float(info.get("fps", 0)) <= 0.0:
 		# No pictures in this copy of the game: carry straight on.
 		if done.is_valid():
@@ -103,6 +107,10 @@ func cutscene(dir: String, two_players: bool, done: Callable) -> void:
 	on_cut = done
 	_cut_frame = -1
 	_cut_cue = 0
+	if film != null:
+		_cut_sound = film.sounds()
+		add_child(_cut_sound)
+		return
 	# Make the sounds now, while the screen is still black, not in the middle of a shot.
 	for c in cut.get("cues", []):
 		if CUT_SOUNDS.has(str(c["sound"])):
@@ -131,6 +139,8 @@ const CUT_BED_DB := -17.0
 func _advance_cut(pressed: bool, delta: float) -> void:
 	cut_time += delta
 	cut_skip = maxf(cut_skip - delta, 0.0)
+	if is_instance_valid(_cut_sound):
+		_cut_sound.tick(cut_time)
 	var frame := int(cut_time * float(cut["fps"]))
 	var cues: Array = cut.get("cues", [])
 	while _cut_cue < cues.size() and frame >= int(cues[_cut_cue]["frame"]):
@@ -146,8 +156,12 @@ func _advance_cut(pressed: bool, delta: float) -> void:
 			cut_skip = 3.0
 	if skip or frame >= int(cut["frames"]):
 		cut = {}
+		cut_film = null
 		_cut_tex = null
 		_cut_tex2 = null
+		if is_instance_valid(_cut_sound):
+			_cut_sound.leave(skip)
+			_cut_sound = null
 		if is_instance_valid(_cut_bed):
 			# Let the storm die away rather than cut off.
 			var bed := _cut_bed
@@ -170,12 +184,14 @@ func _draw_cut() -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var frame := clampi(int(cut_time * float(cut["fps"])), 0, int(cut["frames"]) - 1)
 	# One picture at a time is read from disk: all of them at once would be a lot of memory.
-	if frame != _cut_frame:
+	if cut_film == null and frame != _cut_frame:
 		_cut_frame = frame
 		_cut_tex = _cut_picture(str(cut.get("pattern", "f_%03d.png")) % frame)
 		_cut_tex2 = _cut_picture(str(cut["p2_pattern"]) % frame) if cut_two and cut.has("p2_pattern") else null
 	var screen := Rect2(0, 0, 640, 360)
 	root.draw_rect(screen, Color.BLACK)
+	if cut_film != null:
+		cut_film.draw(root, cut_time)
 	if _cut_tex != null:
 		root.draw_texture_rect(_cut_tex, screen, false)
 	if _cut_tex2 != null:
@@ -186,7 +202,7 @@ func _draw_cut() -> void:
 		var to := int(c["to"])
 		if frame < from or frame > to:
 			continue
-		var a := clampf(minf(float(frame - from + 1), float(to - frame + 1)) / 3.0, 0.0, 1.0)
+		var a := clampf(minf(float(frame - from + 1), float(to - frame + 1)) / float(cut.get("caption_fade", 3.0)), 0.0, 1.0)
 		var rows := _wrap(str(c["text"]), 440.0)
 		var widest := 0.0
 		for l in rows:

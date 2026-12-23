@@ -183,6 +183,8 @@ func water_near(from: Vector2) -> Vector2:
 			var at := (Vector2(t + Vector2i(dx, dy)) + Vector2(0.5, 0.5)) * TILE
 			if from.distance_to(at) < minf(FILL_REACH, from.distance_to(best)):
 				best = at
+	if game != null and "streams" in game and game.streams != null:
+		best = game.streams.nearer(from, best, FILL_REACH)       # (the moor's little streams: streams.gd)
 	return best
 
 

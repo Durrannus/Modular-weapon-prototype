@@ -9,6 +9,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const HandArt := preload("res://scripts/weapon/hand_art.gd")
 
 var m
 var p
@@ -45,6 +46,53 @@ func _take(kind: String) -> void:
 	m.builds[0].take(kind)
 	await physics_frame
 	await physics_frame
+
+
+## The glint on the weapon's head (version 147, the Overseer: "The glint must sit on the head, and never on top of the body
+## when the player faces away"): in every blow, each way round, it is on a drawn pixel's row and column of the head, and
+## it is laid under the part of the body that is in front of the weapon.
+func _glint_with_the_body() -> void:
+	var who: String = p.character
+	p.character = "man"
+	for kind in ["sword", "hammer"]:
+		await _take(kind)
+		var on := 0
+		var off := 0
+		var under := 0
+		var none := 0
+		for way in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			p._reset_combo()
+			p.input.stick_aim = way
+			for k in 150:
+				p.input.attack_pressed = k % 10 < 5
+				await physics_frame
+				var b: Dictionary = p._body_now()
+				var at: int = p._head_layer(b)
+				if at < 0:
+					none += 1
+					continue
+				var l: Array = b["layers"][at]
+				var hand: Dictionary = p._blow_look(p._held())["hand"]
+				var spot: Vector2 = HandArt.middle_of(l, kind == "hammer") - (l[2] as Vector2)
+				var img: Image = (l[0] as Texture2D).get_image().get_region(Rect2i(l[1]))
+				var hit := false
+				for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+					var px: Vector2i = Vector2i(spot) + d
+					hit = hit or (Rect2i(Vector2i.ZERO, img.get_size()).has_point(px) and img.get_pixelv(px).a > 0.5)
+				on += 1 if hit else 0
+				off += 0 if hit else 1
+				for j in range(at + 1, (b["layers"] as Array).size()):
+					if b["layers"][j][0] == hand["over"]:
+						under += 1
+						break
+		p.input.attack_pressed = false
+		_check(on > 300 and off == 0, "the %s's glint is on its head in every blow (%d on it, %d off, %d with no head to see)" % [kind, on, off, none])
+		_check(under == on, "and under what of the body is in front of it (%d of %d)" % [under, on])
+		p.weapon_glint(1.0)
+		_check(not p.head_glint.is_empty(), "it is drawn with the body, not over it")
+		for k in 40:
+			await process_frame
+	p.character = who
 
 
 ## A real swing at an enemy beside the player: what it lost.
@@ -150,6 +198,7 @@ func _run() -> void:
 		_check(MeterRow.has(p) and MeterRow.room(p) == MeterRow.DROP, "the %s's meter is under the health bar" % kind)
 		var at: Vector2 = p.head_spot()
 		_check(p.stowed or kind == "bow" or (at != Vector2.INF and at.distance_to(p.global_position) < 90.0), "(and its glint would be at the %s in the hand)" % kind)
+	await _glint_with_the_body()
 	await _take("bow")
 	var was: int = p.QUIVER
 	p.set("QUIVER", 41)

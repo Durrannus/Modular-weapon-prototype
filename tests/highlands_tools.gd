@@ -296,9 +296,9 @@ func _buttons() -> void:
 		walks = walks and stick and crossed
 	_check(walks, "in the Highlands you walk with the left stick and the keys, not the cross (elsewhere the cross still walks)")
 	var src := FileAccess.get_file_as_string("res://scripts/player_input.gd")
-	_check(src.contains("Input.get_vector(\"walk_left\", \"walk_right\", \"walk_up\", \"walk_down\") if tools") and src.contains("if not tools:\n\t\t\t\tif Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)"),
+	_check(src.contains("Input.get_vector(\"walk_left\", \"walk_right\", \"walk_up\", \"walk_down\") if tools") and src.contains("if not tools:\n\t\t\t\tif Pad.pad_button(device, \"move_left\")"),
 		"(read that way for one player on their own and for a controller of their own)")
-	_check(src.contains("\"dash\": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON"),
+	_check(InputMap.action_get_events("dash").any(func(e): return e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_LEFT) and src.contains("Pad.pad_down(device, name, TRIGGER_ON)"),
 		"the left trigger is a dodge button again in the Highlands, as in the cave (it was the work button)")
 	# The hotbar (version 70): keys 1 to 8 pick a slot straight away, for one tick, and only where there are tools.
 	var keys = PlayerInput.make("kbm")

@@ -87,6 +87,10 @@ const SCRIPTS := {
 	"pages": "res://scripts/highlands/pages.gd",
 	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
 	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
+	"errands": "res://scripts/highlands/errands.gd",
+	"reforge": "res://scripts/highlands/reforge.gd",
+	"trade": "res://scripts/highlands/pips_trade.gd",
+	"boat_intro": "res://scripts/cave/boat_intro.gd",
 }
 
 ## How a number is shown and stepped:
@@ -565,7 +569,7 @@ static func _build_rows() -> void:
 	_add(p, g, "The fire with no thread restored", "forge_room:FIRE", "%", 0.05, 0.0, 2.0)
 	_add(p, g, "Brighter for each thread", "forge_room:BRIGHTER", "%", 0.01, 0.0, 0.5)
 	for rarity in ["common", "rare", "epic", "legendary"]:
-		_add(p, g, "A %s part broken down gives" % rarity, "salvage:WORTH/" + rarity, "n", 5.0, 0.0, 1000.0)
+		_add(p, g, "%s %s part broken down gives" % ["An" if rarity == "epic" else "A", rarity], "salvage:WORTH/" + rarity, "n", 5.0, 0.0, 1000.0)
 	g = "Forge Sparks: each boost gives"
 	_add(p, g, "More health", "forge_sparks:HEALTH", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
@@ -947,6 +951,10 @@ static func _build_rows() -> void:
 	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	g = "The keepers' pages"
 	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
+	g = "Side quests, the smith and Pip"
+	_add(p, g, "Memory each for a side quest", "errands:REWARD", "n", 5.0, 0.0, 500.0)
+	_add(p, g, "With his tongs the smith needs less", "reforge:LESS", "%", 0.01, 0.0, 0.9)
+	_add(p, g, "After three parts Pip pays more", "trade:MORE", "%", 0.05, 0.0, 3.0)
 
 	g = "Follow the light (test)"
 	_add(p, g, "The light never fires (1 = never)", "light_on:OFF", "n", 1.0, 0.0, 1.0)
@@ -1164,6 +1172,10 @@ static func _build_rows() -> void:
 	g = "The Deep Quarry (Highlands)"
 	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
+
+	p = "Forge guardian"
+	g = "The tutorial's opening"
+	_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

@@ -15,6 +15,7 @@ extends "res://scripts/game_base.gd"
 ## everything, the art's stepped lights, and "glow" layers that the tint skips.
 
 const Crawler := preload("res://scripts/cave/crawler.gd")
+const BoatIntro := preload("res://scripts/cave/boat_intro.gd")
 const Burrower := preload("res://scripts/cave/burrower.gd")
 const Guardian := preload("res://scripts/cave/guardian.gd")
 const Hazard := preload("res://scripts/cave/hazard.gd")
@@ -572,18 +573,20 @@ func _room_entry(i: int) -> Vector2:
 
 func _begin() -> void:
 	stage = "intro"
-	# The storm and the wreck (art/cutscene/intro), then the cave fades in from its last, black picture.
+	# The dream, the boat and the wreck (boat_intro.gd; the lab can still show the old storm, art/cutscene/intro), then
+	# the cave fades in from its last, black picture.
+	var boat := BoatIntro.film(players)
 	hud.visible = false
 	ui.cutscene("cutscene/intro", players.size() > 1, func():
 		hud.visible = true
 		music.play("cave_calm", 5.0)
 		ui.fade = 1.0
 		ui.fade_in(1.4)
-		ui.card_picture = "cave/ui/card_intro.png"
+		ui.card_picture = BoatIntro.CARD if boat != null else "cave/ui/card_intro.png"
 		ui.card("Shipwrecked", "The only way out is forward.", 0.0, func():
 			stage = "crate"
 			ui.objective = "Search the ship's crate"
-			ui.hint = _keys("Move with WASD.", "Move with [stick_l].")))
+			ui.hint = _keys("Move with WASD.", "Move with [stick_l].")), boat)
 
 
 ## The same hint for keyboard and controller players.

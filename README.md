@@ -366,7 +366,7 @@ Game Bible milestone 6 ("the bow is as fun as the sword, and you can finish the 
 
 ### The bow in the tutorial cave (version 21)
 
-- **The crate.** (An ordinary chest screen since 23 December: see "The ship's crate". What follows is how it was.) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
+- **The crate.** (An ordinary chest screen since version 147: see "The ship's crate". What follows is how it was.) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
 - **The first rune** is each weapon's own. **Since version 32 it is Whirlwind for the sword and Volley for the bow** (Darren, 17 November, in the Game Bible: all four starter runes are active ones). Versions 21 to 31 gave the sword Shockwave and the bow Steady Aim; Steady Aim had been Claude's choice while the Bible left the bow's starter open.
 - **The smith** hands a bow player tin limbs, a tin grip and tin arrows. A tin bow counts as forged when the limbs and the arrows are tin and the rune is in a slot (the arrows are a bow's damage).
 - **Words.** The cards, hints, objectives and the smith's lines fit the weapons in play: one text for swords, one for bows, one when the players differ. Online they go by every player, not by your own weapon, because a line of speech must be the same length on both computers.
@@ -529,14 +529,24 @@ The Bible's pages were read against the game line by line. These were written th
 Already so, and left alone: a placed torch uncovers the map (whoever stands near enough to place one has uncovered far
 more than its light reaches).
 
-NOTHING IN THE LAND MOVES: stashes are worked out when a world is opened, so older worlds have them, unless something was
-built there. Bats' and elites' dice are their own. What does change: an accessory in a chest nobody has opened may be
+NOTHING IN THE LAND MOVES: stashes are worked out the first time a world is opened, last of all, clear of every other
+place, Spark, nest and stream and of what players have built or dug, so older worlds have them. From then on the world's
+save keeps where they lie ("stashes": x, y, what it holds, 1 if undone). Bats' and elites' dice are their own. What does change: an accessory in a chest nobody has opened may be
 another one, since the Dowsing Rod is among them now.
 
 Files: `night_bats.gd` (held by `night.gd`), `rare_elites.gd` (by `foes.gd`), `stash_plan.gd`, `stashes.gd`,
 `dowsing.gd`; `pips_wares.gd`, `nib.gd` (`smell_wall`, `chart`, `find`), `stations.gd`, `scripts/ui/shop.gd` (`top_for`).
 Pictures (all stand-ins): `tools/new_art/make_finds.py`. Checks: `tests/highlands_finds.gd`
 (`only=plans|boots|pip|rod|stash|nib|night|elite|saved`).
+## Version 148 in short: the move of putting things down, and a forge room that is switched off (23 December)
+
+The base building thread made this on version 147's join.
+
+- **Putting something down has a move.** You bend and set it on the ground: chests, stations, furniture and doors. Walls and floors are laid without it, so building stays quick. This is what you meet without doing anything.
+- **A forge room you walk down into, OFF until Darren says yes.** To try it: press Start, choose Lab, page Players, "The forge room", turn "The door leads down into it" to 1, then use the door by the cave. Turn it back to 0 for the old door.
+- **Breaking spare parts down into Memory** comes with the same switch.
+
+**Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
 ## What a fight costs the machine (23 December, not yet numbered)
 
@@ -562,7 +572,7 @@ screen (about 1 ms, drawn afresh every frame), and falling snow (0.4 ms).
 
 Checks: `tests/highlands_creatures.gd` `_unseen`.
 
-## The forge room, breaking spare parts down, putting things down (23 December, not yet numbered)
+## The forge room, breaking spare parts down, putting things down (version 148, 23 December)
 
 **Every new picture here is a stand-in.**
 
@@ -608,7 +618,28 @@ Darren, 22 December: *"need a placing animation for putting things down"*. The p
 
 **What is Claude's in all three** (also under "Choices made here that nobody has confirmed"): which thing in the room does what; the shared screen; no swinging down there; whoever comes up while their partner is far off comes up beside them; the small map and the goal hidden while the room has the right of the screen; the braziers; every number; epics asking twice; which things are put down with the move.
 
-## Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered)
+## Version 147 in short: weapon meters, the ship's crate, the smith's prison, crafting from chests, Follow the light, Ore Mites (23 December)
+
+The base building thread made these on version 144 and joined them with version 146. What you will meet first, in the order you meet it:
+
+- **The bar under the health bar, for all four weapons.** Focus for the sword, Force for the hammer, arrows for the bow, mana for the staff, all in the one place.
+- **The ship's crate is a choice of weapon.** An ordinary chest screen with four wooden weapons; swap as often as you like, and two players can take the same one.
+- **The smith's prison.** The cave's cage is now a chamber with four pillars and chains that go dark one by one and snap when the guardian falls.
+- **Crafting from the chests nearby.** Stations and the forge use what lies in chests you put down within six tiles.
+- **Recipes that show up as you find things.** One shows once you have held everything it takes. A character from before this version keeps all it could see.
+- **Follow the light.** Hand in Rattlecrown's rings and a light rises toward the Scrapyard's wall. The Greenwood behind it is not built, so it ends there for now.
+- **Ore Mites.** Small beetles that eat ore veins; kill them, then mine.
+
+**Stand-in pictures:** the crate's screen, the whole prison, both meters and the glint, the mites, the light, its sparks and its map mark. **Claude's numbers:** all of them but the Bible's (Focus's 5 seconds, a quarter of the hammer's rate and double damage on bosses). Both lists are in the sections below and under "Choices made here that nobody has confirmed".
+
+Small things put right with it:
+
+- **The glint of a full hammer and a Focused sword sits on the weapon's head** in every blow of version 146, and goes behind you when you face away. It was made before those blows were in: it floated over your hair in a thrust away from you, and on the greathaft it lay on the haft.
+- **What the keepers left behind** (the Wider and Split threads and the Cliffstone Limbs) rises off its slab and fades when you take it, as a Forge Spark does. The white burst is gone. The bare slab stays.
+- **A new world always has its three stations by the cave.** In one world of 515 tried (465911) there was no room for the anvil. Now a station with no room looks further out, up to 14 tiles. A world you already have keeps its stations where they are.
+- **Three checks of the enemies that failed now and then** were wrong, not the game: the hounds' spread was read while one was in the middle of a leap, and two asked a pack to come home or to see you from further than it does. They ask the right thing now.
+
+## Weapon meters, the ship's crate, the smith's prison (version 147, 23 December)
 
 ### Weapon meters
 
@@ -617,7 +648,7 @@ The Bible: *"Every weapon's resource sits in the same place, just below the heal
 - **The sword's Focus.** Hits fill it: about 14 with a broadsword, more with a light sword and fewer with a heavy one, so every type fills it in the same time. Being hit knocks a quarter of the bar off. Full, you are Focused for 5 seconds and swing a fifth faster; then it starts again from nothing. A boss fills it at half the rate.
 - **The hammer's Force.** About 6 hits with a maul fill it, and it stays full until you use it. The next enemy you hit is stunned for a second and a half and the bar empties. Bosses fill it at a quarter of the rate, and there the full hit does double damage instead of stunning.
 - Only the weapon's own blows count, not its runes. One swing into a crowd counts the first enemy whole and the others a third each. Changing to another kind of weapon, or falling, empties the bar.
-- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then: a small warm star on its head (`scripts/fx/glint.gd`), as the sword does once when it is Focused. The stun is the same glow, a little bigger, where the blow lands.
+- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then: a small warm star on its head (`scripts/fx/glint.gd`), as the sword does once when it is Focused; it is drawn with the weapon, so it is behind you when the weapon is. The stun is the same glow, a little bigger, where the blow lands.
 - In the new look a soft dark fade comes out of the screen's top left corner, so that the numbers read on snow.
 - **The bow's arrows and the staff's mana** are in the same place, right under the health bar, in the new look and the old one. The arrows show their count; above 18 they are one bar in cuts. The count no longer hangs beside the archer as well. How many arrows a bow holds is not changed.
 - The most a quiver or a staff holds is read every time the row is drawn, so Forge Sparks can raise either.
@@ -654,7 +685,7 @@ The Bible: *"A grander prison replaces the small cage: a large keeper-built cham
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above but the 5 seconds, the quarter and the double; that runes do not count; that all types fill in the same time; that a shield keeps the Force; the crate shut during the first fight; where the prison is, the posts, the order and time of the chains, and the braziers.
 
-## Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered)
+## Crafting from chests, Follow the light, Ore Mites (version 147, 23 December)
 
 **Every picture here is a stand-in.**
 
@@ -1027,6 +1058,126 @@ It is the Game Bible's Fault (Highlands doc, "Places and quests").
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## Trees near the cave, the controller's buttons in one place, Start closes the inventory (the places builder's fourteenth batch, 23 December; no version number yet)
+
+**Trees near the cave.** In 60 of 100 worlds fewer than three trees stood within 30 tiles of the cave mouth, in 13 none.
+A **new** world now has at least six there that can be walked to, in little groves on open moor, off the paths, never in
+the yard where the stations go. **An older world keeps its land**: the trees are written in a new world's save
+("home_trees"), and a save without that list gets none. The land itself is made as before (no new way of making it, so
+nothing is laid out again). Felled, they grow back like any other. Tried on 100 worlds: 99 had fewer than six, all have
+them now.
+
+**The controller's buttons are read in one place.** Which button does what is written once, in `scripts/input_setup.gd`,
+and everybody asks it: the player's controls (alone and as one of two), Start, the inventory's stick, the map's stick,
+the arena's and the forge's hotkeys. No button has moved. This is what a screen for changing the buttons needs first.
+Inside a menu, A, B, X, Y and the cross are still the menu's own.
+
+**Start closes the inventory** also when it is pressed straight after opening it; for a moment it did nothing.
+
+**The Scrapyard's heaps** are no longer the same picture twice side by side: every other one is turned round.
+
+**The Shale Wyrm's acid** hurts the same where two pools lie over each other. Now and then it hurt twice as fast there.
+
+**The checks.** `tests/run.sh` runs the suites that hold the game to a time (`highlands_snow`, `highlands_foes`,
+`highlands_potions`) one by one after the others, so they measure the game and not the other suites.
+
+Built in `scripts/highlands/near_home.gd` (trees, heaps) and `scripts/input_setup.gd` (`is_pad`, `pad_button`,
+`pad_down`). Checks: `tests/highlands_home.gd`, `tests/pad_buttons.gd`.
+
+## The new opening: the dream, the boat and the wreck (the places builder's thirteenth batch, 23 December; no version number yet)
+
+**It plays now.** Darren saw the film on 23 December: *"Yeh for now it's fine, needs better sound effects and visuals. And
+maybe some background low volume music"*. The old 23-second opening can still be seen with the lab's *Forge guardian >
+The tutorial's opening > The old opening, the storm at sea (1 = on)*; its pictures stay in the game for that.
+
+The Bible's six shots, 34 seconds: a burning anvil in the dark, that catches and fades; waking in a small boat at night
+with a drawing of it; the bow coming round to a glow on the horizon while the clouds build; the storm, and by lightning
+a hill with a giant sword's hilt on it and fire in its seams; the reef, the beach, the way in coming down behind you;
+and a hearth in the dark that flares once, for a man in chains to lift his head.
+
+It is not a set of pictures but drawn live (`scripts/cave/boat_intro.gd`) from layers and the players' own bodies, so
+everybody who plays is in the boat, one to four, each as their own character. It plays through the old one's machinery:
+the same captions, one press asks and the second skips, the same first card after it. The pictures
+(1.2 MB) come from `tools/new_art/make_intro.py`, all **stand-ins**.
+Checks: `tests/cave_opening.gd`.
+
+**Its sounds and music** (`scripts/cave/boat_sound.gd`, `art/sounds/opening/`, 1.1 MB, the sound thread's): each shot has
+its own (the anvil's fire and a wordless whisper, calm water and creaking wood, the wind getting up, the storm with near
+and far thunder on its flashes, the wave and the hull, surf, the rockfall, the coals, chains), over one quiet piece of
+music. The music is on the Music slider, the rest on the Sounds slider, and all of it fades when somebody skips.
+**Darren has not heard them yet.**
+
+**The "Shipwrecked" card** after it has a picture of its own to match: the boat's bow, torn off, on the reef.
+
+Left out: making your character (the Bible has it here; it is a piece of work of its own).
+
+## Small sites, little streams and side quests (the places builder's eleventh batch, 23 December; no version number yet)
+
+The Bible: *"two or three of each per world, only where they make sense; nothing is just decoration: there is always
+something to take"*, and *"little waterfalls and streams across the moor (not by the forge), where early players fill
+bottles before they build a well"*. None of the side quests is ever on the goal line.
+
+### The small sites
+
+- **The shepherd's bothy.** A stone hut with a turf roof that you walk into. The roof and front wall fade while somebody
+  is inside, and go half see-through while somebody is hidden behind it. A small chest in it: coins, tin ore or a potion.
+- **The woodcutter's shelter**, where trees grow: nine logs, and a tin axe standing in a stump. The axe is only offered
+  to somebody who still carries the plain one.
+- **The broken cart**, by a track: the trader's spilled coins (walk over them) and a crate.
+- **The hunter's hide**, near where goats graze: two goat hides on a drying frame and one goat in a wattle pen. That is
+  three hides towards Pip's rug. Open the gate and it walks out.
+- Each thing is taken once a world. They keep clear of every place, chest, granite and anything you have built or dug,
+  and nothing can be built on them. No Forge Spark lies buried by one and no Ore Mites nest beside one. **Worlds you already have get them too**; the first time one is opened the save
+  notes where they lie, and they stay there.
+- Of fourteen worlds looked at, each had two or three bothies and carts, one to three shelters and one to three hides,
+  but for one world with no good ground for a hide.
+
+### The little streams
+
+- Five to seven a world, each a small waterfall out of a rock face and a stream that sinks away into the grass. None is
+  near the forge. Fill an empty bottle at any of them, as at a pond. You can wade through the stream; the fall itself is on the rock.
+
+### The smith remakes weapon parts
+
+- **Walk up to the smith** and he makes a part you have again in a better metal: tin to copper to bronze, as the Bible's
+  reforging. A part from the anvil costs the new metal's bars. A found part costs bars and Memory (40 common, 80 rare, 120
+  epic, for copper; twice that for bronze), keeps its kind, seats and effect, and comes out a tenth weaker than one found in that
+  metal would be, so it is only offered when it still gains. The old part is used up, and every weapon that had it, in
+  your hand or saved, now has the new one with its runes where they were. Bronze waits for Pip's lesson. Bars lying in a chest near him count too, as at the
+  stations; what you carry goes first.
+- **The Keepers' Quarry.** The first time, he speaks of the keepers' tongs. They lie on a stone block in the Old Quarry.
+  Bring them back and everything he remakes costs a third less, for everybody in that world.
+
+### Pip buys spare parts
+
+- In his shop, **X (T or Tab)** turns to your spare parts: found ones that are on no weapon and in no saved set, carried
+  or in the forge's keeping. He pays 8 coins for a common one, 20 for a rare, 45 for an epic. An epic asks twice.
+  He does not buy anvil parts or uniques.
+- **Shiny Things.** Sell him three and he pays a quarter more from then on.
+- **Hide and Seek.** Have him sew the Hide Pack and the Hide Satchel.
+- Each of the three quests gives every player 30 Memory, once a world.
+
+**In the lab** (Pip and waystone > Side quests, the smith and Pip): the Memory, what the tongs save, what Pip adds.
+**All the new pictures are stand-ins** (`tools/new_art/make_sites.py`, `make_streams.py`), and the streams have no sound yet.
+Checked by `tests/highlands_sites.gd` and `tests/highlands_errands.gd`, in `tests/run.sh`'s Highlands.
+
+## The moor's last old pictures (the places builder's twelfth batch, 23 December; no version number yet)
+
+The Overseer: *"The moor's old pictures (memory known-bugs, first open item): the old-kit rubble and bones repainted in the
+painted look, seated in the ground, and the Fault bowl's evenly spread pebbles made uneven."*
+
+- **Rubble** is a little heap of grey stones, three shapes of it, painted into the grass or the snow.
+- **Bones** are a long bone and a chip, a skull, or a few ribs: small, and painted in the same way.
+- **The scrap heaps before the Scrapyard** are piled from the approved lumps of falling scrap; **the barrel** is the one at
+  the Roost's camp; **the marker posts** are a small standing stone.
+- **Pebbles on stony ground** lie in patches, with bare ground between, where there was one lot on nearly every tile.
+- **The Fault's copper** is broken grey stone with a thin seam of copper in it, where it was bright orange lumps.
+- Nothing has moved: every world, old or new, has them where they were. With this, nothing on the moor is drawn from the
+  old kit any more, and a check says so.
+
+**Stand-ins:** all of it but the barrel (`tools/new_art/make_moor.py`, run after `cut_world.py`; the copper is
+`make_fault.py`'s). Checked by `tests/highlands_sites.gd -- only=moor`.
+
 ## The new sword and hammer blows (version 146, 23 December)
 
 Darren, 22 December: "again i want them feeling different for all types", and "yes check this for all weapons and fix it". Version 142 made the game ready to show a drawn blow for each move. Now the pictures are in, on his word of 23 December ("Ok the rapier isn't the longest range but I'll test and see how it feels"): they are for him to try.
@@ -1092,6 +1243,7 @@ so players see it early and come back geared up. Pip warns about it."* *"A circu
   still keeps clear of everything put down; where there is no room at all, that world has none.)
 - **Every world has one**, worlds you already have too. In most of them the shaft looks at you; in a few it is in a wall
   to the side, and is seen end on.
+- **If you had already dug or built where it would lie**, it is given another spot by the Quarry, and the save keeps it.
 - **In the lab:** Bosses > The Shale Wyrm (Start takes you there, no digging needed), and two numbers on its own page.
 - **How hard it is:** the computer fought it with every bronze weapon, in copper plate, with no potions:
   `tests/bot/wyrm_duel.gd` (the numbers are in the batch's hand-over).
@@ -1841,7 +1993,7 @@ This list was written at version 115 and was brought up to date at version 141. 
 - **The players:** they stand, walk and attack with the approved frames (version 117), hold whatever they forged (version 121), keep walking under a blow (version 126) and are drawn grabbed and thrown (version 122). Still made do: rune poses show standing, the dodge is the walk, being knocked out is the standing picture laid on its back; no choice of hair; worn armour is not shown on the new bodies. Mining, chopping and the mallet have their approved moves (version 139: made by code, said yes to by Darren; the views facing you and facing away get PixelLab bodies after 3 January).
 - **The goblins:** standing, walking, attacking, being hurt and dying are drawn (version 118). Blocking, a brute's Open after a bash, the elite brute's shield bash, the elite shaman's ward, noticing you, sitting and their busy moments are the standing or walking frames moved a pixel or two. A Scrap Brute whose shield has broken is drawn without it since version 141 (the art thread's approved frames, made by code from his approved ones, and the shield's tumbling pieces); the Warlord still carries his in his pictures (his frames wait for 3 January).
 - **The animals and bats:** each is one painted still that bobs or hops (version 129); no walks or facings. Nib the pup is not drawn.
-- **On the land:** the ground, rock, water, snow, pines, rowans, boulders, cairns, standing stones, bracken, gorse, reeds, cotton grass, heather, flowers, the stations, the waystone and the cave mouth are the painted look (versions 128 to 131), the lantern post and the trees' fall and stumps since version 138. Still the old pictures made bigger: the posts, barrels, bones, rubble and the kit's other small things. A rockslide's rock shows as rock wall. The falling snow is made by code.
+- **On the land:** the ground, rock, water, snow, pines, rowans, boulders, cairns, standing stones, bracken, gorse, reeds, cotton grass, heather, flowers, the stations, the waystone and the cave mouth are the painted look (versions 128 to 131), the lantern post and the trees' fall and stumps since version 138. The rubble, bones, scrap heaps, marker posts and barrels are the painted look too since 23 December, but only the barrel is drawn art: the rest are stand-ins put together from approved pieces by code. A rockslide's rock shows as rock wall. The falling snow is made by code.
 - **The chest's lid:** chest 1 opens, but its lid lifting and lying open was made by code from its one picture, not drawn. Rattlecrown's hoard chest is the old one.
 - **Things on the ground (version 120):** an icon made small by code; the beam, the pool of light and the motes are made by code.
 - **Made by code and said yes to by Darren** (they stay unless he says otherwise): the Scrap Brute without his shield and the shield's crack and tumbling pieces (version 141), the hammer's lift, the sword's turned edge, the bow's roll, the boulder and the falling scrap turning (version 140), the pickaxe's, the axe's and the mallet's moves (version 139), the lantern post, the trees' fall and stumps, the Roost's smoke, the rune and thread icons, the snow on things, the lit waystone and smelter.
@@ -3127,7 +3279,15 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 ### Choices made here that nobody has confirmed
 
-These are Claude's, and Darren can overturn any of them. **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
+These are Claude's, and Darren can overturn any of them.
+
+**Trees near the cave and the buttons (the places builder's fourteenth batch, no version number yet).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
+
+**The new opening (the places builder's thirteenth batch, no version number yet).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; how the sounds fade when it is skipped (when each comes and how loud is the sound thread's Claude's); the boat's bow on the reef for the "Shipwrecked" card; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
+
+**Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
+
+**The forge room, spare parts, putting things down (version 148, 23 December).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
 **The Bible's small missing things (23 December, not yet numbered).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 
@@ -3138,6 +3298,12 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **The four unique weapons (the places builder, 23 December).** Darren's (the Bible): four uniques shuffled over about ten hard-to-reach chests, one of each a world, the others with hidden-chest loot; Rock Shower's two or three rocks of a tenth each; Bulwark sending half back, 10 to 15% to bosses, softer hits and three seats; Volley's boulders with a shorter way, a wide splash and a shove; the golem under 30% mana for 10 seconds with a wait of 5, hitting as hard as a basic attack. Claude's: which ten chests; older worlds dealing over their unopened ones; elites counting with the bosses for what Bulwark sends back; 12%; a tenth softer; every number of the boulders (six tenths of the way, half the pace, the splash, the shove); the rocks falling past shields; the golem's pace, its rest and whom it goes for; the golem crumbling when you put the staff away; "two seats" on a crystal meaning at least two on the head; the stand-in pictures.
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
+
+**The moor's last old pictures (the places builder, 23 December).** The Overseer's: repainting the rubble and the bones, and the pebbles uneven. Claude's: doing the barrels, the scrap heaps, the marker posts and the Fault's copper with them; three shapes of rubble and of bones; what each is put together from; pebbles in patches about three tiles across with a few by themselves; all the stand-in pictures.
+
+**Small sites, streams and side quests (the places builder, 23 December).** The Bible's: the four sites, how many and what they are for; the streams away from the forge; reforging in steps, bars only for a made part, bars and Memory for a found one, a tenth weaker; the three quests and what the tongs save. Claude's: what each chest and crate holds; nine logs; the axe only for a plain axe's owner; the pen with one goat; the bothy you walk into; five to seven streams; that the smith does it when you walk up to him, not at the forge; the Memory prices (40, 80 and 120, doubled for bronze); that a remade part which would come out weaker is not offered; what Pip pays (8, 20, 45) and that he buys found parts only; a quarter more after three; 30 Memory a quest; where the tongs lie. The words below are Claude's too, and nobody has spoken them.
+  The smith: "Bring me a part and the metal, and I'll make it again in something better." "It would take less if I had the keepers' tongs. The last of them worked up at the old quarry. Nobody carried them home." "These are the ones. Look at that, they still close true." "I'll waste a third less with these in my hand."
+  Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
 **The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
 
@@ -3161,9 +3327,11 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
 
-**Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
+**Small things put right (version 147, 23 December).** The Overseer asked for the glint on the weapon's head and never over a body that faces away, and for no white burst when something is taken. Claude's: the middle of a hammer's head taken as the middle of its last 13 pixels, away from the haft; a find rising and fading in 0.6 seconds with its bare slab staying; a station with no room by the cave looking up to 14 tiles out, in new worlds only.
 
-**Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
+**Weapon meters, the ship's crate, the smith's prison (version 147, 23 December).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
+
+**Crafting from chests, Follow the light, Ore Mites (version 147, 23 December).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
 
 **The new sword and hammer blows (version 146, 23 December).** Darren asked that every type feels different, and tries these before he says more. Claude's: the shape of every move, how long each of its pictures shows, which blow each weapon uses, and the streaks' looks.
 

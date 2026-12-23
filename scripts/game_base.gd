@@ -10,6 +10,7 @@ signal quit_to_title     # this player chose "Back to title" in the pause menu
 
 const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
+const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
@@ -325,7 +326,7 @@ func _forge_hotkey_player() -> int:
 		return Net.me()
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_Y):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "build"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_TAB):
 			return i

@@ -278,14 +278,26 @@ func _acid() -> void:
 	w.asleep = true
 	p.hp = p.max_hp
 	var hp: float = p.hp
-	# (In one pool: two that happen to overlap each hurt.)
-	p.global_position = pools[2].global_position - Vector2(0, 14)
-	for q in pools:
-		if q != pools[2] and q.holds(p.global_position + Vector2(0, 14)):
-			q.queue_free()
+	var on = pools.filter(func(q): return q.holds(p.global_position + Vector2(0, 14)))
+	if on.is_empty():
+		p.global_position = pools[2].global_position - Vector2(0, 14)
 	await _frames(125)
 	var lost: float = hp - p.hp
 	_check(lost >= Wyrm.POOL_HURT * 3.0 and lost <= Wyrm.POOL_HURT * 5.0, "standing in it hurts a little each half second (%.1f in two seconds)" % lost)
+	# Where two pools lie over each other it is still one floor of acid.
+	for q in get_nodes_in_group("acid_pools"):
+		q.dry()
+	await _frames(60)
+	for k in 2:
+		var q := Wyrm.WyrmFx.Pool.new()
+		q.by = w
+		q.life = 5.0
+		w.get_parent().add_child(q)
+		q.global_position = p.global_position + Vector2(k * 4, 14)
+	p.hp = p.max_hp
+	await _frames(125)
+	lost = p.max_hp - p.hp
+	_check(lost >= Wyrm.POOL_HURT * 3.0 and lost <= Wyrm.POOL_HURT * 5.0, "and no more where two pools lie over each other (%.1f)" % lost)
 	p.global_position = Main.ARENA.get_center() + Vector2(0, 460)
 	hp = p.hp
 	await _frames(40)

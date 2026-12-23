@@ -14,6 +14,9 @@
 #   --full     print each suite's whole output after its line, not only the failures
 #   --jobs N   how many suites run at once (3 by default)
 #
+# The suites that hold the game to a time (ALONE below: a fight's tick, a chunk painted) run one by one after all the
+# others: with three at once on four cores they measured the machine's load, not the game.
+#
 # Godot: $GODOT, else `godot` on the PATH. The logs go to $CHECKS_LOG (default /tmp/checks):
 # one file per suite, named after it. Exits 1 if any suite failed.
 # Not in here: the online check (tests/online.sh, two copies of the game) and the version stamp
@@ -29,9 +32,11 @@ LOG="${CHECKS_LOG:-/tmp/checks}"
 FULL=0
 JOBS=3
 
-HIGHLANDS="highlands highlands_opening highlands_helper highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving highlands_quarry highlands_watchpost highlands_den highlands_finds highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_crafting highlands_forge_room"
+HIGHLANDS="highlands highlands_opening highlands_helper highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving highlands_quarry highlands_watchpost highlands_den highlands_finds highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_sites highlands_errands highlands_home highlands_crafting highlands_forge_room"
 WEAPONS="test_swing_build blade_shapes holds hand_parts bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab weapon_types split_thread weapon_feel uniques weapon_meters"
-CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_prison"
+CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_opening pad_buttons cave_prison"
+# Timed, so run with nothing beside them.
+ALONE=" highlands_snow highlands_foes highlands_potions "
 
 suites=()
 while [ $# -gt 0 ]; do
@@ -75,10 +80,14 @@ one() {
 }
 
 for t in "${suites[@]}"; do
+  [[ "$ALONE" == *" $t "* ]] && continue
   one "$t" &
   while [ "$(jobs -r | wc -l)" -ge "$JOBS" ]; do wait -n; done
 done
 wait
+for t in "${suites[@]}"; do
+  [[ "$ALONE" == *" $t "* ]] && one "$t"
+done
 
 bad=0
 for t in "${suites[@]}"; do

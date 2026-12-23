@@ -32,6 +32,7 @@ extends Node
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -333,7 +334,7 @@ func _input(event: InputEvent) -> void:
 		if lab_on() and clock - _opened_at >= 0.12:
 			click((screen.make_input_local(event) as InputEventMouseButton).position)
 		return
-	var stick: bool = event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK
+	var stick: bool = Pad.is_pad(event, "whole_map")
 	if stick and can_swap and not is_open:
 		# A tap or a hold: told when it is let go, or when MAP_HOLD has passed (_process).
 		if event.is_pressed():
@@ -355,7 +356,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey:
 			shuts = shuts or (event as InputEventKey).physical_keycode in [KEY_ESCAPE, KEY_BACKSPACE]
 		else:
-			shuts = shuts or (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_START]
+			shuts = shuts or Pad.is_pad(event, "menu_back") or Pad.is_pad(event, "pause")
 		if shuts:
 			close()
 	elif toggles and open():
@@ -367,7 +368,7 @@ func _process(delta: float) -> void:
 	for device in _stick_at.keys():
 		if clock - float(_stick_at[device]) >= MAP_HOLD:
 			_stick_at.erase(device)        # held: the whole map, and no swap when it is let go
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK):
+			if Pad.pad_button(device, "whole_map"):
 				open()
 	if mat != null:
 		mat.set_shader_parameter("all_seen", lab_on())
