@@ -110,16 +110,20 @@ def remains(bare=False):
     # the legs, out in front, one boot still on
     long_bone(d, 17, 27, 9, 32); long_bone(d, 23, 27, 27, 32)
     d.rectangle((26, 31, 31, 34), fill=LEATHER[2]); d.line((26, 31, 30, 31), fill=LEATHER[1])
-    # the pack
-    d.polygon([(32, 20), (35, 17), (42, 17), (44, 20), (44, 32), (32, 32)], fill=LEATHER[1])
-    d.line((33, 20, 33, 31), fill=LEATHER[0]); d.line((43, 20, 43, 31), fill=LEATHER[2])
+    # the pack: soft leather, slumped over against them, its mouth folded down and a strap trailing on the ground
+    d.polygon([(33, 32), (31, 28), (32, 23), (34, 20), (36, 18), (40, 19), (43, 23), (45, 28), (44, 32)], fill=LEATHER[1])
+    d.line([(33, 31), (32, 28), (33, 23), (35, 20)], fill=LEATHER[0]); d.line([(43, 24), (44, 28), (43, 32)], fill=LEATHER[2])
+    d.line([(36, 25), (35, 28), (36, 31)], fill=LEATHER[2]); d.line([(40, 26), (41, 29), (40, 31)], fill=LEATHER[2])      # (its sags)
     if bare:
-        d.polygon([(33, 20), (35, 17), (42, 17), (43, 20)], fill=INK)
-        d.polygon([(33, 21), (43, 21), (42, 26), (35, 27)], fill=LEATHER[2])
+        d.polygon([(33, 21), (35, 19), (40, 19), (43, 21), (41, 24), (36, 24)], fill=INK)                  # (pulled open)
+        d.line([(33, 20), (35, 18), (40, 18), (43, 20)], fill=LEATHER[2])
+        d.line([(33, 21), (36, 24), (41, 24), (43, 21)], fill=LEATHER[0]); d.line([(41, 24), (45, 27)], fill=LEATHER[2])
     else:
-        d.polygon([(32, 20), (35, 17), (42, 17), (44, 20), (43, 24), (33, 24)], fill=LEATHER[0])
-        d.line((33, 24, 43, 24), fill=LEATHER[2]); d.rectangle((37, 23, 38, 26), fill=IRON[1])
+        d.polygon([(32, 23), (33, 18), (36, 16), (40, 17), (43, 21), (44, 25), (41, 27), (36, 25)], fill=LEATHER[1])      # (the flap, fallen to one side)
+        d.line([(33, 20), (34, 18), (36, 17), (40, 18)], fill=LEATHER[0]); d.line([(32, 23), (36, 25), (41, 27), (44, 25)], fill=LEATHER[2])
+        d.line([(38, 18), (39, 22), (40, 29)], fill=LEATHER[2]); d.point((40, 28), fill=BONE[1]); d.point((40, 27), fill=BONE[1])      # (its strap and buckle)
         d.line((38, 16, 41, 9), fill=IRON[1]); d.line((39, 16, 42, 9), fill=IRON[2]); d.point((41, 9), fill=IRON[0])
+    d.line([(33, 30), (30, 33), (34, 34), (38, 33)], fill=LEATHER[2])
     return settle(outlined(im, (30, 27, 34, 255)), 5)
 
 
