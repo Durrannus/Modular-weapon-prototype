@@ -32,14 +32,20 @@ def section(runs):
     screen = "There is a screen for changing buttons." if f.get("screen") else (
         "<b>The game has no screen for changing buttons yet.</b> So the bot changed them the way such a screen would, in "
         "Godot's own list of bindings, then pressed the new button and the old one.")
+    moved = f.get("rebinds", [])
+    if moved and all(r["new_works"] and not r["old_works"] for r in moved):
+        meaning = ("Every moved button works, and the old button stops, for one player alone and for a player on their own "
+                   "controller: the controls read Godot's list of bindings, so a rebinding screen can be built on it.")
+    elif moved:
+        bad = [r for r in moved if not r["new_works"] or r["old_works"]]
+        meaning = ("<b>%d of %d moved buttons did not move cleanly</b> (the table says which): either the new button does "
+                   "nothing or the old one still does it. A rebinding screen needs every button read from the list of bindings." % (len(bad), len(moved)))
+    else:
+        meaning = ""
     return """<section class="card wide"><h2>Every controller button, and after rebinding</h2>
 <p class="what">Each button and stick pressed on its own in the Highlands: what the game read it as, and what happened.
-<b>%d of %d did what their binding says.</b> (The whole map still has no controller button: a known bug.)</p>
+<b>%d of %d did what their binding says.</b></p>
 <div class="tbl"><table><tr><th>Button</th><th>Meant to</th><th>The game read it as</th><th>What happened</th><th></th></tr>%s</table></div>
-<p class="what">%s What this means: the controls code (<code>scripts/player_input.gd</code>) has every controller button
-written into it, and Start, L3 and R3 are written into the pause menu, inventory and map. So for one player alone a new
-button works but the old one keeps working too, and for a player on their own controller (two players) only the old
-buttons ever work. A rebinding screen needs that code to read the binding list first. Not a fault today, a job for
-whenever rebinding is built.</p>
+<p class="what">%s %s</p>
 <div class="tbl"><table><tr><th>Who</th><th>What</th><th>Moved</th><th>New button</th><th>Old button</th></tr>%s</table></div></section>""" % (
-        good, len(f.get("buttons", [])), "".join(rows), screen, "".join(rrows))
+        good, len(f.get("buttons", [])), "".join(rows), screen, meaning, "".join(rrows))
