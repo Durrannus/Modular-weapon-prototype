@@ -1,22 +1,30 @@
-# Aldervast, test version 145 (Windows)
+# Aldervast, test version 146 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version145.zip](test%20Version145.zip) (87 MB), then press "Download raw file".
+Download: [test Version146.zip](test%20Version146.zip) (89 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in version 144.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version145.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 and 145.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version146.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version145 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version146 - changes.txt" lists what changed.
 
-## What changed in version 145
+## What changed in version 146
 
-- **Nothing bare after a jump.** When the squad travels by waystone or comes back after a fall, the screen goes dark for about half a second and opens on finished ground.
-- **Forge Sparks.** Five lie buried in every world. Their light shows faintly through the rock; dig in, and bring them to the forge. Every player then chooses one boost for good for each.
-- **Embers all night.** They drift down one by one onto the open moor and lie there glowing. Walk over one: 6 Memory for everybody.
-- **The row you are on** in the lists has the same pale gold frame as every other screen.
+- **New sword and hammer blows, to try.** Each kind moves its own way: daggers stab, rapiers thrust and lunge, sabres and greatswords cut level and back, mauls, sledges and mallets swing across and back before the slam, the spiked hammer jabs, swings and turns right round, the greathaft jabs from far off. To change how far one reaches: the lab (L, or Start then Lab), Sword or Hammer, the weapon's own group, "Reach", then "Copy my changes" and send the lines to Claude. Only the new blows' streaks show their reach: the old slash and the old slam still hit further than they are drawn, and a reach you change will not match its streak until that is drawn again.
+- **The Deep Quarry.** A boarded shaft near the Old Quarry, behind granite: bring the bronze pickaxe.
+- **The Shale Wyrm.** The Highlands' optional boss, at the bottom of it. The lab's Bosses page takes you straight there.
+- **Small things put right.** A journey by waystone ends beside the stone, taking a Forge Spark no longer flashes white, no prompts on a dark screen, and a Forge Spark only counts in the world it came from.
+
+## Version 145, in short
+
+- The land is finished before you see it after a journey or a fall, Forge Sparks lie buried in the rock for lasting boosts, embers drift down all night, and the row you are on in a list has a pale gold frame.
+
+## Version 144, in short
+
+- Waystones to travel by, granite that needs a bronze pickaxe, brewed potions, Cairn Field, the Fault, four unique weapon parts, the keepers' pages, and more in Pip's shop.
 
 ## Version 143, in short
 
