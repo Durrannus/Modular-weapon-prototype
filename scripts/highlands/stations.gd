@@ -59,8 +59,8 @@ const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
-const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil"}
-const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
+const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "hand": "By hand"}      # ("hand": what needs no station, base building)
+const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut, and building", "anvil": "Bars into armour, tools and weapons", "hand": "What needs no station"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}
@@ -102,10 +102,37 @@ const RECIPES := {
 		{"key": "bronze_pickaxe", "gives": "tool", "id": "pickaxe", "make": "bronze"},
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 	],
+	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
+	# that are placed from the bar; "hand" is what is made with the Builder's Tool in hand and no station (the first
+	# workbench). Claude's: what each takes and how many it makes.
+	"build": [
+		{"key": "wall_wood", "gives": "item", "id": "wall_wood", "n": 4},
+		{"key": "wall_stone", "gives": "item", "id": "wall_stone", "n": 4},
+		{"key": "floor_plank", "gives": "item", "id": "floor_plank", "n": 4},
+		{"key": "floor_stone", "gives": "item", "id": "floor_stone", "n": 4},
+		{"key": "door_wood", "gives": "item", "id": "door_wood", "n": 1},
+		{"key": "wall_torch", "gives": "item", "id": "wall_torch", "n": 2},
+		{"key": "tin_lantern", "gives": "item", "id": "tin_lantern", "n": 1},
+		{"key": "table", "gives": "item", "id": "table", "n": 1},
+		{"key": "chair", "gives": "item", "id": "chair", "n": 1},
+		{"key": "bed", "gives": "item", "id": "bed", "n": 1},
+		{"key": "bedroll", "gives": "item", "id": "bedroll", "n": 1},
+		{"key": "smelter", "gives": "item", "id": "smelter", "n": 1},
+		{"key": "anvil", "gives": "item", "id": "anvil", "n": 1},
+		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
+	],
+	"hand": [
+		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
+	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
-	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1},
+	# (Base building: the smelter burns wood, a piece for each smelting. The Bible's "Crafting": wood as its fuel.)
+	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1},
+	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
+	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
+	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
+	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
 	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
 	"gut_string": {"gut": 2},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
@@ -117,9 +144,9 @@ static var NEEDS := {
 }
 ## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
 ## every metal, by what they are (`made_keys`). Other stations have one page.
-const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"]}
+const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"], "workbench": ["", "build"]}     # (the workbench's "build": base building)
 const PAGE_NAMES := {"": "Armour, tools", "sword": "Swords", "bow": "Bows", "arrows": "Arrows", "hammer": "Hammers",
-	"staff": "Staffs", "crystals": "Crystals"}
+	"staff": "Staffs", "crystals": "Crystals", "build": "Building", "workbench:": "Hide and gut"}
 ## What a weapon part takes at the anvil, by its page ("bar": bars of its own metal). Claude's numbers. "grip" and
 ## "butt" (version 121) are a weapon's crafted grip-type and pommel-type part, on its own page.
 static var PART_NEEDS := {
@@ -351,7 +378,9 @@ static func bars_of(id: String) -> Array:
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
 func keys_for(kind: String, i: int, page := "") -> Array:
-	if page != "":
+	if RECIPES.has(page):
+		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
+	elif page != "":
 		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
@@ -513,6 +542,8 @@ func why_not(i: int, key: String) -> String:
 		return "It is not in your inventory. A worn piece must be taken off first."
 	for item in needs:
 		if bag.count(str(item)) < int(needs[item]):
+			if str(item) == "wood" and _station_of(key) == "smelter":
+				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), bag.count("wood")]      # (base building: the smelter burns wood)
 			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), bag.count(str(item))]
 	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.

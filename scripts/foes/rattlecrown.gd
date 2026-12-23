@@ -13,11 +13,11 @@ extends "res://scripts/foes/foe.gd"
 ##                stand in that turn from slam to slam. A ring takes about a fifth of your health.
 ##   FALLING SCRAP comes down through phase 2 from his war cry, a shadow growing where each lump will land; it stops
 ##                in phase 3 and comes back twice as often in phase 4.
-## PHASE 3, at about half his health: he roars for his boys (crown.gd sends the goblins in through the side doors;
+## PHASE 3, at about three quarters of his health: he roars for his boys (crown.gd sends the goblins in through the side doors;
 ## once more later). He cannot be hurt while he shouts.
-## PHASE 4, at about a quarter: he drops to one knee, gets up with a burst that shoves away whoever is near, walks
+## PHASE 4, at half: he drops to one knee, gets up with a burst that shoves away whoever is near, walks
 ## to the skull on the floor, puts on its gold rings facing away, turns and roars, and goes RED. Nothing hurts him
-## from the knee to the end of that roar. Then every attack comes twice: one spin twice as long, the grab tried
+## from the knee to the end of that roar. From then on every hit of his hurts half as much again, and every attack comes twice: one spin twice as long, the grab tried
 ## twice with a fast walk between, the pound's rings in pairs that turn opposite ways as they roll.
 ## He cannot fall before phase 4. When he falls the rings roll off him and he fades.
 ##
@@ -40,12 +40,13 @@ signal kneeling                        # phase 4 begins: he drops to one knee
 
 const RC_BOOK := "foes/rattlecrown.json"
 
-static var HP := 600.0
+static var HP := 750.0                 # (600 until 22 December; Darren: "he dies too quickly")
 static var HP_PER_PLAYER := 0.7        # each player after the first adds this share of it (the guardian's rule)
 static var SPEED := 72.0
 static var RED_SPEED := 125.0          # his faster, hunched walk in phase 4
-static var PHASE3_AT := 0.5            # the share of his health at which he calls the wave
-static var PHASE4_AT := 0.25           # and at which he goes for the crown
+static var PHASE3_AT := 0.75           # the share of his health at which he calls the wave
+static var PHASE4_AT := 0.5            # and at which he goes for the crown (Darren, 22 December: "his red phase at half health")
+static var RED_HURT := 1.5             # in his red form every hit of his hurts this much more (Darren: "50% harder")
 static var REST := 1.0                 # he stands this long after an attack
 static var SPIN_TIME := 4.0
 static var SPIN_SPEED := 180.0         # how fast the spin travels (a run is 220)
@@ -157,6 +158,11 @@ func _stats() -> void:
 		n = maxi(get_tree().get_nodes_in_group("player").size(), 1) if is_inside_tree() else 1
 	max_hp = HP * (1.0 + HP_PER_PLAYER * float(n - 1))
 	speed = SPEED
+
+
+## What a hit of his does now: the red form hits RED_HURT times as hard, whatever the hit is.
+func _hard(v: float) -> float:
+	return v * (float(RED_HURT) if form == "r" else 1.0)
 
 
 func phase() -> int:
@@ -359,7 +365,7 @@ func _fight(delta: float) -> Vector2:
 			for p in players():
 				if not spin_hit.has(int(p.index)) and p.global_position.distance_to(global_position + _feet() * 0.5) <= SPIN_REACH + 14.0 and p.can_be_hit(self):
 					spin_hit[int(p.index)] = float(SPIN_EVERY)
-					p.take_damage(float(SPIN_HURT), global_position, self)
+					p.take_damage(_hard(float(SPIN_HURT)), global_position, self)
 			if mode_t <= 0.0:
 				_set_mode("dizzy", float(DIZZY))
 				open_for(float(DIZZY))
@@ -749,7 +755,7 @@ func _tick_thrown(delta: float) -> void:
 		p.carried_at(ground, high, float(d["t"]))
 		if t >= 1.0:
 			thrown.erase(d)
-			p.land(p.max_hp * float(THROW_SHARE), global_position, self)
+			p.land(p.max_hp * _hard(float(THROW_SHARE)), global_position, self)
 			Sfx.play(self, "thud", -4.0, 0.7)
 			if p.rig != null:
 				p.rig.add_shake(5.0)
@@ -788,7 +794,7 @@ func _smash() -> void:
 	var at := smash_at()
 	for p in players():
 		if str(p.carried) == "" and p.global_position.distance_to(at) <= float(SMASH_REACH) and p.can_be_hit(self):
-			p.take_damage(float(SMASH_HURT), global_position, self)
+			p.take_damage(_hard(float(SMASH_HURT)), global_position, self)
 	Sfx.play(self, "slam", -9.0, 0.9)
 	for p in players():
 		if p.rig != null:
@@ -802,7 +808,7 @@ func _slam() -> void:
 	ring.by = self
 	ring.speed = float(RING_SPEED)
 	ring.gap = deg_to_rad(float(RING_GAP))
-	ring.share = float(RING_SHARE)
+	ring.share = _hard(float(RING_SHARE))
 	ring.seed_n = 11 + n
 	if stage == 4:
 		ring.rot = deg_to_rad(float(ROTS[(n / 2) % ROTS.size()]) + (45.0 if n % 2 == 1 else 0.0))
@@ -864,7 +870,7 @@ func _tick_scrap(delta: float) -> void:
 	var d := CrownFx.Drop.new()
 	d.by = self
 	d.fall = float(SCRAP_FALL)
-	d.damage = float(SCRAP_HURT)
+	d.damage = _hard(float(SCRAP_HURT))
 	var lump := 1 + mini(int(Sim.between(0.0, 8.0)), 7)
 	d.chunk = Art.texture("scrapyard/new/chunk_%d.png" % lump)
 	d.turn = Art.texture("scrapyard/new/chunk_%d_turn.png" % lump)      # (the same lump turning as it falls, version 140)

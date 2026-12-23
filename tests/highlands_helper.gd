@@ -16,6 +16,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
+const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const VersionLabel := preload("res://scripts/ui/version_label.gd")
 const CH := LandMap.CHUNK
@@ -153,6 +154,31 @@ func _same() -> void:
 	for j in range(4, 9):
 		f.dig(c2.x * CH + 7, c2.y * CH + j)
 	_check(_pair(f, c2), "and with a tunnel dug through it")
+	# Base building (build_paint.gd): a tunnel dug near where you start, its walls covered, its floor laid, a wall across it.
+	var solid := func(mm: LandMap, c: Vector2i) -> bool:
+		for j in range(2, 12):
+			for i in range(5, 10):
+				if not mm.is_rock(c.x * CH + i, c.y * CH + j):
+					return false
+		return true
+	var c4 := _find(m, mid, solid)
+	var clad := {}
+	var laid := {}
+	for j in range(4, 9):
+		f.dig(c4.x * CH + 7, c4.y * CH + j)
+	for j in range(3, 10):
+		for i in [6, 7, 8]:
+			var t := Vector2i(c4.x * CH + i, c4.y * CH + j)
+			if f.is_rock(t.x, t.y):
+				clad[t.y * LandMap.SIZE + t.x] = Pieces.WOOD if j < 7 else Pieces.STONE
+			else:
+				laid[t.y * LandMap.SIZE + t.x] = Pieces.STONE if j < 7 else Pieces.WOOD
+	f.clad = clad
+	f.laid = laid
+	f.walled = {(c4.y * CH + 6) * LandMap.SIZE + c4.x * CH + 7: Pieces.WOOD}
+	_check(clad.size() >= 10 and laid.size() >= 5, "(a dug room with coverings, floors and a wall in it: %d and %d)" % [clad.size(), laid.size()])
+	for d in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(-1, 0)]:
+		_check(_pair(f, c4 + d), "and with that tunnel built out, by its chunk %s" % str(d))
 
 
 func _wide() -> void:

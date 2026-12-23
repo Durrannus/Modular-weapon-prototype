@@ -469,7 +469,7 @@ func _cage() -> void:
 	await _frames(4)
 	_check(folk.pip == 2 and folk.pip_actor.position.distance_to(folk.pip_home() - Vector2(0, Folk.SORT_BIAS)) < 0.5 and folk.pip_shape != null, "once nobody is near he is at the cave mouth")
 	_check(folk.pip_actor.anim in ["idle", "work"], "(with his pack on)")
-	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"]}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# A cage that needs fewer blows (the lab's page).
 	await _leave(g)
 	g = _game(424242)
@@ -505,6 +505,8 @@ func _pip_and_shop() -> void:
 	await _hear_out(g, p)
 	_check(folk.pip == 3 and g.loot.said == "Quest done: Smoke over the Canyon" and _fits(g, g.loot.said), "then the quest is done, and the screen says so (\"%s\")" % g.loot.said)
 	var q := _quest(folk, "crown")
+	_check(folk.quests().size() == 2 and str(folk.quests()[0]["id"]) == "room" and folk.aim() == Folk.ROOM_AIM and not folk.shop_open(), "first he wants a room, and his shop is shut (all of that: tests/highlands_rooms.gd)")
+	folk.kept_open = true
 	_check(folk.quests().size() == 1 and str(q.get("name", "")) == "The Scrap Crown" and str(q.get("text", "")).contains("0 of 3"), "and the next quest is his: \"%s\"" % str(q.get("text", "")))
 	_check(folk.aim() == "Find a way into the Scrapyard." and folk.aim_lines().size() <= 2, "(the goal on the screen is the Bible's next line: \"%s\")" % folk.aim())
 	await _frames(6)
@@ -681,7 +683,7 @@ func _waystone() -> void:
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.stone_spot()) < 4.0, "which ends in front of the waystone")
 	await _frames(3)
-	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"]}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# The price is the lab's.
 	folk.stones = {}
 	var price: int = Folk.REPAIR_COPPER
@@ -764,6 +766,8 @@ func _two_players() -> void:
 	_check(a.global_position.distance_to(folk.forge_spot()) < 20.0 and b.global_position.distance_to(folk.forge_spot()) < 20.0 and absf(a.global_position.x - b.global_position.x) > 20.0, "the whole squad arrives at the forge, side by side")
 	# The shop is the one's who spoke to Pip.
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	g.loot.purses[0].coins = 30
 	g.loot.purses[1].coins = 30
@@ -847,7 +851,8 @@ func _saved() -> void:
 	await _frames(4)
 	await _press(p, "interact_pressed")
 	await _hear_out(g, p)
-	_check(folk.pip == 3 and int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 3, "meeting him at the base saves the world: his shop is open")
+	_check(folk.pip == 3 and int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 3, "meeting him at the base saves the world")
+	folk.kept_open = true
 	g.loot.purses[0].coins = 40
 	await _frames(6)
 	await _press(p, "interact_pressed")
@@ -1055,6 +1060,8 @@ func _shots() -> void:
 	folk = g.folk
 	g.land.settle()
 	folk.pip = 3
+	folk.kept_open = true
+	folk.found["room_asked"] = true
 	folk.found["watch"] = true
 	folk._show()
 	g.loot.purses[1].coins = 14

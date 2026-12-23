@@ -126,6 +126,13 @@ var _taken := {}
 ## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
 ## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
 var seen_ore := {}
+## BASE BUILDING (the build version after 140; build.gd owns these and saves them as the world's "built"): what a paint
+## job needs of what the players built. `laid`: tile number -> a floor's material; `clad`: a rock tile's number -> the
+## material of the wall piece covering it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
+## (build_pieces.gd says what the numbers mean). Each is only ever swapped for a new dictionary, never changed in place.
+var laid := {}
+var clad := {}
+var walled := {}
 ## Tiles trodden bare in the picture only (version 142: the slush in front of the Hound Den's mouth, snow.gd `stamp`):
 ## Vector2i -> true. The painter paints them as a path; the land's kinds are as they were. Swapped, never changed.
 var trodden := {}
@@ -184,6 +191,9 @@ func frozen(same = null) -> RefCounted:
 	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())
 	f.regrow = regrow
 	f.seen_ore = seen_ore
+	f.laid = laid                             # (base building: swapped, never changed in place)
+	f.clad = clad
+	f.walled = walled
 	f.trodden = trodden
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled

@@ -70,6 +70,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Herd := preload("res://scripts/highlands/herd.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
+const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
@@ -121,6 +122,7 @@ var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
+var homes                       # base building: what the players built, placing and taking down (build.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
 var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd); null online
@@ -152,6 +154,7 @@ var world_save := {}            # the saved world; {} = this land is not saved (
 var swaps: Array = []           # per player: carries all four weapons, and B swaps between them
 var bare: Array = []            # per player: the weapon is taken off (version 71: empty hands)
 var new_world := false          # this world has never been played before
+var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
 var save_clock := 0.0           # seconds of play since the game last saved by itself
@@ -255,7 +258,7 @@ func lay_land() -> void:
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
-	if not Net.online():
+	if not Net.online() and int(Build.TEST_STATIONS) > 0:      # (the lab can open a world without them: base building)
 		var keep: Array = chest_tiles.duplicate()
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
@@ -434,6 +437,19 @@ func _ready() -> void:
 		stations.players = players
 		add_child(stations)
 		stations.screen.closed.connect(_station_closed)
+	# Base building (build.gd): what the players built stands again, from the world's save. Before the land is first
+	# painted (its floors and coverings are in the land's pictures), after tools, the enemies' way-finding and stations.
+	homes = Build.new()
+	homes.name = "Build"
+	homes.game = self
+	homes.map = map
+	homes.land = land
+	homes.tools = tools
+	homes.players = players
+	homes.world = world
+	add_child(homes)
+	if not world_save.is_empty() and not new_world:
+		homes.set_data(world_save.get("built"))
 	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
 	night = Night.new()
 	night.game = self
@@ -593,6 +609,7 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
+	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	if watchpost != null:
 		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
@@ -608,13 +625,13 @@ func _ready() -> void:
 		ui.fade_color = Color(1.0, 0.98, 0.9)
 		ui.fade_in(1.2)
 		if relaid:
-			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.\n\nWorld number %d" % [WorldGen.NEWS, world_seed])
+			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.%s\n\nWorld number %d" % [WorldGen.NEWS, "\n" + built_back if built_back != "" else "", world_seed])
 		elif world_save.is_empty() or new_world:
 			ui.card("The Greystone Highlands", welcome_text())
 	# A new character and a new world are on the disk from the first moment, not from the first autosave. A save
 	# that was just read is not written again until something in it changes, or until you leave.
 	for pair in _saves_now():
-		if not (pair[1] as Dictionary).get("unsaved", false):
+		if not (pair[1] as Dictionary).get("unsaved", false) and built_back == "":     # (pieces given back: both saves are written now)
 			_saved_text[str(pair[1].get("id", ""))] = _meat(pair[1])
 	save_now(false, false)
 	if not unreadable.is_empty():
@@ -676,6 +693,8 @@ func _exit_tree() -> void:
 ## November: "the chest area would be covered in FOW and then when u mine the entrance the FOW lifts"): all of it is
 ## there at once, on the screen, on the maps and for the enemies' way-finding, and a hidden room's chest with it.
 func dug_at(tile: Vector2i) -> void:
+	if homes != null:
+		homes.dug(tile)            # (a covering on the rock, and the torches on it, drop as items: base building)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)
@@ -841,6 +860,8 @@ func _world_now() -> Dictionary:
 	world_save["drops"] = loot.drops.data()
 	world_save["blanks"] = loot.blanks_found
 	world_save["forge"] = loot.forge_data()
+	if homes != null:
+		world_save["built"] = homes.data()                   # (base building: everything the players built)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
@@ -1183,6 +1204,8 @@ func _physics_process(delta: float) -> void:
 		charts.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
+	if homes != null:
+		homes.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
 	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta

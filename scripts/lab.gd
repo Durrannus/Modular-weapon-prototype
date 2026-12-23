@@ -69,6 +69,8 @@ const SCRIPTS := {
 	"charts": "res://scripts/highlands/charts.gd",
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
+	"homes": "res://scripts/highlands/build.gd",
+	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
@@ -834,6 +836,7 @@ static func _build_rows() -> void:
 	_add(p, g, "His accessory costs, in coins", "folk:ACCESSORY_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "The bronze blueprint costs, in coins", "folk:BLUEPRINT_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
+	_add(p, g, "His shop opens without a room (1 = on)", "folk:ROOM_FREE", "n", 1.0, 0.0, 1.0)
 	g = "The waystone"
 	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
 	g = "The Old Quarry's blasting kegs"
@@ -880,10 +883,17 @@ static func _build_rows() -> void:
 	_add(p, g, "Backpack: 0 none, 1 Hide, 2 Leather, 3 Large", "bag:LAB_PACK", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Satchel: 0 the first, 1 Hide, 2 Leather, 3 Large", "gear:LAB_SATCHEL", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Give everyone every accessory: 1 is yes", "gear:LAB_GIVE", "n", 1.0, 0.0, 1.0)
+	g = "Base building"
+	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
+	_add(p, g, "A piece can be placed this many tiles away", "homes:REACH", "", 0.5, 1.5, 6.0)
+	_add(p, g, "A wall torch lights this far (16 is a tile)", "homes:TORCH_REACH", "", 2.0, 16.0, 120.0)
+	_add(p, g, "A tin lantern lights this far (16 is a tile)", "homes:LANTERN_REACH", "", 2.0, 16.0, 120.0)
+	_add(p, g, "Put down, a thing drops this far (0 none)", "settle:DROP", "d", 1.0, 0.0, 40.0)
 	g = "Healing potions"
 	_add(p, g, "Everybody always has at least (0 is off)", "tools:LAB_POTIONS", "n", 1.0, 0.0, 10.0)
 	_add(p, g, "One gives back this share of your health", "tools:POTION_HEAL", "%", 0.05, 0.05, 1.0)
-	_add(p, g, "Another can be drunk after", "tools:POTION_WAIT", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Another can be drunk after", "tools:POTION_WAIT", "s", 1.0, 0.0, 90.0)
 	_add(p, g, "An ordinary chest holds one", "loot_plan:POTION", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named or hidden room's chest holds two", "loot_plan:POTION_RICH", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pip sells one for, in coins", "folk:POTION_PRICE", "", 1.0, 0.0, 1000.0)
@@ -960,6 +970,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Walking speed, red (phase 4)", "rattlecrown:RED_SPEED", "d", 2.0, 0.0, 400.0)
 	_add(p, g, "Phase 3 (the goblin wave) at this much health", "rattlecrown:PHASE3_AT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Phase 4 (the crown) at this much health", "rattlecrown:PHASE4_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Red (phase 4): his hits hurt this much", "rattlecrown:RED_HURT", "%", 0.05, 0.5, 5.0)
 	_add(p, g, "Rest after an attack", "rattlecrown:REST", "s", 0.05, 0.1, 10.0)
 	g = "The spin"
 	_add(p, g, "How long he spins (twice this in phase 4)", "rattlecrown:SPIN_TIME", "s", 0.1, 0.5, 20.0)

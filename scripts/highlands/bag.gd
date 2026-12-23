@@ -44,8 +44,12 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel"}
-const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled trees. For tools, bows, arrows, staffs and grips, at the anvil.",
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
+	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
+	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
+	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
+	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil"}
+const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the workbench and the smelter.", "wood": "From felled trees. For building, fuel for the smelter, and tools, bows and grips at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
@@ -64,14 +68,14 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"hide_large": "A mountain goat's hide. For the Hide Satchel and Pip's goat-hide rug, at the workbench.",
 	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
 	"goat_horn": "A mountain goat's horn. Nothing is made from it yet.",
-	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). The large hide's picture for now.
-	"goat_rug": "Six goat hides, heather and copper, for Pip's floor. Give it to him in his shop: he teaches bronze for it.",
+	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). A piece to lay on a floor since his room.
+	"goat_rug": "For Pip's floor. Put it on the bar and lay it in his room, or give it to him in his shop: he teaches bronze for it.",
 	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
 	"horn_bell": "The Rusted Warhorn's bell, from the caravan's slinger. Take all three pieces to the forge to make the horn.",
 	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the white hound. Take all three to the forge.",
-	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things.",
+	"chest": "Made at the workbench, or taken up with the pickaxe. Put it on the bar and use it at your base or on a floor you laid: it stands there and holds things.",
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
@@ -79,7 +83,21 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
-	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig."}
+	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig.",
+	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.
+	"wall_wood": "Put it on the bar and use it: a wall on open ground, or a wooden covering on standing rock.",
+	"wall_stone": "Put it on the bar and use it: a wall on open ground, or a stone covering on standing rock.",
+	"floor_plank": "Put it on the bar and use it: planks laid on open ground. It changes only the look.",
+	"floor_stone": "Put it on the bar and use it: flagstones laid on open ground. It changes only the look.",
+	"door_wood": "Built in a gap with wall or rock on both sides. Use it to open and shut it: enemies cannot.",
+	"wall_torch": "Hangs on a built wall or on rock and lights the tile you put it up from. It lights a cave you dug.",
+	"tin_lantern": "Stands on any floor, dug or laid, and lights the room.",
+	"table": "Two tiles wide. A room is more of a home with one.", "chair": "Stands on one tile.",
+	"bed": "Two tiles long. In a finished room (closed, a door, a light, 6 by 6 inside) you can sleep in it: full health and Rested.",
+	"bedroll": "Lies on the floor, two tiles long. In a finished room you can sleep on it: full health and Rested for a while.",
+	"workbench": "Put it on the bar and use it to stand it. It makes building pieces and hide things.",
+	"smelter": "Put it on the bar and use it to stand it. It smelts ore into bars, and burns a piece of wood each time.",
+	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.

@@ -795,6 +795,20 @@ func dug_now(tile: Vector2i) -> void:
 	(_patches[own] as Array).append([s, due - 1 if due > 0 else _asks])
 
 
+## A picture laid over tile `tile` until the land under it is next painted (base building: a floor or a covering shows
+## the moment it is built, as a dug floor does). `s` is placed by whoever made it; it goes with the first picture of
+## its chunk asked for from now on.
+func patch(tile: Vector2i, s: Node2D) -> void:
+	var own := LandMap.chunk_key(floori(float(tile.x) / LandMap.CHUNK), floori(float(tile.y) / LandMap.CHUNK))
+	if not chunks.has(own) or chunks[own]["sprite"] == null:
+		s.queue_free()
+		return
+	ground.add_child(s)
+	if not _patches.has(own):
+		_patches[own] = []
+	(_patches[own] as Array).append([s, _asks])
+
+
 ## A chunk's picture has come, from job `ask`: the patches laid before that job was asked for go.
 func _unpatch(key: int, ask: int) -> void:
 	if not _patches.has(key):
@@ -950,6 +964,13 @@ func _lit(c: Dictionary, light: Dictionary) -> void:
 	_lamps_of(c)
 	_shared(mat)
 	_tint_things(c)
+
+
+## Which of chunk c's tiles stop light changed (a wall or a door somebody built: build.gd): into its shader.
+func stops_changed(c: Dictionary) -> void:
+	if c["sprite"] != null and c["sprite"].material != null:
+		(c["sprite"].material as ShaderMaterial).set_shader_parameter("tiles", ImageTexture.create_from_image(c["light"]["tiles"]))
+		_tint_things(c)
 
 
 ## The lights reaching chunk c now (the night changes which of them are lit), into its shader.

@@ -30,6 +30,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
+const BuildPaint := preload("res://scripts/highlands/build_paint.gd")   # (base building: floors and coverings on rock)
 const Helper := preload("res://scripts/highlands/land_helper.gd")
 
 const DIR := "res://art/highlands/painted/"
@@ -400,9 +401,11 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			for i in W1:
 				DP[j * W1 + i] = Snow.depth(m, float(x0 + i), float(y0 + j))
 	# Steps 1 to 6: by the land helper where there is one (version 142: the same sums in C, land_helper.gd), else here.
-	var got: Dictionary = Helper.land(KG, x0, y0, T, DP, _nums()) if Helper.quick() else {}
+	var SQ := BuildPaint.squares(m, x0, y0)
+	# (The C does not know base building's boxes: a chunk with a covering on its rock is painted here.)
+	var got: Dictionary = Helper.land(KG, x0, y0, T, DP, _nums()) if Helper.quick() and SQ.is_empty() else {}
 	if got.is_empty():
-		got = _land(KG, x0, y0, DP, glow)
+		got = _land(KG, x0, y0, DP, glow, SQ)
 	elif glow != null:
 		Helper.glowing(got["glow"], glow)
 	var out: PackedByteArray = got["out"]
@@ -539,6 +542,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			_near(out, O, pn, fx, fy, flip, ox, oy)
 		_piece(out, pn, fx, fy, flip)
 		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5))
+	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade, coverings on rock)
 	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
 
 
@@ -547,7 +551,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 ## open pixels, "foot": how far below a wall's foot each is}. THE SAME SUMS STAND IN C in tools/land_helper/land.c,
 ## which paints instead of this wherever its file is found (about twenty times as fast): change both or neither, and
 ## tests/highlands_helper.gd holds them to the same bytes.
-static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array, glow = null) -> Dictionary:
+## `SQ`: the boxes made open or rock whatever the noise says (base building's coverings: build_paint.gd `squares`).
+static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array, glow = null, SQ := PackedInt64Array()) -> Dictionary:
 	var ox := x0 * T
 	var oy := y0 * T
 	var snowy := not DP.is_empty()
@@ -634,6 +639,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 					var ni := ((wy << 9) | ((ox - PL + px0 + u) & 511)) * 3
 					if buf[v * T + u] + float(int(nA[ni]) - 128) * a_open > 0.5:
 						O[r + u] = 1
+	BuildPaint.fill(O, SQ)                   # (base building: the rock is square round a covered tile)
 	# QUICKER, NOTHING PAINTED DIFFERENTLY (version 140): most tiles of a chunk are nowhere near the rock's edge, and
 	# every pixel of such a tile comes out the same whatever is worked out for it. TC classes each region tile:
 	#   1 OPEN: all 25 tiles round it are open ground. Every pixel is open, and rock is at least two tiles above.

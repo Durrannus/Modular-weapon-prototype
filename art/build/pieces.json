@@ -1,0 +1,227 @@
+{
+ "note": "STAND-IN art (Darren 22 Dec 2026: all art drawn now is a stand-in until PixelLab is back on 3 January). 1 px = 1 screen px at 1280x720, 40 px tiles. Final art keeps these names, sizes and foot points.",
+ "wall": {
+  "tile": 40,
+  "face_height": 56,
+  "thickness": 12,
+  "bar_columns": [
+   14,
+   25
+  ],
+  "rule": "THIN WALLS (Darren 22 Dec: 'Walls are too thick', then of this version 'Walls are good'). A wall is a 12 px bar inside its tile, 56 px tall. A wall tile that has a wall tile east or west of it (or no wall neighbour at all) holds a LEFT-RIGHT bar: the tile's bottom 12 rows, drawn as a 12 px strip of top starting 28 px above the tile, then the 56 px face ending on the tile's bottom edge (68 px tall in all). A wall tile that has a wall tile (or a side door) north or south of it holds an UPRIGHT bar: the tile's columns 14 to 25, drawn as a 12 px wide strip of top moved up 56 px (so for a tile at rows y0..y0+39 the strip is drawn at rows y0-56..y0-17); where the run ends with nothing south of it, its 12 x 56 end face shows under the strip. A tile can hold both (corners, T joins): there the left-right bar stops at the upright bar's outer side (column 14 or 25) unless the wall goes on that way; at the top end of an upright run that meets a left-right bar, the upright bar starts in the left-right bar (the tile's bottom 12 rows).",
+  "sort": "each wall tile is sorted by its tile's bottom edge; draw tiles top row first so a nearer wall's top covers the face behind it",
+  "textures": "read every texture by world pixel (x mod width, y mod height) so runs join; a left-right top uses wood_wall_top, an upright top wood_wall_top_upright, stone uses stone_wall_top for both; a face reads wood_wall_face / stone_wall_face by world x, row 0 at the top of the face",
+  "ink": "1 px ink (11,10,9) all round every top (so a 12 px strip shows 10 px of boards); where a top meets its own face, the row above the ink is lit (wood 129,89,58; stone 90,103,109); ink down each end of a run of faces, beside a door, and along the foot",
+  "ground": "7 px contact shadow on the ground under a face (66 percent growing to 93). Small see-through notches (1 to 4 px) along a face foot that stands on grass. In an upright wall's tile the floor of the tile to its left runs on under the wall to the tile's middle (column 19), and the right one's likewise; with no floor beside it, bare ground shows.",
+  "solid": "the whole tile stays solid (Claude's choice: simplest; nothing changes in how rooms are counted)",
+  "hides": "the wall along the bottom of a room hides the 28 px of floor just behind it; side walls hide nothing"
+ },
+ "textures": {
+  "wood_wall_face": {
+   "size": [
+    218,
+    56
+   ]
+  },
+  "wood_wall_top": {
+   "size": [
+    240,
+    240
+   ]
+  },
+  "wood_wall_top_upright": {
+   "size": [
+    240,
+    240
+   ]
+  },
+  "plank_floor": {
+   "size": [
+    240,
+    240
+   ]
+  },
+  "stone_wall_face": {
+   "size": [
+    240,
+    56
+   ]
+  },
+  "stone_wall_top": {
+   "size": [
+    240,
+    240
+   ]
+  },
+  "stone_floor": {
+   "size": [
+    512,
+    512
+   ]
+  },
+  "wood_cover_face": {
+   "size": [
+    218,
+    64
+   ]
+  },
+  "stone_cover_face": {
+   "size": [
+    240,
+    64
+   ]
+  }
+ },
+ "floor": {
+  "rule": "floor textures are read by world pixel; the outer rim gets 1 px ink and a 1-2 px contact shade on the ground; stone rims are nibbled 1-2 px by world noise, plank rims stay straight"
+ },
+ "door": {
+  "from": "/mnt/project-files/art/pips-room-v1/standin/ (door_front 40x56, door_open_front, door_edge 7x96, door_top)",
+  "rule": "a door tile in a left-right wall keeps the wall's 12 px top strip as its lintel and shows the leaf (40 x 56) in place of the face. A side door (in an upright wall) is door_edge.png, 7 px wide, drawn at the tile's column 16, its top 96 px above the tile's bottom edge; the upright bars above and below it show their 12 x 56 end faces beside it."
+ },
+ "bedroll": {
+  "from": "/mnt/project-files/art/pips-room-v1/standin/bedroll.png (46x66)"
+ },
+ "pieces": {
+  "table": {
+   "size": [
+    70,
+    50
+   ],
+   "foot": [
+    35,
+    49
+   ],
+   "note": "the approved workbench with its top cleared; 2 tiles wide, blocks 2 x 1 tiles"
+  },
+  "chair_front": {
+   "size": [
+    18,
+    31
+   ],
+   "foot": [
+    9,
+    30
+   ],
+   "note": "chair facing down the screen"
+  },
+  "chair_back": {
+   "size": [
+    18,
+    31
+   ],
+   "foot": [
+    9,
+    30
+   ],
+   "note": "chair facing up the screen (its back nearest the camera)"
+  },
+  "bed": {
+   "size": [
+    40,
+    80
+   ],
+   "foot": [
+    20,
+    79
+   ],
+   "note": "head up the screen; blocks 1 x 2 tiles"
+  },
+  "wall_torch_0": {
+   "size": [
+    9,
+    24
+   ],
+   "foot": [
+    4,
+    23
+   ],
+   "note": "lit, flame frame 0 of 4 (about 140 ms each); where it goes on a wall: see \"wall_torch\""
+  },
+  "wall_torch_1": {
+   "size": [
+    9,
+    24
+   ],
+   "foot": [
+    4,
+    23
+   ],
+   "note": "lit, flame frame 1 of 4 (about 140 ms each); where it goes on a wall: see \"wall_torch\""
+  },
+  "wall_torch_2": {
+   "size": [
+    9,
+    24
+   ],
+   "foot": [
+    4,
+    23
+   ],
+   "note": "lit, flame frame 2 of 4 (about 140 ms each); where it goes on a wall: see \"wall_torch\""
+  },
+  "wall_torch_3": {
+   "size": [
+    9,
+    24
+   ],
+   "foot": [
+    4,
+    23
+   ],
+   "note": "lit, flame frame 3 of 4 (about 140 ms each); where it goes on a wall: see \"wall_torch\""
+  },
+  "wall_torch_cold": {
+   "size": [
+    9,
+    24
+   ],
+   "foot": [
+    4,
+    23
+   ],
+   "note": "unlit; where it goes on a wall: see \"wall_torch\""
+  },
+  "builders_tool": {
+   "size": [
+    33,
+    32
+   ],
+   "foot": [
+    16,
+    31
+   ],
+   "note": "same 33 x 32 canvas and handle as the pickaxe, so it holds and swings like it"
+  },
+  "storage_chest": {
+   "size": [
+    64,
+    50
+   ],
+   "foot": [
+    32,
+    49
+   ],
+   "note": "the approved Highlands chest (pixellab-objects-40/raw/chest_1.png), cropped; unchanged"
+  }
+ },
+ "wall_torch": {
+  "pictures": "wall_torch_0..3 (lit, 4 flame frames, about 140 ms each), wall_torch_cold (unlit); 9 x 24, foot (4,23) = the middle of its bottom row",
+  "belongs_to": "one wall tile and the side it lights (the open tile it was put up from); one torch a tile; centred on the tile. The places below are the picture's top-left corner counted from the wall tile's own top-left corner (x right, y down).",
+  "on_a_face": "lighting the tile SOUTH of a wall tile that shows its 56 px face (no wall south of it): the torch hangs on the face, picture at (16, -4). That covers face rows 12 to 35 of 56: the iron ring sits about two thirds of the way up, 20 rows of face show under it. Sorted just after its wall tile, before anything standing in front.",
+  "on_a_face_shadow": "optional, as in room_view.png: the torch's own shape in black at 37 percent, 1 px right and 2 px down, under it on the face",
+  "no_face": "lighting any other side (the side walls of a room, the inside of the wall along a room's bottom): no face can be seen there, so the same picture STANDS ON THE WALL'S THIN TOP. On an upright wall: picture at (16, -50). On the top strip of a left-right wall whose face looks away: picture at (16, -44), so the flame stands above the strip. Sorted just after its wall tile. No shadow.",
+  "claude_choices": "where it hangs (20 px above the foot of the face), standing on the top where no face shows, and the light note: all Claude's, not from the Bible. room_view.png shows all three cases.",
+  "light": "the light should come from the tile the torch lights, not from inside the wall tile (the land's light stops at rock tops today). The home rule (closed room + door + light) should count a torch on any of the room's wall tiles that lights a tile inside."
+ },
+ "rock_cover": {
+  "what": "a wooden or stone wall piece put on STANDING ROCK beside open ground covers that rock and changes nothing else (the room stays the same size, the rock is still rock). Asked for by the Overseer after Darren's question 22 Dec 08:01Z ('can the player add walls and floors like terraria? Where it doesn't actually change the room size it just changes the appearance'). Darren 22 Dec 08:16Z, shown the picture: 'Walls are good and yes I want it like this'.",
+  "squares_the_rock": "the painted look chips the rock's outline off the tile grid (blur + noise). Round a covered tile it must not: the covered tile is whole rock and the open tile on the covered side is open right up to the tile line (20 px in is enough), so the covering is built on a straight line.",
+  "on_a_face": "a covered rock tile with open ground SOUTH of it (it shows the 64 px rock face): draw wood_cover_face.png / stone_cover_face.png (64 px tall, read by world x) in place of the rock face, its bottom on the tile's bottom edge, so its top is 24 px above the tile. The picture is: 1 ink row, 5 rows of the covering's own top, 1 lit row, 1 ink row, then the 56 px wall face with an ink foot row. Add 1 px ink down each end of a covered run. A wall torch hangs on it as on any wall face (picture at (16, -4)).",
+  "meets_the_rock": "along the covering's top row the rock comes down over it: every 5 to 13 px cut 1 to 3 px wide, 1 or 2 px deep out of the covering so the rock behind shows; darken the 2 rows of rock just above the covering to 72 percent. The rock's own contact shadow on the floor under it stays.",
+  "edge_only": "a covered rock tile with open ground EAST, WEST or NORTH of it shows no face, only the covering's 8 px top edge: an 8 px strip inside the rock tile along that side (east or west: wood_wall_top_upright / stone_wall_top, 8 wide, 40 tall; north: wood_wall_top / stone_wall_top, 40 wide, 8 tall), 1 px ink all round it; where it meets rock, drop about 1 in 6 of its edge pixels so the rock bites into it. Where a side edge and a front edge meet, fill the 8 x 8 corner between them.",
+  "floors": "a floor piece on dug ground is the plain floor rule: the picture shows plank and stone floors on the open part of their tiles.",
+  "picture": "rock_room.png (code/rock.py: a mock-up of painted_land.gd's rock with the coverings on it)",
+  "claude_choices": "all of the look: 8 px edge, the 64 px picture, the chipped top, squaring the rock"
+ }
+}

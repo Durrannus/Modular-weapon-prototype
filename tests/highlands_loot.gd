@@ -35,6 +35,7 @@ const SavePick := preload("res://scripts/ui/save_pick.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
@@ -953,6 +954,10 @@ func _mined() -> void:
 	_check(loot.is_store(s) and loot.chests[s]["plan"]["tile"] == spot and int(loot.chests[s]["state"]) == 2 and loot.grid_of(s) == Vector2i(Loot.STORE_COLS, Loot.STORE_ROWS),
 		"it is storage, with %d slots" % (Loot.STORE_COLS * Loot.STORE_ROWS))
 	_check(not g.foes.nav.is_free(spot), "the enemies' way-finding knows it stands there")
+	var pic: Sprite2D = loot.chests[s]["sprite"]
+	var foot: Array = loot._chest_book().get("foot", [9, 20])
+	await _frames(ceili((Settle.FALL + Settle.EASE) * 60.0) + 4)
+	_check(pic.get_child_count() == 0 and is_equal_approx(pic.offset.x, -float(foot[0])) and is_equal_approx(pic.scale.x, pic.scale.y), "it has settled on its spot (22 December)")
 	_check(loot.put_down(0) == "Too near a chest", "another is not put down on top of it")
 	# Things go in and come out.
 	bag.add("tin_ore", 5)

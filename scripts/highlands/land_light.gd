@@ -370,6 +370,7 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 	var L := 0.0
 	var warm := LAMP_WARM
 	var rock: PackedByteArray = d["rock"]
+	var walls: PackedByteArray = d.get("stops", PackedByteArray())      # (what the players built: build.gd `_stops_in`)
 	for l in lamps:
 		if l.z <= 0.0:
 			continue
@@ -384,7 +385,7 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 		var lv := pool(dd, LAMP_FULL, 0, 0, false) * s if smooth() else float(3 if dd < 0.42 else (2 if dd < 0.72 else 1)) / 3.0 * s
 		if lv <= L:
 			continue
-		lv *= past_rock(rock, _out_of_rock(rock, Vector2(l.x, l.y)), _out_of_rock(rock, p))
+		lv *= past_rock(rock, _out_of_rock(rock, Vector2(l.x, l.y)), _out_of_rock(rock, p), walls)
 		if lv > L:
 			L = lv
 			warm = wc
@@ -415,8 +416,8 @@ static func _rock_tile(rock: PackedByteArray, i: int, j: int) -> bool:
 
 
 ## How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels), walked tile by tile: the
-## shader's `rock_between`.
-static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float:
+## shader's `rock_between`. `walls`: the tiles with a built wall or shut door, which stop light as rock does (none: empty).
+static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2, walls := PackedByteArray()) -> float:
 	var d := b - a
 	var far := d.length()
 	if far < 0.01:
@@ -434,7 +435,7 @@ static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float
 	var sum := 0.0
 	for n in 28:
 		var to := minf(minf(next_x, next_y), far)
-		if _rock_tile(rock, ti, tj):
+		if _rock_tile(rock, ti, tj) or (not walls.is_empty() and _rock_tile(walls, ti, tj)):
 			sum += to - at
 		if to >= far:
 			break
@@ -478,5 +479,5 @@ static func _out_of_rock(rock: PackedByteArray, q: Vector2) -> Vector2:
 ## BLOCK_FREE map pixels of rock, less and less through the next BLOCK_FADE. The shader's `past_rock`, so somebody's
 ## tint dies away behind a wall as the ground under them does (version 138, Darren: "we don't want it to be cut off
 ## like the lantern was. We want to keep that for all lighting"; before, a tint was lit or not).
-static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2) -> float:
-	return clampf(1.0 - maxf(rock_between(rock, from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)
+static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2, walls := PackedByteArray()) -> float:
+	return clampf(1.0 - maxf(rock_between(rock, from, to, walls) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)

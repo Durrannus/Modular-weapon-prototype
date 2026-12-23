@@ -409,7 +409,8 @@ func _draw_screen() -> void:
 	if pages().size() > 1:
 		var tx := x
 		for n in pages().size():
-			var label := str(stations.PAGE_NAMES.get(str(pages()[n]), pages()[n])).to_upper()
+			# (A station may name a page its own way: "workbench:" is the workbench's first page. Base building.)
+			var label := str(stations.PAGE_NAMES.get(kind + ":" + str(pages()[n]), stations.PAGE_NAMES.get(str(pages()[n]), pages()[n]))).to_upper()
 			var tw := silk.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
 			var tr := Rect2(tx, y + TABS_AT, tw, 15.0)
 			tab_rects.append([tr, n])

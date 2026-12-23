@@ -16,7 +16,7 @@ const DIR := "res://art/voices/"
 const LINES := {
 	"pip_caged": {"who": "Pip", "db": -1.9, "when": "Caged at the Slinger Roost", "in": "folk.gd, the first time the roost is found",
 		"text": "Oi! Big one! Get me out of here and I'll make it worth your while."},
-	"pip_room": {"who": "Pip", "db": 0.7, "when": "Back at the forge, wanting a room", "in": "not yet: Pip's room is not built",
+	"pip_room": {"who": "Pip", "db": 0.7, "when": "Back at the forge, wanting a room", "in": "folk.gd MET_LINES, the end of meeting him at the cave mouth",
 		"text": "I'm not sleeping on stairs. Dig me a room, get a bed in it, and I'll open shop."},
 	"pip_bronze": {"who": "Pip", "db": 5.9, "when": "You look at the locked bronze recipe", "in": "folk.gd buy (version 137): bronze picked in his shop without a goat-hide rug",
 		"text": "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."},

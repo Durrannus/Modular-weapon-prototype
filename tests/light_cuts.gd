@@ -86,6 +86,9 @@ func _only_land(g, on: bool, kinds := false, dark := false) -> void:
 	if g.folk != null and g.folk.smoke != null:
 		g.folk.smoke.folk = null
 		g.folk.smoke.queue_redraw()
+	# (So is the falling snow, in whose tunnel by the Hound Den the small light stands: its flakes are no band.)
+	if g.snowfall != null:
+		g.snowfall.modulate.a = 0.0
 	var todo: Array = [root]
 	while not todo.is_empty():
 		var n: Node = todo.pop_back()

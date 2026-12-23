@@ -120,7 +120,7 @@ func _rules_alone() -> void:
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
 	_check(n == 19, "the three stations make 19 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137)" % n)
-	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1},
+	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
 	# Breaking armour down (version 97): half the bars it took, rounded down, at least one; scrap gives a tin bar.
@@ -305,6 +305,7 @@ func _in_game() -> void:
 	_check(st.why_not(0, "tin_bar").begins_with("You need 2 tin ore"), "with no ore, a bar cannot be made: \"%s\"" % st.why_not(0, "tin_bar"))
 	bag.add("tin_ore", 5)
 	bag.add("copper_ore", 2)
+	bag.add("wood", 3)                      # (base building: the smelter burns a piece of wood for each bar)
 	_check(st.make(0, "tin_bar") == "" and st.make(0, "tin_bar") == "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "two tin bars from four tin ore")
 	_check(st.make(0, "tin_bar") != "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "and not a third from one")
 	_check(st.make(0, "copper_bar") == "" and bag.count("copper_bar") == 1 and bag.count("copper_ore") == 0, "a copper bar from two copper ore")
@@ -564,6 +565,7 @@ func _screen() -> void:
 	await _press(g.player, "interact_pressed")
 	_check(sc.is_open and sc.kind == "smelter", "E opens the smelter beside you")
 	await _frames(12)
+	bag.add("wood", 1 - bag.count("wood"))  # (base building: a piece of wood for the smelter's fire)
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_ENTER
 	key.pressed = true
