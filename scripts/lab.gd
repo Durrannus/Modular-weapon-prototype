@@ -83,6 +83,9 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
+	"errands": "res://scripts/highlands/errands.gd",
+	"reforge": "res://scripts/highlands/reforge.gd",
+	"trade": "res://scripts/highlands/pips_trade.gd",
 }
 
 ## How a number is shown and stepped:
@@ -898,6 +901,10 @@ static func _build_rows() -> void:
 	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	g = "The keepers' pages"
 	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
+	g = "Side quests, the smith and Pip"
+	_add(p, g, "Memory each for a side quest", "errands:REWARD", "n", 5.0, 0.0, 500.0)
+	_add(p, g, "With his tongs the smith needs less", "reforge:LESS", "%", 0.01, 0.0, 0.9)
+	_add(p, g, "After three parts Pip pays more", "trade:MORE", "%", 0.05, 0.0, 3.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

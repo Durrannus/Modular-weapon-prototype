@@ -800,6 +800,55 @@ It is the Game Bible's Fault (Highlands doc, "Places and quests").
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## Small sites, little streams and side quests (the places builder's eleventh batch, 23 December; no version number yet)
+
+The Bible: *"two or three of each per world, only where they make sense; nothing is just decoration: there is always
+something to take"*, and *"little waterfalls and streams across the moor (not by the forge), where early players fill
+bottles before they build a well"*. None of the side quests is ever on the goal line.
+
+### The small sites
+
+- **The shepherd's bothy.** A stone hut with a turf roof that you walk into. The roof and front wall fade while somebody
+  is inside, and go half see-through while somebody is hidden behind it. A small chest in it: coins, tin ore or a potion.
+- **The woodcutter's shelter**, where trees grow: nine logs, and a tin axe standing in a stump. The axe is only offered
+  to somebody who still carries the plain one.
+- **The broken cart**, by a track: the trader's spilled coins (walk over them) and a crate.
+- **The hunter's hide**, near where goats graze: two goat hides on a drying frame and one goat in a wattle pen. That is
+  three hides towards Pip's rug. Open the gate and it walks out.
+- Each thing is taken once a world. They keep clear of every place, chest, granite and anything you have built or dug,
+  and nothing can be built on them. **Worlds you already have get them too**; the first time one is opened the save
+  notes where they lie, and they stay there.
+- Of fourteen worlds looked at, each had two or three bothies and carts, one to three shelters and one to three hides,
+  but for one world with no good ground for a hide.
+
+### The little streams
+
+- Five to seven a world, each a small waterfall out of a rock face and a stream that sinks away into the grass. None is
+  near the forge. Fill an empty bottle at any of them, as at a pond. You step over the stream; the fall itself is rock.
+
+### The smith remakes weapon parts
+
+- **Walk up to the smith** and he makes a part you have again in a better metal: tin to copper to bronze, as the Bible's
+  reforging. A part from the anvil costs the new metal's bars. A found part costs bars and Memory (40 common, 80 rare, 120
+  epic, for copper; twice that for bronze), keeps its kind, seats and effect, and comes out a tenth weaker than one found in that
+  metal would be, so it is only offered when it still gains. The old part is used up, and every weapon that had it, in
+  your hand or saved, now has the new one with its runes where they were. Bronze waits for Pip's lesson.
+- **The Keepers' Quarry.** The first time, he speaks of the keepers' tongs. They lie on a stone block in the Old Quarry.
+  Bring them back and everything he remakes costs a third less, for everybody in that world.
+
+### Pip buys spare parts
+
+- In his shop, **X (T or Tab)** turns to your spare parts: found ones that are on no weapon and in no saved set, carried
+  or in the forge's keeping. He pays 8 coins for a common one, 20 for a rare, 45 for an epic. An epic asks twice.
+  He does not buy anvil parts or uniques.
+- **Shiny Things.** Sell him three and he pays a quarter more from then on.
+- **Hide and Seek.** Have him sew the Hide Pack and the Hide Satchel.
+- Each of the three quests gives every player 30 Memory, once a world.
+
+**In the lab** (Pip and waystone > Side quests, the smith and Pip): the Memory, what the tongs save, what Pip adds.
+**All the new pictures are stand-ins** (`tools/new_art/make_sites.py`, `make_streams.py`), and the streams have no sound yet.
+Checked by `tests/highlands_sites.gd` and `tests/highlands_errands.gd`, in `tests/run.sh`'s Highlands.
+
 ## The Deep Quarry (the places builder's tenth batch, 23 December; no version number yet)
 
 The Bible: *"The lair sits behind a sealed shaft at the back of the Old Quarry, blocked by granite (needs a bronze pick),
@@ -819,6 +868,7 @@ so players see it early and come back geared up. Pip warns about it."* *"A circu
   so places a unique weapon may lie; good hidden-room loot when it doesn't) and everybody gets 150 Memory.
 - **Every world has one**, worlds you already have too. In most of them the shaft looks at you; in a few it is in a wall
   to the side, and is seen end on.
+- **If you had already dug or built where it would lie**, it is given another spot by the Quarry, and the save keeps it.
 - **In the lab:** Bosses > The Shale Wyrm (Start takes you there, no digging needed), and two numbers on its own page.
 - **How hard it is:** the computer fought it with every bronze weapon, in copper plate, with no potions:
   `tests/bot/wyrm_duel.gd` (the numbers are in the batch's hand-over).
@@ -2861,6 +2911,10 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **The four unique weapons (the places builder, 23 December).** Darren's (the Bible): four uniques shuffled over about ten hard-to-reach chests, one of each a world, the others with hidden-chest loot; Rock Shower's two or three rocks of a tenth each; Bulwark sending half back, 10 to 15% to bosses, softer hits and three seats; Volley's boulders with a shorter way, a wide splash and a shove; the golem under 30% mana for 10 seconds with a wait of 5, hitting as hard as a basic attack. Claude's: which ten chests; older worlds dealing over their unopened ones; elites counting with the bosses for what Bulwark sends back; 12%; a tenth softer; every number of the boulders (six tenths of the way, half the pace, the splash, the shove); the rocks falling past shields; the golem's pace, its rest and whom it goes for; the golem crumbling when you put the staff away; "two seats" on a crystal meaning at least two on the head; the stand-in pictures.
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
+
+**Small sites, streams and side quests (the places builder, 23 December).** The Bible's: the four sites, how many and what they are for; the streams away from the forge; reforging in steps, bars only for a made part, bars and Memory for a found one, a tenth weaker; the three quests and what the tongs save. Claude's: what each chest and crate holds; nine logs; the axe only for a plain axe's owner; the pen with one goat; the bothy you walk into; five to seven streams; that the smith does it when you walk up to him, not at the forge; the Memory prices (40, 80 and 120, doubled for bronze); that a remade part which would come out weaker is not offered; what Pip pays (8, 20, 45) and that he buys found parts only; a quarter more after three; 30 Memory a quest; where the tongs lie. The words below are Claude's too, and nobody has spoken them.
+  The smith: "Bring me a part and the metal, and I'll make it again in something better." "It would take less if I had the keepers' tongs. The last of them worked up at the old quarry. Nobody carried them home." "These are the ones. Look at that, they still close true." "I'll waste a third less with these in my hand."
+  Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
 **The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
 

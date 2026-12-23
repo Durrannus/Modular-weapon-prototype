@@ -196,7 +196,7 @@ func why_not(i: int, key: String) -> String:
 	if recipe(key).is_empty():
 		return "There is nothing to remake."
 	if locked(i, key):
-		return str(Stations.BLUEPRINTS["bronze"])
+		return "Pip teaches bronze, for a rug."
 	var needs := needs_of(key)
 	var has := tools.bag_of(i)
 	for item in needs:
