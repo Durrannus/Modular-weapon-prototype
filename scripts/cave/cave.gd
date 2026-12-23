@@ -15,6 +15,7 @@ extends "res://scripts/game_base.gd"
 ## everything, the art's stepped lights, and "glow" layers that the tint skips.
 
 const Crawler := preload("res://scripts/cave/crawler.gd")
+const BoatIntro := preload("res://scripts/cave/boat_intro.gd")
 const Burrower := preload("res://scripts/cave/burrower.gd")
 const Guardian := preload("res://scripts/cave/guardian.gd")
 const Hazard := preload("res://scripts/cave/hazard.gd")
@@ -592,7 +593,7 @@ func _begin() -> void:
 		ui.card("Shipwrecked", "The only way out is forward.", 0.0, func():
 			stage = "crate"
 			ui.objective = "Search the ship's crate"
-			ui.hint = _keys("Move with WASD.", "Move with [stick_l].")))
+			ui.hint = _keys("Move with WASD.", "Move with [stick_l].")), BoatIntro.film(players))
 
 
 ## The same hint for keyboard and controller players.

@@ -86,6 +86,7 @@ const SCRIPTS := {
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
+	"boat_intro": "res://scripts/cave/boat_intro.gd",
 }
 
 ## How a number is shown and stepped:
@@ -1115,6 +1116,10 @@ static func _build_rows() -> void:
 	g = "The Deep Quarry (Highlands)"
 	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
+
+	p = "Forge guardian"
+	g = "The tutorial's opening"
+	_add(p, g, "The new opening, in the boat (1 = on)", "boat_intro:ON", "n", 1.0, 0.0, 1.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------
