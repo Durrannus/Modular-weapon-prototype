@@ -92,8 +92,9 @@ func _pieces() -> void:
 		_check(Armour.make_of(id) == "bronze" and Armour.MADE.has(id) and not Armour.ORDER.has(id) and ItemArt.icon(id) != null
 			and ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s: made, not found, with its three pictures" % Armour.name_of(id))
 	_check(by == {"head": 5, "body": 2, "legs": 2}, "five helms, two bodies, two for the legs")
-	_check([Armour.defence_of("bronze_cuirass"), Armour.defence_of("bronze_legplates"), Armour.defence_of("bronze_scale_coat"), Armour.defence_of("bronze_leggings")] == [6, 3, 4, 2],
-		"the bodies and legs guard as the Bible says: 6 and 3 close up, 4 and 2 from afar")
+	_check([Armour.defence_of("bronze_cuirass"), Armour.defence_of("bronze_legplates"), Armour.defence_of("bronze_scale_coat"), Armour.defence_of("bronze_leggings")] == [6, 3, 5, 2],
+		"the bodies and legs guard 6 and 3 close up, 5 and 2 from afar")
+	_check(Armour.defence_of("bronze_scale_coat") > Armour.defence_of("copper_mail"), "the dearer scale coat guards more than the copper breastplate")
 	for id in HELMS.values():
 		_check(Armour.defence_of(id) > Armour.defence_of("copper_helm") and Armour.defence_of(id) < Armour.defence_of("bronze_guard_helm"), "%s: more than copper's, less than the guard helm" % Armour.name_of(id))
 	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates") == ["Dodge length", "+25%"]

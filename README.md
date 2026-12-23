@@ -515,6 +515,12 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 ## Bronze armour (23 December, not yet numbered)
 
+- **NO ARMOUR IS SEEN ON THE MAN OR THE WOMAN YET, whatever its metal**: the worn pictures were drawn for the old crew, and
+  there have been none since version 115. It waits for proper art (3 January).
+- Bronze needs Pip's teaching first (for the goat-hide rug).
+- A weapon's helm helps only with that weapon in hand.
+- The studded leggings give a second dodge in a row.
+
 The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bronze:
 
 | Piece | Defence | What else | It takes |
@@ -522,14 +528,11 @@ The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bro
 | Sword, hammer, bow and staff helm | 4 | With that weapon in hand: 5 points more crit chance; 5% more knockback; 5% faster reload; 5% faster mana | 4 bronze bars, and a goat horn (sword, hammer) or a large hide (bow, staff) |
 | Guard helm | 6 | Any weapon | 4 bronze bars, a goat horn |
 | Cuirass | 6 | | 6 bronze bars, a goat horn |
-| Scale coat | 4 | | 6 bronze bars, a large hide |
+| Scale coat | 5 (Claude's; between copper's 4 and the cuirass) | | 6 bronze bars, a large hide |
 | Legplates | 3 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
 | Studded leggings | 2 | One more dodge in a row | 4 bronze bars, a large hide |
 
 They break down for half their bars, as all armour does. Copper is 3, 4 and 2.
-
-NO ARMOUR IS SEEN WHEN WORN, of any metal: the worn pictures were drawn for the old crew, and the man and the woman have
-had none since version 115. It waits for proper art (3 January).
 
 The Shale Wyrm was tuned for copper plate and is not changed. Three fights each by the computer, seconds and health
 lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
@@ -3343,7 +3346,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The forge room, spare parts, putting things down (version 148, 23 December).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
-**Bronze armour (23 December, not yet numbered).** The Bible's: the pieces, the bodies' and legs' defence, "about 5%", the recipes. Claude's: the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
+**Bronze armour (23 December, not yet numbered).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
 **The Bible's small missing things (23 December, not yet numbered).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 

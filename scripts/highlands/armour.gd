@@ -55,7 +55,7 @@ const PIECES := {
 	"bronze_staff_helm": {"name": "Bronze staff helm", "slot": "head", "make": "bronze", "text": "A light circlet. With a staff in hand your mana comes back a little faster."},
 	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "All plate and one slit. It guards you more than the others, whatever you fight with."},
 	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate for fighting close, made at the anvil. Nothing guards your body so well."},
-	"bronze_scale_coat": {"name": "Bronze scale coat", "slot": "body", "make": "bronze", "text": "Bronze scales sewn on a large hide, made at the anvil. Worn on your body, it guards you."},
+	"bronze_scale_coat": {"name": "Bronze scale coat", "slot": "body", "make": "bronze", "text": "Bronze scales sewn on a large hide, made at the anvil. Lighter than the cuirass, and better than copper."},
 	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze plates that move as you do. They guard you, and your dodge goes a quarter further."},
 	"bronze_leggings": {"name": "Bronze-studded leggings", "slot": "legs", "make": "bronze", "text": "Soft hide with bronze studs. They guard you, and you can dodge once more."},
 }
@@ -72,7 +72,7 @@ const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail"
 static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
 	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2,
 	"bronze_sword_helm": 4, "bronze_hammer_helm": 4, "bronze_bow_helm": 4, "bronze_staff_helm": 4, "bronze_guard_helm": 6,
-	"bronze_cuirass": 6, "bronze_scale_coat": 4, "bronze_legplates": 3, "bronze_leggings": 2}      # (bodies and legs: the Bible's; helms: Claude's)
+	"bronze_cuirass": 6, "bronze_scale_coat": 5, "bronze_legplates": 3, "bronze_leggings": 2}      # (bodies and legs: the Bible's, but the scale coat's 5, which was 4 there, no more than copper's; helms and that 5: Claude's)
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
