@@ -51,6 +51,7 @@ var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_events := false        # the land's events, one after the other (`_events`)
+var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
 
 
 func _initialize() -> void:
@@ -869,8 +870,44 @@ func _events() -> void:
 			await _rest(20)
 			if g.ember_fall.embers.size() < had:
 				_count("embers fetched")
+		await _bedroom()
 		rounds += 1
 		_count("rounds")
+
+
+## A finished room by the cave mouth with a bed for each: one of the two asks for it, both walk to their bed and lie down.
+func _bedroom() -> void:
+	await _rest(20 + me * 40)
+	Net.command(["test_bedroom"])
+	await _rest(80)
+	if bedroom.x < 0:
+		_count("no place for a room")
+		return
+	await _visit_at(Nav.middle_of(bedroom + Vector2i(2 + me * 3, 3)))
+	await _rest(20)
+	_count("slept" if g.homes.rested.size() > me and float(g.homes.rested[me]) > 400.0 and _me().hp == _me().max_hp else "did not sleep")
+
+
+## (On both computers.) The room: 6 by 6 inside stone walls, a door, a torch, two beds; the first time it is asked for.
+func _make_bedroom() -> void:
+	var b = g.homes
+	if bedroom.x < 0:
+		for n in 1600:
+			var c := Vector2i(g.map.spawn) + Vector2i(-20 + n % 40, 4 + n / 40)
+			if range(64).all(func(k): return b.why_not("wall_stone", c + Vector2i(k % 8, k / 8)) == ""):
+				bedroom = c
+				break
+		if bedroom.x < 0:
+			return
+		for k in 64:
+			var t := bedroom + Vector2i(k % 8, k / 8)
+			if (k % 8 in [0, 7] or k / 8 in [0, 7]) and k != 60:
+				b.put("wall_stone", t)
+		b.put("door_wood", bedroom + Vector2i(4, 7))
+		b.put("wall_torch", bedroom + Vector2i(4, 0), bedroom + Vector2i(4, 3))
+		b.put("bed", bedroom + Vector2i(2, 1))
+		b.put("bed", bedroom + Vector2i(5, 1))
+	g.solid.settle()
 
 
 ## (On both computers, for player i.) Finds the n-th narrow way a slide can close, stands the player before it and lets it fall.
@@ -1061,6 +1098,14 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.rig.snap()
 		"test_slide":
 			_slide_for(i, int(cmd[1]))
+		"test_bedroom":
+			_make_bedroom()
+			if bedroom.x >= 0:
+				p.get_up(Nav.middle_of(bedroom + Vector2i(3 + i, 5)), 0.0)
+				p.hp = p.max_hp * 0.5
+				g.solid.settle()
+				if i == Net.me():
+					g.rig.snap()
 		"test_ember":
 			var c := Nav.tile_of(p.global_position)
 			for r in range(4, 12):
