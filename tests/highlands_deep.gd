@@ -4,7 +4,7 @@ extends SceneTree
 ## its round however wide the walls are dug, that nothing is built there, that it goes back under when everybody has
 ## left or is down, that nothing chases or hits what is under the floor, two players, the hoard, Pip's word, the lab's
 ## Bosses page and what the save keeps.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_deep.gd [-- only=plans|open|fight|hurts|left|under|two|saved|lab]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_deep.gd [-- only=plans|open|fight|hurts|left|under|two|saved|older|lab]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -100,7 +100,7 @@ func _wake(g) -> void:
 
 func _run() -> void:
 	await _frames(2)
-	for part in ["plans", "open", "fight", "hurts", "left", "under", "two", "saved", "lab"]:
+	for part in ["plans", "open", "fight", "hurts", "left", "under", "two", "saved", "older", "lab"]:
 		if only in ["", part]:
 			await call("_" + part)
 	LandLight.fixed = -1.0
@@ -523,6 +523,97 @@ func _saved() -> void:
 	await _frames(10)
 	_check(g.deep.ok() and not g.deep.beaten and g.deep.stage == "asleep", "an older world has one too")
 	await _end(g)
+
+
+# --- An older world, lived in just where it would go ----------------------------------------------------------
+
+## A world from before there was a Deep Quarry, with a tunnel dug right through where its round would lie, another through
+## its hoard, and a wall, a bed and a chest standing in the round: it is found another place, clear of all of it.
+func _older() -> void:
+	var g = _game()
+	await _frames(8)
+	var was: Dictionary = g.deep_plan
+	var mid: Vector2i = was["middle"]
+	var room: Rect2i = was["hoard"]["room"]
+	var old: Dictionary = g._world_now().duplicate(true)
+	await _end(g)
+	old.erase("deep")
+	var dug: Array = old.get("dug", [])
+	var tunnel: Array = []
+	for x in range(mid.x - 15, mid.x + 16):
+		for y in [mid.y, mid.y + 1]:
+			tunnel.append(Vector2i(x, y))
+	for y in range(room.position.y - 3, mid.y):
+		for x in [room.position.x, room.position.x + 1]:
+			tunnel.append(Vector2i(x, y))
+	for t: Vector2i in tunnel:
+		dug.append(t.y * LandMap.SIZE + t.x)
+	old["dug"] = dug
+	old["built"] = {"v": 1, "walls": [[mid.x + 4, mid.y, 1]], "floors": [], "covers": [], "doors": [], "torches": [], "things": [["bed", mid.x - 5, mid.y, 0]], "stations": []}
+	old["stores"] = [{"x": mid.x + 1, "y": mid.y, "slots": [["tin_ore", 7]]}]
+	# (as the file on the disk gives it back)
+	old = JSON.parse_string(JSON.stringify(old))
+	g = _game(1, old)
+	await _frames(20)
+	var p = g.players[0]
+	p.unhurt = true
+	var now: Dictionary = g.deep_plan
+	_check(g.deep.ok() and now["middle"] != mid, "a world lived in where it would go is given one somewhere else (%s, not %s)" % [now.get("middle"), mid])
+	var near := INF
+	for t: Vector2i in tunnel:
+		for r: Vector2i in [now["middle"]] + now["way"]:
+			near = minf(near, Vector2(t).distance_to(Vector2(r)) - (Plan.ROUND if r == now["middle"] else 0.0))
+	_check(near >= 2.0, "clear of every tunnel (%.1f tiles)" % near)
+	_check(tunnel.all(func(t): return g.map.walkable(t.x, t.y) or g.homes.data()["walls"].any(func(w): return w[0] == t.x and w[1] == t.y) or g.homes.data()["things"].any(func(w): return absi(w[1] - t.x) <= 1 and absi(w[2] - t.y) <= 2) or t.y <= mid.y + 1 and absi(t.x - mid.x - 1) <= 1), "all of which are still open")
+	_check(g.homes.data()["walls"].size() == 1 and g.homes.data()["things"].size() == 1 and g.homes.lost == 0, "the wall and the bed stand where they stood")
+	var stores: Array = g.loot.stores_data()
+	_check(stores.size() == 1 and stores[0]["x"] == mid.x + 1 and stores[0]["y"] == mid.y and str(stores[0]["slots"][0]) == str(["tin_ore", 7]), "and so does the chest, with what was in it (%s)" % str(stores).left(70))
+	# Walked from end to end: nothing wakes, and nothing opens.
+	for k in 15:
+		_stand(p, (Vector2(mid) + Vector2(-14 + k * 2, 1.5)) * 32.0)
+		await _frames(12)
+	_check(g.deep.stage == "asleep" and not g.deep.is_open() and g.deep.wyrm == null, "walking the old tunnel wakes nothing")
+	# Then it is dug to where it now is, and is in the same place whenever the world is opened again.
+	await _dig_in(g)
+	await _wake(g)
+	_check(g.deep.stage == "fight", "it can be dug to and fought where it is now")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
+	_check(kept["deep"].get("at") is Dictionary and str(stores) == str(g.loot.stores_data()), "the world's save says where it was put")
+	await _end(g)
+	g = _game(1, kept)
+	await _frames(20)
+	_check(g.deep_plan["middle"] == now["middle"] and str(g.deep_plan["way"]) == str(now["way"]) and str(g.deep_plan["plug"]) == str(now["plug"]) and g.deep.is_open(), "opened again, it is where it was, and dug to")
+	await _end(g)
+	# What a save says that cannot be: there is none then, and nothing breaks.
+	for bad in [{}, {"middle": [3, 4]}, {"middle": "x", "line": 4, "dir": [1, 0]}]:
+		var odd: Dictionary = kept.duplicate(true)
+		odd["deep"]["at"] = bad
+		g = _game(1, odd)
+		await _frames(6)
+		_check(not g.deep.ok() and not g.deep.warns() and g._world_now()["deep"]["at"] == {}, "a save with %s for its place opens without one" % str(bad).left(40))
+		await _end(g)
+	# Other lands, the plan alone: how often there is room elsewhere.
+	var found := 0
+	var clear := 0
+	for s in SEEDS:
+		var a = Highlands.new()
+		a.world_seed = s
+		a.lay_land()
+		var save := {"seed": s, "land": a.world_save.get("land", 0), "dug": []}
+		var m: Vector2i = a.deep_plan["middle"]
+		for x in range(m.x - 12, m.x + 13):
+			save["dug"].append(m.y * LandMap.SIZE + x)
+		a.free()
+		a = Highlands.new()
+		a.world_seed = s
+		save["land"] = preload("res://scripts/highlands/world_gen.gd").GEN
+		a.world_save = save
+		a.lay_land()
+		if a.deep_plan["ok"]:
+			found += 1
+			clear += 1 if Vector2(a.deep_plan["middle"]).distance_to(Vector2(m)) > 5.0 and range(-12, 13).all(func(x): return Vector2(m.x + x, m.y).distance_to(Vector2(a.deep_plan["middle"])) > Plan.ROUND + 2.0) else 0
+		a.free()
+	_check(found == SEEDS.size() and clear == found, "on every other land there is room elsewhere too (%d, %d of %d)" % [found, clear, SEEDS.size()])
 
 
 # --- The lab ------------------------------------------------------------------------------------------------

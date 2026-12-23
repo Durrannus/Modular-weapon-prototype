@@ -32,7 +32,10 @@ const FAR := 58                      # it is looked for at most this far from th
 const MOUTH_FAR := 20                # and its mouth this far (twice as far where that finds nothing)
 const LAMPS := 9                     # lanterns round the wall
 const LAMP_R := 92                   # how far each lights (the land's pixels, 16 to a tile)
-const MIDDLE_R := 128                # and what reaches the middle
+const MIDDLE_R := 170                # and what reaches the middle
+const SOFT := 9                      # and a ring of light with no lantern to it, between the two: without it the floor lay in
+const SOFT_AT := 95.0                # petals of light with dark bands between (the Overseer). This far from the middle ...
+const SOFT_R := 92                   # ... and each reaching this far
 
 
 static func _i(t: Vector2i) -> int:
@@ -43,7 +46,8 @@ static func _i(t: Vector2i) -> int:
 ## way (the rest of its tiles), dir (which way it goes in), front (the ground before it: this tile and the next one
 ## across), hoard {room, wall, chest}, lamps and niches (lanterns' tiles, round the wall and by the way), ring ({tile:
 ## true}: what is granite)}.
-static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], look := FAR) -> Dictionary:
+## `taken`: tiles that players have dug or put something on (`used`, below): it keeps clear of those too.
+static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], taken := {}, look := FAR) -> Dictionary:
 	var plan := {"ok": false}
 	if not (quarry.get("cut") is Rect2i):
 		return plan
@@ -65,6 +69,10 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], look 
 		for y in range(box.position.y, box.end.y):
 			for x in range(box.position.x, box.end.x):
 				off[(y - from.y) * W + x - from.x] = 0.0
+	for t: Vector2i in taken:
+		var at := t - from
+		if at.x >= 0 and at.y >= 0 and at.x < W and at.y < W:
+			off[at.y * W + at.x] = 0.0
 	for y in range(1, W):
 		for x in range(1, W - 1):
 			var i := y * W + x
@@ -82,6 +90,8 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], look 
 	var least_mid := Vector2i.ZERO
 	for turn in [[MOUTH_FAR, true], [MOUTH_FAR * 3 / 2, true], [MOUTH_FAR, false], [MOUTH_FAR * 2, false]]:
 		var mouths := _mouths(map, off, from, W, c, turn[0], chest_plan)
+		if not taken.is_empty():
+			mouths = mouths.filter(func(m): return not taken.has(m[2]))
 		if turn[1]:
 			mouths = mouths.filter(func(m): return m[1] == Vector2i.UP)
 		var reach := _reach(off, from, W, mouths)
@@ -104,8 +114,84 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], look 
 		_lay_out(plan, least_mid, least)
 		plan["ok"] = true
 	elif look < FAR * 2:
-		return make(map, quarry, chest_plan, FAR * 2)       # (one land in a hundred has no room so near)
+		return make(map, quarry, chest_plan, taken, FAR * 2)       # (one land in a hundred has no room so near)
 	return plan
+
+
+## Where it lies in a world that is opened. `save`: the world's (null: a new one). A world that was played before there was
+## a Deep Quarry may have been dug, built or lived in just where it would go: it is found a place clear of all of that,
+## and the world's save keeps which (`kept`), because what is dug later must not move it. Where nothing is clear of the
+## digging, clear of what has been put down will do; and where there is no room for that either, there is none.
+## `fits`: false where the land is laid out again without its digging (WorldGen.still_fits).
+static func open(map: LandMap, quarry: Dictionary, chest_plan: Array, save = null, fits := true) -> Dictionary:
+	if not (save is Dictionary):
+		return make(map, quarry, chest_plan)
+	if fits and (save as Dictionary).get("deep") is Dictionary:
+		var at = save["deep"].get("at")
+		if at is Dictionary:
+			return _again(map, at)
+		return make(map, quarry, chest_plan)
+	var stood := used(save, false)
+	var all := used(save, fits)
+	var plan := make(map, quarry, chest_plan, all)
+	if not plan["ok"] and all.size() > stood.size():
+		plan = make(map, quarry, chest_plan, stood)
+	plan["moved"] = true
+	return plan
+
+
+## What the world's save keeps of a place that was found so: {} where there is none.
+static func kept(plan: Dictionary) -> Dictionary:
+	if not bool(plan.get("ok", false)):
+		return {}
+	var line: Array = []
+	for t: Vector2i in plan["line"]:
+		line.append([t.x, t.y])
+	return {"middle": [plan["middle"].x, plan["middle"].y], "dir": [plan["dir"].x, plan["dir"].y], "front": [plan["front"].x, plan["front"].y], "line": line}
+
+
+static func _again(map: LandMap, at: Dictionary) -> Dictionary:
+	var plan := {"ok": false, "moved": true}
+	var tile := func(v) -> Vector2i:
+		if v is Array and (v as Array).size() == 2 and (v[0] is float or v[0] is int) and (v[1] is float or v[1] is int):
+			return Vector2i(int(v[0]), int(v[1]))
+		return Vector2i(-9, -9)
+	var mid: Vector2i = tile.call(at.get("middle"))
+	var dir: Vector2i = tile.call(at.get("dir"))
+	var line: Array = (at["line"] as Array).map(tile) if at.get("line") is Array else []
+	var room := map.region.grow(-ceili(ROUND) - RING)
+	if not room.has_point(mid) or line.size() <= PLUG or absi(dir.x) + absi(dir.y) != 1 or line.any(func(t): return not map.region.has_point(t)):
+		return plan
+	_lay_out(plan, mid, {"line": line, "dir": dir, "front": tile.call(at.get("front"))})
+	plan["ok"] = true
+	return plan
+
+
+## The tiles of a world's save that players have put something on (what they built, chests put down, things let lie), and
+## with `dug` what they have dug as well; and those beside them. {tile: true}.
+static func used(save: Dictionary, dug: bool) -> Dictionary:
+	var out := {}
+	var add := func(x, y) -> void:
+		if (x is float or x is int) and (y is float or y is int):
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					out[Vector2i(int(x) + dx, int(y) + dy)] = true
+	if save.get("built") is Dictionary:
+		for row in (save["built"] as Dictionary).values():
+			if row is Array:
+				for r in row:
+					if r is Array and (r as Array).size() >= 3:
+						# (a thing and a station say what they are first)
+						add.call(r[1] if r[0] is String else r[0], r[2] if r[0] is String else r[1])
+	if save.get("stores") is Array:
+		for e in save["stores"]:
+			if e is Dictionary:
+				add.call(e.get("x"), e.get("y"))
+	if dug and save.get("dug") is Array:
+		for v in save["dug"]:
+			if v is float or v is int:
+				out[Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE)] = true
+	return out
 
 
 ## Every place the way could leave the Quarry's own ground: [its first two by two tiles, the way it goes, the ground
@@ -328,6 +414,9 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		things.append({"n": "lantern", "x": t.x * 16 + 8, "y": t.y * 16 + 11, "f": false})
 		lamps.append({"x": t.x * 16 + 8, "y": t.y * 16 + 6, "r": 60})
 	lamps.append({"x": mid.x * 16 + 8, "y": mid.y * 16 + 8, "r": MIDDLE_R})
+	for k in SOFT:
+		var on := Vector2.from_angle(-PI * 0.5 + float(k) / float(SOFT) * TAU) * SOFT_AT
+		lamps.append({"x": mid.x * 16 + 8 + roundi(on.x), "y": mid.y * 16 + 8 + roundi(on.y), "r": SOFT_R})
 	plan["veil"] = _veil(map, (plan["round"] as Dictionary).keys() + (plan["way"] as Array), things, lamps, (plan["plug"] as Array).back())
 	var inner: Array = [hoard["wall"]]
 	for y in range(room.position.y, room.end.y):

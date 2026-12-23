@@ -295,7 +295,12 @@ func lab_open() -> Vector2:
 # --- The save ---------------------------------------------------------------------------------------------------
 
 func world_data() -> Dictionary:
-	return {"deep": {"beaten": beaten, "seen": _seen}} if ok() else {}
+	if not ok() and not plan.has("moved"):
+		return {}
+	var out := {"beaten": beaten, "seen": _seen}
+	if plan.has("moved"):
+		out["at"] = Plan.kept(plan)          # (an older world: where it was found room)
+	return {"deep": out}
 
 
 func set_world_data(d) -> void:

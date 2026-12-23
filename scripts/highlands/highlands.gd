@@ -258,7 +258,8 @@ func lay_land() -> void:
 		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
 		CairnPlan.stamp(map, cairn_plan)
 		FaultPlan.stamp(map, fault_plan)         # (after them: its cavern's veil has the next number)
-		deep_plan = DeepPlan.make(map, quarry_plan, chest_plan)     # (the Deep Quarry: worked out from the land with all of those on it, so it keeps clear of them)
+		var played := not world_save.is_empty() and not new_world
+		deep_plan = DeepPlan.open(map, quarry_plan, chest_plan, world_save if played else null, played and WorldGen.still_fits(map, int(world_save.get("land", 0))))     # (the Deep Quarry: worked out from the land with all of those on it, so it keeps clear of them)
 		DeepPlan.stamp(map, deep_plan)           # (last: its two veils have the next numbers)
 		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
 		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
