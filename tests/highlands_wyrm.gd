@@ -2,13 +2,14 @@ extends SceneTree
 ## Checks for the Shale Wyrm (scripts/foes/wyrm.gd, wyrm_part.gd, wyrm_fx.gd): that it leads and its rings follow, what
 ## can be hit and what a wide blow is worth, each of its moves with its warning and its hurt, its acid, two players, and
 ## its end. In the test arena, so nothing of the land is in the way.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_wyrm.gd [-- only=body|hits|moves|acid|two|end|fight]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_wyrm.gd [-- only=body|hits|moves|acid|two|end|same|fight]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Main := preload("res://scripts/main.gd")
 const Wyrm := preload("res://scripts/foes/wyrm.gd")
 const WyrmArt := preload("res://scripts/foes/wyrm_art.gd")
 const Make := preload("res://scripts/foes/make.gd")
+const Sim := preload("res://scripts/sim.gd")
 
 var fails := 0
 var checks := 0
@@ -83,7 +84,7 @@ func _still(g) -> void:
 
 func _run() -> void:
 	await process_frame
-	for part in ["body", "hits", "moves", "acid", "two", "end", "fight"]:
+	for part in ["body", "hits", "moves", "acid", "two", "end", "same", "fight"]:
 		if only == "" or only == part:
 			await call("_" + part)
 	print("%d checks, %d failed" % [checks, fails])
@@ -298,6 +299,19 @@ func _acid() -> void:
 	await _frames(125)
 	lost = p.max_hp - p.hp
 	_check(lost >= Wyrm.POOL_HURT * 3.0 and lost <= Wyrm.POOL_HURT * 5.0, "and no more where two pools lie over each other (%.1f)" % lost)
+	# Nor from one that lands on somebody who has just been bitten.
+	hp = p.hp
+	await _until(func(): return p.hp < hp, 60)
+	hp = p.hp
+	await _frames(2)
+	var late := Wyrm.WyrmFx.Pool.new()
+	late.by = w
+	w.get_parent().add_child(late)
+	late.global_position = p.global_position + Vector2(0, 14)
+	await _frames(20)
+	_check(is_equal_approx(p.hp, hp), "a pool that lands on somebody just bitten does not bite at once")
+	await _frames(20)
+	_check(is_equal_approx(p.hp, hp - Wyrm.POOL_HURT), "it waits its turn with the others")
 	p.global_position = Main.ARENA.get_center() + Vector2(0, 460)
 	hp = p.hp
 	await _frames(40)
@@ -349,6 +363,34 @@ func _end() -> void:
 	await _frames(4)
 	_check(get_nodes_in_group("enemies").is_empty(), "taken out of the room, all of it goes")
 	await _close(g)
+
+
+## Two computers play it out the same (README, "Playing online"): the game's dice alike, the looks' dice not.
+func _same() -> void:
+	var marks: Array = []
+	for run in 2:
+		var g = await _arena(2)
+		seed(100 + run)
+		Sim.seed_with(9)
+		var w = g.spawn_enemies("wyrm", 1)[0]
+		w.step = 2                         # (acid first: the pools are what has dice)
+		var trace: Array = []
+		for i in 900:
+			await physics_frame
+			for k in 2:
+				var p = g.players[k]
+				p.hp = maxf(p.hp, 40.0)
+				p.input.move = Vector2.from_angle(float(i) * 0.02 * (1.0 if k == 0 else -0.7)) if i > 420 or i % 60 > 50 else Vector2.ZERO   # (they dawdle at the acid's edge first)
+			if i % 30 == 0:
+				trace.append([w.foot, w.z, w.mode, g.players[0].hp, g.players[1].hp, g.players[0].global_position])
+		marks.append(trace)
+		await _close(g)
+	var first := -1
+	for n in marks[0].size():
+		if first < 0 and marks[0][n] != marks[1][n]:
+			first = n
+	_check(first < 0, "the same dice give the same fight for 15 seconds, however its looks fall%s" % ("" if first < 0 else ": %s and %s" % [marks[0][first], marks[1][first]]))
+	_check(marks[0].any(func(q): return minf(q[3], q[4]) < 95.0), "(and somebody was hurt in it)")
 
 
 ## Somebody who plays it as a person would: keeps by its rings, off its head, out of the rings of red.

@@ -597,3 +597,8 @@ func set_world_data(d) -> void:
 	if ok() and d is Dictionary and (d as Dictionary).get("gorge") is Dictionary:
 		heard = d["gorge"].get("heard") is bool and bool(d["gorge"]["heard"])
 		slab.queue_redraw()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	return [heard, rung.duplicate(), tune_t, tune_k, open_t, _come]

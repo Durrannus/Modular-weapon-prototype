@@ -202,6 +202,7 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
 | In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
+| Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
@@ -514,6 +515,45 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Version 152 in short: make your own character (23 December)
+
+Darren, 23 December: *"... the character customisation for different hair and clothing colour etc and the ability to name a character"*, and on seeing it: *"Character good"*. The base building thread made it on version 151, with the art thread's colours.
+
+- **"+ New character" opens a making screen**, and so does the tutorial cave before the boat: a name of up to 12 letters, the man or the woman, hair, skin, scarf, shirt, trousers and boots, each in its own colours, and **Surprise me** for all of them by chance.
+- **Characters you already have look as they did.** Stand on one on "Who is playing?" and press **Y** (C on a keyboard) to change and name them.
+- **Everything drawn from the body follows the colours**, and a new weapon's pictures are read ahead, so turning to a weapon in a fight no longer waits for them.
+- **Not in this one:** other haircuts. They come as soon as Darren has seen them.
+- From the places builder: the Shale Wyrm's acid pools and every place's state are ready for two computers. Nothing to see at home.
+
+## Making your own character, and its name (version 152, 23 December)
+
+Darren, 23 December: *"Sort online coop and the character customisation for different hair and clothing colour etc and the ability to name a character."* This is the character's half.
+
+**"+ New character" opens the making screen**, and so does the tutorial cave, before the boat. Your character stands big in the clearing of the start screens and walks on the spot.
+
+| What | How |
+| --- | --- |
+| Name | Up to 12 letters. A opens a grid of letters for the controller (capitals, small letters, numbers and signs; Y goes round them, X takes a letter back); on a keyboard you type. Left empty, it stays "Character 3" |
+| Body | The man or the woman |
+| Hair colour, skin | 8 hair colours, 6 skins. (A row for the haircut shows once there is more than one to pick) |
+| Scarf, shirt, trousers (the belt goes with them), boots | 10 or 11 colours each |
+| Surprise me | Y, or R: everything but the body and the name by chance |
+| Turn it | LB and RB, or Q and E, or a click on the character |
+| Done | Start from any row, or the Done row |
+
+- **The first choice of every row is the character as it was approved, and it changes nothing.** The approved frames are never touched: the colours are laid on a copy when the game starts.
+- **Characters you already have look as they did**, keep everything, and can be changed and renamed: on "Who is playing?" stand on one and press **Y** (C on a keyboard). The look belongs to the character now and not to the player's number: player one can be the woman.
+- **The name** is on the list, at the top of the Character page, and over the heads of the squad when there are two of you (online only over your partner).
+- **Everything drawn from the body follows it:** walking, dodging, every blow with every weapon, the tools, rune poses, being grabbed and thrown, putting things down, the forge room, the loading screen's walker and the opening's boat.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it; that the belt goes with the trousers.
+
+**How it is built.** `scripts/look.gd`: a look is a small dictionary of words, a character's save has it under "look" beside "name", and `clean` leaves out whatever this game does not know, so an older or a newer save opens. `Look.texture(rel, look)` colours a sheet once and keeps it. `scripts/look_ahead.gd` gets the sheets of every weapon and tool a character carries ready on a thread, in the first second after the start and whenever a weapon is changed at the forge (`game_base.gd` `ahead`, `ahead_all`), for characters without a look of their own too. So a fight costs what it did, and the first turn to a weapon and the first swing with it no longer wait for their pictures, as they did up to version 151. The regions, colours and haircuts are the art thread's (`/mnt/project-files/art/player-looks-v1`), packed by `tools/new_art/make_looks.py` into `art/body/look/`: only where the hair, the skin and the clothes are, beside the approved sheets. The screen is `scripts/ui/make_character.gd`, the names over heads `scripts/ui/name_tag.gd`. `game_base.gd` `given_looks` gives players their looks where there is no saved character (the cave, online). Looks and names are only drawn: no rule and no checksum reads them.
+
+**A new picture of the body** needs its regions too, or it shows in the approved colours: `tests/looks.gd` fails and names it.
+
+Checks: `tests/looks.gd` ("only=" runs one part: sheets, words, screen, list, cave, game), `tests/saving.gd`.
+
 ## Version 151 in short: bronze armour (23 December)
 
 The base building thread made this on version 150.
@@ -634,6 +674,22 @@ The base building thread made this on version 147's join.
 - **Breaking spare parts down into Memory** comes with the same switch.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
+
+## The Highlands' own places, ready for two computers (the places builder, version 152, 23 December)
+
+Nothing here changes what you see. Playing online means both computers work out the same game, so nothing in it may hang
+on a loose dice. Read against the rules in "Playing online":
+
+- How far a pool of the Shale Wyrm's acid reaches, and where a goblin sets a keg down again in the camp, now come from
+  the game's own dice (`Sim`). All else in these places was planned from the world's seed already.
+- Each of these places tells its state for the checksum (`net_state()`): the Quarry, the Watchpost, the Den with Nib, the
+  Gorge, the Cairn Field, the Fault, the Deep Quarry with the Wyrm, the keepers' pages, the small sites, the side quests,
+  and each player's unique part with its golem.
+- **Not done:** what is picked in the smith's screen and on Pip's spare-parts page is still applied at once, as on the
+  other screens of the Highlands. That waits until it is settled how those send their choices.
+
+Checks: `tests/highlands_same.gd` opens one land twice with the same dice, takes two players round seven places, and
+compares every place, player, enemy and animal three times a second; `tests/highlands_wyrm.gd -- only=same` does it for the Wyrm's fight.
 
 ## What a fight costs the machine (version 149, 23 December)
 
@@ -3375,6 +3431,8 @@ These are Claude's, and Darren can overturn any of them.
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
 **The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+
+**Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
 **Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 

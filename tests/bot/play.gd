@@ -510,6 +510,14 @@ func _new_game() -> void:
 	_note("saved characters on the list: %d, worlds: %d" % [pick.characters.size(), pick.worlds.size()])
 	if not await _pick_row(func(): return pick.cursor[0], pick.characters.size(), "New character"):
 		return
+	# (The making screen, 23 December: a look by chance with Y, Start for done.)
+	if not await _until(func(): return not is_instance_valid(pick) or pick.maker != null, 5.0):
+		_fail("picking New character did not open the making screen")
+		return
+	await pad.frames(20)
+	await pad.press(JOY_BUTTON_Y)
+	await pad.frames(20)
+	await pad.press(JOY_BUTTON_START)
 	if not await _until(func(): return not is_instance_valid(pick) or pick.step == 1, 5.0):
 		_fail("picking New character did not go on to the worlds")
 		return

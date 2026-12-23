@@ -25,6 +25,8 @@ const Settings := preload("res://scripts/settings.gd")
 const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Save := preload("res://scripts/save.gd")
+const Look := preload("res://scripts/look.gd")
+const MakeCharacter := preload("res://scripts/ui/make_character.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
 const Opening := preload("res://scripts/highlands/opening.gd")
 const GameBase := preload("res://scripts/game_base.gd")
@@ -33,6 +35,8 @@ var title
 var game
 var online_menu
 var pick           # the screen where a character and a world are picked
+var maker          # the screen where a character is made, before the tutorial cave
+var given_looks: Array = []   # what each player made there: [{look, name}, ...]
 var forging        # the loading screen (the walker), while a Highlands world is made
 var making         # the work of opening that world while the screen plays (scripts/highlands/opening.gd), or null
 var open_times := {}   # how long the last world took to open: {land, paint} in seconds
@@ -69,7 +73,7 @@ func _exit_tree() -> void:
 
 func _clear() -> void:
 	opening += 1
-	for n in [title, game, online_menu, pick, forging]:
+	for n in [title, game, online_menu, pick, forging, maker]:
 		if is_instance_valid(n):
 			n.queue_free()
 	title = null
@@ -77,6 +81,7 @@ func _clear() -> void:
 	online_menu = null
 	pick = null
 	forging = null
+	maker = null
 
 
 func _show_title() -> void:
@@ -95,8 +100,42 @@ func _show_title() -> void:
 func _chosen(mode: String, inputs: Array) -> void:
 	if mode == "highlands":
 		_show_pick(inputs)
+	elif mode == "cave":
+		_show_maker(inputs, [])
 	else:
 		_start(mode, inputs)
+
+
+## Before the tutorial cave: each player in turn makes the character that will come out of it (23 December). `made` is
+## what the players before this one made; B goes back to the one before, then to the title.
+func _show_maker(inputs: Array, made: Array) -> void:
+	last_inputs = inputs
+	_clear()
+	var i := made.size()
+	maker = MakeCharacter.new()
+	maker.inputs = inputs
+	maker.who = i
+	var was: Dictionary = given_looks[i] if i < given_looks.size() else {}
+	maker.look = Look.clean(was.get("look"), GameBase.CHARACTERS[i % GameBase.CHARACTERS.size()])
+	maker.called = str(was.get("name", ""))
+	var taken: Array = []
+	for k in i + 1:
+		taken.append(Save.new_id(Save.CHARACTERS, taken))
+	maker.instead = "Character %d" % Save.number(str(taken[-1]))
+	maker.pad_last = i < inputs.size() and (inputs[i].kind == "pad" or bool(inputs[i].get("using_pad")))
+	maker.back.connect(func():
+		if i == 0:
+			_show_title()
+		else:
+			_show_maker(inputs, made.slice(0, i - 1)), CONNECT_DEFERRED)
+	maker.made.connect(func(look: Dictionary, name: String):
+		var all := made + [{"look": look, "name": name}]
+		given_looks = all + given_looks.slice(all.size())
+		if all.size() < clampi(inputs.size(), 1, 2):
+			_show_maker(inputs, all)
+		else:
+			_start("cave", inputs), CONNECT_DEFERRED)
+	add_child(maker)
 
 
 ## Before the Highlands: who plays which character, and in which world.
@@ -118,7 +157,9 @@ func _out_of_cave(what: Dictionary) -> void:
 	for i in maxi((what.get("builds", []) as Array).size(), 1):
 		var c := Save.fresh(Save.CHARACTERS, given)
 		given.append(c["id"])
+		SavePick.dress(c, given_looks[i] if i < given_looks.size() else {})
 		characters.append(c)
+	given_looks = []
 	_start("highlands", last_inputs, what, {"characters": characters, "world": Save.fresh(Save.WORLDS)})
 
 
@@ -138,6 +179,7 @@ func _start(mode: String, inputs: Array, carry := {}, saves := {}) -> void:
 	if mode == "cave":
 		# The stairs at the end of the cave lead out onto the Highlands, with what you built.
 		game.leads_outside = true
+		game.given_looks = given_looks
 		game.go_outside.connect(_out_of_cave, CONNECT_DEFERRED)
 	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
@@ -154,7 +196,9 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 	forging = Forging.new()
 	forging.world_name = str(w.get("name", "")) if not w.get("unsaved", false) else ""
 	forging.older = not w.is_empty() and SavePick.older_land(w)
-	forging.who = GameBase.CHARACTERS[0]
+	var first: Dictionary = saves.get("characters", [{}])[0] if not (saves.get("characters", []) as Array).is_empty() else {}
+	forging.look = Look.clean(first.get("look"), GameBase.CHARACTERS[0])
+	forging.who = str(forging.look["body"])
 	add_child(forging)
 	var screen = forging
 	await get_tree().process_frame
