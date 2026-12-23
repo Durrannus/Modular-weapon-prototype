@@ -10,6 +10,9 @@ signal quit_to_title     # this player chose "Back to title" in the pause menu
 
 const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
+const Look := preload("res://scripts/look.gd")
+const NameTag := preload("res://scripts/ui/name_tag.gd")
+const LookAhead := preload("res://scripts/look_ahead.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
@@ -76,6 +79,20 @@ func _make_world() -> void:
 	add_child(rig)
 
 
+## What each player made on the making screen (scripts/ui/make_character.gd) before the cave: [{look, name}, ...]. Online,
+## what each computer said its character looks like. It is only drawn: nothing in the game's rules reads it.
+var given_looks: Array = []
+var look_ahead                   # scripts/look_ahead.gd: gets the body's pictures ready
+
+
+## Who player i is: {"look": their character's look (scripts/look.gd), "name": its name, "" for none}. The Highlands
+## ask the saved character; elsewhere, and for a character from before there were looks, the body goes by the player's
+## number, as it always has.
+func looks_of(i: int) -> Dictionary:
+	var mine: Dictionary = given_looks[i] if i < given_looks.size() else {}
+	return {"look": Look.clean(mine.get("look"), CHARACTERS[i % CHARACTERS.size()]), "name": Look.clean_name(str(mine.get("name", "")))}
+
+
 func _add_players(at: Vector2) -> void:
 	if inputs.is_empty():
 		inputs = [PlayerInput.new()]
@@ -84,7 +101,10 @@ func _add_players(at: Vector2) -> void:
 		var p = PlayerScript.new()
 		p.input = inputs[i]
 		p.index = i
-		p.character = CHARACTERS[i % CHARACTERS.size()]
+		var who := looks_of(i)
+		p.character = str(who["look"]["body"])
+		p.look = who["look"]
+		p.called = str(who["name"])
 		p.fx_parent = fx_layer
 		p.rig = rig
 		p.show_marker = n > 1
@@ -99,6 +119,10 @@ func _add_players(at: Vector2) -> void:
 		at_forge.append(false)
 	player = players[0]
 	build = builds[0]
+	Look.keep_only(players.map(func(q): return q.look))
+	for p in players:
+		if n > 1 and not (Net.online() and p.index == Net.me()):
+			NameTag.hang(p, fx_layer)
 	if Net.online():
 		# One screen each: the camera follows this computer's player (and watches
 		# their partner while they are down), and nobody is leashed to anybody.
@@ -112,6 +136,29 @@ func _add_players(at: Vector2) -> void:
 
 func _on_build_changed(i: int) -> void:
 	players[i].set_weapon(weapon_stats(i))
+	ahead(i, [players[i].weapon])
+
+
+## Has the pictures of every blow of these weapons, in player i's own look, made ready on a thread (look_ahead.gd).
+func ahead(i: int, weapons: Array) -> void:
+	if look_ahead == null:
+		look_ahead = LookAhead.new()
+		add_child(look_ahead)
+	for w in weapons:
+		var sheets: Array = players[i].blow_sheets(w)
+		look_ahead.want(sheets[0], players[i].look)
+		look_ahead.want(sheets[1], {})
+
+
+## The same for every weapon player i carries, in the hand or not.
+func ahead_all(i: int) -> void:
+	var all: Array = [players[i].weapon]
+	for kind in builds[i].stowed:
+		var other := SwingBuild.new()
+		other.set_data((builds[i].stowed[kind] as Array).duplicate(true))
+		all.append(other.compute())
+	ahead(i, all)
+	look_ahead.want(Look.small_sheets(str(players[i].character)), players[i].look)
 
 
 ## What player i holds, worked out from their weapon. (The Highlands give empty hands while the weapon is taken off

@@ -373,7 +373,7 @@ func _forge() -> void:
 	hall.close()
 	var rows: Array = g.packs.stats_of(0)
 	var row: Array = rows.filter(func(r): return str(r[0]) == "Forge Sparks")
-	_check(not row.is_empty() and str(row[0][1]) == "2 at this forge", "the Character page says how many the forge has had (%s)" % str(row))
+	_check(not row.is_empty() and str(row[0][1]) == "2 here", "the Character page says how many the forge has had (%s)" % str(row))
 	# (Version 146: its line pushed the last one down onto the bar and the forge spirit.)
 	var page := Rect2(75, 61, 490, 228)
 	var groups: Array = g.packs.stat_groups(0)

@@ -30,6 +30,7 @@ const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const Art := preload("res://scripts/art.gd")
+const Look := preload("res://scripts/look.gd")
 
 const DIR := "body/hand/"
 const PARTS := "swing/new/"
@@ -112,7 +113,8 @@ static func sheet(weapon: String, group: String, id: String, metal := "") -> Dic
 ## What a body shows holding this weapon: its sheets, its track and the weapon's parts, or {} when the kind has no
 ## track yet or a part has no sheet. `layers` reads it. With a `blow` it is that blow's own frames ({} when it has none);
 ## its columns are still the held sheets' (8 to 17), so everything asks for the same column either way ("from").
-static func look(body: String, weapon: Dictionary, blow := "") -> Dictionary:
+## `dress` is the character's look (scripts/look.gd): the body's sheets in its colours, the weapon's parts as they are.
+static func look(body: String, weapon: Dictionary, blow := "", dress := {}) -> Dictionary:
 	var kind := str(weapon.get("weapon", "sword"))
 	var rig: Dictionary = book().get("bodies", {}).get(body, {}).get(kind, {}) if blow == "" else blow_info(body, kind, blow)
 	var k: Dictionary = book().get("kinds", {}).get(kind, {})
@@ -136,19 +138,41 @@ static func look(body: String, weapon: Dictionary, blow := "") -> Dictionary:
 		_:
 			return {}
 	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
-	out["under"] = Art.texture(DIR + name + "_under.png")
-	out["over"] = Art.texture(DIR + name + "_over.png")
+	out["under"] = Look.texture(DIR + name + "_under.png", dress)
+	out["over"] = Look.texture(DIR + name + "_over.png", dress)
 	# (A blow's streak may be drawn again for a type that reaches further or less far: "fx_shapes" names those types.)
 	var shape := HeldArt.head_shape(weapon)
 	var streak := name + "_fx" + ("_" + shape if shape in (rig.get("fx_shapes", []) as Array) else "")
 	out["fx"] = Art.texture(DIR + streak + ".png") if rig.get("fx", false) else null
-	out["top"] = Art.texture(DIR + name + "_top.png") if rig.get("top", false) else null
+	out["top"] = Look.texture(DIR + name + "_top.png", dress) if rig.get("top", false) else null
 	if out["under"] == null or out["over"] == null:
 		return {}
 	var cell: Array = rig.get("cell", [96, 96])
 	out["cell"] = Vector2(float(cell[0]), float(cell[1]))
-	out["stride"] = _stride_look(body, kind) if blow == "" else _stride_look(body, name.trim_prefix(body + "_"), rig.get("stride", {}))
+	out["stride"] = _stride_look(body, kind, {}, dress) if blow == "" else _stride_look(body, name.trim_prefix(body + "_"), rig.get("stride", {}), dress)
 	return out
+
+
+## The sheets `look` and `_stride_look` take for one blow of a weapon ("" is the kind's own): [those with the body on them,
+## those without (the streak)]. scripts/look_ahead.gd gets them ready before the fight.
+static func sheets(body: String, weapon: Dictionary, blow: String) -> Array:
+	var kind := str(weapon.get("weapon", "sword"))
+	var rig: Dictionary = book().get("bodies", {}).get(body, {}).get(kind, {}) if blow == "" else blow_info(body, kind, blow)
+	if rig.is_empty():
+		return [[], []]
+	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
+	var out: Array = [DIR + name + "_under.png", DIR + name + "_over.png"]
+	if rig.get("top", false):
+		out.append(DIR + name + "_top.png")
+	var who: Dictionary = stride_book().get("bodies", {}).get(body, {})
+	var k: Dictionary = who.get(name.trim_prefix(body + "_"), {} if blow == "" else rig.get("stride", {}))
+	if not k.is_empty() and not (who.get("legs", {}) as Dictionary).is_empty():
+		out.append(DIR + str(who["legs"]["file"]))
+		out.append(DIR + name + "_up.png")
+		if k.get("over", false):
+			out.append(DIR + name + "_up_over.png")
+	var shape := HeldArt.head_shape(weapon)
+	return [out, [DIR + name + "_fx" + ("_" + shape if shape in (rig.get("fx_shapes", []) as Array) else "") + ".png"] if rig.get("fx", false) else []]
 
 
 ## A bow's look with the arrow just gone from it: at column `col` (the full draw) the string straight and no arrow on it.
@@ -167,7 +191,7 @@ static func loosed(l: Dictionary, col: int) -> Dictionary:
 
 ## What `stride` needs of a body and a kind: the legs' sheet and waists, the blow's frames without their legs and
 ## their waists, or {} when they are not baked (the frames are then drawn as they are).
-static func _stride_look(body: String, kind: String, own := {}) -> Dictionary:
+static func _stride_look(body: String, kind: String, own := {}, dress := {}) -> Dictionary:
 	var b: Dictionary = stride_book()
 	var who: Dictionary = b.get("bodies", {}).get(body, {})
 	var k: Dictionary = who.get(kind, own)
@@ -175,10 +199,10 @@ static func _stride_look(body: String, kind: String, own := {}) -> Dictionary:
 	if k.is_empty() or legs.is_empty():
 		return {}
 	var out := {"first": int(b.get("first", 8)), "cols": int(b.get("cols", 10)), "at": k["at"], "off": k["off"], "back": k["back"],
-		"legs": Art.texture(DIR + str(legs["file"])), "legs_at": legs["at"],
+		"legs": Look.texture(DIR + str(legs["file"]), dress), "legs_at": legs["at"],
 		"legs_cell": Vector2(float(legs["cell"][0]), float(legs["cell"][1])),
-		"up": Art.texture(DIR + "%s_%s_up.png" % [body, kind]),
-		"up_over": Art.texture(DIR + "%s_%s_up_over.png" % [body, kind]) if k.get("over", false) else null}
+		"up": Look.texture(DIR + "%s_%s_up.png" % [body, kind], dress),
+		"up_over": Look.texture(DIR + "%s_%s_up_over.png" % [body, kind], dress) if k.get("over", false) else null}
 	if out["legs"] == null or out["up"] == null or (k.get("over", false) and out["up_over"] == null):
 		return {}
 	return out

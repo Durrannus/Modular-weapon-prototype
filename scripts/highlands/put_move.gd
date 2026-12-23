@@ -23,7 +23,7 @@ var dir := Vector2.DOWN
 
 
 static func sheet(p) -> Texture2D:
-	return Art.texture("body/tools/%s_put.png" % str(p.character))
+	return p.dressed("body/tools/%s_put.png" % str(p.character))
 
 
 ## Seconds until the thing is seen (0 for a character without the sheet).

@@ -32,6 +32,7 @@ const Sim := preload("res://scripts/sim.gd")
 const PortOpener := preload("res://scripts/net/port_opener.gd")
 const JoinCode := preload("res://scripts/net/join_code.gd")
 const Art := preload("res://scripts/art.gd")
+const Look := preload("res://scripts/look.gd")
 
 const PROTOCOL := 3                # change when the messages below change
 const PORT := 24565
@@ -640,8 +641,16 @@ func set_character(data: Dictionary) -> void:
 func _character(data: Dictionary) -> void:
 	if multiplayer.get_remote_sender_id() != other_id or not linked:
 		return
+	# (Their words, on this screen: only a name's letters, and a look this game knows.)
+	data["name"] = Look.clean_name(str(data.get("name", "")))
+	data["look"] = Look.clean(data.get("look"), Look.BODIES[0])
 	their_character = data
 	lobby_changed.emit()
+
+
+## Both players' characters, the host's first (player 1), the same on both computers. {} for one that is not known.
+func both_characters() -> Array:
+	return [character, their_character] if hosting else [their_character, character]
 
 
 ## (The host.) Starts the game on both computers. mode: "cave", "arena" or "highlands". The Highlands need the host's
@@ -654,7 +663,11 @@ func start(mode_: String, world_ := {}) -> void:
 	var ticks := pick_delay()
 	var with := {}
 	if mode_ == "highlands":
-		with = {"world": world_, "characters": [character, their_character]}
+		# (A new world gets its number here, or each computer would roll one of its own and lay out another land.)
+		var land := world_.duplicate(true)
+		if int(land.get("seed", 0)) <= 0:
+			land["seed"] = 100000 + randi() % 900000
+		with = {"world": land, "characters": both_characters()}
 	_start.rpc_id(other_id, id, mode_, seed_value, ticks, with)
 	# (Through bytes and back, as it reaches the other computer: neither shares a dictionary with a save in use.)
 	_begin(id, mode_, seed_value, ticks, bytes_to_var(var_to_bytes(with)))

@@ -88,6 +88,15 @@ static func pick(weapon: Dictionary) -> Array:
 	return [chosen, metal]
 
 
+## The sheet `look` takes, "" for none (scripts/look_ahead.gd reads it before it is needed).
+static func sheet_of(body: String, weapon: Dictionary) -> String:
+	var p := pick(weapon)
+	if p.is_empty():
+		return ""
+	var sheet := str(book().get("bodies", {}).get(body, {}).get(p[0], {}).get("sheets", {}).get(p[1], ""))
+	return DIR + sheet if sheet != "" else ""
+
+
 ## What a body shows for this weapon: {tex, cell, feet: {down, right, up}, tip, kind, ms, hit, item, metal}, or {}.
 static func look(body: String, weapon: Dictionary) -> Dictionary:
 	var p := pick(weapon)

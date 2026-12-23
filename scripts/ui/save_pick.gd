@@ -18,7 +18,9 @@ extends CanvasLayer
 ## in a row on the grass, each under a paper label, every player's ring at the feet of the one they are on; step 2 is
 ## a wooden table with a map sheet for each world, the one you are on lifted. The rows run left to right now, so
 ## left and right move along them; up and down still do (down is the next one), as before.
-## The game gives the names ("Character 3", "World 2"); typing your own comes later.
+## Since 23 December "+ New character" opens the making screen (make_character.gd: the body, the hair, the colours, a
+## name), and Y (C on a keyboard) opens it on a saved character. A name left empty stays "Character 3"; worlds are still
+## named by the game.
 
 signal chosen(characters: Array, world: Dictionary)
 signal back
@@ -31,6 +33,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const Look := preload("res://scripts/look.gd")
 
 const SCREEN := Vector2(640, 360)
 const PLAYER_COLORS := Art.PLAYER_COLORS
@@ -79,6 +82,9 @@ var stick_at := {}            # a controller's left stick, as its last two messa
 var rects: Array = []         # for the mouse: [[Rect2, player or -1 for the world list, row]]
 var root: Control
 var _nines := {}              # the stretched papers, made once: name -> StyleBoxTexture
+static var _note: StyleBoxTexture = null
+var maker = null              # somebody is making or changing a character (make_character.gd): it has the controls
+var drafts := {}              # player -> the new character they made here: {look, name}
 
 
 func _ready() -> void:
@@ -136,7 +142,7 @@ func player_of(event: InputEvent) -> int:
 
 
 func _input(event: InputEvent) -> void:
-	if not leaving.is_empty():
+	if not leaving.is_empty() or maker != null:
 		return
 	var who := player_of(event)
 	if who < 0:
@@ -181,6 +187,7 @@ func _input(event: InputEvent) -> void:
 			KEY_W, KEY_UP, KEY_A, KEY_LEFT: move(who, -1)
 			KEY_S, KEY_DOWN, KEY_D, KEY_RIGHT: move(who, 1)
 			KEY_DELETE: ask_delete(who)
+			KEY_C: change(who)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_START: confirm(who)
@@ -188,6 +195,7 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_LEFT: move(who, -1)
 			JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT: move(who, 1)
 			JOY_BUTTON_X: ask_delete(who)
+			JOY_BUTTON_Y: change(who)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
 		if not asking.is_empty():
@@ -241,14 +249,14 @@ func confirm(who: int) -> void:
 		if row < characters.size() and (characters[row].get("newer", false) or taken_by(row, who) >= 0):
 			Sfx.play(self, "click", -14.0, 0.7)
 			return
-		locked[who] = true
-		Sfx.play(self, "pickup", -10.0, 1.2)
-		if not (false in locked) and only_who:
-			leaving = [picked_characters(), {}]
-			leave_t = 0.0
-		elif not (false in locked):
-			step = 1
-			world_cursor = _last_world()
+		if row >= characters.size():
+			_open_maker(who, drafts.get(who, {"look": Look.clean({}, BODIES[who % BODIES.size()]), "name": ""}), new_name(who), "NEW CHARACTER")
+			maker.made.connect(func(look: Dictionary, name: String):
+				drafts[who] = {"look": look, "name": name}
+				_close_maker()
+				_lock(who), CONNECT_DEFERRED)
+			return
+		_lock(who)
 		return
 	if world_cursor < worlds.size() and worlds[world_cursor].get("newer", false):
 		Sfx.play(self, "click", -14.0, 0.7)
@@ -256,6 +264,62 @@ func confirm(who: int) -> void:
 	Sfx.play(self, "click", -8.0)
 	leaving = [picked_characters(), picked_world()]
 	leave_t = 0.0
+
+
+func _lock(who: int) -> void:
+	locked[who] = true
+	Sfx.play(self, "pickup", -10.0, 1.2)
+	if not (false in locked) and only_who:
+		leaving = [picked_characters(), {}]
+		leave_t = 0.0
+	elif not (false in locked):
+		step = 1
+		world_cursor = _last_world()
+
+
+## The look and the name of the saved character a player is on, changed: written to its save at once.
+func change(who: int) -> void:
+	var row := int(cursor[who])
+	if step != 0 or not asking.is_empty() or locked[who] or row >= characters.size() or characters[row].get("newer", false) or taken_by(row, who) >= 0:
+		return
+	var c: Dictionary = characters[row]
+	var given := "Character %d" % Save.number(str(c["id"]))
+	_open_maker(who, {"look": Look.clean(c.get("look"), body_of(row)), "name": "" if str(c["name"]) == given else str(c["name"])}, given, "CHANGING %s" % str(c["name"]))
+	maker.made.connect(func(look: Dictionary, name: String):
+		c["look"] = look
+		c["name"] = name if name != "" else given
+		Save.write(Save.CHARACTERS, c)
+		_close_maker(), CONNECT_DEFERRED)
+
+
+func _open_maker(who: int, from: Dictionary, given: String, heading: String) -> void:
+	maker = load("res://scripts/ui/make_character.gd").new()
+	maker.inputs = inputs
+	maker.who = who
+	maker.look = (from["look"] as Dictionary).duplicate()
+	maker.called = str(from["name"])
+	maker.instead = given
+	maker.heading = heading
+	maker.pad_last = pad_last if who == 0 else (who < inputs.size() and inputs[who].kind == "pad")
+	maker.back.connect(_close_maker, CONNECT_DEFERRED)
+	add_child(maker)
+	Sfx.play(self, "click", -10.0)
+
+
+func _close_maker() -> void:
+	if maker != null:
+		maker.queue_free()
+		maker = null
+	t = maxf(t, FADE)
+
+
+## What the game calls player `who`'s new character if they do not: "Character 3".
+func new_name(who: int) -> String:
+	var given: Array = []
+	for p in who:
+		if int(cursor[p]) >= characters.size():
+			given.append(Save.new_id(Save.CHARACTERS, given))
+	return "Character %d" % Save.number(Save.new_id(Save.CHARACTERS, given))
 
 
 ## The row of the world player one's character was in last (the top of the list if it is gone, or they are new).
@@ -279,8 +343,17 @@ func picked_characters() -> Array:
 		else:
 			var c := Save.fresh(Save.CHARACTERS, given)
 			given.append(c["id"])
+			dress(c, drafts.get(p, {}))
 			out.append(c)
 	return out
+
+
+## Gives a new character what was made on the making screen.
+static func dress(c: Dictionary, made: Dictionary) -> void:
+	if made.get("look") is Dictionary:
+		c["look"] = made["look"]
+	if str(made.get("name", "")) != "":
+		c["name"] = made["name"]
 
 
 func picked_world() -> Dictionary:
@@ -464,9 +537,11 @@ static func ring_ink(p: int) -> Color:
 	return RINGS[p] if p < RINGS.size() else PLAYER_COLORS[p % PLAYER_COLORS.size()]
 
 
-## Which body a character is drawn as here: the body of the player whose ring is on it (who it will be in the game:
-## player one's man, player two's woman), else player one's. (Claude's choice: a save does not say a body.)
+## Which body a character is drawn as here: its own; one from before there were looks has none, and is the body of the
+## player whose ring is on it (who it will be in the game: player one's man, player two's woman), else player one's.
 func body_of(row: int) -> String:
+	if row < characters.size() and characters[row].get("look") is Dictionary:
+		return str(Look.clean(characters[row]["look"], BODIES[0])["body"])
 	for p in count:
 		if int(cursor[p]) == row:
 			return BODIES[p % BODIES.size()]
@@ -476,14 +551,14 @@ func body_of(row: int) -> String:
 ## What a character's paper label says, top to bottom: [[words, "bold" / "text" / "small", colour], ...].
 func label_of(row: int) -> Array:
 	if row >= characters.size():
-		return [["+ New character", "text", PAPER_INK], ["four test weapons", "small", PAPER_INK2], ["and the basic tools", "small", PAPER_INK2]]
+		return [["+ New character", "text", PAPER_INK], ["a look and a name", "small", PAPER_INK2], ["of your own", "small", PAPER_INK2]]
 	var c: Dictionary = characters[row]
 	if c.get("newer", false):
-		var cannot: Array = [[str(c["name"]), "bold", PAPER_INK2]]
+		var cannot: Array = [[str(c["name"]), name_kind(str(c["name"])), PAPER_INK2]]
 		for l in Plain.lines("Saved by a newer version of the game: it cannot be played here.", "small", LABEL_W - 8.0):
 			cannot.append([str(l), "small", PAPER_WARN])
 		return cannot
-	var out: Array = [[str(c["name"]), "bold", PAPER_INK]]
+	var out: Array = [[str(c["name"]), name_kind(str(c["name"])), PAPER_INK]]
 	var first := weapon_words(c)
 	if perk_words(c) != "":
 		first = "%s, %s" % [first, perk_words(c)]
@@ -498,6 +573,14 @@ func label_of(row: int) -> Array:
 	if c.get("restored", false):
 		out.append(["(from its backup)", "small", PAPER_INK2])
 	return out
+
+
+## The largest letters a name fits its label in.
+static func name_kind(name: String) -> String:
+	for kind in ["bold", "text"]:
+		if Plain.width(name, kind) <= LABEL_W - 8.0:
+			return kind
+	return "small"
 
 
 ## How tall a label of these lines is (the kit: 12, and each line's step).
@@ -576,9 +659,9 @@ func _ink_lines(lines: Array, left: float, y: float, wide: float) -> float:
 ## The sheet's paper without its pin, for the delete note (made once): the pin is the picture's rows 0 to 8 and
 ## columns 70 to 79, and the paper and its edge from the ten columns to its left are laid over it. The paper's
 ## middle is laid side by side, not stretched, so its grain stays as drawn.
-func _note_paper() -> StyleBoxTexture:
-	if _nines.has("note"):
-		return _nines["note"]
+static func note_paper() -> StyleBoxTexture:
+	if _note != null:
+		return _note
 	var box: StyleBoxTexture = null
 	var tex := Art.texture(PRE + "which_sheet.png")
 	var img: Image = tex.get_image() if tex != null else null
@@ -595,7 +678,7 @@ func _note_paper() -> StyleBoxTexture:
 		box.set_texture_margin(SIDE_BOTTOM, 14.0)
 		box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-	_nines["note"] = box
+	_note = box
 	return box
 
 
@@ -606,11 +689,15 @@ func _pool(mid: Vector2, size: Vector2, most: float) -> void:
 
 
 func _ellipse(mid: Vector2, size: Vector2, col: Color) -> void:
+	oval(root, mid, size, col)
+
+
+static func oval(ci: CanvasItem, mid: Vector2, size: Vector2, col: Color) -> void:
 	var pts := PackedVector2Array()
 	for k in 32:
 		var a := TAU * float(k) / 32.0
 		pts.append(mid + Vector2(cos(a) * size.x * 0.5, sin(a) * size.y * 0.5))
-	root.draw_colored_polygon(pts, col)
+	ci.draw_colored_polygon(pts, col)
 
 
 ## A player's ring round a character's feet: a thin oval, dotted for everybody but player one.
@@ -645,8 +732,8 @@ func _draw_foot(items: Array) -> void:
 func foot_items() -> Array:
 	var act := "pick" if step == 0 else "go"
 	if pad_last:
-		return [["pad_a", act], ["pad_x", "delete"], ["pad_b", "back"]]
-	return [["", "A / D: choose"], ["", "Enter: %s" % act], ["", "Delete: delete"], ["", "Backspace: back"]]
+		return [["pad_a", act]] + ([["pad_y", "change"]] if step == 0 else []) + [["pad_x", "delete"], ["pad_b", "back"]]
+	return [["", "A / D: choose"], ["", "Enter: %s" % act]] + ([["", "C: change"]] if step == 0 else []) + [["", "Delete: delete"], ["", "Backspace: back"]]
 
 
 ## Step 1: the clearing, the characters in a row on the grass.
@@ -678,7 +765,7 @@ func _draw_who() -> void:
 			if outline != null:
 				root.draw_texture(outline, feet - Vector2(35, 65))
 		else:
-			_draw_body(body_of(row), feet, 0.45 if characters[row].get("newer", false) else 1.0)
+			_draw_body(Look.clean(characters[row].get("look"), body_of(row)), feet, 0.45 if characters[row].get("newer", false) else 1.0)
 		var lines := label_of(row)
 		var tall := label_tall(lines)
 		var paper := _nine("who_label_h58" if tall <= 62.0 else ("who_label_h68" if tall <= 72.0 else "who_label_h78"), 4.0, 4.0, 7.0, 8.0)
@@ -721,8 +808,9 @@ func _draw_who() -> void:
 
 
 ## One frame of a body standing, facing us, its feet at `feet` (one of its pixels to a dot of the view).
-func _draw_body(who: String, feet: Vector2, alpha: float) -> void:
-	var tex := Art.texture("body/%s_idle_down.png" % who)
+func _draw_body(look: Dictionary, feet: Vector2, alpha: float) -> void:
+	var who := str(look["body"])
+	var tex := Look.texture("body/%s_idle_down.png" % who, look)
 	if tex == null:
 		return
 	var book: Dictionary = Art.json("body/%s.json" % who)
@@ -776,7 +864,8 @@ func _draw_which() -> void:
 	var who: Array = []
 	for p in count:
 		var row := int(cursor[p])
-		who.append(str(characters[row]["name"]) if row < characters.size() else "a new character")
+		var fresh := str(drafts.get(p, {}).get("name", ""))
+		who.append(str(characters[row]["name"]) if row < characters.size() else (fresh if fresh != "" else "a new character"))
 	Plain.text(root, Vector2(0, 291.0), "Playing %s" % " and ".join(who), "text", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
 	Plain.text(root, Vector2(0, 304.0), WORLD_SAYS, "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
 	if asking.is_empty():
@@ -787,7 +876,7 @@ func _draw_which() -> void:
 func _draw_asking() -> void:
 	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(Color8(6, 5, 6), 0.6))
 	var r := ask_rect()
-	var note := _note_paper()
+	var note := note_paper()
 	if note != null:
 		note.draw(root.get_canvas_item(), Rect2(r.position - Vector2(2, 5), r.size + Vector2(6, 12)))
 	else:

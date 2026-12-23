@@ -30,6 +30,15 @@ const VIEW_UNIT := 1.6
 static var _cache := {}
 
 
+## Has this picture been asked for before? And: keeps one that was read ahead (scripts/look_ahead.gd).
+static func has_loaded(rel_path: String) -> bool:
+	return _cache.has(rel_path)
+
+
+static func keep(rel_path: String, tex: Texture2D) -> void:
+	_cache[rel_path] = tex
+
+
 static func texture(rel_path: String) -> Texture2D:
 	if _cache.has(rel_path):
 		return _cache[rel_path]
