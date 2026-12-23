@@ -35,8 +35,10 @@ const FRINGE := 0.8             # ... with ragged edges of their own (bumps a ti
 const FADE := 1.0               # seconds for the falling snow to come and go
 ## The two layers of falling snow (the Art builder's README): art pixels a second down and sideways, and the sway.
 const LAYERS := [["far", Vector2(4.0, 14.0), 2.0, 5.0], ["near", Vector2(8.0, 30.0), 3.0, 4.0]]
-## The way trodden out of the Den's mouth, in tiles from the one it stands on (version 142).
+## The way trodden out of the Den's mouth, in tiles from the one it stands on (version 142). From its end it goes on to
+## the nearest footpath, if one lies within TROD_FAR steps (version 143: it used to stop two or three tiles short).
 const TROD: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 3)]
+const TROD_FAR := 14
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
 
@@ -160,16 +162,86 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 	# The painted look has no such prints: there the way out of the mouth is trodden to slush instead (version 142; the
 	# painter reads it, the land itself is the same land).
 	var way := {}
+	var last := best
 	for step in TROD:
 		var t: Vector2i = best + step
-		var middle := Vector2(t.x * 16 + 8, t.y * 16 + 8)
-		if m.things.any(func(o): return str(o["n"]).begins_with("boulder") and Vector2(float(o["x"]), float(o["y"])).distance_to(middle) < 22.0):
+		if _in_the_way(m, t) == INF:
 			break                        # (nobody trod through a boulder)
-		if m.kind(t.x, t.y) in [LandMap.GRASS, LandMap.SCREE, LandMap.SCRUB, LandMap.HEATH]:
+		if m.kind(t.x, t.y) in TREAD:
 			way[t] = true
+			last = t
+		if _by_a_path(m, t):
+			break                        # (joined already)
+	for t in _to_the_path(m, last):
+		way[t] = true
 	m.trodden = way
 	site["den_foot"] = foot
 	return foot
+
+
+## The ground feet tread to slush: everything open that is not a path or a floor already.
+const TREAD := [LandMap.GRASS, LandMap.SCREE, LandMap.SCRUB, LandMap.HEATH]
+
+
+## The tiles from `from` to the footpath nearest by foot, the path's own not among them ([] if none is within TROD_FAR
+## steps). The way bends a little, as feet do, and goes round whatever stands in it.
+static func _to_the_path(m: LandMap, from: Vector2i) -> Array:
+	var salt := int(m.seed_value & 0xffff) + 53
+	var cost := {from: 0.0}
+	var came := {}
+	var steps := {from: 0}
+	var open: Array[Vector2i] = [from]
+	while not open.is_empty():
+		var k := 0
+		for i in range(1, open.size()):
+			if float(cost[open[i]]) < float(cost[open[k]]):
+				k = i
+		var t := open[k]
+		open.remove_at(k)
+		if _by_a_path(m, t):
+			var out: Array = []
+			while came.has(t):
+				out.push_front(t)
+				t = came[t]
+			return out
+		if int(steps[t]) >= TROD_FAR:
+			continue
+		for d: Vector2i in [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP]:
+			var n := t + d
+			if not (m.kind(n.x, n.y) in TREAD):
+				continue
+			var c := float(cost[t]) + 1.0 + 0.7 * _h(n.x, n.y, salt) + _in_the_way(m, n)
+			if c < float(cost.get(n, INF)):
+				if not cost.has(n):
+					open.append(n)
+				cost[n] = c
+				came[n] = t
+				steps[n] = int(steps[t]) + 1
+	return []
+
+
+static func _by_a_path(m: LandMap, t: Vector2i) -> bool:
+	return [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP].any(func(d): return m.kind(t.x + d.x, t.y + d.y) == LandMap.PATH)
+
+
+## How much stands in the way of feet on this tile: INF a boulder, some for anything else that stands or grows there.
+static func _in_the_way(m: LandMap, t: Vector2i) -> float:
+	var middle := Vector2(t.x * 16 + 8, t.y * 16 + 8)
+	var cx := floori(float(t.x) / LandMap.CHUNK)
+	var cy := floori(float(t.y) / LandMap.CHUNK)
+	var out := 0.0
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			for o in m.things_in(cx + di, cy + dj):
+				var off := Vector2(float(o["x"]), float(o["y"])).distance_to(middle)
+				if str(o["n"]).begins_with("boulder") and off < 22.0:
+					return INF
+				if off < 14.0:
+					out = 4.0
+			for o in m.plants_in(cx + di, cy + dj):
+				if Vector2(float(o["x"]), float(o["y"])).distance_to(middle) < 10.0:
+					out = maxf(out, 1.5)
+	return out
 
 
 ## Is there whole rock right behind a mouth standing here, as wide as it is and two tiles deep? (Version 142: the painted
