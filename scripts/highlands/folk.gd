@@ -1433,7 +1433,7 @@ func _arrive() -> void:
 		k += 1
 	if game != null:
 		game.rig.snap()
-		game.land.prime()
+		game.land.jumped()          # (version 145: covered until it is painted; `prime` stood the game still meanwhile)
 		game._swallow_presses()
 		if game.ui != null:
 			game.ui.fade_in(FADE_IN)

@@ -86,7 +86,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
-const Events := preload("res://scripts/highlands/events.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -705,7 +705,11 @@ func stat_groups(i: int) -> Array:
 		journey.append(["Level", "%d, %d perk%s" % [int(levels.level), learnt, "" if learnt == 1 else "s"]])
 	var loot = game.get("loot") if game != null else null
 	if loot != null and i < loot.purses.size():
-		journey.append(["Ember hearts", "%d of %d" % [int(loot.purses[i].hearts), Events.HEARTS_MOST]])     # (version 74)
+		if int(loot.purses[i].hearts) > 0:
+			journey.append(["Ember hearts", "%d, +%d health" % [int(loot.purses[i].hearts), roundi(float(loot.purses[i].hearts) * EmberFall.HEART_HEALTH)]])     # (an older version's: ember_fall.gd)
+	var sparks = game.get("sparks") if game != null else null
+	if sparks != null:
+		journey.append(["Forge Sparks", "%s at this forge" % (str(int(sparks.given)) if int(sparks.given) > 0 else "none")])
 	journey.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
 	if loot != null and i < loot.purses.size():
 		journey.append(["Coins", str(int(loot.purses[i].coins))])

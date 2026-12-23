@@ -25,6 +25,7 @@ extends CanvasLayer
 signal closed(i: int)
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -475,7 +476,7 @@ func _draw_screen() -> void:
 		var card := card_rect(r, k, sold.size())
 		var on := k == row
 		rects.append([card, k])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", card, 3):
+		if not Plain.row(root, card, on):
 			root.draw_rect(card, AMBER if on else FAINT, false, 1.0)
 		var slot := Rect2(card.position + Vector2(2, floorf((card.size.y - SLOT) * 0.5)), Vector2(SLOT, SLOT))
 		if ItemArt.draw(root, "slot", slot.position) == Vector2.ZERO:

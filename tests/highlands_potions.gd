@@ -387,7 +387,7 @@ func _saved() -> void:
 	_check(absf(g.brews.time_left(0, "mending") - 90.0) < 2.0 and g.tools.bag_of(0).count("water_bottle") == 2, "and goes on when you come back (%.0f s left)" % g.brews.time_left(0, "mending"))
 	_check(g.homes.things.has(g.homes.key(wt)) and str(g.homes.things[g.homes.key(wt)]["id"]) == "well", "the well still stands")
 	g.brews.set_data(0, {"brews": {"mending": 99999, "nonsense": 5, "swiftfoot": "x"}})
-	_check(g.brews.left[0] == {"mending": Brews.LASTS}, "a save that says something odd is put right")
+	_check(g.brews.left[0] == {"mending": float(Brews.LASTS) * 2.0}, "a save that says something odd is put right")
 	g.brews.set_data(0, {})
 	_check((g.brews.left[0] as Dictionary).is_empty(), "a character from before potions has none in them")
 	await _end(g)

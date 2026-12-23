@@ -1,0 +1,34 @@
+{
+ "note": "The Forge Spark, small: STAND-IN by tools/new_art/make_sparks.py.",
+ "sprites": {
+  "item_forge_spark": {
+   "box": [
+    1,
+    0,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_forge_spark": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

@@ -1,0 +1,122 @@
+{
+ "note": "Forge Sparks and the ember fall: STAND-INS by tools/new_art/make_sparks.py.",
+ "pieces": {
+  "nest": {
+   "box": [
+    0,
+    0,
+    40,
+    28
+   ],
+   "frames": 1,
+   "foot": [
+    20,
+    20
+   ]
+  },
+  "nest_cold": {
+   "box": [
+    41,
+    0,
+    40,
+    28
+   ],
+   "frames": 1,
+   "foot": [
+    20,
+    20
+   ]
+  },
+  "spark": {
+   "box": [
+    82,
+    0,
+    17,
+    21
+   ],
+   "frames": 4,
+   "foot": [
+    8,
+    10
+   ]
+  },
+  "seep": {
+   "box": [
+    0,
+    29,
+    176,
+    132
+   ],
+   "frames": 1,
+   "foot": [
+    88,
+    66
+   ]
+  },
+  "ember": {
+   "box": [
+    0,
+    162,
+    13,
+    10
+   ],
+   "frames": 4,
+   "foot": [
+    6,
+    7
+   ]
+  },
+  "ash": {
+   "box": [
+    53,
+    162,
+    34,
+    22
+   ],
+   "frames": 1,
+   "foot": [
+    17,
+    11
+   ]
+  },
+  "fall": {
+   "box": [
+    88,
+    162,
+    9,
+    20
+   ],
+   "frames": 3,
+   "foot": [
+    4,
+    17
+   ]
+  },
+  "halo_ember": {
+   "box": [
+    116,
+    162,
+    76,
+    56
+   ],
+   "frames": 1,
+   "foot": [
+    38,
+    28
+   ]
+  },
+  "halo_spark": {
+   "box": [
+    0,
+    219,
+    110,
+    80
+   ],
+   "frames": 1,
+   "foot": [
+    55,
+    40
+   ]
+  }
+ }
+}

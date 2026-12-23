@@ -445,7 +445,7 @@ func go_to(tile: Vector2i) -> void:
 		if game.rig != null:
 			game.rig.snap()
 		if game.land != null:
-			game.land.prime()
+			game.land.jumped()          # (version 145: covered until it is painted)
 		if game.has_method("_swallow_presses"):
 			game._swallow_presses()
 	reveal((Vector2(tile) + Vector2(0.5, 0.5)) * TILE)
@@ -583,8 +583,9 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 	# The land's events (version 74, events.gd): a rockslide's fallen rocks, the embers lying on the moor. Only where
 	# they are on this map (never kept at its edge: a ring of embers round the small map would only clutter it).
 	var events = game.events if game != null and "events" in game else null
+	var falling = game.ember_fall if game != null and "ember_fall" in game else null
 	if events != null and is_instance_valid(events):
-		for m in events.marks():
+		for m in events.marks() + (falling.marks() if falling != null else []):
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_event(ci, at.round(), str(m[1]))

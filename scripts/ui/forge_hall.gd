@@ -37,6 +37,7 @@ signal weapons(i: int)        # player i chose "Weapons and runes": the game ope
 signal travel(i: int)         # player i chose the waystone: the game sends the squad there
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Music := preload("res://scripts/music.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
@@ -62,6 +63,7 @@ const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons
 const HORN_ROW := "Make the Rusted Warhorn"       # one more row, above those, while the squad carries a piece of it (version 97)
 const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blank stones', while you carry Rattlecrown's rings (version 124)
 const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
+const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
 ## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
 const TREES_WORDS := "One point for every level of the squad. In this version only the top perk of each tree is built."
@@ -130,7 +132,7 @@ func open(i: int) -> void:
 	var list := rows()
 	# (And before a blank stone, the Twice thread to hand in: version 124.)
 	row = 0 if levels.carried(who) > 0 and levels.need(levels.level) > 0.0 else (1 if levels.points(who) > 0 else (list.find(TWICE_ROW) if TWICE_ROW in list
-		else (list.find(BLANK_ROW) if BLANK_ROW in list else list.find("Weapons and runes"))))
+		else (list.find(BLANK_ROW) if BLANK_ROW in list else (list.find(Sparks.ROW) if Sparks.ROW in list else list.find("Weapons and runes")))))
 	blank_row = 0
 	give_to = -1
 	root.visible = true
@@ -147,6 +149,8 @@ func rows() -> Array:
 		out.insert(out.find("Weapons and runes"), TWICE_ROW)
 	if loot != null and loot.forge_stones(who):
 		out.insert(out.find("Weapons and runes"), BLANK_ROW)
+	if Sparks.wanted(self):
+		out.insert(out.find("Weapons and runes"), Sparks.ROW)
 	if folk != null and folk.any_stone_lit():
 		out.insert(out.size() - 1, TRAVEL_ROW)
 	return out
@@ -315,8 +319,8 @@ func move(dx: int, dy: int) -> void:
 			row = posmod(row + dy, rows().size())
 			Sfx.play(self, "click", -16.0)
 		return
-	if view == "blanks":
-		var list := blank_rows()
+	if view == "blanks" or view == "sparks":
+		var list := blank_rows() if view == "blanks" else Sparks.rows(self)
 		if list.is_empty():
 			return
 		if dy != 0:
@@ -365,6 +369,9 @@ func confirm() -> void:
 	if view == "blanks":
 		_blank_do()
 		return
+	if view == "sparks":
+		Sparks.press(self)
+		return
 	if view == "trees":
 		var id := perk_on()
 		var why: String = levels.learn(who, id)
@@ -384,6 +391,11 @@ func confirm() -> void:
 			Sfx.play(self, "click", -8.0)
 		BLANK_ROW:
 			view = "blanks"
+			note = ""
+			blank_row = 0
+			Sfx.play(self, "click", -8.0)
+		Sparks.ROW:
+			view = "sparks"
 			note = ""
 			blank_row = 0
 			Sfx.play(self, "click", -8.0)
@@ -508,9 +520,11 @@ func go_back() -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 	if asking:
 		asking = false
-	elif view == "trees" or view == "blanks":
+	elif view == "trees" or view == "blanks" or view == "sparks":
 		if view == "blanks":
 			row = clampi(rows().find(BLANK_ROW), 0, rows().size() - 1) if BLANK_ROW in rows() else row
+		if view == "sparks":
+			row = clampi(rows().find(Sparks.ROW), 0, rows().size() - 1) if Sparks.ROW in rows() else row
 		view = "hall"
 		note = ""
 	else:
@@ -569,6 +583,8 @@ func _draw_screen() -> void:
 		_draw_hall(silk, pix)
 	elif view == "blanks":
 		_draw_blanks(silk, pix)
+	elif view == "sparks":
+		Sparks.draw(self, silk, pix)
 	else:
 		_draw_trees(silk, pix)
 	# The bottom band: what the buttons do.
@@ -581,6 +597,8 @@ func _draw_screen() -> void:
 		hint = "W A S D or stick: choose     Enter or A: learn     R or Y: forget them all     Backspace or B: back"
 	elif view == "blanks":
 		hint = "W / S or stick: choose     %sEnter or A: do it     Backspace or B: back" % ("A / D: who to     " if players.size() > 2 else "")
+	elif view == "sparks":
+		hint = "W / S or stick: choose     Enter or A: do it     Backspace or B: back"
 	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
 	if asking:
 		_draw_asking(silk, pix)
@@ -596,7 +614,8 @@ func _badge(at: Vector2, level: int, silk: Font) -> void:
 
 func _draw_hall(silk: Font, pix: Font) -> void:
 	var list := rows()
-	var more := 24.0 * float(list.size() - ROWS.size())      # a row more: the plate is that much taller
+	var step := 24.0 if list.size() <= 7 else 20.0           # (with every row there can be, they stand closer)
+	var more := step * float(list.size()) - 24.0 * float(ROWS.size())      # a row more: the plate is that much taller
 	var quote := list.size() <= ROWS.size() + 1              # (with two rows more, the forge's line is left out)
 	var r := HALL
 	r.size.y += more - (0.0 if quote else 58.0)
@@ -659,12 +678,12 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge"}
+		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self)}
 	for k in list.size():
-		var rr := Rect2(x, y + 112.0 + float(k) * 24.0, w, 21.0)
+		var rr := Rect2(x, y + 112.0 + float(k) * step, w, step - 3.0)
 		var on := k == row
 		rects.append([rr, "row", k, 0])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
+		if not Plain.row(root, rr, on):
 			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
 		var tx := rr.position.x + 8.0
 		if on:
@@ -674,7 +693,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 			tx += 12.0
 		_words(silk, Vector2(tx, rr.position.y + 14.0), str(list[k]).to_upper(), 8, AMBER if on else INK)
 		if rights.has(list[k]):
-			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW or str(list[k]) == TWICE_ROW \
+			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW or str(list[k]) == TWICE_ROW or str(list[k]) == Sparks.ROW \
 				or (str(list[k]) == HORN_ROW and _horn_pieces() >= 3)
 			_words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 14.0), str(rights[list[k]]), Art.TEXT_SIZE, AMBER if lit else DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -753,7 +772,7 @@ func _draw_blanks(silk: Font, pix: Font) -> void:
 		var rr := Rect2(x, ry + float(k) * step, w, step - 3.0)
 		var on := k == blank_row
 		rects.append([rr, "blank", k, 0])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
+		if not Plain.row(root, rr, on):
 			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
 		var tx := rr.position.x + 8.0
 		if on:

@@ -28,6 +28,7 @@ const SKIP_GROUPS := ["unlit", "hazards", "crown_shots"]   # what stands in the 
 const AHEAD := 1.0                      # how far past the screen's edge chunks are painted, in chunks (0.6 before version 137)
 const VEIL_FADE := 0.35                 # seconds the cover takes to fade once the land on screen is painted (version 137)
 const VEIL_MOST := 8.0                  # the cover never stays longer than this
+const JUMP_FAR := 300.0                 # world units: a view that moves this far in one frame has jumped, not walked (version 145)
 const RELIGHT_EVERY := 12               # frames between two tints of somebody who is not a player or a foe (chests, folk)
 
 var map: LandMap
@@ -58,6 +59,7 @@ var _patches := {}                      # chunk key -> [[Sprite2D, the jobs aske
 ## painted with its rock while its dust falls (`paint_ahead`), and shown the moment it lands (`show_ahead`).
 var _veil: ColorRect                    # the dark over the world after a jump, until its chunks are painted (`jumped`)
 var _veil_t := 0.0
+var _saw := Vector2.INF                 # the middle of the view a frame ago (`_watch_jump`)
 var _was_clear := Color(0.3, 0.3, 0.3)  # the window's colour before the land came (version 137)
 var _ahead_jobs := {}                   # chunk key -> task id
 var _ahead_done: Array = []             # [[key, Image, light, ask]], filled by the painting threads
@@ -220,6 +222,7 @@ func settle() -> void:
 func _process(delta: float) -> void:
 	if map == null or rig == null:
 		return
+	_watch_jump()
 	var want := _ask_wanted(ASK_A_FRAME)
 	_take_painted()
 	_take_digs()
@@ -297,6 +300,18 @@ func jumped() -> void:
 	_veil.modulate.a = 1.0
 	_veil_t = 0.0
 	_place_veil()
+
+
+## Any jump nobody announced (version 145; the test bot had seen bare ground after one for seconds): the view went
+## further in one frame than anybody walks, and what it shows now is not painted yet, so it is covered as above.
+## Whoever moves the squad may still call `jumped()` itself (a waystone, a fall, the map's jump do): it costs nothing
+## more, and the cover is there in the same frame.
+func _watch_jump() -> void:
+	var mid: Vector2 = rig.view_rect().get_center()
+	var far := _saw != Vector2.INF and mid.distance_to(_saw) > JUMP_FAR
+	_saw = mid
+	if far and not veiled() and unpainted_in_view() > 0:
+		jumped()
 
 
 func veiled() -> bool:
