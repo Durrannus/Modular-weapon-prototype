@@ -17,7 +17,7 @@ signal pick(kind: String)    # "host" or "join": the player picks who they are f
 ## the cursor's pale gold, a small diamond each side). The Buttons, the address field and what they do are as
 ## before. A on a controller presses the focused button since this version (before, only keys did).
 
-const SO_FAR := "Online so far: the whole Highlands but for four things nobody has tried this way yet: the two bosses, falling, the beds and rockslides."
+const SO_FAR := "Online now: the whole Highlands, with every screen and both bosses."
 const ONLY_THEM := "Send it to your friend only: it holds your home's address."     # (the Overseer's words)
 const NOT_KEPT := "Nothing is saved online yet: your character and your world stay as they are now."
 const Art := preload("res://scripts/art.gd")
@@ -409,7 +409,8 @@ func _refresh() -> void:
 			if session.linked:
 				var them := str((session.their_character as Dictionary).get("name", ""))
 				if them != "":
-					lines.append(["ok", "They are %s.%s" % [them, _ping_text()]])
+					var same := them == str((session.character as Dictionary).get("name", ""))          # (two "Character 1"s)
+					lines.append(["ok", ("They are called %s too.%s" if same else "They are %s.%s") % [them, _ping_text()]])
 				else:
 					lines.append(["wait", "Waiting for them to say who they are..."])
 			for k in start_buttons.size():

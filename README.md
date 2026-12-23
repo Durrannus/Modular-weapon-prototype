@@ -133,15 +133,13 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 1. Both of you start the game and pick **Play online** on the title screen.
 2. One of you picks **Host a game**, then a character and a world. The first time, Windows asks whether to let the game through its firewall: **tick both boxes, then Allow**.
-3. The screen shows **your code**, such as `4D8G-4HD0-R2M0-250Y`. **Copy my code** puts it on the clipboard, so you can paste it into a chat.
+3. The screen shows **your code**, such as `4D8G-4HD0-R2M0-250Y`. **Copy my code** puts it on the clipboard, so you can paste it into a chat. Send it to your friend only: it holds your home's internet address.
 4. Your friend picks **Join a game**, then a character, then types or pastes the code and presses **Join**. (With a controller, A on the code's box opens a grid of letters.)
 5. Both screens show each step with a mark beside it. When the host's says your friend is in, the host presses **Play the Highlands together**. (The tutorial cave and the test arena are under it.)
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online now (version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. The tutorial cave and the arena too.
-
-**What has not been gone through yet:** Rattlecrown and the Shale Wyrm, falling and getting up, beds, and the land's events (rockslides, embers). They are played on both computers like everything else, but something in them may still go wrong online.
+**What works online now (version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
 
 **Nothing is saved online yet.** Your character and your world stay exactly as they were before you started: what you find, dig and lose online is gone when you leave. The lobby says so too. Saving comes in a later version.
 
@@ -542,15 +540,18 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Version 154 in short: every screen works online (23 December)
+## Version 154 in short: every screen and both bosses online (23 December)
 
-The second of four steps of playing the Highlands together.
+The second and third of four steps of playing the Highlands together.
 
 - **Your inventory, the chests, the smelter, workbench and anvil, the smith, Pip's shop, the forge and its room, building and the waystones** now work online. What you make, buy, move or build is there for your friend on the same moment.
 - **Nobody's game stops** while somebody has a screen open. You stand still, your friend walks on. **If something hits you while a screen is open, it shuts.**
 - **A waystone takes only whoever picks it.** Your friend stays where they are.
 - **When one of you hands something in at the forge**, the other is told, and has it too.
-- **Still nothing is saved online**, and the bosses, falling, beds and events have not been gone through online yet.
+- **Both bosses, falling and getting up, beds, rockslides and the ember fall** have been gone through by two copies of the game together, and stayed the same on both.
+- **The code is for your friend only**, and the hosting page says so now: it holds your home's internet address.
+- **Ways that stay open**, alone and online: no boulder shuts a way that has no other way round, the caravan's cart leaves room to walk past, and the hides at the hunter's tent, the woodcutter's axe and every chest can be reached from the front.
+- **Still nothing is saved online.** That comes next.
 
 ## The Highlands online, step two (version 154, 23 December)
 
@@ -571,6 +572,8 @@ This runs `stations.make(who, key)` and then the function with what it gave back
 7. What it changes is in the system's `net_state()`, so that the comparison covers it.
 
 **What had to change for it:** a chest or a station your friend has just emptied is read again before your press is acted on (the inventory sends what it was looking at, and nothing moves if that is no longer there); Pip's greeting and the smith's lines hold only whoever is spoken to; a journey by waystone is made by one; and what is handed in at the forge is told to the others.
+
+**Both bosses and the rest of the land's life (step three).** Nothing had to be written for them: the check learned to play them. Two pretend players beat Rattlecrown and the Shale Wyrm, each fight once called off with both down and once won with one of them falling half way and coming back; they dug through rockslides, fetched embers and slept a night each in a room with two beds (`tests/online_highlands.sh` with `boss=rattlecrown,wyrm` or `events`). Whoever falls is back at the base at once, as when you play alone, while the other plays on; there is no reviving yet.
 
 **What is Claude's here:** only the one who travels goes; a hit shuts your screens online; the smith's lines wait until somebody is near enough to hear them; what the lines about your friend say.
 
@@ -603,7 +606,7 @@ How to play together, and what to do when it does not connect, is in "Playing on
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that both computers play the same game (and not one of them for both); two players for now, with nothing written that stops four; the join code, what the steps say and the knocking; the friend's plate and where it is; the one-player screen for each; that the lab stays shut online.
 
-**Still to come, in this order:** (the screens came with version 154) both bosses, falling and getting up, beds and events; saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
+**Still to come:** (the screens, both bosses, falling, beds and events came with version 154) saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
 
 ## Version 152 in short: make your own character (23 December)
 
@@ -781,7 +784,7 @@ on a loose dice. Read against the rules in "Playing online":
 Checks: `tests/highlands_same.gd` opens one land twice with the same dice, takes two players round seven places, and
 compares every place, player, enemy and animal three times a second; `tests/highlands_wyrm.gd -- only=same` does it for the Wyrm's fight.
 
-## Ways that stay open (the places builder, 23 December; no version number yet)
+## Ways that stay open (the places builder, version 154, 23 December)
 
 The test bot got stuck walking home in world 793879, at the smith beside the cave mouth. A player was never stuck there:
 one walks round him. What was wrong, and what looking through 66 worlds on foot found besides:
@@ -803,7 +806,7 @@ the Watchpost's ruin stay as they are, there is nothing in them.
 Checks: `tests/highlands_ways.gd` (the rule; five more worlds walked past the smith and through what was shut),
 `tests/uniques.gd` (the golem and a trunk).
 
-## Everything within reach from the front (the places builder, 23 December; no version number yet)
+## Everything within reach from the front (the places builder, version 154, 23 December)
 
 The test bot's one fault in version 151: the goat hides at the hunter's hide could only be taken from behind the tent,
 where nobody sees you. All that can be taken or used on 66 lands was then gone through by one rule: somebody can walk up,
@@ -3555,7 +3558,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**The Highlands online, step two (version 154).** A waystone takes only the player who picks it; being hit shuts your screens online (nothing stands still for you there); the smith waits with his lines until somebody is near; the others are told what was handed in at the forge; the words of those lines.
+**The Highlands online, step two (version 154).** A waystone takes only the player who picks it; being hit shuts your screens online (nothing stands still for you there); the smith waits with his lines until somebody is near; the others are told what was handed in at the forge; the words of those lines. From the places builder: a boulder that shuts a way, and a tree that hides whoever stands before a thing to take, are left out rather than moved.
 
 **The Highlands online, step one (version 153).** That both computers go on playing the same game and send only the buttons; two players for now; the join code, the steps on both screens and their words, "Let my friend in"; each player's own one-player screen, and the friend's plate under your health; that a line of Pip's or the smith's holds only the player it is said to, and that a page of the keepers' is shown to whoever found it; sounds fading from 13 tiles and gone at 26; the order in which the rest comes online.
 
