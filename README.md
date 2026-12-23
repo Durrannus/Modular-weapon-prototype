@@ -162,7 +162,7 @@ What is different from sharing a screen:
 - Each of you has your own forge screen and map. The game carries on for your friend while you look at them. You can't be hurt at the forge, and your friend sees "AT THE FORGE" over your head.
 - The pause menu no longer pauses the game. **Leave the game** in it ends the game for both of you.
 - Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game goes on measuring the connection and makes the delay longer or shorter as you play.
-- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and returns to the title screen.
+- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen.
 
 ### If your friend can't connect
 
