@@ -2,7 +2,7 @@ extends Node
 ## THE FORGE ROOM (23 December 2026). The Game Bible (Weapons doc, "The forge and forge spirit"; Darren, 15 December): the
 ## forge is "a room you go down into, not a door you click", and everything of the forge happens there. The door by the
 ## cave leads down into it since version 150 (Darren, 23 December: "Replace door"). The lab's switch (`ON` 0) brings back
-## the door that opened the forge's screen where you stood; playing online still has that one.
+## the door that opened the forge's screen where you stood.
 ##
 ## THE ROOM is the tutorial cave's forge room with its forge awake: its own painted ground, forge, anvil and braziers
 ## (art/cave/), and the thread rack. You come down the stairs you once went up. What is done where (`SPOTS`):
@@ -22,6 +22,10 @@ extends Node
 ## first player's is the left), the land on the other's, its camera moved over so that player stands in the middle of
 ## what is left. With everybody down there the room has the whole screen.
 ##
+## ONLINE (version 154) everybody has a screen of their own: whoever goes down has the room on the whole of it, and
+## nobody else's screen changes. The room itself (its walls, everybody's doubles, what is used) goes on on every computer,
+## the same on each; what is shown, heard and lit up is only this computer's player's (`_seen`).
+##
 ## Claude's choices: which thing in the room does what; the half screen; nobody swings a weapon down there; whoever comes
 ## up while their partner is more than a screen away comes up beside them; anything that moves the squad (a waystone)
 ## brings everybody up first.
@@ -34,6 +38,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Salvage := preload("res://scripts/highlands/salvage.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
 const TILE := 32.0
 const SCREEN := Vector2(640, 360)
 
@@ -73,7 +78,7 @@ var rings: Node2D                    # what hangs on it
 var _data := {}
 var _stood := {}                     # player -> where they stand at the door meanwhile
 var _stamp := {}                     # player -> the weapon their double holds (Player.weapon_stamp)
-var _step := {}                      # going down or up now: {i, down, t, done}
+var _steps := {}                     # going down or up now: player -> {down, t, done} (at home one at a time)
 var _hung: Array = []                # the threads on the rack, as last drawn
 var _t := 0.0
 
@@ -114,7 +119,7 @@ static func wanted() -> bool:
 
 ## Is player i down there (or on the stairs)? Then the land leaves them alone.
 func holds(i: int) -> bool:
-	return doubles.has(i) or (not _step.is_empty() and int(_step["i"]) == i)
+	return doubles.has(i) or _steps.has(i)
 
 
 func anybody() -> bool:
@@ -122,13 +127,27 @@ func anybody() -> bool:
 
 
 ## Is everybody down there, so that nothing of the land is seen?
+## (Online: is this computer's player?)
 func full() -> bool:
+	if Net.online():
+		return doubles.has(Net.me())
 	return not doubles.is_empty() and doubles.size() >= players.size()
+
+
+## Is player i's half of it shown on this screen? (Online only one's own.)
+func _seen(i: int) -> bool:
+	return not Net.away(i)
+
+
+## Where this computer's player hears from while they are down there (highlands.gd `Sfx.ears`), or INF.
+func ears() -> Vector2:
+	var d = doubles.get(Net.me())
+	return d.global_position if is_instance_valid(d) else Vector2.INF
 
 
 ## Where on the screen the room is shown.
 func pane() -> Rect2:
-	if doubles.is_empty():
+	if doubles.is_empty() or Net.online() and not full():
 		return Rect2()
 	if full():
 		return Rect2(Vector2.ZERO, SCREEN)
@@ -143,7 +162,7 @@ func over_map() -> bool:
 # --- Down and up ------------------------------------------------------------------------------
 
 func enter(i: int) -> void:
-	if holds(i) or not _step.is_empty() or i < 0 or i >= players.size():
+	if holds(i) or not Net.online() and not _steps.is_empty() or i < 0 or i >= players.size():
 		return
 	if room == null:
 		_build()
@@ -151,19 +170,21 @@ func enter(i: int) -> void:
 
 
 func leave(i: int) -> void:
-	if doubles.has(i) and _step.is_empty():
+	if doubles.has(i) and (_steps.is_empty() or Net.online() and not _steps.has(i)):
 		_go(i, false)
 
 
 func _go(i: int, down: bool) -> void:
+	_steps[i] = {"down": down, "t": 0.0, "done": false}
+	if not _seen(i):
+		return
 	# What goes dark is what is about to change: that player's side, or the whole screen when the room gets it or gives it up.
 	var after := doubles.size() + (1 if down else -1)
 	var r := Rect2(0.0 if i == 0 else SCREEN.x * 0.5, 0.0, SCREEN.x * 0.5, SCREEN.y)
-	if full() or after >= players.size():
+	if full() or after >= players.size() or Net.online():
 		r = Rect2(Vector2.ZERO, SCREEN)
 	veil.position = r.position
 	veil.size = r.size
-	_step = {"i": i, "down": down, "t": 0.0, "done": false}
 	Sfx.play(self, "click", -12.0, 0.7 if down else 0.9)
 
 
@@ -196,9 +217,10 @@ func _put_back(i: int) -> void:
 	p.need_release = true
 	p.face_dir = Vector2.DOWN
 	# (Their partner may have walked on: two on one screen are never more than a screen apart, so they come up beside them.)
+	# (Online nobody shares a screen: they stand where they stood.)
 	for k in players.size():
 		var q = players[k]
-		if k == i or holds(k) or not is_instance_valid(q) or q.is_down:
+		if Net.online() or k == i or holds(k) or not is_instance_valid(q) or q.is_down:
 			continue
 		if rig != null and rig.leash(p, p.global_position) != p.global_position:
 			p.global_position = q.global_position
@@ -207,7 +229,7 @@ func _put_back(i: int) -> void:
 
 ## Everybody comes up at once, with no fade (the squad is being moved, or the game closes the room).
 func clear() -> void:
-	_step = {}
+	_steps = {}
 	veil.color.a = 0.0
 	for i in doubles.keys():
 		_put_back(i)
@@ -222,13 +244,14 @@ func _lay_out() -> void:
 		corner.modulate.a = 0.0
 	if view != null:
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if r.has_area() else SubViewport.UPDATE_DISABLED
-		room.process_mode = Node.PROCESS_MODE_INHERIT if r.has_area() else Node.PROCESS_MODE_DISABLED
+		# (Whoever is down there walks on every computer, shown on this one or not.)
+		room.process_mode = Node.PROCESS_MODE_INHERIT if anybody() else Node.PROCESS_MODE_DISABLED
 	if r.has_area():
 		shown.position = r.position
 		shown.size = r.size
 		_fit()
 		_look(true)
-	if rig != null:
+	if rig != null and not Net.online():
 		var up: Array = []
 		for i in players.size():
 			if not doubles.has(i):
@@ -293,39 +316,46 @@ func _follow(i: int) -> void:
 ## `busy`: a card or a line of speech has the controls.
 func tick(delta: float, busy: bool) -> void:
 	_t += delta
-	if not _step.is_empty():
-		_step["t"] = float(_step["t"]) + delta
-		if not bool(_step["done"]) and float(_step["t"]) >= FADE:
-			_step["done"] = true
-			_switch(int(_step["i"]), bool(_step["down"]))
-		if float(_step["t"]) >= FADE * 2.0:
-			_step = {}
 	var a := 0.0
-	if not _step.is_empty():
-		a = clampf(1.0 - absf(float(_step["t"]) - FADE) / maxf(FADE, 0.01), 0.0, 1.0)
+	for i in _steps.keys():
+		var s: Dictionary = _steps[i]
+		s["t"] = float(s["t"]) + delta
+		if not bool(s["done"]) and float(s["t"]) >= FADE:
+			s["done"] = true
+			_switch(i, bool(s["down"]))
+		if float(s["t"]) >= FADE * 2.0:
+			_steps.erase(i)
+		elif _seen(i):
+			a = clampf(1.0 - absf(float(s["t"]) - FADE) / maxf(FADE, 0.01), 0.0, 1.0)
 	veil.color.a = a
 	if doubles.is_empty():
 		return
 	for i in doubles.keys():
 		var p = players[i]
 		if not is_instance_valid(p) or p.is_down or p.global_position.distance_to(_stood[i]) > TILE * 1.5:
-			clear()                     # (somebody moved the squad: everybody is up again)
-			return
+			if not Net.online():
+				clear()                 # (somebody moved the squad: everybody is up again)
+				return
+			_steps.erase(i)             # (online only whoever it is was moved)
+			_put_back(i)
+			_lay_out()
 	for i in doubles:
 		var p = players[i]
 		var d = doubles[i]
 		p.invuln = maxf(p.invuln, 0.2)
 		_follow(i)
-		var still: bool = busy or not _step.is_empty() and int(_step["i"]) == i
+		var still: bool = busy or _steps.has(i) or Net.online() and (game.ui.busy_for(i) or game.is_forging(i))
 		d.frozen = still
 		d.input.move = Vector2.ZERO if still else p.input.move
 		d.input.stick_aim = Vector2.ZERO if still else p.input.stick_aim
 		d.input.using_pad = p.input.using_pad
 		# (A on a controller uses what you stand at, as everywhere, and is the dodge anywhere else.)
 		d.input.dash_pressed = p.input.dash_pressed and not still and not (p.input.using_pad and spot_of(i) >= 0)
+	_threads()
+	if not shown.visible:
+		return
 	_fit()
 	_look(false)
-	_threads()
 	labels.queue_redraw()
 
 
@@ -345,24 +375,29 @@ func spot_of(i: int) -> int:
 
 
 ## The prompts over what can be used, in the game's own list (cave_ui.gd): the first player at a thing has its prompt.
-## True if somebody used something. `may_use` false: this press put a card away.
-func interact(prompts: Array, may_use: bool) -> bool:
+## True if somebody used something. `card_up`: for each player, was this press the one that put a card away?
+func interact(prompts: Array, card_up: Array) -> bool:
 	var had := {}
+	var used := false
 	for i in doubles.keys():
-		if not _step.is_empty() and int(_step["i"]) == i:
+		if not doubles.has(i) or _steps.has(i):
 			continue
 		var k := spot_of(i)
 		if k < 0:
 			continue
 		var s: Dictionary = spots[k]
 		var pad: bool = players[i].input.using_pad
-		if not had.has(k):
+		if not had.has(k) and _seen(i):
 			had[k] = true
 			prompts.append({"at": _on_land(s["at"] - Vector2(0, float(s["lift"]))), "text": str(s["words"].call(i)), "pad": pad, "side": 0})
-		if may_use and (players[i].input.interact_pressed or (pad and players[i].input.dash_pressed)):
+		if not bool(card_up[i]) and (players[i].input.interact_pressed or (pad and players[i].input.dash_pressed)):
+			Net.doing = i
 			s["use"].call(i)
-			return true
-	return false
+			Net.doing = -1
+			used = true
+			if not Net.online():
+				break
+	return used
 
 
 ## A point of the room on the screen.
@@ -378,9 +413,10 @@ func _on_land(at: Vector2) -> Vector2:
 ## The room's camera: on the middle of whoever is down there, and never past the room's edges.
 func _look(now: bool) -> void:
 	var mid := Vector2.ZERO
-	for i in doubles:
-		mid += doubles[i].global_position
-	mid /= maxf(float(doubles.size()), 1.0)
+	var mine: Array = _shown()
+	for d in mine:
+		mid += d.global_position
+	mid /= maxf(float(mine.size()), 1.0)
 	mid.y = minf(mid.y - 40.0, maxf(HIGH * TILE, mid.y - LOW * TILE))
 	var half := pane().size * 0.5 / Art.ZOOM
 	var box := Rect2(VIEW.position * TILE, VIEW.size * TILE)
@@ -393,7 +429,20 @@ func _look(now: bool) -> void:
 	if now:
 		cam.reset_physics_interpolation()
 	# (One player on the whole screen has the bar in the open; two have it on a plate.)
-	corner.modulate.a = clampf((cam.global_position.y / TILE - HIGH) / 1.5, 0.0, 1.0) if shown.visible and players.size() == 1 else 0.0
+	corner.modulate.a = clampf((cam.global_position.y / TILE - HIGH) / 1.5, 0.0, 1.0) if shown.visible and (players.size() == 1 or Net.online()) else 0.0
+
+
+## The doubles this screen is about: everybody down there, or online this computer's player's own.
+func _shown() -> Array:
+	return ([doubles[Net.me()]] if doubles.has(Net.me()) else []) if Net.online() else doubles.values()
+
+
+## Online: what both computers must agree on (highlands.gd `net_state`).
+func net_state() -> Array:
+	var out: Array = [_steps.keys(), doubles.keys()]
+	for i in doubles:
+		out.append(doubles[i].global_position)
+	return out
 
 
 ## Dark in the middle, fading to nothing all round.
@@ -475,7 +524,7 @@ func _draw_rings() -> void:
 func _draw_labels() -> void:
 	if doubles.is_empty() or _hung.is_empty() or (game.has_method("_covered") and game._covered()):
 		return
-	var by: Array = doubles.values().filter(func(d): return d.global_position.distance_to(RACK * TILE + Vector2(0, 16)) < 96.0)
+	var by: Array = _shown().filter(func(d): return d.global_position.distance_to(RACK * TILE + Vector2(0, 16)) < 96.0)
 	if by.is_empty():
 		return
 	var f := Art.font(Art.TEXT)

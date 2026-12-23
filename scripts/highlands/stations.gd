@@ -57,6 +57,10 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
+
+const NET_NAME := "stations"         # what their screen may ask of them online (scripts/net/net.gd `act`)
+const NET_ACTS := ["make"]
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
@@ -332,7 +336,7 @@ func setup(where: Array) -> void:
 		var info: Dictionary = Painter.things[kind]
 		var foot: Vector2 = s["foot"]
 		game.interactables.append({"at": foot * UNIT - Vector2(0, 6), "radius": REACH, "lift": float(info["rect"][3]) * UNIT + 12.0,
-			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return not screen.is_open, "use": func(i): open(i, kind)})
+			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return Net.online() or not screen.is_open, "use": func(i): open(i, kind)})
 
 
 func open(i: int, kind: String) -> void:

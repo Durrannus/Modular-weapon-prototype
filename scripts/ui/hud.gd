@@ -56,6 +56,7 @@ signal lab_pressed
 const Net := preload("res://scripts/net/net.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
+const PartnerPlates := preload("res://scripts/ui/partner_plates.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -232,8 +233,9 @@ func _draw_hud() -> void:
 			if is_instance_valid(q.spirit):
 				q.spirit.on_hud = on_hud  # (and the forge spirit, beside it)
 	if on_hud:
-		if is_instance_valid(players[0]):
-			_draw_fresh(players[0])
+		var mine: int = mini(lead(), players.size() - 1)
+		if is_instance_valid(players[mine]):
+			_draw_fresh(players[mine])
 		return
 	var many := players.size() > 1
 
@@ -523,9 +525,15 @@ const PLATE_W := 148.0             # the health plate
 const NUMBER_X := 96.0             # from the health bar's left end to the number, LEVEL and the coins
 
 
-## Is the new look on, with this many players?
+## Is the new look on, with this many players? It is the look for one player to a screen: alone, or online, where each
+## computer's screen is its own player's (the others are named on small plates: partner_plates.gd).
 static func fresh(n_players: int) -> bool:
-	return new_look and n_players == 1
+	return new_look and (n_players == 1 or Net.online())
+
+
+## The player this screen belongs to in the new look: the only one, or online this computer's own.
+static func lead() -> int:
+	return Net.me()
 
 
 ## How many active runes this player's weapon has now (none while they are down, or their hands are empty).
@@ -579,7 +587,7 @@ const CORNER_DARK := 0.62
 
 ## The health plate, top left.
 func health_plate(p) -> Rect2:
-	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
+	var more := float(under_more.call(lead())) if under_more.is_valid() else 0.0
 	return Rect2(MARGIN - 5.0, 3.0, PLATE_W, 34.0 + under_bar + row_drop(p, more))
 
 
@@ -637,7 +645,7 @@ func _draw_fresh(p) -> void:
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
-	var was: float = trail[0] if trail.size() > 0 and trail[0] != null else frac
+	var was: float = trail[lead()] if trail.size() > lead() and trail[lead()] != null else frac
 	_health_bar(track, frac, was, fade)
 	if meter:
 		_draw_meter(p, Vector2(x, 18.0), fade)
@@ -663,6 +671,9 @@ func _draw_fresh(p) -> void:
 				panel.draw_circle(at, 2.0, Color(Plain.CREAM, back * 0.55 * fade))
 	_draw_ability_bar(p)
 	_draw_spirit(p)
+	if Net.online():
+		var seen: Rect2 = p.rig.view_rect() if p.rig != null and is_instance_valid(p.rig) else Rect2()
+		PartnerPlates.draw(panel, players, lead(), Vector2(x + 1.0, plate.end.y + 7.0), seen, fade)
 
 
 ## The new look's health bar in `r`: a dark rounded track, the trail of what was just lost, and what is left in the red

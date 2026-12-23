@@ -12,16 +12,31 @@ extends RefCounted
 ## two games would drift apart.
 
 static var rng := RandomNumberGenerator.new()
+static var shared := false      # both computers of an online game roll from one seed
+static var tick := 0            # ticks this game has played (a wait for the other computer is none): game_base.gd `_tick_players` counts them
 
 
 ## A fresh, unpredictable start (playing on one computer).
 static func shuffle() -> void:
 	rng.randomize()
+	shared = false
+	tick = 0
 
 
 ## The same start on both computers (playing online).
 static func seed_with(value: int) -> void:
 	rng.seed = value
+	shared = true
+	tick = 0
+
+
+## Dice of a system's own (the land's events, the embers at night), started: online from the shared dice, so they are
+## the same on both computers too.
+static func start(dice: RandomNumberGenerator) -> void:
+	if shared:
+		dice.seed = rng.randi()
+	else:
+		dice.randomize()
 
 
 static func chance() -> float:

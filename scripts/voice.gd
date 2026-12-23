@@ -9,6 +9,7 @@ extends RefCounted
 
 const Settings := preload("res://scripts/settings.gd")
 const Music := preload("res://scripts/music.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const DIR := "res://art/voices/"
 ## Every line: who says it, its words, and how loud it is played (the hand-off's manifest.json `suggested_volume_db`,
@@ -71,6 +72,8 @@ static func length(id: String) -> float:
 
 ## Plays a line. Returns its player (null if voices are off or the file is missing).
 static func say(owner: Node, id: String) -> AudioStreamPlayer:
+	if Net.theirs:
+		return null            # (online: spoken to the other player, at their own computer)
 	stop()
 	if not ON or owner == null or not owner.is_inside_tree():
 		return null

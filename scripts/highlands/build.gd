@@ -41,6 +41,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0                # world units a tile
 const PXU := Art.NEW_PX           # world units to one pixel of the pieces' pictures (40 to a tile)
@@ -1218,7 +1219,7 @@ func _hook() -> void:
 
 
 func _screen_open() -> bool:
-	return game != null and "stations" in game and game.stations != null and game.stations.screen.is_open
+	return not Net.online() and game != null and "stations" in game and game.stations != null and game.stations.screen.is_open
 
 
 ## Player i presses interact on what `_use_for` found.
@@ -1534,6 +1535,11 @@ func _frame_rect(ci: CanvasItem, r: Rect2, col: Color) -> void:
 # --- Saved with the world ----------------------------------------------------------------------------
 
 ## Everything built, as plain data (the world save's "built").
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	return [data(), rested]
+
+
 func data() -> Dictionary:
 	var out := {"v": 1, "walls": [], "floors": [], "covers": [], "doors": [], "torches": [], "things": [], "stations": []}
 	for k in walls:

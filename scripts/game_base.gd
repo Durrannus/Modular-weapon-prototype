@@ -106,7 +106,7 @@ func _add_players(at: Vector2) -> void:
 		p.look = who["look"]
 		p.called = str(who["name"])
 		p.fx_parent = fx_layer
-		p.rig = rig
+		p.rig = rig if not Net.away(i) else null     # (what shakes your friend's screen does not shake yours)
 		p.show_marker = n > 1
 		p.position = at + Vector2((float(i) - float(n - 1) * 0.5) * 60.0, 0.0)
 		world.add_child(p)
@@ -287,6 +287,7 @@ func is_forging(i: int) -> bool:
 ## Call every tick: someone working at the forge can't be hurt (online the game
 ## doesn't stop for them), and the test hook for health.
 func _tick_players() -> void:
+	Sim.tick += 1
 	for i in players.size():
 		players[i].note = "AT THE FORGE" if is_forging(i) and i != Net.me() else ""
 		if is_forging(i):

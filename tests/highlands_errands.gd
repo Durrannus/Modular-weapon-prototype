@@ -326,7 +326,7 @@ func _hide() -> void:
 	var had: int = g.loot.purses[0].memory
 	_check(g.errands.wants(0) == ["shiny", "hide"], "Pip has two things he wants")
 	_check(g.folk.buy(0, "pack_hide") == "" and not g.errands.sewn, "the pack alone does not end Hide and Seek")
-	_check(g.folk.buy(0, "satchel_hide") == "" and g.errands.sewn and g.folk.shop.line == Errands.PIP["hide_done"], "the pack and the satchel do")
+	_check(g.folk.buy(0, "satchel_hide") == "" and g.errands.sewn and g.folk.said_next == Errands.PIP["hide_done"], "the pack and the satchel do")
 	await _frames(90)
 	_check(g.loot.purses[0].memory - had == Errands.REWARD and g.errands.wants(0) == ["shiny"], "with %d Memory" % (g.loot.purses[0].memory - had))
 	await _end(g)

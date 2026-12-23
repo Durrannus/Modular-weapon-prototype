@@ -18,6 +18,7 @@ extends "res://scripts/highlands/place.gd"
 
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Reforge := preload("res://scripts/highlands/reforge.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
@@ -78,7 +79,7 @@ func setup() -> void:
 		# At the very place his other prompts stand (the journal, the pages), and after them: those come first.
 		var by: Vector2 = game.folk.smith_home() + Vector2(0, 6)
 		_use(by, REACH + 8.0, 74.0, "Give the smith the tongs", func(i): return _holds(i), func(i): give(i))
-		_use(by, REACH + 8.0, 74.0, "Have the smith remake a part", func(i): return game.owned[i] != null and not smith.screen.is_open, func(i): see_smith(i))
+		_use(by, REACH + 8.0, 74.0, "Have the smith remake a part", func(i): return game.owned[i] != null and (Net.online() or not smith.screen.is_open), func(i): see_smith(i))
 
 
 func at() -> Vector2:
@@ -156,7 +157,7 @@ func give(i: int) -> bool:
 	Sfx.play(game, "anvil", -8.0, 1.2)
 	if first:
 		_reward(game.folk.smith_home())
-		_smith_says(SMITH["tongs"], func(): _tell("The smith remakes parts for a third less now."))
+		_smith_says(i, SMITH["tongs"], func(): _tell("The smith remakes parts for a third less now."))
 	_save()
 	return true
 
@@ -165,19 +166,19 @@ func give(i: int) -> bool:
 func see_smith(i: int) -> void:
 	if not told.has("smith"):
 		told["smith"] = true
-		_smith_says(SMITH["first"], func(): smith.open(i))
+		_smith_says(i, SMITH["first"], func(): smith.open(i))
 	else:
 		smith.open(i)
 
 
-func _smith_says(lines: Array, done: Callable) -> void:
+func _smith_says(i: int, lines: Array, done: Callable) -> void:
 	if game.ui == null or game.ui.busy():
 		done.call()
 		return
 	var folk = game.folk
 	game.ui.say(folk.SMITH_NAME, folk.SMITH_FACE if folk.new_look() else "cave/smith_portrait.png", lines, func():
 		game._swallow_presses()
-		done.call())
+		done.call(), [], i)
 
 
 func _reward(from: Vector2) -> void:

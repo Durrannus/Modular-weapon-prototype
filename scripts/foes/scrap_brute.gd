@@ -273,7 +273,7 @@ func _count_shield(weight: int) -> bool:
 	if weight > 0:
 		shield_hits += weight
 	else:
-		var now := float(Engine.get_physics_frames()) / float(Engine.physics_ticks_per_second)
+		var now := float(Sim.tick) / float(Engine.physics_ticks_per_second)
 		if now - _rune_last > RUNE_USE:
 			shield_hits += 1
 		_rune_last = now

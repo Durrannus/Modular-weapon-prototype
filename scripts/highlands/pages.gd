@@ -20,6 +20,7 @@ extends "res://scripts/highlands/place.gd"
 
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 
 const NAME := "Who Put the Forge to Sleep?"
@@ -148,7 +149,8 @@ func read_journal(i: int) -> void:
 	show_words(i, "journal")
 
 
-## The page's words on a card for everybody; with a fight near, only a line. What it leaves to do is said after.
+## The page's words on a card for everybody (online for player i, who found it); with a fight near, only a line. What it
+## leaves to do is said after.
 func show_words(i: int, kind: String) -> void:
 	var after := func() -> void:
 		if all_read():
@@ -157,11 +159,11 @@ func show_words(i: int, kind: String) -> void:
 			_tell(game.watchpost.SAYS["journal"])      # (whose hand it might be: that is the way on)
 		else:
 			_tell(SAYS["count"] % [read_so_far(), total()])
-	if game.ui == null or game.ui.busy() or range(players.size()).any(func(k): return game.fight_near(k)):
+	if game.ui == null or game.ui.busy() or (range(players.size()) if not Net.online() else [i]).any(func(k): return game.fight_near(k)):
 		if kind != "journal":
 			_tell(SAYS["later"])
 		return
-	game.ui.card(TITLES[kind], words(kind), 0.0, after)
+	game.ui.card(TITLES[kind], words(kind), 0.0, after, i)
 
 
 ## Player i hands the smith what they carry of them. The last one handed over ends it.

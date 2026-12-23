@@ -247,6 +247,8 @@ var _startle_len := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	if view8 < 0:
+		_look8()
 	super._physics_process(delta)
 	_look8()
 

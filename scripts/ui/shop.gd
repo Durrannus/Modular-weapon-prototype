@@ -24,6 +24,7 @@ extends CanvasLayer
 
 signal closed(i: int)
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -114,7 +115,12 @@ func items() -> Array:
 
 
 func open(i: int) -> void:
-	if is_open or folk == null:
+	if folk == null or is_open and not Net.online():
+		return
+	# (Online this runs on both computers: what he says is worked out on both, whatever is open here; the screen opens
+	# on its own player's.)
+	var said: String = folk.greeting(i) if folk.has_method("greeting") else folk.SHOP_LINE
+	if is_open or Net.away(i):
 		return
 	who = i
 	is_open = true
@@ -123,10 +129,10 @@ func open(i: int) -> void:
 	row = 0
 	top = 0
 	note = ""
-	line = folk.greeting() if folk.has_method("greeting") else folk.SHOP_LINE
+	line = said
 	opened_at = t
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -135,7 +141,7 @@ func close() -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	closed.emit(who)
 
 
@@ -153,7 +159,7 @@ func say(text: String, seconds := NOTE_TIME) -> void:
 ## Does this press belong to the player who has the screen? (One player has every device.)
 func _mine(event: InputEvent) -> bool:
 	var players: Array = folk.players
-	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+	if Net.online() or players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
 		return true
 	var inp = players[who].input
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -166,7 +172,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-	if not _mine(event):
+	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()
@@ -273,9 +279,15 @@ func confirm() -> void:
 		_sell(item)
 		return
 	var cost := int(folk.price(item))
-	var why: String = folk.buy(who, item)
+	Net.act(folk, "buy", who, [item], func(why): _bought(item, cost, str(why)))
+
+
+## What came of it ("" it is bought, else why not).
+func _bought(item: String, cost: int, why: String) -> void:
 	if why == "":
 		Sfx.play(self, "pickup", -8.0, 1.1)
+		if folk.said_next != "":
+			line = folk.said_next      # (the last thing he wanted sewn: errands.gd)
 		if folk.BLUEPRINTS.has(item):
 			say("Pip teaches you bronze: the smelter mixes bronze bars now.", 4.0)
 		elif Wares.SEWN.has(item):
@@ -322,14 +334,17 @@ func _sell(item: String) -> void:
 		say("Sell the %s for %d coins? Press again." % [Rarity.name_of(item), cost], 4.0)
 		return
 	sure = ""
-	var why := Trade.sell(folk, who, item)
+	Net.act(folk, "sell_part", who, [item], func(got): _sold(item, cost, str(got[0]), str(got[1])))
+
+
+## What came of it: "" or why not, and what he says to it.
+func _sold(item: String, cost: int, why: String, said: String) -> void:
 	if why != "":
 		Sfx.play(self, "click", -14.0, 0.7)
 		say(why)
 		return
 	Sfx.play(self, "pickup", -8.0, 0.9)
 	say("Sold the %s for %d coins." % [Rarity.name_of(item), cost], 3.0)
-	var said: String = folk.game.errands.sold_words()
 	if said != "":
 		line = said
 	row = clampi(row, 0, maxi(items().size() - 1, 0))
@@ -338,9 +353,11 @@ func _sell(item: String) -> void:
 ## Asks him about the Scrap Crown: where the pieces you lack are, or what to do with them and the horn. Asked again, he
 ## says what else he would like (errands.gd).
 func ask() -> void:
-	var crown := str(folk.crown_words(who))
-	var other: String = folk.game.errands.asked(who, crown) if folk.game != null and "errands" in folk.game and folk.game.errands != null else ""
-	line = other if other != "" else crown
+	Net.act(folk, "asked", who, [], func(said): _said(str(said)))
+
+
+func _said(words: String) -> void:
+	line = words
 	note = ""
 	note_until = -9.0
 	Sfx.play(self, "talk", -10.0, 0.9)

@@ -25,6 +25,8 @@ const Near := preload("res://scripts/highlands/near_chests.gd")
 const SmithScreen := preload("res://scripts/ui/smith_screen.gd")
 
 const KIND := "smith"
+const NET_NAME := "smith"                    # what the screen may ask of it online (scripts/net/net.gd `act`)
+const NET_ACTS := ["make"]
 const RECIPES := {KIND: true}
 const NAMES := {KIND: "The smith"}
 const WHAT := {KIND: "a better metal for a part you have"}

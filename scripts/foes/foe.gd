@@ -160,7 +160,13 @@ func _physics_process(delta: float) -> void:
 	if warded > 0.0 and not dead:
 		warded = maxf(warded - delta, 0.0)
 	_word_t = maxf(_word_t - delta, 0.0)
+	# Which way it is seen from is followed here too, at the start of the tick and at its end, and not only when it is
+	# drawn: Flank goes by it, and two computers playing together draw at different moments.
+	if turns():
+		_look()
 	super._physics_process(delta)
+	if turns():
+		_look()
 	_out_of_rock(delta)
 
 
