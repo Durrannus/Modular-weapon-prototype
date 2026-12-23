@@ -161,6 +161,7 @@ func _numbers() -> Dictionary:
 ## How far a dodge to the right goes, in pixels.
 func _dodge() -> float:
 	await _frames(120)
+	p.dodge_charges = p.dodge_most()      # (it takes 8 seconds to come back since version 155)
 	var from: Vector2 = p.global_position
 	p.input.move = Vector2.RIGHT
 	p.input.dash_pressed = true
