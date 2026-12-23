@@ -542,11 +542,11 @@ func _pip_and_shop() -> void:
 	_check(purse.coins == 50 and shop.note == "Your inventory is full.", "a full inventory: nothing, and why (\"%s\")" % shop.note)
 	# Asking about the horn: Q (Y on a controller).
 	await _key(KEY_Q)
-	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
+	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
 	bag.slots.pop_back()
 	bag.put_back("horn_body")
 	shop.ask()
-	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost"), "and only the ones you lack")
+	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost"), "and only the ones you lack")
 	_check(str(_quest(folk, "crown")["text"]).contains("1 of 3"), "the quest counts the pieces: \"%s\"" % str(_quest(folk, "crown")["text"]))
 	bag.put_back("horn_bell")
 	bag.put_back("horn_mouthpiece")
