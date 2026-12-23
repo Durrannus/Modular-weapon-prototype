@@ -2113,6 +2113,37 @@ static func parts_missing(data, owned) -> Array:
 	return out
 
 
+## Is this part in any weapon of theirs: the one in the hand, the ones put away, every preset?
+func uses(id: String) -> bool:
+	return swap_part(id, id)
+
+
+## One part for another wherever it is (the smith's remaking, reforge.gd: the new one has the same seats). True if it
+## was anywhere. Doesn't announce it: emit `changed` yourself.
+func swap_part(from: String, to: String) -> bool:
+	var there := [false]
+	var put := func(data) -> void:
+		if data is Array:
+			for k in [0, 1, 2, 4]:
+				if k < (data as Array).size() and data[k] is String and data[k] == from:
+					data[k] = to
+					there[0] = true
+	for kind in stowed:
+		put.call(stowed[kind])
+	for data in preset_data:
+		put.call(data)
+	for kind in _presets_away:
+		for data in _presets_away[kind][1]:
+			put.call(data)
+	if from in [blade, grip, pommel, arrows]:
+		there[0] = true
+		blade = to if blade == from else blade
+		grip = to if grip == from else grip
+		pommel = to if pommel == from else pommel
+		arrows = to if arrows == from else arrows
+	return there[0]
+
+
 ## Switches to preset i: one click at the forge. A preset that has never been used
 ## starts as a copy of the sword in the hand. Parts of the saved sword the player
 ## no longer owns are left off (`owned` is the list of part ids, null = everything)

@@ -1177,6 +1177,9 @@ func greeting() -> String:
 		found["stone_tip"] = true
 		Voice.say(game, "pip_waystone")
 		return STONE_TIP
+	var want: String = game.errands.greeting(shop.who) if game != null and "errands" in game and game.errands != null else ""
+	if want != "":
+		return want
 	return SHOP_LINE
 
 
@@ -1231,6 +1234,8 @@ func buy(i: int, item: String) -> String:
 		if lacks != "":
 			return "Bring him %s." % lacks
 		Wares.sew(self, i, item)
+		if "errands" in game and game.errands != null and game.errands.sewed(i):
+			shop.line = game.errands.PIP["hide_done"]
 		return ""
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]

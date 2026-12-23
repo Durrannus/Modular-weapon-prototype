@@ -93,6 +93,7 @@ const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 const Sites := preload("res://scripts/highlands/sites.gd")
+const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
@@ -154,6 +155,7 @@ var pages                       # the keepers' journal pages, a side quest (page
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var sites_plan := {}                  # the moor's small sites and its streams (sites_plan.gd)
 var sites                             # sites.gd
+var errands                           # the tongs, Shiny Things, Hide and Seek, and the smith's remaking (errands.gd)
 var streams                           # streams.gd
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
@@ -680,6 +682,15 @@ func _ready() -> void:
 		streams.players = players
 		add_child(streams)
 		streams.setup(sites_plan)
+		errands = Errands.new()
+		errands.name = "Errands"
+		errands.game = self
+		errands.map = map
+		errands.world = world
+		errands.players = players
+		add_child(errands)
+		errands.setup()
+		errands.set_world_data(world_save)
 		if folk != null:
 			waystones = Waystones.new()
 			waystones.name = "Waystones"
@@ -1009,6 +1020,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(pages.world_data(), true)
 	if sites != null:
 		world_save.merge(sites.world_data(), true)
+	if errands != null:
+		world_save.merge(errands.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1175,6 +1188,7 @@ func _left_stick_down() -> bool:
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
+		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
@@ -1375,6 +1389,8 @@ func _physics_process(delta: float) -> void:
 		sites.tick(delta)
 	if streams != null:
 		streams.tick(delta)
+	if errands != null:
+		errands.tick(delta)
 	if waystones != null:
 		waystones.tick(delta)
 	if tunes != null:

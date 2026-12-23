@@ -293,7 +293,7 @@ func _tick_coins(s: Site) -> void:
 	var at := _where(s, "coins")
 	for i in players.size():
 		var p = players[i]
-		if is_instance_valid(p) and not p.get("dead") and (p.global_position + Vector2(0, SORT_BIAS)).distance_to(at) < COIN_REACH:
+		if is_instance_valid(p) and not p.is_down and (p.global_position + Vector2(0, SORT_BIAS)).distance_to(at) < COIN_REACH:
 			_gone_now(s, "coins")
 			Sfx.play(game, "pickup", -6.0)
 			game.loot.give(i, "coins", COINS, at, 0.0)

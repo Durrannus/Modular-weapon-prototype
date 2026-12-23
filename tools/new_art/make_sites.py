@@ -616,8 +616,8 @@ def tongs():
     return outline(im), (12, 21)
 
 
-def tongs_ground():
-    """The tongs leaning on the stub of an old stone anvil block, black with soot."""
+def tongs_ground(there=True):
+    """The tongs leaning on the stub of an old stone anvil block, black with soot (the block alone once they are taken)."""
     im = blank(56, 50)
     d = ImageDraw.Draw(im)
     d.polygon([(6, 28), (12, 18), (38, 16), (48, 24), (49, 42), (41, 46), (12, 46), (5, 40)], fill=STONE[2])
@@ -631,6 +631,8 @@ def tongs_ground():
                 px[x, y] = (38, 36, 39, 255)
     d.line((14, 32, 14, 45), fill=STONE[1]); d.line((41, 30, 42, 45), fill=STONE[1])
     outline(im)
+    if not there:
+        return im, (28, 45)
     t = blank(56, 50)
     d = ImageDraw.Draw(t)
     d.line((14, 47, 30, 18), fill=IRON[1], width=4); d.line((13, 47, 29, 18), fill=IRON[3])
@@ -656,7 +658,7 @@ def main():
             ("cart", cart()), ("cart_wheel", cart_wheel()), ("crate", crate(False)), ("crate_open", crate(True)), ("coins", coins()),
             ("hide", hide()), ("rack", rack(True)), ("rack_bare", rack(False)),
             ("pen_back", rail_run(PEN[0])), ("pen_side", rail_side(PEN[1])), ("pen_front_l", rail_run(GATE[0])), ("pen_front_r", rail_run(PEN[0] - GATE[0] - GATE[1])),
-            ("gate", gate(False)), ("gate_open", gate(True)), ("tongs", tongs_ground())]:
+            ("gate", gate(False)), ("gate_open", gate(True)), ("tongs", tongs_ground()), ("tongs_gone", tongs_ground(False))]:
         sets.append((name, im, foot, {}))
     W = 640
     x = y = 1
@@ -682,6 +684,13 @@ def main():
         book["pieces"][name] = entry
     sheet.save(os.path.join(OUT, "sites.png"))
     tongs()[0].save(os.path.join(ROOT, "art", "items", "keepers_tongs_icon.png"))
+    # Memory's own picture for the smith's price: the approved mote that flies to you, twice its size.
+    mote = json.load(open(os.path.join(ROOT, "art", "loot", "loot.json")))["sprites"]["memory_mote"]
+    x, y = mote["box"][:2]
+    pic = Image.open(os.path.join(ROOT, "art", "loot", "loot.png")).convert("RGBA").crop((x, y, x + 7, y + 7)).resize((14, 14), Image.NEAREST)
+    icon = blank(24, 24)
+    icon.alpha_composite(pic, (5, 5))
+    icon.save(os.path.join(ROOT, "art", "items", "memory_icon.png"))
     json.dump(book, open(os.path.join(OUT, "sites.json"), "w"), indent=1)
     if "--preview" in sys.argv:
         to = sys.argv[sys.argv.index("--preview") + 1]

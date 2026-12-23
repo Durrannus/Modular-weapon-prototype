@@ -45,7 +45,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "keepers_tongs": "Keepers' tongs", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
 	"page_gorge": "Page from the gorge", "page_fault": "Page from the Fault", "page_body": "Keeper's last page",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
@@ -86,6 +86,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
+	"keepers_tongs": "Heavy old tongs, black with soot, a keeper's mark on the rivet. The old smith at your cave would want these.",
 	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
 	# The keepers' pages (pages.gd): the words written on them. {way}: PAGE_WAY.
 	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
@@ -128,7 +129,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body", "keepers_tongs"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.

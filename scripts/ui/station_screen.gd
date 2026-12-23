@@ -38,7 +38,7 @@ const ROWS_AT := 46.0         # the rows' top, down from the plate's
 const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
 const TABS_AT := 32.0         # the tabs' top, down from the plate's
 const LEAVE := "Leave"
-const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup"}
+const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup", "smith": "anvil"}
 
 var stations                  # scripts/highlands/stations.gd
 var who := 0                  # the player who has the screen
