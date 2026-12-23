@@ -136,7 +136,7 @@ func _swap_weapon(i: int) -> void:
 func _swap_key_player() -> int:
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_RIGHT_STICK):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "swap_weapon"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_B):
 			return i

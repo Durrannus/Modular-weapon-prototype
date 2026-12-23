@@ -800,6 +800,30 @@ It is the Game Bible's Fault (Highlands doc, "Places and quests").
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## Trees near the cave, the controller's buttons in one place, Start closes the inventory (the places builder's fourteenth batch, 23 December; no version number yet)
+
+**Trees near the cave.** In 60 of 100 worlds fewer than three trees stood within 30 tiles of the cave mouth, in 13 none.
+A **new** world now has at least six there that can be walked to, in little groves on open moor, off the paths, never in
+the yard where the stations go. **An older world keeps its land**: the trees are written in a new world's save
+("home_trees"), and a save without that list gets none. The land itself is made as before (no new way of making it, so
+nothing is laid out again). Felled, they grow back like any other. Tried on 100 worlds: 99 had fewer than six, all have
+them now.
+
+**The controller's buttons are read in one place.** Which button does what is written once, in `scripts/input_setup.gd`,
+and everybody asks it: the player's controls (alone and as one of two), Start, the inventory's stick, the map's stick,
+the arena's and the forge's hotkeys. No button has moved. This is what a screen for changing the buttons needs first.
+Inside a menu, A, B, X, Y and the cross are still the menu's own.
+
+**Start closes the inventory** also when it is pressed straight after opening it; for a moment it did nothing.
+
+**The Scrapyard's heaps** are no longer the same picture twice side by side: every other one is turned round.
+
+**The checks.** `tests/run.sh` runs the suites that hold the game to a time (`highlands_snow`, `highlands_foes`,
+`highlands_potions`) one by one after the others, so they measure the game and not the other suites.
+
+Built in `scripts/highlands/near_home.gd` (trees, heaps) and `scripts/input_setup.gd` (`is_pad`, `pad_button`,
+`pad_down`). Checks: `tests/highlands_home.gd`, `tests/pad_buttons.gd`.
+
 ## The new opening: the dream, the boat and the wreck (the places builder's thirteenth batch, 23 December; no version number yet)
 
 **Switched off.** The old 23-second opening still plays. The new one is behind the lab's *Forge guardian > The
@@ -2941,6 +2965,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Trees near the cave and the buttons (the places builder's fourteenth batch, no version number yet).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
 
 **The new opening (the places builder's thirteenth batch, no version number yet).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; which sounds; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
 

@@ -153,6 +153,7 @@ var fault_plan := {}            # where they are on this land (FaultPlan.make)
 var deep                        # the Deep Quarry: the sealed shaft and the Shale Wyrm's round (deep_quarry.gd); null online
 var deep_plan := {}             # where they are on this land (DeepPlan.make)
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
+var home_trees: Array = []      # the trees a new world was given near the cave (near_home.gd)
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var sites_plan := {}                  # the moor's small sites and its streams (sites_plan.gd)
 var sites                             # sites.gd
@@ -328,6 +329,9 @@ func lay_land() -> void:
 		var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
 		sites_plan = SitesPlan.make(map, chest_plan, groups, spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
 		SitesPlan.stamp(map, sites_plan)
+		# At least six trees near the cave, in a new world only: an older one's save has no such list.
+		home_trees = NearHome.from_save(map, world_save.get("home_trees")) if fits else NearHome.trees(map, spoken)
+		NearHome.stand(map, home_trees)
 	NearHome.turn_heaps(map)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
@@ -987,6 +991,7 @@ func _world_now() -> Dictionary:
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
 	world_save["uniques"] = uniques.duplicate()
+	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
@@ -1180,7 +1185,7 @@ func _hall_closed(_i: int) -> void:
 ## Is a controller's left stick clicked in?
 func _left_stick_down() -> bool:
 	for device in 8:
-		if Input.is_joy_button_pressed(device, JOY_BUTTON_LEFT_STICK):
+		if Pad.pad_button(device, "inventory"):
 			return true
 	return false
 
@@ -1315,7 +1320,7 @@ func _stick_tapped(device: int) -> void:
 func _swap_key_player() -> int:
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_RIGHT_STICK):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "swap_weapon"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_B):
 			return i

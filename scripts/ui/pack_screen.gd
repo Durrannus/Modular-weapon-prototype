@@ -80,6 +80,7 @@ extends CanvasLayer
 signal closed(i: int)
 
 const Art := preload("res://scripts/art.gd")
+const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
@@ -1365,7 +1366,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var i := _whose(event)
 	var opens: bool = (event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_TAB) \
-		or (event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_LEFT_STICK)
+		or Pad.is_pad(event, "inventory")
 	if opens:
 		if event.is_pressed() and not event.is_echo() and i >= 0:
 			if is_open(i):
@@ -1396,6 +1397,11 @@ func _input(event: InputEvent) -> void:
 			stick_ready[key] = false
 			var step := 1 if jm.axis_value > 0.0 else -1
 			move(i, Vector2i(step, 0) if jm.axis == JOY_AXIS_LEFT_X else Vector2i(0, step))
+		return
+	# Start closes it, also straight after it was opened (the wait below is for the button that opened it, which Start
+	# never is: a quick Start did nothing until 23 December).
+	if event.is_pressed() and Pad.is_pad(event, "pause"):
+		close(i)
 		return
 	if not event.is_pressed() or t - v.opened_at < 0.12:
 		return
@@ -1432,7 +1438,6 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_B: back(i)
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: flip(i)
 			JOY_BUTTON_BACK: drop(i)
-			JOY_BUTTON_START: close(i)
 	elif event is InputEventMouseButton:
 		var b := (event as InputEventMouseButton).button_index
 		if b == MOUSE_BUTTON_LEFT and v.chest < 0:
