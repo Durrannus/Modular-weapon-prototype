@@ -342,6 +342,8 @@ func net_state() -> Array:
 	for e in get_tree().get_nodes_in_group("foes"):
 		if is_instance_valid(e) and not e.is_queued_for_deletion():
 			out.append_array([e.kind, e.global_position, e.hp, e.dead, e.knock, e.stagger, e.staggered])
+			if "threat" in e:
+				out.append(e.threat.state())
 	return out
 
 

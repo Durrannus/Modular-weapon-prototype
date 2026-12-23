@@ -469,7 +469,7 @@ func _challenge() -> void:
 	# It wears off.
 	e.challenge_left = 0.05
 	await _frames(6)
-	_check(e.challenge_left == 0.0 and e.target == b, "when it wears off, the enemy goes back to whoever is nearest")
+	_check(e.challenge_left == 0.0 and e.target == a, "when it wears off, the enemy stays on the challenger until somebody has hurt it a tenth (version 156: threat.gd)")
 	_still(a)
 	a.unhurt = false
 	a.take_damage(20.0, Vector2.INF, e)
