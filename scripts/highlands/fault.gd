@@ -40,6 +40,7 @@ static var WAVE_GAP := 2.6           # and from the last of one wave to the next
 static var GIVE_UP := 5.0            # seconds everybody is gone before the rest leave
 
 const SAYS := {
+	"fall": "The roof has come down here. The crack runs on behind it.",
 	"first": "A stone bowl, dry and dark. The same bowl is cut in the door behind it.",
 	"touch": "Your hand comes away red. Something runs in the crack behind you.",
 	"again": "The bowl remembers. The rest of them come.",
@@ -66,6 +67,7 @@ var cut: Piece                       # the cut in the floor
 var slab: Piece
 var hoard: Array = []                # what stands in the cavern: hidden until it is open
 var _told := false
+var _told_fall := false
 
 
 func ok() -> bool:
@@ -111,6 +113,9 @@ func setup(plan_: Dictionary) -> void:
 	for g: Dictionary in plan["glints"]:
 		var name := "ore_%d" % int(g["k"])
 		_lay((Vector2(g["tile"]) + Vector2(0.5, 0.6)) * TILE, func(n: Piece) -> void: _put(n, name, Vector2.ZERO))
+	for g: Dictionary in plan["spill"]:
+		var name := "spill_%d" % int(g["k"])
+		_lay((Vector2(g["tile"]) + Vector2(0.5, 0.5) + (g["off"] as Vector2)) * TILE, func(n: Piece) -> void: _put(n, name, Vector2.ZERO))
 	cut = _lay(altar_at(), _draw_cut)
 	_make_altar()
 	slab = _stand(door_at(), func(n: Piece) -> void:
@@ -376,6 +381,10 @@ func tick(delta: float) -> void:
 			bowl.queue_redraw()
 		air.queue_redraw()
 	_tick_open(delta)
+	if not _told_fall and not is_open() and plan["spill"].any(func(o): return int(o["k"]) < 2 and _nearest((Vector2(o["tile"]) + Vector2(0.5, 0.5)) * TILE) < 2.5 * TILE):
+		_told_fall = true
+		if plan["fall"].all(func(t): return LandMap.rocky(map.kind(t.x, t.y))):
+			_tell(SAYS["fall"])
 	if not _told and not is_open() and _nearest(altar_at()) < 6.0 * TILE:
 		_told = true
 		_tell(SAYS["first"])

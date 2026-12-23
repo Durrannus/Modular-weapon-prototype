@@ -1214,6 +1214,8 @@ func _land() -> void:
 	for gr in foes.plan:
 		if gr.has("room"):
 			continue                  # (the Scrapyard's rooms are behind its gate and their barred doors)
+		if str(gr.get("site", "")) == "fault_altar":
+			continue                  # (nobody lives there: the altar brings them, past a rockfall)
 		if foes.nav.steps(q.global_position, (gr["home"] as Vector2) * TILE) < 0:
 			walk = false
 	_check(walk, "every group's home out on the land can be walked to from the cave")
@@ -1824,6 +1826,8 @@ func _nearest(foes, from: Vector2, what: String, but := "", slingers := 0) -> Di
 	var best := {}
 	var best_d := INF
 	for gr in foes.plan:
+		if foes.quiet.has(int(gr["id"])):
+			continue
 		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1]) or str(mm[0]) == but):
 			continue
 		if (gr["members"] as Array).filter(func(mm): return str(mm[0]) == "slinger").size() < slingers:

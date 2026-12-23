@@ -35,7 +35,7 @@ const LAMPS := 5
 ## altar ground), arena (its middle, tiles), altar (tile), wall (the door's tile), mark (map pixels: the door's foot),
 ## entrance (where the way comes into the altar ground), from ([tiles] along the way in, nearest first: where they come
 ## running from), room ([tiles] veiled), middle (the cavern's, tiles), seam ([tiles]), crystals ([{tile, size}]), crusts
-## ([rock tiles that face you]), chest, lamps, glints ([{tile, k}]), keeps, veil}. {} if the land has no Fault.
+## ([rock tiles that face you]), chest, lamps, glints and spill ([{tile, k}]), keeps, veil}. {} if the land has no Fault.
 static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dictionary:
 	if not map.sites.has("fault") or not map.sites["fault"].has("line"):
 		return {}
@@ -393,6 +393,24 @@ static func _furnish(map: LandMap, plan: Dictionary, room: Dictionary, cave: Dic
 		if rng.randf() < 0.02 + 0.07 * s and not glints.any(func(o): return Vector2(o["tile"]).distance_to(Vector2(t)) < 3.0):
 			glints.append({"tile": t, "k": rng.randi_range(0, 2)})
 	plan["glints"] = glints
+	# Stones rolled out of the rockfall at both its ends, so that it is seen for what it is: heaps against it, fewer
+	# further off. (Dice of their own.)
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([map.seed_value, "the Fault's fallen stones"])
+	var spill: Array = []
+	for t: Vector2i in row:
+		if t in plan["shut"] or t in plan["fall"] or not (plan["crack"] as Dictionary).has(t):
+			continue
+		var off := 99.0
+		for o: Vector2i in plan["fall"]:
+			off = minf(off, Vector2(o).distance_to(Vector2(t)))
+		if off < 1.2 and roll.randf() < 0.8:
+			spill.append({"tile": t, "k": spill.size() % 2, "off": Vector2(roll.randf_range(-0.2, 0.2), roll.randf_range(-0.3, 0.2))})
+		elif off < 2.3 and roll.randf() < 0.6:
+			spill.append({"tile": t, "k": 2, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
+		elif off < 4.3 and roll.randf() < 0.25:
+			spill.append({"tile": t, "k": 3, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
+	plan["spill"] = spill
 	# The rock nobody digs: everything round the cavern and the way up to it but the seam, and what is
 	# rock only until the door opens, in rows.
 	var ring := {}

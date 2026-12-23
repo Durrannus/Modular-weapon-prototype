@@ -555,7 +555,7 @@ static var CRYSTALS := {
 	"geode_crystal": {"name": "Geode Crystal", "metal": "bronze", "type": "point", "color": Color("#c8a0e8"), "found": "legendary",
 		"head_seats": 2,
 		"art": "geode_crystal@legendary", "desc": "Low on mana, a stone golem rises and fights beside you. The staff's head has at least two seats.",
-		"brief": "Low on mana, a stone golem rises and fights beside you."},
+		"brief": "Low on mana, a stone golem fights for you. Two seats at least."},
 }
 ## (What the arena offers: since version 101 the iron ones, the point and the four cuts. The forge lists every kind as ALL_CRYSTALS.)
 const CRYSTAL_ORDER := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
@@ -1116,7 +1116,7 @@ static func brief(id: String) -> String:
 		elif words != "":
 			out.append(words + ".")
 	else:
-		out.append(part_desc(id))
+		out.append(str(e["brief"]) if e.has("brief") else part_desc(id))
 	var fx := effect_words(str(e.get("effect", "")), true)
 	if fx != "":
 		out.append(fx)

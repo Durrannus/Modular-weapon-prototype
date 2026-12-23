@@ -598,12 +598,12 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Fault (Highlands doc, "Places and quests").
 
 - **The crack** runs through the rock of the outer ring as before, and now glints with copper here and there along its walls.
-- **The rockfall.** Part of the way along, a long stretch has come down. Dig through it.
+- **The rockfall.** Part of the way along, a long stretch has come down, with fallen stones spilled from both its ends, and a line on the screen says the crack runs on behind it. Dig through.
 - **The altar.** Past the rockfall the crack opens into a wide place. A stone bowl stands there, before a stone door with the same bowl cut in it. No pickaxe marks the door or the rock round the cavern.
 - **Touch the bowl and they come**, running down the crack from out of sight: three goblins; then three with two slingers and a war dog; then a shaman, who calls bats, with three goblins and a slinger. Each one that falls fills the bowl a little.
 - **What fell stays in the bowl.** Leave, or go down, and those still up go away. Touch it again and only the missing ones come. Nobody does it twice, and nobody can fight it over and over for loot.
 - **When the bowl is full** it runs over along a cut in the floor to the door, and the door opens for good.
-- **The crystal cavern.** Violet crystals, a seam of 36 copper tiles in its walls, and one chest, one of the ten where a unique can lie. Nobody guards it.
+- **The crystal cavern.** Clear amber crystals, a seam of 36 copper tiles in its walls, and one chest, one of the ten where a unique can lie. Nobody guards it.
 - **Crusted Emberite** burns dull red in the cavern's walls. Nothing you have so much as scratches it yet.
 - **Two players** fight it together, and each enemy has a quarter more health for every player after the first.
 - **Older worlds keep everything.** All of this is put on the land each time it is opened, before your own digging. On about one land in seventy there is no room for it, and that Fault stays as it was.

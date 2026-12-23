@@ -202,7 +202,7 @@ func _plans() -> void:
 		var seam: Array = plan["seam"]
 		var near := seam.filter(func(t): return [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return inside.has(t + d)))
 		n["seam"] += 1 if seam.size() >= 24 and near.size() >= 8 and seam.all(func(t): return m.kind(t.x, t.y) == LandMap.COPPER and not m.fixed(t.x, t.y)) else 0
-		n["teaser"] += 1 if plan["crusts"].size() >= 1 and plan["glints"].size() >= 5 and plan["crusts"].all(func(t): return m.fixed(t.x, t.y)) else 0
+		n["teaser"] += 1 if plan["crusts"].size() >= 1 and plan["glints"].size() >= 5 and plan["spill"].size() >= 4 and plan["crusts"].all(func(t): return m.fixed(t.x, t.y)) else 0
 	var all := SEEDS.size()
 	_check(n["ok"] == all, "every land's Fault has its altar, its door and its cavern%s" % words)
 	_check(n["same"] == all, "the plan is the same every time, and making it changes nothing on the land")

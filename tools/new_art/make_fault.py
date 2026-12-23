@@ -7,7 +7,7 @@ from the approved rock (art/highlands/painted/, which this only reads), so that 
   - the sealed door, shut and open (Echo Gorge's frame, with the bowl cut in the stone instead of the bell);
   - crystals of clear amber quartz, big, middling and small, each growing out of broken rock;
   - the crusted Emberite: a black crust on a face of rock with dull red cracks in it;
-  - bits of copper ore lying in the crack's broken stone.
+  - bits of copper ore lying in the crack's broken stone, and stones spilled from the rockfall.
 
 Writes art/fault/fault.png and fault.json: {"pieces": {name: {"box", "foot"}}, "bowl": [x, y] of the bowl's middle on
 the altar's picture}. Run it from the repo's top, then Godot's --import, then tools/shrink_png.py art/fault.
@@ -22,6 +22,7 @@ sys.dont_write_bytecode = True
 from make_watchpost import h2, STONE, INK  # noqa: E402
 import make_gorge as G  # noqa: E402
 import make_cairns as C  # noqa: E402
+from make_uniques import lump  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "art", "fault")
@@ -258,6 +259,26 @@ def ore(k):
     return lumps(rows, k, True), (12, 12)
 
 
+def spill(k):
+    """Stones that rolled out of the rockfall: a heap (0 and 1), a few (2), one or two (3)."""
+    rows = [[(20, 9, 18, 14, 0), (8, 14, 12, 10, 0), (30, 16, 14, 11, 1), (18, 22, 13, 10, 0), (6, 25, 8, 7, 1), (31, 26, 8, 7, 0)],
+            [(12, 10, 17, 13, 0), (28, 11, 13, 11, 1), (22, 20, 15, 12, 0), (8, 23, 10, 8, 0), (34, 24, 9, 7, 0)],
+            [(10, 12, 12, 10, 0), (28, 9, 8, 7, 1), (24, 22, 10, 8, 0)],
+            [(14, 13, 9, 7, 0), (27, 20, 7, 6, 0)]][k]
+    im = G.new(40, 34)
+    px = im.load()
+    for x, y, w, h, _dark in rows:                 # (damp earth under each, a little to its right)
+        for j in range(-4, 5):
+            for i in range(-w, w + 1):
+                q = math.hypot((i - 1.5) / (w * 0.62), j / (h * 0.34))
+                at = (x + i, y + h // 2 - 1 + j)
+                if q <= 1.0 and 0 <= at[0] < 40 and 0 <= at[1] < 34:
+                    px[at] = (20, 22, 20, 110 if q < 0.75 or (at[0] + at[1]) % 2 else 0)
+    for n, (x, y, w, h, dark) in enumerate(sorted(rows, key=lambda r: r[1])):
+        im.alpha_composite(lump(w, h, 11 + k * 7 + n, dark), (max(0, x - w // 2), max(0, y - h // 2)))
+    return im, (20, 17)
+
+
 def main():
     pieces = {"altar": altar(), "slab": slab(False), "slab_open": slab(True), "slab_wet": drop()}
     for n in range(1, 5):
@@ -269,6 +290,8 @@ def main():
         pieces["crust_%d" % k] = crust(k)
     for k in range(3):
         pieces["ore_%d" % k] = ore(k)
+    for k in range(4):
+        pieces["spill_%d" % k] = spill(k)
     wide = 300
     x = y = 1
     row = 0
@@ -307,6 +330,8 @@ def main():
         lay("slab", 40, 140); lay("slab", 100, 140); lay("slab_wet", 100, 140); lay("slab_open", 160, 140)
         lay("crust_0", 220, 140); lay("crust_1", 270, 140)
         lay("ore_0", 310, 100); lay("ore_1", 340, 110); lay("ore_2", 320, 130)
+        for k in range(4):
+            lay("spill_%d" % k, 230 + 42 * k, 180)
         for s, x in ((2, 40), (1, 190), (0, 290)):
             lay("crystal_%d_0" % s, x, 240); lay("crystal_%d_1" % s, x + (75 if s == 2 else 50), 240)
         pv.resize((1200, 810), Image.NEAREST).convert("RGB").save(sys.argv[sys.argv.index("--preview") + 1])
