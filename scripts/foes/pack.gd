@@ -99,7 +99,7 @@ func tick(delta: float, players: Array) -> void:
 	members = members.filter(func(e): return is_instance_valid(e) and not e.dead)
 	var up: Array = []
 	for p in players:
-		if is_instance_valid(p) and not p.is_down and p.knocked_out_timer <= 0.0 \
+		if is_instance_valid(p) and not p.is_down and p.is_in_group("player") and p.knocked_out_timer <= 0.0 \
 				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)):
 			up.append(p)
 	_up = up

@@ -126,6 +126,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
+const PutMove := preload("res://scripts/highlands/put_move.gd")
 const Brews := preload("res://scripts/highlands/brews.gd")
 
 const UNIT := Art.PIXEL
@@ -1435,7 +1436,9 @@ func put_down(i: int) -> String:
 		return why
 	_store_at(tile)
 	var foot: Vector2 = (chests[-1]["plan"]["foot"] as Vector2) * UNIT
-	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools)
+	var wait := PutMove.seen_after(p)
+	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools, "thud", 1.0 if wait <= 0.0 else 0.5, wait,
+		PutMove.toward(p, foot), under.queue_redraw)
 	return ""
 
 
@@ -1619,7 +1622,7 @@ func _process(delta: float) -> void:
 ## A soft shadow on the ground under every chest (the PixelLab chest's own, cast down and to the right: version 115).
 func _draw_under(ci: Node2D) -> void:
 	for ch in chests:
-		if bool(ch["veiled"]) or bool(ch["gone"]):
+		if bool(ch["veiled"]) or bool(ch["gone"]) or (is_instance_valid(ch["sprite"]) and ch["sprite"].self_modulate.a <= 0.0):
 			continue
 		if new_sheet != null and new_chest.has("shadow"):
 			var r: Array = new_chest["shadow"]

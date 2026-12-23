@@ -511,6 +511,52 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The forge room, breaking spare parts down, putting things down (23 December, not yet numbered)
+
+**Every new picture here is a stand-in.**
+
+### The forge room (behind a lab switch that is off)
+
+Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. **Until Darren has seen it the door by the cave works as it always did.**
+
+**To try the room:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" from 0 to 1. Close the lab and use the door by the cave. Turn it back to 0 for the old door.
+
+- The room is the tutorial cave's forge room with its forge awake: the same painted ground, forge, anvil, trough, braziers and stairs. New is the timber rack to the left of the forge.
+- **What is done where.** The forge: its own screen (banking Memory, blank stones, handing in threads and the active blank, Forge Sparks, the Warhorn, the role trees). The anvil: weapons and runes straight away. The trough: spare parts broken down. The stairs: up again. The goal's words at the door ("... the Twice thread to hand in") stand at the forge down there.
+- **The threads you have restored hang on the rack**, and stand before it to read their names. **The fire burns brighter with each one**, and the two braziers by the stairs catch with the third and the fifth. (Showing the threads and the brighter fire are Claude's ideas in the Bible.)
+- In and out is a short fade, a third of a second altogether, with no loading.
+- **Two players go down and come up by themselves.** With one of them down there the screen is shared: the room on that player's side, the land on the other's. With both down there the room has the whole screen.
+- Whoever is down there cannot be hurt, and the land goes on without them. A waystone or anything else that moves the squad brings everybody up first.
+- Playing online keeps the old door (online is on hold).
+
+**How it is built.** `scripts/highlands/forge_room.gd` (its head says how: the player stays at the door, out of sight, and a double of them walks in a small world of the room's own), `shift` in `scripts/camera_rig.gd` for the shared screen; the rack is drawn by `tools/new_art/make_forge_room.py`. `highlands.gd`: `_use_forge` goes down or opens the screen, `_open_hall(i, page)` is the screen itself.
+
+**Not moved in yet:** the smith's remaking of parts, which is the next batch's.
+
+### Spare parts broken down into Memory
+
+The Bible: *"spare found parts break down into Memory ... rarer parts give more; uniques ask first"*, and breaking down a part *"used in a preset warns first, naming the preset."*
+
+- A page of the forge's screen, from its row "Break down spare parts" or the trough. It is there only with the forge room's switch on.
+- It lists the found parts the forge keeps for you, the commonest first: common gives 15 Memory, rare 40, epic 90, legendary 200. The Memory goes to what you carry.
+- A part in a preset says which, and has to be pressed twice. So do epic and legendary parts. A part in a weapon you carry has to come out first. Made parts are not on the list: they were only bars.
+
+**Unforging is not built.** The Bible has it give back what went into a weapon, but parts are swapped freely today and forging uses nothing up, so there is nothing to give back.
+
+Check: `tests/highlands_forge_room.gd` ("only=" runs one part: door, stay, things, two, salvage).
+
+### Putting a thing down
+
+Darren, 22 December: *"need a placing animation for putting things down"*. The picture is the art thread's stand-in, copied as it is to `art/body/tools/`.
+
+- The player bends and sets it down: chests, stations, furniture, doors. The thing and its shadow are seen from the second frame, a little toward the player, and it drops the last pixels with a small puff of earth at each side.
+- Walls, floors, coverings and wall torches are laid without it, so building stays quick. A thing that may not stand there plays nothing.
+- What stops you is there at once. You stand still while you bend, less than half a second, and walking on cuts off the end.
+
+**How it is built.** `scripts/highlands/put_move.gd` (one for each player, `tools.hands[i].put`), and `wait`, `side_` and `seen_` in `scripts/highlands/settle.gd`. Checks: in `tests/highlands_build.gd`.
+
+**What is Claude's in all three** (also under "Choices made here that nobody has confirmed"): which thing in the room does what; the shared screen; no swinging down there; whoever comes up while their partner is far off comes up beside them; the small map and the goal hidden while the room has the right of the screen; the braziers; every number; epics asking twice; which things are put down with the move.
+
 ## Version 147 in short: weapon meters, the ship's crate, the smith's prison, crafting from chests, Follow the light, Ore Mites (23 December)
 
 The base building thread made these on version 144 and joined them with version 146. What you will meet first, in the order you meet it:
@@ -782,7 +828,7 @@ Items 11, 12 and 19 to 28 of Darren's test notes of 22 December (*"ok go for all
 - **The crane** is the art thread's sharp one, and solid over its whole turntable. Its pieces no longer slide for a frame or two at each turn (`reset_physics_interpolation`).
 - **Moving fires:** nine wall torches, eighteen firepits, the molten forge and two totems, the art thread's 32 loops over the painted ground (`scripts/highlands/yard_fires.gd`). Only those on the screen are stepped.
 - **His words never cover him:** while he fights they stand at the left of the screen, and change to the right when he comes under them.
-- **A thing put down settles** (`scripts/highlands/settle.gd`): chests, stations, furniture, walls and doors drop the last few pixels, give a little and puff dust. The player's own move for it is with the art thread, waiting for Darren's yes.
+- **A thing put down settles** (`scripts/highlands/settle.gd`): chests, stations, furniture, walls and doors drop the last few pixels, give a little and puff dust. The player's own move came after: "Putting a thing down".
 
 | Number | Before | Now |
 |---|---|---|
@@ -3052,6 +3098,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them. **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
+
+**The forge room, spare parts, putting things down (23 December, not yet numbered).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
 **The weapons batch (the places builder, 22 December).** Darren's: *"again i want them feeling different for all types"*; bow skills with no shot need one; the hammer should not wobble; a weapon at the forge should not change size with its parts; a little arrow as part of the circle to show which way threads and runes work; every weapon's moves to look the way they hit. Claude's: every new number (damage a second kept within a tenth of each weapon's middle type); an active rune worth the square root of the gap between types; quivers of 5 to 26 arrows; a quarter of a second's draw for a bow rune; dull arrows on every seat, lit ones on a thread at work; the one size; which drawn blow each move will use.
 

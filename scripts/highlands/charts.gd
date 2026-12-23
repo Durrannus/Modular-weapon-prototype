@@ -490,6 +490,8 @@ func set_world_data(d: Dictionary) -> void:
 # --- Looks only ---------------------------------------------------------------------------------
 
 func _corner_shown() -> bool:
+	if game != null and "room" in game and game.room != null and game.room.over_map():
+		return false                  # (the forge room is there now)
 	if get_tree().paused or is_open or Hud.covered:      # (version 135: it hides while a menu is open)
 		return false
 	if game != null and game.ui != null and (game.ui.busy() or game.ui.fade > 0.5):

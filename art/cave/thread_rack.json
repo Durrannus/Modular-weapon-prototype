@@ -1,0 +1,37 @@
+{
+ "note": "The forge room's thread rack (stand-in, tools/new_art/make_forge_room.py). feet: the point it stands on; hooks: where a ring's top hangs, in the order the threads are hung.",
+ "size": [
+  112,
+  92
+ ],
+ "feet": [
+  56,
+  86
+ ],
+ "hooks": [
+  [
+   26,
+   20
+  ],
+  [
+   56,
+   20
+  ],
+  [
+   86,
+   20
+  ],
+  [
+   26,
+   53
+  ],
+  [
+   56,
+   53
+  ],
+  [
+   86,
+   53
+  ]
+ ]
+}

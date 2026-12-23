@@ -60,6 +60,7 @@ const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
+const PutMove := preload("res://scripts/highlands/put_move.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -225,6 +226,7 @@ class Hand:
 	var picked_at := -9.0         # when the picked tool last changed (the belt lights up)
 	var gained := {}              # item -> when some last went into the bag
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
+	var put := PutMove.new()      # the move of putting a thing down
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
 
@@ -520,6 +522,7 @@ func tick(delta: float, busy: bool) -> void:
 				_stop(p, h)
 	for i in players.size():
 		players[i].tool_look = _move_look(players[i], hands[i])
+		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -748,6 +751,7 @@ func use(i: int) -> bool:
 				return false
 			h.bag.take(id, 1)
 			h.gained[id] = clock
+			h.put.start(p, p.face_dir)
 			return true
 		_:
 			if game != null and "brews" in game and game.brews != null and game.brews.drinks(id):
@@ -763,6 +767,8 @@ func use(i: int) -> bool:
 			h.bag.take(id, 1)
 			h.gained[id] = clock
 			game.homes.built_by(i)
+			if BuildPieces.kind_of(id) in PutMove.KINDS:
+				h.put.start(p, (Vector2(game.homes.aim_tile(i)) + Vector2(0.5, 0.5)) * TILE - p.global_position)
 			return true
 	return false
 
@@ -1379,7 +1385,7 @@ func _sound(what: String) -> void:
 			Sfx.play(game, "hit", -9.0, 0.75 + lift)
 
 
-func _dust(at: Vector2) -> void:
+func _dust(at: Vector2, size := 1.4, tint := Color.WHITE) -> void:
 	var tex := Art.texture("cave/dust_puff.png")
 	if tex == null:
 		return
@@ -1388,7 +1394,8 @@ func _dust(at: Vector2) -> void:
 	n.frames = 4
 	n.fps = 12.0
 	n.origin = Vector2(8, 10)
-	n.size = 1.4
+	n.size = size
+	n.modulate = tint
 	add_child(n)
 	n.global_position = at
 
