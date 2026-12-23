@@ -35,6 +35,7 @@ const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const SEEDS := [424242, 1, 7, 123456, 987654, 31337]
+const LEAN := 465911             # a world with too little room in its yard for all three
 const ROOT := "user://test_station_saves"
 
 var fails := 0
@@ -64,6 +65,7 @@ func _run() -> void:
 	_art()
 	_rules_alone()
 	_where()
+	_further_out()
 	await _in_game()
 	await _screen()
 	await _mid_fight()
@@ -215,6 +217,46 @@ func _where() -> void:
 			same = same and again["spots"][k]["tile"] == spots[k]["tile"]
 		_check(same, "%d: they stand in the same places every time the land is opened" % seed_value)
 	_check(hares_were > 0, "(there were scenery hares on these lands to take off: %d)" % hares_were)
+
+
+## World 465911 (the test bot, 18 December) had a smelter and a workbench and no anvil: two crows sat by the last open
+## ground its yard had. A new world like it has all three (version 147); a world begun before then keeps its two.
+func _further_out() -> void:
+	var got := {}
+	for how in ["new", "older", "again"]:
+		var g = Highlands.new()
+		g.inputs = [PlayerInput.make("script")]
+		g.world_seed = LEAN
+		if how == "older":
+			g.world_save = {"seed": LEAN, "land": WorldGen.GEN}
+		elif how == "again":
+			g.world_save = {"seed": LEAN, "land": WorldGen.GEN, "stations": Stations.RULE}
+		g.begin()
+		g.lay_land()
+		var at := {}
+		for s in g.station_spots:
+			at[str(s["kind"])] = s["tile"]
+		got[how] = at
+		if how == "new":
+			var map: LandMap = g.map
+			_check(at.size() == 3, "%d: a new world has all three stations (%s)" % [LEAN, str(at.keys())])
+			if at.has("anvil"):
+				var t: Vector2i = at["anvil"]
+				var info: Dictionary = Painter.things["anvil"]
+				var foot := Vector2(t.x * LandMap.TILE_PX + 8, t.y * LandMap.TILE_PX + 13)
+				_check(Vector2(t - map.mouth).length() <= float(Stations.FAR), "its anvil is not far off (%s tiles from the mouth)" % str(t - map.mouth))
+				_check(_reach(map, Vector2i(map.spawn.floor()), t + Vector2i.DOWN), "and can be walked to")
+				_check(not (absi(t.x - map.mouth.x) <= 2 and t.y - map.mouth.y <= 5), "it is not in front of the cave's door")
+				var near: Array = map.things.filter(func(o): return not (str(o["n"]) in Stations.KINDS) and foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < Stations.CLEAR + float(info["solid"][0]) * 0.5)
+				_check(near.is_empty(), "nothing stands right by it (%s)" % str(near.map(func(o): return o["n"])))
+				_check(g.chest_plan.all(func(c): return not (c.get("tile") is Vector2i) or Vector2(c["tile"] - t).length() >= Stations.KEEP), "and no chest")
+		g.free()
+	_check((got["older"] as Dictionary).size() == 2 and not got["older"].has("anvil"), "a world begun before version 147 keeps the two it had (%s)" % str(got["older"]))
+	var same := true
+	for kind in got["older"]:
+		same = same and got["older"][kind] == got["new"].get(kind)
+	_check(same, "and those stand where a new world's do")
+	_check(got["again"] == got["new"], "a new world opened again has its three where they were")
 
 
 ## Can `to` be walked to from `from`, round the rock, near the cave mouth?
@@ -757,6 +799,7 @@ func _saved() -> void:
 	st.screen.close()
 	await _frames(3)
 	_check(g.saves_written > written, "leaving a station saves what was made")
+	_check(int(Save.read(Save.WORLDS, str(where["id"])).get("stations", 0)) == Stations.RULE, "and the world's save says how its stations looked for their places")
 	_check(st.make(0, "gut_string") == "" and g.folk.buy(0, "pack_hide") == "" and g.folk.buy(0, "satchel_hide") == "", "(the Gut String, and Pip's Hide Pack and Hide Satchel)")
 	g.loot.learn(0, "bronze")
 	g.save_now()

@@ -40,6 +40,9 @@ const Sim := preload("res://scripts/sim.gd")
 const TILE := 32.0
 const HOME := Vector2(900, 560)        # the middle of the arena, far from every wall
 
+const SEEN_FROM := 150.0              # so near that even one asleep sees a player in the open (Pack.SIGHT times Foe.DOZE_SIGHT is 180)
+const SPREAD_FAR := 1.6               # a pack is on more than one side of you: this far apart, seen from you
+
 var fails := 0
 var checks := 0
 var shot_dir := ""
@@ -522,8 +525,9 @@ func _hound_pack() -> void:
 		h.rest = 0.0
 		hounds.append(h)
 	var most := 0
-	var bunched := 0               # (version 74: how long, in ticks, the pack stood bunched on one side of you once it had come up;
-	var longest := 0               # a hound lunging past the others brings them together for a moment, so a moment is let go)
+	var bunched := 0               # (version 74: how long, in ticks, the pack stood bunched on one side of you once it had come up.
+	var longest := 0               # One lunging, or getting up from it, does not count: a lunge carries it past you to where the others
+	                               # are, and all three are on one side until it is up again, some 15 ticks: 1 try in 100)
 	for i in 420:
 		await physics_frame
 		p.hp = p.max_hp
@@ -533,14 +537,23 @@ func _hound_pack() -> void:
 				now += 1
 		most = maxi(most, now)
 		if i >= 120:
-			var spread := 0.0
-			for a in 3:
-				for b in range(a + 1, 3):
-					spread = maxf(spread, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
-			bunched = bunched + 1 if spread < 0.8 else 0
+			var spread := _spread(hounds)
+			var busy := hounds.any(func(h): return h.mode in ["lunge", "recover"])
+			bunched = bunched + 1 if spread < 0.8 and not busy else 0
 			longest = maxi(longest, bunched)
 	_check(most == 1, "in a pack of three, one hound lunges at a time (%d at once)" % most)
 	_check(longest <= 8, "the pack stays on more than one side of you (bunched for %d ticks in a row at the longest)" % longest)
+	# The surer way to see it: all three on one side, all circling the same way round and none about to lunge. They go
+	# apart. (The check above lets most packs through that do not spread: 6 of 150 were caught with SPREAD_SHARE 0.)
+	await _reset()
+	hounds.clear()
+	for i in 3:
+		var h = _put("hound", Vector2.from_angle(-0.2 + float(i) * 0.2) * 150.0)
+		h.side = 1.0
+		h.rest = 99.0
+		hounds.append(h)
+	var apart := await _wait(func(): p.hp = p.max_hp; return _spread(hounds) > SPREAD_FAR, 75)
+	_check(apart >= 0, "three hounds on one side of you go apart (%.1f of a half circle after %d ticks)" % [_spread(hounds) / PI, apart])
 	# Four or more: two may go at once.
 	await _reset()
 	hounds.clear()
@@ -557,6 +570,15 @@ func _hound_pack() -> void:
 				now += 1
 		most = maxi(most, now)
 	_check(most <= 2, "in a pack of four, never more than two at once (%d)" % most)
+
+
+## The widest angle between two of them, seen from the player.
+func _spread(hounds: Array) -> float:
+	var most := 0.0
+	for a in hounds.size():
+		for b in range(a + 1, hounds.size()):
+			most = maxf(most, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
+	return most
 
 
 func _slinger() -> void:
@@ -1255,7 +1277,8 @@ func _land() -> void:
 	_check(not pack.alert and moved >= 1 and (did.has("sniff") or did.has("sleep")), "a calm group goes about its day: %d of %d moved, doing %s" % [moved, pack.members.size(), str(did.keys())])
 	_check(pack.members.all(func(e): return e.global_position.distance_to(e.home) < e.leash() + 8.0), "and stays near its home")
 	# Walk into view and the whole pack fights.
-	q.global_position = _spot_off(foes, pack.members[0].global_position, 200.0, true)
+	# (Near enough for one that sits or sleeps, which sees 180: from farther off a calm group may not look up for a while.)
+	q.global_position = _spot_off(foes, pack.members[0].global_position, SEEN_FROM, true)
 	q.reset_physics_interpolation()
 	await _frames(30)
 	_check(pack.alert, "it sees a player in the open and the whole group fights")
@@ -1269,8 +1292,10 @@ func _land() -> void:
 	g.rig.snap()
 	var t := await _wait(func(): return not pack.alert, 300)
 	_check(t >= 0, "with everybody far away the group gives up")
-	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < e._roam_reach() + 40.0), 1500)
-	_check(t >= 0, "and walks home")
+	# (Home is inside its leash, the game's own word for it: one that lies down to sleep out at the leash's end is home. Until
+	# version 147 this asked for all of them nearer than that at the same moment, and 2 tries in 100 failed on a sleeper.)
+	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < e.leash() + 8.0), 1500)
+	_check(t >= 0, "and walks home (%s)" % str(pack.members.map(func(e): return "%d of %d" % [e.global_position.distance_to(e.home), e.leash()])))
 	await _wait(func(): return not is_instance_valid(hurt) or hurt.hp == hurt.max_hp, 180)     # (it heals as it goes, 40% a second: one already home when it gave up needs a moment)
 	_check(is_instance_valid(hurt) and hurt.hp == hurt.max_hp, "and gets its health back")
 	# A hit wakes a group that has not seen you.
@@ -1301,9 +1326,16 @@ func _land() -> void:
 	q.global_position = _spot_off(foes, home, 260.0, true)
 	q.reset_physics_interpolation()
 	g.rig.snap()
-	await _frames(60)
+	await _wait(func(): return foes.packs.has(int(goblins["id"])), 60)
 	pack = foes.packs.get(int(goblins["id"]))
-	_check(pack != null and pack.alert, "a goblin group wakes and sees you")
+	_check(pack != null, "a goblin group is on the land when you come near")
+	if pack != null and not pack.alert:
+		# (Until version 147 the player stayed 260 from the group's home, and a group that was on the land already and
+		# sat by its fire or slept did not see that far: 10 of 65 tries. Beside one of them it has to see you.)
+		q.global_position = _spot_off(foes, pack.members[0].global_position, SEEN_FROM, true)
+		q.reset_physics_interpolation()
+		await _frames(30)
+	_check(pack != null and pack.alert, "a goblin group wakes and sees you (%s)" % ("" if pack == null else str(pack.members.map(func(e): return "%s %s %d off" % [e.kind, e.life, e.global_position.distance_to(q.global_position)]))))
 	if pack != null:
 		t = await _wait(func(): return not get_nodes_in_group("hazards").is_empty(), 600)
 		_check(t >= 0, "a slinger on the land throws at you")

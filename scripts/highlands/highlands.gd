@@ -135,6 +135,7 @@ var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
+var station_rule: int = Stations.RULE     # how they looked for their places (1 in a world begun before version 147)
 var homes                       # base building: what the players built, placing and taking down (build.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
@@ -289,11 +290,13 @@ func lay_land() -> void:
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
+	if not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0))):
+		station_rule = int(world_save.get("stations", 1))
 	if not Net.online() and int(Build.TEST_STATIONS) > 0:      # (the lab can open a world without them: base building)
 		var keep: Array = chest_tiles.duplicate()
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
-		station_spots = Stations.stamp(map, keep)
+		station_spots = Stations.stamp(map, keep, station_rule)
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
 	# which is on hold, has none.)
 	if not Net.online():
@@ -1016,6 +1019,7 @@ func _character_now(i: int) -> Dictionary:
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
 	world_save["land"] = WorldGen.GEN
+	world_save["stations"] = station_rule
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
 	world_save["uniques"] = uniques.duplicate()

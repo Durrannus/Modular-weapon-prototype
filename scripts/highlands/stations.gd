@@ -68,6 +68,13 @@ const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench"
 const APART := 3                 # tiles between two stations, at least
 const KEEP := 4.0                # tiles from a chest and from Pip's camp, at least
 const CLEAR := 40.0              # art pixels from any other thing standing on the land, at least
+## A station that finds no place within NEAR tiles of where it would like to be looks FAR tiles out (version 147): about
+## one world in some hundreds had only two of the three. There a crow does not count as something standing (it lives on
+## the land and flies up when anybody comes near: herd.gd), and the place can be walked to from the cave's door. Only in
+## a world begun since then: its save says so ("stations", RULE), and an older world keeps the stations it had.
+const NEAR := 8
+const FAR := 14
+const RULE := 2
 const REACH := 56.0              # how near (world units) a player stands to use one
 static var LIT := 6.0            # seconds the smelter glows after a bar is made
 
@@ -188,7 +195,8 @@ var lit_until := -1.0             # the smelter glows until then
 ## Puts the three stations on the land beside the cave mouth: as things of the map, so the land paints their marks and
 ## shadows and stands them like any other thing. `keep_clear` are tiles nothing may stand on (the chests). Returns
 ## where each went: [{kind, tile, foot, thing}]. Done every time the land is opened, after the plans: no save holds them.
-static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
+## `rule`: how they look for their places (RULE; 1 in a world begun before version 147).
+static func stamp(m: LandMap, keep_clear: Array = [], rule := RULE) -> Array:
 	Painter.load_kit()
 	var out: Array = []
 	var taken: Array = []
@@ -196,6 +204,8 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
 		if not Painter.things.has(kind):
 			continue
 		var tile := _place_for(m, kind, keep_clear, taken)
+		if tile.x < 0 and rule >= 2:
+			tile = _place_far(m, kind, keep_clear, taken)
 		if tile.x < 0:
 			continue
 		taken.append(tile)
@@ -213,8 +223,8 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
 	var best := Vector2i(-1, -1)
 	var best_d := INF
-	for dy in range(-8, 9):
-		for dx in range(-8, 9):
+	for dy in range(-NEAR, NEAR + 1):
+		for dx in range(-NEAR, NEAR + 1):
 			var t := want + Vector2i(dx, dy)
 			var d := Vector2(dx, dy).length()
 			if d >= best_d or not _fits(m, kind, t, keep_clear, taken):
@@ -224,7 +234,37 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	return best
 
 
-static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array) -> bool:
+## The same further out, for one that found nothing: the nearest place that can be walked to from where the squad comes out.
+static func _place_far(m: LandMap, kind: String, keep_clear: Array, taken: Array) -> Vector2i:
+	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for t: Vector2i in _on_foot(m, FAR + 6):
+		var d := Vector2(t - want).length()
+		if d < best_d and d <= FAR and _fits(m, kind, t, keep_clear, taken, ["crow"]):
+			best = t
+			best_d = d
+	return best
+
+
+## The open tiles that can be walked to from the cave's door without going more than `far` tiles from it.
+static func _on_foot(m: LandMap, far: float) -> Array:
+	var from := Vector2i(m.spawn.floor())
+	var seen := {from: true}
+	var todo: Array = [from]
+	var k := 0
+	while k < todo.size():
+		var t: Vector2i = todo[k]
+		k += 1
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var u := t + d
+			if not seen.has(u) and m.walkable(u.x, u.y) and Vector2(u - m.mouth).length() <= far:
+				seen[u] = true
+				todo.append(u)
+	return todo
+
+
+static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array, but: Array = []) -> bool:
 	var info: Dictionary = Painter.things[kind]
 	var half := ceili(float(info["solid"][0]) / 32.0) + 1        # tiles each side of its foot that must be open
 	# Open ground under it and a tile round it (to stand beside it), all of it the clearing's: no rock, no water.
@@ -250,6 +290,8 @@ static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, take
 	for cy in range(c0.y, c1.y + 1):
 		for cx in range(c0.x, c1.x + 1):
 			for o in m.things_in(cx, cy) + m.plants_in(cx, cy):
+				if str(o.get("n", "")) in but:
+					continue
 				if foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < CLEAR + float(info["solid"][0]) * 0.5:
 					return false
 	return true
