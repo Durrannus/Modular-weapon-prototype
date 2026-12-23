@@ -21,6 +21,8 @@ const LIMIT := 400.0
 
 var opt := {"kinds": "sword,bow,hammer,staff", "metal": "bronze", "each": "3", "seed": "424242", "heads": "first", "armour": "bronze"}
 var fair := false
+var found: Array = []
+var fell_n := 0
 var g
 var p
 var minded := {}
@@ -34,7 +36,17 @@ func _init() -> void:
 		if a == "fair":
 			fair = true
 		elif a.contains("="):
-			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
+			opt[a.get_slice("=", 0)] = a.substr(a.find("=") + 1)
+	if opt.has("set"):          # lab numbers first: set=wyrm:HP=600,player:DODGE_REFILL=8
+		var lab = load("res://scripts/lab.gd")
+		lab.setup()
+		for one in opt["set"].split(",", false):
+			var at: String = one.get_slice("=", 0)
+			if lab.by_id.has(at):
+				lab.set_value(at, float(one.get_slice("=", 1)), false)
+				print("set %s = %s" % [at, one.get_slice("=", 1)])
+			else:
+				print("THE LAB HAS NO NUMBER " + at)
 	if opt.has("refill"):
 		load("res://scripts/player.gd").DODGE_REFILL = float(opt["refill"])
 	if opt.get("meters", "") == "off":
@@ -62,6 +74,7 @@ func _run() -> void:
 	root.add_child(g)
 	await _frames(10)
 	p = g.players[0]
+	p.knocked_out.connect(func(_q): fell_n += 1)
 	var dbg = Debug.new(g)
 	var rows: Array = []
 	for w in Debug.test_weapons():
@@ -73,20 +86,31 @@ func _run() -> void:
 		if opt["heads"] == "first" and not opt.has("names") and rows.any(func(r): return r["kind"] == w["kind"]):
 			continue
 		var near: bool = w["kind"] in ["sword", "hammer"]
-		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]
-		for id in set_of if opt["armour"] == "bronze" else ["copper_helm", "copper_mail", "copper_boots"]:
+		var sets := {"bronze": ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"],
+			"copper": ["copper_helm", "copper_mail", "copper_boots"], "tin": ["tin_helm", "tin_mail", "tin_boots"],
+			"scrap": ["scrap_helm", "scrap_jerkin", "scrap_boots"], "none": []}
+		for slot in ["head", "body", "legs"]:
+			g.gear.take_off(0, slot)
+		for id in sets[opt["armour"]]:
 			dbg.give(0, id)
 			g.gear.put_on(0, id)
 		print("in %s armour, defence %d" % [opt["armour"], int(g.gear.defence(0))])
 		var all: Array = []
 		for k in int(opt["each"]):
-			seed(1000 + k * 77)
+			seed(1000 + k * 77 + int(opt.get("seed_add", "0")))
 			dbg.equip(0, w["data"])
 			await _frames(20)
 			var r: Dictionary = await _duel(w["kind"])
+			r["name"] = w["name"]
+			r["kind"] = w["kind"]
 			all.append(r)
+			found.append(r)
 			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, used its rune %d times, dodged %d, wanted a dodge with none %d" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], r["runes"], r["dodges"], r["empty"]])
 		rows.append({"kind": w["kind"], "name": w["name"], "all": all})
+	if opt.has("out"):
+		var f := FileAccess.open(opt["out"], FileAccess.WRITE)
+		f.store_string(JSON.stringify(found, "\t"))
+		f.close()
 	print("")
 	for r in rows:
 		var t: Array = r["all"].map(func(x): return x["time"])
@@ -122,6 +146,15 @@ func _duel(kind: String) -> Dictionary:
 	empty = 0
 	var seen_dodge: float = p.dodge_started
 	var by := {}                         # what it lost its health to
+	var potions := int(opt.get("potions", "-1"))
+	var drunk := 0
+	var hb = g.tools.hands[0]
+	if potions >= 0:
+		hb.bag.take("potion", hb.bag.count("potion"))
+		if potions > 0:
+			hb.bag.add("potion", potions)
+		hb.drink_wait = 0.0
+	var falls_at := fell_n
 	var used: float = p.ability_used[0]
 	while ticks < int(LIMIT * 60.0):
 		ticks += 1
@@ -140,9 +173,14 @@ func _duel(kind: String) -> Dictionary:
 		if p.ability_used[0] != used:
 			used = p.ability_used[0]
 			runes += 1
-		if p.is_down:
+		if p.is_down or fell_n > falls_at:
 			end = "fell"
 			break
+		if potions >= 0 and p.hp > 0.0 and p.hp < p.max_hp * float(opt.get("drink_at", "0.4")) and hb.drink_wait <= 0.0 and hb.bag.count("potion") > 0:
+			hb.bag.take("potion", 1)
+			hb.drink_wait = g.tools.POTION_WAIT
+			p.hp = minf(p.hp + p.max_hp * clampf(g.tools.POTION_HEAL, 0.0, 1.0), p.max_hp)
+			drunk += 1
 		if not is_instance_valid(w) or w.dead:
 			end = "won"
 			break
@@ -154,7 +192,11 @@ func _duel(kind: String) -> Dictionary:
 		last = p.hp
 	_rest()
 	await _frames(300)
-	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by, "dodges": dodges, "empty": empty}
+	var left := 0.0
+	if is_instance_valid(w) and not w.dead:
+		left = float(w.hp) / maxf(float(w.max_hp), 1.0)
+	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by, "dodges": dodges, "empty": empty,
+		"potions": drunk, "wyrm_left": left}
 
 
 func _rest() -> void:

@@ -1133,13 +1133,31 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	var rune_cd := 2.0
 	var since_hit := 0.0
 	var dealt := 0.0
+	# BOT_POTIONS=n (a measurement): the fight starts with n healing potions in the bag, and one is drunk as the game's
+	# own rule drinks it (tools.gd `use`: 40% back, then 30 s to wait) whenever health is under BOT_DRINK_AT of full.
+	var potions := int(OS.get_environment("BOT_POTIONS")) if OS.has_environment("BOT_POTIONS") else -1
+	var drunk := 0
+	var drink_at := float(OS.get_environment("BOT_DRINK_AT")) if OS.has_environment("BOT_DRINK_AT") else 0.4
+	if potions >= 0:
+		var hb = g.tools.hands[0]
+		hb.bag.take("potion", hb.bag.count("potion"))
+		if potions > 0:
+			hb.bag.add("potion", potions)
+		hb.drink_wait = 0.0
 	var way := PackedVector2Array()
 	var way_t := 0.0
 	var holding := 0.0
 	var rune_check := -1.0           # a moment after RB goes down: did the rune go off?
 	var used_before := 0.0
 	var end := "time"
-	var careful := OS.get_environment("BOT_STYLE") == "careful"
+	var careful := OS.get_environment("BOT_STYLE") == "careful" or OS.get_environment("BOT_STYLE") == "smart"
+	# THE SMART WAY (23 Dec, the planning thread: a better stand-in for a person): careful, and also walks right out
+	# of his spin, keeps the dodge for the blows that cannot be walked from (his grab, a ring with no time, a hound's
+	# lunge), goes round a brute's shield, steps off a spike trap that wakes and out from under falling scrap.
+	var smart := OS.get_environment("BOT_STYLE") == "smart"
+	var flee := Vector2.ZERO
+	var flee_t := 0.0
+	var round_dir := 1.0
 	var evade := Vector2.ZERO
 	var evade_t := 0.0
 	var seen_dodge: float = float(p.dodge_started)
@@ -1206,6 +1224,13 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			break
 		if topped and p.hp < p.max_hp * 0.5:
 			dbg.heal(0)
+		if potions >= 0 and p.hp > 0.0 and p.hp < p.max_hp * drink_at:
+			var hd = g.tools.hands[0]
+			if hd.drink_wait <= 0.0 and hd.bag.count("potion") > 0:
+				hd.bag.take("potion", 1)
+				hd.drink_wait = g.tools.POTION_WAIT
+				p.hp = minf(p.hp + p.max_hp * clampf(g.tools.POTION_HEAL, 0.0, 1.0), p.max_hp)
+				drunk += 1
 		last_hp = p.hp
 		var living: Array = foes_of.call()
 		for e in living:
@@ -1271,6 +1296,20 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 				if (str(m) in WINDUPS or str(m) == "bash_windup") and d < DODGE_NEAR + 40.0 + r * 2.0:
 					evade = (at - e.global_position).normalized()
 					evade_t = 0.3
+				if smart and e == _boss_node() and str(m) in ["spin_windup", "spin"]:
+					var away_s: Vector2 = (at - e.global_position).normalized()
+					flee = (away_s * 0.55 + away_s.orthogonal() * 0.85 * round_dir).normalized()
+					flee_t = 0.25
+					continue
+				if smart and e == _boss_node() and str(m) in ["smash_windup", "smash"] and e.has_method("smash_at"):
+					var hit_at: Vector2 = e.smash_at()
+					if at.distance_to(hit_at) < float(e.SMASH_REACH) + 24.0:
+						var off_s: Vector2 = at - hit_at
+						flee = off_s.normalized() if off_s.length() > 1.0 else (at - e.global_position).normalized().orthogonal()
+						flee_t = 0.2
+					continue
+				if smart and str(m) in STRIKES and not (str(m) in ["grab_lunge", "lunge", "charge"]):
+					continue
 				if str(m) in STRIKES and d < r + float(STRIKES[str(m)]) and dodge_cd <= 0.0 and evade_t > -0.2:
 					if p.dodge_charges <= 0:
 						empty_a += 1
@@ -1287,6 +1326,27 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 					dodge_cd = 0.9
 					t += 3.0 / 60.0
 					break
+			if smart:
+				# Falling scrap: out from under its shadow. A spike trap that wakes under you: off it.
+				for sh in get_nodes_in_group("crown_shots"):
+					if is_instance_valid(sh) and sh.get("landed") == false and sh.get("fall") != null:
+						var dd: Vector2 = p.global_position + Vector2(0, 10) - sh.global_position
+						if dd.length() < 46.0:
+							flee = dd.normalized() if dd.length() > 1.0 else Vector2.RIGHT
+							flee_t = 0.2
+				if g.crown != null and g.crown.get("trap_at") != null:
+					var tu: Vector2i = g.crown.tile_under(p)
+					var tr = g.crown.trap_at.get(tu)
+					if tr != null and str(tr.state) in ["warn", "rise", "up"]:
+						var best_d := INF
+						for dt2 in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+							if g.crown.trap_at.has(tu + dt2):
+								continue
+							var c2: Vector2 = (Vector2(tu + dt2) + Vector2(0.5, 0.5)) * TILE - Vector2(0, 8)
+							if c2.distance_to(p.global_position) < best_d and g.foes.nav.clear(p.global_position, c2):
+								best_d = c2.distance_to(p.global_position)
+								flee = (c2 - p.global_position).normalized()
+								flee_t = 0.2
 			# His rings: step round to a gap before the line reaches you; dodge through it only when there is no time.
 			for ring in get_nodes_in_group("crown_shots"):
 				if not is_instance_valid(ring) or not ring.has_method("in_gap"):
@@ -1400,13 +1460,24 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			move = -to.normalized() * 0.8
 		else:
 			move = to.normalized().orthogonal() * 0.35
+		if smart and target.has_method("guarding") and target.guarding() and press_in <= 0.0 and dist < 140.0:
+			# Round the shield: walk a circle about it to its back before striking.
+			var face: Vector2 = target.facing.normalized() if target.facing.length() > 0.1 else Vector2.RIGHT
+			var from_t: Vector2 = (at - target.global_position).normalized()
+			if from_t.dot(face) > -0.5:
+				var behind: Vector2 = target.global_position - face * 40.0
+				round_dir = 1.0 if from_t.orthogonal().dot(behind - at) >= 0.0 else -1.0
+				move = (from_t.orthogonal() * round_dir * 1.0 + (to.normalized() if dist > keep[1] + 20.0 else -to.normalized() * 0.3)).normalized()
 		if evade_t > 0.0:
 			move = (evade + move * 0.25).normalized()
+		flee_t -= dt
+		if flee_t > 0.0:
+			move = flee
 		pad.walk(move)
 		pad.aim(to.normalized())
 		# Strike: X tapped (down 3 ticks, up 5), as a player taps through the combo.
 		swing_t = (swing_t + 1) % 8
-		if dist < keep[1] + 40.0:
+		if dist < keep[1] + 40.0 and not (smart and flee_t > 0.0):
 			if swing_t == 0:
 				pad.hold(JOY_BUTTON_X)
 			elif swing_t == 3:
@@ -1426,7 +1497,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			holding -= dt
 			if holding <= 0.0:
 				pad.release(JOY_BUTTON_RIGHT_SHOULDER)
-		elif rune_cd <= 0.0 and dist < keep[1] + 60.0 and p.ability_ready(0):
+		elif rune_cd <= 0.0 and dist < keep[1] + 60.0 and p.ability_ready(0) and not (smart and flee_t > 0.0):
 			used_before = float(p.ability_used[0])
 			pad.hold(JOY_BUTTON_RIGHT_SHOULDER)
 			holding = 1.2
@@ -1443,7 +1514,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	return {"end": end, "seconds": t, "press_ins": press_ins, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
 		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes, "real_dodges": real_dodges,
 		"empty_a": empty_a, "empty_by": empty_by, "dodged_by": dodged_by, "style": "careful" if careful else "quick",
-		"refill": float(p.get_script().DODGE_REFILL)}
+		"refill": float(p.get_script().DODGE_REFILL), "potions": drunk}
 
 
 func _boss_node():
@@ -1522,6 +1593,7 @@ func _sim() -> void:
 					_fail("the game would not take the weapon %s" % str(lined(w["data"])))
 					_end()
 					break
+				_dress(str(w["kind"]))
 				_note("weapon: %s (damage %s)" % [w["name"], str(_player().weapon.get("damage", "?"))])
 				await _boss(topped, w["kind"], w)
 				_end()
@@ -1535,6 +1607,25 @@ func _sim() -> void:
 			_begin("Rattlecrown sim, %s, topped-up run %d" % [w, k + 1], "Rattlecrown")
 			await _boss(true, w)
 			_end()
+
+
+## BOT_ARMOUR (a measurement): a whole set put on, scrap, tin, copper or bronze (the bronze helm of the weapon's kind, the
+## cuirass and legplates for a sword or hammer, else the scale coat and leggings), or none.
+func _dress(kind: String) -> void:
+	if not OS.has_environment("BOT_ARMOUR"):
+		return
+	var g = _game()
+	var set := OS.get_environment("BOT_ARMOUR")
+	for slot in ["head", "body", "legs"]:
+		g.gear.take_off(0, slot)
+	var near: bool = kind in ["sword", "hammer"]
+	var ids: Array = {"scrap": ["scrap_helm", "scrap_jerkin", "scrap_boots"], "tin": ["tin_helm", "tin_mail", "tin_boots"],
+		"copper": ["copper_helm", "copper_mail", "copper_boots"],
+		"bronze": ["bronze_%s_helm" % kind, "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]}.get(set, [])
+	for id in ids:
+		dbg.give(0, id)
+		g.gear.put_on(0, id)
+	_note("armour: %s, defence %d" % [set, int(g.gear.defence(0))])
 
 
 ## A weapon's runes and threads put to BOT_LINE ("saved_up,on_dodge,quake"), the rest of its seats left empty (a measurement).
@@ -1592,7 +1683,7 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 	var in_room: Rect2 = g.crown.room_rect().grow(32.0)
 	var who := func() -> Array:
 		return dbg.foes_near(_player().global_position, 900.0).filter(func(f): return in_room.has_point(f["at"])).map(func(f): return f["node"])
-	var limit := 900.0 if topped else 360.0
+	var limit := 900.0 if topped else (float(OS.get_environment("BOT_BOSS_LIMIT")) if OS.has_environment("BOT_BOSS_LIMIT") else 360.0)
 	var hurt := {}                 # what hurt the player (best guess from who was near): name -> damage
 	var by_phase := {}             # phase -> damage taken in it
 	var on_hurt := func(amount: float) -> void:
