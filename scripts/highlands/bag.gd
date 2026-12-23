@@ -38,13 +38,13 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal"}
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled trees. For tools, bows, arrows, staffs and grips, at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
@@ -75,7 +75,11 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
-	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in."}
+	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
+	# The Hound Den (den.gd, nib.gd).
+	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
+	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
+	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.

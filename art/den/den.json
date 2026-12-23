@@ -1,0 +1,77 @@
+{
+ "note": "STAND-INS by tools/new_art/make_den.py until proper art can be made (3 January 2027).",
+ "pieces": {
+  "mouth": {
+   "box": [
+    0,
+    0,
+    90,
+    71
+   ],
+   "foot": [
+    44,
+    66
+   ]
+  },
+  "remains": {
+   "box": [
+    91,
+    0,
+    56,
+    28
+   ],
+   "foot": [
+    28,
+    26
+   ]
+  },
+  "remains_bare": {
+   "box": [
+    148,
+    0,
+    56,
+    28
+   ],
+   "foot": [
+    28,
+    26
+   ]
+  },
+  "bone_pile": {
+   "box": [
+    205,
+    0,
+    30,
+    17
+   ],
+   "foot": [
+    15,
+    15
+   ]
+  },
+  "earth": {
+   "box": [
+    236,
+    0,
+    34,
+    20
+   ],
+   "foot": [
+    17,
+    10
+   ]
+  },
+  "hole": {
+   "box": [
+    271,
+    0,
+    34,
+    20
+   ],
+   "foot": [
+    17,
+    10
+   ]
+  }
+ }
+}

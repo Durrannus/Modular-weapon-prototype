@@ -68,6 +68,7 @@ const SCRIPTS := {
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
+	"nib": "res://scripts/highlands/nib.gd",
 }
 
 ## How a number is shown and stepped:
@@ -813,6 +814,16 @@ static func _build_rows() -> void:
 	_add(p, g, "He stands at the desk and the door", "watchpost:GHOST_STANDS", "s", 0.2, 0.0, 30.0)
 	_add(p, g, "Between two of his walks", "watchpost:GHOST_AGAIN", "s", 5.0, 1.0, 600.0)
 	_add(p, g, "By the waystone, the camp does not notice you for", "watchpost:ARRIVE_CALM", "s", 0.5, 0.0, 60.0)
+	g = "Nib and his caches"
+	_add(p, g, "Nib's pace beside you", "nib:TROT", "", 5.0, 20.0, 600.0)
+	_add(p, g, "Nib's pace catching up", "nib:DASH", "", 5.0, 20.0, 900.0)
+	_add(p, g, "He smells a cache from, in tiles", "nib:SMELL", "", 1.0, 1.0, 60.0)
+	_add(p, g, "He goes home when left behind, in tiles", "nib:LOST", "", 1.0, 12.0, 200.0)
+	_add(p, g, "Stand still this long to tell him something", "nib:STILL", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "A cache's coins, at least", "nib:CACHE_COINS_MIN", "n", 1.0, 0.0, 500.0)
+	_add(p, g, "A cache's coins, at most", "nib:CACHE_COINS_MAX", "n", 1.0, 0.0, 500.0)
+	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

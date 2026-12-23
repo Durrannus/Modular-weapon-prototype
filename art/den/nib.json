@@ -1,0 +1,153 @@
+{
+ "note": "STAND-IN by tools/new_art/make_den.py: Nib the pup, the approved snow hound's frames made small.",
+ "cell": [
+  46,
+  38
+ ],
+ "feet": [
+  22,
+  35
+ ],
+ "rows": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_se": {
+   "row": 1,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_s": {
+   "row": 2,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_sw": {
+   "row": 3,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_w": {
+   "row": 4,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_nw": {
+   "row": 5,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_n": {
+   "row": 6,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "idle_ne": {
+   "row": 7,
+   "frames": 8,
+   "fps": 6.667
+  },
+  "move": {
+   "row": 8,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_se": {
+   "row": 9,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_s": {
+   "row": 10,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_sw": {
+   "row": 11,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_w": {
+   "row": 12,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_nw": {
+   "row": 13,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_n": {
+   "row": 14,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "move_ne": {
+   "row": 15,
+   "frames": 8,
+   "fps": 13.5
+  },
+  "crouch": {
+   "row": 16,
+   "frames": 7,
+   "fps": 12.5
+  },
+  "crouch_s": {
+   "row": 17,
+   "frames": 7,
+   "fps": 12.5
+  },
+  "crouch_n": {
+   "row": 18,
+   "frames": 7,
+   "fps": 12.5
+  },
+  "liedown": {
+   "row": 19,
+   "frames": 8,
+   "fps": 8.333
+  },
+  "liedown_s": {
+   "row": 20,
+   "frames": 8,
+   "fps": 8.333
+  },
+  "liedown_n": {
+   "row": 21,
+   "frames": 8,
+   "fps": 8.333
+  },
+  "sleep": {
+   "row": 22,
+   "frames": 8,
+   "fps": 5.556
+  },
+  "sleep_s": {
+   "row": 23,
+   "frames": 8,
+   "fps": 5.556
+  },
+  "sleep_n": {
+   "row": 24,
+   "frames": 8,
+   "fps": 5.556
+  },
+  "wake": {
+   "row": 25,
+   "frames": 8,
+   "fps": 11.111
+  },
+  "wake_s": {
+   "row": 26,
+   "frames": 8,
+   "fps": 11.111
+  },
+  "wake_n": {
+   "row": 27,
+   "frames": 8,
+   "fps": 11.111
+  }
+ }
+}

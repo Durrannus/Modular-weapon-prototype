@@ -135,10 +135,14 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 				continue
 			best = Vector2i(tx, ty)
 			best_d = d
+	var tunnels: bool = site.has("den_mouth")         # (den_plan.gd cut the Den's tunnels: their mouth is den.gd's, and can be walked into)
+	if tunnels:
+		best = site["den_mouth"]
 	if best.x < 0:
 		return Vector2.INF
 	var foot := Vector2(best.x * 16 + 8, best.y * 16 + 12)
-	m.stamp_thing({"n": "den", "x": int(foot.x), "y": int(foot.y), "f": false})
+	if not tunnels:
+		m.stamp_thing({"n": "den", "x": int(foot.x), "y": int(foot.y), "f": false})
 	# The trodden ground in front of the mouth, and three lines of paw prints leading off from it (the Art builder's
 	# own preview lays them like this).
 	m.stamp_decal({"n": "trample", "x": int(foot.x) - 5, "y": int(foot.y) + 7})

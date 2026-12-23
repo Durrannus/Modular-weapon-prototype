@@ -143,6 +143,7 @@ static var TIN_PRICE := 12
 static var COPPER_PRICE := 18
 static var ACCESSORY_PRICE := 60
 static var POTION_PRICE := 25
+static var SHOVEL_PRICE := 8      # Claude's: the shovel he sells once Nib has been won (nib.gd)
 static var BLUEPRINT_PRICE := 60   # the bronze blueprint (version 97; Claude's)
 static var SMOKE_SIGN := 0         # the far-off plume at the screen's edge that shows the way to the Roost: how many puffs tall (0: none;
                                    # Darren, 28 November: "take the smoke signal indicator off the game and only have it on the map")
@@ -944,6 +945,8 @@ func price(item: String) -> int:
 		return int(Armour.PRICE.get(item, 0))
 	if item == "potion":
 		return int(POTION_PRICE)
+	if item == "shovel":
+		return int(SHOVEL_PRICE)
 	return int(TIN_PRICE) if item == "tin_bar" else int(COPPER_PRICE)
 
 
@@ -973,6 +976,8 @@ func buy(i: int, item: String) -> String:
 		return "You have one. A second would do nothing more."
 	if Armour.has(item) and game != null and "gear" in game and game.gear != null and game.gear.owns_piece(i, item):
 		return "You have one. A second would do nothing more."
+	if item == "shovel" and tools.bag_of(i).count(item) > 0:
+		return "You have one. A second would do nothing more."
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
 	if tools.bag_of(i).room(item) < 1:
@@ -982,6 +987,12 @@ func buy(i: int, item: String) -> String:
 	if Accessories.has(item) and game != null and "gear" in game and game.gear != null:
 		game.gear.nudge(i)
 	return ""
+
+
+## Does he offer player i a shovel? Once Nib has been won (nib.gd), to whoever has none.
+func shovel_for(i: int) -> bool:
+	var den = game.den if game != null and "den" in game else null
+	return den != null and den.nib != null and den.nib.won and tools != null and tools.bag_of(i).count("shovel") < 1
 
 
 ## The blueprints player i is offered: those that teach what they do not know yet.
