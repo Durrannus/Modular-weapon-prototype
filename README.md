@@ -90,12 +90,12 @@ Every few seconds a glint of light runs along the name. The name itself is a wor
 
 The bottom band of the screen says what the buttons do and who has joined; the version number sits under it. Picking a row fades the screen to black for a moment and then starts the game. `tests/title_screen.gd` checks the picture's files and numbers, that six rows fit above the bottom band, and that joining and choosing start the right game.
 
-### One file to send to a friend (Windows)
+### A copy to send to a friend (Windows)
 
-`tools/make_exe.gd` packs the whole game into a single `.exe` that runs with a double-click: no Godot to install and nothing to unzip.
+`tools/make_exe.gd` packs the whole game into a single `.exe` that runs with a double-click, with no Godot to install, and since version 142 puts the land helper, `aldervast_land.dll`, beside it. **Send both files and keep them in one folder:** without the small one the game runs, but its land loads slowly.
 
 ```
-godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/Modular Weapon Prototype v16.exe"
+godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/test Version142.exe"
 ```
 
 `template` is Godot's own empty game runner for the same Godot version (4.7). It is inside the "Export templates" download on the Godot site (a `.tpz` file, which is a zip: `templates/windows_release_x86_64.exe`).
