@@ -226,7 +226,7 @@ func _run() -> void:
 		["volley"]: "Looses three arrows in a spread. Recharges in 4 seconds.",
 		["wider", "twice", "volley"]: "Looses five arrows in a spread, twice. Recharges in 4 seconds.",
 		["snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds.",
-		["on_dodge", "snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds. Dodging looses a quick, weak one too.",
+		["on_dodge", "snipe"]: "One heavy shot that does more the farther it flies. Recharges in 6 seconds. Dodging looses one too, at once.",
 		["arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds. Recharges in 8 seconds.",
 		["saved_up", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, three times as strong and pinning enemies. Recharges in 24 seconds.",
 		["every_hit", "twice", "arrow_rain"]: "Marks the ground where you aim, and arrows pour down on it for 3 seconds, then again. Recharges in 8 seconds. Each hit you land takes half a second off.",
@@ -295,6 +295,16 @@ func _run() -> void:
 	_check(_near(_lost(a2), ARROW), "after a dodge the first arrow goes on through (%.3f)" % _lost(a2))
 	await _shots(1)
 	_check(_near(_lost(a2), ARROW), "and the one after it does not")
+	# (With Saved Up the finishers are counted, the dodges are not: the first dodge does it, version 156.)
+	await _bow(["saved_up", "on_dodge", "pierce"], home)
+	a1 = _slime(Vector2(200, 0))
+	a2 = _slime(Vector2(262, 0))
+	await _frames(2)
+	await _dodge(Vector2.ZERO)
+	p.global_position = home
+	await _still(20)
+	await _shots(1)
+	_check(_near(_lost(a2), ARROW), "with Saved Up the first arrow after any dodge goes through, not every third (%.3f)" % _lost(a2))
 
 	# Wider: one standing 22 px off the arrow's line behind the first is missed by a
 	# plain piercing arrow (it reaches 18 px), and caught by the wider one (26).
@@ -538,7 +548,14 @@ func _run() -> void:
 	p.ability_charge[0] = 0.0
 	await _dodge(Vector2.LEFT)
 	await _frames(30)
-	_check(_near(_lost(close), ARROW * 1.5), "On Dodge: a dodge looses one too, at half strength, button or no button (%.3f)" % _lost(close))
+	_check(_near(_lost(close), ARROW * 3.0), "On Dodge: a dodge looses one too, as strong as the button's, button or no button (%.3f)" % _lost(close))
+	p.global_position = home
+	await _bow(["saved_up", "on_dodge", "volley"], home)
+	close = _slime(Vector2(60, 0))
+	await _frames(2)
+	await _dodge(Vector2.LEFT)
+	await _frames(30)
+	_check(_near(_lost(close), ARROW * 9.0), "with Saved Up the very first dodge looses one three times as strong (%.3f)" % _lost(close))
 	p.global_position = home
 	await _bow(["every_hit", "volley"], home)
 	far = _slime(Vector2(200, 0))
@@ -658,7 +675,7 @@ func _run() -> void:
 	await _frames(2)
 	await _dodge(Vector2.ZERO)
 	await _frames(40)
-	_check(_lost(far) > 0.0 and _lost(far) <= ARROW * 6.0 * 0.25 + 0.01, "On Dodge: a dodge looses a quick, weak one (%.2f)" % _lost(far))
+	_check(_near(_lost(far), ARROW * 6.0, 0.5), "On Dodge: a dodge looses one at once, as strong as a drawn one (%.2f)" % _lost(far))
 	p.global_position = home
 
 	# --- Arrow Rain -----------------------------------------------------------------------------

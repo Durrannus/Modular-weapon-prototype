@@ -526,7 +526,7 @@ func test_thread_lines() -> void:
 	eq(_threads(["whirlwind"], "whirlwind"), [], "a rune with no threads has none")
 	eq(_threads(["every_hit", "leap"], "leap"), ["Every Hit: each hit takes half a second off"], "Every Hit on an active rune")
 	eq(_threads(["every_hit", "shockwave"], "shockwave"), ["Every Hit: on every hit, at half strength"], "and on a passive one")
-	eq(_threads(["saved_up", "on_dodge", "leap"], "leap"), ["Saved Up: three times as strong, but recharges in 9 seconds", "On Dodge: every third dodge does it too"], "Saved Up and On Dodge on Leap")
+	eq(_threads(["saved_up", "on_dodge", "leap"], "leap"), ["Saved Up: three times as strong, but recharges in 9 seconds", "On Dodge: every dodge does it too"], "Saved Up and On Dodge on Leap")
 	eq(_threads(["wider", "ghostwield"], "ghostwield"), ["Wider: the ghost stays 11 seconds"], "Wider on Ghostwield says the seconds")
 	eq(_threads(["every_hit", "every_hit", "whirlwind"], "whirlwind"), ["Every Hit: each hit takes half a second off"], "a thread that does nothing more has no second line")
 	# A second active rune's bare sentence is the first's: no button in it.

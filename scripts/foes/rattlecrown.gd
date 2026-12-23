@@ -9,6 +9,8 @@ extends "res://scripts/foes/foe.gd"
 ##                opening of the fight (he is Open).
 ##   THE GRAB     A second's wind-up, then a short straight dive. Whoever his fist reaches is lifted, thrown, and
 ##                lands hard: about a fifth of their health and half a second on the floor. A miss leaves no opening.
+##                The red form's SECOND dive (version 156) goes dead straight, where you stood as he set off, and his
+##                arm catches only what is right in front of it: a step to the side is enough.
 ##   THE POUND    (from phase 3) Four slams, a ring of heaved-up floor rolling out from each, with four gaps to
 ##                stand in that turn from slam to slam. A ring takes about a fifth of your health.
 ##   FALLING SCRAP comes down through phase 2 from his war cry, a shadow growing where each lump will land; it stops
@@ -58,6 +60,11 @@ static var GRAB_DIST := 190.0          # how far the dive goes
 static var GRAB_NEAR := 210.0          # he grabs once you are this near
 static var GRAB_CATCH := 54.0          # how near his reaching arm catches you (version 126: it was 42, round his fist alone)
 static var GRAB_TURN := 70.0           # degrees a second his dive bends after whoever he dives at (0: dead straight)
+# The red form's second dive comes sooner than a dodge does (8 seconds since version 155), so a step to the side beats
+# it: it does not bend, his arm catches less far, and his hand closes a moment later (version 156).
+static var AGAIN_TURN := 0.0           # degrees a second it bends after you
+static var AGAIN_CATCH := 24.0         # how near his arm it catches you
+static var AGAIN_CLOSE := 0.46         # seconds into the dive before his hand closes (the first grab's: as soon as it is out, 0.24)
 # The plain blow (version 126, Darren: "think rattle crown needs an auto attack also for inbetween moves"): between
 # his big moves he walks up and brings the hammer down on whoever is in front of him. It is the pound's own approved
 # lift and slam, turned the way he faces, with no rings and no mark.
@@ -334,6 +341,7 @@ func _fight(delta: float) -> Vector2:
 			if near or walk_t >= WALK_MOST or next == "pound":
 				if _again:                 # (phase 4's second grab: the same attack, not a new one)
 					_again = false
+					second = true
 					var what := next
 					next = ""
 					_start(what)
@@ -404,7 +412,7 @@ func _fight(delta: float) -> Vector2:
 			for p in players():
 				if p.dodging() and not _slipped.has(p):
 					_slipped.append(p)
-			if held_player == null and k >= GRAB_FROM and k <= 6:
+			if held_player == null and k >= GRAB_FROM and k <= 6 and (not second or mode_age >= float(AGAIN_CLOSE)):
 				_catch()
 			if held_player != null:
 				_hold_at(_fist_in("grab_lunge", k), mode_age)
@@ -424,9 +432,9 @@ func _fight(delta: float) -> Vector2:
 			if target != null and is_instance_valid(target) and not _slipped.has(target):
 				var to_t: Vector2 = target.global_position - global_position
 				if to_t.length() > 8.0:
-					var most := deg_to_rad(float(GRAB_TURN)) * delta
+					var most := deg_to_rad(float(AGAIN_TURN if second else GRAB_TURN)) * delta
 					aim = aim.rotated(clampf(aim.angle_to(to_t), -most, most))
-				if to_t.dot(aim) <= GRAB_REACH and absf(to_t.cross(aim)) <= float(GRAB_CATCH):
+				if to_t.dot(aim) <= GRAB_REACH and absf(to_t.cross(aim)) <= _catch_most():
 					return Vector2.ZERO
 			return _keep_in(aim * float(GRAB_DIST) / dive, delta)
 		"grab_throw":
@@ -574,6 +582,7 @@ func _begin(what: String) -> void:
 	goes = 2 if stage == 4 and what == "grab" and not _retry else 1
 	attack_started.emit(what, stage == 4 and not (_retry and what == "grab"))
 	_retry = false
+	second = false
 	_start(what)
 
 
@@ -639,6 +648,7 @@ func _give_up() -> void:
 	_set_mode("rest", GIVE_UP_PAUSE)       # (he stops a moment, so the giving up shows, then comes on again)
 
 var _again := false
+var second := false                    # this grab is the red form's second one (AGAIN_TURN, AGAIN_CATCH)
 var _slipped: Array = []               # who dodged during this dive (version 126)
 var _retry := false                    # the red form's second walk, after he gave the first grab up
 
@@ -681,6 +691,11 @@ func grip_for(who: String) -> Texture2D:
 	return red if red != null else Art.texture("body/grabbed/grip_%s.png" % who)
 
 
+## How near his arm this dive catches you: less far in the red form's second one (version 156).
+func _catch_most() -> float:
+	return float(AGAIN_CATCH if second else GRAB_CATCH)
+
+
 ## Who his hand closes on: anybody within GRAB_CATCH of his arm (from his middle, GRAB_REACH out the way he dives)
 ## or of his drawn fist, who is not behind him and has not dodged this dive. Until version 126 it was 42 round the
 ## fist's farthest place only, from the lunge's fourth frame.
@@ -695,7 +710,7 @@ func _catch() -> void:
 		if (body - from).dot(aim) < -10.0:
 			continue
 		var arm: float = body.distance_to(Geometry2D.get_closest_point_to_segment(body, from, ahead))
-		if minf(arm, body.distance_to(hand)) <= float(GRAB_CATCH) and p.can_be_hit(self):
+		if minf(arm, body.distance_to(hand)) <= _catch_most() and p.can_be_hit(self):
 			held_player = p
 			p.carry("grabbed", side == "e", grip_for(str(p.carried_who())))
 			Sfx.play(self, "hook", -6.0, 0.7)

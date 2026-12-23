@@ -1569,7 +1569,10 @@ static var RAIN_TICK := 0.3           # how often that is
 const RAIN_RADIUS := Vector2(112, 80)   # the marked ground (an oval: the floor is seen from above)
 static var RAIN_REACH := 420.0        # how far away you can mark
 const RAIN_PIN := 0.4            # Saved Up: each hit holds an enemy this long
-static var DODGE_SHARE := 0.5         # On Dodge on Volley and Snipe: the dodge's shot, as a share of the button's
+# On Dodge (version 156): a dodge takes 8 seconds to come back, not 2, so what it sets off is worth more, and with
+# Saved Up beside it every dodge has the Saved Up strength, not every third.
+static var DODGE_SHARE := 1.0         # Volley, Snipe and Quake: the dodge's, as a share of the button's (half until 155)
+static var DODGE_HALF := 0.5          # Hook and Nova: the same (still half)
 const RAIN_DODGE_TIME := 1.0     # On Dodge on Arrow Rain: the small shower's length...
 const RAIN_DODGE_SIZE := 0.6     # ...and size
 
@@ -1654,7 +1657,7 @@ static var SPECTRE_SPLIT := 0.67      # Spectre: each of the three ghosts copies
 static var SPLIT_DRIFT := 160.0       # Whirlwind: the three small whirlwinds drift out this fast (px a second) ...
 static var SPLIT_DRIFT_TIME := 0.7    # ... for this long
 static var SPLIT_REACH := 170.0       # Volley and Orbit: how far a split piece flies on from what it hit (px)
-const BULWARK_DODGE := 1.0       # On Dodge: how long a dodge puts it up for
+static var BULWARK_DODGE := 2.5  # On Dodge: how long a dodge puts it up for (a second until version 155)
 
 
 ## What each of Momentum's five steps adds to a swing. Wider makes the steps
@@ -1673,7 +1676,7 @@ static func bulwark_time(size: float, power: float, seconds := -1.0) -> float:
 
 ## How many hits a Bulwark put up for `seconds` takes before it breaks: as many
 ## as the usual one for as long as the usual one, so a longer shield (Wider,
-## Saved Up) takes more and a dodge's short one takes one.
+## Saved Up) takes more.
 static func bulwark_hits(seconds: float) -> int:
 	return maxi(roundi(float(BULWARK_HITS) * seconds / maxf(float(FITTINGS["bulwark"]["time"]), 0.1)), 1)
 
@@ -1702,7 +1705,7 @@ static var OVERFLOW_CHARGE := 3.0     # Saved Up: seconds your mana must stay fu
 static var OVERFLOW_BLAST := 3.0      # ...for the next bolt to be a blast this many times as strong...
 const OVERFLOW_BLAST_SIZE := 0.9 # ...and this much bigger, bursting OVERFLOW_BLAST_SPLASH wide
 const OVERFLOW_BLAST_SPLASH := 64.0
-static var OVERFLOW_DODGE_MANA := 10.0   # On Dodge: mana back for each dodge
+static var OVERFLOW_DODGE_MANA := 25.0   # On Dodge: mana back for each dodge (10 until version 155)
 static var NOVA_RADIUS := 110.0       # how far the ring reaches to the sides...
 const NOVA_FLAT := 0.62          # ...and up and down, as a share (it is an oval on the floor)
 static var NOVA_DAMAGE := 1.2
@@ -1713,7 +1716,7 @@ static var LANCE_DAMAGE := 0.75       # one pulse of the beam at its first stren
 const LANCE_STAGES := 3          # strengths: one, two and three times LANCE_DAMAGE a pulse; a third of a full hold at each
 const LANCE_WIDTH := 10.0        # how close the beam's line must pass to an enemy's edge (Wider: a thicker beam)
 static var LANCE_MOVE := 0.5          # walking speed while the beam is held
-const LANCE_DODGE := 0.5         # On Dodge: one pulse at full strength, at this share
+static var LANCE_DODGE := 1.0         # On Dodge: one pulse of the beam at its strongest, at this share (half until version 155)
 static var SPECTRE_POWER := 0.5       # what the ghost's copy does, as a share of the attack it copies
 const SPECTRE_DELAY := 0.15      # a copy comes this long after the attack
 const SPECTRE_GAP := 0.1         # Twice: the second copy comes this long after the first
@@ -2563,7 +2566,7 @@ static func _bow_sentence(e: Dictionary) -> String:
 				s += ", on a wider path"
 			s += "."
 			if dodge:
-				s += " The first arrow after %s does it too." % ("every third dodge" if third else "a dodge")
+				s += " The first arrow after %s does it too." % ("every dodge" if third else "a dodge")
 			return s
 		"ricochet":
 			var who := "Every third arrow that hits" if third else "An arrow that hits"
@@ -2578,7 +2581,7 @@ static func _bow_sentence(e: Dictionary) -> String:
 				strength = "%s times its damage" % str(snappedf(share, 0.25)).trim_suffix(".0")
 			var s := "%s %s%s%s, for %s." % [who, jumps, ", splitting in two" if e.get("splinter", false) else "", ", from further away" if big else "", strength]
 			if dodge:
-				s += " %s sends one from you too." % ("Every third dodge" if third else "A dodge")
+				s += " %s sends one from you too." % ("Every dodge" if third else "A dodge")
 			return s
 		"steady_aim":
 			var quick := "" if n == 1 else (" twice as quickly" if n == 2 else " %s times as quickly" % _num(n))
@@ -2608,7 +2611,7 @@ static func _hammer_sentence(e: Dictionary) -> String:
 			var s := "%s %s adds %s of +%d%% to your swings, up to +%d%%. Stop hitting and it drains away." % ["Every third" if third else "Each", who,
 				"a step" if n == 1 else "%s steps" % _num(n), roundi(step * 100.0), roundi(step * float(MOMENTUM_STEPS) * 100.0)]
 			if dodge:
-				s += " A dodge counts as a hit."
+				s += " A dodge counts as %s." % ("three hits" if third else "a hit")
 			return s
 		"stagger":
 			var fast := "" if n == 1 else (" twice as fast" if n == 2 else " %s times as fast" % _num(n))
@@ -2618,7 +2621,7 @@ static func _hammer_sentence(e: Dictionary) -> String:
 				"huge" if power >= SAVED_UP_POWER else "heavy", str(snappedf(STAGGER_STUN * maxf(power, 1.0), 0.1)).trim_suffix(".0"),
 				", and so is everything near it" if big else ""]
 			if dodge:
-				s += " Dodging past an enemy counts as a hit on it."
+				s += " Dodging past an enemy counts as %s on it." % ("three hits" if third else "a hit")
 			return s
 		"aftershock":
 			var every_hit: bool = e["trigger"] == "hit"
@@ -2636,7 +2639,7 @@ static func _hammer_sentence(e: Dictionary) -> String:
 				s += ", %sx as strong" % str(snappedf(power, 0.1))
 			s += "."
 			if dodge:
-				s += " %s leaves one where you were." % ("Every third dodge" if third else "A dodge")
+				s += " %s leaves one where you were." % ("Every dodge" if third else "A dodge")
 			return s
 	return ""
 
@@ -2662,13 +2665,13 @@ static func _staff_sentence(e: Dictionary) -> String:
 			var s := "%s leaves %s circling you%s. %s the first enemy that comes near%s." % [who, "an orb" if n == 1 else "%s orbs" % _num(n), strength,
 				"It strikes" if n == 1 else "They strike", ", from further off" if big else ""]
 			if dodge:
-				s += " %s leaves one too." % ("Every third dodge" if third else "A dodge")
+				s += " %s leaves one too." % ("Every dodge" if third else "A dodge")
 			return s + _passive_cost()
 		"chain":
 			var who := ("Every third bolt that hits" if third else "Every bolt that hits") if every_hit else ("Every third finisher's bolt" if third else "Your finisher's bolt")
 			var s := "%s sends lightning jumping to %s more enemies%s%s." % [who, _num(mini(CHAIN_JUMPS * n, 9)), ", from further away" if big else "", strength]
 			if dodge:
-				s += " %s sends it out from you too." % ("Every third dodge" if third else "A dodge")
+				s += " %s sends it out from you too." % ("Every dodge" if third else "A dodge")
 			return s + _passive_cost()
 		"overflow":
 			# (Saved Up: no steady bonus, but a blast after staying full for a while.)
@@ -2766,29 +2769,29 @@ static func _active_sentence(e: Dictionary) -> String:
 	if float(e.get("refund", 0.0)) > 0.0:
 		s += " Each hit you land takes half a second off."
 	if "dodge" in e.get("also", []):
-		var dodging := "Every third dodge" if slow > 1 else "Dodging"
+		var dodging := "Every dodge" if slow > 1 else "Dodging"
 		if e["id"] == "ghostwield":
-			s += " The ghost also cuts along %s." % ("every third dodge" if slow > 1 else "every dodge")
+			s += " The ghost also cuts along every dodge."
 		elif e["id"] == "volley":
-			s += " %s looses one too, at half strength." % dodging
+			s += " %s looses one too." % dodging
 		elif e["id"] == "snipe":
-			s += " %s looses a quick, weak one too." % dodging
+			s += " %s looses one too, at once." % dodging
 		elif e["id"] == "arrow_rain":
 			s += " %s drops a small shower where you were." % dodging
 		elif e["id"] == "quake":
-			s += " %s leaves a small crack where you were, at half strength." % dodging
+			s += " %s leaves a small crack where you were." % dodging
 		elif e["id"] == "nova":
 			s += " %s sets one off too, at half strength." % dodging
 		elif e["id"] == "lance":
-			s += " %s fires one flash of it." % dodging
+			s += " %s fires one flash of it, at its strongest." % dodging
 		elif e["id"] == "spectre":
 			s += " When they dodge, %s where it stood." % ("it bursts" if n == 1 else "they burst")
 		elif e["id"] == "hook":
 			s += " %s throws a quick one at the nearest enemy." % dodging
 		elif e["id"] == "bulwark":
-			s += " %s puts it up for %s." % [dodging, "a second" if slow <= 1 else "%s seconds" % _num(roundi(bulwark_time(1.0, float(e.get("power", 1.0)), BULWARK_DODGE)))]
+			s += " %s puts it up for %s." % [dodging, _dodge_shield(float(e.get("power", 1.0)))]
 		else:
-			s += " Every third dodge does it too." if slow > 1 else " Dodging does it too."
+			s += " %s does it too." % dodging
 	return s
 
 
@@ -2978,29 +2981,35 @@ static func _thread_text(e: Dictionary, band: String) -> String:
 		"on_dodge":
 			if not ("dodge" in e.get("also", [])):
 				return ""
-			var dodge := "every third dodge" if third else "a dodge"
+			var dodge := "every dodge" if third else "a dodge"
 			match id:
-				"ghostwield": return "the ghost also cuts along %s" % ("every third dodge" if third else "every dodge")
-				"volley": return "%s looses one too, at half strength" % dodge
-				"snipe": return "%s looses a quick, weak one too" % dodge
+				"ghostwield": return "the ghost also cuts along every dodge"
+				"volley": return "%s looses one too" % dodge
+				"snipe": return "%s looses one too, at once" % dodge
 				"arrow_rain": return "%s leaves a small shower" % dodge
 				"quake": return "%s leaves a small crack where you were" % dodge
 				"nova": return "%s does it too, at half strength" % dodge
-				"lance": return "%s fires one flash of it" % dodge
+				"lance": return "%s fires one flash of it, at its strongest" % dodge
 				"spectre": return "the ghost bursts when its player dodges"
 				"hook": return "%s hooks the nearest enemy" % dodge
-				"bulwark": return "%s puts it up for %s" % [dodge, "a second" if not third else "%s seconds" % _num(roundi(bulwark_time(1.0, power, BULWARK_DODGE)))]
+				"bulwark": return "%s puts it up for %s" % [dodge, _dodge_shield(power)]
 				"pierce": return "the first arrow after %s does it too" % dodge
 				"ricochet": return "%s sends one from you too" % dodge
 				"steady_aim": return "dodging no longer resets it"
-				"momentum": return "a dodge counts as a hit"
-				"stagger": return "dodging past an enemy counts as a hit"
+				"momentum": return "a dodge counts as %s" % ("three hits" if third else "a hit")
+				"stagger": return "dodging past an enemy counts as %s" % ("three hits" if third else "a hit")
 				"aftershock": return "%s leaves one where you were" % dodge
 				"orbit": return "%s leaves one too" % dodge
 				"chain": return "%s sends it out from you too" % dodge
 				"overflow": return "a dodge gives back %d mana" % roundi(OVERFLOW_DODGE_MANA)
 			return "%s does it too" % dodge
 	return ""
+
+
+## How long a dodge puts a Bulwark up for, in words ("2.5 seconds").
+static func _dodge_shield(power: float) -> String:
+	var secs := snappedf(bulwark_time(1.0, power, BULWARK_DODGE), 0.1)
+	return "a second" if is_equal_approx(secs, 1.0) else "%s seconds" % str(secs).trim_suffix(".0")
 
 
 ## A share of a hit in words: "full strength", "half strength", "a third of its
