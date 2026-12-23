@@ -847,9 +847,9 @@ static func _build_rows() -> void:
 	_add(p, g, "The echo comes after", "gorge:ECHO_AFTER", "s", 0.02, 0.05, 0.7)
 	_add(p, g, "A wrong bell can bring new hounds every", "gorge:COME_AGAIN", "s", 5.0, 0.0, 600.0)
 	g = "Cairn Field's stones"
-	_add(p, g, "Walking pace with a stone", "cairns:STONE_PACE", "%", 0.05, 0.2, 1.0)
+	_add(p, g, "Walking pace with a stone", "cairns:STONE_PACE", "%", 0.02, 0.2, 1.0)
 	_add(p, g, "A stone left behind is home after", "cairns:HOME_AFTER", "s", 1.0, 1.0, 120.0)
-	_add(p, g, "Left behind means this many tiles from everybody", "cairns:HOME_FAR", "n", 1.0, 8.0, 60.0)
+	_add(p, g, "Left behind: tiles from everybody", "cairns:HOME_FAR", "n", 1.0, 8.0, 60.0)
 
 	p = "Inventory"
 	g = "What everybody carries"
