@@ -23,6 +23,7 @@ var fair := false
 var g
 var p
 var minded := {}
+var dodged := -99
 
 
 func _init() -> void:
@@ -103,6 +104,7 @@ func _duel(kind: String) -> Dictionary:
 	var end := "ran out of time"
 	var ticks := 0
 	minded = {}
+	dodged = -99
 	var by := {}                         # what it lost its health to
 	var used: float = p.ability_used[0]
 	while ticks < int(LIMIT * 60.0):
@@ -182,7 +184,7 @@ func _play(w, kind: String, i: int) -> void:
 		if _minds("head%d.%d" % [w.step, w.hops], i):
 			var side: Vector2 = w.dir.orthogonal()
 			go = side if side.dot(me - w.foot) >= 0.0 else -side
-			danger = w.foot.distance_to(me) < 60.0
+			danger = w.foot.distance_to(me) < 80.0
 	for m in w.marks:
 		if is_instance_valid(m) and "reach" in m and m.global_position.distance_to(me) < m.reach + 22.0 and _minds(m.get_instance_id(), i):
 			go += (me - m.global_position).normalized() * 1.6 if me.distance_to(m.global_position) > 2.0 else Vector2.RIGHT * 1.6
@@ -191,4 +193,10 @@ func _play(w, kind: String, i: int) -> void:
 		if q.global_position.distance_to(me) < 46.0 and _minds(q.get_instance_id(), i):
 			go += (me - q.global_position).normalized() * 1.4
 	p.input.move = go.limit_length(1.0)
-	p.input.dash_pressed = danger and i % 50 == 0
+	# (In real danger it lets go of everything and dodges, but not more often than about once a second.)
+	if danger:
+		p.input.attack_held = false
+		p.input.attack_pressed = false
+		if i - dodged > 55:
+			dodged = i
+			p.input.dash_pressed = true
