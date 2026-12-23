@@ -444,3 +444,12 @@ static func font(name: String) -> Font:
 			f = ff
 	_fonts[name] = f
 	return f
+
+
+## What the Highlands' places draw, for the checks alone (tests/highlands_reach.gd: does it hide who stands behind it?):
+## null, or a list that every piece's node and its picture's place on that node are added to as it is drawn.
+static var seen = null
+
+static func saw(n: CanvasItem, r: Rect2) -> void:
+	if seen != null:
+		seen.append([n, r])

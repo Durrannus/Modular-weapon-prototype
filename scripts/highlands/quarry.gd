@@ -242,6 +242,7 @@ func _draw_fall(n: Piece, back: bool) -> void:
 			origin += Vector2(0, split * PX)
 	elif back:
 		return
+	Art.saw(n, Rect2(origin, src.size * PX))
 	n.draw_texture_rect_region(sheet, Rect2(origin, src.size * PX), src)
 
 
@@ -435,6 +436,7 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 			at.y += roundf(sin(clock * 11.0))
 	elif keg.state == "dragged":
 		at.x += roundf(sin(clock * 14.0))
+	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
 	if keg.state == "lit":
 		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
@@ -790,6 +792,7 @@ func _put(n: CanvasItem, name: String, at: Vector2) -> void:
 		return
 	var b: Array = e["box"]
 	var foot: Array = e["foot"]
+	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
 
 

@@ -19,6 +19,7 @@ signal alone                 # the host goes on without the friend who dropped o
 ## before. A on a controller presses the focused button since this version (before, only keys did).
 
 const KEPT := "The game saves by itself: the world on the host's computer, each character on its own player's."
+const ONLY_THEM := "Send it to your friend only: it holds your home's address."     # (the Overseer's words)
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -159,7 +160,7 @@ func _show(v: String) -> void:
 		"host":
 			info.text = _who_line()
 			_steps_box()
-			_code_line("YOUR CODE: SEND IT TO YOUR FRIEND")
+			_code_line("YOUR CODE")
 			start_buttons = [_button("Play the Highlands together", func(): session.start("highlands", session.world))]
 			copy_button = _button("Copy my code", _copy)
 			_button("Let my friend in (they get no answer)", func(): _show("let_in"))
@@ -226,7 +227,7 @@ func _steps_box() -> void:
 
 func _code_line(over: String) -> void:
 	code_box = Control.new()
-	code_box.custom_minimum_size = Vector2(_wide(), 32.0)
+	code_box.custom_minimum_size = Vector2(_wide(), 45.0)
 	code_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	code_box.draw.connect(func():
 		var code: String = session.code()
@@ -238,7 +239,9 @@ func _code_line(over: String) -> void:
 		var x := floorf((_wide() - w) * 0.5)
 		x += Plain.text(code_box, Vector2(x, 13), short, "bold", Plain.SEL)
 		if more != "":
-			Plain.text(code_box, Vector2(x, 14), more, "text", Plain.DIM))
+			Plain.text(code_box, Vector2(x, 14), more, "text", Plain.DIM)
+		if code != "":
+			Plain.text(code_box, Vector2(0, 28), ONLY_THEM, "text", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, _wide()))
 	box.add_child(code_box)
 
 
@@ -400,7 +403,7 @@ func _copy() -> void:
 	var code: String = session.code()
 	if code != "":
 		DisplayServer.clipboard_set(code)
-		copy_button.set_meta("words", "Copied. Send it to your friend")
+		copy_button.set_meta("words", "Copied. Send it to your friend only")
 		copy_button.queue_redraw()
 
 
@@ -417,7 +420,8 @@ func _refresh() -> void:
 			if session.linked:
 				var them := str((session.their_character as Dictionary).get("name", ""))
 				if them != "":
-					lines.append(["ok", "They are %s.%s" % [them, _ping_text()]])
+					var same := them == str((session.character as Dictionary).get("name", ""))          # (two "Character 1"s)
+					lines.append(["ok", ("They are called %s too.%s" if same else "They are %s.%s") % [them, _ping_text()]])
 				else:
 					lines.append(["wait", "Waiting for them to say who they are..."])
 			for k in start_buttons.size():

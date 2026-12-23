@@ -11,6 +11,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const TILE := 32.0            # world units
 const HIGH := 21.0            # one plate and the room under it
 const BAR := 60.0
+const SAME := "Your friend"     # what somebody is called who has the very name you have
 const LOW := 0.3              # under this share of health the bar is the ember red
 
 
@@ -24,6 +25,8 @@ static func draw(ci: CanvasItem, players: Array, me: int, at: Vector2, view: Rec
 			continue
 		var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()]
 		var name := name_of(p, i)
+		if me >= 0 and me < players.size() and is_instance_valid(players[me]) and name == name_of(players[me], me):
+			name = SAME          # (two who never named their character are both "Character 1")
 		var wide := Plain.width(name, "small")
 		Plain.shade(ci, Rect2(at.x - 3.0, y - 1.0, maxf(BAR, wide + 9.0) + 8.0, HIGH - 3.0), 0.34 * fade, 6)
 		Plain.diamond(ci, Vector2(at.x + 3.0, y + 5.0), 3.0, Color(col, fade))

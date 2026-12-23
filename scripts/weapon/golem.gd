@@ -31,6 +31,9 @@ var _hit := false
 var _way := PackedVector2Array()
 var _way_k := 0
 var _way_t := 0.0
+var _held := 0.0                     # seconds without headway
+var _side_t := 0.0                   # seconds left of a step aside, and to which side
+var _side := 1.0
 
 
 func _ready() -> void:
@@ -131,8 +134,25 @@ func _physics_process(delta: float) -> void:
 	_go(_to(player.global_position, delta) * PACE if back.length() > HEEL * (1.0 if mode == "walk" else 1.5) else Vector2.ZERO)
 
 
-## Which way to go to get to `to`: straight there, or by the land's own way round rock where it has one.
+## Which way to go to get to `to`: straight there, or by the land's own way round rock where it has one. Held up by
+## something narrow (a pine's trunk may stand in the middle of a tile that is free: nav.gd `BROAD`) he steps aside.
 func _to(to: Vector2, delta: float) -> Vector2:
+	var d := _way_to(to, delta)
+	if mode == "walk" and get_real_velocity().length() < PACE * 0.3:
+		_held += delta
+	else:
+		_held = maxf(_held - delta * 2.0, 0.0)
+	if _held > 0.3:
+		_held = 0.0
+		_side_t = 0.45
+		_side = -_side
+	if _side_t > 0.0:
+		_side_t -= delta
+		d = (d + d.orthogonal() * _side * 1.3).normalized()
+	return d
+
+
+func _way_to(to: Vector2, delta: float) -> Vector2:
 	var nav = _nav()
 	if nav == null or nav.clear(global_position, to):
 		_way_t = 0.0
@@ -144,7 +164,10 @@ func _to(to: Vector2, delta: float) -> Vector2:
 		_way_t = 0.5
 	if _way.is_empty():
 		return Vector2.ZERO
-	while _way_k < _way.size() - 1 and global_position.distance_to(_way[_way_k]) < 8.0:
+	while _way_k < _way.size() - 1 and global_position.distance_to(_way[_way_k]) < 14.0:
+		_way_k += 1
+	# (the corner is cut where the next turn can already be walked to, as the foes do)
+	if _way_k < _way.size() - 1 and nav.clear(global_position, _way[_way_k + 1]):
 		_way_k += 1
 	return (_way[_way_k] - global_position).normalized()
 

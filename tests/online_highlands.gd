@@ -51,6 +51,7 @@ var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_events := false        # the land's events, one after the other (`_events`)
+var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
 
 
 func _initialize() -> void:
@@ -198,6 +199,10 @@ func _step() -> void:
 	l.weapon_pressed = false
 	l.back_pressed = false
 	l.slot_pick = -1
+	# (A press beside the door by the cave opens the forge: whoever did not mean to go there leaves it again.)
+	if g.build_menu.is_open and not over and session.tick % 40 == 0:
+		_count("left the forge")
+		g.build_menu._really_close()
 
 
 func _me():
@@ -528,7 +533,7 @@ func _said() -> void:
 		await _step()
 		if g.ui.busy() and g.ui.whose == me:
 			seen = true
-			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "":
+			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "" and not g.is_forging(1 - me):
 				print("FAIL: a line said to player %d holds %s" % [me + 1, "nobody" if not _me().frozen else "the other one too"])
 				over = true
 				_report(false)
@@ -537,9 +542,23 @@ func _said() -> void:
 		elif seen:
 			_count("lines put away")
 			return
-	print("FAIL: the line said to player %d never went" % (me + 1))
+	print("FAIL: the line said to player %d never went (up %s, to %d; a screen open here: %s; line %d of %d, %d letters)" % [me + 1, g.ui.busy(), g.ui.whose, _screen_names(), g.ui.line_i, g.ui.lines.size(), int(g.ui.typed)])
 	over = true
 	_report(false)
+
+
+## Which screens are open on this computer, by name (for a complaint that says why).
+func _screen_names() -> String:
+	var out: Array = []
+	for name in ["build_menu", "pause_menu", "packs", "charts", "hall", "stations", "folk", "homes", "room", "pages", "waystones", "loot"]:
+		var it = g.get(name)
+		if it == null:
+			continue
+		for part in [it] + ["screen", "shop", "menu"].map(func(k): return it.get(k)).filter(func(x): return x is Object):
+			var open = part.get("is_open")
+			if (open is bool and open) or (open is Callable and part.has_method("is_open") and part.is_open()):
+				out.append(name)
+	return ", ".join(out) if not out.is_empty() else ("something" if session.menu_open() else "none")
 
 
 ## A round of everything, again and again, at each player's own moments.
@@ -869,8 +888,44 @@ func _events() -> void:
 			await _rest(20)
 			if g.ember_fall.embers.size() < had:
 				_count("embers fetched")
+		await _bedroom()
 		rounds += 1
 		_count("rounds")
+
+
+## A finished room by the cave mouth with a bed for each: one of the two asks for it, both walk to their bed and lie down.
+func _bedroom() -> void:
+	await _rest(20 + me * 40)
+	Net.command(["test_bedroom"])
+	await _rest(80)
+	if bedroom.x < 0:
+		_count("no place for a room")
+		return
+	await _visit_at(Nav.middle_of(bedroom + Vector2i(2 + me * 3, 3)))
+	await _rest(20)
+	_count("slept" if g.homes.rested.size() > me and float(g.homes.rested[me]) > 400.0 and _me().hp == _me().max_hp else "did not sleep")
+
+
+## (On both computers.) The room: 6 by 6 inside stone walls, a door, a torch, two beds; the first time it is asked for.
+func _make_bedroom() -> void:
+	var b = g.homes
+	if bedroom.x < 0:
+		for n in 1600:
+			var c := Vector2i(g.map.spawn) + Vector2i(-20 + n % 40, 4 + n / 40)
+			if range(64).all(func(k): return b.why_not("wall_stone", c + Vector2i(k % 8, k / 8)) == ""):
+				bedroom = c
+				break
+		if bedroom.x < 0:
+			return
+		for k in 64:
+			var t := bedroom + Vector2i(k % 8, k / 8)
+			if (k % 8 in [0, 7] or k / 8 in [0, 7]) and k != 60:
+				b.put("wall_stone", t)
+		b.put("door_wood", bedroom + Vector2i(4, 7))
+		b.put("wall_torch", bedroom + Vector2i(4, 0), bedroom + Vector2i(4, 3))
+		b.put("bed", bedroom + Vector2i(2, 1))
+		b.put("bed", bedroom + Vector2i(5, 1))
+	g.solid.settle()
 
 
 ## (On both computers, for player i.) Finds the n-th narrow way a slide can close, stands the player before it and lets it fall.
@@ -1061,6 +1116,14 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.rig.snap()
 		"test_slide":
 			_slide_for(i, int(cmd[1]))
+		"test_bedroom":
+			_make_bedroom()
+			if bedroom.x >= 0:
+				p.get_up(Nav.middle_of(bedroom + Vector2i(3 + i, 5)), 0.0)
+				p.hp = p.max_hp * 0.5
+				g.solid.settle()
+				if i == Net.me():
+					g.rig.snap()
 		"test_ember":
 			var c := Nav.tile_of(p.global_position)
 			for r in range(4, 12):

@@ -16,11 +16,13 @@ extends RefCounted
 ## at), and the rock round them is locked: "The rock round the cellar is undiggable keeper brickwork." Nobody digs in;
 ## only its door opens it.
 ##
-## This runs on the thread that lays the land: the map and plain values only, no nodes and no pictures. The same land
+## This runs on the thread that lays the land: the map, plain values and one book (`Art.json`, which is locked). The same land
 ## always gives the same plan; nothing here is random but by the land's number.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const WayThrough := preload("res://scripts/highlands/way_through.gd")
+const Art := preload("res://scripts/art.gd")
 
 const RUIN := Vector2i(5, 4)         # tiles
 const RUIN_FAR := 6                  # its middle is at most this far from the place's (tiles, each way)
@@ -30,6 +32,9 @@ const CELLAR_FAR := 8                # the cellar is looked for this many tiles 
 const CELLAR_NEAR := 5.0             # and at least this far from the ruin's middle, so there is a walk
 const WAY_OUT := 40                  # steps the caravan's way out is long, at most
 const WAY_OUT_LEAST := 24            # and at least, where the land has it
+## What stops you of the camp's pieces, from their tile's corner, in map pixels (watchpost.gd `_make_camp`).
+const CART_BOX := Rect2(-5.0, 4.8, 26.0, 8.0)
+const BARREL_BOX := Rect2(2.5, 7.5, 11.0, 4.5)
 
 
 ## {ok (the ruin fits), at (the place's middle, tiles), ruin (Rect2i), solid ([tiles the walls fill]), desk (map
@@ -99,9 +104,15 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 			for x in range(-1, 2):
 				busy.append(stone + Vector2i(x, y))
 		var door := Vector2(ruin.position) + Vector2(2.7, 4.0)
+		var solids := _solids(ruin, plan["desk"], chest_plan, stone)
 		for piece in [["fire", Vector2(0.0, 2.2)], ["cart", Vector2(4.2, 1.0)], ["banner", Vector2(-3.4, 1.0)], ["barrel", Vector2(3.0, 3.0)], ["pot", Vector2(-2.2, 2.8)]]:
-			var t := _near_free(map, own, door + (piece[1] as Vector2), busy, 9 if str(piece[0]) == "cart" else 7, 5.0)
+			var box := CART_BOX if str(piece[0]) == "cart" else BARREL_BOX if str(piece[0]) == "barrel" else Rect2()
+			var t := _near_free(map, own, door + (piece[1] as Vector2), busy, 9 if str(piece[0]) == "cart" else 7, 5.0, box, solids)
+			if t.x < 0 and str(piece[0]) == "cart":
+				t = _near_free(map, own, door + (piece[1] as Vector2), busy, 9, 12.0, box, solids)      # (a caravan has its cart: further off, then)
 			if t.x >= 0:
+				if box.has_area():
+					solids.append(Rect2(Vector2(t) * 16.0 + box.position, box.size))
 				(plan["camp"] as Dictionary)[str(piece[0])] = t
 				for j in range(-1, 2):
 					for i in range(-1, 2):
@@ -310,7 +321,9 @@ static func own_ground(map: LandMap, c: Vector2i, far: int) -> Dictionary:
 
 
 ## The free tile of the place's own ground nearest to `want` with at least `need` open tiles in the nine round it.
-static func _near_free(map: LandMap, own: Dictionary, want: Vector2, busy: Array, need: int, far: float) -> Vector2i:
+## With a `box` (what stops you of the piece, from its tile's corner) never where it would shut a way (version 151's
+## cart did in 2 lands of 26: the Watchpost's one way in lay between it and the rock).
+static func _near_free(map: LandMap, own: Dictionary, want: Vector2, busy: Array, need: int, far: float, box := Rect2(), solids: Array = []) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var best_d := far
 	var tiles: Array = own.keys()
@@ -324,10 +337,23 @@ static func _near_free(map: LandMap, own: Dictionary, want: Vector2, busy: Array
 			for i in range(-1, 2):
 				if map.walkable(t.x + i, t.y + j):
 					open += 1
-		if open >= need:
+		var there := Rect2(Vector2(t) * 16.0 + box.position, box.size)
+		if open >= need and not (box.has_area() and (WayThrough.shuts(map, there, solids, null, WayThrough.ROOMY) or WayThrough.shuts(map, there, solids))):
 			best = t
 			best_d = d
 	return best
+
+
+## What stands at the Watchpost and is not one of the map's things, as boxes in map pixels: the ruin's walls, the
+## keeper's desk, the chests and the waystone.
+static func _solids(ruin: Rect2i, desk: Vector2, chest_plan: Array, stone: Vector2i) -> Array:
+	var out: Array = [Rect2(desk - Vector2(9.5, 6.0), Vector2(19.0, 6.0)), Rect2(Vector2(stone) * 16.0 + Vector2(-1.0, 7.0), Vector2(18.0, 5.0))]
+	for r in Art.json("watchpost/watchpost.json").get("ruin", {}).get("solid", []):
+		out.append(Rect2(Vector2(ruin.position) * 16.0 + Vector2(r[0], r[1]) * 0.4, Vector2(r[2], r[3]) * 0.4))
+	for c in chest_plan:
+		if c.get("tile") is Vector2i:
+			out.append(Rect2(Vector2(c["tile"] as Vector2i) * 16.0 + Vector2(1.0, 8.0), Vector2(14.0, 4.0)))
+	return out
 
 
 ## The tile the caravan leaves by and comes back from: along the open ground, as many steps off as the land gives up

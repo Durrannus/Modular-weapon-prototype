@@ -36,9 +36,12 @@ const GIVES := {
 const COINS := 12
 ## Where each thing stands, in the pictures' pixels from the site's own foot (x turned over where the site is mirrored).
 const AT := {
-	"shelter": {"shelter": Vector2(-34, 0), "logs": Vector2(70, 0), "stump": Vector2(44, 34)},
+	# (Whoever takes something stands before it, and the ground kept clear ends 50 of these pixels below the foot: nothing
+	# to take stands lower than the foot itself. Until version 151 the stump stood in front of the logs, the rack behind
+	# the tent, where nobody could get at it from the front, and the pen's gate close to the rock: the test bot.)
+	"shelter": {"shelter": Vector2(-34, 0), "logs": Vector2(70, 0), "stump": Vector2(-134, 0)},
 	"cart": {"cart": Vector2(0, 0), "cart_wheel": Vector2(-88, 12), "crate": Vector2(82, 14), "coins": Vector2(34, 26)},
-	"hide": {"hide": Vector2(-72, 0), "rack": Vector2(-104, -80), "pen": Vector2(0, 12)},
+	"hide": {"hide": Vector2(-72, -64), "rack": Vector2(-120, 0), "pen": Vector2(0, 0)},
 }
 
 ## One of them.
@@ -128,6 +131,11 @@ func _set_up(s: Site, key: String, at: Vector2, now: Callable, wide := 0.0, grow
 ## A box that stops you, its middle's foot at `at`, `size` in the pictures' pixels: its lower edge on the foot.
 func _stop(at: Vector2, size: Vector2) -> CollisionShape2D:
 	return _solid(at - Vector2(size.x * 0.5, size.y) * PX, size * PX)
+
+
+## The tile something with its foot at `at` stands on.
+func _tile_at(at: Vector2) -> Vector2i:
+	return Vector2i(((at - Vector2(0, 4)) / TILE).floor())
 
 
 func _shut_tiles(r: Rect2) -> void:
@@ -237,6 +245,7 @@ func _make_shelter(s: Site) -> void:
 	var stump := _where(s, "stump")
 	_set_up(s, "stump", stump, func(): return "stump" if gone(s, "axe") else "stump_axe", 20.0, "stump")
 	_stop(stump, Vector2(34, 12))
+	_block(_tile_at(stump))
 	_use(stump + Vector2(0, 4), REACH, 54.0, "Pull out the axe", func(i): return not gone(s, "axe") and _wants_axe(i), func(i): _axe(s, i, stump))
 
 
@@ -281,6 +290,7 @@ func _make_cart(s: Site) -> void:
 	var crate := _where(s, "crate")
 	_set_up(s, "crate", crate, func(): return "crate_open" if gone(s, "crate") else "crate", 15.0, "crate")
 	_stop(crate, Vector2(32, 12))
+	_block(_tile_at(crate))
 	_use(crate + Vector2(0, 4), REACH, 44.0, "Open the crate", func(_i): return not gone(s, "crate"), func(i): _open(s, i, "crate", crate))
 	s.nodes["coins"] = _lay(_where(s, "coins"), func(c: Piece) -> void:
 		if not gone(s, "coins"):
@@ -311,6 +321,7 @@ func _make_hide(s: Site) -> void:
 	var rack := _where(s, "rack")
 	_set_up(s, "rack", rack, func(): return "rack_bare" if gone(s, "hides") else "rack", 34.0, "rack")
 	_stop(rack, Vector2(78, 8))
+	_shut_tiles(Rect2(rack + Vector2(-39, -8) * PX, Vector2(78, 8) * PX))
 	_use(rack + Vector2(0, 6), REACH, 58.0, "Take the goat hides", func(_i): return not gone(s, "hides"), func(i): _hides(s, i, rack))
 	_make_pen(s)
 
