@@ -15,6 +15,7 @@ extends RefCounted
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Art := preload("res://scripts/art.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 
@@ -26,6 +27,7 @@ const GROUND := {
 	"cart": Rect2i(-3, -2, 7, 4),
 	"hide": Rect2i(-4, -3, 8, 5),
 }
+const PEN := Rect2i(-1, -3, 6, 5)     # the goat's pen in it, and a tile round it
 const FROM := {"bothy": 32.0, "shelter": 26.0, "cart": 26.0, "hide": 40.0}      # tiles from the cave, at least
 const APART := 14.0                  # tiles between any two of them ...
 const APART_KIND := 36.0             # ... and between two of a kind
@@ -34,7 +36,7 @@ const OF_CHEST := 6.0
 const OF_FOES := 11.0                # tiles from where goblins or hounds live
 const TREES := 2                     # a woodcutter works where there are trees: this many ...
 const TREES_IN := 8.0                # ... within this many tiles
-const GOATS_IN := 45.0               # a hunter's hide lies within this of where goats graze (tiles)
+const GOATS_IN := 60.0               # a hunter's hide lies within this of where goats graze (tiles)
 const LOOSE := ["boulder_", "gorse_", "bracken_", "juniper_", "reeds_", "cotton_", "bones", "stump"]      # what can be swept off its ground
 const TRIES := 70                   # spots tried in each of the land's open places
 const ROOMY := 4.0                  # ... that is at least this wide and deep to its middle (tiles)
@@ -45,9 +47,6 @@ const NEVER := 1.0e12                # (seconds: an age no world reaches)
 const STREAMS := [5, 7]              # how many a land has
 const STREAM_FROM := 40.0            # not by the forge (tiles)
 const STREAM_APART := 28.0
-## The tiles a stream's water lies on, by its shape (the book's, art/streams/streams.json: tests hold the two together).
-const STREAM_LONG := 5
-const STREAM_HALF := 2
 
 
 ## {"sites": [{kind, tile, flip}], "streams": [{tile (at the foot of the fall), shape, flip}]}. `foe_groups`:
@@ -82,7 +81,8 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		_sweep(map, ground(s["kind"], s["tile"], s["flip"]))
 	for s in plan.get("streams", []):
 		var t: Vector2i = s["tile"]
-		_sweep(map, stream_ground(t))
+		for u in covered(t, s["shape"], s["flip"]):
+			_sweep(map, Rect2i(u, Vector2i.ONE))
 		map.keeps.append(Rect2i(t.x - 1, t.y - 2, 3, 2))
 
 
@@ -96,7 +96,8 @@ static func trample(map: LandMap, plan: Dictionary) -> void:
 	for s in plan.get("sites", []):
 		on.append(ground(s["kind"], s["tile"], s["flip"]))
 	for s in plan.get("streams", []):
-		on.append(stream_ground(s["tile"]))
+		for t in covered(s["tile"], s["shape"], s["flip"]):
+			on.append(Rect2i(t, Vector2i.ONE))
 	for r: Rect2i in on:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
@@ -129,19 +130,20 @@ static func _read(map: LandMap, from: Dictionary, plan: Dictionary) -> bool:
 
 ## The tiles a site's ground takes (its rectangle, turned over where it is mirrored).
 static func ground(kind: String, tile: Vector2i, flip: bool) -> Rect2i:
-	var r: Rect2i = GROUND[kind]
+	return _turned(GROUND[kind], tile, flip)
+
+
+static func _turned(r: Rect2i, tile: Vector2i, flip: bool) -> Rect2i:
 	if flip:
 		r.position.x = -(r.position.x + r.size.x - 1)
 	return Rect2i(tile + r.position, r.size)
 
 
-static func stream_ground(tile: Vector2i) -> Rect2i:
-	return Rect2i(tile.x - STREAM_HALF, tile.y, STREAM_HALF * 2 + 1, STREAM_LONG)
-
-
-## The land's open places that are nobody's own, in an order of the dice's.
+## The land's open places that are nobody's own, in an order the dice make.
 static func _places(g: Dictionary, rng: RandomNumberGenerator, roomy := ROOMY) -> Array:
 	var map: LandMap = g["map"]
+	# (nearer ones come up more often than far ones, so that some lie where a new player walks)
+	var mid := Vector2(map.mouth)
 	var named := {}
 	for name in map.sites:
 		named[int(map.sites[name].get("pocket", -1))] = true
@@ -149,13 +151,9 @@ static func _places(g: Dictionary, rng: RandomNumberGenerator, roomy := ROOMY) -
 	for k in map.pockets.size():
 		var p: Dictionary = map.pockets[k]
 		if not named.has(k) and not bool(p.get("sealed", false)) and minf(float(p["rx"]), float(p["ry"])) >= roomy:
-			out.append(p)
-	for k in range(out.size() - 1, 0, -1):
-		var o := rng.randi_range(0, k)
-		var was = out[k]
-		out[k] = out[o]
-		out[o] = was
-	return out
+			out.append([(p["at"] as Vector2).distance_to(mid) * rng.randf_range(0.35, 1.0), k, p])
+	out.sort_custom(func(a, b): return a[0] < b[0] or a[0] == b[0] and a[1] < b[1])
+	return out.map(func(e): return e[2])
 
 
 static func _in_place(p: Dictionary, rng: RandomNumberGenerator) -> Vector2i:
@@ -178,12 +176,14 @@ static func _sites(g: Dictionary, plan: Dictionary, kind: String) -> void:
 			continue
 		if kind == "hide" and not (g["goats"] as Array).any(func(h): return h.distance_to(middle) < GOATS_IN):
 			continue
-		for n in TRIES:
+		if kind == "shelter" and _trees(map, Vector2i(middle), 14.0) < TREES:
+			continue
+		for n in TRIES * (4 if kind in ["hide", "shelter"] else 2):
 			var t := _in_place(p, rng)
 			var flip := rng.randf() < 0.5
-			if not _clear(g, ground(kind, t, flip), kind == "cart") or not _wide(map, t):
+			if not _clear(g, ground(kind, t, flip), kind == "cart") or not _wide(map, t) or not _alone(g, ground(kind, t, flip)):
 				continue
-			if kind == "hide" and (g["moor"] as Array).any(func(h): return ground(kind, t, flip).grow(1).has_point(h)):
+			if kind == "hide" and (g["moor"] as Array).any(func(h): return _turned(PEN, t, flip).has_point(h)):
 				continue                 # (nobody else's home is inside the pen)
 			if kind == "shelter" and _trees(map, t) < TREES or kind == "cart" and not _on_track(map, t):
 				continue
@@ -193,6 +193,11 @@ static func _sites(g: Dictionary, plan: Dictionary, kind: String) -> void:
 			g["put"].append(Vector2(t))
 			plan["sites"].append({"kind": kind, "tile": t, "flip": flip})
 			break
+
+
+## The tiles a stream's picture reaches (its book's: art/streams/streams.json).
+static func covered(t: Vector2i, shape: int, flip: bool) -> Array:
+	return (Art.json("streams/streams.json")["cover"][str(shape)] as Array).map(func(u): return t + Vector2i(-int(u[0]) if flip else int(u[0]), int(u[1])))
 
 
 ## Streams: a face of grey rock that looks at you, with moor below it.
@@ -209,46 +214,51 @@ static func _streams(g: Dictionary, plan: Dictionary) -> void:
 		var middle: Vector2 = p["at"]
 		if middle.distance_to(mid) < STREAM_FROM or got.any(func(o): return Vector2(o).distance_to(middle) < STREAM_APART):
 			continue
-		var shape := rng.randi() % 3
-		var flip := rng.randf() < 0.5
-		# (each way down from the rocks at its top, the middle of the place first)
+		var first := rng.randi() % 6
+		# (each way down from the rocks at its top, the middle of the place first, and each shape either way round)
+		var found := false
 		for n in range(0, int(p["rx"]) + 2):
-			var found := false
 			for side in ([1, -1] if n > 0 else [1]):
 				var t := Vector2i(floori(middle.x) + n * side, floori(middle.y))
 				while map.walkable(t.x, t.y) and floori(middle.y) - t.y < 20:
 					t.y -= 1
 				t.y += 1
-				if not _face(g, t) or not _clear(g, stream_ground(t), false, false) or not PagesPlan._open_ground(map, t + Vector2i(0, 3)):
+				if t.y > floori(middle.y) or not _face(g, t) or not _alone(g, Rect2i(t.x - 2, t.y, 5, 5), false):
 					continue
-				got.append(t)
-				g["put"].append(Vector2(t) + Vector2(0, 2))
-				plan["streams"].append({"tile": t, "shape": shape, "flip": flip})
-				found = true
-				break
+				for k in 6:
+					var shape := (first + k) % 3
+					var flip := (first + k) >= 6 != (first >= 3)
+					var on := covered(t, shape, flip)
+					if on.all(func(u): return _clear(g, Rect2i(u, Vector2i.ONE), false)) and PagesPlan._open_ground(map, t + Vector2i(0, 3)):
+						got.append(t)
+						g["put"].append(Vector2(t) + Vector2(0, 2))
+						plan["streams"].append({"tile": t, "shape": shape, "flip": flip})
+						found = true
+						break
+				if found:
+					break
 			if found:
 				break
 
 
-## Plain grey rock behind the fall: five wide at its foot and three wide for two rows above, none of it ore, granite or
+## Plain grey rock behind the fall: three wide and three deep, none of it ore, granite or
 ## anybody's.
 static func _face(g: Dictionary, t: Vector2i) -> bool:
 	var map: LandMap = g["map"]
 	for j in range(1, 4):
-		var half := 2 if j == 1 else 1
+		var half := 1
 		for i in range(-half, half + 1):
 			var u := t + Vector2i(i, -j)
 			if not map.inside(u.x, u.y) or map.kind(u.x, u.y) != LandMap.ROCK or map.veil_at(u.x, u.y) >= 0 or map.is_granite(u.x, u.y) or g["used"].has(u):
 				return false
 	for r: Rect2i in map.keeps:
-		if r.intersects(Rect2i(t.x - 2, t.y - 3, 5, 3)):
+		if r.intersects(Rect2i(t.x - 1, t.y - 3, 3, 3)):
 			return false
 	return true
 
 
-## Is all of `r` open moor (grass, scrub, heath; tracks too where `tracks`) with nothing on it and nobody's? `calm`: away
-## from where goblins and hounds live as well.
-static func _clear(g: Dictionary, r: Rect2i, tracks: bool, calm := true) -> bool:
+## Is all of `r` open moor (grass, scrub, heath; tracks too where `tracks`) with nothing on it that stays?
+static func _clear(g: Dictionary, r: Rect2i, tracks: bool) -> bool:
 	var map: LandMap = g["map"]
 	if not map.region.grow(-5).encloses(r):
 		return false
@@ -260,6 +270,13 @@ static func _clear(g: Dictionary, r: Rect2i, tracks: bool, calm := true) -> bool
 			var t := Vector2i(x, y)
 			if g["used"].has(t) or g["taken"].has(t) or map.veil_at(x, y) >= 0:
 				return false
+	return _no_trees(map, r)
+
+
+## Is `r` away from everybody else's: the named places, chests, what is spoken for, the rock nobody breaks, each other,
+## the snow; and (`calm`) from where goblins and hounds live?
+static func _alone(g: Dictionary, r: Rect2i, calm := true) -> bool:
+	var map: LandMap = g["map"]
 	var c := Vector2(r.position) + Vector2(r.size) * 0.5
 	for name in map.sites:
 		if (map.sites[name]["at"] as Vector2).distance_to(c) < OF_PLACE:
@@ -284,7 +301,7 @@ static func _clear(g: Dictionary, r: Rect2i, tracks: bool, calm := true) -> bool
 	for a in map.animals:
 		if r.grow(1).has_point(Vector2i(int(a["x"]) / 16, int(a["y"]) / 16)):
 			return false                 # (a cow or a crow of the moor's starts out here)
-	return _no_trees(map, r)
+	return true
 
 
 ## Nothing on it that stays: a lantern, a cairn, a tree with its foot there or its crown hanging over it from just below.
@@ -318,7 +335,7 @@ static func _is_tree(name: String) -> bool:
 	return (name.begins_with("pine_") and not name.begins_with("pine_stump")) or name.begins_with("rowan")
 
 
-static func _trees(map: LandMap, t: Vector2i) -> int:
+static func _trees(map: LandMap, t: Vector2i, within := TREES_IN) -> int:
 	var at := Vector2(t.x * 16 + 8, t.y * 16 + 8)
 	var span := float(LandMap.CHUNK * 16)
 	var c := Vector2i((at / span).floor())
@@ -326,7 +343,7 @@ static func _trees(map: LandMap, t: Vector2i) -> int:
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			for th in map.things_in(c.x + dx, c.y + dy):
-				if _is_tree(str(th["n"])) and Vector2(th["x"], th["y"]).distance_to(at) < TREES_IN * 16.0:
+				if _is_tree(str(th["n"])) and Vector2(th["x"], th["y"]).distance_to(at) < within * 16.0:
 					n += 1
 	return n
 

@@ -9,7 +9,8 @@ reads as the same water. What moves is apart: the fall (`fall`, frames side by s
 (`shine_<n>`, frames side by side).
 
 Writes art/streams/streams.png and streams.json: {"px": 1, "shapes": how many, "tiles": {n: [[x, y], ...]} (the tiles its
-water lies on, from the tile at the foot of the fall, x across and y down), "pieces": {name: {"box" (one frame's), "foot"
+water lies on, from the tile at the foot of the fall, x across and y down), "cover": {n: ...} (every tile its picture reaches),
+"pieces": {name: {"box" (one frame's), "foot"
 (the foot of the face, in the middle of the fall), "frames"}}}. Run it from the repo's top, then Godot's --import.
     python3 tools/new_art/make_streams.py [--preview DIR]
 """
@@ -231,7 +232,7 @@ def main():
     sheet_w = W * (FRAMES + 1)
     sheet = Image.new("RGBA", (sheet_w, len(SHAPES) * H + FALL_H + 2), (0, 0, 0, 0))
     book = {"note": "STAND-IN pictures made by tools/new_art/make_streams.py (Claude's). One picture pixel to one of the new look's.", "px": 1, "shapes": len(SHAPES),
-            "ms": 130, "fall_ms": 90, "tiles": {}, "pieces": {}}
+            "ms": 130, "fall_ms": 90, "tiles": {}, "cover": {}, "pieces": {}}
     made = []
     for n in range(len(SHAPES)):
         im, deep, path = burn(n)
@@ -248,6 +249,14 @@ def main():
                     k = ((x - W // 2 + T // 2) // T, y // T)
                     tiles[k] = tiles.get(k, 0) + 1
         book["tiles"][str(n)] = [list(k) for k, v in sorted(tiles.items(), key=lambda e: (e[0][1], e[0][0])) if v > T * T * 0.12]
+        over = {}
+        pp = im.load()
+        for y in range(H):
+            for x in range(W):
+                if pp[x, y][3] > 60:
+                    k = ((x - W // 2 + T // 2) // T, y // T)
+                    over[k] = over.get(k, 0) + 1
+        book["cover"][str(n)] = [list(k) for k, v in sorted(over.items(), key=lambda e: (e[0][1], e[0][0])) if v > 25]
     im, foot = fall()
     sheet.alpha_composite(im, (0, len(SHAPES) * H + 1))
     book["pieces"]["fall"] = {"box": [0, len(SHAPES) * H + 1, FALL_W, FALL_H], "foot": list(foot), "frames": FALL_FRAMES}

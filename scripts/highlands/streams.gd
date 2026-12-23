@@ -82,4 +82,4 @@ func nearer(from: Vector2, best: Vector2, reach: float) -> Vector2:
 
 ## Is this tile a stream's own ground? (Nothing is built there: build.gd.)
 func holds(t: Vector2i) -> bool:
-	return streams.any(func(s): return SitesPlan.stream_ground(s.tile).has_point(t) or (absi(t.x - s.tile.x) <= 1 and t.y < s.tile.y and t.y >= s.tile.y - 2))
+	return streams.any(func(s): return SitesPlan.covered(s.tile, s.shape, s.flip).has(t) or (absi(t.x - s.tile.x) <= 1 and t.y < s.tile.y and t.y >= s.tile.y - 2))
