@@ -246,8 +246,6 @@ func begin() -> void:
 		return
 	_begun = true
 	LandHelper.find()                  # (on the main thread, before the land's own thread asks the painter for its kit: version 142)
-	_rules()
-	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
 	Foe.fires = []                     # (and none of its camp fires: version 79)
 	if not world_save.is_empty() and not bool(world_save.get("unsaved", false)):
@@ -474,6 +472,12 @@ func _add_sparks() -> void:
 
 func _ready() -> void:
 	begin()
+	# (What holds for the whole game while this one is open is set here and not in `begin`, because `_exit_tree` puts it
+	# back: a world given up while it was still loading, a friend having dropped out, never comes this far.)
+	_rules()
+	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
+	if keeper != null:
+		keeper.hold()
 	if map == null:
 		lay_land()
 	_make_world()

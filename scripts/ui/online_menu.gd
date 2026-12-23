@@ -452,6 +452,20 @@ func _refresh() -> void:
 			copy_button.visible = busy and not session.linked
 	if way != null:
 		_lay_way(lines)
+	_keep_picked()
+
+
+## A row that goes away, or that cannot be pressed any more, takes the focus with it, and with nothing picked a controller
+## and the arrow keys can do nothing: then the first row that can be pressed is picked. (On the host's page that is the
+## start button when a friend is there, else "Copy my code", from which `_refresh` goes on to the start button.)
+func _keep_picked() -> void:
+	var at := box.get_viewport().gui_get_focus_owner()
+	if at != null and at.is_visible_in_tree():
+		return
+	for c in ([copy_button] if copy_button != null and (start_buttons.is_empty() or (start_buttons[0] as Button).disabled) else []) + box.get_children():
+		if c is Button and (c as Button).visible and not (c as Button).disabled:
+			(c as Button).grab_focus()
+			return
 
 
 ## The steps as lines no wider than the column; the second line of a long one stands under the first.

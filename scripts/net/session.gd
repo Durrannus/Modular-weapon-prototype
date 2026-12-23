@@ -690,7 +690,7 @@ func both_characters() -> Array:
 ## (The host.) Starts the game on both computers. mode: "cave", "arena" or "highlands". The Highlands need the host's
 ## world (`world_`, its save): both computers lay out the same land from it, and nothing in it is written by the other.
 func start(mode_: String, world_ := {}) -> void:
-	if not hosting or not linked or playing:
+	if not hosting or not linked or playing or (mode_ == "highlands" and their_character.is_empty()):
 		return
 	var id := _game_id + 1
 	var seed_value := randi()
@@ -715,8 +715,6 @@ func start(mode_: String, world_ := {}) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func _start(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionary) -> void:
-	if playing and desynced and not hosting and multiplayer.get_remote_sender_id() == 1:
-		_drop(APART_WORDS)                 # (the host was a moment quicker to stop the last one)
 	if hosting or multiplayer.get_remote_sender_id() != 1 or not linked or playing:
 		return
 	if mode_ in ["cave", "arena", "highlands"]:
@@ -744,6 +742,10 @@ func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionar
 	agreed = -1
 	_apart_at = 0
 	played = played or mode == "highlands"
+	if mode == "highlands":
+		# (It is in `payload` now. After the game they say who they are again, with what the game gave them, and only then
+		# can the next one begin: the character from before it would be saved over the newer one.)
+		their_character = {}
 	_wait_from = -1
 	_need_release = true
 	# Nobody could have pressed anything for the first `delay` ticks: they are empty.

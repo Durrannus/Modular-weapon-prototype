@@ -52,7 +52,13 @@ func begin(g, s) -> void:
 	session = s
 	me = s.my_index
 	mine = s.mine
-	Save.only = own_files(s)
+
+
+## The world is on the screen (highlands.gd `_ready`): from here until `end` this computer writes only the files that are
+## its own. Not from `begin`, which runs before the land is made: a friend can drop out while it is, the half-made game is
+## then thrown away without `_exit_tree`, and nothing would ever call `end`.
+func hold() -> void:
+	Save.only = own_files(session)
 
 
 ## The game is over here (it has just been saved): the saves are anybody's again.

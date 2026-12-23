@@ -6,13 +6,19 @@ extends "res://tests/online_lobby.gd"
 ##             The host is told, everything of theirs is saved. The friend starts the game again and gets back in.
 ##   round 3   as before; then the host's game is killed. The friend is told, their character is saved, and their game
 ##             keeps trying until the host is back.
-##   round 4   as before; the host leaves, and plays on alone in the same world.
-##   from=1..4     which round this copy begins at (a copy that was killed goes on at the next)
+##   round 4   as before; the host leaves, and opens the same world to their friend again.
+##   round 5   the line breaks while the land is still being made. The friend goes home, to a world of their own, which has
+##             to save; the host presses "Play on alone".
+## Round 2 is begun by a host who presses the button the moment it can be pressed, with a friend whose computer is slower;
+## round 3 with a controller, from a host who had "Play on alone" picked.
+##   from=1..5     which round this copy begins at (a copy that was killed goes on at the next)
 
 const OnlineSave := preload("res://scripts/net/online_save.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const NOTES := {"host": 7, "join": 11}       # coins given each round
 
 var round_ := 1
+var seen := {}                               # the "Play online" page as it came up when a game stopped (`_saw`)
 
 
 func _run() -> void:
@@ -26,6 +32,24 @@ func _run() -> void:
 	boot = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(boot)
 	await _frames(20)
+	await _in()
+	if role == "host":
+		var f := FileAccess.open(out + "/code.txt", FileAccess.WRITE)
+		f.store_string(Net.session.code())
+		f.close()
+	else:
+		await _until(func(): return FileAccess.file_exists(out + "/code.txt"), 60.0, "the host's code")
+		await create_timer(0.3).timeout
+		boot.online_menu.address_box.text = FileAccess.get_file_as_string(out + "/code.txt")
+		_press("Join")
+	while round_ <= 5:
+		await _round()
+		round_ += 1
+	_end()
+
+
+## From the title to this player's page, with who they are picked.
+func _in() -> void:
 	boot._show_online()
 	await _frames(5)
 	_wire()
@@ -37,27 +61,24 @@ func _run() -> void:
 		boot.pick.confirm(0)
 	await _until(func(): return is_instance_valid(boot.online_menu), 8.0, "the lobby")
 	await _frames(10)
-	if role == "host":
-		var f := FileAccess.open(out + "/code.txt", FileAccess.WRITE)
-		f.store_string(Net.session.code())
-		f.close()
-	else:
-		await _until(func(): return FileAccess.file_exists(out + "/code.txt"), 60.0, "the host's code")
-		await create_timer(0.3).timeout
-		boot.online_menu.address_box.text = FileAccess.get_file_as_string(out + "/code.txt")
-		_press("Join")
-	while round_ <= 4:
-		await _round()
-		round_ += 1
-	_end()
 
 
 func _wire() -> void:
 	var s = Net.session
 	s.port = port
 	s.use_router = false
+	if not s.dropped.is_connected(_saw):
+		s.dropped.connect(_saw)
 	if dump != "" and s.dump == null:
 		s.dump = FileAccess.open(dump + ".from%d" % round_, FileAccess.WRITE)
+
+
+## A game has just stopped, and boot.gd has shown the page. (Read here and not a frame later: a host who begins again
+## straight away has the friend's page gone in a moment.)
+func _saw(_reason: String) -> void:
+	seen = {"text": str(boot.online_menu.info.text), "view": str(boot.online_menu.view)}
+	if role == "host" and round_ == 2:
+		_pick_alone()                        # (at once: the friend may be back in a moment)
 
 
 ## What the "test_..." commands do (on both computers, on the same tick).
@@ -75,11 +96,25 @@ func _ordered(i: int, cmd: Array) -> bool:
 func _round() -> void:
 	var s = Net.session
 	if role == "host":
-		if not await _until(func(): return s.linked and not s.their_character.is_empty(), 90.0, "the friend in round %d" % round_):
+		if not await _until(func(): return s.linked and is_instance_valid(boot.online_menu) and not (boot.online_menu.start_buttons[0] as Button).disabled, 90.0, "the friend in round %d" % round_):
 			_end()
 			return
-		await _frames(30)
-		_press("Play the Highlands together")
+		if round_ == 3:
+			await _frames(5)
+			var on: Control = root.gui_get_focus_owner()
+			_ok(on != null and on == boot.online_menu.start_buttons[0], "the friend is back: \"Play on alone\" is gone, and the start button is picked (%s)" % (on.get_meta("words", "?") if on != null else "nothing"))
+			_pad(JOY_BUTTON_A)
+			await _frames(5)
+			if not s.playing:
+				_ok(false, "A on the controller begins the game")
+				_press("Play the Highlands together")
+		else:
+			if round_ != 2:                  # (in round 2 at once: the friend's computer may still be busy with the last game)
+				await _frames(30)
+			_press("Play the Highlands together")
+	if round_ == 5:
+		await _loading()
+		return
 	var full := [false]          # (a friend who is back before the host's computer has given the old line up is asked to wait)
 	if not await _until(func():
 			if role == "join" and s.tries.any(func(t): return str(t["said"]) == "full"):
@@ -91,10 +126,11 @@ func _round() -> void:
 		print("ok   join: round %d: turned away while the old line was still being given up, and let in after it" % round_)
 	var g = boot.game
 	var me: int = Net.me()
+	var own := str(s.mine["id"])
 	g.test_hook = _ordered
 	s.local = PlayerInput.make("script")
 	s.local.tools = true
-	var guest: String = "guest_" + str((s.mine if me == 1 else s.their_character).get("uid", ""))
+	var guest: String = "guest_" + str((s.mine if me == 1 else s.payload["characters"][1]).get("uid", ""))
 	_ok(str(g.characters[1].get("id", "")) == guest and guest.length() == 22, "round %d: the friend goes by their own number here (%s)" % [round_, g.characters[1].get("id", "")])
 	var had := [(round_ - 1) * int(NOTES["host"]), (round_ - 1) * int(NOTES["join"])]
 	_ok(g.loot.purses[0].coins == had[0] and g.loot.purses[1].coins == had[1], "round %d: both have the coins of the rounds before (%d and %d; %s)" % [round_, g.loot.purses[0].coins, g.loot.purses[1].coins, had])
@@ -118,6 +154,8 @@ func _round() -> void:
 			if me == 1:
 				g.loot.purses[0].coins += 1000           # (a fault, made on purpose: only here)
 				g.loot.purses[1].coins += 1000
+				await _until(func(): return s.desynced, 20.0, "the two games no longer match")
+				s._apart_at += 2500                      # (the friend's computer is the slower one: it stops later than the host's)
 			await _back("the two games no longer match", "no longer the same")
 			_ok(s.linked, "and they are still connected")
 		2:
@@ -135,21 +173,96 @@ func _round() -> void:
 				boot.game.quit_to_title.emit()
 				await _until(func(): return is_instance_valid(boot.title), 10.0, "the title, after leaving")
 				await _frames(20)
-				await _alone()
 			else:
 				await _back("the host left", "left the game")
-	if round_ < 4 or role == "join":
-		_disk(round_)
+	_disk(round_, own)
+	if round_ == 4 and role == "host":
+		await _in()
+
+
+## (The host.) The friend is gone, and "Play on alone" is the row the controller is on.
+func _pick_alone() -> void:
+	await _frames(2)                         # (the page picks its own first row a moment after it comes up)
+	var b: Button = boot.online_menu.alone_button
+	_ok(b != null and b.visible, "\"Play on alone\" is there")
+	if b != null:
+		b.grab_focus()
+		await _frames(2)
+		_ok(root.gui_get_focus_owner() == b, "and can be picked")
+
+
+## A button of a controller, as a real one sends it.
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		Input.parse_input_event(e)
+
+
+## Round 5: the line breaks while both computers are still making the land.
+func _loading() -> void:
+	var s = Net.session
+	if not await _until(func(): return s.playing and boot.making != null, 60.0, "the land being made"):
+		_end()
+		return
+	await _frames(15)                        # (so that the other computer is at it too)
+	_ok(boot.game == null and boot.making != null, "the world is not open yet")
+	if s.playing:
+		s._lose_friend("Lost the connection to your friend.")
+	await _back("the line broke while the land was made", "connection")
+	await _until(func(): return boot.making == null, 60.0, "the half-made land being given up")
+	await _frames(20)
+	_ok(Save.only.is_empty(), "nothing holds the saves back (%s)" % [Save.only])
+	_ok(preload("res://scripts/player.gd").SIZE == 1.0 and SwingBuild.DAMAGE_SHARE == 1.0, "and the cave and the arena have their own numbers")
+	if role == "host":
+		await _alone()
+	else:
+		await _home()
+
+
+## The friend goes home: their own character, in a world of their own, and it saves.
+func _home() -> void:
+	_press("Back")
+	await _frames(5)
+	_press("Back")
+	await _until(func(): return is_instance_valid(boot.title), 10.0, "the title")
+	await _frames(20)
+	boot._chosen("highlands", [PlayerInput.make("any")])
+	await _until(func(): return is_instance_valid(boot.pick), 5.0, "the pick screen at home")
+	await _frames(20)
+	boot.pick.confirm(0)
+	await _frames(20)
+	boot.pick.confirm(0)
+	if not await _until(func(): return is_instance_valid(boot.game), 90.0, "a world of the friend's own"):
+		return
+	await _frames(60)
+	var g = boot.game
+	_ok(g.players.size() == 1 and not g.from_online and g.keeper == null, "at home")
+	_ok(g.loot.purses[0].coins == 4 * int(NOTES["join"]), "with what was earned online (%d)" % g.loot.purses[0].coins)
+	_ok(_saves_here(g), "and it saves, the world too")
+	_folder("after going home")
+
+
+## Does this game, at home, reach the disk?
+func _saves_here(g) -> bool:
+	g.loot.purses[0].coins += 1
+	if not g.save_now():
+		return false
+	var c := Save.read(Save.CHARACTERS, str(g.characters[0]["id"]))
+	return int(c.get("coins", -1)) == g.loot.purses[0].coins and not Save.read(Save.WORLDS, str(g.world_save["id"])).is_empty()
 
 
 ## Back on the "Play online" screen, which says why.
 func _back(what: String, words: String) -> void:
-	if not await _until(func(): return is_instance_valid(boot.online_menu) and not is_instance_valid(boot.game), 40.0, "the online screen after %s" % what):
+	if not await _until(func(): return not seen.is_empty(), 40.0, "the online screen after %s" % what):
 		return
-	await _frames(20)
-	_ok(str(boot.online_menu.info.text).contains(words), "it says so (%s)" % str(boot.online_menu.info.text).replace("\n", " / "))
-	_ok(boot.online_menu.view == ("host" if role == "host" else "join"), "on this player's own page")
+	_ok(str(seen["text"]).contains(words), "it says so (%s)" % str(seen["text"]).replace("\n", " / "))
+	_ok(str(seen["view"]) == ("host" if role == "host" else "join"), "on this player's own page")
+	seen = {}
+	await process_frame                      # (the old game is freed at the end of that frame)
 	_ok(Save.only.is_empty(), "and the saves are nobody's in particular again")
+	await _frames(20)
 
 
 ## (For whoever reads the run.) Everything in this computer's saves folder, a line for each file.
@@ -189,10 +302,9 @@ func _ore(d: Dictionary) -> int:
 
 
 ## What is on this computer's disk after round n.
-func _disk(n: int) -> void:
+func _disk(n: int, own: String) -> void:
 	_folder("after round %d (%s)" % [n, ["the two games stopped matching", "the friend's game was killed", "the host's game was killed", "the host left"][n - 1]])
-	var s = Net.session
-	var c := Save.read(Save.CHARACTERS, str(s.mine["id"]))
+	var c := Save.read(Save.CHARACTERS, own)
 	_ok(int(c.get("coins", -1)) == n * int(NOTES[role]), "round %d: %s coins in the save (%s)" % [n, n * int(NOTES[role]), c.get("coins", "none")])
 	_ok(str(c.get("name", "")) == str(MADE[role]["name"]), "under the character's own name (%s)" % c.get("name", ""))
 	var worlds := DirAccess.get_files_at(Save.folder(Save.WORLDS)) if DirAccess.dir_exists_absolute(Save.folder(Save.WORLDS)) else PackedStringArray()
@@ -200,15 +312,15 @@ func _disk(n: int) -> void:
 	var chars: Array = Array(DirAccess.get_files_at(Save.folder(Save.CHARACTERS))).filter(func(f): return f.ends_with(".json"))
 	_ok(chars.size() == 1, "and one character only (%s)" % ", ".join(chars))
 	var copies := OnlineSave.kept(Save.root + "/" + OnlineSave.BEFORE)
-	_ok(copies.size() == n - 1, "a copy of the saves from before each game (%d)" % copies.size())
+	# (After round 1 the host begins again at once, so the friend's next copy may be there already.)
+	_ok(copies.size() == n - 1 or (n == 1 and role == "join" and copies.size() == 1), "a copy of the saves from before each game (%d)" % copies.size())
 
 
-## The host picks the same two again and goes on without anybody.
+## The host goes on without anybody, with the row that says so.
 func _alone() -> void:
 	var c := Save.read(Save.CHARACTERS, "character_1")
-	var w := Save.read(Save.WORLDS, "world_1")
 	_ok(int(c.get("coins", 0)) == 4 * int(NOTES["host"]), "the host has the coins of all four rounds (%s)" % c.get("coins", "none"))
-	boot._start("highlands", [PlayerInput.make("any")], {}, {"characters": [c], "world": w})
+	_press("Play on alone")
 	if not await _until(func(): return is_instance_valid(boot.game), 90.0, "the world, alone"):
 		return
 	await _frames(60)
@@ -216,7 +328,8 @@ func _alone() -> void:
 	_ok(g.players.size() == 1 and not g.from_online and g.keeper == null, "alone in it")
 	_ok(g.loot.purses[0].coins == 4 * int(NOTES["host"]), "with everything (%d)" % g.loot.purses[0].coins)
 	_ok((g.loot.forge_runes as Dictionary).keys().any(func(k): return str(k).begins_with("guest_")), "and the forge still knows the friend")
-	_ok(g.save_now(), "and it saves as at home")
+	_ok(_saves_here(g), "and it saves as at home")
+	_ok(not is_instance_valid(Net.session), "the door is shut")
 	_folder("after playing on alone")
 
 

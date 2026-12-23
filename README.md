@@ -200,7 +200,7 @@ Game code must follow these rules, or the two games drift apart:
 - Anything new that affects the game should be added to `net_state()` so the checksum covers it.
 - Both computers play with the game's own numbers: the lab's changes (see "The lab") are switched off for an online game and the lab can't be opened in one.
 
-`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that each computer wrote its own saves and no other. `tests/online_saves.sh` makes two games stop matching on purpose, kills the friend's game and then the host's, and looks at both save folders each time (see "Checks").
+`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that each computer wrote its own saves and no other. `tests/online_saves.sh` makes two games stop matching on purpose, kills the friend's game and then the host's, breaks the line while the land is made, and looks at both save folders each time (see "Checks").
 
 ## Controls
 
@@ -588,9 +588,15 @@ Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, 
 
 **When the two games stop matching** (the tests do not see it happen any more, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
 
+**Three faults the Overseer found in it before it went out,** each made to happen first and then mended:
+
+- When a friend dropped out while the land was still being made, `Save` went on refusing every other file until the game was closed: at home your own world would not save. The files are now kept to (`online_save.gd` `hold`) from the moment the world is on the screen, and let go when it leaves. The Highlands' own numbers (how big you are, how hard things hit) are set at the same moment, so they no longer stay on in the cave or the arena after such a drop.
+- After two games stopped matching, a host who began again at once began with the friend's character from before that game, and it was then saved over the newer one. The host's computer now forgets it as a game begins, and cannot begin the next before the friend's computer has said again who they are.
+- "Play on alone" goes away when the friend is back, and with it went the row the controller was on. Another row is now picked whenever that happens (`online_menu.gd` `_keep_picked`).
+
 **Copies** are made just before each game, of the files this computer may write (`saves/before_online/<date and time>`), five at the most. Nothing else in the saves folder is touched.
 
-Checks: `tests/online_saves.sh` (four rounds, each looking at both save folders: a mismatch made on purpose, the friend's game killed, the host's game killed, the host leaving and playing on alone), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
+Checks: `tests/online_saves.sh` (five rounds, each looking at both save folders: a mismatch made on purpose, after which the host begins again the moment the button can be pressed; the friend's game killed; the host's game killed; the host leaving and coming back; and the line breaking while the land is made, after which the friend goes home to a world of their own that has to save, and the host presses "Play on alone"), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
 
 **What is Claude's here:** saving once a minute; keeping five copies; going back to the "Play online" screen after a drop, the friend trying again by themselves and "Play on alone" for the host; that the friend's own home world stays as it is; the words on the screens.
 

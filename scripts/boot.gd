@@ -317,6 +317,10 @@ func _bring(c: Dictionary) -> void:
 func _bring_again() -> void:
 	var s = Net.session
 	var c := Save.read(Save.CHARACTERS, str((s.mine as Dictionary).get("id", "")))
+	# (Said again even when there is no save of it yet, the line having broken before the first one: the host cannot begin
+	# before it has heard who the friend is.)
+	if c.is_empty():
+		c = s.mine
 	if not c.is_empty():
 		_bring(c)
 	var w := Save.read(Save.WORLDS, str((s.world as Dictionary).get("id", "")))
