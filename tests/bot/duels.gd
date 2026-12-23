@@ -31,7 +31,7 @@ const FOES := ["goblin", "slinger", "scrap_brute", "shaman", "hound", "scrap_hou
 const SHAPES := {"sword": "broadsword", "bow": "shortbow", "hammer": "maul", "staff": "apprentice"}
 const METALS := ["tin", "copper", "bronze"]
 const RUNE := {"sword": "whirlwind", "bow": "volley", "hammer": "quake", "staff": "lance"}
-const RUNS := 2
+static var RUNS := int(OS.get_environment("DUEL_RUNS")) if OS.has_environment("DUEL_RUNS") else 2
 const LIMIT := 90.0              # seconds of play a duel may take
 const APART := 4                 # tiles between the player and the enemy as a duel starts (inside the open ground: a
                                  # longer walk catches the bot on a tree's corner)
@@ -184,8 +184,8 @@ func _name(f: String) -> String:
 func _duel(w: Dictionary, f: String, k: int) -> void:
 	var g = b._game()
 	var p = b._player()
-	if not b.dbg.equip(0, w["data"]):
-		b._fail("the game would not take the weapon %s" % str(w["data"]))
+	if not b.dbg.equip(0, b.lined(w["data"])):
+		b._fail("the game would not take the weapon %s" % str(b.lined(w["data"])))
 		return
 	b.dbg.heal(0)
 	b.dbg.teleport(0, spot)
@@ -226,6 +226,14 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 		pack.members.append(e2)
 	g.foes.packs[pack.id] = pack
 	await b.pad.frames(2)
+	# DUEL_FROZEN=1 (a measurement): the pack stands still with health it cannot lose, and the duel is the damage done in
+	# DUEL_LIMIT seconds: what a weapon's runes and threads are worth, without the noise of a fight.
+	var frozen := OS.get_environment("DUEL_FROZEN") == "1"
+	if frozen:
+		for m in pack.members:
+			m.max_hp = 1000000.0
+			m.hp = 1000000.0
+			m.set_physics_process(false)
 	var max_hp := float(e.max_hp)
 	var r := {"weapon": w["name"], "kind": w["kind"], "metal": w["metal"], "foe": f, "foe_name": _name(f), "run": k + 1,
 		"foe_hp": max_hp, "player_hp": float(p.max_hp), "damage": float(p.weapon.get("damage", 0.0)), "hits": 0,
@@ -248,7 +256,14 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 		r["biggest"] = maxf(float(r["biggest"]), amount)
 	if pack.neutral:
 		b._note("(a %s leaves you alone until it is hit: the bot walks up and strikes first)" % _name(f))
-	var out: Dictionary = await b._brawl(str(w["kind"]), func(): return pack.living(), LIMIT, false, watch, hurt)
+	var limit := float(OS.get_environment("DUEL_LIMIT")) if OS.has_environment("DUEL_LIMIT") else LIMIT
+	var out: Dictionary = await b._brawl(str(w["kind"]), func(): return pack.living(), limit, false, watch, hurt)
+	if frozen:
+		var done := 0.0
+		for m in pack.members:
+			if is_instance_valid(m):
+				done += 1000000.0 - float(m.hp)
+		r["frozen_damage"] = done
 	for key in ["end", "seconds", "taken", "dealt", "dodges", "runes", "press_ins", "hp_left"]:
 		r[key] = out.get(key)
 	var en = instance_from_id(eid)

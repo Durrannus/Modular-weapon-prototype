@@ -302,6 +302,15 @@ func _end() -> void:
 
 
 func _play() -> void:
+	if OS.has_environment("BOT_SET"):
+		Lab.setup()
+		for one in OS.get_environment("BOT_SET").split(",", false):
+			var at: String = one.get_slice("=", 0)
+			if Lab.by_id.has(at):
+				Lab.set_value(at, float(one.get_slice("=", 1)), false)
+				print("BOT    %s is %s" % [at, one.get_slice("=", 1)])
+			else:
+				print("BOT    THE LAB HAS NO NUMBER " + at)
 	if OS.has_environment("BOT_REFILL"):
 		load("res://scripts/player.gd").DODGE_REFILL = float(OS.get_environment("BOT_REFILL"))
 		print("BOT    a dodge comes back in %s s" % OS.get_environment("BOT_REFILL"))
@@ -1139,6 +1148,12 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	var empty_by := {}
 	var dodged_by := {}
 	var forced_crit := float(OS.get_environment("BOT_CRIT")) if OS.has_environment("BOT_CRIT") else -1.0
+	var dodge_always := OS.get_environment("BOT_DODGE_ALWAYS") == "1"     # (a measurement: dodge whenever a charge is there)
+	var kill_rush := int(OS.get_environment("BOT_KILLRUSH")) if OS.has_environment("BOT_KILLRUSH") else 0   # (a dodge back every n-th finisher that hits)
+	var fin_hits := 0
+	var fin_last := -9.0
+	var hp_was := -1.0
+	var always_n := 0
 	while t < limit:
 		await physics_frame
 		if forced_crit >= 0.0 and is_instance_valid(p):
@@ -1327,6 +1342,32 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 					dodge_cd = 0.9
 					t += 3.0 / 60.0
 					break
+		if kill_rush > 0 and is_instance_valid(p):
+			var hp_now := 0.0
+			for e in living:
+				if is_instance_valid(e):
+					hp_now += float(e.hp)
+			if hp_was >= 0.0 and hp_now < hp_was - 0.01 and p._on_finisher() and t - fin_last > 0.3:
+				fin_last = t
+				fin_hits += 1
+				if fin_hits % kill_rush == 0:
+					p.dodge_back()
+			hp_was = hp_now
+		if dodge_always and p.dodge_charges > 0 and dodge_cd <= 0.0 and not living.is_empty():
+			var near_e = null
+			for e in living:
+				if is_instance_valid(e) and (near_e == null or at.distance_to(e.global_position) < at.distance_to(near_e.global_position)):
+					near_e = e
+			if near_e != null and at.distance_to(near_e.global_position) < 200.0:
+				var side: Vector2 = (near_e.global_position - at).normalized().orthogonal() * (1.0 if always_n % 2 == 0 else -1.0)
+				always_n += 1
+				pad.walk(side)
+				pad.hold(JOY_BUTTON_A)
+				await pad.frames(3)
+				pad.release(JOY_BUTTON_A)
+				dodges += 1
+				dodge_cd = 0.9
+				t += 3.0 / 60.0
 		# Keep the weapon's distance: walk in (round the rock when far), back off, or circle a little.
 		var move := Vector2.ZERO
 		# Nothing landing for a while (a pillar in the way of the shots, or the enemy stuck behind something):
@@ -1477,8 +1518,8 @@ func _sim() -> void:
 			for k in sim_fair + sim_topped:
 				var topped := k >= sim_fair
 				_begin("Rattlecrown sim: %s, %s run" % [w["name"], "topped-up" if topped else "fair"], "Rattlecrown")
-				if not dbg.equip(0, w["data"]):
-					_fail("the game would not take the weapon %s" % str(w["data"]))
+				if not dbg.equip(0, lined(w["data"])):
+					_fail("the game would not take the weapon %s" % str(lined(w["data"])))
 					_end()
 					break
 				_note("weapon: %s (damage %s)" % [w["name"], str(_player().weapon.get("damage", "?"))])
@@ -1494,6 +1535,19 @@ func _sim() -> void:
 			_begin("Rattlecrown sim, %s, topped-up run %d" % [w, k + 1], "Rattlecrown")
 			await _boss(true, w)
 			_end()
+
+
+## A weapon's runes and threads put to BOT_LINE ("saved_up,on_dodge,quake"), the rest of its seats left empty (a measurement).
+static func lined(data: Array) -> Array:
+	if not OS.has_environment("BOT_LINE"):
+		return data
+	var d := data.duplicate(true)
+	var want := OS.get_environment("BOT_LINE").split(",", false)
+	var line: Array = []
+	for k in maxi((d[3] as Array).size(), want.size()):
+		line.append(want[k] if k < want.size() else "")
+	d[3] = line
+	return d
 
 
 ## Rattlecrown (the lab's start: everybody into his Throne Room). `topped`: the player's health is filled whenever it
