@@ -511,6 +511,33 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The Game Bible's small missing things (23 December, not yet numbered)
+
+The Bible's pages were read against the game line by line. These were written there and not built:
+
+| What | How it is |
+| --- | --- |
+| Feathered Boots | At the workbench, from the Wanderer's Boots and five ptarmigan feathers: 10% faster in all. The pair you have becomes them, worn or not. Shown once you have held what they take |
+| The Dowsing Rod works, and can be found | Worn in the satchel, it hums and what is hidden within 11 tiles glints: buried caches, stashes, the keeper who sat down. Walk over a cache and it is found, Nib or no Nib |
+| Pip after Rattlecrown | A second accessory, and a buried-cache map for 25 coins: a red cross on everybody's map. His stock scrolls when there are more than six rows. Buried caches hold 10 Memory for everybody too |
+| Accessory stashes | Up to five a land, 60 to 230 tiles from the cave: a hide bundle at the foot of a rock face, one accessory for the squad, once |
+| A rare elite | One band in twenty that comes onto the land far from the cave (84 tiles) has an elite this once. One at most in the whole land |
+| Fuller nights | Two or three bats now and then on the open moor; hunting packs of four, five far out (were three); goblins mostly sit round their fires. NOBODY HITS HARDER than before |
+| Nib and hidden rooms | He runs to the false wall of a hidden room and barks. Never at the Quarry's hut or a hut's cellar |
+| Words | "It needs fuel" with the wood's picture; after Rattlecrown the goal is "Return to the forge." |
+
+Already so, and left alone: a placed torch uncovers the map (whoever stands near enough to place one has uncovered far
+more than its light reaches).
+
+NOTHING IN THE LAND MOVES: stashes are worked out when a world is opened, so older worlds have them, unless something was
+built there. Bats' and elites' dice are their own. What does change: an accessory in a chest nobody has opened may be
+another one, since the Dowsing Rod is among them now.
+
+Files: `night_bats.gd` (held by `night.gd`), `rare_elites.gd` (by `foes.gd`), `stash_plan.gd`, `stashes.gd`,
+`dowsing.gd`; `pips_wares.gd`, `nib.gd` (`smell_wall`, `chart`, `find`), `stations.gd`, `scripts/ui/shop.gd` (`top_for`).
+Pictures (all stand-ins): `tools/new_art/make_finds.py`. Checks: `tests/highlands_finds.gd`
+(`only=plans|boots|pip|rod|stash|nib|night|elite|saved`).
+
 ## What a fight costs the machine (23 December, not yet numbered)
 
 A big fight took 7.5 to 8.4 ms of the 8 ms a tick may take, too near for a Steam Deck. Measured with Godot's script
@@ -3101,6 +3128,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them. **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
+
+**The Bible's small missing things (23 December, not yet numbered).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 
 **The forge room, spare parts, putting things down (23 December, not yet numbered).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 

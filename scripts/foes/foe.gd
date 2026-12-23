@@ -54,6 +54,7 @@ static var ELITE_SPEED := 1.15
 static var ROAM := 4.0               # tiles from its home it wanders, at most
 static var ROAM_PACE := 0.4          # the share of its speed it wanders at
 static var DOZE_SIGHT := 0.6         # how far one busy, sitting or asleep sees and hears, as a share of the usual
+static var NIGHT_SIT := 8.0           # how much likelier a goblin with a camp fire sits down at it in the dark (2 by day)
 static var fires: Array = []         # the land's camp fires (world units): a group with one near its home sits round it
 const TILE := 32.0
 const FIRE_NEAR := 300.0             # a fire this near its home is its group's (world units)
@@ -273,7 +274,10 @@ func _next_life(doings: Dictionary) -> void:
 	_life_mate = null
 	var weights := doings.duplicate()
 	if weights.has("sit") and _fire() != Vector2.INF:
-		weights["sit"] = float(weights["sit"]) * 2.0      # (round a camp fire they sit more)
+		var night: bool = pack != null and pack.wild
+		weights["sit"] = float(weights["sit"]) * (float(NIGHT_SIT) if night else 2.0)      # (round a camp fire they sit more ...)
+		if night:
+			weights["wander"] = float(weights.get("wander", 0.0)) * 0.3      # (... and in the dark they gather round it)
 	if life in weights and weights.size() > 1:
 		weights[life] = float(weights[life]) * 0.3        # (and seldom the same thing twice running)
 	var total := 0.0

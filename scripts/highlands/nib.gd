@@ -11,6 +11,9 @@ extends Node2D
 ##   - left far behind (or after the waystone, or a fall) he goes home and waits by the cave mouth.
 ##   - CACHES of them lie on the open moor of every land, never near the cave. Each is dug up once.
 ##   - a cache holds coins and one other thing, and one in five holds a found weapon part.
+##   - "secret spots" are the hidden rooms behind a fake wall: he runs to the wall and barks at it. Nobody needs a shovel
+##     there, only a pickaxe. The rooms that belong to a place's own puzzle (the Quarry's hut, the cellar) he leaves
+##     alone: no hint is given of those.
 ##   - Pip sells the shovel, once Nib has been won. It is carried in the inventory: the bar's slots are all spoken
 ##     for, and there is no picture yet of somebody digging with one.
 ##   - what the world's save keeps: that he was won, his caches found and dug. He starts at the base.
@@ -39,6 +42,8 @@ static var STILL := 1.0              # seconds you stand still before he can be 
 static var CACHE_COINS_MIN := 5
 static var CACHE_COINS_MAX := 12
 static var CACHE_PART := 0.2         # how often a cache holds a found weapon part
+static var CACHE_MEMORY := 10        # and the Memory in each, for everybody ("ore, Memory, rare parts")
+static var WALL_AGAIN := 90.0        # seconds before he barks at the same hidden room again
 
 const SAYS := {
 	"hungry": "He sniffs at your hand. He is hungry.",
@@ -47,6 +52,7 @@ const SAYS := {
 	"come": "Nib comes along.",
 	"home": "Nib has gone home to the cave.",
 	"found": "Nib is barking. Something is buried there.",
+	"wall": "Nib is barking at the rock. There is something behind it.",
 	"no_shovel": "You need a shovel to dig here. Pip sells one.",
 }
 
@@ -92,6 +98,9 @@ var _idle := 0.0                     # seconds he has stood still
 var _bark := 0.0
 var _still: Array = []               # how long each player has stood still
 var _hole_awake := false
+var _walls := {}                     # a hidden room's veil -> the clock when he may bark at it again
+var _wall := -1                      # the one he runs to or barks at
+var _wall_at := Vector2.ZERO         # where he stands to do it
 
 
 func setup(plan_: Dictionary) -> void:
@@ -188,7 +197,7 @@ func food_of(i: int) -> String:
 func can(i: int) -> bool:
 	if not won:
 		return true
-	if mode in ["cache", "bark"] or i >= _still.size() or float(_still[i]) < STILL:
+	if mode in ["cache", "bark", "wall", "wall_bark"] or i >= _still.size() or float(_still[i]) < STILL:
 		return false
 	# (He never stands in the way of anything else that can be used there.)
 	var p = _player(i)
@@ -319,6 +328,8 @@ func tick(delta: float) -> void:
 			_to_cache(delta)
 		"bark":
 			_scrape(delta)
+		"wall", "wall_bark":
+			_at_wall(delta)
 		"stay":
 			if _nearest(at) > LOST * TILE:
 				_behind += delta
@@ -359,6 +370,59 @@ func _follow(delta: float) -> void:
 			hunt = k
 			_be("cache")
 			_yip()
+		elif smell_wall():
+			_be("wall")
+			_yip()
+
+
+# --- The hidden rooms -----------------------------------------------------------------------------------------------
+
+## Is there a hidden room nobody has found that he can smell, and a place before its wall to bark from? (`_wall`, `_wall_at`.)
+func smell_wall() -> bool:
+	var nav = _nav()
+	if nav == null:
+		return false
+	var best := float(SMELL) * TILE
+	_wall = -1
+	for v in map.veils.size():
+		var veil: Dictionary = map.veils[v]
+		var t: Vector2i = veil.get("wall", Vector2i(-1, -1))
+		if not bool(veil.get("hidden", false)) or veil.has("hut") or veil.has("cellar") or t.x < 0 or float(_walls.get(v, -1.0)) > clock or map.opened.has(v):
+			continue
+		var d := at.distance_to((Vector2(t) + Vector2(0.5, 0.5)) * TILE)
+		if d >= best:
+			continue
+		for side: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var o := t + side
+			if nav.is_free(o) and nav.joined(_tile(at), o) and nav.steps(at, (Vector2(o) + Vector2(0.5, 0.5)) * TILE) in range(0, int(SMELL * 2.5)):
+				best = d
+				_wall = v
+				_wall_at = (Vector2(o) + Vector2(0.5, 0.6)) * TILE
+				break
+	return _wall >= 0
+
+
+func _at_wall(delta: float) -> void:
+	if _wall < 0 or _player(owner_i) == null or map.opened.has(_wall):
+		_be("follow")
+		return
+	if mode == "wall":
+		_behind += delta
+		if _step(_wall_at, DASH, 10.0, delta):
+			_be("wall_bark")
+			_bark = 0.0
+			facing = ((Vector2(map.veils[_wall]["wall"]) + Vector2(0.5, 0.5)) * TILE - at).normalized()
+			den.tell(SAYS["wall"])
+		elif _behind > 9.0:
+			_walls[_wall] = clock + WALL_AGAIN      # (something is in his way)
+			_be("follow")
+		return
+	_bark += delta
+	if fmod(_bark, 0.7) < delta:
+		_yip()
+	if _bark > 9.0 or (_bark > 2.6 and _nearest(at) < 3.0 * TILE):
+		_walls[_wall] = clock + WALL_AGAIN
+		_be("follow")
 
 
 # --- The caches -----------------------------------------------------------------------------------------------------
@@ -395,6 +459,38 @@ func smell() -> int:
 	return best
 
 
+## How many lie there that nobody has found.
+func hidden() -> int:
+	return caches.filter(func(c): return str(c["state"]) == "").size()
+
+
+## Cache k is found, however it was: the earth over it shows, and anybody with a shovel can dig there.
+func find(k: int) -> void:
+	if k < 0 or k >= caches.size() or str(caches[k]["state"]) != "":
+		return
+	caches[k]["state"] = "found"
+	_show(caches[k])
+
+
+## Pip's map (pips_wares.gd): the one nearest the cave that nobody has found. False when there is none left.
+func chart() -> bool:
+	var best := -1
+	for k in caches.size():
+		if str(caches[k]["state"]) == "" and (best < 0 or _from_cave(k) < _from_cave(best)):
+			best = k
+	find(best)
+	return best >= 0
+
+
+func _from_cave(k: int) -> float:
+	return Vector2(caches[k]["tile"] - map.mouth).length()
+
+
+## The crosses on the map: where a cache has been found and not dug yet, in tiles (charts.gd).
+func crosses() -> Array:
+	return caches.filter(func(c): return str(c["state"]) == "found").map(func(c): return Vector2(c["tile"]) + Vector2(0.5, 0.5))
+
+
 func _to_cache(delta: float) -> void:
 	if hunt < 0 or str(caches[hunt]["state"]) != "" or _player(owner_i) == null:
 		_be("follow")
@@ -414,8 +510,7 @@ func _scrape(delta: float) -> void:
 	if fmod(_bark, 0.7) < delta:
 		_yip()
 	if _bark > 1.3 and str(c["state"]) == "":
-		c["state"] = "found"
-		_show(c)
+		find(hunt)
 		den.tell(SAYS["found"])
 		den.save()
 	# He stays by it barking until somebody has come, dug it, or he has had enough.
@@ -455,6 +550,9 @@ func dig(k: int, i: int) -> bool:
 	var from: Vector2 = c["at"]
 	game.loot.give(i, "coins", int(h["coins"]), from)
 	game.loot.give(i, str(h["item"][0]), int(h["item"][1]), from, 0.15)
+	for j in players.size():
+		if _player(j) != null:
+			game.loot.give(j, "memory", int(CACHE_MEMORY), from, 0.1)
 	if str(h["part"]) != "":
 		game.loot.drop_part(str(h["part"]), from + Vector2(0, 26), from)
 	Sfx.play(game, "thud", -7.0, 1.2)
@@ -471,7 +569,7 @@ func _look(delta: float) -> void:
 		want = "move"
 	elif mode == "hole":
 		want = "idle" if _hole_awake else "sleep"
-	elif mode == "bark":
+	elif mode in ["bark", "wall_bark"]:
 		want = "crouch"
 	elif mode in ["stay", "home"] and _idle > 6.0:
 		want = "sleep"

@@ -52,6 +52,7 @@ const CARD_H := 28.0
 const CARD_STEP := 30.0
 const CARD_CLOSE := 27.0         # ... and with more than five rows, so that the panel still fits the screen
 const STOCK_AT := 92.0           # the STOCK heading, down from the panel's top (Pip and his words are above it)
+const ROWS_MOST := 6             # more rows than this scroll, so that the picked thing shows (after Rattlecrown he sells more)
 const CARDS_AT := 106.0          # the first row of the stock
 const FOOT := 82.0               # the inventory's foot: what the cursor is on, and what the buttons do
 const NOTE_TIME := 2.5
@@ -62,6 +63,7 @@ const FACE_W := 60.0             # Pip's room beside his words
 var folk                         # scripts/highlands/folk.gd
 var who := 0                     # the player who has the screen
 var is_open := false
+var top := 0                     # the first row of his stock that shows
 var row := 0                     # the thing in his stock the cursor is on (its place in items())
 var line := ""                   # what Pip is saying
 var note := ""                   # a line of news (what a press did, or why it did nothing)
@@ -94,6 +96,8 @@ func items() -> Array:
 	var ware: String = folk.ware() if folk != null else ""
 	if ware != "":
 		out.append(ware)
+	if folk != null and folk.has_method("second_ware") and folk.second_ware() != "":
+		out.append(folk.second_ware())        # (once Rattlecrown has been beaten)
 	if folk != null and folk.has_method("shovel_for") and folk.shovel_for(who):
 		out.append("shovel")
 	if folk != null and folk.has_method("ware"):
@@ -109,6 +113,7 @@ func open(i: int) -> void:
 	who = i
 	is_open = true
 	row = 0
+	top = 0
 	note = ""
 	line = folk.greeting() if folk.has_method("greeting") else folk.SHOP_LINE
 	opened_at = t
@@ -196,6 +201,8 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_DOWN: step(0, 1)
 			JOY_BUTTON_DPAD_LEFT: step(-1, 0)
 			JOY_BUTTON_DPAD_RIGHT: step(1, 0)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		step(0, -1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
 		if hit >= 0:
@@ -262,6 +269,8 @@ func confirm() -> void:
 			say("Pip sews you the %s." % name_of(item), 3.5)
 		elif Wares.is_boots(item):
 			say("Bought %s for %d coins. Put them on in your inventory." % [Bag.name_of(item), cost], 4.0)
+		elif item == "cache_map":
+			say("Pip scratches a cross on your map.", 4.0)
 		elif Accessories.has(item):
 			say("Bought the %s for %d coins." % [Bag.name_of(item), cost], 3.5)
 		elif Armour.has(item):
@@ -291,7 +300,7 @@ func ask() -> void:
 
 ## The panel, for a stock of this many things.
 static func box(n: int) -> Rect2:
-	var rows_n := maxi(ceili(float(n) / float(COLS)), 1)
+	var rows_n := clampi(ceili(float(n) / float(COLS)), 1, ROWS_MOST)
 	var h := CARDS_AT + float(rows_n) * step_for(n) + FOOT
 	return Rect2(floorf((SCREEN.x - W) * 0.5), floorf((SCREEN.y - h) * 0.5) - 4.0, W, h)
 
@@ -299,6 +308,12 @@ static func box(n: int) -> Rect2:
 ## How far apart its rows are, for a stock of this many things.
 static func step_for(n: int) -> float:
 	return CARD_STEP if ceili(float(n) / float(COLS)) <= 5 else CARD_CLOSE
+
+
+## The first row that shows when the cursor is on thing k of n and `was` was the first until now.
+static func top_for(k: int, n: int, was: int) -> int:
+	var rows_n := ceili(float(n) / float(COLS))
+	return clampi(clampi(was, k / COLS - ROWS_MOST + 1, k / COLS), 0, maxi(rows_n - ROWS_MOST, 0))
 
 
 ## Where the stock's thing k of n is drawn, on a panel `r`.
@@ -423,6 +438,12 @@ func draw_ware(item: String, slot: Rect2) -> void:
 		ItemArt.draw_boss_edge(root, slot)
 
 
+## A small arrow, up (-1) or down (1).
+func _arrow(at: Vector2, way: float, col: Color) -> void:
+	for i in 3:
+		root.draw_rect(Rect2(at.x - float(i), at.y + way * (1.0 - float(i)), 1.0 + 2.0 * float(i), 1.0), col)
+
+
 func _draw_screen() -> void:
 	if not is_open or folk == null:
 		return
@@ -463,6 +484,7 @@ func _draw_screen() -> void:
 		# The old 32 px cell twice its size; the new look's 64 px cell (version 132) one to one, the same room.
 		var up := 64.0 / float(strip[3])
 		root.draw_texture_rect_region(actor.sheet, Rect2(x - 8.0, y + 22.0, fw * up, float(strip[3]) * up), Rect2(float(strip[0]) + fw * float(k), float(strip[1]), fw, float(strip[3])))
+	top = top_for(row, sold.size(), top)
 	var said := lines_of(pix, "\"" + line + "\"", Art.TEXT_SIZE, line_width())
 	for m in mini(said.size(), 4):
 		_words(pix, Vector2(x + FACE_W, y + 40.0 + 12.0 * float(m)), str(said[m]), Art.TEXT_SIZE, INK)
@@ -470,10 +492,16 @@ func _draw_screen() -> void:
 	# His stock: the inventory's slots with their pictures, names and prices, two to a row.
 	root.draw_string(silk, Vector2(x, y + STOCK_AT + 9.0), "STOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
 	var hw := ceilf(silk.get_string_size("STOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	root.draw_rect(Rect2(x + hw + 4.0, y + STOCK_AT + 6.0, w - hw - 4.0, 1.0), LINE)
-	for k in sold.size():
+	var rows_n := ceili(float(sold.size()) / float(COLS))
+	var more := rows_n > ROWS_MOST
+	root.draw_rect(Rect2(x + hw + 4.0, y + STOCK_AT + 6.0, w - hw - (28.0 if more else 4.0), 1.0), LINE)
+	if more:
+		# There is more above or below: two small arrows at the end of the line, bright on the side where it goes on.
+		_arrow(Vector2(x + w - 15.0, y + STOCK_AT + 6.0), -1.0, AMBER if top > 0 else FAINT)
+		_arrow(Vector2(x + w - 5.0, y + STOCK_AT + 6.0), 1.0, AMBER if top + ROWS_MOST < rows_n else FAINT)
+	for k in range(top * COLS, mini((top + ROWS_MOST) * COLS, sold.size())):
 		var item := str(sold[k])
-		var card := card_rect(r, k, sold.size())
+		var card := card_rect(r, k - top * COLS, sold.size())
 		var on := k == row
 		rects.append([card, k])
 		if not Plain.row(root, card, on):

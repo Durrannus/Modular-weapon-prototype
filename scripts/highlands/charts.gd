@@ -604,6 +604,13 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_stone(ci, at.round(), bool(m[1]))
+	# A buried cache that has been found and not dug: a small red cross, as Pip scratches it (nib.gd).
+	var den = game.den if game != null and "den" in game else null
+	if den != null and den.nib != null:
+		for c in den.nib.crosses():
+			var at: Vector2 = r.position + ((c as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_cross(ci, at.round())
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -622,6 +629,15 @@ func _draw_stone(ci: CanvasItem, c: Vector2, lit: bool) -> void:
 	ci.draw_rect(Rect2(c + Vector2(-3, -5), Vector2(6, 8)), PLATE)
 	ci.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 6)), INK if lit else SLIDE_COLS[0])
 	ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(2, 3)), FIRE_COLS[0] if lit else SLIDE_COLS[2])
+
+
+const CROSS_COL := Color("#a8483a")
+
+func _draw_cross(ci: CanvasItem, c: Vector2) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -3), Vector2(7, 7)), Color(PLATE, 0.75))
+	for k in range(-2, 3):
+		ci.draw_rect(Rect2(c + Vector2(k, k), Vector2(1, 1)), CROSS_COL)
+		ci.draw_rect(Rect2(c + Vector2(k, -k), Vector2(1, 1)), CROSS_COL)
 
 
 ## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a

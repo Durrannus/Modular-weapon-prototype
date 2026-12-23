@@ -121,7 +121,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 17, "the three stations make 17 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now)" % n)
+	_check(n == 18, "the three stations make 18 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")

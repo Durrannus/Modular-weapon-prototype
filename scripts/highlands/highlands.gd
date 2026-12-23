@@ -92,6 +92,9 @@ const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
+const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const Stashes := preload("res://scripts/highlands/stashes.gd")
+const Dowsing := preload("res://scripts/highlands/dowsing.gd")
 const Mites := preload("res://scripts/highlands/mites.gd")
 const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
@@ -158,6 +161,9 @@ var mite_plan: Array = []       # where they are, from the land as it was made
 var light_on                    # "Follow the light": the forge's light toward the Greenwood (greenwood_light.gd); null online
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
+var stashes                     # the accessory stashes (stashes.gd); null online
+var stash_plan: Array = []      # where they lie (StashPlan.make)
+var dowsing                     # the Dowsing Rod's glints (dowsing.gd); null online
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
 var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
@@ -279,6 +285,7 @@ func lay_land() -> void:
 		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
 		chest_plan.append_array(DeepPlan.chests(map, deep_plan))
 		pages_plan = PagesPlan.make(map, chest_plan, gorge_plan, fault_plan, den_plan)     # (the keepers' pages: they put nothing on the land)
+		stash_plan = StashPlan.make(map, chest_plan, den_plan, pages_plan)      # (nor do these)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -704,6 +711,20 @@ func _ready() -> void:
 		add_child(pages)
 		pages.setup(pages_plan)
 		pages.set_world_data(world_save)
+		stashes = Stashes.new()
+		stashes.name = "Stashes"
+		stashes.game = self
+		stashes.map = map
+		stashes.world = world
+		stashes.players = players
+		add_child(stashes)
+		stashes.setup(stash_plan)
+		stashes.set_world_data(world_save)
+		dowsing = Dowsing.new()
+		dowsing.name = "Dowsing"
+		dowsing.game = self
+		dowsing.players = players
+		add_child(dowsing)
 		mites = Mites.new()
 		mites.name = "Mites"
 		mites.game = self
@@ -1060,6 +1081,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(deep.world_data(), true)
 	if pages != null:
 		world_save.merge(pages.world_data(), true)
+	if stashes != null:
+		world_save.merge(stashes.world_data(), true)
 	if sparks != null:
 		world_save.merge(sparks.data(), true)
 	if light_on != null:
@@ -1452,6 +1475,8 @@ func _physics_process(delta: float) -> void:
 		deep.tick(delta)
 	if pages != null:
 		pages.tick(delta)
+	if dowsing != null:
+		dowsing.tick(delta)
 	if light_on != null:
 		light_on.tick(delta)
 	if mites != null:

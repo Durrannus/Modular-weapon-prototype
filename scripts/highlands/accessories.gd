@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## These are the twelve "found anywhere" accessories Darren approved on 17 November (the Game Bible's table: the
 ## names, shapes and effects are its own). Their numbers are first guesses for playtesting, and are in the lab.
-## The Dowsing Rod is listed but not handed out yet: the land has no buried caches for it to find.
+## The Dowsing Rod was listed but not handed out until the land had something for it to find (dowsing.gd).
 ##
 ## Nothing in here is random, and it knows nothing about the screen.
 
@@ -22,7 +22,7 @@ const ITEMS := {
 	"thorn_charm": {"name": "Thorn Charm", "cells": [[0, 0]], "text": "Enemies that hit you up close take a small hit back."},
 	"iron_bracer": {"name": "Iron Bracer", "cells": [[0, 0]], "text": "Enemy hits knock you back half as far."},
 	"wayfinders_compass": {"name": "Wayfinder's Compass", "cells": [[0, 0]], "text": "An arrow at the screen's edge points to the nearest place you have not explored."},
-	"dowsing_rod": {"name": "Dowsing Rod", "cells": [[0, 0], [0, 1]], "text": "Buried caches glint when you are close. (There are none to find yet.)"},
+	"dowsing_rod": {"name": "Dowsing Rod", "cells": [[0, 0], [0, 1]], "text": "It hums and what is hidden glints when you are close: buried caches, stashes, a keeper's remains."},
 	"prospectors_sieve": {"name": "Prospector's Sieve", "cells": [[0, 0], [1, 0]], "text": "Each ore you mine has a 1 in 4 chance to give one more."},
 	"bandolier": {"name": "Bandolier", "cells": [[0, 0], [0, 1], [0, 2]], "text": "Your active runes recharge 10% faster."},
 	"field_rations": {"name": "Field Rations", "cells": [[0, 0], [0, 1], [1, 1]], "text": "15% more health."},
@@ -30,9 +30,9 @@ const ITEMS := {
 ## The order lists show them in.
 const ORDER := ["tinkers_thimble", "hearthstone_pebble", "ashen_locket", "lucky_copper", "banner_pin", "thorn_charm", "iron_bracer", "wayfinders_compass",
 	"dowsing_rod", "prospectors_sieve", "bandolier", "field_rations"]
-## The ones that do what they say, and so can be found: every one but the Dowsing Rod.
+## The ones that can be found: all of them (the Dowsing Rod last, since there is something for it to find).
 const POOL := ["tinkers_thimble", "hearthstone_pebble", "ashen_locket", "lucky_copper", "banner_pin", "thorn_charm", "iron_bracer", "wayfinders_compass",
-	"prospectors_sieve", "bandolier", "field_rations"]
+	"prospectors_sieve", "bandolier", "field_rations", "dowsing_rod"]
 
 ## The numbers (the lab's page "Inventory").
 static var THIMBLE_DODGE := 1.2       # how much faster the dodge comes back

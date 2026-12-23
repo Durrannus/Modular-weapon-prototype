@@ -85,6 +85,7 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
+	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
 	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 }
 
@@ -543,6 +544,13 @@ static func _build_rows() -> void:
 	_add(p, g, "The first hunting pack comes after", "night:PROWL_FIRST", "s", 5.0, 0.0, 300.0)
 	_add(p, g, "Then one comes every (0 = none)", "night:PROWL_EVERY", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Hounds in a hunting pack", "night:PROWL_PACK", "n", 1.0, 1.0, 6.0)
+	_add(p, g, "Hounds in one, far out", "night:PROWL_OUT", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "The first bats come after", "night_bats:FIRST", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "Then some come every (0 = none)", "night_bats:EVERY", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Bats at once, at least", "night_bats:FLOCK_MIN", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "Bats at once, at most", "night_bats:FLOCK_MAX", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "They stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
+	_add(p, g, "A band far out has an elite this often", "rare_elites:CHANCE", "%", 0.01, 0.0, 1.0)
 	g = "Events in the Highlands"
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
@@ -882,6 +890,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Wanderer's Boots cost, in coins", "wares:BOOTS_PRICE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Wanderer's Boots: how much faster you walk", "wares:BOOTS_PACE", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "An empty bottle costs, in coins", "wares:BOTTLE_PRICE", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Feathered Boots: how much faster again", "wares:FEATHER_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A buried-cache map costs, in coins", "wares:MAP_PRICE", "", 1.0, 0.0, 1000.0)
 	g = "The waystones"
 	_add(p, g, "The Old Quarry's takes: stone", "wayplan:NEAR_COST/stone", "n", 1.0, 0.0, 99.0)
 	_add(p, g, "The Old Quarry's takes: tin bars", "wayplan:NEAR_COST/tin_bar", "n", 1.0, 0.0, 99.0)
@@ -917,6 +927,9 @@ static func _build_rows() -> void:
 	_add(p, g, "A cache's coins, at least", "nib:CACHE_COINS_MIN", "n", 1.0, 0.0, 500.0)
 	_add(p, g, "A cache's coins, at most", "nib:CACHE_COINS_MAX", "n", 1.0, 0.0, 500.0)
 	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Memory for everybody in a cache", "nib:CACHE_MEMORY", "n", 1.0, 0.0, 200.0)
+	_add(p, g, "Before he barks at the same hidden room again", "nib:WALL_AGAIN", "s", 5.0, 5.0, 600.0)
+	_add(p, g, "The Dowsing Rod reaches this far, in tiles", "dowsing:REACH", "", 1.0, 3.0, 40.0)
 	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
 	g = "Echo Gorge's bells"
 	_add(p, g, "Between two notes of the tune", "gorge:NOTE_GAP", "s", 0.05, 0.2, 4.0)

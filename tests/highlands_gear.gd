@@ -291,7 +291,7 @@ func _shapes() -> void:
 				ok = false
 		_check(ok and _as_set(Accessories.cells(id, 4)) == _as_set(Accessories.cells(id, 0)), "%s keeps its cells through every turn, inside its box and against its top left corner" % id)
 		_check(Accessories.turns(id) == (n > 1), "%s %s" % [id, "can be turned" if n > 1 else "is one cell: it has no turn"])
-	_check(Accessories.POOL.size() == 11 and not Accessories.POOL.has("dowsing_rod") and Accessories.POOL.all(func(id): return Accessories.has(id)), "every accessory but the Dowsing Rod can be found (there is nothing buried for it yet)")
+	_check(Accessories.POOL.size() == 12 and Accessories.POOL.has("dowsing_rod") and Accessories.POOL.all(func(id): return Accessories.has(id)), "every accessory can be found")
 	_check(not Accessories.has("stone") and not Accessories.has(3) and Accessories.name_of("mystery_thing") == "Mystery Thing", "(what is not an accessory is not taken for one)")
 
 
@@ -698,8 +698,8 @@ func _effects() -> void:
 	_check(got == gives, "and when they do not: the usual (%d)" % got)
 	Accessories.SIEVE_CHANCE = chance_was
 	_strip(g, 0)
-	# The Dowsing Rod is listed, can be worn, and does nothing yet.
-	_check(_wear(g, 0, "dowsing_rod") and Accessories.text_of("dowsing_rod").contains("none to find yet"), "the Dowsing Rod can be worn, and says there is nothing for it to find yet")
+	# The Dowsing Rod can be worn (what it finds: tests/highlands_finds.gd).
+	_check(_wear(g, 0, "dowsing_rod") and Accessories.text_of("dowsing_rod").contains("buried caches"), "the Dowsing Rod can be worn, and says what it finds")
 	await _leave(g)
 
 

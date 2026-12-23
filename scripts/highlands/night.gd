@@ -9,7 +9,7 @@ extends Node
 ##     (player.gd's take_damage asks `harder`);
 ##   - the moor's creatures stop waiting for a blow: a boar or a badger comes at whoever it sees, and a capercaillie
 ##     runs (pack.gd's `wild`);
-##   - and now and then (PROWL_FIRST seconds into the dark, then every PROWL_EVERY) a pack of PROWL_PACK hounds out
+##   - and now and then (PROWL_FIRST seconds into the dark, then every PROWL_EVERY) a pack of hounds out
 ##     hunting picks up the squad's scent: a howl and a line on the screen first, then HOWL_AHEAD seconds later they
 ##     come running from out of sight. Never in the safe hills round the cave (FoePlan.SAFE), never inside the
 ##     Scrapyard's walls or in a boss fight, and one pack at a time. Calm and out of sight, a prowling pack slips
@@ -38,7 +38,9 @@ static var HIT := 1.25             # and hit this many times as hard
 static var MEMORY := 1.5           # a kill in the dark gives this many times the Memory
 static var PROWL_FIRST := 20.0     # seconds into the dark before the first prowling pack picks up the scent ...
 static var PROWL_EVERY := 75.0     # ... and between one pack and the next (0: none come)
-static var PROWL_PACK := 3         # hounds in a prowling pack
+static var PROWL_PACK := 4         # hounds in a prowling pack ("hounds hunt in bigger packs": by day they go in twos to fours near in) ...
+static var PROWL_OUT := 5          # ... and far out, where the packs by day are up to five
+const OUT := 150.0                 # tiles from the cave: from here on it is far out
 const HOWL_AHEAD := 3.0            # seconds between the howl and the pack coming
 const PROWL_FAR := [520.0, 440.0, 600.0, 360.0]   # how far off they come from (world units; a tile is 32) ...
 const PROWL_UNSEEN := 380.0        # ... never nearer anybody than this
@@ -68,9 +70,11 @@ var howl_at := Vector2.INF         # where it will come from, found before the h
 var prowlers := {}                 # foes.packs key (always below 0) -> its Pack
 var prowls := 0                    # how many packs have come (the checks count them)
 var _key := -1
+var bats := preload("res://scripts/highlands/night_bats.gd").new()
 
 
 func _ready() -> void:
+	bats.night = self
 	for p in players:
 		if is_instance_valid(p):
 			p.night = self
@@ -99,7 +103,9 @@ func tick(delta: float) -> void:
 		if dark:
 			_say(str(WORDS["dark"]))
 			prowl_in = PROWL_FIRST
+			bats.dusk()
 	_prowl(delta)
+	bats.tick(delta)
 
 
 ## A hit on a player: harder in the dark if it came from one of the land's enemies out under the sky.
@@ -232,7 +238,7 @@ func _come(p) -> bool:
 	pack.reach = 200.0
 	foes.packs[key] = pack
 	prowlers[key] = pack
-	for k in maxi(PROWL_PACK, 1):
+	for k in pack_size(at):
 		var e = Make.make("hound", false)
 		if e == null:
 			continue
@@ -249,6 +255,11 @@ func _come(p) -> bool:
 	pack.wake()
 	prowls += 1
 	return true
+
+
+## How many come, for a pack that comes from `at`.
+func pack_size(at: Vector2) -> int:
+	return maxi(int(PROWL_OUT) if at.distance_to(Vector2(map.mouth) * TILE) > OUT * TILE else int(PROWL_PACK), 1)
 
 
 ## Where a pack after player p comes from: free ground PROWL_FAR off, out of everybody's sight, a short walk from p,

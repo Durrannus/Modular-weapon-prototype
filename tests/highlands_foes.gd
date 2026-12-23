@@ -34,6 +34,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Night := preload("res://scripts/highlands/night.gd")
+const NightBats := preload("res://scripts/highlands/night_bats.gd")
 const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -1367,6 +1368,7 @@ func _night() -> void:
 	_check(night.harder(10.0, e) == 10.0 and night.memory_share(e) == 1.0, "by day a bite is a bite and a kill is a kill")
 	LandLight.fixed = 1.0
 	Night.PROWL_EVERY = 0.0
+	NightBats.EVERY = 0.0          # (the bats of the night: tests/highlands_finds.gd)
 	await _frames(4)
 	_check(is_equal_approx(night.harder(10.0, e), 10.0 * Night.HIT) and is_equal_approx(night.memory_share(e), Night.MEMORY), "in the dark the land's enemies hit harder and their kills give more Memory")
 	_check(night.harder(10.0, roofed) == 10.0 and night.memory_share(roofed) == 1.0 and night.harder(10.0, null) == 10.0, "but not under the Scrapyard's roof, nor a trap's spikes")
@@ -1466,7 +1468,7 @@ func _night() -> void:
 	_check(t >= 0 and night.prowls == 1, "then the pack comes (%.1f s after the howl)" % (float(t) / 60.0))
 	if not night.prowlers.is_empty():
 		var prowl = night.prowlers.values()[0]
-		_check(prowl.members.size() == Night.PROWL_PACK and prowl.alert, "%d hounds, already hunting" % prowl.members.size())
+		_check(prowl.members.size() == night.pack_size(q.global_position) and prowl.alert, "%d hounds, already hunting" % prowl.members.size())
 		_check(prowl.members.all(func(h): return h.global_position.distance_to(q.global_position) > Night.PROWL_UNSEEN - 40.0), "out of sight when they came")
 		_check(foes.all().has(prowl.members[0]), "they are the land's enemies like any other")
 		t = await _wait(func(): return prowl.members.any(func(h): return h.global_position.distance_to(q.global_position) < 120.0), 900)
@@ -1526,6 +1528,7 @@ func _night() -> void:
 	g.world_save = {}          # (this land is not saved: nothing is written when it closes)
 	Night.PROWL_FIRST = 20.0
 	Night.PROWL_EVERY = 75.0
+	NightBats.EVERY = 60.0
 	g.queue_free()
 	await _frames(3)
 	_check(Pack.sight_share == 1.0 and not Pack.wild, "leaving the Highlands leaves the night behind")

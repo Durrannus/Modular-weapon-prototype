@@ -38,7 +38,7 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots",
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
 	"water_bottle", "hare_foot", "moor_moss"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
@@ -52,7 +52,8 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
 	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
 	# Getting around: granite, and what Pip sells besides.
-	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots",
+	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
+	"cache_map": "Buried-cache map",
 	# Potions (brews.gd).
 	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
 	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
@@ -113,7 +114,9 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"granite": "What a bronze pickaxe breaks granite into. For the Ironhide potion, at the brewing stand.",
 	"bottle": "Clear glass. Fill it at the water's edge or at a well: every potion is brewed in one.",
 	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
-	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster.",
+	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster. Five feathers better them.",
+	"feathered_boots": "Worn on your feet, on the Character page. You walk 10% faster.",
+	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",
 	"water_bottle": "Fresh water in a bottle. With heather and one thing more, the brewing stand makes a potion of it.",
 	"hare_foot": "Now and then a rock hare leaves one. For the Swiftfoot potion, at the brewing stand.",
 	"moor_moss": "Grows on damp ground, by the water and under rock. For the Mending potion, at the brewing stand.",
@@ -162,7 +165,7 @@ static func text_of(id: String) -> String:
 static func stack_of(id: String) -> int:
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
-	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id == "wanderer_boots" else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id in ["wanderer_boots", "feathered_boots"] else (POTIONS if id in USED else STACK)
 
 
 ## Is it a boss thing (drawn with the double gold edge)?

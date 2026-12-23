@@ -14,11 +14,13 @@ extends RefCounted
 static var BOOTS_PRICE := 40
 static var BOTTLE_PRICE := 2
 static var BOOTS_PACE := 0.05      # Wanderer's Boots: how much faster you walk
+static var FEATHER_PACE := 0.05    # ... and the Feathered Boots on top of that ("each stage keeps earlier stages' effects")
+static var MAP_PRICE := 25         # a buried-cache map, once Rattlecrown has been beaten (nib.gd `chart`)
 ## What he sews from, out of the buyer's own inventory.
 static var TAKES := {"pack_hide": {"hide_small": 6, "gut": 2}, "satchel_hide": {"hide_large": 3, "gut": 2}}
 
-const ORDER := ["pack_hide", "satchel_hide", "wanderer_boots", "bottle"]
-const BOOTS := ["wanderer_boots"]
+const ORDER := ["pack_hide", "satchel_hide", "wanderer_boots", "bottle", "cache_map"]
+const BOOTS := ["wanderer_boots", "feathered_boots"]      # one pair, made better stage by stage (stations.gd, the workbench)
 const SEWN := {
 	"pack_hide": {"name": "Hide Pack", "level": 1, "text": "A backpack Pip sews from hides: one more row of slots in your inventory."},
 	"satchel_hide": {"name": "Hide Satchel", "level": 1, "text": "Pip sews it from hides: your Accessory Satchel grows to 3 by 4."},
@@ -35,7 +37,7 @@ static func is_boots(item: String) -> bool:
 
 ## How much faster a pair of boots makes you walk, as a share.
 static func pace_of(boots: String) -> float:
-	return BOOTS_PACE if boots == "wanderer_boots" else 0.0
+	return (BOOTS_PACE if boots in BOOTS else 0.0) + (FEATHER_PACE if boots == "feathered_boots" else 0.0)
 
 
 static func price(item: String) -> int:
@@ -44,6 +46,8 @@ static func price(item: String) -> int:
 			return int(BOOTS_PRICE)
 		"bottle":
 			return int(BOTTLE_PRICE)
+		"cache_map":
+			return int(MAP_PRICE)
 	return 0
 
 
@@ -53,7 +57,26 @@ static func takes(item: String) -> Dictionary:
 
 ## Which of them player i is offered: all but what they have already.
 static func offered(folk, i: int) -> Array:
-	return ORDER.filter(func(item): return not owns(folk, i, item))
+	return ORDER.filter(func(item): return not owns(folk, i, item) and (item != "cache_map" or maps(folk)))
+
+
+## Has he a buried-cache map to sell? "After the boss: two accessories and a buried-cache map": while one lies unfound.
+static func maps(folk) -> bool:
+	return after_boss(folk) and _nib(folk) != null and _nib(folk).hidden() > 0
+
+
+static func after_boss(folk) -> bool:
+	return folk.crown() != null and int(folk.crown().beaten) > 0
+
+
+static func _nib(folk):
+	var den = folk.game.den if folk.game != null and "den" in folk.game else null
+	return den.nib if den != null else null
+
+
+## He marks one on the map, for everybody.
+static func mark(folk) -> bool:
+	return _nib(folk) != null and _nib(folk).chart()
 
 
 ## Has player i got it, so that another would do nothing? (A bottle: never.)
@@ -68,7 +91,7 @@ static func owns(folk, i: int, item: String) -> bool:
 		"satchel_hide":
 			return int(kit.satchel) >= int(SEWN[item]["level"])
 		"wanderer_boots":
-			return str(kit.boots) == item or bag.count(item) > 0
+			return BOOTS.any(func(b): return str(kit.boots) == b or bag.count(b) > 0)
 	return false
 
 

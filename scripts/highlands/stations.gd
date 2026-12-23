@@ -52,6 +52,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Near := preload("res://scripts/highlands/near_chests.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
@@ -86,6 +87,8 @@ const RECIPES := {
 		# weapon has one crafted grip, made at the anvil in each metal, and the rest are found.)
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
 		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
+		# "One pair, kept and upgraded through the game ... at the workbench": the pair you have, worn or not, becomes these.
+		{"key": "feathered_boots", "gives": "boots", "id": "feathered_boots", "n": 1},
 		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
@@ -142,7 +145,7 @@ static var NEEDS := {
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
 	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
-	"gut_string": {"gut": 2},
+	"gut_string": {"gut": 2}, "feathered_boots": {"wanderer_boots": 1, "feather": 5},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
@@ -409,7 +412,8 @@ func chests_by(i: int) -> Array:
 
 ## How many of a thing player i has for making something, in the inventory and the chests nearby.
 func have(i: int, item: String) -> int:
-	return int(tools.bag_of(i).count(item)) + Near.inside(_loot(), chests_by(i), item)
+	var worn := 1 if gear != null and Wares.is_boots(item) and str(gear.boots_of(i)) == item else 0      # (the pair on your feet is made better there)
+	return int(tools.bag_of(i).count(item)) + Near.inside(_loot(), chests_by(i), item) + worn
 
 
 ## What making it would take out of the chests nearby: {item: how many}.
@@ -419,7 +423,7 @@ func from_chests(i: int, key: String) -> Dictionary:
 		return out
 	var needs := needs_of(key)
 	for item in needs:
-		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))), Near.inside(_loot(), chests_by(i), str(item)))
+		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))) - (1 if gear != null and Wares.is_boots(str(item)) and str(gear.boots_of(i)) == str(item) else 0), Near.inside(_loot(), chests_by(i), str(item)))
 		if more > 0:
 			out[item] = more
 	return out
@@ -566,6 +570,8 @@ func has_it(i: int, key: String) -> bool:
 			return tools != null and int(tools.bag_of(i).pack) >= int(r["level"])
 		"satchel":
 			return gear != null and int(gear.kits[i].satchel) >= int(r["level"])
+		"boots":
+			return gear != null and (str(gear.boots_of(i)) == id or tools != null and tools.bag_of(i).count(id) > 0)
 		"tool":
 			if tools == null:
 				return false
@@ -618,12 +624,19 @@ func make(i: int, key: String) -> String:
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	var near := chests_by(i)
+	var worn: bool = str(r["gives"]) == "boots" and Wares.is_boots(str(gear.boots_of(i)))
 	for item in needs:
-		Near.take(_loot(), near, bag, str(item), int(needs[item]))
+		if not (worn and Wares.is_boots(str(item))):      # (the pair on your feet)
+			Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):
 		"item":
 			bag.add(id, int(r.get("n", 1)))
+		"boots":
+			if worn:
+				gear.kits[i].boots = id
+			else:
+				bag.add(id, 1)
 		"part":
 			(game.owned[i] as Array).append(id)
 		"pack":

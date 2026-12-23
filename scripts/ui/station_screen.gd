@@ -528,11 +528,15 @@ func _draw_screen() -> void:
 			for n in mini(lines_of(pix, note, Art.TEXT_SIZE, pw).size(), 2):
 				_words(pix, Vector2(px, foot - 12.0 + 12.0 * float(n)), str(lines_of(pix, note, Art.TEXT_SIZE, pw)[n]), Art.TEXT_SIZE, AMBER)
 		elif why != "":
-			var told := lines_of(pix, why, Art.TEXT_SIZE, pw)      # (too long for one line, it breaks before "(you have ...)", which was cut off)
+			# (No fuel: the wood's own picture stands before the words. The Bible: "first use shows 'needs fuel' with a wood icon".)
+			var burn: float = 20.0 if why.begins_with("It needs fuel") else 0.0
+			if burn > 0.0:
+				ItemArt.draw_small(root, "wood", Rect2(px - 1.0, foot - 19.0, 18.0, 18.0))
+			var told := lines_of(pix, why, Art.TEXT_SIZE, pw - burn)      # (too long for one line, it breaks before "(you have ...)", which was cut off)
 			if told.size() == 2 and " (" in why:
 				told = [why.get_slice(" (", 0), "(" + why.get_slice(" (", 1)]
 			for n in mini(told.size(), 2):
-				_words(pix, Vector2(px, foot + 12.0 * float(n + 1 - mini(told.size(), 2))), str(told[n]), Art.TEXT_SIZE, DIM)
+				_words(pix, Vector2(px + burn, foot + 12.0 * float(n + 1 - mini(told.size(), 2))), str(told[n]), Art.TEXT_SIZE, AMBER if burn > 0.0 else DIM)
 		else:
 			_words(pix, Vector2(px, foot), "Enter or A: make it", Art.TEXT_SIZE, AMBER)
 	else:

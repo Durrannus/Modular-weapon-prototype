@@ -1,0 +1,29 @@
+{
+ "note": "STAND-INS by tools/new_art/make_finds.py until proper art can be made (3 January 2027).",
+ "pieces": {
+  "bundle": {
+   "box": [
+    0,
+    0,
+    32,
+    26
+   ],
+   "foot": [
+    16,
+    22
+   ]
+  },
+  "open": {
+   "box": [
+    33,
+    0,
+    32,
+    26
+   ],
+   "foot": [
+    16,
+    22
+   ]
+  }
+ }
+}

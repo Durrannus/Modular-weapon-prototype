@@ -1,0 +1,63 @@
+{
+ "note": "Small pictures: STAND-INS by tools/new_art/make_finds.py.",
+ "sprites": {
+  "item_feathered_boots": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_feathered_boots": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_cache_map": {
+   "box": [
+    1,
+    18,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_cache_map": {
+   "box": [
+    18,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

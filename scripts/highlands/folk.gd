@@ -1159,6 +1159,16 @@ func ware() -> String:
 	return str(Accessories.POOL[posmod(int(map.seed_value) + level, Accessories.POOL.size())])
 
 
+## The second accessory, once Rattlecrown has been beaten ("after the boss: two accessories"): half the list on from the
+## first, so it is never the same one. "" before.
+func second_ware() -> String:
+	var first := ware()
+	if first == "" or not Wares.after_boss(self):
+		return ""
+	var n: int = Accessories.POOL.size()
+	return str(Accessories.POOL[(Accessories.POOL.find(first) + n / 2) % n])
+
+
 ## The piece of scrap armour player i is offered: the first of Armour.ORDER they have not got ("" if they have all).
 func armour_for(i: int) -> String:
 	if game == null or not ("gear" in game) or game.gear == null:
@@ -1238,6 +1248,11 @@ func buy(i: int, item: String) -> String:
 		return ""
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
+	if item == "cache_map":           # (nothing to carry: the cross goes on everybody's map)
+		if not Wares.maps(self) or not Wares.mark(self):
+			return "He knows of no more."
+		purse.coins = int(purse.coins) - cost
+		return ""
 	if tools.bag_of(i).room(item) < 1:
 		return "Your inventory is full."
 	purse.coins = int(purse.coins) - cost
@@ -1247,10 +1262,11 @@ func buy(i: int, item: String) -> String:
 	return ""
 
 
-## Does he offer player i a shovel? Once Nib has been won (nib.gd), to whoever has none.
+## Does he offer player i a shovel? Once Nib has been won or a cache found some other way (nib.gd: the Dowsing Rod, his
+## own map), to whoever has none.
 func shovel_for(i: int) -> bool:
 	var den = game.den if game != null and "den" in game else null
-	return den != null and den.nib != null and den.nib.won and tools != null and tools.bag_of(i).count("shovel") < 1
+	return den != null and den.nib != null and (den.nib.won or den.nib.crosses().size() > 0 or Wares.maps(self)) and tools != null and tools.bag_of(i).count("shovel") < 1
 
 
 ## The blueprints player i is offered: those that teach what they do not know yet.
@@ -2019,7 +2035,7 @@ func aim() -> String:
 	if str(q["id"]) == "hoard":
 		return "Open the King's hoard."
 	if str(q["id"]) == "twice":      # (version 124: his rings, until they are handed in)
-		return "Take Rattlecrown's rings to the forge."
+		return "Return to the forge."      # (the Bible's line; not what he wore, so the smith's shock at the thread stays)
 	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
 		return "Defeat Rattlecrown."
 	return "Find a way into the Scrapyard."

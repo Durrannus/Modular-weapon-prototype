@@ -1,0 +1,504 @@
+extends SceneTree
+## Checks for what the Game Bible had and the game had not (23 December): the Feathered Boots, the Dowsing Rod, what Pip
+## sells once Rattlecrown is beaten, accessory stashes, bats and bigger packs at night, a rare elite, Nib and the hidden
+## rooms, and the small words that went with them.
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_finds.gd [-- only=plans|boots|pip|rod|stash|nib|night|elite|saved]
+
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
+const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const Accessories := preload("res://scripts/highlands/accessories.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const Stations := preload("res://scripts/highlands/stations.gd")
+const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Night := preload("res://scripts/highlands/night.gd")
+const NightBats := preload("res://scripts/highlands/night_bats.gd")
+const RareElites := preload("res://scripts/highlands/rare_elites.gd")
+const Dowsing := preload("res://scripts/highlands/dowsing.gd")
+const Nib := preload("res://scripts/highlands/nib.gd")
+const Nav := preload("res://scripts/highlands/nav.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
+const Foe := preload("res://scripts/foes/foe.gd")
+const Shop := preload("res://scripts/ui/shop.gd")
+const Art := preload("res://scripts/art.gd")
+const Save := preload("res://scripts/save.gd")
+
+const TILE := 32.0
+const WORLD := 424242
+const SEEDS := [1, 7, 77, 4242]
+
+var fails := 0
+var checks := 0
+var only := ""
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	Save.root = "user://scratch_finds_checks"
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _until(done: Callable, most: int) -> int:
+	for i in most:
+		if done.call():
+			return i
+		await physics_frame
+	return -1
+
+
+func _game(seed_value: int, players := 1, foes := false, save := {}):
+	LandLight.fixed = 0.0
+	LandLight.night = 0.0
+	var g = Highlands.new()
+	var inputs: Array = []
+	for i in players:
+		inputs.append(PlayerInput.make("script"))
+	g.inputs = inputs
+	g.world_seed = seed_value
+	g.world_save = save
+	g.with_foes = foes
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	return g
+
+
+func _end(g) -> void:
+	root.remove_child(g)
+	g.queue_free()
+	await _frames(2)
+
+
+func _stand(p, feet: Vector2) -> void:
+	p.global_position = feet - Vector2(0, 14)
+	p.velocity = Vector2.ZERO
+	p.input.move = Vector2.ZERO
+	p.reset_physics_interpolation()
+
+
+func _prompt(g, text: String, i := 0) -> bool:
+	for it in g.interactables:
+		var words: String = str(it["words"].call(i)) if it.has("words") else str(it["text"])
+		if words == text and bool(it["can"].call(i)) and (it["at"] as Vector2).distance_to(g.players[i].global_position + Vector2(0, 14)) < float(it["radius"]):
+			return true
+	return false
+
+
+func _run() -> void:
+	await _frames(2)
+	for part in ["plans", "boots", "pip", "rod", "stash", "nib", "night", "elite", "saved"]:
+		if only in ["", part]:
+			await call("_" + part)
+	print("%s  the Bible's small missing things: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+# --- Where the stashes lie -------------------------------------------------------------------------------------------
+
+func _plans() -> void:
+	for seed_value in SEEDS:
+		var g = _game(seed_value)
+		await _frames(4)
+		var plan: Array = g.stash_plan
+		var mouth := Vector2(g.map.mouth)
+		_check(plan.size() >= 3 and plan.size() <= 5, "world %d: %d accessory stashes" % [seed_value, plan.size()])
+		_check(plan.all(func(s): return Vector2(s["tile"]).distance_to(mouth) > 50.0 and g.map.kind(s["tile"].x, s["tile"].y - 2) == LandMap.ROCK and g.map.walkable(s["tile"].x, s["tile"].y)),
+			"  each at the foot of the rocks, none near the cave")
+		var held := {}
+		for s in plan:
+			held[s["holds"]] = true
+		_check(held.size() == plan.size() and held.keys().all(func(id): return Accessories.POOL.has(id)), "  each with an accessory, no two the same")
+		_check(plan.all(func(s): return g.den.nib.caches.all(func(c): return Vector2(c["tile"]).distance_to(Vector2(s["tile"])) >= 9.0)), "  none on a buried cache")
+		await _end(g)
+
+
+# --- The Feathered Boots ------------------------------------------------------------------------------------------------
+
+func _boots() -> void:
+	var g = _game(WORLD, 2)
+	await _frames(4)
+	var st = g.stations
+	var bag = g.tools.bag_of(0)
+	var gear = g.gear
+	var p = g.players[0]
+	var key := "feathered_boots"
+	_check(not (key in st.keys_for("workbench", 0)), "nobody sees the recipe before they have held what it takes")
+	bag.add("wanderer_boots", 1)
+	bag.add("feather", 4)
+	_check(key in st.keys_for("workbench", 0), "with the boots and a feather it shows at the workbench")
+	_check(st.why_not(0, key) != "" and st.have(0, "feather") == 4, "five feathers are wanted (%s)" % st.why_not(0, key))
+	bag.add("feather", 3)
+	_check(gear.boots_on(0, "wanderer_boots") and st.have(0, "wanderer_boots") == 1 and bag.count("wanderer_boots") == 0, "the pair on your feet counts")
+	_check(st.make(0, key) == "" and gear.boots_of(0) == key and bag.count("feather") == 2 and bag.count(key) == 0, "made: the worn pair is the Feathered Boots now")
+	_check(is_equal_approx(gear.pace(p), 1.1), "and you walk 10% faster, the first stage's 5 kept")
+	_check(st.why_not(0, key) == "You have it already.", "once")
+	_check(Wares.owns(g.folk, 0, "wanderer_boots") and not ("wanderer_boots" in Wares.offered(g.folk, 0)), "Pip does not sell you the old pair again")
+	var other = g.tools.bag_of(1)
+	other.add("wanderer_boots", 1)
+	other.add("feather", 5)
+	_check(st.make(1, key) == "" and other.count(key) == 1 and other.count("wanderer_boots") == 0 and gear.boots_of(1) == "", "a pair in the inventory stays in the inventory")
+	_check(gear.boots_on(1, key) and is_equal_approx(gear.pace(g.players[1]), 1.1) and gear.boots_off(1) and other.count(key) == 1, "on and off like the others")
+	_check(Art.texture("items/feathered_boots_icon.png") != null and ItemArt.size("item_feathered_boots") == Vector2(16, 16), "they have their picture")
+	var kept: Dictionary = gear.kit_data(0)
+	gear.set_kit_data(0, {})
+	gear.set_kit_data(0, kept)
+	_check(gear.boots_of(0) == key, "and are in the character's save")
+	await _end(g)
+
+
+# --- Pip, once Rattlecrown has been beaten -------------------------------------------------------------------------------
+
+func _pip() -> void:
+	var g = _game(WORLD)
+	await _frames(4)
+	var folk = g.folk
+	var nib = g.den.nib
+	var purse = g.loot.purses[0]
+	folk.pip = 3
+	folk.kept_open = true
+	folk.shop.who = 0
+	var before: Array = folk.shop.items()
+	_check(folk.second_ware() == "" and not ("cache_map" in before) and before.filter(func(x): return Accessories.has(x)).size() == 1, "before the boss he has one accessory and no map")
+	purse.coins = 500
+	_check(folk.buy(0, "cache_map") != "" and purse.coins == 500, "(and sells none)")
+	folk.crown().beaten = 1
+	var after: Array = folk.shop.items()
+	var two: Array = after.filter(func(x): return Accessories.has(x))
+	_check(two.size() == 2 and two[0] != two[1] and "cache_map" in after, "after him: two accessories and a buried-cache map (%s)" % ", ".join(two))
+	_check(Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(Shop.box(after.size() + 4)), "and his panel still fits the screen (%d things)" % after.size())
+	var top := 0
+	var seen := true
+	for k in range(17) + range(16, -1, -1):
+		top = Shop.top_for(k, 17, top)
+		seen = seen and k / 2 >= top and k / 2 < top + Shop.ROWS_MOST
+	_check(seen and top == 0 and Shop.top_for(11, 12, 0) == 0, "with more than six rows it scrolls, and the picked thing always shows")
+	for level in 12:
+		g.levels.level = level
+		_check(folk.second_ware() != folk.ware(), "(level %d: never the same one twice)" % level)
+	g.levels.level = 0
+	_check("shovel" in after, "and a shovel for it, though nobody has won Nib")
+	_check(nib.crosses().is_empty(), "no cross on the map yet")
+	_check(folk.buy(0, "cache_map") == "" and purse.coins == 500 - Wares.MAP_PRICE and nib.crosses().size() == 1 and g.tools.bag_of(0).count("cache_map") == 0, "bought, a cross is on the map and nothing in the inventory")
+	var k: int = range(nib.caches.size()).filter(func(n): return nib.caches[n]["state"] == "found")[0]
+	_check(nib.caches[k]["node"].visible and nib.caches.all(func(c): return Vector2(c["tile"] - g.map.mouth).length() >= Vector2(nib.caches[k]["tile"] - g.map.mouth).length()), "it is the nearest to the cave")
+	g.tools.bag_of(0).add("shovel", 1)
+	var memory: int = purse.memory
+	_check(nib.dig(k, 0), "it can be dug up")
+	await _frames(100)
+	_check(purse.memory == memory + int(Nib.CACHE_MEMORY) and nib.crosses().is_empty(), "it holds Memory too, and the cross goes")
+	var spent: int = purse.coins
+	for n in 9:
+		folk.buy(0, "cache_map")
+	spent -= purse.coins
+	_check(nib.hidden() == 0 and not ("cache_map" in folk.shop.items()) and folk.buy(0, "cache_map") != "", "when all are known he has no more maps")
+	_check(spent == Wares.MAP_PRICE * 9 and nib.data()["caches"].size() == 10, "ten maps, ten caches, kept with the world")
+	await _end(g)
+
+
+# --- The Dowsing Rod -----------------------------------------------------------------------------------------------------
+
+func _rod() -> void:
+	_check(Accessories.POOL.has("dowsing_rod") and Accessories.POOL.size() == Accessories.ORDER.size(), "the rod can be found like the others")
+	var g = _game(WORLD)
+	await _frames(4)
+	var rod = g.dowsing
+	var nib = g.den.nib
+	var p = g.players[0]
+	var c: Dictionary = nib.caches[1]
+	_stand(p, c["at"] + Vector2(5.0 * TILE, 0))
+	g.tools.bag_of(0).add("dowsing_rod", 1)
+	await _frames(40)
+	_check(rod.wearers().is_empty() and rod.glints.is_empty() and not rod.visible, "carried, it does nothing")
+	_check(g.gear.wear(0, "dowsing_rod", 0, 0, 0), "in the satchel:")
+	await _frames(90)
+	_check(rod.glints.has("cache1") and float(rod.glints["cache1"][1]) > 0.9 and rod.visible, "a buried cache five tiles off glints")
+	_check(str(c["state"]) == "" and not c["node"].visible, "it is not found by that")
+	_check(rod._near < 6.0, "and the rod hums")
+	_stand(p, c["at"] + Vector2(TILE, 0))
+	var got := await _until(func(): return str(c["state"]) == "found", 60)
+	_check(got >= 0 and c["node"].visible and g.loot.said == Dowsing.SAYS, "walk over it and it is found (%s)" % g.loot.said)
+	_check(g.folk.shovel_for(0), "and Pip has a shovel for you, Nib or no Nib")
+	_stand(p, c["at"] + Vector2(Dowsing.REACH + 3.0, 0) * TILE)
+	got = await _until(func(): return not rod.glints.has("cache1"), 120)
+	_check(got > 20, "walk off and the glint fades, it is not cut off (%d ticks)" % got)
+	if not g.stash_plan.is_empty():
+		_stand(p, g.stashes.at(0) + Vector2(60, 40))
+		await _frames(80)
+		_check(rod.glints.has("stash0"), "a stash glints")
+		g.stashes.undo(0, 0)
+		await _frames(80)
+		_check(not rod.glints.has("stash0"), "until it is undone")
+	if g.pages.state.has("body"):
+		_stand(p, g.pages.at("body") + Vector2(60, 40))
+		await _frames(80)
+		_check(rod.glints.has("body"), "and so does the keeper who sat down")
+	await _end(g)
+
+
+# --- The stashes ----------------------------------------------------------------------------------------------------------
+
+func _stash() -> void:
+	var g = _game(WORLD, 2)
+	await _frames(4)
+	var s = g.stashes
+	var id: String = g.stash_plan[0]["holds"]
+	var p = g.players[0]
+	_stand(p, s.at(0) + Vector2(0, 26))
+	_stand(g.players[1], s.at(0) + Vector2(30, 30))
+	await _frames(4)
+	_check(_prompt(g, "Undo the bundle"), "you stand before a bundle")
+	_check(s.holds(g.stash_plan[0]["tile"]) and not s.holds(g.stash_plan[0]["tile"] + Vector2i(4, 0)), "nothing can be built on it")
+	_check(s.undo(0, 0) and g.loot.drops.has(id), "undone, the %s lies there in its beam, one for the squad" % Accessories.name_of(id))
+	_check(not s.undo(0, 0) and not _prompt(g, "Undo the bundle"), "once")
+	if g.stash_plan.size() > 1:
+		var next: String = g.stash_plan[1]["holds"]
+		for i in 2:
+			g.tools.bag_of(i).add(next, 1)
+		_stand(p, s.at(1) + Vector2(0, 26))
+		await _frames(2)
+		s.undo(0, 1)
+		_check(not g.loot.drops.has(next) and g.loot.said.contains("coins instead"), "one everybody has is coins instead (%s)" % g.loot.said)
+	await _end(g)
+
+
+# --- Nib at a hidden room ---------------------------------------------------------------------------------------------------
+
+func _nib() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var nib = g.den.nib
+	var p = g.players[0]
+	var nav = nib._nav()
+	nib.won = true
+	nib.owner_i = 0
+	var tried := 0
+	var room := -1
+	for v in g.map.veils.size():
+		var veil: Dictionary = g.map.veils[v]
+		if not bool(veil.get("hidden", false)) or veil.has("hut") or veil.has("cellar") or veil["wall"].x < 0:
+			continue
+		for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+			var o: Vector2i = veil["wall"] + d
+			if nav.is_free(o):
+				tried += 1
+				if room < 0:
+					room = v
+					_stand(p, (Vector2(o) + Vector2(0.5, 0.5)) * TILE)
+				break
+	_check(tried >= 3, "%d hidden rooms on this land have a wall he can stand before" % tried)
+	for c in nib.caches:
+		c["state"] = "dug"            # (none to run to first)
+	nib.at = p.global_position + Vector2(0, 14)
+	nib._be("follow")
+	var got := await _until(func(): return nib.mode == "wall_bark", 240)
+	_check(got >= 0 and nib._wall == room, "beside its wall he runs to it and barks (%d ticks)" % got)
+	_check(g.loot.said == Nib.SAYS["wall"] and not nib.can(0), "and you are told: %s" % g.loot.said)
+	_check(not g.map.opened.has(room), "the room is still there to be dug into")
+	got = await _until(func(): return nib.mode == "follow", 700)
+	_check(got >= 0, "then he is yours again")
+	await _frames(120)
+	_check(nib.mode == "follow", "and does not bark at the same wall over and over")
+	nib._walls.clear()
+	g.map.opened.append(room)
+	await _frames(60)
+	_check(nib.mode == "follow", "nor at a room that has been found")
+	_check(range(g.map.veils.size()).filter(func(v): return g.map.veils[v].has("hut") or g.map.veils[v].has("cellar")).size() > 0, "(the hut and the cellars are there, and he keeps quiet about them)")
+	await _end(g)
+
+
+# --- The night ----------------------------------------------------------------------------------------------------------------
+
+func _night() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(4)
+	var night = g.night
+	var bats = night.bats
+	var p = g.players[0]
+	Night.PROWL_EVERY = 0.0
+	NightBats.FIRST = 0.3
+	var mouth := Vector2(g.map.mouth) * TILE
+	_check(night.pack_size(mouth) == 4 and night.pack_size(mouth + Vector2(160.0 * TILE, 0)) == 5, "four hounds hunt together at night, five far out")
+	_stand(p, mouth + Vector2(0, 90))
+	LandLight.fixed = 1.0
+	await _frames(420)
+	_check(bats.flocks == 0, "no bats in the safe hills")
+	var out := _open(g, 55.0)
+	LandLight.fixed = 0.0
+	await _frames(4)
+	_stand(p, out)
+	g.rig.snap()
+	p.hp = 1000.0
+	p.max_hp = 1000.0
+	await _frames(200)
+	_check(bats.flocks == 0, "none by day")
+	LandLight.fixed = 1.0
+	var got := await _until(func(): return bats.pack != null, 900)
+	_check(got >= 0 and bats.flocks == 1, "in the dark, out on the moor, they come (%d ticks)" % got)
+	if bats.pack != null:
+		var flock: Array = bats.pack.members.duplicate()
+		_check(flock.size() >= 2 and flock.size() <= 3 and flock.all(func(b): return b.global_position.distance_to(p.global_position) > 600.0), "%d of them, from past the edge of the screen" % flock.size())
+		var memory: int = g.loot.purses[0].memory
+		var hp: float = p.hp
+		got = await _until(func(): return p.hp < hp, 1200)
+		_check(got >= 0, "they swoop and nip (%d ticks)" % got)
+		for b in flock:
+			if is_instance_valid(b) and not b.dead:
+				b.take_hit(99.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		await _frames(10)
+		_check(bats.pack == null and not g.foes.packs.has(NightBats.KEY) and g.loot.purses[0].memory == memory, "a blow kills one, and they leave nothing behind")
+	NightBats.EVERY = 0.5
+	bats.wait = 0.2
+	got = await _until(func(): return bats.pack != null, 900)
+	_check(got >= 0, "more come later")
+	LandLight.fixed = 0.0
+	await _frames(6)
+	_check(bats.pack == null and get_nodes_in_group("bats").all(func(b): return b.leaving or b.dead), "at dawn they are gone")
+	LandLight.fixed = 1.0
+	bats.wait = 0.2
+	await _until(func(): return bats.pack != null, 900)
+	_stand(p, mouth + Vector2(0, 90))
+	await _frames(6)
+	_check(bats.pack == null, "and when you are home")
+	NightBats.EVERY = 60.0
+	NightBats.FIRST = 40.0
+	Night.PROWL_EVERY = 75.0
+	# Round the fires: the same goblin, the same dice, by day and in the dark.
+	var foe = null
+	for i in g.foes.plan.size():
+		if str(g.foes.plan[i]["what"]) == "goblins" and not g.foes.plan[i].has("room"):
+			var pack = g.foes._wake(i)
+			if not pack.members.is_empty():
+				foe = pack.members[0]
+				break
+	_check(foe != null, "a goblin to watch")
+	if foe != null:
+		var kept: Array = Foe.fires
+		Foe.fires = [foe.home + Vector2(40, 0)]
+		var sat := {}
+		for dark in [false, true]:
+			Pack.wild = dark
+			sat[dark] = 0
+			for n in 400:
+				foe.life = "stand"
+				foe._next_life(foe._doings())
+				if foe.life in ["to_sit", "sit"]:
+					sat[dark] += 1
+		Pack.wild = false
+		Foe.fires = kept
+		_check(sat[true] > sat[false] * 1.8 and sat[true] > 240, "a goblin with a fire goes and sits at it far more at night (%d of 400 times, %d by day)" % [sat[true], sat[false]])
+	LandLight.fixed = 0.0
+	await _end(g)
+
+
+## Open ground this many tiles out from the cave, away from the enemies.
+func _open(g, far: float) -> Vector2:
+	var mouth := Vector2(g.map.mouth) * TILE
+	var best := mouth
+	var best_d := 0.0
+	for r in range(int(far), int(far) + 40, 3):
+		for s in 48:
+			var at := mouth + Vector2.from_angle(TAU * float(s) / 48.0) * float(r) * TILE
+			if not g.foes.nav.is_free(Nav.tile_of(at)) or g.foes.nav.steps(at, mouth) < 0:
+				continue
+			var near := INF
+			for gr in g.foes.plan:
+				near = minf(near, ((gr["home"] as Vector2) * TILE).distance_to(at))
+			if near > best_d:
+				best_d = near
+				best = Nav.middle_of(Nav.tile_of(at))
+	return best
+
+
+# --- A rare elite ----------------------------------------------------------------------------------------------------------------
+
+func _elite() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(4)
+	var foes = g.foes
+	var mouth := Vector2(g.map.mouth)
+	var can: Array = range(foes.plan.size()).filter(func(i): return RareElites.fits(foes.plan[i], mouth))
+	_check(can.size() >= 8, "%d bands on this land can have one now and then" % can.size())
+	_check(can.all(func(i): return (foes.plan[i]["home"] as Vector2).distance_to(mouth) >= FoePlan.ELITE_FAR and str(foes.plan[i]["site"]) == "" and not foes.plan[i].has("room") and not foes.plan[i].has("horn")),
+		"none near the cave, none of a named place's or the Scrapyard's")
+	# How often, over many comings of each.
+	var rare = RareElites.new()
+	rare.land = WORLD
+	var hits := 0
+	var n := 0
+	for i in can:
+		for k in 60:
+			rare.roll(i, foes.plan[i], mouth)
+			n += 1
+			if rare.group >= 0:
+				hits += 1
+				rare.over(rare.group)
+	_check(absf(float(hits) / n - RareElites.CHANCE) < 0.02, "about one coming in twenty (%d of %d)" % [hits, n])
+	RareElites.CHANCE = 1.0
+	foes.on = false
+	var a = foes._wake(can[0])
+	var b = foes._wake(can[1])
+	var elites: Array = a.members.filter(func(e): return e.elite)
+	_check(elites.size() == 1 and not elites[0].has_meta("horn"), "one of the band is an elite, with no piece of the Warhorn")
+	_check(b.members.all(func(e): return not e.elite), "and only one at a time in the whole land")
+	var who = elites[0]
+	var k: int = who.get_meta("member")
+	who.take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	await _frames(4)
+	_check(foes.rare.group == -1 and foes.fallen[can[0]].has(k), "beaten, it is over")
+	RareElites.CHANCE = 0.0
+	foes._sleep(can[0])
+	foes.fallen.clear()
+	a = foes._wake(can[0])
+	_check(a.members.all(func(e): return not e.elite) and a.members.size() == (foes.plan[can[0]]["members"] as Array).size(), "and the band comes back as it always was")
+	RareElites.CHANCE = 1.0
+	foes._sleep(can[1])
+	b = foes._wake(can[1])
+	_check(b.members.any(func(e): return e.elite), "(another may have one)")
+	foes._sleep(can[1])
+	_check(foes.rare.group == -1, "left behind, it is over too")
+	RareElites.CHANCE = 0.05
+	await _end(g)
+
+
+# --- The save, and the words ---------------------------------------------------------------------------------------------------------
+
+func _saved() -> void:
+	var g = _game(WORLD)
+	await _frames(4)
+	g.stashes.undo(0, 0)
+	g.den.nib.chart()
+	var world: Dictionary = g.stashes.world_data()
+	var nib: Dictionary = g.den.nib.data()
+	g.stashes.set_world_data({})
+	_check(not g.stashes.is_undone(0), "(an older world: every bundle is tied)")
+	g.stashes.set_world_data(JSON.parse_string(JSON.stringify(world)))
+	_check(g.stashes.is_undone(0) and not g.stashes.is_undone(1), "the world remembers which are undone")
+	for bad in [{"stashes": 3}, {"stashes": [1, [2], ["a", "b", 3]]}, {"stashes": [[0, 0]]}]:
+		g.stashes.set_world_data(bad)
+	_check(g.stashes.undone.is_empty(), "a broken save is no trouble")
+	_check(nib["caches"].size() == 1 and nib["caches"][0][2] == "found", "and the cross Pip made")
+	# Words.
+	var st = g.stations
+	g.tools.bag_of(0).add("tin_ore", 4)
+	_check(st.why_not(0, "tin_bar").begins_with("It needs fuel"), "no wood: %s" % st.why_not(0, "tin_bar"))
+	_check(ItemArt.size("item_wood") != Vector2.ZERO, "and the wood's picture stands before it")
+	await _end(g)
