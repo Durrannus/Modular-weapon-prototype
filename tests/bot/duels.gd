@@ -216,7 +216,7 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	pack.members.append(e)
 	for m in range(1, many):
 		var e2 = Make.make(f)
-		var at2: Vector2 = at + Vector2.from_angle(float(m) * 2.1) * 40.0
+		var at2: Vector2 = _beside(at, float(m) * 2.1)
 		e2.pack = pack
 		e2.nav = g.foes.nav
 		e2.home = at2
@@ -290,6 +290,16 @@ func _foe_spot(turn: float) -> Vector2:
 		if n >= 0 and n <= APART + 1 and nav.clear(spot, m):
 			return m
 	return spot + Vector2(APART * 32.0, 0.0)
+
+
+## A place for a packmate near the first one: a free tile it can see, else the first one's own place.
+func _beside(at: Vector2, turn: float) -> Vector2:
+	var nav = b._game().foes.nav
+	for s in 12:
+		var to := at + Vector2.from_angle(turn + float(s) * TAU / 12.0) * 40.0
+		if nav.is_free(Nav.tile_of(to)) and nav.clear(at, to):
+			return to
+	return at
 
 
 func report() -> Dictionary:
