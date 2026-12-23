@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MOUTH = "/mnt/project-files/art/hound-den-mouth-v1/pieces/den_mouth_narrow.png"
 INK = (24, 20, 26, 255)
+DUST = [(74, 72, 78, 255), (58, 57, 64, 255), (46, 45, 53, 255)]
 BONE = [(225, 214, 186, 255), (191, 177, 148, 255), (139, 124, 105, 255), (92, 80, 74, 255)]
 LEATHER = [(150, 104, 66, 255), (116, 76, 50, 255), (82, 54, 42, 255)]
 CLOTH = [(98, 108, 112, 255), (72, 80, 88, 255), (50, 55, 66, 255)]
@@ -42,53 +43,105 @@ def outlined(img, ink=INK):
 
 
 def long_bone(d, x0, y0, x1, y1):
-    d.line((x0, y0, x1, y1), fill=BONE[1], width=2)
-    d.line((x0, y0, x1, y1), fill=BONE[0], width=1)
+    """A bone lying: lit along the top, its two knuckles a pixel wider than the shaft."""
+    d.line((x0, y0 + 1, x1, y1 + 1), fill=BONE[2])
+    d.line((x0, y0, x1, y1), fill=BONE[1])
     for x, y in ((x0, y0), (x1, y1)):
-        d.rectangle((x - 1, y - 1, x + 1, y + 1), fill=BONE[0])
-        d.point((x + 1, y + 1), fill=BONE[2])
+        d.line((x, y - 1, x, y + 1), fill=BONE[1])
+        d.point((x, y - 1), fill=BONE[0])
+        d.point((x, y + 1), fill=BONE[3])
 
 
-def skull(d, x, y):
-    d.ellipse((x, y, x + 8, y + 7), fill=BONE[0])
-    d.rectangle((x + 2, y + 6, x + 7, y + 9), fill=BONE[1])
-    d.arc((x, y, x + 8, y + 7), 60, 200, fill=BONE[1])
-    for ex in (2, 6):
-        d.rectangle((x + ex, y + 3, x + ex + 1, y + 5), fill=INK)
-    d.point((x + 4, y + 6), fill=INK)
-    d.point((x + 3, y + 9), fill=BONE[3])
-    d.point((x + 5, y + 9), fill=BONE[3])
+def settle(im, seed, rows=4, reach=3):
+    """Sets a piece into the floor: dust drifted over its lowest rows, thinning upwards and out to the sides."""
+    rnd = random.Random(seed)
+    w, h = im.size
+    out = Image.new("RGBA", (w + reach * 2, h + 1))
+    out.paste(im, (reach, 0))
+    px = out.load()
+    low = {}
+    for x in range(out.width):
+        for y in range(out.height - 1, -1, -1):
+            if px[x, y][3]:
+                low[x] = y
+                break
+    for x in range(out.width):
+        near = [low[k] for k in range(x - reach, x + reach + 1) if k in low]
+        if not near:
+            continue
+        foot = max(near)
+        side = min(abs(x - k) for k in low)
+        for y in range(foot - rows + 1, min(foot + 2, out.height)):
+            if foot < h - 7:
+                continue
+            thick = (y - (foot - rows)) / (rows + 1.0) - side * 0.22 + rnd.uniform(-0.25, 0.2)
+            if thick > 0.62 or (thick > 0.4 and (x + y) % 2):
+                px[x, y] = DUST[0 if rnd.random() < 0.25 else (1 if rnd.random() < 0.7 else 2)]
+    return out
 
 
-def remains():
-    """Somebody who came this far, against the wall: a cloak, bones, a pack with its flap open and a snapped sword."""
-    im = Image.new("RGBA", (54, 26))
+def remains(bare=False):
+    """Somebody who came this far and sat down: a skull sunk in its hood, a cloak fallen open over the ribs, the legs
+    out in front, a pack at their side with a snapped blade in it (`bare`: the pack gone through)."""
+    im = Image.new("RGBA", (46, 36))
     d = ImageDraw.Draw(im)
-    d.polygon([(8, 20), (12, 11), (20, 8), (30, 9), (36, 14), (40, 21), (33, 24), (22, 22), (14, 24)], fill=CLOTH[1])
-    d.polygon([(12, 12), (20, 8), (30, 9), (34, 13), (24, 12), (16, 15)], fill=CLOTH[0])
-    d.line((17, 23, 21, 14), fill=CLOTH[2]); d.line((27, 22, 28, 13), fill=CLOTH[2]); d.line((34, 22, 31, 16), fill=CLOTH[2])
-    for k in range(4):                                   # ribs through the cloak
-        d.arc((17 + k * 4, 11, 23 + k * 4, 21), 190, 330, fill=BONE[0 if k % 2 else 1])
-    skull(d, 8, 5)
-    long_bone(d, 35, 20, 45, 23)
-    long_bone(d, 10, 22, 4, 17)
+    # the cloak, spread where they sat
+    d.polygon([(6, 32), (9, 22), (12, 13), (17, 8), (24, 8), (28, 13), (30, 22), (33, 32)], fill=CLOTH[1])
+    d.polygon([(6, 32), (9, 22), (12, 13), (15, 10), (14, 20), (11, 32)], fill=CLOTH[0])
+    d.polygon([(27, 13), (30, 22), (33, 32), (28, 32), (26, 20)], fill=CLOTH[2])
+    d.line((12, 24, 9, 32), fill=CLOTH[2]); d.line((30, 25, 31, 31), fill=INK)
+    # open down the front: the dark inside, and the ribs
+    d.polygon([(17, 14), (24, 14), (26, 27), (15, 27)], fill=INK)
+    for k, (l, r) in enumerate(((17, 24), (16, 24), (16, 25), (17, 25))):
+        y = 15 + k * 2
+        d.line((l, y, r, y), fill=BONE[2 if k > 1 else 1])
+        d.point((l, y + 1), fill=BONE[3]); d.point((r, y + 1), fill=BONE[3])
+    d.line((20, 14, 20, 24), fill=BONE[2])
+    # the hood, and the skull tipped to one side in it
+    d.polygon([(14, 12), (13, 6), (17, 1), (23, 0), (27, 4), (27, 11), (23, 14), (17, 14)], fill=CLOTH[1])
+    d.line((14, 7, 17, 2), fill=CLOTH[0]); d.line((17, 2, 22, 1), fill=CLOTH[0])
+    d.ellipse((15, 3, 25, 13), fill=INK)
+    d.ellipse((16, 4, 23, 10), fill=BONE[1])
+    d.arc((16, 4, 23, 10), 180, 290, fill=BONE[0])
+    d.rectangle((17, 10, 21, 12), fill=BONE[2])
+    d.rectangle((17, 7, 18, 8), fill=INK); d.rectangle((21, 7, 22, 8), fill=INK)
+    d.point((19, 9), fill=BONE[3]); d.point((18, 12), fill=INK); d.point((20, 12), fill=INK)
+    # the legs, out in front, one boot still on
+    long_bone(d, 17, 27, 9, 32); long_bone(d, 23, 27, 27, 32)
+    d.rectangle((26, 31, 31, 34), fill=LEATHER[2]); d.line((26, 31, 30, 31), fill=LEATHER[1])
     # the pack
-    d.rounded_rectangle((38, 7, 50, 19), 3, fill=LEATHER[1])
-    d.rectangle((39, 7, 49, 10), fill=LEATHER[0])
-    d.line((38, 13, 50, 13), fill=LEATHER[2])
-    d.rectangle((43, 12, 45, 15), fill=IRON[0])
-    d.line((49, 9, 49, 18), fill=LEATHER[2])
-    # what is left of a blade, stuck out of the pack
-    d.line((44, 6, 47, 0), fill=IRON[0], width=2); d.line((45, 7, 48, 1), fill=IRON[2])
-    return outlined(im)
+    d.polygon([(32, 20), (35, 17), (42, 17), (44, 20), (44, 32), (32, 32)], fill=LEATHER[1])
+    d.line((33, 20, 33, 31), fill=LEATHER[0]); d.line((43, 20, 43, 31), fill=LEATHER[2])
+    if bare:
+        d.polygon([(33, 20), (35, 17), (42, 17), (43, 20)], fill=INK)
+        d.polygon([(33, 21), (43, 21), (42, 26), (35, 27)], fill=LEATHER[2])
+    else:
+        d.polygon([(32, 20), (35, 17), (42, 17), (44, 20), (43, 24), (33, 24)], fill=LEATHER[0])
+        d.line((33, 24, 43, 24), fill=LEATHER[2]); d.rectangle((37, 23, 38, 26), fill=IRON[1])
+        d.line((38, 16, 41, 9), fill=IRON[1]); d.line((39, 16, 42, 9), fill=IRON[2]); d.point((41, 9), fill=IRON[0])
+    return settle(outlined(im, (30, 27, 34, 255)), 5)
 
 
 def bone_pile():
-    im = Image.new("RGBA", (28, 15))
+    im = Image.new("RGBA", (28, 13))
     d = ImageDraw.Draw(im)
-    long_bone(d, 3, 11, 13, 13); long_bone(d, 14, 12, 24, 10); long_bone(d, 6, 6, 17, 10)
-    long_bone(d, 12, 4, 22, 7); d.arc((8, 2, 20, 13), 200, 320, fill=BONE[1])
-    return outlined(im)
+    long_bone(d, 13, 4, 23, 6); long_bone(d, 6, 5, 15, 9); long_bone(d, 3, 10, 12, 10); long_bone(d, 15, 10, 24, 9)
+    return settle(outlined(im, (46, 41, 46, 255)), 8, 3)
+
+
+def bones(which):
+    """What lies about in the tunnels: gnawed bones, half sunk in the floor. Three kinds."""
+    im = Image.new("RGBA", (22, 11))
+    d = ImageDraw.Draw(im)
+    if which == 0:
+        long_bone(d, 3, 7, 12, 4); d.point((16, 7), fill=BONE[1]); d.line((15, 8, 18, 8), fill=BONE[2])
+    elif which == 1:                                     # a skull of something that was hunted
+        d.ellipse((4, 2, 11, 7), fill=BONE[1]); d.arc((4, 2, 11, 7), 180, 300, fill=BONE[0])
+        d.rectangle((10, 5, 15, 7), fill=BONE[1]); d.line((10, 8, 15, 8), fill=BONE[3])
+        d.point((8, 5), fill=INK); d.point((9, 5), fill=INK); d.point((14, 6), fill=INK)
+    else:                                                # two crossed, and a splinter
+        long_bone(d, 3, 3, 13, 8); long_bone(d, 5, 8, 12, 3); d.line((16, 6, 19, 5), fill=BONE[2])
+    return settle(outlined(im, (46, 41, 46, 255)), 20 + which, 3)
 
 
 def earth(dug):
@@ -197,12 +250,9 @@ def shovel(d):
 
 def main():
     preview = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else ""
-    pieces = {"mouth": (Image.open(MOUTH).convert("RGBA"), None), "remains": (remains(), None), "remains_bare": (remains(), None),
-              "bone_pile": (bone_pile(), None), "earth": (earth(False), None), "hole": (earth(True), None)}
-    # (searched: the pack is gone through, so its flap hangs and the blade is out of it)
-    bare = pieces["remains_bare"][0]
-    ImageDraw.Draw(bare).rectangle((43, 0, 52, 7), fill=(0, 0, 0, 0))
-    ImageDraw.Draw(bare).rectangle((40, 8, 50, 11), fill=INK)
+    pieces = {"mouth": (Image.open(MOUTH).convert("RGBA"), None), "remains": (remains(), None), "remains_bare": (remains(True), None),
+              "bone_pile": (bone_pile(), None), "earth": (earth(False), None), "hole": (earth(True), None),
+              "bones_0": (bones(0), None), "bones_1": (bones(1), None), "bones_2": (bones(2), None)}
     pad, x = 1, 0
     w = sum(p[0].width + pad for p in pieces.values())
     h = max(p[0].height for p in pieces.values())

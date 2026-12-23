@@ -316,10 +316,10 @@ static func _furnish(plan: Dictionary, line: Array, salt: int) -> void:
 			for x in range(r.position.x, r.end.x):
 				var t := Vector2i(x, y)
 				var edge := x == r.position.x or x == r.end.x - 1 or y == r.position.y or y == r.end.y - 1
-				if not taken.has(t) and edge and _hash(t, salt + 21) < 0.2:
+				if not taken.has(t) and edge and _hash(t, salt + 21) < 0.34:
 					bones.append(t)
 	for t: Vector2i in way:
-		if not taken.has(t) and not mid.has_point(t) and not deep.has_point(t) and _hash(t, salt + 22) < 0.09:
+		if not taken.has(t) and not mid.has_point(t) and not deep.has_point(t) and _hash(t, salt + 22) < 0.15:
 			bones.append(t)
 	plan["bones"] = bones
 
@@ -383,8 +383,6 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	for t: Vector2i in tiles(plan):
 		map.set_kind(t.x, t.y, LandMap.FLOOR)
 	map.sites["den"]["den_mouth"] = plan["mouth"]      # (snow.gd lays its trodden ground there and stands no mouth of its own)
-	for t: Vector2i in plan["bones"]:
-		map.stamp_thing({"n": "bones", "x": t.x * 16 + 8, "y": t.y * 16 + 11, "f": _hash(t, 3) < 0.5})
 
 
 ## Every tile of the tunnels.

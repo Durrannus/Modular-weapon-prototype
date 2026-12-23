@@ -75,6 +75,7 @@ func setup(plan_: Dictionary) -> void:
 		for t in DenPlan.tiles(plan):
 			inside[t] = true
 		_make_mouth()
+		_make_bones()
 	_make_groups()
 	_make_remains()
 	nib = Nib.new()
@@ -121,6 +122,18 @@ func _make_mouth() -> void:
 	mouth.position = mouth_foot() - Vector2(0, SORT_BIAS)
 	mouth.draws = func(n: Piece) -> void: put(n, "mouth", Vector2(0, SORT_BIAS))
 	world.add_child(mouth)
+
+
+## Gnawed bones along the walls, half sunk in the floor (flat on it: whoever walks there walks over them).
+func _make_bones() -> void:
+	for t: Vector2i in plan["bones"]:
+		var n := Piece.new()
+		n.z_index = -8
+		n.position = (Vector2(t) + Vector2(0.3 + 0.4 * DenPlan._hash(t, 5), 0.45 + 0.35 * DenPlan._hash(t, 6))) * TILE
+		var name_ := "bones_%d" % int(DenPlan._hash(t, 3) * 3.0)
+		n.scale.x = -1.0 if DenPlan._hash(t, 4) < 0.5 else 1.0
+		n.draws = func(p: Piece) -> void: put(p, name_, Vector2.ZERO)
+		world.add_child(n)
 
 
 func in_tunnels(at: Vector2) -> bool:
