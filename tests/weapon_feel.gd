@@ -17,6 +17,7 @@ const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const Player := preload("res://scripts/player.gd")
 const Forge := preload("res://scripts/ui/swing_forge.gd")
 const Art := preload("res://scripts/art.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
 
 const KINDS := {"sword": "SHAPES", "bow": "BOW_SHAPES", "hammer": "HAMMER_SHAPES", "staff": "STAFF_SHAPES"}
 const MIDDLE := {"sword": "broadsword", "bow": "shortbow", "hammer": "maul", "staff": "apprentice"}
@@ -46,7 +47,7 @@ func _frames(n: int) -> void:
 
 
 ## No blow hits clearly beyond its streak (the Overseer, 22 December 2026): each move with pictures of its own, for
-## every type that uses it, against how far its streak is drawn on the way to the right, within `PAST` picture pixels.
+## every type that uses it, against how far its streak is drawn on the way to the right, within `PAST` window pixels, in the Highlands (where the player is three quarters the size).
 ## The approved slash and slam stay as they are drawn; how far those hit past their pictures is only told.
 const PAST := 10.0
 func _streaks() -> void:
@@ -62,7 +63,7 @@ func _streaks() -> void:
 					continue
 				var blow: String = names[k % names.size()]
 				var info: Dictionary = Player.MOVES[move]
-				var hits: float = (Player.BASE_REACH + Player.REACH_MARGIN) * float(type.get("reach", 1.0)) * float(info.get("reach", 1.0)) / Art.NEW_PX
+				var hits: float = (Player.BASE_REACH + Player.REACH_MARGIN) * float(type.get("reach", 1.0)) * float(info.get("reach", 1.0)) * Highlands.PLAYER_SIZE / Art.NEW_PX
 				var own: Dictionary = HandArt.blow_info("man", kind, blow)
 				if own.is_empty() or told.has(blow):
 					continue

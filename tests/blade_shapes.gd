@@ -199,14 +199,14 @@ func _run() -> void:
 	for e in [r1, r2, r3, off]:
 		e.queue_free()
 	await _frames(2)
-	# The lunge reaches a tenth further than the thrusts, and doesn't move you.
-	var far = _slime(Vector2(p._hit_reach() * 1.1 + 12.0 - 4.0, 0))
+	# The lunge reaches a quarter further than the thrusts, and doesn't move you.
+	var far = _slime(Vector2(p._hit_reach() * 1.25 + 12.0 - 4.0, 0))
 	await _frames(2)
 	var before: Vector2 = p.global_position
 	await _swings(2)
 	var two: float = _lost(far)
 	await _swings(3)
-	_check(two == 0.0 and _lost(far) > 0.0, "Rapier: only the lunge reaches an enemy a tenth further out")
+	_check(two == 0.0 and _lost(far) > 0.0, "Rapier: only the lunge reaches an enemy a quarter further out")
 	_check(p.global_position.distance_to(before) < 1.0, "Rapier: the lunge doesn't carry you forward")
 	far.queue_free()
 	await _frames(2)

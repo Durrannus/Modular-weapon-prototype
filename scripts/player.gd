@@ -98,7 +98,7 @@ static var MOVES := {
 	# you into the enemy (Darren, 9 November).
 	"thrust": {"windup": 0.06, "time": LIGHT, "shape": "line", "width": 13.0, "max_hits": 2, "power": 1.0, "knock": 200.0, "stun": 0.12, "freeze": 0.04,
 		"curve": [0.0, 0.0, 4.0, 26.0], "smear": "thrust_smear"},
-	"long_thrust": {"windup": 0.14, "time": HEAVY, "shape": "line", "width": 15.0, "max_hits": 2, "reach": 1.1, "power": 1.1, "knock": 340.0, "stun": 0.25, "freeze": 0.08, "shake": 8.0,
+	"long_thrust": {"windup": 0.14, "time": HEAVY, "shape": "line", "width": 15.0, "max_hits": 2, "reach": 1.25, "power": 1.1, "knock": 340.0, "stun": 0.25, "freeze": 0.08, "shake": 8.0,
 		"curve": [0.0, 0.0, 0.0, 32.0], "smear": "thrust_smear", "big": true},
 	# Falchion: chop, chop, cleave. Everything shoves hard, and the cleave staggers.
 	"chop": {"windup": 0.08, "time": LIGHT, "shape": "arc", "arc": 110.0, "power": 1.0, "knock": 430.0, "stun": 0.2, "freeze": 0.06, "shake": 4.0,
