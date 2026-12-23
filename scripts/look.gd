@@ -113,14 +113,16 @@ static func clean_name(words: String) -> String:
 ## The sheet `rel` ("body/man_walk_down.png") as this look has it. The approved picture itself when the look changes
 ## nothing in it, or when the sheet has no list.
 static func texture(rel: String, look: Dictionary) -> Texture2D:
-	var k := key(look)
-	if k == "":
+	if key(look) == "":
 		return Art.texture(rel)
-	var name := "%s|%s|%s" % [rel, look.get("body", ""), k]
+	var name := _name(rel, look)
 	if _made.has(name):
 		return _made[name]
-	var tex := _colour(rel, look)
-	_made[name] = tex if tex != null else Art.texture(rel)
+	var how := plan(rel, look)
+	var img: Image = painted(how) if not (how["layers"] as Array).is_empty() else null
+	if img != null:
+		baked += 1
+	_made[name] = ImageTexture.create_from_image(img) if img != null else Art.texture(rel)
 	return _made[name]
 
 
@@ -138,42 +140,72 @@ static func _index(list: String) -> Dictionary:
 	return _lists[list]
 
 
-## A sheet's pixels in one list: [places and colours (one number each: how far on from the last place * 1024 + colour), the colours themselves:
-## [[the colour as drawn, which piece it is], ...]], or [].
-static func _pixels(list: String, rel: String) -> Array:
-	var e: Dictionary = _index(list).get("sheets", {}).get(rel, {})
-	if e.is_empty():
-		return []
-	var f := FileAccess.open(Art.ART_DIR + DIR + list + ".bin", FileAccess.READ)
-	if f == null:
-		return []
-	f.seek(int(e["at"]))
-	var packed := f.get_buffer(int(e["bytes"]))
-	return [packed.decompress(int(e["count"]) * 4, FileAccess.COMPRESSION_DEFLATE).to_int32_array(), e["colours"]]
-
-
-static func _colour(rel: String, look: Dictionary) -> Texture2D:
+## What it takes to colour a sheet: {path, layers: [{file, at, bytes, count, ink}, ...]}; no layers when the look changes
+## nothing in it. (Worked out on the game's own thread; `painted` may run on another.)
+static func plan(rel: String, look: Dictionary) -> Dictionary:
+	var out := {"path": Art.ART_DIR + rel, "layers": []}
+	if key(look) == "":
+		return out
 	var body := str(look.get("body", BODIES[0]))
-	var layers: Array = [_pixels(body, rel)]
+	var lists: Array = [body]
 	if str(look.get("cut", OWN)) != OWN:
-		layers.append(_pixels("%s_%s" % [body, look["cut"]], rel))
-	layers = layers.filter(func(l): return not l.is_empty())
-	if layers.is_empty():
-		return null
-	var img := Art.image(Art.ART_DIR + rel)
-	if img == null:
-		return null
+		lists.append("%s_%s" % [body, look["cut"]])
+	for list in lists:
+		var e: Dictionary = _index(list).get("sheets", {}).get(rel, {})
+		if not e.is_empty():
+			out["layers"].append({"file": Art.ART_DIR + DIR + str(list) + ".bin", "at": int(e["at"]), "bytes": int(e["bytes"]), "count": int(e["count"]), "ink": _inks(e["colours"], look, body)})
+	return out
+
+
+## The body's small sheets, everything but the weapons' and the tools': walking, dodging, lying, grabbed, the loose fists.
+static func small_sheets(body: String) -> Array:
+	return (_index(body).get("sheets", {}) as Dictionary).keys().filter(func(rel): return not str(rel).contains("/hand/") and not str(rel).contains("/tools/"))
+
+
+## The picture of a plan, or null. Touches nothing but its plan and the files, so any thread may do it.
+static func painted(what: Dictionary) -> Image:
+	var img := Art.image(what["path"])
+	if img == null or (what["layers"] as Array).is_empty():
+		return img
 	img.convert(Image.FORMAT_RGBA8)
 	var px := img.get_data().to_int32_array()
-	for l in layers:
-		var ink := _inks(l[1], look, body)
-		var at: PackedInt32Array = l[0]
+	for l in what["layers"]:
+		var ink: PackedInt32Array = l["ink"]
 		var p := 0
-		for v in at:
+		for v in _places(l["file"], l["at"], l["bytes"], l["count"]):
 			p += v >> 10
 			px[p] = ink[v & 1023]
-	baked += 1
-	return ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, px.to_byte_array()))
+	return Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, px.to_byte_array())
+
+
+## Is this sheet, for this look, there already?
+static func has(rel: String, look: Dictionary) -> bool:
+	return Art.has_loaded(rel) if key(look) == "" else _made.has(_name(rel, look))
+
+
+## Keeps a picture that was made ahead (scripts/look_ahead.gd), unless somebody could not wait for it.
+static func keep(rel: String, look: Dictionary, img: Image) -> void:
+	if img == null or has(rel, look):
+		return
+	if key(look) == "":
+		Art.keep(rel, ImageTexture.create_from_image(img))
+	else:
+		baked += 1
+		_made[_name(rel, look)] = ImageTexture.create_from_image(img)
+
+
+static func _name(rel: String, look: Dictionary) -> String:
+	return "%s|%s|%s" % [rel, look.get("body", ""), key(look)]
+
+
+## Where a sheet's pixels are and which of its list's colours each has: one number each, how far on from the last place
+## * 1024 + the colour.
+static func _places(file: String, at: int, bytes: int, count: int) -> PackedInt32Array:
+	var f := FileAccess.open(file, FileAccess.READ)
+	if f == null:
+		return PackedInt32Array()
+	f.seek(at)
+	return f.get_buffer(bytes).decompress(count * 4, FileAccess.COMPRESSION_DEFLATE).to_int32_array()
 
 
 ## What each of a list's colours becomes, as the picture's own numbers.

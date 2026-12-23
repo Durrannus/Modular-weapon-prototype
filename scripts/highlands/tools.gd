@@ -646,6 +646,21 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## The sheets of the tools on player i's belt, with the legless ones (highlands.gd `ahead_all`).
+func belt_sheets(i: int) -> Array:
+	var who := str(players[i].character)
+	var out: Array = []
+	for tool in TOOLS:
+		var make := str(hands[i].belt.get(tool, ""))
+		for m in [make, "basic"] if make != "" and who in moves().get("bodies", []) else []:
+			var name := "body/tools/%s_%s_%s" % [who, m, tool]
+			if FileAccess.file_exists(Art.ART_DIR + name + ".png"):
+				out.append(name + ".png")
+				out.append(name + "_up.png")
+				break
+	return out
+
+
 ## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
 ## feet, rest}, or {} (no tool in hand, a character without the sheets, or a tool with none). `rest` (version 142): it is
 ## only held, so the move's first frame, "ready". With the legless sheet and the

@@ -153,16 +153,26 @@ static func look(body: String, weapon: Dictionary, blow := "", dress := {}) -> D
 	return out
 
 
-## Colours the body's sheets of one blow now ("" is the kind's own), so that the first swing of a fight does not have to
-## (scripts/look.gd; 23 December 2026). Costs nothing for sheets that are there already.
-static func warm(body: String, kind: String, blow: String, dress: Dictionary) -> void:
+## The sheets `look` and `_stride_look` take for one blow of a weapon ("" is the kind's own): [those with the body on them,
+## those without (the streak)]. scripts/look_ahead.gd gets them ready before the fight.
+static func sheets(body: String, weapon: Dictionary, blow: String) -> Array:
+	var kind := str(weapon.get("weapon", "sword"))
 	var rig: Dictionary = book().get("bodies", {}).get(body, {}).get(kind, {}) if blow == "" else blow_info(body, kind, blow)
 	if rig.is_empty():
-		return
+		return [[], []]
 	var name := "%s_%s" % [body, kind] if blow == "" else "%s_%s_%s" % [body, kind, blow]
-	for end in ["under", "over"] + (["top"] if rig.get("top", false) else []):
-		Look.texture(DIR + "%s_%s.png" % [name, end], dress)
-	_stride_look(body, name.trim_prefix(body + "_"), {} if blow == "" else rig.get("stride", {}), dress)
+	var out: Array = [DIR + name + "_under.png", DIR + name + "_over.png"]
+	if rig.get("top", false):
+		out.append(DIR + name + "_top.png")
+	var who: Dictionary = stride_book().get("bodies", {}).get(body, {})
+	var k: Dictionary = who.get(name.trim_prefix(body + "_"), {} if blow == "" else rig.get("stride", {}))
+	if not k.is_empty() and not (who.get("legs", {}) as Dictionary).is_empty():
+		out.append(DIR + str(who["legs"]["file"]))
+		out.append(DIR + name + "_up.png")
+		if k.get("over", false):
+			out.append(DIR + name + "_up_over.png")
+	var shape := HeldArt.head_shape(weapon)
+	return [out, [DIR + name + "_fx" + ("_" + shape if shape in (rig.get("fx_shapes", []) as Array) else "") + ".png"] if rig.get("fx", false) else []]
 
 
 ## A bow's look with the arrow just gone from it: at column `col` (the full draw) the string straight and no arrow on it.

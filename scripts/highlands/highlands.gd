@@ -478,6 +478,8 @@ func _ready() -> void:
 		players[i].spawn_point = players[i].position
 		players[i].light.enabled = false      # the small light everyone carries in the cave: it is daylight out here
 	_arm()
+	for i in players.size():
+		ahead_all.call_deferred(i)            # (once everything they carry is there)
 	tools = Tools.new()
 	tools.game = self
 	tools.map = map
@@ -1013,15 +1015,25 @@ func weapon_stats(i: int) -> Dictionary:
 	return {} if hands_empty(i) else builds[i].compute()
 
 
-## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.
-## A new character made on the pick screen (and anyone who is not saved): since version 103 the tin weapons the cave
-## hands out, all four, each with its first rune, owning only their parts (SwingBuild.TIN_KIT; fix list group 6, Claude's
-## choice). Until then it was the arena's iron test weapons with every part; a character saved that way keeps them.
+## (game_base.gd) A saved character's own look and name.
 func looks_of(i: int) -> Dictionary:
 	var c: Dictionary = characters[i] if i < characters.size() else {}
 	return super(i) if c.is_empty() else {"look": Look.clean(c.get("look"), CHARACTERS[i % CHARACTERS.size()]), "name": Look.clean_name(str(c.get("name", "")))}
 
 
+## (game_base.gd) Up here the tools on the belt too.
+func ahead_all(i: int) -> void:
+	super(i)
+	if tools != null and i < tools.hands.size():
+		for name in tools.belt_sheets(i):
+			look_ahead.want([name], {})            # (`move_sheet` looks at the drawn one to see that it is there)
+			look_ahead.want([name], players[i].look)
+
+
+## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.
+## A new character made on the pick screen (and anyone who is not saved): since version 103 the tin weapons the cave
+## hands out, all four, each with its first rune, owning only their parts (SwingBuild.TIN_KIT; fix list group 6, Claude's
+## choice). Until then it was the arena's iron test weapons with every part; a character saved that way keeps them.
 func _arm() -> void:
 	var got: Array = carry.get("builds", [])
 	while characters.size() < players.size():
