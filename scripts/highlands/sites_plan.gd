@@ -86,10 +86,12 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 
 
 
-## The flowers that grew where something lies now are gone for good: nobody picks one out of a hut's floor. After a save's
+## The flowers that grew where something lies now are gone for good: nobody picks one out of a hut's floor. No drift of
+## wild plants is painted there either (`LandMap.tidy`). After a save's
 ## changes, which bring their own picked flowers.
 static func trample(map: LandMap, plan: Dictionary) -> void:
 	var now := map.picked.duplicate()
+	var tidy := map.tidy.duplicate()
 	var on: Array = []
 	for s in plan.get("sites", []):
 		on.append(ground(s["kind"], s["tile"], s["flip"]))
@@ -99,9 +101,11 @@ static func trample(map: LandMap, plan: Dictionary) -> void:
 	for r: Rect2i in on:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
+				tidy[Vector2i(x, y)] = true
 				for c in LandGrow.flower_clumps(map, x, y):
 					now[LandMap.plant_key(int(c[0]), int(c[1]))] = LandMap.NEVER
 	map.picked = now
+	map.tidy = tidy
 
 
 ## What the world's save keeps: plain numbers.

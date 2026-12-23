@@ -435,7 +435,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			elif not snow.is_empty() and snow_px(m, px, py):
 				continue          # (the same test for a neighbour's dressing that reaches in: no seam at the chunk's edge)
 			var near_foot := int(FY0[ri]) < 30
-			if k == LandMap.SCRUB:
+			if k == LandMap.SCRUB and not m.tidy.has(Vector2i(gtx, gty)):
 				_put(out, O, FL, "gorse", h >> 9, px - ox, py - oy, ox, oy)
 			elif k == LandMap.SCREE:
 				# (the places builder, 23 December, for the Overseer: "scattered so evenly it looks stamped")
@@ -1506,7 +1506,7 @@ static func _drift(m: LandMap, out: PackedByteArray, O: PackedByteArray, kind: S
 		var y := cy + (hj >> 6) % 25 - 12
 		var tx := floori(float(x + ox) / T)
 		var ty := floori(float(y + oy) / T)
-		var ok := true
+		var ok := not m.tidy.has(Vector2i(tx, ty))     # (nothing wild in a hut, a pen or a stream)
 		for dj in range(-1, 2):
 			for di in range(-1, 2):
 				var k := m.kind(tx + di, ty + dj)

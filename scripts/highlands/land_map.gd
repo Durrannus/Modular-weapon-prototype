@@ -109,6 +109,11 @@ func copper_at(x: int, y: int) -> bool:
 ## every opening of the world.
 var keeps: Array = []
 
+## Tiles somebody keeps clear, or that water runs over (sites_plan.gd: a hut's floor, a pen, a stream): tile -> true. The
+## painter lets no drift of wild plants stand on them. Swapped for a new one, never changed in place; worked out again on
+## every opening of the world.
+var tidy: Dictionary = {}
+
 ## Plants gathered by hand (version 84; Darren, 29 November: "I want flowers to be gatherable too"): a heather bush (one
 ## of `plants`) or a flower (one of the tall clumps in a bed, land_grow.gd flower_clumps()) -> the world's `age` when it
 ## grows back. A gathered plant is painted as what it leaves in the ground. The dictionary is only ever swapped for a
@@ -201,6 +206,7 @@ func frozen(same = null) -> RefCounted:
 	f.walled = walled
 	f.trodden = trodden
 	f.granite = granite
+	f.tidy = tidy
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled
 	f.gone = gone.duplicate() if same == null else same.gone

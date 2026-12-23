@@ -353,6 +353,40 @@ func _moor() -> void:
 	_check(right, "rubble, bones, scrap heaps, the post and the barrel have their pieces, and snowy ones (the barrel is the Roost's, which has none)")
 	_check(Painted.painted_in.has("rubble") and Painted.painted_in.has("bones") and not Painted.painted_in.has("barrel") and not Painted.painted_in.has("heap_0"),
 			"rubble and bones are painted into the ground; barrels, heaps and posts stand on it")
+	# No drift of wild plants on what somebody keeps clear, or in a stream (the Overseer, 23 December).
+	var kept := true
+	var ground: Array = []
+	for x in g.sites_plan["sites"]:
+		var r := SitesPlan.ground(x["kind"], x["tile"], x["flip"])
+		for y in range(r.position.y, r.end.y):
+			for i in range(r.position.x, r.end.x):
+				ground.append(Vector2i(i, y))
+	for x in g.sites_plan["streams"]:
+		ground.append_array(SitesPlan.covered(x["tile"], x["shape"], x["flip"]))
+	for t in ground:
+		kept = kept and g.map.tidy.has(t)
+	_check(ground.size() > 60 and kept and g.map.frozen().tidy.size() == g.map.tidy.size(), "the painter is told of every tile of a site or a stream (%d)" % ground.size())
+	var m: LandMap = g.map
+	var had := m.tidy
+	var grew := [0, 0]
+	for k in 2:
+		for x in g.sites_plan["sites"]:
+			var c := Vector2i(x["tile"])
+			var all_round := {}
+			for j in range(-4, 5):
+				for i in range(-4, 5):
+					all_round[c + Vector2i(i, j)] = true
+			m.tidy = all_round if k == 1 else {}
+			var out := PackedByteArray()
+			out.resize(Painted.PX * Painted.PX * 4)
+			var open := PackedByteArray()
+			open.resize(Painted.RW * Painted.RW)
+			open.fill(1)
+			for kind in Painted.DRIFTS:
+				Painted._drift(m, out, open, kind, 7919 * c.x + c.y, 320, 320, c.x * Painted.T - 300, c.y * Painted.T - 300)
+			grew[k] += out.size() - out.count(0)
+	m.tidy = had
+	_check(grew[0] > 0 and grew[1] == 0, "wild plants drift over open moor and never over such a tile (%s bytes painted)" % str(grew))
 	# The pebbles: thick in some places, none in others, the same each time they are asked for.
 	var bare := 0
 	var thick := 0
