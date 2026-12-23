@@ -8,6 +8,8 @@ extends RefCounted
 ## and the same land always gives the same answer. Everything here is in the map's own pixels, 16 to a tile.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const NearHome := preload("res://scripts/highlands/near_home.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 
 const BODY := 8.0            # half as wide as a player (player.gd's circle: 16 world units)
@@ -173,8 +175,7 @@ static func clear_boulders(map: LandMap) -> Array:
 	var out: Array = []
 	for t in map.things.filter(func(o): return str(o["n"]).begins_with("boulder_")):
 		if _hemmed(map, Vector2i(int(t["x"]) / 16, (int(t["y"]) - 2) / 16)) and shuts(map, box_of(t), [], t):
-			map.things.erase(t)
-			LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)
+			take_off(map, t)
 			out.append(t)
 	return out
 
@@ -193,3 +194,104 @@ static func _hemmed(map: LandMap, at: Vector2i) -> bool:
 		if both:
 			return true
 	return false
+
+
+## The trees whose crowns hide whoever stands before something they can take are taken off the land the same way.
+## `tiles`: where such things stand (the chests, the stashes, the caches, the pages). What was taken off is given back.
+const HIDES := 0.4           # somebody is hidden with more than this share of them behind a crown
+const IN_VIEW := 0.34        # and they are to be seen in at least this share of the places they may stand
+const DOWN := 220.0          # world units: how far below them a tree may stand whose crown still reaches them
+
+static func clear_view(map: LandMap, tiles: Array) -> Array:
+	var out: Array = []
+	var span := float(LandMap.CHUNK) * 32.0
+	for tile: Vector2i in tiles:
+		# In a hidden room (rock until somebody finds it) its own ground and its own trees count.
+		var veil := map.veil_at(tile.x, tile.y)
+		var room := {}
+		if veil >= 0:
+			var here: PackedInt32Array = map.veils[veil]["tiles"]
+			for k in here.size():
+				room[here[k]] = map.veils[veil]["kinds"][k]
+		elif not _open(map, tile.x, tile.y):
+			continue                             # (in the rock)
+		var foot := (Vector2(tile) + Vector2(0.5, 0.75)) * 32.0
+		var trees: Array = []
+		var stood: Array = (map.veils[veil]["things"] as Array).duplicate() if veil >= 0 else []
+		for cy in range(floori(foot.y / span), floori((foot.y + DOWN) / span) + 1):
+			for cx in range(floori((foot.x - 96.0) / span), floori((foot.x + 96.0) / span) + 1):
+				stood.append_array(map.things_in(cx, cy))
+		for t in stood:
+			if NearHome.is_tree(str(t["n"])) and float(t["y"]) * 2.0 > foot.y and float(t["y"]) * 2.0 < foot.y + DOWN and absf(float(t["x"]) * 2.0 - foot.x) < 96.0:
+				trees.append(t)
+		while not trees.is_empty():
+			var hidden := {}                     # a tree's number -> the places it hides somebody in
+			var seen := 0
+			var all := 0
+			for dy in [18.0, 28.0]:
+				for dx in [-24.0, -12.0, 0.0, 12.0, 24.0]:
+					var feet := foot + Vector2(dx, dy + Landing.FEET)
+					var look := Rect2(feet - Vector2(Landing.BODY.x * 0.5, Landing.BODY.y), Landing.BODY)
+					if [-14.0, 14.0].any(func(x): return not _open_in(map, room, floori((feet.x + x) / 32.0), floori((feet.y - Landing.FEET) / 32.0))):
+						continue                 # (rock: nobody stands there)
+					var plain := true
+					all += 1
+					for k in trees.size():
+						if float(trees[k]["y"]) * 2.0 > feet.y and covers(map, trees[k], look) > HIDES:
+							hidden[k] = int(hidden.get(k, 0)) + 1
+							plain = false
+					seen += 1 if plain else 0
+			if float(seen) >= IN_VIEW * float(all):          # (or nobody can stand there at all)
+				break
+			var most := -1
+			for k in hidden:
+				if most < 0 or int(hidden[k]) > int(hidden[most]):
+					most = k
+			var t: Dictionary = trees[most]
+			trees.remove_at(most)
+			if veil >= 0 and (map.veils[veil]["things"] as Array).has(t):
+				(map.veils[veil]["things"] as Array).erase(t)
+			else:
+				take_off(map, t)
+			out.append(t)
+	return out
+
+
+## Open ground, now or once the hidden room `room` (tile's index -> its kind) is found.
+static func _open_in(map: LandMap, room: Dictionary, x: int, y: int) -> bool:
+	var k := y * LandMap.SIZE + x
+	return not LandMap.rocky(int(room[k])) if room.has(k) else _open(map, x, y)
+
+
+## The share of `look` (world units) that a thing's picture paints over.
+static func covers(map: LandMap, t: Dictionary, look: Rect2) -> float:
+	var row := Landing._row(map, t)
+	if row.is_empty() or not (row["picture"] as Rect2).intersects(look):
+		return 0.0
+	var name := str(t["n"])
+	var snow := Painter.snowy_thing(map, t) and not Painter.art_info(name, true).is_empty()
+	var info: Dictionary = Painter.art_info(name, snow)
+	var sheet := str(info.get("sheet", ""))
+	if not info.has("piece") and (snow or sheet == ""):
+		sheet = "snow/art_things" if snow else "art_things"
+	var img: Image = Painter.sheets.get(sheet)
+	if img == null:
+		return 0.0
+	var r: Array = info["rect"]
+	var at: Rect2 = row["picture"]
+	var hit := 0
+	for j in 10:
+		for i in 6:
+			var p := look.position + (Vector2(i, j) + Vector2(0.5, 0.5)) * look.size / Vector2(6, 10)
+			if at.has_point(p):
+				var q := Vector2i(((p - at.position) / at.size * Vector2(r[2], r[3])).floor())
+				if bool(t.get("f", false)):
+					q.x = int(r[2]) - 1 - q.x
+				if img.get_pixel(int(r[0]) + q.x, int(r[1]) + q.y).a > 0.5:
+					hit += 1
+	return float(hit) / 60.0
+
+
+static func take_off(map: LandMap, t: Dictionary) -> void:
+	map.things.erase(t)
+	LandMap._take_out(map._things_by_chunk, map.chunk_key(int(t["x"]) / (LandMap.CHUNK * LandMap.TILE_PX), int(t["y"]) / (LandMap.CHUNK * LandMap.TILE_PX)), t)

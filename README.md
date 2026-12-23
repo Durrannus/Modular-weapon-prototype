@@ -673,6 +673,25 @@ the Watchpost's ruin stay as they are, there is nothing in them.
 Checks: `tests/highlands_ways.gd` (the rule; five more worlds walked past the smith and through what was shut),
 `tests/uniques.gd` (the golem and a trunk).
 
+## Everything within reach from the front (the places builder, 23 December; no version number yet)
+
+The test bot's one fault in version 151: the goat hides at the hunter's hide could only be taken from behind the tent,
+where nobody sees you. All that can be taken or used on 66 lands was then gone through by one rule: somebody can walk up,
+stand before it within its reach, and be in plain sight there. What did not pass, and now does, in old worlds and new:
+
+- **The hunter's hide:** the drying rack hangs in front of the tent, on its open side, and the pen's gate has room before it.
+- **The woodcutter's shelter:** the stump with the axe stood in front of the logs, and in some worlds against the rock. It
+  stands on the shelter's other side.
+- **Trees before a chest, a stash, a buried cache or a journal page:** one whose crown hides you there is left out when the
+  land is opened. None to two a world.
+- **The Deep Quarry's boards**, where the shaft faces away from you: the words come a few steps sooner.
+
+Nobody can have built where these pieces stand now (a site's ground was always kept free), and no save changes. **Claude's
+choices:** the new places, and leaving a tree out rather than moving what it hides. The Forge Sparks are not part of the
+rule: they lie in the rock, and you dig your way to them.
+
+Checks: `tests/highlands_reach.gd` (four worlds in the usual run; `-- seeds=1,2,3` for others).
+
 ## What a fight costs the machine (version 149, 23 December)
 
 A big fight took 7.5 to 8.4 ms of the 8 ms a tick may take, too near for a Steam Deck. Measured with Godot's script

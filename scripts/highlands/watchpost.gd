@@ -253,6 +253,7 @@ func _put(n: CanvasItem, name: String, at: Vector2, flip := false, tint := Color
 	if flip:
 		corner.x = at.x - (size.x - foot.x)
 		size.x = -size.x             # (a negative width mirrors the picture where it stands)
+	Art.saw(n, Rect2(Vector2(at.x - (size.abs().x - foot.x) if flip else corner.x, corner.y), size.abs()))
 	n.draw_texture_rect_region(sheet, Rect2(corner, size), Rect2(b[0], b[1], b[2], b[3]), tint)
 
 

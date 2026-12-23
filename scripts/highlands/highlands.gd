@@ -364,6 +364,7 @@ func lay_land() -> void:
 	if not Net.online():
 		spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 		stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
+	WayThrough.clear_view(map, _to_take())     # (and no tree hides whoever stands before what they can take)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -388,6 +389,19 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
+
+
+## The tiles of what lies or stands on the land for somebody to take.
+func _to_take() -> Array:
+	var out: Array = []
+	for c in chest_plan + find_plan + stash_plan + (den_plan.get("caches", []) as Array):
+		var t = c if c is Vector2i else c.get("tile")
+		if t is Vector2i:
+			out.append(t)
+	for k in pages_plan:
+		if pages_plan[k] is Vector2i:
+			out.append(pages_plan[k])
+	return out
 
 
 ## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
