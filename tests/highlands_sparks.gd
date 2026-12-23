@@ -161,6 +161,8 @@ func _plans() -> void:
 				veil = veil and m.veil_at(u.x, u.y) < 0
 			for c: Vector2i in chests:
 				clear = clear and Vector2(c - t).length() >= SparkPlan.FROM_THING
+			for u in g.deep_plan.get("ring", {}):
+				clear = clear and Vector2((u as Vector2i) - t).length() >= 3.0
 			for name in m.sites:
 				var site: Dictionary = m.sites[name]
 				var at: Vector2 = m.pockets[int(site["pocket"])]["at"] if site.has("pocket") else site.get("at", Vector2.INF)
@@ -527,6 +529,24 @@ func _older() -> void:
 	g = _game(WORLD, 1, kept, [{"id": "ann", "name": "Ann"}])
 	await _frames(4)
 	_check(not g.relaid and g.sparks.spots.size() == 3 and g.sparks.spent == 2, "and still has when it is opened again")
+	await _end(g)
+	# A world whose Spark lay where a later version puts a place of its own (the Deep Quarry, version 146).
+	g = _game(WORLD, 1, {"id": "deep", "seed": WORLD, "name": "Deep"}, [{"id": "ann", "name": "Ann"}])
+	await _frames(4)
+	kept = JSON.parse_string(JSON.stringify(g._world_now()))
+	var middle: Vector2i = g.deep_plan["middle"]
+	tiles = g.sparks.spots.map(func(o): return o.tile)
+	await _end(g)
+	kept["sparks"]["spots"][1] = [middle.x, middle.y, 0]
+	kept["sparks"]["spots"][3] = [middle.x + 2, middle.y, 1]
+	g = _game(WORLD, 1, kept, [{"id": "ann", "name": "Ann"}])
+	await _frames(4)
+	var now: Array = g.sparks.spots.map(func(o): return o.tile)
+	var moved: Vector2i = now[1]
+	_check(g.sparks.spots.size() == SparkPlan.SPARKS and Vector2(moved - middle).length() > 14.0 and SparkPlan.untouched(g.map, moved) and not g.sparks._built_over(moved),
+		"a Spark that lay buried where the Deep Quarry is now lies somewhere else, in plain rock (%s)" % str(moved))
+	_check(now[0] == tiles[0] and now[2] == tiles[2] and now[4] == tiles[4] and g.sparks.spots[3].taken, "and the others lie where they lay")
+	_check(now.all(func(u): return now.count(u) == 1), "no two in one place")
 	await _end(g)
 
 

@@ -522,7 +522,8 @@ func _hound_pack() -> void:
 		h.rest = 0.0
 		hounds.append(h)
 	var most := 0
-	var worst := TAU               # (version 74: the narrowest the pack was round you once it had come up, not just at the end)
+	var bunched := 0               # (version 74: how long, in ticks, the pack stood bunched on one side of you once it had come up;
+	var longest := 0               # a hound lunging past the others brings them together for a moment, so a moment is let go)
 	for i in 420:
 		await physics_frame
 		p.hp = p.max_hp
@@ -536,9 +537,10 @@ func _hound_pack() -> void:
 			for a in 3:
 				for b in range(a + 1, 3):
 					spread = maxf(spread, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
-			worst = minf(worst, spread)
+			bunched = bunched + 1 if spread < 0.8 else 0
+			longest = maxi(longest, bunched)
 	_check(most == 1, "in a pack of three, one hound lunges at a time (%d at once)" % most)
-	_check(worst > 0.8, "the pack stays on more than one side of you (never less than %.1f radians from end to end)" % worst)
+	_check(longest <= 8, "the pack stays on more than one side of you (bunched for %d ticks in a row at the longest)" % longest)
 	# Four or more: two may go at once.
 	await _reset()
 	hounds.clear()

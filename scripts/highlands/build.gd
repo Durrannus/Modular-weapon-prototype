@@ -269,8 +269,8 @@ func _of_places(t: Vector2i) -> bool:
 			var w: Vector2i = s["tile"]
 			if absi(t.x - w.x) <= 1 and absi(t.y - w.y) <= 1:
 				return true
-	# (Each of these knows its own ground: Cairn Field's grid and stones, the Fault's way and altar, a keeper's page, a Forge Spark's pocket.)
-	for name in ["cairns", "fault", "pages", "sparks"]:
+	# (Each of these knows its own ground: Cairn Field's grid and stones, the Fault's way and altar, a keeper's page, a Forge Spark's pocket, the Wyrm's round.)
+	for name in ["cairns", "fault", "pages", "sparks", "deep"]:
 		var place = game.get(name) if game != null else null
 		if place != null and place.holds(t):
 			return true

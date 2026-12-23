@@ -104,13 +104,40 @@ func setup(plan: Dictionary, saved = null, fits := true) -> void:
 		for t in SparkPlan.pick(map, plan):
 			_make(t, false)
 	elif fits:
+		var used: Array = known.map(func(s): return s[0])
 		for s in known:
-			_make(s[0], bool(s[1]))
+			var t: Vector2i = s[0]
+			if not bool(s[1]) and _built_over(t):
+				t = _another(plan, used)
+				if t.x < 0:
+					t = s[0]
+				used.append(t)
+			_make(t, bool(s[1]))
 	else:
 		for t in SparkPlan.pick(map, plan, maxi(SparkPlan.SPARKS - gone, 0)):
 			_make(t, false)
 		spent = gone
 	_lights()
+
+
+## Has a later version put a place of its own where this Spark lies buried (the Deep Quarry, version 146: older worlds have
+## it too)? Its rock belongs to a sealed place now, or only a bronze pickaxe breaks it. One already dug free stays.
+func _built_over(tile: Vector2i) -> bool:
+	if not LandMap.rocky(map.kind(tile.x, tile.y)):
+		return false
+	for t: Vector2i in SparkPlan.room(tile):
+		if map.veil_at(t.x, t.y) >= 0 or map.is_granite(t.x, t.y):
+			return true
+	return false
+
+
+## Another of the land's places for it, one no other Spark of this world has. (-1, -1) if none is left.
+func _another(plan: Dictionary, used: Array) -> Vector2i:
+	for n: int in plan.get("order", []):
+		var t: Vector2i = plan["spots"][n]["tile"]
+		if SparkPlan.untouched(map, t) and not used.any(func(u): return Vector2(u).distance_to(Vector2(t)) < SparkPlan.APART_LEAST):
+			return t
+	return Vector2i(-1, -1)
 
 
 var spent := 0                       # Sparks taken on this world's land before it was laid out again

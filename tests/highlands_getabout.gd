@@ -119,9 +119,14 @@ func _plans() -> void:
 		var map: LandMap = g.map
 		var cave := Vector2(LandMap.MID, LandMap.MID)
 		# Granite.
+		# (The Deep Quarry's own is not counted: it stands round the Wyrm's chamber and fills the shaft in the Old Quarry's
+		# wall, and the bit round its hoard is never dug at all: tests/highlands_deep.gd.)
+		var deep: Dictionary = g.deep_plan.get("ring", {})
 		var bad := 0
 		var nearest := INF
 		for k in map.granite:
+			if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+				continue
 			var x := int(k) % LandMap.SIZE
 			var y := int(k) / LandMap.SIZE
 			if not map.is_rock(x, y) or map.fixed(x, y):
@@ -137,6 +142,8 @@ func _plans() -> void:
 		for name in map.sites:
 			var p: Dictionary = map.pockets[int(map.sites[name]["pocket"])]
 			for k in map.granite:
+				if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+					continue
 				if Vector2(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE).distance_to(p["at"]) < minf(float(p["rx"]), float(p["ry"])) + 4.0:
 					named += 1
 		_check(named == 0, "land %d: none by a named place" % s)

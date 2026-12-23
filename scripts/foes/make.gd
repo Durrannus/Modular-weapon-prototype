@@ -19,10 +19,11 @@ const KINDS := {
 	"rock_hare": preload("res://scripts/foes/rock_hare.gd"),
 	"ptarmigan": preload("res://scripts/foes/ptarmigan.gd"),
 	"goat": preload("res://scripts/foes/goat.gd"),
+	"wyrm": preload("res://scripts/foes/wyrm.gd"),
 }
 
 ## Those with no elite of their own.
-const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound", "goblin", "rock_hare", "ptarmigan", "goat"]
+const NO_ELITE := ["bat", "rattlecrown", "boar", "badger", "capercaillie", "scrap_hound", "goblin", "rock_hare", "ptarmigan", "goat", "wyrm"]
 ## The moor's creatures (version 63): neutral, they leave you alone until one of them is hit (creature.gd).
 const CREATURES := ["boar", "badger", "capercaillie"]
 ## The wildlife (version 85, wild.gd): shy, they run from you; hunted for what they leave.

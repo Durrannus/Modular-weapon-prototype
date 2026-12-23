@@ -73,7 +73,7 @@ func tick(delta: float) -> void:
 		_go("hush")
 		return
 	var want := _where()
-	if want in ["boss", "red"] or place in ["boss", "red", "hush"]:
+	if want in ["boss", "red", "wyrm"] or place in ["boss", "red", "hush", "wyrm"]:
 		_go(want)
 	elif want != place:
 		if want != _held:
@@ -96,6 +96,8 @@ func _where() -> String:
 			return "red"
 		if crown.called_out or crown.stage != "call":
 			return "boss"
+	if "deep" in game and game.deep != null and game.deep.fighting():
+		return "wyrm"
 	var at := _centre()
 	if at == Vector2.INF:
 		return place if place != "" else "moor"
@@ -167,7 +169,7 @@ func _go(want: String) -> void:
 	if want == place:
 		return
 	var fade := AREA_FADE
-	if want == "boss":
+	if want in ["boss", "wyrm"]:
 		fade = BOSS_FADE
 	elif want == "red":
 		fade = RED_FADE
@@ -197,3 +199,5 @@ func _play(what: String, fade: float) -> void:
 			music.play("rattlecrown_p1-3", fade)
 		"red":
 			music.play("rattlecrown_p4_red", fade)
+		"wyrm":
+			music.play("cave_boss", fade)          # (the old cave guardian's: the Shale Wyrm has none of its own yet)
