@@ -138,6 +138,7 @@ func _put(n: CanvasItem, name: String, at: Vector2, tint := Color.WHITE) -> void
 	if sheet == null or e.is_empty():
 		return
 	var b: Array = e["box"]
+	Art.saw(n, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]), tint)
 
 

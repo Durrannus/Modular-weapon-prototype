@@ -295,6 +295,26 @@ func _golem() -> void:
 		if p.unique_fx.golem != null:
 			break
 	_check(p.unique_fx.golem != null, "five seconds")
+	if p.unique_fx.golem != null:
+		# A pine's trunk in his way, right between you: he steps round it.
+		g = p.unique_fx.golem
+		for e in [near, hit]:
+			e.dead = true                # (nobody for it to go after)
+		await _frames(60)
+		var post := StaticBody2D.new()
+		post.collision_layer = 4
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		shape.shape.size = Vector2(12, 8)
+		post.add_child(shape)
+		p.get_parent().add_child(post)
+		post.global_position = p.global_position + Vector2(100, 0)
+		g.global_position = p.global_position + Vector2(200, 0)
+		await _frames(150)
+		_check(is_instance_valid(g) and g.global_position.distance_to(p.global_position) < 80.0, "a trunk between you does not hold it up")
+		post.queue_free()
+		for e in [near, hit]:
+			e.dead = false
 	await _arm(STAFF, ["lance"], "bronze_crystal")
 	await _frames(140)
 	p.mana = 0.0
