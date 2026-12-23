@@ -1,26 +1,25 @@
-# Aldervast, test version 147 (Windows)
+# Aldervast, test version 148 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version147.zip](test%20Version147.zip) (89 MB), then press "Download raw file".
+Download: [test Version148.zip](test%20Version148.zip) (89 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144, 145 and 146.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version147.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 147.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version148.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version147 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version148 - changes.txt" lists what changed.
 
-## What changed in version 147
+## What changed in version 148
 
-- **A bar under the health bar for all four weapons.** Sword: Focus. Fill it and you swing a fifth faster for 5 seconds. Hammer: Force. Fill it and your next hit stuns, or does double damage to a boss. Bow: your arrows. Staff: your mana.
-- **The ship's crate.** The first weapon in the tutorial cave now comes out of an ordinary chest. Swap as often as you like before you close it.
-- **The smith's prison.** East of the forge room in the tutorial cave. When the guardian falls, the smith's chains snap.
-- **Crafting from chests nearby.** The anvil, smelter, workbench, brewing stand and forge use what lies in any chest you put down within six tiles.
-- **Recipes show up as you find things.** A character you already have keeps every recipe it could see, so make a new one to see it work.
-- **Follow the light.** Hand Rattlecrown's rings in at the forge, then go outside.
-- **Ore Mites.** Beetles that eat the ore at veins away from the cave.
-- **Small things put right.** No white flash when you take what the keepers left, and a new world always has its smelter, workbench and anvil.
+- **You bend to put things down.** Chests, the smelter, anvil, workbench and brewing stand, furniture and doors. Walls and floors are laid without it, so building stays quick.
+- **A forge room to walk down into, switched off for now.** The door by the cave still works as it did. To try it: press Start, choose Lab, page Players, "The forge room", turn "The door leads down into it" to 1, then use the door by the cave. Turn it back to 0 for the old door.
+- **Breaking down spare parts comes with the same switch.** Walk up to the trough in the forge room: weapon parts you don't need turn into Memory.
+
+## Version 147, in short
+
+- A bar under the health bar for all four weapons, the ship's crate and the smith's prison in the tutorial cave, crafting from chests nearby, recipes that show up as you find things (make a new character to see it), "Follow the light" after Rattlecrown's rings are handed in, and Ore Mites.
 
 ## Version 146, in short
 
