@@ -593,7 +593,7 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 | --- | --- |
 | Name | Up to 12 letters. A opens a grid of letters for the controller (capitals, small letters, numbers and signs; Y goes round them, X takes a letter back); on a keyboard you type. Left empty, it stays "Character 3" |
 | Body | The man or the woman |
-| Hair, hair colour, skin | The haircut, 8 hair colours, 6 skins |
+| Hair colour, skin | 8 hair colours, 6 skins. (A row for the haircut shows once there is more than one to pick) |
 | Scarf, shirt, trousers (the belt goes with them), boots | 10 or 11 colours each |
 | Surprise me | Y, or R: everything but the body and the name by chance |
 | Turn it | LB and RB, or Q and E, or a click on the character |
