@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 ## Enemies. Set `kind` before adding to the scene:
 ## "slime" (chaser), "charger" (winds up and dashes), "brute" (slow and tough),
@@ -65,7 +66,9 @@ var blow_weight := 0       # what the hit now landing counts for against a shiel
 var facing := Vector2.RIGHT
 var anim_time := randf() * 2.0
 var hit_anim := 99.0  # time since the last hit, while the hit animation plays
-var target = null     # the player it's after: the nearest one still standing
+var target = null     # the player it's after: the nearest one still standing; with more than one player, threat.gd's choice
+var threat := Threat.new()
+var burn_by = null    # whose fire it burns with (the last to set it alight)
 
 # Training dummy: damage log for the damage-per-second readout.
 const DPS_WINDOW := 3.0
@@ -229,6 +232,18 @@ static func tougher(a, a_far: float, b, b_far: float) -> bool:
 	return a_far < b_far
 
 
+## Is it in the middle of a wind-up or a blow? Then it does not turn to another player (threat.gd).
+func mid_blow() -> bool:
+	var m = get("mode")
+	return not (state if m == null else str(m)) in Threat.FREE
+
+
+## Above 0: it goes for the back line, the player furthest off within this many world units (a slinger, a bat, a hound
+## in three). 0: for whoever threat.gd's list says.
+func back_line() -> float:
+	return 0.0
+
+
 ## Everyone still standing.
 func players() -> Array:
 	var out: Array = []
@@ -271,7 +286,7 @@ func _physics_process(delta: float) -> void:
 	if kind == "dummy":
 		return
 
-	target = nearest_player()
+	target = threat.choose(self, delta)
 	# Challenged: it is after whoever Challenged it, while they are standing.
 	if challenge_left > 0.0:
 		if is_instance_valid(challenged_by) and not challenged_by.is_down:
@@ -329,6 +344,7 @@ func challenge(by, time: float, rest := 0.0, say := true) -> bool:
 	var fresh: bool = challenge_left <= 0.0 or challenged_by != by
 	challenged_by = by
 	challenge_left = time
+	threat.taunted(self, by)
 	if fresh and say:
 		_word("CHALLENGED", Color("#e8e4bc"))
 	return true
@@ -421,6 +437,7 @@ func _update_burn(delta: float) -> void:
 	burn_tick -= delta
 	if burn_tick <= 0.0:
 		burn_tick = 0.5
+		Threat.dealer = burn_by
 		_apply_damage(burn_damage, false, WeaponBuild.ELEMENT_COLORS["fire"])
 
 
@@ -576,6 +593,7 @@ func _on_hit() -> void:
 func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_damage = maxf(burn_damage if burn_time > 0.0 else 0.0, damage_per_tick)
 	burn_time = maxf(burn_time, duration)
+	burn_by = Threat.dealer
 
 
 func apply_slow(amount: float, duration: float) -> void:
@@ -628,6 +646,7 @@ func _tick_stagger(delta: float) -> void:
 
 
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
+	threat.hurt(self, minf(dmg, hp))
 	hp -= dmg
 	var n := DamageNumber.new()
 	n.text = str(roundi(dmg)) + ("!" if crit else "")

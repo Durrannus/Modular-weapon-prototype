@@ -66,6 +66,17 @@ func _stats() -> void:
 	speed = SPEED
 
 
+## One hound in three goes for the back line (threat.gd), settled the first time it is asked.
+var back := -1
+
+func back_line() -> float:
+	if Threat.HOUNDS_BACK < 1:
+		return 0.0
+	if back < 0:
+		back = 1 if Threat.one_of_the_third(self) else 0
+	return Threat.BACK_FAR if back == 1 else 0.0
+
+
 func _bite() -> float:
 	return ELITE_BITE if elite else BITE
 
