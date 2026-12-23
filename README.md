@@ -1,23 +1,27 @@
-# Aldervast, test version 155 (Windows)
+# Aldervast, test version 156 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version155.zip](test%20Version155.zip) (92 MB), then press "Download raw file".
+Download: [test Version156.zip](test%20Version156.zip) (92 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 154.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version155.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 155.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version156.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version155 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version156 - changes.txt" lists what changed.
 
-## What changed in version 155
+## What changed in version 156
 
-- **Online games are saved**, by themselves, about once a minute and when you leave: the world and the host's character on the host's computer, the friend's character on the friend's.
-- **A dropped connection is not the end.** Both of you come back to "Play online"; the friend's game keeps trying to get back in, and the host can wait or press "Play on alone".
-- **A copy of your saves from before each online game** is kept, for the last five. The read-me in the zip says where.
-- **A dodge takes 8 seconds to come back**, not 2. The dot under your health number fills round like a clock.
-- **Making a character:** just type the name, and a surprise can be undone.
+- **With a friend, enemies choose who to go for**: whoever has hurt them most, not whoever stands nearest.
+- **Slingers aim for the back**, at whoever stands furthest away. So do a shaman's bats and one hound in three, and every third big move of Rattlecrown and the Shale Wyrm is for the other player.
+- **The Warden's taunt holds**: they stay on the Warden afterwards, until somebody else hurts them enough again.
+- **Hounds take turns**, alone too: one lunge at you every 1.5 seconds at most. Nothing else in a fight is easier.
+- The Geode Crystal's golem fights by itself again.
+
+## Version 155, in short
+
+- Online games are saved by themselves, and a dropped connection is not the end: your friend can come back in. A copy of your saves from before each online game is kept. A dodge takes 8 seconds to come back.
 
 ## Version 154, in short
 
