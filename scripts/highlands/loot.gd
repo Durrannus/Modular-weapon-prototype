@@ -1724,7 +1724,7 @@ func kept_rect(i: int) -> Rect2:
 ## the bar under the health bar: levels.gd draws it.)
 func _draw_hud() -> void:
 	for i in purses.size():
-		if i >= players.size() or not is_instance_valid(players[i]):
+		if i >= players.size() or not is_instance_valid(players[i]) or (Hud.fresh(players.size()) and i != Hud.lead()):
 			continue
 		var purse: Purse = purses[i]
 		var r := purse_rect(i)

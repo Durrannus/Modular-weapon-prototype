@@ -201,7 +201,13 @@ var roles = null                # the Highlands' role trees (scripts/highlands/l
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
 var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
-var face_dir := Vector2.DOWN   # where the body looks
+var face_dir := Vector2.DOWN:  # where the body looks
+	set(way):
+		# (The way the body is seen follows at once, not when it is next drawn: what is put down in front of you goes by
+		# it, and two computers playing together draw at different moments.)
+		face_dir = way
+		facing = _facing_of(way)
+		facing8 = _facing8_of(way)
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
 var character := "crew_a"      # body strips: art/body/<character>_*.png
@@ -661,6 +667,8 @@ func _physics_process(delta: float) -> void:
 	invuln = maxf(invuln - delta, 0.0)
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	game_time += delta
+	# (Counted in the tick, not as it is drawn: the enemies ask it.)
+	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
 	_run_rune_queue()
 	_run_shards()
 	_run_leap()
@@ -5543,9 +5551,6 @@ func get_up(at: Vector2 = Vector2.INF, hp_frac := 1.0) -> void:
 
 
 func _process(delta: float) -> void:
-	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
-	facing = _facing_of(face_dir)
-	facing8 = _facing8_of(face_dir)
 	# Behind the body when facing away, or when the hand is above the body's centre.
 	weapon_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "left"]
 	weapon_group.visible = not is_down and rise_timer <= 0.0

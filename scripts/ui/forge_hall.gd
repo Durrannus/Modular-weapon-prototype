@@ -38,6 +38,7 @@ signal closed(i: int)         # the screen has closed; player i had it
 signal weapons(i: int)        # player i chose "Weapons and runes": the game opens the forge screen for them
 signal travel(i: int)         # player i chose the waystone: the game sends the squad there
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -144,7 +145,7 @@ func open(i: int, page := "hall") -> void:
 		view = page
 	give_to = -1
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -209,7 +210,7 @@ func close() -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	closed.emit(who)
 
 

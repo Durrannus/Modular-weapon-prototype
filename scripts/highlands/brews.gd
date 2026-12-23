@@ -389,7 +389,7 @@ func _process(_delta: float) -> void:
 func _draw_buffs() -> void:
 	var ci: Control = tools.panel
 	for i in mini(left.size(), players.size()):
-		if (left[i] as Dictionary).is_empty() or not is_instance_valid(players[i]) or players[i].is_down or Hud.belt_up or (tools.fresh() and i > 0):
+		if (left[i] as Dictionary).is_empty() or not is_instance_valid(players[i]) or players[i].is_down or Hud.belt_up or (tools.fresh() and i != tools.Hud.lead()):
 			continue
 		var plate: Rect2 = tools.bar_plate(i)
 		var fade := float(tools.hands[i].fade) if tools.fresh() else 1.0

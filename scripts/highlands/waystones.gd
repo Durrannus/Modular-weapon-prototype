@@ -146,7 +146,7 @@ func use(s: Stone, i: int) -> void:
 ## Player i sets off from a lit stone or from the forge: at once if there is one place to go, else they choose.
 func leave(from: String, i: int) -> bool:
 	var to := places(from)
-	if to.is_empty() or screen.is_open:
+	if to.is_empty() or screen.is_open or (game != null and game.has_method("not_online_yet") and game.not_online_yet(i, "Waystones do")):
 		return false
 	if to.size() == 1:
 		return folk.go(to[0]["at"], i)

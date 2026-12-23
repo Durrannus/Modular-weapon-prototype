@@ -61,6 +61,7 @@ extends Node
 ##
 ## The rules run on the game's tick (tick()); nothing here asks any dice.
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -1901,12 +1902,12 @@ func hud_corners() -> Array:
 	var out: Array = [Rect2(0.0, 0.0, 216.0, 74.0), Rect2(0.0, 262.0, 276.0, 98.0)]
 	if Hud.fresh(players.size()):
 		# The new look (version 92): the health plate top left, and the two bars at the bottom centre.
-		var n: int = Hud.actives(players[0])
+		var n: int = Hud.actives(players[mini(Hud.lead(), players.size() - 1)])
 		var bars: Rect2 = Hud.equip_plate(n)
 		if n > 0:
 			bars = bars.merge(Hud.ability_plate(n))
 		out = [Rect2(0.0, 0.0, 182.0, 58.0), Rect2(bars.position.x - 8.0, bars.position.y - 30.0, bars.size.x + 16.0, SIZE.y - bars.position.y + 30.0)]
-	if players.size() > 1:
+	if players.size() > 1 and not Hud.fresh(players.size()):
 		out.append(Rect2(SIZE.x - 216.0, 0.0, 216.0, 74.0))
 		out.append(Rect2(SIZE.x - 276.0, 262.0, 276.0, 98.0))
 	if chart != null and is_instance_valid(chart):
@@ -2011,7 +2012,7 @@ func set_world_data(d) -> void:
 # --- Looks only: the quests, in the corner ---------------------------------------------------
 
 func _redraw() -> void:
-	panel.visible = not get_tree().paused
+	panel.visible = not Net.screen_up(get_tree())
 	if panel.visible:
 		panel.queue_redraw()
 

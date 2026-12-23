@@ -192,9 +192,16 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 			g.free()
 			return
 	game = g
-	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
-	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	if Net.online():
+		# (The session holds the game still until both computers are this far.)
+		game.exit_to_title.connect(_online_game_over, CONNECT_DEFERRED)
+		game.quit_to_title.connect(_leave_online, CONNECT_DEFERRED)
+	else:
+		game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
+		game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	add_child(game)
+	if Net.online():
+		Net.session.attach(game)
 	if is_instance_valid(forging):
 		forging.queue_free()
 		forging = null
@@ -202,7 +209,9 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 
 # --- Online -----------------------------------------------------------------------
 
-func _show_online() -> void:
+## `view`: "" the way it stands (the first page, or the lobby two connected computers come back to), "host" or "join" once
+## this player has picked who they are.
+func _show_online(view := "") -> void:
 	get_tree().paused = false
 	# Online, both computers play with the game's own numbers, never the lab's.
 	Lab.set_in_force(false)
@@ -215,8 +224,27 @@ func _show_online() -> void:
 		s.ended.connect(_on_session_ended)
 	online_menu = OnlineMenu.new()
 	online_menu.session = Net.session
+	online_menu.start_view = view
 	online_menu.back.connect(_leave_online)
+	online_menu.pick.connect(_pick_online, CONNECT_DEFERRED)
 	add_child(online_menu)
+
+
+## Before hosting or joining: which character this player is, and the host's world. (The same screen as for a game at
+## home; the pick is kept for as long as the online screen is.)
+func _pick_online(kind: String) -> void:
+	_clear()
+	pick = SavePick.new()
+	pick.only_who = kind == "join"
+	pick.back.connect(_show_online, CONNECT_DEFERRED)
+	pick.chosen.connect(func(characters: Array, world: Dictionary):
+		if not is_instance_valid(Net.session):
+			_show_title()
+			return
+		Net.session.world = world
+		Net.session.set_character(characters[0])
+		_show_online(kind), CONNECT_DEFERRED)
+	add_child(pick)
 
 
 ## Both computers get this at the same moment in the game's time: make the same
@@ -224,6 +252,9 @@ func _show_online() -> void:
 func _start_online(mode: String) -> void:
 	Lab.set_in_force(false)
 	_clear()
+	if mode == "highlands":
+		_open_highlands([PlayerInput.make("net"), PlayerInput.make("net")], {}, Net.session.payload)
+		return
 	game = (Cave if mode == "cave" else Arena).new()
 	game.inputs = [PlayerInput.make("net"), PlayerInput.make("net")]
 	game.exit_to_title.connect(_online_game_over, CONNECT_DEFERRED)

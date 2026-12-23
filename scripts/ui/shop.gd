@@ -24,6 +24,7 @@ extends CanvasLayer
 
 signal closed(i: int)
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -116,6 +117,8 @@ func items() -> Array:
 func open(i: int) -> void:
 	if is_open or folk == null:
 		return
+	if folk.get("game") != null and folk.game.has_method("not_online_yet") and folk.game.not_online_yet(i, "Pip's shop does"):
+		return
 	who = i
 	is_open = true
 	selling = false
@@ -126,7 +129,7 @@ func open(i: int) -> void:
 	line = folk.greeting() if folk.has_method("greeting") else folk.SHOP_LINE
 	opened_at = t
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -135,7 +138,7 @@ func close() -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	closed.emit(who)
 
 

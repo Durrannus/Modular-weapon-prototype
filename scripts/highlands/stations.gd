@@ -336,6 +336,8 @@ func setup(where: Array) -> void:
 
 
 func open(i: int, kind: String) -> void:
+	if game != null and game.has_method("not_online_yet") and game.not_online_yet(i, "Crafting does"):
+		return
 	screen.open(i, kind)
 
 

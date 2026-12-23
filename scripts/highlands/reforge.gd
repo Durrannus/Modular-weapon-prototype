@@ -69,6 +69,8 @@ func _ready() -> void:
 func open(i: int) -> void:
 	if game == null or i < 0 or i >= players.size():
 		return
+	if game.not_online_yet(i, "Reforging does"):
+		return
 	if game.owned[i] != null:
 		game.loot.keep_parts(i)
 	screen.open(i, KIND)

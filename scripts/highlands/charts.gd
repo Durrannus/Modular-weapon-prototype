@@ -30,6 +30,7 @@ extends Node
 ## takes the Roost in, with the word "Smoke" by it until the Roost itself has been seen. (Claude's choices: the look,
 ## the word, and that the map widens to take it in.)
 
+const Net := preload("res://scripts/net/net.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
@@ -220,6 +221,12 @@ func tick(delta: float) -> void:
 	if _look > 0.0:
 		return
 	_look = LOOK
+	if Net.online():
+		# (Each player's screen shows other land, and both computers' maps must hold the same: what either has seen.)
+		for p in players:
+			if is_instance_valid(p):
+				reveal(p.global_position)
+		return
 	reveal(_middle())
 
 
@@ -303,7 +310,7 @@ func _refresh() -> void:
 # --- The whole map, on M ------------------------------------------------------------------------
 
 func can_open() -> bool:
-	return allowed and not get_tree().paused
+	return allowed and not Net.screen_up(get_tree())
 
 
 func open() -> bool:
@@ -311,7 +318,7 @@ func open() -> bool:
 		return false
 	is_open = true
 	_opened_at = clock
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	_refresh()
 	screen.visible = true
 	screen.queue_redraw()
@@ -324,7 +331,7 @@ func close() -> void:
 		return
 	is_open = false
 	screen.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	Sfx.play(self, "click", -14.0, 0.7)
 
 
@@ -338,7 +345,7 @@ func _input(event: InputEvent) -> void:
 	if stick and can_swap and not is_open:
 		# A tap or a hold: told when it is let go, or when MAP_HOLD has passed (_process).
 		if event.is_pressed():
-			if not get_tree().paused:
+			if not Net.screen_up(get_tree()):
 				_stick_at[event.device] = clock
 		elif _stick_at.has(event.device):
 			_stick_at.erase(event.device)
@@ -493,7 +500,7 @@ func set_world_data(d: Dictionary) -> void:
 func _corner_shown() -> bool:
 	if game != null and "room" in game and game.room != null and game.room.over_map():
 		return false                  # (the forge room is there now)
-	if get_tree().paused or is_open or Hud.covered:      # (version 135: it hides while a menu is open)
+	if Net.screen_up(get_tree()) or is_open or Hud.covered:      # (version 135: it hides while a menu is open)
 		return false
 	if game != null and game.ui != null and (game.ui.busy() or game.ui.fade > 0.5):
 		return false
@@ -502,7 +509,7 @@ func _corner_shown() -> bool:
 
 ## Where the small map is on the screen: the top right corner, or under the second player's bars.
 func rect() -> Rect2:
-	var y := 10.0 if players.size() < 2 else 78.0
+	var y := 10.0 if players.size() < 2 or Hud.fresh(players.size()) else 78.0
 	return Rect2(SCREEN.x - MARGIN - float(VIEW), y, float(VIEW), float(VIEW))
 
 

@@ -79,6 +79,7 @@ extends CanvasLayer
 
 signal closed(i: int)
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Sfx := preload("res://scripts/sfx.gd")
@@ -240,15 +241,17 @@ func can_open(i: int) -> bool:
 		return false
 	if any_open():
 		return true
-	return allowed and not get_tree().paused
+	return allowed and not Net.screen_up(get_tree())
 
 
 func open(i: int) -> bool:
 	if is_open(i) or not can_open(i):
 		return false
+	if game != null and game.has_method("not_online_yet") and game.not_online_yet(i, "The inventory does"):
+		return false
 	var v: View = views[i]
 	if not any_open():
-		get_tree().paused = true
+		Net.pause(get_tree(), true)
 	v.open = true
 	_redraw_hud()
 	v.side = 0
@@ -298,7 +301,7 @@ func close(i: int) -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 	if not any_open():
 		root.visible = false
-		get_tree().paused = false
+		Net.pause(get_tree(), false)
 	closed.emit(i)
 
 
@@ -1363,6 +1366,8 @@ func back(i: int) -> void:
 
 ## Whose press is this? The player on that device (one player alone has every device). -1: nobody's.
 func _whose(event: InputEvent) -> int:
+	if Net.online():
+		return Net.me()          # (one player to a computer: every press here is theirs)
 	for i in players.size():
 		if is_instance_valid(players[i]) and players[i].input != null and players[i].input.owns(event):
 			return i

@@ -1,10 +1,14 @@
 extends CanvasLayer
-## The "Play online" screen. One player hosts and reads out their address; the
-## other types it in and joins. When both are connected the host picks what to
-## play. The work is done by the session (scripts/net/session.gd); this screen
-## only shows what it says and passes on the button presses.
+## The "Play online" screen. Each player first picks who they are (and the host which world: boot.gd shows the usual
+## pick screen for that). Then the host sends their code to their friend, who types or pastes it and joins. When both
+## are connected the host starts the game. The work is done by the session (scripts/net/session.gd); this screen only
+## shows what it says and passes on the button presses.
+##
+## HOW FAR IT GOT, IN WORDS (on 10 November a friend could not get in, and nobody could tell why): both screens show
+## the way in as a list of steps, each with a mark for done, under way, or stuck, and a stuck one says what to do.
 
-signal back   # leave for the title screen
+signal back                  # leave for the title screen
+signal pick(kind: String)    # "host" or "join": the player picks who they are first (and the host the world)
 
 ## THE LOOK (version 141, the start screens kit's part 5: "Use the title's background, shade and logo. Put the online
 ## menu's items and the lobby text in the title's centred menu style", Claude's to lay out; all of it a STAND-IN
@@ -25,14 +29,19 @@ const INK := Color8(214, 204, 184)      # a row that is not picked (the title's)
 const BAD := Color8(232, 110, 98)       # what went wrong: a red that reads on the dark picture
 const SAVED := "user://online.cfg"
 const WIDTH := 384.0
+const WIDE := 480.0                     # the column of the views with steps in them
 const TOP := 146.0                      # where the column starts, under the logo
-const ROW_H := 18.0                     # a button's row
-const FIELD_W := 220.0
+const TOP_HIGH := 20.0                  # and in the views that leave the logo out to have the room
+const ROW_H := 17.0                     # a button's row
+const FIELD_W := 330.0
+const STEP_H := 13.0                    # a line of a step
+const GOOD := Color8(150, 200, 140)     # the mark of a step that is done
 const DARK := 0.45                      # how much darker the picture is behind the words
 const GAP := 6.0                        # between the words and the buttons
 
 var session            # the online session, made by boot.gd before this is shown
-var view := ""         # "choose", "host" or "join"
+var view := ""         # "choose", "host", "let_in" (a page of hosting) or "join"
+var start_view := ""   # the view to open with ("" works it out)
 var root: Control
 var box: VBoxContainer
 var info: Label        # the long text in the middle
@@ -42,6 +51,13 @@ var address_box: LineEdit
 var start_buttons: Array = []
 var copy_button: Button
 var join_button: Button
+var way: Control        # the steps, drawn (session.steps())
+var code_box: Control   # this computer's code, drawn big
+var way_lines: Array = []   # [[mark or "", words]], as they are drawn
+var letters: Control    # the letters to pick with a controller (null: shut)
+var letter_at := Vector2i.ZERO
+var stick_free := true
+var clock := 0.0
 var art: Control        # the background, drawn under everything
 
 
@@ -57,16 +73,22 @@ func _ready() -> void:
 	art.draw.connect(_draw_back)
 	root.add_child(art)
 	box = VBoxContainer.new()
-	box.position = Vector2(floorf((SCREEN.x - WIDTH) * 0.5), TOP)
-	box.custom_minimum_size = Vector2(WIDTH, 0)
 	box.add_theme_constant_override("separation", 2)
 	root.add_child(box)
 	session.lobby_changed.connect(_refresh)
 	# Coming back from a game that just ended, the two computers are still connected.
 	if session.peer != null:
 		_show("host" if session.hosting else "join")
+	elif start_view == "host":
+		_host()
 	else:
-		_show("choose")
+		_show(start_view if start_view != "" else "choose")
+
+
+func _process(delta: float) -> void:
+	clock += delta
+	if way != null and way_lines.any(func(l): return l[0] == "wait"):
+		way.queue_redraw()
 
 
 ## The title's picture, its shade and the logo, and the picture darkened a little more behind the column of words.
@@ -80,6 +102,10 @@ func _draw_back() -> void:
 	if shade != null:
 		art.draw_texture_rect(shade, Rect2(Vector2.ZERO, SCREEN), false)
 	var logo := Art.texture(Title.LOGO) if Title.NAME == Title.LOGO_NAME else null
+	if view != "choose":
+		# (The other views need the room: no logo, the whole picture darker.)
+		art.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(Color8(6, 5, 8), 0.72))
+		return
 	if logo != null:
 		art.draw_texture(logo, Title.LOGO_AT)
 	else:
@@ -91,50 +117,135 @@ func _draw_back() -> void:
 
 # --- Building each view ---------------------------------------------------------------
 
+func _wide() -> float:
+	return WIDTH if view == "choose" else WIDE
+
+
 func _show(v: String) -> void:
 	view = v
+	_shut_letters()
 	for c in box.get_children():
 		box.remove_child(c)
 		c.queue_free()
+	box.position = Vector2(floorf((SCREEN.x - _wide()) * 0.5), TOP if v == "choose" else TOP_HIGH)
+	box.custom_minimum_size = Vector2(_wide(), 0)
+	box.size = Vector2(_wide(), 0)
+	art.queue_redraw()
 	start_buttons = []
 	copy_button = null
 	join_button = null
 	address_box = null
-	_heading({"choose": "PLAY ONLINE", "host": "HOSTING A GAME", "join": "JOINING A GAME"}[v])
+	way = null
+	way_lines = []
+	code_box = null
+	_heading({"choose": "PLAY ONLINE", "host": "HOSTING A GAME", "let_in": "LET YOUR FRIEND IN", "join": "JOINING A GAME"}[v])
 	info = _text("", Plain.DIM)
 	_gap(GAP)
+	status = null
 	var first: Control = null
 	match v:
 		"choose":
-			info.text = "Two players, one on each computer.\n\nOne of you hosts and tells the other the address the game shows. The other joins with that address.\n\nYou both need the same version of the game: the number in the bottom-left corner."
-			first = _button("Host a game", _host)
-			_button("Join a game", func(): _show("join"))
+			info.text = "Two players, one on each computer, each with their own character.\n\nOne of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code.\n\nYou both need the same version of the game: the number in the bottom-left corner."
+			first = _button("Host a game", func(): pick.emit("host"))
+			_button("Join a game", func(): pick.emit("join"))
 			_button("Back", func(): back.emit())
 		"host":
-			status = _text("", Plain.SEL)
-			_gap(GAP)                # (version 142: "Waiting for your friend to join" stood right on the first button)
-			start_buttons = [_button("Start: Tutorial cave", func(): session.start("cave")), _button("Start: Test arena", func(): session.start("arena"))]
-			copy_button = _button("Copy the address", _copy)
+			info.text = _who_line()
+			_steps_box()
+			_code_line("YOUR CODE: SEND IT TO YOUR FRIEND")
+			start_buttons = [_button("Play the Highlands together", func(): session.start("highlands", session.world))]
+			copy_button = _button("Copy my code", _copy)
+			_button("Let my friend in (they get no answer)", func(): _show("let_in"))
+			start_buttons.append(_button("Play the tutorial cave", func(): session.start("cave")))
+			start_buttons.append(_button("Play in the test arena", func(): session.start("arena")))
 			_button("Stop hosting", _stop)
 			first = copy_button
+		"let_in":
+			info.text = "When your friend gets no answer, it is your router or Windows that turns them away.\n\nAsk them for the code on THEIR screen and put it here. Your computer then knocks at theirs again and again, and that opens the way for them. They only have to leave their game trying."
+			_field("Your friend's code", "", func(): _let_in())
+			_button("Paste", _paste)
+			join_button = _button("Let them in", _let_in)
+			_button("Back", func(): _show("host"))
+			first = address_box
 		"join":
-			info.text = "Type the address on your friend's screen, then press Join."
-			address_box = LineEdit.new()
-			address_box.placeholder_text = "for example 81.2.69.160"
-			address_box.text = _saved_address()
-			address_box.max_length = 80
-			address_box.custom_minimum_size = Vector2(FIELD_W, 20)
-			_style_field(address_box)
-			address_box.text_submitted.connect(func(_t): _join())
-			box.add_child(address_box)
+			info.text = _who_line() + "\nType or paste the code on your friend's screen."
+			_field("Your friend's code, such as 4D8G-4HD0-R2M0-250Y", _saved_address(), func(): _join())
+			_button("Paste", _paste)
 			join_button = _button("Join", _join)
-			status = _text("", Plain.SEL)
+			_steps_box()
+			copy_button = _button("Copy my own code", _copy)
 			_button("Back", _stop)
 			first = address_box
 	problem = _text("", BAD)
 	_refresh()
 	if first != null:
 		first.grab_focus.call_deferred()
+
+
+## Who this player is, and the host's world.
+func _who_line() -> String:
+	var me := str(session.character.get("name", ""))
+	if me == "":
+		return ""
+	if view == "host" and not (session.world as Dictionary).is_empty():
+		return "You are %s, in %s." % [me, str(session.world.get("name", "a new world"))]
+	return "You are %s." % me
+
+
+func _field(hint: String, was: String, done: Callable) -> void:
+	address_box = LineEdit.new()
+	address_box.placeholder_text = hint
+	address_box.text = was
+	address_box.max_length = 80
+	address_box.custom_minimum_size = Vector2(FIELD_W, 20)
+	_style_field(address_box)
+	address_box.text_submitted.connect(func(_t): done.call())
+	box.add_child(address_box)
+
+
+## The way in, step by step.
+func _steps_box() -> void:
+	way = Control.new()
+	way.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	way.draw.connect(_draw_way)
+	box.add_child(way)
+
+
+func _code_line(over: String) -> void:
+	code_box = Control.new()
+	code_box.custom_minimum_size = Vector2(_wide(), 32.0)
+	code_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	code_box.draw.connect(func():
+		var code: String = session.code()
+		Plain.text(code_box, Vector2(0, 2), over if code != "" else "", "caps", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, _wide())
+		# The first four groups are enough to type; the rest, where there is a rest, is a help for the computers.
+		var short := code.left(19)
+		var more := code.substr(19)
+		var w := Plain.width(short, "bold") + (Plain.width(more, "text") if more != "" else 0.0)
+		var x := floorf((_wide() - w) * 0.5)
+		x += Plain.text(code_box, Vector2(x, 13), short, "bold", Plain.SEL)
+		if more != "":
+			Plain.text(code_box, Vector2(x, 14), more, "text", Plain.DIM))
+	box.add_child(code_box)
+
+
+func _draw_way() -> void:
+	var y := 0.0
+	for l in way_lines:
+		var mid := Vector2(5.5, y + 6.5)
+		match str(l[0]):
+			"ok":
+				way.draw_polyline(PackedVector2Array([mid + Vector2(-3, 0), mid + Vector2(-1, 2.5), mid + Vector2(3.5, -3)]), GOOD, 1.5)
+			"bad":
+				way.draw_line(mid + Vector2(-2.5, -2.5), mid + Vector2(2.5, 2.5), BAD, 1.5)
+				way.draw_line(mid + Vector2(-2.5, 2.5), mid + Vector2(2.5, -2.5), BAD, 1.5)
+			"wait":
+				for k in 3:
+					way.draw_rect(Rect2(mid + Vector2(-4.0 + 3.0 * float(k), 0.0), Vector2(2, 2)), Color(Plain.SEL, 1.0 if int(clock * 3.0) % 3 == k else 0.35))
+			"todo":
+				way.draw_rect(Rect2(mid + Vector2(-2, -2), Vector2(4, 4)), Color(Plain.DIM, 0.6), false, 1.0)
+		Plain.text(way, Vector2(16, y), str(l[1]), "text", BAD if l[2] == "bad" else (Plain.CREAM if l[2] in ["ok", "wait", "say"] else Plain.DIM))
+		y += STEP_H
 
 
 func _gap(tall: float) -> void:
@@ -147,7 +258,7 @@ func _heading(text: String) -> void:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size = Vector2(WIDTH, 16)
+	l.custom_minimum_size = Vector2(_wide(), 16)
 	_font(l, "caps", Plain.HEAD)
 	box.add_child(l)
 
@@ -157,7 +268,7 @@ func _text(text: String, col: Color) -> Label:
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(WIDTH, 0)
+	l.custom_minimum_size = Vector2(_wide(), 0)
 	_font(l, "text", col)
 	l.add_theme_constant_override("line_spacing", 0)
 	box.add_child(l)
@@ -180,7 +291,7 @@ func _button(text: String, pressed: Callable) -> Button:
 	var b := Button.new()
 	b.set_meta("words", text)
 	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(WIDTH, ROW_H)
+	b.custom_minimum_size = Vector2(_wide(), ROW_H)
 	for state in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	b.draw.connect(_draw_row.bind(b))
@@ -229,21 +340,34 @@ func _style_field(field: LineEdit) -> void:
 # --- What the buttons do ----------------------------------------------------------------
 
 func _host() -> void:
-	if session.host():
-		_show("host")
-	else:
-		_refresh()
+	session.host()
+	_show("host" if session.error == "" else "choose")
 
 
 func _join() -> void:
 	if address_box == null or session.linked:
 		return
-	var address := address_box.text.strip_edges()
-	if session.join(address):
+	var typed := address_box.text.strip_edges()
+	if session.join(typed):
 		var cfg := ConfigFile.new()
-		cfg.set_value("online", "address", address)
+		cfg.set_value("online", "address", typed)
 		cfg.save(SAVED)
 	_refresh()
+
+
+func _let_in() -> void:
+	if address_box != null and session.let_in(address_box.text.strip_edges()):
+		_show("host")
+	else:
+		_refresh()
+
+
+## What was copied goes into the field.
+func _paste() -> void:
+	if address_box != null and address_box.editable:
+		address_box.text = DisplayServer.clipboard_get().strip_edges().left(80)
+		if join_button != null:
+			join_button.grab_focus()
 
 
 ## Stop hosting or joining and go back to the first view.
@@ -259,24 +383,11 @@ func _saved_address() -> String:
 	return ""
 
 
-## The address a friend should type: the internet one if the router opened up,
-## otherwise this computer's address on the home network or a VPN.
-func _best_address() -> String:
-	var a: Dictionary = session.addresses()
-	if a["internet"] != "":
-		return a["internet"]
-	# A VPN address reaches further than a home network one, so offer it first.
-	for ip in a["local"]:
-		if session.describe(ip) in ["Tailscale", "Radmin VPN", "Hamachi"]:
-			return ip
-	return a["local"][0] if not a["local"].is_empty() else ""
-
-
 func _copy() -> void:
-	var address := _best_address()
-	if address != "":
-		DisplayServer.clipboard_set(address)
-		copy_button.set_meta("words", "Copied: " + address)
+	var code: String = session.code()
+	if code != "":
+		DisplayServer.clipboard_set(code)
+		copy_button.set_meta("words", "Copied. Send it to your friend")
 		copy_button.queue_redraw()
 
 
@@ -287,44 +398,159 @@ func _refresh() -> void:
 		return
 	problem.text = session.error
 	problem.visible = session.error != ""
+	var lines: Array = session.steps()
 	match view:
 		"host":
-			info.text = _host_text()
-			for b in start_buttons:
-				(b as Button).disabled = not session.linked
-				(b as Button).queue_redraw()
-			status.text = session.status + _ping_text()
-			# Once a friend is in, the start buttons are what you want next.
-			if session.linked and copy_button != null and copy_button.has_focus():
+			if session.linked:
+				var them := str((session.their_character as Dictionary).get("name", ""))
+				if them != "":
+					lines.append(["ok", "They are %s.%s" % [them, _ping_text()]])
+				else:
+					lines.append(["wait", "Waiting for them to say who they are..."])
+			for k in start_buttons.size():
+				var b: Button = start_buttons[k]
+				b.disabled = not session.linked or (k == 0 and ((session.their_character as Dictionary).is_empty() or (session.character as Dictionary).is_empty()))
+				b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
+				b.queue_redraw()
+			# Once a friend is in, the start button is what you want next.
+			if not (start_buttons[0] as Button).disabled and copy_button != null and copy_button.has_focus():
 				(start_buttons[0] as Button).grab_focus.call_deferred()
+			code_box.queue_redraw()
 		"join":
-			status.text = session.status + _ping_text()
 			var busy: bool = session.peer != null
+			if session.linked:
+				lines.append(["wait", "Waiting for your friend to start the game.%s" % _ping_text()])
+			elif session.stuck():
+				lines.append(["say", "It keeps trying. On your friend's computer it is nearly always one of these:"])
+				lines.append(["", "Windows is stopping the game. A new copy asks once: tick both boxes, then Allow."])
+				lines.append(["", "Your friend picks \"Let my friend in\" and puts in your own code:"])
+				lines.append(["", session.code()])
+				lines.append(["", "Or swap over: you host, and your friend joins you."])
 			address_box.editable = not busy
 			join_button.disabled = busy
+			join_button.focus_mode = Control.FOCUS_NONE if busy else Control.FOCUS_ALL
 			join_button.queue_redraw()
+			copy_button.visible = busy and not session.linked
+	if way != null:
+		_lay_way(lines)
+
+
+## The steps as lines no wider than the column; the second line of a long one stands under the first.
+func _lay_way(lines: Array) -> void:
+	way_lines = []
+	for l in lines:
+		var n := 0
+		for words in Plain.lines(str(l[1]), "text", _wide() - 18.0):
+			way_lines.append([l[0] if n == 0 else "", words, l[0]])
+			n += 1
+	way.custom_minimum_size = Vector2(_wide(), STEP_H * float(way_lines.size()) + 5.0)
+	way.queue_redraw()
 
 
 func _ping_text() -> String:
 	if session.linked and session.ping_ms >= 0.0:
-		return "  (ping %d ms)" % roundi(session.ping_ms)
+		return " (ping %d ms)" % roundi(session.ping_ms)
 	return ""
 
 
-func _host_text() -> String:
-	var a: Dictionary = session.addresses()
-	var home: Array = []
-	for ip in a["local"]:
-		home.append("%s (%s)" % [ip, session.describe(ip)])
-	var home_line := ", ".join(home) if not home.is_empty() else "none found"
-	match str(a["router"]):
-		"asking":
-			return "Asking your router to let your friend in...\n\nOn the same Wi-Fi or a VPN, your friend can already use:\n%s" % home_line
-		"open":
-			return "Your friend should join this address:\n\n        %s\n\nOn the same Wi-Fi or a VPN they can use instead:\n%s" % [a["internet"], home_line]
-		"shared":
-			return "Your internet provider shares one address between several homes, so a friend can't reach this computer directly. Use a free VPN app (see \"If your friend can't connect\" in the README), then give them the address it shows here:\n%s" % home_line
-	return "Your router didn't open the way in by itself. See \"If your friend can't connect\" in the README: it takes a few minutes to sort out.\n\nOn the same Wi-Fi or a VPN, your friend can use:\n%s" % home_line
+# --- The letters, for a controller ---------------------------------------------------------
+
+## With a controller, A on the field opens the letters of a code: the stick or the cross walks them, A writes one, X
+## takes the last one away, B or Start is done.
+const JoinCode := preload("res://scripts/net/join_code.gd")
+const ACROSS := 8
+const CELL := 26.0
+
+func _open_letters() -> void:
+	if letters != null or address_box == null or not address_box.editable:
+		return
+	letters = Control.new()
+	letters.size = SCREEN
+	letters.mouse_filter = Control.MOUSE_FILTER_STOP
+	letters.draw.connect(_draw_letters)
+	root.add_child(letters)
+
+
+func _shut_letters() -> void:
+	if letters != null:
+		letters.queue_free()
+		letters = null
+
+
+func _draw_letters() -> void:
+	letters.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0, 0, 0, 0.75))
+	var at := Vector2(floorf((SCREEN.x - CELL * ACROSS) * 0.5), 130.0)
+	Plain.text(letters, Vector2(0, 70), "YOUR FRIEND'S CODE", "caps", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	Plain.text(letters, Vector2(0, 92), address_box.text + "_", "bold", Plain.SEL, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	for k in JoinCode.LETTERS.length():
+		var r := Rect2(at + Vector2(float(k % ACROSS), float(k / ACROSS)) * CELL, Vector2(CELL - 3.0, CELL - 3.0))
+		Plain.slot(letters, r)
+		var on := Vector2i(k % ACROSS, k / ACROSS) == letter_at
+		if on:
+			Plain.cursor(letters, r)
+		Plain.text(letters, Vector2(r.position.x, r.position.y + 5.0), JoinCode.LETTERS[k], "bold" if on else "text", Plain.SEL if on else Plain.CREAM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var items := [["pad_a", "write"], ["pad_x", "take back"], ["pad_b", "done"]]
+	Plain.prompts(letters, Vector2(floorf((SCREEN.x - Plain.prompts_width(items)) * 0.5), 250.0), items)
+
+
+func _letters_input(event: InputEvent) -> void:
+	var step := Vector2i.ZERO
+	if event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.axis != JOY_AXIS_LEFT_X and jm.axis != JOY_AXIS_LEFT_Y:
+			return
+		var lean := Vector2(Input.get_joy_axis(jm.device, JOY_AXIS_LEFT_X), Input.get_joy_axis(jm.device, JOY_AXIS_LEFT_Y))
+		if lean.length() < 0.3:
+			stick_free = true
+		elif lean.length() > 0.6 and stick_free:
+			stick_free = false
+			step = Vector2i(int(signf(lean.x)), 0) if absf(lean.x) > absf(lean.y) else Vector2i(0, int(signf(lean.y)))
+	elif event is InputEventJoypadButton and event.is_pressed():
+		match (event as InputEventJoypadButton).button_index:
+			JOY_BUTTON_DPAD_LEFT: step = Vector2i.LEFT
+			JOY_BUTTON_DPAD_RIGHT: step = Vector2i.RIGHT
+			JOY_BUTTON_DPAD_UP: step = Vector2i.UP
+			JOY_BUTTON_DPAD_DOWN: step = Vector2i.DOWN
+			JOY_BUTTON_A:
+				var bare := address_box.text.replace("-", "")
+				if bare.length() < 48:
+					address_box.text = _in_fours(bare + JoinCode.LETTERS[letter_at.y * ACROSS + letter_at.x])
+					Sfx.play(self, "click", -14.0)
+			JOY_BUTTON_X:
+				address_box.text = _in_fours(address_box.text.replace("-", "").left(-1))
+				Sfx.play(self, "click", -14.0, 0.8)
+			JOY_BUTTON_B, JOY_BUTTON_START:
+				_shut_letters()
+				if join_button != null:
+					join_button.grab_focus()
+				return
+	elif event is InputEventKey and event.is_pressed():
+		_shut_letters()                 # (a keyboard after all: it types straight into the field)
+		address_box.grab_focus()
+		return
+	if step != Vector2i.ZERO:
+		letter_at = Vector2i(posmod(letter_at.x + step.x, ACROSS), posmod(letter_at.y + step.y, JoinCode.LETTERS.length() / ACROSS))
+		Sfx.play(self, "click", -18.0)
+	letters.queue_redraw()
+
+
+static func _in_fours(s: String) -> String:
+	var out: Array = []
+	for at in range(0, s.length(), 4):
+		out.append(s.substr(at, 4))
+	return "-".join(out)
+
+
+func _input(event: InputEvent) -> void:
+	if letters != null:
+		_letters_input(event)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.is_pressed() and (event as InputEventJoypadButton).button_index == JOY_BUTTON_A \
+			and address_box != null and address_box.has_focus() and address_box.editable:
+		# (What is there already is an old address or an old code: with a controller a new one starts empty.)
+		address_box.text = ""
+		_open_letters()
+		get_viewport().set_input_as_handled()
 
 
 ## Esc or B steps back; A presses the button with the focus (the game's own accept action is keys only).
@@ -336,7 +562,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var b: bool = event is InputEventJoypadButton and event.pressed and (event as InputEventJoypadButton).button_index == JOY_BUTTON_B
 	if esc or b:
 		get_viewport().set_input_as_handled()
-		if view == "choose":
+		if view == "let_in":
+			_show("host")
+		elif view == "choose":
 			back.emit()
 		else:
 			_stop()

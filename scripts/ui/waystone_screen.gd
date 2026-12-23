@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal chosen(i: int, place: Dictionary)      # {} when nobody goes anywhere
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -57,7 +58,7 @@ func open(i: int, places_: Array, from_: String) -> void:
 	is_open = true
 	opened_at = t
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -66,7 +67,7 @@ func close(place := {}) -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	chosen.emit(who, place)
 
 

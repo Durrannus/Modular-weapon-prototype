@@ -402,14 +402,14 @@ func _gather() -> void:
 	for t in g.map.things:
 		if str(t["n"]).begins_with("heather"):
 			var foot := Vector2(float(t["x"]), float(t["y"])) * 2.0
-			if foot.distance_to(from) < best_d and not g.map.is_picked(LandMap.plant_key(t)):
+			if foot.distance_to(from) < best_d and not g.map.is_picked(int(t["x"]), int(t["y"])):
 				best_d = foot.distance_to(from)
 				best = [t, foot]
 	if best == null:
 		return
 	if await _walk_to(best[1] + Vector2(0, 14), 12.0):
 		await _tool("mallet")
-		if await _work(best[1] - Vector2(0, 4), func(): return g.map.is_picked(LandMap.plant_key(best[0])), 200):
+		if await _work(best[1] - Vector2(0, 4), func(): return g.map.is_picked(int(best[0]["x"]), int(best[0]["y"])), 200):
 			_count("plants gathered")
 
 

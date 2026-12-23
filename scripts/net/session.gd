@@ -30,9 +30,10 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Sim := preload("res://scripts/sim.gd")
 const PortOpener := preload("res://scripts/net/port_opener.gd")
+const JoinCode := preload("res://scripts/net/join_code.gd")
 const Art := preload("res://scripts/art.gd")
 
-const PROTOCOL := 2                # change when the messages below change
+const PROTOCOL := 3                # change when the messages below change
 const PORT := 24565
 const INPUT_BYTES := 15            # one player's controls for one tick
 const HASH_EVERY := 20             # ticks between checksums
@@ -41,7 +42,13 @@ const MAX_DELAY := 12
 const WAIT_NOTICE := 0.7           # seconds of waiting before "Waiting for your friend" shows
 const WAIT_GIVE_UP := 20.0
 const FIRST_GIVE_UP := 120.0       # and before the first tick: a slower computer takes longer to lay out a world
-const JOIN_GIVE_UP := 8.0
+const JOIN_GIVE_UP := 6.0          # how long each of a friend's addresses is tried for
+const KNOCK_MS := 400              # while letting a friend in, how often this computer knocks at their door
+const EASE_MS := 1000              # how often the delay is looked at while playing (see _ease)
+const EASE_DOWN := 15              # so many roomy looks in a row before it is made shorter again
+const ROOM_LOW := 1                # ticks to spare, both computers together: with fewer the delay grows
+const ROOM_HIGH := 6               # and with this many or more, for a while, it shrinks
+const HOLD_APART := 12             # a computer that runs ahead lets a tick go by at most this often
 const RESEND_MS := 12              # while waiting, ask again this often
 
 var port := PORT
@@ -61,6 +68,7 @@ var game: Node = null
 var local: PlayerInput             # this computer's controls
 var mode := ""
 var character := {}                # the character this computer's player brings to the Highlands (a save, character_*.json)
+var world := {}                    # hosting: the world they picked to play in (its save)
 var their_character := {}          # and the other player's, once they have said who they are
 var payload := {}                  # what the game starts with, the same on both computers: {"world", "characters"} for the Highlands
 var delay := 3                     # ticks between pressing and acting
@@ -89,6 +97,19 @@ var _need_release := false
 var _ping_at := 0                   # clock milliseconds of the next ping
 var _rtts: Array = []
 var _join_from := 0
+var tries: Array = []              # joining: the friend's addresses in the order they are tried: {"what", "at", "port", "said": "" waiting / "trying" / "no answer" / "answered"}
+var _try := -1                     # which of them is being tried now
+var rounds := 0                    # how many times the whole list has been gone through without an answer
+var reached := ""                  # hosting: what is known of somebody at the door: "" nobody yet, "knock" somebody's first message came, "in" they got through once
+var letting_in := {}               # hosting: the friend's code (as JoinCode reads it) whose door this computer knocks at
+var _knock_at := 0
+var _slack := 99                   # how many ticks of the other's controls lay ready, at the worst since the last look (-1: it had to wait)
+var _slack_said := 99              # what that was at the last look: the other computer is told with every message
+var _their_slack := 99             # and what the other computer said of my controls
+var _roomy := 0
+var _ease_at := 0
+var _holds := 0                    # ticks to let go by, so that the computer that runs ahead stops leaning on the other
+var _hold_wait := 0
 var _left := false
 var _resent_at := 0
 var _polling := false               # inside multiplayer.poll(): the connection mustn't be closed under it
@@ -134,6 +155,7 @@ func host() -> bool:
 		return false
 	hosting = true
 	my_index = 0
+	reached = ""
 	_use_peer()
 	if use_router:
 		opener = PortOpener.new()
@@ -143,41 +165,114 @@ func host() -> bool:
 	return true
 
 
-## Connects to a friend who is hosting. `address` is what their screen shows,
-## with ":port" on the end only if they changed the port.
-func join(address: String) -> bool:
+## Connects to a friend who is hosting. `text` is the code their screen shows (scripts/net/join_code.gd), or an address
+## typed as it is. A code holds several addresses: each is tried in turn, round and round, until one answers or this
+## player gives up; so the friend can change something on their side (let this computer in, allow the game through
+## Windows' firewall) and nobody has to press anything again here.
+func join(text: String) -> bool:
 	_shut()
 	error = ""
-	var where := address.strip_edges()
-	var to_port := port
-	if where.begins_with("[") and "]" in where:
-		# An IPv6 address in brackets, perhaps with a port: [2001:db8::1]:24565
-		var rest := where.substr(where.find("]") + 1)
-		if rest.begins_with(":") and rest.substr(1).is_valid_int():
-			to_port = int(rest.substr(1))
-		where = where.substr(1, where.find("]") - 1)
-	elif where.count(":") == 1:
-		var parts := where.split(":")
-		where = parts[0]
-		if parts[1].is_valid_int():
-			to_port = int(parts[1])
-	if where == "":
-		error = "Type the address your friend's screen shows."
+	var got := JoinCode.read(text, port)
+	if not got["ok"]:
+		error = got["why"]
 		lobby_changed.emit()
 		return false
-	peer = ENetMultiplayerPeer.new()
-	if peer.create_client(where, to_port) != OK:
-		peer = null
+	tries = way_in(got, IP.get_local_addresses())
+	hosting = false
+	my_index = 1
+	rounds = 0
+	_try = -1
+	if use_router:
+		# (The way in is opened on this side too: this computer's own code then holds its internet address, and a
+		# friend who has that code can knock back: see let_in.)
+		opener = PortOpener.new()
+		opener.open(port)
+	if not _try_next():
+		_shut()
 		error = "That doesn't look like an address. It should look like 81.2.69.160"
 		lobby_changed.emit()
 		return false
-	hosting = false
-	my_index = 1
-	_use_peer()
-	_join_from = Time.get_ticks_msec()
-	status = "Connecting..."
+	return true
+
+
+## The friend's addresses, the likeliest first: the same house, the internet, a VPN, and the house address last if
+## it is not in this one (somebody's network may still lead there).
+static func way_in(got: Dictionary, locals: Array) -> Array:
+	var out: Array = []
+	var add := func(what: String, at: String):
+		if at != "":
+			out.append({"what": what, "at": at, "port": int(got["port"]), "said": ""})
+	if str(got["plain"]) != "":
+		add.call("That address", got["plain"])
+		return out
+	var home := str(got["home"])
+	var near := JoinCode.same_house(home, locals)
+	if near:
+		add.call("Your home network", home)
+	add.call("Over the internet", str(got["internet"]))
+	# (A new-style address only helps if this computer has one of its own.)
+	if str(JoinCode.mine(locals, "")["six"]) != "":
+		add.call("Over the internet, the newer way", str(got["six"]))
+	add.call("Over a VPN app", str(got["vpn"]))
+	if not near:
+		add.call("Your friend's home network", home)
+	return out
+
+
+## The next of the friend's addresses. False if not one of them could even be tried.
+func _try_next() -> bool:
+	for k in tries.size():
+		_try += 1
+		if _try >= tries.size():
+			_try = 0
+			rounds += 1
+		var t: Dictionary = tries[_try]
+		_drop_peer()
+		var p := ENetMultiplayerPeer.new()
+		# (From the usual port when it is free, so that a friend's knock at this computer's door finds this very
+		# connection; another copy of the game here may have it already.)
+		if p.create_client(t["at"], t["port"], 0, 0, 0, port) != OK:
+			p = ENetMultiplayerPeer.new()
+			if p.create_client(t["at"], t["port"]) != OK:
+				t["said"] = "no answer"
+				continue
+		peer = p
+		t["said"] = "trying"
+		_use_peer()
+		_join_from = Time.get_ticks_msec()
+		status = "Trying to reach your friend's computer..."
+		lobby_changed.emit()
+		return true
+	return false
+
+
+## Hosting: a friend who cannot get in has sent THEIR code. This computer knocks at every address in it until they
+## are in. A home router and Windows' own firewall both let answers back in from wherever something was sent to, so a
+## knock from this side opens the way for theirs. (No other computer is asked for help.) False with `error` set if the
+## code cannot be read.
+func let_in(text: String) -> bool:
+	var got := JoinCode.read(text, port)
+	if not got["ok"]:
+		error = got["why"]
+		lobby_changed.emit()
+		return false
+	error = ""
+	letting_in = got
+	_knock_at = 0
 	lobby_changed.emit()
 	return true
+
+
+func _knock() -> void:
+	var now := Time.get_ticks_msec()
+	if letting_in.is_empty() or linked or peer == null or now < _knock_at:
+		return
+	_knock_at = now + KNOCK_MS
+	for k in ["internet", "six", "vpn", "home", "plain"]:
+		var at := str(letting_in[k])
+		if at != "" and (k != "six" or str(JoinCode.mine(IP.get_local_addresses(), "")["six"]) != ""):
+			# (One byte: the friend's copy throws it away unread. It is the sending that opens the door.)
+			peer.host.socket_send(at, int(letting_in["port"]), PackedByteArray([0]))
 
 
 func _use_peer() -> void:
@@ -192,17 +287,26 @@ func _shut() -> void:
 	if opener != null:
 		opener.close()
 		opener = null
-	if peer != null:
-		# Closing a connection while Godot is in the middle of reading from it
-		# crashes, so if that is where we are, it waits until the read is done.
-		_closing.append(peer)
-		peer = null
-		if not _polling:
-			_close_waiting()
+	_drop_peer()
+	tries = []
+	_try = -1
+	reached = ""
+	letting_in = {}
 	linked = false
 	other_id = 0
 	ping_ms = -1.0
 	_rtts.clear()
+
+
+func _drop_peer() -> void:
+	if peer == null:
+		return
+	# Closing a connection while Godot is in the middle of reading from it
+	# crashes, so if that is where we are, it waits until the read is done.
+	_closing.append(peer)
+	peer = null
+	if not _polling:
+		_close_waiting()
 
 
 func _close_waiting() -> void:
@@ -238,6 +342,65 @@ func addresses() -> Dictionary:
 		if opener.state == "open":
 			out["internet"] = opener.address
 	return out
+
+
+## The code a friend types to reach this computer ("" while there is no address to put in it: no network at all).
+func code() -> String:
+	var a := addresses()
+	return JoinCode.make(JoinCode.mine(IP.get_local_addresses(), a["internet"]), port, PORT)
+
+
+## How things stand, a line for each step on the way to playing together, for the "Play online" screen: [["ok" / "wait" /
+## "bad" / "todo", words]]. The first that is not "ok" is where it is stuck, and its words say what to do.
+func steps() -> Array:
+	var out: Array = []
+	if peer == null and _closing.is_empty():
+		return out
+	var a := addresses()
+	var router := str(a["router"])
+	if hosting:
+		if (a["local"] as Array).is_empty():
+			out.append(["bad", "This computer is not on a network. Check its Wi-Fi or cable."])
+		else:
+			out.append(["ok", "This computer is ready for a friend."])
+		match router:
+			"asking":
+				out.append(["wait", "Asking your router to let a friend in..."])
+			"open":
+				out.append(["ok", "Your router lets a friend in."])
+			"shared":
+				out.append(["bad", "Your internet provider shares one address between homes: only the same house, or a friend whose code you have, can get in."])
+			"failed":
+				out.append(["bad", "Your router did not open the way in. The same house can join; for anybody else, ask for their code and pick \"Let my friend in\"."])
+		if linked:
+			out.append(["ok", "Your friend is in, with the same version of the game."])
+		elif reached == "knock":
+			out.append(["wait", "Somebody is at the door..."])
+		elif reached == "in":
+			out.append(["bad", "Somebody got through, but you are not playing together yet. See below."])
+		elif not letting_in.is_empty():
+			out.append(["wait", "Knocking at your friend's door to let them in. They only have to keep trying."])
+		else:
+			out.append(["todo", "Nobody has reached this computer yet. Send your friend the code."])
+		return out
+	for t in tries:
+		match str(t["said"]):
+			"trying":
+				out.append(["wait", "%s: trying..." % t["what"]])
+			"no answer":
+				out.append(["bad", "%s: no answer." % t["what"]])
+			"answered":
+				out.append(["ok", "%s: your friend's computer answered." % t["what"]])
+			_:
+				out.append(["todo", "%s: next." % t["what"]])
+	if linked:
+		out.append(["ok", "You both have the same version of the game."])
+	return out
+
+
+## Joining: has every address been tried without an answer? (The screen then says what usually helps.)
+func stuck() -> bool:
+	return not hosting and not linked and rounds > 0
 
 
 ## What kind of network an address like 192.168.1.20 belongs to, for the lobby.
@@ -306,6 +469,7 @@ func _mismatch(theirs: Dictionary) -> String:
 
 func _on_peer_connected(_id: int) -> void:
 	if hosting and not linked:
+		reached = "in"
 		status = "Someone is joining..."
 		lobby_changed.emit()
 
@@ -313,6 +477,8 @@ func _on_peer_connected(_id: int) -> void:
 ## (The joining computer.) Connected: say which copy of the game this is.
 func _on_connected() -> void:
 	other_id = 1
+	if _try >= 0 and _try < tries.size():
+		tries[_try]["said"] = "answered"
 	status = "Connected. Checking that your two copies of the game match..."
 	_hello.rpc_id(1, _my_info())
 	lobby_changed.emit()
@@ -371,8 +537,13 @@ func _fail(why: String) -> void:
 	lobby_changed.emit()
 
 
+## This address gave no answer: on to the next one.
 func _on_failed() -> void:
-	_fail("Couldn't reach that address. Check it against your friend's screen, and that they are still hosting.")
+	other_id = 0
+	if _try >= 0 and _try < tries.size():
+		tries[_try]["said"] = "no answer"
+	if not _try_next():
+		_fail("None of the addresses in that code can be used from this computer.")
 
 
 func _on_server_gone() -> void:
@@ -473,8 +644,8 @@ func _character(data: Dictionary) -> void:
 
 
 ## (The host.) Starts the game on both computers. mode: "cave", "arena" or "highlands". The Highlands need the host's
-## world (`world`, its save): both computers lay out the same land from it, and nothing in it is written by the other.
-func start(mode_: String, world := {}) -> void:
+## world (`world_`, its save): both computers lay out the same land from it, and nothing in it is written by the other.
+func start(mode_: String, world_ := {}) -> void:
 	if not hosting or not linked or playing:
 		return
 	var id := _game_id + 1
@@ -482,7 +653,7 @@ func start(mode_: String, world := {}) -> void:
 	var ticks := pick_delay()
 	var with := {}
 	if mode_ == "highlands":
-		with = {"world": world, "characters": [character, their_character]}
+		with = {"world": world_, "characters": [character, their_character]}
 	_start.rpc_id(other_id, id, mode_, seed_value, ticks, with)
 	# (Through bytes and back, as it reaches the other computer: neither shares a dictionary with a save in use.)
 	_begin(id, mode_, seed_value, ticks, bytes_to_var(var_to_bytes(with)))
@@ -520,6 +691,12 @@ func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionar
 	for t in delay:
 		for i in 2:
 			_inputs[i][t] = _neutral()
+	_slack = 99
+	_slack_said = 99
+	_their_slack = 99
+	_roomy = 0
+	_holds = 0
+	_ease_at = 0
 	_newest = delay - 1
 	_got_upto = delay - 1
 	_peer_got_upto = delay - 1
@@ -605,9 +782,15 @@ func _physics_process(_delta: float) -> void:
 ## Waiting is timed by the clock, not by game ticks: the game may be standing still.
 func _lobby_tick() -> void:
 	var now := Time.get_ticks_msec()
-	if not hosting and not linked and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP:
+	if not hosting and not linked and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
 		_on_failed()
 		return
+	if hosting and not linked:
+		_knock()
+		# (Somebody's first message is here but the two have not shaken hands yet: they can reach this computer.)
+		if reached == "" and peer.host != null and peer.host.get_peers().any(func(q): return q.get_state() != ENetPacketPeer.STATE_DISCONNECTED):
+			reached = "knock"
+			lobby_changed.emit()
 	if linked and now >= _ping_at:
 		_ping_at = now + 250
 		var sent_at := Time.get_ticks_usec()
@@ -619,6 +802,7 @@ func _step() -> void:
 	if not (_inputs[0].has(tick) and _inputs[1].has(tick)):
 		get_tree().paused = true
 		waits += 1
+		_slack = -1
 		var now := Time.get_ticks_msec()
 		if _wait_from < 0:
 			_wait_from = now
@@ -633,13 +817,31 @@ func _step() -> void:
 		return
 	_wait_from = -1
 	_note.visible = false
+	_slack = mini(_slack, _got_upto - tick)
+	_ease()
+	if _hold_wait > 0:
+		_hold_wait -= 1
+	elif _holds > 0:
+		# (This computer runs ahead of the other: it lets one tick go by now and then, which nobody sees, instead of
+		# waiting at the last moment every tick, which stutters with every message that is a little late.)
+		_holds -= 1
+		_hold_wait = HOLD_APART
+		get_tree().paused = true
+		return
 	get_tree().paused = false
-	# This computer's controls now, to be acted on `delay` ticks from now.
+	# This computer's controls now, to be acted on `delay` ticks from now. (The delay may have changed: a longer one
+	# leaves a tick between that has the same buttons held and nothing new pressed; a shorter one has this tick's
+	# already, and what is pressed now goes with the next.)
 	sampling.emit()
-	_newest = tick + delay
-	var mine := _sample()
-	_inputs[my_index][_newest] = mine
-	_outbox[_newest] = mine
+	if _newest < tick + delay:
+		var mine := _sample()
+		while _newest < tick + delay - 1:
+			_newest += 1
+			_inputs[my_index][_newest] = _echo(_inputs[my_index].get(_newest - 1, _neutral()))
+			_outbox[_newest] = _inputs[my_index][_newest]
+		_newest += 1
+		_inputs[my_index][_newest] = mine
+		_outbox[_newest] = mine
 	if tick % HASH_EVERY == 0:
 		_checksum()
 	_send_inputs()
@@ -651,6 +853,46 @@ func _step() -> void:
 	tick += 1
 
 
+## How long after a press it is acted on, looked at once a second. Each computer chooses its own: it only says for which
+## tick its presses are meant, so nobody has to agree on anything. What counts is how many ticks of the other's controls
+## lie ready at the worst moment, here and over there: with hardly any, on both sides together, a message that comes a
+## little late stops the game, and both give their presses more time; with plenty for a while they give them less.
+func _ease() -> void:
+	var now := Time.get_ticks_msec()
+	if _ease_at == 0:
+		_ease_at = now + EASE_MS * 2      # (the first moments, while both are still getting going, say nothing)
+		_slack = 99
+		return
+	if now < _ease_at:
+		return
+	_ease_at = now + EASE_MS
+	_slack_said = clampi(_slack, -1, 99)
+	_slack = 99
+	if _slack_said >= 99 or _their_slack >= 99:
+		return
+	var room := _slack_said + _their_slack
+	if room < ROOM_LOW:
+		delay = mini(delay + 1, MAX_DELAY)
+		_roomy = 0
+	elif room >= ROOM_HIGH:
+		_roomy += 1
+		if _roomy >= EASE_DOWN and delay > MIN_DELAY:
+			delay -= 1
+			_roomy = 0
+	else:
+		_roomy = 0
+	_holds = clampi((_their_slack - _slack_said) / 2, 0, 3)
+
+
+## The same buttons still held, and nothing pressed just now.
+static func _echo(b: PackedByteArray) -> PackedByteArray:
+	var out := b.slice(0, INPUT_BYTES)
+	out[0] &= 1 | 16
+	out[13] &= 1 | 4 | 16
+	out[14] = 0
+	return out
+
+
 static func _neutral() -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(INPUT_BYTES)
@@ -658,8 +900,12 @@ static func _neutral() -> PackedByteArray:
 	return b
 
 
-func _menu_open() -> bool:
-	return (game.get("build_menu") != null and game.build_menu.is_open) or (game.get("pause_menu") != null and game.pause_menu.is_open())
+## Is a screen open over the game on this computer (the forge, the pause menu, whatever the game itself says)?
+func menu_open() -> bool:
+	if not is_instance_valid(game):
+		return false
+	return (game.get("build_menu") != null and game.build_menu.is_open) or (game.get("pause_menu") != null and game.pause_menu.is_open()) \
+		or (game.has_method("screen_open") and bool(game.screen_open()))
 
 
 ## This computer's controls, packed into a few bytes:
@@ -677,7 +923,7 @@ func _sample() -> PackedByteArray:
 	local.poll()
 	var b := _neutral()
 	var flags := 16 if local.using_pad else 0
-	if _menu_open():
+	if menu_open():
 		# A menu is open on this computer: the player stands still.
 		_need_release = true
 	else:
@@ -784,13 +1030,15 @@ func _send_inputs() -> void:
 	var got := _got_upto
 	var hash_tick := _last_hash_tick
 	var hash_value := int(_hashes.get(_last_hash_tick, 0))
-	_post(func(): _take_inputs.rpc_id(other_id, id, first, blobs, got, hash_tick, hash_value))
+	var slack := _slack_said
+	_post(func(): _take_inputs.rpc_id(other_id, id, first, blobs, got, hash_tick, hash_value, slack))
 
 
 @rpc("any_peer", "call_remote", "unreliable", 1)
-func _take_inputs(id: int, first: int, blobs: Array, got: int, hash_tick: int, hash_value: int) -> void:
+func _take_inputs(id: int, first: int, blobs: Array, got: int, hash_tick: int, hash_value: int, slack: int) -> void:
 	if not playing or id != _game_id or multiplayer.get_remote_sender_id() != other_id:
 		return
+	_their_slack = clampi(slack, -1, 99)
 	var them := 1 - my_index
 	if blobs.size() <= 64:
 		for k in blobs.size():

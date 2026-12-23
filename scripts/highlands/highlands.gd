@@ -1291,9 +1291,10 @@ func _draw_note() -> void:
 
 ## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
 ## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
-## (Online, which is on hold, there are no levels yet: the cave mouth opens the weapons as it always did.)
+## (Online the door still opens the weapons themselves: the room below, the levels and what is handed in come later.)
 func _use_forge(i: int) -> void:
 	if Net.online():
+		loot.keep_parts(i)
 		_open_weapons(i)
 	elif room != null and room.wanted():
 		room.enter(i)
@@ -1303,6 +1304,8 @@ func _use_forge(i: int) -> void:
 
 ## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
 func _open_hall(i: int, page := "hall") -> void:
+	if not_online_yet(i, "The forge's own page does"):
+		return
 	if not hall.is_open and not build_menu.is_open:
 		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
 		hall.open(i, page)
@@ -1342,6 +1345,23 @@ func _covered() -> bool:
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
+
+
+## Is one of the Highlands' own screens open on this computer (scripts/net/session.gd asks: its player stands still then)?
+func screen_open() -> bool:
+	return (packs != null and packs.is_open(Net.me())) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
+		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
+
+
+## NOT ONLINE YET (the first online version): the screens whose choices are not sent to the other computer do not open in
+## an online game, and `what` is said to whoever tried. True if that is so.
+func not_online_yet(i: int, what: String) -> bool:
+	if not Net.online():
+		return false
+	if i == Net.me() and loot != null:
+		loot.say("%s not work online yet" % what, 3.0)
+	return true
 
 
 ## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
@@ -1462,7 +1482,7 @@ func call_foe(by, kind: String):
 
 ## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
 func _stick_tapped(device: int) -> void:
-	if not can_swap or get_tree().paused or ui.busy():
+	if not can_swap or Net.screen_up(get_tree()) or ui.busy():
 		return
 	if Net.online():
 		Net.command(["weapon"])
@@ -1684,6 +1704,8 @@ func net_state() -> Array:
 	for i in players.size():
 		var h = tools.hands[i]
 		out.append_array([h.slot, h.items, tools.hand_data(i), loot.purse_data(i), bare[i]])
+		if players[i].unique_fx != null:
+			out.append(players[i].unique_fx.net_state())
 	for c in loot.chests:
 		out.append(int(c["state"]))
 	out.append(loot.drops.data())
