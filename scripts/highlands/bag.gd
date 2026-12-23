@@ -38,7 +38,7 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -48,7 +48,9 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
-	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil"}
+	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
+	# Getting around: granite, and what Pip sells besides.
+	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots"}
 const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the workbench and the smelter.", "wood": "From felled trees. For building, fuel for the smelter, and tools, bows and grips at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
@@ -97,7 +99,11 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"bedroll": "Lies on the floor, two tiles long. In a finished room you can sleep on it: full health and Rested for a while.",
 	"workbench": "Put it on the bar and use it to stand it. It makes building pieces and hide things.",
 	"smelter": "Put it on the bar and use it to stand it. It smelts ore into bars, and burns a piece of wood each time.",
-	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars."}
+	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars.",
+	"granite": "What a bronze pickaxe breaks granite into. For a potion, once there is brewing.",
+	"bottle": "Clear glass. For carrying water and brewing potions, once there is brewing.",
+	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
+	"wanderer_boots": "Worn on your feet, on the Character page. You walk %d%% faster."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.

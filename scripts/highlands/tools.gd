@@ -46,6 +46,7 @@ extends Node2D
 ## the pines' shake and fall) are the Art builder's, in art/dig_fx/, and its README says how each is to be used.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -141,11 +142,13 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## How many blows of a basic tool it takes, by name (TILE_NAME names the tiles). Version 58, Darren's "easier to mine"
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
-static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5}
+## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as two: two blows of it (Claude's).
+static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
 ## 2026: "too mucn copper and tin come from veins, just one per mined part is fine").
 const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 1], LandMap.COPPER: ["copper_ore", 1]}
+const RUBBLE := ["stone", "granite"]      # left lying when there is no room for it: digging is always possible
 const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2]}
 const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
 ## GATHERING (version 84). Darren, 29 November 2026: "I want flowers to be gatherable too add that to gatherables note for
@@ -183,7 +186,7 @@ const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f
 const STEM_COL := ["2c3a2a", "465a34", "3c5232"]
 
 ## Colours for the chips (the art's own ramps).
-const ITEM_COL := {"stone": Color("8ba688"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
+const ITEM_COL := {"stone": Color("8ba688"), "granite": Color("615e6c"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const FAINT := Color("#5f8072")
@@ -800,6 +803,7 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 			var t := Vector2i(floori(q.x / TILE), floori(q.y / TILE))
 			if map.is_rock(t.x, t.y):
 				best = {"tile": t, "kind": map.kind(t.x, t.y), "fixed": map.fixed(t.x, t.y), "at": q}
+				_granite(best, h)
 				best_d = d
 				break
 			d += 4.0
@@ -927,17 +931,19 @@ func _strike(i: int) -> void:
 	var at := _tip(p, h, t)
 	var what := _stuff(t)
 	if t.get("fixed", false):
+		if t.get("granite", false):
+			_tell_granite()
 		_tell(p, h, "Too hard to dig")
 		Sfx.play(game, "click", -6.0, 0.5)
 		Sfx.play(game, "anvil", -20.0, 2.2)
 		_spark(at, 0.6)
-		_chip(at, p.global_position, 2, _cols("stone"))
+		_chip(at, p.global_position, 2, _cols(what))
 		h.pause = HIT_STOP
 		return
-	var gives: Array = TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
+	var gives: Array = gives_of(t)
 	# Ore and wood are never thrown away: with no room for them the tool stays its blow. Stone is only rubble,
 	# and digging must always be possible, so a full inventory just leaves it lying.
-	if str(gives[0]) != "stone" and h.bag.room(str(gives[0])) < int(gives[1]):
+	if not str(gives[0]) in RUBBLE and h.bag.room(str(gives[0])) < int(gives[1]):
 		_tell(p, h, "Inventory full")
 		Sfx.play(game, "click", -10.0, 0.6)
 		return
@@ -959,7 +965,7 @@ func _strike(i: int) -> void:
 	if what == "wood":
 		_play("burst_wood", at)
 	else:
-		_spark(at, 0.8 if what == "stone" else 1.0)
+		_spark(at, 0.8 if what == "stone" else (1.3 if what == "granite" else 1.0))
 	if t.has("tile"):
 		jolts.append({"tile": t["tile"], "t": 0.0, "dir": Vector2(roundf(h.dir.x), roundf(h.dir.y))})
 	elif not gives_way:
@@ -990,7 +996,10 @@ func _dig_soon(p, h: Hand) -> void:
 			if map.fixed(t.x, t.y):
 				return
 			land.dig_ahead(t, before)
-			var target := {"tile": t, "kind": map.kind(t.x, t.y)}
+			var target := {"tile": t, "kind": map.kind(t.x, t.y), "fixed": false}
+			_granite(target, h)
+			if target["fixed"]:
+				return
 			var hits := float(wear.get(_wear_key(target), {"hits": 0.0})["hits"])
 			var blow := power * worth(length_for(h, target))      # what the swing at it will be worth
 			if not before.is_empty() or hits + blow < need_of(target) - 0.001:
@@ -1029,7 +1038,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
-		if not _play("burst_" + {"stone": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
+		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
 			_dust(at)
 		_burst(at, 6, _cols(what))
 		p.shake = maxf(p.shake, 2.0)
@@ -1264,6 +1273,8 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 func _stuff(t: Dictionary) -> String:
 	if t.has("thing"):
 		return "wood" if str(t["class"]) == "pine" else "stone"
+	if t.get("granite", false):
+		return "granite"
 	match int(t["kind"]):
 		LandMap.TIN:
 			return "tin_ore"
@@ -1295,7 +1306,7 @@ func _tell(p, h: Hand, words: String, potion := false) -> void:
 # --- Looks only --------------------------------------------------------------------------
 
 const PAINTED_COLS := {      # the painted wall's own colours, and each ore's (version 142)
-	"stone": ["32353a", "46494e", "46494e", "5f646c", "89928f"],
+	"stone": ["32353a", "46494e", "46494e", "5f646c", "89928f"], "granite": ["2c2b36", "3f3f4c", "3f3f4c", "615e6c", "8f8c9c"],
 	"tin_ore": ["5e5a48", "858062", "858062", "a8987c", "a8987c", "c6c6c0"],
 	"copper_ore": ["563230", "76453c", "864e3d", "864e3d", "a26149", "be8366"],
 }
@@ -1747,9 +1758,36 @@ func _draw() -> void:
 		_draw_corners(_mark(live[key][0]), live[key][1], share, 0.9)
 
 
+## Marks a struck tile as granite, and as too hard for any pickaxe but bronze (granite.gd).
+func _granite(t: Dictionary, h: Hand) -> void:
+	var tile: Vector2i = t["tile"]
+	if map.is_granite(tile.x, tile.y):
+		t["granite"] = true
+		if not Granite.breaks(str(h.belt.get("pickaxe", ""))):
+			t["fixed"] = true
+
+
+## The words at the top of the screen when a lesser pickaxe rings off granite: not more than once in a while.
+var _granite_said := -99.0
+func _tell_granite() -> void:
+	if clock - _granite_said < 12.0 or game == null or not ("loot" in game) or game.loot == null:
+		return
+	_granite_said = clock
+	game.loot.say(Granite.WORDS)
+
+
+## What a tile or a thing gives: [item, how many].
+static func gives_of(t: Dictionary) -> Array:
+	if t.get("granite", false) and int(t["kind"]) == LandMap.ROCK:
+		return ["granite", 1]
+	return TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
+
+
 ## How many basic blows a struck tile or thing takes (NEED; never less than one).
 func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
+	if t.get("granite", false):
+		name = "granite"
 	return maxf(float(NEED.get(name, 1)), 1.0)
 
 

@@ -31,6 +31,7 @@ const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
 const BuildPaint := preload("res://scripts/highlands/build_paint.gd")   # (base building: floors and coverings on rock)
+const GranitePaint := preload("res://scripts/highlands/granite_paint.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
 
 const DIR := "res://art/highlands/painted/"
@@ -257,6 +258,7 @@ static func load_art() -> void:
 		hill[i * 4 + 1] = BLACK[1]
 		hill[i * 4 + 2] = BLACK[2]
 	_black = hill
+	GranitePaint.load_art()
 	_lay_helper()
 	ready = true
 
@@ -413,6 +415,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var SN: PackedByteArray = got["snow"]
 	var O: PackedByteArray = got["open"]
 	var FY0: PackedByteArray = got["foot"]
+	GranitePaint.lay(m, cx, cy, out, O, FL, SN if snowy else PackedByteArray(), {"face": face, "tops": tops, "noise": noise[2], "wob": float(amount["wob"][2]) / 127.0})
 	# 7. Dressing painted into the grass, never on paths or dug floor.
 	var world := int(m.seed_value & 0xffff) * 31
 	for gty in range(y0 - 2, y0 + CH + 2):

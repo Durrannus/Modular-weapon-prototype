@@ -73,6 +73,7 @@ const Stations := preload("res://scripts/highlands/stations.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
@@ -240,6 +241,10 @@ func lay_land() -> void:
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
 		station_spots = Stations.stamp(map, keep)
+	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
+	# which is on hold, has none.)
+	if not Net.online():
+		Granite.lay(map, chest_plan, chest_tiles)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
