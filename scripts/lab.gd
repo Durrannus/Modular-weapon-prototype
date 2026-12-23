@@ -809,10 +809,10 @@ static func _build_rows() -> void:
 	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 0.5, 0.5, 120.0)
 	g = "The Keeper's Watchpost"
 	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
-	_add(p, g, "He waits when you are further off than, in tiles", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
+	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
 	_add(p, g, "He stands at the desk and the door", "watchpost:GHOST_STANDS", "s", 0.2, 0.0, 30.0)
 	_add(p, g, "Between two of his walks", "watchpost:GHOST_AGAIN", "s", 5.0, 1.0, 600.0)
-	_add(p, g, "By the waystone, the camp does not notice you for", "watchpost:ARRIVE_CALM", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "By waystone, unseen by the camp for", "watchpost:ARRIVE_CALM", "s", 0.5, 0.0, 60.0)
 
 	p = "Inventory"
 	g = "What everybody carries"
