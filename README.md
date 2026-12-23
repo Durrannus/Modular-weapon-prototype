@@ -1,20 +1,25 @@
-# Aldervast, test version 151 (Windows)
+# Aldervast, test version 152 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version151.zip](test%20Version151.zip) (92 MB), then press "Download raw file".
+Download: [test Version152.zip](test%20Version152.zip) (92 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 150.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version151.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 151.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version152.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version151 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version152 - changes.txt" lists what changed.
 
-## What changed in version 151
+## What changed in version 152
 
-- **Bronze armour at the anvil**, once Pip has taught you bronze: five helms, two pieces for the body and two for the legs. The studded leggings give a second dodge in a row, the legplates a longer one, and a weapon's helm helps with that weapon in hand.
-- **You will not see it on your character.** No armour of any metal is seen on the man or the woman yet: it needs new pictures, after 3 January. It does guard you.
+- **Make your own character.** "+ New character" and the tutorial open a new screen: a name, the man or the woman, and colours for hair, skin, scarf, shirt, trousers and boots. "Surprise me" picks them by chance.
+- **The characters you already have** look as they did. On "Who is playing?" stand on one and press Y (C on a keyboard) to change and name it.
+- Other haircuts are not in it yet.
+
+## Version 151, in short
+
+- Nine pieces of bronze armour at the anvil, once Pip has taught you bronze. The studded leggings give a second dodge in a row. No armour is seen on your character yet: it needs new pictures, after 3 January.
 
 ## Version 150, in short
 
