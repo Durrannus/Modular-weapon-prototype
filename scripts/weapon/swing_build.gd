@@ -316,7 +316,7 @@ static var HAMMER_SHAPES := {
 		"desc": "Swing, swing, slam: enormous blows, the slowest and hardest there are, with the biggest slam. You walk at half speed while swinging."},
 	# Like the dagger.
 	"mallet": {"name": "Mallet", "chain": ["maul_swing", "maul_swing", "maul_slam"],
-		"damage": 1.25, "speed": 1.0, "reach": 0.55, "impact": 0.7, "swing_move": 1.0, "mods": {"knock": -0.5},
+		"damage": 1.2, "speed": 1.0, "reach": 0.65, "impact": 0.7, "swing_move": 1.0, "mods": {"knock": -0.5},
 		"desc": "Swing, swing, slam: twice as fast as a maul, with a short reach and light blows, and you keep your full speed."},
 	# Like the rapier: jabs straight ahead, a long way.
 	"greathaft": {"name": "Greathaft", "chain": ["spike_jab", "spike_jab", "maul_slam"],
