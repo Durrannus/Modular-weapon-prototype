@@ -1,23 +1,28 @@
-# Aldervast, test version 141 (Windows)
+# Aldervast, test version 142 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version141.zip](test%20Version141.zip) (82 MB), then press "Download raw file".
+Download: [test Version142.zip](test%20Version142.zip) (86 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All".
-2. Double-click "test Version141.exe".
+1. Right-click the zip and choose "Extract All". **There are two files since version 142: keep "aldervast_land.dll" beside the game.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version142.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version141 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version142 - changes.txt" lists what changed.
 
-## What changed in version 141
+## What changed in version 142
 
-- The inventory is an open leather satchel with a belt under it, and the title, the character and world pickers and the loading screen have Aldervast's own look (stand-ins until the proper art). Buttons and saves are as they were.
-- A tool's swing is slower and each blow is worth more: every tile, tree, chest and cage takes exactly as long as before.
-- A Scrap Brute whose shield breaks is drawn without it, and the shield cracks into pieces that tumble and lie at his feet. The Warlord's come after 3 January.
-- A rockslide's new rock is painted without taking every thread from the game.
-- Next, in version 142: the problem list of 22 December (land loading late, ore blocks, rockfalls, tools in hand, animals, the glow, snow, the Den's entrance).
+- The land is ready before you see it: under a broken tile, in a hidden room, at the Hound Den and while walking (the small file beside the game does it, about twenty times as fast).
+- Ore blocks are wholly the ore's colour, rockfalls are only rock, the tool you pick shows in your hand, the glow round you is gone, you walk through the snow, and the Hound Den has its painted entrance.
+- Animals run when they see or hear you. Cows and crows run and fly too, but can't be hit yet.
+- The Old Quarry's blasting job, with a shrine to open.
+- Every weapon type feels further from the others; the heavy ones are much slower. Bow abilities draw and shoot, and a hammer no longer makes the character wobble.
+- Next, in version 143: base building and Pip's room, the dungeon part of the list, the Keeper's Watchpost and the Hound Den's tunnels.
+
+## Version 141, in short
+
+- The satchel inventory, the new start screens, a slower tool swing that digs just as fast, and the Scrap Brute without his shield.
 
 ## Version 140, in short
 
