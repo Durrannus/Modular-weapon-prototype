@@ -68,8 +68,8 @@ const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench"
 const APART := 3                 # tiles between two stations, at least
 const KEEP := 4.0                # tiles from a chest and from Pip's camp, at least
 const CLEAR := 40.0              # art pixels from any other thing standing on the land, at least
-## A station that finds no place within NEAR tiles of where it would like to be looks FAR tiles out (version 147): about
-## one world in some hundreds had only two of the three. There a crow does not count as something standing (it lives on
+## A station that finds no place within NEAR tiles of where it would like to be looks FAR tiles out (version 147): world
+## 465911 had only two of the three (none of 514 other worlds did). There a crow does not count as something standing (it lives on
 ## the land and flies up when anybody comes near: herd.gd), and the place can be walked to from the cave's door. Only in
 ## a world begun since then: its save says so ("stations", RULE), and an older world keeps the stations it had.
 const NEAR := 8

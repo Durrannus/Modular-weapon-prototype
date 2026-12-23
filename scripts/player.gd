@@ -997,8 +997,14 @@ func _hold(delta: float) -> void:
 
 
 ## A small warm glint on the weapon's head (a full Focus or Force: weapon/meters.gd). Never a tool's or a stowed weapon's.
+## Where the weapon's own parts are laid in the hand it is drawn with the body, right after the head (`_draw_body_on`):
+## what of the body is in front of the head then is in front of the glint too (version 147: facing away it lay on the
+## back, once the new blows took the weapon behind it). Else it is a thing of its own over the hand.
 func weapon_glint(size: float) -> void:
 	if head_spot() == Vector2.INF:
+		return
+	if _head_layer(_body_now()) >= 0:
+		head_glint = [0.0, size]
 		return
 	var n := Glint.new()
 	n.size = size
@@ -1006,30 +1012,34 @@ func weapon_glint(size: float) -> void:
 	_fx_root().add_child(n)
 
 
-## Where the head of the weapon in the hand is now (Vector2.INF: there is none to see). In the new look the weapon's own
-## parts are laid in the hand (HandArt): the head's joining point, and on from there the way the weapon points.
+var head_glint: Array = []       # the glint drawn with the body: [seconds since it began, its size]; empty without one
+
+
+## Which of the body's layers is the weapon's head (the last of them: its colours, over its dark line); -1: none is to be seen.
+func _head_layer(b: Dictionary) -> int:
+	if stowed or is_down or not b.has("layers"):
+		return -1
+	var hand: Dictionary = _held().get("hand", {})
+	if hand.is_empty() or not hand.has("parts"):
+		return -1
+	var tex: Texture2D = hand["parts"][2 if _is_hammer() else 0]["tex"]
+	var layers: Array = b["layers"]
+	for k in range(layers.size() - 1, -1, -1):
+		if layers[k][0] == tex:
+			return k
+	return -1
+
+
+## Where the head of the weapon in the hand is now (Vector2.INF: there is none to see): the middle of what is drawn of it.
 func head_spot() -> Vector2:
 	if stowed or is_down or not weapon.has("blade"):
 		return Vector2.INF
-	var h := _held()
-	if not h.is_empty():
-		h = _blow_look(h)
-		var hand: Dictionary = h["hand"]
+	if not _held().is_empty():
 		var b := _body_now()
-		if hand.is_empty() or not b.has("layers"):
+		var k := _head_layer(b)
+		if k < 0:
 			return Vector2.INF
-		var hammer := _is_hammer()
-		var seat := Vector2.INF
-		var hold := Vector2.INF
-		for l in b["layers"]:
-			if l[0] == hand["parts"][2 if hammer else 0]["tex"]:
-				seat = l[2] + ((l[1] as Rect2).size * 0.5).floor()
-			elif l[0] == hand["parts"][0 if hammer else 1]["tex"]:
-				hold = l[2] + ((l[1] as Rect2).size * 0.5).floor()
-		if seat == Vector2.INF:
-			return Vector2.INF
-		var on := (seat - hold).normalized() * (5.0 if hammer else 9.0) if hold != Vector2.INF else Vector2.ZERO
-		var rel: Vector2 = seat + on - (b["origin"] as Vector2)
+		var rel: Vector2 = HandArt.middle_of(b["layers"][k], _is_hammer()) - (b["origin"] as Vector2)
 		return global_position + FEET * SIZE + rel * (b["scale"] as Vector2).sign() * Art.NEW_PX
 	var pose := _sword_pose()
 	var hs: String = _head_look()[0]
@@ -5535,6 +5545,10 @@ func _process(delta: float) -> void:
 	_update_pose(delta)
 	_update_hold()
 	_update_worn()
+	if not head_glint.is_empty():
+		head_glint[0] += delta
+		if head_glint[0] >= Glint.LASTS:
+			head_glint = []
 	_update_overflow_aura()
 	_update_spectre(delta)
 	staff_back.queue_redraw()
@@ -5941,8 +5955,13 @@ func _draw_worn_on(ci: CanvasItem, off: Vector2, b: Dictionary, slot: String, li
 func _draw_body_on(ci: CanvasItem, b: Dictionary, tint: Color) -> void:
 	var origin: Vector2 = b["origin"]
 	if b.has("layers"):
+		var head := _head_layer(b) if ci == self and not head_glint.is_empty() else -1
+		var k := 0
 		for l in b["layers"]:
 			ci.draw_texture_rect_region(l[0], Rect2((l[2] as Vector2) - origin, (l[1] as Rect2).size), l[1], tint)
+			if k == head:
+				Glint.lay(ci, HandArt.middle_of(l, _is_hammer()) - origin, head_glint[0], head_glint[1], Glint.BODY_DOT, 8.75, 3.25)
+			k += 1
 		return
 	ci.draw_texture_rect_region(b["tex"], Rect2(-origin, b["src"].size), b["src"], tint)
 
