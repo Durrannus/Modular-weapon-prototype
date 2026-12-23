@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks for the moor's small sites and its little streams (sites_plan.gd, sites.gd, streams.gd): how many there are on
 ## each of many lands and that they lie on clear ground, that everything in them can be walked to, taken once and is
 ## remembered, the bothy's roof, the goat in its pen, bottles filled at a stream, two players, older worlds.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_sites.gd [-- only=plans|take|goat|water|two|saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_sites.gd [-- only=plans|take|goat|water|two|saved|moor]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -15,6 +15,7 @@ const Save := preload("res://scripts/save.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 const Sites := preload("res://scripts/highlands/sites.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
 
 const SEEDS := [424242, 777001, 100007, 31, 909090, 246810, 7, 500500, 333333]
 const WORLD := 100007
@@ -110,7 +111,7 @@ func _use_at(g, i: int, at: Vector2) -> String:
 
 func _run() -> void:
 	await _frames(2)
-	for part in ["plans", "take", "goat", "water", "two", "saved"]:
+	for part in ["plans", "take", "goat", "water", "two", "saved", "moor"]:
 		if only in ["", part]:
 			await call("_" + part)
 	LandLight.fixed = -1.0
@@ -332,4 +333,38 @@ func _saved() -> void:
 	await _frames(3)
 	_check(g.sites_plan["sites"].size() >= 6 and g.sites_plan["streams"].size() >= 4, "an older world is given them too (%d sites, %d streams)" % [g.sites_plan["sites"].size(), g.sites_plan["streams"].size()])
 	_check(not g.sites_plan["sites"].any(func(x): return SitesPlan.ground(x["kind"], x["tile"], x["flip"]).has_point(t + Vector2i(0, -1))), "but none on ground that was worked already")
+	await _end(g)
+
+
+## The moor's last old pictures (tools/new_art/make_moor.py) and the scree's pebbles.
+func _moor() -> void:
+	var g = _game(WORLD)
+	await _frames(3)
+	var Painted = Painter.Painted
+	var old := {}
+	for t in g.map.things:
+		var n := str(t["n"])
+		if not Painted.piece_of.has(n):
+			old[n] = int(old.get(n, 0)) + 1
+	_check(old.is_empty(), "nothing that lies on the moor is drawn from the old pictures any more (%s)" % old)
+	var right := true
+	for n in ["rubble_a", "rubble_b", "rubble_c", "bones_a", "bones_b", "bones_c", "scrap_a", "scrap_b", "scrap_c", "post", "barrel"]:
+		right = right and Painted.pieces.has(n) and (n == "barrel" or Painted.pieces.has(n + "_snow"))
+	_check(right, "rubble, bones, scrap heaps, the post and the barrel have their pieces, and snowy ones (the barrel is the Roost's, which has none)")
+	_check(Painted.painted_in.has("rubble") and Painted.painted_in.has("bones") and not Painted.painted_in.has("barrel") and not Painted.painted_in.has("heap_0"),
+			"rubble and bones are painted into the ground; barrels, heaps and posts stand on it")
+	# The pebbles: thick in some places, none in others, the same each time they are asked for.
+	var bare := 0
+	var thick := 0
+	var all := 0
+	for x in range(0, 100, 2):
+		for y in range(0, 100, 2):
+			var n := 0
+			for k in 4:
+				n += Painted._fallen(x + k % 2, y + k / 2, WORLD).size()
+			all += 1
+			bare += int(n == 0)
+			thick += int(n >= 6)
+	_check(bare > all / 3 and thick > all / 20, "scree is bare in places and thick with pebbles in others (%d patches of %d bare, %d thick)" % [bare, all, thick])
+	_check(str(Painted._fallen(31, 77, WORLD)) == str(Painted._fallen(31, 77, WORLD)), "and a tile's pebbles are always the same ones")
 	await _end(g)

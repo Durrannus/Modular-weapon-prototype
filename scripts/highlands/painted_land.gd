@@ -163,8 +163,11 @@ const LITTER := {
 	"stone_a": [[150, 150, 156], [104, 104, 112]], "stone_b": [[150, 150, 156], [104, 104, 112]],
 }
 const TREES := ["pine", "pine_b", "rowan", "dead_tree"]
+## Low things painted into the ground that come in more than one shape: which one is by where it lies (the map only says
+## "rubble" or "bones"). Stand-ins: tools/new_art/make_moor.py.
+const VARIED := {"rubble_a": ["rubble_a", "rubble_b", "rubble_c"], "bones_a": ["bones_a", "bones_b", "bones_c"]}
 const FEET_OF := ["pine", "pine_b", "rowan", "dead_tree", "stump", "log", "boulder", "boulder_b", "boulder_c",
-		"cairn_a", "cairn_b", "stone_a", "stone_b",
+		"cairn_a", "cairn_b", "stone_a", "stone_b", "barrel", "scrap_a", "scrap_b", "scrap_c", "post",
 		"stump_pine", "stump_pine_b", "stump_rowan"]   # the standing pieces with grass at their feet (version 138: each tree's own stump)
 ## Lantern post A (version 138) stands on dug floor, where no grass grows: the floor round its foot is a little
 ## darker (SOOT) with a few chips of stone, and its contact shadow lies under it, but no grass is laid over its foot.
@@ -434,8 +437,10 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			var near_foot := int(FY0[ri]) < 30
 			if k == LandMap.SCRUB:
 				_put(out, O, FL, "gorse", h >> 9, px - ox, py - oy, ox, oy)
-			elif k == LandMap.SCREE and h % 3 != 0:
-				_put(out, O, FL, "rubble", h >> 9, px - ox, py - oy, ox, oy)
+			elif k == LandMap.SCREE:
+				# (the places builder, 23 December, for the Overseer: "scattered so evenly it looks stamped")
+				for q in _fallen(gtx, gty, world):
+					_put(out, O, FL, "rubble", int(q[2]), int(q[0]) - ox, int(q[1]) - oy, ox, oy)
 			elif k == LandMap.GRASS:
 				if near_foot and h % 5 < 2:
 					_put(out, O, FL, "rubble" if h % 7 == 0 else "tufts", h >> 9, px - ox, py - oy, ox, oy)
@@ -527,6 +532,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 		_shadow(out, O, sh, Rect2i(s[0], s[1], s[2], s[3]), fx + int(sat[0]), fy + int(sat[1]))
 	for t in low:
 		var pn := str(piece_of[str(t["n"])])
+		if VARIED.has(pn):
+			pn = str(VARIED[pn][_h(int(t["x"]), int(t["y"]), 61) % 3])
 		var pc: Dictionary = pieces[pn]
 		var fx := roundi(float(t["x"]) * UP) - ox
 		var fy := roundi(float(t["y"]) * UP) - oy
@@ -1589,6 +1596,30 @@ static func _px(dst: PackedByteArray, dw: int, dh: int, x: int, y: int, c: Array
 	dst[o + 1] = int(c[1])
 	dst[o + 2] = int(c[2])
 	dst[o + 3] = 255
+
+
+## The pebbles on a tile of scree: [[x, y, which of the painted four]] in the world's pixels. They lie as stone falls,
+## thick in some places and thin in others: how many a tile has goes by a smooth lie of the land about three tiles across
+## (none, or one to three groups, and here and there one by itself), and each lies anywhere on it.
+static func _fallen(gtx: int, gty: int, world: int) -> Array:
+	var u := float(gtx) / 3.0
+	var v := float(gty) / 3.0
+	var i := floori(u)
+	var j := floori(v)
+	u = smoothstep(0.0, 1.0, u - float(i))
+	v = smoothstep(0.0, 1.0, v - float(j))
+	var c: Array = []
+	for k in 4:
+		c.append(float(_h(i + (k & 1), j + (k >> 1), 71 + world) % 1000) / 1000.0)
+	var thick := lerpf(lerpf(c[0], c[1], u), lerpf(c[2], c[3], u), v)
+	var n := int(thick > 0.66) + int(thick > 0.72) + int(thick > 0.8)
+	if n == 0 and _h(gtx, gty, 75 + world) % 16 == 0:
+		n = 1                         # (a few that rolled on their own)
+	var out: Array = []
+	for k in n:
+		var h := _h(gtx * 3 + k, gty, 73 + world)
+		out.append([gtx * T + (h >> 3) % T, gty * T + (h >> 11) % T, h >> 18])
+	return out
 
 
 ## Is (x, y) of the chunk (or just past it) open ground?

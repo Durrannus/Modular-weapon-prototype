@@ -31,7 +31,6 @@ JOINT = G.JOINT
 BLOOD = [(58, 8, 14), (98, 14, 20), (142, 24, 28), (186, 48, 42), (226, 104, 84)]
 QUARTZ = [(58, 32, 26), (102, 58, 36), (150, 90, 48), (196, 132, 70), (230, 178, 106), (250, 222, 164)]
 COPPER = [(84, 44, 30), (134, 74, 44), (182, 110, 64), (222, 158, 100)]
-GREEN = [(52, 94, 82), (84, 138, 116)]
 CRUST = [(17, 14, 18), (30, 25, 29), (46, 38, 40), (66, 54, 52)]
 EMBER = [(84, 22, 18), (134, 38, 22), (178, 66, 30)]
 W, H = 62, 50
@@ -166,11 +165,11 @@ def prism(im, x, y, w, h, lean, dark=0):
 def bits(im, spots):
     """Broken rock at a crystal's foot, a few lumps at each spot."""
     for k, (x, y) in enumerate(spots):
-        im.alpha_composite(lumps([[(6, 8, 5, 5), (14, 10, 5, 4)], [(6, 9, 5, 4), (13, 7, 4, 5), (18, 11, 3, 3)]][k % 2], 90 + k, False), (x, y))
+        im.alpha_composite(lumps([[(6, 8, 5, 5), (14, 10, 5, 4)], [(6, 9, 5, 4), (13, 7, 4, 5), (18, 11, 3, 3)]][k % 2], 90 + k), (x, y))
 
 
-def lumps(rows, seed, copper):
-    """Small stones: [(middle, half width and height)]. `copper`: ore and its green in them."""
+def lumps(rows, seed):
+    """Small stones: [(middle, half width and height)]."""
     im = G.new(24, 16)
     px = im.load()
     for n, (cx, cy, rx, ry) in enumerate(rows):
@@ -181,12 +180,7 @@ def lumps(rows, seed, copper):
                 if q > 1.0 + (h2(x, y, seed + n) - 0.5) * 0.2:
                     continue
                 lit = (x - cx) / rx + (y - cy) / ry * 1.3
-                c = STONE[max(0, min(6, int((3.2 if copper else 1.9) - lit * 1.5)))]
-                v = C.smooth(x, y, 40 + seed * 3 + n, 3)
-                if copper and v > 0.5:
-                    c = COPPER[max(0, min(3, int(2.2 - lit * 1.4)))]
-                elif copper and v < 0.24:
-                    c = GREEN[1 if lit < 0 else 0]
+                c = STONE[max(0, min(6, int(1.9 - lit * 1.5)))]
                 px[x, y] = c + (255,)
     return G.no_sole(G.outline(im))
 
@@ -254,9 +248,29 @@ def crust(k):
 
 
 def ore(k):
-    """A few bits of copper ore, lying in broken stone."""
-    rows = [[(7, 9, 5, 4), (16, 11, 4, 3), (12, 5, 3, 2)], [(15, 8, 6, 4), (6, 11, 4, 3)], [(6, 7, 4, 3), (13, 11, 5, 3), (18, 6, 3, 2)]][k]
-    return lumps(rows, k, True), (12, 12)
+    """Two or three broken stones with a thin seam of copper in them, damp earth under each (the painted rock's greys,
+    the painted copper top's own colours, no bright lumps)."""
+    rows = [[(8, 5, 9, 8), (17, 9, 7, 6), (5, 12, 5, 4)], [(15, 6, 10, 8), (6, 10, 6, 5)], [(7, 6, 7, 6), (16, 9, 9, 7), (21, 3, 4, 3)]][k]
+    im = G.new(26, 18)
+    px = im.load()
+    for x, y, w, h in rows:
+        for j in range(-2, 3):
+            for i in range(-w, w + 1):
+                q = math.hypot((i - 1) / (w * 0.6), j / (h * 0.34))
+                at = (x + i, y + h // 2 + j)
+                if q <= 1.0 and 0 <= at[0] < 26 and 0 <= at[1] < 18 and (q < 0.75 or (at[0] + at[1]) % 2):
+                    px[at] = (20, 22, 20, 110)
+    for n, (x, y, w, h) in enumerate(sorted(rows, key=lambda r: r[1])):
+        s = lump(w, h, 31 + k * 5 + n, 1)
+        sp = s.load()
+        if w > 5:                                  # (the seam: down across the stone, a pixel or two wide)
+            for i in range(1, s.width - 1):
+                j = int(s.height * 0.3 + i * 0.45) + (i * 7 + k + n) % 2
+                for e, c in ((0, COPPER[2]), (1, COPPER[1])):
+                    if 0 < j + e < s.height - 1 and sp[i, j + e][3] and sum(sp[i, j + e][:3]) > 150 and (i + n + k) % 4:
+                        sp[i, j + e] = c + (255,)
+        im.alpha_composite(s, (max(0, x - w // 2), max(0, y - h // 2)))
+    return im, (13, 12)
 
 
 def spill(k):
