@@ -453,3 +453,9 @@ func set_world_data(d) -> void:
 	bowl.queue_redraw()
 	cut.queue_redraw()
 	slab.queue_redraw()
+
+
+## Is this ground the Fault's (build.gd: nothing is built on it)? The way up from the rockfall and the altar ground: a
+## wall there would shut the waves out.
+func holds(t: Vector2i) -> bool:
+	return ok() and FaultPlan.ways(plan).has(t)

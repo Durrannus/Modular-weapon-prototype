@@ -486,3 +486,17 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	map.veils.append({"pocket": -1, "pockets": [], "tiles": tiles, "kinds": was, "things": [], "plants": [], "decals": [],
 		"lamps": plan["lamps"], "animals": [], "hidden": true, "wall": plan["wall"], "cellar": true})
 	plan["veil"] = v
+
+
+## Every tile the Fault's quest runs over outside its cavern: the rockfall you dig through and the opened way with the
+## altar ground, {tile: true}. Nothing harder than plain rock may be laid on them (granite), and nothing built.
+static func ways(plan: Dictionary) -> Dictionary:
+	if not bool(plan.get("ok", false)):
+		return {}
+	if not plan.has("ways"):
+		var out := {}
+		for key in ["fall", "way"]:
+			for t in plan[key]:
+				out[t] = true
+		plan["ways"] = out
+	return plan["ways"]

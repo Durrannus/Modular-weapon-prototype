@@ -198,6 +198,10 @@ func _carry() -> void:
 	var q = g.cairns
 	var p = g.players[0]
 	_check(q.ok() and q.stones.size() == 5 and not q.is_open(), "the stones lie round the grid")
+	var b = g.homes
+	var grid: Vector2i = g.cairn_plan["grid"]
+	_check(b.why_not("wall_wood", grid) != "" and b._of_places(grid + Vector2i(2, 1)) and b._of_places(g.cairn_plan["vault"]["front"]) and b._of_places(g.cairn_plan["loose"][0]["tile"]) and not b._of_places(grid + Vector2i(0, 9)),
+		"nothing is built on the grid, before the vault or where a stone lies")
 	var s = q.stones[0]
 	_stand(p, s.at + Vector2(0, 14))
 	await _frames(5)

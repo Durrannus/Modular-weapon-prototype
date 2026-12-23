@@ -251,6 +251,8 @@ func _waves() -> void:
 	var p = g.players[0]
 	p.unhurt = true
 	_check(q.ok() and not q.is_open() and q.level() == 0 and q.hoard.all(func(n): return not n.visible), "the bowl is dry, the door shut, and nothing of the cavern shows")
+	var way: Dictionary = FaultPlan.ways(g.fault_plan)
+	_check(way.has(g.fault_plan["entrance"]) and way.has(g.fault_plan["fall"][0]) and way.keys().all(func(t): return g.homes._of_places(t)), "nothing is built on its way and altar ground (%d tiles)" % way.size())
 	_stand(p, _ground(q))
 	await _frames(20)
 	_check(q.living().is_empty() and not q.fighting(), "nobody is there until the altar is touched")

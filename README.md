@@ -697,6 +697,7 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **Crusted Emberite** burns dull red in the cavern's walls. Nothing you have so much as scratches it yet.
 - **Two players** fight it together, and each enemy has a quarter more health for every player after the first.
 - **Older worlds keep everything.** All of this is put on the land each time it is opened, before your own digging. On about one land in seventy there is no room for it, and that Fault stays as it was.
+- **Building** (since the join with version 143): nothing can be built on the Fault's way and altar ground, nor on Cairn Field's grid, by its loose stones or before its vault. A house there would shut the waves out or cover the puzzle.
 - **In the lab** (Pip and waystone > The Fault's blood altar): the times between waves, the health for more players, how soon they give up.
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.

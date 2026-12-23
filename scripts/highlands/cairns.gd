@@ -388,3 +388,17 @@ func set_world_data(d) -> void:
 	slab.queue_redraw()
 	if solved() and not is_open():
 		open_t = 0.0                     # (saved in the moment before the door gave)
+
+
+## Is this ground the field's (build.gd: nothing is built on it)? The grid with a tile round it, the carved stone, the
+## ground before the vault, and wherever a loose stone lies.
+func holds(t: Vector2i) -> bool:
+	if not ok():
+		return false
+	var g: Vector2i = plan["grid"]
+	if absi(t.x - g.x) <= CairnPlan.HALF.x + 1 and absi(t.y - g.y) <= CairnPlan.HALF.y + 1:
+		return true
+	for c in [plan["stone"], plan["vault"]["front"]]:
+		if absi(t.x - c.x) <= 1 and absi(t.y - c.y) <= 1:
+			return true
+	return stones.any(func(s): return s.who < 0 and Vector2i((s.at / TILE).floor()) == t)
