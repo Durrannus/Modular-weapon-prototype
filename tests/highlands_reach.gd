@@ -76,13 +76,10 @@ func _land(seed_value: int) -> void:
 	for b in g.sites.sites:
 		if b.kind == "bothy":
 			roofs[b.nodes["shell"]] = true
-	# What stops you that is not the land's own, and what is drawn that stands: each by its place.
+	# What stops you that is not the land's own (that is no node: land_solid.gd), and what is drawn that stands: each by its place.
 	var solids: Array = []
-	var chunks := {}
-	for key in g.land.chunks:
-		chunks[g.land.chunks[key]["body"]] = true
 	for b in g.find_children("*", "StaticBody2D", true, false):
-		if not chunks.has(b) and b.collision_layer & 4:
+		if b.collision_layer & 4:
 			for c in b.get_children():
 				if c is CollisionShape2D and not c.disabled and c.shape != null:
 					var r: Rect2 = c.shape.get_rect()
