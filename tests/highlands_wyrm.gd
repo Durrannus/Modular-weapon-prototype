@@ -278,9 +278,11 @@ func _acid() -> void:
 	w.asleep = true
 	p.hp = p.max_hp
 	var hp: float = p.hp
-	var on = pools.filter(func(q): return q.holds(p.global_position + Vector2(0, 14)))
-	if on.is_empty():
-		p.global_position = pools[2].global_position - Vector2(0, 14)
+	# (In one pool: two that happen to overlap each hurt.)
+	p.global_position = pools[2].global_position - Vector2(0, 14)
+	for q in pools:
+		if q != pools[2] and q.holds(p.global_position + Vector2(0, 14)):
+			q.queue_free()
 	await _frames(125)
 	var lost: float = hp - p.hp
 	_check(lost >= Wyrm.POOL_HURT * 3.0 and lost <= Wyrm.POOL_HURT * 5.0, "standing in it hurts a little each half second (%.1f in two seconds)" % lost)

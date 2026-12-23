@@ -928,7 +928,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A cache's coins, at most", "nib:CACHE_COINS_MAX", "n", 1.0, 0.0, 500.0)
 	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Memory for everybody in a cache", "nib:CACHE_MEMORY", "n", 1.0, 0.0, 200.0)
-	_add(p, g, "Before he barks at the same hidden room again", "nib:WALL_AGAIN", "s", 5.0, 5.0, 600.0)
+	_add(p, g, "Quiet after barking at a hidden room", "nib:WALL_AGAIN", "s", 5.0, 5.0, 600.0)
 	_add(p, g, "The Dowsing Rod reaches this far, in tiles", "dowsing:REACH", "", 1.0, 3.0, 40.0)
 	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
 	g = "Echo Gorge's bells"
