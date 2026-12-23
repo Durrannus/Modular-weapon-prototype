@@ -106,7 +106,7 @@ func _add_players(at: Vector2) -> void:
 		p.look = who["look"]
 		p.called = str(who["name"])
 		p.fx_parent = fx_layer
-		p.rig = rig
+		p.rig = rig if not Net.away(i) else null     # (what shakes your friend's screen does not shake yours)
 		p.show_marker = n > 1
 		p.position = at + Vector2((float(i) - float(n - 1) * 0.5) * 60.0, 0.0)
 		world.add_child(p)
