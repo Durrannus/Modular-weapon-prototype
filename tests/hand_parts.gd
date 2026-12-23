@@ -621,7 +621,7 @@ func _in_the_arena() -> void:
 			for i in 160:
 				if p.current_step < 0:
 					break
-				var hf: Array = p._held_frame(h)
+				var hf: Array = p._held_frame(p._blow_look(h))
 				var b: Dictionary = p._body_now()
 				# (A blow with a drawn move of its own is asked of that move's look, not the plain one.)
 				var mine: Dictionary = p._blow_look(h)["hand"]
@@ -647,8 +647,8 @@ func _in_the_arena() -> void:
 			for i in 160:
 				if p.current_step < 0:
 					break
-				var hf: Array = p._held_frame(h)
-				var st: int = p._stride_step(h, int(hf[0]), int(hf[1]))
+				var hf: Array = p._held_frame(p._blow_look(h))
+				var st: int = p._stride_step(p._blow_look(h), int(hf[0]), int(hf[1]))
 				var b: Dictionary = p._body_now()
 				if st >= 0:
 					strode += 1
