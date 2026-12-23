@@ -9,6 +9,7 @@ extends SceneTree
 ##          dump=/file         every checksum and what went into it
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
 ##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
+##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
@@ -49,6 +50,7 @@ var done := {}                 # what this pretend player did: name -> how often
 var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
+var with_events := false        # the land's events, one after the other (`_events`)
 
 
 func _initialize() -> void:
@@ -70,6 +72,7 @@ func _initialize() -> void:
 			"state": state = State.new(v)
 			"screens": screens = true
 			"boss": bosses = Array(v.split(","))
+			"events": with_events = true
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -147,7 +150,9 @@ func _make_game(_mode: String) -> void:
 	print("[%s] playing as player %d in world %d, delay %d ticks, %.1f s to open" % [role, me + 1, g.world_seed, session.delay, float(Time.get_ticks_msec() - started) / 1000.0])
 	started = Time.get_ticks_msec()
 	session.sampling.connect(_watch)
-	if not bosses.is_empty():
+	if with_events:
+		_events()
+	elif not bosses.is_empty():
 		_bosses()
 	elif screens:
 		_screens()
@@ -820,6 +825,82 @@ func _screens() -> void:
 		_count("rounds")
 
 
+# --- The land's events, together (version 155) ----------------------------------------------
+
+## A rockslide comes down in front of one of the two and both dig at it; an ember falls beside the other and is fetched.
+func _events() -> void:
+	await _rest(60)
+	Net.command(["test_give", "potion", 3])
+	while not over:
+		if me == rounds % 2:
+			Net.command(["test_slide", rounds])
+		await _rest(60)
+		if g.events.running == "slide":
+			_count("slides seen")
+			var tiles: Array = (g.events.slide["tiles"] as Array).duplicate()
+			var middle: Vector2 = g.events.slide["middle"]
+			if me != rounds % 2:
+				var beyond: Vector2i = tiles[0]
+				var free: Vector2i = g.foes.nav.nearest_free(beyond + (beyond - Nav.tile_of(g.players[1 - me].global_position)).sign() * 3)
+				await _go(Nav.middle_of(free))
+			for k in 600:
+				await _rest(1)
+				if g.events.running != "slide" or bool(g.events.slide.get("landed", false)):
+					break
+			await _rest(30 + me * 20)
+			await _tool("pickaxe")
+			for t: Vector2i in tiles:
+				if over or not g.map.is_rock(t.x, t.y):
+					continue
+				if await _walk_to(Nav.middle_of(g.foes.nav.nearest_free(t)), 14.0, 240):
+					if await _work(Nav.middle_of(t), func(): return not g.map.is_rock(t.x, t.y), 400):
+						_count("slid rock dug")
+			_count("slide over: " + ("dug through" if g.events.running == "" else "still there"))
+			await _go(middle)
+		Net.command(["test_ember"])
+		for k in 900:
+			await _rest(1)
+			if g.ember_fall.embers.any(func(e): return e.landed()):
+				break
+		var mine: Array = g.ember_fall.embers.filter(func(e): return e.landed())
+		if not mine.is_empty():
+			var had: int = g.ember_fall.embers.size()
+			await _walk_to(mine[mini(me, mine.size() - 1)].at, 6.0, 300)
+			await _rest(20)
+			if g.ember_fall.embers.size() < had:
+				_count("embers fetched")
+		rounds += 1
+		_count("rounds")
+
+
+## (On both computers, for player i.) Finds the n-th narrow way a slide can close, stands the player before it and lets it fall.
+func _slide_for(i: int, n: int) -> void:
+	var seen := 0
+	var m: LandMap = g.map
+	for y in range(20, LandMap.SIZE - 20, 3):
+		for x in range(20, LandMap.SIZE - 20, 3):
+			var t := Vector2i(x, y)
+			if not m.walkable(x, y):
+				continue
+			for along: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				if g.events._cross(t, along).is_empty():
+					continue
+				var stand := t - along * 8
+				if not g.foes.nav.is_free(stand) or not g.foes.nav.sees(Nav.middle_of(stand), Nav.middle_of(t)):
+					continue
+				seen += 1
+				if seen <= n * 5:
+					continue
+				g.players[i].get_up(Nav.middle_of(stand), 0.0)
+				g.solid.settle()
+				if i == Net.me():
+					g.rig.snap()
+				g.events.running = ""
+				if g.events.start_slide(g.players[i]):
+					return
+	print("FAIL: no narrow way for a slide")
+
+
 # --- The bosses, together (version 155) -----------------------------------------------------
 
 ## Each fight twice: once it is called off (both fall, so nobody is left in the room), once it is won, with one of the two
@@ -978,6 +1059,19 @@ func _ordered(i: int, cmd: Array) -> bool:
 			g.solid.settle()
 			if i == Net.me():
 				g.rig.snap()
+		"test_slide":
+			_slide_for(i, int(cmd[1]))
+		"test_ember":
+			var c := Nav.tile_of(p.global_position)
+			for r in range(4, 12):
+				var found := false
+				for d: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r), Vector2i(r, r), Vector2i(-r, -r)]:
+					if g.ember_fall.lands(c + d):
+						g.ember_fall.fall(c + d)
+						found = true
+						break
+				if found:
+					break
 		"test_heal":
 			if not p.is_down:
 				p.hp = p.max_hp
