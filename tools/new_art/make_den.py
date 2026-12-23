@@ -320,4 +320,5 @@ def main():
         out.convert("RGB").resize((out.width * 2, out.height * 2), 0).save(f"{preview}/den_art.png")
 
 
-main()
+if __name__ == "__main__":
+    main()

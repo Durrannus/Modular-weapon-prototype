@@ -422,6 +422,8 @@ func _ghost() -> void:
 	_stand(p, q._desk_foot() + Vector2(0, 16))
 	await _frames(4)
 	_check(_prompt(g, "Take the journal") and q.take_journal(0) and g.tools.bag_of(0).count("keeper_journal") == 1 and not q.take_journal(0), "the journal is taken from the desk, once")
+	_check(g.ui.card_title != "", "and its page is read out on a card (pages.gd)")
+	g.ui.card_title = ""
 	_check(Bag.is_boss("keeper_journal") and Bag.name_of("keeper_journal") != "" and Bag.text_of("keeper_journal") != "", "it is a quest thing with a name and words of its own")
 	_check(Voice.text("smith_journal") != "" and not _prompt(g, "Give the smith the keeper's journal"), "(the smith's line about it is there)")
 	_stand(p, g.folk.smith_home() + Vector2(0, 26))

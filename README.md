@@ -702,6 +702,18 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, 23 December; no version number yet)
+
+The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the Greenwood mural. A false trail under the smith twist."*
+
+- **Four writings, in any order.** The journal on the Watchpost's desk is one. One page lies on the stone at the back of Echo Gorge's sealed alcove, one on a stone by the chest in the Fault's cavern. The last is in the hands of a keeper who sat down against the rocks, out on the moor.
+- **You read them.** Taking one shows its words on a card, for everybody. They can be read again in the inventory, where each page is a green quest thing. With a fight about, nothing covers the screen: the page only goes in the bag.
+- **The Fault's page says which way its writer went** from the cave ("south-east of the cave"), so the last one can be looked for.
+- **The smith.** With all of them read he can be shown the pages. He reads them twice and feeds them to the forge: 60 Memory for each player (in the lab: Pip and waystone > The keepers' pages).
+- **Nothing is lost.** A page nobody has any more is back where it lay. The world's save keeps what was read and handed over. In an older world the journal counts if it was found, and the pages lie there to be found. A land without the Fault's cavern has three writings.
+- **Building.** Nothing can be built on Cairn Field's grid, by its stones or before its vault, on the Fault's way and altar ground, or where the keeper sits.
+- **All its pictures are stand-ins** (`tools/new_art/make_pages.py`). Checks: `tests/highlands_pages.gd`.
+
 ## Cairn Field: the grid, the carved stone and the vault (the places builder's sixth batch, 23 December; no version number yet)
 
 Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Cairn Field (Highlands doc, "Places and quests").
@@ -2709,6 +2721,8 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **The four unique weapons (the places builder, 23 December).** Darren's (the Bible): four uniques shuffled over about ten hard-to-reach chests, one of each a world, the others with hidden-chest loot; Rock Shower's two or three rocks of a tenth each; Bulwark sending half back, 10 to 15% to bosses, softer hits and three seats; Volley's boulders with a shorter way, a wide splash and a shove; the golem under 30% mana for 10 seconds with a wait of 5, hitting as hard as a basic attack. Claude's: which ten chests; older worlds dealing over their unopened ones; elites counting with the bosses for what Bulwark sends back; 12%; a tenth softer; every number of the boulders (six tenths of the way, half the pace, the splash, the shove); the rocks falling past shields; the golem's pace, its rest and whom it goes for; the golem crumbling when you put the staff away; "two seats" on a crystal meaning at least two on the head; the stand-in pictures.
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
+
+**The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 
 **Cairn Field (the places builder, 23 December).** Darren's (the Bible): cairn stones scattered round the field, a grid etched into the ground, a carved standing stone showing the pattern, the vault opening when the grid matches, no guardian, none of the stones at the Slinger Roost, the vault as one of the shuffled unique chest spots with loot rolled like other chests. Claude's: nine hollows, two standing stones and three stacks; that carrying one slows you like a keg; the hollow and its mark lighting at once, with no punishment for a wrong one; stones going home when left far away; the vault in the nearest rock wall with a lantern; a place's own chest for its roll; every word on the screen and all the stand-in pictures.
 

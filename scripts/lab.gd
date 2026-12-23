@@ -79,6 +79,7 @@ const SCRIPTS := {
 	"gorge": "res://scripts/highlands/gorge.gd",
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
+	"pages": "res://scripts/highlands/pages.gd",
 }
 
 ## How a number is shown and stepped:
@@ -877,6 +878,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Touching it to the first of them", "fault:FIRST_AFTER", "s", 0.2, 0.2, 10.0)
 	_add(p, g, "One wave to the next", "fault:WAVE_GAP", "s", 0.2, 0.2, 20.0)
 	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	g = "The keepers' pages"
+	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

@@ -777,6 +777,8 @@ func take_journal(i: int) -> bool:
 	_tools().bag_of(i).put_back(JOURNAL)
 	journal = "taken"
 	_tell(SAYS["journal"])
+	if "pages" in game and game.pages != null:
+		game.pages.read_journal(i)       # (its words, and the side quest it is the first of)
 	Sfx.play(game, "pickup", -6.0, 0.9)
 	_show()
 	_save()

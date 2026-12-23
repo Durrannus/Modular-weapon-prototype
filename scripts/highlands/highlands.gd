@@ -84,6 +84,8 @@ const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const Cairns := preload("res://scripts/highlands/cairns.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
 const Fault := preload("res://scripts/highlands/fault.gd")
+const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
+const Pages := preload("res://scripts/highlands/pages.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
@@ -137,6 +139,8 @@ var cairns                      # Cairn Field's grid, its stones and the vault (
 var cairn_plan := {}            # where they are on this land (CairnPlan.make)
 var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
 var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
+var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
@@ -246,6 +250,7 @@ func lay_land() -> void:
 		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
 		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
 		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
+		pages_plan = PagesPlan.make(map, chest_plan, gorge_plan, fault_plan, den_plan)     # (the keepers' pages: they put nothing on the land)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -573,6 +578,15 @@ func _ready() -> void:
 		add_child(fault)
 		fault.setup(fault_plan)
 		fault.set_world_data(world_save)
+		pages = Pages.new()
+		pages.name = "Pages"
+		pages.game = self
+		pages.map = map
+		pages.world = world
+		pages.players = players
+		add_child(pages)
+		pages.setup(pages_plan)
+		pages.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -883,6 +897,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(cairns.world_data(), true)
 	if fault != null:
 		world_save.merge(fault.world_data(), true)
+	if pages != null:
+		world_save.merge(pages.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1239,6 +1255,8 @@ func _physics_process(delta: float) -> void:
 		cairns.tick(delta)
 	if fault != null:
 		fault.tick(delta)
+	if pages != null:
+		pages.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

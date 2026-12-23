@@ -1856,6 +1856,8 @@ func quests() -> Array:
 	if has_stone() and found.has("watch") and not lit(str(plan["stone"]["id"])):
 		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %d copper bars (%s %d)." \
 			% [int(REPAIR_COPPER), "you have" if players.size() < 2 else "the squad has", copper()]})
+	if game != null and "pages" in game and game.pages != null and not game.pages.quest().is_empty():
+		out.append(game.pages.quest())
 	return out
 
 
