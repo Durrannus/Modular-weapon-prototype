@@ -299,6 +299,19 @@ func _acid() -> void:
 	await _frames(125)
 	lost = p.max_hp - p.hp
 	_check(lost >= Wyrm.POOL_HURT * 3.0 and lost <= Wyrm.POOL_HURT * 5.0, "and no more where two pools lie over each other (%.1f)" % lost)
+	# Nor from one that lands on somebody who has just been bitten.
+	hp = p.hp
+	await _until(func(): return p.hp < hp, 60)
+	hp = p.hp
+	await _frames(2)
+	var late := Wyrm.WyrmFx.Pool.new()
+	late.by = w
+	w.get_parent().add_child(late)
+	late.global_position = p.global_position + Vector2(0, 14)
+	await _frames(20)
+	_check(is_equal_approx(p.hp, hp), "a pool that lands on somebody just bitten does not bite at once")
+	await _frames(20)
+	_check(is_equal_approx(p.hp, hp - Wyrm.POOL_HURT), "it waits its turn with the others")
 	p.global_position = Main.ARENA.get_center() + Vector2(0, 460)
 	hp = p.hp
 	await _frames(40)
@@ -352,7 +365,6 @@ func _end() -> void:
 	await _close(g)
 
 
-## Somebody who plays it as a person would: keeps by its rings, off its head, out of the rings of red.
 ## Two computers play it out the same (README, "Playing online"): the game's dice alike, the looks' dice not.
 func _same() -> void:
 	var marks: Array = []
@@ -381,6 +393,7 @@ func _same() -> void:
 	_check(marks[0].any(func(q): return minf(q[3], q[4]) < 95.0), "(and somebody was hurt in it)")
 
 
+## Somebody who plays it as a person would: keeps by its rings, off its head, out of the rings of red.
 func _fight() -> void:
 	var g = await _arena()
 	var p = g.players[0]
