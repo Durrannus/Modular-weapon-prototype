@@ -30,8 +30,8 @@ uniform vec3 snow_day = vec3(0.90, 0.95, 1.0);
 uniform vec3 snow_night = vec3(1.3, 1.43, 1.19);
 uniform vec3 lamp_warm = vec3(1.0, 0.96, 0.88);
 uniform vec3 fire_warm = vec3(1.10, 0.90, 0.70);
-uniform float player_reach = 30.0;
-uniform float player_light = 0.5;
+uniform float player_reach = 46.0;
+uniform float player_light = 0.42;
 uniform float ring_soft = 1.0;          // 0: the hard rings of version 68; 1: neighbouring steps dithered right into each other; 2: further
 uniform float ring_steps = 6.0;         // how many steps a pool has when soft
 uniform bool only_light = false;        // a check's switch (version 138): draw only how much pool light each pixel takes, as a grey
@@ -59,7 +59,8 @@ const float FOOT_OUT = 4.0;             // a face's foot is looked at this far o
 const float FACE_FULL = 25.0;           // a painted face takes its foot's light whole this far up (our pixels) ...
 const float FACE_FADE = 35.0;           // ... and less and less over this much more (as version 137's faces did)
 const float LAMP_FULL = 0.42;           // out to here a lamp's pool is at its brightest (the old inner ring)...
-const float PLAYER_FULL = 0.5;          // ...and the small light everybody carries
+const float PLAYER_FULL = 0.12;         // ...and what little is made out round everybody in the dark, fading from their feet
+const vec3 SIGHT = vec3(0.88, 0.93, 1.0); // (its colour: the ground's own, a touch cool; version 142)
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
 vec4 tile_at(vec2 p) {
@@ -379,7 +380,14 @@ void fragment() {
 				warm = wc;
 			}
 		}
+		// Round a player, only where it is dark under the hill, the ground can be made out a little way (version 142,
+		// Darren: "player has some sort of glow on them too which shouldnt be there": until then a warm pool went with
+		// them everywhere, by day and on the moor at night as well).
+		float need = smoothstep(0.2, 0.75, tm.r);
 		for (int i = 0; i < player_n; i++) {
+			if (need <= 0.0) {
+				break;
+			}
 			vec2 d = wm - players[i].xy;
 			d.y *= 1.3;
 			float dd = length(d) / player_reach;
@@ -389,17 +397,17 @@ void fragment() {
 			float into = painted ? max(reaches(vec2(0.0), p, vec2(0.0), false), climb) : 1.0;
 			float lv;
 			if (ring_soft > 0.0) {
-				lv = in_steps(pool_share(dd, PLAYER_FULL) * into, w) * player_light;
+				lv = in_steps(pool_share(dd, PLAYER_FULL) * into * need, w) * player_light;
 			} else {
 				float r = dd < 0.55 ? 2.0 : (dd < 1.0 ? 1.0 : 0.0);
 				if ((abs(dd - 0.55) < 0.06 || abs(dd - 1.0) < 0.06) && mod(w.x + w.y, 4.0) < 2.0 && r > 0.0) {
 					r -= 1.0;
 				}
-				lv = r / 2.0 * player_light * into;
+				lv = r / 2.0 * player_light * into * need;
 			}
 			if (lv > L) {
 				L = lv;
-				warm = lamp_warm;
+				warm = SIGHT;
 			}
 		}
 	}

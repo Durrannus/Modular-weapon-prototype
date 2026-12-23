@@ -38,6 +38,7 @@ const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 
 const KEY := "cellar_key"
 const BLASTS := 3                    # blasts that break the rockfall open (its pictures: whole, cracked, cracked through)
@@ -48,6 +49,7 @@ const SORT_BIAS := 14.0              # as land_view.gd: players sort by their mi
 const REACH := 50.0                  # how near a keg you stand to pick it up or light it
 const SET_REACH := 66.0              # put down this near a free place against the rockfall, it is set there
 const HOOK_REACH := 44.0
+const HEARD := 1100.0                # how far a keg going up is heard by the land's animals (world units)
 const CAMP_NEAR := 4.5               # tiles: a keg this near the camp's middle is in the camp
 
 static var KEG_PACE := 0.55          # carrying a keg you walk at this share of your speed
@@ -474,6 +476,7 @@ func _blast(keg: Keg) -> void:
 	Sfx.play(game, "slam", -3.0, 0.7)
 	Sfx.play(game, "rumble", -6.0, 1.0)
 	Sfx.play(game, "shockwave", -8.0, 0.8)
+	Heard.make(w, HEARD)           # (every animal within earshot is off: version 142)
 	for p in players:
 		if not is_instance_valid(p):
 			continue

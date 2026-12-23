@@ -13,14 +13,17 @@ extends Node2D
 ##     tools/highlands_kit/bake.py --snow), and the view stands the snowy picture of every thing whose foot is in it.
 ##   - The Den's mouth stands against the rock at the north side of the Den, with the ground trodden to slush in front
 ##     of it and paw prints leading off (`stamp`, every time the world is opened, like the Scrapyard: no save holds it).
-##   - Snow falls while the camera is over the snow (this node): the Art builder's two layers, drawn over the land and
-##     under everything that stands on it, so it can never hide a player, an enemy or a mark.
+##   - Snow falls over the snow (this node): the Art builder's two layers, drawn over the land and under everything that
+##     stands on it, so it can never hide a player, an enemy or a mark. It falls IN THE WORLD (version 142; Darren, 22
+##     December: "the snow fall moves with character rather than character walking through it"): each flake has its place
+##     on the land and drifts down over it, wherever the camera goes, and only where the snow lies.
 ##   - Every open place in the snow, and near it (HOUNDS_NEAR), is hound ground (foe_plan.gd).
 ##
 ## The numbers are first guesses (Claude's), and the lab has them.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
 
 static var REACH := 60.0        # tiles from the middle of the Hound Den that lie under snow (70 before version 72: the land is about 15% smaller)
 static var EDGE := 6.0          # how many tiles the snow takes to thin out to nothing at its edge
@@ -32,6 +35,8 @@ const FRINGE := 0.8             # ... with ragged edges of their own (bumps a ti
 const FADE := 1.0               # seconds for the falling snow to come and go
 ## The two layers of falling snow (the Art builder's README): art pixels a second down and sideways, and the sway.
 const LAYERS := [["far", Vector2(4.0, 14.0), 2.0, 5.0], ["near", Vector2(8.0, 30.0), 3.0, 4.0]]
+## The way trodden out of the Den's mouth, in tiles from the one it stands on (version 142).
+const TROD: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(1, 3)]
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
 
@@ -131,7 +136,10 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 	for ty in range(int(at.y - ry - 6.0), int(at.y + 2.0)):
 		for tx in range(int(at.x - rx - 2.0), int(at.x + rx + 3.0)):
 			var d := Vector2(tx + 0.5, ty + 0.5).distance_to(want)
-			if d >= best_d or not _den_fits(m, tx, ty, keep_clear):
+			var backed := Painted.ON and _den_backed(m, tx, ty)
+			if Painted.ON and not backed:
+				d += 100.0           # (only where nowhere in the Den has whole rock behind it)
+			if d >= best_d or not _den_fits(m, tx, ty, keep_clear, backed):
 				continue
 			best = Vector2i(tx, ty)
 			best_d = d
@@ -140,7 +148,7 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 		best = site["den_mouth"]
 	if best.x < 0:
 		return Vector2.INF
-	var foot := Vector2(best.x * 16 + 8, best.y * 16 + 12)
+	var foot := Vector2(best.x * 16 + 8, best.y * 16 + (2 if Painted.ON else 12))      # (the painted mouth is set into the rock's foot, not out on the snow: version 142)
 	if not tunnels:
 		m.stamp_thing({"n": "den", "x": int(foot.x), "y": int(foot.y), "f": false})
 	# The trodden ground in front of the mouth, and three lines of paw prints leading off from it (the Art builder's
@@ -149,14 +157,36 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Vector2:
 	m.stamp_decal({"n": "tracks_e", "x": int(foot.x) + 26, "y": int(foot.y) + 12})
 	m.stamp_decal({"n": "tracks_se", "x": int(foot.x) + 16, "y": int(foot.y) + 18})
 	m.stamp_decal({"n": "tracks_ne", "x": int(foot.x) - 76, "y": int(foot.y) + 4})
+	# The painted look has no such prints: there the way out of the mouth is trodden to slush instead (version 142; the
+	# painter reads it, the land itself is the same land).
+	var way := {}
+	for step in TROD:
+		var t: Vector2i = best + step
+		var middle := Vector2(t.x * 16 + 8, t.y * 16 + 8)
+		if m.things.any(func(o): return str(o["n"]).begins_with("boulder") and Vector2(float(o["x"]), float(o["y"])).distance_to(middle) < 22.0):
+			break                        # (nobody trod through a boulder)
+		if m.kind(t.x, t.y) in [LandMap.GRASS, LandMap.SCREE, LandMap.SCRUB, LandMap.HEATH]:
+			way[t] = true
+	m.trodden = way
 	site["den_foot"] = foot
 	return foot
+
+
+## Is there whole rock right behind a mouth standing here, as wide as it is and two tiles deep? (Version 142: the painted
+## mouth is set into the rock's face, so at a step in the rock half of it would stand out on the snow.)
+static func _den_backed(m: LandMap, tx: int, ty: int) -> bool:
+	for dx in range(-1, 2):
+		if not LandMap.rocky(m.kind(tx + dx, ty - 1)) or not LandMap.rocky(m.kind(tx + dx, ty - 2)):
+			return false
+	return true
 
 
 ## The mouth stands on grass or the stones at the rock's foot, three tiles wide, with rock or those stones all along
 ## the row above it and rock behind that (against the hillside); open ground in front of it for the trodden snow; no
 ## footpath under it or beside it (it must never block a way); nothing standing near it and no chest within three tiles.
-static func _den_fits(m: LandMap, tx: int, ty: int, keep_clear: Array) -> bool:
+## Where whole rock stands behind it (`backed`), the painted mouth, which is narrower than the old one and has no prints
+## painted round it, may come a tile nearer to a footpath and to a boulder or some bones.
+static func _den_fits(m: LandMap, tx: int, ty: int, keep_clear: Array, backed := false) -> bool:
 	var behind := 0
 	for dx in range(-1, 2):
 		var k := m.kind(tx + dx, ty)
@@ -172,18 +202,20 @@ static func _den_fits(m: LandMap, tx: int, ty: int, keep_clear: Array) -> bool:
 				return false
 	if behind < 2:
 		return false
+	var side := 2 if backed else 3
 	for dy in range(-1, 3):
-		for dx in range(-3, 4):
+		for dx in range(-side, side + 1):
 			if m.kind(tx + dx, ty + dy) == LandMap.PATH:
 				return false
 	var foot := Vector2(tx * 16 + 8, ty * 16 + 12)
+	var clear := Vector2(34, 28) if backed else Vector2(44, 36)
 	var cx := floori(foot.x / (LandMap.CHUNK * 16))
 	var cy := floori(foot.y / (LandMap.CHUNK * 16))
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
 			for t in m.things_in(cx + di, cy + dj) + m.plants_in(cx + di, cy + dj):
 				var tf := Vector2(float(t["x"]), float(t["y"]))
-				if absf(tf.x - foot.x) < 44.0 and absf(tf.y - foot.y) < 36.0:
+				if absf(tf.x - foot.x) < clear.x and absf(tf.y - foot.y) < clear.y:
 					return false
 	for k in keep_clear:
 		if (k as Vector2i).distance_to(Vector2i(tx, ty)) < 3.5:
@@ -203,12 +235,12 @@ func _ready() -> void:
 			_tex[layer[0]] = tex
 
 
-## Is the falling snow wanted where the camera is now?
+## Could any of the snow be in view now?
 func wanted() -> bool:
-	if FALL <= 0 or rig == null or map == null:
+	if FALL <= 0 or rig == null or map == null or centre(map) == Vector2.INF:
 		return false
-	var c: Vector2 = rig.view_rect().get_center() / TILE
-	return depth(map, c.x, c.y) > 0.0
+	var view: Rect2 = rig.view_rect()
+	return (view.get_center() / TILE).distance_to(centre(map)) < REACH + EDGE * 4.0 + view.size.length() * 0.5 / TILE
 
 
 func _process(delta: float) -> void:
@@ -224,27 +256,32 @@ func _draw() -> void:
 	if rig == null or shown <= 0.0:
 		return
 	var view: Rect2 = rig.view_rect()
-	# In screen space: the flakes move with the screen, whatever the camera does, so they are drawn from where the
-	# view is with their own drift as the texture's offset.
-	draw_set_transform(view.position, 0.0, Vector2(UNIT, UNIT))
+	# On the land's own art pixels: a flake's place is where it is over the land, and only its own drift moves it.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(UNIT, UNIT))
 	var runs := _sky(view)
 	for k in clampi(FALL, 0, 2):
 		for layer in LAYERS:
 			var tex: Texture2D = _tex.get(layer[0])
 			if tex == null:
 				continue
-			var v: Vector2 = layer[1]
-			var off := Vector2(clock * v.x + float(layer[2]) * sin(clock * TAU / float(layer[3]) + k * 2.0), clock * v.y).floor()
-			off += Vector2(53, 71) * k            # (thick: the same flakes again, half a sheet over)
+			var off := drift(layer, k)
 			for r: Rect2 in runs:
-				var at := r.position - view.position / UNIT
-				draw_texture_rect_region(tex, Rect2(at, r.size), Rect2(at - off, r.size), Color(1, 1, 1, shown))
+				draw_texture_rect_region(tex, r, Rect2((r.position - off).posmodv(tex.get_size()), r.size), Color(1, 1, 1, shown))
+
+
+## How far a layer's flakes have come by now, in the land's art pixels. The clock alone moves them, never the view: what
+## `_draw` takes from the sheet at a place is that place less this, so whoever walks, walks through them (version 142;
+## Darren: "the snow fall moves with character rather than character walking through it").
+func drift(layer: Array, k: int) -> Vector2:
+	var v: Vector2 = layer[1]
+	var off := Vector2(clock * v.x + float(layer[2]) * sin(clock * TAU / float(layer[3]) + k * 2.0), clock * v.y).floor()
+	return off + Vector2(53, 71) * k            # (thick: the same flakes again, half a sheet over)
 
 
 ## Where the snow falls in this view (version 129): only over open sky and the rock's edge beside it, a tile at a
 ## time. Over the black of the rock's top flakes read as stars (the Overseer's note on version 129's pictures).
-## A tile shows them if it or one of its eight neighbours is open ground (not rock, not dug floor). Worked out
-## again when the view moves a tile or every half second (digging changes it).
+## A tile shows them if it or one of its eight neighbours is open ground (not rock, not dug floor), and only where
+## the snow lies (version 142). Worked out again when the view moves a tile or every half second (digging changes it).
 func _sky(view: Rect2) -> Array:
 	var t0 := Vector2i((view.position / TILE).floor())
 	if t0 == _runs_at and _runs_age < 0.5 and not _runs.is_empty():
@@ -260,7 +297,7 @@ func _sky(view: Rect2) -> Array:
 	for j in h:
 		for i in w:
 			var k := map.kind(t0.x - 1 + i, t0.y - 1 + j)
-			sky[j * w + i] = 0 if LandMap.rocky(k) or k == LandMap.FLOOR else 1
+			sky[j * w + i] = 0 if LandMap.rocky(k) or k == LandMap.FLOOR or not _snows(t0.x - 1 + i, t0.y - 1 + j) else 1
 	var px := TILE / UNIT
 	for j in range(1, h - 1):
 		var start := -1
@@ -277,3 +314,19 @@ func _sky(view: Rect2) -> Array:
 				_runs.append(Rect2(at, Vector2((i - start) * px, px)))
 				start = -1
 	return _runs
+
+
+## Does snow lie on this tile? (Asked over and over for the tiles in view, so each answer is kept.)
+var _lies := {}
+var _lies_for := Vector2.ZERO
+
+func _snows(tx: int, ty: int) -> bool:
+	if _lies_for != Vector2(REACH, EDGE):       # (the lab changed where the snow lies)
+		_lies_for = Vector2(REACH, EDGE)
+		_lies.clear()
+	var t := Vector2i(tx, ty)
+	if not _lies.has(t):
+		if _lies.size() > 20000:
+			_lies.clear()
+		_lies[t] = depth(map, tx + 0.5, ty + 0.5) > 0.0
+	return _lies[t]

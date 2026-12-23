@@ -516,7 +516,14 @@ func sheet_of(row: int) -> Array:
 		out.append(["Squad level %d" % squad_level(w), "text", PAPER_INK2])
 	elif dug == 0 and felled == 0 and not w.get("newer", false):
 		out.append(["Untouched", "text", PAPER_INK2])
-	out.append(["%s, %s played" % [Save.when(float(w.get("played", 0.0))), Save.how_long(float(w.get("seconds", 0.0)))], "small", PAPER_INK2])
+	# (Version 142: two lines where one would run off the sheet, "today 23:18, under a minute played".)
+	var when := Save.when(float(w.get("played", 0.0)))
+	var long := Save.how_long(float(w.get("seconds", 0.0))) + " played"
+	if Plain.width("%s, %s" % [when, long], "small") <= SHEET.x - 10.0:
+		out.append(["%s, %s" % [when, long], "small", PAPER_INK2])
+	else:
+		out.append([when, "small", PAPER_INK2])
+		out.append([long, "small", PAPER_INK2])
 	if w.get("newer", false) or older_land(w):
 		for l in Plain.lines(world_words(w), "small", SHEET.x - 10.0):
 			out.append([str(l), "small", PAPER_WARN])

@@ -10,10 +10,10 @@ extends Node2D
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
-const Animal := preload("res://scripts/highlands/animal.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const LIGHT_SHADER := preload("res://shaders/highlands_light.gdshader")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
+const Helper := preload("res://scripts/highlands/land_helper.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 
 const MAP_UNIT := Art.PIXEL             # world units per pixel of the map's own (16 to a tile): where things stand, what stops you
@@ -72,6 +72,7 @@ var _ahead_done: Array = []             # [[key, Image, light, ask]], filled by 
 ## at real speed; version 137 met the same with missing chunks). So only a tile's own chunk is painted at high
 ## priority, `dig_cap()` of those at once, and every other such job at low priority, which the pool itself keeps to
 ## its share of the threads.
+const ASK_A_FRAME := 2                  # new chunks asked for in one frame, past those on screen (version 142)
 const DIG_AHEAD := 4                    # tiles kept painted ahead at once (the oldest is forgotten)
 static var DIG_NOW := true              # (a switch for the checks, not in the lab: false is version 137's patch alone)
 var _changes := {}                      # chunk key -> how many times the land changed there (`changed`)
@@ -189,9 +190,10 @@ static func wanted_in(on_screen: Rect2) -> Rect2i:
 ## Makes everything round the camera ready before the first frame is shown.
 func prime() -> void:
 	var want := _wanted()
+	var same = null
 	for cy in range(want.position.y, want.end.y):
 		for cx in range(want.position.x, want.end.x):
-			_ensure(cx, cy)
+			same = _ensure(cx, cy, same)
 	settle()
 
 
@@ -218,7 +220,7 @@ func settle() -> void:
 func _process(delta: float) -> void:
 	if map == null or rig == null:
 		return
-	var want := _ask_wanted()
+	var want := _ask_wanted(ASK_A_FRAME)
 	_take_painted()
 	_take_digs()
 	_tick_veil(delta)
@@ -241,7 +243,9 @@ func _process(delta: float) -> void:
 
 ## Asks for every chunk that must be ready and is not, nearest the screen's middle first: the painting threads take
 ## them in the order asked (version 137). Gives the chunks wanted.
-func _ask_wanted() -> Rect2i:
+## Version 142: `most` at a time in one frame past those that are on screen already (a row of new chunks is a whole
+## chunk away yet, and standing five chunks' things and boxes in one frame was a hitch of its own).
+func _ask_wanted(most := 1 << 30) -> Rect2i:
 	var want := _wanted()
 	var mid: Vector2 = rig.view_rect().get_center() / CHUNK - Vector2(0.5, 0.5)
 	var missing: Array = []
@@ -250,8 +254,14 @@ func _ask_wanted() -> Rect2i:
 			if not chunks.has(LandMap.chunk_key(cx, cy)):
 				missing.append(Vector2i(cx, cy))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i): return Vector2(a).distance_squared_to(mid) < Vector2(b).distance_squared_to(mid))
+	var view: Rect2 = rig.view_rect()
+	var same = null                # (one copy of the land's lists for all that are asked now: LandMap.frozen())
+	var n := 0
 	for at: Vector2i in missing:
-		_ensure(at.x, at.y)
+		if n >= most and not view.intersects(Rect2(Vector2(at) * CHUNK, Vector2(CHUNK, CHUNK))):
+			break
+		n += 1
+		same = _ensure(at.x, at.y, same)
 	return want
 
 
@@ -311,10 +321,12 @@ func _tick_veil(delta: float) -> void:
 		_veil.visible = false
 
 
-func _ensure(cx: int, cy: int) -> void:
+## Stands chunk (cx, cy) and asks for its picture. `same`: a copy of the land taken for another chunk this very
+## moment; the copy to hand on to the next is given back.
+func _ensure(cx: int, cy: int, same = null):
 	var key := LandMap.chunk_key(cx, cy)
 	if chunks.has(key):
-		return
+		return same
 	var c := {"at": Vector2i(cx, cy), "sprite": null, "things": [], "by_thing": {}}
 	c["body"] = _make_body(cx, cy)
 	_stand_things(c)
@@ -327,12 +339,15 @@ func _ensure(cx: int, cy: int) -> void:
 		if not _asked.has(key):
 			_asks += 1
 			_show(key, made[0], made[1], _asks)
-			return
+			return same
 	if not _asked.has(key):       # (a picture asked for before the chunk was let go is still on its way)
 		_asks += 1
 		# (Low priority, as the repaints: a high-priority task may take every core and the game's own tick waits. Version
 		# 137 gives the low-priority tasks half the cores, `project.godot`'s low_priority_thread_ratio 0.5, not 0.3.)
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy, map.frozen(), _asks))
+		var copy = map.frozen(same)
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, cx, cy, copy, _asks))
+		return copy
+	return same
 
 
 ## Stands a chunk's things on it, with the boxes of those that stop you.
@@ -351,11 +366,6 @@ func _stand_things(c: Dictionary) -> void:
 		_feet(s, name, foot, bool(t.get("f", false)))
 		c["things"].append(s)
 		c["by_thing"][LandMap.thing_key(t)] = s
-		if info.has("frames"):
-			# An animal: it plays its few frames, each at its own time.
-			var life := Animal.new()
-			s.add_child(life)
-			life.start(self, s, name, float(Painter.hsh(int(foot.x), int(foot.y), 9) % 300) / 100.0)
 		if info.has("solid"):
 			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
 			_box(c["body"], foot * MAP_UNIT - Vector2(0, size.y * 0.5), size)
@@ -643,7 +653,7 @@ func dig_ahead(tile: Vector2i, before: Array = []) -> void:
 		if had.has(key) and int(had[key][1]) == now and _still_rock(had[key][2]) == dug:
 			asked[key] = had[key]
 			continue
-		if key != own and _dig_out - _dig_high >= low_threads(pool_threads()) - 1:
+		if key != own and _dig_out - _dig_high >= low_threads(pool_threads()) - 1 and not Helper.quick():
 			continue              # (no room: the usual repaint paints this one, after the break)
 		var m = map.frozen()
 		for t: Vector2i in dug:
@@ -751,6 +761,18 @@ func dug_now(tile: Vector2i) -> void:
 				due = _asks
 	if shown or not chunks.has(own) or chunks[own]["sprite"] == null or not bool(chunks[own].get("painted", false)):
 		return
+	if Helper.quick():
+		# (Version 142, Darren: "ground uder rock just mined takes too long to load, its just blocks for a while": with
+		# the land helper a chunk is painted in about a frame, so no block of plain floor is ever laid. A picture that
+		# is not here yet is painted this moment, and one still on its way is older than it.)
+		_dig_due.erase(own)
+		_dirty.erase(own)
+		_rebody(own)
+		_asks += 1
+		var at: Vector2i = chunks[own]["at"]
+		var made := paint_one(map.frozen(), at.x, at.y)
+		_show(own, made[0], made[1], _asks)
+		return
 	var tex := Art.texture("highlands/painted/dug_floor.png")
 	if tex == null:
 		return
@@ -765,7 +787,7 @@ func dug_now(tile: Vector2i) -> void:
 	s.region_rect = Rect2(px + Vector2(37, 211), Vector2(Painter.T, Painter.T))
 	s.scale = Vector2(UNIT, UNIT)
 	s.position = Vector2(tile) * TILE
-	s.modulate = light_at(s.position + Vector2(TILE, TILE) * 0.5, true) if LandLight.on else Color.WHITE
+	s.modulate = light_at(s.position + Vector2(TILE, TILE) * 0.5) if LandLight.on else Color.WHITE
 	ground.add_child(s)
 	if not _patches.has(own):
 		_patches[own] = []
@@ -883,7 +905,8 @@ func _renew() -> void:
 	# waiting behind its neighbours' repaints, half a second and more with a bronze pickaxe near a chunk's edge.
 	# A chunk left out stays to be painted, and is, the moment there is room.
 	var room := 1 << 30
-	if _dig_out > 0:
+	var same = null
+	if _dig_out > 0 and not Helper.quick():
 		room = maxi(low_threads(pool_threads()) - 1, 1)
 	for key in _dirty.keys():
 		if _asked.has(key):
@@ -895,7 +918,8 @@ func _renew() -> void:
 			continue
 		var at: Vector2i = chunks[key]["at"]
 		_asks += 1
-		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, map.frozen(), _asks))
+		same = map.frozen(same)
+		_asked[key] = WorkerThreadPool.add_task(_paint.bind(key, at.x, at.y, same, _asks))
 
 
 # --- The light (version 68: land_light.gd) ------------------------------------------------------------------------
@@ -966,19 +990,15 @@ func _shared(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("ring_steps", float(maxi(LandLight.RING_STEPS, 1)))
 
 
-## The light at a point (world units) as a tint; `carried`: count everybody's small light too.
-func light_at(at: Vector2, carried := false) -> Color:
+## The light at a point (world units) as a tint. (What a player makes out round them in the dark is on the ground only,
+## never on anybody: version 142.)
+func light_at(at: Vector2) -> Color:
 	var art := at / MAP_UNIT
 	var key := LandMap.chunk_key(floori(art.x / LandLight.PX), floori(art.y / LandLight.PX))
 	var c: Dictionary = chunks.get(key, {})
-	var lights: Array = []
-	if carried:
-		for p in players:
-			if is_instance_valid(p) and p.visible:
-				lights.append(p.global_position / MAP_UNIT)
 	if c.is_empty() or not c.has("light"):
-		return LandLight.sample(null, PackedVector4Array(), art, lights)
-	return LandLight.sample(c["light"], c["lamps"], art, lights)
+		return LandLight.sample(null, PackedVector4Array(), art)
+	return LandLight.sample(c["light"], c["lamps"], art)
 
 
 ## Tints chunk c's things for the light they stand in (a lantern is a light itself: never).
@@ -1035,5 +1055,5 @@ func _light(delta: float) -> void:
 		var at: Vector2 = (ci as Node2D).global_position if ci is Node2D else Vector2.ZERO
 		if rig != null and not view.has_point(at):
 			continue
-		var tint := LandLight.actor_tint(light_at(at, true)) if LandLight.on else Color.WHITE
+		var tint := LandLight.actor_tint(light_at(at)) if LandLight.on else Color.WHITE
 		ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)

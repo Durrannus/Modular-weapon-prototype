@@ -1,0 +1,89 @@
+{
+ "note": "Lumps of stone and ore in the painted rock's own colours (tools/new_art/recolour_dig.py, version 142). A stand-in.",
+ "sprites": {
+  "item_stone": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    0,
+    0,
+    16,
+    16
+   ]
+  },
+  "drop_stone": {
+   "size": [
+    9,
+    7
+   ],
+   "foot": [
+    4,
+    7
+   ],
+   "box": [
+    17,
+    0,
+    9,
+    7
+   ]
+  },
+  "item_tin_ore": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    27,
+    0,
+    16,
+    16
+   ]
+  },
+  "drop_tin_ore": {
+   "size": [
+    9,
+    7
+   ],
+   "foot": [
+    4,
+    7
+   ],
+   "box": [
+    44,
+    0,
+    9,
+    7
+   ]
+  },
+  "item_copper_ore": {
+   "size": [
+    16,
+    16
+   ],
+   "box": [
+    54,
+    0,
+    16,
+    16
+   ]
+  },
+  "drop_copper_ore": {
+   "size": [
+    9,
+    7
+   ],
+   "foot": [
+    4,
+    7
+   ],
+   "box": [
+    71,
+    0,
+    9,
+    7
+   ]
+  }
+ }
+}

@@ -245,7 +245,8 @@ func _art() -> void:
 		_check(ItemArt.size(name) == Vector2(24, 24), "the inventory art's %s is found (24 by 24)" % name)
 	for item in Bag.ORDER:
 		_check(ItemArt.size("item_" + item) == Vector2(16, 16) and Bag.name_of(item) != "" and Bag.text_of(item) != "", "%s has its picture, its name and a line about it" % item)
-	_check(ItemArt.find("item_stone")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(ItemArt.find("item_wood")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(["item_stone", "drop_stone", "item_tin_ore", "drop_tin_ore", "item_copper_ore", "drop_copper_ore"].all(func(n): return ItemArt.find(n)[0] == Art.texture("tools/lumps.png")), "stone and ore are in the painted rock's own colours (version 142)")
 	var smoke := Art.texture("smoke/smoke.png")
 	var puff: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("smoke_puff", {})
 	_check(smoke != null and int(puff.get("frames", 0)) == 4 and puff.get("frame") == [18.0, 14.0] or (smoke != null and int(puff.get("frames", 0)) == 4 and int(puff["frame"][0]) == 18 and int(puff["frame"][1]) == 14), "the smoke's four puffs are in the game")

@@ -47,6 +47,7 @@ extends Node2D
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
@@ -278,6 +279,8 @@ func _ready() -> void:
 	panel.draw.connect(_draw_hud)
 	sheet = Art.texture("tools/tools.png")
 	boxes = Art.json("tools/tools.json").get("sprites", {}).duplicate(true)
+	for name in Art.json("tools/lumps.json").get("sprites", {}):
+		boxes.erase(name)          # (stone and ore have pictures of their own since version 142: item_art.gd finds them)
 	metal_sheet = Art.texture("tools/tools_metal.png")
 	var metal: Dictionary = Art.json("tools/tools_metal.json").get("sprites", {})
 	for name in metal:
@@ -290,7 +293,8 @@ func _ready() -> void:
 		var info: Dictionary = (bronze[name] as Dictionary).duplicate(true)
 		info["bronze"] = true
 		boxes[name] = info
-	fx_sheet = Art.texture("dig_fx/dig_fx.png")
+	# (Version 142: in the painted look the same pictures in the painted rock's own colours, tools/new_art/recolour_dig.py.)
+	fx_sheet = Art.texture("dig_fx/dig_fx_painted.png" if Painter.Painted.ON else "dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
 	fx = fx_rules.get("sprites", {})
 	fell_sheet = Art.texture("highlands/painted/felling.png")
@@ -509,7 +513,8 @@ func tick(delta: float, busy: bool) -> void:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
-		p.tool_look = _move_look(p, h)
+	for i in players.size():
+		players[i].tool_look = _move_look(players[i], hands[i])
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -634,10 +639,11 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 
 
 ## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
-## feet}, or {} (no tool swinging, a character without the sheets, or a tool with none). With the legless sheet and the
+## feet, rest}, or {} (no tool in hand, a character without the sheets, or a tool with none). `rest` (version 142): it is
+## only held, so the move's first frame, "ready". With the legless sheet and the
 ## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
 func _move_look(p, h: Hand) -> Dictionary:
-	if h.swing < 0.0 or h.tool < 0:
+	if h.tool < 0 or (h.swing < 0.0 and str(h.belt.get(TOOLS[h.tool], "")) == ""):
 		return {}
 	var book := moves()
 	var who := str(p.character)
@@ -647,7 +653,7 @@ func _move_look(p, h: Hand) -> Dictionary:
 	var feet: Array = book.get("feet", [])
 	if name == "" or cell.size() != 2 or feet.size() != 2:
 		return {}
-	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)), "cell": Vector2(float(cell[0]), float(cell[1])),
+	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
 		"feet": Vector2(float(feet[0]), float(feet[1]))}
 	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
 	var up: Texture2D = Art.texture(name + "_up.png")
@@ -880,6 +886,7 @@ func _strike(i: int) -> void:
 	var tool: String = TOOLS[h.tool]
 	var t := find(p, h, h.dir)
 	h.target = t
+	Heard.make(p.global_position, Heard.WORK)      # (heard: the animals run from it, version 142)
 	if t.has("extra"):
 		# The blow is the tool's; what comes of it is whoever owns the thing's to say.
 		var where := _tip(p, h, t)
@@ -1268,10 +1275,19 @@ func _tell(p, h: Hand, words: String, potion := false) -> void:
 
 # --- Looks only --------------------------------------------------------------------------
 
+const PAINTED_COLS := {      # the painted wall's own colours, and each ore's (version 142)
+	"stone": ["32353a", "46494e", "46494e", "5f646c", "89928f"],
+	"tin_ore": ["5e5a48", "858062", "858062", "a8987c", "a8987c", "c6c6c0"],
+	"copper_ore": ["563230", "76453c", "864e3d", "864e3d", "a26149", "be8366"],
+}
+
+
 ## The colours a thing's chips fly off in: the art's own ramps (the rock face, the two seams, plank and needle).
 func _cols(what: String) -> Array:
 	var face: Array = Painter.vein_cols.get("face", [])
 	var rock: Array = [face[3], face[4], face[4], face[5], face[6]] if face.size() >= 7 else [DIM]
+	if Painter.Painted.ON and PAINTED_COLS.has(what):
+		return PAINTED_COLS[what].map(func(c): return Color(c))
 	match what:
 		"tin_ore", "copper_ore":
 			var seam: Array = Painter.vein_cols.get("tin" if what == "tin_ore" else "copper", [])

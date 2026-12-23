@@ -1,6 +1,6 @@
 extends SceneTree
-## Packs the whole game into ONE file that runs with a double-click: no Godot to
-## install, nothing to unzip. This is the copy to send to a friend.
+## Packs the whole game into one file that runs with a double-click: no Godot to
+## install (and since version 142 the land helper beside it). This is the copy to send to a friend.
 ##
 ##   godot --headless --path . -s tools/make_exe.gd -- \
 ##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe"
@@ -20,11 +20,18 @@ extends SceneTree
 ##     does with "Embed PCK" on (same layout, and the same note in the Windows
 ##     file's section table saying where the pack is).
 ##
-## Not in the pack: tests/, tools/, the README, and the notes and generator
+##  3. Copies the land helper (version 142: native/aldervast_land.dll, or .so for a
+##     Linux runner) beside the file it makes. It must stay beside it: Windows can
+##     only load a library that is a file of its own. Without it the game still
+##     runs, but paints the land slowly, and says so in the corner. So what is sent
+##     to a friend is TWO files in one folder.
+##
+## Not in the pack: the helper's built files, tests/, tools/, the README, and the notes and generator
 ## scripts inside art/ (.md, .py).
 
-const FOLDERS := ["scripts", "art", "parts", "scenes", "shaders"]
-const SKIP_ENDINGS := ["md", "py"]
+const FOLDERS := ["scripts", "art", "parts", "scenes", "shaders", "native"]
+const SKIP_ENDINGS := ["md", "py", "dll", "so"]
+const HELPER := "native/aldervast_land"      # the land helper, version 142: .dll for Windows, .so for Linux
 const PACK_MAGIC := 0x43504447     # "GDPC", the mark Godot looks for
 const CLASS_LIST := ".godot/global_script_class_cache.cfg"
 
@@ -105,7 +112,13 @@ func _make(template: String, out: String) -> int:
 		note = ", marked in the Windows section table"
 	elif OS.get_name() != "Windows":
 		FileAccess.set_unix_permissions(out, 493)   # rwxr-xr-x: it may be run
+	var helper := HELPER + (".dll" if kind == "MZ".to_ascii_buffer() else ".so")
+	var beside := out.get_base_dir().path_join(helper.get_file())
+	if DirAccess.copy_absolute(root_dir.path_join(helper), beside) != OK:
+		push_error("Could not put %s beside it" % helper.get_file())
+		return 1
 	print("Made %s" % out)
+	print("  and beside it %s" % beside)
 	print("  %d files, pack %.1f MB at byte %d%s" % [files.size() + 1, pack.size() / 1048576.0, pack_pos, note])
 	print("  whole file %.1f MB" % ((embed_pos + embed_size) / 1048576.0))
 	return 0

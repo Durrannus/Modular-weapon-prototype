@@ -222,6 +222,7 @@ var tool_move := 1.0           # walking speed while it swings
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
 var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
                                # feet}; {}: none (the old crew), the tool is drawn in the hand as before
+const TOOL_BREATH := 8.0       # eighths of a breath in a second while a tool is held still (as the standing strips)
 const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging tool's frame goes on walking legs
 ## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
 ## not in the hand. It is not drawn and does not swing (the attack button is the tool's), but it is not changed
@@ -5667,12 +5668,13 @@ func _carried_now() -> Dictionary:
 		"scale": Vector2(-px if carried_flip else px, px)}
 
 
-## The body's flash: red when hurt, white while it blinks (the forearms of a hold flash with it).
+## The body's flash: red when hurt, and dimmed by turns for the moment nothing can hurt it again (the forearms of a hold
+## flash with it). It went a glaring white by turns until version 142 (Darren: "player has some sort of glow on them").
 func _flash_tint() -> Color:
 	if hurt_flash > 0.0:
 		return Color(3.0, 1.2, 1.2)
 	if invuln > 0.0 and dodge_timer <= 0.0 and int(invuln * 20.0) % 2 == 0:
-		return Color(2.0, 2.0, 2.0)
+		return Color(0.60, 0.60, 0.68) if carried == "" else Color.WHITE
 	return Color.WHITE
 
 
@@ -5953,10 +5955,12 @@ func _body_now() -> Dictionary:
 ## The approved mining, chopping or mallet frame for now (version 139; tools.gd's `tool_look`, Darren 22 December 2026:
 ## "that's great for the axe and pick"): the WHOLE picture, body, both hands and the tool, so nothing else is drawn for
 ## them, as with the held weapon's frames. Its row by the way the body faces (seen from the south, east, north; facing
-## left is the east row mirrored about the feet). {} when no tool swings, for a character without the sheets, and
-## while down.
+## left is the east row mirrored about the feet). {} for a character without the sheets, and while down. Version 142
+## (Darren: "tools dont show in hand untill swinging"): a tool that is only held (`rest`) shows too, the move's first
+## frame ("ready") on standing or walking legs.
 func _tool_frame() -> Dictionary:
-	if tool_look.is_empty() or tool_dir == Vector2.ZERO or is_down or rise_timer > 0.0:
+	var rest := bool(tool_look.get("rest", false))
+	if tool_look.is_empty() or (tool_dir == Vector2.ZERO and not (rest and stowed)) or is_down or rise_timer > 0.0:
 		return {}
 	var cell: Vector2 = tool_look["cell"]
 	var col := int(tool_look["col"])
@@ -5976,6 +5980,12 @@ func _tool_frame() -> Dictionary:
 		var at := Vector2(float(off[0]), float(off[1]))
 		out["layers"] = [[tool_look["legs"], Rect2(float(step) * float(lc[0]), float(row) * float(lc[1]), float(lc[0]), float(lc[1])), at],
 			[tool_look["up"], out["src"], at + Vector2(float(hips[0]) - float(waist[0]), float(hips[1]) - float(waist[1]))]]
+	elif rest and tool_look.has("up") and int(anim_time * TOOL_BREATH) % 8 >= 4:
+		# Standing with it: a breath, the body a pixel lower on the same legs.
+		var belt := float(tool_look["stride"]["at"][row][col][1])
+		var src: Rect2 = out["src"]
+		out["layers"] = [[tool_look["tex"], Rect2(src.position + Vector2(0, belt), src.size - Vector2(0, belt)), Vector2(0, belt)],
+			[tool_look["up"], src, Vector2(0, 1)]]
 	return out
 
 
@@ -5984,6 +5994,13 @@ func _tool_frame() -> Dictionary:
 ## (digging at the rock you push against: it is the body's REAL speed that counts here, not the stick's). Walking
 ## against the way the body faces, the stride runs backwards.
 func _tool_step() -> int:
+	if bool(tool_look.get("rest", false)):
+		# Carried (version 142): the same walking steps as with the weapon in hand, and through a dodge as well.
+		if not tool_look.has("up"):
+			return -1
+		if dodge_timer > 0.0:
+			return clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)
+		return int(walk_phase * 8.0 / 6.0) % 8 if walk_vel.length() > 30.0 and hit_pause <= 0.0 else -1
 	var real := get_real_velocity()      # (`velocity` stays what was asked for when rock stops the body)
 	if not STRIDE or not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
 		return -1

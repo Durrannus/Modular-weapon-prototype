@@ -102,9 +102,7 @@ func _show(v: String) -> void:
 	address_box = null
 	_heading({"choose": "PLAY ONLINE", "host": "HOSTING A GAME", "join": "JOINING A GAME"}[v])
 	info = _text("", Plain.DIM)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, GAP)
-	box.add_child(gap)
+	_gap(GAP)
 	var first: Control = null
 	match v:
 		"choose":
@@ -114,6 +112,7 @@ func _show(v: String) -> void:
 			_button("Back", func(): back.emit())
 		"host":
 			status = _text("", Plain.SEL)
+			_gap(GAP)                # (version 142: "Waiting for your friend to join" stood right on the first button)
 			start_buttons = [_button("Start: Tutorial cave", func(): session.start("cave")), _button("Start: Test arena", func(): session.start("arena"))]
 			copy_button = _button("Copy the address", _copy)
 			_button("Stop hosting", _stop)
@@ -136,6 +135,12 @@ func _show(v: String) -> void:
 	_refresh()
 	if first != null:
 		first.grab_focus.call_deferred()
+
+
+func _gap(tall: float) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, tall)
+	box.add_child(gap)
 
 
 func _heading(text: String) -> void:

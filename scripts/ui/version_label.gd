@@ -19,6 +19,7 @@ extends CanvasLayer
 const Version := preload("res://scripts/version.gd")
 const Art := preload("res://scripts/art.gd")
 const Lab := preload("res://scripts/lab.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 # (Version 141, the start screens kit: the number in the menus' cream on a plain dark shade, the same on every screen.)
 const DIM := Color8(214, 204, 184)
 const EMBER := Color("#f06a40")
@@ -80,6 +81,17 @@ func _draw_label() -> void:
 	_panel.draw_string(f, AT, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, EMBER if changed else DIM)
 	if lab != "":
 		_panel.draw_string(f, AT + Vector2(w + 8.0, 0), lab, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+	var helper := helper_words()
+	if helper != "":
+		var at := AT + Vector2(w + 8.0 + lab_w, 0)
+		_panel.draw_rect(Rect2(at.x - 3, at.y - 7, ceilf(f.get_string_size(helper, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) + 6, 9), Art.shade(SHADE))
+		_panel.draw_string(f, at, helper, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
+
+
+## What the corner says when the land helper's file is not beside the game (version 142): the land is painted the slow
+## way then, which is the very thing Darren saw ("the loading seemed off also in general"). Else "".
+func helper_words() -> String:
+	return "KEEP %s BESIDE THE GAME: THE LAND LOADS SLOWLY WITHOUT IT" % (LandHelper.NAME + (".DLL" if OS.get_name() == "Windows" else ".SO")).to_upper() if LandHelper.missing else ""
 
 
 ## "LAB: 3 NUMBERS CHANGED" while the lab's numbers are in force, else "".

@@ -22,6 +22,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
+const Helper := preload("res://scripts/highlands/land_helper.gd")
 
 ## Version 115 (Darren 4 Dec: "Add these into game"; the 40 px world, 3 Dec 23:09Z): the land is painted at 40 art
 ## pixels a tile from the kit baked at that size (tools/highlands_kit/bake.py --tile 40, the look Darren approved in
@@ -238,6 +239,15 @@ static func load_kit() -> void:
 				# (batch 3: the crisp cairns and standing stones stop you a quarter of their picture's width, as the
 				# 4 December ones did)
 				things[name]["solid"] = [roundi(float(p["rect"][2]) * 0.25), int(things[name]["solid"][1])]
+		# The Hound Den's mouth (version 142; Darren, 22 December: "hound cave entrance old art"): the art thread's narrow
+		# mouth, half buried in its own drift. Only the snow kit has a "den" and it always stands in the snow, so its
+		# painted picture goes straight into that kit's: what stops you is as wide as the drift under the arch.
+		if snow_things.has("den") and Painted.pieces.has("den_mouth_narrow"):
+			var dp: Dictionary = Painted.pieces["den_mouth_narrow"]
+			var df := [int(dp["stands_x"]), int(dp["foot"][1])]
+			snow_art["den"] = {"rect": dp["rect"], "foot": df, "foot_at": df, "foot_w": 1, "sheet": "painted_objects",
+					"piece": "den_mouth_narrow"}
+			snow_things["den"]["solid"] = [30, 10]
 	# The tufts, drawn once for each grass they can stand on (a hollow, plain, a rise). At 40 px each is twice as tall
 	# and wide with its blades still 1 px, spaced (the Art builder's up_pat, patch32.py).
 	var pats: Array = []
@@ -814,6 +824,13 @@ static func light_painted(m: LandMap, cx: int, cy: int, lit: Image, fl: PackedBy
 	for lj in KW:
 		for li in KW:
 			K[lj * KW + li] = m.kind(x0 + li - PAD, y0 + lj - PAD)
+	# (Version 142: by the land helper where there is one; `_light` below is the same sums. Change both or neither.)
+	if Helper.quick() and not by_tiles and LandLight.smooth():
+		var out := lit.get_data()
+		if Helper.light(PackedInt64Array([x0 * T, y0 * T, KW, PAD, LandLight.RING_STEPS, lamps.size(), FLOOR, LandMap.WATER, LandMap.ROCK, LandMap.TIN, LandMap.COPPER, FACE_FOOT]),
+				_light_nums(lamps, x0 * T, y0 * T), K, out, fl):
+			lit.set_data(PX, PX, false, Image.FORMAT_RGBA8, out)
+			return true
 	var d := PackedByteArray()
 	d.resize(PX * PX * 4)
 	for i in PX * PX:
@@ -821,6 +838,25 @@ static func light_painted(m: LandMap, cx: int, cy: int, lit: Image, fl: PackedBy
 			d[i * 4 + 3] = 255
 	_light(lit, Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, d), lamps, K, x0 * T, y0 * T, PackedByteArray() if by_tiles else fl)
 	return true
+
+
+## The numbers the lamps' light is worked out with, as the land helper reads them (land.c's L_ names, in their order),
+## and then each lamp's place in the chunk's picture and its reach.
+static func _light_nums(lamps: Array, ox: int, oy: int) -> PackedFloat64Array:
+	var n := PackedFloat64Array([LAMP_FADE, LAMP_EDGE, FLOOR_EDGE, FACE_FULL, FACE_FADE, RIM_FADE, RIM_LIGHT,
+			LandLight.RIM, LandLight.FADE, LandLight.LAMP_FULL, LandLight.RING_SOFT])
+	for g in LAMP_GAIN:
+		n.append(g)
+	for of in [LAMP_WARM, LAMP_ADD]:
+		for v: Vector3 in of:
+			n.append(v.x)
+			n.append(v.y)
+			n.append(v.z)
+	for l in lamps:
+		n.append(float(int(float(l["x"]) * UP) - ox))
+		n.append(float(int(float(l["y"]) * UP) - oy))
+		n.append(float(l["r"]) * UP)
+	return n
 
 
 ## A rockslide (version 76; the rock came in version 74, events.gd): the Art builder's jumble of boulders over every

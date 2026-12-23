@@ -7,11 +7,12 @@ extends "res://scripts/foes/wild.gd"
 
 static var HP := 5.0
 static var SPEED := 60.0             # hopping about
-static var SHY := 90.0               # it bolts when you come this near
+static var SHY := 256.0              # it bolts when it sees you this near (90 before version 142)
 static var BOLT := 130.0             # running off (a player walks at 165; 200 before version 130)
 static var BOLT_TIME := 0.8          # one burst
 static var LOOK := 0.6               # the moment it sits up between bursts
-static var SAFE := 150.0             # it bolts again while you are this near; this far away it stops (240 before version 130)
+static var SAFE := 330.0             # it bolts again while you are this near; this far away it stops (150 before version 142)
+const HARD_BY := 130.0               # with you this close it does not sit up to look between bursts
 const JINK := 0.5                    # how far each jink turns it (radians)
 const JINK_EVERY := 0.25
 
@@ -36,10 +37,10 @@ func _stats() -> void:
 func _flee(delta: float) -> Vector2:
 	match mode:
 		"bolt":
-			if _dist() >= SAFE:
+			if _far(SAFE):
 				_stop()
 				return Vector2.ZERO
-			if mode_t <= 0.0:
+			if mode_t <= 0.0 and _dist() > HARD_BY:
 				_set_mode("look", LOOK)
 				return Vector2.ZERO
 			_jink_t -= delta
@@ -49,9 +50,10 @@ func _flee(delta: float) -> Vector2:
 			var v := _run_from(BOLT, delta)
 			return v.rotated(_jink)
 		"look":
+			_wind(delta, false)
 			if _dist() > 0.01:
 				facing = (target.global_position - global_position).normalized() * -1.0
-			if mode_t <= 0.0 and _dist() < SAFE:
+			if (mode_t <= 0.0 and _dist() < SAFE) or _dist() < HARD_BY:
 				_set_mode("bolt", BOLT_TIME)
 			return Vector2.ZERO
 		_:
