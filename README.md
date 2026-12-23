@@ -511,7 +511,17 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## The forge room, breaking spare parts down, putting things down (23 December, not yet numbered)
+## Version 148 in short: the move of putting things down, and a forge room that is switched off (23 December)
+
+The base building thread made this on version 147's join.
+
+- **Putting something down has a move.** You bend and set it on the ground: chests, stations, furniture and doors. Walls and floors are laid without it, so building stays quick. This is what you meet without doing anything.
+- **A forge room you walk down into, OFF until Darren says yes.** To try it: press Start, choose Lab, page Players, "The forge room", turn "The door leads down into it" to 1, then use the door by the cave. Turn it back to 0 for the old door.
+- **Breaking spare parts down into Memory** comes with the same switch.
+
+**Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
+
+## The forge room, breaking spare parts down, putting things down (version 148, 23 December)
 
 **Every new picture here is a stand-in.**
 
@@ -3099,7 +3109,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them. **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
-**The forge room, spare parts, putting things down (23 December, not yet numbered).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+**The forge room, spare parts, putting things down (version 148, 23 December).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
 **The weapons batch (the places builder, 22 December).** Darren's: *"again i want them feeling different for all types"*; bow skills with no shot need one; the hammer should not wobble; a weapon at the forge should not change size with its parts; a little arrow as part of the circle to show which way threads and runes work; every weapon's moves to look the way they hit. Claude's: every new number (damage a second kept within a tenth of each weapon's middle type); an active rune worth the square root of the gap between types; quivers of 5 to 26 arrows; a quarter of a second's draw for a bow rune; dull arrows on every seat, lit ones on a thread at work; the one size; which drawn blow each move will use.
 
