@@ -963,6 +963,12 @@ func _do_fault():
 			if b._player().global_position.distance_to(f.altar_at()) > 200.0:
 				await _walk(f.altar_at() + Vector2(0, 40), 40.0)
 	await b._until(func(): return f.is_open(), 12.0)
+	if not f.is_open():
+		var left := []
+		for e in f.living():
+			var at: Vector2 = e.global_position
+			left.append("%s at %s (%s, %d health, way from the player %d steps)" % [e.get("kind"), Nav.tile_of(at), "in rock" if LandMap.rocky(g.map.kind(Nav.tile_of(at).x, Nav.tile_of(at).y)) else "on open ground", int(e.hp), g.foes.nav.steps(b._player().global_position, at)])
+		b._note("the Fault after the fight: wave %d, %s, %.0f s in, living: %s" % [f.wave, "late" if _late() else "in time", t, ", ".join(left) if not left.is_empty() else "none"])
 	_step(f.is_open(), "%d of %d fell: the cavern %s" % [f.fell.size(), f.total(), "is open" if f.is_open() else "is NOT open"])
 	if not f.is_open():
 		return false
@@ -1046,7 +1052,7 @@ func _do_sites():
 				continue
 			var it: Dictionary = list[0]
 			if words == "Open the shepherd's chest":
-				await _walk(s.room.get_center() + Vector2(0, 6), 10.0)
+				await _into_bothy(s)
 			if g.sites.gone(s, keys[words]) or (words != "Open the shepherd's chest" and not it["can"].call(0)):
 				_step(true, "%s: \"%s\" not offered now" % [s.kind, words])
 				continue
@@ -1066,6 +1072,29 @@ func _do_sites():
 			g = b._game()
 	_step(done_kinds.size() >= 3, "%d kinds of site visited: %s" % [done_kinds.size(), ", ".join(done_kinds.keys())])
 	return all_ok and done_kinds.size() >= 3
+
+
+## The bothy's floor is shut to the way-finder, so: to the doorway from outside, then the stick toward the room.
+func _into_bothy(s) -> bool:
+	var g = b._game()
+	var bk: Dictionary = g.sites.book["bothy"]
+	var px: float = g.sites.PX
+	var size := Vector2(bk["size"][0], bk["size"][1])
+	var door_x: float = s.foot.x - size.x * 0.5 * px + (float(bk["door"][0]) + float(bk["door"][1]) * 0.5) * px      # (the door: [from x, how wide])
+	await _walk(Vector2(door_x, s.foot.y + 30.0), 10.0)
+	for k in 40:
+		if g.sites._inside(s, 0):
+			break
+		var aim: Vector2 = s.room.get_center() + Vector2(0, 6)
+		var to: Vector2 = aim - b._player().global_position
+		if b._player().global_position.y > s.foot.y - float(bk["thick"]) * px - 6.0:       # still in the doorway: straight up first
+			to = Vector2(door_x - b._player().global_position.x, -40.0)
+		b.pad.walk(to.normalized())
+		await b.pad.frames(6)
+	b.pad.walk(Vector2.ZERO)
+	var inside: bool = g.sites._inside(s, 0)
+	_step(inside, "walked in through the bothy's door (%s)" % ("inside" if inside else "could NOT get inside"))
+	return inside
 
 
 # --- The keepers' pages -------------------------------------------------------------------------------------------

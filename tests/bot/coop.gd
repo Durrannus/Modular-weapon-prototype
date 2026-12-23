@@ -413,6 +413,10 @@ func _fight_together() -> void:
 	b._note("%s in %.0f s: %d of %d goblins beaten; player one lost %.0f health, player two %.0f%s" % [
 		how.get(r["end"], r["end"]), r["seconds"], r["kills"], r["foes"], r["taken"], hp2[1], " (player two went down)" if p2.is_down else ""])
 	if r["end"] == "time" or r["end"] == "unreached":
+		var left := []
+		for e in pack.living():
+			left.append("%s%s %d of %d health, %.0f from player one" % ["elite " if e.get("elite") else "", e.get("kind"), int(e.hp), int(e.max_hp), e.global_position.distance_to(b._player().global_position)])
+		b._note("still standing: %s" % ", ".join(left))
 		b._fail("the two-player fight did not finish (%s)" % r["end"])
 	b.dbg.heal(0)
 	b.dbg.heal(1)
