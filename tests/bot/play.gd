@@ -712,7 +712,10 @@ func _walk_to(to: Vector2, near := 10.0, label := "") -> bool:
 		if at.distance_to(to) <= near:
 			pad.walk(Vector2.ZERO)
 			return true
-		while k < way.size() - 1 and at.distance_to(way[k]) < 12.0:
+		while k < way.size() - 1 and at.distance_to(way[k]) < 14.0:
+			k += 1
+		# (as the enemies do, foe.gd `_along_path`: cut the corner where the next turn can already be walked to)
+		if k < way.size() - 1 and _game().foes.nav.clear(at, way[k + 1]):
 			k += 1
 		var left := at.distance_to(to)
 		if left < best - 4.0:

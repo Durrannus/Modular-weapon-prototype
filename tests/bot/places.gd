@@ -206,7 +206,9 @@ func _walk(at: Vector2, near := 30.0) -> bool:
 				way = PackedVector2Array([at])
 			else:
 				way.append(at)
-		while way.size() > 1 and p.global_position.distance_to(way[0]) < 12.0:
+		while way.size() > 1 and p.global_position.distance_to(way[0]) < 14.0:
+			way.remove_at(0)
+		if way.size() > 1 and g.foes.nav.clear(p.global_position, way[1]):
 			way.remove_at(0)
 		b.pad.walk((way[0] - p.global_position).normalized())
 		var left: float = p.global_position.distance_to(at)
