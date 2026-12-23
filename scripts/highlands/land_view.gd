@@ -982,7 +982,8 @@ func _lit(c: Dictionary, light: Dictionary) -> void:
 	mat.set_shader_parameter("player_reach", LandLight.PLAYER_REACH)
 	mat.set_shader_parameter("player_light", LandLight.PLAYER_LIGHT)
 	_lamps_of(c)
-	_shared(mat)
+	_share()
+	_shared(c)
 	_tint_things(c)
 
 
@@ -1013,10 +1014,18 @@ func lights_changed() -> void:
 
 
 ## What every chunk's shader shares: the night, how dark the deep is, where everybody carries their small light.
-func _shared(mat: ShaderMaterial) -> void:
-	mat.set_shader_parameter("night", LandLight.night if LandLight.on else 0.0)
-	var deep := LandLight.deep_col() if LandLight.on else Vector3.ONE
-	mat.set_shader_parameter("deep_col", deep)
+## Worked out once a frame (`_share`), and a chunk's shader is told only what has changed since it was last told.
+var _sky := []            # [night, how dark the deep is, the ring's softness, its steps]
+var _sky_n := 0           # how often it has changed
+var _walk := []           # [where everybody is, how many]
+var _walk_n := 0
+
+func _share() -> void:
+	var sky := [LandLight.night if LandLight.on else 0.0, LandLight.deep_col() if LandLight.on else Vector3.ONE,
+		clampf(LandLight.RING_SOFT, 0.0, 2.0), float(maxi(LandLight.RING_STEPS, 1))]
+	if sky != _sky:
+		_sky = sky
+		_sky_n += 1
 	var carried := PackedVector4Array()
 	carried.resize(4)
 	var k := 0
@@ -1025,10 +1034,27 @@ func _shared(mat: ShaderMaterial) -> void:
 			var at: Vector2 = p.global_position / MAP_UNIT
 			carried[k] = Vector4(at.x, at.y, 0, 0)
 			k += 1
-	mat.set_shader_parameter("players", carried)
-	mat.set_shader_parameter("player_n", k if LandLight.on else 0)
-	mat.set_shader_parameter("ring_soft", clampf(LandLight.RING_SOFT, 0.0, 2.0))
-	mat.set_shader_parameter("ring_steps", float(maxi(LandLight.RING_STEPS, 1)))
+	var walk := [carried, k if LandLight.on else 0]
+	if walk != _walk:
+		_walk = walk
+		_walk_n += 1
+
+
+## Tells chunk c's shader.
+func _shared(c: Dictionary) -> void:
+	var mat: ShaderMaterial = c["sprite"].material
+	var told: Array = c.get("told", [null, 0, 0])
+	var new_mat: bool = told[0] != mat
+	if new_mat or told[1] != _sky_n:
+		mat.set_shader_parameter("night", _sky[0])
+		mat.set_shader_parameter("deep_col", _sky[1])
+		mat.set_shader_parameter("ring_soft", _sky[2])
+		mat.set_shader_parameter("ring_steps", _sky[3])
+	if new_mat or told[2] != _walk_n:
+		mat.set_shader_parameter("players", _walk[0])
+		mat.set_shader_parameter("player_n", _walk[1])
+	if new_mat or told[1] != _sky_n or told[2] != _walk_n:
+		c["told"] = [mat, _sky_n, _walk_n]
 
 
 ## The light at a point (world units) as a tint. (What a player makes out round them in the dark is on the ground only,
@@ -1063,13 +1089,14 @@ func _light(delta: float) -> void:
 	var night_moved := absf(LandLight.night - _night_shown) > 0.001
 	_night_shown = LandLight.night
 	var redo := 0
+	_share()
 	for key in chunks:
 		var c: Dictionary = chunks[key]
 		if c["sprite"] == null or c["sprite"].material == null:
 			continue
 		if night_moved:
 			_lamps_of(c)
-		_shared(c["sprite"].material)
+		_shared(c)
 		if redo < 2 and absf(float(c.get("night", 0.0)) - LandLight.night) > 0.001:
 			_tint_things(c)
 			redo += 1

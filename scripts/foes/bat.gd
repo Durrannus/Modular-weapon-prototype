@@ -167,7 +167,7 @@ func flies() -> bool:
 ## from it (tools/new_art/cut_wild.py, art/foes/painted_wild.json). The old sheet's while `Creature.PAINTED` is off.
 func _art_info() -> Dictionary:
 	if Creature.PAINTED:
-		var p: Dictionary = Art.json(Creature.PAINTED_BOOK).get("actors", {}).get("bat", {})
+		var p: Dictionary = actors_of(Creature.PAINTED_BOOK).get("bat", {})
 		if not p.is_empty():
 			return p
 	return super._art_info()

@@ -645,23 +645,25 @@ func _death_burst() -> void:
 # The Art builder hands the Highlands' enemies over as ONE sheet and a book of boxes (art/foes/enemies.png and
 # enemies.json, with its README): each strip of frames is cut out of the sheet here, when it is first wanted.
 
-static var _strips := {}
+static var _strips := {}       # sheet -> {box -> its picture}
 
 ## A strip of the sheet as a picture of its own (null if the book has no such box). `from` is another sheet (the moor
 ## creatures': creature.gd).
 static func strip_tex(box, from := SHEET) -> Texture2D:
 	if not (box is Array) or (box as Array).size() != 4:
 		return null
-	var key := "%s:%d,%d,%d,%d" % [from, int(box[0]), int(box[1]), int(box[2]), int(box[3])]
-	if not _strips.has(key):
+	if not _strips.has(from):
+		_strips[from] = {}
+	var cut: Dictionary = _strips[from]
+	if not cut.has(box):
 		var sheet := Art.texture(from)
 		var tex: AtlasTexture = null
 		if sheet != null:
 			tex = AtlasTexture.new()
 			tex.atlas = sheet
 			tex.region = Rect2(float(box[0]), float(box[1]), float(box[2]), float(box[3]))
-		_strips[key] = tex
-	return _strips[key]
+		cut[box] = tex
+	return cut[box]
 
 
 ## Something a slinger throws, or another loose piece of the sheet ("shots" in the book): {tex, frames, fps,
@@ -700,16 +702,25 @@ static func play_shot(from: Node, name: String, where: Vector2) -> Node2D:
 	return n
 
 
+static var _actors := {}       # book -> its actors
+
+## The actors ("enemies" or "actors") of one of the art's books, looked up once: every foe asks many times a frame.
+static func actors_of(from: String, part := "actors") -> Dictionary:
+	if not _actors.has(from):
+		_actors[from] = Art.json(from).get(part, {})
+	return _actors[from]
+
+
 ## The name its pictures go by in the book: an elite has its own.
 func art_name() -> String:
 	var name: String = ART_NAMES.get(kind, kind)
-	if elite and Art.json(BOOK).get("enemies", {}).has(name + "_elite"):
+	if elite and actors_of(BOOK, "enemies").has(name + "_elite"):
 		return name + "_elite"
 	return name
 
 
 func _art_info() -> Dictionary:
-	return Art.json(BOOK).get("enemies", {}).get(art_name(), {})
+	return actors_of(BOOK, "enemies").get(art_name(), {})
 
 
 func _art_tex(anim: String) -> Texture2D:
@@ -805,10 +816,31 @@ func drawn_back() -> Vector2:
 	return super.drawn_back()
 
 
+## A foe this far outside the screen (world units) is not drawn afresh: nothing of it reaches in from there.
+const UNSEEN := 220.0
+
+## Is it well off the screen? (Of the view it stands in, whichever that is.)
+func far_off() -> bool:
+	if not is_inside_tree():
+		return false
+	var on := get_global_transform_with_canvas()
+	return not get_viewport_rect().grow(UNSEEN * on.get_scale().x).has_point(on.origin)
+
+
+## About thirty foes and animals stand on the land round the squad and most are out of sight: those keep the picture
+## they had. Which way one is seen from is still followed every frame, because Flank goes by it (`drawn_back`).
+func _redraw() -> void:
+	if far_off():
+		if turns():
+			_look()
+		return
+	super._redraw()
+
+
 func _draw() -> void:
 	# An elite's rim: a thin pale bronze line on its lit side, drawn by the art for every frame, under the enemy.
 	if elite and not dead:
-		var sp := _sprite()
+		var sp := _sprite_now()
 		if not sp.is_empty():
 			var rim := _art_tex(str(sp.get("shown", sp["anim"])) + "_rim")
 			if rim != null:

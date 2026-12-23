@@ -511,6 +511,30 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## What a fight costs the machine (23 December, not yet numbered)
+
+A big fight took 7.5 to 8.4 ms of the 8 ms a tick may take, too near for a Steam Deck. Measured with Godot's script
+profiler (`godot --headless -d --profiling ...`), most of that was not the fight: two hounds cost nearly as much as ten
+goblins. Four things were done over and over for nothing:
+
+| What | Before | Now |
+| --- | --- | --- |
+| The Roost's smoke, about 130 puffs placed, sorted and drawn every frame wherever you are | 1.5 ms | Only while any of it can be on the screen, and without the sorting (half the cost when it is seen) |
+| About thirty foes and animals stand on the land round you, each drawn afresh every frame | 2.8 ms | Those more than 220 world units (about 7 tiles) outside the screen keep the picture they had |
+| Each foe's frame worked out for its glow, again for its body, again for an elite's rim, and its book looked up each time | (in the 2.8) | Once a frame |
+| Every patch of ground told the night and where everybody walks every frame | 0.3 ms | Told only when it has changed |
+
+(Times with the profiler running, which adds its own.) The same 24 fights, old and new in turns on one machine, went
+from 7.9 ms a tick to 5.6. NOTHING ABOUT A FIGHT CHANGED: foes think, find their way and keep apart as often as before,
+and `tests/highlands_foes.gd -- soak=1 land=77` (and `land=424242`) ends with everybody in the same places to the tenth
+of a unit. Which way a foe is seen from is still followed out of sight, because Flank goes by it. The 8 ms limit in the
+checks stands.
+
+What is left, should it be needed: painting new ground as you walk (on threads of its own), the bars and boxes of the
+screen (about 1 ms, drawn afresh every frame), and falling snow (0.4 ms).
+
+Checks: `tests/highlands_creatures.gd` `_unseen`.
+
 ## The forge room, breaking spare parts down, putting things down (23 December, not yet numbered)
 
 **Every new picture here is a stand-in.**

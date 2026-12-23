@@ -106,7 +106,7 @@ func _physics_process(delta: float) -> void:
 ## empty (version 141: `art/foes/new/brute_broken_*.png`, tools/new_art/cut_brute_broken.py; every strip the same
 ## size, feet and pace as `brute`'s). The Warlord keeps his bronze shield in the picture until his are drawn.
 func art_name() -> String:
-	if broken and not elite and Art.json(BOOK).get("enemies", {}).has(BROKEN_ART):
+	if broken and not elite and actors_of(BOOK, "enemies").has(BROKEN_ART):
 		return BROKEN_ART
 	return super.art_name()
 
