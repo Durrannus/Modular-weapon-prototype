@@ -513,10 +513,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A passive rune, on every hit, is this strong", "build:EVERY_HIT_POWER", "%", 0.05, 0.05, 0.95)
 	_add(p, g, "An active rune: each hit recharges it by", "build:EVERY_HIT_REFUND", "s", 0.05, 0.05, 10.0)
 	g = "On Dodge"
-	_add(p, g, "A dodge's Volley, Snipe or Quake", "build:DODGE_SHARE", "%", 0.05, 0.05, 3.0)
-	_add(p, g, "A dodge's Hook or Nova", "build:DODGE_HALF", "%", 0.05, 0.05, 3.0)
-	_add(p, g, "A dodge's flash of Lance", "build:LANCE_DODGE", "%", 0.05, 0.05, 3.0)
-	_add(p, g, "A dodge puts a Bulwark up for", "build:BULWARK_DODGE", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "A dodge's Volley or Snipe, against a press", "build:DODGE_SHARE", "%", 0.05, 0.05, 2.0)
 
 	p = "Players"
 	g = "Health"
@@ -1113,9 +1110,6 @@ static func _build_rows() -> void:
 	_add(p, g, "He grabs once you are this near", "rattlecrown:GRAB_NEAR", "d", 5.0, 40.0, 800.0)
 	_add(p, g, "His arm catches you this near it", "rattlecrown:GRAB_CATCH", "d", 2.0, 10.0, 200.0)
 	_add(p, g, "The dive bends after you (degrees a second)", "rattlecrown:GRAB_TURN", "", 5.0, 0.0, 360.0)
-	_add(p, g, "Red, his second dive: it bends (degrees)", "rattlecrown:AGAIN_TURN", "", 5.0, 0.0, 360.0)
-	_add(p, g, "Red, his second dive: it catches this near", "rattlecrown:AGAIN_CATCH", "d", 2.0, 6.0, 200.0)
-	_add(p, g, "Red, his second dive: his hand closes after", "rattlecrown:AGAIN_CLOSE", "s", 0.02, 0.0, 0.8)
 	_add(p, g, "He gives a grab up after this long", "rattlecrown:GRAB_CHASE", "s", 0.25, 0.5, 10.0)
 	_add(p, g, "The landing takes this share of your health", "rattlecrown:THROW_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "How far you are thrown", "rattlecrown:THROW_FAR", "d", 10.0, 40.0, 800.0)
@@ -1189,7 +1183,6 @@ static func _build_rows() -> void:
 	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
 	g = "The weave and the breach"
 	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
-	_add(p, g, "The floor cracks this long before it comes up", "wyrm:WEAVE_TELL", "s", 0.05, 0.0, 2.0)
 	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
 	_add(p, g, "It follows under you before the floor cracks", "wyrm:FOLLOW", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "From the first crack to the burst", "wyrm:CRACK_TIME", "s", 0.05, 0.2, 5.0)

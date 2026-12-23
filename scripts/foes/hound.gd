@@ -4,8 +4,8 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## A hound runs up, then circles you at a few steps' distance, each going its own way round, and turning away from a
 ## packmate that comes too near round the ring (version 74), so a pack ends up on every side. One at a time (two, in a pack of four or more) a hound crouches, which is the warning, and lunges
-## in a straight line, the way it was looking as the crouch began (version 156: it kept following you for a moment).
-## Hounds after the same player take turns: TURNS seconds from one's crouch to the next one's (version 156). A hit while it crouches or as it comes knocks it out of the lunge. After a lunge it stands
+## in a straight line. Hounds after the same player take turns: TURNS seconds from one's crouch to the next one's
+## (version 156). A hit while it crouches or as it comes knocks it out of the lunge. After a lunge it stands
 ## a moment, open.
 ##
 ## The ELITE is the pack's white, scarred leader: tougher, bites harder, and it HOWLS to call more hounds in
@@ -35,6 +35,7 @@ static var HOWL_TIME := 1.1          # how long the howl takes (hit it to cut it
 static var HOWL_EVERY := 13.0
 static var HOWL_CALLS := 2           # hounds that answer one howl
 static var HOWL_MOST := 3            # howls in one fight
+const LOCK_TIME := 0.15              # the aim stops following you this long before it goes
 const RECOVER_TIME := 0.65
 const PACK_MOST := 5                 # a howl is not answered while this many hounds are already there
 
@@ -138,7 +139,7 @@ func _fight(delta: float) -> Vector2:
 				return _go(target.global_position, RUN, delta)
 			if _may_lunge() and _my_turn():
 				_set_mode("crouch", CROUCH_TIME)
-				lunge_dir = facing                 # (where it goes: it does not follow you any more, version 156)
+				lunge_dir = facing
 				target.hounds_due = target.game_time + float(TURNS)
 				Sfx.play(self, "warn", -15.0, 0.7)
 				return Vector2.ZERO
@@ -166,6 +167,9 @@ func _fight(delta: float) -> Vector2:
 					v += gap.normalized() * 0.6
 			return v.normalized() * pace
 		"crouch":
+			if mode_t > LOCK_TIME and dist > 0.01:
+				facing = to_p / dist
+			lunge_dir = facing
 			if mode_t <= 0.0:
 				_set_mode("lunge")
 				lunge_left = LUNGE_DIST

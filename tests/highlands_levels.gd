@@ -1942,7 +1942,7 @@ func _shots() -> void:
 	p.hp = p.max_hp
 	var h = _foe(g, "hound", p.global_position + Vector2(Hound.RING, 0))
 	h.rest = 0.0
-	await _wait(func(): return h.mode == "crouch", 300)
+	await _wait(func(): return h.mode == "crouch" and h.mode_t < Hound.LOCK_TIME, 300)
 	await _snap("22_hound_crouches")
 	p.global_position += Vector2(0, 70)
 	p.reset_physics_interpolation()

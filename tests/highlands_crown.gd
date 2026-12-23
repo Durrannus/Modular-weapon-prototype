@@ -1115,37 +1115,9 @@ func _fight() -> void:
 	n = await _wait(func(): return str(p.carried) == "thrown", 200)
 	var flew: bool = n >= 0
 	n = await _wait(func(): return boss.mode == "grab_windup", 500)
-	_check(flew and n >= 0 and begun.size() == 1 and boss.goes == 1 and gave.is_empty() and boss.second, "and after the throw he comes for his second grab")
+	_check(flew and n >= 0 and begun.size() == 1 and boss.goes == 1 and gave.is_empty(), "and after the throw he comes for his second grab")
 	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
 	_check(n >= 0 and boss.goes <= 0, "which is the last of it")
-	# That second dive goes dead straight and catches less far (version 156): a step to the side as he dives clears it,
-	# standing still does not, and the first one still catches somebody who only steps aside.
-	var ends: Array = []
-	for how in [[true, false], [true, true], [false, true]]:
-		await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
-		p.hp = p.max_hp
-		p.invuln = 0.0
-		inward = 1.0 if boss.room.get_center().x >= boss.global_position.x else -1.0
-		_put(g, p, boss.global_position + Vector2(inward * 130.0, 0))
-		boss.plain_left = 0
-		boss.goes = 1
-		boss.second = how[0]
-		boss._start("grab")
-		await _wait(func(): return boss.mode == "grab_lunge", 120)
-		var line: Vector2 = boss.aim
-		await _frames(8)
-		if how[1]:
-			p.input.move = Vector2(0, 1.0 if boss.room.get_center().y >= p.global_position.y else -1.0)
-		var bent := 0.0
-		while boss.mode == "grab_lunge" and boss.held_player == null:
-			bent = maxf(bent, absf(boss.aim.angle_to(line)))
-			await _frames(1)
-		p.input.move = Vector2.ZERO
-		ends.append([boss.held_player == p, bent > 0.01])
-	_check(ends[0] == [true, false], "his second dive catches whoever stands still, dead straight (%s)" % str(ends[0]))
-	_check(ends[1] == [false, false], "a step to the side as he dives clears it (%s)" % str(ends[1]))
-	_check(ends[2] == [true, true], "the first dive bends after you and still needs a dodge (%s)" % str(ends[2]))
-	n = await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
 	p.hp = p.max_hp
 	_put(g, p, back)
 	# Beaten.

@@ -1850,10 +1850,8 @@ func _fit_arrow(a, finisher: bool) -> void:
 		var e: Dictionary = effects[i]
 		if e["id"] != "pierce":
 			continue
-		# (Saved Up counts the finishers. The arrow after a dodge does it every time, see _trigger.)
-		var dodged: bool = after_dodge and "dodge" in e.get("also", [])
-		var on: bool = (e["trigger"] == "hit" or (finisher and e["trigger"] == "finisher")) and _counts(i)
-		if not (on or dodged):
+		var on: bool = e["trigger"] == "hit" or (finisher and e["trigger"] == "finisher") or (after_dodge and "dodge" in e.get("also", []))
+		if not on or not _counts(i):
 			continue
 		a.pierce = mini(int(a.pierce) + SwingBuild.pierce_count(e), SwingBuild.PIERCE_MAX)
 		a.pierce_power = minf(float(e.get("power", 1.0)), 1.0)
@@ -2294,14 +2292,13 @@ func momentum_bonus() -> float:
 
 ## A swing landed on `landed` enemies (or a dodge counted as one): more Momentum.
 ## One swing is one step however many it catches, unless the rune has Every Hit.
-## dodged: a dodge is a whole step with Saved Up too, not a third of one (see _trigger).
-func _add_momentum(landed: int, dodged := false) -> void:
+func _add_momentum(landed: int) -> void:
 	if momentum_rune.is_empty() or landed <= 0 or is_down:
 		return
 	momentum_idle = 0.0
 	var gain := int(momentum_rune["gain"]) * (landed if momentum_rune["per_hit"] else 1)
 	var every := int(momentum_rune["every"])
-	if every > 1 and not dodged:
+	if every > 1:
 		momentum_count += gain
 		@warning_ignore("integer_division")
 		gain = momentum_count / every
@@ -2367,9 +2364,8 @@ func _stagger_rune() -> Dictionary:
 		if e["id"] != "stagger":
 			continue
 		if out.is_empty():
-			out = {"gain": 0.0, "every": 1, "power": 1.0, "size": 1.0, "dodge": false, "split": false, "effects": []}
+			out = {"gain": 0.0, "power": 1.0, "size": 1.0, "dodge": false, "split": false, "effects": []}
 		out["gain"] = float(out["gain"]) + float(e["count"]) / float(maxi(int(e.get("every", 1)), 1))
-		out["every"] = maxi(int(out["every"]), int(e.get("every", 1)))
 		out["power"] = maxf(float(out["power"]), float(e.get("power", 1.0)))
 		out["size"] = maxf(float(out["size"]), float(e["size"]))
 		out["dodge"] = out["dodge"] or "dodge" in e.get("also", [])
@@ -2430,11 +2426,11 @@ func _add_stagger(e, points: float) -> void:
 ## enemy the dodge passes).
 func _dodge_counts() -> void:
 	if momentum_rune.get("dodge", false):
-		_add_momentum(1, true)
+		_add_momentum(1)
 	if stagger_rune.get("dodge", false):
 		var passed = _dodge_passes()
 		if passed != null:
-			_add_stagger(passed, float(stagger_rune["every"]))   # (Saved Up fills a third for a hit: a dodge fills the whole of one)
+			_add_stagger(passed, 1.0)
 
 
 ## Aftershock: the ground at `where` trembles, and a moment later it rumbles and
@@ -3474,7 +3470,7 @@ func _draw_fx_frame(layer: Node2D, name: String, at: Vector2, size := 1.0) -> vo
 	layer.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## On Dodge on Lance: one flash of the beam at its strongest, there and gone.
+## On Dodge on Lance: one flash of the beam at full strength, there and gone.
 func _lance_flash(size: float, power: float, col: Color) -> void:
 	var kept := [lance_at, lance_on, lance_wall, lance_stage, lance_size, lance_split, lance_sides]
 	var struck := _lance_pulse(size, power * SwingBuild.LANCE_DODGE, col, SwingBuild.LANCE_STAGES)
@@ -3949,9 +3945,7 @@ func _trigger(trigger: String, hits: Array, ghost: Dictionary = {}) -> Array:
 		# Saved Up: count the triggers and only fire on every third one. The ghost
 		# doesn't count: it copies a saved-up rune when the swing it copies set it off.
 		# (A Spectre's arrow or bolt lands in its own time, so those keep their own count.)
-		# A dodge isn't counted: with 8 seconds between two of them every one goes off,
-		# at the Saved Up strength (version 156; every third one until then).
-		var every := int(e.get("every", 1)) if trigger != "dodge" else 1
+		var every := int(e.get("every", 1))
 		if every > 1:
 			if not ghost.is_empty() and not ghost.get("counts", false):
 				if not (i in ghost.get("fired", [])):
@@ -4314,7 +4308,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			# is a quick one, at half strength.
 			var dodged: bool = q.get("why", "") == "dodge"
 			var saved := int(weapon["effects"][effect].get("every", 1)) > 1
-			var share := (power / SwingBuild.SAVED_UP_POWER if saved else power) * (SwingBuild.DODGE_HALF if dodged else 1.0)
+			var share := (power / SwingBuild.SAVED_UP_POWER if saved else power) * (SwingBuild.DODGE_SHARE if dodged else 1.0)
 			# (Split, version 110: three chains at three enemies, each bite weaker.)
 			var split := _split(effect)
 			var bite := dmg * HOOK_DAMAGE * share * (SwingBuild.SPLIT_POWER if split else 1.0)
@@ -4362,10 +4356,10 @@ func _fire_rune_now(q: Dictionary) -> void:
 		"volley":
 			_volley(size, power * (SwingBuild.DODGE_SHARE if q.get("why", "") == "dodge" else 1.0), col, _split(effect))
 		"snipe":
-			# On a dodge it goes at once, not drawn at all: as strong as one let go after the ring has closed.
+			# On a dodge it is a quick one: not drawn at all, and half of that.
 			# (Split, version 110: three faster, weaker shots in quick succession, along the same line.)
 			if q.get("why", "") == "dodge":
-				_snipe_shots(power * SwingBuild.DODGE_SHARE, col, _split(effect))
+				_snipe_shots(power * SwingBuild.SNIPE_EARLY * SwingBuild.DODGE_SHARE, col, _split(effect))
 			else:
 				_snipe_shots(power, col, _split(effect))
 				if snipe_perfect:
@@ -4390,7 +4384,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			# To the 1 December lines (version 107): Twice's echo runs from where the
 			# first crack began and along the same line, even if you have moved since;
 			# Saved Up's is a huge crack that stuns for longer; On Dodge's is a small
-			# one from where the dodge began, as strong as the button's.
+			# one from where the dodge began, at half strength.
 			var dodged: bool = q.get("why", "") == "dodge"
 			var key := "%d%s" % [effect, " ghost" if ghost else ""]
 			var line: Dictionary = quake_lines.get(key, {}) if int(q.get("nth", 0)) > 0 else {}
@@ -4428,9 +4422,9 @@ func _fire_rune_now(q: Dictionary) -> void:
 				# (Split, version 110: three smaller bursts round you instead of one ring, each weaker.)
 				var rad := Vector2(SwingBuild.NOVA_RADIUS, SwingBuild.NOVA_RADIUS * SwingBuild.NOVA_FLAT) * size * SwingBuild.SPLIT_SPOT
 				for spot: Vector2 in _split_spots(at, rad):
-					_nova(size * SwingBuild.SPLIT_SIZE, power * (SwingBuild.DODGE_HALF if dodged else 1.0) * SwingBuild.SPLIT_POWER, col, spot)
+					_nova(size * SwingBuild.SPLIT_SIZE, power * (SwingBuild.DODGE_SHARE if dodged else 1.0) * SwingBuild.SPLIT_POWER, col, spot)
 			else:
-				_nova(size, power * (SwingBuild.DODGE_HALF if dodged else 1.0), col, at)
+				_nova(size, power * (SwingBuild.DODGE_SHARE if dodged else 1.0), col, at)
 		"lance":
 			if q.get("why", "") == "dodge":
 				_lance_flash(size, power, col)
@@ -4517,7 +4511,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 		var shown := power
 		if id == "snipe":
 			shown = 3.0 if int(weapon["effects"][effect].get("every", 1)) > 1 else 1.0
-		elif id == "nova" and q.get("why", "") == "dodge":
+		elif id in ["quake", "nova", "lance"] and q.get("why", "") == "dodge":
 			shown = 1.0   # (a dodge's is a half one: not worth a number)
 		_word_up(str(SwingBuild.FITTINGS[id]["name"]).to_upper() + ("!" if shown <= 1.0 else " x%s!" % str(snappedf(shown, 0.5)).trim_suffix(".0")), col)
 
