@@ -855,7 +855,7 @@ Darren, 22 December: "again i want them feeling different for all types", and "y
 | Greathaft | two long jabs, then the slam |
 | Warhammer | the slam it had, three times |
 
-- **The streak shows the reach.** Straight blows leave thin lines, level cuts one curved streak, each drawn to within 6 to 9 pixels of where the blow really hits.
+- **A new blow's streak shows its reach.** Straight blows leave thin lines, level cuts one curved streak, each drawn to within 6 to 9 pixels of where the blow really hits. That is so for the new blows only: the kept slash (the falchion's three, the broadsword's first and third, the dagger's second, the greatsword's last) and the kept slam still hit further than they are drawn.
 - **For his test.** The lab's Sword and Hammer pages have a "Reach" for every blade and every hammer head. "Copy my changes" there gives the lines to paste to Claude. **Until the streaks are drawn again to match, a changed reach and its streak do not agree.** Lines that end in "/reach" go to the art thread as well as into the weapon's numbers.
 - No approved picture changed, and no code: `art/body/hand/moves.json` and the new sheets are what `BLOW_ART` in `scripts/player.gd` asked for. All of it is **stand-in** art, made by code from the approved bodies and parts by the art thread ("Paint the Highlands world look"); the pictures are frozen in `/mnt/project-files/art/player-new-blows-approved-v1/`.
 - Known and small: a hammer's head can sit a pixel off on a haft of another length.
