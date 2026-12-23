@@ -830,10 +830,10 @@ static func _build_rows() -> void:
 	_add(p, g, "One nearer than 130 tiles takes: copper bars", "wayplan:MID_COST/copper_bar", "n", 1.0, 0.0, 99.0)
 	_add(p, g, "One farther out takes: copper bars", "wayplan:FAR_COST/copper_bar", "n", 1.0, 0.0, 99.0)
 	_add(p, g, "The Scrapyard's takes: bronze bars", "wayplan:LAST_COST/bronze_bar", "n", 1.0, 0.0, 99.0)
-	_add(p, g, "Mending one clears the map this far round, in tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
+	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
 	g = "Granite"
-	_add(p, g, "A chest behind granite: times the coins and Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
-	_add(p, g, "Basic blows granite takes (a bronze blow is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
+	_add(p, g, "Blows it takes (a bronze one is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)

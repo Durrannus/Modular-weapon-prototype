@@ -809,6 +809,13 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
 	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
 		want.append({"text": "Smoke", "at": plume + Vector2(0, 11), "col": DIM})      # (clear of the spark: 8 until version 60)
+	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(true):
+			var c := (dest.position + ((m[0] as Vector2) - src.position) * scale).round()
+			if dest.has_point(c):
+				placed.append({"rect": Rect2(c + Vector2(-3, -5), Vector2(6, 8)), "mark": true})
 	for name in PLACE_NAMES:
 		if not map.sites.has(name):
 			continue

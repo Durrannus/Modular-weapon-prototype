@@ -128,7 +128,7 @@ def lighter(im):
         for x in range(im.width):
             r, g, b, a = px[x, y]
             if a:
-                px[x, y] = (min(255, round(40 + r * 1.28)), min(255, round(34 + g * 1.24)), min(255, round(26 + b * 1.14)), a)
+                px[x, y] = (min(255, round(68 + r * 1.45)), min(255, round(58 + g * 1.42)), min(255, round(42 + b * 1.32)), a)
     return im
 
 

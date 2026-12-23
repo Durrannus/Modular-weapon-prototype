@@ -19,12 +19,16 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Plan := preload("res://scripts/highlands/waystone_plan.gd")
 const Screen := preload("res://scripts/ui/waystone_screen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const FORGE := "forge"
 const MEND_TIME := 0.9             # seconds from the last bar going in to the light
 const SEEN := 260.0                # within this many world units a broken stone is noticed
+const LIGHT := 46.0                # art pixels a mended stone lights round it in the dark
+const LIGHT_FULL := 0.8            # ... how strongly, and
+const LIGHT_IN := 0.8              # ... the seconds it takes to come up
 static var CLEARS := 42.0          # tiles round a mended stone that come out of the map's fog
 
 
@@ -46,6 +50,9 @@ var map: LandMap
 var players: Array = []
 var stones: Array = []             # a Stone each, the Watchpost's not among them
 var screen
+var _shine := {}                   # stone id -> how far its light has come up, 0 to 1
+var _shining := ""                 # what the land was last told of them
+var _looked := false
 
 
 func setup(plan: Array) -> void:
@@ -208,7 +215,34 @@ func marks(whole: bool) -> Array:
 	return out
 
 
+## A mended stone (the Watchpost's too) lights the ground round it in the dark, fading out like every other light
+## (LandLight.extra). One just mended comes up softly; one already lit when the world opens simply is.
+func _lights(delta: float) -> void:
+	var all := [["watchpost", folk.stone, folk.stone_feet()]]
+	for s: Stone in stones:
+		all.append([s.id, s.actor, s.feet])
+	var said := ""
+	for row in all:
+		if row[1] == null or row[1].anim != "waystone_lit":
+			_shine.erase(row[0])
+			continue
+		_shine[row[0]] = minf(1.0, float(_shine.get(row[0], 0.0 if _looked else 1.0)) + delta / LIGHT_IN)
+		said += "%s %d " % [row[0], int(float(_shine[row[0]]) * 10.0)]
+	_looked = true
+	if said == _shining:
+		return
+	_shining = said
+	LandLight.extra = LandLight.extra.filter(func(l): return not l.has("way"))
+	for row in all:
+		if _shine.has(row[0]):
+			var at: Vector2 = (row[2] as Vector2) / Art.PIXEL
+			LandLight.extra.append({"x": at.x, "y": at.y - 4.0, "r": LIGHT, "night": true, "fire": true, "strength": LIGHT_FULL * float(_shine[row[0]]), "way": row[0]})
+	if game.land != null and game.land.has_method("lights_changed"):
+		game.land.lights_changed()
+
+
 func tick(delta: float) -> void:
+	_lights(delta)
 	for s: Stone in stones:
 		s.actor.step(delta)
 		if s.mending >= 0.0:
