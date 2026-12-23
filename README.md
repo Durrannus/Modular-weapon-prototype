@@ -1,24 +1,27 @@
-# Aldervast, test version 142 (Windows)
+# Aldervast, test version 143 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version142.zip](test%20Version142.zip) (86 MB), then press "Download raw file".
+Download: [test Version143.zip](test%20Version143.zip) (87 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files since version 142: keep "aldervast_land.dll" beside the game.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version142.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game, and use the one from this zip, not an older one.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version143.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version142 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version143 - changes.txt" lists what changed.
 
-## What changed in version 142
+## What changed in version 143
 
-- The land is ready before you see it: under a broken tile, in a hidden room, at the Hound Den and while walking (the small file beside the game does it, about twenty times as fast).
-- Ore blocks are wholly the ore's colour, rockfalls are only rock, the tool you pick shows in your hand, the glow round you is gone, you walk through the snow, and the Hound Den has its painted entrance.
-- Animals run when they see or hear you. Cows and crows run and fly too, but can't be hit yet.
-- The Old Quarry's blasting job, with a shrine to open.
-- Every weapon type feels further from the others; the heavy ones are much slower. Bow abilities draw and shoot, and a hammer no longer makes the character wobble.
-- Next, in version 143: base building and Pip's room, the dungeon part of the list, the Keeper's Watchpost and the Hound Den's tunnels.
+- **Building.** Walls, floors, doors, torches, furniture, beds and your own stations, from the workbench's new Building page. The Builder's Tool (slot 4) takes anything down again. Torches and lanterns light the caves you dig.
+- **Pip's room.** He asks for one, you build it, he moves in and his shop opens.
+- **The Scrapyard**: the gate shuts behind you, chests stand in side rooms, fires move, the crane is sharp and solid. The health potion takes 30 seconds to come back. Rattlecrown has more health, turns red at half, and hits half as hard again when red.
+- **The Keeper's Watchpost, the Hound Den's tunnels and Echo Gorge** have something in them now. Go and look.
+- Next: the Cairn Field, the Fault, four unique weapons, and getting around with waystones.
+
+## Version 142, in short
+
+- The land is ready before you see it, ore blocks are wholly the ore's colour, animals run from you, the tool you pick shows in your hand, the Old Quarry's blasting job, and every weapon type its own feel.
 
 ## Version 141, in short
 
