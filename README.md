@@ -580,7 +580,7 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 
 **Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault and the Fault's cavern, and seven of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
 
-- **Older worlds** deal their four over the chests nobody has opened yet, so none is lost in a chest that already stands open. What was dealt is kept with the world.
+- **Older worlds** deal their four over the chests nobody has opened yet, so none is lost in a chest that already stands open. Where somebody who opens such a world already has the Cliffstone Limbs, or they lie in its storage, they are not dealt again. (An older save never said who took them, so what the characters carry is all there is to go by.) What was dealt is kept with the world.
 - **The Cliffstone Limbs no longer lie on a slab in the gorge.** Whoever has them keeps them.
 
 **What they do.**
@@ -603,7 +603,7 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **Touch the bowl and they come**, running down the crack from out of sight: three goblins; then three with two slingers and a war dog; then a shaman, who calls bats, with three goblins and a slinger. Each one that falls fills the bowl a little.
 - **What fell stays in the bowl.** Leave, or go down, and those still up go away. Touch it again and only the missing ones come. Nobody does it twice, and nobody can fight it over and over for loot.
 - **When the bowl is full** it runs over along a cut in the floor to the door, and the door opens for good.
-- **The crystal cavern.** Clear amber crystals, a seam of 36 copper tiles in its walls, and one chest, one of the ten where a unique can lie. Nobody guards it.
+- **The crystal cavern.** Clear amber crystals that light it softly (the smallest give no light), a seam of 36 copper tiles in its walls, and one chest, one of the ten where a unique can lie. Nobody guards it.
 - **Crusted Emberite** burns dull red in the cavern's walls. Nothing you have so much as scratches it yet.
 - **Two players** fight it together, and each enemy has a quarter more health for every player after the first.
 - **Older worlds keep everything.** All of this is put on the land each time it is opened, before your own digging. On about one land in seventy there is no room for it, and that Fault stays as it was.

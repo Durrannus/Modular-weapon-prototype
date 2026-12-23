@@ -28,7 +28,7 @@ const BESIDE := 2                    # rock kept between it and anything else
 const TURN_FROM := 0.5               # the crack is left no sooner than this share of the way, so the fall is always before it
 const SEAM := 36                     # tiles of copper in the cavern's walls
 const RING := 4                      # rock round the cavern nobody digs, this many tiles deep
-const LAMPS := 5
+const LAMPS := 7                      # the crystals that give light: every one but the smallest
 
 
 ## {ok, fall ([tiles] made rock), shut ([tiles] of the crack's old end, made rock), way ([tiles] opened: the turn and the
@@ -353,7 +353,7 @@ static func _furnish(map: LandMap, plan: Dictionary, room: Dictionary, cave: Dic
 	# The crystals: against the walls, big ones first, never shutting a way.
 	var crystals: Array = []
 	var taken := {chest: true}
-	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 2)]:
+	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 2), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, -1)]:     # (none hidden behind it)
 		taken[chest + d] = true
 	for n in crusts:
 		for d in 6:

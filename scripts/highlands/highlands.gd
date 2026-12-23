@@ -282,7 +282,8 @@ func lay_land() -> void:
 		Tools.own_stumps_on(map)
 	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
 	var kept := not world_save.is_empty() and not new_world and not relaid
-	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null)
+	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
 

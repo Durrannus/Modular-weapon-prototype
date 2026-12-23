@@ -160,9 +160,10 @@ func _make_cavern() -> void:
 		var t: Vector2i = c["tile"]
 		var name := "crystal_%d_%d" % [int(c["size"]), posmod(t.x + t.y, 2)]
 		var foot := (Vector2(t) + Vector2(0.5, 0.75)) * TILE
+		var lit: bool = (plan["lamps"] as Array).any(func(l): return int(l["x"]) == t.x * 16 + 8 and int(l["y"]) == t.y * 16 + 4)
 		hoard.append(_stand(foot, func(n: Piece) -> void:
 			_oval(n, Vector2(0, SORT_BIAS - 1.0), Vector2([8, 15, 25][int(c["size"])], [3, 5, 7][int(c["size"])]))
-			_put(n, name, Vector2(0, SORT_BIAS)), true))
+			_put(n, name, Vector2(0, SORT_BIAS)), lit))       # (one that gives no light has the dark on it)
 		if int(c["size"]) > 0:
 			var half := 20.0 if int(c["size"]) == 2 else 12.0
 			_solid(foot + Vector2(-half, -9), Vector2(half * 2.0, 10))

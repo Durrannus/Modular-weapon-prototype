@@ -15,6 +15,7 @@ extends RefCounted
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 const SPOTS := 10
+const GONE := -1                     # no chest: this world has given it already
 const FAR_OUT := 110.0               # a hidden room this far from the cave mouth is hard to reach (tiles) ...
 const APART := 24.0                  # ... and no two that are picked are nearer each other than this, where the land allows
 
@@ -40,8 +41,8 @@ static func spots(chest_plan: Array, home: Vector2, seed_value: int) -> Array:
 
 
 ## Which chest each lies in: {part: the chest's number}. `saved`: what this world's save says was dealt; `opened`: the
-## numbers of its chests that stand open.
-static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null, opened = null) -> Dictionary:
+## numbers of its chests that stand open; `had`: the parts that are not dealt at all (`found_before`), kept as GONE.
+static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null, opened = null, had: Array = []) -> Dictionary:
 	var ids := {}
 	for c in chest_plan:
 		ids[int(c["id"])] = true
@@ -49,7 +50,9 @@ static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null
 	if saved is Dictionary:
 		for part in SwingBuild.UNIQUE_PARTS:
 			var id = (saved as Dictionary).get(part)
-			if (id is float or id is int) and ids.has(int(id)) and not (int(id) in out.values()):
+			if (id is float or id is int) and int(id) == GONE:
+				out[part] = GONE
+			elif (id is float or id is int) and ids.has(int(id)) and not (int(id) in out.values()):
 				out[part] = int(id)
 	var shut := func(id: int) -> bool: return not (opened is Array) or not (opened as Array).any(func(o): return (o is float or o is int) and int(o) == id)
 	var free: Array = spots(chest_plan, home, seed_value)
@@ -59,11 +62,28 @@ static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null
 	for part in SwingBuild.UNIQUE_PARTS:
 		if out.has(part):
 			continue
+		if part in had:
+			out[part] = GONE
+			continue
 		for id: int in free:
 			if not (id in out.values()) and shut.call(id):
 				out[part] = id
 				break
 	return out
+
+
+## The uniques that an older world (one saved before they were dealt) has already given: the Cliffstone Limbs, which lay
+## by the Gorge's cairn, if anybody who opens it now has them or they lie in one of its chests of storage. The world's
+## save never said who took them, so what the characters carry is all there is to go by. (A character that has every
+## part, `owned` null, has them too.)
+static func found_before(characters: Array, world: Dictionary) -> Array:
+	var has := func(d) -> bool:
+		var words := JSON.stringify(d)
+		return words.contains("cliffstone_limbs") or words.contains("shale_limbs")
+	for c in characters:
+		if c is Dictionary and not (c as Dictionary).is_empty() and (has.call(c) or (c as Dictionary).has("owned") and c["owned"] == null):
+			return ["cliffstone_limbs"]
+	return ["cliffstone_limbs"] if has.call([world.get("stores"), world.get("drops"), world.get("chest_left")]) else []
 
 
 ## Puts them in their chests.

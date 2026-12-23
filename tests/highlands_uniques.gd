@@ -198,3 +198,19 @@ func _saved() -> void:
 	await _frames(4)
 	_check(g.uniques.size() == 4 and not (int(was["faultline_blade"]) in g.uniques.values()), "a world saved before this gets its four in chests still shut")
 	await _end(g)
+	# The Limbs somebody took off the Gorge's slab before this: one of each in a world, so they are not dealt again.
+	var who := {"name": "Old", "owned": ["bronze_broadsword", "cliffstone_limbs"]}
+	world.erase("uniques")          # (that game has put its own in)
+	world["chests"] = []
+	g = _game(WORLD, 1, false, world.duplicate(true), 0.0, who)
+	await _frames(4)
+	_check(int(g.uniques["cliffstone_limbs"]) == Uniques.GONE and g.chest_plan.all(func(c): return str(c.get("part", "")) != "cliffstone_limbs") and g.uniques.values().filter(func(id): return int(id) >= 0).size() == 3,
+		"an older world whose Limbs somebody has does not deal them again")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
+	await _end(g)
+	g = _game(WORLD, 1, false, kept)
+	await _frames(4)
+	_check(int(g.uniques["cliffstone_limbs"]) == Uniques.GONE and g.uniques.size() == 4, "nor later, whoever opens it")
+	await _end(g)
+	_check(Uniques.found_before([{"name": "Bag", "bag": [["part:cliffstone_limbs:0", 1]]}], {}).size() == 1 and Uniques.found_before([{}], {"stores": [{"items": [["part:shale_limbs:0", 1]]}]}).size() == 1
+		and Uniques.found_before([{"name": "New", "owned": ["bronze_recurve"]}, {}], {}).is_empty(), "carried, or put away in the world's storage, counts too")
