@@ -12,6 +12,7 @@ extends Node2D
 ##   "crack"  Quake: a crack in the floor that runs out along dir for `reach` px
 
 const Art := preload("res://scripts/art.gd")
+const Threat := preload("res://scripts/foes/threat.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
@@ -27,6 +28,7 @@ var speed := 720.0
 var half_width := 55.0
 var damage := 10.0
 var knock := 380.0
+var by = null         # whose it is (threat.gd)
 var _hit := {}
 # chain
 var from_node: Node2D
@@ -104,6 +106,7 @@ func _wave_hits() -> void:
 		var side := absf(rel.dot(dir.orthogonal()))
 		if along > -30.0 - e.radius and along < 24.0 + e.radius and side < half_width * size + e.radius:
 			_hit[e.get_instance_id()] = true
+			Threat.dealer = by
 			e.take_hit(damage, dir, knock, false, color)
 
 
@@ -120,6 +123,7 @@ func _spin_hits() -> void:
 			continue
 		_hit[e.get_instance_id()] = true
 		var away := rel.normalized() if rel.length() > 1.0 else dir
+		Threat.dealer = by
 		e.take_hit(damage, away, knock, false, color)
 
 

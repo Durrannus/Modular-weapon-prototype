@@ -4,7 +4,8 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## A hound runs up, then circles you at a few steps' distance, each going its own way round, and turning away from a
 ## packmate that comes too near round the ring (version 74), so a pack ends up on every side. One at a time (two, in a pack of four or more) a hound crouches, which is the warning, and lunges
-## in a straight line. A hit while it crouches or as it comes knocks it out of the lunge. After a lunge it stands
+## in a straight line. Hounds after the same player take turns: TURNS seconds from one's crouch to the next one's
+## (version 156). A hit while it crouches or as it comes knocks it out of the lunge. After a lunge it stands
 ## a moment, open.
 ##
 ## The ELITE is the pack's white, scarred leader: tougher, bites harder, and it HOWLS to call more hounds in
@@ -27,6 +28,7 @@ const SPREAD_SHARE := 0.6            # a pack spreads round you: a hound turns a
 const SPREAD_MOST := 1.6             # an even share of the ring (radians), and never more than this (version 74)
 static var REST_MIN := 1.0           # seconds between one hound's lunges, at least and at most (Darren's lab, version 57; was 1.6)
 static var REST_MAX := 2.5  # Darren's lab, 24 Nov (version 57; was 3.2)
+static var TURNS := 1.5               # hounds after the same player crouch at least this far apart (version 156; 0: as they like)
 static var ELITE_HP := 75.0
 static var ELITE_BITE := 13.0
 static var HOWL_TIME := 1.1          # how long the howl takes (hit it to cut it off)
@@ -66,6 +68,17 @@ func _stats() -> void:
 	speed = SPEED
 
 
+## One hound in three goes for the back line (threat.gd), settled the first time it is asked.
+var back := -1
+
+func back_line() -> float:
+	if Threat.HOUNDS_BACK < 1:
+		return 0.0
+	if back < 0:
+		back = 1 if Threat.one_of_the_third(self) else 0
+	return Threat.BACK_FAR if back == 1 else 0.0
+
+
 func _bite() -> float:
 	return ELITE_BITE if elite else BITE
 
@@ -77,6 +90,23 @@ func _lunging() -> int:
 		if is_instance_valid(e) and not e.dead and e.pack == pack and e.mode in ["crouch", "lunge"]:
 			n += 1
 	return n
+
+
+## Rested, near enough, and not too many of its pack in the air already.
+func _may_lunge() -> bool:
+	return rest <= 0.0 and mode == "circle" and target != null and global_position.distance_to(target.global_position) < RING + ring_off + 60.0 \
+		and _lunging() < (2 if _pack_hounds() >= 4 else 1)
+
+
+## Whether it is this hound's turn: none has begun a lunge at its target for TURNS seconds, of this pack or another
+## (kept on the player, each has their own), and no other one after them has waited longer. Nothing is drawn by lot.
+func _my_turn() -> bool:
+	if target.game_time < target.hounds_due:
+		return false
+	for e in get_tree().get_nodes_in_group("hounds"):
+		if is_instance_valid(e) and e != self and not e.dead and e.get("target") == target and e.rest < rest and e._may_lunge():
+			return false
+	return true
 
 
 func _pack_hounds() -> int:
@@ -107,9 +137,10 @@ func _fight(delta: float) -> Vector2:
 			var ring := RING + ring_off
 			if dist > ring + 90.0 or not sees(target.global_position):
 				return _go(target.global_position, RUN, delta)
-			if rest <= 0.0 and dist < ring + 60.0 and _lunging() < (2 if _pack_hounds() >= 4 else 1):
+			if _may_lunge() and _my_turn():
 				_set_mode("crouch", CROUCH_TIME)
 				lunge_dir = facing
+				target.hounds_due = target.game_time + float(TURNS)
 				Sfx.play(self, "warn", -15.0, 0.7)
 				return Vector2.ZERO
 			# Round the ring: sideways, and in or out to keep the distance. Meeting a wall, it turns back the other way.

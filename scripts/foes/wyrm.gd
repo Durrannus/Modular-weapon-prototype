@@ -154,6 +154,7 @@ func hurt_at(part, dmg: float, crit: bool, num_color: Color) -> void:
 		_blows[key] = {"t": _clock, "on": part}
 	elif b["on"] != part:
 		dmg *= MORE_RINGS
+	threat.hurt(self, minf(dmg, hp))
 	hp -= dmg
 	var n := DamageNumber.new()
 	n.text = str(maxi(roundi(dmg), 1)) + ("!" if crit else "")
@@ -177,6 +178,7 @@ func _tell_parts() -> void:
 func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_damage = maxf(burn_damage if burn_time > 0.0 else 0.0, damage_per_tick)
 	burn_time = maxf(burn_time, duration)
+	burn_by = Threat.dealer
 
 
 func expose(time: float) -> void:
@@ -242,6 +244,11 @@ func _place_one(p, d: float) -> void:
 	p.place(Vector2(at.x, at.y), at.z, run.normalized() if run.length() > 1.0 else p.dir, climb)
 
 
+## (Its round is all it goes for: threat.gd.)
+func may_go_for(p) -> bool:
+	return inside(p.global_position)
+
+
 func inside(at: Vector2, share := 1.0) -> bool:
 	return at.distance_to(home) <= room * share
 
@@ -265,7 +272,7 @@ func _physics_process(delta: float) -> void:
 	_update_burn(delta)
 	if dead or held or asleep or parts.is_empty():
 		return
-	target = nearest_player()
+	target = threat.choose(self, delta)
 	if challenge_left > 0.0 and is_instance_valid(challenged_by) and not challenged_by.is_down:
 		target = challenged_by
 	mode_t += delta
@@ -290,8 +297,14 @@ func _act(delta: float) -> void:
 	match mode:
 		"under":
 			# Down and out of sight. A breath, then the next move.
+			threat.move_done()
 			if mode_t > 0.5 and target != null:
 				step = (step + 1) % ORDER.size()
+				# (With more than one player its spit goes for the back line, and every third move for another: threat.gd.)
+				var to = threat.big_move(self, ORDER[step] == "spit", room * 2.0)
+				threat.move_begun()
+				if to != null and challenge_left <= 0.0:
+					target = to
 				_begin(ORDER[step])
 		"to_weave":
 			if _go(UNDER_SPEED, delta):

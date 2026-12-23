@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 ## The player: movement, dodge, aiming, and running the combo the weapon build
 ## produced. Each combo step is one move (slash, stab, lunge, spin, overhead).
@@ -371,6 +372,7 @@ var trail_te := -1.0                # step time of the last trail sample
 # Swing path runes
 const REPEAT_GAP := 0.16      # Twice: the second go comes this long after the first
 var game_time := 0.0
+var hounds_due := 0.0         # no hound begins a lunge at this player before this game_time (hound.gd, TURNS)
 var rune_queue: Array = []    # [{at, effect, size, power, hits}]
 var slot_flash := {}          # slot index -> game_time it last fired
 var last_kill_pos := Vector2.ZERO
@@ -3846,6 +3848,7 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 	if gear != null:
 		gear.dealt(self)      # (the Hearthstone Pebble warms only out of the fight)
 	unique_fx.hitting(e)
+	Threat.dealer = self          # (threat.gd: who hurt it)
 	if "last_hit_by" in e:
 		e.last_hit_by = self      # (whose kill it is, if this is the blow that kills it)
 	# What this hit counts for against a brute's shield (version 130, the Bible: any weapon hit 1, a hammer's finisher
@@ -4168,6 +4171,7 @@ func _shed_whirlwinds(size: float, power: float, col: Color, ghost := false) -> 
 	for d: Vector2 in _split_dirs(aim_dir, TAU / 3.0):
 		var w := RuneFx.new()
 		w.kind = "spin"
+		w.by = self
 		w.dir = d
 		w.spin_side = 1.0 if swing_side <= 0.0 else -1.0
 		w.size = 78.0 * float(weapon.get("reach", 1.0)) * size * SwingBuild.SPLIT_SIZE * 0.5
@@ -4294,6 +4298,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			for d: Vector2 in (_split_dirs(aim_dir) if split else [aim_dir]):
 				var w := RuneFx.new()
 				w.kind = "wave"
+				w.by = self
 				w.dir = d
 				w.size = size * (SwingBuild.SPLIT_SIZE if split else 1.0)
 				w.color = col
@@ -4472,6 +4477,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			var side := hold_side if held else -swing_side
 			var w := RuneFx.new()
 			w.kind = "spin"
+			w.by = self
 			w.dir = start
 			w.spin_side = side
 			w.size = 78.0 * float(weapon.get("reach", 1.0)) * size
@@ -5137,6 +5143,7 @@ func _run_leap() -> void:
 		for d: Vector2 in _split_dirs(dir, TAU / 3.0):
 			var w := RuneFx.new()
 			w.kind = "wave"
+			w.by = self
 			w.dir = d
 			w.size = size * SwingBuild.SPLIT_SIZE
 			w.color = col
@@ -5430,6 +5437,7 @@ func _steam(target, dmg: float) -> void:
 
 ## Something of this player's has hurt an enemy (a rune's hit, which does not go through _hit_enemy()).
 func _dealt() -> void:
+	Threat.dealer = self
 	if gear != null:
 		gear.dealt(self)
 

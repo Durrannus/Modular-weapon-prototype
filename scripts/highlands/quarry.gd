@@ -34,6 +34,7 @@ extends Node2D
 ## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
 ## drawn in front of whoever carries it, and behind them when they face away).
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Art := preload("res://scripts/art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -492,6 +493,7 @@ func _blast(keg: Keg) -> void:
 					continue
 				var rel: Vector2 = e.global_position - w
 				if rel.length() < float(BLAST):
+					Threat.dealer = null       # (nobody's: threat.gd)
 					e.take_hit(float(BLAST_FOE), rel.normalized() if rel.length() > 1.0 else Vector2.UP, float(BLAST_PUSH), false, Color("#ffd9a0"), float(BLAST_STUN), 0.06)
 	var boom := Boom.new()
 	boom.position = w

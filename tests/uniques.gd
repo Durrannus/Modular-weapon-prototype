@@ -9,6 +9,8 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Golem := preload("res://scripts/weapon/golem.gd")
 const ArrowScript := preload("res://scripts/arrow.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
+const Make := preload("res://scripts/foes/make.gd")
 const HOME := Vector2(900, 560)      # the middle of the arena's room, far from every wall
 
 const SWORD := ["faultline_blade", "bronze_grip", "bronze_knob"]
@@ -45,6 +47,21 @@ func _frames(n: int) -> void:
 			if not (e in made):
 				e.remove_from_group("enemies")      # (the arena's own are out of this)
 				e.queue_free()
+
+
+## One of the land's own enemies in a group of its own, awake or not, standing still.
+func _in_group(kind: String, offset: Vector2, alert := true):
+	var e = Make.make(kind)
+	var pack := Pack.new()
+	pack.home = p.global_position
+	pack.alert = alert
+	pack.members = [e]
+	e.pack = pack
+	e.position = p.global_position + offset
+	made.append(e)
+	m.world.add_child(e)
+	e.set_physics_process(false)
+	return e
 
 
 ## A slime that stands where it's put (from the player) and can't be killed or shoved. `stuns`: it can be stunned.
@@ -313,6 +330,25 @@ func _golem() -> void:
 		await _frames(150)
 		_check(is_instance_valid(g) and g.global_position.distance_to(p.global_position) < 80.0, "a trunk between you does not hold it up")
 		post.queue_free()
+		# The land's enemies live in groups. Awake, he goes for them by himself, with nothing hit by the player; a grouse
+		# running off he leaves alone, though it is nearer. (Until version 156 he asked everyone but the moor's creatures
+		# for something they do not have, and went for nobody.)
+		p.unique_fx.target_t = 0.0
+		var grouse = _in_group("capercaillie", Vector2(60, 40))
+		await _frames(5)
+		_check(is_instance_valid(g) and g.foe == null, "a grouse running off he leaves alone")
+		for kind in ["goblin", "hound"]:
+			var asleep = _in_group(kind, Vector2(120, 0), false)
+			await _frames(5)
+			_check(is_instance_valid(g) and g.foe == null, "a %s that has not noticed you he leaves alone too" % kind)
+			asleep.pack.alert = true
+			await _frames(5)
+			_check(is_instance_valid(g) and g.foe == asleep, "an awake %s he goes for by himself, with nothing hit by you" % kind)
+			made.erase(asleep)
+			asleep.queue_free()
+			await _frames(2)
+		made.erase(grouse)
+		grouse.queue_free()
 		for e in [near, hit]:
 			e.dead = false
 	await _arm(STAFF, ["lance"], "bronze_crystal")

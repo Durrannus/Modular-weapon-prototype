@@ -270,6 +270,11 @@ func _think(delta: float) -> Vector2:
 	return _fight(delta)
 
 
+## (Nobody outside his room: threat.gd.)
+func may_go_for(p) -> bool:
+	return not room.has_area() or room.has_point(p.global_position)
+
+
 func _room_target():
 	var best = null
 	var best_d := INF
@@ -317,6 +322,9 @@ func _fight(delta: float) -> Vector2:
 			if next == "":
 				next = _pick()
 				walk_t = 0.0
+				# (With more than one player every third spin or grab goes for another: threat.gd. The pound is for everybody.)
+				if next != "pound" and threat.big_move(self) != null:
+					return Vector2.ZERO
 			walk_t += delta
 			_turn_to(to_p)
 			var near: bool = to_p.length() <= (float(GRAB_NEAR) if next == "grab" else 330.0)
@@ -561,6 +569,8 @@ func _pick() -> String:
 
 func _begin(what: String) -> void:
 	next = ""
+	if what != "pound":
+		threat.move_begun()
 	goes = 2 if stage == 4 and what == "grab" and not _retry else 1
 	attack_started.emit(what, stage == 4 and not (_retry and what == "grab"))
 	_retry = false
@@ -604,6 +614,7 @@ func _rest_or_again() -> void:
 		_set_mode("idle")
 		return
 	_again = false
+	threat.move_done()
 	plain_left = int(SMASH_COUNT)          # (the plain blows come after the rest, before his next big move)
 	plain_t = 0.0
 	_set_mode("rest", float(REST))
@@ -619,6 +630,7 @@ func _give_up() -> void:
 	next = ""
 	gave_up.emit(not last)
 	if last:
+		threat.move_done()
 		_set_mode("rest", float(REST))
 		return
 	_retry = true
