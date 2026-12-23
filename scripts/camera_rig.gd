@@ -17,6 +17,7 @@ static var SHAKE := 1.0            # the Settings screen's "Screen shake" (versi
 var limits := Rect2()
 var has_limits := false
 var bias := Vector2.ZERO           # look this far off the players (to show something tall)
+var shift := Vector2.ZERO          # the land has only a part of the screen (the forge room has the rest): its middle lies this far off
 var watch := Vector2.INF           # look here instead of at the players (a scene: the smith's chains), until it is INF again
 
 
@@ -38,7 +39,7 @@ func set_limits(rect: Rect2, margin := 80.0) -> void:
 
 
 func _focus() -> Vector2:
-	return watch if watch != Vector2.INF else players_middle()
+	return watch if watch != Vector2.INF else players_middle() + shift
 
 
 ## The middle of the players who are still standing, and `bias`.

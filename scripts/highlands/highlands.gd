@@ -108,6 +108,7 @@ const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
 const Tunes := preload("res://scripts/highlands/tunes.gd")
+const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 
@@ -185,6 +186,7 @@ var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), us
 var was_busy := false
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
+var room                        # the forge room under the door by the cave (forge_room.gd: behind a lab switch)
 var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
@@ -803,6 +805,12 @@ func _ready() -> void:
 	hall.weapons.connect(_open_weapons)
 	hall.closed.connect(_hall_closed)
 	hall.travel.connect(_hall_travel)
+	if not Net.online():
+		room = ForgeRoom.new()
+		room.game = self
+		room.players = players
+		room.rig = rig
+		add_child(room)
 	if gear != null:
 		packs = PackScreen.new()
 		packs.game = self
@@ -1252,9 +1260,17 @@ func _draw_note() -> void:
 func _use_forge(i: int) -> void:
 	if Net.online():
 		_open_weapons(i)
-	elif not hall.is_open and not build_menu.is_open:
+	elif room != null and room.wanted():
+		room.enter(i)
+	else:
+		_open_hall(i)
+
+
+## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
+func _open_hall(i: int, page := "hall") -> void:
+	if not hall.is_open and not build_menu.is_open:
 		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
-		hall.open(i)
+		hall.open(i, page)
 		if not kept.is_empty():
 			hall.say(("The forge keeps the %s." % kept[0]) if kept.size() == 1 else "The forge keeps %d parts: %s." % [kept.size(), ", ".join(kept)], 5.0)
 
@@ -1444,7 +1460,7 @@ func _physics_process(delta: float) -> void:
 	var busy: bool = ui.busy()
 	for i in players.size():
 		var p = players[i]
-		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != ""
+		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != "" or (room != null and room.holds(i))
 		if was_busy and not busy:
 			p.need_release = true
 	was_busy = busy
@@ -1463,6 +1479,8 @@ func _physics_process(delta: float) -> void:
 	map.age += delta
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
+	if room != null:
+		room.tick(delta, busy)
 	Heard.tick(delta, players)
 	foes.tick(delta)
 	if herd != null:
@@ -1531,6 +1549,8 @@ func _physics_process(delta: float) -> void:
 		# pause menu.)
 		if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 			open_lab()
+	if room != null and room.interact(ui.prompts, not card_up):
+		return
 	_update_interactions(not card_up)
 
 
@@ -1567,7 +1587,7 @@ func _update_interactions(may_use := true) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
-		if p.is_down:
+		if p.is_down or (room != null and room.holds(i)):
 			continue
 		var best := -1
 		var best_d := INF
@@ -1585,7 +1605,7 @@ func _update_interactions(may_use := true) -> void:
 		# With enemies after you, A dodges and Y is the button that uses (the prompt shows Y then).
 		var dodge_only: bool = pad and fight_near(i)
 		p.use_on_dodge = not dodge_only
-		if not shown.has(best) and (not Net.online() or i == Net.me()):
+		if tools.hands[i].put.t < 0.0 and not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var words: String = it["words"].call(i) if it.has("words") else it["text"]
 			# (A thing on the ground says how high its prompt stands for whoever reads it: over their head when

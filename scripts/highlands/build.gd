@@ -34,6 +34,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
+const PutMove := preload("res://scripts/highlands/put_move.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
 const BuildPaint := preload("res://scripts/highlands/build_paint.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -127,6 +128,8 @@ var rested: Array = []            # a player -> seconds of Rested left
 var uses: Array = []              # a player -> what the interact button would use: {} or {what, k, at, words}
 var hooks: Array = []             # a player -> their entry in the game's interactables
 var last_put: Array = []          # a player -> the tile they last built on with the button held
+var _wait := 0.0                  # seconds until what is being built now is seen: the player bends to put it down (put_move.gd)
+var _reach := 0.0                 # and how far toward the player it starts
 var clock := 0.0
 var lost := 0                     # pieces of a save that no longer fit the land (it was laid out again) ...
 var back := {}                    # ... as items: item -> how many (give_back)
@@ -431,7 +434,12 @@ func place(i: int, id: String) -> String:
 	var v := 0
 	if id == "chair":
 		v = 1 if tile.y > here.y else 0          # (below you it shows its back, as you see it from behind)
-	return put(id, tile, here, v, i)
+	_wait = PutMove.seen_after(players[i]) if Pieces.kind_of(id) in PutMove.KINDS else 0.0
+	_reach = PutMove.toward(players[i], (Vector2(tile) + Vector2(0.5, 0.5)) * TILE) if _wait > 0.0 else 0.0
+	var why := put(id, tile, here, v, i)
+	_wait = 0.0
+	_reach = 0.0
+	return why
 
 
 ## Builds piece `id` on `tile`. `from`: the tile it is built from; `v`: which of its pictures (a chair's back);
@@ -496,15 +504,17 @@ func _settle(kind: String, k: int, tile: Vector2i, from: Vector2i) -> void:
 			var d: Dictionary = walls.get(k, doors.get(k, {}))
 			for bit in ["node", "leaf", "edge"]:
 				if d.get(bit) != null and (d[bit] as Node2D).visible:
-					Settle.down(d[bit], [foot] if bit == "node" or d.get("node") == null else [], tools, "thud" if bit == "node" or bit == "edge" else "", 0.7)
+					Settle.down(d[bit], [foot] if bit == "node" or d.get("node") == null else [], tools, "thud" if bit == "node" or bit == "edge" else "", 0.7, _wait)
 			if d.is_empty():
 				Settle.puff(tools, foot, "thud")           # (a covering: it is part of the rock's picture)
 		"thing":
-			Settle.down(things[k]["node"], [foot + Vector2(-10, 0), foot + Vector2(10, 0)], tools)
+			var wide := maxf(float((Pieces.PIECES[str(things[k]["id"])] as Dictionary).get("solid", [16, 0])[0]) * PXU * 0.5, 8.0)
+			var mid := (things[k]["node"] as Node2D).global_position.x
+			Settle.down(things[k]["node"], [Vector2(mid - wide, foot.y), Vector2(mid + wide, foot.y)], tools, "thud", 1.0 if _wait <= 0.0 else 0.5, _wait, _reach, shade.queue_redraw)
 		"station":
 			var pic: Sprite2D = land.sprite_of(benches[k]["thing"]) if land != null else null
 			if pic != null:
-				Settle.down(pic, [foot + Vector2(-13, 0), foot + Vector2(13, 0)], tools)
+				Settle.down(pic, [foot + Vector2(-13, 0), foot + Vector2(13, 0)], tools, "thud", 1.0 if _wait <= 0.0 else 0.5, _wait, _reach, shade.queue_redraw)
 			else:
 				Settle.puff(tools, foot, "thud")
 		"torch":
@@ -1470,11 +1480,16 @@ func _light_walls() -> void:
 
 # --- Drawn here ------------------------------------------------------------------------------------
 
+## Whether a thing is still being put down (settle.gd: its picture is not seen yet, so neither is its shadow).
+func _unseen(pic) -> bool:
+	return pic != null and is_instance_valid(pic) and pic.self_modulate.a <= 0.0
+
+
 ## The furniture's oval shadows.
 func _draw_shade(ci: CanvasItem) -> void:
 	for k in things:
 		var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
-		if not info.has("solid") or bool(info.get("flat", false)) or str(things[k]["id"]) == "bed":
+		if _unseen(things[k]["node"]) or not info.has("solid") or bool(info.get("flat", false)) or str(things[k]["id"]) == "bed":
 			continue
 		var foot := Vector2(tile_at(k)) * TILE + Vector2(float(info["foot"][0]), float(info["foot"][1])) * PXU
 		var rx := float(info["solid"][0]) * PXU * 0.56

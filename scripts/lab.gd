@@ -44,7 +44,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
-	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -555,6 +555,13 @@ static func _build_rows() -> void:
 	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
 	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
 	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
+	g = "The forge room"
+	_add(p, g, "The door leads down into it (1 = on)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Seconds into the dark, and out of it", "forge_room:FADE", "s", 0.02, 0.0, 1.0)
+	_add(p, g, "The fire with no thread restored", "forge_room:FIRE", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Brighter for each thread", "forge_room:BRIGHTER", "%", 0.01, 0.0, 0.5)
+	for rarity in ["common", "rare", "epic", "legendary"]:
+		_add(p, g, "%s %s part broken down gives" % ["An" if rarity == "epic" else "A", rarity], "salvage:WORTH/" + rarity, "n", 5.0, 0.0, 1000.0)
 	g = "Forge Sparks: each boost gives"
 	_add(p, g, "More health", "forge_sparks:HEALTH", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)

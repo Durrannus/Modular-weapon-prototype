@@ -905,6 +905,8 @@ func _tick_smith() -> void:
 		return
 	if "hall" in game and game.hall != null and game.hall.is_open:
 		return
+	if "room" in game and game.room != null and game.room.anybody():
+		return                       # (he speaks once they are up again)
 	var id := str(smith_queue.pop_front())
 	found["said_" + id] = true
 	var parts := box_lines(Voice.text(id))
@@ -2047,13 +2049,18 @@ func aim_rect() -> Rect2:
 	return Rect2(right - w, top, w, 8.0 + 12.0 * float(lines.size()))
 
 
+## Is the forge room (forge_room.gd) where the goal would be on the screen?
+func _room_there() -> bool:
+	return game != null and "room" in game and game.room != null and game.room.over_map()
+
+
 func _draw_aim() -> void:
 	if _quests_mode == "none":
 		return
 	var lines := aim_lines()
 	if lines.is_empty():
 		return
-	if Hud.covered:      # (version 135: it hides while a menu is open)
+	if Hud.covered or _room_there():      # (version 135: it hides while a menu is open)
 		return
 	# The no-plates look (version 135): the words on a soft shade, a pale diamond before them.
 	var r := aim_rect()
@@ -2131,7 +2138,7 @@ func _draw_hud() -> void:
 		_draw_aim()
 		return
 	var at := track_at()
-	if _quests_mode == "none":
+	if _quests_mode == "none" or _room_there():
 		return
 	for q in quests():
 		var lines: Array = Shop.lines_of(pix, str(q["text"]), Art.TEXT_SIZE, TRACK_W - 12.0) if _quests_mode == "all" else []
