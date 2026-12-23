@@ -24,6 +24,7 @@ const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 
 const RUIN := Vector2i(5, 4)         # tiles
 const RUIN_FAR := 6                  # its middle is at most this far from the place's (tiles, each way)
+const HIDDEN := 4.0                  # it would sooner go this many tiles off than behind the waystone
 const ROOM := Vector2i(4, 3)         # the cellar's room
 const CELLAR_FAR := 8                # the cellar is looked for this many tiles past the place's edge
 const CELLAR_NEAR := 5.0             # and at least this far from the ruin's middle, so there is a walk
@@ -70,7 +71,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 			(plan["clear"] as Array).append(t)
 		else:
 			things.append([tile, t])
-	var ruin := _ruin(map, c, own, avoid, things)
+	var ruin := _ruin(map, c, own, avoid, things, stone)
 	if ruin.size.x > 0:
 		plan["ok"] = true
 		plan["ruin"] = ruin
@@ -93,6 +94,10 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		for y in range(ruin.position.y, ruin.end.y):
 			for x in range(ruin.position.x, ruin.end.x):
 				busy.append(Vector2i(x, y))
+		# (nor right beside the waystone, or just before it: it is not to be hidden)
+		for y in range(-1, 3):
+			for x in range(-1, 2):
+				busy.append(stone + Vector2i(x, y))
 		var door := Vector2(ruin.position) + Vector2(2.7, 4.0)
 		for piece in [["fire", Vector2(0.0, 2.2)], ["cart", Vector2(4.2, 1.0)], ["banner", Vector2(-3.4, 1.0)], ["barrel", Vector2(3.0, 3.0)], ["pot", Vector2(-2.2, 2.8)]]:
 			var t := _near_free(map, own, door + (piece[1] as Vector2), busy, 9 if str(piece[0]) == "cart" else 7, 5.0)
@@ -137,7 +142,7 @@ static func solid_tiles(ruin: Rect2i) -> Array:
 
 ## Where the ruin goes: the spot nearest the place's middle whose ground is all open and its own, that keeps clear of
 ## the chest, the waystone and what grows, and that shuts no way. No size: none fits.
-static func _ruin(map: LandMap, c: Vector2i, own: Dictionary, avoid: Array, things: Array) -> Rect2i:
+static func _ruin(map: LandMap, c: Vector2i, own: Dictionary, avoid: Array, things: Array, stone := Vector2i(-1000, -1000)) -> Rect2i:
 	var best := Rect2i()
 	var best_d := INF
 	for j in range(-RUIN_FAR, RUIN_FAR + 1):
@@ -170,11 +175,19 @@ static func _ruin(map: LandMap, c: Vector2i, own: Dictionary, avoid: Array, thin
 			for t in things:
 				if _in_the_way(r, t[0]):
 					d += 1.5
+			if stone_hides(r, stone):
+				d += HIDDEN
 			if not ok or d >= best_d or not _open_round(map, r, avoid):
 				continue
 			best = r
 			best_d = d
 	return best
+
+
+## Does the waystone stand right in front of the ruin, as you look at it, so that it covers a corner or the doorway?
+## (Its picture is nearly two tiles high and a tile and a half wide.)
+static func stone_hides(r: Rect2i, stone: Vector2i) -> bool:
+	return stone.y >= r.end.y and stone.y <= r.end.y + 1 and stone.x >= r.position.x - 1 and stone.x <= r.end.x
 
 
 ## Does tile t lie where the ruin stands, or just before its doorway?

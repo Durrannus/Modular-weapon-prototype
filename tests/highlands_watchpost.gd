@@ -3,7 +3,7 @@ extends SceneTree
 ## hidden cellar are put on a land, the caravan by day and leaving at dark and coming back, its elite's piece of the
 ## horn, the keeper's ghost, the journal and the smith, the cellar's door and its key, two players, and what the
 ## world's save keeps.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_watchpost.gd [-- only=plans|day|back|ghost|cellar|two|saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_watchpost.gd [-- only=plans|day|back|ghost|cellar|two|saved|older]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -106,6 +106,8 @@ func _run() -> void:
 		await _two()
 	if only in ["", "saved"]:
 		await _saved()
+	if only in ["", "older"]:
+		await _older()
 	print("%s  the Keeper's Watchpost: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -143,7 +145,7 @@ func _ways() -> void:
 
 
 func _plans() -> void:
-	var n := {"ruin": 0, "same": 0, "way": 0, "inside": 0, "clear": 0, "camp": 0, "cellar": 0, "sealed": 0, "locked": 0, "wider": 0, "old": 0, "away": 0, "quarry": 0}
+	var n := {"ruin": 0, "same": 0, "way": 0, "inside": 0, "clear": 0, "camp": 0, "cellar": 0, "sealed": 0, "locked": 0, "wider": 0, "old": 0, "away": 0, "quarry": 0, "seen": 0}
 	var words := ""
 	for seed_value in SEEDS:
 		var m := WorldGen.make(seed_value)
@@ -175,6 +177,8 @@ func _plans() -> void:
 		if (folk.get("stone", {}) as Dictionary).get("tile") is Vector2i and ruin.has_point(folk["stone"]["tile"]):
 			clear = false
 		n["clear"] += 1 if clear else 0
+		var stone: Vector2i = (folk.get("stone", {}) as Dictionary).get("tile", Vector2i(-1000, -1000))
+		n["seen"] += 1 if not WatchpostPlan.stone_hides(ruin, stone) else 0
 		var camp: Dictionary = plan["camp"]
 		n["camp"] += 1 if camp.has("fire") and camp.has("banner") and camp.values().all(func(t): return left.has(t) and not ruin.has_point(t)) else 0
 		var out := _reach(m, from, shut, Rect2i(c - Vector2i(60, 60), Vector2i(121, 121)))
@@ -213,6 +217,7 @@ func _plans() -> void:
 			words += " %d: the slab cannot be reached" % seed_value
 	var all := SEEDS.size()
 	_check(n["same"] == all, "the plan is the same every time, and making it changes nothing on the land")
+	_check(n["seen"] == all, "the waystone never stands in front of the ruin's corner or its doorway (%d of %d)" % [n["seen"], all])
 	_check(n["ruin"] == all and n["cellar"] == all, "every land tried has the ruin and the cellar (%d and %d of %d%s)" % [n["ruin"], n["cellar"], all, words])
 	_check(n["way"] == all and n["inside"] == all, "the ruin shuts no way, and its inside can be walked into")
 	_check(n["clear"] == all, "it stands clear of the chest and the waystone")
@@ -531,3 +536,53 @@ func _saved() -> void:
 	await _frames(8)
 	_check(g.watchpost.ok() and g.watchpost.journal == "" and not g.watchpost.door_found and not g.watchpost.beaten, "a damaged save breaks nothing")
 	await _end(g)
+
+
+## A save from the middle of the horn quest, made before the bell and the mouthpiece changed carriers: the squad has the
+## white hound's bell, or the Roost's mouthpiece, and that elite was beaten. The piece they lack is still to be had.
+func _older() -> void:
+	for has: String in ["horn_bell", "horn_mouthpiece"]:
+		var first = _game(WORLD)
+		await _frames(8)
+		first.tools.bag_of(0).put_back("horn_body")
+		first.tools.bag_of(0).put_back(has)
+		var hands: Dictionary = first.tools.hand_data(0).duplicate(true)
+		await _end(first)
+		var g = _game(WORLD, 1, true, {"seed": WORLD, "land": WorldGen.GEN, "age": 900.0}, 0.0, hands)
+		await _frames(8)
+		var p = g.players[0]
+		p.unhurt = true
+		var lacks := "horn_mouthpiece" if has == "horn_bell" else "horn_bell"
+		var from := "hound" if has == "horn_bell" else "slinger"
+		var other := "slinger" if has == "horn_bell" else "hound"
+		_check(g.loot.holds_piece(0, has) and not g.loot.holds_piece(0, lacks), "an older save: they carry %s and lack %s" % [has, lacks])
+		var group := -1
+		for i in g.foes.plan.size():
+			var row: Dictionary = g.foes.plan[i]
+			if bool(row.get("horn", false)) and (row["members"] as Array).any(func(m): return str(m[0]) == from and bool(m[1])):
+				group = i
+		_check(group >= 0, "(somebody on this land carries %s)" % lacks)
+		_check(not g.foes.fallen.has(group) and not g.foes.quiet.has(group), "  its carrier stands there again when the world is opened")
+		# That elite was beaten already, in this very sitting: its camp fills again once its time is up.
+		g.foes.fallen[group] = {0: 0.3}
+		await _frames(40)
+		_stand(p, (g.foes.plan[group]["home"] as Vector2) * 32.0 + Vector2(0, 120))
+		await _frames(60)
+		var pack = g.foes.packs.get(group)
+		var elite: Array = pack.members.filter(func(e): return is_instance_valid(e) and e.elite) if pack != null else []
+		_check(elite.size() == 1, "  beaten once more, it comes back")
+		if elite.size() == 1:
+			elite[0].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+			await _frames(30)
+			_check(g.loot.drops.has(lacks) and not g.loot.drops.has(has), "  and leaves %s, not a second %s" % [lacks, has])
+			for d in g.loot.drops.lying.filter(func(x): return str(x["item"]) == lacks):
+				g.loot.drops.take(d, 0)
+			_check(g.folk.pieces() >= 3 and g.crown.can_mend(), "  so the Warhorn can be made")
+		# The other elite has nothing more to give.
+		var again := -1
+		for i in g.foes.plan.size():
+			var row: Dictionary = g.foes.plan[i]
+			if bool(row.get("horn", false)) and (row["members"] as Array).any(func(m): return str(m[0]) == other and bool(m[1])):
+				again = i
+		_check(again != group, "  (%s is another's)" % has)
+		await _end(g)
