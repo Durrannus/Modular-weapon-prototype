@@ -513,6 +513,34 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Bronze armour (23 December, not yet numbered)
+
+The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bronze:
+
+| Piece | Defence | What else | It takes |
+| --- | --- | --- | --- |
+| Sword, hammer, bow and staff helm | 4 | With that weapon in hand: 5 points more crit chance; 5% more knockback; 5% faster reload; 5% faster mana | 4 bronze bars, and a goat horn (sword, hammer) or a large hide (bow, staff) |
+| Guard helm | 6 | Any weapon | 4 bronze bars, a goat horn |
+| Cuirass | 6 | | 6 bronze bars, a goat horn |
+| Scale coat | 4 | | 6 bronze bars, a large hide |
+| Legplates | 3 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
+| Studded leggings | 2 | One more dodge in a row | 4 bronze bars, a large hide |
+
+They break down for half their bars, as all armour does. Copper is 3, 4 and 2.
+
+NO ARMOUR IS SEEN WHEN WORN, of any metal: the worn pictures were drawn for the old crew, and the man and the woman have
+had none since version 115. It waits for proper art (3 January).
+
+The Shale Wyrm was tuned for copper plate and is not changed. Three fights each by the computer, seconds and health
+lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
+88 and 67, 87 and 46. So a fight is as long, and mostly costs less (three fights is few, so read them loosely).
+
+Files: `armour.gd` (the pieces), `armour_gifts.gd` (what they give; player code asks `gear.gift(p, what)`, and
+`p.dodge_most()` and `p.dodge_pace()` instead of the plain numbers), `stations.gd`. Icons: Art builder 2's
+bronze-armour-v2 (stand-ins until Darren has seen them), `tools/new_art/make_bronze_armour.py`. Lab: Inventory, "Bronze
+armour (test)". Checks: `tests/highlands_bronze.gd` (`only=pieces|anvil|helms|legs|saved`);
+`tests/bot/wyrm_duel.gd -- armour=copper|bronze`.
+
 ## The Game Bible's small missing things (23 December, not yet numbered)
 
 The Bible's pages were read against the game line by line. These were written there and not built:
@@ -3314,6 +3342,8 @@ These are Claude's, and Darren can overturn any of them.
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
 **The forge room, spare parts, putting things down (version 148, 23 December).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+
+**Bronze armour (23 December, not yet numbered).** The Bible's: the pieces, the bodies' and legs' defence, "about 5%", the recipes. Claude's: the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
 **The Bible's small missing things (23 December, not yet numbered).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 

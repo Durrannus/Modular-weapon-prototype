@@ -32,6 +32,7 @@ extends Node
 
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
@@ -364,6 +365,18 @@ func _who(p) -> int:
 ## Tinker's Thimble: how fast the dodge comes back, as a share of the usual.
 func dodge_speed(p) -> float:
 	return float(Accessories.THIMBLE_DODGE) if has(_who(p), "tinkers_thimble") else 1.0
+
+
+## What player p's armour gives them of `what` with the weapon in their hand (armour_gifts.gd: bronze), 0.0 for nothing.
+func gift(p, what: String) -> float:
+	var i := _who(p)
+	if i < 0 or i >= kits.size():
+		return 0.0
+	var much := 0.0
+	var worn: Dictionary = (kits[i] as Kit).armour
+	for slot in worn:
+		much += ArmourGifts.of(str(worn[slot]), what, str(p.weapon.get("weapon", "sword")))
+	return much
 
 
 ## Bandolier: how fast active runes come back.

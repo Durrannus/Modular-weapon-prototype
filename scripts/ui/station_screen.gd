@@ -266,6 +266,8 @@ func _made_words(key: String) -> String:
 	if str(r.get("id", "")) == "bronze_bar":
 		return "Mixed %d bronze bars." % int(r.get("n", 1))
 	if Armour.has(str(r.get("id", ""))):
+		if Armour.slot_of(str(r["id"])) == "legs":
+			return "Made the %s. They are in your inventory." % name.to_lower()
 		return "Made a %s. It is in your inventory." % name.to_lower()
 	return "Made %s %s." % ["an" if name.left(1).to_lower() in "aeiou" else "a", name.to_lower()]
 

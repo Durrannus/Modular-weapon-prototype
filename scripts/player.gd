@@ -732,7 +732,7 @@ func _physics_process(delta: float) -> void:
 		vel = Vector2.ZERO
 	if dodge_timer > 0.0:
 		dodge_timer -= delta
-		vel = dodge_dir * DODGE_SPEED
+		vel = dodge_dir * dodge_pace()
 		walk_vel = dodge_dir * speed if move != Vector2.ZERO else Vector2.ZERO
 	elif lunge_timer > 0.0:
 		lunge_timer -= delta
@@ -819,8 +819,25 @@ func _dodge_after() -> float:
 	return 1.0 + k if k > 0.0 and game_time - last_attack < DODGE_AFTER else 1.0
 
 
+## What the armour worn adds (armour_gifts.gd; nothing outside the Highlands).
+func _gift(what: String) -> float:
+	return gear.gift(self, what) if gear != null else 0.0
+
+
+## How many dodges in a row this player has: one more with the bronze-studded leggings.
+func dodge_most() -> int:
+	return DODGE_MAX_CHARGES + int(_gift("dodges"))
+
+
+## How fast a dodge goes: as long as ever, so with the bronze legplates it goes further.
+func dodge_pace() -> float:
+	return DODGE_SPEED * (1.0 + _gift("dodge_far"))
+
+
 func _update_dodge(delta: float, move: Vector2) -> void:
-	if dodge_charges < DODGE_MAX_CHARGES:
+	if dodge_charges > dodge_most():
+		dodge_charges = dodge_most()      # (the leggings were taken off)
+	if dodge_charges < dodge_most():
 		dodge_refill += delta * (gear.dodge_speed(self) if gear != null else 1.0) * _dodge_after()      # (the Tinker's Thimble)
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
@@ -880,7 +897,7 @@ func _knock_of(info: Dictionary) -> float:
 	var k := float(info["knock"]) * float(weapon.get("knock", 1.0))
 	if _on_finisher():
 		k *= 1.0 + float(weapon.get("finisher_knock", 0.0))
-	return k
+	return k * (1.0 + _gift("knock"))      # (the bronze hammer helm)
 
 
 ## How weighty this weapon's type is to swing or shoot (SwingBuild.heft: 1.0 for its kind's middle type, 0.67 for a
@@ -1376,7 +1393,7 @@ func _spend_arrow() -> void:
 
 ## How long a reload takes: RELOAD_TIME, less with a part that reloads faster (a found string "of the Quiver", version 121).
 func reload_time() -> float:
-	return maxf(float(RELOAD_TIME) / (1.0 + float(weapon.get("reload", 0.0))), 0.01)
+	return maxf(float(RELOAD_TIME) / (1.0 + float(weapon.get("reload", 0.0)) + _gift("reload")), 0.01)
 
 
 ## How much mana a full bar is: SwingBuild.MANA, more with a part that deepens it (a found cap "of Depth", version 121).
@@ -1501,7 +1518,7 @@ var cast_weak := false           # the cast being made is a weak one
 func _update_mana(delta: float) -> void:
 	mana_rest += delta
 	var rate := SwingBuild.MANA_REGEN + (SwingBuild.MANA_REST_REGEN if mana_rest >= SwingBuild.MANA_REST else 0.0)
-	rate *= 1.0 + float(weapon.get("mana_regen", 0.0))      # (the Goathorn Shaft, version 105)
+	rate *= 1.0 + float(weapon.get("mana_regen", 0.0)) + _gift("mana_regen")      # (the Goathorn Shaft, version 105)
 	# (None comes back while a Lance is burning it.)
 	if _beaming():
 		rate = 0.0
@@ -3856,7 +3873,7 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			return
 	# An arrow carries its bow's luck with it (`shot` is the arrow): the weapon in
 	# the hand may have changed while it flew.
-	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05))
+	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05)) + _gift("crit")
 	var crit_times := float(shot.crit_damage) if shot != null else float(weapon.get("crit_damage", 1.5))
 	var crit := Sim.chance() < crit_chance
 	# Punish, the Striker's signature perk: your own hit on an Open enemy always crits (a ghost's hit is not yours).
@@ -3973,7 +3990,7 @@ func lab_changed() -> void:
 	max_hp = MAX_HP
 	hp = max_hp * frac
 	mana = minf(mana, mana_cap())
-	dodge_charges = mini(dodge_charges, DODGE_MAX_CHARGES)
+	dodge_charges = mini(dodge_charges, dodge_most())
 
 
 func on_kill(where: Vector2 = Vector2.INF) -> void:
@@ -3985,7 +4002,7 @@ func on_kill(where: Vector2 = Vector2.INF) -> void:
 
 ## A dodge charge back now, if one is spent (Kill Rush, a Striker's perk).
 func dodge_back() -> void:
-	if dodge_charges < DODGE_MAX_CHARGES:
+	if dodge_charges < dodge_most():
 		dodge_charges += 1
 		dodge_refill = 0.0
 
@@ -4848,7 +4865,7 @@ func _ghost_swing(g: Dictionary) -> void:
 ## you pass, whether or not it is out. power: the rune's (Saved Up: a full hit).
 func _ghost_dodge_cut(power: float) -> void:
 	var a := dodge_from
-	var b := dodge_from + dodge_dir * DODGE_SPEED * DODGE_TIME
+	var b := dodge_from + dodge_dir * dodge_pace() * DODGE_TIME
 	var dmg := _rune_worth("ghostwield") * SwingBuild.ghost_power(power)
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -5188,7 +5205,7 @@ func _weak_point(hits: Array, count: int, size: float, power: float, col: Color,
 ## The enemy a dodge that starts now will pass closest to (null if none is near).
 func _dodge_passes():
 	var a := global_position
-	var b := a + dodge_dir * DODGE_SPEED * DODGE_TIME
+	var b := a + dodge_dir * dodge_pace() * DODGE_TIME
 	var best = null
 	var best_d := WEAK_DODGE_REACH
 	for e in get_tree().get_nodes_in_group("enemies"):

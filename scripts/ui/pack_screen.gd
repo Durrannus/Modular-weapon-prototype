@@ -87,6 +87,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -689,7 +690,7 @@ func stat_groups(i: int) -> Array:
 	body.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
 	body.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
 	body.append(["Move speed", "%d%%" % roundi(pace * 100.0)])
-	body.append(["Dodges", str(int(p.DODGE_MAX_CHARGES))])
+	body.append(["Dodges", str(int(p.dodge_most()))])
 	# The weapon: what a blow really does where you stand (in the Highlands every blow is a share of the weapon's own
 	# number: SwingBuild.DAMAGE_SHARE; the forge says the same).
 	var arm: Array = []
@@ -701,7 +702,7 @@ func stat_groups(i: int) -> Array:
 		arm.append(["Range", "none" if bare else "%d%%" % roundi(far * 100.0)])
 	else:
 		arm.append(["Reach", "none" if bare else "%d%%" % roundi(float(w.get("reach", 1.0)) * 100.0)])
-	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi(float(w.get("crit", 0.0)) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
+	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi((float(w.get("crit", 0.0)) + float(gear.gift(p, "crit"))) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
 	var journey: Array = []
 	var levels = game.get("levels") if game != null else null
 	if levels != null:
@@ -2038,6 +2039,8 @@ func card_of(i: int) -> Dictionary:
 		out["fx"] = fx != ""
 	elif id != "" and Armour.has(id):
 		rows.append(["Defence", str(Armour.defence_of(id))])
+		if not ArmourGifts.row_of(id).is_empty():
+			rows.append(ArmourGifts.row_of(id))
 	out["rows"] = rows
 	return out
 

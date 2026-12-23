@@ -62,7 +62,7 @@ const SCRIPTS := {
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
-	"armour": "res://scripts/highlands/armour.gd",
+	"armour": "res://scripts/highlands/armour.gd", "armour_gifts": "res://scripts/highlands/armour_gifts.gd",
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
 	"wyrm": "res://scripts/foes/wyrm.gd",
@@ -1036,6 +1036,20 @@ static func _build_rows() -> void:
 	_add(p, g, "Copper helm: defence", "armour:DEFENCE/copper_helm", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Copper breastplate: defence", "armour:DEFENCE/copper_mail", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Copper leg plates: defence", "armour:DEFENCE/copper_boots", "n", 1.0, 0.0, 20.0)
+	g = "Bronze armour (test)"
+	for piece in [["Sword helm", "sword_helm"], ["Hammer helm", "hammer_helm"], ["Bow helm", "bow_helm"], ["Staff helm", "staff_helm"], ["Guard helm", "guard_helm"],
+			["Cuirass", "cuirass"], ["Scale coat", "scale_coat"], ["Legplates", "legplates"], ["Studded leggings", "leggings"]]:
+		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/bronze_%s" % piece[1], "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Sword helm: more crit chance", "armour_gifts:MUCH/bronze_sword_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hammer helm: more knockback", "armour_gifts:MUCH/bronze_hammer_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Bow helm: faster reload", "armour_gifts:MUCH/bronze_bow_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Staff helm: faster mana", "armour_gifts:MUCH/bronze_staff_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Legplates: a dodge goes further by", "armour_gifts:MUCH/bronze_legplates", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Leggings: more dodges in a row", "armour_gifts:MUCH/bronze_leggings", "n", 1.0, 0.0, 4.0)
+	_add(p, g, "Bars for a bronze helm", ["stations:NEEDS/bronze_sword_helm/bronze_bar", "stations:NEEDS/bronze_hammer_helm/bronze_bar", "stations:NEEDS/bronze_bow_helm/bronze_bar",
+		"stations:NEEDS/bronze_staff_helm/bronze_bar", "stations:NEEDS/bronze_guard_helm/bronze_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a cuirass or a scale coat", ["stations:NEEDS/bronze_cuirass/bronze_bar", "stations:NEEDS/bronze_scale_coat/bronze_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for legplates or leggings", ["stations:NEEDS/bronze_legplates/bronze_bar", "stations:NEEDS/bronze_leggings/bronze_bar"], "n", 1.0, 1.0, 20.0)
 	g = "Finding accessories"
 	_add(p, g, "An ordinary chest holds one", "loot_plan:GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)

@@ -2,7 +2,7 @@ extends SceneTree
 ## The computer fights the Shale Wyrm in its own round, with whole weapons of one metal and the best armour the anvil
 ## makes, and says how long each fight took and what it cost. (The Bible: "tuned around full bronze".) Not a check: it
 ## measures. A line for each fight, then a table: the middle of the fights of each weapon.
-##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off]
+##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off] [armour=copper]
 ## It plays as somebody who knows the fight a little: it stays at its weapon's distance, steps out of the red rings and
 ## the acid and away from the head (and not always at once: SLOW_TO), dodges now and then, and uses its rune when ready.
 ## Without `fair` its health is filled up whenever it falls under half, so that every fight runs to its end.
@@ -19,7 +19,7 @@ const REACH := {"sword": [30.0, 56.0, 78.0], "hammer": [30.0, 58.0, 82.0], "bow"
 const SLOW_TO := 0.35                # seconds before it minds a warning
 const LIMIT := 400.0
 
-var opt := {"kinds": "sword,bow,hammer,staff", "metal": "bronze", "each": "3", "seed": "424242", "heads": "first"}
+var opt := {"kinds": "sword,bow,hammer,staff", "metal": "bronze", "each": "3", "seed": "424242", "heads": "first", "armour": "bronze"}
 var fair := false
 var g
 var p
@@ -59,16 +59,18 @@ func _run() -> void:
 	await _frames(10)
 	p = g.players[0]
 	var dbg = Debug.new(g)
-	for id in ["copper_helm", "copper_mail", "copper_boots"]:
-		dbg.give(0, id)
-		g.gear.put_on(0, id)
-	print("armour takes %d off a hit" % int(g.gear.defence(0)))
 	var rows: Array = []
 	for w in Debug.test_weapons():
 		if not opt["kinds"].split(",").has(w["kind"]) or w["source"] != "made" or w["metal"] != opt["metal"]:
 			continue
 		if opt["heads"] == "first" and rows.any(func(r): return r["kind"] == w["kind"]):
 			continue
+		var near: bool = w["kind"] in ["sword", "hammer"]
+		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]
+		for id in set_of if opt["armour"] == "bronze" else ["copper_helm", "copper_mail", "copper_boots"]:
+			dbg.give(0, id)
+			g.gear.put_on(0, id)
+		print("in %s armour, defence %d" % [opt["armour"], int(g.gear.defence(0))])
 		var all: Array = []
 		for k in int(opt["each"]):
 			seed(1000 + k * 77)

@@ -22,6 +22,12 @@ extends RefCounted
 ## (pack_screen.gd), empty until there are boots. Claude's choice (fix list item 28): the defence ladder below, so that
 ## what is made at the anvil guards more than found scrap.
 ##
+## Bronze (23 December 2026; the Bible's "Bronze sets", 1 and 2 December): no set for everybody but two bodies and two
+## leg pieces, for who fights close (the cuirass and the legplates) and for who shoots (the scale coat and the
+## leggings), and five helms, one for each kind of weapon and one that only guards. What they do besides is in
+## armour_gifts.gd. There are no worn layers of bronze: only the old crew ever had any, and nobody has played them since
+## version 115 (the new bodies wear no armour you can see yet, whatever its metal: it waits for proper art).
+##
 ## Nothing in here is random, and it knows nothing about the screen.
 
 ## Where armour is worn, top first.
@@ -42,17 +48,31 @@ const PIECES := {
 	"copper_helm": {"name": "Copper helm", "slot": "head", "make": "copper", "text": "A polished copper helm with an engraved brow, made at the anvil. Worn on your head, it guards you."},
 	"copper_mail": {"name": "Copper breastplate", "slot": "body", "make": "copper", "text": "Polished copper plate with shoulder plates, made at the anvil. Worn on your body, it guards you."},
 	"copper_boots": {"name": "Copper leg plates", "slot": "legs", "make": "copper", "text": "Polished copper thigh, knee and shin plates, made at the anvil. Worn on your legs, they guard you."},
+	# Bronze: the Bible's names. Texts: Claude's.
+	"bronze_sword_helm": {"name": "Bronze sword helm", "slot": "head", "make": "bronze", "text": "Narrow-eyed, for a sharp look at weak spots. With a sword in hand you crit a little more."},
+	"bronze_hammer_helm": {"name": "Bronze hammer helm", "slot": "head", "make": "bronze", "text": "Horned and heavy. With a hammer in hand your blows shove a little harder."},
+	"bronze_bow_helm": {"name": "Bronze bow helm", "slot": "head", "make": "bronze", "text": "Open at the front, for a clear aim. With a bow in hand you reload a little faster."},
+	"bronze_staff_helm": {"name": "Bronze staff helm", "slot": "head", "make": "bronze", "text": "A light circlet. With a staff in hand your mana comes back a little faster."},
+	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "All plate and one slit. It guards you more than the others, whatever you fight with."},
+	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate for fighting close, made at the anvil. Nothing else guards so well."},
+	"bronze_scale_coat": {"name": "Bronze scale coat", "slot": "body", "make": "bronze", "text": "Bronze scales sewn on a large hide, made at the anvil. Worn on your body, it guards you."},
+	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze plates that move as you do. They guard you, and your dodge goes a quarter further."},
+	"bronze_leggings": {"name": "Bronze-studded leggings", "slot": "legs", "make": "bronze", "text": "Soft hide with bronze studs. They guard you, and you can dodge once more."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)
 const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
-## The pieces made at the anvil (version 86), tin then copper.
-const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots"]
+## The pieces made at the anvil (version 86), tin, copper, then bronze.
+const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots",
+	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
+	"bronze_cuirass", "bronze_scale_coat", "bronze_legplates", "bronze_leggings"]
 
 ## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95;
 ## until then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
 static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
-	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2}
+	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2,
+	"bronze_sword_helm": 4, "bronze_hammer_helm": 4, "bronze_bow_helm": 4, "bronze_staff_helm": 4, "bronze_guard_helm": 6,
+	"bronze_cuirass": 6, "bronze_scale_coat": 4, "bronze_legplates": 3, "bronze_leggings": 2}      # (bodies and legs: the Bible's; helms: Claude's)
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
@@ -75,7 +95,7 @@ static func slot_of(id: String) -> String:
 	return str(PIECES[id]["slot"]) if PIECES.has(id) else ""
 
 
-## Its metal: "scrap", "tin" or "copper" ("" if it is not armour).
+## Its metal: "scrap", "tin", "copper" or "bronze" ("" if it is not armour).
 static func make_of(id: String) -> String:
 	return str(PIECES[id]["make"]) if PIECES.has(id) else ""
 

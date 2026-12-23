@@ -292,7 +292,7 @@ func _draw_hud() -> void:
 		else:
 			var full_pip := Art.texture("hud/pip_full.png")
 			var empty_pip := Art.texture("hud/pip_empty.png")
-			for d in maxi(p.DODGE_MAX_CHARGES, p.dodge_charges):
+			for d in maxi(p.dodge_most(), p.dodge_charges):
 				var at := Vector2(bar.x + 2 + d * 10, y + 15 + drop)
 				var have: bool = d < p.dodge_charges
 				if full_pip == null or empty_pip == null:
@@ -300,7 +300,7 @@ func _draw_hud() -> void:
 					continue
 				panel.draw_texture(full_pip if have else empty_pip, at)
 				# The next charge fills in as it comes back.
-				if d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
+				if d == p.dodge_charges and p.dodge_charges < p.dodge_most():
 					var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
 					panel.draw_texture(full_pip, at, Color(1, 1, 1, back * 0.55))
 		# Which weapon is in their hand, where they can swap (between the dodge pips and the number).
@@ -652,13 +652,13 @@ func _draw_fresh(p) -> void:
 	var under := Vector2(x + NUMBER_X, y + 10.0)
 	if p.is_down:
 		Plain.text(panel, under, "Knocked out", "text", Color(EMBER, fade))
-	elif p.DODGE_MAX_CHARGES > 1 or p.dodge_charges < p.DODGE_MAX_CHARGES:
-		for d in maxi(p.DODGE_MAX_CHARGES, p.dodge_charges):
+	elif p.dodge_most() > 1 or p.dodge_charges < p.dodge_most():
+		for d in maxi(p.dodge_most(), p.dodge_charges):
 			var at := under + Vector2(3.0 + d * 8.0, 5.0)
 			var have: bool = d < p.dodge_charges
 			panel.draw_circle(at, 2.5, Color(0, 0, 0, 0.5 * fade))
 			panel.draw_circle(at, 2.0, Color(Plain.CREAM, fade) if have else Color(0.35, 0.33, 0.31, 0.8 * fade))
-			if not have and d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
+			if not have and d == p.dodge_charges and p.dodge_charges < p.dodge_most():
 				var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
 				panel.draw_circle(at, 2.0, Color(Plain.CREAM, back * 0.55 * fade))
 	_draw_ability_bar(p)

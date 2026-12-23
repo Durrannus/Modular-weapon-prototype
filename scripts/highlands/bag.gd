@@ -61,7 +61,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
 	# Version 97: the smelter mixes it once Pip's bronze blueprint is bought (stations.gd).
-	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze tools and weapon parts at the anvil.",
+	"bronze_bar": "Copper and tin, mixed at the smelter. For bronze armour, tools and weapon parts.",
 	"passive_blank": "At the forge: infuse it into a passive rune, break it down for Memory, or hand it over.",
 	# Version 124 (Darren, 14 December): the hoard's one stone is carried to the forge and handed in for everybody.
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
@@ -73,9 +73,9 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"scabious": "A flower of the moor. No potion asks for it yet.", "eyebright": "A flower of the moor. No potion asks for it yet.",
 	# What the wildlife leaves (version 85).
 	"hide_small": "A rock hare's hide. Pip sews the Hide Pack from them.",
-	"hide_large": "A mountain goat's hide. Pip sews the Hide Satchel from them; and for his goat-hide rug, at the workbench.",
+	"hide_large": "A mountain goat's hide. For Pip's Hide Satchel and goat-hide rug, and light bronze armour.",
 	"gut": "From a rock hare. For the Gut String, and for Pip to sew packs with.",
-	"goat_horn": "A mountain goat's horn. The waystones farthest from your forge are mended with one.",
+	"goat_horn": "A mountain goat's horn. For heavy bronze armour, and mending the far waystones.",
 	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). A piece to lay on a floor since his room.
 	"goat_rug": "For Pip's floor. Put it on the bar and lay it in his room, or give it to him in his shop: he teaches bronze for it.",
 	"feather": "From a ptarmigan. For fletching arrows at the anvil, and for the Night-eye potion.",
