@@ -199,6 +199,8 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands: put a chest down at the base (version 97): pick it on the equipment bar and use it; it stands in front of you | Its number, then left click | D-pad left or right to it, then X or right trigger |
 | At a chest put down at the base (version 97): put the stack under the cursor in, or take one out; take everything | E, Enter or left click; Q | A; Y |
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
+| In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
+| The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
@@ -511,6 +513,24 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Version 149 in short: the new opening, small places on the moor, the smith and Pip do more, lighter fights (23 December)
+
+The places thread made this, with the base building thread's lighter fights, on version 148.
+
+- **The new opening plays**: the dream of the anvil, the boat, the storm and the wreck, 34 seconds, with sounds and quiet music. Darren saw it without sound: *"Yeh for now it's fine, needs better sound effects and visuals. And maybe some background low volume music"*. **He has not heard its sounds or its music yet.** The old one is still there: Start, Lab, page Forge guardian, "The tutorial's opening", "The old opening, the storm at sea" to 1.
+- **Four kinds of small places on the moor**, two or three of each: a shepherd's hut you walk into, a woodcutter's shelter, a broken cart, a hunter's hide with a goat in a pen. Something to take at each.
+- **Little streams** with a small waterfall, where bottles are filled.
+- **The smith remakes a weapon part in a better metal** when you walk up to him, with the bars you carry or that lie in chests near him. **Pip buys spare found parts** (X or T in his shop).
+- **Three side quests**, never on the goal line: the keepers' tongs for the smith, three parts sold to Pip, the pack and the satchel sewn by him.
+- **The moor's last old pictures are gone**: rubble, bones, barrels, scrap heaps, marker posts, and the copper in the Fault.
+- **At least six trees near the cave**, in new worlds only.
+- **Fights cost the machine about 30% less** (7.9 to 5.6 ms a tick). Nothing about a fight changed.
+- **Start closes the inventory** even straight after opening it. Two of the Shale Wyrm's acid pools over each other no longer hurt twice as fast.
+
+**Worlds you already have** get the places, the streams, the quests and the pictures. They keep clear of whatever you have dug or built, and the save remembers where they lie. Those worlds get no new trees near the cave, and no land is laid out again. A Forge Spark that would lie under one of them, or in rock nobody can break, lies elsewhere.
+
+**Stand-in pictures:** the opening, the places, the streams, the tongs, and the moor's new pictures but the barrel. The streams have no sound yet. **Claude's numbers and words:** all of them but the Bible's; the lists are in the sections below and under "Choices made here that nobody has confirmed".
+
 ## Version 148 in short: the move of putting things down, and a forge room that is switched off (23 December)
 
 The base building thread made this on version 147's join.
@@ -521,7 +541,7 @@ The base building thread made this on version 147's join.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
-## What a fight costs the machine (23 December, not yet numbered)
+## What a fight costs the machine (version 149, 23 December)
 
 A big fight took 7.5 to 8.4 ms of the 8 ms a tick may take, too near for a Steam Deck. Measured with Godot's script
 profiler (`godot --headless -d --profiling ...`), most of that was not the fight: two hounds cost nearly as much as ten
@@ -1031,7 +1051,7 @@ It is the Game Bible's Fault (Highlands doc, "Places and quests").
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
-## Trees near the cave, the controller's buttons in one place, Start closes the inventory (the places builder's fourteenth batch, 23 December; no version number yet)
+## Trees near the cave, the controller's buttons in one place, Start closes the inventory (the places builder's fourteenth batch, version 149, 23 December)
 
 **Trees near the cave.** In 60 of 100 worlds fewer than three trees stood within 30 tiles of the cave mouth, in 13 none.
 A **new** world now has at least six there that can be walked to, in little groves on open moor, off the paths, never in
@@ -1057,7 +1077,7 @@ Inside a menu, A, B, X, Y and the cross are still the menu's own.
 Built in `scripts/highlands/near_home.gd` (trees, heaps) and `scripts/input_setup.gd` (`is_pad`, `pad_button`,
 `pad_down`). Checks: `tests/highlands_home.gd`, `tests/pad_buttons.gd`.
 
-## The new opening: the dream, the boat and the wreck (the places builder's thirteenth batch, 23 December; no version number yet)
+## The new opening: the dream, the boat and the wreck (the places builder's thirteenth batch, version 149, 23 December)
 
 **It plays now.** Darren saw the film on 23 December: *"Yeh for now it's fine, needs better sound effects and visuals. And
 maybe some background low volume music"*. The old 23-second opening can still be seen with the lab's *Forge guardian >
@@ -1084,7 +1104,7 @@ music. The music is on the Music slider, the rest on the Sounds slider, and all 
 
 Left out: making your character (the Bible has it here; it is a piece of work of its own).
 
-## Small sites, little streams and side quests (the places builder's eleventh batch, 23 December; no version number yet)
+## Small sites, little streams and side quests (the places builder's eleventh batch, version 149, 23 December)
 
 The Bible: *"two or three of each per world, only where they make sense; nothing is just decoration: there is always
 something to take"*, and *"little waterfalls and streams across the moor (not by the forge), where early players fill
@@ -1134,7 +1154,7 @@ bottles before they build a well"*. None of the side quests is ever on the goal 
 **All the new pictures are stand-ins** (`tools/new_art/make_sites.py`, `make_streams.py`), and the streams have no sound yet.
 Checked by `tests/highlands_sites.gd` and `tests/highlands_errands.gd`, in `tests/run.sh`'s Highlands.
 
-## The moor's last old pictures (the places builder's twelfth batch, 23 December; no version number yet)
+## The moor's last old pictures (the places builder's twelfth batch, version 149, 23 December)
 
 The Overseer: *"The moor's old pictures (memory known-bugs, first open item): the old-kit rubble and bones repainted in the
 painted look, seated in the ground, and the Fault bowl's evenly spread pebbles made uneven."*
@@ -3254,9 +3274,9 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**Trees near the cave and the buttons (the places builder's fourteenth batch, no version number yet).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
+**Trees near the cave and the buttons (the places builder's fourteenth batch, version 149).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
 
-**The new opening (the places builder's thirteenth batch, no version number yet).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; how the sounds fade when it is skipped (when each comes and how loud is the sound thread's Claude's); the boat's bow on the reef for the "Shipwrecked" card; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
+**The new opening (the places builder's thirteenth batch, version 149).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; how the sounds fade when it is skipped (when each comes and how loud is the sound thread's Claude's); the boat's bow on the reef for the "Shipwrecked" card; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
 
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
@@ -3270,7 +3290,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The moor's last old pictures (the places builder, 23 December).** The Overseer's: repainting the rubble and the bones, and the pebbles uneven. Claude's: doing the barrels, the scrap heaps, the marker posts and the Fault's copper with them; three shapes of rubble and of bones; what each is put together from; pebbles in patches about three tiles across with a few by themselves; all the stand-in pictures.
 
-**Small sites, streams and side quests (the places builder, 23 December).** The Bible's: the four sites, how many and what they are for; the streams away from the forge; reforging in steps, bars only for a made part, bars and Memory for a found one, a tenth weaker; the three quests and what the tongs save. Claude's: what each chest and crate holds; nine logs; the axe only for a plain axe's owner; the pen with one goat; the bothy you walk into; five to seven streams; that the smith does it when you walk up to him, not at the forge; the Memory prices (40, 80 and 120, doubled for bronze); that a remade part which would come out weaker is not offered; what Pip pays (8, 20, 45) and that he buys found parts only; a quarter more after three; 30 Memory a quest; where the tongs lie. The words below are Claude's too, and nobody has spoken them.
+**Small sites, streams and side quests (the places builder, version 149).** The Bible's: the four sites, how many and what they are for; the streams away from the forge; reforging in steps, bars only for a made part, bars and Memory for a found one, a tenth weaker; the three quests and what the tongs save. Claude's: what each chest and crate holds; nine logs; the axe only for a plain axe's owner; the pen with one goat; the bothy you walk into; five to seven streams; that the smith does it when you walk up to him, not at the forge; the Memory prices (40, 80 and 120, doubled for bronze); that a remade part which would come out weaker is not offered; what Pip pays (8, 20, 45) and that he buys found parts only; a quarter more after three; 30 Memory a quest; where the tongs lie. The words below are Claude's too, and nobody has spoken them.
   The smith: "Bring me a part and the metal, and I'll make it again in something better." "It would take less if I had the keepers' tongs. The last of them worked up at the old quarry. Nobody carried them home." "These are the ones. Look at that, they still close true." "I'll waste a third less with these in my hand."
   Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
