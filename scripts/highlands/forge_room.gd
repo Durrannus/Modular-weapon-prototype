@@ -1,7 +1,8 @@
 extends Node
 ## THE FORGE ROOM (23 December 2026). The Game Bible (Weapons doc, "The forge and forge spirit"; Darren, 15 December): the
-## forge is "a room you go down into, not a door you click", and everything of the forge happens there. BEHIND A LAB
-## SWITCH THAT IS OFF (`ON`): until Darren has seen it, the door by the cave opens the forge's screen as it always did.
+## forge is "a room you go down into, not a door you click", and everything of the forge happens there. The door by the
+## cave leads down into it since version 150 (Darren, 23 December: "Replace door"). The lab's switch (`ON` 0) brings back
+## the door that opened the forge's screen where you stood; playing online still has that one.
 ##
 ## THE ROOM is the tutorial cave's forge room with its forge awake: its own painted ground, forge, anvil and braziers
 ## (art/cave/), and the thread rack. You come down the stairs you once went up. What is done where (`SPOTS`):
@@ -36,7 +37,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const TILE := 32.0
 const SCREEN := Vector2(640, 360)
 
-static var ON := 0.0                 # the lab's switch: 1 = the door by the cave leads down into the room
+static var ON := 1.0                 # the lab's switch: 1 = the door by the cave leads down into the room, 0 = the old door
 static var FADE := 0.16              # seconds into the dark, and as long out of it
 static var FIRE := 0.80              # how bright the forge's light is with no thread restored ...
 static var BRIGHTER := 0.11          # ... and how much each thread adds
@@ -279,6 +280,8 @@ func _follow(i: int) -> void:
 	var p = players[i]
 	var d = doubles[i]
 	d.worn_look = p.worn_look
+	if is_instance_valid(d.spirit) and is_instance_valid(p.spirit):
+		d.spirit.on_hud = p.spirit.on_hud      # (where the spirit hovers by the bar, there is not a second one at their shoulder)
 	if int(_stamp[i]) != p.weapon_stamp:
 		_stamp[i] = p.weapon_stamp
 		d.set_weapon(p.weapon)

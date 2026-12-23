@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks for the forge room (scripts/highlands/forge_room.gd) and breaking spare parts down (salvage.gd,
-## ui/salvage_page.gd): the switch is off and the door is what it was; going down and up; what the land makes of a player
-## who is down there; the walls; what each thing in the room does, on keys and on a controller; the threads and the fire;
+## ui/salvage_page.gd): the door leads down (and with the lab's switch at 0 it is what it was); going down and up; what
+## the land makes of a player who is down there; the walls; what each thing in the room does, on keys and on a controller; the threads and the fire;
 ## two players coming and going by themselves; a squad that is moved; what a part gives and when it asks first.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_forge_room.gd [-- only=door|stay|things|two|salvage]
 
@@ -70,7 +70,6 @@ func _run() -> void:
 	for part in ["door", "stay", "things", "two", "salvage"]:
 		if only == "" or only == part:
 			await call("_" + part)
-	ForgeRoom.ON = 0.0
 	print("%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -89,7 +88,8 @@ func _down(g, i := 0) -> void:
 
 
 func _door() -> void:
-	_check(ForgeRoom.ON == 0.0, "the forge room waits behind its switch")
+	_check(ForgeRoom.ON == 1.0, "the door by the cave leads down into the forge room (Darren, 23 December: \"Replace door\")")
+	ForgeRoom.ON = 0.0
 	var g = _game()
 	await _frames(20)
 	g._use_forge(0)
@@ -98,6 +98,7 @@ func _door() -> void:
 	g.hall.close()
 	_check(g.room.room == null, "nothing of the room is made")
 	await _end(g)
+	ForgeRoom.ON = 1.0
 
 
 func _down_at(g, tile: Vector2) -> void:
@@ -132,6 +133,9 @@ func _stay() -> void:
 	p.take_damage(30.0)
 	_check(p.hp == hp, "nothing up there can hurt you")
 	_check(room.doubles[0].weapon == p.weapon, "your weapon is in your hand")
+	p.spirit.on_hud = true            # (what the game's bars do in a window)
+	await _frames(2)
+	_check(room.doubles[0].spirit.on_hud, "the forge spirit hovers by the bar down here too, and there is no second one")
 	g.swap_weapon(0, "bow")
 	await _frames(2)
 	_check(room.doubles[0].weapon == p.weapon, "and is still yours when you change it")

@@ -114,12 +114,14 @@ func _rows() -> void:
 		if font != null:
 			var w := font.get_string_size(str(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
 			_check(w <= LabScreen.LABEL_W, "%s: its name fits its column (%d of %d)" % [who, w, LabScreen.LABEL_W])
-		# One step up and one back down is where it started: no number drifts.
-		Lab.nudge(id, 1)
-		_check(Lab.is_changed(id) or is_equal_approx(d, float(row["hi"])), "%s: a step up changes it" % who)
-		_check(Lab.value(id) <= float(row["hi"]) + 0.0001, "%s: a step up stays inside its limit" % who)
-		Lab.nudge(id, -1)
-		_check(not Lab.is_changed(id), "%s: a step up and a step down is the game's own number again (%s, was %s)" % [who, Lab.value(id), d])
+		# One step up and one back down is where it started: no number drifts. (One that is at its top already, such as a
+		# switch that is on, goes down first.)
+		var way := -1 if is_equal_approx(d, float(row["hi"])) else 1
+		Lab.nudge(id, way)
+		_check(Lab.is_changed(id), "%s: a step changes it" % who)
+		_check(Lab.value(id) <= float(row["hi"]) + 0.0001 and Lab.value(id) >= float(row["lo"]) - 0.0001, "%s: a step stays inside its limits" % who)
+		Lab.nudge(id, -way)
+		_check(not Lab.is_changed(id), "%s: a step there and a step back is the game's own number again (%s, was %s)" % [who, Lab.value(id), d])
 		if show:
 			print("  %-16s %-34s %-52s %s" % [row["page"], row["group"], row["label"], Lab.words(id, d)])
 	for page in Lab.PAGES:

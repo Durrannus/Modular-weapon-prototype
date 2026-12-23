@@ -192,7 +192,7 @@ var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), us
 var was_busy := false
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
-var room                        # the forge room under the door by the cave (forge_room.gd: behind a lab switch)
+var room                        # the forge room under the door by the cave (forge_room.gd)
 var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
@@ -1295,8 +1295,8 @@ func _draw_note() -> void:
 	note_panel.draw_string(f, Vector2(x, NOTE_Y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(Color("#f06a40") if save_failed else Color("#8ba688"), alpha))
 
 
-## The forge is down the stairs. Until the base is built, using the cave mouth opens the forge's screen where you
-## stand (scripts/ui/forge_hall.gd): give your Memory, the role trees, and the way on to the weapons and runes.
+## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
+## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
 ## (Online, which is on hold, there are no levels yet: the cave mouth opens the weapons as it always did.)
 func _use_forge(i: int) -> void:
 	if Net.online():

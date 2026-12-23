@@ -201,6 +201,7 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
+| In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
@@ -513,13 +514,23 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Bronze armour (23 December, not yet numbered)
+## Version 151 in short: bronze armour (23 December)
 
-- **NO ARMOUR IS SEEN ON THE MAN OR THE WOMAN YET, whatever its metal**: the worn pictures were drawn for the old crew, and
-  there have been none since version 115. It waits for proper art (3 January).
-- Bronze needs Pip's teaching first (for the goat-hide rug).
-- A weapon's helm helps only with that weapon in hand.
-- The studded leggings give a second dodge in a row.
+The base building thread made this on version 150.
+
+- **No armour is seen on the man or the woman yet, whatever its metal.** What it does works; how it looks waits for proper art (3 January).
+- **Bronze armour is made at the anvil**: five helms, two for the body, two for the legs. Pip has to teach you bronze first, for the goat-hide rug.
+- **A weapon's helm helps only with that weapon in hand**: the sword's gives more crits, the hammer's more knockback, the bow's a faster reload, the staff's faster mana. The guard helm just guards more.
+- **The studded leggings give a second dodge in a row.** The legplates make a dodge go a quarter further.
+- **The scale coat guards 5.** That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
+
+**Characters you already have** keep what they wear. The Shale Wyrm is not changed: a fight with it is about as long in bronze as in copper.
+
+**Stand-in pictures:** the nine pieces' icons, in a browner bronze Darren has not seen. **Claude's numbers** are listed below and under "Choices made here that nobody has confirmed".
+
+To try it: the lab, page "Inventory", group "Bronze armour (test)".
+
+## Bronze armour (version 151, 23 December)
 
 The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bronze:
 
@@ -544,7 +555,26 @@ bronze-armour-v2 (stand-ins until Darren has seen them), `tools/new_art/make_bro
 armour (test)". Checks: `tests/highlands_bronze.gd` (`only=pieces|anvil|helms|legs|saved`);
 `tests/bot/wyrm_duel.gd -- armour=copper|bronze`.
 
-## The Game Bible's small missing things (23 December, not yet numbered)
+## Version 150 in short: fuller nights, stashes and the Dowsing Rod, and the forge is a room (23 December)
+
+The base building thread made this on version 149's join: the small things the Game Bible has and the game had not. Darren's word on the forge room of version 148 is in it too.
+
+- **The nights are fuller.** Two or three bats now and then on the open moor. A hunting pack is four hounds, and five far out, where it was three. Goblins mostly sit round their fires. Nobody hits harder than before.
+- **The door by the cave leads down into the forge's room** (Darren: *"Replace door"*). At the bottom of the stairs, walk to what you want: the forge for its screen, the anvil for weapons and runes, the trough to break spare parts down into Memory, the stairs to go up again. The threads you have restored hang on a rack, and the fire is brighter with each.
+- **Bundles tied up at the foot of the rocks**, up to five a land, each with an accessory in it.
+- **The Dowsing Rod can be found and works**: worn, it hums, and what is hidden near you glints.
+- **Pip sells more once Rattlecrown is beaten**: a second accessory, and a map with a buried cache on it. His stock scrolls. Buried caches hold Memory too.
+- **Feathered Boots** at the workbench, from the Wanderer's Boots and five feathers: 10% faster in all.
+- **Now and then a goblin or a hound far out is an elite** that is not one as a rule.
+- **Nib barks at hidden rooms.** A smelter with no fuel shows the picture of wood. After Rattlecrown the goal says "Return to the forge."
+
+**Worlds you already have** get all of it. The bundles are laid the first time a world is opened, clear of whatever you have dug or built, and the save keeps where they lie. Nothing else on the land moves. A chest you have not opened yet may hold a different accessory, because the Dowsing Rod is among them now.
+
+**Stand-in pictures:** the bundle, the rod, the boots, the map and its cross, the glints, and the forge room's rack. **Claude's numbers:** all of them but the Bible's; they are listed below and under "Choices made here that nobody has confirmed".
+
+To change them: the lab, page "Players", group "Night in the Highlands", for the bats and the packs ("Hounds in a hunting pack", "Hounds in one, far out", "Then some come every (0 = none)"); to have the old door back, the same page, "The forge room", "The door leads down into it" to 0.
+
+## The Game Bible's small missing things (version 150, 23 December)
 
 The Bible's pages were read against the game line by line. These were written there and not built:
 
@@ -595,12 +625,12 @@ The places thread made this, with the base building thread's lighter fights, on 
 
 **Stand-in pictures:** the opening, the places, the streams, the tongs, and the moor's new pictures but the barrel. The streams have no sound yet. **Claude's numbers and words:** all of them but the Bible's; the lists are in the sections below and under "Choices made here that nobody has confirmed".
 
-## Version 148 in short: the move of putting things down, and a forge room that is switched off (23 December)
+## Version 148 in short: the move of putting things down, and a forge room that was switched off (23 December)
 
 The base building thread made this on version 147's join.
 
 - **Putting something down has a move.** You bend and set it on the ground: chests, stations, furniture and doors. Walls and floors are laid without it, so building stays quick. This is what you meet without doing anything.
-- **A forge room you walk down into, OFF until Darren says yes.** To try it: press Start, choose Lab, page Players, "The forge room", turn "The door leads down into it" to 1, then use the door by the cave. Turn it back to 0 for the old door.
+- **A forge room you walk down into, OFF in that version.** Darren said yes on 23 December, and since version 150 it is what the door by the cave leads to.
 - **Breaking spare parts down into Memory** comes with the same switch.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
@@ -633,11 +663,11 @@ Checks: `tests/highlands_creatures.gd` `_unseen`.
 
 **Every new picture here is a stand-in.**
 
-### The forge room (behind a lab switch that is off)
+### The forge room (what the door by the cave leads to since version 150)
 
-Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. **Until Darren has seen it the door by the cave works as it always did.**
+Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. In version 148 it waited behind a lab switch. On 23 December Darren said *"Replace door"*, and since version 150 the door by the cave leads down into it.
 
-**To try the room:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" from 0 to 1. Close the lab and use the door by the cave. Turn it back to 0 for the old door.
+**To have the old door back:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" to 0. The door then opens the forge's screen where you stand, as it did until version 149.
 
 - The room is the tutorial cave's forge room with its forge awake: the same painted ground, forge, anvil, trough, braziers and stairs. New is the timber rack to the left of the forge.
 - **What is done where.** The forge: its own screen (banking Memory, blank stones, handing in threads and the active blank, Forge Sparks, the Warhorn, the role trees). The anvil: weapons and runes straight away. The trough: spare parts broken down. The stairs: up again. The goal's words at the door ("... the Twice thread to hand in") stand at the forge down there.
@@ -655,7 +685,7 @@ Darren, 15 December: the forge is *"a room you go down into, not a door you clic
 
 The Bible: *"spare found parts break down into Memory ... rarer parts give more; uniques ask first"*, and breaking down a part *"used in a preset warns first, naming the preset."*
 
-- A page of the forge's screen, from its row "Break down spare parts" or the trough. It is there only with the forge room's switch on.
+- A page of the forge's screen, from its row "Break down spare parts" or the trough. It goes with the forge room: with the lab's old door it is not there.
 - It lists the found parts the forge keeps for you, the commonest first: common gives 15 Memory, rare 40, epic 90, legendary 200. The Memory goes to what you carry.
 - A part in a preset says which, and has to be pressed twice. So do epic and legendary parts. A part in a weapon you carry has to come out first. Made parts are not on the list: they were only bars.
 
@@ -3072,7 +3102,7 @@ The Game Bible decides the rules ("Levelling and specializations", 11 November; 
 
 - **Memory is a bar** under your health bar. It is full when you carry what the forge still needs from you for the next level, and the words ENOUGH FOR A LEVEL show over your head the moment it fills. The number that stood in the purse in version 44 is gone from there; the forge's screen says exactly how much you carry.
 - **The squad's level** is the number in the bronze roundel at the top middle of the screen. A new world starts at level 0.
-- **The forge.** Use the cave mouth (E, or A on a controller) and the forge's screen opens, with the game standing still: **Give your Memory**, **Role trees**, **Weapons and runes** (the forge screen there has always been) and **Leave**. The cave mouth's prompt says when you have a point to spend or carry enough for a level. Giving pours everything you carry into the forge's meter.
+- **The forge.** Use the cave mouth (E, or A on a controller), and since version 150 go to the forge in the room below, and the forge's screen opens, with the game standing still: **Give your Memory**, **Role trees**, **Weapons and runes** (the forge screen there has always been) and **Leave**. The cave mouth's prompt says when you have a point to spend or carry enough for a level. Giving pours everything you carry into the forge's meter.
 - **What a level costs.** Level 1 needs 100 Memory and every level after it 300 more: 400 for level 2, 700 for level 3, and 3,500 in all for level 5, which is where the Bible wants the squad when it meets the Highlands' boss. Level 20 is the last. What is over after a level stays in the meter towards the next. (Until version 51 each level was 100 more, 1,500 in all for level 5: right for the inner ring alone, too cheap once the middle and outer rings were filled. See "What a level costs, against the whole land" below.)
 - **With two players the forge needs that much from each of them.** Everyone gets a full share of every chest and every kill, so if the forge asked for one amount from the whole squad, four players would level four times as fast as one. This way a squad levels at the pace one player would alone, and the screen says both numbers ("80 of 1400 Memory. It needs 1320 more for level 3: 660 from each of you.").
 - **A new level.** The meter runs up and rings, the level is seen to land on every player, everyone has a point to spend, and the forge says a line. Its six lines are **stand-ins**, written only from what the Bible already says about the forge (the keepers, the quarry's tin and copper, the bells in the gorge, the watch on the hill, that it was put to sleep). The story is Darren's: they are his to rewrite.
@@ -3302,7 +3332,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 - **Ore (version 38).** Tin and copper are veins running through the rock, never dots stuck on it. Darren on 21 November: "No no I want it like veins through the rock", then "Make it so that it doesn't show all the way through the dark, and fades into fog of war"; on 22 November, of the art thread's sheet: "Ok on veins look". A vein is a seam two pixels wide, silver for tin and orange for copper, with small pockets and hairline forks and a dark crack along its upper side. It crosses the dark top of the rock, goes over the edge and runs down the lit face to the ground. It is bright on the face and plain near the edge of the top, then it thins, breaks up and is gone about a tile into the dark. So you see ore where rock meets open ground, and the heart of a hill shows nothing until somebody digs towards it. Besides the four by the base there is ore on the edge of under half the open places, always in a sealed one, and about two dozen clusters hidden deep in the rock (about 78 clusters in a world, about 50 of them in sight). **Brighter since version 40** (Darren, 22 November: "make the pre shine a little more"): the art thread raised the seam one step of its ramp on the lit face and near the edge of the top, gave copper a sixth, palest colour, and put small glints of the palest colour in the pockets and here and there along the seam. It still fades out a tile into the dark, and nothing moves. Version 41 is the art thread's second pass: the project's review found that copper had hardly changed, so copper is lifted again, by about as much as tin was. Since version 40 it can be mined.
 - **On the land.** Grass in three tones with a tuft on nearly every tile, long grass in the hollows, against the rock and in patches of its own, and flowers in drifts (pale, pink and yellow, each drift one colour); scree, small stones lying at the foot of the rock in some stretches; heather and sage scrub as separate bushes that never touch, thick in the middle of a patch and thin at its edge; here and there a pine or two, a boulder, a gorse bush, bracken at the foot of the rock, and rarely a standing stone, a cairn, a stump or bones; a small tarn in some places, with reeds; and some life in about one place in three: a few cattle, a hare, two or three crows. Things that stand on the land are spread thin on purpose (Darren: "don't clutter it"); the richness is in the ground. Pines fade when you walk behind them.
 - **Two named places.** The Old Quarry (in the sector the map's number turns "west" to) has its ground and an old cut with a lantern and a barrel; the Keeper's Watchpost has its ground, a scrap of the keepers' road, two posts and a cairn, and since version 46 its broken waystone. The rest of what belongs in them (the tongs, the journal) comes in later versions.
-- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and the forge's screen opens (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
+- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and you go down into the forge's room (since version 150). The forge there opens the forge's screen (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
 - **Not there yet:** backpacks, the workbench, the smelter and anvil, the role trees' perks below the signature ones, revives, the smith's two quests, Pip's room, the Scrapyard's crane, kennels and waystone, quests for the middle and outer rings' places, a map screen, and music of its own (the calm cave tune plays for now).
 
 ### How it is made
@@ -3344,13 +3374,11 @@ These are Claude's, and Darren can overturn any of them.
 
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
-**The forge room, spare parts, putting things down (version 148, 23 December).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+**The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
-**Bronze armour (23 December, not yet numbered).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
+**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
-**The Bible's small missing things (23 December, not yet numbered).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
-
-**The forge room, spare parts, putting things down (23 December, not yet numbered).** Darren's: a room you go down into; an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+**The Bible's small missing things (version 150, 23 December).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 
 **The weapons batch (the places builder, 22 December).** Darren's: *"again i want them feeling different for all types"*; bow skills with no shot need one; the hammer should not wobble; a weapon at the forge should not change size with its parts; a little arrow as part of the circle to show which way threads and runes work; every weapon's moves to look the way they hit. Claude's: every new number (damage a second kept within a tenth of each weapon's middle type); an active rune worth the square root of the gap between types; quivers of 5 to 26 arrows; a quarter of a second's draw for a bow rune; dull arrows on every seat, lit ones on a thread at work; the one size; which drawn blow each move will use.
 
