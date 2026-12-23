@@ -507,7 +507,20 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Potions: water in bottles, the brewing stand, and four that help for a while (23 December, not yet numbered)
+## Version 144 in short: waystones, granite, potions, Cairn Field, the Fault, four unique weapons, the keepers' pages (23 December)
+
+Two builders made this version side by side; the base building thread joined it, and it was checked and numbered as one. Each part has its own section below, in this order:
+
+- **Potions**: bottles, water, the brewing stand, the well, moor moss, and four potions that help for three minutes.
+- **Getting around**: up to eight waystones to mend, granite for the bronze pickaxe, and the rest of Pip's shop. **Pip sews the Hide Pack and the Hide Satchel now, not the workbench.**
+- **The four unique weapons**: shuffled over ten hard-to-reach chests, each with an effect of its own.
+- **The Fault**: the rockfall, the blood altar's three waves and the crystal cavern.
+- **The keepers' pages**: four writings to find for the smith.
+- **Cairn Field**: the grid, the carved stone and the vault.
+
+**The helper file (`aldervast_land.dll`) is a new one again**: it paints granite. Use the one that comes with this version.
+
+## Potions: water in bottles, the brewing stand, and four that help for a while (version 144, 23 December)
 
 The Bible: potions are short buffs, all of them indirect, no damage potions; *"brewed at the Brewing Stand"* in *"a glass bottle of water"*, with heather and one special thing. **Every picture here is a stand-in.**
 
@@ -539,7 +552,7 @@ The Bible: potions are short buffs, all of them indirect, no damage potions; *"b
 
 Checks: `tests/highlands_potions.gd` ("only=" runs one part).
 
-## Getting around: the waystones, granite, and the rest of Pip's shop (23 December, not yet numbered)
+## Getting around: the waystones, granite, and the rest of Pip's shop (version 144, 23 December)
 
 The Bible: *"Fast travel for every player, not a perk. Old keeper stones found broken and repaired with materials you carry; every repaired stone links to all others and to the forge."* *"Cost rises with distance from the forge, not by ring; stones are spread out (no two close)."* And granite *"needs a bronze pick; it hides sealed pockets, the Deep Quarry and better chests."*
 
@@ -749,9 +762,9 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 **A stutter in fights, found while building (23 December).** Enemies ask a map of ways how to get to you. Where something put down since the land was made (the Quarry's rockfall) stood between two big stretches of ground, that map was worked out afresh at every question, about a tenth of a second each, once a second in a fight. It is worked out once now. On one of the lands tried, a long fight went from 24 thousandths of a second a tick to 5.
 
-## The four unique weapons: where they lie and what they do (the places builder's eighth batch, 23 December; no version number yet)
+## The four unique weapons: where they lie and what they do (the places builder's eighth batch, version 144, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's table of zone uniques (Weapons doc, "Parts, rarity and loot"). Until now three of the four lay nowhere, and did nothing of their own.
+It is the Game Bible's table of zone uniques (Weapons doc, "Parts, rarity and loot"). Until now three of the four lay nowhere, and did nothing of their own.
 
 **Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault, the Fault's cavern and the Deep Quarry's hoard, and six of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
 
@@ -768,9 +781,9 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **Pictures.** The golem and the falling rocks are stand-ins (`tools/new_art/make_uniques.py`, put together from copies of approved stone). The boulders are the elite slinger's approved one.
 - Checked by `tests/uniques.gd` (what they do) and `tests/highlands_uniques.gd` (where they lie), both in `tests/run.sh`.
 
-## The Fault: the altar, the three waves and the crystal cavern (the places builder's seventh batch, 23 December; no version number yet)
+## The Fault: the altar, the three waves and the crystal cavern (the places builder's seventh batch, version 144, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Fault (Highlands doc, "Places and quests").
+It is the Game Bible's Fault (Highlands doc, "Places and quests").
 
 - **The crack** runs through the rock of the outer ring as before, and now glints with copper here and there along its walls.
 - **The rockfall.** Part of the way along, a long stretch has come down, with fallen stones spilled from both its ends, and a line on the screen says the crack runs on behind it. Dig through.
@@ -829,7 +842,7 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 - **EVERY PICTURE OF IT IS A STAND-IN**, made by code (`tools/new_art/make_wyrm.py`): one solid for each part, seen from
   the game's camera in nine headings and five slopes.
 
-## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, 23 December; no version number yet)
+## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, version 144, 23 December)
 
 The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the Greenwood mural. A false trail under the smith twist."*
 
@@ -841,9 +854,9 @@ The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal,
 - **Building.** Nothing can be built on Cairn Field's grid, by its stones or before its vault, on the Fault's way and altar ground, or where the keeper sits.
 - **All its pictures are stand-ins** (`tools/new_art/make_pages.py`). Checks: `tests/highlands_pages.gd`.
 
-## Cairn Field: the grid, the carved stone and the vault (the places builder's sixth batch, 23 December; no version number yet)
+## Cairn Field: the grid, the carved stone and the vault (the places builder's sixth batch, version 144, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Cairn Field (Highlands doc, "Places and quests").
+It is the Game Bible's Cairn Field (Highlands doc, "Places and quests").
 
 - **The grid.** Nine hollows in three rows are cut into bare rock in the middle of the field. You walk over it like any ground.
 - **The carved stone** stands right above it, facing you, with the same nine squares. Five have a mark: two a standing stone, three a stack. The pattern differs from land to land.
@@ -2871,9 +2884,9 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
 
-**Potions (23 December, not yet numbered).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
+**Potions (version 144, 23 December).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
 
-**Getting around (23 December, not yet numbered).** The Bible's: the first waystone at the Old Quarry, one at the Watchpost, the last by the Scrapyard, cost rising with distance, about 80 tiles apart, granite for the bronze pickaxe alone with better chests behind it, boots in their own place, bottles, Pip sewing the pack and the satchel, his line about the stone. Claude's: which other places have a stone; every cost; the Quarry's and the Watchpost's being nearer than 80; a goat's horn or hound fangs far out, one fang from every cliff hound; the map clearing 42 tiles round a mended stone; nobody coming back to live by one, but at the Quarry and the Watchpost; the list, and going at once when there is one way to go; the marks on the maps; his line the second time his shop opens; granite in half the sealed places from 60 tiles out and in lumps from 45; two bronze blows; crushed granite; a chest behind it holding half as much again and a bronze bar; the boots at 40 coins and 5%, a bottle at 2; what you have leaving his stock.
+**Getting around (version 144, 23 December).** The Bible's: the first waystone at the Old Quarry, one at the Watchpost, the last by the Scrapyard, cost rising with distance, about 80 tiles apart, granite for the bronze pickaxe alone with better chests behind it, boots in their own place, bottles, Pip sewing the pack and the satchel, his line about the stone. Claude's: which other places have a stone; every cost; the Quarry's and the Watchpost's being nearer than 80; a goat's horn or hound fangs far out, one fang from every cliff hound; the map clearing 42 tiles round a mended stone; nobody coming back to live by one, but at the Quarry and the Watchpost; the list, and going at once when there is one way to go; the marks on the maps; his line the second time his shop opens; granite in half the sealed places from 60 tiles out and in lumps from 45; two bronze blows; crushed granite; a chest behind it holding half as much again and a bronze bar; the boots at 40 coins and 5%, a bottle at 2; what you have leaving his stock.
 
 **Pip's room (version 143, 22 December).** Darren's: the player builds it, and it needs a table and a chair; the Bible's: about six by six, shut in, a wooden door, a tin lantern, a hare-hide bedroll, the shop shut until then, the goal's words and his line, the rug apart from it. Claude's: his moving in by himself, faded over, at once; only the tin lantern counting as the light; which finished room he takes and where he stands; the list of parts under the goal; the shop shutting while a part is missing; older worlds keeping his shop open; the rest of his words.
 
