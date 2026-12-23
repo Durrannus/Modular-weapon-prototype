@@ -478,6 +478,8 @@ func _ready() -> void:
 		players[i].spawn_point = players[i].position
 		players[i].light.enabled = false      # the small light everyone carries in the cave: it is daylight out here
 	_arm()
+	for i in players.size():
+		ahead_all.call_deferred(i)            # (once everything they carry is there)
 	tools = Tools.new()
 	tools.game = self
 	tools.map = map
@@ -1013,10 +1015,19 @@ func weapon_stats(i: int) -> Dictionary:
 	return {} if hands_empty(i) else builds[i].compute()
 
 
-## Who player i is: the saved character's look and name (game_base.gd).
+## (game_base.gd) A saved character's own look and name.
 func looks_of(i: int) -> Dictionary:
 	var c: Dictionary = characters[i] if i < characters.size() else {}
 	return super(i) if c.is_empty() else {"look": Look.clean(c.get("look"), CHARACTERS[i % CHARACTERS.size()]), "name": Look.clean_name(str(c.get("name", "")))}
+
+
+## (game_base.gd) Up here the tools on the belt too.
+func ahead_all(i: int) -> void:
+	super(i)
+	if tools != null and i < tools.hands.size():
+		for name in tools.belt_sheets(i):
+			look_ahead.want([name], {})            # (`move_sheet` looks at the drawn one to see that it is there)
+			look_ahead.want([name], players[i].look)
 
 
 ## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.

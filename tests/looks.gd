@@ -93,6 +93,12 @@ func _body_sheets(body: String) -> Array:
 	return out
 
 
+## A sheet's list: [the numbers, its colours].
+func _list_of(body: String, rel: String) -> Array:
+	var e: Dictionary = Look._index(body)["sheets"][rel]
+	return [Look._places(Art.ART_DIR + Look.DIR + body + ".bin", int(e["at"]), int(e["bytes"]), int(e["count"])), e["colours"]]
+
+
 func _sheets() -> void:
 	for body in Look.BODIES:
 		var sheets: Dictionary = Look._index(body)["sheets"]
@@ -107,7 +113,7 @@ func _sheets() -> void:
 			var img := _dye(rel)
 			img.convert(Image.FORMAT_RGBA8)
 			var px := img.get_data().to_int32_array()
-			var l := Look._pixels(body, rel)
+			var l := _list_of(body, rel)
 			var ink := Look._inks(l[1], {"body": body}, body)
 			var at := 0
 			var bad := 0
@@ -122,7 +128,7 @@ func _sheets() -> void:
 		# One piece at a time: only its own pixels change, and to where the rule puts them.
 		var rel := "body/%s_walk_down.png" % body
 		var before := _dye(rel)
-		var list := Look._pixels(body, rel)
+		var list := _list_of(body, rel)
 		var piece_at := {}
 		var where := 0
 		for v in list[0]:
@@ -474,6 +480,36 @@ func _game() -> void:
 	var q = g.players[1]
 	_check(p.called == "Rowan" and q.called == Look.clean_name("Bramble and more") and p.character == "man" and q.character == "woman", "two characters with looks and names of their own")
 	_check(p.dressed("body/man_walk_down.png") != Art.texture("body/man_walk_down.png") and q.dressed("body/woman_walk_down.png") != Art.texture("body/woman_walk_down.png"), "both walk in their colours")
+	# Every weapon they carry, turned to in a fight for the first time: its sheets were made before, on a thread.
+	var from := Time.get_ticks_msec()
+	while (g.look_ahead.busy() or Time.get_ticks_msec() - from < 200) and Time.get_ticks_msec() - from < 60000:
+		await _frames(1)
+	_check(not g.look_ahead.busy(), "the pictures of all they carry are ready (%d ms after the start)" % (Time.get_ticks_msec() - from))
+	var before := [Look.baked, Art._cache.size()]
+	var turned: Array = []
+	for w in 4:
+		g.swap_weapon(0)
+		turned.append(str(p.weapon["weapon"]))
+		p.input.move = Vector2.RIGHT
+		for i in 150:
+			p.input.attack_held = i % 60 < 50
+			p.input.attack_pressed = i % 12 == 0
+			await _frames(1)
+		p.input.attack_held = false
+		await _frames(60)
+	var late: Array = Art._cache.keys().slice(before[1]).filter(func(rel): return str(rel).begins_with("body/") and Art._cache[rel] != null)
+	_check(turned.size() == 4 and "staff" in turned and "hammer" in turned and Look.baked == before[0] and late.is_empty(), "turning to each weapon and swinging it colours and reads no picture of the body (%s: %d coloured, %s)" % [", ".join(turned), Look.baked - before[0], str(late)])
+	var mined := Look._made.keys()
+	for tool in ["pickaxe", "axe", "mallet"]:
+		g.tools.hold_tool(0, tool)
+		p.input.attack_held = true
+		await _frames(40)
+		p.input.attack_held = false
+		await _frames(20)
+	g.tools.hold_weapon(0)
+	await _frames(20)
+	late = Look._made.keys().filter(func(k): return not k in mined)
+	_check(late.is_empty(), "nor does taking a tool in hand and swinging it (%s)" % str(late))
 	# A whole chain of blows colours nothing more.
 	var n := Look.baked
 	var swings := 0

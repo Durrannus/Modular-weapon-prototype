@@ -6168,24 +6168,31 @@ const BLOW_ART := {
 
 
 ## The name of the drawn blow for step `k` of this weapon's chain, "" for the kind's approved one.
-func _blow_name(k: int) -> String:
-	var steps: Array = weapon.get("steps", [])
+func _blow_name(k: int, stats := weapon) -> String:
+	var steps: Array = stats.get("steps", [])
 	if k < 0 or k >= steps.size():
 		return ""
 	var names: Array = BLOW_ART.get(str(steps[k]["move"]), [""])
 	return str(names[k % names.size()])
 
 
-## Has every sheet of this weapon's blows coloured, for a character with a look of its own (scripts/look.gd): asked for
-## when the game starts and when the weapon changes, never in a fight.
-func warm() -> void:
-	if _plain_look or not HAND_PARTS or weapon.is_empty():
-		return
+## The sheets every blow of a weapon is drawn from (`stats` as `set_weapon` has them): [the body's, the streaks].
+## game_base.gd `ahead` has them ready before they are needed.
+func blow_sheets(stats: Dictionary) -> Array:
+	var out: Array = [[], []]
+	if not HAND_PARTS or stats.is_empty():
+		return out
 	var names := {"": true}
-	for k in (weapon.get("steps", []) as Array).size():
-		names[_blow_name(k)] = true
+	for k in (stats.get("steps", []) as Array).size():
+		names[_blow_name(k, stats)] = true
 	for blow in names:
-		HandArt.warm(character, str(weapon.get("weapon", "sword")), blow, look)
+		var got := HandArt.sheets(character, stats, blow)
+		out[0].append_array(got[0])
+		out[1].append_array(got[1])
+	var held := HeldArt.sheet_of(character, stats)
+	if held != "":
+		out[1].append(held)
+	return out
 
 
 ## The held look for now: the blow's own frames while a blow of its own is on (and as it eases back), else `h` itself.

@@ -12,6 +12,7 @@ const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Look := preload("res://scripts/look.gd")
 const NameTag := preload("res://scripts/ui/name_tag.gd")
+const LookAhead := preload("res://scripts/look_ahead.gd")
 const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
@@ -81,6 +82,7 @@ func _make_world() -> void:
 ## What each player made on the making screen (scripts/ui/make_character.gd) before the cave: [{look, name}, ...]. Online,
 ## what each computer said its character looks like. It is only drawn: nothing in the game's rules reads it.
 var given_looks: Array = []
+var look_ahead                   # scripts/look_ahead.gd: gets the body's pictures ready
 
 
 ## Who player i is: {"look": their character's look (scripts/look.gd), "name": its name, "" for none}. The Highlands
@@ -134,7 +136,29 @@ func _add_players(at: Vector2) -> void:
 
 func _on_build_changed(i: int) -> void:
 	players[i].set_weapon(weapon_stats(i))
-	players[i].warm()
+	ahead(i, [players[i].weapon])
+
+
+## Has the pictures of every blow of these weapons, in player i's own look, made ready on a thread (look_ahead.gd).
+func ahead(i: int, weapons: Array) -> void:
+	if look_ahead == null:
+		look_ahead = LookAhead.new()
+		add_child(look_ahead)
+	for w in weapons:
+		var sheets: Array = players[i].blow_sheets(w)
+		look_ahead.want(sheets[0], players[i].look)
+		look_ahead.want(sheets[1], {})
+
+
+## The same for every weapon player i carries, in the hand or not.
+func ahead_all(i: int) -> void:
+	var all: Array = [players[i].weapon]
+	for kind in builds[i].stowed:
+		var other := SwingBuild.new()
+		other.set_data((builds[i].stowed[kind] as Array).duplicate(true))
+		all.append(other.compute())
+	ahead(i, all)
+	look_ahead.want(Look.small_sheets(str(players[i].character)), players[i].look)
 
 
 ## What player i holds, worked out from their weapon. (The Highlands give empty hands while the weapon is taken off
