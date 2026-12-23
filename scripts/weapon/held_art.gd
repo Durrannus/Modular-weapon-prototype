@@ -123,14 +123,24 @@ static func dir_name(facing: String) -> String:
 
 ## Which of the blow's columns shows at `t` into a blow whose hit lands at `hit_at` and which ends at `end`: the
 ## columns before the hit (from `first`) share the time up to it, the hit column and those after it the rest, each by
-## its approved time ("ms"), so the blow lands, or the arrow or bolt leaves, as the hit column starts.
+## its approved time ("ms"), so the blow lands, or the arrow or bolt leaves, as the hit column starts. However quick
+## the weapon, the hit's own picture is up for `HIT_SHOWS` seconds, two ticks (23 December 2026: a dagger's or a rapier's
+## share of it was less than one tick, so on some blows it was never seen); what it is given is taken from the pictures
+## after it, and the blow is no longer than before.
+const HIT_SHOWS := 0.034
 static func blow_column(ms: Array, hit: int, first: int, t: float, hit_at: float, end: float) -> int:
 	if t < hit_at and hit > first:
 		return share_column(ms, first, hit, clampf(t / maxf(hit_at, 0.001), 0.0, 0.9999))
-	return share_column(ms, hit, FLOW_BACK, clampf((t - hit_at) / maxf(end - hit_at, 0.001), 0.0, 0.9999))
+	var after := maxf(end - hit_at, 0.001)
+	var own := float(ms[hit]) if hit < ms.size() else 100.0
+	if after * own / maxf(windup_ms(ms, FLOW_BACK, hit), 0.001) < HIT_SHOWS and hit + 1 < FLOW_BACK:
+		if t - hit_at < HIT_SHOWS:
+			return hit
+		return share_column(ms, hit + 1, FLOW_BACK, clampf((t - hit_at - HIT_SHOWS) / maxf(after - HIT_SHOWS, 0.001), 0.0, 0.9999))
+	return share_column(ms, hit, FLOW_BACK, clampf((t - hit_at) / after, 0.0, 0.9999))
 
 
-## The approved time (ms) of the columns from `first` up to the hit column: the readying and the wind-up.
+## The approved time (ms) of the columns from `first` up to (not) `hit`: with the hit column, the readying and the wind-up.
 static func windup_ms(ms: Array, hit: int, first: int) -> float:
 	var total := 0.0
 	for c in range(first, hit):

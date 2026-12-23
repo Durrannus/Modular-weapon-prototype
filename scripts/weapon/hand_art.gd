@@ -61,7 +61,11 @@ static func rigged(body: String, kind: String) -> bool:
 ## an entry in art/body/hand/moves.json: "bodies" > body > kind > blow > {cell, feet {south, east, north}, hit (the
 ## column it lands on), track (3 rows of the ten columns 8 to 17, each as in hand.json, its turns in the kind's own
 ## list), fx, top, stride {off, at, back, over}}; its sheets are <body>_<kind>_<blow>_under, _over, _fx, _top, _up and
-## _up_over.png, 3 rows of 10 cells; "fx_shapes" (optional) names types with a streak of their own, <..>_fx_<type>.png. A blow with no entry is drawn with the kind's approved one, as before.
+## _up_over.png, 3 rows of 10 cells; "fx_shapes" (optional) names types with a streak of their own, <..>_fx_<type>.png. Three more (23 December, all optional):
+## "ms", the blow's own ten times (used with its own "hit" instead of the kind's: `blow_ms`); "track_shapes" {type: track},
+## a type's own track in place of "track" (the greathaft's jab); and "behind", 3 rows of ten turn numbers or -1: where
+## it is 0 or more the whole weapon is laid at that turn and the same hold under the body too (the jab facing you: the
+## haft pushed back past the shoulder). A blow with no entry is drawn with the kind's approved one, as before.
 ## `BLOWS` off draws every blow that way.
 static var BLOWS := true
 static var blow_book_now := {}      # (the checks' own book; empty: the file's)
@@ -76,6 +80,13 @@ static func blow_info(body: String, kind: String, blow: String) -> Dictionary:
 	if blow == "" or not BLOWS:
 		return {}
 	return blow_book().get("bodies", {}).get(body, {}).get(kind, {}).get(blow, {})
+
+
+## The times of all eighteen columns for a blow of its own (`info`): the kind's, with the blow's own ten ("ms") over the
+## last ten when it has them.
+static func blow_ms(info: Dictionary, kind_ms: Array) -> Array:
+	var own: Array = info.get("ms", [])
+	return kind_ms if own.size() != 10 else kind_ms.slice(0, HeldArt.FLOW_READY) + own
 
 
 ## A part's sheet of turned cells: {tex, cell (a cell's side)}, or {} when it has none. `group` is the sword's word for the part's
@@ -107,7 +118,7 @@ static func look(body: String, weapon: Dictionary, blow := "") -> Dictionary:
 	var k: Dictionary = book().get("kinds", {}).get(kind, {})
 	if rig.is_empty() or k.is_empty():
 		return {}
-	var out := {"kind": kind, "track": rig["track"], "turns": k["turns"], "blocks": k["blocks"],
+	var out := {"kind": kind, "track": rig.get("track_shapes", {}).get(HeldArt.head_shape(weapon), rig["track"]), "behind": rig.get("behind", []), "turns": k["turns"], "blocks": k["blocks"],
 		"grid": int(k.get("grid", 12)), "made": {}, "from": 0 if blow == "" else 8}
 	match kind:
 		"sword":
@@ -237,6 +248,14 @@ static func layers(l: Dictionary, row: int, col: int) -> Array:
 	var dust := _dust_shift(l, t) if hammer else Vector2.ZERO      # (the dust is where this head lands)
 	if l["fx"] != null and behind:
 		out.append([l["fx"], src, dust])
+	var back: Array = l.get("behind", [])
+	if not back.is_empty() and int(back[row][col - int(l["from"])]) >= 0:
+		var bt := t.duplicate()
+		bt[2] = back[row][col - int(l["from"])]
+		var under: Array = _placed_hammer(l, bt) if hammer else _placed(l, bt)
+		for ink in [true, false]:
+			for p in under:
+				out.append([p[0], p[2] if ink else p[1], p[3]])
 	out.append([l["under"], src, Vector2.ZERO])
 	var parts: Array = _placed_hammer(l, t) if hammer else _placed(l, t)
 	for ink in [true, false]:

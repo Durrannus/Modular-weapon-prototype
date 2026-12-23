@@ -6,7 +6,8 @@ extends SceneTree
 ##  - 14: the body never leans or stretches under a hammer, and its approved blow is moved so the feet stay put;
 ##  - 16: every weapon, whatever its parts, is drawn at one scale at the forge and on the Character page;
 ##  - 17: every seat's circle has an arrow the way it works; a thread at work points at its rune;
-##  - 29: a move with frames of its own is drawn with them, and with the approved blow while it has none.
+##  - 29: a move with frames of its own is drawn with them, and with the approved blow while it has none;
+##  - no weapon is ever too quick for the picture of its hit to be seen.
 ##   godot --headless --path . --fixed-fps 60 -s tests/weapon_feel.gd
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -93,6 +94,7 @@ func _run() -> void:
 	await _bow_runes()
 	await _steady()
 	await _own_blows()
+	await _hit_shows()
 	_one_scale()
 	await _ways()
 	print("the weapons' feel: %d checks, %d failed" % [done, fails])
@@ -358,6 +360,48 @@ func _own_blows() -> void:
 	_check(int(before.get(0, 99)) < 13 and int(before.get(1, 99)) < 13 and land.get(0, 0) in [13, 14] and land.get(1, 0) in [13, 14], "and lands as its own hit column comes (%s, then %s)" % [str(before), str(land)])
 	HandArt.blow_book_now = {}
 	await _frames(60)
+	# A blow's own times, a type's own track, and a weapon laid under the body as well (the art thread's three, 23 December).
+	var haft: Dictionary = HandArt.book()["bodies"]["man"]["hammer"]
+	var hand: Array = []
+	for r in 3:
+		hand.append((haft["track"][r] as Array).slice(8, 18))
+	var far: Array = hand.duplicate(true)
+	for r in 3:
+		for c in 10:
+			far[r][c][0] = float(far[r][c][0]) + 7.0
+	var behind := []
+	for r in 3:
+		behind.append([-1, -1, -1, -1, -1, 3 if r == 0 else -1, -1, -1, -1, -1])
+	var hc: Array = haft["cell"]
+	for s in ["under", "over"]:
+		var img: Image = Art.texture(HandArt.DIR + "man_hammer_%s.png" % s).get_image()
+		img.decompress() if img.is_compressed() else null
+		Art._cache[HandArt.DIR + "man_hammer_jab_%s.png" % s] = ImageTexture.create_from_image(img.get_region(Rect2i(8 * int(hc[0]), 0, 10 * int(hc[0]), 3 * int(hc[1]))))
+	var times := [80, 80, 70, 70, 120, 60, 120, 90, 90, 90]
+	var foot := {"south": [51, 80], "east": [51, 80], "north": [48, 77]}
+	var jab := {"cell": hc, "feet": foot, "hit": 13, "track": hand, "track_shapes": {"greathaft": far}, "behind": behind, "ms": times}
+	HandArt.blow_book_now = {"bodies": {"man": {"hammer": {"jab": jab}}}}
+	await _give("hammer")
+	var kind_ms: Array = p._held()["ms"]
+	var ms: Array = HandArt.blow_ms(jab, kind_ms)
+	_check(ms.size() == 18 and ms.slice(8) == times and ms.slice(0, 8) == kind_ms.slice(0, 8) and HandArt.blow_ms({}, kind_ms) == kind_ms, "a blow with ten times of its own is timed by them")
+	var plain := HandArt.look("man", p.weapon, "jab")
+	SwingBuild.know("greathaft~common~tin~0")
+	await _give("hammer", ["greathaft~common~tin~0"])
+	var long := HandArt.look("man", p.weapon, "jab")
+	_check(not plain.is_empty() and not long.is_empty() and plain["track"] == hand and long["track"] == far, "a type with a track of its own is laid by it, the others by the blow's")
+	jab.erase("behind")
+	var bare := HandArt.look("man", p.weapon, "jab")
+	var right := not long.is_empty() and not bare.is_empty()
+	if right:
+		for row in 3:
+			for col in range(8, 18):
+				var a: Array = HandArt.layers(bare, row, col)
+				var b: Array = HandArt.layers(long, row, col)
+				var more := b.size() - a.size()
+				right = right and ((more >= 2 and b[more][0] == long["under"]) if row == 0 and col == 13 else more == 0)
+	_check(right, "where it says so, and nowhere else, the hammer is laid under the body as well")
+	HandArt.blow_book_now = {}
 	# What is in the folder now, whole.
 	for who in HandArt.blow_book().get("bodies", {}):
 		for kind in HandArt.blow_book()["bodies"][who]:
@@ -370,6 +414,55 @@ func _weapon(kind: String) -> Dictionary:
 	var b = SwingBuild.new()
 	b.set_data((SwingBuild.TIN_KIT[kind] as Array).duplicate(true))
 	return b.compute()
+
+
+# --- The picture of the hit ----------------------------------------------------------------------------------------
+
+## The quickest any weapon of a kind can be made, against its type's own speed: the quickest grip and pommel-type part
+## there are, and for a bow Steady Aim built up all the way (with Wider), for a staff a Shard.
+func _quickest(kind: String) -> float:
+	var most := 1.0 + float(SwingBuild.LEANS["fast"]["speed"]) * (1.0 + SwingBuild.ROLL) + maxf(0.1, float(SwingBuild.STAT["speed"]) * (1.0 + SwingBuild.ROLL) * 2.0)
+	return most * {"bow": 1.8, "staff": 1.35}.get(kind, 1.0)
+
+
+## Every blow of every type, plain and at its quickest, begun a chain and following on: at sixty ticks a second the
+## picture of the hit is the one shown as the blow lands, and is up for two ticks. (23 December 2026.)
+func _hit_shows() -> void:
+	for kind in KINDS:
+		await _give(kind)
+		var usual: Dictionary = p.weapon
+		var missed := []
+		var least := 99
+		var n := 0
+		for id in _shapes(kind):
+			var type: Dictionary = _shapes(kind)[id]
+			for quick in [1.0, _quickest(kind)]:
+				p.weapon = usual.duplicate()
+				p.weapon["speed"] = float(type["speed"]) * quick
+				p.weapon["steps"] = (type["chain"] as Array).map(func(mv): return {"move": mv})
+				for k in (type["chain"] as Array).size():
+					for follows in [false, true]:
+						p.step_index = k
+						p._chained = follows
+						p._start_step()
+						var h: Dictionary = p._blow_look(p._held())
+						var up := 0
+						var first := -1
+						var t: float = -p.step_lead
+						while t < p.step_duration:
+							var col := HeldArt.blow_column(h["ms"], int(h["hit"]), HeldArt.FLOW_READY if p.step_ready else HeldArt.FLOW_BLOW, t + p.step_lead, p.step_hit_at + p.step_lead, p.step_duration + p.step_lead)
+							if t >= p.step_hit_at and first < 0:
+								first = col
+							up += 1 if col == int(h["hit"]) else 0
+							t += 1.0 / 60.0
+						n += 1
+						least = mini(least, up)
+						if first != int(h["hit"]) or up < 2:
+							missed.append("%s %s x%.2f" % [id, type["chain"][k], quick])
+		p.weapon = usual
+		p._reset_combo()
+		await _frames(30)
+		_check(n > 0 and missed.is_empty(), "%s: the picture of the hit is up as every blow lands, for %d ticks or more, however quick the build (%d blows)%s" % [kind, least, n, "" if missed.is_empty() else ": not " + ", ".join(missed)])
 
 
 # --- 16: one scale -------------------------------------------------------------------------------------------------

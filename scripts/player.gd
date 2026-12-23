@@ -6058,7 +6058,7 @@ func _make_blow_look(h: Dictionary, blow: String) -> Dictionary:
 	for d in info["feet"]:
 		feet[d] = Vector2(float(info["feet"][d][0]), float(info["feet"][d][1]))
 	out.merge({"hand": hand, "cell": hand["cell"], "feet": feet, "hit": int(info.get("hit", h["hit"])), "blow": blow,
-		"ms": info.get("ms", h["ms"])}, true)
+		"ms": HandArt.blow_ms(info, h["ms"])}, true)
 	return out
 
 
@@ -6096,9 +6096,11 @@ func _held_lead(info: Dictionary, speed: float, duration: float) -> float:
 		return 0.0
 	# (A blow with frames of its own may land on another column: its book's number, the same for everybody online too.)
 	var own := HandArt.blow_info(character, str(weapon.get("weapon", "sword")), _blow_name(current_step)) if HAND_PARTS else {}
-	var want := HeldArt.windup_ms(own.get("ms", k.get("ms", [])), int(own.get("hit", k.get("hit", 13))), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
+	var want := HeldArt.windup_ms(HandArt.blow_ms(own, k.get("ms", [])), int(own.get("hit", k.get("hit", 13))), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
 	var lead := want * 0.001 * HELD_WINDUP / maxf(speed, 0.05) - hit_time
-	return clampf(lead, 0.0, maxf(duration - hit_time, 0.0) * HELD_AFTER_GIVE)
+	# (What is left after the hit is never less than its own picture needs, and one more tick: the quickest bow's shot.)
+	var after := maxf(duration - hit_time, 0.0)
+	return clampf(lead, 0.0, minf(after * HELD_AFTER_GIVE, maxf(after - HeldArt.HIT_SHOWS - 0.017, 0.0)))
 
 
 ## [row, column, mirrored] of the held sheet for now: the blow (its columns timed by HeldArt.blow_column so the blow

@@ -479,7 +479,7 @@ func test_blade_shapes() -> void:
 	eq(SwingBuild.blade_info("iron_dagger")["speed"], 2.2, "dagger: 2.2x speed (Darren, 22 December 2026: bigger gaps between the types; 1.6 before)")
 	eq(SwingBuild.blade_info("iron_dagger")["swing_move"], 1.0, "dagger: full speed while attacking")
 	eq(SwingBuild.blade_info("iron_sabre")["crit"], 0.15, "sabre: +15% crit chance")
-	eq(SwingBuild.blade_info("iron_rapier")["reach"], 1.5, "rapier: 1.5x reach")
+	eq(SwingBuild.blade_info("iron_rapier")["reach"], 1.4, "rapier: 1.4x reach (the longest thrust stays as long as before the weapons batch)")
 	eq(int(Player.MOVES["thrust"]["max_hits"]), 2, "rapier: a thrust goes through to a second enemy")
 	eq(str(Player.MOVES["thrust"]["shape"]), "line", "rapier: thrusts are a straight line")
 	check(float(Player.MOVES["chop"]["knock"]) > float(Player.MOVES["slash"]["knock"]) * 1.5, "falchion: big knockback")
