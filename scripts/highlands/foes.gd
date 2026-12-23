@@ -38,6 +38,7 @@ var quiet := {}                # plan index -> true: nobody comes to live there 
 ## The Scrapyard (version 49): its rooms' groups are added to the plan by the game, each with a "room". They are only
 ## on the land while somebody is inside its walls (`yard`, world units), and they come back only while nobody is.
 var yard := Rect2()
+var within := Rect2()          # as much of `yard` as its groups are after somebody in: down to the gate's bars (crown.gd; none: all of it)
 var gate_watch := false        # somebody who can open the Scrapyard gate is near it: the Gatehouse is manned before it opens (crown.gd)
 var cover_extra: Array = []    # more for a slinger to stand behind than the land's things: [[its middle (world units), how wide (art pixels)]]
 var _t := 0.0
@@ -104,7 +105,7 @@ func _wake(i: int) -> Pack:
 	pack.neutral = str(g["what"]) in ["creatures", "wildlife"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
 	if g.has("room"):
-		pack.inside = yard         # (they are after nobody outside the Scrapyard's walls)
+		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
 	packs[i] = pack
 	var members: Array = g["members"]
 	var spots := _spots(pack, members.size())

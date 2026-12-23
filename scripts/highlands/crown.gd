@@ -74,6 +74,7 @@ const ROLL_STEP := 0.16            # seconds from one column to the next
 
 const HORN_WAIT := 0.9             # the horn sounds this long before the bars go up: whoever lives behind them has heard it
 const GATE_NEAR := 84.0            # the bars never come down with somebody this near them (world units)
+const GATE_LINE := 10.0            # how far below the gate's foot its doorway ends: who stands beyond it is clear of the bars, and outside
 const GATE_WATCH := 900.0          # the Gatehouse is manned once a player who can open the gate is this near it (the screen's corner is 590 off)
 const GATE_LATE := 10.0 * TILE     # a friend this near outside is waited for
 static var GATE_STAYS := 0.6       # the gateway clear for this long, and they come down
@@ -693,11 +694,30 @@ func _stand_gate_wall() -> void:
 	var block: Array = book["gates"]["main"]["block"]
 	var shape := CollisionShape2D.new()
 	var box := RectangleShape2D.new()
-	box.size = Vector2(float(block[2]) - float(block[0]), 60.0) * PX
+	box.size = Vector2(float(block[2]) - float(block[0]), float(block[3]) - float(block[1])) * PX      # (the bars' own ground, so they reach whoever stands in the doorway)
 	shape.shape = box
-	shape.position = at(Vector2((float(block[0]) + float(block[2])) * 0.5, float(block[3]) - 30.0))
+	shape.position = at(Vector2(float(block[0]) + float(block[2]), float(block[1]) + float(block[3])) * 0.5)
 	gate_wall.add_child(shape)
 	add_child(gate_wall)
+	if foes != null:
+		foes.within = foes.yard
+		foes.within.end.y = gate_feet().y + GATE_LINE
+
+
+## Has somebody hit the Gatehouse from outside, with nobody in there for it to fight? (The Overseer, 23 December: a bow or
+## a staff could shoot them from in front of the open gate, and they never come out.) The bars come down on it at once,
+## and stop the shots, and whoever was hit is whole again behind them: raising it for one shot after another wears nobody
+## down. Never on anybody in the doorway.
+func _shot_at() -> bool:
+	var pack = foes.packs.get(int(group_of.get("gatehouse", -1))) if foes != null else null
+	if pack == null or not pack.poked:
+		return false
+	pack.poked = false
+	if not gate_up or players.any(func(p): return is_instance_valid(p) and foes.within.has_point(p.global_position)):
+		return false
+	for e in pack.living():
+		e.hp = e.max_hp
+	return true
 
 
 ## The bars come down behind whoever went through, and never on anybody: once nobody has stood in the gateway for
@@ -712,7 +732,12 @@ func _tick_gate(delta: float) -> void:
 		if gate_in < 0.0:
 			_raise()
 		return
+	var shot := _shot_at()             # (asked with the bars down too: a blow from before they fell is forgotten)
 	if not gate_up:
+		return
+	if shot:
+		gate_up = false
+		_show()
 		return
 	if _near(gate_feet(), GATE_NEAR):
 		gate_clear = 0.0
