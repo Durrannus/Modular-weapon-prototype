@@ -93,6 +93,7 @@ func _run() -> void:
 	await _frames(2)
 	if only in ["", "plans"]:
 		_plans()
+		await _ways()
 	if only in ["", "day"]:
 		await _day()
 	if only in ["", "back"]:
@@ -122,6 +123,23 @@ func _reach(m: LandMap, from: Vector2i, shut: Array, box: Rect2i) -> Dictionary:
 				seen[n] = true
 				todo.append(n)
 	return seen
+
+
+## The ruin's walls and the Quarry's rockfall are shut tiles on the enemies' map of ways. On land 77 one of them stands
+## between two big stretches of ground, and every question about a way worked the whole land out anew (a tenth of a
+## second each time, in the middle of a fight).
+func _ways() -> void:
+	var g = _game(77, 1, true)
+	await _frames(8)
+	var nav = g.foes.nav
+	nav.labels()
+	_check(not nav.blocked.is_empty() and nav.labels_ok, "with the ruin's walls up, what hangs together on the land is worked out once and trusted")
+	var fine := true
+	for key: int in nav.blocked:
+		fine = fine and nav.label[nav._at(Vector2i(key % LandMap.SIZE, key / LandMap.SIZE))] == 0
+	_check(fine, "and no shut tile is part of any stretch")
+	_check(nav.joined(Vector2i(g.map.spawn), Vector2i(((g.foes.plan[1] as Dictionary)["home"] as Vector2).floor())), "the camp can be walked to from the cave")
+	await _end(g)
 
 
 func _plans() -> void:
