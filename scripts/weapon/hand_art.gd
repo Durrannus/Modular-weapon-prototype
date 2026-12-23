@@ -151,6 +151,20 @@ static func look(body: String, weapon: Dictionary, blow := "") -> Dictionary:
 	return out
 
 
+## A bow's look with the arrow just gone from it: at column `col` (the full draw) the string straight and no arrow on it.
+static func loosed(l: Dictionary, col: int) -> Dictionary:
+	var out := l.duplicate()
+	out["made"] = {}
+	out["track"] = (l["track"] as Array).duplicate(true)
+	for line in out["track"]:
+		var c: int = col - int(l["from"])
+		if c < 0 or c + 1 >= line.size() or (line[c] as Array).size() < 9:
+			continue
+		line[c][5] = mini(int(line[c + 1][5]), 1)      # (facing you the string is behind the bow, as in the frame after)
+		line[c][8] = 0
+	return out
+
+
 ## What `stride` needs of a body and a kind: the legs' sheet and waists, the blow's frames without their legs and
 ## their waists, or {} when they are not baked (the frames are then drawn as they are).
 static func _stride_look(body: String, kind: String, own := {}) -> Dictionary:

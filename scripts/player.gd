@@ -1539,7 +1539,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.small = kind == "bolt" and a.splash <= SwingBuild.BOLT_SPLASH * size + 0.01
 	if kind == "bolt" or kind == "spark":
 		a.pierce = int(weapon.get("pierce", 0))     # (a spike crystal's bolt goes on through one enemy, version 101)
-	a.big = float(over.get("size", 1.0))
+	a.big = size                                  # (drawn as big as it hits)
 	if over.get("glow", false):
 		a.halo = "overflow_glow"
 	get_parent().add_child(a)
@@ -1667,6 +1667,10 @@ var rune_shot := {}
 ## And whatever a rune looses (a Snipe let go, an arrow of a dodge's, the two above) shows the shot's own follow-through
 ## for RUNE_AFTER seconds, unless a blow of your own takes over.
 const RUNE_AFTER := 0.34
+## With a bow the first RUNE_RELEASE of it is the release: he still aims, the arrow gone and the string straight. Then
+## the approved frames after the shot, each until its time here (the first of them is the bow coming down).
+const RUNE_RELEASE := 0.1
+const RUNE_COMES_DOWN := [0.24, 0.28, 0.31, 0.34]
 const RUNE_SHOWS := ["quake", "nova", "spectre"]      # a hammer's and a staff's runes that show their blow's end as they go off
 var _blow_shown := ""       # the drawn blow of the last step (BLOW_ART), kept while it eases back to standing
 var rune_loosed := -9.0
@@ -6036,6 +6040,11 @@ func _blow_name(k: int) -> String:
 func _blow_look(h: Dictionary) -> Dictionary:
 	if (h["hand"] as Dictionary).is_empty():
 		return h
+	if current_step < 0 and _is_bow() and not _drawing_rune() and game_time - rune_loosed < RUNE_RELEASE:
+		if not h.has("release"):
+			h["release"] = h.duplicate()
+			h["release"].merge({"hand": HandArt.loosed(h["hand"], int(h["hit"]) - 1), "loosed": true}, true)
+		return h["release"]
 	if current_step >= 0:
 		_blow_shown = _blow_name(current_step)
 	elif return_t <= 0.0 or _drawing_rune() or game_time - rune_loosed < RUNE_AFTER:
@@ -6120,6 +6129,13 @@ func _held_frame(h: Dictionary) -> Array:
 			col = HeldArt.share_column(ms, HeldArt.FLOW_READY, hold, clampf(snipe_t / SNIPE_RAISE, 0.0, 0.9999)) if snipe_t < SNIPE_RAISE else hold
 		else:
 			col = HeldArt.share_column(ms, HeldArt.FLOW_READY, int(h["hit"]), clampf(float(rune_shot["t"]) / maxf(RUNE_DRAW, 0.001), 0.0, 0.9999))
+	elif game_time - rune_loosed < RUNE_AFTER and _is_bow() and h.get("loosed", false):
+		col = int(h["hit"]) - 1
+	elif game_time - rune_loosed < RUNE_AFTER and _is_bow():
+		col = int(h["hit"])
+		for until in RUNE_COMES_DOWN:
+			col += 1 if game_time - rune_loosed >= float(until) else 0
+		col = mini(col, HeldArt.FLOW_BACK + 1)
 	elif game_time - rune_loosed < RUNE_AFTER:
 		# What a rune has just loosed: the shot's own follow-through, and back to standing.
 		col = HeldArt.share_column(ms, int(h["hit"]), HeldArt.FLOW_BACK + 2, clampf((game_time - rune_loosed) / RUNE_AFTER, 0.0, 0.9999))

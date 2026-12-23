@@ -56,7 +56,7 @@ var splash := 0.0              # a burst or an orb: it hurts everything this nea
 var small := false             # a plain bolt's very small splash: no burst is shown for it
 var quiet := false             # one of a spray's side sparks: it sets no rune off
 var halo := ""                 # Overflow: a strip drawn round the bolt as it flies ("overflow_glow")
-var big := 1.0                 # Overflow: the bolt is drawn this much bigger
+var big := 1.0                 # a staff's bolt, its streak and its glow are drawn this many times their size: the head's own (an Orb's 2.4, a Shard's 0.6), Overflow's on top: what it hits is as wide
 ## A Spectre's copy of an arrow or a bolt (15 November): the share of the real one
 ## it is worth (0 for a real one). It is drawn in the ghost's colour.
 var copy := 0.0
@@ -158,7 +158,13 @@ func _stop() -> void:
 
 
 func _hide_first() -> float:
-	return HIDE_FIRST_BOLT if bolt != "" else HIDE_FIRST
+	return HIDE_FIRST_BOLT + 20.0 * maxf(big - 1.0, 0.0) if bolt != "" else HIDE_FIRST
+
+
+## The strip a bolt or its streak is drawn from and how many of its pixels make one of the art's: a bolt drawn a good
+## deal bigger than its picture takes the finer one.
+func _strip_of(name: String) -> Array:
+	return [BowArt.fx_fine(name), 2.0] if bolt != "" and big > 1.2 else [BowArt.fx_texture(name), 1.0]
 
 
 func _process(_delta: float) -> void:
@@ -204,10 +210,12 @@ func _draw() -> void:
 ## A staff's bolt: its strip, tinted, turned to the way it flies (an orb is round
 ## and isn't turned).
 func _draw_bolt() -> void:
-	if not flying or flown < HIDE_FIRST_BOLT:
+	if not flying or flown < _hide_first():
 		return
 	var name := bolt + "_fly"
-	var tex := BowArt.fx_texture(name)
+	var got := _strip_of(name)
+	var tex: Texture2D = got[0]
+	var k: float = got[1]
 	var info := BowArt.fx(name)
 	if tex == null or info.is_empty():
 		draw_circle(HEIGHT, 9.0 if heavy else 5.0, color)
@@ -215,9 +223,9 @@ func _draw_bolt() -> void:
 	var n := maxi(int(info.get("frames", 4)), 1)
 	var frame := int(Time.get_ticks_msec() / 1000.0 * float(info.get("fps", 16))) % n
 	var fw := float(tex.get_width()) / n
-	var o: Array = info.get("origin", [fw - 4.0, tex.get_height() * 0.5])
+	var o: Array = info.get("origin", [fw / k - 4.0, tex.get_height() / k * 0.5])
 	draw_set_transform(HEIGHT, 0.0 if bolt == "orb" else dir.angle(), Vector2(Art.PIXEL, Art.PIXEL) * big)
-	draw_texture_rect_region(tex, Rect2(-float(o[0]), -float(o[1]), fw, tex.get_height()), Rect2(frame * fw, 0, fw, tex.get_height()), color)
+	draw_texture_rect_region(tex, Rect2(-float(o[0]), -float(o[1]), fw / k, tex.get_height() / k), Rect2(frame * fw, 0, fw, tex.get_height()), color)
 	_draw_halo()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -247,22 +255,25 @@ func _draw_trail() -> void:
 	var name := streak if streak != "" else ("arrow_trail_heavy" if heavy else "arrow_trail")
 	if bolt != "" and streak == "":
 		name = "bolt_trail"
-	var tex := BowArt.fx_texture(name)
+	var got := _strip_of(name)
+	var tex: Texture2D = got[0]
+	var fine: float = got[1]
 	var info := BowArt.fx(name)
 	var o: Array = info.get("origin", [31, 4])
 	# It grows out of the bow: never longer than the arrow has flown (or the strip).
-	var length := minf(flown - _hide_first(), (float(o[0]) + 1.0) * Art.PIXEL)
-	var tail := HEIGHT - dir * (34.0 if bolt == "burst" else (20.0 if bolt != "" else 24.0))
+	var px := Art.PIXEL * (big if bolt != "" else 1.0)
+	var length := minf(flown - _hide_first(), (float(o[0]) + 1.0) * px)
+	var tail := HEIGHT - dir * (34.0 * big if bolt == "burst" else (20.0 * big if bolt != "" else 24.0))
 	if length <= 0.0:
 		return
 	if tex != null and not info.is_empty():
 		var n := maxi(int(info.get("frames", 4)), 1)
 		var frame := int(Time.get_ticks_msec() / 1000.0 * float(info.get("fps", 20))) % n
 		var fw := float(tex.get_width()) / n
-		var show := clampf(ceilf(length / Art.PIXEL), 1.0, float(o[0]) + 1.0)   # art pixels, counted back from the arrow's tail
-		_trail.draw_set_transform(tail, dir.angle(), Vector2(Art.PIXEL, Art.PIXEL))
-		_trail.draw_texture_rect_region(tex, Rect2(1.0 - show, -float(o[1]), show, tex.get_height()),
-			Rect2(frame * fw + float(o[0]) + 1.0 - show, 0, show, tex.get_height()), _streak_tint())
+		var show := clampf(ceilf(length / px), 1.0, float(o[0]) + 1.0)   # art pixels, counted back from the arrow's tail
+		_trail.draw_set_transform(tail, dir.angle(), Vector2(px, px))
+		_trail.draw_texture_rect_region(tex, Rect2(1.0 - show, -float(o[1]), show, tex.get_height() / fine),
+			Rect2(frame * fw + (float(o[0]) + 1.0 - show) * fine, 0, show * fine, tex.get_height()), _streak_tint())
 		_trail.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var col := Color(1.0, 0.82, 0.55) if heavy else Color(0.86, 0.9, 0.8)
