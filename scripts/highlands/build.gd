@@ -31,6 +31,7 @@ extends Node2D
 ## ALL PICTURES ARE STAND-INS (tools/new_art/cut_build.py).
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
@@ -65,6 +66,7 @@ static var TEST_STATIONS := 1     # the lab: 0 opens a world without the three t
 ## so a run of walls takes the light smoothly and never in steps a tile wide.
 class Wall extends Node2D:
 	var tex: Texture2D
+	var lift := 0.0                # how far off the ground it still is, just built (settle.gd)
 	var lights := [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]      # the tile's top left, top right, bottom left, bottom right
 
 	func _draw() -> void:
@@ -74,6 +76,8 @@ class Wall extends Node2D:
 		var top := -96.0 * PXU + SORT_BIAS
 		var mid := top + 40.0 * PXU
 		var bot := SORT_BIAS
+		if lift != 0.0:
+			draw_set_transform(Vector2(0, -lift))
 		var k := 40.0 / 96.0
 		# The top 40 rows are the tile's own ground lifted 56 px (a bar's top); under them the face, standing on the tile's bottom edge.
 		draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, mid), Vector2(0, mid)]),
@@ -423,8 +427,33 @@ func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1,
 	if info.has("light"):
 		_relight()
 	if not quiet:
-		Sfx.play(game, "thud" if str(info["kind"]) != "floor" else "click", -9.0, 1.1)
+		_settle(str(info["kind"]), k, tile, from)
 	return ""
+
+
+## What was just built settles where it stands (settle.gd): it drops the last pixels, dust comes up, and it thuds.
+func _settle(kind: String, k: int, tile: Vector2i, from: Vector2i) -> void:
+	var foot := (Vector2(tile) + Vector2(0.5, 0.92)) * TILE
+	match kind:
+		"wall", "door":
+			var d: Dictionary = walls.get(k, doors.get(k, {}))
+			for bit in ["node", "leaf", "edge"]:
+				if d.get(bit) != null and (d[bit] as Node2D).visible:
+					Settle.down(d[bit], [foot] if bit == "node" or d.get("node") == null else [], tools, "thud" if bit == "node" or bit == "edge" else "", 0.7)
+			if d.is_empty():
+				Settle.puff(tools, foot, "thud")           # (a covering: it is part of the rock's picture)
+		"thing":
+			Settle.down(things[k]["node"], [foot + Vector2(-10, 0), foot + Vector2(10, 0)], tools)
+		"station":
+			var pic: Sprite2D = land.sprite_of(benches[k]["thing"]) if land != null else null
+			if pic != null:
+				Settle.down(pic, [foot + Vector2(-13, 0), foot + Vector2(13, 0)], tools)
+			else:
+				Settle.puff(tools, foot, "thud")
+		"torch":
+			Sfx.play(game, "thud", -12.0, 1.4)
+		_:
+			Settle.puff(tools, foot - Vector2(0, 8), "click")
 
 
 static func _with(d: Dictionary, k: int, v: int) -> Dictionary:

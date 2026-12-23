@@ -271,9 +271,9 @@
    2482
   ],
   [
-   675,
-   2525,
-   765,
+   664,
+   2522,
+   798,
    2590
   ],
   [
@@ -423,11 +423,11 @@
  ],
  "chests": [
   [
-   20,
+   32,
    73
   ],
   [
-   8,
+   6,
    30
   ]
  ],
@@ -509,25 +509,53 @@
     430,
     2772
    ],
-   "h": 131,
-   "w": 133,
-   "x": 364,
-   "y": 2650
+   "h": 109,
+   "w": 110,
+   "x": 375,
+   "y": 2671
   },
   "crate_box": [
-   100,
-   58
+   82,
+   48
   ],
+  "crate_full": {
+   "box": [
+    100,
+    58
+   ],
+   "crate": {
+    "file": "scrapyard/new/crate_with_key_start.png",
+    "ground": [
+     430,
+     2772
+    ],
+    "h": 131,
+    "w": 133,
+    "x": 364,
+    "y": 2650
+   },
+   "crate_placed": {
+    "file": "scrapyard/new/crate_with_key_under_load.png",
+    "ground": [
+     571,
+     2570
+    ],
+    "h": 131,
+    "w": 131,
+    "x": 506,
+    "y": 2448
+   }
+  },
   "crate_placed": {
    "file": "scrapyard/new/crate_with_key_under_load.png",
    "ground": [
     571,
     2570
    ],
-   "h": 131,
-   "w": 131,
-   "x": 506,
-   "y": 2448
+   "h": 109,
+   "w": 109,
+   "x": 517,
+   "y": 2469
   },
   "fall_bottom": {
    "file": "scrapyard/new/load_falling_bottom.png",
@@ -565,10 +593,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_E.png",
-     "h": 376,
-     "w": 279,
-     "x": 633,
-     "y": 2214
+     "h": 374,
+     "w": 277,
+     "x": 634,
+     "y": 2215
     },
     "load": {
      "file": "scrapyard/new/load_E.png",
@@ -593,10 +621,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_ENE.png",
-     "h": 376,
-     "w": 266,
-     "x": 633,
-     "y": 2214
+     "h": 374,
+     "w": 264,
+     "x": 634,
+     "y": 2215
     },
     "load": {
      "file": "scrapyard/new/load_ENE.png",
@@ -621,10 +649,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_NE.png",
-     "h": 384,
-     "w": 228,
-     "x": 633,
-     "y": 2206
+     "h": 379,
+     "w": 229,
+     "x": 634,
+     "y": 2210
     },
     "load": {
      "file": "scrapyard/new/load_NE.png",
@@ -642,9 +670,9 @@
     },
     "mast_front": {
      "file": "scrapyard/new/crane_NE_front.png",
-     "h": 262,
-     "w": 48,
-     "x": 708,
+     "h": 261,
+     "w": 41,
+     "x": 712,
      "y": 2328
     },
     "name": "NE",
@@ -657,10 +685,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_NNE.png",
-     "h": 399,
-     "w": 183,
-     "x": 633,
-     "y": 2191
+     "h": 393,
+     "w": 181,
+     "x": 634,
+     "y": 2196
     },
     "load": {
      "file": "scrapyard/new/load_NNE.png",
@@ -685,10 +713,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_NNW.png",
-     "h": 399,
-     "w": 183,
-     "x": 633,
-     "y": 2191
+     "h": 393,
+     "w": 181,
+     "x": 634,
+     "y": 2196
     },
     "load": {
      "file": "scrapyard/new/load_NNW.png",
@@ -713,10 +741,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_NW.png",
-     "h": 384,
-     "w": 198,
-     "x": 618,
-     "y": 2206
+     "h": 379,
+     "w": 199,
+     "x": 616,
+     "y": 2210
     },
     "load": {
      "file": "scrapyard/new/load_NW.png",
@@ -734,9 +762,9 @@
     },
     "mast_front": {
      "file": "scrapyard/new/crane_NW_front.png",
-     "h": 262,
-     "w": 48,
-     "x": 708,
+     "h": 261,
+     "w": 41,
+     "x": 712,
      "y": 2328
     },
     "name": "NW",
@@ -749,10 +777,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_WNW.png",
-     "h": 376,
-     "w": 236,
-     "x": 580,
-     "y": 2214
+     "h": 374,
+     "w": 234,
+     "x": 581,
+     "y": 2215
     },
     "load": {
      "file": "scrapyard/new/load_WNW.png",
@@ -777,10 +805,10 @@
    {
     "crane": {
      "file": "scrapyard/new/crane_W.png",
-     "h": 376,
-     "w": 249,
-     "x": 567,
-     "y": 2214
+     "h": 374,
+     "w": 247,
+     "x": 568,
+     "y": 2215
     },
     "load": {
      "file": "scrapyard/new/load_W.png",
@@ -9169,6 +9197,10 @@
    63
   ],
   [
+   19,
+   63
+  ],
+  [
    8,
    64
   ],
@@ -9186,6 +9218,10 @@
   ],
   [
    18,
+   64
+  ],
+  [
+   19,
    64
   ],
   [

@@ -32,6 +32,7 @@ var fight_time := 0.0          # seconds since it last became alert
 var howls := 0                 # how many times its leader has called hounds in this fight
 var cover: Array = []          # what a slinger can throw from behind: [[the thing's middle (world), its half width]]
 var nav = null
+var inside := Rect2()          # a Scrapyard room's group (world units): it sees, hears and hunts only who is in here (none: everybody)
 ## The moor's creatures (version 63, creature.gd): seeing or hearing a player wakes nothing, only a blow does, and
 ## they settle again once nobody has hit any of them for a while and nobody stands near (Creature.SETTLE, SETTLE_GAP).
 var neutral := false
@@ -85,7 +86,8 @@ func tick(delta: float, players: Array) -> void:
 	members = members.filter(func(e): return is_instance_valid(e) and not e.dead)
 	var up: Array = []
 	for p in players:
-		if is_instance_valid(p) and not p.is_down and p.knocked_out_timer <= 0.0:
+		if is_instance_valid(p) and not p.is_down and p.knocked_out_timer <= 0.0 \
+				and (inside.size.x <= 0.0 or inside.has_point(p.global_position)):
 			up.append(p)
 	_up = up
 	if alert:

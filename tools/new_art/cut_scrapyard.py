@@ -33,6 +33,8 @@ from PIL import Image, ImageDraw
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cut_rattlecrown import save_png  # noqa: E402
+import lay_moving  # noqa: E402
+import shrink_pieces  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ARENA = "/mnt/project-files/art/rattlecrown-pixellab-v1/arena-v1/"
@@ -101,7 +103,7 @@ SOLID = [
     [925, 2240, 945, 2482], [945, 2365, 1032, 2482], [1149, 2365, 1320, 2482],
     [1237, 2325, 1280, 2350], [1171, 2240, 1209, 2290],
     [935, 2590, 1080, 2705], [247, 2325, 290, 2350], [247, 2805, 290, 2830], [1237, 2805, 1280, 2830],
-    [675, 2525, 765, 2590], [335, 2530, 445, 2600],
+    [664, 2522, 798, 2590], [335, 2530, 445, 2600],
     # the low linking room: a table, a brazier, a pile, two bits of fence
     [1340, 2920, 1425, 2975], [1222, 3000, 1265, 3025], [1320, 3005, 1420, 3072], [970, 2920, 1030, 2960],
     [940, 3050, 1060, 3072],
@@ -129,7 +131,7 @@ LAMPS = [
 ]
 BRAZIER_UP = 34                         # a brazier's bowl over its legs, and how much wider than them it is
 BRAZIER_OUT = 5
-CHESTS = [[20, 73], [8, 30]]            # the side rooms' chests, each against its back wall: tiles
+CHESTS = [[32, 73], [6, 30]]            # the side rooms' chests, against the back wall at the far end of each (22 December, Darren: "a chest stood in the doorway"): tiles
 TRAPS = [[10, 15, 4, 3], [24, 15, 4, 3], [13, 19, 3, 2], [22, 19, 3, 2], [16, 22, 7, 1]]   # the spike patches: tiles
 
 GATES = {   # the game's name: (the art thread's, the room whose door it is)
@@ -489,6 +491,8 @@ def main():
     with open(os.path.join(OUT, "dungeon.json"), "w") as f:
         json.dump(book, f, indent=1, sort_keys=True)
         f.write("\n")
+    lay_moving.lay(OUT)        # the sharp crane and the moving fires over what was just cut
+    shrink_pieces.crate()      # and the caged crate at the size the game has it
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
     print("%d files, %.1f MB; %d floor tiles, %d solid boxes, %d gates" % (len(os.listdir(OUT)), total / 1e6, len(book["floor"]), len(book["blocks"]), len(gates)))
 

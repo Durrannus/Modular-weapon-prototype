@@ -63,7 +63,6 @@ const HOARD_OUT := 0.3             # what it holds comes out this long after the
 const HOARD_CARD := 1.6            # and the card says what the first one held this long after
 const HOARD_TIP := "Rattlecrown is beaten. His hoard stands open, right of the throne."
 const ELITES := ["scrap_brute", "slinger", "hound"]
-const NEWS_Y := 86.0               # where the line of news sits while the boss's bar and the tip line are up
 const TIP_W := 200.0               # the tip line is no wider than this: it stays between the corners' bars and the quests
 const IN_DEEP := 2.5 * TILE        # the fight begins once somebody is this far inside his door
 const SHOUT_EVERY := 7.0           # phase 1: he shouts from the throne this often
@@ -73,6 +72,12 @@ const WAVE_AGAIN := 8.0            # the second wave is called this long after t
 const ROLLING := []                # which of the book's trap patches fire by themselves, column after column: none (version 126, Darren; 2, 3 and 4 before)
 const ROLL_STEP := 0.16            # seconds from one column to the next
 
+const HORN_WAIT := 0.9             # the horn sounds this long before the bars go up: whoever lives behind them has heard it
+const GATE_NEAR := 84.0            # the bars never come down with somebody this near them (world units)
+const GATE_WATCH := 900.0          # the Gatehouse is manned once a player who can open the gate is this near it (the screen's corner is 590 off)
+const GATE_LATE := 10.0 * TILE     # a friend this near outside is waited for
+static var GATE_STAYS := 0.6       # the gateway clear for this long, and they come down
+static var GATE_WAITS := 5.0       # ... or this long while a friend is still outside, near
 static var RESET_AFTER := 5.0      # nobody standing in the room for this long: the fight is called off
 static var SPIKES := 8.0           # what a spike trap does to whoever is on it
 static var SPIKE_WARN := 0.5       # it flickers this long before the spikes come up
@@ -126,7 +131,11 @@ var book := {}                     # the dungeon's book (art/scrapyard/new/dunge
 var group_of := {}                 # a room's name -> its group in the enemies' plan
 
 var horn := false                  # the squad holds the made Warhorn
-var gate_open := false             # the Scrapyard gate
+var gate_open := false             # the horn has opened the Scrapyard gate in this world: from then on anybody may raise it
+var gate_up := false               # its bars are up right now (22 December: it comes down again behind whoever goes through)
+var gate_in := -1.0                # seconds until they go up, after the horn (under 0: not waiting)
+var gate_clear := 0.0              # seconds nobody has stood in the gateway while they are up
+var gate_wall: StaticBody2D        # what no enemy ever crosses, in the gateway: it stops nobody else
 var beaten := 0                    # how many times he has been beaten in this world
 var found := false                 # somebody has been to the mouth of the way in
 var stage := "wait"                # wait, call (his line; the elites get up), elites, leap, fight, won
@@ -170,6 +179,7 @@ var wave_out: Array = []           # and those who came
 var waves := 0                     # how many waves he has called this fight
 var again_in := -1.0               # seconds until he calls the second (under 0: not counting)
 var boss = null
+var last_seen := Vector2.INF       # his feet when he was last on them this fight (his last words keep off him too)
 
 
 ## A spike trap: one tile of the painted floor's holes. Since version 124 its spikes are the art thread's own (Darren
@@ -354,7 +364,8 @@ func setup(plan_: Dictionary) -> void:
 	yard.setup(self, plan)
 	var its: Array = game.interactables if game != null and "interactables" in game else []
 	its.append({"at": gate_feet() + Vector2(0, 22), "radius": REACH, "lift": 112.0, "text": "The Scrapyard gate",
-		"words": func(_i): return gate_words(), "can": func(_i): return not gate_open, "use": func(i): use_gate(i)})
+		"words": func(_i): return gate_words(), "can": func(_i): return not gate_up and gate_in < 0.0, "use": func(i): use_gate(i)})
+	_stand_gate_wall()
 	var th: Dictionary = book["throne"]
 	var rc: Dictionary = Art.json(Rattlecrown.RC_BOOK)
 	# Rattlecrown on his throne: his seated frames go with their corner on the book's `seat`, lit as the art lit him.
@@ -543,7 +554,7 @@ func _seat_look(name: String, k: float) -> void:
 func _show(at_once := false) -> void:
 	if not ok() or yard == null:
 		return
-	yard.set_gate("main", gate_open, at_once)
+	yard.set_gate("main", gate_up, at_once, false)
 	var door_open: bool = (yard.all_pulled() or lab_door) and not shut_in
 	yard.set_gate("throne", door_open, at_once, false)
 	var home: bool = stage == "wait" and (beaten == 0 or horn)
@@ -667,19 +678,76 @@ func on_lever() -> void:
 
 
 func gate_words() -> String:
+	if gate_open:
+		return "Raise the Scrapyard gate"
 	return "Blow the Rusted Warhorn" if horn else "The Scrapyard gate: only the Rusted Warhorn opens it"
 
 
-## Somebody uses the gate: with the horn, it opens.
+## What no enemy crosses (Darren, 22 December: "door shuts behind them so enemies don't come out"): a body in the
+## gateway on the enemies' own layer, which players and shots do not touch. It stands there whether the bars are up or
+## down, so nothing of the Scrapyard's comes out and nothing of the moor's comes in.
+func _stand_gate_wall() -> void:
+	gate_wall = StaticBody2D.new()
+	gate_wall.collision_layer = 2
+	gate_wall.collision_mask = 0
+	var block: Array = book["gates"]["main"]["block"]
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = Vector2(float(block[2]) - float(block[0]), 60.0) * PX
+	shape.shape = box
+	shape.position = at(Vector2((float(block[0]) + float(block[2])) * 0.5, float(block[3]) - 30.0))
+	gate_wall.add_child(shape)
+	add_child(gate_wall)
+
+
+## The bars come down behind whoever went through, and never on anybody: once nobody has stood in the gateway for
+## GATE_STAYS seconds (GATE_WAITS while a friend is still on their way to it). From then on "Raise the Scrapyard gate"
+## opens it from either side, without the horn: whoever fell and comes back, a friend who joins late and a world loaded
+## with somebody inside all get through.
+func _tick_gate(delta: float) -> void:
+	if foes != null:
+		foes.gate_watch = not gate_up and (horn or gate_open) and _near(gate_feet(), GATE_WATCH)
+	if gate_in >= 0.0:
+		gate_in -= delta
+		if gate_in < 0.0:
+			_raise()
+		return
+	if not gate_up:
+		return
+	if _near(gate_feet(), GATE_NEAR):
+		gate_clear = 0.0
+		return
+	gate_clear += delta
+	var late := false
+	var foot := gate_feet()
+	for p in players:
+		if is_instance_valid(p) and not p.is_down and p.global_position.y > foot.y and p.global_position.distance_to(foot) < GATE_LATE:
+			late = true
+	if gate_clear >= (float(GATE_WAITS) if late else float(GATE_STAYS)):
+		gate_up = false
+		_show()
+
+
+func _raise() -> void:
+	gate_in = -1.0
+	gate_clear = 0.0
+	gate_up = true
+	_show()
+
+
+## Somebody uses the gate: with the horn, it opens; once it has, anybody raises it again.
 func use_gate(_i: int) -> bool:
-	if gate_open or not ok():
+	if gate_up or gate_in >= 0.0 or not ok():
 		return false
+	if gate_open:
+		_raise()
+		return true
 	if not horn:
 		# (The prompt over the gate already says what it wants: no second line on top of it.)
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
 	gate_open = true
-	_show()
+	gate_in = HORN_WAIT
 	_blare()
 	loot.say("The Scrapyard gate is open")
 	keep()
@@ -785,7 +853,8 @@ func start() -> bool:
 	for name in seats:
 		_seat_look(name, 0.0)
 	_show()
-	_top(true)
+	last_seen = Vector2.INF
+	_aside(true)
 	_tip(SAYS["open"])
 	Voice.say(game, "rattlecrown_opening")
 	return true
@@ -796,14 +865,31 @@ static func fall_time() -> float:
 	return maxf(Voice.length("rattlecrown_defeat"), 3.0)
 
 
-func _top(on: bool) -> void:
-	if loot != null:
-		loot.said_y = NEWS_Y if on else 42.0
+## His words, and the tips, stand at the side of the screen while he fights, whichever side he is not under, until the
+## last of them is said (Darren, 22 December: they covered him in the top middle).
+func _aside(on: bool) -> void:
+	if game == null or not ("ui" in game) or game.ui == null:
+		return
+	game.ui.hint_aside = on
+	game.ui.hint_clear = _his_box if on else Callable()
+
+
+## What he takes up of the world as he is drawn: on his throne, on his feet, or lying where he fell.
+func _his_box() -> Rect2:
+	var feet := at(_v(book["throne"]["seat"]))
+	if boss != null and is_instance_valid(boss):
+		last_seen = boss.global_position + boss._feet()
+		feet = last_seen
+	elif last_seen != Vector2.INF:
+		feet = last_seen
+	return Rect2(feet - Vector2(76, 132), Vector2(152, 146))
 
 
 func _tip(words: String) -> void:
 	tip_next = ""
 	tip_next_in = 0.0
+	if words == HOARD_TIP or (words == "" and not fighting()):
+		_aside(false)
 	if game != null and "ui" in game and game.ui != null:
 		game.ui.hint = words
 
@@ -1013,7 +1099,6 @@ func _won() -> void:
 	_clear_shots()
 	if game != null and "ui" in game and game.ui != null:
 		game.ui.boss = null
-	_top(false)
 	var was_up := bars_up
 	shut_in = false
 	_show()
@@ -1096,7 +1181,6 @@ func reset() -> void:
 	if game != null and "ui" in game and game.ui != null:
 		game.ui.boss = null
 	_tip("")
-	_top(false)
 	shut_in = false
 	_seat_place(0.0)
 	_seat_play("seat_idle")
@@ -1144,6 +1228,7 @@ func tick(delta: float) -> void:
 	clock += delta
 	Art.busy_ground = busy_view()
 	yard.tick(delta)
+	_tick_gate(delta)
 	var ended: bool = seated.visible and _seat_step(delta)
 	if ended and seat_move == "seat_shout":
 		_seat_play("seat_idle")
@@ -1396,8 +1481,18 @@ func sign_target() -> Vector2:
 	if not horn or stage != "wait":
 		return Vector2.INF
 	if gate_open:
+		if not _anyone_inside():
+			return gate_feet() + Vector2(0, -30)      # (back at the gate, which came down behind the squad)
 		return inner_feet() + Vector2(0, -30) if yard != null and yard.all_pulled() else Vector2.INF
 	return gate_feet() + Vector2(0, -30) if found else mouth()
+
+
+func _anyone_inside() -> bool:
+	var r := yard_rect()
+	for p in players:
+		if is_instance_valid(p) and r.has_point(p.global_position):
+			return true
+	return false
 
 
 # --- What is saved (with the world) ---------------------------------------------------------
@@ -1411,6 +1506,9 @@ func set_world_data(d) -> void:
 	var c = (d as Dictionary).get("crown") if d is Dictionary else null
 	horn = false
 	gate_open = false
+	gate_up = false                # (a world is always loaded with the bars down: they are raised from either side)
+	gate_in = -1.0
+	gate_clear = 0.0
 	beaten = 0
 	found = false
 	hoard = ""

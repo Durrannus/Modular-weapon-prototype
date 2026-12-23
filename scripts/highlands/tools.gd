@@ -71,7 +71,7 @@ const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inven
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
 const USABLE := ["potion", "chest"] + BuildPieces.ITEMS # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
-static var POTION_WAIT := 2.0       # seconds before another potion can be drunk
+static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
 const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
@@ -715,6 +715,7 @@ func use(i: int) -> bool:
 	match id:
 		"potion":
 			if h.drink_wait > 0.0:
+				_tell(p, h, "Ready in %d s" % ceili(h.drink_wait), true)
 				return false
 			if p.hp >= p.max_hp:
 				_tell(p, h, "At full health", true)
@@ -2105,6 +2106,7 @@ func _draw_hud() -> void:
 			elif what != "":
 				var n := h.bag.count(what)
 				ItemArt.draw_small(panel, what, r, tint if n > 0 else _f(Color(0.4, 0.4, 0.45)))
+				_draw_wait(panel, h, what, r)
 				var fresh := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
 				if silk != null:
 					panel.draw_string(silk, Vector2(r.position.x, r.end.y - 1.0), str(n), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0, 8, _f((INK if n > 0 else FAINT).lerp(AMBER, fresh)))
@@ -2228,6 +2230,16 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(Plain.DIM))
 
 
+## A potion's wait for the next one, on its slot: the dark wedge an ability has, and the seconds left.
+func _draw_wait(ci: CanvasItem, h: Hand, what: String, r: Rect2) -> void:
+	if what != "potion" or h.drink_wait <= 0.0:
+		return
+	var wedge: PackedVector2Array = Hud.wait_wedge(r.grow(-1.0), 1.0 - h.drink_wait / maxf(float(POTION_WAIT), 0.1))
+	if wedge.size() >= 3:
+		ci.draw_colored_polygon(wedge, _f(Color(0.02, 0.02, 0.03, 0.66)))
+	Plain.text(ci, r.position + Vector2(0, floorf(r.size.y * 0.5) - 5.0), str(ceili(h.drink_wait)), "caps", _f(Plain.CREAM), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
 ## What is in slot k of player i's bar, drawn in `r` (a slot's size): the weapon's glyph, a tool, or a thing and how
 ## many of it there are. (Version 141: on its own, so that the open satchel's belt draws the same things in its loops.)
 func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
@@ -2243,6 +2255,7 @@ func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
 		var count := h.bag.count(what)
 		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
 		ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
+		_draw_wait(ci, h, what, r)
 		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
 		Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 

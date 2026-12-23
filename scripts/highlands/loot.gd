@@ -123,6 +123,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -1425,7 +1426,8 @@ func put_down(i: int) -> String:
 	var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
 	next_store += 1
 	_stand(c)
-	Sfx.play(game, "thud", -8.0, 0.9)
+	var foot: Vector2 = (c["foot"] as Vector2) * UNIT
+	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools)
 	return ""
 
 

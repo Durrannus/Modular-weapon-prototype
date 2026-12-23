@@ -15,6 +15,11 @@ const PLATE := Color(0.098, 0.078, 0.165, 0.86)   # the menu kit's dark plum
 var root: Control
 var objective := ""
 var hint := ""
+var hint_aside := false         # the tip stands at a side of the screen instead of the top middle (Rattlecrown's fight: his words covered him)
+var hint_clear: Callable        # -> Rect2 (the world): who the tip at the side must not cover; it changes sides to keep off them
+var _hint_side := 0
+const ASIDE_W := 140.0          # how wide the tip's lines are at a side,
+const ASIDE_Y := [98.0, 152.0]  # and how high it stands there: left (under the health bars) and right (under the map and the quests)
 var hint_w := 360.0             # how wide the tip may be before it breaks into lines (the Highlands keep it narrower: more sits in its corners)
 var boss = null                 # the guardian, while its bar shows
 var boss_shown := 1.0           # the pale "lost health" bar catches up to this
@@ -401,6 +406,32 @@ func _wrap(text: String, width: float) -> Array:
 	return out
 
 
+## The tip's plate when it stands at a side (0 the left, 1 the right).
+func aside_plate(side: int) -> Rect2:
+	var lines_h := _wrap(hint, ASIDE_W)
+	var widest := 0.0
+	for l in lines_h:
+		widest = maxf(widest, _line_w(l))
+	var size := Vector2(ceilf(widest) + 14.0, float(lines_h.size()) * _pitch(lines_h) + 2.0)
+	return Rect2(Vector2(6.0 if side == 0 else 634.0 - size.x, float(ASIDE_Y[side])), size)
+
+
+## The tip changes sides when whoever it must not cover has come under it (and the other side is clear).
+func pick_side() -> void:
+	var off := hint_off()
+	if aside_plate(_hint_side).intersects(off) and not aside_plate(1 - _hint_side).intersects(off):
+		_hint_side = 1 - _hint_side
+
+
+## Where on the screen the tip must not be (an empty box: nowhere).
+func hint_off() -> Rect2:
+	var r: Rect2 = hint_clear.call() if hint_clear.is_valid() else Rect2()
+	if not r.has_area():
+		return Rect2(-1000, -1000, 0, 0)
+	var from := _to_screen(r.position)
+	return Rect2(from, _to_screen(r.end) - from)
+
+
 func _to_screen(world: Vector2) -> Vector2:
 	if cam == null:
 		return Vector2(320, 180)
@@ -507,7 +538,15 @@ func _draw_ui() -> void:
 			root.draw_rect(Rect2(bx, by, 160, 10), Color(0, 0, 0, 0.7))
 			root.draw_rect(Rect2(bx + 2, by + 2, 156.0 * frac, 6), Color("#d9483b"))
 		hint_y = 50.0
-	if hint != "" and not busy():
+	if hint != "" and hint_aside and not busy():
+		pick_side()
+		var back := aside_plate(_hint_side)
+		var lines_h := _wrap(hint, ASIDE_W)
+		if not Art.draw_nine(root, "cave/ui/hint_plate.png", back, 4):
+			root.draw_rect(back, Color(PLATE.r, PLATE.g, PLATE.b, 0.66))
+		for i in lines_h.size():
+			_rich(lines_h[i], Vector2(back.position.x + 7, back.position.y + 5 + _pitch(lines_h) * (float(i) + 0.5)))
+	elif hint != "" and not busy():
 		var lines_h := _wrap(hint, hint_w)   # narrow enough to clear the health bars in the corners
 		var pitch := _pitch(lines_h)
 		var widest := 0.0

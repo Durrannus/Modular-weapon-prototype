@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_crown.gd
 ##
-## "only=plans" runs one part (art, plans, seat, gate, rooms, crane, hazards, fight, thrown, off, two, lab, saved).
+## "only=plans" runs one part (art, plans, seat, gate, gatefoes, rooms, crane, hazards, fight, thrown, off, two, lab, saved).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -69,7 +69,7 @@ func _wait(until: Callable, most: int) -> int:
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
-	var parts := [["art", _art], ["plans", _plans], ["seat", _trophy_seat], ["gate", _gate], ["rooms", _rooms], ["crane", _crane],
+	var parts := [["art", _art], ["plans", _plans], ["seat", _trophy_seat], ["gate", _gate], ["gatefoes", _gate_foes], ["rooms", _rooms], ["crane", _crane],
 		["hazards", _hazards], ["fight", _fight], ["thrown", _thrown_things], ["off", _called_off], ["two", _two_players],
 		["lab", _lab_bosses], ["saved", _saved]]
 	for part in parts:
@@ -404,6 +404,13 @@ func _gate() -> void:
 	_check(crown != null and crown.ok() and yard != null, "the game has his Scrapyard")
 	_check(not crown.gate_open and not yard.is_open("main") and not yard.is_open("throne") and crown.seated.visible and crown.seat_move == "seat_idle", "the gate is shut, his door is shut, and he sits on his throne")
 	_check(crown.seats.size() == 3 and crown.seats.values().all(func(s): return s.visible), "his three champions sit by him")
+	# The moving fires (22 December).
+	var fires: Array = yard.fires.loops
+	_check(fires.size() == 32 and fires.all(func(l): return l["s"].texture != null and l["s"].z_index == -9 and l["s"].is_in_group("unlit") and (l["s"] as Sprite2D).region_rect.end.y <= l["s"].texture.get_height() and l["w"] * l["frames"] <= l["s"].texture.get_width()), "nine torches, eighteen firepits, the molten forge and two totems move over the painted ground (%d loops)" % fires.size())
+	yard.fires.tick(1.0, Rect2())
+	_check(fires.all(func(l): return l["now"] == int(l["fps"]) % int(l["frames"]) and is_equal_approx(l["s"].region_rect.position.x, l["now"] * l["w"])), "each at its own pace, a frame at a time")
+	yard.fires.tick(1.5, Rect2(0, 0, 10, 10))
+	_check(fires.all(func(l): return l["now"] == int(l["fps"]) % int(l["frames"])), "and only while it is on the screen")
 	var gt: Vector2i = crown.plan["gate"]
 	_check(not nav.is_free(gt), "no enemy finds a way through the shut gate")
 	_check(crown.traps.size() == 12 + 12 + 6 + 6 + 7 and crown.traps.all(func(tr): return tr.state == "down" and tr.is_in_group("unlit")), "its %d spike traps lie in the floor, down, never dimmed by the light" % crown.traps.size())
@@ -481,19 +488,98 @@ func _gate() -> void:
 	await _frames(4)
 	_check(_prompt(g, "Blow the Rusted Warhorn"), "at the gate with the horn: blow it")
 	await _press(p, "interact_pressed")
-	_check(crown.gate_open and yard.is_open("main") and g.loot.said == "The Scrapyard gate is open", "the gate opens to it, and the screen says so")
+	_check(crown.gate_open and not yard.is_open("main") and g.loot.said == "The Scrapyard gate is open", "the horn sounds, and the screen says so")
+	_check(not crown.use_gate(0), "(blown once is enough)")
+	await _wait(func(): return yard.is_open("main"), int(Crown.HORN_WAIT * 60.0) + 10)
+	_check(yard.is_open("main"), "the gate opens to it")
 	await _wait(func(): return float(yard.gates["main"]["t"]) >= 1.0, 120)
 	_check(float(yard.gates["main"]["t"]) >= 1.0 and (yard.gates["main"]["shape"] as CollisionShape2D).disabled and nav.is_free(gt), "its bars go up, and the way is clear")
 	await _frames(3)
-	_check(not _prompt(g, "Blow the Rusted Warhorn"), "the open gate asks nothing more")
+	_check(not _prompt(g, "Blow the Rusted Warhorn") and not _prompt(g, "Raise the Scrapyard gate"), "the open gate asks nothing more")
+	await _frames(int(Crown.GATE_WAITS * 60.0) + 60)
+	_check(crown.gate_up, "with somebody standing by it, it stays up")
 	p.input.move = Vector2.UP
 	await _frames(60)
 	p.input.move = Vector2.ZERO
 	_check(p.global_position.y < crown.gate_feet().y - 60.0 and _room_rect(crown, "gatehouse").grow(40.0).has_point(p.global_position), "and you walk through it, into the Gatehouse")
+	_put(g, p, crown.gate_feet() - Vector2(0, 150))
+	var n: int = await _wait(func(): return not crown.gate_up and float(yard.gates["main"]["t"]) <= 0.0, 200)
+	_check(n >= 0 and not (yard.gates["main"]["shape"] as CollisionShape2D).disabled and not nav.is_free(gt), "and the bars come down behind you (%.1f s)" % (float(n) / 60.0))
+	# Nobody is locked in, and nobody out.
+	crown.horn = false
+	for side in [-1.0, 1.0]:
+		var from: Vector2 = crown.gate_feet() + Vector2(0, 40.0 if side > 0.0 else -44.0)
+		_put(g, p, from)
+		await _frames(4)
+		_check(_prompt(g, "Raise the Scrapyard gate"), "%s: anybody raises it, with no horn" % ("from inside" if side < 0.0 else "from outside"))
+		await _press(p, "interact_pressed")
+		_check(crown.gate_up, "and up it goes")
+		await _wait(func(): return float(yard.gates["main"]["t"]) >= 1.0, 120)
+		p.input.move = Vector2.DOWN if side < 0.0 else Vector2.UP
+		await _wait(func(): return (p.global_position.y - crown.gate_feet().y) * side < -60.0, 150)
+		p.input.move = Vector2.ZERO
+		_check((p.global_position.y - crown.gate_feet().y) * side < -60.0, "and they walk through")
+		_put(g, p, crown.gate_feet() + Vector2(0, -150.0 * side))
+		await _wait(func(): return not crown.gate_up, int(Crown.GATE_WAITS * 60.0) + 60)
+		_check(not crown.gate_up, "and it comes down again")
+	crown.horn = true
+	_put(g, p, crown.gate_feet() - Vector2(0, 150))
+	await _frames(3)
 	q = _quest(folk, "horn")
+	_check(crown.sign_target() == Vector2.INF, "(inside, no mark points to it)")
 	_check(str(q.get("text", "")).contains("0 of 3") and str(q.get("text", "")).contains("levers") and crown.sign_target() == Vector2.INF, "now the quest counts the levers: \"%s\"" % str(q.get("text", "")))
-	_check(crown.world_data()["crown"]["gate"] == true and (crown.world_data()["crown"]["yard"]["opened"] as Array).has("main"), "the world remembers the open gate")
+	_check(crown.world_data()["crown"]["gate"] == true, "the world remembers that the horn opened the gate")
 	await _leave(g)
+
+
+## With the enemies there (Darren, 22 December: "the enemies also spawned a few seconds too late once the door was
+## open", "the door shuts behind them so enemies don't come out").
+func _gate_foes() -> void:
+	var g = _game(424242, 1, true)
+	await _frames(5)
+	var crown = g.crown
+	var p = g.players[0]
+	crown.horn = true
+	_put(g, p, crown.gate_feet() + Vector2(0, 60))
+	await _frames(120)
+	var many: int = (g.foes.plan[crown.group_of["gatehouse"]]["members"] as Array).size()
+	_check(_of_room(g, "gatehouse").size() == many, "with the horn at the shut gate, the Gatehouse's %d stand behind it already" % many)
+	_check(_of_room(g, "gatehouse").all(func(e): return e.global_position.y < crown.gate_feet().y - 30.0) and not g.foes.packs[crown.group_of["gatehouse"]].alert, "calm, and inside")
+	crown.use_gate(0)
+	await _wait(func(): return crown.gate_up, 120)
+	var wall: StaticBody2D = crown.gate_wall
+	_check(_of_room(g, "gatehouse").all(func(e): return e.collision_mask & wall.collision_layer != 0) and p.collision_mask & wall.collision_layer == 0, "no goblin can cross the gateway, any player can")
+	# In to wake them, then out through the open gate with all of them after them.
+	p.max_hp = 100000.0
+	p.hp = p.max_hp
+	_put(g, p, crown.gate_feet() - Vector2(0, 40))
+	await _wait(func(): return g.foes.packs[crown.group_of["gatehouse"]].alert, 300)
+	_check(g.foes.packs[crown.group_of["gatehouse"]].alert, "somebody comes in: they are after them")
+	await _frames(60)
+	_put(g, p, crown.gate_feet() + Vector2(0, 50))
+	var out := 0
+	for n in 600:
+		await physics_frame
+		for e in _of_room(g, "gatehouse"):
+			if e.global_position.y > crown.gate_feet().y + 6.0:
+				out += 1
+	_check(out == 0 and crown.gate_up, "ten seconds of an open gate with somebody just outside: not one gets out")
+	_put(g, p, crown.gate_feet() + Vector2(0, 320))
+	await _wait(func(): return not crown.gate_up, 600)
+	_check(not crown.gate_up, "nobody near it: it comes down")
+	# Somebody falls inside, and comes back to a shut gate: up it goes again.
+	_put(g, p, crown.gate_feet() + Vector2(0, 40))
+	crown.horn = false
+	await _frames(4)
+	await _press(p, "interact_pressed")
+	_check(crown.gate_up, "back at it from outside, without the horn: it goes up again")
+	await _leave(g)
+
+
+## Who stands in one of the Scrapyard's rooms now.
+func _of_room(g, room: String) -> Array:
+	var i: int = g.crown.group_of[room]
+	return (g.foes.packs[i].members as Array).filter(func(e): return is_instance_valid(e) and not e.dead) if g.foes.packs.has(i) else []
 
 
 func _room_rect(crown, name: String) -> Rect2:
@@ -581,7 +667,7 @@ func _rooms() -> void:
 	var g2 = _game(424242, 1, false, [], data.duplicate(true))
 	await _frames(5)
 	var y2 = g2.crown.yard
-	_check(g2.crown.gate_open and ["main", "gatehouse", "pen", "crane", "furnace", "maze", "throne"].all(func(n): return y2.is_open(n)) and not y2.is_open("house"), "a world opened again keeps its open doors")
+	_check(g2.crown.gate_open and not y2.is_open("main") and ["gatehouse", "pen", "crane", "furnace", "maze", "throne"].all(func(n): return y2.is_open(n)) and not y2.is_open("house"), "a world opened again keeps its open doors")
 	_check(y2.all_pulled() and not y2.covers.has("maze") and not y2.covers.has("upper"), "its pulled levers, and what has been seen")
 	await _leave(g2)
 
@@ -596,6 +682,7 @@ func _crane() -> void:
 	var p = g.players[0]
 	var b: Dictionary = CrownPlan.book()["crane"]
 	var start: Vector2 = yard.crate_at
+	var stood: Vector2 = yard.crate.position + yard.crate.offset * yard.PX      # the picture's own top left corner
 	_check(yard.stage == 0 and yard.pose == 0 and start == Vector2(float(b["crate"]["ground"][0]), float(b["crate"]["ground"][1])), "the crate stands where the art put it, the crane pointing right")
 	# Pushed by walking against it.
 	var r: Rect2 = yard._crate_rect(start)
@@ -607,6 +694,8 @@ func _crane() -> void:
 	var was: Vector2 = yard.crate_at
 	await _frames(20)
 	_check(yard.crate_at == was, "and it stands still when nobody pushes")
+	_check((yard.crate.position + yard.crate.offset * yard.PX - stood).distance_to((was - start) * yard.PX) < 0.01 and yard.crate_shape.position.distance_to(yard.at(yard._crate_rect(was).get_center())) < 0.01, "its picture went with it (Darren, 22 December: it stayed behind), and so did what stops you")
+	_check(yard.book["blocks"].has([664.0, 2522.0, 798.0, 2590.0]), "the crane is solid over its whole turntable (nobody walks through its foot)")
 	_check(not yard.crate_fits(Vector2(float(b["foot"][0]), float(b["foot"][1]))) and not yard.crate_fits(yard.gates["crane"]["foot"]), "it cannot be pushed into the crane's foot, or left in a doorway")
 	# The crane without the crate under it does nothing.
 	_put(g, p, yard.at(Vector2(float(b["capstan_at"][0]), float(b["capstan_at"][1]))) + Vector2(0, 30))
@@ -629,6 +718,7 @@ func _crane() -> void:
 	await _wait(func(): return yard.stage == 1, 120)
 	p.input.move = Vector2.ZERO
 	_check(yard.stage == 1 and yard.crate_at == spot, "pushed near the marks, the crate locks onto them")
+	_check((yard.crate.position + yard.crate.offset * yard.PX).distance_to(yard.at(Vector2(float(b["crate_placed"]["x"]), float(b["crate_placed"]["y"])))) < 0.01, "where its picture was painted to stand")
 	_put(g, p, yard.at(spot) + Vector2(160, 60))
 	yard.turn()
 	var n: int = await _wait(func(): return yard.stage == 3, 400)
@@ -761,6 +851,7 @@ func _fight() -> void:
 	_check(crown.seated.visible and crown.seats.values().all(func(s): return s.visible) and crown.elites.is_empty(), "he and his champions still sit")
 	var n: int = await _wait(func(): return crown.called_out, int(Crown.OPEN_TIME * 60.0) + 20)
 	_check(n >= 0 and g.ui.hint == Crown.SAYS["call"] and crown.seat_move == "seat_shout", "then: \"Get 'em, boys!\"")
+	_check(g.ui.hint_aside and [0, 1].any(func(k): return not g.ui.aside_plate(k).intersects(g.ui.hint_off())), "his words stand at a side of the screen, clear of him (Darren, 22 December)")
 	n = await _wait(func(): return crown.stage == "elites", 120)
 	_check(n >= 0 and crown.elites.size() == 3 and crown.chain_cut and crown.seats.values().all(func(s): return not s.visible), "the three get up (the hound snaps its chain)")
 	var kinds: Array = crown.elites.map(func(e): return str(e.kind))
@@ -865,9 +956,12 @@ func _fight() -> void:
 	boss.hp = 5.0
 	_kill(boss)
 	_check(not boss.dead and boss.hp >= 1.0, "he cannot fall before he has worn the crown")
-	boss.hp = boss.max_hp * 0.45
+	boss.hp = boss.max_hp * 0.8
+	await _frames(30)
+	_check(boss.stage == 2, "at four fifths of his health he is still in phase 2")
+	boss.hp = boss.max_hp * 0.7
 	n = await _wait(func(): return boss.stage == 3, 900)
-	_check(n >= 0 and boss.mode == "roar" and boss.immune and crown.waves == 1 and g.ui.hint == Crown.SAYS["wave"] and not boss.scrapping, "at half his health he roars for his boys (phase 3): nothing hurts him while he shouts, and the scrap stops")
+	_check(n >= 0 and boss.mode == "roar" and boss.immune and crown.waves == 1 and g.ui.hint == Crown.SAYS["wave"] and not boss.scrapping, "at three quarters of his health he roars for his boys (phase 3): nothing hurts him while he shouts, and the scrap stops")
 	_check(crown.doors.all(func(d): return d.visible), "the two side doors stand open")
 	n = await _wait(func(): return crown.wave_out.size() == Crown.WAVE.size(), 400)
 	var wave_kinds: Array = crown.wave_out.map(func(e): return str(e.kind))
@@ -887,9 +981,9 @@ func _fight() -> void:
 	await _frames(int(Crown.WAVE_AGAIN * 60.0) + 300)
 	_check(crown.waves == 2, "only once")
 	# Phase 4.
-	boss.hp = boss.max_hp * 0.2
+	boss.hp = boss.max_hp * 0.49
 	n = await _wait(func(): return boss.mode == "knee_down", 1500)
-	_check(n >= 0 and boss.immune and g.ui.hint == Crown.SAYS["knee"], "at a quarter he drops to one knee: \"Where's my crown?\"")
+	_check(n >= 0 and boss.immune and g.ui.hint == Crown.SAYS["knee"], "at half he drops to one knee: \"Where's my crown?\"")
 	_put(g, p, boss.global_position + Vector2(40, 30))
 	n = await _wait(func(): return boss.mode == "to_skull", 300)
 	_check(n >= 0 and p.hurt_vel.length() > 100.0, "getting up, he bursts whoever is near away from him")
@@ -905,10 +999,17 @@ func _fight() -> void:
 	_check(n >= 0 and crown.skull.visible, "takes its gold rings (the skull lies bare)")
 	n = await _wait(func(): return boss.stage == 4, 600)
 	_check(n >= 0 and boss.form == "r" and crown.phase() == 4 and boss.immune, "turns crowned, and goes red: phase 4")
+	_check(is_equal_approx(boss._hard(Rattlecrown.SMASH_HURT), Rattlecrown.SMASH_HURT * 1.5), "in it every hit of his is half as hard again")
 	n = await _wait(func(): return not boss.immune, 300)
 	_check(n >= 0 and g.ui.hint == Crown.SAYS["crown"] and boss.scrapping, "after his war cry everything comes twice, and the scrap is back")
 	n = await _wait(func(): return boss.collision_mask != 0 and boss._out_to == Vector2.INF, 120)
 	_check(n >= 0 and boss.global_position.distance_to(skull_spot) > 12.0, "and he has stepped back out onto clear floor, the walls holding him again")
+	for at in [Vector2(-150, 0), Vector2(150, 0), Vector2(0, -120), Vector2(0, 90)]:
+		var stand: Vector2 = boss.global_position
+		boss.global_position = p.global_position + at
+		g.ui.pick_side()
+		_check(not g.ui.aside_plate(g.ui._hint_side).intersects(g.ui.hint_off()), "with him at %s of you his words are not over him" % str(at))
+		boss.global_position = stand
 	n = await _wait(func(): return boss.mode == "spin", 600)
 	n = await _wait(func(): return boss.mode == "dizzy", int(Rattlecrown.SPIN_TIME * 120.0) + 30)
 	_check(n >= 0 and absf(float(n) / 60.0 - Rattlecrown.SPIN_TIME * 2.0) < 0.3, "one spin twice as long (%.2f s)" % (float(n) / 60.0))
@@ -966,7 +1067,7 @@ func _fight() -> void:
 	_check(not crown.shut_in and yard.is_open("throne") and not crown.skull.visible and get_nodes_in_group("crown_shots").all(func(s): return s.is_queued_for_deletion()), "his door opens, the rings are back on the skull, and nothing of the fight is left in the air")
 	_check(crown.bars.visible and crown.bars_t >= 0.0 and g.ui.hint == Crown.SAYS["fall"], "the bars of his hoard lift, and he says his last words (version 136)")
 	n = await _wait(func(): return g.ui.hint == Crown.HOARD_TIP, int(Crown.fall_time() * 60.0) + 20)
-	_check(n >= 0, "then the tip sends you to his hoard")
+	_check(n >= 0 and not g.ui.hint_aside, "then the tip sends you to his hoard, back in its own place")
 	# (Version 126, Darren: "hoard chest gate doesnt open when hes been beat": the shut bars are painted into the
 	# floor's own picture, so the lifting ones were drawn over bars that never went away.)
 	_check(crown.bars_mouth != null and crown.bars_mouth.visible and crown.bars_mouth.texture != null and crown.bars_mouth.get_index() < crown.bars.get_index(), "over the gate's open mouth, which covers the shut bars painted on the floor")
@@ -1244,14 +1345,14 @@ func _saved() -> void:
 	var g2 = _game(424242, 1, false, [], back)
 	await _frames(5)
 	var c2 = g2.crown
-	_check(c2.horn and c2.gate_open and c2.beaten == 2 and c2.found and c2.hoard == "again" and c2.yard.is_open("main"), "written out and read back, it is as it was")
+	_check(c2.horn and c2.gate_open and c2.beaten == 2 and c2.found and c2.hoard == "again" and not c2.yard.is_open("main") and c2.gate_words() == "Raise the Scrapyard gate", "written out and read back, it is as it was")
 	_check(c2.twice_out and g2.loot.thread_about() == "", "(and its Twice thread has been out: no rings)")
 	_check(c2.bars.visible and c2.seated.visible, "(beaten before, with a new horn: his hoard's bars are up, and he is back on his throne)")
 	await _leave(g2)
 	# A save from before the dungeon was painted (version 121) has no rooms' part.
 	var g3 = _game(424242, 1, false, [], {"seed": 424242, "crown": {"horn": true, "gate": true, "beaten": 0, "found": true, "hoard": ""}})
 	await _frames(5)
-	_check(g3.crown.gate_open and g3.crown.yard.is_open("main") and not g3.crown.yard.all_pulled() and g3.crown.yard.stage == 0, "an older world's save: the gate as it was, the rooms as new")
+	_check(g3.crown.gate_open and not g3.crown.yard.is_open("main") and not g3.crown.yard.all_pulled() and g3.crown.yard.stage == 0, "an older world's save: the gate as it was, the rooms as new")
 	await _leave(g3)
 	# Worlds where he was beaten before version 124 (no "twice" in the save).
 	var g5 = _game(424242, 1, false, [], {"seed": 424242, "crown": {"horn": false, "gate": true, "beaten": 1, "found": true, "hoard": "first"}})
