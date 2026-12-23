@@ -10,7 +10,7 @@ extends RefCounted
 ## time a world is opened, from the land as it was made, before a save's digging is done to it again: no save holds it,
 ## the land's maker is untouched (no older world is laid out again), and what somebody dug in an older world stays dug.
 ##   - SHELLS: round about half of the places sealed in the rock farther than SHELL_FROM from the cave, SHELL_THICK
-##     tiles thick all round. One with a hidden chest keeps it, and the chest holds more (`richer`).
+##     tiles thick all round, and the thin wall that is a hidden room's door. One with a hidden chest keeps it, and the chest holds more (`richer`).
 ##   - POCKETS: lumps of it here and there in the rock by open ground, one to about every POCKET_EACH x POCKET_EACH
 ##     tiles, so you meet it, and learn it, long before you have bronze.
 ## Never on ore, near the cave (NEAR), in or by a named place, by a wall you are meant to dig, or on rock kept for good.
@@ -75,6 +75,13 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 			# (Ore in the shell is under granite too, or it would be a door for any pickaxe.)
 			if m.is_rock(t.x, t.y) and not m.veil_of.has(q) and not m.fixed(t.x, t.y):
 				whole[q] = true
+		# (A hidden room lies right behind a thin wall by open ground: that wall is its door, and is granite as well.)
+		for k in tiles:
+			var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
+			for s: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+				var q := (t.y + s.y) * LandMap.SIZE + t.x + s.x
+				if not inside.has(q) and not whole.has(q) and m.walkable(t.x + s.x, t.y + s.y):
+					whole[int(k)] = true
 		out.merge(whole)
 		if chests.has(pocket):
 			_richer(chests[pocket])

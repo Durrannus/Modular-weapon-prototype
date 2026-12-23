@@ -1,0 +1,220 @@
+extends Node2D
+## THE KEEPERS' WAYSTONES (getting around, the version after 143): the broken stones that stand about the
+## Highlands, mended with what you carry, and the journeys between them. Where each stands and what it takes is waystone_plan.gd's; the list you choose from is
+## scripts/ui/waystone_screen.gd.
+##
+## The first stone (version 46) is the Watchpost's, and stays folk.gd's, with the quest "Light the Watch": this looks
+## after the others, and counts that one in wherever stones are listed. Which are lit is `folk.stones` for all of them
+## (saved with the world there), and a journey is folk.gd's (`go`): the whole squad, never while an enemy is after them.
+##
+## A mended stone:
+##   - links to every other and to the forge. With one place to go you go there at once; with more, you choose.
+##   - clears the map's fog round it (CLEARS tiles).
+##   - keeps its ground: what lived in the open place round it does not come back. (Not at the Old Quarry, whose brute is
+##     needed again for every new horn, nor at the Watchpost, whose caravan comes and goes: Claude's.)
+## Claude's choices: those, the size of the clearing, the marks on the maps, every word on the screen.
+
+const Art := preload("res://scripts/art.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
+const Plan := preload("res://scripts/highlands/waystone_plan.gd")
+const Screen := preload("res://scripts/ui/waystone_screen.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Music := preload("res://scripts/music.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+
+const FORGE := "forge"
+const MEND_TIME := 0.9             # seconds from the last bar going in to the light
+const SEEN := 260.0                # within this many world units a broken stone is noticed
+static var CLEARS := 42.0          # tiles round a mended stone that come out of the map's fog
+
+
+## One of the stones, as it stands.
+class Stone:
+	var id := ""
+	var name := ""
+	var tile := Vector2i.ZERO
+	var pocket := -1
+	var feet := Vector2.ZERO       # world units
+	var actor                      # folk.gd's Actor
+	var glows := false
+	var mending := -1.0            # seconds left until it lights (< 0: not being mended)
+
+
+var game
+var folk                           # folk.gd: what is lit, the journeys, the pictures
+var map: LandMap
+var players: Array = []
+var stones: Array = []             # a Stone each, the Watchpost's not among them
+var screen
+
+
+func setup(plan: Array) -> void:
+	screen = Screen.new()
+	screen.stones = self
+	add_child(screen)
+	screen.chosen.connect(_chosen)
+	for p: Dictionary in plan:
+		var s := Stone.new()
+		s.id = str(p["id"])
+		s.name = str(p["name"])
+		s.tile = p["tile"]
+		s.pocket = int(p["pocket"])
+		s.feet = (p["foot"] as Vector2) * Art.PIXEL
+		var got: Array = folk.stand_stone(s.feet, s.tile)
+		s.actor = got[0]
+		s.glows = got[1]
+		stones.append(s)
+		game.interactables.append({"at": s.feet - Vector2(0, 6), "radius": folk.REACH + 6.0, "lift": 100.0, "text": "The waystone",
+			"words": func(_i): return words(s), "can": func(_i): return s.mending < 0.0 and not folk.travelling() and not screen.is_open, "use": func(i): use(s, i)})
+	show_all()
+
+
+## Each as it is: broken, or lit.
+func show_all() -> void:
+	for s: Stone in stones:
+		if s.mending < 0.0:
+			s.actor.play("waystone_lit" if folk.lit(s.id) else "waystone_broken")
+			folk.glow(s.actor, s.glows)
+		if folk.lit(s.id):
+			_keep(s)
+
+
+func by_id(id: String) -> Stone:
+	for s: Stone in stones:
+		if s.id == id:
+			return s
+	return null
+
+
+## Where a journey to a stone ends: in front of it.
+func spot(s: Stone) -> Vector2:
+	return s.feet + Vector2(0, 30)
+
+
+func need(s: Stone) -> Dictionary:
+	return Plan.cost(s.id, s.tile)
+
+
+func words(s: Stone) -> String:
+	if folk.lit(s.id):
+		return leave_words(s.id)
+	return "Mend the waystone: %s" % Plan.words(need(s), Bag, ", ")
+
+
+## What using a lit stone does, in words: with one place to go to, it says so.
+func leave_words(id: String) -> String:
+	return "Travel to the forge" if places(id).size() <= 1 else "Travel by waystone"
+
+
+## Everywhere the stones lead, but the one you stand at: [{id, name, at (world units)}], the forge first, then the stones
+## as they lie outward from it.
+func places(from := "") -> Array:
+	var out: Array = []
+	if from != FORGE:
+		out.append({"id": FORGE, "name": "The forge", "at": folk.forge_spot()})
+	var lit: Array = []
+	if folk.has_stone() and folk.lit("watchpost") and from != "watchpost":
+		lit.append({"id": "watchpost", "name": Plan.NAMES["watchpost"], "at": folk.stone_spot()})
+	for s: Stone in stones:
+		if folk.lit(s.id) and s.id != from:
+			lit.append({"id": s.id, "name": s.name, "at": spot(s)})
+	var home: Vector2 = folk.forge_spot()
+	lit.sort_custom(func(a, b): return (a["at"] as Vector2).distance_to(home) < (b["at"] as Vector2).distance_to(home))
+	for p in lit:
+		p["name"] = str(p["name"]).left(1).to_upper() + str(p["name"]).substr(1)
+	return out + lit
+
+
+func any_lit() -> bool:
+	return not places(FORGE).is_empty()
+
+
+func use(s: Stone, i: int) -> void:
+	if folk.lit(s.id):
+		leave(s.id, i)
+	else:
+		mend(s, i)
+
+
+## Player i sets off from a lit stone or from the forge: at once if there is one place to go, else they choose.
+func leave(from: String, i: int) -> bool:
+	var to := places(from)
+	if to.is_empty() or screen.is_open:
+		return false
+	if to.size() == 1:
+		return folk.go(to[0]["at"], i)
+	var why: String = folk.cannot_travel()
+	if why != "":
+		folk._tell(i, why)
+		Sfx.play(game, "click", -8.0, 0.6)
+		return false
+	screen.open(i, to, from)
+	return true
+
+
+func _chosen(i: int, place: Dictionary) -> void:
+	if game != null:
+		game._swallow_presses()
+	if not place.is_empty():
+		folk.go(place["at"], i)
+
+
+## Player i mends it with what the squad carries, their own things first. False if there is not enough.
+func mend(s: Stone, i: int) -> bool:
+	if folk.lit(s.id) or s.mending >= 0.0:
+		return false
+	var takes := need(s)
+	if not Plan.pay(folk.tools, players, i, takes):
+		folk.loot.say("Not enough yet. %s" % Plan.have_words(folk.tools, players, takes, Bag))
+		Sfx.play(game, "click", -8.0, 0.6)
+		return false
+	folk.stones[s.id] = true
+	s.mending = MEND_TIME
+	s.actor.play("waystone_repair", false, true)
+	lit_up(s.feet)
+	folk.loot.say("The waystone by %s is mended. The forge is a step away." % s.name if s.id != "quarry" else "The waystone at %s is mended. The forge is a step away." % s.name)
+	_keep(s)
+	game.save_now()
+	return true
+
+
+## What mending any stone sounds like, and the map's fog clearing round it (the Watchpost's too: folk.gd).
+func lit_up(feet: Vector2) -> void:
+	Sfx.play(game, "anvil", -8.0, 1.2)
+	Music.sting(game, "sting_waystone")
+	Sfx.play(game, "pickup", -10.0, 0.8)
+	if "charts" in game and game.charts != null:
+		game.charts.clear_round(feet, CLEARS)
+
+
+## What lived in the open place round it does not come back.
+func _keep(s: Stone) -> void:
+	if s.id == "quarry" or folk.foes == null:
+		return
+	for g in folk.foes.plan.size():
+		if int((folk.foes.plan[g] as Dictionary).get("pocket", -1)) == s.pocket:
+			folk.foes.quiet[g] = true
+
+
+## The marks for the two maps: [[tile, is it lit?]]. A stone is marked once its ground has been seen; the Old Quarry's
+## on the whole map from when Pip has told you of it.
+func marks(whole: bool) -> Array:
+	var out: Array = []
+	if folk.has_stone() and folk.found.has("watch"):
+		out.append([Vector2(folk.plan["stone"]["tile"]) + Vector2(0.5, 0.5), folk.lit("watchpost")])
+	for s: Stone in stones:
+		if folk.lit(s.id) or folk.found.has("stone_" + s.id) or whole and s.id == "quarry" and folk.found.has("stone_tip"):
+			out.append([Vector2(s.tile) + Vector2(0.5, 0.5), folk.lit(s.id)])
+	return out
+
+
+func tick(delta: float) -> void:
+	for s: Stone in stones:
+		s.actor.step(delta)
+		if s.mending >= 0.0:
+			s.mending -= delta
+			if s.mending < 0.0:
+				s.actor.play("waystone_lit")
+				folk.glow(s.actor, s.glows)
+		if not folk.found.has("stone_" + s.id) and folk._near(s.feet, SEEN):
+			folk.found["stone_" + s.id] = true

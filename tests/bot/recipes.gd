@@ -366,13 +366,13 @@ func make_all() -> void:
 		if str(r.get("gives", "")) == "item":
 			bag.take(str(r["id"]), int(r.get("n", 1)))
 		i += 1
-	# The forge's Warhorn and the waystone's mending (their costs: crown.gd MEND_*, folk.gd REPAIR_COPPER).
+	# The forge's Warhorn and the waystone's mending (their costs: crown.gd MEND_*, waystone_plan.gd).
 	var crown = g.crown
 	if crown != null:
 		made.append({"key": "warhorn", "name": "Rusted Warhorn", "station": "forge", "needs": {"horn_body": 1, "horn_bell": 1, "horn_mouthpiece": 1, "tin_bar": int(crown.MEND_TIN), "copper_bar": int(crown.MEND_COPPER)},
 			"gives": "item", "page": "", "metal": "", "learn": "elites", "ok": true, "why": "", "checked": "by tests/highlands_crown.gd, not here"})
 	if g.folk != null:
-		made.append({"key": "waystone", "name": "Mend the waystone", "station": "waystone", "needs": {"copper_bar": int(g.folk.REPAIR_COPPER)},
+		made.append({"key": "waystone", "name": "Mend the waystone", "station": "waystone", "needs": g.folk.stone_needs(),
 			"gives": "", "page": "", "metal": "", "learn": "", "ok": true, "why": "", "checked": "by tests/highlands_folk.gd, not here"})
 	var bad := made.filter(func(m): return not m["ok"])
 	b._note("%d recipes made through the stations' own `make`, %d refused or gave nothing" % [made.size() - 2, bad.size()])

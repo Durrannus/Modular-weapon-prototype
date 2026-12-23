@@ -57,7 +57,7 @@ const METER_MARK := Color("#3e1c28")
 const POUR_TIME := 0.9
 const HALL := Rect2(140, 34, 360, 286)
 const ROWS := ["Give your Memory", "Role trees", "Weapons and runes", "Leave"]
-const TRAVEL_ROW := "Travel to the Watchpost"     # one more row, above "Leave", once that waystone is lit
+const TRAVEL_ROW := "Travel by waystone"     # one more row, above "Leave", once a waystone is lit
 const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons and runes", while you carry a blank
 const HORN_ROW := "Make the Rusted Warhorn"       # one more row, above those, while the squad carries a piece of it (version 97)
 const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blank stones', while you carry Rattlecrown's rings (version 124)
@@ -147,7 +147,7 @@ func rows() -> Array:
 		out.insert(out.find("Weapons and runes"), TWICE_ROW)
 	if loot != null and loot.forge_stones(who):
 		out.insert(out.find("Weapons and runes"), BLANK_ROW)
-	if folk != null and folk.has_stone() and folk.lit(str(folk.plan["stone"]["id"])):
+	if folk != null and folk.any_stone_lit():
 		out.insert(out.size() - 1, TRAVEL_ROW)
 	return out
 
@@ -659,7 +659,7 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "By waystone", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge"}
+		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge"}
 	for k in list.size():
 		var rr := Rect2(x, y + 112.0 + float(k) * 24.0, w, 21.0)
 		var on := k == row

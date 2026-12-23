@@ -255,6 +255,16 @@ func reveal(at: Vector2) -> void:
 				_seen_dirty = true
 
 
+## Everything within `r` tiles of `at` (world units) comes out of the fog: a waystone was mended there (waystones.gd).
+func clear_round(at: Vector2, r: float) -> void:
+	var c := at / TILE
+	for y in range(maxi(floori(c.y - r), 0), mini(ceili(c.y + r), LandMap.SIZE - 1) + 1):
+		for x in range(maxi(floori(c.x - r), 0), mini(ceili(c.x + r), LandMap.SIZE - 1) + 1):
+			if explored[y * LandMap.SIZE + x] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
+				explored[y * LandMap.SIZE + x] = 255
+				_seen_dirty = true
+
+
 ## Has somebody seen tile (x, y)?
 func seen(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < LandMap.SIZE and y < LandMap.SIZE and explored[y * LandMap.SIZE + x] != 0
@@ -576,6 +586,13 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_event(ci, at.round(), str(m[1]))
+	# The waystones the squad knows of (waystones.gd): a small standing stone, amber once it is mended.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(ci != corner_marks):
+			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_stone(ci, at.round(), bool(m[1]))
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -587,6 +604,13 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## A waystone's mark at `c` (screen pixels): a standing stone, grey while it is broken, its spiral amber once it is lit.
+func _draw_stone(ci: CanvasItem, c: Vector2, lit: bool) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -5), Vector2(6, 8)), PLATE)
+	ci.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 6)), INK if lit else SLIDE_COLS[0])
+	ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(2, 3)), FIRE_COLS[0] if lit else SLIDE_COLS[2])
 
 
 ## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a

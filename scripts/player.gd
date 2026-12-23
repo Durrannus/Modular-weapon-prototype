@@ -701,7 +701,7 @@ func _physics_process(delta: float) -> void:
 		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
-	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0))) * burden
+	var speed: float = MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0))) * burden * (gear.pace(self) if gear != null else 1.0)
 	var target := move * speed
 	if hold_button >= 0:
 		target *= SwingBuild.LANCE_MOVE if _beaming() else HOLD_MOVE

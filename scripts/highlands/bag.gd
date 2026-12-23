@@ -66,10 +66,10 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"thrift": "A flower of the moor. For potions, once there is brewing.", "tormentil": "A flower of the moor. For potions, once there is brewing.",
 	"scabious": "A flower of the moor. For potions, once there is brewing.", "eyebright": "A flower of the moor. For potions, once there is brewing.",
 	# What the wildlife leaves (version 85).
-	"hide_small": "A rock hare's hide. For the Hide Pack, at the workbench.",
-	"hide_large": "A mountain goat's hide. For the Hide Satchel and Pip's goat-hide rug, at the workbench.",
-	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
-	"goat_horn": "A mountain goat's horn. Nothing is made from it yet.",
+	"hide_small": "A rock hare's hide. Pip sews the Hide Pack from them.",
+	"hide_large": "A mountain goat's hide. Pip sews the Hide Satchel from them; and for his goat-hide rug, at the workbench.",
+	"gut": "From a rock hare. For the Gut String, and for Pip to sew packs with.",
+	"goat_horn": "A mountain goat's horn. The waystones farthest from your forge are mended with one.",
 	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). A piece to lay on a floor since his room.
 	"goat_rug": "For Pip's floor. Put it on the bar and lay it in his room, or give it to him in his shop: he teaches bronze for it.",
 	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
@@ -97,13 +97,13 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"table": "Two tiles wide. A room is more of a home with one.", "chair": "Stands on one tile.",
 	"bed": "Two tiles long. In a finished room (closed, a door, a light, 6 by 6 inside) you can sleep in it: full health and Rested.",
 	"bedroll": "Lies on the floor, two tiles long. In a finished room you can sleep on it: full health and Rested for a while.",
-	"workbench": "Put it on the bar and use it to stand it. It makes building pieces and hide things.",
+	"workbench": "Put it on the bar and use it to stand it. It makes building pieces, the Gut String and Pip's rug.",
 	"smelter": "Put it on the bar and use it to stand it. It smelts ore into bars, and burns a piece of wood each time.",
 	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars.",
 	"granite": "What a bronze pickaxe breaks granite into. For a potion, once there is brewing.",
 	"bottle": "Clear glass. For carrying water and brewing potions, once there is brewing.",
 	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
-	"wanderer_boots": "Worn on your feet, on the Character page. You walk %d%% faster."}
+	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
@@ -138,7 +138,7 @@ static func text_of(id: String) -> String:
 static func stack_of(id: String) -> int:
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
-	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id == "wanderer_boots" else (POTIONS if id in USED else STACK)
 
 
 ## Is it a boss thing (drawn with the double gold edge)?

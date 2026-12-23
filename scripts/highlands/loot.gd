@@ -149,7 +149,7 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
-static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}}
+static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
 static var ELITE_COINS_MAX := 10

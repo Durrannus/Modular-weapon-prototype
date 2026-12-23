@@ -20,7 +20,7 @@ const LINES := {
 		"text": "I'm not sleeping on stairs. Dig me a room, get a bed in it, and I'll open shop."},
 	"pip_bronze": {"who": "Pip", "db": 5.9, "when": "You look at the locked bronze recipe", "in": "folk.gd buy (version 137): bronze picked in his shop without a goat-hide rug",
 		"text": "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."},
-	"pip_waystone": {"who": "Pip", "db": 1.2, "when": "Pointing you to the first waystone", "in": "not yet: the game's waystone is at the Watchpost, not by the quarry",
+	"pip_waystone": {"who": "Pip", "db": 1.2, "when": "Pointing you to the first waystone", "in": "his shop, the second time it opens (folk.gd greeting)",
 		"text": "There's an old stone out by the quarry. Fix it and you won't wear your boots out."},
 	"pip_rattlecrown_goal": {"who": "Pip", "db": 0.5, "when": "Setting the Rattlecrown goal", "in": "folk.gd MET_LINES, meeting him at the cave mouth",
 		"text": "Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it. Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils."},

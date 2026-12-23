@@ -74,6 +74,8 @@ const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
+const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
@@ -129,6 +131,8 @@ var den                         # the Hound Den's tunnels, the fallen adventurer
 var den_plan := {}              # where they are on this land (DenPlan.make)
 var gorge                       # Echo Gorge's bells, its hounds and the sealed alcove (gorge.gd); null online
 var gorge_plan := {}            # where they are on this land (GorgePlan.make)
+var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
+var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -252,6 +256,22 @@ func lay_land() -> void:
 	# which is on hold, has none.)
 	if not Net.online():
 		Granite.lay(map, chest_plan, chest_tiles)
+		# (The waystones stand clear of all that. Nothing on the land changes for them.)
+		var spoken: Array = chest_tiles.duplicate()
+		for f in find_plan:
+			if f.get("tile") is Vector2i:
+				spoken.append(f["tile"])
+		for s in station_spots:
+			if s is Dictionary and s.get("tile") is Vector2i:
+				spoken.append(s["tile"])
+		for k in quarry_plan.get("kegs", []):
+			spoken.append(k["tile"])
+		if quarry_plan.get("camp") is Vector2:
+			spoken.append(Vector2i(quarry_plan["camp"]))
+		spoken.append_array(quarry_plan.get("fall", []))
+		for c in den_plan.get("caches", []):
+			spoken.append(c["tile"] if c is Dictionary else c)
+		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
@@ -539,6 +559,15 @@ func _ready() -> void:
 		add_child(gorge)
 		gorge.setup(gorge_plan)
 		gorge.set_world_data(world_save)
+		if folk != null:
+			waystones = Waystones.new()
+			waystones.name = "Waystones"
+			waystones.game = self
+			waystones.folk = folk
+			waystones.map = map
+			waystones.players = players
+			add_child(waystones)
+			waystones.setup(waystone_plan)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -1009,7 +1038,7 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open) \
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
@@ -1196,6 +1225,8 @@ func _physics_process(delta: float) -> void:
 		den.tick(delta)
 	if gorge != null:
 		gorge.tick(delta)
+	if waystones != null:
+		waystones.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

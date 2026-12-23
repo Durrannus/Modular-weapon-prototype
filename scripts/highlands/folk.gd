@@ -20,7 +20,7 @@ extends Node
 ##     ACCESSORY_PRICE and changes each time the forge's level rises; he will not sell you one you already have.
 ##   - Scrap armour (version 71): he sells the first piece you have not got (helm, then jerkin, then leg guards: armour_for()),
 ##     at its price in armour.gd (Armour.PRICE). Claude's choice: one piece at a time, so his rows stay few.
-##   - The waystone takes REPAIR_COPPER copper bars, from the whole squad's bags (whoever uses it first). A mended
+##   - The waystone takes what waystone_plan.gd says (5 copper bars until getting around), from the whole squad's bags (whoever uses it first). A mended
 ##     stone takes the whole squad to the forge, and the forge's screen takes them back. Nobody travels while an
 ##     enemy is after them. (Until the Watchpost had its caravan, nothing came back to live there once its stone was lit;
 ##     now who is there, and when, is watchpost.gd's.)
@@ -77,6 +77,8 @@ const Voice := preload("res://scripts/voice.gd")
 const Music := preload("res://scripts/music.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -149,7 +151,6 @@ const BARREL_SOLID := Vector2(26, 8)   # world units: what of the barrel stops y
 const CAGE_SHADOW := 1.9               # the hanging cage's shadow this much darker than a still's, so it reads on grass
 
 static var CAGE_BLOWS := 3
-static var REPAIR_COPPER := 5
 ## Pip's prices since version 93 (they were 6, 10, 40 and 15; Darren, 1 December 2026: "things only cost like 10 in the
 ## shop"). Claude's numbers: with a plain chest now holding 8 to 16 coins, a bar is about a chest's worth, a potion two,
 ## and his accessory about five.
@@ -588,25 +589,9 @@ func setup(plan_: Dictionary) -> void:
 		"can": func(_i): return pip >= 2 and _moving <= 0.0, "use": func(i): talk(i)}
 	its.append(pip_entry)
 	if has_stone():
-		var sbook: Dictionary = Art.json("waystone/waystone.json")
-		var strips := {}
-		for name in (sbook.get("sprites", {}) as Dictionary):
-			strips[name] = sbook["sprites"][name]
-		var foot: Array = sbook.get("foot", [13, 46])
-		var stone_sheet := Art.texture("waystone/waystone.png")
-		var painted := _painted_stone()
-		if not painted.is_empty():
-			stone_sheet = painted["sheet"]
-			strips = painted["strips"]
-			foot = painted["foot"]
-		stone = _actor(stone_sheet, {"strips": strips, "origin_feet": foot}, stone_feet())
-		if not painted.is_empty():
-			stone.size = Art.NEW_PX / Actor.PX
-			stone.shadow = painted["shadow"]
-		stone.play("waystone_broken")
-		var solid: Array = sbook.get("solid", [18, 5])
-		_solid(stone_feet(), Vector2(float(solid[0]), float(solid[1])) * UNIT)
-		_block(plan["stone"]["tile"])
+		var stood := stand_stone(stone_feet(), plan["stone"]["tile"])
+		stone = stood[0]
+		stone_glows = stood[1]
 		its.append({"at": stone_feet() - Vector2(0, 6), "radius": REACH + 6.0, "lift": 100.0, "text": "The waystone",
 			"words": func(i): return stone_words(i), "can": func(_i): return not mending and travel.is_empty(), "use": func(i): use_stone(i)})
 	_show()
@@ -620,7 +605,30 @@ func setup(plan_: Dictionary) -> void:
 static var PAINTED_STONE := true
 var stone_glows := false          # (the painted stone has a lit picture of its own)
 
-func _painted_stone() -> Dictionary:
+
+## Stands a waystone on the land, broken: [its Actor, has it a lit picture of its own?]. (Every stone's: waystones.gd.)
+func stand_stone(feet: Vector2, tile: Vector2i) -> Array:
+	var sbook: Dictionary = Art.json("waystone/waystone.json")
+	var strips: Dictionary = sbook.get("sprites", {})
+	var foot: Array = sbook.get("foot", [13, 46])
+	var sheet := Art.texture("waystone/waystone.png")
+	var painted := _painted_stone(feet)
+	if not painted.is_empty():
+		sheet = painted["sheet"]
+		strips = painted["strips"]
+		foot = painted["foot"]
+	var a := _actor(sheet, {"strips": strips, "origin_feet": foot}, feet)
+	if not painted.is_empty():
+		a.size = Art.NEW_PX / Actor.PX
+		a.shadow = painted["shadow"]
+	a.play("waystone_broken")
+	var solid: Array = sbook.get("solid", [18, 5])
+	_solid(feet, Vector2(float(solid[0]), float(solid[1])) * UNIT)
+	_block(tile)
+	return [a, bool(painted.get("glows", false))]
+
+
+func _painted_stone(feet: Vector2) -> Dictionary:
 	if not PAINTED_STONE:
 		return {}
 	var objects: Dictionary = Art.json("highlands/painted/painted.json").get("objects", {})
@@ -628,16 +636,16 @@ func _painted_stone() -> Dictionary:
 	var sheet := Art.texture("highlands/painted/objects.png")
 	if e.is_empty() or sheet == null:
 		return {}
-	var snowy := map != null and Snow.snowy_px(map, stone_feet() / UNIT)
+	var snowy := map != null and Snow.snowy_px(map, feet / UNIT)
 	var plain: Dictionary = objects.get("waystone_snow", e) if snowy else e
 	var lit_e: Dictionary = objects.get("waystone_lit_snow" if snowy else "waystone_lit", {})
-	stone_glows = not lit_e.is_empty()
+	var glows := not lit_e.is_empty()
 	var r: Array = plain["rect"]
 	var strips := {}
 	for name in ["waystone_broken", "waystone_repair", "waystone_repaired", "waystone_lit"]:
-		strips[name] = {"box": lit_e["rect"] if name == "waystone_lit" and stone_glows else r, "frames": 1, "fps": 1.0}
+		strips[name] = {"box": lit_e["rect"] if name == "waystone_lit" and glows else r, "frames": 1, "fps": 1.0}
 	var low: Array = e.get("low", [0, int(r[2]) - 1])
-	return {"sheet": sheet, "strips": strips, "foot": [int(e["stands_x"]), int(e["foot"][1])],
+	return {"sheet": sheet, "glows": glows, "strips": strips, "foot": [int(e["stands_x"]), int(e["foot"][1])],
 		"shadow": Vector2(float(int(low[1]) - int(low[0])) * 0.5 + 4.0, 5.0)}
 
 
@@ -1144,6 +1152,21 @@ func armour_for(i: int) -> String:
 	return ""
 
 
+## What he says as his shop opens. The second time it does, once in a world, he tells of the stone by the Quarry (the
+## Bible's approved line, spoken), unless it is mended by then.
+const STONE_TIP := "There's an old stone out by the quarry. Fix it and you won't wear your boots out."
+
+func greeting() -> String:
+	if not found.has("shop_seen"):
+		found["shop_seen"] = true
+		return SHOP_LINE
+	if not found.has("stone_tip") and _ways() != null and _ways().by_id("quarry") != null and not lit("quarry"):
+		found["stone_tip"] = true
+		Voice.say(game, "pip_waystone")
+		return STONE_TIP
+	return SHOP_LINE
+
+
 ## What a thing costs at Pip's.
 func price(item: String) -> int:
 	if BLUEPRINTS.has(item):
@@ -1156,6 +1179,8 @@ func price(item: String) -> int:
 		return int(POTION_PRICE)
 	if item == "shovel":
 		return int(SHOVEL_PRICE)
+	if Wares.has(item):
+		return Wares.price(item)
 	return int(TIN_PRICE) if item == "tin_bar" else int(COPPER_PRICE)
 
 
@@ -1186,6 +1211,14 @@ func buy(i: int, item: String) -> String:
 		return "You have one. A second would do nothing more."
 	if item == "shovel" and tools.bag_of(i).count(item) > 0:
 		return "You have one. A second would do nothing more."
+	if Wares.has(item) and Wares.owns(self, i, item):
+		return "You have one. A second would do nothing more."
+	if Wares.SEWN.has(item):
+		var lacks: String = Wares.lacks(tools.bag_of(i), item)
+		if lacks != "":
+			return "Bring him %s." % lacks
+		Wares.sew(self, i, item)
+		return ""
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
 	if tools.bag_of(i).room(item) < 1:
@@ -1216,12 +1249,16 @@ func blueprints_for(i: int) -> Array:
 
 ## What a thing in his stock is called, and one line about it.
 static func ware_name(item: String) -> String:
+	if Wares.SEWN.has(item):
+		return str(Wares.SEWN[item]["name"])
 	return str(BLUEPRINTS[item]["name"]) if BLUEPRINTS.has(item) else Bag.name_of(item)
 
 
 static func ware_text(item: String) -> String:
 	if BLUEPRINTS.has(item):
 		return str(BLUEPRINTS[item]["text"])
+	if Wares.SEWN.has(item):
+		return str(Wares.SEWN[item]["text"])
 	if Armour.has(item):
 		return "%s Defence %d." % [Armour.text_of(item), Armour.defence_of(item)]
 	return Bag.text_of(item)
@@ -1282,58 +1319,54 @@ func lit(id: String) -> bool:
 	return bool(stones.get(id, false))
 
 
-## How many copper bars the whole squad carries.
-func copper() -> int:
-	var n := 0
-	if tools != null:
-		for i in players.size():
-			n += int(tools.bag_of(i).count("copper_bar"))
-	return n
+## The game's other waystones (waystones.gd), or null.
+func _ways():
+	return game.waystones if game != null and "waystones" in game else null
+
+
+## What the Watchpost's stone takes to mend (waystone_plan.gd: by how far from the forge it stands).
+func stone_needs() -> Dictionary:
+	return StonePlan.cost(str(plan["stone"]["id"]), plan["stone"]["tile"])
 
 
 func stone_words(_i: int) -> String:
 	if not has_stone():
 		return ""
 	if lit(str(plan["stone"]["id"])):
-		return "Travel to the forge"
-	return "Mend the waystone: %d copper bars" % int(REPAIR_COPPER)
+		return _ways().leave_words(str(plan["stone"]["id"])) if _ways() != null else "Travel to the forge"
+	return "Mend the waystone: %s" % StonePlan.words(stone_needs(), Bag, ", ")
 
 
 func use_stone(i: int) -> void:
 	if not has_stone() or mending or not travel.is_empty():
 		return
-	if lit(str(plan["stone"]["id"])):
-		go(forge_spot(), i)
-	else:
+	if not lit(str(plan["stone"]["id"])):
 		mend(i)
+	elif _ways() != null:
+		_ways().leave(str(plan["stone"]["id"]), i)
+	else:
+		go(forge_spot(), i)
 
 
-## Player i mends the waystone with the squad's copper (their own bars first). False if there is not enough.
+## Player i mends the waystone with what the squad carries (their own things first). False if there is not enough.
 func mend(i: int) -> bool:
 	if not has_stone() or lit(str(plan["stone"]["id"])):
 		return false
-	var need := int(REPAIR_COPPER)
-	if copper() < need:
-		loot.say("The waystone needs %d copper bars. %s %d." % [need, "You have" if players.size() < 2 else "The squad has", copper()])
+	var need := stone_needs()
+	if not StonePlan.pay(tools, players, i, need):
+		loot.say("Not enough yet. %s" % StonePlan.have_words(tools, players, need, Bag))
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
-	var order: Array = [i]
-	for k in players.size():
-		if k != i:
-			order.append(k)
-	for k in order:
-		var bag = tools.bag_of(k)
-		var n := mini(int(bag.count("copper_bar")), need)
-		if n > 0:
-			bag.take("copper_bar", n)
-			need -= n
 	stones[str(plan["stone"]["id"])] = true
 	found["watch"] = true
 	mending = true
 	stone.play("waystone_repair", false, true)
-	Sfx.play(game, "anvil", -8.0, 1.2)
-	Music.sting(game, "sting_waystone")     # (version 136)
-	Sfx.play(game, "pickup", -10.0, 0.8)
+	if _ways() != null:
+		_ways().lit_up(stone_feet())      # (its sounds, and the map's fog clearing round it)
+	else:
+		Sfx.play(game, "anvil", -8.0, 1.2)
+		Music.sting(game, "sting_waystone")     # (version 136)
+		Sfx.play(game, "pickup", -10.0, 0.8)
 	loot.say("Quest done: Light the Watch")
 	_quiet()
 	if game != null:
@@ -1367,11 +1400,18 @@ func go(to: Vector2, i := 0) -> bool:
 	return true
 
 
-## From the forge's screen: to the waystone.
+## From the forge's screen: to a waystone (with more than one lit, the player chooses which).
 func go_to_stone(i := 0) -> bool:
+	if _ways() != null:
+		return _ways().leave("forge", i)
 	if not has_stone() or not lit(str(plan["stone"]["id"])):
 		return false
 	return go(stone_spot(), i)
+
+
+## Is any waystone lit, so that the forge can send the squad to it?
+func any_stone_lit() -> bool:
+	return _ways().any_lit() if _ways() != null else has_stone() and lit(str(plan["stone"]["id"]))
 
 
 func travelling() -> bool:
@@ -1489,14 +1529,19 @@ func tick(delta: float) -> void:
 
 ## The painted lit waystone's spiral is a light of its own (batch 3): never dimmed by the dark while it is lit.
 func _glow_stone() -> void:
-	if stone == null or not stone_glows:
+	if stone != null:
+		glow(stone, stone_glows)
+
+
+func glow(a: Actor, glows: bool) -> void:
+	if not glows:
 		return
-	if stone.anim == "waystone_lit":
-		if not stone.is_in_group("unlit"):
-			stone.add_to_group("unlit")
-			stone.modulate = Color.WHITE
-	elif stone.is_in_group("unlit"):
-		stone.remove_from_group("unlit")
+	if a.anim == "waystone_lit":
+		if not a.is_in_group("unlit"):
+			a.add_to_group("unlit")
+			a.modulate = Color.WHITE
+	elif a.is_in_group("unlit"):
+		a.remove_from_group("unlit")
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -1854,8 +1899,8 @@ func quests() -> Array:
 		var best := Helpers.started(_rooms)
 		out.push_front({"id": "room", "name": "A Place to Stay", "text": "Pip needs a room: %s." % Helpers.missing_words("pip", best)})
 	if has_stone() and found.has("watch") and not lit(str(plan["stone"]["id"])):
-		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %d copper bars (%s %d)." \
-			% [int(REPAIR_COPPER), "you have" if players.size() < 2 else "the squad has", copper()]})
+		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %s." \
+			% StonePlan.count_words(tools, players, stone_needs(), Bag)})
 	return out
 
 

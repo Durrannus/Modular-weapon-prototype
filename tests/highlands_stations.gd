@@ -119,7 +119,7 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 19, "the three stations make 19 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137)" % n)
+	_check(n == 17, "the three stations make 17 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
@@ -371,9 +371,7 @@ func _in_game() -> void:
 		_check(st.why_not(0, key) == "You have it already." and st.make(0, key) != "", "(once)")
 	_check(bag.count("goat_horn") == 4 and bag.count("gut") == 8 and bag.count("heather") == 6 and bag.count("feather") == 6, "and it took its two gut and nothing else (feathers are the anvil's arrows' now)")
 	_check(int(bag.pack) == 0 and bag.cap() == Bag.SLOTS, "(no backpack yet: %d slots)" % bag.cap())
-	_check(st.make(0, "hide_pack") == "" and int(bag.pack) == 1 and bag.cap() == Bag.SLOTS + Bag.COLS, "the Hide Pack: your inventory grows to %d slots" % bag.cap())
-	_check(st.why_not(0, "hide_pack") == "You have it already.", "(once)")
-	_check(st.make(0, "hide_satchel") == "" and int(g.gear.kits[0].satchel) == 1 and g.gear.size_of(0) == Vector2i(3, 4), "the Hide Satchel: the Accessory Satchel is 3 by 4")
+	_check(Stations.recipe("hide_pack").is_empty() and Stations.recipe("hide_satchel").is_empty(), "(the Hide Pack and the Hide Satchel are Pip's to sew now: highlands_getabout)")
 	# A test character (every part is theirs already).
 	g.owned[0] = null
 	_check(st.has_it(0, "gut_string") and st.why_not(0, "gut_string") == "This character can use every part already.", "a test character can use every part already, and is told so")
@@ -757,7 +755,7 @@ func _saved() -> void:
 	st.screen.close()
 	await _frames(3)
 	_check(g.saves_written > written, "leaving a station saves what was made")
-	_check(st.make(0, "gut_string") == "" and st.make(0, "hide_pack") == "" and st.make(0, "hide_satchel") == "", "(the Gut String, the Hide Pack and the Hide Satchel)")
+	_check(st.make(0, "gut_string") == "" and g.folk.buy(0, "pack_hide") == "" and g.folk.buy(0, "satchel_hide") == "", "(the Gut String, and Pip's Hide Pack and Hide Satchel)")
 	g.loot.learn(0, "bronze")
 	g.save_now()
 	var me := Save.read(Save.CHARACTERS, str(who["id"]))

@@ -30,6 +30,7 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 
 const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
@@ -48,6 +49,7 @@ const CARD_GAP := 8.0
 const CARD_W := (W - PAD * 2.0 - CARD_GAP) / 2.0
 const CARD_H := 28.0
 const CARD_STEP := 30.0
+const CARD_CLOSE := 27.0         # ... and with more than five rows, so that the panel still fits the screen
 const STOCK_AT := 92.0           # the STOCK heading, down from the panel's top (Pip and his words are above it)
 const CARDS_AT := 106.0          # the first row of the stock
 const FOOT := 82.0               # the inventory's foot: what the cursor is on, and what the buttons do
@@ -93,6 +95,8 @@ func items() -> Array:
 		out.append(ware)
 	if folk != null and folk.has_method("shovel_for") and folk.shovel_for(who):
 		out.append("shovel")
+	if folk != null and folk.has_method("ware"):
+		out += Wares.offered(folk, who)      # (hide packs, boots, bottles: getting around)
 	if folk != null and folk.has_method("blueprints_for"):
 		out += folk.blueprints_for(who)
 	return out
@@ -105,7 +109,7 @@ func open(i: int) -> void:
 	is_open = true
 	row = 0
 	note = ""
-	line = folk.SHOP_LINE
+	line = folk.greeting() if folk.has_method("greeting") else folk.SHOP_LINE
 	opened_at = t
 	root.visible = true
 	get_tree().paused = true
@@ -253,12 +257,16 @@ func confirm() -> void:
 		Sfx.play(self, "pickup", -8.0, 1.1)
 		if folk.BLUEPRINTS.has(item):
 			say("Pip teaches you bronze: the smelter mixes bronze bars now.", 4.0)
+		elif Wares.SEWN.has(item):
+			say("Pip sews you the %s." % name_of(item), 3.5)
+		elif Wares.is_boots(item):
+			say("Bought %s for %d coins. Put them on in your inventory." % [Bag.name_of(item), cost], 4.0)
 		elif Accessories.has(item):
 			say("Bought the %s for %d coins." % [Bag.name_of(item), cost], 3.5)
 		elif Armour.has(item):
 			say("Bought the %s for %d coins." % [Armour.name_of(item).to_lower(), cost], 3.5)
 		else:
-			say("Bought a %s for %d coins." % [Bag.name_of(item).to_lower(), cost])
+			say("Bought %s %s for %d coins." % ["an" if Bag.name_of(item).left(1) in "AEIOU" else "a", Bag.name_of(item).to_lower(), cost])
 		row = clampi(row, 0, maxi(items().size() - 1, 0))      # (a piece of armour or a blueprint leaves his stock)
 	elif why == folk.RUG_LINE:
 		# Bronze without a goat-hide rug (version 137): he says so himself, spoken.
@@ -283,13 +291,19 @@ func ask() -> void:
 ## The panel, for a stock of this many things.
 static func box(n: int) -> Rect2:
 	var rows_n := maxi(ceili(float(n) / float(COLS)), 1)
-	var h := CARDS_AT + float(rows_n) * CARD_STEP + FOOT
+	var h := CARDS_AT + float(rows_n) * step_for(n) + FOOT
 	return Rect2(floorf((SCREEN.x - W) * 0.5), floorf((SCREEN.y - h) * 0.5) - 4.0, W, h)
 
 
-## Where the stock's thing k is drawn, on a panel `r`.
-static func card_rect(r: Rect2, k: int) -> Rect2:
-	return Rect2(r.position.x + PAD + float(k % COLS) * (CARD_W + CARD_GAP), r.position.y + CARDS_AT + float(k / COLS) * CARD_STEP, CARD_W, CARD_H)
+## How far apart its rows are, for a stock of this many things.
+static func step_for(n: int) -> float:
+	return CARD_STEP if ceili(float(n) / float(COLS)) <= 5 else CARD_CLOSE
+
+
+## Where the stock's thing k of n is drawn, on a panel `r`.
+static func card_rect(r: Rect2, k: int, n := 0) -> Rect2:
+	var apart := step_for(n)
+	return Rect2(r.position.x + PAD + float(k % COLS) * (CARD_W + CARD_GAP), r.position.y + CARDS_AT + float(k / COLS) * apart, CARD_W, minf(CARD_H, apart - 1.0))
 
 
 ## How wide Pip's words may run beside him.
@@ -327,6 +341,8 @@ func have_it(item: String) -> bool:
 		return folk.loot.knows(who, str(folk.BLUEPRINTS[item]["learn"]))
 	if Accessories.has(item):
 		return folk.loot.owns(who, item)
+	if Wares.has(item):
+		return Wares.owns(folk, who, item)
 	if Armour.has(item):
 		return folk.game != null and "gear" in folk.game and folk.game.gear != null and folk.game.gear.owns_piece(who, item)
 	return false
@@ -345,12 +361,14 @@ func price_words(item: String) -> String:
 		return "you know it" if folk.BLUEPRINTS.has(item) else "you have it"
 	if folk.BLUEPRINTS.has(item):
 		return "for a goat-hide rug" if locked(item) else ("taught free" if folk.found.has("rug") else "give your rug")
+	if Wares.SEWN.has(item):
+		return Wares.price_words(item, Bag)
 	return "%d coins" % int(folk.price(item))
 
 
 ## What the foot says beside its name: how many you carry of a thing that stacks, else its price.
 func state_of(item: String) -> String:
-	if have_it(item) or folk.BLUEPRINTS.has(item):
+	if have_it(item) or folk.BLUEPRINTS.has(item) or Wares.SEWN.has(item):
 		return price_words(item)
 	var bag = folk.tools.bag_of(who) if folk != null and folk.tools != null else null
 	if bag != null and Bag.stack_of(item) > 1:
@@ -396,6 +414,8 @@ func draw_ware(item: String, slot: Rect2) -> void:
 		var icon := Art.texture("accessories/%s_icon.png" % item)
 		if icon != null:
 			root.draw_texture(icon, (slot.position + (slot.size - icon.get_size()) * 0.5).floor())
+	elif Wares.SEWN.has(item):
+		ItemArt.draw(root, item, (slot.position + (slot.size - ItemArt.size(item)) * 0.5).floor())
 	else:
 		ItemArt.draw_small(root, item, slot)
 	if Bag.is_boss(item):
@@ -452,12 +472,12 @@ func _draw_screen() -> void:
 	root.draw_rect(Rect2(x + hw + 4.0, y + STOCK_AT + 6.0, w - hw - 4.0, 1.0), LINE)
 	for k in sold.size():
 		var item := str(sold[k])
-		var card := card_rect(r, k)
+		var card := card_rect(r, k, sold.size())
 		var on := k == row
 		rects.append([card, k])
 		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", card, 3):
 			root.draw_rect(card, AMBER if on else FAINT, false, 1.0)
-		var slot := Rect2(card.position + Vector2(2, 2), Vector2(SLOT, SLOT))
+		var slot := Rect2(card.position + Vector2(2, floorf((card.size.y - SLOT) * 0.5)), Vector2(SLOT, SLOT))
 		if ItemArt.draw(root, "slot", slot.position) == Vector2.ZERO:
 			Art.draw_nine(root, "swing/ui/well.png", slot, 3)
 		draw_ware(item, slot)
@@ -468,12 +488,14 @@ func _draw_screen() -> void:
 		var room := card.end.x - nx - 4.0
 		var name := name_of(item).to_upper()
 		if silk.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= room:
-			_words(silk, Vector2(nx, card.position.y + 12.0), name, 8, AMBER if on else INK)
+			_words(silk, Vector2(nx, card.position.y + (12.0 if card.size.y >= CARD_H else 11.0)), name, 8, AMBER if on else INK)
 		else:
-			_words(pix, Vector2(nx, card.position.y + 12.0), name_of(item), Art.TEXT_SIZE, AMBER if on else INK)
+			_words(pix, Vector2(nx, card.position.y + (12.0 if card.size.y >= CARD_H else 11.0)), name_of(item), Art.TEXT_SIZE, AMBER if on else INK)
 		var dear := int(folk.price(item)) > int(purse.coins)
+		if Wares.SEWN.has(item):
+			dear = Wares.lacks(folk.tools.bag_of(who), item) != ""
 		var known := have_it(item)
-		_words(pix, Vector2(nx, card.position.y + 24.0), price_words(item), Art.TEXT_SIZE, FAINT if known or shut else (DIM if dear else AMBER))
+		_words(pix, Vector2(nx, card.end.y - 4.0), price_words(item), Art.TEXT_SIZE, FAINT if known or shut else (DIM if dear else AMBER))
 		if on:
 			var arrow := Art.texture("swing/ui/cursor.png")
 			if arrow != null:

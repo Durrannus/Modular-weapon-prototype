@@ -1825,7 +1825,7 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 ## easier when we upgrade tools to bronze". The blows are his ask made into numbers (Claude's: rock 2, ore 3, a boulder
 ## 2, a pine still 5), and a bronze tool's blow is worth two basic ones. Nothing gives a bronze tool yet.
 func _bronze() -> void:
-	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5 (%s)" % str(Tools.NEED))
+	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
 	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and is_equal_approx(float(Tools.POWER["bronze"]), 2.0), "a bronze tool's blow is worth two of a basic one's (%s)" % str(Tools.POWER))
 	var g = _game(77)
 	await _frames(5)

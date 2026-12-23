@@ -67,6 +67,7 @@ const SCRIPTS := {
 	"charts": "res://scripts/highlands/charts.gd",
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
+	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
 	"homes": "res://scripts/highlands/build.gd",
 	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
@@ -775,6 +776,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mountain goat: large hides", "loot:DROPS/goat/hide_large", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Mountain goat: horns", "loot:DROPS/goat/goat_horn", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Ptarmigan: feathers", "loot:DROPS/ptarmigan/feather", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Cliff hound: fangs", "loot:DROPS/hound/hound_fang", "n", 1.0, 0.0, 20.0)
 	g = "What an elite leaves"
 	_add(p, g, "Fewest coins", "loot:ELITE_COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
@@ -817,8 +819,21 @@ static func _build_rows() -> void:
 	_add(p, g, "The bronze blueprint costs, in coins", "folk:BLUEPRINT_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
 	_add(p, g, "His shop opens without a room (1 = on)", "folk:ROOM_FREE", "n", 1.0, 0.0, 1.0)
-	g = "The waystone"
-	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
+	_add(p, g, "Wanderer's Boots cost, in coins", "wares:BOOTS_PRICE", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Wanderer's Boots: how much faster you walk", "wares:BOOTS_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "An empty bottle costs, in coins", "wares:BOTTLE_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "The waystones"
+	_add(p, g, "The Old Quarry's takes: stone", "wayplan:NEAR_COST/stone", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "The Old Quarry's takes: tin bars", "wayplan:NEAR_COST/tin_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: stone", "wayplan:MID_COST/stone", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: tin bars", "wayplan:MID_COST/tin_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: copper bars", "wayplan:MID_COST/copper_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One farther out takes: copper bars", "wayplan:FAR_COST/copper_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "The Scrapyard's takes: bronze bars", "wayplan:LAST_COST/bronze_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "Mending one clears the map this far round, in tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
+	g = "Granite"
+	_add(p, g, "A chest behind granite: times the coins and Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
+	_add(p, g, "Basic blows granite takes (a bronze blow is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
@@ -883,8 +898,8 @@ static func _build_rows() -> void:
 	g = "Smelter, workbench and anvil (test)"
 	_add(p, g, "Ore for one bar", ["stations:NEEDS/tin_bar/tin_ore", "stations:NEEDS/copper_bar/copper_ore"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "The smelter glows after a bar for", "stations:LIT", "s", 0.5, 0.0, 60.0)
-	_add(p, g, "Small hides for the Hide Pack", "stations:NEEDS/hide_pack/hide_small", "n", 1.0, 1.0, 40.0)
-	_add(p, g, "Large hides for the Hide Satchel", "stations:NEEDS/hide_satchel/hide_large", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Small hides for the Hide Pack", "wares:TAKES/pack_hide/hide_small", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Large hides for the Hide Satchel", "wares:TAKES/satchel_hide/hide_large", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Bars for a helm", ["stations:NEEDS/tin_helm/tin_bar", "stations:NEEDS/copper_helm/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a breastplate", ["stations:NEEDS/tin_mail/tin_bar", "stations:NEEDS/copper_mail/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for leg plates", ["stations:NEEDS/tin_boots/tin_bar", "stations:NEEDS/copper_boots/copper_bar"], "n", 1.0, 1.0, 20.0)
