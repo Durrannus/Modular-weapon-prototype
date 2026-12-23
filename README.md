@@ -1,22 +1,27 @@
-# Aldervast, test version 154 (Windows)
+# Aldervast, test version 155 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version154.zip](test%20Version154.zip) (92 MB), then press "Download raw file".
+Download: [test Version155.zip](test%20Version155.zip) (92 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 153.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version154.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 154.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version155.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version154 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version155 - changes.txt" lists what changed.
 
-## What changed in version 154
+## What changed in version 155
 
-- **Every screen works online now**: the inventory, chests, the smelter, workbench and anvil, the smith, Pip's shop, the forge and its room, building, beds and the waystones. Nobody's game stops while one of you has a screen open; if something hits you, your screen shuts.
-- **Both bosses for two.** Whoever falls is back at the base at once while the other fights on. Rockslides, the ember fall and nights work too.
-- **Not yet: nothing is saved online**, and nobody can come back into a running game. That is version 155.
-- **Alone too:** no boulder shuts a way that has no other way round, and the caravan's cart, the hunter's hides and every chest can be got past or reached.
+- **Online games are saved**, by themselves, about once a minute and when you leave: the world and the host's character on the host's computer, the friend's character on the friend's.
+- **A dropped connection is not the end.** Both of you come back to "Play online"; the friend's game keeps trying to get back in, and the host can wait or press "Play on alone".
+- **A copy of your saves from before each online game** is kept, for the last five. The read-me in the zip says where.
+- **A dodge takes 8 seconds to come back**, not 2. The dot under your health number fills round like a clock.
+- **Making a character:** just type the name, and a surprise can be undone.
+
+## Version 154, in short
+
+- Every screen and both bosses work online. If something hits you while a screen is open, it shuts. Whoever falls is back at the base at once while the other fights on.
 
 ## Version 153, in short
 
