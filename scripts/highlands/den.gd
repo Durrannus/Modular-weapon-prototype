@@ -287,3 +287,8 @@ func set_world_data(d) -> void:
 	nib.set_data(w.get("nib"))
 	if remains != null:
 		remains.queue_redraw()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	return [searched] + (nib.net_state() if nib != null else [])

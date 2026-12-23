@@ -635,6 +635,22 @@ The base building thread made this on version 147's join.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
+## The Highlands' own places, ready for two computers (the places builder, 23 December; no version number yet)
+
+Nothing here changes what you see. Playing online means both computers work out the same game, so nothing in it may hang
+on a loose dice. Read against the rules in "Playing online":
+
+- How far a pool of the Shale Wyrm's acid reaches, and where a goblin sets a keg down again in the camp, now come from
+  the game's own dice (`Sim`). All else in these places was planned from the world's seed already.
+- Each of these places tells its state for the checksum (`net_state()`): the Quarry, the Watchpost, the Den with Nib, the
+  Gorge, the Cairn Field, the Fault, the Deep Quarry with the Wyrm, the keepers' pages, the small sites, the side quests,
+  and each player's unique part with its golem.
+- **Not done:** what is picked in the smith's screen and on Pip's spare-parts page is still applied at once, as on the
+  other screens of the Highlands. That waits until it is settled how those send their choices.
+
+Checks: `tests/highlands_same.gd` opens one land twice with the same dice, takes two players round seven places, and
+compares every place, player, enemy and animal three times a second; `tests/highlands_wyrm.gd -- only=same` does it for the Wyrm's fight.
+
 ## What a fight costs the machine (version 149, 23 December)
 
 A big fight took 7.5 to 8.4 ms of the 8 ms a tick may take, too near for a Steam Deck. Measured with Godot's script

@@ -6,6 +6,7 @@ const Art := preload("res://scripts/art.gd")
 const WyrmArt := preload("res://scripts/foes/wyrm_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sim := preload("res://scripts/sim.gd")
 const SORT := 14.0
 
 
@@ -168,7 +169,6 @@ class Pool extends Node2D:
 	var damage := 2.5
 	var t := 0.0
 	var _next := {}                    # player index -> seconds until it bites them again
-	static var _bit := {}              # player index -> the tick any pool last bit them: two lying over each other hurt as one
 	var flip := false
 	var wide := Vector2.ONE            # each lies a little differently: its size, each way
 	var ahead := 0                     # and which of its pictures it began with
@@ -177,7 +177,7 @@ class Pool extends Node2D:
 		z_index = -5
 		add_to_group("acid_pools")
 		flip = randf() < 0.5
-		wide = Vector2(randf_range(0.8, 1.2), randf_range(0.84, 1.16))
+		wide = Vector2(Sim.between(0.8, 1.2), Sim.between(0.84, 1.16))   # (how far it reaches, so the game's dice)
 		ahead = randi() % 4
 
 	## It dries up, wherever it had got to.
@@ -199,11 +199,8 @@ class Pool extends Node2D:
 			var k: int = p.get_instance_id()
 			_next[k] = maxf(float(_next.get(k, 0.12)) - delta, 0.0)
 			if float(_next[k]) <= 0.0 and p.invuln <= 0.0 and holds(p.global_position + Vector2(0, SORT)):
-				var now := Engine.get_physics_frames()
-				if now - int(_bit.get(k, -100000)) < int(every * Engine.physics_ticks_per_second) - 1:
-					continue
-				_bit[k] = now
-				_next[k] = every
+				for q in get_tree().get_nodes_in_group("acid_pools"):
+					q._next[k] = every         # two lying over each other hurt as one
 				p.take_share(damage)
 				Sfx.play(p, "squish", -20.0, 1.5)
 

@@ -37,6 +37,7 @@ extends Node2D
 const Art := preload("res://scripts/art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
@@ -121,7 +122,6 @@ var hut_open := false
 var drops: Array = []                # each player's "put it down" entry in the interactables
 var errand := {}                     # a goblin fetching a keg: {foe, keg, home (its own), to (world), drag}
 var told_drag := false
-var _dice := RandomNumberGenerator.new()
 
 
 func ok() -> bool:
@@ -132,7 +132,6 @@ func setup(plan_: Dictionary) -> void:
 	plan = plan_
 	if plan.is_empty():
 		return
-	_dice.seed = 77
 	book = (Art.json("quarry/quarry.json").get("pieces", {}) as Dictionary)
 	sheet = Art.texture("quarry/quarry.png")
 	under = Piece.new()
@@ -256,7 +255,7 @@ func _crack() -> void:
 		Sfx.play(game, "rumble", -6.0, 0.7)
 		Sfx.play(game, "gate", -8.0, 0.7)
 		for k in 14:
-			_chip(fall_rect.get_center() + Vector2(_dice.randf_range(-28, 28), _dice.randf_range(-28, 28)), 1.6)
+			_chip(fall_rect.get_center() + Vector2(randf_range(-28, 28), randf_range(-28, 28)), 1.6)
 	else:
 		_tell(SAYS["crack_%d" % stage])
 		Sfx.play(game, "rumble", -9.0, 1.1)
@@ -656,7 +655,7 @@ func _camp_spot() -> Vector2:
 				free = false
 		if free:
 			return keg.home
-	return (plan["camp"] as Vector2) * 16.0 + Vector2(_dice.randf_range(-20, 20), _dice.randf_range(-12, 12))
+	return (plan["camp"] as Vector2) * 16.0 + Vector2(Sim.between(-20, 20), Sim.between(-12, 12))
 
 
 func _tick_left(delta: float) -> void:
@@ -905,3 +904,11 @@ func set_world_data(d) -> void:
 	if hut != null:
 		_look_at_hut()
 	_show()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [stage, key_taken, hut_open, int(errand["keg"].id) if errand.get("keg") is Keg else -1]
+	for keg: Keg in kegs:
+		out.append_array([keg.at, keg.state, keg.who, keg.spot, keg.fuse, keg.alone, keg.far])
+	return out
