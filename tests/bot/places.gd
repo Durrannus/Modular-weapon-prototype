@@ -292,7 +292,7 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 			var spot := _spot_by(it["at"], float(it["radius"]) * 0.7)
 			if spot == Vector2.INF:
 				spot = it["at"]
-			await _walk(spot, 6.0)
+			await _walk(spot, 14.0)
 		# Step right up to it until it is what the game offers.
 		var k := 0
 		while not is_same(_chosen(), it) and k < 90:
@@ -362,13 +362,15 @@ func _dig(t: Vector2i, label := "") -> bool:
 	return ok
 
 
-## Digs a row of tiles, nearest the player first each time, until none is rock.
-func _dig_all(tiles: Array, label: String) -> bool:
+## Digs a row of tiles, nearest the player first each time, until none is rock (or `done` holds).
+func _dig_all(tiles: Array, label: String, done := Callable()) -> bool:
 	var g = b._game()
-	for n in 40:
+	for n in 60:
+		if done.is_valid() and done.call():
+			return true
 		var left := tiles.filter(func(t): return LandMap.rocky(g.map.kind(t.x, t.y)))
 		if left.is_empty():
-			return true
+			return not done.is_valid() or done.call()
 		var nav = g.foes.nav
 		var from: Vector2 = b._player().global_position
 		left.sort_custom(func(x, y): return Nav.middle_of(x).distance_to(from) < Nav.middle_of(y).distance_to(from))
@@ -926,9 +928,11 @@ func _do_fault():
 	var plan: Dictionary = f.plan
 	var entrance: Vector2 = Nav.middle_of(plan["entrance"]) if plan.get("entrance") is Vector2i else f.altar_at()
 	await _go(entrance, 60.0)
-	if not await _dig_all(plan["fall"], "the Fault's rockfall"):
+	var altar_stand: Vector2 = f.altar_at() + Vector2(0, 40)
+	var through := func() -> bool: return g.foes.nav.steps(b._player().global_position, altar_stand) >= 0
+	if not await _dig_all((plan["fall"] as Array) + (plan["way"] as Array), "the Fault's rockfall", through):
 		return false
-	_step(true, "the rockfall at the Fault's mouth dug through (%d tiles)" % (plan["fall"] as Array).size())
+	_step(true, "the rockfall at the Fault's mouth dug through: the altar can be walked to")
 	await _walk(f.altar_at() + Vector2(0, 40), 30.0)
 	var altar := _its("Touch the altar", f.altar_at(), 200.0)
 	if altar.is_empty():
@@ -982,10 +986,10 @@ func _do_deep():
 		_helped("given a bronze pickaxe for the granite plug")
 	await _go(dq.mouth_at() + Vector2(dq.plan["dir"]) * -40.0, 60.0)
 	if not dq.is_open():
-		if not await _dig_all(dq.plan["plug"], "the Deep Quarry's granite plug"):
+		if not await _dig_all((dq.plan["plug"] as Array) + (dq.plan["way"] as Array), "the Deep Quarry's granite plug and the way behind it", func(): return dq.is_open()):
 			return false
 		await b._until(func(): return dq.is_open(), 4.0)
-	_step(dq.is_open(), "the granite plug dug: the round %s" % ("is open" if dq.is_open() else "is NOT open"))
+	_step(dq.is_open(), "the granite plug and the way dug: the round %s" % ("is open" if dq.is_open() else "is NOT open"))
 	if not dq.is_open():
 		return false
 	await _midsave("deep")
@@ -1035,21 +1039,24 @@ func _do_sites():
 			continue
 		done_kinds[s.kind] = true
 		await _go(s.foot, 70.0)
-		for words in ["Open the gate", "Take the logs", "Pull out the axe", "Open the crate", "Take the goat hides", "Open the shepherd's chest"]:
+		var keys := {"Open the gate": "gate", "Take the logs": "logs", "Pull out the axe": "axe", "Open the crate": "crate", "Take the goat hides": "hides", "Open the shepherd's chest": "chest"}
+		for words in keys:
 			var list := _its(words, s.foot, 200.0, false)
 			if list.is_empty():
 				continue
 			var it: Dictionary = list[0]
 			if words == "Open the shepherd's chest":
 				await _walk(s.room.get_center() + Vector2(0, 6), 10.0)
-			if not it["can"].call(0):
+			if g.sites.gone(s, keys[words]) or (words != "Open the shepherd's chest" and not it["can"].call(0)):
 				_step(true, "%s: \"%s\" not offered now" % [s.kind, words])
 				continue
 			if words in ["Open the gate", "Pull out the axe"]:
 				await _use(it, func(): return not it["can"].call(0), words)
 			else:
-				await _full_bag("%s: %s" % [s.kind, words.to_lower()], func(): return await _use(it, func(): return not it["can"].call(0), words), func(): return it["can"].call(0))
-			var ok: bool = not it["can"].call(0)
+				await _full_bag("%s: %s" % [s.kind, words.to_lower()], func(): return await _use(it, func(): return g.sites.gone(s, keys[words]), words), func(): return not g.sites.gone(s, keys[words]))
+				if not g.sites.gone(s, keys[words]):
+					await _use(it, func(): return g.sites.gone(s, keys[words]), words)
+			var ok: bool = g.sites.gone(s, keys[words])
 			all_ok = all_ok and ok
 			_step(ok, "%s: %s" % [s.kind, words.to_lower()])
 			await b.pad.frames(60)              # (what came on the ground comes to the bag with room again)
@@ -1189,6 +1196,15 @@ func _do_yard_fall():
 	var gate_in := _its("", feet + Vector2(0, 22), 80.0, false).filter(func(it): return str(it["text"]) == "The Scrapyard gate")
 	var inner := feet + Vector2(0, -40)
 	await _walk(inner, 16.0)
+	# Press on toward the bars until they stop the player (the walk above stops 16 short of its mark).
+	var last: Vector2 = b._player().global_position
+	for k in 12:
+		b.pad.walk(Vector2(0, 1))
+		await b.pad.frames(10)
+		if b._player().global_position.distance_to(last) < 1.0:
+			break
+		last = b._player().global_position
+	b.pad.walk(Vector2.ZERO)
 	var reach: bool = b._player().global_position.distance_to(gate_in[0]["at"]) < float(gate_in[0]["radius"])
 	if not reach:
 		_step(false, "from inside, \"The Scrapyard gate\" is out of reach of where the bars stop you (%.0f away, reach %.0f)" % [b._player().global_position.distance_to(gate_in[0]["at"]), float(gate_in[0]["radius"])])
