@@ -330,11 +330,11 @@ static func caches(map: LandMap, chest_plan: Array) -> Array:
 	rng.seed = hash([map.seed_value, "the buried caches"])
 	var mid := Vector2(map.mouth)
 	var out: Array = []
-	for n in 900:
+	for n in 2400:
 		if out.size() >= CACHES:
 			break
 		var t := Vector2i((mid + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(CACHE_FROM, CACHE_TO)).floor())
-		if _cache_fits(map, t, chest_plan) and not out.any(func(o): return Vector2(o).distance_to(Vector2(t)) < CACHE_APART):
+		if _cache_fits(map, t, chest_plan) and not out.any(func(o): return Vector2(o).distance_to(Vector2(t)) < CACHE_APART * (1.0 if n < 1200 else 0.6)):
 			out.append(t)
 	return out
 

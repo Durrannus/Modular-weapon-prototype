@@ -72,7 +72,7 @@ var book := {}
 var node: Piece
 var clock := 0.0
 var won := false
-var mode := "hole"                   # hole, follow, stay, home, leave, cache, bark
+var mode := "hole"                   # hole, follow, stay, home, cache, bark
 var owner_i := -1                    # the player he follows
 var at := Vector2.ZERO               # his feet, world units
 var facing := Vector2.DOWN
@@ -120,11 +120,28 @@ func hole_at() -> Vector2:
 	return _open(spot) if nav != null else spot
 
 
+## Where he waits at the base: beside the smith, or the nearest open ground to there where nothing else can be used, so
+## that standing by him you can still tell him to come.
 func home_at() -> Vector2:
 	var spot := Vector2(float(map.mouth.x) + 2.5, float(map.mouth.y) + 3.5) * TILE
 	if game != null and "folk" in game and game.folk != null and game.folk.smith != null:
 		spot = game.folk.smith_home() + Vector2(-52, 26)
+	var nav = _nav()
+	for ring in 9:
+		for k in maxi(ring * 8, 1):
+			var a := spot + Vector2.from_angle(PI * 0.5 + float(k) * TAU / maxf(ring * 8.0, 1.0)) * float(ring) * TILE
+			if _alone(a) and (nav == null or nav.is_free(_tile(a))):
+				return a
 	return _open(spot)
+
+
+func _alone(spot: Vector2) -> bool:
+	if game == null or not ("interactables" in game):
+		return true
+	for other in game.interactables:
+		if not is_same(other, it) and spot.distance_to(other["at"]) < float(other["radius"]) + 34.0 and other["can"].call(0):
+			return false
+	return true
 
 
 func _open(spot: Vector2) -> Vector2:
@@ -171,7 +188,7 @@ func food_of(i: int) -> String:
 func can(i: int) -> bool:
 	if not won:
 		return true
-	if mode in ["leave", "cache", "bark"] or i >= _still.size() or float(_still[i]) < STILL:
+	if mode in ["cache", "bark"] or i >= _still.size() or float(_still[i]) < STILL:
 		return false
 	# (He never stands in the way of anything else that can be used there.)
 	var p = _player(i)
@@ -302,11 +319,6 @@ func tick(delta: float) -> void:
 			_to_cache(delta)
 		"bark":
 			_scrape(delta)
-		"leave":
-			# He trots off towards home; once nobody can see him he is there.
-			_step(home_at(), DASH, 20.0, delta)
-			if _nearest(at) > 760.0:
-				_go_home()
 		"stay":
 			if _nearest(at) > LOST * TILE:
 				_behind += delta

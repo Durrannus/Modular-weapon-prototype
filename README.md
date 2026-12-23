@@ -553,6 +553,23 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 **Bolts drawn as big as they hit, and a bow rune's release (23 December, the Overseer's two notes).** A staff's bolt was one picture whatever threw it, so an Orb hit well outside its picture and a Shard inside it. Now the bolt, its streak and its glow are drawn at their type's own size: from 0.7 (Shard) to 1.8 (Orb), a little closer together than first planned because the old bolt picture turns to big blocks past that. After a Volley, an Arrow Rain or a Snipe he now holds his aim for a tenth of a second with the arrow gone, and the bow comes down over the rest of the third of a second.
 
+## The Hound Den: its tunnels, the fallen adventurer, Nib the pup and his buried caches (the places builder's fourth batch, 23 December; no version number yet)
+
+Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Hound Den and Nib (Highlands doc, "Places and quests" and "Pip and Nib").
+
+- **The way in.** The Den's mouth in the rock is now a real one: walk into it. Winding tunnels run through a middle chamber to the deepest one, with a narrow way off to a small hole. Bones lie along the walls. While somebody stands behind the mouth's rock it is seen through.
+- **Who lives there.** Two hounds outside in the snow, two asleep in the middle chamber, and the big red-maned leader with its pack in the deepest. The leader still carries the Warhorn's mouthpiece, and the Den's chest now stands in its chamber.
+- **The fallen adventurer.** Somebody lies in the middle chamber. Search the remains once for a found weapon part, rolled as a hidden room's chest rolls one. The loose bones beside them give one bone at a time.
+- **Nib.** A lone pup sleeps in the small hole. Give him meat (hares and goats leave it now) or a bone, and he follows you. Stand still by him for a second and the use button says "Stay, Nib" or "Come along, Nib". Left far behind, or after the waystone, he goes home and waits by the cave mouth. Nothing hurts him and he fights nobody.
+- **Buried caches.** Ten lie under the open moor of every land. Near one Nib runs off, barks and scrapes the ground open. Anybody with a shovel can dig there: a few coins and one useful thing, and one in five holds a weapon part. Never anything you need, as the Bible says.
+- **The shovel.** Pip sells it for 8 coins once Nib is won.
+- **Older worlds keep everything.** The tunnels are cut into the land each time it is opened, before your own digging; nothing about how a land is made changed.
+- **Two players.** Either can win Nib and he follows whoever called him last. The remains and each cache are dug once, for whoever gets there.
+- **In the lab** (Pip and waystone > Nib and his caches): his paces, how far he smells, when he goes home, what a cache holds, the shovel's price.
+- **All its pictures are stand-ins** (`tools/new_art/make_den.py`): the mouth (the world art thread's, put together from approved pieces), the remains, the bones, the scraped earth and the dug hole, Nib (the approved snow hound made small), and the meat, bone and shovel in the inventory.
+- **Left out for now:** a digging move with the shovel in hand (no picture of it, and the bar's tool slots are taken, so the shovel works from the inventory), and Nib's own drawings.
+- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_den.gd` (the last suite of `tests/run.sh`'s Highlands).
+
 ## The Keeper's Watchpost: the scrap caravan, the keeper's ghost, his journal and the locked cellar (the places builder's third batch, 23 December; no version number yet)
 
 Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
@@ -2501,6 +2518,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them. **The weapons batch (the places builder, 22 December).** Darren's: *"again i want them feeling different for all types"*; bow skills with no shot need one; the hammer should not wobble; a weapon at the forge should not change size with its parts; a little arrow as part of the circle to show which way threads and runes work; every weapon's moves to look the way they hit. Claude's: every new number (damage a second kept within a tenth of each weapon's middle type); an active rune worth the square root of the gap between types; quivers of 5 to 26 arrows; a quarter of a second's draw for a bow rune; dull arrows on every seat, lit ones on a thread at work; the one size; which drawn blow each move will use.
+
+**The Hound Den (the places builder, 23 December).** Darren's (the Bible): narrow tunnels in a hillside littered with bones; the elite hound in the deepest chamber with the mouthpiece; the fallen adventurer with a found weapon part; Nib the lone pup in a side chamber, won with meat or bone, who lives at the base, smells out caches and never fights; caches dug with a shovel, holding nothing the squad needs. Claude's: where the tunnels run and how long; two hounds outside and two asleep inside; the chest moved to the deepest chamber; the part rolled as a hidden room's; one loose bone at a time; meat from hares and goats; how Nib is told to stay or come, how far he smells and when he goes home; ten caches a land and what they hold; Pip selling the shovel, its price, and that it works from the inventory; every word on the screen; all the stand-in pictures.
 
 **The Keeper's Watchpost (the places builder, 23 December).** Darren's (the Bible): the scrap caravan by day whose slinger carries the bell, nobody there after dark, the ghost with a lantern showing the journal and the cellar, the smith's line, the key from the Quarry's foreman, the Wider thread inside, no guardian, the brickwork nobody digs. Claude's: the ruin's shape and place; two warriors and a war dog with the slinger, and the cart; leaving at dark once no fight is on, back in the morning; the bell to be won again if it is missing; the ghost waiting for you and walking every night; the journal and door staying once seen; a passive blank stone from the smith; five calm seconds by the waystone; a lost journal or key back where it was; the cellar's shape; every word on the screen; all the stand-in pictures.
 

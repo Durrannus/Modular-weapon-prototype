@@ -348,12 +348,9 @@ func _game() -> void:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
-	var den_thing: Dictionary = {}
-	for t in m.things:
-		if str(t["n"]) == "den":
-			den_thing = t
-	var s: Sprite2D = g.land.sprite_of(den_thing)
-	_check(s != null and bool(s.get_meta("snow", false)), "the mouth stands there in its snowy picture")
+	# (Since the Den has its tunnels the mouth is den.gd's own piece, with the way in through it: highlands_den.gd.)
+	_check(g.den.ok() and g.den.mouth != null and g.den.mouth.visible and not m.things.any(func(t): return str(t["n"]) == "den"), "the mouth stands there, once")
+	_check(g.den.mouth_foot().distance_to(foot * 2.0) < 24.0, "and the trodden snow is laid at its foot")
 	var snowy := 0
 	var plain := 0
 	for key in g.land.chunks:
