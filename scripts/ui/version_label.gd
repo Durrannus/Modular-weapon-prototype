@@ -6,7 +6,8 @@ extends CanvasLayer
 ##
 ## The number itself lives in scripts/version.gd. This also checks, a few files
 ## a frame so nothing stutters, that the game's files are still the ones that
-## number was given to. If they aren't, it says "+ changes".
+## number was given to. If they aren't, it says "+ changes". (In the packed game that was worked out when it was packed,
+## version 158: tools/make_exe.gd.)
 ##
 ## A screen that fills that corner itself (the forge) joins the group
 ## "covers_version"; the number steps aside while such a screen is open.
@@ -44,6 +45,10 @@ func _ready() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.draw.connect(_draw_label)
 	add_child(_panel)
+	if FileAccess.file_exists("res://" + Version.PACKED):     # (the packed game: worked out when it was packed)
+		changed = FileAccess.get_file_as_string("res://" + Version.PACKED) != Version.FILES
+		checked = true
+		return
 	_left = Version.files()
 	_ctx = Version.begin()
 

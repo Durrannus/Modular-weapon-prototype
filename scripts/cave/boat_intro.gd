@@ -55,7 +55,7 @@ static func ready() -> bool:
 ## The film for these players, or null: the lab wants the old opening, or there are no pictures. (The old crew
 ## have no picture of lying down: the man stands in for them.)
 static func film(players: Array) -> RefCounted:
-	if OLD > 0.0 or not ready():
+	if (OLD > 0.0 and Art.texture("cutscene/intro/f_000.png") != null) or not ready():
 		return null
 	return new(players.map(func(p): return str(p.character) if str(p.character) in ["man", "woman"] else "man"), players.map(func(p): return p.look))
 

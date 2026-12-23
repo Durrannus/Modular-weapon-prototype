@@ -1203,7 +1203,8 @@ static func _build_rows() -> void:
 
 	p = "Forge guardian"
 	g = "The tutorial's opening"
-	_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
+	if FileAccess.file_exists("res://art/cutscene/intro/f_000.png"):      # (a packed copy leaves its pictures out: version 158)
+		_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
 	var book: Dictionary = load(SCRIPTS["sounds"]).get("BOOK")
 	for name in book:

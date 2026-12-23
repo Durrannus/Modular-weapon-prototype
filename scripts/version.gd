@@ -25,6 +25,9 @@ const FOLDERS := ["res://scripts", "res://art", "res://parts", "res://scenes", "
 const TEXT := ["gd", "json", "tres", "tscn", "gdshader", "gdextension"]
 const OTHER := ["png", "ttf", "wav", "ogg", "mp3"]
 const SELF := "res://scripts/version.gd"
+## In the packed game only (version 158, tools/make_exe.gd): the fingerprint of the folder it was packed from. The pack
+## holds its pictures in a smaller kind, so there the fingerprint can't be worked out from the files themselves.
+const PACKED := "packed_from.txt"
 
 
 ## What the corner of the screen says.

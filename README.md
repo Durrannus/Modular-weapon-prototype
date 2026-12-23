@@ -95,12 +95,19 @@ The bottom band of the screen says what the buttons do and who has joined; the v
 `tools/make_exe.gd` packs the whole game into a single `.exe` that runs with a double-click, with no Godot to install, and since version 142 puts the land helper, `aldervast_land.dll`, beside it. **Send both files and keep them in one folder:** without the small one the game runs, but its land loads slowly.
 
 ```
-godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/test Version142.exe"
+godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/test Version158.exe" small=/a/folder/to/keep
 ```
 
 `template` is Godot's own empty game runner for the same Godot version (4.7). It is inside the "Export templates" download on the Godot site (a `.tpz` file, which is a zip: `templates/windows_release_x86_64.exe`).
 
-The pack holds `project.godot` and every file of the game exactly as it is in this folder, so the packed game is the same game: the version number in the corner does not say "+ changes", and online play accepts it as the same copy as the folder run in Godot. The pack is put on the end of the runner the same way Godot's own export does with "Embed PCK" on. This is why the game's pictures, fonts and music are read through Godot's file system (`Art.image`, `Art.font`, `scripts/music.gd`) and never straight off the disk: a packed game has no folder to read from.
+The pack holds `project.godot` and every file the game opens, so the packed game is the same game: the version number in the corner does not say "+ changes", and online play accepts it as the same copy as the folder run in Godot. The pack is put on the end of the runner the same way Godot's own export does with "Embed PCK" on. This is why the game's pictures, fonts and music are read through Godot's file system (`Art.image`, `Art.font`, `scripts/music.gd`) and never straight off the disk: a packed game has no folder to read from.
+
+**Smaller, with nothing lost (version 158).** GitHub takes files up to 100 MB, and version 157's zip was 95. Nothing was taken out of this folder; only what goes into the pack changed:
+- With `small=` the pictures go in as WebP of the kind that loses nothing: 24.6 MB in place of 37.4. Each one is read back and compared with its PNG, byte for byte, before it goes in (`tools/small_pictures.gd`). They keep their names, and `Art.picture` reads both kinds. The folder after `small=` keeps what was made: the first time takes about 20 minutes, then a few seconds. They also load faster.
+- The opening from before version 149 (the storm at sea) and eight drawings from November that the game never opens stay out (`LEFT_OUT` in the packer). So the lab in the packed game has no "old opening" row; in this folder it has.
+- `tools/check_exe.gd` opens a packed game and holds every file in it against this folder. It must end ", 0 bad"; it is run on each tester copy before it goes out.
+
+These are Claude's choices.
 
 The file is not signed, so the first time it is run Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
 
