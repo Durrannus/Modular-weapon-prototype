@@ -16,6 +16,11 @@ static func me() -> int:
 	return session.my_index if online() else 0
 
 
+## Does player i sit at another computer? Then a screen of theirs opens there, not here. (At home nobody does.)
+static func away(i: int) -> bool:
+	return online() and i != session.my_index
+
+
 ## A screen over the game stops it (`on`) or lets it go on. Online nobody's game may stop, or both would: the screen is
 ## then only drawn over it, and the player whose screen it is stands still (session.gd `menu_open`).
 static func pause(tree: SceneTree, on: bool) -> void:

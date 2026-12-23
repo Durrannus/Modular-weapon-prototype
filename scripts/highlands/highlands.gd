@@ -1491,7 +1491,8 @@ func forge_words(i: int) -> String:
 func _on_player_down(p) -> void:
 	if levels != null:
 		levels.fell(players.find(p), p.fell_at)
-	Music.sting(self, "sting_death")     # (version 136)
+	if not Net.away(players.find(p)):
+		Music.sting(self, "sting_death")     # (version 136)
 	# Up again at the cave mouth: the land there is painted under a dark cover (version 137: no grey ground).
 	if p.auto_respawn and land != null and (not Net.online() or players.find(p) == Net.me()):
 		land.jumped()
