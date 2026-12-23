@@ -115,6 +115,7 @@ const Tunes := preload("res://scripts/highlands/tunes.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
+const OnlineSave := preload("res://scripts/net/online_save.gd")
 
 ## Seconds of play between two saves the game makes by itself. Short on purpose: a game stopped from the Godot editor's
 ## Stop button is killed where it stands and cannot save, so this is the most that can ever be lost.
@@ -204,9 +205,10 @@ var new_world := false          # this world has never been played before
 var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
-var from_online := false         # made as an online game. NOTHING of it is ever written to this computer's saves (it holds the
-                                 # friend's character too, and their "character_1" is not yours): asked of the game itself
+var from_online := false         # made as an online game. It is then saved by `keeper` and never by the game itself: it holds the
+                                 # friend's character too, and their "character_1" is not yours. Asked of the game itself
                                  # and not of the session, which is gone by the time the land is taken down.
+var keeper                       # what an online game saves on this computer (scripts/net/online_save.gd, version 156)
 var save_clock := 0.0           # seconds of play since the game last saved by itself
 var save_note := 0.0            # seconds the word on the screen still has
 var save_word := ""             # "Saved", or what went wrong
@@ -236,6 +238,9 @@ var _laid := 0                  # the land's mark (`LandMap.mark()`) as `lay_lan
 
 func begin() -> void:
 	from_online = from_online or Net.online()
+	if Net.online() and keeper == null:
+		keeper = OnlineSave.new()
+		keeper.begin(self, Net.session)
 	if _begun:
 		return
 	_begun = true
@@ -878,7 +883,9 @@ func _ready() -> void:
 	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
-	pause_menu.opened.connect(save_now)
+	pause_menu.opened.connect(func():
+		if not from_online:            # (online the two computers save on the same tick, never when one of them opens a menu)
+			save_now())
 	pause_menu.opened.connect(screens_changed)      # (version 135: no "press" prompt under the pause menu)
 	pause_menu.resumed.connect(screens_changed)
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
@@ -949,6 +956,8 @@ func _exit_tree() -> void:
 	PlayerScript.HURT_SHARE = 1.0
 	SwingBuild.DAMAGE_SHARE = 1.0
 	save_now(true, false)
+	if keeper != null:
+		keeper.end()
 	for p in players:
 		if is_instance_valid(p) and p.input != null:
 			p.input.tools = false
@@ -1221,8 +1230,10 @@ static func _meat(d: Dictionary) -> String:
 ## Returns false if something could not be written (the screen then says so, and the file that was there is left
 ## as it was).
 func save_now(leaving := false, tell := true) -> bool:
-	if from_online or Net.online() or tools == null or loot == null or levels == null or map == null:
+	if tools == null or loot == null or levels == null or map == null:
 		return true
+	if from_online or Net.online():
+		return keeper.save(leaving, tell) if keeper != null else true
 	var now := Time.get_unix_time_from_system()
 	var wrote := false
 	var failed := false
@@ -1266,6 +1277,9 @@ func _process(delta: float) -> void:
 	for d in [world_save] + characters:
 		if not (d as Dictionary).is_empty():
 			d["seconds"] = float(d.get("seconds", 0.0)) + delta
+	if keeper != null:
+		keeper.settle()            # (online: what was put together a moment ago is written once both are known to be the same)
+		return
 	save_clock += delta
 	if save_clock >= AUTOSAVE:
 		save_now()
@@ -1533,6 +1547,8 @@ func _swap_key_player() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if keeper != null:
+		keeper.tick()
 	solid.tick()
 	LandLight.tick(delta)
 	# (Online: what happens far from this computer's player is heard quietly or not at all.)

@@ -9,6 +9,7 @@ extends CanvasLayer
 
 signal back                  # leave for the title screen
 signal pick(kind: String)    # "host" or "join": the player picks who they are first (and the host the world)
+signal alone                 # the host goes on without the friend who dropped out
 
 ## THE LOOK (version 141, the start screens kit's part 5: "Use the title's background, shade and logo. Put the online
 ## menu's items and the lobby text in the title's centred menu style", Claude's to lay out; all of it a STAND-IN
@@ -17,8 +18,7 @@ signal pick(kind: String)    # "host" or "join": the player picks who they are f
 ## the cursor's pale gold, a small diamond each side). The Buttons, the address field and what they do are as
 ## before. A on a controller presses the focused button since this version (before, only keys did).
 
-const SO_FAR := "Online so far: the whole Highlands but for four things nobody has tried this way yet: the two bosses, falling, the beds and rockslides."
-const NOT_KEPT := "Nothing is saved online yet: your character and your world stay as they are now."
+const KEPT := "The game saves by itself: the world on the host's computer, each character on its own player's."
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -53,6 +53,7 @@ var address_box: LineEdit
 var start_buttons: Array = []
 var copy_button: Button
 var join_button: Button
+var alone_button: Button   # "Play on alone": after a game whose friend dropped out, until they are back
 var way: Control        # the steps, drawn (session.steps())
 var code_box: Control   # this computer's code, drawn big
 var way_lines: Array = []   # [[mark or "", words]], as they are drawn
@@ -85,6 +86,9 @@ func _ready() -> void:
 		_host()
 	else:
 		_show(start_view if start_view != "" else "choose")
+		# (The friend dropped out, or the line broke: this computer tries to get back in by itself.)
+		if view == "join" and session.notice != "" and _saved_address() != "":
+			_join()
 
 
 func _process(delta: float) -> void:
@@ -136,6 +140,7 @@ func _show(v: String) -> void:
 	start_buttons = []
 	copy_button = null
 	join_button = null
+	alone_button = null
 	address_box = null
 	way = null
 	way_lines = []
@@ -147,17 +152,19 @@ func _show(v: String) -> void:
 	var first: Control = null
 	match v:
 		"choose":
-			info.text = "Two players, one on each computer, each with their own character. One of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code. You both need the same version of the game: the number in the bottom-left corner.\n\n" + SO_FAR + "\n\n" + NOT_KEPT
+			info.text = "Two players, one on each computer, each with their own character. One of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code. You both need the same version of the game: the number in the bottom-left corner.\n\n" + KEPT + " A copy of your saves is kept from before each game."
 			first = _button("Host a game", func(): pick.emit("host"))
 			_button("Join a game", func(): pick.emit("join"))
 			_button("Back", func(): back.emit())
 		"host":
-			info.text = _who_line() + "\n" + NOT_KEPT
+			info.text = _who_line()
 			_steps_box()
 			_code_line("YOUR CODE: SEND IT TO YOUR FRIEND")
 			start_buttons = [_button("Play the Highlands together", func(): session.start("highlands", session.world))]
 			copy_button = _button("Copy my code", _copy)
 			_button("Let my friend in (they get no answer)", func(): _show("let_in"))
+			if session.played:
+				alone_button = _button("Play on alone", func(): alone.emit())
 			start_buttons.append(_button("Play the tutorial cave", func(): session.start("cave")))
 			start_buttons.append(_button("Play in the test arena", func(): session.start("arena")))
 			_button("Stop hosting", _stop)
@@ -170,7 +177,7 @@ func _show(v: String) -> void:
 			_button("Back", func(): _show("host"))
 			first = address_box
 		"join":
-			info.text = _who_line() + "\n" + NOT_KEPT + "\nType or paste the code on your friend's screen."
+			info.text = _who_line() + "\nType or paste the code on your friend's screen."
 			_field("Your friend's code, such as 4D8G-4HD0-R2M0-250Y", _saved_address(), func(): _join())
 			_button("Paste", _paste)
 			join_button = _button("Join", _join)
@@ -189,9 +196,13 @@ func _who_line() -> String:
 	var me := str(session.character.get("name", ""))
 	if me == "":
 		return ""
+	var who := "You are %s." % me
 	if view == "host" and not (session.world as Dictionary).is_empty():
-		return "You are %s, in %s." % [me, str(session.world.get("name", "a new world"))]
-	return "You are %s." % me
+		who = "You are %s, in %s." % [me, str(session.world.get("name", "a new world"))]
+	if session.notice != "":
+		# (The last game stopped by itself: why, and that nothing is lost.)
+		return "%s\n%s" % [session.notice + ("" if session.notice.contains("save") else (" Your character and your world are saved." if view == "host" else " Your character is saved.")), who]
+	return who + "\n" + KEPT
 
 
 func _field(hint: String, was: String, done: Callable) -> void:
@@ -414,6 +425,8 @@ func _refresh() -> void:
 				b.disabled = not session.linked or (k == 0 and ((session.their_character as Dictionary).is_empty() or (session.character as Dictionary).is_empty()))
 				b.focus_mode = Control.FOCUS_NONE if b.disabled else Control.FOCUS_ALL
 				b.queue_redraw()
+			if alone_button != null:
+				alone_button.visible = not session.linked
 			# Once a friend is in, the start button is what you want next.
 			if not (start_buttons[0] as Button).disabled and copy_button != null and copy_button.has_focus():
 				(start_buttons[0] as Button).grab_focus.call_deferred()
