@@ -11,13 +11,14 @@ const Uniques := preload("res://scripts/highlands/uniques.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Save := preload("res://scripts/save.gd")
 
 const SEEDS := [1, 2, 3, 52, 77, 4242, 424242]
 const WORLD := 424242
-const PLACES := [GorgePlan.CHEST_ID, CairnPlan.CHEST_ID, FaultPlan.CHEST_ID]
+const PLACES := [GorgePlan.CHEST_ID, CairnPlan.CHEST_ID, FaultPlan.CHEST_ID, DeepPlan.CHEST_ID]
 
 var fails := 0
 var checks := 0

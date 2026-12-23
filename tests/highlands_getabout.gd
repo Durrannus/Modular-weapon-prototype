@@ -2,7 +2,7 @@ extends SceneTree
 ## Checks for getting around (the version after 143): granite and the bronze pickaxe (granite.gd, granite_paint.gd), the
 ## keepers' waystones and the journeys between them (waystone_plan.gd, waystones.gd, scripts/ui/waystone_screen.gd), and
 ## what Pip sells besides (pips_wares.gd: the sewn pack and satchel, Wanderer's Boots, bottles).
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_getabout.gd [-- only=plans|granite|stones|two|shop|saved]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_getabout.gd [-- only=plans|granite|stones|landing|two|shop|saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -21,6 +21,7 @@ const Shop := preload("res://scripts/ui/shop.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 const SEEDS := [101, 777, 424242, 900001, 5150, 3]
 const WORLD := 424242
@@ -97,6 +98,8 @@ func _run() -> void:
 		await _granite()
 	if only in ["", "stones"]:
 		await _stones()
+	if only in ["", "landing"]:
+		await _landing()
 	if only in ["", "two"]:
 		await _two()
 	if only in ["", "shop"]:
@@ -119,9 +122,14 @@ func _plans() -> void:
 		var map: LandMap = g.map
 		var cave := Vector2(LandMap.MID, LandMap.MID)
 		# Granite.
+		# (The Deep Quarry's own is not counted: it stands round the Wyrm's chamber and fills the shaft in the Old Quarry's
+		# wall, and the bit round its hoard is never dug at all: tests/highlands_deep.gd.)
+		var deep: Dictionary = g.deep_plan.get("ring", {})
 		var bad := 0
 		var nearest := INF
 		for k in map.granite:
+			if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+				continue
 			var x := int(k) % LandMap.SIZE
 			var y := int(k) / LandMap.SIZE
 			if not map.is_rock(x, y) or map.fixed(x, y):
@@ -137,6 +145,8 @@ func _plans() -> void:
 		for name in map.sites:
 			var p: Dictionary = map.pockets[int(map.sites[name]["pocket"])]
 			for k in map.granite:
+				if deep.has(Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)):
+					continue
 				if Vector2(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE).distance_to(p["at"]) < minf(float(p["rx"]), float(p["ry"])) + 4.0:
 					named += 1
 		_check(named == 0, "land %d: none by a named place" % s)
@@ -432,6 +442,118 @@ func _stones() -> void:
 			brute = false
 	_check(brute, "but the Old Quarry's brute does: every new horn needs him")
 	await _end(g)
+
+
+## Everybody lands on open ground beside the stone, seen whole (version 146; the Overseer: Cairn Field's put you behind a
+## cairn). Asked of what really stands on the land and is drawn, not of landing.gd's own sums.
+func _landing() -> void:
+	var moved := 0
+	for s in [WORLD, 101, 777]:
+		var g = _game(s, 3)
+		await _frames(4)
+		var folk = g.folk
+		var ends: Array = [["the forge", folk.forge_spot()]]
+		if folk.has_stone():
+			ends.append(["the Watchpost", folk.stone_spot()])
+		for w in g.waystones.stones:
+			folk.stones[w.id] = true
+			ends.append([w.name, g.waystones.spot(w)])
+		g.waystones.show_all()
+		for e in ends:
+			var to: Vector2 = e[1]
+			await _look_at(g, to)
+			var old := _hiding(g, to)
+			for n in [1, 3]:
+				var at: Array = Landing.places(g, to, n)
+				var bad: Array = []
+				var far := 0.0
+				var apart := INF
+				for k in n:
+					bad += _hiding(g, at[k])
+					far = maxf(far, (at[k] as Vector2).distance_to(to))
+					if _stuck(g, at[k]):
+						bad.append("stuck")
+					for j in k:
+						apart = minf(apart, (at[k] as Vector2).distance_to(at[j]))
+				_check(bad.is_empty() and far <= Landing.REACH and apart >= Landing.APART - 0.2, "land %d, %s: %d land%s in the open beside it, %.1f tiles off at most%s" % [s, e[0], n, "s" if n == 1 else "", far / T, "" if bad.is_empty() else " (%s)" % str(bad)])
+			if not old.is_empty():
+				moved += 1
+		if s == WORLD:
+			# The journey itself, and the words by the stone not drawn while the land is still dark.
+			var cairns = g.waystones.by_id("cairns")
+			if cairns != null:
+				await _look_at(g, g.waystones.spot(cairns))
+			_check(cairns != null and not _hiding(g, g.waystones.spot(cairns)).is_empty() or cairns == null, "(what these checks look for is there: straight in front of Cairn Field's stone a cairn hides you)")
+			await _look_at(g, folk.forge_spot())
+			if cairns != null:
+				_check(folk.go(g.waystones.spot(cairns), 0), "off to Cairn Field")
+				var dark := 0
+				var shown := 0
+				var lit := false
+				for n in 400:
+					await physics_frame
+					var c: float = maxf(g.ui.fade, g.land.cover())
+					if c > g.DARK_FROM and not g.ui.prompts.is_empty():
+						dark += 1
+						shown += 0 if bool(g.ui.covered.call()) else 1
+					if not folk.travelling() and c <= 0.0 and not g.ui.prompts.is_empty():
+						lit = not bool(g.ui.covered.call())
+						if n > 60:
+							break
+				_check(dark > 0 and shown == 0, "while the screen is dark the words by a stone are not drawn (%d ticks)" % dark)
+				_check(lit, "and once the land is there they are")
+				_check(g.players.all(func(p): return _hiding(g, p.global_position).is_empty() and p.global_position.distance_to(cairns.feet) < 5.0 * T), "and everybody stands in the open by Cairn Field's stone")
+		await _end(g)
+	_check(moved > 0, "of all those, %d would have ended behind something as it was" % moved)
+
+
+func _look_at(g, at: Vector2) -> void:
+	for k in g.players.size():
+		g.players[k].global_position = at + Vector2(0, 24 * k)
+		g.players[k].velocity = Vector2.ZERO
+	g.rig.snap()
+	await _frames(2)
+	g.land.settle()
+	await _frames(2)
+
+
+## What stands on the land and is drawn over somebody whose middle is at `at`: a picture sorted after theirs that has
+## more than a few of its pixels over them.
+func _hiding(g, at: Vector2) -> Array:
+	var out: Array = []
+	var body := Rect2(at + Vector2(-9, 14 - 36), Vector2(18, 36))
+	for n in g.world.get_children():
+		if not (n is Sprite2D) or not n.visible or n.texture == null or n.position.y <= at.y or n.z_index != 0:
+			continue
+		var r: Rect2 = n.get_transform() * n.get_rect()
+		if not r.intersects(body):
+			continue
+		var img: Image = n.texture.get_image()
+		if img.is_compressed():
+			img.decompress()
+		var over := 0
+		for y in range(0, 36, 2):
+			for x in range(0, 18, 2):
+				var q: Vector2 = (n.get_transform().affine_inverse() * (body.position + Vector2(x, y))) - n.get_rect().position
+				if n.flip_h:
+					q.x = n.get_rect().size.x - q.x
+				if q.x >= 0.0 and q.y >= 0.0 and q.x < float(img.get_width()) and q.y < float(img.get_height()) and img.get_pixel(int(q.x), int(q.y)).a > 0.5:
+					over += 1
+		if over > 8:
+			out.append("%s over %d%%" % [str(n.get_meta("land", n.name)), roundi(float(over) * 100.0 / 162.0)])
+	return out
+
+
+## Would a body there be inside something that stops it?
+func _stuck(g, at: Vector2) -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 15.0
+	q.shape = c
+	q.transform = Transform2D(0.0, at)
+	q.collision_mask = g.players[0].collision_mask
+	q.exclude = g.players.map(func(p): return p.get_rid())
+	return not g.get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 
 func _two() -> void:

@@ -65,6 +65,8 @@ const SCRIPTS := {
 	"armour": "res://scripts/highlands/armour.gd",
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
+	"wyrm": "res://scripts/foes/wyrm.gd",
+	"deep": "res://scripts/highlands/deep_quarry.gd",
 	"crown": "res://scripts/highlands/crown.gd",
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
@@ -83,6 +85,7 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 }
 
 ## How a number is shown and stepped:
@@ -99,7 +102,7 @@ const UNITS := {
 	"": {"step": 1.0, "lo": 0.0, "hi": 100000.0},
 }
 
-const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian"]
+const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm"]
 
 ## A line under a page's name, where one helps.
 const PAGE_NOTES := {
@@ -122,6 +125,7 @@ const PAGE_NOTES := {
 	"Inventory": "Inventory and accessories. Until backpacks are sewn, the first three say what all carry.",
 	"Rattlecrown": "The Highlands' boss, his Scrapyard and his rewards. He is in the arena too: see Spawn.",
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
+	"Shale Wyrm": "The boss under the Old Quarry. It is in the arena too: see Spawn.",
 }
 
 ## The search: other words people use for the lab's own. Typing the left one
@@ -131,7 +135,7 @@ const ALSO := {
 	"cooldown": ["recharge"], "cd": ["recharge"],
 	"damage": ["power", "against", "what its", "one hit"],
 	"dmg": ["damage", "power", "against", "what its", "one hit"],
-	"boss": ["forge guardian", "rattlecrown"],
+	"boss": ["forge guardian", "rattlecrown", "wyrm"],
 	"range": ["reach", "how far"], "distance": ["how far"], "radius": ["reach"],
 	"duration": ["lasts", "stays"],
 	"windup": ["warning", "time to draw"], "telegraph": ["warning"],
@@ -543,12 +547,15 @@ static func _build_rows() -> void:
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "What a rockslide does to you", "events:SLIDE_HIT", "n", 1.0, 0.0, 40.0)
-	_add(p, g, "Nights the embers fall", "events:EMBER_NIGHTS", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Embers in a fall", "events:EMBERS", "n", 1.0, 1.0, 12.0)
-	_add(p, g, "Memory an ember gives everybody", "events:EMBER_MEMORY", "n", 1.0, 0.0, 100.0)
-	_add(p, g, "Embers for an Ember heart", "events:EMBERS_FOR_HEART", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "Health an Ember heart adds", "events:HEART_HEALTH", "n", 1.0, 1.0, 50.0)
-	_add(p, g, "Ember hearts a character can have", "events:HEARTS_MOST", "n", 1.0, 0.0, 20.0)
+	g = "Embers at night"
+	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
+	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
+	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
+	g = "Forge Sparks: each boost gives"
+	_add(p, g, "More health", "forge_sparks:HEALTH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
@@ -1115,6 +1122,28 @@ static func _build_rows() -> void:
 	_add(p, g, "Each rock's damage", "guardian:ROCK_DAMAGE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Warning before each rock", "guardian:ROCK_WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "Time between rocks", "guardian:ROCK_GAP", "s", 0.02, 0.1, 5.0)
+
+	p = "Shale Wyrm"
+	g = "The Wyrm"
+	_add(p, g, "Health (one player)", "wyrm:HP", "", 5.0, 5.0, 100000.0)
+	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
+	g = "The weave and the breach"
+	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
+	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
+	_add(p, g, "It follows under you before the floor cracks", "wyrm:FOLLOW", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "From the first crack to the burst", "wyrm:CRACK_TIME", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "The burst takes this share of your health", "wyrm:BREACH", "%", 0.01, 0.0, 1.0)
+	g = "The acid"
+	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
+	g = "The Deep Quarry (Highlands)"
+	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

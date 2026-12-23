@@ -16,25 +16,13 @@ extends Node
 ## plain rock, never ore (version 142, Darren: "this has to be just rock"). The mark stays until the way
 ## is dug through or SLIDE_LASTS seconds have gone.
 ##
-## EMBER FALL (Darren's pick: "at night a few forge embers drift down onto the moor and glow until dawn; pick them up
-## for Memory"). At dusk, on EMBER_NIGHTS of the nights when no other event is running: a line (once the night's own
-## has been read), and a few seconds later
-## EMBERS embers drift down onto open moor within EMBER_FAR tiles of the squad (never in the snow, on the goblin
-## ground or in the Scrapyard), each with a mark on the maps. They glow where they lie, and light the ground round them
-## in the dark. Walk over one and it is everybody's: EMBER_MEMORY Memory each, and an ember towards an EMBER HEART
-## (Claude's proposal in the Bible, built as Claude's choice): every EMBERS_FOR_HEART embers make one, HEART_HEALTH more
-## health for good, HEARTS_MOST at most (loot.gd's purse keeps them with the character; gear.gd's refresh adds them).
-## At dawn the rest go out.
+## (The ember fall was an event of this script's until 23 December 2026: it is ember_fall.gd's now, and every night's.)
 ##
-## What an ember looks like, the dust and the pebbles are stand-ins drawn in code (from the kit's own ember and rock
-## colours) until the Art builder draws them. The rocks are the land's own rock. Every number here is Claude's, in the
-## lab's "Events in the Highlands" group.
+## The dust and the pebbles are stand-ins drawn in code (from the kit's own rock colours) until the Art builder draws
+## them. The rocks are the land's own rock. Every number here is Claude's, in the lab's "Events in the Highlands" group.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
-const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
-const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
-const Snow := preload("res://scripts/highlands/snow.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const TILE := 32.0                  # world units in a tile
@@ -52,28 +40,9 @@ const SLIDE_FAR := 11               # ... and at most
 const SLIDE_LASTS := 180.0          # seconds its mark stays if nobody digs through
 const KEEP_CLEAR := 3.5             # tiles round anything to use (a chest, Pip, a waystone) that never fill
 const MOUTH_CLEAR := 10.0           # tiles round the cave mouth that never fill
-static var EMBER_NIGHTS := 0.6      # the share of nights the embers fall (when no other event is running)
-static var EMBERS := 6              # embers in a fall
-static var EMBER_MEMORY := 12       # Memory an ember gives everybody
-static var EMBERS_FOR_HEART := 5    # embers for an Ember heart
-static var HEART_HEALTH := 10.0     # health an Ember heart adds for good
-static var HEARTS_MOST := 5         # Ember hearts a character can have
-const EMBER_NEAR := 12              # tiles from a player an ember lands, at least ...
-const EMBER_FAR := 60               # ... and at most
-const EMBER_APART := 9.0            # tiles between two embers, at least
-const EMBER_AHEAD := 3.0            # seconds between the line and the first ember coming down
-const AFTER_NIGHT := 4.5            # seconds after the night's own line at dusk or dawn before the embers' (so neither hides the other)
-const EMBER_FALL := 1.6             # seconds an ember takes to come down
-const EMBER_PICK := 20.0            # world units: this near and it is picked up
-const EMBER_LIGHT := 26.0           # art pixels its glow lights round it in the dark
-const EMBER_COLS := [Color("4a1428"), Color("8a2030"), Color("c83c2c"), Color("f06a2a"), Color("ff9c32"), Color("ffc850")]
 
 const WORDS := {
 	"slide": "Dust from the rock: a rockslide!",
-	"embers": "Embers are falling from the forge onto the moor",
-	"ember": "An ember: %d of %d for an Ember heart",
-	"heart": "An Ember heart: %d more health for good",
-	"out": "Dawn: the embers go out",
 }
 
 var game
@@ -81,18 +50,13 @@ var map: LandMap
 var world: Node2D
 var players: Array = []
 var on := true                      # false: no event starts by itself (the checks start them by hand)
-var running := ""                   # "", "slide" or "embers"
+var running := ""                   # "" or "slide"
 var next_in := 0.0                  # seconds until the next event (counted while none is running)
 var slide := {}                     # the slide: {tiles: [Vector2i], middle: Vector2 (world), warn, landed, left}
-var embers: Array = []              # the embers of a fall: {at: Vector2 (world), tile: Vector2i, wait, node}
-var phase := ""
 var started := 0                    # how many events have started (the checks count them)
 var dice := RandomNumberGenerator.new()
-var ember_in := -1.0                # seconds until tonight's embers fall (-1: none tonight)
 var _pebble := 0.0
 var _fall: Node2D                   # the slide's falling pebbles while it warns (a stand-in drawn in code)
-var _later := ""                    # a line to say in _later_in seconds
-var _later_in := 0.0
 
 
 func _ready() -> void:
@@ -101,36 +65,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_clear_lights()
 	if _fall != null and is_instance_valid(_fall):
 		_fall.queue_free()
 
 
 ## Called by the game every tick (it stands still when the game does).
 func tick(delta: float) -> void:
-	var now := LandLight.phase()
-	if now != phase:
-		if phase != "" and now == "dusk" and running == "" and on and dice.randf() < EMBER_NIGHTS:
-			ember_in = AFTER_NIGHT
-		if now == "dawn":
-			ember_in = -1.0
-			if running == "embers":
-				_embers_out()
-		phase = now
-	if ember_in >= 0.0:
-		ember_in -= delta
-		if ember_in < 0.0 and running == "":
-			start_embers()
-	if _later != "":
-		_later_in -= delta
-		if _later_in <= 0.0:
-			_say(_later)
-			_later = ""
 	match running:
 		"slide":
 			_tick_slide(delta)
-		"embers":
-			_tick_embers(delta)
 		_:
 			if on:
 				next_in -= delta
@@ -143,15 +86,11 @@ func _end() -> void:
 	next_in = dice.randf_range(EVERY_MIN, maxf(EVERY_MAX, EVERY_MIN))
 
 
-## What the maps mark while an event lasts: [[where (tiles, may be fractions), "slide" or "ember"]].
+## What the maps mark while an event lasts: [[where (tiles, may be fractions), "slide"]].
 func marks() -> Array:
 	var out: Array = []
 	if running == "slide" and not slide.is_empty():
 		out.append([(slide["middle"] as Vector2) / TILE, "slide"])
-	elif running == "embers":
-		for e in embers:
-			if float(e["wait"]) <= 0.0:
-				out.append([(e["at"] as Vector2) / TILE, "ember"])
 	return out
 
 
@@ -373,213 +312,6 @@ func _clear_of(from: Vector2i, set: Dictionary) -> Vector2i:
 		if best.x >= 0:
 			return best
 	return from
-
-
-# --- Ember fall ------------------------------------------------------------------------------
-
-## The embers fall. False if no open moor near anybody can take them.
-func start_embers() -> bool:
-	if running != "":
-		return false
-	var spots := ember_spots()
-	if spots.is_empty():
-		return false
-	embers = []
-	for k in spots.size():
-		embers.append({"at": Nav.middle_of(spots[k]), "tile": spots[k], "wait": EMBER_AHEAD + EMBER_FALL + float(k) * 0.7, "node": null})
-	running = "embers"
-	started += 1
-	_say(str(WORDS["embers"]))
-	Sfx.play(game, "forged", -14.0, 0.6)
-	return true
-
-
-## Where the embers of a fall land: open moor (wide open ground, outside the snow, the goblin ground and the
-## Scrapyard), EMBER_NEAR to EMBER_FAR tiles from somebody, EMBER_APART apart, up to EMBERS of them.
-func ember_spots() -> Array:
-	var out: Array = []
-	var gate := Vector2.INF
-	var crown = game.crown if game != null and "crown" in game else null
-	if crown != null and crown.has_method("gate_feet") and crown.plan.get("ok", false):
-		gate = crown.gate_feet()
-	var foes = game.foes if game != null else null
-	var tries := 0
-	while out.size() < EMBERS and tries < 900:
-		tries += 1
-		var p = players[dice.randi_range(0, players.size() - 1)]
-		if not _free(p):
-			continue
-		var c := Nav.tile_of(p.global_position)
-		# (rounded, not cut toward nothing, so a spot is never more than half a tile in each way nearer than EMBER_NEAR:
-		# version 137)
-		var t := c + Vector2i((Vector2.from_angle(dice.randf_range(0.0, TAU)) * dice.randf_range(EMBER_NEAR, EMBER_FAR)).round())
-		if not map.walkable(t.x, t.y) or map.veil_at(t.x, t.y) >= 0 or not _open(t):
-			continue
-		var at := Nav.middle_of(t)
-		if Snow.depth(map, float(t.x) + 0.5, float(t.y) + 0.5) > 0.0:
-			continue
-		if gate != Vector2.INF and at.distance_to(gate) < FoePlan.SCRAP_REACH * TILE:
-			continue
-		if foes != null and foes.yard.size.x > 0.0 and foes.yard.grow(TILE * 4.0).has_point(at):
-			continue
-		if foes != null and foes.nav != null and foes.nav.steps(at, p.global_position) < 0 and foes.nav.steps(at, Vector2(map.mouth) * TILE) < 0:
-			continue
-		var apart := true
-		for o: Vector2i in out:
-			if Vector2(o - t).length() < EMBER_APART:
-				apart = false
-		if apart:
-			out.append(t)
-	return out
-
-
-## Wide open ground round tile t (not a tunnel).
-func _open(t: Vector2i) -> bool:
-	var n := 0
-	for j in range(-2, 3):
-		for i in range(-2, 3):
-			if map.walkable(t.x + i, t.y + j):
-				n += 1
-	return n >= 22
-
-
-func _tick_embers(delta: float) -> void:
-	var lit := false
-	for e in embers.duplicate():
-		if float(e["wait"]) > 0.0:
-			e["wait"] = float(e["wait"]) - delta
-			if e["node"] == null and float(e["wait"]) <= EMBER_FALL:
-				e["node"] = _ember_node(e)
-			if float(e["wait"]) <= 0.0:
-				lit = true
-				if e["node"] != null:
-					e["node"].landed = true
-			continue
-		for i in players.size():
-			var p = players[i]
-			if is_instance_valid(p) and not p.is_down and p.global_position.distance_to(e["at"]) < EMBER_PICK:
-				pick(e)
-				lit = true
-				break
-	if lit:
-		_lights()
-	if embers.is_empty():
-		_clear_lights()
-		_end()
-
-
-## An ember is picked up: everybody gets its Memory and an ember towards an Ember heart.
-func pick(e: Dictionary) -> void:
-	embers.erase(e)
-	if e["node"] != null and is_instance_valid(e["node"]):
-		e["node"].queue_free()
-	var loot = game.loot if game != null else null
-	if loot == null:
-		return
-	var said := ""
-	for i in players.size():
-		if not is_instance_valid(players[i]):
-			continue
-		loot.give(i, "memory", EMBER_MEMORY, e["at"], 0.0)
-		var purse = loot.purses[i]
-		if int(purse.hearts) >= HEARTS_MOST:
-			continue
-		purse.embers = int(purse.embers) + 1
-		if int(purse.embers) >= EMBERS_FOR_HEART:
-			purse.embers = int(purse.embers) - EMBERS_FOR_HEART
-			purse.hearts = int(purse.hearts) + 1
-			if game.gear != null:
-				game.gear.refresh(i)
-			players[i].hp = minf(players[i].hp + HEART_HEALTH, players[i].max_hp)
-			said = str(WORDS["heart"]) % roundi(HEART_HEALTH)
-		elif said == "":
-			said = str(WORDS["ember"]) % [int(purse.embers), EMBERS_FOR_HEART]
-	if said != "":
-		_say(said)
-	Sfx.play(game, "pickup", -7.0, 1.3)
-
-
-func _embers_out() -> void:
-	for e in embers:
-		if e["node"] != null and is_instance_valid(e["node"]):
-			e["node"].going = true
-	var any := embers.any(func(e): return float(e["wait"]) <= 0.0)
-	embers = []
-	_clear_lights()
-	if any:
-		_later = str(WORDS["out"])      # (after the night's own line at dawn)
-		_later_in = AFTER_NIGHT
-	_end()
-
-
-## The embers that lie on the land light the ground round them in the dark (LandLight.extra).
-func _lights() -> void:
-	_clear_lights(false)
-	for e in embers:
-		if float(e["wait"]) <= 0.0:
-			var at: Vector2 = (e["at"] as Vector2) / UNIT
-			LandLight.extra.append({"x": at.x, "y": at.y - 2.0, "r": EMBER_LIGHT, "night": true, "fire": true, "strength": 0.8, "ember": true})
-	if game != null and game.land != null and game.land.has_method("lights_changed"):
-		game.land.lights_changed()
-
-
-func _clear_lights(tell := true) -> void:
-	LandLight.extra = LandLight.extra.filter(func(l): return not bool(l.get("ember", false)))
-	if tell and game != null and is_instance_valid(game) and game.land != null and game.land.has_method("lights_changed"):
-		game.land.lights_changed()
-
-
-func _ember_node(e: Dictionary) -> Node2D:
-	if world == null:
-		return null
-	var n := Ember.new()
-	n.position = e["at"]
-	n.drift = dice.randf_range(-40.0, 40.0)
-	world.add_child(n)
-	return n
-
-
-## An ember: it drifts down from above with a short trail, then lies glowing, a little brighter now and then; at dawn
-## it fades. A stand-in drawn in code (the kit's ember colours) until the Art builder draws one.
-class Ember extends Node2D:
-	var t := 0.0
-	var landed := false
-	var going := false
-	var gone := 0.0
-	var drift := 0.0
-
-	func _ready() -> void:
-		add_to_group("unlit")          # (its own glow is never dimmed by the dark)
-		z_index = 1
-
-	func _process(delta: float) -> void:
-		t += delta
-		if going:
-			gone += delta
-			if gone >= 1.2:
-				queue_free()
-		queue_redraw()
-
-	func _draw() -> void:
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(UNIT, UNIT))     # (drawn in art pixels)
-		var cols: Array = EMBER_COLS
-		var fade := clampf(1.0 - gone / 1.2, 0.0, 1.0)
-		if not landed:
-			var k := clampf(t / EMBER_FALL, 0.0, 1.0)
-			var up := (1.0 - k) * 120.0
-			var at := Vector2(drift * 0.5 * (1.0 - k), -up - 3.0).round()
-			for s in range(4, 0, -1):
-				var back := at + Vector2(-drift * 0.01 * float(s), -float(s) * 3.0)
-				draw_rect(Rect2(back.round(), Vector2(1, 2)), Color(cols[4 - mini(s, 3)], 0.85 - 0.18 * float(s)))
-			draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), cols[3])
-			draw_rect(Rect2(at, Vector2(1, 1)), cols[5])
-			return
-		var pulse := 0.5 + 0.5 * sin(t * 3.1)
-		draw_rect(Rect2(-3, -3, 7, 3), Color(cols[0], 0.7 * fade))                  # (its shadow and ash under it)
-		draw_rect(Rect2(-2, -4, 5, 3), Color(cols[1], fade))
-		draw_rect(Rect2(-1, -5, 3, 3), Color(cols[2], fade))
-		draw_rect(Rect2(-1, -4, 2, 1), Color(cols[3].lerp(cols[4], pulse), fade))
-		draw_rect(Rect2(0, -4, 1, 1), Color(cols[4].lerp(cols[5], pulse), fade))
 
 
 ## A slide's warning: pebbles falling off the rock over the way, bouncing once and gone. A stand-in drawn in code (the

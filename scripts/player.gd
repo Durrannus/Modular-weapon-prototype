@@ -1309,7 +1309,23 @@ func _loose(info: Dictionary) -> void:
 ## How many arrows this bow has before a reload: QUIVER for a shortbow, more for a quick bow and fewer for a slow one
 ## (its shape's "quiver", 22 December 2026), so each spends the same share of a fight reloading.
 func quiver_most() -> int:
-	return maxi(roundi(float(QUIVER) * float(weapon.get("quiver", 1.0))), 1) if QUIVER > 0 else 0
+	var most := maxi(roundi(float(QUIVER) * float(weapon.get("quiver", 1.0))), 1) if QUIVER > 0 else 0
+	return most + spark_arrows * spark_each(most) if most > 0 else 0
+
+
+# What Forge Sparks chosen at this world's forge do for this player (forge_sparks.gd sets them).
+var spark_mana := 0.0       # more mana, as a share of a plain bar
+var spark_arrows := 0       # how many times more arrows was chosen
+var spark_arrow_share := 0.1     # what each is worth: this share of the bow's own quiver, one arrow at least
+
+
+## How many arrows one such boost is for a quiver of `most` (0: not a bow in hand).
+func spark_each(most := -1) -> int:
+	if most < 0:
+		if not _is_bow() or QUIVER <= 0:
+			return 0
+		most = maxi(roundi(float(QUIVER) * float(weapon.get("quiver", 1.0))), 1)
+	return maxi(roundi(float(most) * spark_arrow_share), 1)
 
 
 var quiver_of := 0          # ... out of this many (another bow's quiver holds another number: the same share is left)
@@ -1355,7 +1371,7 @@ func reload_time() -> float:
 
 ## How much mana a full bar is: SwingBuild.MANA, more with a part that deepens it (a found cap "of Depth", version 121).
 func mana_cap() -> float:
-	return SwingBuild.MANA * (1.0 + float(weapon.get("max_mana", 0.0)))
+	return SwingBuild.MANA * (1.0 + float(weapon.get("max_mana", 0.0)) + spark_mana)
 
 
 ## An epic grip's seat quirk (version 121): the rune it is on is QUIRK stronger while you stand still ("anchor"), while

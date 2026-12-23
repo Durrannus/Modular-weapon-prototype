@@ -330,9 +330,15 @@ func _mites() -> void:
 				if land.sites[name].get("at") is Vector2:
 					ok = ok and Vector2(t).distance_to(land.sites[name]["at"]) >= Mites.ROOM
 		_check(ok, "land %d: each at ore you can get to, away from the cave and the named places" % s)
+	# (Ground that is spoken for: a square put round a nest moves that nest away.)
+	var first = Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)))[0]["ore"]
+	var shut := {first + Vector2i(3, 2): true}
+	_check(not Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)), shut).any(func(n): return Vector2(n["ore"]).distance_to(Vector2(first)) < 4.0), "no nest beside ground that is spoken for")
 	var g = _game(1, {"id": "w", "name": "x"}, [{"id": "c", "name": "y"}])
 	g.foes.on = true
 	await _frames(4)
+	var deep: Dictionary = g.DeepPlan.grounds(g.deep_plan)
+	_check(not deep.is_empty() and not g.mite_plan.any(func(n): return Mites._by_shut(n["ore"], deep)), "and none by the Deep Quarry's round, way or front (%d nests)" % g.mite_plan.size())
 	# (Nobody but the nests on the land.)
 	for i in g.foes.plan.size():
 		if str(g.foes.plan[i]["what"]) != "mites":

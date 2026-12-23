@@ -19,6 +19,7 @@ const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -461,6 +462,7 @@ func _chest() -> void:
 	planned.append_array(GorgePlan.chests(g.map, g.gorge_plan))     # (and Echo Gorge's alcove's, last of all)
 	planned.append_array(CairnPlan.chests(g.map, g.cairn_plan))     # (and Cairn Field's vault)
 	planned.append_array(FaultPlan.chests(g.map, g.fault_plan))     # (and the Fault's cavern)
+	planned.append_array(DeepPlan.chests(g.map, g.deep_plan))     # (and the Wyrm's hoard)
 	var granite: Dictionary = g.map.granite
 	Granite.lay(g.map, planned)                        # (a hidden room shut in granite holds more)
 	g.map.granite = granite

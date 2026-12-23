@@ -20,6 +20,7 @@ extends CanvasLayer
 signal closed(i: int)
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -432,7 +433,7 @@ func _draw_screen() -> void:
 			var tr := Rect2(tx, y + TABS_AT, tw, 15.0)
 			tab_rects.append([tr, n])
 			var on := n == page
-			if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", tr, 3):
+			if not Plain.row(root, tr, on):
 				root.draw_rect(tr, AMBER if on else FAINT, false, 1.0)
 			_words(silk, Vector2(tr.position.x + 6.0, tr.position.y + 11.0), label, 8, AMBER if on else DIM)
 			tx += tw + 3.0
@@ -449,7 +450,7 @@ func _draw_screen() -> void:
 		var rr := Rect2(x, y + at + float(k - top) * pitch, LIST_W, pitch - 3.0)
 		var on := k == row
 		rects.append([rr, k])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
+		if not Plain.row(root, rr, on):
 			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
 		var tx := rr.position.x + 7.0
 		if on:
@@ -527,7 +528,11 @@ func _draw_screen() -> void:
 			for n in mini(lines_of(pix, note, Art.TEXT_SIZE, pw).size(), 2):
 				_words(pix, Vector2(px, foot - 12.0 + 12.0 * float(n)), str(lines_of(pix, note, Art.TEXT_SIZE, pw)[n]), Art.TEXT_SIZE, AMBER)
 		elif why != "":
-			_words(pix, Vector2(px, foot), why, Art.TEXT_SIZE, DIM, pw)
+			var told := lines_of(pix, why, Art.TEXT_SIZE, pw)      # (too long for one line, it breaks before "(you have ...)", which was cut off)
+			if told.size() == 2 and " (" in why:
+				told = [why.get_slice(" (", 0), "(" + why.get_slice(" (", 1)]
+			for n in mini(told.size(), 2):
+				_words(pix, Vector2(px, foot + 12.0 * float(n + 1 - mini(told.size(), 2))), str(told[n]), Art.TEXT_SIZE, DIM)
 		else:
 			_words(pix, Vector2(px, foot), "Enter or A: make it", Art.TEXT_SIZE, AMBER)
 	else:

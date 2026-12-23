@@ -293,7 +293,7 @@ func _open() -> void:
 	for i in g.loot.chests.size():
 		if int(g.loot.chests[i]["plan"]["id"]) == CairnPlan.CHEST_ID:
 			k = i
-	_check(k > 0 and k >= g.loot.chests.size() - 2 and g.loot.veiled(k), "its chest comes after the land's own, and is not seen")
+	_check(k > 0 and k >= g.loot.chests.size() - 3 and g.loot.veiled(k), "its chest comes after the land's own, and is not seen")
 	_stand(p, q.door_at() + Vector2(0, 20))
 	await _frames(5)
 	_check(_prompt(g, "Look at the stone"), "the vault's door can be looked at")

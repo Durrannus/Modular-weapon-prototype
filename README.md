@@ -205,6 +205,9 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands (version 143): take down what you built, with the Builder's Tool (the mallet, slot 4) in your hand | Left click | X or right trigger |
 | The Highlands (version 143): make the workbench by hand, with the Builder's Tool in your hand | E, when the prompt shows | A (Y with enemies after you) |
 | The Highlands (version 143): open or shut a door, sleep in a bed or a bedroll in a finished room, dig a buried cache with the shovel, call Nib or tell him to stay, ring a bell | E, when the prompt shows | A (Y with enemies after you) |
+| The Highlands (version 144): mend a waystone or travel from it, fill your bottles at a well or open water | E, when the prompt shows | A (Y with enemies after you) |
+| In the waystones' list, and on the forge's Forge Sparks page (version 145): choose, take it, leave | W / S, Enter or E, Backspace (or click a row) | Stick or d-pad, A, B |
+| The Highlands (version 145): take a Forge Spark out of its ring of stones | E, when the prompt shows | A (Y with enemies after you) |
 | At the workbench (version 143): turn to its Building page and back | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
@@ -316,6 +319,7 @@ godot --headless --path . --fixed-fps 60 -s tests/highlands_helper.gd          #
 godot --headless --path . --fixed-fps 60 -s tests/highlands_gear.gd            # the inventory, the Accessory Satchel and the twelve accessories, the inventory's screen for one and two players, the smoke over the Roost, version 92's bar in the inventory and its Character page
 godot --headless --path . --fixed-fps 60 -s tests/highlands_folk.gd            # Pip, his cage, the quests, his shop and the waystone
 godot --headless --path . --fixed-fps 60 -s tests/highlands_getabout.gd        # the waystones, granite, and what else Pip sells
+godot --headless --path . --fixed-fps 60 -s tests/highlands_sparks.gd          # version 145: the Forge Sparks, their boosts, and the embers at night
 godot --headless --path . --fixed-fps 60 -s tests/highlands_levels.gd          # levelling: Memory, the forge's levels, the role trees, falling
 godot --headless --path . --fixed-fps 60 -s tests/highlands_foes.gd            # the Highlands' enemies: each one and each elite alone in the arena, where they live on five lands, groups waking and giving up, long fights on the land
 godot --headless --path . --fixed-fps 60 -s tests/highlands_loot.gd            # chests and loot: where chests stand on twelve lands, opening one, two players, a full bag, Memory for kills and work, the elites' loot and Warhorn pieces, all of it saved; found weapon parts rolled at the plan's odds, and the lab's part drop (version 121)
@@ -599,6 +603,40 @@ The Bible: *"small cave beetles that eat ore if left alone; kill them, then mine
 
 Checks: `tests/highlands_crafting.gd` ("only=" runs one part).
 
+## Nothing bare after a jump, the Forge Sparks, and embers that fall at night (version 145, 23 December)
+
+**The land is covered until it is painted.** Whenever the view jumps (a waystone, coming back after a fall, the map's jump in the lab), the screen goes dark for a moment and opens on finished ground. Before, the bare floor could show, or the game stood still while it painted. Measured in a real window at real speed: not one frame of bare ground in five kinds of jump, with the helper file and without it; the cover is up for about half a second with it, one to two and a half seconds without. Rockslides were timed the same way: never bare ground, and no stall. (`land_view.gd` `_watch_jump`, `jumped()`.)
+
+**Forge Sparks.** The Bible: *"About 5 a world in small rock pockets, picked from 10 to 12 spots. Whoever brings one to the forge gives every player one permanent boost of their own choosing."*
+
+- **Five in every world**, buried in small hollows in the rock, at least one in each of the three rings, never near a named place, a buried cache, the Fault's way or behind granite. Any pickaxe digs in. A hollow is only another piece of rock until you do, so older worlds have theirs too.
+- **You see it before you reach it.** From eight tiles its light shows faintly through the rock, stronger as you come nearer; with a **Night-eye** potion in you it begins at sixteen and is all there from nine.
+- **Inside** a ring of stones holds it, and its light fills the hollow and fades out at the edges. Take it (E, or A on a controller) and the light goes softly. It is a green quest thing in the inventory, and can be handed over or laid down like the Twice thread.
+- **At the forge** a row **Forge Sparks** appears. Hand it in, and every player chooses one boost for themselves, as often as Sparks were handed in:
+
+| Boost | Each gives |
+|---|---|
+| More health | 10 |
+| More mana | 10% |
+| More arrows | a tenth of the bow's own quiver, one at least: 1 more on a bow of 5 or 12, 3 on one of 26 |
+| Potions last longer | 10% longer (18 seconds) |
+
+- **The boosts belong to that world's forge**, as Twice and the chosen runes do (Darren, 15 December: *"It's forge unlocks so need an upgraded forge"*). Whoever joins later may choose as many as have been handed in. The Character page says how many you have.
+
+**Embers at night.** Every night, now and then, an ember drifts down onto the open moor in sight of you. It lies there glowing, lights the grass round it softly, and is marked on the maps. Walk over it: 6 Memory for everybody. At dawn the ones left go out. They no longer all fall at once at dusk, and nothing makes an Ember heart any more (the Bible dropped it: a lasting boost is a Forge Spark's now). **A character that made some keeps their health.** A rockslide can come on the same night.
+
+**Two small things seen while taking pictures.** In the lists at the stations, in Pip's shop, at the forge and in the waystones' list, the row you are on has the same pale gold frame as every other screen (it was a glowing orange one; orange is for legendary things). And a long reason at a station ("You need 1 bottle of water (you have 0)") no longer runs off its page.
+
+**What is Claude's here:** a boost belonging to the world's forge; a tenth for each; the arrows by the bow's own quiver, since bows hold 5 to 26 now and the Bible's one more was for three; eight and sixteen tiles; the hollow's shape and its cold stones left behind; embers every night, one every 13 seconds or so, at most seven near you, 6 Memory each; none in the snow, on goblin ground or on what you built; old hearts keeping their worth; every word on the screen.
+
+**Stand-ins, on the proper-art list:** the ring of stones, whole and cold; the Spark, its light through the rock and round it, its icon and its small picture; the ember falling, lying and its ash (`tools/new_art/make_sparks.py`).
+
+**In the lab:** "Forge Sparks: each boost gives" and "Embers at night".
+
+**How it is built.** `scripts/highlands/spark_plan.gd` (where they lie, from dice of their own), `forge_sparks.gd` (the hollows, taking, the boosts, the world's save "sparks"), `scripts/ui/sparks_page.gd` (the forge's page), `ember_fall.gd` (the embers; `events.gd` keeps only the rockslide). Everything else asks them: `gear.gd` (health), `player.gd` (`mana_cap`, `quiver_most`), `brews.gd` `lasts`, `build.gd` (nothing is built over a hollow with a Spark in it).
+
+Checks: `tests/highlands_sparks.gd` ("only=" runs one part).
+
 ## Version 144 in short: waystones, granite, potions, Cairn Field, the Fault, four unique weapons, the keepers' pages (23 December)
 
 Two builders made this version side by side; the base building thread joined it, and it was checked and numbered as one. Each part has its own section below, in this order:
@@ -629,14 +667,14 @@ The Bible: potions are short buffs, all of them indirect, no damage potions; *"b
 | **Swiftfoot** | a hare's foot | you walk 10% faster |
 | **Ironhide** | 2 crushed granite | every hit hurts 10% less, after your armour |
 | **Mending** | 2 moor moss | half a hundredth of your health comes back each second (90% over its whole time) |
-| **Night-eye** | a ptarmigan feather | the map clears half as far again round the squad |
+| **Night-eye** | a ptarmigan feather | the map clears half as far again round the squad, and (since version 145) a Forge Spark's light shows from twice as far |
 
 - **Drinking.** From the bar, like the healing potion, which stays as it was with its own 30 seconds. Different potions work side by side. What works in you stands beside the bar with the minutes it has left; in its last ten seconds it breathes. Drunk again too soon, it says "Still working" and none is lost.
 - **New things to find.** One rock hare in four leaves a **hare's foot**. **Moor moss** grows as low green cushions on damp ground, under rock and by water; the work button gathers it like the flowers, and it grows back like them.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number but the Bible's 10% and one hare in four; that different potions work together and the same one only starts its time again; that the bottle is used up; one press filling every bottle; where moss grows; time standing still for a potion while you are down; that Night-eye works for everybody's map.
 
-**Not built:** Night-eye showing a Forge Spark's glow (there are no Forge Sparks yet); anything from the Shale Wyrm; potions for the six flowers (the Bible names none); little waterfalls to fill at (the land has none).
+**Not built:** anything from the Shale Wyrm; potions for the six flowers (the Bible names none); little waterfalls to fill at (the land has none).
 
 **In the lab** ("Inventory", group "Brewed potions"): one of each always in the bag, how long they work, what each does, the hare's foot, the moss.
 
@@ -666,7 +704,7 @@ The Bible: *"Fast travel for every player, not a perk. Old keeper stones found b
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): which places have a stone; every cost, 80 tiles measured in a straight line, 42 tiles of map; hound fangs, one from every cliff hound; no going back to live by a mended stone, and its two exceptions; going at once when there is one way to go; the marks; when Pip says his line; where granite lies, how much, two blows, what the chests behind it hold; crushed granite as rubble that is left lying when the inventory is full; the prices of the boots and the bottle, and 5%.
 
-**Not built:** the Deep Quarry's shaft; Feathered Boots; a character's boots drawn on them.
+**Not built:** Feathered Boots; a character's boots drawn on them.
 
 **Stand-ins, on the proper-art list:** the small pictures of crushed granite, the bottle, the fang and the boots (`tools/new_art/make_getabout.py`); the stones' marks on the maps; the lighter rug.
 
@@ -842,7 +880,7 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 **Which way threads and runes work (17).** Each circle on the forge's ring has a small arrow in its edge pointing to the next one it works on. A thread that is changing a rune is lit: its arrow, the line along the ring and an arrowhead at the rune.
 
-**A move for each way of hitting (29).** Every sword shape played the one slash, though a rapier thrusts and lunges and a dagger stabs, and every hammer the one slam, though some jab, swing or spin. The game can now show a drawn blow of its own for each move (`BLOW_ART` in `scripts/player.gd`, `art/body/hand/moves.json`). **The pictures are not in yet:** the art thread is drawing them and Darren sees the films first. Until then each move shows what it showed before. Bows and staffs shoot in every type, and their one drawn shot fits. **How far each hits past its picture** (window pixels from the body's middle, facing right, measured in the Highlands, where the player is three quarters the size; the new pictures must reach within 10 of the hit, and a check says so): the approved slash is drawn to 31 with its streak, 37 with a falchion's blade and 45 with a greatsword's; it hits at 46 with a dagger, 72 with a falchion, 85 with a broadsword and 127 with a greatsword. The approved slam is drawn to 59; the patch it strikes ends at 66 with a mallet, 85 with a maul, 93 with a warhammer, 101 with a greathaft and 131 with a sledge. Those pictures are approved and stay as they are; the Overseer decides about them.
+**A move for each way of hitting (29).** Every sword shape played the one slash, though a rapier thrusts and lunges and a dagger stabs, and every hammer the one slam, though some jab, swing or spin. The game can now show a drawn blow of its own for each move (`BLOW_ART` in `scripts/player.gd`, `art/body/hand/moves.json`). **The pictures came in with version 146** ("The new sword and hammer blows"); until then each move showed what it showed before. Bows and staffs shoot in every type, and their one drawn shot fits. **How far each hits past its picture** (window pixels from the body's middle, facing right, measured in the Highlands, where the player is three quarters the size; the new pictures must reach within 10 of the hit, and a check says so): the approved slash is drawn to 31 with its streak, 37 with a falchion's blade and 45 with a greatsword's; it hits at 46 with a dagger, 72 with a falchion, 85 with a broadsword and 127 with a greatsword. The approved slam is drawn to 59; the patch it strikes ends at 66 with a mallet, 85 with a maul, 93 with a warhammer, 101 with a greathaft and 131 with a sledge. Those pictures are approved and stay as they are; the Overseer decides about them.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number in the table; no blow reaching further than before (the Overseer: a player must see what hits); keeping the broadsword, shortbow, maul and Crook as the middle; damage a second within a tenth; the square root for runes on buttons; the quivers' sizes, and a bow taken up mid-fight keeping its share of arrows; a quarter of a second's draw for a bow rune; no lean or stretch for swords, bows and staffs either; the size at the forge being the one the longest build fits, and the longest builds standing a few dots out of the Character page's well; dull arrows on every seat but the last, lit ones for a thread at work; which drawn blow each move will use; the hit's picture held for two sixtieths of a second.
 
@@ -858,7 +896,7 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 It is the Game Bible's table of zone uniques (Weapons doc, "Parts, rarity and loot"). Until now three of the four lay nowhere, and did nothing of their own.
 
-**Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault and the Fault's cavern, and seven of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
+**Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault, the Fault's cavern and the Deep Quarry's hoard, and six of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
 
 - **Older worlds** deal their four over the chests nobody has opened yet, so none is lost in a chest that already stands open. Where somebody who opens such a world already has the Cliffstone Limbs, or they lie in its storage, they are not dealt again. (An older save never said who took them, so what the characters carry is all there is to go by.) What was dealt is kept with the world.
 - **The Cliffstone Limbs no longer lie on a slab in the gorge.** Whoever has them keeps them.
@@ -891,6 +929,94 @@ It is the Game Bible's Fault (Highlands doc, "Places and quests").
 - **In the lab** (Pip and waystone > The Fault's blood altar): the times between waves, the health for more players, how soon they give up.
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
+
+## The new sword and hammer blows (version 146, 23 December)
+
+Darren, 22 December: "again i want them feeling different for all types", and "yes check this for all weapons and fix it". Version 142 made the game ready to show a drawn blow for each move. Now the pictures are in, on his word of 23 December ("Ok the rapier isn't the longest range but I'll test and see how it feels"): they are for him to try.
+
+| Weapon | Its blows |
+|---|---|
+| Dagger | a stab, the slash it had, a stab |
+| Rapier | two thrusts, then a lunge with a step |
+| Sabre | a level cut, a cut back, a level cut |
+| Broadsword | the slash it had, a cut back, the slash |
+| Falchion | the slash it had, three times |
+| Greatsword | a wide level cut, a cut back, then the overhead one |
+| Maul, sledge, mallet | a swing across, a swing back, then the slam |
+| Spiked hammer | a jab with the head, a swing, then a whole turn |
+| Greathaft | two long jabs, then the slam |
+| Warhammer | the slam it had, three times |
+
+- **A new blow's streak shows its reach.** Straight blows leave thin lines, level cuts one curved streak, each drawn to within 6 to 9 pixels of where the blow really hits. That is so for the new blows only: the kept slash (the falchion's three, the broadsword's first and third, the dagger's second, the greatsword's last) and the kept slam still hit further than they are drawn.
+- **For his test.** The lab's Sword and Hammer pages have a "Reach" for every blade and every hammer head. "Copy my changes" there gives the lines to paste to Claude. **Until the streaks are drawn again to match, a changed reach and its streak do not agree.** Lines that end in "/reach" go to the art thread as well as into the weapon's numbers.
+- No approved picture changed, and no code: `art/body/hand/moves.json` and the new sheets are what `BLOW_ART` in `scripts/player.gd` asked for. All of it is **stand-in** art, made by code from the approved bodies and parts by the art thread ("Paint the Highlands world look"); the pictures are frozen in `/mnt/project-files/art/player-new-blows-approved-v1/`.
+- Known and small: a hammer's head can sit a pixel off on a haft of another length.
+- Checked by `tests/weapon_feel.gd` and `tests/hand_parts.gd`, and every one of the twelve looked at in the Highlands, all four ways. (`tests/uniques.gd` now waits for the swing's own rocks to go before it counts new ones; now and then it counted one too many.)
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the shape of every move, how long each picture shows, and which blow is whose.
+
+## Small things put right after version 145 (version 146, 23 December)
+
+- **A journey by waystone ends in the open.** You land in front of the stone, or as near there as nothing stands in your
+  way and nothing hides you: at Cairn Field it used to put you behind a cairn. The same for the whole squad, side by side,
+  at every waystone and at the cave mouth. (`scripts/highlands/landing.gd`.)
+- **No prompts in the dark.** While the screen is dark, after a fall or a journey, the words over things you can use wait
+  until the land is there.
+- **Taking a Forge Spark is quiet.** The white flash that a weapon's blow makes is gone: the Spark rises out of its stones
+  and fades, and its light with it. Its prompt stands over your head when you are behind it, not over you.
+- **A forge burns only its own world's Sparks.** It takes as many as its own land has given up, five at most. One
+  carried in from another world stays in your inventory, and the forge says why. Without this, carrying them about would
+  have given one world more than its five.
+- **The Character page** keeps its last line of numbers clear of the bar below, however many lines there are.
+
+Checks: `tests/highlands_getabout.gd` (`only=landing`) and `tests/highlands_sparks.gd`.
+
+## The Deep Quarry (the places builder's tenth batch, version 146, 23 December)
+
+The Bible: *"The lair sits behind a sealed shaft at the back of the Old Quarry, blocked by granite (needs a bronze pick),
+so players see it early and come back geared up. Pip warns about it."* *"A circular chamber walled in granite."*
+
+- **The shaft.** Old timbers round a mouth in the rock near the Old Quarry, boards nailed across it, a long thing winding
+  out of a hole cut in the board. Behind the boards is granite, two tiles deep. The way in is walled in granite too, so
+  no lesser pickaxe gets round it. Look at the boards with E (A). Pip has a word about it the next time you speak to him.
+- **The round.** A lantern-lit way leads to a round chamber nineteen tiles across, lanterns all round it, the floor
+  broken open and filled in again. Its light covers the whole floor, so all of the Wyrm is seen wherever it goes.
+- **The fight.** Walk well in and the floor moves; a moment later it comes. Its health is the bar at the top of the
+  screen, as Rattlecrown's. It keeps to its round even if you dig the granite walls wider (which the Bible wants you to
+  be able to), but its acid comes as far as there is floor. Nothing can be built in there.
+- **Leaving.** Nothing shuts behind you. Everybody gone, or everybody down, for four seconds, and it goes back under,
+  and its acid dries up. The next time it is whole. Saving in the middle of the fight is the same: it is asleep again.
+- **The reward.** It falls once in a world. Then the wall behind it opens on a small room with a chest (one of the ten or
+  so places a unique weapon may lie; good hidden-room loot when it doesn't) and everybody gets 150 Memory.
+- **A Forge Spark in its way moves.** The Sparks keep clear of the round and its shaft. A world from version 145 may have one
+  buried just where the round is now: it lies in another of that land's places instead, and one already taken stays taken.
+- **Worlds you already have keep what is in them.** Where you dug, built, put a chest down or let something lie, the Deep
+  Quarry looks for another place, and the world's save remembers which. (Where there is no room clear of the digging it
+  still keeps clear of everything put down; where there is no room at all, that world has none.)
+- **Every world has one**, worlds you already have too. In most of them the shaft looks at you; in a few it is in a wall
+  to the side, and is seen end on.
+- **In the lab:** Bosses > The Shale Wyrm (Start takes you there, no digging needed), and two numbers on its own page.
+- **How hard it is:** the computer fought it with every bronze weapon, in copper plate, with no potions:
+  `tests/bot/wyrm_duel.gd` (the numbers are in the batch's hand-over).
+- **All its pictures are stand-ins** (`tools/new_art/make_deep.py`), and so is its music (the old cave boss's).
+- Checked by `tests/highlands_deep.gd`, in `tests/run.sh`'s Highlands.
+
+## The Shale Wyrm (the places builder's ninth batch, version 146, 23 December)
+
+The optional boss under the Old Quarry (the Bible, "Shale Wyrm and the Deep Quarry"). Where it lives is the next
+section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
+
+- **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
+  over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
+- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it (in full copper plate).
+- **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
+  quarter of your health if you are still in the ring.
+- **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
+  pool for six seconds that hurts a little while you stand in it. Then it hangs there, Open: hit its neck.
+- **Its end.** It drops and comes apart ring by ring.
+- **In the lab:** its own page, "Shale Wyrm". **Checks:** `tests/highlands_wyrm.gd`.
+- **EVERY PICTURE OF IT IS A STAND-IN**, made by code (`tools/new_art/make_wyrm.py`): one solid for each part, seen from
+  the game's camera in nine headings and five slopes.
 
 ## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, version 144, 23 December)
 
@@ -2219,7 +2345,7 @@ From Darren's picks on 28 November: "rockslide and emberfall is good". They are 
 
 - **The rules for every event.** One at a time, about every 6 to 10 minutes (counted from when the last one ended; the first comes 3 to 5 minutes after you open the world). A line on the screen comes first. While it lasts it has a mark on the small map and on the whole map, and nothing ever floats over the land. A danger is always seen or heard before it reaches you. No event comes to a player in the Scrapyard or in a boss fight.
 - **Rockslide.** In a narrow way through the rock (three tiles across at most, rock on both sides), 4 to 11 tiles from a player and in plain sight: you read "Dust from the rock: a rockslide!" and hear a rumble, and for two and a half seconds dust and pebbles fall there. Then the rocks come down with a thump and a shake: the way is rock from side to side, two tiles deep. It is the land's own rock, mined like any other, and it is saved with the world. Whoever still stands under it is thrown clear and hurt a little (8). About one slide in three brings down a vein of tin or copper (a line says which), drawn like any other vein. On the maps a little heap of grey rocks marks it until the way is dug through, or for three minutes. Never near the cave mouth, a chest, Pip or a waystone, never round the Scrapyard, and never across a dead end.
-- **Ember fall.** At dusk, on about three nights in five when nothing else is happening, a few seconds after "Dusk: night is coming" you read "Embers are falling from the forge onto the moor". Six embers drift down one after another onto open moor 12 to 60 tiles from the squad (never in the snow, on the goblins' ground or in the Scrapyard). Each glows where it lies, lights the ground round it in the dark, and has a small glowing mark on the maps. Walk over one and it is everybody's: 12 Memory each, and an ember towards an **Ember heart**. Every 5 embers make one: **10 more health for good** (5 hearts at most, so 50), kept with the character. A line counts them ("An ember: 3 of 5 for an Ember heart"), and the equipment page has a new row, "Ember hearts". At dawn the rest go out ("Dawn: the embers go out", after the dawn's own line).
+- **Ember fall** (changed in version 145: embers come now and then all night, every night, 6 Memory each, and make no Ember heart any more; what follows is how it was). At dusk, on about three nights in five when nothing else is happening, a few seconds after "Dusk: night is coming" you read "Embers are falling from the forge onto the moor". Six embers drift down one after another onto open moor 12 to 60 tiles from the squad (never in the snow, on the goblins' ground or in the Scrapyard). Each glows where it lies, lights the ground round it in the dark, and has a small glowing mark on the maps. Walk over one and it is everybody's: 12 Memory each, and an ember towards an **Ember heart**. Every 5 embers make one: **10 more health for good** (5 hearts at most, so 50), kept with the character. A line counts them ("An ember: 3 of 5 for an Ember heart"), and the equipment page has a new row, "Ember hearts". At dawn the rest go out ("Dawn: the embers go out", after the dawn's own line).
 - **Stand-ins.** The ember, the dust and pebbles, and both marks on the maps are drawn in code (in the art kit's own ember and rock colours) until the Art builder draws them. The fallen rocks are the land's own rock.
 - **The lab**, on its Highlands page: a new group, "Events in the Highlands", has the time between events (least and most), the share of slides that bring a vein, what a slide does to you, the share of nights the embers fall, embers in a fall, the Memory an ember gives, embers for a heart, the health a heart adds and the most hearts a character can have.
 
@@ -2912,6 +3038,10 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
 
+**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
+
+**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head (both in full copper plate; about a third and a bit over a quarter in nothing); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
+
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 
 **Cairn Field (the places builder, 23 December).** Darren's (the Bible): cairn stones scattered round the field, a grid etched into the ground, a carved standing stone showing the pattern, the vault opening when the grid matches, no guardian, none of the stones at the Slinger Roost, the vault as one of the shuffled unique chest spots with loot rolled like other chests. Claude's: nine hollows, two standing stones and three stacks; that carrying one slows you like a keg; the hollow and its mark lighting at once, with no punishment for a wrong one; stones going home when left far away; the vault in the nearest rock wall with a lantern; a place's own chest for its roll; every word on the screen and all the stand-in pictures.
@@ -2933,6 +3063,12 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
 
 **Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
+
+**The new sword and hammer blows (version 146, 23 December).** Darren asked that every type feels different, and tries these before he says more. Claude's: the shape of every move, how long each of its pictures shows, which blow each weapon uses, and the streaks' looks.
+
+**Where a journey ends, and whose Sparks a forge burns (version 146, 23 December).** The Overseer asked for the first, for no flash at a Spark, for no prompts in the dark, and for a Spark to count only in its own world. Claude's: at most three tiles from in front of the stone; a forge counting how many Sparks its own land has given up, instead of each Spark knowing where it is from; one from another world being kept, not lost; the Spark rising and fading.
+
+**Forge Sparks, embers at night, covered jumps (version 145, 23 December).** The Bible's: about five Sparks a world, small rock pockets, one permanent boost for every player, the four boosts and a tenth for each; embers at night that glow until dawn and give Memory; no Ember heart. Claude's: a boost belonging to that world's forge, as Twice and the chosen runes do; the arrows as a tenth of the bow's own quiver, one at least; at least one Spark in each ring and none behind granite or by a named place; seeing one from 8 tiles, 16 with a Night-eye; the ring of stones left cold; an ember every 13 seconds or so, at most 7 near you, 6 Memory each for everybody, none in the snow, on goblin ground or on what you built; old Ember hearts keeping their health; the pale gold frame in the lists.
 
 **Potions (version 144, 23 December).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
 

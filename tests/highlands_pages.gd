@@ -94,6 +94,8 @@ func _run() -> void:
 		await _saved()
 	if only in ["", "ground"]:
 		await _ground()
+	if only in ["", "beside"]:
+		await _beside()
 	LandLight.fixed = -1.0
 	print("%s  The keepers' pages: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -282,3 +284,57 @@ func _ground() -> void:
 	_check(way.has(g.fault_plan["entrance"]) and way.has(g.fault_plan["fall"][0]) and way.keys().all(func(t): return b._of_places(t)), "nor on the Fault's way and altar ground (%d tiles)" % way.size())
 	_check(b._of_places(g.pages_plan["body"]), "nor where the keeper sits")
 	await _end(g)
+
+
+## The Fault's page and the Gorge's lie by a shut chest, whose own prompt wins where both are near. From the page's
+## other side the page is the one that is used, on the keys and on a controller, and the chest stays shut.
+func _beside() -> void:
+	for s in [WORLD, 4242, 7]:
+		for pad in [false, true]:
+			var g = _game(s)
+			await _frames(20)
+			var p = g.players[0]
+			p.unhurt = true
+			for kind in ["fault", "gorge"]:
+				var plan: Dictionary = g.fault_plan if kind == "fault" else g.gorge_plan
+				if not bool(plan.get("ok", false)) or g.pages_plan[kind] == PagesPlan.NONE:
+					continue
+				if g.pages.shut_in(kind):
+					g.find_room(g.map.veil_at(g.pages_plan[kind].x, g.pages_plan[kind].y))
+				var chest: Vector2 = (Vector2(plan["chest"] if kind == "fault" else plan["alcove"]["chest"]) + Vector2(0.5, 0.75)) * 32.0
+				var page: Vector2 = g.pages.at(kind)
+				# Somewhere by the page where it is the nearest thing to use.
+				var spot := Vector2.INF
+				for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
+					var o: Vector2 = page + (page - chest).normalized().rotated(turn) * 22.0
+					var t := Vector2i((o / 32.0).floor())
+					var nearest := ""
+					var best := INF
+					for it in g.interactables:
+						var far: float = (it["at"] as Vector2).distance_to(o - Vector2(0, 14))
+						if far < float(it["radius"]) and far < best and bool(it["can"].call(0)):
+							best = far
+							nearest = str(it["text"])
+					if spot == Vector2.INF and g.map.walkable(t.x, t.y) and nearest == "Take the page":
+						spot = o
+				# (Walked there from beside the chest, with a stick or the keys as a player would.)
+				_stand(p, chest + (page - chest).normalized().rotated(0.6) * 26.0)
+				p.input.using_pad = pad
+				for i in 90:
+					var to: Vector2 = spot - (p.global_position + Vector2(0, 14))
+					p.input.move = to.normalized() * minf(to.length() / 12.0, 1.0) if to.length() > 2.0 else Vector2.ZERO
+					await physics_frame
+				p.input.move = Vector2.ZERO
+				await _frames(3)
+				if pad:
+					p.input.dash_pressed = true
+				else:
+					p.input.interact_pressed = true
+				await _frames(1)
+				p.input.dash_pressed = false
+				p.input.interact_pressed = false
+				await _frames(3)
+				_check(spot != Vector2.INF and str(g.pages.state[kind]) == "taken", "world %d, %s: the %s's page is taken from its other side, its chest still shut" % [s, "a controller" if pad else "the keys", kind.capitalize()])
+				g.ui.card_title = ""
+				await _frames(3)
+			await _end(g)

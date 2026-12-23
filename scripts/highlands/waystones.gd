@@ -93,7 +93,7 @@ func by_id(id: String) -> Stone:
 	return null
 
 
-## Where a journey to a stone ends: in front of it.
+## Where a journey to a stone ends: in front of it, or as near there as is clear (landing.gd).
 func spot(s: Stone) -> Vector2:
 	return s.feet + Vector2(0, 30)
 

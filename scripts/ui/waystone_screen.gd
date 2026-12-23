@@ -8,6 +8,7 @@ extends CanvasLayer
 signal chosen(i: int, place: Dictionary)      # {} when nobody goes anywhere
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SCREEN := Vector2(640, 360)
@@ -199,7 +200,7 @@ func _draw_screen() -> void:
 	for k in places.size():
 		var at := row_rect(k)
 		var on := k == row
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", at, 3):
+		if not Plain.row(root, at, on):
 			root.draw_rect(at, AMBER if on else FAINT, false, 1.0)
 		_words(pix, at.position + Vector2(8.0, 14.0), str(places[k]["name"]), Art.TEXT_SIZE, AMBER if on else INK)
 		_words(pix, at.position + Vector2(8.0, 14.0), far_words(places[k]), Art.TEXT_SIZE, DIM, at.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)

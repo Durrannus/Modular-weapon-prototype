@@ -197,8 +197,8 @@ class Purse:
 	var coins := 0
 	var memory := 0
 	var learned: Array = []        # what Pip's blueprints have taught this character ("bronze": version 97, stations.gd)
-	var embers := 0                # embers picked up towards the next Ember heart (version 74, events.gd)
-	var hearts := 0                # Ember hearts: each is events.gd's HEART_HEALTH more health for good (gear.gd's refresh)
+	var embers := 0                # (an older version's: embers picked up towards an Ember heart. Kept, and nothing counts them any more)
+	var hearts := 0                # Ember hearts an older version gave: each still is ember_fall.gd's HEART_HEALTH more health (gear.gd's refresh)
 	var picks := 0                 # active runes still to choose at the forge: one for each active blank stone handed in (version 124)
 	var gained := {}               # what -> when some last arrived (its number lights up)
 	var told_at := -9.0

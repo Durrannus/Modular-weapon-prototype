@@ -79,6 +79,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -502,7 +503,7 @@ func forge_spot() -> Vector2:
 	return map.spawn * TILE
 
 
-## And where a journey to the waystone ends: in front of it.
+## And where a journey to the waystone ends: in front of it, or as near there as is clear (landing.gd).
 func stone_spot() -> Vector2:
 	return stone_feet() + Vector2(0, 30)
 
@@ -953,7 +954,10 @@ func talk(i: int) -> void:
 			Sfx.play(game, "pickup", -8.0, 1.0)
 			game.save_now())
 	elif pip >= 3 and not shop.is_open:
-		if not shop_open():
+		if _shaft_seen():
+			found["shaft_warned"] = true
+			_say(SHAFT_LINES, [], func(): game.save_now())
+		elif not shop_open():
 			_say(room_words(), [])
 		elif room_bed >= 0 and not found.has("room_thanks"):
 			found["room_thanks"] = true
@@ -963,6 +967,16 @@ func talk(i: int) -> void:
 			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i))
 		else:
 			shop.open(i)
+
+
+## The Old Quarry's boarded shaft (deep_quarry.gd). The Bible: "Pip warns about it": once, the first time he is spoken to
+## after somebody has seen it, while what lives down there is still there. (Claude's words, not voiced.)
+const SHAFT_LINES := ["You saw the boarded shaft at the old quarry? Leave it boarded. Something long lives under there, and it goes through stone like I go through soup.",
+	"If you must go down, go with bronze in your hands. Nothing less breaks that rock. Nothing less hurts what's behind it."]
+
+
+func _shaft_seen() -> bool:
+	return "deep" in game and game.deep != null and game.deep.warns() and not found.has("shaft_warned")
 
 
 # --- His room (helpers.gd) --------------------------------------------------------------------
@@ -1423,17 +1437,19 @@ func _arrive() -> void:
 	for p in players:
 		if is_instance_valid(p):
 			n += 1
+	# (Version 146: on open ground beside the stone, not behind whatever happens to stand in front of it: landing.gd.)
+	var spots: Array = Landing.places(game, travel["to"], n)
 	var k := 0
 	for p in players:
 		if not is_instance_valid(p):
 			continue
-		p.global_position = (travel["to"] as Vector2) + Vector2((float(k) - float(n - 1) * 0.5) * 28.0, 0.0)
+		p.global_position = spots[k]
 		p.velocity = Vector2.ZERO
 		p.reset_physics_interpolation()
 		k += 1
 	if game != null:
 		game.rig.snap()
-		game.land.prime()
+		game.land.jumped()          # (version 145: covered until it is painted; `prime` stood the game still meanwhile)
 		game._swallow_presses()
 		if game.ui != null:
 			game.ui.fade_in(FADE_IN)

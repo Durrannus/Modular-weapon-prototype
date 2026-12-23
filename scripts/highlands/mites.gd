@@ -21,6 +21,7 @@ const FROM := 36.0               # tiles from the cave's mouth: no nest nearer
 const FAR := 250.0
 const ROOM := 24.0               # tiles from a named place
 const APART := 34.0              # between two nests
+const CLEAR := 8                 # tiles from ground that is spoken for (the Deep Quarry's)
 const OTHERS := 11.0             # from where other enemies live
 const VEIN := 4                  # tiles round the nest's own ore that are its vein
 const BUILT := 14                # tiles: a nest this near something somebody built is empty
@@ -53,8 +54,9 @@ var clock := 0.0
 
 # --- Where ----------------------------------------------------------------------------
 
-## The nests of a land as it was made (before a save's digging): [{ore, home, many}].
-static func make(m: LandMap, groups: Array) -> Array:
+## The nests of a land as it was made (before a save's digging): [{ore, home, many}]. `shut` is ground that is spoken
+## for, {tile: anything} (the Deep Quarry's round, way and front: DeepPlan.grounds); no nest is within CLEAR tiles of it.
+static func make(m: LandMap, groups: Array, shut := {}) -> Array:
 	var out: Array = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([m.seed_value, "ore mites"])
@@ -88,6 +90,8 @@ static func make(m: LandMap, groups: Array) -> Array:
 		var here := Vector2(t)
 		if here.distance_to(cave) < FROM or keep.any(func(k): return here.distance_to(k[0]) < k[1]) or out.any(func(n): return here.distance_to(Vector2(n["ore"])) < APART):
 			continue
+		if _by_shut(t, shut):
+			continue
 		# A real vein, with ground enough before it for them to stand on.
 		var ore := 0
 		var ground := 0
@@ -99,6 +103,16 @@ static func make(m: LandMap, groups: Array) -> Array:
 			continue
 		out.append({"ore": t, "home": here + Vector2(0.5, 1.5), "many": many})
 	return out
+
+
+static func _by_shut(t: Vector2i, shut: Dictionary) -> bool:
+	if shut.is_empty():
+		return false
+	for dy in range(-CLEAR, CLEAR + 1):
+		for dx in range(-CLEAR, CLEAR + 1):
+			if shut.has(t + Vector2i(dx, dy)):
+				return true
+	return false
 
 
 func setup(plan: Array) -> void:

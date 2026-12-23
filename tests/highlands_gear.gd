@@ -1471,7 +1471,7 @@ func _equipment() -> void:
 	var lines: Array = packs.stats_of(0)
 	var names: Array = lines.map(func(l): return str(l[0]))
 	_check(groups.map(func(gr): return str(gr[0])) == ["Body", "Weapon", "Journey"] and groups.all(func(gr): return (gr[1] as Array).size() == 4), "the page shows your numbers in three groups of four")
-	_check(names == ["Health", "Defence", "Move speed", "Dodges", "Damage", "Attack speed", "Reach", "Crit", "Level", "Ember hearts", "Accessories", "Coins"], "(%s)" % str(lines))
+	_check(names == ["Health", "Defence", "Move speed", "Dodges", "Damage", "Attack speed", "Reach", "Crit", "Level", "Forge Sparks", "Accessories", "Coins"], "(%s)" % str(lines))
 	_check(packs.stat(0, "Move speed") == "100%", "(walking as fast as ever: %s)" % packs.stat(0, "Move speed"))
 	_check(packs.stat(0, "Defence") == "%d, %d%% less" % [Armour.defence_of("scrap_jerkin"), Armour.less(Armour.defence_of("scrap_jerkin"))], "(defence, and what it takes off a hit: %s)" % packs.stat(0, "Defence"))
 	_check(packs.stat(0, "Dodges") == str(int(p.DODGE_MAX_CHARGES)) and packs.stat(0, "Coins") == str(int(g.loot.purses[0].coins)), "(dodges and coins as they are)")
