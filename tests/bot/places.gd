@@ -136,6 +136,25 @@ func _go(at: Vector2, near := 40.0, tiles := 8) -> bool:
 	return await _walk(at, near)
 
 
+## Where the player's body fits within an interactable's reach (feet), nearest it; INF if nowhere.
+func _stand_in_reach(it: Dictionary) -> Vector2:
+	var p = b._player()
+	var was: Vector2 = p.global_position
+	var at: Vector2 = it["at"]
+	var r: float = float(it["radius"]) * 0.8
+	var best := Vector2.INF
+	for dy in range(-48, 49, 8):
+		for dx in range(-64, 65, 8):
+			var feet := at + Vector2(dx, dy)
+			if feet.distance_to(at) > r or (best != Vector2.INF and feet.distance_to(at) >= best.distance_to(at)):
+				continue
+			p.global_position = feet - Vector2(0, 14)
+			if not p.test_move(p.global_transform, Vector2(0, 0.1)):
+				best = feet
+	p.global_position = was
+	return best - Vector2(0, 14) if best != Vector2.INF else best
+
+
 ## The nearest open tile to `at`, out to `most` tiles, whether or not the way-finder can reach `at` itself.
 func _free_by(at: Vector2, most: int) -> Vector2:
 	var nav = b._game().foes.nav
@@ -325,9 +344,14 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 			if spot == Vector2.INF:
 				spot = it["at"]
 			await _walk(spot, 14.0)
-		# Step right up to it until it is what the game offers.
+		# Step right up to it until it is what the game offers (something lying in the way is picked up first).
 		var k := 0
 		while not is_same(_chosen(), it) and k < 180:
+			var first = _chosen()
+			if first != null and str(first["text"]).begins_with("Pick up") and k % 30 == 0:
+				b.pad.walk(Vector2.ZERO)
+				await b.pad.press(JOY_BUTTON_Y, 4, 10)
+				_step(true, "picked up what lay in the way first (%s)" % str(first["text"]))
 			var d: Vector2 = it["at"] - p.global_position
 			b.pad.walk(d.normalized() * 0.6 if d.length() > 4.0 else Vector2.ZERO)
 			await b.physics_frame
@@ -340,6 +364,8 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 				var from: Vector2 = it["at"] + side * float(it["radius"]) * 0.6
 				if not b._game().foes.nav.is_free(Nav.tile_of(from)):
 					continue
+				if b._game().foes.nav.is_free(Nav.tile_of(from + side * 80.0)):
+					await _walk(from + side * 80.0, 14.0)      # (out wide first: the way-finder's tiles go closer than the bodies let you)
 				await _walk(from, 8.0)
 				var j := 0
 				while not is_same(_chosen(), it) and j < 60:
@@ -350,6 +376,14 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 				await b.pad.frames(4)
 				if is_same(_chosen(), it):
 					break
+		# Last of all: put where a player could stand within its reach (counted as help).
+		if not is_same(_chosen(), it) and not _stick_only:
+			var stand := _stand_in_reach(it)
+			if stand != Vector2.INF:
+				b.dbg.teleport(0, stand)
+				b._skip = 3
+				_helped("put where \"%s\" can be reached, the walk there found no way past what stands round it" % label)
+				await b.pad.frames(10)
 		if not is_same(_chosen(), it):
 			var other = _chosen()
 			if _quiet:
@@ -1003,7 +1037,18 @@ func _do_fault():
 	_step(f.fighting(), "touched the altar: the waves %s" % ("come" if f.fighting() else "did NOT come"))
 	var mid := false
 	var t := 0.0
-	while f.fighting() and not _late() and t < 400.0:
+	var again_left := 3
+	while (f.fighting() or (f.can_touch() and again_left > 0 and mid)) and not _late() and t < 400.0:
+		if not f.fighting():
+			# They left (nobody near enough for long enough): touch the altar again, as a player would.
+			again_left -= 1
+			b._note("the Fault's waves stopped with %d of %d fallen (\"%s\"): touching the altar again" % [f.fell.size(), f.total(), str(g.loot.said)])
+			var more := _its("Touch the altar", f.altar_at(), 400.0)
+			if more.is_empty():
+				break
+			await _walk(f.altar_at() + Vector2(0, 40), 30.0)
+			await _use(more[0], func(): return f.fighting(), "touch the altar again")
+			continue
 		if not f.living().is_empty():
 			await _fight(func(): return f.living(), 120.0)
 			if not mid:
