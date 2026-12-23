@@ -54,7 +54,7 @@ const PIECES := {
 	"bronze_bow_helm": {"name": "Bronze bow helm", "slot": "head", "make": "bronze", "text": "Open at the front, for a clear aim. With a bow in hand you reload a little faster."},
 	"bronze_staff_helm": {"name": "Bronze staff helm", "slot": "head", "make": "bronze", "text": "A light circlet. With a staff in hand your mana comes back a little faster."},
 	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "All plate and one slit. It guards you more than the others, whatever you fight with."},
-	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate for fighting close, made at the anvil. Nothing else guards so well."},
+	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate for fighting close, made at the anvil. Nothing guards your body so well."},
 	"bronze_scale_coat": {"name": "Bronze scale coat", "slot": "body", "make": "bronze", "text": "Bronze scales sewn on a large hide, made at the anvil. Worn on your body, it guards you."},
 	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze plates that move as you do. They guard you, and your dodge goes a quarter further."},
 	"bronze_leggings": {"name": "Bronze-studded leggings", "slot": "legs", "make": "bronze", "text": "Soft hide with bronze studs. They guard you, and you can dodge once more."},
