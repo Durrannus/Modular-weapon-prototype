@@ -1,23 +1,29 @@
-# Aldervast, test version 143 (Windows)
+# Aldervast, test version 144 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version143.zip](test%20Version143.zip) (87 MB), then press "Download raw file".
+Download: [test Version144.zip](test%20Version144.zip) (87 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game, and use the one from this zip, not an older one.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version143.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game, and use the one from this zip: it is a new one again, and the old one does not know granite.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version144.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version143 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version144 - changes.txt" lists what changed.
 
-## What changed in version 143
+## What changed in version 144
 
-- **Building.** Walls, floors, doors, torches, furniture, beds and your own stations, from the workbench's new Building page. The Builder's Tool (slot 4) takes anything down again. Torches and lanterns light the caves you dig.
-- **Pip's room.** He asks for one, you build it, he moves in and his shop opens.
-- **The Scrapyard**: the gate shuts behind you, chests stand in side rooms, fires move, the crane is sharp and solid. The health potion takes 30 seconds to come back. Rattlecrown has more health, turns red at half, and hits half as hard again when red.
-- **The Keeper's Watchpost, the Hound Den's tunnels and Echo Gorge** have something in them now. Go and look.
-- Next: the Cairn Field, the Fault, four unique weapons, and getting around with waystones.
+- **Two things moved.** Pip sews the Hide Pack and the Hide Satchel now, not the workbench. Dark, blocky rock is granite: only a bronze pickaxe breaks it.
+- **Waystones.** Broken stones in up to eight places, the first at the Old Quarry. A mended one clears the map round it and takes the whole squad to any other, or to the forge.
+- **Potions.** A well and a brewing stand from the workbench, bottles from Pip, and four potions that help for three minutes.
+- **Cairn Field and the Fault** have something in them now. Go and look.
+- **Four unique weapon parts**, one of each hidden in every world.
+- **The keepers' pages**: four writings for the smith.
+- Next: no bare ground after a jump, Forge Sparks to dig up, and embers that fall at night.
+
+## Version 143, in short
+
+- Building walls, doors, torches, furniture and beds; Pip's room; the Scrapyard's gate, crane and a tougher Rattlecrown; the Keeper's Watchpost, the Hound Den's tunnels and Echo Gorge.
 
 ## Version 142, in short
 
