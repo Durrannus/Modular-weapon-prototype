@@ -1013,15 +1013,16 @@ func weapon_stats(i: int) -> Dictionary:
 	return {} if hands_empty(i) else builds[i].compute()
 
 
-## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.
-## A new character made on the pick screen (and anyone who is not saved): since version 103 the tin weapons the cave
-## hands out, all four, each with its first rune, owning only their parts (SwingBuild.TIN_KIT; fix list group 6, Claude's
-## choice). Until then it was the arena's iron test weapons with every part; a character saved that way keeps them.
+## Who player i is: the saved character's look and name (game_base.gd).
 func looks_of(i: int) -> Dictionary:
 	var c: Dictionary = characters[i] if i < characters.size() else {}
 	return super(i) if c.is_empty() else {"look": Look.clean(c.get("look"), CHARACTERS[i % CHARACTERS.size()]), "name": Look.clean_name(str(c.get("name", "")))}
 
 
+## What everyone holds. A saved character: what its save says. Straight from the cave: the weapon they built there.
+## A new character made on the pick screen (and anyone who is not saved): since version 103 the tin weapons the cave
+## hands out, all four, each with its first rune, owning only their parts (SwingBuild.TIN_KIT; fix list group 6, Claude's
+## choice). Until then it was the arena's iron test weapons with every part; a character saved that way keeps them.
 func _arm() -> void:
 	var got: Array = carry.get("builds", [])
 	while characters.size() < players.size():

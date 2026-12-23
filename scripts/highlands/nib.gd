@@ -656,3 +656,11 @@ func set_data(d) -> void:
 	if won:
 		_go_home(false)
 		_place()
+
+
+## Online: what must be the same on both computers (asked by den.gd).
+func net_state() -> Array:
+	var out: Array = [won, mode, owner_i, at, hunt, _wall, _behind, _idle, _bark]
+	for c in caches:
+		out.append(str(c["state"]))
+	return out

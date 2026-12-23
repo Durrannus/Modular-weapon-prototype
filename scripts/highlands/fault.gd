@@ -459,3 +459,10 @@ func set_world_data(d) -> void:
 ## wall there would shut the waves out.
 func holds(t: Vector2i) -> bool:
 	return ok() and FaultPlan.ways(plan).has(t)
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = fell.keys()
+	out.sort()
+	return [out, wave, wait_t, gone_t, open_t]

@@ -402,3 +402,11 @@ func holds(t: Vector2i) -> bool:
 		if absi(t.x - c.x) <= 1 and absi(t.y - c.y) <= 1:
 			return true
 	return stones.any(func(s): return s.who < 0 and Vector2i((s.at / TILE).floor()) == t)
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [open_t]
+	for s: Stone in stones:
+		out.append_array([s.at, s.cell, s.who, s.far])
+	return out

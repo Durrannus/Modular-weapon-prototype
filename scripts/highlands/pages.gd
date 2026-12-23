@@ -244,3 +244,13 @@ func set_world_data(d) -> void:
 	elif _has_journal() and game.watchpost.journal in ["taken", "given"]:
 		journal = true               # (a world from before the pages: the journal was found already)
 	_show()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [journal]
+	var kinds: Array = state.keys()
+	kinds.sort()
+	for kind in kinds:
+		out.append(state[kind])
+	return out

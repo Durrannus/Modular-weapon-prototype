@@ -285,3 +285,10 @@ func set_world_data(d) -> void:
 				told[str(id)] = true
 	if _piece != null:
 		_piece.queue_redraw()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var said: Array = told.keys()
+	said.sort()
+	return [tongs, sold, sewn, said, _asked, _crown]
