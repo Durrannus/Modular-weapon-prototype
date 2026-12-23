@@ -824,7 +824,7 @@ bottles before they build a well"*. None of the side quests is ever on the goal 
 ### The little streams
 
 - Five to seven a world, each a small waterfall out of a rock face and a stream that sinks away into the grass. None is
-  near the forge. Fill an empty bottle at any of them, as at a pond. You step over the stream; the fall itself is rock.
+  near the forge. Fill an empty bottle at any of them, as at a pond. You can wade through the stream; the fall itself is on the rock.
 
 ### The smith remakes weapon parts
 
