@@ -175,6 +175,9 @@ class Pool extends Node2D:
 
 	func _ready() -> void:
 		z_index = -5
+		for q in get_tree().get_nodes_in_group("acid_pools"):      # (one that lands on somebody just bitten waits as long)
+			for k in q._next:
+				_next[k] = maxf(float(_next.get(k, 0.12)), float(q._next[k]))
 		add_to_group("acid_pools")
 		flip = randf() < 0.5
 		wide = Vector2(Sim.between(0.8, 1.2), Sim.between(0.84, 1.16))   # (how far it reaches, so the game's dice)
