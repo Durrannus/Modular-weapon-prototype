@@ -249,6 +249,9 @@ func _day() -> void:
 	p.unhurt = true
 	_check(q.ok() and q.has_cellar() and q.group >= 0 and q.state == "camp", "by day the caravan camps at the Watchpost")
 	_check(q.camp.all(func(c): return c["node"].visible) and q.cart["node"].visible and q.camp[0]["feet"] in _fires(), "its fire, banner, barrel, pot and cart stand there")
+	var hole: Vector2i = (q.plan["ruin"] as Rect2i).position + Vector2i(4, 2)
+	var way: PackedVector2Array = g.foes.nav.path((Vector2(hole) + Vector2(1.5, 0.5)) * 32.0, (Vector2(hole) + Vector2(-1.5, 0.5)) * 32.0)
+	_check(not g.foes.nav.is_free(hole) and way.size() > 4, "the hole in the wall is too small for the camp: their way in is the doorway (%d steps)" % way.size())
 	# Arriving by the waystone.
 	_stand(p, q.middle() + Vector2(0, 100))
 	await _frames(40)
