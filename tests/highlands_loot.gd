@@ -16,6 +16,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
@@ -377,6 +378,8 @@ func _hidden_room() -> void:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
+	if m.is_granite(wall.x, wall.y):
+		g.tools.hands[0].belt["pickaxe"] = "bronze"   # (granite.gd: about half the far rooms are shut in it)
 	g.tools.hold_tool(0, "pickaxe")
 	pl.input.attack_held = true
 	await _wait(func(): return m.veil_at(wall.x, wall.y) < 0, SWING_TICKS * 5)
@@ -458,6 +461,9 @@ func _chest() -> void:
 	planned.append_array(GorgePlan.chests(g.map, g.gorge_plan))     # (and Echo Gorge's alcove's, last of all)
 	planned.append_array(CairnPlan.chests(g.map, g.cairn_plan))     # (and Cairn Field's vault)
 	planned.append_array(FaultPlan.chests(g.map, g.fault_plan))     # (and the Fault's cavern)
+	var granite: Dictionary = g.map.granite
+	Granite.lay(g.map, planned)                        # (a hidden room shut in granite holds more)
+	g.map.granite = granite
 	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]

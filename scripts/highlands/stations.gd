@@ -59,8 +59,8 @@ const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
-const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "hand": "By hand"}      # ("hand": what needs no station, base building)
-const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut, and building", "anvil": "Bars into armour, tools and weapons", "hand": "What needs no station"}
+const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "hand": "By hand", "brew": "Brewing stand"}      # ("hand": what needs no station, base building)
+const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut, and building", "anvil": "Bars into armour, tools and weapons", "hand": "What needs no station", "brew": "Water, heather and one thing more"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}
@@ -80,8 +80,7 @@ const RECIPES := {
 		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
 	],
 	"workbench": [
-		{"key": "hide_pack", "gives": "pack", "id": "pack_hide", "level": 1},
-		{"key": "hide_satchel", "gives": "satchel", "id": "satchel_hide", "level": 1},
+		# (The Hide Pack and the Hide Satchel are sewn by Pip now, in his shop: pips_wares.gd.)
 		# (Version 86's two-seat and three-seat grips are gone from here with the 9 December plan, version 121: each
 		# weapon has one crafted grip, made at the anvil in each metal, and the rest are found.)
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
@@ -120,9 +119,18 @@ const RECIPES := {
 		{"key": "smelter", "gives": "item", "id": "smelter", "n": 1},
 		{"key": "anvil", "gives": "item", "id": "anvil", "n": 1},
 		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
+		{"key": "brewing_stand", "gives": "item", "id": "brewing_stand", "n": 1},
+		{"key": "well", "gives": "item", "id": "well", "n": 1},
 	],
 	"hand": [
 		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
+	],
+	# POTIONS (brews.gd): the brewing stand, a piece of base building.
+	"brew": [
+		{"key": "swiftfoot", "gives": "item", "id": "swiftfoot", "n": 1},
+		{"key": "ironhide", "gives": "item", "id": "ironhide", "n": 1},
+		{"key": "mending", "gives": "item", "id": "mending", "n": 1},
+		{"key": "night_eye", "gives": "item", "id": "night_eye", "n": 1},
 	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
@@ -133,7 +141,6 @@ static var NEEDS := {
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
 	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
-	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
 	"gut_string": {"gut": 2},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
@@ -141,6 +148,9 @@ static var NEEDS := {
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
+	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
+	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
+	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
 }
 ## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
 ## every metal, by what they are (`made_keys`). Other stations have one page.

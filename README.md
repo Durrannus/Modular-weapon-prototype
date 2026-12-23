@@ -201,6 +201,11 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
+| The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
+| The Highlands (version 143): take down what you built, with the Builder's Tool (the mallet, slot 4) in your hand | Left click | X or right trigger |
+| The Highlands (version 143): make the workbench by hand, with the Builder's Tool in your hand | E, when the prompt shows | A (Y with enemies after you) |
+| The Highlands (version 143): open or shut a door, sleep in a bed or a bedroll in a finished room, dig a buried cache with the shovel, call Nib or tell him to stay, ring a bell | E, when the prompt shows | A (Y with enemies after you) |
+| At the workbench (version 143): turn to its Building page and back | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
 | The Highlands: open or close the whole map (version 56; the hold, version 138) | M | Hold the right stick's click for a third of a second (a tap swaps the weapon in the test setup; where nothing swaps, a click opens it at once). A click shuts it |
@@ -310,6 +315,7 @@ godot --headless --path . --fixed-fps 60 -s tests/highlands_opening.gd         #
 godot --headless --path . --fixed-fps 60 -s tests/highlands_helper.gd          # version 142: the land helper gives the GDScript painter's pictures byte for byte (every sort of chunk, dug land, lamps), is this version's, and the game says so and still works without it; ore blocks wholly ore ("-- wide" compares hundreds of chunks in two worlds)
 godot --headless --path . --fixed-fps 60 -s tests/highlands_gear.gd            # the inventory, the Accessory Satchel and the twelve accessories, the inventory's screen for one and two players, the smoke over the Roost, version 92's bar in the inventory and its Character page
 godot --headless --path . --fixed-fps 60 -s tests/highlands_folk.gd            # Pip, his cage, the quests, his shop and the waystone
+godot --headless --path . --fixed-fps 60 -s tests/highlands_getabout.gd        # the waystones, granite, and what else Pip sells
 godot --headless --path . --fixed-fps 60 -s tests/highlands_levels.gd          # levelling: Memory, the forge's levels, the role trees, falling
 godot --headless --path . --fixed-fps 60 -s tests/highlands_foes.gd            # the Highlands' enemies: each one and each elite alone in the arena, where they live on five lands, groups waking and giving up, long fights on the land
 godot --headless --path . --fixed-fps 60 -s tests/highlands_loot.gd            # chests and loot: where chests stand on twelve lands, opening one, two players, a full bag, Memory for kills and work, the elites' loot and Warhorn pieces, all of it saved; found weapon parts rolled at the plan's odds, and the lab's part drop (version 121)
@@ -501,7 +507,86 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Pip's room (22 December, not yet numbered)
+## Potions: water in bottles, the brewing stand, and four that help for a while (23 December, not yet numbered)
+
+The Bible: potions are short buffs, all of them indirect, no damage potions; *"brewed at the Brewing Stand"* in *"a glass bottle of water"*, with heather and one special thing. **Every picture here is a stand-in.**
+
+- **Water.** Pip's empty bottles are filled at the water's edge or at a **well**: walk up with a bottle and press the use button (E, or A on a controller); one press fills all you carry. Open water is rare and far (of six lands looked at, one has none and in four the nearest is over 100 tiles from the cave), so the well is the way: made at the workbench, stood on any open ground, and it never runs dry.
+- **The brewing stand** is made at the workbench too, and stood like any piece.
+
+| Made | Takes |
+|---|---|
+| Brewing stand | 6 wood, 3 copper bars |
+| Well | 20 stone, 8 wood |
+
+| Potion | Water, 2 heather and | What it does, for three minutes |
+|---|---|---|
+| **Swiftfoot** | a hare's foot | you walk 10% faster |
+| **Ironhide** | 2 crushed granite | every hit hurts 10% less, after your armour |
+| **Mending** | 2 moor moss | half a hundredth of your health comes back each second (90% over its whole time) |
+| **Night-eye** | a ptarmigan feather | the map clears half as far again round the squad |
+
+- **Drinking.** From the bar, like the healing potion, which stays as it was with its own 30 seconds. Different potions work side by side. What works in you stands beside the bar with the minutes it has left; in its last ten seconds it breathes. Drunk again too soon, it says "Still working" and none is lost.
+- **New things to find.** One rock hare in four leaves a **hare's foot**. **Moor moss** grows as low green cushions on damp ground, under rock and by water; the work button gathers it like the flowers, and it grows back like them.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number but the Bible's 10% and one hare in four; that different potions work together and the same one only starts its time again; that the bottle is used up; one press filling every bottle; where moss grows; time standing still for a potion while you are down; that Night-eye works for everybody's map.
+
+**Not built:** Night-eye showing a Forge Spark's glow (there are no Forge Sparks yet); anything from the Shale Wyrm; potions for the six flowers (the Bible names none); little waterfalls to fill at (the land has none); crafting from chests nearby, and recipes that hide until you have held what they take (both are for every station, not only this one).
+
+**In the lab** ("Inventory", group "Brewed potions"): one of each always in the bag, how long they work, what each does, the hare's foot, the moss.
+
+**How it is built.** `scripts/highlands/brews.gd` (all of it: what works in whom, filling, the stand's prompt, the moss, the icons by the bar), asked by `gear.gd` (`pace`, `armoured`), `charts.gd` (`sight`), `tools.gd` (`use`, `plants_near`) and `loot.gd`; the recipes are `stations.gd` "brew"; the stand and the well two rows in `build_pieces.gd`. Moss is worked out from the world's number, a chunk at a time, and never saved, so older worlds have it. What works in you is in the character's "brews".
+
+Checks: `tests/highlands_potions.gd` ("only=" runs one part).
+
+## Getting around: the waystones, granite, and the rest of Pip's shop (23 December, not yet numbered)
+
+The Bible: *"Fast travel for every player, not a perk. Old keeper stones found broken and repaired with materials you carry; every repaired stone links to all others and to the forge."* *"Cost rises with distance from the forge, not by ring; stones are spread out (no two close)."* And granite *"needs a bronze pick; it hides sealed pockets, the Deep Quarry and better chests."*
+
+- **Up to eight waystones in every land.** The first is at the Old Quarry; the Watchpost keeps its own; the others stand in ordinary open ground beside Echo Gorge, the Hound Den, the Cairn Field, the Fault, the Slinger Roost and Rattlecrown's Scrapyard. At least 80 tiles lie between any two, but for the Quarry's and the Watchpost's (the Bible puts a stone at both, and they are 50 to 80 apart).
+- **What mending takes**, from the whole squad's bags, whoever uses it first:
+
+| Stone | Takes |
+|---|---|
+| The Old Quarry's (59 to 75 tiles out) | 10 stone, 2 tin bars |
+| Any other nearer than 130 tiles (the Watchpost's; it was 5 copper bars) | 20 stone, 4 tin bars, 2 copper bars |
+| Farther out | 4 copper bars and a goat's horn (by the Hound Den: 3 hound fangs) |
+| The Scrapyard's | 2 bronze bars |
+
+- **Mending one** clears the map's fog 42 tiles round it, and whatever lived in the open place round it does not come back (but the Quarry's brute, whom every new horn needs, and the Watchpost's caravan do). In the dark it lights the ground beside it (46 art pixels, fading out).
+- **Travelling.** Use a lit stone, or "Travel by waystone" at the forge. With one place to go to you go at once; with more, a list says how far each lies and which way (stick, d-pad, W and S or the mouse; A or E goes, B or Escape stays). The whole squad goes; never while an enemy is after you.
+- **On the maps** a small standing stone marks each one you have come near, amber once it is lit. The second time you open Pip's shop he says his approved line, in his voice: *"There's an old stone out by the quarry. Fix it and you won't wear your boots out."* From then on the Quarry's is on the whole map.
+- **Granite** is the dark, blocky rock (the art thread's approved batch 2 paintings). Only a bronze pickaxe breaks it, in two blows; any other rings off it, and the screen says why. It gives **crushed granite**. It lies in lumps by open ground from 45 tiles out, and as shells round about half of the places sealed in the rock from 60 tiles out, where the chest holds half as much again and a bronze bar. Never round anything you need, and never by a named place. The Fault stays plain rock from its mouth to its altar, so a tin pickaxe opens the rockfall and the uniques' chest behind it. What was dug in an older world stays dug.
+- **Pip's shop** sells what it still lacked: he sews the **Hide Pack** (6 small hides, 2 gut) and the **Hide Satchel** (3 large hides, 2 gut), which the workbench no longer makes; **Wanderer's Boots** (40 coins), worn in the boots' place on the Character page, 5% faster; and **empty bottles** (2 coins). What you have already leaves his stock. The goat-hide rug's stand-in is lighter.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): which places have a stone; every cost, 80 tiles measured in a straight line, 42 tiles of map; hound fangs, one from every cliff hound; no going back to live by a mended stone, and its two exceptions; going at once when there is one way to go; the marks; when Pip says his line; where granite lies, how much, two blows, what the chests behind it hold; crushed granite as rubble that is left lying when the inventory is full; the prices of the boots and the bottle, and 5%.
+
+**Not built:** the Deep Quarry's shaft; Feathered Boots; a character's boots drawn on them.
+
+**Stand-ins, on the proper-art list:** the small pictures of crushed granite, the bottle, the fang and the boots (`tools/new_art/make_getabout.py`); the stones' marks on the maps; the lighter rug.
+
+**In the lab** ("Pip and waystone", groups "The waystones", "Granite" and "Pip"): every cost, how far the map clears, granite's blows and its chests, the boots and the bottle.
+
+**How it is built.** `scripts/highlands/waystone_plan.gd` (static: where they stand, the costs, paying), `waystones.gd` (the stones but the Watchpost's, which is still `folk.gd`'s; the journeys' list), `scripts/ui/waystone_screen.gd`, `granite.gd` (`LandMap.granite`, laid each time a world opens, never saved), `granite_paint.gd` (granite's stone over the painted grey rock), `tools.gd` `_granite`, `gives_of`, `pips_wares.gd`, `gear.gd` `boots_on`, `pace`, `charts.gd` `clear_round`, `_draw_stone`. Lit stones are in the world's "folk" "stones", as before; boots in the character's "boots". Granite's stone is laid over a chunk's grey rock by the land helper (`land.c` `granite`; the same bytes as `granite_paint.gd` `_stone`, which paints without it): about 1 ms a chunk, where the script took 25 on average and up to 95. No granite within 14 tiles of the Fault's crack, whose rockfalls any pickaxe must get through.
+
+Checks: `tests/highlands_getabout.gd` ("only=" runs one part).
+
+## Version 143 in short: building, Pip's room, the Scrapyard's fixes, the Watchpost, the Hound Den and Echo Gorge (23 December)
+
+Two builders made this version side by side and it was joined, checked and numbered as one. Each part has its own section below, in this order:
+
+- **Base building**: walls, doors, floors, coverings on rock, torches, furniture, a bed, and your own stations.
+- **Pip's room**: he asks for one, you build it, he moves in and his shop opens.
+- **The Scrapyard**: the gate that shuts behind you, chests in the side rooms, moving fires, a sharper and solid crane, and a tougher Rattlecrown (the rest of Darren's list of 22 December).
+- **The Keeper's Watchpost**, **the Hound Den** with Nib the pup, and **Echo Gorge**.
+
+New with the joining:
+
+- **The slush at the Hound Den's mouth runs on to the footpath.** In version 142 it stopped two or three tiles short. It takes the nearest path within fourteen steps, bends a little as feet do, and goes round boulders (`scripts/highlands/snow.gd` `_to_the_path`). Only the picture changes: the land is the same land.
+- **Built rooms load as fast as the rest of the land.** The helper file of version 142 (`aldervast_land.dll`) now knows base building's coverings, so a covered room is painted as quickly as bare rock (by the script alone it took up to a second a piece of land). The pictures are the same to the byte. **The file is a new one: use the one that comes with this version.**
+- Nothing can be built over a buried cache, in the Hound Den's mouth, by Echo Gorge's bells or in front of its alcove.
+
+## Pip's room (version 143, 22 December)
 
 The Bible: Pip's room is *"a dug-out space about 6x6 tiles, fully enclosed by rock or walls"* with a wooden door, a tin lantern and a hare-hide bedroll, and *"his shop stays shut until the room is done"*. Darren, 22 December: *"Ok why are we building pips room? The player does that"* and *"Yes and make it need a table and chair"*. So the game never builds any of it: the players do, from base building's pieces, and the game looks at what they built. **Every picture in it is a stand-in** (base building's).
 
@@ -522,7 +607,7 @@ The Bible: Pip's room is *"a dug-out space about 6x6 tiles, fully enclosed by ro
 
 Checks: `tests/highlands_rooms.gd` (88; "only=" runs one part).
 
-## The Scrapyard's gate, its moving fires, a tougher Rattlecrown, smaller chests, and things settling as they are put down (22 December, not yet numbered)
+## The Scrapyard's gate, its moving fires, a tougher Rattlecrown, smaller chests, and things settling as they are put down (version 143, 22 December)
 
 Items 11, 12 and 19 to 28 of Darren's test notes of 22 December (*"ok go for all these"*).
 
@@ -555,7 +640,7 @@ Items 11, 12 and 19 to 28 of Darren's test notes of 22 December (*"ok go for all
 
 Checks: `tests/highlands_crown.gd` (parts "gate", "gatefoes", "crane", "fight"), `tests/highlands_loot.gd`, `tests/highlands_build.gd` (277; "only=" runs one part), `tests/highlands_tools.gd`.
 
-## Base building: walls, doors, floors, coverings on rock, torches, furniture, a bed, your own stations (22 December, not yet numbered)
+## Base building: walls, doors, floors, coverings on rock, torches, furniture, a bed, your own stations (version 143, 22 December)
 
 Darren, 22 December: *"how are we doing with the actual mechanical building in the game?"* This is the building itself. **Every picture in it is a STAND-IN** (Darren: *"All art we make here are standins unless I say otherwise"*): the base building art thread's pieces (`/mnt/project-files/art/base-building-v1/`) and Pip's room's door, lantern and bedroll (`/mnt/project-files/art/pips-room-v1/standin/`), copied as they are into `art/build/` and `art/items/` by `tools/new_art/cut_build.py`. The proper set comes from PixelLab after 3 January, in the same sizes and file names.
 
@@ -747,9 +832,9 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **All its pictures are stand-ins** (`tools/new_art/make_cairns.py`, put together from copies of approved stone): the grid, the carved stone and its marks, the loose stones, the vault's door. **Left out:** a carrying pose; the stone is held before the body, as a keg is.
 - Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_cairns.gd` (the last suite of `tests/run.sh`'s Highlands).
 
-## Echo Gorge: the bells, their tune and the sealed alcove (the places builder's fifth batch, 23 December; no version number yet)
+## Echo Gorge: the bells, their tune and the sealed alcove (the places builder's fifth batch, version 143, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
+It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
 
 - **The great bell.** A bronze bell taller than you hangs in a stone frame near the gorge's entrance. Use it and it plays four notes, as often as you ask.
 - **You need no musical ear, and no sound.** Four signs are cut in its beam: hill, moon, water and pine. Each note lights its sign. The same sign is cut at the foot of the bell that has that note, and that bell stirs and lights with it. Each bell is also its own size: the bigger, the lower.
@@ -765,9 +850,9 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **Left out for now:** the keeper's journal page of "Who Put the Forge to Sleep?", because that quest is not built.
 - Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd` (in `tests/run.sh`'s Highlands).
 
-## The Hound Den: its tunnels, the fallen adventurer, Nib the pup and his buried caches (the places builder's fourth batch, 23 December; no version number yet)
+## The Hound Den: its tunnels, the fallen adventurer, Nib the pup and his buried caches (the places builder's fourth batch, version 143, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Hound Den and Nib (Highlands doc, "Places and quests" and "Pip and Nib").
+It is the Game Bible's Hound Den and Nib (Highlands doc, "Places and quests" and "Pip and Nib").
 
 - **The way in.** The Den's mouth in the rock is now a real one: walk into it. Winding tunnels run through a middle chamber to the deepest one, with a narrow way off to a small hole. Bones lie along the walls. While somebody stands behind the mouth's rock it is seen through.
 - **Who lives there.** Two hounds outside in the snow, two asleep in the middle chamber, and the big red-maned leader with its pack in the deepest. The leader still carries the Warhorn's mouthpiece, and the Den's chest now stands in its chamber.
@@ -780,11 +865,11 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **In the lab** (Pip and waystone > Nib and his caches): his paces, how far he smells, when he goes home, what a cache holds, the shovel's price.
 - **All its pictures are stand-ins** (`tools/new_art/make_den.py`): the mouth (the world art thread's, put together from approved pieces), the remains, the bones, the scraped earth and the dug hole, Nib (the approved snow hound made small), and the meat, bone and shovel in the inventory.
 - **Left out for now:** a digging move with the shovel in hand (no picture of it, and the bar's tool slots are taken, so the shovel works from the inventory), and Nib's own drawings.
-- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_den.gd` (the last suite of `tests/run.sh`'s Highlands).
+- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_den.gd`.
 
-## The Keeper's Watchpost: the scrap caravan, the keeper's ghost, his journal and the locked cellar (the places builder's third batch, 23 December; no version number yet)
+## The Keeper's Watchpost: the scrap caravan, the keeper's ghost, his journal and the locked cellar (the places builder's third batch, version 143, 23 December)
 
-Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
+It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
 
 - **The ruin.** The two posts and the cairn that marked the place are gone. In their place stand the broken walls of the old lookout, on a paved floor, with the keeper's stone desk inside. The doorway faces you. It fitted on all 33 worlds tried, and never shuts a way through.
 - **By day a scrap caravan camps before it:** the elite slinger, two goblin warriors and a war dog, with a cart of scrap, a fire, a pot, a barrel and a banner. **The slinger carries the Rusted Warhorn's bell.** (The Hound Den's elite now carries the mouthpiece, and the Slinger Roost no piece, as the Bible has it.)
@@ -2757,11 +2842,15 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The menus, the slower swing and the brute's broken shield (version 141).** Darren's: *"I like A but will need some proper art for it but as a placeholder it's good for inventory"* (the satchel); the start screens and the walker (as the menus thread passed them on: *"Infact all the menus are good I select A"*, *"Walker and all good"*); *"Same time"* (the swing: slower, with digging taking as long as it did); *"yes hes good"* (the Scrap Brute without his shield) and *"do the smae for warlord on jan 3rd"*; *"yeah go for it"* (the shield's pieces). The Overseer's: saves, joining, controller paths and the version number to behave as before, the version number not written into the title, the walker to keep moving while the land is made, with the same land from the same number; the swing toward 0.8 seconds with the time for each thing as close to before as whole blows allow, and one-blow breaks left quick; a rockslide timed in a window. The art thread's: the crack shown in place of the first hand-off's flash frames, 0.07 seconds before the pieces fly, over him side on and facing you and behind him facing away, the pieces lying 5 seconds and fading over 1. Claude's: the land made on a thread of its own and the first view painted before the game is shown, with a fade to cream over the one short stop left; the tips after the first; the health, level and coins not drawn under the open satchel; the count centred on the brass plate; the rarity colours darkened for the paper tag; a G key drawn by code; a long column of hints starting higher; a saved character standing as player one's man or player two's woman; soft pools of light under the characters; the delete note as paper without a pin; a world's sheet keeping its number and what was done in it; the foot's buttons as pictures for a controller and words for a keyboard; left and right along the rows as well as up and down; the online menu's layout, its lighter red, mouse-over giving focus, A pressing the row; the swing's whole rule (the old quick blows counted, then laid out as the nearest whole number of 0.8 second swings over the same time, each worth its share: every time in the table is exactly what it was), `PACE` in the lab, chests and Pip's cage following it and never counting more than they take, a swing at nothing 0.8 seconds, gathering left quick; the lying pieces drawn over the ground and under the danger marks and every actor; the break's flash made smaller where pieces fly; a rockslide's paint jobs kept to the dig cap. Left open: the thin pale tick at the left end of a wall's face. **The sprite hand-offs and the two marks in dug rock (version 140).** Darren's (as the sprite thread passed them on): "Much better hammer swings"; "Do sword swing B for consistency"; "Yeh bow and sword change and keep the staff"; a thumbs up on the turning boulder and scrap. The Overseer's: give a broken tile's square the ragged edge from its first tick or get the real repaint in sooner, without bringing the lingering wall back; close the pale upright line. Claude's: a lump of scrap drawn the other way round moved onto its shadow, its bits its own; the land painted ahead while the pickaxe swings (the first rock within a tile and a half past its reach, the tile behind when the next blow breaks the one in front, four tiles kept, used only if nothing else changed there), with version 137's square kept as the fallback; the painting ahead never filling the pool of threads (a tile's own piece of land first, at most `dig_cap()` of them ahead of the usual painting, a neighbouring piece only while a thread stays free and otherwise half a second after the break, as in version 139); what stops you made again on the tick a tile breaks; a rockslide's picture counted as newer than any on its way; the painter stepping over tiles far from a rock edge (no pixel changed); a wall face's side against rock blended over 8 pixels with a rounded corner and no bright rim down it, at every inner corner of the land. The sprite thread's: the sword's first and last turned frames at 40 degrees, the bow three pixels deep, the scrap's one and a half turns. **The tools' moves and the line in the rock (version 139).** Darren's: "all tools have no amnimation"; "that's great for the axe and pick do this every time we are needing it" (the approved frames). The Overseer's: find the straight step in the rock and make it meet or blend without repainting the approved rock, with a check. Claude's: the swing kept at 0.42 seconds with the frames fitted to it (the lab's "A swing of a tool takes" and "... and its blow lands after" slow it to the art's 0.8 and 0.45); the hit at 0.24 seconds, not 0.2, so each frame keeps its share; walking legs under a swinging tool while the body really moves; a better mallet on the basic mallet's picture; the old crew unchanged; no jolt of a struck tile's picture in the painted look; the rock tops joined by copies made of the approved paintings' own pixels (a 64 pixel band along each bad line); half a row or column stepping as what a bad join is; the wall-face sliver and the rim's level streaks left alone.
 
-**The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (22 December, not yet numbered).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
+**The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
 
-**Pip's room (22 December, not yet numbered).** Darren's: the player builds it, and it needs a table and a chair; the Bible's: about six by six, shut in, a wooden door, a tin lantern, a hare-hide bedroll, the shop shut until then, the goal's words and his line, the rug apart from it. Claude's: his moving in by himself, faded over, at once; only the tin lantern counting as the light; which finished room he takes and where he stands; the list of parts under the goal; the shop shutting while a part is missing; older worlds keeping his shop open; the rest of his words.
+**Potions (23 December, not yet numbered).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
 
-**Base building (22 December, not yet numbered).** Darren's: thin walls ("Walls are good and yes I want it like this"); dug rooms taking wall and floor coverings that change only the look; the player building everything themselves; all art here a stand-in; all light fading softly. The Overseer's: the Builder's Tool taking a covering off and giving it back; a pickaxe knocking a covering off before the rock breaks; none on rock that cannot be dug or where nothing may be built; a torch on bare rock and a lantern on any floor so a dug cave can be lit; a torch dropping when the rock behind it is dug. Claude's: how you build (outline, attack button, held to build on, three and a half tiles, the right stick's three tiles); one blow to take down; every recipe and the workbench made by hand; the test stations left standing, with a lab switch; a piece of wood a smelting; where nothing may be built; the finished room (closed, 600 tiles at most, a door, a light inside, six by six) and what sleep gives (full health, Rested 8 or 4 minutes); torches and lanterns as the land's own lamps, lit by day too; the rough edges listed in its section.
+**Getting around (23 December, not yet numbered).** The Bible's: the first waystone at the Old Quarry, one at the Watchpost, the last by the Scrapyard, cost rising with distance, about 80 tiles apart, granite for the bronze pickaxe alone with better chests behind it, boots in their own place, bottles, Pip sewing the pack and the satchel, his line about the stone. Claude's: which other places have a stone; every cost; the Quarry's and the Watchpost's being nearer than 80; a goat's horn or hound fangs far out, one fang from every cliff hound; the map clearing 42 tiles round a mended stone; nobody coming back to live by one, but at the Quarry and the Watchpost; the list, and going at once when there is one way to go; the marks on the maps; his line the second time his shop opens; granite in half the sealed places from 60 tiles out and in lumps from 45; two bronze blows; crushed granite; a chest behind it holding half as much again and a bronze bar; the boots at 40 coins and 5%, a bottle at 2; what you have leaving his stock.
+
+**Pip's room (version 143, 22 December).** Darren's: the player builds it, and it needs a table and a chair; the Bible's: about six by six, shut in, a wooden door, a tin lantern, a hare-hide bedroll, the shop shut until then, the goal's words and his line, the rug apart from it. Claude's: his moving in by himself, faded over, at once; only the tin lantern counting as the light; which finished room he takes and where he stands; the list of parts under the goal; the shop shutting while a part is missing; older worlds keeping his shop open; the rest of his words.
+
+**Base building (version 143, 22 December).** Darren's: thin walls ("Walls are good and yes I want it like this"); dug rooms taking wall and floor coverings that change only the look; the player building everything themselves; all art here a stand-in; all light fading softly. The Overseer's: the Builder's Tool taking a covering off and giving it back; a pickaxe knocking a covering off before the rock breaks; none on rock that cannot be dug or where nothing may be built; a torch on bare rock and a lantern on any floor so a dug cave can be lit; a torch dropping when the rock behind it is dug. Claude's: how you build (outline, attack button, held to build on, three and a half tiles, the right stick's three tiles); one blow to take down; every recipe and the workbench made by hand; the test stations left standing, with a lab switch; a piece of wood a smelting; where nothing may be built; the finished room (closed, 600 tiles at most, a door, a light inside, six by six) and what sleep gives (full health, Rested 8 or 4 minutes); torches and lanterns as the land's own lamps, lit by day too; the rough edges listed in its section.
 
 **The name, the light, a smaller tester copy, the lantern, the trees' fall, the map and A in a fight (version 138).** Darren's: "Do Aldervast, that's okay." (the working title); "we don't want it to be cut off like the lantern was. We want to keep that for all lighting"; "Yes go and do everything there" (the Overseer's list: trim the zip, lantern post A, the approved felling, the whole map on a held right stick, A not opening a chest or the forge when it is a dodge, the small known bugs); "First lantern is good"; "Tree is fine". The Overseer's: the hold for the map with a tap still swapping. Claude's: packing every picture tighter with no pixel changed as the way to trim the zip; "in a fight" as a hunting pack or Rattlecrown's fight within 14 tiles, a flock running off not counting; Y left as the use button there and drawn on the prompt; a card's closing press using nothing; a third of a second for the hold and the swap on letting go; a lone controller on the title starting a game for one; the lantern's soot, chips and low heap of dust in the lit floor's colours, with no grass; only the lit lamp used; a tenth of a second's fade on the last fall picture; older worlds' stumps changed to their trees' own; the second line of words on the Controls page; the tool moves going into a version of their own next; the saves' folder kept under its old name with nothing copied, and the small PROTOTYPE left under ALDERVAST; one rule for every light with its numbers (light soaking a tile into rock, rock in the way dimming a light over 14 pixels after 3 free, a wall's face lit from its own painted foot, a shadow's edge dithered six pixels wide); the dug floor's ragged, worn edge against grass; the two checks' measure of a straight cut; the tint of the player and of everything standing on the land (how bright each is drawn) brought to the same rule, so it dies away behind rock as the ground under it does; the dark under the hill fading in the pools' six dithered steps where the art concept had three bands, because the bands' edges drew lines across a tunnel's floor and mouth (how dark the deepest tunnel gets is unchanged; "How smooth pools of light are" at 0 in the lab brings the bands back).
 

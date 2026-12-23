@@ -25,6 +25,7 @@ const CHEST_ID := 9204               # its chest's own number in the world's sav
 const ROUND := 9.5                   # tiles from the round's middle tile to its wall
 const RING := 3                      # granite round it
 const WAY_RING := 2                  # and round the way to it
+const WAY_LONG := 60                  # a way longer than this (tiles) is only taken where there is no other
 const PLUG := 2                      # tiles of the way that are solid granite at its mouth (it is as wide)
 const ALONE := 13.2                  # rock this far from the round's middle belongs to nothing else (tiles)
 const FAR := 58                      # it is looked for at most this far from the cut
@@ -42,14 +43,14 @@ static func _i(t: Vector2i) -> int:
 ## way (the rest of its tiles), dir (which way it goes in), front (the ground before it: this tile and the next one
 ## across), hoard {room, wall, chest}, lamps and niches (lanterns' tiles, round the wall and by the way), ring ({tile:
 ## true}: what is granite)}.
-static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = []) -> Dictionary:
+static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = [], look := FAR) -> Dictionary:
 	var plan := {"ok": false}
 	if not (quarry.get("cut") is Rect2i):
 		return plan
 	var cut: Rect2i = quarry["cut"]
 	var c := cut.position + cut.size / 2
 	# How far every tile round the Quarry is from anything that is not plain, unclaimed rock.
-	var R := FAR + 16
+	var R := look + 16
 	var W := R * 2 + 1
 	var from := c - Vector2i(R, R)
 	var off := PackedFloat32Array()
@@ -74,10 +75,15 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = []) -> Di
 			var i := y * W + x
 			if off[i] > 0.0:
 				off[i] = minf(off[i], minf(minf(off[i + 1], off[i + W]) + 1.0, minf(off[i + W - 1], off[i + W + 1]) + 1.4142))
-	# The nearest place for the round that a way can lead to: from the Quarry's own ground, or (a few lands) from the open
-	# ground a little further on.
-	for far: int in [MOUTH_FAR, MOUTH_FAR * 2]:
-		var mouths := _mouths(map, off, from, W, c, far, chest_plan)
+	# The nearest place for the round that a way can lead to: from a face of the Quarry's own ground that looks at you, or
+	# of the open ground a little further on; and only then (a few lands) from the side or the near edge of either.
+	# (A way that would wind on and on is passed over for the next of these, unless they are all longer.)
+	var least := {}
+	var least_mid := Vector2i.ZERO
+	for turn in [[MOUTH_FAR, true], [MOUTH_FAR * 3 / 2, true], [MOUTH_FAR, false], [MOUTH_FAR * 2, false]]:
+		var mouths := _mouths(map, off, from, W, c, turn[0], chest_plan)
+		if turn[1]:
+			mouths = mouths.filter(func(m): return m[1] == Vector2i.UP)
 		var reach := _reach(off, from, W, mouths)
 		var mid := Vector2i(-1, -1)
 		var best := INF
@@ -88,9 +94,17 @@ static func make(map: LandMap, quarry: Dictionary, chest_plan: Array = []) -> Di
 				best = d
 				mid = t
 		if mid.x >= 0:
-			_lay_out(plan, mid, _way(off, from, W, mid, mouths))
-			plan["ok"] = true
-			break
+			var way := _way(off, from, W, mid, mouths)
+			if least.is_empty() or (way["line"] as Array).size() < (least["line"] as Array).size():
+				least = way
+				least_mid = mid
+			if (way["line"] as Array).size() <= WAY_LONG:
+				break
+	if not least.is_empty():
+		_lay_out(plan, least_mid, least)
+		plan["ok"] = true
+	elif look < FAR * 2:
+		return make(map, quarry, chest_plan, FAR * 2)       # (one land in a hundred has no room so near)
 	return plan
 
 
@@ -106,7 +120,7 @@ static func _mouths(map: LandMap, off: PackedFloat32Array, from: Vector2i, W: in
 	tiles.sort()
 	var out: Array = []
 	for g: Vector2i in tiles:
-		for row in [[Vector2i.UP, 0.0], [Vector2i.LEFT, 8.0], [Vector2i.RIGHT, 8.0], [Vector2i.DOWN, 14.0]]:
+		for row in [[Vector2i.UP, 0.0], [Vector2i.LEFT, 40.0], [Vector2i.RIGHT, 40.0], [Vector2i.DOWN, 60.0]]:
 			var dir: Vector2i = row[0]
 			var side := Vector2i(absi(dir.y), absi(dir.x))
 			if not own.has(g + side) or not own.has(g - dir) or not own.has(g + side - dir):
@@ -333,7 +347,7 @@ static func _veil(map: LandMap, tiles_: Array, things: Array, lamps: Array, wall
 
 ## Its shell is granite (granite.gd's `LandMap.granite`), whatever ore the land had there. After Granite.lay.
 static func harden(map: LandMap, plan: Dictionary) -> void:
-	if not bool(plan.get("ok", false)) or not ("granite" in map):
+	if not bool(plan.get("ok", false)):
 		return
 	for t: Vector2i in plan["ring"]:
 		if LandMap.rocky(map.kind(t.x, t.y)):

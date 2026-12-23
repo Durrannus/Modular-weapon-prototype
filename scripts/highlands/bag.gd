@@ -38,7 +38,8 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots",
+	"water_bottle", "hare_foot", "moor_moss"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -49,7 +50,12 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
-	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil"}
+	"workbench": "Workbench", "smelter": "Smelter", "anvil": "Anvil",
+	# Getting around: granite, and what Pip sells besides.
+	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots",
+	# Potions (brews.gd).
+	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
+	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
 const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the workbench and the smelter.", "wood": "From felled trees. For building, fuel for the smelter, and tools, bows and grips at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
@@ -60,18 +66,18 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"active_blank": "Hand it in at the forge: every player may then choose a new active rune for their weapon.",
 	"potion": "Put it on the bar, pick its slot and press use: drinking it gives back some of your health.",
 	# Gathered by hand with the work button (version 84). Darren: "add that to gatherables note for potions later".
-	"heather": "Gathered from heather bushes. For Pip's goat-hide rug, at the workbench.",
-	"harebell": "A flower of the moor. For potions, once there is brewing.", "yarrow": "A flower of the moor. For potions, once there is brewing.",
-	"thrift": "A flower of the moor. For potions, once there is brewing.", "tormentil": "A flower of the moor. For potions, once there is brewing.",
-	"scabious": "A flower of the moor. For potions, once there is brewing.", "eyebright": "A flower of the moor. For potions, once there is brewing.",
+	"heather": "Gathered from heather bushes. For every potion, beds, and Pip's goat-hide rug.",
+	"harebell": "A flower of the moor. No potion asks for it yet.", "yarrow": "A flower of the moor. No potion asks for it yet.",
+	"thrift": "A flower of the moor. No potion asks for it yet.", "tormentil": "A flower of the moor. No potion asks for it yet.",
+	"scabious": "A flower of the moor. No potion asks for it yet.", "eyebright": "A flower of the moor. No potion asks for it yet.",
 	# What the wildlife leaves (version 85).
-	"hide_small": "A rock hare's hide. For the Hide Pack, at the workbench.",
-	"hide_large": "A mountain goat's hide. For the Hide Satchel and Pip's goat-hide rug, at the workbench.",
-	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
-	"goat_horn": "A mountain goat's horn. Nothing is made from it yet.",
+	"hide_small": "A rock hare's hide. Pip sews the Hide Pack from them.",
+	"hide_large": "A mountain goat's hide. Pip sews the Hide Satchel from them; and for his goat-hide rug, at the workbench.",
+	"gut": "From a rock hare. For the Gut String, and for Pip to sew packs with.",
+	"goat_horn": "A mountain goat's horn. The waystones farthest from your forge are mended with one.",
 	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). A piece to lay on a floor since his room.
 	"goat_rug": "For Pip's floor. Put it on the bar and lay it in his room, or give it to him in his shop: he teaches bronze for it.",
-	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
+	"feather": "From a ptarmigan. For fletching arrows at the anvil, and for the Night-eye potion.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
 	"horn_bell": "The Rusted Warhorn's bell, from the caravan's slinger. Take all three pieces to the forge to make the horn.",
@@ -100,13 +106,26 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"table": "Two tiles wide. A room is more of a home with one.", "chair": "Stands on one tile.",
 	"bed": "Two tiles long. In a finished room (closed, a door, a light, 6 by 6 inside) you can sleep in it: full health and Rested.",
 	"bedroll": "Lies on the floor, two tiles long. In a finished room you can sleep on it: full health and Rested for a while.",
-	"workbench": "Put it on the bar and use it to stand it. It makes building pieces and hide things.",
+	"workbench": "Put it on the bar and use it to stand it. It makes building pieces, the Gut String and Pip's rug.",
 	"smelter": "Put it on the bar and use it to stand it. It smelts ore into bars, and burns a piece of wood each time.",
-	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars."}
+	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars.",
+	"granite": "What a bronze pickaxe breaks granite into. For the Ironhide potion, at the brewing stand.",
+	"bottle": "Clear glass. Fill it at the water's edge or at a well: every potion is brewed in one.",
+	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
+	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster.",
+	"water_bottle": "Fresh water in a bottle. With heather and one thing more, the brewing stand makes a potion of it.",
+	"hare_foot": "Now and then a rock hare leaves one. For the Swiftfoot potion, at the brewing stand.",
+	"moor_moss": "Grows on damp ground, by the water and under rock. For the Mending potion, at the brewing stand.",
+	"brewing_stand": "Put it on the bar and use it to stand it. It brews potions from water, heather and one thing more.",
+	"well": "Put it on the bar and use it to dig it. Two tiles wide. It fills your bottles, and never runs dry.",
+	"swiftfoot": "Put it on the bar and drink it: you walk a little faster for a few minutes.",
+	"ironhide": "Put it on the bar and drink it: hits hurt you a little less for a few minutes.",
+	"mending": "Put it on the bar and drink it: your health comes back slowly for a few minutes.",
+	"night_eye": "Put it on the bar and drink it: the map clears farther round you for a few minutes."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
-const USED := ["potion"]
+const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
 const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body"]
@@ -140,7 +159,7 @@ static func text_of(id: String) -> String:
 static func stack_of(id: String) -> int:
 	if id.begins_with("part:"):
 		return 1                  # a weapon part (version 137: carried to the forge in the inventory)
-	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS else (POTIONS if id in USED else STACK)
+	return 1 if Accessories.has(id) or Armour.has(id) or id in BOSS or id == "wanderer_boots" else (POTIONS if id in USED else STACK)
 
 
 ## Is it a boss thing (drawn with the double gold edge)?

@@ -1,5 +1,5 @@
 extends Node2D
-## BASE BUILDING (the build version after 140). The Bible (Items doc, "Building and homes"): there is no build mode.
+## BASE BUILDING (version 143). The Bible (Items doc, "Building and homes"): there is no build mode.
 ## Walls, floors, doors, torches, lanterns, furniture and the three stations are ITEMS (build_pieces.gd), made at the
 ## workbench (stations.gd), carried in the inventory, put on the bar and placed on the AIMED TILE with the use button;
 ## a preview shows where, red where it cannot go. The BUILDER'S TOOL (the bar's third tool, the old mallet) takes a
@@ -240,7 +240,7 @@ func _zone(t: Vector2i) -> String:
 
 ## The ground the named places need: the Hound Den's mouth (den.gd), a buried cache nobody has dug yet (nib.gd), the step
 ## in front of the Watchpost's cellar door (watchpost.gd), Echo Gorge's bells and the ground before its alcove (gorge.gd),
-## and what the later places say themselves (`holds`).
+## a waystone (waystones.gd), and what the later places say themselves (`holds`).
 func _of_places(t: Vector2i) -> bool:
 	var den = game.den if game != null and "den" in game else null
 	if den != null and den.plan.get("mouth") is Vector2i:
@@ -263,6 +263,11 @@ func _of_places(t: Vector2i) -> bool:
 			there.append(b["tile"])
 		for at in there:
 			if absi(t.x - int(at.x)) <= 1 and absi(t.y - int(at.y)) <= 1:
+				return true
+	if game != null and "waystone_plan" in game:
+		for s in game.waystone_plan:
+			var w: Vector2i = s["tile"]
+			if absi(t.x - w.x) <= 1 and absi(t.y - w.y) <= 1:
 				return true
 	# (Each of these knows its own ground: Cairn Field's grid and stones, the Fault's way and altar, a keeper's page, the Wyrm's round.)
 	for name in ["cairns", "fault", "pages", "deep"]:

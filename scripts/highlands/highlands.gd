@@ -73,6 +73,10 @@ const Stations := preload("res://scripts/highlands/stations.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
+const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
+const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
@@ -146,6 +150,9 @@ var deep_plan := {}             # where they are on this land (DeepPlan.make)
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
+var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
+var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
+var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -275,6 +282,31 @@ func lay_land() -> void:
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
 		station_spots = Stations.stamp(map, keep)
+	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
+	# which is on hold, has none.)
+	if not Net.online():
+		Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
+		DeepPlan.harden(map, deep_plan)          # (all round the Deep Quarry, and its sealed shaft)
+		# (The waystones stand clear of all that. Nothing on the land changes for them.)
+		var spoken: Array = chest_tiles.duplicate()
+		for f in find_plan:
+			if f.get("tile") is Vector2i:
+				spoken.append(f["tile"])
+		for s in station_spots:
+			if s is Dictionary and s.get("tile") is Vector2i:
+				spoken.append(s["tile"])
+		for k in quarry_plan.get("kegs", []):
+			spoken.append(k["tile"])
+		if deep_plan.get("ok", false):
+			spoken.append(deep_plan["front"])          # (before the sealed shaft)
+		if quarry_plan.get("camp") is Vector2:
+			spoken.append(Vector2i(quarry_plan["camp"]))
+		spoken.append_array(quarry_plan.get("fall", []))
+		for c in den_plan.get("caches", []):
+			spoken.append(c["tile"] if c is Dictionary else c)
+		if pages_plan.get("body") is Vector2i:
+			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
+		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
@@ -462,6 +494,15 @@ func _ready() -> void:
 	add_child(homes)
 	if not world_save.is_empty() and not new_world:
 		homes.set_data(world_save.get("built"))
+	brews = Brews.new()
+	brews.name = "Brews"
+	brews.game = self
+	brews.map = map
+	brews.land = land
+	brews.tools = tools
+	brews.players = players
+	add_child(brews)
+	brews.setup()
 	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
 	night = Night.new()
 	night.game = self
@@ -603,6 +644,15 @@ func _ready() -> void:
 		add_child(pages)
 		pages.setup(pages_plan)
 		pages.set_world_data(world_save)
+		if folk != null:
+			waystones = Waystones.new()
+			waystones.name = "Waystones"
+			waystones.game = self
+			waystones.folk = folk
+			waystones.map = map
+			waystones.players = players
+			add_child(waystones)
+			waystones.setup(waystone_plan)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -849,6 +899,8 @@ func _load_hands() -> void:
 			levels.set_perks_data(i, characters[i])
 			if gear != null:
 				gear.set_kit_data(i, characters[i])
+			if brews != null:
+				brews.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -869,6 +921,8 @@ func _character_now(i: int) -> Dictionary:
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
+	if brews != null:
+		c.merge(brews.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -1082,7 +1136,7 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
 func _covered() -> bool:
 	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open) \
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
@@ -1240,6 +1294,8 @@ func _physics_process(delta: float) -> void:
 	tools.tick(delta, busy)
 	if homes != null:
 		homes.tick(delta)
+	if brews != null:
+		brews.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
 	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta
@@ -1277,6 +1333,8 @@ func _physics_process(delta: float) -> void:
 		deep.tick(delta)
 	if pages != null:
 		pages.tick(delta)
+	if waystones != null:
+		waystones.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

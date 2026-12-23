@@ -1445,7 +1445,7 @@ func _equipment() -> void:
 	await _key(KEY_D)
 	_check(v.eq == PackScreen.BOOTS_SPOT and packs.under_cursor(0).has("boots") and str(packs.foot_of(0)["name"]) == "Boots" and str(packs.foot_of(0)["state"]) == "nothing worn" and packs.hints_of(0)[1] == "C: inventory     Tab: close", "right of the legs: the boots' own place, empty (%s)" % str(packs.foot_of(0)))
 	await _key(KEY_E)
-	_check(v.note == "No boots are worn. There are none to find yet." and gear.worn_in(0, "legs") == "", "E there says so (\"%s\")" % v.note)
+	_check(v.note == "No boots are worn. Pip has a pair to sell." and gear.worn_in(0, "legs") == "", "E there says so (\"%s\")" % v.note)
 	await _key(KEY_W)
 	_check(v.eq == 2 and str(packs.under_cursor(0).get("armour", "")) == "body", "up from the boots: the body")
 	await _key(KEY_D)
@@ -1997,7 +1997,7 @@ func _pips_ware() -> void:
 	var next: String = folk.ware()
 	_check(next != ware and Accessories.POOL.has(next), "it changes when the forge's level rises (%s)" % next)
 	g.levels.level -= 1
-	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
+	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "pack_hide", "satchel_hide", "wanderer_boots", "bottle", "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
 	_check(folk.price(ware) == int(Folk.ACCESSORY_PRICE) and folk.price("tin_bar") == int(Folk.TIN_PRICE), "(its price is the lab's)")
 	folk.pip = 3
 	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
@@ -2025,7 +2025,7 @@ func _pips_ware() -> void:
 	_check(shop.items()[3] == "scrap_jerkin", "(worn, it still counts as yours)")
 	bag.add("scrap_jerkin", 1)
 	bag.add("scrap_boots", 1)
-	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 5, "with all three he sells no more armour (%s)" % str(shop.items()))
+	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 9, "with all three he sells no more armour (%s)" % str(shop.items()))
 	var pix := Art.font(Art.TEXT)
 	var foot_w: float = Shop.foot_width()
 	for id in Armour.ORDER:

@@ -126,7 +126,7 @@ var _taken := {}
 ## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
 ## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
 var seen_ore := {}
-## BASE BUILDING (the build version after 140; build.gd owns these and saves them as the world's "built"): what a paint
+## BASE BUILDING (version 143; build.gd owns these and saves them as the world's "built"): what a paint
 ## job needs of what the players built. `laid`: tile number -> a floor's material; `clad`: a rock tile's number -> the
 ## material of the wall piece covering it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
 ## (build_pieces.gd says what the numbers mean). Each is only ever swapped for a new dictionary, never changed in place.
@@ -136,6 +136,10 @@ var walled := {}
 ## Tiles trodden bare in the picture only (version 142: the slush in front of the Hound Den's mouth, snow.gd `stamp`):
 ## Vector2i -> true. The painter paints them as a path; the land's kinds are as they were. Swapped, never changed.
 var trodden := {}
+## GRANITE (granite.gd): tile number -> true, on tiles that are plain rock in every other way. Only a bronze pickaxe
+## breaks it. Worked out anew every time a world is opened, never saved; swapped for a new dictionary, never changed in
+## place. Ask `is_granite`: rock that slid down later, or a tile dug out since, is not.
+var granite := {}
 var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
 
 var _things_by_chunk := {}
@@ -195,6 +199,7 @@ func frozen(same = null) -> RefCounted:
 	f.clad = clad
 	f.walled = walled
 	f.trodden = trodden
+	f.granite = granite
 	f.dug = dug.duplicate() if same == null else same.dug
 	f.filled = filled.duplicate() if same == null else same.filled
 	f.gone = gone.duplicate() if same == null else same.gone
@@ -219,7 +224,7 @@ func frozen(same = null) -> RefCounted:
 ## this same mark when the view is made: highlands.gd.)
 func mark() -> int:
 	return hash([kinds, tones, things, plants, decals, floor_decals, lamps, picked, regrow, seen_ore, dug, filled,
-		gone, veil_of, keeps, age, copper_from, trodden])
+		gone, veil_of, keeps, age, copper_from, trodden, granite.size()])
 
 
 ## ORE YOU HAVE TO DIG TO (version 133; Darren 18 December: "we should have ore deep in the rock also so only
@@ -329,6 +334,11 @@ func tone(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
 		return 1
 	return tones[y * SIZE + x]
+
+
+## Is this tile granite, still standing?
+func is_granite(x: int, y: int) -> bool:
+	return granite.has(y * SIZE + x) and is_rock(x, y) and not filled.has(y * SIZE + x)
 
 
 static func rocky(k: int) -> bool:

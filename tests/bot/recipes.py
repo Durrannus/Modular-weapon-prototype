@@ -27,9 +27,9 @@ GATES = {
 }
 # Seconds a unit when the bot's own gathering run has no number (it did not manage to get one).
 FALLBACK = {"tin_ore": 8.0, "copper_ore": 8.0, "stone": 6.0, "wood": 6.0, "heather": 6.0, "hide_small": 45.0, "gut": 45.0,
-            "feather": 30.0, "hide_large": 60.0, "goat_horn": 60.0}
+            "feather": 30.0, "hide_large": 60.0, "goat_horn": 60.0, "hare_foot": 180.0, "moor_moss": 20.0, "granite": 20.0, "water_bottle": 15.0}
 HUNTED = {"rock_hare": ["hide_small", "gut"], "ptarmigan": ["feather"], "goat": ["hide_large", "goat_horn"]}
-STATION = {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "forge": "Forge", "waystone": "Waystone"}
+STATION = {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "brew": "Brewing stand", "forge": "Forge", "waystone": "Waystone"}
 PAGE = {"sword": "sword", "bow": "bow", "arrows": "arrows", "hammer": "hammer", "staff": "staff", "crystals": "crystal"}
 
 
@@ -265,7 +265,7 @@ def section(runs):
             finds.append(("look", "The bot got no %s in its try (%s): its time is a guess" % (nm(item).lower(), t["note"])))
 
     # The table, hardest first within each station.
-    order = ["smelter", "workbench", "anvil", "forge", "waystone"]
+    order = ["smelter", "workbench", "anvil", "brew", "forge", "waystone"]
     body = []
     for stn in order:
         these = [g for g in groups if g["station"] == stn]

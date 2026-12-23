@@ -14,7 +14,7 @@ const NAME := "aldervast_land"
 const CLASS := "AldervastLand"
 ## The fingerprint of tools/land_helper/land.c the helper was built from (build.sh writes it): a file left over from
 ## another version is not used.
-const ID := 230082758765420
+const ID := 56406201695338
 ## The painter's kit in the order land.c reads it (its J_ names): what stays the same from chunk to chunk is laid in
 ## once by painted_land.gd (`lay_kit`); the rest is a job's own.
 enum { INTS, NUMS, KG, DP, NA, NB, NC, GRASS_A, GRASS_B, GRASS_C, EARTH, FLOOR, FACE, FOOT, TOP_G, TOP_C, TOP_T, GREY_L,
@@ -70,10 +70,12 @@ static func lay_kit(parts: Dictionary, kinds: PackedInt64Array, px: int, region:
 
 
 ## Steps 1 to 6 of a chunk's picture (painted_land.gd `_land`, the same answer): {} if the helper would not.
-static func land(tiles: PackedByteArray, x0: int, y0: int, t: int, depth: PackedFloat32Array, nums: PackedFloat64Array) -> Dictionary:
+static func land(tiles: PackedByteArray, x0: int, y0: int, t: int, depth: PackedFloat32Array, nums: PackedFloat64Array, squares := PackedInt64Array()) -> Dictionary:
 	var job := _kit.duplicate()
 	var ints := PackedInt64Array([x0 * t, y0 * t, x0, 0 if depth.is_empty() else 1, 0 if (_kit[WATER] as PackedByteArray).is_empty() else 1, 1 if depth.is_empty() else 0])
 	ints.append_array(_kinds)
+	ints.append(squares.size() / 5)          # (base building's boxes, build_paint.gd `squares`: x, y, w, h, 1 open or 0 rock)
+	ints.append_array(squares)
 	job[INTS] = ints
 	job[NUMS] = nums
 	job[KG] = tiles
@@ -124,3 +126,8 @@ static func put(at: PackedInt64Array, src: PackedByteArray, out: PackedByteArray
 ## The lamps' light (land_painter.gd `_light`) laid into the picture's bytes.
 static func light(ints: PackedInt64Array, nums: PackedFloat64Array, tiles: PackedByteArray, out: PackedByteArray, fl: PackedByteArray) -> bool:
 	return int(ClassDB.class_call_static(CLASS, "light", [ints, nums, tiles, out, fl])) >= 0
+
+
+## Granite's stone laid over the grey (granite_paint.gd `_stone`, the same answer). False if the helper would not.
+static func granite(job: Array) -> bool:
+	return int(ClassDB.class_call_static(CLASS, "granite", job)) >= 0

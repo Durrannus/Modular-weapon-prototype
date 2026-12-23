@@ -18,6 +18,7 @@ const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
 const VersionLabel := preload("res://scripts/ui/version_label.gd")
 const CH := LandMap.CHUNK
 
@@ -154,6 +155,15 @@ func _same() -> void:
 	for j in range(4, 9):
 		f.dig(c2.x * CH + 7, c2.y * CH + j)
 	_check(_pair(f, c2), "and with a tunnel dug through it")
+	# Granite (granite.gd), laid over the grey rock after everything else.
+	Granite.lay(f, [])
+	var c3 := _find(f, mid, func(mm: LandMap, c: Vector2i) -> bool:
+		var n := 0
+		for i in CH * CH:
+			n += 1 if mm.is_granite(c.x * CH + i % CH, c.y * CH + i / CH) else 0
+		return n >= 12)
+	_check(c3.x >= 0 and _pair(f, c3), "and granite (chunk %s)" % str(c3))
+	f.granite = {}
 	# Base building (build_paint.gd): a tunnel dug near where you start, its walls covered, its floor laid, a wall across it.
 	var solid := func(mm: LandMap, c: Vector2i) -> bool:
 		for j in range(2, 12):
@@ -185,6 +195,7 @@ func _wide() -> void:
 	for sd in [424242, 777]:
 		var m := WorldGen.make(sd)
 		Snow.stamp(m, [])
+		Granite.lay(m, [])
 		var bad := 0
 		var n := 0
 		for cy in range(2, LandMap.SIZE / CH - 2):

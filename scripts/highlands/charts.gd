@@ -41,6 +41,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SCREEN := Vector2(640, 360)
 const MARGIN := 10.0
 const VIEW := 80                   # the small map: tiles a side, one screen pixel each
+var sight := 1.0                     # how many times as far is seen (the Night-eye potion: brews.gd)
 const REVEAL := Vector2(22.0, 13.5)   # half the width and height of what is seen, in tiles (the screen is 40 by 22.5)
 const LOOK := 0.25                 # seconds between looks
 const TILE := 32.0                 # world units in a tile
@@ -237,21 +238,32 @@ func _middle() -> Vector2:
 ## Mark as seen the oval of land around `at` (world units).
 func reveal(at: Vector2) -> void:
 	var c := at / TILE
-	var x0 := maxi(floori(c.x - REVEAL.x), 0)
-	var x1 := mini(ceili(c.x + REVEAL.x), LandMap.SIZE - 1)
-	var y0 := maxi(floori(c.y - REVEAL.y), 0)
-	var y1 := mini(ceili(c.y + REVEAL.y), LandMap.SIZE - 1)
+	var wide := REVEAL * sight
+	var x0 := maxi(floori(c.x - wide.x), 0)
+	var x1 := mini(ceili(c.x + wide.x), LandMap.SIZE - 1)
+	var y0 := maxi(floori(c.y - wide.y), 0)
+	var y1 := mini(ceili(c.y + wide.y), LandMap.SIZE - 1)
 	for y in range(y0, y1 + 1):
-		var dy := (float(y) + 0.5 - c.y) / REVEAL.y
+		var dy := (float(y) + 0.5 - c.y) / wide.y
 		if dy * dy > 1.0:
 			continue
-		var half := REVEAL.x * sqrt(1.0 - dy * dy)
+		var half := wide.x * sqrt(1.0 - dy * dy)
 		var a := maxi(floori(c.x - half + 0.5), x0)
 		var b := mini(floori(c.x + half - 0.5), x1)
 		var row := y * LandMap.SIZE
 		for x in range(a, b + 1):
 			if explored[row + x] == 0:
 				explored[row + x] = 255
+				_seen_dirty = true
+
+
+## Everything within `r` tiles of `at` (world units) comes out of the fog: a waystone was mended there (waystones.gd).
+func clear_round(at: Vector2, r: float) -> void:
+	var c := at / TILE
+	for y in range(maxi(floori(c.y - r), 0), mini(ceili(c.y + r), LandMap.SIZE - 1) + 1):
+		for x in range(maxi(floori(c.x - r), 0), mini(ceili(c.x + r), LandMap.SIZE - 1) + 1):
+			if explored[y * LandMap.SIZE + x] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
+				explored[y * LandMap.SIZE + x] = 255
 				_seen_dirty = true
 
 
@@ -576,6 +588,13 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_event(ci, at.round(), str(m[1]))
+	# The waystones the squad knows of (waystones.gd): a small standing stone, amber once it is mended.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(ci != corner_marks):
+			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_stone(ci, at.round(), bool(m[1]))
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -587,6 +606,13 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## A waystone's mark at `c` (screen pixels): a standing stone, grey while it is broken, its spiral amber once it is lit.
+func _draw_stone(ci: CanvasItem, c: Vector2, lit: bool) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -5), Vector2(6, 8)), PLATE)
+	ci.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 6)), INK if lit else SLIDE_COLS[0])
+	ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(2, 3)), FIRE_COLS[0] if lit else SLIDE_COLS[2])
 
 
 ## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a
@@ -785,6 +811,13 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
 	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
 		want.append({"text": "Smoke", "at": plume + Vector2(0, 11), "col": DIM})      # (clear of the spark: 8 until version 60)
+	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(true):
+			var c := (dest.position + ((m[0] as Vector2) - src.position) * scale).round()
+			if dest.has_point(c):
+				placed.append({"rect": Rect2(c + Vector2(-3, -5), Vector2(6, 8)), "mark": true})
 	for name in PLACE_NAMES:
 		if not map.sites.has(name):
 			continue
@@ -809,7 +842,8 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			r.position.x = clampf(r.position.x, dest.position.x, maxf(dest.end.x - size.x, dest.position.x))
 			var overlap := 0.0
 			for q in placed:
-				overlap += (q["rect"] as Rect2).intersection(r).get_area()
+				# (Two names side by side keep a gap between them, or "Echo Gorge" and "Smoke" read as one.)
+				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 0.0).intersection(r).get_area()
 			if overlap < least:
 				least = overlap
 				best = r

@@ -93,6 +93,7 @@ const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 
 const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
@@ -679,7 +680,7 @@ func stat_groups(i: int) -> Array:
 	var w: Dictionary = p.weapon
 	var bare: bool = not p.armed()
 	var defence: int = gear.defence(i)
-	var pace: float = 1.0 + float(w.get("move_speed", 0.0))      # (of the Highlands' own walking pace: 100% as you are)
+	var pace: float = (1.0 + float(w.get("move_speed", 0.0))) * float(gear.pace(p))      # (of the Highlands' own walking pace: 100% as you are)
 	var body: Array = []
 	body.append(["Health", "%d / %d" % [ceili(p.hp), roundi(p.max_hp)]])
 	body.append(["Defence", "%d, %d%% less" % [defence, Armour.less(defence)] if defence > 0 else "0"])
@@ -784,7 +785,7 @@ func under_cursor(i: int) -> Dictionary:
 		if v.eq == 0:
 			return {"id": "", "n": 1, "worn": not _hands_empty(i), "weapon": true}
 		if v.eq == BOOTS_SPOT:
-			return {"id": "", "n": 1, "worn": true, "boots": true}
+			return {"id": gear.boots_of(i), "n": 1, "worn": true, "boots": true}
 		return {"id": gear.worn_in(i, eq_slot(v.eq)), "n": 1, "worn": true, "armour": eq_slot(v.eq)}
 	if v.side == 2:
 		var what: String = tools.slot_of(i, v.bar)
@@ -950,7 +951,7 @@ func press(i: int) -> void:
 			else:
 				_hotbar(i, str(u["id"]))
 			return
-		if Armour.has(u["id"]) and not bool(u["worn"]):
+		if (Armour.has(u["id"]) or Wares.is_boots(str(u["id"]))) and not bool(u["worn"]):
 			_wear(i, str(u["id"]))
 			return
 		if not Accessories.has(u["id"]):
@@ -1107,7 +1108,7 @@ func quick(i: int) -> void:
 	if _for_hotbar(id):
 		_hotbar(i, id)
 		return
-	if Armour.has(id):
+	if Armour.has(id) or Wares.is_boots(id):
 		_wear(i, id)
 		return
 	if not Accessories.has(id):
@@ -1167,6 +1168,12 @@ func drop(i: int) -> void:
 ## A piece of armour from the inventory is worn in its place (what was worn there goes back into the inventory). The
 ## note says so; the Character page shows it.
 func _wear(i: int, id: String) -> void:
+	if Wares.is_boots(id):
+		if gear.boots_on(i, id):
+			say(i, "You wear %s." % Bag.name_of(id))
+			Sfx.play(self, "pickup", -9.0, 1.1)
+			_keep_in(i)
+		return
 	if not gear.put_on(i, id):
 		return
 	say(i, "You wear the %s: defence %d." % [Armour.name_of(id).to_lower(), gear.defence(i)])
@@ -1187,8 +1194,16 @@ func _equip(i: int) -> void:
 		Sfx.play(self, "click" if empty else "pickup", -9.0, 0.9 if empty else 1.1)
 		return
 	if v.eq == BOOTS_SPOT:
-		say(i, "No boots are worn. There are none to find yet.")
-		Sfx.play(self, "click", -14.0, 0.7)
+		var pair: String = gear.boots_of(i)
+		if pair == "":
+			say(i, "No boots are worn. Pip has a pair to sell.")
+			Sfx.play(self, "click", -14.0, 0.7)
+		elif gear.boots_off(i):
+			say(i, "%s are in your inventory." % Bag.name_of(pair))
+			Sfx.play(self, "click", -9.0, 0.9)
+		else:
+			say(i, "Your inventory is full.")
+			Sfx.play(self, "click", -14.0, 0.7)
 		return
 	var slot := eq_slot(v.eq)
 	var id: String = gear.worn_in(i, slot)
@@ -2153,7 +2168,7 @@ func _draw_plain_character(i: int) -> void:
 		var box := eq_rect(i, n)
 		Plain.slot(root, box)
 		var slot := eq_slot(n)
-		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else ""
+		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else gear.boots_of(i)
 		var tex := ItemArt.icon(id) if id != "" else Art.texture("items/slot_%s.png" % slot)
 		if tex != null:
 			root.draw_texture(tex, (box.get_center() - tex.get_size() * 0.5).floor(), Color.WHITE if id != "" else Color(1, 1, 1, 0.35))
@@ -2370,7 +2385,7 @@ func _draw_character(i: int) -> void:
 		if not Art.draw_nine(root, "swing/ui/well.png", box, 3):
 			root.draw_rect(box, Color("#0f0b18"))
 		var slot := eq_slot(n)
-		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else ""
+		var id: String = gear.worn_in(i, slot) if n != BOOTS_SPOT else gear.boots_of(i)
 		var tex := ItemArt.icon(id) if id != "" else Art.texture("items/slot_%s.png" % slot)
 		if tex != null:
 			root.draw_texture(tex, box.position + Vector2(1, 1))
@@ -2520,8 +2535,10 @@ func foot_of(i: int) -> Dictionary:
 			return {"name": _weapon_name(i), "state": "in hand" if bool(u["worn"]) else "taken off",
 				"text": "Your weapon. Taken off, it waits here: empty hands cannot fight, but the tools still work."}
 		if u.has("boots"):
+			if str(u["id"]) != "":
+				return {"name": Bag.name_of(str(u["id"])), "state": "worn", "text": Bag.text_of(str(u["id"]))}
 			return {"name": "Boots", "state": "nothing worn",
-				"text": "Boots are accessories, worn here one pair at a time and never in the satchel. There are none yet."}
+				"text": "Boots are accessories, worn here one pair at a time and never in the satchel. Pip sells a pair."}
 		var worn := str(u["id"])
 		if worn == "":
 			return {"name": str(Armour.SLOT_NAMES[str(u["armour"])]), "state": "nothing worn",
@@ -2598,7 +2615,7 @@ func hints_of(i: int) -> Array:
 	if u.has("bar"):
 		var thing: bool = str(u["id"]) != "" and not u.has("tool")
 		return [("A: pick up     Y: take off the bar" if pad else "E: pick up     Q: take off the bar") if thing else "", "%s     %s" % [other, shut]]
-	if not u.is_empty() and Armour.has(str(u["id"])):
+	if not u.is_empty() and (Armour.has(str(u["id"])) or Wares.is_boots(str(u["id"]))):
 		return ["A: wear it" if pad else "E: wear it", "%s     %s" % [other, shut]]
 	if not u.is_empty() and _for_hotbar(str(u["id"])) and not bool(u["worn"]):
 		if bar_reach(i):

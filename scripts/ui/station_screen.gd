@@ -38,7 +38,7 @@ const ROWS_AT := 46.0         # the rows' top, down from the plate's
 const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
 const TABS_AT := 32.0         # the tabs' top, down from the plate's
 const LEAVE := "Leave"
-const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil"}
+const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup"}
 
 var stations                  # scripts/highlands/stations.gd
 var who := 0                  # the player who has the screen
@@ -263,7 +263,7 @@ func _made_words(key: String) -> String:
 		return "Mixed %d bronze bars." % int(r.get("n", 1))
 	if Armour.has(str(r.get("id", ""))):
 		return "Made a %s. It is in your inventory." % name.to_lower()
-	return "Made a %s." % name.to_lower()
+	return "Made %s %s." % ["an" if name.left(1).to_lower() in "aeiou" else "a", name.to_lower()]
 
 
 # --- Drawing ------------------------------------------------------------------------------
@@ -327,6 +327,8 @@ func sort_of(key: String) -> String:
 			return "Breaking down, for bars"
 	if Armour.has(id):
 		return "Armour, worn on the %s" % str(Armour.slot_of(id))
+	if id in Bag.USED:
+		return "Potion, drunk from the bar"
 	return "Material"
 
 

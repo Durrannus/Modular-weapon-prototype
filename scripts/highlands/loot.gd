@@ -125,6 +125,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -149,7 +150,7 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
-static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}}
+static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
 static var ELITE_COINS_MAX := 10
@@ -732,6 +733,8 @@ func foe_died(e) -> void:
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
 			give(who, str(item), int(left[item]), at, 0.12)
+		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
+			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
 	# Its piece of the Warhorn: one, on the ground, while nobody carries that piece and none lies anywhere.
 	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
 	if piece != "" and (squad_holds(piece) or drops.has(piece)):
