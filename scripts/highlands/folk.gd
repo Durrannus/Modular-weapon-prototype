@@ -354,6 +354,7 @@ var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest d
 var _new := {}                     # the new look's book (art/folk/new/folk.json "actors"), {} while it is off
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
+var _pip_tile := Vector2i(-1, -1)     # the tile shut to whoever finds a way by the tiles, because he stands there
 var pip_entry := {}                # his entry in the game's interactables, once he is at the base
 ## His room (helpers.gd).
 var room_bed := -1                 # the tile number of the bedroll he sleeps on (-1: he camps at the cave mouth)
@@ -582,6 +583,7 @@ func setup(plan_: Dictionary) -> void:
 		smith.under = "shadow_m"
 		smith.play("idle")
 		_solid(smith_home(), Vector2(12, 6))
+		_block(_stands_on(smith_home()))
 	elif his != null and map != null:
 		var cave: Dictionary = Art.json("cave/cave.json").get("props", {}).get("smith", {})
 		var idle: Dictionary = cave.get("strips", {}).get("idle", {})
@@ -590,6 +592,7 @@ func setup(plan_: Dictionary) -> void:
 		smith.size = float(game.get("PLAYER_SIZE")) if game != null and game.get("PLAYER_SIZE") != null else SMITH_SIZE
 		smith.play("idle")
 		_solid(smith_home(), Vector2(8, 4) * UNIT * smith.size)
+		_block(_stands_on(smith_home()))
 	pip_entry = {"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
 		"can": func(_i): return pip >= 2 and _moving <= 0.0, "use": func(i): talk(i)}
 	its.append(pip_entry)
@@ -787,6 +790,25 @@ func _solid(feet: Vector2, size: Vector2) -> CollisionShape2D:
 func _block(tile: Vector2i) -> void:
 	if foes != null and foes.nav != null:
 		foes.nav.block(tile)
+
+
+## The tile Pip or the smith stands on. Their feet are narrow, but they stand in its middle, where whoever finds a way by
+## the tiles walks: the test bot pushed at the smith for ever (23 December).
+func _stands_on(feet: Vector2) -> Vector2i:
+	return Vector2i(floori(feet.x / TILE), floori((feet.y - 1.0) / TILE))
+
+
+## Pip stands there now, and no longer where he stood (a tile shut for something else as well is left to it).
+func _pip_stands(feet: Vector2) -> void:
+	var t := _stands_on(feet)
+	if t == _pip_tile or foes == null or foes.nav == null:
+		return
+	if _pip_tile.x >= 0:
+		foes.nav.unblock(_pip_tile)
+	_pip_tile = Vector2i(-1, -1)
+	if foes.nav.is_free(t):
+		_pip_tile = t
+		_block(t)
 
 
 ## Everything as the state says it is (after setting up, and after a save is read).
@@ -1100,6 +1122,7 @@ func _place_pip() -> void:
 		pip_actor.position = pip_home() - Vector2(0, SORT_BIAS)
 	if pip_shape != null:
 		pip_shape.position = pip_home() - Vector2(0, 2.0 * UNIT)
+		_pip_stands(pip_home())
 	if not pip_entry.is_empty():
 		pip_entry["at"] = pip_home()
 

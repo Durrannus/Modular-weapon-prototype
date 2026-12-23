@@ -199,6 +199,10 @@ func _step() -> void:
 	l.weapon_pressed = false
 	l.back_pressed = false
 	l.slot_pick = -1
+	# (A press beside the door by the cave opens the forge: whoever did not mean to go there leaves it again.)
+	if g.build_menu.is_open and not over and session.tick % 40 == 0:
+		_count("left the forge")
+		g.build_menu._really_close()
 
 
 func _me():
@@ -529,7 +533,7 @@ func _said() -> void:
 		await _step()
 		if g.ui.busy() and g.ui.whose == me:
 			seen = true
-			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "":
+			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "" and not g.is_forging(1 - me):
 				print("FAIL: a line said to player %d holds %s" % [me + 1, "nobody" if not _me().frozen else "the other one too"])
 				over = true
 				_report(false)
@@ -538,9 +542,23 @@ func _said() -> void:
 		elif seen:
 			_count("lines put away")
 			return
-	print("FAIL: the line said to player %d never went" % (me + 1))
+	print("FAIL: the line said to player %d never went (up %s, to %d; a screen open here: %s; line %d of %d, %d letters)" % [me + 1, g.ui.busy(), g.ui.whose, _screen_names(), g.ui.line_i, g.ui.lines.size(), int(g.ui.typed)])
 	over = true
 	_report(false)
+
+
+## Which screens are open on this computer, by name (for a complaint that says why).
+func _screen_names() -> String:
+	var out: Array = []
+	for name in ["build_menu", "pause_menu", "packs", "charts", "hall", "stations", "folk", "homes", "room", "pages", "waystones", "loot"]:
+		var it = g.get(name)
+		if it == null:
+			continue
+		for part in [it] + ["screen", "shop", "menu"].map(func(k): return it.get(k)).filter(func(x): return x is Object):
+			var open = part.get("is_open")
+			if (open is bool and open) or (open is Callable and part.has_method("is_open") and part.is_open()):
+				out.append(name)
+	return ", ".join(out) if not out.is_empty() else ("something" if session.menu_open() else "none")
 
 
 ## A round of everything, again and again, at each player's own moments.

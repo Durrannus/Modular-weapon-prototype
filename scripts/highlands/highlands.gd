@@ -93,6 +93,7 @@ const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const NearHome := preload("res://scripts/highlands/near_home.gd")
+const WayThrough := preload("res://scripts/highlands/way_through.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 const Sites := preload("res://scripts/highlands/sites.gd")
 const Errands := preload("res://scripts/highlands/errands.gd")
@@ -357,11 +358,13 @@ func lay_land() -> void:
 	home_trees = NearHome.from_save(map, world_save.get("home_trees")) if fits else NearHome.trees(map, spoken)
 	NearHome.stand(map, home_trees)
 	NearHome.turn_heaps(map)
+	WayThrough.clear_boulders(map)          # (no boulder shuts a way that is open without it)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
+	WayThrough.clear_view(map, _to_take())     # (and no tree hides whoever stands before what they can take)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -386,6 +389,19 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
+
+
+## The tiles of what lies or stands on the land for somebody to take.
+func _to_take() -> Array:
+	var out: Array = []
+	for c in chest_plan + find_plan + stash_plan + (den_plan.get("caches", []) as Array):
+		var t = c if c is Vector2i else c.get("tile")
+		if t is Vector2i:
+			out.append(t)
+	for k in pages_plan:
+		if pages_plan[k] is Vector2i:
+			out.append(pages_plan[k])
+	return out
 
 
 ## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
@@ -910,6 +926,8 @@ func welcome_text() -> String:
 	var kept := "A new land, laid out differently every time."
 	if not world_save.is_empty():
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
+	if Net.online():
+		kept = "A new land, for the two of you. Nothing is saved online yet: it is gone when you leave."
 	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it down the cave mouth to your forge: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
