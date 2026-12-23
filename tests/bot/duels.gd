@@ -57,8 +57,11 @@ func _init(bot, kinds: PackedStringArray, foes: PackedStringArray, part_: Array)
 ## The weapons fought with: [{name, kind, metal, data}].
 static func weapons() -> Array:
 	var out: Array = []
+	if OS.has_environment("DUEL_NAMES"):
+		var names := OS.get_environment("DUEL_NAMES").split(",")
+		return Debug.test_weapons().filter(func(w): return names.has(str(w["name"])))
 	for kind in SwingBuild.WEAPON_ORDER:
-		for metal in METALS:
+		for metal in (OS.get_environment("DUEL_METALS").split(",") if OS.has_environment("DUEL_METALS") else METALS):
 			var head := SwingBuild.made_head(kind, metal, SHAPES[kind])
 			var named := str(SwingBuild.part_entry(head).get("name", "%s %s" % [metal, SHAPES[kind]]))
 			out.append({"name": named, "kind": kind, "metal": metal, "data": Debug._whole(kind, head, metal, "", RUNE[kind])})

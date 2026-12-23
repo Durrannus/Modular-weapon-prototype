@@ -302,6 +302,9 @@ func _end() -> void:
 
 
 func _play() -> void:
+	if OS.has_environment("BOT_REFILL"):
+		load("res://scripts/player.gd").DODGE_REFILL = float(OS.get_environment("BOT_REFILL"))
+		print("BOT    a dodge comes back in %s s" % OS.get_environment("BOT_REFILL"))
 	await physics_frame
 	_boot_us = Time.get_ticks_usec()
 	if look_mode:
@@ -965,6 +968,9 @@ const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190
 const WINDUPS := ["windup", "crouch", "lunge", "swing", "throw", "cast", "pound_windup", "smash_windup", "spin_windup",
 	"grab_windup", "spin", "grab_lunge", "smash", "pound", "charge"]
 const DODGE_NEAR := 70.0
+## The careful way: the blows already coming down, and how far past an enemy's body each still reaches.
+const STRIKES := {"lunge": 30.0, "swing": 40.0, "smash": 60.0, "grab_lunge": 70.0, "spin": 50.0, "chop": 30.0,
+	"charge": 40.0, "throw": 0.0, "pound": 0.0, "bash": 30.0}
 
 
 ## A card or a talk over the game (a new level, Pip, a find): read it as a player would, then put it away with A.
@@ -1124,8 +1130,19 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	var rune_check := -1.0           # a moment after RB goes down: did the rune go off?
 	var used_before := 0.0
 	var end := "time"
+	var careful := OS.get_environment("BOT_STYLE") == "careful"
+	var evade := Vector2.ZERO
+	var evade_t := 0.0
+	var seen_dodge: float = float(p.dodge_started)
+	var real_dodges := 0
+	var empty_a := 0               # A wanted with no dodge to give
+	var empty_by := {}
+	var dodged_by := {}
+	var forced_crit := float(OS.get_environment("BOT_CRIT")) if OS.has_environment("BOT_CRIT") else -1.0
 	while t < limit:
 		await physics_frame
+		if forced_crit >= 0.0 and is_instance_valid(p):
+			p.weapon["crit"] = forced_crit      # (a measurement: every blow a crit, set by the bot, not by any part)
 		var dt := 1.0 / 60.0
 		t += dt
 		if _game() == null or not is_instance_valid(p):
@@ -1223,12 +1240,83 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			print("BOT TRACE t=%.0f living=%d target=%s%s d=%.0f hp=%.0f/%.0f mode=%s me=%s" % [t, living.size(), target.kind, " (elite)" if target.elite else "", dist, target.hp, target.max_hp, str(target.get("mode")), Nav.tile_of(at)])
 		# Danger first: something near winding up its blow.
 		dodge_cd -= dt
-		if dodge_cd <= 0.0:
+		evade_t -= dt
+		if float(p.dodge_started) != seen_dodge:
+			seen_dodge = float(p.dodge_started)
+			real_dodges += 1
+		if careful:
+			# THE CAREFUL WAY (the dodge on a long timer): walk out of a wind-up, and press A only when a blow is
+			# already coming down on you and walking has not got you out.
+			for e in living:
+				var m = e.get("mode")
+				if m == null:
+					m = e.get("state")
+				var d: float = at.distance_to(e.global_position)
+				var r: float = float(e.radius)
+				if (str(m) in WINDUPS or str(m) == "bash_windup") and d < DODGE_NEAR + 40.0 + r * 2.0:
+					evade = (at - e.global_position).normalized()
+					evade_t = 0.3
+				if str(m) in STRIKES and d < r + float(STRIKES[str(m)]) and dodge_cd <= 0.0 and evade_t > -0.2:
+					if p.dodge_charges <= 0:
+						empty_a += 1
+						empty_by[str(m)] = int(empty_by.get(str(m), 0)) + 1
+						dodge_cd = 0.5
+						continue
+					pad.walk((at - e.global_position).normalized())
+					pad.hold(JOY_BUTTON_A)
+					await pad.frames(3)
+					pad.release(JOY_BUTTON_A)
+					dodges += 1
+					dodged_by[str(m)] = int(dodged_by.get(str(m), 0)) + 1
+					last_dodge = t
+					dodge_cd = 0.9
+					t += 3.0 / 60.0
+					break
+			# His rings: step round to a gap before the line reaches you; dodge through it only when there is no time.
+			for ring in get_nodes_in_group("crown_shots"):
+				if not is_instance_valid(ring) or not ring.has_method("in_gap"):
+					continue
+				var feet: Vector2 = p.global_position + Vector2(0, 10)
+				var dv: Vector2 = (feet - ring.global_position) / 0.8
+				dv.y /= 1.0 / 1.15
+				var far_px := dv.length() - float(ring.r)
+				if far_px < -8.0 or far_px > float(ring.speed) * 0.9:
+					continue
+				var arrive := maxf(far_px, 0.0) / float(ring.speed)
+				var ang := dv.angle()
+				var rot_then: float = float(ring.rot) + float(ring.spin) * arrive
+				var off := fposmod(ang - rot_then + PI * 0.25, PI * 0.5) - PI * 0.25     # from the nearest gap's middle
+				if absf(off) < float(ring.gap) * 0.35:
+					continue
+				var tangent := Vector2(-sin(ang), cos(ang)) * (-signf(off))
+				evade = tangent
+				evade_t = 0.15
+				if far_px < 10.0 and absf(off) > float(ring.gap) * 0.5 and dodge_cd <= 0.0:
+					if p.dodge_charges <= 0:
+						empty_a += 1
+						empty_by["ring"] = int(empty_by.get("ring", 0)) + 1
+						dodge_cd = 0.5
+					else:
+						pad.walk((feet - ring.global_position).normalized())
+						pad.hold(JOY_BUTTON_A)
+						await pad.frames(3)
+						pad.release(JOY_BUTTON_A)
+						dodges += 1
+						dodged_by["ring"] = int(dodged_by.get("ring", 0)) + 1
+						dodge_cd = 0.9
+						t += 3.0 / 60.0
+				break
+		elif dodge_cd <= 0.0:
 			for e in living:
 				var m = e.get("mode")
 				if m == null:
 					m = e.get("state")
 				if str(m) in WINDUPS and at.distance_to(e.global_position) < DODGE_NEAR + float(e.radius) * 2.0:
+					if p.dodge_charges <= 0:
+						empty_a += 1
+						empty_by[str(m)] = int(empty_by.get(str(m), 0)) + 1
+					else:
+						dodged_by[str(m)] = int(dodged_by.get(str(m), 0)) + 1
 					var away: Vector2 = (at - e.global_position).normalized()
 					pad.walk(away.rotated(0.6 if rng.randf() < 0.5 else -0.6))
 					pad.hold(JOY_BUTTON_A)
@@ -1271,6 +1359,8 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			move = -to.normalized() * 0.8
 		else:
 			move = to.normalized().orthogonal() * 0.35
+		if evade_t > 0.0:
+			move = (evade + move * 0.25).normalized()
 		pad.walk(move)
 		pad.aim(to.normalized())
 		# Strike: X tapped (down 3 ticks, up 5), as a player taps through the combo.
@@ -1310,7 +1400,9 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 		if float(seen[e]) <= 0.0:
 			kills += 1
 	return {"end": end, "seconds": t, "press_ins": press_ins, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
-		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes}
+		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes, "real_dodges": real_dodges,
+		"empty_a": empty_a, "empty_by": empty_by, "dodged_by": dodged_by, "style": "careful" if careful else "quick",
+		"refill": float(p.get_script().DODGE_REFILL)}
 
 
 func _boss_node():
@@ -1478,7 +1570,7 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 			parts.append("phase %d at %.0f s" % [ph, phases[ph]])
 	_note("reached: %s" % (", ".join(parts) if not parts.is_empty() else "no phase"))
 	if r["end"] == "won":
-		_note("WON in %.0f s, %.0f damage taken, %d dodge(s), rune used %d time(s)" % [r["seconds"], r["taken"], r["dodges"], r["runes"]])
+		_note("WON in %.0f s, %.0f damage taken, %d dodge(s), rune used %d time(s)" % [r["seconds"], r["taken"], r["real_dodges"], r["runes"]])
 		# The Twice thread falls from him a moment after (crown.gd counts it down).
 		if twice_before:
 			r["twice"] = true                # (this world's one thread fell in an earlier run)
@@ -1493,7 +1585,7 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 		var how := {"fell": "the player fell", "time": "ran out of time"}
 		var his := "fighting his three champions, before he got up" if r["phase_end"] <= 1 else "his health %.0f of %.0f" % [r["boss_hp"], r["boss_max"]]
 		_note("%s in phase %d after %.0f s (%s), %.0f damage taken, %d dodge(s), rune used %d time(s)" % [
-			how.get(r["end"], r["end"]), r["phase_end"], r["seconds"], his, r["taken"], r["dodges"], r["runes"]])
+			how.get(r["end"], r["end"]), r["phase_end"], r["seconds"], his, r["taken"], r["real_dodges"], r["runes"]])
 		if topped:
 			_fail("with health kept topped up the bot still did not beat him in %.0f s (stopped in phase %d)" % [limit, r["phase_end"]])
 		if g.crown.fighting():

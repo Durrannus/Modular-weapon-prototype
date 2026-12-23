@@ -25,6 +25,8 @@ var g
 var p
 var minded := {}
 var dodged := -99
+var dodges := 0
+var empty := 0
 
 
 func _init() -> void:
@@ -33,6 +35,8 @@ func _init() -> void:
 			fair = true
 		elif a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if opt.has("refill"):
+		load("res://scripts/player.gd").DODGE_REFILL = float(opt["refill"])
 	if opt.get("meters", "") == "off":
 		Meters.FOCUS_PACE = 0.0
 		Meters.FORCE_BLOW = 1.0
@@ -61,9 +65,12 @@ func _run() -> void:
 	var dbg = Debug.new(g)
 	var rows: Array = []
 	for w in Debug.test_weapons():
-		if not opt["kinds"].split(",").has(w["kind"]) or w["source"] != "made" or w["metal"] != opt["metal"]:
+		if opt.has("names"):
+			if not opt["names"].split(";").has(w["name"]):
+				continue
+		elif not opt["kinds"].split(",").has(w["kind"]) or w["source"] != "made" or w["metal"] != opt["metal"]:
 			continue
-		if opt["heads"] == "first" and rows.any(func(r): return r["kind"] == w["kind"]):
+		if opt["heads"] == "first" and not opt.has("names") and rows.any(func(r): return r["kind"] == w["kind"]):
 			continue
 		var near: bool = w["kind"] in ["sword", "hammer"]
 		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]
@@ -78,7 +85,7 @@ func _run() -> void:
 			await _frames(20)
 			var r: Dictionary = await _duel(w["kind"])
 			all.append(r)
-			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, used its rune %d times" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], r["runes"]])
+			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, used its rune %d times, dodged %d, wanted a dodge with none %d" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], r["runes"], r["dodges"], r["empty"]])
 		rows.append({"kind": w["kind"], "name": w["name"], "all": all})
 	print("")
 	for r in rows:
@@ -111,10 +118,15 @@ func _duel(kind: String) -> Dictionary:
 	var ticks := 0
 	minded = {}
 	dodged = -99
+	dodges = 0
+	empty = 0
+	var seen_dodge: float = p.dodge_started
 	var by := {}                         # what it lost its health to
 	var used: float = p.ability_used[0]
 	while ticks < int(LIMIT * 60.0):
 		ticks += 1
+		if opt.has("crit"):
+			p.weapon["crit"] = float(opt["crit"])
 		_play(w, kind, ticks)
 		await physics_frame
 		if p.hp < last - 0.01:
@@ -122,6 +134,9 @@ func _duel(kind: String) -> Dictionary:
 			hits += 1
 			var how := "acid" if last - p.hp < 8.0 else ("breach" if w.mode == "burst" else "head")
 			by[how] = roundi(float(by.get(how, 0)) + last - p.hp)
+		if p.dodge_started != seen_dodge:
+			seen_dodge = p.dodge_started
+			dodges += 1
 		if p.ability_used[0] != used:
 			used = p.ability_used[0]
 			runes += 1
@@ -139,7 +154,7 @@ func _duel(kind: String) -> Dictionary:
 		last = p.hp
 	_rest()
 	await _frames(300)
-	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by}
+	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by, "dodges": dodges, "empty": empty}
 
 
 func _rest() -> void:
@@ -200,9 +215,17 @@ func _play(w, kind: String, i: int) -> void:
 			go += (me - q.global_position).normalized() * 1.4
 	p.input.move = go.limit_length(1.0)
 	# (In real danger it lets go of everything and dodges, but not more often than about once a second.)
+	if danger and opt.get("style", "") == "careful":
+		# (The careful way: walk out; the dodge only when the head is all but on you.)
+		danger = (w.foot.distance_to(me) < 45.0 and w.mode in ["weave", "burst", "off"])
+		for m in w.marks:
+			if is_instance_valid(m) and "reach" in m and m.global_position.distance_to(me) < m.reach * 0.6 and m.reach > 40.0:
+				danger = true
 	if danger:
 		p.input.attack_held = false
 		p.input.attack_pressed = false
 		if i - dodged > 55:
 			dodged = i
+			if p.dodge_charges <= 0:
+				empty += 1
 			p.input.dash_pressed = true
