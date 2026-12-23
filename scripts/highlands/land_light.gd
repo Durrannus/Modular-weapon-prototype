@@ -41,12 +41,11 @@ const PLANT_IN := 4                 # and a clump of glowing fungi's
 const PLANT_OUT := 9
 const FIRE_REACH := 118.0           # the Roost's fire lights this far at night (art pixels; the concept's camp fire)
 const MOUTH_REACH := 60.0           # and the cave mouth, the forge's light spilling out of it
-const PLAYER_REACH := 30.0          # everybody carries a small light where it is dark
-const PLAYER_LIGHT := 0.5           # (how much it lifts the dark, at its middle)
+const PLAYER_REACH := 46.0          # how far round a player the ground is made out in the dark under the hill (map pixels) ...
+const PLAYER_LIGHT := 0.42          # ... and how much of the dark that lifts, at their feet. Nowhere else, and never on the body (version 142)
 const RIM := 1.05                   # where a smooth pool's light runs out (a share of its reach; the hard rings ended at 1)
 const FADE := 0.85                  # (it fades a touch under a straight line, so it reaches about as far as the rings did)
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
-const PLAYER_FULL := 0.5            # ... and the small light everybody carries
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
 const BLOCK_FREE := 3.0             # a light goes through this much rock (map pixels) on its way untouched ...
 const BLOCK_FADE := 14.0            # ... and dies away over this much more (the shader's own numbers)
@@ -352,8 +351,7 @@ static func smooth() -> bool:
 
 ## The light at a point (art pixels on the map) as a tint, from chunk data `d` (null: out in the open) and the
 ## lights `lamps` (lamps_now of that chunk): as the shader works it out, without its checker and its greying.
-## `carried`: the points where somebody carries their small light (art pixels on the map).
-static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = []) -> Color:
+static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 	var away := Vector3.ONE.lerp(NIGHT, night)
 	if d == null or not on:
 		return Color(away.x, away.y, away.z)
@@ -391,13 +389,6 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 		if lv > L:
 			L = lv
 			warm = wc
-	for c: Vector2 in carried:
-		var dd := Vector2(at.x - c.x, (at.y - c.y) * 1.3).length() / PLAYER_REACH
-		if dd < (RIM if smooth() else 1.0):
-			var lv := (pool(dd, PLAYER_FULL, 0, 0, false) if smooth() else (1.0 if dd < 0.55 else 0.5)) * PLAYER_LIGHT
-			if lv > L:
-				L = lv
-				warm = LAMP_WARM
 	var col := away.lerp(warm, L)
 	return Color(col.x, col.y, col.z)
 

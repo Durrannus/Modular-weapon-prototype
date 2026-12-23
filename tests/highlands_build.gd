@@ -164,7 +164,7 @@ func _painter() -> void:
 	var o0 := O.duplicate()
 	var out0 := out.duplicate()
 	var f = m.frozen()
-	BuildPaint.square(f, 300, 300, O)
+	BuildPaint.fill(O, BuildPaint.squares(f, 300, 300))
 	BuildPaint.lay(f, 20, 20, out, O)
 	_check(O == o0 and out == out0, "with nothing built, the painter's two calls change not a byte")
 	# A chunk with open ground and rock in it, near where you come out.
@@ -484,6 +484,19 @@ func _placing() -> void:
 		var yard: Rect2i = g.crown_plan["yard"]
 		_check(b._zone(yard.position + yard.size / 2) != "" and b._zone(yard.position - Vector2i(2, 2)) == "Not in the Scrapyard" and b._zone(yard.position - Vector2i(4, 4)) != "Not in the Scrapyard",
 			"nor in the Scrapyard, nor within two tiles of it (\"%s\" in its middle)" % b._zone(yard.position + yard.size / 2))
+	# Nor on what the named places need (version 143): the Hound Den's mouth, a buried cache, the cellar's doorstep.
+	if g.den != null and g.den.plan.get("mouth") is Vector2i:
+		var den_mouth: Vector2i = g.den.plan["mouth"]
+		_check(b.why_not("wall_wood", den_mouth) == "Not here" and b.why_not("wall_wood", den_mouth + Vector2i(0, 1)) == "Not here", "nor in the Hound Den's mouth")
+	if g.den != null and g.den.nib != null and not g.den.nib.caches.is_empty():
+		var hole: Dictionary = g.den.nib.caches[0]
+		_check(b.why_not("wall_wood", hole["tile"]) == "Not here" and b.why_not("floor_plank", hole["tile"]) == "Not here", "nor over a cache nobody has dug up")
+		hole["state"] = "dug"
+		_check(b._zone(hole["tile"]) == "", "dug up, the ground is anybody's")
+		hole["state"] = ""
+	if g.watchpost != null and g.watchpost.ok():
+		var step := Vector2i((g.watchpost.door_at() / TILE).floor())
+		_check(b.why_not("wall_wood", step + Vector2i(0, 1)) == "Not here", "nor on the step of the Watchpost's cellar door")
 	b.aim_at.clear()
 	await _leave(g)
 

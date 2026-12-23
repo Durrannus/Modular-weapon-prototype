@@ -544,11 +544,11 @@ func _pip_and_shop() -> void:
 	_check(purse.coins == 50 and shop.note == "Your inventory is full.", "a full inventory: nothing, and why (\"%s\")" % shop.note)
 	# Asking about the horn: Q (Y on a controller).
 	await _key(KEY_Q)
-	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
+	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
 	bag.slots.pop_back()
 	bag.put_back("horn_body")
 	shop.ask()
-	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost"), "and only the ones you lack")
+	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost"), "and only the ones you lack")
 	_check(str(_quest(folk, "crown")["text"]).contains("1 of 3"), "the quest counts the pieces: \"%s\"" % str(_quest(folk, "crown")["text"]))
 	bag.put_back("horn_bell")
 	bag.put_back("horn_mouthpiece")
@@ -713,7 +713,7 @@ func _guarded() -> void:
 	_check(foes.packs.has(group), "(they are on the land)")
 	foes.packs[group].alert = true
 	_check(folk.cannot_travel() == "Not while enemies are after you", "nobody travels while an enemy is after them")
-	_check(folk.mend(0) and folk.lit("watchpost") and foes.quiet.has(group), "the stone can be mended all the same, and then it keeps its place")
+	_check(folk.mend(0) and folk.lit("watchpost") and not foes.quiet.has(group), "the stone can be mended all the same (and by day the caravan keeps its place)")
 	await _wait(func(): return not folk.mending, 120)
 	foes.packs[group].alert = true
 	_check(not folk.go(folk.forge_spot(), 0) and not folk.travelling(), "the lit stone will not take you while they are after you")
@@ -728,7 +728,7 @@ func _guarded() -> void:
 	_check(folk.cannot_travel() == "" and folk.go(folk.forge_spot(), 0), "once it is over, it does")
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.forge_spot()) < 4.0, "(to the forge)")
-	# Nobody comes back to live at the Watchpost.
+	# The caravan beaten, and its bell with the squad or on the ground, nobody comes back to the Watchpost.
 	await _wait(func(): return not foes.packs.has(group), 240)
 	_check(not foes.packs.has(group), "(far away, the Watchpost's band is put away)")
 	foes.fallen.erase(group)

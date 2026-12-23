@@ -18,25 +18,29 @@ signal changed
 ##   chain       the three moves (tuned in MOVES in player.gd)
 ##   swing_move  walking speed while swinging (most blades: 0.9)
 ##   crit        extra crit chance
+##   mods        what the shape itself adds or takes: "knock" is how hard it shoves
+## THE TYPES FAR APART (22 December 2026, Darren: "i want them feeling different for all types"): the gaps between the
+## types of all four weapons are about twice as wide as they were (the dagger now strikes five times while a greatsword
+## strikes once), each still doing about the same a second. The numbers are Claude's; the README has old beside new.
 static var SHAPES := {
 	"dagger": {"name": "Dagger", "chain": ["dagger_stab", "dagger_slash", "dagger_finish"],
-		"damage": 0.6, "speed": 1.6, "reach": 0.6, "swing_move": 1.0,
-		"desc": "Stab, slash, stab: very fast with a short reach, and you keep your full speed while attacking."},
+		"damage": 0.45, "speed": 2.2, "reach": 0.55, "swing_move": 1.0, "mods": {"knock": -0.7},
+		"desc": "Stab, slash, stab: a blur of light cuts. Very short reach, and you keep your full speed while attacking."},
 	"sabre": {"name": "Sabre", "chain": ["sabre_slash", "sabre_back", "sabre_sweep"],
-		"damage": 0.85, "speed": 1.25, "reach": 0.9, "crit": 0.1,
-		"desc": "Slash, backslash, wide sweep: quick, wide cuts with 10% more crit chance."},
+		"damage": 0.7, "speed": 1.45, "reach": 0.9, "crit": 0.15, "swing_move": 0.9, "mods": {"knock": -0.4},
+		"desc": "Slash, backslash, wide sweep: quick, light, wide cuts with 15% more crit chance, on quick feet."},
 	"broadsword": {"name": "Broadsword", "chain": ["slash", "slash", "overhead"],
 		"damage": 1.0, "speed": 1.0, "reach": 1.0,
 		"desc": "Slash, slash, overhead: the balanced blade."},
 	"rapier": {"name": "Rapier", "chain": ["thrust", "thrust", "long_thrust"],
-		"damage": 0.9, "speed": 1.1, "reach": 1.4,
+		"damage": 0.8, "speed": 1.25, "reach": 1.4, "swing_move": 0.85, "mods": {"knock": -0.3},
 		"desc": "Thrust, thrust, lunge: long, straight reach, and each thrust goes through to a second enemy."},
 	"falchion": {"name": "Falchion", "chain": ["chop", "chop", "cleave"],
-		"damage": 1.35, "speed": 0.8, "reach": 0.9,
-		"desc": "Chop, chop, cleave: slow, heavy hits that knock enemies back, and the cleave staggers them."},
+		"damage": 1.55, "speed": 0.65, "reach": 0.85, "swing_move": 0.7, "mods": {"knock": 0.3},
+		"desc": "Chop, chop, cleave: slow, heavy hits that throw enemies back, and the cleave staggers them."},
 	"greatsword": {"name": "Greatsword", "chain": ["great_sweep", "great_back", "slam"],
-		"damage": 1.6, "speed": 0.65, "reach": 1.5, "swing_move": 0.7,
-		"desc": "Sweep, backswing, slam: huge reach and damage, but very slow, and you walk slower while swinging."},
+		"damage": 2.25, "speed": 0.45, "reach": 1.5, "swing_move": 0.5, "mods": {"knock": 0.6},
+		"desc": "Sweep, backswing, slam: huge, crushing swings with a huge reach, but very slow, and you walk at half speed while swinging."},
 }
 const SHAPE_ORDER := ["dagger", "sabre", "broadsword", "rapier", "falchion", "greatsword"]
 static var SWING_MOVE := 0.8        # walking speed while swinging, unless the shape says otherwise (Darren's lab, version 57; was 0.9)
@@ -115,7 +119,19 @@ static func blade_info(id: String) -> Dictionary:
 		"swing_move": float(s.get("swing_move", SWING_MOVE)),
 		"desc": str(b.get("desc", s["desc"])),
 		"mods": s.get("mods", {}),
+		"heft": heft("sword", str(b["shape"])),
 	}
+
+
+## THE TYPES FAR APART (22 December 2026): how weighty a type is against the middle one of its kind, by the square root
+## of what one hit is worth (1.0 the middle type, about 0.67 for the quickest, 1.5 for the heaviest). How it sounds,
+## shakes and stops what it hits (player.gd `_heft`), and what an active rune does: see "rune_damage" in `compute`.
+const MIDDLE_SHAPE := {"sword": "broadsword", "bow": "shortbow", "hammer": "maul", "staff": "apprentice"}
+
+static func heft(kind: String, shape: String) -> float:
+	var table := shapes_of(kind)
+	var mid := float(table[MIDDLE_SHAPE[kind]]["damage"])
+	return clampf(sqrt(maxf(float((table.get(shape, {}) as Dictionary).get("damage", mid)), 0.01) / maxf(mid, 0.01)), 0.4, 2.5)
 
 
 # --- Bows -----------------------------------------------------------------------
@@ -132,7 +148,9 @@ static func blade_info(id: String) -> Dictionary:
 
 ## Limb shapes. The numbers are multiples of the shortbow with the same arrows,
 ## and damage x speed stays within a tenth of it, as for blade shapes.
-##   range  how far an arrow flies, as a multiple of BOW_RANGE
+##   range   how far an arrow flies, as a multiple of BOW_RANGE
+##   quiver  arrows before a reload, as a multiple of the player's QUIVER: by its speed, so every bow spends the same
+##           share of a fight reloading
 static var BOW_SHAPES := {
 	# Every bow shoots three plain shots (Darren, 21 November; the 9 December plan dropped the double shot and the
 	# hold-to-charge shot, which overlapped Volley and Snipe). The numbers of the new ones are Claude's (version 121):
@@ -141,23 +159,23 @@ static var BOW_SHAPES := {
 		"damage": 1.0, "speed": 1.0, "range": 1.0,
 		"desc": "Three quick shots: the balanced bow."},
 	"flatbow": {"name": "Flatbow", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 0.9, "speed": 1.1, "range": 1.0,
-		"desc": "Three shots, drawn a bit quicker than a shortbow's and a little lighter."},
+		"damage": 0.7, "speed": 1.45, "range": 0.8, "quiver": 1.45, "swing_move": 0.9, "mods": {"knock": -0.4},
+		"desc": "Three light shots, drawn quickly and on quick feet. They don't fly as far as a shortbow's."},
 	"warbow": {"name": "Warbow", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 1.2, "speed": 0.85, "range": 1.0, "mods": {"knock": 0.4},
-		"desc": "Three shots, a bit slower and heavier, that push enemies back."},
+		"damage": 1.55, "speed": 0.65, "range": 1.0, "quiver": 0.65, "swing_move": 0.65, "mods": {"knock": 1.0},
+		"desc": "Three slow, heavy shots that throw enemies back."},
 	# Found only. Like the rapier: the longest range and fast arrows, slow to draw.
 	"longbow": {"name": "Longbow", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 1.2, "speed": 0.8, "range": 1.5, "flight": 1.35,
-		"desc": "Three slow, strong shots that fly half as far again, and fast."},
+		"damage": 1.8, "speed": 0.55, "range": 1.5, "flight": 1.7, "quiver": 0.55, "swing_move": 0.7,
+		"desc": "Three slow, strong shots that fly half as far again, and very fast."},
 	# Like the dagger.
 	"recurve": {"name": "Recurve", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 0.7, "speed": 1.6, "range": 0.7, "swing_move": 1.0,
-		"desc": "Three light, very quick shots that don't fly far, and you keep your full speed while shooting."},
+		"damage": 0.45, "speed": 2.2, "range": 0.55, "quiver": 2.2, "swing_move": 1.0, "mods": {"knock": -0.6},
+		"desc": "A stream of light, very quick shots that don't fly far, and you keep your full speed while shooting."},
 	# Like the greatsword. (The plan's "bigger hit area" for its arrows is not built.)
 	"greatbow": {"name": "Greatbow", "chain": ["quick_shot", "quick_shot", "quick_shot"],
-		"damage": 1.65, "speed": 0.6, "range": 1.15, "swing_move": 0.6,
-		"desc": "Three huge, slow shots, and you walk slower while drawing."},
+		"damage": 2.5, "speed": 0.4, "range": 1.15, "quiver": 0.4, "swing_move": 0.45, "mods": {"knock": 1.4},
+		"desc": "Three huge shots, very slow to draw, that hurl enemies back. You walk at half speed while drawing."},
 }
 ## A drawn shot or a drawn slam (version 101) can be held this long past its wind-up, at most; then it goes by itself.
 static var HOLD_TIME := 0.8
@@ -279,30 +297,30 @@ static var ARROW_TYPES := {
 ##   impact  how big the patch of floor is that a slam hits (1.0 = HAMMER_IMPACT)
 static var HAMMER_SHAPES := {
 	"maul": {"name": "Maul", "chain": ["maul_swing", "maul_swing", "maul_slam"],
-		"damage": 2.8, "speed": 0.45, "reach": 0.75, "impact": 1.0, "swing_move": 0.8,
+		"damage": 2.8, "speed": 0.45, "reach": 0.75, "impact": 1.0, "swing_move": 0.75,
 		"desc": "Swing, swing, slam: short, very slow and very heavy, swung in both hands. The slam hits everything on a patch of floor."},
-	# Three slams are 4.5 hits in the time a maul makes 3.5, so each is lighter and
-	# the two heads do the same a second. Every blow lands on a patch of floor and
+	# Three slams take longer than a maul's swing, swing, slam. Until 22 December 2026 each was lighter than a maul's
+	# blow; now each is a good deal heavier and slower, and the two heads do within a tenth the same a second. Every blow lands on a patch of floor and
 	# stuns for longer; you walk slower still.
 	"warhammer": {"name": "Warhammer", "chain": ["crush", "crush", "crush"],
-		"damage": 2.45, "speed": 0.45, "reach": 0.75, "impact": 0.85, "swing_move": 0.7,
-		"desc": "Three slow crushing blows. Each one lands on a patch of floor and leaves enemies reeling."},
+		"damage": 3.6, "speed": 0.35, "reach": 0.75, "impact": 1.15, "swing_move": 0.6, "mods": {"knock": 0.4},
+		"desc": "Three crushing blows, slower and heavier than a maul's. Each one lands on a patch of floor and leaves enemies reeling."},
 	# Jab with the spike (it reaches a quarter further, into one enemy), swing, then a sweep all the way round you.
 	"spiked": {"name": "Spiked", "chain": ["spike_jab", "spike_swing", "spin_sweep"],
-		"damage": 2.25, "speed": 0.55, "reach": 0.8, "impact": 1.0, "swing_move": 0.8,
-		"desc": "Jab, swing, then a spinning sweep that hits everything around you. A little quicker than a maul."},
+		"damage": 1.85, "speed": 0.65, "reach": 0.8, "impact": 1.0, "swing_move": 0.85, "mods": {"knock": -0.2},
+		"desc": "Jab, swing, then a spinning sweep that hits everything around you. Half as quick again as a maul, and lighter."},
 	# Found only (the 9 December plan, version 121; Claude's numbers: each does what a maul does a second, within a
 	# tenth). Like the greatsword: the old hold-to-charge slam is gone.
 	"sledge": {"name": "Sledge", "chain": ["maul_swing", "maul_swing", "maul_slam"],
-		"damage": 3.6, "speed": 0.35, "reach": 0.9, "impact": 1.3, "swing_move": 0.6,
-		"desc": "Swing, swing, slam: huge, very slow blows with the widest sweep, and you walk slower while swinging."},
+		"damage": 4.2, "speed": 0.3, "reach": 1.0, "impact": 1.7, "swing_move": 0.45, "mods": {"knock": 0.8},
+		"desc": "Swing, swing, slam: the slowest and hardest blows there are, with the biggest slam. You walk at half speed while swinging."},
 	# Like the dagger.
 	"mallet": {"name": "Mallet", "chain": ["maul_swing", "maul_swing", "maul_slam"],
-		"damage": 1.7, "speed": 0.75, "reach": 0.55, "impact": 0.7, "swing_move": 0.8,
-		"desc": "Swing, swing, slam: very fast for a hammer, with a short reach and lighter blows."},
+		"damage": 1.2, "speed": 1.0, "reach": 0.65, "impact": 0.7, "swing_move": 1.0, "mods": {"knock": -0.5},
+		"desc": "Swing, swing, slam: twice as fast as a maul, with a short reach and light blows, and you keep your full speed."},
 	# Like the rapier: jabs straight ahead, a long way.
 	"greathaft": {"name": "Greathaft", "chain": ["spike_jab", "spike_jab", "maul_slam"],
-		"damage": 2.5, "speed": 0.5, "reach": 1.2, "impact": 0.85, "swing_move": 0.8,
+		"damage": 2.5, "speed": 0.5, "reach": 1.2, "impact": 0.85, "swing_move": 0.7,
 		"desc": "Jab, jab, slam: a head on a long haft that reaches a long way straight ahead."},
 }
 static var HAMMER_IMPACT := 38.0    # the radius of a maul's slam on the floor
@@ -378,6 +396,7 @@ static func hammer_info(id: String) -> Dictionary:
 		"swing_move": float(s.get("swing_move", HAMMER_MOVE)),
 		"desc": str(h.get("desc", s["desc"])),
 		"mods": s.get("mods", {}),
+		"heft": heft("hammer", str(h["shape"])),
 	}
 
 
@@ -410,22 +429,22 @@ static var STAFF_SHAPES := {
 		"desc": "Spray, spray, orb: three sparks at a time for close work, then a big slow orb that bursts wide."},
 	# Crafted (version 121; Claude's numbers: each does what a crook does a second, within a tenth).
 	"fork": {"name": "Fork", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 0.85, "speed": 1.2, "range": 1.0, "size": 1.15,
-		"desc": "Three quicker bolts that splash a little wider, a bit weaker. Like a sabre."},
+		"damage": 0.7, "speed": 1.45, "range": 0.85, "size": 1.3, "swing_move": 0.9, "mods": {"knock": -0.4},
+		"desc": "Three quick, light bolts with a wider splash, cast on quick feet. Like a sabre."},
 	"knot": {"name": "Knot", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 1.3, "speed": 0.8, "range": 1.0, "size": 1.0, "mods": {"knock": 0.4},
-		"desc": "Three slower, heavier bolts that push enemies back. Like a falchion."},
+		"damage": 1.55, "speed": 0.65, "range": 0.95, "size": 1.1, "flight": 0.85, "swing_move": 0.65, "mods": {"knock": 1.0},
+		"desc": "Three slow, heavy bolts that throw enemies back. Like a falchion."},
 	# Found only.
 	#   flight  how fast its bolts fly, as a multiple of STAFF_FLIGHT
 	"wand": {"name": "Shard", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 0.7, "speed": 1.6, "range": 0.6, "size": 0.7, "flight": 1.25,
-		"desc": "Three small, quick bolts that fly fast but not far. Like a dagger."},
+		"damage": 0.45, "speed": 2.2, "range": 0.55, "size": 0.7, "flight": 1.4, "swing_move": 1.0, "mods": {"knock": -0.6},
+		"desc": "A stream of small, quick bolts that fly fast but not far, and you keep your full speed. Like a dagger."},
 	"rod": {"name": "Spire", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 1.2, "speed": 0.8, "range": 1.6, "size": 0.8, "flight": 1.4,
-		"desc": "Three slower, narrow bolts that fly fast and far. Like a rapier."},
+		"damage": 1.65, "speed": 0.6, "range": 1.7, "size": 0.75, "flight": 1.8, "swing_move": 0.7,
+		"desc": "Three slow, strong, narrow bolts that fly very fast and far. Like a rapier."},
 	"orb": {"name": "Orb", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 1.65, "speed": 0.6, "range": 0.85, "size": 1.9, "flight": 0.65,
-		"desc": "Three slow, heavy bolts with a big splash. Like a greatsword."},
+		"damage": 2.5, "speed": 0.4, "range": 0.8, "size": 1.8, "flight": 0.55, "swing_move": 0.5, "mods": {"knock": 0.8},
+		"desc": "Three huge, drifting bolts with an enormous splash, very slow to cast. You walk at half speed while casting. Like a greatsword."},
 }
 ## A bolt is worth this much of a broadsword's hit in the same tier: a little
 ## less than an arrow (BOW_DAMAGE), because it hurts a very small area where it
@@ -588,6 +607,7 @@ static func staff_info(id: String, crystal: String) -> Dictionary:
 		"chain": s["chain"],
 		"damage": both_metals(str(h.get("metal", metal)), metal) * STAFF_DAMAGE * float(s["damage"]),
 		"mods": s.get("mods", {}),
+		"heft": heft("staff", str(h["shape"])),
 		"speed": float(s["speed"]),
 		"reach": 1.0,
 		"range": STAFF_RANGE * float(s["range"]),
@@ -1324,6 +1344,8 @@ static func limb_info(id: String, arrows: String) -> Dictionary:
 		"chain": s["chain"],
 		"damage": both_metals(str(l.get("metal", metal)), metal) * BOW_DAMAGE * float(s["damage"]),
 		"mods": s.get("mods", {}),
+		"heft": heft("bow", str(l["shape"])),
+		"quiver": float(s.get("quiver", 1.0)),
 		"speed": float(s["speed"]),
 		"reach": 1.0,
 		"range": BOW_RANGE * float(s["range"]),
@@ -3083,6 +3105,7 @@ func compute() -> Dictionary:
 		"combos": [],
 		"hit_color": hit_color,
 	}
+	out["heft"] = float(b.get("heft", 1.0))
 	if ranged(kind):
 		out["arrows"] = arrows
 		out["range"] = float(b["range"]) * (1.0 + float(mods.get("range", 0.0)))
@@ -3116,6 +3139,12 @@ func compute() -> Dictionary:
 			cost += float(CAST_MANA.get(m, 0.0))
 		out["mana"] = cost
 		out["hit_color"] = CRYSTALS[arrows]["color"] if CRYSTALS.has(arrows) else Color.WHITE
+	if kind == "bow":
+		out["quiver"] = float(b["quiver"])
+	# What a hit is worth to an ACTIVE rune, which comes round by its own clock and not by how fast you swing: half way
+	# (by the square root) between this type's hit and its kind's middle one's, which is about what it was before the
+	# types were put further apart.
+	out["rune_damage"] = float(out["damage"]) / float(out["heft"])
 	return out
 
 

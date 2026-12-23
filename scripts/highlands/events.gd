@@ -12,8 +12,8 @@ extends Node
 ## the slide sometimes uncovers a vein"). In a narrow way (SLIDE_WIDE tiles across at most, rock on both sides) a few
 ## tiles in front of a player and in plain view: a line and a rumble, then dust and pebbles fall there for SLIDE_WARN
 ## seconds, then the way is rock from side to side, SLIDE_DEEP tiles deep (LandMap.fill: the land's own rock, dug like
-## any other, and saved with the world). Whoever still stands in it is thrown clear and hurt a little (SLIDE_HIT). In
-## SLIDE_VEIN of slides one or two of the fallen tiles are tin or copper, drawn as a vein. The mark stays until the way
+## any other, and saved with the world). Whoever still stands in it is thrown clear and hurt a little (SLIDE_HIT). It is
+## plain rock, never ore (version 142, Darren: "this has to be just rock"). The mark stays until the way
 ## is dug through or SLIDE_LASTS seconds have gone.
 ##
 ## EMBER FALL (Darren's pick: "at night a few forge embers drift down onto the moor and glow until dawn; pick them up
@@ -43,7 +43,6 @@ static var EVERY_MIN := 360.0       # seconds between one event's end and the ne
 static var EVERY_MAX := 600.0       # ... and at most
 const FIRST := 0.5                  # the first comes after this share of that, once the world is opened
 const RETRY := 20.0                 # seconds before trying again when nowhere fitted
-static var SLIDE_VEIN := 0.35       # the share of slides that bring down a vein
 static var SLIDE_HIT := 8.0         # what the rocks do to whoever still stands there
 const SLIDE_WARN := 2.5             # seconds of dust and pebbles before the rocks come down
 const SLIDE_WIDE := 3               # tiles across a way, at most, for a slide
@@ -71,7 +70,6 @@ const EMBER_COLS := [Color("4a1428"), Color("8a2030"), Color("c83c2c"), Color("f
 
 const WORDS := {
 	"slide": "Dust from the rock: a rockslide!",
-	"vein": "The rockslide brought down a vein of %s",
 	"embers": "Embers are falling from the forge onto the moor",
 	"ember": "An ember: %d of %d for an Ember heart",
 	"heart": "An Ember heart: %d more health for good",
@@ -85,7 +83,7 @@ var players: Array = []
 var on := true                      # false: no event starts by itself (the checks start them by hand)
 var running := ""                   # "", "slide" or "embers"
 var next_in := 0.0                  # seconds until the next event (counted while none is running)
-var slide := {}                     # the slide: {tiles: [Vector2i], middle: Vector2 (world), warn, landed, left, ore}
+var slide := {}                     # the slide: {tiles: [Vector2i], middle: Vector2 (world), warn, landed, left}
 var embers: Array = []              # the embers of a fall: {at: Vector2 (world), tile: Vector2i, wait, node}
 var phase := ""
 var started := 0                    # how many events have started (the checks count them)
@@ -188,26 +186,11 @@ func start_slide(near = null) -> bool:
 		var spot := slide_spot(p)
 		if spot.is_empty():
 			continue
-		var ore := -1
-		if dice.randf() < SLIDE_VEIN:
-			ore = LandMap.TIN if dice.randf() < 0.5 else LandMap.COPPER
-			var mid := Nav.tile_of(spot["middle"])
-			if ore == LandMap.COPPER and not map.copper_at(mid.x, mid.y):
-				ore = LandMap.TIN      # (nearer the cave than the Old Quarry there is no copper: version 94)
-		slide = {"tiles": spot["tiles"], "middle": spot["middle"], "warn": SLIDE_WARN, "landed": false, "left": SLIDE_LASTS, "ore": ore}
-		# Which of its tiles bring ore is known from the start (version 137), so its rock can be painted while the
-		# dust falls (land_view.gd `paint_ahead`) and shows the moment it lands.
+		slide = {"tiles": spot["tiles"], "middle": spot["middle"], "warn": SLIDE_WARN, "landed": false, "left": SLIDE_LASTS}
+		# Its rock is painted while the dust falls (version 137: land_view.gd `paint_ahead`), so it shows the moment it lands.
 		var tiles: Array = spot["tiles"]
-		var veined: Array = []
-		if ore >= 0:
-			veined.append(tiles[dice.randi_range(0, tiles.size() - 1)])
-			if dice.randf() < 0.5:
-				var more: Vector2i = tiles[dice.randi_range(0, tiles.size() - 1)]
-				if not veined.has(more):
-					veined.append(more)
-		slide["veined"] = veined
 		if game != null and game.land != null and game.land.has_method("paint_ahead"):
-			game.land.paint_ahead(tiles.map(func(u): return [u, ore if veined.has(u) else LandMap.ROCK]))
+			game.land.paint_ahead(tiles.map(func(u): return [u, LandMap.ROCK]))
 		running = "slide"
 		started += 1
 		_pebble = 0.0
@@ -337,15 +320,14 @@ func _tick_slide(delta: float) -> void:
 		_end()
 
 
-## The rocks come down: the way is rock, whoever stands in it is thrown clear, and perhaps a vein came with it.
+## The rocks come down: the way is rock, whoever stands in it is thrown clear. Plain rock, always
+## (version 142, Darren: "a rockfall fell as ore, this has to be just rock").
 func _land_slide() -> void:
 	slide["landed"] = true
 	if _fall != null and is_instance_valid(_fall):
 		_fall.queue_free()
 	_fall = null
 	var tiles: Array = slide["tiles"]
-	var ore := int(slide["ore"])
-	var veined: Array = slide.get("veined", [])
 	var set := {}
 	for u: Vector2i in tiles:
 		set[u] = true
@@ -360,9 +342,7 @@ func _land_slide() -> void:
 			if not p.is_down:
 				p.take_damage(SLIDE_HIT, slide["middle"], null)
 	for u: Vector2i in tiles:
-		map.fill(u.x, u.y, ore if veined.has(u) else LandMap.ROCK)
-	if not veined.is_empty():
-		map.add_vein(veined, ore)
+		map.fill(u.x, u.y, LandMap.ROCK)
 	if game != null and game.land != null and game.land.has_method("show_ahead"):
 		game.land.show_ahead()             # (painted while the dust fell: version 137)
 	var foes = game.foes if game != null else null
@@ -379,8 +359,6 @@ func _land_slide() -> void:
 	for p in players:
 		if is_instance_valid(p) and p.global_position.distance_to(slide["middle"]) < 420.0:
 			p.shake = maxf(p.shake, 5.0)
-	if ore >= 0:
-		_say(str(WORDS["vein"]) % ("tin" if ore == LandMap.TIN else "copper"))
 
 
 ## The walkable tile nearest `from` that is not one of the slide's.

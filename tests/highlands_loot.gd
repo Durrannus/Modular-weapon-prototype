@@ -14,6 +14,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -448,6 +449,7 @@ func _chest() -> void:
 	var p = g.players[0]
 	_check(loot.chests.size() == g.chest_plan.size() and loot.chests.size() > 5, "the land's chests stand on it (%d)" % loot.chests.size())
 	var planned := LootPlan.make(WorldGen.make(424242), FoePlan.make(g.map))
+	DenPlan.move_chest(g.map, g.den_plan, planned)     # (the Hound Den's chest stands at the end of its tunnels)
 	planned.append_array(g.crown_plan.get("chests", []))
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
@@ -767,7 +769,7 @@ func _drops() -> void:
 	var memory: int = purse.memory
 	var said: float = loot.said_until
 	loot.foe_died(again)
-	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_bell") == 1 and not drops.has("horn_bell") and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
+	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_mouthpiece") == 1 and not drops.has("horn_mouthpiece") and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
 	again.summoned = true
 	memory = purse.memory
 	var coins: int = purse.coins
@@ -1968,10 +1970,10 @@ func _ground() -> void:
 		await _frames(3)
 		_check(bag1.count("copper_bar") == 3 and not drops.has("copper_bar"), "whoever walks over it with room has it: here the other player")
 	# The world keeps what lies on it.
-	drops.drop("horn_bell", 1, home + Vector2(60, 30))
+	drops.drop("horn_mouthpiece", 1, home + Vector2(60, 30))
 	drops.drop(Rarity.part_thing("rapier~rare~bronze~5"), 1, home + Vector2(-60, 30))
 	var data: Array = g._world_now().get("drops")
-	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_bell") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
+	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_mouthpiece") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
 		"what lies on the ground is in the world's save (%s)" % [data])
 	var buttons: int = g.interactables.filter(func(it): return it.has("ink")).size()
 	drops.set_data(data + [{"item": "crown", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": "part:nope:1", "n": 1, "x": 4, "y": 4}])
@@ -1981,7 +1983,7 @@ func _ground() -> void:
 	g = _game(424242, 1, false, [], world)
 	await _frames(5)
 	_check(str(g.loot.drops.data()) == str(data), "played again, it all lies where it lay (%s)" % [g.loot.drops.data()])
-	# The Warhorn's bell lying there: the Den's elite drops no second one, and somebody who carries it cannot take another.
+	# The Warhorn's mouthpiece lying there: the Den's elite drops no second one, and somebody who carries it cannot take another.
 	var again = Make.make("hound", true)
 	again.set_meta("horn", true)
 	g.world.add_child(again)
@@ -1989,10 +1991,10 @@ func _ground() -> void:
 	Loot.ELITE_GIFT = 0.0
 	g.loot.foe_died(again)
 	again.queue_free()
-	_check(g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell").size() == 1, "a piece that lies on the ground is not dropped a second time")
-	var bell: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell")[0]
-	g.tools.bag_of(0).put_back("horn_bell")
-	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_bell") == 1 and g.loot.drops.has("horn_bell"), "whoever carries that piece already leaves it lying")
+	_check(g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_mouthpiece").size() == 1, "a piece that lies on the ground is not dropped a second time")
+	var bell: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_mouthpiece")[0]
+	g.tools.bag_of(0).put_back("horn_mouthpiece")
+	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_mouthpiece") == 1 and g.loot.drops.has("horn_mouthpiece"), "whoever carries that piece already leaves it lying")
 	Loot.ELITE_GIFT = gift_chance
 	Loot.ELITE_PART = part_chance
 	Loot.ENEMY_PART = enemy_part

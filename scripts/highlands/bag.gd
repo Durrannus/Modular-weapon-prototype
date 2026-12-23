@@ -38,13 +38,13 @@ const PACKS := [
 
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
-	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank"]
+	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread",
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
@@ -73,11 +73,17 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
-	"horn_bell": "The Rusted Warhorn's bell, from the white hound. Take all three pieces to the forge to make the horn.",
-	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the roost's best thrower. Take all three to the forge.",
+	"horn_bell": "The Rusted Warhorn's bell, from the caravan's slinger. Take all three pieces to the forge to make the horn.",
+	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the white hound. Take all three to the forge.",
 	"chest": "Made at the workbench, or taken up with the pickaxe. Put it on the bar and use it at your base or on a floor you laid: it stands there and holds things.",
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
+	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
+	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
+	# The Hound Den (den.gd, nib.gd).
+	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
+	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
+	"shovel": "Carry it with you: where Nib has scraped the ground open, you can dig.",
 	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.
 	"wall_wood": "Put it on the bar and use it: a wall on open ground, or a wooden covering on standing rock.",
 	"wall_stone": "Put it on the bar and use it: a wall on open ground, or a stone covering on standing rock.",
@@ -98,7 +104,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 const USED := ["potion"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.

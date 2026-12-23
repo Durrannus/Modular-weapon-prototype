@@ -22,6 +22,7 @@ const Net := preload("res://scripts/net/net.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Lab := preload("res://scripts/lab.gd")
 const Settings := preload("res://scripts/settings.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Save := preload("res://scripts/save.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
@@ -45,6 +46,7 @@ func _ready() -> void:
 	# a lab line wins over a setting.
 	Settings.start()
 	Lab.start()
+	LandHelper.find()             # (the land helper is looked for once, here: the corner says so if it is missing)
 	var args := OS.get_cmdline_user_args()
 	if "cave" in args:
 		_start("cave", [])

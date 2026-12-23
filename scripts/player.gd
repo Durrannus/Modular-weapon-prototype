@@ -222,6 +222,7 @@ var tool_move := 1.0           # walking speed while it swings
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
 var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
                                # feet}; {}: none (the old crew), the tool is drawn in the hand as before
+const TOOL_BREATH := 8.0       # eighths of a breath in a second while a tool is held still (as the standing strips)
 const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging tool's frame goes on walking legs
 ## The weapon on the equipment bar (version 96, tools.gd): while a tool or a thing of the bar is picked, the weapon is
 ## not in the hand. It is not drawn and does not swing (the attack button is the tool's), but it is not changed
@@ -229,6 +230,10 @@ const TOOL_STRIDE := 15.0      # the body's real speed above which a swinging to
 ## and goes off at once (Claude's choice).
 var stowed := false
 var unstow := Callable()
+## Something heavy in both arms (the Old Quarry's blasting kegs, quarry.gd): no blow, no rune, no tool (tools.gd),
+## and walking at `burden` of your speed. Whoever hands it to you says so each tick.
+var hands_full := false
+var burden := 1.0
 
 ## Screen shake goes to the shared camera.
 var shake: float:
@@ -610,6 +615,8 @@ func set_weapon(stats: Dictionary) -> void:
 	cast_weak = false
 	dodge_arrow = false
 	snipe_button = -1
+	rune_shot = {}
+	rune_loosed = -9.0
 	ability_charge = [1.0, 1.0, 1.0]
 	ability_wait = [0.0, 0.0, 0.0]
 	_reset_combo()
@@ -667,6 +674,7 @@ func _physics_process(delta: float) -> void:
 	if is_down:
 		_stop_hold(true)
 		snipe_button = -1
+		rune_shot = {}
 		_drop_steady()
 		_drop_momentum()
 		_end_bulwark(true)
@@ -693,12 +701,14 @@ func _physics_process(delta: float) -> void:
 		move = _whirl_way()
 
 	# Walking: a few frames to get going and to stop, so it has weight without lag.
-	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0)))
+	var speed := MOVE_SPEED * PACE * (1.0 + float(weapon.get("move_speed", 0.0))) * burden
 	var target := move * speed
 	if hold_button >= 0:
 		target *= SwingBuild.LANCE_MOVE if _beaming() else HOLD_MOVE
 	elif snipe_button >= 0:
 		target *= SwingBuild.SNIPE_MOVE
+	elif not rune_shot.is_empty():
+		target *= float(weapon.get("swing_move", SwingBuild.SWING_MOVE))
 	elif current_step >= 0:
 		# Barely slowed while swinging; the blade's shape can change that.
 		target *= float(weapon.get("swing_move", SwingBuild.SWING_MOVE))
@@ -729,7 +739,8 @@ func _physics_process(delta: float) -> void:
 		var kept: Vector2 = rig.leash(self, global_position)
 		if kept != global_position:
 			global_position = kept
-	walk_phase += delta * 14.0 * clampf(velocity.length() / MOVE_SPEED, 0.55, 1.3)
+	if hit_pause <= 0.0:      # (planted for a landed finisher: the legs hold the step they are on)
+		walk_phase += delta * 14.0 * clampf(velocity.length() / MOVE_SPEED, 0.55, 1.3)
 
 	_update_steady(delta, move)
 	_update_combat(delta)
@@ -781,7 +792,7 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	if current_step >= 0 and hit_time >= 0.0 and _ranged():
 		anim_dir = aim_dir
 		face_dir = aim_dir
-	if snipe_button >= 0:
+	if _drawing_rune():
 		anim_dir = aim_dir
 		face_dir = aim_dir
 		face_linger = FACE_LINGER
@@ -865,6 +876,12 @@ func _knock_of(info: Dictionary) -> float:
 	return k
 
 
+## How weighty this weapon's type is to swing or shoot (SwingBuild.heft: 1.0 for its kind's middle type, 0.67 for a
+## dagger, 1.5 for a greatsword): a heavy one sounds lower, shakes the screen more and stops what it hits for longer.
+func _heft() -> float:
+	return maxf(float(weapon.get("heft", 1.0)), 0.1)
+
+
 func armed() -> bool:
 	return weapon.has("blade") and not _steps().is_empty()
 
@@ -887,7 +904,7 @@ func _ranged() -> bool:
 
 
 func _update_combat(delta: float) -> void:
-	if frozen or not armed() or stowed:
+	if frozen or not armed() or stowed or hands_full:
 		attack_buffered = false
 		queued = false
 		if current_step >= 0:
@@ -898,7 +915,7 @@ func _update_combat(delta: float) -> void:
 	# One press, one swing. A press during a swing (or a dodge) queues the next one;
 	# holding the button keeps the chain going.
 	if input.attack_pressed:
-		if dodge_timer > 0.0 or hold_button >= 0 or snipe_button >= 0 or not leap_landing.is_empty():
+		if dodge_timer > 0.0 or hold_button >= 0 or _drawing_rune() or not leap_landing.is_empty():
 			attack_buffered = true
 		elif current_step >= 0:
 			queued = true
@@ -909,7 +926,7 @@ func _update_combat(delta: float) -> void:
 		held = false
 	# (No swinging in the middle of a Whirlwind or a Leap: the swing starts as it ends.)
 	# (A bow reloading can't shoot: version 107.)
-	if current_step < 0 and dodge_timer <= 0.0 and hold_button < 0 and snipe_button < 0 and leap_landing.is_empty() and not _reloading_bow() and (input.attack_pressed or attack_buffered or held):
+	if current_step < 0 and dodge_timer <= 0.0 and hold_button < 0 and not _drawing_rune() and leap_landing.is_empty() and not _reloading_bow() and (input.attack_pressed or attack_buffered or held):
 		attack_buffered = false
 		_start_step()
 
@@ -1073,7 +1090,7 @@ func _do_move(move: String) -> void:
 	var dmg: float = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info) * (1.0 + momentum_bonus())
 	var knock: float = _knock_of(info) * (1.0 + 0.5 * held_share)
 	var stun: float = float(info.get("stun", 0.12)) * ((1.0 + float(weapon.get("finisher_stun", 0.0))) if _on_finisher() else 1.0)
-	var freeze: float = float(info.get("freeze", 0.05))
+	var freeze: float = float(info.get("freeze", 0.05)) * _heft()
 	var dir := anim_dir
 	var hit_list: Array = []
 
@@ -1124,21 +1141,21 @@ func _do_move(move: String) -> void:
 	_fx_root().add_child(fx)
 	fx.global_position = global_position
 
-	Sfx.play(self, "swing", -14.0, 0.55 if _is_hammer() else 1.0)
+	Sfx.play(self, "swing", -14.0, (0.55 if _is_hammer() else 1.0) / _heft())
 	var finisher := current_step == _steps().size() - 1 and _steps().size() > 1
 	if _is_hammer() and not finisher:
 		# Every blow of a hammer is felt, not only the last.
-		shake = maxf(shake, 5.0 if hits > 0 else 2.0)
+		shake = maxf(shake, (5.0 if hits > 0 else 2.0) * _heft())
 	var fired: Array = []   # the runes this swing set off
 	if finisher:
 		# A finisher that connects lands loud: you plant for a moment, the screen
 		# shakes and it thumps. A miss is just a swing. Nothing else in the game stops.
 		if hits > 0:
-			shake = maxf(shake, maxf(10.0, float(info.get("shake", 0.0))))
+			shake = maxf(shake, maxf(10.0, float(info.get("shake", 0.0))) * _heft())
 			# (Shorter on a fast blade, longer on a slow one, so the pause never
 			# changes how one shape's damage a second compares with another's.)
 			hit_pause = FINISHER_PAUSE / _speed()
-			Sfx.play(self, "finisher", -4.0)
+			Sfx.play(self, "finisher", -4.0, 1.0 / _heft())
 		else:
 			# (A hammer's slam still lands on the floor.)
 			shake = maxf(shake, 5.0 if shape == "impact" else 2.5)
@@ -1148,7 +1165,7 @@ func _do_move(move: String) -> void:
 		if roles != null and hits > 0:
 			roles.finisher(self, hit_list)
 	if hits > 0:
-		Sfx.play(self, "thud" if _is_hammer() else "hit", -5.0 if _is_hammer() else -8.0)
+		Sfx.play(self, "thud" if _is_hammer() else "hit", -5.0 if _is_hammer() else -8.0, 1.0 / _heft())
 		fired.append_array(_trigger("hit", hit_list))
 		_hit_refund()
 	# Ghostwield: the ghost sword copies this swing a moment later, from the other side.
@@ -1189,8 +1206,8 @@ func _loose(info: Dictionary) -> void:
 		a.damage = float(weapon.get("damage", 4.0)) * float(info["power"]) * _hold_power(info)
 		a.knock = _knock_of(info) * (1.0 + 0.5 * held_share)
 		a.stun = float(info.get("stun", 0.1))
-		a.freeze = float(info.get("freeze", 0.03))
-		a.heavy = info.get("big", false)
+		a.freeze = float(info.get("freeze", 0.03)) * _heft()
+		a.heavy = info.get("big", false) or _heft() > 1.4
 		a.finisher = finisher
 		a.kind = str(weapon.get("arrows", "wooden_arrows"))
 		a.crit = float(weapon.get("crit", 0.05))
@@ -1229,7 +1246,7 @@ func _loose(info: Dictionary) -> void:
 	if snap != null:
 		snap.follow = self
 		snap.follow_offset = pose_hand
-	Sfx.play(self, "bow", -5.0 if a.heavy else -9.0, 0.8 if a.heavy else 1.0)
+	Sfx.play(self, "bow", -5.0 if a.heavy else -9.0, (0.8 if a.heavy else 1.0) / _heft())
 	squash = Vector2(1.06, 0.95) if a.heavy else Vector2(1.03, 0.98)
 	var fired: Array = []
 	if finisher:
@@ -1240,6 +1257,13 @@ func _loose(info: Dictionary) -> void:
 
 
 ## The quiver (version 107) ------------------------------------------------------------------------------------------
+## How many arrows this bow has before a reload: QUIVER for a shortbow, more for a quick bow and fewer for a slow one
+## (its shape's "quiver", 22 December 2026), so each spends the same share of a fight reloading.
+func quiver_most() -> int:
+	return maxi(roundi(float(QUIVER) * float(weapon.get("quiver", 1.0))), 1) if QUIVER > 0 else 0
+
+
+var quiver_of := 0          # ... out of this many (another bow's quiver holds another number: the same share is left)
 var quiver := -1            # shots left (-1: full, worked out from QUIVER when first asked)
 var reload_t := 0.0         # seconds of the reload still to go (0: not reloading)
 var reload_queued := false  # the reload button pressed mid-shot: it starts when the shot ends
@@ -1247,8 +1271,13 @@ var reload_queued := false  # the reload button pressed mid-shot: it starts when
 
 ## Shots left in the quiver.
 func quiver_left() -> int:
-	if quiver < 0 or quiver > int(QUIVER):
-		quiver = maxi(int(QUIVER), 0)
+	var most := quiver_most()
+	if _is_bow() and quiver_of != most:
+		if quiver > 0 and quiver_of > 0:
+			quiver = maxi(roundi(float(quiver) * float(most) / float(quiver_of)), 1)
+		quiver_of = most
+	if quiver < 0 or quiver > most:
+		quiver = maxi(most, 0)
 	return quiver
 
 
@@ -1258,12 +1287,12 @@ func reloading() -> bool:
 
 
 func _reloading_bow() -> bool:
-	return _is_bow() and reload_t > 0.0 and int(QUIVER) > 0
+	return _is_bow() and reload_t > 0.0 and quiver_most() > 0
 
 
 ## A plain shot takes one from the quiver; the last one starts the reload.
 func _spend_arrow() -> void:
-	if int(QUIVER) <= 0:
+	if quiver_most() <= 0:
 		return
 	quiver = maxi(quiver_left() - 1, 0)
 	if quiver == 0 and reload_t <= 0.0:
@@ -1313,13 +1342,13 @@ func _update_quiver(delta: float) -> void:
 		reload_t -= delta
 		if reload_t <= 0.0:
 			reload_t = 0.0
-			quiver = maxi(int(QUIVER), 0)
+			quiver = maxi(quiver_most(), 0)
 			Sfx.play(self, "click", -8.0, 1.25)
-	if int(QUIVER) <= 0 or not _is_bow() or stowed or is_down:
+	if quiver_most() <= 0 or not _is_bow() or stowed or is_down:
 		reload_queued = false
 		return
 	# (On a controller Y also uses what you stand at: then it is that, not a reload.)
-	if input.reload_pressed and not (interact_ready and input.using_pad) and reload_t <= 0.0 and quiver_left() < int(QUIVER):
+	if input.reload_pressed and not (interact_ready and input.using_pad) and reload_t <= 0.0 and quiver_left() < quiver_most():
 		reload_queued = true
 	if reload_queued and current_step < 0 and reload_t <= 0.0:
 		_start_reload()
@@ -1466,7 +1495,7 @@ func _cast(info: Dictionary) -> void:
 	var flash := _strip("cast_flash", _crystal_world(), dir.angle(), 1.4 if heavy else 1.0)
 	if flash != null:
 		flash.modulate = weapon.get("hit_color", Color.WHITE)
-	Sfx.play(self, "cast", -7.0 if heavy else -11.0, (0.75 if heavy else 1.0) * (1.3 if weak else 1.0))
+	Sfx.play(self, "cast", -7.0 if heavy else -11.0, (0.75 if heavy else 1.0) * (1.3 if weak else 1.0) / _heft())
 	squash = Vector2(1.05, 0.96) if heavy else Vector2(1.02, 0.99)
 	var fired: Array = []
 	if finisher:
@@ -1511,7 +1540,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.small = kind == "bolt" and a.splash <= SwingBuild.BOLT_SPLASH * size + 0.01
 	if kind == "bolt" or kind == "spark":
 		a.pierce = int(weapon.get("pierce", 0))     # (a spike crystal's bolt goes on through one enemy, version 101)
-	a.big = float(over.get("size", 1.0))
+	a.big = size                                  # (drawn as big as it hits)
 	if over.get("glow", false):
 		a.halo = "overflow_glow"
 	get_parent().add_child(a)
@@ -1630,6 +1659,29 @@ var steady_rune := {}         # what the bow's Steady Aim runes come to ({} with
 var steady_full := false      # it is at its most (said once, when it gets there)
 var steady_arrows := 0        # Saved Up on Steady Aim: arrows loosed at full speed
 var dodge_arrow := false      # the next arrow is the first one after a dodge (Pierce with On Dodge)
+## A BOW RUNE IS DRAWN AND SHOT (22 December 2026, Darren: "no shoot animation on some bow skills"): Volley and Arrow
+## Rain used to leave the bow the moment their button went down while the body just stood there. Now the press draws
+## the bow (the approved shot's own frames) for RUNE_DRAW seconds and the arrows leave on its hit frame, wherever you
+## aim then. As with Snipe, a dodge drops the shot and it isn't used up. {b: the button, t: how long it has been drawn}.
+static var RUNE_DRAW := 0.26
+var rune_shot := {}
+## And whatever a rune looses (a Snipe let go, an arrow of a dodge's, the two above) shows the shot's own follow-through
+## for RUNE_AFTER seconds, unless a blow of your own takes over.
+const RUNE_AFTER := 0.34
+## With a bow the first RUNE_RELEASE of it is the release: he still aims, the arrow gone and the string straight. Then
+## the approved frames after the shot, each until its time here (the first of them is the bow coming down).
+const RUNE_RELEASE := 0.1
+const RUNE_COMES_DOWN := [0.24, 0.28, 0.31, 0.34]
+const RUNE_SHOWS := ["quake", "nova", "spectre"]      # a hammer's and a staff's runes that show their blow's end as they go off
+var _blow_shown := ""       # the drawn blow of the last step (BLOW_ART), kept while it eases back to standing
+var rune_loosed := -9.0
+
+
+## A bow being drawn for a rune: Snipe's long draw, or the short one of a Volley or an Arrow Rain.
+func _drawing_rune() -> bool:
+	return snipe_button >= 0 or not rune_shot.is_empty()
+
+
 var snipe_button := -1        # the button whose Snipe is being drawn (-1: none)
 var snipe_t := 0.0            # how long it has been held
 var snipe_perfect := false    # the last one was let go in the sweet spot
@@ -1872,7 +1924,7 @@ func _update_steady(delta: float, move: Vector2) -> void:
 		_drop_steady()
 		return
 	# It only builds while you are shooting (drawing a Snipe counts).
-	if current_step >= 0 or snipe_button >= 0:
+	if current_step >= 0 or _drawing_rune():
 		_add_steady(float(steady_rune["rate"]) * delta)
 
 
@@ -1902,7 +1954,7 @@ func steady_step() -> int:
 ## Volley: a fan of arrows from the bow. Up close all of them hit one enemy.
 func _volley(size: float, power: float, col: Color, split := false) -> void:
 	var n := SwingBuild.volley_arrows(size)
-	var dmg := float(weapon.get("damage", 8.0)) * SwingBuild.VOLLEY_DAMAGE * power
+	var dmg := _rune_worth("volley") * SwingBuild.VOLLEY_DAMAGE * power
 	for k in n:
 		var a := _rune_arrow("volley", aim_dir.rotated((float(k) - float(n - 1) * 0.5) * SwingBuild.VOLLEY_SPREAD), dmg, col)
 		a.knock = 200.0
@@ -1923,7 +1975,7 @@ func _volley(size: float, power: float, col: Color, split := false) -> void:
 ## it flew (see _rune_arrow_hit).
 func _snipe_shot(power: float, col: Color, dir := Vector2.ZERO, fast := 1.0) -> void:
 	var d := aim_dir if dir == Vector2.ZERO else dir      # (Split's later shots keep the first one's line, version 110)
-	var a := _rune_arrow("snipe", d, float(weapon.get("damage", 8.0)) * power, col)
+	var a := _rune_arrow("snipe", d, _rune_worth("snipe") * power, col)
 	a.speed = float(a.speed) * 1.6 * fast
 	a.left = float(a.left) * SwingBuild.SNIPE_RANGE
 	a.knock = 380.0
@@ -1945,6 +1997,7 @@ func _snipe_shot(power: float, col: Color, dir := Vector2.ZERO, fast := 1.0) -> 
 func _loosed_by_rune(dir: Vector2) -> void:
 	bow_loosed = game_time
 	if current_step < 0:
+		rune_loosed = game_time
 		face_dir = dir
 		face_linger = FACE_LINGER
 		return_from = [dir.angle(), _bow_aim_hand(dir)]
@@ -2341,7 +2394,7 @@ func _quake(size: float, power: float, col: Color, at := Vector2.INF, dir := Vec
 		length = at.distance_to(stop["position"])
 	var run := length / maxf(SwingBuild.QUAKE_SPEED, 1.0)
 	quakes.append({"from": from, "dir": dir, "length": length, "front": 0.0, "half": SwingBuild.QUAKE_WIDTH * size,
-		"dmg": float(weapon.get("damage", 8.0)) * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}, "stun": stun})
+		"dmg": _rune_worth("quake") * SwingBuild.QUAKE_DAMAGE * power, "col": col, "size": size, "struck": {}, "stun": stun})
 	# The crack itself, cut into the floor as it runs, and rock thrown up along it as the front passes.
 	var crack := RuneFx.new()
 	crack.kind = "crack"
@@ -3105,7 +3158,7 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 		ring.life = 0.3
 		_fx_root().add_child(ring)
 		ring.global_position = centre
-	var dmg := float(weapon.get("damage", 8.0)) * SwingBuild.NOVA_DAMAGE * power
+	var dmg := _rune_worth("nova") * SwingBuild.NOVA_DAMAGE * power
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -3200,13 +3253,13 @@ func _lance_pulse(size: float, power: float, col: Color, stage: int, split := fa
 			var o = side["enemy"]
 			if o != null:
 				_dealt()
-				o.take_hit(float(weapon.get("damage", 8.0)) * SwingBuild.LANCE_DAMAGE * float(stage) * power, d, 30.0 * float(stage), false, col, 0.12, 0.0)
+				o.take_hit(_rune_worth("lance") * SwingBuild.LANCE_DAMAGE * float(stage) * power, d, 30.0 * float(stage), false, col, 0.12, 0.0)
 	var e = scan["enemy"]
 	if e == null:
 		Sfx.play(self, "cast", -15.0, 0.7 + 0.15 * float(stage))
 		return false
 	_dealt()
-	e.take_hit(float(weapon.get("damage", 8.0)) * SwingBuild.LANCE_DAMAGE * float(stage) * power, aim_dir, 30.0 * float(stage), false, col, 0.12, 0.0)
+	e.take_hit(_rune_worth("lance") * SwingBuild.LANCE_DAMAGE * float(stage) * power, aim_dir, 30.0 * float(stage), false, col, 0.12, 0.0)
 	shake = maxf(shake, 1.5 + 1.5 * float(stage))
 	Sfx.play(self, "cast", -10.0, 0.7 + 0.15 * float(stage))
 	return true
@@ -3371,7 +3424,7 @@ func _summon_spectre(effects: Array) -> void:
 		count = SwingBuild.SPLIT_WAYS
 		power *= SwingBuild.SPECTRE_SPLIT
 	# On Dodge: a burst worth a bolt of this staff from a half-strength ghost, two from a whole one.
-	var burst := float(weapon.get("damage", 8.0)) * SwingBuild.SPECTRE_BURST * power / SwingBuild.SPECTRE_POWER if bursts else 0.0
+	var burst := _rune_worth("spectre") * SwingBuild.SPECTRE_BURST * power / SwingBuild.SPECTRE_POWER if bursts else 0.0
 	var who := _spectre_target()
 	who.take_spectre(self, time, power, SwingBuild.SPLIT_WAYS if split else clampi(count, 1, SwingBuild.MAX_COUNT), burst, split)
 	_word_up("SPECTRE!" if power < 1.0 else "SPECTRE x2!", GHOST_COLOR)
@@ -3909,6 +3962,15 @@ const SPLIT_SHARDS := 60.0       # Shards: the three bursts spray this many degr
 var split_later: Array = []      # Split's pieces still to come: Snipe's later shots, a Whirlwind's small ones [{at, kind, ...}]
 
 
+## What one hit of this weapon is worth to a rune. An active rune comes round by its own clock, not by how fast you
+## swing, so it asks "rune_damage" (SwingBuild.compute): with the types' damage a hit so far apart (22 December 2026) a
+## greatsword's Leap would otherwise hit five times as hard as a dagger's. A passive rune goes off as your blows land,
+## so it stays a share of the blow.
+func _rune_worth(id: String) -> float:
+	var hit := float(weapon.get("damage", 8.0))
+	return float(weapon.get("rune_damage", hit)) if str(SwingBuild.FITTINGS.get(id, {}).get("trigger", "")) == "active" else hit
+
+
 ## Is the rune at `effect` split?
 func _split(effect: int) -> bool:
 	var effects: Array = weapon.get("effects", [])
@@ -3995,7 +4057,7 @@ func _shed_whirlwinds(size: float, power: float, col: Color, ghost := false) -> 
 		w.life = SwingBuild.SPLIT_DRIFT_TIME
 		w.drift = d * SwingBuild.SPLIT_DRIFT
 		w.color = col
-		w.damage = float(weapon.get("damage", 8.0)) * WHIRLWIND_DAMAGE * power * SwingBuild.SPLIT_POWER
+		w.damage = _rune_worth("whirlwind") * WHIRLWIND_DAMAGE * power * SwingBuild.SPLIT_POWER
 		w.knock = 160.0 * size
 		_fx_root().add_child(w)
 		if ghost:
@@ -4105,7 +4167,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 	var size: float = q["size"]
 	var power: float = q["power"]
 	var col: Color = GHOST_COLOR if ghost else SwingBuild.FITTINGS[id]["color"]
-	var dmg := float(weapon.get("damage", 8.0))
+	var dmg := _rune_worth(id)
 	match id:
 		"shockwave":
 			# (Split, version 110: three smaller waves in a spread, each weaker.)
@@ -4435,7 +4497,18 @@ func _update_abilities(delta: float) -> void:
 				Sfx.play(self, "click", -6.0, 1.8)
 			if not input.ability_held[snipe_button] or snipe_t >= SwingBuild.SNIPE_HOLD:
 				_loose_snipe()
-	if frozen or not armed() or dodge_timer > 0.0:
+	if not rune_shot.is_empty():
+		if int(rune_shot["b"]) >= list.size() or frozen or dodge_timer > 0.0 or not armed() or stowed or hands_full:
+			rune_shot = {}
+		else:
+			rune_shot["t"] = float(rune_shot["t"]) + delta
+			if float(rune_shot["t"]) >= RUNE_DRAW - 0.0001:
+				var b: int = rune_shot["b"]
+				rune_shot = {}
+				if ability_ready(b):
+					_rune_off(b)
+					_run_rune_queue()      # this tick: the arrows leave as the string does
+	if frozen or not armed() or dodge_timer > 0.0 or hands_full:
 		return
 	# A rune's button while a tool is in the hand: the weapon comes back to the hand, and the rune goes off.
 	if stowed:
@@ -4460,6 +4533,7 @@ func _update_abilities(delta: float) -> void:
 		if a["use"] == "charge":
 			# Drawing a Snipe drops the shot you were in the middle of.
 			if snipe_button < 0:
+				rune_shot = {}
 				_stop_hold(true)
 				_reset_combo()
 				hit_pause = 0.0
@@ -4477,23 +4551,42 @@ func _update_abilities(delta: float) -> void:
 			hold_side = -swing_side
 			hold_turns = 0
 			_start_turn(b)
+		elif _is_bow() and RUNE_DRAW > 0.0:
+			# The bow is drawn first, then it goes (`rune_shot`). It drops the shot you were in the middle of.
+			if not _drawing_rune():
+				_reset_combo()
+				hit_pause = 0.0
+				rune_shot = {"b": b, "t": 0.0}
+				bow_from = [pose_angle, pose_hand]
+				Sfx.play(self, "swing", -14.0, 0.8)
 		else:
-			ability_charge[b] = 0.0
-			ability_used[b] = game_time
-			if ability_mana(b) > 0.0:
-				mana = maxf(mana - ability_mana(b), 0.0)
-				mana_rest = 0.0
-			if a["id"] == "ghostwield":
-				_summon_ghost(b, a["effects"])
-				continue
-			if a["id"] == "spectre":
-				_summon_spectre(a["effects"])
-				continue
-			for i in a["effects"]:
-				var e: Dictionary = weapon["effects"][i]
-				var gap := _repeat_gap(str(e["id"]), "")
-				for n in (1 if _fires_once(str(e["id"])) else int(e["count"])):
-					_queue_rune(i, game_time + n * gap, float(e["size"]), [], float(e.get("power", 1.0)), false, "", false, n)
+			_rune_off(b)
+
+
+## A press rune goes off: its button's meter and mana are spent and its runes are set going.
+func _rune_off(b: int) -> void:
+	var a: Dictionary = _abilities()[b]
+	ability_charge[b] = 0.0
+	ability_used[b] = game_time
+	if ability_mana(b) > 0.0:
+		mana = maxf(mana - ability_mana(b), 0.0)
+		mana_rest = 0.0
+	if str(a["id"]) in RUNE_SHOWS and current_step < 0:
+		# (These go off at once, as they always did; the body now shows the blow that sends them. Claude's.)
+		rune_loosed = game_time
+		face_dir = aim_dir
+		face_linger = FACE_LINGER
+	if a["id"] == "ghostwield":
+		_summon_ghost(b, a["effects"])
+		return
+	if a["id"] == "spectre":
+		_summon_spectre(a["effects"])
+		return
+	for i in a["effects"]:
+		var e: Dictionary = weapon["effects"][i]
+		var gap := _repeat_gap(str(e["id"]), "")
+		for n in (1 if _fires_once(str(e["id"])) else int(e["count"])):
+			_queue_rune(i, game_time + n * gap, float(e["size"]), [], float(e.get("power", 1.0)), false, "", false, n)
 
 
 ## Every Hit on an active rune (Darren, 11 November): a swing that lands takes a
@@ -4682,7 +4775,7 @@ func _ghost_swing(g: Dictionary) -> void:
 func _ghost_dodge_cut(power: float) -> void:
 	var a := dodge_from
 	var b := dodge_from + dodge_dir * DODGE_SPEED * DODGE_TIME
-	var dmg := float(weapon.get("damage", 8.0)) * SwingBuild.ghost_power(power)
+	var dmg := _rune_worth("ghostwield") * SwingBuild.ghost_power(power)
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -4907,7 +5000,7 @@ func _run_leap() -> void:
 		return
 	var reach := _hit_reach() * (1.0 + 0.25 * (size - 1.0))
 	var half_arc := deg_to_rad(70.0)
-	var dmg := float(weapon.get("damage", 8.0)) * LEAP_DAMAGE * float(l["power"])
+	var dmg := _rune_worth("leap") * LEAP_DAMAGE * float(l["power"])
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -5497,6 +5590,7 @@ func carry(how: String, flip: bool, grip: Texture2D) -> void:
 	if how != "" and carried == "":
 		_stop_hold(true)
 		snipe_button = -1
+		rune_shot = {}
 		current_step = -1
 		dodge_timer = 0.0
 		lunge_timer = 0.0
@@ -5574,12 +5668,13 @@ func _carried_now() -> Dictionary:
 		"scale": Vector2(-px if carried_flip else px, px)}
 
 
-## The body's flash: red when hurt, white while it blinks (the forearms of a hold flash with it).
+## The body's flash: red when hurt, and dimmed by turns for the moment nothing can hurt it again (the forearms of a hold
+## flash with it). It went a glaring white by turns until version 142 (Darren: "player has some sort of glow on them").
 func _flash_tint() -> Color:
 	if hurt_flash > 0.0:
 		return Color(3.0, 1.2, 1.2)
 	if invuln > 0.0 and dodge_timer <= 0.0 and int(invuln * 20.0) % 2 == 0:
-		return Color(2.0, 2.0, 2.0)
+		return Color(0.60, 0.60, 0.68) if carried == "" else Color.WHITE
 	return Color.WHITE
 
 
@@ -5670,7 +5765,7 @@ func quiver_side() -> float:
 
 ## Is a bow's count of arrows to be shown (by the character, or on the HUD above the ability bar)?
 func quiver_shown() -> bool:
-	return int(QUIVER) > 0 and _is_bow() and not stowed and not is_down and armed()
+	return quiver_most() > 0 and _is_bow() and not stowed and not is_down and armed()
 
 
 func _draw_quiver() -> void:
@@ -5800,16 +5895,25 @@ func _body_now() -> Dictionary:
 		return tf
 	var h := _held()
 	if not h.is_empty():
+		# A STEADY BODY (22 December 2026, Darren: "the character wobbles when attacking with the hammer"): the approved
+		# frames are drawn as they are. The lean and the squash of the old crew's blows (the hammer rocked the whole
+		# picture 9 degrees back and forward and pulled it a tenth taller and wider, blow after blow) are not laid on them.
+		h = _blow_look(h)
 		var hf := _held_frame(h)
+		var row := int(hf[0])
+		var col := int(hf[1])
 		var cell: Vector2 = h["cell"]
 		var hpx := _body_px()
-		var out := {"tex": h["tex"], "glow": null, "anim": "held", "frame": int(hf[1]),
-			"src": Rect2(float(hf[1]) * cell.x, float(hf[0]) * cell.y, cell.x, cell.y),
-			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": lean,
-			"scale": Vector2(hpx * squash.x * (-1.0 if hf[2] else 1.0), hpx * squash.y)}
+		var out := {"tex": h["tex"], "glow": null, "anim": "held", "frame": col,
+			"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y),
+			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": 0.0,
+			"scale": Vector2(hpx * (-1.0 if hf[2] else 1.0), hpx)}
+		var step := -1
 		if not (h["hand"] as Dictionary).is_empty():
-			var step := _stride_step(h, int(hf[0]), int(hf[1]))
-			out["layers"] = HandArt.layers(h["hand"], int(hf[0]), int(hf[1])) if step < 0 else HandArt.stride(h["hand"], int(hf[0]), int(hf[1]), step)
+			step = _stride_step(h, row, col)
+			out["layers"] = HandArt.layers(h["hand"], row, col) if step < 0 else HandArt.stride(h["hand"], row, col, step)
+		if step < 0 and str(h.get("blow", "")) == "":
+			out["origin"] = (out["origin"] as Vector2) - HeldArt.steady(character, str(h["kind"]), row, col)
 		return out
 	var anim := ""
 	var frames := 1
@@ -5851,10 +5955,12 @@ func _body_now() -> Dictionary:
 ## The approved mining, chopping or mallet frame for now (version 139; tools.gd's `tool_look`, Darren 22 December 2026:
 ## "that's great for the axe and pick"): the WHOLE picture, body, both hands and the tool, so nothing else is drawn for
 ## them, as with the held weapon's frames. Its row by the way the body faces (seen from the south, east, north; facing
-## left is the east row mirrored about the feet). {} when no tool swings, for a character without the sheets, and
-## while down.
+## left is the east row mirrored about the feet). {} for a character without the sheets, and while down. Version 142
+## (Darren: "tools dont show in hand untill swinging"): a tool that is only held (`rest`) shows too, the move's first
+## frame ("ready") on standing or walking legs.
 func _tool_frame() -> Dictionary:
-	if tool_look.is_empty() or tool_dir == Vector2.ZERO or is_down or rise_timer > 0.0:
+	var rest := bool(tool_look.get("rest", false))
+	if tool_look.is_empty() or (tool_dir == Vector2.ZERO and not (rest and stowed)) or is_down or rise_timer > 0.0:
 		return {}
 	var cell: Vector2 = tool_look["cell"]
 	var col := int(tool_look["col"])
@@ -5874,6 +5980,12 @@ func _tool_frame() -> Dictionary:
 		var at := Vector2(float(off[0]), float(off[1]))
 		out["layers"] = [[tool_look["legs"], Rect2(float(step) * float(lc[0]), float(row) * float(lc[1]), float(lc[0]), float(lc[1])), at],
 			[tool_look["up"], out["src"], at + Vector2(float(hips[0]) - float(waist[0]), float(hips[1]) - float(waist[1]))]]
+	elif rest and tool_look.has("up") and int(anim_time * TOOL_BREATH) % 8 >= 4:
+		# Standing with it: a breath, the body a pixel lower on the same legs.
+		var belt := float(tool_look["stride"]["at"][row][col][1])
+		var src: Rect2 = out["src"]
+		out["layers"] = [[tool_look["tex"], Rect2(src.position + Vector2(0, belt), src.size - Vector2(0, belt)), Vector2(0, belt)],
+			[tool_look["up"], src, Vector2(0, 1)]]
 	return out
 
 
@@ -5882,6 +5994,13 @@ func _tool_frame() -> Dictionary:
 ## (digging at the rock you push against: it is the body's REAL speed that counts here, not the stick's). Walking
 ## against the way the body faces, the stride runs backwards.
 func _tool_step() -> int:
+	if bool(tool_look.get("rest", false)):
+		# Carried (version 142): the same walking steps as with the weapon in hand, and through a dodge as well.
+		if not tool_look.has("up"):
+			return -1
+		if dodge_timer > 0.0:
+			return clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)
+		return int(walk_phase * 8.0 / 6.0) % 8 if walk_vel.length() > 30.0 and hit_pause <= 0.0 else -1
 	var real := get_real_velocity()      # (`velocity` stays what was asked for when rock stops the body)
 	if not STRIDE or not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
 		return -1
@@ -5915,12 +6034,67 @@ func _held() -> Dictionary:
 	return _held_look
 
 
+## THE BLOW'S OWN FRAMES (22 December 2026, Darren: "check this for all weapons and fix it"). Which drawn blow each move
+## is shown with: "" is the kind's approved one (a sword's overhead cut, a hammer's slam); two names are taken by turns
+## along a chain. A blow whose pictures are not there yet (HandArt.blow_info) is drawn with the approved one.
+const BLOW_ART := {
+	"slash": ["", "back"], "dagger_stab": ["thrust"], "dagger_finish": ["thrust"], "thrust": ["thrust"], "long_thrust": ["lunge"],
+	"sabre_slash": ["sweep"], "sabre_back": ["back"], "sabre_sweep": ["sweep"], "great_sweep": ["sweep"], "great_back": ["back"],
+	"maul_swing": ["swing", "back"], "spike_jab": ["jab"], "spike_swing": ["swing"], "spin_sweep": ["spin"],
+}
+
+
+## The name of the drawn blow for step `k` of this weapon's chain, "" for the kind's approved one.
+func _blow_name(k: int) -> String:
+	var steps: Array = weapon.get("steps", [])
+	if k < 0 or k >= steps.size():
+		return ""
+	var names: Array = BLOW_ART.get(str(steps[k]["move"]), [""])
+	return str(names[k % names.size()])
+
+
+## The held look for now: the blow's own frames while a blow of its own is on (and as it eases back), else `h` itself.
+func _blow_look(h: Dictionary) -> Dictionary:
+	if (h["hand"] as Dictionary).is_empty():
+		return h
+	if current_step < 0 and _is_bow() and not _drawing_rune() and game_time - rune_loosed < RUNE_RELEASE:
+		if not h.has("release"):
+			h["release"] = h.duplicate()
+			h["release"].merge({"hand": HandArt.loosed(h["hand"], int(h["hit"]) - 1), "loosed": true}, true)
+		return h["release"]
+	if current_step >= 0:
+		_blow_shown = _blow_name(current_step)
+	elif return_t <= 0.0 or _drawing_rune() or game_time - rune_loosed < RUNE_AFTER:
+		return h
+	if _blow_shown == "":
+		return h
+	var own: Dictionary = h.get_or_add("blows", {})
+	if not own.has(_blow_shown):
+		own[_blow_shown] = _make_blow_look(h, _blow_shown)
+	return own[_blow_shown] if not (own[_blow_shown] as Dictionary).is_empty() else h
+
+
+func _make_blow_look(h: Dictionary, blow: String) -> Dictionary:
+	var hand := HandArt.look(character, weapon, blow)
+	if hand.is_empty():
+		return {}
+	var info := HandArt.blow_info(character, str(h["kind"]), blow)
+	var out := h.duplicate()
+	var feet := {}
+	for d in info["feet"]:
+		feet[d] = Vector2(float(info["feet"][d][0]), float(info["feet"][d][1]))
+	out.merge({"hand": hand, "cell": hand["cell"], "feet": feet, "hit": int(info.get("hit", h["hit"])), "blow": blow,
+		"ms": HandArt.blow_ms(info, h["ms"])}, true)
+	return out
+
+
 ## The walking step whose legs go under this held frame (version 126, Darren: "the character attack animation makes
 ## them stop walking"), or -1 when the frame is drawn as it is: not a blow's frame, standing still, dodging, or the
-## pause of a landed hit. The body always kept moving through a blow; now its legs do too (HandArt.stride). Walking
+## like. (The pause of a landed hit keeps the step it is on, since 22 December 2026: dropping to the planted frame for it
+## and back threw the body up and down by up to 9 pixels at every finisher that landed.) The body always kept moving through a blow; now its legs do too (HandArt.stride). Walking
 ## against the way the body faces, the stride runs backwards.
 func _stride_step(h: Dictionary, row: int, col: int) -> int:
-	if not STRIDE or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0:
+	if not STRIDE or dodge_timer > 0.0 or walk_vel.length() <= 30.0:
 		return -1
 	if (h["hand"] as Dictionary).is_empty() or not HandArt.strides(h["hand"], row, col):
 		return -1
@@ -5946,9 +6120,13 @@ func _held_lead(info: Dictionary, speed: float, duration: float) -> float:
 	var k: Dictionary = HeldArt.book().get("kinds", {}).get(str(weapon.get("weapon", "sword")), {})
 	if k.is_empty():
 		return 0.0
-	var want := HeldArt.windup_ms(k.get("ms", []), int(k.get("hit", 13)), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
+	# (A blow with frames of its own may land on another column: its book's number, the same for everybody online too.)
+	var own := HandArt.blow_info(character, str(weapon.get("weapon", "sword")), _blow_name(current_step)) if HAND_PARTS else {}
+	var want := HeldArt.windup_ms(HandArt.blow_ms(own, k.get("ms", [])), int(own.get("hit", k.get("hit", 13))), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
 	var lead := want * 0.001 * HELD_WINDUP / maxf(speed, 0.05) - hit_time
-	return clampf(lead, 0.0, maxf(duration - hit_time, 0.0) * HELD_AFTER_GIVE)
+	# (What is left after the hit is never less than its own picture needs, and one more tick: the quickest bow's shot.)
+	var after := maxf(duration - hit_time, 0.0)
+	return clampf(lead, 0.0, minf(after * HELD_AFTER_GIVE, maxf(after - HeldArt.HIT_SHOWS - 0.017, 0.0)))
 
 
 ## [row, column, mirrored] of the held sheet for now: the blow (its columns timed by HeldArt.blow_column so the blow
@@ -5961,10 +6139,27 @@ func _held_frame(h: Dictionary) -> Array:
 	if current_step >= 0:
 		col = HeldArt.blow_column(ms, int(h["hit"]), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW,
 			step_elapsed + step_lead, step_hit_at + step_lead, step_duration + step_lead)
+	elif _drawing_rune() and _is_bow():
+		# The readying and the draw, then the long hold at the jaw (a Snipe), or on to the shot (`rune_shot`).
+		var hold := int(h["hit"]) - 2
+		if snipe_button >= 0:
+			col = HeldArt.share_column(ms, HeldArt.FLOW_READY, hold, clampf(snipe_t / SNIPE_RAISE, 0.0, 0.9999)) if snipe_t < SNIPE_RAISE else hold
+		else:
+			col = HeldArt.share_column(ms, HeldArt.FLOW_READY, int(h["hit"]), clampf(float(rune_shot["t"]) / maxf(RUNE_DRAW, 0.001), 0.0, 0.9999))
+	elif game_time - rune_loosed < RUNE_AFTER and _is_bow() and h.get("loosed", false):
+		col = int(h["hit"]) - 1
+	elif game_time - rune_loosed < RUNE_AFTER and _is_bow():
+		col = int(h["hit"])
+		for until in RUNE_COMES_DOWN:
+			col += 1 if game_time - rune_loosed >= float(until) else 0
+		col = mini(col, HeldArt.FLOW_BACK + 1)
+	elif game_time - rune_loosed < RUNE_AFTER:
+		# What a rune has just loosed: the shot's own follow-through, and back to standing.
+		col = HeldArt.share_column(ms, int(h["hit"]), HeldArt.FLOW_BACK + 2, clampf((game_time - rune_loosed) / RUNE_AFTER, 0.0, 0.9999))
+	elif _beaming():
+		col = int(h["hit"])           # (Lance: the staff held out along the beam)
 	elif return_t > 0.0:
 		col = HeldArt.FLOW_BACK + (0 if return_t > RETURN_TIME * 0.5 else 1)
-	elif snipe_button >= 0 and _is_bow():
-		col = int(h["hit"]) - 2       # (the long hold at the jaw)
 	elif dodge_timer > 0.0:
 		row += int(HeldArt.ROWS["walk"])
 		col = clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)
@@ -5974,6 +6169,9 @@ func _held_frame(h: Dictionary) -> Array:
 	else:
 		col = int(anim_time * 1000.0 / maxf(float(ms[0]) if not ms.is_empty() else 120.0, 1.0)) % HeldArt.FLOW_STAND
 	return [row, col, facing == "left"]
+
+
+const SNIPE_RAISE := 0.22      # a Snipe's bow comes up and back to the jaw over this long
 
 
 ## Is this character drawn in the new look (version 115)? Its book gives its own size of pixel ("px").
@@ -6472,12 +6670,13 @@ var bow_loosed := -9.0      # game_time the last arrow left
 ## drawn through the wind-up, snaps back as the arrow leaves, and the next arrow
 ## goes on just before the next shot of a chain.
 func _update_bow_pose(delta: float) -> void:
-	if snipe_button >= 0:
+	if _drawing_rune():
 		# Drawing a Snipe: the bow is up at the aim and the string comes all the way back.
-		var k := clampf(snipe_t / BOW_RAISE, 0.0, 1.0)
+		var drawn := snipe_t if snipe_button >= 0 else float(rune_shot["t"])
+		var k := clampf(drawn / BOW_RAISE, 0.0, 1.0)
 		pose_angle = lerp_angle(float(bow_from[0]), aim_dir.angle(), k)
 		pose_hand = (bow_from[1] as Vector2).lerp(_bow_aim_hand(aim_dir), k)
-		var d := clampf(snipe_t / SwingBuild.SNIPE_CHARGE, 0.0, 1.0)
+		var d := clampf(drawn / (SwingBuild.SNIPE_CHARGE if snipe_button >= 0 else maxf(RUNE_DRAW, 0.001)), 0.0, 1.0)
 		bow_draw = 1.0 - (1.0 - d) * (1.0 - d)
 		bow_nocked = true
 		squash = squash.lerp(Vector2(1.04, 0.96), 1.0 - exp(-30.0 * delta))
@@ -6989,7 +7188,7 @@ func _hides_face() -> bool:
 
 ## Standing with it at rest: not in a blow, a shot, a spin or easing back after one.
 func _held_still() -> bool:
-	return current_step < 0 and hold_button < 0 and snipe_button < 0 and return_t <= 0.0
+	return current_step < 0 and hold_button < 0 and not _drawing_rune() and return_t <= 0.0
 
 
 ## A place put on the body's own pixels (whole art pixels from the feet).

@@ -237,8 +237,8 @@ func _run() -> void:
 	_check(now.has("range") and now.has("shoot_move") and not now.has("reach"), "a bow's numbers show range and walking while shooting")
 	_check(Forge.stat_text("damage", now["damage"]) == "Damage 6.7" and Forge.stat_text("range", now["range"]) == "Range 100%", "an iron shortbow reads Damage 6.7, Range 100%")
 	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_longbow")))
-	# (Since version 121 the longbow is the rapier of bows: a fifth harder and half as far again, drawn a fifth slower.)
-	_check(change == {"damage": "+1.3", "speed": "-20%", "range": "+50%"}, "pointing at the longbow shows a harder hit, more range and a slower draw: %s" % [change])
+	# (The longbow is the rapier of bows: since 22 December 2026 nearly twice as hard and half as far again, drawn at a little over half the speed.)
+	_check(change == {"damage": "+5.3", "speed": "-45%", "range": "+50%", "shoot_move": "-10%"}, "pointing at the longbow shows a harder hit, more range and a slower draw: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("tin_arrows")))
 	_check(change.size() == 1 and str(change.get("damage", "")).begins_with("-"), "tin arrows only change the damage: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("horn_bow_grip")))
@@ -252,7 +252,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_longbow", "horn_bow_grip", "keen_string", "iron_bodkin"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_longbow", "horn_bow_grip", "keen_string", ["volley", "snipe", "", "arrow_rain", "ricochet"], "iron_bodkin"], "clicking limbs, a grip, a string and arrows fits them: %s" % [m.build.get_data()])
-	_check(is_equal_approx(float(p.weapon["damage"]), 7.0 * SwingBuild.BOW_DAMAGE * 1.2 * 0.9 * 0.98) and is_equal_approx(float(p.weapon["range"]), 780.0) and int(p.weapon["pierce"]) == 1, "a longbow with bodkin arrows and a keen string: 7.98 less the bodkin's tenth and the string's 2%, 780 px, through one enemy")
+	_check(is_equal_approx(float(p.weapon["damage"]), 7.0 * SwingBuild.BOW_DAMAGE * 1.8 * 0.9 * 0.98) and is_equal_approx(float(p.weapon["range"]), 780.0) and int(p.weapon["pierce"]) == 1, "a longbow with bodkin arrows and a keen string: 7.98 less the bodkin's tenth and the string's 2%, 780 px, through one enemy")
 	forge._load_test("A")
 	_check(m.build.weapon() == "bow", "the test-sword keys do nothing while a bow is on the anvil")
 	# Presets: a bow has three of its own.
@@ -433,11 +433,11 @@ func _run() -> void:
 	var far_post = _slime(Vector2(650, 0))
 	await _frames(2)
 	await _shots(1)
-	_check(is_equal_approx(_lost(far_post), 6.65 * 1.2), "a longbow's arrow reaches an enemy 650 px away for 7.98 (%.3f)" % _lost(far_post))
+	_check(is_equal_approx(_lost(far_post), 6.65 * 1.8), "a longbow's arrow reaches an enemy 650 px away for 11.97 (%.3f)" % _lost(far_post))
 	far_post.hp = far_post.max_hp
 	await _shots(3)
-	_check(absf(_lost(far_post) - 6.65 * 1.2 * 3.0) < 0.001, "its whole chain: three of 7.98 (%.3f)" % _lost(far_post))
-	_check(is_equal_approx(float(p.weapon["flight"]), SwingBuild.BOW_FLIGHT * 1.35) and is_equal_approx(float(p.weapon["range"]), SwingBuild.BOW_RANGE * 1.5) and is_equal_approx(float(p.weapon["speed"]), 0.8), "its arrows fly a third faster and half as far again, and it is drawn a fifth slower")
+	_check(absf(_lost(far_post) - 6.65 * 1.8 * 3.0) < 0.001, "its whole chain: three of 11.97 (%.3f)" % _lost(far_post))
+	_check(is_equal_approx(float(p.weapon["flight"]), SwingBuild.BOW_FLIGHT * 1.7) and is_equal_approx(float(p.weapon["range"]), SwingBuild.BOW_RANGE * 1.5) and is_equal_approx(float(p.weapon["speed"]), 0.55), "its arrows fly far faster and half as far again, and it is drawn at a little over half the speed")
 	far_post.queue_free()
 	p.input.move = Vector2.LEFT
 	p.input.attack_held = true
@@ -445,7 +445,7 @@ func _run() -> void:
 	var v_long: float = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_long - Player.MOVE_SPEED * SwingBuild.BOW_MOVE) < 1.0, "you walk at a bow's usual 80%% speed while shooting a longbow (%d of %d)" % [roundi(v_long), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_long - Player.MOVE_SPEED * 0.7) < 1.0, "you walk at 70%% speed while shooting a longbow (%d of %d)" % [roundi(v_long), roundi(Player.MOVE_SPEED)])
 	p.global_position = home
 	p.reset_physics_interpolation()
 	await _still()

@@ -148,10 +148,10 @@ func _search() -> void:
 	_check(Lab.find("").is_empty() and Lab.find("   ").is_empty(), "nothing typed finds nothing")
 	_check(Lab.find("zzz").is_empty(), "a word nothing is called finds nothing")
 	var dagger := Lab.find("dagger")
-	var all_dagger := dagger.size() == 4
+	var all_dagger := dagger.size() == 5
 	for row in dagger:
 		all_dagger = all_dagger and row["page"] == "Sword" and row["group"] == "Dagger"
-	_check(all_dagger, "dagger finds the dagger's four numbers and nothing else (%d)" % dagger.size())
+	_check(all_dagger, "dagger finds the dagger's five numbers and nothing else (%d)" % dagger.size())
 	_check(_ids(Lab.find("DAGGER")) == _ids(dagger) and _ids(Lab.find(" Dagger ")) == _ids(dagger), "capitals and spaces around it make no difference")
 	_check(_ids(Lab.find("damage dagger")) == ["build:SHAPES/dagger/damage"] and _ids(Lab.find("dagger damage")) == ["build:SHAPES/dagger/damage"], "two words find what holds both, in either order")
 	var recharges: Array = []
@@ -201,7 +201,7 @@ func _changes() -> void:
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 7.0), "an iron broadsword hits for 7 to begin with (Darren's lab, version 57)")
 	Lab.set_value("build:METALS/iron", 22.0)
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 22.0), "iron at 22: an iron broadsword hits for 22")
-	_check(is_equal_approx(float(SwingBuild.blade_info("iron_greatsword")["damage"]), 22.0 * 1.6), "...and a greatsword for 1.6 times that")
+	_check(is_equal_approx(float(SwingBuild.blade_info("iron_greatsword")["damage"]), 22.0 * 2.25), "...and a greatsword for 2.25 times that")
 	_check(is_equal_approx(float(SwingBuild.blade_info("tin_blade")["damage"]), 5.0), "...and tin is as it was")
 	_check(Lab.changed_count() == 1 and Lab.changed_on("All weapons") == 1 and Lab.changed_on("Sword") == 0, "one number is changed, on its own page")
 	_check(Lab.words("build:METALS/iron", Lab.value("build:METALS/iron")) == "22", "it reads 22")
@@ -473,12 +473,12 @@ func _arena() -> void:
 		await _key(KEY_BACKSPACE)
 	_check(s.query == "" and s.page == "Players" and s._rows.has("player:MAX_HP"), "rubbing it all out shows the page again")
 	await _type("dagger")
-	_check(s._rows.size() == 4 and s._note.text == LabScreen.FOUND_NOTE, "dagger: its four numbers, and the line above says what they are (%d)" % s._rows.size())
+	_check(s._rows.size() == 5 and s._note.text == LabScreen.FOUND_NOTE, "dagger: its five numbers, and the line above says what they are (%d)" % s._rows.size())
 	Lab.set_value("player:MAX_HP", 150.0)
 	s._nudge("build:SHAPES/dagger/damage", 1)
-	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.65), "a number that was found changes like any other")
+	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.5), "a number that was found changes like any other")
 	s._reset_page()
-	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.6) and is_equal_approx(Player.MAX_HP, 150.0), "Reset these resets what the search shows and nothing else")
+	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.45) and is_equal_approx(Player.MAX_HP, 150.0), "Reset these resets what the search shows and nothing else")
 	Lab.reset("player:MAX_HP")
 	await _key(KEY_ESCAPE)
 	_check(s.is_open and s.query == "" and s._search.text == "" and s._search.has_focus() and s._rows.has("player:MAX_HP"), "Esc in the box empties it: the page again, the lab still open")

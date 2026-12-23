@@ -128,6 +128,14 @@ if os.path.exists(os.path.join(FELL, 'felling.json')):
                        'ground_shadow': True, 'kind': 'thing'}
             order.append(n)
             pics[n] = canvas
+# Version 142 (Darren 22 Dec: "hound cave entrance old art"): the Hound Den's mouth, the narrow one everywhere (the art
+# thread's "hound-den-mouth-v1", read only; a stand-in made from the approved cave mouth and its snow).
+B6 = os.path.join(os.path.dirname(os.path.dirname(HAND.rstrip('/'))), 'hound-den-mouth-v1', 'pieces')
+if os.path.exists(os.path.join(B6, 'pieces.json')):
+    e = json.load(open(os.path.join(B6, 'pieces.json')))['pieces']['den_mouth_narrow']
+    book['den_mouth_narrow'] = {'foot': e['foot'], 'stands_x': e['stands_x'], 'ground_shadow': e['ground_shadow'], 'kind': 'thing'}
+    order.append('den_mouth_narrow')
+    pics['den_mouth_narrow'] = Image.open(os.path.join(B6, 'den_mouth_narrow.png')).convert('RGBA')
 W = sum(p.size[0] + 1 for p in pics.values()) + 1
 H = max(p.size[1] for p in pics.values()) + 2
 sheet = Image.new('RGBA', (W, H), (0, 0, 0, 0))

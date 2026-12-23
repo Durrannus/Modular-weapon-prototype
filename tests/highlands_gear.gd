@@ -245,7 +245,8 @@ func _art() -> void:
 		_check(ItemArt.size(name) == Vector2(24, 24), "the inventory art's %s is found (24 by 24)" % name)
 	for item in Bag.ORDER:
 		_check(ItemArt.size("item_" + item) == Vector2(16, 16) and Bag.name_of(item) != "" and Bag.text_of(item) != "", "%s has its picture, its name and a line about it" % item)
-	_check(ItemArt.find("item_stone")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(ItemArt.find("item_wood")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(["item_stone", "drop_stone", "item_tin_ore", "drop_tin_ore", "item_copper_ore", "drop_copper_ore"].all(func(n): return ItemArt.find(n)[0] == Art.texture("tools/lumps.png")), "stone and ore are in the painted rock's own colours (version 142)")
 	var smoke := Art.texture("smoke/smoke.png")
 	var puff: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("smoke_puff", {})
 	_check(smoke != null and int(puff.get("frames", 0)) == 4 and puff.get("frame") == [18.0, 14.0] or (smoke != null and int(puff.get("frames", 0)) == 4 and int(puff["frame"][0]) == 18 and int(puff["frame"][1]) == 14), "the smoke's four puffs are in the game")
@@ -1585,7 +1586,9 @@ func _equipment() -> void:
 		await _frames(3)
 		var size: Vector2 = packs.weapon_size(0)
 		var zoom: float = packs.weapon_zoom(0)
-		_check(size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
+		if plain:      # (22 December 2026: one size for every weapon; the longest reach a little out of the well, never as far as the tabs or the foot)
+			_check(size.x > 0.0 and size.x <= well.x - 4.0 and zoom == 1.0 and size.y <= well.y + 24.0, "%s (%s) stands at the one size every weapon has (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
+		_check(plain or size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
 			"%s (%s): the whole of it fits the well (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
 		var named: Array = packs.name_rows(0)
 		_check(named.size() <= 2 and named.all(func(n): return (Plain.width(str(n), "bold") <= 170.0 if plain else pix_width(str(n)) <= PackScreen.NAME_ROOM)), "(its name fits beside it: %s)" % str(named))

@@ -6,9 +6,13 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_wildlife.gd
 ##
 ## Their pictures and what they leave, where they live (and that adding them moved nobody else, and no chest), each
-## one alone in the test arena (the hare bolts, the bird bursts up and flies off, the goat walks off and runs once
-## hit, and none of them hurts you), then on the land: coming near sets a group off, they run, they settle where they
-## ended up, and a kill leaves its hide, gut, horn or feathers and a little Memory.
+## one alone in the test arena (the hare bolts, the bird bursts up and flies off, the goat runs, and none of them hurts
+## you), then on the land: coming near sets a group off, they run, they settle where they ended up, and a kill leaves
+## its hide, gut, horn or feathers and a little Memory.
+## Version 142 (Darren, 22 December: "animals need to be scared of you, and attempt to run away on sight or noise"):
+## they run from the sight of you, and from a noise with no sight of you at all; one that has stopped runs again when
+## you come on; running tires them, so a walking player still catches each one. And the cows and the crows, which were
+## only pictures on the land, run and fly off too (scripts/highlands/herd.gd).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -28,11 +32,14 @@ const Wild := preload("res://scripts/foes/wild.gd")
 const Hare := preload("res://scripts/foes/rock_hare.gd")
 const Bird := preload("res://scripts/foes/ptarmigan.gd")
 const Goat := preload("res://scripts/foes/goat.gd")
+const Grouse := preload("res://scripts/foes/capercaillie.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
+const Herd := preload("res://scripts/highlands/herd.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const START := Vector2(500, 560)       # the arena: the player stands left of the middle, and the animals run right
 const SEEDS := [424242, 1, 7, 123456, 987654]
-const LEAVES := {"rock_hare": {"hide_small": 1, "gut": 1}, "goat": {"hide_large": 1, "goat_horn": 1}, "ptarmigan": {"feather": 2}}
+const LEAVES := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}}
 
 var fails := 0
 var checks := 0
@@ -66,8 +73,10 @@ func _run() -> void:
 	await _hare()
 	await _bird()
 	await _goat()
+	await _run_down()
 	await _arena_close()
 	await _land()
+	await _herd()
 	print("%s  the wildlife: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -107,7 +116,7 @@ func _items() -> void:
 		_check(str(Loot.DROPS.get(kind, {})) == str(LEAVES[kind]), "a %s leaves %s (%s)" % [kind, str(LEAVES[kind]), str(Loot.DROPS.get(kind, {}))])
 		_check(int(Loot.MEMORY_FOR.get(kind, 0)) > 0, "and a little Memory (%d)" % int(Loot.MEMORY_FOR.get(kind, 0)))
 	_check(int(Loot.MEMORY_FOR["goat"]) > int(Loot.MEMORY_FOR["rock_hare"]), "a goat, harder to catch, is worth more Memory than a hare")
-	for id in ["hide_small", "hide_large", "gut", "goat_horn", "feather"]:
+	for id in ["hide_small", "hide_large", "gut", "goat_horn", "feather", "meat"]:
 		_check(id in Bag.ORDER and Bag.NAMES.has(id) and Bag.name_of(id) != id, "the inventory knows %s (%s)" % [id, Bag.name_of(id)])
 		_check(Bag.TEXTS.has(id) and Bag.text_of(id).length() > 10, "with a line about it")
 		_check(Bag.stack_of(id) == Bag.STACK, "%s stacks to %d" % [id, Bag.STACK])
@@ -251,13 +260,17 @@ func _hare() -> void:
 	t = await _wait(func(): return h.stopped, 600)
 	var d: float = h.global_position.distance_to(p.global_position)
 	_check(t >= 0 and h.mode == "look" and d >= Hare.SAFE - 4.0 and d < Hare.SAFE + 40.0, "it runs until it is %d away, then sits (%.0f)" % [int(Hare.SAFE), d])
-	# Version 130 (Darren: "stop until hit again"): coming near does not set it off again.
-	p.global_position = h.global_position + Vector2(-30, 0)
-	p.reset_physics_interpolation()
+	# Sat, it watches you; come on and it bolts again (version 142; from version 130 to 141 only a blow did that).
+	await _stand_at(h, Hare.SHY * Wild.AGAIN + 20.0)
 	var at: Vector2 = h.global_position
-	await _frames(60)
-	_check(h.global_position.distance_to(at) < 4.0, "walk right up to it and it stays sat")
+	await _frames(30)
+	_check(h.stopped and h.global_position.distance_to(at) < 4.0, "%.0f away it stays sat" % (Hare.SHY * Wild.AGAIN + 20.0))
 	_check(h.facing.dot(p.global_position - h.global_position) > 0.0, "watching you")
+	await _stand_at(h, Hare.SHY * Wild.AGAIN - 20.0)
+	t = await _wait(func(): return h.mode == "bolt", 30)
+	_check(t >= 0 and not h.stopped, "come on and it bolts again")
+	t = await _wait(func(): return h.stopped, 900)
+	_check(t >= 0, "and stops again")
 	h.take_hit(0.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	await _frames(2)
 	_check(not h.stopped and h.mode == "bolt", "hit, it bolts again")
@@ -286,12 +299,16 @@ func _bird() -> void:
 	t = await _wait(func(): return b.mode == "down", int(Bird.FLY_TIME * 60.0) + 10)
 	var d: float = b.global_position.distance_to(p.global_position)
 	_check(t >= 0 and b.stopped and d > 100.0, "and comes down a little way off (%.0f world units)" % d)
-	# Walk up to it again: it stays down until it is hit (version 130).
-	p.global_position = b.global_position + (p.global_position - b.global_position).normalized() * (Bird.SHY - 20.0)
-	p.reset_physics_interpolation()
+	# Down, it sits tight till you are close again (version 142; from version 130 to 141 only a blow sent it up).
+	await _stand_at(b, Bird.SHY * Wild.AGAIN + 20.0)
 	var at: Vector2 = b.global_position
-	await _frames(60)
-	_check(b.mode == "down" and b.global_position.distance_to(at) < 4.0, "come near again and it stays down")
+	await _frames(30)
+	_check(b.mode == "down" and b.global_position.distance_to(at) < 4.0, "%.0f away it stays down" % (Bird.SHY * Wild.AGAIN + 20.0))
+	await _stand_at(b, Bird.SHY * Wild.AGAIN - 20.0)
+	t = await _wait(func(): return b.mode == "flush", 30)
+	_check(t >= 0, "come on and it goes up again")
+	t = await _wait(func(): return b.stopped, 300)
+	_check(t >= 0, "and comes down again")
 	b.take_hit(0.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	await _frames(2)
 	_check(b.mode == "flush" and not b.stopped, "hit, it goes up again")
@@ -313,28 +330,58 @@ func _goat() -> void:
 	await _frames(10)
 	var a: Vector2 = gt.global_position
 	await _frames(30)
-	var walked: float = gt.global_position.distance_to(a) * 2.0
-	_check(walked > Goat.WALK * 0.7 and walked < Goat.WALK * 1.2, "it walks off, keeping its distance (%.0f a second; walking %d)" % [walked, int(Goat.WALK)])
-	_check(_anim(gt) == "move", "walking, it shows its move strip (%s)" % _anim(gt))
-	var t := await _wait(func(): return gt.stopped, 300)
+	var ran: float = gt.global_position.distance_to(a) * 2.0
+	_check(ran > Goat.RUN * 0.8 and ran < Goat.RUN * 1.2, "it runs from the sight of you (%.0f a second; running %d)" % [ran, int(Goat.RUN)])
+	_check(_anim(gt) == "move", "running, it shows its move strip (%s)" % _anim(gt))
+	var t := await _wait(func(): return gt.stopped, 600)
 	var d: float = gt.global_position.distance_to(p.global_position)
 	_check(t >= 0 and d >= Goat.SAFE - 4.0, "%.0f away it stops" % d)
 	_check(gt.facing.dot(p.global_position - gt.global_position) > 0.0, "and watches you")
-	p.global_position = gt.global_position + Vector2(-60, 0)
-	p.reset_physics_interpolation()
+	await _stand_at(gt, Goat.SHY * Wild.AGAIN + 20.0)
 	a = gt.global_position
-	await _frames(40)
-	_check(gt.global_position.distance_to(a) < 4.0, "walk up to it and it stays (until it is hit)")
+	await _frames(30)
+	_check(gt.global_position.distance_to(a) < 4.0, "%.0f away it stays" % (Goat.SHY * Wild.AGAIN + 20.0))
+	await _stand_at(gt, Goat.SHY * Wild.AGAIN - 20.0)
+	t = await _wait(func(): return not gt.stopped, 30)
+	_check(t >= 0, "come on and it is off again")
+	await _frames(int(Creature.BREATH * 60.0))
 	gt.take_hit(1.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	await _frames(10)
 	a = gt.global_position
 	await _frames(30)
-	var ran: float = gt.global_position.distance_to(a) * 2.0
-	_check(ran > Goat.RUN * 0.8 and ran < Goat.RUN * 1.2, "hit, it runs (%.0f a second; running %d)" % [ran, int(Goat.RUN)])
+	ran = gt.global_position.distance_to(a) * 2.0
+	_check(ran > Goat.RUN * 0.8 and ran < Goat.RUN * 1.2, "hit, it has its legs back and runs (%.0f a second; running %d)" % [ran, int(Goat.RUN)])
 	_check(not gt.dead and gt.hp < gt.max_hp, "one small blow does not finish it")
-	t = await _wait(func(): return gt.stopped, 300)
-	_check(t >= 0 and gt.global_position.distance_to(p.global_position) >= Goat.SAFE - 4.0, "and stops again once %d away" % int(Goat.SAFE))
 	_check(p.hp == hp0, "a goat never hurts you")
+
+
+## Stand `d` from an animal, on its left or its right, whichever has the more room for it to run.
+func _stand_at(e, d: float) -> void:
+	var side := -1.0 if e.global_position.x < 900.0 else 1.0
+	p.global_position = e.global_position + Vector2(side * d, 0)
+	p.reset_physics_interpolation()
+	await _frames(1)
+
+
+## They can still be hunted: walking after one, never quicker than a walk, you are on it within this many seconds.
+func _run_down() -> void:
+	for kind in Make.WILDLIFE + ["capercaillie"]:
+		await _reset(Vector2(250, 560))
+		var e = _put(kind, Vector2(150, 0))
+		await _frames(2)
+		var t := -1
+		var ran := false
+		for f in 60 * 12:
+			var off: Vector2 = e.global_position - p.global_position
+			p.input.move = off.normalized()
+			ran = ran or e.velocity.length() > 60.0
+			if off.length() < 34.0:
+				t = f
+				break
+			await physics_frame
+		p.input.move = Vector2.ZERO
+		_check(ran and t > 60, "a %s runs from you and is not caught at once (%.1f s)" % [kind, t / 60.0])
+		_check(t >= 0, "and walking after it you catch a %s within 12 seconds" % kind)
 
 
 # --- On the land -----------------------------------------------------------------------------
@@ -379,6 +426,16 @@ func _beside(g, e, d: float) -> Vector2:
 	return Vector2.INF
 
 
+## A free place at least `d` from `e`, in its sight or not.
+func _far_from(g, e, d: float) -> Vector2:
+	for k in 16:
+		var at: Vector2 = e.global_position + Vector2.from_angle(float(k) * TAU / 16.0) * (d + 64.0)
+		var tile: Vector2i = g.foes.nav.nearest_free(Nav.tile_of(at), 2)
+		if tile.x >= 0 and Nav.middle_of(tile).distance_to(e.global_position) >= d:
+			return Nav.middle_of(tile)
+	return Vector2.INF
+
+
 func _stand(g, at: Vector2) -> void:
 	g.player.global_position = at
 	g.player.reset_physics_interpolation()
@@ -416,9 +473,11 @@ func _land() -> void:
 			continue
 		var e = pack.living()[0]
 		var shy: float = e.shy
-		# Standing a little way off, in plain sight: nothing (unless one ambles right up to you).
+		# Standing still a good way off: nothing (unless one ambles right up to you).
 		var off := _beside(g, e, shy + 110.0)
-		_check(off != Vector2.INF, "%s: there is somewhere to stand in sight of it" % kind)
+		if off == Vector2.INF:
+			off = _far_from(g, e, shy + 110.0)
+		_check(off != Vector2.INF, "%s: there is somewhere to stand off from it" % kind)
 		if off == Vector2.INF:
 			continue
 		_stand(g, off)
@@ -428,6 +487,13 @@ func _land() -> void:
 			for o in pack.living():
 				nearest = minf(nearest, o.global_position.distance_to(q.global_position))
 		_check(not pack.alert or nearest < shy, "%s: watched from %d away it goes about its day (nearest it came: %.0f)" % [kind, int(shy + 110.0), nearest])
+		# A noise sets it off, seen or not (version 142): a tool's blow from past its sight.
+		if not pack.alert:
+			Heard.make(q.global_position, Heard.WORK + 200.0)
+			var heard := await _wait(func(): return pack.alert, 30)
+			_check(heard >= 0, "%s: a noise sets the group off with nobody near (%.0f away)" % [kind, e.global_position.distance_to(q.global_position)])
+			_go_to(g, home + Vector2(0, 900))
+			await _wait(func(): return not pack.alert, int((Creature.SETTLE + 8.0) * 60.0))
 		# Come within its shy distance: the whole group is off, without a blow.
 		var homes: Array = pack.living().map(func(o): return o.home)
 		var near := _beside(g, e, shy * 0.5)
@@ -474,3 +540,93 @@ func _land() -> void:
 	_check(in_rock == 0, "running off, no animal ends up in the rock (%d times)" % in_rock)
 	g.queue_free()
 	await _frames(3)
+
+
+# --- The cows and the crows (version 142) ----------------------------------------------------
+
+func _beast_near(g, kind: String, free := 0.0) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for b in g.herd.beasts:
+		var d: float = (b["home"] as Vector2).distance_to(g.map.spawn * TILE)
+		if b["kind"] == kind and d < best_d and _beside_at(g, b["home"], free) != Vector2.INF:
+			best_d = d
+			best = b
+	return best
+
+
+## A place `d` from `at` that a player can stand on and see it from.
+func _beside_at(g, at: Vector2, d: float) -> Vector2:
+	for k in 16:
+		var to: Vector2 = at + Vector2.from_angle(float(k) * TAU / 16.0) * d
+		if g.foes.nav.is_free(Nav.tile_of(to)) and g.foes.nav.sees(at, to):
+			return to
+	return Vector2.INF
+
+
+func _herd() -> void:
+	var g = _game(424242)
+	await _frames(3)
+	var q = g.player
+	q.unhurt = true
+	var left: Array = g.map.things.filter(func(t): return str(t["n"]) in Herd.KINDS)
+	_check(g.herd != null and g.herd.beasts.size() > 10 and left.is_empty(), "the cows and the crows live on the land as animals, not as things of it (%d, %d left as things)" % [g.herd.beasts.size(), left.size()])
+	_check(Herd.COW_RUN < 165.0, "a cow runs slower than you walk (%d)" % int(Herd.COW_RUN))
+	# A cow: calm while you are off, running once it sees you, never into the rock, and grazing again after.
+	var cow := _beast_near(g, "cow", Herd.COW_SEES * 0.5)
+	_check(not cow.is_empty(), "there is a cow to walk up to")
+	if not cow.is_empty():
+		var at: Vector2 = cow["home"]
+		_stand(g, _free_by(g, at, Herd.COW_SEES + 260.0))
+		await _frames(30)
+		var c = cow["node"]
+		_check(c != null and c.mode == "calm", "a cow with nobody near stands and grazes")
+		_stand(g, _beside_at(g, at, Herd.COW_SEES * 0.5))
+		var t := await _wait(func(): return c.mode == "run", 30)
+		_check(t >= 0, "it sees you and runs")
+		var d0: float = c.feet.distance_to(q.global_position)
+		var rock := 0
+		for f in 180:
+			await physics_frame
+			var tile := Nav.tile_of(c.feet)
+			if not g.foes.nav.map.walkable(tile.x, tile.y):
+				rock += 1
+		_check(c.feet.distance_to(q.global_position) > d0 + 60.0, "away from you (%.0f, now %.0f)" % [d0, c.feet.distance_to(q.global_position)])
+		_check(rock == 0, "and never into the rock (%d ticks)" % rock)
+		_stand(g, _free_by(g, at, 1000.0))
+		t = await _wait(func(): return c.mode == "calm", 900)
+		_check(t >= 0, "left alone, it looks back a while and grazes again")
+		Heard.make(c.feet + Vector2(300, 0), Heard.WORK)
+		t = await _wait(func(): return c.mode == "run", 30)
+		_check(t >= 0, "a pickaxe out of its sight sets it off too")
+	# A crow: up and away, and back later.
+	var crow := _beast_near(g, "crow", Herd.CROW_SEES * 0.5)
+	_check(not crow.is_empty(), "there is a crow to walk up to")
+	if not crow.is_empty():
+		var at: Vector2 = crow["home"]
+		_stand(g, _free_by(g, at, Herd.CROW_SEES + 300.0))
+		await _frames(30)
+		var c = crow["node"]
+		_check(c != null and c.mode == "calm", "a crow with nobody near hops about")
+		_stand(g, _beside_at(g, at, Herd.CROW_SEES * 0.5))
+		var t := await _wait(func(): return c.mode == "fly", 30)
+		_check(t >= 0, "it sees you and flies off")
+		await _frames(40)
+		_check(c.lift > 20.0, "up into the air (%.0f)" % c.lift)
+		t = await _wait(func(): return c.mode == "gone", 200)
+		_check(t >= 0 and not c.visible, "and is gone")
+		_stand(g, _free_by(g, at, Herd.CROW_SEES * 2.0 + 200.0))
+		var was: float = Herd.CROW_BACK
+		await _wait(func(): return c.mode == "calm", int((was + 6.0) * 60.0))
+		_check(c.mode == "calm" and c.visible and c.feet == at, "it comes back once you have been gone a while (%s)" % c.mode)
+	g.queue_free()
+	await _frames(3)
+
+
+func _free_by(g, at: Vector2, d: float) -> Vector2:
+	for k in 16:
+		var to: Vector2 = at + Vector2.from_angle(float(k) * TAU / 16.0) * d
+		var tile: Vector2i = g.foes.nav.nearest_free(Nav.tile_of(to), 3)
+		if tile.x >= 0:
+			return Nav.middle_of(tile)
+	return at + Vector2(0, d)

@@ -235,7 +235,27 @@ func _zone(t: Vector2i) -> String:
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):
 		return "Not in the Scrapyard"
-	return ""
+	return "Not here" if _of_places(t) else ""
+
+
+## The ground the named places need: the Hound Den's mouth (den.gd), a buried cache nobody has dug yet (nib.gd), and the
+## step in front of the Watchpost's cellar door (watchpost.gd).
+func _of_places(t: Vector2i) -> bool:
+	var den = game.den if game != null and "den" in game else null
+	if den != null and den.plan.get("mouth") is Vector2i:
+		var m: Vector2i = den.plan["mouth"]
+		if absi(t.x - m.x) <= 1 and absi(t.y - m.y) <= 2:
+			return true
+	if den != null and den.nib != null:
+		for c in den.nib.caches:
+			if c["tile"] == t and str(c["state"]) != "dug":
+				return true
+	var post = game.watchpost if game != null and "watchpost" in game else null
+	if post != null and post.ok():
+		var d: Vector2 = post.door_at() / TILE
+		if absi(t.x - floori(d.x)) <= 1 and absi(t.y - floori(d.y)) <= 1:
+			return true
+	return false
 
 
 ## Does one of the land's own things that stops you (a tree, a boulder, a stump, a cairn) stand on this tile?
@@ -748,7 +768,7 @@ func _patch_floor(t: Vector2i) -> void:
 	s.region_rect = Rect2(Vector2(t * Pieces.T), Vector2(Pieces.T, Pieces.T))
 	s.scale = Vector2(PXU, PXU)
 	s.position = Vector2(t) * TILE
-	s.modulate = land.light_at(s.position + Vector2(TILE, TILE) * 0.5, true) if LandLight.on else Color.WHITE
+	s.modulate = land.light_at(s.position + Vector2(TILE, TILE) * 0.5) if LandLight.on else Color.WHITE
 	land.patch(t, s)
 
 
@@ -770,7 +790,7 @@ func _patch_cover(t: Vector2i) -> void:
 	s.region_rect = Rect2(float(t.x * Pieces.T), float(64 - h), float(Pieces.T), float(h))
 	s.scale = Vector2(PXU, PXU)
 	s.position = Vector2(float(t.x) * TILE, float(t.y + 1) * TILE - float(h) * PXU)
-	s.modulate = land.light_at(Vector2(float(t.x) + 0.5, float(t.y) + 1.2) * TILE, true) if LandLight.on else Color.WHITE
+	s.modulate = land.light_at(Vector2(float(t.x) + 0.5, float(t.y) + 1.2) * TILE) if LandLight.on else Color.WHITE
 	land.patch(t, s)
 
 
@@ -1412,7 +1432,7 @@ func _light_walls() -> void:
 	var corner := func(x: int, y: int) -> Color:
 		var ck := y * SIZE + x
 		if not seen.has(ck):
-			seen[ck] = land.light_at(Vector2(float(x), float(y)) * TILE, true) if LandLight.on else Color.WHITE
+			seen[ck] = land.light_at(Vector2(float(x), float(y)) * TILE) if LandLight.on else Color.WHITE
 		return seen[ck]
 	for set_ in [walls, doors]:
 		for k in set_:
@@ -1426,7 +1446,7 @@ func _light_walls() -> void:
 				(node as Wall).queue_redraw()
 	for n in flat.get_children():
 		if view.has_point((n as Node2D).position):
-			(n as CanvasItem).modulate = land.light_at((n as Node2D).position, true) if LandLight.on else Color.WHITE
+			(n as CanvasItem).modulate = land.light_at((n as Node2D).position) if LandLight.on else Color.WHITE
 
 
 # --- Drawn here ------------------------------------------------------------------------------------

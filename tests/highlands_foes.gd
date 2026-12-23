@@ -221,21 +221,23 @@ func _plans() -> void:
 			var grounds := at.distance_to(yard_at) < FoePlan.SCRAP_REACH or (snow_at != Vector2.INF and at.distance_to(snow_at) < Snow.REACH + Snow.HOUNDS_NEAR)
 			if str(g["site"]) in ["", "cairns", "gorge", "fault"] and not grounds:
 				_check(str(g["what"]) == "creatures", "seed %d: away from the goblins' and the hounds' ground only moor creatures live (%s at %s)" % [seed_value, str(kinds), str(at)])
-			if "scrap_hound" in kinds:
+			if "scrap_hound" in kinds and str(g["site"]) != "watchpost":      # (the caravan's own dog guards its camp)
 				_check(at.distance_to(yard_at) < FoePlan.SCRAP_REACH and str(g["what"]) == "goblins" and kinds.count("scrap_hound") <= 2 and "slinger" in kinds, "seed %d: war dogs live only with goblins round the Scrapyard, one or two to a group, beside a slinger (%s)" % [seed_value, str(kinds)])
 			if "hound" in kinds:
 				_check(str(g["what"]) == "hounds", "seed %d: wild hounds live in packs of their own" % seed_value)
 			if "shaman" in kinds and bool(g["members"][0][1]):
 				_check(at.distance_to(yard_at) < FoePlan.SCRAP_REACH, "seed %d: the elite shaman holds a place in the goblin ground" % seed_value)
 			if str(g["site"]) == "watchpost":
-				_check(kinds == ["hound", "hound", "hound"], "seed %d: hounds den at the Watchpost" % seed_value)
+				_check(kinds == ["slinger", "goblin", "goblin", "scrap_hound"] and bool(g["members"][0][1]) and bool(g.get("horn", false)), "seed %d: the scrap caravan camps at the Watchpost, its elite slinger with a piece of the horn" % seed_value)
 			if str(g["site"]) == "quarry":
 				_check(g["members"][0] == ["scrap_brute", true], "seed %d: the elite Scrap Brute guards the Old Quarry" % seed_value)
 			for mm in g["members"]:
 				if bool(mm[1]):
 					elites[str(mm[0])] = int(elites.get(str(mm[0]), 0)) + 1
 		for kind in ["hound", "slinger", "scrap_brute", "shaman"]:
-			_check(int(elites.get(kind, 0)) == 1, "seed %d: one elite %s on the land (%d)" % [seed_value, kind, int(elites.get(kind, 0))])
+			# (Two elite slingers since the scrap caravan camps at the Watchpost: its own, and the Scrapyard's.)
+			var many := 2 if kind == "slinger" and map.sites.has("watchpost") else 1
+			_check(int(elites.get(kind, 0)) == many, "seed %d: %d elite %s on the land (%d)" % [seed_value, many, kind, int(elites.get(kind, 0))])
 		# Goblin ground round the Scrapyard (Darren, 25 November: "I want the goblins to spawn more around the scrap
 		# boss area"; version 61): every open place near its gate has goblins, none has hounds.
 		if map.sites.has("scrapyard"):
@@ -280,7 +282,7 @@ func _plans() -> void:
 			var where_ok := true
 			for g in plan:
 				for mm in g["members"]:
-					if str(mm[0]) == "goblin":
+					if str(mm[0]) == "goblin" and str(g["site"]) != "watchpost":      # (the caravan's two are their own)
 						warriors += 1
 						if bool(mm[1]) or str(g["what"]) != "goblins" or (g["home"] as Vector2).distance_to(yard) >= FoePlan.SCRAP_REACH or str(g["site"]) in ["quarry", "roost", "den", "watchpost"]:
 							where_ok = false
@@ -1222,7 +1224,8 @@ func _land() -> void:
 	q.global_position = _spot_off(foes, home, 1000.0)
 	q.reset_physics_interpolation()
 	g.rig.snap()
-	await _frames(40)
+	await _wait(func(): return foes.packs.has(int(hounds["id"])), 600)      # (groups wake one at a time, the nearest first)
+	await _frames(10)
 	var pack = foes.packs.get(int(hounds["id"]))
 	_check(pack != null and pack.members.size() == (hounds["members"] as Array).size(), "coming within reach of a group's home puts it on the land")
 	if pack == null:
@@ -1288,7 +1291,8 @@ func _land() -> void:
 	_check(not foes.packs.has(int(hounds["id"])), "far from everybody a group is put away")
 	_check(were.all(func(e): return not is_instance_valid(e)), "and none of it is left standing about")
 	# Goblins: the slingers throw from behind what there is to stand behind, and find their way round the rock.
-	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins")
+	# (A group with two or more: a lone slinger may spend the whole while finding a way round its own brute.)
+	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins", "", 2)
 	home = (goblins["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 260.0, true)
 	q.reset_physics_interpolation()
@@ -1410,7 +1414,8 @@ func _night() -> void:
 		_check(pack.alert, "at night they do")
 	LandLight.fixed = 0.0
 	# The moor's creatures come at whoever they see in the dark.
-	var moor: Dictionary = _nearest(foes, q.global_position, "creatures")
+	# (The boars and the badgers: a capercaillie runs from the sight of you by day too since version 142.)
+	var moor: Dictionary = _nearest(foes, q.global_position, "creatures", "capercaillie")
 	home = (moor["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 1000.0)
 	q.reset_physics_interpolation()
@@ -1418,6 +1423,7 @@ func _night() -> void:
 	await _wait(func(): return foes.packs.has(int(moor["id"])), 600)      # (groups wake one at a time, the nearest first)
 	await _frames(20)
 	pack = foes.packs.get(int(moor["id"]))
+	await _wait(func(): return pack == null or not pack.alert, 900)      # (it may have seen you while it was dark just now)
 	_check(pack != null and pack.neutral, "a group of the moor's creatures is on the land")
 	if pack != null and not pack.members.is_empty():
 		q.global_position = _spot_off(foes, pack.members[0].global_position, 160.0, true)
@@ -1537,7 +1543,7 @@ func _roaming() -> void:
 	for x in foes.plan:
 		if str(x["site"]) == "roost":
 			gr = x
-	_check(not gr.is_empty() and Foe.fires.size() == 1, "the Roost has a group, and its camp fire is the land's (%s)" % str(Foe.fires))
+	_check(not gr.is_empty() and Foe.fires.size() == 2, "the Roost has a group, and its camp fire is the land's, beside the caravan's (%s)" % str(Foe.fires))
 	if gr.is_empty() or Foe.fires.is_empty():
 		g.queue_free()
 		return
@@ -1735,6 +1741,9 @@ func _long_fights(dice: int) -> void:
 		Sim.seed_with(dice)
 		var q = g.player
 		q.unhurt = true
+		# (A player set down beside the Watchpost has come as if by its waystone, and its camp does not look up for the
+		# first seconds: watchpost.gd's own suite tries that. Here everybody is to look up at once.)
+		preload("res://scripts/highlands/watchpost.gd").ARRIVE_CALM = 0.0
 		var foes = g.foes
 		var by_what := {"hounds": 0, "goblins": 0}
 		var in_rock := 0
@@ -1811,11 +1820,13 @@ func _long_fights(dice: int) -> void:
 		await _frames(3)
 
 
-func _nearest(foes, from: Vector2, what: String) -> Dictionary:
+func _nearest(foes, from: Vector2, what: String, but := "", slingers := 0) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for gr in foes.plan:
-		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1])):
+		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1]) or str(mm[0]) == but):
+			continue
+		if (gr["members"] as Array).filter(func(mm): return str(mm[0]) == "slinger").size() < slingers:
 			continue
 		var d: float = ((gr["home"] as Vector2) * TILE).distance_to(from)
 		if d < best_d:
@@ -1977,7 +1988,7 @@ func _shots() -> void:
 	var foes = g.foes
 	_plan_picture(g.map, foes.plan)
 	var n := 0
-	for want in [["hounds", "", false], ["goblins", "", false], ["hounds", "watchpost", false], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
+	for want in [["hounds", "", false], ["goblins", "", false], ["goblins", "watchpost", true], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
 		for gr in _groups(foes, q.global_position, str(want[0]), str(want[1]), bool(want[2])):
 			n += 1
 			var home: Vector2 = (gr["home"] as Vector2) * TILE

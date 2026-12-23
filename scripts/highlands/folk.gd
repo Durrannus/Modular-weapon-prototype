@@ -22,7 +22,8 @@ extends Node
 ##     at its price in armour.gd (Armour.PRICE). Claude's choice: one piece at a time, so his rows stay few.
 ##   - The waystone takes REPAIR_COPPER copper bars, from the whole squad's bags (whoever uses it first). A mended
 ##     stone takes the whole squad to the forge, and the forge's screen takes them back. Nobody travels while an
-##     enemy is after them. Once its stone is lit, nothing comes back to live at the Watchpost.
+##     enemy is after them. (Until the Watchpost had its caravan, nothing came back to live there once its stone was lit;
+##     now who is there, and when, is watchpost.gd's.)
 ##   - The quests are the world's: they are saved with it. "Smoke over the Canyon" is there from the first moment
 ##     (the two quests before it, the smith's, need building). "Light the Watch" shows once the stone has been seen.
 ##   - Pip's words are stand-ins. The story is Darren's to write.
@@ -156,6 +157,7 @@ static var TIN_PRICE := 12
 static var COPPER_PRICE := 18
 static var ACCESSORY_PRICE := 60
 static var POTION_PRICE := 25
+static var SHOVEL_PRICE := 8      # Claude's: the shovel he sells once Nib has been won (nib.gd)
 static var BLUEPRINT_PRICE := 60   # the bronze blueprint (version 97; Claude's)
 static var SMOKE_SIGN := 0         # the far-off plume at the screen's edge that shows the way to the Roost: how many puffs tall (0: none;
                                    # Darren, 28 November: "take the smoke signal indicator off the game and only have it on the map")
@@ -186,7 +188,7 @@ const MET_LINES := [
 	"Made it. I'll camp here by your door for now.",
 	"Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it.",
 	"Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils.",
-	"The horn is in three pieces, and three of his best carry them. The big brute in the old quarry. The white hound. And the best thrower at the roost.",
+	"The horn is in three pieces, and three elites carry them. The big brute in the old quarry. The scrap caravan at the old Watchpost, by day. And the white hound.",
 	"Bring all three to your forge and it will join them.",
 	ROOM_LINE,
 	ROOM_PARTS,
@@ -801,6 +803,8 @@ func _show() -> void:
 func _quiet() -> void:
 	if foes == null or not has_stone() or not lit(str(plan["stone"]["id"])):
 		return
+	if game != null and "watchpost" in game and game.watchpost != null and game.watchpost.ok():
+		return                     # (the goblin caravan comes and goes as watchpost.gd says)
 	var g := int(plan["stone"].get("group", -1))
 	if g >= 0:
 		foes.quiet[g] = true
@@ -878,9 +882,15 @@ func smith_will_say(id: String) -> void:
 	smith_queue.append(id)
 
 
+## Has nobody found the keeper's journal yet (watchpost.gd)? Without the ruin, has nobody mended the waystone there?
+func _journal_unseen() -> bool:
+	var post = game.watchpost if game != null and "watchpost" in game else null
+	return str(post.journal) == "" if post != null and post.ok() else not lit("watchpost")
+
+
 func _tick_smith() -> void:
 	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
-	if smith != null and smith_at != Vector2.INF and LandLight.dark() and not lit("watchpost") and _near(smith_at, SMITH_HEARS):
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _journal_unseen() and _near(smith_at, SMITH_HEARS):
 		smith_will_say("smith_watchpost")
 	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
 		return
@@ -1144,6 +1154,8 @@ func price(item: String) -> int:
 		return int(Armour.PRICE.get(item, 0))
 	if item == "potion":
 		return int(POTION_PRICE)
+	if item == "shovel":
+		return int(SHOVEL_PRICE)
 	return int(TIN_PRICE) if item == "tin_bar" else int(COPPER_PRICE)
 
 
@@ -1172,6 +1184,8 @@ func buy(i: int, item: String) -> String:
 		return "You have one. A second would do nothing more."
 	if Armour.has(item) and game != null and "gear" in game and game.gear != null and game.gear.owns_piece(i, item):
 		return "You have one. A second would do nothing more."
+	if item == "shovel" and tools.bag_of(i).count(item) > 0:
+		return "You have one. A second would do nothing more."
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
 	if tools.bag_of(i).room(item) < 1:
@@ -1181,6 +1195,12 @@ func buy(i: int, item: String) -> String:
 	if Accessories.has(item) and game != null and "gear" in game and game.gear != null:
 		game.gear.nudge(i)
 	return ""
+
+
+## Does he offer player i a shovel? Once Nib has been won (nib.gd), to whoever has none.
+func shovel_for(i: int) -> bool:
+	var den = game.den if game != null and "den" in game else null
+	return den != null and den.nib != null and den.nib.won and tools != null and tools.bag_of(i).count("shovel") < 1
 
 
 ## The blueprints player i is offered: those that teach what they do not know yet.
@@ -1238,9 +1258,9 @@ func crown_words(i: int) -> String:
 	if not kept.has("horn_body"):
 		lacks.append("The body: the big brute in the old quarry has it.")
 	if not kept.has("horn_bell"):
-		lacks.append("The bell: the white hound wears it, out in the far hills.")
+		lacks.append("The bell: the scrap caravan has it. It camps at the old Watchpost by day.")
 	if not kept.has("horn_mouthpiece"):
-		lacks.append("The mouthpiece: the best thrower at the roost. You have met.")
+		lacks.append("The mouthpiece: the white hound has it, deep in its den in the snow.")
 	if lacks.is_empty():
 		if his != null:
 			return "That is all three! Take them down to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
@@ -1248,7 +1268,7 @@ func crown_words(i: int) -> String:
 	if his != null and int(his.beaten) > 0:
 		# (Said shorter: by now you know where they are.)
 		var short: Array = []
-		for pair in [["horn_body", "the body from the quarry brute"], ["horn_bell", "the bell from the white hound"], ["horn_mouthpiece", "the mouthpiece from the roost"]]:
+		for pair in [["horn_body", "the body from the quarry brute"], ["horn_bell", "the bell from the caravan at the Watchpost"], ["horn_mouthpiece", "the mouthpiece from the white hound"]]:
 			if not kept.has(pair[0]):
 				short.append(pair[1])
 		var last := str(short.pop_back())

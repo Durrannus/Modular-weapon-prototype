@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Static, and run on the PAINTING THREADS, by painted_land.gd `paint` on its own frozen copy of the map (LandMap
 ## `laid`, `clad`, `walled`: only ever swapped for a new dictionary, never changed in place). Two calls:
-##   `square(m, x0, y0, O)`    after the painter has decided open ground or rock: round a covered tile the rock's outline
+##   `fill(O, squares(...))`   after the painter has decided open ground or rock: round a covered tile the rock's outline
 ##                             is straight (the covered tile whole rock, the open tile beside it open to the tile line).
 ##   `lay(m, cx, cy, out, O)`  at the end: floors on the open ground of their tiles (1 px ink where a floor ends on bare
 ##                             ground, the ground just outside a shade darker, a stone floor's rim nibbled, the floor
@@ -62,39 +62,42 @@ static func _rock(m, x: int, y: int) -> bool:
 
 ## Round a covered tile the rock is square. `O` is the painter's open-or-rock mask (RW x RH, its pixel (0, 0) the world's
 ## (x0 * T - PL, y0 * T - PL)).
-static func square(m, x0: int, y0: int, O: PackedByteArray) -> void:
+static func squares(m, x0: int, y0: int) -> PackedInt64Array:
+	var out := PackedInt64Array()
 	var clad: Dictionary = m.clad
 	if clad.is_empty():
-		return
+		return out
 	var found: Array = []
 	for ty in range(y0 - 3, y0 + CH + 5):
 		for tx in range(x0 - 3, x0 + CH + 3):
 			if clad.has(ty * SIZE + tx) and _rock(m, tx, ty):
 				found.append(Vector2i(tx, ty))
-	if found.is_empty():
-		return
 	var ox := x0 * T - PL
 	var oy := y0 * T - PL
 	for t: Vector2i in found:
-		_fill(O, t.x * T - ox, t.y * T - oy, T, T, 0)
+		out.append_array([t.x * T - ox, t.y * T - oy, T, T, 0])
 	for t: Vector2i in found:
 		if not _rock(m, t.x, t.y + 1):
-			_fill(O, t.x * T - ox, t.y * T + T - oy, T, SQUARE, 1)
+			out.append_array([t.x * T - ox, t.y * T + T - oy, T, SQUARE, 1])
 		if not _rock(m, t.x, t.y - 1):
-			_fill(O, t.x * T - ox, t.y * T - SQUARE - oy, T, SQUARE, 1)
+			out.append_array([t.x * T - ox, t.y * T - SQUARE - oy, T, SQUARE, 1])
 		if not _rock(m, t.x + 1, t.y):
-			_fill(O, t.x * T + T - ox, t.y * T - oy, SQUARE, T, 1)
+			out.append_array([t.x * T + T - ox, t.y * T - oy, SQUARE, T, 1])
 		if not _rock(m, t.x - 1, t.y):
-			_fill(O, t.x * T - SQUARE - ox, t.y * T - oy, SQUARE, T, 1)
+			out.append_array([t.x * T - SQUARE - ox, t.y * T - oy, SQUARE, T, 1])
+	return out
 
 
-static func _fill(O: PackedByteArray, x: int, y: int, w: int, h: int, v: int) -> void:
-	var xa := maxi(x, 0)
-	var xb := mini(x + w, RW)
-	for py in range(maxi(y, 0), mini(y + h, RH)):
-		var r := py * RW
-		for px in range(xa, xb):
-			O[r + px] = v
+## Lays the boxes of `squares` into the region's open pixels, in their order (land.c does the same).
+static func fill(O: PackedByteArray, boxes: PackedInt64Array) -> void:
+	for i in range(0, boxes.size(), 5):
+		var xa := maxi(boxes[i], 0)
+		var xb := mini(boxes[i] + boxes[i + 2], RW)
+		var v := boxes[i + 4]
+		for py in range(maxi(boxes[i + 1], 0), mini(boxes[i + 1] + boxes[i + 3], RH)):
+			var r := py * RW
+			for px in range(xa, xb):
+				O[r + px] = v
 
 
 ## The floor's material on each half of tile (tx, ty): [left, right] (0: none). A tile with its own floor has it all

@@ -49,6 +49,7 @@ extends "res://scripts/game_base.gd"
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandView := preload("res://scripts/highlands/land_view.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
@@ -66,9 +67,17 @@ const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Herd := preload("res://scripts/highlands/herd.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Quarry := preload("res://scripts/highlands/quarry.gd")
+const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
+const Watchpost := preload("res://scripts/highlands/watchpost.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
+const Den := preload("res://scripts/highlands/den.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -91,6 +100,8 @@ var land
 var snowfall                    # the snow falling round the Hound Den, and where the snow lies (snow.gd)
 var tools                       # the tool belts and the materials bags (tools.gd)
 var foes                        # the land's enemies (foes.gd)
+var herd                        # the cows and the crows (herd.gd, version 142)
+var herd_plan: Array = []       # what of them the land was made with: [{kind, at, flip}]
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
 var chest_plan: Array = []      # where this land's chests stand and what is in them (loot_plan.gd)
@@ -107,6 +118,12 @@ var station_spots: Array = []   # where they stand on this land (Stations.stamp)
 var homes                       # base building: what the players built, placing and taking down (build.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
+var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd); null online
+var quarry_plan := {}           # where they are on this land (QuarryPlan.make)
+var watchpost                   # the Keeper's Watchpost's caravan, ghost, journal and cellar (watchpost.gd); null online
+var watchpost_plan := {}        # where they are on this land (WatchpostPlan.make)
+var den                         # the Hound Den's tunnels, the fallen adventurer and Nib (den.gd, nib.gd); null online
+var den_plan := {}              # where they are on this land (DenPlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -157,6 +174,7 @@ func begin() -> void:
 	if _begun:
 		return
 	_begun = true
+	LandHelper.find()                  # (on the main thread, before the land's own thread asks the painter for its kit: version 142)
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
@@ -187,7 +205,12 @@ func lay_land() -> void:
 	var groups := FoePlan.make(map)
 	chest_plan = LootPlan.make(map, groups)
 	folk_plan = FolkPlan.make(map, groups, chest_plan)
-	find_plan = Finds.plan(map, chest_plan, folk_plan)     # (the keepers' finds, version 110: clear of the chests and the waystone)
+	if not Net.online():
+		quarry_plan = QuarryPlan.make(map, chest_plan, folk_plan)     # (the Old Quarry's shrine, rockfall, kegs and hut)
+		watchpost_plan = WatchpostPlan.make(map, chest_plan, folk_plan)     # (the Watchpost's ruin, camp and cellar)
+		den_plan = DenPlan.make(map, chest_plan)     # (the Hound Den's tunnels, and the caches buried on the moor)
+		DenPlan.move_chest(map, den_plan, chest_plan)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -197,6 +220,9 @@ func lay_land() -> void:
 		CrownPlan.stamp(map, crown_plan)
 		if crown_plan.get("ok", false):
 			chest_plan.append_array(crown_plan["chests"])
+		QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
+		WatchpostPlan.stamp(map, watchpost_plan)     # (after the Quarry's: its cellar's veil has the next number)
+		DenPlan.stamp(map, den_plan)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -205,7 +231,7 @@ func lay_land() -> void:
 			chest_tiles.append(c["tile"])
 	Snow.stamp(map, chest_tiles)
 	# The kit's scenery hares are taken off the land (version 86, the Overseer: beside the wildlife you can hunt, a hare
-	# that only hops where it sits reads as a bug). The cows and the crows stay.
+	# that only hops where it sits reads as a bug).
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
@@ -214,6 +240,9 @@ func lay_land() -> void:
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
 		station_spots = Stations.stamp(map, keep)
+	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
+	# keep clear of where they stand.
+	herd_plan = Herd.take(map)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -277,6 +306,15 @@ func _ready() -> void:
 	foes.on = with_foes
 	add_child(foes)
 	foes.setup()
+	Heard.clear()
+	herd = Herd.new()
+	herd.map = map
+	herd.land = land
+	herd.nav = foes.nav
+	herd.world = world
+	herd.players = players
+	add_child(herd)
+	herd.setup(herd_plan)
 	if crown_plan.get("ok", false):
 		# Who lives in the Scrapyard's rooms joins the land's groups. They wake only while somebody is inside its walls.
 		for g in crown_plan["groups"]:
@@ -453,6 +491,33 @@ func _ready() -> void:
 		finds.players = players
 		add_child(finds)
 		finds.setup(find_plan)
+		quarry = Quarry.new()
+		quarry.name = "Quarry"
+		quarry.game = self
+		quarry.map = map
+		quarry.world = world
+		quarry.players = players
+		add_child(quarry)
+		quarry.setup(quarry_plan)
+		quarry.set_world_data(world_save)
+		watchpost = Watchpost.new()
+		watchpost.name = "Watchpost"
+		watchpost.game = self
+		watchpost.map = map
+		watchpost.world = world
+		watchpost.players = players
+		add_child(watchpost)
+		watchpost.setup(watchpost_plan)
+		watchpost.set_world_data(world_save)
+		den = Den.new()
+		den.name = "Den"
+		den.game = self
+		den.map = map
+		den.world = world
+		den.players = players
+		add_child(den)
+		den.setup(den_plan)
+		den.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -490,6 +555,8 @@ func _ready() -> void:
 	ui.covered = _covered
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
+	if watchpost != null:
+		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
@@ -748,6 +815,12 @@ func _world_now() -> Dictionary:
 		world_save.merge(folk.world_data(), true)
 	if crown != null:
 		world_save.merge(crown.world_data(), true)
+	if quarry != null:
+		world_save.merge(quarry.world_data(), true)
+	if watchpost != null:
+		world_save.merge(watchpost.world_data(), true)
+	if den != null:
+		world_save.merge(den.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -958,7 +1031,7 @@ func _station_closed(_i: int) -> void:
 
 
 ## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the
-## land is otherwise the same: the cows and the crows stay where they were.
+## land is otherwise the same.
 static func strip_scenery_hares(m: LandMap) -> void:
 	var hare := func(t): return str(t.get("n", t.get("kind", ""))) == "hare"
 	m.things = m.things.filter(func(t): return not hare.call(t))
@@ -1076,7 +1149,10 @@ func _physics_process(delta: float) -> void:
 	map.age += delta
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
+	Heard.tick(delta, players)
 	foes.tick(delta)
+	if herd != null:
+		herd.tick(delta)
 	if night != null:
 		night.tick(delta)
 	if events != null:
@@ -1089,6 +1165,12 @@ func _physics_process(delta: float) -> void:
 		folk.tick(delta)
 	if crown != null:
 		crown.tick(delta)
+	if quarry != null:
+		quarry.tick(delta)
+	if watchpost != null:
+		watchpost.tick(delta)
+	if den != null:
+		den.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

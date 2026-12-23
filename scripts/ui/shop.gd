@@ -91,6 +91,8 @@ func items() -> Array:
 	var ware: String = folk.ware() if folk != null else ""
 	if ware != "":
 		out.append(ware)
+	if folk != null and folk.has_method("shovel_for") and folk.shovel_for(who):
+		out.append("shovel")
 	if folk != null and folk.has_method("blueprints_for"):
 		out += folk.blueprints_for(who)
 	return out

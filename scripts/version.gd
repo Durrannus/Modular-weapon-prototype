@@ -13,13 +13,16 @@ extends RefCounted
 ## picture and didn't stamp) shows "+ changes" after its number, so the number
 ## never claims more than it knows.
 
-const NUMBER := 141
-const FILES := "3589cb10e1ef"
+const NUMBER := 142
+const FILES := "ace2b6361e64"
 
 ## Everything that makes the game what it is. Not project.godot (the editor
-## rewrites it), not the tests, and not this file (it holds the answer).
-const FOLDERS := ["res://scripts", "res://art", "res://parts", "res://scenes", "res://shaders"]
-const TEXT := ["gd", "json", "tres", "tscn", "gdshader"]
+## rewrites it), not the tests, and not this file (it holds the answer). Of the
+## land helper (native/, version 142) only its small text file: the built library
+## stands beside a packed game, not in it, and scripts/highlands/land_helper.gd
+## holds the fingerprint of what it was built from (ID) and checks it.
+const FOLDERS := ["res://scripts", "res://art", "res://parts", "res://scenes", "res://shaders", "res://native"]
+const TEXT := ["gd", "json", "tres", "tscn", "gdshader", "gdextension"]
 const OTHER := ["png", "ttf", "wav", "ogg", "mp3"]
 const SELF := "res://scripts/version.gd"
 

@@ -2420,10 +2420,15 @@ func weapon_size(i: int) -> Vector2:
 ## each of its own, as the forge does (so the pixels stay square). On a window so small that one of its pixels is one
 ## of the screen's there is no such size, and it is drawn as big as fits.
 func weapon_zoom(i: int) -> float:
+	# ONE SIZE FOR EVERY WEAPON in the no-plates look (22 December 2026, Darren's "check all weapons dont do this", as at the
+	# forge): the well holds nearly every build at the forge's own size, and the longest few stand up to 11 dots out of it
+	# at each end (between the tabs and the foot) rather than shrink to half for one longer pommel.
+	if plain():
+		return 1.0
 	var size := weapon_size(i)
 	if size == Vector2.ZERO:
 		return 1.0
-	var well := eq_rect(i, 0).size if plain() else WELL
+	var well := WELL
 	var fit := minf((well.y - 8.0) / size.y, (well.x - 6.0) / size.x)
 	if fit >= 1.0:
 		return 1.0

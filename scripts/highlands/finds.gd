@@ -5,9 +5,10 @@ extends Node2D
 ## Quarry pit, reached by rebuilding the collapsed scaffolds with the mallet while scavenging goblins attack" (30
 ## November), the Shale Limbs in Echo Gorge's sealed alcove (30 November, Claude's in the Highlands doc).
 ##
-## None of the journal, the shrine and its scaffolds, or the alcove is in the game yet, so for now (Claude's) each lies
-## on a slab of grey shale: Wider by the Watchpost's cairn, Split in the Quarry's old cut, the Shale Limbs by the
-## Gorge's cairn. The slab and the thing on it are drawn here in code until the Art builder draws them.
+## Split lies in the Old Quarry's sealed shrine (quarry_plan.gd) and Wider in the Watchpost's locked cellar
+## (watchpost_plan.gd): each tells `plan` its spot, and nobody sees or takes a find while its room is shut (`shut_in`).
+## The alcove is not in the game yet, so for now (Claude's) the bow find lies by the Gorge's cairn. Each is on a slab of
+## grey shale. The slab and the thing on it are drawn here in code until the Art builder draws them.
 ##
 ## A character takes it once: it goes on to their `owned` (the parts and fittings they can use at the forge), which
 ## their save keeps. It lies there for as long as anybody playing has still to take it, so the world's save holds
@@ -44,7 +45,9 @@ var clock := 0.0
 
 ## Where each find lies on this land: [{id, name, site, tile, foot}]. Worked out from the land as it was made (as the
 ## chests are), clear of the chests, the waystone and Pip's camp.
-static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Array:
+## `fixed`: {a find's id: the tile it lies on}, for a find whose place has been built (quarry_plan.gd: Split on its
+## shrine's slab, behind the rockfall).
+static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: Dictionary = {}) -> Array:
 	var avoid: Array = []
 	for c in chest_plan:
 		if c.get("tile") is Vector2i:
@@ -57,6 +60,10 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Arra
 	for f in FINDS:
 		var site := str(f["site"])
 		if not map.sites.has(site):
+			continue
+		if fixed.get(str(f["id"])) is Vector2i:
+			var on: Vector2i = fixed[str(f["id"])]
+			out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": on, "foot": Vector2(on.x * 16 + 8, on.y * 16 + 12), "fixed": true})
 			continue
 		var s: Dictionary = map.sites[site]
 		var p: Dictionary = map.pockets[int(s["pocket"])]
@@ -109,8 +116,14 @@ func setup(plan_: Array) -> void:
 		spots.append(spot)
 		if game != null and "interactables" in game:
 			game.interactables.append({"at": (spot["foot"] as Vector2) * UNIT - Vector2(0, 10), "radius": REACH, "lift": 44.0,
-				"text": "Take %s" % spot["name"], "can": func(i): return not has(i, k), "use": func(i): take(i, k)})
+				"text": "Take %s" % spot["name"], "can": func(i): return not shut_in(k) and not has(i, k), "use": func(i): take(i, k)})
 	_refresh()
+
+
+## Does find k lie in a room nobody has opened yet (watchpost_plan.gd's cellar)? Then it is not seen.
+func shut_in(k: int) -> bool:
+	var t: Vector2i = spots[k]["tile"]
+	return game != null and "map" in game and game.map != null and game.map.veil_at(t.x, t.y) >= 0
 
 
 ## Has player i taken find k (or can they use everything)?
@@ -170,7 +183,7 @@ func _refresh() -> void:
 	for k in spots.size():
 		var n: Node2D = spots[k]["node"]
 		if is_instance_valid(n):
-			n.visible = wanted(k)
+			n.visible = wanted(k) and not shut_in(k)
 
 
 func _process(delta: float) -> void:
@@ -179,7 +192,7 @@ func _process(delta: float) -> void:
 		var n: Node2D = spots[k]["node"]
 		if not is_instance_valid(n):
 			continue
-		n.visible = wanted(k)
+		n.visible = wanted(k) and not shut_in(k)
 		if n.visible:
 			n.queue_redraw()
 
