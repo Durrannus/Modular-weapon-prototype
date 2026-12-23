@@ -203,6 +203,14 @@ func _step() -> void:
 	if g.build_menu.is_open and not over and session.tick % 40 == 0:
 		_count("left the forge")
 		g.build_menu._really_close()
+	# (And any other screen that a stray press opened: whoever has one open stands still.)
+	if not screens and not fiddling and not over and session.tick % 120 == 0:
+		var now := _open_now()
+		if not now.is_empty() and now[1] != null:
+			_count("shut by itself: " + str(now[0]))
+			_key(now[1], KEY_ESCAPE)
+
+var fiddling := false
 
 
 func _me():
@@ -279,7 +287,19 @@ func _go(at: Vector2) -> void:
 	await _rest(30)
 
 
+## Whoever went down to the forge's room by a press beside its door comes up again.
+func _up() -> void:
+	if over or not g.room.doubles.has(me):
+		return
+	_count("up from the room again")
+	await _walk_below(g.room.spots[3]["at"] + Vector2(0, 10))
+	for k in 40:
+		await _step()
+		session.local.interact_pressed = k == 2
+
+
 func _tool(id: String) -> bool:
+	await _up()
 	for k in 12:
 		if g.tools.tool_of(me) == id:
 			return true
@@ -295,6 +315,7 @@ func _tool(id: String) -> bool:
 
 
 func _weapon() -> void:
+	await _up()
 	for k in 6:
 		if g.tools.weapon_in_hand(me):
 			return
@@ -406,10 +427,22 @@ func _chest() -> void:
 		if int(g.loot.chests[best]["state"]) != 0:
 			_count("chests opened")
 			await _rest(60)
+			if not screens:
+				await _empty()
 			return
 		session.local.interact_pressed = k % 10 == 0
 
 var tried := {}
+
+
+## Everything out of the chest that is open, and the chest shut (whoever has a screen open walks nowhere).
+func _empty() -> void:
+	for code in [KEY_Q, KEY_ESCAPE, KEY_ESCAPE, KEY_ESCAPE]:
+		if g.packs.is_open(me):
+			_key(g.packs, code)
+			await _rest(16)
+	if g.packs.is_open(me):
+		_count("the chest did not shut")
 
 
 func _near(home: Vector2, tiles: int) -> Vector2:
@@ -531,9 +564,15 @@ func _said() -> void:
 	var seen := false
 	for k in 240:
 		await _step()
+		if not seen and g.ui.busy() and g.ui.whose == 1 - me:
+			_count("the other one was spoken to first")
+			return
 		if g.ui.busy() and g.ui.whose == me:
 			seen = true
-			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "" and not g.is_forging(1 - me):
+			# (The other one may be held by something of their own: a boss's fist, the forge, its room, a journey.)
+			var o := 1 - me
+			var own: bool = str(g.players[o].carried) != "" or g.is_forging(o) or g.room.holds(o) or g.folk.travelling(o)
+			if not _me().frozen or g.players[o].frozen and not own:
 				print("FAIL: a line said to player %d holds %s" % [me + 1, "nobody" if not _me().frozen else "the other one too"])
 				over = true
 				_report(false)
@@ -550,14 +589,14 @@ func _said() -> void:
 ## Which screens are open on this computer, by name (for a complaint that says why).
 func _screen_names() -> String:
 	var out: Array = []
-	for name in ["build_menu", "pause_menu", "packs", "charts", "hall", "stations", "folk", "homes", "room", "pages", "waystones", "loot"]:
+	for name in ["build_menu", "pause_menu", "packs", "charts", "hall"]:
 		var it = g.get(name)
-		if it == null:
-			continue
-		for part in [it] + ["screen", "shop", "menu"].map(func(k): return it.get(k)).filter(func(x): return x is Object):
-			var open = part.get("is_open")
-			if (open is bool and open) or (open is Callable and part.has_method("is_open") and part.is_open()):
-				out.append(name)
+		var open = it.get("is_open") if it != null else null
+		if (open is bool and open) or (it != null and it.has_method("is_open") and (it.is_open(me) if it == g.packs else it.is_open())):
+			out.append(name)
+	for row in [["the shop", g.folk.shop], ["the waystones", g.waystones.screen], ["a station", g.stations.screen], ["the smith", g.errands.smith.screen]]:
+		if row[1] != null and row[1].is_open:
+			out.append(row[0])
 	return ", ".join(out) if not out.is_empty() else ("something" if session.menu_open() else "none")
 
 
@@ -618,6 +657,13 @@ const ASKS := {"inventory": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_R, KEY_C, KEY_G, KE
 ## So many ticks on whatever screen is open: the cursor goes anywhere, and what asks something is pressed as it comes.
 ## One screen may lead to the next. Then it is all shut.
 func _fiddle(ticks: int) -> bool:
+	fiddling = true
+	var seen: bool = await _fiddled(ticks)
+	fiddling = false
+	return seen
+
+
+func _fiddled(ticks: int) -> bool:
 	var seen := {}
 	var quiet := 0
 	for t in ticks:
@@ -1100,6 +1146,8 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_bar":
 			g.tools.put_on(i, str(cmd[1]), int(cmd[2]))
 		"test_say":
+			if g.ui.busy():                # (as everything in the game that speaks: whoever is first is heard out)
+				return true
 			g.ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
 		"test_equip":
 			g.builds[i].set_data(cmd[1])
