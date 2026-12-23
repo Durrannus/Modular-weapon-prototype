@@ -492,6 +492,30 @@ func _fight(kinds: Array, weapon: String, with_friend: bool) -> void:
 var fought := {}
 
 
+## Something is said to this player alone: they stand still for it and put it away, and the other one is never held.
+func _said() -> void:
+	if g.ui.busy():
+		return
+	Net.command(["test_say"])
+	var seen := false
+	for k in 240:
+		await _step()
+		if g.ui.busy() and g.ui.whose == me:
+			seen = true
+			if not _me().frozen or g.players[1 - me].frozen and str(g.players[1 - me].carried) == "":
+				print("FAIL: a line said to player %d holds %s" % [me + 1, "nobody" if not _me().frozen else "the other one too"])
+				over = true
+				_report(false)
+				return
+			session.local.attack_pressed = k % 20 == 0
+		elif seen:
+			_count("lines put away")
+			return
+	print("FAIL: the line said to player %d never went" % (me + 1))
+	over = true
+	_report(false)
+
+
 ## A round of everything, again and again, at each player's own moments.
 func _life() -> void:
 	await _rest(30 + me * 25)
@@ -499,6 +523,7 @@ func _life() -> void:
 	var turn := me
 	while not over:
 		await _mine(LandMap.ROCK, "rock")
+		await _said()
 		await _fell()
 		await _chest()
 		await _fight(["goblins", "hounds"], weapons[turn % 4], turn % 2 == 0)

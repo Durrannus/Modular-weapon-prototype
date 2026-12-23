@@ -3,6 +3,7 @@ extends RefCounted
 ## The session itself is scripts/net/session.gd; this only points at it.
 
 static var session: Node = null
+static var doing := -1             # the player whose press is being acted on right now (-1: nobody's), for who a line is meant for
 
 
 ## True while an online game is being played.

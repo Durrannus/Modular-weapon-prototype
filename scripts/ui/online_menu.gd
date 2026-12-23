@@ -17,6 +17,7 @@ signal pick(kind: String)    # "host" or "join": the player picks who they are f
 ## the cursor's pale gold, a small diamond each side). The Buttons, the address field and what they do are as
 ## before. A on a controller presses the focused button since this version (before, only keys did).
 
+const SO_FAR := "Online so far: walking, digging, fighting and chests. Not yet: the inventory, crafting, Pip's shop and the waystones."
 const NOT_KEPT := "Nothing is saved online yet: your character and your world stay as they are now."
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -146,7 +147,7 @@ func _show(v: String) -> void:
 	var first: Control = null
 	match v:
 		"choose":
-			info.text = "Two players, one on each computer, each with their own character.\n\nOne of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code.\n\nYou both need the same version of the game: the number in the bottom-left corner."
+			info.text = "Two players, one on each computer, each with their own character. One of you hosts, in one of their worlds, and sends the other the code the game shows. The other joins with that code. You both need the same version of the game: the number in the bottom-left corner.\n\n" + SO_FAR + "\n\n" + NOT_KEPT
 			first = _button("Host a game", func(): pick.emit("host"))
 			_button("Join a game", func(): pick.emit("join"))
 			_button("Back", func(): back.emit())

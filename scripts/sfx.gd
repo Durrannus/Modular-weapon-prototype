@@ -10,13 +10,37 @@ const WEATHER := {"thunder": 2.6, "wave": 1.8, "crash": 1.2, "rockfall": 1.8, "s
 
 static var _cache := {}
 
+## Online in the Highlands the two of you may be far apart, so what happens far from this computer's player is quieter,
+## and past HEARD_END not heard at all (at home, and in the cave, everything is on the one screen: `ears` stays INF).
+const HEARD_FULL := 416.0        # 13 tiles: as far as the screen shows
+const HEARD_END := 832.0         # 26 tiles
+const QUIETER := 26.0            # decibels less, just before it is out of hearing
+static var ears := Vector2.INF   # where this computer's player stands (highlands.gd, each tick of an online game)
+static var at := Vector2.INF     # where what is going on right now goes on, for a sound made by something with no place of its own
+
+
+## How many decibels less a sound made by `from` is heard here with (INF: not at all).
+static func _far(from: Node) -> float:
+	if ears == Vector2.INF:
+		return 0.0
+	var place := at
+	if from is Node2D and (from as Node2D).global_position != Vector2.ZERO:
+		place = (from as Node2D).global_position
+	if place == Vector2.INF:
+		return 0.0
+	var d := place.distance_to(ears)
+	return INF if d > HEARD_END else QUIETER * clampf((d - HEARD_FULL) / (HEARD_END - HEARD_FULL), 0.0, 1.0)
+
 
 static func play(from: Node, kind: String, volume_db := -6.0, pitch := 1.0) -> void:
 	if not is_instance_valid(from) or not from.is_inside_tree():
 		return
+	var less := _far(from)
+	if less == INF:
+		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream(kind)
-	p.volume_db = volume_db
+	p.volume_db = volume_db - less
 	p.bus = Settings.bus("Sounds")   # the Settings screen's Sounds (version 135)
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
 	p.process_mode = Node.PROCESS_MODE_ALWAYS

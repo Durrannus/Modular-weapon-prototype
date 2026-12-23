@@ -917,7 +917,7 @@ func _tick_smith() -> void:
 		spoken.append(id)
 	game.ui.say(SMITH_NAME, SMITH_FACE if new_look() else "cave/smith_portrait.png", parts, func():
 		game._swallow_presses()
-		game.save_now(), spoken)
+		game.save_now(), spoken, _nearest_i(smith_at))
 
 
 ## A long line cut for the speech box: whole sentences together, each piece at most BOX_CHARS where it can be.
@@ -944,10 +944,14 @@ static func box_lines(text: String) -> Array:
 
 ## Somebody speaks to Pip.
 func talk(i: int) -> void:
-	if game == null or game.ui == null or game.ui.busy():
+	if game == null or game.ui == null:
+		return
+	if game.ui.busy():
+		if Net.online() and i == Net.me() and not game.ui.busy_for(i):
+			loot.say("Your friend is talking. Wait a moment", 2.0)
 		return
 	if pip == 1:
-		_say([WAIT_LINE], [])
+		_say([WAIT_LINE], [], Callable(), i)
 	elif pip == 2:
 		_say(MET_LINES, MET_VOICES, func():
 			pip = 3
@@ -956,19 +960,19 @@ func talk(i: int) -> void:
 			found["room_asked"] = true
 			loot.say("Quest done: Smoke over the Canyon")
 			Sfx.play(game, "pickup", -8.0, 1.0)
-			game.save_now())
+			game.save_now(), i)
 	elif pip >= 3 and not shop.is_open:
 		if _shaft_seen():
 			found["shaft_warned"] = true
-			_say(SHAFT_LINES, [], func(): game.save_now())
+			_say(SHAFT_LINES, [], func(): game.save_now(), i)
 		elif not shop_open():
-			_say(room_words(), [])
+			_say(room_words(), [], Callable(), i)
 		elif room_bed >= 0 and not found.has("room_thanks"):
 			found["room_thanks"] = true
-			_say([ROOM_THANKS], [], func(): shop.open(i))
+			_say([ROOM_THANKS], [], func(): shop.open(i), i)
 		elif room_bed < 0 and not found.has("room_asked"):
 			found["room_asked"] = true
-			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i))
+			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i), i)
 		else:
 			shop.open(i)
 
@@ -1052,7 +1056,7 @@ func _look_at_rooms(homes) -> void:
 			cheer_base = BASE_CHEER
 			loot.say("Pip teaches you bronze: the smelter mixes bronze bars now.")
 			if game.ui != null and not game.ui.busy():
-				_say([RUG_THANKS], [])
+				_say([RUG_THANKS], [], Callable(), _nearest_i(pip_at()))
 			game.save_now()
 		return
 	# (A land laid out again spoiled his room, not the players: he goes on selling.)
@@ -1136,13 +1140,14 @@ func _list(homes) -> Array:
 	return Helpers.parts("pip").map(func(p): return [str(Helpers.WORDS[p][0]), (room.get("done", {}) as Dictionary).has(p)])
 
 
-func _say(lines: Array, spoken: Array, done := Callable()) -> void:
+## `to` (online): the one player it is said to (cave_ui.gd `whose`), -1 both.
+func _say(lines: Array, spoken: Array, done := Callable(), to := -1) -> void:
 	speaking = true
 	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
-			done.call(), spoken)
+			done.call(), spoken, to)
 
 
 func _shop_closed(_i: int) -> void:
@@ -1543,7 +1548,7 @@ func tick(delta: float) -> void:
 			freed_said = true
 			_say(FREED_LINES, [], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
-				game.save_now())
+				game.save_now(), _nearest_i(pip_at()))
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):
 			pip = 2
 			_show()
@@ -1601,6 +1606,11 @@ func _nearest(at: Vector2):
 			best = p
 			best_d = p.global_position.distance_to(at)
 	return best
+
+
+## Which player that is (-1: nobody).
+func _nearest_i(at: Vector2) -> int:
+	return players.find(_nearest(at))
 
 
 ## A few words over a player's head, not more than once in a while.

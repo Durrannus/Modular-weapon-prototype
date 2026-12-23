@@ -191,7 +191,7 @@ var crown_plan := {}            # where his Throne Room, the way to it and the g
 var ui
 var owned: Array = []           # per player: the part ids they can use at the forge (null = all of them)
 var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), use: Callable(i), words: Callable(i) or none}]
-var was_busy := false
+var was_busy := {}               # the players whose controls a card or a line of speech had, last tick
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
 var room                        # the forge room under the door by the cave (forge_room.gd)
@@ -935,6 +935,7 @@ func _rules() -> void:
 
 
 func _exit_tree() -> void:
+	Sfx.ears = Vector2.INF
 	Art.solid_backings = false
 	HudScript.new_look = false
 	HudScript.covered = false
@@ -1486,7 +1487,7 @@ func call_foe(by, kind: String):
 
 ## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
 func _stick_tapped(device: int) -> void:
-	if not can_swap or Net.screen_up(get_tree()) or ui.busy():
+	if not can_swap or Net.screen_up(get_tree()) or ui.busy_for(Net.me()):
 		return
 	if Net.online():
 		Net.command(["weapon"])
@@ -1511,27 +1512,37 @@ func _swap_key_player() -> int:
 func _physics_process(delta: float) -> void:
 	solid.tick()
 	LandLight.tick(delta)
+	# (Online: what happens far from this computer's player is heard quietly or not at all.)
+	Sfx.ears = players[Net.me()].global_position if Net.online() else Vector2.INF
+	Sfx.at = Vector2.INF
 	var pressed := false
 	for p in players:
 		var inp = p.input
+		# (Online a line said to one player is put away by that player alone: cave_ui.gd `whose`.)
+		if ui.whose >= 0 and players[ui.whose] != p:
+			continue
 		if inp.attack_pressed or inp.interact_pressed or (inp.using_pad and inp.dash_pressed):
 			pressed = true
 	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
 	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
-	var card_up: bool = ui.busy()
+	var card_up: Array = range(players.size()).map(func(i): return ui.busy_for(i))
 	ui.advance(pressed, delta)
 	_tick_players()
-	var busy: bool = ui.busy()
+	# (Everybody's controls are taken by a card or a line of speech; online it may be one player's only.)
+	var busy: bool = ui.busy() and ui.whose < 0
 	for i in players.size():
 		var p = players[i]
-		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != "" or (room != null and room.holds(i))
-		if was_busy and not busy:
+		var held: bool = ui.busy_for(i)
+		p.frozen = held or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != "" or (room != null and room.holds(i))
+		if was_busy.has(i) and not held:
 			p.need_release = true
-	was_busy = busy
+			was_busy.erase(i)
+		elif held:
+			was_busy[i] = true
 	if packs != null:
-		packs.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
+		packs.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 	if charts != null:
-		charts.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
+		charts.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
 	if homes != null:
@@ -1608,7 +1619,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# (Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap:
 	# charts.gd tells them apart, since holding it opens the whole map.)
-	if can_swap and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
+	if can_swap and not ui.busy_for(Net.me()) and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
 		if Net.online():
 			Net.command(["weapon"])
 		else:
@@ -1617,9 +1628,9 @@ func _physics_process(delta: float) -> void:
 	# pause menu.)
 	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 		open_lab()
-	if room != null and room.interact(ui.prompts, not card_up):
+	if room != null and room.interact(ui.prompts, not card_up.has(true)):
 		return
-	_update_interactions(not card_up)
+	_update_interactions(card_up)
 
 
 ## Is anything after player i, close by? Then, on a controller, A is the dodge and nothing else (version 138: a
@@ -1650,13 +1661,15 @@ func fight_near(i: int) -> bool:
 	return deep != null and deep.near(at)
 
 
-## `may_use` false: the prompts are worked out but nothing is used this tick (a card was put away by this press).
-func _update_interactions(may_use := true) -> void:
+## `card_up`: who had a card or a line of speech up as this tick began. Their prompts are worked out but they use nothing
+## (this press put the card away).
+func _update_interactions(card_up := []) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
-		if p.is_down or (room != null and room.holds(i)):
+		if p.is_down or ui.busy_for(i) or (room != null and room.holds(i)):
 			continue
+		var may_use: bool = i >= card_up.size() or not bool(card_up[i])
 		var best := -1
 		var best_d := INF
 		for k in interactables.size():
@@ -1686,7 +1699,10 @@ func _update_interactions(may_use := true) -> void:
 				prompt["ink"] = it["ink"]      # (a thing on the ground is named in its rarity's colour: version 120)
 			ui.prompts.append(prompt)
 		if may_use and (p.input.interact_pressed or (pad and not dodge_only and p.input.dash_pressed)):
+			Sfx.at = p.global_position
+			Net.doing = i
 			it["use"].call(i)
+			Net.doing = -1
 			return
 
 
@@ -1697,6 +1713,9 @@ func net_command(i: int, cmd: Array) -> bool:
 		if i == Net.me():
 			rig.snap()
 		return true
+	if test_commands and str(cmd[0]) == "test_say":
+		ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
+		return true
 	return super.net_command(i, cmd)
 
 
@@ -1704,7 +1723,7 @@ func net_command(i: int, cmd: Array) -> bool:
 ## them) is asked too; it is compared three times a second, so it holds what says that something went apart, not everything.
 func net_state() -> Array:
 	var out: Array = super.net_state()
-	out.append_array([world_seed, ui.busy(), Sim.tick, LandLight.clock, map.age, map.mark()])
+	out.append_array([world_seed, ui.busy(), ui.whose, Sim.tick, LandLight.clock, map.age, map.mark()])
 	for i in players.size():
 		var h = tools.hands[i]
 		out.append_array([h.slot, h.items, tools.hand_data(i), loot.purse_data(i), bare[i]])

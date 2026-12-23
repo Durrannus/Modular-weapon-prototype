@@ -460,6 +460,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		var p = players[i]
 		var h: Hand = hands[i]
+		Sfx.at = p.global_position      # (heard from where they are: sfx.gd)
 		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
@@ -521,6 +522,7 @@ func tick(delta: float, busy: bool) -> void:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
+	Sfx.at = Vector2.INF
 	for i in players.size():
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)

@@ -127,35 +127,48 @@ With one player, every device works at once, so you can swap between mouse and c
 
 ## Playing online
 
-Two players, one on each computer. One hosts and the other joins.
+Two players, one on each computer. One hosts and the other joins. Since version 152 you can play **the Highlands** together, each with your own character, in the host's world.
 
-**You both need exactly the same copy of the game**, run with the same version of Godot (4.7): the version number in the bottom-left corner of the screen must be the same for both of you. The simplest way is to send your friend the same zip you play from. If the two copies differ, the game says so when your friend tries to join, and doesn't start.
+**You both need exactly the same copy of the game**: the version number in the bottom-left corner of the screen must be the same for both of you. The simplest way is to send your friend the same zip you play from. If the two copies differ, the game says so when your friend tries to join, and doesn't start.
 
 1. Both of you start the game and pick **Play online** on the title screen.
-2. One of you picks **Host a game**. The first time, Windows asks whether to let Godot through its firewall: choose **Allow**. After a few seconds the screen shows the address your friend should use.
-3. Tell your friend that address. **Copy the address** puts it on the clipboard so you can paste it into a chat.
-4. Your friend picks **Join a game**, types the address and presses **Join**.
-5. When the host's screen says your friend has joined, the host presses **Start: Tutorial cave** or **Start: Test arena**.
+2. One of you picks **Host a game**, then a character and a world. The first time, Windows asks whether to let the game through its firewall: **tick both boxes, then Allow**.
+3. The screen shows **your code**, such as `4D8G-4HD0-R2M0-250Y`. **Copy my code** puts it on the clipboard, so you can paste it into a chat.
+4. Your friend picks **Join a game**, then a character, then types or pastes the code and presses **Join**. (With a controller, A on the code's box opens a grid of letters.)
+5. Both screens show each step with a mark beside it. When the host's says your friend is in, the host presses **Play the Highlands together**. (The tutorial cave and the test arena are under it.)
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
+**What works online now (version 152):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground, the equipment bar and its things, the tutorial cave and the arena.
+
+**What does not yet, and says so when you try it:** the inventory, crafting, reforging, Pip's shop, the waystones and the forge's own page (the cave door still lets you change your weapon).
+
+**Nothing is saved online yet.** Your character and your world stay exactly as they were before you started: what you find, dig and lose online is gone when you leave. The lobby says so too. Saving comes in a later version.
+
 What is different from sharing a screen:
 
-- Each of you has your own camera, and you can walk as far apart as you like.
-- Each of you has your own forge screen. The game carries on for your friend while you are at the forge. You can't move or be hurt while you are there, and your friend sees "AT THE FORGE" over your head.
+- Each of you has your own camera and the whole one-player screen, with a small plate for your friend under your health: their name, their health, and which way and how far they are when you can't see them. You can walk as far apart as you like.
+- Each of you has your own forge screen and map. The game carries on for your friend while you look at them. You can't be hurt at the forge, and your friend sees "AT THE FORGE" over your head.
 - The pause menu no longer pauses the game. **Leave the game** in it ends the game for both of you.
-- Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game measures the connection and picks the delay when a game starts.
+- Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game goes on measuring the connection and makes the delay longer or shorter as you play.
 - If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and returns to the title screen.
 
 ### If your friend can't connect
 
-When you host, the game asks your router to let your friend in. Most routers agree, and the host screen then shows your internet address. If it can't, the screen says so, and one of these fixes it:
+The joining screen keeps trying, and says which step it is at. "No answer" nearly always means one of these, on the **host's** computer:
 
-- **A free VPN app made for games** is the quickest fix and works on every kind of connection. Both of you install the same one, for example [Tailscale](https://tailscale.com) or [Radmin VPN](https://www.radmin-vpn.com), and join the same network in it. Host again, and the host screen lists the VPN address (it says "Tailscale" or "Radmin VPN" beside it). Your friend joins with that address.
-- **Open the port on the host's router** (called "port forwarding"): forward **UDP port 24565** to the host's computer. The router's manual, or a search for its model and "port forwarding", shows how. This does not work if the host screen says your internet provider shares one address between several homes; use a VPN app then.
-- **On the same Wi-Fi or network** nothing needs opening: use the address the host screen lists as "same Wi-Fi or network".
+- **Windows is stopping the game.** A new copy of the game asks once. If the question was closed or only one box was ticked: Windows Security, Firewall, "Allow an app through firewall", and tick both boxes beside the game.
+- **The host's router turns your friend away.** When you host, the game asks your router to let your friend in, and the host's screen says whether it agreed. If it did not, the host picks **Let my friend in** and puts in the code from the FRIEND's screen (**Copy my own code** there). The host's computer then knocks at the friend's from the inside, which opens most routers for the answer. The friend only has to leave the game trying.
+- **Swap over**: the other one hosts.
 
-If joining says the connection timed out even though the address is right, the usual causes are the Windows firewall on the host's computer (check that Godot is allowed on private and public networks) or one of the above.
+If none of that helps, two things always work:
+
+- **A free VPN app made for games.** Both of you install the same one, for example [Tailscale](https://tailscale.com) or [Radmin VPN](https://www.radmin-vpn.com), and join the same network in it. Host again: the new code holds that address too.
+- **Open the port on the host's router** (called "port forwarding"): forward **UDP port 24565** to the host's computer. The router's manual, or a search for its model and "port forwarding", shows how. This does not work if the host screen says your internet provider shares one address between several homes.
+
+**On the same Wi-Fi** nothing needs opening: the same code works.
+
+The code holds the host's own addresses and nothing else. It is worked out on the computer and by asking your own router. The game does not use any outside service for it.
 
 If a red "Out of sync" message ever appears, the two games have stopped matching, which is a bug. Leave and start again, and send both `out_of_sync_player1.txt` and `out_of_sync_player2.txt` to whoever is working on the code. Each player has one of them, in `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\` (the folder kept that name when the game was named Aldervast, version 138).
 
@@ -169,11 +182,14 @@ Game code must follow these rules, or the two games drift apart:
 - Random numbers that decide what happens come from `scripts/sim.gd` (`Sim.chance()`, `Sim.between()`). Looks and sound may keep using `randf()`.
 - Game code never reads `Input` for a player. It reads `player.input`, which the session fills in for both players.
 - A choice made in a menu (changing the sword, closing the forge) is sent with `Net.command([...])` and applied in `net_command(i, cmd)`, so it happens on the same tick for both.
-- Online, nothing pauses the game except the session.
+- Online, nothing pauses the game except the session. A screen says `Net.pause(tree, true)` when it opens and `Net.pause(tree, false)` when it shuts, never `get_tree().paused`: at home that stops the game, online it does nothing. "Is a screen in the way?" is `Net.screen_up(tree)`.
+- Which way somebody faces, and anything else a rule reads, is set on the tick, never in `_process`.
+- Walls and rock near a player are put up on the tick by `scripts/highlands/land_solid.gd`, wherever each player is, and not by what happens to be on the screen.
+- An online game is never written to the saves (`highlands.gd` `from_online`): it holds the friend's character too.
 - Anything new that affects the game should be added to `net_state()` so the checksum covers it.
 - Both computers play with the game's own numbers: the lab's changes (see "The lab") are switched off for an online game and the lab can't be opened in one.
 
-`tests/online.sh` runs two copies against each other on one computer and compares every checksum (see "Checks").
+`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that no save was touched (see "Checks").
 
 ## Controls
 
@@ -217,7 +233,8 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands: open or close the whole map (version 56; the hold, version 138) | M | Hold the right stick's click for a third of a second (a tap swaps the weapon in the test setup; where nothing swaps, a click opens it at once). A click shuts it |
 | The Highlands, with the lab's map switch on: go somewhere (version 57) | Click it on the whole map | (mouse only) |
 | Who is playing and Which world (version 141: the characters stand in a row, the worlds lie on a table): move along the row, pick, delete a save (twice to make sure), go back | A / D or the left and right arrows (W / S and up and down still work), Enter or a click, Delete, Backspace | The stick or the cross, left and right or up and down; A; X; B |
-| The online menu (on hold): walk the rows, press the one you are on (A since version 141), leave | The arrows or Tab, Enter or a click, Esc | The stick or the cross, A, B |
+| The online menu: walk the rows, press the one you are on (A since version 141), leave | The arrows or Tab, Enter or a click, Esc | The stick or the cross, A, B |
+| The online menu, the box for the code (version 152): write in it | Type, or Ctrl+V | A opens a grid of letters: the stick or the cross, A puts the letter in, X takes the last one out, B or Start is done |
 | In the inventory: move the cursor | W A S D or the arrows | The stick or the cross |
 | In the inventory: pick up or put down an accessory, or a thing that can go on the equipment bar (version 92: picked up in the bag, it takes the cursor down to the bar) | E, Enter or left click | A |
 | In the inventory: go down from the bag's last row into the equipment bar, and back up (version 92, one player) | S and W, or the arrows | The stick or the cross |
@@ -348,6 +365,16 @@ tests/online.sh /path/to/godot fast hard drop=0.1      # with knock-outs and 10%
 tests/online.sh /path/to/godot fast arena              # the arena: forge, sword changes, the two switches, swapping to the bow, shooting, its runes (Volley, a Snipe let go on time and one held too long, Arrow Rain, Ricochet), and changing the bow at the forge. Since version 22 both players go round all four weapons, so the hammer's swings and the staff's bolts and mana are compared too; since version 23 player 1 changes a hammer at the forge and player 2 a staff, and both computers must agree on what they made; since version 24 all six of the hammer's runes must go off on both (Quake, Bulwark, Hook and Aftershock from the arena's hammer, Momentum and Stagger fitted at the forge); since version 25 all six of the staff's too (Nova, Lance, Spectre and Chain from the arena's staff, Orbit and Overflow fitted at the forge).
 tests/online.sh /path/to/godot real lag=45 drop=0.05   # at normal speed with a slow, lossy connection
 tests/online.sh /path/to/godot real host:slow=22       # one computer that can't keep up
+```
+
+The Highlands and the lobby (version 152):
+
+```
+tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
+tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
+                                                                       # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
+STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed
+HOST_SAVES=<folder> JOIN_SAVES=<folder> tests/online_lobby.sh /path/to/godot   # title, lobby, code, the Highlands, leaving ("shots": with a picture of every page)
 ```
 
 To skip the title screen while testing: `godot --path . -- cave` or `godot --path . -- arena`.
@@ -513,6 +540,37 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Version 152 in short: the Highlands together, online (23 December)
+
+Darren, 23 December: *"Sort online coop"*. The first of four steps.
+
+- **Play online, Highlands.** The host picks a character and a world, the friend picks a character, and you walk, dig, fell, gather, fight and open chests together, each on your own computer with your own whole screen.
+- **A code instead of an address.** The host's screen shows a short code; the friend types or pastes it.
+- **Both screens say which step they are at**, with a mark beside each, and what to do about the one that fails. **Let my friend in** opens the way from the host's side when the router will not.
+- **Your friend's plate** under your health: their name, health, and which way and how far they are.
+- **What your friend does far off stays with them.** Their blows are quieter the further away they are and not heard past 26 tiles, and when Pip or the smith speaks to one of you the other walks on.
+- **Not yet online:** the inventory, crafting, reforging, Pip's shop, the waystones and the forge's own page. **Nothing is saved online yet**: your character and your world stay as they were.
+
+## The Highlands online, step one (version 152, 23 December)
+
+How to play together, and what to do when it does not connect, is in "Playing online" near the top. This is how it was made and what is still to come.
+
+**The way it works stayed.** The Highlands are far bigger than the cave the online play was made for, so it was tried first: two copies on one computer opened the same saved world with two saved characters and played ten minutes at different picture rates. They were compared 1,805 times and were the same every time. So both computers go on playing the whole game and only the buttons are sent.
+
+**What had to change for it:**
+- What stops you (rock, walls, trees) near each player used to be put up with the pictures round the camera. Each computer has its own camera now, so it is put up on the game's tick, near every player: `scripts/highlands/land_solid.gd`.
+- A handful of loose dice and one thing worked out per picture (which way you face) were moved to the game's own dice and tick.
+- No screen may stop the game online. They all ask `Net.pause` and `Net.screen_up` (`scripts/net/net.gd`).
+- A screen whose choices are not sent to the other computer yet does not open, and says so (`highlands.gd` `not_online_yet`).
+- Pip and the smith held everybody still while they spoke, which is right on one shared screen. Online a line or a card is for the player it is said to: only they see it, stand still for it and put it away (`scripts/cave/cave_ui.gd` `whose`). What both should see (the first card, Rattlecrown's hoard) is still for both.
+- Sounds had no place, so a friend mining at the far end of the land rang in your ears. They now fade with distance online (`scripts/sfx.gd` `HEARD_FULL`, `HEARD_END`). At home nothing changed.
+- A line about what your friend did says so ("Your friend found the Rapier"), and one that only matters to them is left out (`loot.gd` `theirs`).
+- An online game is never written to the saves. Two computers both have a "character_1", so a save written by that name could have replaced the friend's own. The check `tests/online_lobby.sh` compares both save folders before and after.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that both computers play the same game (and not one of them for both); two players for now, with nothing written that stops four; the join code, what the steps say and the knocking; the friend's plate and where it is; the one-player screen for each; that the lab stays shut online.
+
+**Still to come, in this order:** the inventory; crafting and the forge's page; Pip, the smith and the waystones; both bosses, falling and getting up, beds and events; saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
 
 ## Version 151 in short: bronze armour (23 December)
 
@@ -3383,6 +3441,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The Highlands online, step one (version 152).** That both computers go on playing the same game and send only the buttons; two players for now; the join code, the steps on both screens and their words, "Let my friend in"; each player's own one-player screen, and the friend's plate under your health; that a line of Pip's or the smith's holds only the player it is said to, and that a page of the keepers' is shown to whoever found it; sounds fading from 13 tiles and gone at 26; the order in which the rest comes online.
 
 **Trees near the cave and the buttons (the places builder's fourteenth batch, version 149).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
 

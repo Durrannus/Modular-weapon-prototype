@@ -431,8 +431,11 @@ func use_chest(k: int, i: int) -> bool:
 		if not open(k, i):
 			return false
 		if screen == null:
+			# (Whoever opened it has first pick; what does not fit goes to the others.)
+			take_all(k, i, true)
 			for j in players.size():
-				take_all(k, j, true)
+				if j != i:
+					take_all(k, j, true)
 		else:
 			chests[k]["show"] = i
 		return true
@@ -890,8 +893,23 @@ func tick(delta: float) -> void:
 
 ## A line for everyone, for a few seconds.
 func say(text: String, seconds := SAY_TIME) -> void:
+	if Net.online() and Net.doing >= 0 and Net.doing != Net.me():
+		text = theirs(text)
+		if text == "":
+			return
 	said = text
 	said_until = clock + seconds
+
+
+## Online: a line about what the OTHER player just did, as it reads for you ("" what only matters to them).
+static func theirs(text: String) -> String:
+	for only in ["Your ", "You carry", "You have no", "Not enough", "Nothing "]:
+		if text.begins_with(only):
+			return ""
+	for pair in [["You ", "Your friend "], ["Found", "Your friend found"]]:
+		if text.begins_with(pair[0]):
+			return pair[1] + text.substr((pair[0] as String).length())
+	return text
 
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
