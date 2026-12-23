@@ -1,7 +1,7 @@
 extends SceneTree
 ## Checks for the keepers' finds (version 110): the Split thread on each of the 23 runes it works on (run in the
-## arena with a scripted player, each rune fired as the game fires it, once without Split and once with), the Shale
-## Limbs (each Volley arrow that lands brings Volley back sooner), and where the finds lie in the Highlands and how a
+## arena with a scripted player, each rune fired as the game fires it, once without Split and once with), the Cliffstone
+## Limbs (Volley fires boulders, and they split), and where the finds lie in the Highlands and how a
 ## character takes one.
 ##   godot --headless --path . --fixed-fps 60 -s tests/split_thread.gd
 
@@ -711,26 +711,22 @@ func _staff_runes() -> void:
 	_check(p._spectre_turn(Vector2.RIGHT, 0) == Vector2.RIGHT, "with no Split the ghosts copy straight")
 
 
-# --- The Shale Limbs ----------------------------------------------------------------------------------------------
+# --- The Cliffstone Limbs (they were the Shale Limbs) ------------------------------------------------------------
 
+## Volley fires boulders, and Split works on them (more of the four uniques: tests/uniques.gd).
 func _shale() -> void:
-	var back := []
 	for limbs in ["recurve~rare~bronze~0", "cliffstone_limbs"]:
-		await _bow("volley", false, limbs)
-		back.append(float(p.weapon.get("volley_refund", 0.0)))
-	_check(back == [0.0, SwingBuild.SHALE_REFUND], "only the Cliffstone Limbs bring Volley back sooner, not a found Recurve (%s)" % str(back))
-	var gained := []
-	for limbs in ["recurve~rare~bronze~0", "cliffstone_limbs"]:
-		await _bow("volley", false, limbs)
+		await _bow("volley", true, limbs)
 		_slime(Vector2(110, 0))
 		p._fire_rune_now(_q())
-		p.ability_charge = [0.0, 0.0, 0.0]
-		await _frames(40)
-		gained.append(float(p.ability_charge[0]))
-	var each := SwingBuild.SHALE_REFUND / float(p._abilities()[0]["recharge"])
-	var landed: float = (gained[1] - gained[0]) / each
-	_check(landed >= 0.99 and absf(landed - roundf(landed)) < 0.03 and roundi(landed) <= SwingBuild.volley_arrows(1.0),
-		"each Volley arrow that lands takes %.1f s off its recharge (%.2f arrows' worth back)" % [SwingBuild.SHALE_REFUND, landed])
+		var flying := get_nodes_in_group("arrows")
+		_check(flying.size() == SwingBuild.volley_arrows(1.0) and flying.all(func(a): return (float(a.boulder) == 1.0) == (limbs == "cliffstone_limbs") and a.split == "volley"), "%s: Volley's %d are %s" % [limbs, flying.size(), "boulders" if limbs == "cliffstone_limbs" else "arrows"])
+		var split := 0
+		for i in 50:
+			await _frames(1)
+			for a in get_nodes_in_group("arrows"):
+				split += 1 if a.rune == "volley_split" and (float(a.boulder) == 0.5) == (limbs == "cliffstone_limbs") else 0
+		_check(split > 0, "and what they hit splits them")
 	await _clear()
 
 
@@ -748,7 +744,7 @@ func _finds() -> void:
 		var folk := FolkPlan.make(map, groups, chests)
 		var plan := Finds.plan(map, chests, folk)
 		var again := Finds.plan(map, chests, folk)
-		if plan.size() == 3 and str(plan) == str(again):
+		if plan.size() == 2 and str(plan) == str(again):
 			all += 1
 		var taken: Array = []
 		for c in chests:
@@ -770,7 +766,7 @@ func _finds() -> void:
 				want = Vector2(cut.position) + Vector2(cut.size) * 0.5
 			else:
 				var none := true
-				for by in (["cairn", "post"] if str(f["id"]) == "wider" else ["cairn"]):
+				for by in ["cairn", "post"]:
 					var best := maxf(float(pk["rx"]), float(pk["ry"])) + Finds.BY_REACH
 					for th in map.things:
 						if none and str(th["n"]).begins_with(by):
@@ -787,9 +783,9 @@ func _finds() -> void:
 				by_place += 1
 			else:
 				print("      seed %d: %s at %s, %.1f tiles from %s" % [seed_value, f["id"], str(t), Vector2(t).distance_to(want), str(want)])
-	_check(all == 5, "every world has its three finds, the same each time it is made (%d of 5)" % all)
-	_check(placed == 15 and clear == 15, "each lies on open ground, clear of the chests, the waystone and Pip (%d, %d of 15)" % [placed, clear])
-	_check(by_place == 15, "the Wider thread and the Cliffstone Limbs by their place's cairn, the Split thread in the Quarry's old cut (%d of 15)" % by_place)
+	_check(all == 5, "every world has its two finds, the same each time it is made (%d of 5)" % all)
+	_check(placed == 10 and clear == 10, "each lies on open ground, clear of the chests, the waystone and Pip (%d, %d of 10)" % [placed, clear])
+	_check(by_place == 10, "the Wider thread by its place's cairn, the Split thread in the Quarry's old cut (%d of 10)" % by_place)
 
 	# Taking one: a stand-in for the Highlands scene.
 	var game := FakeGame.new()

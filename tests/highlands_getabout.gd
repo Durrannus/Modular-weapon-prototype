@@ -14,6 +14,7 @@ const GranitePaint := preload("res://scripts/highlands/granite_paint.gd")
 const Helper := preload("res://scripts/highlands/land_helper.gd")
 const LandPainter := preload("res://scripts/highlands/land_painter.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
@@ -110,6 +111,7 @@ func _run() -> void:
 # --- Where it all is ---------------------------------------------------------------------------
 
 func _plans() -> void:
+	var placed := {}
 	for s in SEEDS:
 		var g = Highlands.new()
 		g.world_seed = s
@@ -158,12 +160,50 @@ func _plans() -> void:
 				if (c["tile"] as Vector2i) == t:
 					stand = false
 		_check(stand, "land %d: every one stands on open ground, on nothing" % s)
+		# The Fault's quest, and Cairn Field's: any pickaxe gets through, and nothing stands on their ground.
+		if bool(g.fault_plan.get("ok", false)):
+			var must := FaultPlan.ways(g.fault_plan).duplicate()
+			must.merge(g.fault_plan["crack"])
+			for t: Vector2i in g.fault_plan["fall"]:      # (the land's own fall in the middle of the stretch, and room to dig past its sides)
+				for j in range(-4, 5):
+					for i in range(-4, 5):
+						must[t + Vector2i(i, j)] = true
+			var hard := 0
+			for t: Vector2i in must:
+				hard += int(map.granite.has(t.y * LandMap.SIZE + t.x))
+			_check(must.size() > 100 and hard == 0, "land %d: no granite on any of the %d tiles you dig or walk to the Fault's altar" % [s, must.size()])
+			_check(_way_to(map, g.fault_plan["altar"], must), "land %d: and a tin pickaxe gets from the crack's mouth to the altar" % s)
+		var body = g.pages_plan.get("body")
+		var trod: Array = plan.filter(func(w): return FaultPlan.ways(g.fault_plan).has(w["tile"]) or body is Vector2i and Vector2(w["tile"]).distance_to(Vector2(body)) < 2.0)
+		_check(trod.is_empty(), "land %d: no waystone on the Fault's way or on the keeper who sits dead on the moor" % s)
+		for id in ["cairns", "fault"]:
+			if map.sites.has(id) and int(map.sites[id].get("pocket", -1)) >= 0:
+				print("      land %d: %s %s" % [s, StonePlan.NAMES[id], "has its waystone" if id in ids else "has none (no open ground 80 tiles from the others)"])
+				placed[id] = int(placed.get(id, 0)) + int(id in ids)
 		g.free()
+	_check(int(placed.get("cairns", 0)) >= 3 and int(placed.get("fault", 0)) >= 3, "Cairn Field and the Fault have their waystones in most lands (%s of %d)" % [str(placed), SEEDS.size()])
 	_check(StonePlan.cost("quarry", Vector2i(300, 384)) == {"stone": 10, "tin_bar": 2}, "the Old Quarry's takes 10 stone and 2 tin bars")
 	_check(StonePlan.cost("watchpost", Vector2i(300, 384)).has("copper_bar") and StonePlan.cost("den", Vector2i(200, 384)).has("hound_fang")
 		and StonePlan.cost("gorge", Vector2i(200, 384)).has("goat_horn") and StonePlan.cost("scrapyard", Vector2i(200, 384)).has("bronze_bar"), "and the farther out, the more")
 	_check(GranitePaint.T == PaintedLand.T and GranitePaint.PX == PaintedLand.PX and GranitePaint.PL == PaintedLand.PL and GranitePaint.RW == PaintedLand.RW and GranitePaint.RH == PaintedLand.RH, "granite's painter and the land's agree on their numbers")
 	_check(Art.texture("items/granite_icon.png") != null and ItemArt.size("item_bottle") == Vector2(16, 16) and ItemArt.size("drop_hound_fang") == Vector2(12, 12) and ItemArt.icon("wanderer_boots") != null, "every new thing has its pictures")
+
+
+## From open ground outside, over `must`'s tiles alone, dug where they are rock, is the altar reached without granite?
+func _way_to(map: LandMap, altar: Vector2i, must: Dictionary) -> bool:
+	var seen := {altar: true}
+	var stack: Array = [altar]
+	while not stack.is_empty():
+		var t: Vector2i = stack.pop_back()
+		if not must.has(t) and map.walkable(t.x, t.y) and not map.veil_of.has(t.y * LandMap.SIZE + t.x):
+			return true
+		for s: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n := t + s
+			if seen.has(n) or map.granite.has(n.y * LandMap.SIZE + n.x) or map.fixed(n.x, n.y) or not must.has(n) and not map.walkable(n.x, n.y):
+				continue
+			seen[n] = true
+			stack.append(n)
+	return false
 
 
 ## Could a tin or copper pickaxe dig to this tile? (Out from it, through whatever is not granite and not kept for good,

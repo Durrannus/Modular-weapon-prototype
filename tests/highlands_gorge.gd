@@ -18,7 +18,6 @@ const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Gorge := preload("res://scripts/highlands/gorge.gd")
 const Settings := preload("res://scripts/settings.gd")
-const Finds := preload("res://scripts/highlands/finds.gd")
 const Save := preload("res://scripts/save.gd")
 
 const SEEDS := [1, 2, 3, 52, 77, 4242, 424242]
@@ -124,7 +123,7 @@ func _reach(m: LandMap, from: Vector2i, shut: Array, box: Rect2i) -> Dictionary:
 
 
 func _plans() -> void:
-	var n := {"ok": 0, "same": 0, "tune": 0, "sizes": 0, "ways": 0, "bells": 0, "sealed": 0, "locked": 0, "inside": 0, "limbs": 0, "chest": 0, "veil": 0, "first": 0, "sleep": 0}
+	var n := {"ok": 0, "same": 0, "tune": 0, "sizes": 0, "ways": 0, "bells": 0, "sealed": 0, "locked": 0, "inside": 0, "chest": 0, "veil": 0, "first": 0, "sleep": 0}
 	var tunes := {}
 	var words := ""
 	for seed_value in SEEDS:
@@ -168,7 +167,6 @@ func _plans() -> void:
 		var qplan := QuarryPlan.make(m, chests, folk)
 		var wplan := WatchpostPlan.make(m, chests, folk)
 		var dplan := DenPlan.make(m, chests)
-		var finds := Finds.plan(m, chests, folk, GorgePlan.find_spots(plan))
 		QuarryPlan.stamp(m, qplan)
 		WatchpostPlan.stamp(m, wplan)
 		DenPlan.stamp(m, dplan)
@@ -185,8 +183,6 @@ func _plans() -> void:
 		n["locked"] += 1 if held and m.fixed(alcove["wall"].x, alcove["wall"].y) else 0
 		var own := GorgePlan.chests(m, plan)
 		n["chest"] += 1 if own.size() == 1 and room.has_point(own[0]["tile"]) and not chests.any(func(o): return int(o["id"]) == int(own[0]["id"])) else 0
-		var limbs := finds.filter(func(f): return str(f["id"]) == "cliffstone_limbs")
-		n["limbs"] += 1 if limbs.size() == 1 and room.has_point(limbs[0]["tile"]) else 0
 		m.unveil(int(alcove["veil"]))
 		var inside := _reach(m, alcove["front"], shut, box)
 		n["inside"] += 1 if now.has(alcove["front"]) and own.size() == 1 and inside.has(alcove["slab"]) and [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)].any(func(d): return inside.has(own[0]["tile"] + d)) else 0
@@ -202,7 +198,6 @@ func _plans() -> void:
 	_check(n["veil"] == all, "its veil comes after all the others, so older worlds' found rooms keep their numbers")
 	_check(n["inside"] == all, "open, its chest and its slab can be walked to (%d of %d)" % [n["inside"], all])
 	_check(n["chest"] == all, "one chest stands in it, with a number of its own")
-	_check(n["limbs"] == all, "and the Cliffstone Limbs lie there (%d of %d)" % [n["limbs"], all])
 
 
 # --- The great bell, its tune and the echo --------------------------------------------------------------------
@@ -261,7 +256,8 @@ func _wrong() -> void:
 	var p = g.players[0]
 	p.unhurt = true
 	var tune: Array = q.plan["tune"]
-	_check(int(g.foes.plan.back()["id"]) == q.group and str(g.foes.plan.back()["site"]) == "gorge_hounds", "the hounds are a group of their own, the last of the land's")
+	var ids: Array = g.foes.plan.map(func(o): return int(o["id"]))
+	_check(ids.count(q.group) == 1 and str(g.foes.plan[ids.find(q.group)]["site"]) == "gorge_hounds" and ids.find(q.group) >= ids.size() - 2, "the hounds are a group of their own, after the land's")
 	_stand(p, _by(q, tune[0]))
 	await _frames(60)
 	var pack = g.foes.packs.get(q.group)
@@ -331,15 +327,10 @@ func _open() -> void:
 	for i in g.loot.chests.size():
 		if int(g.loot.chests[i]["plan"]["id"]) == GorgePlan.CHEST_ID:
 			k = i
-	_check(k == g.loot.chests.size() - 1 and g.loot.veiled(k), "its chest is the last of the land's, and is not seen")
+	_check(k > 0 and k >= g.loot.chests.size() - 3 and g.loot.veiled(k), "its chest comes after the land's own, and is not seen")
 	_stand(p, q.door_at() + Vector2(0, 20))
 	await _frames(5)
 	_check(_prompt(g, "Look at the stone"), "the stone in the gorge's wall can be looked at")
-	var find: Dictionary = {}
-	for f in g.finds.spots:
-		if str(f["id"]) == "cliffstone_limbs":
-			find = f
-	_check((q.plan["alcove"]["room"] as Rect2i).has_point(find.get("tile", Vector2i.ZERO)), "the Cliffstone Limbs lie behind it")
 	for i in 4:
 		_stand(p, _by(q, tune[i]))
 		await _frames(4)

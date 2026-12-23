@@ -22,6 +22,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const HandArt := preload("res://scripts/weapon/hand_art.gd")
+const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
@@ -429,6 +430,7 @@ const GHOST_GLOW_SHADER := preload("res://shaders/ghost_glow.gdshader")
 
 
 func _ready() -> void:
+	unique_fx.p = self
 	add_to_group("player")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 1
@@ -667,6 +669,7 @@ func _physics_process(delta: float) -> void:
 	_update_momentum(delta)
 	_update_bulwark(delta)
 	_update_mana(delta)
+	unique_fx.tick(delta)
 	_update_quiver(delta)
 	_update_quirk()
 	_run_orbs()
@@ -1112,6 +1115,7 @@ func _do_move(move: String) -> void:
 	var hits := hit_list.size()
 	_add_momentum(hits)
 	_momentum_split(hit_list, dmg, dir)
+	unique_fx.landed(hit_list, dmg)      # (the Faultline Blade's rocks)
 
 	if _holding_art():
 		pass      # (the new bodies' approved frames draw the hit's own dust and slash: the old burst came out a white blob)
@@ -1402,6 +1406,8 @@ func arrow_hit(a, e) -> void:
 func arrow_spent(a) -> void:
 	if a.bolt != "":
 		_bolt_spent(a)
+	elif a.boulder > 0.0:
+		unique_fx.burst(a, a.global_position, {})
 
 
 # --- The staff --------------------------------------------------------------------
@@ -1413,6 +1419,7 @@ func arrow_spent(a) -> void:
 # for it, it is a weak, slow one that costs nothing.)
 
 const IMPACT_AT := 0.6           # a hammer's head comes down this far along its reach
+var unique_fx := UniqueFx.new()  # what the Highlands' unique weapon parts do (weapon/unique_fx.gd)
 var mana := SwingBuild.MANA
 var mana_rest := 0.0             # seconds since the last cast
 var mana_denied := -9.0          # game_time a cast last found too little mana (the HUD blinks)
@@ -1755,17 +1762,6 @@ func _fit_arrow(a, finisher: bool) -> void:
 			_word_up("STEADY AIM x3!", SwingBuild.FITTINGS["steady_aim"]["color"])
 
 
-## Takes `seconds` off the recharge of the button that has the rune `id` (Shale Limbs, version 110: each Volley arrow
-## that lands).
-func _refund_rune(id: String, seconds: float) -> void:
-	var list := _abilities()
-	for b in mini(list.size(), ability_charge.size()):
-		if str(list[b]["id"]) != id or float(ability_charge[b]) >= 1.0:
-			continue
-		ability_charge[b] = minf(float(ability_charge[b]) + seconds / maxf(float(list[b]["recharge"]), 0.1), 1.0)
-		ability_refunded[b] = game_time
-
-
 ## One of a rune's own arrows hit an enemy.
 func _rune_arrow_hit(a, e, dmg: float) -> void:
 	var at: Vector2 = e.global_position - a.dir * float(e.radius) * 0.4 + Arrow.HEIGHT * 0.5
@@ -1792,10 +1788,10 @@ func _rune_arrow_hit(a, e, dmg: float) -> void:
 	if a.rune == "ricochet" and int(a.bounce.get("jumps", 0)) > 0:
 		_bounce(e.global_position, a.struck, float(a.damage), int(a.bounce["jumps"]), float(a.bounce["range"]), a.bounce.get("splinter", false), a.color, str(a.kind))
 	if a.rune == "volley" and a.stamp == weapon_stamp:
-		if float(weapon.get("volley_refund", 0.0)) > 0.0:
-			_refund_rune("volley", float(weapon["volley_refund"]))      # (Shale Limbs, version 110)
 		if a.split == "volley":
 			_split_volley(a, e)
+	if a.boulder > 0.0:
+		unique_fx.burst(a, e.global_position, {e.get_instance_id(): true})      # (the Cliffstone Limbs)
 
 
 ## Ricochet: an arrow of the chain that hit `e` jumps on to the nearest other enemy.
@@ -1959,6 +1955,8 @@ func _volley(size: float, power: float, col: Color, split := false) -> void:
 		var a := _rune_arrow("volley", aim_dir.rotated((float(k) - float(n - 1) * 0.5) * SwingBuild.VOLLEY_SPREAD), dmg, col)
 		a.knock = 200.0
 		a.stun = 0.15
+		if unique_fx.has("cliffstone_limbs"):
+			unique_fx.boulder(a)
 		if split:
 			a.split = "volley"     # (Split, version 110: each splits into three weaker ones when it hits)
 	_loosed_by_rune(aim_dir)
@@ -2649,10 +2647,11 @@ func _end_bulwark(quiet := false) -> void:
 ## whoever dealt it. Each hit it stops is one it can take no more: the last
 ## breaks it. (An enemy leaning on it is stopped all the time, and counted once
 ## every BULWARK_BLOCK_GAP.)
-func _bulwark_block(from: Vector2, shield := -1) -> void:
+func _bulwark_block(from: Vector2, shield := -1, amount := 0.0, by = null) -> void:
 	if game_time - bulwark_blocked < BULWARK_BLOCK_GAP:
 		return
 	bulwark_blocked = game_time
+	unique_fx.blocked(amount, by)      # (the Cairn Head sends some of it back)
 	if shield >= 0 and shield < bulwark_shields.size():
 		# (Split: the small shield on that side takes it. The last hit on the last of them breaks them all.)
 		bulwark_shields[shield] = int(bulwark_shields[shield]) - 1
@@ -3730,6 +3729,7 @@ func _swing_hits(info: Dictionary, dir: Vector2, reach: float) -> Array:
 func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze := 0.05, swing := {}, ghost := false, shot = null) -> void:
 	if gear != null:
 		gear.dealt(self)      # (the Hearthstone Pebble warms only out of the fight)
+	unique_fx.hitting(e)
 	if "last_hit_by" in e:
 		e.last_hit_by = self      # (whose kill it is, if this is the blow that kills it)
 	# What this hit counts for against a brute's shield (version 130, the Bible: any weapon hit 1, a hammer's finisher
@@ -4100,6 +4100,8 @@ func _split_volley(a, e) -> void:
 		b.left = SwingBuild.SPLIT_REACH
 		b.knock = 120.0
 		b.stun = 0.08
+		if a.boulder > 0.0:
+			unique_fx.boulder(b, 0.5)
 		b.struck = {e.get_instance_id(): true}
 		b.flown = Arrow.HIDE_FIRST   # it is drawn from where it splits
 
@@ -5350,7 +5352,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if bulwark_left > 0.0 and from != Vector2.INF:
 		var shield := split_shield_for(from) if bulwark_split else -1
 		if not bulwark_split or shield >= 0:
-			_bulwark_block(from, shield)
+			_bulwark_block(from, shield, amount * HURT_SHARE, by)
 			return
 	if unhurt:
 		return

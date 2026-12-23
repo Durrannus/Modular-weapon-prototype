@@ -21,6 +21,8 @@ const Version := preload("res://scripts/version.gd")
 
 const SCRIPTS := {
 	"build": "res://scripts/weapon/swing_build.gd",
+	"unique": "res://scripts/weapon/unique_fx.gd",
+	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
 	"enemy": "res://scripts/enemy.gd",
@@ -76,6 +78,9 @@ const SCRIPTS := {
 	"watchpost": "res://scripts/highlands/watchpost.gd",
 	"nib": "res://scripts/highlands/nib.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
+	"cairns": "res://scripts/highlands/cairns.gd",
+	"fault": "res://scripts/highlands/fault.gd",
+	"pages": "res://scripts/highlands/pages.gd",
 }
 
 ## How a number is shown and stepped:
@@ -199,6 +204,23 @@ static func _build_rows() -> void:
 	g = "Found parts"
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
 	_add(p, g, "A unique part, against bronze of its shape", "build:UNIQUE_POWER", "%", 0.05, 0.5, 3.0)
+	g = "The Highlands' uniques"
+	_add(p, g, "Faultline Blade: a rock, against the swing", "unique:ROCK_SHARE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Its rocks fall this far around", "unique:ROCK_SPREAD", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "Cairn Head: Bulwark sends back", "unique:REFLECT", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Cairn Head: at the toughest enemies", "unique:REFLECT_TOUGH", "%", 0.02, 0.0, 3.0)
+	_add(p, g, "Its hits, against a unique's", "build:CAIRN_SOFT", "%", 0.05, 0.3, 1.5)
+	_add(p, g, "Cliffstone Limbs: a boulder flies", "unique:BOULDER_RANGE", "%", 0.05, 0.2, 2.0)
+	_add(p, g, "As fast as an arrow", "unique:BOULDER_PACE", "%", 0.05, 0.2, 2.0)
+	_add(p, g, "It bursts this wide", "unique:BOULDER_SPLASH", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "Those around take", "unique:BOULDER_ROUND", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Its shove", "unique:BOULDER_KNOCK", "n", 20.0, 0.0, 1200.0)
+	_add(p, g, "Geode golem: forms under this mana", "unique:GOLEM_MANA", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "It stays", "unique:GOLEM_LIFE", "s", 1.0, 1.0, 60.0)
+	_add(p, g, "Before the next", "unique:GOLEM_AGAIN", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Its blow, against the first cast", "unique:GOLEM_HIT", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "How fast it walks", "golem:PACE", "n", 5.0, 40.0, 400.0)
+	_add(p, g, "Between its blows", "golem:REST", "s", 0.05, 0.0, 3.0)
 	g = "Testing"
 	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
 
@@ -346,7 +368,6 @@ static func _build_rows() -> void:
 	_add(p, "Every bow rune", "Volley and Arrow Rain: the bow is drawn for", "player:RUNE_DRAW", "s", 0.02, 0.0, 1.0)
 	g = "Volley"
 	_add(p, g, "Each arrow, against a normal arrow", "build:VOLLEY_DAMAGE", "%")
-	_add(p, g, "Cliffstone Limbs: each hit takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)
 	_recharge(p, g, "volley")
 	g = "Snipe"
 	_add(p, g, "Up close, against a normal arrow", "build:SNIPE_NEAR", "%", 0.1, 0.1, 20.0)
@@ -863,6 +884,17 @@ static func _build_rows() -> void:
 	_add(p, g, "The echo, as a share of the sound", "gorge:ECHO", "%", 0.02, 0.0, 0.9)
 	_add(p, g, "The echo comes after", "gorge:ECHO_AFTER", "s", 0.02, 0.05, 0.7)
 	_add(p, g, "A wrong bell can bring new hounds every", "gorge:COME_AGAIN", "s", 5.0, 0.0, 600.0)
+	g = "Cairn Field's stones"
+	_add(p, g, "Walking pace with a stone", "cairns:STONE_PACE", "%", 0.02, 0.2, 1.0)
+	_add(p, g, "A stone left behind is home after", "cairns:HOME_AFTER", "s", 1.0, 1.0, 120.0)
+	_add(p, g, "Left behind: tiles from everybody", "cairns:HOME_FAR", "n", 1.0, 8.0, 60.0)
+	g = "The Fault's blood altar"
+	_add(p, g, "Health for each player after the first", "fault:WAVE_HP", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Touching it to the first of them", "fault:FIRST_AFTER", "s", 0.2, 0.2, 10.0)
+	_add(p, g, "One wave to the next", "fault:WAVE_GAP", "s", 0.2, 0.2, 20.0)
+	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	g = "The keepers' pages"
+	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

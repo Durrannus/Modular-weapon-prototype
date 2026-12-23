@@ -249,6 +249,9 @@ func _day() -> void:
 	p.unhurt = true
 	_check(q.ok() and q.has_cellar() and q.group >= 0 and q.state == "camp", "by day the caravan camps at the Watchpost")
 	_check(q.camp.all(func(c): return c["node"].visible) and q.cart["node"].visible and q.camp[0]["feet"] in _fires(), "its fire, banner, barrel, pot and cart stand there")
+	var hole: Vector2i = (q.plan["ruin"] as Rect2i).position + Vector2i(4, 2)
+	var way: PackedVector2Array = g.foes.nav.path((Vector2(hole) + Vector2(1.5, 0.5)) * 32.0, (Vector2(hole) + Vector2(-1.5, 0.5)) * 32.0)
+	_check(not g.foes.nav.is_free(hole) and way.size() > 4, "the hole in the wall is too small for the camp: their way in is the doorway (%d steps)" % way.size())
 	# Arriving by the waystone.
 	_stand(p, q.middle() + Vector2(0, 100))
 	await _frames(40)
@@ -419,6 +422,8 @@ func _ghost() -> void:
 	_stand(p, q._desk_foot() + Vector2(0, 16))
 	await _frames(4)
 	_check(_prompt(g, "Take the journal") and q.take_journal(0) and g.tools.bag_of(0).count("keeper_journal") == 1 and not q.take_journal(0), "the journal is taken from the desk, once")
+	_check(g.ui.card_title != "", "and its page is read out on a card (pages.gd)")
+	g.ui.card_title = ""
 	_check(Bag.is_boss("keeper_journal") and Bag.name_of("keeper_journal") != "" and Bag.text_of("keeper_journal") != "", "it is a quest thing with a name and words of its own")
 	_check(Voice.text("smith_journal") != "" and not _prompt(g, "Give the smith the keeper's journal"), "(the smith's line about it is there)")
 	_stand(p, g.folk.smith_home() + Vector2(0, 26))

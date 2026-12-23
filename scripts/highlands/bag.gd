@@ -46,6 +46,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
 	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
+	"page_gorge": "Page from the gorge", "page_fault": "Page from the Fault", "page_body": "Keeper's last page",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
 	"wall_torch": "Wall torch", "tin_lantern": "Tin lantern", "table": "Table", "chair": "Chair", "bed": "Bed", "bedroll": "Hare-hide bedroll",
@@ -86,6 +87,10 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
 	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
+	# The keepers' pages (pages.gd): the words written on them. {way}: PAGE_WAY.
+	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
+	"page_fault": "If they ask who put it to sleep, tell them it was us. It is painted on a wall in the Greenwood, robes and all. I am too old for that road. I will sit down in the rocks {way}.",
+	"page_body": "It was the right thing. I have told myself so every night since. If you think us cruel, go and look at the wall in the Greenwood before you light it again.",
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
@@ -123,11 +128,14 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.
 static var LAB_PACK := 0
+
+## Which way from the cave the writer of the Fault's page went (pages.gd, from the land).
+static var PAGE_WAY := "above the sea"
 
 var pack := 0                # the backpack this character owns (which of PACKS)
 var slots: Array = []        # [[item id, how many]], none empty
@@ -144,7 +152,7 @@ static func name_of(id: String) -> String:
 static func text_of(id: String) -> String:
 	if Armour.has(id):
 		return Armour.text_of(id)
-	return str(TEXTS[id]) if TEXTS.has(id) else Accessories.text_of(id)
+	return str(TEXTS[id]).replace("{way}", PAGE_WAY) if TEXTS.has(id) else Accessories.text_of(id)
 
 
 ## How many of it lie in one slot: an accessory, a piece of armour and a boss thing have a slot to themselves.

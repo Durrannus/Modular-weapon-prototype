@@ -7,7 +7,7 @@ extends Node2D
 ##
 ## Split lies in the Old Quarry's sealed shrine (quarry_plan.gd) and Wider in the Watchpost's locked cellar
 ## (watchpost_plan.gd): each tells `plan` its spot, and nobody sees or takes a find while its room is shut (`shut_in`).
-## The alcove is not in the game yet, so for now (Claude's) the bow find lies by the Gorge's cairn. Each is on a slab of
+## The third, the Cliffstone Limbs, is one of the four uniques now and lies in a chest (uniques.gd). Each is on a slab of
 ## grey shale. The slab and the thing on it are drawn here in code until the Art builder draws them.
 ##
 ## A character takes it once: it goes on to their `owned` (the parts and fittings they can use at the forge), which
@@ -27,7 +27,6 @@ const Sfx := preload("res://scripts/sfx.gd")
 const FINDS := [
 	{"id": "wider", "site": "watchpost", "by": ["cairn", "post"], "name": "the Wider thread"},
 	{"id": "split", "site": "quarry", "by": ["cut"], "name": "the Split thread"},
-	{"id": "cliffstone_limbs", "site": "gorge", "by": ["cairn"], "name": "the Cliffstone Limbs"},
 ]
 const UNIT := Art.PIXEL
 const SORT_BIAS := 14.0          # as land_view.gd: players sort by their middle, things by their feet

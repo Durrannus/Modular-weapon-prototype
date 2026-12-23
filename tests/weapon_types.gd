@@ -835,13 +835,11 @@ func _run() -> void:
 	var uq: Array = []
 	for id in SwingBuild.UNIQUE_PARTS:
 		var e: Dictionary = SwingBuild.part_entry(id)
-		if e.is_empty() or SwingBuild.rarity(id) != "legendary" or SwingBuild.art_of(id) != id + "@legendary" or str(e.get("desc", "")) == "" or (e.has("slots") and int(e["slots"]) != 2):
+		if e.is_empty() or SwingBuild.rarity(id) != "legendary" or SwingBuild.art_of(id) != id + "@legendary" or str(e.get("desc", "")) == "" or (e.has("slots") and int(e["slots"]) != (3 if id == "cairn_head" else 2)):
 			uq.append(id)
-	_check(uq.is_empty() and SwingBuild.UNIQUE_PARTS == ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"], "the Highlands' four unique parts are legendary, each with words, the three main parts with two seats %s" % [uq])
+	_check(uq.is_empty() and SwingBuild.UNIQUE_PARTS == ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"], "the Highlands' four unique parts are legendary, each with words, the three main parts with two seats, the Cairn Head three %s" % [uq])
 	_check(str(SwingBuild.BLADES["faultline_blade"]["shape"]) == "falchion" and str(SwingBuild.HEADS["cairn_head"]["shape"]) == "maul" and str(SwingBuild.LIMBS["cliffstone_limbs"]["shape"]) == "recurve" and SwingBuild.CRYSTALS.has("geode_crystal"),
-		"a falchion, a maul, a recurve and a crystal (their own effects are not built yet)")
-	var cliff := _stats(["cliffstone_limbs", "tin_bow_grip", "gut_string", ["", "", ""], "tin_arrows"])
-	_check(_near(float(cliff.get("volley_refund", 0.0)), SwingBuild.SHALE_REFUND) and not _stats(["tin_shortbow", "tin_bow_grip", "gut_string", [""], "tin_arrows"]).has("volley_refund"), "the Cliffstone Limbs keep the old Shale Limbs' way with Volley until their own is built")
+		"a falchion, a maul, a recurve and a crystal (what they do: tests/uniques.gd)")
 
 	# --- What an older save's parts become ----------------------------------------------------------
 	var renews := {"copper_dagger": "dagger~common~copper~0", "bronze_rapier": "rapier~rare~bronze~0", "tin_greatsword": "greatsword~common~tin~0",

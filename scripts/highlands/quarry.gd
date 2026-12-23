@@ -35,6 +35,7 @@ extends Node2D
 ## drawn in front of whoever carries it, and behind them when they face away).
 
 const Art := preload("res://scripts/art.gd")
+const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
@@ -523,13 +524,14 @@ class Boom extends Node2D:
 	var bits: Array = []
 	var puffs: Array = []
 	var smoke: Texture2D
+	var fire: Texture2D
+	var fire_box: Dictionary
 	const LIFE := 1.25
-	const FLASH := 0.16
+	const FLASH := [0.03, 0.04, 0.05, 0.05, 0.06, 0.06, 0.07]     # seconds each picture of its fire stays
 	const STEP := 1.6                # two of the new look's pixels: the flash's and the stones' grain
 	const CELL := Vector2(62, 44)    # the smoke sheet's cell and its middle (art/smoke/new/smoke.json)
 	const MID := Vector2(31, 22)
 	const GREYS := [Color("#3b4148"), Color("#5d666c"), Color("#8b969a"), Color("#b9c2c2")]
-	const FIRE := [Color("#fff3c4"), Color("#ffd46a"), Color("#ff9b3d"), Color("#d9502a")]
 
 	func _ready() -> void:
 		z_index = 30
@@ -544,6 +546,8 @@ class Boom extends Node2D:
 		if small:
 			return
 		smoke = Art.texture("smoke/new/smoke.png")
+		fire = Art.texture("quarry/quarry.png")
+		fire_box = Art.json("quarry/quarry.json")["flash"]
 		for k in 9:
 			var a := float(k) / 9.0 * TAU + dice.randf_range(-0.3, 0.3)
 			var far := dice.randf_range(18.0, 50.0) if k < 7 else dice.randf_range(0.0, 10.0)
@@ -557,14 +561,13 @@ class Boom extends Node2D:
 			queue_free()
 		queue_redraw()
 
-	## A filled oval of whole pixel rows, flattened as the ground is seen.
-	func _disc(r: float, col: Color) -> void:
-		var y := -r * 0.6
-		while y <= r * 0.6:
-			var half := snappedf(sqrt(maxf(r * r - (y / 0.6) * (y / 0.6), 0.0)), STEP)
-			if half > 0.0:
-				draw_rect(Rect2(Vector2(-half, snappedf(y, STEP)), Vector2(half * 2.0, STEP)), col)
-			y += STEP
+	## Which picture of the fire is up `at` seconds in, or -1: it is out.
+	static func fire_frame(at: float) -> int:
+		for k in FLASH.size():
+			at -= float(FLASH[k])
+			if at < 0.0:
+				return k
+		return -1
 
 	func _draw() -> void:
 		var k := t / LIFE
@@ -579,14 +582,12 @@ class Boom extends Node2D:
 				draw_set_transform(at.snapped(Vector2(px, px)), 0.0, Vector2(-px if bool(p["flip"]) else px, px))
 				draw_texture_rect_region(smoke, Rect2(-MID, CELL), Rect2(CELL.x * float(mini(int(age * 7.0), 6)), CELL.y * float(int(p["shape"])), CELL.x, CELL.y))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if not small and t < FLASH:
-			var f := t / FLASH
-			var r := 20.0 + f * 46.0
-			_disc(r, Color(FIRE[3], 0.9 * (1.0 - f * 0.5)))
-			_disc(r * 0.78, Color(FIRE[2], 0.95))
-			_disc(r * 0.55, Color(FIRE[1], 1.0))
-			if f < 0.6:
-				_disc(r * 0.3, FIRE[0])
+		var f := fire_frame(t) if not small else -1
+		if f >= 0 and fire != null:
+			var box: Array = fire_box["box"]
+			var px := Art.NEW_PX
+			var cell := Vector2(float(box[2]), float(box[3]))
+			draw_texture_rect_region(fire, Rect2(-Vector2(float(fire_box["at"][0]), float(fire_box["at"][1])) * px, cell * px), Rect2(Vector2(float(box[0]) + cell.x * f, float(box[1])), cell))
 		for b in bits:
 			var at: Vector2 = (b["v"] as Vector2) * t * (1.0 - 0.45 * k)
 			var lift := float(b["up"]) * t - 620.0 * t * t
@@ -594,6 +595,9 @@ class Boom extends Node2D:
 				continue                 # (down again: it lies where it fell, then is gone)
 			var p := (at + Vector2(0, -maxf(lift, 0.0))).snapped(Vector2(STEP, STEP))
 			var s := float(b["s"])
+			if s > STEP * 1.5:
+				UniqueFx.Bits.draw_rock(self, 0 if s < STEP * 2.5 else 1, (int(t * 14.0) + int(b["c"])) % 4, p)
+				continue
 			draw_rect(Rect2(p, Vector2(s, s)), GREYS[int(b["c"])])
 			draw_rect(Rect2(p + Vector2(0, s), Vector2(s, STEP)), Color(0.04, 0.03, 0.05, 0.8))
 

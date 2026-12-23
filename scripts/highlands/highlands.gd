@@ -84,6 +84,13 @@ const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Gorge := preload("res://scripts/highlands/gorge.gd")
+const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
+const Cairns := preload("res://scripts/highlands/cairns.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const Fault := preload("res://scripts/highlands/fault.gd")
+const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
+const Pages := preload("res://scripts/highlands/pages.gd")
+const Uniques := preload("res://scripts/highlands/uniques.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -132,6 +139,13 @@ var den                         # the Hound Den's tunnels, the fallen adventurer
 var den_plan := {}              # where they are on this land (DenPlan.make)
 var gorge                       # Echo Gorge's bells, its hounds and the sealed alcove (gorge.gd); null online
 var gorge_plan := {}            # where they are on this land (GorgePlan.make)
+var cairns                      # Cairn Field's grid, its stones and the vault (cairns.gd); null online
+var cairn_plan := {}            # where they are on this land (CairnPlan.make)
+var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
+var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
+var pages_plan := {}            # where they lie on this land (PagesPlan.make)
+var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
 var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
@@ -222,7 +236,9 @@ func lay_land() -> void:
 		den_plan = DenPlan.make(map, chest_plan)     # (the Hound Den's tunnels, and the caches buried on the moor)
 		DenPlan.move_chest(map, den_plan, chest_plan)
 		gorge_plan = GorgePlan.make(map, chest_plan, folk_plan)     # (Echo Gorge's bells, its tune and the sealed alcove)
-	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)).merged(GorgePlan.find_spots(gorge_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
+		cairn_plan = CairnPlan.make(map, chest_plan, folk_plan)     # (Cairn Field's grid, its stones and the vault)
+		fault_plan = FaultPlan.make(map, chest_plan, folk_plan)     # (the Fault's altar ground, its door and the crystal cavern)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -236,7 +252,12 @@ func lay_land() -> void:
 		WatchpostPlan.stamp(map, watchpost_plan)     # (after the Quarry's: its cellar's veil has the next number)
 		DenPlan.stamp(map, den_plan)
 		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
+		CairnPlan.stamp(map, cairn_plan)
+		FaultPlan.stamp(map, fault_plan)         # (last: its cavern's veil has the next number)
 		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
+		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
+		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
+		pages_plan = PagesPlan.make(map, chest_plan, gorge_plan, fault_plan, den_plan)     # (the keepers' pages: they put nothing on the land)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -257,7 +278,7 @@ func lay_land() -> void:
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
 	# which is on hold, has none.)
 	if not Net.online():
-		Granite.lay(map, chest_plan, chest_tiles)
+		Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
 		# (The waystones stand clear of all that. Nothing on the land changes for them.)
 		var spoken: Array = chest_tiles.duplicate()
 		for f in find_plan:
@@ -273,6 +294,8 @@ func lay_land() -> void:
 		spoken.append_array(quarry_plan.get("fall", []))
 		for c in den_plan.get("caches", []):
 			spoken.append(c["tile"] if c is Dictionary else c)
+		if pages_plan.get("body") is Vector2i:
+			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
 		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
@@ -294,6 +317,11 @@ func lay_land() -> void:
 		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
 		Tools.date_felled_on(map)
 		Tools.own_stumps_on(map)
+	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
+	var kept := not world_save.is_empty() and not new_world and not relaid
+	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
+	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
 
 
@@ -570,6 +598,33 @@ func _ready() -> void:
 		add_child(gorge)
 		gorge.setup(gorge_plan)
 		gorge.set_world_data(world_save)
+		cairns = Cairns.new()
+		cairns.name = "Cairns"
+		cairns.game = self
+		cairns.map = map
+		cairns.world = world
+		cairns.players = players
+		add_child(cairns)
+		cairns.setup(cairn_plan)
+		cairns.set_world_data(world_save)
+		fault = Fault.new()
+		fault.name = "Fault"
+		fault.game = self
+		fault.map = map
+		fault.world = world
+		fault.players = players
+		add_child(fault)
+		fault.setup(fault_plan)
+		fault.set_world_data(world_save)
+		pages = Pages.new()
+		pages.name = "Pages"
+		pages.game = self
+		pages.map = map
+		pages.world = world
+		pages.players = players
+		add_child(pages)
+		pages.setup(pages_plan)
+		pages.set_world_data(world_save)
 		if folk != null:
 			waystones = Waystones.new()
 			waystones.name = "Waystones"
@@ -863,6 +918,7 @@ func _world_now() -> Dictionary:
 	world_save["land"] = WorldGen.GEN
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
+	world_save["uniques"] = uniques.duplicate()
 	world_save["chest_left"] = loot.left_data()
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
@@ -888,6 +944,12 @@ func _world_now() -> Dictionary:
 		world_save.merge(den.world_data(), true)
 	if gorge != null:
 		world_save.merge(gorge.world_data(), true)
+	if cairns != null:
+		world_save.merge(cairns.world_data(), true)
+	if fault != null:
+		world_save.merge(fault.world_data(), true)
+	if pages != null:
+		world_save.merge(pages.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1242,6 +1304,12 @@ func _physics_process(delta: float) -> void:
 		den.tick(delta)
 	if gorge != null:
 		gorge.tick(delta)
+	if cairns != null:
+		cairns.tick(delta)
+	if fault != null:
+		fault.tick(delta)
+	if pages != null:
+		pages.tick(delta)
 	if waystones != null:
 		waystones.tick(delta)
 	if tunes != null:

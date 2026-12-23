@@ -92,11 +92,11 @@ static var BLADES := {
 	"bronze_sabre": {"name": "Bronze Sabre", "shape": "sabre", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_broadsword": {"name": "Bronze Broadsword", "shape": "broadsword", "metal": "bronze", "slots": 1, "element": ""},
 	"bronze_falchion": {"name": "Bronze Falchion", "shape": "falchion", "metal": "bronze", "slots": 1, "element": ""},
-	# A Highlands unique (legendary; the art thread's of 11 December). Its Rock Shower is not built: it is a strong
-	# falchion with two seats until then.
+	# A Highlands unique (legendary; the art thread's of 11 December). What the four do: weapon/unique_fx.gd.
 	"faultline_blade": {"name": "Faultline Blade", "shape": "falchion", "metal": "bronze", "slots": 2, "element": "",
 		"found": "legendary", "art": "faultline_blade@legendary",
-		"desc": "Chop, chop, cleave: dark shale with a copper seam running through it. Two seats."},
+		"desc": "Chop, chop, cleave: each swing that lands brings small rocks down around the fight. Two seats.",
+		"brief": "Each swing that lands brings small rocks down around the fight."},
 }
 ## Elemental blades are parked for now (Darren, 3 November), so only iron blades.
 const BLADE_ORDER := ["iron_dagger", "iron_sabre", "iron_broadsword", "iron_rapier", "iron_falchion", "iron_greatsword"]
@@ -214,12 +214,11 @@ static var LIMBS := {
 	"bronze_warbow": {"name": "Bronze Warbow", "shape": "warbow", "metal": "bronze", "slots": 1},
 	"copper_shortbow": {"name": "Copper Shortbow", "shape": "shortbow", "metal": "copper", "slots": 1},
 	"bronze_shortbow": {"name": "Bronze Shortbow", "shape": "shortbow", "metal": "bronze", "slots": 1},
-	# A Highlands unique (legendary). It keeps the Shale Limbs' way with Volley (version 110) until its own, Volley's
-	# boulders, is built.
+	# A Highlands unique (legendary).
 	"cliffstone_limbs": {"name": "Cliffstone Limbs", "metal": "bronze", "shape": "recurve", "slots": 2, "found": "legendary",
-		"quirk": "volley_refund", "art": "cliffstone_limbs@legendary",
-		"desc": "Stone plates bound in sinew: each Volley arrow that lands brings Volley back sooner. Two seats.",
-		"brief": "Each Volley arrow that lands brings Volley back sooner."},
+		"art": "cliffstone_limbs@legendary",
+		"desc": "Stone plates bound in sinew: Volley fires boulders. They fly less far, burst wide and shove hard. Two seats.",
+		"brief": "Volley fires boulders: less far, a wide burst, a hard shove."},
 }
 const LIMB_ORDER := ["iron_shortbow", "iron_longbow", "iron_recurve"]
 
@@ -348,9 +347,10 @@ static var HEADS := {
 	"bronze_maul": {"name": "Bronze Maul", "shape": "maul", "metal": "bronze", "slots": 1},
 	"bronze_warhammer": {"name": "Bronze Warhammer", "shape": "warhammer", "metal": "bronze", "slots": 1},
 	"bronze_spiked": {"name": "Bronze Spiked Hammer", "shape": "spiked", "metal": "bronze", "slots": 1},
-	# A Highlands unique (legendary). Its stone skin is not built: a strong maul with two seats until then.
-	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 2, "found": "legendary", "art": "cairn_head@legendary",
-		"desc": "Swing, swing, slam: a maul of stacked cairn stones. Two seats."},
+	# A Highlands unique (legendary): softer hits (CAIRN_SOFT) and a third seat.
+	"cairn_head": {"name": "Cairn Head", "shape": "maul", "metal": "bronze", "slots": 3, "found": "legendary", "art": "cairn_head@legendary",
+		"desc": "Swing, swing, slam: what Bulwark blocks goes back at whoever dealt it. Its hits are a little softer. Three seats.",
+		"brief": "What Bulwark blocks goes back at whoever dealt it. Softer hits."},
 }
 const HEAD_ORDER := ["iron_maul", "iron_warhammer", "iron_spiked", "iron_sledge"]
 
@@ -551,9 +551,11 @@ static var CRYSTALS := {
 	"iron_ring": {"name": "Iron Ring Crystal", "metal": "iron", "type": "ring", "color": Color("#ffec98")},
 	"copper_crystal": {"name": "Copper-bound Crystal", "metal": "copper", "type": "point", "color": Color("#ffec98")},
 	"bronze_crystal": {"name": "Bronze-bound Crystal", "metal": "bronze", "type": "point", "color": Color("#ffec98")},
-	# A Highlands unique (legendary). Its golem is not built: a bronze crystal with amethyst bolts until then.
+	# A Highlands unique (legendary). Its two seats are the staff's head's: with it a head gives at least two.
 	"geode_crystal": {"name": "Geode Crystal", "metal": "bronze", "type": "point", "color": Color("#c8a0e8"), "found": "legendary",
-		"art": "geode_crystal@legendary", "desc": "A split amethyst geode: its bolts are violet."},
+		"head_seats": 2,
+		"art": "geode_crystal@legendary", "desc": "Low on mana, a stone golem rises and fights beside you. The staff's head has at least two seats.",
+		"brief": "Low on mana, a stone golem fights for you. Two seats at least."},
 }
 ## (What the arena offers: since version 101 the iron ones, the point and the four cuts. The forge lists every kind as ALL_CRYSTALS.)
 const CRYSTAL_ORDER := ["iron_crystal", "iron_cluster", "iron_shard", "iron_spike", "iron_ring"]
@@ -821,12 +823,12 @@ const STAT_WORDS := {"damage": "damage", "speed": "attack speed", "crit": "crit 
 	"size": "splash size", "impact": "impact size", "knock": "knockback", "finisher_knock": "finisher knockback",
 	"finisher_speed": "finisher speed", "finisher_stun": "finisher stun", "dodge_after": "dodge recovery after an attack"}
 ## The Highlands' unique parts (legendary; the art thread's four of 11 December). Each is in one place in the world,
-## never rolled. Their own effects are not built yet (the Cliffstone Limbs keep the Shale Limbs' way with Volley).
+## never rolled. What each does: weapon/unique_fx.gd; where they lie: highlands/uniques.gd.
 const UNIQUE_PARTS := ["faultline_blade", "cairn_head", "cliffstone_limbs", "geode_crystal"]
 ## A unique hits this much harder than the bronze part of its shape (version 130: the boss simulator found the
 ## Cliffstone Limbs and the Geode Crystal no better than made bronze). Asked by compute().
 static var UNIQUE_POWER := 1.15
-static var SHALE_REFUND := 0.4     # Cliffstone Limbs: seconds off Volley's recharge for each of its arrows that lands
+static var CAIRN_SOFT := 0.9       # the Cairn Head's hits, against a unique's
 
 
 ## A found part's id from what was rolled (`roll` in hundredths, -10 to 10).
@@ -1114,7 +1116,7 @@ static func brief(id: String) -> String:
 		elif words != "":
 			out.append(words + ".")
 	else:
-		out.append(part_desc(id))
+		out.append(str(e["brief"]) if e.has("brief") else part_desc(id))
 	var fx := effect_words(str(e.get("effect", "")), true)
 	if fx != "":
 		out.append(fx)
@@ -1895,7 +1897,7 @@ func take(kind: String) -> void:
 
 
 func slot_count() -> int:
-	return int(grip_part(grip)["slots"]) + int(head_part(blade)["slots"]) + trophy
+	return grip_slots() + head_slots() + trophy
 
 
 func grip_slots() -> int:
@@ -1903,7 +1905,12 @@ func grip_slots() -> int:
 
 
 func head_slots() -> int:
-	return int(head_part(blade)["slots"])
+	return head_seats(blade, arrows)
+
+
+## The seats a main part gives with this shot on it (the Geode Crystal: at least two).
+static func head_seats(head: String, shot: String) -> int:
+	return maxi(int(head_part(head)["slots"]), int(CRYSTALS.get(shot, {}).get("head_seats", 0)) if weapon_of(head) == "staff" else 0)
 
 
 ## Keeps the line the right length after a grip or blade change (`old_head_slots`: what the head gave before; the
@@ -1974,7 +1981,9 @@ func set_pommel(id: String) -> void:
 func set_arrows(id: String) -> void:
 	if not shots_of(weapon()).has(id):
 		return
+	var old_head := head_slots()
 	arrows = id
+	_refit(grip_slots(), old_head)
 	changed.emit()
 
 
@@ -2030,7 +2039,8 @@ static func valid_data(data) -> bool:
 	elif data.size() != 4:
 		return false
 	var seats := int(grip_part(data[1])["slots"]) + int(head_part(data[0])["slots"])
-	if data[3].size() < seats or data[3].size() > seats + TROPHY_MOST:
+	var more := head_seats(data[0], data[4] if data.size() > 4 else "") - int(head_part(data[0])["slots"])
+	if data[3].size() < seats or data[3].size() > seats + more + TROPHY_MOST:
 		return false
 	for id in data[3]:
 		if not (id is String) or (id != "" and not fits(id, kind)):
@@ -2129,7 +2139,7 @@ func use_preset(i: int, owned = null) -> Array:
 		line = []
 		for id in data[3]:
 			line.append("" if id in missing else id)
-		_refit(saved_grip_slots, int(head_part(data[0])["slots"]))
+		_refit(saved_grip_slots, head_seats(data[0], data[4] if data.size() > 4 else ""))
 	changed.emit()
 	return missing
 
@@ -3045,7 +3055,7 @@ func compute() -> Dictionary:
 	var effect := str(head.get("effect", ""))
 	var found_share := (1.0 + float(head.get("roll", 0.0))) * ((1.0 + MIGHT) if effect == "damage" else 1.0)
 	if blade in UNIQUE_PARTS or (kind == "staff" and arrows in UNIQUE_PARTS):
-		found_share *= UNIQUE_POWER
+		found_share *= UNIQUE_POWER * (CAIRN_SOFT if blade == "cairn_head" else 1.0)
 	var steps: Array = []
 	for m in b["chain"]:
 		steps.append({"move": m, "name": MOVE_NAMES.get(m, m), "from": b["name"]})
@@ -3079,6 +3089,7 @@ func compute() -> Dictionary:
 		"effects": r["effects"],
 		"abilities": abilities(r["effects"]),
 		"slot_info": r["slots"],
+		"unique": blade if blade in UNIQUE_PARTS else (arrows if kind == "staff" and arrows in UNIQUE_PARTS else ""),      # (weapon/unique_fx.gd)
 		"steps": steps,
 		# (A butt's small cost, version 101: a bonus on one side, a little less damage or speed on the other. Since
 		# version 121 a found head's roll and Might are `found_share`; a found grip's or butt's own are in `mods`.)
@@ -3120,8 +3131,6 @@ func compute() -> Dictionary:
 		out["slow"] = float(t["slow"])
 		out["slow_time"] = float(t["slow_time"])
 		out["rune_mana"] = float(t["rune_mana"])
-		if kind == "bow" and str(head.get("quirk", "")) == "volley_refund":
-			out["volley_refund"] = SHALE_REFUND      # (the Cliffstone Limbs; the Shale Limbs' of version 110: see player.gd _refund_rune)
 		if float(t["rune_mana"]) != 1.0:
 			for a in out["abilities"]:
 				if a.is_empty():

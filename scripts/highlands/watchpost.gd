@@ -200,6 +200,9 @@ func _make_ruin() -> void:
 		_solid(origin + Vector2(r[0], r[1]) * PX, Vector2(r[2], r[3]) * PX)
 	for t: Vector2i in plan["solid"]:
 		_block(t)
+	# The hole in the right wall is half a tile high: a player can squeeze through, but the camp's war dog stood
+	# against it all night. Whoever finds a way by the tiles goes round by the doorway.
+	_block((plan["ruin"] as Rect2i).position + Vector2i((plan["ruin"] as Rect2i).size.x - 1, 2))
 	desk = Piece.new()
 	desk.position = _desk_foot() - Vector2(0, SORT_BIAS)
 	desk.draws = func(n: Piece) -> void:
@@ -774,6 +777,8 @@ func take_journal(i: int) -> bool:
 	_tools().bag_of(i).put_back(JOURNAL)
 	journal = "taken"
 	_tell(SAYS["journal"])
+	if "pages" in game and game.pages != null:
+		game.pages.read_journal(i)       # (its words, and the side quest it is the first of)
 	Sfx.play(game, "pickup", -6.0, 0.9)
 	_show()
 	_save()

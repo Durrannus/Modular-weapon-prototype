@@ -7,13 +7,14 @@ Made from APPROVED pieces where there is one, never changing them:
     size (one of their pixels to one of the new look's); the cracks and the chips are drawn here;
   - the blasting keg is the Roost camp's approved barrel (art/folk/new/folk.png) made smaller, in its own colours,
     with a fuse and a red goblin daub drawn here;
+  - what is left of the rockfall is broken out of the same boulders; the blast's fire is drawn here;
   - the hut's timbers, the foreman's hook and the key are drawn here in the barrel's wood colours.
 
 Writes art/quarry/quarry.png and quarry.json: {"px": 1 (one picture pixel to one of the new look's), "pieces":
 {name: {"box": [x, y, w, h], "foot": [x, y]}}}. Run it from the repo's top, then Godot's --import.
     python3 tools/new_art/make_quarry.py [--preview DIR]
 """
-import json, os, random, sys
+import json, math, os, random, sys
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,32 +111,53 @@ def rockfall():
                 d.point((x, y + 2), fill=INK)
         im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", im.size, 0), mask))
         frames.append(im)
-    # Open: broken stone lying along the rock either side of the way, small pieces of the boulders' own colours, each
-    # with its top lit from the upper left, its front in shade and a dark outline, the nearer over the further.
-    def lump(im, cx, foot, w, h, moss):
-        """One broken stone, w wide and h high, its foot at (cx, foot)."""
-        d = ImageDraw.Draw(im)
-        x0, x1, y1, y0 = cx - w // 2, cx - w // 2 + w - 1, foot, foot - h + 1
-        cut = rnd.randint(1, max(w // 4, 1)); cut2 = rnd.randint(1, max(w // 3, 1)); fold = y0 + max(h * 2 // 5, 2)
-        d.polygon([(x0 + cut, y0), (x1 - cut2, y0), (x1, fold), (x1 - 1, y1), (x0 + 1, y1), (x0, fold + 1)], fill=(70, 78, 86, 255), outline=INK)
-        d.polygon([(x0 + cut + 1, y0 + 1), (x1 - cut2 - 1, y0 + 1), (x1 - 2, fold), (x0 + 1, fold)], fill=(150, 160, 166, 255))
-        d.line((x0 + cut + 1, y0 + 1, x1 - cut2 - 1, y0 + 1), fill=(190, 199, 203, 255))
-        d.line((x0 + w // 2, fold + 1, x0 + w // 2 - 1, y1 - 1), fill=(48, 54, 62, 255))
-        d.rectangle((x0 + 1, fold + 1, x0 + w // 2 - 2, y1 - 1), fill=(98, 107, 114, 255))
-        if moss:
-            d.line((x0 + cut + 1, y0 + 1, x0 + cut + max(w // 3, 2), y0 + 1), fill=(140, 134, 48, 255))
-            d.line((x0 + cut, y0 + 2, x0 + cut + max(w // 4, 1), y0 + 2), fill=(108, 106, 40, 255))
+    # Open: broken stone lying along the rock either side of the way. Each is a piece broken out of an approved boulder
+    # (its own pixels, a different corner of it every time), its foot in shade, a dark outline, the nearer over the further.
+    def lump(im, cx, foot, w, h, _moss):
+        """One broken stone about w wide and h high, its foot at (cx, foot)."""
+        src = B[rnd.choice(["boulder", "boulder_b", "boulder_c"])]
+        for _try in range(60):
+            ox, oy = rnd.randrange(0, max(1, src.width - w)), rnd.randrange(0, max(1, src.height - h))
+            piece = src.crop((ox, oy, ox + w, oy + h))
+            if piece.getchannel("A").getextrema()[0] > 0:
+                break
+        n = rnd.randint(6, 8)
+        turn = rnd.random()
+        pts = []
+        for k in range(n):
+            a = (k + turn + rnd.uniform(-0.22, 0.22)) / n * math.tau
+            r = rnd.uniform(0.86, 1.18)
+            pts.append((w / 2 + math.cos(a) * w * 0.5 * r, min(h - 1.0, h / 2 + math.sin(a) * h * 0.56 * r)))
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).polygon(pts, fill=1)
+        m, px = mask.load(), piece.load()
+        out = im.load()
+        x0, y0 = cx - w // 2, foot - h + 1
+        inside = lambda x, y: 0 <= x < w and 0 <= y < h and m[x, y]
+        for y in range(-1, h + 1):
+            for x in range(-1, w + 1):
+                at = (x0 + x, y0 + y)
+                if not (0 <= at[0] < W and 0 <= at[1] < H):
+                    continue
+                if inside(x, y):
+                    c = px[x, y][:3] if px[x, y][3] else (70, 78, 86)
+                    k = 1.0 if y < h * 0.45 else 0.84 if y < h * 0.75 else 0.66
+                    if not inside(x, y - 1):
+                        k = 1.3
+                    out[at] = tuple(min(255, int(v * k)) for v in c) + (255,)
+                elif any(inside(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    out[at] = INK
     for across in (False, True):
         im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         if not across:
             # the way goes up or down the screen: rock to the left and right
-            row = [(5, 14, 16, 13), (75, 17, 17, 14), (12, 24, 10, 8), (68, 29, 9, 7), (3, 34, 14, 12), (77, 42, 14, 12), (9, 46, 17, 14), (69, 52, 12, 9),
-                (3, 60, 12, 10), (76, 64, 18, 15), (14, 66, 9, 7), (6, 78, 19, 16), (66, 73, 9, 7), (74, 79, 13, 10)]
+            row = [(4, 14, 22, 17), (75, 16, 15, 12), (14, 22, 9, 7), (67, 24, 11, 8), (2, 32, 13, 11), (77, 37, 23, 20), (10, 45, 19, 13), (66, 43, 7, 5),
+                (17, 51, 7, 5), (1, 57, 11, 9), (74, 61, 14, 10), (67, 67, 10, 8), (5, 76, 24, 19), (18, 79, 10, 7), (77, 80, 19, 16)]
         else:
             # the way goes across the screen: rock above (its face) and below
-            row = [(6, 13, 15, 12), (22, 11, 18, 11), (38, 13, 12, 10), (54, 11, 17, 11), (72, 14, 15, 13), (30, 19, 9, 7), (64, 20, 9, 7),
-                (8, 76, 17, 13), (25, 79, 14, 10), (42, 77, 18, 13), (60, 79, 12, 9), (74, 77, 14, 12), (34, 70, 8, 6), (54, 69, 9, 7)]
+            row = [(5, 13, 20, 15), (21, 10, 13, 9), (36, 13, 23, 14), (56, 10, 12, 9), (73, 15, 21, 16), (25, 18, 8, 6), (52, 19, 10, 8), (62, 16, 7, 5),
+                (7, 77, 14, 11), (24, 79, 23, 16), (41, 78, 11, 8), (57, 80, 17, 12), (75, 78, 20, 15), (15, 70, 8, 6), (47, 71, 10, 7), (67, 69, 7, 5)]
         for k, (x, foot_y, w, h) in enumerate(sorted(row, key=lambda r: r[1])):
             lump(im, X0 + x, Y0 + foot_y, w, h, k % 3 == 0)
         # stone scattered on the floor between them
@@ -282,6 +304,57 @@ def hook():
     return frames, (W, H), (W // 2, 1)
 
 
+FIRE = [(255, 243, 196), (255, 212, 106), (255, 155, 61), (217, 80, 42), (126, 38, 28), (58, 26, 26)]
+FLASH = (132, 96, 7)                 # a frame's width and height, and how many
+
+
+def flash():
+    """The blast's fire, 7 frames side by side: a white-hot burst that throws out ragged tongues, tears open from the
+    middle and goes out as dark red shreds. Seen as the ground is: wider than it is high, and climbing a little."""
+    w, h, n = FLASH
+    im = Image.new("RGBA", (w * n, h), (0, 0, 0, 0))
+    px = im.load()
+    rnd = random.Random(23)
+    tongues = [(k / 11.0 * math.tau + rnd.uniform(-0.2, 0.2), rnd.uniform(0.7, 1.12), rnd.uniform(0.16, 0.3)) for k in range(11)]
+    grid = [[rnd.random() for _x in range(64)] for _y in range(64)]
+
+    def noise(x, y, size):
+        fx, fy = x / size, y / size
+        ix, iy = math.floor(fx), math.floor(fy)
+        u, v = fx - ix, fy - iy
+        u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+        g = lambda a, b: grid[b % 64][a % 64]
+        return (g(ix, iy) * (1 - u) + g(ix + 1, iy) * u) * (1 - v) + (g(ix, iy + 1) * (1 - u) + g(ix + 1, iy + 1) * u) * v
+    for f in range(n):
+        t = f / (n - 1)
+        big = [0.42, 0.68, 0.84, 0.94, 1.0, 1.04, 1.06][f]
+        hole = [0.0, 0.0, 0.0, 0.22, 0.5, 0.76, 0.95][f]
+        rise = 6 * t
+        for y in range(h):
+            for x in range(w):
+                dx, dy = (x - w / 2) / 54.0, (y - (h * 0.58 - rise)) / 36.0
+                far = math.hypot(dx, dy)
+                a = math.atan2(dy, dx)
+                reach = 0.62
+                for at, long, wide in tongues:
+                    off = abs((a - at + math.pi) % math.tau - math.pi)
+                    if off < wide:
+                        reach = max(reach, 0.62 + (long - 0.62) * (1 - off / wide) ** 0.8)
+                rough = noise(x + f * 3, y + f * 7, 7) * 0.6 + noise(x + 31, y + f * 5, 3) * 0.4
+                edge = big * reach * (0.84 + 0.32 * rough)
+                if far > edge:
+                    continue
+                inner = far / edge
+                heat = (1 - inner) * 1.5 - t * 1.0 + (rough - 0.5) * 0.7 + 0.35
+                if hole and inner < hole * (0.7 + 0.6 * rough):
+                    continue
+                if f >= 4 and noise(x + f * 11, y + 90, 5) < (f - 3) * 0.17:
+                    continue
+                tone = 0 if heat > 1.05 else 1 if heat > 0.72 else 2 if heat > 0.36 else 3 if heat > 0.0 else 4 if heat > -0.4 else 5
+                px[f * w + x, y] = FIRE[tone] + (255,)
+    return im
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     sets = []
@@ -300,8 +373,11 @@ def main():
     f, size, foot = hook()
     sets.append(("hook_key", f[0], foot, {}))
     sets.append(("hook", f[1], foot, {}))
+    fire = flash()
     W = sum(im.width + 1 for _, im, _, _ in sets) + 1
-    H = max(im.height for _, im, _, _ in sets) + 2
+    W = max(W, fire.width + 2)
+    low = max(im.height for _, im, _, _ in sets) + 2
+    H = low + fire.height + 1
     sheet = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     book = {"note": "STAND-IN pictures made by tools/new_art/make_quarry.py (Claude's). One picture pixel to one of the new look's.", "px": 1, "pieces": {}}
     x = 1
@@ -311,6 +387,9 @@ def main():
         entry.update(more)
         book["pieces"][name] = entry
         x += im.width + 1
+    sheet.alpha_composite(fire, (1, low))
+    # The blast's fire: frames side by side, the middle of the ground it stands on in the first.
+    book["flash"] = {"box": [1, low, FLASH[0], FLASH[1]], "frames": FLASH[2], "at": [FLASH[0] // 2, int(FLASH[1] * 0.6)]}
     sheet.save(os.path.join(OUT, "quarry.png"))
     json.dump(book, open(os.path.join(OUT, "quarry.json"), "w"), indent=1)
     if "--preview" in sys.argv:

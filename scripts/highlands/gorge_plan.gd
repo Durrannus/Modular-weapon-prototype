@@ -304,11 +304,6 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 	return [c]
 
 
-## What finds.gd lays in the alcove: the Cliffstone Limbs, which lay out in the open by the gorge's cairn until now.
-static func find_spots(plan: Dictionary) -> Dictionary:
-	return {"cliffstone_limbs": plan["alcove"]["slab"]} if bool(plan.get("ok", false)) else {}
-
-
 ## Puts it on the land: what stood where a bell goes comes off, the alcove is veiled and its rock kept. Once, after the
 ## plans and the other places' stamps (its veil takes the next number) and before a save's changes.
 static func stamp(map: LandMap, plan: Dictionary) -> void:
