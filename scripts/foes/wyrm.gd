@@ -22,7 +22,6 @@ static var TOUCH := 0.39             # what its head does to whoever it runs int
 static var BREACH := 0.49            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
-static var WEAVE_TELL := 0.5         # the floor cracks this long before its head comes up in the weave (version 156; 0: no warning)
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
 static var CRACK_TIME := 1.0         # from the first crack to the burst: the time to get out
 static var SPIT_TELL := 0.75         # it rears up, mouth open
@@ -35,7 +34,6 @@ static var MORE_RINGS := 0.35        # one blow over several rings: the first co
 const STEP := 4.0
 const GAP := 30.0                    # from the middle of one ring to the next
 const BODY := ["body_0", "body_0", "body_1", "body_1", "body_1", "body_2", "body_2", "body_3"]     # eight rings
-const UP_AT := -8.0                  # its head breaks the floor here, on its way up or down
 const DEEP := -60.0                  # where it goes when it is quite gone
 const UNDER_SPEED := 340.0
 const HOP := 250.0                   # one time up, along the floor
@@ -74,7 +72,6 @@ var goal := 0.0
 var _back := 0.0                     # where along the way it sinks back to after the acid
 var spot := Vector2.ZERO
 var marks: Array = []
-var comes_up := -1.0                 # the weave: where along the way its head comes up next (-1: the crack for it is there)
 var aims: Array = []
 var mouth := 0.0                     # the acid gathering in its mouth, 0 to 1
 var falling := -1.0
@@ -222,8 +219,6 @@ func _forget() -> void:
 		way = way.slice(extra)
 		gone -= float(extra) * STEP
 		goal -= float(extra) * STEP
-		if comes_up >= 0.0:
-			comes_up -= float(extra) * STEP
 		_back -= float(extra) * STEP
 
 
@@ -317,7 +312,6 @@ func _act(delta: float) -> void:
 				_do("weave")
 				_hop()
 		"weave":
-			_warn_up()
 			if _go(WEAVE_SPEED, delta):
 				hops -= 1
 				if hops > 0:
@@ -418,33 +412,6 @@ func _hop() -> void:
 		out.append(Vector3(at.x, at.y, up))
 	_lay(out)
 	goal = _end()
-	comes_up = -1.0
-	var under := false
-	for k in range(int(gone / STEP), way.size()):
-		var high: float = (way[k] as Vector3).z
-		under = under or high <= UP_AT          # (the last hop ends level with the floor: down first, then up)
-		if under and high > UP_AT:
-			comes_up = float(k) * STEP
-			break
-
-
-## The floor cracks where its head is about to come up in the weave, WEAVE_TELL seconds before it does (version 156:
-## until then only the breach had a warning). It has laid its way there already, so the crack is just where it comes.
-func _warn_up() -> void:
-	if comes_up < 0.0 or WEAVE_TELL <= 0.0:
-		return
-	var left := (comes_up - gone) / maxf(WEAVE_SPEED, 1.0)
-	if left > WEAVE_TELL:
-		return
-	var at := _at(comes_up)
-	comes_up = -1.0
-	if left <= 0.0:
-		return
-	var c := WyrmFx.Crack.new()
-	c.time = left
-	_put(c, Vector2(at.x, at.y))
-	marks = marks.filter(func(m): return is_instance_valid(m)) + [c]
-	Sfx.play(self, "rumble", -10.0, 1.4)
 
 
 ## The weave is over: down until the tail is gone.
@@ -599,7 +566,7 @@ func _touch() -> void:
 ## Holes where the head goes through the floor, open while anything of it is in them; dust over it while it goes just
 ## under.
 func _break_floor(delta: float) -> void:
-	var up := z > UP_AT
+	var up := z > -8.0
 	if up != _was_up:
 		_was_up = up
 		var at := foot + (dir * (8.0 if up else -4.0) if absf(slope) < 60.0 else Vector2.ZERO)

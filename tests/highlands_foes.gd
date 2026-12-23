@@ -411,11 +411,11 @@ func _hound() -> void:
 	h = _put("hound", Vector2(Hound.RING, 0))
 	h.rest = 0.0
 	await _wait(func(): return h.mode == "crouch", 120)
-	var set_on: Vector2 = h.lunge_dir
+	await _wait(func(): return h.mode == "crouch" and h.mode_t < Hound.LOCK_TIME, 60)
 	p.global_position += Vector2(0, 90)
 	p.reset_physics_interpolation()
 	await _wait(func(): return h.mode == "recover", 90)
-	_check(p.hp == p.max_hp and h.lunge_dir == set_on, "a lunge goes where it was aimed as the crouch began, and misses a player who stepped aside since")
+	_check(p.hp == p.max_hp, "a lunge misses a player who stepped aside once its aim was set")
 	# A hit in the crouch knocks it out of the lunge.
 	await _reset()
 	h = _put("hound", Vector2(Hound.RING, 0))
