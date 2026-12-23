@@ -182,6 +182,9 @@ func _walk(at: Vector2, near := 30.0) -> bool:
 			stuck = 0.0
 		else:
 			stuck += 1.0 / 60.0
+		if stuck > 8.0 and left < 48.0:
+			b.pad.walk(Vector2.ZERO)        # (as near as the ground lets it: the mark was on something solid)
+			return false
 		if stuck > 8.0:
 			b.pad.walk(Vector2.ZERO)
 			b.stuck_events.append({"step": b.cur.get("name", ""), "at": p.global_position, "tile": Nav.tile_of(p.global_position), "going_to": str(Nav.tile_of(at)), "for_s": 8.0})
@@ -282,13 +285,15 @@ func _chosen():
 
 ## Walks into reach of `it`, so that it is what the game offers, and presses Y. Then waits up to `wait` seconds for
 ## `done`. True when `done` holds.
+var _stick_only := false               # inside a place the way-finder knows as shut (the bothy): no walking by the way
+
 func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 	var g = b._game()
 	var p = b._player()
 	for tries in 3:
 		if done.call():
 			return true
-		if p.global_position.distance_to(it["at"]) > float(it["radius"]) * 0.7:
+		if p.global_position.distance_to(it["at"]) > float(it["radius"]) * 0.7 and not _stick_only:
 			var spot := _spot_by(it["at"], float(it["radius"]) * 0.7)
 			if spot == Vector2.INF:
 				spot = it["at"]
@@ -1051,8 +1056,9 @@ func _do_sites():
 			if list.is_empty():
 				continue
 			var it: Dictionary = list[0]
+			_stick_only = false
 			if words == "Open the shepherd's chest":
-				await _into_bothy(s)
+				_stick_only = await _into_bothy(s)
 			if g.sites.gone(s, keys[words]) or (words != "Open the shepherd's chest" and not it["can"].call(0)):
 				_step(true, "%s: \"%s\" not offered now" % [s.kind, words])
 				continue
@@ -1062,6 +1068,7 @@ func _do_sites():
 				await _full_bag("%s: %s" % [s.kind, words.to_lower()], func(): return await _use(it, func(): return g.sites.gone(s, keys[words]), words), func(): return not g.sites.gone(s, keys[words]))
 				if not g.sites.gone(s, keys[words]):
 					await _use(it, func(): return g.sites.gone(s, keys[words]), words)
+			_stick_only = false
 			var ok: bool = g.sites.gone(s, keys[words])
 			all_ok = all_ok and ok
 			_step(ok, "%s: %s" % [s.kind, words.to_lower()])
