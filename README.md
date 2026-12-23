@@ -1,25 +1,22 @@
-# Aldervast, test version 144 (Windows)
+# Aldervast, test version 145 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version144.zip](test%20Version144.zip) (87 MB), then press "Download raw file".
+Download: [test Version145.zip](test%20Version145.zip) (87 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game, and use the one from this zip: it is a new one again, and the old one does not know granite.** Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version144.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in version 144.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version145.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version144 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version145 - changes.txt" lists what changed.
 
-## What changed in version 144
+## What changed in version 145
 
-- **Two things moved.** Pip sews the Hide Pack and the Hide Satchel now, not the workbench. Dark, blocky rock is granite: only a bronze pickaxe breaks it.
-- **Waystones.** Broken stones in up to eight places, the first at the Old Quarry. A mended one clears the map round it and takes the whole squad to any other, or to the forge.
-- **Potions.** A well and a brewing stand from the workbench, bottles from Pip, and four potions that help for three minutes.
-- **Cairn Field and the Fault** have something in them now. Go and look.
-- **Four unique weapon parts**, one of each hidden in every world.
-- **The keepers' pages**: four writings for the smith.
-- Next: no bare ground after a jump, Forge Sparks to dig up, and embers that fall at night.
+- **Nothing bare after a jump.** When the squad travels by waystone or comes back after a fall, the screen goes dark for about half a second and opens on finished ground.
+- **Forge Sparks.** Five lie buried in every world. Their light shows faintly through the rock; dig in, and bring them to the forge. Every player then chooses one boost for good for each.
+- **Embers all night.** They drift down one by one onto the open moor and lie there glowing. Walk over one: 6 Memory for everybody.
+- **The row you are on** in the lists has the same pale gold frame as every other screen.
 
 ## Version 143, in short
 
