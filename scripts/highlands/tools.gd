@@ -400,7 +400,7 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -443,6 +443,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 		h.bag.pack = clampi(int(d["pack"]), 0, Bag.PACKS.size() - 1)
 	if d.has("bag"):
 		h.bag.set_data(d["bag"])
+		h.bag.set_held(d.get("held"))
 
 
 # --- The rules: once a tick --------------------------------------------------------------

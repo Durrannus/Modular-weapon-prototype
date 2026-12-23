@@ -23,6 +23,8 @@ const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
+const Glint := preload("res://scripts/fx/glint.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
@@ -431,6 +433,7 @@ const GHOST_GLOW_SHADER := preload("res://shaders/ghost_glow.gdshader")
 
 func _ready() -> void:
 	unique_fx.p = self
+	meters.p = self
 	add_to_group("player")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	collision_layer = 1
@@ -670,6 +673,7 @@ func _physics_process(delta: float) -> void:
 	_update_bulwark(delta)
 	_update_mana(delta)
 	unique_fx.tick(delta)
+	meters.tick(delta)
 	_update_quiver(delta)
 	_update_quirk()
 	_run_orbs()
@@ -860,7 +864,7 @@ func _speed() -> float:
 	# A staff's cast without the mana for it is a slow one.)
 	# (A found part's quicker finisher, version 105: the Goathair String, the Scrap Spiked Head.)
 	var last := (1.0 + float(weapon.get("finisher_speed", 0.0))) if _on_finisher() else 1.0
-	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last, 0.2)
+	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace(), 0.2)
 
 
 ## Is the step being made (or about to be) the chain's last, its finisher?
@@ -992,6 +996,56 @@ func _hold(delta: float) -> void:
 	held_share = clampf(hold_t / maxf(SwingBuild.HOLD_TIME, 0.001), 0.0, 1.0)
 
 
+## A small warm glint on the weapon's head (a full Focus or Force: weapon/meters.gd). Never a tool's or a stowed weapon's.
+## Where the weapon's own parts are laid in the hand it is drawn with the body, right after the head (`_draw_body_on`):
+## what of the body is in front of the head then is in front of the glint too (version 147: facing away it lay on the
+## back, once the new blows took the weapon behind it). Else it is a thing of its own over the hand.
+func weapon_glint(size: float) -> void:
+	if head_spot() == Vector2.INF:
+		return
+	if _head_layer(_body_now()) >= 0:
+		head_glint = [0.0, size]
+		return
+	var n := Glint.new()
+	n.size = size
+	n.where = head_spot
+	_fx_root().add_child(n)
+
+
+var head_glint: Array = []       # the glint drawn with the body: [seconds since it began, its size]; empty without one
+
+
+## Which of the body's layers is the weapon's head (the last of them: its colours, over its dark line); -1: none is to be seen.
+func _head_layer(b: Dictionary) -> int:
+	if stowed or is_down or not b.has("layers"):
+		return -1
+	var hand: Dictionary = _held().get("hand", {})
+	if hand.is_empty() or not hand.has("parts"):
+		return -1
+	var tex: Texture2D = hand["parts"][2 if _is_hammer() else 0]["tex"]
+	var layers: Array = b["layers"]
+	for k in range(layers.size() - 1, -1, -1):
+		if layers[k][0] == tex:
+			return k
+	return -1
+
+
+## Where the head of the weapon in the hand is now (Vector2.INF: there is none to see): the middle of what is drawn of it.
+func head_spot() -> Vector2:
+	if stowed or is_down or not weapon.has("blade"):
+		return Vector2.INF
+	if not _held().is_empty():
+		var b := _body_now()
+		var k := _head_layer(b)
+		if k < 0:
+			return Vector2.INF
+		var rel: Vector2 = HandArt.middle_of(b["layers"][k], _is_hammer()) - (b["origin"] as Vector2)
+		return global_position + FEET * SIZE + rel * (b["scale"] as Vector2).sign() * Art.NEW_PX
+	var pose := _sword_pose()
+	var hs: String = _head_look()[0]
+	return global_position + pose[1] + Vector2.RIGHT.rotated(float(pose[0])) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * SwordArt.hand_px(SIZE) * 0.8
+
+
 ## Waiting at the top of a held blow (the button still down): the pose stays wound up and the sweep has not begun.
 func _held_now() -> bool:
 	return hold_t > 0.0 and not hold_done
@@ -1108,7 +1162,7 @@ func _do_move(move: String) -> void:
 	var found := _swing_hits(info, dir, reach)
 	finishing = current_step == _steps().size() - 1 and _steps().size() > 1
 	for f in found:
-		_hit_enemy(f[1], dmg, f[2], knock, stun, freeze, swing)
+		_hit_enemy(f[1], dmg * meters.blow(f[1]), f[2], knock, stun, freeze, swing)      # (a full Force on a boss)
 		hit_list.append(f[1])
 		_add_stagger(f[1], float(info["power"]))
 	finishing = false
@@ -1116,6 +1170,7 @@ func _do_move(move: String) -> void:
 	_add_momentum(hits)
 	_momentum_split(hit_list, dmg, dir)
 	unique_fx.landed(hit_list, dmg)      # (the Faultline Blade's rocks)
+	meters.landed(hit_list)
 
 	if _holding_art():
 		pass      # (the new bodies' approved frames draw the hit's own dust and slash: the old burst came out a white blob)
@@ -1436,6 +1491,7 @@ func arrow_spent(a) -> void:
 
 const IMPACT_AT := 0.6           # a hammer's head comes down this far along its reach
 var unique_fx := UniqueFx.new()  # what the Highlands' unique weapon parts do (weapon/unique_fx.gd)
+var meters := Meters.new()       # the sword's Focus and the hammer's Force (weapon/meters.gd)
 var mana := SwingBuild.MANA
 var mana_rest := 0.0             # seconds since the last cast
 var mana_denied := -9.0          # game_time a cast last found too little mana (the HUD blinks)
@@ -5392,6 +5448,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if roles != null:
 		roles.was_hit(self)      # (Sharp loses its glint)
 		roles.paid(self, amount)      # (Payback fills)
+	meters.hurt()
 	invuln = 0.8
 	hurt_flash = 0.12
 	shake = maxf(shake, 7.0)
@@ -5488,6 +5545,10 @@ func _process(delta: float) -> void:
 	_update_pose(delta)
 	_update_hold()
 	_update_worn()
+	if not head_glint.is_empty():
+		head_glint[0] += delta
+		if head_glint[0] >= Glint.LASTS:
+			head_glint = []
 	_update_overflow_aura()
 	_update_spectre(delta)
 	staff_back.queue_redraw()
@@ -5894,8 +5955,13 @@ func _draw_worn_on(ci: CanvasItem, off: Vector2, b: Dictionary, slot: String, li
 func _draw_body_on(ci: CanvasItem, b: Dictionary, tint: Color) -> void:
 	var origin: Vector2 = b["origin"]
 	if b.has("layers"):
+		var head := _head_layer(b) if ci == self and not head_glint.is_empty() else -1
+		var k := 0
 		for l in b["layers"]:
 			ci.draw_texture_rect_region(l[0], Rect2((l[2] as Vector2) - origin, (l[1] as Rect2).size), l[1], tint)
+			if k == head:
+				Glint.lay(ci, HandArt.middle_of(l, _is_hammer()) - origin, head_glint[0], head_glint[1], Glint.BODY_DOT, 8.75, 3.25)
+			k += 1
 		return
 	ci.draw_texture_rect_region(b["tex"], Rect2(-origin, b["src"].size), b["src"], tint)
 

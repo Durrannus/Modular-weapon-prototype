@@ -44,7 +44,7 @@ const LINES := {
 		"text": "...That's my hand. They broke it so he could never have it. I told them one day we'd need it to stop him. They didn't listen."},
 	"smith_crown_thread": {"who": "The smith", "db": 0.2, "when": "You bring back Rattlecrown's crown (the Twice thread)", "in": "folk.gd, as you leave the forge after handing it in",
 		"text": "Where did you find... that's a thread. One of the forge's own. Bind its essence into your weapon, and its power becomes yours. The keepers tore them out so no one could wield that kind of strength. But there are more out there, and he's searching for them too. Find them first, or this land won't survive."},
-	"smith_greenwood": {"who": "The smith", "db": 2.4, "when": "The thread is mended and the light fires", "in": "not yet: the forge's light is not in the game",
+	"smith_greenwood": {"who": "The smith", "db": 2.4, "when": "The thread is mended and the light fires", "in": "greenwood_light.gd, as the forge's light rises, once the Twice thread is handed in",
 		"text": "Look at it burn. It hasn't burned like that since before they broke it... wait. It's shining toward the Greenwood. I haven't set foot in that forest in years."},
 }
 ## How far the music goes down under a voice, and how quickly it comes back after.

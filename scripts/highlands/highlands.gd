@@ -97,6 +97,8 @@ const Sites := preload("res://scripts/highlands/sites.gd")
 const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
+const Mites := preload("res://scripts/highlands/mites.gd")
+const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
 const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
@@ -138,6 +140,7 @@ var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
+var station_rule: int = Stations.RULE     # how they looked for their places (1 in a world begun before version 147)
 var homes                       # base building: what the players built, placing and taking down (build.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
@@ -155,6 +158,9 @@ var fault                       # the Fault's blood altar, its waves and the cry
 var fault_plan := {}            # where they are on this land (FaultPlan.make)
 var deep                        # the Deep Quarry: the sealed shaft and the Shale Wyrm's round (deep_quarry.gd); null online
 var deep_plan := {}             # where they are on this land (DeepPlan.make)
+var mites                       # the Ore Mites' nests and what they eat (mites.gd); null online
+var mite_plan: Array = []       # where they are, from the land as it was made
+var light_on                    # "Follow the light": the forge's light toward the Greenwood (greenwood_light.gd); null online
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var home_trees: Array = []      # the trees a new world was given near the cave (near_home.gd)
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
@@ -294,11 +300,13 @@ func lay_land() -> void:
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
+	if not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0))):
+		station_rule = int(world_save.get("stations", 1))
 	if not Net.online() and int(Build.TEST_STATIONS) > 0:      # (the lab can open a world without them: base building)
 		var keep: Array = chest_tiles.duplicate()
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
-		station_spots = Stations.stamp(map, keep)
+		station_spots = Stations.stamp(map, keep, station_rule)
 	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
 	# which is on hold, has none.)
 	if not Net.online():
@@ -324,7 +332,8 @@ func lay_land() -> void:
 		if pages_plan.get("body") is Vector2i:
 			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
 		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
-		# The moor's small sites and its streams, last of all: they keep clear of everything above, and the save keeps where they lie.
+		mite_plan = Mites.make(map, groups, DeepPlan.grounds(deep_plan))          # (the Ore Mites' nests: they put nothing on the land, and keep off the Deep Quarry)
+		# The moor's small sites and its streams, last of all: they keep clear of everything above and of the mites' nests, and the save keeps where they lie.
 		for s in waystone_plan:
 			spoken.append(s["tile"])
 		for k in ["pip", "roost", "stone"]:
@@ -333,7 +342,7 @@ func lay_land() -> void:
 		for k in ["gorge", "fault"]:
 			spoken.append(pages_plan.get(k))
 		var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
-		sites_plan = SitesPlan.make(map, chest_plan, groups, spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
+		sites_plan = SitesPlan.make(map, chest_plan, groups + mite_plan.map(func(n): return {"what": "mites", "home": n["home"], "members": []}), spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
 		SitesPlan.stamp(map, sites_plan)
 		# At least six trees near the cave, in a new world only: an older one's save has no such list.
 		home_trees = NearHome.from_save(map, world_save.get("home_trees")) if fits else NearHome.trees(map, spoken)
@@ -725,6 +734,26 @@ func _ready() -> void:
 		add_child(pages)
 		pages.setup(pages_plan)
 		pages.set_world_data(world_save)
+		mites = Mites.new()
+		mites.name = "Mites"
+		mites.game = self
+		mites.map = map
+		mites.land = land
+		mites.foes = foes
+		mites.players = players
+		add_child(mites)
+		mites.setup(mite_plan)
+		mites.set_world_data(world_save)
+		light_on = GreenwoodLight.new()
+		light_on.name = "GreenwoodLight"
+		light_on.game = self
+		light_on.map = map
+		light_on.loot = loot
+		light_on.folk = folk
+		light_on.players = players
+		add_child(light_on)
+		light_on.setup()
+		light_on.set_world_data(world_save)
 		sites = Sites.new()
 		sites.name = "Sites"
 		sites.game = self
@@ -1045,6 +1074,7 @@ func _character_now(i: int) -> Dictionary:
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
 	world_save["land"] = WorldGen.GEN
+	world_save["stations"] = station_rule
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
 	world_save["uniques"] = uniques.duplicate()
@@ -1084,6 +1114,10 @@ func _world_now() -> Dictionary:
 		world_save.merge(pages.world_data(), true)
 	if sparks != null:
 		world_save.merge(sparks.data(), true)
+	if light_on != null:
+		world_save.merge(light_on.world_data(), true)
+	if mites != null:
+		world_save.merge(mites.world_data(), true)
 	if sites != null:
 		world_save.merge(sites.world_data(), true)
 	if errands != null:
@@ -1465,6 +1499,10 @@ func _physics_process(delta: float) -> void:
 		deep.tick(delta)
 	if pages != null:
 		pages.tick(delta)
+	if light_on != null:
+		light_on.tick(delta)
+	if mites != null:
+		mites.tick(delta)
 	if sites != null:
 		sites.tick(delta)
 	if streams != null:

@@ -12,6 +12,7 @@ const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -30,6 +31,7 @@ func _init() -> void:
 		if a.begins_with("only="):
 			only = a.substr(5)
 	Save.root = "user://scratch_potions_checks"
+	Near.ALL = 1.0      # (the lists whole: which recipes wait is in highlands_crafting.gd)
 	_run()
 
 

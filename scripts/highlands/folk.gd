@@ -2008,7 +2008,7 @@ func aim() -> String:
 	if c == null:
 		return "Find a way into the Scrapyard."
 	if q.is_empty():
-		return ""
+		return game.light_on.AIM if game != null and "light_on" in game and game.light_on != null and game.light_on.leads() else ""
 	if str(q["id"]) == "hoard":
 		return "Open the King's hoard."
 	if str(q["id"]) == "twice":      # (version 124: his rings, until they are handed in)

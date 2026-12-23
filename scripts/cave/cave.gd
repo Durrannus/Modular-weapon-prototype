@@ -21,10 +21,13 @@ const Guardian := preload("res://scripts/cave/guardian.gd")
 const Hazard := preload("res://scripts/cave/hazard.gd")
 const StripSprite := preload("res://scripts/cave/strip_sprite.gd")
 const Voice := preload("res://scripts/voice.gd")
+const CrateScreen := preload("res://scripts/cave/crate_screen.gd")
+const Prison := preload("res://scripts/cave/prison.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
 
-const COLS := 41
+const COLS := Prison.EAST       # (41 without the prison east of the forge room)
+const WEST := 41                # how far the rooms before it go: the view stops there
 const ROWS := 73
 ## Rooms in the order you meet them (tiles). Halls join them; each hall has a gate
 ## at its south end.
@@ -41,12 +44,9 @@ const CENTRE_X := 20.5          # the cave's centre line, in tiles
 const SPAWN := Vector2(20.5, 64.6)
 const FORGE_AT := Vector2(20.5, 6.88)     # the forge's feet, in tiles
 const CRATE_AT := Vector2(14.5, 61.62)    # the ship's crate (its feet), in tiles
-## The wooden weapons in the crate, in the order their plates hang over it: the
-## Game Bible's four starters, for every player to choose from (the sword and the
-## bow since version 21, the staff and the hammer since version 27).
-const CRATE_WEAPONS := ["staff", "sword", "bow", "hammer"]
-const PICK_GAP := 68.0          # from one plate to the next (34 art pixels)
-const PICK_LIFT := 106.0        # the plates' centres, above the crate's feet
+## The wooden weapons in the crate, slot by slot: the Game Bible's four starters, for every player to choose from. It
+## opens as any chest does (crate_screen.gd), and two players may take the same one.
+const CRATE_WEAPONS := ["sword", "bow", "staff", "hammer"]
 ## Each weapon's first rune, from the pedestal in room 3. The Game Bible names all
 ## four (Darren, 17 November: "Greystone Highlands, runes and loot"): Whirlwind for
 ## the sword, Volley for the bow, Quake for the hammer and Lance for the staff.
@@ -58,7 +58,7 @@ const STARTER_RUNE := {"sword": "whirlwind", "bow": "volley", "hammer": "quake",
 const TIN_PARTS := {"sword": ["tin_blade", "tin_grip"], "bow": ["tin_shortbow", "tin_bow_grip", "tin_arrows"],
 	"hammer": ["tin_maul", "tin_haft"], "staff": ["tin_apprentice", "tin_shaft", "tin_crystal"]}
 ## The cave's words for each weapon, for the cards, the hints and the smith.
-##   card: the card you get with it: title, what it is, how to attack with mouse and with controller
+##   card: its card in the crate: its name, one line, its resource (the Bible's words)
 ##   chain: the first fight's hint ([attack] stands for the attack button)
 ##   rune: its first rune on the pedestal's card
 ##   trick: what the smith says that rune does; "each": the same in a few words, when the players' weapons differ
@@ -67,7 +67,7 @@ const TIN_PARTS := {"sword": ["tin_blade", "tin_grip"], "bow": ["tin_shortbow", 
 ##   tin: the tin parts' card; tin_hint, tin_say: how to forge them (the hint, the smith)
 const WORDS := {
 	"sword": {
-		"card": ["Wooden sword", "A training sword from the ship's crate.", "[mouse_left] swings where you point.", "[pad_x] swings the way you face, or aim with [stick_r]."],
+		"card": ["Wooden sword", "Fast combos up close.", "Builds Focus as you hit."],
 		"chain": "Hold [attack] to keep swinging. The third swing is the finisher.",
 		"rune": "A rune gives your sword a new trick. This one hums in your hand, but your sword can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours is a spin that cuts everything around you.",
@@ -79,7 +79,7 @@ const WORDS := {
 		"tin_say": "Blade and grip first, on the Sword tab. Then the rune, back on a seat by your spirit.",
 	},
 	"bow": {
-		"card": ["Wooden bow", "A training bow. Its arrows never run out.", "[mouse_left] shoots where you point.", "[pad_x] shoots the way you face, or aim with [stick_r]."],
+		"card": ["Wooden bow", "Strikes from range.", "Limited arrows; reload between volleys."],
 		"chain": "Hold [attack] to keep shooting. Arrows reach far, so keep your distance.",
 		"rune": "A rune gives your bow a new trick. This one hums in your hand, but your bow can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours looses three arrows at once, in a spread.",
@@ -91,7 +91,7 @@ const WORDS := {
 		"tin_say": "Limbs, grip and arrows first, on the Bow tab. Then the rune, back on a seat by your spirit.",
 	},
 	"hammer": {
-		"card": ["Wooden hammer", "A training maul. Slow, but every blow lands hard, and the third slams the floor.", "[mouse_left] swings where you point.", "[pad_x] swings the way you face, or aim with [stick_r]."],
+		"card": ["Wooden hammer", "Slow, heavy blows up close.", "Builds Force to stun."],
 		"chain": "Hold [attack] to keep swinging. The third swing is the slam.",
 		"rune": "A rune gives your hammer a new trick. This one hums in your hand, but your hammer can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours cracks the ground the way you aim, and hits every enemy on the crack.",
@@ -103,7 +103,7 @@ const WORDS := {
 		"tin_say": "Head and haft first, on the Hammer tab. Then the rune, back on a seat by your spirit.",
 	},
 	"staff": {
-		"card": ["Wooden staff", "A training staff. Its bolts cost nothing. Runes use mana, the blue bar under your health, which fills slowly.", "[mouse_left] casts where you point.", "[pad_x] casts the way you face, or aim with [stick_r]."],
+		"card": ["Wooden staff", "Casts bolts from range.", "Spends mana, which refills over time."],
 		"chain": "Hold [attack] to keep casting. A bolt also hurts an enemy right beside the one it hits.",
 		"rune": "A rune gives your staff a new trick. This one hums in your hand, but your staff can't wake it.",
 		"trick": "A rune gives a weapon a new trick: yours is a beam that grows stronger the longer you hold it.",
@@ -138,9 +138,8 @@ var lights := {}                # name -> PointLight2D
 var stage := "intro"
 var owned: Array = []           # per player: the part ids they can use at the forge
 var armed: Array = []           # per player: has taken a weapon from the crate
-var crate_open := false         # the crate has been searched: its weapons are on show
-var picks_ready := false        # a moment later they can be taken (so a second press of "use" doesn't take one unseen)
-var cards_seen := {}            # weapon -> its "how to use it" card has been shown
+var crate_open := false         # the crate's lid is off
+var crate_screen                # what is in it, as a chest's own screen (crate_screen.gd)
 var room_i := 0
 var fighting := false
 var fight_plan: Array = []      # the room's waves, kept so a wipe can restart it
@@ -160,7 +159,8 @@ var channels: Node2D            # the lit floor channels, once the forge wakes
 var coal: Node2D
 var braziers: Array = []
 var stairs: Node2D
-var cage_front: Node2D
+var prison                      # the smith's chamber east of the forge room (prison.gd)
+var view_top := 0.0
 var smith: Node2D
 var guardian = null
 var guardian_home := Vector2.ZERO
@@ -188,7 +188,8 @@ func _ready() -> void:
 	# The forge towers over the north wall, so the camera may look above the map.
 	var ground: Dictionary = cave_data.get("ground", {})
 	var top: float = float((ground.get("draw_at_map_px", [0, 0]) as Array)[1]) * Art.PIXEL
-	rig.set_limits(Rect2(0, top, COLS * TILE, ROWS * TILE - top), 0.0)
+	view_top = top
+	_set_view()
 	rig.snap()
 	_make_ui()
 	hud.mode = "cave"
@@ -198,6 +199,9 @@ func _ready() -> void:
 	ui = CaveUi.new()
 	add_child(ui)
 	ui.cam = rig.camera
+	crate_screen = CrateScreen.new()
+	add_child(crate_screen)
+	crate_screen.setup(self)
 	music = Music.new()
 	add_child(music)
 	# Dark cave, lit by what glows.
@@ -211,6 +215,13 @@ func _ready() -> void:
 
 
 # --- The map ------------------------------------------------------------------
+
+## The view may go as far east as the prison from the forge room, and no farther than the rooms' own edge below it.
+func _set_view() -> void:
+	var wide := COLS if rig.global_position.y < float(ROOMS[3].end.y + 1) * TILE else WEST
+	if not rig.has_limits or rig.limits.size.x != wide * TILE:
+		rig.set_limits(Rect2(0, view_top, wide * TILE, ROWS * TILE - view_top), 0.0)
+
 
 func is_floor(x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= COLS or y >= ROWS:
@@ -242,6 +253,10 @@ func _carve() -> void:
 		_fill(b, 0)
 	for h in HALLS:
 		_fill(h, 1)
+	for y in ROWS:
+		for x in range(Prison.WAY.position.x, COLS):
+			if Prison.holds(x, y):
+				_fill(Rect2i(x, y, 1, 1), 1)
 
 
 func _make_floor() -> void:
@@ -265,6 +280,11 @@ func _draw_floor() -> void:
 		return
 	var at: Array = ground.get("draw_at_map_px", [-64, -176])
 	floor_node.draw_texture_rect(tex, Rect2(Vector2(at[0], at[1]) * Art.PIXEL, tex.get_size() * Art.PIXEL), false)
+	# The prison's chamber, painted to join it.
+	tex = Art.texture("cave/prison_ground.png")
+	at = Art.json("cave/prison.json").get("ground_at", [544, 16])
+	if tex != null:
+		floor_node.draw_texture_rect(tex, Rect2(Vector2(at[0], at[1]) * Art.PIXEL, tex.get_size() * Art.PIXEL), false)
 
 
 func _near_floor(x: int, y: int) -> bool:
@@ -446,26 +466,9 @@ func _make_props() -> void:
 	stairs.glow_on = false
 	stairs.refresh()
 	_prop_lamp("stairs_up", Vector2(28.5, 4.0), 128, DAY, 0.0, "stairs")
-	var cage_at := Vector2(31.0, 11.62)
-	var cage := Node2D.new()
-	cage.position = cage_at * TILE - Vector2(0, StripSprite.SORT_BIAS)
-	world.add_child(cage)
-	_solid(cage_at * TILE - Vector2(0, 12), Vector2(60, 26))
-	var cinfo: Dictionary = cave_data.get("props", {}).get("cage", {})
-	var co: Array = cinfo.get("origin_feet", [18, 49])
-	var so: Array = cave_data.get("props", {}).get("smith", {}).get("origin_feet", [28, 52])
-	for layer_name in ["cage_back", "smith", "cage_front"]:
-		var s := StripSprite.new()
-		cage.add_child(s)
-		if layer_name == "smith":
-			s.origin = Vector2(so[0], so[1])
-			s.show_strip("cave/smith_caged.png", 4, 4.0)
-			smith = s
-		else:
-			s.origin = Vector2(co[0], co[1])
-			s.show_strip("cave/%s.png" % layer_name)
-			if layer_name == "cage_front":
-				cage_front = s
+	prison = Prison.new()
+	add_child(prison)
+	prison.setup(self)
 	# An older guardian, long empty, kneels in the dark corner.
 	var ginfo: Dictionary = cave_data.get("enemies", {}).get("guardian", {})
 	var death: Dictionary = ginfo.get("strips", {}).get("death", {})
@@ -510,27 +513,15 @@ func _make_props() -> void:
 
 	# Things you can walk up to and use.
 	interactables = [
-		{"at": Vector2(14.5, 61.5) * TILE, "radius": 70.0, "lift": 62.0, "text": "Search the crate",
-			"can": func(_i): return not crate_open and stage == "crate", "use": _open_crate},
+		{"at": Vector2(14.5, 61.5) * TILE, "radius": 70.0, "lift": 62.0, "text": "Search the crate", "swap_text": "Swap your weapon",
+			"can": func(i): return can_look(i), "use": _open_crate},
 		{"at": Vector2(CENTRE_X, 29.6) * TILE, "radius": 60.0, "lift": 96.0, "text": "Take the rune",
 			"can": func(_i): return stage == "rune", "use": _take_rune},
 		{"at": (FORGE_AT + Vector2(0, 0.3)) * TILE, "radius": 110.0, "lift": 120.0, "text": "Use the forge",
 			"can": func(_i): return stage in ["forge", "tin", "stairs"], "use": _use_forge},
-		{"at": Vector2(31.0, 13.2) * TILE, "radius": 60.0, "lift": 74.0, "text": "Talk",
+		{"at": Prison.STANDS * TILE, "radius": 60.0, "lift": 74.0, "text": "Talk",
 			"can": func(_i): return stage in ["smith", "tin", "stairs"], "use": _talk_smith},
 	]
-	# The crate's weapons: stand under a plate and take that one.
-	for kind in _crate_row():
-		if not SwingBuild.STARTERS.has(kind):
-			continue
-		var plate := _pick_at(kind)
-		# (Its prompt hangs over its plate and runs away from the crate's middle, so
-		# two players choosing side by side can both read theirs.)
-		var side := -1 if plate.x < CRATE_AT.x * TILE else 1
-		interactables.append({"at": Vector2(plate.x, CRATE_AT.y * TILE + 22.0), "radius": 84.0,
-			"prompt_at": plate - Vector2(30.0 * side, 52), "prompt_side": side,
-			"text": "Take the wooden %s" % kind, "swap_text": "Swap for the wooden %s" % kind, "pick": kind,
-			"can": func(i): return _can_take(i, kind), "use": func(i): _take_weapon(i, kind)})
 
 
 func _open_gate(i: int) -> void:
@@ -622,16 +613,16 @@ func _physics_process(delta: float) -> void:
 	ui.advance(pressed, delta)
 	_tick_players()
 	_run_later(delta)
-	var busy: bool = ui.busy() or wiping or stage in ["intro", "end", "boss_wake"]
+	_set_view()
+	var busy: bool = ui.busy() or wiping or stage in ["intro", "end", "boss_wake", "chains"]
 	for i in players.size():
 		var p = players[i]
-		p.frozen = (busy and stage != "boss_wake") or is_forging(i)
+		p.frozen = (busy and stage != "boss_wake") or is_forging(i) or crate_screen.is_open(i)
 		if was_busy and not busy:
 			p.need_release = true
 	was_busy = busy
 	pause_menu.locked = stage == "end"
 	ui.prompts = []
-	ui.picks = []
 	for p in players:
 		p.interact_ready = false
 	# In the forge room the camera looks a little north, to keep the forge in view.
@@ -642,10 +633,14 @@ func _physics_process(delta: float) -> void:
 	rig.bias = rig.bias.move_toward(Vector2(0, -70.0) if in_forge_room else Vector2.ZERO, 120.0 * delta)
 	if stage not in ["intro", "end"]:
 		run_time += delta
+	if stage == "chains" and not ui.busy() and prison.tick(delta):
+		_free_smith()
+		return
 	if busy and stage != "boss_wake":
 		return
+	crate_screen.tick(delta)
+	hud.no_path = crate_screen.any_shown()
 	_update_interactions()
-	_show_picks()
 	_update_stage(delta)
 	if fighting:
 		_update_fight(delta)
@@ -667,26 +662,24 @@ func _run_later(delta: float) -> void:
 			(item[1] as Callable).call()
 
 
+## Online: what a player did in the crate with the mouse, or closing it (its cursor goes by their controls).
+func net_command(i: int, cmd: Array) -> bool:
+	if str(cmd[0]) == "crate" and i >= 0 and i < players.size():
+		crate_screen.told(i, cmd)
+		return true
+	return super.net_command(i, cmd)
+
+
 func net_state() -> Array:
-	return super.net_state() + [stage, room_i, fighting, waves.size(), wave_wait, timer, run_time, knockouts, wiping, armed, at_forge, ui.busy(), crate_open, picks_ready]
+	return super.net_state() + [stage, room_i, fighting, waves.size(), wave_wait, timer, run_time, knockouts, wiping, armed, at_forge, ui.busy(), crate_open, crate_screen.looks.map(func(l): return [l["open"], l["at"]])]
 
 
 func _update_interactions() -> void:
 	var shown := {}
-	picking.clear()
 	for i in players.size():
 		var p = players[i]
-		if p.is_down:
+		if p.is_down or crate_screen.has_press(i):
 			continue
-		# The crate's weapons can be clicked (Darren, 21 November: "make items in
-		# chest clickable so you can click which one you want"). Pointing at a
-		# plate lights it; a click takes that weapon, from wherever you stand.
-		var pointed := _mouse_pick(i)
-		if pointed != "" and _can_take(i, pointed):
-			picking[i] = pointed
-			if p.input.attack_pressed:
-				_take_weapon(i, pointed)
-				return
 		var best := -1
 		var best_d := INF
 		for k in interactables.size():
@@ -701,8 +694,6 @@ func _update_interactions() -> void:
 		p.interact_ready = true
 		var pad: bool = p.input.using_pad
 		# (Online the prompt is for this computer's player, with their own button.)
-		if it.has("pick") and not picking.has(i):
-			picking[i] = it["pick"]
 		if not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var text: String = it["swap_text"] if it.has("swap_text") and armed[i] else it["text"]
@@ -728,7 +719,8 @@ func _update_stage(delta: float) -> void:
 			for i in players.size():
 				if not armed[i] and not players[i].is_down:
 					all_armed = false
-			if all_armed:
+			# (Nobody is still choosing: closing the crate is what starts the fight.)
+			if all_armed and not crate_screen.any_open():
 				stage = "fight1"
 				ui.objective = "Fight off the crawlers"
 				ui.hint = _fight1_hint()
@@ -760,7 +752,8 @@ func _update_stage(delta: float) -> void:
 		"boss_dead":
 			timer -= delta
 			if timer <= 0.0:
-				_free_smith()
+				stage = "chains"
+				prison.start()
 		"stairs":
 			var out := 0
 			var zone := Rect2(Vector2(26.8, 4.0) * TILE, Vector2(3.4, 1.7) * TILE)
@@ -874,7 +867,7 @@ func _room_cleared() -> void:
 			_open_gate(0)
 			stage = "walk2"
 			ui.objective = "The gate is open: head north"
-			ui.hint = "Want to try another weapon? You can still swap at the crate."
+			ui.hint = "Want to try another weapon? You can still swap at the crate, until you go north."
 		"fight2":
 			_open_gate(1)
 			stage = "walk3"
@@ -898,89 +891,27 @@ func _starter_parts(kind: String) -> Array:
 	return out
 
 
-## The plates shown over the crate, left to right. (A weapon without a wooden
-## starter would hang there dim and locked, once its picture exists. Since
-## version 27 all four have one.)
-func _crate_row() -> Array:
-	var out: Array = []
-	for kind in CRATE_WEAPONS:
-		if SwingBuild.STARTERS.has(kind) or Art.texture("cave/ui/pick_%s.png" % kind) != null:
-			out.append(kind)
-	return out
-
-
-## Where a weapon's plate hangs (its centre, in the world).
-func _pick_at(kind: String) -> Vector2:
-	var row := _crate_row()
-	return CRATE_AT * TILE + Vector2((float(row.find(kind)) - float(row.size() - 1) * 0.5) * PICK_GAP, -PICK_LIFT)
-
-
-## You can change your mind at the crate until room 2's fight starts: after that
-## there are runes and tin parts that belong to one weapon. Not in the middle of
-## room 1's fight, though: on a controller the dodge button is also "use", and a
-## dodge beside the crate must not swap your weapon.
-func _can_take(i: int, kind: String) -> bool:
-	if not picks_ready or (armed[i] and builds[i].weapon() == kind):
-		return false
-	# Each weapon goes to one player (Darren, 21 November: "when one is taken
-	# remove it from being selected so each playe gets different weapon").
-	if _holder(kind) >= 0:
-		return false
+## The crate is anybody's to look in until the starting area is behind you (the Game Bible: "Swapping: put it back and
+## take another freely until you leave the starting area"): after that there are runes and tin parts that belong to one
+## weapon. Not in the middle of the room's own fight, unless you still have no weapon.
+func can_look(i: int) -> bool:
 	return stage in ["crate", "walk2"] or (stage == "fight1" and not armed[i])
 
 
-## The player who took this weapon from the crate (-1: it is still in there). A
-## player who swaps puts their old one back.
-func _holder(kind: String) -> int:
-	for j in players.size():
-		if armed[j] and builds[j].weapon() == kind:
-			return j
-	return -1
+func can_take(i: int, kind: String) -> bool:
+	return can_look(i) and kind in CRATE_WEAPONS and SwingBuild.STARTERS.has(kind) and not (armed[i] and builds[i].weapon() == kind)
 
 
-## Half a plate, in the world (it is 30 art pixels across), with a little slack.
-const PICK_HALF := Vector2(32, 32)
-
-## The weapon whose plate this player's mouse is on ("" for none, or on a
-## controller). It goes by the mouse as the simulation knows it, so a click
-## takes the same weapon on both computers online.
-func _mouse_pick(i: int) -> String:
-	var p = players[i]
-	if not crate_open or not picks_ready or not p.input.uses_mouse():
-		return ""
-	var at: Vector2 = p.mouse_point()
-	for kind in _crate_row():
-		if SwingBuild.STARTERS.has(kind) and Rect2(_pick_at(kind) - PICK_HALF, PICK_HALF * 2.0).has_point(at):
-			return kind
-	return ""
-
-
-var picking := {}   # player index -> the weapon whose plate they stand under, this tick
-
-## The row of plates over the open crate, for the screen furniture to draw.
-func _show_picks() -> void:
-	if not crate_open or stage not in ["crate", "walk2"]:
-		return
-	for kind in _crate_row():
-		var who: Array = []    # the colours of the players standing under it, or pointing at it
-		for i in players.size():
-			# (Online each player sees their own choice lit, like their own prompt.)
-			if picking.get(i, "") == kind and (not Net.online() or i == Net.me()):
-				who.append(Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()])
-		# A weapon somebody has taken is shown dim, with whose it is.
-		var holder := _holder(kind)
-		ui.picks.append({"at": _pick_at(kind), "kind": kind, "locked": not SwingBuild.STARTERS.has(kind), "who": who,
-			"taken": holder, "taken_color": Art.PLAYER_COLORS[holder % Art.PLAYER_COLORS.size()] if holder >= 0 else Color.WHITE})
-
-
-func _open_crate(_i: int) -> void:
-	crate_open = true
-	crate.show_strip("cave/crate_open.png")
-	Sfx.play(self, "pickup", -6.0, 0.8)
-	_dust_at(CRATE_AT * TILE + Vector2(0, 6))
-	_after(0.45, func(): picks_ready = true)
-	ui.objective = "Choose your weapon"
-	ui.hint = _keys("Click a weapon, or stand under it and press [e].", "Stand under a weapon and press [pad_a].")
+## The lid comes off the first time; whoever looks in has the crate's own screen, as with every chest.
+func _open_crate(i: int) -> void:
+	if not crate_open:
+		crate_open = true
+		crate.show_strip("cave/crate_open.png")
+		Sfx.play(self, "pickup", -6.0, 0.8)
+		_dust_at(CRATE_AT * TILE + Vector2(0, 6))
+		ui.objective = "Choose your weapon"
+		ui.hint = ""
+	crate_screen.open(i)
 
 
 ## The weapons in the players' hands, in the crate's order. (It goes by every
@@ -1026,7 +957,7 @@ func _fight1_hint() -> String:
 
 
 func _take_weapon(i: int, kind: String) -> void:
-	if not _can_take(i, kind):
+	if not can_take(i, kind):
 		return
 	var b: SwingBuild = builds[i]
 	armed[i] = true
@@ -1037,12 +968,6 @@ func _take_weapon(i: int, kind: String) -> void:
 	owned[i] = _starter_parts(kind)
 	Sfx.play(self, "pickup", -4.0)
 	_given(players[i])
-	if cards_seen.has(kind):
-		return
-	var later_ones := "" if not cards_seen.is_empty() else "\n(You can swap at the crate once this room is clear.)"
-	cards_seen[kind] = true
-	var words: Array = WORDS[kind]["card"]
-	ui.card(words[0], "%s\n%s%s" % [words[1], _keys(words[2], words[3]), later_ones])
 
 
 ## A small burst on a player who has just been given something.
@@ -1283,6 +1208,7 @@ func _wake_guardian() -> void:
 			p.global_position = _room_entry(3) + Vector2((n - 0.5) * 60.0, 0)
 			p.reset_physics_interpolation()
 			n += 1
+	prison.shut_way(true)
 	guardian.wake()
 	music.play("cave_boss", 1.5)
 	ui.boss = guardian
@@ -1293,6 +1219,7 @@ func _wake_guardian() -> void:
 
 func _on_guardian_defeated(_g) -> void:
 	stage = "boss_dead"
+	prison.shut_way(false)
 	music.play("cave_calm", 4.0)
 	timer = 1.8
 	ui.hint = ""
@@ -1307,17 +1234,10 @@ func _on_guardian_defeated(_g) -> void:
 
 func _free_smith() -> void:
 	stage = "smith"
-	# The lock flares and the bars are thrown out.
-	var broke: Dictionary = Art.piece("cage_break")
-	if Art.piece_texture("cage_break") != null:
-		cage_front.show_strip("cave/cage_break.png", int(broke.get("frames", 4)), float(broke.get("fps", 12)), false)
-		cage_front.finished.connect(func(): cage_front.show_strip("cave/cage_broken.png"), CONNECT_ONE_SHOT)
-	else:
-		cage_front.show_strip("cave/cage_broken.png")
-	Sfx.play(self, "gate", -2.0, 1.5)
-	rig.add_shake(5.0)
+	# The last chain is off him: the band falls round his feet, and the chamber's fires catch.
+	prison.let_go()
 	_set_forge(true)
-	# He steps out in front of the cage.
+	# He steps out of it.
 	var from := smith.global_position
 	smith.get_parent().remove_child(smith)
 	world.add_child(smith)
@@ -1328,11 +1248,12 @@ func _free_smith() -> void:
 	else:
 		smith.show_strip("cave/smith_idle.png", 4, 6.0)
 	var tw := create_tween()
-	tw.tween_property(smith, "global_position", Vector2(31.0, 13.2) * TILE - Vector2(0, StripSprite.SORT_BIAS), 0.9)
+	tw.tween_property(smith, "global_position", Prison.STANDS * TILE - Vector2(0, StripSprite.SORT_BIAS), 1.1)
 	tw.tween_callback(func():
 		if not ui.talking():
 			smith.show_strip("cave/smith_idle.png", 4, 6.0))
 	ui.objective = "Talk to the smith"
+	ui.hint = "He is in the chamber to the east."
 
 
 func _talk_smith(_i: int) -> void:
@@ -1342,6 +1263,7 @@ func _talk_smith(_i: int) -> void:
 	var kinds := _kinds()
 	var same := kinds.size() == 1
 	if stage == "smith":
+		ui.hint = ""
 		# Whether the players' first runes work by themselves (round stones), are
 		# abilities on a button (square ones), or some of each.
 		var active := _active_kinds()
@@ -1475,7 +1397,7 @@ func _restart_room() -> void:
 
 func boss_fights() -> Array:
 	var on := stage in ["boss_wake", "boss"]
-	var done := stage in ["boss_dead", "smith", "tin_card", "tin", "stairs", "end"]
+	var done := stage in ["boss_dead", "chains", "smith", "tin_card", "tin", "stairs", "end"]
 	var state := "Kneeling asleep on the casting circle."
 	if on:
 		state = "Fighting."
@@ -1527,6 +1449,7 @@ func end_boss(id: String) -> String:
 	stage = "forge"
 	_set_forge(false)
 	_open_gate(2)
+	prison.shut_way(false)
 	music.play("cave_calm", 2.0)
 	ui.boss = null
 	_forge_objective()

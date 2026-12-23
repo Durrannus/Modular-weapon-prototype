@@ -102,7 +102,7 @@ func _wake(i: int) -> Pack:
 	pack.nav = nav
 	pack.home = Nav.middle_of(nav.nearest_free(Nav.tile_of((g["home"] as Vector2) * TILE), 6))
 	pack.reach = float(g["r"]) * TILE
-	pack.neutral = str(g["what"]) in ["creatures", "wildlife"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
+	pack.neutral = str(g["what"]) in ["creatures", "wildlife", "mites"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
 	if g.has("room"):
 		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)

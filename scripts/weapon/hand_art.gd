@@ -291,6 +291,53 @@ static func layers(l: Dictionary, row: int, col: int) -> Array:
 	return out
 
 
+## The middle of a weapon's head as one layer (`layers`) draws it, in the frame's whole pixels: where a glint goes. A
+## blade's is the middle of all that is drawn. A hammer's (`outer`) is the middle of the last so many pixels away from
+## where it is joined: the Greathaft's head has most of its haft in its picture.
+const HEAD_DEEP := 13.0
+
+static func middle_of(layer: Array, outer := false) -> Vector2:
+	var tex: Texture2D = layer[0]
+	var src: Rect2 = layer[1]
+	var mine: Dictionary = _middles.get_or_add(tex, {})
+	if not mine.has(src):
+		if not mine.has("img"):
+			mine["img"] = tex.get_image()
+		mine[src] = _middle(mine["img"], Rect2i(src), outer)
+	return (layer[2] as Vector2) + mine[src]
+
+
+static func _middle(sheet: Image, src: Rect2i, outer: bool) -> Vector2:
+	var joint := (Vector2(src.size) * 0.5).floor()
+	if sheet == null:
+		return joint
+	var img := sheet.get_region(src)
+	var used := img.get_used_rect()
+	if not used.has_area():
+		return joint
+	var all := (Vector2(used.position) + Vector2(used.size) * 0.5).floor()
+	if not outer or all.distance_to(joint) < 1.0:
+		return all
+	var out := (all - joint).normalized()
+	var far := -INF
+	var drawn: Array = []
+	for y in range(used.position.y, used.end.y):
+		for x in range(used.position.x, used.end.x):
+			if img.get_pixel(x, y).a > 0.5:
+				drawn.append(Vector2(x, y))
+				far = maxf(far, (Vector2(x, y) - joint).dot(out))
+	var sum := Vector2.ZERO
+	var n := 0
+	for at: Vector2 in drawn:
+		if (at - joint).dot(out) >= far - HEAD_DEEP:
+			sum += at
+			n += 1
+	return (sum / float(maxi(n, 1))).floor()
+
+
+static var _middles := {}              # a sheet to {"img": its picture, a cell: the middle of what is drawn in it}
+
+
 ## The weapon's parts for one frame of the track, in the order laid down: [texture, the colours' cell, the ink's cell,
 ## where the cell's top left goes].
 static func _placed(l: Dictionary, t: Array) -> Array:

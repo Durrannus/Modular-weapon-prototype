@@ -2,7 +2,7 @@ extends SceneTree
 ## The computer fights the Shale Wyrm in its own round, with whole weapons of one metal and the best armour the anvil
 ## makes, and says how long each fight took and what it cost. (The Bible: "tuned around full bronze".) Not a check: it
 ## measures. A line for each fight, then a table: the middle of the fights of each weapon.
-##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all]
+##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off]
 ## It plays as somebody who knows the fight a little: it stays at its weapon's distance, steps out of the red rings and
 ## the acid and away from the head (and not always at once: SLOW_TO), dodges now and then, and uses its rune when ready.
 ## Without `fair` its health is filled up whenever it falls under half, so that every fight runs to its end.
@@ -13,6 +13,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Save := preload("res://scripts/save.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
 
 const REACH := {"sword": [30.0, 56.0, 78.0], "hammer": [30.0, 58.0, 82.0], "bow": [120.0, 190.0, 300.0], "staff": [110.0, 170.0, 270.0]}
 const SLOW_TO := 0.35                # seconds before it minds a warning
@@ -32,7 +33,10 @@ func _init() -> void:
 			fair = true
 		elif a.contains("="):
 			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
-	Save.root = "user://scratch_wyrm_duel"
+	if opt.get("meters", "") == "off":
+		Meters.FOCUS_PACE = 0.0
+		Meters.FORCE_BLOW = 1.0
+	Save.root = "user://scratch_wyrm_duel%d" % OS.get_process_id()
 	_run()
 
 

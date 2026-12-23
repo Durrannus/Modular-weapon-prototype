@@ -141,6 +141,8 @@ static var PAGE_WAY := "above the sea"
 
 var pack := 0                # the backpack this character owns (which of PACKS)
 var slots: Array = []        # [[item id, how many]], none empty
+var seen := {}               # every thing that has ever been in it (which recipes a station shows: near_chests.gd)
+var all_seen := false        # a character from before that was kept: every recipe shows
 
 
 ## What a thing is called.
@@ -198,10 +200,32 @@ func room(id: String) -> int:
 	return n
 
 
+## Has it ever been in here?
+func has_held(id: String) -> bool:
+	return all_seen or seen.has(id) or count(id) > 0
+
+
+## What it has held, for the character save, and back (`d` null: a save from before this was kept).
+func held() -> Array:
+	for s in slots:
+		seen[str(s[0])] = true
+	return ["*"] if all_seen else seen.keys()
+
+
+func set_held(d) -> void:
+	all_seen = not (d is Array) or "*" in d
+	seen = {}
+	if d is Array:
+		for id in d:
+			seen[str(id)] = true
+
+
 ## Puts up to n in. Returns how many went in (fewer than n when it is full).
 func add(id: String, n: int) -> int:
 	var left := n
 	var stack := stack_of(id)
+	if n > 0:
+		seen[id] = true
 	for s in slots:
 		if left <= 0:
 			break

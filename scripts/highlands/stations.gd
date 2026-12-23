@@ -50,6 +50,7 @@ extends Node
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -67,6 +68,13 @@ const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench"
 const APART := 3                 # tiles between two stations, at least
 const KEEP := 4.0                # tiles from a chest and from Pip's camp, at least
 const CLEAR := 40.0              # art pixels from any other thing standing on the land, at least
+## A station that finds no place within NEAR tiles of where it would like to be looks FAR tiles out (version 147): world
+## 465911 had only two of the three (none of 514 other worlds did). There a crow does not count as something standing (it lives on
+## the land and flies up when anybody comes near: herd.gd), and the place can be walked to from the cave's door. Only in
+## a world begun since then: its save says so ("stations", RULE), and an older world keeps the stations it had.
+const NEAR := 8
+const FAR := 14
+const RULE := 2
 const REACH := 56.0              # how near (world units) a player stands to use one
 static var LIT := 6.0            # seconds the smelter glows after a bar is made
 
@@ -187,7 +195,8 @@ var lit_until := -1.0             # the smelter glows until then
 ## Puts the three stations on the land beside the cave mouth: as things of the map, so the land paints their marks and
 ## shadows and stands them like any other thing. `keep_clear` are tiles nothing may stand on (the chests). Returns
 ## where each went: [{kind, tile, foot, thing}]. Done every time the land is opened, after the plans: no save holds them.
-static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
+## `rule`: how they look for their places (RULE; 1 in a world begun before version 147).
+static func stamp(m: LandMap, keep_clear: Array = [], rule := RULE) -> Array:
 	Painter.load_kit()
 	var out: Array = []
 	var taken: Array = []
@@ -195,6 +204,8 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
 		if not Painter.things.has(kind):
 			continue
 		var tile := _place_for(m, kind, keep_clear, taken)
+		if tile.x < 0 and rule >= 2:
+			tile = _place_far(m, kind, keep_clear, taken)
 		if tile.x < 0:
 			continue
 		taken.append(tile)
@@ -212,8 +223,8 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
 	var best := Vector2i(-1, -1)
 	var best_d := INF
-	for dy in range(-8, 9):
-		for dx in range(-8, 9):
+	for dy in range(-NEAR, NEAR + 1):
+		for dx in range(-NEAR, NEAR + 1):
 			var t := want + Vector2i(dx, dy)
 			var d := Vector2(dx, dy).length()
 			if d >= best_d or not _fits(m, kind, t, keep_clear, taken):
@@ -223,7 +234,37 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	return best
 
 
-static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array) -> bool:
+## The same further out, for one that found nothing: the nearest place that can be walked to from where the squad comes out.
+static func _place_far(m: LandMap, kind: String, keep_clear: Array, taken: Array) -> Vector2i:
+	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for t: Vector2i in _on_foot(m, FAR + 6):
+		var d := Vector2(t - want).length()
+		if d < best_d and d <= FAR and _fits(m, kind, t, keep_clear, taken, ["crow"]):
+			best = t
+			best_d = d
+	return best
+
+
+## The open tiles that can be walked to from the cave's door without going more than `far` tiles from it.
+static func _on_foot(m: LandMap, far: float) -> Array:
+	var from := Vector2i(m.spawn.floor())
+	var seen := {from: true}
+	var todo: Array = [from]
+	var k := 0
+	while k < todo.size():
+		var t: Vector2i = todo[k]
+		k += 1
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var u := t + d
+			if not seen.has(u) and m.walkable(u.x, u.y) and Vector2(u - m.mouth).length() <= far:
+				seen[u] = true
+				todo.append(u)
+	return todo
+
+
+static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array, but: Array = []) -> bool:
 	var info: Dictionary = Painter.things[kind]
 	var half := ceili(float(info["solid"][0]) / 32.0) + 1        # tiles each side of its foot that must be open
 	# Open ground under it and a tile round it (to stand beside it), all of it the clearing's: no rock, no water.
@@ -249,6 +290,8 @@ static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, take
 	for cy in range(c0.y, c1.y + 1):
 		for cx in range(c0.x, c1.x + 1):
 			for o in m.things_in(cx, cy) + m.plants_in(cx, cy):
+				if str(o.get("n", "")) in but:
+					continue
 				if foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < CLEAR + float(info["solid"][0]) * 0.5:
 					return false
 	return true
@@ -388,6 +431,44 @@ static func bars_of(id: String) -> Array:
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
 func keys_for(kind: String, i: int, page := "") -> Array:
+	var out := all_keys(kind, i, page)
+	if tools == null or i < 0:
+		return out
+	# (Only what player i has held everything for: near_chests.gd.)
+	var bag: Bag = tools.bag_of(i)
+	var near := chests_by(i)
+	return out.filter(func(key): return recipe(key).has("asked") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
+
+
+func _loot():
+	return game.loot if game != null and "loot" in game else null
+
+
+## The chests at the base that player i can use the things of from where they stand.
+func chests_by(i: int) -> Array:
+	return Near.by(_loot(), players, i)
+
+
+## How many of a thing player i has for making something, in the inventory and the chests nearby.
+func have(i: int, item: String) -> int:
+	return int(tools.bag_of(i).count(item)) + Near.inside(_loot(), chests_by(i), item)
+
+
+## What making it would take out of the chests nearby: {item: how many}.
+func from_chests(i: int, key: String) -> Dictionary:
+	var out := {}
+	if key.begins_with(BREAK) or tools == null:
+		return out
+	var needs := needs_of(key)
+	for item in needs:
+		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))), Near.inside(_loot(), chests_by(i), str(item)))
+		if more > 0:
+			out[item] = more
+	return out
+
+
+## Every row, whether player i has held what it takes or not.
+func all_keys(kind: String, i: int, page := "") -> Array:
 	if RECIPES.has(page):
 		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
 	elif page != "":
@@ -551,17 +632,18 @@ func why_not(i: int, key: String) -> String:
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
 		return "It is not in your inventory. A worn piece must be taken off first."
 	for item in needs:
-		if bag.count(str(item)) < int(needs[item]):
+		var there := have(i, str(item))
+		if there < int(needs[item]):
 			if str(item) == "wood" and _station_of(key) == "smelter":
-				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), bag.count("wood")]      # (base building: the smelter burns wood)
-			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), bag.count(str(item))]
+				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), there]      # (base building: the smelter burns wood)
+			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), there]
 	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
 		after.set_data(bag.data())
 		for item in needs:
-			after.take(str(item), int(needs[item]))
+			after.take(str(item), mini(int(needs[item]), after.count(str(item))))
 		var what := str(r["bar"]) if str(r["gives"]) == "bars" else str(r["id"])
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
@@ -577,8 +659,9 @@ func make(i: int, key: String) -> String:
 	var r := recipe(key)
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
+	var near := chests_by(i)
 	for item in needs:
-		bag.take(str(item), int(needs[item]))
+		Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):
 		"item":

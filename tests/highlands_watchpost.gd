@@ -472,7 +472,7 @@ func _cellar() -> void:
 	_check(p.global_position.y + 14.0 < q.door_at().y - 34.0, "you walk in through the door")
 	_stand(p, slab + Vector2(0, 18))
 	await _frames(4)
-	_check(g.finds.spots[k]["node"].visible and _prompt(g, "Take the Wider thread") and g.finds.take(0, k) and "wider" in g.owned[0], "and the Wider thread lies there to be taken")
+	_check(g.finds.lies(k) and g.finds.spots[k]["node"].visible and _prompt(g, "Take the Wider thread") and g.finds.take(0, k) and "wider" in g.owned[0], "and the Wider thread lies there to be taken")
 	_check(g.map.lamps.any(func(l): return (q.plan["cellar"]["room"] as Rect2i).has_point(Vector2i(int(l["x"]) / 16, int(l["y"]) / 16))), "(a lantern lights it)")
 	# The key cannot be lost before the door is open.
 	var g2 = null
