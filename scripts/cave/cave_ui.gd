@@ -25,8 +25,6 @@ var boss = null                 # the guardian, while its bar shows
 var boss_shown := 1.0           # the pale "lost health" bar catches up to this
 var prompts: Array = []         # [{at: world position, text, pad: bool, side: 0 centred on `at`, -1 ending there, 1 starting there}], rebuilt every tick
 var covered: Callable           # the game says whether a screen is open over it (version 60's note: then no prompt is drawn under it)
-var picks: Array = []           # the weapons on show over the crate: [{at: world position, kind, locked, who: [colours]}], rebuilt every tick
-var picks_age := 0.0            # seconds the row has been up (it rises out of the crate)
 var cam: Camera2D
 
 # Speech
@@ -266,7 +264,6 @@ func fade_in(time := 0.6) -> void:
 ## Call every tick with "someone pressed attack or interact".
 func advance(pressed: bool, delta: float) -> void:
 	t += delta
-	picks_age = 0.0 if picks.is_empty() else picks_age + delta
 	fade = move_toward(fade, fade_to, fade_speed * delta)
 	if cutting():
 		_advance_cut(pressed, delta)
@@ -443,46 +440,6 @@ func _draw_ui() -> void:
 		_draw_cut()
 		return
 	var silk := Art.font("Silkscreen-Regular")
-	# The weapons on show over the ship's crate: a plate each, lit in the colour
-	# of whoever stands under it. The ones that aren't built yet are dim and locked.
-	var rise := 1.0 - clampf(picks_age / 0.25, 0.0, 1.0)
-	for pk in picks:
-		var at := _to_screen(pk["at"]) + Vector2(0, roundf(rise * rise * 14.0))
-		var box := Rect2(at - Vector2(15, 15), Vector2(30, 30))
-		var who: Array = pk["who"]
-		var fade_in := Color(1, 1, 1, 1.0 - rise)
-		var plate := Art.texture("cave/ui/pick_plate.png")
-		if plate != null:
-			root.draw_texture(plate, box.position, fade_in)
-		else:
-			root.draw_rect(box, Color(PLATE, PLATE.a * fade_in.a))
-		var hot := Art.texture("cave/ui/pick_plate_hot.png")
-		for k in who.size():
-			# Two players under one plate share it: half each.
-			var part := Rect2(30.0 * float(k) / float(who.size()), 0, 30.0 / float(who.size()), 30)
-			if hot != null:
-				root.draw_texture_rect_region(hot, Rect2(box.position + part.position, part.size), part, who[k])
-			else:
-				root.draw_rect(Rect2(box.position + part.position, part.size), who[k], false, 2.0)
-		var icon := Art.texture("cave/ui/pick_%s.png" % pk["kind"])
-		if icon == null:
-			icon = Art.texture("hud/weapon_%s.png" % pk["kind"])
-		var taken := int(pk.get("taken", -1))
-		if icon != null:
-			var tint := Color(0.42, 0.40, 0.52, fade_in.a) if pk["locked"] else fade_in
-			if taken >= 0:
-				tint = Color(0.34, 0.33, 0.44, fade_in.a * 0.8)   # somebody has it: dim, and not to be taken
-			root.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
-		if taken >= 0:
-			# Whose it is, on a small dark tag at the foot of the plate.
-			var tag := "P%d" % (taken + 1)
-			var tw := ceilf(silk.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-			root.draw_rect(Rect2(at.x - tw * 0.5 - 2.0, at.y + 5.0, tw + 3.0, 9.0), Color(PLATE, 0.9 * fade_in.a))
-			root.draw_string(silk, Vector2(at.x - tw * 0.5, at.y + 12.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(pk.get("taken_color", INK), fade_in.a))
-		if pk["locked"]:
-			var lock := Art.texture("swing/ui/padlock.png")
-			if lock != null:
-				root.draw_texture(lock, box.end - lock.get_size() - Vector2(2, 2), fade_in)
 	# Prompts over things you can use (none while a screen is open over the game: nothing prints under a panel).
 	for pr in ([] if covered.is_valid() and bool(covered.call()) else prompts):
 		var at := _to_screen(pr["at"])

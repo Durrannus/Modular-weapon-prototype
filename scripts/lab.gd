@@ -22,6 +22,7 @@ const Version := preload("res://scripts/version.gd")
 const SCRIPTS := {
 	"build": "res://scripts/weapon/swing_build.gd",
 	"unique": "res://scripts/weapon/unique_fx.gd",
+	"meters": "res://scripts/weapon/meters.gd",
 	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
@@ -229,6 +230,13 @@ static func _build_rows() -> void:
 	g = "Every sword"
 	_add(p, g, "A broadsword's reach", "player:BASE_REACH", "d", 1.0, 30.0, 250.0)
 	_add(p, g, "Walking speed while swinging", "build:SWING_MOVE", "%", 0.05, 0.1, 1.5)
+	g = "Focus"
+	_add(p, g, "Broadsword hits to fill it", "meters:FOCUS_HITS", "n", 1.0, 1.0, 60.0)
+	_add(p, g, "Focused lasts", "meters:FOCUS_TIME", "s", 0.5, 0.5, 30.0)
+	_add(p, g, "Focused swings are faster by", "meters:FOCUS_PACE", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Being hit knocks off", "meters:FOCUS_LOST", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A boss fills it at", "meters:FOCUS_BOSS", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Others hit by one swing count (Force too)", "meters:OTHERS", "%", 0.02, 0.0, 1.0)
 	for shape in ["dagger", "sabre", "broadsword", "rapier", "falchion", "greatsword"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
@@ -278,6 +286,11 @@ static func _build_rows() -> void:
 	p = "Hammer"
 	_add(p, "Every hammer", "Damage, against what its shape says", "build:HAMMER_DAMAGE", "%", 0.05, 0.05, 2.0)
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
+	g = "Force"
+	_add(p, g, "Maul hits to fill it", "meters:FORCE_HITS", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "A full Force stuns for", "meters:FORCE_STUN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "A boss fills it at", "meters:FORCE_BOSS", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "A full Force on a boss hits for", "meters:FORCE_BLOW", "%", 0.1, 1.0, 5.0)
 	for shape in ["maul", "warhammer", "spiked", "sledge", "mallet", "greathaft"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:HAMMER_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 6.0)

@@ -8,6 +8,7 @@ extends SceneTree
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
 const Art := preload("res://scripts/art.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
@@ -23,6 +24,7 @@ var fails := 0
 
 
 func _init() -> void:
+	Meters.FOCUS_PACE = 0.0      # what a weapon does by itself (tests/weapon_meters.gd has the meters)
 	m = load("res://scripts/main.gd").new()
 	root.add_child(m)
 	_run()

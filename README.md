@@ -188,7 +188,7 @@ Game code must follow these rules, or the two games drift apart:
 | First active rune (hold for Whirlwind or Lance; hold and let go for Snipe, on whichever button it is). An ability only starts when its button is full (version 34) | Right click | RB |
 | Second active rune | Q | LB |
 | Third active rune | R | B |
-| Use (crate, rune, forge, talk) | E or F (at the open crate you can also click the weapon you want) | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
+| Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
 | The Highlands: gather a heather bush or a flower (version 84): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
@@ -253,7 +253,7 @@ It opens with a 23 second cutscene: the ship in the storm, the wreck on the rock
 
 The cave has music (version 11). A calm loop starts when the cutscene ends, fight music takes over when the forge guardian wakes (and stays through a knock-out and restart), and the calm loop comes back when the guardian falls. `scripts/music.gd` plays the tracks and fades one into the other; the two Ogg files and the scripts that made them are in `art/music/`, and how loud each sits is `VOLUME` in `scripts/music.gd`. Music is each screen's own, so it never touches the game state and is safe online.
 
-1. **The wreck.** Search the ship's crate, choose a wooden staff, sword, bow or hammer from the four plates that rise over it (click one, or stand under it and press Use; since version 34 each weapon goes to one player), then fight a few crawlers. They rear up before they bite, and a hit while they rear up stops the bite. Once the room is clear you can go back to the crate and swap, until the next fight starts.
+1. **The wreck.** Search the ship's crate, choose a wooden sword, bow, staff or hammer from the four in it (it opens as any chest does; two players may take the same one), then fight a few crawlers. They rear up before they bite, and a hit while they rear up stops the bite. Once the room is clear you can go back to the crate and swap, until the next fight starts.
 2. **The burrows.** Burrowers travel underground, come up, flash red and lunge in a straight line. Dodge aside and hit them while they lie stunned.
 3. **The nest.** A mixed fight. Clearing it lets you take your first rune (Whirlwind for a sword, Volley for a bow, Quake for a hammer, Lance for a staff; until version 32 the sword's was Shockwave and the bow's Steady Aim), which your weapon can't use yet.
 4. **The forge.** The forge is a colossal sword set in the north wall, with a knight kneeling asleep in front of it. Fit the rune to your weapon there and the forge lights, molten metal runs down the floor channels, and the guardian wakes. (Every weapon's first rune is an active rune, an ability on a button, so a card first says which button, right mouse or RB, and whether to press it or hold it. Until version 32 only the hammer and the staff had one.) It has four attacks, each marked on the floor in red before it lands, and a line under its health bar names the attack and says what to do. **Slam**: a circle fills, then the hammer comes down. **Charge**: a lane shows the path, and a charge that hits a wall stuns it. **Quake**: cracks run out from it like the spokes of a wheel, so stand between them. **Rockfall**: rocks drop one after another where you stand, so keep moving, and hit it while it stands still. The first four attacks are one of each, and it never does the same one twice running. Below half health it slams three times in a row, a second ring of cracks fills the gaps of the first, and more rocks fall. The timings are at the top of `scripts/cave/guardian.gd` (`SLAM_WINDUP`, `REST` and so on). Beat it and the old smith is freed: he explains runes (round ones work by themselves, square ones are active and give you an ability on a button once slotted into the weapon) and bands, and hands over your weapon's tin parts (a blade and a grip; limbs, a grip and arrows; a head and a haft; a head, a shaft and a crystal). Forge the tin weapon and the stairs to the surface open.
@@ -263,7 +263,7 @@ Rules:
 - After each room everyone is healed and anyone knocked out gets back up. There are no revives mid-fight.
 - If everyone is knocked out, that room (or the boss) starts over.
 - With two players there are more enemies, the guardian has more health, its rockfall is longer, and it also brings rocks down after each charge.
-- The crate offers all four wooden starters (Game Bible): the sword and the bow since version 21, the staff and the hammer since version 27. **Since version 34 every player takes a different weapon** (Darren, 21 November): a weapon somebody holds can't be taken by anyone else until they swap it back. Each player gets their own weapon's rune and tin parts, and the smith's words and the hints fit whoever is there.
+- The crate offers all four wooden starters (Game Bible): the sword and the bow since version 21, the staff and the hammer since version 27. From version 34 to 145 every player took a different weapon; now two may take the same one (the Game Bible). Each player gets their own weapon's rune and tin parts, and the smith's words and the hints fit whoever is there.
 
 ## How the movement and sword feel (9 November pass)
 
@@ -362,7 +362,7 @@ Game Bible milestone 6 ("the bow is as fun as the sword, and you can finish the 
 
 ### The bow in the tutorial cave (version 21)
 
-- **The crate.** (Since version 34 the plates can be clicked and each weapon goes to one player: see "Version 34".) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
+- **The crate.** (An ordinary chest screen since 23 December: see "The ship's crate". What follows is how it was.) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
 - **The first rune** is each weapon's own. **Since version 32 it is Whirlwind for the sword and Volley for the bow** (Darren, 17 November, in the Game Bible: all four starter runes are active ones). Versions 21 to 31 gave the sword Shockwave and the bow Steady Aim; Steady Aim had been Claude's choice while the Bible left the bow's starter open.
 - **The smith** hands a bow player tin limbs, a tin grip and tin arrows. A tin bow counts as forged when the limbs and the arrows are tin and the rune is in a slot (the arrows are a bow's damage).
 - **Words.** The cards, hints, objectives and the smith's lines fit the weapons in play: one text for swords, one for bows, one when the players differ. Online they go by every player, not by your own weapon, because a line of speech must be the same length on both computers.
@@ -506,6 +506,49 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered)
+
+### Weapon meters
+
+The Bible: *"Every weapon's resource sits in the same place, just below the health bar."*
+
+- **The sword's Focus.** Hits fill it: about 14 with a broadsword, more with a light sword and fewer with a heavy one, so every type fills it in the same time. Being hit knocks a quarter of the bar off. Full, you are Focused for 5 seconds and swing a fifth faster; then it starts again from nothing. A boss fills it at half the rate.
+- **The hammer's Force.** About 6 hits with a maul fill it, and it stays full until you use it. The next enemy you hit is stunned for a second and a half and the bar empties. Bosses fill it at a quarter of the rate, and there the full hit does double damage instead of stunning.
+- Only the weapon's own blows count, not its runes. One swing into a crowd counts the first enemy whole and the others a third each. Changing to another kind of weapon, or falling, empties the bar.
+- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then.
+- **The bow's arrows and the staff's mana** are in the same place, right under the health bar, in the new look and the old one. The arrows show their count; above 18 they are one bar in cuts. The count no longer hangs beside the archer as well. How many arrows a bow holds is not changed.
+- The most a quiver or a staff holds is read every time the row is drawn, so Forge Sparks can raise either.
+
+**Rattlecrown against the computer** (health topped up, four fights each, seconds to win, on average): Bronze Broadsword 188 without Focus and 191 with it, Bronze Maul 147 and 144, Bronze Shortbow 208 and 206 leaving out one fight that dragged, Bronze Crook 205 and 201 leaving out one. These differences are smaller than from one fight to the next: against a boss the meters change little, and the sword is not the best.
+
+**In the lab:** "Sword", group "Focus"; "Hammer", group "Force". **How it is built:** `scripts/weapon/meters.gd` (what fills and spends them, one for each player), `scripts/ui/meter_row.gd` (how all four are drawn). Check: `tests/weapon_meters.gd`.
+
+### The ship's crate
+
+The Bible: *"an ordinary chest with the normal chest screen. Each player takes one as their starter."* This replaces the row of plates over the crate, and the rule of version 34 that each weapon goes to one player.
+
+- "Search the crate" opens the chests' own screen: eight slots with the four wooden weapons, what is in your hands, and a card for the weapon the cursor is on: its name, one line, and its meter with what it does, in the Bible's words.
+- Take one with E, A or a click. Take another and the first goes back into its slot, as often as you like. E or A on the one you hold closes the crate, and so do Esc and B.
+- **Two players can take the same weapon.** Each looks in on their own half of the screen, at the same time if they like.
+- The first fight starts when everybody has a weapon and has closed the crate. It is shut while the fight is on, opens again after it, and is done once somebody walks into the next room.
+- The big "Wooden sword" card that used to stop the game is gone; the hint for the first fight says how to attack.
+
+**How it is built:** `scripts/cave/crate_screen.gd`; the cards' words are `WORDS` in `scripts/cave/cave.gd`. Checks: `tests/cave_words.gd`, `tests/cave_prison.gd`.
+
+### The smith's prison
+
+The Bible: *"A grander prison replaces the small cage: a large keeper-built chamber, the smith held in the middle by heavy keeper-carved chains anchored to four faintly glowing stone pillars ... When the guardian falls, the chains go dark one by one and snap."* **Every picture is a stand-in.**
+
+- The chamber is east of the forge room, 13 tiles wide, and you can walk in and see him before the fight. A chain that holds is in your way.
+- When the guardian wakes three stone posts rise in the way in, and whoever is inside is brought back out. They sink when he falls.
+- Then the view goes over to the smith. The light runs out of each chain from its pillar down to him, the pillar dims, the chain snaps and its links fall and stay lying there. After the fourth the band round him drops, two braziers catch, he steps out and the view comes back. It takes about five seconds, and nobody can move meanwhile.
+- The pillars' and chains' light is a soft teal that fades to nothing. Nothing is neon.
+- The guardian looks as before; his new look waits for 3 January.
+
+**How it is built:** `scripts/cave/prison.gd`; the pictures by `tools/new_art/make_prison.py`, whose ground is painted to join the cave's approved ground (that picture is only read) and whose pillars, posts, band and links are solid models seen by the one camera of all our art. The chains use `watch` in `scripts/camera_rig.gd` to move the view. The old cage's pictures are still in `art/cave/`, unused. Check: `tests/cave_prison.gd`.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above but the 5 seconds, the quarter and the double; that runes do not count; that all types fill in the same time; that a shield keeps the Force; the crate shut during the first fight; where the prison is, the posts, the order and time of the chains, and the braziers.
 
 ## Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered)
 
@@ -2884,6 +2927,8 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
 
+**Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
+
 **Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
 
 **Potions (version 144, 23 December).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
@@ -2959,6 +3004,8 @@ If you changed numbers in the lab before this version, your own numbers still wi
 - Where it lives: `BOW_DAMAGE`, `BOW_FLIGHT`, `BOW_SHAPES` in `scripts/weapon/swing_build.gd`; the move `charged_shot` in `scripts/player.gd`. `tests/bow.gd` and `tests/bow_runes.gd` check it.
 
 ### The crate
+
+(Replaced on 23 December by an ordinary chest screen, where two players may take the same weapon: see "The ship's crate".)
 
 "make items in chest clickable so you can click which one you want. and when one is taken remove it from being selected so each playe gets different weapon"
 

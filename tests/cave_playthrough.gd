@@ -5,8 +5,8 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s tests/cave_playthrough.gd -- [players=2] [bow] [shots] [mortal] [limit=<seconds of game time>]
 ## "bow", "hammer", "staff", "sword": what the players take from the crate, in
 ## order ("hammer staff": player one the hammer, player two the staff; whoever
-## isn't named takes the first weapon nobody else has: each goes to one player
-## since version 34). "bows", "hammers", "staffs": the same as naming it once.
+## isn't named takes the first weapon nobody else has; two may take the same).
+## "bows", "hammers", "staffs": the same as naming it once.
 ## "swap": player one takes the sword, then goes back to the crate after room 1
 ## and swaps it for the bow ("swap=staff": for the staff).
 ## Every weapon's first rune is an ability on a button (the sword's and the bow's
@@ -79,9 +79,8 @@ func _init() -> void:
 	_begin()
 
 
-## What bot i takes from the crate. Each weapon goes to one player (since
-## version 34), so whoever isn't named takes the first one nobody else is taking
-## (in the crate's order: sword, bow, hammer, staff).
+## What bot i takes from the crate: whoever isn't named takes the first one nobody else is taking (in the order sword,
+## bow, hammer, staff). Two may be told to take the same one.
 func _wants(i: int) -> String:
 	if i < weapons.size():
 		return weapons[i]
@@ -100,12 +99,25 @@ func _ends_with(i: int) -> String:
 	return swap_to if (test_swap and i == 0) else _wants(i)
 
 
-## Where to stand to take a weapon from the open crate.
-func _pick_spot(kind: String) -> Vector2:
-	for it in m.interactables:
-		if it.get("pick", "") == kind:
-			return it["at"]
-	return Vector2.ZERO
+## Bot i at the crate: opens it, moves the cursor to `kind` with its stick, takes it, and closes it with "use" on the
+## one in its hands. True once it holds it and the crate is shut.
+func _from_crate(i: int, kind: String) -> bool:
+	var box = m.crate_screen
+	_inp(i).move = Vector2.ZERO
+	if not box.is_open(i):
+		if m.armed[i] and m.builds[i].weapon() == kind:
+			return true
+		if _go(i, Vector2(14.0 + float(i), 62.6) * 32.0, 20.0) and frame % 10 == 0:
+			_press(i, "interact")
+		return false
+	var at: int = box.looks[i]["at"]
+	var to: int = m.CRATE_WEAPONS.find(kind)
+	if at != to:
+		if frame % 16 < 8:
+			_inp(i).move = Vector2(signf(float(to - at)), 0)
+	elif frame % 20 == 0:
+		_press(i, "interact")
+	return false
 
 
 ## Where bot i's presses go: straight into that player's controls. (The online
@@ -140,6 +152,15 @@ func _shot(name: String) -> void:
 func _via(from: Vector2, target: Vector2) -> Vector2:
 	var T: float = m.TILE
 	var mid: float = m.CENTRE_X * T
+	# The way to the smith's prison, east of the forge room: line up with it, then walk through.
+	var way: Rect2 = Rect2(Vector2(m.Prison.WAY.position) * T, Vector2(m.Prison.WAY.size) * T)
+	var line := way.get_center().y
+	if from.y < 20.0 * T and target.y < 20.0 * T and (from.x > way.end.x - 0.5 * T) != (target.x > way.end.x - 0.5 * T):
+		if from.x < way.position.x and absf(from.y - line) > 16.0:
+			return Vector2(way.position.x - 1.2 * T, line)
+		if from.x > way.end.x and absf(from.y - line) > 16.0:
+			return Vector2(way.end.x + 1.0 * T, line)
+		return Vector2(way.end.x + 1.0 * T if target.x > from.x else way.position.x - 1.2 * T, line)
 	for h in m.HALLS:
 		var top := float(h.position.y) * T
 		var bottom := float(h.end.y) * T
@@ -413,14 +434,7 @@ func _tick() -> void:
 			if m.crate_open and stage_frames % 20 == 0:
 				_shot("1_crate_open")
 			for i in m.players.size():
-				if m.armed[i]:
-					_inp(i).move = Vector2.ZERO
-				elif not m.crate_open:
-					# Search the crate; then its weapons are on show.
-					if _go(i, Vector2(14.5, 62.6) * T, 20.0) and frame % 10 == 0:
-						_press(i, "interact")
-				elif _go(i, _pick_spot("sword" if (test_swap and i == 0) else _wants(i)), 6.0) and frame % 10 == 0:
-					_press(i, "interact")
+				_from_crate(i, "sword" if (test_swap and i == 0) else _wants(i))
 		"fight1", "fight2", "fight3", "boss":
 			if stage_frames == 150:
 				_shot("2_%s" % stage)
@@ -436,10 +450,8 @@ func _tick() -> void:
 				_shot("1_swap")
 				for i in m.players.size():
 					_inp(i).move = Vector2.ZERO
-				if m.builds[0].weapon() == swap_to:
+				if _from_crate(0, swap_to):
 					swapped = true
-				elif _go(0, _pick_spot(swap_to), 6.0) and frame % 10 == 0:
-					_press(0, "interact")
 			else:
 				_all_go(Vector2(20.5, 49.0) * T)
 		"walk3":
@@ -461,7 +473,7 @@ func _tick() -> void:
 		"smith":
 			_shot("7_smith")
 			# (Close enough to be inside the smith's 60 px from any side.)
-			if _go(0, Vector2(31.0, 14.6) * T, 12.0) and frame % 10 == 0:
+			if _go(0, (m.Prison.STANDS + Vector2(-1.2, 0.4)) * T, 12.0) and frame % 10 == 0:
 				_press(0, "interact")
 		"stairs":
 			_shot("8_stairs")

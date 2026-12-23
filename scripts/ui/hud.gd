@@ -54,6 +54,7 @@ signal lab_pressed
 
 const Net := preload("res://scripts/net/net.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const MeterRow := preload("res://scripts/ui/meter_row.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -165,7 +166,17 @@ func _holds(p, kind: String) -> bool:
 	return is_instance_valid(p) and p.weapon.get("weapon", "sword") == kind
 
 
-## A staff's mana, right under its holder's health: the frame, what is left, and a
+## The meter of the weapon in the hand, right under its holder's health (meter_row.gd).
+func _draw_meter(p, at: Vector2, fade: float) -> void:
+	if _holds(p, "staff"):
+		_draw_mana(p, at)
+	elif _holds(p, "bow"):
+		MeterRow.draw_arrows(panel, p, at, fade)
+	else:
+		MeterRow.draw_built(panel, p, at, fade)
+
+
+## A staff's mana: the frame, what is left, and a
 ## blink when a cast found too little.
 const MANA_BLUE := Color("#50a8ff")
 
@@ -216,7 +227,7 @@ func _draw_hud() -> void:
 	var on_hud := fresh(players.size()) and mode == "highlands"
 	for q in players:
 		if is_instance_valid(q):
-			q.quiver_on_hud = on_hud      # (the bow's count is drawn here then, not by the character: version 121)
+			q.quiver_on_hud = true        # (the bow's count is drawn here, with every weapon's meter: 23 December)
 			if is_instance_valid(q.spirit):
 				q.spirit.on_hud = on_hud  # (and the forge spirit, beside it)
 	if on_hud:
@@ -235,11 +246,11 @@ func _draw_hud() -> void:
 		var y := 7.0
 		var who: Color = PLAYER_COLORS[i % PLAYER_COLORS.size()]
 		var side := "a" if i % 2 == 0 else "b"
-		# A staff's mana bar goes between the health bar and the row under it,
+		# The weapon's meter goes between the health bar and the row under it,
 		# which moves down to make room.
-		var mana_drop := 7.0 if _holds(p, "staff") and not p.is_down else 0.0
+		var meter_drop := MeterRow.room(p)
 		var under := under_bar + (float(under_more.call(i)) if under_more.is_valid() else 0.0)
-		var drop := under + mana_drop
+		var drop := under + meter_drop
 		# A soft dark backing, so the words and pips read over bright floor.
 		panel.draw_rect(Rect2(x - 4, y - 3, lead + BAR.x + 8, 29 + drop), Art.shade(SHADE))
 		if many:
@@ -271,8 +282,8 @@ func _draw_hud() -> void:
 			panel.draw_texture_rect_region(fill, Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), Rect2(0, 0, fw, FILL.y))
 		else:
 			panel.draw_rect(Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), who)
-		if mana_drop > 0.0:
-			_draw_mana(p, bar + Vector2(0, 11 + under))
+		if meter_drop > 0.0:
+			_draw_meter(p, bar + Vector2(0, 11), 1.0)
 		_head("%d" % roundi(p.hp), Vector2(bar.x + 40, y + 22 + drop), FAINT, 8, 50, HORIZONTAL_ALIGNMENT_RIGHT)
 		# Dodge charges, or the bad news.
 		if p.is_down:
@@ -306,8 +317,7 @@ func _draw_hud() -> void:
 	if mode == "arena":
 		# (Below player one's active runes, when their sword has any.)
 		var down := 26.0 if not players[0].weapon.get("abilities", []).is_empty() else 0.0
-		if _holds(players[0], "staff"):
-			down += 7.0
+		down += MeterRow.room(players[0])
 		_head("Kills %d" % kills, Vector2(MARGIN, 46 + down), INK)
 		for line in arena_lines():
 			down += 12.0
@@ -552,14 +562,12 @@ static func ability_slot(n: int, k: int) -> Rect2:
 	return Rect2(ability_plate(n).position + Vector2(4.0 + float(k) * AB_STEP, 4.0), Vector2(AB_SLOT, AB_SLOT))
 
 
-## How far the row under the bars (pips, coins) is moved down for this player beyond the Memory bar: a staff's mana
-## bar, and whatever `more` the Highlands' levels ask for (a Warden's Payback meter).
+## How far the row under the bars (pips, coins) is moved down for this player beyond the Memory bar: the weapon's meter
+## (meter_row.gd), and whatever `more` the Highlands' levels ask for (a Warden's Payback meter).
 static func row_drop(p, more := 0.0) -> float:
 	if not is_instance_valid(p) or p.is_down:
 		return more
-	var held := str(p.weapon.get("weapon", "sword"))
-	var meter := 7.0 if held == "staff" or (held == "bow" and new_look and int(p.QUIVER) > 0) else 0.0
-	return meter + more
+	return MeterRow.room(p) + more
 
 
 ## The health plate, top left.
@@ -615,18 +623,14 @@ func _draw_fresh(p) -> void:
 	var fade := top_fade()
 	var x := MARGIN
 	var y := 8.0
-	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
 	var meter := row_drop(p) > 0.0
-	var drop := under_bar + row_drop(p) + more
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var was: float = trail[0] if trail.size() > 0 and trail[0] != null else frac
 	_health_bar(track, frac, was, fade)
-	if meter and _holds(p, "staff"):
-		_draw_mana(p, Vector2(x, 18.0 + under_bar + more))
-	elif meter and _holds(p, "bow"):
-		_draw_arrows(p, Vector2(x, 18.0 + under_bar + more), fade)
+	if meter:
+		_draw_meter(p, Vector2(x, 18.0), fade)
 	# The number, beside the bar: what is left, then what a full bar is.
 	var left := "%d" % ceili(p.hp)
 	var nx := x + NUMBER_X
@@ -666,30 +670,6 @@ func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
 	Plain.box(panel, r, 8, Color(0, 0, 0, 0), Color(1.0, 0.96, 0.86, 60.0 / 255.0 * fade))
 
 
-## A bow's arrows under the health bar (the build kit's HUD: "meters go under health", the Bible 14 December): a
-## small arrow for each the quiver holds, pale while it is there and dark once shot; while it reloads, a thin bar
-## filling in their place.
-func _draw_arrows(p, at: Vector2, fade: float) -> void:
-	var most: int = p.quiver_most()
-	if most <= 0:
-		return
-	var ink: Color = Color(Plain.CREAM, fade)
-	if p.reload_t > 0.0:
-		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
-		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(90, 3)), 3, Color(0, 0, 0, 0.55 * fade))
-		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(maxf(ceilf(90.0 * share), 2.0), 3)), 3, ink)
-		return
-	var full: int = p.quiver_left()
-	var step := minf(13.0, floorf(90.0 / float(most) * 2.0) * 0.5)
-	for k in most:
-		var col := ink if k < full else Color(0.35, 0.33, 0.31, 0.8 * fade)
-		var ax := at.x + float(k) * step
-		var ay := at.y + 2.5
-		var w := step - 2.0
-		panel.draw_line(Vector2(ax, ay), Vector2(ax + w - 2.0, ay), col, 1.0)
-		panel.draw_colored_polygon(PackedVector2Array([Vector2(ax + w, ay), Vector2(ax + w - 2.0, ay - 1.5), Vector2(ax + w - 2.0, ay + 1.5)]), col)
-
-
 ## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it
 ## just above the ability bar"); above the equipment bar's right end when no active rune is fitted. While the bow
 ## reloads, the bar filling in its place.
@@ -700,29 +680,6 @@ static func quiver_plate(n: int) -> Rect2:
 	var under := ability_plate(n) if n > 0 else equip_plate(0)
 	var x := under.position.x + floorf((under.size.x - QUIVER_W) * 0.5) if n > 0 else under.end.x - QUIVER_W
 	return Rect2(x, under.position.y - QUIVER_H - 2.0, QUIVER_W, QUIVER_H)
-
-
-func _draw_quiver(p) -> void:
-	if not p.quiver_shown():
-		return
-	var plate := quiver_plate(actives(p))
-	if not Art.draw_nine(panel, "swing/ui/well.png", plate, 3, _fa(Color.WHITE)):
-		panel.draw_rect(plate, _fa(WELL))
-	var ink: Color = p.QUIVER_INK
-	if p.reload_t > 0.0:
-		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
-		var bar := Rect2(plate.position + Vector2(5, 6), Vector2(plate.size.x - 10.0, 3.0))
-		panel.draw_rect(bar, _fa(Color(0.06, 0.05, 0.1, 0.85)))
-		panel.draw_rect(Rect2(bar.position, Vector2(ceilf(bar.size.x * share), bar.size.y)), _fa(ink))
-		return
-	# A small arrow, then the count.
-	var y := plate.position.y + 7.5
-	var x := plate.position.x + 5.0
-	panel.draw_line(Vector2(x, y), Vector2(x + 9.0, y), _fa(ink), 1.0)
-	panel.draw_colored_polygon(PackedVector2Array([Vector2(x + 11.0, y), Vector2(x + 8.0, y - 2.5), Vector2(x + 8.0, y + 2.5)]), _fa(ink))
-	panel.draw_line(Vector2(x, y - 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
-	panel.draw_line(Vector2(x, y + 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
-	_head(str(p.quiver_left()), Vector2(plate.position.x + 17.0, plate.position.y + 11.0), _fa(ink))
 
 
 ## The forge spirit, just left of where the arrow count sits (Darren, 11 December: "The forge fire spirit is blocking

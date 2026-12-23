@@ -2099,7 +2099,7 @@ func _from_the_cave() -> void:
 	await _frames(3)
 	var got: Array = []
 	cave.go_outside.connect(func(what: Dictionary): got.append(what))
-	cave._take_weapon(0, "bow") if cave.has_method("_take_weapon") and cave._can_take(0, "bow") else cave.builds[0].take("bow")
+	cave._take_weapon(0, "bow") if cave.has_method("_take_weapon") and cave.can_take(0, "bow") else cave.builds[0].take("bow")
 	cave.builds[0].changed.emit()
 	cave.ui.cut = {}            # (not the opening pictures: straight to the end)
 	cave.ui.card_title = ""

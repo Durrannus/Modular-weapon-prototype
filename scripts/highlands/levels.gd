@@ -887,11 +887,12 @@ func _draw_over(ci: Node2D) -> void:
 		ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT, UNIT)), Color.WHITE)
 
 
-## Where player i's Memory bar is: right under their health bar.
+## Where player i's Memory bar is: under their health bar and the meter of the weapon in their hand (meter_row.gd: the
+## Bible has that "just below the health bar", so since 23 December the Memory bar is the one below it).
 func bar_at(i: int) -> Vector2:
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var x := SIZE.x - MARGIN - HP_BAR.x if i % 2 == 1 else MARGIN + lead
-	return Vector2(x, 7.0 + HP_BAR.y - 1.0)
+	return Vector2(x, 7.0 + HP_BAR.y - 1.0 + (Hud.row_drop(players[i]) if i < players.size() else 0.0))
 
 
 ## How much more room player i's HUD needs under the Memory bar: the Payback meter's frame, while they have it.
