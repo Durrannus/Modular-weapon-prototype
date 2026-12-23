@@ -631,6 +631,11 @@ func _play_coloured() -> void:
 	var p = b._player()
 	b._skip = 3
 	await b._clear_cards()
+	if OS.get_environment("LOOKS_ONLY") == "heads":
+		b._begin("Every head that can be made or found, and the four uniques: in hand and struck", "Coloured character at play")
+		await _every_head()
+		b._end()
+		return
 	if OS.get_environment("LOOKS_ONLY") == "grab":
 		b._begin("Rattlecrown's grab: held, thrown, landing", "Coloured character at play")
 		await _grab()
