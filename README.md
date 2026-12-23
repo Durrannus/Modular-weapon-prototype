@@ -826,8 +826,9 @@ Built in `scripts/highlands/near_home.gd` (trees, heaps) and `scripts/input_setu
 
 ## The new opening: the dream, the boat and the wreck (the places builder's thirteenth batch, 23 December; no version number yet)
 
-**Switched off.** The old 23-second opening still plays. The new one is behind the lab's *Forge guardian > The
-tutorial's opening > The new opening, in the boat (1 = on)* until Darren has seen the film and says yes.
+**It plays now.** Darren saw the film on 23 December: *"Yeh for now it's fine, needs better sound effects and visuals. And
+maybe some background low volume music"*. The old 23-second opening can still be seen with the lab's *Forge guardian >
+The tutorial's opening > The new opening, in the boat (1 = on)* at 0; its pictures stay in the game for that.
 
 The Bible's six shots, 34 seconds: a burning anvil in the dark, that catches and fades; waking in a small boat at night
 with a drawing of it; the bow coming round to a glow on the horizon while the clouds build; the storm, and by lightning
@@ -836,12 +837,19 @@ and a hearth in the dark that flares once, for a man in chains to lift his head.
 
 It is not a set of pictures but drawn live (`scripts/cave/boat_intro.gd`) from layers and the players' own bodies, so
 everybody who plays is in the boat, one to four, each as their own character. It plays through the old one's machinery:
-the same captions, the same sounds, one press asks and the second skips, the same first card after it. The pictures
-(1.2 MB; the old set can go once this one replaces it) come from `tools/new_art/make_intro.py`, all **stand-ins**.
+the same captions, one press asks and the second skips, the same first card after it. The pictures
+(1.2 MB) come from `tools/new_art/make_intro.py`, all **stand-ins**.
 Checks: `tests/cave_opening.gd`.
 
-Left out: making your character (the Bible has it here; it is a piece of work of its own), a whisper in the dream (no
-such sound yet), and the picture on the "Shipwrecked" card, which still shows the old ship.
+**Its sounds and music** (`scripts/cave/boat_sound.gd`, `art/sounds/opening/`, 1.1 MB, the sound thread's): each shot has
+its own (the anvil's fire and a wordless whisper, calm water and creaking wood, the wind getting up, the storm with near
+and far thunder on its flashes, the wave and the hull, surf, the rockfall, the coals, chains), over one quiet piece of
+music. The music is on the Music slider, the rest on the Sounds slider, and all of it fades when somebody skips.
+**Darren has not heard them yet.**
+
+**The "Shipwrecked" card** after it has a picture of its own to match: the boat's bow, torn off, on the reef.
+
+Left out: making your character (the Bible has it here; it is a piece of work of its own).
 
 ## Small sites, little streams and side quests (the places builder's eleventh batch, 23 December; no version number yet)
 
@@ -2968,7 +2976,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Trees near the cave and the buttons (the places builder's fourteenth batch, no version number yet).** The Overseer's order: at least six trees within 30 tiles, new worlds only. Claude's: that only trees you can walk to count; six to eight, in groves of one to four; at least eight tiles from the cave mouth; half the groves of two or more end in a rowan; that a menu's own A, B, X, Y and cross stay fixed.
 
-**The new opening (the places builder's thirteenth batch, no version number yet).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; which sounds; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
+**The new opening (the places builder's thirteenth batch, no version number yet).** The Bible's: the six shots, about 30 seconds, everybody in the boat, skippable. Claude's: its length (34 seconds) and each shot's; the four captions ("The same dream again. You draw it before it fades.", "Tonight there is a light.", "It burns inside the rock.", "The sea has the boat. The way back is gone."); nobody speaks; how the sounds fade when it is skipped (when each comes and how loud is the sound thread's Claude's); the boat's bow on the reef for the "Shipwrecked" card; the boat small and open with a furled sail and a lamp; the glow in the hill as fire in its cracks; the way in shutting behind you, not on you; the smith seen behind his hearth for about a second.
 
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 

@@ -1,17 +1,20 @@
 extends RefCounted
 ## The new opening (the Bible, World doc, "Opening and tutorial cave"): the dream of a burning anvil, waking at sea with
 ## a drawing of it, steering for a glow, the storm and the cliff with the sword in it, the wreck, and the forge stirring.
-## OFF until Darren has seen it (`ON`, in the lab): the old one (art/cutscene/intro) plays until then.
+## Darren, 23 December, on its film: "Yeh for now it's fine, needs better sound effects and visuals. And maybe some
+## background low volume music". So it plays; `ON` at 0 in the lab still shows the old one (art/cutscene/intro).
 ## It is drawn live, not a set of pictures, so that whoever is playing is in the boat: one to four players, each their
 ## own body. One dot of the 640 x 360 screen is one dot of every picture. cave_ui.gd plays it exactly as it plays the
-## old one (its captions, its sounds, "Press again to skip") and only asks `draw` for the picture. Nothing in here
+## old one (its captions, "Press again to skip") and only asks `draw` for the picture. Nothing in here
 ## remembers anything: the picture at a time is worked out from the time alone.
 ## Pictures: tools/new_art/make_intro.py, all stand-ins.
 
 const Art := preload("res://scripts/art.gd")
-static var ON := 0.0
+const BoatSound := preload("res://scripts/cave/boat_sound.gd")      # what it sounds like
+static var ON := 1.0
 
 const DIR := "cutscene/boat/"
+const CARD := DIR + "card.png"      ## the picture on the "Shipwrecked" card after it: the boat's bow on the reef
 const FPS := 60.0
 ## When each shot starts, and the end.
 const DREAM := 0.0
@@ -62,21 +65,16 @@ static func info() -> Dictionary:
 			_words(STEER + 1.2, STORM - 0.4, "Tonight there is a light."),
 			_words(STORM + 1.6, REEF - 0.4, "It burns inside the rock."),
 			_words(BEACH + FALLS + 0.5, FORGE - 0.3, "The sea has the boat. The way back is gone."),
-		],
-		"cues": [
-			_cue(STEER + 3.4, "thunder_far"), _cue(STORM + FLASHES[0] + 0.15, "thunder_near"),
-			_cue(STORM + 2.3, "wave_crash"), _cue(STORM + FLASHES[2] + 0.2, "thunder_near"),
-			_cue(REEF + 0.5, "wave_crash"), _cue(REEF + STRIKE, "ship_strikes"), _cue(BEACH + 0.1, "wave_crash"),
-			_cue(BEACH + FALLS - 0.5, "rumble"), _cue(BEACH + FALLS, "rockfall"), _cue(FORGE + 1.5, "rumble"),
-		]}
+		],}
+
+
+## Its own sounds and music, each shot's (boat_sound.gd).
+func sounds() -> Node:
+	return BoatSound.new()
 
 
 static func _words(from: float, to: float, text: String) -> Dictionary:
 	return {"from": int(from * FPS), "to": int(to * FPS), "text": text}
-
-
-static func _cue(at: float, sound: String) -> Dictionary:
-	return {"frame": int(at * FPS), "sound": sound}
 
 
 ## Which shot is on at a time: its number (0 to 5; the wreck is two pictures), when it started, when it ends.

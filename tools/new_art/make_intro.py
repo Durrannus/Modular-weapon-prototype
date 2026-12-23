@@ -243,12 +243,12 @@ def rock(w, h, offs):
     face = load("highlands", "painted", "face_grey.png").crop((0, 3, 512, 58))
     im = Image.new("RGBA", (w, h))
     ragged = np.array(face)                                      # (each course's upper edge broken, so no line runs across)
-    edge = (noise(512, 1, 16, 77, True)[0] * 14 + noise(512, 1, 4, 78, True)[0] * 5).astype(int)
+    edge = np.minimum(noise(512, 1, 16, 77, True)[0] * 14 + noise(512, 1, 4, 78, True)[0] * 5, 16).astype(int)
     ragged[np.mgrid[0:55, 0:512][0] < edge[None, :], 3] = 0
     ragged = Image.fromarray(ragged)
     for k in reversed(range(h // 38 + 2)):
         for x in range(-512, w, 512):
-            im.alpha_composite(ragged if k else face, (max(x + offs[k % len(offs)] % 512, 0), max(h - 55 - k * 38, 0)),
+            im.alpha_composite(ragged, (max(x + offs[k % len(offs)] % 512, 0), max(h - 55 - k * 38, 0)),
                                (max(-(x + offs[k % len(offs)] % 512), 0), max(-(h - 55 - k * 38), 0))) if x + offs[k % len(offs)] % 512 < w and h - k * 38 > 0 else None
     a = np.array(im).astype(int)
     g = a[..., 1] > a[..., 2] + 6                                # (no moor grass out at sea)
@@ -432,6 +432,59 @@ def reef():
     return im
 
 
+def card(pics):
+    """The picture on the "Shipwrecked" card, 320 x 112: the boat's bow, all that is left of it, on the reef in the storm.
+    Of the opening's own pictures."""
+    w, h = 320, 112
+    im = pics["sea_reef"].crop((160, 120, 160 + w, 120 + h)).convert("RGBA")
+    a = np.array(im).astype(float)
+    a[..., :3] *= np.array([0.72, 0.78, 0.92])
+    im = Image.fromarray(a.astype(np.uint8))
+
+    def tinted(p, k):
+        q = np.array(p.convert("RGBA")).astype(float)
+        q[..., :3] *= np.array(k)
+        return Image.fromarray(q.clip(0, 255).astype(np.uint8))
+
+    def wet(piece, x, y, line, seed):
+        """Laid in the water: what is below `line` (a row, higher at its left, lower end) is under it; foam where it breaks."""
+        q = np.array(piece)
+        edge = (line - 26 * np.clip(1 - np.arange(piece.width) / 52, 0, 1) + (noise(piece.width, 1, 13, seed)[0] - 0.5) * 9 + (noise(piece.width, 1, 4, seed + 1)[0] - 0.5) * 4).astype(int)
+        ys = np.mgrid[0:piece.height, 0:piece.width][0]
+        solid = q[..., 3] > 0
+        breaks = noise(piece.width, 1, 9, seed + 2)[0] > 0.42
+        top = solid & (ys >= edge) & (ys < edge + 1 + (noise(piece.width, 1, 5, seed + 3)[0] * 3).astype(int)) & breaks
+        q[solid & (ys >= edge), 3] = 0
+        q[top] = tuple(SEA[6]) + (255,)
+        im.alpha_composite(Image.fromarray(q), (x, y))
+
+    boat = pics["boat_back"].convert("RGBA")
+    mast = Image.new("RGBA", boat.size)
+    boat.paste(mast.crop((0, 0, 252, 100)), (0, 0))             # (the mast is gone)
+    q = np.array(boat)
+    q[100:124, 138:152] = q[100:124, 154:168]
+    boat = Image.fromarray(q)
+    boat.alpha_composite(pics["boat_front"].convert("RGBA"))
+    q = np.array(boat)
+    tear = 112 + ((noise(190, 1, 7, 61)[0] - 0.5) * 26 + (noise(190, 1, 2, 62)[0] - 0.5) * 12).astype(int)
+    q[np.mgrid[0:190, 0:252][1] < tear[:, None], 3] = 0
+    bow = outlined(tinted(Image.fromarray(q), (0.74, 0.78, 0.9)).rotate(17, Image.NEAREST, expand=False, center=(170, 130)))
+    rocks = tinted(pics["reef"], (1.12, 1.15, 1.2))
+    im.alpha_composite(rocks, (68, -36))
+    box = bow.getbbox()
+    bow = bow.crop((box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2))
+    wet(bow, 62, 14, bow.height - 24, 71)
+    d = ImageDraw.Draw(im)
+    for x, y, n, up in ((28, 38, 24, 2), (66, 92, 30, -3), (20, 78, 13, -1)):     # its boards
+        d.line([x, y + 2, x + n, y + 2 + up], fill=(12, 14, 20), width=5)
+        d.line([x + 1, y + 1, x + n - 1, y + 1 + up], fill=(70, 52, 42), width=3)
+        d.line([x + 1, y, x + n - 1, y + up], fill=(104, 78, 60))
+        d.line([x - 3, y + 5, x + n // 2, y + 5 + up], fill=tuple(SEA[5]))
+    rain_ = pics["rain"].crop((100, 60, 100 + w, 60 + h))
+    im.alpha_composite(rain_)
+    return im.convert("RGB")
+
+
 # --- The dream, the sketch, the forge -----------------------------------------------------------
 
 def anvil():
@@ -568,12 +621,12 @@ def smith():
 
 
 def surf():
-    """The sea's edge on the sand, 640 x 90: ragged, foam along it."""
-    strip = sea(-1, 0.7, 13, 2.2).crop((0, 0, W, 90)).convert("RGBA")
+    """The sea's edge on the sand, 640 x 104 (its tide goes up and down, and it always reaches the bottom of the screen): ragged, foam along it."""
+    strip = sea(-1, 0.7, 13, 2.2).crop((0, 0, W, 104)).convert("RGBA")
     a = np.array(strip)
     edge = (fbm(W, 1, 90, 5)[0] * 34 + noise(W, 1, 12, 6)[0] * 6).astype(int)
-    ys = np.mgrid[0:90, 0:W][0] - edge[None, :]
-    f = noise(W, 90, 3, 15)
+    ys = np.mgrid[0:104, 0:W][0] - edge[None, :]
+    f = noise(W, 104, 3, 15)
     a[(ys >= 0) & (ys < 7) & (f > 0.25 + ys * 0.09), :3] = SEA[6]
     a[(ys >= 9) & (ys < 15) & (f > 0.7), :3] = SEA[5]
     a[ys < 0, 3] = 0
@@ -632,7 +685,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     pics = {}
     pics["sea_calm"] = sea(-1, 0.12, 3, 2.1)
-    pics["sea_far"] = sea(118, 0.3, 5, 2.3)
+    pics["sea_far"] = sea(110, 0.3, 5, 2.3)      # (eight rows taller than the screen has room for: the picture bobs)
     pics["sea_storm"] = sea(150, 1.0, 7, 2.5)
     pics["sea_reef"] = sea(-1, 1.0, 9, 2.3)
     pics["sky"] = sky(2)
@@ -656,6 +709,7 @@ def main():
     pics["surf"] = surf()
     pics["floor"] = floor()
     pics["hearth"], pics["coals"] = hearth()
+    pics["card"] = card(pics)
     for n, im in pics.items():
         im.save(os.path.join(OUT, n + ".png"))
     print("wrote %d pictures" % len(pics), {n: im.size for n, im in pics.items()})

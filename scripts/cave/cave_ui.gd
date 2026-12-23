@@ -60,6 +60,7 @@ var _cut_tex: ImageTexture
 var _cut_tex2: ImageTexture      # player two's patch for this picture, when there is one
 var _cut_cue := 0                # the next sound to play
 var _cut_bed: AudioStreamPlayer  # wind and rain under the whole thing
+var _cut_sound: Node             # the new opening's own sounds and music, in place of that (boat_sound.gd)
 
 # Fade
 var fade := 0.0
@@ -108,6 +109,10 @@ func cutscene(dir: String, two_players: bool, done: Callable, film: RefCounted =
 	on_cut = done
 	_cut_frame = -1
 	_cut_cue = 0
+	if film != null:
+		_cut_sound = film.sounds()
+		add_child(_cut_sound)
+		return
 	# Make the sounds now, while the screen is still black, not in the middle of a shot.
 	for c in cut.get("cues", []):
 		if CUT_SOUNDS.has(str(c["sound"])):
@@ -136,6 +141,8 @@ const CUT_BED_DB := -17.0
 func _advance_cut(pressed: bool, delta: float) -> void:
 	cut_time += delta
 	cut_skip = maxf(cut_skip - delta, 0.0)
+	if is_instance_valid(_cut_sound):
+		_cut_sound.tick(cut_time)
 	var frame := int(cut_time * float(cut["fps"]))
 	var cues: Array = cut.get("cues", [])
 	while _cut_cue < cues.size() and frame >= int(cues[_cut_cue]["frame"]):
@@ -154,6 +161,9 @@ func _advance_cut(pressed: bool, delta: float) -> void:
 		cut_film = null
 		_cut_tex = null
 		_cut_tex2 = null
+		if is_instance_valid(_cut_sound):
+			_cut_sound.leave(skip)
+			_cut_sound = null
 		if is_instance_valid(_cut_bed):
 			# Let the storm die away rather than cut off.
 			var bed := _cut_bed
