@@ -196,7 +196,11 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	n_duel += 1
 	var pack := Pack.new()
 	pack.id = KEY - n_duel
-	pack.plan = {"what": "duel", "members": [[f.trim_suffix("_elite"), f.ends_with("_elite")]]}
+	var many := int(OS.get_environment("DUEL_PACK")) if OS.has_environment("DUEL_PACK") else 1     # (a pack of this many)
+	var members: Array = []
+	for m in many:
+		members.append([f.trim_suffix("_elite"), f.ends_with("_elite")])
+	pack.plan = {"what": "duel", "members": members}
 	pack.nav = g.foes.nav
 	pack.reach = 200.0
 	pack.neutral = f.trim_suffix("_elite") in Make.CREATURES
@@ -210,6 +214,16 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	e.facing = (spot - at).normalized()
 	g.foes.world.add_child(e)
 	pack.members.append(e)
+	for m in range(1, many):
+		var e2 = Make.make(f)
+		var at2: Vector2 = at + Vector2.from_angle(float(m) * 2.1) * 40.0
+		e2.pack = pack
+		e2.nav = g.foes.nav
+		e2.home = at2
+		e2.position = at2
+		e2.facing = (spot - at2).normalized()
+		g.foes.world.add_child(e2)
+		pack.members.append(e2)
 	g.foes.packs[pack.id] = pack
 	await b.pad.frames(2)
 	var max_hp := float(e.max_hp)

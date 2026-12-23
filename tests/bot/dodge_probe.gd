@@ -97,6 +97,13 @@ func _run() -> void:
 			gaps.append(await _two_grabs(first, k))
 		print("PROBE RED two grabs, first %s: second dive %s s after the first" % [first, str(gaps)])
 		rows.append({"two_grabs": first, "gaps": gaps})
+	# The red form's second grab, the first one dodged: can a side step get out of the second?
+	for how in ["stand", "side", "side_dive", "away"]:
+		var caught := 0
+		for k in n:
+			caught += await _second_grab(how, k)
+		print("PROBE RED second grab after a dodged first, answered %-9s caught %d of %d" % [how, caught, n])
+		rows.append({"second_grab": how, "caught": caught, "of": n})
 	var f := FileAccess.open(OS.get_environment("PROBE_OUT") if OS.has_environment("PROBE_OUT") else "/tmp/dodge_probe.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(rows, " "))
 	quit()
@@ -366,3 +373,60 @@ func _foe_try(f: String, how: String, attacks: int, anchor: Vector2) -> Dictiona
 		if str(k).begins_with("_"):
 			out.erase(k)
 	return out
+
+
+## The red double grab at 150 off: the first dodged (a charge given just for it), then the second answered by `how`
+## (no dodge). 1 if the second caught the player.
+func _second_grab(how: String, k: int) -> int:
+	_ready_boss("r")
+	var dir := _place(150.0, k)
+	await _frames(20)
+	p.hp = p.max_hp
+	p.invuln = 0.0
+	boss.target = p
+	boss._begin("grab")
+	var dives := 0
+	var was := ""
+	var age := 0.0
+	var second_at := -1.0
+	var dive_at := -1.0
+	var caught := 0
+	var side_sign := 1.0 if k % 2 == 0 else -1.0
+	while age < 14.0:
+		age += 1.0 / 60.0
+		_rest_input()
+		var m := str(boss.mode)
+		if m == "grab_lunge" and was != "grab_lunge":
+			dives += 1
+			if dives == 1:
+				p.dodge_charges = 1
+				p.input.move = (p.global_position - boss.global_position).normalized().orthogonal()
+				p.input.dash_pressed = true
+			else:
+				dive_at = age
+		if m == "grab_windup" and was != "grab_windup" and dives == 1:
+			second_at = age
+		was = m
+		var me: Vector2 = p.global_position
+		var away: Vector2 = (me - boss.global_position).normalized()
+		if second_at >= 0.0 and age >= second_at + REACT and str(p.carried) == "":
+			match how:
+				"side":
+					p.input.move = _in_room(me, away.orthogonal() * side_sign)
+				"side_dive":
+					if dive_at >= 0.0 and age >= dive_at + 0.1:
+						p.input.move = _in_room(me, away.orthogonal() * side_sign)
+				"away":
+					p.input.move = _in_room(me, away)
+		await physics_frame
+		if dives == 1:
+			p.dodge_charges = mini(p.dodge_charges, 0)
+		if dives >= 2 and str(p.carried) == "grabbed":
+			caught = 1
+		if dives >= 2 and str(boss.mode) in ["rest", "idle"] and str(p.carried) == "":
+			break
+		p.hp = maxf(p.hp, p.max_hp * 0.5)
+	_rest_input()
+	boss._set_mode("rest", 999.0)
+	await _frames(120)
+	return caught
