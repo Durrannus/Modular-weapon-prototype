@@ -45,7 +45,11 @@ static func press(hall) -> void:
 		hall.say(ask, 6.0)
 		return
 	hall.sure = ""
-	var why := Salvage.break_down(_game(hall), hall.who, str(part["id"]))
+	hall.ask("salvage", str(part["id"]), func(why): _done(hall, part, str(why)))
+
+
+## What came of it: "" or why not.
+static func _done(hall, part: Dictionary, why: String) -> void:
 	if why != "":
 		Sfx.play(hall, "click", -14.0, 0.7)
 		hall.say(why, 3.0)

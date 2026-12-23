@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 ## Does this press belong to the player who has the screen? (One player has every device.)
 func _mine(event: InputEvent) -> bool:
 	var players: Array = stones.players
-	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+	if Net.online() or players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
 		return true
 	var inp = players[who].input
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -93,7 +93,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-	if not _mine(event):
+	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()

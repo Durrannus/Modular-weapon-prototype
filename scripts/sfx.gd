@@ -4,6 +4,7 @@ extends Node
 ## Usage: Sfx.play(self, "shockwave")
 
 const Settings := preload("res://scripts/settings.gd")
+const Net := preload("res://scripts/net/net.gd")
 const RATE := 22050
 ## The storm sounds of the opening cutscene, and how long each is in seconds.
 const WEATHER := {"thunder": 2.6, "wave": 1.8, "crash": 1.2, "rockfall": 1.8, "storm": 4.0}
@@ -33,7 +34,7 @@ static func _far(from: Node) -> float:
 
 
 static func play(from: Node, kind: String, volume_db := -6.0, pitch := 1.0) -> void:
-	if not is_instance_valid(from) or not from.is_inside_tree():
+	if not is_instance_valid(from) or not from.is_inside_tree() or Net.theirs:      # (the other player's screen makes no sound here)
 		return
 	var less := _far(from)
 	if less == INF:

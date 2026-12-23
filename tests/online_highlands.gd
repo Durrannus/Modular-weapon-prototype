@@ -8,6 +8,7 @@ extends SceneTree
 ##          minutes=10         how long to play (game time)
 ##          dump=/file         every checksum and what went into it
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
+##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
 ## goes to both computers like any other (`test_go`).
@@ -19,6 +20,10 @@ const Nav := preload("res://scripts/highlands/nav.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const State := preload("res://tests/online_state.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const Pieces := preload("res://scripts/highlands/build_pieces.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -40,6 +45,7 @@ var started := 0
 var rng := RandomNumberGenerator.new()
 var done := {}                 # what this pretend player did: name -> how often
 var over := false
+var screens := false            # the player who lives on the screens (`_screens`)
 
 
 func _initialize() -> void:
@@ -59,6 +65,7 @@ func _initialize() -> void:
 			"char": char_file = v
 			"dump": dump_path = v
 			"state": state = State.new(v)
+			"screens": screens = true
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -112,6 +119,11 @@ func _lobby() -> void:
 		if wait_frames == 60:
 			print("[%s] ping %.1f ms, delay %d ticks" % [role, session.ping_ms, session.pick_delay()])
 			var w := _read(world_file) if world_file != "" else {"id": "world_1", "name": "Trial", "seed": seed_, "unsaved": true}
+			if screens and world_file == "":
+				# (Everybody who has a screen is at home: Pip and his shop, the smith's reforging, three lit waystones.)
+				w = {"id": "world_1", "name": "Screens", "seed": seed_, "land": WorldGen.GEN, "stations": 2,
+					"folk": {"pip": 3, "room": -1, "kept_open": true, "stones": ["quarry", "watchpost", "scrapyard"], "found": ["watch"]},
+					"errands": {"tongs": "given", "sold": 0, "sewn": false, "told": []}}
 			session.start("highlands", w)
 
 
@@ -131,7 +143,10 @@ func _make_game(_mode: String) -> void:
 	print("[%s] playing as player %d in world %d, delay %d ticks, %.1f s to open" % [role, me + 1, g.world_seed, session.delay, float(Time.get_ticks_msec() - started) / 1000.0])
 	started = Time.get_ticks_msec()
 	session.sampling.connect(_watch)
-	_life()
+	if screens:
+		_screens()
+	else:
+		_life()
 
 
 func _watch() -> void:
@@ -538,7 +553,274 @@ func _life() -> void:
 		_count("rounds")
 
 
+# --- The player who lives on the screens (version 154) ------------------------------------
+
+const KEYS := [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
+const Accessories := preload("res://scripts/highlands/accessories.gd")
+const GIFTS := {"coins": 400, "potion": 3, "tin_ore": 40, "copper_ore": 40, "wood": 60, "stone": 60, "tin_bar": 30, "copper_bar": 30, "bronze_bar": 20,
+	"scrap_helm": 1, "scrap_mail": 1, "scrap_boots": 1, "chest": 1, "memory": 60, "passive_blank": 1, "hide_small": 3, "hide_large": 2, "gut": 2}
+const PARTS := ["cliffbone_grip~common~tin~-8", "recurve~rare~bronze~3", "dagger~common~tin~2", "sledge~common~copper~5"]
+var pressed_on := {}           # screen -> how many presses that ask something
+
+
+func _key(screen, code: int) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = true
+	screen._input(e)
+
+
+## What is open on this computer now: [its name, the screen] ([] nothing).
+func _open_now() -> Array:
+	if g.packs.is_open(me):
+		return ["chest" if g.packs.in_chest(me) else "inventory", g.packs]
+	for row in [["station", g.stations.screen], ["smith", g.errands.smith.screen], ["shop", g.folk.shop], ["waystones", g.waystones.screen], ["forge", g.hall]]:
+		if row[1].is_open:
+			return row
+	return ["weapons", null] if g.build_menu.is_open else []
+
+
+const ASKS := {"inventory": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_R, KEY_C, KEY_G, KEY_5, KEY_6, KEY_7], "chest": [KEY_E, KEY_E, KEY_E, KEY_Q],
+	"station": [KEY_E], "smith": [KEY_E], "shop": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_T], "waystones": [KEY_E], "forge": [KEY_E, KEY_E, KEY_E, KEY_R, KEY_BACKSPACE]}
+
+
+## So many ticks on whatever screen is open: the cursor goes anywhere, and what asks something is pressed as it comes.
+## One screen may lead to the next. Then it is all shut.
+func _fiddle(ticks: int) -> bool:
+	var seen := {}
+	var quiet := 0
+	for t in ticks:
+		await _step()
+		if over:
+			return true
+		var now := _open_now()
+		if now.is_empty():
+			quiet += 1
+			if quiet > 45:
+				break
+			if g.ui.busy() and g.ui.whose in [-1, me]:
+				quiet = 0
+				session.local.attack_pressed = t % 20 == 0
+			continue
+		quiet = 0
+		var name := str(now[0])
+		if not seen.has(name):
+			seen[name] = true
+			_count("opened: " + name)
+		if t % 5 != 0:
+			continue
+		if name == "weapons":
+			_forge_press()
+		elif rng.randf() < 0.55:
+			_key(now[1], KEYS[rng.randi() % KEYS.size()])
+		else:
+			_key(now[1], ASKS[name][rng.randi() % (ASKS[name] as Array).size()])
+			pressed_on[name] = int(pressed_on.get(name, 0)) + 1
+	for k in 20:
+		var now := _open_now()
+		if now.is_empty():
+			break
+		if now[1] == null:
+			g.build_menu._really_close()
+		else:
+			_key(now[1], KEY_ESCAPE)
+		await _rest(14)
+	return not seen.is_empty()
+
+
+## The forge of weapons and runes: a part, a rune or another weapon, as its trays would put it in.
+func _forge_press() -> void:
+	var b = g.draft
+	var owned: Array = g.owned[me] if g.owned[me] is Array else []
+	if owned.is_empty() or g.build_menu.finishing >= 0.0:
+		return
+	pressed_on["weapons"] = int(pressed_on.get("weapons", 0)) + 1
+	var id := str(owned[rng.randi() % owned.size()])
+	if rng.randf() < 0.15:
+		b.take(SwingBuild.WEAPON_ORDER[rng.randi() % 4])
+	elif SwingBuild.FITTINGS.has(id):
+		if SwingBuild.fits(id, b.weapon()) and b.slot_count() > 0 and not id in b.line:
+			b.set_slot(rng.randi() % b.slot_count(), id)
+	else:
+		# (A part of another weapon, or of another place on it, changes nothing.)
+		b.set_blade(id)
+		b.set_grip(id)
+		b.set_pommel(id)
+
+
+## Up to a thing of the land that can be used, by its words, and the button: true if a screen came of it.
+func _visit(text: String, ticks := 260) -> void:
+	for it in g.interactables:
+		if not str(it["text"]).begins_with(text) or not bool(it["can"].call(me)):
+			continue
+		var at: Vector2 = it["at"]
+		var best := Vector2.INF
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var s := Nav.tile_of(at) + Vector2i(x, y)
+				if g.foes.nav.is_free(s) and Nav.middle_of(s).distance_to(at) < float(it["radius"]) - 6.0 and Nav.middle_of(s).distance_to(at) < best.distance_to(at):
+					best = Nav.middle_of(s)
+		if best == Vector2.INF:
+			continue
+		await _go(best)
+		for k in 30:
+			await _step()
+			if not _open_now().is_empty() or g.ui.busy() or g.room.holds(me):
+				break
+			session.local.interact_pressed = k % 15 == 0
+		if g.room.holds(me):
+			await _below()
+		elif not await _fiddle(ticks):
+			_count("nothing opened at: " + text)
+		return
+
+## Down in the forge room: over to one of its things, the button, whatever opens, and up the stairs again.
+func _below() -> void:
+	await _rest(30)
+	_count("down in the room")
+	for turn in 3:
+		if not g.room.doubles.has(me):
+			return
+		var spot: Dictionary = g.room.spots[[0, 1, 2][(turn + me + rounds) % 3]]
+		if not await _walk_below(spot["at"] + Vector2(0, 14)):
+			_count("lost in the room")
+		for k in 16:
+			await _step()
+			if not _open_now().is_empty():
+				break
+			session.local.interact_pressed = k == 2
+		await _fiddle(400)
+	if g.room.doubles.has(me):
+		await _walk_below(g.room.spots[3]["at"] + Vector2(0, 10))
+		for k in 40:
+			await _step()
+			session.local.interact_pressed = k == 2
+		if g.room.holds(me):
+			_count("did not come up")
+
+var rounds := 0
+
+
+## Round the anvil and the braziers: along the free floor below them, and then up.
+func _walk_below(to: Vector2) -> bool:
+	var row := 11.6 * TILE
+	for way in [Vector2(-1.0, row), Vector2(to.x, row), to]:
+		for k in 260:
+			await _step()
+			if over or not g.room.doubles.has(me):
+				return false
+			var at: Vector2 = g.room.doubles[me].global_position
+			var there := Vector2(at.x if way.x < 0.0 else way.x, way.y)
+			if at.distance_to(there) < 9.0:
+				break
+			session.local.move = (there - at).normalized()
+	return g.room.doubles[me].global_position.distance_to(to) < 24.0
+
+
+## A wall with a door in it, a floor, lights and furniture, each player their own (tiles from a corner nothing stands on),
+## the door opened and shut, and then the Builder's Tool taking some of it down again.
+const PLAN := [["wall_wood", 0, 0], ["wall_stone", 2, 0], ["wall_stone", 3, 0], ["door_wood", 1, 0], ["floor_plank", 1, 1],
+	["floor_stone", 2, 1], ["wall_torch", 2, 0], ["tin_lantern", 3, 1], ["chair", 0, 1], ["table", 1, 3], ["bedroll", 3, 2],
+	["workbench", 5, 1], ["bed", 5, 2]]
+
+func _build() -> void:
+	var corner := Vector2i(-1, -1)
+	for k in 400:
+		var c := Vector2i(g.map.spawn) + Vector2i(-12 + (k + me * 57) % 24, 4 + ((k + me * 57) / 24) % 16)
+		if range(24).all(func(n): return g.homes.why_not("wall_wood", c + Vector2i(n % 6, n / 6)) == ""):
+			corner = c
+			break
+	if corner.x < 0:
+		_count("nowhere to build")
+		return
+	Net.command(["test_empty"])
+	var way := []
+	for n in PLAN.size():
+		var id := str(PLAN[n][0])
+		var tile := corner + Vector2i(int(PLAN[n][1]), int(PLAN[n][2]))
+		await _go((Vector2(corner) + Vector2(2.5, 2.5) + (Vector2(2, 1) if n > 9 else Vector2.ZERO)) * TILE)
+		Net.command(["test_give", id, 1])
+		Net.command(["test_bar", id, 4 + n % 4])
+		await _rest(16)
+		for k in 60:
+			await _step()
+			if _busy():
+				continue
+			session.local.slot_pick = 4 + n % 4 if k < 3 else -1
+			_point(tile)
+			session.local.attack_pressed = k % 20 == 12
+			if k > 20 and g.tools.bag_of(me).count(id) == 0:
+				break
+		_count("placed " + id if g.tools.bag_of(me).count(id) == 0 else "not placed " + id)
+	await _visit_at(Vector2(corner) * TILE + Vector2(1.5, 1.2) * TILE)        # the door
+	await _visit_at(Vector2(corner) * TILE + Vector2(5.5, 2.0) * TILE)        # the workbench
+	await _fiddle(60)
+	await _visit_at(Vector2(corner) * TILE + Vector2(3.5, 2.5) * TILE)        # the bedroll (no room to sleep in)
+	if await _tool("mallet"):
+		await _go((Vector2(corner) + Vector2(2.5, 2.5)) * TILE)
+		for k in 160:
+			await _step()
+			if _busy():
+				continue
+			_point(corner + Vector2i(int(PLAN[k / 40][1]), int(PLAN[k / 40][2])))
+			session.local.attack_held = true
+			session.local.attack_pressed = k % 40 == 1
+
+
+## Aims at a tile: the mouse on it, or the stick pushed as far as it is away.
+func _point(tile: Vector2i) -> void:
+	var to: Vector2 = (Vector2(tile) + Vector2(0.5, 0.5)) * TILE - _me().global_position
+	session.local.aim_offset = to
+	if me == 1:
+		session.local.stick_aim = to.normalized() * clampf(0.6 + 0.35 * (to.length() / TILE - 1.0) / 2.0, 0.62, 1.0)
+
+
+func _visit_at(at: Vector2) -> void:
+	await _go(at)
+	for k in 40:
+		await _step()
+		if not _busy():
+			session.local.interact_pressed = k % 20 == 10
+
+
+func _screens() -> void:
+	await _rest(30 + me * 25)
+	for id in Accessories.ITEMS.keys().slice(me * 5, me * 5 + 6):
+		Net.command(["test_give", id, 1])
+	while not over:
+		if _busy():
+			await _rest(10)
+			continue
+		for item in GIFTS:
+			Net.command(["test_give", item, GIFTS[item]])
+		Net.command(["test_give", Rarity.part_thing(PARTS[(rounds + me) % PARTS.size()]), 1])
+		if rounds == me:
+			Net.command(["test_give", "twice_thread" if me == 0 else "active_blank", 1])
+		await _rest(20)
+		if g.packs.open(me):
+			await _fiddle(300)
+		await _rest(20)
+		await _chest()
+		await _fiddle(200)
+		var turn := (rounds + me * 2) % 4
+		await _visit(["Use the smelter", "Use the anvil", "Use the workbench", "Use the anvil"][turn], 200)
+		await _visit("Go down to the forge")
+		await _visit("Talk to Pip", 400)
+		await _visit("Have the smith remake", 240)
+		await _visit("The waystone", 160)
+		await _build()
+		rounds += 1
+		_count("rounds")
+
+
 func _report(ok: bool) -> void:
+	if screens:
+		print("[%s] presses that ask something: %s" % [role, pressed_on])
+		print("[%s] the squad's level %d, the forge %s, Memory %s, coins %s, perks %s" % [role, g.levels.level, str(g.loot.forge_data()), str(g.loot.purses.map(func(p): return p.memory)),
+			str(g.loot.purses.map(func(p): return p.coins)), str(g.levels.perks)])
+		var built: Dictionary = g.homes.data()
+		print("[%s] built: %s" % [role, ", ".join(built.keys().filter(func(k): return built[k] is Array).map(func(k): return "%s %d" % [k, (built[k] as Array).size()]))])
 	if session.desynced:
 		print("FAIL: the two games went out of sync")
 		ok = false

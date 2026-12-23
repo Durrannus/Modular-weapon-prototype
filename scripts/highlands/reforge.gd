@@ -25,6 +25,8 @@ const Near := preload("res://scripts/highlands/near_chests.gd")
 const SmithScreen := preload("res://scripts/ui/smith_screen.gd")
 
 const KIND := "smith"
+const NET_NAME := "smith"                    # what the screen may ask of it online (scripts/net/net.gd `act`)
+const NET_ACTS := ["make"]
 const RECIPES := {KIND: true}
 const NAMES := {KIND: "The smith"}
 const WHAT := {KIND: "a better metal for a part you have"}
@@ -68,8 +70,6 @@ func _ready() -> void:
 ## The smith's screen opens for player i, with whatever parts they carried in now at the forge.
 func open(i: int) -> void:
 	if game == null or i < 0 or i >= players.size():
-		return
-	if game.not_online_yet(i, "Reforging does"):
 		return
 	if game.owned[i] != null:
 		game.loot.keep_parts(i)

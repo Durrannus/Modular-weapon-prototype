@@ -1296,12 +1296,8 @@ func _draw_note() -> void:
 
 ## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
 ## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
-## (Online the door still opens the weapons themselves: the room below, the levels and what is handed in come later.)
 func _use_forge(i: int) -> void:
-	if Net.online():
-		loot.keep_parts(i)
-		_open_weapons(i)
-	elif room != null and room.wanted():
+	if room != null and room.wanted():
 		room.enter(i)
 	else:
 		_open_hall(i)
@@ -1309,10 +1305,12 @@ func _use_forge(i: int) -> void:
 
 ## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
 func _open_hall(i: int, page := "hall") -> void:
-	if not_online_yet(i, "The forge's own page does"):
-		return
-	if not hall.is_open and not build_menu.is_open:
+	# (Online this runs on both computers, whatever is open here: the parts carried in are the forge's on both, and the
+	# screen opens on its own player's.)
+	if Net.online() or not hall.is_open and not build_menu.is_open:
 		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
+		if Net.away(i):
+			return
 		hall.open(i, page)
 		if not kept.is_empty():
 			hall.say(("The forge keeps the %s." % kept[0]) if kept.size() == 1 else "The forge keeps %d parts: %s." % [kept.size(), ", ".join(kept)], 5.0)
@@ -1357,6 +1355,23 @@ func screen_open() -> bool:
 	return (packs != null and packs.is_open(Net.me())) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
 		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
+
+
+## Online the game goes on behind a screen. Whoever is hurt with one of these open has the land back at once, to see what
+## is after them (Claude's choice). The pause menu stays: it covers nothing, and leaving must always work.
+var _hp_was := -1.0
+
+func _look_up() -> void:
+	var me = players[Net.me()]
+	if (me.is_down or me.hp < _hp_was) and screen_open():
+		packs.close(Net.me())
+		if charts != null and charts.is_open:
+			charts.close()
+		for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
+				stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+			if s != null and s.is_open:
+				s.close()
+	_hp_was = me.hp
 
 
 ## NOT ONLINE YET (the first online version): the screens whose choices are not sent to the other computer do not open in
@@ -1514,6 +1529,8 @@ func _physics_process(delta: float) -> void:
 	LandLight.tick(delta)
 	# (Online: what happens far from this computer's player is heard quietly or not at all.)
 	Sfx.ears = players[Net.me()].global_position if Net.online() else Vector2.INF
+	if Net.online() and room != null and room.ears() != Vector2.INF:
+		Sfx.ears = room.ears()
 	Sfx.at = Vector2.INF
 	var pressed := false
 	for p in players:
@@ -1525,6 +1542,8 @@ func _physics_process(delta: float) -> void:
 			pressed = true
 	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
 	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
+	if Net.online():
+		_look_up()
 	var card_up: Array = range(players.size()).map(func(i): return ui.busy_for(i))
 	ui.advance(pressed, delta)
 	_tick_players()
@@ -1533,16 +1552,16 @@ func _physics_process(delta: float) -> void:
 	for i in players.size():
 		var p = players[i]
 		var held: bool = ui.busy_for(i)
-		p.frozen = held or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != "" or (room != null and room.holds(i))
+		p.frozen = held or is_forging(i) or (folk != null and folk.travelling(i)) or str(p.carried) != "" or (room != null and room.holds(i))
 		if was_busy.has(i) and not held:
 			p.need_release = true
 			was_busy.erase(i)
 		elif held:
 			was_busy[i] = true
 	if packs != null:
-		packs.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
+		packs.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling(Net.me())) and not hall.is_open and not build_menu.is_open
 	if charts != null:
-		charts.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
+		charts.allowed = not ui.busy_for(Net.me()) and not (folk != null and folk.travelling(Net.me())) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
 	if homes != null:
@@ -1628,7 +1647,7 @@ func _physics_process(delta: float) -> void:
 	# pause menu.)
 	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 		open_lab()
-	if room != null and room.interact(ui.prompts, not card_up.has(true)):
+	if room != null and room.interact(ui.prompts, card_up) and not Net.online():
 		return
 	_update_interactions(card_up)
 
@@ -1707,16 +1726,45 @@ func _update_interactions(card_up := []) -> void:
 
 
 func net_command(i: int, cmd: Array) -> bool:
+	if str(cmd[0]) == "act" and cmd.size() == 4 and cmd[3] is Array and i >= 0 and i < players.size():
+		Net.acted(net_system(str(cmd[1])), i, str(cmd[2]), cmd[3])
+		return true
 	if test_commands and str(cmd[0]) == "test_go" and cmd.size() == 3:
 		players[i].get_up(Vector2(cmd[1], cmd[2]), 0.0)
 		solid.settle()
 		if i == Net.me():
 			rig.snap()
 		return true
+	if test_commands and str(cmd[0]) == "test_give" and cmd.size() == 3:
+		if str(cmd[1]) == "coins":
+			loot.purses[i].coins += int(cmd[2])
+		elif str(cmd[1]) == "memory":
+			loot.purses[i].memory += int(cmd[2])
+		else:
+			tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
+		return true
+	if test_commands and str(cmd[0]) == "test_empty":
+		tools.bag_of(i).slots.clear()
+		return true
+	if test_commands and str(cmd[0]) == "test_bar" and cmd.size() == 3:
+		tools.put_on(i, str(cmd[1]), int(cmd[2]))
+		return true
 	if test_commands and str(cmd[0]) == "test_say":
 		ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
 		return true
 	return super.net_command(i, cmd)
+
+
+## The systems a screen may ask something of (scripts/net/net.gd `act`), by their NET_NAME. A new one: a line here.
+func net_system(name: String) -> Object:
+	match name:
+		"packs": return packs
+		"stations": return stations
+		"smith": return errands.smith if errands != null else null
+		"folk": return folk
+		"hall": return hall
+		"waystones": return waystones
+	return null
 
 
 ## What both computers must agree on. Every system that has a `net_state()` of its own (plain numbers, words and lists of

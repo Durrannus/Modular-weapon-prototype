@@ -237,7 +237,7 @@ func is_open(i: int) -> bool:
 
 ## May player i open theirs now? Not while anything else has the game stopped, or has the controls.
 func can_open(i: int) -> bool:
-	if i < 0 or i >= views.size() or not is_instance_valid(players[i]) or players[i].is_down:
+	if i < 0 or i >= views.size() or not is_instance_valid(players[i]) or players[i].is_down or (Net.online() and i != Net.me()):
 		return false
 	if any_open():
 		return true
@@ -246,8 +246,6 @@ func can_open(i: int) -> bool:
 
 func open(i: int) -> bool:
 	if is_open(i) or not can_open(i):
-		return false
-	if game != null and game.has_method("not_online_yet") and game.not_online_yet(i, "The inventory does"):
 		return false
 	var v: View = views[i]
 	if not any_open():
@@ -269,13 +267,16 @@ func open(i: int) -> bool:
 
 
 ## Opens player i's screen on chest k's inventory: the chest's slots on the right, the cursor on the first.
+## (Online both computers ask, on the same tick; it opens on player i's own, and the answer is the same on both.)
 func open_chest(i: int, k: int) -> bool:
 	if loot == null or k < 0 or k >= loot.chests.size():
 		return false
+	if Net.online() and i != Net.me():
+		return true
 	if is_open(i):
 		close(i)
 	if not open(i):
-		return false
+		return Net.online()
 	var v: View = views[i]
 	v.chest = k
 	v.side = 1
@@ -358,7 +359,7 @@ func _slots(i: int) -> int:
 
 ## Is the no-plates look on (one player, with the equipment bar: version 135)?
 func plain() -> bool:
-	return players.size() == 1 and _bar_there()
+	return (players.size() == 1 or Net.online()) and _bar_there()
 
 
 ## The bag's slots in the no-plates look: how far apart and how big ([pitch, size]); closer for a big backpack.
@@ -366,6 +367,11 @@ func pitch_of(i: int) -> Vector2:
 	var rows := rows_of(i)
 	var pitch := clampf(floorf((bar_limit() - 4.0 - N_HEAD - N_FOOT) / float(maxi(rows, 1))), N_CELL, N_PITCH)
 	return Vector2(pitch, clampf(pitch - 3.0, N_CELL, N_SLOT))
+
+
+## Do two players share this computer's screen? (Then each has a half of it, in their own colour.)
+func _shared() -> bool:
+	return players.size() > 1 and not Net.online()
 
 
 ## The whole plate of player i's screen.
@@ -381,9 +387,9 @@ func plate(i: int) -> Rect2:
 			y = minf(N_PLATE.position.y, SCREEN.y - 4.0 - tall)
 		return Rect2(N_PLATE.position.x, y, N_PLATE.size.x, tall)
 	var x := floorf((SCREEN.x - WIDE) * 0.5)
-	if players.size() > 1:
+	if _shared():
 		x = 8.0 if i % 2 == 0 else SCREEN.x - 8.0 - WIDE
-	var top := TOP_ONE if players.size() < 2 else TOP
+	var top := TOP if _shared() else TOP_ONE
 	var tall := CHAR_TALL
 	if v.chest >= 0 or v.page == 0:
 		var right := float(_grid(i).y) * SLOT + 14.0 if v.chest >= 0 else float(gear.size_of(i).y) * SLOT + 14.0
@@ -459,7 +465,7 @@ func satchel_look(i: int) -> bool:
 
 ## Is the satchel's belt on the screen, in place of the HUD's two bottom bars?
 func belt_up() -> bool:
-	return is_open(0) and satchel_look(0)
+	return is_open(Hud.lead()) and satchel_look(Hud.lead())
 
 
 ## A slot's own box inside a belt loop (the loop is taller: the slot sits in its middle, as the kit centres a tool).
@@ -473,7 +479,7 @@ func belt_slot(i: int, k: int) -> Rect2:
 func title_of(i: int) -> String:
 	var bag := _bag(i)
 	var title := "BAG" if bag.pack_now() == 0 else str(Bag.PACKS[bag.pack_now()]["name"]).to_upper()
-	return "P%d %s" % [i + 1, title] if players.size() > 1 else title
+	return "P%d %s" % [i + 1, title] if _shared() else title
 
 
 ## Where inventory slot n of player i is drawn.
@@ -837,6 +843,63 @@ func _keep_in(i: int) -> void:
 		v.side = 0
 
 
+# --- Online: a press is played on both computers (version 154; scripts/net/net.gd `act`) ------
+#
+# The screen is open only on its own player's computer, and moving about on it is nobody else's business. A press that
+# can change something (PRESSES) goes to both computers WITH what the screen showed: which slot the cursor is on, what is
+# in hand, which chest. Both then play that press on player i's view, by the same code as at home.
+
+const NET_NAME := "packs"
+const NET_ACTS := ["net_press"]
+const PRESSES := ["press", "turn", "quick", "drop", "to_slot"]
+const SHOWN := ["side", "slot", "cell", "held", "chest", "cslot", "page", "eq", "bar"]     # what a press depends on
+
+
+func _ask(i: int, what: String, arg := -1) -> void:
+	if not is_open(i):
+		return
+	if not Net.online():
+		_play_press(i, what, arg)
+		return
+	var v: View = views[i]
+	var shows := []
+	for name in SHOWN:
+		shows.append(v.get(name).duplicate() if v.get(name) is Dictionary else v.get(name))
+	Net.act(self, "net_press", i, [what, arg, shows])
+
+
+func net_press(i: int, what: String, arg: int, shows: Array) -> void:
+	if not what in PRESSES or shows.size() != SHOWN.size():
+		return
+	var v: View = views[i]
+	for n in SHOWN.size():
+		if typeof(shows[n]) != typeof(v.get(SHOWN[n])):
+			return
+	if int(shows[SHOWN.find("chest")]) >= loot.chests.size():
+		return
+	# (On the other computer the screen is not open; on this one something may have shut it since. The press counts all the
+	# same, or the two games would part.)
+	var was := v.open
+	for n in SHOWN.size():
+		v.set(SHOWN[n], shows[n])
+	v.open = true
+	_play_press(i, what, arg)
+	v.open = was
+	if not was:
+		v.held = {}
+		v.chest = -1
+		v.shut_at = -1.0
+
+
+func _play_press(i: int, what: String, arg: int) -> void:
+	match what:
+		"press": _press(i)
+		"turn": _turn(i)
+		"quick": _quick(i)
+		"drop": _drop(i)
+		"to_slot": _to_slot(i, arg)
+
+
 # --- What the buttons do -------------------------------------------------------------------
 
 ## The cursor moves one step. Off the right edge of the inventory it goes into the satchel, and back. Off the foot of
@@ -938,6 +1001,10 @@ func to_bar(i: int, k: int) -> bool:
 
 ## Pick up what the cursor is on, or put down what is in hand.
 func press(i: int) -> void:
+	_ask(i, "press")
+
+
+func _press(i: int) -> void:
 	if not is_open(i):
 		return
 	var v: View = views[i]
@@ -1067,6 +1134,10 @@ func _bar_drop(i: int) -> void:
 
 ## A quarter turn: of what is in hand, or of the piece the cursor is on if it has room to turn where it lies.
 func turn(i: int) -> void:
+	_ask(i, "turn")
+
+
+func _turn(i: int) -> void:
 	if not is_open(i) or (views[i] as View).chest >= 0 or on_equipment(i):
 		return
 	var v: View = views[i]
@@ -1093,6 +1164,10 @@ func turn(i: int) -> void:
 ## The quick way: an accessory in the inventory goes to the first place it fits in the satchel; a piece in the
 ## satchel goes back into the inventory.
 func quick(i: int) -> void:
+	_ask(i, "quick")
+
+
+func _quick(i: int) -> void:
 	if not is_open(i):
 		return
 	var v: View = views[i]
@@ -1161,6 +1236,10 @@ func drop_hint(i: int) -> String:
 
 ## Drops the stack the cursor is on onto the ground in front of player i (version 120), for whoever picks it up.
 func drop(i: int) -> void:
+	_ask(i, "drop")
+
+
+func _drop(i: int) -> void:
 	if not can_drop(i):
 		return
 	var v: View = views[i]
@@ -1254,6 +1333,13 @@ func flip(i: int, to := -1) -> void:
 ## Is it something that goes on the hotbar?
 func _for_hotbar(id: String) -> bool:
 	return tools != null and id in tools.USABLE
+
+
+## A number key on something for the bar: into that slot.
+func _to_slot(i: int, k: int) -> void:
+	var u := under_cursor(i)
+	if not u.is_empty() and _for_hotbar(str(u["id"])):
+		_hotbar(i, str(u["id"]), k)
 
 
 ## On the bar, or off it, the quick way: Q or Y on it in the inventory (E, A or a click too where the cursor cannot
@@ -1390,6 +1476,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if not any_open():
 		return
+	if Net.hold(self, event):          # (online, while the last press is on its way: this one comes after it)
+		get_viewport().set_input_as_handled()
+		return
 	# While anybody's is open the game is stopped, and no press goes on to anything behind (the pause menu).
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
@@ -1430,7 +1519,7 @@ func _input(event: InputEvent) -> void:
 		if code >= KEY_1 and code <= KEY_8 and v.chest < 0 and v.held.is_empty() and v.page == 0 and v.side != 2:
 			var u := under_cursor(i)
 			if not u.is_empty() and _for_hotbar(str(u["id"])):
-				_hotbar(i, str(u["id"]), code - KEY_1)
+				_ask(i, "to_slot", code - KEY_1)
 			return
 		match code:
 			KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE: press(i)
@@ -1558,7 +1647,7 @@ func _draw_cell(name: String, at: Vector2, tint := Color.WHITE) -> void:
 
 ## The cursor's brackets over a slot or a cell: pale for one player, in their own colour with two.
 func _draw_cursor(i: int, at: Vector2) -> void:
-	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK
+	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if _shared() else INK
 	if ItemArt.draw(root, "slot_cursor", at, 1.0, col) == Vector2.ZERO:
 		root.draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(SLOT - 1.0, SLOT - 1.0)), col, false, 1.0)
 
@@ -1566,31 +1655,32 @@ func _draw_cursor(i: int, at: Vector2) -> void:
 func _draw_screen() -> void:
 	if not any_open() or gear == null:
 		return
+	var me: int = Hud.lead()
 	if plain():
 		# (The world is dimmed under the HUD by its dimmer; the bar stays lit there, where it is.)
-		var pv: View = views[0]
-		if pv.open and satchel_look(0):
-			_draw_sat(0)
+		var pv: View = views[me]
+		if pv.open and satchel_look(me):
+			_draw_sat(me)
 			return
 		if pv.open:
-			if pv.side == 2 and bar_reach(0):
-				var bslot := bar_rect(0, pv.bar)
+			if pv.side == 2 and bar_reach(me):
+				var bslot := bar_rect(me, pv.bar)
 				if _holds_use(pv):
 					ItemArt.draw_small(root, str(pv.held["id"]), Rect2(bslot.position + Vector2(-1.0, -4.0 if fmod(t, 0.8) < 0.4 else -3.0), bslot.size))
 				Plain.cursor(root, bslot)
-			_draw_plain(0)
+			_draw_plain(me)
 		return
 	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
 	# One player: the equipment bar stays lit, where it is, under the open screen (version 92).
-	if views.size() > 0 and bar_lit(0):
-		var v: View = views[0]
-		tools.draw_bar(root, 0)
-		if v.side == 2 and bar_reach(0):
-			var slot := bar_rect(0, v.bar)
+	if views.size() > 0 and bar_lit(me):
+		var v: View = views[me]
+		tools.draw_bar(root, me)
+		if v.side == 2 and bar_reach(me):
+			var slot := bar_rect(me, v.bar)
 			if _holds_use(v):
 				# What is in hand hovers over the slot it would go into.
 				ItemArt.draw_small(root, str(v.held["id"]), Rect2(slot.position + Vector2(-1.0, -4.0 if fmod(t, 0.8) < 0.4 else -3.0), slot.size))
-			_draw_brackets(0, slot)
+			_draw_brackets(me, slot)
 	for i in views.size():
 		if (views[i] as View).open:
 			_draw_view(i)
@@ -1613,7 +1703,7 @@ func _draw_view(i: int) -> void:
 	var sx := x + SLOT * 6.0 + GAP
 
 	# The inventory: BAG (or the backpack that makes it bigger), and how full it is.
-	root.draw_string(silk, Vector2(x + 1.0, y + 17.0), title_of(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else AMBER)
+	root.draw_string(silk, Vector2(x + 1.0, y + 17.0), title_of(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if _shared() else AMBER)
 	_words(silk, Vector2(x, y + 17.0), "%d / %d" % [bag.slots.size(), bag.cap()], 8, DIM if bag.slots.size() < bag.cap() else AMBER, SLOT * 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	for n in _slots(i):
 		var at := slot_rect(i, n).position
@@ -2501,7 +2591,7 @@ func _draw_weapon(i: int, well: Rect2, tint: Color) -> void:
 ## The cursor round a box of any size (a bar slot, a worn piece's plate, the weapon's well): four bright corners on
 ## its edge, pale for one player, in their own colour with two.
 func _draw_brackets(i: int, r: Rect2) -> void:
-	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK
+	var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if _shared() else INK
 	for side in [[r.position.x - 1.0, 1.0], [r.end.x, -1.0]]:
 		for edge in [[r.position.y - 1.0, 1.0], [r.end.y, -1.0]]:
 			var cx: float = side[0]

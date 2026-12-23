@@ -125,7 +125,7 @@ func _ready() -> void:
 ## Player i comes to the forge.
 ## Player i has the screen, on `page` (the forge room's trough opens it on "salvage", if there is anything to break down).
 func open(i: int, page := "hall") -> void:
-	if is_open:
+	if is_open or Net.away(i):         # (online it opens on their own computer)
 		return
 	who = i
 	is_open = true
@@ -192,7 +192,7 @@ func blank_rows() -> Array:
 			out.append({"do": "infuse", "kind": kind, "rune": id, "text": "Infuse: %s" % str(SwingBuild.FITTINGS[id]["name"]), "right": "a passive stone"})
 		out.append({"do": "break", "kind": kind, "rune": "", "text": "Break down a passive stone", "right": "+%d Memory" % int(loot.BLANK_MEMORY)})
 		if players.size() > 1:
-			out.append({"do": "give", "kind": kind, "rune": "", "text": "Hand a passive stone over", "right": "to player %d" % (_give_target() + 1)})
+			out.append({"do": "give", "kind": kind, "rune": "", "text": "Hand a passive stone over", "right": "to your friend" if Net.online() else "to player %d" % (_give_target() + 1)})
 	if loot.blanks(who, "active_blank") > 0:
 		out.append({"do": "hand_in", "kind": "active_blank", "rune": "", "text": "Hand in the active stone", "right": "upgrades this forge"})
 	return out
@@ -247,7 +247,7 @@ func say(text: String, seconds := 4.0) -> void:
 
 ## Does this press belong to the player who has the screen? (One player has every device.)
 func _mine(event: InputEvent) -> bool:
-	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+	if Net.online() or players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
 		return true
 	var inp = players[who].input
 	var pad := event is InputEventJoypadButton or event is InputEventJoypadMotion
@@ -262,7 +262,7 @@ func _input(event: InputEvent) -> void:
 	# Everything is swallowed while the screen is up: the other player's presses too.
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-	if not _mine(event):
+	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()
@@ -320,6 +320,102 @@ func _under_mouse() -> Array:
 	return []
 
 
+# --- What a press here does to the game (version 154) -------------------------------------
+#
+# The screen only shows and asks. What changes the game is `do_for`, one name for each thing: online it runs on both
+# computers on the same tick, and what came of it is told to the screen that asked (scripts/net/net.gd `act`).
+
+const NET_NAME := "hall"
+const NET_ACTS := ["do_for", "weapons_for", "travel_for"]
+
+
+func do_for(i: int, what: String, arg):
+	match what:
+		"forget":
+			return levels.forget(i)
+		"learn":
+			return levels.learn(i, str(arg))
+		"pour":
+			var got: Dictionary = levels.pour(i)
+			if folk != null and int(got["poured"]) > 0:
+				folk.smith_will_say("smith_memory")     # (version 136: the first time, as you leave the forge)
+			if int(got["levels"]) > 0:
+				_tell_friends(i, "The squad is level %d. You have %s to spend at the forge." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"])])
+			return got
+		"twice":
+			var why: String = loot.hand_in_thread(i)
+			if why == "":
+				if folk != null:
+					folk.smith_will_say("smith_crown_thread")     # (version 136: as you leave the forge)
+				_tell_friends(i, "Your friend handed in the Twice thread. This world's forge has it now.")
+			return why
+		"horn":
+			var why: String = folk.crown().mend(i)
+			if why == "":
+				_tell_friends(i, "Your friend made the Rusted Warhorn.")
+			return why
+		"pick":
+			return loot.pick_rune(i, str(arg))
+		"hand_in":
+			var why: String = loot.hand_in_stone(i)
+			if why == "":
+				_tell_friends(i, "Your friend handed in an active stone. You have an active rune to choose at the forge.")
+			return why
+		"infuse":
+			return loot.infuse(i, "passive_blank", str(arg))
+		"break":
+			return loot.break_down(i, "passive_blank")
+		"give":
+			var why: String = loot.hand_over(i, int(arg), "passive_blank")
+			if why == "" and int(arg) == Net.me():
+				_tell_friends(i, "Your friend gave you a passive stone.")
+			return why
+		"spark":
+			var why: String = Sparks.of(self).hand_in(i)
+			if why == "":
+				_tell_friends(i, "Your friend handed in a Forge Spark. You have a lasting boost to choose at the forge.")
+			return why
+		"boost":
+			return Sparks.of(self).choose(i, str(arg))
+		"salvage":
+			return Salvage.Salvage.break_down(folk.game, i, str(arg))
+	return ""
+
+
+## Online: a line on the OTHER players' screens about what player i just did here for everybody.
+func _tell_friends(i: int, text: String) -> void:
+	if loot != null and Net.away(i):
+		loot.tell(text, 6.0)
+
+
+func ask(what: String, arg = "", then := Callable()) -> void:
+	Net.act(self, "do_for", who, [what, arg], then)
+
+
+## Player i goes on from here to weapons and runes, or off by waystone (online both computers have to know).
+func weapons_for(i: int) -> void:
+	weapons.emit(i)
+
+
+func travel_for(i: int) -> void:
+	travel.emit(i)
+
+
+func _go_on(where: String) -> void:
+	if Net.online():
+		Net.act(self, where, who, [], func(_n): close())      # (it stays up for the few ticks the asking takes)
+		return
+	var i := who
+	close()
+	call(where, i)
+
+
+## A press that came to nothing: why, in words.
+func _no(why: String, seconds := 2.5) -> void:
+	Sfx.play(self, "click", -14.0, 0.7)
+	say(why, seconds)
+
+
 # --- What the presses do ------------------------------------------------------------------
 
 func move(dx: int, dy: int) -> void:
@@ -374,9 +470,10 @@ func confirm() -> void:
 		asking = false
 		var had: int = (levels.perks[who] as Array).size()
 		var cost: int = levels.forget_cost(who)
-		if levels.forget(who):
-			Sfx.play(self, "anvil", -8.0, 0.7)
-			say("Forgotten: %d %s to spend again, for %d Memory." % [had, "point" if had == 1 else "points", cost])
+		ask("forget", "", func(done):
+			if done:
+				Sfx.play(self, "anvil", -8.0, 0.7)
+				say("Forgotten: %d %s to spend again, for %d Memory." % [had, "point" if had == 1 else "points", cost]))
 		return
 	if view == "blanks":
 		_blank_do()
@@ -389,13 +486,12 @@ func confirm() -> void:
 		return
 	if view == "trees":
 		var id := perk_on()
-		var why: String = levels.learn(who, id)
-		if why == "":
-			Sfx.play(self, "pickup", -8.0, 1.2)
-			say("%s learnt." % Perks.name_of(id))
-		else:
-			Sfx.play(self, "click", -14.0, 0.7)
-			say(why, 2.5)
+		ask("learn", id, func(why):
+			if str(why) == "":
+				Sfx.play(self, "pickup", -8.0, 1.2)
+				say("%s learnt." % Perks.name_of(id))
+			else:
+				_no(str(why)))
 		return
 	match str(rows()[clampi(row, 0, rows().size() - 1)]):
 		"Give your Memory":
@@ -421,33 +517,25 @@ func confirm() -> void:
 			blank_row = 0
 			Sfx.play(self, "click", -8.0)
 		TWICE_ROW:
-			var why: String = loot.hand_in_thread(who)
-			if why == "":
+			ask("twice", "", func(why):
+				if str(why) != "":
+					_no(str(why), 3.0)
+					return
 				Sfx.play(self, "anvil", -8.0, 1.2)
 				say("This world's forge has Twice now. Fit it under Weapons and runes.", 8.0)
-				if folk != null:
-					folk.smith_will_say("smith_crown_thread")     # (version 136: as you leave the forge)
-				row = clampi(rows().find("Weapons and runes"), 0, rows().size() - 1)
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 3.0)
+				row = clampi(rows().find("Weapons and runes"), 0, rows().size() - 1))
 		HORN_ROW:
-			var why: String = folk.crown().mend(who)
-			if why == "":
+			ask("horn", "", func(why):
+				if str(why) != "":
+					_no(str(why), 3.0)
+					return
 				Sfx.play(self, "anvil", -8.0, 1.1)
 				say("The Rusted Warhorn is made. Blow it at the Scrapyard gate.")
-				row = clampi(row, 0, rows().size() - 1)
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 3.0)
+				row = clampi(row, 0, rows().size() - 1))
 		"Weapons and runes":
-			var i := who
-			close()
-			weapons.emit(i)
+			_go_on("weapons_for")
 		TRAVEL_ROW:
-			var i := who
-			close()
-			travel.emit(i)
+			_go_on("travel_for")
 		_:
 			Sfx.play(self, "click", -14.0, 0.7)
 			close()
@@ -463,9 +551,11 @@ func _give() -> void:
 		Sfx.play(self, "click", -14.0, 0.7)
 		say("You carry no Memory. Everything you kill, mine and chop gives some.")
 		return
-	var got: Dictionary = levels.pour(who)
-	if folk != null and int(got["poured"]) > 0:
-		folk.smith_will_say("smith_memory")     # (version 136: the first time, as you leave the forge)
+	ask("pour", "", func(got): _poured_in(got))
+
+
+## The Memory is in: the meter runs up.
+func _poured_in(got: Dictionary) -> void:
 	var to: float = float(levels.level) + (levels.banked / levels.need(levels.level) if levels.need(levels.level) > 0.0 else 0.0)
 	pour = {"from": float(got["from"]) + float(got["was"]), "to": to, "to_level": levels.level, "t": 0.0, "levels": int(got["levels"])}
 	Sfx.play(self, "pickup", -8.0, 0.9)
@@ -488,47 +578,51 @@ func _blank_do() -> void:
 	var kind := str(r["kind"])
 	match str(r["do"]):
 		"pick":
-			var why: String = loot.pick_rune(who, str(r["rune"]))
-			if why == "":
-				Sfx.play(self, "anvil", -8.0, 1.2)
-				say("%s is yours. Fit it in a seat under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 2.5)
+			ask("pick", str(r["rune"]), func(why):
+				if str(why) == "":
+					Sfx.play(self, "anvil", -8.0, 1.2)
+					say("%s is yours. Fit it in a seat under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
+				else:
+					_no(str(why))
+				_blank_after())
 		"none":
 			Sfx.play(self, "click", -14.0, 0.7)
 			say("Come back with another weapon in your hand.", 3.0)
 		"hand_in":
-			var why: String = loot.hand_in_stone(who)
-			if why == "":
-				Sfx.play(self, "anvil", -8.0, 1.1)
-				say("This world's forge is upgraded. %s." % ("Everyone has an active rune to choose" if players.size() > 1 else "You have an active rune to choose"), 6.0)
-				blank_row = 0
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 2.5)
+			ask("hand_in", "", func(why):
+				if str(why) == "":
+					Sfx.play(self, "anvil", -8.0, 1.1)
+					say("This world's forge is upgraded. %s." % ("Everyone has an active rune to choose" if players.size() > 1 else "You have an active rune to choose"), 6.0)
+					blank_row = 0
+				else:
+					_no(str(why))
+				_blank_after())
 		"infuse":
-			var why: String = loot.infuse(who, kind, str(r["rune"]))
-			if why == "":
-				Sfx.play(self, "anvil", -8.0, 1.2)
-				say("%s is yours. Fit it under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 2.5)
+			ask("infuse", str(r["rune"]), func(why):
+				if str(why) == "":
+					Sfx.play(self, "anvil", -8.0, 1.2)
+					say("%s is yours. Fit it under Weapons and runes." % str(SwingBuild.FITTINGS[r["rune"]]["name"]), 6.0)
+				else:
+					_no(str(why))
+				_blank_after())
 		"break":
-			var m: int = loot.break_down(who, kind)
-			Sfx.play(self, "pickup", -8.0, 0.9)
-			say("Broken down: %d Memory to give." % m)
+			ask("break", "", func(m):
+				Sfx.play(self, "pickup", -8.0, 0.9)
+				say("Broken down: %d Memory to give." % int(m))
+				_blank_after())
 		"give":
 			var to := _give_target()
-			var why: String = loot.hand_over(who, to, kind)
-			if why == "":
-				Sfx.play(self, "pickup", -8.0, 1.1)
-				say("Player %d has your %s stone." % [to + 1, str(KIND_WORDS[kind])])
-			else:
-				Sfx.play(self, "click", -14.0, 0.7)
-				say(why, 2.5)
-	# With no stones left, back to the forge's own rows.
+			ask("give", to, func(why):
+				if str(why) == "":
+					Sfx.play(self, "pickup", -8.0, 1.1)
+					say(("Your friend has your %s stone." % str(KIND_WORDS[kind])) if Net.online() else "Player %d has your %s stone." % [to + 1, str(KIND_WORDS[kind])])
+				else:
+					_no(str(why))
+				_blank_after())
+
+
+## With no stones left, back to the forge's own rows.
+func _blank_after() -> void:
 	var left := blank_rows()
 	if left.is_empty():
 		view = "hall"

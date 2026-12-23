@@ -79,7 +79,7 @@ func setup() -> void:
 		# At the very place his other prompts stand (the journal, the pages), and after them: those come first.
 		var by: Vector2 = game.folk.smith_home() + Vector2(0, 6)
 		_use(by, REACH + 8.0, 74.0, "Give the smith the tongs", func(i): return _holds(i), func(i): give(i))
-		_use(by, REACH + 8.0, 74.0, "Have the smith remake a part", func(i): return game.owned[i] != null and not smith.screen.is_open, func(i): see_smith(i))
+		_use(by, REACH + 8.0, 74.0, "Have the smith remake a part", func(i): return game.owned[i] != null and (Net.online() or not smith.screen.is_open), func(i): see_smith(i))
 
 
 func at() -> Vector2:

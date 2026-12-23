@@ -446,8 +446,6 @@ func use_chest(k: int, i: int) -> bool:
 
 ## The screen the inventory is shown on (scripts/ui/pack_screen.gd), where the game has it.
 func _screen():
-	if Net.online():
-		return null            # (online the inventory has no screen yet: everybody takes the whole share at once)
 	return game.packs if game != null and "packs" in game and game.packs != null else null
 
 
@@ -893,10 +891,18 @@ func tick(delta: float) -> void:
 
 ## A line for everyone, for a few seconds.
 func say(text: String, seconds := SAY_TIME) -> void:
+	if Net.theirs:
+		return                 # (what the other player did on a screen of theirs is told to them)
 	if Net.online() and Net.doing >= 0 and Net.doing != Net.me():
 		text = theirs(text)
 		if text == "":
 			return
+	said = text
+	said_until = clock + seconds
+
+
+## The line itself, put up here whoever's press brought it about (forge_hall.gd `_tell_friends`).
+func tell(text: String, seconds := SAY_TIME) -> void:
 	said = text
 	said_until = clock + seconds
 

@@ -22,6 +22,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const FORGE := "forge"
 const MEND_TIME := 0.9             # seconds from the last bar going in to the light
@@ -72,7 +73,7 @@ func setup(plan: Array) -> void:
 		s.glows = got[1]
 		stones.append(s)
 		game.interactables.append({"at": s.feet - Vector2(0, 6), "radius": folk.REACH + 6.0, "lift": 100.0, "text": "The waystone",
-			"words": func(_i): return words(s), "can": func(_i): return s.mending < 0.0 and not folk.travelling() and not screen.is_open, "use": func(i): use(s, i)})
+			"words": func(_i): return words(s), "can": func(i): return s.mending < 0.0 and not folk.travelling(i) and (Net.online() or not screen.is_open), "use": func(i): use(s, i)})
 	show_all()
 
 
@@ -146,15 +147,17 @@ func use(s: Stone, i: int) -> void:
 ## Player i sets off from a lit stone or from the forge: at once if there is one place to go, else they choose.
 func leave(from: String, i: int) -> bool:
 	var to := places(from)
-	if to.is_empty() or screen.is_open or (game != null and game.has_method("not_online_yet") and game.not_online_yet(i, "Waystones do")):
+	if to.is_empty() or screen.is_open and not Net.online():
 		return false
 	if to.size() == 1:
 		return folk.go(to[0]["at"], i)
-	var why: String = folk.cannot_travel()
+	var why: String = folk.cannot_travel(i)
 	if why != "":
 		folk._tell(i, why)
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
+	if Net.away(i):
+		return true                  # (online: the list opens on their own computer)
 	screen.open(i, to, from)
 	if game.ui != null and game.ui.root != null:
 		game.ui.root.queue_redraw()      # (the world stands still now: its words by the stone are taken off, not left over the list)
@@ -165,7 +168,19 @@ func _chosen(i: int, place: Dictionary) -> void:
 	if game != null:
 		game._swallow_presses()
 	if not place.is_empty():
-		folk.go(place["at"], i)
+		Net.act(self, "travel", i, [screen.from, str(place["id"])])
+
+
+const NET_NAME := "waystones"         # what the list may ask online (scripts/net/net.gd `act`)
+const NET_ACTS := ["travel"]
+
+
+## Player i goes from one of the lit stones (or the forge) to the place `id`, if it is still to be had.
+func travel(i: int, from: String, id: String) -> bool:
+	for p in places(from):
+		if str(p["id"]) == id:
+			return folk.go(p["at"], i)
+	return false
 
 
 ## Player i mends it with what the squad carries, their own things first. False if there is not enough.
