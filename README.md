@@ -202,6 +202,7 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
 | In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
+| Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
@@ -514,7 +515,17 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Making your own character, and its name (23 December)
+## Version 152 in short: make your own character (23 December)
+
+Darren, 23 December: *"... the character customisation for different hair and clothing colour etc and the ability to name a character"*, and on seeing it: *"Character good"*. The base building thread made it on version 151, with the art thread's colours.
+
+- **"+ New character" opens a making screen**, and so does the tutorial cave before the boat: a name of up to 12 letters, the man or the woman, hair, skin, scarf, shirt, trousers and boots, each in its own colours, and **Surprise me** for all of them by chance.
+- **Characters you already have look as they did.** Stand on one on "Who is playing?" and press **Y** (C on a keyboard) to change and name them.
+- **Everything drawn from the body follows the colours**, and a new weapon's pictures are read ahead, so turning to a weapon in a fight no longer waits for them.
+- **Not in this one:** other haircuts. They come as soon as Darren has seen them.
+- From the places builder: the Shale Wyrm's acid pools and every place's state are ready for two computers. Nothing to see at home.
+
+## Making your own character, and its name (version 152, 23 December)
 
 Darren, 23 December: *"Sort online coop and the character customisation for different hair and clothing colour etc and the ability to name a character."* This is the character's half.
 
@@ -665,6 +676,63 @@ The base building thread made this on version 147's join.
 - **Breaking spare parts down into Memory** comes with the same switch.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
+
+## The Highlands' own places, ready for two computers (the places builder, version 152, 23 December)
+
+Nothing here changes what you see. Playing online means both computers work out the same game, so nothing in it may hang
+on a loose dice. Read against the rules in "Playing online":
+
+- How far a pool of the Shale Wyrm's acid reaches, and where a goblin sets a keg down again in the camp, now come from
+  the game's own dice (`Sim`). All else in these places was planned from the world's seed already.
+- Each of these places tells its state for the checksum (`net_state()`): the Quarry, the Watchpost, the Den with Nib, the
+  Gorge, the Cairn Field, the Fault, the Deep Quarry with the Wyrm, the keepers' pages, the small sites, the side quests,
+  and each player's unique part with its golem.
+- **Not done:** what is picked in the smith's screen and on Pip's spare-parts page is still applied at once, as on the
+  other screens of the Highlands. That waits until it is settled how those send their choices.
+
+Checks: `tests/highlands_same.gd` opens one land twice with the same dice, takes two players round seven places, and
+compares every place, player, enemy and animal three times a second; `tests/highlands_wyrm.gd -- only=same` does it for the Wyrm's fight.
+
+## Ways that stay open (the places builder, 23 December; no version number yet)
+
+The test bot got stuck walking home in world 793879, at the smith beside the cave mouth. A player was never stuck there:
+one walks round him. What was wrong, and what looking through 66 worlds on foot found besides:
+
+- **The smith and Pip** stand in the middle of a tile that the way-finder took for free, so whoever walks from tile to
+  tile (the bot; an enemy steps aside after a moment) was sent through them. Their tiles are now known to be taken, and
+  Pip's goes with him when he moves house.
+- **The Geode Crystal's golem** could be held up for good by a pine's trunk. It steps aside now, as the enemies do.
+- **Boulders in narrow ways.** A boulder is wider than a tile, so one in a way two tiles wide can shut it on foot (two
+  blows of the first pickaxe opened it again). In worlds 73 and 500500 a long stretch of moor lay behind one. A boulder
+  that shuts a way with no other way round is now left out, in old worlds and new: none to three a world.
+- **The caravan's cart** at the Keeper's Watchpost shut the only way in, in 2 worlds of the first 26. The cart and the
+  barrel now go where there is room to walk past.
+
+The land itself is made as before (`WorldGen.GEN` stays), and no save changes. Working it out takes about 0.3 s of the
+loading screen here. **Claude's choices:** leaving such boulders out rather than moving them; nooks of a few tiles behind
+the Watchpost's ruin stay as they are, there is nothing in them.
+
+Checks: `tests/highlands_ways.gd` (the rule; five more worlds walked past the smith and through what was shut),
+`tests/uniques.gd` (the golem and a trunk).
+
+## Everything within reach from the front (the places builder, 23 December; no version number yet)
+
+The test bot's one fault in version 151: the goat hides at the hunter's hide could only be taken from behind the tent,
+where nobody sees you. All that can be taken or used on 66 lands was then gone through by one rule: somebody can walk up,
+stand before it within its reach, and be in plain sight there. What did not pass, and now does, in old worlds and new:
+
+- **The hunter's hide:** the drying rack hangs in front of the tent, on its open side, and the pen's gate has room before it.
+- **The woodcutter's shelter:** the stump with the axe stood in front of the logs, and in some worlds against the rock. It
+  stands on the shelter's other side.
+- **Trees before a chest, a stash, a buried cache or a journal page:** one whose crown hides you there is left out when the
+  land is opened. None to two a world.
+- **The Deep Quarry's boards**, where the shaft faces away from you: the words come a few steps sooner.
+
+Nobody can have built where these pieces stand now (a site's ground was always kept free), and no save changes. **Claude's
+choices:** the new places, and leaving a tree out rather than moving what it hides. The Forge Sparks are not part of the
+rule: they lie in the rock, and you dig your way to them.
+
+Checks: `tests/highlands_reach.gd` (four worlds in the usual run; `-- seeds=1,2,3` for others).
 
 ## What a fight costs the machine (version 149, 23 December)
 
@@ -3407,7 +3475,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
-**Making your own character (23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
+**Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
 **Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 

@@ -138,6 +138,7 @@ func _put(n: CanvasItem, name: String, at: Vector2, tint := Color.WHITE) -> void
 	if sheet == null or e.is_empty():
 		return
 	var b: Array = e["box"]
+	Art.saw(n, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]), tint)
 
 
@@ -597,3 +598,8 @@ func set_world_data(d) -> void:
 	if ok() and d is Dictionary and (d as Dictionary).get("gorge") is Dictionary:
 		heard = d["gorge"].get("heard") is bool and bool(d["gorge"]["heard"])
 		slab.queue_redraw()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	return [heard, rung.duplicate(), tune_t, tune_k, open_t, _come]

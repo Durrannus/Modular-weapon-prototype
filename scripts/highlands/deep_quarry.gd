@@ -105,7 +105,8 @@ func setup(plan_: Dictionary) -> void:
 	var near := Vector2(0, 30) if end != "" else Vector2(0, 2)
 	frame = _stand(at + near, func(n: Piece) -> void: _put(n, "shaft" + end, Vector2(0, SORT_BIAS) - near))
 	boards = _stand(at + near + Vector2(0, 0.3), func(n: Piece) -> void: _put(n, "boards" + end, Vector2(0, SORT_BIAS - 0.3) - near))
-	_use(at - Vector2(plan["dir"]) * 14.0, 46.0, 66.0, "Look at the boards", func(_i): return _shut and not fighting(), func(_i): _tell(SAYS["boards"]))
+	# (Where one comes to it from above, the shaft stands before whoever is near it: the words come a little sooner there.)
+	_use(at - Vector2(plan["dir"]) * (44.0 if (plan["dir"] as Vector2i).y > 0 else 14.0), 46.0, 66.0, "Look at the boards", func(_i): return _shut and not fighting(), func(_i): _tell(SAYS["boards"]))
 	# Where it has come up before: heaps of its own broken shale by the wall, between the lanterns.
 	var lamps: Array = plan["lamps"]
 	for k in lamps.size():
@@ -317,3 +318,11 @@ func set_world_data(d) -> void:
 ## Is this ground the Deep Quarry's (build.gd: nothing is built on it)? The Bible: "No building in boss arenas."
 func holds(t: Vector2i) -> bool:
 	return ok() and Plan.grounds(plan).has(t)
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [stage, stage_t, beaten, away]
+	if is_instance_valid(wyrm):
+		out.append_array(wyrm.net_state())
+	return out
