@@ -51,6 +51,7 @@ var told := {}                           # what has been said once: "smith", "sh
 var smith                                # reforge.gd
 var _piece: Piece
 var _asked := 0
+var _crown := ""                         # what he last said of the Scrap Crown
 var _look := 0.0
 
 
@@ -231,9 +232,13 @@ func greeting(i: int) -> String:
 	return ""
 
 
-## Asked again and again (Y at his shop), he goes round what he wants; "" when it is the Scrap Crown's turn.
-func asked(i: int) -> String:
+## Asked again and again (Y at his shop), he goes round what he wants; "" when it is the Scrap Crown's turn, which is
+## always first when there is something new to say of it (`crown`: what he would say).
+func asked(i: int, crown := "") -> String:
 	var all := wants(i)
+	if crown != _crown:
+		_crown = crown
+		_asked = 0
 	var k := _asked % (all.size() + 1)
 	_asked += 1
 	return "" if k == 0 else str(PIP[all[k - 1]])

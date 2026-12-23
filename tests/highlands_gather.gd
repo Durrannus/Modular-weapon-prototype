@@ -6,6 +6,7 @@ extends "res://tests/highlands_tools.gd"
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_gather.gd
 
+const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -101,7 +102,7 @@ func _gathering() -> void:
 		var got := ""
 		for key in m.picked:
 			got = str(key)
-		_check(m.changes().get("picked", []).size() == m.picked.size(), "the world save holds what was gathered")
+		_check(m.changes().get("picked", []).size() == m.picked.values().filter(func(v): return float(v) < LandMap.NEVER).size(), "the world save holds what was gathered")
 		var cut := Painter.paint(m, cx, cy)
 		var differs := whole.get_data() != cut.get_data()
 		_check(differs, "the bush is painted out of the ground, its cut stems left in its place")

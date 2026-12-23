@@ -115,6 +115,7 @@ var keeps: Array = []
 ## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
 ## ("picked"); `age` too, beside the time of day.
 var picked := {}
+const NEVER := 1.0e12                   # (seconds: an age no world reaches; what never grows back is not in a save)
 ## FELLED TREES GROW BACK (version 133; Darren 18 December: "allow trees to regrow after 3 night cycles but when player
 ## is off screen"): the key of a tree that was felled (thing_key) -> the world's `age` from which it may stand again
 ## (tools.gd puts it back once nobody can see it). Swapped for a new dictionary, never changed in place, as `picked`.
@@ -593,7 +594,8 @@ func changes() -> Dictionary:
 	var keys: Array = picked.keys()
 	keys.sort()
 	for k in keys:
-		gathered.append([int(k), float(picked[k])])
+		if float(picked[k]) < NEVER:             # (what lies under a small site is worked out each time: sites_plan.gd)
+			gathered.append([int(k), float(picked[k])])
 	var waits: Array = []
 	var trees: Array = regrow.keys()
 	trees.sort()

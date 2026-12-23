@@ -42,8 +42,6 @@ const TRIES := 70                   # spots tried in each of the land's open pla
 const ROOMY := 4.0                  # ... that is at least this wide and deep to its middle (tiles)
 const RUN := 6                       # the ground goes on at least this far each way (a rockslide only shuts narrower ways)
 
-const NEVER := 1.0e12                # (seconds: an age no world reaches)
-
 const STREAMS := [5, 7]              # how many a land has
 const STREAM_FROM := 40.0            # not by the forge (tiles)
 const STREAM_APART := 28.0
@@ -102,7 +100,7 @@ static func trample(map: LandMap, plan: Dictionary) -> void:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				for c in LandGrow.flower_clumps(map, x, y):
-					now[LandMap.plant_key(int(c[0]), int(c[1]))] = NEVER
+					now[LandMap.plant_key(int(c[0]), int(c[1]))] = LandMap.NEVER
 	map.picked = now
 
 

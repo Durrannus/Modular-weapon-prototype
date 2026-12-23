@@ -473,6 +473,7 @@ func _shop() -> void:
 	var shop = folk.shop
 	var bag = g.tools.bag_of(0)
 	var p = g.player
+	g.errands.told = {"shiny": true, "hide": true}     # (his side quests' words have checks of their own)
 	_check(not folk.shop_open(), "(his shop is shut at first)")
 	_open_shop(g)
 	shop.open(0)

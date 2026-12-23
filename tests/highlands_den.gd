@@ -200,7 +200,7 @@ func _inside() -> void:
 	var deep: Dictionary = g.foes.plan[int(d.groups["deep"])]
 	_check((d.plan["deep"] as Rect2i).has_point(Vector2i((deep["home"] as Vector2).floor())) and (deep["members"] as Array).any(func(m): return bool(m[1])), "the leader and its pack live in the deepest chamber")
 	_check(str(deep["site"]) == "den" and str(Loot.HORN["hound"]) == "horn_mouthpiece" and (deep["members"] as Array).all(func(m): return str(m[0]) == "hound"), "and it is still the leader that carries the horn's mouthpiece")
-	var others: int = g.foes.plan.filter(func(o): return not str(o.get("site", "")) in ["gorge_hounds", "fault_altar"]).size()     # (Echo Gorge's and the Fault's come later still)
+	var others: int = g.foes.plan.filter(func(o): return not str(o.get("site", "")) in ["gorge_hounds", "fault_altar", "hide_goat"]).size()     # (Echo Gorge's, the Fault's and the penned goats come later still)
 	_check(int(d.groups["mid"]) == others - 2 and int(d.groups["yard"]) == others - 1, "the two new packs are numbered after every older one")
 	# The mouth.
 	var foot: Vector2 = d.mouth_foot()

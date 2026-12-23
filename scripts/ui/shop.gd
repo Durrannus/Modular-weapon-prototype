@@ -327,8 +327,9 @@ func _sell(item: String) -> void:
 ## Asks him about the Scrap Crown: where the pieces you lack are, or what to do with them and the horn. Asked again, he
 ## says what else he would like (errands.gd).
 func ask() -> void:
-	var other: String = folk.game.errands.asked(who) if folk.game != null and "errands" in folk.game and folk.game.errands != null else ""
-	line = other if other != "" else str(folk.crown_words(who))
+	var crown := str(folk.crown_words(who))
+	var other: String = folk.game.errands.asked(who, crown) if folk.game != null and "errands" in folk.game and folk.game.errands != null else ""
+	line = other if other != "" else crown
 	note = ""
 	note_until = -9.0
 	Sfx.play(self, "talk", -10.0, 0.9)

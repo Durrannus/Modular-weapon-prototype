@@ -1218,6 +1218,8 @@ func _land() -> void:
 			continue                  # (the Scrapyard's rooms are behind its gate and their barred doors)
 		if str(gr.get("site", "")) == "fault_altar":
 			continue                  # (nobody lives there: the altar brings them, past a rockfall)
+		if str(gr.get("site", "")) == "hide_goat":
+			continue                  # (a goat in a shut pen)
 		if foes.nav.steps(q.global_position, (gr["home"] as Vector2) * TILE) < 0:
 			walk = false
 	_check(walk, "every group's home out on the land can be walked to from the cave")
