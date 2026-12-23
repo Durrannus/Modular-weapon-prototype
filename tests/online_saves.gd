@@ -11,13 +11,21 @@ extends "res://tests/online_lobby.gd"
 ##             to save; the host presses "Play on alone".
 ## Round 2 is begun by a host who presses the button the moment it can be pressed, with a friend whose computer is slower;
 ## round 3 with a controller, from a host who had "Play on alone" picked.
+## Each game but the last is broken off in the middle of a fight (version 156): both computers must have the same count of
+## who has hurt the enemy how much, and nothing of it when the friend is back.
 ##   from=1..5     which round this copy begins at (a copy that was killed goes on at the next)
 
 const OnlineSave := preload("res://scripts/net/online_save.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Make := preload("res://scripts/foes/make.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
+const Threat := preload("res://scripts/foes/threat.gd")
+const HURTS := {"host": 3000, "join": 4000}     # what each does to the enemy (it goes for who has done more: the friend)
 const NOTES := {"host": 7, "join": 11}       # coins given each round
 
 var round_ := 1
+var noted: Array = []                        # the fight as it was written down: [_counts, _due]
+var foe = null                               # the enemy they fight when the game is broken off
 var seen := {}                               # the "Play online" page as it came up when a game stopped (`_saw`)
 
 
@@ -89,6 +97,19 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_give": g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
 		"test_stone": g.loot.forge_runes[g.loot._forge_name(i)] = ["leap"]
 		"test_save": g.save_now()
+		"test_foe":
+			# (A goblin, and a pack of hounds that take turns at whoever they are after.)
+			foe = _fight(g, ["goblin"], Vector2(150, 0))
+			_fight(g, ["hound", "hound", "hound"], Vector2(-190, 30))
+		"test_hurt":
+			Threat.dealer = g.players[i]
+			foe.take_hit(float(cmd[1]), Vector2.ZERO, 0.0, false, Color.WHITE)
+		"test_note":
+			# (Written down on the same tick on both, for the .sh to compare: a hound's turn moves on every second and a half.)
+			noted = [_counts(g), _due(g)]
+			var f := FileAccess.open(out + "/fight_%d_%s.txt" % [round_, role], FileAccess.WRITE)
+			f.store_string(str(noted))
+			f.close()
 		_: return false
 	return true
 
@@ -137,6 +158,8 @@ func _round() -> void:
 	_ok(g.tools.bag_of(me).count("tin_ore") == round_ - 1 or round_ == 1, "round %d: and what was in their bag (%d)" % [round_, g.tools.bag_of(me).count("tin_ore")])
 	if round_ > 1:
 		_ok(g.loot.forge_runes.get(guest) == ["leap"], "round %d: the world's forge knows the friend again (%s)" % [round_, g.loot.forge_runes])
+	_ok(_due(g).max() == 0.0, "round %d: no hound waits for its turn yet (%s)" % [round_, _due(g)])
+	_ok(_counts(g).is_empty(), "round %d: no enemy holds anything against anybody yet (%s)" % [round_, _counts(g)])
 	await _ticks(120)
 	Net.command(["test_coins", NOTES[role]])
 	Net.command(["test_give", "tin_ore", 1])
@@ -148,7 +171,19 @@ func _round() -> void:
 	await _ticks(90)
 	_ok(g.keeper.written > before, "round %d: saved while playing (%d files so far)" % [round_, g.keeper.written])
 	await _ticks(400)
+	noted = []
+	if me == 0:
+		Net.command(["test_foe"])
+	await _ticks(20)
+	Net.command(["test_hurt", HURTS[role]])
+	await _ticks(240)                        # (long enough to turn to the friend, had the host hurt it first: Threat.HOLD)
 	_ok(not s.desynced, "round %d: still the same" % round_)
+	if me == 0:
+		Net.command(["test_note"])
+	await _until(func(): return not noted.is_empty(), 20.0, "the note of the fight in round %d" % round_)
+	_ok(foe.threat.who == 1 and foe.threat.took[1] > foe.threat.took[0] and foe.threat.took[0] > 0.0, "round %d: in a fight, and it goes for the friend, who has hurt it more (%s)" % [round_, _counts(g)])
+	_ok(_due(g).max() > 0.0, "round %d: and the hounds are taking turns (%s)" % [round_, _due(g)])
+	await _ticks(120)                        # (so that the other computer has come this far too, before one of them breaks it off)
 	match round_:
 		1:
 			if me == 1:
@@ -196,6 +231,37 @@ func _pad(button: JoyButton) -> void:
 		e.button_index = button
 		e.pressed = down
 		Input.parse_input_event(e)
+
+
+## Enemies of one group, awake, beside the host's player.
+func _fight(g, kinds: Array, off: Vector2):
+	var pack = Pack.new()
+	pack.home = g.players[0].position + off
+	pack.alert = true
+	for k in kinds.size():
+		var e = Make.make(kinds[k])
+		e.position = pack.home + Vector2(0, 44 * k)
+		g.world.add_child(e)
+		e.max_hp = 20000.0
+		e.hp = e.max_hp
+		e.pack = pack
+		e.home = pack.home
+		pack.members.append(e)
+	return pack.members[0]
+
+
+## When the next hound may go for each player (player.gd `hounds_due`).
+func _due(g) -> Array:
+	return g.players.map(func(p): return p.hounds_due)
+
+
+## Every enemy of the land that has been hurt by somebody: who it goes for, and what each has done to it.
+func _counts(g) -> Array:
+	var all: Array = []
+	for e in g.get_tree().get_nodes_in_group("foes"):
+		if is_instance_valid(e) and "threat" in e and (e.threat.who >= 0 or e.threat.took.any(func(x): return x > 0.0)):
+			all.append([e.kind, e.threat.who, e.threat.took])
+	return all
 
 
 ## Round 5: the line breaks while both computers are still making the land.

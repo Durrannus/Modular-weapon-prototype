@@ -581,6 +581,21 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Version 156 in short: enemies choose who to go for, and hounds take turns (23 December)
+
+Darren, 23 December: *"put like threat levels in ... so it just like if I'm playing with friends, it just doesn't feel like they're sitting there doing nothing and I'm just tanking"*. That half is only for two players or more; alone nobody chooses any differently.
+
+- **An enemy goes for whoever has hurt it most**, not whoever is nearest.
+- **Slingers throw at whoever stands furthest back**, and a shaman's bats and one hound in three go for them too.
+- **Every third big move of Rattlecrown and the Shale Wyrm is for the other player.**
+- **The Warden's taunt** wipes all of that: the enemy is the Warden's while it lasts, and stays with the Warden after it until somebody hurts it enough again.
+- The numbers are in the lab: Highlands enemies, "Who they go for". The whole of it is under "Who the enemies go for".
+
+And for everybody, alone too:
+
+- **Hounds take turns.** Two that are after the same player crouch at least 1.5 seconds apart. Nothing else in a fight is easier: Darren, "No I don't want it easier other than hounds taking turns". It is under "Hounds take turns".
+- The Geode Crystal's golem picks its own enemies again.
+
 ## Version 155 in short: online games are saved (23 December)
 
 The last of the four steps of playing the Highlands together (Darren, 23 December: *"Sort online coop"*).
@@ -624,7 +639,7 @@ Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, 
 
 **Copies** are made just before each game, of the files this computer may write (`saves/before_online/<date and time>`), five at the most. Nothing else in the saves folder is touched.
 
-Checks: `tests/online_saves.sh` (five rounds, each looking at both save folders: a mismatch made on purpose, after which the host begins again the moment the button can be pressed; the friend's game killed; the host's game killed; the host leaving and coming back; and the line breaking while the land is made, after which the friend goes home to a world of their own that has to save, and the host presses "Play on alone"), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
+Checks: `tests/online_saves.sh` (five rounds, each looking at both save folders: a mismatch made on purpose, after which the host begins again the moment the button can be pressed; the friend's game killed; the host's game killed; the host leaving and coming back; and the line breaking while the land is made, after which the friend goes home to a world of their own that has to save, and the host presses "Play on alone"; since version 156 each game is broken off in the middle of a fight, and who has hurt the enemy how much and which hound goes next are the same on both computers, and start from nothing when the friend is back), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
 
 **What is Claude's here:** saving once a minute; keeping five copies; going back to the "Play online" screen after a drop, the friend trying again by themselves and "Play on alone" for the host; that the friend's own home world stays as it is; the words on the screens.
 

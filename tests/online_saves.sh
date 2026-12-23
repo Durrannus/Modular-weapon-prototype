@@ -28,4 +28,7 @@ grep -h "^FAIL\|^\[\|SCRIPT ERROR\|Parse Error" -A2 "$OUT"/*.log | head -60
 grep -h "^SAVES" "$OUT"/host.*.log > "$OUT/folders_host.txt"; grep -h "^SAVES" "$OUT"/join.*.log > "$OUT/folders_join.txt"      # (what the two saves folders held, each time)
 if grep -q "^FAIL\|SCRIPT ERROR\|Parse Error" "$OUT"/*.log; then BAD=1; else BAD=0; fi
 grep -q "killed in round 2" "$OUT/join.1.log" && grep -q "killed in round 3" "$OUT/host.1.log" || { BAD=1; echo "FAIL: the kills did not happen"; }
+for n in 1 2 3 4; do      # (who has hurt the enemy how much, when the game was broken off)
+  cmp -s "$OUT/fight_${n}_host.txt" "$OUT/fight_${n}_join.txt" || { BAD=1; echo "FAIL: the fight of round $n is not the same on both: $(cat "$OUT/fight_${n}_host.txt") / $(cat "$OUT/fight_${n}_join.txt")"; }
+done
 if [ "$(cat "$OUT/host.exit" 2>/dev/null)" = "0" ] && [ "$(cat "$OUT/join.exit" 2>/dev/null)" = "0" ] && [ $BAD -eq 0 ]; then echo "ONLINE SAVES TEST PASSED"; else echo "ONLINE SAVES TEST FAILED"; exit 1; fi
