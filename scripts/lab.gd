@@ -1092,13 +1092,13 @@ static func _build_rows() -> void:
 	_add(p, g, "Health (one player)", "wyrm:HP", "", 5.0, 5.0, 100000.0)
 	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
 	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
 	g = "The weave and the breach"
 	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
 	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
 	_add(p, g, "It follows under you before the floor cracks", "wyrm:FOLLOW", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "From the first crack to the burst", "wyrm:CRACK_TIME", "s", 0.05, 0.2, 5.0)
-	_add(p, g, "The burst takes this share of your health", "wyrm:BREACH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "The burst takes this share of your health", "wyrm:BREACH", "%", 0.01, 0.0, 1.0)
 	g = "The acid"
 	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
@@ -1106,7 +1106,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
 	g = "The Deep Quarry (Highlands)"
-	_add(p, g, "Everybody gone or down: it goes back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
 
 

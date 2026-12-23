@@ -753,7 +753,7 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's table of zone uniques (Weapons doc, "Parts, rarity and loot"). Until now three of the four lay nowhere, and did nothing of their own.
 
-**Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault and the Fault's cavern, and seven of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
+**Where they lie.** Each land deals the Faultline Blade, the Cairn Head, the Cliffstone Limbs and the Geode Crystal over ten hard-to-reach chests, one of each. The ten are the chests in Echo Gorge's alcove, Cairn Field's vault, the Fault's cavern and the Deep Quarry's hoard, and six of the hidden rooms behind fake walls far out. Which chest holds which differs from land to land. The other six hold a hidden room's usual good loot.
 
 - **Older worlds** deal their four over the chests nobody has opened yet, so none is lost in a chest that already stands open. Where somebody who opens such a world already has the Cliffstone Limbs, or they lie in its storage, they are not dealt again. (An older save never said who took them, so what the characters carry is all there is to go by.) What was dealt is kept with the world.
 - **The Cliffstone Limbs no longer lie on a slab in the gorge.** Whoever has them keeps them.

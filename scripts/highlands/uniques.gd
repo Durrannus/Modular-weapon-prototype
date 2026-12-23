@@ -3,9 +3,9 @@ extends RefCounted
 ## Faultline Blade, Cliffstone Limbs, Geode Crystal) are shuffled across about 10 hard-to-reach chest spots each world.
 ## Spots without a unique hold other good loot (hidden-chest odds). One of each per world in co-op."
 ##
-## The spots (Claude's list, until the Deep Quarry is built): the chest in Echo Gorge's alcove, in Cairn Field's vault
-## and in the Fault's cavern (each says "unique" in the chest plan), and seven of the hidden rooms behind fake walls far
-## out, picked by the land's number. A chest that has a unique holds it in place of the weapon part it would have had,
+## The spots (Claude's list): the chest in Echo Gorge's alcove, in Cairn Field's vault, in the Fault's cavern and in the
+## Deep Quarry's hoard (each says "unique" in the chest plan), and six of the hidden rooms behind fake walls far out,
+## picked by the land's number. A chest that has a unique holds it in place of the weapon part it would have had,
 ## and everything else a hidden room's chest holds.
 ##
 ## Worked out while the land is laid, on its thread: plain values only. Its dice are its own. What was dealt is kept in

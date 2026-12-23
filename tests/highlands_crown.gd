@@ -1362,7 +1362,7 @@ func _lab_bosses() -> void:
 	var p = g.players[0]
 	var home: Vector2 = p.global_position
 	var fights: Array = g.boss_fights()
-	_check(fights.size() == 1 and str(fights[0]["id"]) == "rattlecrown" and bool(fights[0]["can_start"]) and not bool(fights[0]["can_end"]), "the Highlands' Bosses page: Rattlecrown, ready to start")
+	_check(fights.size() == 2 and str(fights[0]["id"]) == "rattlecrown" and bool(fights[0]["can_start"]) and not bool(fights[0]["can_end"]), "the Highlands' Bosses page: Rattlecrown, ready to start")
 	_check(not crown.horn and not crown.gate_open and not crown.yard.all_pulled(), "(nobody has the horn, the gate is shut, no lever is pulled)")
 	p.hp = 10.0
 	_check(g.start_boss("rattlecrown") == "", "Start: his fight begins with no horn and no levers")
