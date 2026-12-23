@@ -636,6 +636,7 @@ func _physics_process(delta: float) -> void:
 	if busy and stage != "boss_wake":
 		return
 	crate_screen.tick(delta)
+	hud.no_path = crate_screen.any_shown()
 	_update_interactions()
 	_update_stage(delta)
 	if fighting:

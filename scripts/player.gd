@@ -24,6 +24,7 @@ const HeldArt := preload("res://scripts/weapon/held_art.gd")
 const HandArt := preload("res://scripts/weapon/hand_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
+const Glint := preload("res://scripts/fx/glint.gd")
 const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
@@ -995,17 +996,44 @@ func _hold(delta: float) -> void:
 	held_share = clampf(hold_t / maxf(SwingBuild.HOLD_TIME, 0.001), 0.0, 1.0)
 
 
-## A glint on the weapon's head (a full Focus or Force: weapon/meters.gd). Never a tool's or a stowed weapon's.
+## A small warm glint on the weapon's head (a full Focus or Force: weapon/meters.gd). Never a tool's or a stowed weapon's.
 func weapon_glint(size: float) -> void:
-	if stowed or is_down or not weapon.has("blade"):
+	if head_spot() == Vector2.INF:
 		return
+	var n := Glint.new()
+	n.size = size
+	n.where = head_spot
+	_fx_root().add_child(n)
+
+
+## Where the head of the weapon in the hand is now (Vector2.INF: there is none to see). In the new look the weapon's own
+## parts are laid in the hand (HandArt): the head's joining point, and on from there the way the weapon points.
+func head_spot() -> Vector2:
+	if stowed or is_down or not weapon.has("blade"):
+		return Vector2.INF
+	var h := _held()
+	if not h.is_empty():
+		h = _blow_look(h)
+		var hand: Dictionary = h["hand"]
+		var b := _body_now()
+		if hand.is_empty() or not b.has("layers"):
+			return Vector2.INF
+		var hammer := _is_hammer()
+		var seat := Vector2.INF
+		var hold := Vector2.INF
+		for l in b["layers"]:
+			if l[0] == hand["parts"][2 if hammer else 0]["tex"]:
+				seat = l[2] + ((l[1] as Rect2).size * 0.5).floor()
+			elif l[0] == hand["parts"][0 if hammer else 1]["tex"]:
+				hold = l[2] + ((l[1] as Rect2).size * 0.5).floor()
+		if seat == Vector2.INF:
+			return Vector2.INF
+		var on := (seat - hold).normalized() * (5.0 if hammer else 9.0) if hold != Vector2.INF else Vector2.ZERO
+		var rel: Vector2 = seat + on - (b["origin"] as Vector2)
+		return global_position + FEET * SIZE + rel * (b["scale"] as Vector2).sign() * Art.NEW_PX
+	var pose := _sword_pose()
 	var hs: String = _head_look()[0]
-	var at := pose_hand + Vector2.RIGHT.rotated(pose_angle) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * SwordArt.hand_px(SIZE) * 0.8
-	var glint := _strip("snipe_sweet", global_position + at)
-	if glint != null:
-		glint.scale = Vector2(size, size)
-		glint.follow = self
-		glint.follow_offset = at
+	return global_position + pose[1] + Vector2.RIGHT.rotated(float(pose[0])) * SwordArt.pivot(str(weapon["blade"]), str(weapon["grip"]), hs).y * SwordArt.hand_px(SIZE) * 0.8
 
 
 ## Waiting at the top of a held blow (the button still down): the pose stays wound up and the sweep has not begun.

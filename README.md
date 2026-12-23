@@ -516,11 +516,14 @@ The Bible: *"Every weapon's resource sits in the same place, just below the heal
 - **The sword's Focus.** Hits fill it: about 14 with a broadsword, more with a light sword and fewer with a heavy one, so every type fills it in the same time. Being hit knocks a quarter of the bar off. Full, you are Focused for 5 seconds and swing a fifth faster; then it starts again from nothing. A boss fills it at half the rate.
 - **The hammer's Force.** About 6 hits with a maul fill it, and it stays full until you use it. The next enemy you hit is stunned for a second and a half and the bar empties. Bosses fill it at a quarter of the rate, and there the full hit does double damage instead of stunning.
 - Only the weapon's own blows count, not its runes. One swing into a crowd counts the first enemy whole and the others a third each. Changing to another kind of weapon, or falling, empties the bar.
-- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then.
+- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then: a small warm star on its head (`scripts/fx/glint.gd`), as the sword does once when it is Focused. The stun is the same glow, a little bigger, where the blow lands.
+- In the new look a soft dark fade comes out of the screen's top left corner, so that the numbers read on snow.
 - **The bow's arrows and the staff's mana** are in the same place, right under the health bar, in the new look and the old one. The arrows show their count; above 18 they are one bar in cuts. The count no longer hangs beside the archer as well. How many arrows a bow holds is not changed.
 - The most a quiver or a staff holds is read every time the row is drawn, so Forge Sparks can raise either.
 
 **Rattlecrown against the computer** (health topped up, four fights each, seconds to win, on average): Bronze Broadsword 188 without Focus and 191 with it, Bronze Maul 147 and 144, Bronze Shortbow 208 and 206 leaving out one fight that dragged, Bronze Crook 205 and 201 leaving out one. These differences are smaller than from one fight to the next: against a boss the meters change little, and the sword is not the best.
+
+**The Shale Wyrm** (the same way): Bronze Sabre 90 without Focus and 87 with it, Bronze Maul 74 and 73, Bronze Shortbow 110, Bronze Crook 88.
 
 **In the lab:** "Sword", group "Focus"; "Hammer", group "Force". **How it is built:** `scripts/weapon/meters.gd` (what fills and spends them, one for each player), `scripts/ui/meter_row.gd` (how all four are drawn). Check: `tests/weapon_meters.gd`.
 

@@ -43,6 +43,7 @@ static var new_look := false
 ## A menu is open over the Highlands (the inventory, the Character page, a chest: version 135). The world is dimmed
 ## under the HUD (the dimmer, a layer of its own under it), the top left fades, the small map and the goal hide.
 static var covered := false
+var no_path := false       # the swing paths are not drawn now (the ship's crate is open over them)
 static var belt_up := false        # (version 141) the inventory is open as a satchel: its belt is the equipment bar, so
                                    # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
 const BELT_DIM := 150.0 / 255.0
@@ -312,7 +313,8 @@ func _draw_hud() -> void:
 				# (Until its glyph is drawn: the weapon's first letter.)
 				_head(held.left(1), Vector2(bar.x + 46, y + 22 + drop), DIM)
 		_draw_abilities(p, right, x, y + 30.0 + drop, lead + BAR.x)
-		_draw_path(p, i, right)
+		if not no_path:
+			_draw_path(p, i, right)
 
 	if mode == "arena":
 		# (Below player one's active runes, when their sword has any.)
@@ -570,6 +572,11 @@ static func row_drop(p, more := 0.0) -> float:
 	return MeterRow.room(p) + more
 
 
+## The dark that fades out of the top left corner in the new look: how far it goes before it starts to fade, how dark.
+const CORNER_W := 126.0
+const CORNER_DARK := 0.62
+
+
 ## The health plate, top left.
 func health_plate(p) -> Rect2:
 	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
@@ -624,6 +631,9 @@ func _draw_fresh(p) -> void:
 	var x := MARGIN
 	var y := 8.0
 	var meter := row_drop(p) > 0.0
+	# A soft dark fade out of the corner, so that the numbers read on snow (as the goal's words have one behind them).
+	var plate := health_plate(p)
+	Plain.shade(panel, Rect2(-40.0, -40.0, 40.0 + CORNER_W, 40.0 + plate.end.y - 6.0), CORNER_DARK * fade, 20)
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)

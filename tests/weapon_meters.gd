@@ -148,6 +148,8 @@ func _run() -> void:
 	for kind in ["sword", "hammer", "bow", "staff"]:
 		await _take(kind)
 		_check(MeterRow.has(p) and MeterRow.room(p) == MeterRow.DROP, "the %s's meter is under the health bar" % kind)
+		var at: Vector2 = p.head_spot()
+		_check(p.stowed or kind == "bow" or (at != Vector2.INF and at.distance_to(p.global_position) < 90.0), "(and its glint would be at the %s in the hand)" % kind)
 	await _take("bow")
 	var was: int = p.QUIVER
 	p.set("QUIVER", 41)

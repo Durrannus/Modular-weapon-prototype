@@ -14,6 +14,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Glint := preload("res://scripts/fx/glint.gd")
 
 static var OTHERS := 0.34             # each further enemy a swing hits, against the first
 static var FOCUS_HITS := 14.0         # a broadsword's hits to fill it
@@ -68,7 +69,7 @@ func tick(delta: float) -> void:
 	focused = maxf(focused - delta, 0.0)
 	_glint -= delta
 	if full() and _glint <= 0.0 and not p.stowed:
-		_shine(0.42)
+		_shine(0.75)
 
 
 func empty() -> void:
@@ -128,7 +129,7 @@ func add(worth: float) -> void:
 		focused = FOCUS_TIME
 	else:
 		fill = 1.0
-	_shine(0.6)
+	_shine(1.0)
 	Sfx.play(p, "click", -8.0, 1.5 if kind == "sword" else 0.8)
 
 
@@ -147,7 +148,12 @@ func _spend(e) -> void:
 	spent_tick = Engine.get_physics_frames()
 	fill = 0.0
 	flash = 0.35
-	Art.play_piece(p, "weak_break", e.global_position + Vector2(0, -float(e.radius) * 0.5), 0.0, 1.1)
+	# (Small, warm and soft: Darren does not want white bursts.)
+	var spot := Glint.new()
+	spot.size = 1.9
+	var at: Vector2 = e.global_position + Vector2(0, -float(e.radius) * 0.7)
+	spot.where = func(): return at
+	Art.fx_root(p).add_child(spot)
 	Sfx.play(p, "finisher", -4.0, 0.7)
 
 
