@@ -202,7 +202,13 @@ func _play(w, kind: String, i: int) -> void:
 		go = (w.home - me).normalized() * 0.7            # (nothing to hit: back towards the middle)
 	var danger := false
 	if not w.immune and w.foot.distance_to(me) < (180.0 if w.dir.dot((me - w.foot).normalized()) > 0.8 else 95.0) and w.mode in ["weave", "burst", "off"] and w.dir.dot(me - w.foot) > -10.0:
-		if _minds("head%d.%d" % [w.step, w.hops], i):
+		# (`sees=tells`: the head under the floor is seen only once it is up or a crack shows where it comes.)
+		var hidden: bool = opt.get("sees", "") == "tells" and w.mode == "weave" and float(w._at(w.gone).z) <= -8.0
+		if hidden:
+			for m in w.marks:
+				if is_instance_valid(m) and not ("reach" in m) and m.global_position.distance_to(me) < 120.0:
+					hidden = false
+		if not hidden and _minds("head%d.%d" % [w.step, w.hops], i):
 			var side: Vector2 = w.dir.orthogonal()
 			go = side if side.dot(me - w.foot) >= 0.0 else -side
 			danger = w.foot.distance_to(me) < 80.0
