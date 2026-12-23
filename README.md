@@ -574,6 +574,22 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 
 **A stutter in fights, found while building (23 December).** Enemies ask a map of ways how to get to you. Where something put down since the land was made (the Quarry's rockfall) stood between two big stretches of ground, that map was worked out afresh at every question, about a tenth of a second each, once a second in a fight. It is worked out once now. On one of the lands tried, a long fight went from 24 thousandths of a second a tick to 5.
 
+## Cairn Field: the grid, the carved stone and the vault (the places builder's sixth batch, 23 December; no version number yet)
+
+Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Cairn Field (Highlands doc, "Places and quests").
+
+- **The grid.** Nine hollows in three rows are cut into bare rock in the middle of the field. You walk over it like any ground.
+- **The carved stone** stands right above it, facing you, with the same nine squares. Five have a mark: two a standing stone, three a stack. The pattern differs from land to land.
+- **Five loose stones** lie round the field, smaller than its big cairns: two that stand and three stacks. Pick one up with the use button. Carrying it you walk slowly with full hands, as with a blasting keg; a dodge or a knock lets it fall.
+- **Set it in a hollow** with the same button. The hollow that would take it glows faintly first, so you see which. In its right place the hollow and its mark on the carved stone light up at once; in a wrong one nothing lights, and you can take it out again. Nothing punishes a mistake.
+- **With all five right the vault opens** in the rock wall by the field: a door cut with nine squares, and behind it by lantern light one chest, rolled like a place's other chests. This is one of the places a unique weapon will be able to lie. No guardian. No pickaxe marks the rock round it.
+- **No stone can be lost.** One left far from everybody is back where it first lay.
+- **Two players** carry a stone each; the grid is the squad's.
+- **Older worlds keep everything.** The grid and the vault are put on the land each time it is opened, before your own digging. Stones stay where you left them.
+- **In the lab** (Pip and waystone > Cairn Field's stones): the pace with a stone, and when a stone left behind goes home.
+- **All its pictures are stand-ins** (`tools/new_art/make_cairns.py`, put together from copies of approved stone): the grid, the carved stone and its marks, the loose stones, the vault's door. **Left out:** a carrying pose; the stone is held before the body, as a keg is.
+- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_cairns.gd` (the last suite of `tests/run.sh`'s Highlands).
+
 ## Echo Gorge: the bells, their tune and the sealed alcove (the places builder's fifth batch, 23 December; no version number yet)
 
 Built by the third builder on its own branch; the Prototype builder joins it to the game and numbers it. It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
@@ -590,7 +606,7 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **In the lab** (Pip and waystone > Echo Gorge's bells): the time between notes, the echo and its delay, how soon new hounds can come.
 - **All its pictures are stand-ins** (`tools/new_art/make_gorge.py`): the great bell and its frame, the four bells and posts, the signs, the stone door. The bells' voice is made in code.
 - **Left out for now:** the keeper's journal page of "Who Put the Forge to Sleep?", because that quest is not built.
-- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd` (the last suite of `tests/run.sh`'s Highlands).
+- Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd` (in `tests/run.sh`'s Highlands).
 
 ## The Hound Den: its tunnels, the fallen adventurer, Nib the pup and his buried caches (the places builder's fourth batch, 23 December; no version number yet)
 
@@ -2560,6 +2576,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 These are Claude's, and Darren can overturn any of them. **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
 **The weapons batch (the places builder, 22 December).** Darren's: *"again i want them feeling different for all types"*; bow skills with no shot need one; the hammer should not wobble; a weapon at the forge should not change size with its parts; a little arrow as part of the circle to show which way threads and runes work; every weapon's moves to look the way they hit. Claude's: every new number (damage a second kept within a tenth of each weapon's middle type); an active rune worth the square root of the gap between types; quivers of 5 to 26 arrows; a quarter of a second's draw for a bow rune; dull arrows on every seat, lit ones on a thread at work; the one size; which drawn blow each move will use.
+
+**Cairn Field (the places builder, 23 December).** Darren's (the Bible): cairn stones scattered round the field, a grid etched into the ground, a carved standing stone showing the pattern, the vault opening when the grid matches, no guardian, none of the stones at the Slinger Roost, the vault as one of the shuffled unique chest spots with loot rolled like other chests. Claude's: nine hollows, two standing stones and three stacks; that carrying one slows you like a keg; the hollow and its mark lighting at once, with no punishment for a wrong one; stones going home when left far away; the vault in the nearest rock wall with a lantern; a place's own chest for its roll; every word on the screen and all the stand-in pictures.
 
 **Echo Gorge (the places builder, 23 December).** Darren's (the Bible): a long narrow gorge where every sound echoes; the big bell at the entrance plays a short tune; the gorge's bells rung in the same order open the sealed alcove at the far end; a wrong bell wakes a few Cliff Hounds; the alcove as one of the shuffled unique chest spots, with good loot otherwise, in rock nobody digs. Claude's: four notes, each bell once; the signs, sizes and lights that show the tune without sound; a rung bell staying lit and a wrong one putting all out; three hounds asleep in plain sight, woken by nothing but a bell or a blow, and new ones after 40 seconds; the Cliffstone Limbs moved into the alcove; a hidden room's loot in its chest; the gorge's older chest left where it was; the echo's strength; the bells ringing on afterwards; every word on the screen; the bells' voice and all the stand-in pictures.
 
