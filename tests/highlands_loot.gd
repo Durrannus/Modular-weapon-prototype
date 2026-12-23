@@ -14,6 +14,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -447,6 +448,7 @@ func _chest() -> void:
 	var p = g.players[0]
 	_check(loot.chests.size() == g.chest_plan.size() and loot.chests.size() > 5, "the land's chests stand on it (%d)" % loot.chests.size())
 	var planned := LootPlan.make(WorldGen.make(424242), FoePlan.make(g.map))
+	DenPlan.move_chest(g.map, g.den_plan, planned)     # (the Hound Den's chest stands at the end of its tunnels)
 	planned.append_array(g.crown_plan.get("chests", []))
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]

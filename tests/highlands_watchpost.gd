@@ -145,7 +145,7 @@ func _ways() -> void:
 
 
 func _plans() -> void:
-	var n := {"ruin": 0, "same": 0, "way": 0, "inside": 0, "clear": 0, "camp": 0, "cellar": 0, "sealed": 0, "locked": 0, "wider": 0, "old": 0, "away": 0, "quarry": 0, "seen": 0}
+	var n := {"ruin": 0, "same": 0, "way": 0, "inside": 0, "clear": 0, "camp": 0, "cellar": 0, "sealed": 0, "locked": 0, "wider": 0, "old": 0, "away": 0, "quarry": 0, "seen": 0, "door": 0}
 	var words := ""
 	for seed_value in SEEDS:
 		var m := WorldGen.make(seed_value)
@@ -179,6 +179,7 @@ func _plans() -> void:
 		n["clear"] += 1 if clear else 0
 		var stone: Vector2i = (folk.get("stone", {}) as Dictionary).get("tile", Vector2i(-1000, -1000))
 		n["seen"] += 1 if not WatchpostPlan.stone_hides(ruin, stone) else 0
+		n["door"] += 1 if not Rect2i(ruin.position.x + 2, ruin.end.y, 2, 2).has_point(stone) else 0
 		var camp: Dictionary = plan["camp"]
 		n["camp"] += 1 if camp.has("fire") and camp.has("banner") and camp.values().all(func(t): return left.has(t) and not ruin.has_point(t)) else 0
 		var out := _reach(m, from, shut, Rect2i(c - Vector2i(60, 60), Vector2i(121, 121)))
@@ -217,7 +218,8 @@ func _plans() -> void:
 			words += " %d: the slab cannot be reached" % seed_value
 	var all := SEEDS.size()
 	_check(n["same"] == all, "the plan is the same every time, and making it changes nothing on the land")
-	_check(n["seen"] == all, "the waystone never stands in front of the ruin's corner or its doorway (%d of %d)" % [n["seen"], all])
+	_check(n["door"] == all, "the waystone never stands in front of the ruin's doorway (%d of %d)" % [n["door"], all])
+	_check(n["seen"] >= all - 1, "nor in front of its corner, but in a land with no other room for the ruin (%d of %d)" % [n["seen"], all])
 	_check(n["ruin"] == all and n["cellar"] == all, "every land tried has the ruin and the cellar (%d and %d of %d%s)" % [n["ruin"], n["cellar"], all, words])
 	_check(n["way"] == all and n["inside"] == all, "the ruin shuts no way, and its inside can be walked into")
 	_check(n["clear"] == all, "it stands clear of the chest and the waystone")

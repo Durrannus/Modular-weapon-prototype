@@ -1292,7 +1292,7 @@ func _land() -> void:
 	_check(were.all(func(e): return not is_instance_valid(e)), "and none of it is left standing about")
 	# Goblins: the slingers throw from behind what there is to stand behind, and find their way round the rock.
 	# (A group with two or more: a lone slinger may spend the whole while finding a way round its own brute.)
-	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins", 2)
+	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins", "", 2)
 	home = (goblins["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 260.0, true)
 	q.reset_physics_interpolation()

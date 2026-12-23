@@ -5,6 +5,7 @@
     art/den/nib.png, nib.json      Nib the pup: the approved snow hound's own frames (art/foes/new/, never changed),
                                    made small a block of pixels at a time with a fresh one-pixel outline
     art/items/meat_icon.png, bone_icon.png, shovel_icon.png
+    art/items/den_small.png, den_small.json (the bone and the shovel at 16 and 12 px)
 
     python3 tools/new_art/make_den.py [--preview DIR]
 Run tools/new_art/shrink_png.py on art/den afterwards.
@@ -228,6 +229,43 @@ def icon(name, draw):
     outlined(im).save(f"{ROOT}/art/items/{name}_icon.png")
 
 
+def small_sheet(names):
+    """The 16 px picture of each (a bag's row, a quest's line) and the 12 px one that lies on the ground, two frames,
+    the second with a glint: made small from the icons above, so there is one drawing of each thing."""
+    def less(im, n):
+        im = im.crop(im.getbbox())
+        k = max(im.size) / n
+        w, h = max(1, round(im.width / k)), max(1, round(im.height / k))
+        out = Image.new("RGBA", (n, n))
+        for y in range(h):
+            for x in range(w):
+                box = (int(x * k), int(y * k), max(int(x * k) + 1, int((x + 1) * k)), max(int(y * k) + 1, int((y + 1) * k)))
+                cols = [c for c in im.crop(box).getdata()]
+                solid = [c for c in cols if c[3] > 128]
+                if len(solid) * 2 >= len(cols):
+                    out.putpixel((x + (n - w) // 2, y + n - h - (n - h) // 2), max(set(solid), key=solid.count))
+        return out
+    sheet = Image.new("RGBA", (44, 1 + 17 * len(names)))
+    book = {"note": "Bone and shovel, small: STAND-INS by tools/new_art/make_den.py.", "sprites": {}}
+    for i, name in enumerate(names):
+        im = Image.open(f"{ROOT}/art/items/{name}_icon.png").convert("RGBA")
+        y = 1 + 17 * i
+        sheet.paste(less(im, 16), (1, y))
+        low = less(im, 12)
+        sheet.paste(low, (18, y))
+        lit = low.copy()
+        put = [(x, yy) for yy in range(12) for x in range(12) if low.getpixel((x, yy))[3]]
+        gx, gy = put[len(put) // 3]
+        for q in [(gx, gy), (gx + 1, gy), (gx, gy + 1)]:
+            if q in put:
+                lit.putpixel(q, (244, 236, 214, 255))
+        sheet.paste(lit, (30, y))
+        book["sprites"]["item_" + name] = {"box": [1, y, 16, 16], "size": [16, 16]}
+        book["sprites"]["drop_" + name] = {"box": [18, y, 24, 12], "frames": 2, "frame": [12, 12], "foot": [6, 12]}
+    sheet.save(f"{ROOT}/art/items/den_small.png")
+    json.dump(book, open(f"{ROOT}/art/items/den_small.json", "w"), indent=1)
+
+
 def meat(d):
     d.line((14, 13, 19, 18), fill=BONE[0], width=3); d.ellipse((17, 15, 20, 18), fill=BONE[0]); d.ellipse((15, 18, 18, 21), fill=BONE[1])
     d.ellipse((2, 2, 16, 15), fill=MEAT[1]); d.ellipse((3, 2, 14, 12), fill=MEAT[0])
@@ -268,6 +306,7 @@ def main():
     json.dump(book, open(f"{ROOT}/art/den/den.json", "w"), indent=1)
     nib(preview)
     icon("meat", meat); icon("bone", bone); icon("shovel", shovel)
+    small_sheet(["bone", "shovel"])
     if preview:
         a = Image.open(f"{ROOT}/art/den/den.png"); b = Image.open(f"{ROOT}/art/den/nib.png")
         out = Image.new("RGBA", (max(a.width, b.width) + 90, a.height + b.height + 10), (112, 124, 116, 255))
