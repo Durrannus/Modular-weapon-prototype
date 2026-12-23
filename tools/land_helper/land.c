@@ -5,8 +5,8 @@
  * snow) in GDScript, because it works out every one of 640 x 640 pixels by itself. This file does the same sums,
  * step for step, about twenty times as fast.
  *
- * It is a copy of scripts/highlands/painted_land.gd `_land` (steps 1 to 6 of `paint`), of its `_put`, and of
- * scripts/highlands/land_painter.gd `_light`. The GDScript is still there and is used when this helper's file is
+ * It is a copy of scripts/highlands/painted_land.gd `_land` (steps 1 to 6 of `paint`), of its `_put`, of
+ * scripts/highlands/land_painter.gd `_light`, and of scripts/highlands/granite_paint.gd `_stone`. The GDScript is still there and is used when this helper's file is
  * missing; tests/highlands_helper.gd paints the same chunks both ways and every byte must be the same. So: CHANGE
  * BOTH OR NEITHER, then run build.sh here, which also writes this file's fingerprint into
  * scripts/highlands/land_helper.gd (a helper of another version is never used).
@@ -1010,6 +1010,102 @@ static int64_t light(const void *job) {
 	return 1;
 }
 
+/* Granite's stone in place of grey rock's (granite_paint.gd `_stone`). The job: whole numbers (ox, oy, snowy), numbers
+ * (the wobble), then G and R (which tiles from one before the chunk are granite, and rock: GW x GH), the picture, the
+ * open-or-rock mask, the dug floor, the snow, the grey face, the three tops (grey, copper, tin), the wobble's noise, and
+ * granite's own wall and top. */
+enum { GW = CH + 2, GH = CH + 6 };
+static int64_t granite(const void *job) {
+	const int64_t *I = in(job, 0);
+	const double *A = db(job, 1);
+	const uint8_t *G = rd(job, 2), *R = rd(job, 3), *O = rd(job, 5), *FL = rd(job, 6), *SN = NULL;
+	uint8_t *out = wr(job, 4);
+	const uint8_t *grey_face = rd(job, 8), *grey = rd(job, 9), *copper_top = rd(job, 10), *tin_top = rd(job, 11), *nC = rd(job, 12);
+	const uint8_t *wall = rd(job, 13), *top = rd(job, 14);
+	if (!I || !A || !G || !R || !out || !O || !FL || !grey_face || !grey || !copper_top || !tin_top || !nC || !wall || !top)
+		return -1;
+	const int64_t ox = I[0], oy = I[1];
+	if (I[2]) {
+		SN = rd(job, 7);
+		if (!SN)
+			return -1;
+	}
+	const double a_wob = A[0], DARK = 7.0;
+	for (int ty = 0; ty < CH; ty++)
+		for (int tx = 0; tx < CH; tx++) {
+			int c = (ty + 1) * GW + tx + 1, near = 0;
+			for (int j = -1; j < 4; j++)
+				for (int i = -1; i < 2; i++)
+					near |= G[c + j * GW + i];
+			if (!near || (!R[c] && !R[c + GW]))
+				continue;
+			for (int u = 0; u < T; u++) {
+				int64_t x = tx * T + u, rx = x + PL, bottom = (ty + 1) * T + PL, foot = -1, last = mini(bottom + ORE_UP, RH);
+				for (int64_t ry = bottom; ry < last; ry++)
+					if (O[ry * RW + rx] == 1) {
+						foot = ry;
+						break;
+					}
+				for (int v = T - 1; v >= 0; v--) {
+					int64_t y = ty * T + v, ry = y + PL;
+					if (O[ry * RW + rx] == 1) {
+						foot = ry;
+						continue;
+					}
+					int64_t p = y * PX + x;
+					uint8_t *o = out + p * 4;
+					int a = o[3], cr = o[0], cg = o[1], cb = o[2], is_top = a >= TOP_LOW;
+					if (a == 255 || a == 0 || (is_top && cr + cg + cb <= 24) || (SN && SN[p] == 1))
+						continue;
+					int64_t wx = ox + x, wy = oy + y, ni = (((wy & 511) << 9) | (wx & 511)) * 3;
+					int64_t wob = roundi((double)(nC[ni] - 128) * a_wob);
+					int64_t up = foot >= 0 ? foot - ry : ORE_UP + 1;
+					int64_t gx = clampi(x + wob + T, 0, GW * T - 1) / T, gy = 0;
+					if (up <= (is_top ? ORE_UP - 14 + roundi((double)(nC[ni + 1] - 128) * 0.1) : ORE_UP)) {
+						gy = clampi((foot - 1 - PL) / T + 1, 0, GH - 1);
+						if (!R[gy * GW + gx]) {
+							gx = tx + 1;
+							if (!R[gy * GW + gx])
+								gy = maxi(gy - 1, 0);
+						}
+					} else
+						gy = clampi(y + roundi((double)(nC[ni + 1] - 128) * a_wob) + T, 0, GH * T - 1) / T;
+					if (G[gy * GW + gx] == 0)
+						continue;
+					if (is_top) {
+						int64_t ti = ((((wy + 133) & 511) << 9) | ((wx + 71) & 511)) * 4;
+						double now = (double)(cr + cg + cb) / 3.0 - DARK;
+						double was = (double)(grey[ti] + grey[ti + 1] + grey[ti + 2]) / 3.0 - DARK;
+						if (cr > cb + 10) {
+							double t2 = (double)(tin_top[ti] + tin_top[ti + 1] + tin_top[ti + 2]) / 3.0 - DARK;
+							double t3 = (double)(copper_top[ti] + copper_top[ti + 1] + copper_top[ti + 2]) / 3.0 - DARK;
+							was = fabs(now - t2) < fabs(now - t3) ? t2 : t3;
+						}
+						double k = clampf(now / maxf(was, 4.0), 0.0, 1.25);
+						for (int n = 0; n < 3; n++)
+							o[n] = (uint8_t)mini((int64_t)((double)top[ti + n] * k + DARK * maxf(1.0 - k, 0.0)), 255);
+					} else {
+						int64_t row = clampi(FACE_H - up, 0, FACE_H - 1), s = (row * 512 + ((wx + 300) & 511)) * 4;
+						int gone = foot - PL < PX && foot >= PL && FL[(foot - PL) * PX + x] == 2;
+						if (row >= FACE_H - FOOT && !gone && cg > cb + 12 && cg >= cr - 4)
+							continue;
+						double was = maxf((double)(grey_face[s] + grey_face[s + 1] + grey_face[s + 2]), 24.0);
+						double k = row > 6 ? 1.0 : clampf((double)(cr + cg + cb) / was, 0.45, 1.15);
+						double nr = (double)wall[s] * k, ng = (double)wall[s + 1] * k, nb = (double)wall[s + 2] * k;
+						if (gone && ng > nb + 12.0) {
+							nr = nb * 0.9;
+							ng = nb * 0.92;
+						}
+						o[0] = (uint8_t)(int64_t)nr;
+						o[1] = (uint8_t)(int64_t)ng;
+						o[2] = (uint8_t)(int64_t)nb;
+					}
+				}
+			}
+		}
+	return 1;
+}
+
 /* ---- What Godot sees ---------------------------------------------------------------------------------------- */
 
 typedef int64_t (*Work1)(const void *);
@@ -1084,6 +1180,7 @@ static void start(void *data, GDExtensionInitializationLevel level) {
 	method("land", land, call_job, 1);
 	method("put", put, call_job, 1);
 	method("light", light, call_job, 1);
+	method("granite", granite, call_job, 1);
 }
 
 static void stop(void *data, GDExtensionInitializationLevel level) {

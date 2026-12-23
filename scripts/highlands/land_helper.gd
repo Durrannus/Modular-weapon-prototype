@@ -14,7 +14,7 @@ const NAME := "aldervast_land"
 const CLASS := "AldervastLand"
 ## The fingerprint of tools/land_helper/land.c the helper was built from (build.sh writes it): a file left over from
 ## another version is not used.
-const ID := 230082758765420
+const ID := 237826640806892
 ## The painter's kit in the order land.c reads it (its J_ names): what stays the same from chunk to chunk is laid in
 ## once by painted_land.gd (`lay_kit`); the rest is a job's own.
 enum { INTS, NUMS, KG, DP, NA, NB, NC, GRASS_A, GRASS_B, GRASS_C, EARTH, FLOOR, FACE, FOOT, TOP_G, TOP_C, TOP_T, GREY_L,
@@ -124,3 +124,8 @@ static func put(at: PackedInt64Array, src: PackedByteArray, out: PackedByteArray
 ## The lamps' light (land_painter.gd `_light`) laid into the picture's bytes.
 static func light(ints: PackedInt64Array, nums: PackedFloat64Array, tiles: PackedByteArray, out: PackedByteArray, fl: PackedByteArray) -> bool:
 	return int(ClassDB.class_call_static(CLASS, "light", [ints, nums, tiles, out, fl])) >= 0
+
+
+## Granite's stone laid over the grey (granite_paint.gd `_stone`, the same answer). False if the helper would not.
+static func granite(job: Array) -> bool:
+	return int(ClassDB.class_call_static(CLASS, "granite", job)) >= 0

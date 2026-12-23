@@ -30,6 +30,7 @@ const POCKET_EACH := 44
 const POCKET_R := [1.7, 3.4]       # a lump's least and most half-width, in tiles
 const SITE_ROOM := 9.0             # tiles past a named place's own half-width that stay plain rock
 static var RICH_COINS := 1.5       # a chest behind granite holds this many times the coins and Memory
+const CRACK_ROOM := 14.0           # tiles from the Fault's crack that stay plain rock
 const MAKE := "bronze"             # the pickaxe that breaks it
 const WORDS := "Granite. Only a bronze pickaxe breaks it."
 
@@ -134,6 +135,12 @@ static func _named(m: LandMap) -> Array:
 			out.append([p["at"], r + SITE_ROOM])
 		if site.get("at") is Vector2:
 			out.append([site["at"], r + SITE_ROOM])
+		# The Fault is a long crack with falls of rock across it that any pickaxe must get through: all of it stays plain.
+		var line: Array = site.get("line", [])
+		for i in range(1, line.size()):
+			var long: float = (line[i - 1] as Vector2).distance_to(line[i])
+			for n in ceili(long / 4.0) + 1:
+				out.append([(line[i - 1] as Vector2).lerp(line[i], minf(float(n) * 4.0 / maxf(long, 1.0), 1.0)), CRACK_ROOM])
 	return out
 
 

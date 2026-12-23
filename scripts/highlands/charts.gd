@@ -840,7 +840,8 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			r.position.x = clampf(r.position.x, dest.position.x, maxf(dest.end.x - size.x, dest.position.x))
 			var overlap := 0.0
 			for q in placed:
-				overlap += (q["rect"] as Rect2).intersection(r).get_area()
+				# (Two names side by side keep a gap between them, or "Echo Gorge" and "Smoke" read as one.)
+				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 0.0).intersection(r).get_area()
 			if overlap < least:
 				least = overlap
 				best = r

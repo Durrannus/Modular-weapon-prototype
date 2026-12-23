@@ -121,13 +121,19 @@ def small_sheet(icons):
 
 
 def lighter(im):
-    """The rug's own drawing, its darks lifted and everything warmer: a pale goat hide."""
+    """The rug's own drawing, its darks lifted and everything warmer: a pale goat hide. Its black outline stays."""
     im = im.convert("RGBA")
+    was = im.copy().load()
     px = im.load()
+
+    def edge(x, y):
+        return any(not (0 <= x + i < im.width and 0 <= y + j < im.height) or was[x + i, y + j][3] == 0
+                   for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+
     for y in range(im.height):
         for x in range(im.width):
             r, g, b, a = px[x, y]
-            if a:
+            if a and not edge(x, y):
                 px[x, y] = (min(255, round(68 + r * 1.45)), min(255, round(58 + g * 1.42)), min(255, round(42 + b * 1.32)), a)
     return im
 

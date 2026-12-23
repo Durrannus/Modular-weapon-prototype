@@ -156,6 +156,8 @@ func leave(from: String, i: int) -> bool:
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
 	screen.open(i, to, from)
+	if game.ui != null and game.ui.root != null:
+		game.ui.root.queue_redraw()      # (the world stands still now: its words by the stone are taken off, not left over the list)
 	return true
 
 

@@ -3,9 +3,10 @@ extends RefCounted
 ## "Push them in"; art/highlands/painted/face_granite.png and top_granite.png, cut by tools/new_art/cut_granite.py), laid
 ## over the plain rock of a chunk's picture where the rock is granite (granite.gd says where).
 ##
-## Static, and run on the PAINTING THREADS: painted_land.gd `paint` calls `lay` once its rock is painted (by the land
-## helper or by itself: the C knows nothing of granite, and needs to know nothing) and before anything is dressed over
-## it, on its own frozen copy of the map. Each pixel of rock keeps the shade the painter gave it (the fade into black,
+## Static, and run on the PAINTING THREADS: painted_land.gd `paint` calls `lay` once its rock is painted and before
+## anything is dressed over it, on its own frozen copy of the map. Every pixel is gone over, which took GDScript up to a
+## tenth of a second a chunk, so the land helper does it where there is one (land.c `granite`, the same bytes; change
+## both or neither), and `_stone` here only without it. Each pixel of rock keeps the shade the painter gave it (the fade into black,
 ## the lip, the lit rim, the shadow at a foot) and takes granite's stone in place of grey rock's, so no light, edge or
 ## outline moves, and the alpha the light is worked out from is not touched. A wall is granite by the tile it hangs from,
 ## a top by the tile it is or, over a wall, by the wall's: the painter's own rule for ore. Snow lies over granite as over
@@ -13,6 +14,7 @@ extends RefCounted
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Helper := preload("res://scripts/highlands/land_helper.gd")
 
 const T := 40                     # (painted_land.gd's own numbers: tests/highlands_getabout.gd checks they agree)
 const CH := 16
@@ -21,12 +23,15 @@ const PL := 80
 const PB := 140
 const RW := PX + PL * 2
 const RH := PX + PL + PB
+const W := CH + 2                  # the tiles looked at: one before the chunk to one past it, and six below
+const H := CH + 6
 const FACE_H := 64
 const FOOT := 12
 const ORE_UP := 110               # how far above a wall's foot its own top reaches
 const TOP_LOW := 200              # a top's alpha is this or more (and under 255), a wall's 1 to 199
 const DARK := 7.0                 # the black deep in the rock
 
+static var ON := true                       # (a switch for the tests: false and `_stone` here does it)
 static var ready := false
 static var wall := PackedByteArray()        # 512 x 64 RGBA
 static var top := PackedByteArray()         # 512 x 512 RGBA
@@ -57,21 +62,31 @@ static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray, f
 		return
 	var x0 := cx * CH
 	var y0 := cy * CH
-	# Which tiles round the chunk are granite, and which of the chunk's could show any.
-	const W := CH + 2
-	const H := CH + 6
+	# Which tiles round the chunk (from one before it) are granite, and which are rock at all.
 	var G := PackedByteArray()
 	G.resize(W * H)
 	var any := false
 	for j in H:
 		for i in W:
-			if m.is_granite(x0 - 1 + i, y0 - 1 + j):
+			if granite.has((y0 - 1 + j) * LandMap.SIZE + x0 - 1 + i) and m.is_granite(x0 - 1 + i, y0 - 1 + j):
 				G[j * W + i] = 1
 				any = true
 	if not any:
 		return
-	var ox := x0 * T
-	var oy := y0 * T
+	var R := PackedByteArray()
+	R.resize(W * H)
+	for j in H:
+		for i in W:
+			R[j * W + i] = 1 if m.is_rock(x0 - 1 + i, y0 - 1 + j) else 0
+	var tops: Array = painter["tops"]
+	if ON and Helper.quick() and Helper.granite([PackedInt64Array([x0 * T, y0 * T, 0 if snow_px.is_empty() else 1]), PackedFloat64Array([painter["wob"]]), G, R,
+			out, O, floor_px, snow_px, painter["face"], tops[0], tops[1], tops[2], painter["noise"], wall, top]):
+		return
+	_stone(x0 * T, y0 * T, G, R, out, O, floor_px, snow_px, painter)
+
+
+## The same, pixel by pixel, for a chunk whose first pixel is (ox, oy) of the land.
+static func _stone(ox: int, oy: int, G: PackedByteArray, R: PackedByteArray, out: PackedByteArray, O: PackedByteArray, floor_px: PackedByteArray, snow_px: PackedByteArray, painter: Dictionary) -> void:
 	var grey_face: PackedByteArray = painter["face"]
 	var tops: Array = painter["tops"]
 	var grey: PackedByteArray = tops[0]
@@ -89,7 +104,7 @@ static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray, f
 				for i in range(-1, 2):
 					if G[c + j * W + i] == 1:
 						near = true
-			if not near or not m.is_rock(x0 + tx, y0 + ty) and not m.is_rock(x0 + tx, y0 + ty + 1):
+			if not near or R[c] == 0 and R[c + W] == 0:
 				continue
 			for u in T:
 				var x := tx * T + u
@@ -131,9 +146,9 @@ static func lay(m, cx: int, cy: int, out: PackedByteArray, O: PackedByteArray, f
 					var gy := 0
 					if up <= (ORE_UP - 14 + roundi(float(int(nC[ni + 1]) - 128) * 0.1) if is_top else ORE_UP):
 						gy = clampi((foot - 1 - PL) / T + 1, 0, H - 1)
-						if not m.is_rock(x0 - 1 + gx, y0 - 1 + gy):
+						if R[gy * W + gx] == 0:
 							gx = tx + 1        # (the wall bulges a little past its tile)
-							if not m.is_rock(x0 - 1 + gx, y0 - 1 + gy):
+							if R[gy * W + gx] == 0:
 								gy = maxi(gy - 1, 0)
 					else:
 						gy = clampi(y + roundi(float(int(nC[ni + 1]) - 128) * a_wob) + T, 0, H * T - 1) / T

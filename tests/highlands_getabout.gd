@@ -11,6 +11,8 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const GranitePaint := preload("res://scripts/highlands/granite_paint.gd")
+const Helper := preload("res://scripts/highlands/land_helper.gd")
+const LandPainter := preload("res://scripts/highlands/land_painter.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -251,7 +253,45 @@ func _granite() -> void:
 	_check(not map.is_rock(again.x, again.y), "and with a full inventory it still breaks")
 	# The painter's copy has it, and a chunk with none is not touched.
 	_check(map.frozen().granite.size() == map.granite.size(), "the painters see it")
+	# The Fault's crack stays plain from end to end, whatever is built on it.
+	var line: Array = map.sites["fault"]["line"]
+	var near := 0
+	for k in map.granite:
+		var at := Vector2(int(k) % LandMap.SIZE + 0.5, int(k) / LandMap.SIZE + 0.5)
+		if at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[0], line[1])) < Granite.CRACK_ROOM - 6.0:
+			near += 1
+	_check(near == 0, "no granite by the Fault's crack, whose rockfalls any pickaxe digs (%d)" % near)
+	_same_stone(map)
 	await _end(g)
+
+
+## Every chunk with granite in it, its stone laid by the land helper and by the script: the same bytes. (Some were dug a
+## moment ago, some lie in the snow.) What granite adds to a chunk's painting is printed.
+func _same_stone(map: LandMap) -> void:
+	if not Helper.quick():
+		print("  (no land helper here: the script paints alone)")
+		return
+	var chunks := {}
+	for k in map.granite:
+		chunks[Vector2i(int(k) % LandMap.SIZE / GranitePaint.CH, int(k) / LandMap.SIZE / GranitePaint.CH)] = true
+	var wrong: Array = []
+	var took := [0, 0, 0]                       # by the helper, by the script, with no granite at all
+	var all: Dictionary = map.granite
+	for c: Vector2i in chunks:
+		var got: Array = []
+		for how in 3:
+			GranitePaint.ON = how == 0
+			map.granite = all if how < 2 else {}
+			var t0 := Time.get_ticks_usec()
+			var img: Image = PaintedLand.paint(map, c.x, c.y, LandPainter.art, LandPainter.sheets)["img"]
+			took[how] += Time.get_ticks_usec() - t0
+			got.append(img.get_data())
+		if got[0] != got[1]:
+			wrong.append(c)
+	GranitePaint.ON = true
+	map.granite = all
+	_check(chunks.size() > 100 and wrong.is_empty(), "%d chunks with granite are painted the same by the land helper and by the script, to the byte (%s differ)" % [chunks.size(), str(wrong)])
+	print("  granite adds %.1f ms a chunk with the helper, %.1f without" % [float(took[0] - took[2]) / 1000.0 / chunks.size(), float(took[1] - took[2]) / 1000.0 / chunks.size()])
 
 
 # --- The waystones --------------------------------------------------------------------------------
@@ -305,6 +345,7 @@ func _stones() -> void:
 	_check(ways.words(q) == "Travel by waystone" and ways.places("quarry").size() == 3 and ways.places("forge").size() == 3, "a lit stone leads to all the others and to the forge")
 	ways.use(q, 0)
 	_check(ways.screen.is_open and paused and not folk.travelling() and str(ways.screen.places[0]["name"]) == "The forge", "now you choose, and the game stands still")
+	_check(bool(g.ui.covered.call()), "and the words by the stone are not drawn under the list")
 	_check(ways.screen.box().size.y <= 330.0 and ways.screen.far_words(ways.screen.places[0]).contains("tiles"), "each says how far it lies (%s)" % ways.screen.far_words(ways.screen.places[0]))
 	ways.screen.stay()
 	_check(not paused and not folk.travelling(), "B stays where you are")
