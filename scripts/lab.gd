@@ -64,6 +64,7 @@ const SCRIPTS := {
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
 	"wyrm": "res://scripts/foes/wyrm.gd",
+	"deep": "res://scripts/highlands/deep_quarry.gd",
 	"crown": "res://scripts/highlands/crown.gd",
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
@@ -1104,6 +1105,9 @@ static func _build_rows() -> void:
 	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
+	g = "The Deep Quarry (Highlands)"
+	_add(p, g, "Everybody gone or down: it goes back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

@@ -16,15 +16,17 @@ const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 # --- Numbers (the lab's) ---
 static var HP := 750.0
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
-static var TOUCH := 0.20             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.25            # what bursting up under somebody does
+# (Before what they wear and the player's own HURT_SHARE: in the best armour there is, plate of copper, a breach takes
+# about a quarter of their health, as the Bible says, and its head a fifth. In nothing, a third and a bit over a quarter.)
+static var TOUCH := 0.39             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.49            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
 static var CRACK_TIME := 1.0         # from the first crack to the burst: the time to get out
 static var SPIT_TELL := 0.75         # it rears up, mouth open
 static var SPIT_OPEN := 1.3          # it hangs there after spitting: the time to hit it
-static var BLOB_HURT := 6.0
+static var BLOB_HURT := 8.0
 static var POOL_LIFE := 6.0
 static var POOL_HURT := 2.5          # each half second in it
 static var MORE_RINGS := 0.35        # one blow over several rings: the first counts whole, each other one this much

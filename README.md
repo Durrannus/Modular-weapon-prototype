@@ -561,7 +561,7 @@ The Bible: *"Fast travel for every player, not a perk. Old keeper stones found b
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): which places have a stone; every cost, 80 tiles measured in a straight line, 42 tiles of map; hound fangs, one from every cliff hound; no going back to live by a mended stone, and its two exceptions; going at once when there is one way to go; the marks; when Pip says his line; where granite lies, how much, two blows, what the chests behind it hold; crushed granite as rubble that is left lying when the inventory is full; the prices of the boots and the bottle, and 5%.
 
-**Not built:** the Deep Quarry's shaft; Feathered Boots; a character's boots drawn on them.
+**Not built:** Feathered Boots; a character's boots drawn on them.
 
 **Stand-ins, on the proper-art list:** the small pictures of crushed granite, the bottle, the fang and the boots (`tools/new_art/make_getabout.py`); the stones' marks on the maps; the lighter rug.
 
@@ -787,14 +787,39 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## The Deep Quarry (the places builder's tenth batch, 23 December; no version number yet)
+
+The Bible: *"The lair sits behind a sealed shaft at the back of the Old Quarry, blocked by granite (needs a bronze pick),
+so players see it early and come back geared up. Pip warns about it."* *"A circular chamber walled in granite."*
+
+- **The shaft.** Old timbers round a mouth in the rock near the Old Quarry, boards nailed across it, a long thing winding
+  out of a hole cut in the board. Behind the boards is granite, two tiles deep. The way in is walled in granite too, so
+  no lesser pickaxe gets round it. Look at the boards with E (A). Pip has a word about it the next time you speak to him.
+- **The round.** A lantern-lit way leads to a round chamber nineteen tiles across, lanterns all round it, the floor
+  broken open and filled in again. Its light covers the whole floor, so all of the Wyrm is seen wherever it goes.
+- **The fight.** Walk well in and the floor moves; a moment later it comes. Its health is the bar at the top of the
+  screen, as Rattlecrown's. It keeps to its round even if you dig the granite walls wider (which the Bible wants you to
+  be able to), but its acid comes as far as there is floor. Nothing can be built in there.
+- **Leaving.** Nothing shuts behind you. Everybody gone, or everybody down, for four seconds, and it goes back under,
+  and its acid dries up. The next time it is whole. Saving in the middle of the fight is the same: it is asleep again.
+- **The reward.** It falls once in a world. Then the wall behind it opens on a small room with a chest (one of the ten or
+  so places a unique weapon may lie; good hidden-room loot when it doesn't) and everybody gets 150 Memory.
+- **Every world has one**, worlds you already have too. In most of them the shaft looks at you; in a few it is in a wall
+  to the side, and is seen end on.
+- **In the lab:** Bosses > The Shale Wyrm (Start takes you there, no digging needed), and two numbers on its own page.
+- **How hard it is:** the computer fought it with every bronze weapon, in copper plate, with no potions:
+  `tests/bot/wyrm_duel.gd` (the numbers are in the batch's hand-over).
+- **All its pictures are stand-ins** (`tools/new_art/make_deep.py`), and so is its music (the old cave boss's).
+- Checked by `tests/highlands_deep.gd`, in `tests/run.sh`'s Highlands.
+
 ## The Shale Wyrm (the places builder's ninth batch, 23 December; no version number yet)
 
-The optional boss under the Old Quarry (the Bible, "Shale Wyrm and the Deep Quarry"). This is the Wyrm alone: its
-Deep Quarry is built after it. Until then it is met only in the test arena (the lab's Spawn and Bosses pages).
+The optional boss under the Old Quarry (the Bible, "Shale Wyrm and the Deep Quarry"). Where it lives is the next
+section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 - **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
   over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
-- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it.
+- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it (in full copper plate).
 - **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
   quarter of your health if you are still in the ring.
 - **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
@@ -2824,7 +2849,9 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
 
-**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head; every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; six for a gob and two and a half each half second in a pool; going through the floor only, not the walls.
+**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
+
+**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head (both in full copper plate; about a third and a bit over a quarter in nothing); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 

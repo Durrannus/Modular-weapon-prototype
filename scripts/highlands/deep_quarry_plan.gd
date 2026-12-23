@@ -311,6 +311,13 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 	var hoard: Dictionary = plan["hoard"]
 	var room: Rect2i = hoard["room"]
 	map.keeps.append(room.grow(1))           # (nobody digs into the hoard before the Wyrm has fallen)
+	# (Whatever grew before the shaft's mouth is gone: it is walked through.)
+	var side := Vector2i(absi((plan["dir"] as Vector2i).y), absi((plan["dir"] as Vector2i).x))
+	for t in map.things.duplicate():
+		var at := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
+		if at in [plan["front"], plan["front"] + side, plan["front"] - plan["dir"], plan["front"] + side - plan["dir"]]:
+			map.things.erase(t)
+			LandMap._take_out(map._things_by_chunk, map.chunk_key(at.x / LandMap.CHUNK, at.y / LandMap.CHUNK), t)
 	var things: Array = []
 	var lamps: Array = []
 	var mid: Vector2i = plan["middle"]
@@ -346,11 +353,12 @@ static func _veil(map: LandMap, tiles_: Array, things: Array, lamps: Array, wall
 
 
 ## Its shell is granite (granite.gd's `LandMap.granite`), whatever ore the land had there. After Granite.lay.
-static func harden(map: LandMap, plan: Dictionary) -> void:
+## `leave`: tiles that stay as they are (another place's way); so does everything under another place's veil.
+static func harden(map: LandMap, plan: Dictionary, leave := {}) -> void:
 	if not bool(plan.get("ok", false)):
 		return
 	for t: Vector2i in plan["ring"]:
-		if LandMap.rocky(map.kind(t.x, t.y)):
+		if LandMap.rocky(map.kind(t.x, t.y)) and not leave.has(t) and int(map.veil_of.get(_i(t), plan["veil"])) >= int(plan["veil"]):
 			map.kinds[_i(t)] = LandMap.ROCK
 			map.granite[_i(t)] = true
 

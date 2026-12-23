@@ -227,7 +227,7 @@ func _moves() -> void:
 		await physics_frame
 	_check(absf(float(t) / 60.0 - Wyrm.CRACK_TIME) < 0.1 and held, "it gives its warning first (%.2f s)" % (float(t) / 60.0))
 	await _frames(3)
-	_check(is_equal_approx(p.hp, hp - p.max_hp * Wyrm.BREACH), "the burst takes a quarter of their health (%.0f)" % (hp - p.hp))
+	_check(is_equal_approx(p.hp, hp - p.max_hp * Wyrm.BREACH), "the burst takes its share of their health (%.0f, before what they wear)" % (hp - p.hp))
 	var high := 0.0
 	for i in 90:
 		high = maxf(high, w.z)
@@ -252,7 +252,7 @@ func _moves() -> void:
 	await _until(func(): return w.mode == "weave" and w.z > 10.0)
 	p.global_position = w.foot + w.dir * 60.0
 	await _until(func(): return p.hp < p.max_hp, 40)
-	_check(is_equal_approx(p.hp, p.max_hp * (1.0 - Wyrm.TOUCH)), "running into its head takes a fifth of their health (%.0f left)" % p.hp)
+	_check(is_equal_approx(p.hp, p.max_hp * (1.0 - Wyrm.TOUCH)), "running into its head takes its share too (%.0f left)" % p.hp)
 	await _close(g)
 
 

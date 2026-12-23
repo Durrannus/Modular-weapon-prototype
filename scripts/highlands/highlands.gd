@@ -286,7 +286,7 @@ func lay_land() -> void:
 	# which is on hold, has none.)
 	if not Net.online():
 		Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
-		DeepPlan.harden(map, deep_plan)          # (all round the Deep Quarry, and its sealed shaft)
+		DeepPlan.harden(map, deep_plan, FaultPlan.ways(fault_plan))          # (all round the Deep Quarry, and its sealed shaft)
 		# (The waystones stand clear of all that. Nothing on the land changes for them.)
 		var spoken: Array = chest_tiles.duplicate()
 		for f in find_plan:

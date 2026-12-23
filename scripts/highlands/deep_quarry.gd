@@ -31,7 +31,7 @@ const STIRS := 1.7                   # seconds from its stirring to its first mo
 const OPENS := 1.3                   # and from its last ring's fall to the hoard's opening
 
 static var GIVE_UP := 4.0            # seconds with nobody in the round, or everybody down: it goes back under
-static var MEMORY := 120             # for each player, when it falls
+static var MEMORY := 150             # for each player, when it falls
 
 const SAYS := {
 	"first": "An old shaft, boarded up. Behind the boards it is filled with granite.",
@@ -69,6 +69,11 @@ func is_open() -> bool:
 
 func hoard_open() -> bool:
 	return ok() and map.opened.has(int(plan["hoard"]["veil"]))
+
+
+## Has somebody seen the shaft, with what is behind it still there? (Pip has a word to say about it: folk.gd.)
+func warns() -> bool:
+	return ok() and _seen and not beaten
 
 
 func fighting() -> bool:
@@ -204,10 +209,10 @@ func _bring() -> void:
 	wyrm = Wyrm.new()
 	wyrm.position = home
 	wyrm.home = home
-	wyrm.show_bar = false                # (its health is the bar at the top of the screen, as Rattlecrown's)
 	wyrm.floor_at = _is_floor
 	wyrm.add_to_group("unlit")           # (as he is, it is never dimmed by the light)
 	world.add_child(wyrm)
+	wyrm.show_bar = false                # (its health is the bar at the top of the screen, as Rattlecrown's)
 	wyrm.died.connect(_on_fell)
 	if game != null and "ui" in game and game.ui != null:
 		game.ui.boss = wyrm

@@ -953,7 +953,10 @@ func talk(i: int) -> void:
 			Sfx.play(game, "pickup", -8.0, 1.0)
 			game.save_now())
 	elif pip >= 3 and not shop.is_open:
-		if not shop_open():
+		if _shaft_seen():
+			found["shaft_warned"] = true
+			_say(SHAFT_LINES, [], func(): game.save_now())
+		elif not shop_open():
 			_say(room_words(), [])
 		elif room_bed >= 0 and not found.has("room_thanks"):
 			found["room_thanks"] = true
@@ -963,6 +966,16 @@ func talk(i: int) -> void:
 			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i))
 		else:
 			shop.open(i)
+
+
+## The Old Quarry's boarded shaft (deep_quarry.gd). The Bible: "Pip warns about it": once, the first time he is spoken to
+## after somebody has seen it, while what lives down there is still there. (Claude's words, not voiced.)
+const SHAFT_LINES := ["You saw the boarded shaft at the old quarry? Leave it boarded. Something long lives under there, and it goes through stone like I go through soup.",
+	"If you must go down, go with bronze in your hands. Nothing less breaks that rock. Nothing less hurts what's behind it."]
+
+
+func _shaft_seen() -> bool:
+	return "deep" in game and game.deep != null and game.deep.warns() and not found.has("shaft_warned")
 
 
 # --- His room (helpers.gd) --------------------------------------------------------------------
