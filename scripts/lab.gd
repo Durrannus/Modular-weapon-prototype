@@ -74,6 +74,7 @@ const SCRIPTS := {
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
 	"nib": "res://scripts/highlands/nib.gd",
+	"gorge": "res://scripts/highlands/gorge.gd",
 }
 
 ## How a number is shown and stepped:
@@ -842,6 +843,11 @@ static func _build_rows() -> void:
 	_add(p, g, "A cache's coins, at most", "nib:CACHE_COINS_MAX", "n", 1.0, 0.0, 500.0)
 	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "Echo Gorge's bells"
+	_add(p, g, "Between two notes of the tune", "gorge:NOTE_GAP", "s", 0.05, 0.2, 4.0)
+	_add(p, g, "The echo, as a share of the sound", "gorge:ECHO", "%", 0.02, 0.0, 0.9)
+	_add(p, g, "The echo comes after", "gorge:ECHO_AFTER", "s", 0.02, 0.05, 0.7)
+	_add(p, g, "A wrong bell can bring new hounds every", "gorge:COME_AGAIN", "s", 5.0, 0.0, 600.0)
 
 	p = "Inventory"
 	g = "What everybody carries"

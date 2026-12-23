@@ -494,6 +494,10 @@ func _placing() -> void:
 		hole["state"] = "dug"
 		_check(b._zone(hole["tile"]) == "", "dug up, the ground is anybody's")
 		hole["state"] = ""
+	if g.gorge != null and g.gorge.ok():
+		var bell: Vector2i = g.gorge.plan["bells"][0]["tile"]
+		_check(b.why_not("wall_wood", bell) == "Not here" and b.why_not("wall_wood", g.gorge.plan["great"]) == "Not here"
+			and b.why_not("floor_plank", g.gorge.plan["alcove"]["front"]) == "Not here", "nor by a bell of Echo Gorge, or before its alcove")
 	if g.watchpost != null and g.watchpost.ok():
 		var step := Vector2i((g.watchpost.door_at() / TILE).floor())
 		_check(b.why_not("wall_wood", step + Vector2i(0, 1)) == "Not here", "nor on the step of the Watchpost's cellar door")
