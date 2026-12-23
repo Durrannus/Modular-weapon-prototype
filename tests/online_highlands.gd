@@ -27,6 +27,7 @@ const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Debug := preload("res://tests/bot/debug.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -164,6 +165,7 @@ func _make_game(_mode: String) -> void:
 func _watch() -> void:
 	if over:
 		return
+	_listen()
 	if state != null and session.tick % 20 == 0:
 		state.take(session.tick, g)
 	if session.desynced and state == null:
@@ -215,6 +217,29 @@ var fiddling := false
 
 func _me():
 	return g.players[me]
+
+
+var heard := {}                 # the recorded sounds this copy played: name -> how often (it plays only what its own player hears)
+var _ringing := {}
+var _off := 0                   # ticks on end it has listened from somewhere else than its own player's place
+var _off_most := 0
+
+
+## Whether this copy hears with its own player's ears, and what it has played (scripts/sounds.gd).
+func _listen() -> void:
+	var who = g.room.doubles.get(me, g.players[me]) if g.room != null else g.players[me]
+	if is_instance_valid(who):
+		_off = 0 if Sounds.ears.size() == 1 and (Sounds.ears[0] as Vector2).distance_to(who.global_position) < 2.0 * TILE else _off + 1
+		_off_most = maxi(_off_most, _off)
+	var now := {}
+	for crowd in Sounds._on:
+		for p in Sounds._on[crowd]:
+			if is_instance_valid(p):
+				now[p.get_instance_id()] = true
+				if not _ringing.has(p.get_instance_id()):
+					var name := str(p.get_meta("sound", "?"))
+					heard[name] = int(heard.get(name, 0)) + 1
+	_ringing = now
 
 
 func _aim(at: Vector2) -> void:
@@ -1209,6 +1234,10 @@ func _report(ok: bool) -> void:
 	if session.desynced:
 		print("FAIL: the two games went out of sync")
 		ok = false
+	if _off_most > 5 or heard.is_empty():
+		print("FAIL: %s, %d ticks on end away from its own player's ears, %d kinds of sound heard" % [role, _off_most, heard.size()])
+		ok = false
+	print("[%s] heard with its own ears: %s" % [role, ", ".join(heard.keys().map(func(k): return "%s %d" % [k, heard[k]]))])
 	var hp: Array = g.players.map(func(p): return roundi(p.hp))
 	print("[%s] did: %s" % [role, ", ".join(done.keys().map(func(k): return "%s %d" % [k, done[k]]))])
 	print("[%s] %s at tick %d (waited on %d frames, %.0f s on the clock), health %s, last checksum %d" % [role, "ok" if ok else "FAILED", session.tick, session.waits, float(Time.get_ticks_msec() - started) / 1000.0, hp, int(session._hashes.get(session._last_hash_tick, 0))])

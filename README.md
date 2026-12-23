@@ -581,7 +581,7 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## The recorded sounds (the places builder, 23 December; no version number yet)
+## The recorded sounds (version 157, 23 December)
 
 Darren: *"U can do sounds yes"*, and of which ones: *"You pick and I'll change if needed when testing"*. 68 sounds in 125
 recordings are in the game: voices without words for the goblins, the hounds, Nib, the keeper's ghost, the forge guardian
@@ -736,6 +736,15 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 157 in short: the recorded sounds (23 December)
+
+Darren, 23 December: *"You pick and I'll change if needed when testing"*.
+
+- **68 sounds with recordings of their own**, in 125 takes: goblins, hounds, Nib, the keeper's ghost, the forge guardian and the two of you have voices without words; the Shale Wyrm has its own sounds and its own music; streams, waterfalls, bells, kegs, the forge room, weapons and potions sound like themselves.
+- **The lab's Sounds page** plays each one, take by take, and turns it down or up. Say the name and the take you don't like.
+- **A crowd is not a noise**, far off is quieter, and online each computer plays its own.
+- Which plays when, and what is still made in code, is under "The recorded sounds".
 
 ## Version 156 in short: enemies choose who to go for, and hounds take turns (23 December)
 
@@ -3818,6 +3827,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 These are Claude's, and Darren can overturn any of them.
 
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
+
+**The recorded sounds (version 157).** Which takes are used, when each one plays, how loud it is, how many are heard at once and how far off: all Claude's (Darren: "You pick and I'll change if needed when testing"). Where they differ from the sounds' own notes is under "The recorded sounds".
 
 **Who the enemies go for (version 156).** The tenth of its health (a boss 2%) before threat turns an enemy, the 25% lead and the 1.5 s; that it stays on the Warden after a taunt until then; that a shaman's bats and one hound in three go for the back line with the slingers, but not the pack's leader; every third big move of a boss for another player, and the Wyrm's spit for the furthest; a burn counts for the last player who set it alight; a keg or a trap for nobody.
 
