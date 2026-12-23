@@ -238,8 +238,8 @@ func _zone(t: Vector2i) -> String:
 	return "Not here" if _of_places(t) else ""
 
 
-## The ground the named places need: the Hound Den's mouth (den.gd), a buried cache nobody has dug yet (nib.gd), and the
-## step in front of the Watchpost's cellar door (watchpost.gd).
+## The ground the named places need: the Hound Den's mouth (den.gd), a buried cache nobody has dug yet (nib.gd), the step
+## in front of the Watchpost's cellar door (watchpost.gd), and Echo Gorge's bells and the ground before its alcove (gorge.gd).
 func _of_places(t: Vector2i) -> bool:
 	var den = game.den if game != null and "den" in game else null
 	if den != null and den.plan.get("mouth") is Vector2i:
@@ -255,6 +255,14 @@ func _of_places(t: Vector2i) -> bool:
 		var d: Vector2 = post.door_at() / TILE
 		if absi(t.x - floori(d.x)) <= 1 and absi(t.y - floori(d.y)) <= 1:
 			return true
+	var gorge = game.gorge if game != null and "gorge" in game else null
+	if gorge != null and gorge.ok():
+		var there: Array = [gorge.plan["great"], gorge.plan["alcove"]["front"]]
+		for b in gorge.plan["bells"]:
+			there.append(b["tile"])
+		for at in there:
+			if absi(t.x - int(at.x)) <= 1 and absi(t.y - int(at.y)) <= 1:
+				return true
 	return false
 
 

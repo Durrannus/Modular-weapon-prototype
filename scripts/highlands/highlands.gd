@@ -78,6 +78,8 @@ const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
+const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
+const Gorge := preload("res://scripts/highlands/gorge.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -124,6 +126,8 @@ var watchpost                   # the Keeper's Watchpost's caravan, ghost, journ
 var watchpost_plan := {}        # where they are on this land (WatchpostPlan.make)
 var den                         # the Hound Den's tunnels, the fallen adventurer and Nib (den.gd, nib.gd); null online
 var den_plan := {}              # where they are on this land (DenPlan.make)
+var gorge                       # Echo Gorge's bells, its hounds and the sealed alcove (gorge.gd); null online
+var gorge_plan := {}            # where they are on this land (GorgePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -210,7 +214,8 @@ func lay_land() -> void:
 		watchpost_plan = WatchpostPlan.make(map, chest_plan, folk_plan)     # (the Watchpost's ruin, camp and cellar)
 		den_plan = DenPlan.make(map, chest_plan)     # (the Hound Den's tunnels, and the caches buried on the moor)
 		DenPlan.move_chest(map, den_plan, chest_plan)
-	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
+		gorge_plan = GorgePlan.make(map, chest_plan, folk_plan)     # (Echo Gorge's bells, its tune and the sealed alcove)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)).merged(GorgePlan.find_spots(gorge_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -223,6 +228,8 @@ func lay_land() -> void:
 		QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
 		WatchpostPlan.stamp(map, watchpost_plan)     # (after the Quarry's: its cellar's veil has the next number)
 		DenPlan.stamp(map, den_plan)
+		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
+		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -518,6 +525,15 @@ func _ready() -> void:
 		add_child(den)
 		den.setup(den_plan)
 		den.set_world_data(world_save)
+		gorge = Gorge.new()
+		gorge.name = "Gorge"
+		gorge.game = self
+		gorge.map = map
+		gorge.world = world
+		gorge.players = players
+		add_child(gorge)
+		gorge.setup(gorge_plan)
+		gorge.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -821,6 +837,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(watchpost.world_data(), true)
 	if den != null:
 		world_save.merge(den.world_data(), true)
+	if gorge != null:
+		world_save.merge(gorge.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1171,6 +1189,8 @@ func _physics_process(delta: float) -> void:
 		watchpost.tick(delta)
 	if den != null:
 		den.tick(delta)
+	if gorge != null:
+		gorge.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()
