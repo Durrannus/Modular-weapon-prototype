@@ -84,6 +84,8 @@ const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const Cairns := preload("res://scripts/highlands/cairns.gd")
 const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
 const Fault := preload("res://scripts/highlands/fault.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
+const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
@@ -139,6 +141,8 @@ var cairns                      # Cairn Field's grid, its stones and the vault (
 var cairn_plan := {}            # where they are on this land (CairnPlan.make)
 var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
 var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var deep                        # the Deep Quarry: the sealed shaft and the Shale Wyrm's round (deep_quarry.gd); null online
+var deep_plan := {}             # where they are on this land (DeepPlan.make)
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
@@ -246,10 +250,13 @@ func lay_land() -> void:
 		DenPlan.stamp(map, den_plan)
 		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
 		CairnPlan.stamp(map, cairn_plan)
-		FaultPlan.stamp(map, fault_plan)         # (last: its cavern's veil has the next number)
+		FaultPlan.stamp(map, fault_plan)         # (after them: its cavern's veil has the next number)
+		deep_plan = DeepPlan.make(map, quarry_plan, chest_plan)     # (the Deep Quarry: worked out from the land with all of those on it, so it keeps clear of them)
+		DeepPlan.stamp(map, deep_plan)           # (last: its two veils have the next numbers)
 		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
 		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
 		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
+		chest_plan.append_array(DeepPlan.chests(map, deep_plan))
 		pages_plan = PagesPlan.make(map, chest_plan, gorge_plan, fault_plan, den_plan)     # (the keepers' pages: they put nothing on the land)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
@@ -578,6 +585,15 @@ func _ready() -> void:
 		add_child(fault)
 		fault.setup(fault_plan)
 		fault.set_world_data(world_save)
+		deep = DeepQuarry.new()
+		deep.name = "DeepQuarry"
+		deep.game = self
+		deep.map = map
+		deep.world = world
+		deep.players = players
+		add_child(deep)
+		deep.setup(deep_plan)
+		deep.set_world_data(world_save)
 		pages = Pages.new()
 		pages.name = "Pages"
 		pages.game = self
@@ -897,6 +913,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(cairns.world_data(), true)
 	if fault != null:
 		world_save.merge(fault.world_data(), true)
+	if deep != null:
+		world_save.merge(deep.world_data(), true)
 	if pages != null:
 		world_save.merge(pages.world_data(), true)
 	if charts != null:
@@ -1255,6 +1273,8 @@ func _physics_process(delta: float) -> void:
 		cairns.tick(delta)
 	if fault != null:
 		fault.tick(delta)
+	if deep != null:
+		deep.tick(delta)
 	if pages != null:
 		pages.tick(delta)
 	if tunes != null:
@@ -1305,7 +1325,7 @@ func fight_near(i: int) -> bool:
 			his.append(crown.boss)
 		if his.any(near):
 			return true
-	return false
+	return deep != null and deep.near(at)
 
 
 ## `may_use` false: the prompts are worked out but nothing is used this tick (a card was put away by this press).
@@ -1363,8 +1383,9 @@ func net_state() -> Array:
 var _boss_from: Array = []      # where everybody stood when the lab started Rattlecrown's fight
 
 func boss_fights() -> Array:
+	var other: Array = [deep.lab_row(not _boss_from.is_empty())] if deep != null and deep.ok() else []
 	if crown == null or not crown.ok():
-		return []
+		return other
 	var state := "On his throne, waiting for somebody to walk in."
 	match crown.phase():
 		1:
@@ -1378,7 +1399,7 @@ func boss_fights() -> Array:
 	if crown.stage == "won":
 		state = "Just beaten."
 	return [{"id": "rattlecrown", "name": "Rattlecrown", "about": "The Scrapyard's Throne Room. Start takes everybody into the room, no horn or levers needed. A win here counts as a win.",
-		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}]
+		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}] + other
 
 
 ## The lab's Drop parts page (version 121). Darren, 11 December 2026: "Make the lab allow me to drop any part at my
@@ -1399,13 +1420,22 @@ func lab_drop_part(id: String) -> String:
 
 ## Starts a boss fight: "" if it started, else why not.
 func start_boss(id: String) -> String:
+	if id == "wyrm":
+		return _start_wyrm()
 	if id != "rattlecrown" or crown == null or not crown.ok():
 		return "There is no such fight on this land."
 	if crown.fighting():
 		return "The fight is on already."
 	if crown.stage == "won":
 		crown.stage = "wait"
-	var spot: Vector2 = crown.blow_spot() + Vector2(0, 30)
+	_take_to(crown.blow_spot() + Vector2(0, 30))
+	if not crown.start():
+		return "He cannot be fought right now."
+	return ""
+
+
+## Everybody, on their feet and at full health, to `spot`; where they stood is kept for `back_boss`.
+func _take_to(spot: Vector2) -> void:
 	var from: Array = []
 	for i in players.size():
 		var p = players[i]
@@ -1418,13 +1448,27 @@ func start_boss(id: String) -> String:
 		rig.snap()
 	if land != null:
 		land.prime()                          # (settle alone waited only for chunks already asked: version 137)
-	if not crown.start():
-		return "He cannot be fought right now."
-	return ""
+
+
+## The Shale Wyrm's fight, from the lab: its round is there whether anybody has dug to it or not.
+func _start_wyrm() -> String:
+	if deep == null or not deep.ok():
+		return "There is no such fight on this land."
+	if deep.fighting() or deep.stage == "falling":
+		return "The fight is on already."
+	_take_to(deep.lab_open())
+	return "" if deep.start() else "It cannot be fought right now."
 
 
 ## Ends a boss fight: what to say.
 func end_boss(id: String) -> String:
+	if id == "wyrm":
+		if deep == null or not deep.fighting():
+			return "No fight is on."
+		deep.reset()
+		if not _boss_from.is_empty():
+			back_boss(id)
+		return "The fight is called off: the Wyrm goes back under."
 	if id != "rattlecrown" or crown == null or not crown.fighting():
 		return "No fight is on."
 	crown.reset()

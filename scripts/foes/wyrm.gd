@@ -56,6 +56,7 @@ signal fell(at: Vector2)
 const ROOM := 270.0
 var home := Vector2.INF
 var room := ROOM
+var floor_at := Callable()           # (place) -> is there floor there? Its acid comes as far as there is, out of its round too
 
 var way: Array = []                  # Vector3: x and y on the floor, z up
 var gone := 0.0                      # how far along the way the head is
@@ -73,6 +74,7 @@ var aims: Array = []
 var mouth := 0.0                     # the acid gathering in its mouth, 0 to 1
 var falling := -1.0
 var asleep := false                  # it waits under the floor (until somebody walks in)
+var _sunk := -1.0                    # it is being taken back under: how far (go_under)
 var _was_up := false
 var _dust := 0.0
 var _holes: Array = []
@@ -252,6 +254,9 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	if falling >= 0.0:
 		_fall_apart(delta)
+		return
+	if _sunk >= 0.0:
+		_sink_away(delta)
 		return
 	super._physics_process(delta)
 	challenge_left = maxf(challenge_left - delta, 0.0)
@@ -500,13 +505,23 @@ func _aim() -> void:
 	var far := clampf(to.length(), 95.0, 250.0)
 	for k in FAN:
 		var a := (float(k) / float(FAN - 1) * 2.0 - 1.0) * FAN_WIDE
-		var at := _kept_in(from + to.normalized().rotated(a) * far * (1.0 - 0.12 * absf(a)), 0.97)
+		var at := _wet(from, from + to.normalized().rotated(a) * far * (1.0 - 0.12 * absf(a)))
 		aims.append(at)
 		var m := WyrmFx.Mark.new()
 		m.reach = BLOB_REACH
 		m.time = SPIT_TELL + 0.55
 		_put(m, at)
 		marks.append(m)
+
+
+## Where a gob meant for `to` comes down: there, or as near as there is floor on the way.
+func _wet(from: Vector2, to: Vector2) -> Vector2:
+	if not floor_at.is_valid():
+		return _kept_in(to, 0.97)
+	var at := to
+	while at.distance_to(from) > 40.0 and not (floor_at.call(at) and floor_at.call(at + Vector2(0, -20)) and floor_at.call(at + Vector2(16, 0)) and floor_at.call(at - Vector2(16, 0))):
+		at = at.move_toward(from, 10.0)
+	return at
 
 
 func _spit() -> void:
@@ -572,6 +587,48 @@ func _rumble(delta: float, at: Vector2, much: float) -> void:
 			p.shake = maxf(p.shake, 1.6)
 
 
+# --- Left alone ---------------------------------------------------------------------------------------------------
+
+## Nobody is left to fight: wherever it is it goes straight down through the floor, and then it is gone, its marks at
+## once and its acid with it (deep_quarry.gd brings another, whole, when somebody comes back).
+func go_under() -> void:
+	if dead or _sunk >= 0.0:
+		return
+	_sunk = 0.0
+	mouth = 0.0
+	look = "head"
+	_clear()
+	for p in [self] + parts:
+		if is_instance_valid(p):
+			p.remove_from_group("enemies")
+	remove_from_group("foes")
+	Sfx.play(self, "rumble", -8.0, 0.9)
+
+
+func _sink_away(delta: float) -> void:
+	_sunk += delta
+	var gone_all := true
+	for p in [self] + parts:
+		if not is_instance_valid(p):
+			continue
+		p.place(p.foot, p.z - (60.0 + 260.0 * _sunk) * delta, p.dir, p.slope)
+		p.show_up(p.shown, false)
+		gone_all = gone_all and not p.shown
+	if gone_all and _sunk > 0.5:
+		queue_free()
+
+
+## Its warnings go, and its acid dries up.
+func _clear() -> void:
+	for m in marks:
+		if is_instance_valid(m):
+			m.queue_free()
+	marks = []
+	for q in get_tree().get_nodes_in_group("acid_pools") + get_tree().get_nodes_in_group("acid_gobs"):
+		if q.by == self:
+			q.dry()
+
+
 # --- Its end ------------------------------------------------------------------------------------------------------
 
 ## It drops to the floor and comes apart, head first, ring by ring.
@@ -583,18 +640,13 @@ func _die() -> void:
 	falling = 0.0
 	mouth = 0.0
 	look = "roar"
-	for m in marks:
-		if is_instance_valid(m):
-			m.queue_free()
+	_clear()
 	for p in [self] + parts:
 		if is_instance_valid(p):
 			p.dead = true
 			p.immune = true
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	for q in get_tree().get_nodes_in_group("acid_pools"):
-		if q.by == self:
-			q.life = minf(q.life, q.t + 0.8)
 	Sfx.play(self, "rumble", -3.0, 0.8)
 	died.emit(self)
 

@@ -121,6 +121,10 @@ class Blob extends Node2D:
 
 	func _ready() -> void:
 		global_position = from
+		add_to_group("acid_gobs")
+
+	func dry() -> void:
+		queue_free()
 
 	func _physics_process(delta: float) -> void:
 		t += delta
@@ -157,7 +161,7 @@ class Blob extends Node2D:
 ## Acid lying on the floor: it hurts a little for as long as you stand in it.
 class Pool extends Node2D:
 	const FADES := 0.8
-	const HALF := Vector2(29, 19)      # how far it reaches, each way
+	const HALF := Vector2(29, 19)      # how far it reaches, each way (a middling one)
 	var by = null
 	var life := 6.0
 	var every := 0.5
@@ -165,14 +169,22 @@ class Pool extends Node2D:
 	var t := 0.0
 	var _next := {}                    # player index -> seconds until it bites them again
 	var flip := false
+	var wide := Vector2.ONE            # each lies a little differently: its size, each way
+	var ahead := 0                     # and which of its pictures it began with
 
 	func _ready() -> void:
 		z_index = -5
 		add_to_group("acid_pools")
-		flip = int(global_position.x) % 2 == 0
+		flip = randf() < 0.5
+		wide = Vector2(randf_range(0.8, 1.2), randf_range(0.84, 1.16))
+		ahead = randi() % 4
+
+	## It dries up, wherever it had got to.
+	func dry() -> void:
+		life = minf(life, t + FADES)
 
 	func holds(feet: Vector2) -> bool:
-		var d := (feet - global_position) / HALF
+		var d := (feet - global_position) / (HALF * wide)
 		return t < life - 0.3 and d.length() < 1.0
 
 	func _physics_process(delta: float) -> void:
@@ -196,8 +208,8 @@ class Pool extends Node2D:
 	func _draw() -> void:
 		var out := clampf((t - (life - FADES)) / FADES, 0.0, 1.0)
 		var size := minf(0.45 + t * 5.0, 1.0)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(-1.0 if flip else 1.0, 1.0))
-		WyrmArt.bit(self, "pool_%d" % (int(t * 5.0) % 4), Vector2.ZERO, Color(1, 1, 1, 1.0 - out), size)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(-wide.x if flip else wide.x, wide.y))
+		WyrmArt.bit(self, "pool_%d" % ((int(t * 5.0) + ahead) % 4), Vector2.ZERO, Color(1, 1, 1, 1.0 - out), size)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
