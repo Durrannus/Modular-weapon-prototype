@@ -524,7 +524,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Dodge speed", "player:DODGE_SPEED", "d", 10.0, 200.0, 2500.0)
 	_add(p, g, "A dodge lasts", "player:DODGE_TIME", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Dodges in a row", "player:DODGE_MAX_CHARGES", "n", 1.0, 1.0, 6.0)
-	_add(p, g, "A dodge comes back in", "player:DODGE_REFILL", "s", 0.05, 0.05, 10.0)
+	_add(p, g, "A dodge comes back in", "player:DODGE_REFILL", "s", 0.05, 0.05, 20.0)
 	g = "In the Highlands"
 	_add(p, g, "How big the player is drawn (and their reach)", "highlands:PLAYER_SIZE", "%", 0.05, 0.4, 1.5)
 	_add(p, g, "Walking speed, as a share of the above", "highlands:PLAYER_PACE", "%", 0.05, 0.3, 2.0)

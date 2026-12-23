@@ -55,7 +55,7 @@ const FINISHER_RECOVERY := 0.1   # short pause after the finisher, so holding ke
 static var DODGE_SPEED := 620.0
 static var DODGE_TIME := 0.15
 static var DODGE_MAX_CHARGES := 1
-static var DODGE_REFILL := 2.0      # seconds per charge (Darren's lab, version 57; was 0.8)
+static var DODGE_REFILL := 8.0      # seconds per charge (Darren, 23 December: "you just spam dodge to move fast", "Put like 8 seconds"; was 2.0)
 
 ## The bow's quiver (the Bible, 1 December; version 107): shots before it must reload, and how long a reload takes.
 ## Each plain shot takes one (a Recurve's double shot is one shot); runes take none. 0 shots: no quiver at all.
@@ -324,6 +324,8 @@ var dodge_dir := Vector2.RIGHT
 var dodge_charges := DODGE_MAX_CHARGES
 var last_attack := -9.0          # game_time the last step of a chain began (a found part's quicker dodge after it)
 var dodge_refill := 0.0
+var dodge_back_at := -9.0      # game_time a dodge last came back, and
+var dodge_none_at := -9.0      # game_time the button was last pressed with none left (both only for the HUD's pip)
 var invuln := 0.0
 var anim_move := ""
 var anim_dir := Vector2.RIGHT
@@ -861,8 +863,11 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
+			dodge_back_at = game_time
 	if input.dash_pressed and interact_ready and use_on_dodge and input.using_pad:
 		return
+	if input.dash_pressed and not frozen and dodge_charges <= 0 and dodge_timer <= 0.0:
+		dodge_none_at = game_time
 	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
 		dodge_charges -= 1
 		dodge_refill = 0.0
@@ -4024,6 +4029,7 @@ func dodge_back() -> void:
 	if dodge_charges < dodge_most():
 		dodge_charges += 1
 		dodge_refill = 0.0
+		dodge_back_at = game_time
 
 
 func _flash_effect(effect: int) -> void:

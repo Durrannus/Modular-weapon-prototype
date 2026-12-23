@@ -561,6 +561,18 @@ The last of the four steps of playing the Highlands together (Darren, 23 Decembe
 - **A dropped connection is not the end.** Both of you come back to the "Play online" screen. The friend's game keeps trying to get back in; the host waits, or presses **Play on alone**. At most about a minute is lost.
 - **A copy of your saves is kept from before each online game**, for the last five. How to put one back is in "Playing online".
 - **A friend who comes back is known**: what this world's forge keeps for them is theirs again.
+- **A dodge takes 8 seconds to come back**, up from 2 (see just below).
+
+## A dodge comes back in 8 seconds (version 155, 23 December)
+
+Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, I think maybe dodge should be on a longer timer, and then we can make certain parts give you dodge back quicker"*, and then *"longer than four. Put like 8 seconds"*.
+
+- **A spent dodge comes back 8 seconds later** (it was 2). In the lab: "A dodge comes back in", which now goes up to 20.
+- **Everything that already brings it back sooner still does**, off the new number: the Tinker's Thimble (20% faster), the parts with "dodge recovery after an attack", Kill Rush, and the bronze-studded leggings' second dodge.
+- **You can read how long is left.** The small dot under your health number is bigger and fills round like a clock, stays whole for a moment when the dodge is back, then goes. Press dodge with none left and its edge lights for a moment.
+- Parts made to give the dodge back quicker are still being settled with Darren and are not in yet.
+
+**What is Claude's here:** the look of the dot, its edge lighting when there is no dodge to use, and the lab's upper limit.
 
 ## Saving online, and joining again (version 155, 23 December)
 
@@ -3597,6 +3609,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The dodge's dot (version 155).** The bigger dot that fills round like a clock while a dodge comes back (Darren's 8 seconds), whole for a moment when it is back; its edge lighting when you press with none left; the lab's upper limit of 20 seconds.
 
 **The Highlands online, step four (version 155).** Saving once a minute; five copies kept from before online games; after a drop both are on the "Play online" screen, the friend trying again by themselves and the host free to play on alone; a friend's own home world stays as it is; the words on those screens.
 

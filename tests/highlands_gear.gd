@@ -553,11 +553,12 @@ func _effects() -> void:
 	# Tinker's Thimble.
 	p.dodge_charges = 0
 	p.dodge_refill = 0.0
-	var plain := await _wait(func(): return p.dodge_charges >= 1, 200)
+	var enough := int(float(p.DODGE_REFILL) * 60.0) + 60
+	var plain := await _wait(func(): return p.dodge_charges >= 1, enough)
 	_check(_wear(g, 0, "tinkers_thimble"), "(the Thimble on)")
 	p.dodge_charges = 0
 	p.dodge_refill = 0.0
-	var quick := await _wait(func(): return p.dodge_charges >= 1, 200)
+	var quick := await _wait(func(): return p.dodge_charges >= 1, enough)
 	_check(plain > 0 and quick > 0 and absf(float(plain) / float(quick) - float(Accessories.THIMBLE_DODGE)) < 0.06, "Tinker's Thimble: the dodge is back in %d ticks, not %d" % [quick, plain])
 	_strip(g, 0)
 	# Bandolier.
