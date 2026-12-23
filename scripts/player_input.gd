@@ -49,6 +49,9 @@ var _slot_latch := -1
 var _was := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false, "reload": false}
 var _latched := {"attack": false, "dash": false, "interact": false, "pause": false, "ability1": false, "ability2": false, "ability3": false, "tool_next": false, "tool_prev": false, "bar_weapon": false, "bar_back": false, "reload": false}
 
+## The equipment bar's own actions: only where there is a bar (`tools`).
+const BAR: Array[String] = ["tool_next", "tool_prev", "bar_weapon", "bar_back"]
+const Pad := preload("res://scripts/input_setup.gd")
 const STICK_DEAD := 0.25
 const TRIGGER_ON := 0.4
 
@@ -133,22 +136,7 @@ func _event_is(event: InputEvent, name: String) -> bool:
 			"reload": return k == KEY_G
 			"tool_next": return tools and k == KEY_C
 		return false
-	if event is InputEventJoypadButton:
-		var j := (event as InputEventJoypadButton).button_index
-		match name:
-			"tool_next": return tools and (j == JOY_BUTTON_BACK or j == JOY_BUTTON_DPAD_RIGHT)
-			"tool_prev": return tools and j == JOY_BUTTON_DPAD_LEFT
-			"bar_weapon": return tools and j == JOY_BUTTON_DPAD_UP
-			"bar_back": return tools and j == JOY_BUTTON_DPAD_DOWN
-			"attack": return j == JOY_BUTTON_X
-			"dash": return j == JOY_BUTTON_A
-			"interact": return j == JOY_BUTTON_Y
-			"reload": return j == JOY_BUTTON_Y
-			"pause": return j == JOY_BUTTON_START
-			"ability1": return j == JOY_BUTTON_RIGHT_SHOULDER
-			"ability2": return j == JOY_BUTTON_LEFT_SHOULDER
-			"ability3": return j == JOY_BUTTON_B
-	return false
+	return (tools or not name in BAR) and Pad.is_pad(event, name)
 
 
 func _held(name: String) -> bool:
@@ -156,7 +144,7 @@ func _held(name: String) -> bool:
 		"any":
 			if name == "pause":
 				return false
-			if name == "tool_next" or name == "tool_prev" or name == "bar_weapon" or name == "bar_back":
+			if name in BAR:
 				return tools and Input.is_action_pressed(name)
 			return Input.is_action_pressed(name)
 		"kbm":
@@ -170,19 +158,7 @@ func _held(name: String) -> bool:
 				"ability3": return Input.is_physical_key_pressed(KEY_R)
 				"reload": return Input.is_physical_key_pressed(KEY_G)
 		"pad":
-			match name:
-				"attack": return Input.is_joy_button_pressed(device, JOY_BUTTON_X) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT) > TRIGGER_ON
-				"dash": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON
-				"tool_next": return tools and (Input.is_joy_button_pressed(device, JOY_BUTTON_BACK) or Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT))
-				"tool_prev": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)
-				"bar_weapon": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP)
-				"bar_back": return tools and Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN)
-				"interact": return Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
-				"reload": return Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
-				"pause": return Input.is_joy_button_pressed(device, JOY_BUTTON_START)
-				"ability1": return Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_SHOULDER)
-				"ability2": return Input.is_joy_button_pressed(device, JOY_BUTTON_LEFT_SHOULDER)
-				"ability3": return Input.is_joy_button_pressed(device, JOY_BUTTON_B)
+			return (tools or not name in BAR) and Pad.pad_down(device, name, TRIGGER_ON)
 	return false
 
 
@@ -214,10 +190,10 @@ func poll() -> void:
 		"pad":
 			var v := _pad_stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 			if not tools:
-				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT): v.x -= 1.0
-				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT): v.x += 1.0
-				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_UP): v.y -= 1.0
-				if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_DOWN): v.y += 1.0
+				if Pad.pad_button(device, "move_left"): v.x -= 1.0
+				if Pad.pad_button(device, "move_right"): v.x += 1.0
+				if Pad.pad_button(device, "move_up"): v.y -= 1.0
+				if Pad.pad_button(device, "move_down"): v.y += 1.0
 			move = v.limit_length(1.0)
 			stick_aim = _pad_stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	var pressed := {}

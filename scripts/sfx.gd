@@ -62,6 +62,7 @@ static func _make(kind: String) -> AudioStreamWAV:
 		"bow": length = 0.16
 		"cast": length = 0.15
 		"thud": length = 0.14
+		"bark": length = 0.13
 	var n := int(RATE * length)
 	data.resize(n * 2)
 	var phase := 0.0
@@ -152,6 +153,10 @@ static func _make(kind: String) -> AudioStreamWAV:
 				phase += TAU * lerpf(170.0, 55.0, k) / RATE
 				noise = lerpf(noise, randf_range(-1, 1), 0.3)
 				v = (sin(phase) * 0.85 + noise * 0.45 * (1.0 - k)) * pow(1.0 - k, 1.7)
+			"bark":  # a dog's bark: a rough voice that jumps up and drops, with breath in it
+				phase += TAU * (lerpf(330.0, 560.0, minf(k * 5.0, 1.0)) if k < 0.2 else lerpf(560.0, 250.0, (k - 0.2) / 0.8)) / RATE
+				noise = lerpf(noise, randf_range(-1, 1), 0.4)
+				v = (signf(sin(phase)) * 0.16 + sin(phase) * 0.34 + sin(phase * 2.0) * 0.16 + noise * 0.3) * minf(k * 12.0, 1.0) * pow(1.0 - k, 1.1)
 			"dodge":  # a quick whoosh
 				noise = lerpf(noise, randf_range(-1, 1), lerpf(0.5, 0.1, k))
 				v = noise * 0.3 * sin(k * PI)

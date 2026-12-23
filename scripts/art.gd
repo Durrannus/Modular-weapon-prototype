@@ -297,20 +297,33 @@ static func light_texture() -> Texture2D:
 
 
 static var _json_cache := {}
+static var _json_lock := Mutex.new()
 
 ## Any JSON file under art/, parsed once.
+## (Version 141: the books' list is locked. A Highlands world's land is laid out on a thread of its own while the
+## loading screen draws, and both ask here. What comes back is shared and only read. The other lists in this file,
+## the pictures and the fonts, are still the main thread's alone: nothing off it may call `texture` or `font`.)
 static func json(rel_path: String) -> Dictionary:
-	if not _json_cache.has(rel_path):
-		var out := {}
-		var f := FileAccess.open(ART_DIR + rel_path, FileAccess.READ)
-		if f != null:
-			var parsed = JSON.parse_string(f.get_as_text())
-			if parsed is Dictionary:
-				out = parsed
-		if rel_path != STAND_INS:
-			_lend(rel_path, out)
+	_json_lock.lock()
+	var got = _json_cache.get(rel_path)
+	_json_lock.unlock()
+	if got != null:
+		return got
+	var out := {}
+	var f := FileAccess.open(ART_DIR + rel_path, FileAccess.READ)
+	if f != null:
+		var parsed = JSON.parse_string(f.get_as_text())
+		if parsed is Dictionary:
+			out = parsed
+	if rel_path != STAND_INS:
+		_lend(rel_path, out)
+	_json_lock.lock()
+	if _json_cache.has(rel_path):
+		out = _json_cache[rel_path]         # (another thread read it meanwhile: everybody has the same one)
+	else:
 		_json_cache[rel_path] = out
-	return _json_cache[rel_path]
+	_json_lock.unlock()
+	return out
 
 
 ## One entry of art/gaps.json: the single effects and pieces drawn on 10 November

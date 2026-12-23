@@ -1,0 +1,53 @@
+{
+ "note": "STAND-INS by tools/new_art/make_pages.py until proper art can be made (3 January 2027).",
+ "pieces": {
+  "keeper": {
+   "box": [
+    0,
+    0,
+    50,
+    44
+   ],
+   "foot": [
+    22,
+    40
+   ]
+  },
+  "keeper_bare": {
+   "box": [
+    51,
+    0,
+    50,
+    44
+   ],
+   "foot": [
+    22,
+    40
+   ]
+  },
+  "page": {
+   "box": [
+    102,
+    0,
+    34,
+    19
+   ],
+   "foot": [
+    17,
+    9
+   ]
+  },
+  "stone": {
+   "box": [
+    137,
+    0,
+    34,
+    19
+   ],
+   "foot": [
+    17,
+    9
+   ]
+  }
+ }
+}

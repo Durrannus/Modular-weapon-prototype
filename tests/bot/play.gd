@@ -39,6 +39,7 @@ const Goals := preload("res://tests/bot/goals.gd")
 const Mash := preload("res://tests/bot/mash.gd")
 const Rebind := preload("res://tests/bot/rebind.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Lab := preload("res://scripts/lab.gd")
 
 const TILE := 32.0
 const SLOW_MS := 16.7            # a frame that takes longer than this cannot keep 60 a second
@@ -81,6 +82,8 @@ var only_walk := false            # batch 1's steps only (no fights)
 var sim := false                  # THE BOSS SIMULATOR (batch 3): only Rattlecrown, again and again
 var sim_weapons: PackedStringArray = ["sword", "bow", "hammer", "staff"]
 var sim_kinds: PackedStringArray = []   # all_weapons only these kinds (kinds=hammer)
+var sim_names: PackedStringArray = []   # ... only these weapons (names=Bronze Maul,Bronze Broadsword)
+var sim_set: PackedStringArray = []     # numbers of the lab put to something else first (set=meters:FOCUS_PACE=0.3): "what would this change?"
 var sim_fair := 5                 # fair runs (to the first fall) for each weapon
 var sim_topped := 3               # runs with health topped up (to the win) for each weapon
 var sim_all := false              # every weapon head a player can make or find (Debug.test_weapons), not just the start kit
@@ -183,6 +186,10 @@ func _init() -> void:
 			sim_kinds = a.substr(6).split(",")
 		elif a == "all_weapons":
 			sim_all = true
+		elif a.begins_with("names="):
+			sim_names = a.substr(6).split(",")
+		elif a.begins_with("set="):
+			sim_set = a.substr(4).split(",", false)
 		elif a.begins_with("part="):
 			var pp := a.substr(5).split("/")
 			sim_part = [int(pp[0]), maxi(int(pp[1]), 1)]
@@ -481,7 +488,11 @@ func _new_game() -> void:
 ## The land is made ("Forging the land..."), then the arrival card: A puts it away.
 func _arrive() -> void:
 	var t0 := Time.get_ticks_msec()
-	if not await _until(func(): return _game() != null and _game().ui != null, 60.0):
+	# (Version 141: the land is made on threads of its own while the loading screen plays, so frames go by meanwhile,
+	# and without a window they go by far faster than real time. This wait is by the clock, two minutes at most.)
+	while (_game() == null or _game().ui == null) and Time.get_ticks_msec() - t0 < 120000:
+		await physics_frame
+	if _game() == null or _game().ui == null:
 		_fail("the Highlands never started after the pick screen")
 		return
 	var took := (Time.get_ticks_msec() - t0) / 1000.0
@@ -1248,6 +1259,14 @@ func _hurt_by() -> String:
 ## start: straight into his room, health full.
 func _sim() -> void:
 	dbg = Debug.new(_game())
+	for one in sim_set:
+		var at: String = one.get_slice("=", 0)
+		Lab.setup()
+		if Lab.by_id.has(at):
+			Lab.set_value(at, float(one.get_slice("=", 1)), false)
+			print("BOT    %s is %s" % [at, one.get_slice("=", 1)])
+		else:
+			print("BOT    THE LAB HAS NO NUMBER " + at)
 	_player().knocked_out.connect(func(_p): falls += 1)
 	await _clear_cards()
 	await _close_screens()
@@ -1255,6 +1274,8 @@ func _sim() -> void:
 		var all: Array = Debug.test_weapons()
 		if not sim_kinds.is_empty():
 			all = all.filter(func(w): return sim_kinds.has(str(w["kind"])))
+		if not sim_names.is_empty():
+			all = all.filter(func(w): return sim_names.has(str(w["name"])))
 		for n in all.size():
 			if n % int(sim_part[1]) != int(sim_part[0]):
 				continue

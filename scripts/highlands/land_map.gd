@@ -109,12 +109,18 @@ func copper_at(x: int, y: int) -> bool:
 ## every opening of the world.
 var keeps: Array = []
 
+## Tiles somebody keeps clear, or that water runs over (sites_plan.gd: a hut's floor, a pen, a stream): tile -> true. The
+## painter lets no drift of wild plants stand on them. Swapped for a new one, never changed in place; worked out again on
+## every opening of the world.
+var tidy: Dictionary = {}
+
 ## Plants gathered by hand (version 84; Darren, 29 November: "I want flowers to be gatherable too"): a heather bush (one
 ## of `plants`) or a flower (one of the tall clumps in a bed, land_grow.gd flower_clumps()) -> the world's `age` when it
 ## grows back. A gathered plant is painted as what it leaves in the ground. The dictionary is only ever swapped for a
 ## new one, never changed in place, so a chunk being painted on another thread reads it whole. Saved with the world
 ## ("picked"); `age` too, beside the time of day.
 var picked := {}
+const NEVER := 1.0e12                   # (seconds: an age no world reaches; what never grows back is not in a save)
 ## FELLED TREES GROW BACK (version 133; Darren 18 December: "allow trees to regrow after 3 night cycles but when player
 ## is off screen"): the key of a tree that was felled (thing_key) -> the world's `age` from which it may stand again
 ## (tools.gd puts it back once nobody can see it). Swapped for a new dictionary, never changed in place, as `picked`.
@@ -126,6 +132,20 @@ var _taken := {}
 ## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
 ## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
 var seen_ore := {}
+## BASE BUILDING (version 143; build.gd owns these and saves them as the world's "built"): what a paint
+## job needs of what the players built. `laid`: tile number -> a floor's material; `clad`: a rock tile's number -> the
+## material of the wall piece covering it (the tile stays rock); `walled`: tile number -> a wall or a door standing on it
+## (build_pieces.gd says what the numbers mean). Each is only ever swapped for a new dictionary, never changed in place.
+var laid := {}
+var clad := {}
+var walled := {}
+## Tiles trodden bare in the picture only (version 142: the slush in front of the Hound Den's mouth, snow.gd `stamp`):
+## Vector2i -> true. The painter paints them as a path; the land's kinds are as they were. Swapped, never changed.
+var trodden := {}
+## GRANITE (granite.gd): tile number -> true, on tiles that are plain rock in every other way. Only a bronze pickaxe
+## breaks it. Worked out anew every time a world is opened, never saved; swapped for a new dictionary, never changed in
+## place. Ask `is_granite`: rock that slid down later, or a tile dug out since, is not.
+var granite := {}
 var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
 
 var _things_by_chunk := {}
@@ -158,11 +178,15 @@ func _init(fresh := true) -> void:
 ## tiles are copied (a packed array is shared, not copied, when it is handed on), and the lists by chunk are never
 ## changed in place (add_thing, remove_thing and the stamps put a new list in), so the copy only needs new
 ## dictionaries over the same lists. The clusters of ore are shared: their seams are worked out under `_lump_lock`.
-func frozen() -> RefCounted:
+## (Version 142: `same`, another copy taken this very moment, whose dictionaries this one may read beside it: a view
+## that wants a row of five chunks at once copies them once, not five times, 1.5 ms each on the game's own thread.
+## Only for a copy that is painted from and nothing more: its tiles are its own, for `hide_buried`; one that is dug
+## or filled before it is painted, as land_view.gd's `dig_ahead` does, takes a copy of its own.)
+func frozen(same = null) -> RefCounted:
 	var f = get_script().new(false)
 	f.seed_value = seed_value
 	f.kinds = kinds.duplicate()
-	f.tones = tones.duplicate()
+	f.tones = tones.duplicate() if same == null else same.tones
 	f.sites = sites
 	f.pockets = pockets
 	f.base = base
@@ -177,22 +201,37 @@ func frozen() -> RefCounted:
 	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())
 	f.regrow = regrow
 	f.seen_ore = seen_ore
-	f.dug = dug.duplicate()
-	f.filled = filled.duplicate()
-	f.gone = gone.duplicate()
-	f.veil_of = veil_of.duplicate()
-	f.keeps = keeps.duplicate()
-	f._things_by_chunk = _things_by_chunk.duplicate()
-	f._decals_by_chunk = _decals_by_chunk.duplicate()
-	f._floor_decals_by_chunk = _floor_decals_by_chunk.duplicate()
-	f._plants_by_chunk = _plants_by_chunk.duplicate()
-	f._lamps_by_chunk = _lamps_by_chunk.duplicate()
+	f.laid = laid                             # (base building: swapped, never changed in place)
+	f.clad = clad
+	f.walled = walled
+	f.trodden = trodden
+	f.granite = granite
+	f.tidy = tidy
+	f.dug = dug.duplicate() if same == null else same.dug
+	f.filled = filled.duplicate() if same == null else same.filled
+	f.gone = gone.duplicate() if same == null else same.gone
+	f.veil_of = veil_of.duplicate() if same == null else same.veil_of
+	f.keeps = keeps.duplicate() if same == null else same.keeps
+	f._things_by_chunk = _things_by_chunk.duplicate() if same == null else same._things_by_chunk
+	f._decals_by_chunk = _decals_by_chunk.duplicate() if same == null else same._decals_by_chunk
+	f._floor_decals_by_chunk = _floor_decals_by_chunk.duplicate() if same == null else same._floor_decals_by_chunk
+	f._plants_by_chunk = _plants_by_chunk.duplicate() if same == null else same._plants_by_chunk
+	f._lamps_by_chunk = _lamps_by_chunk.duplicate() if same == null else same._lamps_by_chunk
 	f._lumps = _lumps                         # (add_vein puts a new list in, never adds to this one)
-	f._lumps_by_chunk = _lumps_by_chunk.duplicate()
+	f._lumps_by_chunk = _lumps_by_chunk.duplicate() if same == null else same._lumps_by_chunk
 	f._lump_lock = _lump_lock
 	f._indexed = _indexed
 	f._veins_whole = false
 	return f
+
+
+## One number for everything a painter reads off the land (what `frozen()` hands on): it is another number once
+## anything that can show in a picture has changed. (Version 141: the first view's chunks are painted while the
+## loading screen plays, before the game's nodes are made; a picture painted then is put up only if the land has
+## this same mark when the view is made: highlands.gd.)
+func mark() -> int:
+	return hash([kinds, tones, things, plants, decals, floor_decals, lamps, picked, regrow, seen_ore, dug, filled,
+		gone, veil_of, keeps, age, copper_from, trodden, granite.size()])
 
 
 ## ORE YOU HAVE TO DIG TO (version 133; Darren 18 December: "we should have ore deep in the rock also so only
@@ -302,6 +341,11 @@ func tone(x: int, y: int) -> int:
 	if x < 0 or y < 0 or x >= SIZE or y >= SIZE:
 		return 1
 	return tones[y * SIZE + x]
+
+
+## Is this tile granite, still standing?
+func is_granite(x: int, y: int) -> bool:
+	return granite.has(y * SIZE + x) and is_rock(x, y) and not filled.has(y * SIZE + x)
 
 
 static func rocky(k: int) -> bool:
@@ -556,7 +600,8 @@ func changes() -> Dictionary:
 	var keys: Array = picked.keys()
 	keys.sort()
 	for k in keys:
-		gathered.append([int(k), float(picked[k])])
+		if float(picked[k]) < NEVER:             # (what lies under a small site is worked out each time: sites_plan.gd)
+			gathered.append([int(k), float(picked[k])])
 	var waits: Array = []
 	var trees: Array = regrow.keys()
 	trees.sort()

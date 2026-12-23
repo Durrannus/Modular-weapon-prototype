@@ -94,6 +94,38 @@ static func fx_texture(name: String) -> Texture2D:
 	return Art.texture("%s/%s.png" % [str(fx(name).get("folder", "swing/fx")), name])
 
 
+## The same strip with twice the pixels, its slopes smoothed the pixel-art way (each corner takes a neighbour's colour
+## only where two neighbours agree), for a bolt drawn much bigger than its picture. Made once.
+static var _fine := {}
+static func fx_fine(name: String) -> Texture2D:
+	if _fine.has(name):
+		return _fine[name]
+	var tex := fx_texture(name)
+	var out: Texture2D = null
+	if tex != null:
+		var img := tex.get_image()
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var w := img.get_width()
+		var h := img.get_height()
+		var big := Image.create(w * 2, h * 2, false, Image.FORMAT_RGBA8)
+		for y in h:
+			for x in w:
+				var c := img.get_pixel(x, y)
+				var u := img.get_pixel(x, maxi(y - 1, 0))
+				var d := img.get_pixel(x, mini(y + 1, h - 1))
+				var l := img.get_pixel(maxi(x - 1, 0), y)
+				var r := img.get_pixel(mini(x + 1, w - 1), y)
+				big.set_pixel(x * 2, y * 2, u if u == l and u != r and l != d else c)
+				big.set_pixel(x * 2 + 1, y * 2, u if u == r and u != l and r != d else c)
+				big.set_pixel(x * 2, y * 2 + 1, d if d == l and d != r and l != u else c)
+				big.set_pixel(x * 2 + 1, y * 2 + 1, d if d == r and d != l and r != u else c)
+		out = ImageTexture.create_from_image(big)
+	_fine[name] = out
+	return out
+
+
 ## Which of the limbs' three frames shows a string drawn this far (0..1).
 static func frame_for(draw: float) -> int:
 	return 0 if draw < 0.3 else (1 if draw < 0.75 else 2)

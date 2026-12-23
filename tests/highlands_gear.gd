@@ -245,7 +245,8 @@ func _art() -> void:
 		_check(ItemArt.size(name) == Vector2(24, 24), "the inventory art's %s is found (24 by 24)" % name)
 	for item in Bag.ORDER:
 		_check(ItemArt.size("item_" + item) == Vector2(16, 16) and Bag.name_of(item) != "" and Bag.text_of(item) != "", "%s has its picture, its name and a line about it" % item)
-	_check(ItemArt.find("item_stone")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(ItemArt.find("item_wood")[0] == Art.texture("tools/tools.png"), "(what was on the older sheets is still taken from them)")
+	_check(["item_stone", "drop_stone", "item_tin_ore", "drop_tin_ore", "item_copper_ore", "drop_copper_ore"].all(func(n): return ItemArt.find(n)[0] == Art.texture("tools/lumps.png")), "stone and ore are in the painted rock's own colours (version 142)")
 	var smoke := Art.texture("smoke/smoke.png")
 	var puff: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("smoke_puff", {})
 	_check(smoke != null and int(puff.get("frames", 0)) == 4 and puff.get("frame") == [18.0, 14.0] or (smoke != null and int(puff.get("frames", 0)) == 4 and int(puff["frame"][0]) == 18 and int(puff["frame"][1]) == 14), "the smoke's four puffs are in the game")
@@ -290,7 +291,7 @@ func _shapes() -> void:
 				ok = false
 		_check(ok and _as_set(Accessories.cells(id, 4)) == _as_set(Accessories.cells(id, 0)), "%s keeps its cells through every turn, inside its box and against its top left corner" % id)
 		_check(Accessories.turns(id) == (n > 1), "%s %s" % [id, "can be turned" if n > 1 else "is one cell: it has no turn"])
-	_check(Accessories.POOL.size() == 11 and not Accessories.POOL.has("dowsing_rod") and Accessories.POOL.all(func(id): return Accessories.has(id)), "every accessory but the Dowsing Rod can be found (there is nothing buried for it yet)")
+	_check(Accessories.POOL.size() == 12 and Accessories.POOL.has("dowsing_rod") and Accessories.POOL.all(func(id): return Accessories.has(id)), "every accessory can be found")
 	_check(not Accessories.has("stone") and not Accessories.has(3) and Accessories.name_of("mystery_thing") == "Mystery Thing", "(what is not an accessory is not taken for one)")
 
 
@@ -697,8 +698,8 @@ func _effects() -> void:
 	_check(got == gives, "and when they do not: the usual (%d)" % got)
 	Accessories.SIEVE_CHANCE = chance_was
 	_strip(g, 0)
-	# The Dowsing Rod is listed, can be worn, and does nothing yet.
-	_check(_wear(g, 0, "dowsing_rod") and Accessories.text_of("dowsing_rod").contains("none to find yet"), "the Dowsing Rod can be worn, and says there is nothing for it to find yet")
+	# The Dowsing Rod can be worn (what it finds: tests/highlands_finds.gd).
+	_check(_wear(g, 0, "dowsing_rod") and Accessories.text_of("dowsing_rod").contains("buried caches"), "the Dowsing Rod can be worn, and says what it finds")
 	await _leave(g)
 
 
@@ -1044,9 +1045,11 @@ func _screen() -> void:
 	_check(v.side == 1 and v.cell == Vector2i(2, 1), "or on the satchel's cell")
 	_check(not packs._point(0, Vector2(2, 2)), "(and nowhere else)")
 	await _key(KEY_TAB)
-	# Everything has its place on the screen, whatever the sizes.
+	# Everything has its place on the screen, whatever the sizes. First the version 135 plate (the satchel look
+	# switched off: a chest's screen still draws the inventory on it), then the open satchel.
 	var pix := Art.font(Art.TEXT)
 	var whole := Rect2(0, 0, 640, 360)
+	PackScreen.SATCHEL = false
 	for pack in Bag.PACKS.size():
 		for satchel in Gear.SATCHELS.size():
 			Bag.LAB_PACK = pack
@@ -1066,6 +1069,52 @@ func _screen() -> void:
 			ok = ok and packs.slot_rect(0, bag.cap() - 1).end.y <= plate.end.y - foot_room + 1.0
 			ok = ok and packs.cell_rect(0, Vector2i(0, size.y - 1)).end.y <= plate.end.y - foot_room + 1.0
 			_check(ok, "%s and %s: every slot and cell is on the plate, clear of each other and of the words below" % [Bag.PACKS[pack]["name"], Gear.SATCHELS[satchel]["name"]])
+	PackScreen.SATCHEL = true
+	# THE OPEN SATCHEL (version 141): the same slots and cells, at the places the kit's book gives its pictures.
+	var book: Dictionary = PackScreen.sat_book()
+	_check(packs.plain() and not book.is_empty(), "(one player in the Highlands: the no-plates look, and the satchel kit's book is there)")
+	for pack in Bag.PACKS.size():
+		for satchel in Gear.SATCHELS.size():
+			Bag.LAB_PACK = pack
+			Gear.LAB_SATCHEL = satchel
+			var names := "%s and %s" % [Bag.PACKS[pack]["name"], Gear.SATCHELS[satchel]["name"]]
+			_check(packs.satchel_look(0), "%s: the inventory is drawn as the open satchel" % names)
+			if not packs.satchel_look(0):
+				continue
+			var bk: Dictionary = packs._sat_bag(0)
+			var pouch: Dictionary = packs._sat_pouch(0)
+			var bag_tex := Art.texture(PackScreen.SAT + str(bk.get("file", "")).get_file())
+			var pouch_tex := Art.texture(PackScreen.SAT + str(pouch.get("file", "")).get_file())
+			_check(bag_tex != null and pouch_tex != null, "%s: the bag's and the pouch's pictures are there" % names)
+			if bag_tex == null or pouch_tex == null:
+				continue
+			var bag_r := Rect2(Vector2(float(bk["x"]), float(bk["y"])), bag_tex.get_size())
+			var pouch_r := Rect2(Vector2(float(pouch["x"]), float(pouch["y"])), pouch_tex.get_size())
+			var size: Vector2i = gear.size_of(0)
+			var ok := _in(whole, bag_r) and _in(whole, pouch_r)
+			for n in bag.cap():
+				var sr: Rect2 = packs.slot_rect(0, n)
+				ok = ok and _in(bag_r, sr)
+				if n % Bag.COLS > 0:
+					ok = ok and sr.position.x >= packs.slot_rect(0, n - 1).end.x
+				if n >= Bag.COLS:
+					ok = ok and sr.position.y >= packs.slot_rect(0, n - Bag.COLS).end.y
+			for cy in size.y:
+				for cx in size.x:
+					var cr: Rect2 = packs.cell_rect(0, Vector2i(cx, cy))
+					ok = ok and _in(pouch_r, cr) and cr.size == Vector2(24, 24) and cr.position.x >= packs.slot_rect(0, Bag.COLS - 1).end.x + 8.0
+			_check(ok, "%s: every pocket is on the bag and every cell on the pouch, on the screen, clear of each other" % names)
+			var belt_ok := true
+			for k in 8:
+				var loop: Rect2 = packs.bar_rect(0, k)
+				belt_ok = belt_ok and _in(whole, loop) and _in(loop, packs.belt_slot(0, k)) and loop.position.y >= packs.slot_rect(0, bag.cap() - 1).end.y
+				belt_ok = belt_ok and (k == 0 or loop.position.x >= packs.bar_rect(0, k - 1).end.x)
+			_check(belt_ok, "%s: the belt's eight loops are on the screen under the last pocket, each slot inside its loop" % names)
+			var tag: Rect2 = packs.card_rect(0)
+			_check(_in(whole, tag) and tag.end.x <= packs.slot_rect(0, 0).position.x and tag.end.y <= packs.bar_rect(0, 0).position.y,
+					"%s: the tag's paper is left of the pockets and over the belt (%s)" % [names, str(tag)])
+			_check(packs.tab_rect(0, 0).position.x >= 0.0 and packs.tab_rect(0, 1).end.x <= packs.slot_rect(0, 0).position.x and packs.tab_rect(0, 1).end.y <= tag.position.y,
+					"%s: the two tabs are at the top left, clear of the pockets and the tag" % names)
 	Bag.LAB_PACK = 0
 	Gear.LAB_SATCHEL = 0
 	var wide := PackScreen.WIDE - PackScreen.PAD * 2.0
@@ -1087,7 +1136,11 @@ func _screen() -> void:
 	for n in 12:
 		bag.put_back("lucky_copper")
 	Bag.LAB_PACK = 0
-	_check(bag.slots.size() == 60 and packs.rows_of(0) == 10 and _in(Rect2(0, 0, 640, 360), packs.plate(0)) and _in(packs.plate(0), packs.slot_rect(0, 59)), "even sixty things in it are all on the screen")
+	_check(bag.slots.size() == 60 and packs.rows_of(0) == 10 and packs.satchel_look(0) and _in(whole, packs.slot_rect(0, 59)) and packs.slot_rect(0, 59).end.y <= packs.bar_rect(0, 0).position.y,
+			"even sixty things in it are all on the screen: the kit's ten-row bag, over the belt")
+	PackScreen.SATCHEL = false
+	_check(not packs.satchel_look(0) and _in(Rect2(0, 0, 640, 360), packs.plate(0)) and _in(packs.plate(0), packs.slot_rect(0, 59)), "(and on the version 135 plate)")
+	PackScreen.SATCHEL = true
 	await _leave(g)
 
 
@@ -1108,9 +1161,23 @@ func _hotbar_screen() -> void:
 	await _frames(10)
 	_check(v.page == 0 and packs.bar_lit(0) and packs.bar_reach(0), "one player: the inventory opens on its own page, with the equipment bar lit under it")
 	_check(packs.plate(0).end.y <= tools.bar_plate(0).position.y - 2.0, "(the screen ends above the bar: %s over %s)" % [str(packs.plate(0)), str(tools.bar_plate(0))])
-	_check(not packs.tab_rect(0, 0).intersects(g.hud.health_plate(g.players[0])) and not packs.plate(0).intersects(g.hud.health_plate(g.players[0])), "(and it and its tabs are clear of the health plate)")
+	# (Version 141: as the open satchel the belt is the bar, and the HUD's top left and its two bottom bars are not
+	# drawn under it: the tabs stand in that corner, as the kit's picture.)
+	var HudScript = g.hud.get_script()
+	_check(packs.satchel_look(0) and packs.belt_up() and HudScript.belt_up and HudScript.top_fade() == 0.0, "(it is the open satchel: the HUD's top left and bottom bars give way to its tabs and its belt)")
+	_check(packs.bar_rect(0, 4) != tools.slot_rect(0, 4) and Rect2(0, 0, 640, 360).encloses(packs.bar_rect(0, 7)), "(the belt's loops are where the bar's slots are pointed at and drawn)")
 	await _key(KEY_D)
 	_check(str(packs.under_cursor(0).get("id", "")) == "potion", "(the cursor is on the potions)")
+	# (the buttons stand in a column at the right: every row of them ends on the screen)
+	var col: Array = PackScreen.sat_book().get("prompts_column", [556, 235, 17])
+	var rows_now: Array = packs.sat_prompts(0)
+	var widest := 0.0
+	for row in rows_now:
+		widest = maxf(widest, Plain.prompts_width(row))
+	var last_top: float = PackScreen.sat_prompts_top(rows_now.size()) + float(col[2]) * float(rows_now.size() - 1)
+	_check(rows_now.size() >= 4 and float(col[0]) + widest <= 638.0 and last_top + PackScreen.SAT_PROMPT_H <= PackScreen.SAT_BELT_TOP,
+			"the buttons for a potion (%d rows, the widest %d) fit their column, the last ending at %d over the belt's leather" % [rows_now.size(), int(widest), int(last_top + PackScreen.SAT_PROMPT_H)])
+	_check(PackScreen.sat_prompts_top(3) == float(col[1]) and PackScreen.sat_prompts_top(8) + float(col[2]) * 7.0 + PackScreen.SAT_PROMPT_H <= PackScreen.SAT_BELT_TOP, "(a longer column starts higher, so its last row still ends over the belt)")
 	_check(str(packs.foot_of(0)["name"]) == "Healing potion  x 2" and str(packs.foot_of(0)["state"]) == "on the bar, slot 5", "the foot names them and says where they stand (%s)" % str(packs.foot_of(0)))
 	_check(packs.hints_of(0) == ["E: pick up     Q: on or off the bar", "1 to 8: into that slot     C: character     Tab: close"], "and what the keys do (%s)" % str(packs.hints_of(0)))
 	# Down from the bag's last row into the bar, and back up.
@@ -1232,11 +1299,28 @@ func _hotbar_screen() -> void:
 	_check(v.side == 0, "(down from the bag's last row goes nowhere then)")
 	packs.close(0)
 	await _frames(4)
-	# A bag so big that the screen reaches down over the bar: the bar is not lit, and things go on it the old way.
+	# The open satchel's belt is always there, in reach of the cursor, whatever the bag's size (version 141).
+	for pack in Bag.PACKS.size():
+		Bag.LAB_PACK = pack
+		packs.open(0)
+		await _frames(10)
+		v.side = 0
+		v.slot = (packs.rows_of(0) - 1) * Bag.COLS
+		await _key(KEY_S)
+		_check(packs.satchel_look(0) and packs.bar_lit(0) and packs.bar_reach(0) and v.side == 2, "%s (%d rows): the satchel's belt is under it, and down from the last row goes onto it (look %s, lit %s, reach %s, side %d, slot %d)" % [Bag.PACKS[pack]["name"], packs.rows_of(0), str(packs.satchel_look(0)), str(packs.bar_lit(0)), str(packs.bar_reach(0)), v.side, v.slot])
+		_check(g.hud.get_script().belt_up, "(the HUD's own bars are not drawn meanwhile)")
+		packs.close(0)
+		await _frames(2)
+		_check(not g.hud.get_script().belt_up, "(and are back when it shuts)")
+	# The version 135 plate (the satchel look switched off): a bag so big that the screen reaches down over the bar,
+	# the bar is not lit, and things go on it the old way.
+	PackScreen.SATCHEL = false
 	for pack in Bag.PACKS.size():
 		Bag.LAB_PACK = pack
 		packs.open(0)
 		var plate: Rect2 = packs.plate(0)
+		if pack == 0:
+			_check(not packs.tab_rect(0, 0).intersects(g.hud.health_plate(g.players[0])) and not plate.intersects(g.hud.health_plate(g.players[0])), "(the plate and its tabs are clear of the health plate)")
 		var clear: bool = plate.end.y <= PackScreen.bar_limit()
 		_check(packs.bar_lit(0) == clear and (clear or packs.rows_of(0) >= 8), "%s (%d rows): the bar is %s" % [Bag.PACKS[pack]["name"], packs.rows_of(0), "lit under it" if clear else "covered, and not lit"])
 		_check(packs.tab_rect(0, 0).position.y >= 0.0 and packs.tab_rect(0, 1).end.x <= plate.end.x, "(its tabs are on the screen: %s)" % str(packs.tab_rect(0, 0)))
@@ -1249,6 +1333,7 @@ func _hotbar_screen() -> void:
 			_check(v.held.is_empty() and (tools.hotbar_slot(0, "potion") >= 0) != (was >= 0), "there E puts a potion on the bar or takes it off, as before (\"%s\")" % v.note)
 			_check(packs.hints_of(0)[0] == "E: on or off the bar     1 to 8: into that slot", "(and the foot says so)")
 		packs.close(0)
+	PackScreen.SATCHEL = true
 	Bag.LAB_PACK = 0
 	var pix := Art.font(Art.TEXT)
 	var silk := Art.font("Silkscreen-Regular")
@@ -1360,7 +1445,7 @@ func _equipment() -> void:
 	await _key(KEY_D)
 	_check(v.eq == PackScreen.BOOTS_SPOT and packs.under_cursor(0).has("boots") and str(packs.foot_of(0)["name"]) == "Boots" and str(packs.foot_of(0)["state"]) == "nothing worn" and packs.hints_of(0)[1] == "C: inventory     Tab: close", "right of the legs: the boots' own place, empty (%s)" % str(packs.foot_of(0)))
 	await _key(KEY_E)
-	_check(v.note == "No boots are worn. There are none to find yet." and gear.worn_in(0, "legs") == "", "E there says so (\"%s\")" % v.note)
+	_check(v.note == "No boots are worn. Pip has a pair to sell." and gear.worn_in(0, "legs") == "", "E there says so (\"%s\")" % v.note)
 	await _key(KEY_W)
 	_check(v.eq == 2 and str(packs.under_cursor(0).get("armour", "")) == "body", "up from the boots: the body")
 	await _key(KEY_D)
@@ -1386,7 +1471,7 @@ func _equipment() -> void:
 	var lines: Array = packs.stats_of(0)
 	var names: Array = lines.map(func(l): return str(l[0]))
 	_check(groups.map(func(gr): return str(gr[0])) == ["Body", "Weapon", "Journey"] and groups.all(func(gr): return (gr[1] as Array).size() == 4), "the page shows your numbers in three groups of four")
-	_check(names == ["Health", "Defence", "Move speed", "Dodges", "Damage", "Attack speed", "Reach", "Crit", "Level", "Ember hearts", "Accessories", "Coins"], "(%s)" % str(lines))
+	_check(names == ["Health", "Defence", "Move speed", "Dodges", "Damage", "Attack speed", "Reach", "Crit", "Level", "Forge Sparks", "Accessories", "Coins"], "(%s)" % str(lines))
 	_check(packs.stat(0, "Move speed") == "100%", "(walking as fast as ever: %s)" % packs.stat(0, "Move speed"))
 	_check(packs.stat(0, "Defence") == "%d, %d%% less" % [Armour.defence_of("scrap_jerkin"), Armour.less(Armour.defence_of("scrap_jerkin"))], "(defence, and what it takes off a hit: %s)" % packs.stat(0, "Defence"))
 	_check(packs.stat(0, "Dodges") == str(int(p.DODGE_MAX_CHARGES)) and packs.stat(0, "Coins") == str(int(g.loot.purses[0].coins)), "(dodges and coins as they are)")
@@ -1501,7 +1586,9 @@ func _equipment() -> void:
 		await _frames(3)
 		var size: Vector2 = packs.weapon_size(0)
 		var zoom: float = packs.weapon_zoom(0)
-		_check(size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
+		if plain:      # (22 December 2026: one size for every weapon; the longest reach a little out of the well, never as far as the tabs or the foot)
+			_check(size.x > 0.0 and size.x <= well.x - 4.0 and zoom == 1.0 and size.y <= well.y + 24.0, "%s (%s) stands at the one size every weapon has (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
+		_check(plain or size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
 			"%s (%s): the whole of it fits the well (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
 		var named: Array = packs.name_rows(0)
 		_check(named.size() <= 2 and named.all(func(n): return (Plain.width(str(n), "bold") <= 170.0 if plain else pix_width(str(n)) <= PackScreen.NAME_ROOM)), "(its name fits beside it: %s)" % str(named))
@@ -1910,9 +1997,11 @@ func _pips_ware() -> void:
 	var next: String = folk.ware()
 	_check(next != ware and Accessories.POOL.has(next), "it changes when the forge's level rises (%s)" % next)
 	g.levels.level -= 1
-	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
+	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "pack_hide", "satchel_hide", "wanderer_boots", "bottle", "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
 	_check(folk.price(ware) == int(Folk.ACCESSORY_PRICE) and folk.price("tin_bar") == int(Folk.TIN_PRICE), "(its price is the lab's)")
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	purse.coins = int(Folk.ACCESSORY_PRICE) - 1
 	shop.open(0)
@@ -1936,7 +2025,7 @@ func _pips_ware() -> void:
 	_check(shop.items()[3] == "scrap_jerkin", "(worn, it still counts as yours)")
 	bag.add("scrap_jerkin", 1)
 	bag.add("scrap_boots", 1)
-	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 5, "with all three he sells no more armour (%s)" % str(shop.items()))
+	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 9, "with all three he sells no more armour (%s)" % str(shop.items()))
 	var pix := Art.font(Art.TEXT)
 	var foot_w: float = Shop.foot_width()
 	for id in Armour.ORDER:
@@ -2241,6 +2330,8 @@ func _shots() -> void:
 	await _snap("22_the_smoke_thins_once_he_is_free")
 	# Pip's shop, with his accessory.
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	_put(g, p, folk.pip_home() + Vector2(0, 28))
 	g.land.settle()

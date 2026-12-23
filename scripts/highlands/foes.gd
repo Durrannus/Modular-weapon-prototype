@@ -16,6 +16,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Sim := preload("res://scripts/sim.gd")
+const RareElites := preload("res://scripts/highlands/rare_elites.gd")
 
 const TILE := 32.0
 const WAKE := 1400.0           # a group is on the land while a player is this near its home (the screen is 1280 across)
@@ -38,11 +39,15 @@ var quiet := {}                # plan index -> true: nobody comes to live there 
 ## The Scrapyard (version 49): its rooms' groups are added to the plan by the game, each with a "room". They are only
 ## on the land while somebody is inside its walls (`yard`, world units), and they come back only while nobody is.
 var yard := Rect2()
+var within := Rect2()          # as much of `yard` as its groups are after somebody in: down to the gate's bars (crown.gd; none: all of it)
+var gate_watch := false        # somebody who can open the Scrapyard gate is near it: the Gatehouse is manned before it opens (crown.gd)
 var cover_extra: Array = []    # more for a slinger to stand behind than the land's things: [[its middle (world units), how wide (art pixels)]]
+var rare := RareElites.new()   # now and then an elite where there is none as a rule
 var _t := 0.0
 
 
 func setup() -> void:
+	rare.land = int(map.seed_value)
 	nav = Nav.new()
 	nav.setup(map)
 	plan = FoePlan.make(map)
@@ -79,7 +84,7 @@ func tick(delta: float) -> void:
 			if near < wild_d and not quiet.has(i):
 				wild = i
 				wild_d = near
-		elif near < wake_d and not quiet.has(i) and (not g.has("room") or inside_yard()):
+		elif near < wake_d and not quiet.has(i) and (not g.has("room") or inside_yard() or (gate_watch and str(g["room"]) == "gatehouse")):
 			wake = i
 			wake_d = near
 	# One at a time (waking a group is the dear part), the nearest first: whoever arrives somewhere all at once
@@ -100,9 +105,12 @@ func _wake(i: int) -> Pack:
 	pack.nav = nav
 	pack.home = Nav.middle_of(nav.nearest_free(Nav.tile_of((g["home"] as Vector2) * TILE), 6))
 	pack.reach = float(g["r"]) * TILE
-	pack.neutral = str(g["what"]) in ["creatures", "wildlife"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
+	pack.neutral = str(g["what"]) in ["creatures", "wildlife", "mites"]     # the moor's creatures: only a blow wakes them (version 63); the wildlife, a blow or coming near (version 85)
 	pack.cover = _cover(pack.home, pack.reach + 128.0)
+	if g.has("room"):
+		pack.inside = within if within.size.x > 0.0 else yard         # (they are after nobody outside the Scrapyard's walls)
 	packs[i] = pack
+	rare.roll(i, g, Vector2(map.mouth))
 	var members: Array = g["members"]
 	var spots := _spots(pack, members.size())
 	for k in members.size():
@@ -114,7 +122,7 @@ func _wake(i: int) -> Pack:
 
 func _put(pack: Pack, i: int, k: int, at: Vector2) -> void:
 	var m: Array = pack.plan["members"][k]
-	var e = Make.make(str(m[0]), bool(m[1]))
+	var e = Make.make(str(m[0]), bool(m[1]) or rare.is_it(i, k))
 	e.set_meta("member", k)
 	if m.size() > 2:
 		e.set_meta("stands_for", str(m[2]))      # (the Gatehouse's elite handler, played by an elite slinger: no piece of the horn)
@@ -245,6 +253,7 @@ func _sleep(i: int) -> void:
 			e.queue_free()
 	pack.members.clear()
 	packs.erase(i)
+	rare.over(i)
 
 
 ## The fight is over: a hound that came to a howl slips away once nobody is near enough to see it go.
@@ -265,6 +274,7 @@ func _on_died(e, i: int, k: int) -> void:
 	if not fallen.has(i):
 		fallen[i] = {}
 	fallen[i][k] = BACK_AFTER
+	rare.over(i, k)
 	if e.get("fled") == true:
 		return             # a badger that dug in and got away: back later like the rest, but nobody's kill
 	# What it leaves behind (loot.gd): Memory, and an elite's loot. Those called into a fight never come this way.
@@ -296,7 +306,7 @@ func _back(dt: float) -> void:
 			gone[k] = float(gone[k]) - dt
 			if float(gone[k]) > 0.0:
 				continue
-			if walled and in_yard:
+			if walled and (in_yard or gate_watch):
 				continue           # the Scrapyard's rooms fill again only while nobody is inside its walls
 			if not packs.has(i):
 				gone.erase(k)

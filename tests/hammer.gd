@@ -8,6 +8,7 @@ extends SceneTree
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
 const Art := preload("res://scripts/art.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
@@ -23,6 +24,7 @@ var fails := 0
 
 
 func _init() -> void:
+	Meters.FOCUS_PACE = 0.0      # what a weapon does by itself (tests/weapon_meters.gd has the meters)
 	m = load("res://scripts/main.gd").new()
 	root.add_child(m)
 	_run()
@@ -212,11 +214,11 @@ func _run() -> void:
 	# The numbers plate: impact beside reach, and what a part would change.
 	var now: Dictionary = Forge.stat_values(forge.build.compute())
 	_check(now.has("reach") and now.has("impact") and now.has("move") and not now.has("range"), "a hammer's numbers show reach, impact and walking while swinging")
-	_check(Forge.stat_text("damage", now["damage"]) == "Damage 16.7" and Forge.stat_text("impact", now["impact"]) == "Impact 100%" and Forge.stat_text("move", now["move"]) == "Walk, swinging 80%",
-		"an iron maul reads Damage 16.7, Impact 100%, Walk, swinging 80%")
+	_check(Forge.stat_text("damage", now["damage"]) == "Damage 16.7" and Forge.stat_text("impact", now["impact"]) == "Impact 100%" and Forge.stat_text("move", now["move"]) == "Walk, swinging 75%",
+		"an iron maul reads Damage 16.7, Impact 100%, Walk, swinging 75%")
 	_check(Forge.stat_rows(forge.build.compute()).size() == 8, "eight numbers, on five rows")
 	var change: Dictionary = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("iron_warhammer")))
-	_check(change == {"damage": "-2.1", "impact": "-15%", "move": "-10%"}, "pointing at the warhammer shows a lighter hit, a smaller patch, slower feet: %s" % [change])
+	_check(change == {"damage": "+4.8", "speed": "-10%", "impact": "+15%", "move": "-15%"}, "pointing at the warhammer shows a harder hit, a slower swing, a bigger patch, slower feet: %s" % [change])
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("studded_haft")))
 	_check(change == {"slots": "+1"}, "a studded haft only adds a slot")
 	change = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("light_weight")))
@@ -231,7 +233,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_warhammer", "studded_haft", "keen_weight"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_warhammer", "studded_haft", "keen_weight", ["quake", "bulwark", "", "hook", "aftershock"]], "clicking a head, a haft and a counterweight fits them, and the runes keep their places (a new slot on the haft): %s" % [m.build.get_data()])
-	_check(_near(float(p.weapon["damage"]), 17.15 * 0.85 * 0.98) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 14.58 a blow less the keen weight's 2%, five slots")
+	_check(_near(float(p.weapon["damage"]), 25.2 * 0.85 * 0.98) and p.weapon["steps"][0]["move"] == "crush" and p.weapon["line"].size() == 5, "and the hammer in your hand is that warhammer: 21.42 a blow less the keen weight's 2%, five slots")
 	forge._load_test("A")
 	_check(m.build.weapon() == "hammer", "the test-sword keys do nothing while a hammer is on the anvil")
 	# Presets: a hammer has three of its own.
@@ -356,7 +358,7 @@ func _run() -> void:
 	var v_swing: float = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_swing - Player.MOVE_SPEED * SwingBuild.HAMMER_MOVE) < 1.0, "you walk at 80%% speed while swinging a maul (%d of %d)" % [roundi(v_swing), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_swing - Player.MOVE_SPEED * 0.75) < 1.0, "you walk at 75%% speed while swinging a maul (%d of %d)" % [roundi(v_swing), roundi(Player.MOVE_SPEED)])
 	p.global_position = home
 	p.reset_physics_interpolation()
 	await _still()
@@ -368,12 +370,12 @@ func _run() -> void:
 	for st in p.weapon["steps"]:
 		chain.append(st["move"])
 	_check(chain == ["crush", "crush", "crush"], "warhammer: three crushing blows")
-	_check(_near(float(p.weapon["damage"]), 17.15 * 0.85) and _near(float(p.weapon["impact"]), 38.0 * 0.85), "each is 14.58 before its weight, on a patch a little smaller than a maul's (32 px)")
+	_check(_near(float(p.weapon["damage"]), 25.2 * 0.85) and _near(float(p.weapon["impact"]), 38.0 * 1.15), "each is 21.42 before its weight, on a patch a little bigger than a maul's (44 px)")
 	post = _slime(Vector2(centre, 0))
 	var side = _slime(Vector2(centre, 36))
 	await _frames(2)
 	await _swings(1)
-	_check(_near(_lost(post), 18.865 * 0.85) and _near(_lost(side), 18.865 * 0.85), "a crushing blow hits everything on its patch for 16.0 (%.2f, %.2f)" % [_lost(post), _lost(side)])
+	_check(_near(_lost(post), 27.72 * 0.85) and _near(_lost(side), 27.72 * 0.85), "a crushing blow hits everything on its patch for 23.6 (%.2f, %.2f)" % [_lost(post), _lost(side)])
 	post.queue_free()
 	side.queue_free()
 	p.input.move = Vector2.LEFT
@@ -382,7 +384,7 @@ func _run() -> void:
 	v_swing = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_swing - Player.MOVE_SPEED * 0.7) < 1.0, "and you walk at 70%% speed while swinging one (%d of %d)" % [roundi(v_swing), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_swing - Player.MOVE_SPEED * 0.6) < 1.0, "and you walk at 60%% speed while swinging one (%d of %d)" % [roundi(v_swing), roundi(Player.MOVE_SPEED)])
 	p.global_position = home
 	p.reset_physics_interpolation()
 	await _still()
@@ -396,7 +398,7 @@ func _run() -> void:
 	var mv: Dictionary = Player.MOVES
 	var war_chain: float = 3.0 * float(mv["crush"]["power"]) * float(SwingBuild.HAMMER_SHAPES["warhammer"]["damage"]) / (3.0 * float(mv["crush"]["time"]))
 	var maul_chain: float = (2.0 * float(mv["maul_swing"]["power"]) + float(mv["maul_slam"]["power"])) * float(SwingBuild.HAMMER_SHAPES["maul"]["damage"]) / (2.0 * float(mv["maul_swing"]["time"]) + float(mv["maul_slam"]["time"]))
-	var want: float = war_chain / maul_chain
+	var want: float = war_chain * float(SwingBuild.HAMMER_SHAPES["warhammer"]["speed"]) / (maul_chain * float(SwingBuild.HAMMER_SHAPES["maul"]["speed"]))
 	_check(absf(war_dps / maul_dps - want) < 0.05, "warhammer %.1f damage a second, maul %.1f: %.2f of it, as the finishers make it (%.2f)" % [war_dps, maul_dps, war_dps / maul_dps, want])
 
 	# --- Against the sword: a little more a second (version 130: a fifth more before the 15% cut), from closer in --------------------------------

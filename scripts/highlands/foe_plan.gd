@@ -10,7 +10,7 @@ extends RefCounted
 ##   - A Scrap Brute is "uncommon... Usually one at a time, leading a small group of Pebble Slingers... never in
 ##     packs": at most one in a group, and only in some.
 ##   - A Goblin Shaman "stays at the back of goblin groups": only ever with other goblins.
-##   - The Keeper's Watchpost: "A few Cliff Hounds use it as a den."
+##   - The Keeper's Watchpost: a goblin scrap caravan by day, nobody after dark (watchpost.gd)
 ##   - The Old Quarry: "A goblin scrap camp guarded by the Elite Scrap Brute."
 ##   - Elites are rare. Since version 49 the Hound Den is "a pack fight led by the Elite Cliff Hound", and the Slinger
 ##     Roost is "led by the Elite Pebble Slinger". The elite shaman has no place of its own yet, so it holds one open
@@ -153,8 +153,9 @@ static func make(map: LandMap) -> Array:
 			for k in n:
 				g["members"].append(["hound", false])
 		elif g["site"] == "watchpost":
-			g["what"] = "hounds"
-			g["members"] = [["hound", false], ["hound", false], ["hound", false]]
+			# The goblin scrap caravan that camps there by day (watchpost.gd; three Cliff Hounds until it was built).
+			g["what"] = "goblins"
+			g["members"] = [["slinger", true], ["goblin", false], ["goblin", false], ["scrap_hound", false]]
 		elif g["site"] == "quarry":
 			g["what"] = "goblins"
 			g["members"] = [["scrap_brute", true], ["slinger", false], ["slinger", false]]
@@ -166,9 +167,10 @@ static func make(map: LandMap) -> Array:
 				continue
 			_creatures(g, brute_roll, size_roll, small, d < NEAR, ring)
 		# The three world elites who carry the Rusted Warhorn's pieces (Darren, 24 November: the body from the Elite
-		# Scrap Brute at the Old Quarry, the bell from the Elite Cliff Hound at the Hound Den, the mouthpiece from the
-		# Elite Pebble Slinger at the Slinger Roost; no other elite, and never the Scrapyard's or Rattlecrown's).
-		if g["site"] in ["quarry", "den", "roost"]:
+		# Scrap Brute at the Old Quarry; since the Watchpost was built the bell from its caravan's Elite Pebble Slinger
+		# and the mouthpiece from the Elite Cliff Hound at the Hound Den, as the Bible has it now; the Slinger Roost's
+		# elite carries none; no other elite, and never the Scrapyard's or Rattlecrown's).
+		if g["site"] in ["quarry", "den", "watchpost"]:
 			g["horn"] = true
 		out.append(g)
 	_elites(map, out, rng, cave)
@@ -346,7 +348,7 @@ static func _elites(map: LandMap, out: Array, rng: RandomNumberGenerator, cave: 
 			continue
 		out[best]["members"] = band.duplicate(true)
 		out[best]["what"] = "hounds" if str(band[0][0]) == "hound" else "goblins"
-		out[best]["horn"] = str(band[0][0]) in ["hound", "slinger"]      # (standing in for the Den's or the Roost's)
+		out[best]["horn"] = str(band[0][0]) == "hound" or (str(band[0][0]) == "slinger" and not map.sites.has("watchpost"))      # (standing in for the Den's or the caravan's)
 		held.append(out[best]["home"])
 
 

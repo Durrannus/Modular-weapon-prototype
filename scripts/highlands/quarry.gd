@@ -1,0 +1,907 @@
+extends Node2D
+## The Old Quarry's jobs (the Game Bible, Highlands doc, "Places and quests", Old Quarry). Where they are on a land
+## is quarry_plan.gd's; this is what happens there.
+##
+## THE BLASTING JOB (Darren, 2 December 2026): "Split's keepers' shrine is sealed behind a big natural rockfall of a
+## few huge rounded boulders, clearly bigger than rock tiles. No pickaxe breaks it. Old goblin blasting kegs lie around
+## the Quarry, some in camps, some in awkward spots. Carrying a keg you move slowly and can't attack; one button drops
+## or picks it up at any time (needs a controller binding). Kegs don't explode when hit. A goblin may grab a keg left
+## behind and drag it back to camp; with no goblins left, a keg left off screen goes back where it started. Place a
+## keg against the rockfall and light it: each blast cracks the boulders further, the third breaks them open. Split
+## sits on the shrine."
+##
+## THE CELLAR KEY "hangs on an old foreman's hook inside a collapsed hut you dig into, with no hint given." It opens
+## the Watchpost's cellar (that place's own batch); here it is found and carried.
+##
+## What the Bible does not say, and is Claude's (all of it in the README as Claude's choices):
+##   - the one button is the use button (A on a controller, F): on a keg it picks it up, with a keg in your arms it
+##     puts it down wherever you stand. A dodge puts it down too, so in a fight (where A is only the dodge) A still
+##     lets go of it. Carrying, you have no weapon, rune or tool.
+##   - a keg is LIT only where it has been set against the rockfall (put it down within a step of the boulders and
+##     it is set there; the prompt says so), so no keg can be wasted: five lie about and three are needed.
+##   - the fuse burns FUSE seconds with the red danger ring on the ground; the blast hurts and throws back whoever is
+##     in the ring, players and enemies.
+##   - goblins: a keg that lies away from the camp with nobody near for GRAB_AFTER seconds is fetched by one of the
+##     Quarry's own goblins that is not fighting (never the elite), who walks to it and drags it to the camp. A fight
+##     stops the errand and the keg lies where it was dropped.
+##   - a keg nobody is near (OFF_SCREEN tiles) for HOME_AFTER seconds goes back where it started, unless it lies in
+##     the goblins' camp while goblins live there.
+##   - the world's save keeps how far the rockfall is broken, which kegs are spent, where the others lie, and whether
+##     the key was taken. The key itself is a thing of the taker's inventory (a quest thing: green, one to a slot).
+##
+## EVERY PICTURE HERE IS A STAND-IN (art/quarry/, tools/new_art/make_quarry.py): the rockfall is the approved
+## boulders piled up with cracks drawn on, the keg is the Roost's approved barrel made small with a fuse, the hut's
+## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
+## drawn in front of whoever carries it, and behind them when they face away).
+
+const Art := preload("res://scripts/art.gd")
+const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Sfx := preload("res://scripts/sfx.gd")
+const Warn := preload("res://scripts/fx/warn.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
+
+const KEY := "cellar_key"
+const BLASTS := 3                    # blasts that break the rockfall open (its pictures: whole, cracked, cracked through)
+const MAP_UNIT := 2.0                # world units to one of the map's pixels
+const PX := Art.NEW_PX               # world units to one of the pictures' pixels
+const TILE := 32.0
+const SORT_BIAS := 14.0              # as land_view.gd: players sort by their middle, things by their feet
+const REACH := 50.0                  # how near a keg you stand to pick it up or light it
+const SET_REACH := 66.0              # put down this near a free place against the rockfall, it is set there
+const HOOK_REACH := 44.0
+const HEARD := 1100.0                # how far a keg going up is heard by the land's animals (world units)
+const CAMP_NEAR := 4.5               # tiles: a keg this near the camp's middle is in the camp
+
+static var KEG_PACE := 0.55          # carrying a keg you walk at this share of your speed
+static var FUSE := 3.0               # seconds a lit fuse burns
+static var BLAST := 92.0             # world units: what a blast reaches (the danger ring drawn at its own size)
+static var BLAST_HURT := 22.0        # what a blast does to a player in it
+static var BLAST_FOE := 60.0         # and to an enemy
+static var BLAST_STUN := 1.2         # seconds an enemy caught in it is stunned
+static var BLAST_PUSH := 300.0       # how hard an enemy is thrown back
+static var GRAB_AFTER := 6.0         # seconds a keg lies with nobody near before a goblin goes for it
+static var GRAB_NEAR := 7.0          # tiles: "near"
+static var GRAB_FAR := 40.0          # tiles: a goblin goes no further than this for a keg
+static var HOME_AFTER := 14.0        # seconds a keg lies off screen before it goes back where it started
+static var OFF_SCREEN := 16.0        # tiles from everybody: off screen
+
+const SAYS := {
+	"crack_1": "The boulders crack.",
+	"crack_2": "The boulders are split through. One more blast.",
+	"open": "The rockfall breaks open!",
+	"key": "The cellar key, off the foreman's hook. Something is locked with it.",
+	"dragged": "A goblin is dragging a keg back to camp.",
+}
+
+
+## A node that draws what it is told to.
+class Piece extends Node2D:
+	var draws := Callable()
+	func _draw() -> void:
+		if draws.is_valid():
+			draws.call(self)
+
+
+class Keg extends RefCounted:
+	var id := 0
+	var home := Vector2.ZERO         # where it started, the map's pixels (its foot)
+	var at := Vector2.ZERO           # where it is now
+	var state := "ground"            # ground, set (against the rockfall), carried, dragged, lit, spent
+	var who := -1                    # the player carrying it
+	var by = null                    # the goblin dragging it
+	var spot := -1                   # which place against the rockfall it is set on
+	var fuse := 0.0
+	var alone := 0.0                 # seconds with nobody near
+	var far := 0.0                   # seconds off screen
+	var node: Piece
+	var ring: Piece                  # the red danger ring on the ground while its fuse burns
+	var it := {}                     # its entry in the game's interactables
+
+
+var game                             # the Highlands scene (interactables, tools, loot, foes, save_now)
+var map: LandMap
+var world: Node2D                    # the y-sorted layer everything stands in
+var players: Array = []
+var plan := {}
+var kegs: Array = []                 # of Keg
+var stage := 0                       # blasts the rockfall has taken
+var key_taken := false
+var clock := 0.0
+var sheet: Texture2D
+var book := {}
+var body: StaticBody2D               # what stops you at the rockfall
+var under: Piece                     # on the ground under everything: shadows, the danger ring
+var fall: Piece                      # the rockfall (open: the half of what is left that lies nearer you)
+var fall_back: Piece                 # open: the half that lies further off
+var fall_rect := Rect2()             # world units
+var hut: Piece
+var hook: Piece
+var hut_open := false
+var drops: Array = []                # each player's "put it down" entry in the interactables
+var errand := {}                     # a goblin fetching a keg: {foe, keg, home (its own), to (world), drag}
+var told_drag := false
+var _dice := RandomNumberGenerator.new()
+
+
+func ok() -> bool:
+	return not plan.is_empty() and bool(plan.get("ok", false))
+
+
+func setup(plan_: Dictionary) -> void:
+	plan = plan_
+	if plan.is_empty():
+		return
+	_dice.seed = 77
+	book = (Art.json("quarry/quarry.json").get("pieces", {}) as Dictionary)
+	sheet = Art.texture("quarry/quarry.png")
+	under = Piece.new()
+	under.z_index = -9
+	under.draws = _draw_under
+	add_child(under)
+	if ok():
+		_make_fall()
+		for k in (plan["kegs"] as Array).size():
+			_make_keg(k)
+		for i in players.size():
+			_make_drop(i)
+	if bool((plan["hut"] as Dictionary).get("ok", false)):
+		_make_hut()
+	_show()
+
+
+# --- The rockfall ------------------------------------------------------------------------------------
+
+func _make_fall() -> void:
+	var lo := Vector2i(1 << 20, 1 << 20)
+	var hi := Vector2i(-1, -1)
+	for t: Vector2i in plan["fall"]:
+		lo = Vector2i(mini(lo.x, t.x), mini(lo.y, t.y))
+		hi = Vector2i(maxi(hi.x, t.x), maxi(hi.y, t.y))
+	fall_rect = Rect2(Vector2(lo) * TILE, Vector2(hi - lo + Vector2i.ONE) * TILE)
+	body = StaticBody2D.new()
+	body.collision_layer = 4         # as the land's rock (land_view.gd)
+	body.collision_mask = 0
+	var shape := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = fall_rect.size
+	shape.shape = box
+	shape.position = fall_rect.get_center()
+	body.add_child(shape)
+	add_child(body)
+	fall_back = Piece.new()
+	fall_back.draws = func(n: Piece) -> void: _draw_fall(n, true)
+	world.add_child(fall_back)
+	fall = Piece.new()
+	fall.draws = func(n: Piece) -> void: _draw_fall(n, false)
+	fall.position = Vector2(fall_rect.get_center().x, fall_rect.end.y - 1.0) - Vector2(0, SORT_BIAS)
+	world.add_child(fall)
+	_block(true)
+
+
+func is_open() -> bool:
+	return stage >= BLASTS
+
+
+## The rockfall's tiles are shut to whoever finds a way by the tiles (the enemies), or open again.
+func _block(on: bool) -> void:
+	if game == null or not ("foes" in game) or game.foes == null or game.foes.nav == null:
+		return
+	for t: Vector2i in plan["fall"]:
+		if on:
+			game.foes.nav.block(t)
+		else:
+			game.foes.nav.unblock(t)
+
+
+func _open_name() -> String:
+	return "rockfall_open_across" if (plan["dir"] as Vector2i).x != 0 else "rockfall_open"
+
+
+## What shows of the rockfall and the hut for how things stand now.
+func _show() -> void:
+	if body != null:
+		var open := is_open()
+		for c in body.get_children():
+			if c is CollisionShape2D:
+				(c as CollisionShape2D).set_deferred("disabled", open)
+		if open:
+			_block(false)
+		var e: Dictionary = book.get(_open_name(), {})
+		var back_foot := float((e.get("back_foot", 60)))
+		var foot: Array = e.get("foot", [52, 104])
+		fall_back.visible = open
+		fall_back.position = fall.position + Vector2(0, (back_foot - float(foot[1])) * PX)
+		fall.queue_redraw()
+		fall_back.queue_redraw()
+	if hut != null:
+		hut.queue_redraw()
+		hook.visible = hut_open
+		hook.queue_redraw()
+
+
+func _draw_fall(n: Piece, back: bool) -> void:
+	if sheet == null:
+		return
+	var name := "rockfall_%d" % stage if not is_open() else _open_name()
+	var e: Dictionary = book.get(name, {})
+	if e.is_empty():
+		return
+	var b: Array = e["box"]
+	var foot: Array = e["foot"]
+	var src := Rect2(b[0], b[1], b[2], b[3])
+	var origin := Vector2(-float(foot[0]), -float(foot[1])) * PX + Vector2(0, SORT_BIAS)
+	if is_open():
+		# What is left lies in two halves, each sorted by its own foot, so you walk between them.
+		var split := float(e.get("split", b[3] / 2))
+		var back_foot := float(e.get("back_foot", split))
+		if back:
+			src = Rect2(b[0], b[1], b[2], split)
+			origin = Vector2(-float(foot[0]), -back_foot) * PX + Vector2(0, SORT_BIAS)
+		else:
+			src = Rect2(b[0], b[1] + split, b[2], b[3] - split)
+			origin += Vector2(0, split * PX)
+	elif back:
+		return
+	n.draw_texture_rect_region(sheet, Rect2(origin, src.size * PX), src)
+
+
+## A keg blew against it.
+func _crack() -> void:
+	if is_open():
+		return
+	stage += 1
+	if is_open():
+		_tell(SAYS["open"])
+		Sfx.play(game, "rumble", -6.0, 0.7)
+		Sfx.play(game, "gate", -8.0, 0.7)
+		for k in 14:
+			_chip(fall_rect.get_center() + Vector2(_dice.randf_range(-28, 28), _dice.randf_range(-28, 28)), 1.6)
+	else:
+		_tell(SAYS["crack_%d" % stage])
+		Sfx.play(game, "rumble", -9.0, 1.1)
+	_show()
+
+
+# --- The kegs ------------------------------------------------------------------------------------------
+
+func _make_keg(k: int) -> void:
+	var p: Dictionary = plan["kegs"][k]
+	var keg := Keg.new()
+	keg.id = k
+	keg.home = p["foot"]
+	keg.at = keg.home
+	keg.node = Piece.new()
+	keg.node.draws = func(n: Piece) -> void: _draw_keg(n, keg)
+	world.add_child(keg.node)
+	# The ring is a node of its own at the keg: the danger art sets its own place when drawn (warn.gd).
+	keg.ring = Piece.new()
+	keg.ring.z_index = -9
+	keg.ring.visible = false
+	keg.ring.draws = func(n: Piece) -> void:
+		var burnt := 1.0 - keg.fuse / maxf(float(FUSE), 0.01)
+		if not Warn.circle(n, float(BLAST), burnt):
+			n.draw_arc(Vector2.ZERO, float(BLAST), 0.0, TAU, 48, Color(Warn.HOT, 0.8), 2.0)
+	add_child(keg.ring)
+	keg.it = {"at": Vector2.ZERO, "radius": REACH, "lift": 46.0, "text": "Pick up the blasting keg",
+		"words": func(_i): return "Light the fuse" if keg.state == "set" else "Pick up the blasting keg",
+		"can": func(i): return keg.state in ["ground", "set"] and carried_by(i) == null,
+		"use": func(i): _use_keg(keg, i)}
+	if game != null and "interactables" in game:
+		game.interactables.append(keg.it)
+	kegs.append(keg)
+	_place(keg)
+
+
+## With a keg in your arms the use button puts it down, wherever you stand: an entry that goes about with you.
+func _make_drop(i: int) -> void:
+	var it := {"at": Vector2.ZERO, "radius": 60.0, "lift": 62.0, "text": "Put the keg down",
+		"words": func(j): return "Set the keg against the rocks" if _set_spot_for(j) >= 0 else "Put the keg down",
+		"can": func(j): return j == i and carried_by(i) != null,
+		"use": func(j): put_down(j)}
+	drops.append(it)
+	if game != null and "interactables" in game:
+		game.interactables.append(it)
+
+
+## The keg player i carries, or null.
+func carried_by(i: int):
+	for keg: Keg in kegs:
+		if keg.state == "carried" and keg.who == i:
+			return keg
+	return null
+
+
+func _foot_of(p) -> Vector2:
+	return (p.global_position + Vector2(0, SORT_BIAS)) / MAP_UNIT
+
+
+func _world(at: Vector2) -> Vector2:
+	return at * MAP_UNIT
+
+
+## The node and the prompt follow where a keg is.
+func _place(keg: Keg) -> void:
+	var w := _world(keg.at)
+	keg.node.visible = keg.state != "spent"
+	if keg.state == "carried" and keg.who >= 0 and keg.who < players.size() and is_instance_valid(players[keg.who]):
+		# In front of whoever carries it; behind them when they face away (the body is in front then).
+		var p = players[keg.who]
+		keg.node.position = p.global_position + Vector2(0, -1.0 if str(p.facing) == "up" else 1.0)
+	else:
+		keg.node.position = w - Vector2(0, SORT_BIAS)
+	keg.it["at"] = w - Vector2(0, 12)
+	keg.ring.position = w - Vector2(0, 6)
+	keg.ring.visible = keg.state == "lit"
+	keg.ring.queue_redraw()
+	keg.node.queue_redraw()
+
+
+func _use_keg(keg: Keg, i: int) -> void:
+	if keg.state == "set":
+		keg.state = "lit"
+		keg.fuse = float(FUSE)
+		Sfx.play(game, "click", -4.0, 1.5)
+		Sfx.play(game, "warn", -10.0, 1.0)
+		return
+	if keg.state != "ground" or carried_by(i) != null:
+		return
+	keg.state = "carried"
+	keg.who = i
+	keg.spot = -1
+	keg.alone = 0.0
+	keg.far = 0.0
+	if not errand.is_empty() and errand["keg"] == keg:
+		_end_errand()
+	if game != null and "tools" in game and game.tools != null:
+		game.tools.hold_weapon(i)          # (whatever tool was in the hand is put away)
+	Sfx.play(game, "pickup", -8.0, 0.7)
+	_place(keg)
+
+
+## Which free place against the rockfall player i would set their keg on, or -1.
+func _set_spot_for(i: int) -> int:
+	if not ok() or is_open() or i < 0 or i >= players.size() or not is_instance_valid(players[i]):
+		return -1
+	var feet: Vector2 = players[i].global_position + Vector2(0, SORT_BIAS)
+	var best := -1
+	var best_d := float(SET_REACH)
+	var spots: Array = plan["set"]
+	for s in spots.size():
+		var taken := false
+		for keg: Keg in kegs:
+			if keg.spot == s and keg.state in ["set", "lit"]:
+				taken = true
+		var d := feet.distance_to(_world(spots[s]))
+		if not taken and d < best_d:
+			best = s
+			best_d = d
+	return best
+
+
+## Player i puts down what they carry: against the rockfall if they stand at it, else where they stand.
+func put_down(i: int) -> void:
+	var keg: Keg = carried_by(i)
+	if keg == null:
+		return
+	var s := _set_spot_for(i)
+	keg.who = -1
+	keg.alone = 0.0
+	keg.far = 0.0
+	if s >= 0:
+		keg.state = "set"
+		keg.spot = s
+		keg.at = plan["set"][s]
+		Sfx.play(game, "thud", -8.0, 0.9)
+	else:
+		keg.state = "ground"
+		var p = players[i]
+		var feet := _foot_of(p)
+		# A step the way they look, if that is open ground; else at their feet.
+		var ahead: Vector2 = feet + (p.face_dir as Vector2).normalized() * 9.0
+		keg.at = ahead if _open_at(ahead) else feet
+		Sfx.play(game, "thud", -10.0, 1.1)
+	_place(keg)
+
+
+func _open_at(at: Vector2) -> bool:
+	var t := Vector2i(floori(at.x / 16.0), floori(at.y / 16.0))
+	if map == null or not map.walkable(t.x, t.y):
+		return false
+	return is_open() or not fall_rect.grow(4.0).has_point(_world(at))
+
+
+func _draw_keg(n: Piece, keg: Keg) -> void:
+	if sheet == null or keg.state == "spent":
+		return
+	var name := "keg_lit" if keg.state == "lit" else "keg"
+	var e: Dictionary = book.get(name, {})
+	if e.is_empty():
+		return
+	var b: Array = e["box"]
+	var foot: Array = e["foot"]
+	var at := Vector2(0, SORT_BIAS)
+	if keg.state == "carried" and keg.who >= 0 and keg.who < players.size() and is_instance_valid(players[keg.who]):
+		var p = players[keg.who]
+		# Held low in front of the body (its foot a little above theirs), to the side they face.
+		at = Vector2(0, SORT_BIAS - 9.0)
+		match str(p.facing):
+			"left":
+				at.x = -11.0
+			"right":
+				at.x = 11.0
+			"up":
+				at.y = SORT_BIAS - 12.0
+		if (p.velocity as Vector2).length() > 20.0:
+			at.y += roundf(sin(clock * 11.0))
+	elif keg.state == "dragged":
+		at.x += roundf(sin(clock * 14.0))
+	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
+	if keg.state == "lit":
+		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
+		var sp: Array = e.get("spark", [24, 10])
+		var c := at + (Vector2(float(sp[0]), float(sp[1])) - Vector2(float(foot[0]), float(foot[1]))) * PX
+		var f := int(clock * 18.0) % 3
+		n.draw_rect(Rect2(c - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), Color("#ffe9a8"))
+		n.draw_rect(Rect2(c + Vector2([-3.2, 1.6, -1.6][f], [-1.6, -3.2, 1.6][f]), Vector2(1.6, 1.6)), Color("#ffb347"))
+		n.draw_rect(Rect2(c + Vector2([1.6, -3.2, 1.6][f], [1.6, 0.0, -3.2][f]), Vector2(1.6, 1.6)), Color("#ff7a2e"))
+		var up := fmod(clock * 1.6, 1.0)
+		n.draw_rect(Rect2(c + Vector2(roundf(sin(clock * 5.0)) * 1.6, -4.8 - up * 12.0), Vector2(1.6, 1.6)), Color(0.75, 0.75, 0.72, 0.7 * (1.0 - up)))
+
+
+## On the ground under everything: each keg's shadow. (A lit one's danger ring is its own node: `Keg.ring`.)
+func _draw_under(n: Piece) -> void:
+	for keg: Keg in kegs:
+		if keg.state == "spent" or not keg.node.visible:
+			continue
+		var w := _world(keg.at)
+		if keg.state == "carried":
+			continue
+		_oval(n, w + Vector2(0, -1.0), Vector2(11.0, 4.0), Color(0.03, 0.03, 0.05, 0.38))
+
+
+func _oval(n: CanvasItem, at: Vector2, half: Vector2, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for a in 14:
+		pts.append(at + Vector2(cos(float(a) * TAU / 14.0) * half.x, sin(float(a) * TAU / 14.0) * half.y))
+	n.draw_colored_polygon(pts, col)
+
+
+## The fuse is out.
+func _blast(keg: Keg) -> void:
+	var w := _world(keg.at) - Vector2(0, 8)
+	var was_set := keg.spot >= 0
+	keg.state = "spent"
+	keg.spot = -1
+	_place(keg)
+	Sfx.play(game, "slam", -3.0, 0.7)
+	Sfx.play(game, "rumble", -6.0, 1.0)
+	Sfx.play(game, "shockwave", -8.0, 0.8)
+	Heard.make(w, HEARD)           # (every animal within earshot is off: version 142)
+	for p in players:
+		if not is_instance_valid(p):
+			continue
+		var d: float = p.global_position.distance_to(w)
+		if d < float(BLAST) * 6.0:
+			p.shake = maxf(p.shake, 7.0 if d < float(BLAST) * 2.5 else 3.0)
+		if d < float(BLAST) and not p.is_down:
+			p.take_damage(float(BLAST_HURT), w, null)
+	if game != null and "foes" in game and game.foes != null:
+		for pack in game.foes.packs.values():
+			for e in pack.members:
+				if not is_instance_valid(e) or bool(e.dead):
+					continue
+				var rel: Vector2 = e.global_position - w
+				if rel.length() < float(BLAST):
+					e.take_hit(float(BLAST_FOE), rel.normalized() if rel.length() > 1.0 else Vector2.UP, float(BLAST_PUSH), false, Color("#ffd9a0"), float(BLAST_STUN), 0.06)
+	var boom := Boom.new()
+	boom.position = w
+	boom.seed_value = keg.id * 13 + stage
+	world.add_child(boom)
+	if was_set:
+		_crack()
+	if game != null and game.has_method("save_now"):
+		game.save_now()
+
+
+func _chip(at: Vector2, size := 1.0) -> void:
+	var boom := Boom.new()
+	boom.position = at
+	boom.small = true
+	boom.size = size
+	boom.seed_value = int(at.x * 3.0 + at.y)
+	world.add_child(boom)
+
+
+## The blast (a stand-in): a flash of stepped pixel rings drawn by code, dust rolling out and up in the Roost's
+## approved smoke puffs (art/smoke/new, as they are), and stone thrown up and down again. In the world, over what
+## stands there, never dimmed.
+class Boom extends Node2D:
+	var t := 0.0
+	var seed_value := 0
+	var small := false
+	var size := 1.0
+	var bits: Array = []
+	var puffs: Array = []
+	var smoke: Texture2D
+	var fire: Texture2D
+	var fire_box: Dictionary
+	const LIFE := 1.25
+	const FLASH := [0.03, 0.04, 0.05, 0.05, 0.06, 0.06, 0.07]     # seconds each picture of its fire stays
+	const STEP := 1.6                # two of the new look's pixels: the flash's and the stones' grain
+	const CELL := Vector2(62, 44)    # the smoke sheet's cell and its middle (art/smoke/new/smoke.json)
+	const MID := Vector2(31, 22)
+	const GREYS := [Color("#3b4148"), Color("#5d666c"), Color("#8b969a"), Color("#b9c2c2")]
+
+	func _ready() -> void:
+		z_index = 30
+		add_to_group("unlit")
+		var dice := RandomNumberGenerator.new()
+		dice.seed = seed_value + 5
+		for k in (5 if small else 22):
+			var a := dice.randf() * TAU
+			var sp := dice.randf_range(60.0, 250.0) * (0.5 if small else 1.0)
+			bits.append({"v": Vector2(cos(a) * sp, sin(a) * sp * 0.6), "up": dice.randf_range(150.0, 330.0) * (0.6 if small else 1.0), "c": dice.randi() % 4,
+				"s": STEP * float(dice.randi_range(1, 3)) * size})
+		if small:
+			return
+		smoke = Art.texture("smoke/new/smoke.png")
+		fire = Art.texture("quarry/quarry.png")
+		fire_box = Art.json("quarry/quarry.json")["flash"]
+		for k in 9:
+			var a := float(k) / 9.0 * TAU + dice.randf_range(-0.3, 0.3)
+			var far := dice.randf_range(18.0, 50.0) if k < 7 else dice.randf_range(0.0, 10.0)
+			puffs.append({"to": Vector2(cos(a) * far, sin(a) * far * 0.55), "rise": dice.randf_range(14.0, 34.0), "shape": k % 3,
+				"flip": dice.randf() < 0.5, "late": dice.randf_range(0.0, 0.12)})
+		puffs.sort_custom(func(x, y): return (x["to"] as Vector2).y < (y["to"] as Vector2).y)
+
+	func _process(delta: float) -> void:
+		t += delta
+		if t >= LIFE:
+			queue_free()
+		queue_redraw()
+
+	## Which picture of the fire is up `at` seconds in, or -1: it is out.
+	static func fire_frame(at: float) -> int:
+		for k in FLASH.size():
+			at -= float(FLASH[k])
+			if at < 0.0:
+				return k
+		return -1
+
+	func _draw() -> void:
+		var k := t / LIFE
+		if not small and smoke != null:
+			for p in puffs:
+				var age := (t - float(p["late"])) / (LIFE - 0.12)
+				if age < 0.0 or age >= 1.0:
+					continue
+				var out := 1.0 - pow(1.0 - age, 3.0)
+				var at: Vector2 = (p["to"] as Vector2) * out + Vector2(0, -float(p["rise"]) * age * age - 6.0)
+				var px := Art.NEW_PX
+				draw_set_transform(at.snapped(Vector2(px, px)), 0.0, Vector2(-px if bool(p["flip"]) else px, px))
+				draw_texture_rect_region(smoke, Rect2(-MID, CELL), Rect2(CELL.x * float(mini(int(age * 7.0), 6)), CELL.y * float(int(p["shape"])), CELL.x, CELL.y))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var f := fire_frame(t) if not small else -1
+		if f >= 0 and fire != null:
+			var box: Array = fire_box["box"]
+			var px := Art.NEW_PX
+			var cell := Vector2(float(box[2]), float(box[3]))
+			draw_texture_rect_region(fire, Rect2(-Vector2(float(fire_box["at"][0]), float(fire_box["at"][1])) * px, cell * px), Rect2(Vector2(float(box[0]) + cell.x * f, float(box[1])), cell))
+		for b in bits:
+			var at: Vector2 = (b["v"] as Vector2) * t * (1.0 - 0.45 * k)
+			var lift := float(b["up"]) * t - 620.0 * t * t
+			if lift < 0.0 and k > 0.25:
+				continue                 # (down again: it lies where it fell, then is gone)
+			var p := (at + Vector2(0, -maxf(lift, 0.0))).snapped(Vector2(STEP, STEP))
+			var s := float(b["s"])
+			if s > STEP * 1.5:
+				UniqueFx.Bits.draw_rock(self, 0 if s < STEP * 2.5 else 1, (int(t * 14.0) + int(b["c"])) % 4, p)
+				continue
+			draw_rect(Rect2(p, Vector2(s, s)), GREYS[int(b["c"])])
+			draw_rect(Rect2(p + Vector2(0, s), Vector2(s, STEP)), Color(0.04, 0.03, 0.05, 0.8))
+
+
+# --- The goblins and the kegs left behind -----------------------------------------------------------------
+
+## The Quarry's own group, if it is on the land now.
+func _pack():
+	if game == null or not ("foes" in game) or game.foes == null:
+		return null
+	for key in game.foes.packs:
+		var pack = game.foes.packs[key]
+		if str((pack.plan as Dictionary).get("site", "")) == "quarry":
+			return pack
+	return null
+
+
+## Does any goblin of the Quarry's group still live (on the land now, or due back where nobody is)?
+func goblins_left() -> bool:
+	if game == null or not ("foes" in game) or game.foes == null:
+		return false
+	var pack = _pack()
+	if pack != null:
+		for e in pack.members:
+			if is_instance_valid(e) and not bool(e.dead):
+				return true
+		return false
+	var plan_: Array = game.foes.plan
+	for g in plan_.size():
+		if str((plan_[g] as Dictionary).get("site", "")) == "quarry":
+			return (game.foes.fallen.get(g, {}) as Dictionary).size() < ((plan_[g] as Dictionary).get("members", []) as Array).size()
+	return false
+
+
+func _in_camp(keg: Keg) -> bool:
+	return (keg.at / 16.0).distance_to(plan["camp"]) < CAMP_NEAR
+
+
+## How far the nearest player on their feet is from a spot of the map, in tiles.
+func _nearest_player(at: Vector2) -> float:
+	var best := INF
+	for p in players:
+		if is_instance_valid(p):
+			best = minf(best, (_foot_of(p)).distance_to(at) / 16.0)
+	return best
+
+
+## A place in the camp for a keg that is brought back: one of the camp's own, if free, else beside its middle.
+func _camp_spot() -> Vector2:
+	for keg: Keg in kegs:
+		if str(plan["kegs"][keg.id]["where"]) != "camp":
+			continue
+		var free := true
+		for other: Keg in kegs:
+			if other.state != "spent" and other.at.distance_to(keg.home) < 10.0:
+				free = false
+		if free:
+			return keg.home
+	return (plan["camp"] as Vector2) * 16.0 + Vector2(_dice.randf_range(-20, 20), _dice.randf_range(-12, 12))
+
+
+func _tick_left(delta: float) -> void:
+	var pack = _pack()
+	var calm: bool = pack != null and not bool(pack.alert)
+	for keg: Keg in kegs:
+		if not (keg.state in ["ground", "set"]):
+			continue
+		var d := _nearest_player(keg.at)
+		keg.alone = keg.alone + delta if d > float(GRAB_NEAR) else 0.0
+		keg.far = keg.far + delta if d > float(OFF_SCREEN) else 0.0
+		var at_home := keg.at.distance_to(keg.home) < 8.0
+		if at_home:
+			continue
+		var kept := _in_camp(keg) and goblins_left()
+		if keg.far > float(HOME_AFTER) and not kept:
+			# Nobody saw it go.
+			keg.at = keg.home
+			keg.state = "ground"
+			keg.spot = -1
+			keg.far = 0.0
+			_place(keg)
+			continue
+		if errand.is_empty() and calm and keg.alone > float(GRAB_AFTER) and not _in_camp(keg):
+			var who = null
+			var best := float(GRAB_FAR) * TILE
+			for e in pack.members:
+				if not is_instance_valid(e) or bool(e.dead) or bool(e.get("elite")) or bool(e.get("summoned")):
+					continue
+				var far_: float = e.global_position.distance_to(_world(keg.at))
+				if far_ < best:
+					best = far_
+					who = e
+			if who != null:
+				errand = {"foe": who, "keg": keg, "home": who.home, "to": _world(_camp_spot()), "drag": false}
+
+
+## The goblin's errand: to the keg, then with it to the camp. Its own code walks it "home"; home is where we say.
+func _tick_errand() -> void:
+	if errand.is_empty():
+		return
+	var e = errand["foe"]
+	var keg: Keg = errand["keg"]
+	if not is_instance_valid(e) or bool(e.dead) or e.fighting() or not (keg.state in ["ground", "set", "dragged"]):
+		_end_errand()
+		return
+	var goal: Vector2 = errand["to"] if bool(errand["drag"]) else _world(keg.at)
+	e.home = goal
+	e.life = "home"
+	e.life_t = 30.0
+	var d: float = e.global_position.distance_to(goal)
+	if not bool(errand["drag"]):
+		if d < 40.0:
+			errand["drag"] = true
+			keg.state = "dragged"
+			keg.by = e
+			keg.spot = -1
+			Sfx.play(game, "thud", -12.0, 1.2)
+			if not told_drag and _nearest_player(keg.at) < 14.0:
+				told_drag = true
+				_tell(SAYS["dragged"])
+	else:
+		# The keg comes along behind it.
+		var behind: Vector2 = -(e.facing as Vector2).normalized() * 18.0 if (e.facing as Vector2).length() > 0.1 else Vector2(0, -10)
+		keg.at = (e.global_position + Vector2(0, SORT_BIAS) + behind) / MAP_UNIT
+		_place(keg)
+		if d < 34.0:
+			keg.at = goal / MAP_UNIT
+			_end_errand()
+
+
+func _end_errand() -> void:
+	if errand.is_empty():
+		return
+	var e = errand["foe"]
+	var keg: Keg = errand["keg"]
+	if is_instance_valid(e):
+		e.home = errand["home"]
+		if not bool(e.dead) and not e.fighting():
+			e.life = "home"
+			e.life_t = 30.0
+	if keg.state == "dragged":
+		keg.state = "ground"
+		keg.by = null
+		keg.alone = 0.0
+		keg.far = 0.0
+		_place(keg)
+	errand = {}
+
+
+# --- The foreman's hut and the cellar key -------------------------------------------------------------------
+
+func _make_hut() -> void:
+	var h: Dictionary = plan["hut"]
+	hut = Piece.new()
+	hut.draws = _draw_hut
+	hut.position = _world(h["mark"]) - Vector2(0, SORT_BIAS)
+	world.add_child(hut)
+	var tile: Vector2i = h["hook"]
+	hook = Piece.new()
+	hook.draws = _draw_hook
+	# (On the rock's face behind the room's top row: sorted by that row's top edge, so whoever is in the room is in front.)
+	hook.position = Vector2(tile.x * TILE + TILE * 0.5, tile.y * TILE + 2.0) - Vector2(0, SORT_BIAS)
+	world.add_child(hook)
+	if game != null and "interactables" in game:
+		game.interactables.append({"at": Vector2(tile.x * TILE + TILE * 0.5, tile.y * TILE + TILE * 0.5), "radius": HOOK_REACH, "lift": 54.0,
+			"text": "Take the key from the hook", "can": func(_i): return hut_open and not key_taken, "use": func(i): take_key(i)})
+	_look_at_hut()
+
+
+func _look_at_hut() -> void:
+	var h: Dictionary = plan["hut"]
+	var w: Vector2i = h["wall"]
+	var open := map != null and map.veil_at(w.x, w.y) < 0 and map.kind(w.x, w.y) != LandMap.ROCK
+	if open != hut_open:
+		hut_open = open
+		_show()
+
+
+func _draw_hut(n: Piece) -> void:
+	_put(n, "hut_open" if hut_open else "hut_shut", Vector2(0, SORT_BIAS))
+
+
+func _draw_hook(n: Piece) -> void:
+	# The board hangs a little under the top of the rock's face.
+	_put(n, "hook" if key_taken else "hook_key", Vector2(0, SORT_BIAS - 30.0))
+
+
+func _put(n: CanvasItem, name: String, at: Vector2) -> void:
+	var e: Dictionary = book.get(name, {})
+	if sheet == null or e.is_empty():
+		return
+	var b: Array = e["box"]
+	var foot: Array = e["foot"]
+	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
+
+
+## Player i takes the key off the hook. False if it is gone, or the hut is shut.
+func take_key(i: int) -> bool:
+	if key_taken or not hut_open or game == null or not ("tools" in game) or game.tools == null:
+		return false
+	game.tools.bag_of(i).put_back(KEY)
+	key_taken = true
+	_tell(SAYS["key"])
+	Sfx.play(game, "pickup", -6.0, 1.0)
+	Sfx.play(game, "click", -8.0, 1.3)
+	hook.queue_redraw()
+	if game.has_method("save_now"):
+		game.save_now()
+	return true
+
+
+func _tell(text: String) -> void:
+	if game != null and "loot" in game and game.loot != null:
+		game.loot.say(text, 4.5)
+
+
+# --- Each tick, and the save ---------------------------------------------------------------------------------
+
+func tick(delta: float) -> void:
+	if plan.is_empty():
+		return
+	clock += delta
+	if hut != null:
+		_look_at_hut()
+	for i in players.size():
+		var p = players[i]
+		if not is_instance_valid(p):
+			continue
+		p.hands_full = false
+		p.burden = 1.0
+		if i < drops.size():
+			drops[i]["at"] = p.global_position
+	for keg: Keg in kegs:
+		match keg.state:
+			"carried":
+				var p = players[keg.who] if keg.who >= 0 and keg.who < players.size() else null
+				if p == null or not is_instance_valid(p) or p.is_down or str(p.carried) != "" or float(p.dodge_timer) > 0.0:
+					if p != null and is_instance_valid(p):
+						put_down(keg.who)
+					else:
+						keg.state = "ground"
+						keg.who = -1
+						_place(keg)
+					continue
+				p.hands_full = true
+				p.burden = float(KEG_PACE)
+				p.stowed = true
+				keg.at = _foot_of(p)
+				_place(keg)
+			"lit":
+				keg.fuse -= delta
+				keg.node.queue_redraw()
+				keg.ring.visible = true
+				keg.ring.queue_redraw()
+				if keg.fuse <= 0.0:
+					_blast(keg)
+	if ok():
+		_tick_left(delta)
+		_tick_errand()
+	under.queue_redraw()
+
+
+func world_data() -> Dictionary:
+	if plan.is_empty():
+		return {}
+	var spent: Array = []
+	var lying: Array = []
+	for keg: Keg in kegs:
+		if keg.state == "spent" or keg.state == "lit":
+			spent.append(keg.id)          # (a fuse burning as the world is saved has burnt)
+		elif keg.at.distance_to(keg.home) > 1.0:
+			lying.append([keg.id, snappedf(keg.at.x, 0.1), snappedf(keg.at.y, 0.1)])
+	var st := stage
+	for keg: Keg in kegs:
+		if keg.state == "lit" and keg.spot >= 0:
+			st = mini(st + 1, BLASTS)
+	return {"quarry": {"stage": st, "spent": spent, "kegs": lying, "key": key_taken}}
+
+
+func set_world_data(d) -> void:
+	if plan.is_empty() or not (d is Dictionary) or not ((d as Dictionary).get("quarry") is Dictionary):
+		return
+	var q: Dictionary = d["quarry"]
+	stage = clampi(int(q.get("stage", 0)), 0, BLASTS)
+	key_taken = bool(q.get("key", false))
+	var spent: Array = q.get("spent", []) if q.get("spent") is Array else []
+	for id in spent:
+		if int(id) >= 0 and int(id) < kegs.size():
+			(kegs[int(id)] as Keg).state = "spent"
+	var lying: Array = q.get("kegs", []) if q.get("kegs") is Array else []
+	for row in lying:
+		if not (row is Array) or (row as Array).size() < 3 or int(row[0]) < 0 or int(row[0]) >= kegs.size():
+			continue
+		var keg: Keg = kegs[int(row[0])]
+		if keg.state == "spent":
+			continue
+		keg.at = Vector2(float(row[1]), float(row[2]))
+		var spots: Array = plan.get("set", [])
+		for s in spots.size():
+			if not is_open() and keg.at.distance_to(spots[s]) < 2.0:
+				keg.state = "set"
+				keg.spot = s
+	for keg: Keg in kegs:
+		_place(keg)
+	if hut != null:
+		_look_at_hut()
+	_show()

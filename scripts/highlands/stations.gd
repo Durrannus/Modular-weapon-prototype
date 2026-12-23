@@ -50,7 +50,9 @@ extends Node
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
@@ -59,14 +61,21 @@ const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
 const KINDS := ["smelter", "workbench", "anvil"]
-const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil"}
-const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut", "anvil": "Bars into armour, tools and weapons"}
+const NAMES := {"smelter": "Smelter", "workbench": "Workbench", "anvil": "Anvil", "hand": "By hand", "brew": "Brewing stand"}      # ("hand": what needs no station, base building)
+const WHAT := {"smelter": "Ore into bars", "workbench": "Hide, heather and gut, and building", "anvil": "Bars into armour, tools and weapons", "hand": "What needs no station", "brew": "Water, heather and one thing more"}
 ## Where each would stand, in tiles from the cave mouth's rock (its feet are at that tile's bottom edge): a small work
 ## yard beside the door. If the land is in the way there, the nearest good tile.
 const WANT := {"smelter": Vector2i(-4, 2), "anvil": Vector2i(-4, 5), "workbench": Vector2i(4, 3)}
 const APART := 3                 # tiles between two stations, at least
 const KEEP := 4.0                # tiles from a chest and from Pip's camp, at least
 const CLEAR := 40.0              # art pixels from any other thing standing on the land, at least
+## A station that finds no place within NEAR tiles of where it would like to be looks FAR tiles out (version 147): world
+## 465911 had only two of the three (none of 514 other worlds did). There a crow does not count as something standing (it lives on
+## the land and flies up when anybody comes near: herd.gd), and the place can be walked to from the cave's door. Only in
+## a world begun since then: its save says so ("stations", RULE), and an older world keeps the stations it had.
+const NEAR := 8
+const FAR := 14
+const RULE := 2
 const REACH := 56.0              # how near (world units) a player stands to use one
 static var LIT := 6.0            # seconds the smelter glows after a bar is made
 
@@ -80,12 +89,13 @@ const RECIPES := {
 		{"key": "bronze_bar", "gives": "item", "id": "bronze_bar", "n": 2, "learn": "bronze"},
 	],
 	"workbench": [
-		{"key": "hide_pack", "gives": "pack", "id": "pack_hide", "level": 1},
-		{"key": "hide_satchel", "gives": "satchel", "id": "satchel_hide", "level": 1},
+		# (The Hide Pack and the Hide Satchel are sewn by Pip now, in his shop: pips_wares.gd.)
 		# (Version 86's two-seat and three-seat grips are gone from here with the 9 December plan, version 121: each
 		# weapon has one crafted grip, made at the anvil in each metal, and the rest are found.)
 		{"key": "gut_string", "gives": "part", "id": "gut_string"},
 		# Version 137, the Bible's goat-hide rug: Pip teaches bronze for it (folk.gd). Shown once he has asked for it.
+		# "One pair, kept and upgraded through the game ... at the workbench": the pair you have, worn or not, becomes these.
+		{"key": "feathered_boots", "gives": "boots", "id": "feathered_boots", "n": 1},
 		{"key": "goat_rug", "gives": "item", "id": "goat_rug", "n": 1, "asked": "rug"},
 	],
 	"anvil": [
@@ -95,6 +105,16 @@ const RECIPES := {
 		{"key": "copper_helm", "gives": "item", "id": "copper_helm", "n": 1},
 		{"key": "copper_mail", "gives": "item", "id": "copper_mail", "n": 1},
 		{"key": "copper_boots", "gives": "item", "id": "copper_boots", "n": 1},
+		# Bronze (23 December, the Bible's bronze sets): shown once Pip has taught it, as bronze parts are.
+		{"key": "bronze_sword_helm", "gives": "item", "id": "bronze_sword_helm", "n": 1, "learn": "bronze"},
+		{"key": "bronze_hammer_helm", "gives": "item", "id": "bronze_hammer_helm", "n": 1, "learn": "bronze"},
+		{"key": "bronze_bow_helm", "gives": "item", "id": "bronze_bow_helm", "n": 1, "learn": "bronze"},
+		{"key": "bronze_staff_helm", "gives": "item", "id": "bronze_staff_helm", "n": 1, "learn": "bronze"},
+		{"key": "bronze_guard_helm", "gives": "item", "id": "bronze_guard_helm", "n": 1, "learn": "bronze"},
+		{"key": "bronze_cuirass", "gives": "item", "id": "bronze_cuirass", "n": 1, "learn": "bronze"},
+		{"key": "bronze_scale_coat", "gives": "item", "id": "bronze_scale_coat", "n": 1, "learn": "bronze"},
+		{"key": "bronze_legplates", "gives": "item", "id": "bronze_legplates", "n": 1, "learn": "bronze"},
+		{"key": "bronze_leggings", "gives": "item", "id": "bronze_leggings", "n": 1, "learn": "bronze"},
 		{"key": "tin_pickaxe", "gives": "tool", "id": "pickaxe", "make": "tin"},
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
@@ -102,24 +122,68 @@ const RECIPES := {
 		{"key": "bronze_pickaxe", "gives": "tool", "id": "pickaxe", "make": "bronze"},
 		{"key": "bronze_axe", "gives": "tool", "id": "axe", "make": "bronze"},
 	],
+	# BASE BUILDING (build.gd; the Bible's "Building and homes"): the workbench's second page, "build", makes the pieces
+	# that are placed from the bar; "hand" is what is made with the Builder's Tool in hand and no station (the first
+	# workbench). Claude's: what each takes and how many it makes.
+	"build": [
+		{"key": "wall_wood", "gives": "item", "id": "wall_wood", "n": 4},
+		{"key": "wall_stone", "gives": "item", "id": "wall_stone", "n": 4},
+		{"key": "floor_plank", "gives": "item", "id": "floor_plank", "n": 4},
+		{"key": "floor_stone", "gives": "item", "id": "floor_stone", "n": 4},
+		{"key": "door_wood", "gives": "item", "id": "door_wood", "n": 1},
+		{"key": "wall_torch", "gives": "item", "id": "wall_torch", "n": 2},
+		{"key": "tin_lantern", "gives": "item", "id": "tin_lantern", "n": 1},
+		{"key": "table", "gives": "item", "id": "table", "n": 1},
+		{"key": "chair", "gives": "item", "id": "chair", "n": 1},
+		{"key": "bed", "gives": "item", "id": "bed", "n": 1},
+		{"key": "bedroll", "gives": "item", "id": "bedroll", "n": 1},
+		{"key": "smelter", "gives": "item", "id": "smelter", "n": 1},
+		{"key": "anvil", "gives": "item", "id": "anvil", "n": 1},
+		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
+		{"key": "brewing_stand", "gives": "item", "id": "brewing_stand", "n": 1},
+		{"key": "well", "gives": "item", "id": "well", "n": 1},
+	],
+	"hand": [
+		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
+	],
+	# POTIONS (brews.gd): the brewing stand, a piece of base building.
+	"brew": [
+		{"key": "swiftfoot", "gives": "item", "id": "swiftfoot", "n": 1},
+		{"key": "ironhide", "gives": "item", "id": "ironhide", "n": 1},
+		{"key": "mending", "gives": "item", "id": "mending", "n": 1},
+		{"key": "night_eye", "gives": "item", "id": "night_eye", "n": 1},
+	],
 }
 ## What each recipe takes from the inventory (the lab has some of these: the page "Inventory").
 static var NEEDS := {
-	"tin_bar": {"tin_ore": 2}, "copper_bar": {"copper_ore": 2}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1},
-	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
-	"gut_string": {"gut": 2},
+	# (Base building: the smelter burns wood, a piece for each smelting. The Bible's "Crafting": wood as its fuel.)
+	"tin_bar": {"tin_ore": 2, "wood": 1}, "copper_bar": {"copper_ore": 2, "wood": 1}, "bronze_bar": {"copper_ore": 3, "tin_ore": 1, "wood": 1},
+	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
+	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
+	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
+	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
+	"gut_string": {"gut": 2}, "feathered_boots": {"wanderer_boots": 1, "feather": 5},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
+	# (The Bible's: helm 4 bars, body 6, legs 4, "plus a goat horn (melee) or large hide (ranged)"; the guard helm, for any weapon, takes the horn.)
+	"bronze_sword_helm": {"bronze_bar": 4, "goat_horn": 1}, "bronze_hammer_helm": {"bronze_bar": 4, "goat_horn": 1},
+	"bronze_bow_helm": {"bronze_bar": 4, "hide_large": 1}, "bronze_staff_helm": {"bronze_bar": 4, "hide_large": 1},
+	"bronze_guard_helm": {"bronze_bar": 4, "goat_horn": 1},
+	"bronze_cuirass": {"bronze_bar": 6, "goat_horn": 1}, "bronze_scale_coat": {"bronze_bar": 6, "hide_large": 1},
+	"bronze_legplates": {"bronze_bar": 4, "goat_horn": 1}, "bronze_leggings": {"bronze_bar": 4, "hide_large": 1},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
+	"brewing_stand": {"wood": 6, "copper_bar": 3}, "well": {"stone": 20, "wood": 8},
+	"swiftfoot": {"water_bottle": 1, "heather": 2, "hare_foot": 1}, "ironhide": {"water_bottle": 1, "heather": 2, "granite": 2},
+	"mending": {"water_bottle": 1, "heather": 2, "moor_moss": 2}, "night_eye": {"water_bottle": 1, "heather": 2, "feather": 1},
 }
 ## The anvil's pages (version 103): "" is its armour and tools (and breaking armour down); the rest are weapon parts in
 ## every metal, by what they are (`made_keys`). Other stations have one page.
-const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"]}
+const PAGES := {"anvil": ["", "sword", "bow", "arrows", "hammer", "staff", "crystals"], "workbench": ["", "build"]}     # (the workbench's "build": base building)
 const PAGE_NAMES := {"": "Armour, tools", "sword": "Swords", "bow": "Bows", "arrows": "Arrows", "hammer": "Hammers",
-	"staff": "Staffs", "crystals": "Crystals"}
+	"staff": "Staffs", "crystals": "Crystals", "build": "Building", "workbench:": "Hide and gut"}
 ## What a weapon part takes at the anvil, by its page ("bar": bars of its own metal). Claude's numbers. "grip" and
 ## "butt" (version 121) are a weapon's crafted grip-type and pommel-type part, on its own page.
 static var PART_NEEDS := {
@@ -150,7 +214,8 @@ var lit_until := -1.0             # the smelter glows until then
 ## Puts the three stations on the land beside the cave mouth: as things of the map, so the land paints their marks and
 ## shadows and stands them like any other thing. `keep_clear` are tiles nothing may stand on (the chests). Returns
 ## where each went: [{kind, tile, foot, thing}]. Done every time the land is opened, after the plans: no save holds them.
-static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
+## `rule`: how they look for their places (RULE; 1 in a world begun before version 147).
+static func stamp(m: LandMap, keep_clear: Array = [], rule := RULE) -> Array:
 	Painter.load_kit()
 	var out: Array = []
 	var taken: Array = []
@@ -158,6 +223,8 @@ static func stamp(m: LandMap, keep_clear: Array = []) -> Array:
 		if not Painter.things.has(kind):
 			continue
 		var tile := _place_for(m, kind, keep_clear, taken)
+		if tile.x < 0 and rule >= 2:
+			tile = _place_far(m, kind, keep_clear, taken)
 		if tile.x < 0:
 			continue
 		taken.append(tile)
@@ -175,8 +242,8 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
 	var best := Vector2i(-1, -1)
 	var best_d := INF
-	for dy in range(-8, 9):
-		for dx in range(-8, 9):
+	for dy in range(-NEAR, NEAR + 1):
+		for dx in range(-NEAR, NEAR + 1):
 			var t := want + Vector2i(dx, dy)
 			var d := Vector2(dx, dy).length()
 			if d >= best_d or not _fits(m, kind, t, keep_clear, taken):
@@ -186,7 +253,37 @@ static func _place_for(m: LandMap, kind: String, keep_clear: Array, taken: Array
 	return best
 
 
-static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array) -> bool:
+## The same further out, for one that found nothing: the nearest place that can be walked to from where the squad comes out.
+static func _place_far(m: LandMap, kind: String, keep_clear: Array, taken: Array) -> Vector2i:
+	var want: Vector2i = m.mouth + (WANT[kind] as Vector2i)
+	var best := Vector2i(-1, -1)
+	var best_d := INF
+	for t: Vector2i in _on_foot(m, FAR + 6):
+		var d := Vector2(t - want).length()
+		if d < best_d and d <= FAR and _fits(m, kind, t, keep_clear, taken, ["crow"]):
+			best = t
+			best_d = d
+	return best
+
+
+## The open tiles that can be walked to from the cave's door without going more than `far` tiles from it.
+static func _on_foot(m: LandMap, far: float) -> Array:
+	var from := Vector2i(m.spawn.floor())
+	var seen := {from: true}
+	var todo: Array = [from]
+	var k := 0
+	while k < todo.size():
+		var t: Vector2i = todo[k]
+		k += 1
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var u := t + d
+			if not seen.has(u) and m.walkable(u.x, u.y) and Vector2(u - m.mouth).length() <= far:
+				seen[u] = true
+				todo.append(u)
+	return todo
+
+
+static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, taken: Array, but: Array = []) -> bool:
 	var info: Dictionary = Painter.things[kind]
 	var half := ceili(float(info["solid"][0]) / 32.0) + 1        # tiles each side of its foot that must be open
 	# Open ground under it and a tile round it (to stand beside it), all of it the clearing's: no rock, no water.
@@ -212,6 +309,8 @@ static func _fits(m: LandMap, kind: String, t: Vector2i, keep_clear: Array, take
 	for cy in range(c0.y, c1.y + 1):
 		for cx in range(c0.x, c1.x + 1):
 			for o in m.things_in(cx, cy) + m.plants_in(cx, cy):
+				if str(o.get("n", "")) in but:
+					continue
 				if foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < CLEAR + float(info["solid"][0]) * 0.5:
 					return false
 	return true
@@ -351,7 +450,48 @@ static func bars_of(id: String) -> Array:
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
 func keys_for(kind: String, i: int, page := "") -> Array:
-	if page != "":
+	var out := all_keys(kind, i, page)
+	if tools == null or i < 0:
+		return out
+	# (Only what player i has held everything for: near_chests.gd.)
+	var bag: Bag = tools.bag_of(i)
+	var near := chests_by(i)
+	return out.filter(func(key): return recipe(key).has("asked") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
+
+
+func _loot():
+	return game.loot if game != null and "loot" in game else null
+
+
+## The chests at the base that player i can use the things of from where they stand.
+func chests_by(i: int) -> Array:
+	return Near.by(_loot(), players, i)
+
+
+## How many of a thing player i has for making something, in the inventory and the chests nearby.
+func have(i: int, item: String) -> int:
+	var worn := 1 if gear != null and Wares.is_boots(item) and str(gear.boots_of(i)) == item else 0      # (the pair on your feet is made better there)
+	return int(tools.bag_of(i).count(item)) + Near.inside(_loot(), chests_by(i), item) + worn
+
+
+## What making it would take out of the chests nearby: {item: how many}.
+func from_chests(i: int, key: String) -> Dictionary:
+	var out := {}
+	if key.begins_with(BREAK) or tools == null:
+		return out
+	var needs := needs_of(key)
+	for item in needs:
+		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))) - (1 if gear != null and Wares.is_boots(str(item)) and str(gear.boots_of(i)) == str(item) else 0), Near.inside(_loot(), chests_by(i), str(item)))
+		if more > 0:
+			out[item] = more
+	return out
+
+
+## Every row, whether player i has held what it takes or not.
+func all_keys(kind: String, i: int, page := "") -> Array:
+	if RECIPES.has(page):
+		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
+	elif page != "":
 		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
@@ -488,6 +628,8 @@ func has_it(i: int, key: String) -> bool:
 			return tools != null and int(tools.bag_of(i).pack) >= int(r["level"])
 		"satchel":
 			return gear != null and int(gear.kits[i].satchel) >= int(r["level"])
+		"boots":
+			return gear != null and (str(gear.boots_of(i)) == id or tools != null and tools.bag_of(i).count(id) > 0)
 		"tool":
 			if tools == null:
 				return false
@@ -512,15 +654,18 @@ func why_not(i: int, key: String) -> String:
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
 		return "It is not in your inventory. A worn piece must be taken off first."
 	for item in needs:
-		if bag.count(str(item)) < int(needs[item]):
-			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), bag.count(str(item))]
+		var there := have(i, str(item))
+		if there < int(needs[item]):
+			if str(item) == "wood" and _station_of(key) == "smelter":
+				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), there]      # (base building: the smelter burns wood)
+			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), there]
 	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
 		after.set_data(bag.data())
 		for item in needs:
-			after.take(str(item), int(needs[item]))
+			after.take(str(item), mini(int(needs[item]), after.count(str(item))))
 		var what := str(r["bar"]) if str(r["gives"]) == "bars" else str(r["id"])
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
@@ -536,12 +681,20 @@ func make(i: int, key: String) -> String:
 	var r := recipe(key)
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
+	var near := chests_by(i)
+	var worn: bool = str(r["gives"]) == "boots" and Wares.is_boots(str(gear.boots_of(i)))
 	for item in needs:
-		bag.take(str(item), int(needs[item]))
+		if not (worn and Wares.is_boots(str(item))):      # (the pair on your feet)
+			Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):
 		"item":
 			bag.add(id, int(r.get("n", 1)))
+		"boots":
+			if worn:
+				gear.kits[i].boots = id
+			else:
+				bag.add(id, 1)
 		"part":
 			(game.owned[i] as Array).append(id)
 		"pack":

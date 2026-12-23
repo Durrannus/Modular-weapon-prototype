@@ -1,5 +1,6 @@
 extends SceneTree
-## The land's events (version 74): the rockslide and the ember fall, one at a time, each marked on the maps.
+## The land's events (version 74): the rockslide, one at a time, marked on the maps. (The ember fall was one of them
+## until 23 December 2026: tests/highlands_sparks.gd has it now.)
 ## Prints PASS / FAIL lines.
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_events.gd
@@ -12,7 +13,6 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Events := preload("res://scripts/highlands/events.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
-const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Lab := preload("res://scripts/lab.gd")
 const TILE := 32.0
@@ -66,7 +66,6 @@ func _run() -> void:
 	Painter.load_kit()
 	_rules()
 	await _slide()
-	await _embers()
 	await _paint_race()
 	print("%s  the Highlands' events: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -86,7 +85,7 @@ func _game(seed_value: int):
 func _rules() -> void:
 	_check(Events.EVERY_MIN == 360.0 and Events.EVERY_MAX == 600.0, "an event every 6 to 10 minutes")
 	Lab.setup()
-	for key in ["EVERY_MIN", "EVERY_MAX", "SLIDE_VEIN", "SLIDE_HIT", "EMBER_NIGHTS", "EMBERS", "EMBER_MEMORY", "EMBERS_FOR_HEART", "HEART_HEALTH", "HEARTS_MOST"]:
+	for key in ["EVERY_MIN", "EVERY_MAX", "SLIDE_HIT"]:
 		_check(Lab.by_id.has("events:" + key) and str(Lab.by_id["events:" + key]["group"]) == "Events in the Highlands", "the lab has %s" % key)
 
 
@@ -122,13 +121,12 @@ func _slide() -> void:
 			ok = false
 	_check(ok and (spot["tiles"] as Array).size() <= Events.SLIDE_WIDE * Events.SLIDE_DEEP, "its spot is open ground across a narrow way, a few tiles off (%s)" % str(spot.get("tiles", [])))
 	_check(g.foes.nav.sees(q.global_position, spot.get("middle", Vector2.ZERO)), "in plain view")
-	Events.SLIDE_VEIN = 0.0
 	_check(ev.start_slide(q) and ev.running == "slide" and ev.started == 1, "a rockslide starts")
 	_check(g.loot.said == str(Events.WORDS["slide"]), "a line says so first (%s)" % g.loot.said)
 	var tiles: Array = ev.slide["tiles"]
 	var marks: Array = ev.marks()
 	_check(marks.size() == 1 and str(marks[0][1]) == "slide" and (marks[0][0] as Vector2).distance_to(ev.slide["middle"] / TILE) < 0.01, "the maps mark it")
-	_check(not ev.start_embers() and not ev.start_slide(q) and ev.started == 1, "one event at a time")
+	_check(not ev.start_slide(q) and ev.started == 1, "one event at a time")
 	await _frames(20)
 	_check(tiles.all(func(u): return map.walkable(u.x, u.y)), "first only dust and pebbles: the way is still open")
 	_check(ev._fall != null and is_instance_valid(ev._fall) and ev._fall.bits.size() > 0, "(the pebbles fall: %d)" % (ev._fall.bits.size() if ev._fall != null else 0))
@@ -200,25 +198,25 @@ func _slide() -> void:
 	_check(ev.running == "" and ev.marks().is_empty() and ev.slide.is_empty(), "dug through, the slide is over and its mark gone")
 	_check((map.changes()["filled"] as Array).is_empty() and not (map.changes()["dug"] as Array).any(func(i): return tiles.has(Vector2i(int(i) % LandMap.SIZE, int(i) / LandMap.SIZE))), "and the ground is as it was made (nothing left to save)")
 	_check(ev.next_in >= Events.EVERY_MIN and ev.next_in <= Events.EVERY_MAX, "the next event is minutes away (%.0f s)" % ev.next_in)
-	# A slide that brings down a vein.
-	Events.SLIDE_VEIN = 1.0
+	# A slide is plain rock, always (version 142, Darren: "a rockfall fell as ore, this has to be just rock").
 	await _frames(2)
 	var veins_before: int = map.veins.size()
 	_check(ev.start_slide(q), "another rockslide")
 	await _wait(func(): return ev.slide.is_empty() or bool(ev.slide["landed"]), int(Events.SLIDE_WARN * 60.0) + 30)
 	await _frames(2)
-	var ore: Array = []
-	for u: Vector2i in ev.slide.get("tiles", []):
-		if map.kind(u.x, u.y) == LandMap.TIN or map.kind(u.x, u.y) == LandMap.COPPER:
-			ore.append(u)
-	_check(not ore.is_empty() and map.veins.size() == veins_before + 1, "this one brought down a vein, drawn like any other (%d tiles of ore)" % ore.size())
-	_check(g.loot.said.begins_with("The rockslide brought down a vein of"), "and says so (%s)" % g.loot.said)
+	var down: Array = ev.slide.get("tiles", [])
+	_check(not down.is_empty() and down.all(func(u): return map.kind(u.x, u.y) == LandMap.ROCK) and map.veins.size() == veins_before, "it is plain rock, every tile of it (%d), and brings no ore" % down.size())
+	_check(not FileAccess.get_file_as_string("res://scripts/highlands/events.gd").contains("LandMap.TIN"), "and nothing in the rockslide's code can make it ore")
+	# (A world saved before then, with ore from a slide still lying: it keeps it.)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(map.changes()))
+	var filled: Array = saved["filled"]
+	filled[0][1] = LandMap.TIN
 	var n2 := WorldGen.make(SEED)
-	n2.apply_changes(JSON.parse_string(JSON.stringify(map.changes())))
-	_check(ore.all(func(u): return n2.kind(u.x, u.y) == map.kind(u.x, u.y)) and n2.veins.size() == map.veins.size(), "its ore is saved too, and its seams come back")
+	var veins_made: int = n2.veins.size()
+	n2.apply_changes(saved)
+	_check(n2.kind(int(filled[0][0]) % LandMap.SIZE, int(filled[0][0]) / LandMap.SIZE) == LandMap.TIN and n2.veins.size() == veins_made + 1, "ore that a slide left in an older world is still there")
 	# Mining the ore out takes it back to the ground the land was made with.
 	var middle: Vector2 = ev.slide["middle"]
-	Events.SLIDE_VEIN = 0.35
 	# Left alone, the mark stays a while, then goes.
 	ev.slide["left"] = 0.05
 	await _frames(6)
@@ -251,119 +249,6 @@ func _narrow_place(g) -> Vector2:
 				return Nav.middle_of(t)
 	q.global_position = was
 	return Vector2.INF
-
-
-# --- Ember fall ------------------------------------------------------------------------------
-
-func _embers() -> void:
-	var g = _game(SEED)
-	await _frames(3)
-	var q = g.player
-	var ev = g.events
-	var map: LandMap = g.map
-	var purse = g.loot.purses[0]
-	q.unhurt = true
-	var day := LandLight.day_len()
-	# By day nothing falls; at dusk, on its nights, the embers do (after the night's own line).
-	ev.on = true
-	ev.next_in = 99999.0
-	Events.EMBER_NIGHTS = 1.0
-	LandLight.clock = day * 0.3
-	await _frames(5)
-	_check(ev.running == "", "by day no embers")
-	LandLight.clock = day * 0.6 - 0.3
-	var t := await _wait(func(): return ev.running == "embers", int((0.3 + Events.AFTER_NIGHT) * 60.0) + 60)
-	_check(t >= 0 and g.loot.said == str(Events.WORDS["embers"]), "at dusk embers fall, and a line says so (%s)" % g.loot.said)
-	_check(t >= int(Events.AFTER_NIGHT * 60.0) - 5, "once the dusk's own line has been read (%.1f s)" % (float(t) / 60.0))
-	LandLight.fixed = 1.0
-	var spots: Array = ev.embers.map(func(e): return e["tile"])
-	_check(spots.size() == Events.EMBERS, "%d of them" % spots.size())
-	var me := Nav.tile_of(q.global_position)
-	var fine := true
-	var why: Array = []
-	for k in spots.size():
-		var u: Vector2i = spots[k]
-		if not map.walkable(u.x, u.y) or not ev._open(u) or Snow.depth(map, float(u.x) + 0.5, float(u.y) + 0.5) > 0.0:
-			fine = false
-			why.append("%s not open moor" % str(u))
-		var d := Vector2(u - me).length()
-		if d < Events.EMBER_NEAR - 1.0 or d > Events.EMBER_FAR + 1.0:
-			fine = false
-			why.append("%s %.2f tiles away" % [str(u), d])
-		for j in k:
-			if Vector2(u - (spots[j] as Vector2i)).length() < Events.EMBER_APART:
-				fine = false
-				why.append("%s by %s" % [str(u), str(spots[j])])
-	_check(fine, "on open moor, near but not on top of the squad, apart, never in the snow %s" % str(why))
-	_check(ev.marks().is_empty(), "while they are still coming down there is nothing to mark")
-	t = await _wait(func(): return ev.marks().size() == spots.size(), int((Events.EMBER_AHEAD + Events.EMBER_FALL + 0.7 * float(Events.EMBERS)) * 60.0) + 60)
-	_check(t >= 0, "once they lie on the land, the maps mark every one")
-	_check(ev.embers.all(func(e): return e["node"] != null and is_instance_valid(e["node"]) and e["node"].landed), "each glows where it lies")
-	var lit := LandLight.extra.filter(func(l): return bool(l.get("ember", false)))
-	_check(lit.size() == spots.size(), "and lights the ground round it in the dark (%d lights)" % lit.size())
-	_check(not ev.start_slide(q), "one event at a time: no rockslide while the embers lie there")
-	# Picked up: Memory for everybody, and an ember towards an Ember heart.
-	var mem: int = purse.memory
-	var first: Dictionary = ev.embers[0]
-	q.global_position = first["at"]
-	q.reset_physics_interpolation()
-	await _frames(3)
-	_check(not ev.embers.has(first) and ev.marks().size() == spots.size() - 1, "walk over one and it is picked up, its mark gone")
-	_check(purse.memory == mem + Events.EMBER_MEMORY, "it gives %d Memory (%d)" % [Events.EMBER_MEMORY, purse.memory - mem])
-	_check(purse.embers == 1 and g.loot.said == str(Events.WORDS["ember"]) % [1, Events.EMBERS_FOR_HEART], "and an ember towards a heart (%s)" % g.loot.said)
-	# Enough of them: an Ember heart, more health for good.
-	var was_max: float = q.max_hp
-	purse.embers = Events.EMBERS_FOR_HEART - 1
-	var second: Dictionary = ev.embers[0]
-	q.global_position = second["at"]
-	q.reset_physics_interpolation()
-	await _frames(3)
-	_check(purse.hearts == 1 and purse.embers == 0, "%d embers make an Ember heart" % Events.EMBERS_FOR_HEART)
-	_check(is_equal_approx(q.max_hp, was_max + Events.HEART_HEALTH), "it is %.0f more health (%.0f, was %.0f)" % [Events.HEART_HEALTH, q.max_hp, was_max])
-	_check(g.loot.said == str(Events.WORDS["heart"]) % roundi(Events.HEART_HEALTH), "and says so (%s)" % g.loot.said)
-	await _frames(30)
-	_check(is_equal_approx(q.max_hp, was_max + Events.HEART_HEALTH), "it stays")
-	var rows: Array = g.packs.stats_of(0)
-	var row: Array = rows.filter(func(r): return str(r[0]) == "Ember hearts")
-	_check(not row.is_empty() and str(row[0][1]) == "1 of %d" % Events.HEARTS_MOST, "the equipment page shows it (%s)" % str(row))
-	var data: Dictionary = g.loot.purse_data(0)
-	_check(int(data.get("hearts", -1)) == 1 and int(data.get("embers", -1)) == 0, "the character keeps it (%s)" % str(data))
-	purse.hearts = 0
-	purse.embers = 3
-	g.loot.set_purse_data(0, data)
-	_check(purse.hearts == 1 and purse.embers == 0, "and has it again when loaded")
-	g.loot.set_purse_data(0, {"hearts": -4, "embers": "x"})
-	_check(purse.hearts == 0 and purse.embers == 0, "(rubbish in the save is not believed)")
-	purse.hearts = Events.HEARTS_MOST
-	purse.embers = 0
-	var third: Dictionary = ev.embers[0]
-	q.global_position = third["at"]
-	q.reset_physics_interpolation()
-	await _frames(3)
-	_check(purse.hearts == Events.HEARTS_MOST and purse.embers == 0, "never more than %d hearts" % Events.HEARTS_MOST)
-	purse.hearts = 1
-	# Dawn: the rest go out.
-	var left_nodes: Array = ev.embers.map(func(e): return e["node"])
-	LandLight.fixed = -1.0
-	LandLight.clock = day * 0.9 + 0.1
-	await _frames(5)
-	_check(ev.running == "" and ev.embers.is_empty() and ev.marks().is_empty(), "at dawn the rest go out, and their marks with them")
-	_check(not LandLight.extra.any(func(l): return bool(l.get("ember", false))), "and their light")
-	t = await _wait(func(): return g.loot.said == str(Events.WORDS["out"]), int(Events.AFTER_NIGHT * 60.0) + 30)
-	_check(t >= 0, "a line says so, after the dawn's own")
-	_check(left_nodes.all(func(nd): return not is_instance_valid(nd)), "they fade away")
-	# No embers on a night that is not one of theirs, nor while a rockslide runs.
-	Events.EMBER_NIGHTS = 0.0
-	LandLight.clock = day * 0.6 - 0.2
-	await _frames(int(Events.AFTER_NIGHT * 60.0) + 40)
-	_check(ev.running == "", "on other nights none fall")
-	Events.EMBER_NIGHTS = 0.6
-	ev.on = false
-	g.world_save = {}
-	g.queue_free()
-	await _frames(3)
-	_check(not LandLight.extra.any(func(l): return bool(l.get("ember", false))), "leaving the Highlands leaves no ember light behind")
-	LandLight.reset()
 
 
 ## The slid tiles in the chunk of the first, and the open tiles beside them.

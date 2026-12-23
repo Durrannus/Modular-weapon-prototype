@@ -86,6 +86,9 @@ func _only_land(g, on: bool, kinds := false, dark := false) -> void:
 	if g.folk != null and g.folk.smoke != null:
 		g.folk.smoke.folk = null
 		g.folk.smoke.queue_redraw()
+	# (So is the falling snow, in whose tunnel by the Hound Den the small light stands: its flakes are no band.)
+	if g.snowfall != null:
+		g.snowfall.modulate.a = 0.0
 	var todo: Array = [root]
 	while not todo.is_empty():
 		var n: Node = todo.pop_back()
@@ -239,5 +242,33 @@ func _run() -> void:
 	_check(dark.x >= 0, "there is a dug tunnel no lamp reaches")
 	if dark.x >= 0:
 		await _look(g, "the small light you carry, by a tunnel's wall", Vector2(dark.x * 32 + 6, dark.y * 32 + 16))
+	# Version 142 (Darren: "player has some sort of glow on them too which shouldnt be there"): on open ground, far from
+	# every lamp, nobody lights the ground they stand on, by day or by night.
+	var plain := Vector2i(-1, -1)
+	for ty in range(20, LandMap.SIZE - 20):
+		for tx in range(20, LandMap.SIZE - 20):
+			if plain.x >= 0 or m.kind(tx, ty) != LandMap.GRASS:
+				continue
+			var clear := true
+			for d in [Vector2i(-7, 0), Vector2i(7, 0), Vector2i(0, -5), Vector2i(0, 5), Vector2i(-4, -3), Vector2i(4, 3), Vector2i(4, -3), Vector2i(-4, 3), Vector2i(-2, 0), Vector2i(2, 0)]:
+				clear = clear and not LandMap.rocky(m.kind(tx + d.x, ty + d.y)) and m.kind(tx + d.x, ty + d.y) != LandMap.FLOOR
+			for l in m.lamps + LandLight.extra:
+				clear = clear and Vector2(float(l["x"]) / 16.0 - tx, float(l["y"]) / 16.0 - ty).length() > 24.0
+			if clear:
+				plain = Vector2i(tx, ty)
+	_check(plain.x >= 0, "there is open ground far from any lamp")
+	for held in [0.0, 1.0]:
+		LandLight.fixed = held
+		await _go(g, (Vector2(plain) + Vector2(0.5, 0.5)) * 32.0)
+		_only_land(g, true)
+		await _frames(6)
+		var img := root.get_texture().get_image()
+		img.convert(Image.FORMAT_L8)
+		var most := 0
+		for y in range(img.get_height() / 2 - 90, img.get_height() / 2 + 90):
+			for x in range(img.get_width() / 2 - 120, img.get_width() / 2 + 120):
+				most = maxi(most, int(img.get_pixel(x, y).r * 255.0))
+		_check(most <= 1, "standing on the open moor %s, no light goes with you (the brightest round you %d of 255)" % ["by night" if held > 0.0 else "by day", most])
+		_only_land(g, false)
 	print("\n%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

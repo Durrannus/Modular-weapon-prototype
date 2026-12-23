@@ -511,7 +511,7 @@ func landed(p, e, crit: bool, boosted: Dictionary, was: float) -> void:
 
 ## Is player p in the middle of a move that Unmoved keeps going: a swing, a held rune, a Snipe's draw or a Leap?
 func unmoved(p) -> bool:
-	return has_p(p, "unmoved") and (int(p.current_step) >= 0 or int(p.hold_button) >= 0 or int(p.snipe_button) >= 0 or not (p.leap_landing as Dictionary).is_empty())
+	return has_p(p, "unmoved") and (int(p.current_step) >= 0 or int(p.hold_button) >= 0 or p._drawing_rune() or not (p.leap_landing as Dictionary).is_empty())
 
 
 ## Plate: does player p's bronze plate soak this hit, whole? It breaks, and grows back PLATE_BACK later.
@@ -887,11 +887,12 @@ func _draw_over(ci: Node2D) -> void:
 		ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT, UNIT)), Color.WHITE)
 
 
-## Where player i's Memory bar is: right under their health bar.
+## Where player i's Memory bar is: under their health bar and the meter of the weapon in their hand (meter_row.gd: the
+## Bible has that "just below the health bar", so since 23 December the Memory bar is the one below it).
 func bar_at(i: int) -> Vector2:
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var x := SIZE.x - MARGIN - HP_BAR.x if i % 2 == 1 else MARGIN + lead
-	return Vector2(x, 7.0 + HP_BAR.y - 1.0)
+	return Vector2(x, 7.0 + HP_BAR.y - 1.0 + (Hud.row_drop(players[i]) if i < players.size() else 0.0))
 
 
 ## How much more room player i's HUD needs under the Memory bar: the Payback meter's frame, while they have it.
@@ -916,7 +917,7 @@ func _draw_hud() -> void:
 		var fill_at := at + Vector2(float(inner[0]), float(inner[1]))
 		if Hud.fresh(players.size()):
 			# The no-plates look (version 135): a thin rounded bar in pale gold under the health bar, no frame.
-			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var fade := Hud.top_fade()
 			var track := Rect2(at.x, at.y + 1.0, 90.0, 3.0)
 			Plain.box(panel, track, 3, Color(0, 0, 0, 0.55 * fade))
 			if frac > 0.0:
@@ -983,7 +984,7 @@ func _draw_hud() -> void:
 	var badge_at := Vector2(floorf((SIZE.x - maxf(badge.x, 15.0)) * 0.5), 4.0)
 	if Hud.fresh(players.size()):
 		# The no-plates look (version 135): the word LEVEL in the headings' pale colour, the number beside it.
-		var fade := Plain.HUD_FADE if Hud.covered else 1.0
+		var fade := Hud.top_fade()
 		var top := level_at() - Vector2(0, Plain.ascent("caps"))
 		var lw := Plain.text(panel, top, "LEVEL", "caps", Color(Plain.HEAD, fade))
 		Plain.text(panel, Vector2(top.x + lw + 4.0, top.y - 1.5), str(level), "text", Color(Plain.CREAM, fade))

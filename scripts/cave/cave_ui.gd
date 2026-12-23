@@ -15,13 +15,16 @@ const PLATE := Color(0.098, 0.078, 0.165, 0.86)   # the menu kit's dark plum
 var root: Control
 var objective := ""
 var hint := ""
+var hint_aside := false         # the tip stands at a side of the screen instead of the top middle (Rattlecrown's fight: his words covered him)
+var hint_clear: Callable        # -> Rect2 (the world): who the tip at the side must not cover; it changes sides to keep off them
+var _hint_side := 0
+const ASIDE_W := 140.0          # how wide the tip's lines are at a side,
+const ASIDE_Y := [98.0, 152.0]  # and how high it stands there: left (under the health bars) and right (under the map and the quests)
 var hint_w := 360.0             # how wide the tip may be before it breaks into lines (the Highlands keep it narrower: more sits in its corners)
 var boss = null                 # the guardian, while its bar shows
 var boss_shown := 1.0           # the pale "lost health" bar catches up to this
 var prompts: Array = []         # [{at: world position, text, pad: bool, side: 0 centred on `at`, -1 ending there, 1 starting there}], rebuilt every tick
 var covered: Callable           # the game says whether a screen is open over it (version 60's note: then no prompt is drawn under it)
-var picks: Array = []           # the weapons on show over the crate: [{at: world position, kind, locked, who: [colours]}], rebuilt every tick
-var picks_age := 0.0            # seconds the row has been up (it rises out of the crate)
 var cam: Camera2D
 
 # Speech
@@ -48,12 +51,14 @@ var cut_dir := ""                # the folder under art/ that holds it
 var cut_time := 0.0              # seconds in. Counted in game ticks, so two computers online stay on the same picture
 var cut_two := false             # two players: draw player two's patches on top
 var cut_skip := 0.0              # after one press: seconds left to press again and skip
+var cut_film: RefCounted        # draws the picture itself (the new opening), or null: the pictures in `cut_dir`
 var on_cut: Callable
 var _cut_frame := -1             # the picture the two textures below hold
 var _cut_tex: ImageTexture
 var _cut_tex2: ImageTexture      # player two's patch for this picture, when there is one
 var _cut_cue := 0                # the next sound to play
 var _cut_bed: AudioStreamPlayer  # wind and rain under the whole thing
+var _cut_sound: Node             # the new opening's own sounds and music, in place of that (boat_sound.gd)
 
 # Fade
 var fade := 0.0
@@ -85,8 +90,10 @@ func cutting() -> bool:
 ## Plays the pictures in art/<dir>/ full screen, then calls `done`. The json
 ## beside them says how fast, what the captions are and when the sounds come.
 ## The first press shows "press again to skip"; a second press skips.
-func cutscene(dir: String, two_players: bool, done: Callable) -> void:
-	var info: Dictionary = Art.json(dir + "/intro.json")
+## `film` (scripts/cave/boat_intro.gd) draws itself instead of being a set of pictures.
+func cutscene(dir: String, two_players: bool, done: Callable, film: RefCounted = null) -> void:
+	var info: Dictionary = film.info() if film != null else Art.json(dir + "/intro.json")
+	cut_film = film
 	if int(info.get("frames", 0)) <= 0 or float(info.get("fps", 0)) <= 0.0:
 		# No pictures in this copy of the game: carry straight on.
 		if done.is_valid():
@@ -100,6 +107,10 @@ func cutscene(dir: String, two_players: bool, done: Callable) -> void:
 	on_cut = done
 	_cut_frame = -1
 	_cut_cue = 0
+	if film != null:
+		_cut_sound = film.sounds()
+		add_child(_cut_sound)
+		return
 	# Make the sounds now, while the screen is still black, not in the middle of a shot.
 	for c in cut.get("cues", []):
 		if CUT_SOUNDS.has(str(c["sound"])):
@@ -128,6 +139,8 @@ const CUT_BED_DB := -17.0
 func _advance_cut(pressed: bool, delta: float) -> void:
 	cut_time += delta
 	cut_skip = maxf(cut_skip - delta, 0.0)
+	if is_instance_valid(_cut_sound):
+		_cut_sound.tick(cut_time)
 	var frame := int(cut_time * float(cut["fps"]))
 	var cues: Array = cut.get("cues", [])
 	while _cut_cue < cues.size() and frame >= int(cues[_cut_cue]["frame"]):
@@ -143,8 +156,12 @@ func _advance_cut(pressed: bool, delta: float) -> void:
 			cut_skip = 3.0
 	if skip or frame >= int(cut["frames"]):
 		cut = {}
+		cut_film = null
 		_cut_tex = null
 		_cut_tex2 = null
+		if is_instance_valid(_cut_sound):
+			_cut_sound.leave(skip)
+			_cut_sound = null
 		if is_instance_valid(_cut_bed):
 			# Let the storm die away rather than cut off.
 			var bed := _cut_bed
@@ -167,12 +184,14 @@ func _draw_cut() -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var frame := clampi(int(cut_time * float(cut["fps"])), 0, int(cut["frames"]) - 1)
 	# One picture at a time is read from disk: all of them at once would be a lot of memory.
-	if frame != _cut_frame:
+	if cut_film == null and frame != _cut_frame:
 		_cut_frame = frame
 		_cut_tex = _cut_picture(str(cut.get("pattern", "f_%03d.png")) % frame)
 		_cut_tex2 = _cut_picture(str(cut["p2_pattern"]) % frame) if cut_two and cut.has("p2_pattern") else null
 	var screen := Rect2(0, 0, 640, 360)
 	root.draw_rect(screen, Color.BLACK)
+	if cut_film != null:
+		cut_film.draw(root, cut_time)
 	if _cut_tex != null:
 		root.draw_texture_rect(_cut_tex, screen, false)
 	if _cut_tex2 != null:
@@ -183,7 +202,7 @@ func _draw_cut() -> void:
 		var to := int(c["to"])
 		if frame < from or frame > to:
 			continue
-		var a := clampf(minf(float(frame - from + 1), float(to - frame + 1)) / 3.0, 0.0, 1.0)
+		var a := clampf(minf(float(frame - from + 1), float(to - frame + 1)) / float(cut.get("caption_fade", 3.0)), 0.0, 1.0)
 		var rows := _wrap(str(c["text"]), 440.0)
 		var widest := 0.0
 		for l in rows:
@@ -261,7 +280,6 @@ func fade_in(time := 0.6) -> void:
 ## Call every tick with "someone pressed attack or interact".
 func advance(pressed: bool, delta: float) -> void:
 	t += delta
-	picks_age = 0.0 if picks.is_empty() else picks_age + delta
 	fade = move_toward(fade, fade_to, fade_speed * delta)
 	if cutting():
 		_advance_cut(pressed, delta)
@@ -401,6 +419,32 @@ func _wrap(text: String, width: float) -> Array:
 	return out
 
 
+## The tip's plate when it stands at a side (0 the left, 1 the right).
+func aside_plate(side: int) -> Rect2:
+	var lines_h := _wrap(hint, ASIDE_W)
+	var widest := 0.0
+	for l in lines_h:
+		widest = maxf(widest, _line_w(l))
+	var size := Vector2(ceilf(widest) + 14.0, float(lines_h.size()) * _pitch(lines_h) + 2.0)
+	return Rect2(Vector2(6.0 if side == 0 else 634.0 - size.x, float(ASIDE_Y[side])), size)
+
+
+## The tip changes sides when whoever it must not cover has come under it (and the other side is clear).
+func pick_side() -> void:
+	var off := hint_off()
+	if aside_plate(_hint_side).intersects(off) and not aside_plate(1 - _hint_side).intersects(off):
+		_hint_side = 1 - _hint_side
+
+
+## Where on the screen the tip must not be (an empty box: nowhere).
+func hint_off() -> Rect2:
+	var r: Rect2 = hint_clear.call() if hint_clear.is_valid() else Rect2()
+	if not r.has_area():
+		return Rect2(-1000, -1000, 0, 0)
+	var from := _to_screen(r.position)
+	return Rect2(from, _to_screen(r.end) - from)
+
+
 func _to_screen(world: Vector2) -> Vector2:
 	if cam == null:
 		return Vector2(320, 180)
@@ -412,46 +456,6 @@ func _draw_ui() -> void:
 		_draw_cut()
 		return
 	var silk := Art.font("Silkscreen-Regular")
-	# The weapons on show over the ship's crate: a plate each, lit in the colour
-	# of whoever stands under it. The ones that aren't built yet are dim and locked.
-	var rise := 1.0 - clampf(picks_age / 0.25, 0.0, 1.0)
-	for pk in picks:
-		var at := _to_screen(pk["at"]) + Vector2(0, roundf(rise * rise * 14.0))
-		var box := Rect2(at - Vector2(15, 15), Vector2(30, 30))
-		var who: Array = pk["who"]
-		var fade_in := Color(1, 1, 1, 1.0 - rise)
-		var plate := Art.texture("cave/ui/pick_plate.png")
-		if plate != null:
-			root.draw_texture(plate, box.position, fade_in)
-		else:
-			root.draw_rect(box, Color(PLATE, PLATE.a * fade_in.a))
-		var hot := Art.texture("cave/ui/pick_plate_hot.png")
-		for k in who.size():
-			# Two players under one plate share it: half each.
-			var part := Rect2(30.0 * float(k) / float(who.size()), 0, 30.0 / float(who.size()), 30)
-			if hot != null:
-				root.draw_texture_rect_region(hot, Rect2(box.position + part.position, part.size), part, who[k])
-			else:
-				root.draw_rect(Rect2(box.position + part.position, part.size), who[k], false, 2.0)
-		var icon := Art.texture("cave/ui/pick_%s.png" % pk["kind"])
-		if icon == null:
-			icon = Art.texture("hud/weapon_%s.png" % pk["kind"])
-		var taken := int(pk.get("taken", -1))
-		if icon != null:
-			var tint := Color(0.42, 0.40, 0.52, fade_in.a) if pk["locked"] else fade_in
-			if taken >= 0:
-				tint = Color(0.34, 0.33, 0.44, fade_in.a * 0.8)   # somebody has it: dim, and not to be taken
-			root.draw_texture(icon, (at - icon.get_size() * 0.5).round(), tint)
-		if taken >= 0:
-			# Whose it is, on a small dark tag at the foot of the plate.
-			var tag := "P%d" % (taken + 1)
-			var tw := ceilf(silk.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-			root.draw_rect(Rect2(at.x - tw * 0.5 - 2.0, at.y + 5.0, tw + 3.0, 9.0), Color(PLATE, 0.9 * fade_in.a))
-			root.draw_string(silk, Vector2(at.x - tw * 0.5, at.y + 12.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(pk.get("taken_color", INK), fade_in.a))
-		if pk["locked"]:
-			var lock := Art.texture("swing/ui/padlock.png")
-			if lock != null:
-				root.draw_texture(lock, box.end - lock.get_size() - Vector2(2, 2), fade_in)
 	# Prompts over things you can use (none while a screen is open over the game: nothing prints under a panel).
 	for pr in ([] if covered.is_valid() and bool(covered.call()) else prompts):
 		var at := _to_screen(pr["at"])
@@ -507,7 +511,15 @@ func _draw_ui() -> void:
 			root.draw_rect(Rect2(bx, by, 160, 10), Color(0, 0, 0, 0.7))
 			root.draw_rect(Rect2(bx + 2, by + 2, 156.0 * frac, 6), Color("#d9483b"))
 		hint_y = 50.0
-	if hint != "" and not busy():
+	if hint != "" and hint_aside and not busy():
+		pick_side()
+		var back := aside_plate(_hint_side)
+		var lines_h := _wrap(hint, ASIDE_W)
+		if not Art.draw_nine(root, "cave/ui/hint_plate.png", back, 4):
+			root.draw_rect(back, Color(PLATE.r, PLATE.g, PLATE.b, 0.66))
+		for i in lines_h.size():
+			_rich(lines_h[i], Vector2(back.position.x + 7, back.position.y + 5 + _pitch(lines_h) * (float(i) + 0.5)))
+	elif hint != "" and not busy():
 		var lines_h := _wrap(hint, hint_w)   # narrow enough to clear the health bars in the corners
 		var pitch := _pitch(lines_h)
 		var widest := 0.0

@@ -1,0 +1,266 @@
+{
+ "note": "Small pictures: STAND-INS by tools/new_art/make_bronze_armour.py.",
+ "sprites": {
+  "item_bronze_sword_helm": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_sword_helm": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_hammer_helm": {
+   "box": [
+    1,
+    18,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_hammer_helm": {
+   "box": [
+    18,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_bow_helm": {
+   "box": [
+    1,
+    35,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_bow_helm": {
+   "box": [
+    18,
+    35,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_staff_helm": {
+   "box": [
+    1,
+    52,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_staff_helm": {
+   "box": [
+    18,
+    52,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_guard_helm": {
+   "box": [
+    1,
+    69,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_guard_helm": {
+   "box": [
+    18,
+    69,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_cuirass": {
+   "box": [
+    1,
+    86,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_cuirass": {
+   "box": [
+    18,
+    86,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_scale_coat": {
+   "box": [
+    1,
+    103,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_scale_coat": {
+   "box": [
+    18,
+    103,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_legplates": {
+   "box": [
+    1,
+    120,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_legplates": {
+   "box": [
+    18,
+    120,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bronze_leggings": {
+   "box": [
+    1,
+    137,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bronze_leggings": {
+   "box": [
+    18,
+    137,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

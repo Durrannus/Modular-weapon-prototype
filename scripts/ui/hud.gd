@@ -43,6 +43,10 @@ static var new_look := false
 ## A menu is open over the Highlands (the inventory, the Character page, a chest: version 135). The world is dimmed
 ## under the HUD (the dimmer, a layer of its own under it), the top left fades, the small map and the goal hide.
 static var covered := false
+var no_path := false       # the swing paths are not drawn now (the ship's crate is open over them)
+static var belt_up := false        # (version 141) the inventory is open as a satchel: its belt is the equipment bar, so
+                                   # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
+const BELT_DIM := 150.0 / 255.0
 
 signal pause_pressed
 signal invincible_pressed
@@ -51,6 +55,7 @@ signal lab_pressed
 
 const Net := preload("res://scripts/net/net.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const MeterRow := preload("res://scripts/ui/meter_row.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -90,7 +95,7 @@ func _ready() -> void:
 	dimmer.add_child(dim_rect)
 	dim_rect.draw.connect(func():
 		if covered and fresh(players.size()) and mode == "highlands":
-			Plain.dim(dim_rect))
+			Plain.dim(dim_rect, BELT_DIM if belt_up else Plain.WORLD_DIM.a))
 	# The arena's two switches as buttons, top right (their keys do the same).
 	pause_button = _switch(6.0)
 	pause_button.pressed.connect(func(): pause_pressed.emit())
@@ -162,7 +167,17 @@ func _holds(p, kind: String) -> bool:
 	return is_instance_valid(p) and p.weapon.get("weapon", "sword") == kind
 
 
-## A staff's mana, right under its holder's health: the frame, what is left, and a
+## The meter of the weapon in the hand, right under its holder's health (meter_row.gd).
+func _draw_meter(p, at: Vector2, fade: float) -> void:
+	if _holds(p, "staff"):
+		_draw_mana(p, at)
+	elif _holds(p, "bow"):
+		MeterRow.draw_arrows(panel, p, at, fade)
+	else:
+		MeterRow.draw_built(panel, p, at, fade)
+
+
+## A staff's mana: the frame, what is left, and a
 ## blink when a cast found too little.
 const MANA_BLUE := Color("#50a8ff")
 
@@ -213,7 +228,7 @@ func _draw_hud() -> void:
 	var on_hud := fresh(players.size()) and mode == "highlands"
 	for q in players:
 		if is_instance_valid(q):
-			q.quiver_on_hud = on_hud      # (the bow's count is drawn here then, not by the character: version 121)
+			q.quiver_on_hud = true        # (the bow's count is drawn here, with every weapon's meter: 23 December)
 			if is_instance_valid(q.spirit):
 				q.spirit.on_hud = on_hud  # (and the forge spirit, beside it)
 	if on_hud:
@@ -232,11 +247,11 @@ func _draw_hud() -> void:
 		var y := 7.0
 		var who: Color = PLAYER_COLORS[i % PLAYER_COLORS.size()]
 		var side := "a" if i % 2 == 0 else "b"
-		# A staff's mana bar goes between the health bar and the row under it,
+		# The weapon's meter goes between the health bar and the row under it,
 		# which moves down to make room.
-		var mana_drop := 7.0 if _holds(p, "staff") and not p.is_down else 0.0
+		var meter_drop := MeterRow.room(p)
 		var under := under_bar + (float(under_more.call(i)) if under_more.is_valid() else 0.0)
-		var drop := under + mana_drop
+		var drop := under + meter_drop
 		# A soft dark backing, so the words and pips read over bright floor.
 		panel.draw_rect(Rect2(x - 4, y - 3, lead + BAR.x + 8, 29 + drop), Art.shade(SHADE))
 		if many:
@@ -268,8 +283,8 @@ func _draw_hud() -> void:
 			panel.draw_texture_rect_region(fill, Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), Rect2(0, 0, fw, FILL.y))
 		else:
 			panel.draw_rect(Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), who)
-		if mana_drop > 0.0:
-			_draw_mana(p, bar + Vector2(0, 11 + under))
+		if meter_drop > 0.0:
+			_draw_meter(p, bar + Vector2(0, 11), 1.0)
 		_head("%d" % roundi(p.hp), Vector2(bar.x + 40, y + 22 + drop), FAINT, 8, 50, HORIZONTAL_ALIGNMENT_RIGHT)
 		# Dodge charges, or the bad news.
 		if p.is_down:
@@ -277,7 +292,7 @@ func _draw_hud() -> void:
 		else:
 			var full_pip := Art.texture("hud/pip_full.png")
 			var empty_pip := Art.texture("hud/pip_empty.png")
-			for d in maxi(p.DODGE_MAX_CHARGES, p.dodge_charges):
+			for d in maxi(p.dodge_most(), p.dodge_charges):
 				var at := Vector2(bar.x + 2 + d * 10, y + 15 + drop)
 				var have: bool = d < p.dodge_charges
 				if full_pip == null or empty_pip == null:
@@ -285,7 +300,7 @@ func _draw_hud() -> void:
 					continue
 				panel.draw_texture(full_pip if have else empty_pip, at)
 				# The next charge fills in as it comes back.
-				if d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
+				if d == p.dodge_charges and p.dodge_charges < p.dodge_most():
 					var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
 					panel.draw_texture(full_pip, at, Color(1, 1, 1, back * 0.55))
 		# Which weapon is in their hand, where they can swap (between the dodge pips and the number).
@@ -298,13 +313,13 @@ func _draw_hud() -> void:
 				# (Until its glyph is drawn: the weapon's first letter.)
 				_head(held.left(1), Vector2(bar.x + 46, y + 22 + drop), DIM)
 		_draw_abilities(p, right, x, y + 30.0 + drop, lead + BAR.x)
-		_draw_path(p, i, right)
+		if not no_path:
+			_draw_path(p, i, right)
 
 	if mode == "arena":
 		# (Below player one's active runes, when their sword has any.)
 		var down := 26.0 if not players[0].weapon.get("abilities", []).is_empty() else 0.0
-		if _holds(players[0], "staff"):
-			down += 7.0
+		down += MeterRow.room(players[0])
 		_head("Kills %d" % kills, Vector2(MARGIN, 46 + down), INK)
 		for line in arena_lines():
 			down += 12.0
@@ -549,14 +564,17 @@ static func ability_slot(n: int, k: int) -> Rect2:
 	return Rect2(ability_plate(n).position + Vector2(4.0 + float(k) * AB_STEP, 4.0), Vector2(AB_SLOT, AB_SLOT))
 
 
-## How far the row under the bars (pips, coins) is moved down for this player beyond the Memory bar: a staff's mana
-## bar, and whatever `more` the Highlands' levels ask for (a Warden's Payback meter).
+## How far the row under the bars (pips, coins) is moved down for this player beyond the Memory bar: the weapon's meter
+## (meter_row.gd), and whatever `more` the Highlands' levels ask for (a Warden's Payback meter).
 static func row_drop(p, more := 0.0) -> float:
 	if not is_instance_valid(p) or p.is_down:
 		return more
-	var held := str(p.weapon.get("weapon", "sword"))
-	var meter := 7.0 if held == "staff" or (held == "bow" and new_look and int(p.QUIVER) > 0) else 0.0
-	return meter + more
+	return MeterRow.room(p) + more
+
+
+## The dark that fades out of the top left corner in the new look: how far it goes before it starts to fade, how dark.
+const CORNER_W := 126.0
+const CORNER_DARK := 0.62
 
 
 ## The health plate, top left.
@@ -588,6 +606,14 @@ static func draw_prompt(ci: CanvasItem, name: String, foot: Vector2, tint := Col
 	return box.size.x
 
 
+## How strongly the top left is drawn (health, the level, the coins): whole, faded under an open menu (version 135),
+## or not at all under the open satchel (version 141: its tabs stand there, as the kit's picture; the game is paused).
+static func top_fade() -> float:
+	if belt_up:
+		return 0.0
+	return Plain.HUD_FADE if covered else 1.0
+
+
 func _fa(c: Color) -> Color:
 	return Color(c.r, c.g, c.b, c.a * bottom_fade)
 
@@ -597,21 +623,24 @@ func _draw_fresh(p) -> void:
 	# left, a rounded health bar with its number, the weapon's meter under it, the dodges under the number (the level
 	# and the coins on the row under the meter: levels.gd, loot.gd); while a menu is open the
 	# world is dimmed (the dimmer, a layer under this one) and this top left fades to Plain.HUD_FADE.
-	var fade := Plain.HUD_FADE if covered else 1.0
+	# (Version 141: under the open satchel none of it is drawn. Its tabs stand in this corner, as the kit's picture, and
+	# the game is paused meanwhile.)
+	if belt_up:
+		return
+	var fade := top_fade()
 	var x := MARGIN
 	var y := 8.0
-	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
 	var meter := row_drop(p) > 0.0
-	var drop := under_bar + row_drop(p) + more
+	# A soft dark fade out of the corner, so that the numbers read on snow (as the goal's words have one behind them).
+	var plate := health_plate(p)
+	Plain.shade(panel, Rect2(-40.0, -40.0, 40.0 + CORNER_W, 40.0 + plate.end.y - 6.0), CORNER_DARK * fade, 20)
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var was: float = trail[0] if trail.size() > 0 and trail[0] != null else frac
 	_health_bar(track, frac, was, fade)
-	if meter and _holds(p, "staff"):
-		_draw_mana(p, Vector2(x, 18.0 + under_bar + more))
-	elif meter and _holds(p, "bow"):
-		_draw_arrows(p, Vector2(x, 18.0 + under_bar + more), fade)
+	if meter:
+		_draw_meter(p, Vector2(x, 18.0), fade)
 	# The number, beside the bar: what is left, then what a full bar is.
 	var left := "%d" % ceili(p.hp)
 	var nx := x + NUMBER_X
@@ -623,13 +652,13 @@ func _draw_fresh(p) -> void:
 	var under := Vector2(x + NUMBER_X, y + 10.0)
 	if p.is_down:
 		Plain.text(panel, under, "Knocked out", "text", Color(EMBER, fade))
-	elif p.DODGE_MAX_CHARGES > 1 or p.dodge_charges < p.DODGE_MAX_CHARGES:
-		for d in maxi(p.DODGE_MAX_CHARGES, p.dodge_charges):
+	elif p.dodge_most() > 1 or p.dodge_charges < p.dodge_most():
+		for d in maxi(p.dodge_most(), p.dodge_charges):
 			var at := under + Vector2(3.0 + d * 8.0, 5.0)
 			var have: bool = d < p.dodge_charges
 			panel.draw_circle(at, 2.5, Color(0, 0, 0, 0.5 * fade))
 			panel.draw_circle(at, 2.0, Color(Plain.CREAM, fade) if have else Color(0.35, 0.33, 0.31, 0.8 * fade))
-			if not have and d == p.dodge_charges and p.dodge_charges < p.DODGE_MAX_CHARGES:
+			if not have and d == p.dodge_charges and p.dodge_charges < p.dodge_most():
 				var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
 				panel.draw_circle(at, 2.0, Color(Plain.CREAM, back * 0.55 * fade))
 	_draw_ability_bar(p)
@@ -651,30 +680,6 @@ func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
 	Plain.box(panel, r, 8, Color(0, 0, 0, 0), Color(1.0, 0.96, 0.86, 60.0 / 255.0 * fade))
 
 
-## A bow's arrows under the health bar (the build kit's HUD: "meters go under health", the Bible 14 December): a
-## small arrow for each the quiver holds, pale while it is there and dark once shot; while it reloads, a thin bar
-## filling in their place.
-func _draw_arrows(p, at: Vector2, fade: float) -> void:
-	var most := int(p.QUIVER)
-	if most <= 0:
-		return
-	var ink: Color = Color(Plain.CREAM, fade)
-	if p.reload_t > 0.0:
-		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
-		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(90, 3)), 3, Color(0, 0, 0, 0.55 * fade))
-		Plain.box(panel, Rect2(at + Vector2(0, 1), Vector2(maxf(ceilf(90.0 * share), 2.0), 3)), 3, ink)
-		return
-	var full: int = p.quiver_left()
-	var step := minf(13.0, floorf(90.0 / float(most) * 2.0) * 0.5)
-	for k in most:
-		var col := ink if k < full else Color(0.35, 0.33, 0.31, 0.8 * fade)
-		var ax := at.x + float(k) * step
-		var ay := at.y + 2.5
-		var w := step - 2.0
-		panel.draw_line(Vector2(ax, ay), Vector2(ax + w - 2.0, ay), col, 1.0)
-		panel.draw_colored_polygon(PackedVector2Array([Vector2(ax + w, ay), Vector2(ax + w - 2.0, ay - 1.5), Vector2(ax + w - 2.0, ay + 1.5)]), col)
-
-
 ## A bow's count of arrows left, just above the ability bar (Darren, 11 December: "take the ammo counter and put it
 ## just above the ability bar"); above the equipment bar's right end when no active rune is fitted. While the bow
 ## reloads, the bar filling in its place.
@@ -685,29 +690,6 @@ static func quiver_plate(n: int) -> Rect2:
 	var under := ability_plate(n) if n > 0 else equip_plate(0)
 	var x := under.position.x + floorf((under.size.x - QUIVER_W) * 0.5) if n > 0 else under.end.x - QUIVER_W
 	return Rect2(x, under.position.y - QUIVER_H - 2.0, QUIVER_W, QUIVER_H)
-
-
-func _draw_quiver(p) -> void:
-	if not p.quiver_shown():
-		return
-	var plate := quiver_plate(actives(p))
-	if not Art.draw_nine(panel, "swing/ui/well.png", plate, 3, _fa(Color.WHITE)):
-		panel.draw_rect(plate, _fa(WELL))
-	var ink: Color = p.QUIVER_INK
-	if p.reload_t > 0.0:
-		var share := clampf(1.0 - float(p.reload_t) / float(p.reload_time()), 0.0, 1.0)
-		var bar := Rect2(plate.position + Vector2(5, 6), Vector2(plate.size.x - 10.0, 3.0))
-		panel.draw_rect(bar, _fa(Color(0.06, 0.05, 0.1, 0.85)))
-		panel.draw_rect(Rect2(bar.position, Vector2(ceilf(bar.size.x * share), bar.size.y)), _fa(ink))
-		return
-	# A small arrow, then the count.
-	var y := plate.position.y + 7.5
-	var x := plate.position.x + 5.0
-	panel.draw_line(Vector2(x, y), Vector2(x + 9.0, y), _fa(ink), 1.0)
-	panel.draw_colored_polygon(PackedVector2Array([Vector2(x + 11.0, y), Vector2(x + 8.0, y - 2.5), Vector2(x + 8.0, y + 2.5)]), _fa(ink))
-	panel.draw_line(Vector2(x, y - 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
-	panel.draw_line(Vector2(x, y + 2.0), Vector2(x + 2.0, y), _fa(ink), 1.0)
-	_head(str(p.quiver_left()), Vector2(plate.position.x + 17.0, plate.position.y + 11.0), _fa(ink))
 
 
 ## The forge spirit, just left of where the arrow count sits (Darren, 11 December: "The forge fire spirit is blocking

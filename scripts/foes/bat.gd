@@ -18,6 +18,7 @@ const FLY_HEIGHT := 22.0             # how far above its shadow it is drawn (wor
 const DIVE_PAST := 70.0              # a swoop carries on this far past where you stood
 
 var shaman = null
+var wild := false                    # one of the night's own (night_bats.gd): no shaman called it
 var leaving := false
 var side := 1.0
 var rest := 1.0
@@ -58,7 +59,7 @@ func _stats() -> void:
 func _think(delta: float) -> Vector2:
 	mode_t -= delta
 	flutter += delta
-	if not fighting() or not is_instance_valid(shaman) or shaman.dead:
+	if not fighting() or not wild and (not is_instance_valid(shaman) or shaman.dead):
 		scatter()
 		return Vector2.ZERO
 	if target == null:
@@ -167,7 +168,7 @@ func flies() -> bool:
 ## from it (tools/new_art/cut_wild.py, art/foes/painted_wild.json). The old sheet's while `Creature.PAINTED` is off.
 func _art_info() -> Dictionary:
 	if Creature.PAINTED:
-		var p: Dictionary = Art.json(Creature.PAINTED_BOOK).get("actors", {}).get("bat", {})
+		var p: Dictionary = actors_of(Creature.PAINTED_BOOK).get("bat", {})
 		if not p.is_empty():
 			return p
 	return super._art_info()

@@ -32,8 +32,10 @@ extends Node
 
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
-const Events := preload("res://scripts/highlands/events.gd")
+const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -71,6 +73,7 @@ class Kit:
 	var points := Vector2.INF      # where their compass points (world units; INF: nowhere)
 	var nudged := -99.0            # when something new last came for the satchel (the screen says which button opens it)
 	var armour := {"head": "", "body": "", "legs": ""}   # version 71: the piece worn in each place ("" for none; legs since version 95)
+	var boots := ""                # the accessory boots worn (pips_wares.gd): one pair, in their own place
 
 
 var game                           # the Highlands scene
@@ -237,10 +240,10 @@ func refresh(i: int) -> void:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
 		return
 	var p = players[i]
-	var hearts := 0                # Ember hearts (version 74, events.gd): health for good, kept in loot.gd's purse
+	var hearts := 0                # Ember hearts an older version of the game gave (ember_fall.gd): kept in loot.gd's purse
 	if game != null and game.loot != null and i < game.loot.purses.size():
 		hearts = int(game.loot.purses[i].hearts)
-	var want: float = (float(p.MAX_HP) + float(hearts) * Events.HEART_HEALTH) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
+	var want: float = (float(p.MAX_HP) + float(hearts) * EmberFall.HEART_HEALTH + (game.sparks.health(i) if game != null and "sparks" in game and game.sparks != null else 0.0)) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
 	if not is_equal_approx(p.max_hp, want) and p.max_hp > 0.0:
 		var share: float = p.hp / p.max_hp
 		p.max_hp = want
@@ -278,6 +281,43 @@ func take_off(i: int, slot: String) -> bool:
 	return true
 
 
+## Player i puts on a pair of boots from their inventory; the pair worn before goes back into it (into the slot the new
+## pair leaves). False if they are not boots or not there.
+func boots_on(i: int, id: String) -> bool:
+	if not Wares.is_boots(id) or bag_of(i).count(id) <= 0:
+		return false
+	var kit: Kit = kits[i]
+	bag_of(i).take(id, 1)
+	if kit.boots != "":
+		bag_of(i).put_back(kit.boots)
+	kit.boots = id
+	return true
+
+
+## And takes them off, into the inventory. False if none are worn or it is full.
+func boots_off(i: int) -> bool:
+	var kit: Kit = kits[i]
+	if kit.boots == "" or bag_of(i).add(kit.boots, 1) != 1:
+		return false
+	kit.boots = ""
+	return true
+
+
+## The boots player i wears ("" for none).
+func boots_of(i: int) -> String:
+	return (kits[i] as Kit).boots if i >= 0 and i < kits.size() else ""
+
+
+## How fast player p walks for what is on their feet, against the usual.
+func pace(p) -> float:
+	return (1.0 + Wares.pace_of(boots_of(_who(p)))) * (game.brews.pace(p) if _brews() else 1.0)
+
+
+## Are there potions in this game (brews.gd: Swiftfoot and Ironhide)?
+func _brews() -> bool:
+	return game != null and "brews" in game and game.brews != null
+
+
 ## What player i wears is drawn on them (version 95): the metal worn in each place, for the player's worn layers.
 func _dress(i: int) -> void:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]) or not players[i].has_method("set_worn"):
@@ -312,7 +352,8 @@ func defence(i: int) -> int:
 
 ## What a hit on player p comes to through their armour.
 func armoured(p, amount: float) -> float:
-	return Armour.cut(amount, defence(_who(p)))
+	var through: float = Armour.cut(amount, defence(_who(p)))
+	return game.brews.softened(p, through) if _brews() else through
 
 
 # --- What the accessories do: asked by the player, the loot, the tools and the levels --------
@@ -324,6 +365,18 @@ func _who(p) -> int:
 ## Tinker's Thimble: how fast the dodge comes back, as a share of the usual.
 func dodge_speed(p) -> float:
 	return float(Accessories.THIMBLE_DODGE) if has(_who(p), "tinkers_thimble") else 1.0
+
+
+## What player p's armour gives them of `what` with the weapon in their hand (armour_gifts.gd: bronze), 0.0 for nothing.
+func gift(p, what: String) -> float:
+	var i := _who(p)
+	if i < 0 or i >= kits.size():
+		return 0.0
+	var much := 0.0
+	var worn: Dictionary = (kits[i] as Kit).armour
+	for slot in worn:
+		much += ArmourGifts.of(str(worn[slot]), what, str(p.weapon.get("weapon", "sword")))
+	return much
 
 
 ## Bandolier: how fast active runes come back.
@@ -472,7 +525,7 @@ func kit_data(i: int) -> Dictionary:
 	var worn: Array = []
 	for w in kit.worn:
 		worn.append([str(w["id"]), int(w["x"]), int(w["y"]), int(w["rot"])])
-	return {"satchel": kit.satchel, "worn": worn, "armour": kit.armour.duplicate()}
+	return {"satchel": kit.satchel, "worn": worn, "armour": kit.armour.duplicate(), "boots": kit.boots}
 
 
 ## And back. Whatever is missing stays as it was; an accessory this game does not know is left out; a piece that
@@ -495,6 +548,8 @@ func set_kit_data(i: int, d: Dictionary) -> void:
 			var id = d["armour"][key]
 			if kit.armour.has(slot) and Armour.has(id) and Armour.slot_of(str(id)) == slot:
 				kit.armour[slot] = str(id)
+	if d.has("boots"):
+		kit.boots = str(d["boots"]) if d["boots"] is String and Wares.is_boots(d["boots"]) else ""
 	settle(i)
 	refresh(i)
 	# A character comes into a world whole: more health from what it wears is health it has.

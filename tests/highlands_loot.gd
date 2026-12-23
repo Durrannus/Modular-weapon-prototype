@@ -14,6 +14,13 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
+const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
+const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
+const Uniques := preload("res://scripts/highlands/uniques.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -30,6 +37,7 @@ const SavePick := preload("res://scripts/ui/save_pick.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
@@ -371,6 +379,8 @@ func _hidden_room() -> void:
 	g.rig.snap()
 	await _frames(4)
 	g.land.settle()
+	if m.is_granite(wall.x, wall.y):
+		g.tools.hands[0].belt["pickaxe"] = "bronze"   # (granite.gd: about half the far rooms are shut in it)
 	g.tools.hold_tool(0, "pickaxe")
 	pl.input.attack_held = true
 	await _wait(func(): return m.veil_at(wall.x, wall.y) < 0, SWING_TICKS * 5)
@@ -447,7 +457,16 @@ func _chest() -> void:
 	var p = g.players[0]
 	_check(loot.chests.size() == g.chest_plan.size() and loot.chests.size() > 5, "the land's chests stand on it (%d)" % loot.chests.size())
 	var planned := LootPlan.make(WorldGen.make(424242), FoePlan.make(g.map))
+	DenPlan.move_chest(g.map, g.den_plan, planned)     # (the Hound Den's chest stands at the end of its tunnels)
 	planned.append_array(g.crown_plan.get("chests", []))
+	planned.append_array(GorgePlan.chests(g.map, g.gorge_plan))     # (and Echo Gorge's alcove's, last of all)
+	planned.append_array(CairnPlan.chests(g.map, g.cairn_plan))     # (and Cairn Field's vault)
+	planned.append_array(FaultPlan.chests(g.map, g.fault_plan))     # (and the Fault's cavern)
+	planned.append_array(DeepPlan.chests(g.map, g.deep_plan))     # (and the Wyrm's hoard)
+	var granite: Dictionary = g.map.granite
+	Granite.lay(g.map, planned)                        # (a hidden room shut in granite holds more)
+	g.map.granite = granite
+	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
@@ -766,7 +785,7 @@ func _drops() -> void:
 	var memory: int = purse.memory
 	var said: float = loot.said_until
 	loot.foe_died(again)
-	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_bell") == 1 and not drops.has("horn_bell") and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
+	_check(loot.pieces_of(0).size() == pieces and g.tools.bag_of(0).count("horn_mouthpiece") == 1 and not drops.has("horn_mouthpiece") and purse.memory - memory == int(Loot.ELITE_MEMORY) and is_equal_approx(said, loot.said_until), "an elite that falls again gives no second piece")
 	again.summoned = true
 	memory = purse.memory
 	var coins: int = purse.coins
@@ -943,6 +962,10 @@ func _mined() -> void:
 	_check(loot.is_store(s) and loot.chests[s]["plan"]["tile"] == spot and int(loot.chests[s]["state"]) == 2 and loot.grid_of(s) == Vector2i(Loot.STORE_COLS, Loot.STORE_ROWS),
 		"it is storage, with %d slots" % (Loot.STORE_COLS * Loot.STORE_ROWS))
 	_check(not g.foes.nav.is_free(spot), "the enemies' way-finding knows it stands there")
+	var pic: Sprite2D = loot.chests[s]["sprite"]
+	var foot: Array = loot._chest_book().get("foot", [9, 20])
+	await _frames(ceili((Settle.FALL + Settle.EASE) * 60.0) + 4)
+	_check(pic.get_child_count() == 0 and is_equal_approx(pic.offset.x, -float(foot[0])) and is_equal_approx(pic.scale.x, pic.scale.y), "it has settled on its spot (22 December)")
 	_check(loot.put_down(0) == "Too near a chest", "another is not put down on top of it")
 	# Things go in and come out.
 	bag.add("tin_ore", 5)
@@ -1736,8 +1759,8 @@ func _keepers() -> void:
 	var g = _game(424242, 1)
 	await _frames(5)
 	var finds = g.finds
-	_check(finds != null and finds.spots.size() == 3, "the land has the keepers' three finds (%s)" % (str(finds.spots.size()) if finds != null else "none"))
-	if finds == null or finds.spots.size() < 3:
+	_check(finds != null and finds.spots.size() == 2, "the land has the keepers' two finds (%s)" % (str(finds.spots.size()) if finds != null else "none"))
+	if finds == null or finds.spots.size() < 2:
 		await _leave(g)
 		return
 	var k := -1
@@ -1745,7 +1768,7 @@ func _keepers() -> void:
 		if str(finds.spots[i]["id"]) == "split":
 			k = i
 	var p = g.players[0]
-	_check(k >= 0 and not ("split" in g.owned[0]) and finds.spots[k]["node"].visible, "the Split thread lies in the Old Quarry for a new character")
+	_check(k >= 0 and not ("split" in g.owned[0]) and finds.lies(k), "the Split thread lies in the Old Quarry for a new character")
 	p.global_position = (finds.spots[k]["foot"] as Vector2) * 2.0 + Vector2(0, 22)
 	p.input.stick_aim = Vector2.UP
 	p.input.move = Vector2.ZERO
@@ -1754,16 +1777,16 @@ func _keepers() -> void:
 	_check(p.interact_ready and g.ui.prompts.any(func(pr): return str(pr["text"]) == "Take the Split thread"), "standing at it, it can be taken (%s)" % str(g.ui.prompts))
 	await _press(p, "interact_pressed")
 	await _frames(2)
-	_check("split" in g.owned[0] and not finds.spots[k]["node"].visible, "the interact button takes it: theirs at the forge, gone from the ground")
+	_check("split" in g.owned[0] and not finds.lies(k), "the interact button takes it: theirs at the forge, gone from its slab")
 	var me: Dictionary = g._character_now(0)
 	_check("split" in me.get("owned", []), "their save keeps it")
 	await _leave(g)
 	g = _game(424242, 1, false, [me])
 	await _frames(5)
 	var gone := true
-	for spot in g.finds.spots:
-		if str(spot["id"]) == "split":
-			gone = not spot["node"].visible
+	for i in g.finds.spots.size():
+		if str(g.finds.spots[i]["id"]) == "split":
+			gone = not g.finds.lies(i)
 	_check(gone and "split" in g.owned[0], "played again, it is still theirs and does not lie there for them")
 	await _leave(g)
 
@@ -1963,10 +1986,10 @@ func _ground() -> void:
 		await _frames(3)
 		_check(bag1.count("copper_bar") == 3 and not drops.has("copper_bar"), "whoever walks over it with room has it: here the other player")
 	# The world keeps what lies on it.
-	drops.drop("horn_bell", 1, home + Vector2(60, 30))
+	drops.drop("horn_mouthpiece", 1, home + Vector2(60, 30))
 	drops.drop(Rarity.part_thing("rapier~rare~bronze~5"), 1, home + Vector2(-60, 30))
 	var data: Array = g._world_now().get("drops")
-	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_bell") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
+	_check(data.size() == drops.lying.size() and data.size() >= 4 and str(data).contains("horn_mouthpiece") and str(data).contains("part:rapier~rare~bronze~5:0") and str(data).contains("tin_ore"),
 		"what lies on the ground is in the world's save (%s)" % [data])
 	var buttons: int = g.interactables.filter(func(it): return it.has("ink")).size()
 	drops.set_data(data + [{"item": "crown", "n": 1, "x": 0, "y": 0}, {"item": "tin_ore"}, 7, {"item": "coins", "n": 5, "x": 1, "y": 1}, {"item": "part:nope:1", "n": 1, "x": 4, "y": 4}])
@@ -1976,7 +1999,7 @@ func _ground() -> void:
 	g = _game(424242, 1, false, [], world)
 	await _frames(5)
 	_check(str(g.loot.drops.data()) == str(data), "played again, it all lies where it lay (%s)" % [g.loot.drops.data()])
-	# The Warhorn's bell lying there: the Den's elite drops no second one, and somebody who carries it cannot take another.
+	# The Warhorn's mouthpiece lying there: the Den's elite drops no second one, and somebody who carries it cannot take another.
 	var again = Make.make("hound", true)
 	again.set_meta("horn", true)
 	g.world.add_child(again)
@@ -1984,10 +2007,10 @@ func _ground() -> void:
 	Loot.ELITE_GIFT = 0.0
 	g.loot.foe_died(again)
 	again.queue_free()
-	_check(g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell").size() == 1, "a piece that lies on the ground is not dropped a second time")
-	var bell: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_bell")[0]
-	g.tools.bag_of(0).put_back("horn_bell")
-	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_bell") == 1 and g.loot.drops.has("horn_bell"), "whoever carries that piece already leaves it lying")
+	_check(g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_mouthpiece").size() == 1, "a piece that lies on the ground is not dropped a second time")
+	var bell: Dictionary = g.loot.drops.lying.filter(func(l): return str(l["item"]) == "horn_mouthpiece")[0]
+	g.tools.bag_of(0).put_back("horn_mouthpiece")
+	_check(not g.loot.drops.take(bell, 0) and g.tools.bag_of(0).count("horn_mouthpiece") == 1 and g.loot.drops.has("horn_mouthpiece"), "whoever carries that piece already leaves it lying")
 	Loot.ELITE_GIFT = gift_chance
 	Loot.ELITE_PART = part_chance
 	Loot.ENEMY_PART = enemy_part

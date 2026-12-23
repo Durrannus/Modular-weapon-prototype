@@ -49,6 +49,7 @@ extends "res://scripts/game_base.gd"
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandView := preload("res://scripts/highlands/land_view.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
@@ -66,13 +67,51 @@ const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Herd := preload("res://scripts/highlands/herd.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
+const Build := preload("res://scripts/highlands/build.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
+const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
+const Waystones := preload("res://scripts/highlands/waystones.gd")
+const Quarry := preload("res://scripts/highlands/quarry.gd")
+const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
+const Watchpost := preload("res://scripts/highlands/watchpost.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
+const Den := preload("res://scripts/highlands/den.gd")
+const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
+const Gorge := preload("res://scripts/highlands/gorge.gd")
+const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
+const Cairns := preload("res://scripts/highlands/cairns.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const Fault := preload("res://scripts/highlands/fault.gd")
+const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
+const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
+const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
+const NearHome := preload("res://scripts/highlands/near_home.gd")
+const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
+const Sites := preload("res://scripts/highlands/sites.gd")
+const Errands := preload("res://scripts/highlands/errands.gd")
+const Streams := preload("res://scripts/highlands/streams.gd")
+const Pages := preload("res://scripts/highlands/pages.gd")
+const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const Stashes := preload("res://scripts/highlands/stashes.gd")
+const Dowsing := preload("res://scripts/highlands/dowsing.gd")
+const Mites := preload("res://scripts/highlands/mites.gd")
+const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
+const Uniques := preload("res://scripts/highlands/uniques.gd")
+const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
+const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
 const Music := preload("res://scripts/music.gd")
 const Tunes := preload("res://scripts/highlands/tunes.gd")
+const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 
@@ -90,6 +129,8 @@ var land
 var snowfall                    # the snow falling round the Hound Den, and where the snow lies (snow.gd)
 var tools                       # the tool belts and the materials bags (tools.gd)
 var foes                        # the land's enemies (foes.gd)
+var herd                        # the cows and the crows (herd.gd, version 142)
+var herd_plan: Array = []       # what of them the land was made with: [{kind, at, flip}]
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
 var chest_plan: Array = []      # where this land's chests stand and what is in them (loot_plan.gd)
@@ -103,9 +144,45 @@ var folk_plan := {}             # where they stand on this land (folk_plan.gd)
 var night                       # the night, and what the dark does to the land's enemies (night.gd, version 73)
 var stations                    # the smelter, the workbench and the anvil by the cave mouth (stations.gd, version 86); null online
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
+var station_rule: int = Stations.RULE     # how they looked for their places (1 in a world begun before version 147)
+var homes                       # base building: what the players built, placing and taking down (build.gd)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
+var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd); null online
+var quarry_plan := {}           # where they are on this land (QuarryPlan.make)
+var watchpost                   # the Keeper's Watchpost's caravan, ghost, journal and cellar (watchpost.gd); null online
+var watchpost_plan := {}        # where they are on this land (WatchpostPlan.make)
+var den                         # the Hound Den's tunnels, the fallen adventurer and Nib (den.gd, nib.gd); null online
+var den_plan := {}              # where they are on this land (DenPlan.make)
+var gorge                       # Echo Gorge's bells, its hounds and the sealed alcove (gorge.gd); null online
+var gorge_plan := {}            # where they are on this land (GorgePlan.make)
+var cairns                      # Cairn Field's grid, its stones and the vault (cairns.gd); null online
+var cairn_plan := {}            # where they are on this land (CairnPlan.make)
+var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
+var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var deep                        # the Deep Quarry: the sealed shaft and the Shale Wyrm's round (deep_quarry.gd); null online
+var deep_plan := {}             # where they are on this land (DeepPlan.make)
+var mites                       # the Ore Mites' nests and what they eat (mites.gd); null online
+var mite_plan: Array = []       # where they are, from the land as it was made
+var light_on                    # "Follow the light": the forge's light toward the Greenwood (greenwood_light.gd); null online
+var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
+var home_trees: Array = []      # the trees a new world was given near the cave (near_home.gd)
+var pages_plan := {}            # where they lie on this land (PagesPlan.make)
+var sites_plan := {}                  # the moor's small sites and its streams (sites_plan.gd)
+var sites                             # sites.gd
+var errands                           # the tongs, Shiny Things, Hide and Seek, and the smith's remaking (errands.gd)
+var streams                           # streams.gd
+var stashes                     # the accessory stashes (stashes.gd); null online
+var stash_plan: Array = []      # where they lie (StashPlan.make)
+var dowsing                     # the Dowsing Rod's glints (dowsing.gd); null online
+var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
+var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
+var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
+var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
+var spark_plan := {}             # where this land's Forge Sparks may lie (spark_plan.gd)
+var sparks                      # the Forge Sparks (forge_sparks.gd)
+var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
@@ -115,12 +192,14 @@ var interactables: Array = []   # [{at, radius, text, lift, can: Callable(i), us
 var was_busy := false
 var welcome := true             # show the arrival card (tests switch it off)
 var music                       # the music player (scripts/music.gd)
+var room                        # the forge room under the door by the cave (forge_room.gd)
 var tunes                       # which music plays where (scripts/highlands/tunes.gd, version 136)
 var characters: Array = []      # each player's saved character (scripts/save.gd); {} = that player is not saved
 var world_save := {}            # the saved world; {} = this land is not saved (the tests, and `-- highlands`)
 var swaps: Array = []           # per player: carries all four weapons, and B swaps between them
 var bare: Array = []            # per player: the weapon is taken off (version 71: empty hands)
 var new_world := false          # this world has never been played before
+var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
 var save_clock := 0.0           # seconds of play since the game last saved by itself
@@ -133,7 +212,28 @@ var _saved_text := {}           # a save's name -> what was last written for it,
 var _saved_at := {}             # a save's name -> when
 
 
-func _ready() -> void:
+## OPENING A WORLD IN THREE PARTS (version 141, the loading screen's walker: he must keep walking while the land is
+## made, and `_ready` used to do everything in one go with the screen standing still):
+##   `begin()`     the rules, the light's clock and the world's number. On the main thread.
+##   `lay_land()`  the land from its number, the plans of what is on it, what is cut and stood on it every time, and a
+##                 save's digging done to it again. It touches nothing but this object and the land it makes (the
+##                 art it reads goes through `Art.json`, which is locked), so the loading screen runs it on a thread
+##                 of its own (scripts/highlands/opening.gd), and then paints the first view's chunks on the painting
+##                 threads into `first_view`.
+##   `_ready()`    everything else: the nodes. It calls the two above itself where nobody has (the checks, which
+##                 `add_child` a game and have it whole when that returns: nothing changes for them).
+## The same number gives the same land whichever way it is opened: tests/highlands_opening.gd.
+var first_view := {}            # chunk key -> [its picture, its light], painted while the loading screen showed
+var first_view_used := 0        # how many of them went up (0 where the land changed after they were painted)
+var _begun := false
+var _laid := 0                  # the land's mark (`LandMap.mark()`) as `lay_land` left it
+
+
+func begin() -> void:
+	if _begun:
+		return
+	_begun = true
+	LandHelper.find()                  # (on the main thread, before the land's own thread asks the painter for its kit: version 142)
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
@@ -155,13 +255,24 @@ func _ready() -> void:
 				world_seed = int(a.substr(5))
 	if world_seed <= 0:
 		world_seed = 100000 + randi() % 900000     # six figures: easy to read out
+
+
+func lay_land() -> void:
 	map = WorldGen.make(world_seed)
 	# Where the chests stand is worked out from the land as it was made, before a save's digging and felling are
 	# done to it again: the same world always has the same chests in the same places.
 	var groups := FoePlan.make(map)
 	chest_plan = LootPlan.make(map, groups)
 	folk_plan = FolkPlan.make(map, groups, chest_plan)
-	find_plan = Finds.plan(map, chest_plan, folk_plan)     # (the keepers' finds, version 110: clear of the chests and the waystone)
+	if not Net.online():
+		quarry_plan = QuarryPlan.make(map, chest_plan, folk_plan)     # (the Old Quarry's shrine, rockfall, kegs and hut)
+		watchpost_plan = WatchpostPlan.make(map, chest_plan, folk_plan)     # (the Watchpost's ruin, camp and cellar)
+		den_plan = DenPlan.make(map, chest_plan)     # (the Hound Den's tunnels, and the caches buried on the moor)
+		DenPlan.move_chest(map, den_plan, chest_plan)
+		gorge_plan = GorgePlan.make(map, chest_plan, folk_plan)     # (Echo Gorge's bells, its tune and the sealed alcove)
+		cairn_plan = CairnPlan.make(map, chest_plan, folk_plan)     # (Cairn Field's grid, its stones and the vault)
+		fault_plan = FaultPlan.make(map, chest_plan, folk_plan)     # (the Fault's altar ground, its door and the crystal cavern)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -171,6 +282,20 @@ func _ready() -> void:
 		CrownPlan.stamp(map, crown_plan)
 		if crown_plan.get("ok", false):
 			chest_plan.append_array(crown_plan["chests"])
+		QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
+		WatchpostPlan.stamp(map, watchpost_plan)     # (after the Quarry's: its cellar's veil has the next number)
+		DenPlan.stamp(map, den_plan)
+		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
+		CairnPlan.stamp(map, cairn_plan)
+		FaultPlan.stamp(map, fault_plan)         # (after them: its cavern's veil has the next number)
+		var played := not world_save.is_empty() and not new_world
+		deep_plan = DeepPlan.open(map, quarry_plan, chest_plan, world_save if played else null, played and WorldGen.still_fits(map, int(world_save.get("land", 0))))     # (the Deep Quarry: worked out from the land with all of those on it, so it keeps clear of them)
+		DeepPlan.stamp(map, deep_plan)           # (last: its two veils have the next numbers)
+		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
+		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
+		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
+		chest_plan.append_array(DeepPlan.chests(map, deep_plan))
+		pages_plan = PagesPlan.make(map, chest_plan, gorge_plan, fault_plan, den_plan)     # (the keepers' pages: they put nothing on the land)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -179,15 +304,64 @@ func _ready() -> void:
 			chest_tiles.append(c["tile"])
 	Snow.stamp(map, chest_tiles)
 	# The kit's scenery hares are taken off the land (version 86, the Overseer: beside the wildlife you can hunt, a hare
-	# that only hops where it sits reads as a bug). The cows and the crows stay.
+	# that only hops where it sits reads as a bug).
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
-	if not Net.online():
+	if not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0))):
+		station_rule = int(world_save.get("stations", 1))
+	if not Net.online() and int(Build.TEST_STATIONS) > 0:      # (the lab can open a world without them: base building)
 		var keep: Array = chest_tiles.duplicate()
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
-		station_spots = Stations.stamp(map, keep)
+		station_spots = Stations.stamp(map, keep, station_rule)
+	# Granite: which of the rock only a bronze pickaxe breaks. After every stamp, and before a save's digging. (Online,
+	# which is on hold, has none.)
+	var spoken: Array = chest_tiles.duplicate()          # (every tile that is somebody's, for whoever comes after)
+	var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
+	if not Net.online():
+		Granite.lay(map, chest_plan, chest_tiles + FaultPlan.ways(fault_plan).keys())     # (none on what the Fault's quest digs or walks)
+		DeepPlan.harden(map, deep_plan, FaultPlan.ways(fault_plan))          # (all round the Deep Quarry, and its sealed shaft)
+		# (The waystones stand clear of all that. Nothing on the land changes for them.)
+		for f in find_plan:
+			if f.get("tile") is Vector2i:
+				spoken.append(f["tile"])
+		for s in station_spots:
+			if s is Dictionary and s.get("tile") is Vector2i:
+				spoken.append(s["tile"])
+		for k in quarry_plan.get("kegs", []):
+			spoken.append(k["tile"])
+		if deep_plan.get("ok", false):
+			spoken.append(deep_plan["front"])          # (before the sealed shaft)
+		if quarry_plan.get("camp") is Vector2:
+			spoken.append(Vector2i(quarry_plan["camp"]))
+		spoken.append_array(quarry_plan.get("fall", []))
+		for c in den_plan.get("caches", []):
+			spoken.append(c["tile"] if c is Dictionary else c)
+		if pages_plan.get("body") is Vector2i:
+			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
+		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
+		mite_plan = Mites.make(map, groups, DeepPlan.grounds(deep_plan))          # (the Ore Mites' nests: they put nothing on the land, and keep off the Deep Quarry)
+		# The moor's small sites and its streams, last of all: they keep clear of everything above and of the mites' nests, and the save keeps where they lie.
+		for s in waystone_plan:
+			spoken.append(s["tile"])
+		for k in ["pip", "roost", "stone"]:
+			if (folk_plan.get(k, {}) as Dictionary).get("tile") is Vector2i:
+				spoken.append(folk_plan[k]["tile"])
+		for k in ["gorge", "fault"]:
+			spoken.append(pages_plan.get(k))
+		sites_plan = SitesPlan.make(map, chest_plan, groups + mite_plan.map(func(n): return {"what": "mites", "home": n["home"], "members": []}), spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
+		SitesPlan.stamp(map, sites_plan)
+		# At least six trees near the cave, in a new world only: an older one's save has no such list.
+		home_trees = NearHome.from_save(map, world_save.get("home_trees")) if fits else NearHome.trees(map, spoken)
+		NearHome.stand(map, home_trees)
+	NearHome.turn_heaps(map)
+	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
+	# keep clear of where they stand.
+	herd_plan = Herd.take(map)
+	if not Net.online():
+		spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
+		stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -201,11 +375,95 @@ func _ready() -> void:
 		var age = world_save.get("age", 0.0)
 		if age is float or age is int:
 			map.age = maxf(float(age), 0.0)
+		# An older save's felled trees (their wait: version 133; their own stumps: version 138) are put right here
+		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
+		Tools.date_felled_on(map)
+		Tools.own_stumps_on(map)
+	SitesPlan.trample(map, sites_plan)
+	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
+	var kept := not world_save.is_empty() and not new_world and not relaid
+	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
+	Uniques.place(chest_plan, uniques)
+	_laid = map.mark()
+
+
+## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
+## sites, the streams' falls and the keepers' tongs. (Granite is on the land by
+## then: spark_plan.gd keeps off it by itself.)
+func _spark_clear(chest_tiles: Array) -> Array:
+	var out: Array = chest_tiles.duplicate()
+	for c in den_plan.get("caches", []):
+		if c is Vector2i:
+			out.append(c)
+		elif c is Dictionary and c.get("tile") is Vector2i:
+			out.append(c["tile"])
+	for t in FaultPlan.ways(fault_plan):
+		out.append([t, 4.0])                 # (the crack, its rockfall and the altar ground)
+	if deep_plan.get("ok", false):
+		out.append([deep_plan["middle"], DeepPlan.ROUND + float(DeepPlan.RING) + 5.0])     # (the Wyrm's round and its shell)
+		out.append([deep_plan["front"], 8.0])        # (before the sealed shaft)
+		for t in deep_plan["way"]:
+			out.append([t, 6.0])
+	out.append_array(SitesPlan.clear_of(sites_plan))          # (the small sites and the streams' falls)
+	out.append_array(Errands.clear_of(map))           # (the keepers' tongs)
+	return out
+
+
+## What the accessory stashes keep clear of besides the tiles already spoken for: all that the Sparks keep clear of, the
+## Sparks themselves (where a saved world has them, and every place one could be), the mites' nests and the trees that a
+## new world was given near the cave.
+func _stash_clear(chest_tiles: Array) -> Array:
+	var out := _spark_clear(chest_tiles)
+	for s in spark_plan.get("spots", []):
+		out.append(s["tile"])
+	var kept = world_save.get("sparks")
+	if kept is Dictionary and kept.get("spots") is Array:
+		for s in kept["spots"]:
+			if s is Array and s.size() >= 2 and (s[0] is float or s[0] is int) and (s[1] is float or s[1] is int):
+				out.append(Vector2i(int(s[0]), int(s[1])))
+	for n in mite_plan:
+		out.append(n["home"])
+	for t in home_trees:
+		out.append([Vector2(t[1], t[2]) / 16.0, 4.0])
+	return out
+
+
+## The Forge Sparks and the ember fall (scripts of their own): made once everybody has their hands.
+func _add_sparks() -> void:
+	if Net.online():
+		return
+	sparks = ForgeSparks.new()
+	sparks.name = "ForgeSparks"
+	sparks.game = self
+	sparks.map = map
+	sparks.land = land
+	sparks.world = world
+	sparks.players = players
+	add_child(sparks)
+	sparks.setup(spark_plan, world_save.get("sparks"), not relaid)
+	sparks.arrive()
+	ember_fall = EmberFall.new()
+	ember_fall.name = "EmberFall"
+	ember_fall.game = self
+	ember_fall.map = map
+	ember_fall.world = world
+	ember_fall.players = players
+	ember_fall.on = with_events
+	add_child(ember_fall)
+
+
+func _ready() -> void:
+	begin()
+	if map == null:
+		lay_land()
 	_make_world()
 	land = LandView.new()
 	land.map = map
 	land.world = world
 	land.rig = rig
+	land.ready_made = first_view         # (the first view's pictures, where the loading screen painted them: version 141)
+	first_view = {}
 	add_child(land)
 	snowfall = Snow.new()
 	snowfall.name = "Snowfall"
@@ -238,6 +496,15 @@ func _ready() -> void:
 	foes.on = with_foes
 	add_child(foes)
 	foes.setup()
+	Heard.clear()
+	herd = Herd.new()
+	herd.map = map
+	herd.land = land
+	herd.nav = foes.nav
+	herd.world = world
+	herd.players = players
+	add_child(herd)
+	herd.setup(herd_plan)
 	if crown_plan.get("ok", false):
 		# Who lives in the Scrapyard's rooms joins the land's groups. They wake only while somebody is inside its walls.
 		for g in crown_plan["groups"]:
@@ -332,6 +599,28 @@ func _ready() -> void:
 		stations.players = players
 		add_child(stations)
 		stations.screen.closed.connect(_station_closed)
+	# Base building (build.gd): what the players built stands again, from the world's save. Before the land is first
+	# painted (its floors and coverings are in the land's pictures), after tools, the enemies' way-finding and stations.
+	homes = Build.new()
+	homes.name = "Build"
+	homes.game = self
+	homes.map = map
+	homes.land = land
+	homes.tools = tools
+	homes.players = players
+	homes.world = world
+	add_child(homes)
+	if not world_save.is_empty() and not new_world:
+		homes.set_data(world_save.get("built"))
+	brews = Brews.new()
+	brews.name = "Brews"
+	brews.game = self
+	brews.map = map
+	brews.land = land
+	brews.tools = tools
+	brews.players = players
+	add_child(brews)
+	brews.setup()
 	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
 	night = Night.new()
 	night.game = self
@@ -369,7 +658,14 @@ func _ready() -> void:
 			folk.chart = charts
 	rig.set_limits(Rect2(Vector2(map.region.position) * TILE, Vector2(map.region.size) * TILE), 0.0)
 	rig.snap()
+	# The first view's pictures were painted from the land as `lay_land` left it. If anything since has changed what a
+	# painter reads (nothing does today), they are thrown away and the view paints its own, as it always did.
+	if not land.ready_made.is_empty() and map.mark() != _laid:
+		land.ready_made.clear()
+	first_view_used = land.ready_made.size()
 	land.prime()
+	first_view_used -= land.ready_made.size()      # (those nobody wanted stay behind: none, if the camera starts where it was thought to)
+	land.ready_made.clear()
 	# The cave mouth, set into the hill north of the clearing.
 	var mouth_feet := Vector2(map.mouth.x * 16 + 8, (map.mouth.y + 1) * 16)
 	land.stand("cave_mouth", mouth_feet)
@@ -394,6 +690,146 @@ func _ready() -> void:
 		finds.players = players
 		add_child(finds)
 		finds.setup(find_plan)
+		quarry = Quarry.new()
+		quarry.name = "Quarry"
+		quarry.game = self
+		quarry.map = map
+		quarry.world = world
+		quarry.players = players
+		add_child(quarry)
+		quarry.setup(quarry_plan)
+		quarry.set_world_data(world_save)
+		watchpost = Watchpost.new()
+		watchpost.name = "Watchpost"
+		watchpost.game = self
+		watchpost.map = map
+		watchpost.world = world
+		watchpost.players = players
+		add_child(watchpost)
+		watchpost.setup(watchpost_plan)
+		watchpost.set_world_data(world_save)
+		den = Den.new()
+		den.name = "Den"
+		den.game = self
+		den.map = map
+		den.world = world
+		den.players = players
+		add_child(den)
+		den.setup(den_plan)
+		den.set_world_data(world_save)
+		gorge = Gorge.new()
+		gorge.name = "Gorge"
+		gorge.game = self
+		gorge.map = map
+		gorge.world = world
+		gorge.players = players
+		add_child(gorge)
+		gorge.setup(gorge_plan)
+		gorge.set_world_data(world_save)
+		cairns = Cairns.new()
+		cairns.name = "Cairns"
+		cairns.game = self
+		cairns.map = map
+		cairns.world = world
+		cairns.players = players
+		add_child(cairns)
+		cairns.setup(cairn_plan)
+		cairns.set_world_data(world_save)
+		fault = Fault.new()
+		fault.name = "Fault"
+		fault.game = self
+		fault.map = map
+		fault.world = world
+		fault.players = players
+		add_child(fault)
+		fault.setup(fault_plan)
+		fault.set_world_data(world_save)
+		deep = DeepQuarry.new()
+		deep.name = "DeepQuarry"
+		deep.game = self
+		deep.map = map
+		deep.world = world
+		deep.players = players
+		add_child(deep)
+		deep.setup(deep_plan)
+		deep.set_world_data(world_save)
+		pages = Pages.new()
+		pages.name = "Pages"
+		pages.game = self
+		pages.map = map
+		pages.world = world
+		pages.players = players
+		add_child(pages)
+		pages.setup(pages_plan)
+		pages.set_world_data(world_save)
+		stashes = Stashes.new()
+		stashes.name = "Stashes"
+		stashes.game = self
+		stashes.map = map
+		stashes.world = world
+		stashes.players = players
+		add_child(stashes)
+		stashes.setup(stash_plan)
+		dowsing = Dowsing.new()
+		dowsing.name = "Dowsing"
+		dowsing.game = self
+		dowsing.players = players
+		add_child(dowsing)
+		mites = Mites.new()
+		mites.name = "Mites"
+		mites.game = self
+		mites.map = map
+		mites.land = land
+		mites.foes = foes
+		mites.players = players
+		add_child(mites)
+		mites.setup(mite_plan)
+		mites.set_world_data(world_save)
+		light_on = GreenwoodLight.new()
+		light_on.name = "GreenwoodLight"
+		light_on.game = self
+		light_on.map = map
+		light_on.loot = loot
+		light_on.folk = folk
+		light_on.players = players
+		add_child(light_on)
+		light_on.setup()
+		light_on.set_world_data(world_save)
+		sites = Sites.new()
+		sites.name = "Sites"
+		sites.game = self
+		sites.map = map
+		sites.world = world
+		sites.players = players
+		add_child(sites)
+		sites.setup(sites_plan)
+		sites.set_world_data(world_save if not relaid else {})
+		streams = Streams.new()
+		streams.name = "Streams"
+		streams.game = self
+		streams.map = map
+		streams.world = world
+		streams.players = players
+		add_child(streams)
+		streams.setup(sites_plan)
+		errands = Errands.new()
+		errands.name = "Errands"
+		errands.game = self
+		errands.map = map
+		errands.world = world
+		errands.players = players
+		add_child(errands)
+		errands.setup()
+		errands.set_world_data(world_save)
+		if folk != null:
+			waystones = Waystones.new()
+			waystones.name = "Waystones"
+			waystones.game = self
+			waystones.folk = folk
+			waystones.map = map
+			waystones.players = players
+			add_child(waystones)
+			waystones.setup(waystone_plan)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -408,6 +844,12 @@ func _ready() -> void:
 	hall.weapons.connect(_open_weapons)
 	hall.closed.connect(_hall_closed)
 	hall.travel.connect(_hall_travel)
+	if not Net.online():
+		room = ForgeRoom.new()
+		room.game = self
+		room.players = players
+		room.rig = rig
+		add_child(room)
 	if gear != null:
 		packs = PackScreen.new()
 		packs.game = self
@@ -430,6 +872,10 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
+	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
+	if watchpost != null:
+		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
+	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
@@ -443,13 +889,13 @@ func _ready() -> void:
 		ui.fade_color = Color(1.0, 0.98, 0.9)
 		ui.fade_in(1.2)
 		if relaid:
-			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.\n\nWorld number %d" % [WorldGen.NEWS, world_seed])
+			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.%s\n\nWorld number %d" % [WorldGen.NEWS, "\n" + built_back if built_back != "" else "", world_seed])
 		elif world_save.is_empty() or new_world:
 			ui.card("The Greystone Highlands", welcome_text())
 	# A new character and a new world are on the disk from the first moment, not from the first autosave. A save
 	# that was just read is not written again until something in it changes, or until you leave.
 	for pair in _saves_now():
-		if not (pair[1] as Dictionary).get("unsaved", false):
+		if not (pair[1] as Dictionary).get("unsaved", false) and built_back == "":     # (pieces given back: both saves are written now)
 			_saved_text[str(pair[1].get("id", ""))] = _meat(pair[1])
 	save_now(false, false)
 	if not unreadable.is_empty():
@@ -494,6 +940,7 @@ func _exit_tree() -> void:
 	Art.solid_backings = false
 	HudScript.new_look = false
 	HudScript.covered = false
+	HudScript.belt_up = false
 	LandLight.reset()
 	Foe.fires = []
 	PlayerScript.SIZE = 1.0
@@ -510,6 +957,10 @@ func _exit_tree() -> void:
 ## November: "the chest area would be covered in FOW and then when u mine the entrance the FOW lifts"): all of it is
 ## there at once, on the screen, on the maps and for the enemies' way-finding, and a hidden room's chest with it.
 func dug_at(tile: Vector2i) -> void:
+	if homes != null:
+		homes.dug(tile)            # (a covering on the rock, and the torches on it, drop as items: base building)
+	if sparks != null:
+		sparks.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)
@@ -634,6 +1085,8 @@ func _load_hands() -> void:
 			levels.set_perks_data(i, characters[i])
 			if gear != null:
 				gear.set_kit_data(i, characters[i])
+			if brews != null:
+				brews.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -654,6 +1107,8 @@ func _character_now(i: int) -> Dictionary:
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
+	if brews != null:
+		c.merge(brews.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -666,14 +1121,19 @@ func _character_now(i: int) -> Dictionary:
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
 	world_save["land"] = WorldGen.GEN
+	world_save["stations"] = station_rule
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
+	world_save["uniques"] = uniques.duplicate()
+	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
 	world_save["drops"] = loot.drops.data()
 	world_save["blanks"] = loot.blanks_found
 	world_save["forge"] = loot.forge_data()
+	if homes != null:
+		world_save["built"] = homes.data()                   # (base building: everything the players built)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
@@ -683,6 +1143,34 @@ func _world_now() -> Dictionary:
 		world_save.merge(folk.world_data(), true)
 	if crown != null:
 		world_save.merge(crown.world_data(), true)
+	if quarry != null:
+		world_save.merge(quarry.world_data(), true)
+	if watchpost != null:
+		world_save.merge(watchpost.world_data(), true)
+	if den != null:
+		world_save.merge(den.world_data(), true)
+	if gorge != null:
+		world_save.merge(gorge.world_data(), true)
+	if cairns != null:
+		world_save.merge(cairns.world_data(), true)
+	if fault != null:
+		world_save.merge(fault.world_data(), true)
+	if deep != null:
+		world_save.merge(deep.world_data(), true)
+	if pages != null:
+		world_save.merge(pages.world_data(), true)
+	if stashes != null:
+		world_save.merge(stashes.world_data(), true)
+	if sparks != null:
+		world_save.merge(sparks.data(), true)
+	if light_on != null:
+		world_save.merge(light_on.world_data(), true)
+	if mites != null:
+		world_save.merge(mites.world_data(), true)
+	if sites != null:
+		world_save.merge(sites.world_data(), true)
+	if errands != null:
+		world_save.merge(errands.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -752,6 +1240,7 @@ func save_now(leaving := false, tell := true) -> bool:
 ## The clock: how long each save has been played, and the autosave.
 func _process(delta: float) -> void:
 	HudScript.covered = packs != null and packs.any_open()      # (version 135: the world dims under the HUD)
+	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	if note_panel != null and (save_note > 0.0 or note_panel.visible):
 		save_note = maxf(save_note - delta, 0.0)
 		note_panel.visible = save_note > 0.0
@@ -806,15 +1295,23 @@ func _draw_note() -> void:
 	note_panel.draw_string(f, Vector2(x, NOTE_Y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(Color("#f06a40") if save_failed else Color("#8ba688"), alpha))
 
 
-## The forge is down the stairs. Until the base is built, using the cave mouth opens the forge's screen where you
-## stand (scripts/ui/forge_hall.gd): give your Memory, the role trees, and the way on to the weapons and runes.
+## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
+## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
 ## (Online, which is on hold, there are no levels yet: the cave mouth opens the weapons as it always did.)
 func _use_forge(i: int) -> void:
 	if Net.online():
 		_open_weapons(i)
-	elif not hall.is_open and not build_menu.is_open:
+	elif room != null and room.wanted():
+		room.enter(i)
+	else:
+		_open_hall(i)
+
+
+## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
+func _open_hall(i: int, page := "hall") -> void:
+	if not hall.is_open and not build_menu.is_open:
 		var kept: Array = loot.keep_parts(i)      # (the parts carried in are the forge's now: version 137)
-		hall.open(i)
+		hall.open(i, page)
 		if not kept.is_empty():
 			hall.say(("The forge keeps the %s." % kept[0]) if kept.size() == 1 else "The forge keeps %d parts: %s." % [kept.size(), ", ".join(kept)], 5.0)
 
@@ -838,17 +1335,26 @@ func _hall_closed(_i: int) -> void:
 ## Is a controller's left stick clicked in?
 func _left_stick_down() -> bool:
 	for device in 8:
-		if Input.is_joy_button_pressed(device, JOY_BUTTON_LEFT_STICK):
+		if Pad.pad_button(device, "inventory"):
 			return true
 	return false
 
 
 ## Is a screen open over the game (an inventory or a chest's, the whole map, the forge, Pip's shop)? Then the cave
-## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
+## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
+## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
-		or (folk != null and folk.shop != null and folk.shop.is_open) or (stations != null and stations.screen.is_open) \
+	return in_the_dark() or (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
+		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
+
+
+## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
+func in_the_dark() -> bool:
+	return ui.fade > DARK_FROM or land != null and land.veiled() and land.cover() > DARK_FROM
+
+const DARK_FROM := 0.3
 
 
 var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
@@ -859,6 +1365,7 @@ var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu
 ## again by itself: everything is asked to.
 func screens_changed() -> void:
 	HudScript.covered = packs != null and packs.any_open()
+	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
 	# the screens are hidden while it is open and shown again after.
 	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK)
@@ -891,7 +1398,7 @@ func _station_closed(_i: int) -> void:
 
 
 ## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the
-## land is otherwise the same: the cows and the crows stay where they were.
+## land is otherwise the same.
 static func strip_scenery_hares(m: LandMap) -> void:
 	var hare := func(t): return str(t.get("n", t.get("kind", ""))) == "hare"
 	m.things = m.things.filter(func(t): return not hare.call(t))
@@ -939,6 +1446,8 @@ func forge_words(i: int) -> String:
 		return "Go down to the forge: an active stone to hand in"
 	if loot != null and loot.any_blank(i):
 		return "Go down to the forge: a blank stone to infuse"
+	if sparks != null and sparks.at_forge(i):
+		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
 	return "Go down to the forge"
 
 
@@ -971,7 +1480,7 @@ func _stick_tapped(device: int) -> void:
 func _swap_key_player() -> int:
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_RIGHT_STICK):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "swap_weapon"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_B):
 			return i
@@ -992,7 +1501,7 @@ func _physics_process(delta: float) -> void:
 	var busy: bool = ui.busy()
 	for i in players.size():
 		var p = players[i]
-		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != ""
+		p.frozen = busy or is_forging(i) or (folk != null and folk.travelling()) or str(p.carried) != "" or (room != null and room.holds(i))
 		if was_busy and not busy:
 			p.need_release = true
 	was_busy = busy
@@ -1002,16 +1511,29 @@ func _physics_process(delta: float) -> void:
 		charts.allowed = not busy and not (folk != null and folk.travelling()) and not hall.is_open and not build_menu.is_open
 		charts.tick(delta)
 	tools.tick(delta, busy)
+	if homes != null:
+		homes.tick(delta)
+	if brews != null:
+		brews.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
 	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
+	if room != null:
+		room.tick(delta, busy)
+	Heard.tick(delta, players)
 	foes.tick(delta)
+	if herd != null:
+		herd.tick(delta)
 	if night != null:
 		night.tick(delta)
 	if events != null:
 		events.tick(delta)
+	if ember_fall != null:
+		ember_fall.tick(delta)
+	if sparks != null:
+		sparks.tick(delta)
 	loot.tick(delta)
 	levels.tick(delta)
 	if gear != null:
@@ -1020,6 +1542,36 @@ func _physics_process(delta: float) -> void:
 		folk.tick(delta)
 	if crown != null:
 		crown.tick(delta)
+	if quarry != null:
+		quarry.tick(delta)
+	if watchpost != null:
+		watchpost.tick(delta)
+	if den != null:
+		den.tick(delta)
+	if gorge != null:
+		gorge.tick(delta)
+	if cairns != null:
+		cairns.tick(delta)
+	if fault != null:
+		fault.tick(delta)
+	if deep != null:
+		deep.tick(delta)
+	if pages != null:
+		pages.tick(delta)
+	if dowsing != null:
+		dowsing.tick(delta)
+	if light_on != null:
+		light_on.tick(delta)
+	if mites != null:
+		mites.tick(delta)
+	if sites != null:
+		sites.tick(delta)
+	if streams != null:
+		streams.tick(delta)
+	if errands != null:
+		errands.tick(delta)
+	if waystones != null:
+		waystones.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()
@@ -1040,6 +1592,8 @@ func _physics_process(delta: float) -> void:
 		# pause menu.)
 		if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
 			open_lab()
+	if room != null and room.interact(ui.prompts, not card_up):
+		return
 	_update_interactions(not card_up)
 
 
@@ -1068,7 +1622,7 @@ func fight_near(i: int) -> bool:
 			his.append(crown.boss)
 		if his.any(near):
 			return true
-	return false
+	return deep != null and deep.near(at)
 
 
 ## `may_use` false: the prompts are worked out but nothing is used this tick (a card was put away by this press).
@@ -1076,7 +1630,7 @@ func _update_interactions(may_use := true) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
-		if p.is_down:
+		if p.is_down or (room != null and room.holds(i)):
 			continue
 		var best := -1
 		var best_d := INF
@@ -1094,7 +1648,7 @@ func _update_interactions(may_use := true) -> void:
 		# With enemies after you, A dodges and Y is the button that uses (the prompt shows Y then).
 		var dodge_only: bool = pad and fight_near(i)
 		p.use_on_dodge = not dodge_only
-		if not shown.has(best) and (not Net.online() or i == Net.me()):
+		if tools.hands[i].put.t < 0.0 and not shown.has(best) and (not Net.online() or i == Net.me()):
 			shown[best] = true
 			var words: String = it["words"].call(i) if it.has("words") else it["text"]
 			# (A thing on the ground says how high its prompt stands for whoever reads it: over their head when
@@ -1126,8 +1680,9 @@ func net_state() -> Array:
 var _boss_from: Array = []      # where everybody stood when the lab started Rattlecrown's fight
 
 func boss_fights() -> Array:
+	var other: Array = [deep.lab_row(not _boss_from.is_empty())] if deep != null and deep.ok() else []
 	if crown == null or not crown.ok():
-		return []
+		return other
 	var state := "On his throne, waiting for somebody to walk in."
 	match crown.phase():
 		1:
@@ -1141,7 +1696,7 @@ func boss_fights() -> Array:
 	if crown.stage == "won":
 		state = "Just beaten."
 	return [{"id": "rattlecrown", "name": "Rattlecrown", "about": "The Scrapyard's Throne Room. Start takes everybody into the room, no horn or levers needed. A win here counts as a win.",
-		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}]
+		"state": state, "can_start": not crown.fighting(), "can_end": crown.fighting(), "can_back": not _boss_from.is_empty()}] + other
 
 
 ## The lab's Drop parts page (version 121). Darren, 11 December 2026: "Make the lab allow me to drop any part at my
@@ -1162,13 +1717,22 @@ func lab_drop_part(id: String) -> String:
 
 ## Starts a boss fight: "" if it started, else why not.
 func start_boss(id: String) -> String:
+	if id == "wyrm":
+		return _start_wyrm()
 	if id != "rattlecrown" or crown == null or not crown.ok():
 		return "There is no such fight on this land."
 	if crown.fighting():
 		return "The fight is on already."
 	if crown.stage == "won":
 		crown.stage = "wait"
-	var spot: Vector2 = crown.blow_spot() + Vector2(0, 30)
+	_take_to(crown.blow_spot() + Vector2(0, 30))
+	if not crown.start():
+		return "He cannot be fought right now."
+	return ""
+
+
+## Everybody, on their feet and at full health, to `spot`; where they stood is kept for `back_boss`.
+func _take_to(spot: Vector2) -> void:
 	var from: Array = []
 	for i in players.size():
 		var p = players[i]
@@ -1181,13 +1745,27 @@ func start_boss(id: String) -> String:
 		rig.snap()
 	if land != null:
 		land.prime()                          # (settle alone waited only for chunks already asked: version 137)
-	if not crown.start():
-		return "He cannot be fought right now."
-	return ""
+
+
+## The Shale Wyrm's fight, from the lab: its round is there whether anybody has dug to it or not.
+func _start_wyrm() -> String:
+	if deep == null or not deep.ok():
+		return "There is no such fight on this land."
+	if deep.fighting() or deep.stage == "falling":
+		return "The fight is on already."
+	_take_to(deep.lab_open())
+	return "" if deep.start() else "It cannot be fought right now."
 
 
 ## Ends a boss fight: what to say.
 func end_boss(id: String) -> String:
+	if id == "wyrm":
+		if deep == null or not deep.fighting():
+			return "No fight is on."
+		deep.reset()
+		if not _boss_from.is_empty():
+			back_boss(id)
+		return "The fight is called off: the Wyrm goes back under."
 	if id != "rattlecrown" or crown == null or not crown.fighting():
 		return "No fight is on."
 	crown.reset()

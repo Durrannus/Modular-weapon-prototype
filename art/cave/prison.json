@@ -1,0 +1,26 @@
+{
+ "note": "tools/new_art/make_prison.py writes this. Map pixels (16 a tile); a stand-in.",
+ "ground_at": [
+  544,
+  16
+ ],
+ "pillar_feet": [
+  18,
+  80
+ ],
+ "eye": 43.5,
+ "post_feet": [
+  11,
+  32
+ ],
+ "band_feet": [
+  17,
+  14
+ ],
+ "links": {
+  "cell": 26,
+  "headings": 16,
+  "slopes": 11,
+  "pitch": 10.4
+ }
+}

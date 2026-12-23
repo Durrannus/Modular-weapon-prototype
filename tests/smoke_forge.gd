@@ -1447,8 +1447,8 @@ func _check_new_look(forge, main) -> void:
 			if (dr.size * 0.5).length() > Forge.NL_FIT + 0.01:
 				_fail("new forge, %s: the weapon reaches past the ring's inside (%s)" % [kit[0], dr])
 	# The kit's own example (HANDOFF.md "Forge"): an epic greatsword on a rare grip with an epic pommel, with a soft
-	# aura. Version 137: inside the ring (two window pixels to each of its own), not at the kit's 3x over its top; a
-	# small dagger is drawn bigger than it.
+	# aura. Version 137: inside the ring (two window pixels to each of its own), not at the kit's 3x over its top. Since
+	# 22 December 2026 every weapon is drawn at that one size, a small dagger too.
 	b.set_blade("greatsword~epic~copper~0~damage")
 	b.set_grip("cliffbone_grip~rare~bronze~0")
 	b.set_pommel("houndtooth_pommel~epic~copper~0")
@@ -1466,8 +1466,8 @@ func _check_new_look(forge, main) -> void:
 	forge.root.queue_redraw()
 	await process_frame
 	await process_frame
-	if forge.zoom <= great_zoom:
-		_fail("new forge: a dagger should be drawn bigger than the greatsword (%s, %s)" % [forge.zoom, great_zoom])
+	if forge.zoom != great_zoom:
+		_fail("new forge: a dagger should be drawn at the greatsword's own scale (%s, %s)" % [forge.zoom, great_zoom])
 	if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
 		_fail("new forge: the dagger is not inside the ring's middle (%s)" % forge.sword_drawn)
 	b.set_blade(keep_blade)

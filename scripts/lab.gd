@@ -21,6 +21,9 @@ const Version := preload("res://scripts/version.gd")
 
 const SCRIPTS := {
 	"build": "res://scripts/weapon/swing_build.gd",
+	"unique": "res://scripts/weapon/unique_fx.gd",
+	"meters": "res://scripts/weapon/meters.gd",
+	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
 	"enemy": "res://scripts/enemy.gd",
@@ -41,6 +44,10 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "forge_room": "res://scripts/highlands/forge_room.gd", "salvage": "res://scripts/highlands/salvage.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
+	"wild": "res://scripts/foes/wild.gd",
+	"noise": "res://scripts/highlands/noise.gd",
+	"herd": "res://scripts/highlands/herd.gd",
 	"scrap_hound": "res://scripts/foes/scrap_hound.gd",
 	"foe": "res://scripts/foes/foe.gd",
 	"foes": "res://scripts/highlands/foes.gd",
@@ -55,17 +62,35 @@ const SCRIPTS := {
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
-	"armour": "res://scripts/highlands/armour.gd",
+	"armour": "res://scripts/highlands/armour.gd", "armour_gifts": "res://scripts/highlands/armour_gifts.gd",
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
+	"wyrm": "res://scripts/foes/wyrm.gd",
+	"deep": "res://scripts/highlands/deep_quarry.gd",
 	"crown": "res://scripts/highlands/crown.gd",
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
 	"charts": "res://scripts/highlands/charts.gd",
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
+	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
+	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "near": "res://scripts/highlands/near_chests.gd",
+	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
+	"quarry": "res://scripts/highlands/quarry.gd",
+	"watchpost": "res://scripts/highlands/watchpost.gd",
+	"nib": "res://scripts/highlands/nib.gd",
+	"gorge": "res://scripts/highlands/gorge.gd",
+	"cairns": "res://scripts/highlands/cairns.gd",
+	"fault": "res://scripts/highlands/fault.gd",
+	"pages": "res://scripts/highlands/pages.gd",
+	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
+	"errands": "res://scripts/highlands/errands.gd",
+	"reforge": "res://scripts/highlands/reforge.gd",
+	"trade": "res://scripts/highlands/pips_trade.gd",
+	"boat_intro": "res://scripts/cave/boat_intro.gd",
 }
 
 ## How a number is shown and stepped:
@@ -82,7 +107,7 @@ const UNITS := {
 	"": {"step": 1.0, "lo": 0.0, "hi": 100000.0},
 }
 
-const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian"]
+const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm"]
 
 ## A line under a page's name, where one helps.
 const PAGE_NOTES := {
@@ -105,6 +130,7 @@ const PAGE_NOTES := {
 	"Inventory": "Inventory and accessories. Until backpacks are sewn, the first three say what all carry.",
 	"Rattlecrown": "The Highlands' boss, his Scrapyard and his rewards. He is in the arena too: see Spawn.",
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
+	"Shale Wyrm": "The boss under the Old Quarry. It is in the arena too: see Spawn.",
 }
 
 ## The search: other words people use for the lab's own. Typing the left one
@@ -114,7 +140,7 @@ const ALSO := {
 	"cooldown": ["recharge"], "cd": ["recharge"],
 	"damage": ["power", "against", "what its", "one hit"],
 	"dmg": ["damage", "power", "against", "what its", "one hit"],
-	"boss": ["forge guardian", "rattlecrown"],
+	"boss": ["forge guardian", "rattlecrown", "wyrm"],
 	"range": ["reach", "how far"], "distance": ["how far"], "radius": ["reach"],
 	"duration": ["lasts", "stays"],
 	"windup": ["warning", "time to draw"], "telegraph": ["warning"],
@@ -138,11 +164,11 @@ static var started := false        # the lab file has been read (the real game, 
 ## own, "script:TABLE/key/key" for one inside a table, or a list of those for a
 ## number kept in several places (they all get it). step, lo and hi come from the
 ## unit unless given.
-static func _add(page: String, group: String, label: String, at, unit := "", step := -1.0, lo := -1.0, hi := -1.0, id := "") -> void:
+static func _add(page: String, group: String, label: String, at, unit := "", step := -1.0, lo := -99.0, hi := -1.0, id := "") -> void:
 	var places: Array = at if at is Array else [at]
 	var u: Dictionary = UNITS[unit]
 	var row := {"id": str(places[0]) if id == "" else id, "page": page, "group": group, "label": label, "at": places, "unit": unit,
-		"step": float(u["step"]) if step < 0.0 else step, "lo": float(u["lo"]) if lo < 0.0 else lo, "hi": float(u["hi"]) if hi < 0.0 else hi}
+		"step": float(u["step"]) if step < 0.0 else step, "lo": float(u["lo"]) if lo <= -99.0 else lo, "hi": float(u["hi"]) if hi < 0.0 else hi}
 	row["find"] = _find_words(row)
 	rows.append(row)
 	by_id[row["id"]] = row
@@ -162,6 +188,9 @@ static func _moves(key: String, value: float) -> Array:
 		if is_equal_approx(float(moves[m].get(key, -1.0)), value):
 			out.append("player:MOVES/%s/%s" % [m, key])
 	return out
+
+
+const PUSHES := "Pushes enemies back harder by (below 0: less)"
 
 
 static func _build_rows() -> void:
@@ -186,6 +215,23 @@ static func _build_rows() -> void:
 	g = "Found parts"
 	_add(p, g, "A found part's damage roll, either way", "build:ROLL", "%", 0.01, 0.0, 0.5)
 	_add(p, g, "A unique part, against bronze of its shape", "build:UNIQUE_POWER", "%", 0.05, 0.5, 3.0)
+	g = "The Highlands' uniques"
+	_add(p, g, "Faultline Blade: a rock, against the swing", "unique:ROCK_SHARE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Its rocks fall this far around", "unique:ROCK_SPREAD", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "Cairn Head: Bulwark sends back", "unique:REFLECT", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Cairn Head: at the toughest enemies", "unique:REFLECT_TOUGH", "%", 0.02, 0.0, 3.0)
+	_add(p, g, "Its hits, against a unique's", "build:CAIRN_SOFT", "%", 0.05, 0.3, 1.5)
+	_add(p, g, "Cliffstone Limbs: a boulder flies", "unique:BOULDER_RANGE", "%", 0.05, 0.2, 2.0)
+	_add(p, g, "As fast as an arrow", "unique:BOULDER_PACE", "%", 0.05, 0.2, 2.0)
+	_add(p, g, "It bursts this wide", "unique:BOULDER_SPLASH", "d", 4.0, 0.0, 200.0)
+	_add(p, g, "Those around take", "unique:BOULDER_ROUND", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Its shove", "unique:BOULDER_KNOCK", "n", 20.0, 0.0, 1200.0)
+	_add(p, g, "Geode golem: forms under this mana", "unique:GOLEM_MANA", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "It stays", "unique:GOLEM_LIFE", "s", 1.0, 1.0, 60.0)
+	_add(p, g, "Before the next", "unique:GOLEM_AGAIN", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Its blow, against the first cast", "unique:GOLEM_HIT", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "How fast it walks", "golem:PACE", "n", 5.0, 40.0, 400.0)
+	_add(p, g, "Between its blows", "golem:REST", "s", 0.05, 0.0, 3.0)
 	g = "Testing"
 	_add(p, g, "Words over heads (1 = on)", "words:SHOWN", "n", 1.0, 0.0, 1.0)
 
@@ -193,6 +239,13 @@ static func _build_rows() -> void:
 	g = "Every sword"
 	_add(p, g, "A broadsword's reach", "player:BASE_REACH", "d", 1.0, 30.0, 250.0)
 	_add(p, g, "Walking speed while swinging", "build:SWING_MOVE", "%", 0.05, 0.1, 1.5)
+	g = "Focus"
+	_add(p, g, "Broadsword hits to fill it", "meters:FOCUS_HITS", "n", 1.0, 1.0, 60.0)
+	_add(p, g, "Focused lasts", "meters:FOCUS_TIME", "s", 0.5, 0.5, 30.0)
+	_add(p, g, "Focused swings are faster by", "meters:FOCUS_PACE", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Being hit knocks off", "meters:FOCUS_LOST", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A boss fills it at", "meters:FOCUS_BOSS", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Others hit by one swing count (Force too)", "meters:OTHERS", "%", 0.02, 0.0, 1.0)
 	for shape in ["dagger", "sabre", "broadsword", "rapier", "falchion", "greatsword"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
@@ -200,8 +253,11 @@ static func _build_rows() -> void:
 		_add(p, g, "Reach", "build:SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		if shape == "sabre":
 			_add(p, g, "Extra crit chance", "build:SHAPES/sabre/crit", "%", 0.01, 0.0, 1.0)
-		if shape in ["dagger", "greatsword"]:
+		if shape != "broadsword":
 			_add(p, g, "Walking speed while swinging", "build:SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+		# (22 December 2026: the wider gaps between the types. The broadsword is the middle one: it has neither.)
+		if shape != "broadsword":
+			_add(p, g, PUSHES, "build:SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 
 	p = "Bow"
 	g = "Every bow"
@@ -219,10 +275,12 @@ static func _build_rows() -> void:
 		_add(p, g, "Damage", "build:BOW_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 5.0)
 		_add(p, g, "Shooting speed", "build:BOW_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its arrows fly", "build:BOW_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
+		if shape != "shortbow":
+			_add(p, g, "Walking speed while shooting", "build:BOW_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+			_add(p, g, "Arrows in its quiver, against a shortbow's", "build:BOW_SHAPES/%s/quiver" % shape, "%", 0.05, 0.1, 5.0)
+			if shape != "longbow":
+				_add(p, g, PUSHES, "build:BOW_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 	_add(p, "Longbow", "How fast its arrows fly", "build:BOW_SHAPES/longbow/flight", "%", 0.05, 0.2, 3.0)
-	_add(p, "Recurve", "Walking speed while shooting", "build:BOW_SHAPES/recurve/swing_move", "%", 0.05, 0.1, 1.5)
-	_add(p, "Greatbow", "Walking speed while shooting", "build:BOW_SHAPES/greatbow/swing_move", "%", 0.05, 0.1, 1.5)
-	_add(p, "Warbow", "Pushes enemies back harder by", "build:BOW_SHAPES/warbow/mods/knock", "%", 0.05, 0.0, 3.0)
 	g = "Arrowheads"
 	_add(p, g, "Broadhead: damage", "build:ARROW_TYPES/broadhead/damage", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Broadhead: how far they fly", "build:ARROW_TYPES/broadhead/range", "%", 0.05, 0.1, 3.0)
@@ -237,6 +295,11 @@ static func _build_rows() -> void:
 	p = "Hammer"
 	_add(p, "Every hammer", "Damage, against what its shape says", "build:HAMMER_DAMAGE", "%", 0.05, 0.05, 2.0)
 	_add(p, "Every hammer", "How far a maul's slam reaches on the floor", "build:HAMMER_IMPACT", "d", 1.0, 10.0, 200.0)
+	g = "Force"
+	_add(p, g, "Maul hits to fill it", "meters:FORCE_HITS", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "A full Force stuns for", "meters:FORCE_STUN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "A boss fills it at", "meters:FORCE_BOSS", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "A full Force on a boss hits for", "meters:FORCE_BLOW", "%", 0.1, 1.0, 5.0)
 	for shape in ["maul", "warhammer", "spiked", "sledge", "mallet", "greathaft"]:
 		g = shape.capitalize()
 		_add(p, g, "Damage", "build:HAMMER_SHAPES/%s/damage" % shape, "%", 0.05, 0.05, 6.0)
@@ -244,6 +307,8 @@ static func _build_rows() -> void:
 		_add(p, g, "Reach", "build:HAMMER_SHAPES/%s/reach" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Size of its slam, against the maul's", "build:HAMMER_SHAPES/%s/impact" % shape, "%", 0.05, 0.2, 4.0)
 		_add(p, g, "Walking speed while swinging", "build:HAMMER_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+		if not shape in ["maul", "greathaft"]:
+			_add(p, g, PUSHES, "build:HAMMER_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 
 	p = "Staff"
 	g = "Every staff"
@@ -273,8 +338,12 @@ static func _build_rows() -> void:
 		_add(p, g, "Casting speed", "build:STAFF_SHAPES/%s/speed" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "How far its bolts fly", "build:STAFF_SHAPES/%s/range" % shape, "%", 0.05, 0.2, 3.0)
 		_add(p, g, "Spell size", "build:STAFF_SHAPES/%s/size" % shape, "%", 0.05, 0.2, 3.0)
-		if shape in ["wand", "rod", "orb"]:
+		if shape in ["wand", "rod", "orb", "knot"]:
 			_add(p, g, "How fast its bolts fly", "build:STAFF_SHAPES/%s/flight" % shape, "%", 0.05, 0.2, 3.0)
+		if not shape in ["apprentice", "storm"]:
+			_add(p, g, "Walking speed while casting", "build:STAFF_SHAPES/%s/swing_move" % shape, "%", 0.05, 0.1, 1.5)
+			if shape != "rod":
+				_add(p, g, PUSHES, "build:STAFF_SHAPES/%s/mods/knock" % shape, "%", 0.05, -1.0, 3.0)
 	g = "Crystal cuts"
 	_add(p, g, "Cluster: damage", "build:CRYSTAL_TYPES/cluster/damage", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Cluster: casting speed", "build:CRYSTAL_TYPES/cluster/speed", "%", 0.05, 0.1, 3.0)
@@ -319,9 +388,9 @@ static func _build_rows() -> void:
 	_add(p, g, "Shooting speed gained each second", "build:STEADY_RATE", "%", 0.01, 0.01, 2.0)
 	_add(p, g, "The most it gives", "build:STEADY_CAP", "%", 0.05, 0.05, 3.0)
 	_add(p, g, "Every Hit: each arrow that lands adds", "build:STEADY_HIT", "%", 0.01, 0.0, 1.0)
+	_add(p, "Every bow rune", "Volley and Arrow Rain: the bow is drawn for", "player:RUNE_DRAW", "s", 0.02, 0.0, 1.0)
 	g = "Volley"
 	_add(p, g, "Each arrow, against a normal arrow", "build:VOLLEY_DAMAGE", "%")
-	_add(p, g, "Cliffstone Limbs: each hit takes off", "build:SHALE_REFUND", "s", 0.05, 0.0, 4.0)
 	_recharge(p, g, "volley")
 	g = "Snipe"
 	_add(p, g, "Up close, against a normal arrow", "build:SNIPE_NEAR", "%", 0.1, 0.1, 20.0)
@@ -479,17 +548,33 @@ static func _build_rows() -> void:
 	_add(p, g, "The first hunting pack comes after", "night:PROWL_FIRST", "s", 5.0, 0.0, 300.0)
 	_add(p, g, "Then one comes every (0 = none)", "night:PROWL_EVERY", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Hounds in a hunting pack", "night:PROWL_PACK", "n", 1.0, 1.0, 6.0)
+	_add(p, g, "Hounds in one, far out", "night:PROWL_OUT", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "The first bats come after", "night_bats:FIRST", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "Then some come every (0 = none)", "night_bats:EVERY", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Bats at once, at least", "night_bats:FLOCK_MIN", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "Bats at once, at most", "night_bats:FLOCK_MAX", "n", 1.0, 1.0, 8.0)
+	_add(p, g, "They stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
+	_add(p, g, "A band far out has an elite this often", "rare_elites:CHANCE", "%", 0.01, 0.0, 1.0)
 	g = "Events in the Highlands"
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
-	_add(p, g, "Rockslides that bring down a vein", "events:SLIDE_VEIN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "What a rockslide does to you", "events:SLIDE_HIT", "n", 1.0, 0.0, 40.0)
-	_add(p, g, "Nights the embers fall", "events:EMBER_NIGHTS", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Embers in a fall", "events:EMBERS", "n", 1.0, 1.0, 12.0)
-	_add(p, g, "Memory an ember gives everybody", "events:EMBER_MEMORY", "n", 1.0, 0.0, 100.0)
-	_add(p, g, "Embers for an Ember heart", "events:EMBERS_FOR_HEART", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "Health an Ember heart adds", "events:HEART_HEALTH", "n", 1.0, 1.0, 50.0)
-	_add(p, g, "Ember hearts a character can have", "events:HEARTS_MOST", "n", 1.0, 0.0, 20.0)
+	g = "Embers at night"
+	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
+	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
+	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
+	g = "The forge room"
+	_add(p, g, "The door leads down into it (0 = the old door)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Seconds into the dark, and out of it", "forge_room:FADE", "s", 0.02, 0.0, 1.0)
+	_add(p, g, "The fire with no thread restored", "forge_room:FIRE", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Brighter for each thread", "forge_room:BRIGHTER", "%", 0.01, 0.0, 0.5)
+	for rarity in ["common", "rare", "epic", "legendary"]:
+		_add(p, g, "%s %s part broken down gives" % ["An" if rarity == "epic" else "A", rarity], "salvage:WORTH/" + rarity, "n", 5.0, 0.0, 1000.0)
+	g = "Forge Sparks: each boost gives"
+	_add(p, g, "More health", "forge_sparks:HEALTH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)
@@ -504,8 +589,9 @@ static func _build_rows() -> void:
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a bronze tool (none yet)", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
-	_add(p, g, "A swing of a tool takes", "tools:SWING", "s", 0.02, 0.2, 1.6)
+	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
+	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
 	_add(p, g, "A gathered plant grows back after", "tools:REGROW", "s", 30.0, 10.0, 7200.0)
 	_add(p, g, "A felled tree grows back after (nights)", "tools:TREE_NIGHTS", "", 0.5, 0.0, 30.0)
 	_add(p, g, "Buried ore shows within (tiles)", "tools:SEE_ORE", "", 0.5, 0.0, 10.0)
@@ -648,31 +734,44 @@ static func _build_rows() -> void:
 	_add(p, g, "How far its bite reaches", "badger:BITE_REACH", "d", 2.0, 4.0, 200.0)
 	_add(p, g, "It digs in and is gone when down to", "badger:DIG_AT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Digging in takes", "badger:DIG_TIME", "s", 0.05, 0.1, 5.0)
+	g = "Animals that run from you"
+	_add(p, g, "They run at full speed for", "creature:BREATH", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Out of breath, the share of it", "creature:TIRED", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Off again within, of its sight", "wild:AGAIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A tool's blow is heard this far", "noise:WORK", "d", 10.0, 0.0, 2000.0)
+	_add(p, g, "A weapon's swing or shot is heard this far", "noise:BLOW", "d", 10.0, 0.0, 2000.0)
+	_add(p, g, "Your steps are heard this far", "noise:STEPS", "d", 10.0, 0.0, 1000.0)
+	_add(p, g, "Cow: runs when it sees you within", "herd:COW_SEES", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Cow: running speed", "herd:COW_RUN", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Cow: stops once you are this far", "herd:COW_SAFE", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Crow: flies when it sees you within", "herd:CROW_SEES", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Crow: back after this long with nobody near", "herd:CROW_BACK", "s", 1.0, 1.0, 600.0)
 	g = "Capercaillie (never fights)"
 	_add(p, g, "Health", "capercaillie:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Strutting speed", "capercaillie:SPEED", "d", 5.0, 0.0, 600.0)
 	_add(p, g, "Running-off speed", "capercaillie:FLEE", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "It runs when it sees you within", "capercaillie:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "It runs until nobody is within", "capercaillie:SAFE", "d", 10.0, 50.0, 1500.0)
 	_add(p, g, "Stops where it fans its tail", "capercaillie:DISPLAY", "%", 0.05, 0.0, 1.0)
 	g = "Rock hare (bolts from you)"
 	_add(p, g, "Health", "rock_hare:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It bolts when you come within", "rock_hare:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "It bolts when it sees you within", "rock_hare:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Bolting speed", "rock_hare:BOLT", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "One burst lasts", "rock_hare:BOLT_TIME", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "It sits up to look between bursts for", "rock_hare:LOOK", "s", 0.05, 0.0, 5.0)
 	_add(p, g, "It stops once you are this far", "rock_hare:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "Ptarmigan (flies off from you)"
 	_add(p, g, "Health", "ptarmigan:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It goes up when you come within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "It goes up when it sees you within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Flying speed", "ptarmigan:FLY", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "It flies this long before coming down", "ptarmigan:FLY_TIME", "s", 0.05, 0.1, 10.0)
 	_add(p, g, "It comes down once you are this far", "ptarmigan:SAFE", "d", 10.0, 0.0, 1500.0)
-	g = "Mountain goat (walks off, runs when hit)"
+	g = "Mountain goat (runs from you)"
 	_add(p, g, "Health", "goat:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It walks off when you come within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
-	_add(p, g, "Walking-off speed", "goat:WALK", "d", 5.0, 0.0, 600.0)
-	_add(p, g, "Running speed, once hit", "goat:RUN", "d", 5.0, 0.0, 800.0)
-	_add(p, g, "It runs this long after a blow", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
+	_add(p, g, "It runs when it sees you within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "Out of breath, it walks at", "goat:WALK", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Running speed", "goat:RUN", "d", 5.0, 0.0, 800.0)
+	_add(p, g, "A blow makes it run again for", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
 	_add(p, g, "It stops once you are this far", "goat:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "All three moor creatures"
 	_add(p, g, "They amble about home, up to (tiles)", "creature:WANDER", "n", 1.0, 0.0, 12.0)
@@ -693,6 +792,17 @@ static func _build_rows() -> void:
 	_add(p, g, "Moor places with ptarmigan (at heather)", "foe_plan:BIRD_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Moor places with mountain goats", "foe_plan:GOAT_SHARE", "%", 0.05, 0.0, 1.0)
 
+	g = "Ore mite (stand-in)"
+	_add(p, g, "No nests on the land (1 = none)", "mites:OFF", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Health", "ore_mite:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Speed", "ore_mite:SPEED", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Bite damage", "ore_mite:BITE", "", 1.0, 0.0, 500.0)
+	_add(p, g, "It bites from", "ore_mite:REACH", "d", 2.0, 10.0, 200.0)
+	_add(p, g, "The crouch before a snap", "ore_mite:WINDUP", "s", 0.05, 0.05, 5.0)
+	_add(p, g, "Rest after a snap", "ore_mite:REST", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "The nest stirs when you are within", "ore_mite:TOUCH", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "A nest eats one ore every", "mites:EATS", "s", 5.0, 5.0, 3600.0)
+	_add(p, g, "Ore tiles a nest eats at most", "mites:MOST", "n", 1.0, 0.0, 20.0)
 	p = "Chests and loot"
 	g = "Chests"
 	_add(p, g, "Places with enemies that have a chest", "loot_plan:GUARDED_SHARE", "%", 0.01, 0.0, 1.0)
@@ -738,6 +848,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mountain goat: large hides", "loot:DROPS/goat/hide_large", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Mountain goat: horns", "loot:DROPS/goat/goat_horn", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Ptarmigan: feathers", "loot:DROPS/ptarmigan/feather", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Cliff hound: fangs", "loot:DROPS/hound/hound_fang", "n", 1.0, 0.0, 20.0)
 	g = "What an elite leaves"
 	_add(p, g, "Fewest coins", "loot:ELITE_COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
@@ -779,21 +890,105 @@ static func _build_rows() -> void:
 	_add(p, g, "His accessory costs, in coins", "folk:ACCESSORY_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "The bronze blueprint costs, in coins", "folk:BLUEPRINT_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
-	g = "The waystone"
-	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
+	_add(p, g, "His shop opens without a room (1 = on)", "folk:ROOM_FREE", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Wanderer's Boots cost, in coins", "wares:BOOTS_PRICE", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Wanderer's Boots: how much faster you walk", "wares:BOOTS_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "An empty bottle costs, in coins", "wares:BOTTLE_PRICE", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "Feathered Boots: how much faster again", "wares:FEATHER_PACE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "A buried-cache map costs, in coins", "wares:MAP_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "The waystones"
+	_add(p, g, "The Old Quarry's takes: stone", "wayplan:NEAR_COST/stone", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "The Old Quarry's takes: tin bars", "wayplan:NEAR_COST/tin_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: stone", "wayplan:MID_COST/stone", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: tin bars", "wayplan:MID_COST/tin_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One nearer than 130 tiles takes: copper bars", "wayplan:MID_COST/copper_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "One farther out takes: copper bars", "wayplan:FAR_COST/copper_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "The Scrapyard's takes: bronze bars", "wayplan:LAST_COST/bronze_bar", "n", 1.0, 0.0, 99.0)
+	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
+	g = "Granite"
+	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
+	_add(p, g, "Blows it takes (a bronze one is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	g = "The Old Quarry's blasting kegs"
+	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
+	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
+	_add(p, g, "How far a blast reaches", "quarry:BLAST", "d", 4.0, 20.0, 400.0)
+	_add(p, g, "A blast's damage to a player", "quarry:BLAST_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A blast's damage to an enemy", "quarry:BLAST_FOE", "", 1.0, 0.0, 10000.0)
+	_add(p, g, "A goblin goes for a keg left alone this long", "quarry:GRAB_AFTER", "s", 0.5, 0.5, 120.0)
+	_add(p, g, "A keg left off screen goes back after", "quarry:HOME_AFTER", "s", 0.5, 0.5, 120.0)
+	g = "The Keeper's Watchpost"
+	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
+	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
+	_add(p, g, "He stands at the desk and the door", "watchpost:GHOST_STANDS", "s", 0.2, 0.0, 30.0)
+	_add(p, g, "Between two of his walks", "watchpost:GHOST_AGAIN", "s", 5.0, 1.0, 600.0)
+	_add(p, g, "By waystone, unseen by the camp for", "watchpost:ARRIVE_CALM", "s", 0.5, 0.0, 60.0)
+	g = "Nib and his caches"
+	_add(p, g, "Nib's pace beside you", "nib:TROT", "", 5.0, 20.0, 600.0)
+	_add(p, g, "Nib's pace catching up", "nib:DASH", "", 5.0, 20.0, 900.0)
+	_add(p, g, "He smells a cache from, in tiles", "nib:SMELL", "", 1.0, 1.0, 60.0)
+	_add(p, g, "He goes home when left behind, in tiles", "nib:LOST", "", 1.0, 12.0, 200.0)
+	_add(p, g, "Stand still this long to tell him something", "nib:STILL", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "A cache's coins, at least", "nib:CACHE_COINS_MIN", "n", 1.0, 0.0, 500.0)
+	_add(p, g, "A cache's coins, at most", "nib:CACHE_COINS_MAX", "n", 1.0, 0.0, 500.0)
+	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Memory for everybody in a cache", "nib:CACHE_MEMORY", "n", 1.0, 0.0, 200.0)
+	_add(p, g, "Quiet after barking at a hidden room", "nib:WALL_AGAIN", "s", 5.0, 5.0, 600.0)
+	_add(p, g, "The Dowsing Rod reaches this far, in tiles", "dowsing:REACH", "", 1.0, 3.0, 40.0)
+	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "Echo Gorge's bells"
+	_add(p, g, "Between two notes of the tune", "gorge:NOTE_GAP", "s", 0.05, 0.2, 4.0)
+	_add(p, g, "The echo, as a share of the sound", "gorge:ECHO", "%", 0.02, 0.0, 0.9)
+	_add(p, g, "The echo comes after", "gorge:ECHO_AFTER", "s", 0.02, 0.05, 0.7)
+	_add(p, g, "A wrong bell can bring new hounds every", "gorge:COME_AGAIN", "s", 5.0, 0.0, 600.0)
+	g = "Cairn Field's stones"
+	_add(p, g, "Walking pace with a stone", "cairns:STONE_PACE", "%", 0.02, 0.2, 1.0)
+	_add(p, g, "A stone left behind is home after", "cairns:HOME_AFTER", "s", 1.0, 1.0, 120.0)
+	_add(p, g, "Left behind: tiles from everybody", "cairns:HOME_FAR", "n", 1.0, 8.0, 60.0)
+	g = "The Fault's blood altar"
+	_add(p, g, "Health for each player after the first", "fault:WAVE_HP", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "Touching it to the first of them", "fault:FIRST_AFTER", "s", 0.2, 0.2, 10.0)
+	_add(p, g, "One wave to the next", "fault:WAVE_GAP", "s", 0.2, 0.2, 20.0)
+	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	g = "The keepers' pages"
+	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
+	g = "Side quests, the smith and Pip"
+	_add(p, g, "Memory each for a side quest", "errands:REWARD", "n", 5.0, 0.0, 500.0)
+	_add(p, g, "With his tongs the smith needs less", "reforge:LESS", "%", 0.01, 0.0, 0.9)
+	_add(p, g, "After three parts Pip pays more", "trade:MORE", "%", 0.05, 0.0, 3.0)
 
+	g = "Follow the light (test)"
+	_add(p, g, "The light never fires (1 = never)", "light_on:OFF", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "How strong it is", "light_on:STRENGTH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its tallest blaze at home", "light_on:BLAZE", "s", 1.0, 1.0, 600.0)
+	_add(p, g, "The far pillar, tiles high", "light_on:HEIGHT", "", 1.0, 4.0, 80.0)
 	p = "Inventory"
 	g = "What everybody carries"
 	_add(p, g, "Backpack: 0 none, 1 Hide, 2 Leather, 3 Large", "bag:LAB_PACK", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Satchel: 0 the first, 1 Hide, 2 Leather, 3 Large", "gear:LAB_SATCHEL", "n", 1.0, 0.0, 3.0)
 	_add(p, g, "Give everyone every accessory: 1 is yes", "gear:LAB_GIVE", "n", 1.0, 0.0, 1.0)
+	g = "Base building"
+	_add(p, g, "Everybody gets a building kit (1)", "homes:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Test stations (0 none; next world)", "homes:TEST_STATIONS", "n", 1.0, 0.0, 2.0)
+	_add(p, g, "A piece can be placed this many tiles away", "homes:REACH", "", 0.5, 1.5, 6.0)
+	_add(p, g, "A wall torch lights this far (16 is a tile)", "homes:TORCH_REACH", "", 2.0, 16.0, 120.0)
+	_add(p, g, "A tin lantern lights this far (16 is a tile)", "homes:LANTERN_REACH", "", 2.0, 16.0, 120.0)
+	_add(p, g, "Put down, a thing drops this far (0 none)", "settle:DROP", "d", 1.0, 0.0, 40.0)
 	g = "Healing potions"
 	_add(p, g, "Everybody always has at least (0 is off)", "tools:LAB_POTIONS", "n", 1.0, 0.0, 10.0)
 	_add(p, g, "One gives back this share of your health", "tools:POTION_HEAL", "%", 0.05, 0.05, 1.0)
-	_add(p, g, "Another can be drunk after", "tools:POTION_WAIT", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Another can be drunk after", "tools:POTION_WAIT", "s", 1.0, 0.0, 90.0)
 	_add(p, g, "An ordinary chest holds one", "loot_plan:POTION", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named or hidden room's chest holds two", "loot_plan:POTION_RICH", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pip sells one for, in coins", "folk:POTION_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "Brewed potions"
+	_add(p, g, "Everybody always has one of each (1)", "brews:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "One works for", "brews:LASTS", "s", 10.0, 5.0, 1800.0)
+	_add(p, g, "Swiftfoot: walking is faster by", "brews:SWIFT", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Ironhide: every hit hurts less by", "brews:IRON", "%", 0.01, 0.0, 0.9)
+	_add(p, g, "Mending: health back each second", "brews:MEND", "%", 0.001, 0.0, 0.1)
+	_add(p, g, "Night-eye: map clears times as far", "brews:SIGHT", "", 0.1, 1.0, 3.0)
+	_add(p, g, "A rock hare leaves its foot", "brews:FOOT_CHANCE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Land with moor moss (next world)", "brews:MOSS_SHARE", "%", 0.05, 0.0, 1.0)
 	g = "Scrap armour"
 	_add(p, g, "Scrap helm: defence", "armour:DEFENCE/scrap_helm", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Scrap jerkin: defence", "armour:DEFENCE/scrap_jerkin", "n", 1.0, 0.0, 20.0)
@@ -808,9 +1003,11 @@ static func _build_rows() -> void:
 	_add(p, g, "Pip sells the leg guards for, in coins", "armour:PRICE/scrap_boots", "", 1.0, 0.0, 1000.0)
 	g = "Smelter, workbench and anvil (test)"
 	_add(p, g, "Ore for one bar", ["stations:NEEDS/tin_bar/tin_ore", "stations:NEEDS/copper_bar/copper_ore"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Chests nearby lend: tiles (0 off)", "near:TILES", "", 1.0, 0.0, 30.0)
+	_add(p, g, "Every recipe shows from the start (1)", "near:ALL", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "The smelter glows after a bar for", "stations:LIT", "s", 0.5, 0.0, 60.0)
-	_add(p, g, "Small hides for the Hide Pack", "stations:NEEDS/hide_pack/hide_small", "n", 1.0, 1.0, 40.0)
-	_add(p, g, "Large hides for the Hide Satchel", "stations:NEEDS/hide_satchel/hide_large", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Small hides for the Hide Pack", "wares:TAKES/pack_hide/hide_small", "n", 1.0, 1.0, 40.0)
+	_add(p, g, "Large hides for the Hide Satchel", "wares:TAKES/satchel_hide/hide_large", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Bars for a helm", ["stations:NEEDS/tin_helm/tin_bar", "stations:NEEDS/copper_helm/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for a breastplate", ["stations:NEEDS/tin_mail/tin_bar", "stations:NEEDS/copper_mail/copper_bar"], "n", 1.0, 1.0, 20.0)
 	_add(p, g, "Bars for leg plates", ["stations:NEEDS/tin_boots/tin_bar", "stations:NEEDS/copper_boots/copper_bar"], "n", 1.0, 1.0, 20.0)
@@ -839,6 +1036,20 @@ static func _build_rows() -> void:
 	_add(p, g, "Copper helm: defence", "armour:DEFENCE/copper_helm", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Copper breastplate: defence", "armour:DEFENCE/copper_mail", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Copper leg plates: defence", "armour:DEFENCE/copper_boots", "n", 1.0, 0.0, 20.0)
+	g = "Bronze armour (test)"
+	for piece in [["Sword helm", "sword_helm"], ["Hammer helm", "hammer_helm"], ["Bow helm", "bow_helm"], ["Staff helm", "staff_helm"], ["Guard helm", "guard_helm"],
+			["Cuirass", "cuirass"], ["Scale coat", "scale_coat"], ["Legplates", "legplates"], ["Studded leggings", "leggings"]]:
+		_add(p, g, "%s: defence" % piece[0], "armour:DEFENCE/bronze_%s" % piece[1], "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Sword helm: more crit chance", "armour_gifts:MUCH/bronze_sword_helm", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hammer helm: more knockback", "armour_gifts:MUCH/bronze_hammer_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Bow helm: faster reload", "armour_gifts:MUCH/bronze_bow_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Staff helm: faster mana", "armour_gifts:MUCH/bronze_staff_helm", "%", 0.01, 0.0, 2.0)
+	_add(p, g, "Legplates: a dodge goes further by", "armour_gifts:MUCH/bronze_legplates", "%", 0.05, 0.0, 2.0)
+	_add(p, g, "Leggings: more dodges in a row", "armour_gifts:MUCH/bronze_leggings", "n", 1.0, 0.0, 4.0)
+	_add(p, g, "Bars for a bronze helm", ["stations:NEEDS/bronze_sword_helm/bronze_bar", "stations:NEEDS/bronze_hammer_helm/bronze_bar", "stations:NEEDS/bronze_bow_helm/bronze_bar",
+		"stations:NEEDS/bronze_staff_helm/bronze_bar", "stations:NEEDS/bronze_guard_helm/bronze_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for a cuirass or a scale coat", ["stations:NEEDS/bronze_cuirass/bronze_bar", "stations:NEEDS/bronze_scale_coat/bronze_bar"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Bars for legplates or leggings", ["stations:NEEDS/bronze_legplates/bronze_bar", "stations:NEEDS/bronze_leggings/bronze_bar"], "n", 1.0, 1.0, 20.0)
 	g = "Finding accessories"
 	_add(p, g, "An ordinary chest holds one", "loot_plan:GIFT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named place's chest holds one", "loot_plan:RICH_GIFT", "%", 0.05, 0.0, 1.0)
@@ -867,6 +1078,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Walking speed, red (phase 4)", "rattlecrown:RED_SPEED", "d", 2.0, 0.0, 400.0)
 	_add(p, g, "Phase 3 (the goblin wave) at this much health", "rattlecrown:PHASE3_AT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Phase 4 (the crown) at this much health", "rattlecrown:PHASE4_AT", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Red (phase 4): his hits hurt this much", "rattlecrown:RED_HURT", "%", 0.05, 0.5, 5.0)
 	_add(p, g, "Rest after an attack", "rattlecrown:REST", "s", 0.05, 0.1, 10.0)
 	g = "The spin"
 	_add(p, g, "How long he spins (twice this in phase 4)", "rattlecrown:SPIN_TIME", "s", 0.1, 0.5, 20.0)
@@ -952,6 +1164,32 @@ static func _build_rows() -> void:
 	_add(p, g, "Each rock's damage", "guardian:ROCK_DAMAGE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Warning before each rock", "guardian:ROCK_WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "Time between rocks", "guardian:ROCK_GAP", "s", 0.02, 0.1, 5.0)
+
+	p = "Shale Wyrm"
+	g = "The Wyrm"
+	_add(p, g, "Health (one player)", "wyrm:HP", "", 5.0, 5.0, 100000.0)
+	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.01, 0.0, 1.0)
+	g = "The weave and the breach"
+	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
+	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
+	_add(p, g, "It follows under you before the floor cracks", "wyrm:FOLLOW", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "From the first crack to the burst", "wyrm:CRACK_TIME", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "The burst takes this share of your health", "wyrm:BREACH", "%", 0.01, 0.0, 1.0)
+	g = "The acid"
+	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
+	g = "The Deep Quarry (Highlands)"
+	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
+
+	p = "Forge guardian"
+	g = "The tutorial's opening"
+	_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

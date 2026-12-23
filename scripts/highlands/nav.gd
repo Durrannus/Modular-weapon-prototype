@@ -183,8 +183,9 @@ func _find(l: int) -> int:
 
 ## Works out the stretches of free ground for the whole land, a row at a time: a free tile takes the stretch of the
 ## free tile to its left or above it, and where those two differ they are one stretch from now on. (What stands on
-## the land is left out here: a boulder never closes a way. What was put down since, a chest or a shut gate, is
-## shut afterwards, one tile at a time.)
+## the land is left out here: a boulder never closes a way. What was put down since, a chest, a shut gate or a wall,
+## counts as rock. Shutting those afterwards one tile at a time could end in "not to be trusted" again, when one of
+## them stands between two big stretches, and then every question worked the whole land out anew: a tenth of a second.)
 func labels() -> void:
 	var t0 := Time.get_ticks_usec()
 	var w := region.size.x
@@ -192,7 +193,9 @@ func labels() -> void:
 	label = PackedInt32Array()
 	label.resize(w * h)
 	parent = PackedInt32Array([0])
-	var kinds := map.kinds
+	var kinds := map.kinds.duplicate()
+	for key: int in blocked:
+		kinds[key] = LandMap.ROCK
 	for y in h:
 		var row_k := (y + region.position.y) * LandMap.SIZE + region.position.x
 		var row_l := y * w
@@ -216,10 +219,6 @@ func labels() -> void:
 					parent[maxi(a, b)] = mini(a, b)
 			label[row_l + x] = left
 	labels_ok = true
-	for key: int in blocked:
-		var at := Vector2i(key % LandMap.SIZE, key / LandMap.SIZE)
-		if region.has_point(at) and labels_ok:
-			_part(at)
 	labelled_ms = float(Time.get_ticks_usec() - t0) / 1000.0
 
 

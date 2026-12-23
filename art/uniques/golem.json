@@ -1,0 +1,41 @@
+{
+ "px": 1,
+ "cell": 88,
+ "foot": [
+  44,
+  74
+ ],
+ "views": [
+  "front",
+  "side",
+  "back"
+ ],
+ "strips": {
+  "stand": {
+   "from": 0,
+   "frames": 4,
+   "fps": 4
+  },
+  "walk": {
+   "from": 4,
+   "frames": 6,
+   "fps": 9
+  },
+  "punch": {
+   "from": 10,
+   "frames": 6,
+   "fps": 10,
+   "hit": 3
+  },
+  "form": {
+   "from": 16,
+   "frames": 6,
+   "fps": 10
+  },
+  "crumble": {
+   "from": 22,
+   "frames": 6,
+   "fps": 12
+  }
+ }
+}

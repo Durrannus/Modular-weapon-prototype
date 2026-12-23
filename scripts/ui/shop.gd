@@ -25,11 +25,15 @@ extends CanvasLayer
 signal closed(i: int)
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const Trade := preload("res://scripts/highlands/pips_trade.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
 
 const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
@@ -48,7 +52,9 @@ const CARD_GAP := 8.0
 const CARD_W := (W - PAD * 2.0 - CARD_GAP) / 2.0
 const CARD_H := 28.0
 const CARD_STEP := 30.0
+const CARD_CLOSE := 27.0         # ... and with more than five rows, so that the panel still fits the screen
 const STOCK_AT := 92.0           # the STOCK heading, down from the panel's top (Pip and his words are above it)
+const ROWS_MOST := 6             # more rows than this scroll, so that the picked thing shows (after Rattlecrown he sells more)
 const CARDS_AT := 106.0          # the first row of the stock
 const FOOT := 82.0               # the inventory's foot: what the cursor is on, and what the buttons do
 const NOTE_TIME := 2.5
@@ -59,6 +65,7 @@ const FACE_W := 60.0             # Pip's room beside his words
 var folk                         # scripts/highlands/folk.gd
 var who := 0                     # the player who has the screen
 var is_open := false
+var top := 0                     # the first row of his stock that shows
 var row := 0                     # the thing in his stock the cursor is on (its place in items())
 var line := ""                   # what Pip is saying
 var note := ""                   # a line of news (what a press did, or why it did nothing)
@@ -68,6 +75,8 @@ var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []            # for the mouse: [[Rect2, the thing's place]]
 var root: Control
+var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
+var sure := ""                   # an epic part pressed once: the second press sells it
 
 
 func _ready() -> void:
@@ -84,6 +93,8 @@ func _ready() -> void:
 ## What he sells, first first: the bars, the healing potion, the piece of scrap armour you have not got (version 71),
 ## his accessory if he has one, and the blueprints you have not bought (version 97).
 func items() -> Array:
+	if selling:
+		return Trade.offers(folk, who).slice(0, Trade.SHOWN)
 	var out: Array = BARS.duplicate() + SIPS
 	var piece: String = folk.armour_for(who) if folk != null and folk.has_method("armour_for") else ""
 	if piece != "":
@@ -91,6 +102,12 @@ func items() -> Array:
 	var ware: String = folk.ware() if folk != null else ""
 	if ware != "":
 		out.append(ware)
+	if folk != null and folk.has_method("second_ware") and folk.second_ware() != "":
+		out.append(folk.second_ware())        # (once Rattlecrown has been beaten)
+	if folk != null and folk.has_method("shovel_for") and folk.shovel_for(who):
+		out.append("shovel")
+	if folk != null and folk.has_method("ware"):
+		out += Wares.offered(folk, who)      # (hide packs, boots, bottles: getting around)
 	if folk != null and folk.has_method("blueprints_for"):
 		out += folk.blueprints_for(who)
 	return out
@@ -101,9 +118,12 @@ func open(i: int) -> void:
 		return
 	who = i
 	is_open = true
+	selling = false
+	sure = ""
 	row = 0
+	top = 0
 	note = ""
-	line = folk.SHOP_LINE
+	line = folk.greeting() if folk.has_method("greeting") else folk.SHOP_LINE
 	opened_at = t
 	root.visible = true
 	get_tree().paused = true
@@ -175,6 +195,7 @@ func _input(event: InputEvent) -> void:
 		match (event as InputEventKey).physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: confirm()
 			KEY_Q: ask()
+			KEY_T, KEY_TAB: turn()
 			KEY_BACKSPACE, KEY_ESCAPE: close_by_hand()
 			KEY_W, KEY_UP: step(0, -1)
 			KEY_S, KEY_DOWN: step(0, 1)
@@ -184,11 +205,14 @@ func _input(event: InputEvent) -> void:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_START: confirm()
 			JOY_BUTTON_Y: ask()
+			JOY_BUTTON_X: turn()
 			JOY_BUTTON_B: close_by_hand()
 			JOY_BUTTON_DPAD_UP: step(0, -1)
 			JOY_BUTTON_DPAD_DOWN: step(0, 1)
 			JOY_BUTTON_DPAD_LEFT: step(-1, 0)
 			JOY_BUTTON_DPAD_RIGHT: step(1, 0)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		step(0, -1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
 		if hit >= 0:
@@ -245,18 +269,27 @@ func confirm() -> void:
 		return
 	row = clampi(row, 0, sold.size() - 1)
 	var item := str(sold[row])
+	if selling:
+		_sell(item)
+		return
 	var cost := int(folk.price(item))
 	var why: String = folk.buy(who, item)
 	if why == "":
 		Sfx.play(self, "pickup", -8.0, 1.1)
 		if folk.BLUEPRINTS.has(item):
 			say("Pip teaches you bronze: the smelter mixes bronze bars now.", 4.0)
+		elif Wares.SEWN.has(item):
+			say("Pip sews you the %s." % name_of(item), 3.5)
+		elif Wares.is_boots(item):
+			say("Bought %s for %d coins. Put them on in your inventory." % [Bag.name_of(item), cost], 4.0)
+		elif item == "cache_map":
+			say("Pip scratches a cross on your map.", 4.0)
 		elif Accessories.has(item):
 			say("Bought the %s for %d coins." % [Bag.name_of(item), cost], 3.5)
 		elif Armour.has(item):
 			say("Bought the %s for %d coins." % [Armour.name_of(item).to_lower(), cost], 3.5)
 		else:
-			say("Bought a %s for %d coins." % [Bag.name_of(item).to_lower(), cost])
+			say("Bought %s %s for %d coins." % ["an" if Bag.name_of(item).left(1) in "AEIOU" else "a", Bag.name_of(item).to_lower(), cost])
 		row = clampi(row, 0, maxi(items().size() - 1, 0))      # (a piece of armour or a blueprint leaves his stock)
 	elif why == folk.RUG_LINE:
 		# Bronze without a goat-hide rug (version 137): he says so himself, spoken.
@@ -268,9 +301,46 @@ func confirm() -> void:
 		say(why)
 
 
-## Asks him about the Scrap Crown: where the pieces you lack are, or what to do with them and the horn.
+## Turns the shop round: from what he sells to what he buys of you, and back.
+func turn() -> void:
+	if not Trade.open_for(folk, who):
+		return
+	selling = not selling
+	row = 0
+	top = 0
+	sure = ""
+	note_until = -9.0
+	Sfx.play(self, "click", -12.0, 1.1)
+
+
+## Sells him the part the cursor is on. An epic one asks to be pressed twice.
+func _sell(item: String) -> void:
+	var cost := Trade.price(folk, item)
+	if Rarity.of(item) == "epic" and sure != item:
+		sure = item
+		Sfx.play(self, "click", -14.0, 0.7)
+		say("Sell the %s for %d coins? Press again." % [Rarity.name_of(item), cost], 4.0)
+		return
+	sure = ""
+	var why := Trade.sell(folk, who, item)
+	if why != "":
+		Sfx.play(self, "click", -14.0, 0.7)
+		say(why)
+		return
+	Sfx.play(self, "pickup", -8.0, 0.9)
+	say("Sold the %s for %d coins." % [Rarity.name_of(item), cost], 3.0)
+	var said: String = folk.game.errands.sold_words()
+	if said != "":
+		line = said
+	row = clampi(row, 0, maxi(items().size() - 1, 0))
+
+
+## Asks him about the Scrap Crown: where the pieces you lack are, or what to do with them and the horn. Asked again, he
+## says what else he would like (errands.gd).
 func ask() -> void:
-	line = folk.crown_words(who)
+	var crown := str(folk.crown_words(who))
+	var other: String = folk.game.errands.asked(who, crown) if folk.game != null and "errands" in folk.game and folk.game.errands != null else ""
+	line = other if other != "" else crown
 	note = ""
 	note_until = -9.0
 	Sfx.play(self, "talk", -10.0, 0.9)
@@ -280,14 +350,26 @@ func ask() -> void:
 
 ## The panel, for a stock of this many things.
 static func box(n: int) -> Rect2:
-	var rows_n := maxi(ceili(float(n) / float(COLS)), 1)
-	var h := CARDS_AT + float(rows_n) * CARD_STEP + FOOT
+	var rows_n := clampi(ceili(float(n) / float(COLS)), 1, ROWS_MOST)
+	var h := CARDS_AT + float(rows_n) * step_for(n) + FOOT
 	return Rect2(floorf((SCREEN.x - W) * 0.5), floorf((SCREEN.y - h) * 0.5) - 4.0, W, h)
 
 
-## Where the stock's thing k is drawn, on a panel `r`.
-static func card_rect(r: Rect2, k: int) -> Rect2:
-	return Rect2(r.position.x + PAD + float(k % COLS) * (CARD_W + CARD_GAP), r.position.y + CARDS_AT + float(k / COLS) * CARD_STEP, CARD_W, CARD_H)
+## How far apart its rows are, for a stock of this many things.
+static func step_for(n: int) -> float:
+	return CARD_STEP if ceili(float(n) / float(COLS)) <= 5 else CARD_CLOSE
+
+
+## The first row that shows when the cursor is on thing k of n and `was` was the first until now.
+static func top_for(k: int, n: int, was: int) -> int:
+	var rows_n := ceili(float(n) / float(COLS))
+	return clampi(clampi(was, k / COLS - ROWS_MOST + 1, k / COLS), 0, maxi(rows_n - ROWS_MOST, 0))
+
+
+## Where the stock's thing k of n is drawn, on a panel `r`.
+static func card_rect(r: Rect2, k: int, n := 0) -> Rect2:
+	var apart := step_for(n)
+	return Rect2(r.position.x + PAD + float(k % COLS) * (CARD_W + CARD_GAP), r.position.y + CARDS_AT + float(k / COLS) * apart, CARD_W, minf(CARD_H, apart - 1.0))
 
 
 ## How wide Pip's words may run beside him.
@@ -307,11 +389,15 @@ static func armour_text(id: String) -> String:
 
 ## What a thing in his stock is called.
 func name_of(item: String) -> String:
+	if Rarity.is_part(item):
+		return Rarity.name_of(item)
 	return str(folk.ware_name(item)) if folk != null else Bag.name_of(item)
 
 
 ## What it does, for the foot.
 func text_of(item: String) -> String:
+	if Rarity.is_part(item):
+		return Rarity.text_of(item)
 	if Accessories.has(item):
 		return Accessories.text_of(item)
 	return str(folk.ware_text(item)) if folk != null else Bag.text_of(item)
@@ -325,6 +411,8 @@ func have_it(item: String) -> bool:
 		return folk.loot.knows(who, str(folk.BLUEPRINTS[item]["learn"]))
 	if Accessories.has(item):
 		return folk.loot.owns(who, item)
+	if Wares.has(item):
+		return Wares.owns(folk, who, item)
 	if Armour.has(item):
 		return folk.game != null and "gear" in folk.game and folk.game.gear != null and folk.game.gear.owns_piece(who, item)
 	return false
@@ -339,16 +427,22 @@ func locked(item: String) -> bool:
 
 ## The words under its name on its card: its price, or that you have it.
 func price_words(item: String) -> String:
+	if selling:
+		return "%d coins" % Trade.price(folk, item)
 	if have_it(item):
 		return "you know it" if folk.BLUEPRINTS.has(item) else "you have it"
 	if folk.BLUEPRINTS.has(item):
 		return "for a goat-hide rug" if locked(item) else ("taught free" if folk.found.has("rug") else "give your rug")
+	if Wares.SEWN.has(item):
+		return Wares.price_words(item, Bag)
 	return "%d coins" % int(folk.price(item))
 
 
 ## What the foot says beside its name: how many you carry of a thing that stacks, else its price.
 func state_of(item: String) -> String:
-	if have_it(item) or folk.BLUEPRINTS.has(item):
+	if selling:
+		return "he pays %d coins" % Trade.price(folk, item)
+	if have_it(item) or folk.BLUEPRINTS.has(item) or Wares.SEWN.has(item):
 		return price_words(item)
 	var bag = folk.tools.bag_of(who) if folk != null and folk.tools != null else null
 	if bag != null and Bag.stack_of(item) > 1:
@@ -361,9 +455,14 @@ func hints() -> Array:
 	var pad := false
 	if folk != null and who < folk.players.size() and is_instance_valid(folk.players[who]):
 		pad = folk.players[who].input.on_pad()
+	var does := "sell" if selling else "buy"
+	if not Trade.open_for(folk, who):
+		return ["A: buy     Y: ask about the Scrap Crown", "Stick or d-pad: choose     B: leave"] if pad \
+			else ["E or click: buy     Q: ask about the Scrap Crown", "WASD or arrows: choose     Esc: leave"]
+	var other := "see his stock" if selling else "sell him spare parts"
 	if pad:
-		return ["A: buy     Y: ask about the Scrap Crown", "Stick or d-pad: choose     B: leave"]
-	return ["E or click: buy     Q: ask about the Scrap Crown", "WASD or arrows: choose     Esc: leave"]
+		return ["A: %s     X: %s     Y: ask him" % [does, other], "Stick or d-pad: choose     B: leave"]
+	return ["E or click: %s     T: %s     Q: ask him" % [does, other], "WASD or arrows: choose     Esc: leave"]
 
 
 func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
@@ -390,14 +489,25 @@ static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
 ## A thing's picture in the middle of a slot: an accessory's own icon, else its icon or bag picture; a boss thing gets
 ## its double gold edge.
 func draw_ware(item: String, slot: Rect2) -> void:
-	if Accessories.has(item):
+	if Rarity.is_part(item):
+		Rarity.draw_in(root, item, slot.grow(-1.0))
+		Rarity.draw_edge(root, slot, item)
+	elif Accessories.has(item):
 		var icon := Art.texture("accessories/%s_icon.png" % item)
 		if icon != null:
 			root.draw_texture(icon, (slot.position + (slot.size - icon.get_size()) * 0.5).floor())
+	elif Wares.SEWN.has(item):
+		ItemArt.draw(root, item, (slot.position + (slot.size - ItemArt.size(item)) * 0.5).floor())
 	else:
 		ItemArt.draw_small(root, item, slot)
 	if Bag.is_boss(item):
 		ItemArt.draw_boss_edge(root, slot)
+
+
+## A small arrow, up (-1) or down (1).
+func _arrow(at: Vector2, way: float, col: Color) -> void:
+	for i in 3:
+		root.draw_rect(Rect2(at.x - float(i), at.y + way * (1.0 - float(i)), 1.0 + 2.0 * float(i), 1.0), col)
 
 
 func _draw_screen() -> void:
@@ -440,22 +550,34 @@ func _draw_screen() -> void:
 		# The old 32 px cell twice its size; the new look's 64 px cell (version 132) one to one, the same room.
 		var up := 64.0 / float(strip[3])
 		root.draw_texture_rect_region(actor.sheet, Rect2(x - 8.0, y + 22.0, fw * up, float(strip[3]) * up), Rect2(float(strip[0]) + fw * float(k), float(strip[1]), fw, float(strip[3])))
+	top = top_for(row, sold.size(), top)
 	var said := lines_of(pix, "\"" + line + "\"", Art.TEXT_SIZE, line_width())
 	for m in mini(said.size(), 4):
 		_words(pix, Vector2(x + FACE_W, y + 40.0 + 12.0 * float(m)), str(said[m]), Art.TEXT_SIZE, INK)
 
 	# His stock: the inventory's slots with their pictures, names and prices, two to a row.
-	root.draw_string(silk, Vector2(x, y + STOCK_AT + 9.0), "STOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
-	var hw := ceilf(silk.get_string_size("STOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-	root.draw_rect(Rect2(x + hw + 4.0, y + STOCK_AT + 6.0, w - hw - 4.0, 1.0), LINE)
-	for k in sold.size():
+	var over := "YOUR SPARE PARTS" if selling else "STOCK"
+	if selling and Trade.offers(folk, who).size() > sold.size():
+		over += "  (%d MORE)" % (Trade.offers(folk, who).size() - sold.size())
+	root.draw_string(silk, Vector2(x, y + STOCK_AT + 9.0), over, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, FAINT)
+	if selling and sold.is_empty():
+		_words(pix, Vector2(x, y + CARDS_AT + 14.0), "He buys weapon parts you find and do not use. You have none to spare.", Art.TEXT_SIZE, DIM)
+	var hw := ceilf(silk.get_string_size(over, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
+	var rows_n := ceili(float(sold.size()) / float(COLS))
+	var more := rows_n > ROWS_MOST
+	root.draw_rect(Rect2(x + hw + 4.0, y + STOCK_AT + 6.0, w - hw - (28.0 if more else 4.0), 1.0), LINE)
+	if more:
+		# There is more above or below: two small arrows at the end of the line, bright on the side where it goes on.
+		_arrow(Vector2(x + w - 15.0, y + STOCK_AT + 6.0), -1.0, AMBER if top > 0 else FAINT)
+		_arrow(Vector2(x + w - 5.0, y + STOCK_AT + 6.0), 1.0, AMBER if top + ROWS_MOST < rows_n else FAINT)
+	for k in range(top * COLS, mini((top + ROWS_MOST) * COLS, sold.size())):
 		var item := str(sold[k])
-		var card := card_rect(r, k)
+		var card := card_rect(r, k - top * COLS, sold.size())
 		var on := k == row
 		rects.append([card, k])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", card, 3):
+		if not Plain.row(root, card, on):
 			root.draw_rect(card, AMBER if on else FAINT, false, 1.0)
-		var slot := Rect2(card.position + Vector2(2, 2), Vector2(SLOT, SLOT))
+		var slot := Rect2(card.position + Vector2(2, floorf((card.size.y - SLOT) * 0.5)), Vector2(SLOT, SLOT))
 		if ItemArt.draw(root, "slot", slot.position) == Vector2.ZERO:
 			Art.draw_nine(root, "swing/ui/well.png", slot, 3)
 		draw_ware(item, slot)
@@ -466,12 +588,14 @@ func _draw_screen() -> void:
 		var room := card.end.x - nx - 4.0
 		var name := name_of(item).to_upper()
 		if silk.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= room:
-			_words(silk, Vector2(nx, card.position.y + 12.0), name, 8, AMBER if on else INK)
+			_words(silk, Vector2(nx, card.position.y + (12.0 if card.size.y >= CARD_H else 11.0)), name, 8, AMBER if on else INK)
 		else:
-			_words(pix, Vector2(nx, card.position.y + 12.0), name_of(item), Art.TEXT_SIZE, AMBER if on else INK)
-		var dear := int(folk.price(item)) > int(purse.coins)
+			_words(pix, Vector2(nx, card.position.y + (12.0 if card.size.y >= CARD_H else 11.0)), name_of(item), Art.TEXT_SIZE, AMBER if on else INK)
+		var dear := not selling and int(folk.price(item)) > int(purse.coins)
+		if Wares.SEWN.has(item):
+			dear = Wares.lacks(folk.tools.bag_of(who), item) != ""
 		var known := have_it(item)
-		_words(pix, Vector2(nx, card.position.y + 24.0), price_words(item), Art.TEXT_SIZE, FAINT if known or shut else (DIM if dear else AMBER))
+		_words(pix, Vector2(nx, card.end.y - 4.0), price_words(item), Art.TEXT_SIZE, FAINT if known or shut else (DIM if dear else AMBER))
 		if on:
 			var arrow := Art.texture("swing/ui/cursor.png")
 			if arrow != null:

@@ -10,7 +10,7 @@ extends Node2D
 ##
 ##   pickaxe   digs rock (it becomes dug floor and gives stone), mines tin and copper out of it, breaks up boulders
 ##   axe       fells pines for wood, and leaves the stump
-##   mallet    is for building, and there is nothing to build yet
+##   mallet    the Builder's Tool (base building): it takes down what was built (build.gd `tool_target`)
 ##
 ## Until there is a workbench to make them at, everyone starts with the basic three (Claude's choice).
 ##
@@ -46,7 +46,9 @@ extends Node2D
 ## the pines' shake and fall) are the Art builder's, in art/dig_fx/, and its README says how each is to be used.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Granite := preload("res://scripts/highlands/granite.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
@@ -57,6 +59,8 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
+const PutMove := preload("res://scripts/highlands/put_move.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -68,11 +72,11 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] # what can go on the hotbar from the inventory (a chest to put down: version 97)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye"] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
-static var POTION_WAIT := 2.0       # seconds before another potion can be drunk
+static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
-const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
+const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
 ## tools to bronze". So bronze is ready here, at twice a basic blow (a bronze pickaxe digs rock in one blow and ore in
@@ -81,10 +85,23 @@ const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Mallet"}
 ## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
 ## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
 static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
-static var SWING := 0.42            # seconds one swing takes (the lab's since version 139)
-static var STRIKE := 0.24           # how far into it the blow lands (the lab's; `strike_at` keeps it inside the swing).
-                                    # 0.2 until version 139: 0.24 is the approved move's own share, its hit 450 ms into
-                                    # its 800, so every frame keeps its share of the swing as the art's hand-off asks
+## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
+## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
+## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
+## in seconds is what it was. The rule (Claude's, every number in the lab):
+##   - `PACE` is the old swing (0.42 s). NEED and POWER still say how many of those quick blows a thing takes
+##     (rock 2 with a basic pickaxe, a pine 5 with a basic axe), and with each blow's pause (`HIT_STOP`) how long.
+##   - That time is shared between as few swings as come nearest `SWING` (0.8 s, the art's own): `plan(blows)`.
+##     Rock that took 2 quick blows takes 1 swing of 0.89 s; ore that took 3 takes 2 of 0.655 s; a pine that took 5
+##     takes 3 of 0.733 s. So the time for each thing is EXACTLY what it was, for every make of tool.
+##   - What took one quick blow (rock with a bronze pickaxe, a plant gathered) cannot take fewer: it keeps the
+##     quick swing. The better tool swings faster there.
+##   - A swing's blow is worth the quick blows its length stands for (`worth`), whatever it lands on.
+##   - The blow lands `STRIKE` into a swing of `SWING` (0.45 of 0.8 s, the art's), and at the same share of a
+##     shorter or longer one (`strike_at`); the frames keep their shares (`move_frame`).
+static var SWING := 0.8             # seconds a swing aims to take: the approved moves' own length (the lab's)
+static var STRIKE := 0.45           # how far into a swing of that length the blow lands (the lab's): the art's 450 ms
+static var PACE := 0.42             # seconds one blow counted by NEED and POWER costs: the swing until version 141
 const HIT_STOP := 0.05              # a blow that lands holds the tool there this long
 const REACH := 46.0                 # how far from your middle a tool reaches (world units; a tile is 32)
 const HAND_PIVOT := Vector2(0, -14) # the swing goes round this point of the body, as the sword's does
@@ -99,10 +116,10 @@ const WALK := 0.35                  # walking speed while a tool swings
 ## each frame the whole picture: the body, both hands and the tool. While one plays, the player draws it in place of
 ## the body and nothing draws a tool or a fist beside it (player.gd `tool_look`, `_tool_frame`; `_draw_hand` here
 ## draws nothing). The old crew have no such sheets and keep the tool turned in the hand.
-## The frames keep the swing's own clock, so digging is as fast as it was (Claude's choice: the art is drawn for a
-## blow of 0.8 s with the hit 0.45 s in; the game's blow is `SWING`, 0.42 s, with the hit at `STRIKE`, and both are in
-## the lab. The hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same
-## share so the hit stays 56% of the way through", which is why `STRIKE` went from 0.2 to 0.24):
+## The frames keep the swing's own clock (the art is drawn for a blow of 0.8 s with the hit 0.45 s in, which is what
+## `SWING` and `STRIKE` are since version 141; a swing of another length, see THE SLOWER SWING above, follows the
+## hand-off: "If the game's blow is shorter or longer than 800 ms, scale every frame's time by the same share so the
+## hit stays 56% of the way through"):
 ## up to the blow the frames before the hit, each for its share of their own times; the hit's frame from the tick the
 ## blow lands (the chips, the sound, the tile's jolt and the tree's shake are on its first tick, as the hand-off
 ## asks), held through the blow's pause; then the frames after it over the rest. A swing that follows on at once
@@ -126,11 +143,13 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## How many blows of a basic tool it takes, by name (TILE_NAME names the tiles). Version 58, Darren's "easier to mine"
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
-static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5}
+## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as two: two blows of it (Claude's).
+static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
 ## 2026: "too mucn copper and tin come from veins, just one per mined part is fine").
 const TILE_GIVES := {LandMap.ROCK: ["stone", 1], LandMap.TIN: ["tin_ore", 1], LandMap.COPPER: ["copper_ore", 1]}
+const RUBBLE := ["stone", "granite"]      # left lying when there is no room for it: digging is always possible
 const THING_GIVES := {"pine": ["wood", 3], "boulder": ["stone", 2]}
 const THING_TOOL := {"pine": "axe", "boulder": "pickaxe"}
 ## GATHERING (version 84). Darren, 29 November 2026: "I want flowers to be gatherable too add that to gatherables note for
@@ -168,7 +187,7 @@ const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f
 const STEM_COL := ["2c3a2a", "465a34", "3c5232"]
 
 ## Colours for the chips (the art's own ramps).
-const ITEM_COL := {"stone": Color("8ba688"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
+const ITEM_COL := {"stone": Color("8ba688"), "granite": Color("615e6c"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const FAINT := Color("#5f8072")
@@ -198,6 +217,8 @@ class Hand:
 	var bag := Bag.new()
 	var swing := -1.0             # seconds into the swing (-1: no tool is swinging)
 	var chained := false          # this swing followed on from one before (the button held): no readying frame
+	var length := -1.0            # how long this swing is, seconds (version 141; -1 between swings: a blow struck
+	                              # then, as the checks strike some, is one quick blow)
 	var struck := false           # this swing's blow has landed
 	var pause := 0.0              # the tool stays where it struck for a moment (a blow that lands has weight)
 	var dir := Vector2.DOWN       # where this swing goes
@@ -205,6 +226,7 @@ class Hand:
 	var picked_at := -9.0         # when the picked tool last changed (the belt lights up)
 	var gained := {}              # item -> when some last went into the bag
 	var kept_off := {}            # kinds taken off the hotbar by hand: they do not go back on by themselves
+	var put := PutMove.new()      # the move of putting a thing down
 	var fade := 1.0               # how much of the hotbar shows (less while an enemy in a fight is under it)
 	var told_at := -9.0           # when a word was last put over their head ("Inventory full")
 
@@ -263,6 +285,8 @@ func _ready() -> void:
 	panel.draw.connect(_draw_hud)
 	sheet = Art.texture("tools/tools.png")
 	boxes = Art.json("tools/tools.json").get("sprites", {}).duplicate(true)
+	for name in Art.json("tools/lumps.json").get("sprites", {}):
+		boxes.erase(name)          # (stone and ore have pictures of their own since version 142: item_art.gd finds them)
 	metal_sheet = Art.texture("tools/tools_metal.png")
 	var metal: Dictionary = Art.json("tools/tools_metal.json").get("sprites", {})
 	for name in metal:
@@ -275,7 +299,8 @@ func _ready() -> void:
 		var info: Dictionary = (bronze[name] as Dictionary).duplicate(true)
 		info["bronze"] = true
 		boxes[name] = info
-	fx_sheet = Art.texture("dig_fx/dig_fx.png")
+	# (Version 142: in the painted look the same pictures in the painted rock's own colours, tools/new_art/recolour_dig.py.)
+	fx_sheet = Art.texture("dig_fx/dig_fx_painted.png" if Painter.Painted.ON else "dig_fx/dig_fx.png")
 	fx_rules = Art.json("dig_fx/dig_fx.json")
 	fx = fx_rules.get("sprites", {})
 	fell_sheet = Art.texture("highlands/painted/felling.png")
@@ -377,7 +402,7 @@ func bag_of(i: int) -> Bag:
 ## out ("bar"), the inventory (under "bag", as the materials bag it grew out of was) and the backpack.
 func hand_data(i: int) -> Dictionary:
 	var h: Hand = hands[i]
-	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack}
+	return {"belt": h.belt.duplicate(), "tool": h.slot, "hotbar": h.items.duplicate(), "bar": BAR_FORM, "bag": h.bag.data(), "pack": h.bag.pack, "held": h.bag.held()}
 
 
 ## And back. A make of tool this game does not have becomes the basic one; whatever is missing stays as it was. A save
@@ -420,6 +445,7 @@ func set_hand_data(i: int, d: Dictionary) -> void:
 		h.bag.pack = clampi(int(d["pack"]), 0, Bag.PACKS.size() - 1)
 	if d.has("bag"):
 		h.bag.set_data(d["bag"])
+		h.bag.set_held(d.get("held"))
 
 
 # --- The rules: once a tick --------------------------------------------------------------
@@ -433,7 +459,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		var p = players[i]
 		var h: Hand = hands[i]
-		if busy or p.frozen or p.is_down:
+		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
 			continue
@@ -471,7 +497,7 @@ func tick(delta: float, busy: bool) -> void:
 			continue
 		# A tool in the hand: the attack button works it, blow after blow while it is held. Not through a dodge or a
 		# rune (a rune's button brings the weapon back), nor before the click that closed a menu has come up.
-		var free: bool = _has(i, h.slot) and p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and p.snipe_button < 0 \
+		var free: bool = _has(i, h.slot) and p.current_step < 0 and p.dodge_timer <= 0.0 and p.hold_button < 0 and not p._drawing_rune() \
 			and p.leap_landing.is_empty()
 		if not free:
 			_stop(p, h)
@@ -486,15 +512,17 @@ func tick(delta: float, busy: bool) -> void:
 			p.tool_look = _move_look(p, h)
 			continue
 		h.swing += delta
-		if not h.struck and h.swing >= strike_at():
+		if not h.struck and h.swing >= strike_at(h.length):
 			h.struck = true
 			_strike(i)
-		if h.swing >= SWING:
+		if h.swing >= swing_of(h):
 			if work:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
-		p.tool_look = _move_look(p, h)
+	for i in players.size():
+		players[i].tool_look = _move_look(players[i], hands[i])
+		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
 	# What has not been struck for a while is whole again.
 	for key in wear.keys():
 		if clock - float(wear[key]["at"]) > FORGET:
@@ -507,6 +535,7 @@ func _begin(p, h: Hand) -> void:
 	h.struck = false
 	h.dir = p.aim_dir.normalized() if p.aim_dir.length() > 0.1 else p.face_dir
 	h.target = find(p, h, h.dir)
+	h.length = length_for(h, h.target)
 	_dig_soon(p, h)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
@@ -516,6 +545,7 @@ func _begin(p, h: Hand) -> void:
 func _stop(p, h: Hand) -> void:
 	h.swing = -1.0
 	h.chained = false
+	h.length = -1.0
 	h.pause = 0.0
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
@@ -523,9 +553,51 @@ func _stop(p, h: Hand) -> void:
 	p.tool_look = {}
 
 
-## When in a swing the blow lands: `STRIKE`, kept inside the swing whatever the lab sets.
-static func strike_at() -> float:
-	return clampf(STRIKE, 0.02, maxf(SWING - 0.02, 0.02))
+## When the blow lands in a swing of this length (none given: one of `SWING`): `STRIKE` into a swing of `SWING`,
+## the same share of any other, kept inside the swing whatever the lab sets.
+static func strike_at(length := -1.0) -> float:
+	var whole := SWING if length <= 0.0 else length
+	return clampf(STRIKE * whole / maxf(SWING, 0.01), 0.02, maxf(whole - 0.02, 0.02))
+
+
+## How a thing that took so many quick blows is worked now: [the swings it takes, how long each is, seconds]. The
+## time is the same: the blows' own (`PACE` and the pause where each lands), shared between as few swings as come
+## nearest `SWING`. One quick blow stays one quick blow.
+static func plan(blows: int) -> Array:
+	var whole := float(maxi(blows, 1)) * (PACE + HIT_STOP)
+	var n := maxi(roundi(whole / (maxf(SWING, PACE) + HIT_STOP)), 1)
+	return [n, whole / float(n) - HIT_STOP]
+
+
+## How many quick blows the blow of a swing this long is worth (between swings: one).
+static func worth(length: float) -> float:
+	return 1.0 if length <= 0.0 else (length + HIT_STOP) / (PACE + HIT_STOP)
+
+
+## How long the swing in this hand is.
+static func swing_of(h: Hand) -> float:
+	return h.length if h.length > 0.0 else PACE
+
+
+## How many quick blows of the tool in this hand a fresh thing takes (0: nothing a blow wears down: the air, rock
+## too hard to dig).
+func blows_for(h: Hand, t: Dictionary) -> int:
+	if t.is_empty() or h.tool < 0 or t.get("fixed", false):
+		return 0
+	if t.has("plant"):
+		return 1
+	if t.has("extra"):
+		return maxi(int((t["extra"]["blows"] as Callable).call()), 1) if (t["extra"] as Dictionary).has("blows") else 1
+	if TOOLS[h.tool] == "mallet":
+		return 0
+	var power := maxf(float(POWER.get(str(h.belt.get(TOOLS[h.tool], "")), 1.0)), 0.01)
+	return maxi(ceili(need_of(t) / power - 0.001), 1)
+
+
+## How long a swing at this is: `SWING` at nothing, else its plan's.
+func length_for(h: Hand, t: Dictionary) -> float:
+	var blows := blows_for(h, t)
+	return SWING if blows <= 0 else float(plan(blows)[1])
 
 
 ## The approved moves' book (art/body/tools/moves.json; {} when it is not there).
@@ -533,23 +605,24 @@ static func moves() -> Dictionary:
 	return Art.json(MOVES)
 
 
-## Which of the approved move's frames shows `swing` seconds into a swing (`chained`: it followed on from one before).
-## Before the blow the frames before the hit share the time up to it by their own times; from the blow on, the hit's
-## frame and those after it share the rest the same way.
-static func move_frame(swing: float, chained: bool) -> int:
+## Which of the approved move's frames shows `swing` seconds into a swing of this length (none given: `SWING`;
+## `chained`: it followed on from one before). Before the blow the frames before the hit share the time up to it by
+## their own times; from the blow on, the hit's frame and those after it share the rest the same way.
+static func move_frame(swing: float, chained: bool, length := -1.0) -> int:
 	var book := moves()
 	var ms: Array = book.get("ms", [])
 	var hit := int(book.get("hit", 5))
 	if hit < 1 or ms.size() <= hit:
 		return 0
-	var at := strike_at()
+	var whole := SWING if length <= 0.0 else length
+	var at := strike_at(whole)
 	var first := 1 if chained and hit > 1 else 0
 	var last := hit - 1
 	var share := clampf(swing / at, 0.0, 1.0)
 	if swing >= at:
 		first = hit
 		last = ms.size() - 1
-		share = clampf((swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+		share = clampf((swing - at) / maxf(whole - at, 0.001), 0.0, 1.0)
 	var total := 0.0
 	for k in range(first, last + 1):
 		total += float(ms[k])
@@ -574,10 +647,11 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 
 
 ## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
-## feet}, or {} (no tool swinging, a character without the sheets, or a tool with none). With the legless sheet and the
+## feet, rest}, or {} (no tool in hand, a character without the sheets, or a tool with none). `rest` (version 142): it is
+## only held, so the move's first frame, "ready". With the legless sheet and the
 ## walking legs there, also {up, legs, stride} (the stride book's entry for this body).
 func _move_look(p, h: Hand) -> Dictionary:
-	if h.swing < 0.0 or h.tool < 0:
+	if h.tool < 0 or (h.swing < 0.0 and str(h.belt.get(TOOLS[h.tool], "")) == ""):
 		return {}
 	var book := moves()
 	var who := str(p.character)
@@ -587,7 +661,7 @@ func _move_look(p, h: Hand) -> Dictionary:
 	var feet: Array = book.get("feet", [])
 	if name == "" or cell.size() != 2 or feet.size() != 2:
 		return {}
-	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained), "cell": Vector2(float(cell[0]), float(cell[1])),
+	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
 		"feet": Vector2(float(feet[0]), float(feet[1]))}
 	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
 	var up: Texture2D = Art.texture(name + "_up.png")
@@ -654,6 +728,7 @@ func use(i: int) -> bool:
 	match id:
 		"potion":
 			if h.drink_wait > 0.0:
+				_tell(p, h, "Ready in %d s" % ceili(h.drink_wait), true)
 				return false
 			if p.hp >= p.max_hp:
 				_tell(p, h, "At full health", true)
@@ -676,6 +751,24 @@ func use(i: int) -> bool:
 				return false
 			h.bag.take(id, 1)
 			h.gained[id] = clock
+			h.put.start(p, p.face_dir)
+			return true
+		_:
+			if game != null and "brews" in game and game.brews != null and game.brews.drinks(id):
+				return game.brews.drink(i, id)       # (a brewed potion: brews.gd)
+			# One of base building's pieces: built on the tile you aim at (build.gd).
+			if not BuildPieces.has(id) or game == null or not ("homes" in game) or game.homes == null:
+				return false
+			var why: String = game.homes.place(i, id)
+			if why != "":
+				_tell(p, h, why)
+				Sfx.play(game, "click", -10.0, 0.6)
+				return false
+			h.bag.take(id, 1)
+			h.gained[id] = clock
+			game.homes.built_by(i)
+			if BuildPieces.kind_of(id) in PutMove.KINDS:
+				h.put.start(p, (Vector2(game.homes.aim_tile(i)) + Vector2(0.5, 0.5)) * TILE - p.global_position)
 			return true
 	return false
 
@@ -708,6 +801,10 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 	var from: Vector2 = p.global_position
 	var best := {}
 	var best_d := REACH + 1.0
+	if tool == "mallet" and game != null and "homes" in game and game.homes != null:
+		var built: Dictionary = game.homes.tool_target(p)      # (the Builder's Tool takes down what was built: build.gd)
+		if not built.is_empty():
+			return built
 	if tool == "pickaxe":
 		var d := 8.0
 		while d <= REACH:
@@ -715,6 +812,7 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 			var t := Vector2i(floori(q.x / TILE), floori(q.y / TILE))
 			if map.is_rock(t.x, t.y):
 				best = {"tile": t, "kind": map.kind(t.x, t.y), "fixed": map.fixed(t.x, t.y), "at": q}
+				_granite(best, h)
 				best_d = d
 				break
 			d += 4.0
@@ -786,6 +884,8 @@ func plants_near(from: Vector2) -> Array:
 				if map.is_picked(x, y) or Snow.snowy_px(map, Vector2(x, y)):
 					continue
 				out.append({"n": str(cl[2]), "x": x, "y": y, "class": "flower", "item": flower_of(str(cl[2]))})
+	if game != null and "brews" in game and game.brews != null:
+		out += game.brews.moss_near(from, REACH + 40.0)      # (moor moss: brews.gd)
 	return out
 
 
@@ -820,19 +920,20 @@ func _strike(i: int) -> void:
 	var tool: String = TOOLS[h.tool]
 	var t := find(p, h, h.dir)
 	h.target = t
+	Heard.make(p.global_position, Heard.WORK)      # (heard: the animals run from it, version 142)
 	if t.has("extra"):
 		# The blow is the tool's; what comes of it is whoever owns the thing's to say.
 		var where := _tip(p, h, t)
 		_spark(where, 0.8)
 		h.pause = HIT_STOP
 		p.squash = Vector2(1.06, 0.95)
-		(t["extra"]["strike"] as Callable).call(i, where)
+		(t["extra"]["strike"] as Callable).call(i, where, worth(h.length))
 		return
 	if t.has("plant"):
 		_gather(i, t)
 		return
 	if tool == "mallet":
-		_tell(p, h, "Nothing to build")
+		_tell(p, h, "Nothing to take down")
 		Sfx.play(game, "swing", -14.0, 0.8)
 		return
 	if t.is_empty():
@@ -841,24 +942,26 @@ func _strike(i: int) -> void:
 	var at := _tip(p, h, t)
 	var what := _stuff(t)
 	if t.get("fixed", false):
+		if t.get("granite", false):
+			_tell_granite()
 		_tell(p, h, "Too hard to dig")
 		Sfx.play(game, "click", -6.0, 0.5)
 		Sfx.play(game, "anvil", -20.0, 2.2)
 		_spark(at, 0.6)
-		_chip(at, p.global_position, 2, _cols("stone"))
+		_chip(at, p.global_position, 2, _cols(what))
 		h.pause = HIT_STOP
 		return
-	var gives: Array = TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
+	var gives: Array = gives_of(t)
 	# Ore and wood are never thrown away: with no room for them the tool stays its blow. Stone is only rubble,
 	# and digging must always be possible, so a full inventory just leaves it lying.
-	if str(gives[0]) != "stone" and h.bag.room(str(gives[0])) < int(gives[1]):
+	if not str(gives[0]) in RUBBLE and h.bag.room(str(gives[0])) < int(gives[1]):
 		_tell(p, h, "Inventory full")
 		Sfx.play(game, "click", -10.0, 0.6)
 		return
 	var key := _wear_key(t)
 	var need := need_of(t)
 	var w: Dictionary = wear.get(key, {"hits": 0.0})
-	w["hits"] = float(w["hits"]) + float(POWER.get(str(h.belt[tool]), 1.0))
+	w["hits"] = float(w["hits"]) + float(POWER.get(str(h.belt[tool]), 1.0)) * worth(h.length)
 	w["at"] = clock
 	w["need"] = need
 	w["target"] = t
@@ -873,7 +976,7 @@ func _strike(i: int) -> void:
 	if what == "wood":
 		_play("burst_wood", at)
 	else:
-		_spark(at, 0.8 if what == "stone" else 1.0)
+		_spark(at, 0.8 if what == "stone" else (1.3 if what == "granite" else 1.0))
 	if t.has("tile"):
 		jolts.append({"tile": t["tile"], "t": 0.0, "dir": Vector2(roundf(h.dir.x), roundf(h.dir.y))})
 	elif not gives_way:
@@ -904,9 +1007,13 @@ func _dig_soon(p, h: Hand) -> void:
 			if map.fixed(t.x, t.y):
 				return
 			land.dig_ahead(t, before)
-			var target := {"tile": t, "kind": map.kind(t.x, t.y)}
+			var target := {"tile": t, "kind": map.kind(t.x, t.y), "fixed": false}
+			_granite(target, h)
+			if target["fixed"]:
+				return
 			var hits := float(wear.get(_wear_key(target), {"hits": 0.0})["hits"])
-			if not before.is_empty() or hits + power < need_of(target) - 0.001:
+			var blow := power * worth(length_for(h, target))      # what the swing at it will be worth
+			if not before.is_empty() or hits + blow < need_of(target) - 0.001:
 				return
 			before.append(t)
 			far = d + TILE * 1.5
@@ -942,7 +1049,7 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
-		if not _play("burst_" + {"stone": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
+		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
 			_dust(at)
 		_burst(at, 6, _cols(what))
 		p.shake = maxf(p.shake, 2.0)
@@ -1058,18 +1165,24 @@ static func is_stump(name: String) -> bool:
 ## A world felled in before version 138: its stumps become their trees' own (the tree that stood there is still
 ## known to the map, as it is what grows back). Returns how many changed.
 func own_stumps() -> int:
+	return own_stumps_on(map)
+
+
+## The same for a land that is not in a game yet (version 141: `highlands.gd` `lay_land` asks it on the land's own
+## thread, so that the first view painted beforehand already shows them; it reads nothing but the land).
+static func own_stumps_on(m: LandMap) -> int:
 	var n := 0
-	for s in map.things.duplicate():
+	for s in m.things.duplicate():
 		if str(s["n"]) != "pine_stump":
 			continue
-		var tree := map.taken(LandMap.thing_key(s))
+		var tree := m.taken(LandMap.thing_key(s))
 		if tree.is_empty():
 			continue
 		var own := stump_of(str(tree["n"]))
 		if own == "pine_stump":
 			continue
-		map.remove_thing(s)
-		map.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
+		m.remove_thing(s)
+		m.add_thing({"n": own, "x": int(s["x"]), "y": int(s["y"]), "f": bool(tree.get("f", false))})
 		n += 1
 	return n
 
@@ -1081,10 +1194,15 @@ static func tree_wait() -> float:
 
 ## A world saved before version 133: its felled trees start their wait now.
 func date_felled() -> void:
-	var taken := map.taken_all()
+	date_felled_on(map)
+
+
+## (For a land not in a game yet: see `own_stumps_on`.)
+static func date_felled_on(m: LandMap) -> void:
+	var taken := m.taken_all()
 	for key in taken:
-		if thing_class(taken[key]) == "pine" and not map.regrow.has(key):
-			map.regrow_at(taken[key], map.age + tree_wait())
+		if thing_class(taken[key]) == "pine" and not m.regrow.has(key):
+			m.regrow_at(taken[key], m.age + tree_wait())
 
 
 ## The felled trees whose time has come stand again, where nobody can see (version 133). Returns how many.
@@ -1166,6 +1284,8 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 func _stuff(t: Dictionary) -> String:
 	if t.has("thing"):
 		return "wood" if str(t["class"]) == "pine" else "stone"
+	if t.get("granite", false):
+		return "granite"
 	match int(t["kind"]):
 		LandMap.TIN:
 			return "tin_ore"
@@ -1196,10 +1316,19 @@ func _tell(p, h: Hand, words: String, potion := false) -> void:
 
 # --- Looks only --------------------------------------------------------------------------
 
+const PAINTED_COLS := {      # the painted wall's own colours, and each ore's (version 142)
+	"stone": ["32353a", "46494e", "46494e", "5f646c", "89928f"], "granite": ["2c2b36", "3f3f4c", "3f3f4c", "615e6c", "8f8c9c"],
+	"tin_ore": ["5e5a48", "858062", "858062", "a8987c", "a8987c", "c6c6c0"],
+	"copper_ore": ["563230", "76453c", "864e3d", "864e3d", "a26149", "be8366"],
+}
+
+
 ## The colours a thing's chips fly off in: the art's own ramps (the rock face, the two seams, plank and needle).
 func _cols(what: String) -> Array:
 	var face: Array = Painter.vein_cols.get("face", [])
 	var rock: Array = [face[3], face[4], face[4], face[5], face[6]] if face.size() >= 7 else [DIM]
+	if Painter.Painted.ON and PAINTED_COLS.has(what):
+		return PAINTED_COLS[what].map(func(c): return Color(c))
 	match what:
 		"tin_ore", "copper_ore":
 			var seam: Array = Painter.vein_cols.get("tin" if what == "tin_ore" else "copper", [])
@@ -1256,7 +1385,7 @@ func _sound(what: String) -> void:
 			Sfx.play(game, "hit", -9.0, 0.75 + lift)
 
 
-func _dust(at: Vector2) -> void:
+func _dust(at: Vector2, size := 1.4, tint := Color.WHITE) -> void:
 	var tex := Art.texture("cave/dust_puff.png")
 	if tex == null:
 		return
@@ -1265,7 +1394,8 @@ func _dust(at: Vector2) -> void:
 	n.frames = 4
 	n.fps = 12.0
 	n.origin = Vector2(8, 10)
-	n.size = 1.4
+	n.size = size
+	n.modulate = tint
 	add_child(n)
 	n.global_position = at
 
@@ -1640,9 +1770,36 @@ func _draw() -> void:
 		_draw_corners(_mark(live[key][0]), live[key][1], share, 0.9)
 
 
+## Marks a struck tile as granite, and as too hard for any pickaxe but bronze (granite.gd).
+func _granite(t: Dictionary, h: Hand) -> void:
+	var tile: Vector2i = t["tile"]
+	if map.is_granite(tile.x, tile.y):
+		t["granite"] = true
+		if not Granite.breaks(str(h.belt.get("pickaxe", ""))):
+			t["fixed"] = true
+
+
+## The words at the top of the screen when a lesser pickaxe rings off granite: not more than once in a while.
+var _granite_said := -99.0
+func _tell_granite() -> void:
+	if clock - _granite_said < 12.0 or game == null or not ("loot" in game) or game.loot == null:
+		return
+	_granite_said = clock
+	game.loot.say(Granite.WORDS)
+
+
+## What a tile or a thing gives: [item, how many].
+static func gives_of(t: Dictionary) -> Array:
+	if t.get("granite", false) and int(t["kind"]) == LandMap.ROCK:
+		return ["granite", 1]
+	return TILE_GIVES[int(t["kind"])] if t.has("tile") else THING_GIVES[str(t["class"])]
+
+
 ## How many basic blows a struck tile or thing takes (NEED; never less than one).
 func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
+	if t.get("granite", false):
+		name = "granite"
 	return maxf(float(NEED.get(name, 1)), 1.0)
 
 
@@ -1827,14 +1984,14 @@ func _draw_hand(layer: Node2D, i: int) -> void:
 	var side := 1.0 if h.dir.x >= 0.0 else -1.0
 	var aim := h.dir.angle()
 	var a: float
-	var at := strike_at()
+	var at := strike_at(swing_of(h))
 	if h.swing < at:
 		var t := h.swing / at
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	else:
 		# It springs back off the work and is carried up again for the next blow, so what it struck is seen at once
 		# (its new crack, the pine leaning): a tool that lay on the tile after the blow hid them.
-		var t := 1.0 - clampf((h.swing - at) / maxf(SWING - at, 0.001), 0.0, 1.0)
+		var t := 1.0 - clampf((h.swing - at) / maxf(swing_of(h) - at, 0.001), 0.0, 1.0)
 		a = aim + side * lerpf(RAISED, STRUCK_AT, t * t)
 	var hand := HAND_PIVOT + Vector2.RIGHT.rotated(a) * HAND_RADIUS
 	var box: Array = info["box"]
@@ -2015,6 +2172,7 @@ func _draw_hud() -> void:
 			elif what != "":
 				var n := h.bag.count(what)
 				ItemArt.draw_small(panel, what, r, tint if n > 0 else _f(Color(0.4, 0.4, 0.45)))
+				_draw_wait(panel, h, what, r)
 				var fresh := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
 				if silk != null:
 					panel.draw_string(silk, Vector2(r.position.x, r.end.y - 1.0), str(n), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0, 8, _f((INK if n > 0 else FAINT).lerp(AMBER, fresh)))
@@ -2074,6 +2232,8 @@ func _draw_fresh() -> void:
 	h.fade = move_toward(h.fade, HIDE_UNDER if under else 1.0, 0.08)
 	if hud != null:
 		hud.bottom_fade = h.fade
+	if Hud.belt_up:
+		return                    # (version 141: the open satchel's belt is the bar; nothing of this one shows under it)
 	_fade = h.fade
 	draw_bar(panel, 0)
 	if not held.is_empty():
@@ -2119,21 +2279,9 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			Plain.cursor(ci, r, Color(Plain.SEL, fade))
 			if lit > 0.0:
 				Plain.box(ci, r, 8, _f(Color(Plain.SEL.r, Plain.SEL.g, Plain.SEL.b, 0.25 * lit)))
-		var what := slot_of(i, k)
 		var tint := _f(Color.WHITE if on else Color(0.75, 0.75, 0.75))
-		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
-		if k == WEAPON_SLOT:
-			if what != "":
-				_draw_weapon_slot(ci, i, r, tint)
-		elif k < FIRST_ITEM:
-			if what != "":
-				_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
-		elif what != "":
-			var count := h.bag.count(what)
-			# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
-			ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
-			var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
-			Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
+		draw_slot(ci, i, k, r, tint)
+		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)        # (over the picture: a built piece's is a full square)
 	if not hints:
 		return
 	var use := use_rect(i)
@@ -2146,6 +2294,36 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 	var ay := next.position.y + floorf(next.size.y * 0.5) - 3.0
 	for step in 3:
 		ci.draw_rect(Rect2(ax + float(step), ay + float(step), 1.0, 5.0 - 2.0 * float(step)), _f(Plain.DIM))
+
+
+## A potion's wait for the next one, on its slot: the dark wedge an ability has, and the seconds left.
+func _draw_wait(ci: CanvasItem, h: Hand, what: String, r: Rect2) -> void:
+	if what != "potion" or h.drink_wait <= 0.0:
+		return
+	var wedge: PackedVector2Array = Hud.wait_wedge(r.grow(-1.0), 1.0 - h.drink_wait / maxf(float(POTION_WAIT), 0.1))
+	if wedge.size() >= 3:
+		ci.draw_colored_polygon(wedge, _f(Color(0.02, 0.02, 0.03, 0.66)))
+	Plain.text(ci, r.position + Vector2(0, floorf(r.size.y * 0.5) - 5.0), str(ceili(h.drink_wait)), "caps", _f(Plain.CREAM), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## What is in slot k of player i's bar, drawn in `r` (a slot's size): the weapon's glyph, a tool, or a thing and how
+## many of it there are. (Version 141: on its own, so that the open satchel's belt draws the same things in its loops.)
+func draw_slot(ci: CanvasItem, i: int, k: int, r: Rect2, tint: Color) -> void:
+	var h: Hand = hands[i]
+	var what := slot_of(i, k)
+	if what == "":
+		return
+	if k == WEAPON_SLOT:
+		_draw_weapon_slot(ci, i, r, tint)
+	elif k < FIRST_ITEM:
+		_sprite(ci, _pic(h, "belt", what), r.position + Vector2(2, 2), 1.0, tint)
+	else:
+		var count := h.bag.count(what)
+		# (A pixel to the left of the slot's middle, as the mock-up has it: room for the count.)
+		ItemArt.draw_small(ci, what, Rect2(r.position - Vector2(1, 0), r.size), _f(Color.WHITE) if count > 0 else _f(Color(0.4, 0.4, 0.45)))
+		_draw_wait(ci, h, what, r)
+		var fresh_in := clampf(1.0 - (clock - float(h.gained.get(what, -9.0))) / 0.7, 0.0, 1.0)
+		Plain.text(ci, Vector2(r.position.x, r.end.y - 9.0), str(count), "small", _f((Plain.CREAM if count > 0 else Plain.DIM).lerp(AMBER, fresh_in)), HORIZONTAL_ALIGNMENT_RIGHT, SLOT - 1.0)
 
 
 static func _prompt_size(name: String) -> Vector2:

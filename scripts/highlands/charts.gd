@@ -32,6 +32,7 @@ extends Node
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
+const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const Hud := preload("res://scripts/ui/hud.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -41,6 +42,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SCREEN := Vector2(640, 360)
 const MARGIN := 10.0
 const VIEW := 80                   # the small map: tiles a side, one screen pixel each
+var sight := 1.0                     # how many times as far is seen (the Night-eye potion: brews.gd)
 const REVEAL := Vector2(22.0, 13.5)   # half the width and height of what is seen, in tiles (the screen is 40 by 22.5)
 const LOOK := 0.25                 # seconds between looks
 const TILE := 32.0                 # world units in a tile
@@ -237,21 +239,32 @@ func _middle() -> Vector2:
 ## Mark as seen the oval of land around `at` (world units).
 func reveal(at: Vector2) -> void:
 	var c := at / TILE
-	var x0 := maxi(floori(c.x - REVEAL.x), 0)
-	var x1 := mini(ceili(c.x + REVEAL.x), LandMap.SIZE - 1)
-	var y0 := maxi(floori(c.y - REVEAL.y), 0)
-	var y1 := mini(ceili(c.y + REVEAL.y), LandMap.SIZE - 1)
+	var wide := REVEAL * sight
+	var x0 := maxi(floori(c.x - wide.x), 0)
+	var x1 := mini(ceili(c.x + wide.x), LandMap.SIZE - 1)
+	var y0 := maxi(floori(c.y - wide.y), 0)
+	var y1 := mini(ceili(c.y + wide.y), LandMap.SIZE - 1)
 	for y in range(y0, y1 + 1):
-		var dy := (float(y) + 0.5 - c.y) / REVEAL.y
+		var dy := (float(y) + 0.5 - c.y) / wide.y
 		if dy * dy > 1.0:
 			continue
-		var half := REVEAL.x * sqrt(1.0 - dy * dy)
+		var half := wide.x * sqrt(1.0 - dy * dy)
 		var a := maxi(floori(c.x - half + 0.5), x0)
 		var b := mini(floori(c.x + half - 0.5), x1)
 		var row := y * LandMap.SIZE
 		for x in range(a, b + 1):
 			if explored[row + x] == 0:
 				explored[row + x] = 255
+				_seen_dirty = true
+
+
+## Everything within `r` tiles of `at` (world units) comes out of the fog: a waystone was mended there (waystones.gd).
+func clear_round(at: Vector2, r: float) -> void:
+	var c := at / TILE
+	for y in range(maxi(floori(c.y - r), 0), mini(ceili(c.y + r), LandMap.SIZE - 1) + 1):
+		for x in range(maxi(floori(c.x - r), 0), mini(ceili(c.x + r), LandMap.SIZE - 1) + 1):
+			if explored[y * LandMap.SIZE + x] == 0 and (Vector2(x, y) + Vector2(0.5, 0.5)).distance_to(c) <= r:
+				explored[y * LandMap.SIZE + x] = 255
 				_seen_dirty = true
 
 
@@ -321,7 +334,7 @@ func _input(event: InputEvent) -> void:
 		if lab_on() and clock - _opened_at >= 0.12:
 			click((screen.make_input_local(event) as InputEventMouseButton).position)
 		return
-	var stick: bool = event is InputEventJoypadButton and (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_STICK
+	var stick: bool = Pad.is_pad(event, "whole_map")
 	if stick and can_swap and not is_open:
 		# A tap or a hold: told when it is let go, or when MAP_HOLD has passed (_process).
 		if event.is_pressed():
@@ -343,7 +356,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey:
 			shuts = shuts or (event as InputEventKey).physical_keycode in [KEY_ESCAPE, KEY_BACKSPACE]
 		else:
-			shuts = shuts or (event as InputEventJoypadButton).button_index in [JOY_BUTTON_B, JOY_BUTTON_START]
+			shuts = shuts or Pad.is_pad(event, "menu_back") or Pad.is_pad(event, "pause")
 		if shuts:
 			close()
 	elif toggles and open():
@@ -355,7 +368,7 @@ func _process(delta: float) -> void:
 	for device in _stick_at.keys():
 		if clock - float(_stick_at[device]) >= MAP_HOLD:
 			_stick_at.erase(device)        # held: the whole map, and no swap when it is let go
-			if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK):
+			if Pad.pad_button(device, "whole_map"):
 				open()
 	if mat != null:
 		mat.set_shader_parameter("all_seen", lab_on())
@@ -433,7 +446,7 @@ func go_to(tile: Vector2i) -> void:
 		if game.rig != null:
 			game.rig.snap()
 		if game.land != null:
-			game.land.prime()
+			game.land.jumped()          # (version 145: covered until it is painted)
 		if game.has_method("_swallow_presses"):
 			game._swallow_presses()
 	reveal((Vector2(tile) + Vector2(0.5, 0.5)) * TILE)
@@ -478,6 +491,8 @@ func set_world_data(d: Dictionary) -> void:
 # --- Looks only ---------------------------------------------------------------------------------
 
 func _corner_shown() -> bool:
+	if game != null and "room" in game and game.room != null and game.room.over_map():
+		return false                  # (the forge room is there now)
 	if get_tree().paused or is_open or Hud.covered:      # (version 135: it hides while a menu is open)
 		return false
 	if game != null and game.ui != null and (game.ui.busy() or game.ui.fade > 0.5):
@@ -571,11 +586,32 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 	# The land's events (version 74, events.gd): a rockslide's fallen rocks, the embers lying on the moor. Only where
 	# they are on this map (never kept at its edge: a ring of embers round the small map would only clutter it).
 	var events = game.events if game != null and "events" in game else null
+	var falling = game.ember_fall if game != null and "ember_fall" in game else null
 	if events != null and is_instance_valid(events):
-		for m in events.marks():
+		for m in events.marks() + (falling.marks() if falling != null else []):
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_event(ci, at.round(), str(m[1]))
+	# The light to follow (greenwood_light.gd), kept inside the edge when it is farther off, as the Roost's smoke is.
+	var light := light_tile()
+	if light != Vector2.INF:
+		var room := inside.grow_individual(-4.0, -10.0, -4.0, -2.0)
+		var at: Vector2 = r.position + (light - top_left) * scale
+		_draw_light(ci, Vector2(clampf(at.x, room.position.x, room.end.x), clampf(at.y, room.position.y, room.end.y)))
+	# The waystones the squad knows of (waystones.gd): a small standing stone, amber once it is mended.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(ci != corner_marks):
+			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_stone(ci, at.round(), bool(m[1]))
+	# A buried cache that has been found and not dug: a small red cross, as Pip scratches it (nib.gd).
+	var den = game.den if game != null and "den" in game else null
+	if den != null and den.nib != null:
+		for c in den.nib.crosses():
+			var at: Vector2 = r.position + ((c as Vector2) - top_left) * scale
+			if inside.has_point(at):
+				_draw_cross(ci, at.round())
 	for i in players.size():
 		var p = players[i]
 		if not is_instance_valid(p):
@@ -587,6 +623,22 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			col = Color(col, 0.5)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(5, 5)), PLATE)
 		ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(3, 3)), col)
+
+
+## A waystone's mark at `c` (screen pixels): a standing stone, grey while it is broken, its spiral amber once it is lit.
+func _draw_stone(ci: CanvasItem, c: Vector2, lit: bool) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -5), Vector2(6, 8)), PLATE)
+	ci.draw_rect(Rect2(c + Vector2(-2, -4), Vector2(4, 6)), INK if lit else SLIDE_COLS[0])
+	ci.draw_rect(Rect2(c + Vector2(-1, -3), Vector2(2, 3)), FIRE_COLS[0] if lit else SLIDE_COLS[2])
+
+
+const CROSS_COL := Color("#a8483a")
+
+func _draw_cross(ci: CanvasItem, c: Vector2) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -3), Vector2(7, 7)), Color(PLATE, 0.75))
+	for k in range(-2, 3):
+		ci.draw_rect(Rect2(c + Vector2(k, k), Vector2(1, 1)), CROSS_COL)
+		ci.draw_rect(Rect2(c + Vector2(k, -k), Vector2(1, 1)), CROSS_COL)
 
 
 ## An event's mark at `c` (screen pixels), with the plates' dark round it so it reads on any ground: a rockslide is a
@@ -608,6 +660,24 @@ func _draw_event(ci: CanvasItem, c: Vector2, what: String) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-1, 0), Vector2(3, 1)), FIRE_COLS[0])
 		ci.draw_rect(Rect2(c + Vector2(0, -1), Vector2(1, 3)), FIRE_COLS[0])
 		ci.draw_rect(Rect2(c, Vector2(1, 1)), Color.WHITE.lerp(FIRE_COLS[0], 0.4) if bright else FIRE_COLS[1])
+
+
+## Where the forge's light stands far off (tiles), while it is there to be followed (greenwood_light.gd); INF: it is not.
+func light_tile() -> Vector2:
+	var light = game.light_on if game != null and "light_on" in game else null
+	return light.foot / TILE if light != null and is_instance_valid(light) and light.leads() else Vector2.INF
+
+
+## Its mark, its foot at `c` (screen pixels): a small upright ray, brighter at the foot, on the plates' dark.
+func _draw_light(ci: CanvasItem, c: Vector2) -> void:
+	c = c.round()
+	ci.draw_rect(Rect2(c + Vector2(-2, -9), Vector2(5, 11)), Color(PLATE, 0.7))
+	for k in 9:
+		var a := 1.0 - float(k) / 10.0
+		ci.draw_rect(Rect2(c + Vector2(0, -k), Vector2(1, 1)), Color(1.0, 0.93, 0.76, a))
+		if k < 5:
+			ci.draw_rect(Rect2(c + Vector2(-1, -k), Vector2(3, 1)), Color(0.96, 0.74, 0.44, a * 0.5))
+	ci.draw_rect(Rect2(c + Vector2(-1, 0), Vector2(3, 1)), FIRE_COLS[0])
 
 
 ## Where the Roost's smoke rises from (tiles), while Pip is caged; INF when there is none (he is out, or this land has
@@ -675,6 +745,8 @@ func shown_tiles() -> Rect2:
 	var smoke := smoke_tile()
 	if smoke != Vector2.INF:
 		r = r.merge(Rect2(smoke - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
+	if light_tile() != Vector2.INF:
+		r = r.merge(Rect2(light_tile() - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
 	# Never closer than three screen pixels a tile.
 	var a := area()
 	var least := a.size / 3.0
@@ -785,6 +857,19 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
 	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
 		want.append({"text": "Smoke", "at": plume + Vector2(0, 11), "col": DIM})      # (clear of the spark: 8 until version 60)
+	var light := light_tile()
+	if light != Vector2.INF:
+		var at := dest.position + (light - src.position) * scale
+		if dest.has_point(at):
+			placed.append({"rect": Rect2(at.round() + Vector2(-3, -10), Vector2(7, 13)), "mark": true})
+			want.append({"text": "The light", "at": at + Vector2(0, 9), "col": INK})
+	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(true):
+			var c := (dest.position + ((m[0] as Vector2) - src.position) * scale).round()
+			if dest.has_point(c):
+				placed.append({"rect": Rect2(c + Vector2(-3, -5), Vector2(6, 8)), "mark": true})
 	for name in PLACE_NAMES:
 		if not map.sites.has(name):
 			continue
@@ -809,7 +894,8 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			r.position.x = clampf(r.position.x, dest.position.x, maxf(dest.end.x - size.x, dest.position.x))
 			var overlap := 0.0
 			for q in placed:
-				overlap += (q["rect"] as Rect2).intersection(r).get_area()
+				# (Two names side by side keep a gap between them, or "Echo Gorge" and "Smoke" read as one.)
+				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 0.0).intersection(r).get_area()
 			if overlap < least:
 				least = overlap
 				best = r

@@ -30,6 +30,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
+const Fires := preload("res://scripts/highlands/yard_fires.gd")
 
 const PX := 0.8                    # the picture's pixels in world units (Art.NEW_PX)
 const SORT_BIAS := 14.0            # as the land's things: players sort by their middle, things by their feet
@@ -58,6 +59,7 @@ var pulled := {}                   # lever name -> true (saved)
 var seen := {}                     # cover name -> true (saved)
 var blocks: Array = []             # the book's solid boxes, in the picture's pixels (Rect2): what the crate must not be pushed into
 var clock := 0.0
+var fires := Fires.new()           # the moving torches, firepits, lava and totems (22 December)
 
 # The Crane Yard's puzzle.
 var poses: Array = []
@@ -106,6 +108,7 @@ func setup(crown_, plan: Dictionary) -> void:
 	for g in book["ground"]:
 		var s := _flat(str(g["file"]), Vector2(0, float(g["y"])), -9)
 		s.set_meta("land", true)
+	fires.setup(self)
 	for r in book["blocks"]:
 		var box := Rect2(float(r[0]), float(r[1]), float(r[2]) - float(r[0]), float(r[3]) - float(r[1]))
 		blocks.append(box)
@@ -162,10 +165,13 @@ func _stood(info: Dictionary, foot: Vector2) -> Sprite2D:
 	return s
 
 
-func _lay(s: Sprite2D, info: Dictionary, foot: Vector2) -> void:
+## `painted`: the ground point the picture was painted at, where the thing has moved since (the caged crate: without it
+## the picture stayed where it was painted while the crate itself was pushed away; Darren, 22 December).
+func _lay(s: Sprite2D, info: Dictionary, foot: Vector2, painted := Vector2.INF) -> void:
+	var from := foot if painted == Vector2.INF else painted
 	s.texture = Art.texture(str(info["file"]))
 	s.position = at(foot) - Vector2(0, SORT_BIAS)
-	s.offset = Vector2(float(info["x"]) - foot.x, float(info["y"]) - foot.y + SORT_BIAS / PX)
+	s.offset = Vector2(float(info["x"]) - from.x, float(info["y"]) - from.y + SORT_BIAS / PX)
 
 
 ## A solid box (the picture's pixels) on the Scrapyard's body.
@@ -544,19 +550,21 @@ func _crane_look() -> void:
 		if s.visible:
 			s.texture = Art.texture(str(p[bit]["file"]))
 			s.position = (Vector2(float(p[bit]["x"]), float(p[bit]["y"])) - foot) * PX + Vector2(0, SORT_BIAS)
+			s.reset_physics_interpolation()        # each turn is another picture at another place: it must not slide there
 			crane_node.move_child(s, mini(order.find(bit), crane_node.get_child_count() - 1))
 	shadow.visible = stage < 2
 	shadow.texture = Art.texture(str(p["load_shadow"]["file"]))
 	shadow.position = at(Vector2(float(p["load_shadow"]["x"]), float(p["load_shadow"]["y"])))
+	shadow.reset_physics_interpolation()
 	falling.visible = stage == 2
 	if stage == 2:
 		falling.position = at(Vector2(float(c["fall_top"]["x"]), float(c["fall_top"]["y"])))
 	if stage >= 3:
 		_lay(crate, c["smashed"], _v(c["crate_placed"]["ground"]) + Vector2(0, 30))
 	elif stage >= 1:
-		_lay(crate, c["crate_placed"], crate_at)
+		_lay(crate, c["crate_placed"], crate_at, _v(c["crate_placed"]["ground"]))
 	else:
-		_lay(crate, c["crate"], crate_at)
+		_lay(crate, c["crate"], crate_at, _v(c["crate"]["ground"]))
 	var r := _crate_rect(crate_at)
 	crate_shape.position = at(r.get_center())
 	key.visible = stage == 3
@@ -656,6 +664,15 @@ func tick(delta: float) -> void:
 	_tick_crate(delta)
 	_tick_crane(delta)
 	_tick_jets(delta)
+	fires.tick(clock, _view())
+
+
+## What the screen shows, with a little to spare (nothing known: an empty box, and every fire is stepped).
+func _view() -> Rect2:
+	for p in crown.players:
+		if is_instance_valid(p) and p.rig != null and p.rig.has_method("view_rect"):
+			return (p.rig.view_rect() as Rect2).grow(Fires.EDGE)
+	return Rect2()
 
 
 ## Everything as the saved state has it, at once.

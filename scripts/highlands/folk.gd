@@ -20,9 +20,10 @@ extends Node
 ##     ACCESSORY_PRICE and changes each time the forge's level rises; he will not sell you one you already have.
 ##   - Scrap armour (version 71): he sells the first piece you have not got (helm, then jerkin, then leg guards: armour_for()),
 ##     at its price in armour.gd (Armour.PRICE). Claude's choice: one piece at a time, so his rows stay few.
-##   - The waystone takes REPAIR_COPPER copper bars, from the whole squad's bags (whoever uses it first). A mended
+##   - The waystone takes what waystone_plan.gd says (5 copper bars until getting around), from the whole squad's bags (whoever uses it first). A mended
 ##     stone takes the whole squad to the forge, and the forge's screen takes them back. Nobody travels while an
-##     enemy is after them. Once its stone is lit, nothing comes back to live at the Watchpost.
+##     enemy is after them. (Until the Watchpost had its caravan, nothing came back to live there once its stone was lit;
+##     now who is there, and when, is watchpost.gd's.)
 ##   - The quests are the world's: they are saved with it. "Smoke over the Canyon" is there from the first moment
 ##     (the two quests before it, the smith's, need building). "Light the Watch" shows once the stone has been seen.
 ##   - Pip's words are stand-ins. The story is Darren's to write.
@@ -37,6 +38,19 @@ extends Node
 ##     bronze for nothing: everybody playing learns it then, and anybody who picks it after (Claude's: the rug is the
 ##     world's). Learned, the character knows bronze for good (loot.gd `learn`). From version 97 to 136 he sold it
 ##     for BLUEPRINT_PRICE coins (the lab still lists that number; nothing reads it now).
+##   - HIS ROOM (the version after base building; the Bible: "His shop stays shut until the room is done", and Darren,
+##     22 December 2026: "Ok why are we building pips room? The player does that", "Yes and make it need a table and
+##     chair"). The players build it from base building's pieces; helpers.gd says whether a room is his and what it
+##     lacks. Met at the cave mouth he asks for it (his approved line, spoken) and camps there with his shop shut; the
+##     goal on the screen is the Bible's "The little one you freed needs a place to stay". The moment a room is
+##     finished he fades from the cave mouth and is in it (Claude's: nobody has to go and fetch him), stands by the
+##     table, his bedroll is nobody else's, and his shop is open. Claude's rules for after: take a part of the room
+##     away and the shop is shut until it is back; take his bedroll and he goes back to the cave mouth. In a world
+##     where his shop was open before there were rooms it stays open (`kept_open`), and so it does when a land laid
+##     out again no longer has his room; he asks all the same. The list of the room's parts is on the screen, under the
+##     goal, while somebody has a piece or the Builder's Tool in hand or stands in a room with one of his things.
+##   - The goat-hide rug may be laid in his room like any piece (that teaches bronze), or be given to him in his shop as
+##     before: then he lays it himself.
 ##   - Smoke (version 47, asked for in the review of version 46: the first quest had nothing to find it by in a
 ##     land 350 tiles out). While Pip is caged the camp's smoke stands over the Roost, half a screen tall, and
 ##     while the Roost is off the screen a small far-off plume stood at the screen's edge on the Roost's side,
@@ -62,6 +76,10 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Voice := preload("res://scripts/voice.gd")
 const Music := preload("res://scripts/music.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const Helpers := preload("res://scripts/highlands/helpers.gd")
+const Wares := preload("res://scripts/highlands/pips_wares.gd")
+const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -86,6 +104,7 @@ const SMOKE_LIFE := 36.0           # seconds a puff of it lasts (the art's own p
 const COLUMN_EVERY := 0.5          # a new puff in each strand this often
 const COLUMN_RISE := 7.0           # art pixels a second, so it stands about 250 art pixels tall (the art's own rises 6)
 const COLUMN_SPREAD := Vector3(4.0, 1.4, 22.0)   # the side strands start this far out (art pixels), move out this much a second, up to this
+const STRANDS := [[-2, 0.0], [0, 0.3], [2, 0.45], [-1, 0.6], [1, 0.8]]   # its five strands, middle 0: which, and how far into a beat it makes its puff
 const COLUMN_AGES := [0.0, 1.0, 4.0]   # a puff is the art's fresh one, then opened, then wide from these ages; it breaks up for the last fifth of its life
 const SMOKE_THIN := 0.4            # how much of the column shows while somebody stands in it (it is drawn over them)
 ## THE NEW LOOK'S SMOKE (version 134, Darren 18 December: "The smoke needs updated at pips cage area", then "Yep" to the
@@ -134,7 +153,6 @@ const BARREL_SOLID := Vector2(26, 8)   # world units: what of the barrel stops y
 const CAGE_SHADOW := 1.9               # the hanging cage's shadow this much darker than a still's, so it reads on grass
 
 static var CAGE_BLOWS := 3
-static var REPAIR_COPPER := 5
 ## Pip's prices since version 93 (they were 6, 10, 40 and 15; Darren, 1 December 2026: "things only cost like 10 in the
 ## shop"). Claude's numbers: with a plain chest now holding 8 to 16 coins, a bar is about a chest's worth, a potion two,
 ## and his accessory about five.
@@ -142,10 +160,12 @@ static var TIN_PRICE := 12
 static var COPPER_PRICE := 18
 static var ACCESSORY_PRICE := 60
 static var POTION_PRICE := 25
+static var SHOVEL_PRICE := 8      # Claude's: the shovel he sells once Nib has been won (nib.gd)
 static var BLUEPRINT_PRICE := 60   # the bronze blueprint (version 97; Claude's)
 static var SMOKE_SIGN := 0         # the far-off plume at the screen's edge that shows the way to the Roost: how many puffs tall (0: none;
                                    # Darren, 28 November: "take the smoke signal indicator off the game and only have it on the map")
 
+static var ROOM_FREE := 0          # his shop stays shut until his room is finished (the lab: 1 opens it at once)
 const NAME := "Pip"
 ## THE SMITH (version 93). Darren, 1 December 2026, after playing version 92: "cant see the smith at the forge". He was
 ## not in the Highlands at all: only the tutorial cave had him. The Game Bible (30 November): "he has no room and lives
@@ -168,13 +188,25 @@ const WAIT_LINE := "Go on, don't wait for me. I'll see you at your cave."
 ## MET_VOICES. It was "Now listen. Rattlecrown, the Scrap King, sits behind his wall and comes out for one thing only:
 ## his war horn.")
 const MET_LINES := [
-	"Made it. I'll camp here by your door until there is a room for me.",
+	"Made it. I'll camp here by your door for now.",
 	"Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it.",
 	"Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils.",
-	"The horn is in three pieces, and three of his best carry them. The big brute in the old quarry. The white hound. And the best thrower at the roost.",
-	"Bring all three to your forge and it will join them. Until then I sell bars, if you have the coins.",
+	"The horn is in three pieces, and three elites carry them. The big brute in the old quarry. The scrap caravan at the old Watchpost, by day. And the white hound.",
+	"Bring all three to your forge and it will join them.",
+	ROOM_LINE,
+	ROOM_PARTS,
 ]
-const MET_VOICES := ["", "pip_rattlecrown_goal", "pip_rattlecrown_goal", "", ""]
+const MET_VOICES := ["", "pip_rattlecrown_goal", "pip_rattlecrown_goal", "", "", "pip_room", ""]
+## His room: the approved line (voice.gd's words, spoken), and stand-ins round it.
+const ROOM_LINE := "I'm not sleeping on stairs. Dig me a room, get a bed in it, and I'll open shop."
+const ROOM_PARTS := "Six steps by six, shut in all round. A wooden door, a tin lantern, a hare-hide bedroll, a table and a chair."
+const ROOM_NONE := "No room, no shop. That's how it goes."
+const ROOM_LACKS := "You've started, I can see that. It still needs %s."
+const ROOM_BROKEN := "Shop's shut. My room needs %s."
+const ROOM_THANKS := "Four walls and a door that shuts! And a bed that doesn't swing. Right then: shop's open."
+const RUG_THANKS := "A goat-hide rug! You're my favourite customer. Bronze is copper and tin in one fire. Watch, I'll show you."
+const ROOM_AIM := "The little one you freed needs a place to stay."
+const MOVE_TIME := 1.2             # seconds he takes to fade from one place and stand in the other
 const SHOP_LINE := "Tin and copper bars, a red draught for your cuts, goblin scrap to wear, and how to make bronze. What do you need?"
 ## His blueprints, by their ids in his stock: what each teaches (loot.gd `learn`), its name and what it does.
 const BLUEPRINTS := {"blueprint_bronze": {"learn": "bronze", "name": "Bronze",
@@ -293,7 +325,7 @@ var foes                           # foes.gd: who guards the Roost (may be null)
 var plan := {}                     # folk_plan.gd's
 
 var pip := 0                       # 0 caged, 1 freed and still at the Roost, 2 at the base, 3 met there (his shop is open)
-var cage_hits := 0
+var cage_hits := 0.0             # (a tool's slow swing counts for more than one since version 141)
 var stones := {}                   # waystone id -> true: mended and lit
 var found := {}                    # "roost", "watch" -> true: somebody has been there
 var chart = null                   # the small map in the corner (charts.gd), which the quests go under
@@ -319,6 +351,18 @@ var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest d
 var _new := {}                     # the new look's book (art/folk/new/folk.json "actors"), {} while it is off
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
+var pip_entry := {}                # his entry in the game's interactables, once he is at the base
+## His room (helpers.gd).
+var room_bed := -1                 # the tile number of the bedroll he sleeps on (-1: he camps at the cave mouth)
+var room_tile := Vector2i(-1, -1)  # the tile he stands on in his room
+var room_ok := false               # his room is finished, as it is now
+var kept_open := false             # his shop was open before there were rooms, or his room went with a land laid out again
+var room_lacks: Array = []         # the list on the screen: [[words, is it done?]], [] while it is not shown
+var _room_seen := -1               # build.gd's `touched` when the rooms were last looked at
+var _rooms: Array = []             # and what was seen then
+var _moving := 0.0                 # seconds of his fading over still to go ...
+var _move_to := Vector2i(-1, -1)   # ... to this tile ((-1, -1): the cave mouth)
+var _list_due := 0.0
 var layer: CanvasLayer
 var panel: Control
 var shop
@@ -407,7 +451,12 @@ func pip_landing() -> Vector2:
 	return cage_feet() + DROP_AT * UNIT
 
 
+## Where he lives: in his room, or beside the cave mouth until he has one.
 func pip_home() -> Vector2:
+	return pip_camp() if room_tile.x < 0 else (Vector2(room_tile) + Vector2(0.5, 0.75)) * TILE
+
+
+func pip_camp() -> Vector2:
 	return (plan["pip"]["foot"] as Vector2) * UNIT
 
 
@@ -455,7 +504,7 @@ func forge_spot() -> Vector2:
 	return map.spawn * TILE
 
 
-## And where a journey to the waystone ends: in front of it.
+## And where a journey to the waystone ends: in front of it, or as near there as is clear (landing.gd).
 func stone_spot() -> Vector2:
 	return stone_feet() + Vector2(0, 30)
 
@@ -515,7 +564,8 @@ func setup(plan_: Dictionary) -> void:
 		if tools != null:
 			# (The box reaches from the cage down to the ground under it: you strike it standing under it or beside it.)
 			tools.extras.append({"box": Rect2(cage_feet() + Vector2(_cage_x() - 22.0, -84.0), Vector2(44, 84)),
-				"can": func(): return pip == 0 and cage.anim != "break", "strike": func(i, _at): strike_cage(i)})
+				"can": func(): return pip == 0 and cage.anim != "break", "blows": func(): return int(CAGE_BLOWS),
+				"strike": func(i, _at, worth := 1.0): strike_cage(i, worth)})
 	if fresh:
 		pip_actor = _new_actor(nsheet, "pip", pip_home())
 		pip_actor.under = "shadow_s"
@@ -537,28 +587,13 @@ func setup(plan_: Dictionary) -> void:
 		smith.size = float(game.get("PLAYER_SIZE")) if game != null and game.get("PLAYER_SIZE") != null else SMITH_SIZE
 		smith.play("idle")
 		_solid(smith_home(), Vector2(8, 4) * UNIT * smith.size)
-	its.append({"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
-		"can": func(_i): return pip >= 2, "use": func(i): talk(i)})
+	pip_entry = {"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
+		"can": func(_i): return pip >= 2 and _moving <= 0.0, "use": func(i): talk(i)}
+	its.append(pip_entry)
 	if has_stone():
-		var sbook: Dictionary = Art.json("waystone/waystone.json")
-		var strips := {}
-		for name in (sbook.get("sprites", {}) as Dictionary):
-			strips[name] = sbook["sprites"][name]
-		var foot: Array = sbook.get("foot", [13, 46])
-		var stone_sheet := Art.texture("waystone/waystone.png")
-		var painted := _painted_stone()
-		if not painted.is_empty():
-			stone_sheet = painted["sheet"]
-			strips = painted["strips"]
-			foot = painted["foot"]
-		stone = _actor(stone_sheet, {"strips": strips, "origin_feet": foot}, stone_feet())
-		if not painted.is_empty():
-			stone.size = Art.NEW_PX / Actor.PX
-			stone.shadow = painted["shadow"]
-		stone.play("waystone_broken")
-		var solid: Array = sbook.get("solid", [18, 5])
-		_solid(stone_feet(), Vector2(float(solid[0]), float(solid[1])) * UNIT)
-		_block(plan["stone"]["tile"])
+		var stood := stand_stone(stone_feet(), plan["stone"]["tile"])
+		stone = stood[0]
+		stone_glows = stood[1]
 		its.append({"at": stone_feet() - Vector2(0, 6), "radius": REACH + 6.0, "lift": 100.0, "text": "The waystone",
 			"words": func(i): return stone_words(i), "can": func(_i): return not mending and travel.is_empty(), "use": func(i): use_stone(i)})
 	_show()
@@ -572,7 +607,30 @@ func setup(plan_: Dictionary) -> void:
 static var PAINTED_STONE := true
 var stone_glows := false          # (the painted stone has a lit picture of its own)
 
-func _painted_stone() -> Dictionary:
+
+## Stands a waystone on the land, broken: [its Actor, has it a lit picture of its own?]. (Every stone's: waystones.gd.)
+func stand_stone(feet: Vector2, tile: Vector2i) -> Array:
+	var sbook: Dictionary = Art.json("waystone/waystone.json")
+	var strips: Dictionary = sbook.get("sprites", {})
+	var foot: Array = sbook.get("foot", [13, 46])
+	var sheet := Art.texture("waystone/waystone.png")
+	var painted := _painted_stone(feet)
+	if not painted.is_empty():
+		sheet = painted["sheet"]
+		strips = painted["strips"]
+		foot = painted["foot"]
+	var a := _actor(sheet, {"strips": strips, "origin_feet": foot}, feet)
+	if not painted.is_empty():
+		a.size = Art.NEW_PX / Actor.PX
+		a.shadow = painted["shadow"]
+	a.play("waystone_broken")
+	var solid: Array = sbook.get("solid", [18, 5])
+	_solid(feet, Vector2(float(solid[0]), float(solid[1])) * UNIT)
+	_block(tile)
+	return [a, bool(painted.get("glows", false))]
+
+
+func _painted_stone(feet: Vector2) -> Dictionary:
 	if not PAINTED_STONE:
 		return {}
 	var objects: Dictionary = Art.json("highlands/painted/painted.json").get("objects", {})
@@ -580,16 +638,16 @@ func _painted_stone() -> Dictionary:
 	var sheet := Art.texture("highlands/painted/objects.png")
 	if e.is_empty() or sheet == null:
 		return {}
-	var snowy := map != null and Snow.snowy_px(map, stone_feet() / UNIT)
+	var snowy := map != null and Snow.snowy_px(map, feet / UNIT)
 	var plain: Dictionary = objects.get("waystone_snow", e) if snowy else e
 	var lit_e: Dictionary = objects.get("waystone_lit_snow" if snowy else "waystone_lit", {})
-	stone_glows = not lit_e.is_empty()
+	var glows := not lit_e.is_empty()
 	var r: Array = plain["rect"]
 	var strips := {}
 	for name in ["waystone_broken", "waystone_repair", "waystone_repaired", "waystone_lit"]:
-		strips[name] = {"box": lit_e["rect"] if name == "waystone_lit" and stone_glows else r, "frames": 1, "fps": 1.0}
+		strips[name] = {"box": lit_e["rect"] if name == "waystone_lit" and glows else r, "frames": 1, "fps": 1.0}
 	var low: Array = e.get("low", [0, int(r[2]) - 1])
-	return {"sheet": sheet, "strips": strips, "foot": [int(e["stands_x"]), int(e["foot"][1])],
+	return {"sheet": sheet, "glows": glows, "strips": strips, "foot": [int(e["stands_x"]), int(e["foot"][1])],
 		"shadow": Vector2(float(int(low[1]) - int(low[0])) * 0.5 + 4.0, 5.0)}
 
 
@@ -744,6 +802,7 @@ func _show() -> void:
 			pip_actor.play("idle")
 		if pip >= 2 and pip_shape == null:
 			pip_shape = _solid(pip_home(), Vector2(10, 4) * UNIT)
+		_place_pip()
 	if stone != null and not mending:
 		stone.play("waystone_lit" if lit("watchpost") else "waystone_broken")
 		_glow_stone()
@@ -754,6 +813,8 @@ func _show() -> void:
 func _quiet() -> void:
 	if foes == null or not has_stone() or not lit(str(plan["stone"]["id"])):
 		return
+	if game != null and "watchpost" in game and game.watchpost != null and game.watchpost.ok():
+		return                     # (the goblin caravan comes and goes as watchpost.gd says)
 	var g := int(plan["stone"].get("group", -1))
 	if g >= 0:
 		foes.quiet[g] = true
@@ -775,18 +836,19 @@ func cage_words() -> String:
 	return "Break the cage" if roost_clear() else "Pip's cage: clear the roost first"
 
 
-## Somebody strikes the cage (the use button, or any tool). True if the blow counted.
-func strike_cage(i: int) -> bool:
+## Somebody strikes the cage (the use button, or any tool). True if the blow counted. `worth`: how many of
+## CAGE_BLOWS it counts for (the use button one; a tool's slow swing what tools.gd `worth` says, version 141).
+func strike_cage(i: int, worth := 1.0) -> bool:
 	if pip != 0 or cage == null or cage.anim == "break":
 		return false
 	if not roost_clear():
 		_tell(i, "Clear the roost first")
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
-	cage_hits += 1
+	cage_hits = minf(cage_hits + worth, float(int(CAGE_BLOWS)))      # (never more than it takes: a slow swing may count past it)
 	Sfx.play(game, "anvil", -12.0, 1.7)
 	Sfx.play(game, "click", -6.0, 0.8)
-	if cage_hits < int(CAGE_BLOWS):
+	if cage_hits < float(int(CAGE_BLOWS)) - 0.001:
 		cage.play("hit", false, true)
 		return true
 	# It gives way: the floor swings down and Pip drops out.
@@ -830,14 +892,22 @@ func smith_will_say(id: String) -> void:
 	smith_queue.append(id)
 
 
+## Has nobody found the keeper's journal yet (watchpost.gd)? Without the ruin, has nobody mended the waystone there?
+func _journal_unseen() -> bool:
+	var post = game.watchpost if game != null and "watchpost" in game else null
+	return str(post.journal) == "" if post != null and post.ok() else not lit("watchpost")
+
+
 func _tick_smith() -> void:
 	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
-	if smith != null and smith_at != Vector2.INF and LandLight.dark() and not lit("watchpost") and _near(smith_at, SMITH_HEARS):
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _journal_unseen() and _near(smith_at, SMITH_HEARS):
 		smith_will_say("smith_watchpost")
 	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
 		return
 	if "hall" in game and game.hall != null and game.hall.is_open:
 		return
+	if "room" in game and game.room != null and game.room.anybody():
+		return                       # (he speaks once they are up again)
 	var id := str(smith_queue.pop_front())
 	found["said_" + id] = true
 	var parts := box_lines(Voice.text(id))
@@ -882,11 +952,187 @@ func talk(i: int) -> void:
 			pip = 3
 			if new_look():
 				cheer_base = BASE_CHEER
+			found["room_asked"] = true
 			loot.say("Quest done: Smoke over the Canyon")
 			Sfx.play(game, "pickup", -8.0, 1.0)
 			game.save_now())
 	elif pip >= 3 and not shop.is_open:
-		shop.open(i)
+		if _shaft_seen():
+			found["shaft_warned"] = true
+			_say(SHAFT_LINES, [], func(): game.save_now())
+		elif not shop_open():
+			_say(room_words(), [])
+		elif room_bed >= 0 and not found.has("room_thanks"):
+			found["room_thanks"] = true
+			_say([ROOM_THANKS], [], func(): shop.open(i))
+		elif room_bed < 0 and not found.has("room_asked"):
+			found["room_asked"] = true
+			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i))
+		else:
+			shop.open(i)
+
+
+## The Old Quarry's boarded shaft (deep_quarry.gd). The Bible: "Pip warns about it": once, the first time he is spoken to
+## after somebody has seen it, while what lives down there is still there. (Claude's words, not voiced.)
+const SHAFT_LINES := ["You saw the boarded shaft at the old quarry? Leave it boarded. Something long lives under there, and it goes through stone like I go through soup.",
+	"If you must go down, go with bronze in your hands. Nothing less breaks that rock. Nothing less hurts what's behind it."]
+
+
+func _shaft_seen() -> bool:
+	return "deep" in game and game.deep != null and game.deep.warns() and not found.has("shaft_warned")
+
+
+# --- His room (helpers.gd) --------------------------------------------------------------------
+
+## The players' building (build.gd), or null.
+func _homes():
+	return game.homes if game != null and "homes" in game else null
+
+
+## Is his shop open? Not until he has a room, and not while a part of it is missing.
+func shop_open() -> bool:
+	return pip >= 3 and (ROOM_FREE >= 1 or kept_open or room_bed >= 0 and room_ok)
+
+
+## What he says while his shop is shut: what the room still needs.
+func room_words() -> Array:
+	var homes = _homes()
+	if homes != null and room_bed >= 0:
+		return [ROOM_BROKEN % Helpers.missing_words("pip", Helpers.look(homes, "pip", homes.tile_at(room_bed)))]
+	var best := Helpers.started(_rooms)
+	if best.is_empty():
+		return [ROOM_NONE, ROOM_PARTS]
+	return [ROOM_LACKS % Helpers.missing_words("pip", best)]
+
+
+func _tick_room(delta: float) -> void:
+	var homes = _homes()
+	if homes == null or pip < 3:
+		room_lacks = []
+		return
+	if _moving > 0.0:
+		var was := _moving
+		_moving = maxf(_moving - delta, 0.0)
+		if was > MOVE_TIME * 0.5 and _moving <= MOVE_TIME * 0.5:
+			room_tile = _move_to
+			_place_pip()
+			if room_tile.x >= 0:
+				cheer_base = BASE_CHEER
+				Sfx.play(game, "pickup", -8.0, 1.0)
+		if pip_actor != null:
+			pip_actor.modulate.a = absf(_moving / (MOVE_TIME * 0.5) - 1.0)
+	elif int(homes.touched) != _room_seen:
+		_look_at_rooms(homes)
+	_list_due -= delta
+	if _list_due <= 0.0:
+		_list_due = 0.25
+		room_lacks = _list(homes)
+
+
+## Something was built, taken down or dug: is there a room for him, and is his own still whole?
+func _look_at_rooms(homes) -> void:
+	var opening := _room_seen < 0 and room_bed >= 0        # (the world was just opened, with him in his room)
+	_room_seen = int(homes.touched)
+	_rooms = Helpers.rooms(homes, "pip")
+	var home := Helpers.home(_rooms, room_bed)
+	room_ok = not home.is_empty()
+	if room_ok:
+		var new_room := room_bed < 0
+		room_bed = int(home["bed"])
+		homes.lived_in = {room_bed: NAME}
+		if room_tile.x < 0 or not (home["tiles"] as Dictionary).has(homes.key(room_tile)) or homes.stands(room_tile):
+			var to := Helpers.stand(homes, home)
+			_go_to(homes, to if to.x >= 0 else homes.tile_at(room_bed), opening)
+		if new_room:
+			loot.say("Pip's room is done. He is moving in, and his shop is open.")
+			game.save_now()
+		if int(home["special"]) >= 0 and not found.has("rug"):
+			_take_rug()
+			cheer_base = BASE_CHEER
+			loot.say("Pip teaches you bronze: the smelter mixes bronze bars now.")
+			if game.ui != null and not game.ui.busy():
+				_say([RUG_THANKS], [])
+			game.save_now()
+		return
+	# (A land laid out again spoiled his room, not the players: he goes on selling.)
+	if opening and "relaid" in game and bool(game.relaid):
+		kept_open = true
+	if room_bed >= 0 and str((homes.things.get(room_bed, {}) as Dictionary).get("id", "")) != "bedroll":
+		# His bed is gone: back to the cave mouth.
+		room_bed = -1
+		homes.lived_in = {}
+		_go_to(homes, Vector2i(-1, -1), opening)
+
+
+func _go_to(homes, tile: Vector2i, now: bool) -> void:
+	homes.standers = {homes.key(tile): true} if tile.x >= 0 else {}
+	if now:
+		room_tile = tile
+		_place_pip()
+		return
+	_move_to = tile
+	_moving = MOVE_TIME
+
+
+## He, what stops you at his feet, and where he is spoken to, all where he lives.
+func _place_pip() -> void:
+	if pip < 2:
+		return
+	if pip_actor != null:
+		pip_actor.position = pip_home() - Vector2(0, SORT_BIAS)
+	if pip_shape != null:
+		pip_shape.position = pip_home() - Vector2(0, 2.0 * UNIT)
+	if not pip_entry.is_empty():
+		pip_entry["at"] = pip_home()
+
+
+## The goat-hide rug is on his floor: everybody playing knows bronze.
+func _take_rug() -> void:
+	found["rug"] = true
+	for k in loot.purses.size():
+		for id in BLUEPRINTS:
+			loot.learn(k, str(BLUEPRINTS[id]["learn"]))
+
+
+## He lays the rug he was given in his room, on the free floor nearest to where he stands. (Nothing if there is none.)
+func _lay_rug() -> void:
+	var homes = _homes()
+	if homes == null or not room_ok or room_bed < 0:
+		return
+	var tiles: Array = (Helpers.look(homes, "pip", homes.tile_at(room_bed))["tiles"] as Dictionary).keys()
+	var from := Vector2(room_tile)
+	tiles.sort_custom(func(a, b):
+		var da := Vector2(homes.tile_at(int(a))).distance_to(from)
+		var db := Vector2(homes.tile_at(int(b))).distance_to(from)
+		return da < db or da == db and int(a) < int(b))
+	for k in tiles:
+		if tiles.has(int(k) + 1) and homes.put(RUG, homes.tile_at(int(k))) == "":
+			return
+
+
+## The list of his room's parts for the screen: [] unless somebody is at it. While his shop waits for the room: with a
+## piece or the Builder's Tool in hand, or in a closed room with one of his things. Where it is open without a room:
+## only in a closed room with a bedroll in it.
+func _list(homes) -> Array:
+	if shop_open() and not (kept_open and room_bed < 0):
+		return []
+	var show := false
+	var room := {}
+	for i in players.size():
+		if not is_instance_valid(players[i]):
+			continue
+		var tile: Vector2i = homes.tile_of(players[i].global_position)
+		for r in _rooms:
+			if (r["tiles"] as Dictionary).has(homes.key(tile)) and (not kept_open or (r["done"] as Dictionary).has("bedroll")):
+				show = true
+				room = r
+		if not kept_open and str(homes._held(i)) != "":
+			show = true
+	if not show:
+		return []
+	if room.is_empty():
+		room = Helpers.started(_rooms)
+	return Helpers.parts("pip").map(func(p): return [str(Helpers.WORDS[p][0]), (room.get("done", {}) as Dictionary).has(p)])
 
 
 func _say(lines: Array, spoken: Array, done := Callable()) -> void:
@@ -913,6 +1159,16 @@ func ware() -> String:
 	return str(Accessories.POOL[posmod(int(map.seed_value) + level, Accessories.POOL.size())])
 
 
+## The second accessory, once Rattlecrown has been beaten ("after the boss: two accessories"): half the list on from the
+## first, so it is never the same one. "" before.
+func second_ware() -> String:
+	var first := ware()
+	if first == "" or not Wares.after_boss(self):
+		return ""
+	var n: int = Accessories.POOL.size()
+	return str(Accessories.POOL[(Accessories.POOL.find(first) + n / 2) % n])
+
+
 ## The piece of scrap armour player i is offered: the first of Armour.ORDER they have not got ("" if they have all).
 func armour_for(i: int) -> String:
 	if game == null or not ("gear" in game) or game.gear == null:
@@ -921,6 +1177,24 @@ func armour_for(i: int) -> String:
 		if not game.gear.owns_piece(i, str(id)):
 			return str(id)
 	return ""
+
+
+## What he says as his shop opens. The second time it does, once in a world, he tells of the stone by the Quarry (the
+## Bible's approved line, spoken), unless it is mended by then.
+const STONE_TIP := "There's an old stone out by the quarry. Fix it and you won't wear your boots out."
+
+func greeting() -> String:
+	if not found.has("shop_seen"):
+		found["shop_seen"] = true
+		return SHOP_LINE
+	if not found.has("stone_tip") and _ways() != null and _ways().by_id("quarry") != null and not lit("quarry"):
+		found["stone_tip"] = true
+		Voice.say(game, "pip_waystone")
+		return STONE_TIP
+	var want: String = game.errands.greeting(shop.who) if game != null and "errands" in game and game.errands != null else ""
+	if want != "":
+		return want
+	return SHOP_LINE
 
 
 ## What a thing costs at Pip's.
@@ -933,6 +1207,10 @@ func price(item: String) -> int:
 		return int(Armour.PRICE.get(item, 0))
 	if item == "potion":
 		return int(POTION_PRICE)
+	if item == "shovel":
+		return int(SHOVEL_PRICE)
+	if Wares.has(item):
+		return Wares.price(item)
 	return int(TIN_PRICE) if item == "tin_bar" else int(COPPER_PRICE)
 
 
@@ -953,17 +1231,33 @@ func buy(i: int, item: String) -> String:
 					Voice.say(game, "pip_bronze")
 				return RUG_LINE
 			tools.bag_of(i).take(RUG, 1)
-			found["rug"] = true
-			for k in loot.purses.size():
-				loot.learn(k, what)
+			_take_rug()
+			_lay_rug()
 		loot.learn(i, what)
 		return ""
 	if Accessories.has(item) and loot.owns(i, item):
 		return "You have one. A second would do nothing more."
 	if Armour.has(item) and game != null and "gear" in game and game.gear != null and game.gear.owns_piece(i, item):
 		return "You have one. A second would do nothing more."
+	if item == "shovel" and tools.bag_of(i).count(item) > 0:
+		return "You have one. A second would do nothing more."
+	if Wares.has(item) and Wares.owns(self, i, item):
+		return "You have one. A second would do nothing more."
+	if Wares.SEWN.has(item):
+		var lacks: String = Wares.lacks(tools.bag_of(i), item)
+		if lacks != "":
+			return "Bring him %s." % lacks
+		Wares.sew(self, i, item)
+		if "errands" in game and game.errands != null and game.errands.sewed(i):
+			shop.line = game.errands.PIP["hide_done"]
+		return ""
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
+	if item == "cache_map":           # (nothing to carry: the cross goes on everybody's map)
+		if not Wares.maps(self) or not Wares.mark(self):
+			return "He knows of no more."
+		purse.coins = int(purse.coins) - cost
+		return ""
 	if tools.bag_of(i).room(item) < 1:
 		return "Your inventory is full."
 	purse.coins = int(purse.coins) - cost
@@ -971,6 +1265,13 @@ func buy(i: int, item: String) -> String:
 	if Accessories.has(item) and game != null and "gear" in game and game.gear != null:
 		game.gear.nudge(i)
 	return ""
+
+
+## Does he offer player i a shovel? Once Nib has been won or a cache found some other way (nib.gd: the Dowsing Rod, his
+## own map), to whoever has none.
+func shovel_for(i: int) -> bool:
+	var den = game.den if game != null and "den" in game else null
+	return den != null and den.nib != null and (den.nib.won or den.nib.crosses().size() > 0 or Wares.maps(self)) and tools != null and tools.bag_of(i).count("shovel") < 1
 
 
 ## The blueprints player i is offered: those that teach what they do not know yet.
@@ -986,12 +1287,16 @@ func blueprints_for(i: int) -> Array:
 
 ## What a thing in his stock is called, and one line about it.
 static func ware_name(item: String) -> String:
+	if Wares.SEWN.has(item):
+		return str(Wares.SEWN[item]["name"])
 	return str(BLUEPRINTS[item]["name"]) if BLUEPRINTS.has(item) else Bag.name_of(item)
 
 
 static func ware_text(item: String) -> String:
 	if BLUEPRINTS.has(item):
 		return str(BLUEPRINTS[item]["text"])
+	if Wares.SEWN.has(item):
+		return str(Wares.SEWN[item]["text"])
 	if Armour.has(item):
 		return "%s Defence %d." % [Armour.text_of(item), Armour.defence_of(item)]
 	return Bag.text_of(item)
@@ -1028,9 +1333,9 @@ func crown_words(i: int) -> String:
 	if not kept.has("horn_body"):
 		lacks.append("The body: the big brute in the old quarry has it.")
 	if not kept.has("horn_bell"):
-		lacks.append("The bell: the white hound wears it, out in the far hills.")
+		lacks.append("The bell: the scrap caravan has it. It camps at the old Watchpost by day.")
 	if not kept.has("horn_mouthpiece"):
-		lacks.append("The mouthpiece: the best thrower at the roost. You have met.")
+		lacks.append("The mouthpiece: the white hound has it, deep in its den in the snow.")
 	if lacks.is_empty():
 		if his != null:
 			return "That is all three! Take them down to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
@@ -1038,7 +1343,7 @@ func crown_words(i: int) -> String:
 	if his != null and int(his.beaten) > 0:
 		# (Said shorter: by now you know where they are.)
 		var short: Array = []
-		for pair in [["horn_body", "the body from the quarry brute"], ["horn_bell", "the bell from the white hound"], ["horn_mouthpiece", "the mouthpiece from the roost"]]:
+		for pair in [["horn_body", "the body from the quarry brute"], ["horn_bell", "the bell from the caravan at the Watchpost"], ["horn_mouthpiece", "the mouthpiece from the white hound"]]:
 			if not kept.has(pair[0]):
 				short.append(pair[1])
 		var last := str(short.pop_back())
@@ -1052,58 +1357,54 @@ func lit(id: String) -> bool:
 	return bool(stones.get(id, false))
 
 
-## How many copper bars the whole squad carries.
-func copper() -> int:
-	var n := 0
-	if tools != null:
-		for i in players.size():
-			n += int(tools.bag_of(i).count("copper_bar"))
-	return n
+## The game's other waystones (waystones.gd), or null.
+func _ways():
+	return game.waystones if game != null and "waystones" in game else null
+
+
+## What the Watchpost's stone takes to mend (waystone_plan.gd: by how far from the forge it stands).
+func stone_needs() -> Dictionary:
+	return StonePlan.cost(str(plan["stone"]["id"]), plan["stone"]["tile"])
 
 
 func stone_words(_i: int) -> String:
 	if not has_stone():
 		return ""
 	if lit(str(plan["stone"]["id"])):
-		return "Travel to the forge"
-	return "Mend the waystone: %d copper bars" % int(REPAIR_COPPER)
+		return _ways().leave_words(str(plan["stone"]["id"])) if _ways() != null else "Travel to the forge"
+	return "Mend the waystone: %s" % StonePlan.words(stone_needs(), Bag, ", ")
 
 
 func use_stone(i: int) -> void:
 	if not has_stone() or mending or not travel.is_empty():
 		return
-	if lit(str(plan["stone"]["id"])):
-		go(forge_spot(), i)
-	else:
+	if not lit(str(plan["stone"]["id"])):
 		mend(i)
+	elif _ways() != null:
+		_ways().leave(str(plan["stone"]["id"]), i)
+	else:
+		go(forge_spot(), i)
 
 
-## Player i mends the waystone with the squad's copper (their own bars first). False if there is not enough.
+## Player i mends the waystone with what the squad carries (their own things first). False if there is not enough.
 func mend(i: int) -> bool:
 	if not has_stone() or lit(str(plan["stone"]["id"])):
 		return false
-	var need := int(REPAIR_COPPER)
-	if copper() < need:
-		loot.say("The waystone needs %d copper bars. %s %d." % [need, "You have" if players.size() < 2 else "The squad has", copper()])
+	var need := stone_needs()
+	if not StonePlan.pay(tools, players, i, need):
+		loot.say("Not enough yet. %s" % StonePlan.have_words(tools, players, need, Bag))
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
-	var order: Array = [i]
-	for k in players.size():
-		if k != i:
-			order.append(k)
-	for k in order:
-		var bag = tools.bag_of(k)
-		var n := mini(int(bag.count("copper_bar")), need)
-		if n > 0:
-			bag.take("copper_bar", n)
-			need -= n
 	stones[str(plan["stone"]["id"])] = true
 	found["watch"] = true
 	mending = true
 	stone.play("waystone_repair", false, true)
-	Sfx.play(game, "anvil", -8.0, 1.2)
-	Music.sting(game, "sting_waystone")     # (version 136)
-	Sfx.play(game, "pickup", -10.0, 0.8)
+	if _ways() != null:
+		_ways().lit_up(stone_feet())      # (its sounds, and the map's fog clearing round it)
+	else:
+		Sfx.play(game, "anvil", -8.0, 1.2)
+		Music.sting(game, "sting_waystone")     # (version 136)
+		Sfx.play(game, "pickup", -10.0, 0.8)
 	loot.say("Quest done: Light the Watch")
 	_quiet()
 	if game != null:
@@ -1137,11 +1438,18 @@ func go(to: Vector2, i := 0) -> bool:
 	return true
 
 
-## From the forge's screen: to the waystone.
+## From the forge's screen: to a waystone (with more than one lit, the player chooses which).
 func go_to_stone(i := 0) -> bool:
+	if _ways() != null:
+		return _ways().leave("forge", i)
 	if not has_stone() or not lit(str(plan["stone"]["id"])):
 		return false
 	return go(stone_spot(), i)
+
+
+## Is any waystone lit, so that the forge can send the squad to it?
+func any_stone_lit() -> bool:
+	return _ways().any_lit() if _ways() != null else has_stone() and lit(str(plan["stone"]["id"]))
 
 
 func travelling() -> bool:
@@ -1153,17 +1461,19 @@ func _arrive() -> void:
 	for p in players:
 		if is_instance_valid(p):
 			n += 1
+	# (Version 146: on open ground beside the stone, not behind whatever happens to stand in front of it: landing.gd.)
+	var spots: Array = Landing.places(game, travel["to"], n)
 	var k := 0
 	for p in players:
 		if not is_instance_valid(p):
 			continue
-		p.global_position = (travel["to"] as Vector2) + Vector2((float(k) - float(n - 1) * 0.5) * 28.0, 0.0)
+		p.global_position = spots[k]
 		p.velocity = Vector2.ZERO
 		p.reset_physics_interpolation()
 		k += 1
 	if game != null:
 		game.rig.snap()
-		game.land.prime()
+		game.land.jumped()          # (version 145: covered until it is painted; `prime` stood the game still meanwhile)
 		game._swallow_presses()
 		if game.ui != null:
 			game.ui.fade_in(FADE_IN)
@@ -1176,6 +1486,7 @@ func tick(delta: float) -> void:
 	clock += delta
 	_tick_quests(delta)
 	_tick_smith()
+	_tick_room(delta)
 	for a in [cage, pip_actor, stone, fire, smith] + fires + camp:
 		if a != null:
 			a.step(delta)
@@ -1185,7 +1496,8 @@ func tick(delta: float) -> void:
 	if smoke != null:
 		smoke.visible = smoking()
 		if smoke.visible:
-			smoke.queue_redraw()
+			if smoke_near():
+				smoke.queue_redraw()
 			# Nobody is lost in it: while somebody stands in the column it thins to see-through (looks only).
 			var thin := 1.0 if players.any(func(q): return is_instance_valid(q) and in_smoke(q.global_position)) else 0.0
 			smoke.modulate.a = move_toward(smoke.modulate.a, lerpf(1.0, SMOKE_THIN, thin), delta * 3.0)
@@ -1258,14 +1570,19 @@ func tick(delta: float) -> void:
 
 ## The painted lit waystone's spiral is a light of its own (batch 3): never dimmed by the dark while it is lit.
 func _glow_stone() -> void:
-	if stone == null or not stone_glows:
+	if stone != null:
+		glow(stone, stone_glows)
+
+
+func glow(a: Actor, glows: bool) -> void:
+	if not glows:
 		return
-	if stone.anim == "waystone_lit":
-		if not stone.is_in_group("unlit"):
-			stone.add_to_group("unlit")
-			stone.modulate = Color.WHITE
-	elif stone.is_in_group("unlit"):
-		stone.remove_from_group("unlit")
+	if a.anim == "waystone_lit":
+		if not a.is_in_group("unlit"):
+			a.add_to_group("unlit")
+			a.modulate = Color.WHITE
+	elif a.is_in_group("unlit"):
+		a.remove_from_group("unlit")
 
 
 func _near(at: Vector2, far: float) -> bool:
@@ -1344,6 +1661,16 @@ func _draw_puffs(ci: CanvasItem, foot: Vector2, px: float, list: Array) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Can any of the column be on the screen? (About 130 puffs are placed and drawn for it, so only then.)
+func smoke_near() -> bool:
+	if smoke == null or not smoke.is_inside_tree():
+		return false
+	var on := smoke.get_global_transform_with_canvas()
+	var tall := (COLUMN_RISE * SMOKE_LIFE + 40.0) * UNIT
+	var out := (1.5 * SMOKE_LIFE + COLUMN_SPREAD.z + 40.0) * UNIT
+	return smoke.get_viewport_rect().grow(32.0).intersects(on * Rect2(-out, -tall, out * 2.0, tall + 40.0 * UNIT))
+
+
 func draw_plume(ci: CanvasItem) -> void:
 	# Embers first, under the smoke: while the fire burns, a few sparks in its own colours go up off it, a pixel each,
 	# and die out within about 20 pixels.
@@ -1406,13 +1733,14 @@ func column(now: float, until := INF) -> Array:
 	var ages: Array = smoke_book().get("ages_at_s", [])
 	var up := UNIT / smoke_px()       # (1 in the old look, 2.5 in the new)
 	var all: Array = []
-	for j in [-2, -1, 0, 1, 2]:
-		var phase: float = COLUMN_EVERY * float([0.0, 0.6, 0.3, 0.8, 0.45][j + 2])
-		var newest := floori((minf(now, until) - phase) / COLUMN_EVERY)
-		var oldest := floori((now - SMOKE_LIFE - phase) / COLUMN_EVERY) + 1
-		for k in range(oldest, newest + 1):
-			var age := now - (float(k) * COLUMN_EVERY + phase)
-			if age < 0.0 or age >= SMOKE_LIFE:
+	var newest := ceili(minf(now, until) / COLUMN_EVERY)
+	var oldest := floori((now - SMOKE_LIFE) / COLUMN_EVERY) - 1
+	for k in range(oldest, newest + 1):
+		for s in STRANDS:              # (in the order their puffs are made, so the list comes out oldest first)
+			var j: int = s[0]
+			var made := float(k) * COLUMN_EVERY + COLUMN_EVERY * float(s[1])
+			var age := now - made
+			if age < 0.0 or age >= SMOKE_LIFE or made > until:
 				continue
 			if j != 0 and posmod(k * 7 + j * 3, 5 if absi(j) == 1 else 3) == 0:
 				continue
@@ -1429,10 +1757,7 @@ func column(now: float, until := INF) -> Array:
 							frame = n
 			var out := float(j) * 0.5 * minf(COLUMN_SPREAD.x + COLUMN_SPREAD.y * age, COLUMN_SPREAD.z)
 			var at := (Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age) * up).round()
-			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3), age])
-	all.sort_custom(func(a, b): return float(a[4]) > float(b[4]))
-	for q in all:
-		q.resize(4)
+			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3)])
 	return all
 
 
@@ -1591,6 +1916,8 @@ func hud_corners() -> Array:
 	var track := track_rect()
 	if track.size.y > 0.0:
 		out.append(track.grow(4.0))
+	if list_rect().size.y > 0.0:
+		out.append(list_rect().grow(4.0))
 	return out
 
 
@@ -1617,9 +1944,14 @@ func quests() -> Array:
 		if n >= 3:
 			text = "You have all three pieces of the Warhorn. Making it is not built in this land."
 		out.append({"id": "crown", "name": "The Scrap Crown", "text": text})
+	if pip >= 3 and not shop_open():
+		var best := Helpers.started(_rooms)
+		out.push_front({"id": "room", "name": "A Place to Stay", "text": "Pip needs a room: %s." % Helpers.missing_words("pip", best)})
 	if has_stone() and found.has("watch") and not lit(str(plan["stone"]["id"])):
-		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %d copper bars (%s %d)." \
-			% [int(REPAIR_COPPER), "you have" if players.size() < 2 else "the squad has", copper()]})
+		out.append({"id": "watch", "name": "Light the Watch", "text": "Mend the waystone at the Keeper's Watchpost: %s." \
+			% StonePlan.count_words(tools, players, stone_needs(), Bag)})
+	if game != null and "pages" in game and game.pages != null and not game.pages.quest().is_empty():
+		out.append(game.pages.quest())
 	return out
 
 
@@ -1633,7 +1965,7 @@ func world_data() -> Dictionary:
 		if bool(stones[id]):
 			mended.append(str(id))
 	mended.sort()
-	return {"folk": {"pip": pip, "stones": mended, "found": seen}}
+	return {"folk": {"pip": pip, "stones": mended, "found": seen, "room": room_bed, "kept_open": kept_open}}
 
 
 func set_world_data(d) -> void:
@@ -1642,11 +1974,24 @@ func set_world_data(d) -> void:
 	stones = {}
 	found = {}
 	cage_hits = 0
+	room_bed = -1
+	room_tile = Vector2i(-1, -1)
+	room_ok = false
+	kept_open = false
+	_room_seen = -1
+	_rooms = []
+	_moving = 0.0
 	if f is Dictionary:
 		if f.get("pip") is int or f.get("pip") is float:
 			pip = clampi(int(f["pip"]), 0, 3)
 		if pip == 1:
 			pip = 2               # he has had time to walk
+		if pip >= 3 and not f.has("room"):
+			kept_open = true      # (a world from before there were rooms: his shop was open)
+		if pip >= 3 and (f.get("room") is int or f.get("room") is float):
+			room_bed = int(f["room"])
+		if f.get("kept_open") is bool:
+			kept_open = f["kept_open"]
 		if f.get("stones") is Array:
 			for id in f["stones"]:
 				if id is String:
@@ -1684,15 +2029,18 @@ func aim() -> String:
 			return "Meet Pip at the cave mouth."
 		return "Follow the smoke on the horizon." if has_roost() else "Find the stone-throwers' roost."
 	var c = crown()
+	var q: Dictionary = c.quest(pieces()) if c != null else {}
+	# (His room first; never in the way of a fight with Rattlecrown that is open, or of what he left.)
+	if not shop_open() and (c == null or not (c.gate_open or c.fighting() or str(q.get("id", "")) in ["hoard", "twice"])):
+		return ROOM_AIM
 	if c == null:
 		return "Find a way into the Scrapyard."
-	var q: Dictionary = c.quest(pieces())
 	if q.is_empty():
-		return ""
+		return game.light_on.AIM if game != null and "light_on" in game and game.light_on != null and game.light_on.leads() else ""
 	if str(q["id"]) == "hoard":
 		return "Open the King's hoard."
 	if str(q["id"]) == "twice":      # (version 124: his rings, until they are handed in)
-		return "Take Rattlecrown's rings to the forge."
+		return "Return to the forge."      # (the Bible's line; not what he wore, so the smith's shock at the thread stays)
 	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
 		return "Defeat Rattlecrown."
 	return "Find a way into the Scrapyard."
@@ -1727,13 +2075,18 @@ func aim_rect() -> Rect2:
 	return Rect2(right - w, top, w, 8.0 + 12.0 * float(lines.size()))
 
 
+## Is the forge room (forge_room.gd) where the goal would be on the screen?
+func _room_there() -> bool:
+	return game != null and "room" in game and game.room != null and game.room.over_map()
+
+
 func _draw_aim() -> void:
 	if _quests_mode == "none":
 		return
 	var lines := aim_lines()
 	if lines.is_empty():
 		return
-	if Hud.covered:      # (version 135: it hides while a menu is open)
+	if Hud.covered or _room_there():      # (version 135: it hides while a menu is open)
 		return
 	# The no-plates look (version 135): the words on a soft shade, a pale diamond before them.
 	var r := aim_rect()
@@ -1741,6 +2094,37 @@ func _draw_aim() -> void:
 	Plain.diamond(panel, r.position + Vector2(8, 8), 3.0, Plain.HEAD)
 	for n in lines.size():
 		Plain.text(panel, r.position + Vector2(15, 2.0 + 12.0 * float(n)), str(lines[n]))
+	_draw_list()
+
+
+## The list of Pip's room's parts, under the goal while somebody is at it (`_list`): no size when it is not shown.
+func list_rect() -> Rect2:
+	if room_lacks.is_empty() or not Hud.fresh(players.size()):
+		return Rect2()
+	var w := Plain.width("PIP'S ROOM", "bold")
+	for row in room_lacks:
+		w = maxf(w, 13.0 + Plain.width(str(row[0])))
+	w = ceilf(w) + 14.0
+	var over := aim_rect()
+	return Rect2(over.end.x - w, over.end.y + 4.0, w, 19.0 + 12.0 * float(room_lacks.size()))
+
+
+func _draw_list() -> void:
+	var r := list_rect()
+	if r.size.y <= 0.0:
+		return
+	Plain.shade(panel, r, 120.0 / 255.0)
+	Plain.text(panel, r.position + Vector2(7, 2), "PIP'S ROOM", "bold", Plain.BRONZE_HEAD)
+	for n in room_lacks.size():
+		var done := bool(room_lacks[n][1])
+		var at := r.position + Vector2(7.0, 17.0 + 12.0 * float(n))
+		# (A tick when it is there, an empty box while it is not: not told by the colour alone.)
+		if done:
+			for px in [[0, 4], [1, 5], [2, 6], [3, 5], [4, 4], [5, 3], [6, 2]]:
+				panel.draw_rect(Rect2(at + Vector2(float(px[0]), float(px[1])), Vector2(1, 2)), Plain.TEAL_WORD)
+		else:
+			panel.draw_rect(Rect2(at + Vector2(0.5, 2.5), Vector2(6, 6)), Plain.DIM, false, 1.0)
+		Plain.text(panel, at + Vector2(12, 0), str(room_lacks[n][0]), "text", Plain.TEAL_WORD if done else Plain.CREAM)
 
 
 ## Where the quests are listed: the top right corner, or under the second player's bars; under the small map
@@ -1780,7 +2164,7 @@ func _draw_hud() -> void:
 		_draw_aim()
 		return
 	var at := track_at()
-	if _quests_mode == "none":
+	if _quests_mode == "none" or _room_there():
 		return
 	for q in quests():
 		var lines: Array = Shop.lines_of(pix, str(q["text"]), Art.TEXT_SIZE, TRACK_W - 12.0) if _quests_mode == "all" else []

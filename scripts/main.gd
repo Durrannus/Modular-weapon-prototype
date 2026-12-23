@@ -49,12 +49,14 @@ const SPAWNABLE := [
 	["scrap_brute_elite", "Elite brute", "Every third attack is a shield bash"],
 	["shaman_elite", "Elite shaman", "Wards another goblin"],
 	["rattlecrown", "Rattlecrown", "The Highlands' boss, on his feet"],
+	["wyrm", "Shale Wyrm", "The boss under the Old Quarry: weaves, bursts up, spits"],
 	["boar", "Moor boar", "Paws the ground, then charges"],
 	["badger", "Peat badger", "Bites; hurt, it digs in and is gone"],
 	["capercaillie", "Capercaillie", "Never fights: runs off flapping"],
 	["rock_hare", "Rock hare", "Bolts from you in bursts; leaves a small hide and gut"],
 	["ptarmigan", "Ptarmigan", "Bursts up and flies off; leaves feathers"],
 	["goat", "Mountain goat", "Walks off, runs once hit; leaves a large hide and a horn"],
+	["ore_mite", "Ore mite", "A cave beetle: crouches, then snaps"],
 	["dummy", "Training dummy", "Never moves, shows your damage"],
 ]
 var home_dummy = null        # the dummy the room starts with ("Remove every enemy" leaves it)
@@ -135,7 +137,7 @@ func _swap_weapon(i: int) -> void:
 func _swap_key_player() -> int:
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_RIGHT_STICK):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "swap_weapon"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_B):
 			return i
@@ -291,6 +293,9 @@ func spawn_enemies(kind: String, count := 1) -> Array:
 			e.room = ARENA
 			e.show_bar = true
 			e.wake()
+		if kind == "wyrm":
+			e.home = ARENA.get_center()      # (the round it fights in, clear of the walls)
+			e.room = 420.0
 		if kind != "dummy":
 			e.died.connect(_on_enemy_died)
 		out.append(e)
@@ -530,7 +535,8 @@ func _draw_tiles(ci: CanvasItem) -> void:
 # takes it out.
 
 const ARENA_BOSSES := [["guardian", "The forge guardian", "The tutorial cave's boss, awake at once in this room."],
-	["rattlecrown", "Rattlecrown", "The Highlands' boss, on his feet (his phase 2), in this room."]]
+	["rattlecrown", "Rattlecrown", "The Highlands' boss, on his feet (his phase 2), in this room."],
+	["wyrm", "The Shale Wyrm", "The boss under the Old Quarry, in this room."]]
 
 func boss_fights() -> Array:
 	var out: Array = []

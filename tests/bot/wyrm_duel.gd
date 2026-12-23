@@ -1,0 +1,208 @@
+extends SceneTree
+## The computer fights the Shale Wyrm in its own round, with whole weapons of one metal and the best armour the anvil
+## makes, and says how long each fight took and what it cost. (The Bible: "tuned around full bronze".) Not a check: it
+## measures. A line for each fight, then a table: the middle of the fights of each weapon.
+##   godot --headless --path . --fixed-fps 60 -s tests/bot/wyrm_duel.gd -- [kinds=sword,bow] [metal=bronze] [each=3] [fair] [seed=424242] [heads=all] [meters=off] [armour=copper]
+## It plays as somebody who knows the fight a little: it stays at its weapon's distance, steps out of the red rings and
+## the acid and away from the head (and not always at once: SLOW_TO), dodges now and then, and uses its rune when ready.
+## Without `fair` its health is filled up whenever it falls under half, so that every fight runs to its end.
+
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Debug := preload("res://tests/bot/debug.gd")
+const Save := preload("res://scripts/save.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
+
+const REACH := {"sword": [30.0, 56.0, 78.0], "hammer": [30.0, 58.0, 82.0], "bow": [120.0, 190.0, 300.0], "staff": [110.0, 170.0, 270.0]}
+const SLOW_TO := 0.35                # seconds before it minds a warning
+const LIMIT := 400.0
+
+var opt := {"kinds": "sword,bow,hammer,staff", "metal": "bronze", "each": "3", "seed": "424242", "heads": "first", "armour": "bronze"}
+var fair := false
+var g
+var p
+var minded := {}
+var dodged := -99
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "fair":
+			fair = true
+		elif a.contains("="):
+			opt[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if opt.get("meters", "") == "off":
+		Meters.FOCUS_PACE = 0.0
+		Meters.FORCE_BLOW = 1.0
+	Save.root = "user://scratch_wyrm_duel%d" % OS.get_process_id()
+	_run()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _run() -> void:
+	await process_frame
+	LandLight.fixed = 0.0
+	LandLight.night = 0.0
+	g = Highlands.new()
+	g.inputs = [PlayerInput.make("script")]
+	g.world_seed = int(opt["seed"])
+	g.with_foes = false
+	g.with_events = false
+	g.welcome = false
+	root.add_child(g)
+	await _frames(10)
+	p = g.players[0]
+	var dbg = Debug.new(g)
+	var rows: Array = []
+	for w in Debug.test_weapons():
+		if not opt["kinds"].split(",").has(w["kind"]) or w["source"] != "made" or w["metal"] != opt["metal"]:
+			continue
+		if opt["heads"] == "first" and rows.any(func(r): return r["kind"] == w["kind"]):
+			continue
+		var near: bool = w["kind"] in ["sword", "hammer"]
+		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]
+		for id in set_of if opt["armour"] == "bronze" else ["copper_helm", "copper_mail", "copper_boots"]:
+			dbg.give(0, id)
+			g.gear.put_on(0, id)
+		print("in %s armour, defence %d" % [opt["armour"], int(g.gear.defence(0))])
+		var all: Array = []
+		for k in int(opt["each"]):
+			seed(1000 + k * 77)
+			dbg.equip(0, w["data"])
+			await _frames(20)
+			var r: Dictionary = await _duel(w["kind"])
+			all.append(r)
+			print("%-22s %s in %5.0f s, lost %4.0f health (%d hits) %s, used its rune %d times" % [w["name"], r["end"], r["time"], r["lost"], r["hits"], r["by"], r["runes"]])
+		rows.append({"kind": w["kind"], "name": w["name"], "all": all})
+	print("")
+	for r in rows:
+		var t: Array = r["all"].map(func(x): return x["time"])
+		var l: Array = r["all"].map(func(x): return x["lost"])
+		t.sort()
+		l.sort()
+		print("MIDDLE  %-22s %4.0f s  %4.0f health of %.0f  won %d of %d" % [r["name"], t[t.size() / 2], l[l.size() / 2], p.max_hp, r["all"].filter(func(x): return x["end"] == "won").size(), r["all"].size()])
+	quit()
+
+
+func _duel(kind: String) -> Dictionary:
+	var d = g.deep
+	if d.fighting():
+		g.end_boss("wyrm")
+		await _frames(120)
+	d.beaten = false
+	d._go_to("asleep")
+	p.unhurt = false
+	g.start_boss("wyrm")
+	while d.stage == "stirring":
+		await _frames(1)
+	var w = d.wyrm
+	p.global_position += Vector2(randf_range(-110, 110), randf_range(-120, 20))     # (no two fights start the same)
+	var lost := 0.0
+	var hits := 0
+	var runes := 0
+	var last: float = p.hp
+	var end := "ran out of time"
+	var ticks := 0
+	minded = {}
+	dodged = -99
+	var by := {}                         # what it lost its health to
+	var used: float = p.ability_used[0]
+	while ticks < int(LIMIT * 60.0):
+		ticks += 1
+		_play(w, kind, ticks)
+		await physics_frame
+		if p.hp < last - 0.01:
+			lost += last - p.hp
+			hits += 1
+			var how := "acid" if last - p.hp < 8.0 else ("breach" if w.mode == "burst" else "head")
+			by[how] = roundi(float(by.get(how, 0)) + last - p.hp)
+		if p.ability_used[0] != used:
+			used = p.ability_used[0]
+			runes += 1
+		if p.is_down:
+			end = "fell"
+			break
+		if not is_instance_valid(w) or w.dead:
+			end = "won"
+			break
+		if not d.fighting():
+			end = "left it"
+			break
+		if not fair and p.hp < p.max_hp * 0.5:
+			p.hp = p.max_hp
+		last = p.hp
+	_rest()
+	await _frames(300)
+	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by}
+
+
+func _rest() -> void:
+	p.input.move = Vector2.ZERO
+	p.input.attack_held = false
+	p.input.attack_pressed = false
+	p.input.dash_pressed = false
+	p.input.ability_pressed[0] = false
+	p.input.ability_held[0] = false
+
+
+## Has it had time to see this?
+func _minds(what, now: int) -> bool:
+	if not minded.has(what):
+		minded[what] = now
+	return now - int(minded[what]) >= int(SLOW_TO * 60.0)
+
+
+func _play(w, kind: String, i: int) -> void:
+	_rest()
+	var me: Vector2 = p.global_position + Vector2(0, 8)
+	var keep: Array = REACH[kind]
+	var go := Vector2.ZERO
+	var best = null
+	for q in [w] + w.parts:
+		if is_instance_valid(q) and not q.immune and (best == null or q.foot.distance_to(me) < best.foot.distance_to(me)):
+			best = q
+	if best != null:
+		var to: Vector2 = best.global_position - p.global_position
+		var far := to.length()
+		p.input.stick_aim = to.normalized()
+		if far > keep[1]:
+			go = to.normalized()
+		elif far < keep[0]:
+			go = -to.normalized()
+		else:
+			go = to.normalized().orthogonal() * 0.3
+		if far < keep[2]:
+			p.input.attack_pressed = i % 8 == 0
+			p.input.attack_held = i % 8 < 3
+			if p.ability_ready(0):
+				p.input.ability_pressed[0] = true
+			p.input.ability_held[0] = true
+	elif me.distance_to(w.home) > 120.0:
+		go = (w.home - me).normalized() * 0.7            # (nothing to hit: back towards the middle)
+	var danger := false
+	if not w.immune and w.foot.distance_to(me) < (180.0 if w.dir.dot((me - w.foot).normalized()) > 0.8 else 95.0) and w.mode in ["weave", "burst", "off"] and w.dir.dot(me - w.foot) > -10.0:
+		if _minds("head%d.%d" % [w.step, w.hops], i):
+			var side: Vector2 = w.dir.orthogonal()
+			go = side if side.dot(me - w.foot) >= 0.0 else -side
+			danger = w.foot.distance_to(me) < 80.0
+	for m in w.marks:
+		if is_instance_valid(m) and "reach" in m and m.global_position.distance_to(me) < m.reach + 22.0 and _minds(m.get_instance_id(), i):
+			go += (me - m.global_position).normalized() * 1.6 if me.distance_to(m.global_position) > 2.0 else Vector2.RIGHT * 1.6
+			danger = danger or m.reach > 40.0
+	for q in get_nodes_in_group("acid_pools"):
+		if q.global_position.distance_to(me) < 46.0 and _minds(q.get_instance_id(), i):
+			go += (me - q.global_position).normalized() * 1.4
+	p.input.move = go.limit_length(1.0)
+	# (In real danger it lets go of everything and dodges, but not more often than about once a second.)
+	if danger:
+		p.input.attack_held = false
+		p.input.attack_pressed = false
+		if i - dodged > 55:
+			dodged = i
+			p.input.dash_pressed = true

@@ -16,11 +16,11 @@ const DIR := "res://art/voices/"
 const LINES := {
 	"pip_caged": {"who": "Pip", "db": -1.9, "when": "Caged at the Slinger Roost", "in": "folk.gd, the first time the roost is found",
 		"text": "Oi! Big one! Get me out of here and I'll make it worth your while."},
-	"pip_room": {"who": "Pip", "db": 0.7, "when": "Back at the forge, wanting a room", "in": "not yet: Pip's room is not built",
+	"pip_room": {"who": "Pip", "db": 0.7, "when": "Back at the forge, wanting a room", "in": "folk.gd MET_LINES, the end of meeting him at the cave mouth",
 		"text": "I'm not sleeping on stairs. Dig me a room, get a bed in it, and I'll open shop."},
 	"pip_bronze": {"who": "Pip", "db": 5.9, "when": "You look at the locked bronze recipe", "in": "folk.gd buy (version 137): bronze picked in his shop without a goat-hide rug",
 		"text": "Hands off, that one's for my favourite customers. And you're not one... yet. A nice goat-hide rug for my floor might change my mind."},
-	"pip_waystone": {"who": "Pip", "db": 1.2, "when": "Pointing you to the first waystone", "in": "not yet: the game's waystone is at the Watchpost, not by the quarry",
+	"pip_waystone": {"who": "Pip", "db": 1.2, "when": "Pointing you to the first waystone", "in": "his shop, the second time it opens (folk.gd greeting)",
 		"text": "There's an old stone out by the quarry. Fix it and you won't wear your boots out."},
 	"pip_rattlecrown_goal": {"who": "Pip", "db": 0.5, "when": "Setting the Rattlecrown goal", "in": "folk.gd MET_LINES, meeting him at the cave mouth",
 		"text": "Argh! Rattlecrown had me strung up like a ham! Thinks he's untouchable with that shiny crown of his. Something not right about it. Get his horn off his brutes, blow it in his ugly face... and tell him Pip says hello. Oh, and I'll take my cut of the spoils."},
@@ -40,11 +40,11 @@ const LINES := {
 		"text": "That's no ordinary fire. It feeds on memory... and it's been hungry a long time."},
 	"smith_watchpost": {"who": "The smith", "db": 6.6, "when": "Night hint about the Watchpost", "in": "folk.gd, the first night you come home to him",
 		"text": "The old watchtower on the ridge... go after dark. Some things there only show themselves at night."},
-	"smith_journal": {"who": "The smith", "db": 3.3, "when": "You bring back his journal", "in": "not yet: the journal is not in the game",
+	"smith_journal": {"who": "The smith", "db": 3.3, "when": "You bring back his journal", "in": "watchpost.gd, when the keeper's journal is handed to him",
 		"text": "...That's my hand. They broke it so he could never have it. I told them one day we'd need it to stop him. They didn't listen."},
 	"smith_crown_thread": {"who": "The smith", "db": 0.2, "when": "You bring back Rattlecrown's crown (the Twice thread)", "in": "folk.gd, as you leave the forge after handing it in",
 		"text": "Where did you find... that's a thread. One of the forge's own. Bind its essence into your weapon, and its power becomes yours. The keepers tore them out so no one could wield that kind of strength. But there are more out there, and he's searching for them too. Find them first, or this land won't survive."},
-	"smith_greenwood": {"who": "The smith", "db": 2.4, "when": "The thread is mended and the light fires", "in": "not yet: the forge's light is not in the game",
+	"smith_greenwood": {"who": "The smith", "db": 2.4, "when": "The thread is mended and the light fires", "in": "greenwood_light.gd, as the forge's light rises, once the Twice thread is handed in",
 		"text": "Look at it burn. It hasn't burned like that since before they broke it... wait. It's shining toward the Greenwood. I haven't set foot in that forest in years."},
 }
 ## How far the music goes down under a voice, and how quickly it comes back after.

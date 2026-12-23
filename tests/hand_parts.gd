@@ -621,9 +621,11 @@ func _in_the_arena() -> void:
 			for i in 160:
 				if p.current_step < 0:
 					break
-				var hf: Array = p._held_frame(h)
+				var hf: Array = p._held_frame(p._blow_look(h))
 				var b: Dictionary = p._body_now()
-				layered = layered and b.has("layers") and is_same(b["layers"], HandArt.layers(hand, int(hf[0]), int(hf[1])))
+				# (A blow with a drawn move of its own is asked of that move's look, not the plain one.)
+				var mine: Dictionary = p._blow_look(h)["hand"]
+				layered = layered and b.has("layers") and is_same(b["layers"], HandArt.layers(mine, int(hf[0]), int(hf[1])))
 				if not (int(hf[1]) in cols):
 					cols.append(int(hf[1]))
 				await _frames(1)
@@ -645,14 +647,16 @@ func _in_the_arena() -> void:
 			for i in 160:
 				if p.current_step < 0:
 					break
-				var hf: Array = p._held_frame(h)
-				var st: int = p._stride_step(h, int(hf[0]), int(hf[1]))
+				var hf: Array = p._held_frame(p._blow_look(h))
+				var st: int = p._stride_step(p._blow_look(h), int(hf[0]), int(hf[1]))
 				var b: Dictionary = p._body_now()
 				if st >= 0:
 					strode += 1
 					if not (st in steps):
 						steps.append(st)
-					on_legs = on_legs and b.has("layers") and is_same(b["layers"], HandArt.stride(hand, int(hf[0]), int(hf[1]), st)) \
+					var mine: Dictionary = p._blow_look(h)["hand"]
+					legs = (mine.get("stride", {}) as Dictionary).get("legs")
+					on_legs = on_legs and b.has("layers") and is_same(b["layers"], HandArt.stride(mine, int(hf[0]), int(hf[1]), st)) \
 						and (b["layers"] as Array).any(func(lay): return lay[0] == legs)
 				await _frames(1)
 			p.input.move = Vector2.ZERO

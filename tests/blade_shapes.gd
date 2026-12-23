@@ -7,6 +7,7 @@ extends SceneTree
 const EnemyScript := preload("res://scripts/enemy.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Player := preload("res://scripts/player.gd")
+const Meters := preload("res://scripts/weapon/meters.gd")
 
 var m
 var p
@@ -14,6 +15,7 @@ var fails := 0
 
 
 func _init() -> void:
+	Meters.FOCUS_PACE = 0.0      # what a weapon does by itself (tests/weapon_meters.gd has the meters)
 	m = load("res://scripts/main.gd").new()
 	root.add_child(m)
 	_run()
@@ -148,7 +150,7 @@ func _run() -> void:
 	p.input.move = Vector2.ZERO
 	_check(absf(v_dagger - Player.MOVE_SPEED) < 1.0, "Dagger: you walk at full speed while attacking (%d)" % roundi(v_dagger))
 
-	# --- Greatsword: 70% speed while swinging ---------------------------------------
+	# --- Greatsword: 50% speed while swinging ---------------------------------------
 	_blade("iron_greatsword")
 	await _still()
 	p.global_position = home
@@ -158,7 +160,7 @@ func _run() -> void:
 	var v_great: float = p.walk_vel.length()
 	p.input.attack_held = false
 	p.input.move = Vector2.ZERO
-	_check(absf(v_great - Player.MOVE_SPEED * 0.7) < 1.0, "Greatsword: you walk at 70%% speed while swinging (%d of %d)" % [roundi(v_great), roundi(Player.MOVE_SPEED)])
+	_check(absf(v_great - Player.MOVE_SPEED * 0.5) < 1.0, "Greatsword: you walk at 50%% speed while swinging (%d of %d)" % [roundi(v_great), roundi(Player.MOVE_SPEED)])
 	await _still()
 	p.global_position = home
 	# A sweep is half a circle: it hits enemies straight out to each side.
@@ -257,7 +259,7 @@ func _run() -> void:
 	# --- Sabre: +10% crit chance, wide cuts ----------------------------------------
 	m.build.set_blade("iron_sabre")
 	m.build.changed.emit()
-	_check(is_equal_approx(float(p.weapon["crit"]), SwingBuild.BASE_CRIT + 0.1), "Sabre: 10%% more crit chance (%d%%)" % roundi(float(p.weapon["crit"]) * 100.0))
+	_check(is_equal_approx(float(p.weapon["crit"]), SwingBuild.BASE_CRIT + 0.15), "Sabre: 15%% more crit chance (%d%%)" % roundi(float(p.weapon["crit"]) * 100.0))
 	_blade("iron_sabre")
 	await _still()
 	p.global_position = home

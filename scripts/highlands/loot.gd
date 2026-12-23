@@ -15,7 +15,8 @@ extends Node
 ##     character; it is shown as a bar under their health, and poured into the forge to level the squad
 ##     (levels.gd, version 45).
 ##   - Elites give "the same kinds of loot as the chests", and three of them a piece of the Rusted Warhorn: the body
-##     from the Elite Scrap Brute, the bell from the Elite Cliff Hound, the mouthpiece from the Elite Pebble Slinger.
+##     from the Elite Scrap Brute at the Old Quarry, the bell from the Elite Slinger of the Keeper's Watchpost's caravan,
+##     the mouthpiece from the Elite Cliff Hound in its Den.
 ##
 ## Claude's choices, until Darren says otherwise (they are listed in the README and the Game Bible):
 ##   - EVERYONE gets a chest's loot and a kill's Memory, each their own full share: nobody races for it. Since
@@ -33,7 +34,7 @@ extends Node
 ##     inventory yet. An older character's kept pieces come back into its inventory. The small plate right of the
 ##     health plate still shows which you carry.
 ##   - Darren, 24 November: the pieces come only from the three world elites (the Old Quarry's brute, the Hound
-##     Den's hound, the Slinger Roost's slinger; foe_plan.gd marks them), never from chests, the Scrapyard's elites
+##     Den's hound, the slinger of the Watchpost's caravan; foe_plan.gd marks them), never from chests, the Scrapyard's elites
 ##     or Rattlecrown's champions. The horn cracks when he falls, so for a rematch they drop again from the same
 ##     three. (Claude's: none drops while the squad holds the mended horn.)
 ##   - What an ELITE leaves that does not fit in your bag lies where it fell until you have room and walk over it.
@@ -120,9 +121,13 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
+const Settle := preload("res://scripts/highlands/settle.gd")
+const PutMove := preload("res://scripts/highlands/put_move.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -138,16 +143,16 @@ const REACH := 54.0                # how near a chest you stand to open it
 const SAY_TIME := 4.0
 
 ## The three pieces of the Rusted Warhorn, and who carries each.
-const HORN := {"scrap_brute": "horn_body", "hound": "horn_bell", "slinger": "horn_mouthpiece"}
+const HORN := {"scrap_brute": "horn_body", "hound": "horn_mouthpiece", "slinger": "horn_bell"}
 const KEPT := ["horn_body", "horn_bell", "horn_mouthpiece"]
 const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhorn's bell", "horn_mouthpiece": "the Warhorn's mouthpiece"}
 const THREAD := "twice_thread"     # Rattlecrown's rings, carried to the forge (version 124: "Carried to the forge", below)
 
 static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5,
-	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
+	"rock_hare": 1, "ptarmigan": 1, "goat": 3, "ore_mite": 2}
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
-static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1}, "goat": {"hide_large": 1, "goat_horn": 1}, "ptarmigan": {"feather": 2}}
+static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
 static var ELITE_COINS_MAX := 10
@@ -193,8 +198,8 @@ class Purse:
 	var coins := 0
 	var memory := 0
 	var learned: Array = []        # what Pip's blueprints have taught this character ("bronze": version 97, stations.gd)
-	var embers := 0                # embers picked up towards the next Ember heart (version 74, events.gd)
-	var hearts := 0                # Ember hearts: each is events.gd's HEART_HEALTH more health for good (gear.gd's refresh)
+	var embers := 0                # (an older version's: embers picked up towards an Ember heart. Kept, and nothing counts them any more)
+	var hearts := 0                # Ember hearts an older version gave: each still is ember_fall.gd's HEART_HEALTH more health (gear.gd's refresh)
 	var picks := 0                 # active runes still to choose at the forge: one for each active blank stone handed in (version 124)
 	var gained := {}               # what -> when some last arrived (its number lights up)
 	var told_at := -9.0
@@ -351,7 +356,7 @@ func _stand(c: Dictionary) -> void:
 	if tools != null and "extras" in tools and not bool(c.get("hoard", false)):
 		var hit := Rect2(foot * UNIT - Vector2(size.x * 0.5 + 4.0, 34.0), Vector2(size.x + 8.0, 36.0))
 		tools.extras.append({"box": hit, "tool": "pickaxe", "can": func(): return not bool(chests[k]["veiled"]) and not bool(chests[k]["gone"]),
-			"strike": func(i, where): strike_chest(k, i, where)})
+			"blows": func(): return int(CHEST_BLOWS), "strike": func(i, where, worth := 1.0): strike_chest(k, i, where, worth)})
 	under.queue_redraw()
 
 
@@ -730,6 +735,8 @@ func foe_died(e) -> void:
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
 			give(who, str(item), int(left[item]), at, 0.12)
+		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
+			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
 	# Its piece of the Warhorn: one, on the ground, while nobody carries that piece and none lies anywhere.
 	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
 	if piece != "" and (squad_holds(piece) or drops.has(piece)):
@@ -886,9 +893,14 @@ func say(text: String, seconds := SAY_TIME) -> void:
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
 
-## How many of a kind of blank ("passive_blank" or "active_blank") player i carries.
+## How many of a kind of blank ("passive_blank" or "active_blank") player i has: carried, or in a chest nearby.
 func blanks(i: int, kind: String) -> int:
-	return tools.bag_of(i).count(kind) if tools != null and i >= 0 and i < players.size() else 0
+	return tools.bag_of(i).count(kind) + Near.inside(self, Near.by(self, players, i), kind) if tools != null and i >= 0 and i < players.size() else 0
+
+
+## One of them is used: out of the inventory, or a chest nearby (near_chests.gd).
+func _use_blank(i: int, kind: String) -> bool:
+	return Near.take(self, Near.by(self, players, i), tools.bag_of(i), kind, 1)
 
 
 ## Does player i carry any blank at all?
@@ -928,14 +940,14 @@ func infuse(i: int, kind: String, rune: String) -> String:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if not (rune in infusions(i, kind)):
 		return "That stone cannot become %s." % str(SwingBuild.FITTINGS.get(rune, {}).get("name", rune))
-	tools.bag_of(i).take(kind, 1)
+	_use_blank(i, kind)
 	(game.owned[i] as Array).append(rune)
 	return ""
 
 
 ## Player i breaks one of their blanks down: its Memory goes to what they carry. Returns how much (0 if they had none).
 func break_down(i: int, kind: String) -> int:
-	if blanks(i, kind) <= 0 or not tools.bag_of(i).take(kind, 1):
+	if blanks(i, kind) <= 0 or not _use_blank(i, kind):
 		return 0
 	var m := int(ACTIVE_MEMORY) if kind == "active_blank" else int(BLANK_MEMORY)
 	(purses[i] as Purse).memory += m
@@ -951,7 +963,7 @@ func hand_over(i: int, j: int, kind: String) -> String:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if tools.bag_of(j).room(kind) <= 0:
 		return "Player %d's inventory is full." % (j + 1)
-	tools.bag_of(i).take(kind, 1)
+	_use_blank(i, kind)
 	tools.bag_of(j).add(kind, 1)
 	return ""
 
@@ -1035,7 +1047,7 @@ func picks(i: int) -> int:
 func hand_in_stone(i: int) -> String:
 	if blanks(i, "active_blank") <= 0:
 		return "You carry no active blank stone."
-	tools.bag_of(i).take("active_blank", 1)
+	_use_blank(i, "active_blank")
 	forge_given += 1
 	say("This world's forge is upgraded: %s a new active rune there" % ("everyone may choose" if players.size() > 1 else "choose"))
 	_keep()
@@ -1325,8 +1337,9 @@ func grid_of(k: int) -> Vector2i:
 	return Vector2i(STORE_COLS, STORE_ROWS) if is_store(k) else Vector2i(CHEST_COLS, CHEST_ROWS)
 
 
-## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`).
-func strike_chest(k: int, i: int, _where: Vector2) -> void:
+## Player i's pickaxe strikes chest k (tools.gd: it is one of the `extras`). `worth`: how many of CHEST_BLOWS the
+## blow counts for (version 141: one slow swing stands for two quick blows, tools.gd `worth`).
+func strike_chest(k: int, i: int, _where: Vector2, worth := 1.0) -> void:
 	if k < 0 or k >= chests.size() or bool(chests[k]["gone"]) or bool(chests[k]["veiled"]):
 		return
 	var ch: Dictionary = chests[k]
@@ -1337,13 +1350,13 @@ func strike_chest(k: int, i: int, _where: Vector2) -> void:
 		return
 	if int(ch["state"]) == 1:
 		return
-	ch["hits"] = int(ch["hits"]) + 1
+	ch["hits"] = minf(float(ch["hits"]) + worth, float(int(CHEST_BLOWS)))
 	ch["shook"] = clock
 	Sfx.play(game, "thud", -9.0, 1.1)
-	if int(ch["hits"]) < int(CHEST_BLOWS):
+	if float(ch["hits"]) < float(int(CHEST_BLOWS)) - 0.001:
 		return
 	if tools.bag_of(i).room("chest") < 1:
-		ch["hits"] = int(CHEST_BLOWS) - 1
+		ch["hits"] = maxf(float(int(CHEST_BLOWS)) - worth, 0.0)
 		tools._tell(p, tools.hands[i], "Inventory full")
 		return
 	take_up(k, i)
@@ -1416,25 +1429,52 @@ func put_down(i: int) -> String:
 		dir = Vector2(0, signf(dir.y))
 	var here := Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE))
 	var tile := here + Vector2i(dir)
-	if Vector2(tile - map.mouth).length() > float(STORE_REACH):
-		return "Only at your base"
+	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(tile.y * LandMap.SIZE + tile.x):
+		return "Only at your base"            # (its hills, or any floor somebody has laid: base building)
 	var why := _room_for(tile)
 	if why != "":
 		return why
-	var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
-	next_store += 1
-	_stand(c)
-	Sfx.play(game, "thud", -8.0, 0.9)
+	_store_at(tile)
+	var foot: Vector2 = (chests[-1]["plan"]["foot"] as Vector2) * UNIT
+	var wait := PutMove.seen_after(p)
+	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools, "thud", 1.0 if wait <= 0.0 else 0.5, wait,
+		PutMove.toward(p, foot), under.queue_redraw)
 	return ""
 
 
+## An empty chest for storage stands on this tile now.
+func _store_at(tile: Vector2i) -> void:
+	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
+	next_store += 1
+
+
+## Puts a chest down on the nearest free tile to the cave's mouth with these stacks in it ([item, how many]). How many
+## of them it took (0: no tile there is free).
+func store_by_cave(stacks: Array) -> int:
+	var spot := Vector2i(-1, -1)
+	for r in range(3, 13):
+		for dy in range(1, r + 1):
+			for dx in range(-r, r + 1):
+				var tile := map.mouth + Vector2i(dx, dy)
+				if spot.x < 0 and maxi(absi(dx), dy) == r and _room_for(tile) == "":
+					spot = tile
+	if spot.x < 0:
+		return 0
+	_store_at(spot)
+	var took := stacks.slice(0, STORE_COLS * STORE_ROWS)
+	chests[-1]["slots"] = took.duplicate(true)
+	return took.size()
+
+
 ## Why a chest cannot stand on this tile ("" if it can): open ground, no water, not the cave's door, no other chest or
-## thing within a tile.
+## thing within a tile, nothing somebody built (a floor is fine).
 func _room_for(tile: Vector2i) -> String:
 	if not map.walkable(tile.x, tile.y) or map.kind(tile.x, tile.y) == LandMap.WATER or map.is_rock(tile.x, tile.y):
 		return "No room here"
 	if absi(tile.x - map.mouth.x) <= 1 and tile.y - map.mouth.y <= 2 and tile.y >= map.mouth.y:
 		return "Not by the door"
+	if game != null and "homes" in game and game.homes != null and game.homes.stands(tile):
+		return "Something is here"
 	for ch in chests:
 		if bool(ch["gone"]) or bool(ch["veiled"]):
 			continue
@@ -1536,9 +1576,7 @@ func set_stores(d) -> void:
 		if not (e is Dictionary) or not (e.get("x") is int or e.get("x") is float) or not (e.get("y") is int or e.get("y") is float):
 			continue
 		var tile := Vector2i(int(e["x"]), int(e["y"]))
-		var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
-		next_store += 1
-		_stand(c)
+		_store_at(tile)
 		var slots: Array = []
 		if e.get("slots") is Array:
 			for slot in e["slots"]:
@@ -1584,7 +1622,7 @@ func _process(delta: float) -> void:
 ## A soft shadow on the ground under every chest (the PixelLab chest's own, cast down and to the right: version 115).
 func _draw_under(ci: Node2D) -> void:
 	for ch in chests:
-		if bool(ch["veiled"]) or bool(ch["gone"]):
+		if bool(ch["veiled"]) or bool(ch["gone"]) or (is_instance_valid(ch["sprite"]) and ch["sprite"].self_modulate.a <= 0.0):
 			continue
 		if new_sheet != null and new_chest.has("shadow"):
 			var r: Array = new_chest["shadow"]
@@ -1691,7 +1729,7 @@ func _draw_hud() -> void:
 		if Hud.fresh(players.size()):
 			# On the health plate (hud.gd draws it). The Warhorn's pieces that are held stand on a small plate of
 			# their own, right of it.
-			var fade := Plain.HUD_FADE if Hud.covered else 1.0
+			var fade := Hud.top_fade()
 			ItemArt.draw(panel, "hud_coin", r.position, 1.0, Color(1, 1, 1, fade))
 			Plain.text(panel, r.position + Vector2(13, 0.5), str(purse.coins), "text", Color(Plain.CREAM.lerp(AMBER, lit_c), fade))
 			var kept_at := kept_rect(i)

@@ -1025,7 +1025,7 @@ func _striker_shots(g, lv, p) -> void:
 	# The whole tree on the forge's screen.
 	p.global_position = home
 	await _frames(10)
-	g._use_forge(0)
+	g._open_hall(0)
 	await _idle(10)
 	g.hall.view = "trees"
 	g.hall.tree = 1
@@ -1136,7 +1136,7 @@ func _warden_shots() -> void:
 	lv.perks[0] = ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "plate", "unbroken"]
 	w.global_position = home
 	await _frames(10)
-	g._use_forge(0)
+	g._open_hall(0)
 	await _idle(10)
 	g.hall.view = "trees"
 	g.hall.tree = 0
@@ -1564,9 +1564,14 @@ func _screens() -> void:
 	_check(g.forge_words(0) == "Go down to the forge", "the cave mouth's prompt, with nothing to do there")
 	var mouth: Array = g.interactables.filter(func(it): return str(it["text"]) == "Go down to the forge")
 	_check(mouth.size() == 1 and mouth[0].has("words") and mouth[0]["words"].call(0) == g.forge_words(0), "(the cave mouth's words are asked for each player)")
-	# Using the cave mouth opens the forge's screen, on the weapons while there is nothing else to do.
+	# The door leads down into the forge's room (tests/highlands_forge_room.gd). The forge in it opens the forge's screen,
+	# on the weapons while there is nothing else to do.
 	g._use_forge(0)
-	_check(hall.is_open and hall.view == "hall" and hall.who == 0 and paused and not g.build_menu.is_open, "the cave mouth opens the forge's screen, and the game stands still")
+	await _frames(40)
+	_check(g.room.holds(0) and not hall.is_open and not paused, "the cave mouth leads down into the forge's room")
+	g.room.clear()
+	g._open_hall(0)
+	_check(hall.is_open and hall.view == "hall" and hall.who == 0 and paused and not g.build_menu.is_open, "the forge down there opens the forge's screen, and the game stands still")
 	_check(hall.row == 2, "with no Memory and no points it starts on the weapons")
 	await _frames(12)
 	hall.move(0, -2)
@@ -1578,7 +1583,7 @@ func _screens() -> void:
 	# With Memory: it starts on giving. Give: the level, the news, and on to the trees.
 	g.loot.give(0, "memory", 130, p.global_position)
 	var written: int = g.saves_written
-	g._use_forge(0)
+	g._open_hall(0)
 	_check(hall.row == 0, "carrying Memory, it starts on GIVE YOUR MEMORY")
 	await _frames(12)
 	await _key(KEY_S)
@@ -1634,12 +1639,12 @@ func _screens() -> void:
 	_check(not hall.is_open and not paused and g.saves_written == written, "LEAVE closes it")
 	await _frames(3)
 	# Weapons and runes: the forge screen there has always been.
-	g._use_forge(0)
+	g._open_hall(0)
 	hall.row = 2
 	hall.confirm()
 	_check(not hall.is_open and g.build_menu.is_open and g.forging == 0, "WEAPONS AND RUNES opens the weapon forge")
-	g._use_forge(0)
-	_check(not hall.is_open, "(the cave mouth does not open one screen over the other)")
+	g._open_hall(0)
+	_check(not hall.is_open, "(the forge does not open one screen over the other)")
 	g.build_menu.close()
 	await _frames(3)
 	_check(not g.build_menu.is_open and not paused, "and that closes as it always did")
@@ -1651,11 +1656,11 @@ func _screens() -> void:
 	for n in range(1, Levels.FORGE_LINES.size() + 1):
 		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", 16, hall.HALL.size.x - 36.0).size() <= 3, "the forge's line for level %d fits" % n)
 	await _leave(g)
-	# Two players: the one who used the cave mouth has the screen.
+	# Two players: the one who used the forge has the screen.
 	g = _game(424242, 2)
 	await _frames(5)
-	g._use_forge(1)
-	_check(g.hall.is_open and g.hall.who == 1, "with two players, the screen is the one's who used the cave mouth")
+	g._open_hall(1)
+	_check(g.hall.is_open and g.hall.who == 1, "with two players, the screen is the one's who used the forge")
 	var key := InputEventKey.new()
 	var pad := InputEventJoypadButton.new()
 	pad.device = 3
@@ -1696,7 +1701,7 @@ func _saved() -> void:
 	_check(lv.level == 0 and (lv.perks[0] as Array).is_empty(), "(a new character in a new world)")
 	g.loot.give(0, "memory", 100 + 400 + 700 + 45, p.global_position)
 	var written: int = g.saves_written
-	g._use_forge(0)
+	g._open_hall(0)
 	await _frames(12)
 	g.hall.confirm()
 	_check(lv.level == 3 and is_equal_approx(lv.banked, 45.0), "(three levels and 45 over)")
@@ -1835,7 +1840,7 @@ func _shots() -> void:
 	await _frames(20)
 	await _snap("04_cave_mouth_says_so")
 	# The forge's screen.
-	g._use_forge(0)
+	g._open_hall(0)
 	await _idle(20)
 	await _snap("05_forge_before_giving")
 	hall.confirm()
@@ -2032,7 +2037,7 @@ func _shots() -> void:
 	g.levels.perks[1] = ["kindle"]
 	await _frames(120)
 	await _snap("33_two_players")
-	g._use_forge(1)
+	g._open_hall(1)
 	await _idle(20)
 	await _snap("34_two_players_forge")
 	g.hall.row = 1

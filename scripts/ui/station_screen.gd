@@ -20,6 +20,7 @@ extends CanvasLayer
 signal closed(i: int)
 
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -29,6 +30,7 @@ const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const FAINT := Color("#5f8072")
+const CHEST_INK := Color("#c8a070")   # what comes out of a chest nearby
 const AMBER := Color("#ffc850")
 const PLATE := Color("#19142a")
 const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
@@ -38,7 +40,7 @@ const ROWS_AT := 46.0         # the rows' top, down from the plate's
 const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
 const TABS_AT := 32.0         # the tabs' top, down from the plate's
 const LEAVE := "Leave"
-const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil"}
+const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup", "smith": "anvil"}
 
 var stations                  # scripts/highlands/stations.gd
 var who := 0                  # the player who has the screen
@@ -236,10 +238,12 @@ func confirm() -> void:
 		return
 	var key := str(made[row])
 	var words := _made_words(key)
+	var lent: Dictionary = stations.from_chests(who, key)
 	var why: String = stations.make(who, key)
 	if why == "":
 		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
-		say(words, 3.0)
+		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
+		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
@@ -262,8 +266,23 @@ func _made_words(key: String) -> String:
 	if str(r.get("id", "")) == "bronze_bar":
 		return "Mixed %d bronze bars." % int(r.get("n", 1))
 	if Armour.has(str(r.get("id", ""))):
+		if Armour.slot_of(str(r["id"])) == "legs":
+			return "Made the %s. They are in your inventory." % name.to_lower()
 		return "Made a %s. It is in your inventory." % name.to_lower()
-	return "Made a %s." % name.to_lower()
+	return "Made %s %s." % ["an" if name.left(1).to_lower() in "aeiou" else "a", name.to_lower()]
+
+
+## "2 wood", "2 wood and 1 tin bar", "4 wood, 2 stone and 1 tin bar".
+static func list_words(what: Dictionary) -> String:
+	var out: Array = []
+	for item in what:
+		out.append("%d %s" % [int(what[item]), Bag.name_of(str(item)).to_lower()])
+	return out[0] if out.size() == 1 else ", ".join(out.slice(0, -1)) + " and " + str(out[-1])
+
+
+## How many of this page's recipes are not shown yet (something they take was never held).
+func unseen() -> int:
+	return stations.all_keys(kind, who, page_key()).size() - keys().size()
 
 
 # --- Drawing ------------------------------------------------------------------------------
@@ -325,8 +344,12 @@ func sort_of(key: String) -> String:
 			return "Tool"
 		"bars":
 			return "Breaking down, for bars"
+		"boots":
+			return "Boots"
 	if Armour.has(id):
 		return "Armour, worn on the %s" % str(Armour.slot_of(id))
+	if id in Bag.USED:
+		return "Potion, drunk from the bar"
 	return "Material"
 
 
@@ -345,10 +368,9 @@ func _used_of(id: String, tex: Texture2D) -> Rect2:
 func need_mark(key: String) -> String:
 	if stations.tools == null or key.begins_with(stations.BREAK):
 		return ""
-	var bag = stations.tools.bag_of(who)
 	var needs: Dictionary = stations.needs_of(key)
 	for item in needs:
-		if bag.count(str(item)) < int(needs[item]):
+		if stations.have(who, str(item)) < int(needs[item]):
 			return "need %d" % int(needs[item])
 	return ""
 
@@ -409,12 +431,13 @@ func _draw_screen() -> void:
 	if pages().size() > 1:
 		var tx := x
 		for n in pages().size():
-			var label := str(stations.PAGE_NAMES.get(str(pages()[n]), pages()[n])).to_upper()
+			# (A station may name a page its own way: "workbench:" is the workbench's first page. Base building.)
+			var label := str(stations.PAGE_NAMES.get(kind + ":" + str(pages()[n]), stations.PAGE_NAMES.get(str(pages()[n]), pages()[n]))).to_upper()
 			var tw := silk.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
 			var tr := Rect2(tx, y + TABS_AT, tw, 15.0)
 			tab_rects.append([tr, n])
 			var on := n == page
-			if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", tr, 3):
+			if not Plain.row(root, tr, on):
 				root.draw_rect(tr, AMBER if on else FAINT, false, 1.0)
 			_words(silk, Vector2(tr.position.x + 6.0, tr.position.y + 11.0), label, 8, AMBER if on else DIM)
 			tx += tw + 3.0
@@ -431,7 +454,7 @@ func _draw_screen() -> void:
 		var rr := Rect2(x, y + at + float(k - top) * pitch, LIST_W, pitch - 3.0)
 		var on := k == row
 		rects.append([rr, k])
-		if not Art.draw_nine(root, "swing/ui/well_selected.png" if on else "swing/ui/well.png", rr, 3):
+		if not Plain.row(root, rr, on):
 			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
 		var tx := rr.position.x + 7.0
 		if on:
@@ -489,13 +512,19 @@ func _draw_screen() -> void:
 		ty += 6.0
 		var needs: Dictionary = stations.needs_of(key)
 		var bag = stations.tools.bag_of(who) if stations.tools != null else null
+		var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
 		for item in needs:
-			var have: int = bag.count(str(item)) if bag != null else 0
+			var have: int = (stations.have(who, str(item)) if not key.begins_with(stations.BREAK) else bag.count(str(item))) if bag != null else 0
 			var want := int(needs[item])
 			var nr := Rect2(px, ty, 18.0, 18.0)
 			ItemArt.draw_small(root, str(item), nr)
 			_words(pix, Vector2(px + 22.0, ty + 13.0), Bag.name_of(str(item)), Art.TEXT_SIZE, INK)
 			_words(pix, Vector2(px, ty + 13.0), "%d / %d" % [have, want], Art.TEXT_SIZE, AMBER if have >= want else DIM, pw, HORIZONTAL_ALIGNMENT_RIGHT)
+			# (What comes out of a chest nearby says so: a small chest and how many, before the count.)
+			if lent.has(item):
+				var words := "%d from chest" % int(lent[item])
+				var nx := px + pw - pix.get_string_size("%d / %d" % [have, want], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x - 8.0 - pix.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
+				_words(pix, Vector2(nx, ty + 13.0), words, Art.TEXT_SIZE, CHEST_INK)
 			ty += 19.0
 		# Under it: news of the last press, or why it cannot be made, or how to make it.
 		var why: String = stations.why_not(who, key)
@@ -503,13 +532,26 @@ func _draw_screen() -> void:
 			for n in mini(lines_of(pix, note, Art.TEXT_SIZE, pw).size(), 2):
 				_words(pix, Vector2(px, foot - 12.0 + 12.0 * float(n)), str(lines_of(pix, note, Art.TEXT_SIZE, pw)[n]), Art.TEXT_SIZE, AMBER)
 		elif why != "":
-			_words(pix, Vector2(px, foot), why, Art.TEXT_SIZE, DIM, pw)
+			# (No fuel: the wood's own picture stands before the words. The Bible: "first use shows 'needs fuel' with a wood icon".)
+			var burn: float = 20.0 if why.begins_with("It needs fuel") else 0.0
+			if burn > 0.0:
+				ItemArt.draw_small(root, "wood", Rect2(px - 1.0, foot - 19.0, 18.0, 18.0))
+			var told := lines_of(pix, why, Art.TEXT_SIZE, pw - burn)      # (too long for one line, it breaks before "(you have ...)", which was cut off)
+			if told.size() == 2 and " (" in why:
+				told = [why.get_slice(" (", 0), "(" + why.get_slice(" (", 1)]
+			for n in mini(told.size(), 2):
+				_words(pix, Vector2(px + burn, foot + 12.0 * float(n + 1 - mini(told.size(), 2))), str(told[n]), Art.TEXT_SIZE, AMBER if burn > 0.0 else DIM)
 		else:
 			_words(pix, Vector2(px, foot), "Enter or A: make it", Art.TEXT_SIZE, AMBER)
 	else:
 		if t < note_until and note != "":
 			_words(pix, Vector2(px, foot), note, Art.TEXT_SIZE, AMBER, pw)
 		_words(pix, Vector2(px, py + 14.0), "Back to the land.", Art.TEXT_SIZE, DIM)
+		var more := unseen()
+		if more > 0:
+			var hint_lines := lines_of(pix, "%d more recipe%s here. One shows once you have held everything it takes." % [more, "" if more == 1 else "s"], Art.TEXT_SIZE, pw)
+			for n in hint_lines.size():
+				_words(pix, Vector2(px, py + 36.0 + 12.0 * float(n)), str(hint_lines[n]), Art.TEXT_SIZE, INK)
 
 	# The bottom band: what the buttons do.
 	for band in 3:

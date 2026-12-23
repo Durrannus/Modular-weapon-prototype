@@ -9,6 +9,7 @@ extends SceneTree
 ## the bag on the screen, mining into a vein blow by blow, and a pine coming down. "seed=123456" picks the world.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -169,12 +170,40 @@ func _stand(g, p, tile: Vector2i, dir: Vector2) -> void:
 	g.land.settle()
 
 
-## Holds the attack button down for so many swings of the tool in the hand, then lets go and lets the swing end.
+## Holds the attack button down for the time so many QUICK blows took (the blows NEED and POWER count: `Tools.PACE`
+## each, the swing until version 141), then lets go and lets the swing end. Since version 141 a swing is slower and
+## stands for several of them, over the same time: so what took `swings` quick blows is still done in this time.
 func _work(p, swings: int) -> void:
 	p.input.attack_held = true
-	await _frames((swings - 1) * SWING_TICKS + 19)      # (the last blow has landed; letting go does not cut a swing short)
+	await _frames((swings - 1) * SWING_TICKS + 19)      # (the last quick blow would have landed)
 	p.input.attack_held = false
-	await _frames(SWING_TICKS + 2)
+	await _frames(SWING_TICKS * 2 + 2)                  # (letting go does not cut a swing short: the longest is 0.89 s and its pause)
+
+
+## Holds the attack button until so many blows of player 0's tool have landed, then lets go and lets the swing end.
+func _blows(g, p, n: int) -> void:
+	var h = g.tools.hands[g.players.find(p)]
+	p.input.attack_held = true
+	var landed := 0
+	var was: bool = h.struck
+	for k in 600:
+		await physics_frame
+		if h.struck and not was:
+			landed += 1
+		was = h.struck
+		if landed >= n:
+			break
+	p.input.attack_held = false
+	await _swing_end(h)
+
+
+## Waits until the swing in this hand has ended.
+func _swing_end(h) -> void:
+	for k in 300:
+		if h.swing < 0.0:
+			break
+		await physics_frame
+	await _frames(2)
 
 
 func _press(p, field: String) -> void:
@@ -267,9 +296,9 @@ func _buttons() -> void:
 		walks = walks and stick and crossed
 	_check(walks, "in the Highlands you walk with the left stick and the keys, not the cross (elsewhere the cross still walks)")
 	var src := FileAccess.get_file_as_string("res://scripts/player_input.gd")
-	_check(src.contains("Input.get_vector(\"walk_left\", \"walk_right\", \"walk_up\", \"walk_down\") if tools") and src.contains("if not tools:\n\t\t\t\tif Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT)"),
+	_check(src.contains("Input.get_vector(\"walk_left\", \"walk_right\", \"walk_up\", \"walk_down\") if tools") and src.contains("if not tools:\n\t\t\t\tif Pad.pad_button(device, \"move_left\")"),
 		"(read that way for one player on their own and for a controller of their own)")
-	_check(src.contains("\"dash\": return Input.is_joy_button_pressed(device, JOY_BUTTON_A) or Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) > TRIGGER_ON"),
+	_check(InputMap.action_get_events("dash").any(func(e): return e is InputEventJoypadMotion and (e as InputEventJoypadMotion).axis == JOY_AXIS_TRIGGER_LEFT) and src.contains("Pad.pad_down(device, name, TRIGGER_ON)"),
 		"the left trigger is a dodge button again in the Highlands, as in the cave (it was the work button)")
 	# The hotbar (version 70): keys 1 to 8 pick a slot straight away, for one tick, and only where there are tools.
 	var keys = PlayerInput.make("kbm")
@@ -623,25 +652,37 @@ func _digging() -> void:
 	await _frames(60)
 	await _press(p, "tool_next_pressed")
 	_check(tools.tool_of(0) == "pickaxe" and p.stowed, "(the pickaxe in the hand)")
-	# One blow marks it; it is not dug yet. While the tool swings you walk slowly.
+	# A blow worth one quick blow (one struck between swings, as NEED counts them) marks the rock; it is not dug yet.
+	var h = tools.hands[0]
+	h.dir = dir
+	tools._strike(0)
+	_check(tools.wear.size() == 1 and m.is_rock(tile.x, tile.y), "one quick blow marks the rock but does not dig it")
+	h.pause = 0.0
+	# Left alone, the mark goes.
+	await _frames(int(Tools.FORGET * 60.0) + 10)
+	_check(tools.wear.is_empty(), "rock left alone is whole again")
+	# THE SLOWER SWING (version 141): one swing, as long as the two quick blows rock took (Darren's "easier to mine",
+	# version 58: it was three), digs it. While the tool swings you walk slowly.
+	var chunk := LandMap.chunk_key(floori(tile.x / 16.0), floori(tile.y / 16.0))
+	var before: Image = (g.land.chunks[chunk]["sprite"] as Sprite2D).texture.get_image()
 	p.input.attack_held = true
 	await _frames(8)
 	_check(p.tool_dir.distance_to(dir) < 0.01 and p.tool_move < 0.5, "with the pickaxe in the hand the attack button swings it: you face the work and walk slowly")
 	_check(p.current_step < 0, "and the weapon does not swing")
+	var quick := float(Tools.PACE) + Tools.HIT_STOP
+	_check(int(Tools.NEED["rock"]) == 2 and is_equal_approx(h.length, 2.0 * quick - Tools.HIT_STOP) and h.length > 0.8, "the swing at rock is %.2f s long: the two quick blows rock took, and their pauses, made one" % h.length)
 	await _frames(11)
 	p.input.attack_held = false
-	_check(tools.wear.size() == 1 and m.is_rock(tile.x, tile.y), "one blow marks the rock but does not dig it")
-	await _frames(SWING_TICKS)
-	_check(p.tool_dir == Vector2.ZERO and p.tool_move == 1.0 and p.stowed and tools.tool_of(0) == "pickaxe", "when the swing ends you walk at your pace again, and the pickaxe stays in the hand")
-	# Left alone, the mark goes.
-	await _frames(int(Tools.FORGET * 60.0) + 10)
-	_check(tools.wear.is_empty(), "rock left alone is whole again")
-	# Two blows dig it (Darren's "easier to mine", version 58: it was three).
-	var chunk := LandMap.chunk_key(floori(tile.x / 16.0), floori(tile.y / 16.0))
-	var before: Image = (g.land.chunks[chunk]["sprite"] as Sprite2D).texture.get_image()
-	await _work(p, int(Tools.NEED["rock"]))
-	_check(m.kind(tile.x, tile.y) == LandMap.FLOOR, "%d blows of the pickaxe dig a rock tile out (it is %s)" % [int(Tools.NEED["rock"]), LandMap.NAMES[m.kind(tile.x, tile.y)]])
+	_check(tools.wear.is_empty() and m.is_rock(tile.x, tile.y) and not h.struck, "where the quick blow landed (tick 19) this one is still coming down")
+	var ticks := 19
+	while not h.struck and ticks < 200:
+		await physics_frame
+		ticks += 1
+	_check(absi(ticks - int(ceil(Tools.strike_at(h.length) * 60.0))) <= 2, "it lands %.2f s in, the art's own share of the swing (tick %d)" % [Tools.strike_at(h.length), ticks])
+	_check(m.kind(tile.x, tile.y) == LandMap.FLOOR, "its one blow digs the rock tile out, though the button was let go: a swing is never cut short (it is %s)" % LandMap.NAMES[m.kind(tile.x, tile.y)])
 	_check(tools.bag_of(0).count("stone") == 1, "and one stone goes in the bag (%d)" % tools.bag_of(0).count("stone"))
+	await _swing_end(h)
+	_check(h.length < 0.0 and p.tool_dir == Vector2.ZERO and p.tool_move == 1.0 and p.stowed and tools.tool_of(0) == "pickaxe", "when the swing ends you walk at your pace again, and the pickaxe stays in the hand")
 	_check(m.dug.has(tile.y * LandMap.SIZE + tile.x) and m.dug.size() == 1, "the map remembers what was dug, for the world save")
 	await _frames(3)
 	g.land.settle()
@@ -794,6 +835,53 @@ func _corner_rock(g) -> Array:
 ## until the chunk was painted again. Now the chunk is painted with the tile dug while the tool still swings at it,
 ## and that picture goes up the moment the tile breaks.
 func _dug_at_once() -> void:
+	# (Version 142: these are the rules for a game without the land helper, whose painter is slow; with it, `_dug_quick`.)
+	LandHelper.ON = false
+	await _dug_slowly()
+	LandHelper.ON = true
+	await _dug_quick()
+
+
+## With the land helper (version 142; Darren, 22 December: "ground uder rock just mined takes too long to load, its just
+## blocks for a while"): a tile that breaks is in its real picture on that very tick, painted ahead or not, and no
+## square of dug floor is ever laid over it.
+func _dug_quick() -> void:
+	if not LandHelper.quick():
+		print("      (no land helper on this machine: the quick dig is not checked)")
+		return
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var land = g.land
+	var face := _deep_face(g.map, 7)
+	await _stand(g, p, face[0], face[1])
+	var worst := 0
+	var squares := 0
+	var wrong := 0
+	for k in 7:
+		var t: Vector2i = face[0] + Vector2i(face[1]) * k
+		if k % 3 == 2:
+			land.dig_ahead(t)                 # (one of them asked for ahead, and broken before its picture is here)
+		var at := Time.get_ticks_usec()
+		_dig(g, t)
+		worst = maxi(worst, Time.get_ticks_usec() - at)
+		squares += _patches_on(g)
+		wrong += _not_as_painted(g, t, [_key_of(t)])
+		if k % 2 == 0:
+			await _frames(3)
+	_check(squares == 0 and wrong == 0, "with the land helper seven tiles broken one after another each show their real picture on that tick, with no square (%d squares, %d wrong)" % [squares, wrong])
+	print("      a tile breaking, its picture painted there and then: %.0f ms at most" % (worst / 1000.0))
+	land.settle()
+	await _frames(2)
+	var after := 0
+	for k in 7:
+		after += _not_as_painted(g, face[0] + Vector2i(face[1]) * k)
+	_check(after == 0, "and the neighbouring chunks follow (%d wrong)" % after)
+	g.queue_free()
+	await _frames(3)
+
+
+func _dug_slowly() -> void:
 	var g = _game(77)
 	await _frames(5)
 	var p = g.players[0]
@@ -889,17 +977,43 @@ func _dug_at_once() -> void:
 		await _stand(g, p, a, face2[1])
 		tools.hold_tool(0, "pickaxe")
 		await _frames(2)
+		# (Version 141: the basic pickaxe's one slow swing breaks rock, so the tile behind is asked for at once. A
+		# tile that will stand after the blow, ore under a basic pickaxe, is asked for alone until its last swing.)
 		p.input.attack_held = true
 		await _frames(4)
-		_check(land._digs.has(a) and not land._digs.has(b), "a swing of the pickaxe at rock asks for that tile's picture as it will be, from the swing's start")
-		await _frames(17)
-		p.input.attack_held = false
 		var rec: Dictionary = land._digs.get(b, {})
 		var both := not rec.is_empty()
 		for key in rec:
 			both = both and rec[key][2] == [a, b]
-		_check(m.is_rock(a.x, a.y) and both, "after the blow that leaves it one blow from breaking, the tile behind it is asked for too, painted with both dug")
-		await _frames(SWING_TICKS + 2)
+		_check(land._digs.has(a) and m.is_rock(a.x, a.y) and both, "a swing of the pickaxe that will break the rock asks, from its start, for that tile's picture as it will be and for the tile behind it, painted with both dug")
+		p.input.attack_held = false
+		await _swing_end(tools.hands[0])
+		land.settle()
+		land._digs.clear()
+		land._dig_ready.clear()
+		land._dig_order.clear()
+		var was_need: int = int(Tools.NEED["rock"])
+		Tools.NEED["rock"] = 3          # (as ore: two swings)
+		var a2: Vector2i = b
+		var b2: Vector2i = a2 + Vector2i(face2[1])
+		await _stand(g, p, a2, face2[1])
+		tools.hold_tool(0, "pickaxe")
+		await _frames(2)
+		p.input.attack_held = true
+		await _frames(4)
+		_check(land._digs.has(a2) and not land._digs.has(b2), "a swing that will leave the tile standing asks for that tile alone")
+		for k in 120:
+			await physics_frame
+			if tools.hands[0].struck:
+				break
+		p.input.attack_held = false
+		rec = land._digs.get(b2, {})
+		both = not rec.is_empty()
+		for key in rec:
+			both = both and rec[key][2] == [a2, b2]
+		_check(m.is_rock(a2.x, a2.y) and both, "after the blow that leaves it one blow from breaking, the tile behind it is asked for too, painted with both dug")
+		await _swing_end(tools.hands[0])
+		Tools.NEED["rock"] = was_need
 		# The axe asks for nothing.
 		land.settle()
 		land._digs.clear()
@@ -954,6 +1068,38 @@ func _dug_at_once() -> void:
 		land.settle()
 		await _frames(2)
 		_check(_not_as_painted(g, a) == 0, "and a neighbouring chunk that was not painted ahead is painted the usual way, a moment later")
+		# A ROCKSLIDE'S PICTURES KEEP TO THE SAME RULE (version 141). Its chunks are painted while its dust falls
+		# (`paint_ahead`); until now every one went at high priority, and over a corner of four chunks that was the
+		# whole pool on four cores (timed in a window at real speed: a dozen frames of 50 to 100 ms in a row).
+		var four: Dictionary = LandView._chunks_of(a)
+		land.paint_ahead([[a, LandMap.ROCK]])
+		_check(land._ahead_jobs.size() == 4 and land._ahead_high == mini(cap, 4), "a rockslide over that corner has its four chunks painted ahead, only %d of them at high priority (%d)" % [cap, land._ahead_high])
+		land.dig_ahead(b)
+		high = 0
+		for id in land._dig_tasks:
+			if bool(land._dig_tasks[id]):
+				high += 1
+		_check(high + land._ahead_high <= cap and (land._digs.get(b, {}) as Dictionary).has(_key_of(b)), "a tile swung at meanwhile is still painted ahead, and does not take the count over it (%d and %d of %d)" % [high, land._ahead_high, cap])
+		var asks := {}
+		for key in four:
+			asks[key] = int(land.chunks[key].get("ask", 0))
+		land.show_ahead()
+		var newer := true
+		for key in four:
+			if int(land.chunks[key].get("ask", 0)) <= int(asks[key]):
+				newer = false
+		_check(land._ahead_jobs.is_empty() and land._ahead_high == 0 and newer, "when the rock lands every one of the four pictures is up, whichever priority it was painted at")
+		LandView.AHEAD_CAP = false
+		land.paint_ahead([[a, LandMap.ROCK]])
+		_check(land._ahead_high == 4, "(the switch for timing it the old way: all four at high priority)")
+		LandView.AHEAD_CAP = true
+		land.show_ahead()
+		# (No rock fell: the land as it is, painted again.)
+		for key in four:
+			land._dirty[key] = true
+		land.settle()
+		await _frames(2)
+		_check(_not_as_painted(g, a) == 0, "(the land as it is again)")
 	# 8. A picture asked for the same tile with other tiles dug is never taken for the one waited for.
 	var own7 := _key_of(T[7])
 	land.dig_ahead(T[7], [T[6]])            # (painted with the tile in front dug too)
@@ -1032,11 +1178,12 @@ func _mining() -> void:
 		var chunk := LandMap.chunk_key(floori(tile.x / 16.0), floori(tile.y / 16.0))
 		var before: Image = (g.land.chunks[chunk]["sprite"] as Sprite2D).texture.get_image()
 		var need := int(Tools.NEED[Tools.TILE_NAME[int(pair[0])]])
-		await _work(p, need - 1)
-		_check(m.kind(tile.x, tile.y) == int(pair[0]) and tools.bag_of(0).count(str(pair[1])) == 0, "ore takes one more blow than rock")
-		await _frames(2)
-		await _work(p, need)
-		_check(m.kind(tile.x, tile.y) == LandMap.FLOOR, "%d blows mine a tile of %s" % [need, LandMap.NAMES[int(pair[0])]])
+		var swings := int(Tools.plan(need)[0])
+		_check(need == 3 and swings == 2, "ore took three quick blows: it takes two swings now (%d), one more than rock" % swings)
+		await _blows(g, p, swings - 1)
+		_check(m.kind(tile.x, tile.y) == int(pair[0]) and tools.bag_of(0).count(str(pair[1])) == 0, "ore stands after the swing that digs rock")
+		await _blows(g, p, 1)
+		_check(m.kind(tile.x, tile.y) == LandMap.FLOOR, "%d swings mine a tile of %s" % [swings, LandMap.NAMES[int(pair[0])]])
 		_check(tools.bag_of(0).count(str(pair[1])) == 1 and int(Tools.TILE_GIVES[int(pair[0])][1]) == 1 and tools.bag_of(0).count("stone") == 0, "and one %s goes in the bag, not stone (one for each piece of vein: version 93)" % str(pair[1]).replace("_", " "))
 		_check(_shown(m, vein) == all - mine, "the mined tile's own part of the seam is gone and the rest stays (%d of %d left)" % [_shown(m, vein), all])
 		_check((vein["px"] as Dictionary).size() == all, "and the seam is not worked out again")
@@ -1071,11 +1218,12 @@ func _felling() -> void:
 	_check(m.things.has(pine) and tools.bag_of(0).count("wood") == 0, "the pickaxe does not fell a pine")
 	await _press(p, "tool_next_pressed")
 	_check(tools.tool_of(0) == "axe", "the axe is picked by hand")
-	await _work(p, int(Tools.NEED["pine"]) - 1)
+	var chops := int(Tools.plan(int(Tools.NEED["pine"]))[0])
+	_check(int(Tools.NEED["pine"]) == 5 and chops == 3, "a pine took five quick blows: it takes three swings now (%d)" % chops)
+	await _blows(g, p, chops - 1)
 	_check(m.things.has(pine), "a pine stands until the last blow")
-	await _frames(2)
-	await _work(p, int(Tools.NEED["pine"]))
-	_check(not m.things.has(pine), "%d blows of the axe fell a pine" % int(Tools.NEED["pine"]))
+	await _blows(g, p, 1)
+	_check(not m.things.has(pine), "%d swings of the axe fell a pine" % chops)
 	_check(tools.bag_of(0).count("wood") == 3, "and three wood go in the bag (%d)" % tools.bag_of(0).count("wood"))
 	var stump := {}
 	for t in m.things:
@@ -1262,6 +1410,53 @@ func _approved_felling() -> void:
 	await _frames(3)
 
 
+## Version 142 (Darren, 22 December: "tools dont show in hand untill swinging"): a tool picked on the bar is in the hands
+## all the time, the approved move's first frame ("ready"), standing and walking, and gone with the weapon.
+func _held_tools(g, p, tools) -> void:
+	for tool in ["pickaxe", "axe", "mallet"]:
+		tools.hold_tool(0, tool)
+		p.input.move = Vector2.ZERO
+		await _frames(4)
+		var good := true
+		var rows: Array = []
+		for way in [[Vector2.DOWN, 0], [Vector2.RIGHT, 1], [Vector2.UP, 2], [Vector2.LEFT, 1]]:
+			p.input.stick_aim = way[0]
+			await _frames(4)
+			var b: Dictionary = p._body_now()
+			rows.append(int((b.get("src", Rect2()) as Rect2).position.y) / 122)
+			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_%s.png" % tool) and (b["src"] as Rect2).position.x == 0.0 and rows[-1] == way[1]
+		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hands, whichever way you face (rows %s)" % [tool, str(rows)])
+	# Walking, on walking legs.
+	var steps := {}
+	var start: Vector2 = p.global_position
+	for way in [Vector2.RIGHT, Vector2.LEFT]:
+		p.input.move = way
+		for k in 30:
+			await physics_frame
+			var b: Dictionary = p._body_now()
+			var lb: Array = b.get("layers", [])
+			if str(b.get("anim", "")) == "tool" and lb.size() == 2 and lb[0][0] == Art.texture("body/hand/man_legs.png"):
+				steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
+	p.input.move = Vector2.ZERO
+	_check(steps.size() >= 6, "walking, it is carried on striding legs (%d of the walk's 8 steps)" % steps.size())
+	# Standing, it breathes: the body a pixel lower on the same legs, by turns.
+	var low := 0
+	var whole := 0
+	for k in 70:
+		await physics_frame
+		if p._body_now().has("layers"):
+			low += 1
+		else:
+			whole += 1
+	_check(low > 10 and whole > 10, "standing, it breathes (%d ticks low, %d high)" % [low, whole])
+	tools.hold_weapon(0)
+	await _frames(3)
+	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "with the weapon picked again no tool shows")
+	p.global_position = start
+	p.reset_physics_interpolation()
+	await _frames(2)
+
+
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
 ## screen"): after TREE_NIGHTS days and nights of play, only where nobody can see, as they stood; saved with the world.
 ## THE APPROVED TOOL MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the
@@ -1354,6 +1549,67 @@ func _approved_moves() -> void:
 	_check(Tools.strike_at() < Tools.SWING and Tools.move_frame(Tools.SWING - 0.001, false) == 7, "a blow the lab sets later than the swing is long still lands inside it (%.2f of %.2f s)" % [Tools.strike_at(), Tools.SWING])
 	Tools.SWING = was[0]
 	Tools.STRIKE = was[1]
+
+	# THE SLOWER SWING (version 141, Darren: "Same time"): a swing stands for the quick blows that fit in it, over
+	# exactly the time they took. Every tool make and thing: no time gets longer or shorter.
+	var quick := float(Tools.PACE) + Tools.HIT_STOP
+	_check(is_equal_approx(Tools.SWING, 0.8) and is_equal_approx(Tools.STRIKE, 0.45) and is_equal_approx(Tools.PACE, 0.42),
+		"a swing aims at the approved moves' own 0.8 s with the blow 0.45 s in; a quick blow, what the blows needed are counted in, is the old 0.42 s (%.2f, %.2f, %.2f)" % [Tools.SWING, Tools.STRIKE, Tools.PACE])
+	var plans := {}
+	var same_time := true
+	for n in range(1, 9):
+		var pl: Array = Tools.plan(n)
+		plans[n] = int(pl[0])
+		if not is_equal_approx(float(int(pl[0])) * (float(pl[1]) + Tools.HIT_STOP), float(n) * quick) or int(pl[0]) > n:
+			same_time = false
+		if not is_equal_approx(Tools.worth(float(pl[1])) * float(int(pl[0])), float(n)):
+			same_time = false
+	_check(same_time, "whatever the blows needed, the swings that replace them take exactly their time, pauses and all, are never more than they were, and together count for as many blows")
+	_check(plans[1] == 1 and plans[2] == 1 and plans[3] == 2 and plans[4] == 2 and plans[5] == 3,
+		"one blow stays one quick swing, two become one, three and four become two, five become three (%s)" % str(plans))
+	_check(is_equal_approx(float(Tools.plan(1)[1]), float(Tools.PACE)) and float(Tools.plan(2)[1]) > float(Tools.plan(3)[1]) and float(Tools.plan(3)[1]) > float(Tools.PACE),
+		"what broke in one blow keeps the quick swing: it cannot take fewer, so it is not slowed (%.2f s; two blows made one %.2f s, three made two %.2f s)" % [float(Tools.plan(1)[1]), float(Tools.plan(2)[1]), float(Tools.plan(3)[1])])
+	var widest := 0.0
+	for n in range(2, 9):
+		widest = maxf(widest, absf(float(Tools.plan(n)[1]) - Tools.SWING) / Tools.SWING)
+	_check(widest <= 0.19, "a slowed swing is never more than a fifth off the approved moves' 0.8 s (%.0f%% at most)" % (widest * 100.0))
+	_check(is_equal_approx(Tools.worth(-1.0), 1.0) and is_equal_approx(Tools.worth(float(Tools.PACE)), 1.0), "a blow between swings, and a quick swing's, counts for one")
+	# The makes: each tool and thing in the swings and the time the rule gives.
+	var table := [["rock", "basic", 1, 0.94], ["rock", "tin", 1, 0.94], ["rock", "copper", 1, 0.94], ["rock", "bronze", 1, 0.47],
+		["tin", "basic", 2, 1.41], ["tin", "tin", 1, 0.94], ["tin", "copper", 1, 0.94], ["tin", "bronze", 1, 0.94],
+		["copper", "basic", 2, 1.41], ["copper", "bronze", 1, 0.94], ["boulder", "basic", 1, 0.94], ["boulder", "bronze", 1, 0.47],
+		["pine", "basic", 3, 2.35], ["pine", "tin", 2, 1.88], ["pine", "copper", 2, 1.41], ["pine", "bronze", 2, 1.41]]
+	var off: Array = []
+	for row in table:
+		var blows := maxi(ceili(float(Tools.NEED[row[0]]) / float(Tools.POWER[row[1]]) - 0.001), 1)
+		var pl: Array = Tools.plan(blows)
+		var took := float(int(pl[0])) * (float(pl[1]) + Tools.HIT_STOP)
+		if int(pl[0]) != int(row[2]) or absf(took - float(row[3])) > 0.006 or not is_equal_approx(took, float(blows) * quick):
+			off.append([row[0], row[1], pl[0], snappedf(took, 0.01)])
+	_check(off.is_empty(), "each tool make breaks rock, ore, a boulder and a pine in the swings and the time listed for version 141, the time it took before (%s)" % str(off))
+	# The frames and the blow on a swing of another length keep the art's own shares.
+	var long := float(Tools.plan(2)[1])
+	_check(is_equal_approx(Tools.strike_at(long), Tools.STRIKE * long / Tools.SWING) and Tools.move_frame(Tools.strike_at(long) - 0.001, false, long) == 4
+		and Tools.move_frame(Tools.strike_at(long), false, long) == 5 and Tools.move_frame(long - 0.001, false, long) == 7,
+		"on a longer or shorter swing the blow lands at the same share of it, and the hit's frame shows from that moment (%.2f of %.2f s)" % [Tools.strike_at(long), long])
+	var each := true
+	for len_ in [float(Tools.PACE), float(Tools.plan(3)[1]), float(Tools.plan(5)[1]), long]:
+		var got: Array = []
+		for k in int(ceil(len_ * 60.0)):
+			var f := Tools.move_frame(float(k) / 60.0, false, len_)
+			if got.is_empty() or f != int(got[-1]):
+				got.append(f)
+		if got != [0, 1, 2, 3, 4, 5, 6, 7]:
+			each = false
+	_check(each, "a swing of every length the rule gives shows all 8 frames in order at 60 ticks a second")
+	# The lab can have the quick swing back: a swing no longer than a quick blow is the old way.
+	Tools.SWING = Tools.PACE
+	var old := true
+	for n in range(1, 9):
+		if int(Tools.plan(n)[0]) != n or not is_equal_approx(float(Tools.plan(n)[1]), float(Tools.PACE)):
+			old = false
+	_check(old, "with the lab's swing set to a quick blow's time every blow is its own quick swing again, as before version 141")
+	Tools.SWING = was[0]
 	_check(Tools.jolt_piece(Vector2i(17, 35), 640.0) == Rect2(40, 120, 40, 40) and Tools.jolt_piece(Vector2i(-1, 16), 640.0) == Rect2(600, 0, 40, 40),
 		"a struck tile's piece of its chunk's picture is cut by the picture's own size (%s)" % str(Tools.jolt_piece(Vector2i(17, 35), 640.0)))
 
@@ -1377,9 +1633,11 @@ func _approved_moves() -> void:
 			and int((b["src"] as Rect2).position.y) == int(way[1]) * 122 and (b["src"] as Rect2).size == Vector2(128, 122) and ((b["scale"] as Vector2).x < 0.0) == bool(way[2]) and b["origin"] == Vector2(64, 103)
 		ways.append(good)
 		p.input.attack_held = false
-		await _frames(SWING_TICKS + 4)
+		await _swing_end(h)
 	_check(ways == [true, true, true, true], "the mallet's swing is drawn from its approved sheet: the row for the way you face (south, east, north), west the east row mirrored, the feet on the body's feet (%s)" % str(ways))
-	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "when the swing ends the body is its own again")
+	await _held_tools(g, p, tools)
+	tools.hold_tool(0, "mallet")
+	await _frames(2)
 
 	# Walking: on walking legs while the body really moves, whole when it stands.
 	p.input.stick_aim = Vector2.RIGHT
@@ -1408,7 +1666,7 @@ func _approved_moves() -> void:
 	await _frames(20)
 	_check(not p._body_now().has("layers") and str(p._body_now().get("anim", "")) == "tool", "standing still again, the approved frame is drawn whole")
 	p.input.attack_held = false
-	await _frames(SWING_TICKS + 4)
+	await _swing_end(h)
 
 	# The pickaxe at rock: from rest, then following on; the blow on the hit's frame; pushing at the rock, the frame whole.
 	var face := _face(g.map, LandMap.ROCK, true)      # (rock that cannot be dug: it takes every blow and stays)
@@ -1430,7 +1688,7 @@ func _approved_moves() -> void:
 	var second: Array = []
 	var struck_was := false
 	var last := -1
-	for k in SWING_TICKS * 2 + 6:
+	for k in int(ceil((float(Tools.SWING) + Tools.HIT_STOP) * 60.0)) * 2 + 8:      # (two swings at rock too hard to dig, each `SWING` long)
 		await physics_frame
 		if h.swing < 0.0:
 			continue
@@ -1456,7 +1714,7 @@ func _approved_moves() -> void:
 		"at the rock the pickaxe starts on the readying frame, each blow lands on the tick the hit's frame first shows, and that frame holds through the blow's pause (first %d, hits on %s after %s)" % [first, str(hit_frames), str(before_hit)])
 	_check(second.size() >= 7 and second.slice(0, 7) == [1, 2, 3, 4, 5, 6, 7], "with the button held the next swing follows from the lift, not the readying (%s)" % str(second))
 	_check(slid == 0 and not frames.has(-1), "pushing at the rock you dig, you are not moving: every frame is the approved one, whole (%d on walking legs)" % slid)
-	await _frames(SWING_TICKS + 4)
+	await _swing_end(h)
 
 	# Where the chips fly from: the tool's working end on the hit's frame.
 	p.input.stick_aim = Vector2.RIGHT
@@ -1567,7 +1825,7 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 ## easier when we upgrade tools to bronze". The blows are his ask made into numbers (Claude's: rock 2, ore 3, a boulder
 ## 2, a pine still 5), and a bronze tool's blow is worth two basic ones. Nothing gives a bronze tool yet.
 func _bronze() -> void:
-	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5 (%s)" % str(Tools.NEED))
+	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
 	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and is_equal_approx(float(Tools.POWER["bronze"]), 2.0), "a bronze tool's blow is worth two of a basic one's (%s)" % str(Tools.POWER))
 	var g = _game(77)
 	await _frames(5)
@@ -1582,18 +1840,27 @@ func _bronze() -> void:
 	_check(not face.is_empty(), "there is rock to try a bronze pickaxe on")
 	if not face.is_empty():
 		await _stand(g, p, face[0], face[1])
-		await _work(p, 1)
-		_check(m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "one blow of a bronze pickaxe digs rock")
+		p.input.attack_held = true
+		await _frames(6)
+		var fast: float = tools.hands[0].length
+		p.input.attack_held = false
+		await _swing_end(tools.hands[0])
+		_check(m.kind(face[0].x, face[0].y) == LandMap.FLOOR and is_equal_approx(fast, float(Tools.PACE)), "one blow of a bronze pickaxe digs rock, and it is still the quick one (%.2f s): what took one blow cannot take fewer" % fast)
 	for kind in [LandMap.TIN, LandMap.COPPER]:
 		face = _face(m, kind)
 		_check(not face.is_empty(), "there is %s to try it on" % LandMap.NAMES[kind])
 		if face.is_empty():
 			continue
 		await _stand(g, p, face[0], face[1])
-		await _work(p, 1)
-		var after_one := m.kind(face[0].x, face[0].y)
-		await _work(p, 1)
-		_check(after_one == kind and m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "a bronze pickaxe mines %s in two blows" % LandMap.NAMES[kind])
+		# (Version 141: the two quick blows ore took of a bronze pickaxe are one slow swing, over the same time.)
+		p.input.attack_held = true
+		await _frames(6)
+		var slow: float = tools.hands[0].length
+		await _frames(13)
+		var at_quick := m.kind(face[0].x, face[0].y)
+		p.input.attack_held = false
+		await _swing_end(tools.hands[0])
+		_check(at_quick == kind and slow > 0.8 and m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "a bronze pickaxe mines %s in one slow swing (%.2f s), the time of the two quick blows it took" % [LandMap.NAMES[kind], slow])
 	var rock := _thing(m, "boulder_", 1)
 	_check(not rock.is_empty(), "there is a boulder to try it on")
 	if not rock.is_empty():

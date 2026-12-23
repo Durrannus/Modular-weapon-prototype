@@ -1,0 +1,89 @@
+{
+ "note": "The Ore Mite (stand-in, tools/new_art/make_mites.py). Faces right.",
+ "actors": {
+  "ore_mite": {
+   "frame": [
+    40,
+    30
+   ],
+   "origin_feet": [
+    19,
+    25
+   ],
+   "px": 0.8,
+   "sheet": "foes/new/ore_mite.png",
+   "strips": {
+    "idle": {
+     "frames": 4,
+     "fps": 3,
+     "box": [
+      0,
+      0,
+      160,
+      30
+     ]
+    },
+    "move": {
+     "frames": 4,
+     "fps": 12,
+     "box": [
+      0,
+      30,
+      160,
+      30
+     ]
+    },
+    "gnaw": {
+     "frames": 4,
+     "fps": 9,
+     "box": [
+      0,
+      60,
+      160,
+      30
+     ]
+    },
+    "windup": {
+     "frames": 2,
+     "fps": 6,
+     "box": [
+      0,
+      90,
+      80,
+      30
+     ]
+    },
+    "bite": {
+     "frames": 3,
+     "fps": 12,
+     "box": [
+      0,
+      120,
+      120,
+      30
+     ]
+    },
+    "hit": {
+     "frames": 2,
+     "fps": 12,
+     "box": [
+      0,
+      150,
+      80,
+      30
+     ]
+    },
+    "death": {
+     "frames": 4,
+     "fps": 9,
+     "box": [
+      0,
+      180,
+      160,
+      30
+     ]
+    }
+   }
+  }
+ }
+}

@@ -16,6 +16,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -25,6 +26,7 @@ const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
 const Voice := preload("res://scripts/voice.gd")
+const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const TILE := 32.0
 const SWING_TICKS := 29
 const ROOT := "user://test_folk_saves"
@@ -435,7 +437,11 @@ func _cage() -> void:
 	await _frames(20)
 	p.input.stick_aim = Vector2.UP
 	await _work(g, p)
-	_check(folk.cage_hits == 3 and folk.pip == 1, "a tool's blow is one too, and the third breaks it (%d blows)" % folk.cage_hits)
+	_check(folk.cage_hits == 3 and folk.pip == 1, "a tool's blow counts too, and the third breaks it (%d blows)" % int(folk.cage_hits))
+	# (Version 141: a tool's swing at the cage is a slow one, standing for one and a half of the cage's three blows,
+	# so two swings of a tool alone break it in the time its three quick blows took.)
+	_check(int(Tools.plan(int(Folk.CAGE_BLOWS))[0]) == 2 and is_equal_approx(Tools.worth(float(Tools.plan(int(Folk.CAGE_BLOWS))[1])) * 2.0, float(int(Folk.CAGE_BLOWS))),
+		"with a tool alone the cage's %d blows are two slow swings, over the same time" % int(Folk.CAGE_BLOWS))
 	_check(str(_quest(folk, "smoke")["text"]).begins_with("Clear the roost"), "(the quest waits for him to say his piece)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 3, "(a broken cage takes no more)")
 	await _wait(func(): return folk.cage.anim == "empty", 60)
@@ -464,7 +470,7 @@ func _cage() -> void:
 	await _frames(4)
 	_check(folk.pip == 2 and folk.pip_actor.position.distance_to(folk.pip_home() - Vector2(0, Folk.SORT_BIAS)) < 0.5 and folk.pip_shape != null, "once nobody is near he is at the cave mouth")
 	_check(folk.pip_actor.anim in ["idle", "work"], "(with his pack on)")
-	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"]}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(folk.world_data() == {"folk": {"pip": 2, "stones": [], "found": ["roost"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# A cage that needs fewer blows (the lab's page).
 	await _leave(g)
 	g = _game(424242)
@@ -500,6 +506,8 @@ func _pip_and_shop() -> void:
 	await _hear_out(g, p)
 	_check(folk.pip == 3 and g.loot.said == "Quest done: Smoke over the Canyon" and _fits(g, g.loot.said), "then the quest is done, and the screen says so (\"%s\")" % g.loot.said)
 	var q := _quest(folk, "crown")
+	_check(folk.quests().size() == 2 and str(folk.quests()[0]["id"]) == "room" and folk.aim() == Folk.ROOM_AIM and not folk.shop_open(), "first he wants a room, and his shop is shut (all of that: tests/highlands_rooms.gd)")
+	folk.kept_open = true
 	_check(folk.quests().size() == 1 and str(q.get("name", "")) == "The Scrap Crown" and str(q.get("text", "")).contains("0 of 3"), "and the next quest is his: \"%s\"" % str(q.get("text", "")))
 	_check(folk.aim() == "Find a way into the Scrapyard." and folk.aim_lines().size() <= 2, "(the goal on the screen is the Bible's next line: \"%s\")" % folk.aim())
 	await _frames(6)
@@ -537,11 +545,11 @@ func _pip_and_shop() -> void:
 	_check(purse.coins == 50 and shop.note == "Your inventory is full.", "a full inventory: nothing, and why (\"%s\")" % shop.note)
 	# Asking about the horn: Q (Y on a controller).
 	await _key(KEY_Q)
-	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
+	_check(shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost") and shop.note == "", "asked about the Scrap Crown (Q) he says where all three pieces are")
 	bag.slots.pop_back()
 	bag.put_back("horn_body")
 	shop.ask()
-	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("roost"), "and only the ones you lack")
+	_check(not shop.line.contains("quarry") and shop.line.contains("hound") and shop.line.contains("Watchpost"), "and only the ones you lack")
 	_check(str(_quest(folk, "crown")["text"]).contains("1 of 3"), "the quest counts the pieces: \"%s\"" % str(_quest(folk, "crown")["text"]))
 	bag.put_back("horn_bell")
 	bag.put_back("horn_mouthpiece")
@@ -634,17 +642,18 @@ func _waystone() -> void:
 	_put(g, p, folk.stone_spot())
 	await _frames(4)
 	var q := _quest(folk, "watch")
-	_check(folk.found.has("watch") and str(q.get("name", "")) == "Light the Watch" and str(q.get("text", "")).contains("%d copper bars (you have 0)" % Folk.REPAIR_COPPER), "coming to it, the quest is: \"%s\"" % str(q.get("text", "")))
-	_check(folk.stone_words(0) == "Mend the waystone: %d copper bars" % Folk.REPAIR_COPPER and _prompt(g, folk.stone_words(0)), "the stone says what it needs")
+	_check(folk.found.has("watch") and str(q.get("name", "")) == "Light the Watch" and str(q.get("text", "")).contains("0 of 20 stone, 0 of 4 tin bars, 0 of 2 copper bars"), "coming to it, the quest is: \"%s\"" % str(q.get("text", "")))
+	_check(folk.stone_words(0) == "Mend the waystone: 20 stone, 4 tin bars, 2 copper bars" and _prompt(g, folk.stone_words(0)), "the stone says what it needs")
 	await _press(p, "interact_pressed")
-	_check(not folk.lit("watchpost") and g.loot.said == "The waystone needs %d copper bars. You have 0." % Folk.REPAIR_COPPER and _fits(g, g.loot.said), "without the copper nothing happens, and the screen says why (\"%s\")" % g.loot.said)
-	bag.add("copper_bar", Folk.REPAIR_COPPER + 2)
-	bag.add("tin_bar", 3)
+	_check(not folk.lit("watchpost") and g.loot.said == "Not enough yet. You have 0 stone, 0 tin bars and 0 copper bars." and _fits(g, g.loot.said), "without them nothing happens, and the screen says why (\"%s\")" % g.loot.said)
+	bag.add("stone", 20)
+	bag.add("copper_bar", 4)
+	bag.add("tin_bar", 7)
 	await _frames(2)
-	_check(str(_quest(folk, "watch")["text"]).contains("(you have %d)" % (Folk.REPAIR_COPPER + 2)), "(the quest counts your copper)")
+	_check(str(_quest(folk, "watch")["text"]).contains("20 of 20 stone, 4 of 4 tin bars, 2 of 2 copper bars"), "(the quest counts what you carry)")
 	await _press(p, "interact_pressed")
-	_check(folk.lit("watchpost") and bag.count("copper_bar") == 2 and bag.count("tin_bar") == 3, "with it, the use button mends the stone for %d copper bars" % Folk.REPAIR_COPPER)
-	_check(folk.mending and folk.stone.anim == "waystone_repair" and g.loot.said == "Quest done: Light the Watch" and _fits(g, g.loot.said), "the copper goes in, and the quest is done (\"%s\")" % g.loot.said)
+	_check(folk.lit("watchpost") and bag.count("copper_bar") == 2 and bag.count("tin_bar") == 3 and bag.count("stone") == 0, "with them, the use button mends the stone")
+	_check(folk.mending and folk.stone.anim == "waystone_repair" and g.loot.said == "Quest done: Light the Watch" and _fits(g, g.loot.said), "the bars go in, and the quest is done (\"%s\")" % g.loot.said)
 	_check(_quest(folk, "watch").is_empty(), "(it leaves the screen)")
 	await _frames(3)
 	_check(not _prompt(g, "Travel to the forge") and not folk.travelling(), "(nothing more until it is lit)")
@@ -665,9 +674,12 @@ func _waystone() -> void:
 	_check(not p.frozen and g.ui.fade < 0.6, "(the screen comes back and you can move)")
 	# And back, from the forge's screen.
 	var rows: Array = g.hall.rows()
-	_check(rows.size() == ForgeHall.ROWS.size() + 1 and rows[rows.size() - 2] == ForgeHall.TRAVEL_ROW and rows[rows.size() - 1] == "Leave", "the forge's screen has a row to the Watchpost, above LEAVE")
+	_check(rows.size() == ForgeHall.ROWS.size() + 1 and rows[rows.size() - 2] == ForgeHall.TRAVEL_ROW and rows[rows.size() - 1] == "Leave", "the forge's screen has a row for the waystones, above LEAVE")
 	await _wait(func(): return g.ui.fade <= 0.01, 60)
 	g._use_forge(0)
+	await _frames(40)
+	_check(g.room.holds(0), "(down in the forge's room)")
+	g._open_hall(0)
 	_check(g.hall.is_open and paused, "(the forge's screen)")
 	await _frames(12)
 	g.hall.row = rows.size() - 2
@@ -676,14 +688,22 @@ func _waystone() -> void:
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.stone_spot()) < 4.0, "which ends in front of the waystone")
 	await _frames(3)
-	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"]}}, "what the world keeps of it: %s" % str(folk.world_data()))
+	_check(not g.room.anybody() and p.visible and p.is_in_group("player") and g.world.visible and g.land.visible, "and you are out of the forge's room, on the land")
+	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# The price is the lab's.
 	folk.stones = {}
-	var price: int = Folk.REPAIR_COPPER
-	Folk.REPAIR_COPPER = 2
+	var price: Dictionary = StonePlan.MID_COST
+	StonePlan.MID_COST = {"copper_bar": 2}
 	_check(folk.mend(0) and bag.count("copper_bar") == 0, "(the price is the lab's to change)")
-	Folk.REPAIR_COPPER = price
+	StonePlan.MID_COST = price
 	await _leave(g)
+
+
+## Everything the Watchpost's stone takes, in player one's inventory.
+func _fund(g) -> void:
+	var need: Dictionary = g.folk.stone_needs()
+	for item in need:
+		g.tools.bag_of(0).add(str(item), int(need[item]))
 
 
 # --- With somebody living at the Watchpost ---------------------------------------------------
@@ -700,13 +720,13 @@ func _guarded() -> void:
 	if group < 0:
 		await _leave(g)
 		return
-	g.tools.bag_of(0).add("copper_bar", Folk.REPAIR_COPPER)
+	_fund(g)
 	_put(g, p, folk.stone_spot())
 	await _wait(func(): return foes.packs.has(group), 180)
 	_check(foes.packs.has(group), "(they are on the land)")
 	foes.packs[group].alert = true
 	_check(folk.cannot_travel() == "Not while enemies are after you", "nobody travels while an enemy is after them")
-	_check(folk.mend(0) and folk.lit("watchpost") and foes.quiet.has(group), "the stone can be mended all the same, and then it keeps its place")
+	_check(folk.mend(0) and folk.lit("watchpost") and not foes.quiet.has(group), "the stone can be mended all the same (and by day the caravan keeps its place)")
 	await _wait(func(): return not folk.mending, 120)
 	foes.packs[group].alert = true
 	_check(not folk.go(folk.forge_spot(), 0) and not folk.travelling(), "the lit stone will not take you while they are after you")
@@ -721,7 +741,7 @@ func _guarded() -> void:
 	_check(folk.cannot_travel() == "" and folk.go(folk.forge_spot(), 0), "once it is over, it does")
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.forge_spot()) < 4.0, "(to the forge)")
-	# Nobody comes back to live at the Watchpost.
+	# The caravan beaten, and its bell with the squad or on the ground, nobody comes back to the Watchpost.
 	await _wait(func(): return not foes.packs.has(group), 240)
 	_check(not foes.packs.has(group), "(far away, the Watchpost's band is put away)")
 	foes.fallen.erase(group)
@@ -742,12 +762,14 @@ func _two_players() -> void:
 	var b = g.players[1]
 	_check(folk.track_at().y > 70.0, "with two players the quests are listed under the second player's bars")
 	g.tools.bag_of(0).add("copper_bar", 2)
-	g.tools.bag_of(1).add("copper_bar", Folk.REPAIR_COPPER - 1)
-	_check(folk.copper() == Folk.REPAIR_COPPER + 1, "the waystone counts the whole squad's copper")
+	g.tools.bag_of(1).add("copper_bar", 1)
+	g.tools.bag_of(1).add("stone", 20)
+	g.tools.bag_of(0).add("tin_bar", 4)
+	_check(StonePlan.carried(g.tools, g.players, "copper_bar") == 3, "the waystone counts what the whole squad carries")
 	_put(g, a, folk.stone_spot() + Vector2(-20, 0))
 	_put(g, b, folk.stone_spot() + Vector2(20, 0))
 	await _frames(4)
-	_check(str(_quest(folk, "watch").get("text", "")).contains("the squad has %d" % (Folk.REPAIR_COPPER + 1)), "(and so does the quest)")
+	_check(str(_quest(folk, "watch").get("text", "")).contains("2 of 2 copper bars"), "(and so does the quest)")
 	await _press(b, "interact_pressed")
 	_check(folk.lit("watchpost") and g.tools.bag_of(1).count("copper_bar") == 0 and g.tools.bag_of(0).count("copper_bar") == 1, "player two mends it: their own bars first, the rest from player one")
 	await _wait(func(): return not folk.mending, 120)
@@ -759,6 +781,8 @@ func _two_players() -> void:
 	_check(a.global_position.distance_to(folk.forge_spot()) < 20.0 and b.global_position.distance_to(folk.forge_spot()) < 20.0 and absf(a.global_position.x - b.global_position.x) > 20.0, "the whole squad arrives at the forge, side by side")
 	# The shop is the one's who spoke to Pip.
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	g.loot.purses[0].coins = 30
 	g.loot.purses[1].coins = 30
@@ -815,7 +839,7 @@ func _saved() -> void:
 	await _hear_out(g, p)
 	_check(g.saves_written > written and int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 1 and Save.read(Save.WORLDS, id)["folk"]["found"] == ["roost"], "when he has said his piece the world is saved: he is free (%s)" % str(Save.read(Save.WORLDS, id).get("folk")))
 	# Mend the stone: saved.
-	g.tools.bag_of(0).add("copper_bar", Folk.REPAIR_COPPER)
+	_fund(g)
 	_put(g, p, folk.stone_spot())
 	await _frames(4)
 	written = g.saves_written
@@ -842,7 +866,8 @@ func _saved() -> void:
 	await _frames(4)
 	await _press(p, "interact_pressed")
 	await _hear_out(g, p)
-	_check(folk.pip == 3 and int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 3, "meeting him at the base saves the world: his shop is open")
+	_check(folk.pip == 3 and int(Save.read(Save.WORLDS, id)["folk"]["pip"]) == 3, "meeting him at the base saves the world")
+	folk.kept_open = true
 	g.loot.purses[0].coins = 40
 	await _frames(6)
 	await _press(p, "interact_pressed")
@@ -1036,7 +1061,7 @@ func _shots() -> void:
 	g.land.settle()
 	await _frames(40)
 	await _snap("28_at_the_forge")
-	g._use_forge(0)
+	g._open_hall(0)
 	await _idle(20)
 	g.hall.row = g.hall.rows().size() - 2
 	await _idle(6)
@@ -1050,6 +1075,8 @@ func _shots() -> void:
 	folk = g.folk
 	g.land.settle()
 	folk.pip = 3
+	folk.kept_open = true
+	folk.found["room_asked"] = true
 	folk.found["watch"] = true
 	folk._show()
 	g.loot.purses[1].coins = 14

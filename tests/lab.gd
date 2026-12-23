@@ -114,12 +114,14 @@ func _rows() -> void:
 		if font != null:
 			var w := font.get_string_size(str(row["label"]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
 			_check(w <= LabScreen.LABEL_W, "%s: its name fits its column (%d of %d)" % [who, w, LabScreen.LABEL_W])
-		# One step up and one back down is where it started: no number drifts.
-		Lab.nudge(id, 1)
-		_check(Lab.is_changed(id) or is_equal_approx(d, float(row["hi"])), "%s: a step up changes it" % who)
-		_check(Lab.value(id) <= float(row["hi"]) + 0.0001, "%s: a step up stays inside its limit" % who)
-		Lab.nudge(id, -1)
-		_check(not Lab.is_changed(id), "%s: a step up and a step down is the game's own number again (%s, was %s)" % [who, Lab.value(id), d])
+		# One step up and one back down is where it started: no number drifts. (One that is at its top already, such as a
+		# switch that is on, goes down first.)
+		var way := -1 if is_equal_approx(d, float(row["hi"])) else 1
+		Lab.nudge(id, way)
+		_check(Lab.is_changed(id), "%s: a step changes it" % who)
+		_check(Lab.value(id) <= float(row["hi"]) + 0.0001 and Lab.value(id) >= float(row["lo"]) - 0.0001, "%s: a step stays inside its limits" % who)
+		Lab.nudge(id, -way)
+		_check(not Lab.is_changed(id), "%s: a step there and a step back is the game's own number again (%s, was %s)" % [who, Lab.value(id), d])
 		if show:
 			print("  %-16s %-34s %-52s %s" % [row["page"], row["group"], row["label"], Lab.words(id, d)])
 	for page in Lab.PAGES:
@@ -148,10 +150,10 @@ func _search() -> void:
 	_check(Lab.find("").is_empty() and Lab.find("   ").is_empty(), "nothing typed finds nothing")
 	_check(Lab.find("zzz").is_empty(), "a word nothing is called finds nothing")
 	var dagger := Lab.find("dagger")
-	var all_dagger := dagger.size() == 4
+	var all_dagger := dagger.size() == 5
 	for row in dagger:
 		all_dagger = all_dagger and row["page"] == "Sword" and row["group"] == "Dagger"
-	_check(all_dagger, "dagger finds the dagger's four numbers and nothing else (%d)" % dagger.size())
+	_check(all_dagger, "dagger finds the dagger's five numbers and nothing else (%d)" % dagger.size())
 	_check(_ids(Lab.find("DAGGER")) == _ids(dagger) and _ids(Lab.find(" Dagger ")) == _ids(dagger), "capitals and spaces around it make no difference")
 	_check(_ids(Lab.find("damage dagger")) == ["build:SHAPES/dagger/damage"] and _ids(Lab.find("dagger damage")) == ["build:SHAPES/dagger/damage"], "two words find what holds both, in either order")
 	var recharges: Array = []
@@ -173,9 +175,9 @@ func _search() -> void:
 	_check(crabs.size() == 9, "crabs finds the three crabs' numbers (%d)" % crabs.size())
 	var boss: Array = []
 	for row in Lab.rows:
-		if row["page"] in ["Forge guardian", "Rattlecrown"] or (row["page"] == "Levelling" and str(row["label"]).to_lower().contains("boss")):
+		if row["page"] in ["Forge guardian", "Rattlecrown", "Shale Wyrm"] or (row["page"] == "Levelling" and str(row["label"]).to_lower().contains("boss")) or str(row["id"]) in ["meters:FOCUS_BOSS", "meters:FORCE_BOSS", "meters:FORCE_BLOW"]:
 			boss.append(row["id"])
-	_check(_ids(Lab.find("boss")) == boss and "levels:CHALLENGE_BOSS_TIME" in boss, "boss finds the forge guardian's page, Rattlecrown's, and what Challenge does to a boss")
+	_check(_ids(Lab.find("boss")) == boss and "levels:CHALLENGE_BOSS_TIME" in boss, "boss finds the forge guardian's page, Rattlecrown's, the Shale Wyrm's, what Challenge does to a boss, and what a boss does to Focus and Force")
 	# Every number is found by its own page, group and name, and what is found
 	# comes in the lab's own order.
 	for row in Lab.rows:
@@ -201,7 +203,7 @@ func _changes() -> void:
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 7.0), "an iron broadsword hits for 7 to begin with (Darren's lab, version 57)")
 	Lab.set_value("build:METALS/iron", 22.0)
 	_check(is_equal_approx(float(SwingBuild.blade_info("iron_broadsword")["damage"]), 22.0), "iron at 22: an iron broadsword hits for 22")
-	_check(is_equal_approx(float(SwingBuild.blade_info("iron_greatsword")["damage"]), 22.0 * 1.6), "...and a greatsword for 1.6 times that")
+	_check(is_equal_approx(float(SwingBuild.blade_info("iron_greatsword")["damage"]), 22.0 * 2.25), "...and a greatsword for 2.25 times that")
 	_check(is_equal_approx(float(SwingBuild.blade_info("tin_blade")["damage"]), 5.0), "...and tin is as it was")
 	_check(Lab.changed_count() == 1 and Lab.changed_on("All weapons") == 1 and Lab.changed_on("Sword") == 0, "one number is changed, on its own page")
 	_check(Lab.words("build:METALS/iron", Lab.value("build:METALS/iron")) == "22", "it reads 22")
@@ -473,12 +475,12 @@ func _arena() -> void:
 		await _key(KEY_BACKSPACE)
 	_check(s.query == "" and s.page == "Players" and s._rows.has("player:MAX_HP"), "rubbing it all out shows the page again")
 	await _type("dagger")
-	_check(s._rows.size() == 4 and s._note.text == LabScreen.FOUND_NOTE, "dagger: its four numbers, and the line above says what they are (%d)" % s._rows.size())
+	_check(s._rows.size() == 5 and s._note.text == LabScreen.FOUND_NOTE, "dagger: its five numbers, and the line above says what they are (%d)" % s._rows.size())
 	Lab.set_value("player:MAX_HP", 150.0)
 	s._nudge("build:SHAPES/dagger/damage", 1)
-	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.65), "a number that was found changes like any other")
+	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.5), "a number that was found changes like any other")
 	s._reset_page()
-	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.6) and is_equal_approx(Player.MAX_HP, 150.0), "Reset these resets what the search shows and nothing else")
+	_check(is_equal_approx(float(SwingBuild.SHAPES["dagger"]["damage"]), 0.45) and is_equal_approx(Player.MAX_HP, 150.0), "Reset these resets what the search shows and nothing else")
 	Lab.reset("player:MAX_HP")
 	await _key(KEY_ESCAPE)
 	_check(s.is_open and s.query == "" and s._search.text == "" and s._search.has_focus() and s._rows.has("player:MAX_HP"), "Esc in the box empties it: the page again, the lab still open")

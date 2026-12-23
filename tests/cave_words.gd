@@ -7,6 +7,7 @@ extends SceneTree
 ## ("show" also prints every text, to read them through).
 ##   godot --headless --path . --fixed-fps 60 -s tests/cave_words.gd [-- show]
 
+const Plain := preload("res://scripts/ui/plain.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const KINDS := ["sword", "bow", "hammer", "staff"]
@@ -92,13 +93,21 @@ func _one(kinds: Array) -> void:
 	# The crate: each takes their weapon and gets its card.
 	m.stage = "crate"
 	m.crate_open = true
-	m.picks_ready = true
 	for i in kinds.size():
-		m.ui.card_title = ""
-		m._take_weapon(i, kinds[i])
+		var box = m.crate_screen
+		box.open(i)
+		box.looks[i]["at"] = m.CRATE_WEAPONS.find(kinds[i])
+		box.press(i)
 		_check(m.builds[i].weapon() == kinds[i] and m.armed[i], "%s: P%d holds the wooden %s" % [who, i + 1, kinds[i]])
-		_check(m.ui.card_title == "Wooden %s" % kinds[i], "%s: the card is the wooden %s's (%s)" % [who, kinds[i], m.ui.card_title])
-		_fits(m, who, "the wooden %s's card" % kinds[i], m.ui.card_body, 330.0, CARD_LINES)
+		var card: Array = m.WORDS[kinds[i]]["card"]
+		_check(card[0] == "Wooden %s" % kinds[i] and m.ui.card_title == "", "%s: its card is in the crate, and nothing pops up over the cave (%s)" % [who, card[0]])
+		var tall := 0
+		for k in [1, 2]:
+			tall += Plain.lines(str(card[k]), "text", box.CARD_W - 18.0).size()
+		_check(tall <= 4 and Plain.lines(str(card[1]), "text", box.CARD_W - 18.0).size() <= 2, "%s: the %s's words fit its card (%d lines)" % [who, kinds[i], tall])
+		_check(box.is_open(i), "%s: taking it leaves the crate open" % who)
+		box.press(i)
+		_check(not box.is_open(i), "%s: \"use\" on the one in your hands closes it" % who)
 	_fits(m, who, "the first fight's hint", m._fight1_hint(), 360.0, HINT_LINES)
 	# The pedestal: a rune each, their own weapon's.
 	m.ui.card_title = ""

@@ -24,6 +24,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -34,6 +35,7 @@ const Save := preload("res://scripts/save.gd")
 const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const SEEDS := [424242, 1, 7, 123456, 987654, 31337]
+const LEAN := 465911             # a world with too little room in its yard for all three
 const ROOT := "user://test_station_saves"
 
 var fails := 0
@@ -41,6 +43,7 @@ var checks := 0
 
 
 func _init() -> void:
+	Near.ALL = 1.0      # (the lists whole: which recipes wait is in highlands_crafting.gd)
 	_run()
 
 
@@ -62,6 +65,7 @@ func _run() -> void:
 	_art()
 	_rules_alone()
 	_where()
+	_further_out()
 	await _in_game()
 	await _screen()
 	await _mid_fight()
@@ -119,13 +123,13 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 19, "the three stations make 19 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137)" % n)
-	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1},
+	_check(n == 27, "the three stations make 27 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December)" % n)
+	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
 	# Breaking armour down (version 97): half the bars it took, rounded down, at least one; scrap gives a tin bar.
 	var halves := {"tin_helm": ["tin_bar", 1], "tin_mail": ["tin_bar", 2], "tin_boots": ["tin_bar", 1], "copper_helm": ["copper_bar", 1], "copper_mail": ["copper_bar", 2],
-		"copper_boots": ["copper_bar", 1], "scrap_helm": ["tin_bar", 1], "scrap_jerkin": ["tin_bar", 1], "scrap_boots": ["tin_bar", 1]}
+		"copper_boots": ["copper_bar", 1], "bronze_guard_helm": ["bronze_bar", 2], "bronze_cuirass": ["bronze_bar", 3], "bronze_leggings": ["bronze_bar", 2], "scrap_helm": ["tin_bar", 1], "scrap_jerkin": ["tin_bar", 1], "scrap_boots": ["tin_bar", 1]}
 	for id in halves:
 		_check(Stations.bars_of(id) == halves[id] and str(Stations.recipe("break:" + id).get("gives", "")) == "bars" and Stations.needs_of("break:" + id) == {id: 1},
 			"%s breaks down into %d %s" % [Armour.name_of(id), int(halves[id][1]), str(halves[id][0])])
@@ -213,6 +217,46 @@ func _where() -> void:
 			same = same and again["spots"][k]["tile"] == spots[k]["tile"]
 		_check(same, "%d: they stand in the same places every time the land is opened" % seed_value)
 	_check(hares_were > 0, "(there were scenery hares on these lands to take off: %d)" % hares_were)
+
+
+## World 465911 (the test bot, 18 December) had a smelter and a workbench and no anvil: two crows sat by the last open
+## ground its yard had. A new world like it has all three (version 147); a world begun before then keeps its two.
+func _further_out() -> void:
+	var got := {}
+	for how in ["new", "older", "again"]:
+		var g = Highlands.new()
+		g.inputs = [PlayerInput.make("script")]
+		g.world_seed = LEAN
+		if how == "older":
+			g.world_save = {"seed": LEAN, "land": WorldGen.GEN}
+		elif how == "again":
+			g.world_save = {"seed": LEAN, "land": WorldGen.GEN, "stations": Stations.RULE}
+		g.begin()
+		g.lay_land()
+		var at := {}
+		for s in g.station_spots:
+			at[str(s["kind"])] = s["tile"]
+		got[how] = at
+		if how == "new":
+			var map: LandMap = g.map
+			_check(at.size() == 3, "%d: a new world has all three stations (%s)" % [LEAN, str(at.keys())])
+			if at.has("anvil"):
+				var t: Vector2i = at["anvil"]
+				var info: Dictionary = Painter.things["anvil"]
+				var foot := Vector2(t.x * LandMap.TILE_PX + 8, t.y * LandMap.TILE_PX + 13)
+				_check(Vector2(t - map.mouth).length() <= float(Stations.FAR), "its anvil is not far off (%s tiles from the mouth)" % str(t - map.mouth))
+				_check(_reach(map, Vector2i(map.spawn.floor()), t + Vector2i.DOWN), "and can be walked to")
+				_check(not (absi(t.x - map.mouth.x) <= 2 and t.y - map.mouth.y <= 5), "it is not in front of the cave's door")
+				var near: Array = map.things.filter(func(o): return not (str(o["n"]) in Stations.KINDS) and foot.distance_to(Vector2(float(o["x"]), float(o["y"]))) < Stations.CLEAR + float(info["solid"][0]) * 0.5)
+				_check(near.is_empty(), "nothing stands right by it (%s)" % str(near.map(func(o): return o["n"])))
+				_check(g.chest_plan.all(func(c): return not (c.get("tile") is Vector2i) or Vector2(c["tile"] - t).length() >= Stations.KEEP), "and no chest")
+		g.free()
+	_check((got["older"] as Dictionary).size() == 2 and not got["older"].has("anvil"), "a world begun before version 147 keeps the two it had (%s)" % str(got["older"]))
+	var same := true
+	for kind in got["older"]:
+		same = same and got["older"][kind] == got["new"].get(kind)
+	_check(same, "and those stand where a new world's do")
+	_check(got["again"] == got["new"], "a new world opened again has its three where they were")
 
 
 ## Can `to` be walked to from `from`, round the rock, near the cave mouth?
@@ -305,6 +349,7 @@ func _in_game() -> void:
 	_check(st.why_not(0, "tin_bar").begins_with("You need 2 tin ore"), "with no ore, a bar cannot be made: \"%s\"" % st.why_not(0, "tin_bar"))
 	bag.add("tin_ore", 5)
 	bag.add("copper_ore", 2)
+	bag.add("wood", 3)                      # (base building: the smelter burns a piece of wood for each bar)
 	_check(st.make(0, "tin_bar") == "" and st.make(0, "tin_bar") == "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "two tin bars from four tin ore")
 	_check(st.make(0, "tin_bar") != "" and bag.count("tin_ore") == 1 and bag.count("tin_bar") == 2, "and not a third from one")
 	_check(st.make(0, "copper_bar") == "" and bag.count("copper_bar") == 1 and bag.count("copper_ore") == 0, "a copper bar from two copper ore")
@@ -370,9 +415,7 @@ func _in_game() -> void:
 		_check(st.why_not(0, key) == "You have it already." and st.make(0, key) != "", "(once)")
 	_check(bag.count("goat_horn") == 4 and bag.count("gut") == 8 and bag.count("heather") == 6 and bag.count("feather") == 6, "and it took its two gut and nothing else (feathers are the anvil's arrows' now)")
 	_check(int(bag.pack) == 0 and bag.cap() == Bag.SLOTS, "(no backpack yet: %d slots)" % bag.cap())
-	_check(st.make(0, "hide_pack") == "" and int(bag.pack) == 1 and bag.cap() == Bag.SLOTS + Bag.COLS, "the Hide Pack: your inventory grows to %d slots" % bag.cap())
-	_check(st.why_not(0, "hide_pack") == "You have it already.", "(once)")
-	_check(st.make(0, "hide_satchel") == "" and int(g.gear.kits[0].satchel) == 1 and g.gear.size_of(0) == Vector2i(3, 4), "the Hide Satchel: the Accessory Satchel is 3 by 4")
+	_check(Stations.recipe("hide_pack").is_empty() and Stations.recipe("hide_satchel").is_empty(), "(the Hide Pack and the Hide Satchel are Pip's to sew now: highlands_getabout)")
 	# A test character (every part is theirs already).
 	g.owned[0] = null
 	_check(st.has_it(0, "gut_string") and st.why_not(0, "gut_string") == "This character can use every part already.", "a test character can use every part already, and is told so")
@@ -524,15 +567,15 @@ func _screen() -> void:
 	g.player.input.using_pad = true
 	await _press(g.player, "dash_pressed")
 	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
-	_check(sc.rows().size() == 13 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: twelve things and the way out (%d)" % sc.rows().size())
-	_check(StationScreen.row_pitch(13) * 13.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0 and StationScreen.shown_rows(13) == 13, "and they fit on its plate")
+	_check(sc.rows().size() == 22 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: twenty-one things (nine of them bronze armour) and the way out (%d)" % sc.rows().size())
+	_check(StationScreen.row_pitch(13) * 13.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0 and StationScreen.shown_rows(13) == 13, "thirteen fit on its plate at once")
 	_check(StationScreen.shown_rows(20) < 20 and StationScreen.row_pitch(20) * float(StationScreen.shown_rows(20)) + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "a longer list shows %d rows at a time, and scrolls" % StationScreen.shown_rows(20))
 	await _frames(12)
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_DPAD_UP
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.row == 12, "the d-pad moves the cursor (up from the top is the way out)")
+	_check(sc.row == 21, "the d-pad moves the cursor (up from the top is the way out)")
 	pad = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_A
 	pad.pressed = true
@@ -544,7 +587,7 @@ func _screen() -> void:
 		bag.add(id, 1)
 	st.open(0, "anvil")
 	var many: int = sc.rows().size()
-	_check(many == 17 and str(sc.rows()[13]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
+	_check(many == 26 and str(sc.rows()[22]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
 	sc.move(-1)
 	sc.root.queue_redraw()
 	await _frames(2)
@@ -564,6 +607,7 @@ func _screen() -> void:
 	await _press(g.player, "interact_pressed")
 	_check(sc.is_open and sc.kind == "smelter", "E opens the smelter beside you")
 	await _frames(12)
+	bag.add("wood", 1 - bag.count("wood"))  # (base building: a piece of wood for the smelter's fire)
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_ENTER
 	key.pressed = true
@@ -651,7 +695,7 @@ func _anvil_pages() -> void:
 	await _frames(6)
 	st.open(0, "anvil")
 	await _frames(12)
-	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 13, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
+	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 22, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
 	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a line you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
 	sc.root.queue_redraw()
 	await _frames(2)
@@ -755,7 +799,8 @@ func _saved() -> void:
 	st.screen.close()
 	await _frames(3)
 	_check(g.saves_written > written, "leaving a station saves what was made")
-	_check(st.make(0, "gut_string") == "" and st.make(0, "hide_pack") == "" and st.make(0, "hide_satchel") == "", "(the Gut String, the Hide Pack and the Hide Satchel)")
+	_check(int(Save.read(Save.WORLDS, str(where["id"])).get("stations", 0)) == Stations.RULE, "and the world's save says how its stations looked for their places")
+	_check(st.make(0, "gut_string") == "" and g.folk.buy(0, "pack_hide") == "" and g.folk.buy(0, "satchel_hide") == "", "(the Gut String, and Pip's Hide Pack and Hide Satchel)")
 	g.loot.learn(0, "bronze")
 	g.save_now()
 	var me := Save.read(Save.CHARACTERS, str(who["id"]))

@@ -41,12 +41,11 @@ const PLANT_IN := 4                 # and a clump of glowing fungi's
 const PLANT_OUT := 9
 const FIRE_REACH := 118.0           # the Roost's fire lights this far at night (art pixels; the concept's camp fire)
 const MOUTH_REACH := 60.0           # and the cave mouth, the forge's light spilling out of it
-const PLAYER_REACH := 30.0          # everybody carries a small light where it is dark
-const PLAYER_LIGHT := 0.5           # (how much it lifts the dark, at its middle)
+const PLAYER_REACH := 46.0          # how far round a player the ground is made out in the dark under the hill (map pixels) ...
+const PLAYER_LIGHT := 0.42          # ... and how much of the dark that lifts, at their feet. Nowhere else, and never on the body (version 142)
 const RIM := 1.05                   # where a smooth pool's light runs out (a share of its reach; the hard rings ended at 1)
 const FADE := 0.85                  # (it fades a touch under a straight line, so it reaches about as far as the rings did)
 const LAMP_FULL := 0.42             # out to here a lamp's pool is at its brightest (the hard rings' inner ring) ...
-const PLAYER_FULL := 0.5            # ... and the small light everybody carries
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]   # the 4 x 4 ordered dither
 const BLOCK_FREE := 3.0             # a light goes through this much rock (map pixels) on its way untouched ...
 const BLOCK_FADE := 14.0            # ... and dies away over this much more (the shader's own numbers)
@@ -352,8 +351,7 @@ static func smooth() -> bool:
 
 ## The light at a point (art pixels on the map) as a tint, from chunk data `d` (null: out in the open) and the
 ## lights `lamps` (lamps_now of that chunk): as the shader works it out, without its checker and its greying.
-## `carried`: the points where somebody carries their small light (art pixels on the map).
-static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = []) -> Color:
+static func sample(d, lamps: PackedVector4Array, at: Vector2) -> Color:
 	var away := Vector3.ONE.lerp(NIGHT, night)
 	if d == null or not on:
 		return Color(away.x, away.y, away.z)
@@ -372,6 +370,7 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 	var L := 0.0
 	var warm := LAMP_WARM
 	var rock: PackedByteArray = d["rock"]
+	var walls: PackedByteArray = d.get("stops", PackedByteArray())      # (what the players built: build.gd `_stops_in`)
 	for l in lamps:
 		if l.z <= 0.0:
 			continue
@@ -386,17 +385,10 @@ static func sample(d, lamps: PackedVector4Array, at: Vector2, carried: Array = [
 		var lv := pool(dd, LAMP_FULL, 0, 0, false) * s if smooth() else float(3 if dd < 0.42 else (2 if dd < 0.72 else 1)) / 3.0 * s
 		if lv <= L:
 			continue
-		lv *= past_rock(rock, _out_of_rock(rock, Vector2(l.x, l.y)), _out_of_rock(rock, p))
+		lv *= past_rock(rock, _out_of_rock(rock, Vector2(l.x, l.y)), _out_of_rock(rock, p), walls)
 		if lv > L:
 			L = lv
 			warm = wc
-	for c: Vector2 in carried:
-		var dd := Vector2(at.x - c.x, (at.y - c.y) * 1.3).length() / PLAYER_REACH
-		if dd < (RIM if smooth() else 1.0):
-			var lv := (pool(dd, PLAYER_FULL, 0, 0, false) if smooth() else (1.0 if dd < 0.55 else 0.5)) * PLAYER_LIGHT
-			if lv > L:
-				L = lv
-				warm = LAMP_WARM
 	var col := away.lerp(warm, L)
 	return Color(col.x, col.y, col.z)
 
@@ -424,8 +416,8 @@ static func _rock_tile(rock: PackedByteArray, i: int, j: int) -> bool:
 
 
 ## How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels), walked tile by tile: the
-## shader's `rock_between`.
-static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float:
+## shader's `rock_between`. `walls`: the tiles with a built wall or shut door, which stop light as rock does (none: empty).
+static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2, walls := PackedByteArray()) -> float:
 	var d := b - a
 	var far := d.length()
 	if far < 0.01:
@@ -443,7 +435,7 @@ static func rock_between(rock: PackedByteArray, a: Vector2, b: Vector2) -> float
 	var sum := 0.0
 	for n in 28:
 		var to := minf(minf(next_x, next_y), far)
-		if _rock_tile(rock, ti, tj):
+		if _rock_tile(rock, ti, tj) or (not walls.is_empty() and _rock_tile(walls, ti, tj)):
 			sum += to - at
 		if to >= far:
 			break
@@ -487,5 +479,5 @@ static func _out_of_rock(rock: PackedByteArray, q: Vector2) -> Vector2:
 ## BLOCK_FREE map pixels of rock, less and less through the next BLOCK_FADE. The shader's `past_rock`, so somebody's
 ## tint dies away behind a wall as the ground under them does (version 138, Darren: "we don't want it to be cut off
 ## like the lantern was. We want to keep that for all lighting"; before, a tint was lit or not).
-static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2) -> float:
-	return clampf(1.0 - maxf(rock_between(rock, from, to) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)
+static func past_rock(rock: PackedByteArray, from: Vector2, to: Vector2, walls := PackedByteArray()) -> float:
+	return clampf(1.0 - maxf(rock_between(rock, from, to, walls) - BLOCK_FREE, 0.0) / BLOCK_FADE, 0.0, 1.0)

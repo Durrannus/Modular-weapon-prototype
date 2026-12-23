@@ -5,13 +5,17 @@ extends Node2D
 ## Quarry pit, reached by rebuilding the collapsed scaffolds with the mallet while scavenging goblins attack" (30
 ## November), the Shale Limbs in Echo Gorge's sealed alcove (30 November, Claude's in the Highlands doc).
 ##
-## None of the journal, the shrine and its scaffolds, or the alcove is in the game yet, so for now (Claude's) each lies
-## on a slab of grey shale: Wider by the Watchpost's cairn, Split in the Quarry's old cut, the Shale Limbs by the
-## Gorge's cairn. The slab and the thing on it are drawn here in code until the Art builder draws them.
+## Split lies in the Old Quarry's sealed shrine (quarry_plan.gd) and Wider in the Watchpost's locked cellar
+## (watchpost_plan.gd): each tells `plan` its spot, and nobody sees or takes a find while its room is shut (`shut_in`).
+## The third, the Cliffstone Limbs, is one of the four uniques now and lies in a chest (uniques.gd). Each is on a slab of
+## grey shale. The slab and the thing on it are drawn here in code until the Art builder draws them.
 ##
 ## A character takes it once: it goes on to their `owned` (the parts and fittings they can use at the forge), which
 ## their save keeps. It lies there for as long as anybody playing has still to take it, so the world's save holds
 ## nothing about it. (A character who can use every part, as the test ones can, has it already.)
+##
+## Taken, it rises off its slab and fades, as a Forge Spark does (forge_sparks.gd), and the bare slab stays: until 23
+## December a weapon's white burst flashed and the stone vanished with the thread.
 
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -26,7 +30,6 @@ const Sfx := preload("res://scripts/sfx.gd")
 const FINDS := [
 	{"id": "wider", "site": "watchpost", "by": ["cairn", "post"], "name": "the Wider thread"},
 	{"id": "split", "site": "quarry", "by": ["cut"], "name": "the Split thread"},
-	{"id": "cliffstone_limbs", "site": "gorge", "by": ["cairn"], "name": "the Cliffstone Limbs"},
 ]
 const UNIT := Art.PIXEL
 const SORT_BIAS := 14.0          # as land_view.gd: players sort by their middle, things by their feet
@@ -34,17 +37,21 @@ const REACH := 54.0              # how near it you stand to take it
 const NEAR := 4.0                # tiles: a spot this near where it should lie will do
 const BY_REACH := 5.0            # tiles: the thing it lies by stands within the place, or this far past its edge
 const GLINT_EVERY := 1.7         # the thing on the slab glints this often
+const LEAVES := 0.6              # seconds a taken thing rises and fades in (as a Forge Spark: forge_sparks.gd) ...
+const RISES := 6.0               # ... and how far, in art pixels (a Spark's 14 of the new look's)
 
 var game                         # the Highlands scene (its `owned`, interactables, loot to say things, save_now)
 var world: Node2D                # the y-sorted layer everything stands in
 var players: Array = []
-var spots: Array = []            # [{id, name, site, tile, foot, node}]
+var spots: Array = []            # [{id, name, site, tile, foot, node, leaving (seconds left of a taken one's rise)}]
 var clock := 0.0
 
 
 ## Where each find lies on this land: [{id, name, site, tile, foot}]. Worked out from the land as it was made (as the
 ## chests are), clear of the chests, the waystone and Pip's camp.
-static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Array:
+## `fixed`: {a find's id: the tile it lies on}, for a find whose place has been built (quarry_plan.gd: Split on its
+## shrine's slab, behind the rockfall).
+static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary, fixed: Dictionary = {}) -> Array:
 	var avoid: Array = []
 	for c in chest_plan:
 		if c.get("tile") is Vector2i:
@@ -57,6 +64,10 @@ static func plan(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Arra
 	for f in FINDS:
 		var site := str(f["site"])
 		if not map.sites.has(site):
+			continue
+		if fixed.get(str(f["id"])) is Vector2i:
+			var on: Vector2i = fixed[str(f["id"])]
+			out.append({"id": str(f["id"]), "name": str(f["name"]), "site": site, "tile": on, "foot": Vector2(on.x * 16 + 8, on.y * 16 + 12), "fixed": true})
 			continue
 		var s: Dictionary = map.sites[site]
 		var p: Dictionary = map.pockets[int(s["pocket"])]
@@ -106,11 +117,18 @@ func setup(plan_: Array) -> void:
 		var k := spots.size()
 		n.draw.connect(func() -> void: _draw_spot(n, k))
 		spot["node"] = n
+		spot["leaving"] = 0.0
 		spots.append(spot)
 		if game != null and "interactables" in game:
 			game.interactables.append({"at": (spot["foot"] as Vector2) * UNIT - Vector2(0, 10), "radius": REACH, "lift": 44.0,
-				"text": "Take %s" % spot["name"], "can": func(i): return not has(i, k), "use": func(i): take(i, k)})
+				"text": "Take %s" % spot["name"], "can": func(i): return not shut_in(k) and not has(i, k), "use": func(i): take(i, k)})
 	_refresh()
+
+
+## Does find k lie in a room nobody has opened yet (watchpost_plan.gd's cellar)? Then it is not seen.
+func shut_in(k: int) -> bool:
+	var t: Vector2i = spots[k]["tile"]
+	return game != null and "map" in game and game.map != null and game.map.veil_at(t.x, t.y) >= 0
 
 
 ## Has player i taken find k (or can they use everything)?
@@ -130,6 +148,11 @@ func wanted(k: int) -> bool:
 		if is_instance_valid(players[i]) and not has(i, k):
 			return true
 	return false
+
+
+## Does find k lie there to be seen and taken? (Its slab is seen either way, once its room is open.)
+func lies(k: int) -> bool:
+	return wanted(k) and not shut_in(k)
 
 
 ## Player i takes find k. False if they had it.
@@ -157,9 +180,7 @@ func take(i: int, k: int) -> bool:
 		game.loot.say(line)
 	Sfx.play(game, "pickup", -6.0, 0.9)
 	Sfx.play(game, "click", -10.0, 1.6)
-	var at: Vector2 = (spots[k]["foot"] as Vector2) * UNIT - Vector2(0, 30)
-	if Art.piece_texture("hit_spark") != null:
-		Art.play_piece(game, "hit_spark", at, 0.0, 1.4)
+	spots[k]["leaving"] = LEAVES
 	_refresh()
 	if game.has_method("save_now"):
 		game.save_now()
@@ -170,7 +191,8 @@ func _refresh() -> void:
 	for k in spots.size():
 		var n: Node2D = spots[k]["node"]
 		if is_instance_valid(n):
-			n.visible = wanted(k)
+			n.visible = not shut_in(k)
+			n.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -179,9 +201,11 @@ func _process(delta: float) -> void:
 		var n: Node2D = spots[k]["node"]
 		if not is_instance_valid(n):
 			continue
-		n.visible = wanted(k)
-		if n.visible:
-			n.queue_redraw()
+		n.visible = not shut_in(k)
+		var going := float(spots[k]["leaving"])
+		spots[k]["leaving"] = maxf(going - delta, 0.0)
+		if n.visible and (going > 0.0 or wanted(k)):
+			n.queue_redraw()                       # (the last of a taken one too; then the bare slab stands still)
 
 
 ## The picture of what lies there: a thread's ring or a part's own icon.
@@ -193,7 +217,7 @@ func picture(k: int) -> Texture2D:
 
 
 ## One find: a slab of grey shale on the ground with the thing lying flat on it, and a glint now and then so it can
-## be found. (Claude's stand-in drawing, in art pixels: the forge's pictures, laid down and made smaller.)
+## be found; a taken one rising off it and fading, then the slab alone. (Claude's stand-in drawing, in art pixels: the forge's pictures, laid down and made smaller.)
 func _draw_spot(n: Node2D, k: int) -> void:
 	n.draw_set_transform(Vector2(0, SORT_BIAS), 0.0, Vector2(UNIT, UNIT))
 	# Its shadow, then the slab: a flat stone, darker at its front edge.
@@ -203,9 +227,11 @@ func _draw_spot(n: Node2D, k: int) -> void:
 	n.draw_colored_polygon(PackedVector2Array([Vector2(-8, -5), Vector2(7, -6), Vector2(9, -4), Vector2(-9, -3)]), Color("#8d9693"))
 	n.draw_line(Vector2(-9, -1), Vector2(9, -1), Color("#2c2f36"), 1.0)
 	n.draw_line(Vector2(-3, -5), Vector2(1, -4), Color("#6e7674"), 1.0)
+	var here := wanted(k)
+	var going := float(spots[k]["leaving"])
 	var tex := picture(k)
 	var top := -4.0
-	if tex != null:
+	if tex != null and (here or going > 0.0):
 		# Laid flat on the slab: a thread's ring seen from above at a slant, a part lying across it.
 		var size := tex.get_size()
 		# (A part's picture is in the new look's pixels, one to a window pixel: 0.3 of them to one of ours is three
@@ -214,12 +240,18 @@ func _draw_spot(n: Node2D, k: int) -> void:
 		var w := roundf(size.x * squash.x)
 		var h := maxf(roundf(size.y * squash.y), 3.0)
 		top = -3.0 - h
+		var box := Rect2(Vector2(-roundf(w * 0.5), top), Vector2(w, h))
+		var gone := 1.0 - going / LEAVES
 		n.draw_colored_polygon(PackedVector2Array([Vector2(-w * 0.5, -3), Vector2(w * 0.5, -3), Vector2(w * 0.5 - 1, -2), Vector2(-w * 0.5 + 1, -2)]),
-			Color(0.1, 0.1, 0.13, 0.5))
-		n.draw_texture_rect(tex, Rect2(Vector2(-roundf(w * 0.5), top), Vector2(w, h)), false)
+			Color(0.1, 0.1, 0.13, 0.5 if here else 0.5 * (1.0 - gone)))
+		if here:
+			n.draw_texture_rect(tex, box, false)
+		if going > 0.0:
+			# (With two players the thing still lies there for the other: what the first took rises off it.)
+			n.draw_texture_rect(tex, Rect2(box.position - Vector2(0, roundf(RISES * gone)), box.size), false, Color(1, 1, 1, 1.0 - gone))
 	# The glint: a small four-pointed star at its top right, for a moment.
 	var g := fmod(clock + float(k) * 0.6, GLINT_EVERY)
-	if g < 0.24:
+	if here and g < 0.24:
 		var s := 2.0 if g < 0.12 else 1.0
 		var c := Vector2(5, top)
 		var col := Color(1.0, 0.97, 0.85, 0.95)

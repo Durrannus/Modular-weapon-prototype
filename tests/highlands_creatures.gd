@@ -347,6 +347,21 @@ func _land() -> void:
 		_check(pack != null and pack.neutral, "a group of %ss is on the land as you come, neutral" % kind)
 		if pack == null:
 			continue
+		if kind == "capercaillie":
+			# Version 142 (Darren: "animals need to be scared of you, and attempt to run away on sight or noise"): it runs
+			# off as you come, no blow needed. The boar and the badger still stand their ground until they are hit.
+			await _frames(200)
+			_check(not pack.alert, "capercaillie: from far off they have not seen you")
+			_go_to(g, pack.members[0].global_position + Vector2(100, 0))
+			var ran := await _wait(func(): return pack.alert, 30)
+			_check(ran >= 0, "capercaillie: come near and they are off, with no blow struck")
+			await _frames(20)
+			_check(pack.living().all(func(e): return not (e.mode in ["idle", "amble", "display"])), "capercaillie: all of them")
+			_check(not pack.hunting() and not g.folk.cannot_travel().contains("enemies"), "running capercaillies are not after you: a waystone still works")
+			_go_to(g, home + Vector2(0, 700))
+			var calm := await _wait(func(): return not pack.alert, int((Creature.SETTLE + 6.0) * 60.0))
+			_check(calm >= 0, "capercaillie: left alone a while, they settle (%.1f s)" % (float(calm) / 60.0))
+			continue
 		# Walk right up to them: nothing.
 		_go_to(g, pack.members[0].global_position + Vector2(40, 0))
 		var at0: Array = pack.members.map(func(e): return e.global_position)
@@ -369,9 +384,7 @@ func _land() -> void:
 		await _frames(20)
 		_check(pack.living().all(func(e): return not (e.mode in ["idle", "amble", "display"])), "%s: and all of them answer it" % kind)
 		# Travel: a running flock does not stop a waystone; a boar after you does.
-		if kind == "capercaillie":
-			_check(not pack.hunting() and not g.folk.cannot_travel().contains("enemies"), "running capercaillies are not after you: a waystone still works")
-		elif kind == "boar":
+		if kind == "boar":
 			_check(pack.hunting() and g.folk.cannot_travel().contains("enemies"), "a boar is after you: no waystone while it is")
 		# Leave them alone, out of reach: they settle, and are whole again.
 		_go_to(g, home + Vector2(0, 700))
@@ -435,8 +448,61 @@ func _land() -> void:
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / float(maxi(ticks, 1))
 	_check(in_rock == 0, "in long scraps no creature ends up in the rock (%d times)" % in_rock)
 	print("      long scraps with the creatures: %.2f ms a tick" % ms)
+	await _unseen(g)
 	g.queue_free()
 	await _frames(3)
+
+
+## What stands well off the screen keeps the picture it had, and is drawn afresh before any of it can be seen (the pace
+## of a fight: foe.gd `far_off`). The same for the Roost's smoke (folk.gd `smoke_near`).
+func _unseen(g) -> void:
+	var foes = g.foes
+	var gr := _nearest(foes, g.player.global_position, "boar")
+	if gr.is_empty():
+		return
+	var home: Vector2 = (gr["home"] as Vector2) * TILE
+	_go_to(g, home + Vector2(1100, 0))
+	await _wait(func(): return foes.packs.has(int(gr["id"])), 600)
+	await _frames(3)
+	var still := 0
+	var fresh := 0
+	var late := 0
+	for step in 150:
+		g.player.global_position = home + Vector2(1100.0 - 8.0 * float(step), 0)
+		g.rig.snap()
+		await process_frame                       # (the foes have had their turn when the next frame starts)
+		var now := Engine.get_process_frames() - 1
+		var view: Rect2 = g.rig.view_rect()
+		for id in foes.packs:
+			for e in foes.packs[id].living():
+				var up: bool = e._sprite_at >= now
+				if view.grow(120.0).has_point(e.global_position):
+					fresh += 1
+					late += 0 if up else 1
+				elif not view.grow(260.0).has_point(e.global_position) and not up:
+					still += 1
+	_check(still > 0, "foes well off the screen are not drawn afresh (%d times)" % still)
+	_check(fresh > 0 and late == 0, "and every one is before it comes into view (%d times, %d late)" % [fresh, late])
+	# Which way one is seen from is still followed out there: Flank goes by it.
+	var gob = Make.make("goblin")
+	g.world.add_child(gob)
+	gob.global_position = g.player.global_position + Vector2(2000, 0)
+	gob.set_physics_process(false)
+	gob.facing = Vector2.UP
+	await _frames(3)
+	_check(gob.far_off() and gob.back_now, "a goblin out of sight still turns its back")
+	gob.facing = Vector2.DOWN
+	await _frames(3)
+	_check(gob.far_off() and not gob.back_now, "and turns round again")
+	gob.queue_free()
+	if g.folk.smoke == null:
+		return
+	var foot: Vector2 = g.folk.smoke_feet()
+	for row in [[Vector2(0, 0), true], [Vector2(0, 250), true], [Vector2(0, 700), false], [Vector2(0, -600), true], [Vector2(-560, 0), true], [Vector2(1500, 0), false]]:
+		g.player.global_position = foot + row[0]
+		g.rig.snap()
+		await _frames(3)
+		_check(g.folk.smoke_near() == row[1], "the Roost's smoke is %s %s from its foot" % ["drawn" if row[1] else "left alone", row[0]])
 
 
 # --- Pictures --------------------------------------------------------------------------------

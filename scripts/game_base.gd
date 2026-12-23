@@ -10,6 +10,7 @@ signal quit_to_title     # this player chose "Back to title" in the pause menu
 
 const PlayerScript := preload("res://scripts/player.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
+const Pad := preload("res://scripts/input_setup.gd")      # (which controller button does what)
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
@@ -284,7 +285,7 @@ func net_state() -> Array:
 			p.ability_charge[0], p.ability_charge[1], p.ability_charge[2], p.hold_button, p.hold_left, p.weak_marks.size(),
 			p.ghost_left, p.ghost_swings.size(), p.steady, p.snipe_button, p.snipe_t, p.rains.size(), p.mana, p.cast_weak,
 			p.momentum, p.momentum_idle, p.rumbles.size(), p.bulwark_left, p.bulwark_hits, p.shard_queue.size(), p.lunge_timer,
-			p.orbs.size(), p.overflow_charge, p.overflow_count, p.overflow_echoes.size(), p.spectre_left, p.spectre_burst, p.spectre_shots.size(), p.spectre_swings.size(), p.lance_at, p.chain_jumps])
+			p.orbs.size(), p.overflow_charge, p.overflow_count, p.overflow_echoes.size(), p.spectre_left, p.spectre_burst, p.spectre_shots.size(), p.spectre_swings.size(), p.lance_at, p.chain_jumps, p.meters.fill, p.meters.focused])
 	for b in builds:
 		out.append(b.get_data())
 	for a in get_tree().get_nodes_in_group("arrows"):
@@ -325,7 +326,7 @@ func _forge_hotkey_player() -> int:
 		return Net.me()
 	for i in players.size():
 		var inp = players[i].input
-		if inp.kind == "pad" and Input.is_joy_button_pressed(inp.device, JOY_BUTTON_Y):
+		if inp.kind == "pad" and Pad.pad_button(inp.device, "build"):
 			return i
 		if inp.kind == "kbm" and Input.is_physical_key_pressed(KEY_TAB):
 			return i

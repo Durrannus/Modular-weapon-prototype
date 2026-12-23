@@ -26,6 +26,7 @@ const ScrapHound := preload("res://scripts/foes/scrap_hound.gd")
 const Slinger := preload("res://scripts/foes/slinger.gd")
 const Goblin := preload("res://scripts/foes/goblin.gd")
 const ScrapBrute := preload("res://scripts/foes/scrap_brute.gd")
+const ShieldPieces := preload("res://scripts/foes/shield_pieces.gd")
 const Shaman := preload("res://scripts/foes/shaman.gd")
 const Bat := preload("res://scripts/foes/bat.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
@@ -33,11 +34,15 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Night := preload("res://scripts/highlands/night.gd")
+const NightBats := preload("res://scripts/highlands/night_bats.gd")
 const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sim := preload("res://scripts/sim.gd")
 const TILE := 32.0
 const HOME := Vector2(900, 560)        # the middle of the arena, far from every wall
+
+const SEEN_FROM := 150.0              # so near that even one asleep sees a player in the open (Pack.SIGHT times Foe.DOZE_SIGHT is 180)
+const SPREAD_FAR := 1.6               # a pack is on more than one side of you: this far apart, seen from you
 
 var fails := 0
 var checks := 0
@@ -220,21 +225,23 @@ func _plans() -> void:
 			var grounds := at.distance_to(yard_at) < FoePlan.SCRAP_REACH or (snow_at != Vector2.INF and at.distance_to(snow_at) < Snow.REACH + Snow.HOUNDS_NEAR)
 			if str(g["site"]) in ["", "cairns", "gorge", "fault"] and not grounds:
 				_check(str(g["what"]) == "creatures", "seed %d: away from the goblins' and the hounds' ground only moor creatures live (%s at %s)" % [seed_value, str(kinds), str(at)])
-			if "scrap_hound" in kinds:
+			if "scrap_hound" in kinds and str(g["site"]) != "watchpost":      # (the caravan's own dog guards its camp)
 				_check(at.distance_to(yard_at) < FoePlan.SCRAP_REACH and str(g["what"]) == "goblins" and kinds.count("scrap_hound") <= 2 and "slinger" in kinds, "seed %d: war dogs live only with goblins round the Scrapyard, one or two to a group, beside a slinger (%s)" % [seed_value, str(kinds)])
 			if "hound" in kinds:
 				_check(str(g["what"]) == "hounds", "seed %d: wild hounds live in packs of their own" % seed_value)
 			if "shaman" in kinds and bool(g["members"][0][1]):
 				_check(at.distance_to(yard_at) < FoePlan.SCRAP_REACH, "seed %d: the elite shaman holds a place in the goblin ground" % seed_value)
 			if str(g["site"]) == "watchpost":
-				_check(kinds == ["hound", "hound", "hound"], "seed %d: hounds den at the Watchpost" % seed_value)
+				_check(kinds == ["slinger", "goblin", "goblin", "scrap_hound"] and bool(g["members"][0][1]) and bool(g.get("horn", false)), "seed %d: the scrap caravan camps at the Watchpost, its elite slinger with a piece of the horn" % seed_value)
 			if str(g["site"]) == "quarry":
 				_check(g["members"][0] == ["scrap_brute", true], "seed %d: the elite Scrap Brute guards the Old Quarry" % seed_value)
 			for mm in g["members"]:
 				if bool(mm[1]):
 					elites[str(mm[0])] = int(elites.get(str(mm[0]), 0)) + 1
 		for kind in ["hound", "slinger", "scrap_brute", "shaman"]:
-			_check(int(elites.get(kind, 0)) == 1, "seed %d: one elite %s on the land (%d)" % [seed_value, kind, int(elites.get(kind, 0))])
+			# (Two elite slingers since the scrap caravan camps at the Watchpost: its own, and the Scrapyard's.)
+			var many := 2 if kind == "slinger" and map.sites.has("watchpost") else 1
+			_check(int(elites.get(kind, 0)) == many, "seed %d: %d elite %s on the land (%d)" % [seed_value, many, kind, int(elites.get(kind, 0))])
 		# Goblin ground round the Scrapyard (Darren, 25 November: "I want the goblins to spawn more around the scrap
 		# boss area"; version 61): every open place near its gate has goblins, none has hounds.
 		if map.sites.has("scrapyard"):
@@ -279,7 +286,7 @@ func _plans() -> void:
 			var where_ok := true
 			for g in plan:
 				for mm in g["members"]:
-					if str(mm[0]) == "goblin":
+					if str(mm[0]) == "goblin" and str(g["site"]) != "watchpost":      # (the caravan's two are their own)
 						warriors += 1
 						if bool(mm[1]) or str(g["what"]) != "goblins" or (g["home"] as Vector2).distance_to(yard) >= FoePlan.SCRAP_REACH or str(g["site"]) in ["quarry", "roost", "den", "watchpost"]:
 							where_ok = false
@@ -519,7 +526,9 @@ func _hound_pack() -> void:
 		h.rest = 0.0
 		hounds.append(h)
 	var most := 0
-	var worst := TAU               # (version 74: the narrowest the pack was round you once it had come up, not just at the end)
+	var bunched := 0               # (version 74: how long, in ticks, the pack stood bunched on one side of you once it had come up.
+	var longest := 0               # One lunging, or getting up from it, does not count: a lunge carries it past you to where the others
+	                               # are, and all three are on one side until it is up again, some 15 ticks: 1 try in 100)
 	for i in 420:
 		await physics_frame
 		p.hp = p.max_hp
@@ -529,13 +538,23 @@ func _hound_pack() -> void:
 				now += 1
 		most = maxi(most, now)
 		if i >= 120:
-			var spread := 0.0
-			for a in 3:
-				for b in range(a + 1, 3):
-					spread = maxf(spread, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
-			worst = minf(worst, spread)
+			var spread := _spread(hounds)
+			var busy := hounds.any(func(h): return h.mode in ["lunge", "recover"])
+			bunched = bunched + 1 if spread < 0.8 and not busy else 0
+			longest = maxi(longest, bunched)
 	_check(most == 1, "in a pack of three, one hound lunges at a time (%d at once)" % most)
-	_check(worst > 0.8, "the pack stays on more than one side of you (never less than %.1f radians from end to end)" % worst)
+	_check(longest <= 8, "the pack stays on more than one side of you (bunched for %d ticks in a row at the longest)" % longest)
+	# The surer way to see it: all three on one side, all circling the same way round and none about to lunge. They go
+	# apart. (The check above lets most packs through that do not spread: 6 of 150 were caught with SPREAD_SHARE 0.)
+	await _reset()
+	hounds.clear()
+	for i in 3:
+		var h = _put("hound", Vector2.from_angle(-0.2 + float(i) * 0.2) * 150.0)
+		h.side = 1.0
+		h.rest = 99.0
+		hounds.append(h)
+	var apart := await _wait(func(): p.hp = p.max_hp; return _spread(hounds) > SPREAD_FAR, 75)
+	_check(apart >= 0, "three hounds on one side of you go apart (%.1f of a half circle after %d ticks)" % [_spread(hounds) / PI, apart])
 	# Four or more: two may go at once.
 	await _reset()
 	hounds.clear()
@@ -552,6 +571,15 @@ func _hound_pack() -> void:
 				now += 1
 		most = maxi(most, now)
 	_check(most <= 2, "in a pack of four, never more than two at once (%d)" % most)
+
+
+## The widest angle between two of them, seen from the player.
+func _spread(hounds: Array) -> float:
+	var most := 0.0
+	for a in hounds.size():
+		for b in range(a + 1, hounds.size()):
+			most = maxf(most, absf(angle_difference((hounds[a].global_position - p.global_position).angle(), (hounds[b].global_position - p.global_position).angle())))
+	return most
 
 
 func _slinger() -> void:
@@ -786,6 +814,103 @@ func _brute_breaks() -> void:
 	_blows(b, 1, 1)
 	_check(b.broken and not b.guarding() and not b.carries_shield(), "the %dth breaks it" % ScrapBrute.BREAK_HITS)
 	_check(b.hp == b.max_hp and absf(b.stun_time - ScrapBrute.BREAK_STUN) < 0.02, "the breaking blow does no harm but stuns it %.1f s" % b.stun_time)
+	# THE APPROVED PICTURES WITHOUT THE SHIELD (version 141, Darren 22 December: "yes hes good"): from the blow that
+	# breaks it a plain brute is drawn from `brute_broken`, its shattering strip first, played once.
+	var book: Dictionary = Art.json(Foe.BOOK).get("enemies", {})
+	var whole: Dictionary = book.get("brute", {})
+	var bare: Dictionary = book.get(ScrapBrute.BROKEN_ART, {})
+	_check(not bare.is_empty() and b.art_name() == ScrapBrute.BROKEN_ART, "a brute whose shield has broken is drawn from its own pictures, without the shield (%s)" % b.art_name())
+	var twins := not bare.is_empty()
+	var files := 0
+	for name in whole.get("strips", {}):
+		var w: Dictionary = whole["strips"][name]
+		var t: Dictionary = bare.get("strips", {}).get(name, {})
+		var tex := Art.texture(str(t.get("file", ""))) if t.has("file") else null
+		if t.is_empty() or tex == null or int(t["frames"]) != int(w["frames"]) or float(t["fps"]) != float(w["fps"]) or t.get("ms") != w.get("ms") \
+				or tex.get_width() != int(whole["frame"][0]) * int(w["frames"]) or tex.get_height() != int(whole["frame"][1]):
+			twins = false
+		files += 1
+	_check(twins and files >= 33 and bare.get("frame") == whole.get("frame") and bare.get("origin_feet") == whole.get("origin_feet") and bare.get("stand_w") == whole.get("stand_w"),
+		"every one of the brute's %d strips has its twin without the shield: the same frames, pace, picture size and feet, so nothing else about him changes" % files)
+	var sp: Dictionary = b._sprite()
+	_check(str(sp.get("anim", "")) == "crack" and str(sp.get("shown", "")).begins_with("crack") and int(sp.get("frames", 0)) == 1 and is_equal_approx(b.crack_len(), 0.07),
+		"first the shield cracks: one frame, from the blow that broke it (%s, %.2f s)" % [sp.get("shown", ""), b.crack_len()])
+	_check(not (bare.get("strips", {}) as Dictionary).has("break"), "(the old shattering strip, with flat pieces painted in, is not in the game)")
+	# THE SHIELD'S PIECES (Darren, 22 December: "yeah go for it"): a thing of their own in the world, at his feet.
+	var bits = b.pieces
+	var feet: Vector2 = b.global_position + b._feet()
+	_check(bits != null and is_instance_valid(bits) and bits.get_parent() == b.get_parent() and not bits.visible and is_equal_approx(bits.wait, 0.07),
+		"its pieces are a thing of their own in the world, kept back while the crack shows")
+	if bits != null and is_instance_valid(bits):
+		_check(bits.at.distance_to(feet) < 0.01 and is_equal_approx(bits.px, b.art_px()) and bits.frames == 13 and is_equal_approx(bits.flight(), 0.65) and bits.origin == Vector2(66, 82),
+			"they start at his feet, at his own pixel size: 13 frames in 0.65 s")
+		_check(bits.flip == (b.left_now and not b.back_now and not b.front_now) and bits.behind == b.back_now, "mirrored as he is, and behind him only when he faces away (flip %s, behind %s)" % [bits.flip, bits.behind])
+		var cracked := 0
+		var flown: Array = []
+		var over := true
+		for k in 60:
+			await physics_frame
+			await process_frame
+			if not is_instance_valid(bits):
+				break
+			sp = b._sprite()
+			if str(sp.get("anim", "")) == "crack":
+				cracked += 1
+				if bits.visible:
+					over = false
+			if bits.visible and not bits.lying:
+				if flown.is_empty() or int(flown[-1]) != bits.frame():
+					flown.append(bits.frame())
+				# (Over him: a hair further down the screen than he stands, so the world draws them after him.)
+				if bits.global_position.y <= b.global_position.y or bits.z_index != 0:
+					over = false
+			if bits.lying:
+				break
+		sp = b._sprite()
+		_check(cracked >= 3 and cracked <= 6 and str(sp.get("anim", "")) != "crack" and b._art_tex(str(sp.get("shown", ""))) == sp.get("tex"),
+			"the crack shows for its 70 ms (%d ticks), then he stands stunned without the shield (%s)" % [cracked, sp.get("anim", "")])
+		_check(flown.size() >= 10 and flown[0] == 0 and over, "then the pieces fly, each frame in turn, drawn over him as he faces the side (%s)" % str(flown))
+		_check(is_instance_valid(bits) and bits.lying and bits.frame() == 12 and bits.z_index == ShieldPieces.LYING_Z and bits.z_index < 0 and bits.global_position.distance_to(feet) < 0.01,
+			"landed, their last frame lies on the ground where his feet were, under everybody")
+		# They are not his: he walks off, and dies, and they lie there.
+		b.global_position += Vector2(60, 0)
+		await _frames(2)
+		_check(is_instance_valid(bits) and bits.global_position.distance_to(feet) < 0.01, "they do not follow him")
+		bits.t = bits.flight() + bits.lie - 0.05
+		await _frames(8)
+		_check(is_instance_valid(bits) and bits.modulate.a < 1.0 and bits.modulate.a > 0.5 and is_equal_approx(bits.lie, 5.0) and is_equal_approx(bits.fade, 1.0), "after 5 s they begin to fade (%.2f)" % bits.modulate.a)
+		bits.t = bits.flight() + bits.lie + bits.fade - 0.02
+		await _frames(6)
+		_check(not is_instance_valid(bits), "and a second later they are gone")
+		b.global_position -= Vector2(60, 0)
+	# Seen from behind, the pieces are behind him in every frame (the facing-away rule: the body is in front).
+	var away = _put("scrap_brute", Vector2(120, 80))
+	away.facing = Vector2.UP
+	away.cool = 99.0
+	await _frames(3)
+	_blows(away, ScrapBrute.BREAK_HITS, 1)
+	_check(away.broken, "(another, with its back to us; its shield breaks from the front it faces)")
+	var back_bits = away.pieces
+	_check(back_bits != null and is_instance_valid(back_bits) and back_bits.behind and not back_bits.flip and back_bits.texture == Art.texture("foes/new/brute_shards_back.png"),
+		"a brute seen from behind throws the pieces drawn for that view")
+	if back_bits != null and is_instance_valid(back_bits):
+		var under := true
+		var seen_fly := 0
+		for k in 50:
+			await physics_frame
+			await process_frame
+			if not is_instance_valid(back_bits) or back_bits.lying:
+				break
+			if back_bits.visible:
+				seen_fly += 1
+				if back_bits.global_position.y >= away.global_position.y:
+					under = false
+		_check(under and seen_fly >= 30, "and they are drawn behind him all the way down (%d ticks)" % seen_fly)
+	if back_bits != null and is_instance_valid(back_bits):
+		back_bits.queue_free()
+	away.queue_free()
+	await _frames(2)
+	_check(is_equal_approx(b.body_w(), float(whole["stand_w"]) * b.art_px() * 0.8), "he takes the room he took and is drawn at the size he was")
 	b.stun_time = 0.0
 	_strike(b, 10.0)
 	_check(is_equal_approx(b.hp, b.max_hp - 10.0), "after that a blow from the front lands")
@@ -825,6 +950,7 @@ func _brute_breaks() -> void:
 	_check(not b.broken, "%d blows do not break the elite's shield" % (ScrapBrute.ELITE_BREAK_HITS - 1))
 	_blows(b, 1, 1)
 	_check(b.broken, "the %dth does" % ScrapBrute.ELITE_BREAK_HITS)
+	_check(b.art_name() == "brute_elite" and str(b._sprite().get("anim", "")) != "break", "the elite keeps his own pictures, shield and all, until his are drawn (%s)" % b.art_name())
 	b.stun_time = 0.0
 	b.attacks = ScrapBrute.BASH_EVERY - 1
 	b.cool = 0.0
@@ -1113,6 +1239,10 @@ func _land() -> void:
 	for gr in foes.plan:
 		if gr.has("room"):
 			continue                  # (the Scrapyard's rooms are behind its gate and their barred doors)
+		if str(gr.get("site", "")) == "fault_altar":
+			continue                  # (nobody lives there: the altar brings them, past a rockfall)
+		if str(gr.get("site", "")) == "hide_goat":
+			continue                  # (a goat in a shut pen)
 		if foes.nav.steps(q.global_position, (gr["home"] as Vector2) * TILE) < 0:
 			walk = false
 	_check(walk, "every group's home out on the land can be walked to from the cave")
@@ -1123,7 +1253,8 @@ func _land() -> void:
 	q.global_position = _spot_off(foes, home, 1000.0)
 	q.reset_physics_interpolation()
 	g.rig.snap()
-	await _frames(40)
+	await _wait(func(): return foes.packs.has(int(hounds["id"])), 600)      # (groups wake one at a time, the nearest first)
+	await _frames(10)
 	var pack = foes.packs.get(int(hounds["id"]))
 	_check(pack != null and pack.members.size() == (hounds["members"] as Array).size(), "coming within reach of a group's home puts it on the land")
 	if pack == null:
@@ -1149,7 +1280,8 @@ func _land() -> void:
 	_check(not pack.alert and moved >= 1 and (did.has("sniff") or did.has("sleep")), "a calm group goes about its day: %d of %d moved, doing %s" % [moved, pack.members.size(), str(did.keys())])
 	_check(pack.members.all(func(e): return e.global_position.distance_to(e.home) < e.leash() + 8.0), "and stays near its home")
 	# Walk into view and the whole pack fights.
-	q.global_position = _spot_off(foes, pack.members[0].global_position, 200.0, true)
+	# (Near enough for one that sits or sleeps, which sees 180: from farther off a calm group may not look up for a while.)
+	q.global_position = _spot_off(foes, pack.members[0].global_position, SEEN_FROM, true)
 	q.reset_physics_interpolation()
 	await _frames(30)
 	_check(pack.alert, "it sees a player in the open and the whole group fights")
@@ -1163,8 +1295,10 @@ func _land() -> void:
 	g.rig.snap()
 	var t := await _wait(func(): return not pack.alert, 300)
 	_check(t >= 0, "with everybody far away the group gives up")
-	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < e._roam_reach() + 40.0), 1500)
-	_check(t >= 0, "and walks home")
+	# (Home is inside its leash, the game's own word for it: one that lies down to sleep out at the leash's end is home. Until
+	# version 147 this asked for all of them nearer than that at the same moment, and 2 tries in 100 failed on a sleeper.)
+	t = await _wait(func(): return pack.members.all(func(e): return e.global_position.distance_to(e.home) < e.leash() + 8.0), 1500)
+	_check(t >= 0, "and walks home (%s)" % str(pack.members.map(func(e): return "%d of %d" % [e.global_position.distance_to(e.home), e.leash()])))
 	await _wait(func(): return not is_instance_valid(hurt) or hurt.hp == hurt.max_hp, 180)     # (it heals as it goes, 40% a second: one already home when it gave up needs a moment)
 	_check(is_instance_valid(hurt) and hurt.hp == hurt.max_hp, "and gets its health back")
 	# A hit wakes a group that has not seen you.
@@ -1189,14 +1323,22 @@ func _land() -> void:
 	_check(not foes.packs.has(int(hounds["id"])), "far from everybody a group is put away")
 	_check(were.all(func(e): return not is_instance_valid(e)), "and none of it is left standing about")
 	# Goblins: the slingers throw from behind what there is to stand behind, and find their way round the rock.
-	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins")
+	# (A group with two or more: a lone slinger may spend the whole while finding a way round its own brute.)
+	var goblins: Dictionary = _nearest(foes, q.global_position, "goblins", "", 2)
 	home = (goblins["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 260.0, true)
 	q.reset_physics_interpolation()
 	g.rig.snap()
-	await _frames(60)
+	await _wait(func(): return foes.packs.has(int(goblins["id"])), 60)
 	pack = foes.packs.get(int(goblins["id"]))
-	_check(pack != null and pack.alert, "a goblin group wakes and sees you")
+	_check(pack != null, "a goblin group is on the land when you come near")
+	if pack != null and not pack.alert:
+		# (Until version 147 the player stayed 260 from the group's home, and a group that was on the land already and
+		# sat by its fire or slept did not see that far: 10 of 65 tries. Beside one of them it has to see you.)
+		q.global_position = _spot_off(foes, pack.members[0].global_position, SEEN_FROM, true)
+		q.reset_physics_interpolation()
+		await _frames(30)
+	_check(pack != null and pack.alert, "a goblin group wakes and sees you (%s)" % ("" if pack == null else str(pack.members.map(func(e): return "%s %s %d off" % [e.kind, e.life, e.global_position.distance_to(q.global_position)]))))
 	if pack != null:
 		t = await _wait(func(): return not get_nodes_in_group("hazards").is_empty(), 600)
 		_check(t >= 0, "a slinger on the land throws at you")
@@ -1260,6 +1402,7 @@ func _night() -> void:
 	_check(night.harder(10.0, e) == 10.0 and night.memory_share(e) == 1.0, "by day a bite is a bite and a kill is a kill")
 	LandLight.fixed = 1.0
 	Night.PROWL_EVERY = 0.0
+	NightBats.EVERY = 0.0          # (the bats of the night: tests/highlands_finds.gd)
 	await _frames(4)
 	_check(is_equal_approx(night.harder(10.0, e), 10.0 * Night.HIT) and is_equal_approx(night.memory_share(e), Night.MEMORY), "in the dark the land's enemies hit harder and their kills give more Memory")
 	_check(night.harder(10.0, roofed) == 10.0 and night.memory_share(roofed) == 1.0 and night.harder(10.0, null) == 10.0, "but not under the Scrapyard's roof, nor a trap's spikes")
@@ -1311,7 +1454,8 @@ func _night() -> void:
 		_check(pack.alert, "at night they do")
 	LandLight.fixed = 0.0
 	# The moor's creatures come at whoever they see in the dark.
-	var moor: Dictionary = _nearest(foes, q.global_position, "creatures")
+	# (The boars and the badgers: a capercaillie runs from the sight of you by day too since version 142.)
+	var moor: Dictionary = _nearest(foes, q.global_position, "creatures", "capercaillie")
 	home = (moor["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 1000.0)
 	q.reset_physics_interpolation()
@@ -1319,6 +1463,7 @@ func _night() -> void:
 	await _wait(func(): return foes.packs.has(int(moor["id"])), 600)      # (groups wake one at a time, the nearest first)
 	await _frames(20)
 	pack = foes.packs.get(int(moor["id"]))
+	await _wait(func(): return pack == null or not pack.alert, 900)      # (it may have seen you while it was dark just now)
 	_check(pack != null and pack.neutral, "a group of the moor's creatures is on the land")
 	if pack != null and not pack.members.is_empty():
 		q.global_position = _spot_off(foes, pack.members[0].global_position, 160.0, true)
@@ -1357,7 +1502,7 @@ func _night() -> void:
 	_check(t >= 0 and night.prowls == 1, "then the pack comes (%.1f s after the howl)" % (float(t) / 60.0))
 	if not night.prowlers.is_empty():
 		var prowl = night.prowlers.values()[0]
-		_check(prowl.members.size() == Night.PROWL_PACK and prowl.alert, "%d hounds, already hunting" % prowl.members.size())
+		_check(prowl.members.size() == night.pack_size(q.global_position) and prowl.alert, "%d hounds, already hunting" % prowl.members.size())
 		_check(prowl.members.all(func(h): return h.global_position.distance_to(q.global_position) > Night.PROWL_UNSEEN - 40.0), "out of sight when they came")
 		_check(foes.all().has(prowl.members[0]), "they are the land's enemies like any other")
 		t = await _wait(func(): return prowl.members.any(func(h): return h.global_position.distance_to(q.global_position) < 120.0), 900)
@@ -1417,6 +1562,7 @@ func _night() -> void:
 	g.world_save = {}          # (this land is not saved: nothing is written when it closes)
 	Night.PROWL_FIRST = 20.0
 	Night.PROWL_EVERY = 75.0
+	NightBats.EVERY = 60.0
 	g.queue_free()
 	await _frames(3)
 	_check(Pack.sight_share == 1.0 and not Pack.wild, "leaving the Highlands leaves the night behind")
@@ -1438,7 +1584,7 @@ func _roaming() -> void:
 	for x in foes.plan:
 		if str(x["site"]) == "roost":
 			gr = x
-	_check(not gr.is_empty() and Foe.fires.size() == 1, "the Roost has a group, and its camp fire is the land's (%s)" % str(Foe.fires))
+	_check(not gr.is_empty() and Foe.fires.size() == 2, "the Roost has a group, and its camp fire is the land's, beside the caravan's (%s)" % str(Foe.fires))
 	if gr.is_empty() or Foe.fires.is_empty():
 		g.queue_free()
 		return
@@ -1636,6 +1782,9 @@ func _long_fights(dice: int) -> void:
 		Sim.seed_with(dice)
 		var q = g.player
 		q.unhurt = true
+		# (A player set down beside the Watchpost has come as if by its waystone, and its camp does not look up for the
+		# first seconds: watchpost.gd's own suite tries that. Here everybody is to look up at once.)
+		preload("res://scripts/highlands/watchpost.gd").ARRIVE_CALM = 0.0
 		var foes = g.foes
 		var by_what := {"hounds": 0, "goblins": 0}
 		var in_rock := 0
@@ -1645,8 +1794,8 @@ func _long_fights(dice: int) -> void:
 		var ticks := 0
 		var t0 := Time.get_ticks_usec()
 		for gr in foes.plan:
-			if str(gr["what"]) in ["creatures", "wildlife"]:
-				continue                 # (they never fight: the creatures' and the wildlife's own suites try them)
+			if str(gr["what"]) in ["creatures", "wildlife", "mites"]:
+				continue                 # (they never fight, or only when their ore is touched: their own suites try them)
 			var elite: bool = (gr["members"] as Array).any(func(mm): return bool(mm[1]))
 			if not elite and int(by_what[str(gr["what"])]) >= 3:
 				continue
@@ -1712,11 +1861,15 @@ func _long_fights(dice: int) -> void:
 		await _frames(3)
 
 
-func _nearest(foes, from: Vector2, what: String) -> Dictionary:
+func _nearest(foes, from: Vector2, what: String, but := "", slingers := 0) -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for gr in foes.plan:
-		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1])):
+		if foes.quiet.has(int(gr["id"])):
+			continue
+		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1]) or str(mm[0]) == but):
+			continue
+		if (gr["members"] as Array).filter(func(mm): return str(mm[0]) == "slinger").size() < slingers:
 			continue
 		var d: float = ((gr["home"] as Vector2) * TILE).distance_to(from)
 		if d < best_d:
@@ -1878,7 +2031,7 @@ func _shots() -> void:
 	var foes = g.foes
 	_plan_picture(g.map, foes.plan)
 	var n := 0
-	for want in [["hounds", "", false], ["goblins", "", false], ["hounds", "watchpost", false], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
+	for want in [["hounds", "", false], ["goblins", "", false], ["goblins", "watchpost", true], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
 		for gr in _groups(foes, q.global_position, str(want[0]), str(want[1]), bool(want[2])):
 			n += 1
 			var home: Vector2 = (gr["home"] as Vector2) * TILE

@@ -31,6 +31,13 @@ const REST_MAX := 4.5
 var timid := false               # it only ever runs (the capercaillie): its group is never "after you"
 var _dice := RandomNumberGenerator.new()
 var _spot := Vector2.INF
+var shy := 0.0                   # a player this near, in sight, sets its group running (world units; 0: only a blow does)
+## Running away tires them (version 142), so that one can be run down: BREATH seconds of it, and then the share TIRED
+## of their speed until they have stood long enough to have half of it back (a second standing is worth half of one).
+static var BREATH := 4.0
+static var TIRED := 0.55
+var _breath := -1.0
+var _spent := false
 
 
 func _ready() -> void:
@@ -63,6 +70,19 @@ func _calm(delta: float) -> Vector2:
 			if mode_t <= 0.0:
 				_amble()
 	return Vector2.ZERO
+
+
+## How fast it still runs: 1 fresh, TIRED once it is out of breath. `running`: it runs this tick.
+func _wind(delta: float, running: bool) -> float:
+	var full := maxf(float(BREATH), 0.1)
+	if _breath < 0.0:
+		_breath = full
+	_breath = clampf(_breath + (-delta if running else delta * 0.5), 0.0, full)
+	if _breath <= 0.0:
+		_spent = true
+	elif _breath >= full * 0.5:
+		_spent = false
+	return float(TIRED) if _spent else 1.0
 
 
 func _reach() -> float:
@@ -105,7 +125,7 @@ func _art_info() -> Dictionary:
 	var p := painted_info()
 	if not p.is_empty():
 		return p
-	return Art.json(MOOR_BOOK).get("actors", {}).get(kind, {})
+	return actors_of(MOOR_BOOK).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:
@@ -123,7 +143,7 @@ const PAINTED_BOOK := "foes/painted_wild.json"
 func painted_info() -> Dictionary:
 	if not PAINTED:
 		return {}
-	var actors: Dictionary = Art.json(PAINTED_BOOK).get("actors", {})
+	var actors := actors_of(PAINTED_BOOK)
 	if _own % 2 == 1 and actors.has(kind + "_b"):
 		return actors[kind + "_b"]
 	return actors.get(kind, {})

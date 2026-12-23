@@ -460,46 +460,63 @@ func _draw_title() -> void:
 		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.05, minf(dark, 1.0)))
 
 
-## THE NEW LOOK (version 135, the menus build kit's title.png): the name over a list of words on the darkened left of
-## the picture, the one you are on in a pale gold frame, what it is under the list, the buttons along the foot. No
-## glint along the name (Claude's choice: the mock-up has none).
-const PLAIN_MENU := Vector2(50, 130)
-const PLAIN_STEP := 23.0
-const PLAIN_W := 159.0
+## THE ALDERVAST LOOK (version 141; the menus thread's start screens kit `/mnt/project-files/art/menus-v3/build-kit-preplay/`,
+## read only, its HANDOFF.md the rules and `target_title_1280.png` the target. Every piece of it drawn by code is A
+## STAND-IN until the proper art, which will have the same files, sizes and places). The name as a logo over the middle
+## of the picture, which the kit's shade darkens there; the rows as words centred under it, the one you are on in bold
+## pale gold between two small diamonds; what it does in two lines under them; along the foot the buttons, who has
+## joined, and (scripts/ui/version_label.gd, as on every screen) the version's real number. No glint along the name.
+const LOGO := "ui/preplay/title_logo.png"       # the name drawn as a logo: shown while NAME is LOGO_NAME, so the
+const LOGO_NAME := "ALDERVAST"                  # name can change again without a new picture (it is then written out)
+const LOGO_AT := Vector2(193, 75)
+const TITLE_SHADE := "ui/preplay/title_shade_1280.png"
+const UNDER_NAME := "working title"
+const UNDER_NAME_Y := 135.0
+const UNDER_INK := Color8(150, 140, 120)
+const PLAIN_MENU := Vector2(320, 165)           # the rows are centred on this x, the first one's top is at this y
+const PLAIN_STEP := 21.0
+const PLAIN_W := 150.0                          # a row's box for the mouse
+const PLAIN_INK := Color8(214, 204, 184)
+const PLAIN_SAYS := 300.0                       # how wide the lines of what a row does may be ...
+const PLAIN_SAYS_Y := 280.0                     # ... and where the first of the two is
+const PLAIN_FOOT := Vector2(260, 320)           # the buttons start here; who has joined ends at JOINED_END
+const JOINED_END := 590.0
 
 
 func _draw_plain() -> void:
-	Plain.text(root, Vector2(48, 55), NAME, "big", Color8(246, 232, 200))
-	Plain.text(root, Vector2(50, 85), "PROTOTYPE", "caps", Plain.HEAD)
+	var shade := Art.texture(TITLE_SHADE)
+	if shade != null:
+		root.draw_texture_rect(shade, Rect2(Vector2.ZERO, SCREEN), false)
+	var logo := Art.texture(LOGO) if NAME == LOGO_NAME else null
+	if logo != null:
+		root.draw_texture(logo, LOGO_AT)
+	else:
+		Plain.text(root, Vector2(0, LOGO_AT.y + 12.0), NAME, "big", Color8(246, 232, 200), HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
+	Plain.text(root, Vector2(0, UNDER_NAME_Y), UNDER_NAME, "small", UNDER_INK, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
 	rects = []
 	for i in ITEMS.size():
-		var at := Vector2(PLAIN_MENU.x, PLAIN_MENU.y + i * PLAIN_STEP)
-		var r := Rect2(at.x - 9.0, at.y - 4.0, PLAIN_W, 19.0)
-		rects.append(r)
+		var top := PLAIN_MENU.y + i * PLAIN_STEP
+		rects.append(Rect2(PLAIN_MENU.x - PLAIN_W * 0.5, top - 3.0, PLAIN_W, 19.0))
 		var on := i == cursor
+		var words := str(ITEMS[i][1])
+		var w := ceilf(Plain.width(words, "bold" if on else "text"))
+		var x := floorf(PLAIN_MENU.x - w * 0.5)
+		Plain.text(root, Vector2(x, top - (1.0 if on else 0.0)), words, "bold" if on else "text", Plain.SEL if on else PLAIN_INK)
 		if on:
-			Plain.box(root, r, 8, Color(Plain.SEL, 24.0 / 255.0), Color(Plain.SEL, 200.0 / 255.0), 2)
-		Plain.text(root, at + Vector2(0, -1.0 if on else 0.0), str(ITEMS[i][1]), "bold" if on else "text", Plain.CREAM if on else Plain.DIM)
-	var y := PLAIN_MENU.y + ITEMS.size() * PLAIN_STEP + 10.0
-	for l in Plain.lines(str(ITEMS[cursor][2]), "text", 236.0):
-		Plain.text(root, Vector2(PLAIN_MENU.x, y), str(l), "text", Plain.DIM)
-		y += 12.0
+			# (a small diamond each side, 9 outside the word)
+			Plain.diamond(root, Vector2(x - 11.5, top + 6.5), 2.5, Plain.SEL)
+			Plain.diamond(root, Vector2(x + w + 11.5, top + 6.5), 2.5, Plain.SEL)
+	var said := Plain.lines(str(ITEMS[cursor][2]), "text", PLAIN_SAYS)
+	for n in said.size():
+		Plain.text(root, Vector2(0, PLAIN_SAYS_Y + 12.0 * float(n)), str(said[n]), "text", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, SCREEN.x)
 	# News from the last game, top middle.
 	if notice != "":
 		var nw := Plain.width(notice)
 		Plain.shade(root, Rect2(floorf((SCREEN.x - nw) * 0.5) - 8.0, 6.0, nw + 16.0, 16.0), 0.6)
 		Plain.text(root, Vector2(floorf((SCREEN.x - nw) * 0.5), 9.0), notice, "text", EMBER)
-	# The buttons along the foot, and who is playing at the right.
-	var pad: bool = (joined.is_empty() and not Input.get_connected_joypads().is_empty()) or (not joined.is_empty() and joined[0][0] == "pad")
-	var items: Array
-	if joined.is_empty():
-		items = [["pad_a" if pad else "", "join" if pad else "Enter or A: join"]]
-	elif pad:
-		items = [["pad_a", "choose"], ["pad_b", "back"]]
-	else:
-		items = [["", "Enter: choose"], ["", "Backspace: back"]]
-	Plain.prompts(root, Vector2(PLAIN_MENU.x, 320.0), items)
-	var right := SCREEN.x - 50.0
+	# Who has joined, at the right of the foot (right to left, as before), then the buttons: from PLAIN_FOOT, or
+	# further left where the words of a keyboard's keys would run into who has joined.
+	var right := JOINED_END
 	for i in range(MAX_PLAYERS - 1, -1, -1):
 		var here := i < joined.size()
 		if not here and i != joined.size():
@@ -509,13 +526,26 @@ func _draw_plain() -> void:
 			words = "Keyboard + mouse" if joined[i][0] == "kbm" else "Controller %d" % (int(joined[i][1]) + 1)
 		var w := Plain.width(words, "small")
 		right -= w
-		Plain.text(root, Vector2(right, 324.0), words, "small", Plain.CREAM if here else Color(Plain.DIM, 0.8 if fmod(t, 1.0) < 0.6 else 0.45))
+		Plain.text(root, Vector2(right, PLAIN_FOOT.y + 4.0), words, "small", Plain.CREAM if here else Color(Plain.DIM, 0.8 if fmod(t, 1.0) < 0.6 else 0.45))
 		right -= 18.0
-		Plain.text(root, Vector2(right, 324.0), "P%d" % (i + 1), "caps", PLAYER_COLORS[i] if here else Plain.DIM)
+		Plain.text(root, Vector2(right, PLAIN_FOOT.y + 4.0), "P%d" % (i + 1), "caps", PLAYER_COLORS[i] if here else Plain.DIM)
 		right -= 16.0
+	var items := foot_items()
+	Plain.prompts(root, Vector2(minf(PLAIN_FOOT.x, right - 4.0 - Plain.prompts_width(items)), PLAIN_FOOT.y), items)
 	var dark := maxf(1.0 - t / FADE_IN, 0.0 if leaving.is_empty() else leave_t / FADE_OUT)
 	if dark > 0.0:
 		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.02, 0.02, 0.05, minf(dark, 1.0)))
+
+
+## The buttons along the foot, for `Plain.prompts`: before anybody has joined, how to; then what picks a row and
+## what leaves again. A controller's as its buttons' pictures, a keyboard's as words (the kit has no Enter key).
+func foot_items() -> Array:
+	var pad: bool = (joined.is_empty() and not Input.get_connected_joypads().is_empty()) or (not joined.is_empty() and joined[0][0] == "pad")
+	if joined.is_empty():
+		return [["pad_a" if pad else "", "join" if pad else "Enter or A: join"]]
+	if pad:
+		return [["pad_a", "choose"], ["pad_b", "back"]]
+	return [["", "Enter: choose"], ["", "Backspace: back"]]
 
 
 ## Every few seconds a glint of light runs along the name, left to right.

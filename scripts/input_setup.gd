@@ -40,6 +40,12 @@ func _ready() -> void:
 	_add("swap_weapon", [_key(KEY_B), _btn(JOY_BUTTON_RIGHT_STICK)])      # the test arena: the next weapon
 	_add("lab", [_key(KEY_L), _btn(JOY_BUTTON_LEFT_STICK)])               # the test arena: the lab (the game's numbers, the spawner)
 
+	# What the menus' own buttons are asked by, so that no screen reads a controller's button by its number (23 December).
+	# On the keyboard Esc stays with the pause menu, which other screens ask first.
+	_add("pause", [_btn(JOY_BUTTON_START)])
+	_add("inventory", [_key(KEY_TAB), _btn(JOY_BUTTON_LEFT_STICK)])
+	_add("whole_map", [_key(KEY_M), _btn(JOY_BUTTON_RIGHT_STICK)])        # (a controller: held; a tap swaps the weapon)
+
 	# Crafting table controls
 	_add("menu_place", [_key(KEY_ENTER), _key(KEY_SPACE), _btn(JOY_BUTTON_A)])
 	_add("menu_rotate", [_key(KEY_R), _btn(JOY_BUTTON_X)])
@@ -65,6 +71,36 @@ static func pad_accept(event: InputEvent, screen: Node) -> bool:
 	accept.pressed = event.is_pressed()
 	Input.parse_input_event(accept)
 	return true
+
+
+## THE CONTROLLER'S BUTTONS ARE READ HERE (23 December): which button does what is written once, in the list above (the
+## InputMap), and whoever wants to know asks these three. So a button moved there has moved everywhere, for one player
+## and for two. Is this event one of the controller buttons of `action`?
+static func is_pad(event: InputEvent, action: String) -> bool:
+	if not (event is InputEventJoypadButton):
+		return false
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and (e as InputEventJoypadButton).button_index == (event as InputEventJoypadButton).button_index:
+			return true
+	return false
+
+
+## Is one of `action`'s buttons down on that controller? (Its triggers and sticks are not asked: `pad_down`.)
+static func pad_button(device: int, action: String) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton and Input.is_joy_button_pressed(device, (e as InputEventJoypadButton).button_index):
+			return true
+	return false
+
+
+## The same, a trigger (or a stick) pushed past `far` counting too.
+static func pad_down(device: int, action: String, far: float) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadMotion:
+			var m := e as InputEventJoypadMotion
+			if Input.get_joy_axis(device, m.axis) * signf(m.axis_value) > far:
+				return true
+	return pad_button(device, action)
 
 
 func _add(action: String, events: Array) -> void:

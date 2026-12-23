@@ -37,6 +37,8 @@ static func make(map: LandMap, groups: Array, chests: Array) -> Dictionary:
 	# The Roost: the elite slinger's place first, then the goblin camps from the farthest in, then any open place.
 	var tries: Array = []         # [[pocket, group]]
 	for k in groups.size():
+		if str(groups[k]["site"]) == "watchpost":
+			continue               # (the scrap caravan's elite slinger: watchpost.gd)
 		if (groups[k]["members"] as Array).any(func(m): return str(m[0]) == "slinger" and bool(m[1])):
 			tries.append([int(groups[k]["pocket"]), k])
 	var camps: Array = []
