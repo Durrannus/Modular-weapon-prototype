@@ -275,7 +275,7 @@ func _run() -> void:
 		["every_hit", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. Each bolt that lands gives back 3 mana. Costs 5 mana each time.",
 		["saved_up", "overflow"]: "After three seconds on full mana, your next bolt is a huge blast, three times as strong. Costs 5 mana each time.",
 		["wider", "saved_up", "overflow"]: "After three seconds on full mana, your next bolt is a huge, wider blast, three times as strong. Costs 5 mana each time.",
-		["on_dodge", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. A dodge gives back 10 mana. Costs 5 mana each time.",
+		["on_dodge", "overflow"]: "On full mana your next bolt is bigger and hits 30% harder. A dodge gives back 25 mana. Costs 5 mana each time.",
 		["nova"]: "A ring bursts out from you and shoves the crowd back. Costs 25 mana and recharges in 6 seconds.",
 		["twice", "nova"]: "Two rings burst out from you and shove the crowd back. Costs 25 mana and recharges in 6 seconds.",
 		["wider", "nova"]: "A big ring bursts out from you and shoves the crowd back. Costs 25 mana and recharges in 6 seconds.",
@@ -286,7 +286,7 @@ func _run() -> void:
 		["twice", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about six seconds on a full bar. Costs 4 mana a pulse and recharges in 8 seconds.",
 		["wider", "lance"]: "A thick beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar. Costs 8 mana a pulse and recharges in 8 seconds.",
 		["saved_up", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar, three times as strong. Costs 8 mana a pulse and recharges in 24 seconds.",
-		["on_dodge", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar. Costs 8 mana a pulse and recharges in 8 seconds. Dodging fires one flash of it.",
+		["on_dodge", "lance"]: "A beam into the first enemy on your aim that builds until your mana runs out, about three seconds on a full bar. Costs 8 mana a pulse and recharges in 8 seconds. Dodging fires one flash of it, at its strongest.",
 		["spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 6 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
 		["twice", "spectre"]: "Two ghosts of you, or of the teammate you aim at, copy their basic attacks for 6 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
 		["wider", "spectre"]: "A ghost of you, or of the teammate you aim at, copies their basic attacks for 9 seconds, at half strength. Costs 40 mana and recharges in 30 seconds.",
@@ -424,7 +424,7 @@ func _run() -> void:
 	p.input.dash_pressed = true
 	await _frames(1)
 	p.input.dash_pressed = false
-	_check(p.mana >= 50.0 and p.mana < 51.5, "On Dodge: a dodge gives 10 mana back (40 to %.1f)" % p.mana)
+	_check(p.mana >= 65.0 and p.mana < 66.5, "On Dodge: a dodge gives 25 mana back (40 to %.1f)" % p.mana)
 	await _frames(30)
 	await _staff(["overflow"], home)
 	p.mana = 40.0
@@ -707,7 +707,7 @@ func _run() -> void:
 	post = _slime(Vector2(200, 0))
 	await _frames(2)
 	await _dodge(Vector2.UP)
-	_check(_near(_lost(post), BOLT * 0.75 * 3.0 * 0.5) and float(p.ability_charge[0]) > 0.99 and p.mana_full(), "On Dodge: one flash at full strength, halved (7.43), free of mana, and the button isn't used (%.3f)" % _lost(post))
+	_check(_near(_lost(post), BOLT * 0.75 * 3.0) and float(p.ability_charge[0]) > 0.99 and p.mana_full(), "On Dodge: one flash at its strongest (14.85), free of mana, and the button isn't used (%.3f)" % _lost(post))
 
 	# --- Spectre -------------------------------------------------------------------------
 	await _staff(["spectre"], home)

@@ -411,11 +411,11 @@ func _hound() -> void:
 	h = _put("hound", Vector2(Hound.RING, 0))
 	h.rest = 0.0
 	await _wait(func(): return h.mode == "crouch", 120)
-	await _wait(func(): return h.mode == "crouch" and h.mode_t < Hound.LOCK_TIME, 60)
+	var set_on: Vector2 = h.lunge_dir
 	p.global_position += Vector2(0, 90)
 	p.reset_physics_interpolation()
 	await _wait(func(): return h.mode == "recover", 90)
-	_check(p.hp == p.max_hp, "a lunge misses a player who stepped aside once its aim was set")
+	_check(p.hp == p.max_hp and h.lunge_dir == set_on, "a lunge goes where it was aimed as the crouch began, and misses a player who stepped aside since")
 	# A hit in the crouch knocks it out of the lunge.
 	await _reset()
 	h = _put("hound", Vector2(Hound.RING, 0))
@@ -526,6 +526,8 @@ func _hound_pack() -> void:
 		h.rest = 0.0
 		hounds.append(h)
 	var most := 0
+	var starts: Array = []         # the ticks a crouch began on
+	var were := 0
 	var bunched := 0               # (version 74: how long, in ticks, the pack stood bunched on one side of you once it had come up.
 	var longest := 0               # One lunging, or getting up from it, does not count: a lunge carries it past you to where the others
 	                               # are, and all three are on one side until it is up again, some 15 ticks: 1 try in 100)
@@ -537,12 +539,16 @@ func _hound_pack() -> void:
 			if h.mode in ["crouch", "lunge"]:
 				now += 1
 		most = maxi(most, now)
+		if now > were:
+			starts.append(i)
+		were = now
 		if i >= 120:
 			var spread := _spread(hounds)
 			var busy := hounds.any(func(h): return h.mode in ["lunge", "recover"])
 			bunched = bunched + 1 if spread < 0.8 and not busy else 0
 			longest = maxi(longest, bunched)
 	_check(most == 1, "in a pack of three, one hound lunges at a time (%d at once)" % most)
+	_check(starts.size() >= 3 and _least_gap(starts) >= Hound.TURNS - 0.02, "and they take turns: at least 1.5 s from one crouch to the next (%d of them, %.2f s at the least)" % [starts.size(), _least_gap(starts)])
 	_check(longest <= 8, "the pack stays on more than one side of you (bunched for %d ticks in a row at the longest)" % longest)
 	# The surer way to see it: all three on one side, all circling the same way round and none about to lunge. They go
 	# apart. (The check above lets most packs through that do not spread: 6 of 150 were caught with SPREAD_SHARE 0.)
@@ -562,6 +568,8 @@ func _hound_pack() -> void:
 		var h = _put("hound", Vector2.from_angle(float(i) * 1.6) * 150.0)
 		hounds.append(h)
 	most = 0
+	starts.clear()
+	var was := {}
 	for i in 600:
 		await physics_frame
 		p.hp = p.max_hp
@@ -569,8 +577,20 @@ func _hound_pack() -> void:
 		for h in hounds:
 			if h.mode in ["crouch", "lunge"]:
 				now += 1
+			if h.mode == "crouch" and was.get(h, "") != "crouch":
+				starts.append(i)
+			was[h] = h.mode
 		most = maxi(most, now)
 	_check(most <= 2, "in a pack of four, never more than two at once (%d)" % most)
+	_check(starts.size() >= 4 and _least_gap(starts) >= Hound.TURNS - 0.02, "and they too take turns at one player (%d crouches, %.2f s apart at the least)" % [starts.size(), _least_gap(starts)])
+
+
+## The shortest time between two of these ticks that follow each other, in seconds.
+func _least_gap(ticks: Array) -> float:
+	var least := INF
+	for i in range(1, ticks.size()):
+		least = minf(least, float(ticks[i] - ticks[i - 1]) / 60.0)
+	return least
 
 
 ## The widest angle between two of them, seen from the player.

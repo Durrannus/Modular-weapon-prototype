@@ -210,6 +210,30 @@ func _moves() -> void:
 			break
 	_check(seen == ["weave", "breach", "weave", "spit", "weave"], "the weave, the breach, the weave, the acid, and round again (%s)" % str(seen))
 	await _close(g)
+	# The weave: the floor cracks where its head comes up, half a second before, each time (version 156).
+	g = await _arena()
+	_still(g)
+	w = await _wyrm(g)
+	var cracks: Array = []           # [the crack, the tick it began]
+	var leads: Array = []
+	var off_by: Array = []
+	var up_now := false
+	for i in 900:
+		await physics_frame
+		if w.mode == "off":
+			break
+		for m in w.marks:
+			if is_instance_valid(m) and not cracks.any(func(x): return x[0] == m):
+				cracks.append([m, i, m.global_position])
+		var is_up: bool = w.z > Wyrm.UP_AT
+		if is_up and not up_now and w.mode == "weave":
+			leads.append((i - cracks[-1][1]) / 60.0 if not cracks.is_empty() else -1.0)
+			off_by.append(w.foot.distance_to(cracks[-1][2]) if not cracks.is_empty() else INF)
+		up_now = is_up
+	_check(leads.size() == int(Wyrm.WEAVE_HOPS) and cracks.size() == leads.size() and leads.all(func(s): return absf(s - Wyrm.WEAVE_TELL) < 0.05),
+		"each time it comes up in the weave the floor cracks half a second before (%s)" % str(leads))
+	_check(off_by.all(func(d): return d < 10.0), "right where its head comes up (%s)" % str(off_by))
+	await _close(g)
 	# The breach under somebody who stands still.
 	g = await _arena()
 	var p = g.players[0]

@@ -240,12 +240,12 @@ func _run() -> void:
 		["wider", "quake"]: "A longer, wider crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds.",
 		["every_hit", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Each hit you land takes half a second off.",
 		["saved_up", "quake"]: "A huge crack runs along the ground the way you aim and hits every enemy on it, three times as strong, stunning them for 1.2 seconds. Recharges in 15 seconds.",
-		["on_dodge", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Dodging leaves a small crack where you were, at half strength.",
+		["on_dodge", "quake"]: "A crack runs along the ground the way you aim and hits every enemy on it. Recharges in 5 seconds. Dodging leaves a small crack where you were.",
 		["bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds.",
 		["twice", "bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you for twice as long. Recharges in 10 seconds.",
 		["wider", "bulwark"]: "For 4 seconds its shields block four hits; the fourth bursts them, stunning enemies near you. Recharges in 10 seconds.",
 		["saved_up", "bulwark"]: "For 9 seconds its shields block nine hits; the ninth bursts them, stunning enemies near you. Recharges in 30 seconds.",
-		["on_dodge", "bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds. Dodging puts it up for a second.",
+		["on_dodge", "bulwark"]: "For 3 seconds its shields block three hits; the third bursts them, stunning enemies near you. Recharges in 10 seconds. Dodging puts it up for 2.5 seconds.",
 		["hook"]: "A chain drags the enemy nearest your aim to you. Recharges in 8 seconds.",
 		["twice", "hook"]: "A chain drags the enemy nearest your aim to you, then another. Recharges in 8 seconds.",
 		["wider", "hook"]: "A chain drags the enemy nearest your aim to you from further away. Recharges in 8 seconds.",
@@ -334,6 +334,10 @@ func _run() -> void:
 	await _hammer(["on_dodge", "momentum"], home)
 	await _dodge()
 	_check(p.momentum == 1, "On Dodge: a dodge counts as a hit")
+	await _still()
+	await _hammer(["saved_up", "on_dodge", "momentum"], home)
+	await _dodge()
+	_check(p.momentum == 1 and p.momentum_count == 0, "with Saved Up a dodge counts as three hits: a whole step (%d)" % p.momentum)
 	await _still()
 
 	# Momentum is for your swings: what a rune does stays as it was.
@@ -455,6 +459,12 @@ func _run() -> void:
 	await _frames(2)
 	await _dodge(Vector2.RIGHT)
 	_check(_near(post.stagger, 1.0) and off.stagger == 0.0, "On Dodge: a dodge past an enemy fills its meter by a swing (%.2f)" % post.stagger)
+	await _still()
+	await _hammer(["saved_up", "on_dodge", "stagger"], home)
+	post = _slime(Vector2(50, 40), true)
+	await _frames(2)
+	await _dodge(Vector2.RIGHT)
+	_check(_near(post.stagger, 1.0), "with Saved Up by three hits, a whole swing's worth (%.2f)" % post.stagger)
 	await _still()
 
 	# --- Aftershock ---------------------------------------------------------------------
@@ -665,7 +675,7 @@ func _run() -> void:
 	await _frames(2)
 	await _dodge(Vector2.LEFT)
 	await _crack_to(SwingBuild.QUAKE_RANGE)
-	_check(_near(_lost(target), QUAKE * 0.5) and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge sets one off at half strength, 14.7, and leaves the button full (%.3f)" % _lost(target))
+	_check(_near(_lost(target), QUAKE) and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge sets one off at full strength, 29.4, and leaves the button full (%.3f)" % _lost(target))
 	await _still()
 	# Version 107 (the 1 December lines): "a small crack shoots out from where you dodged".
 	await _hammer(["on_dodge", "quake"], home)
@@ -676,7 +686,7 @@ func _run() -> void:
 	var crack_from: Vector2 = p.quakes[0]["from"] if p.quakes.size() > 0 else Vector2.INF
 	_check(crack_from.distance_to(home + p.FEET) < 1.0 and p.global_position.distance_to(home) > 20.0, "it starts where the dodge began, not where you end up (%s)" % [crack_from])
 	await _crack_to(SwingBuild.QUAKE_RANGE)
-	_check(_near(_lost(target), QUAKE * 0.5) and _lost(further) == 0.0, "and it is a small one: 0.6 of the length, so one 190 px off is missed (%.3f, %.3f)" % [_lost(target), _lost(further)])
+	_check(_near(_lost(target), QUAKE) and _lost(further) == 0.0, "and it is a small one: 0.6 of the length, so one 190 px off is missed (%.3f, %.3f)" % [_lost(target), _lost(further)])
 	await _still()
 
 	await _hammer(["every_hit", "quake"], home)
@@ -811,9 +821,9 @@ func _run() -> void:
 
 	await _hammer(["on_dodge", "bulwark"], home)
 	await _dodge(Vector2.UP)
-	_check(p.bulwark_left > 0.7 and p.bulwark_left <= 1.0 and p.bulwark_hits == 1 and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge puts it up for a second, good for one hit, and leaves the button full (%.2f)" % p.bulwark_left)
-	await _frames(60)
-	_check(p.bulwark_left == 0.0, "a second later it is down")
+	_check(p.bulwark_left > 2.2 and p.bulwark_left <= 2.5 and p.bulwark_hits == 3 and float(p.ability_charge[0]) >= 1.0, "On Dodge: a dodge puts it up for 2.5 seconds, good for three hits, and leaves the button full (%.2f)" % p.bulwark_left)
+	await _frames(150)
+	_check(p.bulwark_left == 0.0, "2.5 seconds later it is down")
 	await _still()
 
 	# With the arena's Invincible switch on it still blocks (so it can be tried there).

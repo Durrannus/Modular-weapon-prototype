@@ -190,7 +190,7 @@ func golem_foe(at: Vector2, leash: float):
 		if not _is_foe(e) or (e.global_position as Vector2).distance_to(p.global_position) > leash * 0.75:
 			continue
 		var pack = e.get("pack")
-		if pack != null and (not bool(pack.alert) or bool(e.get("timid"))):
+		if pack != null and (not bool(pack.alert) or e.get("timid") == true):
 			continue
 		var d: float = at.distance_to(e.global_position)
 		if d < near:
