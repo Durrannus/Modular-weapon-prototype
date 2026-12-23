@@ -146,7 +146,7 @@ static func fresh(kind: String, taken: Array = []) -> Dictionary:
 	return d
 
 
-## A character's own number, made once and never changed (version 156). Its name "character_1" is only its place on this
+## A character's own number, made once and never changed (version 155). Its name "character_1" is only its place on this
 ## computer, and a friend's computer has a "character_1" too: online a world knows a visitor by this number instead.
 static func own_number(character: Dictionary) -> String:
 	var n := clean_number(character.get("uid"))
@@ -159,7 +159,12 @@ static func own_number(character: Dictionary) -> String:
 ## A character's own number as another computer sent it: sixteen letters and digits, or "".
 static func clean_number(n) -> String:
 	var s := str(n) if n is String else ""
-	return s if s.length() == 16 and s.is_valid_hex_number() else ""
+	if s.length() != 16:
+		return ""
+	for c in s:
+		if not c in "0123456789abcdef":
+			return ""
+	return s
 
 
 ## The text a save is written as. (The marks this file adds while a save is in use are left out.)

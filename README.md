@@ -139,9 +139,22 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online now (version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
+**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
 
-**Nothing is saved online yet.** Your character and your world stay exactly as they were before you started: what you find, dig and lose online is gone when you leave. The lobby says so too. Saving comes in a later version.
+**Everything is saved (since version 155), each thing on its own computer.** The world and the host's character are saved on the host's computer, your friend's character on your friend's. It saves by itself every minute, whenever the game at home would, and when one of you leaves. So what your friend finds goes home with them, and what you both dig is there the next time you host.
+
+**If the game stops by itself**, because one of you lost the connection, closed the window or crashed, or because the two games no longer matched, you both come back to the "Play online" screen, which says why. At most about a minute is lost.
+
+- **The host** can wait there for the friend and press **Play the Highlands together** again, or press **Play on alone**.
+- **The friend's** screen keeps trying to get back in by itself.
+
+**Copies from before each game.** Just before an online game begins, the game copies the saves it is about to write: the host's character and world, or the friend's character. The copies of the last five online games stay. To put one back:
+
+1. Close the game.
+2. Open the saves folder: `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\saves\before_online` (paste that into the address bar of Windows Explorer; on a Steam Deck or Linux `~/.local/share/godot/app_userdata/Modular Weapon Prototype/saves/before_online`). There is a folder for each game, named by its date and time.
+3. In the one you want, open `characters` or `worlds` and copy the file over the one with the same name in `saves\characters` or `saves\worlds`.
+
+The same is written in a text file in that folder.
 
 What is different from sharing a screen:
 
@@ -168,7 +181,7 @@ If none of that helps, two things always work:
 
 The code holds the host's own addresses and nothing else. It is worked out on the computer and by asking your own router. The game does not use any outside service for it.
 
-If a red "Out of sync" message ever appears, the two games have stopped matching, which is a bug. Leave and start again, and send both `out_of_sync_player1.txt` and `out_of_sync_player2.txt` to whoever is working on the code. Each player has one of them, in `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\` (the folder kept that name when the game was named Aldervast, version 138).
+If a red "Out of sync" message ever appears, the two games have stopped matching, which is a bug. In the Highlands both of you are brought back to the "Play online" screen and go on from the last save (elsewhere: leave and start again). Please send both `out_of_sync_player1.txt` and `out_of_sync_player2.txt` to whoever is working on the code. Each player has one of them, in `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\` (the folder kept that name when the game was named Aldervast, version 138).
 
 ### How it works, and the rules it puts on the code
 
@@ -183,11 +196,11 @@ Game code must follow these rules, or the two games drift apart:
 - Online, nothing pauses the game except the session. A screen says `Net.pause(tree, true)` when it opens and `Net.pause(tree, false)` when it shuts, never `get_tree().paused`: at home that stops the game, online it does nothing. "Is a screen in the way?" is `Net.screen_up(tree)`.
 - Which way somebody faces, and anything else a rule reads, is set on the tick, never in `_process`.
 - Walls and rock near a player are put up on the tick by `scripts/highlands/land_solid.gd`, wherever each player is, and not by what happens to be on the screen.
-- An online game is never written to the saves (`highlands.gd` `from_online`): it holds the friend's character too.
+- What an online game saves goes through `scripts/net/online_save.gd` (`highlands.gd` `keeper`), never straight to `Save`: both computers put it together on the same tick, each writes only its own files, and only once the two have found their games the same after that tick. So a rule that saves calls `game.save_now()` on the tick, on both computers, and never because of a screen.
 - Anything new that affects the game should be added to `net_state()` so the checksum covers it.
 - Both computers play with the game's own numbers: the lab's changes (see "The lab") are switched off for an online game and the lab can't be opened in one.
 
-`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that no save was touched (see "Checks").
+`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that each computer wrote its own saves and no other. `tests/online_saves.sh` makes two games stop matching on purpose, kills the friend's game and then the host's, and looks at both save folders each time (see "Checks").
 
 ## Controls
 
@@ -540,6 +553,33 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Version 155 in short: online games are saved (23 December)
+
+The last of the four steps of playing the Highlands together (Darren, 23 December: *"Sort online coop"*).
+
+- **Online games save by themselves now.** The world and the host's character on the host's computer, the friend's character on the friend's. What you find together you keep, at home and online.
+- **A dropped connection is not the end.** Both of you come back to the "Play online" screen. The friend's game keeps trying to get back in; the host waits, or presses **Play on alone**. At most about a minute is lost.
+- **A copy of your saves is kept from before each online game**, for the last five. How to put one back is in "Playing online".
+- **A friend who comes back is known**: what this world's forge keeps for them is theirs again.
+
+## Saving online, and joining again (version 155, 23 December)
+
+**Who writes what.** Both computers play the whole game, so both hold the world and both characters. The danger was the names: each computer has a "character_1" of its own, so the friend's could have been written over the host's. Now:
+
+- A character has a **number of its own**, made once and never changed (`Save.own_number`, "uid" in its save; an older character gets one the first time it is taken online). In somebody else's world the friend goes by it, as `guest_<number>`, so the forge there knows them when they come back.
+- The host's computer writes the world and the host's character; the friend's writes the friend's character and nothing else. While an online game runs `Save` refuses every other file (`Save.only`), whatever asks.
+- A character is written back under the name, number and look it was picked with on its own computer, and the friend's stays at home in the friend's own world.
+
+**When.** Every minute, and wherever the game at home saves. Both computers put the save together on the same tick. It is written once the two have compared their games after that tick and found them the same, a moment later. So a game that has gone wrong is never written over one that was right. Leaving, a friend who drops out and a closed window write at once.
+
+**When the two games stop matching** (it has not happened in the last days' tests, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
+
+**Copies** are made just before each game, of the files this computer may write (`saves/before_online/<date and time>`), five at the most. Nothing else in the saves folder is touched.
+
+Checks: `tests/online_saves.sh` (four rounds, each looking at both save folders: a mismatch made on purpose, the friend's game killed, the host's game killed, the host leaving and playing on alone), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
+
+**What is Claude's here:** saving once a minute; keeping five copies; going back to the "Play online" screen after a drop, the friend trying again by themselves and "Play on alone" for the host; that the friend's own home world stays as it is; the words on the screens.
+
 ## Version 154 in short: every screen and both bosses online (23 December)
 
 The second and third of four steps of playing the Highlands together.
@@ -551,7 +591,7 @@ The second and third of four steps of playing the Highlands together.
 - **Both bosses, falling and getting up, beds, rockslides and the ember fall** have been gone through by two copies of the game together, and stayed the same on both.
 - **The code is for your friend only**, and the hosting page says so now: it holds your home's internet address.
 - **Ways that stay open**, alone and online: no boulder shuts a way that has no other way round, the caravan's cart leaves room to walk past, and the hides at the hunter's tent, the woodcutter's axe and every chest can be reached from the front.
-- **Still nothing is saved online.** That comes next.
+- Nothing was saved online yet. (It is since version 155.)
 
 ## The Highlands online, step two (version 154, 23 December)
 
@@ -606,7 +646,7 @@ How to play together, and what to do when it does not connect, is in "Playing on
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that both computers play the same game (and not one of them for both); two players for now, with nothing written that stops four; the join code, what the steps say and the knocking; the friend's plate and where it is; the one-player screen for each; that the lab stays shut online.
 
-**Still to come:** (the screens, both bosses, falling, beds and events came with version 154) saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
+**What came after:** the screens, both bosses, falling, beds and events with version 154; saving, and joining again after a drop, with version 155.
 
 ## Version 152 in short: make your own character (23 December)
 
@@ -3557,6 +3597,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The Highlands online, step four (version 155).** Saving once a minute; five copies kept from before online games; after a drop both are on the "Play online" screen, the friend trying again by themselves and the host free to play on alone; a friend's own home world stays as it is; the words on those screens.
 
 **The Highlands online, step two (version 154).** A waystone takes only the player who picks it; being hit shuts your screens online (nothing stands still for you there); the smith waits with his lines until somebody is near; the others are told what was handed in at the forge; the words of those lines. From the places builder: a boulder that shuts a way, and a tree that hides whoever stands before a thing to take, are left out rather than moved.
 

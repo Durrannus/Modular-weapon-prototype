@@ -21,6 +21,7 @@ func _run() -> void:
 		if a.begins_with("from="):
 			round_ = int(a.substr(5))
 	kept = _saved()
+	_folder("when this copy started")
 	await process_frame
 	boot = load("res://scenes/boot.tscn").instantiate()
 	root.add_child(boot)
@@ -79,9 +80,15 @@ func _round() -> void:
 			return
 		await _frames(30)
 		_press("Play the Highlands together")
-	if not await _until(func(): return is_instance_valid(boot.game) and s.playing, 120.0, "the Highlands in round %d" % round_):
+	var full := [false]          # (a friend who is back before the host's computer has given the old line up is asked to wait)
+	if not await _until(func():
+			if role == "join" and s.tries.any(func(t): return str(t["said"]) == "full"):
+				full[0] = true
+			return is_instance_valid(boot.game) and s.playing, 120.0, "the Highlands in round %d" % round_):
 		_end()
 		return
+	if full[0]:
+		print("ok   join: round %d: turned away while the old line was still being given up, and let in after it" % round_)
 	var g = boot.game
 	var me: int = Net.me()
 	g.test_hook = _ordered
@@ -145,8 +152,45 @@ func _back(what: String, words: String) -> void:
 	_ok(Save.only.is_empty(), "and the saves are nobody's in particular again")
 
 
+## (For whoever reads the run.) Everything in this computer's saves folder, a line for each file.
+func _folder(when: String) -> void:
+	print("SAVES %s %s" % [role, when])
+	var todo: Array = [Save.root]
+	var lines: Array = []
+	while not todo.is_empty():
+		var dir: String = todo.pop_back()
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		for d in DirAccess.get_directories_at(dir):
+			todo.append(dir + "/" + d)
+		for f in DirAccess.get_files_at(dir):
+			var file := dir + "/" + f
+			var what := ""
+			if f.ends_with(".json"):
+				var d = JSON.parse_string(FileAccess.get_file_as_string(file))
+				if d is Dictionary and str(d.get("kind", "")) == "character":
+					what = "%s, number %s, %d coins, %d tin ore" % [d.get("name", "?"), str(d.get("uid", "none")).left(4) + "...", int(d.get("coins", 0)), _ore(d)]
+				elif d is Dictionary:
+					what = "%s, %d s played, dug %d, the forge knows %s" % [d.get("name", "?"), int(d.get("seconds", 0)), (d.get("dug", []) as Array).size() if d.get("dug") is Array else 0, str(((d.get("forge", {}) as Dictionary).get("runes", {}) as Dictionary).keys()).left(24)]
+			lines.append("SAVES   %-62s %7d bytes  %s  %s" % [file.trim_prefix(Save.root + "/"), FileAccess.get_file_as_bytes(file).size(), FileAccess.get_md5(file).left(8), what])
+	lines.sort()
+	for l in lines:
+		print(l)
+	if lines.is_empty():
+		print("SAVES   (nothing)")
+
+
+func _ore(d: Dictionary) -> int:
+	var n := 0
+	for s in (d.get("bag", []) as Array):
+		if s is Array and s.size() == 2 and str(s[0]) == "tin_ore":
+			n += int(s[1])
+	return n
+
+
 ## What is on this computer's disk after round n.
 func _disk(n: int) -> void:
+	_folder("after round %d (%s)" % [n, ["the two games stopped matching", "the friend's game was killed", "the host's game was killed", "the host left"][n - 1]])
 	var s = Net.session
 	var c := Save.read(Save.CHARACTERS, str(s.mine["id"]))
 	_ok(int(c.get("coins", -1)) == n * int(NOTES[role]), "round %d: %s coins in the save (%s)" % [n, n * int(NOTES[role]), c.get("coins", "none")])
@@ -173,6 +217,7 @@ func _alone() -> void:
 	_ok(g.loot.purses[0].coins == 4 * int(NOTES["host"]), "with everything (%d)" % g.loot.purses[0].coins)
 	_ok((g.loot.forge_runes as Dictionary).keys().any(func(k): return str(k).begins_with("guest_")), "and the forge still knows the friend")
 	_ok(g.save_now(), "and it saves as at home")
+	_folder("after playing on alone")
 
 
 func _ticks(n: int) -> void:

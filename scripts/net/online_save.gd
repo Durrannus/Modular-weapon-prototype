@@ -1,5 +1,5 @@
 extends RefCounted
-## WHAT AN ONLINE GAME SAVES, AND WHERE (version 156; Darren, 23 December: "Sort online coop").
+## WHAT AN ONLINE GAME SAVES, AND WHERE (version 155; Darren, 23 December: "Sort online coop").
 ##
 ## Both computers play the whole game, so both hold the world and both characters. Who writes what:
 ##   - the HOST's computer writes the world and the host's own character;
@@ -221,6 +221,8 @@ static func _only_the_last(root: String) -> void:
 	while all.size() > KEEP:
 		var old := "%s/%s" % [root, all.pop_front()]
 		for kind in [Save.CHARACTERS, Save.WORLDS]:
+			if not DirAccess.dir_exists_absolute("%s/%s" % [old, kind]):
+				continue                              # (a friend's has no world in it)
 			for f in DirAccess.get_files_at("%s/%s" % [old, kind]):
 				if f.ends_with(".json") and Save.good_id(kind, f.trim_suffix(".json")):
 					DirAccess.remove_absolute("%s/%s/%s" % [old, kind, f])

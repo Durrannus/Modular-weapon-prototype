@@ -209,7 +209,7 @@ var unreadable: Array = []      # what a character's save held that this game co
 var from_online := false         # made as an online game. It is then saved by `keeper` and never by the game itself: it holds the
                                  # friend's character too, and their "character_1" is not yours. Asked of the game itself
                                  # and not of the session, which is gone by the time the land is taken down.
-var keeper                       # what an online game saves on this computer (scripts/net/online_save.gd, version 156)
+var keeper                       # what an online game saves on this computer (scripts/net/online_save.gd, version 155)
 var save_clock := 0.0           # seconds of play since the game last saved by itself
 var save_note := 0.0            # seconds the word on the screen still has
 var save_word := ""             # "Saved", or what went wrong

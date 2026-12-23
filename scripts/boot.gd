@@ -302,7 +302,7 @@ func _pick_online(kind: String) -> void:
 ## (scripts/net/online_save.gd); what is sent has a look in it, whatever its age.
 func _bring(c: Dictionary) -> void:
 	if Save.clean_number(c.get("uid")) == "":
-		# (A character from before version 156 gets its number now, on the disk too, so that it is never given another.)
+		# (A character from before version 155 gets its number now, on the disk too, so that it is never given another.)
 		Save.own_number(c)
 		if not c.get("unsaved", false):
 			Save.write(Save.CHARACTERS, c)

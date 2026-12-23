@@ -25,7 +25,7 @@ signal lobby_changed               # something the "Play online" screen shows ha
 signal start_game(mode: String)    # both computers: make the game now, then call attach()
 signal ended(reason: String)       # the session is over; reason is shown on the title screen
 signal dropped(reason: String)     # a game in the Highlands stopped by itself (a friend who left, a lost line, two games that
-                                   # were no longer the same): back to the "Play online" screen, where it can go on (version 156)
+                                   # were no longer the same): back to the "Play online" screen, where it can go on (version 155)
 signal sampling                    # just before this computer's controls are read (tests drive bots from here)
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -54,6 +54,8 @@ const ROOM_LOW := 1                # ticks to spare, both computers together: wi
 const ROOM_HIGH := 6               # and with this many or more, for a while, it shrinks
 const HOLD_APART := 12             # a computer that runs ahead lets a tick go by at most this often
 const RESEND_MS := 12              # while waiting, ask again this often
+const FULL := "That game already has two players."
+const FULL_MS := 2000              # joining a game that still has somebody in it: how long until it is asked again
 const APART_MS := 3000             # how long two games that are no longer the same go on in the Highlands, so that the line can be read
 const APART_LEAVE := "Out of sync: your two games no longer match. Leave and start again."
 const APART_WORDS := "Your two games were no longer the same, so the game stopped. It goes on from the last save, a minute ago at most."
@@ -111,6 +113,7 @@ var _need_release := false
 var _ping_at := 0                   # clock milliseconds of the next ping
 var _rtts: Array = []
 var _join_from := 0
+var _again_at := 0                 # joining: the game over there is full; asked again then (clock milliseconds)
 var tries: Array = []              # joining: the friend's addresses in the order they are tried: {"what", "at", "port", "said": "" waiting / "trying" / "no answer" / "answered"}
 var _try := -1                     # which of them is being tried now
 var rounds := 0                    # how many times the whole list has been gone through without an answer
@@ -254,6 +257,8 @@ func _try_next() -> bool:
 				t["said"] = "no answer"
 				continue
 		peer = p
+		_again_at = 0
+		other_id = 0
 		t["said"] = "trying"
 		_use_peer()
 		_join_from = Time.get_ticks_msec()
@@ -307,6 +312,7 @@ func _shut() -> void:
 	_drop_peer()
 	tries = []
 	_try = -1
+	_again_at = 0
 	reached = ""
 	letting_in = {}
 	linked = false
@@ -408,6 +414,8 @@ func steps() -> Array:
 				out.append(["bad", "%s: no answer." % t["what"]])
 			"answered":
 				out.append(["ok", "%s: your friend's computer answered." % t["what"]])
+			"full":
+				out.append(["wait", "Your friend's game still has two players in it. It asks again until there is room."])
 			_:
 				out.append(["todo", "%s: next." % t["what"]])
 	if linked:
@@ -506,7 +514,7 @@ func _hello(info: Dictionary) -> void:
 	if not hosting:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	var why := "That game already has two players." if linked else _mismatch(info)
+	var why := FULL if linked else _mismatch(info)
 	if why != "":
 		_refuse.rpc_id(id, why)
 		var pp := peer.get_peer(id)
@@ -544,6 +552,14 @@ func _welcome() -> void:
 func _refuse(why: String) -> void:
 	if hosting or multiplayer.get_remote_sender_id() != 1:
 		return
+	if why == FULL and _try >= 0 and _try < tries.size():
+		# (Nearly always it is this very friend who is "still in it": their line broke or their game crashed, and the
+		# host's computer has not given the old connection up yet. That takes twenty seconds at most. So: ask again.)
+		tries[_try]["said"] = "full"
+		_again_at = Time.get_ticks_msec() + FULL_MS
+		status = "Trying to reach your friend's computer..."
+		lobby_changed.emit()
+		return
 	_fail(why)
 
 
@@ -556,6 +572,7 @@ func _fail(why: String) -> void:
 
 ## This address gave no answer: on to the next one.
 func _on_failed() -> void:
+	_again_at = 0
 	other_id = 0
 	if _try >= 0 and _try < tries.size():
 		tries[_try]["said"] = "no answer"
@@ -564,6 +581,8 @@ func _on_failed() -> void:
 
 
 func _on_server_gone() -> void:
+	if _again_at > 0:
+		return                             # (turned away a moment ago: see _refuse)
 	if playing:
 		_lose_friend("Your friend left the game.")
 	else:
@@ -857,7 +876,12 @@ func _physics_process(_delta: float) -> void:
 ## Waiting is timed by the clock, not by game ticks: the game may be standing still.
 func _lobby_tick() -> void:
 	var now := Time.get_ticks_msec()
-	if not hosting and not linked and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
+	if _again_at > 0 and now >= _again_at:
+		_try -= 1                              # (the same address again)
+		if not _try_next():
+			_fail(FULL)
+		return
+	if not hosting and not linked and _again_at == 0 and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
 		_on_failed()
 		return
 	if hosting and not linked:
