@@ -13,6 +13,8 @@ extends Node2D
 ##     ARROWS (a tenth) of the bow's own quiver, never less than one arrow: 1 more for a 5, 1 for a 12, 3 for a 26.
 ##   - the light through the rock is seen from SEEN tiles away, and comes up as you get nearer.
 ##   - a pocket that has been emptied keeps its ring of stones, gone cold.
+##   - (version 146) a world's forge burns only as many Sparks as that world's own land has given up. One carried to
+##     another world stays in your inventory there: carrying them about would have given one world more than its five.
 ##
 ## FOR OTHER SYSTEMS: `lasting(i)` is the one number to multiply a potion's (or any other buff's) time by for player i.
 ##
@@ -31,6 +33,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const PX := Art.NEW_PX               # world units to one of the pictures' pixels
 const TILE := 32.0
 const SORT_BIAS := 14.0              # as land_view.gd: players sort by their middle, things by their feet
+const OVER_HEAD := 56.0             # the prompt over your own head, when the Spark lies in front of you (as drops.gd)
 const ITEM := "forge_spark"          # what it is in the inventory (bag.gd)
 const REACH := 44.0                  # how near one you stand to take it
 const LIGHT := 46.0                  # map pixels its light reaches round it once its pocket is open (three tiles, near enough)
@@ -38,7 +41,8 @@ const SEEN := 8.0                    # tiles: from this near its light is seen t
 const SEEN_FULL := 3.5               # ... and from this near all of it
 const SEEN_BY_NIGHT_EYE := 16.0      # (with a potion of Night-eye in you: brews.gd) from twice as far, ...
 const FULL_BY_NIGHT_EYE := 9.0       # ... and all of it from this near
-const FADE := 1.4                    # seconds its light takes to go once it is taken
+const FADE := 1.4                    # seconds its light takes to go once it is taken ...
+const LEAVES := 0.6                  # ... and it rises out of its stones and fades in the first of them (no flash: that is a weapon's)
 
 ## The boosts, in the order the forge offers them: what each is called there.
 const BOOSTS := ["health", "mana", "arrows", "lasting"]
@@ -53,6 +57,7 @@ const SAYS := {
 	"pocket": "A hollow in the rock, and a light in it.",
 	"taken": "%s found a Forge Spark: take it to the forge",
 	"full": "Your inventory is full",
+	"elsewhere": "This Spark burns for another world's forge.",
 	"given": "A Forge Spark at the forge: everyone may choose a lasting boost there",
 	"arrive": "This world's forge has burned Forge Sparks: choose your boosts there",
 }
@@ -165,8 +170,18 @@ func _make(tile: Vector2i, taken: bool) -> void:
 		world.add_child(s.seep)
 	_show(k)
 	if game != null and "interactables" in game:
-		game.interactables.append({"at": s.at, "radius": REACH, "lift": 40.0, "text": "Take the Forge Spark",
+		game.interactables.append({"at": s.at, "radius": REACH, "lift_for": func(i): return lift_for(k, i), "text": "Take the Forge Spark",
 			"can": func(_i): return lies(k), "use": func(i): take(i, k)})
+
+
+## How far over the Spark its prompt stands for player i: just over it, or, when they stand behind it (up the screen),
+## over their own head, so the words never cover who reads them (as a drop's: drops.gd).
+func lift_for(k: int, i: int) -> float:
+	var base := 40.0
+	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
+		return base
+	var gap: Vector2 = (spots[k].at as Vector2) - (players[i].global_position as Vector2)
+	return maxf(base, gap.y + OVER_HEAD) if gap.y > 4.0 else base
 
 
 ## Does the Spark of spot k lie there to be taken?
@@ -229,8 +244,6 @@ func take(i: int, k: int) -> bool:
 	_say(str(SAYS["taken"]) % ("You" if players.size() == 1 else "Player %d" % (i + 1)))
 	Sfx.play(game, "pickup", -6.0, 0.9)
 	Sfx.play(game, "click", -10.0, 1.6)
-	if Art.piece_texture("hit_spark") != null:
-		Art.play_piece(game, "hit_spark", s.at - Vector2(0, 10), 0.0, 1.4)
 	_keep()
 	return true
 
@@ -309,9 +322,20 @@ func picks(i: int) -> int:
 	return maxi(n, 0)
 
 
+## How many Sparks this forge may still take: those the land of this world has given up and nobody has handed in yet.
+func owed() -> int:
+	return maxi(spent + spots.filter(func(s): return s.taken).size() - given, 0)
+
+
+## How many of those player i carries this forge takes. (One found in another world is not told from the others: all that
+## counts is that this forge never burns more of them than its own land has given up.)
+func to_hand(i: int) -> int:
+	return mini(carried(i), owed())
+
+
 ## Is there something of player i's to see to about Sparks at the forge?
 func at_forge(i: int) -> bool:
-	return carried(i) > 0 or picks(i) > 0
+	return to_hand(i) > 0 or picks(i) > 0
 
 
 ## How many of this world's Sparks nobody has taken from the land yet.
@@ -324,6 +348,8 @@ func left() -> int:
 func hand_in(i: int) -> String:
 	if carried(i) <= 0:
 		return "You carry no Forge Spark."
+	if owed() <= 0:
+		return SAYS["elsewhere"]
 	game.tools.bag_of(i).take(ITEM, 1)
 	given += 1
 	for k in players.size():
@@ -499,6 +525,9 @@ func _draw_nest(n: Piece, k: int) -> void:
 	if s.going > 0.0 or not s.taken:
 		_put(n, "halo_spark", foot + Vector2(0, -4.0 * PX), 0, Color(1, 1, 1, (0.88 + 0.12 * sin(clock * 1.7 + float(k))) * (s.going / FADE if s.taken else 1.0)))
 	_put(n, "nest_cold" if s.taken else "nest", foot)
+	if s.taken and s.going > FADE - LEAVES:
+		var gone := (FADE - s.going) / LEAVES
+		_put(n, "spark", foot + Vector2(0, (-8.0 - roundf(14.0 * gone)) * PX), 0, Color(1, 1, 1, 1.0 - gone))
 	if not s.taken:
 		# It hangs a hand over the stones and rises and sinks by a pixel; its points glint now and then.
 		var up := roundf(sin(clock * 1.7 + float(k)) * 1.0)

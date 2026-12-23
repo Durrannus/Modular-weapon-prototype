@@ -91,7 +91,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
 	"page_fault": "If they ask who put it to sleep, tell them it was us. It is painted on a wall in the Greenwood, robes and all. I am too old for that road. I will sit down in the rocks {way}.",
 	"page_body": "It was the right thing. I have told myself so every night since. If you think us cruel, go and look at the wall in the Greenwood before you light it again.",
-	"forge_spark": "A Forge Spark, out of the rock. Hand it in at the forge, and everyone chooses a lasting boost.",     # (forge_sparks.gd)
+	"forge_spark": "A Forge Spark, out of the rock. Hand it in at its own world's forge, and everyone chooses a lasting boost.",     # (forge_sparks.gd)
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",

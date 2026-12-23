@@ -674,6 +674,9 @@ func on_equipment(i: int) -> bool:
 	return is_open(i) and v.chest < 0 and v.page == 1
 
 
+const NUM_ROWS := 11                 # lines of numbers that fit under each other, starting level with the weapon's name
+
+
 ## Player i's numbers on the Character page, in three groups: [[title, [[name, value], ...]], ...].
 func stat_groups(i: int) -> Array:
 	var p = players[i]
@@ -2193,8 +2196,9 @@ func _draw_plain_character(i: int) -> void:
 	# The numbers, in three groups.
 	var nx := r.position.x + 290.0
 	var nw2 := r.end.x - 15.0 - nx
-	var ny := r.position.y + 36.0
-	for group in stat_groups(i):
+	var groups := stat_groups(i)
+	var ny := numbers_top(r, groups)
+	for group in groups:
 		Plain.heading(root, Vector2(nx + 6.0, ny), str(group[0]))
 		ny += 12.0
 		for line in group[1]:
@@ -2204,6 +2208,15 @@ func _draw_plain_character(i: int) -> void:
 		ny += 5.0
 	Plain.cursor(root, eq_rect(i, v.eq))
 	Plain.prompts(root, Vector2(r.position.x + 14.0, r.end.y - 20.0), _prompt_items(str(hints_of(i)[1]), players[i].input.on_pad()))
+
+
+## Where the numbers begin: level with the weapon's name, or a line higher for every line past NUM_ROWS, so that the
+## last one never reaches the bar and the forge spirit under it (version 146: the Forge Sparks' line pushed "Coins" onto it).
+static func numbers_top(r: Rect2, groups: Array) -> float:
+	var rows := 0
+	for group in groups:
+		rows += (group[1] as Array).size()
+	return r.position.y + 36.0 - 12.0 * float(maxi(rows - NUM_ROWS, 0))
 
 
 ## The open chest's inventory, at the right of player i's screen: its name, how full it is, and what is in it for

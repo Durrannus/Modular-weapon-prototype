@@ -1190,11 +1190,19 @@ func _left_stick_down() -> bool:
 
 
 ## Is a screen open over the game (an inventory or a chest's, the whole map, the forge, Pip's shop)? Then the cave
-## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
+## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
+## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return in_the_dark() or (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
+
+
+## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
+func in_the_dark() -> bool:
+	return ui.fade > DARK_FROM or land != null and land.veiled() and land.cover() > DARK_FROM
+
+const DARK_FROM := 0.3
 
 
 var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
@@ -1287,7 +1295,7 @@ func forge_words(i: int) -> String:
 	if loot != null and loot.any_blank(i):
 		return "Go down to the forge: a blank stone to infuse"
 	if sparks != null and sparks.at_forge(i):
-		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.carried(i) > 0 else "a lasting boost to choose")
+		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
 	return "Go down to the forge"
 
 

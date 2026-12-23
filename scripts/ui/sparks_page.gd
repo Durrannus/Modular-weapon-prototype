@@ -16,10 +16,11 @@ static func of(hall):
 	return hall.folk.game.sparks if hall.folk != null and hall.folk.game != null and "sparks" in hall.folk.game else null
 
 
-## Is there something to see to about Sparks for whoever has the screen?
+## Is there something to see to about Sparks for whoever has the screen? (Carrying one of another world's, the row is there
+## too, and says so.)
 static func wanted(hall) -> bool:
 	var s = of(hall)
-	return s != null and s.at_forge(hall.who)
+	return s != null and (s.at_forge(hall.who) or s.carried(hall.who) > 0)
 
 
 ## The hall's words beside the row.
@@ -30,7 +31,7 @@ static func right(hall) -> String:
 	var n: int = s.picks(hall.who)
 	if n > 0:
 		return "A boost to choose" if n == 1 else "%d boosts to choose" % n
-	return "%d to hand in" % s.carried(hall.who)
+	return "%d to hand in" % s.to_hand(hall.who) if s.to_hand(hall.who) > 0 else "Another world's"
 
 
 ## [{do: "choose" | "hand_in", what, text, right, has}]
@@ -43,8 +44,10 @@ static func rows(hall) -> Array:
 		for what in s.offers():
 			var w: Array = s.worth(hall.who, what)
 			out.append({"do": "choose", "what": what, "text": str(s.NAMES[what]), "right": str(w[0]), "has": str(w[1])})
-	if s.carried(hall.who) > 0:
+	if s.to_hand(hall.who) > 0:
 		out.append({"do": "hand_in", "what": "", "text": "Hand in a Forge Spark", "right": "a boost for %s" % ("everybody" if hall.players.size() > 1 else "good"), "has": ""})
+	if out.is_empty() and s.carried(hall.who) > 0:
+		out.append({"do": "keep", "what": "", "text": "Keep it for its own world" if s.carried(hall.who) == 1 else "Keep them for their own world", "right": "", "has": ""})
 	return out
 
 
@@ -56,6 +59,9 @@ static func press(hall) -> void:
 		hall.go_back()
 		return
 	var r: Dictionary = list[clampi(hall.blank_row, 0, list.size() - 1)]
+	if str(r["do"]) == "keep":
+		hall.go_back()
+		return
 	var why: String = s.hand_in(hall.who) if str(r["do"]) == "hand_in" else s.choose(hall.who, str(r["what"]))
 	if why != "":
 		Sfx.play(hall, "click", -14.0, 0.7)
@@ -82,6 +88,8 @@ static func _tell(hall) -> String:
 	var given: String = "Handed in here so far: %d." % s.given if s.given > 0 else "None has been handed in here yet."
 	if n > 0:
 		return "Choose what this forge makes of you: %s. %s" % ["one boost" if n == 1 else "%d boosts" % n, given]
+	if s.to_hand(hall.who) <= 0 and c > 0:
+		return "%s for another world's forge. %s" % ["The Spark you carry burns" if c == 1 else "The %d Sparks you carry burn" % c, given]
 	return "You carry %s. %s" % ["one" if c == 1 else str(c), given]
 
 
@@ -132,6 +140,8 @@ static func draw(hall, silk: Font, pix: Font) -> void:
 		if str(on_row["do"]) == "hand_in":
 			about = "The forge takes it, and %s one more boost: health, mana%s. It stays with this world's forge." % ["every player chooses" if hall.players.size() > 1 else "you choose",
 				", arrows or how long potions last" if of(hall).potions() else " or arrows"]
+		elif str(on_row["do"]) == "keep":
+			about = "A forge burns only as many Sparks as its own world's rock has given up, and this one has burned all of those."
 		else:
 			about = str(ABOUT[on_row["what"]])
 			if str(on_row["has"]) != "":

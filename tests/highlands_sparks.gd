@@ -309,9 +309,24 @@ func _forge() -> void:
 	hall.open(0)
 	_check(not (SparksPage.ROW in hall.rows()), "with no Spark the forge has no row about them")
 	hall.close()
+	# (Version 146) One brought from another world: this land has given up none, so its forge takes none.
 	g.tools.bag_of(0).add(ForgeSparks.ITEM, 1)
+	_check(sp.owed() == 0 and sp.hand_in(0) == str(ForgeSparks.SAYS["elsewhere"]) and sp.given == 0 and sp.carried(0) == 1, "a Spark from another world is not taken, and stays with you (\"%s\")" % str(ForgeSparks.SAYS["elsewhere"]))
+	_check(not sp.at_forge(0) and not g.forge_words(0).contains("Spark"), "nothing sends you to the forge with it (\"%s\")" % g.forge_words(0))
+	hall.open(0)
+	_check(SparksPage.ROW in hall.rows() and SparksPage.right(hall) == "Another world's", "the forge's row says whose it is (%s)" % SparksPage.right(hall))
+	hall.row = hall.rows().find(SparksPage.ROW)
+	hall.confirm()
+	_check(hall.view == "sparks" and SparksPage.rows(hall).map(func(r): return r["do"]) == ["keep"] and SparksPage._tell(hall).contains("another world"), "its page says so too (\"%s\")" % SparksPage._tell(hall))
+	hall.root.queue_redraw()
+	await process_frame
+	hall.confirm()
+	_check(hall.view == "hall" and sp.carried(0) == 1, "and there is nothing to do there but go back")
+	hall.close()
+	sp.spots[0].taken = true
+	sp.spots[1].taken = true
 	g.tools.bag_of(0).add(ForgeSparks.ITEM, 1)
-	_check(sp.carried(0) == 2, "two are carried")
+	_check(sp.carried(0) == 2 and sp.to_hand(0) == 2 and g.forge_words(0).contains("Forge Spark"), "two of this land's own have been taken: two to hand in")
 	hall.open(0)
 	_check(SparksPage.ROW in hall.rows() and SparksPage.right(hall) == "2 to hand in", "carrying some, there is one (%s)" % SparksPage.right(hall))
 	_check(hall.rows()[hall.row] == SparksPage.ROW, "and the cursor starts on it when there is nothing before it to do")
@@ -340,6 +355,7 @@ func _forge() -> void:
 	hall.confirm()
 	hall.move(0, 1)
 	hall.confirm()
+	_check(sp.owed() == 0, "(that was all this land has given up so far)")
 	_check(sp.count(0, "mana") == 1 and hall.view == "hall" and not (SparksPage.ROW in hall.rows()), "with nothing left to do it goes back to the forge's own rows")
 	hall.close()
 	# The most rows the hall can have still fit over the band with the buttons.
@@ -358,6 +374,15 @@ func _forge() -> void:
 	var rows: Array = g.packs.stats_of(0)
 	var row: Array = rows.filter(func(r): return str(r[0]) == "Forge Sparks")
 	_check(not row.is_empty() and str(row[0][1]) == "2 at this forge", "the Character page says how many the forge has had (%s)" % str(row))
+	# (Version 146: its line pushed the last one down onto the bar and the forge spirit.)
+	var page := Rect2(75, 61, 490, 228)
+	var groups: Array = g.packs.stat_groups(0)
+	for extra in [0, 1, 2]:
+		var bottom: float = g.packs.numbers_top(page, groups) - 5.0
+		for group in groups:
+			bottom += 12.0 * float(1 + (group[1] as Array).size()) + 5.0
+		_check(bottom <= page.position.y + 214.0, "the page's numbers end over the bar, with %d lines more (%d)" % [extra, int(bottom)])
+		(groups[2][1] as Array).append(["One more", "1"])
 	_check(rows.filter(func(r): return str(r[0]) == "Ember hearts").is_empty(), "and nothing of Ember hearts any more, to a character without one")
 	await _end(g)
 
@@ -436,6 +461,7 @@ func _two() -> void:
 	await _frames(4)
 	var sp = g.sparks
 	g.tools.bag_of(1).add(ForgeSparks.ITEM, 1)
+	sp.spots[0].taken = true
 	_check(sp.hand_in(1) == "" and sp.picks(0) == 1 and sp.picks(1) == 1, "one player hands a Spark in and both may choose")
 	_check(sp.hand_in(0) != "", "(not one that nobody carries)")
 	_check(sp.choose(0, "arrows") == "" and sp.choose(1, "health") == "" and sp.choose(1, "mana") != "", "each chooses their own, once")
@@ -485,6 +511,7 @@ func _saved() -> void:
 	g = _game(77, 1, {"id": "other", "seed": 77, "name": "Other"}, [hands])
 	await _frames(4)
 	_check(g.sparks.picks(0) == 0 and is_equal_approx(g.player.max_hp, 100.0), "a boost belongs to the forge that gave it: in another world it is not there")
+	_check(g.sparks.carried(0) == 1 and g.sparks.hand_in(0) == str(ForgeSparks.SAYS["elsewhere"]) and g.sparks.carried(0) == 1, "and the Spark carried over from the first is not burned there")
 	await _end(g)
 	# Rubbish in a save is not believed.
 	var bad: Dictionary = kept.duplicate(true)

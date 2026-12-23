@@ -318,6 +318,11 @@ func veiled() -> bool:
 	return _veil != null and _veil.visible
 
 
+## How much of the land that cover hides now, 0 to 1.
+func cover() -> float:
+	return _veil.modulate.a if veiled() else 0.0
+
+
 func _place_veil() -> void:
 	var view: Rect2 = rig.view_rect().grow(64.0)
 	_veil.position = view.position

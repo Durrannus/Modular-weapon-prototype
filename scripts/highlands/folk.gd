@@ -79,6 +79,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Helpers := preload("res://scripts/highlands/helpers.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const StonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -502,7 +503,7 @@ func forge_spot() -> Vector2:
 	return map.spawn * TILE
 
 
-## And where a journey to the waystone ends: in front of it.
+## And where a journey to the waystone ends: in front of it, or as near there as is clear (landing.gd).
 func stone_spot() -> Vector2:
 	return stone_feet() + Vector2(0, 30)
 
@@ -1436,11 +1437,13 @@ func _arrive() -> void:
 	for p in players:
 		if is_instance_valid(p):
 			n += 1
+	# (Version 146: on open ground beside the stone, not behind whatever happens to stand in front of it: landing.gd.)
+	var spots: Array = Landing.places(game, travel["to"], n)
 	var k := 0
 	for p in players:
 		if not is_instance_valid(p):
 			continue
-		p.global_position = (travel["to"] as Vector2) + Vector2((float(k) - float(n - 1) * 0.5) * 28.0, 0.0)
+		p.global_position = spots[k]
 		p.velocity = Vector2.ZERO
 		p.reset_physics_interpolation()
 		k += 1
