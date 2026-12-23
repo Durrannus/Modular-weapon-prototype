@@ -145,5 +145,8 @@ func _landing() -> void:
 			for s in g.spark_plan["spots"]:
 				if foot.distance_to(Vector2(s["tile"])) < 4.0:
 					by.append(["spark", t])
-		_check(g.spark_plan["spots"].size() >= 5 and by.is_empty(), "land %d: no new tree by a Forge Spark's pocket %s" % [number, by])
+			for n in g.mite_plan:
+				if foot.distance_to(n["home"]) < 6.0:
+					by.append(["mites", t])
+		_check(g.spark_plan["spots"].size() >= 5 and not g.mite_plan.is_empty() and by.is_empty(), "land %d: no new tree by a Forge Spark's pocket or a mites' nest %s" % [number, by])
 		await _leave(g)

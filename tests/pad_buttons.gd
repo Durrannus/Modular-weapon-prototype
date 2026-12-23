@@ -74,7 +74,7 @@ func _table() -> void:
 				wrong += 1
 		_check(wrong == 0, "%s answers to those and to no other" % name)
 	# Nobody reads the player's buttons past the list. (Inside a menu A, B, X, Y and the cross are the menu's own.)
-	for file in ["player_input.gd", "game_base.gd", "main.gd", "ui/pause_menu.gd", "highlands/charts.gd", "highlands/highlands.gd"]:
+	for file in ["player_input.gd", "game_base.gd", "main.gd", "ui/pause_menu.gd", "highlands/charts.gd", "highlands/highlands.gd", "cave/crate_screen.gd"]:
 		var src := FileAccess.get_file_as_string("res://scripts/" + file)
 		_check(src != "" and not src.contains("JOY_BUTTON_"), "%s names no button of its own" % file)
 

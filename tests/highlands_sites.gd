@@ -168,6 +168,12 @@ func _plans() -> void:
 				if Vector2(x["tile"]).distance_to(Vector2(o[0])) < o[1]:
 					by.append([x["tile"], o[0]])
 		_check(by.is_empty() and g.spark_plan["spots"].size() >= 8, "world %d: no Forge Spark's pocket by any of them %s" % [s, by])
+		by = []
+		for nest in g.mite_plan:
+			for x in g.sites_plan["sites"] + g.sites_plan["streams"]:
+				if (nest["home"] as Vector2).distance_to(Vector2(x["tile"])) < SitesPlan.OF_MITES - 2.0:
+					by.append([x["tile"], nest["ore"]])
+		_check(by.is_empty() and not g.mite_plan.is_empty(), "world %d: no mites' nest by any of them (%d nests) %s" % [s, g.mite_plan.size(), by])
 		g.free()
 	var a = Highlands.new()
 	var b = Highlands.new()

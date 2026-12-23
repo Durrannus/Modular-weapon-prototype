@@ -21,6 +21,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const SmithScreen := preload("res://scripts/ui/smith_screen.gd")
 
 const KIND := "smith"
@@ -192,17 +193,46 @@ func locked(i: int, key: String) -> bool:
 	return str(_split(key)[1]) == "bronze" and not game.loot.knows(i, "bronze")
 
 
+## Every row there could be (nothing here waits until it has been held, as a station's recipes do).
+func all_keys(kind: String, i: int, page := "") -> Array:
+	return keys_for(kind, i, page)
+
+
+## The chests player i can reach into from where they stand by the smith, as at any station.
+func chests_by(i: int) -> Array:
+	return Near.by(game.loot, players, i) if game != null else []
+
+
+## How many of a thing player i has to pay with: what they carry and what lies in the chests nearby; or their Memory.
+func have(i: int, item: String) -> int:
+	var own: int = tools.bag_of(i).count(item)
+	return own if item == "memory" or game == null else own + Near.inside(game.loot, chests_by(i), item)
+
+
+## What a remaking would take out of the chests nearby: {item: how many}.
+func from_chests(i: int, key: String) -> Dictionary:
+	var out := {}
+	var needs := needs_of(key)
+	for item in needs:
+		if item == "memory":
+			continue
+		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))), Near.inside(game.loot, chests_by(i), str(item)))
+		if more > 0:
+			out[item] = more
+	return out
+
+
 func why_not(i: int, key: String) -> String:
 	if recipe(key).is_empty():
 		return "There is nothing to remake."
 	if locked(i, key):
 		return "Pip teaches bronze, for a rug."
 	var needs := needs_of(key)
-	var has := tools.bag_of(i)
 	for item in needs:
-		if has.count(str(item)) < int(needs[item]):
+		var there := have(i, str(item))
+		if there < int(needs[item]):
 			var what := "Memory" if item == "memory" else Bag.name_of(str(item)).to_lower() + ("s" if int(needs[item]) != 1 else "")
-			return "He needs %d %s (you have %d)." % [int(needs[item]), what, has.count(str(item))]
+			return "He needs %d %s (you have %d)." % [int(needs[item]), what, there]
 	return ""
 
 
@@ -224,11 +254,12 @@ func make(i: int, key: String) -> String:
 		return why
 	var r := recipe(key)
 	var needs := needs_of(key)
+	var near := chests_by(i)
 	for item in needs:
 		if item == "memory":
 			game.loot.purses[i].memory -= int(needs[item])
 		else:
-			game.tools.bag_of(i).take(str(item), int(needs[item]))
+			Near.take(game.loot, near, game.tools.bag_of(i), str(item), int(needs[item]))
 	var mine: Array = game.owned[i]
 	mine[mine.find(r["from"])] = r["id"]
 	if game.builds[i].swap_part(str(r["from"]), str(r["id"])):

@@ -226,6 +226,18 @@ func _remake() -> void:
 	scr.row = scr.keys().find("tin_maul>bronze")
 	_pad(scr, JOY_BUTTON_A)
 	_check(g.builds[0].stowed["hammer"][0] == "bronze_maul" and bag.count("bronze_bar") == 2, "a weapon put away has its new part too")
+	# Bars in a chest somebody put down beside him count, as at the stations; what is carried goes first.
+	_check(g.loot.store_by_cave([["copper_bar", 9]]) == 1, "(a chest with nine copper bars by the cave)")
+	bag.add("copper_bar", 1)
+	g.owned[0].append("tin_warhammer")
+	g.players[0].global_position = (Vector2(g.loot.chests[-1]["plan"]["tile"]) + Vector2(0.5, 1.5)) * 32.0
+	var takes := int(e.smith.needs_of("tin_warhammer>copper")["copper_bar"])
+	scr.row = scr.keys().find("tin_warhammer>copper")
+	_check(e.smith.have(0, "copper_bar") == 10 and e.smith.from_chests(0, "tin_warhammer>copper") == {"copper_bar": takes - 1} and e.smith.why_not(0, "tin_warhammer>copper") == "", "the smith takes bars from a chest nearby too")
+	_pad(scr, JOY_BUTTON_A)
+	_check(g.owned[0].has("copper_warhammer") and bag.count("copper_bar") == 0 and e.smith.have(0, "copper_bar") == 10 - takes and scr.note.contains("From the chest"), "your own bar first, the rest out of the chest, and the screen says so: %s" % scr.note)
+	g.owned[0].append("tin_warhammer")
+	g.owned[0].erase("copper_warhammer")
 	e.tongs = "given"
 	_check(e.smith.needs_of("tin_warhammer>bronze") == {"bronze_bar": 3} and e.smith.needs_of("tin_grip>copper") == {"copper_bar": 1} \
 		and e.smith.needs_of("rapier~common~tin~-8>bronze") == {"bronze_bar": 2, "memory": 54}, "with the tongs a third less: 3 bars for 4, 2 for 3, 54 Memory for 80")

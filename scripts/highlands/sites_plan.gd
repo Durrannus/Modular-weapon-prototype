@@ -34,6 +34,7 @@ const APART_KIND := 36.0             # ... and between two of a kind
 const OF_PLACE := 14.0               # tiles from a named place's middle
 const OF_CHEST := 6.0
 const OF_FOES := 11.0                # tiles from where goblins or hounds live
+const OF_MITES := 9.0                # and from an Ore Mites' nest, the streams too
 const TREES := 2                     # a woodcutter works where there are trees: this many ...
 const TREES_IN := 8.0                # ... within this many tiles
 const GOATS_IN := 60.0               # a hunter's hide lies within this of where goats graze (tiles)
@@ -48,14 +49,17 @@ const STREAM_APART := 28.0
 
 
 ## {"sites": [{kind, tile, flip}], "streams": [{tile (at the foot of the fall), shape, flip}]}. `foe_groups`:
-## foe_plan.gd's; `taken`: tiles that are spoken for; `used`: tiles a save's players have dug or built on; `kept`: the
+## foe_plan.gd's, and the Ore Mites' nests ("what" "mites"); `taken`: tiles that are spoken for; `used`: tiles a save's players have dug or built on; `kept`: the
 ## world save's own list (null or older: worked out afresh).
 static func make(map: LandMap, chest_plan: Array, foe_groups: Array, taken: Array, used: Dictionary, kept = null) -> Dictionary:
 	var plan := {"sites": [], "streams": []}
 	if kept is Dictionary and _read(map, kept, plan):
 		return plan
-	var g := {"map": map, "chests": chest_plan, "foes": [], "goats": [], "moor": [], "taken": {}, "used": used, "put": []}
+	var g := {"map": map, "chests": chest_plan, "foes": [], "goats": [], "moor": [], "mites": [], "taken": {}, "used": used, "put": []}
 	for f in foe_groups:
+		if str(f.get("what", "")) == "mites":
+			g["mites"].append(f["home"])
+			continue
 		if str(f.get("what", "")) == "wildlife":
 			if (f["members"] as Array).any(func(m): return str(m[0]) == "goat"):
 				g["goats"].append(f["home"])
@@ -301,6 +305,9 @@ static func _alone(g: Dictionary, r: Rect2i, calm := true) -> bool:
 			return false
 	for h: Vector2 in g["foes"]:
 		if calm and h.distance_to(c) < OF_FOES:
+			return false
+	for h: Vector2 in g["mites"]:
+		if h.distance_to(c) < OF_MITES:
 			return false
 	for o: Vector2 in g["put"]:
 		if o.distance_to(c) < APART:
