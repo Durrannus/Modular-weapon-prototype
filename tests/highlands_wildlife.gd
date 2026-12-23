@@ -39,7 +39,7 @@ const Art := preload("res://scripts/art.gd")
 const TILE := 32.0
 const START := Vector2(500, 560)       # the arena: the player stands left of the middle, and the animals run right
 const SEEDS := [424242, 1, 7, 123456, 987654]
-const LEAVES := {"rock_hare": {"hide_small": 1, "gut": 1}, "goat": {"hide_large": 1, "goat_horn": 1}, "ptarmigan": {"feather": 2}}
+const LEAVES := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}}
 
 var fails := 0
 var checks := 0
@@ -116,7 +116,7 @@ func _items() -> void:
 		_check(str(Loot.DROPS.get(kind, {})) == str(LEAVES[kind]), "a %s leaves %s (%s)" % [kind, str(LEAVES[kind]), str(Loot.DROPS.get(kind, {}))])
 		_check(int(Loot.MEMORY_FOR.get(kind, 0)) > 0, "and a little Memory (%d)" % int(Loot.MEMORY_FOR.get(kind, 0)))
 	_check(int(Loot.MEMORY_FOR["goat"]) > int(Loot.MEMORY_FOR["rock_hare"]), "a goat, harder to catch, is worth more Memory than a hare")
-	for id in ["hide_small", "hide_large", "gut", "goat_horn", "feather"]:
+	for id in ["hide_small", "hide_large", "gut", "goat_horn", "feather", "meat"]:
 		_check(id in Bag.ORDER and Bag.NAMES.has(id) and Bag.name_of(id) != id, "the inventory knows %s (%s)" % [id, Bag.name_of(id)])
 		_check(Bag.TEXTS.has(id) and Bag.text_of(id).length() > 10, "with a line about it")
 		_check(Bag.stack_of(id) == Bag.STACK, "%s stacks to %d" % [id, Bag.STACK])
