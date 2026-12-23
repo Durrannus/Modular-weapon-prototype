@@ -1,22 +1,30 @@
-# Aldervast, test version 146 (Windows)
+# Aldervast, test version 147 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version146.zip](test%20Version146.zip) (89 MB), then press "Download raw file".
+Download: [test Version147.zip](test%20Version147.zip) (89 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 and 145.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version146.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144, 145 and 146.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version147.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version146 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version147 - changes.txt" lists what changed.
 
-## What changed in version 146
+## What changed in version 147
 
-- **New sword and hammer blows, to try.** Each kind moves its own way: daggers stab, rapiers thrust and lunge, sabres and greatswords cut level and back, mauls, sledges and mallets swing across and back before the slam, the spiked hammer jabs, swings and turns right round, the greathaft jabs from far off. To change how far one reaches: the lab (L, or Start then Lab), Sword or Hammer, the weapon's own group, "Reach", then "Copy my changes" and send the lines to Claude. Only the new blows' streaks show their reach: the old slash and the old slam still hit further than they are drawn, and a reach you change will not match its streak until that is drawn again.
-- **The Deep Quarry.** A boarded shaft near the Old Quarry, behind granite: bring the bronze pickaxe.
-- **The Shale Wyrm.** The Highlands' optional boss, at the bottom of it. The lab's Bosses page takes you straight there.
-- **Small things put right.** A journey by waystone ends beside the stone, taking a Forge Spark no longer flashes white, no prompts on a dark screen, and a Forge Spark only counts in the world it came from.
+- **A bar under the health bar for all four weapons.** Sword: Focus. Fill it and you swing a fifth faster for 5 seconds. Hammer: Force. Fill it and your next hit stuns, or does double damage to a boss. Bow: your arrows. Staff: your mana.
+- **The ship's crate.** The first weapon in the tutorial cave now comes out of an ordinary chest. Swap as often as you like before you close it.
+- **The smith's prison.** East of the forge room in the tutorial cave. When the guardian falls, the smith's chains snap.
+- **Crafting from chests nearby.** The anvil, smelter, workbench, brewing stand and forge use what lies in any chest you put down within six tiles.
+- **Recipes show up as you find things.** A character you already have keeps every recipe it could see, so make a new one to see it work.
+- **Follow the light.** Hand Rattlecrown's rings in at the forge, then go outside.
+- **Ore Mites.** Beetles that eat the ore at veins away from the cave.
+- **Small things put right.** No white flash when you take what the keepers left, and a new world always has its smelter, workbench and anvil.
+
+## Version 146, in short
+
+- New blows for each kind of sword and hammer (change how far one reaches in the lab, Sword or Hammer, the weapon's own group, "Reach", then "Copy my changes" and send the lines to Claude; the old slash and the old slam still hit further than they are drawn), the Deep Quarry behind granite near the Old Quarry, and the Shale Wyrm at the bottom of it.
 
 ## Version 145, in short
 
