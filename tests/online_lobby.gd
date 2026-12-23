@@ -83,7 +83,7 @@ func _run() -> void:
 func _who() -> void:
 	boot.pick.confirm(0)
 	await _frames(5)
-	if boot.pick.maker != null:
+	if is_instance_valid(boot.pick) and boot.pick.maker != null:      # (a character that is there already is picked by now, and the screen gone)
 		boot.pick.maker.look = MADE[role]["look"].duplicate()
 		boot.pick.maker.called = MADE[role]["name"]
 		await _frames(20)

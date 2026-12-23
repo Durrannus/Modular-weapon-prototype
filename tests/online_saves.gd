@@ -78,7 +78,7 @@ func _wire() -> void:
 func _saw(_reason: String) -> void:
 	seen = {"text": str(boot.online_menu.info.text), "view": str(boot.online_menu.view)}
 	if role == "host" and round_ == 2:
-		_pick_alone()                        # (at once: the friend may be back in a moment)
+		_pick_alone.call_deferred()          # (right after the page has picked its own first row: the friend may be back in a moment)
 
 
 ## What the "test_..." commands do (on both computers, on the same tick).
@@ -182,12 +182,10 @@ func _round() -> void:
 
 ## (The host.) The friend is gone, and "Play on alone" is the row the controller is on.
 func _pick_alone() -> void:
-	await _frames(2)                         # (the page picks its own first row a moment after it comes up)
 	var b: Button = boot.online_menu.alone_button
 	_ok(b != null and b.visible, "\"Play on alone\" is there")
 	if b != null:
 		b.grab_focus()
-		await _frames(2)
 		_ok(root.gui_get_focus_owner() == b, "and can be picked")
 
 
@@ -203,14 +201,14 @@ func _pad(button: JoyButton) -> void:
 ## Round 5: the line breaks while both computers are still making the land.
 func _loading() -> void:
 	var s = Net.session
-	if not await _until(func(): return s.playing and boot.making != null, 60.0, "the land being made"):
+	if not await _until(func(): return boot.making != null or not seen.is_empty(), 60.0, "the land being made"):
 		_end()
 		return
-	await _frames(15)                        # (so that the other computer is at it too)
-	_ok(boot.game == null and boot.making != null, "the world is not open yet")
+	await _frames(15)                        # (so that the other computer is at it too; it may be the quicker one to break off)
+	_ok(boot.game == null and (boot.making != null or not seen.is_empty()), "the world is not open yet")
 	if s.playing:
 		s._lose_friend("Lost the connection to your friend.")
-	await _back("the line broke while the land was made", "connection")
+	await _back("the line broke while the land was made", "friend")      # ("Lost the connection to your friend.", or "Your friend left the game." where the other was the quicker one)
 	await _until(func(): return boot.making == null, 60.0, "the half-made land being given up")
 	await _frames(20)
 	_ok(Save.only.is_empty(), "nothing holds the saves back (%s)" % [Save.only])
@@ -320,6 +318,7 @@ func _disk(n: int, own: String) -> void:
 func _alone() -> void:
 	var c := Save.read(Save.CHARACTERS, "character_1")
 	_ok(int(c.get("coins", 0)) == 4 * int(NOTES["host"]), "the host has the coins of all four rounds (%s)" % c.get("coins", "none"))
+	await _until(func(): return (boot.online_menu.alone_button as Button).is_visible_in_tree(), 30.0, "\"Play on alone\"")      # (the friend's game tries to get in again until they have gone home)
 	_press("Play on alone")
 	if not await _until(func(): return is_instance_valid(boot.game), 90.0, "the world, alone"):
 		return
