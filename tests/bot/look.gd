@@ -465,6 +465,8 @@ func forge() -> void:
 		menus.append({"screen": "Forge", "button": "Y", "ok": false, "open_ms": -1.0, "notes": ["PROBLEM: the bot could not get to the forge's door"]})
 		return
 	await b.pad.frames(10)
+	if g.room != null and g.room.wanted() and not await _down_to_the_forge(g):
+		return
 	var inside := func():
 		var notes: Array = []
 		for d in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP]:
@@ -473,6 +475,48 @@ func forge() -> void:
 		return notes
 	await _screen("Forge", JOY_BUTTON_Y, "Y (use)", func(): return g.hall != null and g.hall.is_open, inside, JOY_BUTTON_B, "B", "menu_forge")
 	await b._clear_cards()
+	if g.room != null and g.room.holds(0):
+		if await _walk_in_room(g, 3):
+			await b.pad.press(JOY_BUTTON_Y)
+			await b.pad.frames(40)
+		if g.room.holds(0):
+			b._fail("the stairs did not lead up out of the forge room")
+			g.room.clear()
+
+
+## Version 150: the door leads down into the forge's room. Down with Y, then over to the forge, on the stick.
+func _down_to_the_forge(g) -> bool:
+	await b.pad.press(JOY_BUTTON_Y)
+	await b.pad.frames(40)
+	var ok: bool = g.room.holds(0)
+	menus.append({"screen": "Forge room", "button": "Y", "ok": ok, "open_ms": -1.0, "notes": ["down the stairs" if ok else "PROBLEM: the door did not lead down into the forge's room"]})
+	if not ok:
+		b._fail("the door did not lead down into the forge's room")
+		return false
+	await b._shot("forge_room")
+	if not await _walk_in_room(g, 0):
+		menus.append({"screen": "Forge", "button": "Y", "ok": false, "open_ms": -1.0, "notes": ["PROBLEM: the bot could not walk to the forge in its room"]})
+		b._fail("the bot could not walk to the forge in its room")
+		g.room.clear()
+		return false
+	await b.pad.frames(10)
+	return true
+
+
+## Walks the double to one of the room's places (forge_room.gd `spots`: 0 the forge, 3 the stairs), round the anvil's south.
+func _walk_in_room(g, k: int) -> bool:
+	var d = g.room.doubles[0]
+	var goal: Vector2 = g.room.spots[k]["at"]
+	for at in [Vector2(d.global_position.x, 13.0 * 32.0), Vector2(goal.x, 13.0 * 32.0), goal]:
+		for t in 300:
+			var way: Vector2 = at - d.global_position
+			if way.length() < 10.0 or (at == goal and g.room.spot_of(0) == k and way.length() < 40.0):
+				break
+			b.pad.walk(way.normalized())
+			await b.pad.frames(1)
+	b.pad.walk(Vector2.ZERO)
+	await b.pad.frames(4)
+	return g.room.spot_of(0) == k
 
 
 func station(kind: String) -> void:
