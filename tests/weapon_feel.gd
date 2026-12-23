@@ -226,9 +226,26 @@ func _bow_runes() -> void:
 		_check(cols.has(12) and cols.has(13), "%s: and is drawn to the jaw" % rune)
 		await _frames(1)
 		_check(_arrows() > 0 or p.rains.size() > 0 or not p.rune_queue.is_empty(), "%s: then it is shot" % rune)
-		_check(int(p._body_now()["frame"]) >= 14, "%s: with the shot's own follow-through (column %d)" % [rune, int(p._body_now()["frame"])])
 		_check(not p.ability_ready(0), "%s: and is used up only now" % rune)
+		var after := {}
+		for i in 24:
+			var now := int(p._body_now()["frame"])
+			if now >= 13:
+				after[now] = int(after.get(now, 0)) + 1
+				if now == 13:
+					_check(p._blow_look(p._held())["hand"]["track"][1][13][8] == 0, "%s: he still aims, the arrow gone from the string" % rune) if after[now] == 1 else null
+			await _frames(1)
+		_check(int(after.get(13, 0)) >= 4 and int(after.get(14, 0)) >= 6 and after.has(17), "%s: the release, then the bow coming down over a third of a second (ticks a picture: %s)" % [rune, str(after)])
 		await _frames(80)
+	# A staff's bolt is drawn as big as it hits, whatever head threw it.
+	for id in ["shard", "orb"]:
+		SwingBuild.know(id + "~common~tin~0")
+		await _give("staff", [id + "~common~tin~0"])
+		p.mana = 100.0
+		var b: Node2D = p._bolt("bolt", Vector2.RIGHT, 1.0, Player.MOVES["bolt"], false)
+		var size := float(SwingBuild.STAFF_SHAPES[SwingBuild.BASES[id]["shape"]]["size"])
+		_check(is_equal_approx(b.big, size) and is_equal_approx(b.half_width, SwingBuild.BOLT_WIDTH * size), "%s: its bolt is drawn at %.2f, and hits as wide" % [id, size])
+		b.queue_free()
 	# A dodge in the middle of the draw.
 	await _give("bow", ["", "", "", ["volley", ""]])
 	await _frames(40)
@@ -269,7 +286,11 @@ func _steady() -> void:
 				if p.current_step >= 0:
 					struck = true
 					var row := int(HeldArt.DIRS[p.facing])
-					var want: Vector2 = (p._held()["feet"][HeldArt.dir_name(p.facing)] as Vector2) - HeldArt.steady(who, "hammer", row, int(b["frame"]))
+					# (A blow with frames of its own has its feet pinned already.)
+					var look: Dictionary = p._blow_look(p._held())
+					var want: Vector2 = look["feet"][HeldArt.dir_name(p.facing)]
+					if str(look.get("blow", "")) == "":
+						want -= HeldArt.steady(who, "hammer", row, int(b["frame"]))
 					moved = moved and b["origin"] == want
 				await _frames(1)
 			p.input.attack_held = false

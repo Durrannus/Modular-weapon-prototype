@@ -429,7 +429,7 @@ static var STAFF_SHAPES := {
 		"desc": "Spray, spray, orb: three sparks at a time for close work, then a big slow orb that bursts wide."},
 	# Crafted (version 121; Claude's numbers: each does what a crook does a second, within a tenth).
 	"fork": {"name": "Fork", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 0.7, "speed": 1.45, "range": 0.85, "size": 1.4, "swing_move": 0.9, "mods": {"knock": -0.4},
+		"damage": 0.7, "speed": 1.45, "range": 0.85, "size": 1.3, "swing_move": 0.9, "mods": {"knock": -0.4},
 		"desc": "Three quick, light bolts with a wider splash, cast on quick feet. Like a sabre."},
 	"knot": {"name": "Knot", "chain": ["bolt", "bolt", "bolt"],
 		"damage": 1.55, "speed": 0.65, "range": 0.95, "size": 1.1, "flight": 0.85, "swing_move": 0.65, "mods": {"knock": 1.0},
@@ -437,13 +437,13 @@ static var STAFF_SHAPES := {
 	# Found only.
 	#   flight  how fast its bolts fly, as a multiple of STAFF_FLIGHT
 	"wand": {"name": "Shard", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 0.45, "speed": 2.2, "range": 0.55, "size": 0.6, "flight": 1.4, "swing_move": 1.0, "mods": {"knock": -0.6},
+		"damage": 0.45, "speed": 2.2, "range": 0.55, "size": 0.7, "flight": 1.4, "swing_move": 1.0, "mods": {"knock": -0.6},
 		"desc": "A stream of small, quick bolts that fly fast but not far, and you keep your full speed. Like a dagger."},
 	"rod": {"name": "Spire", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 1.65, "speed": 0.6, "range": 1.7, "size": 0.7, "flight": 1.8, "swing_move": 0.7,
+		"damage": 1.65, "speed": 0.6, "range": 1.7, "size": 0.75, "flight": 1.8, "swing_move": 0.7,
 		"desc": "Three slow, strong, narrow bolts that fly very fast and far. Like a rapier."},
 	"orb": {"name": "Orb", "chain": ["bolt", "bolt", "bolt"],
-		"damage": 2.5, "speed": 0.4, "range": 0.8, "size": 2.4, "flight": 0.55, "swing_move": 0.5, "mods": {"knock": 0.8},
+		"damage": 2.5, "speed": 0.4, "range": 0.8, "size": 1.8, "flight": 0.55, "swing_move": 0.5, "mods": {"knock": 0.8},
 		"desc": "Three huge, drifting bolts with an enormous splash, very slow to cast. You walk at half speed while casting. Like a greatsword."},
 }
 ## A bolt is worth this much of a broadsword's hit in the same tier: a little

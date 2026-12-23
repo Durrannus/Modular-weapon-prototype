@@ -526,12 +526,12 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 | Hammer | Greathaft | 2.50 / 0.50 / 1.20 / 0.80 | 2.50 / 0.50 / 1.20 / 0.70 | the long one, only its walking changed |
 | Hammer | Warhammer | 2.45 / 0.45 / 0.75 / 0.70 | 3.60 / 0.35 / 0.75 / 0.60 | pushes 0.4 more; slam 1.15 as wide (was 0.85) |
 | Hammer | Sledge | 3.60 / 0.35 / 0.90 / 0.60 | 4.20 / 0.30 / 1.00 / 0.45 | pushes 0.8 more; slam 1.7 as wide (was 1.3) |
-| Staff | Shard | 0.70 / 1.60 / 0.60 / 0.80 | 0.45 / 2.20 / 0.55 / 1.00 | bolt 0.6 the size, 1.4 as fast; pushes 0.6 less |
-| Staff | Fork | 0.85 / 1.20 / 1.00 / 0.80 | 0.70 / 1.45 / 0.85 / 0.90 | bolt 1.4 the size (was 1.15); pushes 0.4 less |
+| Staff | Shard | 0.70 / 1.60 / 0.60 / 0.80 | 0.45 / 2.20 / 0.55 / 1.00 | bolt 0.7 the size, 1.4 as fast; pushes 0.6 less |
+| Staff | Fork | 0.85 / 1.20 / 1.00 / 0.80 | 0.70 / 1.45 / 0.85 / 0.90 | bolt 1.3 the size (was 1.15); pushes 0.4 less |
 | Staff | Crook | 1.00 / 1.00 / 1.00 / 0.80 | 1.00 / 1.00 / 1.00 / 0.80 | the middle one, unchanged |
 | Staff | Knot | 1.30 / 0.80 / 1.00 / 0.80 | 1.55 / 0.65 / 0.95 / 0.65 | pushes 1.0 more (was 0.4); bolt a little bigger and slower |
-| Staff | Spire | 1.20 / 0.80 / 1.60 / 0.80 | 1.65 / 0.60 / 1.70 / 0.70 | bolt 0.7 the size, 1.8 as fast (was 1.4) |
-| Staff | Orb | 1.65 / 0.60 / 0.85 / 0.80 | 2.50 / 0.40 / 0.80 / 0.50 | bolt 2.4 the size (was 1.9), 0.55 as fast; pushes 0.8 more |
+| Staff | Spire | 1.20 / 0.80 / 1.60 / 0.80 | 1.65 / 0.60 / 1.70 / 0.70 | bolt 0.75 the size, 1.8 as fast (was 1.4) |
+| Staff | Orb | 1.65 / 0.60 / 0.85 / 0.80 | 2.50 / 0.40 / 0.80 / 0.50 | bolt 1.8 the size (was 1.9), 0.55 as fast; pushes 0.8 more |
 
 **What follows from it.** A rune on a button does not swing with the weapon's speed, so with these gaps a heavy weapon's runes would have been five times a light one's. An active rune is worth the square root of the gap instead (`_rune_worth` in `scripts/player.gd`): a greatsword's Whirlwind is 2.2 times a dagger's, not five. A bow's quiver is in step with its speed, so each empties in about the same time; the reload is the same 1.5 seconds.
 
@@ -550,6 +550,8 @@ Darren's list of 22 December, items 13, 14, 16, 17, 18 and 29.
 **The checks.** New: `tests/weapon_feel.gd` (68: the gaps, fair damage, runes' worth, quivers, the bow runes' draw, the steady body, a move's own blow on a made-up sheet, one size, the arrows). Changed for the new numbers: `test_swing_build`, `bow`, `hammer`, `staff`, `lab`, `smoke_forge`, `highlands_gear`.
 
 **The picture of the hit is always seen (23 December).** A dagger's blows and a rapier's quick thrusts were over so fast that the picture of the weapon landing was sometimes never drawn, and neither was the shot of the quickest bows. Now that one picture is always up for two sixtieths of a second as the blow lands, taken from the pictures after it. The blow is exactly as long as before and no picture was changed. `tests/weapon_feel.gd` tries every type of every weapon, plain and at the quickest it can be made.
+
+**Bolts drawn as big as they hit, and a bow rune's release (23 December, the Overseer's two notes).** A staff's bolt was one picture whatever threw it, so an Orb hit well outside its picture and a Shard inside it. Now the bolt, its streak and its glow are drawn at their type's own size: from 0.7 (Shard) to 1.8 (Orb), a little closer together than first planned because the old bolt picture turns to big blocks past that. After a Volley, an Arrow Rain or a Snipe he now holds his aim for a tenth of a second with the arrow gone, and the bow comes down over the rest of the third of a second.
 
 ## The Keeper's Watchpost: the scrap caravan, the keeper's ghost, his journal and the locked cellar (the places builder's third batch, 23 December; no version number yet)
 
