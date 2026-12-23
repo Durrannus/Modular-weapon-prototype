@@ -702,6 +702,23 @@ Built by the third builder on its own branch; the Prototype builder joins it to 
 - **All its pictures are stand-ins** (`tools/new_art/make_fault.py`, put together from copies of approved stone and ore).
 - Checked by `tests/highlands_fault.gd`, in `tests/run.sh`'s Highlands.
 
+## The Shale Wyrm (the places builder's ninth batch, 23 December; no version number yet)
+
+The optional boss under the Old Quarry (the Bible, "Shale Wyrm and the Deep Quarry"). This is the Wyrm alone: its
+Deep Quarry is built after it. Until then it is met only in the test arena (the lab's Spawn and Bosses pages).
+
+- **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
+  over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
+- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it.
+- **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
+  quarter of your health if you are still in the ring.
+- **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
+  pool for six seconds that hurts a little while you stand in it. Then it hangs there, Open: hit its neck.
+- **Its end.** It drops and comes apart ring by ring.
+- **In the lab:** its own page, "Shale Wyrm". **Checks:** `tests/highlands_wyrm.gd`.
+- **EVERY PICTURE OF IT IS A STAND-IN**, made by code (`tools/new_art/make_wyrm.py`): one solid for each part, seen from
+  the game's camera in nine headings and five slopes.
+
 ## The keepers' pages: "Who Put the Forge to Sleep?" (the places builder's eighth batch, 23 December; no version number yet)
 
 The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the Greenwood mural. A false trail under the smith twist."*
@@ -2721,6 +2738,8 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **The four unique weapons (the places builder, 23 December).** Darren's (the Bible): four uniques shuffled over about ten hard-to-reach chests, one of each a world, the others with hidden-chest loot; Rock Shower's two or three rocks of a tenth each; Bulwark sending half back, 10 to 15% to bosses, softer hits and three seats; Volley's boulders with a shorter way, a wide splash and a shove; the golem under 30% mana for 10 seconds with a wait of 5, hitting as hard as a basic attack. Claude's: which ten chests; older worlds dealing over their unopened ones; elites counting with the bosses for what Bulwark sends back; 12%; a tenth softer; every number of the boulders (six tenths of the way, half the pace, the splash, the shove); the rocks falling past shields; the golem's pace, its rest and whom it goes for; the golem crumbling when you put the staff away; "two seats" on a crystal meaning at least two on the head; the stand-in pictures.
 
 **The Fault (the places builder, 23 December).** Darren's (the Bible): the crack with copper glints; a rockfall to dig through; a door opened by a blood altar; waves of a few goblins, a bigger group, and a last one with a shaman and bats, each kill filling it; the crystal cavern with a rich copper seam, once; no guardian; crusted Emberite; the cavern as one of the unique spots. Claude's: who comes in each wave; the bowl keeping what it has when you leave; a quarter more health for each further player; the cut in the floor; the cavern's rock not to be dug but for its 36 tiles of copper; the crystals only to look at; the old Fault kept where a land has no room; every word on the screen and all the stand-in pictures.
+
+**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head; every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; six for a gob and two and a half each half second in a pool; going through the floor only, not the walls.
 
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 

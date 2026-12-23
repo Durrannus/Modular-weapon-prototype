@@ -195,7 +195,7 @@ func lab_changed() -> void:
 
 ## A boss: too heavy for a chain to drag (the hammer's Hook pulls its player
 ## towards it instead).
-const BOSSES := ["guardian", "rattlecrown"]
+const BOSSES := ["guardian", "rattlecrown", "wyrm"]
 
 func is_boss() -> bool:
 	return kind in BOSSES

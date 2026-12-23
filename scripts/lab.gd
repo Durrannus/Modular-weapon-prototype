@@ -63,6 +63,7 @@ const SCRIPTS := {
 	"armour": "res://scripts/highlands/armour.gd",
 	"accessories": "res://scripts/highlands/accessories.gd",
 	"rattlecrown": "res://scripts/foes/rattlecrown.gd",
+	"wyrm": "res://scripts/foes/wyrm.gd",
 	"crown": "res://scripts/highlands/crown.gd",
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
@@ -96,7 +97,7 @@ const UNITS := {
 	"": {"step": 1.0, "lo": 0.0, "hi": 100000.0},
 }
 
-const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian"]
+const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm"]
 
 ## A line under a page's name, where one helps.
 const PAGE_NOTES := {
@@ -119,6 +120,7 @@ const PAGE_NOTES := {
 	"Inventory": "Inventory and accessories. Until backpacks are sewn, the first three say what all carry.",
 	"Rattlecrown": "The Highlands' boss, his Scrapyard and his rewards. He is in the arena too: see Spawn.",
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
+	"Shale Wyrm": "The boss under the Old Quarry. It is in the arena too: see Spawn.",
 }
 
 ## The search: other words people use for the lab's own. Typing the left one
@@ -128,7 +130,7 @@ const ALSO := {
 	"cooldown": ["recharge"], "cd": ["recharge"],
 	"damage": ["power", "against", "what its", "one hit"],
 	"dmg": ["damage", "power", "against", "what its", "one hit"],
-	"boss": ["forge guardian", "rattlecrown"],
+	"boss": ["forge guardian", "rattlecrown", "wyrm"],
 	"range": ["reach", "how far"], "distance": ["how far"], "radius": ["reach"],
 	"duration": ["lasts", "stays"],
 	"windup": ["warning", "time to draw"], "telegraph": ["warning"],
@@ -1059,6 +1061,25 @@ static func _build_rows() -> void:
 	_add(p, g, "Each rock's damage", "guardian:ROCK_DAMAGE", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Warning before each rock", "guardian:ROCK_WINDUP", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "Time between rocks", "guardian:ROCK_GAP", "s", 0.02, 0.1, 5.0)
+
+	p = "Shale Wyrm"
+	g = "The Wyrm"
+	_add(p, g, "Health (one player)", "wyrm:HP", "", 5.0, 5.0, 100000.0)
+	_add(p, g, "Each extra player adds", "wyrm:HP_MORE", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "One blow, each ring past the first", "wyrm:MORE_RINGS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its head takes this share of your health", "wyrm:TOUCH", "%", 0.05, 0.0, 1.0)
+	g = "The weave and the breach"
+	_add(p, g, "How fast it weaves (a run is 220)", "wyrm:WEAVE_SPEED", "d", 5.0, 40.0, 600.0)
+	_add(p, g, "Times it comes up in one weave", "wyrm:WEAVE_HOPS", "", 1.0, 1.0, 8.0)
+	_add(p, g, "It follows under you before the floor cracks", "wyrm:FOLLOW", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "From the first crack to the burst", "wyrm:CRACK_TIME", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "The burst takes this share of your health", "wyrm:BREACH", "%", 0.05, 0.0, 1.0)
+	g = "The acid"
+	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
+	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
+	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
+	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------
