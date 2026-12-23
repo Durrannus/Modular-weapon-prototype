@@ -1018,7 +1018,7 @@ bottles before they build a well"*. None of the side quests is ever on the goal 
 - **The hunter's hide**, near where goats graze: two goat hides on a drying frame and one goat in a wattle pen. That is
   three hides towards Pip's rug. Open the gate and it walks out.
 - Each thing is taken once a world. They keep clear of every place, chest, granite and anything you have built or dug,
-  and nothing can be built on them. **Worlds you already have get them too**; the first time one is opened the save
+  and nothing can be built on them. No Forge Spark lies buried by one and no Ore Mites nest beside one. **Worlds you already have get them too**; the first time one is opened the save
   notes where they lie, and they stay there.
 - Of fourteen worlds looked at, each had two or three bothies and carts, one to three shelters and one to three hides,
   but for one world with no good ground for a hide.
@@ -1034,7 +1034,8 @@ bottles before they build a well"*. None of the side quests is ever on the goal 
   reforging. A part from the anvil costs the new metal's bars. A found part costs bars and Memory (40 common, 80 rare, 120
   epic, for copper; twice that for bronze), keeps its kind, seats and effect, and comes out a tenth weaker than one found in that
   metal would be, so it is only offered when it still gains. The old part is used up, and every weapon that had it, in
-  your hand or saved, now has the new one with its runes where they were. Bronze waits for Pip's lesson.
+  your hand or saved, now has the new one with its runes where they were. Bronze waits for Pip's lesson. Bars lying in a chest near him count too, as at the
+  stations; what you carry goes first.
 - **The Keepers' Quarry.** The first time, he speaks of the keepers' tongs. They lie on a stone block in the Old Quarry.
   Bring them back and everything he remakes costs a third less, for everybody in that world.
 

@@ -130,7 +130,7 @@ func _worlds() -> void:
 ## With the new trees standing a waystone journey still ends in the open at the cave's mouth, for one and for four; and
 ## no tree stands by a Forge Spark's pocket or an Ore Mites' nest.
 func _landing() -> void:
-	for number in [424242, 1000, 8919, 16838]:
+	for number in [424242, 1000, 8919, 16838, 465911]:     # (the last is the one whose third station stands further out: version 147)
 		var g = await _open({}, true, number)
 		var to: Vector2 = g.folk.forge_spot()
 		_check(not g.home_trees.is_empty(), "(land %d has new trees)" % number)
@@ -149,4 +149,6 @@ func _landing() -> void:
 				if foot.distance_to(n["home"]) < 6.0:
 					by.append(["mites", t])
 		_check(g.spark_plan["spots"].size() >= 5 and not g.mite_plan.is_empty() and by.is_empty(), "land %d: no new tree by a Forge Spark's pocket or a mites' nest %s" % [number, by])
+		var yard: Array = g.station_spots.filter(func(s): return s is Dictionary and s.get("tile") is Vector2i)
+		_check(yard.size() == 3 and yard.all(func(s): return g.home_trees.all(func(t): return Vector2(s["tile"]).distance_to(Vector2(t[1], t[2]) / 16.0) >= 3.0)), "land %d: all three stations stand, clear of the new trees" % number)
 		await _leave(g)
