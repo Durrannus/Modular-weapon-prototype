@@ -1733,33 +1733,15 @@ func _update_interactions(card_up := []) -> void:
 			return
 
 
+var test_hook := Callable()     # tests: what their own "test_..." commands do, on both computers (tests/online_highlands.gd)
+
+
 func net_command(i: int, cmd: Array) -> bool:
 	if str(cmd[0]) == "act" and cmd.size() == 4 and cmd[3] is Array and i >= 0 and i < players.size():
 		Net.acted(net_system(str(cmd[1])), i, str(cmd[2]), cmd[3])
 		return true
-	if test_commands and str(cmd[0]) == "test_go" and cmd.size() == 3:
-		players[i].get_up(Vector2(cmd[1], cmd[2]), 0.0)
-		solid.settle()
-		if i == Net.me():
-			rig.snap()
-		return true
-	if test_commands and str(cmd[0]) == "test_give" and cmd.size() == 3:
-		if str(cmd[1]) == "coins":
-			loot.purses[i].coins += int(cmd[2])
-		elif str(cmd[1]) == "memory":
-			loot.purses[i].memory += int(cmd[2])
-		else:
-			tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
-		return true
-	if test_commands and str(cmd[0]) == "test_empty":
-		tools.bag_of(i).slots.clear()
-		return true
-	if test_commands and str(cmd[0]) == "test_bar" and cmd.size() == 3:
-		tools.put_on(i, str(cmd[1]), int(cmd[2]))
-		return true
-	if test_commands and str(cmd[0]) == "test_say":
-		ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
-		return true
+	if test_hook.is_valid() and str(cmd[0]).begins_with("test_"):
+		return bool(test_hook.call(i, cmd))
 	return super.net_command(i, cmd)
 
 

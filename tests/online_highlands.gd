@@ -9,6 +9,7 @@ extends SceneTree
 ##          dump=/file         every checksum and what went into it
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
 ##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
+##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
 ## goes to both computers like any other (`test_go`).
@@ -24,6 +25,7 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Debug := preload("res://tests/bot/debug.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -46,6 +48,7 @@ var rng := RandomNumberGenerator.new()
 var done := {}                 # what this pretend player did: name -> how often
 var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
+var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 
 
 func _initialize() -> void:
@@ -66,6 +69,7 @@ func _initialize() -> void:
 			"dump": dump_path = v
 			"state": state = State.new(v)
 			"screens": screens = true
+			"boss": bosses = Array(v.split(","))
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -133,7 +137,7 @@ func _make_game(_mode: String) -> void:
 	g.inputs = [PlayerInput.make("net"), PlayerInput.make("net")]
 	g.world_save = session.payload["world"]
 	g.characters = session.payload["characters"]
-	g.test_commands = true
+	g.test_hook = _ordered
 	root.add_child(g)
 	session.attach(g)
 	session.local = PlayerInput.make("script")
@@ -143,7 +147,9 @@ func _make_game(_mode: String) -> void:
 	print("[%s] playing as player %d in world %d, delay %d ticks, %.1f s to open" % [role, me + 1, g.world_seed, session.delay, float(Time.get_ticks_msec() - started) / 1000.0])
 	started = Time.get_ticks_msec()
 	session.sampling.connect(_watch)
-	if screens:
+	if not bosses.is_empty():
+		_bosses()
+	elif screens:
 		_screens()
 	else:
 		_life()
@@ -812,6 +818,180 @@ func _screens() -> void:
 		await _build()
 		rounds += 1
 		_count("rounds")
+
+
+# --- The bosses, together (version 155) -----------------------------------------------------
+
+## Each fight twice: once it is called off (both fall, so nobody is left in the room), once it is won, with one of the two
+## falling half way and coming back. The blows are helped along (`test_hurt`), and nobody dies by accident (`test_heal`).
+func _bosses() -> void:
+	await _rest(30)
+	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	await _rest(30)
+	for id in bosses:
+		for off in [true, false]:
+			if over:
+				return
+			if me == 0:
+				Net.command(["test_boss", id])
+			await _rest(90)
+			await _boss(id, off)
+			await _rest(120)
+	over = true
+	_report(true)
+
+
+func _boss_stage(id: String) -> String:
+	return str(g.crown.stage) if id == "rattlecrown" else str(g.deep.stage)
+
+
+func _boss_foes() -> Array:
+	var out: Array = Debug.new(g).foes_near(_me().global_position, 900.0).map(func(f): return f["node"])
+	if g.deep != null and is_instance_valid(g.deep.wyrm) and not g.deep.wyrm.dead:
+		out.append(g.deep.wyrm)
+		out.append_array(g.deep.wyrm.parts.filter(func(c): return is_instance_valid(c)))
+	return out
+
+
+func _boss(id: String, off: bool) -> void:
+	var t := 0
+	var fell := false
+	var phase := 0
+	var said := ""
+	while not over and t < 60 * 400:
+		await _step()
+		t += 1
+		var stage := _boss_stage(id)
+		if stage != said:
+			said = stage
+			print("[%s] %s: %s at tick %d" % [role, id, stage, session.tick])
+		if id == "rattlecrown" and g.crown.phase() != phase:
+			phase = g.crown.phase()
+			_count("%s phase %d" % [id, phase])
+		if stage in ["won", "falling", "quiet"]:
+			break
+		if off and fell and stage in ["wait", "asleep"]:
+			_count(id + " called off")
+			return
+		if not off and t > 200 and stage in ["wait", "asleep"]:
+			print("FAIL: the fight with %s went back to its start" % id)
+			over = true
+			_report(false)
+			return
+		if _busy():
+			continue
+		# (The fall: both at once ends the fight; one alone comes back to it.)
+		if not fell and t > (900 if off else 1500) and (off or me == 1):
+			fell = true
+			_count("falls")
+			Net.command(["test_fall"])
+			await _rest(200)
+			if not off:
+				Net.command(["test_boss_back", id])
+				await _rest(30)
+			continue
+		if off and fell:
+			continue
+		if t % 60 == me * 30:
+			Net.command(["test_heal"])
+		if t > 600 and t % 90 == me * 45:
+			Net.command(["test_hurt", 0.05])
+		var at: Vector2 = _me().global_position
+		var target = null
+		var near := 900.0
+		for e in _boss_foes():
+			if e.global_position.distance_to(at) < near:
+				near = e.global_position.distance_to(at)
+				target = e
+		if target == null:
+			continue
+		var to: Vector2 = target.global_position - at
+		_aim(target.global_position)
+		var keep: Array = KEEP[str(g.builds[me].weapon())]
+		if near > keep[1]:
+			var way: PackedVector2Array = g.foes.nav.path(at, target.global_position) if t % 20 == 0 or _way.is_empty() else _way
+			_way = way
+			while _way.size() > 1 and at.distance_to(_way[0]) < 14.0:
+				_way.remove_at(0)
+			session.local.move = (_way[0] - at).normalized() if not _way.is_empty() else to.normalized()
+		elif near < keep[0]:
+			session.local.move = -to.normalized() * 0.8
+		else:
+			session.local.move = to.normalized().orthogonal() * (0.5 if t % 400 < 200 else -0.5)
+		session.local.attack_held = t % 8 < 3
+		session.local.attack_pressed = t % 8 == 0
+		if t % 170 == 20 + me * 60:
+			session.local.dash_pressed = true
+		for b in 3:
+			var beat := (t + b * 90 + me * 37) % 270
+			session.local.ability_pressed[b] = beat == 60
+			session.local.ability_held[b] = beat >= 60 and beat < 130
+	if over:
+		return
+	if t >= 60 * 400:
+		print("FAIL: %s was not beaten in %d ticks" % [id, t])
+		over = true
+		_report(false)
+		return
+	_count(id + " won")
+	# What he leaves: his hoard, and the thread on the floor.
+	await _rest(600)
+	for text in ["Open", "Pick up", "Open"]:
+		await _visit(text, 200)
+	await _rest(200)
+
+var _way := PackedVector2Array()
+
+
+## What the "test_..." commands do. Both computers run this on the same tick, for player i.
+func _ordered(i: int, cmd: Array) -> bool:
+	var p = g.players[i]
+	match str(cmd[0]):
+		"test_go":
+			p.get_up(Vector2(cmd[1], cmd[2]), 0.0)
+			g.solid.settle()
+			if i == Net.me():
+				g.rig.snap()
+		"test_give":
+			if str(cmd[1]) == "coins":
+				g.loot.purses[i].coins += int(cmd[2])
+			elif str(cmd[1]) == "memory":
+				g.loot.purses[i].memory += int(cmd[2])
+			else:
+				g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
+		"test_empty":
+			g.tools.bag_of(i).slots.clear()
+		"test_bar":
+			g.tools.put_on(i, str(cmd[1]), int(cmd[2]))
+		"test_say":
+			g.ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
+		"test_equip":
+			g.builds[i].set_data(cmd[1])
+			g.builds[i].changed.emit()
+			g.tools.hold_weapon(i)
+		"test_boss":
+			var why: String = g.start_boss(str(cmd[1]))
+			if why != "":
+				print("FAIL: %s would not start: %s" % [cmd[1], why])
+		"test_boss_back":
+			p.get_up((g.crown.blow_spot() if str(cmd[1]) == "rattlecrown" else g.deep.lab_open()) + Vector2(i * 40.0, 30.0), 1.0)
+			g.solid.settle()
+			if i == Net.me():
+				g.rig.snap()
+		"test_heal":
+			if not p.is_down:
+				p.hp = p.max_hp
+		"test_fall":
+			p.hp = 0.0
+			p._fall()
+		"test_hurt":
+			for e in Debug.new(g).foes_near(p.global_position, 900.0).map(func(f): return f["node"]):
+				e.take_hit(e.max_hp * float(cmd[1]), Vector2.RIGHT, 0.0, false, Color.WHITE)
+			if g.deep != null and is_instance_valid(g.deep.wyrm) and not g.deep.wyrm.dead:
+				g.deep.wyrm.take_hit(g.deep.wyrm.max_hp * float(cmd[1]), Vector2.RIGHT, 0.0, false, Color.WHITE)
+		_:
+			return false
+	return true
 
 
 func _report(ok: bool) -> void:
