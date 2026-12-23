@@ -251,7 +251,7 @@ func _light() -> void:
 		var t := Vector2i((at / T).floor())
 		_check(at != Vector2.INF and land.is_rock(t.x, t.y), "land %d: the far light stands in rock" % s)
 		_check(Vector2(gate).distance_to(at / T) < 16.0 and (at.x - gate.x * T) * (gate.x - land.mouth.x) > 0.0, "land %d: by its front, on the side away from the cave" % s)
-	var g = _game(1, {"id": "w", "name": "x"}, [{"id": "c", "name": "y"}])
+	var g = _game(1, {"id": "w", "name": "x", "seed": WORLD}, [{"id": "c", "name": "y"}])
 	await _frames(4)
 	var light = g.light_on
 	_put_at(g, 0, (Vector2(g.map.mouth) + Vector2(0.5, 3.0)) * T)
@@ -334,7 +334,7 @@ func _mites() -> void:
 	var first = Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)))[0]["ore"]
 	var shut := {first + Vector2i(3, 2): true}
 	_check(not Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)), shut).any(func(n): return Vector2(n["ore"]).distance_to(Vector2(first)) < 4.0), "no nest beside ground that is spoken for")
-	var g = _game(1, {"id": "w", "name": "x"}, [{"id": "c", "name": "y"}])
+	var g = _game(1, {"id": "w", "name": "x", "seed": WORLD}, [{"id": "c", "name": "y"}])
 	g.foes.on = true
 	await _frames(4)
 	var deep: Dictionary = g.DeepPlan.grounds(g.deep_plan)
@@ -362,7 +362,9 @@ func _mites() -> void:
 	_check(pack.members.size() == nest.many and pack.neutral and not pack.alert, "%d mites, taking no notice" % nest.many)
 	await _frames(400)
 	var n_at: int = pack.members.filter(func(e): return e.gnawing()).size()
-	_check(n_at >= 2 and not pack.alert, "%d of them stand at the ore, gnawing" % n_at)
+	# (One for each place there is to stand at the vein: until version 147 this ran on another land each time, and now
+	# and then on a vein with room for one.)
+	_check(n_at == mini(nest.many, nest.places.size()) and n_at >= 2 and not pack.alert, "%d of them stand at the ore, gnawing (room for %d)" % [n_at, nest.places.size()])
 	var one = pack.members.filter(func(e): return e.gnawing())[0]
 	_check(one._sprite().get("anim", "") == "gnaw" and one._sprite()["tex"] != null, "in their own picture")
 	# They eat.

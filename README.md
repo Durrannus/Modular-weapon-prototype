@@ -366,7 +366,7 @@ Game Bible milestone 6 ("the bow is as fun as the sword, and you can finish the 
 
 ### The bow in the tutorial cave (version 21)
 
-- **The crate.** (An ordinary chest screen since 23 December: see "The ship's crate". What follows is how it was.) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
+- **The crate.** (An ordinary chest screen since version 147: see "The ship's crate". What follows is how it was.) "Search the crate" opens it, and a row of plates rises over it: staff (locked), sword, bow, hammer (locked). The plate you stand under lights in your colour and the prompt names it; Use takes it. There are enough training weapons for everyone, so two players can both take the bow. While the room's fight is on the row is hidden (on a controller the dodge button is also Use, and a dodge beside the crate must not swap your weapon); once the room is clear it is back, and you can swap until room 2's fight starts.
 - **The first rune** is each weapon's own. **Since version 32 it is Whirlwind for the sword and Volley for the bow** (Darren, 17 November, in the Game Bible: all four starter runes are active ones). Versions 21 to 31 gave the sword Shockwave and the bow Steady Aim; Steady Aim had been Claude's choice while the Bible left the bow's starter open.
 - **The smith** hands a bow player tin limbs, a tin grip and tin arrows. A tin bow counts as forged when the limbs and the arrows are tin and the rune is in a slot (the arrows are a bow's damage).
 - **Words.** The cards, hints, objectives and the smith's lines fit the weapons in play: one text for swords, one for bows, one when the players differ. Online they go by every player, not by your own weapon, because a line of speech must be the same length on both computers.
@@ -511,7 +511,28 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered)
+## Version 147 in short: weapon meters, the ship's crate, the smith's prison, crafting from chests, Follow the light, Ore Mites (23 December)
+
+The base building thread made these on version 144 and joined them with version 146. What you will meet first, in the order you meet it:
+
+- **The bar under the health bar, for all four weapons.** Focus for the sword, Force for the hammer, arrows for the bow, mana for the staff, all in the one place.
+- **The ship's crate is a choice of weapon.** An ordinary chest screen with four wooden weapons; swap as often as you like, and two players can take the same one.
+- **The smith's prison.** The cave's cage is now a chamber with four pillars and chains that go dark one by one and snap when the guardian falls.
+- **Crafting from the chests nearby.** Stations and the forge use what lies in chests you put down within six tiles.
+- **Recipes that show up as you find things.** One shows once you have held everything it takes. A character from before this version keeps all it could see.
+- **Follow the light.** Hand in Rattlecrown's rings and a light rises toward the Scrapyard's wall. The Greenwood behind it is not built, so it ends there for now.
+- **Ore Mites.** Small beetles that eat ore veins; kill them, then mine.
+
+**Stand-in pictures:** the crate's screen, the whole prison, both meters and the glint, the mites, the light, its sparks and its map mark. **Claude's numbers:** all of them but the Bible's (Focus's 5 seconds, a quarter of the hammer's rate and double damage on bosses). Both lists are in the sections below and under "Choices made here that nobody has confirmed".
+
+Small things put right with it:
+
+- **The glint of a full hammer and a Focused sword sits on the weapon's head** in every blow of version 146, and goes behind you when you face away. It was made before those blows were in: it floated over your hair in a thrust away from you, and on the greathaft it lay on the haft.
+- **What the keepers left behind** (the Wider and Split threads and the Cliffstone Limbs) rises off its slab and fades when you take it, as a Forge Spark does. The white burst is gone. The bare slab stays.
+- **A new world always has its three stations by the cave.** In one world of 515 tried (465911) there was no room for the anvil. Now a station with no room looks further out, up to 14 tiles. A world you already have keeps its stations where they are.
+- **Three checks of the enemies that failed now and then** were wrong, not the game: the hounds' spread was read while one was in the middle of a leap, and two asked a pack to come home or to see you from further than it does. They ask the right thing now.
+
+## Weapon meters, the ship's crate, the smith's prison (version 147, 23 December)
 
 ### Weapon meters
 
@@ -520,7 +541,7 @@ The Bible: *"Every weapon's resource sits in the same place, just below the heal
 - **The sword's Focus.** Hits fill it: about 14 with a broadsword, more with a light sword and fewer with a heavy one, so every type fills it in the same time. Being hit knocks a quarter of the bar off. Full, you are Focused for 5 seconds and swing a fifth faster; then it starts again from nothing. A boss fills it at half the rate.
 - **The hammer's Force.** About 6 hits with a maul fill it, and it stays full until you use it. The next enemy you hit is stunned for a second and a half and the bar empties. Bosses fill it at a quarter of the rate, and there the full hit does double damage instead of stunning.
 - Only the weapon's own blows count, not its runes. One swing into a crowd counts the first enemy whole and the others a third each. Changing to another kind of weapon, or falling, empties the bar.
-- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then: a small warm star on its head (`scripts/fx/glint.gd`), as the sword does once when it is Focused. The stun is the same glow, a little bigger, where the blow lands.
+- A raised shield stops the stun, and then the bar stays full. A full hammer glints now and then: a small warm star on its head (`scripts/fx/glint.gd`), as the sword does once when it is Focused; it is drawn with the weapon, so it is behind you when the weapon is. The stun is the same glow, a little bigger, where the blow lands.
 - In the new look a soft dark fade comes out of the screen's top left corner, so that the numbers read on snow.
 - **The bow's arrows and the staff's mana** are in the same place, right under the health bar, in the new look and the old one. The arrows show their count; above 18 they are one bar in cuts. The count no longer hangs beside the archer as well. How many arrows a bow holds is not changed.
 - The most a quiver or a staff holds is read every time the row is drawn, so Forge Sparks can raise either.
@@ -557,7 +578,7 @@ The Bible: *"A grander prison replaces the small cage: a large keeper-built cham
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above but the 5 seconds, the quarter and the double; that runes do not count; that all types fill in the same time; that a shield keeps the Force; the crate shut during the first fight; where the prison is, the posts, the order and time of the chains, and the braziers.
 
-## Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered)
+## Crafting from chests, Follow the light, Ore Mites (version 147, 23 December)
 
 **Every picture here is a stand-in.**
 
@@ -3060,9 +3081,11 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 
 **The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
 
-**Weapon meters, the ship's crate, the smith's prison (23 December, not yet numbered).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
+**Small things put right (version 147, 23 December).** The Overseer asked for the glint on the weapon's head and never over a body that faces away, and for no white burst when something is taken. Claude's: the middle of a hammer's head taken as the middle of its last 13 pixels, away from the haft; a find rising and fading in 0.6 seconds with its bare slab staying; a station with no room by the cave looking up to 14 tiles out, in new worlds only.
 
-**Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
+**Weapon meters, the ship's crate, the smith's prison (version 147, 23 December).** The Bible's: Focus and Force, what fills and empties them, about 5 seconds of faster swings, slower on bosses, a quarter of the rate and double damage for the hammer there, one place under the health bar; the crate as an ordinary chest, its cards' words, free swapping, two of the same weapon; the chamber, the four pillars, the chains going dark one by one and snapping. Claude's: 14 sword hits and 6 hammer hits to fill, a fifth faster, a quarter lost to a hit, half the rate for Focus on bosses, a second and a half of stun; that all types fill in the same time, runes do not count and further enemies in a swing count a third; that a shield keeps a full Force; the colours of the two bars; the crate shut during the first fight, and that closing it starts the fight; the prison's place east of the forge, that you can walk in before the fight, the posts that shut it, about five seconds of chains with the players standing still, and the braziers that light after.
+
+**Crafting from chests, Follow the light, Ore Mites (version 147, 23 December).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
 
 **The new sword and hammer blows (version 146, 23 December).** Darren asked that every type feels different, and tries these before he says more. Claude's: the shape of every move, how long each of its pictures shows, which blow each weapon uses, and the streaks' looks.
 
