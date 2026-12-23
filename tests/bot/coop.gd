@@ -216,6 +216,11 @@ func _start(fresh: bool) -> void:
 			b._fail("player %d could not reach their row with their own cross" % (who + 1))
 			return
 		await pd.press(JOY_BUTTON_A)
+		# (Version 152: A on New character opens the making screen; its owner's Start makes the character as it is.)
+		if fresh and pick.get("maker") != null:
+			await pd.frames(10)
+			await pd.press(JOY_BUTTON_START)
+			await b._until(func(): return pick.get("maker") == null, 3.0)
 		if not pick.locked[who]:
 			b._fail("player %d's A did not pick their row" % (who + 1))
 			return

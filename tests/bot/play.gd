@@ -39,6 +39,7 @@ const Goals := preload("res://tests/bot/goals.gd")
 const Mash := preload("res://tests/bot/mash.gd")
 const Rebind := preload("res://tests/bot/rebind.gd")
 const Places := preload("res://tests/bot/places.gd")
+const Looks := preload("res://tests/bot/looks.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Lab := preload("res://scripts/lab.gd")
 
@@ -107,6 +108,8 @@ var gl: Goals
 var pl: Places
 var places_mode := false
 var places_only: Array = []
+var looks_mode := ""              # BATCH 17 (looks.gd): making your own character ("looks", "looks2" for two, "lookperf")
+var lks: Looks
 var goals_mode := false           # BATCH 11 (goals.gd): the goals played in order, each timed
 var ms: Mash
 var rb: Rebind
@@ -174,6 +177,8 @@ func _init() -> void:
 			mash_mode = true
 		elif a == "places":
 			places_mode = true
+		elif a in ["looks", "looks2", "lookperf"]:
+			looks_mode = a
 		elif a.begins_with("only="):
 			places_only = Array(a.substr(5).split(",", false))
 		elif a == "rebind":
@@ -309,6 +314,14 @@ func _play() -> void:
 		sd = Seeds.new(self, seeds_count, seeds_first, sim_part)
 		await sd.run()
 		return _finish()
+	if looks_mode in ["looks", "looks2"]:
+		focus = "looks"
+		lks = Looks.new(self)
+		if looks_mode == "looks":
+			await lks.run()
+		else:
+			await lks.run_two()
+		return _finish()
 	if old_saves != "":
 		focus = "oldworlds"
 		await _old_world()
@@ -327,6 +340,11 @@ func _play() -> void:
 	await _shot("arrived")
 	if sim:
 		await _sim()
+		return _finish()
+	if looks_mode == "lookperf":
+		focus = "looks"
+		lks = Looks.new(self)
+		await lks.run_perf()
 		return _finish()
 	if look_mode:
 		await _look()
@@ -510,14 +528,15 @@ func _new_game() -> void:
 	_note("saved characters on the list: %d, worlds: %d" % [pick.characters.size(), pick.worlds.size()])
 	if not await _pick_row(func(): return pick.cursor[0], pick.characters.size(), "New character"):
 		return
-	# (The making screen, 23 December: a look by chance with Y, Start for done.)
-	if not await _until(func(): return not is_instance_valid(pick) or pick.maker != null, 5.0):
+	# (The making screen, 23 December: a look by chance with Y, Start for done. Older versions go on to the worlds.)
+	if not await _until(func(): return not is_instance_valid(pick) or pick.get("maker") != null or pick.step == 1, 5.0):
 		_fail("picking New character did not open the making screen")
 		return
-	await pad.frames(20)
-	await pad.press(JOY_BUTTON_Y)
-	await pad.frames(20)
-	await pad.press(JOY_BUTTON_START)
+	if is_instance_valid(pick) and pick.get("maker") != null:
+		await pad.frames(20)
+		await pad.press(JOY_BUTTON_Y)
+		await pad.frames(20)
+		await pad.press(JOY_BUTTON_START)
 	if not await _until(func(): return not is_instance_valid(pick) or pick.step == 1, 5.0):
 		_fail("picking New character did not go on to the worlds")
 		return
@@ -1794,7 +1813,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "duels": du.report() if du != null else {}, "focus": focus, "coop": co.report() if co != null else {}, "seeds": sd.report() if sd != null else {}, "goals": gl.report() if gl != null else {}, "mash": ms.report() if ms != null else {}, "rebind": rb.report() if rb != null else {}, "places": _plain([pl.report()])[0] if pl != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "duels": du.report() if du != null else {}, "focus": focus, "coop": co.report() if co != null else {}, "seeds": sd.report() if sd != null else {}, "goals": gl.report() if gl != null else {}, "mash": ms.report() if ms != null else {}, "rebind": rb.report() if rb != null else {}, "places": _plain([pl.report()])[0] if pl != null else {}, "looks": _plain([lks.report()])[0] if lks != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")
