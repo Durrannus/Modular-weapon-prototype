@@ -14,6 +14,7 @@ extends CanvasLayer
 ## that could be seen to stand still.
 
 const Art := preload("res://scripts/art.gd")
+const Look := preload("res://scripts/look.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 
 signal left                         # the fade to cream is done
@@ -48,6 +49,7 @@ const TIPS := [
 var world_name := ""               # the saved world's name, if it has one
 var older := false                 # it was saved on a land made differently: it is being laid out again
 var who := "man"                   # Player 1's body (game_base.gd `CHARACTERS`)
+var look := {}                     # and its colours and haircut (scripts/look.gd)
 var tip := ""                      # the tip shown; picked in `_ready` when none was given
 var root: Control
 var t := 0.0
@@ -66,7 +68,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_back = Art.texture(BACK)
 	_strip = Art.texture(STRIP)
-	_walk = Art.texture("body/%s_walk_right.png" % who)
+	_walk = Look.texture("body/%s_walk_right.png" % who, look)
 	var book: Dictionary = Art.json("body/%s.json" % who)
 	var frame = book.get("frame")
 	if frame is Array and frame.size() >= 2:

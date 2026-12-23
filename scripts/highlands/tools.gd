@@ -661,11 +661,11 @@ func _move_look(p, h: Hand) -> Dictionary:
 	var feet: Array = book.get("feet", [])
 	if name == "" or cell.size() != 2 or feet.size() != 2:
 		return {}
-	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
+	var out := {"tex": p.dressed(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
 		"feet": Vector2(float(feet[0]), float(feet[1]))}
 	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
-	var up: Texture2D = Art.texture(name + "_up.png")
-	var legs: Texture2D = Art.texture(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
+	var up: Texture2D = p.dressed(name + "_up.png")
+	var legs: Texture2D = p.dressed(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
 	if up != null and legs != null:
 		out["up"] = up
 		out["legs"] = legs

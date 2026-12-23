@@ -10,6 +10,7 @@ extends RefCounted
 ## Pictures: tools/new_art/make_intro.py, all stand-ins.
 
 const Art := preload("res://scripts/art.gd")
+const Look := preload("res://scripts/look.gd")
 const BoatSound := preload("res://scripts/cave/boat_sound.gd")      # what it sounds like
 static var OLD := 0.0
 
@@ -34,12 +35,14 @@ const STRIKE := 1.55                ## the boat meets the rocks, after REEF
 const FALLS := 3.7                  ## the roof of the way in comes down, after BEACH
 
 var who: Array = []                 ## each player's body: "man" or "woman"
+var looks: Array = []              ## each player's colours and haircut (scripts/look.gd); shorter than `who`: as drawn
 var _tex := {}
 var _sea_now: Array = []            ## the sea last drawn in this picture, for what stands in it (`_lap`)
 
 
-func _init(bodies: Array = ["man"]) -> void:
+func _init(bodies: Array = ["man"], their_looks: Array = []) -> void:
 	who = bodies.slice(0, 4)
+	looks = their_looks
 	if who.is_empty():
 		who = ["man"]
 
@@ -54,7 +57,7 @@ static func ready() -> bool:
 static func film(players: Array) -> RefCounted:
 	if OLD > 0.0 or not ready():
 		return null
-	return new(players.map(func(p): return str(p.character) if str(p.character) in ["man", "woman"] else "man"))
+	return new(players.map(func(p): return str(p.character) if str(p.character) in ["man", "woman"] else "man"), players.map(func(p): return p.look))
 
 
 ## What cave_ui.gd needs to play it, in the form of the old one's json.
@@ -258,13 +261,13 @@ func _beach(ci: CanvasItem, u: float) -> void:
 		var x0: float = [318.0, 236.0, 396.0, 180.0][k]
 		var up := (u - 0.35 - late) / 1.35
 		if up < 1.0:
-			_lying(ci, str(who[k]), Vector2(x0, 262 + (k % 2) * 7) + shake, up, night)
+			_lying(ci, k, Vector2(x0, 262 + (k % 2) * 7) + shake, up, night)
 			continue
 		var walk := clampf((u - 1.75 - late) / (FALLS - 2.15), 0.0, 1.0)
 		var p := Vector2(lerpf(x0, 325.0 + (x0 - 318.0) * 0.12, smoothstep(0.0, 1.0, walk)), lerpf(262.0 + (k % 2) * 7, 170.0, walk))
 		if walk < 1.0:
 			var dim := clampf((p.y - 172.0) / 26.0, 0.0, 1.0)
-			_body(ci, str(who[k]), "walk", "up", p + shake, u, Color(night.r * dim, night.g * dim, night.b * dim, clampf((p.y - 170.0) / 12.0, 0.0, 1.0)))
+			_body(ci, k, "walk", "up", p + shake, u, Color(night.r * dim, night.g * dim, night.b * dim, clampf((p.y - 170.0) / 12.0, 0.0, 1.0)))
 	# And it comes down behind them.
 	if fell > -0.5:
 		for k in 16:
@@ -433,9 +436,14 @@ func _dust(ci: CanvasItem, at: Vector2, age: float) -> void:
 
 # --- Who is in it -------------------------------------------------------------
 
+## A sheet of player k's body (`name` with %s for the body) in their own colours.
+func _sheet(k: int, name: String) -> Texture2D:
+	return Look.texture(name % str(who[k]), looks[k] if k < looks.size() else {})
+
+
 ## One player's body, its feet at `at`.
-func _body(ci: CanvasItem, w: String, move: String, facing: String, at: Vector2, t: float, tint: Color, still := -1) -> void:
-	var tex := Art.texture("body/%s_%s_%s.png" % [w, move, facing])
+func _body(ci: CanvasItem, k: int, move: String, facing: String, at: Vector2, t: float, tint: Color, still := -1) -> void:
+	var tex := _sheet(k, "body/%s_" + "%s_%s.png" % [move, facing])
 	if tex == null:
 		return
 	var cell := Vector2(tex.get_width() / 8.0, tex.get_height())
@@ -445,8 +453,8 @@ func _body(ci: CanvasItem, w: String, move: String, facing: String, at: Vector2,
 
 
 ## Lying (`up` at or under 0), sitting up, kneeling, standing (1): the last frames of being thrown down.
-func _lying(ci: CanvasItem, w: String, at: Vector2, up: float, tint: Color, most := 11) -> void:
-	var tex := Art.texture("body/grabbed/%s_landing_east.png" % w)
+func _lying(ci: CanvasItem, k: int, at: Vector2, up: float, tint: Color, most := 11) -> void:
+	var tex := _sheet(k, "body/grabbed/%s_landing_east.png")
 	if tex == null:
 		return
 	var cell := float(tex.get_height())
@@ -473,11 +481,11 @@ func _boat(ci: CanvasItem, at: Vector2, u: float, lean: float, tint: Color) -> v
 			continue
 		var p := Vector2(spots[k][0], spots[k][1])
 		if storm:
-			_lying(ci, str(who[k]), p, 0.55, tint, 9)
+			_lying(ci, k, p, 0.55, tint, 9)
 		elif k == 0:
-			_lying(ci, str(who[k]), p, clampf((u - 0.7) / 2.2, 0.0, 0.5), tint, 8)
+			_lying(ci, k, p, clampf((u - 0.7) / 2.2, 0.0, 0.5), tint, 8)
 		else:
-			_lying(ci, str(who[k]), p, 0.0 if k == 3 else clampf((u - 2.6 - k * 0.5) / 2.2, 0.0, 0.5), tint, 8)
+			_lying(ci, k, p, 0.0 if k == 3 else clampf((u - 2.6 - k * 0.5) / 2.2, 0.0, 0.5), tint, 8)
 	_put(ci, "boat_front", Vector2.ZERO, tint)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 	# The sea over the lowest of its boards, bow and stern too, higher and lower as it rides.
@@ -508,7 +516,7 @@ func _away(ci: CanvasItem, at: Vector2, u: float, tint: Color) -> void:
 		spots = [[60, 102], [92, 78]]
 	for k in [3, 1, 2, 0]:
 		if k < who.size():
-			_body(ci, str(who[k]), "idle", "up", at + Vector2(spots[k][0], spots[k][1]), u + k * 0.4, tint)
+			_body(ci, k, "idle", "up", at + Vector2(spots[k][0], spots[k][1]), u + k * 0.4, tint)
 	_put(ci, "away_front", at, tint)
 	_lap(ci, int(at.x) + 34, int(at.x) + 117, func(x: int) -> float:
 		var c := absf(x - at.x - 75.0)

@@ -514,6 +514,35 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Making your own character, and its name (23 December)
+
+Darren, 23 December: *"Sort online coop and the character customisation for different hair and clothing colour etc and the ability to name a character."* This is the character's half.
+
+**"+ New character" opens the making screen**, and so does the tutorial cave, before the boat. Your character stands big in the clearing of the start screens and walks on the spot.
+
+| What | How |
+| --- | --- |
+| Name | Up to 12 letters. A opens a grid of letters for the controller (capitals, small letters, numbers and signs; Y goes round them, X takes a letter back); on a keyboard you type. Left empty, it stays "Character 3" |
+| Body | The man or the woman |
+| Hair, hair colour, skin | The haircut, 8 hair colours, 6 skins |
+| Scarf, shirt, trousers, boots and belt | 10 colours each |
+| Surprise me | Y, or R: everything but the body and the name by chance |
+| Turn it | LB and RB, or Q and E, or a click on the character |
+| Done | Start from any row, or the Done row |
+
+- **The first choice of every row is the character as it was approved, and it changes nothing.** The approved frames are never touched: the colours are laid on a copy when the game starts.
+- **Characters you already have look as they did**, keep everything, and can be changed and renamed: on "Who is playing?" stand on one and press **Y** (C on a keyboard). The look belongs to the character now and not to the player's number: player one can be the woman.
+- **The name** is on the list, at the top of the Character page, and over the heads of the squad when there are two of you (online only over your partner).
+- **Everything drawn from the body follows it:** walking, dodging, every blow with every weapon, the tools, rune poses, being grabbed and thrown, putting things down, the forge room, the loading screen's walker and the opening's boat.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it.
+
+**How it is built.** `scripts/look.gd`: a look is a small dictionary of words, a character's save has it under "look" beside "name", and `clean` leaves out whatever this game does not know, so an older or a newer save opens. `Look.texture(rel, look)` colours a sheet once, the first time a character needs it, and keeps it; every blow's sheets are done when the game starts or the weapon changes (`player.gd` `warm`), so a fight costs what it did. The regions, colours and haircuts are the art thread's (`/mnt/project-files/art/player-looks-v1`), packed by `tools/new_art/make_looks.py` into `art/body/look/`: only where the hair, the skin and the clothes are, beside the approved sheets. The screen is `scripts/ui/make_character.gd`, the names over heads `scripts/ui/name_tag.gd`. `game_base.gd` `given_looks` gives players their looks where there is no saved character (the cave, online). Looks and names are only drawn: no rule and no checksum reads them.
+
+**A new picture of the body** needs its regions too, or it shows in the approved colours: `tests/looks.gd` fails and names it.
+
+Checks: `tests/looks.gd` ("only=" runs one part: sheets, words, screen, list, cave, game), `tests/saving.gd`.
+
 ## Version 151 in short: bronze armour (23 December)
 
 The base building thread made this on version 150.
@@ -3375,6 +3404,8 @@ These are Claude's, and Darren can overturn any of them.
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
 **The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+
+**Making your own character (23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
 **Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 

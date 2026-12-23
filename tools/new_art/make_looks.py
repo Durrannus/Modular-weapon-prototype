@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""How a character looks (23 December): packs the art thread's hand-off into what scripts/look.gd reads.
+
+    python3 tools/new_art/make_looks.py [--from /mnt/project-files/art/player-looks-v1]
+
+In (read only; every sheet has the name it has under art/, e.g. body/man_walk_down.png, or its own name alone):
+    regions.zip     looks.json, and for each sheet a grey picture of the same size: a pixel's number is the piece it is
+                    (0 leave alone, 1 hair, 2 skin, 3 scarf, 4 shirt, 5 trousers, 6 boots and belt)
+    cut_*.zip       a haircut: the same sheets with that hair on, in today's colours, and their regions
+Out:
+    art/body/look/looks.json              the pieces, their colours, the haircuts
+    art/body/look/<body>.json, .bin       {"sheets": {sheet: {at, bytes, count, size, colours: [["#rrggbbaa", piece], ...]}}};
+                                          at `at` in the .bin: `count` numbers (deflate), each how far on from
+                                          the last place * 512 + colour
+    art/body/look/<body>_<cut>.json, .bin the same, for the pixels a haircut changes
+The approved sheets are read and never written.
+"""
+import json, os, sys, zlib
+
+sys.dont_write_bytecode = True
+
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = f"{ROOT}/art/body/look"
+BODIES = ["man", "woman"]
+
+
+def sheets(body):
+    """Every sheet the game draws this body from (held/ is the old whole pictures, kept as they are)."""
+    out = []
+    for sub in ["", "grabbed/", "tools/", "hand/"]:
+        for f in sorted(os.listdir(f"{ROOT}/art/body/{sub}")):
+            if f.startswith(body + "_") and f.endswith(".png") and "_fx" not in f:
+                out.append(f"body/{sub}{f}")
+    return out + [f"body/new_fist{f}.png" for f in ["", "_grip", "_draw", "_flat"]]      # (the loose hands)
+
+
+def rgba(path):
+    return np.array(Image.open(path).convert("RGBA"))
+
+
+def packed(name, entries):
+    """entries: {sheet: (places, pixels RGBA, pieces, size)} -> <name>.json and <name>.bin."""
+    blob, index = b"", {}
+    for sheet, (at, px, piece, size) in entries.items():
+        if len(at) == 0:
+            continue
+        full = np.concatenate([px, piece[:, None].astype(np.uint8)], axis=1)
+        colours, which = np.unique(full, axis=0, return_inverse=True)
+        assert len(colours) <= 512, f"{sheet}: {len(colours)} colours"
+        assert at.max() < 1 << 22, f"{sheet}: too big"
+        step = np.diff(at, prepend=0)
+        data = zlib.compress((step.astype("<i4") * 512 + which.reshape(-1).astype("<i4")).tobytes(), 9)
+        index[sheet] = {"at": len(blob), "bytes": len(data), "count": int(len(at)), "size": list(size),
+                        "colours": [["#%02x%02x%02x%02x" % tuple(int(v) for v in c[:4]), int(c[4])] for c in colours]}
+        blob += data
+    with open(f"{OUT}/{name}.json", "w") as f:
+        json.dump({"sheets": index}, f, separators=(",", ":"))
+    with open(f"{OUT}/{name}.bin", "wb") as f:
+        f.write(blob)
+    return len(blob)
+
+
+def body_lists(body, region_of):
+    """region_of(sheet) -> the grey picture (H x W), or None."""
+    out = {}
+    for sheet in sheets(body):
+        r = region_of(sheet)
+        if r is None:
+            print("no regions for", sheet)
+            continue
+        px = rgba(f"{ROOT}/art/{sheet}")
+        assert r.shape == px.shape[:2], f"{sheet}: regions {r.shape}, sheet {px.shape[:2]}"
+        at = np.flatnonzero((r > 0) & (px[..., 3] > 0))
+        out[sheet] = (at, px.reshape(-1, 4)[at], r.reshape(-1)[at], (px.shape[1], px.shape[0]))
+    return out
+
+
+def cut_lists(body, region_of, sheet_of, own_region):
+    """Only the pixels that are not as they are with today's hair, in colour or in the piece they belong to."""
+    out = {}
+    for sheet in sheets(body):
+        now = sheet_of(sheet)
+        if now is None:
+            print("no", sheet, "for this haircut: today's hair stays there")
+            continue
+        was = rgba(f"{ROOT}/art/{sheet}")
+        r, r0 = region_of(sheet), own_region(sheet)
+        now[now[..., 3] == 0] = 0
+        differs = np.any(now != np.where(was[..., 3:] == 0, 0, was), axis=2) | ((r != r0) & (now[..., 3] > 0))
+        at = np.flatnonzero(differs)
+        out[sheet] = (at, now.reshape(-1, 4)[at], np.where(now[..., 3] > 0, r, 0).reshape(-1)[at], (was.shape[1], was.shape[0]))
+    return out
+
+
+class Zip:
+    """A hand-off's zip: its pictures by the sheet's name, however the folders in it are laid."""
+
+    def __init__(self, path):
+        import zipfile
+        self.zip = zipfile.ZipFile(path)
+        self.names = sorted({n for n in self.zip.namelist() if n.endswith(".png")})
+
+    def find(self, sheet, under=""):
+        tails = [sheet, sheet[len("body/"):]]
+        for t in tails:
+            got = [n for n in self.names if (n == t or n.endswith("/" + t)) and (under == "" or f"/{under}/" in "/" + n)]
+            got = [n for n in got if under != "" or "/regions/" not in "/" + n or len(got) == 1]
+            if got:
+                return min(got, key=len)
+        return None
+
+    def picture(self, sheet, mode, under=""):
+        n = self.find(sheet, under)
+        if n is None:
+            return None
+        with self.zip.open(n) as f:
+            return np.array(Image.open(f).convert(mode))
+
+    def text(self, name):
+        for n in self.zip.namelist():
+            if os.path.basename(n) == name:
+                return json.loads(self.zip.read(n))
+        return {}
+
+
+def main():
+    src = sys.argv[sys.argv.index("--from") + 1] if "--from" in sys.argv else "/mnt/project-files/art/player-looks-v1"
+    os.makedirs(OUT, exist_ok=True)
+    regions = Zip(f"{src}/regions.zip")
+    book = regions.text("looks.json")
+    json.dump(book, open(f"{OUT}/looks.json", "w"), indent=1)
+    own = {}
+    for body in BODIES:
+        def region_of(sheet):
+            if sheet not in own:
+                own[sheet] = regions.picture(sheet, "L")
+            return own[sheet]
+        print(body, packed(body, body_lists(body, region_of)), "bytes")
+        for cut in book["bodies"][body].get("cuts", []):
+            z = Zip(f"{src}/cut_{body}_{cut['id']}.zip")
+            n = packed(f"{body}_{cut['id']}", cut_lists(body, lambda s: z.picture(s, "L", "regions"), lambda s: z.picture(s, "RGBA", "sheets"), region_of))
+            print(" ", cut["id"], n, "bytes")
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,7 @@ signal knocked_out(player)
 
 const Fx := preload("res://scripts/fx/fx.gd")
 const Art := preload("res://scripts/art.gd")
+const Look := preload("res://scripts/look.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
@@ -205,6 +206,16 @@ var face_dir := Vector2.DOWN   # where the body looks
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
 var character := "crew_a"      # body strips: art/body/<character>_*.png
+var look := {}:                # the colours and haircut of this body (scripts/look.gd; {}: as the art was approved)
+	set(value):
+		look = value
+		_dressed = {}
+		_plain_look = Look.key(value) == ""
+		_held_key = ""
+		queue_redraw()
+var _dressed := {}             # the sheets of this body in its colours, by their names (Look colours each once)
+var _plain_look := true
+var called := ""               # the character's name ("" before it has one)
 var rig = null                 # the shared camera (camera_rig.gd)
 var frozen := false            # a dialogue or cutscene has the controls
 var is_down := false           # knocked out and waiting to get back up
@@ -5677,6 +5688,17 @@ var carried_grip: Texture2D            # his fingers, drawn over the body while 
 var _carried_seen := 0.0               # seconds since whoever carries this player last said where
 
 
+## A sheet of this body ("body/man_walk_down.png") in this character's colours and haircut.
+func dressed(rel: String) -> Texture2D:
+	if _plain_look:
+		return Art.texture(rel)
+	var tex = _dressed.get(rel)
+	if tex == null:
+		tex = Look.texture(rel, look)
+		_dressed[rel] = tex
+	return tex
+
+
 ## Whose frames this character is drawn with while carried (the old crew borrow the man's).
 func carried_who() -> String:
 	return character if Art.json(GRABBED).get("strips", {}).has("%s_grabbed_east" % character) else "man"
@@ -5743,7 +5765,7 @@ func _tick_carried(delta: float) -> void:
 func _carried_now() -> Dictionary:
 	var book: Dictionary = Art.json(GRABBED)
 	var s: Dictionary = book.get("strips", {}).get("%s_%s_east" % [carried_who(), carried], {})
-	var tex := Art.texture(str(s.get("file", ""))) if not s.is_empty() else null
+	var tex := dressed(str(s.get("file", ""))) if not s.is_empty() else null
 	if tex == null:
 		return {}
 	var n := int(s["frames"])
@@ -6033,7 +6055,7 @@ func _body_now() -> Dictionary:
 		frame = int(strip[2])
 		mirrored = strip[3]
 	var rel := "body/%s_%s.png" % [character, anim]
-	var tex := Art.texture(rel)
+	var tex := dressed(rel)
 	if tex == null:
 		return {}
 	var fw := tex.get_width() / maxi(frames, 1)
@@ -6131,7 +6153,7 @@ func _held() -> Dictionary:
 		_held_look = HeldArt.look(character, weapon)
 		if not _held_look.is_empty():
 			# The forged parts themselves in the hand (the hand track, version 121); {} keeps the drawn example.
-			_held_look["hand"] = HandArt.look(character, weapon) if HAND_PARTS else {}
+			_held_look["hand"] = HandArt.look(character, weapon, "", look) if HAND_PARTS else {}
 	return _held_look
 
 
@@ -6152,6 +6174,18 @@ func _blow_name(k: int) -> String:
 		return ""
 	var names: Array = BLOW_ART.get(str(steps[k]["move"]), [""])
 	return str(names[k % names.size()])
+
+
+## Has every sheet of this weapon's blows coloured, for a character with a look of its own (scripts/look.gd): asked for
+## when the game starts and when the weapon changes, never in a fight.
+func warm() -> void:
+	if _plain_look or not HAND_PARTS or weapon.is_empty():
+		return
+	var names := {"": true}
+	for k in (weapon.get("steps", []) as Array).size():
+		names[_blow_name(k)] = true
+	for blow in names:
+		HandArt.warm(character, str(weapon.get("weapon", "sword")), blow, look)
 
 
 ## The held look for now: the blow's own frames while a blow of its own is on (and as it eases back), else `h` itself.
@@ -6176,7 +6210,7 @@ func _blow_look(h: Dictionary) -> Dictionary:
 
 
 func _make_blow_look(h: Dictionary, blow: String) -> Dictionary:
-	var hand := HandArt.look(character, weapon, blow)
+	var hand := HandArt.look(character, weapon, blow, look)
 	if hand.is_empty():
 		return {}
 	var info := HandArt.blow_info(character, str(h["kind"]), blow)
@@ -7055,7 +7089,7 @@ func _draw_weapon_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 ## The fist closed over a weapon's grip, and world units to its pixel (before SIZE): the new look's small one for a
 ## new body (version 115), else the crew's.
 func _fist_tex() -> Texture2D:
-	return Art.texture("body/new_fist.png") if _new_body() else Art.texture("body/hand.png")
+	return dressed("body/new_fist.png") if _new_body() else Art.texture("body/hand.png")
 
 
 func _fist_px() -> float:
@@ -7131,11 +7165,11 @@ func _draw_bow_on(layer: Node2D, off: Vector2, glow: Dictionary) -> void:
 		# hand hooked on the string at the nock while it is drawn (no arms yet: a stand-in).
 		var u := Art.NEW_PX / maxf(SIZE, 0.05)
 		var side := -1.0 if cos(pose_angle) < 0.0 else 1.0
-		var grip := Art.texture("body/new_fist_grip.png")
+		var grip := dressed("body/new_fist_grip.png")
 		if grip != null:
 			layer.draw_set_transform(off + _on_pixels_new(pose_hand), 0.0, Vector2(u * side, u))
 			layer.draw_texture(grip, -Vector2(2, 3))
-		var hook := Art.texture("body/new_fist_draw.png")
+		var hook := dressed("body/new_fist_draw.png")
 		if hook != null and (bow_nocked or bow_draw > 0.02):
 			layer.draw_set_transform(off + _on_pixels_new(_bow_point(BowArt.nock(limbs, bow_draw))), 0.0, Vector2(u, u))
 			layer.draw_texture(hook, -Vector2(1, 1))
@@ -7406,7 +7440,7 @@ func _draw_arms_on(layer: CanvasItem, off: Vector2, on: String, tint: Color) -> 
 		for f in hold_now["fists"]:
 			if f["on"] != on:
 				continue
-			var nf := Art.texture("body/new_fist_%s.png" % f["pic"]) if f.has("pic") else Art.texture("body/new_fist.png")
+			var nf := dressed("body/new_fist_%s.png" % f["pic"]) if f.has("pic") else dressed("body/new_fist.png")
 			if nf != null:
 				layer.draw_set_transform(off + (f["at"] as Vector2), 0.0, Vector2(s, s))
 				layer.draw_texture(nf, -(nf.get_size() * 0.5).floor(), tint)
