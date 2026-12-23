@@ -525,7 +525,7 @@ const BARS_GAP := 6.0
 const AB_SLOT := 30.0              # an ability's slot (its icon is the forge's, 26 by 26)
 const AB_STEP := 35.0
 const PLATE_W := 148.0             # the health plate
-const PIP_R := 3.2                 # the dodge's pip: how big, how long it stays whole once the dodge is back, how
+const PIP_R := 4.2                 # the dodge's pip: how big, how long it stays whole once the dodge is back, how
 const PIP_STAY := 0.7              # long it then fades, and how long its edge is lit when there is none to use
 const PIP_FADE := 0.4
 const PIP_NONE := 0.3
@@ -675,7 +675,7 @@ func _draw_fresh(p) -> void:
 			shown = fade * clampf(1.0 - (p.game_time - p.dodge_back_at - PIP_STAY) / PIP_FADE, 0.0, 1.0)
 		var none: float = clampf(1.0 - (p.game_time - p.dodge_none_at) / PIP_NONE, 0.0, 1.0)
 		for d in maxi(p.dodge_most(), p.dodge_charges):
-			var at := under + Vector2(4.0 + d * 10.0, 5.0)
+			var at := under + Vector2(5.0 + d * 12.0, 6.0)
 			var have: bool = d < p.dodge_charges
 			panel.draw_circle(at, PIP_R + 1.0, Color(0, 0, 0, 0.55 * shown), true, -1.0, true)
 			panel.draw_circle(at, PIP_R, Color(Plain.CREAM, shown) if have else Color(0.30, 0.28, 0.26, 0.9 * shown), true, -1.0, true)

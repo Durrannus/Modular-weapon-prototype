@@ -562,6 +562,7 @@ The last of the four steps of playing the Highlands together (Darren, 23 Decembe
 - **A copy of your saves is kept from before each online game**, for the last five. How to put one back is in "Playing online".
 - **A friend who comes back is known**: what this world's forge keeps for them is theirs again.
 - **A dodge takes 8 seconds to come back**, up from 2 (see just below).
+- **Making a character: just type the name.** On the Name row any letter starts the name at once (W, A, S, D, Q, E and R used to turn the body or change the colours there). And a surprise can be undone: X on the controller, Z on the keyboard.
 
 ## A dodge comes back in 8 seconds (version 155, 23 December)
 
@@ -3609,6 +3610,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Typing the name (version 155).** On the Name row every key that writes something writes the name; X or Z brings back the look from before a surprise.
 
 **The dodge's dot (version 155).** The bigger dot that fills round like a clock while a dodge comes back (Darren's 8 seconds), whole for a moment when it is back; its edge lighting when you press with none left; the lab's upper limit of 20 seconds.
 
