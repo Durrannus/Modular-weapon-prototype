@@ -218,9 +218,22 @@ func _threats(far: float) -> Array:
 		var pk = e.get("pack")
 		if pk == null or not pk.alert or (pk.neutral and e.get("timid") == true):
 			continue
-		if e.global_position.distance_to(p.global_position) < far:
-			out.append(e)
+		if e.global_position.distance_to(p.global_position) >= far:
+			continue
+		if not _same_side(p.global_position, e.global_position):
+			continue
+		out.append(e)
 	return out
+
+
+## False when bars or rock stand between: one inside the shut Scrapyard and one out, or no way on foot.
+func _same_side(a: Vector2, c: Vector2) -> bool:
+	var g = b._game()
+	if g.crown != null and not g.crown.gate_up:
+		var w: Rect2 = g.foes.within
+		if w.has_area() and w.has_point(a) != w.has_point(c):
+			return false
+	return g.foes.nav.steps(a, c) >= 0
 
 
 ## Fights whoever `foes_of` gives, health kept topped up. The brawl's result.
@@ -321,11 +334,29 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 			k += 1
 		b.pad.walk(Vector2.ZERO)
 		await b.pad.frames(4)
+		# Not offered from this side: from each side of it in turn (below, left, right, above).
+		if not is_same(_chosen(), it) and not _stick_only:
+			for side: Vector2 in [Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1)]:
+				var from: Vector2 = it["at"] + side * float(it["radius"]) * 0.6
+				if not b._game().foes.nav.is_free(Nav.tile_of(from)):
+					continue
+				await _walk(from, 8.0)
+				var j := 0
+				while not is_same(_chosen(), it) and j < 60:
+					b.pad.walk(-side * 0.6)
+					await b.physics_frame
+					j += 1
+				b.pad.walk(Vector2.ZERO)
+				await b.pad.frames(4)
+				if is_same(_chosen(), it):
+					break
 		if not is_same(_chosen(), it):
 			var other = _chosen()
 			if _quiet:
 				return false
-			_step(false, "%s: could not get it offered (the game offers %s)" % [label, ("\"%s\"" % str(other["text"])) if other != null else "nothing"])
+			_step(false, "%s: could not get it offered (the game offers %s; %.0f from it, reach %.0f, %s, %s)" % [label, ("\"%s\"" % str(other["text"])) if other != null else "nothing",
+				p.global_position.distance_to(it["at"]), float(it["radius"]), "it may be used" if it["can"].call(0) else "it may NOT be used now",
+				"a fight near" if g.fight_near(0) else "no fight near"])
 			return false
 		await b.pad.press(JOY_BUTTON_Y, 4, 6)
 		if await b._until(done, wait):
