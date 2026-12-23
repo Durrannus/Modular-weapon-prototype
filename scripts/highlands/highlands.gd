@@ -91,6 +91,9 @@ const Fault := preload("res://scripts/highlands/fault.gd")
 const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
+const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
+const Sites := preload("res://scripts/highlands/sites.gd")
+const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -149,6 +152,9 @@ var deep                        # the Deep Quarry: the sealed shaft and the Shal
 var deep_plan := {}             # where they are on this land (DeepPlan.make)
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
+var sites_plan := {}                  # the moor's small sites and its streams (sites_plan.gd)
+var sites                             # sites.gd
+var streams                           # streams.gd
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
 var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
@@ -308,6 +314,17 @@ func lay_land() -> void:
 		if pages_plan.get("body") is Vector2i:
 			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
 		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
+		# The moor's small sites and its streams, last of all: they keep clear of everything above, and the save keeps where they lie.
+		for s in waystone_plan:
+			spoken.append(s["tile"])
+		for k in ["pip", "roost", "stone"]:
+			if (folk_plan.get(k, {}) as Dictionary).get("tile") is Vector2i:
+				spoken.append(folk_plan[k]["tile"])
+		for k in ["gorge", "fault"]:
+			spoken.append(pages_plan.get(k))
+		var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
+		sites_plan = SitesPlan.make(map, chest_plan, groups, spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
+		SitesPlan.stamp(map, sites_plan)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
@@ -328,6 +345,7 @@ func lay_land() -> void:
 		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
 		Tools.date_felled_on(map)
 		Tools.own_stumps_on(map)
+	SitesPlan.trample(map, sites_plan)
 	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
 	var kept := not world_save.is_empty() and not new_world and not relaid
 	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
@@ -645,6 +663,23 @@ func _ready() -> void:
 		add_child(pages)
 		pages.setup(pages_plan)
 		pages.set_world_data(world_save)
+		sites = Sites.new()
+		sites.name = "Sites"
+		sites.game = self
+		sites.map = map
+		sites.world = world
+		sites.players = players
+		add_child(sites)
+		sites.setup(sites_plan)
+		sites.set_world_data(world_save if not relaid else {})
+		streams = Streams.new()
+		streams.name = "Streams"
+		streams.game = self
+		streams.map = map
+		streams.world = world
+		streams.players = players
+		add_child(streams)
+		streams.setup(sites_plan)
 		if folk != null:
 			waystones = Waystones.new()
 			waystones.name = "Waystones"
@@ -972,6 +1007,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(deep.world_data(), true)
 	if pages != null:
 		world_save.merge(pages.world_data(), true)
+	if sites != null:
+		world_save.merge(sites.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1334,6 +1371,10 @@ func _physics_process(delta: float) -> void:
 		deep.tick(delta)
 	if pages != null:
 		pages.tick(delta)
+	if sites != null:
+		sites.tick(delta)
+	if streams != null:
+		streams.tick(delta)
 	if waystones != null:
 		waystones.tick(delta)
 	if tunes != null:
