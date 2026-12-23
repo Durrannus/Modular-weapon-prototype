@@ -19,6 +19,7 @@ const Art := preload("res://scripts/art.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Glow := preload("res://scripts/glow.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -682,9 +683,14 @@ func _die() -> void:
 		splat.z_index = 0
 		get_parent().add_child(splat)
 		splat.global_position = global_position
-	Sfx.play(self, "squish", -9.0)
+	_death_sound()
 	died.emit(self)
 	queue_free()
+
+
+## (An enemy with a voice of its own has that instead: foe.gd.)
+func _death_sound() -> void:
+	Sfx.play(self, "squish", -9.0)
 
 
 ## What bursts out of it as it dies. The forge's bronze creatures go back to green: a verdigris ring and bronze

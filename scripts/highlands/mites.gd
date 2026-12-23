@@ -13,7 +13,7 @@ extends Node
 ## a cleared vein stays clear. The world's save keeps what each nest ate and which are cleared ("mites").
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const TILE := 32.0
 const NESTS := 9                 # on a land, at most
@@ -236,7 +236,7 @@ func eat(nest: Nest) -> bool:
 	game.dug_at(t)
 	var at := (Vector2(t) + Vector2(0.5, 0.7)) * TILE
 	if players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(at) < 620.0):
-		Sfx.play(game, "thud", -16.0, 1.5)
+		Sounds.say(game, "mite_gnaw", 1.0, 0.0, at)
 		game.tools._dust(at)
 	nest.looked = -9.0
 	return true

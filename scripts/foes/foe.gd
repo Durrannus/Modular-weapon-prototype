@@ -478,6 +478,7 @@ func noticed(was_hit: bool) -> void:
 	life = ""
 	life_t = 0.0
 	_life_mate = null
+	Sounds.foe(self, "notice")
 
 
 ## What it is seen doing while it goes about its day or is startled: [strip, seconds into it, loops], or [] for its
@@ -595,6 +596,13 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 		Sfx.play(self, "anvil", -22.0, 2.4)
 		return
 	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
+	if not dead:
+		Sounds.foe(self, "hurt")
+
+
+func _death_sound() -> void:
+	if not Sounds.foe(self, "die"):
+		super._death_sound()
 
 
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:

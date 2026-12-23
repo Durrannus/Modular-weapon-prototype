@@ -159,6 +159,7 @@ func _call_bats() -> void:
 			pack.members.append(b)
 		bats.append(b)
 	Sfx.play(self, "cast", -10.0, 0.7)
+	Sounds.foe(self, "cast")
 
 
 ## A hit while the staff is up spoils the call or the ward.

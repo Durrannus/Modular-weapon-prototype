@@ -117,6 +117,7 @@ const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
 const OnlineSave := preload("res://scripts/net/online_save.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 ## Seconds of play between two saves the game makes by itself. Short on purpose: a game stopped from the Godot editor's
 ## Stop button is killed where it stands and cannot save, so this is the most that can ever be lost.
@@ -963,8 +964,21 @@ func _rules() -> void:
 	SwingBuild.DAMAGE_SHARE = DAMAGE_DEALT
 
 
+## Where this computer's players hear the recorded sounds from (sounds.gd): down in the forge room, from there.
+func _ears() -> Array:
+	if Net.online():
+		return [Sfx.ears]
+	var out: Array = []
+	for i in players.size():
+		var p = room.doubles.get(i, players[i]) if room != null else players[i]
+		if is_instance_valid(p):
+			out.append(p.global_position)
+	return out
+
+
 func _exit_tree() -> void:
 	Sfx.ears = Vector2.INF
+	Sounds.ears = []
 	Art.solid_backings = false
 	HudScript.new_look = false
 	HudScript.covered = false
@@ -1583,6 +1597,7 @@ func _physics_process(delta: float) -> void:
 	Sfx.ears = players[Net.me()].global_position if Net.online() else Vector2.INF
 	if Net.online() and room != null and room.ears() != Vector2.INF:
 		Sfx.ears = room.ears()
+	Sounds.ears = _ears()
 	Sfx.at = Vector2.INF
 	var pressed := false
 	for p in players:

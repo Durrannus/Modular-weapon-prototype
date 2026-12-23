@@ -11,6 +11,7 @@ extends Node2D
 
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const StripSprite := preload("res://scripts/cave/strip_sprite.gd")
 const Glow := preload("res://scripts/glow.gd")
 
@@ -154,7 +155,7 @@ func shut_way(shut: bool) -> void:
 		return
 	posts_want = 1.0 if shut else 0.0
 	_shut_way(shut)
-	Sfx.play(cave, "gate", -7.0, 1.15)
+	Sounds.say(cave, "posts_rise", 1.0 if shut else 0.85)
 	if shut:
 		var n := 0
 		for p in cave.players:
@@ -202,7 +203,7 @@ func _snap(n: int) -> void:
 	var c: Dictionary = chains[n]
 	c["snapped"] = true
 	(c["body"] as StaticBody2D).queue_free()
-	Sfx.play(cave, "gate", -4.0, 1.5 + 0.12 * float(n))
+	Sounds.say(cave, "chain_snap", 1.0 + 0.05 * float(n))
 	cave.rig.add_shake(3.5)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77 + n
@@ -238,6 +239,8 @@ func tick(delta: float) -> bool:
 	for n in chains.size():
 		var c: Dictionary = chains[n]
 		var into := running - FIRST - EACH * float(n)
+		if into >= 0.0 and into - delta < 0.0:
+			Sounds.say(cave, "chain_dark")
 		c["lit"] = clampf(1.0 - into / DARKENS, 0.0, 1.0)
 		if into >= DARKENS + 0.12 and not bool(c["snapped"]):
 			_snap(n)

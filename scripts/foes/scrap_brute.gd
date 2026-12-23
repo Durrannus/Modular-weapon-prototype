@@ -179,6 +179,7 @@ func _fight(delta: float) -> Vector2:
 				swung = true
 				attacks += 1
 				Sfx.play(self, "swing", -6.0, 0.6)
+				Sounds.foe(self, "attack")
 				swing_missed = true
 				for p in players():
 					var rel: Vector2 = p.global_position - global_position

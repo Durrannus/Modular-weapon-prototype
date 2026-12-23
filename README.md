@@ -553,6 +553,162 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The recorded sounds (the places builder, 23 December; no version number yet)
+
+Darren: *"U can do sounds yes"*, and of which ones: *"You pick and I'll change if needed when testing"*. 68 sounds in 125
+recordings are in the game: voices without words for the goblins, the hounds, Nib, the keeper's ghost, the forge guardian
+and the two of you; the Shale Wyrm, with its own music; and streams, bells, kegs, the forge room and potions.
+
+**To change one:** the lab has a **Sounds** page. Play goes through a sound's takes one by one and says which it is
+("Goblin warrior chops, take 2 of 3"); - and + turn it down and up. Say its name and the take. In the code each is one line
+in the table at the top of `scripts/sounds.gd`: its files, and how much louder or quieter than it was made.
+
+**Which plays when.** Where there are several, one is picked at random, never the same twice running.
+
+**Goblins**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Goblin warrior spots you | `voices/goblin_warrior_notice_1`, `voices/goblin_warrior_notice_2`, `voices/goblin_warrior_notice_3` | a group with him in it first sees you |
+| Goblin warrior chops | `voices/goblin_warrior_attack_1`, `voices/goblin_warrior_attack_2`, `voices/goblin_warrior_attack_3` | his cleaver comes down (with the swing) |
+| Goblin warrior is hit | `voices/goblin_warrior_hurt_1`, `voices/goblin_warrior_hurt_2` | a blow lands on him |
+| Goblin warrior dies | `voices/goblin_warrior_die` | he falls |
+| Slinger spots you | `voices/slinger_notice_1`, `voices/slinger_notice_2`, `voices/slinger_notice_3` | a group with him in it first sees you |
+| Slinger throws | `voices/slinger_attack_1`, `voices/slinger_attack_2`, `voices/slinger_attack_3` | he throws (with the swing) |
+| Slinger is hit | `voices/slinger_hurt_1`, `voices/slinger_hurt_2` | a blow lands on him |
+| Slinger dies | `voices/slinger_die` | he falls |
+| Scrap Brute spots you | `voices/brute_notice_1`, `voices/brute_notice_2` | a group with him in it first sees you |
+| Scrap Brute swings | `voices/brute_attack_1`, `voices/brute_attack_2`, `voices/brute_attack_3` | his club comes round (with the swing) |
+| Scrap Brute is hit | `voices/brute_hurt_1`, `voices/brute_hurt_2`, `voices/brute_hurt_3` | a blow gets past his shield |
+| Scrap Brute dies | `voices/brute_die` | he falls |
+| Shaman spots you | `voices/shaman_notice_1`, `voices/shaman_notice_2` | a group with her in it first sees you |
+| Shaman casts | `voices/shaman_cast_1`, `voices/shaman_cast_2`, `voices/shaman_cast_3` | the bats are called (with the cast) |
+| Shaman is hit | `voices/shaman_hurt_1`, `voices/shaman_hurt_2`, `voices/shaman_hurt_3` | a blow lands on her |
+| Shaman dies | `voices/shaman_die` | she falls |
+
+**Hounds**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Hound spots you | `voices/hound_notice_1`, `voices/hound_notice_2` | a pack first sees you |
+| Hound lunges | `voices/hound_bite_1`, `voices/hound_bite_2` | one leaps at you (with the leap) |
+| Hound is hit | `voices/hound_hurt_1`, `voices/hound_hurt_2`, `voices/hound_hurt_3` | a blow lands on a hound or a war dog |
+| Hound dies | `voices/hound_die` | a hound or a war dog falls |
+| Hound howls | `voices/hound_howl` | the leader calls for more, and far off before a night pack comes |
+| War dog barks | `voices/wardog_bark_1`, `voices/wardog_bark_2` | a goblin group with a war dog first sees you |
+
+**The players**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Man swings | `voices/man_attack_1`, `voices/man_attack_2`, `voices/man_attack_3` | the last blow of his chain, and about one in three of the others (with the swing) |
+| Man is hurt | `voices/man_hurt_1`, `voices/man_hurt_2`, `voices/man_hurt_3` | he is hurt |
+| Man dodges | `voices/man_dodge_1`, `voices/man_dodge_2`, `voices/man_dodge_3` | he dodges (with the dodge) |
+| Man is knocked out | `voices/man_down` | he is knocked out |
+| Woman swings | `voices/woman_attack_1`, `voices/woman_attack_2`, `voices/woman_attack_3` | the last blow of her chain, and about one in three of the others (with the swing) |
+| Woman is hurt | `voices/woman_hurt_1`, `voices/woman_hurt_2`, `voices/woman_hurt_3` | she is hurt |
+| Woman dodges | `voices/woman_dodge_1`, `voices/woman_dodge_2`, `voices/woman_dodge_3` | she dodges (with the dodge) |
+| Woman is knocked out | `voices/woman_down` | she is knocked out |
+
+**Nib**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Nib yips | `voices/nib_yip_1`, `voices/nib_yip_2`, `voices/nib_yip_3` | he answers you, or barks at a wall or a cache |
+| Nib begs | `voices/nib_beg` | he is awake in his hole and you have something for him, or you hold out an empty hand |
+| Nib finds a cache | `voices/nib_found` | he has found a buried cache |
+| Nib digs | `voices/nib_dig` | he scrapes at the ground over a cache |
+
+**The keeper's ghost**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| The keeper's ghost | `voices/ghost_whisper_1`, `voices/ghost_whisper_2`, `voices/ghost_whisper_3` | he comes, then every 4 to 8 seconds while he walks |
+
+**The forge guardian**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Forge guardian wakes | `voices/guardian_wake` | he wakes |
+| Forge guardian heaves | `voices/guardian_effort_1`, `voices/guardian_effort_2` | he lifts the hammer for the cracks, or sets off on a charge (with the warning) |
+| Forge guardian is hit | `voices/guardian_hurt_1`, `voices/guardian_hurt_2` | a blow lands on him, not more than one in 1.5 seconds |
+| Forge guardian falls | `voices/guardian_fall` | he falls |
+
+**The Shale Wyrm**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Wyrm roars | `wyrm/wyrm_roar_1`, `wyrm/wyrm_roar_2` | it rears up to spit |
+| Wyrm spits | `wyrm/wyrm_spit_1`, `wyrm/wyrm_spit_2`, `wyrm/wyrm_spit_3` | it spits |
+| Wyrm breaks through | `wyrm/wyrm_burst_1`, `wyrm/wyrm_burst_2` | it breaks through the floor |
+| Wyrm goes under | `wyrm/wyrm_dive_1`, `wyrm/wyrm_dive_2` | it goes back under, when everybody has left |
+| Wyrm dies | `wyrm/wyrm_die` | it dies |
+| Acid lands | `wyrm/acid_splash_1`, `wyrm/acid_splash_2` | a gob of acid lands |
+
+**Out on the land**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Ore Mites gnaw | `places/mite_gnaw_1`, `places/mite_gnaw_2`, `places/mite_gnaw_3` | an Ore Mite has eaten a tile near you |
+| Ore Mite snaps | `places/mite_snap_1`, `places/mite_snap_2`, `places/mite_snap_3` | an Ore Mite snaps at you |
+| A little stream | `places/stream_loop` | near a little stream, from 8 tiles off |
+| A small waterfall | `places/waterfall_loop` | near a small waterfall, from 12 tiles off |
+| Echo Gorge's bells | `places/bell` | a bell in Echo Gorge is struck, or the wall answers |
+| A keg's fuse | `places/fuse_loop` | a keg's fuse burns |
+| A keg blows | `places/keg_blast_1`, `places/keg_blast_2` | a keg blows |
+| Undoing a bundle | `places/bundle_undo` | a stashed bundle is undone |
+| The Dowsing Rod's hum | `places/dowsing_hum_loop` | a buried cache is near and you wear the Dowsing Rod |
+| Follow the light | `places/light_rise` | the forge's light fires toward the Greenwood |
+
+**The forge and the cave**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Down the stairs | `places/stairs_down` | down to the forge room |
+| Up the stairs | `places/stairs_up` | up from the forge room |
+| The forge room's fire | `places/forge_fire_loop` | while you are in the forge room |
+| Breaking a part down | `places/salvage_break` | a part is broken down |
+| The posts rise | `places/posts_rise` | the posts shut the way to the smith (lower: they go down again) |
+| A chain goes dark | `places/chain_dark` | each of the smith's chains goes dark |
+| A chain snaps | `places/chain_snap_1`, `places/chain_snap_2` | each of the smith's chains snaps |
+
+**Weapons and potions**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Focus is full (sword) | `places/focus_full` | a sword's Focus is full |
+| Force is full (hammer) | `places/force_full` | a hammer's Force is full |
+| The hammer's stun | `places/hammer_stun_1`, `places/hammer_stun_2`, `places/hammer_stun_3` | a hammer's Force stuns |
+| Brewing | `places/brew` | a potion is made |
+| Drinking a potion | `places/drink` | a potion is drunk |
+| Filling a bottle | `places/bottle_fill` | bottles are filled |
+
+**How they behave**
+- **A crowd is not a noise.** Enemies share their room: at most two crying out at once and not within 0.3 seconds of each
+  other, one or two that spot you, three attacks, three deaths.
+- **Far off is quieter:** as loud as made up to 13 tiles from you, not heard past 26. Loops fade in and out over half a second, and stop while the game is paused.
+- **An elite's voice is a little deeper** than its kind's.
+- They are on the Sounds slider of the Settings. Nothing is louder than the spoken voices.
+- Online each computer plays its own; no rule of the game asks a sound anything.
+
+**The old sounds made in code that are gone:** the hound's howl (a rumble), your "hurt", the squish of a goblin or a hound
+dying, Nib's bark, the ghost's note, the guardian waking and falling, the Wyrm's (roar, spit, burst, dive, death, acid),
+the mites', the three of the smith's prison, Focus, Force and the hammer's stun, the forge room's stairs, breaking a part
+down, the Dowsing Rod's hum, a bundle, a keg's fuse and blast, the forge's light, the gorge's bells, drinking and filling
+bottles, and what a brewing stand played.
+
+**Still made in code:** every swing, hit, shot, spell and rune; the dodge's whoosh and the swings under the new voices; the
+quiet tick that warns of a blow; blocks and breaking shields; digging, felling and crafting; doors, gates and levers;
+picking up and clicks; the Wyrm's cracks and its rubble; an acid pool's sting; Rattlecrown, the bats and the moor's animals.
+
+**Claude's choices, where the sounds' own notes said something else.** A goblin's or hound's "spots you" plays when its
+group first sees you and not before every blow: the quiet tick before a blow is a warning and stays the same for all. The
+howl is the leader's call (5 seconds or so into a fight), and is cut off when you stop it. The prison's posts have the sound of posts
+and each chain goes dark with its own. Nib whines when you have meat for him, or hold out an empty hand. The keg's blast
+is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
+
+Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
 ## Version 155 in short: online games are saved (23 December)
 
 The last of the four steps of playing the Highlands together (Darren, 23 December: *"Sort online coop"*).
@@ -1646,7 +1802,7 @@ It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
 - **Older worlds keep everything.** The bells and the alcove are put on the land each time it is opened, before your own digging. An open alcove stays open. Bells rung half way are not kept.
 - **Moved:** the Cliffstone Limbs lay by the gorge's cairn before; they are now one of the four shuffled uniques (above). The two old posts that marked the gorge are gone. The gorge's own chest stays.
 - **In the lab** (Pip and waystone > Echo Gorge's bells): the time between notes, the echo and its delay, how soon new hounds can come.
-- **All its pictures are stand-ins** (`tools/new_art/make_gorge.py`): the great bell and its frame, the four bells and posts, the signs, the stone door. The bells' voice is made in code.
+- **All its pictures are stand-ins** (`tools/new_art/make_gorge.py`): the great bell and its frame, the four bells and posts, the signs, the stone door. The bells' voice is a recorded one.
 - **Left out for now:** the keeper's journal page of "Who Put the Forge to Sleep?", because that quest is not built.
 - Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd` (in `tests/run.sh`'s Highlands).
 
@@ -3969,7 +4125,7 @@ This branch began as a test of the **swing path** (design notes, 3 November), wh
 - The forge screen. **Version 31 laid it out again round the forge spirit; see "The forge spirit" above for how it looks now.** What follows is how it was until version 30 (laid out for the 11 November decisions, so that nothing on it overlaps): at the top left a BACK button, the way out (it says the key that does the same: Esc, or B on a controller), then the screen's name; on the left the parts tray, with the runes in a PASSIVE group (round stones) and an ACTIVE group (square stones with a small button badge); under it a plate with the name and one plain sentence for the part under the cursor; under that how to use the screen. In the middle the sword over the anvil. On the right "what it does", a line per rune, which closes up its rows when a sword has a lot to say; and under it the sword's numbers on a plate of their own (damage, speed, reach, crit, crit hits, slots, walking while swinging). Pointing at a part you could fit shows what it would change beside each number. Holding Alt on a rune shows a still picture of it firing (`art/swing/previews/<rune>.png`, 352 x 240, taken from the game). `tests/smoke_forge.gd` checks that every sentence, every sword's "what it does" and every number with its change fit their plates.
 - **Loadout presets** (Game Bible, 11 November): each player has three saved swords, A, B and C, and can name them (and, since version 19, three saved bows of their own: the forge shows the presets of the weapon on the anvil). The chosen preset is always the sword in the hand, so every change at the forge is saved to it; clicking another one swaps the whole sword (blade, grip, pommel, runes and bands) in one go, and only at the forge. A preset that has never been used starts as a copy of the sword you are holding. Pointing at a preset shows the sword it holds as pictures; a part you no longer own is greyed out under a padlock and is left off when you switch to it. They live in `scripts/weapon/swing_build.gd` (`preset`, `preset_data`, `preset_names`, `use_preset()`). Not built, because the prototype has nothing to hang them on: the warning when you break down or sell a part that is in a preset (there is no breaking down or selling yet), keeping presets after you close the game (nothing is saved between sessions yet), and typing a name with a controller. Online, presets are each player's own notes: switching sends the new sword to the other computer like any other change at the forge. **T** or the button puts you next to the dummy. The forge glows: the hearth breathes behind the sword, embers drift up, every change is a hammer blow with sparks and a clang, and leaving after changes plays a short "Forged!" finish (white-hot, quench steam, a shine up the blade). Press Tab or click to skip it.
 - Art and numbers for all of this are in `art/swing/` (`swing_path.md` explains how the sword is assembled; `swing_path.json` has every slot, pivot and effect strip). Fonts are Silkscreen and Pixelify Sans (OFL), in `art/fonts/`.
-- Elemental blades are parked for now. Sounds are placeholders made in code (`scripts/sfx.gd`). The tutorial cave's music is the exception: real tracks in `art/music/`.
+- Elemental blades are parked for now. Many sounds are still placeholders made in code (`scripts/sfx.gd`); the recorded ones are in `scripts/sounds.gd`. The tutorial cave's music is the exception: real tracks in `art/music/`.
 
 Code map:
 

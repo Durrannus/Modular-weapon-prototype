@@ -39,6 +39,7 @@ const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -342,7 +343,6 @@ func _use_keg(keg: Keg, i: int) -> void:
 		keg.state = "lit"
 		keg.fuse = float(FUSE)
 		Sfx.play(game, "click", -4.0, 1.5)
-		Sfx.play(game, "warn", -10.0, 1.0)
 		return
 	if keg.state != "ground" or carried_by(i) != null:
 		return
@@ -475,9 +475,7 @@ func _blast(keg: Keg) -> void:
 	keg.state = "spent"
 	keg.spot = -1
 	_place(keg)
-	Sfx.play(game, "slam", -3.0, 0.7)
-	Sfx.play(game, "rumble", -6.0, 1.0)
-	Sfx.play(game, "shockwave", -8.0, 0.8)
+	Sounds.say(game, "keg_blast", 1.0, 0.0, w)
 	Heard.make(w, HEARD)           # (every animal within earshot is off: version 142)
 	for p in players:
 		if not is_instance_valid(p):
@@ -851,6 +849,7 @@ func tick(delta: float) -> void:
 				_place(keg)
 			"lit":
 				keg.fuse -= delta
+				Sounds.hum(game, "fuse_loop", Sounds.nearness(_world(keg.at), 14.0 * TILE))
 				keg.node.queue_redraw()
 				keg.ring.visible = true
 				keg.ring.queue_redraw()

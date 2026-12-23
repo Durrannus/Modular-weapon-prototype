@@ -175,9 +175,9 @@ func _search() -> void:
 	_check(crabs.size() == 9, "crabs finds the three crabs' numbers (%d)" % crabs.size())
 	var boss: Array = []
 	for row in Lab.rows:
-		if row["page"] in ["Forge guardian", "Rattlecrown", "Shale Wyrm"] or (row["page"] == "Levelling" and str(row["label"]).to_lower().contains("boss")) or str(row["id"]) in ["meters:FOCUS_BOSS", "meters:FORCE_BOSS", "meters:FORCE_BLOW"]:
+		if row["page"] in ["Forge guardian", "Rattlecrown", "Shale Wyrm"] or (row["page"] == "Levelling" and str(row["label"]).to_lower().contains("boss")) or str(row["id"]) in ["meters:FOCUS_BOSS", "meters:FORCE_BOSS", "meters:FORCE_BLOW"] or str(row["group"]) in ["The forge guardian", "The Shale Wyrm"]:
 			boss.append(row["id"])
-	_check(_ids(Lab.find("boss")) == boss and "levels:CHALLENGE_BOSS_TIME" in boss, "boss finds the forge guardian's page, Rattlecrown's, the Shale Wyrm's, what Challenge does to a boss, and what a boss does to Focus and Force")
+	_check(_ids(Lab.find("boss")) == boss and "levels:CHALLENGE_BOSS_TIME" in boss, "boss finds the forge guardian's page, Rattlecrown's, the Shale Wyrm's, what Challenge does to a boss, what a boss does to Focus and Force, and their sounds")
 	# Every number is found by its own page, group and name, and what is found
 	# comes in the lab's own order.
 	for row in Lab.rows:

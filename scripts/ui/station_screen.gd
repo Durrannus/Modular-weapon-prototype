@@ -23,6 +23,7 @@ const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -248,7 +249,10 @@ func confirm() -> void:
 ## What came of it ("" it is made, else why not).
 func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	if why == "":
-		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
+		if kind == "brew":
+			Sounds.say(self, "brew")
+		else:
+			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
 		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)

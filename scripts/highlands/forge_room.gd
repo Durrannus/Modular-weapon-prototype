@@ -38,6 +38,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Salvage := preload("res://scripts/highlands/salvage.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Net := preload("res://scripts/net/net.gd")
 const TILE := 32.0
 const SCREEN := Vector2(640, 360)
@@ -185,7 +186,7 @@ func _go(i: int, down: bool) -> void:
 		r = Rect2(Vector2.ZERO, SCREEN)
 	veil.position = r.position
 	veil.size = r.size
-	Sfx.play(self, "click", -12.0, 0.7 if down else 0.9)
+	Sounds.say(self, "stairs_down" if down else "stairs_up")
 
 
 ## It is dark: they are down there now, or up again.
@@ -354,6 +355,7 @@ func tick(delta: float, busy: bool) -> void:
 	_threads()
 	if not shown.visible:
 		return
+	Sounds.hum(self, "forge_fire_loop", 1.0)
 	_fit()
 	_look(false)
 	labels.queue_redraw()

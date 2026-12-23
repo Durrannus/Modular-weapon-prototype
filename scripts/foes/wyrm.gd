@@ -472,7 +472,7 @@ func _burst() -> void:
 	_lay([Vector3(home.x, home.y, DEEP)])
 	goal = _end()
 	_do("burst")
-	Sfx.play(self, "slam", -2.0, 0.8)
+	Sounds.say(self, "wyrm_burst")
 	UniqueFx.Bits.chips(get_parent(), spot, 16, true)
 	for p in players():
 		p.shake = maxf(p.shake, 8.0)
@@ -495,7 +495,7 @@ func _rear() -> void:
 	_lay(out)
 	goal = _end()
 	_do("rise")
-	Sfx.play(self, "rumble", -8.0, 1.3)
+	Sounds.say(self, "wyrm_roar")
 
 
 ## Where the gobs will come down: a fan about whoever it is after.
@@ -527,7 +527,7 @@ func _wet(from: Vector2, to: Vector2) -> Vector2:
 
 
 func _spit() -> void:
-	Sfx.play(self, "squish", -3.0, 0.6)
+	Sounds.say(self, "wyrm_spit")
 	for k in aims.size():
 		var b := WyrmFx.Blob.new()
 		b.by = self
@@ -604,7 +604,7 @@ func go_under() -> void:
 		if is_instance_valid(p):
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -8.0, 0.9)
+	Sounds.say(self, "wyrm_dive")
 
 
 func _sink_away(delta: float) -> void:
@@ -649,7 +649,7 @@ func _die() -> void:
 			p.immune = true
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -3.0, 0.8)
+	Sounds.say(self, "wyrm_die")
 	died.emit(self)
 
 
