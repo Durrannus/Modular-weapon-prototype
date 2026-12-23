@@ -13,7 +13,7 @@ shader_type canvas_item;
 render_mode unshaded;
 
 // 32 x 32 tiles round the chunk (8 each side): r how dark, g the rock (0 open; 0.5 a rock with open ground south of
-// it, whose lower part is its lit face; 1 the rock's top all through), b how deep in the snow.
+// it, whose lower part is its lit face; 1 the rock's top all through), b how deep in the snow, a 0 a built wall.
 uniform sampler2D tiles : filter_nearest;
 // The chunk's own pixels: r 1 shines in its own colour, 2/3 and 1/3 its halo; g which glow (0 copper, 0.5 tin, 1 fungi).
 uniform sampler2D glow : filter_nearest;
@@ -78,6 +78,12 @@ bool rock_tile(ivec2 t) {
 	return texelFetch(tiles, clamp(t + ivec2(8), ivec2(0), ivec2(31)), 0).g > 0.25;
 }
 
+// Does this tile stop light: rock, or a wall or a shut door somebody built (its alpha is 0: build.gd `_stops_in`)?
+bool stops(ivec2 t) {
+	vec4 v = texelFetch(tiles, clamp(t + ivec2(8), ivec2(0), ivec2(31)), 0);
+	return v.g > 0.25 || v.a < 0.5;
+}
+
 // How much rock (map pixels) lies on the straight way from a to b (the chunk's own pixels): the way is walked tile
 // by tile, so it is exact and changes smoothly as either end moves. Version 138 (Darren: "we don't want it to be cut
 // off like the lantern was. We want to keep that for all lighting"): a light is no longer blocked or not, with a hard
@@ -100,7 +106,7 @@ float rock_between(vec2 a, vec2 b) {
 	float rock = 0.0;
 	for (int n = 0; n < 28; n++) {
 		float to = min(min(nxt.x, nxt.y), len);
-		if (rock_tile(t)) {
+		if (stops(t)) {
 			rock += to - at;
 		}
 		if (to >= len) {

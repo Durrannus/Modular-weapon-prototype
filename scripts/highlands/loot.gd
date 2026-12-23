@@ -1418,26 +1418,50 @@ func put_down(i: int) -> String:
 		dir = Vector2(0, signf(dir.y))
 	var here := Vector2i(floori(p.global_position.x / TILE), floori(p.global_position.y / TILE))
 	var tile := here + Vector2i(dir)
-	if Vector2(tile - map.mouth).length() > float(STORE_REACH):
-		return "Only at your base"
+	if Vector2(tile - map.mouth).length() > float(STORE_REACH) and not map.laid.has(tile.y * LandMap.SIZE + tile.x):
+		return "Only at your base"            # (its hills, or any floor somebody has laid: base building)
 	var why := _room_for(tile)
 	if why != "":
 		return why
-	var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
-	next_store += 1
-	_stand(c)
-	var foot: Vector2 = (c["foot"] as Vector2) * UNIT
+	_store_at(tile)
+	var foot: Vector2 = (chests[-1]["plan"]["foot"] as Vector2) * UNIT
 	Settle.down(chests[-1]["sprite"], [foot + Vector2(-11, 0), foot + Vector2(11, 0)], tools)
 	return ""
 
 
+## An empty chest for storage stands on this tile now.
+func _store_at(tile: Vector2i) -> void:
+	_stand({"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0})
+	next_store += 1
+
+
+## Puts a chest down on the nearest free tile to the cave's mouth with these stacks in it ([item, how many]). How many
+## of them it took (0: no tile there is free).
+func store_by_cave(stacks: Array) -> int:
+	var spot := Vector2i(-1, -1)
+	for r in range(3, 13):
+		for dy in range(1, r + 1):
+			for dx in range(-r, r + 1):
+				var tile := map.mouth + Vector2i(dx, dy)
+				if spot.x < 0 and maxi(absi(dx), dy) == r and _room_for(tile) == "":
+					spot = tile
+	if spot.x < 0:
+		return 0
+	_store_at(spot)
+	var took := stacks.slice(0, STORE_COLS * STORE_ROWS)
+	chests[-1]["slots"] = took.duplicate(true)
+	return took.size()
+
+
 ## Why a chest cannot stand on this tile ("" if it can): open ground, no water, not the cave's door, no other chest or
-## thing within a tile.
+## thing within a tile, nothing somebody built (a floor is fine).
 func _room_for(tile: Vector2i) -> String:
 	if not map.walkable(tile.x, tile.y) or map.kind(tile.x, tile.y) == LandMap.WATER or map.is_rock(tile.x, tile.y):
 		return "No room here"
 	if absi(tile.x - map.mouth.x) <= 1 and tile.y - map.mouth.y <= 2 and tile.y >= map.mouth.y:
 		return "Not by the door"
+	if game != null and "homes" in game and game.homes != null and game.homes.stands(tile):
+		return "Something is here"
 	for ch in chests:
 		if bool(ch["gone"]) or bool(ch["veiled"]):
 			continue
@@ -1539,9 +1563,7 @@ func set_stores(d) -> void:
 		if not (e is Dictionary) or not (e.get("x") is int or e.get("x") is float) or not (e.get("y") is int or e.get("y") is float):
 			continue
 		var tile := Vector2i(int(e["x"]), int(e["y"]))
-		var c := {"id": next_store, "tile": tile, "foot": Vector2(tile.x * LandMap.TILE_PX + 8, tile.y * LandMap.TILE_PX + 13), "store": true, "items": [], "coins": 0, "memory": 0}
-		next_store += 1
-		_stand(c)
+		_store_at(tile)
 		var slots: Array = []
 		if e.get("slots") is Array:
 			for slot in e["slots"]:

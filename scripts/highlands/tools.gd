@@ -2214,8 +2214,8 @@ func draw_bar(ci: CanvasItem, i: int, hints := true) -> void:
 			if lit > 0.0:
 				Plain.box(ci, r, 8, _f(Color(Plain.SEL.r, Plain.SEL.g, Plain.SEL.b, 0.25 * lit)))
 		var tint := _f(Color.WHITE if on else Color(0.75, 0.75, 0.75))
-		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
 		draw_slot(ci, i, k, r, tint)
+		Plain.text(ci, r.position + Vector2(1.5, -0.5), str(k + 1), "small", _f(Color(Plain.DIM, 170.0 / 255.0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)        # (over the picture: a built piece's is a full square)
 	if not hints:
 		return
 	var use := use_rect(i)

@@ -75,7 +75,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",
 	"horn_bell": "The Rusted Warhorn's bell, from the white hound. Take all three pieces to the forge to make the horn.",
 	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the roost's best thrower. Take all three to the forge.",
-	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things.",
+	"chest": "Made at the workbench, or taken up with the pickaxe. Put it on the bar and use it at your base or on a floor you laid: it stands there and holds things.",
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	# Base building's pieces: each is put on the bar and built on the tile you aim at; the Builder's Tool takes it down.

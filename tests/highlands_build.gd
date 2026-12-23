@@ -26,6 +26,7 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Build := preload("res://scripts/highlands/build.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
+const Loot := preload("res://scripts/highlands/loot.gd")
 const BuildPaint := preload("res://scripts/highlands/build_paint.gd")
 const BuildArt := preload("res://scripts/highlands/build_art.gd")
 const Save := preload("res://scripts/save.gd")
@@ -57,15 +58,15 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
-	_table()
-	_thin_walls()
-	_painter()
-	await _placing()
-	await _rock_and_light()
-	await _room()
-	await _made_stations()
-	await _controller()
-	await _saved()
+	# "only=" runs one part, so that several can run side by side.
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	for part in [["table", _table], ["walls", _thin_walls], ["painter", _painter], ["placing", _placing], ["light", _rock_and_light], ["room", _room],
+			["house", _closed_house], ["stations", _made_stations], ["controller", _controller], ["saved", _saved]]:
+		if only == "" or only == str(part[0]):
+			await (part[1] as Callable).call()
 	print("%s  base building: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -89,7 +90,7 @@ func _table() -> void:
 	_check(Stations.recipe("workbench") in Stations.RECIPES["hand"] and Stations.RECIPES["hand"].size() == 1, "the workbench is made by hand, and nothing else is")
 	_check(Stations.PAGES.get("workbench") == ["", "build"] and Stations.PAGE_NAMES.has("build") and Stations.PAGE_NAMES.has("workbench:"), "the workbench has a second page, Building")
 	var build_keys: Array = Stations.new().keys_for("workbench", -1, "build")
-	_check(build_keys.size() == 13 and not ("workbench" in build_keys) and "wall_wood" in build_keys and "anvil" in build_keys, "which lists the other thirteen pieces (%d)" % build_keys.size())
+	_check(build_keys.size() == 14 and "chest" in build_keys and not ("workbench" in build_keys) and "wall_wood" in build_keys and "anvil" in build_keys, "which lists the other thirteen pieces and the chest (%d)" % build_keys.size())
 	for bar in ["tin_bar", "copper_bar", "bronze_bar"]:
 		_check(int((Stations.NEEDS[bar] as Dictionary).get("wood", 0)) == 1, "%s: the smelter burns a piece of wood for it" % bar)
 	_check(str(Tools.NAMES.get("mallet", "")) == "Builder's Tool", "the mallet is called the Builder's Tool")
@@ -666,6 +667,99 @@ func _room() -> void:
 	await _leave(g)
 
 
+# --- A closed house at night, behind its walls, and a chest in it ---------------------------------
+
+func _closed_house() -> void:
+	var g = _game(424242)
+	await _frames(6)
+	var b = g.homes
+	var s := _site(g, 9, 11)
+	_check(s.x >= 0, "(room for a house: %s)" % str(s))
+	if s.x < 0:
+		await _leave(g)
+		return
+	var bag = g.tools.bag_of(0)
+	_put(g, s + Vector2i(4, 4))
+	LandLight.fixed = 1.0
+	g.land.lights_changed()
+	await _frames(20)
+	# The points looked at: two tiles inside each wall, and the same way just outside it.
+	var mid := (Vector2(s) + Vector2(4.5, 4.0)) * TILE
+	var out := {"west": Vector2(s) + Vector2(-0.4, 3.5), "east": Vector2(s) + Vector2(8.4, 3.5), "south": Vector2(s) + Vector2(2.5, 8.4)}
+	var bare := {}
+	for side in out:
+		bare[side] = _lum(g.land.light_at((out[side] as Vector2) * TILE))
+	_walls_round(g, s, 6)
+	# Lanterns by the west, east and south walls.
+	for t in [Vector2i(1, 3), Vector2i(6, 3), Vector2i(2, 6), Vector2i(4, 6)]:
+		b.put("floor_plank", s + t)
+		b.put("tin_lantern", s + t)
+	await _frames(40)
+	var dark := true
+	var says := ""
+	for side in out:
+		var v := _lum(g.land.light_at((out[side] as Vector2) * TILE))
+		dark = dark and v < float(bare[side]) + 0.04
+		says += "%s %.2f (%.2f with no house) " % [side, v, bare[side]]
+	_check(dark, "a closed house keeps its light in at night: just outside, %s" % says)
+	_check(_lum(g.land.light_at((Vector2(s) + Vector2(2.5, 3.5)) * TILE)) > float(bare["west"]) + 0.2, "and is lit inside")
+	# Across the wall it dies away softly, never cut off.
+	var step := 0.0
+	var last := _lum(g.land.light_at((Vector2(s) + Vector2(1.5, 3.5)) * TILE))
+	for n in range(1, 41):
+		var v := _lum(g.land.light_at((Vector2(s) + Vector2(1.5, 3.5)) * TILE - Vector2(float(n) * 2.0, 0)))
+		step = maxf(step, absf(v - last))
+		last = v
+	_check(step < 0.09, "it fades across the wall (the biggest step in 2 world units: %.3f)" % step)
+	var door := Build.key(s + Vector2i(4, 7))
+	var doorstep := (Vector2(s) + Vector2(4.5, 8.3)) * TILE
+	var shut := _lum(g.land.light_at(doorstep))
+	b.use_door(door)
+	await _frames(3)
+	var wide := _lum(g.land.light_at(doorstep))
+	_check(wide > shut + 0.1, "an open door lets it out (%.2f on the doorstep, %.2f with it shut)" % [wide, shut])
+	b.use_door(door)
+	await _frames(3)
+	_check(absf(_lum(g.land.light_at(doorstep)) - shut) < 0.01, "and shut again it does not")
+	# A picture painted afresh knows it from its first frame.
+	var ck: int = g.land.chunks.keys()[0]
+	for key in g.land.chunks:
+		if (g.land.chunks[key]["at"] as Vector2i) == (s + Vector2i(0, 3)) / 16:
+			ck = key
+	var c: Dictionary = g.land.chunks[ck]
+	var made: Array = g.land.paint_one(g.map.frozen(), c["at"].x, c["at"].y)
+	g.land._show(ck, made[0], made[1], int(c.get("ask", 0)) + 1)
+	b._light_kept()
+	_check((c["light"]["stops"] as PackedByteArray).count(1) > 0 and is_equal_approx((c["light"]["tiles"] as Image).get_pixel(8 + posmod(s.x, 16), 8 + posmod(s.y + 3, 16)).a, 0.0 if c["at"] == s / 16 else (c["light"]["tiles"] as Image).get_pixel(8 + posmod(s.x, 16), 8 + posmod(s.y + 3, 16)).a), "a chunk painted again is given its walls at once")
+	LandLight.fixed = -1.0
+	# Behind the south wall: it fades, with nobody there it is whole.
+	var south := Build.key(s + Vector2i(2, 7))
+	var far := Build.key(s + Vector2i(7, 7))
+	_put(g, s + Vector2i(2, 6))
+	g.player.global_position = (Vector2(s) + Vector2(2.5, 6.6)) * TILE
+	await _frames(30)
+	_check(b.walls[south]["node"].modulate.a < 0.45 and b.walls[far]["node"].modulate.a == 1.0, "a wall you stand behind fades (%.2f), one further off does not" % b.walls[south]["node"].modulate.a)
+	_put(g, s + Vector2i(2, 9))
+	await _frames(30)
+	_check(b.walls[south]["node"].modulate.a == 1.0 and b._faded.is_empty(), "and in front of it it is whole again")
+	# A chest from the workbench stands on a floor of yours, and not where something of yours stands.
+	bag.add("wood", 8)
+	bag.add("tin_bar", 1)
+	_check(g.stations.make(0, "chest") == "" and bag.count("chest") == 1 and bag.count("wood") == 0 and bag.count("tin_bar") == 0, "8 wood and a tin bar make a chest")
+	_check(g.loot._room_for(s + Vector2i(1, 3)) == "Something is here" and g.loot._room_for(s + Vector2i(0, 3)) != "", "it cannot stand on a lantern or in a wall")
+	Loot.STORE_REACH = 0.0
+	_put(g, s + Vector2i(4, 4))
+	g.player.face_dir = Vector2.RIGHT
+	_check(g.loot.put_down(0) == "Only at your base", "far from the cave it does not stand on open ground")
+	b.put("floor_plank", s + Vector2i(5, 4))
+	var n0: int = g.loot.chests.size()
+	_check(g.loot.put_down(0) == "" and g.loot.chests.size() == n0 + 1 and g.loot.is_store(n0), "but it does on a floor you laid")
+	_check(b.why_not("wall_wood", s + Vector2i(5, 4)) != "", "and nothing is built on top of it")
+	Loot.STORE_REACH = 24.0
+	b.aim_at.clear()
+	await _leave(g)
+
+
 # --- The stations the player makes -----------------------------------------------------------------
 
 func _made_stations() -> void:
@@ -793,6 +887,15 @@ func _controller() -> void:
 
 # --- Saved with the world --------------------------------------------------------------------------------
 
+## How many of an item a saved character carries.
+func _have_saved(id: String, item: String) -> int:
+	var n := 0
+	for slot in Save.read(Save.CHARACTERS, id).get("bag", []):
+		if str(slot[0]) == item:
+			n += int(slot[1])
+	return n
+
+
 func _fresh_folder(path: String) -> void:
 	for sub in ["characters", "worlds", "deleted"]:
 		var dir := DirAccess.open("%s/%s" % [path, sub])
@@ -885,5 +988,32 @@ func _saved() -> void:
 	g = _game(0, [Save.read(Save.CHARACTERS, str(who["id"]))], odd)
 	await _frames(6)
 	_check(g.homes.lost == 3 and g.homes.walls.size() == 28, "a save holding what no longer fits the land opens without it (%d left out)" % g.homes.lost)
+	_check(_have(g, "wall_wood") == 1 and g.built_back.ends_with("your inventory."), "and gives it back as an item (the Overseer's review): \"%s\"" % g.built_back)
+	# On a land laid out again: what does not fit any more goes to the inventory, the rest to a chest by the cave.
+	var inside: Array = []
+	for y in range(4, 200):
+		if inside.size() < 60 and g.map.is_rock(r.x, r.y - y):
+			inside.append([r.x, r.y - y, 1 + y % 2])
+	await _leave(g)
+	odd = kept.duplicate(true)
+	odd["land"] = 1
+	(odd["built"]["walls"] as Array).append_array(inside)
+	var me := Save.read(Save.CHARACTERS, str(who["id"]))
+	g = _game(0, [me], odd)
+	await _frames(6)
+	var fits: int = g.homes.lost
+	_check(g.relaid and fits >= inside.size() and _have(g, "wall_wood") + _have(g, "wall_stone") >= inside.size(), "a land laid out again: %d pieces do not fit it, and all are in the inventory" % fits)
+	_check(Save.read(Save.WORLDS, str(where["id"]))["built"]["walls"].size() + fits >= 28 and _have_saved(str(who["id"]), "wall_wood") == _have(g, "wall_wood"), "both saves are written at once, so nothing is given back twice")
+	var chests0: int = g.loot.chests.size()
+	var bag = g.tools.bag_of(0)
+	while bag.slots.size() < bag.cap():
+		bag.slots.append(["horn_body", 1])
+	g.homes.back = {"wall_torch": 250, "table": 2}
+	var said: String = g.homes.give_back()
+	_check(g.loot.chests.size() == chests0 + 1 and g.loot.is_store(chests0) and said.ends_with("chest by the cave."), "with a full inventory, a chest stands by the cave: \"%s\"" % said)
+	var held := {}
+	for slot in g.loot.chests[-1]["slots"]:
+		held[slot[0]] = int(held.get(slot[0], 0)) + int(slot[1])
+	_check(held == {"wall_torch": 250, "table": 2} and Vector2((g.loot.chests[-1]["plan"]["tile"] as Vector2i) - g.map.mouth).length() < 18.0, "with every piece in it (%s)" % str(held))
 	await _leave(g)
 	Save.root = old_root

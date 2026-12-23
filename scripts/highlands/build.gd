@@ -51,6 +51,8 @@ const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)
 const ROOM_MOST := 600            # a room is at most this many tiles (more is "outside")
 const ROOM_SIDE := 6              # and holds a square this big
 const FLAME_MS := 140.0
+const HIDES_UP := 65.0            # a wall's face hides whoever stands less than this far up the screen from its foot ...
+const HIDES_SIDE := 30.0          # ... and this far to a side of its tile's middle
 const INK := Color("#f1e3c0")
 const BAD := Color("#e0503a")
 
@@ -126,11 +128,15 @@ var uses: Array = []              # a player -> what the interact button would u
 var hooks: Array = []             # a player -> their entry in the game's interactables
 var last_put: Array = []          # a player -> the tile they last built on with the button held
 var clock := 0.0
-var lost := 0                     # pieces of a save that no longer fit the land (it was laid out again)
+var lost := 0                     # pieces of a save that no longer fit the land (it was laid out again) ...
+var back := {}                    # ... as items: item -> how many (give_back)
 var _want := {}                   # wall tiles whose picture is to be made (again)
 var _frame := 0
 var lamps_put: Array = []         # the land's lamps that are ours (LandMap.stamp_lamp): one for each built light
-var _lists := {}                  # chunk key -> the shown picture's light data, as last looked at (_lamps_kept)
+var _lists := {}                  # chunk key -> the shown picture's light data, as last looked at (_light_kept)
+var _stopped := {}                # chunk key -> the `_shut` its light was last given our walls at
+var _shut := 0                    # goes up with every wall or door built, taken down, opened or shut (they stop light)
+var _faded := {}                  # walls and doors somebody stands behind, or did a moment ago (_see_behind)
 
 
 func _ready() -> void:
@@ -237,12 +243,18 @@ func _stands_on(t: Vector2i) -> bool:
 	return false
 
 
+## Does anything somebody built stand on this tile (a wall, a door, furniture, a station; not a floor)?
+func stands(t: Vector2i) -> bool:
+	var k := key(t)
+	return walls.has(k) or doors.has(k) or taken.has(k) or benches.has(k)
+
+
 ## Why a piece cannot stand on this open tile ("" if it can). `solid`: it will stop people, so nobody may be in it.
 func _free(t: Vector2i, solid: bool) -> String:
 	if not open(t):
 		return "No room here"
 	var k := key(t)
-	if walls.has(k) or doors.has(k) or taken.has(k) or benches.has(k):
+	if stands(t):
 		return "Something is here"
 	var nav = _nav()
 	if nav != null and (nav.covered.has(k) or nav.blocked.has(k)):
@@ -565,6 +577,7 @@ func _stand_wall(k: int) -> void:
 	var nav = _nav()
 	if nav != null:
 		nav.block(t)
+	_shut += 1
 	_rebox(k)
 	_remake_round(t)
 
@@ -611,6 +624,7 @@ func _show_door(k: int) -> void:
 			nav.unblock(tile_at(k))
 		else:
 			nav.block(tile_at(k))
+	_shut += 1
 	_rebox(k)
 
 
@@ -903,6 +917,7 @@ func _gone_solid(k: int) -> void:
 	var nav = _nav()
 	if nav != null:
 		nav.unblock(t)
+	_shut += 1
 	_rebox(k)
 	_remake_round(t)
 	if land != null:
@@ -1251,14 +1266,21 @@ static func _lamp_in(c: Dictionary, at: Vector2, r: float, on: bool) -> bool:
 
 
 ## A picture asked for before a torch went up (the tile dug a moment earlier) can be shown after it, and brings the
-## list of lamps as it was: ours go back on it the frame it is shown, so the light never blinks out.
-func _lamps_kept() -> void:
-	if land == null or lamps_put.is_empty():
+## list of lamps as it was: ours go back on it the frame it is shown, so the light never blinks out. The same for the
+## walls and doors that stop light (`_stops_in`), which no painter knows of.
+func _light_kept() -> void:
+	if land == null or (lamps_put.is_empty() and _shut == 0):
 		return
 	var any := false
 	for key in land.chunks:
 		var c: Dictionary = land.chunks[key]
-		if not c.has("light") or not (c["light"] is Dictionary) or is_same(_lists.get(key), c["light"]):
+		if not c.has("light") or not (c["light"] is Dictionary):
+			continue
+		var fresh := not is_same(_lists.get(key), c["light"])
+		if fresh or int(_stopped.get(key, 0)) != _shut:
+			_stopped[key] = _shut
+			_stops_in(c)
+		if not fresh:
 			continue
 		_lists[key] = c["light"]
 		for l in lamps_put:
@@ -1266,13 +1288,87 @@ func _lamps_kept() -> void:
 	for key in _lists.keys():
 		if not land.chunks.has(key):
 			_lists.erase(key)
+			_stopped.erase(key)
 	if any:
 		land.lights_changed()
 
 
-func _process(_delta: float) -> void:
+## Marks on one shown chunk's light the tiles where a built wall or a shut door stands: a light dies away across them
+## as it does in rock (the shader's `stops`, LandLight.rock_between), so none shines on the grass outside a closed
+## house, and an open door lets it out.
+func _stops_in(c: Dictionary) -> void:
+	var d: Dictionary = c["light"]
+	if not d.has("tiles"):
+		return
+	var n := LandLight.W
+	var first: Vector2i = (c["at"] as Vector2i) * LandLight.CH - Vector2i(LandLight.PADT, LandLight.PADT)
+	var now := PackedByteArray()
+	for set_ in [walls, doors]:
+		for k in set_:
+			var t := tile_at(k) - first
+			if t.x < 0 or t.y < 0 or t.x >= n or t.y >= n or bool(set_[k].get("open", false)):
+				continue
+			if now.is_empty():
+				now.resize(n * n)
+			now[t.y * n + t.x] = 1
+	var was: PackedByteArray = d.get("stops", PackedByteArray())
+	if now == was:
+		return
+	d["stops"] = now
+	var img: Image = d["tiles"]
+	for i in n * n:
+		var on := not now.is_empty() and now[i] > 0
+		if on != (not was.is_empty() and was[i] > 0):
+			var px := img.get_pixel(i % n, i / n)
+			px.a = 0.0 if on else 1.0
+			img.set_pixel(i % n, i / n, px)
+	land.stops_changed(c)
+
+
+## A wall fades while somebody stands behind it, as the land's trees do (land_view.gd): the tiles that cover them, and
+## less so the ones beside those, with the torches that hang there. Only a wall that shows its face hides anybody.
+func _see_behind(delta: float) -> void:
+	var want := {}
+	for p in players:
+		if not is_instance_valid(p) or not p.visible:
+			continue
+		var at: Vector2 = p.global_position
+		var here := tile_of(at)
+		for dy in 3:
+			for dx in range(-2, 3):
+				var t := here + Vector2i(dx, dy)
+				var k := key(t)
+				if not (walls.has(k) or (doors.has(k) and not bool(doors[k]["side"]))) or Pieces.is_wall(map.walled, t.x, t.y + 1):
+					continue
+				var up := float(t.y + 1) * TILE - at.y        # how far up the screen from the wall's foot they are
+				var off := absf(at.x - (float(t.x) + 0.5) * TILE)
+				if up <= SORT_BIAS + 6.0 or up >= HIDES_UP or off >= HIDES_SIDE * 2.0:
+					continue
+				want[k] = minf(float(want.get(k, 1.0)), 0.4 if off < HIDES_SIDE else 0.7)
+	for k in want:
+		_faded[k] = true
+	for k in _faded.keys():
+		var rec: Dictionary = walls.get(k, doors.get(k, {}))
+		if rec.is_empty() or rec["node"] == null:
+			_faded.erase(k)
+			continue
+		var to := float(want.get(k, 1.0))
+		var a := move_toward((rec["node"] as Node2D).modulate.a, to, delta * 4.0)
+		var bits: Array = [rec["node"], rec.get("leaf")]
+		for s in 4:
+			if torches.has(int(k) * 4 + s):
+				bits.append(torches[int(k) * 4 + s]["node"])
+		for b in bits:
+			if b != null:
+				(b as Node2D).modulate.a = a
+		if a >= 1.0:
+			_faded.erase(k)
+
+
+func _process(delta: float) -> void:
 	_frame += 1
-	_lamps_kept()
+	_light_kept()
+	_see_behind(delta)
 	# The wall pictures waiting to be made: a few a frame, the nearest to the first player first.
 	if not _want.is_empty():
 		var keys: Array = _want.keys()
@@ -1398,41 +1494,42 @@ static func _row(r, n: int) -> bool:
 
 
 ## Puts back what a save holds (nothing when it holds none: a world from before base building). Each piece must still
-## fit the land (a world whose land was laid out again may have rock where a wall stood): what does not is left out
-## and counted in `lost`.
+## fit the land (a world whose land was laid out again may have rock where a wall stood): what does not is counted in
+## `lost` and kept in `back`, for `give_back`.
 func set_data(d) -> void:
 	lost = 0
+	back = {}
 	if not (d is Dictionary) or map == null:
 		return
 	var laid := {}
 	var clad := {}
 	for r in d.get("floors", []):
-		if _row(r, 3) and open(Vector2i(int(r[0]), int(r[1]))) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
+		if _row(r, 3) and _still(Vector2i(int(r[0]), int(r[1])), false) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
 			laid[int(r[1]) * SIZE + int(r[0])] = int(r[2])
 		else:
-			lost += 1
+			_lose(Pieces.floor_item(int(r[2])) if _row(r, 3) else "")
 	for r in d.get("covers", []):
 		if _row(r, 3) and map.inside(int(r[0]), int(r[1])) and map.is_rock(int(r[0]), int(r[1])) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
 			clad[int(r[1]) * SIZE + int(r[0])] = int(r[2])
 		else:
-			lost += 1
+			_lose(Pieces.wall_item(int(r[2])) if _row(r, 3) else "")
 	map.laid = laid
 	map.clad = clad
 	var walled := {}
 	for r in d.get("walls", []):
-		if _row(r, 3) and open(Vector2i(int(r[0]), int(r[1]))) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
+		if _row(r, 3) and _still(Vector2i(int(r[0]), int(r[1]))) and int(r[2]) in [Pieces.WOOD, Pieces.STONE]:
 			var k := int(r[1]) * SIZE + int(r[0])
 			walls[k] = {"mat": int(r[2]), "node": null, "shape": null}
 			walled[k] = int(r[2])
 		else:
-			lost += 1
+			_lose(Pieces.wall_item(int(r[2])) if _row(r, 3) else "")
 	for r in d.get("doors", []):
-		if _row(r, 4) and open(Vector2i(int(r[0]), int(r[1]))) and not walled.has(int(r[1]) * SIZE + int(r[0])):
+		if _row(r, 4) and _still(Vector2i(int(r[0]), int(r[1]))) and not walled.has(int(r[1]) * SIZE + int(r[0])):
 			var k := int(r[1]) * SIZE + int(r[0])
 			doors[k] = {"open": int(r[2]) == 1, "side": int(r[3]) == 1, "node": null, "leaf": null, "edge": null, "shape": null}
 			walled[k] = Pieces.SIDE_DOOR if int(r[3]) == 1 else Pieces.DOOR
 		else:
-			lost += 1
+			_lose("door_wood")
 	map.walled = walled
 	for k in walls:
 		_stand_wall(k)
@@ -1444,13 +1541,13 @@ func set_data(d) -> void:
 			torches[tk] = {"node": null}
 			_stand_torch(tk)
 		else:
-			lost += 1
+			_lose("wall_torch")
 	for r in d.get("things", []):
 		if _row(r, 4) and Pieces.kind_of(str(r[0])) == "thing":
 			var t := Vector2i(int(r[1]), int(r[2]))
 			var fits := true
 			for o in _thing_tiles(str(r[0]), t):
-				if not open(o) or walls.has(key(o)) or doors.has(key(o)) or taken.has(key(o)):
+				if not _still(o) or walls.has(key(o)) or doors.has(key(o)) or taken.has(key(o)):
 					fits = false
 			if fits:
 				things[key(t)] = {"id": str(r[0]), "v": int(r[3]), "node": null, "shapes": []}
@@ -1458,14 +1555,14 @@ func set_data(d) -> void:
 					taken[key(o)] = key(t)
 				_stand_thing(key(t))
 				continue
-		lost += 1
+		_lose(str(r[0]) if _row(r, 4) else "")
 	for r in d.get("stations", []):
-		if _row(r, 3) and Pieces.kind_of(str(r[0])) == "station" and open(Vector2i(int(r[1]), int(r[2]))):
+		if _row(r, 3) and Pieces.kind_of(str(r[0])) == "station" and _still(Vector2i(int(r[1]), int(r[2]))):
 			var k := int(r[2]) * SIZE + int(r[1])
 			benches[k] = {"kind": str(r[0]), "thing": {}, "spot": {}}
 			_stand_station(k)
 		else:
-			lost += 1
+			_lose(str(r[0]) if _row(r, 3) else "")
 	# The pictures of the walls near where everybody comes out are made before the world is seen.
 	var made := 0
 	for k in _want.keys():
@@ -1476,3 +1573,49 @@ func set_data(d) -> void:
 			_make(k)
 			made += 1
 	_relight()
+
+
+## Is this tile of a save's still one to build on? On a land laid out again it may also be by the cave's door or the
+## Scrapyard now, or have a tree or a boulder on it (`solid`: that matters to what stands there, not to a floor).
+func _still(t: Vector2i, solid := true) -> bool:
+	if not open(t):
+		return false
+	if game == null or not ("relaid" in game) or not bool(game.relaid):
+		return true
+	return _zone(t) == "" and not (solid and _stands_on(t))
+
+
+func _lose(item: String) -> void:
+	lost += 1
+	if Pieces.has(item):
+		back[item] = int(back.get(item, 0)) + 1
+
+
+## The pieces that no longer fit the land go back to the players as items: into the first player's inventory, and what
+## does not fit there into chests put down by the cave (on the ground there if no chest finds room). What was said of
+## it ("" if there was nothing).
+func give_back() -> String:
+	if back.is_empty() or tools == null or players.is_empty():
+		return ""
+	var bag: Bag = tools.bag_of(0)
+	var rest: Array = []
+	var bagged := false
+	for item in back:
+		var n := int(back[item])
+		var put_in := bag.add(item, n)
+		bagged = bagged or put_in > 0
+		n -= put_in
+		while n > 0:
+			rest.append([item, mini(n, Bag.stack_of(item))])
+			n -= int(rest[-1][1])
+	back = {}
+	if rest.is_empty():
+		return "What you built that no longer fits the land is back in your inventory."
+	while not rest.is_empty():
+		var took: int = game.loot.store_by_cave(rest) if game != null and "loot" in game and game.loot != null else 0
+		if took <= 0:
+			for slot in rest:
+				game.loot.drops.drop(str(slot[0]), int(slot[1]), (Vector2(map.mouth) + Vector2(0.5, 3.5)) * TILE, false, (Vector2(map.mouth) + Vector2(0.5, 2.5)) * TILE)
+			return "What you built that no longer fits the land lies by the cave."
+		rest = rest.slice(took)
+	return "What you built that no longer fits the land is in %sa chest by the cave." % ("your inventory and " if bagged else "")

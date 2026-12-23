@@ -945,7 +945,7 @@ func _mined() -> void:
 		"it is storage, with %d slots" % (Loot.STORE_COLS * Loot.STORE_ROWS))
 	_check(not g.foes.nav.is_free(spot), "the enemies' way-finding knows it stands there")
 	var pic: Sprite2D = loot.chests[s]["sprite"]
-	var foot: Array = Art.json("loot/chest_new.json").get("foot", [])
+	var foot: Array = loot._chest_book().get("foot", [9, 20])
 	await _frames(ceili((Settle.FALL + Settle.EASE) * 60.0) + 4)
 	_check(pic.get_child_count() == 0 and is_equal_approx(pic.offset.x, -float(foot[0])) and is_equal_approx(pic.scale.x, pic.scale.y), "it has settled on its spot (22 December)")
 	_check(loot.put_down(0) == "Too near a chest", "another is not put down on top of it")

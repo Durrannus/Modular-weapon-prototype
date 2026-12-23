@@ -119,6 +119,7 @@ const RECIPES := {
 		{"key": "bedroll", "gives": "item", "id": "bedroll", "n": 1},
 		{"key": "smelter", "gives": "item", "id": "smelter", "n": 1},
 		{"key": "anvil", "gives": "item", "id": "anvil", "n": 1},
+		{"key": "chest", "gives": "item", "id": "chest", "n": 1},
 	],
 	"hand": [
 		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
@@ -131,7 +132,7 @@ static var NEEDS := {
 	"wall_wood": {"wood": 2}, "wall_stone": {"stone": 4}, "floor_plank": {"wood": 1}, "floor_stone": {"stone": 2}, "door_wood": {"wood": 6},
 	"wall_torch": {"wood": 1}, "tin_lantern": {"tin_bar": 2}, "table": {"wood": 8}, "chair": {"wood": 4},
 	"bed": {"wood": 10, "hide_small": 4, "heather": 6}, "bedroll": {"hide_small": 3, "heather": 6},
-	"smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
+	"chest": {"wood": 8, "tin_bar": 1}, "smelter": {"stone": 20, "wood": 5}, "anvil": {"tin_bar": 5, "wood": 5}, "workbench": {"wood": 10, "stone": 5},
 	"hide_pack": {"hide_small": 6, "gut": 2}, "hide_satchel": {"hide_large": 3, "gut": 2},
 	"gut_string": {"gut": 2},
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)

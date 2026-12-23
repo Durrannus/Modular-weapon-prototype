@@ -123,6 +123,7 @@ var world_save := {}            # the saved world; {} = this land is not saved (
 var swaps: Array = []           # per player: carries all four weapons, and B swaps between them
 var bare: Array = []            # per player: the weapon is taken off (version 71: empty hands)
 var new_world := false          # this world has never been played before
+var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
 var save_clock := 0.0           # seconds of play since the game last saved by itself
@@ -488,6 +489,7 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
+	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
@@ -501,13 +503,13 @@ func _ready() -> void:
 		ui.fade_color = Color(1.0, 0.98, 0.9)
 		ui.fade_in(1.2)
 		if relaid:
-			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.\n\nWorld number %d" % [WorldGen.NEWS, world_seed])
+			ui.card(str(world_save.get("name", "This world")), "This world was saved by an older version of the game, which made the land differently. %s\nIts land has been laid out again from its number: what was dug and felled in it before is gone, and its chests are full again.\nYour character has kept everything: inventory, satchel, threads and coins. So has the squad's level.%s\n\nWorld number %d" % [WorldGen.NEWS, "\n" + built_back if built_back != "" else "", world_seed])
 		elif world_save.is_empty() or new_world:
 			ui.card("The Greystone Highlands", welcome_text())
 	# A new character and a new world are on the disk from the first moment, not from the first autosave. A save
 	# that was just read is not written again until something in it changes, or until you leave.
 	for pair in _saves_now():
-		if not (pair[1] as Dictionary).get("unsaved", false):
+		if not (pair[1] as Dictionary).get("unsaved", false) and built_back == "":     # (pieces given back: both saves are written now)
 			_saved_text[str(pair[1].get("id", ""))] = _meat(pair[1])
 	save_now(false, false)
 	if not unreadable.is_empty():

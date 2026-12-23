@@ -942,6 +942,13 @@ func _lit(c: Dictionary, light: Dictionary) -> void:
 	_tint_things(c)
 
 
+## Which of chunk c's tiles stop light changed (a wall or a door somebody built: build.gd): into its shader.
+func stops_changed(c: Dictionary) -> void:
+	if c["sprite"] != null and c["sprite"].material != null:
+		(c["sprite"].material as ShaderMaterial).set_shader_parameter("tiles", ImageTexture.create_from_image(c["light"]["tiles"]))
+		_tint_things(c)
+
+
 ## The lights reaching chunk c now (the night changes which of them are lit), into its shader.
 func _lamps_of(c: Dictionary) -> void:
 	var lamps := LandLight.lamps_now(c["light"])
