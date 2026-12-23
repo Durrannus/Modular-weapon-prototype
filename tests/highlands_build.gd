@@ -90,7 +90,7 @@ func _table() -> void:
 	_check(Stations.recipe("workbench") in Stations.RECIPES["hand"] and Stations.RECIPES["hand"].size() == 1, "the workbench is made by hand, and nothing else is")
 	_check(Stations.PAGES.get("workbench") == ["", "build"] and Stations.PAGE_NAMES.has("build") and Stations.PAGE_NAMES.has("workbench:"), "the workbench has a second page, Building")
 	var build_keys: Array = Stations.new().keys_for("workbench", -1, "build")
-	_check(build_keys.size() == 14 and "chest" in build_keys and not ("workbench" in build_keys) and "wall_wood" in build_keys and "anvil" in build_keys, "which lists the other thirteen pieces and the chest (%d)" % build_keys.size())
+	_check(build_keys.size() == 16 and "well" in build_keys and "brewing_stand" in build_keys and "chest" in build_keys and not ("workbench" in build_keys) and "wall_wood" in build_keys and "anvil" in build_keys, "which lists the other fifteen pieces and the chest (%d)" % build_keys.size())
 	for bar in ["tin_bar", "copper_bar", "bronze_bar"]:
 		_check(int((Stations.NEEDS[bar] as Dictionary).get("wood", 0)) == 1, "%s: the smelter burns a piece of wood for it" % bar)
 	_check(str(Tools.NAMES.get("mallet", "")) == "Builder's Tool", "the mallet is called the Builder's Tool")

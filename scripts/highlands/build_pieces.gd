@@ -47,10 +47,13 @@ const PIECES := {
 	"smelter": {"kind": "station"},
 	"anvil": {"kind": "station"},
 	"goat_rug": {"kind": "thing", "size": [2, 1], "pic": "goat_rug", "foot": [40, 47], "at": [38, 53], "flat": true, "under": true},   # (Pip's: helpers.gd)
+	# Potions (brews.gd): the stand opens its own screen, the well fills bottles.
+	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "foot": [20, 34], "at": [25, 64], "solid": [44, 16], "block": true},
+	"well": {"kind": "thing", "size": [2, 1], "pic": "well", "foot": [40, 37], "at": [34, 71], "solid": [58, 26], "block": true},
 }
 ## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",
-	"workbench", "smelter", "anvil", "goat_rug"]
+	"workbench", "smelter", "anvil", "goat_rug", "brewing_stand", "well"]
 
 
 static func has(id: String) -> bool:

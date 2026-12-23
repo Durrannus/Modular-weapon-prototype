@@ -68,7 +68,7 @@ const SCRIPTS := {
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
-	"homes": "res://scripts/highlands/build.gd",
+	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd",
 	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
@@ -883,6 +883,15 @@ static func _build_rows() -> void:
 	_add(p, g, "An ordinary chest holds one", "loot_plan:POTION", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "A named or hidden room's chest holds two", "loot_plan:POTION_RICH", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pip sells one for, in coins", "folk:POTION_PRICE", "", 1.0, 0.0, 1000.0)
+	g = "Brewed potions"
+	_add(p, g, "Everybody always has one of each (1)", "brews:LAB_KIT", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "One works for", "brews:LASTS", "s", 10.0, 5.0, 1800.0)
+	_add(p, g, "Swiftfoot: walking is faster by", "brews:SWIFT", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Ironhide: every hit hurts less by", "brews:IRON", "%", 0.01, 0.0, 0.9)
+	_add(p, g, "Mending: health back each second", "brews:MEND", "%", 0.001, 0.0, 0.1)
+	_add(p, g, "Night-eye: map clears times as far", "brews:SIGHT", "", 0.1, 1.0, 3.0)
+	_add(p, g, "A rock hare leaves its foot", "brews:FOOT_CHANCE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Land with moor moss (next world)", "brews:MOSS_SHARE", "%", 0.05, 0.0, 1.0)
 	g = "Scrap armour"
 	_add(p, g, "Scrap helm: defence", "armour:DEFENCE/scrap_helm", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Scrap jerkin: defence", "armour:DEFENCE/scrap_jerkin", "n", 1.0, 0.0, 20.0)

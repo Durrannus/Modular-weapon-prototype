@@ -41,6 +41,7 @@ const LandLight := preload("res://scripts/highlands/land_light.gd")
 const SCREEN := Vector2(640, 360)
 const MARGIN := 10.0
 const VIEW := 80                   # the small map: tiles a side, one screen pixel each
+var sight := 1.0                     # how many times as far is seen (the Night-eye potion: brews.gd)
 const REVEAL := Vector2(22.0, 13.5)   # half the width and height of what is seen, in tiles (the screen is 40 by 22.5)
 const LOOK := 0.25                 # seconds between looks
 const TILE := 32.0                 # world units in a tile
@@ -237,15 +238,16 @@ func _middle() -> Vector2:
 ## Mark as seen the oval of land around `at` (world units).
 func reveal(at: Vector2) -> void:
 	var c := at / TILE
-	var x0 := maxi(floori(c.x - REVEAL.x), 0)
-	var x1 := mini(ceili(c.x + REVEAL.x), LandMap.SIZE - 1)
-	var y0 := maxi(floori(c.y - REVEAL.y), 0)
-	var y1 := mini(ceili(c.y + REVEAL.y), LandMap.SIZE - 1)
+	var wide := REVEAL * sight
+	var x0 := maxi(floori(c.x - wide.x), 0)
+	var x1 := mini(ceili(c.x + wide.x), LandMap.SIZE - 1)
+	var y0 := maxi(floori(c.y - wide.y), 0)
+	var y1 := mini(ceili(c.y + wide.y), LandMap.SIZE - 1)
 	for y in range(y0, y1 + 1):
-		var dy := (float(y) + 0.5 - c.y) / REVEAL.y
+		var dy := (float(y) + 0.5 - c.y) / wide.y
 		if dy * dy > 1.0:
 			continue
-		var half := REVEAL.x * sqrt(1.0 - dy * dy)
+		var half := wide.x * sqrt(1.0 - dy * dy)
 		var a := maxi(floori(c.x - half + 0.5), x0)
 		var b := mini(floori(c.x + half - 0.5), x1)
 		var row := y * LandMap.SIZE

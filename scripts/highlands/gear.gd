@@ -309,7 +309,12 @@ func boots_of(i: int) -> String:
 
 ## How fast player p walks for what is on their feet, against the usual.
 func pace(p) -> float:
-	return 1.0 + Wares.pace_of(boots_of(_who(p)))
+	return (1.0 + Wares.pace_of(boots_of(_who(p)))) * (game.brews.pace(p) if _brews() else 1.0)
+
+
+## Are there potions in this game (brews.gd: Swiftfoot and Ironhide)?
+func _brews() -> bool:
+	return game != null and "brews" in game and game.brews != null
 
 
 ## What player i wears is drawn on them (version 95): the metal worn in each place, for the player's worn layers.
@@ -346,7 +351,8 @@ func defence(i: int) -> int:
 
 ## What a hit on player p comes to through their armour.
 func armoured(p, amount: float) -> float:
-	return Armour.cut(amount, defence(_who(p)))
+	var through: float = Armour.cut(amount, defence(_who(p)))
+	return game.brews.softened(p, through) if _brews() else through
 
 
 # --- What the accessories do: asked by the player, the loot, the tools and the levels --------

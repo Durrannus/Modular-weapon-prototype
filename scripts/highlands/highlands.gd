@@ -75,6 +75,7 @@ const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
 const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
@@ -131,6 +132,7 @@ var den                         # the Hound Den's tunnels, the fallen adventurer
 var den_plan := {}              # where they are on this land (DenPlan.make)
 var gorge                       # Echo Gorge's bells, its hounds and the sealed alcove (gorge.gd); null online
 var gorge_plan := {}            # where they are on this land (GorgePlan.make)
+var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
 var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
@@ -454,6 +456,15 @@ func _ready() -> void:
 	add_child(homes)
 	if not world_save.is_empty() and not new_world:
 		homes.set_data(world_save.get("built"))
+	brews = Brews.new()
+	brews.name = "Brews"
+	brews.game = self
+	brews.map = map
+	brews.land = land
+	brews.tools = tools
+	brews.players = players
+	add_child(brews)
+	brews.setup()
 	# The night (version 73): what the dark does to the land's enemies, and the packs that hunt in it.
 	night = Night.new()
 	night.game = self
@@ -814,6 +825,8 @@ func _load_hands() -> void:
 			levels.set_perks_data(i, characters[i])
 			if gear != null:
 				gear.set_kit_data(i, characters[i])
+			if brews != null:
+				brews.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -834,6 +847,8 @@ func _character_now(i: int) -> Dictionary:
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
+	if brews != null:
+		c.merge(brews.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -1196,6 +1211,8 @@ func _physics_process(delta: float) -> void:
 	tools.tick(delta, busy)
 	if homes != null:
 		homes.tick(delta)
+	if brews != null:
+		brews.tick(delta)
 	# The world's clock goes on while it is played, and what was gathered grows back when its time comes (version 84),
 	# and felled trees too, out of everybody's sight (version 133).
 	map.age += delta

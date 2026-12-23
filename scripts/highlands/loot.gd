@@ -125,6 +125,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
 const Settle := preload("res://scripts/highlands/settle.gd")
+const Brews := preload("res://scripts/highlands/brews.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -732,6 +733,8 @@ func foe_died(e) -> void:
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
 			give(who, str(item), int(left[item]), at, 0.12)
+		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
+			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
 	# Its piece of the Warhorn: one, on the ground, while nobody carries that piece and none lies anywhere.
 	var piece := str(HORN.get(str(e.kind), "")) if elite and e.has_meta("horn") and not _horn_mended() else ""
 	if piece != "" and (squad_holds(piece) or drops.has(piece)):

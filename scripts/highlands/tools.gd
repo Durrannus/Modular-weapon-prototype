@@ -71,7 +71,7 @@ const WEAPON_SLOT := 0              # slot 1 of the bar is the weapon (version 9
 const FIRST_TOOL := 1               # ... slots 2 to 4 the tools ...
 const FIRST_ITEM := 4               # ... and slots 5 to 8 things from the inventory
 const BAR_FORM := 2                 # the bar's layout in a save ("bar"): 1 (or none) before version 96, the tools in slots 1 to 3
-const USABLE := ["potion", "chest"] + BuildPieces.ITEMS # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
+const USABLE := ["potion", "chest"] + BuildPieces.ITEMS + ["swiftfoot", "ironhide", "mending", "night_eye"] # what can go on the hotbar from the inventory (a chest to put down: version 97; base building's pieces)
 static var POTION_HEAL := 0.4       # a share of your health
 static var POTION_WAIT := 30.0      # seconds before another potion can be drunk (2 before 22 December; Darren: "used too much in the boss fight")
 static var LAB_POTIONS := 0         # the lab's: everybody always carries at least this many potions
@@ -749,6 +749,8 @@ func use(i: int) -> bool:
 			h.gained[id] = clock
 			return true
 		_:
+			if game != null and "brews" in game and game.brews != null and game.brews.drinks(id):
+				return game.brews.drink(i, id)       # (a brewed potion: brews.gd)
 			# One of base building's pieces: built on the tile you aim at (build.gd).
 			if not BuildPieces.has(id) or game == null or not ("homes" in game) or game.homes == null:
 				return false
@@ -875,6 +877,8 @@ func plants_near(from: Vector2) -> Array:
 				if map.is_picked(x, y) or Snow.snowy_px(map, Vector2(x, y)):
 					continue
 				out.append({"n": str(cl[2]), "x": x, "y": y, "class": "flower", "item": flower_of(str(cl[2]))})
+	if game != null and "brews" in game and game.brews != null:
+		out += game.brews.moss_near(from, REACH + 40.0)      # (moor moss: brews.gd)
 	return out
 
 

@@ -19,7 +19,8 @@ const BOOKS := [["tools/lumps.png", "tools/lumps.json"],      # (version 142: st
 	["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
 	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
 	["loot/gut.png", "loot/gut.json"], ["items/standins.png", "items/standins.json"],
-	["items/twice.png", "items/twice.json"], ["items/den_small.png", "items/den_small.json"], ["items/around_small.png", "items/around_small.json"]]      # (version 124: the Twice thread on the ground, Rattlecrown's own rings)
+	["items/twice.png", "items/twice.json"], ["items/den_small.png", "items/den_small.json"], ["items/around_small.png", "items/around_small.json"],
+	["items/potions_small.png", "items/potions_small.json"]]      # (version 124: the Twice thread on the ground, Rattlecrown's own rings)
 
 
 ## [the sheet, what its book says about the picture], or [] if neither sheet has it.
