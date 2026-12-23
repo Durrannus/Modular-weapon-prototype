@@ -230,8 +230,9 @@ func _try_next() -> bool:
 		_drop_peer()
 		var p := ENetMultiplayerPeer.new()
 		# (From the usual port when it is free, so that a friend's knock at this computer's door finds this very
-		# connection; another copy of the game here may have it already.)
-		if p.create_client(t["at"], t["port"], 0, 0, 0, port) != OK:
+		# connection; another copy of the game here may have it already, or be the one this copy is looking for.)
+		var here: bool = t["at"] in ["127.0.0.1", "localhost", "::1"] or t["at"] in IP.get_local_addresses()
+		if here or p.create_client(t["at"], t["port"], 0, 0, 0, port) != OK:
 			p = ENetMultiplayerPeer.new()
 			if p.create_client(t["at"], t["port"]) != OK:
 				t["said"] = "no answer"

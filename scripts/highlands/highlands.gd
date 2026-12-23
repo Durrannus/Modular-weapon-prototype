@@ -204,6 +204,9 @@ var new_world := false          # this world has never been played before
 var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
+var from_online := false         # made as an online game. NOTHING of it is ever written to this computer's saves (it holds the
+                                 # friend's character too, and their "character_1" is not yours): asked of the game itself
+                                 # and not of the session, which is gone by the time the land is taken down.
 var save_clock := 0.0           # seconds of play since the game last saved by itself
 var save_note := 0.0            # seconds the word on the screen still has
 var save_word := ""             # "Saved", or what went wrong
@@ -232,6 +235,7 @@ var _laid := 0                  # the land's mark (`LandMap.mark()`) as `lay_lan
 
 
 func begin() -> void:
+	from_online = from_online or Net.online()
 	if _begun:
 		return
 	_begun = true
@@ -1199,7 +1203,7 @@ static func _meat(d: Dictionary) -> String:
 ## Returns false if something could not be written (the screen then says so, and the file that was there is left
 ## as it was).
 func save_now(leaving := false, tell := true) -> bool:
-	if Net.online() or tools == null or loot == null or levels == null or map == null:
+	if from_online or Net.online() or tools == null or loot == null or levels == null or map == null:
 		return true
 	var now := Time.get_unix_time_from_system()
 	var wrote := false

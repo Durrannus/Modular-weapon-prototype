@@ -17,6 +17,7 @@ signal pick(kind: String)    # "host" or "join": the player picks who they are f
 ## the cursor's pale gold, a small diamond each side). The Buttons, the address field and what they do are as
 ## before. A on a controller presses the focused button since this version (before, only keys did).
 
+const NOT_KEPT := "Nothing is saved online yet: your character and your world stay as they are now."
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
@@ -150,7 +151,7 @@ func _show(v: String) -> void:
 			_button("Join a game", func(): pick.emit("join"))
 			_button("Back", func(): back.emit())
 		"host":
-			info.text = _who_line()
+			info.text = _who_line() + "\n" + NOT_KEPT
 			_steps_box()
 			_code_line("YOUR CODE: SEND IT TO YOUR FRIEND")
 			start_buttons = [_button("Play the Highlands together", func(): session.start("highlands", session.world))]
@@ -168,7 +169,7 @@ func _show(v: String) -> void:
 			_button("Back", func(): _show("host"))
 			first = address_box
 		"join":
-			info.text = _who_line() + "\nType or paste the code on your friend's screen."
+			info.text = _who_line() + "\n" + NOT_KEPT + "\nType or paste the code on your friend's screen."
 			_field("Your friend's code, such as 4D8G-4HD0-R2M0-250Y", _saved_address(), func(): _join())
 			_button("Paste", _paste)
 			join_button = _button("Join", _join)
