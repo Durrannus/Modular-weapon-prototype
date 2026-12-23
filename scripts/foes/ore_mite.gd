@@ -114,7 +114,7 @@ func _anim() -> Array:
 
 
 func _art_info() -> Dictionary:
-	return Art.json(ITS_BOOK).get("actors", {}).get(kind, {})
+	return actors_of(ITS_BOOK).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:

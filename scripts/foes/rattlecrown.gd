@@ -966,6 +966,11 @@ func _move_now() -> Array:             # [move, seconds into it, loops, over how
 	return ["idle", mode_age, true, 0.0]
 
 
+## He is always drawn: his room is small and his moves reach far.
+func far_off() -> bool:
+	return false
+
+
 func _sprite() -> Dictionary:
 	var m := _move_now()
 	var move := str(m[0])

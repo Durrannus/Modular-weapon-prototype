@@ -775,11 +775,24 @@ func _sprite() -> Dictionary:
 	return {"tex": tex, "glow": glow, "frames": int(strip["frames"]), "frame": frame, "origin": seen[2], "flip": bool(seen[1]), "anim": anim, "shown": shown}
 
 
+var _sprite_kept := {}
+var _sprite_at := -1       # the frame it was worked out in
+
+## `_sprite()`, worked out once a frame: the glow, an elite's rim and the body are drawn from the same one.
+func _sprite_now() -> Dictionary:
+	var now := Engine.get_process_frames()
+	if _sprite_at != now:
+		_sprite_at = now
+		_sprite_kept = _sprite()
+	return _sprite_kept
+
+
 var _glow: Node2D
 
 ## Eyes, embers and runes on the sprite stay bright in the dark (see glow.gd).
 func _update_glow() -> void:
-	var sp := _sprite()
+	_sprite_at = -1
+	var sp := _sprite_now()
 	var tex: Texture2D = sp.get("glow")
 	if tex == null and _glow == null:
 		return
@@ -985,7 +998,7 @@ func _draw() -> void:
 		c = Color.WHITE
 
 	_draw_shadow()
-	var sp := _sprite()
+	var sp := _sprite_now()
 	if sp.is_empty():
 		_draw_shape(c)
 	else:

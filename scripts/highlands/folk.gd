@@ -104,6 +104,7 @@ const SMOKE_LIFE := 36.0           # seconds a puff of it lasts (the art's own p
 const COLUMN_EVERY := 0.5          # a new puff in each strand this often
 const COLUMN_RISE := 7.0           # art pixels a second, so it stands about 250 art pixels tall (the art's own rises 6)
 const COLUMN_SPREAD := Vector3(4.0, 1.4, 22.0)   # the side strands start this far out (art pixels), move out this much a second, up to this
+const STRANDS := [[-2, 0.0], [0, 0.3], [2, 0.45], [-1, 0.6], [1, 0.8]]   # its five strands, middle 0: which, and how far into a beat it makes its puff
 const COLUMN_AGES := [0.0, 1.0, 4.0]   # a puff is the art's fresh one, then opened, then wide from these ages; it breaks up for the last fifth of its life
 const SMOKE_THIN := 0.4            # how much of the column shows while somebody stands in it (it is drawn over them)
 ## THE NEW LOOK'S SMOKE (version 134, Darren 18 December: "The smoke needs updated at pips cage area", then "Yep" to the
@@ -1479,7 +1480,8 @@ func tick(delta: float) -> void:
 	if smoke != null:
 		smoke.visible = smoking()
 		if smoke.visible:
-			smoke.queue_redraw()
+			if smoke_near():
+				smoke.queue_redraw()
 			# Nobody is lost in it: while somebody stands in the column it thins to see-through (looks only).
 			var thin := 1.0 if players.any(func(q): return is_instance_valid(q) and in_smoke(q.global_position)) else 0.0
 			smoke.modulate.a = move_toward(smoke.modulate.a, lerpf(1.0, SMOKE_THIN, thin), delta * 3.0)
@@ -1643,6 +1645,16 @@ func _draw_puffs(ci: CanvasItem, foot: Vector2, px: float, list: Array) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Can any of the column be on the screen? (About 130 puffs are placed and drawn for it, so only then.)
+func smoke_near() -> bool:
+	if smoke == null or not smoke.is_inside_tree():
+		return false
+	var on := smoke.get_global_transform_with_canvas()
+	var tall := (COLUMN_RISE * SMOKE_LIFE + 40.0) * UNIT
+	var out := (1.5 * SMOKE_LIFE + COLUMN_SPREAD.z + 40.0) * UNIT
+	return smoke.get_viewport_rect().grow(32.0).intersects(on * Rect2(-out, -tall, out * 2.0, tall + 40.0 * UNIT))
+
+
 func draw_plume(ci: CanvasItem) -> void:
 	# Embers first, under the smoke: while the fire burns, a few sparks in its own colours go up off it, a pixel each,
 	# and die out within about 20 pixels.
@@ -1705,13 +1717,14 @@ func column(now: float, until := INF) -> Array:
 	var ages: Array = smoke_book().get("ages_at_s", [])
 	var up := UNIT / smoke_px()       # (1 in the old look, 2.5 in the new)
 	var all: Array = []
-	for j in [-2, -1, 0, 1, 2]:
-		var phase: float = COLUMN_EVERY * float([0.0, 0.6, 0.3, 0.8, 0.45][j + 2])
-		var newest := floori((minf(now, until) - phase) / COLUMN_EVERY)
-		var oldest := floori((now - SMOKE_LIFE - phase) / COLUMN_EVERY) + 1
-		for k in range(oldest, newest + 1):
-			var age := now - (float(k) * COLUMN_EVERY + phase)
-			if age < 0.0 or age >= SMOKE_LIFE:
+	var newest := ceili(minf(now, until) / COLUMN_EVERY)
+	var oldest := floori((now - SMOKE_LIFE) / COLUMN_EVERY) - 1
+	for k in range(oldest, newest + 1):
+		for s in STRANDS:              # (in the order their puffs are made, so the list comes out oldest first)
+			var j: int = s[0]
+			var made := float(k) * COLUMN_EVERY + COLUMN_EVERY * float(s[1])
+			var age := now - made
+			if age < 0.0 or age >= SMOKE_LIFE or made > until:
 				continue
 			if j != 0 and posmod(k * 7 + j * 3, 5 if absi(j) == 1 else 3) == 0:
 				continue
@@ -1728,10 +1741,7 @@ func column(now: float, until := INF) -> Array:
 							frame = n
 			var out := float(j) * 0.5 * minf(COLUMN_SPREAD.x + COLUMN_SPREAD.y * age, COLUMN_SPREAD.z)
 			var at := (Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age) * up).round()
-			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3), age])
-	all.sort_custom(func(a, b): return float(a[4]) > float(b[4]))
-	for q in all:
-		q.resize(4)
+			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3)])
 	return all
 
 

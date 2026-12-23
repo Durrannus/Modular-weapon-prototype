@@ -448,8 +448,61 @@ func _land() -> void:
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / float(maxi(ticks, 1))
 	_check(in_rock == 0, "in long scraps no creature ends up in the rock (%d times)" % in_rock)
 	print("      long scraps with the creatures: %.2f ms a tick" % ms)
+	await _unseen(g)
 	g.queue_free()
 	await _frames(3)
+
+
+## What stands well off the screen keeps the picture it had, and is drawn afresh before any of it can be seen (the pace
+## of a fight: foe.gd `far_off`). The same for the Roost's smoke (folk.gd `smoke_near`).
+func _unseen(g) -> void:
+	var foes = g.foes
+	var gr := _nearest(foes, g.player.global_position, "boar")
+	if gr.is_empty():
+		return
+	var home: Vector2 = (gr["home"] as Vector2) * TILE
+	_go_to(g, home + Vector2(1100, 0))
+	await _wait(func(): return foes.packs.has(int(gr["id"])), 600)
+	await _frames(3)
+	var still := 0
+	var fresh := 0
+	var late := 0
+	for step in 150:
+		g.player.global_position = home + Vector2(1100.0 - 8.0 * float(step), 0)
+		g.rig.snap()
+		await process_frame                       # (the foes have had their turn when the next frame starts)
+		var now := Engine.get_process_frames() - 1
+		var view: Rect2 = g.rig.view_rect()
+		for id in foes.packs:
+			for e in foes.packs[id].living():
+				var up: bool = e._sprite_at >= now
+				if view.grow(120.0).has_point(e.global_position):
+					fresh += 1
+					late += 0 if up else 1
+				elif not view.grow(260.0).has_point(e.global_position) and not up:
+					still += 1
+	_check(still > 0, "foes well off the screen are not drawn afresh (%d times)" % still)
+	_check(fresh > 0 and late == 0, "and every one is before it comes into view (%d times, %d late)" % [fresh, late])
+	# Which way one is seen from is still followed out there: Flank goes by it.
+	var gob = Make.make("goblin")
+	g.world.add_child(gob)
+	gob.global_position = g.player.global_position + Vector2(2000, 0)
+	gob.set_physics_process(false)
+	gob.facing = Vector2.UP
+	await _frames(3)
+	_check(gob.far_off() and gob.back_now, "a goblin out of sight still turns its back")
+	gob.facing = Vector2.DOWN
+	await _frames(3)
+	_check(gob.far_off() and not gob.back_now, "and turns round again")
+	gob.queue_free()
+	if g.folk.smoke == null:
+		return
+	var foot: Vector2 = g.folk.smoke_feet()
+	for row in [[Vector2(0, 0), true], [Vector2(0, 250), true], [Vector2(0, 700), false], [Vector2(0, -600), true], [Vector2(-560, 0), true], [Vector2(1500, 0), false]]:
+		g.player.global_position = foot + row[0]
+		g.rig.snap()
+		await _frames(3)
+		_check(g.folk.smoke_near() == row[1], "the Roost's smoke is %s %s from its foot" % ["drawn" if row[1] else "left alone", row[0]])
 
 
 # --- Pictures --------------------------------------------------------------------------------

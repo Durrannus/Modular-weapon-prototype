@@ -125,7 +125,7 @@ func _art_info() -> Dictionary:
 	var p := painted_info()
 	if not p.is_empty():
 		return p
-	return Art.json(MOOR_BOOK).get("actors", {}).get(kind, {})
+	return actors_of(MOOR_BOOK).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:
@@ -143,7 +143,7 @@ const PAINTED_BOOK := "foes/painted_wild.json"
 func painted_info() -> Dictionary:
 	if not PAINTED:
 		return {}
-	var actors: Dictionary = Art.json(PAINTED_BOOK).get("actors", {})
+	var actors := actors_of(PAINTED_BOOK)
 	if _own % 2 == 1 and actors.has(kind + "_b"):
 		return actors[kind + "_b"]
 	return actors.get(kind, {})

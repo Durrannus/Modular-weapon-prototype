@@ -115,7 +115,7 @@ func _art_info() -> Dictionary:
 	var p := painted_info()      # the painted look's still (creature.gd, version 129)
 	if not p.is_empty():
 		return p
-	return Art.json(WILD_BOOK).get("actors", {}).get(kind, {})
+	return actors_of(WILD_BOOK).get(kind, {})
 
 
 func _art_tex(anim: String) -> Texture2D:
