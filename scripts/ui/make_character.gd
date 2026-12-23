@@ -44,6 +44,8 @@ const HOLD_NEXT := 0.09
 var inputs: Array = []        # the players' controls, as the start screens have them
 var who := 0                  # whose character this is
 var look := {}
+var own_look := {}            # the look from before the last surprises, and what the last one gave
+var chance_look := {}
 var called := ""              # the name so far
 var instead := "Character"    # what an empty name becomes ("Character 3")
 var heading := "NEW CHARACTER"
@@ -202,7 +204,9 @@ func _pad(b: InputEventJoypadButton) -> void:
 	match b.button_index:
 		JOY_BUTTON_A: accept()
 		JOY_BUTTON_B: go_back()
-		JOY_BUTTON_X: take_back()
+		JOY_BUTTON_X:
+			if not undo_chance():
+				take_back()
 		JOY_BUTTON_Y: other_page() if typing else by_chance()
 		JOY_BUTTON_LEFT_SHOULDER: turn_by(-1)
 		JOY_BUTTON_RIGHT_SHOULDER: turn_by(1)
@@ -226,6 +230,16 @@ func _key(k: InputEventKey) -> void:
 	if arrows.has(k.physical_keycode):
 		step(arrows[k.physical_keycode])
 		return
+	# On the name whoever types is typing the name, W, A, S, D, Q, E and R as well. (Not a key still held from the row
+	# they came from.)
+	if on() == "name" and (k.unicode > 32 or (k.physical_keycode == KEY_BACKSPACE and called != "")):
+		if not k.is_echo():
+			open_letters()
+			if k.physical_keycode == KEY_BACKSPACE:
+				take_back()
+			else:
+				add_letter(char(k.unicode))
+		return
 	match k.physical_keycode:
 		KEY_W: step(Vector2i.UP)
 		KEY_S: step(Vector2i.DOWN)
@@ -234,6 +248,7 @@ func _key(k: InputEventKey) -> void:
 		KEY_Q: turn_by(-1)
 		KEY_E: turn_by(1)
 		KEY_R: by_chance()
+		KEY_Z: undo_chance()
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			if not k.is_echo():
 				accept()
@@ -293,9 +308,7 @@ func accept() -> void:
 		return
 	match on():
 		"name":
-			typing = true
-			page = 0 if called == "" else 1
-			key_at = 0
+			open_letters()
 			Sfx.play(self, "click", -12.0)
 		"chance": by_chance()
 		"done": finish()
@@ -323,15 +336,40 @@ func turn_by(way: int) -> void:
 
 ## Another look by chance, of the same body (the name stays).
 func by_chance() -> void:
+	if not can_undo():
+		own_look = look.duplicate()
 	look = Look.by_chance(body(), dice)
+	chance_look = look.duplicate()
 	Look.keep_only([look])
 	Sfx.play(self, "click", -10.0, 1.1)
+
+
+## Is this look the dice's, untouched, so that the one picked by hand can come back?
+func can_undo() -> bool:
+	return not own_look.is_empty() and look == chance_look
+
+
+## Brings back the look from before the surprise, however many surprises there were. False when there is none.
+func undo_chance() -> bool:
+	if typing or not can_undo():
+		return false
+	look = own_look
+	own_look = {}
+	Look.keep_only([look])
+	Sfx.play(self, "click", -10.0, 0.8)
+	return true
 
 
 # --- The letters ----------------------------------------------------------------------------------
 
 ## The keys under the letters: [what it does, its words, how many letters wide].
 const UNDER := [["space", "space", 2], ["page", "", 2], ["back", "del", 1], ["ok", "OK", 2]]
+
+
+func open_letters() -> void:
+	typing = true
+	page = 0 if called == "" else 1
+	key_at = 0
 
 
 func letters() -> String:
@@ -458,8 +496,10 @@ func foot_items() -> Array:
 			"name": a = "letters"
 			"chance": a = "surprise me"
 			"done": a = "done"
-		return [["pad_a", a], ["pad_lb", ""], ["pad_rb", "turn"], ["pad_y", "surprise me"], ["pad_start", "done"], ["pad_b", "back"]]
-	return [["", "Arrows: choose"], ["", "Q / E: turn"], ["", "R: surprise me"], ["", "Enter: %s" % ("done" if on() == "done" else "pick")], ["", "Esc: back"]]
+		return [["pad_a", a], ["pad_lb", ""], ["pad_rb", "turn"], ["pad_y", "surprise me"]] + ([["pad_x", "undo"]] if can_undo() else []) + [["pad_start", "done"], ["pad_b", "back"]]
+	if on() == "name":
+		return [["", "Type the name"], ["", "Arrows: choose"], ["", "Esc: back"]]
+	return [["", "Arrows: choose"], ["", "Q / E: turn"], ["", "R: surprise me"]] + ([["", "Z: undo"]] if can_undo() else []) + [["", "Enter: %s" % ("done" if on() == "done" else "pick")], ["", "Esc: back"]]
 
 
 ## The character, large, walking on the spot, its name over its head.
