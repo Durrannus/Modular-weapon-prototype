@@ -313,7 +313,7 @@ static var HAMMER_SHAPES := {
 	# tenth). Like the greatsword: the old hold-to-charge slam is gone.
 	"sledge": {"name": "Sledge", "chain": ["maul_swing", "maul_swing", "maul_slam"],
 		"damage": 4.2, "speed": 0.3, "reach": 1.0, "impact": 1.7, "swing_move": 0.45, "mods": {"knock": 0.8},
-		"desc": "Swing, swing, slam: enormous blows, the slowest and hardest there are, with the biggest slam. You walk at half speed while swinging."},
+		"desc": "Swing, swing, slam: the slowest and hardest blows there are, with the biggest slam. You walk at half speed while swinging."},
 	# Like the dagger.
 	"mallet": {"name": "Mallet", "chain": ["maul_swing", "maul_swing", "maul_slam"],
 		"damage": 1.2, "speed": 1.0, "reach": 0.65, "impact": 0.7, "swing_move": 1.0, "mods": {"knock": -0.5},

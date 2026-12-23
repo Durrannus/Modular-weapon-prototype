@@ -570,6 +570,7 @@ func _saved() -> void:
 	# Open and the key taken.
 	var done := {"quarry": {"stage": 3, "spent": [0, 1, 3], "kegs": [], "key": true}}
 	g = _game(WORLD, 1, false, done)
+	g.tools.bag_of(0).put_back(Quarry.KEY)      # (in their inventory: with nobody carrying it, it is back on its hook, watchpost.gd)
 	await _frames(8)
 	q = g.quarry
 	p = g.players[0]
