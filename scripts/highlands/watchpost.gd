@@ -13,8 +13,8 @@ extends Node2D
 ##   - the caravan is the elite slinger, two goblin warriors and a war dog, with a cart of scrap. They pack up when
 ##     the dark comes (never in a fight: they finish it, then go), walk off and drag the cart with them, and are back
 ##     in the morning, unless somebody stands about there: then they walk in once the way they come by is out of sight.
-##   - with its elite beaten the caravan stays away while the squad has the bell or the horn. If the bell is ever
-##     missing (the horn cracked when Rattlecrown fell, or whoever carried the bell is not playing) it camps there
+##   - with its elite beaten the caravan stays away while the squad has the bell or the horn, until the horn is blown
+##     (the Bible: then it "comes back ... with a new bell elite"). If the bell is ever missing (the horn cracked when Rattlecrown fell, or whoever carried the bell is not playing) it camps there
 ##     again the next morning, so the horn can always be made.
 ##   - the ghost only walks with somebody near, waits when you fall behind, and shows you a thing only when you are
 ##     there to see it. Seen once, the journal and the cellar's door stay, by day too, for the whole world.
@@ -391,7 +391,11 @@ func wants_back() -> bool:
 		return true
 	if game == null or not ("loot" in game) or game.loot == null:
 		return false
-	return not (game.loot._horn_mended() or game.loot.squad_holds(BELL) or game.loot.drops.has(BELL))
+	if game.loot.squad_holds(BELL) or game.loot.drops.has(BELL):
+		return false
+	# "The caravan comes back after the horn is blown, with a new bell elite; until then it is gone once beaten."
+	var blown: bool = "crown" in game and game.crown != null and bool(game.crown.gate_open)
+	return blown or not game.loot._horn_mended()
 
 
 ## How things stand as a world opens: camped by day, gone in the dark.

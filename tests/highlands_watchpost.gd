@@ -330,6 +330,9 @@ func _back() -> void:
 	g.tools.bag_of(0).take("horn_bell", 1)
 	g.crown.horn = true
 	_check(not q.wants_back(), "(and while the squad has the horn)")
+	g.crown.gate_open = true
+	_check(q.wants_back(), "the horn blown, it comes back")
+	g.crown.gate_open = false
 	g.crown.horn = false
 	await _frames(20)
 	_check(q.state == "camp" and not q.beaten and not (q._foes().fallen.has(q.group)), "with the horn cracked and no bell anywhere, it camps there again: the horn can always be made")
