@@ -1049,6 +1049,8 @@ Inside a menu, A, B, X, Y and the cross are still the menu's own.
 
 **The Scrapyard's heaps** are no longer the same picture twice side by side: every other one is turned round.
 
+**The Shale Wyrm's acid** hurts the same where two pools lie over each other. Now and then it hurt twice as fast there.
+
 **The checks.** `tests/run.sh` runs the suites that hold the game to a time (`highlands_snow`, `highlands_foes`,
 `highlands_potions`) one by one after the others, so they measure the game and not the other suites.
 

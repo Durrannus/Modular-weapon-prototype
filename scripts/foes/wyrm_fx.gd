@@ -168,6 +168,7 @@ class Pool extends Node2D:
 	var damage := 2.5
 	var t := 0.0
 	var _next := {}                    # player index -> seconds until it bites them again
+	static var _bit := {}              # player index -> the tick any pool last bit them: two lying over each other hurt as one
 	var flip := false
 	var wide := Vector2.ONE            # each lies a little differently: its size, each way
 	var ahead := 0                     # and which of its pictures it began with
@@ -198,6 +199,10 @@ class Pool extends Node2D:
 			var k: int = p.get_instance_id()
 			_next[k] = maxf(float(_next.get(k, 0.12)) - delta, 0.0)
 			if float(_next[k]) <= 0.0 and p.invuln <= 0.0 and holds(p.global_position + Vector2(0, SORT)):
+				var now := Engine.get_physics_frames()
+				if now - int(_bit.get(k, -100000)) < int(every * Engine.physics_ticks_per_second) - 1:
+					continue
+				_bit[k] = now
 				_next[k] = every
 				p.take_share(damage)
 				Sfx.play(p, "squish", -20.0, 1.5)
