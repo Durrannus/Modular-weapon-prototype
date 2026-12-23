@@ -297,6 +297,12 @@ func _screen() -> void:
 	var was: Dictionary = m.look.duplicate()
 	_tap(m, JOY_BUTTON_Y)
 	_check(m.look != was and m.body() == "woman" and m.name_now() == "Bree", "Y surprises: another look, the same body and name")
+	_check(["pad_x", "undo"] in m.foot_items(), "(and says that X undoes it)")
+	_tap(m, JOY_BUTTON_Y)
+	_tap(m, JOY_BUTTON_X)
+	_check(m.look == was and m.name_now() == "Bree" and not ["pad_x", "undo"] in m.foot_items(), "X brings back the look picked by hand, after two surprises as well")
+	_tap(m, JOY_BUTTON_X)
+	_check(m.look == was, "(once)")
 	# A direction held goes on by itself, let go it stops.
 	m.row = 0
 	_press(m, JOY_BUTTON_DPAD_DOWN)
@@ -330,17 +336,58 @@ func _screen() -> void:
 	_key(m, KEY_BACKSPACE)
 	_key(m, KEY_ENTER)
 	_check(m.name_now() == "Wren of Dee" and not m.typing, "Backspace takes back, Enter closes")
-	_key(m, KEY_S)
-	_key(m, KEY_D)
-	_check(m.body() == "woman", "S and D: down and right")
+	_key(m, KEY_DOWN)
+	_key(m, KEY_D, "d")
+	_check(m.body() == "woman", "down, and D: right")
 	was = m.look.duplicate()
-	_key(m, KEY_R)
-	_key(m, KEY_E)
+	_key(m, KEY_R, "r")
+	_key(m, KEY_E, "e")
 	_check(m.look != was and m.turn == 1, "R surprises, E turns")
+	_check(m.name_now() == "Wren of Dee", "and the name that was typed stays")
+	_key(m, KEY_Z, "z")
+	_check(m.look == was, "Z undoes the surprise")
+	_key(m, KEY_R)
+	m.choose("hair", 1)
+	var by_hand: Dictionary = m.look.duplicate()
+	_key(m, KEY_Z)
+	_check(m.look == by_hand, "not once something was picked by hand after it")
 	await _frames(2)
 	for s in m.spots:
 		_check((s[0] as Rect2).position.x >= 0.0 and Rect2(Vector2.ZERO, Maker.SCREEN).encloses(s[0]), "(the mouse's \"%s\" is on the screen)" % s[1]) if s[1] in ["row", "body"] else null
 	_check(["row", "less", "more", "choice", "body"].all(func(w): return m.spots.any(func(s): return s[1] == w)), "the mouse has the rows, their arrows, the choices and the character")
+	m.queue_free()
+	await _frames(1)
+
+	# On the name, whoever just types is typing the name.
+	for first in "qErRwasd7":
+		m = _maker()
+		was = m.look.duplicate()
+		var key: Key = KEY_7 if first == "7" else (KEY_A + "ABCDEFGHIJKLMNOPQRSTUVWXYZ".find(first.to_upper())) as Key
+		_key(m, key, first)
+		_key(m, KEY_R, "r")
+		_check(m.called == first + "r" and m.typing and m.look == was and m.turn == 0 and m.on() == "name", "on the Name row \"%s\" starts the name with that letter, and nothing else happens (\"%s\")" % [first, m.called])
+		m.queue_free()
+		await _frames(1)
+	m = _maker()
+	for ch in "Q7":
+		_key(m, KEY_Q if ch == "Q" else KEY_7, ch)
+	_key(m, KEY_ENTER)
+	_key(m, KEY_X, "x")
+	_check(m.name_now() == "Q7x", "typing again later goes on from the name there is")
+	_key(m, KEY_ENTER)
+	_key(m, KEY_BACKSPACE)
+	_check(m.name_now() == "Q7" and m.typing, "and Backspace there takes a letter back")
+	_key(m, KEY_ENTER)
+	_key(m, KEY_DOWN)
+	_check(m.on() == "body", "the arrows still leave the row")
+	var held_key := InputEventKey.new()
+	held_key.physical_keycode = KEY_W
+	held_key.unicode = "w".unicode_at(0)
+	held_key.pressed = true
+	m._input(held_key)
+	held_key.echo = true
+	m._input(held_key)
+	_check(m.on() == "name" and m.name_now() == "Q7" and not m.typing, "a W still held from the row below writes nothing")
 	m.queue_free()
 	await _frames(1)
 
