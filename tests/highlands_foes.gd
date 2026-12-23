@@ -228,7 +228,7 @@ func _plans() -> void:
 			if "shaman" in kinds and bool(g["members"][0][1]):
 				_check(at.distance_to(yard_at) < FoePlan.SCRAP_REACH, "seed %d: the elite shaman holds a place in the goblin ground" % seed_value)
 			if str(g["site"]) == "watchpost":
-				_check(kinds == ["hound", "hound", "hound"], "seed %d: hounds den at the Watchpost" % seed_value)
+				_check(kinds == ["slinger", "goblin", "goblin", "scrap_hound"] and bool(g["members"][0][1]) and bool(g.get("horn", false)), "seed %d: the scrap caravan camps at the Watchpost, its elite slinger with a piece of the horn" % seed_value)
 			if str(g["site"]) == "quarry":
 				_check(g["members"][0] == ["scrap_brute", true], "seed %d: the elite Scrap Brute guards the Old Quarry" % seed_value)
 			for mm in g["members"]:
@@ -280,7 +280,7 @@ func _plans() -> void:
 			var where_ok := true
 			for g in plan:
 				for mm in g["members"]:
-					if str(mm[0]) == "goblin":
+					if str(mm[0]) == "goblin" and str(g["site"]) != "watchpost":      # (the caravan's two are their own)
 						warriors += 1
 						if bool(mm[1]) or str(g["what"]) != "goblins" or (g["home"] as Vector2).distance_to(yard) >= FoePlan.SCRAP_REACH or str(g["site"]) in ["quarry", "roost", "den", "watchpost"]:
 							where_ok = false
@@ -1977,7 +1977,7 @@ func _shots() -> void:
 	var foes = g.foes
 	_plan_picture(g.map, foes.plan)
 	var n := 0
-	for want in [["hounds", "", false], ["goblins", "", false], ["hounds", "watchpost", false], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
+	for want in [["hounds", "", false], ["goblins", "", false], ["goblins", "watchpost", true], ["goblins", "quarry", true], ["hounds", "", true], ["goblins", "", true]]:
 		for gr in _groups(foes, q.global_position, str(want[0]), str(want[1]), bool(want[2])):
 			n += 1
 			var home: Vector2 = (gr["home"] as Vector2) * TILE

@@ -711,7 +711,7 @@ func _guarded() -> void:
 	_check(foes.packs.has(group), "(they are on the land)")
 	foes.packs[group].alert = true
 	_check(folk.cannot_travel() == "Not while enemies are after you", "nobody travels while an enemy is after them")
-	_check(folk.mend(0) and folk.lit("watchpost") and foes.quiet.has(group), "the stone can be mended all the same, and then it keeps its place")
+	_check(folk.mend(0) and folk.lit("watchpost") and not foes.quiet.has(group), "the stone can be mended all the same (and by day the caravan keeps its place)")
 	await _wait(func(): return not folk.mending, 120)
 	foes.packs[group].alert = true
 	_check(not folk.go(folk.forge_spot(), 0) and not folk.travelling(), "the lit stone will not take you while they are after you")
@@ -726,7 +726,7 @@ func _guarded() -> void:
 	_check(folk.cannot_travel() == "" and folk.go(folk.forge_spot(), 0), "once it is over, it does")
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.forge_spot()) < 4.0, "(to the forge)")
-	# Nobody comes back to live at the Watchpost.
+	# The caravan beaten, and its bell with the squad or on the ground, nobody comes back to the Watchpost.
 	await _wait(func(): return not foes.packs.has(group), 240)
 	_check(not foes.packs.has(group), "(far away, the Watchpost's band is put away)")
 	foes.fallen.erase(group)

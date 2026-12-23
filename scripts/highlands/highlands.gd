@@ -70,6 +70,8 @@ const Stations := preload("res://scripts/highlands/stations.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
+const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
+const Watchpost := preload("res://scripts/highlands/watchpost.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -109,6 +111,8 @@ var finds                       # the Wider and Split threads and the Shale Limb
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
 var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd); null online
 var quarry_plan := {}           # where they are on this land (QuarryPlan.make)
+var watchpost                   # the Keeper's Watchpost's caravan, ghost, journal and cellar (watchpost.gd); null online
+var watchpost_plan := {}        # where they are on this land (WatchpostPlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -190,7 +194,8 @@ func lay_land() -> void:
 	folk_plan = FolkPlan.make(map, groups, chest_plan)
 	if not Net.online():
 		quarry_plan = QuarryPlan.make(map, chest_plan, folk_plan)     # (the Old Quarry's shrine, rockfall, kegs and hut)
-	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan))     # (the keepers' finds, version 110: clear of the chests and the waystone)
+		watchpost_plan = WatchpostPlan.make(map, chest_plan, folk_plan)     # (the Watchpost's ruin, camp and cellar)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -201,6 +206,7 @@ func lay_land() -> void:
 		if crown_plan.get("ok", false):
 			chest_plan.append_array(crown_plan["chests"])
 		QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
+		WatchpostPlan.stamp(map, watchpost_plan)     # (after the Quarry's: its cellar's veil has the next number)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -453,6 +459,15 @@ func _ready() -> void:
 		add_child(quarry)
 		quarry.setup(quarry_plan)
 		quarry.set_world_data(world_save)
+		watchpost = Watchpost.new()
+		watchpost.name = "Watchpost"
+		watchpost.game = self
+		watchpost.map = map
+		watchpost.world = world
+		watchpost.players = players
+		add_child(watchpost)
+		watchpost.setup(watchpost_plan)
+		watchpost.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -489,6 +504,8 @@ func _ready() -> void:
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
 	_load_hands()
+	if watchpost != null:
+		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
@@ -745,6 +762,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(crown.world_data(), true)
 	if quarry != null:
 		world_save.merge(quarry.world_data(), true)
+	if watchpost != null:
+		world_save.merge(watchpost.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1086,6 +1105,8 @@ func _physics_process(delta: float) -> void:
 		crown.tick(delta)
 	if quarry != null:
 		quarry.tick(delta)
+	if watchpost != null:
+		watchpost.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

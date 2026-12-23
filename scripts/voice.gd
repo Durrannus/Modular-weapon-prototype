@@ -40,7 +40,7 @@ const LINES := {
 		"text": "That's no ordinary fire. It feeds on memory... and it's been hungry a long time."},
 	"smith_watchpost": {"who": "The smith", "db": 6.6, "when": "Night hint about the Watchpost", "in": "folk.gd, the first night you come home to him",
 		"text": "The old watchtower on the ridge... go after dark. Some things there only show themselves at night."},
-	"smith_journal": {"who": "The smith", "db": 3.3, "when": "You bring back his journal", "in": "not yet: the journal is not in the game",
+	"smith_journal": {"who": "The smith", "db": 3.3, "when": "You bring back his journal", "in": "watchpost.gd, when the keeper's journal is handed to him",
 		"text": "...That's my hand. They broke it so he could never have it. I told them one day we'd need it to stop him. They didn't listen."},
 	"smith_crown_thread": {"who": "The smith", "db": 0.2, "when": "You bring back Rattlecrown's crown (the Twice thread)", "in": "folk.gd, as you leave the forge after handing it in",
 		"text": "Where did you find... that's a thread. One of the forge's own. Bind its essence into your weapon, and its power becomes yours. The keepers tore them out so no one could wield that kind of strength. But there are more out there, and he's searching for them too. Find them first, or this land won't survive."},

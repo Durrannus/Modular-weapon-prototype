@@ -15,7 +15,8 @@ extends Node
 ##     character; it is shown as a bar under their health, and poured into the forge to level the squad
 ##     (levels.gd, version 45).
 ##   - Elites give "the same kinds of loot as the chests", and three of them a piece of the Rusted Warhorn: the body
-##     from the Elite Scrap Brute, the bell from the Elite Cliff Hound, the mouthpiece from the Elite Pebble Slinger.
+##     from the Elite Scrap Brute at the Old Quarry, the bell from the Elite Slinger of the Keeper's Watchpost's caravan,
+##     the mouthpiece from the Elite Cliff Hound in its Den.
 ##
 ## Claude's choices, until Darren says otherwise (they are listed in the README and the Game Bible):
 ##   - EVERYONE gets a chest's loot and a kill's Memory, each their own full share: nobody races for it. Since
@@ -33,7 +34,7 @@ extends Node
 ##     inventory yet. An older character's kept pieces come back into its inventory. The small plate right of the
 ##     health plate still shows which you carry.
 ##   - Darren, 24 November: the pieces come only from the three world elites (the Old Quarry's brute, the Hound
-##     Den's hound, the Slinger Roost's slinger; foe_plan.gd marks them), never from chests, the Scrapyard's elites
+##     Den's hound, the slinger of the Watchpost's caravan; foe_plan.gd marks them), never from chests, the Scrapyard's elites
 ##     or Rattlecrown's champions. The horn cracks when he falls, so for a rematch they drop again from the same
 ##     three. (Claude's: none drops while the squad holds the mended horn.)
 ##   - What an ELITE leaves that does not fit in your bag lies where it fell until you have room and walk over it.
@@ -138,7 +139,7 @@ const REACH := 54.0                # how near a chest you stand to open it
 const SAY_TIME := 4.0
 
 ## The three pieces of the Rusted Warhorn, and who carries each.
-const HORN := {"scrap_brute": "horn_body", "hound": "horn_bell", "slinger": "horn_mouthpiece"}
+const HORN := {"scrap_brute": "horn_body", "hound": "horn_mouthpiece", "slinger": "horn_bell"}
 const KEPT := ["horn_body", "horn_bell", "horn_mouthpiece"]
 const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhorn's bell", "horn_mouthpiece": "the Warhorn's mouthpiece"}
 const THREAD := "twice_thread"     # Rattlecrown's rings, carried to the forge (version 124: "Carried to the forge", below)
