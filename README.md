@@ -1,23 +1,26 @@
-# Aldervast, test version 153 (Windows)
+# Aldervast, test version 154 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version153.zip](test%20Version153.zip) (92 MB), then press "Download raw file".
+Download: [test Version154.zip](test%20Version154.zip) (92 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 152.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version153.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 153.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version154.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version153 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version154 - changes.txt" lists what changed.
 
-## What changed in version 153
+## What changed in version 154
 
-- **The Highlands with a friend, each on your own computer.** Both of you need this same zip. On the title press "Play online": one of you hosts and gets a code, the other types it in. Both screens show the steps, and a red mark stands on the one that failed.
-- **Send the code to your friend only**: it holds your home's internet address.
-- Works online: walking, digging, felling, gathering, fighting, chests, what lies on the ground, weapons, tools and potions.
-- **Not yet: nothing is saved online.** Your own characters and worlds stay as they are. The inventory, crafting, reforging, Pip's shop and the waystones say so when tried, and the two bosses have not been checked for two players in this version.
-- Playing alone is as it was in version 152.
+- **Every screen works online now**: the inventory, chests, the smelter, workbench and anvil, the smith, Pip's shop, the forge and its room, building, beds and the waystones. Nobody's game stops while one of you has a screen open; if something hits you, your screen shuts.
+- **Both bosses for two.** Whoever falls is back at the base at once while the other fights on. Rockslides, the ember fall and nights work too.
+- **Not yet: nothing is saved online**, and nobody can come back into a running game. That is version 155.
+- **Alone too:** no boulder shuts a way that has no other way round, and the caravan's cart, the hunter's hides and every chest can be got past or reached.
+
+## Version 153, in short
+
+- The Highlands with a friend, each on your own computer: both of you need this same zip. On the title press "Play online": one hosts and gets a code, the other types it in. A red mark stands on a step that failed. Send the code to your friend only: it holds your home's internet address.
 
 ## Version 152, in short
 
