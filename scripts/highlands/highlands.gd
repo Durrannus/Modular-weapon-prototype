@@ -899,9 +899,7 @@ func _ready() -> void:
 	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
-	pause_menu.opened.connect(func():
-		if not from_online:            # (online the two computers save on the same tick, never when one of them opens a menu)
-			save_now())
+	pause_menu.opened.connect(save_after_screen)
 	pause_menu.opened.connect(screens_changed)      # (version 135: no "press" prompt under the pause menu)
 	pause_menu.resumed.connect(screens_changed)
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
@@ -1311,7 +1309,15 @@ func _notification(what: int) -> void:
 
 func _forge_done(i: int) -> void:
 	super._forge_done(i)
-	save_now()
+	save_after_screen()
+
+
+## What a player did in a screen of their own is saved when they close it. Online only their computer knows that it
+## closed, and the two save on the same tick or not at all, so that a thing handed to a friend is never in both saves, nor in
+## neither. There the save of every minute has it (scripts/net/online_save.gd).
+func save_after_screen() -> void:
+	if not (from_online or Net.online()):
+		save_now()
 
 
 ## One word at the top of the screen, under the squad's level, when the game has saved (or a sentence if it could not).
@@ -1378,7 +1384,7 @@ func _open_weapons(i: int) -> void:
 func _hall_closed(_i: int) -> void:
 	_swallow_presses()
 	if not build_menu.is_open:
-		save_now()
+		save_after_screen()
 
 
 ## Is a controller's left stick clicked in?
@@ -1461,13 +1467,13 @@ func screens_changed() -> void:
 ## Somebody has closed their inventory: what was moved is saved.
 func _packs_closed(_i: int) -> void:
 	_swallow_presses()
-	save_now()
+	save_after_screen()
 
 
 ## Somebody has left a crafting station: what was made is saved (version 86).
 func _station_closed(_i: int) -> void:
 	_swallow_presses()
-	save_now()
+	save_after_screen()
 
 
 ## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the

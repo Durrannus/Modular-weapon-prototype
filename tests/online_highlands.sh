@@ -36,9 +36,11 @@ a = [l.split(" ", 2) for l in open(sys.argv[1])]
 b = [l.split(" ", 2) for l in open(sys.argv[2])]
 n = min(len(a), len(b))
 bad = [i for i in range(n) if a[i][:2] != b[i][:2]]
+saves = [sum(l[2].startswith("SAVE") for l in x) for x in (a, b)]
+print("--- saves put together: %d on the host, %d on the joiner (on the same ticks, or it is a difference)" % tuple(saves))
 print("--- %d checksums on the host, %d on the joiner" % (len(a), len(b)))
 if bad:
-    print("FIRST DIFFERENCE at tick", a[bad[0]][0]); sys.exit(1)
+    print("FIRST DIFFERENCE at tick", a[bad[0]][0], "in a save" if "SAVE" in (a[bad[0]][2][:4], b[bad[0]][2][:4]) else ""); sys.exit(1)
 if n < 10:
     print("too few checksums to mean anything"); sys.exit(1)
 print("all %d checksums match" % n)

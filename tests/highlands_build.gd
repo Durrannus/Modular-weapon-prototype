@@ -519,6 +519,11 @@ func _placing() -> void:
 	if g.watchpost != null and g.watchpost.ok():
 		var step := Vector2i((g.watchpost.door_at() / TILE).floor())
 		_check(b.why_not("wall_wood", step + Vector2i(0, 1)) == "Not here", "nor on the step of the Watchpost's cellar door")
+		# (Not every land has room for the cellar: there the ground is anybody's, and what comes after it is still asked. Version 155.)
+		var cellar: Dictionary = g.watchpost.plan["cellar"]
+		g.watchpost.plan["cellar"] = {"ok": false}
+		_check(not b._of_places(step + Vector2i(0, 1)) and b._of_places(g.waystone_plan[0]["tile"]), "where the Watchpost has no cellar the other places are still kept clear")
+		g.watchpost.plan["cellar"] = cellar
 	b.aim_at.clear()
 	await _leave(g)
 

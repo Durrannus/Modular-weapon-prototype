@@ -562,6 +562,7 @@ The last of the four steps of playing the Highlands together (Darren, 23 Decembe
 - **A copy of your saves is kept from before each online game**, for the last five. How to put one back is in "Playing online".
 - **A friend who comes back is known**: what this world's forge keeps for them is theirs again.
 - **A dodge takes 8 seconds to come back**, up from 2 (see just below).
+- **Building works everywhere again in a land whose Watchpost has no cellar.** In those few lands the game looked for the cellar's door, did not find it, and forgot to ask about the places after it (you could have built on a waystone or a bell of Echo Gorge).
 - **Making a character: just type the name.** On the Name row any letter starts the name at once (W, A, S, D, Q, E and R used to turn the body or change the colours there). And a surprise can be undone: X on the controller, Z on the keyboard.
 
 ## A dodge comes back in 8 seconds (version 155, 23 December)
@@ -583,7 +584,7 @@ Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, 
 - The host's computer writes the world and the host's character; the friend's writes the friend's character and nothing else. While an online game runs `Save` refuses every other file (`Save.only`), whatever asks.
 - A character is written back under the name, number and look it was picked with on its own computer, and the friend's stays at home in the friend's own world.
 
-**When.** Every minute, and wherever the game at home saves. Both computers put the save together on the same tick. It is written once the two have compared their games after that tick and found them the same, a moment later. So a game that has gone wrong is never written over one that was right. Leaving, a friend who drops out and a closed window write at once.
+**When.** Every minute, and wherever something in the land saves the game (a boss beaten, a quest done). Closing your inventory or the forge saves at home, but not online: only your own computer knows that you closed it, and a thing handed to a friend could then be in both saves, or in neither. Both computers put the save together on the same tick. It is written once the two have compared their games after that tick and found them the same, a moment later. So a game that has gone wrong is never written over one that was right. Leaving, a friend who drops out and a closed window write at once.
 
 **When the two games stop matching** (the tests do not see it happen any more, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
 

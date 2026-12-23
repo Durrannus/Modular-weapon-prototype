@@ -12,8 +12,9 @@ extends RefCounted
 ## "guest_<number>": what the forge keeps for them is theirs again whenever they come back, and is never mixed up with a
 ## character of the host's.
 ##
-## WHEN: every minute of the game's time, and wherever the game at home saves by itself (a chest found, the forge left, a
-## quest done...). All of those happen on the same tick on both computers. What is to be written is put together on that
+## WHEN: every minute of the game's time, and wherever something in the land saves by itself (a boss beaten, a quest
+## done...). All of those happen on the same tick on both computers. (A player closing a screen of their own does not:
+## highlands.gd `save_after_screen`.) What is to be written is put together on that
 ## tick and kept back until the two have compared a checksum from after it, so a game that went wrong is never written
 ## over one that was right. Leaving, a friend who drops out, and the window being closed write at once.
 ##
@@ -124,7 +125,7 @@ func save(leaving := false, tell := true) -> bool:
 			continue
 		d["played"] = now
 		files.append([pair[0], id, Save.text_of(d), meat])
-	if is_instance_valid(session) and session.dump != null:
+	if is_instance_valid(session) and session.dump != null and not leaving:      # (each leaves when it leaves)
 		_dump(all)
 	if leaving:
 		waiting = []
