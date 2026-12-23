@@ -71,6 +71,8 @@ const Herd := preload("res://scripts/highlands/herd.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Quarry := preload("res://scripts/highlands/quarry.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -110,6 +112,8 @@ var stations                    # the smelter, the workbench and the anvil by th
 var station_spots: Array = []   # where they stand on this land (Stations.stamp)
 var finds                       # the Wider and Split threads and the Shale Limbs lying in the land (finds.gd, version 110); null online
 var find_plan: Array = []       # where they lie on this land (Finds.plan)
+var quarry                      # the Old Quarry's blasting job, foreman's hut and cellar key (quarry.gd); null online
+var quarry_plan := {}           # where they are on this land (QuarryPlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -190,7 +194,9 @@ func lay_land() -> void:
 	var groups := FoePlan.make(map)
 	chest_plan = LootPlan.make(map, groups)
 	folk_plan = FolkPlan.make(map, groups, chest_plan)
-	find_plan = Finds.plan(map, chest_plan, folk_plan)     # (the keepers' finds, version 110: clear of the chests and the waystone)
+	if not Net.online():
+		quarry_plan = QuarryPlan.make(map, chest_plan, folk_plan)     # (the Old Quarry's shrine, rockfall, kegs and hut)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -200,6 +206,7 @@ func lay_land() -> void:
 		CrownPlan.stamp(map, crown_plan)
 		if crown_plan.get("ok", false):
 			chest_plan.append_array(crown_plan["chests"])
+		QuarryPlan.stamp(map, quarry_plan)       # (cut into the land the same way: no save holds it)
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -455,6 +462,15 @@ func _ready() -> void:
 		finds.players = players
 		add_child(finds)
 		finds.setup(find_plan)
+		quarry = Quarry.new()
+		quarry.name = "Quarry"
+		quarry.game = self
+		quarry.map = map
+		quarry.world = world
+		quarry.players = players
+		add_child(quarry)
+		quarry.setup(quarry_plan)
+		quarry.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -745,6 +761,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(folk.world_data(), true)
 	if crown != null:
 		world_save.merge(crown.world_data(), true)
+	if quarry != null:
+		world_save.merge(quarry.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1087,6 +1105,8 @@ func _physics_process(delta: float) -> void:
 		folk.tick(delta)
 	if crown != null:
 		crown.tick(delta)
+	if quarry != null:
+		quarry.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

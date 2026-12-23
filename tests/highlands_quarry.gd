@@ -1,0 +1,645 @@
+extends SceneTree
+## Checks for the Old Quarry's jobs (quarry_plan.gd, quarry.gd): where the shrine, its rockfall, the blasting kegs and
+## the foreman's hut are put on a land, the kegs (picked up, carried, put down, set, lit, the blast), the rockfall
+## breaking open on the third blast, the goblins fetching a keg left behind, the hut dug into and the cellar key,
+## two players, and what the world's save keeps.
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_quarry.gd [-- only=plans|job|left|hut|two|saved|light]
+
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
+const Finds := preload("res://scripts/highlands/finds.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const Quarry := preload("res://scripts/highlands/quarry.gd")
+const Bag := preload("res://scripts/highlands/bag.gd")
+const Painter := preload("res://scripts/highlands/land_painter.gd")
+const Painted := preload("res://scripts/highlands/painted_land.gd")
+const Cuts := preload("res://tests/cut_finder.gd")
+const Save := preload("res://scripts/save.gd")
+
+const SEEDS := [13, 25, 52, 72, 4242, 424242]
+const WORLD := 424242
+
+var fails := 0
+var checks := 0
+var only := ""
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	Save.root = "user://scratch_quarry_checks"
+	LandLight.ALWAYS_DAY = 1
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _press(p, field: String) -> void:
+	await physics_frame
+	p.input.set(field, true)
+	await physics_frame
+	p.input.set(field, false)
+	await physics_frame
+
+
+func _game(seed_value: int, players := 1, foes := false, save := {}):
+	var g = Highlands.new()
+	var inputs: Array = []
+	for i in players:
+		inputs.append(PlayerInput.make("script"))
+	g.inputs = inputs
+	g.world_seed = seed_value
+	g.world_save = save
+	g.with_foes = foes
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	return g
+
+
+func _end(g) -> void:
+	root.remove_child(g)
+	g.queue_free()
+	await _frames(2)
+
+
+## Stands player p with its feet on a spot of the world.
+func _stand(p, feet: Vector2) -> void:
+	p.global_position = feet - Vector2(0, 14)
+	p.velocity = Vector2.ZERO
+	p.input.move = Vector2.ZERO
+
+
+func _run() -> void:
+	await _frames(2)
+	if only in ["", "plans"]:
+		_plans()
+	if only in ["", "job"]:
+		await _job()
+	if only in ["", "left"]:
+		await _left_behind()
+	if only in ["", "hut"]:
+		await _hut()
+	if only in ["", "two"]:
+		await _two()
+	if only in ["", "saved"]:
+		await _saved()
+	if only in ["", "light"]:
+		_light()
+	print("%s  the Old Quarry: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+# --- Where everything is put -----------------------------------------------------------------------------
+
+## The tiles you can walk to from `from` without stepping on `shut`.
+func _reach(m: LandMap, from: Vector2i, shut: Array, most := 4000) -> Dictionary:
+	var seen := {from: true}
+	var todo: Array = [from]
+	while not todo.is_empty() and seen.size() < most:
+		var t: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := t + d
+			if not seen.has(n) and m.walkable(n.x, n.y) and not (n in shut):
+				seen[n] = true
+				todo.append(n)
+	return seen
+
+
+func _plans() -> void:
+	var fits := 0
+	var same := 0
+	var rock_before := 0
+	var kegs_ok := 0
+	var huts := 0
+	var cut_floor := 0
+	var locked := 0
+	var sealed := 0
+	var veiled := 0
+	var slabs := 0
+	var clean := 0
+	var no_change := 0
+	var words := ""
+	for seed_value in SEEDS:
+		var m := WorldGen.make(seed_value)
+		var groups := FoePlan.make(m)
+		var chests := LootPlan.make(m, groups)
+		var folk := FolkPlan.make(m, groups, chests)
+		var plan := QuarryPlan.make(m, chests, folk)
+		var again := QuarryPlan.make(m, chests, folk)
+		if bool(plan.get("ok", false)):
+			fits += 1
+		if str(plan) == str(again):
+			same += 1
+		var all_rock := true
+		for t: Vector2i in plan["way"]:
+			all_rock = all_rock and m.kind(t.x, t.y) == LandMap.ROCK
+		var room: Rect2i = plan["room"]
+		for y in range(room.position.y, room.end.y):
+			for x in range(room.position.x, room.end.x):
+				all_rock = all_rock and m.kind(x, y) == LandMap.ROCK and m.veil_at(x, y) < 0
+		if all_rock:
+			rock_before += 1
+		var where := {"camp": 0, "edge": 0, "far": 0}
+		var stand := true
+		for k in plan["kegs"]:
+			where[str(k["where"])] += 1
+			var t: Vector2i = k["tile"]
+			stand = stand and m.walkable(t.x, t.y)
+		if (plan["kegs"] as Array).size() == QuarryPlan.KEGS and int(where["camp"]) == 2 and int(where["far"]) >= 1 and stand:
+			kegs_ok += 1
+		words += " %d:%s" % [seed_value, str(plan["dir"])]
+		var hut: Dictionary = plan["hut"]
+		var before := str(m.changes())
+		QuarryPlan.stamp(m, plan)
+		if str(m.changes()) == before:
+			no_change += 1
+		var floors := true
+		for t: Vector2i in plan["way"]:
+			floors = floors and m.kind(t.x, t.y) == LandMap.FLOOR
+		for y in range(room.position.y, room.end.y):
+			for x in range(room.position.x, room.end.x):
+				floors = floors and m.kind(x, y) == LandMap.FLOOR
+		if floors:
+			cut_floor += 1
+		# The rock round the way and the room cannot be dug.
+		var fixed := true
+		for box: Rect2i in plan["keeps"]:
+			for y in range(box.position.y, box.end.y):
+				for x in range(box.position.x, box.end.x):
+					if LandMap.rocky(m.kind(x, y)):
+						fixed = fixed and m.fixed(x, y)
+		if fixed:
+			locked += 1
+		# The only way to the slab is through the rockfall's tiles.
+		var slab: Vector2i = plan["slab"]
+		var mouth: Vector2i = plan["mouth"]
+		var shut := _reach(m, slab, plan["fall"])
+		var open := _reach(m, slab, [], 400)
+		if not shut.has(mouth) and shut.size() < 60 and open.has(mouth):
+			sealed += 1
+		if bool(hut.get("ok", false)):
+			huts += 1
+			var wall: Vector2i = hut["wall"]
+			var hook: Vector2i = hut["hook"]
+			if m.veil_at(wall.x, wall.y) == int(hut["veil"]) and m.kind(wall.x, wall.y) == LandMap.ROCK and m.kind(hook.x, hook.y) == LandMap.ROCK \
+					and m.walkable(wall.x, wall.y + 1) and bool((m.veils[int(hut["veil"])] as Dictionary).get("hidden", false)):
+				veiled += 1
+		var finds := Finds.plan(m, chests, folk, QuarryPlan.find_spots(plan))
+		for f in finds:
+			if str(f["id"]) == "split" and f["tile"] == slab:
+				slabs += 1
+		var cut: Rect2i = plan["cut"]
+		var box := Rect2i(cut.position * 16, cut.size * 16)
+		var junk := 0
+		for t in m.things:
+			if str(t["n"]) in ["barrel", "rubble"] and box.has_point(Vector2i(int(t["x"]), int(t["y"]))):
+				junk += 1
+		if junk == 0:
+			clean += 1
+	var n := SEEDS.size()
+	_check(fits == n, "the shrine and its rockfall fit on every one of %d worlds (%d; the way goes%s)" % [n, fits, words])
+	_check(same == n, "and the plan is the same every time a world is opened (%d of %d)" % [same, n])
+	_check(rock_before == n, "the way and the room are cut where there was only plain rock, no ore and no hidden room (%d)" % rock_before)
+	_check(kegs_ok == n, "five kegs: two in the goblins' camp, the others at the Quarry's edge and further out, each on open ground (%d)" % kegs_ok)
+	_check(cut_floor == n and no_change == n, "the stamp cuts the way and the room as dug floor, and it is not a change a save would hold (%d, %d)" % [cut_floor, no_change])
+	_check(locked == n, "the rock round the way and the room can never be dug (%d)" % locked)
+	_check(sealed == n, "the shrine is reached only through the rockfall's tiles (%d)" % sealed)
+	_check(huts == n and veiled == n, "the foreman's hut is a hidden room behind one rock tile with open ground before it (%d fit, %d veiled)" % [huts, veiled])
+	_check(slabs == n, "the Split thread lies on the shrine's slab (%d)" % slabs)
+	_check(clean == n, "the land's own barrel and rubble are off the cut, so nothing there is taken for a keg (%d)" % clean)
+
+
+# --- The blasting job ----------------------------------------------------------------------------------------
+
+## Carries keg k to the rockfall, sets it, lights it and waits for the blast, the player standing `away` from it.
+func _blast_one(g, k: int, away: float) -> void:
+	var q = g.quarry
+	var p = g.players[0]
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	q._use_keg(q.kegs[k], 0)
+	_stand(p, front - dir * 20.0)
+	await _frames(2)
+	q.put_down(0)
+	q._use_keg(q.kegs[k], 0)
+	_stand(p, front - dir * away)
+	await _frames(int(Quarry.FUSE * 60.0) + 6)
+
+
+func _job() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var q = g.quarry
+	var p = g.players[0]
+	var m: LandMap = g.map
+	_check(q != null and q.ok() and q.kegs.size() == 5 and q.stage == 0, "a new world: the Quarry's job is laid, five kegs, the rockfall whole")
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	var slab: Vector2i = q.plan["slab"]
+	# The rockfall stops you.
+	_stand(p, front - dir * 30.0)
+	p.input.move = dir
+	await _frames(90)
+	p.input.move = Vector2.ZERO
+	var held: float = (p.global_position + Vector2(0, 14) - front).dot(dir)
+	_check(held < 8.0, "walking at the rockfall you are stopped at its face (%.0f past it)" % held)
+	var digs := 0
+	for t: Vector2i in q.plan["fall"]:
+		digs += 1 if LandMap.rocky(m.kind(t.x, t.y)) else 0
+	_check(digs == 0 and not q.is_open(), "it is not rock tiles: a pickaxe has nothing to break there")
+	# Picking one up with the use button.
+	var keg = q.kegs[0]
+	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
+	await _frames(3)
+	var said := str(keg.it["words"].call(0))
+	await _press(p, "interact_pressed")
+	await _frames(2)
+	_check(said == "Pick up the blasting keg" and q.carried_by(0) == keg and keg.state == "carried", "by a keg the use button says \"%s\" and picks it up" % said)
+	_check(bool(p.hands_full) and bool(p.stowed) and is_equal_approx(float(p.burden), float(Quarry.KEG_PACE)), "carrying it your hands are full: no weapon in hand, and you walk at %.2f of your pace" % Quarry.KEG_PACE)
+	p.input.move = Vector2.LEFT
+	await _frames(20)
+	var slow: float = p.velocity.length()
+	p.input.move = Vector2.ZERO
+	p.input.attack_pressed = true
+	p.input.attack_held = true
+	await _frames(4)
+	p.input.attack_pressed = false
+	p.input.attack_held = false
+	var swung: bool = float(p.step_timer) > 0.0
+	_check(not swung, "the attack button does nothing with a keg in your arms")
+	var drop = q.drops[0]
+	_check(bool(drop["can"].call(0)) and str(drop["words"].call(0)) == "Put the keg down" and p.global_position.distance_to(drop["at"]) < 1.0,
+		"and the use button now says \"Put the keg down\", wherever you stand")
+	await _press(p, "interact_pressed")
+	await _frames(2)
+	_check(keg.state == "ground" and q.carried_by(0) == null and not bool(p.hands_full) and float(p.burden) == 1.0, "it puts the keg down beside you, and your hands are free")
+	p.input.move = Vector2.LEFT
+	await _frames(20)
+	var fast: float = p.velocity.length()
+	p.input.move = Vector2.ZERO
+	_check(fast > 10.0 and absf(slow / fast - float(Quarry.KEG_PACE)) < 0.06, "carrying, you walked at %.2f of your free pace" % (slow / maxf(fast, 0.01)))
+	_check(str(keg.it["words"].call(0)) == "Pick up the blasting keg" and keg.state == "ground", "a keg on the ground away from the rockfall cannot be lit: it can only be picked up")
+	# A dodge lets go of it.
+	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
+	await _frames(3)
+	q._use_keg(keg, 0)
+	await _frames(2)
+	p.input.move = Vector2.LEFT
+	await _press(p, "dash_pressed")
+	await _frames(3)
+	p.input.move = Vector2.ZERO
+	_check(keg.state == "ground" and q.carried_by(0) == null, "a dodge puts the keg down (so the dodge button lets go of it in a fight)")
+	await _frames(40)
+	# Hitting it does nothing.
+	var before: int = q.stage
+	_check(keg.state == "ground" and before == 0, "a keg is not set off by anything but its fuse")
+	# Set against the rocks, lit, the blast.
+	q._use_keg(keg, 0)
+	_stand(p, front - dir * 20.0)
+	await _frames(3)
+	var set_words := str(drop["words"].call(0))
+	await _press(p, "interact_pressed")
+	await _frames(2)
+	_check(set_words == "Set the keg against the rocks" and keg.state == "set" and keg.spot >= 0, "at the rockfall the use button says \"%s\" and sets it there" % set_words)
+	_stand(p, keg.at * 2.0 - dir * 24.0)
+	await _frames(3)
+	var light_words := str(keg.it["words"].call(0))
+	await _press(p, "interact_pressed")
+	await _frames(2)
+	_check(light_words == "Light the fuse" and keg.state == "lit" and keg.ring.visible, "a set keg's prompt is \"Light the fuse\"; lit, the red danger ring is on the ground round it")
+	var health: float = p.hp
+	_stand(p, front - dir * (float(Quarry.BLAST) + 60.0))
+	await _frames(int(Quarry.FUSE * 60.0) - 30)
+	_check(keg.state == "lit" and q.stage == 0, "the fuse burns %.0f seconds" % Quarry.FUSE)
+	await _frames(40)
+	_check(keg.state == "spent" and not keg.node.visible and not keg.ring.visible and q.stage == 1, "then it blows: the keg is gone and the boulders are cracked once")
+	_check(is_equal_approx(float(p.hp), health), "outside the ring the blast does not touch you")
+	_check(not q.is_open() and held < 8.0, "one blast does not open it")
+	# In the ring it hurts.
+	health = p.hp
+	await _blast_one(g, 1, 40.0)
+	_check(q.stage == 2 and float(p.hp) < health and float(p.hp) >= health - float(Quarry.BLAST_HURT) - 0.5, "standing in the ring a blast costs you (%.0f health); the boulders are cracked through" % (health - float(p.hp)))
+	p.hp = p.max_hp
+	await _frames(60)
+	await _blast_one(g, 3, float(Quarry.BLAST) + 60.0)
+	_check(q.stage == 3 and q.is_open(), "the third blast breaks the rockfall open")
+	await _frames(4)
+	_stand(p, front - dir * 30.0)
+	p.input.move = dir
+	await _frames(150)
+	p.input.move = Vector2.ZERO
+	var through: float = (p.global_position + Vector2(0, 14) - front).dot(dir)
+	_check(through > 70.0, "and you walk through into the shrine (%.0f past where it stood)" % through)
+	var takes := 0
+	for f in g.finds.spots:
+		if str(f["id"]) == "split" and f["tile"] == slab:
+			takes += 1
+	_check(takes == 1, "where the Split thread waits on its slab")
+	_check(q._set_spot_for(0) == -1, "nothing more can be set against a rockfall that is open")
+	var left := 0
+	for k in q.kegs:
+		left += 1 if k.state == "ground" else 0
+	_check(left == 2, "two kegs were to spare")
+	await _end(g)
+
+
+# --- Kegs left behind -----------------------------------------------------------------------------------------
+
+func _left_behind() -> void:
+	# Nobody about: a keg left off screen goes back where it started.
+	var g = _game(WORLD)
+	await _frames(8)
+	var q = g.quarry
+	var p = g.players[0]
+	var keg = q.kegs[4]             # (one that lies well out from the camp)
+	var home: Vector2 = keg.home
+	_stand(p, keg.at * 2.0 + Vector2(-26, 0))
+	await _frames(2)
+	q._use_keg(keg, 0)
+	p.input.move = Vector2.LEFT
+	await _frames(50)
+	p.input.move = Vector2.ZERO
+	q.put_down(0)
+	await _frames(2)
+	var moved: float = keg.at.distance_to(home)
+	await _frames(int(Quarry.HOME_AFTER * 60.0) + 30)
+	_check(moved > 8.0 and keg.at.distance_to(home) == moved, "a keg left where you can see it stays where it was put")
+	_stand(p, keg.at * 2.0 + Vector2(0, (Quarry.OFF_SCREEN + 6.0) * 32.0))
+	await _frames(int(Quarry.HOME_AFTER * 60.0) - 60)
+	_check(keg.at.distance_to(home) == moved, "left off screen it is still there for a while")
+	await _frames(120)
+	_check(keg.at == home and keg.state == "ground", "and after %.0f seconds with nobody near it is back where it started" % Quarry.HOME_AFTER)
+	await _end(g)
+	# With goblins: one of them fetches it and drags it to the camp.
+	g = _game(WORLD, 1, true)
+	await _frames(8)
+	q = g.quarry
+	p = g.players[0]
+	p.unhurt = true
+	var camp: Vector2 = (q.plan["camp"] as Vector2) * 32.0
+	_stand(p, camp + Vector2(0, 700))
+	await _frames(40)
+	var pack = q._pack()
+	_check(pack != null and q.goblins_left(), "the Quarry's goblins are on the land")
+	if pack == null:
+		await _end(g)
+		return
+	# A keg put down 9 or so tiles from the camp, the player well away from both and out of the goblins' sight.
+	keg = q.kegs[2]
+	var spot := Vector2.ZERO
+	var stand_at := Vector2.ZERO
+	var m: LandMap = g.map
+	var c := Vector2i((q.plan["camp"] as Vector2).round())
+	for r in range(7, 12):
+		for a in 24:
+			var t := c + Vector2i(Vector2.from_angle(float(a) / 24.0 * TAU) * float(r))
+			if spot == Vector2.ZERO and m.walkable(t.x, t.y) and g.foes.nav.sees(camp, Vector2(t) * 32.0 + Vector2(16, 16)):
+				spot = Vector2(t) * 16.0 + Vector2(8, 8)
+	for r in range(14, 22):
+		for a in 32:
+			var t := c + Vector2i(Vector2.from_angle(float(a) / 32.0 * TAU) * float(r))
+			if stand_at == Vector2.ZERO and m.walkable(t.x, t.y) and (Vector2(t) * 16.0).distance_to(spot) > (Quarry.GRAB_NEAR + 2.0) * 16.0:
+				stand_at = Vector2(t) * 32.0 + Vector2(16, 16)
+	keg.at = spot
+	keg.state = "ground"
+	keg.alone = 0.0
+	q._place(keg)
+	_stand(p, stand_at)
+	var began := -1
+	var dragged := false
+	var frames := 0
+	while frames < 60 * 70 and not (began >= 0 and q.errand.is_empty() and keg.state == "ground"):
+		await physics_frame
+		frames += 1
+		if began < 0 and not q.errand.is_empty():
+			began = frames
+		dragged = dragged or keg.state == "dragged"
+	_check(began >= int(Quarry.GRAB_AFTER * 60.0) - 2, "a keg left alone is gone for by a goblin after %.0f seconds (%.1f)" % [Quarry.GRAB_AFTER, float(began) / 60.0])
+	_check(dragged and q._in_camp(keg) and keg.state == "ground", "which drags it back to the camp (%.0f seconds in all; it lies %.1f tiles from the camp's middle)" % [float(frames) / 60.0, (keg.at / 16.0).distance_to(q.plan["camp"])])
+	# In the camp while goblins live, it is not sent home.
+	_stand(p, camp + Vector2(0, (Quarry.OFF_SCREEN + 10.0) * 32.0))
+	var kept_at: Vector2 = keg.at
+	await _frames(int(Quarry.HOME_AFTER * 60.0) + 60)
+	_check(keg.at.distance_to(kept_at) < 1.0 and q._in_camp(keg) and keg.at.distance_to(keg.home) > 8.0, "in the camp it stays, while goblins live there (it is not sent back where it started)")
+	# A fight stops an errand.
+	keg.at = spot
+	keg.state = "ground"
+	keg.alone = 0.0
+	keg.far = 0.0
+	q._place(keg)
+	_stand(p, stand_at)
+	frames = 0
+	while frames < 60 * 30 and q.errand.is_empty():
+		await physics_frame
+		frames += 1
+	var on_way: bool = not q.errand.is_empty()
+	pack.wake()
+	await _frames(4)
+	_check(on_way and q.errand.is_empty() and keg.state == "ground", "a fight stops the errand: the keg lies where it was")
+	await _end(g)
+
+
+# --- The foreman's hut and the cellar key ---------------------------------------------------------------------------
+
+func _hut() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var q = g.quarry
+	var p = g.players[0]
+	var h: Dictionary = q.plan["hut"]
+	var wall: Vector2i = h["wall"]
+	var hook: Vector2i = h["hook"]
+	_check(q.hut != null and not q.hut_open and not q.hook.visible, "the hut: broken timbers against the rock, nothing else to see")
+	_stand(p, Vector2(wall.x * 32 + 16, (wall.y + 1) * 32 + 16))
+	await _frames(3)
+	var can_before := false
+	for it in g.interactables:
+		if str(it.get("text", "")).begins_with("Take the key"):
+			can_before = can_before or bool(it["can"].call(0))
+	_check(not can_before and not Bag.is_boss("x") and g.tools.bag_of(0).count(Quarry.KEY) == 0, "shut, there is no key to take")
+	g.map.dig(wall.x, wall.y)
+	g.dug_at(wall)
+	await _frames(6)
+	_check(q.hut_open and q.hook.visible and g.map.kind(hook.x, hook.y) == LandMap.FLOOR and g.map.veil_at(hook.x, hook.y) < 0, "digging the rock under the timbers opens a hidden room, the key on its hook")
+	_stand(p, Vector2(hook.x * 32 + 16, hook.y * 32 + 24))
+	await _frames(3)
+	var saved_before: bool = q.key_taken
+	await _press(p, "interact_pressed")
+	await _frames(3)
+	_check(not saved_before and q.key_taken and g.tools.bag_of(0).count(Quarry.KEY) == 1, "the use button takes the cellar key into your inventory")
+	_check(Bag.is_boss(Quarry.KEY) and Bag.NAMES.has(Quarry.KEY) and Bag.TEXTS.has(Quarry.KEY), "it is a quest thing (green, one to a slot) with a name and words of its own")
+	_check(not q.take_key(0) and g.tools.bag_of(0).count(Quarry.KEY) == 1, "there is only the one")
+	var data: Dictionary = g._world_now()
+	_check(bool((data.get("quarry", {}) as Dictionary).get("key", false)), "the world's save knows it was taken")
+	await _end(g)
+
+
+# --- Two players ----------------------------------------------------------------------------------------------
+
+func _two() -> void:
+	var g = _game(WORLD, 2)
+	await _frames(8)
+	var q = g.quarry
+	var a = g.players[0]
+	var b = g.players[1]
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	_check(q.drops.size() == 2, "each player has a way to put a keg down")
+	_stand(a, q.kegs[0].at * 2.0 + Vector2(-26, 0))
+	_stand(b, q.kegs[1].at * 2.0 + Vector2(26, 0))
+	await _frames(2)
+	q._use_keg(q.kegs[0], 0)
+	q._use_keg(q.kegs[1], 1)
+	q._use_keg(q.kegs[2], 1)
+	await _frames(2)
+	_check(q.carried_by(0) == q.kegs[0] and q.carried_by(1) == q.kegs[1] and q.kegs[2].state == "ground", "two players carry a keg each, and nobody carries two")
+	_check(bool(q.drops[0]["can"].call(0)) and not bool(q.drops[0]["can"].call(1)) and not bool(q.kegs[2].it["can"].call(0)), "each one's \"put it down\" is their own, and with full arms no other keg is picked up")
+	_check(bool(a.hands_full) and bool(b.hands_full), "both walk slowly with their hands full")
+	_stand(a, front - dir * 20.0)
+	_stand(b, front - dir * 22.0 + Vector2(dir.y, dir.x).abs() * 8.0)
+	await _frames(2)
+	q.put_down(0)
+	q.put_down(1)
+	await _frames(1)
+	_check(q.kegs[0].state == "set" and q.kegs[1].state == "set" and q.kegs[0].spot != q.kegs[1].spot, "both set their kegs against the rockfall, side by side")
+	q._use_keg(q.kegs[2], 0)
+	_stand(a, front - dir * 20.0)
+	await _frames(2)
+	_check(q._set_spot_for(0) == -1, "with both places taken a third keg cannot be set until one has blown")
+	q.put_down(0)
+	_stand(a, front - dir * 200.0)
+	_stand(b, front - dir * 200.0)
+	q._use_keg(q.kegs[0], 0)
+	q._use_keg(q.kegs[1], 1)
+	await _frames(int(Quarry.FUSE * 60.0) + 10)
+	_check(q.stage == 2 and q.kegs[0].state == "spent" and q.kegs[1].state == "spent", "two lit together count as two blasts")
+	await _end(g)
+
+
+# --- Saving ---------------------------------------------------------------------------------------------------
+
+func _saved() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var q = g.quarry
+	var p = g.players[0]
+	_check(not g._world_now().has("quarry") or (g._world_now()["quarry"] as Dictionary).get("stage", 0) == 0, "a new world's save holds a whole rockfall")
+	await _blast_one(g, 0, 200.0)
+	# keg 1 put down somewhere else, keg 2 set against the rocks and not lit
+	q._use_keg(q.kegs[1], 0)
+	_stand(p, q.kegs[4].at * 2.0 + Vector2(40, 0))
+	await _frames(2)
+	q.put_down(0)
+	var lying: Vector2 = q.kegs[1].at
+	q._use_keg(q.kegs[2], 0)
+	_stand(p, q.plan["front"] * 2.0 - Vector2(q.plan["dir"]) * 20.0)
+	await _frames(2)
+	q.put_down(0)
+	await _frames(2)
+	var data: Dictionary = g._world_now().duplicate(true)
+	var kept: Dictionary = data.get("quarry", {})
+	_check(int(kept.get("stage", -1)) == 1 and kept.get("spent") == [0] and (kept.get("kegs", []) as Array).size() == 2 and kept.get("key") == false,
+		"the world's save keeps how far the rockfall is broken, the spent keg, where two moved kegs lie, and the key (%s)" % str(kept))
+	await _end(g)
+	g = _game(WORLD, 1, false, data)
+	await _frames(8)
+	q = g.quarry
+	_check(q.stage == 1 and q.kegs[0].state == "spent" and not q.kegs[0].node.visible, "opened again: cracked once, the spent keg gone")
+	_check(q.kegs[1].at.distance_to(lying) < 0.2 and q.kegs[1].state == "ground", "the keg that was moved lies where it was left")
+	_check(q.kegs[2].state == "set" and q.kegs[2].spot >= 0 and str(q.kegs[2].it["words"].call(0)) == "Light the fuse", "the keg set against the rocks is still set, ready to light")
+	_check(q.kegs[3].at == q.kegs[3].home and not q.key_taken and not q.hut_open, "the rest is as it was")
+	await _end(g)
+	# Open and the key taken.
+	var done := {"quarry": {"stage": 3, "spent": [0, 1, 3], "kegs": [], "key": true}}
+	g = _game(WORLD, 1, false, done)
+	await _frames(8)
+	q = g.quarry
+	p = g.players[0]
+	var front: Vector2 = q.plan["front"] * 2.0
+	var dir := Vector2(q.plan["dir"])
+	_stand(p, front - dir * 30.0)
+	p.input.move = dir
+	await _frames(150)
+	p.input.move = Vector2.ZERO
+	_check(q.is_open() and (p.global_position + Vector2(0, 14) - front).dot(dir) > 70.0 and q.key_taken, "a world saved with the rockfall open opens with the way clear and the key gone from its hook")
+	await _end(g)
+	# An older world's save has no Quarry part at all.
+	g = _game(WORLD, 1, false, {"age": 12.0})
+	await _frames(8)
+	q = g.quarry
+	var home := 0
+	for k in q.kegs:
+		home += 1 if k.at == k.home and k.state == "ground" else 0
+	_check(q.ok() and q.stage == 0 and home == 5 and not q.key_taken, "a world saved before the Quarry's job had it opens with the job untouched")
+	await _end(g)
+
+
+# --- The shrine's lantern -------------------------------------------------------------------------------------
+
+## The stamped lanterns' painted light has no straight cut (as tests/highlands.gd `_lamp_light` asks of the land's own).
+func _light() -> void:
+	Painter.load_kit()
+	var cuts := 0
+	var lit_px := 0
+	var places := 0
+	var worst := ""
+	for seed_value in [WORLD, 13]:
+		var m := WorldGen.make(seed_value)
+		var groups := FoePlan.make(m)
+		var chests := LootPlan.make(m, groups)
+		var folk := FolkPlan.make(m, groups, chests)
+		var plan := QuarryPlan.make(m, chests, folk)
+		QuarryPlan.stamp(m, plan)
+		m.index()
+		var lamp: Vector2i = plan["lamp"]
+		var cx := floori(float(lamp.x) / LandMap.CHUNK)
+		var cy := floori(float(lamp.y) / LandMap.CHUNK)
+		var PX := Painter.PX
+		var got: Dictionary = Painted.paint(m, cx, cy, Painter.art, Painter.sheets, null)
+		var src: PackedByteArray = (got["img"] as Image).get_data()
+		var fl: PackedByteArray = got["floor"]
+		var kd := PackedByteArray()
+		kd.resize(PX * PX)
+		var grey := PackedByteArray()
+		grey.resize(PX * PX * 4)
+		grey.fill(60)
+		for i in PX * PX:
+			var a8 := src[i * 4 + 3]
+			kd[i] = 0 if Painted.is_top(a8) else (128 if Painted.face_up(a8) > 0 else 255)
+			grey[i * 4 + 3] = a8
+		var lit := Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, grey)
+		Painter.light_painted(m, cx, cy, lit, fl, false)
+		var ld := lit.get_data()
+		var most := 61
+		for i in PX * PX:
+			most = maxi(most, ld[i * 4 + 1])
+		var d := PackedByteArray()
+		d.resize(PX * PX)
+		for i in PX * PX:
+			d[i] = clampi((int(ld[i * 4 + 1]) - 60) * 255 / (most - 60), 0, 255)
+			if ld[i * 4 + 1] > 60:
+				lit_px += 1
+		var found := Cuts.cuts(d, kd, PX, PX, true)
+		places += 1
+		cuts += found.size()
+		if not found.is_empty() and worst == "":
+			worst = " world %d chunk (%d, %d)%s" % [seed_value, cx, cy, Cuts.words(found, 4)]
+	_check(places == 2 and lit_px > 3000 and cuts == 0, "the shrine's lantern light fades into the rock with no straight cut (%d lit pixels, %d cuts%s)" % [lit_px, cuts, worst])

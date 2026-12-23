@@ -1,0 +1,150 @@
+{
+ "note": "STAND-IN pictures made by tools/new_art/make_quarry.py (Claude's). One picture pixel to one of the new look's.",
+ "px": 1,
+ "pieces": {
+  "rockfall_0": {
+   "box": [
+    1,
+    1,
+    104,
+    108
+   ],
+   "foot": [
+    52,
+    104
+   ]
+  },
+  "rockfall_1": {
+   "box": [
+    106,
+    1,
+    104,
+    108
+   ],
+   "foot": [
+    52,
+    104
+   ]
+  },
+  "rockfall_2": {
+   "box": [
+    211,
+    1,
+    104,
+    108
+   ],
+   "foot": [
+    52,
+    104
+   ]
+  },
+  "rockfall_open": {
+   "box": [
+    316,
+    1,
+    104,
+    108
+   ],
+   "foot": [
+    52,
+    104
+   ],
+   "split": 72,
+   "back_foot": 72
+  },
+  "rockfall_open_across": {
+   "box": [
+    421,
+    1,
+    104,
+    108
+   ],
+   "foot": [
+    52,
+    104
+   ],
+   "split": 64,
+   "back_foot": 46
+  },
+  "keg": {
+   "box": [
+    526,
+    1,
+    31,
+    42
+   ],
+   "foot": [
+    15,
+    40
+   ],
+   "spark": [
+    26,
+    11
+   ]
+  },
+  "keg_lit": {
+   "box": [
+    558,
+    1,
+    31,
+    42
+   ],
+   "foot": [
+    15,
+    40
+   ],
+   "spark": [
+    23,
+    13
+   ]
+  },
+  "hut_shut": {
+   "box": [
+    590,
+    1,
+    52,
+    56
+   ],
+   "foot": [
+    26,
+    54
+   ]
+  },
+  "hut_open": {
+   "box": [
+    643,
+    1,
+    52,
+    56
+   ],
+   "foot": [
+    26,
+    54
+   ]
+  },
+  "hook_key": {
+   "box": [
+    696,
+    1,
+    20,
+    22
+   ],
+   "foot": [
+    10,
+    1
+   ]
+  },
+  "hook": {
+   "box": [
+    717,
+    1,
+    20,
+    22
+   ],
+   "foot": [
+    10,
+    1
+   ]
+  }
+ }
+}

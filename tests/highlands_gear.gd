@@ -1586,7 +1586,9 @@ func _equipment() -> void:
 		await _frames(3)
 		var size: Vector2 = packs.weapon_size(0)
 		var zoom: float = packs.weapon_zoom(0)
-		_check(size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
+		if plain:      # (22 December 2026: one size for every weapon; the longest reach a little out of the well, never as far as the tabs or the foot)
+			_check(size.x > 0.0 and size.x <= well.x - 4.0 and zoom == 1.0 and size.y <= well.y + 24.0, "%s (%s) stands at the one size every weapon has (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
+		_check(plain or size.x > 0.0 and size.x * zoom <= well.x - 4.0 + 0.01 and size.y * zoom <= well.y - 8.0 + 0.01 and (zoom == 1.0 or size.y > well.y - 8.0 or size.x > well.x - 6.0),
 			"%s (%s): the whole of it fits the well (%s at %.2f)" % [packs._weapon_name(0), kit[0], str(size), zoom])
 		var named: Array = packs.name_rows(0)
 		_check(named.size() <= 2 and named.all(func(n): return (Plain.width(str(n), "bold") <= 170.0 if plain else pix_width(str(n)) <= PackScreen.NAME_ROOM)), "(its name fits beside it: %s)" % str(named))

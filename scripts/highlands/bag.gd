@@ -44,7 +44,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread"}
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key"}
 const TEXTS := {"stone": "Rubble from digging. For building, once there is something to build.", "wood": "From felled trees. For tools, bows, arrows, staffs and grips, at the anvil.",
 	"tin_ore": "Mined from the pale veins. To be smelted into bars.", "copper_ore": "Mined from the orange veins. To be smelted into bars.",
 	"tin_bar": "For tin armour, tools and weapon parts at the anvil.", "copper_bar": "For copper armour, tools and weapon parts at the anvil, and for mending waystones.",
@@ -73,14 +73,15 @@ const TEXTS := {"stone": "Rubble from digging. For building, once there is somet
 	"horn_mouthpiece": "The Rusted Warhorn's mouthpiece, from the roost's best thrower. Take all three to the forge.",
 	"chest": "Taken up with the pickaxe. Put it on the bar and use it at your base: it stands there and holds things.",
 	# Version 124: Rattlecrown's gold rings, picked up where they fell (a boss thing).
-	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice."}
+	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
+	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
 const USED := ["potion"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.

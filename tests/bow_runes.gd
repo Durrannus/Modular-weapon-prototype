@@ -140,6 +140,10 @@ func _press(b: int, hold := 1) -> void:
 		await _frames(hold - 1)
 	p.input.ability_held = [false, false, false]
 	await _frames(1)
+	for i in 60:            # a bow's rune is drawn first (22 December 2026): the press is done when it is off
+		if p.rune_shot.is_empty():
+			break
+		await _frames(1)
 
 
 func _dodge(dir := Vector2.ZERO) -> void:

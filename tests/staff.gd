@@ -264,7 +264,7 @@ func _run() -> void:
 		if tray[i]["id"] in ["iron_rod", "twisted_shaft", "heavy_cap", "iron_cluster"]:
 			forge._use_card(i)
 	_check(m.build.get_data() == ["iron_rod", "twisted_shaft", "heavy_cap", ["nova", "lance", "", "spectre", "chain"], "iron_cluster"], "clicking a head, a shaft, a cap and a crystal fits them, and the runes stay in their slots: %s" % [m.build.get_data()])
-	_check(_near(float(p.weapon["damage"]), 7.0 * SwingBuild.STAFF_DAMAGE * 1.2 * float(SwingBuild.CRYSTAL_TYPES["cluster"]["damage"])) and _near(float(p.weapon["range"]), 640.0) and p.weapon["steps"][2]["move"] == "bolt", "and the staff in your hand is that rod staff with a cluster crystal: 6.7 a bolt and the cluster's third more, 640 px, three bolts")
+	_check(_near(float(p.weapon["damage"]), 7.0 * SwingBuild.STAFF_DAMAGE * 1.65 * float(SwingBuild.CRYSTAL_TYPES["cluster"]["damage"])) and _near(float(p.weapon["range"]), 680.0) and p.weapon["steps"][2]["move"] == "bolt", "and the staff in your hand is that rod staff with a cluster crystal: 9.2 a bolt and the cluster's third more, 680 px, three bolts")
 	_check(p.weapon.get("hit_color") == Color("#ffec98"), "casting in the iron crystal's forge light")
 	forge._load_test("A")
 	_check(m.build.weapon() == "staff", "the test-sword keys do nothing while a staff is on the anvil")
