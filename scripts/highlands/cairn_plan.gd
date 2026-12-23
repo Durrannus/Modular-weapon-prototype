@@ -24,6 +24,11 @@ const REACH := 14                    # the field's own ground is looked for this
 const CHEST_ID := 9202               # its chest's own number in the world's save (gorge_plan.gd's is 9201)
 
 
+## A thing of the land's that a loose stone could be taken for, or lost beside.
+static func like_stone(name: String) -> bool:
+	return ["cairn", "stone", "boulder"].any(func(w): return name.begins_with(w))
+
+
 ## {ok, at (the place's middle, tiles), grid (the tile its middle is on), stone (the carved stone's tile), pattern
 ## ([for each of the nine hollows: "", "tall" or "stack"]), loose ([{tile, kind}]), vault (as gorge_plan.gd's alcove),
 ## keeps, clear}. {} if the land has no Cairn Field.
@@ -46,10 +51,13 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 		if f is Dictionary and f.get("tile") is Vector2i:
 			avoid.append(f["tile"])
 	var things: Array = []
+	var like: Array = []             # where the field's own stones stand
 	for t in map.things:
 		var tile := Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)
 		if own.has(tile):
 			things.append([tile, t])
+		if like_stone(str(t["n"])) and Vector2(tile).distance_to(Vector2(c)) < float(REACH) + 4.0:
+			like.append(Vector2(tile))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map.seed_value, "Cairn Field's stones"])
 	# The grid: open ground of the field's own, the nearest to its middle, off the footpath and with little on it.
@@ -113,19 +121,24 @@ static func make(map: LandMap, chest_plan: Array, folk_plan: Dictionary) -> Dict
 		var pick_s := INF
 		var a := turn + TAU * float(k) / float(kinds.size())
 		var want := Vector2(grid) + Vector2(cos(a) * 8.0, sin(a) * 6.5)
-		for t: Vector2i in tiles:
-			var far := Vector2(t).distance_to(Vector2(grid))
-			if not steps.has(t) or far < LOOSE_NEAR or far > LOOSE_FAR or t in busy or map.kind(t.x, t.y) in [LandMap.PATH, LandMap.WATER]:
-				continue
-			if not GorgePlan._room(map, own, t, 1) or GorgePlan._busy(avoid, t, 1) or GorgePlan._reaches(t, front, 2):
-				continue
-			if loose.any(func(o): return Vector2(o["tile"]).distance_to(Vector2(t)) < LOOSE_APART) or things.any(func(o): return GorgePlan._reaches(t, o[0], 0)):
-				continue
-			# (not hidden behind something that stands just below it)
-			var s := Vector2(t).distance_to(want) + (3.0 if things.any(func(o): return absi(o[0].x - t.x) <= 1 and o[0].y > t.y and o[0].y <= t.y + 2) else 0.0) + rng.randf() * 0.5
-			if s < pick_s:
-				pick_s = s
-				pick = t
+		# (a little nearer each other, where the only ground left is right beside the field's own stones)
+		for apart: float in [LOOSE_APART, LOOSE_APART * 0.6]:
+			if pick.x >= 0 and pick_s < 20.0:
+				break
+			for t: Vector2i in tiles:
+				var far := Vector2(t).distance_to(Vector2(grid))
+				if not steps.has(t) or far < LOOSE_NEAR or far > LOOSE_FAR or t in busy or map.kind(t.x, t.y) in [LandMap.PATH, LandMap.WATER]:
+					continue
+				if not GorgePlan._room(map, own, t, 1) or GorgePlan._busy(avoid, t, 1) or GorgePlan._reaches(t, front, 2):
+					continue
+				if loose.any(func(o): return Vector2(o["tile"]).distance_to(Vector2(t)) < apart) or things.any(func(o): return GorgePlan._reaches(t, o[0], 0)):
+					continue
+				# (not hidden behind something that stands just below it, nor lost among the field's own stones)
+				var s := Vector2(t).distance_to(want) + (3.0 if things.any(func(o): return absi(o[0].x - t.x) <= 1 and o[0].y > t.y and o[0].y <= t.y + 2) else 0.0) \
+						+ (20.0 if like.any(func(o): return o.distance_to(Vector2(t)) < 2.9) else 0.0) + rng.randf() * 0.5
+				if s < pick_s:
+					pick_s = s
+					pick = t
 		if pick.x < 0:
 			return plan
 		loose.append({"tile": pick, "kind": kinds[k]})

@@ -122,7 +122,7 @@ func _reach(m: LandMap, from: Vector2i, shut: Array, box: Rect2i) -> Dictionary:
 
 
 func _plans() -> void:
-	var n := {"ok": 0, "same": 0, "pattern": 0, "ways": 0, "loose": 0, "sealed": 0, "veil": 0, "inside": 0, "chest": 0, "clear": 0}
+	var n := {"ok": 0, "same": 0, "pattern": 0, "ways": 0, "loose": 0, "sealed": 0, "veil": 0, "inside": 0, "chest": 0, "clear": 0, "apart": 0}
 	var patterns := {}
 	var words := ""
 	for seed_value in SEEDS:
@@ -149,6 +149,7 @@ func _plans() -> void:
 		var loose: Array = plan["loose"]
 		var kinds := loose.map(func(l): return l["kind"])
 		n["loose"] += 1 if loose.size() == 5 and kinds.count("tall") == 2 and loose.all(func(l): return now.has(l["tile"]) and Vector2(l["tile"] - grid).length() >= CairnPlan.LOOSE_NEAR) else 0
+		n["apart"] += 1 if loose.all(func(l): return not m.things.any(func(t): return CairnPlan.like_stone(str(t["n"])) and Vector2(l["tile"]).distance_to(Vector2(int(t["x"]) / 16, int(t["y"]) / 16)) < 2.0)) else 0
 		var gplan := GorgePlan.make(m, chests, folk)
 		QuarryPlan.stamp(m, QuarryPlan.make(m, chests, folk))
 		GorgePlan.stamp(m, gplan)
@@ -172,6 +173,7 @@ func _plans() -> void:
 	_check(n["ok"] == all, "every land's Cairn Field has its grid, its stones and its vault%s" % words)
 	_check(n["same"] == all, "the plan is the same every time, and making it changes nothing on the land")
 	_check(n["pattern"] == all and patterns.size() >= all - 1, "the pattern is two standing stones and three stacked ones, never a plain row, and differs from land to land")
+	_check(n["apart"] == all, "no loose stone lies beside one of the field's own (%d of %d)" % [n["apart"], all])
 	_check(n["ways"] == all, "the carved stone shuts no way (%d of %d)" % [n["ways"], all])
 	_check(n["loose"] == all, "five loose stones lie round the field where they can be walked to (%d of %d)" % [n["loose"], all])
 	_check(n["clear"] == all, "nothing stands on the grid, or right before it")
@@ -287,7 +289,7 @@ func _open() -> void:
 	for i in g.loot.chests.size():
 		if int(g.loot.chests[i]["plan"]["id"]) == CairnPlan.CHEST_ID:
 			k = i
-	_check(k == g.loot.chests.size() - 1 and g.loot.veiled(k), "its chest is the last of the land's, and is not seen")
+	_check(k > 0 and k >= g.loot.chests.size() - 2 and g.loot.veiled(k), "its chest comes after the land's own, and is not seen")
 	_stand(p, q.door_at() + Vector2(0, 20))
 	await _frames(5)
 	_check(_prompt(g, "Look at the stone"), "the vault's door can be looked at")

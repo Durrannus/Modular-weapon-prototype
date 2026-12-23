@@ -8,7 +8,7 @@ together from COPIES of approved pieces (art/highlands/painted/, which this only
   - the carved stone: the approved broad standing stone with the same grid cut in its face; and the two marks, a tall
     stone's and a stacked one's, cut and lit;
   - the two kinds of stone you carry: the top of the approved leaning stone, and the top of the approved second cairn;
-  - a lit hollow; the vault's stone, shut and open (Echo Gorge's, with the grid cut in it).
+  - the bare earth each of them lies on (the approved path); a lit hollow; the vault's stone, shut and open (Echo Gorge's, with the grid cut in it).
 
 Writes art/cairns/cairns.png and cairns.json: {"pieces": {name: {"box", "foot"}}, "grid": {"cells": [[x, y] of each
 hollow's middle, row by row]}, "carved": {"cells": [[x, y] of each square's corner]}}. Run it from the repo's top, then
@@ -185,6 +185,23 @@ def tall():
     return im, (im.width // 2 - 2, im.height - 2)
 
 
+def bare():
+    """Bare trodden earth where a loose stone has been dragged about: how it is told from the field's own stones."""
+    w, h = 62, 34
+    im = G.new(w, h)
+    px = im.load()
+    earth = Image.open(os.path.join(LAND, "path_earth.png")).convert("RGB")
+    src = earth.load()
+    for y in range(h):
+        for x in range(w):
+            q = math.hypot((x - w / 2) / (w / 2 - 1), (y - h / 2) / (h / 2 - 1)) + (smooth(x, y, 23, 7) - 0.5) * 0.42 + (smooth(x, y, 24, 3) - 0.5) * 0.16
+            if q > 1.0 or (q > 0.86 and h2(x, y, 25) > (1.0 - q) / 0.14):
+                continue
+            k = 0.86 if q < 0.55 else 1.0
+            px[x, y] = tuple(int(v * k) for v in src[(x + 70) % earth.width, (y + 40) % earth.height]) + (255,)
+    return im, (w // 2, h // 2)
+
+
 def stack():
     """The top of the second cairn: one stone on another."""
     im = piece("cairn_b").crop((14, 0, 58, 21))
@@ -212,7 +229,7 @@ def slab(opened):
 def main():
     g, gfoot, cells = grid()
     c, cfoot, faces = carved()
-    pieces = {"grid": (g, gfoot), "carved": (c, cfoot), "tall": tall(), "stack": stack(), "lit": hollow_lit(), "slab": slab(False), "slab_open": slab(True)}
+    pieces = {"grid": (g, gfoot), "carved": (c, cfoot), "tall": tall(), "stack": stack(), "lit": hollow_lit(), "bare": bare(), "slab": slab(False), "slab_open": slab(True)}
     for name in MARKS:
         pieces["mark_" + name] = mark(name, False)
         pieces["mark_%s_lit" % name] = mark(name, True)

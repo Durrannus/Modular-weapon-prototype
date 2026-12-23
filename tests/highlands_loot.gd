@@ -17,6 +17,8 @@ const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const Uniques := preload("res://scripts/highlands/uniques.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -454,6 +456,8 @@ func _chest() -> void:
 	planned.append_array(g.crown_plan.get("chests", []))
 	planned.append_array(GorgePlan.chests(g.map, g.gorge_plan))     # (and Echo Gorge's alcove's, last of all)
 	planned.append_array(CairnPlan.chests(g.map, g.cairn_plan))     # (and Cairn Field's vault)
+	planned.append_array(FaultPlan.chests(g.map, g.fault_plan))     # (and the Fault's cavern)
+	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
@@ -1742,8 +1746,8 @@ func _keepers() -> void:
 	var g = _game(424242, 1)
 	await _frames(5)
 	var finds = g.finds
-	_check(finds != null and finds.spots.size() == 3, "the land has the keepers' three finds (%s)" % (str(finds.spots.size()) if finds != null else "none"))
-	if finds == null or finds.spots.size() < 3:
+	_check(finds != null and finds.spots.size() == 2, "the land has the keepers' two finds (%s)" % (str(finds.spots.size()) if finds != null else "none"))
+	if finds == null or finds.spots.size() < 2:
 		await _leave(g)
 		return
 	var k := -1

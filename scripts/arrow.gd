@@ -10,6 +10,7 @@ extends Node2D
 
 const Art := preload("res://scripts/art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
+const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 
 const HALF_WIDTH := 4.0        # how close its line must pass to an enemy's edge
@@ -60,6 +61,9 @@ var big := 1.0                 # a staff's bolt, its streak and its glow are dra
 ## A Spectre's copy of an arrow or a bolt (15 November): the share of the real one
 ## it is worth (0 for a real one). It is drawn in the ghost's colour.
 var copy := 0.0
+## A boulder of the Cliffstone Limbs' Volley (weapon/unique_fx.gd): 1, or the size of a stone it split into (0 for an arrow).
+var boulder := 0.0
+var way := 1.0                 # how far it was to fly
 var flown := 0.0
 var hit_flown := 0.0           # how far it had flown when it last hit someone (Snipe counts it)
 var flying := true
@@ -153,7 +157,7 @@ func _stop() -> void:
 	rest = 0.0
 	if is_instance_valid(shooter):
 		shooter.arrow_spent(self)
-	if bolt != "":
+	if bolt != "" or boulder > 0.0:
 		queue_free()
 
 
@@ -173,6 +177,10 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if boulder > 0.0:
+		if flying and flown >= HIDE_FIRST:
+			UniqueFx.draw_boulder(self)
+		return
 	if bolt != "":
 		_draw_bolt()
 		return
@@ -250,7 +258,7 @@ func _draw_halo() -> void:
 
 ## The streak behind it: the art's strip if there is one, else a plain pale line.
 func _draw_trail() -> void:
-	if not flying or flown < _hide_first() or bolt == "orb":
+	if not flying or flown < _hide_first() or bolt == "orb" or boulder > 0.0:
 		return
 	var name := streak if streak != "" else ("arrow_trail_heavy" if heavy else "arrow_trail")
 	if bolt != "" and streak == "":

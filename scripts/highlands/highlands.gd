@@ -81,6 +81,9 @@ const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Gorge := preload("res://scripts/highlands/gorge.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
 const Cairns := preload("res://scripts/highlands/cairns.gd")
+const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
+const Fault := preload("res://scripts/highlands/fault.gd")
+const Uniques := preload("res://scripts/highlands/uniques.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -130,6 +133,9 @@ var gorge                       # Echo Gorge's bells, its hounds and the sealed 
 var gorge_plan := {}            # where they are on this land (GorgePlan.make)
 var cairns                      # Cairn Field's grid, its stones and the vault (cairns.gd); null online
 var cairn_plan := {}            # where they are on this land (CairnPlan.make)
+var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
+var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
@@ -217,7 +223,8 @@ func lay_land() -> void:
 		DenPlan.move_chest(map, den_plan, chest_plan)
 		gorge_plan = GorgePlan.make(map, chest_plan, folk_plan)     # (Echo Gorge's bells, its tune and the sealed alcove)
 		cairn_plan = CairnPlan.make(map, chest_plan, folk_plan)     # (Cairn Field's grid, its stones and the vault)
-	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)).merged(GorgePlan.find_spots(gorge_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
+		fault_plan = FaultPlan.make(map, chest_plan, folk_plan)     # (the Fault's altar ground, its door and the crystal cavern)
+	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
 	# is done to it again. No save holds them. Its two side rooms' chests join the land's. (Online, which is on hold,
@@ -232,8 +239,10 @@ func lay_land() -> void:
 		DenPlan.stamp(map, den_plan)
 		GorgePlan.stamp(map, gorge_plan)         # (after the others: its alcove's veil has the next number)
 		CairnPlan.stamp(map, cairn_plan)
+		FaultPlan.stamp(map, fault_plan)         # (last: its cavern's veil has the next number)
 		chest_plan.append_array(GorgePlan.chests(map, gorge_plan))
 		chest_plan.append_array(CairnPlan.chests(map, cairn_plan))
+		chest_plan.append_array(FaultPlan.chests(map, fault_plan))
 	# The snowy section round the Hound Den (version 62): its mouth, trodden ground and paw prints are put on the land
 	# the same way, clear of the chests. The snow itself is only paint: nothing on the land changes.
 	var chest_tiles: Array = []
@@ -271,6 +280,10 @@ func lay_land() -> void:
 		# as well as in `_ready`, so that the first view painted beforehand already has them (version 141).
 		Tools.date_felled_on(map)
 		Tools.own_stumps_on(map)
+	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
+	var kept := not world_save.is_empty() and not new_world and not relaid
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null)
+	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
 
 
@@ -534,6 +547,15 @@ func _ready() -> void:
 		add_child(cairns)
 		cairns.setup(cairn_plan)
 		cairns.set_world_data(world_save)
+		fault = Fault.new()
+		fault.name = "Fault"
+		fault.game = self
+		fault.map = map
+		fault.world = world
+		fault.players = players
+		add_child(fault)
+		fault.setup(fault_plan)
+		fault.set_world_data(world_save)
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
@@ -811,6 +833,7 @@ func _world_now() -> Dictionary:
 	world_save["land"] = WorldGen.GEN
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()
+	world_save["uniques"] = uniques.duplicate()
 	world_save["chest_left"] = loot.left_data()
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
@@ -836,6 +859,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(gorge.world_data(), true)
 	if cairns != null:
 		world_save.merge(cairns.world_data(), true)
+	if fault != null:
+		world_save.merge(fault.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1188,6 +1213,8 @@ func _physics_process(delta: float) -> void:
 		gorge.tick(delta)
 	if cairns != null:
 		cairns.tick(delta)
+	if fault != null:
+		fault.tick(delta)
 	if tunes != null:
 		if tunes.place == "":
 			tunes.start()

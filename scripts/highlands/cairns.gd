@@ -45,7 +45,6 @@ class Stone:
 	var who := -1                    # the player carrying it
 	var far := 0.0                   # seconds out of sight
 	var node: Piece
-	var grass: Sprite2D              # the grass at its foot, while it lies where it always lay
 	var it := {}
 
 
@@ -127,9 +126,11 @@ func _make_stone(k: int) -> void:
 	s.kind = str(row["kind"])
 	s.home = (Vector2(row["tile"]) + Vector2(0.5, 0.7)) * TILE
 	s.at = s.home
+	# (bare earth where it always lay, and none of the grass that grows round the field's own stones)
+	_lay(s.home, func(n: Piece) -> void: _put(n, "bare", Vector2(0, -3)))
 	s.node = _stand(s.at, func(n: Piece) -> void: _draw_stone(n, s))
-	s.grass = _grow_in(s.node, s.kind, s.home)
 	s.it = _use(s.at, REACH, 50.0, "Pick up the stone", func(i): return s.who < 0 and carried_by(i) == null and open_t < 0.0 and not is_open() and not bool(players[i].hands_full), func(i): pick_up(s, i))
+	s.it["lift_for"] = func(_j): return _clear_of_grid(s.it["at"], 50.0)
 	stones.append(s)
 	_place(s)
 
@@ -138,7 +139,16 @@ func _make_stone(k: int) -> void:
 func _make_drop(i: int) -> void:
 	var it := _use(Vector2.ZERO, 60.0, 62.0, "Put the stone down", func(j): return j == i and carried_by(i) != null, func(j): put_down(j),
 			func(j): return "Set the stone in the hollow" if _cell_for(j) >= 0 else "Put the stone down")
+	it["lift_for"] = func(j): return _clear_of_grid(players[j].global_position, 62.0)
 	drops.append(it)
+
+
+## How high over `at` its words stand: `lift`, but on the grid below it, so that no hollow is ever covered.
+func _clear_of_grid(at: Vector2, lift: float) -> float:
+	var half := Vector2(float(book["pieces"]["grid"]["box"][2]), float(book["pieces"]["grid"]["box"][3])) * 0.5 * PX
+	if absf(at.x - middle.x) > half.x + 40.0 or at.y < middle.y - half.y - 24.0 or at.y - lift > middle.y + half.y + 14.0:
+		return lift
+	return at.y - (middle.y + half.y + 26.0)
 
 
 func carried_by(i: int):
@@ -220,8 +230,6 @@ func _place(s: Stone) -> void:
 	else:
 		s.node.position = s.at - Vector2(0, SORT_BIAS)
 	s.it["at"] = s.at - Vector2(0, 6)
-	if s.grass != null:
-		s.grass.visible = s.who < 0 and s.at.distance_to(s.home) < 1.0
 	s.node.queue_redraw()
 
 
@@ -245,7 +253,7 @@ func _draw_stone(n: Piece, s: Stone) -> void:
 	_put(n, s.kind, at)
 
 
-## The light in the hollows: full where the right stone stands, and a faint one where a carried stone would go.
+## The light in the hollows: full where the right stone stands, and a slow beat where a carried stone would go.
 func _draw_rings(n: Piece) -> void:
 	for k in CairnPlan.CELLS:
 		if glow[k] > 0.02:
@@ -254,7 +262,7 @@ func _draw_rings(n: Piece) -> void:
 		if carried_by(i) != null:
 			var k := _cell_for(i)
 			if k >= 0:
-				_put(n, "lit", _in("grid", book["grid"]["cells"][k]), Color(0.8, 0.85, 0.95, 0.4))
+				_put(n, "lit", _in("grid", book["grid"]["cells"][k]), Color(0.92, 0.95, 1.0, 0.72 + 0.2 * sin(clock * 5.0)))
 
 
 ## The last stone is right: a breath, and the door gives.
