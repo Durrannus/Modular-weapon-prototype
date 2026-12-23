@@ -1740,6 +1740,9 @@ func _long_fights(dice: int) -> void:
 		Sim.seed_with(dice)
 		var q = g.player
 		q.unhurt = true
+		# (A player set down beside the Watchpost has come as if by its waystone, and its camp does not look up for the
+		# first seconds: watchpost.gd's own suite tries that. Here everybody is to look up at once.)
+		preload("res://scripts/highlands/watchpost.gd").ARRIVE_CALM = 0.0
 		var foes = g.foes
 		var by_what := {"hounds": 0, "goblins": 0}
 		var in_rock := 0
