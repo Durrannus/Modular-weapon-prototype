@@ -283,7 +283,11 @@ func _light() -> void:
 	_check(light.strength() > 0.99 and light.visible and light.leads(), "it is up")
 	_check(g.charts.light_tile() == light.foot / T, "and on both maps")
 	_check(light._open(light.foot) == 0.0 and light._open(light.home + Vector2(0, 3.0 * T)) == 1.0, "its light on the ground lies on open ground and not on rock")
-	_check(light.motes.size() > 0 and light.motes.size() <= Light.MOTES, "sparks drift by the player (%d)" % light.motes.size())
+	var most := 0      # (they come and go by chance, and now and then there is none in one tick: watched for five seconds)
+	for n in 300:
+		most = maxi(most, light.motes.size())
+		await _frames(1)
+	_check(most > 0 and most <= Light.MOTES, "sparks drift by the player (%d at once at most)" % most)
 	_check(g.folk.aim() == Light.AIM, "the goal: \"%s\"" % g.folk.aim())
 	var d: Dictionary = light.world_data()
 	_check(d["light"]["fired"] and not d["light"]["followed"], "the world keeps it")
