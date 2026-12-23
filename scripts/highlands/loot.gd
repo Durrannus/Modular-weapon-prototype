@@ -120,6 +120,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Near := preload("res://scripts/highlands/near_chests.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -442,6 +443,8 @@ func use_chest(k: int, i: int) -> bool:
 
 ## The screen the inventory is shown on (scripts/ui/pack_screen.gd), where the game has it.
 func _screen():
+	if Net.online():
+		return null            # (online the inventory has no screen yet: everybody takes the whole share at once)
 	return game.packs if game != null and "packs" in game and game.packs != null else null
 
 

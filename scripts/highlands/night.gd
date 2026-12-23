@@ -30,6 +30,7 @@ const Pack := preload("res://scripts/foes/pack.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Make := preload("res://scripts/foes/make.gd")
+const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const TILE := 32.0
@@ -267,7 +268,7 @@ func pack_size(at: Vector2) -> int:
 func spot_for(p) -> Vector2:
 	var nav = foes.nav
 	var mouth := Vector2(map.mouth) * TILE
-	var turn := float(prowls) * 2.4 + float(Engine.get_physics_frames() % 16) * TAU / 16.0
+	var turn := float(prowls) * 2.4 + float(Sim.tick % 16) * TAU / 16.0
 	for far in PROWL_FAR:
 		for s in AROUND:
 			var spot: Vector2 = p.global_position + Vector2.from_angle(turn + TAU * float(s) / float(AROUND)) * float(far)

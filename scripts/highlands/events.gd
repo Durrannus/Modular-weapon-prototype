@@ -23,6 +23,7 @@ extends Node
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
+const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const TILE := 32.0                  # world units in a tile
@@ -60,7 +61,7 @@ var _fall: Node2D                   # the slide's falling pebbles while it warns
 
 
 func _ready() -> void:
-	dice.randomize()
+	Sim.start(dice)
 	next_in = dice.randf_range(EVERY_MIN, EVERY_MAX) * FIRST
 
 

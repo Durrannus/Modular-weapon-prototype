@@ -240,6 +240,7 @@ func is_forging(i: int) -> bool:
 ## Call every tick: someone working at the forge can't be hurt (online the game
 ## doesn't stop for them), and the test hook for health.
 func _tick_players() -> void:
+	Sim.tick += 1
 	for i in players.size():
 		players[i].note = "AT THE FORGE" if is_forging(i) and i != Net.me() else ""
 		if is_forging(i):

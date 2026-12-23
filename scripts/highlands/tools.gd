@@ -1728,7 +1728,7 @@ func _process(delta: float) -> void:
 			_burst(l["at"], 6, _cols("wood"))
 			Sfx.play(game, "thud", -7.0, 0.8)
 			Sfx.play(game, "click", -12.0, 0.45)
-			land.changed(l["tile"])
+			land.changed(l["tile"], true)
 			if int(l["i"]) < players.size():
 				players[int(l["i"])].shake = maxf(players[int(l["i"])].shake, 2.0)
 	later = later.filter(func(l): return l["t"] > 0.0)

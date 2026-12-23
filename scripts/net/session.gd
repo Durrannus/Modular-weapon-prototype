@@ -32,14 +32,15 @@ const Sim := preload("res://scripts/sim.gd")
 const PortOpener := preload("res://scripts/net/port_opener.gd")
 const Art := preload("res://scripts/art.gd")
 
-const PROTOCOL := 1                # change when the messages below change
+const PROTOCOL := 2                # change when the messages below change
 const PORT := 24565
-const INPUT_BYTES := 14            # one player's controls for one tick
+const INPUT_BYTES := 15            # one player's controls for one tick
 const HASH_EVERY := 20             # ticks between checksums
 const MIN_DELAY := 2
 const MAX_DELAY := 12
 const WAIT_NOTICE := 0.7           # seconds of waiting before "Waiting for your friend" shows
 const WAIT_GIVE_UP := 20.0
+const FIRST_GIVE_UP := 120.0       # and before the first tick: a slower computer takes longer to lay out a world
 const JOIN_GIVE_UP := 8.0
 const RESEND_MS := 12              # while waiting, ask again this often
 
@@ -59,6 +60,9 @@ var opener: PortOpener = null
 var game: Node = null
 var local: PlayerInput             # this computer's controls
 var mode := ""
+var character := {}                # the character this computer's player brings to the Highlands (a save, character_*.json)
+var their_character := {}          # and the other player's, once they have said who they are
+var payload := {}                  # what the game starts with, the same on both computers: {"world", "characters"} for the Highlands
 var delay := 3                     # ticks between pressing and acting
 var tick := 0                      # the next tick to run
 var desynced := false
@@ -336,6 +340,8 @@ func _hello(info: Dictionary) -> void:
 	_rtts.clear()
 	ping_ms = -1.0
 	_welcome.rpc_id(id)
+	if not character.is_empty():
+		_character.rpc_id(id, character)
 	status = "Your friend has joined. Pick what to play."
 	lobby_changed.emit()
 
@@ -346,6 +352,8 @@ func _welcome() -> void:
 		return
 	linked = true
 	status = "Connected. Waiting for your friend to start the game."
+	if not character.is_empty():
+		_character.rpc_id(1, character)
 	lobby_changed.emit()
 
 
@@ -449,27 +457,48 @@ func pick_delay() -> int:
 
 # --- Starting and stopping a game ---------------------------------------------------
 
-## (The host.) Starts the game on both computers. mode: "cave" or "arena".
-func start(mode_: String) -> void:
+## This computer's player has picked who they play as: the other computer is told (and told again whenever it changes).
+func set_character(data: Dictionary) -> void:
+	character = data
+	if linked and other_id != 0:
+		_character.rpc_id(other_id, character)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _character(data: Dictionary) -> void:
+	if multiplayer.get_remote_sender_id() != other_id or not linked:
+		return
+	their_character = data
+	lobby_changed.emit()
+
+
+## (The host.) Starts the game on both computers. mode: "cave", "arena" or "highlands". The Highlands need the host's
+## world (`world`, its save): both computers lay out the same land from it, and nothing in it is written by the other.
+func start(mode_: String, world := {}) -> void:
 	if not hosting or not linked or playing:
 		return
 	var id := _game_id + 1
 	var seed_value := randi()
 	var ticks := pick_delay()
-	_start.rpc_id(other_id, id, mode_, seed_value, ticks)
-	_begin(id, mode_, seed_value, ticks)
+	var with := {}
+	if mode_ == "highlands":
+		with = {"world": world, "characters": [character, their_character]}
+	_start.rpc_id(other_id, id, mode_, seed_value, ticks, with)
+	# (Through bytes and back, as it reaches the other computer: neither shares a dictionary with a save in use.)
+	_begin(id, mode_, seed_value, ticks, bytes_to_var(var_to_bytes(with)))
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _start(id: int, mode_: String, seed_value: int, ticks: int) -> void:
+func _start(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionary) -> void:
 	if hosting or multiplayer.get_remote_sender_id() != 1 or not linked or playing:
 		return
-	if mode_ in ["cave", "arena"]:
-		_begin(id, mode_, seed_value, ticks)
+	if mode_ in ["cave", "arena", "highlands"]:
+		_begin(id, mode_, seed_value, ticks, with)
 
 
-func _begin(id: int, mode_: String, seed_value: int, ticks: int) -> void:
+func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionary) -> void:
 	_game_id = id
+	payload = with
 	mode = mode_
 	delay = clampi(ticks, MIN_DELAY, MAX_DELAY)
 	playing = true
@@ -508,6 +537,7 @@ func _announce_start() -> void:
 ## Call once the game made for start_game is in the tree.
 func attach(game_: Node) -> void:
 	game = game_
+	local.tools = mode == "highlands"      # (the equipment bar's buttons)
 	local.clear()
 	print("Online: player %d, %d ticks of delay (%d ms), build %s" % [my_index + 1, delay, roundi(delay * 1000.0 / 60.0), _build])
 
@@ -598,7 +628,7 @@ func _step() -> void:
 		if now - _resent_at >= RESEND_MS:
 			_resent_at = now
 			_send_inputs()
-		if waited > WAIT_GIVE_UP:
+		if waited > (FIRST_GIVE_UP if tick == 0 else WAIT_GIVE_UP):
 			leave("Lost the connection to your friend.")
 		return
 	_wait_from = -1
@@ -640,6 +670,8 @@ func _menu_open() -> bool:
 ##   bytes 5-12  the mouse, as an offset from the player (two 32-bit floats)
 ##   byte 13     the ability buttons: 1 first held, 2 first pressed, 4 second held,
 ##               8 second pressed, 16 third held, 32 third pressed
+##   byte 14     the Highlands' equipment bar: 1 next, 2 the one before, 4 the weapon, 8 the thing held last,
+##               and times 16 the slot picked with a number key (1 to 8, 0 none)
 ##   then, if bit 32 is set, the menu choices made since the last tick
 func _sample() -> PackedByteArray:
 	local.poll()
@@ -676,6 +708,9 @@ func _sample() -> PackedByteArray:
 			flags |= 8
 		if local.reload_pressed and not _need_release:
 			flags |= 64
+		if local.tools and not _need_release:
+			b[14] = (1 if local.tool_next_pressed else 0) | (2 if local.tool_prev_pressed else 0) | (4 if local.weapon_pressed else 0) \
+				| (8 if local.back_pressed else 0) | (clampi(local.slot_pick + 1, 0, 8) << 4)
 		b.encode_s8(1, roundi(clampf(local.move.x, -1.0, 1.0) * 127.0))
 		b.encode_s8(2, roundi(clampf(local.move.y, -1.0, 1.0) * 127.0))
 		b.encode_s8(3, roundi(clampf(local.stick_aim.x, -1.0, 1.0) * 127.0))
@@ -712,6 +747,11 @@ func _apply(i: int, b: PackedByteArray) -> void:
 	inp.aim_offset = Vector2(b.decode_float(5), b.decode_float(9))
 	inp.ability_held = [b[13] & 1 != 0, b[13] & 4 != 0, b[13] & 16 != 0]
 	inp.ability_pressed = [b[13] & 2 != 0, b[13] & 8 != 0, b[13] & 32 != 0]
+	inp.tool_next_pressed = b[14] & 1 != 0
+	inp.tool_prev_pressed = b[14] & 2 != 0
+	inp.weapon_pressed = b[14] & 4 != 0
+	inp.back_pressed = b[14] & 8 != 0
+	inp.slot_pick = (b[14] >> 4) - 1
 	if flags & 32 != 0 and b.size() > INPUT_BYTES:
 		var cmds = bytes_to_var(b.slice(INPUT_BYTES))
 		if cmds is Array:
