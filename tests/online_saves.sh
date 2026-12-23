@@ -7,14 +7,16 @@ OUT="${OUT:-/tmp/online_saves}"
 PORT="${PORT:-24651}"
 LIMIT="${LIMIT:-420}"
 if [ -e "$OUT/host_saves" ] || [ -e "$OUT/join_saves" ]; then echo "$OUT has saves in it from an earlier run: give a new folder in OUT"; exit 1; fi
-mkdir -p "$OUT/host_saves" "$OUT/join_saves"
+mkdir -p "$OUT/host_saves" "$OUT/join_saves" "$OUT/host_data" "$OUT/join_data"
 cd "$(dirname "$0")/.."
 HEAD=(--headless); RUN=()
 for a in "$@"; do
   if [ "$a" = "shots" ]; then HEAD=(--rendering-driver opengl3); if [ -z "$DISPLAY" ]; then RUN=(xvfb-run -a -s "-screen 0 1280x720x24"); fi; fi
 done
 copy() {   # role, the round it begins at
-  "${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_saves.gd -- net=$1 from=$2 out="$OUT" saves="$OUT/$1_saves" port=$PORT dump="$OUT/$1.txt" "${ARGS[@]}" > "$OUT/$1.$2.log" 2>&1
+  # (A data folder of its own for each of the two: the game remembers the last code there, and two checks at once would
+  # otherwise join each other's games.)
+  XDG_DATA_HOME="$OUT/$1_data" "${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_saves.gd -- net=$1 from=$2 out="$OUT" saves="$OUT/$1_saves" port=$PORT dump="$OUT/$1.txt" "${ARGS[@]}" > "$OUT/$1.$2.log" 2>&1
 }
 ARGS=("$@")
 ( copy host 1; echo "host ended ($?)"; mv -f "$OUT/code.txt" "$OUT/code.old"; copy host 4; echo $? > "$OUT/host.exit" ) > "$OUT/host.runs" 2>&1 &
