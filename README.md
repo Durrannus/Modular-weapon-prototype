@@ -1,21 +1,27 @@
-# Aldervast, test version 152 (Windows)
+# Aldervast, test version 153 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version152.zip](test%20Version152.zip) (92 MB), then press "Download raw file".
+Download: [test Version153.zip](test%20Version153.zip) (92 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 151.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version152.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 152.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version153.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version152 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version153 - changes.txt" lists what changed.
 
-## What changed in version 152
+## What changed in version 153
 
-- **Make your own character.** "+ New character" and the tutorial open a new screen: a name, the man or the woman, and colours for hair, skin, scarf, shirt, trousers and boots. "Surprise me" picks them by chance.
-- **The characters you already have** look as they did. On "Who is playing?" stand on one and press Y (C on a keyboard) to change and name it.
-- Other haircuts are not in it yet.
+- **The Highlands with a friend, each on your own computer.** Both of you need this same zip. On the title press "Play online": one of you hosts and gets a code, the other types it in. Both screens show the steps, and a red mark stands on the one that failed.
+- **Send the code to your friend only**: it holds your home's internet address.
+- Works online: walking, digging, felling, gathering, fighting, chests, what lies on the ground, weapons, tools and potions.
+- **Not yet: nothing is saved online.** Your own characters and worlds stay as they are. The inventory, crafting, reforging, Pip's shop and the waystones say so when tried, and the two bosses have not been checked for two players in this version.
+- Playing alone is as it was in version 152.
+
+## Version 152, in short
+
+- Make your own character: a name, the man or the woman, and colours for hair, skin, scarf, shirt, trousers and boots. Change one you already have with Y (C on a keyboard) on "Who is playing?".
 
 ## Version 151, in short
 
