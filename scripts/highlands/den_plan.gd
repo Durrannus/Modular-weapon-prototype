@@ -19,6 +19,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 
+const NECK := 2                      # tiles behind the opening where the tunnel is one tile wide
 const DEEP := Vector2i(8, 6)         # tiles: the leader's chamber
 const MID := Vector2i(5, 4)          # the fallen adventurer's
 const HOLE := Vector2i(4, 3)         # the pup's
@@ -168,8 +169,11 @@ static func _tunnels(map: LandMap, mouth: Vector2i, plan: Dictionary) -> bool:
 	var box := Rect2i(mouth - Vector2i(FAR, FAR + 6), Vector2i(FAR * 2 + 1, FAR + 14))
 	var open := _plain(map, box)
 	for lean: int in ([0, -1] if _hash(mouth, salt) < 0.5 else [-1, 0]):
-		var from := gap + Vector2i(lean, -2)
+		# (one tile wide for the first tiles behind the opening, so that rock closes round the arch on both sides)
+		var from := gap + Vector2i(lean, -2 - NECK)
 		var fine := true
+		for k in range(1, NECK + 1):
+			fine = fine and open.has(gap + Vector2i(0, -k))
 		for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 			fine = fine and open.has(from + d)
 		if fine and _from(map, mouth, gap, from, open, salt, plan):
@@ -210,6 +214,8 @@ static func _from(map: LandMap, mouth: Vector2i, gap: Vector2i, from: Vector2i, 
 		for t: Vector2i in line:
 			for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
 				way[t + d] = true
+		for k in range(1, NECK + 1):
+			way[gap + Vector2i(0, -k)] = true
 		var mid := _on_the_way(open, line, deep, gap)
 		if mid.size.x == 0:
 			continue
