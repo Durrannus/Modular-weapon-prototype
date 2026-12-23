@@ -1119,7 +1119,7 @@ static func _build_rows() -> void:
 
 	p = "Forge guardian"
 	g = "The tutorial's opening"
-	_add(p, g, "The new opening, in the boat (1 = on)", "boat_intro:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
 
 # --- Reading and writing the game's numbers --------------------------------------------

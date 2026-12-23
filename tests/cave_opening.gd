@@ -1,6 +1,6 @@
 extends SceneTree
 ## The new opening of the tutorial cave (scripts/cave/boat_intro.gd), on since Darren has seen it: the old one
-## plays with the lab's switch off. The boat plays for one player and for more, with its words and sounds inside its
+## plays with the lab's switch on. The boat plays for one player and for more, with its words and sounds inside its
 ## shots, skips on the second press like the old one, and leads into the same first card.
 ##   godot --headless --path . --fixed-fps 60 -s tests/cave_opening.gd
 
@@ -36,10 +36,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	_check("The new opening is the one that plays", Boat.ON == 1.0 and Boat.film([]) != null)
+	_check("The new opening is the one that plays", Boat.OLD == 0.0 and Boat.film([]) != null)
 	Lab.start()
-	var rows := Lab.rows.filter(func(r): return str(r["id"]) == "boat_intro:ON")
-	_check("Its switch is in the lab, on", rows.size() == 1 and float(Lab.defaults["boat_intro:ON"]) == 1.0)
+	var rows := Lab.rows.filter(func(r): return str(r["id"]) == "boat_intro:OLD")
+	_check("The old one's switch is in the lab, off", rows.size() == 1 and float(Lab.defaults["boat_intro:OLD"]) == 0.0)
 	_check("Its pictures are here", Boat.ready())
 	# (The picture bobs, the tide goes up and down: the water still reaches the bottom of the screen.)
 	var art := func(n: String) -> Texture2D: return Art.texture("cutscene/boat/%s.png" % n)
@@ -75,7 +75,7 @@ func _run() -> void:
 
 	# In the cave: the old one while it is off, the boat while it is on, the same card after either.
 	for on in [0.0, 1.0]:
-		Boat.ON = on
+		Boat.OLD = 1.0 - on
 		var cave: Node = load("res://scripts/cave/cave.gd").new()
 		root.add_child(cave)
 		for k in 20:
@@ -104,7 +104,7 @@ func _run() -> void:
 			_check("And are gone soon after", not is_instance_valid(noise))
 		cave.queue_free()
 		await process_frame
-	Boat.ON = 1.0
+	Boat.OLD = 0.0
 	print("%d failed" % failed)
 	quit(1 if failed > 0 else 0)
 

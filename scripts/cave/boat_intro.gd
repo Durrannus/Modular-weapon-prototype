@@ -2,7 +2,7 @@ extends RefCounted
 ## The new opening (the Bible, World doc, "Opening and tutorial cave"): the dream of a burning anvil, waking at sea with
 ## a drawing of it, steering for a glow, the storm and the cliff with the sword in it, the wreck, and the forge stirring.
 ## Darren, 23 December, on its film: "Yeh for now it's fine, needs better sound effects and visuals. And maybe some
-## background low volume music". So it plays; `ON` at 0 in the lab still shows the old one (art/cutscene/intro).
+## background low volume music". So it plays; `OLD` in the lab still shows the old one (art/cutscene/intro).
 ## It is drawn live, not a set of pictures, so that whoever is playing is in the boat: one to four players, each their
 ## own body. One dot of the 640 x 360 screen is one dot of every picture. cave_ui.gd plays it exactly as it plays the
 ## old one (its captions, "Press again to skip") and only asks `draw` for the picture. Nothing in here
@@ -11,7 +11,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const BoatSound := preload("res://scripts/cave/boat_sound.gd")      # what it sounds like
-static var ON := 1.0
+static var OLD := 0.0
 
 const DIR := "cutscene/boat/"
 const CARD := DIR + "card.png"      ## the picture on the "Shipwrecked" card after it: the boat's bow on the reef
@@ -49,10 +49,10 @@ static func ready() -> bool:
 	return Art.texture(DIR + "sea_storm.png") != null
 
 
-## The film for these players, or null: it is switched off (the old opening plays), or has no pictures. (The old crew
+## The film for these players, or null: the lab wants the old opening, or there are no pictures. (The old crew
 ## have no picture of lying down: the man stands in for them.)
 static func film(players: Array) -> RefCounted:
-	if ON <= 0.0 or not ready():
+	if OLD > 0.0 or not ready():
 		return null
 	return new(players.map(func(p): return str(p.character) if str(p.character) in ["man", "woman"] else "man"))
 

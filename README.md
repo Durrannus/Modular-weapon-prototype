@@ -828,7 +828,7 @@ Built in `scripts/highlands/near_home.gd` (trees, heaps) and `scripts/input_setu
 
 **It plays now.** Darren saw the film on 23 December: *"Yeh for now it's fine, needs better sound effects and visuals. And
 maybe some background low volume music"*. The old 23-second opening can still be seen with the lab's *Forge guardian >
-The tutorial's opening > The new opening, in the boat (1 = on)* at 0; its pictures stay in the game for that.
+The tutorial's opening > The old opening, the storm at sea (1 = on)*; its pictures stay in the game for that.
 
 The Bible's six shots, 34 seconds: a burning anvil in the dark, that catches and fades; waking in a small boat at night
 with a drawing of it; the bow coming round to a glow on the horizon while the clouds build; the storm, and by lightning
