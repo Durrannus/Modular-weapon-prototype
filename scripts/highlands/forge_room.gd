@@ -260,6 +260,7 @@ func _make_double(i: int) -> void:
 	d.input = PlayerInput.make("script")
 	d.index = p.index
 	d.character = p.character
+	d.look = p.look
 	d.show_marker = p.show_marker
 	d.quiver_on_hud = true
 	d.unhurt = true

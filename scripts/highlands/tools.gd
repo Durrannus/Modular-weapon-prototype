@@ -649,6 +649,21 @@ static func move_sheet(who: String, tool: String, make: String) -> String:
 	return ""
 
 
+## The sheets of the tools on player i's belt, with the legless ones (highlands.gd `ahead_all`).
+func belt_sheets(i: int) -> Array:
+	var who := str(players[i].character)
+	var out: Array = []
+	for tool in TOOLS:
+		var make := str(hands[i].belt.get(tool, ""))
+		for m in [make, "basic"] if make != "" and who in moves().get("bodies", []) else []:
+			var name := "body/tools/%s_%s_%s" % [who, m, tool]
+			if FileAccess.file_exists(Art.ART_DIR + name + ".png"):
+				out.append(name + ".png")
+				out.append(name + "_up.png")
+				break
+	return out
+
+
 ## The approved move's picture for a player's swing now, told to the player each tick (`tool_look`): {tex, col, cell,
 ## feet, rest}, or {} (no tool in hand, a character without the sheets, or a tool with none). `rest` (version 142): it is
 ## only held, so the move's first frame, "ready". With the legless sheet and the
@@ -664,11 +679,11 @@ func _move_look(p, h: Hand) -> Dictionary:
 	var feet: Array = book.get("feet", [])
 	if name == "" or cell.size() != 2 or feet.size() != 2:
 		return {}
-	var out := {"tex": Art.texture(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
+	var out := {"tex": p.dressed(name + ".png"), "col": move_frame(h.swing, h.chained, swing_of(h)) if h.swing >= 0.0 else 0, "rest": h.swing < 0.0, "cell": Vector2(float(cell[0]), float(cell[1])),
 		"feet": Vector2(float(feet[0]), float(feet[1]))}
 	var s: Dictionary = Art.json(MOVE_STRIDE).get("bodies", {}).get(who, {})
-	var up: Texture2D = Art.texture(name + "_up.png")
-	var legs: Texture2D = Art.texture(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
+	var up: Texture2D = p.dressed(name + "_up.png")
+	var legs: Texture2D = p.dressed(str(s.get("legs", {}).get("file", ""))) if not s.is_empty() else null
 	if up != null and legs != null:
 		out["up"] = up
 		out["legs"] = legs

@@ -782,6 +782,14 @@ func _button(device: int, index: JoyButton) -> InputEventJoypadButton:
 	return e
 
 
+## The making screen "New character" opens (23 December; tests/looks.gd checks it): today's look and no name.
+func _make(s) -> void:
+	await _frames(2)
+	if s.maker != null:
+		s.maker.finish()
+		await _frames(2)
+
+
 func _pick_screen() -> void:
 	_fresh_folder(ROOT)
 	var got: Array = []
@@ -794,6 +802,7 @@ func _pick_screen() -> void:
 	await _frames(2)
 	_check(s.count == 1 and s.step == 0 and s.characters.is_empty() and s.cursor == [0], "with no saves the screen offers a new character")
 	s._input(_key(KEY_ENTER))
+	await _make(s)
 	_check(s.step == 1 and s.world_cursor == 0, "Enter makes one and goes on to the worlds")
 	s._input(_button(0, JOY_BUTTON_A))
 	await _frames(30)
@@ -841,6 +850,7 @@ func _pick_screen() -> void:
 	s._input(_key(KEY_ENTER))
 	s._input(_button(1, JOY_BUTTON_DPAD_UP))
 	s._input(_button(1, JOY_BUTTON_A))
+	await _make(s)
 	_check(s.cursor[1] == 3 and s.step == 1, "player two makes a new character; both have picked, on to the worlds")
 	_check(s.worlds.map(func(w): return w["id"]) == ["world_1", "world_2", "world_3"] and s.world_cursor == 0, "the worlds are listed newest first, starting on the one player one's character was last in")
 	s._input(_button(1, JOY_BUTTON_DPAD_DOWN))
@@ -850,6 +860,7 @@ func _pick_screen() -> void:
 	_check(s.step == 0 and s.locked == [false, false], "B goes back to the characters")
 	s._input(_key(KEY_ENTER))
 	s._input(_button(1, JOY_BUTTON_A))
+	await _make(s)
 	s._input(_key(KEY_W))
 	s._input(_key(KEY_W))
 	_check(s.step == 1 and s.world_cursor == 2, "(up from the first world goes round to \"New world\", and on to the last)")
@@ -1039,10 +1050,10 @@ func _pick_look() -> void:
 
 	# The buttons along the foot, a controller's and a keyboard's.
 	s.pad_last = true
-	_check(s.foot_items() == [["pad_a", "pick"], ["pad_x", "delete"], ["pad_b", "back"]], "a controller's buttons: A pick, X delete, B back")
+	_check(s.foot_items() == [["pad_a", "pick"], ["pad_y", "change"], ["pad_x", "delete"], ["pad_b", "back"]], "a controller's buttons: A pick, Y change, X delete, B back")
 	s.pad_last = false
 	var keys := s.foot_items()
-	_check(keys.size() == 4 and str(keys[0][1]).contains("choose") and str(keys[1][1]) == "Enter: pick" and Plain.prompts_width(keys) <= SavePick.SCREEN.x - 40.0, "a keyboard's as words, and they fit the screen (%d dots)" % int(Plain.prompts_width(keys)))
+	_check(keys.size() == 5 and str(keys[0][1]).contains("choose") and str(keys[1][1]) == "Enter: pick" and Plain.prompts_width(keys) <= SavePick.SCREEN.x - 40.0, "a keyboard's as words, and they fit the screen (%d dots)" % int(Plain.prompts_width(keys)))
 
 	# The delete note.
 	s._input(_key(KEY_DELETE))
@@ -1138,6 +1149,7 @@ func _front_door() -> void:
 	boot._chosen("highlands", [PlayerInput.make("any")])
 	await _frames(3)
 	boot.pick.confirm(0)
+	await _make(boot.pick)
 	boot.pick.confirm(0)
 	var from := Time.get_ticks_msec()
 	while not is_instance_valid(boot.forging) and boot.game == null and Time.get_ticks_msec() - from < 20000:

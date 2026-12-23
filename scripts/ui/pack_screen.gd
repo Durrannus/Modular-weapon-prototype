@@ -717,7 +717,7 @@ func stat_groups(i: int) -> Array:
 			journey.append(["Ember hearts", "%d, +%d health" % [int(loot.purses[i].hearts), roundi(float(loot.purses[i].hearts) * EmberFall.HEART_HEALTH)]])     # (an older version's: ember_fall.gd)
 	var sparks = game.get("sparks") if game != null else null
 	if sparks != null:
-		journey.append(["Forge Sparks", "%s at this forge" % (str(int(sparks.given)) if int(sparks.given) > 0 else "none")])
+		journey.append(["Forge Sparks", "%s here" % (str(int(sparks.given)) if int(sparks.given) > 0 else "none")])
 	journey.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
 	if loot != null and i < loot.purses.size():
 		journey.append(["Coins", str(int(loot.purses[i].coins))])
@@ -1607,6 +1607,8 @@ func _draw_view(i: int) -> void:
 		_draw_tabs(i)
 		if v.page == 1:
 			_draw_character(i)
+			# (Whose page it is, over the plate's right end: 23 December.)
+			Plain.text(root, Vector2(r.position.x, r.position.y - 14.0), str(players[i].called), "text", Plain.HEAD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 4.0)
 			return
 	var x := r.position.x + PAD
 	var y := r.position.y
@@ -2135,6 +2137,8 @@ func _prompt_items(line: String, pad: bool) -> Array:
 func _draw_plain_character(i: int) -> void:
 	var v: View = views[i]
 	var r := plate(i)
+	# (Whose page it is, in the corner over the numbers: 23 December.)
+	Plain.text(root, Vector2(r.position.x, tabs_at(i).y), str(players[i].called), "bold", Plain.HEAD, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 15.0)
 	var bare := _hands_empty(i)
 	# The weapon, whole, upright in its well (faint when it is taken off).
 	var well := eq_rect(i, 0)

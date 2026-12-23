@@ -62,8 +62,7 @@ func _run() -> void:
 	await _frames(20)
 	await _shot("2_who")
 	_ok(boot.pick.only_who == (role == "join"), "only the host is asked for a world")
-	boot.pick.confirm(0)
-	await _frames(20)
+	await _who()
 	if role == "host":
 		await _shot("3_world")
 		boot.pick.confirm(0)
@@ -78,6 +77,25 @@ func _run() -> void:
 		return
 	await _play(s)
 	_end()
+
+
+## Picks the character it stands on; a new one is made first (version 152), each player's in its own colours.
+func _who() -> void:
+	boot.pick.confirm(0)
+	await _frames(5)
+	if boot.pick.maker != null:
+		boot.pick.maker.look = MADE[role]["look"].duplicate()
+		boot.pick.maker.called = MADE[role]["name"]
+		await _frames(20)
+		await _shot("2_making")
+		boot.pick.maker.finish()
+		made = true
+	await _frames(20)
+
+
+const MADE := {"host": {"name": "Bree", "look": {"body": "woman", "hair": "black", "shirt": "loch"}},
+	"join": {"name": "Tom", "look": {"body": "man", "hair": "copper", "trousers": "moss"}}}
+var made := false
 
 
 func _host(s) -> void:
@@ -129,7 +147,7 @@ func _join(s) -> void:
 	_press("Join a game")
 	await _until(func(): return is_instance_valid(boot.pick), 5.0, "the pick screen again")
 	await _frames(20)
-	boot.pick.confirm(0)
+	await _who()
 	await _until(func(): return is_instance_valid(boot.online_menu), 8.0, "the lobby again")
 	await _frames(5)
 	menu = boot.online_menu
@@ -148,6 +166,10 @@ func _play(s) -> void:
 	var me: int = Net.me()
 	_ok(me == (0 if role == "host" else 1), "this copy is player %d" % (me + 1))
 	_ok(g.players.size() == 2, "two players are in the land")
+	if made:
+		for i in 2:
+			var who: Dictionary = MADE[["host", "join"][i]]
+			_ok(g.players[i].called == who["name"] and g.players[i].look == who["look"] and g.players[i].character == who["look"]["body"], "player %d is %s here too, in %s" % [i + 1, g.players[i].called, g.players[i].look])
 	s.local = PlayerInput.make("script")
 	s.local.tools = true
 	s.local.using_pad = role == "join"
@@ -188,7 +210,7 @@ func _play(s) -> void:
 	await _frames(20)
 	await _shot("9_after")
 	_ok(not Net.online(), "nobody is online any more")
-	_ok(not kept.is_empty() and _saved() == kept, "the saved games are to the letter what they were, and there is no new one")
+	_ok((made or not kept.is_empty()) and _saved() == kept, "the saved games are to the letter what they were, and there is no new one")
 
 
 func _end() -> void:

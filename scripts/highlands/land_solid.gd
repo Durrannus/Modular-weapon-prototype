@@ -1,6 +1,6 @@
 extends Node
 ## WHAT STOPS YOU ON THE LAND: the boxes of the rock, the water and the things that stand on it (trees, boulders, the
-## stations), for the chunks round every player. Taken out of land_view.gd for online play (version 152).
+## stations), for the chunks round every player. Taken out of land_view.gd for online play (version 153).
 ##
 ## The view makes a chunk's picture when this computer's CAMERA comes near, a frame at a time, and it used to make the
 ## chunk's boxes with it. Two computers playing together look at different places at different speeds, so a hound that
