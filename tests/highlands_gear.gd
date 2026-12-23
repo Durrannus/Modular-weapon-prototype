@@ -1997,6 +1997,8 @@ func _pips_ware() -> void:
 	_check(shop.items() == ["tin_bar", "copper_bar", "potion", "scrap_helm", ware, "blueprint_bronze"], "his stock has it, after the bars, the healing potion and the scrap helm, before the bronze blueprint (%s)" % str(shop.items()))
 	_check(folk.price(ware) == int(Folk.ACCESSORY_PRICE) and folk.price("tin_bar") == int(Folk.TIN_PRICE), "(its price is the lab's)")
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	purse.coins = int(Folk.ACCESSORY_PRICE) - 1
 	shop.open(0)
@@ -2325,6 +2327,8 @@ func _shots() -> void:
 	await _snap("22_the_smoke_thins_once_he_is_free")
 	# Pip's shop, with his accessory.
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	_put(g, p, folk.pip_home() + Vector2(0, 28))
 	g.land.settle()

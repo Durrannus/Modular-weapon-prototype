@@ -30,7 +30,7 @@ const SIDE_DOOR := 4              # the wooden door in a wall running up the scr
 ## aimed tile to the right and down. "solid": [w, h] in picture pixels, what stops you at its foot (none: walked over).
 ## "block": the enemies' way-finding goes round its tiles. "foot": where its picture's foot point stands, in picture
 ## pixels from the aimed tile's top left corner. "pic": its picture in art/build/. "flat": it lies on the ground, under
-## everybody. "light": it is a light (reach in the map's pixels, 16 to a tile). "floor": it stands only on a floor.
+## everybody ("under": and under the other flat things). "light": it is a light (reach in the map's pixels, 16 to a tile). "floor": it stands only on a floor.
 const PIECES := {
 	"wall_wood": {"kind": "wall", "mat": WOOD},
 	"wall_stone": {"kind": "wall", "mat": STONE},
@@ -46,10 +46,11 @@ const PIECES := {
 	"workbench": {"kind": "station"},
 	"smelter": {"kind": "station"},
 	"anvil": {"kind": "station"},
+	"goat_rug": {"kind": "thing", "size": [2, 1], "pic": "goat_rug", "foot": [40, 47], "at": [38, 53], "flat": true, "under": true},   # (Pip's: helpers.gd)
 }
-## The same ids, in the order the workbench lists them (the last three are the stations).
+## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",
-	"workbench", "smelter", "anvil"]
+	"workbench", "smelter", "anvil", "goat_rug"]
 
 
 static func has(id: String) -> bool:

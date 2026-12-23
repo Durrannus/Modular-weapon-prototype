@@ -418,6 +418,8 @@ func _gate() -> void:
 	_check(spikes != null and spikes.get_size() == Vector2(160, 64) and crown.traps.all(func(tr): return tr.rows.size() == 2 and tr.rows[0].tex == spikes and tr.rows[0].frame == 0 and tr.rows[1].frame == 0 and tr.rows[0].position.y > tr.position.y and tr.rows[0].position.y < tr.rows[1].position.y and tr.rows[1].position.y < tr.position.y + TILE and tr.rows[0].is_in_group("unlit")), "each one's spikes are the approved picture, down: a back pair and a front pair, each standing at its own holes (version 124)")
 	_check(crown.hoard == "" and not crown.bars.visible and not crown.chest.visible, "his hoard stands behind its bars")
 	folk.pip = 3
+	folk.kept_open = true          # (his shop open without a room: tests/highlands_rooms.gd has the room)
+	folk.found["room_asked"] = true
 	folk._show()
 	var q := _quest(folk, "crown")
 	_check(str(q.get("name", "")) == "The Scrap Crown" and str(q.get("text", "")).contains("0 of 3"), "the quest is The Scrap Crown: \"%s\"" % str(q.get("text", "")))
@@ -536,6 +538,9 @@ func _gate() -> void:
 ## open", "the door shuts behind them so enemies don't come out").
 func _gate_foes() -> void:
 	var g = _game(424242, 1, true)
+	for i in g.foes.plan.size():
+		if not g.foes.plan[i].has("room"):
+			g.foes.quiet[i] = true          # (nobody of the moor's walks into the line of the arrows)
 	await _frames(5)
 	var crown = g.crown
 	var p = g.players[0]
@@ -573,7 +578,66 @@ func _gate_foes() -> void:
 	await _frames(4)
 	await _press(p, "interact_pressed")
 	_check(crown.gate_up, "back at it from outside, without the horn: it goes up again")
+	await _gate_shots(g)
 	await _leave(g)
+
+
+## A bow in front of the open gate (the Overseer, 23 December): the first arrow that hits shuts it, nobody falls to it,
+## and whoever stands in the doorway itself is fought.
+func _gate_shots(g) -> void:
+	var crown = g.crown
+	var p = g.players[0]
+	var gi: int = crown.group_of["gatehouse"]
+	var foot: Vector2 = crown.gate_feet()
+	var bow := SwingBuild.new()
+	bow.set_data(["iron_broadsword", "wrapped_grip", "plain_pommel", ["", "", "", ""]])
+	bow.stowed["bow"] = SwingBuild.TEST_BOW.duplicate(true)
+	bow.take("bow")
+	p.set_weapon(bow.compute())
+	for far in [16.0, 60.0, 180.0]:
+		_put(g, p, foot + Vector2(0, 230))
+		await _wait(func(): return not crown.gate_up and g.foes.packs.has(gi) and not g.foes.packs[gi].alert and _of_room(g, "gatehouse").all(func(e): return e.hp >= e.max_hp), 900)
+		var many := _of_room(g, "gatehouse").size()
+		_put(g, p, foot + Vector2(0, far))
+		crown.use_gate(0)
+		await _wait(func(): return crown.gate_up, 120)
+		var e = _of_room(g, "gatehouse")[0]
+		var struck := -1
+		var shut := -1
+		for n in 150:
+			p.global_position = foot + Vector2(0, far)
+			p.input.stick_aim = Vector2.UP
+			p.input.attack_held = true
+			p.input.attack_pressed = n % 20 == 0
+			if struck < 0:
+				e.global_position = foot - Vector2(0, 70)      # (one of them in line with the gateway)
+			await physics_frame
+			if struck < 0 and g.foes.packs[gi].alert:
+				struck = n
+			if struck >= 0 and not crown.gate_up:
+				shut = n
+				break
+		_check(struck >= 0 and shut >= 0 and shut - struck <= 2, "an arrow through the open gate from %d outside: the bars come down on it (hit at tick %d, shut at %d)" % [int(far), struck, shut])
+		_check(_of_room(g, "gatehouse").all(func(m): return m.hp >= m.max_hp), "and the one it hit is whole behind them at once")
+		for n in 240:
+			p.global_position = foot + Vector2(0, far)
+			p.input.attack_pressed = n % 20 == 0
+			await physics_frame
+		p.input.attack_held = false
+		p.input.attack_pressed = false
+		await _wait(func(): return _of_room(g, "gatehouse").all(func(m): return m.hp >= m.max_hp), 600)
+		_check(not crown.gate_up and _of_room(g, "gatehouse").size() == many and _of_room(g, "gatehouse").all(func(m): return m.hp >= m.max_hp), "four seconds of arrows more stop at the bars: nobody in there has fallen, and they are whole again")
+	# In the doorway, the bars' own ground: they fight, and it stays up.
+	_put(g, p, foot + Vector2(0, 40))
+	crown.use_gate(0)
+	await _wait(func(): return crown.gate_up, 120)
+	var lost := 0.0
+	for n in 420:
+		p.global_position = foot + Vector2(0, 8)
+		var was: float = p.hp
+		await physics_frame
+		lost += maxf(was - p.hp, 0.0)
+	_check(crown.gate_up and g.foes.packs[gi].alert and lost > 0.0, "somebody in the doorway: it stays up over them, and they are fought there (%.0f lost)" % lost)
 
 
 ## Who stands in one of the Scrapyard's rooms now.
@@ -839,6 +903,7 @@ func _fight() -> void:
 	var bag = g.tools.bag_of(0)
 	var purse = g.loot.purses[0]
 	g.folk.pip = 3
+	g.folk.kept_open = true
 	_ready_for_him(g)
 	_check(yard.is_open("throne") and crown.stage == "wait", "the three levers pulled: his door stands open, and he waits")
 	_put(g, p, crown.inner_feet() + Vector2(0, -50))

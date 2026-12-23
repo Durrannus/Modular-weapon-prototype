@@ -782,6 +782,7 @@ static func _build_rows() -> void:
 	_add(p, g, "His accessory costs, in coins", "folk:ACCESSORY_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "The bronze blueprint costs, in coins", "folk:BLUEPRINT_PRICE", "", 1.0, 0.0, 10000.0)
 	_add(p, g, "Smoke at the screen's edge: puffs (0 none)", "folk:SMOKE_SIGN", "n", 1.0, 0.0, 10.0)
+	_add(p, g, "His shop opens without a room (1 = on)", "folk:ROOM_FREE", "n", 1.0, 0.0, 1.0)
 	g = "The waystone"
 	_add(p, g, "Copper bars to mend it", "folk:REPAIR_COPPER", "n", 1.0, 1.0, 99.0)
 

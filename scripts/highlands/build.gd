@@ -136,6 +136,9 @@ var lamps_put: Array = []         # the land's lamps that are ours (LandMap.stam
 var _lists := {}                  # chunk key -> the shown picture's light data, as last looked at (_light_kept)
 var _stopped := {}                # chunk key -> the `_shut` its light was last given our walls at
 var _shut := 0                    # goes up with every wall or door built, taken down, opened or shut (they stop light)
+var touched := 0                  # goes up whenever something is built or taken down, or a rock is dug (a room may be another one)
+var lived_in := {}                # a helper's bed: a bedroll's first tile's number -> whose it is (folk.gd). No player sleeps in it
+var standers := {}                # a tile somebody lives on -> true: nothing is built there (folk.gd: Pip in his room)
 var _faded := {}                  # walls and doors somebody stands behind, or did a moment ago (_see_behind)
 
 
@@ -256,6 +259,8 @@ func _free(t: Vector2i, solid: bool) -> String:
 	var k := key(t)
 	if stands(t):
 		return "Something is here"
+	if standers.has(k):
+		return "Somebody is there"
 	var nav = _nav()
 	if nav != null and (nav.covered.has(k) or nav.blocked.has(k)):
 		return "Something is in the way"
@@ -434,6 +439,7 @@ func put(id: String, tile: Vector2i, from := Vector2i(-1, -1), v := 0, by := -1,
 		"station":
 			benches[k] = {"kind": id, "thing": {}, "spot": {}}
 			_stand_station(k)
+	touched += 1
 	if str(info["kind"]) in ["wall", "floor", "door"] and land != null:
 		land.changed(tile)
 	if info.has("light"):
@@ -683,6 +689,8 @@ func _stand_thing(k: int) -> void:
 	var name := str(info["back"]) if int(rec["v"]) == 1 and info.has("back") else str(info["pic"])
 	if bool(info.get("flat", false)):
 		rec["node"] = _sprite(name, foot, -at, flat)
+		if bool(info.get("under", false)):
+			flat.move_child(rec["node"], 0)
 	else:
 		rec["node"] = _sprite(name, foot - Vector2(0, SORT_BIAS), Vector2(-at.x, -at.y + SORT_BIAS / PXU))
 		if info.has("light"):
@@ -899,6 +907,7 @@ func take_down(t: Dictionary, by := -1) -> bool:
 			_give(by, Pieces.floor_item(mat), tile)
 		_:
 			return false
+	touched += 1
 	Sfx.play(game, "thud", -10.0, 1.3)
 	return true
 
@@ -935,6 +944,7 @@ func _drop_torch(tk: int, by: int) -> void:
 
 ## A rock tile was dug out (highlands.gd `dug_at`): a covering on it, and the torches that hung on it, drop as items.
 func dug(tile: Vector2i) -> void:
+	touched += 1
 	var k := key(tile)
 	if map.clad.has(k):
 		var mat := int(map.clad[k])
@@ -1021,6 +1031,8 @@ func sleep(i: int, k: int) -> String:
 	var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
 	if not info.has("sleep"):
 		return "Nothing to sleep on"
+	if lived_in.has(k):
+		return "That is %s's bed" % str(lived_in[k])
 	var room := room_at(tile_at(k))
 	if not bool(room["ok"]):
 		return str(room["why"])
@@ -1124,7 +1136,7 @@ func _use_for(i: int, held: String) -> Dictionary:
 			best = {"what": "door", "k": k, "at": at, "words": "Shut the door" if bool(doors[k]["open"]) else "Open the door", "lift": 40.0}
 	for k in things:
 		var info: Dictionary = Pieces.PIECES[str(things[k]["id"])]
-		if not info.has("sleep"):
+		if not info.has("sleep") or lived_in.has(k):
 			continue
 		var at := (Vector2(tile_at(k)) + Vector2(0.5, 1.0)) * TILE
 		if from.distance_to(at) - 8.0 < best_d:        # (two tiles long: from its foot, its middle is a tile and a half off)

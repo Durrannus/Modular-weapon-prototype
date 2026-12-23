@@ -74,7 +74,7 @@ func _run() -> void:
 # --- The table -------------------------------------------------------------------------------
 
 func _table() -> void:
-	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() and Pieces.ITEMS.size() == 14, "fourteen pieces, each listed once (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
+	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() and Pieces.ITEMS.size() == 15, "fifteen pieces, each listed once (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
 	for id in Pieces.ITEMS:
 		_check(Pieces.PIECES.has(id), "%s: a piece" % id)
 		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id) and str(Bag.TEXTS[id]).length() > 10, "%s: its name and its words in the inventory" % id)

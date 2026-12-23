@@ -68,8 +68,8 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"hide_large": "A mountain goat's hide. For the Hide Satchel and Pip's goat-hide rug, at the workbench.",
 	"gut": "From a rock hare. For the Gut String, and to stitch the Hide Pack and Satchel, at the workbench.",
 	"goat_horn": "A mountain goat's horn. Nothing is made from it yet.",
-	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). The large hide's picture for now.
-	"goat_rug": "Six goat hides, heather and copper, for Pip's floor. Give it to him in his shop: he teaches bronze for it.",
+	# Version 137: what Pip wants for teaching bronze (the Bible's, 30 November). A piece to lay on a floor since his room.
+	"goat_rug": "For Pip's floor. Put it on the bar and lay it in his room, or give it to him in his shop: he teaches bronze for it.",
 	"feather": "From a ptarmigan. For fletching arrows, at the anvil.",
 	# Version 97: the Warhorn's pieces (boss things) and a chest taken up with the pickaxe.
 	"horn_body": "The Rusted Warhorn's body, from the quarry brute. Take all three pieces to the forge to make the horn.",

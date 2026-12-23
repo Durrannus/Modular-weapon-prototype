@@ -13,7 +13,7 @@ extends RefCounted
 const Art := preload("res://scripts/art.gd")
 
 ## Things that share a picture: both kinds of blank rune stone are the loot art's one smooth stone (version 55).
-const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "goat_horn": "horn", "goat_rug": "hide_large"}
+const SAME := {"passive_blank": "blank_rune", "active_blank": "blank_rune", "goat_horn": "horn", "goat_rug": "hide_large"}   # (the rug where only the small picture fits: its own icon is art/items/)
 
 const BOOKS := [["tools/tools.png", "tools/tools.json"], ["loot/loot.png", "loot/loot.json"], ["levelling/levelling.png", "levelling/levelling.json"],
 	["roles/roles.png", "roles/roles.json"], ["inventory/inventory.png", "inventory/inventory.json"], ["gather/gatherables.png", "gather/gatherables.json"],
