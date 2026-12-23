@@ -9,6 +9,7 @@ extends SceneTree
 ## the bag on the screen, mining into a vein blow by blow, and a pine coming down. "seed=123456" picks the world.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
@@ -834,6 +835,53 @@ func _corner_rock(g) -> Array:
 ## until the chunk was painted again. Now the chunk is painted with the tile dug while the tool still swings at it,
 ## and that picture goes up the moment the tile breaks.
 func _dug_at_once() -> void:
+	# (Version 142: these are the rules for a game without the land helper, whose painter is slow; with it, `_dug_quick`.)
+	LandHelper.ON = false
+	await _dug_slowly()
+	LandHelper.ON = true
+	await _dug_quick()
+
+
+## With the land helper (version 142; Darren, 22 December: "ground uder rock just mined takes too long to load, its just
+## blocks for a while"): a tile that breaks is in its real picture on that very tick, painted ahead or not, and no
+## square of dug floor is ever laid over it.
+func _dug_quick() -> void:
+	if not LandHelper.quick():
+		print("      (no land helper on this machine: the quick dig is not checked)")
+		return
+	var g = _game(77)
+	await _frames(5)
+	var p = g.players[0]
+	var land = g.land
+	var face := _deep_face(g.map, 7)
+	await _stand(g, p, face[0], face[1])
+	var worst := 0
+	var squares := 0
+	var wrong := 0
+	for k in 7:
+		var t: Vector2i = face[0] + Vector2i(face[1]) * k
+		if k % 3 == 2:
+			land.dig_ahead(t)                 # (one of them asked for ahead, and broken before its picture is here)
+		var at := Time.get_ticks_usec()
+		_dig(g, t)
+		worst = maxi(worst, Time.get_ticks_usec() - at)
+		squares += _patches_on(g)
+		wrong += _not_as_painted(g, t, [_key_of(t)])
+		if k % 2 == 0:
+			await _frames(3)
+	_check(squares == 0 and wrong == 0, "with the land helper seven tiles broken one after another each show their real picture on that tick, with no square (%d squares, %d wrong)" % [squares, wrong])
+	print("      a tile breaking, its picture painted there and then: %.0f ms at most" % (worst / 1000.0))
+	land.settle()
+	await _frames(2)
+	var after := 0
+	for k in 7:
+		after += _not_as_painted(g, face[0] + Vector2i(face[1]) * k)
+	_check(after == 0, "and the neighbouring chunks follow (%d wrong)" % after)
+	g.queue_free()
+	await _frames(3)
+
+
+func _dug_slowly() -> void:
 	var g = _game(77)
 	await _frames(5)
 	var p = g.players[0]
@@ -1362,6 +1410,53 @@ func _approved_felling() -> void:
 	await _frames(3)
 
 
+## Version 142 (Darren, 22 December: "tools dont show in hand untill swinging"): a tool picked on the bar is in the hands
+## all the time, the approved move's first frame ("ready"), standing and walking, and gone with the weapon.
+func _held_tools(g, p, tools) -> void:
+	for tool in ["pickaxe", "axe", "mallet"]:
+		tools.hold_tool(0, tool)
+		p.input.move = Vector2.ZERO
+		await _frames(4)
+		var good := true
+		var rows: Array = []
+		for way in [[Vector2.DOWN, 0], [Vector2.RIGHT, 1], [Vector2.UP, 2], [Vector2.LEFT, 1]]:
+			p.input.stick_aim = way[0]
+			await _frames(4)
+			var b: Dictionary = p._body_now()
+			rows.append(int((b.get("src", Rect2()) as Rect2).position.y) / 122)
+			good = good and str(b.get("anim", "")) == "tool" and b.get("tex") == Art.texture("body/tools/man_basic_%s.png" % tool) and (b["src"] as Rect2).position.x == 0.0 and rows[-1] == way[1]
+		_check(good and bool(p.tool_look.get("rest", false)), "standing with the %s picked, it is in the hands, whichever way you face (rows %s)" % [tool, str(rows)])
+	# Walking, on walking legs.
+	var steps := {}
+	var start: Vector2 = p.global_position
+	for way in [Vector2.RIGHT, Vector2.LEFT]:
+		p.input.move = way
+		for k in 30:
+			await physics_frame
+			var b: Dictionary = p._body_now()
+			var lb: Array = b.get("layers", [])
+			if str(b.get("anim", "")) == "tool" and lb.size() == 2 and lb[0][0] == Art.texture("body/hand/man_legs.png"):
+				steps[int((lb[0][1] as Rect2).position.x / 96.0)] = true
+	p.input.move = Vector2.ZERO
+	_check(steps.size() >= 6, "walking, it is carried on striding legs (%d of the walk's 8 steps)" % steps.size())
+	# Standing, it breathes: the body a pixel lower on the same legs, by turns.
+	var low := 0
+	var whole := 0
+	for k in 70:
+		await physics_frame
+		if p._body_now().has("layers"):
+			low += 1
+		else:
+			whole += 1
+	_check(low > 10 and whole > 10, "standing, it breathes (%d ticks low, %d high)" % [low, whole])
+	tools.hold_weapon(0)
+	await _frames(3)
+	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "with the weapon picked again no tool shows")
+	p.global_position = start
+	p.reset_physics_interpolation()
+	await _frames(2)
+
+
 ## Felled trees grow back (version 133, Darren: "allow trees to regrow after 3 night cycles but when player is off
 ## screen"): after TREE_NIGHTS days and nights of play, only where nobody can see, as they stood; saved with the world.
 ## THE APPROVED TOOL MOVES (version 139; Darren, 19 December 2026: "all tools have no animation"; 22 December, of the
@@ -1540,7 +1635,9 @@ func _approved_moves() -> void:
 		p.input.attack_held = false
 		await _swing_end(h)
 	_check(ways == [true, true, true, true], "the mallet's swing is drawn from its approved sheet: the row for the way you face (south, east, north), west the east row mirrored, the feet on the body's feet (%s)" % str(ways))
-	_check(p.tool_look.is_empty() and str(p._body_now().get("anim", "")) != "tool", "when the swing ends the body is its own again")
+	await _held_tools(g, p, tools)
+	tools.hold_tool(0, "mallet")
+	await _frames(2)
 
 	# Walking: on walking legs while the body really moves, whole when it stands.
 	p.input.stick_aim = Vector2.RIGHT

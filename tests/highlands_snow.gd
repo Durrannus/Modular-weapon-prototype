@@ -284,8 +284,9 @@ func _mouth(maps: Array) -> void:
 		_check((Vector2(tile) + Vector2(0.5, 0.5)).distance_to(at) < 16.0, "world %d: it is at the Den (%d tiles from its middle)" % [m.seed_value, int(Vector2(tile).distance_to(at))])
 		_check(LandMap.rocky(m.kind(tile.x, tile.y - 2)) or LandMap.rocky(m.kind(tile.x - 1, tile.y - 2)), "world %d: it stands against the rock" % m.seed_value)
 		var path := false
+		# (Version 142: the painted mouth is narrower than the old one, so a footpath may pass three tiles off.)
 		for dy in range(-1, 3):
-			for dx in range(-3, 4):
+			for dx in range(-2, 3):
 				if m.kind(tile.x + dx, tile.y + dy) == LandMap.PATH:
 					path = true
 		_check(not path, "world %d: no footpath under it or beside it" % m.seed_value)
@@ -354,6 +355,10 @@ func _game() -> void:
 			den_thing = t
 	var s: Sprite2D = g.land.sprite_of(den_thing)
 	_check(s != null and bool(s.get_meta("snow", false)), "the mouth stands there in its snowy picture")
+	# Version 142 (Darren: "hound cave entrance old art"): the art thread's narrow mouth, one of its pixels to one of the
+	# land's, with slush trodden out of it that nothing in the game reads as a footpath.
+	_check(s != null and s.texture is AtlasTexture and (s.texture as AtlasTexture).atlas == Painter.sheets.get("painted_objects", null) or (s != null and (s.texture as AtlasTexture).region.size.x < 100.0 and Painter.snow_art["den"]["sheet"] == "painted_objects"), "it is the painted, narrow entrance (%s)" % (str((s.texture as AtlasTexture).region.size) if s != null else ""))
+	_check(not m.trodden.is_empty() and m.trodden.keys().all(func(t): return m.kind(t.x, t.y) != LandMap.PATH and not LandMap.rocky(m.kind(t.x, t.y))), "slush is trodden from its mouth (%d tiles), and the land itself is as it was" % m.trodden.size())
 	var snowy := 0
 	var plain := 0
 	for key in g.land.chunks:
@@ -398,6 +403,19 @@ func _game() -> void:
 			elif not LandMap.rocky(m.kind(t.x, t.y)):
 				over_open = true
 	_check(not runs.is_empty() and over_open and not over_deep, "the flakes fall over open ground, never over the rock's black top")
+	# Version 142 (Darren: "the snow fall moves with character rather than character walking through it"): a flake's place
+	# is over the land. With the clock held, walking on leaves every flake where it was.
+	fall.set_process(false)
+	var was: Array = Snow.LAYERS.map(func(l): return fall.drift(l, 0))
+	var from: Vector2 = fall.position
+	q.global_position += Vector2(77, 33)
+	q.reset_physics_interpolation()
+	g.rig.snap()
+	await _frames(3)
+	_check(was == Snow.LAYERS.map(func(l): return fall.drift(l, 0)) and fall.position == from and fall.position == Vector2.ZERO and fall.get_parent().transform == Transform2D.IDENTITY, "you walk through the snow: a step on, every flake is where it was over the land")
+	fall.clock += 0.5
+	_check(was != Snow.LAYERS.map(func(l): return fall.drift(l, 0)), "and time alone moves them")
+	fall.set_process(true)
 	q.global_position = m.spawn * TILE
 	q.reset_physics_interpolation()
 	g.rig.snap()

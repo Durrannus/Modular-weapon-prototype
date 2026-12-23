@@ -1947,11 +1947,26 @@ func _light_in_game() -> void:
 	_check(posts > 0 and posts_ok == posts, "the lanterns down there are the approved posts, dust at their feet (%d of %d)" % [posts_ok, posts])
 	var there: Color = g.land.light_at(dark_at + Vector2(0, 40))
 	_check(there.r < 0.5, "what stands down there takes the dark (%.2f)" % there.r)
+	# Version 142 (Darren: "player has some sort of glow on them too which shouldnt be there"): the player takes the very
+	# light everybody else would there, held at ACTOR_MIN so they can be seen, and no light of their own on top.
+	var want: Color = g.land.light_at(p.global_position)
+	_check(sm.r <= maxf(want.r, LandLight.ACTOR_MIN) + 0.03 and sm.g <= maxf(want.g, LandLight.ACTOR_MIN) + 0.03 and sm.b <= maxf(want.b, LandLight.ACTOR_MIN) + 0.03, "the player has no glow of their own down there (%s where the light is %s)" % [str(sm), str(want)])
+	var peak := 0.0
+	p.hurt_flash = 0.0
+	p.invuln = 1.0
+	for k in 40:
+		p.invuln = 1.0 - k * 0.02
+		var ft: Color = p._flash_tint()
+		peak = maxf(peak, maxf(ft.r, maxf(ft.g, ft.b)))
+	p.invuln = 0.0
+	_check(peak <= 1.0, "blinking after a hit they go darker by turns, never white (%.2f)" % peak)
 	# Night (held, as the lab's day and night would bring it): the open land and its things go blue-violet.
 	p.global_position = (m.spawn + Vector2(0, 3.5)) * 32.0
 	g.rig.snap()
 	await _frames(6)
 	g.land.settle()
+	var day: Color = p.self_modulate
+	_check(day.r <= 1.001 and day.g <= 1.001 and day.b <= 1.001, "by day on the moor the player is drawn as they are, no brighter (%s)" % str(day))
 	LandLight.fixed = 1.0
 	await _frames(30)
 	var bluish := 0

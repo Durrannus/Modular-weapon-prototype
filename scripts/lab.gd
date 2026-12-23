@@ -41,6 +41,9 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
+	"wild": "res://scripts/foes/wild.gd",
+	"noise": "res://scripts/highlands/noise.gd",
+	"herd": "res://scripts/highlands/herd.gd",
 	"scrap_hound": "res://scripts/foes/scrap_hound.gd",
 	"foe": "res://scripts/foes/foe.gd",
 	"foes": "res://scripts/highlands/foes.gd",
@@ -482,7 +485,6 @@ static func _build_rows() -> void:
 	g = "Events in the Highlands"
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
-	_add(p, g, "Rockslides that bring down a vein", "events:SLIDE_VEIN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "What a rockslide does to you", "events:SLIDE_HIT", "n", 1.0, 0.0, 40.0)
 	_add(p, g, "Nights the embers fall", "events:EMBER_NIGHTS", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Embers in a fall", "events:EMBERS", "n", 1.0, 1.0, 12.0)
@@ -649,31 +651,44 @@ static func _build_rows() -> void:
 	_add(p, g, "How far its bite reaches", "badger:BITE_REACH", "d", 2.0, 4.0, 200.0)
 	_add(p, g, "It digs in and is gone when down to", "badger:DIG_AT", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Digging in takes", "badger:DIG_TIME", "s", 0.05, 0.1, 5.0)
+	g = "Animals that run from you"
+	_add(p, g, "They run at full speed for", "creature:BREATH", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Out of breath, the share of it", "creature:TIRED", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Off again within, of its sight", "wild:AGAIN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A tool's blow is heard this far", "noise:WORK", "d", 10.0, 0.0, 2000.0)
+	_add(p, g, "A weapon's swing or shot is heard this far", "noise:BLOW", "d", 10.0, 0.0, 2000.0)
+	_add(p, g, "Your steps are heard this far", "noise:STEPS", "d", 10.0, 0.0, 1000.0)
+	_add(p, g, "Cow: runs when it sees you within", "herd:COW_SEES", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Cow: running speed", "herd:COW_RUN", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Cow: stops once you are this far", "herd:COW_SAFE", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Crow: flies when it sees you within", "herd:CROW_SEES", "d", 10.0, 0.0, 1500.0)
+	_add(p, g, "Crow: back after this long with nobody near", "herd:CROW_BACK", "s", 1.0, 1.0, 600.0)
 	g = "Capercaillie (never fights)"
 	_add(p, g, "Health", "capercaillie:HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "Strutting speed", "capercaillie:SPEED", "d", 5.0, 0.0, 600.0)
 	_add(p, g, "Running-off speed", "capercaillie:FLEE", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "It runs when it sees you within", "capercaillie:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "It runs until nobody is within", "capercaillie:SAFE", "d", 10.0, 50.0, 1500.0)
 	_add(p, g, "Stops where it fans its tail", "capercaillie:DISPLAY", "%", 0.05, 0.0, 1.0)
 	g = "Rock hare (bolts from you)"
 	_add(p, g, "Health", "rock_hare:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It bolts when you come within", "rock_hare:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "It bolts when it sees you within", "rock_hare:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Bolting speed", "rock_hare:BOLT", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "One burst lasts", "rock_hare:BOLT_TIME", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "It sits up to look between bursts for", "rock_hare:LOOK", "s", 0.05, 0.0, 5.0)
 	_add(p, g, "It stops once you are this far", "rock_hare:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "Ptarmigan (flies off from you)"
 	_add(p, g, "Health", "ptarmigan:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It goes up when you come within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "It goes up when it sees you within", "ptarmigan:SHY", "d", 5.0, 0.0, 1000.0)
 	_add(p, g, "Flying speed", "ptarmigan:FLY", "d", 5.0, 0.0, 800.0)
 	_add(p, g, "It flies this long before coming down", "ptarmigan:FLY_TIME", "s", 0.05, 0.1, 10.0)
 	_add(p, g, "It comes down once you are this far", "ptarmigan:SAFE", "d", 10.0, 0.0, 1500.0)
-	g = "Mountain goat (walks off, runs when hit)"
+	g = "Mountain goat (runs from you)"
 	_add(p, g, "Health", "goat:HP", "", 1.0, 1.0, 10000.0)
-	_add(p, g, "It walks off when you come within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
-	_add(p, g, "Walking-off speed", "goat:WALK", "d", 5.0, 0.0, 600.0)
-	_add(p, g, "Running speed, once hit", "goat:RUN", "d", 5.0, 0.0, 800.0)
-	_add(p, g, "It runs this long after a blow", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
+	_add(p, g, "It runs when it sees you within", "goat:SHY", "d", 5.0, 0.0, 1000.0)
+	_add(p, g, "Out of breath, it walks at", "goat:WALK", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Running speed", "goat:RUN", "d", 5.0, 0.0, 800.0)
+	_add(p, g, "A blow makes it run again for", "goat:RUN_TIME", "s", 0.1, 0.0, 20.0)
 	_add(p, g, "It stops once you are this far", "goat:SAFE", "d", 10.0, 0.0, 1500.0)
 	g = "All three moor creatures"
 	_add(p, g, "They amble about home, up to (tiles)", "creature:WANDER", "n", 1.0, 0.0, 12.0)

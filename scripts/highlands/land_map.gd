@@ -126,6 +126,9 @@ var _taken := {}
 ## it like terraria"): tile index -> true. Shown from then on like ore with open ground beside it (hide_buried leaves
 ## it). Swapped for a new dictionary, never changed in place. Saved with the world ("seen_ore").
 var seen_ore := {}
+## Tiles trodden bare in the picture only (version 142: the slush in front of the Hound Den's mouth, snow.gd `stamp`):
+## Vector2i -> true. The painter paints them as a path; the land's kinds are as they were. Swapped, never changed.
+var trodden := {}
 var age := 0.0                   # seconds this world has been played since version 84 (the clock plants grow back by)
 
 var _things_by_chunk := {}
@@ -158,11 +161,15 @@ func _init(fresh := true) -> void:
 ## tiles are copied (a packed array is shared, not copied, when it is handed on), and the lists by chunk are never
 ## changed in place (add_thing, remove_thing and the stamps put a new list in), so the copy only needs new
 ## dictionaries over the same lists. The clusters of ore are shared: their seams are worked out under `_lump_lock`.
-func frozen() -> RefCounted:
+## (Version 142: `same`, another copy taken this very moment, whose dictionaries this one may read beside it: a view
+## that wants a row of five chunks at once copies them once, not five times, 1.5 ms each on the game's own thread.
+## Only for a copy that is painted from and nothing more: its tiles are its own, for `hide_buried`; one that is dug
+## or filled before it is painted, as land_view.gd's `dig_ahead` does, takes a copy of its own.)
+func frozen(same = null) -> RefCounted:
 	var f = get_script().new(false)
 	f.seed_value = seed_value
 	f.kinds = kinds.duplicate()
-	f.tones = tones.duplicate()
+	f.tones = tones.duplicate() if same == null else same.tones
 	f.sites = sites
 	f.pockets = pockets
 	f.base = base
@@ -177,18 +184,19 @@ func frozen() -> RefCounted:
 	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())
 	f.regrow = regrow
 	f.seen_ore = seen_ore
-	f.dug = dug.duplicate()
-	f.filled = filled.duplicate()
-	f.gone = gone.duplicate()
-	f.veil_of = veil_of.duplicate()
-	f.keeps = keeps.duplicate()
-	f._things_by_chunk = _things_by_chunk.duplicate()
-	f._decals_by_chunk = _decals_by_chunk.duplicate()
-	f._floor_decals_by_chunk = _floor_decals_by_chunk.duplicate()
-	f._plants_by_chunk = _plants_by_chunk.duplicate()
-	f._lamps_by_chunk = _lamps_by_chunk.duplicate()
+	f.trodden = trodden
+	f.dug = dug.duplicate() if same == null else same.dug
+	f.filled = filled.duplicate() if same == null else same.filled
+	f.gone = gone.duplicate() if same == null else same.gone
+	f.veil_of = veil_of.duplicate() if same == null else same.veil_of
+	f.keeps = keeps.duplicate() if same == null else same.keeps
+	f._things_by_chunk = _things_by_chunk.duplicate() if same == null else same._things_by_chunk
+	f._decals_by_chunk = _decals_by_chunk.duplicate() if same == null else same._decals_by_chunk
+	f._floor_decals_by_chunk = _floor_decals_by_chunk.duplicate() if same == null else same._floor_decals_by_chunk
+	f._plants_by_chunk = _plants_by_chunk.duplicate() if same == null else same._plants_by_chunk
+	f._lamps_by_chunk = _lamps_by_chunk.duplicate() if same == null else same._lamps_by_chunk
 	f._lumps = _lumps                         # (add_vein puts a new list in, never adds to this one)
-	f._lumps_by_chunk = _lumps_by_chunk.duplicate()
+	f._lumps_by_chunk = _lumps_by_chunk.duplicate() if same == null else same._lumps_by_chunk
 	f._lump_lock = _lump_lock
 	f._indexed = _indexed
 	f._veins_whole = false
@@ -201,7 +209,7 @@ func frozen() -> RefCounted:
 ## this same mark when the view is made: highlands.gd.)
 func mark() -> int:
 	return hash([kinds, tones, things, plants, decals, floor_decals, lamps, picked, regrow, seen_ore, dug, filled,
-		gone, veil_of, keeps, age, copper_from])
+		gone, veil_of, keeps, age, copper_from, trodden])
 
 
 ## ORE YOU HAVE TO DIG TO (version 133; Darren 18 December: "we should have ore deep in the rock also so only

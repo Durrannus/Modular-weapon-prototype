@@ -1320,6 +1320,26 @@
     31
    ],
    "kind": "thing"
+  },
+  "den_mouth_narrow": {
+   "rect": [
+    3966,
+    1,
+    90,
+    71
+   ],
+   "foot": [
+    44,
+    66
+   ],
+   "stands_x": 44,
+   "ground_shadow": false,
+   "low": [
+    0,
+    89,
+    70
+   ],
+   "kind": "thing"
   }
  },
  "noise": {

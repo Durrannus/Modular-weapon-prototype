@@ -7,10 +7,10 @@ extends "res://scripts/foes/wild.gd"
 
 static var HP := 4.0
 static var SPEED := 30.0             # pottering about
-static var SHY := 70.0               # it goes up when you come this near
+static var SHY := 190.0              # it goes up when it sees you this near (70 before version 142: it still sits tightest)
 static var FLY := 140.0              # flying off (230 before version 130; a player walks at 165)
 static var FLY_TIME := 1.3           # before it comes down again
-static var SAFE := 160.0             # it comes down sooner once you are this far away, and stays down (version 130)
+static var SAFE := 300.0             # it comes down sooner once you are this far away (160 before version 142)
 const FLUSH := 0.25                  # bursting up (the flush strip: 3 frames at 12 a second)
 
 
@@ -41,7 +41,7 @@ func _flee(delta: float) -> Vector2:
 				_set_mode("fly", FLY_TIME)
 			return Vector2.ZERO
 		"fly":
-			if mode_t <= 0.0 or _dist() >= SAFE:
+			if mode_t <= 0.0 or _far(SAFE):
 				_stop()
 				return Vector2.ZERO
 			return _run_from(FLY, delta)

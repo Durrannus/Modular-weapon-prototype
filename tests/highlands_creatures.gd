@@ -347,6 +347,21 @@ func _land() -> void:
 		_check(pack != null and pack.neutral, "a group of %ss is on the land as you come, neutral" % kind)
 		if pack == null:
 			continue
+		if kind == "capercaillie":
+			# Version 142 (Darren: "animals need to be scared of you, and attempt to run away on sight or noise"): it runs
+			# off as you come, no blow needed. The boar and the badger still stand their ground until they are hit.
+			await _frames(200)
+			_check(not pack.alert, "capercaillie: from far off they have not seen you")
+			_go_to(g, pack.members[0].global_position + Vector2(100, 0))
+			var ran := await _wait(func(): return pack.alert, 30)
+			_check(ran >= 0, "capercaillie: come near and they are off, with no blow struck")
+			await _frames(20)
+			_check(pack.living().all(func(e): return not (e.mode in ["idle", "amble", "display"])), "capercaillie: all of them")
+			_check(not pack.hunting() and not g.folk.cannot_travel().contains("enemies"), "running capercaillies are not after you: a waystone still works")
+			_go_to(g, home + Vector2(0, 700))
+			var calm := await _wait(func(): return not pack.alert, int((Creature.SETTLE + 6.0) * 60.0))
+			_check(calm >= 0, "capercaillie: left alone a while, they settle (%.1f s)" % (float(calm) / 60.0))
+			continue
 		# Walk right up to them: nothing.
 		_go_to(g, pack.members[0].global_position + Vector2(40, 0))
 		var at0: Array = pack.members.map(func(e): return e.global_position)
@@ -369,9 +384,7 @@ func _land() -> void:
 		await _frames(20)
 		_check(pack.living().all(func(e): return not (e.mode in ["idle", "amble", "display"])), "%s: and all of them answer it" % kind)
 		# Travel: a running flock does not stop a waystone; a boar after you does.
-		if kind == "capercaillie":
-			_check(not pack.hunting() and not g.folk.cannot_travel().contains("enemies"), "running capercaillies are not after you: a waystone still works")
-		elif kind == "boar":
+		if kind == "boar":
 			_check(pack.hunting() and g.folk.cannot_travel().contains("enemies"), "a boar is after you: no waystone while it is")
 		# Leave them alone, out of reach: they settle, and are whole again.
 		_go_to(g, home + Vector2(0, 700))

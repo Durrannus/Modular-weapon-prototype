@@ -30,6 +30,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Art := preload("res://scripts/art.gd")
+const Helper := preload("res://scripts/highlands/land_helper.gd")
 
 const DIR := "res://art/highlands/painted/"
 const T := 40                     # a tile, in art pixels
@@ -110,14 +111,14 @@ static func face_up(a8: int) -> int:
 static var ON := true             # (a switch for the tests: false paints the old 40 px kit's land everywhere)
 static var ready := false
 static var grass: Array = []      # the three grass paintings (Images)
+static var _black := PackedByteArray()      # the heart of a hill: a chunk of nothing but the rock's black, marked as its top
 static var earth := PackedByteArray()
 static var floor_ := PackedByteArray()
 static var face := PackedByteArray()
 static var foot := PackedByteArray()
 static var tops: Array = []       # grey, copper, tin: PackedByteArray each, 512 x 512 RGBA
 static var grey_l := PackedByteArray()      # the grey top's lightness, 8th to 92nd percentile made 0..255
-static var ore_face: Array = []   # copper a, copper b, tin a, tin b: 125 x 64 RGBA
-static var ore_mask: Array = []   # the same: 1 where the piece is ore stone
+static var ore_face: Array = []   # copper, tin: the whole wall in the ore's stone, 512 x 64 RGBA (version 142)
 static var noise: Array = []      # three 512 x 512 RGB noises
 static var amount := {}           # noise name -> [file, channel, amount]
 static var dress := {}            # dressing name -> 256 x 256 RGBA
@@ -206,11 +207,8 @@ static func load_art() -> void:
 	foot = _img("face_grey_foot").get_data()
 	for n in ["top_grey", "top_copper", "top_tin"]:
 		tops.append(_top(n).get_data())
-	for n in ["face_copper_a", "face_copper_b", "face_tin_a", "face_tin_b"]:
+	for n in ["face_copper_full", "face_tin_full"]:
 		ore_face.append(_img(n).get_data())
-		var mk := Art.image(DIR + n + "_oremask.png")
-		mk.convert(Image.FORMAT_L8)
-		ore_mask.append(mk.get_data())
 	for n in ["noise_a", "noise_b", "noise_c"]:
 		var im := Art.image(DIR + n + ".png")
 		im.convert(Image.FORMAT_RGB8)
@@ -250,7 +248,43 @@ static func load_art() -> void:
 			kk[d * 16 + b] = floorf(k * 9.0) / 9.0
 	for s in [15, 13, 16, 12, 10, 8]:
 		wt[s] = _weights(float(s))
+	var hill := PackedByteArray()
+	hill.resize(PX * PX * 4)
+	hill.fill(TOP_A)
+	for i in PX * PX:
+		hill[i * 4] = BLACK[0]
+		hill[i * 4 + 1] = BLACK[1]
+		hill[i * 4 + 2] = BLACK[2]
+	_black = hill
+	_lay_helper()
 	ready = true
+
+
+## The land helper's kit (version 142, land_helper.gd): every picture and table of steps 1 to 6.
+static func _lay_helper() -> void:
+	var at := {
+		Helper.NA: noise[0], Helper.NB: noise[1], Helper.NC: noise[2],
+		Helper.GRASS_A: (grass[0] as Image).get_data(), Helper.GRASS_B: (grass[1] as Image).get_data(), Helper.GRASS_C: (grass[2] as Image).get_data(),
+		Helper.EARTH: earth, Helper.FLOOR: floor_, Helper.FACE: face, Helper.FOOT: foot,
+		Helper.TOP_G: tops[0], Helper.TOP_C: tops[1], Helper.TOP_T: tops[2], Helper.GREY_L: grey_l,
+		Helper.WATER: water, Helper.SNOW: snow, Helper.TOP_S: top_snow if not top_snow.is_empty() else tops[0],
+		Helper.BAY: bay, Helper.KK: kk,
+		Helper.W15: wt[15], Helper.W13: wt[13], Helper.W16: wt[16], Helper.W12: wt[12], Helper.W10: wt[10], Helper.W8: wt[8],
+	}
+	for i in 2:
+		at[Helper.ORE0 + i] = ore_face[i]
+	Helper.lay_kit(at, PackedInt64Array([LandMap.WATER, LandMap.ROCK, LandMap.TIN, LandMap.COPPER, LandMap.PATH, LandMap.YARD, LandMap.FLOOR, LandMap.SCREE]), PX, RW * RH)
+
+
+## ... and the numbers they are worked out with (land.c's A_ names, in their order).
+static func _nums() -> PackedFloat64Array:
+	return PackedFloat64Array([
+		float(amount["open"][2]) / 127.0, float(amount["hvar"][2]) / 127.0, float(amount["ore"][2]) / 127.0,
+		float(amount["path"][2]) / 127.0, float(amount["floor"][2]) / 127.0, FLOOR_RAG / 127.0, float(amount["scree"][2]) / 127.0,
+		float(amount["wob"][2]) / 127.0, float(amount["reach"][2]) / 127.0,
+		FLOOR_DITHER, FLOOR_WORN, WATER_WOB,
+		SNOW_PATH[0], SNOW_PATH[1], SNOW_PATH[2], SNOW_CORE[0], SNOW_CORE[1], SNOW_CORE[2],
+	])
 
 
 static func _img(name: String) -> Image:
@@ -337,10 +371,188 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var y0 := cy * CH
 	var ox := x0 * T
 	var oy := y0 * T
+	# The tiles in and round the chunk.
+	var KG := PackedByteArray()
+	KG.resize(TW * TH)
+	var n_open := 0
+	for gj in TH:
+		for gi in TW:
+			var k := m.kind(x0 - TPL + gi, y0 - TPL + gj)
+			if not LandMap.rocky(k):
+				n_open += 1
+				if not m.trodden.is_empty() and k != LandMap.FLOOR and m.trodden.has(Vector2i(x0 - TPL + gi, y0 - TPL + gj)):
+					k = LandMap.PATH      # (version 142: trodden to slush in front of the Hound Den's mouth; only painted so)
+			KG[gj * TW + gi] = k
+	if n_open == 0:
+		# The heart of a hill: black.
+		var hill := Image.create_empty(PX, PX, false, Image.FORMAT_RGBA8)
+		hill.set_data(PX, PX, false, Image.FORMAT_RGBA8, _black)
+		var none := PackedByteArray()
+		none.resize(PX * PX)
+		return {"img": hill, "floor": none}
+	# How deep the snow is at the chunk's tile corners (version 129; empty away from the snow).
+	var snowy := not snow.is_empty() and Snow.chunk(m, cx, cy) > 0
+	var DP := PackedFloat32Array()
+	if snowy:
+		var W1 := CH + 1
+		DP.resize(W1 * W1)
+		for j in W1:
+			for i in W1:
+				DP[j * W1 + i] = Snow.depth(m, float(x0 + i), float(y0 + j))
+	# Steps 1 to 6: by the land helper where there is one (version 142: the same sums in C, land_helper.gd), else here.
+	var got: Dictionary = Helper.land(KG, x0, y0, T, DP, _nums()) if Helper.quick() else {}
+	if got.is_empty():
+		got = _land(KG, x0, y0, DP, glow)
+	elif glow != null:
+		Helper.glowing(got["glow"], glow)
+	var out: PackedByteArray = got["out"]
+	var FL: PackedByteArray = got["floor"]
+	var SN: PackedByteArray = got["snow"]
+	var O: PackedByteArray = got["open"]
+	var FY0: PackedByteArray = got["foot"]
+	# 7. Dressing painted into the grass, never on paths or dug floor.
+	var world := int(m.seed_value & 0xffff) * 31
+	for gty in range(y0 - 2, y0 + CH + 2):
+		for gtx in range(x0 - 2, x0 + CH + 2):
+			var k := m.kind(gtx, gty)
+			var h := _h(gtx, gty, 7 + world)
+			var px := gtx * T + 8 + h % 24
+			var py := gty * T + 10 + (h >> 5) % 22
+			var ri := (py - oy + PL) * RW + px - ox + PL
+			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0:
+				continue
+			if px - ox >= 0 and px - ox < PX and py - oy >= 0 and py - oy < PX:
+				if snowy and SN[(py - oy) * PX + px - ox] == 1:
+					continue      # (no moor dressing on snow)
+			elif not snow.is_empty() and snow_px(m, px, py):
+				continue          # (the same test for a neighbour's dressing that reaches in: no seam at the chunk's edge)
+			var near_foot := int(FY0[ri]) < 30
+			if k == LandMap.SCRUB:
+				_put(out, O, FL, "gorse", h >> 9, px - ox, py - oy, ox, oy)
+			elif k == LandMap.SCREE and h % 3 != 0:
+				_put(out, O, FL, "rubble", h >> 9, px - ox, py - oy, ox, oy)
+			elif k == LandMap.GRASS:
+				if near_foot and h % 5 < 2:
+					_put(out, O, FL, "rubble" if h % 7 == 0 else "tufts", h >> 9, px - ox, py - oy, ox, oy)
+				elif h % 9 == 0:
+					_put(out, O, FL, "tufts", h >> 9, px - ox, py - oy, ox, oy)
+				# A drift of small plants (version 129): bracken and thistles by the rock's foot, cotton grass by water,
+				# thistles and now and then toadstools out on the moor (no fern: Darren 17 December).
+				var hd := _h(gtx, gty, 401 + world)
+				if hd % DRIFT_EVERY == 0:
+					var wet := false
+					for dj in range(-2, 3):
+						for di in range(-2, 3):
+							wet = wet or m.kind(gtx + di, gty + dj) == LandMap.WATER
+					_drift(m, out, O, "wet" if wet else ("lee" if near_foot else "open"), hd, gtx * T + 20 - ox, gty * T + 24 - oy, ox, oy)
+	# The heather you can gather, where it grows (land_map's plants): a heather bush each, gone once picked.
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			for pl in m.plants_in(cx + di, cy + dj):
+				if not str(pl["n"]).begins_with("heath_") or m.is_picked(int(pl["x"]), int(pl["y"])):
+					continue
+				var fx := roundi(float(pl["x"]) * UP) - ox
+				var fy := roundi(float(pl["y"]) * UP) - oy
+				var hh := _h(int(pl["x"]), int(pl["y"]), 3)
+				if pieces.has("heather_a"):
+					# the crisp heather bushes (version 129), seated in the ground like the objects
+					var hn := "heather_a" if hh % 2 == 0 else "heather_b"
+					var hf := (hh >> 1) % 2 == 1
+					_oval(out, O, pieces[hn], fx, fy, hf)
+					if not snow.is_empty() and pieces.has(hn + SNOWY) and snow_px(m, fx + ox, fy + oy):
+						_piece(out, hn + SNOWY, fx, fy, hf)       # (batch 3: snow on it, and banked at its foot)
+						_bank(out, PX, PX, hn, fx, fy, _h(fx + ox, fy + oy, 37), hf)
+					else:
+						_piece(out, hn, fx, fy, hf)
+						_tufts(out, PX, PX, O, hn, fx, fy, hf, _h(fx + ox, fy + oy, 5))
+				else:
+					_put(out, O, FL, "heather", hh, fx, fy - 10, ox, oy)
+	# The flower beds' clumps (what you gather as flowers): the crisp flowers, their feet where the clumps stand.
+	for ty in range(y0 - 1, y0 + CH + 1):
+		for tx in range(x0 - 1, x0 + CH + 1):
+			for cl in LandGrow.flower_clumps(m, tx, ty):
+				var fx := int(cl[0])
+				var fy := int(cl[1])
+				if m.is_picked(fx, fy) or Snow.snowy_px(m, Vector2(fx, fy)):
+					continue
+				var n := int(str(cl[2]).trim_prefix("flower_"))
+				var fn: String = ["flowers_a", "flowers_b", "flowers_c"][n % 3]
+				var px := roundi(float(fx) * UP) - ox
+				var py := roundi(float(fy) * UP) - oy
+				_near(out, O, fn, px, py, false, ox, oy)
+				_piece(out, fn, px, py, false)
+				_tufts(out, PX, PX, O, fn, px, py, false, _h(px + ox, py + oy, 5))
+	# 8. What stands on the land: first the ground under the things that stand (a tree's crown's shade, the damp round
+	# a foot, what falls from it, the contact shadow; the stations' seats; the old shadow for the old pictures), then
+	# the low plants painted into the ground (version 129: bracken, gorse, juniper, reeds, cotton grass), nearer over
+	# farther, each with the moor's grass over its foot.
+	var stood: Array = []
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			stood.append_array(m.things_in(cx + di, cy + dj))
+	stood.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
+	var low: Array = []
+	for t in stood:
+		var name := str(t["n"])
+		var fx := roundi(float(t["x"]) * UP) - ox
+		var fy := roundi(float(t["y"]) * UP) - oy
+		if piece_of.has(name):
+			if painted_in.has(name):
+				low.append(t)
+				continue
+			var pn := str(piece_of[name])
+			var pc: Dictionary = pieces[pn]
+			var flip := bool(t.get("f", false))
+			_seat(out, O, FL, pn, pc, fx, fy, flip, ox, oy)
+			var in_snow := not snow.is_empty() and snow_px(m, fx + ox, fy + oy)
+			_root(out, O, pn, fx, fy, flip, in_snow, ox, oy)
+			if bool(pc["ground_shadow"]):
+				_oval(out, O, pc, fx, fy, flip)
+			continue
+		if Snow.snowy_px(m, Vector2(float(t["x"]), float(t["y"]))):
+			continue
+		var info: Dictionary = art.get(name, {})
+		if not info.has("shadow"):
+			continue
+		var sh: Image = sheets.get(str(info.get("shadow_sheet", "art_things")))
+		if sh == null:
+			continue
+		var s: Array = info["shadow"]
+		var sat: Array = info["shadow_at"]
+		_shadow(out, O, sh, Rect2i(s[0], s[1], s[2], s[3]), fx + int(sat[0]), fy + int(sat[1]))
+	for t in low:
+		var pn := str(piece_of[str(t["n"])])
+		var pc: Dictionary = pieces[pn]
+		var fx := roundi(float(t["x"]) * UP) - ox
+		var fy := roundi(float(t["y"]) * UP) - oy
+		var flip := bool(t.get("f", false))
+		if not snow.is_empty() and snow_px(m, fx + ox, fy + oy):
+			if not pieces.has(pn + SNOWY):
+				continue          # (a low plant with no snowy picture is under the snow)
+			_oval(out, O, pc, fx, fy, flip)
+			_piece(out, pn + SNOWY, fx, fy, flip)          # (batch 3: snow on it, and banked at its foot)
+			_bank(out, PX, PX, pn, fx, fy, _h(fx + ox, fy + oy, 37), flip)
+			continue
+		if bool(pc["ground_shadow"]):
+			_oval(out, O, pc, fx, fy, flip)
+		else:
+			_near(out, O, pn, fx, fy, flip, ox, oy)
+		_piece(out, pn, fx, fy, flip)
+		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5))
+	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
+
+
+## Steps 1 to 6 of a chunk's picture, all from its tiles `KG` (TW x TH, TPL past its left, right and top) and, in the
+## snow, the snow's depth at its tile corners `DP`: {"out": the picture so far, "floor", "snow", "open": the region's
+## open pixels, "foot": how far below a wall's foot each is}. THE SAME SUMS STAND IN C in tools/land_helper/land.c,
+## which paints instead of this wherever its file is found (about twenty times as fast): change both or neither, and
+## tests/highlands_helper.gd holds them to the same bytes.
+static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array, glow = null) -> Dictionary:
+	var ox := x0 * T
+	var oy := y0 * T
+	var snowy := not DP.is_empty()
 	# The tiles, as masks on the grid.
 	var NG := TW * TH
-	var KG := PackedByteArray()
-	KG.resize(NG)
 	var RK := PackedByteArray()
 	var NR := PackedByteArray()
 	var MP := PackedByteArray()
@@ -354,14 +566,12 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	# (Packed arrays are copied into an Array, so each is sized by name.)
 	RK.resize(NG); NR.resize(NG); MP.resize(NG); MY.resize(NG); MF.resize(NG)
 	MO.resize(NG); MS.resize(NG); MC.resize(NG); MT_.resize(NG); MW.resize(NG)
-	var n_open := 0
 	var n_ore := 0
 	var n_water := 0
 	for gj in TH:
 		for gi in TW:
-			var k := m.kind(x0 - TPL + gi, y0 - TPL + gj)
 			var g := gj * TW + gi
-			KG[g] = k
+			var k := int(KG[g])
 			var r := LandMap.rocky(k)
 			RK[g] = 1 if r else 0
 			NR[g] = 0 if r else 1
@@ -375,22 +585,12 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			if k == LandMap.WATER:
 				MW[g] = 1
 				n_water += 1
-			if not r:
-				n_open += 1
 			if k == LandMap.COPPER or k == LandMap.TIN:
 				n_ore += 1
 	var out := PackedByteArray()
 	out.resize(PX * PX * 4)
 	var FL := PackedByteArray()          # the output's ground: 1 path, 2 dug floor
 	FL.resize(PX * PX)
-	if n_open == 0:
-		# The heart of a hill: black.
-		for i in PX * PX:
-			out[i * 4] = BLACK[0]
-			out[i * 4 + 1] = BLACK[1]
-			out[i * 4 + 2] = BLACK[2]
-			out[i * 4 + 3] = TOP_A
-		return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL}
 	var N := RW * RH
 	var nA: PackedByteArray = noise[0]
 	var nB: PackedByteArray = noise[1]
@@ -715,7 +915,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			ground.blit_rect(grass[pick], Rect2i(posmod(r.position.x + 100, 512), posmod(r.position.y + 60, 512), r.size.x, r.size.y), r.position - Vector2i(ox, oy))
 	# (Version 140: the black of the DEEP tiles is laid here in one go. Not in a snowy chunk: the snow is laid over the
 	# ground next, so there step 6 lays the black pixel by pixel as before.)
-	var black_laid := snow.is_empty() or Snow.chunk(m, cx, cy) <= 0
+	var black_laid := not snowy
 	if black_laid:
 		var ink := Color8(BLACK[0], BLACK[1], BLACK[2], TOP_A)
 		for cty in CH:
@@ -726,15 +926,9 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	# Where snow lies (version 129): the snow's depth at the tile corners, each pixel's from the four round it with a
 	# jitter of its own so the edge is ragged (as the old painter's _snow_edge); there the snow painting is the ground.
 	var SN := PackedByteArray()
-	var snowy := not snow.is_empty() and Snow.chunk(m, cx, cy) > 0
 	if snowy:
 		SN.resize(PX * PX)
 		var W1 := CH + 1
-		var DP := PackedFloat32Array()
-		DP.resize(W1 * W1)
-		for j in W1:
-			for i in W1:
-				DP[j * W1 + i] = Snow.depth(m, float(x0 + i), float(y0 + j))
 		for py in PX:
 			var j := py / T
 			var fy := (float(py % T) + 0.5) / T
@@ -853,7 +1047,6 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	# 6. The rock over the ground: faces, tops, black; and the foot of each face set into the ground.
 	var a_wob := float(amount["wob"][2]) / 127.0
 	var a_reach := float(amount["reach"][2]) / 127.0
-	var a_under := float(amount["under"][2]) / 127.0
 	var top_g: PackedByteArray = tops[0]
 	var top_c: PackedByteArray = tops[1]
 	var top_t: PackedByteArray = tops[2]
@@ -905,34 +1098,20 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 					var lip_ore := -1
 					var ftp := FOOTA[i]
 					if n_ore > 0:
-						# The nearest ore tile in the row of tiles this face hangs from: its piece, centred on it.
-						var gj := (ftp - 1) / T + TPL - PL / T
-						var gi := rx / T + TPL - PL / T
-						if RK[gj * TW + gi] == 0:
-							gj -= 1
-						var best := 999
-						var bk := 0
-						var bgi := 0
-						for dt in range(-1, 2):
-							var k2 := KG[gj * TW + gi + dt]
-							if k2 == LandMap.COPPER or k2 == LandMap.TIN:
-								var off := rx - ((gi + dt - TPL + PL / T) * T + 20)
-								if absi(off) < absi(best):
-									best = off
-									bk = k2
-									bgi = gi + dt
-						if absi(best) <= 62:
-							var tile_x := x0 - TPL + bgi
-							var p := (0 if bk == LandMap.COPPER else 2) + posmod(tile_x * 7 + 3, 2)
-							var pc: PackedByteArray = ore_face[p]
-							var q := row * 125 + 62 + best
-							cr = int(pc[q * 4])
-							cg = int(pc[q * 4 + 1])
-							cb = int(pc[q * 4 + 2])
-							if (ore_mask[p] as PackedByteArray)[q] > 127:
-								lip_ore = 1 if bk == LandMap.COPPER else 2
-								if glow != null:
-									glow.append(Vector3i(x, y, 1 if bk == LandMap.COPPER else 0))
+						# Version 142 (Darren: "i want the ore too lock different from rock, so make it compoletely the ore
+						# colour"): an ore tile's wall is ore from side to side, the same wall crack for crack.
+						var wob := clampi(rx + roundi(float(int(nC[(((wy & 511) << 9) | (wx & 511)) * 3]) - 128) * a_wob), 0, RW - 1)
+						var kind := _ore_of(KG, RK, ftp, wob)
+						if kind != 0:
+							lip_ore = 1 if kind == LandMap.COPPER else 2
+							var on_floor := ftp - PL < PX and FL[mini(ftp - PL, PX - 1) * PX + x] == 2
+							if row < FACE_H - FOOT or on_floor or not (cg > cb + 12 and cg >= cr - 4):
+								var pc: PackedByteArray = ore_face[lip_ore - 1]      # (the grass at its foot stays)
+								cr = int(pc[s])
+								cg = int(pc[s + 1])
+								cb = int(pc[s + 2])
+							if glow != null:
+								glow.append(Vector3i(x, y, 1 if kind == LandMap.COPPER else 0))
 					var td := int(TDA[i])
 					# (Version 140: how far inside its lip the pixel is, by its top or by a side against rock, round the corner.)
 					var in_lip := float(td)
@@ -947,7 +1126,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 						cb = int(float(cb) * k + float(tp[ti * 4 + 2]) * (1.0 - k))
 					# A face standing on dug floor is fresh cut: no grass on it.
 					var fy := ftp - PL
-					if fy < PX and FL[fy * PX + x] == 2 and cr > cb + 40:
+					if lip_ore < 0 and fy < PX and FL[fy * PX + x] == 2 and cr > cb + 40:
 						var gr := int(float(cr + cg + cb) / 3.0 * 0.8)
 						cr = gr
 						cg = gr
@@ -992,10 +1171,14 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 						var ni := (((wy & 511) << 9) | (wx & 511)) * 3
 						if UPA[i] <= ORE_UP + roundi(float(int(nC[ni + 1]) - 128) * a_reach):
 							var wob := clampi(rx + roundi(float(int(nC[ni]) - 128) * a_wob), 0, RW - 1)
-							var at := (ftp - 1) * RW + wob
-							var und := float(int(nC[ni + 2]) - 128) * a_under
-							vc = maxf(vc, FC[at] + und)
-							vt = maxf(vt, FT[at] + und)
+							# (The top over an ore wall is its ore, just as wide as the wall: version 142.)
+							var kind := _ore_of(KG, RK, ftp, wob)
+							if kind == LandMap.COPPER:
+								vc = 1.0
+								vt = 0.0
+							elif kind == LandMap.TIN:
+								vt = 1.0
+								vc = 0.0
 					if vc > thr:
 						tp = top_c
 					if vt > thr:
@@ -1013,136 +1196,25 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				out[o] = mini(int(cr), 255)
 				out[o + 1] = mini(int(cg), 255)
 				out[o + 2] = mini(int(cb), 255)
-	# 7. Dressing painted into the grass, never on paths or dug floor.
-	var world := int(m.seed_value & 0xffff) * 31
-	for gty in range(y0 - 2, y0 + CH + 2):
-		for gtx in range(x0 - 2, x0 + CH + 2):
-			var k := m.kind(gtx, gty)
-			var h := _h(gtx, gty, 7 + world)
-			var px := gtx * T + 8 + h % 24
-			var py := gty * T + 10 + (h >> 5) % 22
-			var ri := (py - oy + PL) * RW + px - ox + PL
-			if py - oy + PL < 0 or py - oy + PL >= RH or px - ox + PL < 0 or px - ox + PL >= RW or O[ri] == 0:
-				continue
-			if px - ox >= 0 and px - ox < PX and py - oy >= 0 and py - oy < PX:
-				if snowy and SN[(py - oy) * PX + px - ox] == 1:
-					continue      # (no moor dressing on snow)
-			elif not snow.is_empty() and snow_px(m, px, py):
-				continue          # (the same test for a neighbour's dressing that reaches in: no seam at the chunk's edge)
-			var near_foot := int(FY0[ri]) < 30
-			if k == LandMap.SCRUB:
-				_put(out, O, FL, "gorse", h >> 9, px - ox, py - oy, ox, oy)
-			elif k == LandMap.SCREE and h % 3 != 0:
-				_put(out, O, FL, "rubble", h >> 9, px - ox, py - oy, ox, oy)
-			elif k == LandMap.GRASS:
-				if near_foot and h % 5 < 2:
-					_put(out, O, FL, "rubble" if h % 7 == 0 else "tufts", h >> 9, px - ox, py - oy, ox, oy)
-				elif h % 9 == 0:
-					_put(out, O, FL, "tufts", h >> 9, px - ox, py - oy, ox, oy)
-				# A drift of small plants (version 129): bracken and thistles by the rock's foot, cotton grass by water,
-				# thistles and now and then toadstools out on the moor (no fern: Darren 17 December).
-				var hd := _h(gtx, gty, 401 + world)
-				if hd % DRIFT_EVERY == 0:
-					var wet := false
-					for dj in range(-2, 3):
-						for di in range(-2, 3):
-							wet = wet or m.kind(gtx + di, gty + dj) == LandMap.WATER
-					_drift(m, out, O, "wet" if wet else ("lee" if near_foot else "open"), hd, gtx * T + 20 - ox, gty * T + 24 - oy, ox, oy)
-	# The heather you can gather, where it grows (land_map's plants): a heather bush each, gone once picked.
-	for dj in range(-1, 2):
-		for di in range(-1, 2):
-			for pl in m.plants_in(cx + di, cy + dj):
-				if not str(pl["n"]).begins_with("heath_") or m.is_picked(int(pl["x"]), int(pl["y"])):
-					continue
-				var fx := roundi(float(pl["x"]) * UP) - ox
-				var fy := roundi(float(pl["y"]) * UP) - oy
-				var hh := _h(int(pl["x"]), int(pl["y"]), 3)
-				if pieces.has("heather_a"):
-					# the crisp heather bushes (version 129), seated in the ground like the objects
-					var hn := "heather_a" if hh % 2 == 0 else "heather_b"
-					var hf := (hh >> 1) % 2 == 1
-					_oval(out, O, pieces[hn], fx, fy, hf)
-					if not snow.is_empty() and pieces.has(hn + SNOWY) and snow_px(m, fx + ox, fy + oy):
-						_piece(out, hn + SNOWY, fx, fy, hf)       # (batch 3: snow on it, and banked at its foot)
-						_bank(out, PX, PX, hn, fx, fy, _h(fx + ox, fy + oy, 37), hf)
-					else:
-						_piece(out, hn, fx, fy, hf)
-						_tufts(out, PX, PX, O, hn, fx, fy, hf, _h(fx + ox, fy + oy, 5))
-				else:
-					_put(out, O, FL, "heather", hh, fx, fy - 10, ox, oy)
-	# The flower beds' clumps (what you gather as flowers): the crisp flowers, their feet where the clumps stand.
-	for ty in range(y0 - 1, y0 + CH + 1):
-		for tx in range(x0 - 1, x0 + CH + 1):
-			for cl in LandGrow.flower_clumps(m, tx, ty):
-				var fx := int(cl[0])
-				var fy := int(cl[1])
-				if m.is_picked(fx, fy) or Snow.snowy_px(m, Vector2(fx, fy)):
-					continue
-				var n := int(str(cl[2]).trim_prefix("flower_"))
-				var fn: String = ["flowers_a", "flowers_b", "flowers_c"][n % 3]
-				var px := roundi(float(fx) * UP) - ox
-				var py := roundi(float(fy) * UP) - oy
-				_near(out, O, fn, px, py, false, ox, oy)
-				_piece(out, fn, px, py, false)
-				_tufts(out, PX, PX, O, fn, px, py, false, _h(px + ox, py + oy, 5))
-	# 8. What stands on the land: first the ground under the things that stand (a tree's crown's shade, the damp round
-	# a foot, what falls from it, the contact shadow; the stations' seats; the old shadow for the old pictures), then
-	# the low plants painted into the ground (version 129: bracken, gorse, juniper, reeds, cotton grass), nearer over
-	# farther, each with the moor's grass over its foot.
-	var stood: Array = []
-	for dj in range(-1, 2):
-		for di in range(-1, 2):
-			stood.append_array(m.things_in(cx + di, cy + dj))
-	stood.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
-	var low: Array = []
-	for t in stood:
-		var name := str(t["n"])
-		var fx := roundi(float(t["x"]) * UP) - ox
-		var fy := roundi(float(t["y"]) * UP) - oy
-		if piece_of.has(name):
-			if painted_in.has(name):
-				low.append(t)
-				continue
-			var pn := str(piece_of[name])
-			var pc: Dictionary = pieces[pn]
-			var flip := bool(t.get("f", false))
-			_seat(out, O, FL, pn, pc, fx, fy, flip, ox, oy)
-			var in_snow := not snow.is_empty() and snow_px(m, fx + ox, fy + oy)
-			_root(out, O, pn, fx, fy, flip, in_snow, ox, oy)
-			if bool(pc["ground_shadow"]):
-				_oval(out, O, pc, fx, fy, flip)
-			continue
-		if Snow.snowy_px(m, Vector2(float(t["x"]), float(t["y"]))):
-			continue
-		var info: Dictionary = art.get(name, {})
-		if not info.has("shadow"):
-			continue
-		var sh: Image = sheets.get(str(info.get("shadow_sheet", "art_things")))
-		if sh == null:
-			continue
-		var s: Array = info["shadow"]
-		var sat: Array = info["shadow_at"]
-		_shadow(out, O, sh, Rect2i(s[0], s[1], s[2], s[3]), fx + int(sat[0]), fy + int(sat[1]))
-	for t in low:
-		var pn := str(piece_of[str(t["n"])])
-		var pc: Dictionary = pieces[pn]
-		var fx := roundi(float(t["x"]) * UP) - ox
-		var fy := roundi(float(t["y"]) * UP) - oy
-		var flip := bool(t.get("f", false))
-		if not snow.is_empty() and snow_px(m, fx + ox, fy + oy):
-			if not pieces.has(pn + SNOWY):
-				continue          # (a low plant with no snowy picture is under the snow)
-			_oval(out, O, pc, fx, fy, flip)
-			_piece(out, pn + SNOWY, fx, fy, flip)          # (batch 3: snow on it, and banked at its foot)
-			_bank(out, PX, PX, pn, fx, fy, _h(fx + ox, fy + oy, 37), flip)
-			continue
-		if bool(pc["ground_shadow"]):
-			_oval(out, O, pc, fx, fy, flip)
-		else:
-			_near(out, O, pn, fx, fy, flip, ox, oy)
-		_piece(out, pn, fx, fy, flip)
-		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5))
-	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
+	return {"out": out, "floor": FL, "snow": SN, "open": O, "foot": FY0}
+
+
+## The ore of the tile a face hangs from (its foot is row `ftp` of the region) at the region's column `rx`: its kind, or
+## 0. Where the wall bulges a little past its tile over open ground, the tile it bulges from (version 142).
+static func _ore_of(KG: PackedByteArray, RK: PackedByteArray, ftp: int, rx: int) -> int:
+	var gj := (ftp - 1) / T + TPL - PL / T
+	var gi := rx / T + TPL - PL / T
+	if RK[gj * TW + gi] == 0:
+		var side := -1 if rx % T < T / 2 else 1
+		if RK[(gj - 1) * TW + gi] == 1:
+			gj -= 1
+		elif RK[gj * TW + gi + side] == 1:
+			gi += side
+		elif RK[(gj - 1) * TW + gi + side] == 1:
+			gj -= 1
+			gi += side
+	var kind := KG[gj * TW + gi]
+	return kind if kind == LandMap.COPPER or kind == LandMap.TIN else 0
 
 
 ## A blob of dressing (painted into grass b) with its middle at (px, py) of the chunk, a dithered round edge, only on
@@ -1170,6 +1242,9 @@ static func _put(out: PackedByteArray, O: PackedByteArray, FL: PackedByteArray, 
 	var ry := int(r[1])
 	var c: Array = BLOBS[posmod(i, 4)]
 	var src: PackedByteArray = dress[name]
+	if Helper.quick():
+		Helper.put(PackedInt64Array([rx, ry, int(c[0]), int(c[1]), px, py, ox, oy]), src, out, O, FL)
+		return
 	for yy in range(-ry, ry):
 		var y := py + yy
 		if y < 0 or y >= PX:

@@ -21,6 +21,7 @@ const LOOK_EVERY := 0.2
 static var sight_share := 1.0
 static var wild := false
 const Creature := preload("res://scripts/foes/creature.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 
 var id := 0
 var home := Vector2.ZERO       # world units
@@ -41,17 +42,26 @@ var _look := 0.0
 var _up: Array = []            # the players standing, this tick
 
 
-## The wildlife (version 85, wild.gd): a neutral group that a player coming near sets off, without a blow.
+## The wildlife and the capercaillie (version 85, wild.gd): a neutral group that the sight of a player, or since version
+## 142 any noise one of them hears (noise.gd), sets off without a blow.
 func _shy() -> void:
 	for e in members:
-		var near: float = float(e.get("shy")) if e.get("shy") != null else 0.0
+		var near := _shy_of(e)
 		if near <= 0.0 or e.held:
 			continue
+		if Heard.heard(e.global_position) != Vector2.INF:
+			wake()
+			return
 		for p in _up:
 			var d: float = e.global_position.distance_to(p.global_position)
 			if d < near and (nav == null or nav.sees(e.global_position, p.global_position)):
 				wake()
 				return
+
+
+## How near a player may come before this one runs from the sight of them (0: it does not).
+static func _shy_of(e) -> float:
+	return float(e.get("shy")) if e.get("shy") != null else 0.0
 
 
 ## It notices somebody. `hit`: the one of it that was hit, if that is how (it is not startled; the others are).
@@ -105,7 +115,7 @@ func tick(delta: float, players: Array) -> void:
 				var near := false
 				for p in up:
 					for e in members:
-						if e.global_position.distance_to(p.global_position) < float(Creature.SETTLE_GAP):
+						if e.global_position.distance_to(p.global_position) < maxf(float(Creature.SETTLE_GAP), _shy_of(e) + 20.0):
 							near = true
 				if not near:
 					_far = GIVE_UP
@@ -113,18 +123,17 @@ func tick(delta: float, players: Array) -> void:
 			alert = false
 			_far = 0.0
 		return
-	if neutral and not wild:
-		_look -= delta
-		if _look <= 0.0:
-			_look = LOOK_EVERY * 0.5
-			_shy()
-		return
 	if plan.get("left", false):
 		return                     # (a hunting pack that gave up, night.gd: it goes, and only a blow wakes it)
 	_look -= delta
 	if _look > 0.0:
 		return
 	_look = LOOK_EVERY
+	if neutral:
+		_look *= 0.5
+		_shy()
+		if alert or not wild:
+			return
 	var share := 1.0 if plan.has("room") else sight_share
 	for e in members:
 		if e.summoned or e.held:

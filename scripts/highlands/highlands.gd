@@ -49,6 +49,7 @@ extends "res://scripts/game_base.gd"
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandView := preload("res://scripts/highlands/land_view.gd")
+const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
@@ -66,6 +67,8 @@ const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Crown := preload("res://scripts/highlands/crown.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const Herd := preload("res://scripts/highlands/herd.gd")
+const Heard := preload("res://scripts/highlands/noise.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Finds := preload("res://scripts/highlands/finds.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -90,6 +93,8 @@ var land
 var snowfall                    # the snow falling round the Hound Den, and where the snow lies (snow.gd)
 var tools                       # the tool belts and the materials bags (tools.gd)
 var foes                        # the land's enemies (foes.gd)
+var herd                        # the cows and the crows (herd.gd, version 142)
+var herd_plan: Array = []       # what of them the land was made with: [{kind, at, flip}]
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
 var chest_plan: Array = []      # where this land's chests stand and what is in them (loot_plan.gd)
@@ -154,6 +159,7 @@ func begin() -> void:
 	if _begun:
 		return
 	_begun = true
+	LandHelper.find()                  # (on the main thread, before the land's own thread asks the painter for its kit: version 142)
 	_rules()
 	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
@@ -202,7 +208,7 @@ func lay_land() -> void:
 			chest_tiles.append(c["tile"])
 	Snow.stamp(map, chest_tiles)
 	# The kit's scenery hares are taken off the land (version 86, the Overseer: beside the wildlife you can hunt, a hare
-	# that only hops where it sits reads as a bug). The cows and the crows stay.
+	# that only hops where it sits reads as a bug).
 	strip_scenery_hares(map)
 	# The three test crafting stations (version 86) stand in a work yard beside the cave mouth, clear of the chests and
 	# of Pip's camp: put on the land the same way, every time it is opened. (Online, which is on hold, has none.)
@@ -211,6 +217,9 @@ func lay_land() -> void:
 		if (folk_plan.get("pip", {}) as Dictionary).get("tile") is Vector2i:
 			keep.append(folk_plan["pip"]["tile"])
 		station_spots = Stations.stamp(map, keep)
+	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
+	# keep clear of where they stand.
+	herd_plan = Herd.take(map)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -274,6 +283,15 @@ func _ready() -> void:
 	foes.on = with_foes
 	add_child(foes)
 	foes.setup()
+	Heard.clear()
+	herd = Herd.new()
+	herd.map = map
+	herd.land = land
+	herd.nav = foes.nav
+	herd.world = world
+	herd.players = players
+	add_child(herd)
+	herd.setup(herd_plan)
 	if crown_plan.get("ok", false):
 		# Who lives in the Scrapyard's rooms joins the land's groups. They wake only while somebody is inside its walls.
 		for g in crown_plan["groups"]:
@@ -937,7 +955,7 @@ func _station_closed(_i: int) -> void:
 
 
 ## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the
-## land is otherwise the same: the cows and the crows stay where they were.
+## land is otherwise the same.
 static func strip_scenery_hares(m: LandMap) -> void:
 	var hare := func(t): return str(t.get("n", t.get("kind", ""))) == "hare"
 	m.things = m.things.filter(func(t): return not hare.call(t))
@@ -1053,7 +1071,10 @@ func _physics_process(delta: float) -> void:
 	map.age += delta
 	if int(map.age / 2.0) != int((map.age - delta) / 2.0):
 		tools.grow_back()
+	Heard.tick(delta, players)
 	foes.tick(delta)
+	if herd != null:
+		herd.tick(delta)
 	if night != null:
 		night.tick(delta)
 	if events != null:

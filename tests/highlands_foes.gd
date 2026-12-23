@@ -1410,7 +1410,8 @@ func _night() -> void:
 		_check(pack.alert, "at night they do")
 	LandLight.fixed = 0.0
 	# The moor's creatures come at whoever they see in the dark.
-	var moor: Dictionary = _nearest(foes, q.global_position, "creatures")
+	# (The boars and the badgers: a capercaillie runs from the sight of you by day too since version 142.)
+	var moor: Dictionary = _nearest(foes, q.global_position, "creatures", "capercaillie")
 	home = (moor["home"] as Vector2) * TILE
 	q.global_position = _spot_off(foes, home, 1000.0)
 	q.reset_physics_interpolation()
@@ -1811,11 +1812,11 @@ func _long_fights(dice: int) -> void:
 		await _frames(3)
 
 
-func _nearest(foes, from: Vector2, what: String) -> Dictionary:
+func _nearest(foes, from: Vector2, what: String, but := "") -> Dictionary:
 	var best := {}
 	var best_d := INF
 	for gr in foes.plan:
-		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1])):
+		if str(gr["what"]) != what or (gr["members"] as Array).any(func(mm): return bool(mm[1]) or str(mm[0]) == but):
 			continue
 		var d: float = ((gr["home"] as Vector2) * TILE).distance_to(from)
 		if d < best_d:
