@@ -1347,8 +1347,16 @@ func _do_yard_fall():
 		_step(false, "from inside, \"The Scrapyard gate\" is out of reach of where the bars stop you (%.0f away, reach %.0f)" % [b._player().global_position.distance_to(gate_in[0]["at"]), float(gate_in[0]["radius"])])
 	await _use(gate_in[0], func(): return cr.gate_up, "raise the gate from inside", 4.0)
 	_step(cr.gate_up, "from inside: the gate %s" % ("raised, the way out open" if cr.gate_up else "could NOT be raised"))
-	if cr.gate_up:
-		await _walk(feet + Vector2(0, 110), 20.0)
+	for tries in 3:
+		if cr.gate_up:
+			await _walk(feet + Vector2(0, 110), 20.0)
+		if not g.foes.within.has_point(b._player().global_position):
+			break
+		# (the bars came down again before the bot was through: as a player would, raise them again)
+		b._note("still inside after the walk out (%s, the bars %s, %s): raising them again" % [Nav.tile_of(b._player().global_position), "up" if cr.gate_up else "down", "a fight near" if g.fight_near(0) else "no fight near"])
+		if not cr.gate_up:
+			await _walk(inner, 16.0)
+			await _use(gate_in[0], func(): return cr.gate_up, "raise the gate from inside", 4.0)
 	var out_now: bool = not g.foes.within.has_point(b._player().global_position)
 	_step(out_now, "walked out of the Scrapyard: %s" % ("out" if out_now else "STILL INSIDE"))
 	return out_now
