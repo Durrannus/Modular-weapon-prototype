@@ -440,6 +440,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			elif k == LandMap.SCREE:
 				# (the places builder, 23 December, for the Overseer: "scattered so evenly it looks stamped")
 				for q in _fallen(gtx, gty, world):
+					if not snow.is_empty() and snow_px(m, int(q[0]), int(q[1])):
+						continue      # (its own spot is under the snow, though the tile's is not)
 					_put(out, O, FL, "rubble", int(q[2]), int(q[0]) - ox, int(q[1]) - oy, ox, oy)
 			elif k == LandMap.GRASS:
 				if near_foot and h % 5 < 2:

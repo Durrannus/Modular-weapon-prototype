@@ -32,6 +32,7 @@ const FALLS := 3.7                  ## the roof of the way in comes down, after 
 
 var who: Array = []                 ## each player's body: "man" or "woman"
 var _tex := {}
+var _sea_now: Array = []            ## the sea last drawn in this picture, for what stands in it (`_lap`)
 
 
 func _init(bodies: Array = ["man"]) -> void:
@@ -174,19 +175,28 @@ func _storm(ci: CanvasItem, u: float) -> void:
 	var bob := _bob(u * 1.5, 4.0)
 	var lit := Color(0.62, 0.66, 0.8).lerp(Color(1.55, 1.6, 1.7), flash)
 	_put(ci, "sky", Vector2(0, -4 + bob), Color(0.7, 0.7, 0.8).lerp(Color(2.4, 2.5, 2.7), flash))
-	_cloud(ci, "cloud_b", -340.0 - u * 20.0, -70.0 + bob, lit)
 	_cloud(ci, "cloud_b", -80.0 - u * 26.0, 14.0 + bob, lit)
+	_cloud(ci, "cloud_b", -340.0 - u * 20.0, -42.0 + bob, lit)      # (over the other's upper edge)
 	if flash > 0.35:
 		_bolt(ci, 452 if u > 2.5 else 118, 166.0 + bob, 3 if u > 2.5 else 1, flash)
 	_sea(ci, "sea_storm", u * 1.5, 184.0 + bob, Color(0.72, 0.78, 0.9).lerp(Color(1.25, 1.3, 1.36), flash))
 	# The hill, all but black until the lightning; the fire in its seams needs none.
 	var hill := Vector2(196 - roundf(u * 3.0), -26 + bob)
-	var clip := 211.0 + bob - hill.y              # (where the sea stands against it)
+	var clip := 222.0 + bob - hill.y
 	_part(ci, "cliff", hill, clip, Color(0.2, 0.22, 0.29).lerp(Color(1.0, 1.05, 1.12), flash))
 	_part(ci, "cliff_glow", hill, clip, Color(1, 1, 1, 0.72 + 0.2 * sin(u * 5.0)))
-	for x in range(0, 392, 3):                     # surf along its foot
-		var hi := 2.0 + 3.0 * absf(sin(x * 0.13 + u * 3.0)) + (3.0 if (x * 7) % 11 == 0 else 0.0)
-		ci.draw_rect(Rect2(hill.x + 14 + x, hill.y + clip - hi + 2, 3, hi), Color(0.42, 0.51, 0.55, 0.85).lerp(Color(0.8, 0.86, 0.88, 0.95), flash))
+	# The sea against its foot: further up between some rocks than others, breaking on them here and there.
+	var surf := Color(0.42, 0.51, 0.55).lerp(Color(0.8, 0.86, 0.88), flash)
+	_lap(ci, int(hill.x) + 4, int(hill.x) + 416, func(x: int) -> float:
+		var h := x - int(hill.x)
+		return 211.0 + bob - 5.0 * _wave(h, 31, 3) - 3.0 * _wave(h, 11, 8) - 2.0 * sin(u * 2.6 + h * 0.05), 224.0 + bob, surf, 0.46, u)
+	for k in 26:                                   # and what it leaves on the water before it
+		var x := hill.x + 20.0 + fposmod(k * 151.0, 380.0) + sin(u * 0.9 + k) * 5.0
+		var y := 216.0 + bob + pow(fposmod(k * 0.377, 1.0), 1.6) * 26.0
+		var wide := 3.0 + float((k * 5) % 9)
+		var here := 0.5 + 0.5 * sin(u * 1.7 + k * 2.3)
+		ci.draw_rect(Rect2(roundf(x), roundf(y), wide, 1), Color(surf.r, surf.g, surf.b, 0.6 * here))
+		ci.draw_rect(Rect2(roundf(x) + 2 + k % 3, roundf(y) + 1, maxf(wide - 5.0, 1.0), 1), Color(surf.r, surf.g, surf.b, 0.35 * here))
 	# The boat among the waves, near.
 	var at := Vector2(6 + roundf(u * 14.0), 170 + _bob(u * 1.9, 8.0))
 	_boat(ci, at, u, 0.05 * sin(u * 2.3), Color(0.5, 0.54, 0.66).lerp(Color(1.1, 1.12, 1.18), flash))
@@ -204,16 +214,16 @@ func _reef(ci: CanvasItem, u: float) -> void:
 	_sea(ci, "sea_reef", u * 1.6, 0.0, Color(0.72, 0.78, 0.92))
 	if shake != Vector2.ZERO:
 		_sea(ci, "sea_reef", u * 1.6, 0.0, Color(0.72, 0.78, 0.92), shake)
-	_put(ci, "reef", Vector2(352, 128) + shake, Color(0.8, 0.84, 0.95))
 	var go := minf(u / STRIKE, 1.0)
-	var at := Vector2(roundf(lerpf(-150.0, 158.0, go * go * 0.5 + go * 0.5)), 60 + _bob(u * 1.8, 5.0)) + shake
+	var at := Vector2(roundf(lerpf(-150.0, 182.0, go * go * 0.5 + go * 0.5)), 60 + _bob(u * 1.8, 5.0)) + shake
 	var tip := 0.04 * sin(u * 2.6) - (0.10 * minf(hit / 0.2, 1.0) if hit > 0.0 else 0.0)
 	_boat(ci, at, u, tip, Color(0.6, 0.64, 0.76))
+	_put(ci, "reef", Vector2(322, 122) + shake, Color(0.8, 0.84, 0.95))
 	if hit > 0.0:
 		# Boards and water thrown up where the bow went in.
-		for k in 34:
-			var way := Vector2.from_angle(-PI * (0.12 + 0.76 * fposmod(k * 0.381, 1.0))) * (90.0 + 80.0 * fposmod(k * 0.617, 1.0))
-			var p := at + Vector2(228, 122) + way * hit + Vector2(0, 170.0 * hit * hit)
+		for k in 46:
+			var way := Vector2.from_angle(-PI * (0.1 + 0.8 * _some(k, 61))) * (30.0 + 170.0 * _some(k, 62))
+			var p := at + Vector2(222.0 + 16.0 * _some(k, 63), 122) + way * hit + Vector2(0, 170.0 * hit * hit)
 			if k % 4 == 0:
 				ci.draw_rect(Rect2(p.round(), Vector2(8, 3) if k % 8 == 0 else Vector2(3, 7)), Color(0.36, 0.25, 0.18))
 			else:
@@ -327,10 +337,48 @@ func _sea(ci: CanvasItem, n: String, t: float, top: float, tint: Color, off := V
 	var tex := _t(n)
 	var h := tex.get_height() / 8.0
 	var f := fposmod(t * 5.0, 8.0)
+	_sea_now = [tex, h, f, roundf(top) + off.y, off.x, tint]
 	var k := int(f)
 	var to := Rect2(Vector2(0, roundf(top)) + off, Vector2(W, h))
 	ci.draw_texture_rect_region(tex, to, Rect2(0, k * h, W, h), tint)
 	ci.draw_texture_rect_region(tex, to, Rect2(0, ((k + 1) % 8) * h, W, h), Color(tint.r, tint.g, tint.b, f - k))
+
+
+## Water over the foot of what stands in it, from column `x0` to `x1`: `edge` says how far up it comes at a column, `down`
+## how far down it is laid. It is the sea just drawn, laid again. It breaks white along part of its edge (`much`, a
+## share), in runs of their own length and height, with nothing between them.
+func _lap(ci: CanvasItem, x0: int, x1: int, edge: Callable, down: float, foam: Color, much: float, t: float) -> void:
+	var tex: Texture2D = _sea_now[0]
+	var h: float = _sea_now[1]
+	var k := int(_sea_now[2])
+	var tint: Color = _sea_now[5]
+	for x in range(maxi(x0, 0), mini(x1, int(W))):
+		var y := roundf(edge.call(x))
+		var row := y - float(_sea_now[3])
+		var tall := minf(down - y, h - row)
+		if tall > 0.0:
+			var from := Vector2(fposmod(x - float(_sea_now[4]), W), row)
+			ci.draw_texture_rect_region(tex, Rect2(x, y, 1, tall), Rect2(from + Vector2(0, k * h), Vector2(1, tall)), tint)
+			ci.draw_texture_rect_region(tex, Rect2(x, y, 1, tall), Rect2(from + Vector2(0, ((k + 1) % 8) * h), Vector2(1, tall)), Color(tint.r, tint.g, tint.b, float(_sea_now[2]) - k))
+		var c := x - x0
+		var white := lerpf(_wave(c + int(t * 5.0), 17, 21), _wave(c - int(t * 3.0), 7, 33), 0.4) - (1.0 - much)
+		if white > 0.0:
+			var hi := roundf(1.0 + white * 9.0 * _wave(c, 5, 40 + int(t * 4.0)))
+			ci.draw_rect(Rect2(x, y - hi + 1.0, 1, hi), Color(foam.r, foam.g, foam.b, 0.55 + 0.4 * minf(white * 5.0, 1.0)))
+			if (c * 7 + int(t * 6.0)) % 5 == 0:
+				ci.draw_rect(Rect2(x, y + 2.0, 1, 1), Color(foam.r, foam.g, foam.b, 0.45))
+
+
+## A smooth uneven line, 0 to 1: a number for every `step` columns, eased between.
+static func _wave(x: int, step: int, salt: int) -> float:
+	var k := floori(float(x) / step)
+	var u := float(posmod(x, step)) / step
+	u = u * u * (3.0 - 2.0 * u)
+	return lerpf(_some(k, salt), _some(k + 1, salt), u)
+
+
+static func _some(k: int, salt: int) -> float:
+	return fposmod(sin(float(k) * 127.1 + float(salt) * 311.7) * 43758.5453, 1.0)
 
 
 func _cloud(ci: CanvasItem, n: String, x: float, y: float, tint: Color) -> void:
@@ -365,8 +413,8 @@ func _bolt(ci: CanvasItem, x: float, down: float, seed_: int, strong: float) -> 
 	var y := 0.0
 	var k := seed_ * 7
 	while y < down:
-		var step := 6.0 + float((k * 13) % 7)
-		var side := float((k * 29) % 15) - 7.0
+		var step := 5.0 + roundf(_some(k, 51) * 9.0)
+		var side := roundf((_some(k, 52) - 0.5) * 26.0)
 		for j in int(step):
 			ci.draw_rect(Rect2(roundf(x + side * j / step), y + j, 2, 1), Color(0.86, 0.91, 1.0, strong))
 		x += side
@@ -433,12 +481,21 @@ func _boat(ci: CanvasItem, at: Vector2, u: float, lean: float, tint: Color) -> v
 		else:
 			_lying(ci, str(who[k]), p, 0.0 if k == 3 else clampf((u - 2.6 - k * 0.5) / 2.2, 0.0, 0.5), tint, 8)
 	_put(ci, "boat_front", Vector2.ZERO, tint)
-	for k in 24:                                   # the water breaking along its side
-		var x := 24.0 + k * 8.5
-		var hi := 1.0 + float(int(u * 6.0 + k * 1.7) % 3)
-		ci.draw_rect(Rect2(roundf(x), roundf(158.0 - absf(k - 9.0) * 0.55), 6, hi), Color(0.56, 0.66, 0.7, 0.5 + 0.12 * (k % 3)))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+	# The sea over the lowest of its boards, bow and stern too, higher and lower as it rides.
+	_lap(ci, int(at.x) + 8, int(at.x) + 244, func(x: int) -> float:
+		var c := clampf(x - at.x, 14.0, 238.0)
+		var up := 8.0 + 4.0 * _wave(x - int(at.x), 23, 5) + 2.0 * sin(u * 2.1 + c * 0.045)
+		up += 7.0 * pow(clampf(1.0 - (c - 14.0) / 16.0, 0.0, 1.0), 2.0)
+		return (turn * Vector2(c, _keel(c) - up)).y, at.y + 176.0 + absf(lean) * 60.0, Color(0.62, 0.72, 0.76) * Color(tint.r, tint.g, tint.b).lerp(Color.WHITE, 0.4), 0.42, u)
 	_glow(ci, turn * Vector2(152, 60), 1, Color(1, 0.95, 0.8, 0.34 + 0.05 * sin(u * 9.0)))
+
+
+## The row its hull ends at, at a column of its picture (tools/new_art/make_intro.py boat_side() draws it so).
+static func _keel(x: float) -> float:
+	var s := clampf((x - 14.0) / 224.0, 0.0, 1.0)
+	var half := 25.0 * (1.0 - 0.38 * pow(1.0 - s / 0.35, 2.0) if s < 0.35 else 1.0 - pow((s - 0.35) / 0.65, 2.3))
+	return 128.0 - 13.0 * pow(s, 2.6) - 3.0 * pow(1.0 - s, 3.0) + half + (21.0 - 10.0 * s * s * s) * clampf(half / 12.0, 0.25, 1.0)
 
 
 ## The boat from behind, everybody standing in it with their backs to you.
@@ -455,3 +512,6 @@ func _away(ci: CanvasItem, at: Vector2, u: float, tint: Color) -> void:
 		if k < who.size():
 			_body(ci, str(who[k]), "idle", "up", at + Vector2(spots[k][0], spots[k][1]), u + k * 0.4, tint)
 	_put(ci, "away_front", at, tint)
+	_lap(ci, int(at.x) + 34, int(at.x) + 117, func(x: int) -> float:
+		var c := absf(x - at.x - 75.0)
+		return at.y + 135.0 - 4.0 * _wave(x - int(at.x), 13, 6) - sin(u * 2.4 + c * 0.1) - 0.02 * maxf(c - 26.0, 0.0) * c, at.y + 150.0, Color(0.5, 0.6, 0.66), 0.45, u)

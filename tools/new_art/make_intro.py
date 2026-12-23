@@ -411,11 +411,11 @@ def cave():
 
 
 def reef():
-    """Rocks that break the sea, 260 x 150: the painted boulders, wet and dark, with foam at their feet."""
+    """Rocks that break the sea, 320 x 160: the painted boulders, wet and dark, with foam at their feet."""
     pieces = json.load(open(os.path.join(LAND, "painted.json")))["objects"]
     sheet = load("highlands", "painted", "objects.png")
-    im = Image.new("RGBA", (260, 150))
-    for n, x, y, s in (("stone_a", 188, 84, 1.5), ("boulder_b", 110, 88, 1.5), ("boulder", 222, 110, 1.7), ("boulder_c", 150, 122, 1.7), ("boulder", 60, 128, 1.3), ("boulder_b", 200, 142, 1.4)):
+    im = Image.new("RGBA", (320, 160))
+    for n, x, y, s in (("stone_a", 218, 90, 1.5), ("boulder_b", 140, 94, 1.5), ("boulder", 252, 116, 1.7), ("boulder_c", 180, 128, 1.7), ("boulder", 90, 134, 1.3), ("boulder_b", 230, 148, 1.4)):
         rc = pieces[n]["rect"]
         b = sheet.crop((rc[0], rc[1], rc[0] + rc[2], rc[1] + rc[3])).resize((int(rc[2] * s), int(rc[3] * s)), Image.NEAREST)
         q = np.array(b).astype(float)
@@ -427,7 +427,7 @@ def reef():
         for i in range(-b.width // 2 - 5, b.width // 2 + 6):
             for j in range(int(r.integers(1, 5))):
                 yy = y - 1 - j + int(3 * (i / (b.width / 2 + 5)) ** 2 * -1) + 2
-                if 0 <= x + i < 260 and 0 <= yy < 150 and r.random() < 0.8:
+                if 0 <= x + i < 320 and 0 <= yy < 160 and r.random() < 0.8:
                     px[x + i, yy] = tuple(SEA[6] if j < 2 else SEA[5]) + (255,)
     return im
 

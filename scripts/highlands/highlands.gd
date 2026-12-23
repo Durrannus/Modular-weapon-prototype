@@ -91,6 +91,7 @@ const Fault := preload("res://scripts/highlands/fault.gd")
 const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
+const NearHome := preload("res://scripts/highlands/near_home.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 const Sites := preload("res://scripts/highlands/sites.gd")
 const Errands := preload("res://scripts/highlands/errands.gd")
@@ -327,6 +328,7 @@ func lay_land() -> void:
 		var fits := not world_save.is_empty() and not new_world and WorldGen.still_fits(map, int(world_save.get("land", 0)))
 		sites_plan = SitesPlan.make(map, chest_plan, groups, spoken, DeepPlan.used(world_save, fits) if fits else {}, world_save.get("sites") if fits else null)
 		SitesPlan.stamp(map, sites_plan)
+	NearHome.turn_heaps(map)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
