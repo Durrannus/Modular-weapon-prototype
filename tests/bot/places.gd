@@ -125,6 +125,8 @@ func _go(at: Vector2, near := 40.0, tiles := 8) -> bool:
 		if stand == Vector2.INF:
 			stand = b._stand_near(at, 3)
 		if stand == Vector2.INF:
+			stand = _free_by(at, 10)          # (the mark is inside something the way-finder knows as shut: a pen, a hut)
+		if stand == Vector2.INF:
 			_step(false, "no open ground that walks to %s" % Nav.tile_of(at))
 			return false
 		b.dbg.teleport(0, stand)
@@ -132,6 +134,18 @@ func _go(at: Vector2, near := 40.0, tiles := 8) -> bool:
 		_helped("put %d tiles from %s" % [tiles, Nav.tile_of(at)])
 		await b.pad.frames(20)
 	return await _walk(at, near)
+
+
+## The nearest open tile to `at`, out to `most` tiles, whether or not the way-finder can reach `at` itself.
+func _free_by(at: Vector2, most: int) -> Vector2:
+	var nav = b._game().foes.nav
+	var c := Nav.tile_of(at)
+	for r in range(1, most + 1):
+		for j in range(-r, r + 1):
+			for i in range(-r, r + 1):
+				if maxi(absi(i), absi(j)) == r and nav.is_free(c + Vector2i(i, j)):
+					return Nav.middle_of(c + Vector2i(i, j))
+	return Vector2.INF
 
 
 ## Walks to `at` on the stick, round the rock; whatever attacks on the way is fought. False if it never got there.
@@ -300,7 +314,7 @@ func _use(it: Dictionary, done: Callable, label: String, wait := 2.0) -> bool:
 			await _walk(spot, 14.0)
 		# Step right up to it until it is what the game offers.
 		var k := 0
-		while not is_same(_chosen(), it) and k < 90:
+		while not is_same(_chosen(), it) and k < 180:
 			var d: Vector2 = it["at"] - p.global_position
 			b.pad.walk(d.normalized() * 0.6 if d.length() > 4.0 else Vector2.ZERO)
 			await b.physics_frame
@@ -408,6 +422,9 @@ func _full_bag(what: String, take: Callable, still: Callable) -> bool:
 	bag.slots = []
 	for k in bag.cap():
 		bag.slots.append([FILLER, st])
+	for s in keep:                         # (quest things stay: a page nobody holds goes back to where it lay)
+		if str(s[0]) in Bag.BOSS:
+			bag.slots.append(s.duplicate())
 	var lying_before := {}
 	for d in g.loot.drops.lying:
 		lying_before[d["id"]] = true
@@ -417,9 +434,17 @@ func _full_bag(what: String, take: Callable, still: Callable) -> bool:
 	_quiet = false
 	await b.pad.frames(30)
 	var came: Array = []
+	var had := {}
+	for s in keep:
+		if str(s[0]) in Bag.BOSS:
+			had[str(s[0])] = int(had.get(str(s[0]), 0)) + int(s[1])
 	for s in bag.data():
-		if str(s[0]) != FILLER:
-			came.append(s)
+		if str(s[0]) == FILLER:
+			continue
+		if had.has(str(s[0])) and int(had[str(s[0])]) > 0:
+			had[str(s[0])] = int(had[str(s[0])]) - int(s[1])
+			continue
+		came.append(s)
 	var dropped: Array = []
 	for d in g.loot.drops.lying:
 		if not lying_before.has(d["id"]):
