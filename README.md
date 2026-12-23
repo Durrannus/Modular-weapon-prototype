@@ -1,23 +1,25 @@
-# Aldervast, test version 156 (Windows)
+# Aldervast, test version 157 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version156.zip](test%20Version156.zip) (92 MB), then press "Download raw file".
+Download: [test Version157.zip](test%20Version157.zip) (95 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 155.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version156.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 156.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version157.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version156 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version157 - changes.txt" lists what changed.
 
-## What changed in version 156
+## What changed in version 157
 
-- **With a friend, enemies choose who to go for**: whoever has hurt them most, not whoever stands nearest.
-- **Slingers aim for the back**, at whoever stands furthest away. So do a shaman's bats and one hound in three, and every third big move of Rattlecrown and the Shale Wyrm is for the other player.
-- **The Warden's taunt holds**: they stay on the Warden afterwards, until somebody else hurts them enough again.
-- **Hounds take turns**, alone too: one lunge at you every 1.5 seconds at most. Nothing else in a fight is easier.
-- The Geode Crystal's golem fights by itself again.
+- **Recorded sounds**, 68 of them in 125 takes: voices without words for the goblins, the hounds, Nib, the keeper's ghost, the forge guardian and the two of you; the Shale Wyrm's own sounds and music; streams, bells, kegs, the forge room, weapons and potions.
+- **To change one:** open the lab (L; on a controller Start, then Lab), Sounds page. Hear each one, turn it up or down, and say the name and the take you don't like.
+- Swings, hits, runes, digging, Rattlecrown, the bats and the moor's animals still have the old sounds made in code.
+
+## Version 156, in short
+
+- With a friend, enemies go for whoever has hurt them most, slingers aim for whoever stands furthest back, and the Warden's taunt holds. Hounds take turns, alone too.
 
 ## Version 155, in short
 
