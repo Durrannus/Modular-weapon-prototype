@@ -46,6 +46,7 @@ extends Node
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what changes the game happens on the tick (pour(), learn(),
 ## forget(), fell(), finisher(), tick()); the bar, the roundel, the markers' pictures and the level-up are looks.
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -576,6 +577,7 @@ func _payback(i: int, at: Vector2) -> void:
 			continue
 		var away: Vector2 = e.global_position - at
 		e.last_hit_by = p
+		Threat.dealer = p
 		e.take_hit(dmg, away.normalized() if away.length() > 1.0 else Vector2.RIGHT, 180.0, false, EMBER, 0.15, 0.06)
 	# An ember ring that runs out on the ground as far as Payback reaches (the finisher has its own impact): it shows
 	# what was caught and hides nobody. The Art builder's "payback_burst", drawn under the figures (_draw_under);

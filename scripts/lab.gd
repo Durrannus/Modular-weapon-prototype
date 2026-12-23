@@ -26,7 +26,7 @@ const SCRIPTS := {
 	"golem": "res://scripts/weapon/golem.gd",
 	"player": "res://scripts/player.gd",
 	"words": "res://scripts/fx/words.gd",
-	"enemy": "res://scripts/enemy.gd",
+	"enemy": "res://scripts/enemy.gd", "threat": "res://scripts/foes/threat.gd",
 	"crawler": "res://scripts/cave/crawler.gd",
 	"burrower": "res://scripts/cave/burrower.gd",
 	"guardian": "res://scripts/cave/guardian.gd",
@@ -623,6 +623,15 @@ static func _build_rows() -> void:
 	_add(p, g, "A blow holds it at least", "enemy:HIT_HOLD", "s", 0.05, 0.0, 3.0)
 	_add(p, g, "A blow pushes it (finisher: the whole way)", "enemy:HIT_PUSH", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "After a hit it doesn't back off for", "enemy:PRESSED", "s", 0.1, 0.0, 10.0)
+	g = "Who they go for (two players or more)"
+	_add(p, g, "Turns to you: of its health you took", "threat:START", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "The same, a boss", "threat:START_BOSS", "%", 0.005, 0.0, 1.0)
+	_add(p, g, "It turns to somebody this far ahead", "threat:LEAD", "%", 0.05, 0.0, 3.0)
+	_add(p, g, "It stays with somebody at least", "threat:HOLD", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "Shaman's bats go to the back (1 yes)", "threat:BATS_BACK", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "One hound in three does too (1 yes)", "threat:HOUNDS_BACK", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Those two: the back line within", "threat:BACK_FAR", "d", 10.0, 0.0, 600.0)
+	_add(p, g, "Bosses: 3rd big move to another (1 yes)", "threat:BOSS_TURNS", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "A hound circles meanwhile at", "enemy:PRESSED_PACE", "%", 0.05, 0.0, 1.0)
 	g = "Snow hound (the wild hound)"
 	_add(p, g, "Health", "hound:HP", "", 1.0, 1.0, 10000.0)

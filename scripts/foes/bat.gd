@@ -56,6 +56,11 @@ func _stats() -> void:
 	speed = SPEED
 
 
+## A shaman's bats go for the back line (threat.gd); the night's own for whoever is nearest.
+func back_line() -> float:
+	return 0.0 if wild or Threat.BATS_BACK < 1 else Threat.BACK_FAR
+
+
 func _think(delta: float) -> Vector2:
 	mode_t -= delta
 	flutter += delta

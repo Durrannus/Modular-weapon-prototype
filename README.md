@@ -125,6 +125,22 @@ To play with someone who isn't in the room, use **Play online** (next section).
 
 With one player, every device works at once, so you can swap between mouse and controller freely.
 
+### Who the enemies go for (version 156)
+
+Darren, 23 December: "put like threat levels in ... so it just like if I'm playing with friends, it just doesn't feel like they're sitting there doing nothing and I'm just tanking", and "I would like slingers to aim for like the back line". With two players or more:
+
+- **Threat** is the damage each player has done to that enemy in this fight: blows, arrows, runes, a burn and the golem count for whoever they belong to, a trap or a keg for nobody. Nothing fades. The enemy goes for whoever has done most, once that is a tenth of its full health (a boss: 2%). Until then it goes for the nearest, as ever.
+- It turns only to somebody **25% ahead**, not sooner than **1.5 s** after it last turned, and never in the middle of a wind-up or a blow.
+- The tally is wiped when the enemy goes home or a boss starts again, and for a player who is down or gone.
+- **The back line:** a slinger throws at the standing player furthest from it that it can see and reach. It still backs away from, takes cover from and walks after the nearest: only the throw is for the back. A shaman's bats and one hound in three (never the leader) go for the back line too.
+- **Rattlecrown and the Shale Wyrm** send every third big move at another player, by turns (his pound is for everybody and is not counted), and the Wyrm spits at whoever is furthest off.
+- **A taunt beats all of it** (the Warden's Challenge and Shoulder Charge). Darren: "I don't want it so that the tank has to earn it." It puts everybody's threat on that enemy to nothing; for as long as it lasts the enemy only goes for the Warden, and nothing done to it then counts. Afterwards it **stays on the Warden** until somebody has done a tenth of its health again. Slingers, bats and back line hounds come to the Warden for the taunt's own time only.
+- **Alone nothing is different:** the enemy goes for the nearest player and keeps no tally.
+
+The numbers are in the lab (Highlands enemies, "Who they go for"), with a switch each (1 or 0) for the bats, the hounds and the bosses' third move. How it is made: `scripts/foes/threat.gd`, one for every enemy (`enemy.gd` `threat`), asked each tick where the enemy asked for the nearest player. Whoever calls `take_hit()` says first whose the hurt is (`Threat.dealer`). `Threat.FREE` lists what an enemy may be doing and still turn: **a new enemy whose waiting or walking has a name of its own must be added there**, or it never turns. `back_line()` above 0 sends a kind after the back line. Online it is part of the game both computers work out (`state()` is in `net_state()`).
+
+`godot --headless --path . --fixed-fps 60 -s tests/threat.gd` checks all of it with two players, and that one player plays as before. With `-- measure` it is no check: one player fights close and one with a bow, 48 fights, and it says who was hurt how much. Before: the close one took 98% of it. Now 57%, and 43% the one with the bow (of the hurt, by group: 51% close with three goblins and a slinger, 26% with two slingers and a shaman, 93% with three hounds, 67% with a brute). Neither of them dodges in it.
+
 ## Playing online
 
 Two players, one on each computer. One hosts and the other joins. Since version 153 you can play **the Highlands** together, each with your own character, in the host's world.
@@ -3357,7 +3373,7 @@ The Game Bible decides the rules ("Levelling and specializations", 11 November; 
 - **With two players the forge needs that much from each of them.** Everyone gets a full share of every chest and every kill, so if the forge asked for one amount from the whole squad, four players would level four times as fast as one. This way a squad levels at the pace one player would alone, and the screen says both numbers ("80 of 1400 Memory. It needs 1320 more for level 3: 660 from each of you.").
 - **A new level.** The meter runs up and rings, the level is seen to land on every player, everyone has a point to spend, and the forge says a line. Its six lines are **stand-ins**, written only from what the Bible already says about the forge (the keepers, the quarry's tin and copper, the bells in the gorge, the watch on the hill, that it was put to sleep). The story is Darren's: they are his to rewrite.
 - **The role trees** are the Bible's four (Warden, Striker, Mender, Delver), each with its eight perks in the Bible's own words: the signature perk on top, three rows of two, the capstone at the bottom. **Only the four signature perks did anything in version 45; version 53 builds the rest of the Striker's tree and version 54 the Warden's** (below). The others can be read, say "Not built yet" and cannot be bought, so nobody spends a point on a perk that does nothing. The rules for them are in and checked (a row opens once you own a perk from the row above, the capstone needs six points in its tree, one capstone a character).
-  - **Challenge** (Warden): your finisher Challenges every enemy it hits for 5 seconds. They turn on you, whoever is nearer, and their hits on you do a quarter less. A ring in your scarf colour floats over each. A boss turns for 3 seconds and then cannot be Challenged again for 10.
+  - **Challenge** (Warden): your finisher Challenges every enemy it hits for 5 seconds. They turn on you, whoever is nearer or has hurt them most (since version 156: "Who the enemies go for"), and their hits on you do a quarter less. A ring in your scarf colour floats over each. A boss turns for 3 seconds and then cannot be Challenged again for 10.
   - **Punish** (Striker): your hits on an Open enemy always crit. An enemy is **Open** while it recovers from an attack that hit nobody (a Cliff Hound whose lunge bit nobody, for the 0.65 seconds it gathers itself; a Scrap Brute whose swing or bash hit nobody, for the second its shield is down; a Pebble Slinger whose pebble landed on nobody, for a second), while it is stunned, and while it reels from a Stagger break. An Open enemy wears a guard cut in two over its head, but only when somebody in the squad has Punish.
   - **Kindle** (Mender): your finisher knocks a Spark out of the enemy it hits, one every 4 seconds at most. It lies on the ground beyond the enemy for 10 seconds (a green cross; it is hatched for its last two). Anybody who is hurt and walks over it is healed a tenth of their health. Somebody at full health leaves it lying.
   - **Ore Sense** (Delver): ore within 9 tiles of you shimmers through the rock, tin pale and copper orange, for the whole squad. The Bible also names buried chests and hidden rooms; the land has neither yet, so there is nothing of theirs to show.
@@ -3617,6 +3633,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Who the enemies go for (version 156).** The tenth of its health (a boss 2%) before threat turns an enemy, the 25% lead and the 1.5 s; that it stays on the Warden after a taunt until then; that a shaman's bats and one hound in three go for the back line with the slingers, but not the pack's leader; every third big move of a boss for another player, and the Wyrm's spit for the furthest; a burn counts for the last player who set it alight; a keg or a trap for nobody.
 
 **Typing the name (version 155).** On the Name row every key that writes something writes the name; X or Z brings back the look from before a surprise.
 

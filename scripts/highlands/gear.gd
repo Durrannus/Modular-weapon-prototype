@@ -30,6 +30,7 @@ extends Node
 ## levels.gd ask for); the compass's arrow is a look. The one thing here that is decided by chance (the Sieve's
 ## extra ore) asks the game's shared dice.
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Net := preload("res://scripts/net/net.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -414,6 +415,7 @@ func struck(p, by) -> void:
 	var gap: Vector2 = by.global_position - p.global_position
 	if gap.length() > float(Accessories.THORN_REACH):
 		return
+	Threat.dealer = p
 	by.take_hit(float(Accessories.THORN_DAMAGE), gap.normalized() if gap.length() > 0.5 else Vector2.RIGHT, 40.0, false, INK)
 
 
