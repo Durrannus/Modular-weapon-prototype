@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Base building's STAND-IN pictures, copied as they are into the game (the build version after 140).
+"""Base building's STAND-IN pictures, copied as they are into the game (version 143).
 
 From the art threads' hand-offs, read only:
   /mnt/project-files/art/base-building-v1/        walls, floors, rock coverings, furniture, torch, Builder's Tool, icons

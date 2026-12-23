@@ -402,8 +402,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				DP[j * W1 + i] = Snow.depth(m, float(x0 + i), float(y0 + j))
 	# Steps 1 to 6: by the land helper where there is one (version 142: the same sums in C, land_helper.gd), else here.
 	var SQ := BuildPaint.squares(m, x0, y0)
-	# (The C does not know base building's boxes: a chunk with a covering on its rock is painted here.)
-	var got: Dictionary = Helper.land(KG, x0, y0, T, DP, _nums()) if Helper.quick() and SQ.is_empty() else {}
+	var got: Dictionary = Helper.land(KG, x0, y0, T, DP, _nums(), SQ) if Helper.quick() else {}
 	if got.is_empty():
 		got = _land(KG, x0, y0, DP, glow, SQ)
 	elif glow != null:

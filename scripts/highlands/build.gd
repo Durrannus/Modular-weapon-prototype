@@ -1,5 +1,5 @@
 extends Node2D
-## BASE BUILDING (the build version after 140). The Bible (Items doc, "Building and homes"): there is no build mode.
+## BASE BUILDING (version 143). The Bible (Items doc, "Building and homes"): there is no build mode.
 ## Walls, floors, doors, torches, lanterns, furniture and the three stations are ITEMS (build_pieces.gd), made at the
 ## workbench (stations.gd), carried in the inventory, put on the bar and placed on the AIMED TILE with the use button;
 ## a preview shows where, red where it cannot go. The BUILDER'S TOOL (the bar's third tool, the old mallet) takes a

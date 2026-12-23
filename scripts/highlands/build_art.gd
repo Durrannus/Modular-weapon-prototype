@@ -1,5 +1,5 @@
 extends RefCounted
-## A BUILT WALL TILE'S PICTURE (the build version after 140): the art thread's THIN WALL rule (base-building-v1,
+## A BUILT WALL TILE'S PICTURE (version 143): the art thread's THIN WALL rule (base-building-v1,
 ## code/scene.py `bars` and `build`; Darren, 22 December 2026: "Walls are good and yes I want it like this"), worked out
 ## for one tile from the walls round it.
 ##

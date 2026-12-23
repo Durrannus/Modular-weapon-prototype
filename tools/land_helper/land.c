@@ -151,6 +151,7 @@ enum { J_INTS, J_NUMS, J_KG, J_DP, J_NA, J_NB, J_NC, J_GRASS_A, J_GRASS_B, J_GRA
 	J_SNOW, J_TOP_S, J_BAY, J_KK, J_W15, J_W13, J_W16, J_W12, J_W10, J_W8, J_OUT, J_FL, J_SN, J_O, J_FY0, J_GLOW, J_ALL };
 /* The whole numbers, and the others. */
 enum { I_OX, I_OY, I_X0, I_SNOWY, I_POND, I_BLACK_LAID, I_WATER, I_ROCK, I_TIN, I_COPPER, I_PATH, I_YARD, I_FLOOR, I_SCREE, I_ALL };
+/* After them: how many boxes base building lays (build_paint.gd `squares`), then x, y, w, h and 1 open or 0 rock each. */
 enum { A_OPEN, A_HVAR, A_ORE, A_PATH, A_FLOOR, A_RAG, A_SCREE, A_WOB, A_REACH, A_DITHER, A_WORN, A_WATER_WOB,
 	A_PATH_S, A_CORE_S = A_PATH_S + 3, A_ALL = A_CORE_S + 3 };
 
@@ -258,6 +259,12 @@ static int64_t land(const void *job) {
 				}
 			}
 		}
+	for (int64_t n = 0; n < I[I_ALL]; n++) {
+		const int64_t *b = I + I_ALL + 1 + n * 5;
+		int64_t xa = maxi(b[0], 0), xb = mini(b[0] + b[2], RW), yb = mini(b[1] + b[3], RH);
+		for (int64_t y = maxi(b[1], 0); y < yb && xa < xb; y++)
+			memset(O + y * RW + xa, (int)b[4], (size_t)(xb - xa));
+	}
 	/* The tiles' classes: 1 open, 2 deep rock, 0 pixel by pixel. */
 	int64_t up_most = FACE_H + roundi(128.0 * A[A_HVAR]);
 	for (int rty = 0; rty < RTH; rty++)
