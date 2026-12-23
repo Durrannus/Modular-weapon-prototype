@@ -146,7 +146,7 @@ Each player uses their own keyboard and mouse or controller, whichever they touc
 **If the game stops by itself**, because one of you lost the connection, closed the window or crashed, or because the two games no longer matched, you both come back to the "Play online" screen, which says why. At most about a minute is lost.
 
 - **The host** can wait there for the friend and press **Play the Highlands together** again, or press **Play on alone**.
-- **The friend's** screen keeps trying to get back in by itself.
+- **The friend's** screen keeps trying to get back in by itself. (The host's computer can take up to about 20 seconds to notice that the old line is dead. Until then it says that your friend's game still has two players in it, and asks again every two seconds.)
 
 **Copies from before each game.** Just before an online game begins, the game copies the saves it is about to write: the host's character and world, or the friend's character. The copies of the last five online games stay. To put one back:
 
@@ -572,7 +572,7 @@ The last of the four steps of playing the Highlands together (Darren, 23 Decembe
 
 **When.** Every minute, and wherever the game at home saves. Both computers put the save together on the same tick. It is written once the two have compared their games after that tick and found them the same, a moment later. So a game that has gone wrong is never written over one that was right. Leaving, a friend who drops out and a closed window write at once.
 
-**When the two games stop matching** (it has not happened in the last days' tests, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
+**When the two games stop matching** (the tests do not see it happen any more, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
 
 **Copies** are made just before each game, of the files this computer may write (`saves/before_online/<date and time>`), five at the most. Nothing else in the saves folder is touched.
 
