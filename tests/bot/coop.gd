@@ -50,6 +50,10 @@ func run() -> void:
 	await _fight_together()
 	b._end()
 
+	b._begin("The forge room with two: one goes down, the other plays on, falls, travels", "Co-op")
+	await _forge_two()
+	b._end()
+
 	b._begin("Start, Back to title with two playing", "Co-op")
 	_remember()
 	await b._to_title()
@@ -63,6 +67,101 @@ func run() -> void:
 		b._begin("Both players' things still there after loading", "Co-op")
 		_compare()
 		b._end()
+
+
+## Version 150's forge room with two players (the Overseer's list, 23 December): player one goes down the stairs
+## while player two stays on the land; each half of the screen goes on by itself; player two falls on the land, then
+## travels (the waystone's own journey), while player one is below; then player one goes down again with player two
+## up, and both come up by the stairs.
+func _forge_two() -> void:
+	var g = b._game()
+	if g.get("room") == null or g.room == null:
+		b._fail("this game has no forge room")
+		return
+	var room = g.room
+	var door := {}
+	for it in g.interactables:
+		if str(it["text"]).begins_with("Go down to the forge"):
+			door = it
+	if door.is_empty():
+		b._fail("no \"Go down to the forge\" by the cave")
+		return
+	var p1 = g.players[0]
+	var p2 = g.players[1]
+	b.dbg.teleport(0, door["at"] + Vector2(0, 30))
+	b.dbg.teleport(1, door["at"] + Vector2(120, 60))
+	b._skip = 3
+	await b.pad.frames(30)
+	await b._clear_cards()
+	# Player one goes down.
+	var k := 0
+	while not room.holds(0) and k < 60:
+		var d: Vector2 = door["at"] - p1.global_position
+		b.pad.walk(d.normalized() * 0.6 if d.length() > 20.0 else Vector2.ZERO)
+		await b.pad.frames(1)
+		k += 1
+		if d.length() <= 20.0:
+			break
+	b.pad.walk(Vector2.ZERO)
+	await b.pad.press(JOY_BUTTON_Y, 4, 10)
+	await b._until(func(): return room.doubles.has(0), 3.0)
+	if not room.doubles.has(0):
+		b._fail("player one's Y at the door did not take them down into the forge room")
+		return
+	if room.holds(1):
+		b._fail("player one's Y took player two down too")
+	var pane: Rect2 = room.pane()
+	b._note("player one is down in the forge room; the room has %s of the screen (%s)" % ["the left half" if pane.position.x == 0.0 and pane.size.x < 600.0 else "NOT the left half", str(pane)])
+	facts["forge_pane"] = str(pane)
+	# Each walks on their own half.
+	var d1 = room.doubles[0]
+	var at_d: Vector2 = d1.global_position
+	var at2: Vector2 = p2.global_position
+	b.pad.walk(Vector2.LEFT)
+	pad2.walk(Vector2.LEFT)
+	await b.pad.frames(45)
+	b.pad.walk(Vector2.ZERO)
+	pad2.walk(Vector2.ZERO)
+	var m1: float = d1.global_position.distance_to(at_d) if is_instance_valid(d1) else 0.0
+	var m2: float = p2.global_position.distance_to(at2)
+	b._note("in 0.75 s player one's double walked %.1f tiles in the room, player two %.1f tiles on the land" % [m1 / 32.0, m2 / 32.0])
+	if m1 < 12.0:
+		b._fail("player one's double did not walk in the forge room on their stick")
+	if m2 < 12.0:
+		b._fail("player two did not walk on the land while player one was below")
+	# Player two falls on the land.
+	p2.invuln = 0.0
+	p2.take_damage(p2.max_hp * 5.0, p2.global_position + Vector2(10, 0))
+	await b.pad.frames(10)
+	var fell: bool = p2.is_down or p2.knocked_out_timer > 0.0 or p2.hp >= p2.max_hp * 0.99
+	await b._until(func(): return not p2.is_down and p2.knocked_out_timer <= 0.0, 20.0)
+	b._note("player two fell on the land while player one was below (%s); player two is %s; player one %s" % [
+		"knocked out" if fell else "NOT knocked out by the blow", "up again" if not p2.is_down else "STILL DOWN", "is still below" if room.holds(0) else "was brought up"])
+	if p2.is_down:
+		b._fail("GAME BUG: player two did not get up after falling while player one was in the forge room")
+	at2 = p2.global_position
+	pad2.walk(Vector2.RIGHT)
+	await b.pad.frames(40)
+	pad2.walk(Vector2.ZERO)
+	if p2.global_position.distance_to(at2) < 12.0:
+		b._fail("GAME BUG: player two cannot walk after falling while player one was in the forge room")
+	# Player two travels (the waystone's own journey, to the forge's spot: the walk to a lit stone is skipped).
+	if room.holds(0):
+		var gone: bool = g.folk.go(g.folk.forge_spot(), 1)
+		b._note("(helped: player two set off on the waystone's journey without walking to a lit stone)")
+		await b._until(func(): return not g.folk.travelling(), 10.0)
+		await b.pad.frames(30)
+		b._note("player two travelled (%s) while player one was below: player one %s, at %s" % [
+			"set off" if gone else "could NOT set off: %s" % g.folk.cannot_travel(), "is still below" if room.holds(0) else "was brought up with the squad", Nav.tile_of(p1.global_position)])
+		facts["forge_travel"] = "below" if room.holds(0) else "up"
+		if p1.global_position.distance_to(p2.global_position) > 640.0:
+			b._fail("GAME BUG: after player two's journey the two are %.0f tiles apart (more than a screen)" % (p1.global_position.distance_to(p2.global_position) / 32.0))
+	# Both up again by the stairs; then both down, and up.
+	if not await b._up_from_forge(0):
+		return
+	if p1.frozen or not p1.visible:
+		b._fail("GAME BUG: player one came up but is %s" % ("frozen" if p1.frozen else "not seen"))
+	b._note("both on the land again: %.1f tiles apart" % (p1.global_position.distance_to(p2.global_position) / 32.0))
 
 
 ## Title (both join with A), Highlands, each player's own character (new, or the saved one), the world.

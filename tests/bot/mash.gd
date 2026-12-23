@@ -143,6 +143,10 @@ func _recover(where: String) -> bool:
 	var p = b._player()
 	if p.is_down:
 		await b._until(func(): return not p.is_down, 15.0)
+	if g.get("room") != null and g.room != null and g.room.holds(0):
+		b._note("the mashing took the player down into the forge room (Y at the door)")
+		if not await b._up_from_forge(0):
+			return false
 	b.dbg.heal(0)
 	var at0: Vector2 = p.global_position
 	var moved := 0.0

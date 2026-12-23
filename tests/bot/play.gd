@@ -38,6 +38,7 @@ const Seeds := preload("res://tests/bot/seeds.gd")
 const Goals := preload("res://tests/bot/goals.gd")
 const Mash := preload("res://tests/bot/mash.gd")
 const Rebind := preload("res://tests/bot/rebind.gd")
+const Places := preload("res://tests/bot/places.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Lab := preload("res://scripts/lab.gd")
 
@@ -103,11 +104,16 @@ var sd: Seeds
 var seeds_count := 0              # BATCH 10 (seeds.gd): this many random worlds made and checked fair (no title, no window)
 var seeds_first := 0
 var gl: Goals
+var pl: Places
+var places_mode := false
+var places_only: Array = []
 var goals_mode := false           # BATCH 11 (goals.gd): the goals played in order, each timed
 var ms: Mash
 var rb: Rebind
 var rebind_mode := false          # BATCH 13 (rebind.gd): every controller button, and after rebinding
 var mash_mode := false            # BATCH 12 (mash.gd): button mashing and saving at awkward moments
+var old_saves := ""                # OLDER SAVED WORLDS (batch 15): the saves an older version's bot left, opened in this one
+var old_label := "?"
 var focus := ""                   # a run that plays one thing only (batches 8 on): its name, so the page leaves out the rest
 var duel_foes: PackedStringArray = []
 var _boot_us := 0
@@ -166,6 +172,10 @@ func _init() -> void:
 			seeds_first = int(a.substr(6))
 		elif a == "mash":
 			mash_mode = true
+		elif a == "places":
+			places_mode = true
+		elif a.begins_with("only="):
+			places_only = Array(a.substr(5).split(",", false))
 		elif a == "rebind":
 			rebind_mode = true
 		elif a == "goals":
@@ -190,6 +200,10 @@ func _init() -> void:
 			sim_names = a.substr(6).split(",")
 		elif a.begins_with("set="):
 			sim_set = a.substr(4).split(",", false)
+		elif a.begins_with("oldsave="):
+			old_saves = a.substr(8).rstrip("/")
+		elif a.begins_with("oldname="):
+			old_label = a.substr(8)
 		elif a.begins_with("part="):
 			var pp := a.substr(5).split("/")
 			sim_part = [int(pp[0]), maxi(int(pp[1]), 1)]
@@ -203,6 +217,8 @@ func _init() -> void:
 	var saves := out + "/saves"
 	_wipe(saves)
 	Save.root = saves
+	if old_saves != "":
+		_copy_dir(old_saves, saves)
 	pad = Pad.new(self)
 	process_frame.connect(_on_frame)
 	_play.call_deferred()
@@ -216,6 +232,14 @@ func _wipe(dir: String) -> void:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + "/" + f)
 	DirAccess.remove_absolute(dir)
+
+
+func _copy_dir(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	for sub in DirAccess.get_directories_at(from):
+		_copy_dir(from + "/" + sub, to + "/" + sub)
+	for f in DirAccess.get_files_at(from):
+		DirAccess.copy_absolute(from + "/" + f, to + "/" + f)
 
 
 func _on_frame() -> void:
@@ -285,6 +309,10 @@ func _play() -> void:
 		sd = Seeds.new(self, seeds_count, seeds_first, sim_part)
 		await sd.run()
 		return _finish()
+	if old_saves != "":
+		focus = "oldworlds"
+		await _old_world()
+		return _finish()
 	if coop_mode:
 		focus = "coop"
 		co = Coop.new(self)
@@ -321,6 +349,13 @@ func _play() -> void:
 		dbg = Debug.new(_game())
 		ms = Mash.new(self)
 		await ms.run()
+		return _finish()
+	if places_mode:
+		focus = "places"
+		dbg = Debug.new(_game())
+		_player().knocked_out.connect(func(_p): falls += 1)
+		pl = Places.new(self, places_only)
+		await pl.run()
 		return _finish()
 	if goals_mode:
 		focus = "goals"
@@ -547,6 +582,36 @@ func _to_title() -> void:
 	paused = false
 
 
+## Player i down in the forge room (version 150: the door by the cave leads down): walks their double to the stairs
+## on the stick and presses Y to go up. True when they are up on the land again (or were never down).
+func _up_from_forge(i := 0) -> bool:
+	var g = _game()
+	if g == null or g.get("room") == null or g.room == null or not g.room.holds(i):
+		return true
+	await _until(func(): return g.room.doubles.has(i) or not g.room.holds(i), 2.0)
+	var stairs: Vector2 = g.room.STAIRS * g.room.TILE + Vector2(0, 14)
+	var t := 0.0
+	while g.room.holds(i) and t < 20.0:
+		var d = g.room.doubles.get(i)
+		if is_instance_valid(d):
+			var to: Vector2 = stairs - d.global_position
+			if to.length() > 20.0:
+				pad.walk(to.normalized())
+			else:
+				pad.walk(Vector2.ZERO)
+				if g.room.spot_of(i) == 3:
+					await pad.press(JOY_BUTTON_Y, 4, 10)
+		await physics_frame
+		t += 1.0 / 60.0
+	pad.walk(Vector2.ZERO)
+	await pad.frames(20)
+	if g.room.holds(i):
+		_fail("GAME BUG: could not get back up the forge room's stairs in 20 s")
+		return false
+	_note("came back up the forge room's stairs on the stick and Y")
+	return true
+
+
 ## The screens that are open over the game now, by name.
 func _open_screens() -> Array:
 	var g = _game()
@@ -590,6 +655,10 @@ func _load_game() -> void:
 	_note("saved characters on the list: %d, worlds: %d" % [pick.characters.size(), pick.worlds.size()])
 	if pick.characters.size() != 1 or pick.worlds.size() != 1:
 		_fail("expected exactly the one character and one world the bot made")
+	if not expect.has("character") and not pick.characters.is_empty() and not pick.worlds.is_empty():
+		# (An older version's saves: the one character and world it made.)
+		expect["character"] = str(pick.characters[0].get("id", ""))
+		expect["world"] = str(pick.worlds[0].get("id", ""))
 	var row := -1
 	for i in pick.characters.size():
 		if str(pick.characters[i].get("id", "")) == str(expect.get("character", "?")):
@@ -1187,8 +1256,11 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 		rune_cd -= dt
 		if rune_check > 0.0:
 			rune_check -= dt
-			if rune_check <= 0.0 and (float(p.ability_used[0]) != used_before or p.hold_button == 0):
-				runes += 1
+			if rune_check <= 0.0:
+				if float(p.ability_used[0]) != used_before or (p.hold_button == 0 and not p._is_bow()):
+					runes += 1
+				else:
+					rune_cd = 0.3          # (a bow's drawn rune shot that a dodge cut short: the meter is kept, try again)
 		if holding > 0.0:
 			holding -= dt
 			if holding <= 0.0:
@@ -1197,7 +1269,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			used_before = float(p.ability_used[0])
 			pad.hold(JOY_BUTTON_RIGHT_SHOULDER)
 			holding = 1.2
-			rune_check = 0.25
+			rune_check = 0.25 + (float(p.get_script().RUNE_DRAW) + 0.1 if p._is_bow() else 0.0)   # (a bow's rune leaves RUNE_DRAW after the press)
 			rune_cd = 3.0
 	pad.release(JOY_BUTTON_X)
 	pad.release(JOY_BUTTON_RIGHT_SHOULDER)
@@ -1339,8 +1411,11 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 			phases[ph] = game_seconds - t0
 			print("BOT    phase %d at %.0f s" % [ph, game_seconds - t0])
 		return str(st.get("stage", "")) == "won"
+	# (Only who is in his Throne Room: since version 143 the yard's own rooms keep their groups on the land just past
+	# its walls, where nobody can reach them from in here.)
+	var in_room: Rect2 = g.crown.room_rect().grow(32.0)
 	var who := func() -> Array:
-		return dbg.foes_near(_player().global_position, 900.0).map(func(f): return f["node"])
+		return dbg.foes_near(_player().global_position, 900.0).filter(func(f): return in_room.has_point(f["at"])).map(func(f): return f["node"])
 	var limit := 900.0 if topped else 360.0
 	var hurt := {}                 # what hurt the player (best guess from who was near): name -> damage
 	var by_phase := {}             # phase -> damage taken in it
@@ -1451,6 +1526,44 @@ func _compare() -> void:
 		_fail("the squad's level changed: %s before, %s after" % [expect["level"], g.levels.get("level")])
 	# A little play after loading, to see the loaded world works.
 	await _wander(1)
+
+
+# --- Batch 15: older saved worlds -------------------------------------------------------------
+
+## An older version's bot made a character and a world, mined, felled and saved (oldworlds.sh). Can this version open
+## them, play on in them, save them and open them again?
+func _old_world() -> void:
+	_begin("Open a character and world saved by version %s" % old_label, "Older saved worlds")
+	await _load_game()
+	var g = _game()
+	if g != null:
+		var bag = g.tools.bag_of(0)
+		var had := {}
+		for it in ["stone", "wood", "tin_ore"]:
+			had[it] = bag.count(it)
+		_note("in the bag on opening: %s (version %s's bot mined rock and tin and felled a tree before saving)" % [str(had), old_label])
+		if int(had["stone"]) + int(had["wood"]) + int(had["tin_ore"]) == 0:
+			_fail("the bag came back empty: what version %s's bot gathered is gone" % old_label)
+		if (g.map.dug as Dictionary).is_empty():
+			_fail("no dug tiles in the world after opening it (version %s's bot mined some)" % old_label)
+		else:
+			_note("%d dug tile(s) in the world" % (g.map.dug as Dictionary).size())
+	_end()
+	if _game() == null:
+		return
+	dbg = Debug.new(_game())
+	_begin("Play on in the older world: walk, mine, fell", "Older saved worlds")
+	await _wander(2)
+	await _mine(LandMap.ROCK, "stone")
+	await _fell()
+	_end()
+	_begin("Save it in version %s and open it again" % _version(), "Older saved worlds")
+	_remember()
+	await _to_title()
+	await _load_game()
+	if _game() != null:
+		await _compare()
+	_end()
 
 
 # --- Batch 4 (look.gd) ------------------------------------------------------------------------
@@ -1670,7 +1783,7 @@ func _finish() -> void:
 		var stuck: Array = []
 		for e in stuck_events:
 			stuck.append({"step": e["step"], "tile": [e["tile"].x, e["tile"].y], "going_to": e["going_to"], "for_s": e["for_s"]})
-		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "duels": du.report() if du != null else {}, "focus": focus, "coop": co.report() if co != null else {}, "seeds": sd.report() if sd != null else {}, "goals": gl.report() if gl != null else {}, "mash": ms.report() if ms != null else {}, "rebind": rb.report() if rb != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
+		j.store_string(JSON.stringify({"passed": passed, "version": _version(), "seed": seed_value, "steps": st, "errors": errors, "stuck": stuck, "loading": loading_s, "fights": _plain(fights), "boss": _plain(boss_runs), "sim": sim, "look": lk.report() if lk != null else {}, "recipes": rc.report() if rc != null else {}, "long": lr.report() if lr != null else {}, "duels": du.report() if du != null else {}, "focus": focus, "coop": co.report() if co != null else {}, "seeds": sd.report() if sd != null else {}, "goals": gl.report() if gl != null else {}, "mash": ms.report() if ms != null else {}, "rebind": rb.report() if rb != null else {}, "places": _plain([pl.report()])[0] if pl != null else {}, "falls": falls, "window": DisplayServer.get_name() != "headless"}, "\t"))
 	print("")
 	print(text)
 	print("")

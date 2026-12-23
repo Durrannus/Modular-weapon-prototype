@@ -28,6 +28,8 @@ SECTIONS = [
     ("Controller buttons", "Each controller button and stick pressed on its own, then buttons changed and pressed again."),
     ("Many sessions", "Thousands of pretend play sessions built on the bots' measured numbers: where runs stall, which weapon carries people."),
     ("Many worlds", "Random worlds made the way the game makes one and walked from the cave mouth: is every place, chest and ore reachable?"),
+    ("Older saved worlds", "A character and a world made and saved by each older version's own bot, opened in this version, played on, saved and opened again."),
+    ("The places", "Each named place built since version 140, walked in and finished on the controller, with a save halfway and every pickup tried with a full bag; falling inside the shut Scrapyard and the Wyrm's round."),
     ("Speed round the land", "The bot taken to each named place of the land, walking about it while every frame is timed."),
 ]
 LATER = {"Crafting": "batch 5 (every recipe)"}
@@ -46,7 +48,7 @@ except ImportError:
 # Batches 8 on (each a module beside this one with CSS and section(runs); a missing one is skipped). Their sections come
 # after the overnight run's, in this order.
 EXTRAS = []
-for _name in ["duels", "coop", "seeds", "goals", "mash", "rebind", "swarm"]:
+for _name in ["duels", "coop", "seeds", "goals", "mash", "rebind", "swarm", "places"]:
     _path = os.path.join(os.path.dirname(os.path.abspath(__file__)), _name + ".py")
     if os.path.exists(_path):
         import importlib.util as _u
