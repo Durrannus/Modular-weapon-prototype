@@ -202,6 +202,7 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
 | In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
+| Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
 | At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
@@ -514,7 +515,17 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## Making your own character, and its name (23 December)
+## Version 152 in short: make your own character (23 December)
+
+Darren, 23 December: *"... the character customisation for different hair and clothing colour etc and the ability to name a character"*, and on seeing it: *"Character good"*. The base building thread made it on version 151, with the art thread's colours.
+
+- **"+ New character" opens a making screen**, and so does the tutorial cave before the boat: a name of up to 12 letters, the man or the woman, hair, skin, scarf, shirt, trousers and boots, each in its own colours, and **Surprise me** for all of them by chance.
+- **Characters you already have look as they did.** Stand on one on "Who is playing?" and press **Y** (C on a keyboard) to change and name them.
+- **Everything drawn from the body follows the colours**, and a new weapon's pictures are read ahead, so turning to a weapon in a fight no longer waits for them.
+- **Not in this one:** other haircuts. They come as soon as Darren has seen them.
+- From the places builder: the Shale Wyrm's acid pools and every place's state are ready for two computers. Nothing to see at home.
+
+## Making your own character, and its name (version 152, 23 December)
 
 Darren, 23 December: *"Sort online coop and the character customisation for different hair and clothing colour etc and the ability to name a character."* This is the character's half.
 
@@ -664,7 +675,7 @@ The base building thread made this on version 147's join.
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
-## The Highlands' own places, ready for two computers (the places builder, 23 December; no version number yet)
+## The Highlands' own places, ready for two computers (the places builder, version 152, 23 December)
 
 Nothing here changes what you see. Playing online means both computers work out the same game, so nothing in it may hang
 on a loose dice. Read against the rules in "Playing online":
@@ -3421,7 +3432,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
-**Making your own character (23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
+**Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
 **Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
