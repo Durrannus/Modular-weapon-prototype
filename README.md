@@ -139,9 +139,9 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online now (version 153):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground, the equipment bar and its things, the tutorial cave and the arena.
+**What works online now (version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. The tutorial cave and the arena too.
 
-**What does not yet, and says so when you try it:** the inventory, crafting, reforging, Pip's shop, the waystones and the forge's own page (the cave door still lets you change your weapon).
+**What has not been gone through yet:** Rattlecrown and the Shale Wyrm, falling and getting up, beds, and the land's events (rockslides, embers). They are played on both computers like everything else, but something in them may still go wrong online.
 
 **Nothing is saved online yet.** Your character and your world stay exactly as they were before you started: what you find, dig and lose online is gone when you leave. The lobby says so too. Saving comes in a later version.
 
@@ -181,7 +181,7 @@ Game code must follow these rules, or the two games drift apart:
 - Anything that changes what happens in the game runs in `_physics_process`, never `_process`, a tween or a timer. (For "do this in two seconds", the cave has `_after(seconds, what)`.)
 - Random numbers that decide what happens come from `scripts/sim.gd` (`Sim.chance()`, `Sim.between()`). Looks and sound may keep using `randf()`.
 - Game code never reads `Input` for a player. It reads `player.input`, which the session fills in for both players.
-- A choice made in a menu (changing the sword, closing the forge) is sent with `Net.command([...])` and applied in `net_command(i, cmd)`, so it happens on the same tick for both.
+- A choice made on a screen of the Highlands is asked for with `Net.act(system, "method", i, [args], then)`: at home it happens at once; online both computers do it on the same tick, and only the one who asked is told the answer. How to write one is in "How a screen asks" under "The Highlands online, step two". (The older menus of the cave and the arena send `Net.command([...])`, applied in `net_command(i, cmd)`.)
 - Online, nothing pauses the game except the session. A screen says `Net.pause(tree, true)` when it opens and `Net.pause(tree, false)` when it shuts, never `get_tree().paused`: at home that stops the game, online it does nothing. "Is a screen in the way?" is `Net.screen_up(tree)`.
 - Which way somebody faces, and anything else a rule reads, is set on the tick, never in `_process`.
 - Walls and rock near a player are put up on the tick by `scripts/highlands/land_solid.gd`, wherever each player is, and not by what happens to be on the screen.
@@ -542,6 +542,38 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Version 154 in short: every screen works online (23 December)
+
+The second of four steps of playing the Highlands together.
+
+- **Your inventory, the chests, the smelter, workbench and anvil, the smith, Pip's shop, the forge and its room, building and the waystones** now work online. What you make, buy, move or build is there for your friend on the same moment.
+- **Nobody's game stops** while somebody has a screen open. You stand still, your friend walks on. **If something hits you while a screen is open, it shuts.**
+- **A waystone takes only whoever picks it.** Your friend stays where they are.
+- **When one of you hands something in at the forge**, the other is told, and has it too.
+- **Still nothing is saved online**, and the bosses, falling, beds and events have not been gone through online yet.
+
+## The Highlands online, step two (version 154, 23 December)
+
+**How a screen asks.** Online a screen is open on one computer only, but what is pressed on it must happen on both. So a screen never changes the game itself: it asks, and shows the answer when it comes (`scripts/net/net.gd`).
+
+```gdscript
+Net.act(stations, "make", who, [key], func(why): _made(key, str(why)))
+```
+
+This runs `stations.make(who, key)` and then the function with what it gave back. At home both happen at once, just as if the screen had called it. Online the ask goes to both computers, each runs it on the same tick, and only the one who asked is told the answer, a few ticks later. What a new screen has to do:
+
+1. The system that does the work has `const NET_NAME := "stations"` and `const NET_ACTS := ["make"]`. Nothing else of it can be asked for.
+2. It has a line in `highlands.gd` `net_system(name)`.
+3. The method's first argument is the player. The receiving side puts the asking player there itself, so nobody can act for somebody else. The other arguments are plain: numbers, words, lists, dictionaries.
+4. The method works the same on both computers: it reads no screen, mouse, camera or sound, and what the screen showed comes in as an argument. A rule must never ask whether a screen `is_open`: that is true on one computer only.
+5. The screen's `_input` asks `Net.hold(self, event)` before anything else and stops there if it is true. A press made while an answer is still on its way is kept and played after it, so a quick hand never acts on a list that is about to change.
+6. The screen is opened only for whoever sits here: `if not Net.away(i)`. While the other player's press is being acted on `Net.theirs` is true, and `loot.say`, `Sfx` and `Voice` keep quiet by themselves. A line the others should read after all is put up with `loot.tell(words)` (`forge_hall.gd` `_tell_friends`).
+7. What it changes is in the system's `net_state()`, so that the comparison covers it.
+
+**What had to change for it:** a chest or a station your friend has just emptied is read again before your press is acted on (the inventory sends what it was looking at, and nothing moves if that is no longer there); Pip's greeting and the smith's lines hold only whoever is spoken to; a journey by waystone is made by one; and what is handed in at the forge is told to the others.
+
+**What is Claude's here:** only the one who travels goes; a hit shuts your screens online; the smith's lines wait until somebody is near enough to hear them; what the lines about your friend say.
+
 ## Version 153 in short: the Highlands together, online (23 December)
 
 Darren, 23 December: *"Sort online coop"*. The first of four steps.
@@ -563,7 +595,7 @@ How to play together, and what to do when it does not connect, is in "Playing on
 - What stops you (rock, walls, trees) near each player used to be put up with the pictures round the camera. Each computer has its own camera now, so it is put up on the game's tick, near every player: `scripts/highlands/land_solid.gd`.
 - A handful of loose dice and one thing worked out per picture (which way you face) were moved to the game's own dice and tick.
 - No screen may stop the game online. They all ask `Net.pause` and `Net.screen_up` (`scripts/net/net.gd`).
-- A screen whose choices are not sent to the other computer yet does not open, and says so (`highlands.gd` `not_online_yet`).
+- A screen whose choices were not sent to the other computer yet did not open, and said so. (All of them are since version 154.)
 - Pip and the smith held everybody still while they spoke, which is right on one shared screen. Online a line or a card is for the player it is said to: only they see it, stand still for it and put it away (`scripts/cave/cave_ui.gd` `whose`). What both should see (the first card, Rattlecrown's hoard) is still for both.
 - Sounds had no place, so a friend mining at the far end of the land rang in your ears. They now fade with distance online (`scripts/sfx.gd` `HEARD_FULL`, `HEARD_END`). At home nothing changed.
 - A line about what your friend did says so ("Your friend found the Rapier"), and one that only matters to them is left out (`loot.gd` `theirs`).
@@ -571,7 +603,7 @@ How to play together, and what to do when it does not connect, is in "Playing on
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that both computers play the same game (and not one of them for both); two players for now, with nothing written that stops four; the join code, what the steps say and the knocking; the friend's plate and where it is; the one-player screen for each; that the lab stays shut online.
 
-**Still to come, in this order:** the inventory; crafting and the forge's page; Pip, the smith and the waystones; both bosses, falling and getting up, beds and events; saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
+**Still to come, in this order:** (the screens came with version 154) both bosses, falling and getting up, beds and events; saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
 
 ## Version 152 in short: make your own character (23 December)
 
@@ -3481,6 +3513,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The Highlands online, step two (version 154).** A waystone takes only the player who picks it; being hit shuts your screens online (nothing stands still for you there); the smith waits with his lines until somebody is near; the others are told what was handed in at the forge; the words of those lines.
 
 **The Highlands online, step one (version 153).** That both computers go on playing the same game and send only the buttons; two players for now; the join code, the steps on both screens and their words, "Let my friend in"; each player's own one-player screen, and the friend's plate under your health; that a line of Pip's or the smith's holds only the player it is said to, and that a page of the keepers' is shown to whoever found it; sounds fading from 13 tiles and gone at 26; the order in which the rest comes online.
 

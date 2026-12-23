@@ -1391,16 +1391,6 @@ func _look_up() -> void:
 	_hp_was = me.hp
 
 
-## NOT ONLINE YET (the first online version): the screens whose choices are not sent to the other computer do not open in
-## an online game, and `what` is said to whoever tried. True if that is so.
-func not_online_yet(i: int, what: String) -> bool:
-	if not Net.online():
-		return false
-	if i == Net.me() and loot != null:
-		loot.say("%s not work online yet" % what, 3.0)
-	return true
-
-
 ## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
 func in_the_dark() -> bool:
 	return ui.fade > DARK_FROM or land != null and land.veiled() and land.cover() > DARK_FROM
