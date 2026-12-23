@@ -141,6 +141,18 @@ The numbers are in the lab (Highlands enemies, "Who they go for"), with a switch
 
 `godot --headless --path . --fixed-fps 60 -s tests/threat.gd` checks all of it with two players, and that one player plays as before. With `-- measure` it is no check: one player fights close and one with a bow, 48 fights, and it says who was hurt how much. Before: the close one took 98% of it. Now 57%, and 43% the one with the bow (of the hurt, by group: 51% close with three goblins and a slinger, 26% with two slingers and a shaman, 93% with three hounds, 67% with a brute). Neither of them dodges in it.
 
+### Hounds take turns (version 156)
+
+Since version 155 a dodge takes 8 seconds to come back (Darren), and the test bot went looking for blows that cannot be escaped without it. Of what was tried for that, Darren kept one thing, 23 December: "No I don't want it easier other than hounds taking turns". So Rattlecrown's second red grab, the Shale Wyrm's weave, the On Dodge runes and the way a hound aims are exactly as in version 155. Don't make them easier again.
+
+What is new: hounds after the same player **take turns, 1.5 s apart at least** from one's crouch to the next one's, whichever pack they are from, and the one that has waited longest goes first. The crouch (0.2 s) and the rest between lunges are Darren's and stay. The 1.5 s is Claude's, and in the lab (Highlands enemies, the hounds: "Two lunges at one player, this far apart"; 0 is as they were but for the order).
+
+Measured in the test arena, three minutes each, one player and nobody dodging. A pack crouches 40 times a minute, however big; before, three hounds did it 58 times and five 103 times, sometimes two at once. Somebody who steps aside a quarter of a second after each crouch is bitten 4 times a minute by three hounds (it was 11) and 10 times by five (27). Somebody who stands still is bitten about as often as before: 39 and 40 times a minute (41 and 45).
+
+`scripts/foes/hound.gd` `TURNS`, `_may_lunge`, `_my_turn`, and `hounds_due` on the player. `tests/highlands_foes.gd` checks the gap in packs of three and four.
+
+**Mended with it (found by the test bot):** the Geode Crystal's golem picks its own enemy again. When you had hit nobody lately it asked every enemy for something only the moor's creatures have, which was an error, so it stood still beside awake goblins and hounds and in the bosses' fights. `scripts/weapon/unique_fx.gd` `golem_foe`; `tests/uniques.gd`.
+
 ## Playing online
 
 Two players, one on each computer. One hosts and the other joins. Since version 153 you can play **the Highlands** together, each with your own character, in the host's world.
@@ -3321,7 +3333,7 @@ Darren, 21 November: "It works like terraria, player is saved", and of the list 
 
 The hills round the cave are safe. Farther out the land belongs to hounds and goblins. What each one is and does is the Game Bible's (Darren's decisions of 19 and 23 November); every number is Claude's and is in the lab (L, the page **Highlands enemies**).
 
-- **Cliff Hound.** Pairs, and packs of three or four. They run up, circle you a few steps off, each its own way round, and one at a time (two in a pack of four or more) one crouches for a fifth of a second (half a second until version 57) and lunges in a straight line. Step aside and it misses and stands a moment, open. A hit while it crouches or comes at you stops the lunge.
+- **Cliff Hound.** Pairs, and packs of three or four. They run up, circle you a few steps off, each its own way round, and one at a time (two in a pack of four or more) one crouches for a fifth of a second (half a second until version 57) and lunges in a straight line. Step aside and it misses and stands a moment, open. Since version 156 hounds after the same player take turns, 1.5 s apart at least. A hit while it crouches or comes at you stops the lunge.
 - **Pebble Slinger.** Keeps a throw away from you, backs off when you close in (slower than you run), and stands behind a boulder, cairn or standing stone when one is near. It whirls its sling and lobs a pebble over whatever is in the way, at where you are standing: keep moving and it lands behind you. A hit while it whirls spoils the throw.
 - **Scrap Brute.** Slow, tough, and its shield stops every blow from the front (BLOCKED). Hit it from behind or the side, or wait: it raises its boulder on a pole, swings, and for half a second afterwards (a second until version 57) its guard is down. A stun drops the shield too. It turns slowly, so running round it works. Never more than one in a group.
 - **Goblin Shaman.** Stands behind the other goblins and backs away from you. Every few seconds it raises its staff and a bat comes (it keeps six since version 57; three before). The bats hover round you and swoop to nip. Kill the shaman and its bats scatter; hit it while the staff is up and the call is spoiled.
@@ -3633,6 +3645,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
 **Who the enemies go for (version 156).** The tenth of its health (a boss 2%) before threat turns an enemy, the 25% lead and the 1.5 s; that it stays on the Warden after a taunt until then; that a shaman's bats and one hound in three go for the back line with the slingers, but not the pack's leader; every third big move of a boss for another player, and the Wyrm's spit for the furthest; a burn counts for the last player who set it alight; a keg or a trap for nobody.
 

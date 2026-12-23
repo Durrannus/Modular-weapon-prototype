@@ -371,6 +371,7 @@ var trail_te := -1.0                # step time of the last trail sample
 # Swing path runes
 const REPEAT_GAP := 0.16      # Twice: the second go comes this long after the first
 var game_time := 0.0
+var hounds_due := 0.0         # no hound begins a lunge at this player before this game_time (hound.gd, TURNS)
 var rune_queue: Array = []    # [{at, effect, size, power, hits}]
 var slot_flash := {}          # slot index -> game_time it last fired
 var last_kill_pos := Vector2.ZERO
