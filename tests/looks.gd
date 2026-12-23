@@ -83,7 +83,7 @@ func _dye(rel: String) -> Image:
 ## Every sheet that shows one of the two bodies with skin, hair or clothes on it.
 func _body_sheets(body: String) -> Array:
 	var out: Array = []
-	for dir in ["body/", "body/hand/", "body/move/", "body/tools/"]:
+	for dir in ["body/", "body/grabbed/", "body/hand/", "body/tools/"]:
 		var d := DirAccess.open(Art.ART_DIR + dir)
 		if d == null:
 			continue
@@ -112,8 +112,8 @@ func _sheets() -> void:
 			var at := 0
 			var bad := 0
 			for v in l[0]:
-				at += v >> 9
-				if at >= px.size() or px[at] != ink[v & 511]:
+				at += v >> 10
+				if at >= px.size() or px[at] != ink[v & 1023]:
 					bad += 1
 			most += (l[0] as PackedInt32Array).size()
 			if bad > 0:
@@ -126,8 +126,8 @@ func _sheets() -> void:
 		var piece_at := {}
 		var where := 0
 		for v in list[0]:
-			where += v >> 9
-			piece_at[where] = int(list[1][v & 511][1])
+			where += v >> 10
+			piece_at[where] = int(list[1][v & 1023][1])
 		for p in Look.pieces(body):
 			var id := str(p["id"])
 			var to: Dictionary = Look.colours(body, id)[1]

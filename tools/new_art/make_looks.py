@@ -5,13 +5,13 @@
 
 In (read only; every sheet has the name it has under art/, e.g. body/man_walk_down.png, or its own name alone):
     regions.zip     looks.json, and for each sheet a grey picture of the same size: a pixel's number is the piece it is
-                    (0 leave alone, 1 hair, 2 skin, 3 scarf, 4 shirt, 5 trousers, 6 boots and belt)
+                    (0 leave alone, 1 hair, 2 skin, 3 scarf, 4 shirt, 5 trousers, 6 boots; the belt goes with the trousers)
     cut_*.zip       a haircut: the same sheets with that hair on, in today's colours, and their regions
 Out:
     art/body/look/looks.json              the pieces, their colours, the haircuts
     art/body/look/<body>.json, .bin       {"sheets": {sheet: {at, bytes, count, size, colours: [["#rrggbbaa", piece], ...]}}};
                                           at `at` in the .bin: `count` numbers (deflate), each how far on from
-                                          the last place * 512 + colour
+                                          the last place * 1024 + colour
     art/body/look/<body>_<cut>.json, .bin the same, for the pixels a haircut changes
 The approved sheets are read and never written.
 """
@@ -49,10 +49,10 @@ def packed(name, entries):
             continue
         full = np.concatenate([px, piece[:, None].astype(np.uint8)], axis=1)
         colours, which = np.unique(full, axis=0, return_inverse=True)
-        assert len(colours) <= 512, f"{sheet}: {len(colours)} colours"
-        assert at.max() < 1 << 22, f"{sheet}: too big"
+        assert len(colours) <= 1024, f"{sheet}: {len(colours)} colours"
         step = np.diff(at, prepend=0)
-        data = zlib.compress((step.astype("<i4") * 512 + which.reshape(-1).astype("<i4")).tobytes(), 9)
+        assert step.max() < 1 << 21, f"{sheet}: too big"
+        data = zlib.compress((step.astype("<i4") * 1024 + which.reshape(-1).astype("<i4")).tobytes(), 9)
         index[sheet] = {"at": len(blob), "bytes": len(data), "count": int(len(at)), "size": list(size),
                         "colours": [["#%02x%02x%02x%02x" % tuple(int(v) for v in c[:4]), int(c[4])] for c in colours]}
         blob += data

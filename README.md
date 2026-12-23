@@ -525,7 +525,7 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 | Name | Up to 12 letters. A opens a grid of letters for the controller (capitals, small letters, numbers and signs; Y goes round them, X takes a letter back); on a keyboard you type. Left empty, it stays "Character 3" |
 | Body | The man or the woman |
 | Hair, hair colour, skin | The haircut, 8 hair colours, 6 skins |
-| Scarf, shirt, trousers, boots and belt | 10 colours each |
+| Scarf, shirt, trousers (the belt goes with them), boots | 10 or 11 colours each |
 | Surprise me | Y, or R: everything but the body and the name by chance |
 | Turn it | LB and RB, or Q and E, or a click on the character |
 | Done | Start from any row, or the Done row |
@@ -535,7 +535,7 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 - **The name** is on the list, at the top of the Character page, and over the heads of the squad when there are two of you (online only over your partner).
 - **Everything drawn from the body follows it:** walking, dodging, every blow with every weapon, the tools, rune poses, being grabbed and thrown, putting things down, the forge room, the loading screen's walker and the opening's boat.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it; that the belt goes with the trousers.
 
 **How it is built.** `scripts/look.gd`: a look is a small dictionary of words, a character's save has it under "look" beside "name", and `clean` leaves out whatever this game does not know, so an older or a newer save opens. `Look.texture(rel, look)` colours a sheet once, the first time a character needs it, and keeps it; every blow's sheets are done when the game starts or the weapon changes (`player.gd` `warm`), so a fight costs what it did. The regions, colours and haircuts are the art thread's (`/mnt/project-files/art/player-looks-v1`), packed by `tools/new_art/make_looks.py` into `art/body/look/`: only where the hair, the skin and the clothes are, beside the approved sheets. The screen is `scripts/ui/make_character.gd`, the names over heads `scripts/ui/name_tag.gd`. `game_base.gd` `given_looks` gives players their looks where there is no saved character (the cave, online). Looks and names are only drawn: no rule and no checksum reads them.
 

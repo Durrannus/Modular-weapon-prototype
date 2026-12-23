@@ -138,7 +138,7 @@ static func _index(list: String) -> Dictionary:
 	return _lists[list]
 
 
-## A sheet's pixels in one list: [places and colours (one number each: how far on from the last place * 512 + colour), the colours themselves:
+## A sheet's pixels in one list: [places and colours (one number each: how far on from the last place * 1024 + colour), the colours themselves:
 ## [[the colour as drawn, which piece it is], ...]], or [].
 static func _pixels(list: String, rel: String) -> Array:
 	var e: Dictionary = _index(list).get("sheets", {}).get(rel, {})
@@ -170,8 +170,8 @@ static func _colour(rel: String, look: Dictionary) -> Texture2D:
 		var at: PackedInt32Array = l[0]
 		var p := 0
 		for v in at:
-			p += v >> 9
-			px[p] = ink[v & 511]
+			p += v >> 10
+			px[p] = ink[v & 1023]
 	baked += 1
 	return ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RGBA8, px.to_byte_array()))
 

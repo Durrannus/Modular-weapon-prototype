@@ -1,0 +1,507 @@
+{
+ "bodies": {
+  "man": {
+   "name": "Man",
+   "own_cut": "Short",
+   "cuts": [],
+   "pieces": [
+    {
+     "n": 1,
+     "id": "hair",
+     "name": "Hair colour",
+     "of": "hair",
+     "own": "Bark brown",
+     "lo": 24,
+     "hi": 115,
+     "drawn": [
+      "#33211f",
+      "#402824",
+      "#553d33",
+      "#634437",
+      "#7f5a46",
+      "#80705e"
+     ]
+    },
+    {
+     "n": 2,
+     "id": "skin",
+     "name": "Skin",
+     "of": "skin",
+     "own": "Warm",
+     "lo": 50,
+     "hi": 215,
+     "drawn": [
+      "#5a3a2a",
+      "#7a4c34",
+      "#b07850",
+      "#c48c64",
+      "#d8a078",
+      "#f0c8a0"
+     ]
+    },
+    {
+     "n": 3,
+     "id": "scarf",
+     "name": "Scarf",
+     "of": "cloth",
+     "own": "Old red",
+     "lo": 22,
+     "hi": 82,
+     "drawn": [
+      "#33211f",
+      "#4c2b24",
+      "#4e1e30",
+      "#662631",
+      "#7a3036",
+      "#8a3a2a"
+     ],
+     "not": [
+      "madder"
+     ]
+    },
+    {
+     "n": 4,
+     "id": "shirt",
+     "name": "Shirt",
+     "of": "cloth",
+     "own": "Linen",
+     "lo": 48,
+     "hi": 222,
+     "drawn": [
+      "#403533",
+      "#65573e",
+      "#80705e",
+      "#a8987c",
+      "#dcc095",
+      "#e8d8a8"
+     ],
+     "not": [
+      "cream"
+     ]
+    },
+    {
+     "n": 5,
+     "id": "trousers",
+     "name": "Trousers",
+     "of": "cloth",
+     "own": "Peat brown",
+     "lo": 22,
+     "hi": 93,
+     "drawn": [
+      "#191911",
+      "#33211f",
+      "#403533",
+      "#493e2e",
+      "#5c4c46",
+      "#65573e"
+     ]
+    },
+    {
+     "n": 6,
+     "id": "boots",
+     "name": "Boots",
+     "of": "cloth",
+     "own": "Dark leather",
+     "lo": 22,
+     "hi": 92,
+     "drawn": [
+      "#191911",
+      "#33211f",
+      "#402824",
+      "#553d33",
+      "#634437",
+      "#5c4c46"
+     ]
+    }
+   ]
+  },
+  "woman": {
+   "name": "Woman",
+   "own_cut": "Ponytail",
+   "cuts": [],
+   "pieces": [
+    {
+     "n": 1,
+     "id": "hair",
+     "name": "Hair colour",
+     "of": "hair",
+     "own": "Chestnut brown",
+     "lo": 24,
+     "hi": 100,
+     "drawn": [
+      "#242219",
+      "#402824",
+      "#4c2b24",
+      "#553d33",
+      "#634437",
+      "#7f5a46"
+     ]
+    },
+    {
+     "n": 2,
+     "id": "skin",
+     "name": "Skin",
+     "of": "skin",
+     "own": "Warm",
+     "lo": 50,
+     "hi": 215,
+     "drawn": [
+      "#5a3a2a",
+      "#7a4c34",
+      "#b07850",
+      "#c48c64",
+      "#d8a078",
+      "#f0c8a0"
+     ]
+    },
+    {
+     "n": 3,
+     "id": "scarf",
+     "name": "Scarf",
+     "of": "cloth",
+     "own": "Old red",
+     "lo": 20,
+     "hi": 82,
+     "drawn": [
+      "#33211f",
+      "#4c2b24",
+      "#4e1e30",
+      "#662631",
+      "#7a3036",
+      "#8a3a2a"
+     ],
+     "not": [
+      "madder"
+     ]
+    },
+    {
+     "n": 4,
+     "id": "shirt",
+     "name": "Shirt",
+     "of": "cloth",
+     "own": "Linen",
+     "lo": 48,
+     "hi": 218,
+     "drawn": [
+      "#403533",
+      "#65573e",
+      "#80705e",
+      "#a8987c",
+      "#dcc095",
+      "#e8d8a8"
+     ],
+     "not": [
+      "cream"
+     ]
+    },
+    {
+     "n": 5,
+     "id": "trousers",
+     "name": "Trousers",
+     "of": "cloth",
+     "own": "Peat brown",
+     "lo": 20,
+     "hi": 92,
+     "drawn": [
+      "#191911",
+      "#33211f",
+      "#402824",
+      "#553d33",
+      "#634437",
+      "#65573e"
+     ]
+    },
+    {
+     "n": 6,
+     "id": "boots",
+     "name": "Boots",
+     "of": "cloth",
+     "own": "Black leather",
+     "lo": 20,
+     "hi": 72,
+     "drawn": [
+      "#191911",
+      "#242219",
+      "#352c2c",
+      "#352c2c",
+      "#403533",
+      "#493e2e"
+     ]
+    }
+   ]
+  }
+ },
+ "colours": {
+  "hair": [
+   {
+    "id": "black",
+    "name": "Raven black",
+    "ramp": [
+     "#100e10",
+     "#1a181a",
+     "#272426",
+     "#383436",
+     "#4e494a",
+     "#6b6564"
+    ]
+   },
+   {
+    "id": "ash",
+    "name": "Ash brown",
+    "ramp": [
+     "#1e1a18",
+     "#332c28",
+     "#4a413a",
+     "#645950",
+     "#82766a",
+     "#a2968a"
+    ]
+   },
+   {
+    "id": "chestnut",
+    "name": "Chestnut",
+    "ramp": [
+     "#200f0b",
+     "#3a1c13",
+     "#55291a",
+     "#743a22",
+     "#965230",
+     "#b87347"
+    ]
+   },
+   {
+    "id": "copper",
+    "name": "Copper red",
+    "ramp": [
+     "#26110c",
+     "#451e14",
+     "#66301e",
+     "#884529",
+     "#a8623c",
+     "#c48659"
+    ]
+   },
+   {
+    "id": "straw",
+    "name": "Straw",
+    "ramp": [
+     "#3a2612",
+     "#5e4120",
+     "#836033",
+     "#a98349",
+     "#c9a663",
+     "#e2c98c"
+    ]
+   },
+   {
+    "id": "grey",
+    "name": "Iron grey",
+    "ramp": [
+     "#232427",
+     "#3b3d41",
+     "#56595c",
+     "#757878",
+     "#969895",
+     "#bab9b2"
+    ]
+   },
+   {
+    "id": "white",
+    "name": "Frost white",
+    "ramp": [
+     "#45474d",
+     "#6b6e73",
+     "#92958f",
+     "#b3b4ac",
+     "#d0cfc4",
+     "#e9e6da"
+    ]
+   }
+  ],
+  "skin": [
+   {
+    "id": "pale",
+    "name": "Pale",
+    "ramp": [
+     "#6b3b30",
+     "#955b48",
+     "#bd8269",
+     "#dca98b",
+     "#eec8ab",
+     "#f9e2cb"
+    ]
+   },
+   {
+    "id": "tan",
+    "name": "Tan",
+    "ramp": [
+     "#4e2718",
+     "#74402a",
+     "#9b5f3f",
+     "#bf8159",
+     "#d7a078",
+     "#e9c19b"
+    ]
+   },
+   {
+    "id": "olive",
+    "name": "Olive",
+    "ramp": [
+     "#46291a",
+     "#694329",
+     "#8d623d",
+     "#af8456",
+     "#c9a272",
+     "#dfc096"
+    ]
+   },
+   {
+    "id": "brown",
+    "name": "Brown",
+    "ramp": [
+     "#2f170f",
+     "#4c281a",
+     "#6d3f28",
+     "#8c573a",
+     "#a87251",
+     "#c4916d"
+    ]
+   },
+   {
+    "id": "dark",
+    "name": "Dark brown",
+    "ramp": [
+     "#1f100c",
+     "#341d15",
+     "#4d2e21",
+     "#684231",
+     "#845a45",
+     "#a1765d"
+    ]
+   }
+  ],
+  "cloth": [
+   {
+    "id": "cream",
+    "name": "Cream",
+    "ramp": [
+     "#3f3528",
+     "#6b5e49",
+     "#988a6c",
+     "#c0b48f",
+     "#dfd4ad",
+     "#f0e8cb"
+    ]
+   },
+   {
+    "id": "charcoal",
+    "name": "Charcoal",
+    "ramp": [
+     "#17171b",
+     "#25262b",
+     "#36383e",
+     "#4a4d53",
+     "#62656a",
+     "#7e8183"
+    ]
+   },
+   {
+    "id": "bark",
+    "name": "Bark brown",
+    "ramp": [
+     "#21140e",
+     "#372319",
+     "#503626",
+     "#6b4a34",
+     "#876347",
+     "#a58062"
+    ]
+   },
+   {
+    "id": "moss",
+    "name": "Moss green",
+    "ramp": [
+     "#171d10",
+     "#28311a",
+     "#3c4826",
+     "#546235",
+     "#6f7d48",
+     "#8f9a63"
+    ]
+   },
+   {
+    "id": "pine",
+    "name": "Pine green",
+    "ramp": [
+     "#0f1f1b",
+     "#19332b",
+     "#254a3d",
+     "#346351",
+     "#4b7f69",
+     "#6f9c86"
+    ]
+   },
+   {
+    "id": "loch",
+    "name": "Loch blue",
+    "ramp": [
+     "#111c2a",
+     "#1c2e42",
+     "#2a435d",
+     "#3c5b79",
+     "#557795",
+     "#7b98b0"
+    ]
+   },
+   {
+    "id": "heather",
+    "name": "Heather purple",
+    "ramp": [
+     "#211a27",
+     "#352a3d",
+     "#4c3f54",
+     "#66566c",
+     "#837187",
+     "#a392a5"
+    ]
+   },
+   {
+    "id": "ochre",
+    "name": "Ochre",
+    "ramp": [
+     "#33200c",
+     "#553714",
+     "#7b521f",
+     "#a0702e",
+     "#bf8f45",
+     "#d9b26b"
+    ]
+   },
+   {
+    "id": "madder",
+    "name": "Madder red",
+    "ramp": [
+     "#240d10",
+     "#401719",
+     "#5f2324",
+     "#7d3431",
+     "#9a4b44",
+     "#b86d62"
+    ]
+   },
+   {
+    "id": "slate",
+    "name": "Slate grey",
+    "ramp": [
+     "#1e2429",
+     "#313a40",
+     "#48535a",
+     "#626e74",
+     "#808b8f",
+     "#a2abab"
+    ]
+   }
+  ]
+ },
+ "rule": "L = 0.299r + 0.587g + 0.114b; u = clamp((L - lo) / (hi - lo), 0, 1) * 5; i = min(floor(u), 4); colour = ramp[i] + (ramp[i+1] - ramp[i]) * (u - i), each channel floor(x + 0.5). Alpha kept. A pixel marked 0 is never changed."
+}
