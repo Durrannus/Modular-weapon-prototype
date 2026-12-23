@@ -24,6 +24,7 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -41,6 +42,7 @@ var checks := 0
 
 
 func _init() -> void:
+	Near.ALL = 1.0      # (the lists whole: which recipes wait is in highlands_crafting.gd)
 	_run()
 
 

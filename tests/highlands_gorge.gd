@@ -256,7 +256,7 @@ func _wrong() -> void:
 	var p = g.players[0]
 	p.unhurt = true
 	var tune: Array = q.plan["tune"]
-	var ids: Array = g.foes.plan.map(func(o): return int(o["id"]))
+	var ids: Array = g.foes.plan.filter(func(o): return str(o["what"]) != "mites").map(func(o): return int(o["id"]))     # (the Ore Mites come last of all)
 	_check(ids.count(q.group) == 1 and str(g.foes.plan[ids.find(q.group)]["site"]) == "gorge_hounds" and ids.find(q.group) >= ids.size() - 2, "the hounds are a group of their own, after the land's")
 	_stand(p, _by(q, tune[0]))
 	await _frames(60)

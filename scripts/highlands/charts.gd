@@ -588,6 +588,12 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_event(ci, at.round(), str(m[1]))
+	# The light to follow (greenwood_light.gd), kept inside the edge when it is farther off, as the Roost's smoke is.
+	var light := light_tile()
+	if light != Vector2.INF:
+		var room := inside.grow_individual(-4.0, -10.0, -4.0, -2.0)
+		var at: Vector2 = r.position + (light - top_left) * scale
+		_draw_light(ci, Vector2(clampf(at.x, room.position.x, room.end.x), clampf(at.y, room.position.y, room.end.y)))
 	# The waystones the squad knows of (waystones.gd): a small standing stone, amber once it is mended.
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:
@@ -634,6 +640,24 @@ func _draw_event(ci: CanvasItem, c: Vector2, what: String) -> void:
 		ci.draw_rect(Rect2(c + Vector2(-1, 0), Vector2(3, 1)), FIRE_COLS[0])
 		ci.draw_rect(Rect2(c + Vector2(0, -1), Vector2(1, 3)), FIRE_COLS[0])
 		ci.draw_rect(Rect2(c, Vector2(1, 1)), Color.WHITE.lerp(FIRE_COLS[0], 0.4) if bright else FIRE_COLS[1])
+
+
+## Where the forge's light stands far off (tiles), while it is there to be followed (greenwood_light.gd); INF: it is not.
+func light_tile() -> Vector2:
+	var light = game.light_on if game != null and "light_on" in game else null
+	return light.foot / TILE if light != null and is_instance_valid(light) and light.leads() else Vector2.INF
+
+
+## Its mark, its foot at `c` (screen pixels): a small upright ray, brighter at the foot, on the plates' dark.
+func _draw_light(ci: CanvasItem, c: Vector2) -> void:
+	c = c.round()
+	ci.draw_rect(Rect2(c + Vector2(-2, -9), Vector2(5, 11)), Color(PLATE, 0.7))
+	for k in 9:
+		var a := 1.0 - float(k) / 10.0
+		ci.draw_rect(Rect2(c + Vector2(0, -k), Vector2(1, 1)), Color(1.0, 0.93, 0.76, a))
+		if k < 5:
+			ci.draw_rect(Rect2(c + Vector2(-1, -k), Vector2(3, 1)), Color(0.96, 0.74, 0.44, a * 0.5))
+	ci.draw_rect(Rect2(c + Vector2(-1, 0), Vector2(3, 1)), FIRE_COLS[0])
 
 
 ## Where the Roost's smoke rises from (tiles), while Pip is caged; INF when there is none (he is out, or this land has
@@ -701,6 +725,8 @@ func shown_tiles() -> Rect2:
 	var smoke := smoke_tile()
 	if smoke != Vector2.INF:
 		r = r.merge(Rect2(smoke - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
+	if light_tile() != Vector2.INF:
+		r = r.merge(Rect2(light_tile() - Vector2(8.0, 10.0), Vector2(16.0, 14.0)))
 	# Never closer than three screen pixels a tile.
 	var a := area()
 	var least := a.size / 3.0
@@ -811,6 +837,12 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
 	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
 		want.append({"text": "Smoke", "at": plume + Vector2(0, 11), "col": DIM})      # (clear of the spark: 8 until version 60)
+	var light := light_tile()
+	if light != Vector2.INF:
+		var at := dest.position + (light - src.position) * scale
+		if dest.has_point(at):
+			placed.append({"rect": Rect2(at.round() + Vector2(-3, -10), Vector2(7, 13)), "mark": true})
+			want.append({"text": "The light", "at": at + Vector2(0, 9), "col": INK})
 	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:

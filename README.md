@@ -507,6 +507,52 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered)
+
+**Every picture here is a stand-in.**
+
+### Crafting from the chests nearby
+
+The Bible: *"forge, workbench, smelter and anvil use materials from chests within a few tiles as well as your inventory"*.
+
+- Any chest you put down within **6 tiles** of where you stand lends what is in it, at every station (the brewing stand and "by hand" too), and to the forge for blank stones. What you carry goes first, then the nearest chest. The land's own chests never lend.
+- The screen counts both together, and a thing that would come out of a chest says so beside the count ("4 from chest  13 / 5"). The line after making says what was taken ("From the chest: 4 tin bar").
+- Breaking armour down still takes only what you carry.
+
+### Recipes wait until you have held what they take
+
+The Bible: *"Recipes show once you have held every ingredient. Exception: the goat-hide rug shows as soon as Pip asks for it."*
+
+- What a character has ever carried is in its save. A thing lying in a chest beside you counts as held. The Leave row says how many more recipes a page has.
+- **Never hidden:** the workbench, the smelter, the tin bar, and all that Pip's room asks for (both walls, the door, the tin lantern, the bedroll, the table, the chair).
+- A character from before this keeps every recipe it could see.
+
+### Follow the light
+
+The Bible: with the Twice thread mended the forge's light fires *"towards the Greenwood"*, seen *"over the Scrapyard walls"*; the goal is *"Follow the light."*
+
+- Hand Rattlecrown's rings in and leave the forge: the smith speaks of the crown, then a soft pillar of light rises at the cave's mouth and he says his line about it (recorded and approved long ago, first heard now). Light lies over the ground toward the Scrapyard, faint all the way and stronger at both ends, on open ground only. Sparks near you drift that way. A second pillar stands by the Scrapyard's front wall. After 22 seconds the one at home sinks to a low glow.
+- Both maps mark where it is, as they do the Roost's smoke. Nothing is drawn at the screen's edge.
+- **The Greenwood is not built**, so it ends there: whoever comes near reads that there is no way through yet, and all of it fades over 14 seconds. The world's save remembers.
+- A world whose rings were handed in before this sees it the next time somebody comes home.
+
+### Ore Mites
+
+The Bible: *"small cave beetles that eat ore if left alone; kill them, then mine."*
+
+- Up to nine nests of two to four on a land, each at a vein, never within 36 tiles of the cave, near a named place, or beside something you built. Older worlds have them too.
+- They stand at the ore and gnaw, and take no notice of you. While you are near enough for them to be there, a nest eats one tile of ore every 70 seconds, three at the most.
+- A pick's blow, a swing or a step close by, or touching one, turns the whole nest on you. A mite crouches, then snaps for 4. It has 12 health.
+- Killed, they leave what they ate. A vein whose mites are all dead stays clear.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above; the list of recipes that are never hidden, and older characters keeping theirs; how the light looks, that it stands by the Scrapyard, and that it ends there for now; where the mites are, that they leave what they ate, and that a cleared vein stays clear.
+
+**In the lab:** "Inventory", group "Smelter, workbench and anvil" (how far chests lend, every recipe from the start); "Pip and waystone", group "Follow the light"; "Highlands enemies", group "Ore mite", and the mite is on the Spawn page.
+
+**How it is built.** `scripts/highlands/near_chests.gd` (which chests lend, taking from them, what shows), asked by `stations.gd` (`have`, `from_chests`, `keys_for`; `all_keys` is every row) and `loot.gd` (`blanks`); what was held is `bag.gd` `seen`, the character's "held". `scripts/highlands/greenwood_light.gd` is the light, the world's "light". `scripts/highlands/mites.gd` is the nests (`make` works them out from the land before a save's digging), the world's "mites"; `scripts/foes/ore_mite.gd` is one mite, drawn by `tools/new_art/make_mites.py`.
+
+Checks: `tests/highlands_crafting.gd` ("only=" runs one part).
+
 ## Version 144 in short: waystones, granite, potions, Cairn Field, the Fault, four unique weapons, the keepers' pages (23 December)
 
 Two builders made this version side by side; the base building thread joined it, and it was checked and numbered as one. Each part has its own section below, in this order:
@@ -544,7 +590,7 @@ The Bible: potions are short buffs, all of them indirect, no damage potions; *"b
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number but the Bible's 10% and one hare in four; that different potions work together and the same one only starts its time again; that the bottle is used up; one press filling every bottle; where moss grows; time standing still for a potion while you are down; that Night-eye works for everybody's map.
 
-**Not built:** Night-eye showing a Forge Spark's glow (there are no Forge Sparks yet); anything from the Shale Wyrm; potions for the six flowers (the Bible names none); little waterfalls to fill at (the land has none); crafting from chests nearby, and recipes that hide until you have held what they take (both are for every station, not only this one).
+**Not built:** Night-eye showing a Forge Spark's glow (there are no Forge Sparks yet); anything from the Shale Wyrm; potions for the six flowers (the Bible names none); little waterfalls to fill at (the land has none).
 
 **In the lab** ("Inventory", group "Brewed potions"): one of each always in the bag, how long they work, what each does, the hare's foot, the moss.
 
@@ -2837,6 +2883,8 @@ These are Claude's, and Darren can overturn any of them. **Darren's ten problems
 **The menus, the slower swing and the brute's broken shield (version 141).** Darren's: *"I like A but will need some proper art for it but as a placeholder it's good for inventory"* (the satchel); the start screens and the walker (as the menus thread passed them on: *"Infact all the menus are good I select A"*, *"Walker and all good"*); *"Same time"* (the swing: slower, with digging taking as long as it did); *"yes hes good"* (the Scrap Brute without his shield) and *"do the smae for warlord on jan 3rd"*; *"yeah go for it"* (the shield's pieces). The Overseer's: saves, joining, controller paths and the version number to behave as before, the version number not written into the title, the walker to keep moving while the land is made, with the same land from the same number; the swing toward 0.8 seconds with the time for each thing as close to before as whole blows allow, and one-blow breaks left quick; a rockslide timed in a window. The art thread's: the crack shown in place of the first hand-off's flash frames, 0.07 seconds before the pieces fly, over him side on and facing you and behind him facing away, the pieces lying 5 seconds and fading over 1. Claude's: the land made on a thread of its own and the first view painted before the game is shown, with a fade to cream over the one short stop left; the tips after the first; the health, level and coins not drawn under the open satchel; the count centred on the brass plate; the rarity colours darkened for the paper tag; a G key drawn by code; a long column of hints starting higher; a saved character standing as player one's man or player two's woman; soft pools of light under the characters; the delete note as paper without a pin; a world's sheet keeping its number and what was done in it; the foot's buttons as pictures for a controller and words for a keyboard; left and right along the rows as well as up and down; the online menu's layout, its lighter red, mouse-over giving focus, A pressing the row; the swing's whole rule (the old quick blows counted, then laid out as the nearest whole number of 0.8 second swings over the same time, each worth its share: every time in the table is exactly what it was), `PACE` in the lab, chests and Pip's cage following it and never counting more than they take, a swing at nothing 0.8 seconds, gathering left quick; the lying pieces drawn over the ground and under the danger marks and every actor; the break's flash made smaller where pieces fly; a rockslide's paint jobs kept to the dig cap. Left open: the thin pale tick at the left end of a wall's face. **The sprite hand-offs and the two marks in dug rock (version 140).** Darren's (as the sprite thread passed them on): "Much better hammer swings"; "Do sword swing B for consistency"; "Yeh bow and sword change and keep the staff"; a thumbs up on the turning boulder and scrap. The Overseer's: give a broken tile's square the ragged edge from its first tick or get the real repaint in sooner, without bringing the lingering wall back; close the pale upright line. Claude's: a lump of scrap drawn the other way round moved onto its shadow, its bits its own; the land painted ahead while the pickaxe swings (the first rock within a tile and a half past its reach, the tile behind when the next blow breaks the one in front, four tiles kept, used only if nothing else changed there), with version 137's square kept as the fallback; the painting ahead never filling the pool of threads (a tile's own piece of land first, at most `dig_cap()` of them ahead of the usual painting, a neighbouring piece only while a thread stays free and otherwise half a second after the break, as in version 139); what stops you made again on the tick a tile breaks; a rockslide's picture counted as newer than any on its way; the painter stepping over tiles far from a rock edge (no pixel changed); a wall face's side against rock blended over 8 pixels with a rounded corner and no bright rim down it, at every inner corner of the land. The sprite thread's: the sword's first and last turned frames at 40 degrees, the bow three pixels deep, the scrap's one and a half turns. **The tools' moves and the line in the rock (version 139).** Darren's: "all tools have no amnimation"; "that's great for the axe and pick do this every time we are needing it" (the approved frames). The Overseer's: find the straight step in the rock and make it meet or blend without repainting the approved rock, with a check. Claude's: the swing kept at 0.42 seconds with the frames fitted to it (the lab's "A swing of a tool takes" and "... and its blow lands after" slow it to the art's 0.8 and 0.45); the hit at 0.24 seconds, not 0.2, so each frame keeps its share; walking legs under a swinging tool while the body really moves; a better mallet on the basic mallet's picture; the old crew unchanged; no jolt of a struck tile's picture in the painted look; the rock tops joined by copies made of the approved paintings' own pixels (a 64 pixel band along each bad line); half a row or column stepping as what a bad join is; the wall-face sliver and the rim's level streaks left alone.
 
 **The Scrapyard's gate, the tougher Rattlecrown, the potion's wait, smaller chests, things settling (version 143, 22 December).** Darren's: the door shutting behind the squad, enemies ready when it opens and never out; chests at the ends of side rooms; smaller chests and cage, the cage's picture moving with it; a placing move; the crane, lava, firepits, totems and torches; his words off him; a longer potion wait; his red form at half health and 50% harder, a bit more health. Claude's: every number that is not in that list (750 health, the wave at three quarters, 30 seconds, the gate's times), anybody raising the gate from either side once the horn has opened it, the bars down in a loaded world, the sizes, the two chest spots, his words at the side, how a thing settles. The Overseer's review of base building asked for five more: smaller piece icons, walls that fade, a chest at the workbench, pieces given back when the land changes, light kept in by walls. Claude's there: the chest's cost (8 wood, a tin bar) and its standing on any floor you laid.
+
+**Crafting from chests, Follow the light, Ore Mites (23 December, not yet numbered).** The Bible's: materials from chests within a few tiles, recipes that show once everything they take was held, the rug's exception, the light toward the Greenwood and its goal line, mites that eat ore if left alone. Claude's: six tiles; every station, "by hand" and the forge's blank stones; which recipes are never hidden; a chest beside you counting as held; older characters keeping every recipe; how the light looks and lasts, light on the ground all the way, its far end by the Scrapyard's wall, and that it goes out once somebody was there; nine nests, 36 tiles from the cave, 70 seconds a tile, three tiles a nest, their health and bite, that noise stirs them, that they leave what they ate, and that a cleared vein stays clear.
 
 **Potions (version 144, 23 December).** The Bible's: the four potions, their special things, 10% for Swiftfoot and Ironhide, one hare in four, the stand from wood and a few copper bars, the well from stone and wood, filling at water or a well. Claude's: 6 wood and 3 copper bars, 20 stone and 8 wood, 2 heather a potion, 2 granite, 2 moss, three minutes each, 0.5% of your health a second for Mending, the map clearing 1.5 times as far for Night-eye (for the whole squad), different potions working together, the bottle used up, one press filling every bottle, where the moss grows (half the 16-tile squares with damp ground, one or two cushions), it growing back like the flowers, no time lost while you are down.
 

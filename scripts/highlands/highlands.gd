@@ -90,6 +90,8 @@ const FaultPlan := preload("res://scripts/highlands/fault_plan.gd")
 const Fault := preload("res://scripts/highlands/fault.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
+const Mites := preload("res://scripts/highlands/mites.gd")
+const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
@@ -143,6 +145,9 @@ var cairns                      # Cairn Field's grid, its stones and the vault (
 var cairn_plan := {}            # where they are on this land (CairnPlan.make)
 var fault                       # the Fault's blood altar, its waves and the crystal cavern (fault.gd); null online
 var fault_plan := {}            # where they are on this land (FaultPlan.make)
+var mites                       # the Ore Mites' nests and what they eat (mites.gd); null online
+var mite_plan: Array = []       # where they are, from the land as it was made
+var light_on                    # "Follow the light": the forge's light toward the Greenwood (greenwood_light.gd); null online
 var pages                       # the keepers' journal pages, a side quest (pages.gd); null online
 var pages_plan := {}            # where they lie on this land (PagesPlan.make)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
@@ -297,6 +302,7 @@ func lay_land() -> void:
 		if pages_plan.get("body") is Vector2i:
 			spoken.append(pages_plan["body"])          # (the keeper who sits dead on the moor)
 		waystone_plan = WaystonePlan.make(map, folk_plan, spoken)
+		mite_plan = Mites.make(map, groups)          # (the Ore Mites' nests: they put nothing on the land)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
@@ -625,6 +631,26 @@ func _ready() -> void:
 		add_child(pages)
 		pages.setup(pages_plan)
 		pages.set_world_data(world_save)
+		mites = Mites.new()
+		mites.name = "Mites"
+		mites.game = self
+		mites.map = map
+		mites.land = land
+		mites.foes = foes
+		mites.players = players
+		add_child(mites)
+		mites.setup(mite_plan)
+		mites.set_world_data(world_save)
+		light_on = GreenwoodLight.new()
+		light_on.name = "GreenwoodLight"
+		light_on.game = self
+		light_on.map = map
+		light_on.loot = loot
+		light_on.folk = folk
+		light_on.players = players
+		add_child(light_on)
+		light_on.setup()
+		light_on.set_world_data(world_save)
 		if folk != null:
 			waystones = Waystones.new()
 			waystones.name = "Waystones"
@@ -950,6 +976,10 @@ func _world_now() -> Dictionary:
 		world_save.merge(fault.world_data(), true)
 	if pages != null:
 		world_save.merge(pages.world_data(), true)
+	if light_on != null:
+		world_save.merge(light_on.world_data(), true)
+	if mites != null:
+		world_save.merge(mites.world_data(), true)
 	if charts != null:
 		world_save.merge(charts.world_data(), true)
 	world_save["game"] = Version.NUMBER
@@ -1310,6 +1340,10 @@ func _physics_process(delta: float) -> void:
 		fault.tick(delta)
 	if pages != null:
 		pages.tick(delta)
+	if light_on != null:
+		light_on.tick(delta)
+	if mites != null:
+		mites.tick(delta)
 	if waystones != null:
 		waystones.tick(delta)
 	if tunes != null:

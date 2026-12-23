@@ -29,6 +29,7 @@ const SCREEN := Vector2(640, 360)
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const FAINT := Color("#5f8072")
+const CHEST_INK := Color("#c8a070")   # what comes out of a chest nearby
 const AMBER := Color("#ffc850")
 const PLATE := Color("#19142a")
 const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
@@ -236,10 +237,12 @@ func confirm() -> void:
 		return
 	var key := str(made[row])
 	var words := _made_words(key)
+	var lent: Dictionary = stations.from_chests(who, key)
 	var why: String = stations.make(who, key)
 	if why == "":
 		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
-		say(words, 3.0)
+		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
+		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
@@ -264,6 +267,19 @@ func _made_words(key: String) -> String:
 	if Armour.has(str(r.get("id", ""))):
 		return "Made a %s. It is in your inventory." % name.to_lower()
 	return "Made %s %s." % ["an" if name.left(1).to_lower() in "aeiou" else "a", name.to_lower()]
+
+
+## "2 wood", "2 wood and 1 tin bar", "4 wood, 2 stone and 1 tin bar".
+static func list_words(what: Dictionary) -> String:
+	var out: Array = []
+	for item in what:
+		out.append("%d %s" % [int(what[item]), Bag.name_of(str(item)).to_lower()])
+	return out[0] if out.size() == 1 else ", ".join(out.slice(0, -1)) + " and " + str(out[-1])
+
+
+## How many of this page's recipes are not shown yet (something they take was never held).
+func unseen() -> int:
+	return stations.all_keys(kind, who, page_key()).size() - keys().size()
 
 
 # --- Drawing ------------------------------------------------------------------------------
@@ -347,10 +363,9 @@ func _used_of(id: String, tex: Texture2D) -> Rect2:
 func need_mark(key: String) -> String:
 	if stations.tools == null or key.begins_with(stations.BREAK):
 		return ""
-	var bag = stations.tools.bag_of(who)
 	var needs: Dictionary = stations.needs_of(key)
 	for item in needs:
-		if bag.count(str(item)) < int(needs[item]):
+		if stations.have(who, str(item)) < int(needs[item]):
 			return "need %d" % int(needs[item])
 	return ""
 
@@ -492,13 +507,19 @@ func _draw_screen() -> void:
 		ty += 6.0
 		var needs: Dictionary = stations.needs_of(key)
 		var bag = stations.tools.bag_of(who) if stations.tools != null else null
+		var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
 		for item in needs:
-			var have: int = bag.count(str(item)) if bag != null else 0
+			var have: int = (stations.have(who, str(item)) if not key.begins_with(stations.BREAK) else bag.count(str(item))) if bag != null else 0
 			var want := int(needs[item])
 			var nr := Rect2(px, ty, 18.0, 18.0)
 			ItemArt.draw_small(root, str(item), nr)
 			_words(pix, Vector2(px + 22.0, ty + 13.0), Bag.name_of(str(item)), Art.TEXT_SIZE, INK)
 			_words(pix, Vector2(px, ty + 13.0), "%d / %d" % [have, want], Art.TEXT_SIZE, AMBER if have >= want else DIM, pw, HORIZONTAL_ALIGNMENT_RIGHT)
+			# (What comes out of a chest nearby says so: a small chest and how many, before the count.)
+			if lent.has(item):
+				var words := "%d from chest" % int(lent[item])
+				var nx := px + pw - pix.get_string_size("%d / %d" % [have, want], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x - 8.0 - pix.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
+				_words(pix, Vector2(nx, ty + 13.0), words, Art.TEXT_SIZE, CHEST_INK)
 			ty += 19.0
 		# Under it: news of the last press, or why it cannot be made, or how to make it.
 		var why: String = stations.why_not(who, key)
@@ -513,6 +534,11 @@ func _draw_screen() -> void:
 		if t < note_until and note != "":
 			_words(pix, Vector2(px, foot), note, Art.TEXT_SIZE, AMBER, pw)
 		_words(pix, Vector2(px, py + 14.0), "Back to the land.", Art.TEXT_SIZE, DIM)
+		var more := unseen()
+		if more > 0:
+			var hint_lines := lines_of(pix, "%d more recipe%s here. One shows once you have held everything it takes." % [more, "" if more == 1 else "s"], Art.TEXT_SIZE, pw)
+			for n in hint_lines.size():
+				_words(pix, Vector2(px, py + 36.0 + 12.0 * float(n)), str(hint_lines[n]), Art.TEXT_SIZE, INK)
 
 	# The bottom band: what the buttons do.
 	for band in 3:

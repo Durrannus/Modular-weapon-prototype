@@ -121,6 +121,7 @@ const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Drops := preload("res://scripts/highlands/drops.gd")
@@ -147,7 +148,7 @@ const KEPT_NAMES := {"horn_body": "the Warhorn's body", "horn_bell": "the Warhor
 const THREAD := "twice_thread"     # Rattlecrown's rings, carried to the forge (version 124: "Carried to the forge", below)
 
 static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 12, "shaman": 8, "boar": 5, "badger": 3, "capercaillie": 2, "scrap_hound": 5,
-	"rock_hare": 1, "ptarmigan": 1, "goat": 3}
+	"rock_hare": 1, "ptarmigan": 1, "goat": 3, "ore_mite": 2}
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
@@ -891,9 +892,14 @@ func say(text: String, seconds := SAY_TIME) -> void:
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
 
-## How many of a kind of blank ("passive_blank" or "active_blank") player i carries.
+## How many of a kind of blank ("passive_blank" or "active_blank") player i has: carried, or in a chest nearby.
 func blanks(i: int, kind: String) -> int:
-	return tools.bag_of(i).count(kind) if tools != null and i >= 0 and i < players.size() else 0
+	return tools.bag_of(i).count(kind) + Near.inside(self, Near.by(self, players, i), kind) if tools != null and i >= 0 and i < players.size() else 0
+
+
+## One of them is used: out of the inventory, or a chest nearby (near_chests.gd).
+func _use_blank(i: int, kind: String) -> bool:
+	return Near.take(self, Near.by(self, players, i), tools.bag_of(i), kind, 1)
 
 
 ## Does player i carry any blank at all?
@@ -933,14 +939,14 @@ func infuse(i: int, kind: String, rune: String) -> String:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if not (rune in infusions(i, kind)):
 		return "That stone cannot become %s." % str(SwingBuild.FITTINGS.get(rune, {}).get("name", rune))
-	tools.bag_of(i).take(kind, 1)
+	_use_blank(i, kind)
 	(game.owned[i] as Array).append(rune)
 	return ""
 
 
 ## Player i breaks one of their blanks down: its Memory goes to what they carry. Returns how much (0 if they had none).
 func break_down(i: int, kind: String) -> int:
-	if blanks(i, kind) <= 0 or not tools.bag_of(i).take(kind, 1):
+	if blanks(i, kind) <= 0 or not _use_blank(i, kind):
 		return 0
 	var m := int(ACTIVE_MEMORY) if kind == "active_blank" else int(BLANK_MEMORY)
 	(purses[i] as Purse).memory += m
@@ -956,7 +962,7 @@ func hand_over(i: int, j: int, kind: String) -> String:
 		return "You carry no %s." % Bag.name_of(kind).to_lower()
 	if tools.bag_of(j).room(kind) <= 0:
 		return "Player %d's inventory is full." % (j + 1)
-	tools.bag_of(i).take(kind, 1)
+	_use_blank(i, kind)
 	tools.bag_of(j).add(kind, 1)
 	return ""
 
@@ -1040,7 +1046,7 @@ func picks(i: int) -> int:
 func hand_in_stone(i: int) -> String:
 	if blanks(i, "active_blank") <= 0:
 		return "You carry no active blank stone."
-	tools.bag_of(i).take("active_blank", 1)
+	_use_blank(i, "active_blank")
 	forge_given += 1
 	say("This world's forge is upgraded: %s a new active rune there" % ("everyone may choose" if players.size() > 1 else "choose"))
 	_keep()

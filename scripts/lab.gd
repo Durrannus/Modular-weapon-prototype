@@ -43,6 +43,7 @@ const SCRIPTS := {
 	"rock_hare": "res://scripts/foes/rock_hare.gd",
 	"ptarmigan": "res://scripts/foes/ptarmigan.gd",
 	"goat": "res://scripts/foes/goat.gd",
+	"ore_mite": "res://scripts/foes/ore_mite.gd", "mites": "res://scripts/highlands/mites.gd", "light_on": "res://scripts/highlands/greenwood_light.gd",
 	"wild": "res://scripts/foes/wild.gd",
 	"noise": "res://scripts/highlands/noise.gd",
 	"herd": "res://scripts/highlands/herd.gd",
@@ -70,7 +71,7 @@ const SCRIPTS := {
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
-	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd",
+	"homes": "res://scripts/highlands/build.gd", "brews": "res://scripts/highlands/brews.gd", "near": "res://scripts/highlands/near_chests.gd",
 	"settle": "res://scripts/highlands/settle.gd",
 	"world_gen": "res://scripts/highlands/world_gen.gd",
 	"land_grow": "res://scripts/highlands/land_grow.gd",
@@ -752,6 +753,17 @@ static func _build_rows() -> void:
 	_add(p, g, "Moor places with ptarmigan (at heather)", "foe_plan:BIRD_SHARE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Moor places with mountain goats", "foe_plan:GOAT_SHARE", "%", 0.05, 0.0, 1.0)
 
+	g = "Ore mite (stand-in)"
+	_add(p, g, "No nests on the land (1 = none)", "mites:OFF", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Health", "ore_mite:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Speed", "ore_mite:SPEED", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "Bite damage", "ore_mite:BITE", "", 1.0, 0.0, 500.0)
+	_add(p, g, "It bites from", "ore_mite:REACH", "d", 2.0, 10.0, 200.0)
+	_add(p, g, "The crouch before a snap", "ore_mite:WINDUP", "s", 0.05, 0.05, 5.0)
+	_add(p, g, "Rest after a snap", "ore_mite:REST", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "The nest stirs when you are within", "ore_mite:TOUCH", "d", 5.0, 0.0, 600.0)
+	_add(p, g, "A nest eats one ore every", "mites:EATS", "s", 5.0, 5.0, 3600.0)
+	_add(p, g, "Ore tiles a nest eats at most", "mites:MOST", "n", 1.0, 0.0, 20.0)
 	p = "Chests and loot"
 	g = "Chests"
 	_add(p, g, "Places with enemies that have a chest", "loot_plan:GUARDED_SHARE", "%", 0.01, 0.0, 1.0)
@@ -896,6 +908,11 @@ static func _build_rows() -> void:
 	g = "The keepers' pages"
 	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
 
+	g = "Follow the light (test)"
+	_add(p, g, "The light never fires (1 = never)", "light_on:OFF", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "How strong it is", "light_on:STRENGTH", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Its tallest blaze at home", "light_on:BLAZE", "s", 1.0, 1.0, 600.0)
+	_add(p, g, "The far pillar, tiles high", "light_on:HEIGHT", "", 1.0, 4.0, 80.0)
 	p = "Inventory"
 	g = "What everybody carries"
 	_add(p, g, "Backpack: 0 none, 1 Hide, 2 Leather, 3 Large", "bag:LAB_PACK", "n", 1.0, 0.0, 3.0)
@@ -938,6 +955,8 @@ static func _build_rows() -> void:
 	_add(p, g, "Pip sells the leg guards for, in coins", "armour:PRICE/scrap_boots", "", 1.0, 0.0, 1000.0)
 	g = "Smelter, workbench and anvil (test)"
 	_add(p, g, "Ore for one bar", ["stations:NEEDS/tin_bar/tin_ore", "stations:NEEDS/copper_bar/copper_ore"], "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Chests nearby lend: tiles (0 off)", "near:TILES", "", 1.0, 0.0, 30.0)
+	_add(p, g, "Every recipe shows from the start (1)", "near:ALL", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "The smelter glows after a bar for", "stations:LIT", "s", 0.5, 0.0, 60.0)
 	_add(p, g, "Small hides for the Hide Pack", "wares:TAKES/pack_hide/hide_small", "n", 1.0, 1.0, 40.0)
 	_add(p, g, "Large hides for the Hide Satchel", "wares:TAKES/satchel_hide/hide_large", "n", 1.0, 1.0, 40.0)

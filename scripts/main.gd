@@ -55,6 +55,7 @@ const SPAWNABLE := [
 	["rock_hare", "Rock hare", "Bolts from you in bursts; leaves a small hide and gut"],
 	["ptarmigan", "Ptarmigan", "Bursts up and flies off; leaves feathers"],
 	["goat", "Mountain goat", "Walks off, runs once hit; leaves a large hide and a horn"],
+	["ore_mite", "Ore mite", "A cave beetle: crouches, then snaps"],
 	["dummy", "Training dummy", "Never moves, shows your damage"],
 ]
 var home_dummy = null        # the dummy the room starts with ("Remove every enemy" leaves it)

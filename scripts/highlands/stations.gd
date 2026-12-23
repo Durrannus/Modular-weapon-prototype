@@ -50,6 +50,7 @@ extends Node
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
+const Near := preload("res://scripts/highlands/near_chests.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -388,6 +389,44 @@ static func bars_of(id: String) -> Array:
 ## The rows a station's screen lists for player i, top first: its recipes, and at the anvil a row to break down each
 ## kind of armour in their inventory (in the order armour.gd lists the pieces).
 func keys_for(kind: String, i: int, page := "") -> Array:
+	var out := all_keys(kind, i, page)
+	if tools == null or i < 0:
+		return out
+	# (Only what player i has held everything for: near_chests.gd.)
+	var bag: Bag = tools.bag_of(i)
+	var near := chests_by(i)
+	return out.filter(func(key): return recipe(key).has("asked") or key.begins_with(BREAK) or Near.shows(key, needs_of(key), bag, _loot(), near))
+
+
+func _loot():
+	return game.loot if game != null and "loot" in game else null
+
+
+## The chests at the base that player i can use the things of from where they stand.
+func chests_by(i: int) -> Array:
+	return Near.by(_loot(), players, i)
+
+
+## How many of a thing player i has for making something, in the inventory and the chests nearby.
+func have(i: int, item: String) -> int:
+	return int(tools.bag_of(i).count(item)) + Near.inside(_loot(), chests_by(i), item)
+
+
+## What making it would take out of the chests nearby: {item: how many}.
+func from_chests(i: int, key: String) -> Dictionary:
+	var out := {}
+	if key.begins_with(BREAK) or tools == null:
+		return out
+	var needs := needs_of(key)
+	for item in needs:
+		var more := mini(int(needs[item]) - int(tools.bag_of(i).count(str(item))), Near.inside(_loot(), chests_by(i), str(item)))
+		if more > 0:
+			out[item] = more
+	return out
+
+
+## Every row, whether player i has held what it takes or not.
+func all_keys(kind: String, i: int, page := "") -> Array:
 	if RECIPES.has(page):
 		kind = page               # (a page that is a list of its own: the workbench's "build", base building)
 	elif page != "":
@@ -551,17 +590,18 @@ func why_not(i: int, key: String) -> String:
 	if str(r["gives"]) == "bars" and bag.count(str(r["id"])) < 1:
 		return "It is not in your inventory. A worn piece must be taken off first."
 	for item in needs:
-		if bag.count(str(item)) < int(needs[item]):
+		var there := have(i, str(item))
+		if there < int(needs[item]):
 			if str(item) == "wood" and _station_of(key) == "smelter":
-				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), bag.count("wood")]      # (base building: the smelter burns wood)
-			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), bag.count(str(item))]
+				return "It needs fuel: %d wood (you have %d)." % [int(needs[item]), there]      # (base building: the smelter burns wood)
+			return "You need %d %s (you have %d)." % [int(needs[item]), Bag.name_of(str(item)).to_lower(), there]
 	if str(r["gives"]) in ["item", "bars"]:
 		# Room for it once what it takes has come out.
 		var after := Bag.new()
 		after.pack = bag.pack
 		after.set_data(bag.data())
 		for item in needs:
-			after.take(str(item), int(needs[item]))
+			after.take(str(item), mini(int(needs[item]), after.count(str(item))))
 		var what := str(r["bar"]) if str(r["gives"]) == "bars" else str(r["id"])
 		if after.room(what) < int(r.get("n", 1)):
 			return "There is no room in your inventory."
@@ -577,8 +617,9 @@ func make(i: int, key: String) -> String:
 	var r := recipe(key)
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
+	var near := chests_by(i)
 	for item in needs:
-		bag.take(str(item), int(needs[item]))
+		Near.take(_loot(), near, bag, str(item), int(needs[item]))
 	var id := str(r["id"])
 	match str(r["gives"]):
 		"item":
