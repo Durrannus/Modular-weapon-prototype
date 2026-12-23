@@ -87,7 +87,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Gear := preload("res://scripts/highlands/gear.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
-const Events := preload("res://scripts/highlands/events.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
@@ -675,6 +675,9 @@ func on_equipment(i: int) -> bool:
 	return is_open(i) and v.chest < 0 and v.page == 1
 
 
+const NUM_ROWS := 11                 # lines of numbers that fit under each other, starting level with the weapon's name
+
+
 ## Player i's numbers on the Character page, in three groups: [[title, [[name, value], ...]], ...].
 func stat_groups(i: int) -> Array:
 	var p = players[i]
@@ -706,7 +709,11 @@ func stat_groups(i: int) -> Array:
 		journey.append(["Level", "%d, %d perk%s" % [int(levels.level), learnt, "" if learnt == 1 else "s"]])
 	var loot = game.get("loot") if game != null else null
 	if loot != null and i < loot.purses.size():
-		journey.append(["Ember hearts", "%d of %d" % [int(loot.purses[i].hearts), Events.HEARTS_MOST]])     # (version 74)
+		if int(loot.purses[i].hearts) > 0:
+			journey.append(["Ember hearts", "%d, +%d health" % [int(loot.purses[i].hearts), roundi(float(loot.purses[i].hearts) * EmberFall.HEART_HEALTH)]])     # (an older version's: ember_fall.gd)
+	var sparks = game.get("sparks") if game != null else null
+	if sparks != null:
+		journey.append(["Forge Sparks", "%s at this forge" % (str(int(sparks.given)) if int(sparks.given) > 0 else "none")])
 	journey.append(["Accessories", "%d in use" % (gear.kits[i].worn as Array).size()])
 	if loot != null and i < loot.purses.size():
 		journey.append(["Coins", str(int(loot.purses[i].coins))])
@@ -2194,8 +2201,9 @@ func _draw_plain_character(i: int) -> void:
 	# The numbers, in three groups.
 	var nx := r.position.x + 290.0
 	var nw2 := r.end.x - 15.0 - nx
-	var ny := r.position.y + 36.0
-	for group in stat_groups(i):
+	var groups := stat_groups(i)
+	var ny := numbers_top(r, groups)
+	for group in groups:
 		Plain.heading(root, Vector2(nx + 6.0, ny), str(group[0]))
 		ny += 12.0
 		for line in group[1]:
@@ -2205,6 +2213,15 @@ func _draw_plain_character(i: int) -> void:
 		ny += 5.0
 	Plain.cursor(root, eq_rect(i, v.eq))
 	Plain.prompts(root, Vector2(r.position.x + 14.0, r.end.y - 20.0), _prompt_items(str(hints_of(i)[1]), players[i].input.on_pad()))
+
+
+## Where the numbers begin: level with the weapon's name, or a line higher for every line past NUM_ROWS, so that the
+## last one never reaches the bar and the forge spirit under it (version 146: the Forge Sparks' line pushed "Coins" onto it).
+static func numbers_top(r: Rect2, groups: Array) -> float:
+	var rows := 0
+	for group in groups:
+		rows += (group[1] as Array).size()
+	return r.position.y + 36.0 - 12.0 * float(maxi(rows - NUM_ROWS, 0))
 
 
 ## The open chest's inventory, at the right of player i's screen: its name, how full it is, and what is in it for

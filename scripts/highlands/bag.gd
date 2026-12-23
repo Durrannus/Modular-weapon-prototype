@@ -45,7 +45,7 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
 	"hide_small": "Small hide", "hide_large": "Large hide", "gut": "Gut", "goat_horn": "Goat horn", "feather": "Ptarmigan feather", "goat_rug": "Goat-hide rug",
 	"horn_body": "Warhorn body", "horn_bell": "Warhorn bell", "horn_mouthpiece": "Warhorn mouthpiece", "chest": "Chest",
-	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "keepers_tongs": "Keepers' tongs", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
+	"twice_thread": "Twice thread", "cellar_key": "Cellar key", "keeper_journal": "Keeper's journal", "keepers_tongs": "Keepers' tongs", "forge_spark": "Forge Spark", "meat": "Raw meat", "bone": "Bone", "shovel": "Shovel",
 	"page_gorge": "Page from the gorge", "page_fault": "Page from the Fault", "page_body": "Keeper's last page",
 	# Base building's pieces (build_pieces.gd): made at the workbench, placed from the bar.
 	"wall_wood": "Wooden wall", "wall_stone": "Stone wall", "floor_plank": "Plank floor", "floor_stone": "Stone floor", "door_wood": "Wooden door",
@@ -92,6 +92,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
 	"page_fault": "If they ask who put it to sleep, tell them it was us. It is painted on a wall in the Greenwood, robes and all. I am too old for that road. I will sit down in the rocks {way}.",
 	"page_body": "It was the right thing. I have told myself so every night since. If you think us cruel, go and look at the wall in the Greenwood before you light it again.",
+	"forge_spark": "A Forge Spark, out of the rock. Hand it in at its own world's forge, and everyone chooses a lasting boost.",     # (forge_sparks.gd)
 	# The Hound Den (den.gd, nib.gd).
 	"meat": "From a rock hare or a mountain goat. A hungry animal would follow you for it.",
 	"bone": "A loose bone from the Hound Den. A hungry animal would follow you for it.",
@@ -122,14 +123,14 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"swiftfoot": "Put it on the bar and drink it: you walk a little faster for a few minutes.",
 	"ironhide": "Put it on the bar and drink it: hits hurt you a little less for a few minutes.",
 	"mending": "Put it on the bar and drink it: your health comes back slowly for a few minutes.",
-	"night_eye": "Put it on the bar and drink it: the map clears farther round you for a few minutes."}
+	"night_eye": "Put it on the bar and drink it: for a few minutes you clear more of the map and see a Forge Spark from farther."}
 ## Things that are used up from the hotbar (version 70), not listed with the materials: what each is called is in
 ## NAMES. They stack to POTIONS (Claude's choice: few enough that each one matters). A chest (version 97) is used from
 ## the bar too, to put it down, and stacks as materials do.
 const USED := ["potion", "swiftfoot", "ironhide", "mending", "night_eye"]
 const POTIONS := 10
 ## Boss things (version 97): the Rusted Warhorn's pieces. One to a slot, with the double gold edge.
-const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body", "keepers_tongs"]
+const BOSS := ["horn_body", "horn_bell", "horn_mouthpiece", "twice_thread", "cellar_key", "keeper_journal", "page_gorge", "page_fault", "page_body", "forge_spark", "keepers_tongs"]
 
 ## Until backpacks can be made (Pip sews the first from hides, and there are no hides yet), the lab says which one
 ## everybody carries: the larger of this and the character's own counts.

@@ -18,7 +18,7 @@ extends Node2D
 ## Claude's choices: every number here, how long a potion lasts, that different potions work side by side, that the
 ## bottle is used up, that one press fills every bottle you carry, where the moss grows, that time stands still for a
 ## potion while you are down. The healing potion is its own thing and keeps its own wait.
-## Not here: Night-eye showing a Forge Spark's glow (there are no Forge Sparks in the game yet).
+## Night-eye shows a Forge Spark's glow from farther off too: forge_sparks.gd asks `time_left`.
 
 const Art := preload("res://scripts/art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -86,6 +86,11 @@ func time_left(i: int, id: String) -> float:
 	return float((left[i] as Dictionary).get(id, 0.0)) if i >= 0 and i < left.size() else 0.0
 
 
+## How long a potion works in player i: a Forge Spark's boost at this world's forge makes it longer (forge_sparks.gd).
+func lasts(i: int) -> float:
+	return float(LASTS) * (float(game.sparks.lasting(i)) if game != null and "sparks" in game and game.sparks != null else 1.0)
+
+
 func works(p, id: String) -> bool:
 	return time_left(players.find(p), id) > 0.0
 
@@ -97,12 +102,12 @@ func drink(i: int, id: String) -> bool:
 		return false
 	var p = players[i]
 	var h = tools.hands[i]
-	if time_left(i, id) > float(LASTS) - FULL_ENOUGH:
+	if time_left(i, id) > lasts(i) - FULL_ENOUGH:
 		tools._tell(p, h, "Still working", true)
 		return false
 	if not h.bag.take(id, 1):
 		return false
-	left[i][id] = float(LASTS)
+	left[i][id] = lasts(i)
 	p._label(Bag.name_of(id).trim_suffix(" potion").to_upper(), COLOURS[id])
 	Sfx.play(game, "pickup", -8.0, 1.4)
 	h.gained[id] = tools.clock
@@ -419,4 +424,4 @@ func set_data(i: int, d: Dictionary) -> void:
 		for id in KINDS:
 			var s = (d["brews"] as Dictionary).get(id)
 			if (s is float or s is int) and float(s) > 0.0:
-				left[i][id] = minf(float(s), float(LASTS))
+				left[i][id] = minf(float(s), float(LASTS) * 2.0)     # (a lasting boost may have made it longer)

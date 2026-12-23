@@ -120,6 +120,16 @@ static func cursor(ci: CanvasItem, r: Rect2, col := SEL) -> void:
 	box(ci, r.grow(1.0), 10, Color(col, 26.0 / 255.0), Color(col, 220.0 / 255.0), 2)
 
 
+## One row of a list on a dark plate (the stations, the shop, the forge's hall, the waystones): the old well, and round the
+## one the cursor is on the same pale gold frame as everywhere else. (Until version 145 it was a glowing orange frame;
+## orange is for legendary things alone.) False if the picture is missing.
+static func row(ci: CanvasItem, r: Rect2, on: bool) -> bool:
+	var drawn := Art.draw_nine(ci, "swing/ui/well.png", r, 3)
+	if on:
+		box(ci, r, 4, Color(SEL, 26.0 / 255.0), Color(SEL, 220.0 / 255.0), 2)
+	return drawn
+
+
 ## A soft dark shade (behind words on the world: the goal), its edge faded over a few dots.
 static func shade(ci: CanvasItem, r: Rect2, alpha := 90.0 / 255.0, soft := 4) -> void:
 	for k in soft:

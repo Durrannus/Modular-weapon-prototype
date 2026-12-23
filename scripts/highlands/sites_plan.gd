@@ -84,8 +84,6 @@ static func stamp(map: LandMap, plan: Dictionary) -> void:
 		map.keeps.append(Rect2i(t.x - 1, t.y - 2, 3, 2))
 
 
-
-
 ## The flowers that grew where something lies now are gone for good: nobody picks one out of a hut's floor. No drift of
 ## wild plants is painted there either (`LandMap.tidy`). After a save's
 ## changes, which bring their own picked flowers.
@@ -106,6 +104,18 @@ static func trample(map: LandMap, plan: Dictionary) -> void:
 					now[LandMap.plant_key(int(c[0]), int(c[1]))] = LandMap.NEVER
 	map.picked = now
 	map.tidy = tidy
+
+
+## The ground of all of them for others to keep off (the Forge Sparks' pockets, which lie in the rock beside open ground):
+## [tile, how many tiles from it].
+static func clear_of(plan: Dictionary) -> Array:
+	var out: Array = []
+	for s in plan.get("sites", []):
+		var r := ground(s["kind"], s["tile"], s["flip"])
+		out.append([r.get_center(), float(maxi(r.size.x, r.size.y)) * 0.5 + 4.0])
+	for s in plan.get("streams", []):
+		out.append([(s["tile"] as Vector2i) - Vector2i(0, 1), 7.0])      # (the rock face the water comes out of)
+	return out
 
 
 ## What the world's save keeps: plain numbers.

@@ -83,6 +83,7 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
@@ -536,12 +537,15 @@ static func _build_rows() -> void:
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "Between two events, at most", "events:EVERY_MAX", "s", 10.0, 30.0, 1800.0)
 	_add(p, g, "What a rockslide does to you", "events:SLIDE_HIT", "n", 1.0, 0.0, 40.0)
-	_add(p, g, "Nights the embers fall", "events:EMBER_NIGHTS", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "Embers in a fall", "events:EMBERS", "n", 1.0, 1.0, 12.0)
-	_add(p, g, "Memory an ember gives everybody", "events:EMBER_MEMORY", "n", 1.0, 0.0, 100.0)
-	_add(p, g, "Embers for an Ember heart", "events:EMBERS_FOR_HEART", "n", 1.0, 1.0, 20.0)
-	_add(p, g, "Health an Ember heart adds", "events:HEART_HEALTH", "n", 1.0, 1.0, 50.0)
-	_add(p, g, "Ember hearts a character can have", "events:HEARTS_MOST", "n", 1.0, 0.0, 20.0)
+	g = "Embers at night"
+	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
+	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
+	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
+	g = "Forge Sparks: each boost gives"
+	_add(p, g, "More health", "forge_sparks:HEALTH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More mana", "forge_sparks:MANA", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "More arrows (of the bow's own, 1 at least)", "forge_sparks:ARROWS", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Potions last longer", "forge_sparks:LASTING", "%", 0.01, 0.0, 1.0)
 	g = "The snow round the Hound Den"
 	_add(p, g, "How far it reaches (tiles, 0 = no snow)", "snow:REACH", "n", 5.0, 0.0, 300.0)
 	_add(p, g, "How wide its thinning edge is (tiles)", "snow:EDGE", "n", 1.0, 1.0, 40.0)

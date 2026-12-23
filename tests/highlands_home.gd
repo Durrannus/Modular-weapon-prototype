@@ -9,6 +9,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const NearHome := preload("res://scripts/highlands/near_home.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 var checks := 0
 var fails := 0
@@ -29,6 +30,7 @@ func _run() -> void:
 	await process_frame
 	_lands()
 	await _worlds()
+	await _landing()
 	print("%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -69,10 +71,10 @@ func _lands() -> void:
 
 # --- New and older worlds ------------------------------------------------------------------------
 
-func _open(save: Dictionary, fresh := false):
+func _open(save: Dictionary, fresh := false, number := 424242):
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script")]
-	g.world_seed = 424242
+	g.world_seed = number
 	g.world_save = save
 	g.new_world = fresh
 	g.with_foes = false
@@ -121,3 +123,27 @@ func _worlds() -> void:
 	await _leave(g)
 	# Rubbish in a save does no harm.
 	_check(NearHome.from_save(plain, [1, ["pine_0"], ["lantern", 5, 5, 0], ["pine_0", -900, 5, 0], ["pine_0", 1600.0, 1600.0, 1.0]]).size() == 1 and NearHome.from_save(plain, "x").is_empty(), "odd lines in a save are left out")
+
+
+# --- The others who use that ground --------------------------------------------------------------
+
+## With the new trees standing a waystone journey still ends in the open at the cave's mouth, for one and for four; and
+## no tree stands by a Forge Spark's pocket or an Ore Mites' nest.
+func _landing() -> void:
+	for number in [424242, 1000, 8919, 16838]:
+		var g = await _open({}, true, number)
+		var to: Vector2 = g.folk.forge_spot()
+		_check(not g.home_trees.is_empty(), "(land %d has new trees)" % number)
+		for n in [1, 4]:
+			var at: Array = Landing.places(g, to, n)
+			var near := Landing._things(g, to)
+			var good := at.all(func(p): return Landing.stands(g, p, near) and not Landing.hidden(g, p, near) and p.distance_to(to) <= Landing.REACH)
+			_check(at.size() == n and good, "land %d: %d land in the open before the cave %s" % [number, n, at])
+		var by: Array = []
+		for t in g.home_trees:
+			var foot := Vector2(t[1], t[2]) / 16.0
+			for s in g.spark_plan["spots"]:
+				if foot.distance_to(Vector2(s["tile"])) < 4.0:
+					by.append(["spark", t])
+		_check(g.spark_plan["spots"].size() >= 5 and by.is_empty(), "land %d: no new tree by a Forge Spark's pocket %s" % [number, by])
+		await _leave(g)

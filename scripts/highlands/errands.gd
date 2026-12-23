@@ -85,6 +85,11 @@ func at() -> Vector2:
 	return (Vector2(spot) + Vector2(0.5, 0.75)) * TILE
 
 
+## The ground the tongs may lie on, for others to keep off (the Forge Sparks' pockets): [[tile, how many tiles from it]].
+static func clear_of(m: LandMap) -> Array:
+	return [[Vector2i(m.sites["quarry"]["at"]), float(FAR) + 4.0]] if m.sites.has("quarry") else []
+
+
 ## A tile of the Quarry's own ground with room round it, clear of everything there: the furthest from its middle.
 func _find() -> Vector2i:
 	if not map.sites.has("quarry"):

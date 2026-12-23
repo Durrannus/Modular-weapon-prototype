@@ -170,6 +170,8 @@ func _blade() -> void:
 	_check(spread, "around the enemy it hit")
 	# What they do: worked out over many, each no more than a tenth of a swing, and no rune goes off.
 	await _clear()
+	while not _rocks().is_empty():          # (the swing's own rocks still lying there would be counted with these)
+		await _frames(1)
 	e = _slime(Vector2(40, 0))
 	var before: int = p.rune_queue.size()
 	var n := 0

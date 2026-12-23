@@ -124,6 +124,7 @@ func _sounds() -> void:
 	_check("The rocks are heard when they fall", absf(float(by["rockfall"][0]) - (Boat.BEACH + Boat.FALLS)) < 0.1)
 	_check("The near thunder cracks on the first flash", absf(float(by["thunder_near"][0]) + 0.19 - (Boat.STORM + Boat.FLASHES[0])) < 0.05)
 	_check("The calm sea has faded by the time of the storm", Sounds.loudness(by["sea_calm_loop"], 16.5) == 0.0 and Sounds.loudness(by["sea_calm_loop"], 10.0) == 1.0)
+	_check("The hull's strike is 2 dB under its file, so all of it together stays under full loudness", is_equal_approx(Sounds.loudness(by["hull_crash"], 22.3), db_to_linear(-2.0)))
 	_check("The storm has faded on the beach", Sounds.loudness(by["storm_loop"], 23.7) == 0.0 and Sounds.loudness(by["storm_loop"], 20.0) == 1.0)
 	var node: Node = Sounds.new()
 	root.add_child(node)

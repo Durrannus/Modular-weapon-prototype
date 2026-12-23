@@ -162,6 +162,12 @@ func _plans() -> void:
 				if not m.walkable(t.x, t.y):
 					wet.append("over rock at %s" % t)
 		_check(wet.is_empty() and g.sites_plan["streams"].size() >= 4, "world %d: %d streams, each out of a rock face onto open ground, none near the forge %s" % [s, g.sites_plan["streams"].size(), wet.slice(0, 3)])
+		var by: Array = []
+		for o in SitesPlan.clear_of(g.sites_plan):
+			for x in g.spark_plan["spots"]:
+				if Vector2(x["tile"]).distance_to(Vector2(o[0])) < o[1]:
+					by.append([x["tile"], o[0]])
+		_check(by.is_empty() and g.spark_plan["spots"].size() >= 8, "world %d: no Forge Spark's pocket by any of them %s" % [s, by])
 		g.free()
 	var a = Highlands.new()
 	var b = Highlands.new()
@@ -333,6 +339,15 @@ func _saved() -> void:
 	await _frames(3)
 	_check(g.sites_plan["sites"].size() >= 6 and g.sites_plan["streams"].size() >= 4, "an older world is given them too (%d sites, %d streams)" % [g.sites_plan["sites"].size(), g.sites_plan["streams"].size()])
 	_check(not g.sites_plan["sites"].any(func(x): return SitesPlan.ground(x["kind"], x["tile"], x["flip"]).has_point(t + Vector2i(0, -1))), "but none on ground that was worked already")
+	await _end(g)
+	# A world from before there were streams, with a Forge Spark buried in the rock that one comes out of now.
+	old = was.duplicate(true)
+	var face: Vector2i = Vector2i(int(was["sites"]["streams"][0][1]), int(was["sites"]["streams"][0][2])) - Vector2i(0, 2)
+	old["sparks"]["spots"][1] = [face.x, face.y, 0]
+	g = _game(WORLD, 1, old)
+	await _frames(3)
+	var lies: Vector2i = g.sparks.spots[1].tile
+	_check(lies.distance_to(face) > 4.0 and SitesPlan.clear_of(g.sites_plan).all(func(o): return Vector2(lies).distance_to(Vector2(o[0])) >= o[1]), "a Forge Spark buried where a stream comes out now lies somewhere else (%s)" % lies)
 	await _end(g)
 
 

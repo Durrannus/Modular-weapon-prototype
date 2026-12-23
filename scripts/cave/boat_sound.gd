@@ -2,7 +2,7 @@ extends Node
 ## What the new opening sounds like (boat_intro.gd; Darren, 23 December, on its film: "needs better sound effects and
 ## visuals. And maybe some background low volume music"). Each shot has its own sounds, over one quiet piece of music.
 ## The files and their times are the sound thread's (art/sounds/opening/, its cue sheet in CUES): they are mixed already,
-## so every one plays at its own loudness. The sounds are on the Sounds slider, the music on the Music slider.
+## so every one plays at its own loudness (but for SOFTER). The sounds are on the Sounds slider, the music on the Music slider.
 ##
 ## cave_ui.gd makes one with the film, tells it the time (`tick`) and lets it go at the end (`leave`): it fades and frees
 ## itself, so nothing is cut off when somebody skips.
@@ -26,6 +26,9 @@ const CUES := [
 	[29.6, "coals_flare", 0.0, 0.0, 0.0, false],
 	[31.8, "chains", 0.0, 0.0, 0.0, false],
 ]
+## Played quieter than its file (decibels): with the storm, the wave and the music under it, the hull's strike touched full
+## loudness (the Overseer, 23 December), and could have crackled.
+const SOFTER := {"hull_crash": -2.0}
 const MUSIC := "music_opening"
 const SKIPPED := 1.2           # seconds everything takes to die away when the opening is skipped
 const ENDED := 1.0             # ... and what still goes on when it ends by itself (the last sound runs out)
@@ -62,11 +65,11 @@ func tick(t: float) -> void:
 			(playing[c[1]] as AudioStreamPlayer).volume_linear = loudness(c, t)
 
 
-## How loud a cue is `t` seconds into the film, 0 to 1.
+## How loud a cue is `t` seconds into the film, 0 to 1 (its file's own is 1).
 static func loudness(c: Array, t: float) -> float:
-	var v := 1.0
+	var v := db_to_linear(float(SOFTER.get(c[1], 0.0)))
 	if float(c[4]) > 0.0:
-		v = clampf((t - float(c[0])) / float(c[4]), 0.0, 1.0)
+		v *= clampf((t - float(c[0])) / float(c[4]), 0.0, 1.0)
 	if float(c[2]) > 0.0:
 		v *= clampf(1.0 - (t - float(c[2])) / float(c[3]), 0.0, 1.0)
 	return v

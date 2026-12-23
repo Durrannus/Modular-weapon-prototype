@@ -98,6 +98,9 @@ const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
+const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
+const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const CaveUi := preload("res://scripts/cave/cave_ui.gd")
@@ -164,6 +167,9 @@ var brews                       # the brewed potions, filling bottles, moor moss
 var waystones                   # the keepers' waystones but the Watchpost's, and the journeys' list (waystones.gd); null online
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
+var spark_plan := {}             # where this land's Forge Sparks may lie (spark_plan.gd)
+var sparks                      # the Forge Sparks (forge_sparks.gd)
+var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
 var crown                       # Rattlecrown's fight, the Scrapyard gate and the Rusted Warhorn (crown.gd); null online
 var crown_plan := {}            # where his Throne Room, the way to it and the gate are on this land (crown_plan.gd)
@@ -336,6 +342,8 @@ func lay_land() -> void:
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
+	if not Net.online():
+		spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -360,6 +368,52 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
+
+
+## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
+## sites, the streams' falls and the keepers' tongs. (Granite is on the land by
+## then: spark_plan.gd keeps off it by itself.)
+func _spark_clear(chest_tiles: Array) -> Array:
+	var out: Array = chest_tiles.duplicate()
+	for c in den_plan.get("caches", []):
+		if c is Vector2i:
+			out.append(c)
+		elif c is Dictionary and c.get("tile") is Vector2i:
+			out.append(c["tile"])
+	for t in FaultPlan.ways(fault_plan):
+		out.append([t, 4.0])                 # (the crack, its rockfall and the altar ground)
+	if deep_plan.get("ok", false):
+		out.append([deep_plan["middle"], DeepPlan.ROUND + float(DeepPlan.RING) + 5.0])     # (the Wyrm's round and its shell)
+		out.append([deep_plan["front"], 8.0])        # (before the sealed shaft)
+		for t in deep_plan["way"]:
+			out.append([t, 6.0])
+	out.append_array(SitesPlan.clear_of(sites_plan))          # (the small sites and the streams' falls)
+	out.append_array(Errands.clear_of(map))           # (the keepers' tongs)
+	return out
+
+
+## The Forge Sparks and the ember fall (scripts of their own): made once everybody has their hands.
+func _add_sparks() -> void:
+	if Net.online():
+		return
+	sparks = ForgeSparks.new()
+	sparks.name = "ForgeSparks"
+	sparks.game = self
+	sparks.map = map
+	sparks.land = land
+	sparks.world = world
+	sparks.players = players
+	add_child(sparks)
+	sparks.setup(spark_plan, world_save.get("sparks"), not relaid)
+	sparks.arrive()
+	ember_fall = EmberFall.new()
+	ember_fall.name = "EmberFall"
+	ember_fall.game = self
+	ember_fall.map = map
+	ember_fall.world = world
+	ember_fall.players = players
+	ember_fall.on = with_events
+	add_child(ember_fall)
 
 
 func _ready() -> void:
@@ -745,6 +799,7 @@ func _ready() -> void:
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	if watchpost != null:
 		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
+	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_now)
@@ -828,6 +883,8 @@ func _exit_tree() -> void:
 func dug_at(tile: Vector2i) -> void:
 	if homes != null:
 		homes.dug(tile)            # (a covering on the rock, and the torches on it, drop as items: base building)
+	if sparks != null:
+		sparks.dug(tile)
 	var v := map.veil_at(tile.x, tile.y)
 	if v >= 0:
 		find_room(v)
@@ -1025,6 +1082,8 @@ func _world_now() -> Dictionary:
 		world_save.merge(deep.world_data(), true)
 	if pages != null:
 		world_save.merge(pages.world_data(), true)
+	if sparks != null:
+		world_save.merge(sparks.data(), true)
 	if sites != null:
 		world_save.merge(sites.world_data(), true)
 	if errands != null:
@@ -1191,12 +1250,20 @@ func _left_stick_down() -> bool:
 
 
 ## Is a screen open over the game (an inventory or a chest's, the whole map, the forge, Pip's shop)? Then the cave
-## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60).
+## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
+## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return in_the_dark() or (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
+
+
+## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
+func in_the_dark() -> bool:
+	return ui.fade > DARK_FROM or land != null and land.veiled() and land.cover() > DARK_FROM
+
+const DARK_FROM := 0.3
 
 
 var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
@@ -1288,6 +1355,8 @@ func forge_words(i: int) -> String:
 		return "Go down to the forge: an active stone to hand in"
 	if loot != null and loot.any_blank(i):
 		return "Go down to the forge: a blank stone to infuse"
+	if sparks != null and sparks.at_forge(i):
+		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
 	return "Go down to the forge"
 
 
@@ -1368,6 +1437,10 @@ func _physics_process(delta: float) -> void:
 		night.tick(delta)
 	if events != null:
 		events.tick(delta)
+	if ember_fall != null:
+		ember_fall.tick(delta)
+	if sparks != null:
+		sparks.tick(delta)
 	loot.tick(delta)
 	levels.tick(delta)
 	if gear != null:

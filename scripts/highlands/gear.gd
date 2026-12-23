@@ -32,7 +32,7 @@ extends Node
 
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
-const Events := preload("res://scripts/highlands/events.gd")
+const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Wares := preload("res://scripts/highlands/pips_wares.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -239,10 +239,10 @@ func refresh(i: int) -> void:
 	if i < 0 or i >= players.size() or not is_instance_valid(players[i]):
 		return
 	var p = players[i]
-	var hearts := 0                # Ember hearts (version 74, events.gd): health for good, kept in loot.gd's purse
+	var hearts := 0                # Ember hearts an older version of the game gave (ember_fall.gd): kept in loot.gd's purse
 	if game != null and game.loot != null and i < game.loot.purses.size():
 		hearts = int(game.loot.purses[i].hearts)
-	var want: float = (float(p.MAX_HP) + float(hearts) * Events.HEART_HEALTH) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
+	var want: float = (float(p.MAX_HP) + float(hearts) * EmberFall.HEART_HEALTH + (game.sparks.health(i) if game != null and "sparks" in game and game.sparks != null else 0.0)) * (float(Accessories.RATIONS_HEALTH) if has(i, "field_rations") else 1.0)
 	if not is_equal_approx(p.max_hp, want) and p.max_hp > 0.0:
 		var share: float = p.hp / p.max_hp
 		p.max_hp = want
