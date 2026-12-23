@@ -910,6 +910,8 @@ func welcome_text() -> String:
 	var kept := "A new land, laid out differently every time."
 	if not world_save.is_empty():
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
+	if Net.online():
+		kept = "A new land, for the two of you. Nothing is saved online yet: it is gone when you leave."
 	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it down the cave mouth to your forge: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
