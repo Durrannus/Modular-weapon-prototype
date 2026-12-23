@@ -446,3 +446,10 @@ func set_world_data(d: Dictionary) -> void:
 			if w is String:
 				taken[w] = true
 	_begin()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = taken.keys()
+	out.sort()
+	return out

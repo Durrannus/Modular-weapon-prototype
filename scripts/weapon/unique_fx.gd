@@ -51,6 +51,14 @@ func has(part: String) -> bool:
 	return p != null and str(p.weapon.get("unique", "")) == part
 
 
+## Online: what must be the same on both computers (README, "Playing online").
+func net_state() -> Array:
+	var out: Array = [golem_wait, target_t]
+	if is_instance_valid(golem):
+		out.append_array([golem.global_position, golem.mode, golem.t, golem.life, golem.rest])
+	return out
+
+
 ## Every tick.
 func tick(delta: float) -> void:
 	target_t = maxf(target_t - delta, 0.0)

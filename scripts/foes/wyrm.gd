@@ -685,3 +685,11 @@ func _draw() -> void:
 		var at := foot - global_position + Vector2(0, -z * WyrmArt.LIFT) + dir * Vector2(24, 17)
 		WyrmArt.bit(self, "blob_%d" % (int(anim_time * 10.0) % 4), at + Vector2(0, 4), Color.WHITE, 0.4 + 0.7 * mouth)
 
+
+## Online: what must be the same on both computers, on top of what every enemy tells (asked by deep_quarry.gd): where
+## it is in its moves, and the acid it has left.
+func net_state() -> Array:
+	var out: Array = [foot, z, gone, mode, mode_t, step, hops, hp, asleep]
+	for q in get_tree().get_nodes_in_group("acid_pools"):
+		out.append_array([q.global_position, q.wide, q.t, q.life])
+	return out

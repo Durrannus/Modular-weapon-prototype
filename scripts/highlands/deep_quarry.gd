@@ -317,3 +317,11 @@ func set_world_data(d) -> void:
 ## Is this ground the Deep Quarry's (build.gd: nothing is built on it)? The Bible: "No building in boss arenas."
 func holds(t: Vector2i) -> bool:
 	return ok() and Plan.grounds(plan).has(t)
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [stage, stage_t, beaten, away]
+	if is_instance_valid(wyrm):
+		out.append_array(wyrm.net_state())
+	return out

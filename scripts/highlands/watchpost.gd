@@ -925,3 +925,13 @@ func set_world_data(d) -> void:
 ## still about, and so whether the caravan is back in its camp.
 func arrive() -> void:
 	_start()
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	var out: Array = [state, beaten, pack_t, journal, door_found, ghost_seen, ghost_rest, _calm]
+	if cart.get("at") is Vector2:
+		out.append(cart["at"])
+	if not ghost.is_empty():
+		out.append_array([ghost.get("on"), ghost.get("at"), ghost.get("leg"), ghost.get("k"), ghost.get("stand"), ghost.get("alone")])
+	return out
