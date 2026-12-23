@@ -92,6 +92,7 @@ const DeepPlan := preload("res://scripts/highlands/deep_quarry_plan.gd")
 const DeepQuarry := preload("res://scripts/highlands/deep_quarry.gd")
 const PagesPlan := preload("res://scripts/highlands/pages_plan.gd")
 const NearHome := preload("res://scripts/highlands/near_home.gd")
+const WayThrough := preload("res://scripts/highlands/way_through.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 const Sites := preload("res://scripts/highlands/sites.gd")
 const Errands := preload("res://scripts/highlands/errands.gd")
@@ -356,6 +357,7 @@ func lay_land() -> void:
 		home_trees = NearHome.from_save(map, world_save.get("home_trees")) if fits else NearHome.trees(map, spoken)
 		NearHome.stand(map, home_trees)
 	NearHome.turn_heaps(map)
+	WayThrough.clear_boulders(map)          # (no boulder shuts a way that is open without it)
 	# The cows and the crows come off the land as well, and live on it (version 142, herd.gd). After the stamps, which
 	# keep clear of where they stand.
 	herd_plan = Herd.take(map)
