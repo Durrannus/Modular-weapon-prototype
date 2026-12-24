@@ -274,6 +274,10 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands (version 144): mend a waystone or travel from it, fill your bottles at a well or open water | E, when the prompt shows | A (Y with enemies after you) |
 | In the waystones' list, and on the forge's Forge Sparks page (version 145): choose, take it, leave | W / S, Enter or E, Backspace (or click a row, or "leave") | Stick or d-pad, A, B |
 | The Highlands (version 145): take a Forge Spark out of its ring of stones | E, when the prompt shows | A (Y with enemies after you) |
+| The Highlands, with two players (version 161): get a friend back up who is knocked out | Stand beside them and hold E for 3 seconds | Hold Y (A works too with nothing after you) |
+| The Highlands, with two players (version 161): give up when you are knocked out, and wake at the forge | Hold E for 1 second | Hold Y (A works too with nothing after you) |
+| The Highlands, with the Delver's Recall (version 161): send the Memory you carry to the forge | Stand still with nothing after you and nothing to use in reach, and hold E for 3 seconds | Hold Y |
+| The forge's role trees: learn a perk; forget them all | Enter or E; R | A; Y |
 | At the workbench (version 143): turn to its Building page and back | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
@@ -892,14 +896,24 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
-## Version 161 in short: small tidy-ups in the new menus (24 December)
+## Version 161 in short: the four role trees redone, and getting a friend back up (24 December)
+
+Darren went through every perk on 23 and 24 December. On the finished list, 24 December: *"Yes add them in"*.
+
+- **All four trees are new:** Warden, Striker, Mender and Delver, eight perks each, 32 in all. The bonuses are small, so that the gear and the parts still make the build: whatever perks add to your damage never comes to more than 20% together.
+- **One point a level, and level 15 is the last.** Two trees at most, and one capstone, which takes six points in its tree.
+- **An older character gets every point back once, free,** and is told so. The old perks are gone. An older world above level 15 comes down to 15 and keeps all its forge held.
+- **With two players, a friend can get you back up.** You lie there for 20 seconds. They stand beside you and hold Use for 3 seconds, and you stand up with 30% health and lose nothing. Hold Use yourself for a second to give up and wake at the forge. Alone, falling is as it was.
+- **The trees' screen has its old look in this version.** Its new one is drawn in two layouts, and is built once Darren has picked: https://claude.ai/artifact/TsgmrQ9Zqu4EAgPt8TBRVr
+- It is under "The role trees redone, and getting a friend back up" and "The Delver's perks", with what is Claude's choice in both.
+
+Small things in the menus of version 160, found when it was looked over and played by the test bot:
 
 - **The waystones' sheet and the map's tag show button pictures** where they had words like "A: go", so they read like every other menu, on a controller and on a keyboard.
 - **The smith's slips say which metal a part is made from** ("from tin", "from copper"), because the same bronze part can stand there twice.
 - **A station opens on a page that has something on it.** A new character's workbench opened on a page with nothing but "2 more"; it opens on the building page until you have held what the other one takes.
 - **The slip for what you have not found yet** says "Carry what one needs to see it."
 - **The paper map's land fades into the paper**, in brown. It ended in a dark blue edge. The brown and how far it fades are Claude's; the small map in the corner is as it was.
-- All of these were found when version 160 was looked over and played by the test bot.
 
 ## Version 160 in short: the forge, the stations and the shop redrawn (24 December)
 
