@@ -10,6 +10,7 @@ extends SceneTree
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
 ##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
+##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
@@ -26,6 +27,7 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Perks := preload("res://scripts/highlands/perks.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const TILE := 32.0
@@ -51,6 +53,7 @@ var done := {}                 # what this pretend player did: name -> how often
 var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
+var with_roles := false         # the role trees (`_roles`)
 var with_events := false        # the land's events, one after the other (`_events`)
 var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
 
@@ -75,6 +78,7 @@ func _initialize() -> void:
 			"screens": screens = true
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
+			"roles": with_roles = true
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -154,6 +158,8 @@ func _make_game(_mode: String) -> void:
 	session.sampling.connect(_watch)
 	if with_events:
 		_events()
+	elif with_roles:
+		_roles()
 	elif not bosses.is_empty():
 		_bosses()
 	elif screens:
@@ -193,6 +199,8 @@ func _step() -> void:
 	l.attack_pressed = false
 	l.dash_pressed = false
 	l.interact_pressed = false
+	l.interact_held = false
+	l.dash_held = false
 	l.reload_pressed = false
 	l.ability_held = [false, false, false]
 	l.ability_pressed = [false, false, false]
@@ -915,6 +923,61 @@ func _screens() -> void:
 		_count("rounds")
 
 
+# --- The role trees (after version 160) -----------------------------------------------------
+
+## Round after round: two whole trees each (never the same two for both), a fight with them, then one of the two falls and
+## the other gets them up, then both stand still until a Hearth would burn. A round has each weapon in turn.
+func _roles() -> void:
+	const TREE := ["warden", "striker", "mender", "delver"]
+	await _rest(60)
+	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	await _rest(30)
+	while not over:
+		Net.command(["test_level", 15])
+		await _rest(20)
+		for k in 2:
+			for id in Perks.TREE[TREE[(rounds + me + k) % 4]]:
+				Net.act(g.hall, "do_for", me, ["learn", id])
+				await _rest(4)
+		await _rest(20)
+		_count("perks learnt", (g.levels.perks[me] as Array).size())
+		await _fight(["goblins", "hounds"], ["sword", "hammer", "bow", "staff"][(rounds + me) % 4], true)
+		# Both to one place, and one of them falls.
+		var here: Vector2 = Vector2(g.map.spawn) * TILE + Vector2(-60.0 + 34.0 * me, 90.0)
+		await _go(here)
+		for k in 60 * 60:            # (one fight can be over long before the other)
+			if over or g.players[1 - me].global_position.distance_to(here) < 120.0:
+				break
+			await _step()
+		await _rest(60)
+		if me == rounds % 2:
+			Net.command(["test_fall"])
+		await _rest(20)
+		if me != rounds % 2:
+			for k in 200:
+				if g.players[1 - me].is_down:
+					break
+				await _step()
+			await _walk_to(g.players[1 - me].global_position, 34.0, 200)
+			for k in 260:
+				await _step()
+				if not g.players[1 - me].is_down:
+					_count("friends got up")
+					break
+				if me == 1 and rounds % 4 == 0:
+					session.local.dash_held = true
+				else:
+					session.local.interact_held = true
+		await _rest(260 if me == rounds % 2 else 30)
+		if _me().is_down:
+			_count("nobody came")
+		Net.command(["test_hurt_me", 0.5])
+		await _rest(720)
+		_count("warmed by a Hearth" if float(g.levels.mender.glow[me]) > 0.0 else "no Hearth")
+		rounds += 1
+		_count("rounds")
+
+
 # --- The land's events, together (version 155) ----------------------------------------------
 
 ## A rockslide comes down in front of one of the two and both dig at it; an ember falls beside the other and is fetched.
@@ -1223,6 +1286,12 @@ func _ordered(i: int, cmd: Array) -> bool:
 		"test_heal":
 			if not p.is_down:
 				p.hp = p.max_hp
+		"test_level":
+			g.levels.level = int(cmd[1])
+			g.levels.perks[i] = []
+		"test_hurt_me":
+			if not p.is_down:
+				p.hp = minf(p.hp, p.max_hp * float(cmd[1]))
 		"test_fall":
 			p.hp = 0.0
 			p._fall()
