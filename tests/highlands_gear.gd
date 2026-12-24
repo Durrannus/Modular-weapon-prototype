@@ -1374,7 +1374,7 @@ func _equipment() -> void:
 		ladder[Armour.make_of(id)] = int(ladder.get(Armour.make_of(id), 0)) + Armour.defence_of(id)
 	_check([Armour.defence_of("scrap_helm"), Armour.defence_of("scrap_jerkin"), Armour.defence_of("scrap_boots")] == [1, 2, 1]
 		and [Armour.defence_of("tin_helm"), Armour.defence_of("tin_mail"), Armour.defence_of("tin_boots")] == [2, 3, 1]
-		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
+		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 5, 2]
 		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
 	var worn_book: Dictionary = Art.json("body/worn/worn.json")
 	var body_book: Dictionary = Art.json("body/crew_a.json")

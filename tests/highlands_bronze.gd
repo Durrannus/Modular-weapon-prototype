@@ -92,11 +92,25 @@ func _pieces() -> void:
 		_check(Armour.make_of(id) == "bronze" and Armour.MADE.has(id) and not Armour.ORDER.has(id) and ItemArt.icon(id) != null
 			and ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s: made, not found, with its three pictures" % Armour.name_of(id))
 	_check(by == {"head": 5, "body": 2, "legs": 2}, "five helms, two bodies, two for the legs")
-	_check([Armour.defence_of("bronze_cuirass"), Armour.defence_of("bronze_legplates"), Armour.defence_of("bronze_scale_coat"), Armour.defence_of("bronze_leggings")] == [6, 3, 5, 2],
-		"the bodies and legs guard 6 and 3 close up, 5 and 2 from afar")
+	_check([Armour.defence_of("bronze_cuirass"), Armour.defence_of("bronze_legplates"), Armour.defence_of("bronze_scale_coat"), Armour.defence_of("bronze_leggings")] == [7, 4, 6, 3],
+		"the bodies and legs guard 7 and 4 close up, 6 and 3 from afar")
 	_check(Armour.defence_of("bronze_scale_coat") > Armour.defence_of("copper_mail"), "the dearer scale coat guards more than the copper breastplate")
 	for id in HELMS.values():
 		_check(Armour.defence_of(id) > Armour.defence_of("copper_helm") and Armour.defence_of(id) < Armour.defence_of("bronze_guard_helm"), "%s: more than copper's, less than the guard helm" % Armour.name_of(id))
+	# (Version 158: a fight turns on what you wear, so the numbers grew. The limit on all of it together must stay out of
+	# reach, or a better piece would do nothing.)
+	var most := 0
+	for head in Armour.PIECES:
+		for body in Armour.PIECES:
+			for legs in Armour.PIECES:
+				if [Armour.slot_of(head), Armour.slot_of(body), Armour.slot_of(legs)] == ["head", "body", "legs"]:
+					most = maxi(most, Armour.defence_of(head) + Armour.defence_of(body) + Armour.defence_of(legs))
+	_check(most == 17 and float(most) * Armour.DEFENCE_SHARE < Armour.DEFENCE_MOST - 0.001, "the best of everything takes %d%% off a hit, still under the most armour can (%d%%)" % [Armour.less(most), roundi(Armour.DEFENCE_MOST * 100.0)])
+	var copper: int = Armour.defence_of("copper_helm") + Armour.defence_of("copper_mail") + Armour.defence_of("copper_boots")
+	for kind in HELMS:
+		var near: bool = kind in ["sword", "hammer"]
+		var whole: int = Armour.defence_of(HELMS[kind]) + Armour.defence_of("bronze_cuirass" if near else "bronze_scale_coat") + Armour.defence_of("bronze_legplates" if near else "bronze_leggings")
+		_check(whole > copper, "a whole bronze set for the %s guards %d, copper's %d" % [kind, whole, copper])
 	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates") == ["Dodge length", "+25%"]
 		and ArmourGifts.row_of("bronze_leggings") == ["Dodges", "+1"] and ArmourGifts.row_of("bronze_cuirass").is_empty(), "each card says what it gives")
 
@@ -147,7 +161,7 @@ func _helms() -> void:
 		_check(g.gear.gift(p, {"crit": "crit", "knock": "knock", "reload": "reload", "mana": "mana_regen"}[what]) == 0.0, "  with a %s in hand it only guards" % other)
 	await _hold("sword")
 	_wear(["bronze_guard_helm", "bronze_cuirass", "bronze_legplates"])
-	_check(g.gear.defence(0) == 15, "the whole of it guards 15 (%d)" % g.gear.defence(0))
+	_check(g.gear.defence(0) == 17, "the whole of it guards 17 (%d)" % g.gear.defence(0))
 
 
 ## What a player's numbers are now: crit, knock, a reload's length, mana a second.

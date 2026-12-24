@@ -67,12 +67,14 @@ const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail"
 	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
 	"bronze_cuirass", "bronze_scale_coat", "bronze_legplates", "bronze_leggings"]
 
-## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95;
-## until then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
+## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 5, 2 (version 95,
+## copper's body 4 until 158; until then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
 static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
-	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2,
+	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 5, "copper_boots": 2,
 	"bronze_sword_helm": 4, "bronze_hammer_helm": 4, "bronze_bow_helm": 4, "bronze_staff_helm": 4, "bronze_guard_helm": 6,
-	"bronze_cuirass": 6, "bronze_scale_coat": 5, "bronze_legplates": 3, "bronze_leggings": 2}      # (bodies and legs: the Bible's, but the scale coat's 5, which was 4 there, no more than copper's; helms and that 5: Claude's)
+	"bronze_cuirass": 7, "bronze_scale_coat": 6, "bronze_legplates": 4, "bronze_leggings": 3}
+## (All Claude's since version 158, each body and leg piece of bronze and copper's body one more than before, so that a
+## fight turns on what you wear: Darren, 23 December. The Bible's were 6, 4, 3 and 2, the scale coat 5 here.)
 static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
 static var DEFENCE_MOST := 0.6        # and all of it together never more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)

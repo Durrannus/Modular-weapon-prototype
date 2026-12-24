@@ -685,7 +685,7 @@ func _anvil_pages() -> void:
 	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul") == Stations.BLUEPRINTS["bronze"], "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
 	g.loot.learn(0, "bronze")
 	_check(st.make(0, "bronze_maul") == "" and (g.owned[0] as Array).has("bronze_maul") and bag.count("bronze_bar") == 2, "once learned, four bronze bars make a bronze maul")
-	_check(st.text_of("copper_sabre").contains("Copper hits 10% harder than tin.") and st.text_of("copper_fork").contains("Half the staff's metal, the crystal the other half. Copper hits 10% harder than tin."), "what each says of its metal")
+	_check(st.text_of("copper_sabre").contains("Copper hits 20% harder than tin.") and st.text_of("copper_fork").contains("Half the staff's metal, the crystal the other half. Copper hits 20% harder than tin.") and st.text_of("bronze_maul").contains("Bronze hits 45% harder than tin."), "what each says of its metal")
 	_check(st.text_of("bronze_grip").begins_with("One seat. +4% attack speed.") and st.text_of("tin_knob").begins_with("No bonus.") and st.name_of("copper_weight") == "Copper Plain Weight" and not st.text_of("bronze_grip").contains("harder than tin"),
 		"a grip or a pommel-type part says what its own metal gives: \"%s\"" % st.text_of("bronze_grip").strip_edges())
 
