@@ -14,12 +14,13 @@ const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 
 # --- Numbers (the lab's) ---
-static var HP := 750.0
+static var HP := 1200.0             # (750 until version 158)
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
-# (Before what they wear and the player's own HURT_SHARE: in the best armour there is, plate of copper, a breach takes
-# about a quarter of their health, as the Bible says, and its head a fifth. In nothing, a third and a bit over a quarter.)
-static var TOUCH := 0.39             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.49            # what bursting up under somebody does
+# (Before what they wear and the player's own HURT_SHARE: in full bronze a breach takes about a quarter of their health,
+# as the Bible says, and its head a bit less; in copper over a quarter, in tin a third, in nothing two fifths. Version
+# 158; 0.39 and 0.49 until then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
+static var TOUCH := 0.55             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.58            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks

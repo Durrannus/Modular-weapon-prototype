@@ -588,6 +588,32 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## What you wear and wield decides a boss (version 158, 24 December)
+
+Darren, 23 December: *"I want the dodge to not be spammed like before so this is fine and the fight to rely more on the armour defence and weapon damage u have rather than being able to just dodge everything and it to be a hard fight for anyone not in bronze level gear"*, *"Change it as you see fit number wise, remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"* and *"Same with wyrm"*. **The aim is Darren's; every number here is Claude's.**
+
+| | Before | Now |
+| --- | --- | --- |
+| Copper weapons (a tin broadsword hits 5) | 5.5 | 6 (a fifth over tin) |
+| Bronze weapons | 6.25 | 7.25 (45% over tin) |
+| Copper breastplate | 4 | 5 |
+| Bronze cuirass, scale coat | 6, 5 | 7, 6 |
+| Bronze legplates, studded leggings | 3, 2 | 4, 3 |
+| The Shale Wyrm's health | 750 | 1200 |
+| Its breach, in whole tin, copper, bronze (close, from afar) | 28, 25, 21, 23% of your health | 33, 28, 22, 25% |
+| Its head, the same | 22, 20, 17, 18% | 32, 27, 21, 23% |
+
+Defence takes 3% off a hit a point: a whole tin set 18%, copper 30% (27), bronze for close fighting 45% (39) and from afar 39% (33). The best of everything, guard helm and all, takes 51%, under the 60% that armour can never pass.
+
+- **Found and unique parts follow their metal:** a bronze find hits as bronze does, a unique 15% over that. What a found grip leans to and the small stat of a found pommel stay as they were in every metal (`FOUND_SHARE`).
+- **Tin, scrap and wood are as they were.** Iron too: it is below bronze for now. It is only in the test arena, and gets its own number when its biome is built.
+- **Nothing about how a blow moves or warns has changed.**
+- **Measured before it was built:** an AI player, which plays worse than Darren, fought the Wyrm with this gear and with its numbers at and close to these (1100 to 1400 health): it won 0 of 5 in tin, 2 of 13 in copper and 8 of 12 in bronze, a win taking 3 to 6 minutes.
+
+**Rattlecrown is as he was**, 750 health and half as hard again in his red form, both Darren's own asks: better gear is what makes the difference. In whole bronze the AI player beat him in 1 of 8 fights with this gear, and in none of its fights at any level before it.
+
+Everything is in the lab as before (All weapons, Metal; Inventory; Bosses). Files: `swing_build.gd` `METALS`, `armour.gd` `DEFENCE`, `wyrm.gd`. Checks: `tests/highlands_deep.gd` (no blow of the Wyrm over half a full-health player's health in tin or a third in bronze), `tests/highlands_bronze.gd` (no set near the limit; each whole bronze set better than copper), `tests/weapon_types.gd`.
+
 ## The recorded sounds (version 157, 23 December)
 
 Darren: *"U can do sounds yes"*, and of which ones: *"You pick and I'll change if needed when testing"*. 68 sounds in 125
@@ -930,9 +956,9 @@ The base building thread made this on version 150.
 - **Bronze armour is made at the anvil**: five helms, two for the body, two for the legs. Pip has to teach you bronze first, for the goat-hide rug.
 - **A weapon's helm helps only with that weapon in hand**: the sword's gives more crits, the hammer's more knockback, the bow's a faster reload, the staff's faster mana. The guard helm just guards more.
 - **The studded leggings give a second dodge in a row.** The legplates make a dodge go a quarter further.
-- **The scale coat guards 5.** That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
+- **The scale coat guards 5** (6 since version 158, see "What you wear and wield decides a boss"). That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
 
-**Characters you already have** keep what they wear. The Shale Wyrm is not changed: a fight with it is about as long in bronze as in copper.
+**Characters you already have** keep what they wear. The Shale Wyrm was not changed in this version (it is since version 158).
 
 **Stand-in pictures:** the nine pieces' icons, in a browner bronze Darren has not seen. **Claude's numbers** are listed below and under "Choices made here that nobody has confirmed".
 
@@ -946,15 +972,16 @@ The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bro
 | --- | --- | --- | --- |
 | Sword, hammer, bow and staff helm | 4 | With that weapon in hand: 5 points more crit chance; 5% more knockback; 5% faster reload; 5% faster mana | 4 bronze bars, and a goat horn (sword, hammer) or a large hide (bow, staff) |
 | Guard helm | 6 | Any weapon | 4 bronze bars, a goat horn |
-| Cuirass | 6 | | 6 bronze bars, a goat horn |
-| Scale coat | 5 (Claude's; between copper's 4 and the cuirass) | | 6 bronze bars, a large hide |
-| Legplates | 3 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
-| Studded leggings | 2 | One more dodge in a row | 4 bronze bars, a large hide |
+| Cuirass | 7 | | 6 bronze bars, a goat horn |
+| Scale coat | 6 (between copper's 5 and the cuirass) | | 6 bronze bars, a large hide |
+| Legplates | 4 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
+| Studded leggings | 3 | One more dodge in a row | 4 bronze bars, a large hide |
 
-They break down for half their bars, as all armour does. Copper is 3, 4 and 2.
+They break down for half their bars, as all armour does. Copper is 3, 5 and 2. (These are version 158's numbers; in 151
+copper's body was 4 and bronze's bodies and legs 6, 5, 3 and 2.)
 
-The Shale Wyrm was tuned for copper plate and is not changed. Three fights each by the computer, seconds and health
-lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
+When this was built the Shale Wyrm was as it was made for copper plate. Three fights each by the computer then, seconds
+and health lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
 88 and 67, 87 and 46. So a fight is as long, and mostly costs less (three fights is few, so read them loosely).
 
 Files: `armour.gd` (the pieces), `armour_gifts.gd` (what they give; player code asks `gear.gift(p, what)`, and
@@ -1809,9 +1836,9 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 - **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
   over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
-- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it (in full copper plate).
+- **The weave.** Three times up and down again, winding after you. Its head takes about a fifth of your health in full bronze if you meet it, over a quarter in copper and a third in tin.
 - **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
-  quarter of your health if you are still in the ring.
+  quarter of your health in full bronze if you are still in the ring, a bit more in copper, a third in tin.
 - **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
   pool for six seconds that hurts a little while you stand in it. Then it hangs there, Open: hit its neck.
 - **Its end.** It drops and comes apart ring by ring.
@@ -2407,7 +2434,7 @@ Darren, 11 December, of the weapon parts art he had approved: **"Go"**, and **"M
 - **The four Highlands uniques** (legendary, orange) are in the game as parts with their approved looks: the **Faultline Blade** (a falchion), the **Cairn Head** (a maul), the **Cliffstone Limbs** (a recurve; they carry the old Shale Limbs' Volley trick and stand where the Shale Limbs stood, by the Gorge's cairn) and the **Geode Crystal**. (Since 23 December all four lie shuffled in ten chests, each with an effect of its own: see "The four unique weapons" above.)
 - **The approved art.** Every part reads its approved pictures: its icon in every tray and slot (the forge, the inventory, a chest's window, the anvil), with a soft glow in the slot behind a rare, an epic or a legendary one; the assembled weapon at the forge and on the Character page put together by the join rule (the parts fade 5 pixels into each other under one dark outline), each rare, epic or unique part's stretch of that outline in its rarity's colour with a soft glow round it; and small on the ground, lying across, in its beam.
 - **The lab's Drop parts page.** In the Highlands open the lab (L, or the pause menu's **Lab: change numbers**) and pick **Drop parts**: a button for every part, 299 of them. Each made part in tin, copper and bronze; each found part as a common one (white), a rare one (blue) and an epic one with each effect it can have (purple, one button an effect); the four uniques (orange). The part falls at your feet as loot; the lab stays open so you can drop several, and tells you what was rolled. Close the lab and pick them up with the interact button.
-- **What a part says.** At the forge a found head says its type in one short line, then its seats, its Power and its effect ("Huge, very slow blows with the widest sweep, and you walk slower. Two seats. Power 6.5. +25% damage to enemies with shields. Epic."): the type's own longer sentence ran off the plate. An epic's long name ("Heather-Wrapped Shaft of Restlessness") takes two lines there. In a chest's window and the inventory's foot a part says what it is first and keeps to the two lines there are ("Bow limbs. Two seats. Power 6.6. +25% damage to enemies with shields."); before, the words were cut off before the Power.
+- **What a part says.** At the forge a found head says its type in one short line, then its seats, its Power and its effect ("Huge, very slow blows with the widest sweep, and you walk slower. Two seats. Power 7.5. +25% damage to enemies with shields. Epic."): the type's own longer sentence ran off the plate. An epic's long name ("Heather-Wrapped Shaft of Restlessness") takes two lines there. In a chest's window and the inventory's foot a part says what it is first and keeps to the two lines there are ("Bow limbs. Two seats. Power 7.6. +25% damage to enemies with shields."); before, the words were cut off before the Power.
 - **The weapon at the forge stands on the anvil by what is really drawn.** A found pommel, weight or cap hangs further below its grip than the old ones, and a tall hammer or staff ran off the bottom of the screen; a rare or epic head's glow ran off the top. The weapon is now fitted by its own picture, glow and all, and a head too wide for the room beside the spirit's ring (a sledge, a warhammer) is drawn a size smaller so it no longer lies over a seat.
 - **A on a controller works in the lab and the pause menu.** It pressed nothing there before (Godot's own "accept" is keyboard only): the stick or the d-pad walks the buttons, **A** presses the one you are on, **B** leaves. So on the Steam Deck: Start, down to **Lab: change numbers**, A, down to **Drop parts**, A, right into the list, A on a part.
 - **Older saves.** A character's old parts become the nearest part there is now: the Ochre Sabre a Copper Sabre, the Brute's Slab a rare Greatsword, the Shale Limbs the Cliffstone Limbs, a wrapped grip the Tin Rope-Wrapped Grip, and so on; runes and threads stay in the seats that are left, the grip's first. A character coming up from the tutorial cave has its plain cave parts changed the same way as it arrives.
@@ -2671,7 +2698,7 @@ The fix list's group 6, item 20, and two things from the Overseer's look at vers
 - **Found parts.** The 29 parts in the Weapon Parts doc are in the game: 5 blades (the Copper Dirk, the Goblin Chopper, the Ochre Sabre, the Slinger's Needle, the Brute's Slab), 5 grips, 5 pommels, a bow's Goatsinew Limbs, 2 bow grips and 2 strings, 2 hammer heads (the Quarry Sledge, the Scrap Spiked Head), 2 hafts and a counterweight, the Geode staff head, 2 shafts and a cap. Each does what the doc says: quicker or slower swings, more or less damage, reach, crit, a harder shove, a finisher that shoves, stuns or comes quicker, a quicker dodge just after attacking, faster arrows, a bigger blast, mana back faster, and so on. Arrows and crystals are only ever made, never found.
 - **Where they are.** In the Highlands a chest holds one about one time in five (a named place's chest 3 in 5, a hidden room's 4 in 5; never the first chest). The common ones turn up most, the doc's "found" ones less, and the purple ones (the Brute's Slab, the Cliffbone Grip, the Cairnstone Pommel) only in a named place's chest or a hidden room's. A named place's chest holds that place's own part half the time (the Old Quarry the Ochre Sabre or the Quarry Sledge, the Roost the Slinger's Needle, the Gorge the Ochre Grip, the Den the Cliffbone Grip or the Houndtooth Pommel, the Cairns the Cairnstone Pommel, the Watchpost the Old Keeper's Shaft). An elite leaves one half the time, most often one of its own kind's (a Scrap Brute's chopper, slab, grip, pommel or spiked head; a slinger's needle or slingstone; a hound's hide, tooth, bone or leather).
 - **A damage roll.** Each player who finds a part gets it at the forge with a roll on its damage of their own, up to a tenth either way ("Found the Houndhide Grip (+6% damage)" on the screen). Found again, the better roll is kept. The roll is saved with the character, and the forge's words for a found part end with how rare it is and its roll ("An uncommon find: +6% damage."). In the test arena every found part is on the forge with no roll.
-- **A bow's and a staff's metal.** The Overseer decided that a bow's damage comes from the average of its limbs' metal and its arrows' metal, and a staff's from its head's and its crystal's. A copper bow with copper arrows hits a tenth harder than a tin one, like a copper sword; tin limbs with copper arrows half that. The forge's numbers show it when you point at a part (tin arrows on the iron bow: damage -0.7).
+- **A bow's and a staff's metal.** The Overseer decided that a bow's damage comes from the average of its limbs' metal and its arrows' metal, and a staff's from its head's and its crystal's. A copper bow with copper arrows hits a fifth harder than a tin one, like a copper sword (a tenth until version 158); tin limbs with copper arrows half that. The forge's numbers show it when you point at a part (tin arrows on the iron bow: damage -0.7).
 - **"need 3" at the anvil.** A row you have not got enough for says how many it takes of the first thing you are short of, where it was blank.
 
 **What is Claude's here:** the name Copper Dirk (the doc's Copper Dagger is the anvil's made one); each found part's metal, shape, seats and numbers where the doc says only "a little"; the chances (one in five, 3 in 5, 4 in 5, half for an elite, its own kind's 3 times in 5), the weights (common 10, found 2, purple 1: about 3 in 5 found parts are common ones) and half for a named place's own part; which elite leaves what; each player rolling their own, the better roll kept, rolls saved by part; "A common find / An uncommon find / A rare find" for the doc's common, found and purple; found end parts keeping the doc's good and bad (the rule that an end part costs a little is only for the made ones); the arena offering every found part; the stand-in pictures (each borrows a picture of its type). The average metal is the Overseer's decision, recorded as Claude's choice. They are also under "Choices made here that nobody has confirmed".
@@ -2695,7 +2722,7 @@ Version 103's pictures showed three small faults at the anvil, put right here. T
 The fix list's group 6 (items 17 to 19). Weapons in the Highlands are now made, not handed out: you start with tin and work up.
 
 - **A tin start.** A character made new on the Highlands' pick screen starts with the cave's four tin weapons: the tin broadsword with Whirlwind, the tin shortbow with Volley and tin arrows, the tin maul with Quake, and the tin apprentice staff with Lance and the tin crystal. At the forge that character owns only those parts and runes; everything else is found or made. The iron test kit (every part) stays in the test arena and the lab. **Characters saved before version 103 keep what they had** (the iron kit and every part), so Darren's own saves don't lose anything.
-- **Copper and bronze are metals.** A broadsword hits 5 in tin, **5.5 in copper** (a tenth harder), **6.25 in bronze** (a quarter harder than tin) and 7 in the test kit's iron; every shape scales the same way. The Bible says each metal adds about a quarter: done from tin that would put copper at 6.25 and bronze at 7.8, above the test kit's iron, so Claude kept the steps smaller until the Highlands' enemies are tuned for it. Both are in the lab (All weapons > Metal).
+- **Copper and bronze are metals.** A broadsword hits 5 in tin, **6 in copper** (a fifth harder), **7.25 in bronze** (nearly a half harder than tin); every shape scales the same way. (Since version 158; until then 5.5 and 6.25, smaller steps than the Bible's "about a quarter each".) The test kit's iron is 7, below bronze for now: it is only in the test arena, and gets its own number when its biome is built. Both are in the lab (All weapons > Metal).
 - **The anvil makes weapon parts.** Its screen has pages now, named on tabs across the top: **Armour, tools** (what it made before), **Swords** (dagger, sabre, broadsword, rapier, falchion and greatsword blades), **Bows** (shortbow, longbow, recurve and Hunter's limbs), **Arrows** (plain, broadhead, bodkin, fletched and barbed), **Hammers** (maul, warhammer, spiked and sledge heads), **Staffs** (apprentice, wand, rod and orb heads) and **Crystals** (point, cluster, shard, spike and ring). Each page lists every type in tin, then copper, then bronze; the bronze ones wait for Pip's bronze blueprint like the bronze tools. A blade takes 3 bars of its metal, a bow's limbs 2 bars and 2 wood, arrows 1 bar, 2 ptarmigan feathers and 1 wood, a hammer head 4 bars, a staff head 2 bars and 1 wood, a crystal 2 bars. A part is made once and is yours at the forge from then on, like a found one.
 - **Made parts have fixed numbers**: one rune seat each, and the damage of their metal and shape. (Found parts with a roll on their damage are the next version.) A bow's limbs and a staff's head are made in a metal too, but as before it is the arrows and the crystal that set how hard a bow or a staff hits, so a copper limb or staff head is only its look for now.
 - **Tin arrows moved from the workbench to the anvil** (the Arrows page), with the other arrowheads.
@@ -2703,7 +2730,7 @@ The fix list's group 6 (items 17 to 19). Weapons in the Highlands are now made, 
 
 **Buttons:** at the anvil, A / D or the left and right arrow keys turn the pages, or click a tab; on a controller the bumpers, the d-pad's left and right, or the stick pushed left or right. W / S, the d-pad's up and down or the stick choose a row as before.
 
-**What is Claude's here:** copper 5.5 and bronze 6.25 (smaller steps than the Bible's quarter); one seat on every made part; what each part takes; the pages' order and names; the tin start's runes (the cave's first rune for each weapon); only new characters getting it; arrows moving to the anvil; the bronze parts behind Pip's blueprint; the names (Copper Dagger, Tin Longbow, Copper Hunter's Bow, Bronze Spiked Hammer, Tin Wand Head, Copper Broadhead Arrows, Copper-bound Crystal, Bronze Cluster Crystal and so on); the stand-ins' colours. They are also under "Choices made here that nobody has confirmed".
+**What is Claude's here:** copper's and bronze's damage; one seat on every made part; what each part takes; the pages' order and names; the tin start's runes (the cave's first rune for each weapon); only new characters getting it; arrows moving to the anvil; the bronze parts behind Pip's blueprint; the names (Copper Dagger, Tin Longbow, Copper Hunter's Bow, Bronze Spiked Hammer, Tin Wand Head, Copper Broadhead Arrows, Copper-bound Crystal, Bronze Cluster Crystal and so on); the stand-ins' colours. They are also under "Choices made here that nobody has confirmed".
 
 **Not tried in play:** the Highlands' enemies were tuned against the iron kit, so with tin weapons fights will take longer; nothing has been re-tuned.
 
@@ -2809,7 +2836,7 @@ From Darren's test of version 92: "Armour equiped isnt showing on character". Ar
   | Tin mail | Tin breastplate | Body |
   | Copper mail | Copper breastplate | Body |
   Their icons are Art builder 2's new ones (plate, not rings; leg pieces, not boots). **A saved character keeps what it had:** boots worn on the feet come back as leg armour worn on the legs, and the ones in the bag are the same pieces.
-- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2. Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 9, a hit 27% smaller. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
+- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 5, 2 (the body 4 until version 158). Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 10, a hit 30% smaller. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
 - **The Character page's WORN is two by two now:** the head and the body, then the legs and the **boots**. Each place is a well with the piece's icon, or its faint outline when nothing is worn, and its name under it; the piece's name, how much it guards and what it is are in the foot when the cursor is on it. **The boots' place is for accessory boots,** one pair, never in the satchel. There are none in the game yet, so it stays empty.
 
 **Buttons:** none new. On the Character page the stick, the cross or the arrows move round the two by two: left from the head or the legs goes to the weapon, right from the weapon to the head.
@@ -3833,6 +3860,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
+**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; copper's breastplate 5, bronze's bodies 7 and 6, its legs 4 and 3; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
+
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
 **The recorded sounds (version 157).** Which takes are used, when each one plays, how loud it is, how many are heard at once and how far off: all Claude's (Darren: "You pick and I'll change if needed when testing"). Where they differ from the sounds' own notes is under "The recorded sounds".
@@ -3859,7 +3888,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
-**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
+**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars; all of these but the helms changed in version 158); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
 **The Bible's small missing things (version 150, 23 December).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 
@@ -3875,9 +3904,9 @@ These are Claude's, and Darren can overturn any of them.
   The smith: "Bring me a part and the metal, and I'll make it again in something better." "It would take less if I had the keepers' tongs. The last of them worked up at the old quarry. Nobody carried them home." "These are the ones. Look at that, they still close true." "I'll waste a third less with these in my hand."
   Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
-**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
+**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits were first counted in full copper plate (since version 158 in bronze); the old cave boss's music; every word on the screen and all the stand-in pictures.
 
-**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head (both in full copper plate; about a third and a bit over a quarter in nothing); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
+**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 70% more health for each extra player; its health and what its blows take (version 158's are below); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 
