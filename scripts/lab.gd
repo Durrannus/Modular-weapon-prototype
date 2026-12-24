@@ -1113,14 +1113,14 @@ static func _build_rows() -> void:
 	_add(p, g, "His arm catches you this near it", "rattlecrown:GRAB_CATCH", "d", 2.0, 10.0, 200.0)
 	_add(p, g, "The dive bends after you (degrees a second)", "rattlecrown:GRAB_TURN", "", 5.0, 0.0, 360.0)
 	_add(p, g, "He gives a grab up after this long", "rattlecrown:GRAB_CHASE", "s", 0.25, 0.5, 10.0)
-	_add(p, g, "The landing takes this share of your health", "rattlecrown:THROW_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "The landing takes this share of your health", "rattlecrown:THROW_SHARE", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "How far you are thrown", "rattlecrown:THROW_FAR", "d", 10.0, 40.0, 800.0)
 	_add(p, g, "On the floor after landing", "player:LAND_STUN", "s", 0.05, 0.0, 5.0)
 	g = "The ground pound"
 	_add(p, g, "Slams in one pound", "rattlecrown:POUND_SLAMS", "n", 1.0, 1.0, 12.0)
 	_add(p, g, "From slam to slam", "rattlecrown:POUND_GAP", "s", 0.02, 0.4, 5.0)
 	_add(p, g, "How fast a ring rolls out", "rattlecrown:RING_SPEED", "d", 5.0, 20.0, 600.0)
-	_add(p, g, "A ring takes this share of your health", "rattlecrown:RING_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A ring takes this share of your health", "rattlecrown:RING_SHARE", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "How wide each gap is (degrees)", "rattlecrown:RING_GAP", "", 1.0, 5.0, 90.0)
 	_add(p, g, "Phase 4: between a pair's two rings", "rattlecrown:PAIR_GAP", "s", 0.05, 0.3, 5.0)
 	_add(p, g, "Phase 4: the rings turn (degrees a second)", "rattlecrown:RING_SPIN", "", 1.0, 0.0, 180.0)
@@ -1192,9 +1192,9 @@ static func _build_rows() -> void:
 	g = "The acid"
 	_add(p, g, "It rears up this long before it spits", "wyrm:SPIT_TELL", "s", 0.05, 0.2, 5.0)
 	_add(p, g, "It hangs there afterwards (your time to hit it)", "wyrm:SPIT_OPEN", "s", 0.1, 0.1, 10.0)
-	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 1.0, 0.0, 1000.0)
+	_add(p, g, "What a gob does where it lands", "wyrm:BLOB_HURT", "", 0.1, 0.0, 1000.0)
 	_add(p, g, "A pool lies this long", "wyrm:POOL_LIFE", "s", 0.5, 1.0, 60.0)
-	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.5, 0.0, 100.0)
+	_add(p, g, "What a pool does each half second", "wyrm:POOL_HURT", "", 0.1, 0.0, 100.0)
 	g = "The Deep Quarry (Highlands)"
 	_add(p, g, "With nobody in there: back under after", "deep:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "Memory for each player when it falls", "deep:MEMORY", "", 10.0, 0.0, 5000.0)
