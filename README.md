@@ -588,6 +588,37 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The role trees redone, and getting a friend back up (built on version 160, 24 December)
+
+Darren went through every perk on 23 and 24 December and said of the finished list "Yes add them in". The agreed list is https://claude.ai/artifact/EJD5noVFGQpbFF7c6TiSpV and the words in the game are in `scripts/highlands/perks.gd`. This takes the place of the trees of versions 45, 53 and 54. His rules for them: "little bonuses" early, the gear and the parts make the build, nothing dies in one blow late on because of a perk, and the trees should not "dictate too much".
+
+**What holds for every perk.**
+
+- One point a level, and **level 15 is the last** (it was 20). A world already above 15 comes down to 15, and what its forge held stays.
+- Signatures from two trees at most, one capstone, which needs six points in its tree. No new buttons.
+- What perks add to your damage **adds together and never comes to more than 20%**. Execution is apart.
+- Only your own hits count, never a rune's or a ghost's. A perk's own damage never crits, and no perk makes a rune hit harder.
+- Nothing a perk gives outlasts it: forget it, or go to a world where it is asleep, and what it gave is gone.
+- Nobody is Open or Exposed any more. Those marks are gone with the perks that needed them.
+
+**The Striker** (`striker.gd`). *Punish:* up to 10% more crit chance, on stunned enemies with any weapon, with a sword while Focused, with a bow or a staff the fuller the quiver or the mana, with a hammer on a boss the fuller the Force. *Close Call:* a dodge through an attack tops the weapon's meter up. *Flank:* 5% more from behind. *Keep the Chain:* a dodge does not reset the combo. *Hot Streak:* 2% more damage a crit, up to 10%, gone 5 s after the last. *Third Wind:* every third finisher that hits brings the dodge back. *Achilles Heel:* your crits slow an enemy's walking by 15% for 3 s, never its attacks. *Execution:* a normal enemy your finisher leaves below a quarter dies; an elite or a boss that low takes a quarter more from it.
+
+**The Warden** (`warden.gd`). *Challenge:* a finisher taunts everything it hits for 5 s (a boss 3 s), their hits on you do a quarter less, and then **you** cannot taunt for 20 s. *Unmoved:* no hit knocks you back while you swing or use a rune, the brute's bash, the boar's rush and Rattlecrown's shockwave included; his grab still takes you. *Bodyguard:* you take a quarter of what is meant for a friend close by who is below 20% health. *Payback:* every third hit from the same enemy up close, it takes half your defence. *Tempered:* a taunt brings the dodge back. *Shoulder Charge:* a dodge into enemies shoves and taunts them, and small ones fall flat. *Rally:* when the taunt ends, you and the friends close by take 10% less for 5 s. *Unbroken:* a blow that would knock you or a friend close by out leaves 1 health and 2 s untouchable, once in 2 minutes.
+
+**The Mender** (`mender.gd`). *Kindle:* a finisher knocks out a Spark, one in 12 s at most, which heals 3%. *Helping Hand:* friends get up in half the time. *Banked Warmth:* a Spark taken at full health is a shield of 3%, up to 9%. *Hearth:* 8 s out of a fight, 2 s standing still, and a warm circle heals everyone in it 1% a second, and a little for a minute after. *Drift:* Sparks float to whoever is most hurt and last twice as long. *Bolster:* a Spark gives 5% more damage for 6 s. *Flare:* a Spark bursts when it is taken. *Mending Runes:* a friend your rune covers heals 4%, once in 10 s each; alone, you heal 2% when your rune hits. Every one of the 24 runes has its own answer to "whom does it cover" and its own check.
+
+**The Delver** is built by the Old Quarry's builder on top of this (`delver.gd`).
+
+**A friend back up** (`downed.gd`; only with two or more players). Whoever falls lies there for 20 s with a ring over their head. A friend beside them holds Use for 3 s and they stand up with 30% health. Hold Use yourself for a second to give up and wake at the forge. Alone, falling is as it was.
+
+**An older character** gets every point back once, free, and is told so in one line.
+
+**Claude's choices.** *Shared:* points back for free; the old perks do not carry over. *Striker:* Close Call gives a fifth of Focus or Force, one arrow, or a tenth of the mana; the arrow that hit counts as still in the quiver; a pale glint on the weapon while a Hot Streak is at its most. *Warden:* "close" is 160 pixels (about three body lengths), drawn as a ring with two or more players; the 20 s start when the last taunted enemy is done; a Warden who is down starts no Rally, and two Rallies do not add; Payback's count lasts until the fight ends; how hard Shoulder Charge shoves, and 0.6 s flat. *Mender:* the shield stays until it is used and is a pale end on the health bar; a Spark is taken only by somebody who gets something from it, the nearest first; Hearth 80 pixels round you, Drift from 260 pixels off, Flare 70 pixels and half a blow; a rune that covers no ground heals friends within 160 pixels; "alone" is one player in the game, and that heal rests 10 s too. *Friends up:* being got up costs nothing, and the coins and the Memory are lost only when you wake at the forge; the friend stands within about two tiles; letting go, dodging or striking starts it again, being hit does not; the 20 s stand still while somebody helps; with everybody down, all wake at once. A save made while somebody lies there has them pay, as if they had woken, so leaving the game (or a friend who leaves) is no way round the cost. *(Darren asked for revives by holding Use beside the friend, 11 November. The 3 s, the 30% and the 20 s are the Game Bible's suggestions; giving up with 1 s of Use and nothing to pay for being got up are Claude's. None of these numbers is his.)*
+
+**Stand-ins, drawn in code or in the first drafts of November:** the Hearth's circle and embers, the Spark, the Warden's ring, the ring over a fallen friend, the shield's pale end and the six new perks' icons. They go on the list for proper art.
+
+The numbers are all in the lab (page **Role trees**, and **Knocked out, with a friend**). `godot --headless --path . --fixed-fps 60 -s tests/role_trees.gd` checks every perk and every rule above, alone and with two players (`-- only=shared`, `striker`, `warden`, `mender`, `mending` or `downed` for one part). `tests/online_highlands.sh <godot> minutes=6 roles` has two copies of the game learn two whole trees each, fight with them, fall and get each other up, round after round, and compares every checksum.
+
 ## The menus made of their places (version 160, 24 December)
 
 Darren's words are in "Version 160 in short". The look is the menus thread's mock-ups that he said to put in; every picture is a stand-in for proper art. Only the look and the layout changed: every recipe, price, rule, sound and online choice is what it was.
@@ -963,7 +994,7 @@ This runs `stations.make(who, key)` and then the function with what it gave back
 
 **What had to change for it:** a chest or a station your friend has just emptied is read again before your press is acted on (the inventory sends what it was looking at, and nothing moves if that is no longer there); Pip's greeting and the smith's lines hold only whoever is spoken to; a journey by waystone is made by one; and what is handed in at the forge is told to the others.
 
-**Both bosses and the rest of the land's life (step three).** Nothing had to be written for them: the check learned to play them. Two pretend players beat Rattlecrown and the Shale Wyrm, each fight once called off with both down and once won with one of them falling half way and coming back; they dug through rockslides, fetched embers and slept a night each in a room with two beds (`tests/online_highlands.sh` with `boss=rattlecrown,wyrm` or `events`). Whoever falls is back at the base at once, as when you play alone, while the other plays on; there is no reviving yet.
+**Both bosses and the rest of the land's life (step three).** Nothing had to be written for them: the check learned to play them. Two pretend players beat Rattlecrown and the Shale Wyrm, each fight once called off with both down and once won with one of them falling half way and coming back; they dug through rockslides, fetched embers and slept a night each in a room with two beds (`tests/online_highlands.sh` with `boss=rattlecrown,wyrm` or `events`). Whoever falls is back at the base at once, as when you play alone, while the other plays on; there was no reviving yet (there is since 24 December).
 
 **What is Claude's here:** only the one who travels goes; a hit shuts your screens online; the smith's lines wait until somebody is near enough to hear them; what the lines about your friend say.
 
@@ -3680,6 +3711,8 @@ The Game Bible decides what there is: random chests "scattered around" holding "
 
 ### Levelling: Memory, the forge's levels and the role trees (version 45)
 
+> **The perks are not these any more,** the last level is 15 and nobody is Open: see "The role trees redone, and getting a friend back up" (24 December). Memory, the forge, forgetting and falling are as written here.
+
 The Game Bible decides the rules ("Levelling and specializations", 11 November; "Role trees", agreed 12 November). Memory "fills a bar on your character". "At the forge you pour your bar in. When the forge's meter is full, every player levels up at the same time." "The forge shows how much more Memory the team needs for the next level. On each level up, the forge speaks a short line recalling a fragment of its past." There is one point for every level, spent across four role trees; the level belongs to the world and the tree choices to the character; points can be reset "for a cost in Memory, paid from the Memory the player is carrying, not from what's banked"; and dying costs "some money and half your unbanked Memory (left as a glowing marker you or a teammate can collect), never gear". The Bible leaves the amounts open, so **every number here is Claude's**, and they are in the lab (L, the page **Levelling**).
 
 - **Memory is a bar** under your health bar. It is full when you carry what the forge still needs from you for the next level, and the words ENOUGH FOR A LEVEL show over your head the moment it fills. The number that stood in the purse in version 44 is gone from there; the forge's screen says exactly how much you carry.
@@ -3845,6 +3878,8 @@ From Darren's list after his test of version 50 (24 November), and the project's
 
 ### The Warden's tree, whole (version 54)
 
+> **No longer so.** The tree was redone on 24 December: see "The role trees redone, and getting a friend back up". What follows is how versions 54 to 160 had it.
+
 Version 54 builds the Warden's tree, all seven perks under Challenge, in the Bible's words:
 
 - **Unmoved:** while you are swinging or using an active rune (a held rune, Snipe's draw, Leap), hits don't knock you back. You still take the damage. (A hit never cuts a swing short in this game, so the knock back is all there is to stop.)
@@ -3860,6 +3895,8 @@ Version 54 builds the Warden's tree, all seven perks under Challenge, in the Bib
 The ring, the Plate's edge, the Payback meter and its burst are stand-ins drawn in code until the Art builder's pictures come. The numbers are in `scripts/highlands/levels.gd` (`RING`, `BODYGUARD_SHARE`, `PAYBACK_TIMES`, `PAYBACK_MOST`, `PAYBACK_REACH`, `TEMPERED_MOST`, `SHOULDER_SHOVE`, `SHOULDER_FLAT`, `PLATE_BACK`, `UNBROKEN_TIME`, `UNBROKEN_EVERY`); the Bible gives the third, 8 s, 2 s and 90 s.
 
 ### The Striker's tree, whole (version 53)
+
+> **No longer so.** The tree was redone on 24 December: see "The role trees redone, and getting a friend back up". Of what follows, only the note on whose kill it is still holds.
 
 The role trees' rows 2 to 4 and their capstones are the next step of milestone 8. Version 53 builds the Striker's tree, all seven perks under Punish, in the Bible's words:
 
@@ -3949,6 +3986,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free.
 
 **The menus made of their places (version 160).** Darren's: "I want them redone", and of the mock-ups "The ideas are decent but need new visuals eventually" and "But put them in". What he saw is the menus thread's idea and drawing. Claude's in building it: C turns a station's pages, and walking off a row's end; no "Leave" row, a click on "leave" at the foot; the tool roll scrolling up and down; the waystones' sheet a little wider; the forge's saying only where there is room; "and 4 more" by Pip's tabs; the names on slips in the small letters.
 

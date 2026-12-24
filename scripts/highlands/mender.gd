@@ -320,12 +320,12 @@ func draw_under(ci: Node2D, clock: float) -> void:
 			continue
 		var mid: Vector2 = warm_at[i] + Vector2(0, FEET)
 		var half := Vector2(HEARTH_REACH, HEARTH_REACH * 0.62) * 1.25
-		ci.draw_texture_rect(Art.light_texture(), Rect2(mid - half, half * 2.0), false, Color(WARM, (0.30 + 0.03 * sin(clock * 2.1)) * k))
-		for n in 18:
-			var a := TAU * float(n) / 18.0 + 0.2 * sin(float(n) * 2.4)
-			var beat := 0.55 + 0.45 * sin(clock * 1.7 + float(n) * 1.9)
+		ci.draw_texture_rect(Art.light_texture(), Rect2(mid - half, half * 2.0), false, Color(WARM, (0.42 + 0.04 * sin(clock * 2.1)) * k))
+		for n in 26:
+			var a := TAU * float(n) / 26.0 + 0.12 * sin(float(n) * 2.4)
+			var beat := 0.7 + 0.3 * sin(clock * 1.7 + float(n) * 1.9)
 			var at := ((mid + Vector2(cos(a) * HEARTH_REACH, sin(a) * HEARTH_REACH * 0.62)) / UNIT).floor()
-			ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT * (2.0 if n % 3 == 0 else 1.0), UNIT)), Color(WARM.lightened(0.25), 0.75 * beat * k))
+			ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT * (2.0 if n % 3 == 0 else 1.0), UNIT * (2.0 if n % 4 == 0 else 1.0))), Color(WARM.lightened(0.35), 0.95 * beat * k))
 	# The Sparks: a green square cross (the Memory mote is an amber diamond), hatched in its last two seconds.
 	var o := ItemArt.origin("spark")
 	for n in sparks.size():
