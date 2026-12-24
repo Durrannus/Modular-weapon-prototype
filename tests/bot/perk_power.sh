@@ -4,7 +4,7 @@
 # over 20%, Execution apart). Each line of PLANS is a set of perks fought with in tests/bot/duels.gd (every weapon kind,
 # packs of three of each enemy kind), against the same with none; then tests/bot/perk_power.py puts them side by side.
 #   tests/bot/perk_power.sh [--plans early|whole|crit|all] [--seed 424242] [--out /tmp/perk_power] [--jobs 3]
-# A plan is name|perks|metal|crit (crit 1.0 = every blow crits, BOT_CRIT). Perks as BOT_PERKS takes them
+# ONLY="none|crit_none" runs just those plans. A plan is name|perks|metal|crit (crit 1.0 = every blow crits, BOT_CRIT). Perks as BOT_PERKS takes them
 # (tests/bot/perk_watch.gd). Ids the game does not know yet are said in the log and left out.
 set -u
 cd "$(dirname "$0")/../.."
@@ -58,6 +58,7 @@ run_one() {
 }
 running=0
 for plan in "${PLANS[@]}"; do
+  if [ -n "${ONLY:-}" ] && ! [[ "${plan%%|*}" =~ ^(${ONLY})$ ]]; then continue; fi
   run_one "$plan" &
   running=$((running + 1))
   if [ "$running" -ge "$JOBS" ]; then wait -n; running=$((running - 1)); fi

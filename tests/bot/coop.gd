@@ -419,7 +419,7 @@ func _fight_together() -> void:
 		return false
 	var r: Dictionary = await b._brawl("sword", func(): return pack.living(), 150.0, false, drive)
 	pad2.let_go()
-	facts["fight"] = {"end": r["end"], "seconds": r["seconds"], "kills": r["kills"], "foes": r["foes"], "taken_one": r["taken"],
+	facts["fight"] = {"end": r["end"], "seconds": r["seconds"], "kills": r["kills"], "foes": r["foes"], "taken_one": r["taken"], "blows": r.get("blows", {}),
 		"taken_two": hp2[1], "two_down": bool(p2.is_down), "aimed_one": aimed[0], "aimed_two": aimed[1]}
 	var how := {"won": "won", "fell": "player one fell", "time": "ran out of time", "unreached": "could not reach them"}
 	b._note("the enemies went after player one %d%% of the time" % roundi(100.0 * aimed[0] / maxf(1.0, aimed[0] + aimed[1])))

@@ -13,9 +13,9 @@ const Perks := preload("res://scripts/highlands/perks.gd")
 static var _said := {}
 
 
-static func wanted() -> Array:
+static func wanted(text := "") -> Array:
 	var want: Array = []
-	for one in OS.get_environment("BOT_PERKS").split(",", false):
+	for one in (text if text != "" else OS.get_environment("BOT_PERKS")).split(",", false):
 		var bits := one.split(":")
 		if bits[0] == "tree" and bits.size() >= 2:
 			var all: Array = Perks.TREE.get(bits[1], [])
@@ -25,25 +25,38 @@ static func wanted() -> Array:
 	return want
 
 
-## Gives player one BOT_PERKS; the perks given now ([] when nothing changed or nothing was asked).
+## Gives player one BOT_PERKS (and player two BOT_PERKS2, when there is a player two); the perks given now to player
+## one ([] when nothing changed or nothing was asked).
 static func give(g) -> Array:
-	if not OS.has_environment("BOT_PERKS") or g == null or g.get("levels") == null:
+	if g == null or g.get("levels") == null:
 		return []
+	var out: Array = []
+	for pair in [[0, "BOT_PERKS"], [1, "BOT_PERKS2"]]:
+		var i: int = pair[0]
+		if not OS.has_environment(pair[1]) or i >= g.players.size():
+			continue
+		var got := _give_one(g, i, wanted(OS.get_environment(pair[1])))
+		if i == 0:
+			out = got
+	return out
+
+
+static func _give_one(g, i: int, want: Array) -> Array:
 	var lv = g.levels
 	var ok: Array = []
-	for id in wanted():
+	for id in want:
 		if Perks.known(str(id)):
 			ok.append(str(id))
 		elif not _said.has(str(id)):
 			_said[str(id)] = true
 			print("BOT    THE GAME HAS NO PERK " + str(id))
-	while lv.perks.size() < 1:
+	while lv.perks.size() <= i:
 		lv.perks.append([])
-	if lv.perks[0] == ok and int(lv.level) >= ok.size():
+	if lv.perks[i] == ok and int(lv.level) >= ok.size():
 		return []
-	lv.perks[0] = ok
+	lv.perks[i] = ok
 	lv.level = maxi(int(lv.level), ok.size())
-	print("BOT    player one has the perks %s (squad level %d); awake: %s" % [", ".join(ok), lv.level, ", ".join(lv.awake(0))])
+	print("BOT    player %d has the perks %s (squad level %d); awake: %s" % [i + 1, ", ".join(ok), lv.level, ", ".join(lv.awake(i))])
 	return ok
 
 
@@ -55,17 +68,109 @@ class Blows:
 	var biggest := 0.0
 	var big_crit := 0.0
 	var from := 0
+	var executed := 0               # Execution's own finish (its number is in the Striker's pale gold)
+	var g                           # the Highlands game, for the Striker's own counts (none in the arena)
+	var close_calls := 0
+	var winds := 0                  # Third Wind blown (the dodge brought back whole)
+	var finishers := 0              # finishers that hit, as Third Wind counts them (only with Third Wind)
+	var streaks := 0                # Hot Streaks begun
+	var hot_sum := 0.0
+	var hot_full := 0               # ticks at the most
+	var ticks := 0
+	var _called := -99.0
+	var payback := 0.0
+	var paybacks := 0
+	var taunts := 0                  # player one's taunts begun ...
+	var taunt_s := 0.0               # ... how long they held in all ...
+	var rest_most := 0.0             # ... and the longest wait after one
+	var sparks := 0                  # Sparks knocked out (anybody's)
+	var _taunting := false
+	var _sparks := 0
+	var healed: Array = [0.0, 0.0, 0.0, 0.0]     # per player: health gained in small steps (perks, regen) ...
+	var big_heals: Array = [0.0, 0.0, 0.0, 0.0]  # ... and in big ones, a fifth of their health or more at once (potions, getting up)
+	var _hp: Array = [-1.0, -1.0, -1.0, -1.0]
+	var _wind := 0
+	var _streak := 0
 
-	func _init(t: SceneTree) -> void:
+	func _init(t: SceneTree, game = null) -> void:
 		tree = t
+		g = game
 		from = Engine.get_physics_frames()
 		tree.node_added.connect(_added)
+		tree.physics_frame.connect(_tick)
+		var s = _striker()
+		if s != null and s.called.size() > 0:
+			_called = float(s.called[0])
+
+	func _striker():
+		if g == null or not is_instance_valid(g) or g.get("levels") == null or g.levels.get("striker") == null:
+			return null
+		return g.levels.striker
+
+	func _tick() -> void:
+		if g != null and is_instance_valid(g) and g.get("players") != null:
+			for k in mini(g.players.size(), 4):
+				var q = g.players[k]
+				if not is_instance_valid(q):
+					continue
+				var hp := float(q.hp)
+				if float(_hp[k]) >= 0.0 and hp > float(_hp[k]) and not q.get("is_down"):
+					var gain := hp - float(_hp[k])
+					if gain >= float(q.max_hp) * 0.2:
+						big_heals[k] = float(big_heals[k]) + gain
+					else:
+						healed[k] = float(healed[k]) + gain
+				_hp[k] = hp
+		if g != null and is_instance_valid(g) and g.get("levels") != null:
+			var w = g.levels.get("warden")
+			if w != null and w.get("taunted") != null and (w.taunted as Array).size() > 0:
+				var on := not (w.taunted[0] as Array).is_empty()
+				if on and not _taunting:
+					taunts += 1
+				if on:
+					taunt_s += 1.0 / float(Engine.physics_ticks_per_second)
+				rest_most = maxf(rest_most, float(w.rest[0]))
+				_taunting = on
+			var m = g.levels.get("mender")
+			if m != null and m.get("sparks") != null:
+				if (m.sparks as Array).size() > _sparks:
+					sparks += (m.sparks as Array).size() - _sparks
+				_sparks = (m.sparks as Array).size()
+		var s = _striker()
+		if s == null or s.streak.size() == 0:
+			return
+		ticks += 1
+		if float(s.called[0]) != _called:
+			_called = float(s.called[0])
+			close_calls += 1
+		var w := int(s.winds[0])
+		if w < _wind and g.levels.has(0, "third_wind"):
+			winds += 1
+			finishers += 1
+		elif w > _wind:
+			finishers += w - _wind
+		_wind = w
+		var st := int(s.streak[0])
+		if st > 0 and _streak == 0:
+			streaks += 1
+		_streak = st
+		var h: float = s.hot(0)
+		hot_sum += h
+		if h >= float(s.STREAK_MOST) - 0.0001 and h > 0.0:
+			hot_full += 1
 
 	func _added(node: Node) -> void:
 		if node.get_script() != NUMBER or node.word:
 			return
 		var txt := str(node.text).trim_suffix("!")
 		if not txt.is_valid_float() or float(txt) <= 0.0:
+			return
+		if node.color == Color("#fff0b4"):
+			executed += 1
+			return
+		if node.color == Color("#d08a3c"):
+			payback += float(txt)          # (the Warden's Payback: its number is in bronze)
+			paybacks += 1
 			return
 		n += 1
 		biggest = maxf(biggest, float(txt))
@@ -76,6 +181,13 @@ class Blows:
 	func stop() -> Dictionary:
 		if tree.node_added.is_connected(_added):
 			tree.node_added.disconnect(_added)
+		if tree.physics_frame.is_connected(_tick):
+			tree.physics_frame.disconnect(_tick)
 		var s := float(Engine.get_physics_frames() - from) / float(Engine.physics_ticks_per_second)
 		return {"n": n, "crits": crits, "crit_share": float(crits) / float(maxi(n, 1)), "biggest": biggest,
-			"biggest_crit": big_crit, "crits_a_minute": float(crits) * 60.0 / maxf(s, 0.01), "seconds": s}
+			"biggest_crit": big_crit, "crits_a_minute": float(crits) * 60.0 / maxf(s, 0.01), "seconds": s,
+			"executed": executed, "close_calls": close_calls, "third_winds": winds, "finishers_hit": finishers, "streaks": streaks,
+			"hot_mean": hot_sum / float(maxi(ticks, 1)), "hot_full_share": float(hot_full) / float(maxi(ticks, 1)),
+			"payback": payback, "paybacks": paybacks, "taunts": taunts, "taunt_seconds": taunt_s, "rest_most": rest_most,
+			"sparks": sparks, "healed": healed.duplicate(), "big_heals": big_heals.duplicate(),
+			"healed_a_minute": healed.map(func(h): return float(h) * 60.0 / maxf(s, 0.01))}

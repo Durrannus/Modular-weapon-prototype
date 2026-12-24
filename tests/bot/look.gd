@@ -954,3 +954,84 @@ func keys160() -> void:
 	if ws != null and not ws.places("forge_test").is_empty():
 		await keyed("The waystones' list", KEY_NONE, func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, [KEY_DOWN, KEY_S, KEY_UP, KEY_W], KEY_ESCAPE, "keys_waystones")
 	await keyed("The forge's hall", KEY_NONE, func(): g.hall.open(0), func(): return g.hall.is_open, [KEY_DOWN, KEY_DOWN, KEY_UP, KEY_S, KEY_W], KEY_ESCAPE, "keys_hall")
+
+
+# --- The role trees on the forge's screen, on the controller (the redone trees, 24 December 2026) -----------------
+
+## The cursor of the trees put on a tree's signature with the cross (it starts wherever it was).
+func _to_signature(hall, tree: int) -> void:
+	for k in 6:
+		await b.pad.press(JOY_BUTTON_DPAD_UP, 3, 4)
+	var tries := 0
+	while int(hall.tree) != tree and tries < 8:
+		await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 5)
+		tries += 1
+
+
+## Learning on the trees' page with A: two signatures are taken, a third tree's is refused with its reason, a row 2 perk
+## of a tree you follow is taken, the capstone without six points is refused. Each press is pictured.
+func trees_tour() -> void:
+	var g = b._game()
+	var lv = g.levels
+	if g.get("hall") == null or not lv.has_method("points"):
+		return
+	var Perks = load("res://scripts/highlands/perks.gd")
+	var row := {"screen": "The role trees (learning)", "button": "A", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	lv.perks[0] = []
+	lv.level = maxi(int(lv.level), 15)
+	g.hall.open(0)
+	await b.pad.frames(14)
+	var tries := 0
+	while g.hall.view != "trees" and tries < 8:
+		var names: Array = g.hall.rows()
+		if str(names[clampi(int(g.hall.row), 0, names.size() - 1)]) == "Role trees":
+			await b.pad.press(JOY_BUTTON_A, 4, 12)
+		else:
+			await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 6)
+		tries += 1
+	if g.hall.view != "trees":
+		b._fail("the forge's Role trees row did not open the trees with A")
+		row["ok"] = false
+		return
+	var want := [["striker", true], ["warden", true], ["mender", false]]
+	for w in want:
+		var t: int = Perks.TREES.find(w[0])
+		await _to_signature(g.hall, t)
+		var id: String = g.hall.perk_on()
+		await b.pad.press(JOY_BUTTON_A, 4, 20)
+		var has: bool = id in (lv.perks[0] as Array)
+		var said := str(g.hall.note)
+		await b._shot("trees_%s" % w[0])
+		if has != bool(w[1]):
+			row["ok"] = false
+			b._fail("GAME BUG: on the trees' page A on %s's signature (%s) %s" % [w[0], id, "was refused: \"%s\"" % said if w[1] else "learnt it: a third tree"])
+		else:
+			b._note("%s's signature %s: %s" % [w[0], id, "learnt" if has else "refused, \"%s\"" % said])
+	# A row 2 perk of the Striker, then its capstone with too few points in the tree.
+	await _to_signature(g.hall, Perks.TREES.find("striker"))
+	await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 6)
+	var r2: String = g.hall.perk_on()
+	await b.pad.press(JOY_BUTTON_A, 4, 20)
+	if not (r2 in (lv.perks[0] as Array)):
+		row["ok"] = false
+		b._fail("GAME BUG: the Striker's row 2 perk %s could not be learnt with its signature owned: \"%s\"" % [r2, str(g.hall.note)])
+	else:
+		b._note("the Striker's row 2 perk %s learnt" % r2)
+	for k in 4:
+		await b.pad.press(JOY_BUTTON_DPAD_DOWN, 3, 4)
+	var cap: String = g.hall.perk_on()
+	await b.pad.press(JOY_BUTTON_A, 4, 20)
+	if cap in (lv.perks[0] as Array):
+		row["ok"] = false
+		b._fail("GAME BUG: the capstone %s was learnt with only %d points in its tree" % [cap, Perks.in_tree(lv.perks[0], "striker")])
+	else:
+		b._note("the capstone %s refused: \"%s\"" % [cap, str(g.hall.note)])
+	await b._shot("trees_capstone")
+	for k in 3:
+		if not g.hall.is_open:
+			break
+		await b.pad.press(JOY_BUTTON_B, 4, 12)
+	if g.hall.is_open:
+		g.hall.close()
+	lv.perks[0] = []

@@ -29,11 +29,14 @@ for c in "${OLD[@]}"; do
   N=$(num "$W")
   M="$OUT/made_v$N"
   mkdir -p "$M"
-  (cd "$W" && "$GODOT" --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- walk_only seed="$SEED" out="$M" > "$M/out.log" 2>&1)
+  # MAKE_PERKS="punish,sharp,..." (perks of that version's trees): the older character learns them, with this copy's bot
+  # (which can give perks); then the new version is asked whether they all came back (OLD_PERKS, play.gd _old_perks).
+  if [ -n "${MAKE_PERKS:-}" ]; then cp -r tests/bot/. "$W/tests/bot/"; fi
+  (cd "$W" && env ${MAKE_PERKS:+BOT_PERKS=$MAKE_PERKS} "$GODOT" --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- walk_only seed="$SEED" out="$M" > "$M/out.log" 2>&1)
   printf '%-34s %s\n' "made in version $N" "$(grep -E '^BOT (PASSED|FAILED)' "$M/out.log" | tail -1)"
   D="$OUT/opened_v$N"
   mkdir -p "$D"
-  "$GODOT" --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- oldsave="$M/saves" oldname="$N" seed="$SEED" out="$D" > "$D/out.log" 2>&1 || status=1
+  env -u BOT_PERKS ${MAKE_PERKS:+OLD_PERKS=$(echo "$MAKE_PERKS" | tr ',' '\n' | grep -c .)} "$GODOT" --headless --path . --fixed-fps 60 -s tests/bot/play.gd -- oldsave="$M/saves" oldname="$N" seed="$SEED" out="$D" > "$D/out.log" 2>&1 || status=1
   printf '%-34s %s\n' "version $N's world opened in $NEW" "$(grep -E '^BOT (PASSED|FAILED)' "$D/out.log" | tail -1)"
   dirs+=("$D")
 done

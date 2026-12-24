@@ -590,6 +590,7 @@ func _arrive() -> void:
 		_fail("a card or talk on arrival would not go away with A (stuck in it)")
 	else:
 		_note("arrival card put away with %d press(es) of A" % presses)
+	perks_on(g)           # (BOT_PERKS: a measurement, or a character with perks for the older saves' check)
 	var opened := _open_screens()
 	if not opened.is_empty():
 		_fail("GAME BUG: putting the arrival card away with A also opened %s (A is the controller's dodge and use button, and the player arrives standing by it)" % ", ".join(opened))
@@ -1131,7 +1132,7 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	var g = _game()
 	var p = _player()
 	perks_on(g)
-	var blows := PerkWatch.Blows.new(self)
+	var blows := PerkWatch.Blows.new(self, g)
 	var keep: Array = KEEP.get(weapon, [30.0, 50.0])
 	var t := 0.0
 	var seen := {}                 # every enemy met: node -> its health when last seen
@@ -1886,6 +1887,27 @@ func _old_coat(g) -> void:
 	_note("chest by the cave: %s" % stores_text.left(300))
 
 
+## OLD_PERKS=<n>: the older version's character had n perks of the old role trees (BOT_PERKS when it was made). Since
+## the redone trees (24 December 2026) such a character has none and every point back, and is told so once.
+func _old_perks(g) -> void:
+	var lv = g.levels
+	var had := int(OS.get_environment("OLD_PERKS"))
+	var said := ""
+	for k in 400:
+		if str(g.loot.said) != "":
+			said = str(g.loot.said)
+			if said.to_lower().contains("tree") or said.to_lower().contains("point"):
+				break
+		await physics_frame
+	_note("perks now %s, level %d, points to spend %d; said: \"%s\"" % [str(lv.perks[0]), int(lv.level), int(lv.points(0)), said])
+	if not (lv.perks[0] as Array).is_empty():
+		_fail("GAME BUG: the older character still has perks of the old trees: %s" % str(lv.perks[0]))
+	if int(lv.points(0)) < mini(had, int(lv.level)):
+		_fail("GAME BUG: the older character's %d point(s) did not all come back (%d to spend at level %d)" % [had, int(lv.points(0)), int(lv.level)])
+	if not (said.to_lower().contains("tree") or said.to_lower().contains("point")):
+		_fail("GAME BUG: nothing was said of the points given back")
+
+
 func _old_world() -> void:
 	_begin("Open a character and world saved by version %s" % old_label, "Older saved worlds")
 	await _load_game()
@@ -1898,6 +1920,8 @@ func _old_world() -> void:
 		_note("in the bag on opening: %s (version %s's bot mined rock and tin and felled a tree before saving)" % [str(had), old_label])
 		if OS.get_environment("OLD_COAT") == "1":
 			_old_coat(g)
+		if OS.get_environment("OLD_PERKS") != "":
+			await _old_perks(g)
 		elif int(had["stone"]) + int(had["wood"]) + int(had["tin_ore"]) == 0:
 			_fail("the bag came back empty: what version %s's bot gathered is gone" % old_label)
 		if (g.map.dug as Dictionary).is_empty() and OS.get_environment("OLD_COAT") != "1":
@@ -1952,6 +1976,10 @@ func _look() -> void:
 	_end()
 	_begin("The same screens on a keyboard", "Menus and controller")
 	await lk.keys160()
+	await _close_screens()
+	_end()
+	_begin("The role trees: learning on the controller", "Menus and controller")
+	await lk.trees_tour()
 	await _close_screens()
 	_end()
 	if OS.get_environment("BOT_STOP") == "menus":

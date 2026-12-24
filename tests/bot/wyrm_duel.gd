@@ -240,7 +240,7 @@ func _duel(kind: String) -> Dictionary:
 	var ai_dealt := 0.0
 	var w_hp: float = w.hp
 	PerkWatch.give(g)
-	var blows := PerkWatch.Blows.new(self)
+	var blows := PerkWatch.Blows.new(self, g)
 	if OS.get_environment("BOT_STYLE") == "ai":
 		ai_fights += 1
 		var base := OS.get_environment("AI_DIR")

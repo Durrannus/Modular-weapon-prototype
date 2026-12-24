@@ -11,8 +11,9 @@ def load(folder):
     for name in sorted(os.listdir(folder)):
         p = os.path.join(folder, name, "report.json")
         if os.path.isfile(p):
-            d = json.load(open(p))
-            plans[name] = [r for r in d.get("duels", {}).get("results", d.get("duels", [])) if isinstance(r, dict)] if isinstance(d.get("duels"), dict) else d.get("duels", [])
+            d = json.load(open(p)).get("duels", {})
+            rows = d.get("duels", []) if isinstance(d, dict) else d
+            plans[name] = [r for r in rows if isinstance(r, dict)]
     return plans
 
 def mid(xs):
