@@ -887,3 +887,70 @@ func menus160() -> void:
 			folk.stones[s.id] = true
 		await opened("The waystones' list", func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, "menu160_waystones")
 	await opened("The forge's hall", func(): g.hall.open(0), func(): return g.hall.is_open, "menu160_hall", JOY_BUTTON_RIGHT_SHOULDER, "RB")
+
+
+# --- The same screens on a keyboard (overnight 24 December 2026: "with controller and keyboard") -------------------
+
+func _key(code: Key, after := 8) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await b.pad.frames(3)
+	await b.pad.frames(after)
+
+
+## One screen on the keys: opened by `open_key` (or by the bot when it is KEY_NONE), the keys in `keys` pressed, then
+## `shut_key` until it closes. A row on the menus' table.
+func keyed(name: String, open_key: Key, opener: Callable, is_open: Callable, keys: Array, shut_key: Key, shot: String) -> void:
+	var row := {"screen": name + " (keyboard)", "button": OS.get_keycode_string(open_key) if open_key != KEY_NONE else "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	if open_key != KEY_NONE:
+		await _key(open_key, 14)
+	else:
+		opener.call()
+		await b.pad.frames(14)
+	if not is_open.call():
+		row["ok"] = false
+		b._fail("%s did not open on the keyboard (%s)" % [name, row["button"]])
+		return
+	for k in keys:
+		await _key(k, 5)
+		if not is_open.call():
+			row["ok"] = false
+			b._fail("%s closed by itself when %s was pressed" % [name, OS.get_keycode_string(k)])
+			return
+	await b._shot(shot)
+	var tries := 0
+	while is_open.call() and tries < 3:
+		await _key(shut_key, 12)
+		tries += 1
+	if is_open.call():
+		row["ok"] = false
+		b._fail("%s would not close with %s" % [name, OS.get_keycode_string(shut_key)])
+	else:
+		b._note("%s on the keyboard: %s moved about, %s closed it" % [name, " ".join(keys.map(func(k): return OS.get_keycode_string(k))), OS.get_keycode_string(shut_key)])
+	await b.pad.frames(8)
+
+
+func keys160() -> void:
+	var g = b._game()
+	var folk = g.folk
+	var walk := [KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP, KEY_D, KEY_S, KEY_A, KEY_W]
+	await keyed("The pause menu", KEY_ESCAPE, Callable(), func(): return g.pause_menu.is_open(), [KEY_DOWN, KEY_UP], KEY_ESCAPE, "keys_pause")
+	await keyed("The inventory", KEY_TAB, Callable(), func(): return g.packs.is_open(0), walk + [KEY_E, KEY_Q], KEY_TAB, "keys_inventory")
+	await keyed("The whole map", KEY_M, Callable(), func(): return g.charts.is_open, [], KEY_M, "keys_map")
+	for k in ["smelter", "workbench", "anvil"]:
+		var scr = g.stations.screen
+		await keyed("The " + k, KEY_NONE, func(): scr.open(0, k), func(): return scr.is_open, walk + [KEY_C, KEY_C], KEY_ESCAPE, "keys_" + k)
+	folk.kept_open = true
+	await keyed("Pip's shop", KEY_NONE, func(): folk.shop.open(0), func(): return folk.shop.is_open, walk + [KEY_TAB, KEY_TAB], KEY_ESCAPE, "keys_shop")
+	var smith = g.errands.smith if g.get("errands") != null else null
+	if smith != null:
+		await keyed("The smith", KEY_NONE, func(): smith.open(0), func(): return smith.screen.is_open, walk + [KEY_C], KEY_BACKSPACE, "keys_smith")
+	var ws = g.get("waystones")
+	if ws != null and not ws.places("forge_test").is_empty():
+		await keyed("The waystones' list", KEY_NONE, func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, [KEY_DOWN, KEY_S, KEY_UP, KEY_W], KEY_ESCAPE, "keys_waystones")
+	await keyed("The forge's hall", KEY_NONE, func(): g.hall.open(0), func(): return g.hall.is_open, [KEY_DOWN, KEY_DOWN, KEY_UP, KEY_S, KEY_W], KEY_ESCAPE, "keys_hall")

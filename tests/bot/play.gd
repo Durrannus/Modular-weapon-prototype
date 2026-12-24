@@ -1950,6 +1950,10 @@ func _look() -> void:
 	await lk.menus160()
 	await _close_screens()
 	_end()
+	_begin("The same screens on a keyboard", "Menus and controller")
+	await lk.keys160()
+	await _close_screens()
+	_end()
 	if OS.get_environment("BOT_STOP") == "menus":
 		return
 
