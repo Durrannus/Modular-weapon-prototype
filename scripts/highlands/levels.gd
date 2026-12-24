@@ -295,11 +295,9 @@ func fell(i: int, at: Vector2) -> void:
 	if loot == null or i < 0 or i >= loot.purses.size():
 		return
 	var purse = loot.purses[i]
-	var share := clampf(FALL_MEMORY, 0.0, 1.0)
-	if game != null and "gear" in game and game.gear != null:
-		share = game.gear.fall_share(i, share)      # (the Ashen Locket)
-	var lost_m := floori(float(purse.memory) * share)
-	var lost_c := floori(float(purse.coins) * clampf(FALL_COINS, 0.0, 1.0))
+	var cost := fall_costs(i)
+	var lost_m := cost.x
+	var lost_c := cost.y
 	purse.memory -= lost_m
 	purse.coins -= lost_c
 	if lost_m > 0:
@@ -312,6 +310,23 @@ func fell(i: int, at: Vector2) -> void:
 		loot.say("%s: %d Memory waits where %s fell" % [who, lost_m, whose])
 	elif lost_c > 0:
 		loot.say("%s: %d coins are gone" % [who, lost_c])
+
+
+## What waking at the forge costs player i, with what they carry now: (Memory left where they fell, coins gone).
+func fall_costs(i: int) -> Vector2i:
+	if loot == null or i < 0 or i >= loot.purses.size():
+		return Vector2i.ZERO
+	var share := clampf(FALL_MEMORY, 0.0, 1.0)
+	if game != null and "gear" in game and game.gear != null:
+		share = game.gear.fall_share(i, share)      # (the Ashen Locket)
+	return Vector2i(floori(float(loot.purses[i].memory) * share), floori(float(loot.purses[i].coins) * clampf(FALL_COINS, 0.0, 1.0)))
+
+
+## Does player i lie there, knocked out, waiting for a friend? They have not paid for it yet, but a SAVE made now has
+## them pay, as if they had woken at the forge: whoever loads it does wake there, and leaving the game (or a friend who
+## leaves it) while somebody lies there is no way round the cost. Got up after all, the next save has it all again.
+func lying(i: int) -> bool:
+	return game != null and "downed" in game and game.downed != null and i < players.size() and is_instance_valid(players[i]) and players[i].is_down
 
 
 func _marker(at: Vector2, memory: int) -> void:
@@ -493,6 +508,9 @@ func world_data() -> Dictionary:
 	var left: Array = []
 	for m in markers:
 		left.append([roundi((m["at"] as Vector2).x), roundi((m["at"] as Vector2).y), int(m["memory"])])
+	for i in players.size():
+		if lying(i) and fall_costs(i).x > 0:
+			left.append([roundi(players[i].global_position.x), roundi(players[i].global_position.y), fall_costs(i).x])
 	return {"level": level, "banked": snappedf(banked, 0.001), "markers": left}
 
 

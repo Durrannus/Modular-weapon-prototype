@@ -1193,6 +1193,9 @@ func _character_now(i: int) -> Dictionary:
 	c["bare"] = hands_empty(i)
 	c.merge(tools.hand_data(i), true)
 	c.merge(loot.purse_data(i), true)
+	if levels.lying(i):                      # (saved as if they had woken at the forge: levels.gd `lying`)
+		c["memory"] = int(c["memory"]) - levels.fall_costs(i).x
+		c["coins"] = int(c["coins"]) - levels.fall_costs(i).y
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
