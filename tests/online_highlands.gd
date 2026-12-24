@@ -968,7 +968,10 @@ func _roles() -> void:
 					session.local.dash_held = true
 				else:
 					session.local.interact_held = true
-		await _rest(260 if me == rounds % 2 else 30)
+		# (Whoever was got up strikes at once: the first blow has something of its own to go wrong.)
+		for k in 260 if me == rounds % 2 else 30:
+			await _step()
+			session.local.attack_pressed = me == rounds % 2 and k % 6 == 0
 		if _me().is_down:
 			_count("nobody came")
 		Net.command(["test_hurt_me", 0.5])
