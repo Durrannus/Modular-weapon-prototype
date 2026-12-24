@@ -1,22 +1,26 @@
-# Aldervast, test version 158 (Windows)
+# Aldervast, test version 159 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version158.zip](test%20Version158.zip) (82 MB), then press "Download raw file".
+Download: [test Version159.zip](test%20Version159.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 157.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version158.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 158.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version159.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version158 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version159 - changes.txt" lists what changed.
 
-## What changed in version 158
+## What changed in version 159
 
-- **What you wear and wield decides a boss**: very hard in tin, hard in copper, tricky in bronze. Bronze weapons hit 45% harder than tin, copper a fifth harder. A whole bronze set takes 39 to 45% off every hit, copper 30%, tin 18%.
-- **The Shale Wyrm** has 1200 health (it was 750) and hits harder. Rattlecrown is as he was.
+- **Six haircuts** when you make a character. To change one you already have: "Who is playing?", then Y (C on a keyboard). They are stand-ins.
+- **One bronze chest and one pair of legs.** The five helms are the choice. An old scale coat or pair of studded leggings turns into the cuirass or the legplates.
+- **Armour takes much less off a hit:** a whole set 11% in tin, 15% in copper, 19% in bronze. Both bosses hit less hard to match, so they are as hard as before.
 - **To say:** does each boss feel too hard, too easy or right in whole bronze?
-- The download is smaller, with no picture or sound changed.
+
+## Version 158, in short
+
+- Copper and bronze weapons hit harder. The Shale Wyrm has 1200 health (it was 750). The download got smaller.
 
 ## Version 157, in short
 
