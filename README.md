@@ -770,6 +770,16 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 158 in short: what you wear and wield decides a boss (24 December)
+
+Darren, 23 December: *"I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and of the other boss: *"Same with wyrm"*.
+
+- **Bronze weapons hit 45% harder than tin**, copper a fifth harder. Tin is as it was.
+- **A whole bronze set takes 39 to 45% off every hit**, copper 30%, tin 18%.
+- **The Shale Wyrm has more health (1200, was 750) and hits harder.** Rattlecrown is as he was: better gear is what makes the difference.
+- **The download is smaller**, 82 MB in place of 95, with no picture or sound changed.
+- The aim is Darren's, every number is Claude's and in the lab. It is all under "What you wear and wield decides a boss".
+
 ## Version 157 in short: the recorded sounds (23 December)
 
 Darren, 23 December: *"You pick and I'll change if needed when testing"*.
