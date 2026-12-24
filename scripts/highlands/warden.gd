@@ -17,11 +17,11 @@ extends RefCounted
 const Threat := preload("res://scripts/foes/threat.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const UNIT := Art.PIXEL
 const FEET := 14.0
 const BRONZE := Color("#d08a3c")
+const PULSE := 0.7                  # looks only: how long a Rally takes to spread
 
 static var RING := 160.0            # "close": about three body lengths (a body is 27 art px, 54 here)
 static var TAUNT_TIME := 5.0        # an enemy turns on the Warden for this long ...
@@ -47,6 +47,8 @@ var hits: Array = []                # per player: {an enemy's instance id: how o
 var rallied: Array = []             # per player: seconds of a Rally left on them ...
 var rally_by: Array = []            # ... and whose it is
 var unbroken_wait: Array = []       # per player: seconds until their Unbroken can save somebody again
+
+var pulses: Array = []              # looks only: [{who, t}] a Rally spreading from its Warden's feet
 
 
 func _init(levels) -> void:
@@ -125,13 +127,7 @@ func _rally(i: int, p) -> void:
 		if is_instance_valid(q) and not q.is_down and _close(p, q):
 			rallied[k] = RALLY_TIME
 			rally_by[k] = i
-	var ring := RuneFx.new()
-	ring.kind = "pulse"
-	ring.size = RING / 140.0
-	ring.color = BRONZE
-	ring.life = 0.4
-	p._fx_root().add_child(ring)
-	ring.global_position = p.global_position
+	pulses.append({"who": p, "t": 0.0})
 	p._word_up("RALLY", BRONZE)
 	Sfx.play(roles.game, "anvil", -10.0, 1.2)
 
@@ -245,6 +241,9 @@ func unbroken(i: int, p) -> bool:
 # --- Once a tick ----------------------------------------------------------------------------
 
 func tick(delta: float) -> void:
+	for s in pulses:
+		s["t"] = float(s["t"]) + delta
+	pulses = pulses.filter(func(s): return float(s["t"]) < PULSE)
 	for i in rest.size():
 		rest[i] = maxf(float(rest[i]) - delta, 0.0)
 		unbroken_wait[i] = maxf(float(unbroken_wait[i]) - delta, 0.0)
@@ -273,6 +272,20 @@ func shows_ring(i: int) -> bool:
 ## Art builder's warden_ring: white and grey, tinted; its ink stays dark). Fainter when all it stands for is an
 ## Unbroken that rests.
 func draw_under(ci: Node2D, clock: float) -> void:
+	# A Rally: a ring of short bronze strokes that spreads from the Warden's feet to the edge of "close" and fades (a
+	# stand-in).
+	for s in pulses:
+		if not is_instance_valid(s["who"]):
+			continue
+		var k := clampf(float(s["t"]) / PULSE, 0.0, 1.0)
+		var from: Vector2 = s["who"].global_position + Vector2(0, FEET)
+		var reach := RING * lerpf(0.15, 1.0, 1.0 - pow(1.0 - k, 2.0))
+		var tint := Color(BRONZE.lightened(0.2), 0.85 * minf(k * 6.0, 1.0) * (1.0 - k * k))
+		for n in 64:
+			var a := TAU * float(n) / 64.0
+			var out := Vector2(cos(a), sin(a) * 0.62)
+			for d in 3:
+				ci.draw_rect(Rect2(((from + out * (reach - 5.0 * float(d))) / UNIT).floor() * UNIT, Vector2.ONE * UNIT), Color(tint, tint.a * (1.0 - 0.3 * float(d))))
 	for i in roles.players.size():
 		var w = roles.players[i]
 		if not shows_ring(i) or not is_instance_valid(w) or w.is_down:

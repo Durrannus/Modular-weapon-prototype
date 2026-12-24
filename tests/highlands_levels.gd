@@ -151,16 +151,14 @@ func _fight(p, e, until: Callable, most := 360) -> int:
 
 func _art() -> void:
 	for name in ["memory_frame", "memory_fill", "memory_empty", "level_badge", "memory_marker", "memory_marker_take", "level_up",
-			"challenged", "open", "spark", "spark_fade", "spark_take", "shimmer_tin", "shimmer_copper", "shimmer_chest",
-			"emblem_warden", "emblem_striker", "emblem_mender", "emblem_delver", "sharp_glint", "exposed",
-			"warden_ring", "plate_edge", "plate_break", "payback_frame", "payback_empty", "payback_fill", "payback_full", "payback_burst"]:
+			"challenged", "spark", "spark_fade", "spark_take", "shimmer_tin", "shimmer_copper", "shimmer_chest",
+			"emblem_warden", "emblem_striker", "emblem_mender", "emblem_delver", "sharp_glint", "warden_ring"]:
 		_check(not ItemArt.find(name).is_empty(), "the art has \"%s\"" % name)
 	_check(ItemArt.size("memory_frame") == Vector2(92, 9) and ItemArt.size("memory_fill") == Vector2(80, 4) and Levels.BAR_DROP == 8.0 and ItemArt.size("level_badge") == Vector2(15, 13), "the Memory bar and the roundel are the sizes the screen is laid out for")
 	_check(ItemArt.size("memory_marker") == Vector2(16, 34) and ItemArt.origin("memory_marker") == Vector2(8, 31), "the marker stands on its origin")
-	_check(ItemArt.size("challenged") == Vector2(24, 12) and ItemArt.origin("challenged") == Vector2(12, 11) and ItemArt.size("open") == Vector2(19, 18), "the marks over an enemy's head are measured a frame at a time")
-	_check(ItemArt.size("sharp_glint") == Vector2(11, 11) and ItemArt.origin("sharp_glint") == Vector2(5, 5) and ItemArt.size("exposed") == Vector2(15, 14) and ItemArt.origin("exposed") == Vector2(7, 13), "the Striker's glint sits on its middle, and Exposed stands over the head (version 53)")
-	_check(ItemArt.size("warden_ring") == Vector2(165, 105) and ItemArt.origin("warden_ring") == Vector2(82, 52) and ItemArt.size("payback_burst") == Vector2(137, 87) and ItemArt.origin("payback_burst") == Vector2(68, 43), "the Warden's ring and Payback's burst stand on their middles (version 55)")
-	_check(ItemArt.size("plate_edge") == Vector2(98, 18) and ItemArt.origin("plate_edge") == Vector2(3, 3) and ItemArt.size("plate_break") == Vector2(98, 26) and ItemArt.size("payback_frame") == Vector2(92, 6) and ItemArt.size("payback_fill") == Vector2(80, 2) and ItemArt.size("payback_full") == Vector2(80, 2), "the Plate's rim fits round the 92 by 12 health bar, and the Payback meter's track is 80 wide")
+	_check(ItemArt.size("challenged") == Vector2(24, 12) and ItemArt.origin("challenged") == Vector2(12, 11), "the mark over an enemy's head is measured a frame at a time")
+	_check(ItemArt.size("sharp_glint") == Vector2(11, 11) and ItemArt.origin("sharp_glint") == Vector2(5, 5), "the Striker's glint sits on its middle")
+	_check(ItemArt.size("warden_ring") == Vector2(165, 105) and ItemArt.origin("warden_ring") == Vector2(82, 52), "the Warden's ring stands on its middle (version 55)")
 	_check(ItemArt.size("no_such_thing") == Vector2.ZERO and ItemArt.origin("no_such_thing") == Vector2.ZERO, "a picture there is not has no size")
 	# Still what stood in the bag and the purse before.
 	_check(ItemArt.size("memory_mote") == Vector2(7, 7) and not ItemArt.find("item_tin_ore").is_empty(), "the older sheets are still read")
@@ -408,6 +406,9 @@ func _falling() -> void:
 	_still(b)
 	var fell_at: Vector2 = b.global_position
 	b.take_damage(9999.0)
+	await _frames(2)
+	_check(b.is_down and lv.markers.is_empty(), "with a friend on their feet player 2 lies there first (role_trees.gd)")
+	g.downed.left[1] = 0.01           # nobody comes
 	await _frames(2)
 	_check(lv.markers.size() == 1 and g.loot.purses[1].memory == 15 and g.loot.purses[0].memory == 0 and g.loot.said.begins_with("Player 2 fell"), "player 2 falls: their Memory waits (\"%s\")" % g.loot.said)
 	await _frames(int(Levels.MARKER_ARMS * 60.0))
@@ -913,68 +914,9 @@ func _shots() -> void:
 		if n in [6, 18, 26, 34, 44]:
 			await _snap("14_level_up_%02d" % n)
 	await _frames(240)
-	# Challenge: the ring, in the challenger's colour.
+	# (The perks at work are pictured by role_trees.gd.)
 	lv.level = 4
-	lv.perks[0] = ["challenge", "punish", "kindle", "ore_sense"]
-	var foes: Array = []
-	for pair in [["hound", Vector2(70, -10)], ["slinger", Vector2(120, 30)], ["scrap_brute", Vector2(-80, 10)], ["shaman", Vector2(-130, -30)]]:
-		var e = _foe(g, str(pair[0]), p.global_position + (pair[1] as Vector2))
-		e.hp = e.max_hp
-		e.set_physics_process(false)       # it stands still for its picture
-		foes.append(e)
-	await _frames(20)
-	g.land.settle()
-	await _snap("15_enemies_plain")
-	lv.finisher(p, foes)
-	await _frames(40)
-	await _snap("16_challenged")
-	for e in foes:
-		e.open_for(9.0)
-	await _frames(20)
-	await _snap("17_challenged_and_open")
-	for e in foes:
-		e.challenge_left = 0.0
-	await _frames(13)
-	await _snap("18_open")
-	foes[0].open_left = 0.0
-	foes[0].stun_time = 5.0
-	foes[1].open_left = 0.0
-	foes[1].challenge(p, 5.0)
-	await _frames(30)
-	await _snap("19_stunned_is_open_and_one_challenged")
-	# Sparks.
-	for e in foes:
-		e.open_left = 0.0
-		e.stun_time = 0.0
-		e.challenge_left = 0.0
-	lv.sparks.clear()
-	for k in 3:
-		lv.sparks.append({"at": p.global_position + Vector2(-50 + 50 * k, 44), "left": [9.0, 6.0, 1.6][k], "by": 0})
-	g.loot.give(0, "memory", 12, p.global_position + Vector2(90, 50))
-	await _frames(8)
-	await _snap("20_sparks_and_memory_motes")
-	p.unhurt = false
-	p.hp = p.max_hp * 0.4
-	p.unhurt = true
-	p.global_position = lv.sparks[0]["at"] + Vector2(-4, -2)
-	await _frames(4)
-	await _snap("21_spark_taken")
-	await _frames(40)
-	for e in foes:
-		e.queue_free()
-	# A real fight: a hound lunges past.
-	lv.sparks.clear()
-	p.hp = p.max_hp
-	var h = _foe(g, "hound", p.global_position + Vector2(Hound.RING, 0))
-	h.rest = 0.0
-	await _wait(func(): return h.mode == "crouch" and h.mode_t < Hound.LOCK_TIME, 300)
-	await _snap("22_hound_crouches")
-	p.global_position += Vector2(0, 70)
-	p.reset_physics_interpolation()
-	await _wait(func(): return h.mode == "recover", 200)
-	await _frames(8)
-	await _snap("22_hound_missed_open")
-	h.queue_free()
+	lv.perks[0] = ["ore_sense"]
 	# Ore Sense.
 	var map: LandMap = g.map
 	var best := Vector2i(-1, -1)

@@ -27,7 +27,7 @@ static var UP_HEALTH := 0.3      # ... on this share of their health
 static var HAND := 0.5           # Helping Hand: this much of the time
 static var LIE_TIME := 20.0      # nobody came: they wake at the forge
 static var GIVE_UP := 1.0        # they hold Use this long themselves: at once
-static var REACH := 46.0         # how near the friend must stand (a tile is 32)
+static var REACH := 60.0         # how near the friend must stand (a tile is 32)
 
 var game
 var players: Array = []

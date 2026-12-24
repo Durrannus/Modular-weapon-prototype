@@ -2,7 +2,8 @@ extends SceneTree
 ## The role trees as Darren settled them on 23 and 24 December (perks.gd): what each perk does, that it does nothing
 ## without being learnt, and that nothing is left of it once it is forgotten. Prints PASS / FAIL lines.
 ##
-##   godot --headless --path . --fixed-fps 60 -s tests/role_trees.gd [-- only=striker,warden,mender,shared]
+##   godot --headless --path . --fixed-fps 60 -s tests/role_trees.gd [-- only=shared,striker,warden,mender,mending,downed]
+## With `shots=/some/folder` (and a window) it saves pictures of the perks at work instead.
 ##
 ## (The trees' shape, the forge's levels and what falling costs are in highlands_levels.gd; two computers with perks are
 ## in online_highlands.gd.)
@@ -15,6 +16,7 @@ const Warden := preload("res://scripts/highlands/warden.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Downed := preload("res://scripts/highlands/downed.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Mender := preload("res://scripts/highlands/mender.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -34,12 +36,15 @@ class Pierce:
 var fails := 0
 var checks := 0
 var only: Array = []
+var shot_dir := ""
 
 
 func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("only="):
 			only = Array(a.substr(5).split(","))
+		if a.begins_with("shots="):
+			shot_dir = a.substr(6)
 	_run()
 
 
@@ -69,6 +74,10 @@ func _wait(until: Callable, most: int) -> int:
 
 func _run() -> void:
 	await physics_frame
+	if shot_dir != "":
+		await _shots()
+		quit()
+		return
 	if only.is_empty() or "shared" in only:
 		await _shared()
 	if only.is_empty() or "striker" in only:
@@ -1111,6 +1120,25 @@ func _downed() -> void:
 	_check(Downed.holds_use(a), "(Y does)")
 	a.input.interact_held = false
 	a.input.using_pad = false
+	# A save made while somebody lies there (they quit, or the friend does) has them pay, as if they had woken.
+	var c: Dictionary = g._character_now(1)
+	var w: Dictionary = lv.world_data()
+	_check(b.is_down and int(c["memory"]) == 20 and int(c["coins"]) == 90, "saved while lying there, half the Memory and a tenth of the coins are gone from the save")
+	_check((w["markers"] as Array).size() == 1 and int(w["markers"][0][2]) == 20 and Vector2(w["markers"][0][0], w["markers"][0][1]).distance_to(b.global_position) < 2.0, "and the Memory waits where they lay")
+	_check(int(g._character_now(0)["memory"]) == 40 and g.loot.purses[1].memory == 40 and lv.markers.is_empty(), "nobody else pays, and nothing is taken in the game yet")
+	var again = Highlands.new()
+	again.inputs = [PlayerInput.make("script")]
+	again.characters = [c.duplicate(true)]
+	again.world_save = {"seed": 424242, "land": WorldGen.GEN, "level": w["level"], "banked": w["banked"], "markers": w["markers"]}
+	again.world_seed = 424242
+	again.with_foes = false
+	again.welcome = false
+	again.with_events = false
+	root.add_child(again)
+	await _frames(3)
+	var one = again.players[0]
+	_check(not one.is_down and one.hp == one.max_hp and one.global_position.distance_to(one.spawn_point) < 2.0 and again.loot.purses[0].memory == 20 and again.loot.purses[0].coins == 90 and again.levels.markers.size() == 1, "loaded again they are whole, at the forge, and the Memory still waits out there")
+	await _leave(again)
 	# Giving up.
 	b.input.interact_held = true
 	await _wait(func(): return not b.is_down, 200)
@@ -1131,4 +1159,75 @@ func _downed() -> void:
 	_knock_out(a)
 	await _frames(1)
 	_check(not a.is_down and not b.is_down and b.global_position.distance_to(b.spawn_point) < 2.0, "when the last one falls, everybody wakes at the forge")
+	await _leave(g)
+
+
+# --- Pictures ------------------------------------------------------------------------------
+
+func _snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s/%s.png" % [shot_dir, name])
+	print("saved %s/%s.png" % [shot_dir, name])
+
+
+## A Warden and a Mender at the forge by day: the ring, a taunt, a Rally, Sparks, the shield, a Hearth, a friend got up.
+func _shots() -> void:
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	var g = await _game(2)
+	var lv = g.levels
+	var p = g.players[0]
+	var q = g.players[1]
+	var home: Vector2 = p.spawn_point
+	p.global_position = home + Vector2(-60, 190)
+	q.global_position = home + Vector2(30, 210)
+	g.land.settle()
+	lv.perks[0] = (Perks.TREE["warden"] as Array).duplicate()
+	lv.perks[1] = (Perks.TREE["mender"] as Array).duplicate()
+	await _frames(60)
+	var foes: Array = []
+	for pair in [["hound", Vector2(70, -10)], ["slinger", Vector2(120, 40)], ["scrap_brute", Vector2(-90, 10)], ["shaman", Vector2(-130, -40)]]:
+		foes.append(_foe(g, str(pair[0]), p.global_position + (pair[1] as Vector2)))
+	await _frames(30)
+	await _snap("1_ring")
+	lv.finisher(p, foes)
+	await _frames(20)
+	await _snap("2_taunt")
+	for e in foes:
+		e.set_physics_process(false)
+		e.challenge_left = 0.0
+	await _frames(14)
+	await _snap("3_rally")
+	for e in foes:
+		e.queue_free()
+	await _frames(60)
+	var e = _foe(g, "scrap_brute", q.global_position + Vector2(70, 0))
+	p.hp = p.max_hp
+	q.hp = q.max_hp
+	for k in 3:
+		lv.mender.sparks.append({"at": q.global_position + Vector2(-60 + 45 * k, 50), "left": [9.0, 6.0, 1.6][k], "by": 1})
+	await _frames(6)
+	await _snap("4_spark")
+	e.queue_free()
+	lv.mender.sparks.clear()
+	lv.mender.shield[0] = p.max_hp * 0.09
+	lv.mender.shield_by[0] = 1
+	lv.mender.shield_by[1] = 1
+	lv.mender.shield[1] = q.max_hp * 0.09
+	p.hp = p.max_hp * 0.7
+	await _frames(20)
+	await _snap("5_shield")
+	lv.mender.shield[0] = 0.0
+	await _frames(60 * 12)
+	await _snap("6_hearth")
+	p.global_position = q.global_position + Vector2(-26, 0)
+	lv.perks[0] = []
+	lv.mender.shield = [0.0, 0.0]
+	_knock_out(p)
+	await _frames(60)
+	await _snap("7_down")
+	q.input.interact_held = true
+	await _frames(45)
+	await _snap("8_helped")
+	await _frames(60)
+	await _snap("9_up")
 	await _leave(g)
