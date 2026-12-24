@@ -602,7 +602,7 @@ func _shop() -> void:
 	shop.close()
 	shop.open(0)
 	_check(shop.line == folk.SHOP_LINE, "once only")
-	_check(Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(Shop.box(12)) and Shop.box(12).position.y >= 0.0, "a stock of twelve fits the screen (%s)" % Shop.box(12))
+	_check(Shop.CLOTH.encloses(Shop.ware_rect(7)) and Shop.top_for(11, 12, 0) == 1, "of a stock of twelve, eight lie on his cloth at a time, and it scrolls")
 	_check(shop.price_words("pack_hide") == "6 small hides, 2 gut" and shop.price_words("satchel_hide") == "3 large hides, 2 gut", "hides are the price of what he sews (%s)" % shop.price_words("pack_hide"))
 	_check(folk.buy(0, "pack_hide") == "Bring him 6 more small hides and 2 more gut." and int(bag.pack) == 0, "without them he says what he needs (%s)" % folk.buy(0, "pack_hide"))
 	bag.add("hide_small", 7)

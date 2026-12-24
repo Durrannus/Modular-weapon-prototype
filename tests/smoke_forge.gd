@@ -1390,10 +1390,8 @@ func _check_new_look(forge, main) -> void:
 			mid += r.get_center() / float(n)
 			if not Rect2(0, 0, 640, 345).encloses(r):
 				_fail("new forge, %s: seat %d leaves the screen above the spirit %s" % [what, i + 1, r])
-			# (The left column: the tray's cards, and the picked part's words from y 210; the right: what it does.)
-			var cards := Rect2(Forge.NL_LEFT, Forge.NL_TRAY_TOP, Forge.NL_PITCH * Forge.NL_PER_ROW, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP)
-			var words := Rect2(Forge.NL_LEFT, 210.0, Forge.NL_LEFT_W + 10.0, 120.0)
-			if r.intersects(cards) or r.intersects(words) or r.end.x > Forge.NL_RIGHT:
+			# (Version 160: the tool roll and the picked part's tag on the left; on the right the tag of what it does.)
+			if r.intersects(Forge.NL_ROLL) or r.intersects(Forge.NL_TAG) or r.intersects(Forge.NL_DOES) or r.intersects(Forge.NL_PRESETS):
 				_fail("new forge, %s: seat %d is over a column %s" % [what, i + 1, r])
 			for j in i:
 				if r.intersects(seats[j]):

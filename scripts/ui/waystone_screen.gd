@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Where to, by waystone: the list of the forge and every lit stone (getting around, the version after 143). A plate in
-## the look of Pip's shop: a row for each place, the forge first and then outward, with how far each lies from here.
+## Where to, by waystone: the list of the forge and every lit stone (getting around, the version after 143). Since version 160
+## a paper sheet with a brass plate pinned over its top (scripts/ui/crafted.gd): a row for each place, the forge first and then outward, with how far each lies from here.
 ##
 ## Up and down choose (W and S, the arrows, the stick, the d-pad, the mouse), A or E goes there, B or Escape stays. The
 ## player who used the stone has the screen; the game stands still while it is open. What a journey is, is folk.gd's.
@@ -9,21 +9,15 @@ signal chosen(i: int, place: Dictionary)      # {} when nobody goes anywhere
 
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
-const Plain := preload("res://scripts/ui/plain.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SCREEN := Vector2(640, 360)
-const INK := Color("#e8e4bc")
-const DIM := Color("#8ba688")
-const FAINT := Color("#5f8072")
-const AMBER := Color("#ffc850")
-const PLATE := Color("#19142a")
-const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
-const W := 264.0
-const PAD := 12.0
-const TOP := 28.0
+const W := 288.0
+const PAD := 8.0
+const TOP := 26.0                # the first row, from the sheet's top
 const ROW := 22.0
-const FOOT := 34.0
+const FOOT := 38.0
 
 var stones                       # scripts/highlands/waystones.gd
 var who := 0
@@ -176,33 +170,26 @@ func far_words(place: Dictionary) -> String:
 	return "%d tiles %s" % [roundi(d.length()), WAYS[posmod(roundi(d.angle() / (PI / 4.0)), 8)]]
 
 
+## The foot of the sheet: what the buttons do.
 func hints() -> String:
-	var pad: bool = who < stones.players.size() and is_instance_valid(stones.players[who]) and stones.players[who].input.on_pad()
-	return "A: go     Stick or d-pad: choose     B: stay" if pad else "E or click: go     W, S: choose     Esc: stay"
-
-
-func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
-	root.draw_string(f, at, text, align, width, size, col)
+	return "A: go     Stick or d-pad: choose     B: stay" if Crafted.on_pad(stones.players, who) else "E or click: go     W, S: choose     Esc: stay"
 
 
 func _draw_screen() -> void:
 	if not is_open:
 		return
-	var silk := Art.font("Silkscreen-Regular")
-	var pix := Art.font(Art.TEXT)
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
+	Crafted.backdrop(root)
 	var r := box()
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	_words(silk, r.position + Vector2(PAD + 1.0, 17.0), "THE WAYSTONES", 8, AMBER)
-	if stones.players.size() > 1:
-		_words(silk, r.position + Vector2(PAD, 17.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], W - PAD * 2.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	Crafted.piece(root, "sheet", r)
+	Crafted.plate(root, Rect2(r.position + Vector2(12, -8), Vector2(140, 22)), "The waystones")
+	Crafted.whose(root, r.position + Vector2(PAD, 5.0), stones.players, who, W - PAD * 2.0 - 6.0, HORIZONTAL_ALIGNMENT_RIGHT)
 	for k in places.size():
 		var at := row_rect(k)
-		var on := k == row
-		if not Plain.row(root, at, on):
-			root.draw_rect(at, AMBER if on else FAINT, false, 1.0)
-		_words(pix, at.position + Vector2(8.0, 14.0), str(places[k]["name"]), Art.TEXT_SIZE, AMBER if on else INK)
-		_words(pix, at.position + Vector2(8.0, 14.0), far_words(places[k]), Art.TEXT_SIZE, DIM, at.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	_words(pix, Vector2(r.position.x + PAD, r.end.y - 12.0), hints(), Art.TEXT_SIZE, DIM)
+		var id := str(places[k].get("id", ""))
+		Crafted.mark(root, "forge_mark" if id == "forge" else "stone_lit", at.position + Vector2(6, 4))
+		Crafted.ink(root, at.position + Vector2(24, 4), str(places[k]["name"]), "text", Crafted.INK)
+		Crafted.ink(root, at.position + Vector2(24, 4), far_words(places[k]), "text", Crafted.INK2, HORIZONTAL_ALIGNMENT_RIGHT, at.size.x - 32.0)
+		if k == row:
+			var f := at.grow_individual(-1.0, -1.0, -1.0, -1.0)
+			root.draw_rect(f.grow(-0.75), Crafted.GOLD, false, 1.5)
+	Crafted.ink(root, Vector2(r.position.x + PAD, r.end.y - 23.0), hints(), "text", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, W - PAD * 2.0)

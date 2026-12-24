@@ -1,0 +1,221 @@
+## THE FORGE, STATION AND SHOP MENUS' LOOK (version 160; Darren 23 December: "Same with the forge and like the forge
+## menus and everything like that. I want them redone", 24 December, of the mock-ups: "The ideas are decent but need new
+## visuals eventually", "But put them in"). Each menu is made of its own station: paper slips pinned to the anvil's iron
+## plate, the workbench's planks or the smelter's stone, leather tabs for the pages, a paper tag for the one that is
+## picked. EVERY PICTURE HERE IS A STAND-IN: proper art comes after 3 January, under the same names.
+##
+## The pieces are art/ui/stations/ (tools/new_art/cut_menus4.py copies the menus thread's kits there). A piece is a
+## nine-slice whose edges and middle are TILED, never stretched (each one's texture repeats with its middle); its
+## layout.json gives "nine" [left, top, right, bottom] and "shadow", how much bigger the picture is than the thing, to
+## the right and below. Everything is drawn in the screens' dots (640 x 360), one picture pixel to a dot.
+extends RefCounted
+
+const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
+
+const DIR := "ui/stations/"
+const SCREEN := Vector2(640, 360)
+const DIM := 150.0 / 255.0                  # how dark the world is behind these menus (the edges darker still)
+## The colours, from the kit (layout.json's "inks").
+static var INK := _ink("ink")               # words on paper ...
+static var INK2 := _ink("pale")             # ... and the paler ones: labels, what a thing is, "have it"
+static var GOOD := _ink("good")             # enough, ready
+static var BAD := _ink("bad")               # short of something, not taught
+static var LENT := _ink("lent")             # what a chest nearby lends
+static var TO_DO := _ink("to_do")           # there is something to do here
+static var GOLD := _ink("gold")             # the cursor on the waystones' sheet (pale gold cannot be read on paper)
+static var PLATE_INK := _ink("plate")       # letters cut in brass
+static var TAB_INK := _ink("tab_on")
+static var TAB_DIM := _ink("tab_off")
+static var PALE := _ink("on_board")         # words on stone, iron and wood ...
+static var PALE2 := _ink("on_board_dim")    # ... and the fainter ones
+static var COINS := _ink("coins")
+static var ROLL := _ink("roll_label")       # words on the tool roll's leather
+## A rarity's colour, dark enough for paper.
+static var PAPER := {"common": _ink("common"), "rare": _ink("rare"), "epic": _ink("epic"), "legendary": _ink("legendary"),
+	"quest": _ink("quest")}
+
+static var _boxes := {}
+static var _vig: Texture2D
+
+
+static func _ink(name: String) -> Color:
+	var c: Array = Art.json(DIR + "layout.json").get("inks", {}).get(name, [52, 36, 30])
+	return Color8(int(c[0]), int(c[1]), int(c[2]))
+
+
+static func book() -> Dictionary:
+	return Art.json(DIR + "layout.json").get("pieces", {})
+
+
+## Draws a piece so that the thing itself fills `r` (its shadow falls outside, right and below). False without a picture.
+static func piece(ci: CanvasItem, name: String, r: Rect2, tint := Color.WHITE) -> bool:
+	var sb: StyleBoxTexture = _boxes.get(name)
+	if sb == null:
+		var info: Dictionary = book().get(name, {})
+		var tex: Texture2D = Art.texture(DIR + name + ".png") if not info.is_empty() else null
+		if tex == null:
+			return false
+		sb = StyleBoxTexture.new()
+		sb.texture = tex
+		if info["nine"] is Array:
+			for side in 4:
+				sb.set_texture_margin(side, float(info["nine"][side]))
+		for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+			sb.set_expand_margin(side, float(info["shadow"]))
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		_boxes[name] = sb
+	sb.modulate_color = tint
+	ci.draw_style_box(sb, r)
+	return true
+
+
+## A piece of one size (the nail, the marks), its top left at `at`.
+static func mark(ci: CanvasItem, name: String, at: Vector2, tint := Color.WHITE) -> void:
+	var tex: Texture2D = Art.texture(DIR + name + ".png")
+	if tex != null:
+		ci.draw_texture(tex, at.floor(), tint)
+
+
+## The world put in the dark behind a menu, darker toward the edges.
+static func backdrop(ci: CanvasItem, alpha := DIM) -> void:
+	Plain.dim(ci, alpha)
+	if _vig == null:
+		var img := Image.create(160, 90, false, Image.FORMAT_RGBA8)
+		for y in 90:
+			for x in 160:
+				var dx := (float(x) * 4.0 + 2.0 - 320.0) / 380.0
+				var dy := (float(y) * 4.0 + 2.0 - 180.0) / 235.0
+				img.set_pixel(x, y, Color(6.0 / 255.0, 5.0 / 255.0, 6.0 / 255.0, clampf(dx * dx + dy * dy, 0.0, 1.0) * 150.0 / 255.0))
+		_vig = ImageTexture.create_from_image(img)
+	ci.draw_texture_rect(_vig, Rect2(Vector2.ZERO, SCREEN), false)
+
+
+## Words in ink, without a shadow, their top left at `top`.
+static func ink(ci: CanvasItem, top: Vector2, words: String, kind := "text", col := INK, align := HORIZONTAL_ALIGNMENT_LEFT, room := -1.0) -> float:
+	return Plain.text(ci, top, words, kind, col, align, room, false)
+
+
+## The cursor: the pale gold frame, 2 dots wide and 2 outside what is picked.
+static func cursor(ci: CanvasItem, r: Rect2) -> void:
+	Plain.box(ci, r.grow(2.0), 6, Color(0, 0, 0, 0), Plain.SEL, 4)
+
+
+## A brass plate with a name cut into it: 110 wide, or wider for a longer name.
+static func plate_width(words: String) -> float:
+	return maxf(110.0, ceilf(Plain.width(words.to_upper(), "bold")) + 24.0)
+
+
+static func plate(ci: CanvasItem, r: Rect2, words: String) -> void:
+	piece(ci, "plate", r)
+	ink(ci, r.position + Vector2(0, floorf((r.size.y - 13.0) * 0.5)), words.to_upper(), "bold", PLATE_INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## Leather tabs whose feet are at `foot` (4 dots under the board's top edge, so they are drawn BEFORE the board): the
+## picked one taller and lighter; the button that turns the page at each end (`pad`: the shoulder buttons, else the key
+## `key` before the first; "" none). `room`: how far along they may run; many tabs get narrower to keep to it. Where each
+## tab is.
+static func tabs(ci: CanvasItem, x: float, foot: float, names: Array, picked: int, pad: bool, key := "c", room := 0.0) -> Array:
+	var out: Array = []
+	var from := x
+	var wide := -3.0
+	for name in names:
+		wide += ceilf(Plain.width(str(name).to_upper(), "caps")) + 14.0 + 3.0
+	var side := 14.0 if room <= 0.0 else maxf(14.0 - maxf(ceilf((wide - room) / float(maxi(names.size(), 1))), 0.0), 6.0)
+	for n in names.size():
+		var on := n == picked
+		var w := ceilf(Plain.width(str(names[n]).to_upper(), "caps")) + side
+		var r := Rect2(x, foot - (17.0 if on else 14.0), w, 21.0 if on else 18.0)
+		out.append(r)
+		piece(ci, "tab_on" if on else "tab_off", Rect2(r.position, r.size - Vector2(0, 2)))
+		Plain.text(ci, r.position + Vector2(0, 1 if on else 0), str(names[n]), "caps", TAB_INK if on else TAB_DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+		x += w + 3.0
+	if key == "":
+		return out                # (no button of its own: it is said at the foot)
+	# (A shoulder button at each end, clear of a card beside the board; a keyboard's one key is before the first tab.)
+	if pad:
+		Plain.prompt_mid(ci, "pad_lb", Vector2(from - 14.0, foot - 17.0))
+		Plain.prompt_mid(ci, "pad_rb", Vector2(x + 11.0, foot - 17.0))
+	else:
+		Plain.prompt_mid(ci, key, Vector2(from - 10.0, foot - 12.0))
+	return out
+
+
+## The picked thing's card: the paper tag and its eyelet.
+static func tag(ci: CanvasItem, r: Rect2) -> void:
+	piece(ci, "tag", r)
+	mark(ci, "eyelet", r.position + Vector2(floorf(r.size.x * 0.5) - 7.0, 4))
+
+
+## A paper slip with its nail (a row of a list has none); the picked one lies 2 dots higher with a deeper shadow. Its
+## rectangle as drawn.
+static func slip(ci: CanvasItem, r: Rect2, picked: bool, dim := false, nailed := true) -> Rect2:
+	if picked:
+		r.position.y -= 2.0
+	# (A dim slip has no lifted picture of its own: only its place and the cursor say it is picked.)
+	piece(ci, "slip_dim" if dim else ("slip_lifted" if picked else "slip"), r)
+	if nailed:
+		mark(ci, "nail", r.position + Vector2(floorf(r.size.x * 0.5) - 2.0, 1))
+	return r
+
+
+## A row of a list on a slip: its name in capitals, and at its right what there is to say of it ([[words, ink, kind], ...]
+## from the right edge inwards).
+static func slip_row(ci: CanvasItem, r: Rect2, picked: bool, words: String, rights: Array, name_ink := INK, dim := false) -> void:
+	r = slip(ci, r, picked, dim, false)
+	ink(ci, Vector2(r.position.x + 10.0, r.position.y + floorf((r.size.y - 11.0) * 0.5)), words, "caps", name_ink)
+	var x := r.end.x - 10.0
+	for one in rights:
+		if str(one[0]) == "":
+			continue
+		var kind := str(one[2]) if one.size() > 2 else "text"
+		x -= ceilf(Plain.width(str(one[0]), kind))
+		ink(ci, Vector2(x, r.position.y + floorf((r.size.y - 13.0) * 0.5)), str(one[0]), kind, one[1])
+		x -= 10.0
+	if picked:
+		cursor(ci, r)
+
+
+## Words broken into at most `most` lines no wider than `room`; a name too long for that breaks after a hyphen too, and
+## what still does not fit ends in dots.
+static func name_lines(words: String, kind: String, room: float, most := 2) -> Array:
+	var out: Array = Plain.lines(words, kind, room)
+	if out.size() > most and words.contains("-"):
+		out = Plain.lines(words.replace("-", "- "), kind, room).map(func(l): return str(l).replace("- ", "-"))
+	if out.size() > most:
+		var last := str(out[most - 1])
+		while last != "" and Plain.width(last + "...", kind) > room:
+			last = last.left(-1)
+		out = out.slice(0, most - 1) + [last.strip_edges() + "..."]
+	return out
+
+
+## A price tag on its string, as wide as its words or its [[picture, how many], ...]: its middle at the top is `mid`.
+static func price_tag(ci: CanvasItem, mid: Vector2, words: String, things: Array, ItemArt, tint := Color.WHITE) -> void:
+	var w := ceilf(Plain.width(words)) + 14.0
+	if not things.is_empty():
+		w = 12.0
+		for one in things:
+			w += 17.0 + ceilf(Plain.width("x%d" % int(one[1]))) + 3.0
+	w = maxf(w, 30.0)
+	var r := Rect2((mid - Vector2(w * 0.5, 0)).floor(), Vector2(w, 16))
+	piece(ci, "price_tag", r, tint)
+	var x := r.position.x + 10.0
+	if things.is_empty():
+		ink(ci, Vector2(x, r.position.y + 2.0), words, "text", Color(INK, tint.a), HORIZONTAL_ALIGNMENT_CENTER, w - 13.0)
+	for one in things:
+		ItemArt.draw_small(ci, str(one[0]), Rect2(x - 1.0, r.position.y - 1.0, 18, 18), tint)
+		ink(ci, Vector2(x + 17.0, r.position.y + 2.0), "x%d" % int(one[1]), "text", Color(INK, tint.a))
+		x += 20.0 + ceilf(Plain.width("x%d" % int(one[1])))
+
+
+## Is a player on a controller now (for the buttons a menu names)?
+static func on_pad(players: Array, i: int) -> bool:
+	return i >= 0 and i < players.size() and is_instance_valid(players[i]) and players[i].input.on_pad()
+
+
+## Which player has the menu, where more than one plays on this screen.
+static func whose(ci: CanvasItem, at: Vector2, players: Array, i: int, room := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	if players.size() > 1:
+		Plain.text(ci, at, "PLAYER %d" % (i + 1), "caps", Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()], align, room)

@@ -198,13 +198,12 @@ func _pip() -> void:
 	var after: Array = folk.shop.items()
 	var two: Array = after.filter(func(x): return Accessories.has(x))
 	_check(two.size() == 2 and two[0] != two[1] and "cache_map" in after, "after him: two accessories and a buried-cache map (%s)" % ", ".join(two))
-	_check(Rect2(Vector2.ZERO, Vector2(640, 360)).encloses(Shop.box(after.size() + 4)), "and his panel still fits the screen (%d things)" % after.size())
 	var top := 0
 	var seen := true
 	for k in range(17) + range(16, -1, -1):
 		top = Shop.top_for(k, 17, top)
-		seen = seen and k / 2 >= top and k / 2 < top + Shop.ROWS_MOST
-	_check(seen and top == 0 and Shop.top_for(11, 12, 0) == 0, "with more than six rows it scrolls, and the picked thing always shows")
+		seen = seen and k / Shop.COLS >= top and k / Shop.COLS < top + Shop.ROWS_MOST
+	_check(seen and top == 0 and Shop.top_for(7, 8, 0) == 0, "with more than two rows of four it scrolls, and the picked thing always shows")
 	await _shop_by_hand(g, folk.shop)
 	for level in 12:
 		g.levels.level = level
@@ -237,14 +236,15 @@ func _shop_by_hand(g, shop) -> void:
 		await process_frame
 	var n: int = shop.items().size()
 	var met := {}
-	for k in n * 2:
+	# (Along each row and round to its start, then down to the next: four to a row since version 160.)
+	for k in ceili(float(n) / float(shop.COLS)) * (shop.COLS + 1):
 		met[shop.row] = true
-		_push(shop, JOY_BUTTON_DPAD_DOWN if k % 2 == 1 else JOY_BUTTON_DPAD_RIGHT)
+		_push(shop, JOY_BUTTON_DPAD_DOWN if k % (shop.COLS + 1) == shop.COLS else JOY_BUTTON_DPAD_RIGHT)
 		await process_frame
 		if not shop.rects.any(func(r): return int(r[1]) == shop.row):
 			met["lost"] = true
 	_check(n > 12 and met.size() == n and not met.has("lost"), "a controller gets to all %d things, and the picked one is always drawn (%d)" % [n, met.size()])
-	while shop.row >= 2:
+	while shop.row >= shop.COLS:
 		_push(shop, JOY_BUTTON_DPAD_UP)
 	await process_frame
 	await process_frame
@@ -255,7 +255,7 @@ func _shop_by_hand(g, shop) -> void:
 		shop._input(w)
 	await process_frame
 	await process_frame
-	_check(shop.top > 0 and shop.rects.any(func(r): return int(r[1]) >= shop.ROWS_MOST * 2) and shop.rects.all(func(r): return shop.box(n).encloses(r[0])), "the wheel scrolls it, and what shows is what the mouse can press (from row %d)" % shop.top)
+	_check(shop.top > 0 and shop.rects.any(func(r): return int(r[1]) >= shop.ROWS_MOST * shop.COLS) and shop.rects.all(func(r): return shop.CLOTH.encloses(r[0])), "the wheel scrolls it, and what shows is what the mouse can press (from row %d)" % shop.top)
 	_push(shop, JOY_BUTTON_X)
 	await process_frame
 	_check(shop.selling and shop.top == 0 and shop.row == 0 and shop.items().size() == 1, "X: what he buys, from its top")

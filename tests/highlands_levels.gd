@@ -1654,7 +1654,7 @@ func _screens() -> void:
 		var lines: Array = hall.lines_of(pix, Perks.text_of(str(id)), 16, hall.INFO.size.x - 20.0)
 		_check(lines.size() <= 5, "the words of %s fit their box (%d lines)" % [id, lines.size()])
 	for n in range(1, Levels.FORGE_LINES.size() + 1):
-		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", 16, hall.HALL.size.x - 36.0).size() <= 3, "the forge's line for level %d fits" % n)
+		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", Art.TEXT_SIZE, hall.IN_W).size() <= 3, "the forge's line for level %d fits" % n)
 	await _leave(g)
 	# Two players: the one who used the forge has the screen.
 	g = _game(424242, 2)

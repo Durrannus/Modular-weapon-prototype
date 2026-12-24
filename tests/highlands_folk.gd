@@ -528,7 +528,7 @@ func _pip_and_shop() -> void:
 	await _key(KEY_D)
 	_check(shop.row == 1, "the keys move through his stock: D to the right")
 	await _key(KEY_S)
-	_check(shop.row == 3, "(S down a row: two to a row)")
+	_check(shop.row == 1 + Shop.COLS, "(S down a row: four to a row since version 160)")
 	await _key(KEY_W)
 	await _key(KEY_ENTER)
 	_check(bag.count("copper_bar") == 1 and purse.coins == start - Folk.TIN_PRICE - Folk.COPPER_PRICE, "Enter buys: a copper bar for its price")

@@ -676,7 +676,7 @@ func _open_now() -> Array:
 
 
 const ASKS := {"inventory": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_R, KEY_C, KEY_G, KEY_5, KEY_6, KEY_7], "chest": [KEY_E, KEY_E, KEY_E, KEY_Q],
-	"station": [KEY_E], "smith": [KEY_E], "shop": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_T], "waystones": [KEY_E], "forge": [KEY_E, KEY_E, KEY_E, KEY_R, KEY_BACKSPACE]}
+	"station": [KEY_E, KEY_C], "smith": [KEY_E, KEY_C], "shop": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_T], "waystones": [KEY_E], "forge": [KEY_E, KEY_E, KEY_E, KEY_R, KEY_BACKSPACE]}
 
 
 ## So many ticks on whatever screen is open: the cursor goes anywhere, and what asks something is pressed as it comes.
