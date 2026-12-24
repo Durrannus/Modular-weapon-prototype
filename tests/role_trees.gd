@@ -1092,6 +1092,17 @@ func _downed() -> void:
 	_check(b.global_position.distance_to(home) > 150.0 and g.loot.purses[1].memory == 40 and g.loot.purses[1].coins == 100, "where they fell, with all they carried")
 	_check(left < 20.0 and d.left[1] == 0.0, "(their time had been running)")
 	a.input.interact_held = false
+	# (Online: a blow struck while getting up has no lead-in, so how long that takes may not run on the drawing's clock.)
+	b.rise_timer = 0.3
+	b._process(0.1)
+	_check(b.rise_timer == 0.3, "getting up is timed by the tick, never by the drawing")
+	b.rise_timer = 0.0
+	# Knocked out while something carries you (Rattlecrown's hand): it has hold of you no more.
+	for how in ["grabbed", "thrown"]:
+		b.carry(how, false, null)
+		_knock_out(b)
+		_check(b.is_down and str(b.carried) == "", "knocked out while %s, you lie there and are not drawn in his hand" % how)
+		b.get_up(Vector2.INF, 0.3)
 	# Helping Hand: half the time, and only for a Mender who has it.
 	lv.perks[0] = ["kindle", "helping_hand"]
 	_knock_out(b)

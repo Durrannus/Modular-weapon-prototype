@@ -687,6 +687,8 @@ func _physics_process(delta: float) -> void:
 	game_time += delta
 	# (Counted in the tick, not as it is drawn: the enemies ask it.)
 	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
+	# (This one too: a blow struck while getting up has no lead-in, `_held_lead`, so the rules read it.)
+	rise_timer = maxf(rise_timer - delta, 0.0)
 	_run_rune_queue()
 	_run_shards()
 	_run_leap()
@@ -5580,6 +5582,8 @@ func _fall() -> void:
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()
+	if carried != "":            # (knocked out in Rattlecrown's hand, or by his throw: nobody has hold of you any more)
+		carry("", false, null)
 	if auto_respawn and not (lies.is_valid() and bool(lies.call(self))):
 		wake()
 	else:
@@ -5629,7 +5633,6 @@ func _process(delta: float) -> void:
 	anim_time += delta
 	if is_down:
 		down_time += delta
-	rise_timer = maxf(rise_timer - delta, 0.0)
 	_update_pose(delta)
 	_update_hold()
 	_update_worn()

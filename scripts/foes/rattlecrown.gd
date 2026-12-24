@@ -705,7 +705,7 @@ func _catch() -> void:
 
 func _hold_at(spot: Array, age: float) -> void:
 	var p = held_player
-	if not is_instance_valid(p) or p.is_down:
+	if not is_instance_valid(p) or p.is_down or str(p.carried) != "grabbed":
 		held_player = null
 		return
 	var at: Vector2 = spot[0]
@@ -720,7 +720,7 @@ func _hold_at(spot: Array, age: float) -> void:
 func _let_go() -> void:
 	var p = held_player
 	held_player = null
-	if not is_instance_valid(p) or p.is_down:
+	if not is_instance_valid(p) or p.is_down or str(p.carried) != "grabbed":
 		return
 	var from: Vector2 = _fist_in("grab_throw", LET_GO - 1)[0]
 	var dir := 1.0 if side == "e" else -1.0
