@@ -201,6 +201,7 @@ var fell_at := Vector2.ZERO     # where they last fell (set as they fall, before
 var finishing := false          # a melee finisher's blow is landing (the Striker's Sharp and Execution ask)
 var shouldered: Dictionary = {}  # the enemies this dodge has run into (the Warden's Shoulder Charge: once a dodge)
 var roles = null                # the Highlands' role trees (scripts/highlands/levels.gd): their perks hook in here. Null anywhere else
+var delver = null               # the Delver's own (scripts/highlands/delver.gd): what Ore Knowledge gives. Null anywhere else
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
 var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
@@ -845,7 +846,7 @@ func _dodge_after() -> float:
 
 ## What the armour worn adds (armour_gifts.gd; nothing outside the Highlands).
 func _gift(what: String) -> float:
-	return gear.gift(self, what) if gear != null else 0.0
+	return (gear.gift(self, what) if gear != null else 0.0) + (delver.gift(self, what) if delver != null else 0.0)
 
 
 ## How many dodges in a row this player has: what is worn may give more (nothing does now).
@@ -909,7 +910,7 @@ func _speed() -> float:
 	# A staff's cast without the mana for it is a slow one.)
 	# (A found part's quicker finisher, version 105: the Goathair String, the Scrap Spiked Head.)
 	var last := (1.0 + float(weapon.get("finisher_speed", 0.0))) if _on_finisher() else 1.0
-	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace(), 0.2)
+	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace() * (1.0 + _gift("quicker")), 0.2)      # (Ore Knowledge's tin: delver.gd)
 
 
 ## Is the step being made (or about to be) the chain's last, its finisher?
@@ -1315,7 +1316,7 @@ func _loose(info: Dictionary) -> void:
 		a.heavy = info.get("big", false) or _heft() > 1.4
 		a.finisher = finisher
 		a.kind = str(weapon.get("arrows", "wooden_arrows"))
-		a.crit = float(weapon.get("crit", 0.05))
+		a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 		a.crit_damage = float(weapon.get("crit_damage", 1.5))
 		# The arrowhead (version 101): a bodkin goes through one enemy, a barbed head slows what it hits.
 		a.pierce = int(weapon.get("pierce", 0))
@@ -1648,7 +1649,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.freeze = float(info.get("freeze", 0.03))
 	a.heavy = kind == "burst" or kind == "orb"
 	a.finisher = finisher
-	a.crit = float(weapon.get("crit", 0.05))
+	a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 	a.crit_damage = float(weapon.get("crit_damage", 1.5))
 	a.color = weapon.get("hit_color", Color.WHITE)
 	a.half_width = SwingBuild.BOLT_WIDTH * size * (0.6 if kind == "spark" else (1.5 if a.heavy else 1.0))

@@ -535,6 +535,8 @@ static func _with(d: Dictionary, k: int, v: int) -> Dictionary:
 
 ## Gives a piece back: into player `by`'s inventory, or onto the ground at `tile` when there is no room (or nobody).
 func _give(by: int, item: String, tile: Vector2i) -> void:
+	if (Pieces.PIECES.get(item, {}) as Dictionary).has("gift"):
+		return                       # (the Delver's Field Anvil: no item)
 	if by >= 0 and tools != null and by < players.size():
 		if tools.bag_of(by).add(item, 1) > 0:
 			tools.hands[by].gained[item] = tools.clock
@@ -1659,7 +1661,7 @@ func _still(t: Vector2i, solid := true) -> bool:
 
 func _lose(item: String) -> void:
 	lost += 1
-	if Pieces.has(item):
+	if Pieces.has(item) and not (Pieces.PIECES[item] as Dictionary).has("gift"):
 		back[item] = int(back.get(item, 0)) + 1
 
 

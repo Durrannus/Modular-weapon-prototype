@@ -624,7 +624,8 @@ func _draw_tag(key: String) -> void:
 		Crafted.ink(root, Vector2(x, y), str(said))
 		y += 12.0
 	y += 5.0
-	Crafted.ink(root, Vector2(x, y), "It takes", "caps", Crafted.INK2)
+	if not (c["needs"] as Array).is_empty():      # (a Delver's Field Anvil takes nothing)
+		Crafted.ink(root, Vector2(x, y), "It takes", "caps", Crafted.INK2)
 	y += 13.0
 
 	# What it takes: the thing, its name, how many you have of how many it wants, and what comes out of a chest nearby.

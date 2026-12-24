@@ -86,7 +86,7 @@ const SCRIPTS := {
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
 	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
-	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "delver": "res://scripts/highlands/delver.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
@@ -895,6 +895,14 @@ static func _build_rows() -> void:
 	_add(p, g, "A Spark lasts", "levels:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
 	g = "Ore Sense (Delver)"
 	_add(p, g, "How far it sees, in tiles", "levels:ORE_SENSE_TILES", "", 1.0, 1.0, 40.0)
+	g = "The Delver's other perks"
+	_add(p, g, "Vein Breaker: blows cracked ore takes", "delver:SHARE", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Recall: hold Use for", "delver:RECALL_TIME", "s", 0.5, 0.1, 30.0)
+	_add(p, g, "Recall: lost on the way", "delver:RECALL_LOST", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Laden: harder hits, at the most", "delver:LADEN_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Laden: levels' worth of Memory for that", "delver:LADEN_FULL", "", 0.25, 0.25, 10.0)
+	_add(p, g, "Ore Knowledge, tin: quicker attacks", "delver:TIN_QUICKER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Ore Knowledge, copper: crit chance", "delver:COPPER_CRIT", "%", 0.01, 0.0, 1.0)
 
 	p = "Pip and waystone"
 	g = "Pip"

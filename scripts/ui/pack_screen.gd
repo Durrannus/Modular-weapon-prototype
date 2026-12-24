@@ -704,14 +704,14 @@ func stat_groups(i: int) -> Array:
 	# number: SwingBuild.DAMAGE_SHARE; the forge says the same).
 	var arm: Array = []
 	arm.append(["Damage", "none" if bare else _plain(float(w.get("damage", 0.0)))])
-	arm.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * 100.0)])
+	arm.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * (1.0 + float(p._gift("quicker"))) * 100.0)])
 	var kind := str(w.get("weapon", "sword"))
 	if kind == "bow" or kind == "staff":
 		var far: float = float(w.get("range", SwingBuild.BOW_RANGE if kind == "bow" else SwingBuild.STAFF_RANGE)) / SwingBuild.BOW_RANGE
 		arm.append(["Range", "none" if bare else "%d%%" % roundi(far * 100.0)])
 	else:
 		arm.append(["Reach", "none" if bare else "%d%%" % roundi(float(w.get("reach", 1.0)) * 100.0)])
-	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi((float(w.get("crit", 0.0)) + float(gear.gift(p, "crit"))) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
+	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi((float(w.get("crit", 0.0)) + float(p._gift("crit"))) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
 	var journey: Array = []
 	var levels = game.get("levels") if game != null else null
 	if levels != null:

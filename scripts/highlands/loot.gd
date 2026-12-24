@@ -769,6 +769,8 @@ func foe_died(e) -> void:
 		var find := Sim.chance()
 		if find < float(ELITE_PART if elite else ENEMY_PART):
 			var part := roll_part(source)
+			if part != "" and "delver" in game and game.delver != null:
+				part = game.delver.second_look(e, part, source)      # (the Delver's Second Look)
 			if part != "":
 				var line := said
 				var until := said_until

@@ -50,6 +50,8 @@ const PIECES := {
 	# Potions (brews.gd): the stand opens its own screen, the well fills bottles.
 	"brewing_stand": {"kind": "thing", "size": [1, 1], "pic": "brewing_stand", "foot": [20, 34], "at": [25, 64], "solid": [44, 16], "block": true},
 	"well": {"kind": "thing", "size": [2, 1], "pic": "well", "foot": [40, 37], "at": [34, 71], "solid": [58, 26], "block": true},
+	# The Delver's Field Anvil (delver.gd): it comes with the perk, so it is no item and gives none back ("gift").
+	"field_anvil": {"kind": "thing", "size": [1, 1], "pic": "field_anvil", "foot": [20, 33], "at": [15, 31], "solid": [30, 12], "block": true, "gift": true},
 }
 ## The same ids, in the order the workbench lists them (then the stations, and the goat-hide rug for Pip).
 const ITEMS := ["wall_wood", "wall_stone", "floor_plank", "floor_stone", "door_wood", "wall_torch", "tin_lantern", "table", "chair", "bed", "bedroll",

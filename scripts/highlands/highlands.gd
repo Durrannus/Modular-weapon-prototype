@@ -106,6 +106,7 @@ const Mites := preload("res://scripts/highlands/mites.gd")
 const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
+const Delver := preload("res://scripts/highlands/delver.gd")
 const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -186,6 +187,7 @@ var waystones                   # the keepers' waystones but the Watchpost's, an
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var spark_plan := {}             # where this land's Forge Sparks may lie (spark_plan.gd)
+var delver                      # the Delver's perks (delver.gd)
 var sparks                      # the Forge Sparks (forge_sparks.gd)
 var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
@@ -450,6 +452,18 @@ func _stash_clear(chest_tiles: Array) -> Array:
 
 
 ## The Forge Sparks and the ember fall (scripts of their own): made once everybody has their hands.
+func _add_delver() -> void:
+	delver = Delver.new()
+	delver.name = "Delver"
+	delver.game = self
+	delver.map = map
+	delver.players = players
+	add_child(delver)
+	delver.setup(world, world_save)
+	for p in players:
+		p.delver = delver
+
+
 func _add_sparks() -> void:
 	sparks = ForgeSparks.new()
 	sparks.name = "ForgeSparks"
@@ -897,6 +911,7 @@ func _ready() -> void:
 	ui.cam = rig.camera
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
+	_add_delver()
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	if watchpost != null:
@@ -1151,6 +1166,7 @@ func _load_hands() -> void:
 				gear.set_kit_data(i, characters[i])
 			if brews != null:
 				brews.set_data(i, characters[i])
+			delver.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -1173,6 +1189,7 @@ func _character_now(i: int) -> Dictionary:
 		c.merge(gear.kit_data(i), true)
 	if brews != null:
 		c.merge(brews.data(i), true)
+	c.merge(delver.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -1198,6 +1215,7 @@ func _world_now() -> Dictionary:
 	world_save["forge"] = loot.forge_data()
 	if homes != null:
 		world_save["built"] = homes.data()                   # (base building: everything the players built)
+	world_save.merge(delver.world_data(), true)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
@@ -1670,6 +1688,7 @@ func _physics_process(delta: float) -> void:
 		sparks.tick(delta)
 	loot.tick(delta)
 	levels.tick(delta)
+	delver.tick(delta)
 	if gear != null:
 		gear.tick(delta)
 	if folk != null:

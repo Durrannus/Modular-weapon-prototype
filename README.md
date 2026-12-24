@@ -588,6 +588,36 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The Delver's perks (the places builder, 24 December, for the version with all four trees)
+
+Darren: *"Yes add them in"*. The Delver's eight, in the tree's order:
+
+- **Ore Sense** shows ore, and now chests, shimmering near a Delver, for the whole squad. Hidden rooms are left to Nib and the Dowsing Rod.
+- **Vein Breaker**: a piece of ore you mine cracks the ore touching it, which then takes half the blows, from anybody.
+- **Recall**: with nothing hunting you, stand still and hold Use for 3 seconds. The Memory you carry goes to the forge; a fifth is lost on the way.
+- **Field Anvil**: one small anvil, free, out of the Builder's Tool's by-hand list. Anyone in the squad can change weapons and runes there.
+- **Laden**: the more Memory you carry, the harder you hit, up to 10% (*"can be 10%"*). It counts toward the 20% that all damage perks may add together.
+- **Second Look**: a part dropped by an elite you have hurt is rolled twice and the better one falls, still one for the squad. *"The delver has to have damaged the enemy"*.
+- **Deep Pockets**: one more row in the Accessory Satchel.
+- **Ore Knowledge**, the capstone: *"each ore u mined unlocks and u pick what bonus you want based on ore you have mined"*, *"It's just a passive bonus"*. Tin: attacks 5% quicker. Copper: 5% more crit chance. Picked on a page of its own at the forge or a Field Anvil. It has no timer, uses no ore, and nothing shows on the weapon.
+
+Nothing outlasts its perk: forget it and the cracks close, the anvil goes, the bonus stops, and what was in the satchel's extra row goes back in the inventory. What a character has learnt from ores stays.
+
+**Claude's choices** (nobody has confirmed them):
+
+- *Vein Breaker*: cracks last until mined; ore that breaks because it was cracked cracks the next only when a Delver mined it; they are not saved. They look like rock already half mined.
+- *Recall*: no new button. It starts only with nothing usable in reach and no hunters within 14 tiles; a step, a dodge or a hit stops it. With nothing to send, or the forge at its last level, it says so. What the last level has no room for stays on you whole.
+- *Field Anvil*: one for each Delver; setting it up again moves it; any Builder's Tool takes it down; it cannot be set up while something is after you; it stays when its Delver is not playing. Parts carried go into the forge's keeping when it is used, as at the forge. Pouring Memory and learning perks are still only at the forge.
+- *Laden* is full with one level's worth of Memory on you.
+- *Second Look*: better means the higher rarity, then the stronger metal and roll. It works on whatever drops a rolled part when it dies: today the elites, Rattlecrown's champions among them. The two bosses' own rewards are fixed, so it changes nothing there.
+- *Ore Knowledge*: ores are remembered before the capstone is learnt; nothing is picked until you pick. A character from before this counts an ore as mined if they carry it or its bars, or have a tool, armour or an anvil-made part of it (bronze counts as both). The tin start kit and found parts do not count.
+- The crit chance from Ore Knowledge counts for arrows and bolts as well as blows.
+- *Ore Sense*'s chests: unopened ones of the land's, not one in a room nobody has found, not your own storage.
+
+**Stand-in pictures**: the Field Anvil and its icon (the forge room's anvil made small, `tools/new_art/make_delver.py`), Recall's amber motes (drawn by the game). Vein Breaker's cracks are the ones a pickaxe already leaves.
+
+In the lab: Levelling > The Delver's other perks. In the code: `scripts/highlands/delver.gd`, `scripts/ui/ore_page.gd`. A later biome's ore is one row in `ORES`. Checks: `tests/highlands_delver.gd`; two Delvers on two computers, `tests/online_highlands.sh <godot> delver minutes=4`.
+
 ## The menus made of their places (version 160, 24 December)
 
 Darren's words are in "Version 160 in short". The look is the menus thread's mock-ups that he said to put in; every picture is a stand-in for proper art. Only the look and the layout changed: every recipe, price, rule, sound and online choice is what it was.

@@ -43,6 +43,7 @@ const FREE := ["", "idle", "chase", "move", "walk", "advance", "close", "flank",
 static var dealer = null
 
 var took: Array = [0.0, 0.0, 0.0, 0.0]     # the damage done to it in this fight, by the player's index
+var hurt_by := {}                          # who has ever done damage to it, by index: never wiped (the Delver's Second Look)
 var who := -1                              # the index of the player it is after (-1: nobody chosen yet)
 var since := 0.0                           # seconds since it turned to them
 var kept := false                          # it was taunted: it stays with `who` until somebody has done START
@@ -53,6 +54,8 @@ var last_sent := -1
 
 ## `dmg` has just come off e's health.
 func hurt(e, dmg: float) -> void:
+	if dealer != null and is_instance_valid(dealer) and dmg > 0.0:
+		hurt_by[int(dealer.index)] = true
 	if dealer == null or not is_instance_valid(dealer) or e.challenge_left > 0.0 or not _several(e):
 		return
 	var i := int(dealer.index)

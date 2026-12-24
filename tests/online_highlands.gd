@@ -9,6 +9,7 @@ extends SceneTree
 ##          dump=/file         every checksum and what went into it
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
 ##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
+##          delver             two Delvers: ore cracked and mined, Memory sent home, a Field Anvil each, Ore Knowledge picked
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
@@ -50,6 +51,7 @@ var rng := RandomNumberGenerator.new()
 var done := {}                 # what this pretend player did: name -> how often
 var over := false
 var screens := false            # the player who lives on the screens (`_screens`)
+var delver = false              # two Delvers, with every perk of the tree (`_delve`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_events := false        # the land's events, one after the other (`_events`)
 var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
@@ -73,6 +75,7 @@ func _initialize() -> void:
 			"dump": dump_path = v
 			"state": state = State.new(v)
 			"screens": screens = true
+			"delver": delver = true
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
 			"drop": drop = float(v)
@@ -156,6 +159,8 @@ func _make_game(_mode: String) -> void:
 		_events()
 	elif not bosses.is_empty():
 		_bosses()
+	elif delver:
+		_delve()
 	elif screens:
 		_screens()
 	else:
@@ -915,6 +920,50 @@ func _screens() -> void:
 		_count("rounds")
 
 
+# --- Two Delvers ------------------------------------------------------------------------------
+
+## Every perk of the tree on both, again and again: ore dug (Vein Breaker's cracks, one player's and the other's), an
+## anvil set up in the field and the other's screens opened at it, an ore picked there, and Memory sent home.
+func _delve() -> void:
+	await _rest(30 + me * 25)
+	Net.command(["test_perks", ["ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge"]])
+	await _rest(20)
+	while not over:
+		for k in 3:
+			await _mine(LandMap.TIN if (rounds + me) % 2 == 0 else LandMap.COPPER, "ore")
+		await _go(g.map.spawn * TILE + Vector2(me * 60.0 - 200.0 - 40.0 * (rounds % 3), 90.0))
+		var why := ["?"]
+		Net.act(g.stations, "make", me, ["field_anvil"], func(w): why[0] = str(w))
+		for k in 60:
+			await _step()
+			if why[0] != "?":
+				break
+		_count("field anvil set up" if why[0] == "" else "no field anvil: " + why[0])
+		await _visit("Work at the Field Anvil", 500)
+		var ores: Array = g.delver.learnt[me]
+		if not ores.is_empty():
+			Net.act(g.hall, "do_for", me, ["ore", str(ores[rounds % ores.size()])])
+			await _rest(20)
+			_count("ore at work: " + str(g.delver.chosen[me]))
+		# (Away from anything the button would use.)
+		await _go(g.map.spawn * TILE + Vector2(me * 90.0 - 300.0, 200.0))
+		Net.command(["test_give", "memory", 40])
+		await _rest(15)
+		var had: int = g.loot.purses[me].memory
+		for k in 230:
+			await _step()
+			if _busy():
+				break
+			session.local.interact_pressed = k == 0
+			session.local.interact_held = true
+			if g.loot.purses[me].memory < had:
+				_count("Memory sent home")
+				break
+		await _fight(["goblins", "hounds"], "sword" if me == 0 else "bow", false)
+		rounds += 1
+		_count("rounds")
+
+
 # --- The land's events, together (version 155) ----------------------------------------------
 
 ## A rockslide comes down in front of one of the two and both dig at it; an ember falls beside the other and is fetched.
@@ -1180,6 +1229,9 @@ func _ordered(i: int, cmd: Array) -> bool:
 			through[i] = true
 		"test_empty":
 			g.tools.bag_of(i).slots.clear()
+		"test_perks":
+			g.levels.perks[i] = (cmd[1] as Array).duplicate()
+			g.levels.level = maxi(g.levels.level, (cmd[1] as Array).size())
 		"test_bar":
 			g.tools.put_on(i, str(cmd[1]), int(cmd[2]))
 		"test_say":

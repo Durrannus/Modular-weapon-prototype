@@ -37,9 +37,8 @@ extends Node
 ##   - Punish (Striker): punishes() is asked by the player's own hit (player.gd's _hit_enemy()); what Open means is
 ##     enemy.gd's is_open() and each enemy's own (a lunge, a swing or a throw that hit nobody).
 ##   - Kindle (Mender): finisher() drops a Spark; tick() lets somebody who is hurt take it.
-##   - Ore Sense (Delver): the looks only (_draw_under): the ore near that player shimmers through the rock. (The
-##     Bible also names buried chests and hidden rooms. The land has neither yet, so there is nothing of theirs to
-##     show; the art for a chest's shimmer is on the sheet for when it has.)
+##   - Ore Sense (Delver): the looks only (_draw_under): ore and chests near that player shimmer through the rock
+##     (the chests are delver.gd's to say and to draw). The rest of the Delver's perks are in delver.gd.
 ## Their looks are the Art builder's first drafts (art/roles/: the Spark, the shimmer; enemy.gd draws the marks for
 ## Challenged and Open).
 ##

@@ -43,7 +43,7 @@ const BUILT := [
 	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "unbroken",
 	"punish", "close_call", "flank", "keep_the_chain", "execution",
 	"kindle",
-	"ore_sense",
+	"ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge",
 ]
 
 const PERKS := {
