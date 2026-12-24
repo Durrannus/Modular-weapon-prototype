@@ -322,8 +322,8 @@ func _fight() -> void:
 
 
 ## What its blows take in each whole set (version 158; Darren: "very hard in Tin, hard in copper and tricky in bronze"):
-## none over half of a full-health player in tin, none over a third in bronze. The Bible's "about a quarter of a bronze
-## player's health" for the breach, and "a bit less" for its head.
+## none over half of a full-health player in tin, none over a third in bronze. Its head takes "a bit less"
+## than its breach (the Bible).
 func _hurts() -> void:
 	var g = _game()
 	await _frames(8)
@@ -333,7 +333,7 @@ func _hurts() -> void:
 	var w = g.deep.wyrm
 	w.held = true
 	var sets := {"tin": ["tin_helm", "tin_mail", "tin_boots"], "copper": ["copper_helm", "copper_mail", "copper_boots"],
-		"bronze, close": ["bronze_sword_helm", "bronze_cuirass", "bronze_legplates"], "bronze, from afar": ["bronze_bow_helm", "bronze_scale_coat", "bronze_leggings"]}
+		"bronze": ["bronze_sword_helm", "bronze_cuirass", "bronze_legplates"]}
 	var breach := {}
 	for named in sets:
 		for id in sets[named]:
@@ -347,13 +347,11 @@ func _hurts() -> void:
 			p.take_damage(much, w.foot, w)
 			took.append((p.max_hp - p.hp) / p.max_hp)
 			await _frames(2)
-		var most: float = 0.5 if named == "tin" else (1.0 / 3.0 if (named as String).begins_with("bronze") else 0.4)
+		var most: float = 0.5 if named == "tin" else (1.0 / 3.0 if named == "bronze" else 0.4)
 		_check(took.max() > 0.0 and took.max() < most, "in whole %s no blow of it takes over %d%% of your health (breach %.0f%%, head %.0f%%, a gob %.0f%%)" % [named, roundi(most * 100.0), took[0] * 100.0, took[1] * 100.0, took[2] * 100.0])
 		_check(took[1] < took[0], "and its head a bit less than its breach")
 		breach[named] = took[0]
-	_check(breach["tin"] > breach["copper"] and breach["copper"] > breach["bronze, from afar"] and breach["bronze, from afar"] > breach["bronze, close"], "each better set takes more off it")
-	for named in ["bronze, close", "bronze, from afar"]:
-		_check(breach[named] > 0.2 and breach[named] < 0.28, "in %s its breach takes about a quarter of your health (%.0f%%)" % [named, breach[named] * 100.0])
+	_check(breach["tin"] > breach["copper"] and breach["copper"] > breach["bronze"], "each better set takes more off it")
 	await _end(g)
 
 

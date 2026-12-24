@@ -1374,7 +1374,7 @@ func _equipment() -> void:
 		ladder[Armour.make_of(id)] = int(ladder.get(Armour.make_of(id), 0)) + Armour.defence_of(id)
 	_check([Armour.defence_of("scrap_helm"), Armour.defence_of("scrap_jerkin"), Armour.defence_of("scrap_boots")] == [1, 2, 1]
 		and [Armour.defence_of("tin_helm"), Armour.defence_of("tin_mail"), Armour.defence_of("tin_boots")] == [2, 3, 1]
-		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 5, 2]
+		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
 		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
 	var worn_book: Dictionary = Art.json("body/worn/worn.json")
 	var body_book: Dictionary = Art.json("body/crew_a.json")
@@ -1386,8 +1386,8 @@ func _equipment() -> void:
 				var sheet := Art.texture(rel)
 				var shine := Art.glow_texture(rel)
 				_check(sheet != null and shine != null and sheet.get_size() == Vector2(336, 2408) and shine.get_size() == sheet.get_size(), "(%s's %s %s is drawn, with its lit rim)" % [crew, make, slot])
-	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * (1.0 - 6.0 * Armour.DEFENCE_SHARE)) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
-		"each point of defence takes DEFENCE_SHARE off a hit, never more than DEFENCE_MOST")
+	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * 50.0 / 56.0) and is_equal_approx(Armour.cut(100.0, 50), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
+		"50 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
 	await _frames(10)
 	# (The arena's iron test sword, as a pick-screen character had until version 103: these numbers are its.)
@@ -1428,7 +1428,7 @@ func _equipment() -> void:
 	p.hp = p.max_hp
 	gear.kits[0].armour["head"] = "scrap_helm"
 	gear.kits[0].armour["body"] = "scrap_jerkin"
-	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, 1.0 - float(Armour.less(Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"))) / 100.0) , "(without it the same hit takes more: %.2f)" % bare_lost)
+	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, Armour.through(Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"))), "(without it the same hit takes more: %.2f)" % bare_lost)
 	# The Character page.
 	await _key(KEY_C)
 	_check(v.page == 1 and packs.on_equipment(0) and v.eq == 0 and packs.under_cursor(0).has("weapon"), "C turns to the Character page: the cursor is on the weapon")

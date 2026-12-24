@@ -66,7 +66,7 @@ func _run() -> void:
 		if opt["heads"] == "first" and rows.any(func(r): return r["kind"] == w["kind"]):
 			continue
 		var near: bool = w["kind"] in ["sword", "hammer"]
-		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]
+		var set_of := ["bronze_%s_helm" % w["kind"], "bronze_cuirass", "bronze_legplates"]
 		for id in set_of if opt["armour"] == "bronze" else ["copper_helm", "copper_mail", "copper_boots"]:
 			dbg.give(0, id)
 			g.gear.put_on(0, id)
