@@ -599,12 +599,13 @@ Darren's words are in "Version 160 in short". The look is the menus thread's moc
 | The forge | A stone tablet with the forge's Memory filling a groove cut in it (it flashes pale gold when the level goes up), and a paper slip for each thing to do there. Where something waits for you, the slip's right-hand words are dark and bold |
 | Forge Sparks, spare parts, blank stones | The same tablet, a slip a row |
 | The weapon forge | The weapon, its ring of seats, the glow and every button are where they were. On the left the parts lie in the pockets of a leather roll, with the picked part's name and words on a tag under it; on the right a tag says what the weapon does; the presets are on a small brass plate |
-| Waystones | A sheet of map paper, the forge's mark and a standing stone's by the names |
+| Waystones | A sheet of map paper, the forge's mark and a standing stone's by the names. The buttons at its foot are pictures (version 161) |
 | The whole map | Paper in a wooden frame. Land nobody has seen is bare paper, and its edge fades. Each place's name is on a slip of its own |
 
 - **Walking a board** goes along its rows as well as up and down. Off the end of a row it turns the page; the bumpers and a click on a tab turn it as before, and on a keyboard **C** does (A and D did).
 - **There is no "Leave" row.** B, Esc or Backspace leaves, as before, and a click on the word "leave" at the foot does too.
 - **With two players** each of these says whose it is.
+- **The smith's slips** (version 161) have a pale line under the name, "from tin" or "from copper": a part he can work up from either stands there twice.
 - **The words are no smaller than they were**, but for the names on the slips, which are in the small letters the cards' names already used where they were long.
 - **Weapon parts are drawn twice as big as they were** on the slips, and up to four times as big on the card, so a knob or a crystal can be told apart. Breaking a piece of armour down says which bars it counts.
 
@@ -830,6 +831,11 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 161 in short: small tidy-ups in the new menus (24 December)
+
+- **The waystones' sheet and the map's tag show button pictures** where they had words like "A: go", so they read like every other menu, on a controller and on a keyboard.
+- **The smith's slips say which metal a part is made from** ("from tin", "from copper"), because the same bronze part can stand there twice. These two were found when version 160 was looked over.
 
 ## Version 160 in short: the forge, the stations and the shop redrawn (24 December)
 
