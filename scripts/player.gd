@@ -231,6 +231,7 @@ var down_time := 0.0           # how long they've been down (plays the fall)
 var down_flip := false         # fell facing left
 var rise_timer := 0.0          # getting back up: the fall played backwards
 var auto_respawn := true       # get straight back up at spawn_point (the test arena)
+var lies: Callable             # (me) -> do they lie there for a friend to get up instead (highlands/downed.gd)? Unset: no
 var unhurt := false            # nothing can hurt them (the test arena's "Invincible" switch)
 var show_marker := false       # coloured ring under the feet (two players)
 var light: PointLight2D     # the small light the player carries
@@ -5474,6 +5475,8 @@ func _rune_along(from: Vector2, to: Vector2, half: float) -> void:
 ## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is (Close Call, a
 ## Striker's perk).
 func can_be_hit(by = null) -> bool:
+	if is_down:
+		return false
 	if invuln <= 0.0:
 		return true
 	_dodged_through(by)
@@ -5576,20 +5579,25 @@ func _fall() -> void:
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()
-	if auto_respawn:
-		hp = max_hp
-		global_position = spawn_point
-		hurt_vel = Vector2.ZERO
-		reset_physics_interpolation()
-		knocked_out_timer = 2.0
-		invuln = 2.0
-		if rig != null:
-			rig.snap()
+	if auto_respawn and not (lies.is_valid() and bool(lies.call(self))):
+		wake()
 	else:
 		is_down = true
 		down_time = 0.0
 		down_flip = face_dir.x < 0.0
 	knocked_out.emit(self)
+
+
+## Awake again at spawn_point, whole.
+func wake() -> void:
+	hp = max_hp
+	global_position = spawn_point
+	hurt_vel = Vector2.ZERO
+	reset_physics_interpolation()
+	knocked_out_timer = 2.0
+	invuln = 2.0
+	if rig != null:
+		rig.snap()
 
 
 ## Back on your feet (after a room is cleared, or a restart).

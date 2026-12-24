@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -882,6 +882,11 @@ static func _build_rows() -> void:
 	g = "Falling"
 	_add(p, g, "Carried Memory left where you fell", "levels:FALL_MEMORY", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins lost for good", "levels:FALL_COINS", "%", 0.05, 0.0, 1.0)
+	g = "Knocked out, with a friend"
+	_add(p, g, "Hold Use this long to get them up", "downed:UP_TIME", "s", 0.5, 0.1, 60.0)
+	_add(p, g, "They get up with this much health", "downed:UP_HEALTH", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Helping Hand: times as long", "downed:HAND", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "They wake at the forge after", "downed:LIE_TIME", "s", 5.0, 1.0, 600.0)
 	g = "Every damage perk"
 	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
 	g = "Striker"
