@@ -98,6 +98,10 @@ func _physics_process(delta: float) -> void:
 
 
 func _wave_hits() -> void:
+	_over(func(q):
+		var gap: Vector2 = q.global_position - global_position
+		var ahead := gap.dot(dir)
+		return ahead > -30.0 - q.RADIUS and ahead < 24.0 + q.RADIUS and absf(gap.dot(dir.orthogonal())) < half_width * size + q.RADIUS)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or _hit.has(e.get_instance_id()):
 			continue
@@ -106,13 +110,27 @@ func _wave_hits() -> void:
 		var side := absf(rel.dot(dir.orthogonal()))
 		if along > -30.0 - e.radius and along < 24.0 + e.radius and side < half_width * size + e.radius:
 			_hit[e.get_instance_id()] = true
-			Threat.dealer = by
+			_struck()
 			e.take_hit(damage, dir, knock, false, color)
+
+
+## Whose friends stand in it now (a Mender's Mending Runes).
+func _over(inside: Callable) -> void:
+	if by != null and is_instance_valid(by) and by.get("roles") != null:
+		by.roles.rune_over(by, inside)
+
+
+## It has hit something: this player's doing.
+func _struck() -> void:
+	Threat.dealer = by
+	if by != null and is_instance_valid(by) and by.get("roles") != null:
+		by.roles.rune_hit(by)
 
 
 ## Whirlwind: everything the sweeping arc has passed over (inside the circle) gets hit once.
 func _spin_hits() -> void:
 	var swept := TAU * minf(t / life * 1.15, 1.0) if drift == Vector2.ZERO else TAU
+	_over(func(q): return q.global_position.distance_to(global_position) <= size + q.RADIUS)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or _hit.has(e.get_instance_id()):
 			continue
@@ -123,7 +141,7 @@ func _spin_hits() -> void:
 			continue
 		_hit[e.get_instance_id()] = true
 		var away := rel.normalized() if rel.length() > 1.0 else dir
-		Threat.dealer = by
+		_struck()
 		e.take_hit(damage, away, knock, false, color)
 
 

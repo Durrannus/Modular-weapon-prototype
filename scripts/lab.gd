@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -882,11 +882,6 @@ static func _build_rows() -> void:
 	g = "Falling"
 	_add(p, g, "Carried Memory left where you fell", "levels:FALL_MEMORY", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins lost for good", "levels:FALL_COINS", "%", 0.05, 0.0, 1.0)
-	g = "Challenge (Warden)"
-	_add(p, g, "An enemy stays Challenged for", "levels:CHALLENGE_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "A boss stays Challenged for", "levels:CHALLENGE_BOSS_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "Then a boss cannot be Challenged for", "levels:CHALLENGE_BOSS_REST", "s", 0.5, 0.0, 120.0)
-	_add(p, g, "Its hits on the challenger do this much less", "levels:CHALLENGE_SOFTEN", "%", 0.05, 0.0, 1.0)
 	g = "Every damage perk"
 	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
 	g = "Striker"
@@ -903,10 +898,45 @@ static func _build_rows() -> void:
 	_add(p, g, "Achilles Heel: for", "striker:HEEL_TIME", "s", 0.5, 0.0, 30.0)
 	_add(p, g, "Execution: below this much health", "striker:EXECUTE_BELOW", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Execution: more on elites and bosses", "striker:EXECUTE_MORE", "%", 0.05, 0.0, 3.0)
-	g = "Kindle (Mender)"
-	_add(p, g, "A Spark at most every", "levels:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
-	_add(p, g, "A Spark heals this share of your health", "levels:SPARK_HEAL", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A Spark lasts", "levels:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	g = "Warden"
+	_add(p, g, "A taunt lasts", "warden:TAUNT_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "On a boss", "warden:TAUNT_BOSS", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Then no taunt for", "warden:TAUNT_REST", "s", 1.0, 0.0, 120.0)
+	_add(p, g, "The taunted hurt you less by", "warden:TAUNT_SOFTEN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close is (a tile is 32)", "warden:RING", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Bodyguard: a friend below", "warden:GUARD_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Bodyguard: you take", "warden:GUARD_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Payback: every so many hits", "warden:PAYBACK_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Payback: of your defence", "warden:PAYBACK_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Shoulder Charge: shoves", "warden:SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Shoulder Charge: flat for", "warden:FLAT", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "Rally: less damage by", "warden:RALLY_LESS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Rally: for", "warden:RALLY_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Unbroken: untouchable for", "warden:UNBROKEN_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Unbroken: once every", "warden:UNBROKEN_EVERY", "s", 5.0, 1.0, 600.0)
+	g = "Mender"
+	_add(p, g, "Kindle: a Spark every", "mender:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Kindle: it heals", "mender:SPARK_HEAL", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Kindle: it lies for", "mender:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	_add(p, g, "Banked Warmth: a shield of", "mender:BANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Banked Warmth: at most", "mender:BANK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hearth: out of the fight for", "mender:CALM", "s", 1.0, 0.0, 60.0)
+	_add(p, g, "Hearth: standing still for", "mender:STILL", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Hearth: how far (a tile is 32)", "mender:HEARTH_REACH", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Hearth: heals a second", "mender:HEARTH_HEAL", "%", 0.005, 0.0, 1.0)
+	_add(p, g, "Hearth: goes on for", "mender:GLOW_TIME", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Hearth: and then a second", "mender:GLOW_HEAL", "%", 0.001, 0.0, 1.0)
+	_add(p, g, "Drift: from how far", "mender:DRIFT_REACH", "", 20.0, 20.0, 1000.0)
+	_add(p, g, "Drift: how fast", "mender:DRIFT_SPEED", "", 10.0, 0.0, 600.0)
+	_add(p, g, "Drift: lasts times as long", "mender:DRIFT_LIFE", "", 0.5, 1.0, 10.0)
+	_add(p, g, "Bolster: more damage", "mender:BOLSTER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Bolster: for", "mender:BOLSTER_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Flare: how far", "mender:FLARE_REACH", "", 10.0, 10.0, 600.0)
+	_add(p, g, "Flare: share of a blow", "mender:FLARE_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Flare: shoves", "mender:FLARE_SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Mending Runes: a friend heals", "mender:MEND", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: alone, you heal", "mender:MEND_ALONE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: each once in", "mender:MEND_EVERY", "s", 1.0, 0.0, 60.0)
 	g = "Ore Sense (Delver)"
 	_add(p, g, "How far it sees, in tiles", "levels:ORE_SENSE_TILES", "", 1.0, 1.0, 40.0)
 

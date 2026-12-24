@@ -860,7 +860,6 @@ func _ready() -> void:
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
-	hud.under_more = levels.bar_extra         # (and a Warden's Payback meter under that)
 	hall = ForgeHall.new()
 	hall.levels = levels
 	hall.folk = folk

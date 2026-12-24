@@ -211,7 +211,7 @@ func _fight(delta: float) -> Vector2:
 					var before: float = p.hp
 					p.take_damage(BASH * hit_share, global_position - bash_dir * 20.0, self)
 					if p.hp < before or p.knocked_out_timer > 0.0:
-						p.hurt_vel = bash_dir * BASH_PUSH
+						p.shove(bash_dir * BASH_PUSH)
 						Sfx.play(self, "anvil", -12.0, 0.7)
 			if bash_left <= 0.0 or (get_slide_collision_count() > 0 and bash_left < BASH_DIST - 40.0):
 				_set_mode("open", OPEN + 0.2)

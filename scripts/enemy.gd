@@ -98,7 +98,6 @@ var weak_popped := 9.0          # seconds since a mark on it was last struck
 # ACHILLES HEEL (the Striker's): for a few seconds it walks a little slower. Its wind-ups, blows and rushes do not.
 var challenged_by = null        # the player who Challenged it
 var challenge_left := 0.0       # seconds of the Challenge left
-var challenge_rest := 0.0       # a boss: seconds before it can be Challenged again
 var heel_left := 0.0             # seconds of an Achilles Heel left ...
 var heel_much := 0.0            # ... and how much slower it walks meanwhile
 var last_hit_by = null          # the player whose hit last landed on it: who the kill is credited to (version 53)
@@ -277,7 +276,6 @@ func _physics_process(delta: float) -> void:
 	hit_stun = maxf(hit_stun - delta, 0.0)
 	pressed = maxf(pressed - delta, 0.0)
 	challenge_left = maxf(challenge_left - delta, 0.0)
-	challenge_rest = maxf(challenge_rest - delta, 0.0)
 	heel_left = maxf(heel_left - delta, 0.0)
 	_update_burn(delta)
 	if kind == "dummy":
@@ -330,15 +328,11 @@ func touch_damage(amount := -1.0, extra_reach := 0.0) -> bool:
 	return any
 
 
-## A Warden's finisher Challenges it: for `time` seconds it is after that player. A boss turns for its shorter
-## time and then cannot be Challenged again for `rest` seconds. Returns false if it could not be Challenged.
-func challenge(by, time: float, rest := 0.0, say := true) -> bool:
+## A Warden taunts it: for `time` seconds it is after that player (when they may again is warden.gd's to say). Returns
+## false if it could not be taunted.
+func challenge(by, time: float, say := true) -> bool:
 	if dead or kind == "dummy" or time <= 0.0:
 		return false
-	if is_boss():
-		if challenge_rest > 0.0:
-			return false
-		challenge_rest = time + rest
 	var fresh: bool = challenge_left <= 0.0 or challenged_by != by
 	challenged_by = by
 	challenge_left = time

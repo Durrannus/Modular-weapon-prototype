@@ -75,8 +75,8 @@ func _fight(delta: float) -> Vector2:
 				if p.global_position.distance_to(global_position) < radius + 16.0 + 4.0 and p.can_be_hit(self):
 					struck[p.get_instance_id()] = true
 					p.take_damage(GORE, global_position - rush_dir * 20.0, self)
-					if "hurt_vel" in p:
-						p.hurt_vel = rush_dir * PUSH
+					if p.has_method("shove"):
+						p.shove(rush_dir * PUSH)
 			if get_slide_collision_count() > 0 and charge_left < CHARGE_DIST - 30.0:
 				# Into rock (or something as solid): it stands dazed.
 				_set_mode("dazed", DAZED)

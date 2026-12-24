@@ -2206,6 +2206,7 @@ func _run_rains() -> void:
 func _rain_falls(r: Dictionary) -> void:
 	var at: Vector2 = r["at"]
 	var rad: Vector2 = SwingBuild.RAIN_RADIUS * float(r["scale"])
+	_rune_over(func(q): return ((q.global_position - at) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var hits := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or e.immune:
@@ -2473,6 +2474,7 @@ func _run_rumbles() -> void:
 			_fx_root().add_child(ring)
 			ring.global_position = where
 		var struck := 0
+		_rune_over(func(q): return q.global_position.distance_to(where) <= SwingBuild.AFTERSHOCK_RADIUS * patch + RADIUS)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead:
 				continue
@@ -2550,6 +2552,7 @@ func _run_quakes(delta: float) -> void:
 		var half := float(q["half"])
 		var struck: Dictionary = q["struck"]
 		var hit := 0
+		_rune_along(from - FEET + dir * was, from - FEET + dir * front, half)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead or struck.has(e.get_instance_id()):
 				continue
@@ -3084,9 +3087,12 @@ func _orb_turn(k: int, n: int) -> float:
 func _run_orbs() -> void:
 	while not orbs.is_empty() and float(orbs[0]["until"]) <= game_time:
 		orbs.pop_front()
-	if orbs.is_empty() or game_time - orb_struck < SwingBuild.ORBIT_GAP:
+	if orbs.is_empty():
 		return
 	var o: Dictionary = orbs[0]
+	_rune_over(func(q): return q.global_position.distance_to(global_position) <= float(o["reach"]) + RADIUS)
+	if game_time - orb_struck < SwingBuild.ORBIT_GAP:
+		return
 	var best = null
 	var best_d := float(o["reach"])
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -3278,6 +3284,7 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 		_fx_root().add_child(ring)
 		ring.global_position = centre
 	var dmg := _rune_worth("nova") * SwingBuild.NOVA_DAMAGE * power
+	_rune_over(func(q): return ((q.global_position + FEET - centre) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -3365,10 +3372,12 @@ func _lance_pulse(size: float, power: float, col: Color, stage: int, split := fa
 	lance_stage = stage
 	lance_size = size
 	lance_sides = []
+	_rune_along(global_position, lance_at, SwingBuild.LANCE_WIDTH * size)
 	if split:
 		for d: Vector2 in _split_dirs(aim_dir).slice(1):
 			var side := _lance_scan(d, size)
 			lance_sides.append(side)
+			_rune_along(global_position, side["end"], SwingBuild.LANCE_WIDTH * size)
 			var o = side["enemy"]
 			if o != null:
 				_dealt()
@@ -4038,6 +4047,8 @@ func dodge_full() -> void:
 
 func _flash_effect(effect: int) -> void:
 	var e: Dictionary = weapon["effects"][effect]
+	if roles != null:
+		roles.rune_off(self, str(e["id"]))      # (Mending Runes: a rune that covers no ground)
 	slot_flash[int(e["slot"])] = game_time
 	for s in e["band_slots"] + e.get("relayed", []):
 		slot_flash[int(s)] = game_time
@@ -5006,9 +5017,11 @@ func _shards(from: Node2D, size: float, power: float, dmg: float, col: Color, sp
 				best = e
 		if best == null:
 			_shard_fly(start, start + d * far, col)
+			_rune_along(start, start + d * far, SHARD_WIDTH)
 			continue
 		cut[best.get_instance_id()] = true
 		_shard_fly(start, start + d * best_at, col)
+		_rune_along(start, start + d * best_at, SHARD_WIDTH)
 		shard_queue.append({"at": game_time + best_at / SHARD_SPEED, "enemy": best, "dir": d, "dmg": dmg * SHARD_DAMAGE * power,
 			"size": size, "col": col, "ghost": ghost_fx})
 
@@ -5124,6 +5137,9 @@ func _run_leap() -> void:
 	var reach := _hit_reach() * (1.0 + 0.25 * (size - 1.0))
 	var half_arc := deg_to_rad(70.0)
 	var dmg := _rune_worth("leap") * LEAP_DAMAGE * float(l["power"])
+	_rune_over(func(q):
+		var gap: Vector2 = q.global_position - global_position
+		return gap.length() <= reach + RADIUS and (gap.length() < RADIUS * 2.0 or absf(dir.angle_to(gap)) <= half_arc))
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -5438,6 +5454,20 @@ func _dealt() -> void:
 	Threat.dealer = self
 	if gear != null:
 		gear.dealt(self)
+	if roles != null:
+		roles.rune_hit(self)
+
+
+## A rune of this player's covers some ground at this moment (`inside`: does this player stand in it?). A Mender's
+## Mending Runes heals the friends who do.
+func _rune_over(inside: Callable) -> void:
+	if roles != null:
+		roles.rune_over(self, inside)
+
+
+## The same for a strip of ground from `from` along `to`, `half` wide to either side.
+func _rune_along(from: Vector2, to: Vector2, half: float) -> void:
+	_rune_over(func(q): return Geometry2D.get_closest_point_to_segment(q.global_position, from, to).distance_to(q.global_position) <= half + RADIUS)
 
 
 ## Can an attack hurt this player now? Not while they are untouchable (enemies ask before they strike). An attack
@@ -5463,7 +5493,8 @@ func _dodged_through(by) -> void:
 
 ## from: where the hit came from (you're knocked away from it).
 ## by: the enemy whose hit it is, where that is known (a Challenged enemy does less to whoever Challenged it).
-func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
+## afar: it flew here (a stone, a gob, a ring): not a blow struck up close (Payback counts those).
+func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := false) -> void:
 	if is_down:
 		return
 	if invuln > 0.0:
@@ -5482,22 +5513,17 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	amount *= HURT_SHARE
 	if night != null:
 		amount = night.harder(amount, by)      # (in the dark the land's enemies hit harder: version 73)
-	# (The Warden's Plate soaks the whole hit; a short moment untouchable after, as after any hit, but shorter.)
-	if roles != null and roles.plate_soaks(self):
-		invuln = 0.4
-		Art.play_piece(self, "weak_break", global_position + Vector2(0, -8), 0.0, 0.8)
-		return
 	if roles != null:
 		amount = roles.softened(self, amount, by)
 	if gear != null:
 		amount = gear.softened(self, amount)      # (the Banner Pin)
 		amount = gear.armoured(self, amount)      # (what they wear: version 71)
 	if roles != null:
-		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes a third)
-		amount = roles.tempered(self, amount)     # (Tempered: no more than a third of your health)
+		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes some of it)
+		amount = roles.through(self, amount)      # (a banked Spark's shield takes the rest while it lasts)
 	hp -= amount
 	if roles != null:
-		roles.paid(self, amount)      # (Payback fills)
+		roles.struck(self, by, afar)      # (Payback counts it)
 	meters.hurt()
 	invuln = 0.8
 	hurt_flash = 0.12
@@ -5508,8 +5534,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
 		# (Unmoved: in the middle of a swing or a held rune nothing knocks the Warden back.)
-		if roles == null or not roles.unmoved(self):
-			hurt_vel = away * 330.0 * (gear.knock(self) if gear != null else 1.0)      # (the Iron Bracer)
+		shove(away * 330.0 * (gear.knock(self) if gear != null else 1.0))      # (the Iron Bracer)
 	Art.play_piece(self, "hurt_burst", global_position + Vector2(0, -8), away.angle())
 	if gear != null:
 		gear.struck(self, by)      # (the Thorn Charm answers; the Hearthstone Pebble goes cold)
@@ -5517,17 +5542,22 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 		_fall()
 
 
-## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Tempered holds, Payback
-## fills, Unbroken can save them) but knocks nothing back, comes through a dodge, and the Plate does not soak it.
+## Thrown back at this speed: by a hit, or by a blow that throws harder than most (the brute's bash, the boar's rush,
+## Rattlecrown's shockwave). Not a Warden with Unmoved in the middle of a swing or a rune.
+func shove(speed: Vector2) -> void:
+	if roles == null or not roles.unmoved(self):
+		hurt_vel = speed
+
+
+## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Unbroken can save them) but
+## knocks nothing back and comes through a dodge.
 func take_share(amount: float) -> void:
 	if is_down or unhurt or amount <= 0.0:
 		return
 	if roles != null:
-		amount = roles.tempered(self, amount)
+		amount = roles.through(self, amount)
 	hp -= amount
 	hurt_flash = 0.12
-	if roles != null:
-		roles.paid(self, amount)
 	if hp <= 0.0:
 		_fall()
 
