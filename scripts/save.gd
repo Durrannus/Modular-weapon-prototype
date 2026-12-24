@@ -24,6 +24,8 @@ extends RefCounted
 ## holds the world's number and what was dug, felled and left behind since the land was made, never the land itself
 ## (the same number always makes the same land: world_gen.gd).
 
+const OldItems := preload("res://scripts/old_items.gd")
+
 const FORMAT := 1                 # raised when a save is written in a way an older game could not read
 const CHARACTERS := "characters"
 const WORLDS := "worlds"
@@ -56,11 +58,12 @@ static func _read_file(file: String, kind: String, id: String) -> Dictionary:
 	if f == null:
 		return {}
 	var json := JSON.new()              # (parse() says nothing on the console about a file it cannot read; we fall back quietly)
-	var read := json.parse(f.get_as_text())
+	var text := f.get_as_text()
+	var read := json.parse(text)
 	f.close()
 	if read != OK or not (json.data is Dictionary):
 		return {}
-	var d: Dictionary = json.data
+	var d: Dictionary = OldItems.brought_up(json.data) if OldItems.in_text(text) else json.data
 	if str(d.get("kind", "")) != WORDS[kind] or str(d.get("id", "")) != id or not (d.get("format") is float or d.get("format") is int):
 		return {}
 	if not (d.get("name") is String) or str(d["name"]).strip_edges() == "":

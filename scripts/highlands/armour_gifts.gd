@@ -1,9 +1,10 @@
 extends RefCounted
 ## What some armour does besides guarding (23 December 2026). The Game Bible's "Armour" tab, agreed 1 December, helms
-## changed on the 2nd: the Bronze Legplates' dodge goes a quarter further, the Bronze-Studded Leggings give one more
-## dodge, and each of the five bronze helms has a bonus of "about 5% to start": a little more crit chance, a little
+## changed on the 2nd: each of the five bronze helms has a bonus of "about 5% to start": a little more crit chance, a little
 ## more knockback, a slightly faster reload, slightly faster mana, a bit more defence (the guard helm's is simply its
-## number in armour.gd). Tin, copper and scrap only guard.
+## number in armour.gd). Everything else only guards. (The legplates made a dodge go a quarter further until version 159:
+## Darren, 24 December, "Don't give the leg plates the dodge thing". A piece could still give "dodge_far" or "dodges":
+## player.gd `dodge_pace` and `dodge_most`.)
 ##
 ## Claude's choices: a weapon's helm helps only while that kind of weapon is in the hand; what it helps with.
 ##
@@ -15,11 +16,8 @@ const GIVES := {
 	"bronze_hammer_helm": {"what": "knock", "with": "hammer", "row": ["Hammer knock", "+%d%%"]},
 	"bronze_bow_helm": {"what": "reload", "with": "bow", "row": ["Bow reload", "+%d%%"]},
 	"bronze_staff_helm": {"what": "mana_regen", "with": "staff", "row": ["Staff mana", "+%d%%"]},
-	"bronze_legplates": {"what": "dodge_far", "row": ["Dodge length", "+%d%%"]},
-	"bronze_leggings": {"what": "dodges", "row": ["Dodges", "+%d"]},
 }
-static var MUCH := {"bronze_sword_helm": 0.05, "bronze_hammer_helm": 0.05, "bronze_bow_helm": 0.05, "bronze_staff_helm": 0.05,
-	"bronze_legplates": 0.25, "bronze_leggings": 1.0}
+static var MUCH := {"bronze_sword_helm": 0.05, "bronze_hammer_helm": 0.05, "bronze_bow_helm": 0.05, "bronze_staff_helm": 0.05}
 
 
 ## How much of `what` this piece gives with this kind of weapon in the hand (0.0: none).

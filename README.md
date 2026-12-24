@@ -588,6 +588,30 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Armour does less for each hit, and there is one bronze chest and legs (version 159, 24 December)
+
+Darren, of the 45% a whole bronze set took off a hit in version 158: *"And 45% seems a lot for the 3rd armour set"*; and of 36%: *"Still seems a lot, let's say there's going to be about 15 amour sets. How does other games do it? Without making early armour basically half all damage in the game"*. **That early armour does less is Darren's; the rule and every number are Claude's.**
+
+**The rule.** What gets through a hit is 50 / (50 + your defence). So each point does a little less than the one before, the first sets take off little, and there is room for about fifteen. The most armour can ever take off is still 60%, which is 75 points.
+
+| Whole set | Head, body, legs | A hit is smaller by |
+| --- | --- | --- |
+| Scrap | 1, 2, 1 | 7% |
+| Tin | 2, 3, 1 | 11% |
+| Copper | 3, 4, 2 | 15% |
+| Bronze | 4, 5, 3 | 19% |
+| Bronze with the guard helm | 6, 5, 3 | 22% |
+
+**Later biomes' enemies are meant to hit harder**, so that older armour is worth less there and the new metal catches you up (Claude's, in the Game Bible).
+
+**One bronze chest and one pair of legs.** *"Just remove it for now and have one set of bronze legs and chest, let the helmets do the change"*, and *"Don't give the leg plates the dodge thing"*.
+
+- The scale coat and the studded leggings are gone from the anvil, the finds and the lab. The cuirass and the legplates only guard; the five helms are the choice.
+- **Nobody loses a piece.** A scale coat comes back as a cuirass and studded leggings as legplates, worn, in the bag, in a chest or on the ground, in any save from version 151 on (`scripts/old_items.gd`, asked by `save.gd` as it reads a file).
+- Their pictures stay in the project, unused: *"for now"*.
+
+In the lab: Inventory, "Defence that halves a hit" (50) and "All of it together never more than" (60%). In the code: `armour.gd` `DEFENCE_HALF`, `through`, `cut`, `less`; whatever says a percentage asks `less`. Checks: `tests/highlands_bronze.gd`, `tests/highlands_gear.gd`, `tests/highlands_deep.gd`.
+
 ## What you wear and wield decides a boss (version 158, 24 December)
 
 Darren, 23 December: *"I want the dodge to not be spammed like before so this is fine and the fight to rely more on the armour defence and weapon damage u have rather than being able to just dodge everything and it to be a hard fight for anyone not in bronze level gear"*, *"Change it as you see fit number wise, remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"* and *"Same with wyrm"*. **The aim is Darren's; every number here is Claude's.**
@@ -596,14 +620,11 @@ Darren, 23 December: *"I want the dodge to not be spammed like before so this is
 | --- | --- | --- |
 | Copper weapons (a tin broadsword hits 5) | 5.5 | 6 (a fifth over tin) |
 | Bronze weapons | 6.25 | 7.25 (45% over tin) |
-| Copper breastplate | 4 | 5 |
-| Bronze cuirass, scale coat | 6, 5 | 7, 6 |
-| Bronze legplates, studded leggings | 3, 2 | 4, 3 |
 | The Shale Wyrm's health | 750 | 1200 |
 | Its breach, in whole tin, copper, bronze (close, from afar) | 28, 25, 21, 23% of your health | 33, 28, 22, 25% |
 | Its head, the same | 22, 20, 17, 18% | 32, 27, 21, 23% |
 
-Defence takes 3% off a hit a point: a whole tin set 18%, copper 30% (27), bronze for close fighting 45% (39) and from afar 39% (33). The best of everything, guard helm and all, takes 51%, under the 60% that armour can never pass.
+**Armour did more in 158 than it does now.** Its bodies and legs were raised (copper's breastplate to 5, bronze's bodies to 7 and 6, its legs to 4 and 3) and a whole set took off 18% in tin, 30% in copper and up to 45% in bronze. Version 159 changed all of that: see "Armour does less for each hit" below.
 
 - **Found and unique parts follow their metal:** a bronze find hits as bronze does, a unique 15% over that. What a found grip leans to and the small stat of a found pommel stay as they were in every metal (`FOUND_SHARE`).
 - **Tin, scrap and wood are as they were.** Iron too: it is below bronze for now. It is only in the test arena, and gets its own number when its biome is built.
@@ -612,7 +633,7 @@ Defence takes 3% off a hit a point: a whole tin set 18%, copper 30% (27), bronze
 
 **Rattlecrown is as he was**, 750 health and half as hard again in his red form, both Darren's own asks: better gear is what makes the difference. In whole bronze the AI player beat him in 1 of 8 fights with this gear, and in none of its fights at any level before it.
 
-Everything is in the lab as before (All weapons, Metal; Inventory; Bosses). Files: `swing_build.gd` `METALS`, `armour.gd` `DEFENCE`, `wyrm.gd`. Checks: `tests/highlands_deep.gd` (no blow of the Wyrm over half a full-health player's health in tin or a third in bronze), `tests/highlands_bronze.gd` (no set near the limit; each whole bronze set better than copper), `tests/weapon_types.gd`.
+Everything is in the lab as before (All weapons, Metal; Inventory; Bosses). Files: `swing_build.gd` `METALS`, `armour.gd` `DEFENCE`, `wyrm.gd`. Checks: `tests/highlands_deep.gd` (no blow of the Wyrm over half a full-health player's health in tin or a third in bronze), `tests/highlands_bronze.gd` (what each whole set takes off), `tests/weapon_types.gd`.
 
 ## The recorded sounds (version 157, 23 December)
 
@@ -821,7 +842,7 @@ The last of the four steps of playing the Highlands together (Darren, 23 Decembe
 Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, I think maybe dodge should be on a longer timer, and then we can make certain parts give you dodge back quicker"*, and then *"longer than four. Put like 8 seconds"*.
 
 - **A spent dodge comes back 8 seconds later** (it was 2). In the lab: "A dodge comes back in", which now goes up to 20.
-- **Everything that already brings it back sooner still does**, off the new number: the Tinker's Thimble (20% faster), the parts with "dodge recovery after an attack", Kill Rush, and the bronze-studded leggings' second dodge.
+- **Everything that already brings it back sooner still does**, off the new number: the Tinker's Thimble (20% faster), the parts with "dodge recovery after an attack", and Kill Rush. (The bronze-studded leggings' second dodge went with version 159.)
 - **You can read how long is left.** The small dot under your health number is bigger and fills round like a clock, stays whole for a moment when the dodge is back, then goes. Press dodge with none left and its edge lights for a moment.
 - Parts made to give the dodge back quicker are still being settled with Darren and are not in yet.
 
@@ -967,14 +988,13 @@ Checks: `tests/looks.gd` ("only=" runs one part: sheets, words, screen, list, ca
 The base building thread made this on version 150.
 
 - **No armour is seen on the man or the woman yet, whatever its metal.** What it does works; how it looks waits for proper art (3 January).
-- **Bronze armour is made at the anvil**: five helms, two for the body, two for the legs. Pip has to teach you bronze first, for the goat-hide rug.
+- **Bronze armour is made at the anvil**: five helms, a cuirass and legplates (until version 159 there was a second body and a second pair of legs). Pip has to teach you bronze first, for the goat-hide rug.
 - **A weapon's helm helps only with that weapon in hand**: the sword's gives more crits, the hammer's more knockback, the bow's a faster reload, the staff's faster mana. The guard helm just guards more.
-- **The studded leggings give a second dodge in a row.** The legplates make a dodge go a quarter further.
-- **The scale coat guards 5** (6 since version 158, see "What you wear and wield decides a boss"). That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
+- **The cuirass and the legplates only guard.** Nothing you wear changes your dodge since version 159.
 
 **Characters you already have** keep what they wear. The Shale Wyrm was not changed in this version (it is since version 158).
 
-**Stand-in pictures:** the nine pieces' icons, in a browner bronze Darren has not seen. **Claude's numbers** are listed below and under "Choices made here that nobody has confirmed".
+**Stand-in pictures:** the pieces' icons, in a browner bronze Darren has not seen. **Claude's numbers** are listed below and under "Choices made here that nobody has confirmed".
 
 To try it: the lab, page "Inventory", group "Bronze armour (test)".
 
@@ -986,20 +1006,18 @@ The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bro
 | --- | --- | --- | --- |
 | Sword, hammer, bow and staff helm | 4 | With that weapon in hand: 5 points more crit chance; 5% more knockback; 5% faster reload; 5% faster mana | 4 bronze bars, and a goat horn (sword, hammer) or a large hide (bow, staff) |
 | Guard helm | 6 | Any weapon | 4 bronze bars, a goat horn |
-| Cuirass | 7 | | 6 bronze bars, a goat horn |
-| Scale coat | 6 (between copper's 5 and the cuirass) | | 6 bronze bars, a large hide |
-| Legplates | 4 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
-| Studded leggings | 3 | One more dodge in a row | 4 bronze bars, a large hide |
+| Cuirass | 5 | | 6 bronze bars, a goat horn |
+| Legplates | 3 | | 4 bronze bars, a goat horn |
 
-They break down for half their bars, as all armour does. Copper is 3, 5 and 2. (These are version 158's numbers; in 151
-copper's body was 4 and bronze's bodies and legs 6, 5, 3 and 2.)
+They break down for half their bars, as all armour does. Copper is 3, 4 and 2. (This is version 159. Until then
+there were a scale coat and studded leggings too, and the legplates made a dodge go further.)
 
 When this was built the Shale Wyrm was as it was made for copper plate. Three fights each by the computer then, seconds
 and health lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
 88 and 67, 87 and 46. So a fight is as long, and mostly costs less (three fights is few, so read them loosely).
 
 Files: `armour.gd` (the pieces), `armour_gifts.gd` (what they give; player code asks `gear.gift(p, what)`, and
-`p.dodge_most()` and `p.dodge_pace()` instead of the plain numbers), `stations.gd`. Icons: Art builder 2's
+`p.dodge_most()` and `p.dodge_pace()` instead of the plain numbers, though nothing worn changes either now), `stations.gd`. Icons: Art builder 2's
 bronze-armour-v2 (stand-ins until Darren has seen them), `tools/new_art/make_bronze_armour.py`. Lab: Inventory, "Bronze
 armour (test)". Checks: `tests/highlands_bronze.gd` (`only=pieces|anvil|helms|legs|saved`);
 `tests/bot/wyrm_duel.gd -- armour=copper|bronze`.
@@ -2850,7 +2868,7 @@ From Darren's test of version 92: "Armour equiped isnt showing on character". Ar
   | Tin mail | Tin breastplate | Body |
   | Copper mail | Copper breastplate | Body |
   Their icons are Art builder 2's new ones (plate, not rings; leg pieces, not boots). **A saved character keeps what it had:** boots worn on the feet come back as leg armour worn on the legs, and the ones in the bag are the same pieces.
-- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 5, 2 (the body 4 until version 158). Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 10, a hit 30% smaller. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
+- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2. Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 9, a hit 15% smaller since version 159. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
 - **The Character page's WORN is two by two now:** the head and the body, then the legs and the **boots**. Each place is a well with the piece's icon, or its faint outline when nothing is worn, and its name under it; the piece's name, how much it guards and what it is are in the foot when the cursor is on it. **The boots' place is for accessory boots,** one pair, never in the satchel. There are none in the game yet, so it stays empty.
 
 **Buttons:** none new. On the Character page the stick, the cross or the arrows move round the two by two: left from the head or the legs goes to the weapon, right from the weapon to the head.
@@ -3236,7 +3254,7 @@ Darren: "i want an equipment screen to be visible from inventory too, so you can
 - **The inventory's right side has two pages**, the satchel and the **equipment**. Their names are over it, the one shown in amber. **C** turns the page (**LB** or **RB** on a controller), or click a page's name. With a chest open the right side is the chest, as before.
 - **The equipment page** shows the weapon in your hand, the armour you wear on your head, body and feet, and your numbers: health, damage, attack speed, move speed, defence, how many accessories are in use, and the level with how many perks you have learnt. Walk the cursor off the inventory's right edge to reach it.
 - **Taking the weapon off.** With the cursor on the weapon, **E** (or **A**, or a click) takes it off and puts it back. Taken off, it stays on the page, faint, and your hands are empty: you cannot attack, but the tools still work, and the forge still works on it. The swap button takes it back up too. It is saved with the character.
-- **Scrap armour.** The **scrap helm** guards 2, the **scrap jerkin** 3 and the **scrap boots** 1. Each point of defence takes 3% off every hit you take (never more than 60% in all), so all three take 18% off. The inventory's icons are the Art builder's new ones. A piece lies alone in an inventory slot. **E** or **Q** on it wears it in its place (what was there goes back into the inventory), and the right side turns to the equipment page to show it. **E** on a worn piece takes it off, if the inventory has room. The empty places show the pieces' outlines.
+- **Scrap armour.** The **scrap helm** guards 2, the **scrap jerkin** 3 and the **scrap boots** 1. Each point of defence takes 3% off every hit you take (never more than 60% in all), so all three take 18% off. (Since then: it guards 1, 2 and 1, and version 159 changed what a point does: all three take 7% off.) The inventory's icons are the Art builder's new ones. A piece lies alone in an inventory slot. **E** or **Q** on it wears it in its place (what was there goes back into the inventory), and the right side turns to the equipment page to show it. **E** on a worn piece takes it off, if the inventory has room. The empty places show the pieces' outlines.
 - **Where armour comes from.** About a third of the chests in sealed and named places hold a piece (since version 72: hidden rooms' and named places'), and about one other chest in ten. The first chest never does. Everyone gets their own piece, and whoever has it already gets 20 coins instead, as with accessories. **Pip** sells the first piece you have not got (the helm, then the jerkin, then the boots) for 30, 45 and 25 coins, under the healing potion. He mentions the scrap when you come in. In the rare case that his shop has eight rows, his plate grows upward to keep them all.
 - **The lab**: a new group, **Scrap armour**, on the Inventory page: each piece's defence, what a point of defence takes off, the most it can take off, how often chests hold a piece, and Pip's three prices.
 
@@ -3874,7 +3892,9 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; copper's breastplate 5, bronze's bodies 7 and 6, its legs 4 and 3; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
+**Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
+
+**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
 
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
@@ -3902,7 +3922,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
-**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars; all of these but the helms changed in version 158); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
+**Bronze armour (version 151, 23 December).** The Bible's: the pieces, "about 5%", the recipes. Darren's, since version 159: one chest and one pair of legs, and no dodge from the legplates. Claude's: the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
 **The Bible's small missing things (version 150, 23 December).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 

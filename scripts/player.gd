@@ -848,19 +848,19 @@ func _gift(what: String) -> float:
 	return gear.gift(self, what) if gear != null else 0.0
 
 
-## How many dodges in a row this player has: one more with the bronze-studded leggings.
+## How many dodges in a row this player has: what is worn may give more (nothing does now).
 func dodge_most() -> int:
 	return DODGE_MAX_CHARGES + int(_gift("dodges"))
 
 
-## How fast a dodge goes: as long as ever, so with the bronze legplates it goes further.
+## How fast a dodge goes: as long as ever, so whatever makes it faster makes it go further (nothing does now).
 func dodge_pace() -> float:
 	return DODGE_SPEED * (1.0 + _gift("dodge_far"))
 
 
 func _update_dodge(delta: float, move: Vector2) -> void:
 	if dodge_charges > dodge_most():
-		dodge_charges = dodge_most()      # (the leggings were taken off)
+		dodge_charges = dodge_most()      # (what gave the other was taken off)
 	if dodge_charges < dodge_most():
 		dodge_refill += delta * (gear.dodge_speed(self) if gear != null else 1.0) * _dodge_after()      # (the Tinker's Thimble)
 		if dodge_refill >= DODGE_REFILL:

@@ -123,13 +123,13 @@ func _rules_alone() -> void:
 					_check(Bag.NAMES.has(str(r["id"])) or Armour.has(str(r["id"])), "%s is a thing you carry" % key)
 				"tool":
 					_check(Tools.POWER.has(str(r["make"])) and float(Tools.POWER[str(r["make"])]) > float(Tools.POWER["basic"]), "%s is a better tool than the basic one" % key)
-	_check(n == 27, "the three stations make 27 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December)" % n)
+	_check(n == 25, "the three stations make 25 things between them besides the anvil's weapon parts (%d; bronze bars, a bronze pickaxe and axe since version 97; arrows to the anvil's pages since version 103; the workbench's five grips gone with version 121; the goat-hide rug since version 137; the hide pack and satchel sewn by Pip now; the Feathered Boots since 23 December; one bronze chest and legs since version 159)" % n)
 	_check(str(Stations.recipe("bronze_bar").get("learn", "")) == "bronze" and int(Stations.recipe("bronze_bar")["n"]) == 2 and Stations.needs_of("bronze_bar") == {"copper_ore": 3, "tin_ore": 1, "wood": 1},      # (base building: and a piece of wood, the smelter's fuel)
 		"bronze bars wait for Pip's blueprint: two from 3 copper ore and 1 tin ore")
 	_check(not Stations.recipe("bronze_pickaxe").has("learn") and Stations.needs_of("bronze_pickaxe") == {"bronze_bar": 2, "wood": 1}, "a bronze pickaxe takes 2 bronze bars and a wood, at the anvil")
 	# Breaking armour down (version 97): half the bars it took, rounded down, at least one; scrap gives a tin bar.
 	var halves := {"tin_helm": ["tin_bar", 1], "tin_mail": ["tin_bar", 2], "tin_boots": ["tin_bar", 1], "copper_helm": ["copper_bar", 1], "copper_mail": ["copper_bar", 2],
-		"copper_boots": ["copper_bar", 1], "bronze_guard_helm": ["bronze_bar", 2], "bronze_cuirass": ["bronze_bar", 3], "bronze_leggings": ["bronze_bar", 2], "scrap_helm": ["tin_bar", 1], "scrap_jerkin": ["tin_bar", 1], "scrap_boots": ["tin_bar", 1]}
+		"copper_boots": ["copper_bar", 1], "bronze_guard_helm": ["bronze_bar", 2], "bronze_cuirass": ["bronze_bar", 3], "bronze_legplates": ["bronze_bar", 2], "scrap_helm": ["tin_bar", 1], "scrap_jerkin": ["tin_bar", 1], "scrap_boots": ["tin_bar", 1]}
 	for id in halves:
 		_check(Stations.bars_of(id) == halves[id] and str(Stations.recipe("break:" + id).get("gives", "")) == "bars" and Stations.needs_of("break:" + id) == {id: 1},
 			"%s breaks down into %d %s" % [Armour.name_of(id), int(halves[id][1]), str(halves[id][0])])
@@ -567,7 +567,7 @@ func _screen() -> void:
 	g.player.input.using_pad = true
 	await _press(g.player, "dash_pressed")
 	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
-	_check(sc.rows().size() == 22 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: twenty-one things (nine of them bronze armour) and the way out (%d)" % sc.rows().size())
+	_check(sc.rows().size() == 20 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: nineteen things (seven of them bronze armour) and the way out (%d)" % sc.rows().size())
 	_check(StationScreen.row_pitch(13) * 13.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0 and StationScreen.shown_rows(13) == 13, "thirteen fit on its plate at once")
 	_check(StationScreen.shown_rows(20) < 20 and StationScreen.row_pitch(20) * float(StationScreen.shown_rows(20)) + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "a longer list shows %d rows at a time, and scrolls" % StationScreen.shown_rows(20))
 	await _frames(12)
@@ -575,7 +575,7 @@ func _screen() -> void:
 	pad.button_index = JOY_BUTTON_DPAD_UP
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.row == 21, "the d-pad moves the cursor (up from the top is the way out)")
+	_check(sc.row == 19, "the d-pad moves the cursor (up from the top is the way out)")
 	pad = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_A
 	pad.pressed = true
@@ -587,7 +587,7 @@ func _screen() -> void:
 		bag.add(id, 1)
 	st.open(0, "anvil")
 	var many: int = sc.rows().size()
-	_check(many == 26 and str(sc.rows()[22]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
+	_check(many == 24 and str(sc.rows()[20]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
 	sc.move(-1)
 	sc.root.queue_redraw()
 	await _frames(2)
@@ -695,7 +695,7 @@ func _anvil_pages() -> void:
 	await _frames(6)
 	st.open(0, "anvil")
 	await _frames(12)
-	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 22, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
+	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 20, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
 	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a line you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
 	sc.root.queue_redraw()
 	await _frames(2)
