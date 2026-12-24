@@ -22,6 +22,7 @@ extends SceneTree
 ## The bot is not part of the game: tests/ is not stamped.
 
 const Pad := preload("res://tests/bot/pad.gd")
+const PerkWatch := preload("res://tests/bot/perk_watch.gd")
 const Save := preload("res://scripts/save.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -1129,6 +1130,8 @@ func _fight(weapon: String, kinds: Array) -> void:
 func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_tick := Callable(), on_hurt := Callable()) -> Dictionary:
 	var g = _game()
 	var p = _player()
+	perks_on(g)
+	var blows := PerkWatch.Blows.new(self)
 	var keep: Array = KEEP.get(weapon, [30.0, 50.0])
 	var t := 0.0
 	var seen := {}                 # every enemy met: node -> its health when last seen
@@ -1550,7 +1553,17 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	return {"end": end, "seconds": t, "press_ins": press_ins, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
 		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes, "real_dodges": real_dodges,
 		"empty_a": empty_a, "empty_by": empty_by, "dodged_by": dodged_by, "style": ("ai" if ai != null else ("smart" if smart else ("careful" if careful else "quick"))),
-		"refill": float(p.get_script().DODGE_REFILL), "potions": drunk, "moments": ai.moments if ai != null else 0}
+		"refill": float(p.get_script().DODGE_REFILL), "potions": drunk, "moments": ai.moments if ai != null else 0,
+		"blows": blows.stop(), "perks": perks_given.duplicate()}
+
+
+# --- Perks (a measurement: the role trees): tests/bot/perk_watch.gd ------------------------------------------------
+
+var perks_given: Array = []
+func perks_on(g) -> void:
+	var got: Array = PerkWatch.give(g)
+	if not got.is_empty():
+		perks_given = got
 
 
 func _boss_node():

@@ -273,7 +273,7 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 			if is_instance_valid(m):
 				done += 1000000.0 - float(m.hp)
 		r["frozen_damage"] = done
-	for key in ["end", "seconds", "taken", "dealt", "dodges", "runes", "press_ins", "hp_left"]:
+	for key in ["end", "seconds", "taken", "dealt", "dodges", "runes", "press_ins", "hp_left", "blows", "perks"]:
 		r[key] = out.get(key)
 	var en = instance_from_id(eid)
 	r["killed"] = en == null or not is_instance_valid(en) or bool(en.dead)

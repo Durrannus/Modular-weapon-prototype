@@ -10,6 +10,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
+const PerkWatch := preload("res://tests/bot/perk_watch.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Save := preload("res://scripts/save.gd")
@@ -238,6 +239,8 @@ func _duel(kind: String) -> Dictionary:
 	var ai_how := ""
 	var ai_dealt := 0.0
 	var w_hp: float = w.hp
+	PerkWatch.give(g)
+	var blows := PerkWatch.Blows.new(self)
 	if OS.get_environment("BOT_STYLE") == "ai":
 		ai_fights += 1
 		var base := OS.get_environment("AI_DIR")
@@ -316,7 +319,7 @@ func _duel(kind: String) -> Dictionary:
 	if is_instance_valid(w) and not w.dead:
 		left = float(w.hp) / maxf(float(w.max_hp), 1.0)
 	return {"end": end, "time": ticks / 60.0, "lost": lost, "hits": hits, "runes": runes, "by": by, "dodges": dodges, "empty": empty,
-		"potions": drunk, "wyrm_left": left}
+		"potions": drunk, "wyrm_left": left, "blows": blows.stop(), "perks": PerkWatch.Perks.clean(g.levels.perks[0]) if g.levels.perks.size() > 0 else []}
 
 
 func _rest() -> void:
