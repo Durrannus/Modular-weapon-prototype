@@ -83,7 +83,7 @@ func _run() -> void:
 func _who() -> void:
 	boot.pick.confirm(0)
 	await _frames(5)
-	if boot.pick.maker != null:
+	if is_instance_valid(boot.pick) and boot.pick.maker != null:      # (a character that is there already is picked by now, and the screen gone)
 		boot.pick.maker.look = MADE[role]["look"].duplicate()
 		boot.pick.maker.called = MADE[role]["name"]
 		await _frames(20)
@@ -96,6 +96,8 @@ func _who() -> void:
 const MADE := {"host": {"name": "Bree", "look": {"body": "woman", "hair": "black", "shirt": "loch"}},
 	"join": {"name": "Tom", "look": {"body": "man", "hair": "copper", "trousers": "moss"}}}
 var made := false
+var made_world := false
+var s_mine := {}       # this copy's character, as it was picked
 
 
 func _host(s) -> void:
@@ -164,6 +166,8 @@ func _join(s) -> void:
 func _play(s) -> void:
 	var g = boot.game
 	var me: int = Net.me()
+	s_mine = s.mine.duplicate(true)
+	made_world = bool(s.world.get("unsaved", false))
 	_ok(me == (0 if role == "host" else 1), "this copy is player %d" % (me + 1))
 	_ok(g.players.size() == 2, "two players are in the land")
 	if made:
@@ -205,12 +209,20 @@ func _play(s) -> void:
 			boot.game.quit_to_title.emit()
 		await _until(func(): return is_instance_valid(boot.title), 10.0, "the title, after leaving")
 	else:
-		await _until(func(): return is_instance_valid(boot.title), 30.0, "the title, after the friend left")
-		_ok(boot.title != null and str(boot.title.notice if "notice" in boot.title else "").contains("friend"), "and it says why")
+		await _until(func(): return is_instance_valid(boot.online_menu), 30.0, "the online screen, after the friend left")
+		_ok(boot.online_menu != null and boot.online_menu.view == "join" and str(boot.online_menu.info.text).contains("Your friend left the game."), "and it says why")
 	await _frames(20)
 	await _shot("9_after")
 	_ok(not Net.online(), "nobody is online any more")
-	_ok((made or not kept.is_empty()) and _saved() == kept, "the saved games are to the letter what they were, and there is no new one")
+	# What was saved: the world on the host's computer, each character on its own player's, and nothing else.
+	var now := _saved()
+	var mine: String = "characters/%s.json" % str(s_mine.get("id", ""))
+	var other: Array = now.keys().filter(func(f): return now[f] != kept.get(f, "") and not (f in [mine, mine + ".bak"]) and not (role == "host" and f.begins_with("worlds/")))
+	_ok(now.has(mine) and now[mine] != kept.get(mine, ""), "this player's character is saved (%s)" % mine)
+	_ok(other.is_empty(), "nothing else was written (%s)" % ", ".join(other))
+	_ok(now.keys().filter(func(f): return f.begins_with("worlds/") and f.ends_with(".json")).size() == kept.keys().filter(func(f): return f.begins_with("worlds/") and f.ends_with(".json")).size() + (1 if role == "host" and made_world else 0), "only the host has the world")
+	var me_now := Save.read(Save.CHARACTERS, str(s_mine.get("id", "")))
+	_ok(str(me_now.get("name", "")) == str(s_mine.get("name", "")) and str(me_now.get("uid", "")) == str(s_mine.get("uid", "-")), "under its own name and number (%s, %s)" % [me_now.get("name", ""), me_now.get("uid", "")])
 
 
 func _end() -> void:
@@ -224,6 +236,8 @@ func _end() -> void:
 func _saved() -> Dictionary:
 	var all := {}
 	for kind in [Save.CHARACTERS, Save.WORLDS]:
+		if not DirAccess.dir_exists_absolute(Save.folder(kind)):
+			continue
 		for f in DirAccess.get_files_at(Save.folder(kind)):
 			all[kind + "/" + f] = FileAccess.get_md5(Save.folder(kind) + "/" + f)
 	return all

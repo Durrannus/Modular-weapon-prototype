@@ -66,7 +66,7 @@ func setup() -> void:
 	add_child(smith)
 	smith.screen.closed.connect(func(_i):
 		game._swallow_presses()
-		_save())
+		game.save_after_screen())
 	spot = _find()
 	if spot.x >= 0:
 		var foot := at()

@@ -21,7 +21,7 @@ extends Node2D
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0
@@ -142,8 +142,7 @@ func _may_fire() -> bool:
 func fire() -> void:
 	fired = true
 	since = 0.0
-	Sfx.play(game, "slam", -14.0, 0.5)
-	Sfx.play(game, "pickup", -10.0, 0.5)
+	Sounds.say(game, "light_rise")
 	if folk != null:
 		folk.smith_will_say("smith_greenwood")
 	if game.has_method("save_now"):

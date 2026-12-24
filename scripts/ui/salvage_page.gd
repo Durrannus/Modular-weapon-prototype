@@ -8,6 +8,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Salvage := preload("res://scripts/highlands/salvage.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const ROW := "Break down spare parts"
 const SHOWN := 8                     # rows on the plate at once
@@ -54,7 +55,7 @@ static func _done(hall, part: Dictionary, why: String) -> void:
 		Sfx.play(hall, "click", -14.0, 0.7)
 		hall.say(why, 3.0)
 		return
-	Sfx.play(hall, "anvil", -10.0, 0.8)
+	Sounds.say(hall, "salvage_break")
 	hall.say("%s broken down: %d Memory to give." % [part["name"], int(part["memory"])], 5.0)
 	var left := rows(hall)
 	if left.is_empty():

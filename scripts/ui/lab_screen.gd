@@ -13,6 +13,7 @@ const Art := preload("res://scripts/art.gd")
 const Pad := preload("res://scripts/input_setup.gd")
 const Lab := preload("res://scripts/lab.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 signal closed
 
@@ -381,6 +382,11 @@ func _make_row(row: Dictionary) -> Control:
 	var name_label := _words(str(row["label"]), INK)
 	name_label.custom_minimum_size = Vector2(LABEL_W, 16)
 	name_label.clip_text = true
+	if str(row["unit"]) == "db":      # (a sound: a button to hear it)
+		name_label.custom_minimum_size.x -= 41.0
+		var play := _button("Play", 38.0, 16.0)
+		play.pressed.connect(func(): _say(Sounds.try_out(self, id.get_slice("/", 1))))
+		box.add_child(play)
 	box.add_child(name_label)
 	var less := _button("-", 16.0, 16.0)
 	less.button_down.connect(_hold.bind(_nudge.bind(id, -1)))
@@ -401,7 +407,7 @@ func _make_row(row: Dictionary) -> Control:
 	var reset := _button("Reset", 38.0, 16.0)
 	reset.pressed.connect(_reset.bind(id))
 	box.add_child(reset)
-	_rows[id] = {"name": name_label, "edit": edit, "was": was, "reset": reset}
+	_rows[id] = {"name": name_label, "edit": edit, "more": more, "was": was, "reset": reset}
 	_refresh_row(id)
 	return box
 
@@ -440,7 +446,7 @@ func _reset(id: String) -> void:
 	_changed(id)
 	# (Its Reset button has just gone: keep the place for a controller.)
 	if _rows.has(id) and get_viewport().gui_get_focus_owner() == null:
-		((_rows[id]["edit"] as Control).get_parent().get_child(3) as Button).grab_focus()
+		(_rows[id]["more"] as Button).grab_focus()
 
 
 func _changed(id: String) -> void:

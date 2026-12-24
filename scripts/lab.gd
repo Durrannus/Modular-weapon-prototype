@@ -91,6 +91,7 @@ const SCRIPTS := {
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
 	"boat_intro": "res://scripts/cave/boat_intro.gd",
+	"sounds": "res://scripts/sounds.gd",
 }
 
 ## How a number is shown and stepped:
@@ -98,16 +99,18 @@ const SCRIPTS := {
 ##   "s"  seconds
 ##   "d"  a distance in screen dots (the screen is 640 across)
 ##   "n"  a whole number
+##   "db" how much louder or quieter a sound is than it was made (decibels: 6 is about twice as strong)
 ##   ""   a plain number (health, damage)
 const UNITS := {
 	"%": {"step": 0.05, "lo": 0.0, "hi": 10.0},
 	"s": {"step": 0.05, "lo": 0.02, "hi": 120.0},
 	"d": {"step": 5.0, "lo": 0.0, "hi": 3000.0},
 	"n": {"step": 1.0, "lo": 1.0, "hi": 20.0},
+	"db": {"step": 1.0, "lo": -40.0, "hi": 12.0},
 	"": {"step": 1.0, "lo": 0.0, "hi": 100000.0},
 }
 
-const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm"]
+const PAGES := ["All weapons", "Sword", "Bow", "Hammer", "Staff", "Sword runes", "Bow runes", "Hammer runes", "Staff runes", "Threads", "Players", "Enemies", "Highlands enemies", "Chests and loot", "Levelling", "Pip and waystone", "Inventory", "Rattlecrown", "Forge guardian", "Shale Wyrm", "Sounds"]
 
 ## A line under a page's name, where one helps.
 const PAGE_NOTES := {
@@ -131,6 +134,7 @@ const PAGE_NOTES := {
 	"Rattlecrown": "The Highlands' boss, his Scrapyard and his rewards. He is in the arena too: see Spawn.",
 	"Forge guardian": "The tutorial cave's boss. You can also put him in the arena: see Spawn.",
 	"Shale Wyrm": "The boss under the Old Quarry. It is in the arena too: see Spawn.",
+	"Sounds": "Play goes through a sound's takes one by one. The number makes it louder (+) or quieter (-).",
 }
 
 ## The search: other words people use for the lab's own. Typing the left one
@@ -524,7 +528,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Dodge speed", "player:DODGE_SPEED", "d", 10.0, 200.0, 2500.0)
 	_add(p, g, "A dodge lasts", "player:DODGE_TIME", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Dodges in a row", "player:DODGE_MAX_CHARGES", "n", 1.0, 1.0, 6.0)
-	_add(p, g, "A dodge comes back in", "player:DODGE_REFILL", "s", 0.05, 0.05, 10.0)
+	_add(p, g, "A dodge comes back in", "player:DODGE_REFILL", "s", 0.05, 0.05, 20.0)
 	g = "In the Highlands"
 	_add(p, g, "How big the player is drawn (and their reach)", "highlands:PLAYER_SIZE", "%", 0.05, 0.4, 1.5)
 	_add(p, g, "Walking speed, as a share of the above", "highlands:PLAYER_PACE", "%", 0.05, 0.3, 2.0)
@@ -1201,6 +1205,10 @@ static func _build_rows() -> void:
 	g = "The tutorial's opening"
 	_add(p, g, "The old opening, the storm at sea (1 = on)", "boat_intro:OLD", "n", 1.0, 0.0, 1.0)
 
+	var book: Dictionary = load(SCRIPTS["sounds"]).get("BOOK")
+	for name in book:
+		_add("Sounds", str(book[name]["group"]), str(book[name]["name"]), "sounds:BOOK/%s/db" % name, "db")
+
 
 # --- Reading and writing the game's numbers --------------------------------------------
 
@@ -1401,6 +1409,8 @@ static func words(id: String, v: float) -> String:
 			return "%s%%" % _trim(v * 100.0)
 		"s":
 			return "%s sec" % _trim(v)
+		"db":
+			return "%s%s dB" % ["+" if v > 0.0 else "", _trim(v)]
 	return _trim(v)
 
 
@@ -1415,7 +1425,7 @@ static func _trim(v: float) -> String:
 ## Returns NAN for something that isn't a number.
 static func typed(id: String, text: String) -> float:
 	var t := text.strip_edges().to_lower().replace(",", ".")
-	for junk in ["%", "seconds", "sec", "s", "x", " "]:
+	for junk in ["%", "seconds", "sec", "s", "x", " ", "db", "+"]:
 		t = t.replace(junk, "")
 	if not t.is_valid_float():
 		return NAN

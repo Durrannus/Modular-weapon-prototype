@@ -31,6 +31,7 @@ const WORDS := {CHARACTERS: "character", WORLDS: "world"}
 const TITLES := {CHARACTERS: "Character", WORLDS: "World"}
 
 static var root := "user://saves"     # the tests keep theirs somewhere else
+static var only: Array = []           # while an online game runs: the only saves that may be written, [[kind, id]] (scripts/net/online_save.gd)
 
 
 static func folder(kind: String) -> String:
@@ -139,7 +140,31 @@ static func new_id(kind: String, taken: Array = []) -> String:
 static func fresh(kind: String, taken: Array = []) -> Dictionary:
 	var id := new_id(kind, taken)
 	var now := Time.get_unix_time_from_system()
-	return {"format": FORMAT, "kind": WORDS[kind], "id": id, "name": "%s %d" % [TITLES[kind], number(id)], "made": now, "played": now, "seconds": 0.0, "unsaved": true}
+	var d := {"format": FORMAT, "kind": WORDS[kind], "id": id, "name": "%s %d" % [TITLES[kind], number(id)], "made": now, "played": now, "seconds": 0.0, "unsaved": true}
+	if kind == CHARACTERS:
+		own_number(d)
+	return d
+
+
+## A character's own number, made once and never changed (version 155). Its name "character_1" is only its place on this
+## computer, and a friend's computer has a "character_1" too: online a world knows a visitor by this number instead.
+static func own_number(character: Dictionary) -> String:
+	var n := clean_number(character.get("uid"))
+	if n == "":
+		n = Crypto.new().generate_random_bytes(8).hex_encode()
+		character["uid"] = n
+	return n
+
+
+## A character's own number as another computer sent it: sixteen letters and digits, or "".
+static func clean_number(n) -> String:
+	var s := str(n) if n is String else ""
+	if s.length() != 16:
+		return ""
+	for c in s:
+		if not c in "0123456789abcdef":
+			return ""
+	return s
 
 
 ## The text a save is written as. (The marks this file adds while a save is in use are left out.)
@@ -155,11 +180,18 @@ static func text_of(data: Dictionary) -> String:
 ## new file could not be written whole.
 static func write(kind: String, data: Dictionary) -> bool:
 	var id := str(data.get("id", ""))
-	if not good_id(kind, id) or data.get("newer", false):
+	if data.get("newer", false) or not write_text(kind, id, text_of(data)):
+		return false
+	data.erase("unsaved")
+	return true
+
+
+## The same with the text already made (`text_of`), under the name `id`.
+static func write_text(kind: String, id: String, text: String) -> bool:
+	if not good_id(kind, id) or not (only.is_empty() or [kind, id] in only):
 		return false
 	DirAccess.make_dir_recursive_absolute(folder(kind))
 	var file := path(kind, id)
-	var text := text_of(data)
 	var f := FileAccess.open(file + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return false
@@ -180,10 +212,7 @@ static func write(kind: String, data: Dictionary) -> bool:
 				return false
 		else:
 			DirAccess.remove_absolute(file)
-	if DirAccess.rename_absolute(file + ".tmp", file) != OK:
-		return false
-	data.erase("unsaved")
-	return true
+	return DirAccess.rename_absolute(file + ".tmp", file) == OK
 
 
 ## Takes a save off the lists. Its file and its backup are moved to saves/deleted/, not destroyed, so a save deleted

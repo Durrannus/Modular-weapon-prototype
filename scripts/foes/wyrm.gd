@@ -14,12 +14,13 @@ const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 
 # --- Numbers (the lab's) ---
-static var HP := 750.0
+static var HP := 1200.0             # (750 until version 158)
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
-# (Before what they wear and the player's own HURT_SHARE: in the best armour there is, plate of copper, a breach takes
-# about a quarter of their health, as the Bible says, and its head a fifth. In nothing, a third and a bit over a quarter.)
-static var TOUCH := 0.39             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.49            # what bursting up under somebody does
+# (Before what they wear and the player's own HURT_SHARE: in full bronze a breach takes about a quarter of their health,
+# as the Bible says, and its head a bit less; in copper over a quarter, in tin a third, in nothing two fifths. Version
+# 158; 0.39 and 0.49 until then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
+static var TOUCH := 0.55             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.58            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
@@ -485,7 +486,7 @@ func _burst() -> void:
 	_lay([Vector3(home.x, home.y, DEEP)])
 	goal = _end()
 	_do("burst")
-	Sfx.play(self, "slam", -2.0, 0.8)
+	Sounds.say(self, "wyrm_burst")
 	UniqueFx.Bits.chips(get_parent(), spot, 16, true)
 	for p in players():
 		p.shake = maxf(p.shake, 8.0)
@@ -508,7 +509,7 @@ func _rear() -> void:
 	_lay(out)
 	goal = _end()
 	_do("rise")
-	Sfx.play(self, "rumble", -8.0, 1.3)
+	Sounds.say(self, "wyrm_roar")
 
 
 ## Where the gobs will come down: a fan about whoever it is after.
@@ -540,7 +541,7 @@ func _wet(from: Vector2, to: Vector2) -> Vector2:
 
 
 func _spit() -> void:
-	Sfx.play(self, "squish", -3.0, 0.6)
+	Sounds.say(self, "wyrm_spit")
 	for k in aims.size():
 		var b := WyrmFx.Blob.new()
 		b.by = self
@@ -617,7 +618,7 @@ func go_under() -> void:
 		if is_instance_valid(p):
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -8.0, 0.9)
+	Sounds.say(self, "wyrm_dive")
 
 
 func _sink_away(delta: float) -> void:
@@ -662,7 +663,7 @@ func _die() -> void:
 			p.immune = true
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -3.0, 0.8)
+	Sounds.say(self, "wyrm_die")
 	died.emit(self)
 
 

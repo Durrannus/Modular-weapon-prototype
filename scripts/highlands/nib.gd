@@ -25,6 +25,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const PX := Art.NEW_PX
 const TILE := 32.0
@@ -98,6 +99,7 @@ var _idle := 0.0                     # seconds he has stood still
 var _bark := 0.0
 var _still: Array = []               # how long each player has stood still
 var _hole_awake := false
+var _beg := 0.0                      # seconds until he may whine again (only for the ear)
 var _walls := {}                     # a hidden room's veil -> the clock when he may bark at it again
 var _wall := -1                      # the one he runs to or barks at
 var _wall_at := Vector2.ZERO         # where he stands to do it
@@ -232,7 +234,7 @@ func feed(i: int) -> bool:
 	var f := food_of(i)
 	if f == "":
 		den.tell(SAYS["hungry"])
-		Sfx.play(game, "bark", -16.0, 2.1)
+		Sounds.say(game, "nib_beg", 1.0, 0.0, at)
 		return false
 	_tools().bag_of(i).take(f, 1)
 	won = true
@@ -245,7 +247,7 @@ func feed(i: int) -> bool:
 
 
 func _yip() -> void:
-	Sfx.play(game, "bark", -9.0, 1.5)
+	Sounds.say(game, "nib_yip", 1.0, 0.0, at)
 
 
 func _be(to: String) -> void:
@@ -322,6 +324,10 @@ func tick(delta: float) -> void:
 				for k in players.size():
 					if _player(k) != null and players[k].global_position.distance_to(at) <= near + 1.0:
 						facing = (_feet(players[k]) - at).normalized()
+						_beg -= delta
+						if _beg <= 0.0 and food_of(k) != "":
+							_beg = randf_range(5.0, 9.0)
+							Sounds.say(game, "nib_beg", 1.0, 0.0, at)
 		"follow":
 			_follow(delta)
 		"cache":
@@ -499,6 +505,7 @@ func _to_cache(delta: float) -> void:
 	if _step(caches[hunt]["at"] + Vector2(0, 8), DASH, 10.0, delta):
 		_be("bark")
 		_bark = 0.0
+		Sounds.say(game, "nib_dig", 1.0, 0.0, at)
 		facing = Vector2.DOWN
 	elif _behind > 9.0:
 		_be("follow")               # (something is in his way: he gives it up for now)
@@ -511,6 +518,7 @@ func _scrape(delta: float) -> void:
 		_yip()
 	if _bark > 1.3 and str(c["state"]) == "":
 		find(hunt)
+		Sounds.say(game, "nib_found", 1.0, 0.0, at)
 		den.tell(SAYS["found"])
 		den.save()
 	# He stays by it barking until somebody has come, dug it, or he has had enough.

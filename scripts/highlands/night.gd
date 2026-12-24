@@ -31,7 +31,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Sim := preload("res://scripts/sim.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const TILE := 32.0
 static var SIGHT := 1.5            # the land's enemies see and hear this many times as far in the dark
@@ -178,7 +178,7 @@ func _prowl(delta: float) -> void:
 	howl_left = HOWL_AHEAD
 	_say(HOWL_WORD)
 	if game != null:
-		Sfx.play(game, "rumble", -11.0, 2.6)          # (the hound's own howl)
+		Sounds.say(game, "hound_howl", 1.0, -8.0)      # (far off)
 
 
 ## Who a prowling pack would come after now: the player standing farthest out on the open land, past the safe

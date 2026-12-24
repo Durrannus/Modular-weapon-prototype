@@ -1189,7 +1189,7 @@ func _say(lines: Array, spoken: Array, done := Callable(), to := -1) -> void:
 func _shop_closed(_i: int) -> void:
 	if game != null:
 		game._swallow_presses()
-		game.save_now()
+		game.save_after_screen()
 
 
 ## The one accessory Pip has for sale ("" in a game with no Accessory Satchel). Which one comes from the world's

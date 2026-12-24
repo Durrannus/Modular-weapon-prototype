@@ -132,7 +132,7 @@ func _fight(delta: float) -> Vector2:
 				howl_in -= delta
 				if howl_in <= 0.0 and _may_howl():
 					_set_mode("howl", HOWL_TIME)
-					Sfx.play(self, "rumble", -13.0, 2.6)
+					Sounds.foe(self, "howl")
 					return Vector2.ZERO
 			var ring := RING + ring_off
 			if dist > ring + 90.0 or not sees(target.global_position):
@@ -175,6 +175,7 @@ func _fight(delta: float) -> Vector2:
 				lunge_left = LUNGE_DIST
 				struck.clear()
 				Sfx.play(self, "dodge", -8.0, 0.8)
+				Sounds.foe(self, "bite")
 		"lunge":
 			lunge_left -= LUNGE_SPEED * delta
 			for p in players():
@@ -245,6 +246,7 @@ func _on_hit() -> void:
 		_recover(0.4)
 	elif mode == "howl":
 		_set_mode("circle")
+		Sounds.hush("hound_howl")
 		howl_in = 5.0
 
 

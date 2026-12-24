@@ -31,6 +31,7 @@ const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -56,7 +57,7 @@ const FINISHER_RECOVERY := 0.1   # short pause after the finisher, so holding ke
 static var DODGE_SPEED := 620.0
 static var DODGE_TIME := 0.15
 static var DODGE_MAX_CHARGES := 1
-static var DODGE_REFILL := 2.0      # seconds per charge (Darren's lab, version 57; was 0.8)
+static var DODGE_REFILL := 8.0      # seconds per charge (Darren, 23 December: "you just spam dodge to move fast", "Put like 8 seconds"; was 2.0)
 
 ## The bow's quiver (the Bible, 1 December; version 107): shots before it must reload, and how long a reload takes.
 ## Each plain shot takes one (a Recurve's double shot is one shot); runes take none. 0 shots: no quiver at all.
@@ -325,6 +326,8 @@ var dodge_dir := Vector2.RIGHT
 var dodge_charges := DODGE_MAX_CHARGES
 var last_attack := -9.0          # game_time the last step of a chain began (a found part's quicker dodge after it)
 var dodge_refill := 0.0
+var dodge_back_at := -9.0      # game_time a dodge last came back, and
+var dodge_none_at := -9.0      # game_time the button was last pressed with none left (both only for the HUD's pip)
 var invuln := 0.0
 var anim_move := ""
 var anim_dir := Vector2.RIGHT
@@ -863,8 +866,11 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
+			dodge_back_at = game_time
 	if input.dash_pressed and interact_ready and use_on_dodge and input.using_pad:
 		return
+	if input.dash_pressed and not frozen and dodge_charges <= 0 and dodge_timer <= 0.0:
+		dodge_none_at = game_time
 	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
 		dodge_charges -= 1
 		dodge_refill = 0.0
@@ -887,6 +893,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		_spectre_dodge()
 		_dust(global_position + FEET)
 		Sfx.play(self, "dodge", -12.0)
+		Sounds.body(self, "dodge")
 		_trigger("dodge", [])
 		_dodge_counts()
 
@@ -1240,6 +1247,7 @@ func _do_move(move: String) -> void:
 
 	Sfx.play(self, "swing", -14.0, (0.55 if _is_hammer() else 1.0) / _heft())
 	var finisher := current_step == _steps().size() - 1 and _steps().size() > 1
+	Sounds.swung(self, finisher)
 	if _is_hammer() and not finisher:
 		# Every blow of a hammer is felt, not only the last.
 		shake = maxf(shake, (5.0 if hits > 0 else 2.0) * _heft())
@@ -4027,6 +4035,7 @@ func dodge_back() -> void:
 	if dodge_charges < dodge_most():
 		dodge_charges += 1
 		dodge_refill = 0.0
+		dodge_back_at = game_time
 
 
 func _flash_effect(effect: int) -> void:
@@ -5496,7 +5505,8 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	invuln = 0.8
 	hurt_flash = 0.12
 	shake = maxf(shake, 7.0)
-	Sfx.play(self, "hurt", -5.0)
+	if hp > 0.0:
+		Sounds.body(self, "hurt")
 	var away := Vector2.UP
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
@@ -5530,11 +5540,13 @@ func take_share(amount: float) -> void:
 ## leave them on 1 health instead.
 func _fall() -> void:
 	if roles != null and roles.unbroken(self):
+		Sounds.body(self, "hurt")
 		hp = 1.0      # (and untouchable for a moment: levels.gd's unbroken() sees to it)
 		hurt_vel = Vector2.ZERO
 		return
 	hp = 0.0
 	fell_at = global_position
+	Sounds.body(self, "down")
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()

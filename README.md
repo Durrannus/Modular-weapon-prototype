@@ -167,9 +167,22 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online now (version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
+**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
 
-**Nothing is saved online yet.** Your character and your world stay exactly as they were before you started: what you find, dig and lose online is gone when you leave. The lobby says so too. Saving comes in a later version.
+**Everything is saved (since version 155), each thing on its own computer.** The world and the host's character are saved on the host's computer, your friend's character on your friend's. It saves by itself every minute, whenever the game at home would, and when one of you leaves. So what your friend finds goes home with them, and what you both dig is there the next time you host.
+
+**If the game stops by itself**, because one of you lost the connection, closed the window or crashed, or because the two games no longer matched, you both come back to the "Play online" screen, which says why. At most about a minute is lost.
+
+- **The host** can wait there for the friend and press **Play the Highlands together** again, or press **Play on alone**.
+- **The friend's** screen keeps trying to get back in by itself. (The host's computer can take up to about 20 seconds to notice that the old line is dead. Until then it says that your friend's game still has two players in it, and asks again every two seconds.)
+
+**Copies from before each game.** Just before an online game begins, the game copies the saves it is about to write: the host's character and world, or the friend's character. The copies of the last five online games stay. To put one back:
+
+1. Close the game.
+2. Open the saves folder: `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\saves\before_online` (paste that into the address bar of Windows Explorer; on a Steam Deck or Linux `~/.local/share/godot/app_userdata/Modular Weapon Prototype/saves/before_online`). There is a folder for each game, named by its date and time.
+3. In the one you want, open `characters` or `worlds` and copy the file over the one with the same name in `saves\characters` or `saves\worlds`.
+
+The same is written in a text file in that folder.
 
 What is different from sharing a screen:
 
@@ -177,7 +190,7 @@ What is different from sharing a screen:
 - Each of you has your own forge screen and map. The game carries on for your friend while you look at them. You can't be hurt at the forge, and your friend sees "AT THE FORGE" over your head.
 - The pause menu no longer pauses the game. **Leave the game** in it ends the game for both of you.
 - Everything you do happens a moment after you press it (usually 50 to 100 thousandths of a second, depending on the connection). That delay is what keeps the two games identical. The game goes on measuring the connection and makes the delay longer or shorter as you play.
-- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and returns to the title screen.
+- If one computer or connection stalls, both games wait and show "Waiting for your friend...". After 20 seconds of nothing the game gives up and goes back to the "Play online" screen.
 
 ### If your friend can't connect
 
@@ -196,7 +209,7 @@ If none of that helps, two things always work:
 
 The code holds the host's own addresses and nothing else. It is worked out on the computer and by asking your own router. The game does not use any outside service for it.
 
-If a red "Out of sync" message ever appears, the two games have stopped matching, which is a bug. Leave and start again, and send both `out_of_sync_player1.txt` and `out_of_sync_player2.txt` to whoever is working on the code. Each player has one of them, in `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\` (the folder kept that name when the game was named Aldervast, version 138).
+If a red "Out of sync" message ever appears, the two games have stopped matching, which is a bug. In the Highlands both of you are brought back to the "Play online" screen and go on from the last save (elsewhere: leave and start again). Please send both `out_of_sync_player1.txt` and `out_of_sync_player2.txt` to whoever is working on the code. Each player has one of them, in `%APPDATA%\Godot\app_userdata\Modular Weapon Prototype\` (the folder kept that name when the game was named Aldervast, version 138).
 
 ### How it works, and the rules it puts on the code
 
@@ -211,11 +224,11 @@ Game code must follow these rules, or the two games drift apart:
 - Online, nothing pauses the game except the session. A screen says `Net.pause(tree, true)` when it opens and `Net.pause(tree, false)` when it shuts, never `get_tree().paused`: at home that stops the game, online it does nothing. "Is a screen in the way?" is `Net.screen_up(tree)`.
 - Which way somebody faces, and anything else a rule reads, is set on the tick, never in `_process`.
 - Walls and rock near a player are put up on the tick by `scripts/highlands/land_solid.gd`, wherever each player is, and not by what happens to be on the screen.
-- An online game is never written to the saves (`highlands.gd` `from_online`): it holds the friend's character too.
+- What an online game saves goes through `scripts/net/online_save.gd` (`highlands.gd` `keeper`), never straight to `Save`: both computers put it together on the same tick, each writes only its own files, and only once the two have found their games the same after that tick. So a rule that saves calls `game.save_now()` on the tick, on both computers, and never because of a screen.
 - Anything new that affects the game should be added to `net_state()` so the checksum covers it.
 - Both computers play with the game's own numbers: the lab's changes (see "The lab") are switched off for an online game and the lab can't be opened in one.
 
-`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that no save was touched (see "Checks").
+`tests/online.sh` (the cave and the arena) and `tests/online_highlands.sh` (the Highlands) run two copies against each other on one computer and compare every checksum. `tests/online_lobby.sh` goes from the title through the lobby and the code into the Highlands and out again, and looks that each computer wrote its own saves and no other. `tests/online_saves.sh` makes two games stop matching on purpose, kills the friend's game and then the host's, breaks the line while the land is made, and looks at both save folders each time (see "Checks").
 
 ## Controls
 
@@ -568,6 +581,259 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## What you wear and wield decides a boss (version 158, 24 December)
+
+Darren, 23 December: *"I want the dodge to not be spammed like before so this is fine and the fight to rely more on the armour defence and weapon damage u have rather than being able to just dodge everything and it to be a hard fight for anyone not in bronze level gear"*, *"Change it as you see fit number wise, remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"* and *"Same with wyrm"*. **The aim is Darren's; every number here is Claude's.**
+
+| | Before | Now |
+| --- | --- | --- |
+| Copper weapons (a tin broadsword hits 5) | 5.5 | 6 (a fifth over tin) |
+| Bronze weapons | 6.25 | 7.25 (45% over tin) |
+| Copper breastplate | 4 | 5 |
+| Bronze cuirass, scale coat | 6, 5 | 7, 6 |
+| Bronze legplates, studded leggings | 3, 2 | 4, 3 |
+| The Shale Wyrm's health | 750 | 1200 |
+| Its breach, in whole tin, copper, bronze (close, from afar) | 28, 25, 21, 23% of your health | 33, 28, 22, 25% |
+| Its head, the same | 22, 20, 17, 18% | 32, 27, 21, 23% |
+
+Defence takes 3% off a hit a point: a whole tin set 18%, copper 30% (27), bronze for close fighting 45% (39) and from afar 39% (33). The best of everything, guard helm and all, takes 51%, under the 60% that armour can never pass.
+
+- **Found and unique parts follow their metal:** a bronze find hits as bronze does, a unique 15% over that. What a found grip leans to and the small stat of a found pommel stay as they were in every metal (`FOUND_SHARE`).
+- **Tin, scrap and wood are as they were.** Iron too: it is below bronze for now. It is only in the test arena, and gets its own number when its biome is built.
+- **Nothing about how a blow moves or warns has changed.**
+- **Measured before it was built:** an AI player, which plays worse than Darren, fought the Wyrm with this gear and with its numbers at and close to these (1100 to 1400 health): it won 0 of 5 in tin, 2 of 13 in copper and 8 of 12 in bronze, a win taking 3 to 6 minutes.
+
+**Rattlecrown is as he was**, 750 health and half as hard again in his red form, both Darren's own asks: better gear is what makes the difference. In whole bronze the AI player beat him in 1 of 8 fights with this gear, and in none of its fights at any level before it.
+
+Everything is in the lab as before (All weapons, Metal; Inventory; Bosses). Files: `swing_build.gd` `METALS`, `armour.gd` `DEFENCE`, `wyrm.gd`. Checks: `tests/highlands_deep.gd` (no blow of the Wyrm over half a full-health player's health in tin or a third in bronze), `tests/highlands_bronze.gd` (no set near the limit; each whole bronze set better than copper), `tests/weapon_types.gd`.
+
+## The recorded sounds (version 157, 23 December)
+
+Darren: *"U can do sounds yes"*, and of which ones: *"You pick and I'll change if needed when testing"*. 68 sounds in 125
+recordings are in the game: voices without words for the goblins, the hounds, Nib, the keeper's ghost, the forge guardian
+and the two of you; the Shale Wyrm, with its own music; and streams, bells, kegs, the forge room and potions.
+
+**To change one:** the lab has a **Sounds** page. Play goes through a sound's takes one by one and says which it is
+("Goblin warrior chops, take 2 of 3"); - and + turn it down and up. Say its name and the take. In the code each is one line
+in the table at the top of `scripts/sounds.gd`: its files, and how much louder or quieter than it was made.
+
+**Which plays when.** Where there are several, one is picked at random, never the same twice running.
+
+**Goblins**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Goblin warrior spots you | `voices/goblin_warrior_notice_1`, `voices/goblin_warrior_notice_2`, `voices/goblin_warrior_notice_3` | a group with him in it first sees you |
+| Goblin warrior chops | `voices/goblin_warrior_attack_1`, `voices/goblin_warrior_attack_2`, `voices/goblin_warrior_attack_3` | his cleaver comes down (with the swing) |
+| Goblin warrior is hit | `voices/goblin_warrior_hurt_1`, `voices/goblin_warrior_hurt_2` | a blow lands on him |
+| Goblin warrior dies | `voices/goblin_warrior_die` | he falls |
+| Slinger spots you | `voices/slinger_notice_1`, `voices/slinger_notice_2`, `voices/slinger_notice_3` | a group with him in it first sees you |
+| Slinger throws | `voices/slinger_attack_1`, `voices/slinger_attack_2`, `voices/slinger_attack_3` | he throws (with the swing) |
+| Slinger is hit | `voices/slinger_hurt_1`, `voices/slinger_hurt_2` | a blow lands on him |
+| Slinger dies | `voices/slinger_die` | he falls |
+| Scrap Brute spots you | `voices/brute_notice_1`, `voices/brute_notice_2` | a group with him in it first sees you |
+| Scrap Brute swings | `voices/brute_attack_1`, `voices/brute_attack_2`, `voices/brute_attack_3` | his club comes round (with the swing) |
+| Scrap Brute is hit | `voices/brute_hurt_1`, `voices/brute_hurt_2`, `voices/brute_hurt_3` | a blow gets past his shield |
+| Scrap Brute dies | `voices/brute_die` | he falls |
+| Shaman spots you | `voices/shaman_notice_1`, `voices/shaman_notice_2` | a group with her in it first sees you |
+| Shaman casts | `voices/shaman_cast_1`, `voices/shaman_cast_2`, `voices/shaman_cast_3` | the bats are called (with the cast) |
+| Shaman is hit | `voices/shaman_hurt_1`, `voices/shaman_hurt_2`, `voices/shaman_hurt_3` | a blow lands on her |
+| Shaman dies | `voices/shaman_die` | she falls |
+
+**Hounds**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Hound spots you | `voices/hound_notice_1`, `voices/hound_notice_2` | a pack first sees you |
+| Hound lunges | `voices/hound_bite_1`, `voices/hound_bite_2` | one leaps at you (with the leap) |
+| Hound is hit | `voices/hound_hurt_1`, `voices/hound_hurt_2`, `voices/hound_hurt_3` | a blow lands on a hound or a war dog |
+| Hound dies | `voices/hound_die` | a hound or a war dog falls |
+| Hound howls | `voices/hound_howl` | the leader calls for more, and far off before a night pack comes |
+| War dog barks | `voices/wardog_bark_1`, `voices/wardog_bark_2` | a goblin group with a war dog first sees you |
+
+**The players**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Man swings | `voices/man_attack_1`, `voices/man_attack_2`, `voices/man_attack_3` | the last blow of his chain, and about one in three of the others (with the swing) |
+| Man is hurt | `voices/man_hurt_1`, `voices/man_hurt_2`, `voices/man_hurt_3` | he is hurt |
+| Man dodges | `voices/man_dodge_1`, `voices/man_dodge_2`, `voices/man_dodge_3` | he dodges (with the dodge) |
+| Man is knocked out | `voices/man_down` | he is knocked out |
+| Woman swings | `voices/woman_attack_1`, `voices/woman_attack_2`, `voices/woman_attack_3` | the last blow of her chain, and about one in three of the others (with the swing) |
+| Woman is hurt | `voices/woman_hurt_1`, `voices/woman_hurt_2`, `voices/woman_hurt_3` | she is hurt |
+| Woman dodges | `voices/woman_dodge_1`, `voices/woman_dodge_2`, `voices/woman_dodge_3` | she dodges (with the dodge) |
+| Woman is knocked out | `voices/woman_down` | she is knocked out |
+
+**Nib**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Nib yips | `voices/nib_yip_1`, `voices/nib_yip_2`, `voices/nib_yip_3` | he answers you, or barks at a wall or a cache |
+| Nib begs | `voices/nib_beg` | he is awake in his hole and you have something for him, or you hold out an empty hand |
+| Nib finds a cache | `voices/nib_found` | he has found a buried cache |
+| Nib digs | `voices/nib_dig` | he scrapes at the ground over a cache |
+
+**The keeper's ghost**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| The keeper's ghost | `voices/ghost_whisper_1`, `voices/ghost_whisper_2`, `voices/ghost_whisper_3` | he comes, then every 4 to 8 seconds while he walks |
+
+**The forge guardian**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Forge guardian wakes | `voices/guardian_wake` | he wakes |
+| Forge guardian heaves | `voices/guardian_effort_1`, `voices/guardian_effort_2` | he lifts the hammer for the cracks, or sets off on a charge (with the warning) |
+| Forge guardian is hit | `voices/guardian_hurt_1`, `voices/guardian_hurt_2` | a blow lands on him, not more than one in 1.5 seconds |
+| Forge guardian falls | `voices/guardian_fall` | he falls |
+
+**The Shale Wyrm**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Wyrm roars | `wyrm/wyrm_roar_1`, `wyrm/wyrm_roar_2` | it rears up to spit |
+| Wyrm spits | `wyrm/wyrm_spit_1`, `wyrm/wyrm_spit_2`, `wyrm/wyrm_spit_3` | it spits |
+| Wyrm breaks through | `wyrm/wyrm_burst_1`, `wyrm/wyrm_burst_2` | it breaks through the floor |
+| Wyrm goes under | `wyrm/wyrm_dive_1`, `wyrm/wyrm_dive_2` | it goes back under, when everybody has left |
+| Wyrm dies | `wyrm/wyrm_die` | it dies |
+| Acid lands | `wyrm/acid_splash_1`, `wyrm/acid_splash_2` | a gob of acid lands |
+
+**Out on the land**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Ore Mites gnaw | `places/mite_gnaw_1`, `places/mite_gnaw_2`, `places/mite_gnaw_3` | an Ore Mite has eaten a tile near you |
+| Ore Mite snaps | `places/mite_snap_1`, `places/mite_snap_2`, `places/mite_snap_3` | an Ore Mite snaps at you |
+| A little stream | `places/stream_loop` | near a little stream, from 8 tiles off |
+| A small waterfall | `places/waterfall_loop` | near a small waterfall, from 12 tiles off |
+| Echo Gorge's bells | `places/bell` | a bell in Echo Gorge is struck, or the wall answers |
+| A keg's fuse | `places/fuse_loop` | a keg's fuse burns |
+| A keg blows | `places/keg_blast_1`, `places/keg_blast_2` | a keg blows |
+| Undoing a bundle | `places/bundle_undo` | a stashed bundle is undone |
+| The Dowsing Rod's hum | `places/dowsing_hum_loop` | a buried cache is near and you wear the Dowsing Rod |
+| Follow the light | `places/light_rise` | the forge's light fires toward the Greenwood |
+
+**The forge and the cave**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Down the stairs | `places/stairs_down` | down to the forge room |
+| Up the stairs | `places/stairs_up` | up from the forge room |
+| The forge room's fire | `places/forge_fire_loop` | while you are in the forge room |
+| Breaking a part down | `places/salvage_break` | a part is broken down |
+| The posts rise | `places/posts_rise` | the posts shut the way to the smith (lower: they go down again) |
+| A chain goes dark | `places/chain_dark` | each of the smith's chains goes dark |
+| A chain snaps | `places/chain_snap_1`, `places/chain_snap_2` | each of the smith's chains snaps |
+
+**Weapons and potions**
+
+| Sound | Its files (`art/sounds/`) | When |
+|---|---|---|
+| Focus is full (sword) | `places/focus_full` | a sword's Focus is full |
+| Force is full (hammer) | `places/force_full` | a hammer's Force is full |
+| The hammer's stun | `places/hammer_stun_1`, `places/hammer_stun_2`, `places/hammer_stun_3` | a hammer's Force stuns |
+| Brewing | `places/brew` | a potion is made |
+| Drinking a potion | `places/drink` | a potion is drunk |
+| Filling a bottle | `places/bottle_fill` | bottles are filled |
+
+**How they behave**
+- **A crowd is not a noise.** Enemies share their room: at most two crying out at once and not within 0.3 seconds of each
+  other, one or two that spot you, three attacks, three deaths.
+- **Far off is quieter:** as loud as made up to 13 tiles from you, not heard past 26. Loops fade in and out over half a second, and stop while the game is paused.
+- **An elite's voice is a little deeper** than its kind's.
+- They are on the Sounds slider of the Settings. Nothing is louder than the spoken voices.
+- Online each computer plays its own; no rule of the game asks a sound anything.
+
+**The old sounds made in code that are gone:** the hound's howl (a rumble), your "hurt", the squish of a goblin or a hound
+dying, Nib's bark, the ghost's note, the guardian waking and falling, the Wyrm's (roar, spit, burst, dive, death, acid),
+the mites', the three of the smith's prison, Focus, Force and the hammer's stun, the forge room's stairs, breaking a part
+down, the Dowsing Rod's hum, a bundle, a keg's fuse and blast, the forge's light, the gorge's bells, drinking and filling
+bottles, and what a brewing stand played.
+
+**Still made in code:** every swing, hit, shot, spell and rune; the dodge's whoosh and the swings under the new voices; the
+quiet tick that warns of a blow; blocks and breaking shields; digging, felling and crafting; doors, gates and levers;
+picking up and clicks; the Wyrm's cracks and its rubble; an acid pool's sting; Rattlecrown, the bats and the moor's animals.
+
+**Claude's choices, where the sounds' own notes said something else.** A goblin's or hound's "spots you" plays when its
+group first sees you and not before every blow: the quiet tick before a blow is a warning and stays the same for all. The
+howl is the leader's call (5 seconds or so into a fight), and is cut off when you stop it. The prison's posts have the sound of posts
+and each chain goes dark with its own. Nib whines when you have meat for him, or hold out an empty hand. The keg's blast
+is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
+
+Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 157 in short: the recorded sounds (23 December)
+
+Darren, 23 December: *"You pick and I'll change if needed when testing"*.
+
+- **68 sounds with recordings of their own**, in 125 takes: goblins, hounds, Nib, the keeper's ghost, the forge guardian and the two of you have voices without words; the Shale Wyrm has its own sounds and its own music; streams, waterfalls, bells, kegs, the forge room, weapons and potions sound like themselves.
+- **The lab's Sounds page** plays each one, take by take, and turns it down or up. Say the name and the take you don't like.
+- **A crowd is not a noise**, far off is quieter, and online each computer plays its own.
+- Which plays when, and what is still made in code, is under "The recorded sounds".
+
+## Version 156 in short: enemies choose who to go for, and hounds take turns (23 December)
+
+Darren, 23 December: *"put like threat levels in ... so it just like if I'm playing with friends, it just doesn't feel like they're sitting there doing nothing and I'm just tanking"*. That half is only for two players or more; alone nobody chooses any differently.
+
+- **An enemy goes for whoever has hurt it most**, not whoever is nearest.
+- **Slingers throw at whoever stands furthest back**, and a shaman's bats and one hound in three go for them too.
+- **Every third big move of Rattlecrown and the Shale Wyrm is for the other player.**
+- **The Warden's taunt** wipes all of that: the enemy is the Warden's while it lasts, and stays with the Warden after it until somebody hurts it enough again.
+- The numbers are in the lab: Highlands enemies, "Who they go for". The whole of it is under "Who the enemies go for".
+
+And for everybody, alone too:
+
+- **Hounds take turns.** Two that are after the same player crouch at least 1.5 seconds apart. Nothing else in a fight is easier: Darren, "No I don't want it easier other than hounds taking turns". It is under "Hounds take turns".
+- The Geode Crystal's golem picks its own enemies again.
+
+## Version 155 in short: online games are saved (23 December)
+
+The last of the four steps of playing the Highlands together (Darren, 23 December: *"Sort online coop"*).
+
+- **Online games save by themselves now.** The world and the host's character on the host's computer, the friend's character on the friend's. What you find together you keep, at home and online.
+- **A dropped connection is not the end.** Both of you come back to the "Play online" screen. The friend's game keeps trying to get back in; the host waits, or presses **Play on alone**. At most about a minute is lost.
+- **A copy of your saves is kept from before each online game**, for the last five. How to put one back is in "Playing online".
+- **A friend who comes back is known**: what this world's forge keeps for them is theirs again.
+- **A dodge takes 8 seconds to come back**, up from 2 (see just below).
+- **Building works everywhere again in a land whose Watchpost has no cellar.** In those few lands the game looked for the cellar's door, did not find it, and forgot to ask about the places after it (you could have built on a waystone or a bell of Echo Gorge).
+- **Making a character: just type the name.** On the Name row any letter starts the name at once (W, A, S, D, Q, E and R used to turn the body or change the colours there). And a surprise can be undone: X on the controller, Z on the keyboard.
+
+## A dodge comes back in 8 seconds (version 155, 23 December)
+
+Darren, 23 December: *"you just spam dodge to move fast half the time. So yeah, I think maybe dodge should be on a longer timer, and then we can make certain parts give you dodge back quicker"*, and then *"longer than four. Put like 8 seconds"*.
+
+- **A spent dodge comes back 8 seconds later** (it was 2). In the lab: "A dodge comes back in", which now goes up to 20.
+- **Everything that already brings it back sooner still does**, off the new number: the Tinker's Thimble (20% faster), the parts with "dodge recovery after an attack", Kill Rush, and the bronze-studded leggings' second dodge.
+- **You can read how long is left.** The small dot under your health number is bigger and fills round like a clock, stays whole for a moment when the dodge is back, then goes. Press dodge with none left and its edge lights for a moment.
+- Parts made to give the dodge back quicker are still being settled with Darren and are not in yet.
+
+**What is Claude's here:** the look of the dot, its edge lighting when there is no dodge to use, and the lab's upper limit.
+
+## Saving online, and joining again (version 155, 23 December)
+
+**Who writes what.** Both computers play the whole game, so both hold the world and both characters. The danger was the names: each computer has a "character_1" of its own, so the friend's could have been written over the host's. Now:
+
+- A character has a **number of its own**, made once and never changed (`Save.own_number`, "uid" in its save; an older character gets one the first time it is taken online). In somebody else's world the friend goes by it, as `guest_<number>`, so the forge there knows them when they come back.
+- The host's computer writes the world and the host's character; the friend's writes the friend's character and nothing else. While an online game runs `Save` refuses every other file (`Save.only`), whatever asks.
+- A character is written back under the name, number and look it was picked with on its own computer, and the friend's stays at home in the friend's own world.
+
+**When.** Every minute, and wherever something in the land saves the game (a boss beaten, a quest done). Closing your inventory or the forge saves at home, but not online: only your own computer knows that you closed it, and a thing handed to a friend could then be in both saves, or in neither. Both computers put the save together on the same tick. It is written once the two have compared their games after that tick and found them the same, a moment later. So a game that has gone wrong is never written over one that was right. Leaving, a friend who drops out and a closed window write at once.
+
+**When the two games stop matching** (the tests do not see it happen any more, but it can), both say so for three seconds, stop, and go back to the last save both agreed on.
+
+**Three faults the Overseer found in it before it went out,** each made to happen first and then mended:
+
+- When a friend dropped out while the land was still being made, `Save` went on refusing every other file until the game was closed: at home your own world would not save. The files are now kept to (`online_save.gd` `hold`) from the moment the world is on the screen, and let go when it leaves. The Highlands' own numbers (how big you are, how hard things hit) are set at the same moment, so they no longer stay on in the cave or the arena after such a drop.
+- After two games stopped matching, a host who began again at once began with the friend's character from before that game, and it was then saved over the newer one. The host's computer now forgets it as a game begins, and cannot begin the next before the friend's computer has said again who they are.
+- "Play on alone" goes away when the friend is back, and with it went the row the controller was on. Another row is now picked whenever that happens (`online_menu.gd` `_keep_picked`).
+
+**Copies** are made just before each game, of the files this computer may write (`saves/before_online/<date and time>`), five at the most. Nothing else in the saves folder is touched.
+
+Checks: `tests/online_saves.sh` (five rounds, each looking at both save folders: a mismatch made on purpose, after which the host begins again the moment the button can be pressed; the friend's game killed; the host's game killed; the host leaving and coming back; and the line breaking while the land is made, after which the friend goes home to a world of their own that has to save, and the host presses "Play on alone"; since version 156 each game is broken off in the middle of a fight, and who has hurt the enemy how much and which hound goes next are the same on both computers, and start from nothing when the friend is back), `tests/online_lobby.sh`, `tests/saving.gd` `_online_files`.
+
+**What is Claude's here:** saving once a minute; keeping five copies; going back to the "Play online" screen after a drop, the friend trying again by themselves and "Play on alone" for the host; that the friend's own home world stays as it is; the words on the screens.
+
 ## Version 154 in short: every screen and both bosses online (23 December)
 
 The second and third of four steps of playing the Highlands together.
@@ -579,7 +845,7 @@ The second and third of four steps of playing the Highlands together.
 - **Both bosses, falling and getting up, beds, rockslides and the ember fall** have been gone through by two copies of the game together, and stayed the same on both.
 - **The code is for your friend only**, and the hosting page says so now: it holds your home's internet address.
 - **Ways that stay open**, alone and online: no boulder shuts a way that has no other way round, the caravan's cart leaves room to walk past, and the hides at the hunter's tent, the woodcutter's axe and every chest can be reached from the front.
-- **Still nothing is saved online.** That comes next.
+- Nothing was saved online yet. (It is since version 155.)
 
 ## The Highlands online, step two (version 154, 23 December)
 
@@ -634,7 +900,7 @@ How to play together, and what to do when it does not connect, is in "Playing on
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that both computers play the same game (and not one of them for both); two players for now, with nothing written that stops four; the join code, what the steps say and the knocking; the friend's plate and where it is; the one-player screen for each; that the lab stays shut online.
 
-**Still to come:** (the screens, both bosses, falling, beds and events came with version 154) saving, with the world on the host's computer and each character on its own player's, and joining again after a drop.
+**What came after:** the screens, both bosses, falling, beds and events with version 154; saving, and joining again after a drop, with version 155.
 
 ## Version 152 in short: make your own character (23 December)
 
@@ -685,9 +951,9 @@ The base building thread made this on version 150.
 - **Bronze armour is made at the anvil**: five helms, two for the body, two for the legs. Pip has to teach you bronze first, for the goat-hide rug.
 - **A weapon's helm helps only with that weapon in hand**: the sword's gives more crits, the hammer's more knockback, the bow's a faster reload, the staff's faster mana. The guard helm just guards more.
 - **The studded leggings give a second dodge in a row.** The legplates make a dodge go a quarter further.
-- **The scale coat guards 5.** That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
+- **The scale coat guards 5** (6 since version 158, see "What you wear and wield decides a boss"). That is Claude's number; the Bible had 4, which is no more than the cheaper copper breastplate.
 
-**Characters you already have** keep what they wear. The Shale Wyrm is not changed: a fight with it is about as long in bronze as in copper.
+**Characters you already have** keep what they wear. The Shale Wyrm was not changed in this version (it is since version 158).
 
 **Stand-in pictures:** the nine pieces' icons, in a browner bronze Darren has not seen. **Claude's numbers** are listed below and under "Choices made here that nobody has confirmed".
 
@@ -701,15 +967,16 @@ The Bible's bronze sets (1 and 2 December), at the anvil once Pip has taught bro
 | --- | --- | --- | --- |
 | Sword, hammer, bow and staff helm | 4 | With that weapon in hand: 5 points more crit chance; 5% more knockback; 5% faster reload; 5% faster mana | 4 bronze bars, and a goat horn (sword, hammer) or a large hide (bow, staff) |
 | Guard helm | 6 | Any weapon | 4 bronze bars, a goat horn |
-| Cuirass | 6 | | 6 bronze bars, a goat horn |
-| Scale coat | 5 (Claude's; between copper's 4 and the cuirass) | | 6 bronze bars, a large hide |
-| Legplates | 3 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
-| Studded leggings | 2 | One more dodge in a row | 4 bronze bars, a large hide |
+| Cuirass | 7 | | 6 bronze bars, a goat horn |
+| Scale coat | 6 (between copper's 5 and the cuirass) | | 6 bronze bars, a large hide |
+| Legplates | 4 | A dodge goes a quarter further, in the same time | 4 bronze bars, a goat horn |
+| Studded leggings | 3 | One more dodge in a row | 4 bronze bars, a large hide |
 
-They break down for half their bars, as all armour does. Copper is 3, 4 and 2.
+They break down for half their bars, as all armour does. Copper is 3, 5 and 2. (These are version 158's numbers; in 151
+copper's body was 4 and bronze's bodies and legs 6, 5, 3 and 2.)
 
-The Shale Wyrm was tuned for copper plate and is not changed. Three fights each by the computer, seconds and health
-lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
+When this was built the Shale Wyrm was as it was made for copper plate. Three fights each by the computer then, seconds
+and health lost, copper then bronze: sabre 87 and 20, 90 and 17; shortbow 109 and 60, 119 and 22; maul 73 and 0, 79 and 17; crook
 88 and 67, 87 and 46. So a fight is as long, and mostly costs less (three fights is few, so read them loosely).
 
 Files: `armour.gd` (the pieces), `armour_gifts.gd` (what they give; player code asks `gear.gift(p, what)`, and
@@ -1564,9 +1831,9 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 - **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
   over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
-- **The weave.** Three times up and down again, winding after you. Its head takes a fifth of your health if you meet it (in full copper plate).
+- **The weave.** Three times up and down again, winding after you. Its head takes about a fifth of your health in full bronze if you meet it, over a quarter in copper and a third in tin.
 - **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
-  quarter of your health if you are still in the ring.
+  quarter of your health in full bronze if you are still in the ring, a bit more in copper, a third in tin.
 - **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
   pool for six seconds that hurts a little while you stand in it. Then it hangs there, Open: hit its neck.
 - **Its end.** It drops and comes apart ring by ring.
@@ -1616,7 +1883,7 @@ It is the Game Bible's Echo Gorge (Highlands doc, "Places and quests").
 - **Older worlds keep everything.** The bells and the alcove are put on the land each time it is opened, before your own digging. An open alcove stays open. Bells rung half way are not kept.
 - **Moved:** the Cliffstone Limbs lay by the gorge's cairn before; they are now one of the four shuffled uniques (above). The two old posts that marked the gorge are gone. The gorge's own chest stays.
 - **In the lab** (Pip and waystone > Echo Gorge's bells): the time between notes, the echo and its delay, how soon new hounds can come.
-- **All its pictures are stand-ins** (`tools/new_art/make_gorge.py`): the great bell and its frame, the four bells and posts, the signs, the stone door. The bells' voice is made in code.
+- **All its pictures are stand-ins** (`tools/new_art/make_gorge.py`): the great bell and its frame, the four bells and posts, the signs, the stone door. The bells' voice is a recorded one.
 - **Left out for now:** the keeper's journal page of "Who Put the Forge to Sleep?", because that quest is not built.
 - Checked by `godot --headless --path . --fixed-fps 60 -s tests/highlands_gorge.gd` (in `tests/run.sh`'s Highlands).
 
@@ -2162,7 +2429,7 @@ Darren, 11 December, of the weapon parts art he had approved: **"Go"**, and **"M
 - **The four Highlands uniques** (legendary, orange) are in the game as parts with their approved looks: the **Faultline Blade** (a falchion), the **Cairn Head** (a maul), the **Cliffstone Limbs** (a recurve; they carry the old Shale Limbs' Volley trick and stand where the Shale Limbs stood, by the Gorge's cairn) and the **Geode Crystal**. (Since 23 December all four lie shuffled in ten chests, each with an effect of its own: see "The four unique weapons" above.)
 - **The approved art.** Every part reads its approved pictures: its icon in every tray and slot (the forge, the inventory, a chest's window, the anvil), with a soft glow in the slot behind a rare, an epic or a legendary one; the assembled weapon at the forge and on the Character page put together by the join rule (the parts fade 5 pixels into each other under one dark outline), each rare, epic or unique part's stretch of that outline in its rarity's colour with a soft glow round it; and small on the ground, lying across, in its beam.
 - **The lab's Drop parts page.** In the Highlands open the lab (L, or the pause menu's **Lab: change numbers**) and pick **Drop parts**: a button for every part, 299 of them. Each made part in tin, copper and bronze; each found part as a common one (white), a rare one (blue) and an epic one with each effect it can have (purple, one button an effect); the four uniques (orange). The part falls at your feet as loot; the lab stays open so you can drop several, and tells you what was rolled. Close the lab and pick them up with the interact button.
-- **What a part says.** At the forge a found head says its type in one short line, then its seats, its Power and its effect ("Huge, very slow blows with the widest sweep, and you walk slower. Two seats. Power 6.5. +25% damage to enemies with shields. Epic."): the type's own longer sentence ran off the plate. An epic's long name ("Heather-Wrapped Shaft of Restlessness") takes two lines there. In a chest's window and the inventory's foot a part says what it is first and keeps to the two lines there are ("Bow limbs. Two seats. Power 6.6. +25% damage to enemies with shields."); before, the words were cut off before the Power.
+- **What a part says.** At the forge a found head says its type in one short line, then its seats, its Power and its effect ("Huge, very slow blows with the widest sweep, and you walk slower. Two seats. Power 7.5. +25% damage to enemies with shields. Epic."): the type's own longer sentence ran off the plate. An epic's long name ("Heather-Wrapped Shaft of Restlessness") takes two lines there. In a chest's window and the inventory's foot a part says what it is first and keeps to the two lines there are ("Bow limbs. Two seats. Power 7.6. +25% damage to enemies with shields."); before, the words were cut off before the Power.
 - **The weapon at the forge stands on the anvil by what is really drawn.** A found pommel, weight or cap hangs further below its grip than the old ones, and a tall hammer or staff ran off the bottom of the screen; a rare or epic head's glow ran off the top. The weapon is now fitted by its own picture, glow and all, and a head too wide for the room beside the spirit's ring (a sledge, a warhammer) is drawn a size smaller so it no longer lies over a seat.
 - **A on a controller works in the lab and the pause menu.** It pressed nothing there before (Godot's own "accept" is keyboard only): the stick or the d-pad walks the buttons, **A** presses the one you are on, **B** leaves. So on the Steam Deck: Start, down to **Lab: change numbers**, A, down to **Drop parts**, A, right into the list, A on a part.
 - **Older saves.** A character's old parts become the nearest part there is now: the Ochre Sabre a Copper Sabre, the Brute's Slab a rare Greatsword, the Shale Limbs the Cliffstone Limbs, a wrapped grip the Tin Rope-Wrapped Grip, and so on; runes and threads stay in the seats that are left, the grip's first. A character coming up from the tutorial cave has its plain cave parts changed the same way as it arrives.
@@ -2426,7 +2693,7 @@ The fix list's group 6, item 20, and two things from the Overseer's look at vers
 - **Found parts.** The 29 parts in the Weapon Parts doc are in the game: 5 blades (the Copper Dirk, the Goblin Chopper, the Ochre Sabre, the Slinger's Needle, the Brute's Slab), 5 grips, 5 pommels, a bow's Goatsinew Limbs, 2 bow grips and 2 strings, 2 hammer heads (the Quarry Sledge, the Scrap Spiked Head), 2 hafts and a counterweight, the Geode staff head, 2 shafts and a cap. Each does what the doc says: quicker or slower swings, more or less damage, reach, crit, a harder shove, a finisher that shoves, stuns or comes quicker, a quicker dodge just after attacking, faster arrows, a bigger blast, mana back faster, and so on. Arrows and crystals are only ever made, never found.
 - **Where they are.** In the Highlands a chest holds one about one time in five (a named place's chest 3 in 5, a hidden room's 4 in 5; never the first chest). The common ones turn up most, the doc's "found" ones less, and the purple ones (the Brute's Slab, the Cliffbone Grip, the Cairnstone Pommel) only in a named place's chest or a hidden room's. A named place's chest holds that place's own part half the time (the Old Quarry the Ochre Sabre or the Quarry Sledge, the Roost the Slinger's Needle, the Gorge the Ochre Grip, the Den the Cliffbone Grip or the Houndtooth Pommel, the Cairns the Cairnstone Pommel, the Watchpost the Old Keeper's Shaft). An elite leaves one half the time, most often one of its own kind's (a Scrap Brute's chopper, slab, grip, pommel or spiked head; a slinger's needle or slingstone; a hound's hide, tooth, bone or leather).
 - **A damage roll.** Each player who finds a part gets it at the forge with a roll on its damage of their own, up to a tenth either way ("Found the Houndhide Grip (+6% damage)" on the screen). Found again, the better roll is kept. The roll is saved with the character, and the forge's words for a found part end with how rare it is and its roll ("An uncommon find: +6% damage."). In the test arena every found part is on the forge with no roll.
-- **A bow's and a staff's metal.** The Overseer decided that a bow's damage comes from the average of its limbs' metal and its arrows' metal, and a staff's from its head's and its crystal's. A copper bow with copper arrows hits a tenth harder than a tin one, like a copper sword; tin limbs with copper arrows half that. The forge's numbers show it when you point at a part (tin arrows on the iron bow: damage -0.7).
+- **A bow's and a staff's metal.** The Overseer decided that a bow's damage comes from the average of its limbs' metal and its arrows' metal, and a staff's from its head's and its crystal's. A copper bow with copper arrows hits a fifth harder than a tin one, like a copper sword (a tenth until version 158); tin limbs with copper arrows half that. The forge's numbers show it when you point at a part (tin arrows on the iron bow: damage -0.7).
 - **"need 3" at the anvil.** A row you have not got enough for says how many it takes of the first thing you are short of, where it was blank.
 
 **What is Claude's here:** the name Copper Dirk (the doc's Copper Dagger is the anvil's made one); each found part's metal, shape, seats and numbers where the doc says only "a little"; the chances (one in five, 3 in 5, 4 in 5, half for an elite, its own kind's 3 times in 5), the weights (common 10, found 2, purple 1: about 3 in 5 found parts are common ones) and half for a named place's own part; which elite leaves what; each player rolling their own, the better roll kept, rolls saved by part; "A common find / An uncommon find / A rare find" for the doc's common, found and purple; found end parts keeping the doc's good and bad (the rule that an end part costs a little is only for the made ones); the arena offering every found part; the stand-in pictures (each borrows a picture of its type). The average metal is the Overseer's decision, recorded as Claude's choice. They are also under "Choices made here that nobody has confirmed".
@@ -2450,7 +2717,7 @@ Version 103's pictures showed three small faults at the anvil, put right here. T
 The fix list's group 6 (items 17 to 19). Weapons in the Highlands are now made, not handed out: you start with tin and work up.
 
 - **A tin start.** A character made new on the Highlands' pick screen starts with the cave's four tin weapons: the tin broadsword with Whirlwind, the tin shortbow with Volley and tin arrows, the tin maul with Quake, and the tin apprentice staff with Lance and the tin crystal. At the forge that character owns only those parts and runes; everything else is found or made. The iron test kit (every part) stays in the test arena and the lab. **Characters saved before version 103 keep what they had** (the iron kit and every part), so Darren's own saves don't lose anything.
-- **Copper and bronze are metals.** A broadsword hits 5 in tin, **5.5 in copper** (a tenth harder), **6.25 in bronze** (a quarter harder than tin) and 7 in the test kit's iron; every shape scales the same way. The Bible says each metal adds about a quarter: done from tin that would put copper at 6.25 and bronze at 7.8, above the test kit's iron, so Claude kept the steps smaller until the Highlands' enemies are tuned for it. Both are in the lab (All weapons > Metal).
+- **Copper and bronze are metals.** A broadsword hits 5 in tin, **6 in copper** (a fifth harder), **7.25 in bronze** (nearly a half harder than tin); every shape scales the same way. (Since version 158; until then 5.5 and 6.25, smaller steps than the Bible's "about a quarter each".) The test kit's iron is 7, below bronze for now: it is only in the test arena, and gets its own number when its biome is built. Both are in the lab (All weapons > Metal).
 - **The anvil makes weapon parts.** Its screen has pages now, named on tabs across the top: **Armour, tools** (what it made before), **Swords** (dagger, sabre, broadsword, rapier, falchion and greatsword blades), **Bows** (shortbow, longbow, recurve and Hunter's limbs), **Arrows** (plain, broadhead, bodkin, fletched and barbed), **Hammers** (maul, warhammer, spiked and sledge heads), **Staffs** (apprentice, wand, rod and orb heads) and **Crystals** (point, cluster, shard, spike and ring). Each page lists every type in tin, then copper, then bronze; the bronze ones wait for Pip's bronze blueprint like the bronze tools. A blade takes 3 bars of its metal, a bow's limbs 2 bars and 2 wood, arrows 1 bar, 2 ptarmigan feathers and 1 wood, a hammer head 4 bars, a staff head 2 bars and 1 wood, a crystal 2 bars. A part is made once and is yours at the forge from then on, like a found one.
 - **Made parts have fixed numbers**: one rune seat each, and the damage of their metal and shape. (Found parts with a roll on their damage are the next version.) A bow's limbs and a staff's head are made in a metal too, but as before it is the arrows and the crystal that set how hard a bow or a staff hits, so a copper limb or staff head is only its look for now.
 - **Tin arrows moved from the workbench to the anvil** (the Arrows page), with the other arrowheads.
@@ -2458,7 +2725,7 @@ The fix list's group 6 (items 17 to 19). Weapons in the Highlands are now made, 
 
 **Buttons:** at the anvil, A / D or the left and right arrow keys turn the pages, or click a tab; on a controller the bumpers, the d-pad's left and right, or the stick pushed left or right. W / S, the d-pad's up and down or the stick choose a row as before.
 
-**What is Claude's here:** copper 5.5 and bronze 6.25 (smaller steps than the Bible's quarter); one seat on every made part; what each part takes; the pages' order and names; the tin start's runes (the cave's first rune for each weapon); only new characters getting it; arrows moving to the anvil; the bronze parts behind Pip's blueprint; the names (Copper Dagger, Tin Longbow, Copper Hunter's Bow, Bronze Spiked Hammer, Tin Wand Head, Copper Broadhead Arrows, Copper-bound Crystal, Bronze Cluster Crystal and so on); the stand-ins' colours. They are also under "Choices made here that nobody has confirmed".
+**What is Claude's here:** copper's and bronze's damage; one seat on every made part; what each part takes; the pages' order and names; the tin start's runes (the cave's first rune for each weapon); only new characters getting it; arrows moving to the anvil; the bronze parts behind Pip's blueprint; the names (Copper Dagger, Tin Longbow, Copper Hunter's Bow, Bronze Spiked Hammer, Tin Wand Head, Copper Broadhead Arrows, Copper-bound Crystal, Bronze Cluster Crystal and so on); the stand-ins' colours. They are also under "Choices made here that nobody has confirmed".
 
 **Not tried in play:** the Highlands' enemies were tuned against the iron kit, so with tin weapons fights will take longer; nothing has been re-tuned.
 
@@ -2564,7 +2831,7 @@ From Darren's test of version 92: "Armour equiped isnt showing on character". Ar
   | Tin mail | Tin breastplate | Body |
   | Copper mail | Copper breastplate | Body |
   Their icons are Art builder 2's new ones (plate, not rings; leg pieces, not boots). **A saved character keeps what it had:** boots worn on the feet come back as leg armour worn on the legs, and the ones in the bag are the same pieces.
-- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2. Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 9, a hit 27% smaller. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
+- **How much each piece guards** (head, body, legs): scrap 1, 2, 1; tin 2, 3, 1; copper 3, 5, 2 (the body 4 until version 158). Until now scrap guarded 2, 3, 1 and tin only 1, 2, 1, so what you found beat what you made. A whole copper set is 10, a hit 30% smaller. They are in the lab (Inventory: Scrap armour; Smelter, workbench and anvil).
 - **The Character page's WORN is two by two now:** the head and the body, then the legs and the **boots**. Each place is a well with the piece's icon, or its faint outline when nothing is worn, and its name under it; the piece's name, how much it guards and what it is are in the foot when the cursor is on it. **The boots' place is for accessory boots,** one pair, never in the satchel. There are none in the game yet, so it stays empty.
 
 **Buttons:** none new. On the Character page the stick, the cross or the arrows move round the two by two: left from the head or the legs goes to the weapon, right from the weapon to the head.
@@ -3588,9 +3855,19 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
+**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; copper's breastplate 5, bronze's bodies 7 and 6, its legs 4 and 3; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
+
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
+**The recorded sounds (version 157).** Which takes are used, when each one plays, how loud it is, how many are heard at once and how far off: all Claude's (Darren: "You pick and I'll change if needed when testing"). Where they differ from the sounds' own notes is under "The recorded sounds".
+
 **Who the enemies go for (version 156).** The tenth of its health (a boss 2%) before threat turns an enemy, the 25% lead and the 1.5 s; that it stays on the Warden after a taunt until then; that a shaman's bats and one hound in three go for the back line with the slingers, but not the pack's leader; every third big move of a boss for another player, and the Wyrm's spit for the furthest; a burn counts for the last player who set it alight; a keg or a trap for nobody.
+
+**Typing the name (version 155).** On the Name row every key that writes something writes the name; X or Z brings back the look from before a surprise.
+
+**The dodge's dot (version 155).** The bigger dot that fills round like a clock while a dodge comes back (Darren's 8 seconds), whole for a moment when it is back; its edge lighting when you press with none left; the lab's upper limit of 20 seconds.
+
+**The Highlands online, step four (version 155).** Saving once a minute; five copies kept from before online games; after a drop both are on the "Play online" screen, the friend trying again by themselves and the host free to play on alone; a friend's own home world stays as it is; the words on those screens.
 
 **The Highlands online, step two (version 154).** A waystone takes only the player who picks it; being hit shuts your screens online (nothing stands still for you there); the smith waits with his lines until somebody is near; the others are told what was handed in at the forge; the words of those lines. From the places builder: a boulder that shuts a way, and a tree that hides whoever stands before a thing to take, are left out rather than moved.
 
@@ -3606,7 +3883,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
-**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
+**Bronze armour (version 151, 23 December).** The Bible's: the pieces, the bodies' and legs' defence but the scale coat's, "about 5%", the recipes. Claude's: the scale coat's 5 (the Bible had 4, no more than copper for more and dearer bars; all of these but the helms changed in version 158); the helms' defence (4, the guard helm 6); that a weapon's helm helps only while that weapon is in the hand; which pieces take a horn and which a hide; the texts.
 
 **The Bible's small missing things (version 150, 23 December).** The Bible's: each of the things in that section's table, and its words "Return to the forge." The Overseer's: more at night but no harder hits; a rare elite is one at most and never near the cave. Claude's: every number (5 feathers for another 5%; a map 25 coins; 10 Memory a cache; the rod's 11 tiles; five stashes; one band in twenty; bats every 60 s, staying 22 s and leaving nothing; packs of 4 and 5); that the rod finds a cache you stand on; that Pip has a shovel for whoever knows of a cache; that his second accessory is half the list on from the first; that bats never come while a pack hunts, near the cave, into a closed room or into a boss's fight; that Nib keeps quiet about the hut and the cellars and barks again at the same wall only after 90 s.
 
@@ -3622,9 +3899,9 @@ These are Claude's, and Darren can overturn any of them.
   The smith: "Bring me a part and the metal, and I'll make it again in something better." "It would take less if I had the keepers' tongs. The last of them worked up at the old quarry. Nobody carried them home." "These are the ones. Look at that, they still close true." "I'll waste a third less with these in my hand."
   Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
-**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits are counted in full copper plate, the best there is until bronze armour is built; the old cave boss's music; every word on the screen and all the stand-in pictures.
+**The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits were first counted in full copper plate (since version 158 in bronze); the old cave boss's music; every word on the screen and all the stand-in pictures.
 
-**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 750 health and 70% more for each extra player; a fifth for its head (both in full copper plate; about a third and a bit over a quarter in nothing); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
+**The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 70% more health for each extra player; its health and what its blows take (version 158's are below); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
 
@@ -3937,7 +4214,7 @@ This branch began as a test of the **swing path** (design notes, 3 November), wh
 - The forge screen. **Version 31 laid it out again round the forge spirit; see "The forge spirit" above for how it looks now.** What follows is how it was until version 30 (laid out for the 11 November decisions, so that nothing on it overlaps): at the top left a BACK button, the way out (it says the key that does the same: Esc, or B on a controller), then the screen's name; on the left the parts tray, with the runes in a PASSIVE group (round stones) and an ACTIVE group (square stones with a small button badge); under it a plate with the name and one plain sentence for the part under the cursor; under that how to use the screen. In the middle the sword over the anvil. On the right "what it does", a line per rune, which closes up its rows when a sword has a lot to say; and under it the sword's numbers on a plate of their own (damage, speed, reach, crit, crit hits, slots, walking while swinging). Pointing at a part you could fit shows what it would change beside each number. Holding Alt on a rune shows a still picture of it firing (`art/swing/previews/<rune>.png`, 352 x 240, taken from the game). `tests/smoke_forge.gd` checks that every sentence, every sword's "what it does" and every number with its change fit their plates.
 - **Loadout presets** (Game Bible, 11 November): each player has three saved swords, A, B and C, and can name them (and, since version 19, three saved bows of their own: the forge shows the presets of the weapon on the anvil). The chosen preset is always the sword in the hand, so every change at the forge is saved to it; clicking another one swaps the whole sword (blade, grip, pommel, runes and bands) in one go, and only at the forge. A preset that has never been used starts as a copy of the sword you are holding. Pointing at a preset shows the sword it holds as pictures; a part you no longer own is greyed out under a padlock and is left off when you switch to it. They live in `scripts/weapon/swing_build.gd` (`preset`, `preset_data`, `preset_names`, `use_preset()`). Not built, because the prototype has nothing to hang them on: the warning when you break down or sell a part that is in a preset (there is no breaking down or selling yet), keeping presets after you close the game (nothing is saved between sessions yet), and typing a name with a controller. Online, presets are each player's own notes: switching sends the new sword to the other computer like any other change at the forge. **T** or the button puts you next to the dummy. The forge glows: the hearth breathes behind the sword, embers drift up, every change is a hammer blow with sparks and a clang, and leaving after changes plays a short "Forged!" finish (white-hot, quench steam, a shine up the blade). Press Tab or click to skip it.
 - Art and numbers for all of this are in `art/swing/` (`swing_path.md` explains how the sword is assembled; `swing_path.json` has every slot, pivot and effect strip). Fonts are Silkscreen and Pixelify Sans (OFL), in `art/fonts/`.
-- Elemental blades are parked for now. Sounds are placeholders made in code (`scripts/sfx.gd`). The tutorial cave's music is the exception: real tracks in `art/music/`.
+- Elemental blades are parked for now. Many sounds are still placeholders made in code (`scripts/sfx.gd`); the recorded ones are in `scripts/sounds.gd`. The tutorial cave's music is the exception: real tracks in `art/music/`.
 
 Code map:
 

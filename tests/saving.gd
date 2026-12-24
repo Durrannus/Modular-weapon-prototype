@@ -18,6 +18,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Save := preload("res://scripts/save.gd")
+const OnlineSave := preload("res://scripts/net/online_save.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
@@ -91,6 +92,7 @@ func _run() -> void:
 	_fresh_folder(ROOT)
 	_name_and_folder()
 	_files()
+	_online_files()
 	_words()
 	_weapons()
 	_land()
@@ -325,6 +327,84 @@ func _files() -> void:
 	Save.remove(C, "character_1")
 	Save.remove(C, "character_2")
 	second = second     # (kept for reading the test)
+
+
+## What `OnlineSave` asks of a session, without a friend (the real thing: tests/online_saves.sh, tests/online_lobby.sh).
+class Pretend extends RefCounted:
+	var my_index := 0
+	var mine := {}
+	var world := {}
+	var agreed := -1
+
+
+## Playing online (version 155): a character's own number, which files an online game may write, and the copies made before.
+func _online_files() -> void:
+	var a := Save.fresh(C)
+	var b := Save.fresh(C, [a["id"]])
+	var n := str(a.get("uid", ""))
+	_check(n.length() == 16 and Save.clean_number(n) == n and str(b["uid"]) != n, "a new character gets a number of its own (%s, %s)" % [n, b.get("uid")])
+	_check(Save.own_number(a) == n and not Save.fresh(W).has("uid"), "which never changes, and a world has none")
+	var old := {"id": "character_5", "kind": "character"}
+	_check(Save.own_number(old).length() == 16 and old["uid"] == Save.own_number(old), "one from before gets its number the first time it is asked for")
+	_check(Save.clean_number("0123456789abcdeg") == "" and Save.clean_number("-123456789abcdef") == "" and Save.clean_number("../../character") == "" and Save.clean_number(7) == "" and Save.clean_number(null) == "",
+		"nothing else passes for one that comes from another computer")
+	a["coins"] = 5
+	var w := Save.fresh(W)
+	_check(Save.write(C, a) and Save.write(C, b) and Save.write(W, w), "(two characters and a world)")
+	_check(str(Save.read(C, str(a["id"])).get("uid")) == n, "the number is in the save")
+
+	# The host writes the world and their own character; the friend only their own.
+	var s := Pretend.new()
+	s.mine = a
+	s.world = w
+	_check(OnlineSave.own_files(s) == [[C, a["id"]], [W, w["id"]]], "the host's computer writes their character and the world")
+	Save.only = OnlineSave.own_files(s)
+	var bs := _text(Save.path(C, str(b["id"])))
+	_check(not Save.write(C, b) and _text(Save.path(C, str(b["id"]))) == bs and Save.write(C, a) and Save.write(W, w), "and while an online game runs nothing else can be written")
+	s.my_index = 1
+	Save.only = OnlineSave.own_files(s)
+	_check(OnlineSave.own_files(s) == [[C, a["id"]]] and not Save.write(W, w) and Save.write(C, a), "the friend's writes only their own character, never the world")
+	Save.only = []
+	_check(Save.write(C, b) and Save.write(W, w), "afterwards everything can be written again")
+
+	# The character as the game has it goes back under the name, number and look it was picked with on this computer.
+	var k := OnlineSave.new()
+	k.me = 1
+	k.mine = {"id": "character_1", "name": "Tom", "uid": n, "look": {"body": "man"}, "made": 1.0, "world": "world_4"}
+	var out: Dictionary = k.as_mine({"id": "guest_" + n, "name": "Tim", "uid": "x", "look": {}, "made": 2.0, "world": "world_1", "coins": 9})
+	_check(out == {"id": "character_1", "name": "Tom", "uid": n, "look": {"body": "man"}, "made": 1.0, "world": "world_4", "coins": 9}, "the friend's own save keeps its name, number, look and home world, and gets what was found (%s)" % str(out))
+	k.me = 0
+	_check(str(k.as_mine({"world": "world_1"})["world"]) == "world_1", "the host's character is at home in this world")
+
+	# The copies from before each game: this computer's own files only, and the last few of them.
+	var root := ROOT + "/" + OnlineSave.BEFORE
+	for one in OnlineSave.kept(root):
+		for kind in [C, W]:
+			if DirAccess.dir_exists_absolute("%s/%s/%s" % [root, one, kind]):
+				for f in DirAccess.get_files_at("%s/%s/%s" % [root, one, kind]):
+					DirAccess.remove_absolute("%s/%s/%s/%s" % [root, one, kind, f])
+				DirAccess.remove_absolute("%s/%s/%s" % [root, one, kind])
+		DirAccess.remove_absolute("%s/%s" % [root, one])
+	s.my_index = 0
+	var to := OnlineSave.keep_before(s)
+	_check(OnlineSave.kept(root).size() == 1 and _text("%s/%s/%s.json" % [to, C, a["id"]]) == _text(Save.path(C, str(a["id"]))) and _text("%s/%s/%s.json" % [to, W, w["id"]]) == _text(Save.path(W, str(w["id"]))),
+		"before a game the host's character and world are copied (%s)" % to.get_file())
+	_check(not FileAccess.file_exists("%s/%s/%s.json" % [to, C, b["id"]]) and FileAccess.file_exists(root + "/How to put one back.txt"), "and no other, with a note beside them on how to put one back")
+	_check(Save.ids(C).size() == 2 and Save.ids(W).size() == 1, "the copies are not on the lists of saves")
+	for d in range(1, 8):
+		DirAccess.make_dir_recursive_absolute("%s/2020-01-0%d_10-00-00/%s" % [root, d, C])
+		DirAccess.copy_absolute(Save.path(C, str(a["id"])), "%s/2020-01-0%d_10-00-00/%s/%s.json" % [root, d, C, a["id"]])
+	DirAccess.make_dir_recursive_absolute(root + "/my own copy")
+	OnlineSave._only_the_last(root)
+	var left := OnlineSave.kept(root)
+	_check(left.size() == OnlineSave.KEEP and left[0] == "2020-01-04_10-00-00" and left[-1] == to.get_file(), "the last %d stay (%s)" % [OnlineSave.KEEP, str(left)])
+	_check(DirAccess.dir_exists_absolute(root + "/my own copy"), "and a folder somebody made there themselves is left alone")
+	s.mine = Save.fresh(C)
+	s.world = Save.fresh(W)
+	_check(OnlineSave.keep_before(s) == "", "a new character in a new world has nothing to copy")
+	Save.remove(C, str(a["id"]))
+	Save.remove(C, str(b["id"]))
+	Save.remove(W, str(w["id"]))
 
 
 func _words() -> void:

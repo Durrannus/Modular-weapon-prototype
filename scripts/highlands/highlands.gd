@@ -116,6 +116,8 @@ const Tunes := preload("res://scripts/highlands/tunes.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const Save := preload("res://scripts/save.gd")
 const Version := preload("res://scripts/version.gd")
+const OnlineSave := preload("res://scripts/net/online_save.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 ## Seconds of play between two saves the game makes by itself. Short on purpose: a game stopped from the Godot editor's
 ## Stop button is killed where it stands and cannot save, so this is the most that can ever be lost.
@@ -205,9 +207,10 @@ var new_world := false          # this world has never been played before
 var built_back := ""             # what became of pieces somebody built that no longer fit the land (build.gd `give_back`)
 var relaid := false             # this world was saved on a land that is made differently now: it was laid out again
 var unreadable: Array = []      # what a character's save held that this game could not read, in words
-var from_online := false         # made as an online game. NOTHING of it is ever written to this computer's saves (it holds the
-                                 # friend's character too, and their "character_1" is not yours): asked of the game itself
+var from_online := false         # made as an online game. It is then saved by `keeper` and never by the game itself: it holds the
+                                 # friend's character too, and their "character_1" is not yours. Asked of the game itself
                                  # and not of the session, which is gone by the time the land is taken down.
+var keeper                       # what an online game saves on this computer (scripts/net/online_save.gd, version 155)
 var save_clock := 0.0           # seconds of play since the game last saved by itself
 var save_note := 0.0            # seconds the word on the screen still has
 var save_word := ""             # "Saved", or what went wrong
@@ -237,12 +240,13 @@ var _laid := 0                  # the land's mark (`LandMap.mark()`) as `lay_lan
 
 func begin() -> void:
 	from_online = from_online or Net.online()
+	if Net.online() and keeper == null:
+		keeper = OnlineSave.new()
+		keeper.begin(self, Net.session)
 	if _begun:
 		return
 	_begun = true
 	LandHelper.find()                  # (on the main thread, before the land's own thread asks the painter for its kit: version 142)
-	_rules()
-	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
 	LandLight.reset()                  # morning, and none of the last game's lights (version 68)
 	Foe.fires = []                     # (and none of its camp fires: version 79)
 	if not world_save.is_empty() and not bool(world_save.get("unsaved", false)):
@@ -469,6 +473,12 @@ func _add_sparks() -> void:
 
 func _ready() -> void:
 	begin()
+	# (What holds for the whole game while this one is open is set here and not in `begin`, because `_exit_tree` puts it
+	# back: a world given up while it was still loading, a friend having dropped out, never comes this far.)
+	_rules()
+	Art.solid_backings = true          # (the HUD's backings are solid over the Highlands' busy ground: version 66)
+	if keeper != null:
+		keeper.hold()
 	if map == null:
 		lay_land()
 	_make_world()
@@ -894,7 +904,7 @@ func _ready() -> void:
 	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
-	pause_menu.opened.connect(save_now)
+	pause_menu.opened.connect(save_after_screen)
 	pause_menu.opened.connect(screens_changed)      # (version 135: no "press" prompt under the pause menu)
 	pause_menu.resumed.connect(screens_changed)
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
@@ -927,7 +937,7 @@ func welcome_text() -> String:
 	if not world_save.is_empty():
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
 	if Net.online():
-		kept = "A new land, for the two of you. Nothing is saved online yet: it is gone when you leave."
+		kept = "A new land, for the two of you. The game saves by itself: the land on the host's computer, each character on its own."
 	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it down the cave mouth to your forge: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
@@ -954,8 +964,21 @@ func _rules() -> void:
 	SwingBuild.DAMAGE_SHARE = DAMAGE_DEALT
 
 
+## Where this computer's players hear the recorded sounds from (sounds.gd): down in the forge room, from there.
+func _ears() -> Array:
+	if Net.online():
+		return [Sfx.ears]
+	var out: Array = []
+	for i in players.size():
+		var p = room.doubles.get(i, players[i]) if room != null else players[i]
+		if is_instance_valid(p):
+			out.append(p.global_position)
+	return out
+
+
 func _exit_tree() -> void:
 	Sfx.ears = Vector2.INF
+	Sounds.ears = []
 	Art.solid_backings = false
 	HudScript.new_look = false
 	HudScript.covered = false
@@ -967,6 +990,8 @@ func _exit_tree() -> void:
 	PlayerScript.HURT_SHARE = 1.0
 	SwingBuild.DAMAGE_SHARE = 1.0
 	save_now(true, false)
+	if keeper != null:
+		keeper.end()
 	for p in players:
 		if is_instance_valid(p) and p.input != null:
 			p.input.tools = false
@@ -1239,8 +1264,10 @@ static func _meat(d: Dictionary) -> String:
 ## Returns false if something could not be written (the screen then says so, and the file that was there is left
 ## as it was).
 func save_now(leaving := false, tell := true) -> bool:
-	if from_online or Net.online() or tools == null or loot == null or levels == null or map == null:
+	if tools == null or loot == null or levels == null or map == null:
 		return true
+	if from_online or Net.online():
+		return keeper.save(leaving, tell) if keeper != null else true
 	var now := Time.get_unix_time_from_system()
 	var wrote := false
 	var failed := false
@@ -1284,6 +1311,9 @@ func _process(delta: float) -> void:
 	for d in [world_save] + characters:
 		if not (d as Dictionary).is_empty():
 			d["seconds"] = float(d.get("seconds", 0.0)) + delta
+	if keeper != null:
+		keeper.settle()            # (online: what was put together a moment ago is written once both are known to be the same)
+		return
 	save_clock += delta
 	if save_clock >= AUTOSAVE:
 		save_now()
@@ -1297,7 +1327,15 @@ func _notification(what: int) -> void:
 
 func _forge_done(i: int) -> void:
 	super._forge_done(i)
-	save_now()
+	save_after_screen()
+
+
+## What a player did in a screen of their own is saved when they close it. Online only their computer knows that it
+## closed, and the two save on the same tick or not at all, so that a thing handed to a friend is never in both saves, nor in
+## neither. There the save of every minute has it (scripts/net/online_save.gd).
+func save_after_screen() -> void:
+	if not (from_online or Net.online()):
+		save_now()
 
 
 ## One word at the top of the screen, under the squad's level, when the game has saved (or a sentence if it could not).
@@ -1364,7 +1402,7 @@ func _open_weapons(i: int) -> void:
 func _hall_closed(_i: int) -> void:
 	_swallow_presses()
 	if not build_menu.is_open:
-		save_now()
+		save_after_screen()
 
 
 ## Is a controller's left stick clicked in?
@@ -1447,13 +1485,13 @@ func screens_changed() -> void:
 ## Somebody has closed their inventory: what was moved is saved.
 func _packs_closed(_i: int) -> void:
 	_swallow_presses()
-	save_now()
+	save_after_screen()
 
 
 ## Somebody has left a crafting station: what was made is saved (version 86).
 func _station_closed(_i: int) -> void:
 	_swallow_presses()
-	save_now()
+	save_after_screen()
 
 
 ## Takes the kit's scenery hares off the land, and out of its hidden rooms (version 86). Nothing random is drawn, so the
@@ -1551,12 +1589,15 @@ func _swap_key_player() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if keeper != null:
+		keeper.tick()
 	solid.tick()
 	LandLight.tick(delta)
 	# (Online: what happens far from this computer's player is heard quietly or not at all.)
 	Sfx.ears = players[Net.me()].global_position if Net.online() else Vector2.INF
 	if Net.online() and room != null and room.ears() != Vector2.INF:
 		Sfx.ears = room.ears()
+	Sounds.ears = _ears()
 	Sfx.at = Vector2.INF
 	var pressed := false
 	for p in players:

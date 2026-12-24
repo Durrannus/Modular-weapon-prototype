@@ -13,7 +13,7 @@ extends RefCounted
 ## Every number is in the lab (Sword, "Focus"; Hammer, "Force").
 
 const Art := preload("res://scripts/art.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Glint := preload("res://scripts/fx/glint.gd")
 
 static var OTHERS := 0.34             # each further enemy a swing hits, against the first
@@ -130,7 +130,7 @@ func add(worth: float) -> void:
 	else:
 		fill = 1.0
 	_shine(1.0)
-	Sfx.play(p, "click", -8.0, 1.5 if kind == "sword" else 0.8)
+	Sounds.say(p, "focus_full" if kind == "sword" else "force_full")
 
 
 ## The player was hurt.
@@ -154,7 +154,7 @@ func _spend(e) -> void:
 	var at: Vector2 = e.global_position + Vector2(0, -float(e.radius) * 0.7)
 	spot.where = func(): return at
 	Art.fx_root(p).add_child(spot)
-	Sfx.play(p, "finisher", -4.0, 0.7)
+	Sounds.say(p, "hammer_stun")
 
 
 ## A small glint on the weapon's head.

@@ -256,7 +256,7 @@ func _of_places(t: Vector2i) -> bool:
 			if c["tile"] == t and str(c["state"]) != "dug":
 				return true
 	var post = game.watchpost if game != null and "watchpost" in game else null
-	if post != null and post.ok():
+	if post != null and post.has_cellar():          # (not every land has room for the cellar)
 		var d: Vector2 = post.door_at() / TILE
 		if absi(t.x - floori(d.x)) <= 1 and absi(t.y - floori(d.y)) <= 1:
 			return true

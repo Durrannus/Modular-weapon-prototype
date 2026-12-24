@@ -112,7 +112,7 @@ func wake() -> void:
 	mode = "wake"
 	mode_t = WAKE_TIME
 	anim_time = 0.0
-	Sfx.play(self, "rumble", -2.0)
+	Sounds.say(self, "guardian_wake")
 
 
 func _set_mode(m: String, time: float) -> void:
@@ -350,6 +350,7 @@ func _start_quake(again: bool) -> void:
 		get_parent().add_child(h)
 		h.global_position = _slam_point()
 	Sfx.play(self, "warn", -6.0, 0.45)
+	Sounds.say(self, "guardian_effort")
 
 
 ## One rock of a rockfall: on a player, taking turns when there are two.
@@ -389,6 +390,7 @@ func _start_charge() -> void:
 	get_parent().add_child(lane)
 	lane.global_position = global_position
 	Sfx.play(self, "warn", -6.0, 0.6)
+	Sounds.say(self, "guardian_effort")
 
 
 ## How far the charge will run before a wall, for the warning lane.
@@ -458,6 +460,7 @@ func _on_hit() -> void:
 	hit_stun = 0.0
 	freeze = 0.0
 	stun_time = 0.0
+	Sounds.say(self, "guardian_hurt")
 
 
 func apply_stun(_duration: float) -> void:
@@ -468,7 +471,7 @@ func _die() -> void:
 	dead = true
 	if is_instance_valid(lane):
 		lane.queue_free()
-	Sfx.play(self, "rumble", -2.0, 0.8)
+	Sounds.say(self, "guardian_fall")
 	_shake(14.0)
 	defeated.emit(self)
 	died.emit(self)

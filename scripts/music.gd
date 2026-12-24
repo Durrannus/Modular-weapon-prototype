@@ -19,12 +19,12 @@ const Settings := preload("res://scripts/settings.gd")
 ## hand-off's measured loudness of each (manifest.json "lufs").
 const VOLUME := {"cave_calm": -9.0, "cave_boss": -10.0,
 	"title_intro": -10.1, "base_forge": -7.1, "highlands_day": -6.7, "highlands_night": -9.3, "highlands_fight": -7.7,
-	"underground": -6.1, "scrapyard": -5.8, "rattlecrown_p1-3": -6.1, "rattlecrown_p4_red": -9.4,
+	"underground": -6.1, "scrapyard": -5.8, "rattlecrown_p1-3": -6.1, "rattlecrown_p4_red": -9.4, "shale_wyrm": -9.0,
 	"sting_death": 0.9, "sting_level_up": -0.3, "sting_waystone": -2.8}
 ## Where each Highlands track loops back to, in seconds (the hand-off's loop_offset_s): it plays from its start once,
 ## then from here to its end again and again (the join is already crossfaded in the file). Others loop whole.
 const LOOP_FROM := {"title_intro": 8.57, "base_forge": 5.4, "highlands_day": 5.0, "highlands_night": 5.0,
-	"highlands_fight": 2.5, "underground": 5.4, "scrapyard": 5.45, "rattlecrown_p1-3": 1.9, "rattlecrown_p4_red": 4.2}
+	"highlands_fight": 2.5, "underground": 5.4, "scrapyard": 5.45, "rattlecrown_p1-3": 1.9, "rattlecrown_p4_red": 4.2, "shale_wyrm": 3.2}
 ## Played once, never looped.
 const STINGS := ["sting_death", "sting_level_up", "sting_waystone"]
 const SILENT := -60.0

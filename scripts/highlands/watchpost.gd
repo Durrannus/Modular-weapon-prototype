@@ -34,6 +34,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Foe := preload("res://scripts/foes/foe.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const KEY := "cellar_key"            # quarry.gd's
 const JOURNAL := "keeper_journal"
@@ -654,6 +655,8 @@ func ghost_may() -> bool:
 	return ok() and LandLight.dark() and _living().is_empty()
 
 
+var _whisper := 0.0                  # seconds until he is heard again (only for the ear)
+
 func _tick_ghost(delta: float) -> void:
 	if not ok():
 		return
@@ -666,8 +669,12 @@ func _tick_ghost(delta: float) -> void:
 			if not ghost_seen:
 				ghost_seen = true
 				_tell(SAYS["ghost"])
-			Sfx.play(game, "pickup", -18.0, 0.45)
+			_whisper = 0.0
 		return
+	_whisper -= delta
+	if _whisper <= 0.0 and not bool(ghost["leave"]):
+		_whisper = randf_range(4.0, 8.0)
+		Sounds.say(game, "ghost_whisper", 1.0, 0.0, ghost["at"])
 	var near := _nearest(ghost["at"]) / TILE
 	if not ghost_may() or near > 24.0:
 		ghost["leave"] = true

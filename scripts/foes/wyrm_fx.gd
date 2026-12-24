@@ -6,6 +6,7 @@ const Art := preload("res://scripts/art.gd")
 const WyrmArt := preload("res://scripts/foes/wyrm_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Sim := preload("res://scripts/sim.gd")
 const SORT := 14.0
 
@@ -146,7 +147,7 @@ class Blob extends Node2D:
 			q.damage = float(pool.get("damage", 2.5))
 			get_parent().add_child(q)
 			q.global_position = to
-		Sfx.play(self, "squish", -12.0, 0.8)
+		Sounds.say(self, "acid_splash")
 		queue_free()
 
 	func _process(_delta: float) -> void:

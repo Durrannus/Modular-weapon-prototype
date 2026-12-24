@@ -8,7 +8,7 @@ GODOT="$1"; shift
 OUT="${OUT:-/tmp/online_lobby}"
 PORT="${PORT:-24621}"
 LIMIT="${LIMIT:-280}"
-mkdir -p "$OUT/host_saves" "$OUT/join_saves"
+mkdir -p "$OUT/host_saves" "$OUT/join_saves" "$OUT/host_data" "$OUT/join_data"      # (each its own data folder: the last code typed is kept there)
 if [ -f "$OUT/code.txt" ]; then : > "$OUT/code.old"; mv -f "$OUT/code.txt" "$OUT/code.old"; fi
 if [ -n "$HOST_SAVES" ]; then cp -r "$HOST_SAVES/." "$OUT/host_saves/"; fi
 if [ -n "$JOIN_SAVES" ]; then cp -r "$JOIN_SAVES/." "$OUT/join_saves/"; fi
@@ -17,9 +17,9 @@ HEAD=(--headless); RUN=()
 for a in "$@"; do
   if [ "$a" = "shots" ]; then HEAD=(--rendering-driver opengl3); if [ -z "$DISPLAY" ]; then RUN=(xvfb-run -a -s "-screen 0 1280x720x24"); fi; fi
 done
-"${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_lobby.gd -- net=host out="$OUT" saves="$OUT/host_saves" port=$PORT dump="$OUT/host.txt" "$@" > "$OUT/host.log" 2>&1 &
+XDG_DATA_HOME="$OUT/host_data" "${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_lobby.gd -- net=host out="$OUT" saves="$OUT/host_saves" port=$PORT dump="$OUT/host.txt" "$@" > "$OUT/host.log" 2>&1 &
 H=$!
-"${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_lobby.gd -- net=join out="$OUT" saves="$OUT/join_saves" port=$PORT dump="$OUT/join.txt" "$@" > "$OUT/join.log" 2>&1 &
+XDG_DATA_HOME="$OUT/join_data" "${RUN[@]}" timeout -k 3 $LIMIT "$GODOT" "${HEAD[@]}" --path . -s tests/online_lobby.gd -- net=join out="$OUT" saves="$OUT/join_saves" port=$PORT dump="$OUT/join.txt" "$@" > "$OUT/join.log" 2>&1 &
 J=$!
 wait $H; HC=$?
 wait $J; JC=$?

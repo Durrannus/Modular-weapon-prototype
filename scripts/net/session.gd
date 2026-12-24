@@ -24,6 +24,8 @@ extends Node
 signal lobby_changed               # something the "Play online" screen shows has changed
 signal start_game(mode: String)    # both computers: make the game now, then call attach()
 signal ended(reason: String)       # the session is over; reason is shown on the title screen
+signal dropped(reason: String)     # a game in the Highlands stopped by itself (a friend who left, a lost line, two games that
+                                   # were no longer the same): back to the "Play online" screen, where it can go on (version 155)
 signal sampling                    # just before this computer's controls are read (tests drive bots from here)
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -33,6 +35,7 @@ const PortOpener := preload("res://scripts/net/port_opener.gd")
 const JoinCode := preload("res://scripts/net/join_code.gd")
 const Art := preload("res://scripts/art.gd")
 const Look := preload("res://scripts/look.gd")
+const Save := preload("res://scripts/save.gd")
 
 const PROTOCOL := 3                # change when the messages below change
 const PORT := 24565
@@ -51,6 +54,12 @@ const ROOM_LOW := 1                # ticks to spare, both computers together: wi
 const ROOM_HIGH := 6               # and with this many or more, for a while, it shrinks
 const HOLD_APART := 12             # a computer that runs ahead lets a tick go by at most this often
 const RESEND_MS := 12              # while waiting, ask again this often
+const FULL := "That game already has two players."
+const FULL_MS := 2000              # joining a game that still has somebody in it: how long until it is asked again
+const APART_MS := 3000             # how long two games that are no longer the same go on in the Highlands, so that the line can be read
+const APART_LEAVE := "Out of sync: your two games no longer match. Leave and start again."
+const APART_WORDS := "Your two games were no longer the same, so the game stopped. It goes on from the last save, a minute ago at most."
+const APART_NOW := "Your two games no longer match. Going back to the last save..."
 
 var port := PORT
 var use_router := true             # ask the router to open the port when hosting
@@ -62,6 +71,7 @@ var linked := false                # connected, and both copies of the game matc
 var playing := false               # a game is running
 var status := ""                   # one line for the "Play online" screen
 var error := ""                    # the last thing that went wrong, for the same screen
+var notice := ""                   # and why the last game in the Highlands stopped, until the next one begins
 var ping_ms := -1.0
 var opener: PortOpener = null
 
@@ -69,13 +79,16 @@ var game: Node = null
 var local: PlayerInput             # this computer's controls
 var mode := ""
 var character := {}                # the character this computer's player brings to the Highlands (a save, character_*.json)
+var mine := {}                     # the same as it was picked, untouched: what an online game is saved under here (online_save.gd)
 var world := {}                    # hosting: the world they picked to play in (its save)
+var played := false                # a game in the Highlands was played on this connection: the screen offers to go on with it
 var their_character := {}          # and the other player's, once they have said who they are
 var payload := {}                  # what the game starts with, the same on both computers: {"world", "characters"} for the Highlands
 var delay := 3                     # ticks between pressing and acting
 var tick := 0                      # the next tick to run
 var desynced := false
 var waits := 0                     # how many frames this game has spent waiting for the other computer
+var stop_apart := true             # tests: false lets two games that are no longer the same go on, to find out why
 var test_drop := 0.0               # tests: lose this share of the packets on purpose
 var test_lag := 0                  # tests: hold every packet back this many milliseconds (a far-away friend)
 var _held: Array = []              # [[clock milliseconds to send at, what to send]]
@@ -93,11 +106,14 @@ var _hashes := {}                  # tick -> my checksum
 var _dumps := {}                   # tick -> what went into it (for the out-of-sync report)
 var _their_hashes := {}
 var _last_hash_tick := -1
+var agreed := -1                   # the newest tick at which both games were found to be the same
+var _apart_at := 0                 # when they were found not to be (clock milliseconds): the Highlands stop a moment later
 var _wait_from := -1                # when the current wait began (clock milliseconds), -1 = not waiting
 var _need_release := false
 var _ping_at := 0                   # clock milliseconds of the next ping
 var _rtts: Array = []
 var _join_from := 0
+var _again_at := 0                 # joining: the game over there is full; asked again then (clock milliseconds)
 var tries: Array = []              # joining: the friend's addresses in the order they are tried: {"what", "at", "port", "said": "" waiting / "trying" / "no answer" / "answered"}
 var _try := -1                     # which of them is being tried now
 var rounds := 0                    # how many times the whole list has been gone through without an answer
@@ -149,7 +165,9 @@ func host() -> bool:
 	_shut()
 	error = ""
 	peer = ENetMultiplayerPeer.new()
-	if peer.create_server(port, 1) != OK:
+	# (Room for more than the one friend: a third who comes is told that the game is full instead of getting no answer,
+	# and a friend whose line broke can come back at once, while the old line is still being given up.)
+	if peer.create_server(port, 4) != OK:
 		peer = null
 		error = "Couldn't open port %d on this computer. Is another copy of the game already hosting?" % port
 		lobby_changed.emit()
@@ -239,6 +257,8 @@ func _try_next() -> bool:
 				t["said"] = "no answer"
 				continue
 		peer = p
+		_again_at = 0
+		other_id = 0
 		t["said"] = "trying"
 		_use_peer()
 		_join_from = Time.get_ticks_msec()
@@ -292,6 +312,7 @@ func _shut() -> void:
 	_drop_peer()
 	tries = []
 	_try = -1
+	_again_at = 0
 	reached = ""
 	letting_in = {}
 	linked = false
@@ -393,6 +414,8 @@ func steps() -> Array:
 				out.append(["bad", "%s: no answer." % t["what"]])
 			"answered":
 				out.append(["ok", "%s: your friend's computer answered." % t["what"]])
+			"full":
+				out.append(["wait", "Your friend's game still has two players in it. It asks again until there is room."])
 			_:
 				out.append(["todo", "%s: next." % t["what"]])
 	if linked:
@@ -491,7 +514,7 @@ func _hello(info: Dictionary) -> void:
 	if not hosting:
 		return
 	var id := multiplayer.get_remote_sender_id()
-	var why := "That game already has two players." if linked else _mismatch(info)
+	var why := FULL if linked else _mismatch(info)
 	if why != "":
 		_refuse.rpc_id(id, why)
 		var pp := peer.get_peer(id)
@@ -529,6 +552,14 @@ func _welcome() -> void:
 func _refuse(why: String) -> void:
 	if hosting or multiplayer.get_remote_sender_id() != 1:
 		return
+	if why == FULL and _try >= 0 and _try < tries.size():
+		# (Nearly always it is this very friend who is "still in it": their line broke or their game crashed, and the
+		# host's computer has not given the old connection up yet. That takes twenty seconds at most. So: ask again.)
+		tries[_try]["said"] = "full"
+		_again_at = Time.get_ticks_msec() + FULL_MS
+		status = "Trying to reach your friend's computer..."
+		lobby_changed.emit()
+		return
 	_fail(why)
 
 
@@ -541,6 +572,7 @@ func _fail(why: String) -> void:
 
 ## This address gave no answer: on to the next one.
 func _on_failed() -> void:
+	_again_at = 0
 	other_id = 0
 	if _try >= 0 and _try < tries.size():
 		tries[_try]["said"] = "no answer"
@@ -549,8 +581,10 @@ func _on_failed() -> void:
 
 
 func _on_server_gone() -> void:
+	if _again_at > 0:
+		return                             # (turned away a moment ago: see _refuse)
 	if playing:
-		leave("Your friend left the game.", false)
+		_lose_friend("Your friend left the game.")
 	else:
 		_fail("Your friend stopped hosting.")
 
@@ -559,7 +593,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if id != other_id:
 		return
 	if playing:
-		leave("Your friend left the game.", false)
+		_lose_friend("Your friend left the game.")
 	elif hosting:
 		linked = false
 		other_id = 0
@@ -656,7 +690,7 @@ func both_characters() -> Array:
 ## (The host.) Starts the game on both computers. mode: "cave", "arena" or "highlands". The Highlands need the host's
 ## world (`world_`, its save): both computers lay out the same land from it, and nothing in it is written by the other.
 func start(mode_: String, world_ := {}) -> void:
-	if not hosting or not linked or playing:
+	if not hosting or not linked or playing or (mode_ == "highlands" and their_character.is_empty()):
 		return
 	var id := _game_id + 1
 	var seed_value := randi()
@@ -667,9 +701,15 @@ func start(mode_: String, world_ := {}) -> void:
 		var land := world_.duplicate(true)
 		if int(land.get("seed", 0)) <= 0:
 			land["seed"] = 100000 + randi() % 900000
-		with = {"world": land, "characters": both_characters()}
+		var who := both_characters().map(func(c): return (c as Dictionary).duplicate(true))
+		for i in range(1, who.size()):
+			# (A visitor goes by their character's own number: "character_1" is the name of somebody here too.)
+			var n := Save.clean_number(who[i].get("uid"))
+			who[i]["id"] = "guest_" + (n if n != "" else str(i))
+		with = {"world": land, "characters": who}
 	_start.rpc_id(other_id, id, mode_, seed_value, ticks, with)
 	# (Through bytes and back, as it reaches the other computer: neither shares a dictionary with a save in use.)
+	notice = ""
 	_begin(id, mode_, seed_value, ticks, bytes_to_var(var_to_bytes(with)))
 
 
@@ -699,6 +739,13 @@ func _begin(id: int, mode_: String, seed_value: int, ticks: int, with: Dictionar
 	_dumps.clear()
 	_their_hashes.clear()
 	_last_hash_tick = -1
+	agreed = -1
+	_apart_at = 0
+	played = played or mode == "highlands"
+	if mode == "highlands":
+		# (It is in `payload` now. After the game they say who they are again, with what the game gave them, and only then
+		# can the next one begin: the character from before it would be saved over the newer one.)
+		their_character = {}
 	_wait_from = -1
 	_need_release = true
 	# Nobody could have pressed anything for the first `delay` ticks: they are empty.
@@ -744,6 +791,40 @@ func stop_game() -> void:
 	if linked:
 		status = "Your friend is here. Pick what to play." if hosting else "Connected. Waiting for your friend to start the game."
 	lobby_changed.emit()
+
+
+## The other player is gone in the middle of a game. In the Highlands that is not the end: this computer goes back to the
+## "Play online" screen, the host's still open for a friend and the friend's trying to get in again, and the game can go
+## on from what was just saved. (The cave and the arena have nothing to go on from.)
+func _lose_friend(reason: String) -> void:
+	if mode != "highlands":
+		leave(reason, false)
+		return
+	if hosting:
+		if peer != null and other_id != 0 and other_id in multiplayer.get_peers():
+			peer.get_peer(other_id).peer_disconnect()
+		linked = false
+		other_id = 0
+		ping_ms = -1.0
+		_rtts.clear()
+		reached = ""
+		their_character = {}
+	else:
+		_shut()
+	_drop(reason)
+
+
+func _drop(reason: String) -> void:
+	_held.clear()
+	playing = false
+	_note.visible = false
+	_warn.visible = false
+	get_tree().paused = false
+	error = ""
+	notice = reason
+	status = "Waiting for your friend to join." if hosting else ""
+	dropped.emit(reason)
+	game = null
 
 
 ## Ends the session and tells whoever is listening why.
@@ -797,7 +878,12 @@ func _physics_process(_delta: float) -> void:
 ## Waiting is timed by the clock, not by game ticks: the game may be standing still.
 func _lobby_tick() -> void:
 	var now := Time.get_ticks_msec()
-	if not hosting and not linked and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
+	if _again_at > 0 and now >= _again_at:
+		_try -= 1                              # (the same address again)
+		if not _try_next():
+			_fail(FULL)
+		return
+	if not hosting and not linked and _again_at == 0 and float(now - _join_from) / 1000.0 > JOIN_GIVE_UP * (1.0 if other_id == 0 else 2.0):
 		_on_failed()
 		return
 	if hosting and not linked:
@@ -814,6 +900,9 @@ func _lobby_tick() -> void:
 
 ## Runs one tick of the game if everyone's controls for it are here; waits if not.
 func _step() -> void:
+	if desynced and mode == "highlands" and stop_apart and Time.get_ticks_msec() - _apart_at > APART_MS:
+		_drop(APART_WORDS)
+		return
 	if not (_inputs[0].has(tick) and _inputs[1].has(tick)):
 		get_tree().paused = true
 		waits += 1
@@ -828,7 +917,7 @@ func _step() -> void:
 			_resent_at = now
 			_send_inputs()
 		if waited > (FIRST_GIVE_UP if tick == 0 else WAIT_GIVE_UP):
-			leave("Lost the connection to your friend.")
+			_lose_friend("Lost the connection to your friend.")
 		return
 	_wait_from = -1
 	_note.visible = false
@@ -1074,6 +1163,8 @@ func _take_inputs(id: int, first: int, blobs: Array, got: int, hash_tick: int, h
 		if _hashes.has(hash_tick):
 			if int(_hashes[hash_tick]) != hash_value:
 				_out_of_sync(hash_tick)
+			elif not desynced:
+				agreed = maxi(agreed, hash_tick)
 		elif hash_tick >= tick:
 			_their_hashes[hash_tick] = hash_value
 
@@ -1092,8 +1183,11 @@ func _checksum() -> void:
 	_last_hash_tick = tick
 	if dump != null:
 		dump.store_line("%d %d %s" % [tick, h, var_to_str(state).replace("\n", " ")])
-	if _their_hashes.has(tick) and int(_their_hashes[tick]) != h:
-		_out_of_sync(tick)
+	if _their_hashes.has(tick):
+		if int(_their_hashes[tick]) != h:
+			_out_of_sync(tick)
+		elif not desynced:
+			agreed = maxi(agreed, tick)
 	for old in [tick - HASH_EVERY * 30]:
 		_hashes.erase(old)
 		_dumps.erase(old)
@@ -1104,6 +1198,12 @@ func _out_of_sync(at_tick: int) -> void:
 	if desynced:
 		return
 	desynced = true
+	_apart_at = Time.get_ticks_msec()
+	if is_instance_valid(game) and "keeper" in game and game.keeper != null:
+		game.keeper.broken = true          # (nothing more of this game is written)
+	if other_id != 0:
+		_apart.rpc_id(other_id, at_tick)
+	_warn.text = APART_NOW if mode == "highlands" else APART_LEAVE
 	_warn.visible = true
 	push_warning("Online: the two games no longer match (first seen at tick %d)." % at_tick)
 	# Keep what this computer thought was going on, to compare with the other's.
@@ -1116,6 +1216,13 @@ func _out_of_sync(at_tick: int) -> void:
 			f.store_line("%d %d %s" % [t, int(_hashes.get(t, 0)), var_to_str(_dumps[t]).replace("\n", " ")])
 
 
+## The other computer found out first.
+@rpc("any_peer", "call_remote", "reliable")
+func _apart(at_tick: int) -> void:
+	if playing and multiplayer.get_remote_sender_id() == other_id:
+		_out_of_sync(at_tick)
+
+
 # --- On-screen notes ------------------------------------------------------------------
 
 func _make_overlay() -> void:
@@ -1123,7 +1230,7 @@ func _make_overlay() -> void:
 	_overlay.layer = 60
 	add_child(_overlay)
 	_note = _label("Waiting for your friend...", Color("#e8e4bc"), 150.0)
-	_warn = _label("Out of sync: your two games no longer match. Leave and start again.", Color("#f06a40"), 8.0)
+	_warn = _label(APART_LEAVE, Color("#f06a40"), 8.0)
 
 
 func _label(text: String, col: Color, y: float) -> Label:
