@@ -6,7 +6,7 @@ extends "res://scripts/foes/foe.gd"
 ## No attack of his is marked on the floor (Darren, 9 December). What he does:
 ##   THE SPIN     He points his hammer at one player, then spins after them for about four seconds, a bit slower
 ##                than a run, hurting a little whoever he touches. Then he is DIZZY for about a second: the one
-##                opening of the fight (he is Open).
+##                opening of the fight (he stands dizzy).
 ##   THE GRAB     A second's wind-up, then a short straight dive. Whoever his fist reaches is lifted, thrown, and
 ##                lands hard: about a fifth of their health and half a second on the floor. A miss leaves no opening.
 ##   THE POUND    (from phase 3) Four slams, a ring of heaved-up floor rolling out from each, with four gaps to
@@ -378,7 +378,6 @@ func _fight(delta: float) -> Vector2:
 					p.take_damage(_hard(float(SPIN_HURT)), global_position, self)
 			if mode_t <= 0.0:
 				_set_mode("dizzy", float(DIZZY))
-				open_for(float(DIZZY))
 				return Vector2.ZERO
 			if to_p.length() > 8.0:
 				aim = aim.lerp(to_p.normalized(), minf(delta * 3.0, 1.0)).normalized()

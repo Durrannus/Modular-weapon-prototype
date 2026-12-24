@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -887,8 +887,22 @@ static func _build_rows() -> void:
 	_add(p, g, "A boss stays Challenged for", "levels:CHALLENGE_BOSS_TIME", "s", 0.5, 0.5, 60.0)
 	_add(p, g, "Then a boss cannot be Challenged for", "levels:CHALLENGE_BOSS_REST", "s", 0.5, 0.0, 120.0)
 	_add(p, g, "Its hits on the challenger do this much less", "levels:CHALLENGE_SOFTEN", "%", 0.05, 0.0, 1.0)
-	g = "Punish (Striker): how long an enemy is Open"
-	_add(p, g, "A Pebble Slinger whose pebble hit nobody", "slinger:MISS_OPEN", "s", 0.1, 0.1, 10.0)
+	g = "Every damage perk"
+	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
+	g = "Striker"
+	_add(p, g, "Punish: more crit chance, at most", "striker:PUNISH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Close Call: of a Focus or Force bar", "striker:CLOSE_METER", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close Call: arrows", "striker:CLOSE_ARROWS", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Close Call: of your mana", "striker:CLOSE_MANA", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Flank: more from behind", "striker:FLANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: more for each crit", "striker:STREAK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: at most", "striker:STREAK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: gone after", "striker:STREAK_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Third Wind: every so many finishers", "striker:WIND_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Achilles Heel: walks slower by", "striker:HEEL", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Achilles Heel: for", "striker:HEEL_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Execution: below this much health", "striker:EXECUTE_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Execution: more on elites and bosses", "striker:EXECUTE_MORE", "%", 0.05, 0.0, 3.0)
 	g = "Kindle (Mender)"
 	_add(p, g, "A Spark at most every", "levels:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
 	_add(p, g, "A Spark heals this share of your health", "levels:SPARK_HEAL", "%", 0.05, 0.0, 1.0)

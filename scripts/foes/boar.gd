@@ -2,8 +2,8 @@ extends "res://scripts/foes/creature.gd"
 ## The moor boar (version 63; the Art builder's moor sheet). Neutral (creature.gd): it roots about its home and
 ## leaves you alone. Hit it and it turns on you: it trots up, and once you are near enough and in sight it PAWS THE
 ## GROUND (the warning: no mark on the floor) and CHARGES in a straight line, throwing whoever it meets. It does
-## not stop for blows while it paws. Missing, it stands a moment to gather itself, Open; charging into rock, it
-## stands dazed for longer, Open too. (Claude's numbers.)
+## not stop for blows while it paws. Missing, it stands a moment to gather itself; charging into rock, it
+## stands dazed for longer. (Claude's numbers.)
 
 static var HP := 40.0
 static var TROT := 95.0              # going after you
@@ -78,15 +78,12 @@ func _fight(delta: float) -> Vector2:
 					if "hurt_vel" in p:
 						p.hurt_vel = rush_dir * PUSH
 			if get_slide_collision_count() > 0 and charge_left < CHARGE_DIST - 30.0:
-				# Into rock (or something as solid): it stands dazed, Open.
+				# Into rock (or something as solid): it stands dazed.
 				_set_mode("dazed", DAZED)
-				open_for(DAZED)
 				Sfx.play(self, "thud", -8.0, 0.7)
 				return Vector2.ZERO
 			if charge_left <= 0.0:
 				_set_mode("recover", RECOVER_TIME)
-				if struck.is_empty():
-					open_for(RECOVER_TIME)
 				return Vector2.ZERO
 			return rush_dir * CHARGE_SPEED
 		"recover", "dazed":

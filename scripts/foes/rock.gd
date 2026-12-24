@@ -78,14 +78,9 @@ func _thrower():
 
 
 func _land() -> void:
-	var missed := true
 	for p in _players():
 		if p.global_position.distance_to(to) <= splash + 10.0:
-			if p.can_be_hit(_thrower()):
-				missed = false
 			p.take_damage(damage, to, _thrower())
-	if missed and _thrower() != null and by.has_method("rock_missed"):
-		by.rock_missed()
 	if kind == "pebble":
 		Sfx.play(self, "click", -9.0, 0.6)
 		Foe.play_shot(self, "pebble_puff", to)

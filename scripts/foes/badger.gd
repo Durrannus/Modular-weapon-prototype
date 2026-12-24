@@ -1,7 +1,7 @@
 extends "res://scripts/foes/creature.gd"
 ## The peat badger (version 63; the Art builder's moor sheet). Neutral (creature.gd): it snuffles about its home and
 ## leaves you alone. Hit it and it comes at you and BITES: its jaw opens first (the warning: no mark on the floor),
-## then it snaps at whoever is in front of it. Missing, it is Open for a moment. Hurt to DIG_AT of its health, it
+## then it snaps at whoever is in front of it. Hurt to DIG_AT of its health, it
 ## DIGS IN and is gone, leaving a heap of soil: no Memory for it, and it is back home later like any other (finish
 ## it while it digs and it is yours). (Claude's numbers.)
 
@@ -62,15 +62,11 @@ func _fight(delta: float) -> Vector2:
 		"bite":
 			if not bit:
 				bit = true
-				var landed := false
 				for p in players():
 					var rel: Vector2 = p.global_position - global_position
 					if rel.length() < radius + 16.0 + BITE_REACH and (rel.length() < 8.0 or facing.dot(rel.normalized()) > 0.3) and p.can_be_hit(self):
 						p.take_damage(BITE, global_position, self)
-						landed = true
 				Sfx.play(self, "swing", -9.0, 1.5)
-				if not landed:
-					open_for(AFTER + BITE_TIME)
 			if mode_t <= 0.0:
 				_set_mode("after", AFTER)
 		"after":
