@@ -226,8 +226,8 @@ static func prompts_width(items: Array) -> float:
 
 
 ## A row of buttons and what they do, from `top` (its top left): [[button, words], ...]; a button "" is words alone,
-## a button "key:G" a key drawn by `key_cap`. Where the row ended.
-static func prompts(ci: CanvasItem, top: Vector2, items: Array, tint := Color.WHITE) -> float:
+## a button "key:G" a key drawn by `key_cap`. `ink`: the words' own colour, without a shadow (on paper). Where the row ended.
+static func prompts(ci: CanvasItem, top: Vector2, items: Array, tint := Color.WHITE, ink := Color.TRANSPARENT) -> float:
 	var x := top.x
 	for item in items:
 		var name := str(item[0])
@@ -241,7 +241,8 @@ static func prompts(ci: CanvasItem, top: Vector2, items: Array, tint := Color.WH
 			x += r.size.x + 4.0
 		var words := str(item[1])
 		if words != "":
-			x += text(ci, Vector2(x, top.y + 1.0), words, "text", Color(CREAM, tint.a)) + 13.0
+			var plain := ink.a > 0.0
+			x += text(ci, Vector2(x, top.y + 1.0), words, "text", Color(ink if plain else CREAM, tint.a), HORIZONTAL_ALIGNMENT_LEFT, -1.0, not plain) + 13.0
 		else:
 			x += 3.0
 	return x

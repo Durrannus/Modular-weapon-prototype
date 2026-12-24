@@ -34,9 +34,9 @@ INKS = {
 
 
 # Pip's frame was drawn round his old 48 px portrait; the approved one in the game is 64 px, so the frame is stretched
-# to it (its even middle repeats) as a nine-slice of its own 8 px border. The map's frame throws a shade 16 and 17 px
-# in, past the kit's 14: with 14 the shade was tiled over the whole map as lines.
-NINE = {"pip_frame": [8, 8, 13, 13], "map_frame": [17, 18, 14, 14]}
+# to it (its even middle repeats) as a nine-slice of its own 8 px border. (The map's frame had an edge of its own here
+# in version 160; the kit's has been 20 since, past the shade the frame throws.)
+NINE = {"pip_frame": [8, 8, 13, 13]}
 
 # "There is something to do here" on a slip: the hand-off's list of changes says it (layout.json still has the first one).
 SAID = {"to_do": [110, 58, 0]}

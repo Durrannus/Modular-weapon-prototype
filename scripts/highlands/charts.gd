@@ -807,15 +807,18 @@ func layout() -> Array:
 	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale]
 
 
-## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does).
-func close_words() -> String:
-	var words := "B: close" if Crafted.on_pad(players, 0) else "M: close"
-	return "Click: go there     " + words if lab_on() else words
+## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does). The
+## buttons' own pictures since version 161.
+func close_items() -> Array:
+	var out: Array = [["pad_b" if Crafted.on_pad(players, 0) else "key:M", "close"]]
+	if lab_on():
+		out.push_front(["mouse_left", "go there"])
+	return out
 
 
 func close_rect() -> Rect2:
-	var wide := maxf(ceilf(Crafted.Plain.width(close_words(), "text")) + 22.0, 70.0)
-	return Rect2(618.0 - wide, 3, wide, 18)
+	var wide := maxf(ceilf(Crafted.Plain.prompts_width(close_items())) + 26.0, 70.0)
+	return Rect2(618.0 - wide, 2, wide, 21)
 
 
 func _draw_screen() -> void:
@@ -875,7 +878,7 @@ func _draw_over() -> void:
 	Crafted.plate(over, Rect2(22, 2, 170, 22), "Map of the Highlands")
 	var shut := close_rect()
 	Crafted.piece(over, "price_tag", shut)
-	Crafted.ink(over, shut.position + Vector2(0.0, 3.0), close_words(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, shut.size.x)
+	Crafted.prompts(over, shut.get_center() + Vector2(2.0, 0.0), close_items(), Crafted.INK)
 	if clock < note_until and note != "":
 		var wide := Crafted.Plain.width(note, "text") + 24.0
 		var r := Rect2(floorf((SCREEN.x - wide) * 0.5), 314, wide, 15)

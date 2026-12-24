@@ -99,6 +99,13 @@ static func ink(ci: CanvasItem, top: Vector2, words: String, kind := "text", col
 	return Plain.text(ci, top, words, kind, col, align, room, false)
 
 
+## A row of button pictures and what they do, written on paper (Plain.prompts), its middle at `mid`: how wide it is.
+static func prompts(ci: CanvasItem, mid: Vector2, items: Array, col := INK2) -> float:
+	var wide := Plain.prompts_width(items)
+	Plain.prompts(ci, Vector2(mid.x - wide * 0.5, mid.y - 7.0).floor(), items, Color.WHITE, col)
+	return wide
+
+
 ## The cursor: the pale gold frame, 2 dots wide and 2 outside what is picked.
 static func cursor(ci: CanvasItem, r: Rect2) -> void:
 	Plain.box(ci, r.grow(2.0), 6, Color(0, 0, 0, 0), Plain.SEL, 4)

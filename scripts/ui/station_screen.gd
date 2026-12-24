@@ -533,18 +533,27 @@ func prompts(pad: bool) -> Array:
 	return out
 
 
+## A line in paler ink under a slip's name ("" for none): the smith's say what a part is made from (smith_screen.gd).
+func slip_under(_key: String) -> String:
+	return ""
+
+
 ## One paper slip: what it makes, its name on two lines at most, and how you stand with it.
 func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
 	var untaught: bool = stations.locked(who, key)
 	r = Crafted.slip(root, r, picked, untaught)
 	var breaking := key.begins_with(stations.BREAK)
-	var mid := r.position + Vector2(floorf(r.size.x * 0.5), 27.0 if breaking else 24.0)
+	var under := slip_under(key)
+	var mid := r.position + Vector2(floorf(r.size.x * 0.5), 27.0 if breaking else (24.0 if under == "" else 21.0))
 	draw_made(key, Rect2(mid - Vector2(20, 20), Vector2(40, 40)), Color(1, 1, 1, 0.45) if untaught else Color.WHITE)
 	if breaking:
 		Crafted.ink(root, r.position + Vector2(0, 6), "Break down", "caps", Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var said := Crafted.name_lines(slip_name(key), "small", r.size.x - 4.0)
+	var foot := 40.0 if under == "" else 36.0
 	for n in said.size():
-		Crafted.ink(root, r.position + Vector2(0.0, 40.0 + 9.0 * float(n)), str(said[n]), "small", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		Crafted.ink(root, r.position + Vector2(0.0, foot + (9.0 if under == "" else 8.0) * float(n)), str(said[n]), "small", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if under != "":
+		Crafted.ink(root, r.position + Vector2(0.0, foot + 8.0 * float(said.size())), under, "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	var mark := mark_of(key)
 	Crafted.ink(root, r.position + Vector2(0.0, r.size.y - 15.0), str(mark[0]), "text", mark[1], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	if picked:
