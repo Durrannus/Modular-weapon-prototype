@@ -32,3 +32,4 @@ GitHub's 100 MB file limit. Where each plays: `scripts/highlands/tunes.gd`.
 | `sting_death.ogg`, `sting_level_up.ogg`, `sting_waystone.ogg` | played once (`Music.sting`) |
 
 Not here: the Shale Wyrm's track (no Wyrm in the game yet).
+`shale_wyrm.ogg` joined them with the recorded sounds (23 December), the same way; the Wyrm's fight had the cave guardian's until then.

@@ -22,7 +22,6 @@ const TILE := 16.0 * MAP_UNIT
 const CHUNK := LandMap.CHUNK * TILE
 const SORT_BIAS := 14.0                 # as the cave's props: players sort by their middle, things by their feet
 const TALL := 44                        # things at least this tall (art pixels) fade when somebody walks behind them
-const GIVE := 4.0                       # how far rock and water stand back from open ground (world units: two art pixels)
 const UNLIT := ["lantern"]              # things that are lights themselves: never dimmed (version 68)
 const SKIP_GROUPS := ["unlit", "hazards", "crown_shots"]   # what stands in the world and is never dimmed: danger marks, the boss
 const AHEAD := 1.0                      # how far past the screen's edge chunks are painted, in chunks (0.6 before version 137)
@@ -35,7 +34,7 @@ var map: LandMap
 var world: Node2D                       # the y-sorted layer the players are in
 var rig                                 # the camera rig
 var players: Array = []
-var chunks := {}                        # key -> {sprite, body, things: [nodes], at: Vector2i}
+var chunks := {}                        # key -> {sprite, things: [nodes], at: Vector2i}
 var tall: Array = []                    # [sprite, Rect2 in world units, feet y]
 var ground: Node2D
 var _atlas := {}
@@ -90,7 +89,7 @@ var _dig_high := 0                      # such jobs running at high priority now
 var _ahead_high := 0                    # a rockslide's jobs asked at high priority and not shown yet (counted with those: version 141)
 static var AHEAD_CAP := true            # (a switch for the checks and for timing, not in the lab: false asks every one of a slide's chunks at high priority, as until version 141)
 var _dig_out := 0                       # such jobs whose pictures have not been taken yet
-var _body_due := {}                     # chunk key -> true: what stops you there is to be made again (`changed`)
+var solid                               # what stops you on the land (land_solid.gd): told of every change, asked nothing
 var ready_made := {}                    # chunk key -> [picture, light]: painted before the view was made (the loading
 										# screen, version 141); `_ensure` puts each up where it would have asked for it
 
@@ -209,7 +208,7 @@ func settle() -> void:
 	_take_digs()
 	# (Until nothing is left to paint: a chunk that changed while its picture was on its way is painted again.)
 	for turn in 8:
-		if not _dirty.is_empty() or not _body_due.is_empty():
+		if not _dirty.is_empty():
 			_renew()
 		if _asked.is_empty():
 			break
@@ -227,7 +226,7 @@ func _process(delta: float) -> void:
 	_take_painted()
 	_take_digs()
 	_tick_veil(delta)
-	if not _dirty.is_empty() or not _body_due.is_empty():
+	if not _dirty.is_empty():
 		_renew()
 	var keep := want.grow(2)
 	for key in chunks.keys():
@@ -348,7 +347,6 @@ func _ensure(cx: int, cy: int, same = null):
 	if chunks.has(key):
 		return same
 	var c := {"at": Vector2i(cx, cy), "sprite": null, "things": [], "by_thing": {}}
-	c["body"] = _make_body(cx, cy)
 	_stand_things(c)
 	chunks[key] = c
 	if ready_made.has(key):
@@ -386,9 +384,6 @@ func _stand_things(c: Dictionary) -> void:
 		_feet(s, name, foot, bool(t.get("f", false)))
 		c["things"].append(s)
 		c["by_thing"][LandMap.thing_key(t)] = s
-		if info.has("solid"):
-			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
-			_box(c["body"], foot * MAP_UNIT - Vector2(0, size.y * 0.5), size)
 		var r: Array = info["rect"]
 		if int(r[3]) >= TALL:
 			var f: Array = info["foot"]
@@ -434,7 +429,10 @@ func sprite_of(t: Dictionary) -> Sprite2D:
 ## A thing was taken off the land or put on it (a pine felled, its stump left): the things of its chunk are stood
 ## again, and what stops you there is made again. Nothing is painted.
 func things_changed(foot: Vector2) -> void:
-	_restand(LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX)))
+	var key := LandMap.chunk_key(int(foot.x) / (LandMap.CHUNK * LandMap.TILE_PX), int(foot.y) / (LandMap.CHUNK * LandMap.TILE_PX))
+	if solid != null:
+		solid.changed(key)
+	_restand(key)
 
 
 ## Waits for every picture on its way, and takes it: called just before the land changes under the painters' feet
@@ -467,8 +465,6 @@ func _restand(key: int) -> void:
 		s.queue_free()
 	c["things"] = []
 	c["by_thing"] = {}
-	c["body"].queue_free()
-	c["body"] = _make_body(c["at"].x, c["at"].y)
 	_stand_things(c)
 	_tint_things(c)
 	for k in c["by_thing"]:
@@ -538,7 +534,6 @@ func _drop(key: int) -> void:
 	var c: Dictionary = chunks[key]
 	if c["sprite"] != null:
 		c["sprite"].queue_free()
-	c["body"].queue_free()
 	for s in c["things"]:
 		tall = tall.filter(func(t): return t[0] != s)
 		s.queue_free()
@@ -771,7 +766,6 @@ func dug_now(tile: Vector2i) -> void:
 			continue
 		_asks += 1                # (the picture is what a job asked now would paint)
 		_dirty.erase(key)
-		_rebody(key)
 		if ready.has(key):
 			_show(key, ready[key][0], ready[key][1], _asks)
 			shown = shown or key == own
@@ -787,7 +781,6 @@ func dug_now(tile: Vector2i) -> void:
 		# is not here yet is painted this moment, and one still on its way is older than it.)
 		_dig_due.erase(own)
 		_dirty.erase(own)
-		_rebody(own)
 		_asks += 1
 		var at: Vector2i = chunks[own]["at"]
 		var made := paint_one(map.frozen(), at.x, at.y)
@@ -846,64 +839,16 @@ func _unpatch(key: int, ask: int) -> void:
 		_patches[key] = keep
 
 
-## What stops you in one chunk: a box for every run of rock or water that has
-## open ground beside it. (Rock deep inside a hill needs none.) Where a box has
-## open ground at a side, that side stands back by GIVE: somebody is as wide as a
-## tile, and a tunnel dug one tile wide must be wide enough to walk.
-func _make_body(cx: int, cy: int) -> StaticBody2D:
-	var body := StaticBody2D.new()
-	body.collision_layer = 4
-	body.collision_mask = 0
-	add_child(body)
-	var x0 := cx * LandMap.CHUNK
-	var y0 := cy * LandMap.CHUNK
-	for y in range(y0, y0 + LandMap.CHUNK):
-		var x := x0
-		while x < x0 + LandMap.CHUNK:
-			if not _edge(x, y):
-				x += 1
-				continue
-			var from := x
-			var up := map.walkable(x, y - 1)
-			var down := map.walkable(x, y + 1)
-			while x < x0 + LandMap.CHUNK and _edge(x, y) and map.walkable(x, y - 1) == up and map.walkable(x, y + 1) == down:
-				x += 1
-			var left := float(from) * TILE + (GIVE if map.walkable(from - 1, y) else 0.0)
-			var right := float(x) * TILE - (GIVE if map.walkable(x, y) else 0.0)
-			var top := float(y) * TILE + (GIVE if up else 0.0)
-			var bottom := float(y + 1) * TILE - (GIVE if down else 0.0)
-			_box(body, Vector2((left + right) * 0.5, (top + bottom) * 0.5), Vector2(right - left, bottom - top))
-	return body
-
-
-func _edge(x: int, y: int) -> bool:
-	if map.walkable(x, y):
-		return false
-	for j in range(-1, 2):
-		for i in range(-1, 2):
-			if map.walkable(x + i, y + j):
-				return true
-	return false
-
-
-func _box(body: StaticBody2D, centre: Vector2, size: Vector2) -> void:
-	var shape := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = size
-	shape.shape = box
-	shape.position = centre
-	body.add_child(shape)
-
-
 ## Something on the map changed (a tile was dug): that chunk is painted again,
 ## and its neighbours if the tile is near their edge, and what stops you there is
-## made again.
-func changed(tile: Vector2i) -> void:
+## made again (land_solid.gd, on the next tick). `looks`: only the picture changed.
+func changed(tile: Vector2i, looks := false) -> void:
 	var keys := _chunks_of(tile)
 	var is_dug := map != null and not LandMap.rocky(map.kind(tile.x, tile.y))
 	for key in keys:
 		_dirty[key] = true
-		_body_due[key] = true
+		if solid != null and not looks:
+			solid.changed(key)
 		_changes[key] = int(_changes.get(key, 0)) + 1
 		# (Version 140: a picture painted ahead that has this very tile dug is no further behind for it. Once only.)
 		for t in _digs:
@@ -913,27 +858,7 @@ func changed(tile: Vector2i) -> void:
 				rec[1] = int(rec[1]) + 1
 
 
-## What stops you in a chunk, made again from the map as it is now.
-func _rebody(key: int) -> void:
-	_body_due.erase(key)
-	if not chunks.has(key):
-		return
-	var c: Dictionary = chunks[key]
-	var at: Vector2i = c["at"]
-	c["body"].queue_free()
-	c["body"] = _make_body(at.x, at.y)
-	for t in map.things_in(at.x, at.y):
-		var info: Dictionary = Painter.thing_info(str(t["n"]))
-		if info.has("solid"):
-			var size := Vector2(float(info["solid"][0]), float(info["solid"][1])) * MAP_UNIT
-			_box(c["body"], Vector2(float(t["x"]), float(t["y"])) * MAP_UNIT - Vector2(0, size.y * 0.5), size)
-
-
 func _renew() -> void:
-	# What stops you follows the map at once (version 140: it waited for a picture on its way, so a tile dug while
-	# the last one's picture was still being painted stayed shut for that long).
-	for key in _body_due.keys():
-		_rebody(key)
 	# While a picture is being painted ahead of a pickaxe (version 140), repaints leave one of the threads that
 	# low-priority jobs get: a tile's own chunk painted ahead at low priority (the high place taken) was kept
 	# waiting behind its neighbours' repaints, half a second and more with a bronze pickaxe near a chunk's edge.
@@ -1083,8 +1008,7 @@ func _tint_things(c: Dictionary) -> void:
 ## Every frame: the day moves on, the shaders hear where everybody is, and those who move take the light they are in.
 ## (Others standing in the world, such as chests and Pip, every RELIGHT_EVERY frames; the land's own things when the
 ## night changes.)
-func _light(delta: float) -> void:
-	LandLight.tick(delta)
+func _light(_delta: float) -> void:
 	_frame += 1
 	var night_moved := absf(LandLight.night - _night_shown) > 0.001
 	_night_shown = LandLight.night

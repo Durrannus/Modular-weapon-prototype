@@ -52,6 +52,7 @@ const Heard := preload("res://scripts/highlands/noise.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Art := preload("res://scripts/art.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
@@ -459,6 +460,7 @@ func tick(delta: float, busy: bool) -> void:
 	for i in players.size():
 		var p = players[i]
 		var h: Hand = hands[i]
+		Sfx.at = p.global_position      # (heard from where they are: sfx.gd)
 		if busy or p.frozen or p.is_down or p.hands_full:
 			_stop(p, h)
 			p.stowed = h.slot != WEAPON_SLOT
@@ -520,6 +522,7 @@ func tick(delta: float, busy: bool) -> void:
 				_begin(p, h)      # held down: the next swing follows at once, where you aim now
 			else:
 				_stop(p, h)
+	Sfx.at = Vector2.INF
 	for i in players.size():
 		players[i].tool_look = _move_look(players[i], hands[i])
 		hands[i].put.tick(players[i], delta)          # (bending to put a thing down)
@@ -1253,7 +1256,7 @@ func seen(foot: Vector2) -> bool:
 	var rig = game.rig if game != null and "rig" in game else null
 	if rig != null:
 		size = rig.view_rect().size
-		if rig.view_rect().grow(OUT_OF_SIGHT).intersects(tree):
+		if not Net.online() and rig.view_rect().grow(OUT_OF_SIGHT).intersects(tree):     # (online: each screen is round its player, and both computers must answer alike)
 			return true
 	for p in players:
 		if is_instance_valid(p) and Rect2(p.global_position - size * 0.5, size).grow(OUT_OF_SIGHT).intersects(tree):
@@ -1743,7 +1746,7 @@ func _process(delta: float) -> void:
 			_burst(l["at"], 6, _cols("wood"))
 			Sfx.play(game, "thud", -7.0, 0.8)
 			Sfx.play(game, "click", -12.0, 0.45)
-			land.changed(l["tile"])
+			land.changed(l["tile"], true)
 			if int(l["i"]) < players.size():
 				players[int(l["i"])].shake = maxf(players[int(l["i"])].shake, 2.0)
 	later = later.filter(func(l): return l["t"] > 0.0)
@@ -2221,13 +2224,14 @@ func _f(c: Color) -> Color:
 const GAINED_ABOVE := 5.0          # what has just come in shows this far above the bar's plate
 
 func _draw_fresh() -> void:
-	var p = players[0]
+	var mine: int = mini(Hud.lead(), players.size() - 1)
+	var p = players[mine]
 	var hud = game.hud if game != null and "hud" in game else null
 	if not is_instance_valid(p) or p.is_down:
 		if hud != null:
 			hud.bottom_fade = 1.0
 		return
-	var h: Hand = hands[0]
+	var h: Hand = hands[mine]
 	var n: int = Hud.actives(p)
 	var plate: Rect2 = Hud.equip_plate(n)
 	# What has just come in, over the bar: a picture and how many there are now.
@@ -2250,7 +2254,7 @@ func _draw_fresh() -> void:
 	if Hud.belt_up:
 		return                    # (version 141: the open satchel's belt is the bar; nothing of this one shows under it)
 	_fade = h.fade
-	draw_bar(panel, 0)
+	draw_bar(panel, mine)
 	if not held.is_empty():
 		panel.draw_rect(mats, _f(Art.shade(SHADE)))
 	var x := mats.position.x + 3.0

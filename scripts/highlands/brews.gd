@@ -30,6 +30,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 
 const TILE := 32.0                 # world units a tile
@@ -109,7 +110,7 @@ func drink(i: int, id: String) -> bool:
 		return false
 	left[i][id] = lasts(i)
 	p._label(Bag.name_of(id).trim_suffix(" potion").to_upper(), COLOURS[id])
-	Sfx.play(game, "pickup", -8.0, 1.4)
+	Sounds.say(p, "drink")
 	h.gained[id] = tools.clock
 	_sight()
 	return true
@@ -252,7 +253,7 @@ func fill(i: int) -> int:
 		Sfx.play(game, "click", -10.0, 0.6)
 		return 0
 	tools.hands[i].gained[FULL] = tools.clock
-	Sfx.play(game, "pickup", -8.0, 0.8)
+	Sounds.say(players[i], "bottle_fill")
 	return got
 
 
@@ -389,7 +390,7 @@ func _process(_delta: float) -> void:
 func _draw_buffs() -> void:
 	var ci: Control = tools.panel
 	for i in mini(left.size(), players.size()):
-		if (left[i] as Dictionary).is_empty() or not is_instance_valid(players[i]) or players[i].is_down or Hud.belt_up or (tools.fresh() and i > 0):
+		if (left[i] as Dictionary).is_empty() or not is_instance_valid(players[i]) or players[i].is_down or Hud.belt_up or (tools.fresh() and i != tools.Hud.lead()):
 			continue
 		var plate: Rect2 = tools.bar_plate(i)
 		var fade := float(tools.hands[i].fade) if tools.fresh() else 1.0

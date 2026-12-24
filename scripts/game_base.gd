@@ -106,7 +106,7 @@ func _add_players(at: Vector2) -> void:
 		p.look = who["look"]
 		p.called = str(who["name"])
 		p.fx_parent = fx_layer
-		p.rig = rig
+		p.rig = rig if not Net.away(i) else null     # (what shakes your friend's screen does not shake yours)
 		p.show_marker = n > 1
 		p.position = at + Vector2((float(i) - float(n - 1) * 0.5) * 60.0, 0.0)
 		world.add_child(p)
@@ -152,7 +152,7 @@ func ahead(i: int, weapons: Array) -> void:
 
 ## The same for every weapon player i carries, in the hand or not.
 func ahead_all(i: int) -> void:
-	var all: Array = [players[i].weapon]
+	var all: Array = [builds[i].compute()]      # (not `players[i].weapon`: that is nothing while the hands are empty)
 	for kind in builds[i].stowed:
 		var other := SwingBuild.new()
 		other.set_data((builds[i].stowed[kind] as Array).duplicate(true))
@@ -287,6 +287,7 @@ func is_forging(i: int) -> bool:
 ## Call every tick: someone working at the forge can't be hurt (online the game
 ## doesn't stop for them), and the test hook for health.
 func _tick_players() -> void:
+	Sim.tick += 1
 	for i in players.size():
 		players[i].note = "AT THE FORGE" if is_forging(i) and i != Net.me() else ""
 		if is_forging(i):
@@ -332,7 +333,7 @@ func net_state() -> Array:
 			p.ability_charge[0], p.ability_charge[1], p.ability_charge[2], p.hold_button, p.hold_left, p.weak_marks.size(),
 			p.ghost_left, p.ghost_swings.size(), p.steady, p.snipe_button, p.snipe_t, p.rains.size(), p.mana, p.cast_weak,
 			p.momentum, p.momentum_idle, p.rumbles.size(), p.bulwark_left, p.bulwark_hits, p.shard_queue.size(), p.lunge_timer,
-			p.orbs.size(), p.overflow_charge, p.overflow_count, p.overflow_echoes.size(), p.spectre_left, p.spectre_burst, p.spectre_shots.size(), p.spectre_swings.size(), p.lance_at, p.chain_jumps, p.meters.fill, p.meters.focused])
+			p.orbs.size(), p.overflow_charge, p.overflow_count, p.overflow_echoes.size(), p.spectre_left, p.spectre_burst, p.spectre_shots.size(), p.spectre_swings.size(), p.lance_at, p.chain_jumps, p.meters.fill, p.meters.focused, p.hounds_due])
 	for b in builds:
 		out.append(b.get_data())
 	for a in get_tree().get_nodes_in_group("arrows"):
@@ -341,6 +342,8 @@ func net_state() -> Array:
 	for e in get_tree().get_nodes_in_group("foes"):
 		if is_instance_valid(e) and not e.is_queued_for_deletion():
 			out.append_array([e.kind, e.global_position, e.hp, e.dead, e.knock, e.stagger, e.staggered])
+			if "threat" in e:
+				out.append(e.threat.state())
 	return out
 
 

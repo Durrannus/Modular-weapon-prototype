@@ -30,6 +30,7 @@ const MakeCharacter := preload("res://scripts/ui/make_character.gd")
 const Forging := preload("res://scripts/ui/forging.gd")
 const Opening := preload("res://scripts/highlands/opening.gd")
 const GameBase := preload("res://scripts/game_base.gd")
+const OnlineSave := preload("res://scripts/net/online_save.gd")
 
 var title
 var game
@@ -43,6 +44,7 @@ var open_times := {}   # how long the last world took to open: {land, paint} in 
 var opening := 0   # raised whenever the screen changes: a world still waiting to be made is not made after all
 var last_inputs: Array = []
 var notice := ""   # shown once on the title screen ("Your friend left the game.")
+var after_online := Callable()   # what comes after the online session ends, when that is not the title screen
 
 
 func _ready() -> void:
@@ -196,7 +198,8 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 	forging = Forging.new()
 	forging.world_name = str(w.get("name", "")) if not w.get("unsaved", false) else ""
 	forging.older = not w.is_empty() and SavePick.older_land(w)
-	var first: Dictionary = saves.get("characters", [{}])[0] if not (saves.get("characters", []) as Array).is_empty() else {}
+	var walks: Array = saves.get("characters", [])
+	var first: Dictionary = walks[mini(Net.me(), walks.size() - 1)] if not walks.is_empty() else {}      # (online: this computer's own)
 	forging.look = Look.clean(first.get("look"), GameBase.CHARACTERS[0])
 	forging.who = str(forging.look["body"])
 	add_child(forging)
@@ -236,9 +239,16 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 			g.free()
 			return
 	game = g
-	game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
-	game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
+	if Net.online():
+		# (The session holds the game still until both computers are this far.)
+		game.exit_to_title.connect(_online_game_over, CONNECT_DEFERRED)
+		game.quit_to_title.connect(_leave_online, CONNECT_DEFERRED)
+	else:
+		game.exit_to_title.connect(_show_title, CONNECT_DEFERRED)
+		game.quit_to_title.connect(_show_title, CONNECT_DEFERRED)
 	add_child(game)
+	if Net.online():
+		Net.session.attach(game)
 	if is_instance_valid(forging):
 		forging.queue_free()
 		forging = null
@@ -246,7 +256,9 @@ func _open_highlands(inputs: Array, carry: Dictionary, saves: Dictionary) -> voi
 
 # --- Online -----------------------------------------------------------------------
 
-func _show_online() -> void:
+## `view`: "" the way it stands (the first page, or the lobby two connected computers come back to), "host" or "join" once
+## this player has picked who they are.
+func _show_online(view := "") -> void:
 	get_tree().paused = false
 	# Online, both computers play with the game's own numbers, never the lab's.
 	Lab.set_in_force(false)
@@ -257,10 +269,63 @@ func _show_online() -> void:
 		Net.session = s
 		s.start_game.connect(_start_online)
 		s.ended.connect(_on_session_ended)
+		s.dropped.connect(_on_dropped)
 	online_menu = OnlineMenu.new()
 	online_menu.session = Net.session
+	online_menu.start_view = view
 	online_menu.back.connect(_leave_online)
+	online_menu.pick.connect(_pick_online, CONNECT_DEFERRED)
+	online_menu.alone.connect(_play_on_alone, CONNECT_DEFERRED)
 	add_child(online_menu)
+
+
+## Before hosting or joining: which character this player is, and the host's world. (The same screen as for a game at
+## home; the pick is kept for as long as the online screen is.)
+func _pick_online(kind: String) -> void:
+	_clear()
+	pick = SavePick.new()
+	pick.only_who = kind == "join"
+	pick.back.connect(_show_online, CONNECT_DEFERRED)
+	pick.chosen.connect(func(characters: Array, world: Dictionary):
+		if not is_instance_valid(Net.session):
+			_show_title()
+			return
+		Net.session.world = world
+		Net.session.played = false
+		Net.session.notice = ""
+		_bring(characters[0])
+		_show_online(kind), CONNECT_DEFERRED)
+	add_child(pick)
+
+
+## The session is told which character this computer's player brings. `c` is the save, kept as it is for writing it back
+## (scripts/net/online_save.gd); what is sent has a look in it, whatever its age.
+func _bring(c: Dictionary) -> void:
+	if Save.clean_number(c.get("uid")) == "":
+		# (A character from before version 155 gets its number now, on the disk too, so that it is never given another.)
+		Save.own_number(c)
+		if not c.get("unsaved", false):
+			Save.write(Save.CHARACTERS, c)
+	Net.session.mine = c.duplicate(true)
+	# (One from before there were looks is drawn as the body its player sees at home, not by their number online.)
+	var sent := c.duplicate(true)
+	sent["look"] = Look.clean(sent.get("look"), GameBase.CHARACTERS[0])
+	Net.session.set_character(sent)
+
+
+## After a game: the character and the world as they have just been saved, for the next one.
+func _bring_again() -> void:
+	var s = Net.session
+	var c := Save.read(Save.CHARACTERS, str((s.mine as Dictionary).get("id", "")))
+	# (Said again even when there is no save of it yet, the line having broken before the first one: the host cannot begin
+	# before it has heard who the friend is.)
+	if c.is_empty():
+		c = s.mine
+	if not c.is_empty():
+		_bring(c)
+	var w := Save.read(Save.WORLDS, str((s.world as Dictionary).get("id", "")))
+	if s.hosting and not w.is_empty():
+		s.world = w
 
 
 ## Both computers get this at the same moment in the game's time: make the same
@@ -268,8 +333,13 @@ func _show_online() -> void:
 func _start_online(mode: String) -> void:
 	Lab.set_in_force(false)
 	_clear()
+	if mode == "highlands":
+		OnlineSave.keep_before(Net.session)
+		_open_highlands([PlayerInput.make("net"), PlayerInput.make("net")], {}, Net.session.payload)
+		return
 	game = (Cave if mode == "cave" else Arena).new()
 	game.inputs = [PlayerInput.make("net"), PlayerInput.make("net")]
+	game.given_looks = Net.session.both_characters().map(func(c): return {"look": c.get("look"), "name": str(c.get("name", ""))} if not c.is_empty() else {})
 	game.exit_to_title.connect(_online_game_over, CONNECT_DEFERRED)
 	game.quit_to_title.connect(_leave_online, CONNECT_DEFERRED)
 	add_child(game)
@@ -295,5 +365,30 @@ func _leave_online() -> void:
 
 
 func _on_session_ended(reason: String) -> void:
+	if after_online.is_valid():
+		var next := after_online
+		after_online = Callable()
+		next.call()
+		return
 	notice = reason
 	_show_title()
+
+
+## A game in the Highlands stopped because the friend is gone, or because the two games were no longer the same. What can
+## be saved is saved, and the "Play online" screen comes back with the same character and world, for going on.
+func _on_dropped(_reason: String) -> void:
+	if is_instance_valid(game) and game.has_method("save_now"):
+		game.save_now(true, false)
+	_bring_again()
+	_show_online("host" if Net.session.hosting else "join")
+
+
+## The host goes on without the friend: the same character in the same world, as at home.
+func _play_on_alone() -> void:
+	if not is_instance_valid(Net.session):
+		return
+	var saves := {"characters": [Net.session.mine.duplicate(true)], "world": (Net.session.world as Dictionary).duplicate(true)}
+	after_online = func():
+		Lab.set_in_force(true)
+		_start("highlands", [PlayerInput.make("any")], {}, saves)
+	Net.session.leave("")

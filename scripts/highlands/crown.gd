@@ -717,6 +717,7 @@ func _shot_at() -> bool:
 		return false
 	for e in pack.living():
 		e.hp = e.max_hp
+		e.threat.wipe()
 	return true
 
 

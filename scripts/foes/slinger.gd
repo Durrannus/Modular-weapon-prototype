@@ -60,6 +60,11 @@ func _stats() -> void:
 	speed = SPEED
 
 
+## It throws at the back line, as far as its sling reaches (threat.gd).
+func back_line() -> float:
+	return THROW_MOST
+
+
 func _fight(delta: float) -> Vector2:
 	var to_p: Vector2 = target.global_position - global_position
 	var dist := to_p.length()
@@ -75,18 +80,21 @@ func _fight(delta: float) -> Vector2:
 				_set_mode("windup", ELITE_WINDUP if elite else WINDUP)
 				Sfx.play(self, "warn", -17.0, 1.2)
 				return Vector2.ZERO
-			if dist < NEAR:
+			# (Only the throw is for the back line: it backs off, takes cover and closes in by whoever is nearest.)
+			var beside = threat.closest(self)
+			var gap: float = (beside.global_position - global_position).length()
+			if gap < NEAR:
 				cover_at = Vector2.INF
 				# (Just hit, it stands its ground a moment and does not back off: version 127, `pressed`.)
-				return Vector2.ZERO if pressed > 0.0 else _away(target.global_position, delta) * FLEE
+				return Vector2.ZERO if pressed > 0.0 else _away(beside.global_position, delta) * FLEE
 			_cover_t -= delta
 			if _cover_t <= 0.0:
 				_cover_t = COVER_EVERY
 				cover_at = _find_cover()
 			if cover_at != Vector2.INF:
 				return _go(cover_at, speed, delta) if global_position.distance_to(cover_at) > 8.0 else Vector2.ZERO
-			if dist > FAR or not can_see:
-				return _go(target.global_position, speed, delta)
+			if gap > FAR or not (can_see if beside == target else sees(beside.global_position)):
+				return _go(beside.global_position, speed, delta)
 		"windup":
 			if dist > 0.01:
 				facing = to_p / dist
@@ -105,7 +113,7 @@ func _fight(delta: float) -> Vector2:
 func _find_cover() -> Vector2:
 	if pack == null or pack.cover.is_empty() or target == null:
 		return Vector2.INF
-	var from: Vector2 = target.global_position
+	var from: Vector2 = threat.closest(self).global_position
 	var best := Vector2.INF
 	var best_d := COVER_FAR
 	for c in pack.cover:
@@ -147,6 +155,7 @@ func _throw() -> void:
 	r.by = self
 	get_parent().add_child(r)
 	Sfx.play(self, "swing", -9.0, 1.4 if not elite else 0.8)
+	Sounds.foe(self, "attack")
 
 
 ## Its pebble or rock came down on nobody (rock.gd tells it): it is Open for a moment (the Striker's word).

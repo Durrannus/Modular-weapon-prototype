@@ -59,11 +59,11 @@ const MOVE_NAMES := {"slash": "slash", "overhead": "overhead",
 	"bolt": "bolt", "burst": "burst", "spray": "spray", "orb": "orb"}
 
 ## A broadsword's damage in each metal. Wood, tin and iron are Darren's lab, 24 Nov (version 57; were 5, 8 and 11).
-## Copper and bronze are Claude's (version 103): a tenth and a quarter over tin. The Bible's "each adds about a
-## quarter" from tin would put bronze (7.8) over the test kit's iron.
-static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 5.5, "bronze": 6.25, "iron": 7.0}
-## (Copper and bronze since version 103, Claude's: between Darren's tin and iron, about an eighth a step. The Bible's
-## "about a quarter a step" would put bronze above iron at Darren's numbers.)
+## Copper and bronze are Claude's: a fifth and nearly a half over tin (version 158; a tenth and a quarter from version
+## 103, 5.5 and 6.25), because Darren wants a boss very hard in tin, hard in copper and tricky in bronze, through what
+## you wear and wield. IRON IS BELOW BRONZE FOR NOW: it is only in the test arena, and gets its own number when its
+## biome is built.
+static var METALS := {"wood": 3.0, "tin": 5.0, "copper": 6.0, "bronze": 7.25, "iron": 7.0}
 
 ## In the prototype every iron shape has two slots: slots come from a blade's
 ## tier, never from its shape.
@@ -720,7 +720,8 @@ static func metal_of(id: String) -> String:
 # first. The entry has "found" (its rarity), "base", "metal", "roll", "effect" and "art" (which approved picture:
 # "<base>@<look>").
 # A found main part has its shape. A found grip has a lean (LEANS) and a found pommel-type part one small stat (STAT):
-# what they give grows with the hidden metal (bronze gives the whole number) and the roll; a lean's cost does not.
+# what they give grows with the hidden metal (FOUND_SHARE: bronze gives the whole number) and the roll; a lean's cost
+# does not.
 # Every number here is Claude's unless the plan gave it (the elements' quarter, the tenths, the seats).
 
 ## kind: its weapon. part: "head", "grip" or "butt". A head has its shape, a grip its lean ("heavy" is the plan's
@@ -810,6 +811,9 @@ static var STAT := {"crit": 0.05, "crit_damage": 0.15, "speed": 0.05, "reach": 0
 ## Bible's "a fixed bonus that grows with the metal".
 static var FIT_SPEED := {"tin": 0.0, "copper": 0.02, "bronze": 0.04}
 static var FIT_CRIT := {"tin": 0.0, "copper": 0.01, "bronze": 0.02}
+## How much of a lean or a stat a found part of each hidden metal gives. (The metals' damage against bronze's until
+## version 158; kept as it was then, so harder-hitting bronze did not make tin and copper finds give less.)
+const FOUND_SHARE := {"tin": 0.8, "copper": 0.88, "bronze": 1.0}
 ## An epic's suffix (Darren's: Stone, Wind, Might, Haste, the Anchor, Restlessness, Grit, Plenty, Precision, Fury,
 ## Swiftness; the rest Claude's).
 const EFFECT_NAMES := {"earth": "of Stone", "wind": "of Wind", "damage": "of Might",
@@ -935,7 +939,7 @@ static func found_mods(e: Dictionary) -> Dictionary:
 	var b: Dictionary = BASES.get(str(e.get("base", "")), {})
 	if b.is_empty() or str(b["part"]) == "head":
 		return out
-	var k := float(METALS.get(str(e.get("metal", "bronze")), METALS["bronze"])) / float(METALS["bronze"]) * (1.0 + float(e.get("roll", 0.0)))
+	var k := float(FOUND_SHARE.get(str(e.get("metal", "bronze")), 1.0)) * (1.0 + float(e.get("roll", 0.0)))
 	for key in (LEANS.get(str(b.get("lean", "")), {}) as Dictionary):
 		var v := float(LEANS[b["lean"]][key])
 		out[key] = v * k if v > 0.0 else v
@@ -959,7 +963,7 @@ static func made_mods(e: Dictionary) -> Dictionary:
 
 
 ## A found main part's strength as one number to compare by: its hidden metal's, its roll and Might counted in. (A
-## crafted tin part is 5, a bronze one 6.25.)
+## crafted tin part is 5, a bronze one 7.25.)
 static func power_of(e: Dictionary) -> float:
 	var k := float(METALS.get(str(e.get("metal", "")), 0.0)) * (1.0 + float(e.get("roll", 0.0)))
 	return k * (1.0 + MIGHT) if str(e.get("effect", "")) == "damage" else k

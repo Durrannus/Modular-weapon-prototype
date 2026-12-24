@@ -65,7 +65,7 @@ func _fight(delta: float) -> Vector2:
 			if mode_t <= 0.0:
 				_set_mode("snap", SNAP)
 				bitten = false
-				Sfx.play(self, "swing", -16.0, 1.9)
+				Sounds.say(self, "mite_snap")
 			return Vector2.ZERO
 		"snap":
 			if not bitten:

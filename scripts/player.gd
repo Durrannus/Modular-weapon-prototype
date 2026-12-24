@@ -1,5 +1,6 @@
 extends CharacterBody2D
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const WeaponBuild := preload("res://scripts/weapon/weapon_build.gd")
 ## The player: movement, dodge, aiming, and running the combo the weapon build
 ## produced. Each combo step is one move (slash, stab, lunge, spin, overhead).
@@ -30,6 +31,7 @@ const Arrow := preload("res://scripts/arrow.gd")
 const Words := preload("res://scripts/fx/words.gd")
 const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const SpriteOnce := preload("res://scripts/fx/sprite_once.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -55,7 +57,7 @@ const FINISHER_RECOVERY := 0.1   # short pause after the finisher, so holding ke
 static var DODGE_SPEED := 620.0
 static var DODGE_TIME := 0.15
 static var DODGE_MAX_CHARGES := 1
-static var DODGE_REFILL := 2.0      # seconds per charge (Darren's lab, version 57; was 0.8)
+static var DODGE_REFILL := 8.0      # seconds per charge (Darren, 23 December: "you just spam dodge to move fast", "Put like 8 seconds"; was 2.0)
 
 ## The bow's quiver (the Bible, 1 December; version 107): shots before it must reload, and how long a reload takes.
 ## Each plain shot takes one (a Recurve's double shot is one shot); runes take none. 0 shots: no quiver at all.
@@ -202,7 +204,13 @@ var roles = null                # the Highlands' role trees (scripts/highlands/l
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
 var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
-var face_dir := Vector2.DOWN   # where the body looks
+var face_dir := Vector2.DOWN:  # where the body looks
+	set(way):
+		# (The way the body is seen follows at once, not when it is next drawn: what is put down in front of you goes by
+		# it, and two computers playing together draw at different moments.)
+		face_dir = way
+		facing = _facing_of(way)
+		facing8 = _facing8_of(way)
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
 var character := "crew_a"      # body strips: art/body/<character>_*.png
@@ -318,6 +326,8 @@ var dodge_dir := Vector2.RIGHT
 var dodge_charges := DODGE_MAX_CHARGES
 var last_attack := -9.0          # game_time the last step of a chain began (a found part's quicker dodge after it)
 var dodge_refill := 0.0
+var dodge_back_at := -9.0      # game_time a dodge last came back, and
+var dodge_none_at := -9.0      # game_time the button was last pressed with none left (both only for the HUD's pip)
 var invuln := 0.0
 var anim_move := ""
 var anim_dir := Vector2.RIGHT
@@ -362,6 +372,7 @@ var trail_te := -1.0                # step time of the last trail sample
 # Swing path runes
 const REPEAT_GAP := 0.16      # Twice: the second go comes this long after the first
 var game_time := 0.0
+var hounds_due := 0.0         # no hound begins a lunge at this player before this game_time (hound.gd, TURNS)
 var rune_queue: Array = []    # [{at, effect, size, power, hits}]
 var slot_flash := {}          # slot index -> game_time it last fired
 var last_kill_pos := Vector2.ZERO
@@ -672,6 +683,8 @@ func _physics_process(delta: float) -> void:
 	invuln = maxf(invuln - delta, 0.0)
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	game_time += delta
+	# (Counted in the tick, not as it is drawn: the enemies ask it.)
+	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
 	_run_rune_queue()
 	_run_shards()
 	_run_leap()
@@ -835,26 +848,29 @@ func _gift(what: String) -> float:
 	return gear.gift(self, what) if gear != null else 0.0
 
 
-## How many dodges in a row this player has: one more with the bronze-studded leggings.
+## How many dodges in a row this player has: what is worn may give more (nothing does now).
 func dodge_most() -> int:
 	return DODGE_MAX_CHARGES + int(_gift("dodges"))
 
 
-## How fast a dodge goes: as long as ever, so with the bronze legplates it goes further.
+## How fast a dodge goes: as long as ever, so whatever makes it faster makes it go further (nothing does now).
 func dodge_pace() -> float:
 	return DODGE_SPEED * (1.0 + _gift("dodge_far"))
 
 
 func _update_dodge(delta: float, move: Vector2) -> void:
 	if dodge_charges > dodge_most():
-		dodge_charges = dodge_most()      # (the leggings were taken off)
+		dodge_charges = dodge_most()      # (what gave the other was taken off)
 	if dodge_charges < dodge_most():
 		dodge_refill += delta * (gear.dodge_speed(self) if gear != null else 1.0) * _dodge_after()      # (the Tinker's Thimble)
 		if dodge_refill >= DODGE_REFILL:
 			dodge_refill = 0.0
 			dodge_charges += 1
+			dodge_back_at = game_time
 	if input.dash_pressed and interact_ready and use_on_dodge and input.using_pad:
 		return
+	if input.dash_pressed and not frozen and dodge_charges <= 0 and dodge_timer <= 0.0:
+		dodge_none_at = game_time
 	if input.dash_pressed and not frozen and dodge_charges > 0 and dodge_timer <= 0.0:
 		dodge_charges -= 1
 		dodge_refill = 0.0
@@ -877,6 +893,7 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		_spectre_dodge()
 		_dust(global_position + FEET)
 		Sfx.play(self, "dodge", -12.0)
+		Sounds.body(self, "dodge")
 		_trigger("dodge", [])
 		_dodge_counts()
 
@@ -1230,6 +1247,7 @@ func _do_move(move: String) -> void:
 
 	Sfx.play(self, "swing", -14.0, (0.55 if _is_hammer() else 1.0) / _heft())
 	var finisher := current_step == _steps().size() - 1 and _steps().size() > 1
+	Sounds.swung(self, finisher)
 	if _is_hammer() and not finisher:
 		# Every blow of a hammer is felt, not only the last.
 		shake = maxf(shake, (5.0 if hits > 0 else 2.0) * _heft())
@@ -3830,6 +3848,7 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 	if gear != null:
 		gear.dealt(self)      # (the Hearthstone Pebble warms only out of the fight)
 	unique_fx.hitting(e)
+	Threat.dealer = self          # (threat.gd: who hurt it)
 	if "last_hit_by" in e:
 		e.last_hit_by = self      # (whose kill it is, if this is the blow that kills it)
 	# What this hit counts for against a brute's shield (version 130, the Bible: any weapon hit 1, a hammer's finisher
@@ -4016,6 +4035,7 @@ func dodge_back() -> void:
 	if dodge_charges < dodge_most():
 		dodge_charges += 1
 		dodge_refill = 0.0
+		dodge_back_at = game_time
 
 
 func _flash_effect(effect: int) -> void:
@@ -4151,6 +4171,7 @@ func _shed_whirlwinds(size: float, power: float, col: Color, ghost := false) -> 
 	for d: Vector2 in _split_dirs(aim_dir, TAU / 3.0):
 		var w := RuneFx.new()
 		w.kind = "spin"
+		w.by = self
 		w.dir = d
 		w.spin_side = 1.0 if swing_side <= 0.0 else -1.0
 		w.size = 78.0 * float(weapon.get("reach", 1.0)) * size * SwingBuild.SPLIT_SIZE * 0.5
@@ -4277,6 +4298,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			for d: Vector2 in (_split_dirs(aim_dir) if split else [aim_dir]):
 				var w := RuneFx.new()
 				w.kind = "wave"
+				w.by = self
 				w.dir = d
 				w.size = size * (SwingBuild.SPLIT_SIZE if split else 1.0)
 				w.color = col
@@ -4455,6 +4477,7 @@ func _fire_rune_now(q: Dictionary) -> void:
 			var side := hold_side if held else -swing_side
 			var w := RuneFx.new()
 			w.kind = "spin"
+			w.by = self
 			w.dir = start
 			w.spin_side = side
 			w.size = 78.0 * float(weapon.get("reach", 1.0)) * size
@@ -5120,6 +5143,7 @@ func _run_leap() -> void:
 		for d: Vector2 in _split_dirs(dir, TAU / 3.0):
 			var w := RuneFx.new()
 			w.kind = "wave"
+			w.by = self
 			w.dir = d
 			w.size = size * SwingBuild.SPLIT_SIZE
 			w.color = col
@@ -5413,6 +5437,7 @@ func _steam(target, dmg: float) -> void:
 
 ## Something of this player's has hurt an enemy (a rune's hit, which does not go through _hit_enemy()).
 func _dealt() -> void:
+	Threat.dealer = self
 	if gear != null:
 		gear.dealt(self)
 
@@ -5480,7 +5505,8 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	invuln = 0.8
 	hurt_flash = 0.12
 	shake = maxf(shake, 7.0)
-	Sfx.play(self, "hurt", -5.0)
+	if hp > 0.0:
+		Sounds.body(self, "hurt")
 	var away := Vector2.UP
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
@@ -5514,11 +5540,13 @@ func take_share(amount: float) -> void:
 ## leave them on 1 health instead.
 func _fall() -> void:
 	if roles != null and roles.unbroken(self):
+		Sounds.body(self, "hurt")
 		hp = 1.0      # (and untouchable for a moment: levels.gd's unbroken() sees to it)
 		hurt_vel = Vector2.ZERO
 		return
 	hp = 0.0
 	fell_at = global_position
+	Sounds.body(self, "down")
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()
@@ -5554,9 +5582,6 @@ func get_up(at: Vector2 = Vector2.INF, hp_frac := 1.0) -> void:
 
 
 func _process(delta: float) -> void:
-	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
-	facing = _facing_of(face_dir)
-	facing8 = _facing8_of(face_dir)
 	# Behind the body when facing away, or when the hand is above the body's centre.
 	weapon_group.show_behind_parent = facing8 in ["up", "up_left", "up_right", "left"]
 	weapon_group.visible = not is_down and rise_timer <= 0.0

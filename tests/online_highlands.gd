@@ -1,0 +1,1257 @@
+extends SceneTree
+## Two copies of the game in the same Highlands world over the network, each with a pretend player who walks, digs, fells,
+## gathers, fights with all four weapons and opens chests. Proves that the two games stay the same (see tests/online_highlands.sh):
+##   godot --headless --path . -s tests/online_highlands.gd -- net=host port=24611 minutes=10
+##   godot --headless --path . -s tests/online_highlands.gd -- net=join port=24611 minutes=10
+## Extras:  world=/file.json   the host's world (a save); without it a new one, seed=424242
+##          char=/file.json    this copy's character (a save); without it a new one
+##          minutes=10         how long to play (game time)
+##          dump=/file         every checksum and what went into it
+##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
+##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
+##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
+##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
+##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
+## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
+## goes to both computers like any other (`test_go`).
+
+const Session := preload("res://scripts/net/session.gd")
+const Net := preload("res://scripts/net/net.gd")
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Nav := preload("res://scripts/highlands/nav.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const Tools := preload("res://scripts/highlands/tools.gd")
+const State := preload("res://tests/online_state.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const Pieces := preload("res://scripts/highlands/build_pieces.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Debug := preload("res://tests/bot/debug.gd")
+const Sounds := preload("res://scripts/sounds.gd")
+const TILE := 32.0
+const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
+
+var session
+var g
+var me := 0
+var role := "host"
+var port := 24611
+var minutes := 10.0
+var slow := 0
+var seed_ := 424242
+var world_file := ""
+var char_file := ""
+var state
+var wait_frames := 0
+var linger := -1
+var result_ok := false
+var started := 0
+var rng := RandomNumberGenerator.new()
+var done := {}                 # what this pretend player did: name -> how often
+var over := false
+var screens := false            # the player who lives on the screens (`_screens`)
+var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
+var with_events := false        # the land's events, one after the other (`_events`)
+var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
+
+
+func _initialize() -> void:
+	var dump_path := ""
+	var drop := 0.0
+	var lag := 0
+	for a in OS.get_cmdline_user_args():
+		var kv := a.split("=", true, 1)
+		var v := kv[1] if kv.size() > 1 else ""
+		match kv[0]:
+			"net": role = v
+			"port": port = int(v)
+			"minutes": minutes = float(v)
+			"slow": slow = int(v)
+			"seed": seed_ = int(v)
+			"world": world_file = v
+			"char": char_file = v
+			"dump": dump_path = v
+			"state": state = State.new(v)
+			"screens": screens = true
+			"boss": bosses = Array(v.split(","))
+			"events": with_events = true
+			"drop": drop = float(v)
+			"lag": lag = int(v)
+	me = 0 if role == "host" else 1
+	session = Session.new()
+	session.port = port
+	session.use_router = false
+	session.test_drop = drop
+	session.test_lag = lag
+	session.character = _read(char_file) if char_file != "" else {"id": "character_%d" % (me + 1), "name": "Tester %d" % (me + 1)}
+	root.add_child(session)
+	Net.session = session
+	if dump_path != "":
+		session.dump = FileAccess.open(dump_path, FileAccess.WRITE)
+	session.start_game.connect(_make_game)
+	session.ended.connect(func(reason):
+		if linger < 0:
+			print("FAIL: the session ended early: %s" % reason)
+			quit(1))
+	physics_frame.connect(_lobby)
+
+
+func _read(path: String) -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not d is Dictionary:
+		print("FAIL: could not read %s" % path)
+		quit(1)
+		return {}
+	return d
+
+
+func _lobby() -> void:
+	if slow > 0:
+		OS.delay_msec(slow)
+	if linger >= 0:
+		if Time.get_ticks_msec() >= linger:
+			quit(0 if result_ok else 1)
+		return
+	if session.playing:
+		return
+	if session.peer == null and session.error == "":
+		if role == "host":
+			session.host()
+		else:
+			session.join("127.0.0.1")
+	if session.error != "":
+		print("FAIL: %s" % session.error)
+		quit(1)
+		return
+	if role == "host" and session.linked and not session.their_character.is_empty():
+		wait_frames += 1
+		if wait_frames == 60:
+			print("[%s] ping %.1f ms, delay %d ticks" % [role, session.ping_ms, session.pick_delay()])
+			var w := _read(world_file) if world_file != "" else {"id": "world_1", "name": "Trial", "seed": seed_, "unsaved": true}
+			if screens and world_file == "":
+				# (Everybody who has a screen is at home: Pip and his shop, the smith's reforging, three lit waystones.)
+				w = {"id": "world_1", "name": "Screens", "seed": seed_, "land": WorldGen.GEN, "stations": 2,
+					"folk": {"pip": 3, "room": -1, "kept_open": true, "stones": ["quarry", "watchpost", "scrapyard"], "found": ["watch"]},
+					"errands": {"tongs": "given", "sold": 0, "sewn": false, "told": []}}
+			session.start("highlands", w)
+
+
+func _make_game(_mode: String) -> void:
+	started = Time.get_ticks_msec()
+	g = load("res://scripts/highlands/highlands.gd").new()
+	g.inputs = [PlayerInput.make("net"), PlayerInput.make("net")]
+	g.world_save = session.payload["world"]
+	g.characters = session.payload["characters"]
+	g.test_hook = _ordered
+	root.add_child(g)
+	session.attach(g)
+	session.local = PlayerInput.make("script")
+	session.local.tools = true
+	session.local.using_pad = me == 1       # player one plays with the mouse, player two on a controller
+	rng.seed = 100 + me
+	print("[%s] playing as player %d in world %d, delay %d ticks, %.1f s to open" % [role, me + 1, g.world_seed, session.delay, float(Time.get_ticks_msec() - started) / 1000.0])
+	started = Time.get_ticks_msec()
+	session.sampling.connect(_watch)
+	if with_events:
+		_events()
+	elif not bosses.is_empty():
+		_bosses()
+	elif screens:
+		_screens()
+	else:
+		_life()
+
+
+func _watch() -> void:
+	if over:
+		return
+	_listen()
+	if state != null and session.tick % 20 == 0:
+		state.take(session.tick, g)
+	if session.desynced and state == null:
+		over = true
+		_report(false)
+		return
+	if session.tick >= int(minutes * 3600.0):
+		over = true
+		_report(true)
+
+
+# --- The pretend player ---------------------------------------------------------------
+
+func _count(what: String, n := 1) -> void:
+	done[what] = int(done.get(what, 0)) + n
+
+
+## The next tick, with nothing pressed yet.
+func _step() -> void:
+	await session.sampling
+	var l = session.local
+	l.move = Vector2.ZERO
+	l.stick_aim = Vector2.ZERO
+	l.attack_held = false
+	l.attack_pressed = false
+	l.dash_pressed = false
+	l.interact_pressed = false
+	l.reload_pressed = false
+	l.ability_held = [false, false, false]
+	l.ability_pressed = [false, false, false]
+	l.tool_next_pressed = false
+	l.tool_prev_pressed = false
+	l.weapon_pressed = false
+	l.back_pressed = false
+	l.slot_pick = -1
+	# (A press beside the door by the cave opens the forge: whoever did not mean to go there leaves it again.)
+	if g.build_menu.is_open and not over and session.tick % 40 == 0:
+		_count("left the forge")
+		g.build_menu._really_close()
+	# (And any other screen that a stray press opened: whoever has one open stands still.)
+	if not screens and not fiddling and not over and session.tick % 120 == 0:
+		var now := _open_now()
+		if not now.is_empty() and now[1] != null:
+			_count("shut by itself: " + str(now[0]))
+			_key(now[1], KEY_ESCAPE)
+
+var fiddling := false
+
+
+func _me():
+	return g.players[me]
+
+
+var heard := {}                 # the recorded sounds this copy played: name -> how often (it plays only what its own player hears)
+var _ringing := {}
+var _off := 0                   # ticks on end it has listened from somewhere else than its own player's place
+var _off_most := 0
+
+
+## Whether this copy hears with its own player's ears, and what it has played (scripts/sounds.gd).
+func _listen() -> void:
+	var who = g.room.doubles.get(me, g.players[me]) if g.room != null else g.players[me]
+	if is_instance_valid(who):
+		_off = 0 if Sounds.ears.size() == 1 and (Sounds.ears[0] as Vector2).distance_to(who.global_position) < 2.0 * TILE else _off + 1
+		_off_most = maxi(_off_most, _off)
+	var now := {}
+	for crowd in Sounds._on:
+		for p in Sounds._on[crowd]:
+			if is_instance_valid(p):
+				now[p.get_instance_id()] = true
+				if not _ringing.has(p.get_instance_id()):
+					var name := str(p.get_meta("sound", "?"))
+					heard[name] = int(heard.get(name, 0)) + 1
+	_ringing = now
+
+
+func _aim(at: Vector2) -> void:
+	var to: Vector2 = at - _me().global_position
+	session.local.aim_offset = to
+	if me == 1:
+		session.local.stick_aim = to.normalized()
+
+
+## A card or somebody speaking, and falling: nothing else until it is over.
+func _busy() -> bool:
+	if g.ui.busy():
+		if session.tick % 40 == me * 20:
+			session.local.attack_pressed = true
+		return true
+	return _me().is_down or _me().frozen
+
+
+func _rest(ticks: int) -> void:
+	for k in ticks:
+		await _step()
+		if _busy():
+			pass
+
+
+func _walk_to(to: Vector2, near := 10.0, limit := 900) -> bool:
+	var way: PackedVector2Array = g.foes.nav.path(_me().global_position, to)
+	if way.is_empty():
+		return false
+	way.append(to)
+	var k := 1
+	var best := INF
+	var since := 0
+	var ticks := 0
+	while not over and ticks < limit:
+		await _step()
+		ticks += 1
+		if _busy():
+			continue
+		var at: Vector2 = _me().global_position
+		if at.distance_to(to) <= near:
+			return true
+		while k < way.size() - 1 and at.distance_to(way[k]) < 12.0:
+			k += 1
+		if at.distance_to(to) < best - 4.0:
+			best = at.distance_to(to)
+			since = 0
+		since += 1
+		if since % 150 > 125:
+			session.local.move = (way[k] - at).normalized().orthogonal() * (1.0 if since % 300 > 150 else -1.0)
+			continue
+		if since % 150 == 0:
+			way = g.foes.nav.path(at, to)
+			if way.is_empty():
+				return false
+			way.append(to)
+			k = 1
+		if since > 500:
+			return false
+		session.local.move = (way[k] - at).normalized()
+		_aim(way[k])
+		if rng.randf() < 0.004:
+			session.local.dash_pressed = true
+	return false
+
+
+## Moves this player (a test command, on both computers on the same tick).
+func _go(at: Vector2) -> void:
+	Net.command(["test_go", at.x, at.y])
+	await _rest(30)
+
+
+## Whoever went down to the forge's room by a press beside its door comes up again.
+func _up() -> void:
+	if over or not g.room.doubles.has(me):
+		return
+	_count("up from the room again")
+	await _walk_below(g.room.spots[3]["at"] + Vector2(0, 10))
+	for k in 40:
+		await _step()
+		session.local.interact_pressed = k == 2
+
+
+func _tool(id: String) -> bool:
+	await _up()
+	for k in 12:
+		if g.tools.tool_of(me) == id:
+			return true
+		await _step()
+		if _busy():
+			continue
+		if me == 0:
+			session.local.slot_pick = 1 + ["pickaxe", "axe", "mallet"].find(id)
+		else:
+			session.local.tool_next_pressed = k % 2 == 0
+		await _rest(8)
+	return g.tools.tool_of(me) == id
+
+
+func _weapon() -> void:
+	await _up()
+	for k in 6:
+		if g.tools.weapon_in_hand(me):
+			return
+		await _step()
+		if me == 0:
+			session.local.slot_pick = 0
+		else:
+			session.local.weapon_pressed = true
+		await _rest(8)
+
+
+func _work(at: Vector2, finished: Callable, limit := 900) -> bool:
+	for k in limit:
+		await _step()
+		if over or finished.call():
+			return finished.call()
+		if _busy():
+			continue
+		_aim(at)
+		session.local.attack_held = true
+		session.local.attack_pressed = k % 60 == 0
+	return false
+
+
+func _face(kind: int, far := 45) -> Array:
+	var m: LandMap = g.map
+	var nav = g.foes.nav
+	var from: Vector2 = _me().global_position
+	var c := Nav.tile_of(from)
+	var found: Array = []
+	for r in range(1, far):
+		for j in range(-r, r + 1):
+			for i in range(-r, r + 1):
+				if maxi(absi(i), absi(j)) != r:
+					continue
+				var t := c + Vector2i(i, j)
+				if m.kind(t.x, t.y) != kind or m.fixed(t.x, t.y):
+					continue
+				for d: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+					if nav.is_free(t + d) and nav.steps(from, Nav.middle_of(t + d)) >= 0:
+						found.append([t, t + d])
+						break
+		if found.size() >= 4:
+			break
+	return found[rng.randi() % found.size()] if not found.is_empty() else []
+
+
+func _mine(kind: int, name: String) -> void:
+	var f := _face(kind)
+	if f.is_empty() or not await _walk_to(Nav.middle_of(f[1]), 6.0) or not await _tool("pickaxe"):
+		return
+	var tile: Vector2i = f[0]
+	if await _work(Nav.middle_of(tile), func(): return g.map.kind(tile.x, tile.y) != kind):
+		_count("mined " + name)
+
+
+func _fell() -> void:
+	var from: Vector2 = _me().global_position
+	var picks: Array = []
+	for t in g.map.things:
+		if Tools.thing_class(t) == "pine":
+			var foot := Vector2(float(t["x"]), float(t["y"])) * 2.0
+			if foot.distance_to(from) < 40.0 * TILE:
+				picks.append([foot.distance_squared_to(from), t, foot])
+	picks.sort_custom(func(a, b): return a[0] < b[0])
+	for pk in picks.slice(me * 2, me * 2 + 4):
+		for d: Vector2i in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
+			var s := Nav.tile_of(pk[2]) + d
+			if g.foes.nav.is_free(s) and g.foes.nav.steps(from, Nav.middle_of(s)) >= 0:
+				if await _walk_to(Nav.middle_of(s), 6.0) and await _tool("axe"):
+					if await _work(pk[2] - Vector2(0, 8), func(): return not g.map.things.has(pk[1])):
+						_count("trees felled")
+				return
+
+
+## The nearest thing in reach that this player would use is this chest: then the button opens it.
+func _chest() -> void:
+	var from: Vector2 = _me().global_position
+	var best := -1
+	var best_d := INF
+	for k in g.loot.chests.size():
+		var c: Dictionary = g.loot.chests[k]
+		if int(c["state"]) != 0 or bool(c["veiled"]) or bool(c["gone"]) or bool(c["store"]) or tried.has(k):
+			continue
+		var d: float = from.distance_to(c["plan"]["foot"] * 2.0)
+		if d < best_d:
+			best_d = d
+			best = k
+	if best < 0:
+		return
+	tried[best] = true
+	var foot: Vector2 = g.loot.chests[best]["plan"]["foot"] * 2.0
+	var stand := Vector2.INF
+	for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, -1)]:
+		var s := Nav.tile_of(foot - Vector2(0, 4)) + d
+		if g.foes.nav.is_free(s):
+			stand = Nav.middle_of(s)
+			break
+	if stand == Vector2.INF:
+		return
+	if best_d > 30.0 * TILE:
+		await _go(_near(stand, 7))
+	if not await _walk_to(stand, 10.0):
+		return
+	for k in 40:
+		await _step()
+		if _busy():
+			continue
+		if int(g.loot.chests[best]["state"]) != 0:
+			_count("chests opened")
+			await _rest(60)
+			if not screens:
+				await _empty()
+			return
+		session.local.interact_pressed = k % 10 == 0
+
+var tried := {}
+
+
+## Everything out of the chest that is open, and the chest shut (whoever has a screen open walks nowhere).
+func _empty() -> void:
+	for code in [KEY_Q, KEY_ESCAPE, KEY_ESCAPE, KEY_ESCAPE]:
+		if g.packs.is_open(me):
+			_key(g.packs, code)
+			await _rest(16)
+	if g.packs.is_open(me):
+		_count("the chest did not shut")
+
+
+func _near(home: Vector2, tiles: int) -> Vector2:
+	var nav = g.foes.nav
+	var c := Nav.tile_of(home)
+	for r in range(tiles, tiles + 6):
+		for k in 16:
+			var a := float(k) * TAU / 16.0 + rng.randf() * 0.2
+			var t := c + Vector2i(roundi(cos(a) * r), roundi(sin(a) * r))
+			if nav.is_free(t):
+				var s: int = nav.steps(Nav.middle_of(t), home)
+				if s >= 0 and s <= r * 2:
+					return Nav.middle_of(t)
+	return home
+
+
+func _gather() -> void:
+	var from: Vector2 = _me().global_position
+	var best = null
+	var best_d := 30.0 * TILE
+	for t in g.map.things:
+		if str(t["n"]).begins_with("heather"):
+			var foot := Vector2(float(t["x"]), float(t["y"])) * 2.0
+			if foot.distance_to(from) < best_d and not g.map.is_picked(int(t["x"]), int(t["y"])):
+				best_d = foot.distance_to(from)
+				best = [t, foot]
+	if best == null:
+		return
+	if await _walk_to(best[1] + Vector2(0, 14), 12.0):
+		await _tool("mallet")
+		if await _work(best[1] - Vector2(0, 4), func(): return g.map.is_picked(int(best[0]["x"]), int(best[0]["y"])), 200):
+			_count("plants gathered")
+
+
+func _fight(kinds: Array, weapon: String, with_friend: bool) -> void:
+	var best := -1
+	var best_d := INF
+	# (Together: both pick the group nearest the cave. Apart: the second player's is the next one out.)
+	var picks: Array = []
+	for i in g.foes.plan.size():
+		var e: Dictionary = g.foes.plan[i]
+		if not str(e["what"]) in kinds or e.has("room") or g.foes.quiet.has(i) or (g.foes.fallen.get(i, {}) as Dictionary).size() >= (e["members"] as Array).size() or fought.has(i):
+			continue
+		picks.append([((e["home"] as Vector2) * TILE).distance_to(g.map.spawn * TILE), i])
+	picks.sort_custom(func(a, b): return a[0] < b[0])
+	if picks.is_empty():
+		return
+	best = picks[mini(0 if with_friend else me, picks.size() - 1)][1]
+	fought[best] = true
+	var home: Vector2 = (g.foes.plan[best]["home"] as Vector2) * TILE
+	await _go(_near(home, 9 + me))
+	for k in 5:
+		if str(g.builds[me].weapon()) == weapon:
+			break
+		Net.command(["weapon"])
+		await _rest(20)
+	await _weapon()
+	_count("fights")
+	var t := 0
+	var way := PackedVector2Array()
+	var dodge := 0
+	var keep: Array = KEEP[weapon]
+	while not over and t < 60 * 50:
+		await _step()
+		t += 1
+		if _busy():
+			if _me().is_down:
+				_count("falls")
+				await _rest(200)
+				return
+			continue
+		var at: Vector2 = _me().global_position
+		var target = null
+		var near := 700.0
+		for e in g.foes.all():
+			if is_instance_valid(e) and not e.dead and e.global_position.distance_to(at) < near:
+				near = e.global_position.distance_to(at)
+				target = e
+		if target == null:
+			if t > 300:
+				break
+			continue
+		var to: Vector2 = target.global_position - at
+		_aim(target.global_position)
+		if to.length() > keep[1]:
+			if t % 30 == 0 or way.is_empty():
+				way = g.foes.nav.path(at, target.global_position)
+			while way.size() > 1 and at.distance_to(way[0]) < 14.0:
+				way.remove_at(0)
+			session.local.move = (way[0] - at).normalized() if not way.is_empty() else to.normalized()
+		elif to.length() < keep[0]:
+			session.local.move = -to.normalized() * 0.8
+		else:
+			session.local.move = to.normalized().orthogonal() * 0.35
+		dodge -= 1
+		var mode = target.get("mode")
+		if dodge <= 0 and near < 80.0 and str(mode) in ["windup", "crouch", "lunge", "swing", "charge"] and rng.randf() < 0.3:
+			session.local.dash_pressed = true
+			session.local.move = -to.normalized().rotated(0.6)
+			dodge = 60
+		if to.length() < keep[1] + 40.0:
+			session.local.attack_held = t % 8 < 3
+			session.local.attack_pressed = t % 8 == 0
+		for b in 3:
+			var beat := (t + b * 90 + me * 37) % 270
+			session.local.ability_pressed[b] = beat == 60
+			session.local.ability_held[b] = beat >= 60 and beat < 130
+	if not over:
+		_count("fights won")
+
+var fought := {}
+
+
+## Something is said to this player alone: they stand still for it and put it away, and the other one is never held.
+func _said() -> void:
+	if g.ui.busy():
+		return
+	Net.command(["test_say"])
+	var seen := false
+	for k in 240:
+		await _step()
+		if not seen and g.ui.busy() and g.ui.whose == 1 - me:
+			_count("the other one was spoken to first")
+			return
+		if g.ui.busy() and g.ui.whose == me:
+			seen = true
+			# (The other one may be held by something of their own: a boss's fist, the forge, its room, a journey.)
+			var o := 1 - me
+			var own: bool = str(g.players[o].carried) != "" or g.is_forging(o) or g.room.holds(o) or g.folk.travelling(o)
+			if not _me().frozen or g.players[o].frozen and not own:
+				print("FAIL: a line said to player %d holds %s" % [me + 1, "nobody" if not _me().frozen else "the other one too"])
+				over = true
+				_report(false)
+				return
+			session.local.attack_pressed = k % 20 == 0
+		elif seen:
+			_count("lines put away")
+			return
+	print("FAIL: the line said to player %d never went (up %s, to %d; a screen open here: %s; line %d of %d, %d letters)" % [me + 1, g.ui.busy(), g.ui.whose, _screen_names(), g.ui.line_i, g.ui.lines.size(), int(g.ui.typed)])
+	over = true
+	_report(false)
+
+
+## Which screens are open on this computer, by name (for a complaint that says why).
+func _screen_names() -> String:
+	var out: Array = []
+	for name in ["build_menu", "pause_menu", "packs", "charts", "hall"]:
+		var it = g.get(name)
+		var open = it.get("is_open") if it != null else null
+		if (open is bool and open) or (it != null and it.has_method("is_open") and (it.is_open(me) if it == g.packs else it.is_open())):
+			out.append(name)
+	for row in [["the shop", g.folk.shop], ["the waystones", g.waystones.screen], ["a station", g.stations.screen], ["the smith", g.errands.smith.screen]]:
+		if row[1] != null and row[1].is_open:
+			out.append(row[0])
+	return ", ".join(out) if not out.is_empty() else ("something" if session.menu_open() else "none")
+
+
+## A round of everything, again and again, at each player's own moments.
+func _life() -> void:
+	await _rest(30 + me * 25)
+	var weapons := ["sword", "bow", "hammer", "staff"]
+	var turn := me
+	while not over:
+		await _mine(LandMap.ROCK, "rock")
+		await _said()
+		await _fell()
+		await _chest()
+		await _fight(["goblins", "hounds"], weapons[turn % 4], turn % 2 == 0)
+		await _gather()
+		await _mine(LandMap.TIN, "tin")
+		await _chest()
+		await _fight(["creatures", "wildlife", "hounds"], weapons[(turn + 1) % 4], false)
+		await _mine(LandMap.COPPER, "copper")
+		if turn % 2 == 1:
+			await _go(g.map.spawn * TILE + Vector2(me * 40.0, 0))
+		turn += 1
+		_count("rounds")
+
+
+# --- The player who lives on the screens (version 154) ------------------------------------
+
+const KEYS := [KEY_A, KEY_D, KEY_W, KEY_S, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]
+const Accessories := preload("res://scripts/highlands/accessories.gd")
+const GIFTS := {"coins": 400, "potion": 3, "tin_ore": 40, "copper_ore": 40, "wood": 60, "stone": 60, "tin_bar": 30, "copper_bar": 30, "bronze_bar": 20,
+	"scrap_helm": 1, "scrap_mail": 1, "scrap_boots": 1, "chest": 1, "memory": 60, "passive_blank": 1, "hide_small": 3, "hide_large": 2, "gut": 2}
+const PARTS := ["cliffbone_grip~common~tin~-8", "recurve~rare~bronze~3", "dagger~common~tin~2", "sledge~common~copper~5"]
+var pressed_on := {}           # screen -> how many presses that ask something
+
+
+func _key(screen, code: int) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = true
+	screen._input(e)
+
+
+## What is open on this computer now: [its name, the screen] ([] nothing).
+func _open_now() -> Array:
+	if g.packs.is_open(me):
+		return ["chest" if g.packs.in_chest(me) else "inventory", g.packs]
+	for row in [["station", g.stations.screen], ["smith", g.errands.smith.screen], ["shop", g.folk.shop], ["waystones", g.waystones.screen], ["forge", g.hall]]:
+		if row[1].is_open:
+			return row
+	return ["weapons", null] if g.build_menu.is_open else []
+
+
+const ASKS := {"inventory": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_R, KEY_C, KEY_G, KEY_5, KEY_6, KEY_7], "chest": [KEY_E, KEY_E, KEY_E, KEY_Q],
+	"station": [KEY_E], "smith": [KEY_E], "shop": [KEY_E, KEY_E, KEY_E, KEY_Q, KEY_T], "waystones": [KEY_E], "forge": [KEY_E, KEY_E, KEY_E, KEY_R, KEY_BACKSPACE]}
+
+
+## So many ticks on whatever screen is open: the cursor goes anywhere, and what asks something is pressed as it comes.
+## One screen may lead to the next. Then it is all shut.
+func _fiddle(ticks: int) -> bool:
+	fiddling = true
+	var seen: bool = await _fiddled(ticks)
+	fiddling = false
+	return seen
+
+
+func _fiddled(ticks: int) -> bool:
+	var seen := {}
+	var quiet := 0
+	for t in ticks:
+		await _step()
+		if over:
+			return true
+		var now := _open_now()
+		if now.is_empty():
+			quiet += 1
+			if quiet > 45:
+				break
+			if g.ui.busy() and g.ui.whose in [-1, me]:
+				quiet = 0
+				session.local.attack_pressed = t % 20 == 0
+			continue
+		quiet = 0
+		var name := str(now[0])
+		if not seen.has(name):
+			seen[name] = true
+			_count("opened: " + name)
+		if t % 5 != 0:
+			continue
+		if name == "weapons":
+			_forge_press()
+		elif rng.randf() < 0.55:
+			_key(now[1], KEYS[rng.randi() % KEYS.size()])
+		else:
+			_key(now[1], ASKS[name][rng.randi() % (ASKS[name] as Array).size()])
+			pressed_on[name] = int(pressed_on.get(name, 0)) + 1
+	for k in 20:
+		var now := _open_now()
+		if now.is_empty():
+			break
+		if now[1] == null:
+			g.build_menu._really_close()
+		else:
+			_key(now[1], KEY_ESCAPE)
+		await _rest(14)
+	return not seen.is_empty()
+
+
+## The forge of weapons and runes: a part, a rune or another weapon, as its trays would put it in.
+func _forge_press() -> void:
+	var b = g.draft
+	var owned: Array = g.owned[me] if g.owned[me] is Array else []
+	if owned.is_empty() or g.build_menu.finishing >= 0.0:
+		return
+	pressed_on["weapons"] = int(pressed_on.get("weapons", 0)) + 1
+	var id := str(owned[rng.randi() % owned.size()])
+	if rng.randf() < 0.15:
+		b.take(SwingBuild.WEAPON_ORDER[rng.randi() % 4])
+	elif SwingBuild.FITTINGS.has(id):
+		if SwingBuild.fits(id, b.weapon()) and b.slot_count() > 0 and not id in b.line:
+			b.set_slot(rng.randi() % b.slot_count(), id)
+	else:
+		# (A part of another weapon, or of another place on it, changes nothing.)
+		b.set_blade(id)
+		b.set_grip(id)
+		b.set_pommel(id)
+
+
+## Up to a thing of the land that can be used, by its words, and the button: true if a screen came of it.
+func _visit(text: String, ticks := 260) -> void:
+	for it in g.interactables:
+		if not str(it["text"]).begins_with(text) or not bool(it["can"].call(me)):
+			continue
+		var at: Vector2 = it["at"]
+		var best := Vector2.INF
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var s := Nav.tile_of(at) + Vector2i(x, y)
+				if g.foes.nav.is_free(s) and Nav.middle_of(s).distance_to(at) < float(it["radius"]) - 6.0 and Nav.middle_of(s).distance_to(at) < best.distance_to(at):
+					best = Nav.middle_of(s)
+		if best == Vector2.INF:
+			continue
+		await _go(best)
+		for k in 30:
+			await _step()
+			if not _open_now().is_empty() or g.ui.busy() or g.room.holds(me):
+				break
+			session.local.interact_pressed = k % 15 == 0
+		if g.room.holds(me):
+			await _below()
+		elif not await _fiddle(ticks):
+			_count("nothing opened at: " + text)
+		return
+
+## Down in the forge room: over to one of its things, the button, whatever opens, and up the stairs again.
+func _below() -> void:
+	await _rest(30)
+	_count("down in the room")
+	for turn in 3:
+		if not g.room.doubles.has(me):
+			return
+		var spot: Dictionary = g.room.spots[[0, 1, 2][(turn + me + rounds) % 3]]
+		if not await _walk_below(spot["at"] + Vector2(0, 14)):
+			_count("lost in the room")
+		for k in 16:
+			await _step()
+			if not _open_now().is_empty():
+				break
+			session.local.interact_pressed = k == 2
+		await _fiddle(400)
+	if g.room.doubles.has(me):
+		await _walk_below(g.room.spots[3]["at"] + Vector2(0, 10))
+		for k in 40:
+			await _step()
+			session.local.interact_pressed = k == 2
+		if g.room.holds(me):
+			_count("did not come up")
+
+var rounds := 0
+
+
+## Round the anvil and the braziers: along the free floor below them, and then up.
+func _walk_below(to: Vector2) -> bool:
+	var row := 11.6 * TILE
+	for way in [Vector2(-1.0, row), Vector2(to.x, row), to]:
+		for k in 260:
+			await _step()
+			if over or not g.room.doubles.has(me):
+				return false
+			var at: Vector2 = g.room.doubles[me].global_position
+			var there := Vector2(at.x if way.x < 0.0 else way.x, way.y)
+			if at.distance_to(there) < 9.0:
+				break
+			session.local.move = (there - at).normalized()
+	return g.room.doubles[me].global_position.distance_to(to) < 24.0
+
+
+## A wall with a door in it, a floor, lights and furniture, each player their own (tiles from a corner nothing stands on),
+## the door opened and shut, and then the Builder's Tool taking some of it down again.
+const PLAN := [["wall_wood", 0, 0], ["wall_stone", 2, 0], ["wall_stone", 3, 0], ["door_wood", 1, 0], ["floor_plank", 1, 1],
+	["floor_stone", 2, 1], ["wall_torch", 2, 0], ["tin_lantern", 3, 1], ["chair", 0, 1], ["table", 1, 3], ["bedroll", 3, 2],
+	["workbench", 5, 1], ["bed", 5, 2]]
+
+func _build() -> void:
+	var corner := Vector2i(-1, -1)
+	for k in 400:
+		var c := Vector2i(g.map.spawn) + Vector2i(-12 + (k + me * 57) % 24, 4 + ((k + me * 57) / 24) % 16)
+		if range(24).all(func(n): return g.homes.why_not("wall_wood", c + Vector2i(n % 6, n / 6)) == ""):
+			corner = c
+			break
+	if corner.x < 0:
+		_count("nowhere to build")
+		return
+	Net.command(["test_empty"])
+	var way := []
+	for n in PLAN.size():
+		var id := str(PLAN[n][0])
+		var tile := corner + Vector2i(int(PLAN[n][1]), int(PLAN[n][2]))
+		await _go((Vector2(corner) + Vector2(2.5, 2.5) + (Vector2(2, 1) if n > 9 else Vector2.ZERO)) * TILE)
+		Net.command(["test_give", id, 1])
+		Net.command(["test_bar", id, 4 + n % 4])
+		await _rest(16)
+		for k in 60:
+			await _step()
+			if _busy():
+				continue
+			session.local.slot_pick = 4 + n % 4 if k < 3 else -1
+			_point(tile)
+			session.local.attack_pressed = k % 20 == 12
+			if k > 20 and g.tools.bag_of(me).count(id) == 0:
+				break
+		_count("placed " + id if g.tools.bag_of(me).count(id) == 0 else "not placed " + id)
+	await _visit_at(Vector2(corner) * TILE + Vector2(1.5, 1.2) * TILE)        # the door
+	await _visit_at(Vector2(corner) * TILE + Vector2(5.5, 2.0) * TILE)        # the workbench
+	await _fiddle(60)
+	await _visit_at(Vector2(corner) * TILE + Vector2(3.5, 2.5) * TILE)        # the bedroll (no room to sleep in)
+	if await _tool("mallet"):
+		await _go((Vector2(corner) + Vector2(2.5, 2.5)) * TILE)
+		for k in 160:
+			await _step()
+			if _busy():
+				continue
+			_point(corner + Vector2i(int(PLAN[k / 40][1]), int(PLAN[k / 40][2])))
+			session.local.attack_held = true
+			session.local.attack_pressed = k % 40 == 1
+
+
+## Aims at a tile: the mouse on it, or the stick pushed as far as it is away.
+func _point(tile: Vector2i) -> void:
+	var to: Vector2 = (Vector2(tile) + Vector2(0.5, 0.5)) * TILE - _me().global_position
+	session.local.aim_offset = to
+	if me == 1:
+		session.local.stick_aim = to.normalized() * clampf(0.6 + 0.35 * (to.length() / TILE - 1.0) / 2.0, 0.62, 1.0)
+
+
+func _visit_at(at: Vector2) -> void:
+	await _go(at)
+	for k in 40:
+		await _step()
+		if not _busy():
+			session.local.interact_pressed = k % 20 == 10
+
+
+func _screens() -> void:
+	await _rest(30 + me * 25)
+	for id in Accessories.ITEMS.keys().slice(me * 5, me * 5 + 6):
+		Net.command(["test_give", id, 1])
+	while not over:
+		if _busy():
+			await _rest(10)
+			continue
+		for item in GIFTS:
+			Net.command(["test_give", item, GIFTS[item]])
+		Net.command(["test_give", Rarity.part_thing(PARTS[(rounds + me) % PARTS.size()]), 1])
+		if rounds == me:
+			Net.command(["test_give", "twice_thread" if me == 0 else "active_blank", 1])
+		await _rest(20)
+		if g.packs.open(me):
+			await _fiddle(300)
+		await _rest(20)
+		await _chest()
+		await _fiddle(200)
+		var turn := (rounds + me * 2) % 4
+		await _visit(["Use the smelter", "Use the anvil", "Use the workbench", "Use the anvil"][turn], 200)
+		await _visit("Go down to the forge")
+		await _visit("Talk to Pip", 400)
+		await _visit("Have the smith remake", 240)
+		await _visit("The waystone", 160)
+		await _build()
+		rounds += 1
+		_count("rounds")
+
+
+# --- The land's events, together (version 155) ----------------------------------------------
+
+## A rockslide comes down in front of one of the two and both dig at it; an ember falls beside the other and is fetched.
+func _events() -> void:
+	await _rest(60)
+	Net.command(["test_give", "potion", 3])
+	while not over:
+		if me == rounds % 2:
+			Net.command(["test_slide", rounds])
+		await _rest(60)
+		if g.events.running == "slide":
+			_count("slides seen")
+			var tiles: Array = (g.events.slide["tiles"] as Array).duplicate()
+			var middle: Vector2 = g.events.slide["middle"]
+			if me != rounds % 2:
+				var beyond: Vector2i = tiles[0]
+				var free: Vector2i = g.foes.nav.nearest_free(beyond + (beyond - Nav.tile_of(g.players[1 - me].global_position)).sign() * 3)
+				await _go(Nav.middle_of(free))
+			for k in 600:
+				await _rest(1)
+				if g.events.running != "slide" or bool(g.events.slide.get("landed", false)):
+					break
+			await _rest(30 + me * 20)
+			await _tool("pickaxe")
+			for t: Vector2i in tiles:
+				if over or not g.map.is_rock(t.x, t.y):
+					continue
+				if await _walk_to(Nav.middle_of(g.foes.nav.nearest_free(t)), 14.0, 240):
+					if await _work(Nav.middle_of(t), func(): return not g.map.is_rock(t.x, t.y), 400):
+						_count("slid rock dug")
+			_count("slide over: " + ("dug through" if g.events.running == "" else "still there"))
+			await _go(middle)
+		Net.command(["test_ember"])
+		for k in 900:
+			await _rest(1)
+			if g.ember_fall.embers.any(func(e): return e.landed()):
+				break
+		var mine: Array = g.ember_fall.embers.filter(func(e): return e.landed())
+		if not mine.is_empty():
+			var had: int = g.ember_fall.embers.size()
+			await _walk_to(mine[mini(me, mine.size() - 1)].at, 6.0, 300)
+			await _rest(20)
+			if g.ember_fall.embers.size() < had:
+				_count("embers fetched")
+		await _bedroom()
+		rounds += 1
+		_count("rounds")
+
+
+## A finished room by the cave mouth with a bed for each: one of the two asks for it, both walk to their bed and lie down.
+func _bedroom() -> void:
+	await _rest(20 + me * 40)
+	Net.command(["test_bedroom"])
+	await _rest(80)
+	if bedroom.x < 0:
+		_count("no place for a room")
+		return
+	await _visit_at(Nav.middle_of(bedroom + Vector2i(2 + me * 3, 3)))
+	await _rest(20)
+	_count("slept" if g.homes.rested.size() > me and float(g.homes.rested[me]) > 400.0 and _me().hp == _me().max_hp else "did not sleep")
+
+
+## (On both computers.) The room: 6 by 6 inside stone walls, a door, a torch, two beds; the first time it is asked for.
+func _make_bedroom() -> void:
+	var b = g.homes
+	if bedroom.x < 0:
+		for n in 1600:
+			var c := Vector2i(g.map.spawn) + Vector2i(-20 + n % 40, 4 + n / 40)
+			if range(64).all(func(k): return b.why_not("wall_stone", c + Vector2i(k % 8, k / 8)) == ""):
+				bedroom = c
+				break
+		if bedroom.x < 0:
+			return
+		for k in 64:
+			var t := bedroom + Vector2i(k % 8, k / 8)
+			if (k % 8 in [0, 7] or k / 8 in [0, 7]) and k != 60:
+				b.put("wall_stone", t)
+		b.put("door_wood", bedroom + Vector2i(4, 7))
+		b.put("wall_torch", bedroom + Vector2i(4, 0), bedroom + Vector2i(4, 3))
+		b.put("bed", bedroom + Vector2i(2, 1))
+		b.put("bed", bedroom + Vector2i(5, 1))
+	g.solid.settle()
+
+
+## (On both computers, for player i.) Finds the n-th narrow way a slide can close, stands the player before it and lets it fall.
+func _slide_for(i: int, n: int) -> void:
+	var seen := 0
+	var m: LandMap = g.map
+	for y in range(20, LandMap.SIZE - 20, 3):
+		for x in range(20, LandMap.SIZE - 20, 3):
+			var t := Vector2i(x, y)
+			if not m.walkable(x, y):
+				continue
+			for along: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				if g.events._cross(t, along).is_empty():
+					continue
+				var stand := t - along * 8
+				if not g.foes.nav.is_free(stand) or not g.foes.nav.sees(Nav.middle_of(stand), Nav.middle_of(t)):
+					continue
+				seen += 1
+				if seen <= n * 5:
+					continue
+				g.players[i].get_up(Nav.middle_of(stand), 0.0)
+				g.solid.settle()
+				if i == Net.me():
+					g.rig.snap()
+				g.events.running = ""
+				if g.events.start_slide(g.players[i]):
+					return
+	print("FAIL: no narrow way for a slide")
+
+
+# --- The bosses, together (version 155) -----------------------------------------------------
+
+## Each fight twice: once it is called off (both fall, so nobody is left in the room), once it is won, with one of the two
+## falling half way and coming back. The blows are helped along (`test_hurt`), and nobody dies by accident (`test_heal`).
+func _bosses() -> void:
+	await _rest(30)
+	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	await _rest(30)
+	for id in bosses:
+		for off in [true, false]:
+			if over:
+				return
+			if me == 0:
+				Net.command(["test_boss", id])
+			await _rest(90)
+			await _boss(id, off)
+			await _rest(120)
+	# (Each walks to what the boss left in its own time, so one can be done long before the other. Whoever is first
+	# waits: one that left would leave the other waiting for it to join again.)
+	Net.command(["test_done"])
+	for k in 60 * 120:
+		if through.size() == g.players.size():
+			break
+		await _step()
+	if through.size() < g.players.size():
+		print("FAIL: only %s finished" % str(through.keys()))
+	over = true
+	_report(through.size() == g.players.size())
+
+
+func _boss_stage(id: String) -> String:
+	return str(g.crown.stage) if id == "rattlecrown" else str(g.deep.stage)
+
+
+func _boss_foes() -> Array:
+	var out: Array = Debug.new(g).foes_near(_me().global_position, 900.0).map(func(f): return f["node"])
+	if g.deep != null and is_instance_valid(g.deep.wyrm) and not g.deep.wyrm.dead:
+		out.append(g.deep.wyrm)
+		out.append_array(g.deep.wyrm.parts.filter(func(c): return is_instance_valid(c)))
+	return out
+
+
+func _boss(id: String, off: bool) -> void:
+	var t := 0
+	var fell := false
+	var phase := 0
+	var said := ""
+	while not over and t < 60 * 400:
+		await _step()
+		t += 1
+		var stage := _boss_stage(id)
+		if stage != said:
+			said = stage
+			print("[%s] %s: %s at tick %d" % [role, id, stage, session.tick])
+		if id == "rattlecrown" and g.crown.phase() != phase:
+			phase = g.crown.phase()
+			_count("%s phase %d" % [id, phase])
+		if stage in ["won", "falling", "quiet"]:
+			break
+		if off and fell and stage in ["wait", "asleep"]:
+			_count(id + " called off")
+			return
+		if not off and t > 200 and stage in ["wait", "asleep"]:
+			print("FAIL: the fight with %s went back to its start" % id)
+			over = true
+			_report(false)
+			return
+		if _busy():
+			continue
+		# (The fall: both at once ends the fight; one alone comes back to it.)
+		if not fell and t > (900 if off else 1500) and (off or me == 1):
+			fell = true
+			_count("falls")
+			Net.command(["test_fall"])
+			await _rest(200)
+			if not off:
+				Net.command(["test_boss_back", id])
+				await _rest(30)
+			continue
+		if off and fell:
+			continue
+		if t % 60 == me * 30:
+			Net.command(["test_heal"])
+		if t > 600 and t % 90 == me * 45:
+			Net.command(["test_hurt", 0.05])
+		var at: Vector2 = _me().global_position
+		var target = null
+		var near := 900.0
+		for e in _boss_foes():
+			if e.global_position.distance_to(at) < near:
+				near = e.global_position.distance_to(at)
+				target = e
+		if target == null:
+			continue
+		var to: Vector2 = target.global_position - at
+		_aim(target.global_position)
+		var keep: Array = KEEP[str(g.builds[me].weapon())]
+		if near > keep[1]:
+			var way: PackedVector2Array = g.foes.nav.path(at, target.global_position) if t % 20 == 0 or _way.is_empty() else _way
+			_way = way
+			while _way.size() > 1 and at.distance_to(_way[0]) < 14.0:
+				_way.remove_at(0)
+			session.local.move = (_way[0] - at).normalized() if not _way.is_empty() else to.normalized()
+		elif near < keep[0]:
+			session.local.move = -to.normalized() * 0.8
+		else:
+			session.local.move = to.normalized().orthogonal() * (0.5 if t % 400 < 200 else -0.5)
+		session.local.attack_held = t % 8 < 3
+		session.local.attack_pressed = t % 8 == 0
+		if t % 170 == 20 + me * 60:
+			session.local.dash_pressed = true
+		for b in 3:
+			var beat := (t + b * 90 + me * 37) % 270
+			session.local.ability_pressed[b] = beat == 60
+			session.local.ability_held[b] = beat >= 60 and beat < 130
+	if over:
+		return
+	if t >= 60 * 400:
+		print("FAIL: %s was not beaten in %d ticks" % [id, t])
+		over = true
+		_report(false)
+		return
+	_count(id + " won")
+	# What he leaves: his hoard, and the thread on the floor.
+	await _rest(600)
+	for text in ["Open", "Pick up", "Open"]:
+		await _visit(text, 200)
+	await _rest(200)
+
+var _way := PackedVector2Array()
+var through := {}                # who has finished with the bosses (its number: true)
+
+
+## What the "test_..." commands do. Both computers run this on the same tick, for player i.
+func _ordered(i: int, cmd: Array) -> bool:
+	var p = g.players[i]
+	match str(cmd[0]):
+		"test_go":
+			p.get_up(Vector2(cmd[1], cmd[2]), 0.0)
+			g.solid.settle()
+			if i == Net.me():
+				g.rig.snap()
+		"test_give":
+			if str(cmd[1]) == "coins":
+				g.loot.purses[i].coins += int(cmd[2])
+			elif str(cmd[1]) == "memory":
+				g.loot.purses[i].memory += int(cmd[2])
+			else:
+				g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
+		"test_done":
+			through[i] = true
+		"test_empty":
+			g.tools.bag_of(i).slots.clear()
+		"test_bar":
+			g.tools.put_on(i, str(cmd[1]), int(cmd[2]))
+		"test_say":
+			if g.ui.busy():                # (as everything in the game that speaks: whoever is first is heard out)
+				return true
+			g.ui.say("Pip", "", ["This is said to one of you.", "The other walks on."], Callable(), [], i)
+		"test_equip":
+			g.builds[i].set_data(cmd[1])
+			g.builds[i].changed.emit()
+			g.tools.hold_weapon(i)
+		"test_boss":
+			var why: String = g.start_boss(str(cmd[1]))
+			if why != "":
+				print("FAIL: %s would not start: %s" % [cmd[1], why])
+		"test_boss_back":
+			p.get_up((g.crown.blow_spot() if str(cmd[1]) == "rattlecrown" else g.deep.lab_open()) + Vector2(i * 40.0, 30.0), 1.0)
+			g.solid.settle()
+			if i == Net.me():
+				g.rig.snap()
+		"test_slide":
+			_slide_for(i, int(cmd[1]))
+		"test_bedroom":
+			_make_bedroom()
+			if bedroom.x >= 0:
+				p.get_up(Nav.middle_of(bedroom + Vector2i(3 + i, 5)), 0.0)
+				p.hp = p.max_hp * 0.5
+				g.solid.settle()
+				if i == Net.me():
+					g.rig.snap()
+		"test_ember":
+			var c := Nav.tile_of(p.global_position)
+			for r in range(4, 12):
+				var found := false
+				for d: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r), Vector2i(r, r), Vector2i(-r, -r)]:
+					if g.ember_fall.lands(c + d):
+						g.ember_fall.fall(c + d)
+						found = true
+						break
+				if found:
+					break
+		"test_heal":
+			if not p.is_down:
+				p.hp = p.max_hp
+		"test_fall":
+			p.hp = 0.0
+			p._fall()
+		"test_hurt":
+			for e in Debug.new(g).foes_near(p.global_position, 900.0).map(func(f): return f["node"]):
+				e.take_hit(e.max_hp * float(cmd[1]), Vector2.RIGHT, 0.0, false, Color.WHITE)
+			if g.deep != null and is_instance_valid(g.deep.wyrm) and not g.deep.wyrm.dead:
+				g.deep.wyrm.take_hit(g.deep.wyrm.max_hp * float(cmd[1]), Vector2.RIGHT, 0.0, false, Color.WHITE)
+		_:
+			return false
+	return true
+
+
+func _report(ok: bool) -> void:
+	if screens:
+		print("[%s] presses that ask something: %s" % [role, pressed_on])
+		print("[%s] the squad's level %d, the forge %s, Memory %s, coins %s, perks %s" % [role, g.levels.level, str(g.loot.forge_data()), str(g.loot.purses.map(func(p): return p.memory)),
+			str(g.loot.purses.map(func(p): return p.coins)), str(g.levels.perks)])
+		var built: Dictionary = g.homes.data()
+		print("[%s] built: %s" % [role, ", ".join(built.keys().filter(func(k): return built[k] is Array).map(func(k): return "%s %d" % [k, (built[k] as Array).size()]))])
+	if session.desynced:
+		print("FAIL: the two games went out of sync")
+		ok = false
+	if _off_most > 5 or heard.is_empty():
+		print("FAIL: %s, %d ticks on end away from its own player's ears, %d kinds of sound heard" % [role, _off_most, heard.size()])
+		ok = false
+	print("[%s] heard with its own ears: %s" % [role, ", ".join(heard.keys().map(func(k): return "%s %d" % [k, heard[k]]))])
+	var hp: Array = g.players.map(func(p): return roundi(p.hp))
+	print("[%s] did: %s" % [role, ", ".join(done.keys().map(func(k): return "%s %d" % [k, done[k]]))])
+	print("[%s] %s at tick %d (waited on %d frames, %.0f s on the clock), health %s, last checksum %d" % [role, "ok" if ok else "FAILED", session.tick, session.waits, float(Time.get_ticks_msec() - started) / 1000.0, hp, int(session._hashes.get(session._last_hash_tick, 0))])
+	result_ok = ok
+	linger = Time.get_ticks_msec() + 2500

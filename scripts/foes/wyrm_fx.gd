@@ -6,6 +6,7 @@ const Art := preload("res://scripts/art.gd")
 const WyrmArt := preload("res://scripts/foes/wyrm_art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Sim := preload("res://scripts/sim.gd")
 const SORT := 14.0
 
@@ -116,7 +117,7 @@ class Blob extends Node2D:
 	var to := Vector2.ZERO
 	var up := 60.0               # how high it leaves the mouth
 	var flight := 0.7
-	var damage := 6.0
+	var damage := 5.8
 	var t := 0.0
 	var pool: Dictionary = {}    # {life, every, damage}: the pool it leaves
 
@@ -143,10 +144,10 @@ class Blob extends Node2D:
 			q.by = by
 			q.life = float(pool.get("life", 6.0))
 			q.every = float(pool.get("every", 0.5))
-			q.damage = float(pool.get("damage", 2.5))
+			q.damage = float(pool.get("damage", 1.8))
 			get_parent().add_child(q)
 			q.global_position = to
-		Sfx.play(self, "squish", -12.0, 0.8)
+		Sounds.say(self, "acid_splash")
 		queue_free()
 
 	func _process(_delta: float) -> void:
@@ -166,7 +167,7 @@ class Pool extends Node2D:
 	var by = null
 	var life := 6.0
 	var every := 0.5
-	var damage := 2.5
+	var damage := 1.8
 	var t := 0.0
 	var _next := {}                    # player index -> seconds until it bites them again
 	var flip := false

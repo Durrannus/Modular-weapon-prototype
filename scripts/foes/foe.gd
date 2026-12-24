@@ -160,7 +160,13 @@ func _physics_process(delta: float) -> void:
 	if warded > 0.0 and not dead:
 		warded = maxf(warded - delta, 0.0)
 	_word_t = maxf(_word_t - delta, 0.0)
+	# Which way it is seen from is followed here too, at the start of the tick and at its end, and not only when it is
+	# drawn: Flank goes by it, and two computers playing together draw at different moments.
+	if turns():
+		_look()
 	super._physics_process(delta)
+	if turns():
+		_look()
 	_out_of_rock(delta)
 
 
@@ -472,6 +478,7 @@ func noticed(was_hit: bool) -> void:
 	life = ""
 	life_t = 0.0
 	_life_mate = null
+	Sounds.foe(self, "notice")
 
 
 ## What it is seen doing while it goes about its day or is startled: [strip, seconds into it, loops], or [] for its
@@ -589,6 +596,13 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 		Sfx.play(self, "anvil", -22.0, 2.4)
 		return
 	super.take_hit(dmg, dir, knockback, crit, num_color, stun, freeze_time)
+	if not dead:
+		Sounds.foe(self, "hurt")
+
+
+func _death_sound() -> void:
+	if not Sounds.foe(self, "die"):
+		super._death_sound()
 
 
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:

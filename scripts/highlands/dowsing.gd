@@ -9,7 +9,8 @@ extends Node2D
 ## the rod is worth wearing before he is won, or without him. Everybody sees the glints. Nothing here is saved.
 
 const Art := preload("res://scripts/art.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const PX := Art.NEW_PX
 const TILE := 32.0
 const ROD := "dowsing_rod"
@@ -27,8 +28,7 @@ var players: Array = []
 var glints := {}                     # what -> [where, how strong 0 to 1, is it wanted]
 var clock := 0.0
 var _look := 0.0
-var _hum := 0.0
-var _near := INF                     # tiles to the nearest thing, of all who wear one
+var _near := INF                     # tiles to the nearest thing, of all who wear one here
 
 
 func _ready() -> void:
@@ -77,12 +77,7 @@ func tick(delta: float) -> void:
 		visible = not glints.is_empty()
 		queue_redraw()
 	if _near < INF:
-		_hum -= delta
-		if _hum <= 0.0:
-			_hum = lerpf(0.9, 2.6, clampf(_near / float(REACH), 0.0, 1.0))
-			Sfx.play(game, "ghost", lerpf(-19.0, -27.0, clampf(_near / float(REACH), 0.0, 1.0)), 0.5)
-	else:
-		_hum = 0.0
+		Sounds.hum(game, "dowsing_hum_loop", lerpf(1.0, 0.4, clampf(_near / float(REACH), 0.0, 1.0)))
 
 
 func _search() -> void:
@@ -98,7 +93,9 @@ func _search() -> void:
 			d = minf(d, (players[i].global_position + Vector2(0, 14)).distance_to(row[1]) / TILE)
 		if d > float(REACH):
 			continue
-		_near = minf(_near, d)
+		for i in who:
+			if not Net.away(i):                # (a rod is heard by whoever wears it)
+				_near = minf(_near, (players[i].global_position + Vector2(0, 14)).distance_to(row[1]) / TILE)
 		var strong := clampf((float(REACH) - d) / FAINT, 0.0, 1.0)
 		if not glints.has(row[0]):
 			glints[row[0]] = [row[1], 0.0, strong]

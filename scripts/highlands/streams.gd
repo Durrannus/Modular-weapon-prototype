@@ -9,6 +9,10 @@ extends "res://scripts/highlands/place.gd"
 
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
 
+const Sounds := preload("res://scripts/sounds.gd")
+
+const FALL_HEARD := 12.0 * TILE      # how far off a fall is heard, and the stream it runs away in
+const BURN_HEARD := 8.0 * TILE
 const SEEN := 900.0                  # one farther from everybody than this stands still
 
 class Stream:
@@ -59,6 +63,9 @@ func tick(delta: float) -> void:
 	for s: Stream in streams:
 		if _nearest(s.foot) > SEEN:
 			continue
+		Sounds.hum(game, "waterfall_loop", Sounds.nearness(s.foot, FALL_HEARD))
+		for at: Vector2 in s.water:
+			Sounds.hum(game, "stream_loop", Sounds.nearness(at, BURN_HEARD))
 		var f := int(_t * 1000.0 / float(book["fall_ms"])) % int(book["pieces"]["fall"]["frames"])
 		var g := int(_t * 1000.0 / float(book["ms"])) % int(book["pieces"]["shine_0"]["frames"])
 		if f != s.frame:

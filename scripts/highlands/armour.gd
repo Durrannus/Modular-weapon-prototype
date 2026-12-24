@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## A piece lies in the inventory (bag.gd) one to a slot, and guards only while it is worn, in its place on the
 ## inventory's Equipment page (gear.gd keeps what each character wears). Claude's choices, until Darren says
-## otherwise: each point of defence takes DEFENCE_SHARE off every hit (never more than DEFENCE_MOST in all); the
+## otherwise: what defence does to a hit (`through`: since version 159 each point is worth a little less than the one before); the
 ## helm guarded 2, the jerkin 3 and the boots 1 (until version 95); Pip's prices; two of the same piece do no more than one, so a chest
 ## gives coins in place of a piece you have.
 ##
@@ -22,10 +22,10 @@ extends RefCounted
 ## (pack_screen.gd), empty until there are boots. Claude's choice (fix list item 28): the defence ladder below, so that
 ## what is made at the anvil guards more than found scrap.
 ##
-## Bronze (23 December 2026; the Bible's "Bronze sets", 1 and 2 December): no set for everybody but two bodies and two
-## leg pieces, for who fights close (the cuirass and the legplates) and for who shoots (the scale coat and the
-## leggings), and five helms, one for each kind of weapon and one that only guards. What they do besides is in
-## armour_gifts.gd. There are no worn layers of bronze: only the old crew ever had any, and nobody has played them since
+## Bronze (23 December 2026; the Bible's "Bronze sets", 1 and 2 December): one body, one pair of legs, and five helms,
+## one for each kind of weapon and one that only guards. The helms are the choice: Darren, 24 December, "Just remove it
+## for now and have one set of bronze legs and chest, let the helmets do the change". (Until version 159 there was a
+## scale coat and leggings for who shoots: old_items.gd.) What the helms do besides is in armour_gifts.gd. There are no worn layers of bronze: only the old crew ever had any, and nobody has played them since
 ## version 115 (the new bodies wear no armour you can see yet, whatever its metal: it waits for proper art).
 ##
 ## Nothing in here is random, and it knows nothing about the screen.
@@ -54,10 +54,8 @@ const PIECES := {
 	"bronze_bow_helm": {"name": "Bronze bow helm", "slot": "head", "make": "bronze", "text": "Open at the front, for a clear aim. With a bow in hand you reload a little faster."},
 	"bronze_staff_helm": {"name": "Bronze staff helm", "slot": "head", "make": "bronze", "text": "A light circlet. With a staff in hand your mana comes back a little faster."},
 	"bronze_guard_helm": {"name": "Bronze guard helm", "slot": "head", "make": "bronze", "text": "All plate and one slit. It guards you more than the others, whatever you fight with."},
-	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate for fighting close, made at the anvil. Nothing guards your body so well."},
-	"bronze_scale_coat": {"name": "Bronze scale coat", "slot": "body", "make": "bronze", "text": "Bronze scales sewn on a large hide, made at the anvil. Lighter than the cuirass, and better than copper."},
-	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze plates that move as you do. They guard you, and your dodge goes a quarter further."},
-	"bronze_leggings": {"name": "Bronze-studded leggings", "slot": "legs", "make": "bronze", "text": "Soft hide with bronze studs. They guard you, and you can dodge once more."},
+	"bronze_cuirass": {"name": "Bronze cuirass", "slot": "body", "make": "bronze", "text": "Heavy bronze plate, made at the anvil. Nothing guards your body so well."},
+	"bronze_legplates": {"name": "Bronze legplates", "slot": "legs", "make": "bronze", "text": "Bronze thigh, knee and shin plates, made at the anvil. Nothing guards your legs so well."},
 }
 ## The pieces found in chests and sold by Pip, in the order lists show them in. (The chests' dice choose from this
 ## list, so it stays as it is: the anvil's pieces are MADE.)
@@ -65,16 +63,22 @@ const ORDER := ["scrap_helm", "scrap_jerkin", "scrap_boots"]
 ## The pieces made at the anvil (version 86), tin, copper, then bronze.
 const MADE := ["tin_helm", "tin_mail", "tin_boots", "copper_helm", "copper_mail", "copper_boots",
 	"bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
-	"bronze_cuirass", "bronze_scale_coat", "bronze_legplates", "bronze_leggings"]
+	"bronze_cuirass", "bronze_legplates"]
 
-## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95;
-## until then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
+## The numbers (the lab's page "Inventory"). Head, body, legs: scrap 1, 2, 1; tin 2, 3, 1; copper 3, 4, 2 (version 95; until
+## then scrap 2, 3, 1, tin 1, 2, 1 and copper 2, 3, 2, so found scrap guarded more than tin made at the anvil).
 static var DEFENCE := {"scrap_helm": 1, "scrap_jerkin": 2, "scrap_boots": 1,
 	"tin_helm": 2, "tin_mail": 3, "tin_boots": 1, "copper_helm": 3, "copper_mail": 4, "copper_boots": 2,
 	"bronze_sword_helm": 4, "bronze_hammer_helm": 4, "bronze_bow_helm": 4, "bronze_staff_helm": 4, "bronze_guard_helm": 6,
-	"bronze_cuirass": 6, "bronze_scale_coat": 5, "bronze_legplates": 3, "bronze_leggings": 2}      # (bodies and legs: the Bible's, but the scale coat's 5, which was 4 there, no more than copper's; helms and that 5: Claude's)
-static var DEFENCE_SHARE := 0.03      # each point of defence takes this share off every hit
-static var DEFENCE_MOST := 0.6        # and all of it together never more than this
+	"bronze_cuirass": 5, "bronze_legplates": 3}
+## (Claude's: whole sets of 4, 6, 9 and, with a weapon's helm, 12. Copper's body was 5 in version 158, bronze's 7 and 4.)
+## WHAT DEFENCE DOES: of every hit DEFENCE_HALF / (DEFENCE_HALF + defence) gets through. So a whole set takes 7% off a hit
+## in scrap, 11% in tin, 15% in copper and 19% in bronze (22% with the guard helm), and some fifteen sets climb slowly to
+## about 75 points, 60%. Darren, 24 December: "And 45% seems a lot for the 3rd armour set", "Still seems a lot, let's say
+## there's going to be about 15 amour sets. How does other games do it? Without making early armour basically half all
+## damage in the game". (3% a point until version 158.)
+static var DEFENCE_HALF := 50.0       # this much defence halves a hit
+static var DEFENCE_MOST := 0.6        # and all of it together never takes off more than this
 static var PRICE := {"scrap_helm": 45, "scrap_jerkin": 60, "scrap_boots": 35}    # (30, 45 and 25 until version 93)
 
 
@@ -109,11 +113,17 @@ static func defence_of(id: String) -> int:
 	return maxi(int(DEFENCE.get(id, 0)), 0)
 
 
+## The share of a hit that gets through this much defence, 1.0 for all of it.
+static func through(defence: int) -> float:
+	var half := maxf(float(DEFENCE_HALF), 1.0)
+	return maxf(half / (half + maxf(float(defence), 0.0)), 1.0 - clampf(float(DEFENCE_MOST), 0.0, 1.0))
+
+
 ## What a hit comes to through this much defence.
 static func cut(amount: float, defence: int) -> float:
-	return amount * (1.0 - clampf(float(defence) * float(DEFENCE_SHARE), 0.0, clampf(float(DEFENCE_MOST), 0.0, 1.0)))
+	return amount * through(defence)
 
 
 ## How much less a hit does through this much defence, as a whole percent.
 static func less(defence: int) -> int:
-	return roundi(clampf(float(defence) * float(DEFENCE_SHARE), 0.0, clampf(float(DEFENCE_MOST), 0.0, 1.0)) * 100.0)
+	return roundi((1.0 - through(defence)) * 100.0)

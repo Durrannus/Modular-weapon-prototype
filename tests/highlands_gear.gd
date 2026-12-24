@@ -553,11 +553,12 @@ func _effects() -> void:
 	# Tinker's Thimble.
 	p.dodge_charges = 0
 	p.dodge_refill = 0.0
-	var plain := await _wait(func(): return p.dodge_charges >= 1, 200)
+	var enough := int(float(p.DODGE_REFILL) * 60.0) + 60
+	var plain := await _wait(func(): return p.dodge_charges >= 1, enough)
 	_check(_wear(g, 0, "tinkers_thimble"), "(the Thimble on)")
 	p.dodge_charges = 0
 	p.dodge_refill = 0.0
-	var quick := await _wait(func(): return p.dodge_charges >= 1, 200)
+	var quick := await _wait(func(): return p.dodge_charges >= 1, enough)
 	_check(plain > 0 and quick > 0 and absf(float(plain) / float(quick) - float(Accessories.THIMBLE_DODGE)) < 0.06, "Tinker's Thimble: the dodge is back in %d ticks, not %d" % [quick, plain])
 	_strip(g, 0)
 	# Bandolier.
@@ -1385,8 +1386,8 @@ func _equipment() -> void:
 				var sheet := Art.texture(rel)
 				var shine := Art.glow_texture(rel)
 				_check(sheet != null and shine != null and sheet.get_size() == Vector2(336, 2408) and shine.get_size() == sheet.get_size(), "(%s's %s %s is drawn, with its lit rim)" % [crew, make, slot])
-	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * (1.0 - 6.0 * Armour.DEFENCE_SHARE)) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
-		"each point of defence takes DEFENCE_SHARE off a hit, never more than DEFENCE_MOST")
+	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * 50.0 / 56.0) and is_equal_approx(Armour.cut(100.0, 50), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
+		"50 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
 	await _frames(10)
 	# (The arena's iron test sword, as a pick-screen character had until version 103: these numbers are its.)
@@ -1427,7 +1428,7 @@ func _equipment() -> void:
 	p.hp = p.max_hp
 	gear.kits[0].armour["head"] = "scrap_helm"
 	gear.kits[0].armour["body"] = "scrap_jerkin"
-	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, 1.0 - float(Armour.less(Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"))) / 100.0) , "(without it the same hit takes more: %.2f)" % bare_lost)
+	_check(bare_lost > lost and is_equal_approx(lost / bare_lost, Armour.through(Armour.defence_of("scrap_helm") + Armour.defence_of("scrap_jerkin"))), "(without it the same hit takes more: %.2f)" % bare_lost)
 	# The Character page.
 	await _key(KEY_C)
 	_check(v.page == 1 and packs.on_equipment(0) and v.eq == 0 and packs.under_cursor(0).has("weapon"), "C turns to the Character page: the cursor is on the weapon")

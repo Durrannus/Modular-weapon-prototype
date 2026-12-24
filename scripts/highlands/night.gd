@@ -30,7 +30,8 @@ const Pack := preload("res://scripts/foes/pack.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const Make := preload("res://scripts/foes/make.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sim := preload("res://scripts/sim.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const TILE := 32.0
 static var SIGHT := 1.5            # the land's enemies see and hear this many times as far in the dark
@@ -177,7 +178,7 @@ func _prowl(delta: float) -> void:
 	howl_left = HOWL_AHEAD
 	_say(HOWL_WORD)
 	if game != null:
-		Sfx.play(game, "rumble", -11.0, 2.6)          # (the hound's own howl)
+		Sounds.say(game, "hound_howl", 1.0, -8.0)      # (far off)
 
 
 ## Who a prowling pack would come after now: the player standing farthest out on the open land, past the safe
@@ -267,7 +268,7 @@ func pack_size(at: Vector2) -> int:
 func spot_for(p) -> Vector2:
 	var nav = foes.nav
 	var mouth := Vector2(map.mouth) * TILE
-	var turn := float(prowls) * 2.4 + float(Engine.get_physics_frames() % 16) * TAU / 16.0
+	var turn := float(prowls) * 2.4 + float(Sim.tick % 16) * TAU / 16.0
 	for far in PROWL_FAR:
 		for s in AROUND:
 			var spot: Vector2 = p.global_position + Vector2.from_angle(turn + TAU * float(s) / float(AROUND)) * float(far)

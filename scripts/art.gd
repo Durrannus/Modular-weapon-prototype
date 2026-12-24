@@ -140,12 +140,25 @@ static func _lend(rel_path: String, out: Dictionary) -> void:
 ## system, not straight off the disk, so it also works when the whole game is
 ## packed into one file (tools/make_windows_exe.gd).
 static func image(path: String) -> Image:
-	if not FileAccess.file_exists(path):
-		return null
+	return picture(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else null
+
+
+## The mark a small picture begins with. In the packed game (tools/make_exe.gd, version 158) most pictures are kept
+## smaller under their old names, with not a pixel changed: this mark, a byte for the kind of picture the PNG gives, and
+## the picture as WebP (tools/small_pictures.gd makes them and compares each one).
+static var SMALL := "AVWP".to_ascii_buffer()
+
+
+## A picture from a file's bytes, a PNG or a small one, or null.
+static func picture(bytes: PackedByteArray) -> Image:
 	var img := Image.new()
-	if img.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
-		return null
-	return img
+	if bytes.slice(0, 4) == SMALL:
+		if img.load_webp_from_buffer(bytes.slice(5)) != OK:
+			return null
+		if img.get_format() != bytes[4]:       # (a picture with nothing see-through comes back without that part)
+			img.convert(bytes[4])
+		return img
+	return img if img.load_png_from_buffer(bytes) == OK else null
 
 
 static func part_hand(id: String) -> Texture2D:
@@ -444,3 +457,12 @@ static func font(name: String) -> Font:
 			f = ff
 	_fonts[name] = f
 	return f
+
+
+## What the Highlands' places draw, for the checks alone (tests/highlands_reach.gd: does it hide who stands behind it?):
+## null, or a list that every piece's node and its picture's place on that node are added to as it is drawn.
+static var seen = null
+
+static func saw(n: CanvasItem, r: Rect2) -> void:
+	if seen != null:
+		seen.append([n, r])

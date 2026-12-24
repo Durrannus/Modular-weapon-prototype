@@ -6,6 +6,7 @@ extends CanvasLayer
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Voice := preload("res://scripts/voice.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
@@ -77,6 +78,22 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 	root.draw.connect(_draw_ui)
+
+
+## Online each player has a screen of their own, so a line said to one of them is on that screen only, and only that
+## player stands still for it and puts it away: `whose` (0 the host, 1 the friend; -1 it is for everybody, as at home).
+## Both games know what is being said, so nothing goes apart.
+var whose := -1
+
+
+## Does what is said or shown right now have player i's controls?
+func busy_for(i: int) -> bool:
+	return busy() and (whose < 0 or whose == i)
+
+
+## Is it shown on this computer?
+func _here() -> bool:
+	return whose < 0 or whose == Net.me()
 
 
 func busy() -> bool:
@@ -229,7 +246,9 @@ func talking() -> bool:
 ## The smith speaks. `text` is an array of lines; `done` runs after the last one. `spoken` (version 136) gives some
 ## lines their voice (scripts/voice.gd), a voice id for each line or "": the voice starts with its line and stops when
 ## the box moves on to a line that is not its own (the same id on two lines in a row is one line said over both).
-func say(who: String, face: String, text: Array, done: Callable = Callable(), spoken: Array = []) -> void:
+## `to` (online): the one player it is said to, -1 everybody.
+func say(who: String, face: String, text: Array, done: Callable = Callable(), spoken: Array = [], to := -1) -> void:
+	whose = to if Net.online() else -1
 	speaker = who
 	portrait = face
 	lines = text
@@ -244,6 +263,8 @@ func say(who: String, face: String, text: Array, done: Callable = Callable(), sp
 func _voice(was: int) -> void:
 	var now := _voice_of(line_i) if line_i < lines.size() else ""
 	var before := _voice_of(was)
+	if not _here():
+		return
 	if now != "" and now == before and Voice.speaking(now):
 		return
 	if before != "" and Voice.speaking(before):
@@ -257,7 +278,8 @@ func _voice_of(k: int) -> String:
 
 
 ## A message card. seconds <= 0 waits for a button.
-func card(title: String, body: String, seconds := 0.0, done: Callable = Callable()) -> void:
+func card(title: String, body: String, seconds := 0.0, done: Callable = Callable(), to := -1) -> void:
+	whose = to if Net.online() else -1
 	card_title = title
 	card_body = body
 	card_time = seconds
@@ -287,7 +309,7 @@ func advance(pressed: bool, delta: float) -> void:
 		var full := float((lines[line_i] as String).length())
 		var before := int(typed)
 		typed = minf(typed + delta * 46.0, full)
-		if int(typed) != before and int(typed) % 3 == 0 and typed < full and _voice_of(line_i) == "":
+		if int(typed) != before and int(typed) % 3 == 0 and typed < full and _voice_of(line_i) == "" and _here():
 			Sfx.play(self, "talk", -14.0, 0.9)
 		if pressed:
 			if typed < full:
@@ -536,7 +558,7 @@ func _draw_ui() -> void:
 	if fade > 0.0:
 		root.draw_rect(Rect2(0, 0, 640, 360), Color(fade_color.r, fade_color.g, fade_color.b, fade))
 
-	if talking():
+	if talking() and _here():
 		var r := Rect2(70, 264, 500, 84)
 		root.draw_style_box(_box("dialogue_box", 8), r)
 		var face := Art.texture(portrait)
@@ -562,7 +584,7 @@ func _draw_ui() -> void:
 				root.draw_texture_rect_region(more, Rect2(r.end.x - 20, r.end.y - 18, 8, 8), Rect2(frame * 8, 0, 8, 8))
 			else:
 				_head("v", Vector2(r.end.x - 20, r.end.y - 10 + frame), AMBER)
-	elif card_title != "":
+	elif card_title != "" and _here():
 		var body_lines := _wrap(card_body, 330.0)
 		var pitch := _pitch(body_lines)
 		var picture := Art.texture(card_picture) if card_picture != "" else null

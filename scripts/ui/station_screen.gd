@@ -19,9 +19,11 @@ extends CanvasLayer
 
 signal closed(i: int)
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
@@ -110,6 +112,8 @@ func rows() -> Array:
 
 
 func open(i: int, which: String) -> void:
+	if Net.away(i):
+		return                 # (online: it opens on their own computer)
 	if is_open or stations == null or not stations.RECIPES.has(which):
 		return
 	who = i
@@ -121,7 +125,7 @@ func open(i: int, which: String) -> void:
 	note = ""
 	opened_at = t
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -130,7 +134,7 @@ func close() -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	closed.emit(who)
 
 
@@ -148,7 +152,7 @@ func say(text: String, seconds := 3.0) -> void:
 ## Does this press belong to the player who has the screen? (One player has every device.)
 func _mine(event: InputEvent) -> bool:
 	var players: Array = stations.players
-	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+	if Net.online() or players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
 		return true
 	var inp = players[who].input
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -161,7 +165,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-	if not _mine(event):
+	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()
@@ -239,9 +243,16 @@ func confirm() -> void:
 	var key := str(made[row])
 	var words := _made_words(key)
 	var lent: Dictionary = stations.from_chests(who, key)
-	var why: String = stations.make(who, key)
+	Net.act(stations, "make", who, [key], func(why): _answer(key, words, lent, str(why)))
+
+
+## What came of it ("" it is made, else why not).
+func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 	if why == "":
-		Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
+		if kind == "brew":
+			Sounds.say(self, "brew")
+		else:
+			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
 		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
 		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)

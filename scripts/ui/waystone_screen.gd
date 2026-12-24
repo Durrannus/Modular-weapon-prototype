@@ -7,6 +7,7 @@ extends CanvasLayer
 
 signal chosen(i: int, place: Dictionary)      # {} when nobody goes anywhere
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -57,7 +58,7 @@ func open(i: int, places_: Array, from_: String) -> void:
 	is_open = true
 	opened_at = t
 	root.visible = true
-	get_tree().paused = true
+	Net.pause(get_tree(), true)
 	Sfx.play(self, "click", -10.0, 0.8)
 
 
@@ -66,7 +67,7 @@ func close(place := {}) -> void:
 		return
 	is_open = false
 	root.visible = false
-	get_tree().paused = false
+	Net.pause(get_tree(), false)
 	chosen.emit(who, place)
 
 
@@ -79,7 +80,7 @@ func _process(delta: float) -> void:
 ## Does this press belong to the player who has the screen? (One player has every device.)
 func _mine(event: InputEvent) -> bool:
 	var players: Array = stones.players
-	if players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
+	if Net.online() or players.size() <= 1 or who >= players.size() or not is_instance_valid(players[who]):
 		return true
 	var inp = players[who].input
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -92,7 +93,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
-	if not _mine(event):
+	if not _mine(event) or Net.hold(self, event):
 		return
 	if event is InputEventMouseMotion:
 		var hit := _under_mouse()

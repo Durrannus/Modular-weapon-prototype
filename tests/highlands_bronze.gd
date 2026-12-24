@@ -1,6 +1,6 @@
 extends SceneTree
-## Checks for bronze armour (23 December): nine pieces at the anvil, what each guards and gives, the Character
-## page, and that a save keeps it.
+## Checks for bronze armour (23 December): seven pieces at the anvil (nine until version 159), what each guards and
+## gives, the Character page, that a save keeps it, and that the two pieces that left become the two that stayed.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_bronze.gd [-- only=pieces|anvil|helms|legs|saved]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -17,7 +17,8 @@ const Save := preload("res://scripts/save.gd")
 
 const HELMS := {"sword": "bronze_sword_helm", "hammer": "bronze_hammer_helm", "bow": "bronze_bow_helm", "staff": "bronze_staff_helm"}
 const BRONZE := ["bronze_sword_helm", "bronze_hammer_helm", "bronze_bow_helm", "bronze_staff_helm", "bronze_guard_helm",
-	"bronze_cuirass", "bronze_scale_coat", "bronze_legplates", "bronze_leggings"]
+	"bronze_cuirass", "bronze_legplates"]
+const GONE := {"bronze_scale_coat": "bronze_cuirass", "bronze_leggings": "bronze_legplates"}
 
 var fails := 0
 var checks := 0
@@ -91,21 +92,29 @@ func _pieces() -> void:
 		by[Armour.slot_of(id)] += 1
 		_check(Armour.make_of(id) == "bronze" and Armour.MADE.has(id) and not Armour.ORDER.has(id) and ItemArt.icon(id) != null
 			and ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s: made, not found, with its three pictures" % Armour.name_of(id))
-	_check(by == {"head": 5, "body": 2, "legs": 2}, "five helms, two bodies, two for the legs")
-	_check([Armour.defence_of("bronze_cuirass"), Armour.defence_of("bronze_legplates"), Armour.defence_of("bronze_scale_coat"), Armour.defence_of("bronze_leggings")] == [6, 3, 5, 2],
-		"the bodies and legs guard 6 and 3 close up, 5 and 2 from afar")
-	_check(Armour.defence_of("bronze_scale_coat") > Armour.defence_of("copper_mail"), "the dearer scale coat guards more than the copper breastplate")
+	_check(by == {"head": 5, "body": 1, "legs": 1} and Armour.PIECES.keys().filter(func(id): return Armour.make_of(id) == "bronze") == BRONZE, "five helms, one body, one for the legs")
+	_check(Armour.defence_of("bronze_cuirass") == 5 and Armour.defence_of("bronze_legplates") == 3 and Armour.defence_of("copper_mail") == 4 and Armour.defence_of("copper_boots") == 2, "the cuirass guards 5 and the legplates 3, one more than copper's")
 	for id in HELMS.values():
 		_check(Armour.defence_of(id) > Armour.defence_of("copper_helm") and Armour.defence_of(id) < Armour.defence_of("bronze_guard_helm"), "%s: more than copper's, less than the guard helm" % Armour.name_of(id))
-	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates") == ["Dodge length", "+25%"]
-		and ArmourGifts.row_of("bronze_leggings") == ["Dodges", "+1"] and ArmourGifts.row_of("bronze_cuirass").is_empty(), "each card says what it gives")
+	# (Version 159: some fifteen sets are to come, so the first ones only take a little off a hit.)
+	var sets := {"scrap": ["scrap_helm", "scrap_jerkin", "scrap_boots"], "tin": ["tin_helm", "tin_mail", "tin_boots"], "copper": ["copper_helm", "copper_mail", "copper_boots"]}
+	for kind in HELMS:
+		sets["bronze, " + kind] = [HELMS[kind], "bronze_cuirass", "bronze_legplates"]
+	sets["bronze, guard"] = ["bronze_guard_helm", "bronze_cuirass", "bronze_legplates"]
+	var less := {}
+	for named in sets:
+		less[named] = Armour.less((sets[named] as Array).reduce(func(n, id): return n + Armour.defence_of(id), 0))
+	_check(less == {"scrap": 7, "tin": 11, "copper": 15, "bronze, sword": 19, "bronze, hammer": 19, "bronze, bow": 19, "bronze, staff": 19, "bronze, guard": 22}, "a whole set takes so much off a hit, the same with every weapon: %s" % str(less))
+	_check(is_equal_approx(Armour.through(75), 0.4) and Armour.through(74) > 0.4 and is_equal_approx(Armour.through(400), 0.4), "75 defence, about fifteen sets up, comes to the most armour can take off (%d%%)" % roundi(Armour.DEFENCE_MOST * 100.0))
+	_check(ArmourGifts.row_of("bronze_sword_helm") == ["Sword crit", "+5%"] and ArmourGifts.row_of("bronze_legplates").is_empty()
+		and ArmourGifts.row_of("bronze_cuirass").is_empty() and ArmourGifts.GIVES.keys() == HELMS.values(), "a helm's card says what it gives, and only the four weapons' helms give anything")
 
 
 func _anvil() -> void:
 	var st = g.stations
 	var bag = g.tools.bag_of(0)
 	Near.ALL = 1.0
-	_check(BRONZE.all(func(id): return st.locked(0, id)), "nobody has taught bronze: all nine are locked")
+	_check(BRONZE.all(func(id): return st.locked(0, id)), "nobody has taught bronze: all seven are locked")
 	_check("Pip" in st.why_not(0, "bronze_cuirass"), "and it says who teaches it (%s)" % st.why_not(0, "bronze_cuirass"))
 	g.loot.learn(0, "bronze")
 	var total := {}
@@ -147,7 +156,7 @@ func _helms() -> void:
 		_check(g.gear.gift(p, {"crit": "crit", "knock": "knock", "reload": "reload", "mana": "mana_regen"}[what]) == 0.0, "  with a %s in hand it only guards" % other)
 	await _hold("sword")
 	_wear(["bronze_guard_helm", "bronze_cuirass", "bronze_legplates"])
-	_check(g.gear.defence(0) == 15, "the whole of it guards 15 (%d)" % g.gear.defence(0))
+	_check(g.gear.defence(0) == 14, "the whole of it guards 14 (%d)" % g.gear.defence(0))
 
 
 ## What a player's numbers are now: crit, knock, a reload's length, mana a second.
@@ -161,6 +170,7 @@ func _numbers() -> Dictionary:
 ## How far a dodge to the right goes, in pixels.
 func _dodge() -> float:
 	await _frames(120)
+	p.dodge_charges = p.dodge_most()      # (it takes 8 seconds to come back since version 155)
 	var from: Vector2 = p.global_position
 	p.input.move = Vector2.RIGHT
 	p.input.dash_pressed = true
@@ -183,19 +193,35 @@ func _legs() -> void:
 	var plain: float = await _dodge()
 	_wear(["bronze_legplates"])
 	var far: float = await _dodge()
-	_check(plain > 60.0 and absf(far / plain - 1.25) < 0.06, "a dodge in legplates goes a quarter further (%.0f px, %.0f without)" % [far, plain])
-	_wear(["bronze_leggings"])
-	await _frames(int(p.DODGE_REFILL * 130.0))
-	_check(p.dodge_most() == p.DODGE_MAX_CHARGES + 1 and p.dodge_charges == p.dodge_most(), "in the leggings there are two dodges in a row (%d)" % p.dodge_charges)
-	_check(g.packs.stat(0, "Dodges") == "2", "the Character page says two")
-	_wear([])
-	await _frames(2)
-	_check(p.dodge_charges == p.DODGE_MAX_CHARGES, "taken off, there is one again")
+	_check(plain > 60.0 and absf(far / plain - 1.0) < 0.06 and p.dodge_most() == p.DODGE_MAX_CHARGES, "a dodge in legplates is a dodge like any other (%.0f px, %.0f without)" % [far, plain])
 
 
 func _saved() -> void:
-	_wear(["bronze_staff_helm", "bronze_cuirass", "bronze_leggings"])
+	_wear(["bronze_staff_helm", "bronze_cuirass", "bronze_legplates"])
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(g.gear.kit_data(0)))
 	_wear([])
 	g.gear.set_kit_data(0, kept)
-	_check(g.gear.worn_in(0, "head") == "bronze_staff_helm" and g.gear.worn_in(0, "body") == "bronze_cuirass" and g.gear.worn_in(0, "legs") == "bronze_leggings", "a character keeps what they wear")
+	_check(g.gear.worn_in(0, "head") == "bronze_staff_helm" and g.gear.worn_in(0, "body") == "bronze_cuirass" and g.gear.worn_in(0, "legs") == "bronze_legplates", "a character keeps what they wear")
+	# A character and a world of version 151 to 158, with the two pieces that left the game worn, carried, in a chest and on the ground.
+	_wear([])
+	var bag = g.tools.bag_of(0)
+	for id in GONE.values():
+		while bag.count(id) > 0:
+			bag.take(id, 1)
+	_wear(["bronze_staff_helm", "bronze_cuirass", "bronze_legplates"])
+	bag.add("bronze_cuirass", 1)
+	bag.add("bronze_legplates", 1)
+	for id in GONE.values():
+		g.loot.drops.drop(id, 1, p.global_position + Vector2(300, 60))
+	g.loot.store_by_cave([["bronze_cuirass", 1], ["bronze_legplates", 1], ["wood", 7]])
+	for kind in [Save.CHARACTERS, Save.WORLDS]:
+		var now: Dictionary = Save.fresh(kind)
+		now.merge(g._character_now(0) if kind == Save.CHARACTERS else g._world_now())
+		var new_text := JSON.stringify(now, "\t")
+		var old_text := new_text
+		for id in GONE:
+			old_text = old_text.replace("\"%s\"" % GONE[id], "\"%s\"" % id)
+		_check(old_text != new_text and Save.write_text(kind, str(now["id"]), old_text), "an old %s with them in it (%d)" % [Save.WORDS[kind], old_text.count("bronze_scale_coat") + old_text.count("bronze_leggings")])
+		var back := Save.read(kind, str(now["id"]))
+		_check(back == JSON.parse_string(new_text), "  read again it holds the cuirass and the legplates in their places, and nothing is lost")
+		_check(Save.read(kind, str(now["id"])) == back and not Save.OldItems.in_text(JSON.stringify(back)), "  (and none of the old names)")

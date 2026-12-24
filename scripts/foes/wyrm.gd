@@ -14,21 +14,22 @@ const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 
 # --- Numbers (the lab's) ---
-static var HP := 750.0
+static var HP := 1200.0             # (750 until version 158)
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
-# (Before what they wear and the player's own HURT_SHARE: in the best armour there is, plate of copper, a breach takes
-# about a quarter of their health, as the Bible says, and its head a fifth. In nothing, a third and a bit over a quarter.)
-static var TOUCH := 0.39             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.49            # what bursting up under somebody does
+# (Before what they wear and the player's own HURT_SHARE: in full bronze a breach takes about a quarter of their health,
+# as the Bible says, and its head a bit less; in tin 26%, in nothing two fifths and a bit. In version 158 these were
+# 0.55 and 0.58, its gobs 8 and its pools 2.5: they came down in 159 because armour takes off less since then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
+static var TOUCH := 0.40             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.42            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
 static var CRACK_TIME := 1.0         # from the first crack to the burst: the time to get out
 static var SPIT_TELL := 0.75         # it rears up, mouth open
 static var SPIT_OPEN := 1.3          # it hangs there after spitting: the time to hit it
-static var BLOB_HURT := 8.0
+static var BLOB_HURT := 5.8
 static var POOL_LIFE := 6.0
-static var POOL_HURT := 2.5          # each half second in it
+static var POOL_HURT := 1.8          # each half second in it
 static var MORE_RINGS := 0.35        # one blow over several rings: the first counts whole, each other one this much
 
 const STEP := 4.0
@@ -154,6 +155,7 @@ func hurt_at(part, dmg: float, crit: bool, num_color: Color) -> void:
 		_blows[key] = {"t": _clock, "on": part}
 	elif b["on"] != part:
 		dmg *= MORE_RINGS
+	threat.hurt(self, minf(dmg, hp))
 	hp -= dmg
 	var n := DamageNumber.new()
 	n.text = str(maxi(roundi(dmg), 1)) + ("!" if crit else "")
@@ -177,6 +179,7 @@ func _tell_parts() -> void:
 func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_damage = maxf(burn_damage if burn_time > 0.0 else 0.0, damage_per_tick)
 	burn_time = maxf(burn_time, duration)
+	burn_by = Threat.dealer
 
 
 func expose(time: float) -> void:
@@ -242,6 +245,11 @@ func _place_one(p, d: float) -> void:
 	p.place(Vector2(at.x, at.y), at.z, run.normalized() if run.length() > 1.0 else p.dir, climb)
 
 
+## (Its round is all it goes for: threat.gd.)
+func may_go_for(p) -> bool:
+	return inside(p.global_position)
+
+
 func inside(at: Vector2, share := 1.0) -> bool:
 	return at.distance_to(home) <= room * share
 
@@ -265,7 +273,7 @@ func _physics_process(delta: float) -> void:
 	_update_burn(delta)
 	if dead or held or asleep or parts.is_empty():
 		return
-	target = nearest_player()
+	target = threat.choose(self, delta)
 	if challenge_left > 0.0 and is_instance_valid(challenged_by) and not challenged_by.is_down:
 		target = challenged_by
 	mode_t += delta
@@ -290,8 +298,14 @@ func _act(delta: float) -> void:
 	match mode:
 		"under":
 			# Down and out of sight. A breath, then the next move.
+			threat.move_done()
 			if mode_t > 0.5 and target != null:
 				step = (step + 1) % ORDER.size()
+				# (With more than one player its spit goes for the back line, and every third move for another: threat.gd.)
+				var to = threat.big_move(self, ORDER[step] == "spit", room * 2.0)
+				threat.move_begun()
+				if to != null and challenge_left <= 0.0:
+					target = to
 				_begin(ORDER[step])
 		"to_weave":
 			if _go(UNDER_SPEED, delta):
@@ -472,7 +486,7 @@ func _burst() -> void:
 	_lay([Vector3(home.x, home.y, DEEP)])
 	goal = _end()
 	_do("burst")
-	Sfx.play(self, "slam", -2.0, 0.8)
+	Sounds.say(self, "wyrm_burst")
 	UniqueFx.Bits.chips(get_parent(), spot, 16, true)
 	for p in players():
 		p.shake = maxf(p.shake, 8.0)
@@ -495,7 +509,7 @@ func _rear() -> void:
 	_lay(out)
 	goal = _end()
 	_do("rise")
-	Sfx.play(self, "rumble", -8.0, 1.3)
+	Sounds.say(self, "wyrm_roar")
 
 
 ## Where the gobs will come down: a fan about whoever it is after.
@@ -527,7 +541,7 @@ func _wet(from: Vector2, to: Vector2) -> Vector2:
 
 
 func _spit() -> void:
-	Sfx.play(self, "squish", -3.0, 0.6)
+	Sounds.say(self, "wyrm_spit")
 	for k in aims.size():
 		var b := WyrmFx.Blob.new()
 		b.by = self
@@ -604,7 +618,7 @@ func go_under() -> void:
 		if is_instance_valid(p):
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -8.0, 0.9)
+	Sounds.say(self, "wyrm_dive")
 
 
 func _sink_away(delta: float) -> void:
@@ -649,7 +663,7 @@ func _die() -> void:
 			p.immune = true
 			p.remove_from_group("enemies")
 	remove_from_group("foes")
-	Sfx.play(self, "rumble", -3.0, 0.8)
+	Sounds.say(self, "wyrm_die")
 	died.emit(self)
 
 

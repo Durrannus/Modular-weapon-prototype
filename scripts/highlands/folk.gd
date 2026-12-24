@@ -61,8 +61,10 @@ extends Node
 ##
 ## The rules run on the game's tick (tick()); nothing here asks any dice.
 
+const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Trade := preload("res://scripts/highlands/pips_trade.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
@@ -330,6 +332,7 @@ var stones := {}                   # waystone id -> true: mended and lit
 var found := {}                    # "roost", "watch" -> true: somebody has been there
 var chart = null                   # the small map in the corner (charts.gd), which the quests go under
 var travel := {}                   # a journey by waystone: {to, t, moved}
+var journeys := {}                 # online each player goes by themselves: player -> {to, t, moved} (version 154, Claude's choice)
 var clock := 0.0
 var cheer_left := 0.0
 var freed_said := true
@@ -351,6 +354,7 @@ var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest d
 var _new := {}                     # the new look's book (art/folk/new/folk.json "actors"), {} while it is off
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
+var _pip_tile := Vector2i(-1, -1)     # the tile shut to whoever finds a way by the tiles, because he stands there
 var pip_entry := {}                # his entry in the game's interactables, once he is at the base
 ## His room (helpers.gd).
 var room_bed := -1                 # the tile number of the bedroll he sleeps on (-1: he camps at the cave mouth)
@@ -579,6 +583,7 @@ func setup(plan_: Dictionary) -> void:
 		smith.under = "shadow_m"
 		smith.play("idle")
 		_solid(smith_home(), Vector2(12, 6))
+		_block(_stands_on(smith_home()))
 	elif his != null and map != null:
 		var cave: Dictionary = Art.json("cave/cave.json").get("props", {}).get("smith", {})
 		var idle: Dictionary = cave.get("strips", {}).get("idle", {})
@@ -587,6 +592,7 @@ func setup(plan_: Dictionary) -> void:
 		smith.size = float(game.get("PLAYER_SIZE")) if game != null and game.get("PLAYER_SIZE") != null else SMITH_SIZE
 		smith.play("idle")
 		_solid(smith_home(), Vector2(8, 4) * UNIT * smith.size)
+		_block(_stands_on(smith_home()))
 	pip_entry = {"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
 		"can": func(_i): return pip >= 2 and _moving <= 0.0, "use": func(i): talk(i)}
 	its.append(pip_entry)
@@ -595,7 +601,7 @@ func setup(plan_: Dictionary) -> void:
 		stone = stood[0]
 		stone_glows = stood[1]
 		its.append({"at": stone_feet() - Vector2(0, 6), "radius": REACH + 6.0, "lift": 100.0, "text": "The waystone",
-			"words": func(i): return stone_words(i), "can": func(_i): return not mending and travel.is_empty(), "use": func(i): use_stone(i)})
+			"words": func(i): return stone_words(i), "can": func(i): return not mending and not travelling(i), "use": func(i): use_stone(i)})
 	_show()
 
 
@@ -786,6 +792,25 @@ func _block(tile: Vector2i) -> void:
 		foes.nav.block(tile)
 
 
+## The tile Pip or the smith stands on. Their feet are narrow, but they stand in its middle, where whoever finds a way by
+## the tiles walks: the test bot pushed at the smith for ever (23 December).
+func _stands_on(feet: Vector2) -> Vector2i:
+	return Vector2i(floori(feet.x / TILE), floori((feet.y - 1.0) / TILE))
+
+
+## Pip stands there now, and no longer where he stood (a tile shut for something else as well is left to it).
+func _pip_stands(feet: Vector2) -> void:
+	var t := _stands_on(feet)
+	if t == _pip_tile or foes == null or foes.nav == null:
+		return
+	if _pip_tile.x >= 0:
+		foes.nav.unblock(_pip_tile)
+	_pip_tile = Vector2i(-1, -1)
+	if foes.nav.is_free(t):
+		_pip_tile = t
+		_block(t)
+
+
 ## Everything as the state says it is (after setting up, and after a save is read).
 func _show() -> void:
 	if cage != null:
@@ -867,6 +892,7 @@ func strike_cage(i: int, worth := 1.0) -> bool:
 # --- Spoken lines (version 136, Darren: "put what we have in for now") ------------------------------
 
 const SMITH_NAME := "Old smith"     # (the tutorial cave's name for him)
+const SMITH_BY := 400.0              # online: he waits with the rest until somebody free to listen is this near
 const SMITH_HEARS := 110.0          # world units: somebody this near him in the dark hears his Watchpost hint
 const BOX_CHARS := 130              # a spoken line longer than this is shown over more of the speech box's lines
 
@@ -904,9 +930,19 @@ func _tick_smith() -> void:
 		smith_will_say("smith_watchpost")
 	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
 		return
-	if "hall" in game and game.hall != null and game.hall.is_open:
+	var to := _nearest_i(smith_at)
+	if Net.online():
+		# (He speaks to whoever is by him, once they are up again and have no screen open.)
+		var by := range(players.size()).filter(func(i): return not players[i].input.menu and not players[i].is_down and not game.room.holds(i) and not game.is_forging(i))
+		if by.is_empty():
+			return
+		by.sort_custom(func(a, b): return players[a].global_position.distance_to(smith_at) < players[b].global_position.distance_to(smith_at))
+		to = by[0]
+		if players[to].global_position.distance_to(smith_at) > SMITH_BY:
+			return
+	elif "hall" in game and game.hall != null and game.hall.is_open:
 		return
-	if "room" in game and game.room != null and game.room.anybody():
+	elif "room" in game and game.room != null and game.room.anybody():
 		return                       # (he speaks once they are up again)
 	var id := str(smith_queue.pop_front())
 	found["said_" + id] = true
@@ -916,7 +952,7 @@ func _tick_smith() -> void:
 		spoken.append(id)
 	game.ui.say(SMITH_NAME, SMITH_FACE if new_look() else "cave/smith_portrait.png", parts, func():
 		game._swallow_presses()
-		game.save_now(), spoken)
+		game.save_now(), spoken, to)
 
 
 ## A long line cut for the speech box: whole sentences together, each piece at most BOX_CHARS where it can be.
@@ -943,10 +979,14 @@ static func box_lines(text: String) -> Array:
 
 ## Somebody speaks to Pip.
 func talk(i: int) -> void:
-	if game == null or game.ui == null or game.ui.busy():
+	if game == null or game.ui == null:
+		return
+	if game.ui.busy():
+		if Net.online() and i == Net.me() and not game.ui.busy_for(i):
+			loot.say("Your friend is talking. Wait a moment", 2.0)
 		return
 	if pip == 1:
-		_say([WAIT_LINE], [])
+		_say([WAIT_LINE], [], Callable(), i)
 	elif pip == 2:
 		_say(MET_LINES, MET_VOICES, func():
 			pip = 3
@@ -955,19 +995,19 @@ func talk(i: int) -> void:
 			found["room_asked"] = true
 			loot.say("Quest done: Smoke over the Canyon")
 			Sfx.play(game, "pickup", -8.0, 1.0)
-			game.save_now())
-	elif pip >= 3 and not shop.is_open:
+			game.save_now(), i)
+	elif pip >= 3 and (Net.online() or not shop.is_open):
 		if _shaft_seen():
 			found["shaft_warned"] = true
-			_say(SHAFT_LINES, [], func(): game.save_now())
+			_say(SHAFT_LINES, [], func(): game.save_now(), i)
 		elif not shop_open():
-			_say(room_words(), [])
+			_say(room_words(), [], Callable(), i)
 		elif room_bed >= 0 and not found.has("room_thanks"):
 			found["room_thanks"] = true
-			_say([ROOM_THANKS], [], func(): shop.open(i))
+			_say([ROOM_THANKS], [], func(): shop.open(i), i)
 		elif room_bed < 0 and not found.has("room_asked"):
 			found["room_asked"] = true
-			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i))
+			_say([ROOM_LINE, ROOM_PARTS], ["pip_room", ""], func(): shop.open(i), i)
 		else:
 			shop.open(i)
 
@@ -1051,7 +1091,7 @@ func _look_at_rooms(homes) -> void:
 			cheer_base = BASE_CHEER
 			loot.say("Pip teaches you bronze: the smelter mixes bronze bars now.")
 			if game.ui != null and not game.ui.busy():
-				_say([RUG_THANKS], [])
+				_say([RUG_THANKS], [], Callable(), _nearest_i(pip_at()))
 			game.save_now()
 		return
 	# (A land laid out again spoiled his room, not the players: he goes on selling.)
@@ -1082,6 +1122,7 @@ func _place_pip() -> void:
 		pip_actor.position = pip_home() - Vector2(0, SORT_BIAS)
 	if pip_shape != null:
 		pip_shape.position = pip_home() - Vector2(0, 2.0 * UNIT)
+		_pip_stands(pip_home())
 	if not pip_entry.is_empty():
 		pip_entry["at"] = pip_home()
 
@@ -1135,19 +1176,20 @@ func _list(homes) -> Array:
 	return Helpers.parts("pip").map(func(p): return [str(Helpers.WORDS[p][0]), (room.get("done", {}) as Dictionary).has(p)])
 
 
-func _say(lines: Array, spoken: Array, done := Callable()) -> void:
+## `to` (online): the one player it is said to (cave_ui.gd `whose`), -1 both.
+func _say(lines: Array, spoken: Array, done := Callable(), to := -1) -> void:
 	speaking = true
 	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
-			done.call(), spoken)
+			done.call(), spoken, to)
 
 
 func _shop_closed(_i: int) -> void:
 	if game != null:
 		game._swallow_presses()
-		game.save_now()
+		game.save_after_screen()
 
 
 ## The one accessory Pip has for sale ("" in a game with no Accessory Satchel). Which one comes from the world's
@@ -1183,15 +1225,16 @@ func armour_for(i: int) -> String:
 ## Bible's approved line, spoken), unless it is mended by then.
 const STONE_TIP := "There's an old stone out by the quarry. Fix it and you won't wear your boots out."
 
-func greeting() -> String:
+func greeting(i: int) -> String:
 	if not found.has("shop_seen"):
 		found["shop_seen"] = true
 		return SHOP_LINE
 	if not found.has("stone_tip") and _ways() != null and _ways().by_id("quarry") != null and not lit("quarry"):
 		found["stone_tip"] = true
-		Voice.say(game, "pip_waystone")
+		if not Net.away(i):
+			Voice.say(game, "pip_waystone")
 		return STONE_TIP
-	var want: String = game.errands.greeting(shop.who) if game != null and "errands" in game and game.errands != null else ""
+	var want: String = game.errands.greeting(i) if game != null and "errands" in game and game.errands != null else ""
 	if want != "":
 		return want
 	return SHOP_LINE
@@ -1214,8 +1257,28 @@ func price(item: String) -> int:
 	return int(TIN_PRICE) if item == "tin_bar" else int(COPPER_PRICE)
 
 
+## What his shop's screen may ask of him online (scripts/net/net.gd `act`): on both computers, on the same tick.
+const NET_NAME := "folk"
+const NET_ACTS := ["buy", "sell_part", "asked"]
+var said_next := ""            # what he says to what was just bought, where it is more than his usual line
+
+
+## Player i sells him a spare part (pips_trade.gd): ["" or why not, what he says to it].
+func sell_part(i: int, item: String) -> Array:
+	var why := Trade.sell(self, i, item)
+	return [why, game.errands.sold_words() if why == "" else ""]
+
+
+## Player i asks him what to do next: about the Scrap Crown, and asked again what else he would like (errands.gd).
+func asked(i: int) -> String:
+	var his := crown_words(i)
+	var other: String = game.errands.asked(i, his) if game != null and "errands" in game and game.errands != null else ""
+	return other if other != "" else his
+
+
 ## Player i buys one. "" if they did; otherwise why not, in words.
 func buy(i: int, item: String) -> String:
+	said_next = ""
 	if loot == null or tools == null or i < 0 or i >= loot.purses.size():
 		return "Nobody is there to buy."
 	var purse = loot.purses[i]
@@ -1249,7 +1312,7 @@ func buy(i: int, item: String) -> String:
 			return "Bring him %s." % lacks
 		Wares.sew(self, i, item)
 		if "errands" in game and game.errands != null and game.errands.sewed(i):
-			shop.line = game.errands.PIP["hide_done"]
+			said_next = str(game.errands.PIP["hide_done"])
 		return ""
 	if int(purse.coins) < cost:
 		return "That is %d coins. You have %d." % [cost, int(purse.coins)]
@@ -1376,7 +1439,7 @@ func stone_words(_i: int) -> String:
 
 
 func use_stone(i: int) -> void:
-	if not has_stone() or mending or not travel.is_empty():
+	if not has_stone() or mending or travelling(i):
 		return
 	if not lit(str(plan["stone"]["id"])):
 		mend(i)
@@ -1413,24 +1476,37 @@ func mend(i: int) -> bool:
 
 
 ## Why nobody can travel right now, in words ("" if they can).
-func cannot_travel() -> String:
-	if not travel.is_empty():
+## (Online each player goes by themselves, so it is only what hunts near them that keeps them.)
+func cannot_travel(i := 0) -> String:
+	if travelling(i):
 		return "Already on the way"
 	if foes != null:
 		for k in foes.packs:
-			if foes.packs[k].hunting():
+			if foes.packs[k].hunting() and (not Net.online() or _pack_near(foes.packs[k], i)):
 				return "Not while enemies are after you"
 	return ""
 
 
-## The whole squad goes to a place by waystone. False (and a word why) if they cannot.
+const HUNTED_NEAR := 30.0          # tiles: online, how near one of a hunting pack must be to keep you from travelling
+
+
+func _pack_near(pack, i: int) -> bool:
+	return pack.members.any(func(m): return is_instance_valid(m) and not m.dead and m.global_position.distance_to(players[i].global_position) < HUNTED_NEAR * TILE)
+
+
+## The whole squad goes to a place by waystone. False (and a word why) if they cannot. (Online: player i alone.)
 func go(to: Vector2, i := 0) -> bool:
-	var why := cannot_travel()
+	var why := cannot_travel(i)
 	if why != "":
 		_tell(i, why)
 		Sfx.play(game, "click", -8.0, 0.6)
 		return false
-	travel = {"to": to, "t": 0.0, "moved": false}
+	if Net.online():
+		journeys[i] = {"to": to, "t": 0.0, "moved": false}
+		if Net.away(i):
+			return true
+	else:
+		travel = {"to": to, "t": 0.0, "moved": false}
 	if game != null and game.ui != null:
 		game.ui.fade_color = DARK
 		game.ui.fade_out(FADE_OUT)
@@ -1452,8 +1528,31 @@ func any_stone_lit() -> bool:
 	return _ways().any_lit() if _ways() != null else has_stone() and lit(str(plan["stone"]["id"]))
 
 
-func travelling() -> bool:
-	return not travel.is_empty()
+## Is player i on a journey?
+func travelling(i := 0) -> bool:
+	return not travel.is_empty() or journeys.has(i)
+
+
+## Online: player i's own journey, as `travel` is the squad's at home. Everybody has a landing place of their own, so
+## two who go to one stone do not end up on top of each other.
+func _tick_journeys(delta: float) -> void:
+	for i in journeys.keys():
+		var j: Dictionary = journeys[i]
+		var p = players[i]
+		j["t"] = float(j["t"]) + delta
+		if not bool(j["moved"]) and float(j["t"]) >= FADE_OUT:
+			j["moved"] = true
+			if not p.is_down:
+				p.global_position = Landing.places(game, j["to"], players.size())[i]
+				p.velocity = Vector2.ZERO
+				p.reset_physics_interpolation()
+			if not Net.away(i):
+				game.rig.snap()
+				game.land.jumped()
+				game.ui.fade_in(FADE_IN)
+				Sfx.play(game, "anvil", -14.0, 1.9)
+		if float(j["t"]) >= FADE_OUT + FADE_IN:
+			journeys.erase(i)
 
 
 func _arrive() -> void:
@@ -1502,6 +1601,7 @@ func tick(delta: float) -> void:
 			var thin := 1.0 if players.any(func(q): return is_instance_valid(q) and in_smoke(q.global_position)) else 0.0
 			smoke.modulate.a = move_toward(smoke.modulate.a, lerpf(1.0, SMOKE_THIN, thin), delta * 3.0)
 	# A journey: dark, somewhere else, light.
+	_tick_journeys(delta)
 	if not travel.is_empty():
 		travel["t"] = float(travel["t"]) + delta
 		if not bool(travel["moved"]) and float(travel["t"]) >= FADE_OUT:
@@ -1542,7 +1642,7 @@ func tick(delta: float) -> void:
 			freed_said = true
 			_say(FREED_LINES, [], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
-				game.save_now())
+				game.save_now(), _nearest_i(pip_at()))
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):
 			pip = 2
 			_show()
@@ -1600,6 +1700,11 @@ func _nearest(at: Vector2):
 			best = p
 			best_d = p.global_position.distance_to(at)
 	return best
+
+
+## Which player that is (-1: nobody).
+func _nearest_i(at: Vector2) -> int:
+	return players.find(_nearest(at))
 
 
 ## A few words over a player's head, not more than once in a while.
@@ -1901,12 +2006,12 @@ func hud_corners() -> Array:
 	var out: Array = [Rect2(0.0, 0.0, 216.0, 74.0), Rect2(0.0, 262.0, 276.0, 98.0)]
 	if Hud.fresh(players.size()):
 		# The new look (version 92): the health plate top left, and the two bars at the bottom centre.
-		var n: int = Hud.actives(players[0])
+		var n: int = Hud.actives(players[mini(Hud.lead(), players.size() - 1)])
 		var bars: Rect2 = Hud.equip_plate(n)
 		if n > 0:
 			bars = bars.merge(Hud.ability_plate(n))
 		out = [Rect2(0.0, 0.0, 182.0, 58.0), Rect2(bars.position.x - 8.0, bars.position.y - 30.0, bars.size.x + 16.0, SIZE.y - bars.position.y + 30.0)]
-	if players.size() > 1:
+	if players.size() > 1 and not Hud.fresh(players.size()):
 		out.append(Rect2(SIZE.x - 216.0, 0.0, 216.0, 74.0))
 		out.append(Rect2(SIZE.x - 276.0, 262.0, 276.0, 98.0))
 	if chart != null and is_instance_valid(chart):
@@ -2011,7 +2116,7 @@ func set_world_data(d) -> void:
 # --- Looks only: the quests, in the corner ---------------------------------------------------
 
 func _redraw() -> void:
-	panel.visible = not get_tree().paused
+	panel.visible = not Net.screen_up(get_tree())
 	if panel.visible:
 		panel.queue_redraw()
 

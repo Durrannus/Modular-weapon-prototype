@@ -42,6 +42,7 @@ var tool_prev_pressed := false
 var weapon_pressed := false     # the cross's up: the weapon back in your hand
 var back_pressed := false       # the cross's down: the tool or thing you held last
 var reload_pressed := false     # the bow's reload (version 107): G, or Y on a controller
+var menu := false               # online: a screen is open over the game on this player's computer (scripts/net/session.gd)
 ## The hotbar (version 70): keys 1 to 8 pick a slot straight away. The slot pressed this tick (0 to 7), or -1.
 var slot_pick := -1
 var _slot_latch := -1

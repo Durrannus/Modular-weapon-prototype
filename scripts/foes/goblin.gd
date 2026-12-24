@@ -114,6 +114,7 @@ func _fight(delta: float) -> Vector2:
 ## The cleaver comes down in front of it.
 func _chop() -> void:
 	Sfx.play(self, "swing", -7.0, 1.2)
+	Sounds.foe(self, "attack")
 	var missed := true
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position

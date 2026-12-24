@@ -13,6 +13,7 @@ extends RefCounted
 ## Threads never touch the rocks, the golem or what Bulwark sends back. Every number is in the lab (All weapons >
 ## The Highlands' uniques). Which one is in the hand is compute()'s "unique".
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -189,7 +190,7 @@ func golem_foe(at: Vector2, leash: float):
 		if not _is_foe(e) or (e.global_position as Vector2).distance_to(p.global_position) > leash * 0.75:
 			continue
 		var pack = e.get("pack")
-		if pack != null and (not bool(pack.alert) or bool(e.get("timid"))):
+		if pack != null and (not bool(pack.alert) or e.get("timid") == true):
 			continue
 		var d: float = at.distance_to(e.global_position)
 		if d < near:
@@ -216,6 +217,7 @@ class Bits:
 			e.last_hit_by = who
 		if "blow_weight" in e:
 			e.blow_weight = 0
+		Threat.dealer = who
 		e.take_hit(dmg, dir, knock, false, col, stun, 0.0)
 
 	## Splinters of stone (and with `dust` a breath of the land's grey dust) where something breaks.

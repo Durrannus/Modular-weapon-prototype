@@ -30,6 +30,8 @@ extends Node
 ## levels.gd ask for); the compass's arrow is a look. The one thing here that is decided by chance (the Sieve's
 ## extra ore) asks the game's shared dice.
 
+const Threat := preload("res://scripts/foes/threat.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Accessories := preload("res://scripts/highlands/accessories.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const ArmourGifts := preload("res://scripts/highlands/armour_gifts.gd")
@@ -413,6 +415,7 @@ func struck(p, by) -> void:
 	var gap: Vector2 = by.global_position - p.global_position
 	if gap.length() > float(Accessories.THORN_REACH):
 		return
+	Threat.dealer = p
 	by.take_hit(float(Accessories.THORN_DAMAGE), gap.normalized() if gap.length() > 0.5 else Vector2.RIGHT, 40.0, false, INK)
 
 
@@ -575,7 +578,7 @@ func set_world_data(d: Dictionary) -> void:
 # --- Looks only: the compass's arrow ------------------------------------------------------------
 
 func _process(_delta: float) -> void:
-	panel.visible = not get_tree().paused
+	panel.visible = not Net.screen_up(get_tree())
 	if panel.visible:
 		panel.queue_redraw()
 
@@ -613,6 +616,11 @@ static func arrow_frame(dir: Vector2, frames := 8) -> int:
 	return posmod(roundi((dir.angle() + PI * 0.5) / (TAU / float(maxi(frames, 1)))), maxi(frames, 1))
 
 
+## One player to a screen (alone, or online), and this is not the one whose screen it is.
+func _not_mine(i: int) -> bool:
+	return tools != null and tools.fresh() and i != tools.Hud.lead()
+
+
 ## A small arrow at the edge of the screen for everyone who wears the compass: the Art builder's (version 48:
 ## `compass_arrow` in art/inventory, eight drawings, one for each way; the nearest is shown and none is ever
 ## turned). With two players a dot of the wearer's colour sits behind it. Without the art, an arrow drawn here.
@@ -621,7 +629,7 @@ func _draw_hud() -> void:
 	for i in kits.size():
 		# Something new for the satchel: which button opens the inventory, above that player's tool belt.
 		var since := clock - float((kits[i] as Kit).nudged)
-		if since < NUDGE and tools != null and is_instance_valid(players[i]):
+		if since < NUDGE and tools != null and is_instance_valid(players[i]) and not _not_mine(i):
 			var words := ("%s: inventory" % key_words(players[i].input.on_pad())).to_upper()
 			var w := ceilf(f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
 			var belt: Rect2 = tools.belt_rect(i)
@@ -635,6 +643,8 @@ func _draw_hud() -> void:
 			panel.draw_rect(Rect2(x, top, w + 8.0, 13.0), Color(SHADE.r, SHADE.g, SHADE.b, SHADE.a * a))
 			panel.draw_string(f, Vector2(x + 4.0, top + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(AMBER.r, AMBER.g, AMBER.b, a * (0.75 + 0.25 * sin(clock * 5.0))))
 	for i in kits.size():
+		if _not_mine(i):
+			continue
 		var a := arrow_for(i)
 		if a.is_empty():
 			continue

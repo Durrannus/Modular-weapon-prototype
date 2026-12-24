@@ -19,7 +19,7 @@ extends Node2D
 ##   - the world's save keeps the great bell heard. The open alcove is the land's own (a lifted veil: land_map.gd).
 ##     The bells rung so far are not kept: opened again, the gorge starts from silence.
 ##
-## EVERY PICTURE HERE IS A STAND-IN (art/gorge/, tools/new_art/make_gorge.py), and the bells' voice is made in code.
+## EVERY PICTURE HERE IS A STAND-IN (art/gorge/, tools/new_art/make_gorge.py). The bells' voice is a recorded one (sounds.gd).
 
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -27,6 +27,7 @@ const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Music := preload("res://scripts/music.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 const PX := Art.NEW_PX               # world units to one of the pictures' pixels
 const TILE := 32.0
@@ -34,7 +35,6 @@ const SORT_BIAS := 14.0              # as land_view.gd: players sort by their mi
 const REACH := 44.0                  # how near a bell you stand to ring it
 const NOTES := [2.0, 1.682, 1.335, 1.0]      # each size of bell against the lowest, the smallest first (a G chord: D G B D)
 const LOWEST := 293.7                # the biggest wall bell's note (hertz)
-const RATE := 22050
 const HOUNDS := 3
 const BUSY := 1.0                    # seconds a bell just rung is left to ring
 
@@ -99,7 +99,6 @@ var _come := 0.0                     # seconds until new hounds may come
 var _told := false
 var _look := 0.0
 var _delay: AudioEffectDelay
-static var _voice: AudioStreamWAV
 
 
 func ok() -> bool:
@@ -138,6 +137,7 @@ func _put(n: CanvasItem, name: String, at: Vector2, tint := Color.WHITE) -> void
 	if sheet == null or e.is_empty():
 		return
 	var b: Array = e["box"]
+	Art.saw(n, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]), tint)
 
 
@@ -278,27 +278,10 @@ func _grow_in(n: Piece, name: String, foot: Vector2) -> void:
 
 # --- The bells' voice --------------------------------------------------------------------------------------------
 
-## A bell struck: its hum, its note and the partials over it, each dying at its own pace, the high ones first. Made once.
-static func voice() -> AudioStreamWAV:
-	if _voice != null:
-		return _voice
-	var n := int(RATE * 2.6)
-	var data := PackedByteArray()
-	data.resize(n * 2)
-	# [against the note, how loud, how fast it dies]
-	var parts := [[0.5, 0.30, 1.0], [1.0, 0.42, 1.5], [1.19, 0.20, 2.2], [1.5, 0.12, 2.6], [2.0, 0.26, 3.0], [2.67, 0.10, 5.0], [4.02, 0.07, 8.0]]
-	for i in n:
-		var t := float(i) / RATE
-		var v := 0.0
-		for p in parts:
-			v += sin(TAU * LOWEST * float(p[0]) * t) * float(p[1]) * exp(-t * float(p[2]))
-		v *= minf(t * 400.0, 1.0) * minf((2.6 - t) * 5.0, 1.0)
-		data.encode_s16(i * 2, int(clampf(v * 0.8, -1.0, 1.0) * 32000.0))
-	_voice = AudioStreamWAV.new()
-	_voice.format = AudioStreamWAV.FORMAT_16_BITS
-	_voice.mix_rate = RATE
-	_voice.data = data
-	return _voice
+## A bell struck: the one recorded bronze bell (scripts/sounds.gd), tuned so that as it is its note is LOWEST; every other
+## note is that one played faster.
+static func voice() -> AudioStream:
+	return Sounds.stream("bell")
 
 
 func _sound(at: Vector2, note: float, loud := 0.0) -> void:
@@ -308,7 +291,7 @@ func _sound(at: Vector2, note: float, loud := 0.0) -> void:
 	p.stream = voice()
 	p.bus = Settings.bus("Sounds")
 	p.pitch_scale = note
-	p.volume_db = -9.0 + loud - clampf((_nearest(at) - 160.0) / 700.0, 0.0, 1.0) * 14.0
+	p.volume_db = Sounds.level("bell") + loud - clampf((_nearest(at) - 160.0) / 700.0, 0.0, 1.0) * 14.0
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()

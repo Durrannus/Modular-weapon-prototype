@@ -34,11 +34,13 @@ extends Node2D
 ## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
 ## drawn in front of whoever carries it, and behind them when they face away).
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Art := preload("res://scripts/art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Sim := preload("res://scripts/sim.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
 const Heard := preload("res://scripts/highlands/noise.gd")
 
@@ -242,6 +244,7 @@ func _draw_fall(n: Piece, back: bool) -> void:
 			origin += Vector2(0, split * PX)
 	elif back:
 		return
+	Art.saw(n, Rect2(origin, src.size * PX))
 	n.draw_texture_rect_region(sheet, Rect2(origin, src.size * PX), src)
 
 
@@ -341,7 +344,6 @@ func _use_keg(keg: Keg, i: int) -> void:
 		keg.state = "lit"
 		keg.fuse = float(FUSE)
 		Sfx.play(game, "click", -4.0, 1.5)
-		Sfx.play(game, "warn", -10.0, 1.0)
 		return
 	if keg.state != "ground" or carried_by(i) != null:
 		return
@@ -435,6 +437,7 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 			at.y += roundf(sin(clock * 11.0))
 	elif keg.state == "dragged":
 		at.x += roundf(sin(clock * 14.0))
+	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
 	if keg.state == "lit":
 		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
@@ -473,9 +476,7 @@ func _blast(keg: Keg) -> void:
 	keg.state = "spent"
 	keg.spot = -1
 	_place(keg)
-	Sfx.play(game, "slam", -3.0, 0.7)
-	Sfx.play(game, "rumble", -6.0, 1.0)
-	Sfx.play(game, "shockwave", -8.0, 0.8)
+	Sounds.say(game, "keg_blast", 1.0, 0.0, w)
 	Heard.make(w, HEARD)           # (every animal within earshot is off: version 142)
 	for p in players:
 		if not is_instance_valid(p):
@@ -492,6 +493,7 @@ func _blast(keg: Keg) -> void:
 					continue
 				var rel: Vector2 = e.global_position - w
 				if rel.length() < float(BLAST):
+					Threat.dealer = null       # (nobody's: threat.gd)
 					e.take_hit(float(BLAST_FOE), rel.normalized() if rel.length() > 1.0 else Vector2.UP, float(BLAST_PUSH), false, Color("#ffd9a0"), float(BLAST_STUN), 0.06)
 	var boom := Boom.new()
 	boom.position = w
@@ -790,6 +792,7 @@ func _put(n: CanvasItem, name: String, at: Vector2) -> void:
 		return
 	var b: Array = e["box"]
 	var foot: Array = e["foot"]
+	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
 
 
@@ -848,6 +851,7 @@ func tick(delta: float) -> void:
 				_place(keg)
 			"lit":
 				keg.fuse -= delta
+				Sounds.hum(game, "fuse_loop", Sounds.nearness(_world(keg.at), 14.0 * TILE))
 				keg.node.queue_redraw()
 				keg.ring.visible = true
 				keg.ring.queue_redraw()

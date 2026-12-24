@@ -62,6 +62,7 @@ const ASK_SAYS := "It leaves the lists and is moved to the game's saves/deleted 
 
 var inputs: Array = []        # the players' controls, from the title screen (empty: one player on every device)
 var count := 1                # how many are playing
+var only_who := false         # joining a friend's game online: a character and no world (`chosen` gives {} for it)
 var step := 0                 # 0: who is playing, 1: which world
 var characters: Array = []    # every saved character, the one played last first
 var worlds: Array = []        # every saved world, the same
@@ -268,7 +269,10 @@ func confirm(who: int) -> void:
 func _lock(who: int) -> void:
 	locked[who] = true
 	Sfx.play(self, "pickup", -10.0, 1.2)
-	if not (false in locked):
+	if not (false in locked) and only_who:
+		leaving = [picked_characters(), {}]
+		leave_t = 0.0
+	elif not (false in locked):
 		step = 1
 		world_cursor = _last_world()
 
@@ -743,7 +747,7 @@ func _draw_who() -> void:
 	for k in 98:
 		root.draw_rect(Rect2(0.0, 262.0 + float(k), SCREEN.x, 1.0), Color(Color8(6, 5, 8), 120.0 / 255.0 * clampf(float(k) / 20.0, 0.0, 1.0)))
 	Plain.text(root, Vector2(20, 13), "WHO IS PLAYING?", "bold", Plain.HEAD)
-	Plain.text(root, Vector2(0, 15), "STEP 1 OF 2", "caps", Plain.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 620.0)
+	Plain.text(root, Vector2(0, 15), "STEP 1 OF 2" if not only_who else "TO JOIN A FRIEND", "caps", Plain.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 620.0)
 	var total := characters.size() + 1
 	var shown := shown_characters()
 	for n in shown.size():

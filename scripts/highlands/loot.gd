@@ -120,6 +120,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Net := preload("res://scripts/net/net.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Near := preload("res://scripts/highlands/near_chests.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -430,8 +431,11 @@ func use_chest(k: int, i: int) -> bool:
 		if not open(k, i):
 			return false
 		if screen == null:
+			# (Whoever opened it has first pick; what does not fit goes to the others.)
+			take_all(k, i, true)
 			for j in players.size():
-				take_all(k, j, true)
+				if j != i:
+					take_all(k, j, true)
 		else:
 			chests[k]["show"] = i
 		return true
@@ -887,8 +891,31 @@ func tick(delta: float) -> void:
 
 ## A line for everyone, for a few seconds.
 func say(text: String, seconds := SAY_TIME) -> void:
+	if Net.theirs:
+		return                 # (what the other player did on a screen of theirs is told to them)
+	if Net.online() and Net.doing >= 0 and Net.doing != Net.me():
+		text = theirs(text)
+		if text == "":
+			return
 	said = text
 	said_until = clock + seconds
+
+
+## The line itself, put up here whoever's press brought it about (forge_hall.gd `_tell_friends`).
+func tell(text: String, seconds := SAY_TIME) -> void:
+	said = text
+	said_until = clock + seconds
+
+
+## Online: a line about what the OTHER player just did, as it reads for you ("" what only matters to them).
+static func theirs(text: String) -> String:
+	for only in ["Your ", "You carry", "You have no", "Not enough", "Nothing "]:
+		if text.begins_with(only):
+			return ""
+	for pair in [["You ", "Your friend "], ["Found", "Your friend found"]]:
+		if text.begins_with(pair[0]):
+			return pair[1] + text.substr((pair[0] as String).length())
+	return text
 
 
 # --- Blank rune stones, at the forge (version 55) ----------------------------------------------
@@ -1721,7 +1748,7 @@ func kept_rect(i: int) -> Rect2:
 ## the bar under the health bar: levels.gd draws it.)
 func _draw_hud() -> void:
 	for i in purses.size():
-		if i >= players.size() or not is_instance_valid(players[i]):
+		if i >= players.size() or not is_instance_valid(players[i]) or (Hud.fresh(players.size()) and i != Hud.lead()):
 			continue
 		var purse: Purse = purses[i]
 		var r := purse_rect(i)

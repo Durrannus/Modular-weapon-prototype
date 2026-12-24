@@ -62,7 +62,12 @@ static func press(hall) -> void:
 	if str(r["do"]) == "keep":
 		hall.go_back()
 		return
-	var why: String = s.hand_in(hall.who) if str(r["do"]) == "hand_in" else s.choose(hall.who, str(r["what"]))
+	hall.ask("spark" if str(r["do"]) == "hand_in" else "boost", str(r["what"]), func(why): _done(hall, r, str(why)))
+
+
+## What came of it: "" or why not.
+static func _done(hall, r: Dictionary, why: String) -> void:
+	var s = of(hall)
 	if why != "":
 		Sfx.play(hall, "click", -14.0, 0.7)
 		hall.say(why, 2.5)

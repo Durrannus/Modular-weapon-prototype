@@ -200,4 +200,4 @@ func _play(what: String, fade: float) -> void:
 		"red":
 			music.play("rattlecrown_p4_red", fade)
 		"wyrm":
-			music.play("cave_boss", fade)          # (the old cave guardian's: the Shale Wyrm has none of its own yet)
+			music.play("shale_wyrm", fade)

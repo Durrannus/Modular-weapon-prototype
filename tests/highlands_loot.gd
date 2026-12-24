@@ -1402,7 +1402,7 @@ func _found() -> void:
 			cramped.append(id)
 	_check(cut.is_empty(), "every part's words fit the foot's two lines (%d parts; too long: %s)" % [(_part_ids() + forged).size(), str(cut)])
 	_check(cramped.is_empty(), "and its name, with how it stands after it, fits the line above (too long: %s)" % str(cramped))
-	_check(Rarity.text_of(Rarity.part_thing("greatbow~epic~bronze~5~earth")) == "Bow limbs. Two seats. Power 6.6. +25% damage to enemies with shields."
+	_check(Rarity.text_of(Rarity.part_thing("greatbow~epic~bronze~5~earth")) == "Bow limbs. Two seats. Power 7.6. +25% damage to enemies with shields."
 		and Rarity.text_of(Rarity.part_thing("moor_oak_haft~epic~bronze~0~anchor")) == "Hammer haft. Three seats. +6% damage, -6% attack speed. First rune +10% while you stand still."
 		and Rarity.text_of(Rarity.part_thing("twisted_sinew~common~tin~0")).begins_with("Bowstring. +") and Rarity.text_of(Rarity.part_thing("bronze_knob")) == "Sword pommel. +2% crit chance.",
 		"it says what it is first: \"%s\" / \"%s\" / \"%s\"" % [Rarity.text_of(Rarity.part_thing("greatbow~epic~bronze~5~earth")), Rarity.text_of(Rarity.part_thing("moor_oak_haft~epic~bronze~0~anchor")), Rarity.text_of(Rarity.part_thing("twisted_sinew~common~tin~0"))])

@@ -23,6 +23,7 @@ const Nav := preload("res://scripts/highlands/nav.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Sim := preload("res://scripts/sim.gd")
 
 const TILE := 32.0
 const PX := Art.NEW_PX               # world units to one of the pictures' pixels
@@ -111,7 +112,7 @@ var _soft := 0.0
 
 
 func _ready() -> void:
-	dice.randomize()
+	Sim.start(dice)
 	sheet = Art.texture("fx/sparks.png")
 	book = Art.json("fx/sparks.json").get("pieces", {})
 

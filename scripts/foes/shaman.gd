@@ -74,9 +74,11 @@ func _fight(delta: float) -> Vector2:
 			if dist > 0.01:
 				facing = to_p / dist
 			# (Just hit, it stands its ground a moment and does not back off: version 127, `pressed`.)
-			var cornered := dist < NEAR and pressed > 0.0
-			if dist < NEAR and not cornered:
-				return _away(target.global_position, delta) * FLEE
+			var beside = threat.closest(self)      # (whoever is by it, even while it is after another)
+			var close: bool = (beside.global_position - global_position).length() < NEAR
+			var cornered := close and pressed > 0.0
+			if close and not cornered:
+				return _away(beside.global_position, delta) * FLEE
 			if elite and ward_in <= 0.0:
 				ward_on = _pick_ward()
 				if ward_on != null:
@@ -159,6 +161,7 @@ func _call_bats() -> void:
 			pack.members.append(b)
 		bats.append(b)
 	Sfx.play(self, "cast", -10.0, 0.7)
+	Sounds.foe(self, "cast")
 
 
 ## A hit while the staff is up spoils the call or the ward.

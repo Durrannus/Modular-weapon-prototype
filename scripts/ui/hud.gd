@@ -56,6 +56,7 @@ signal lab_pressed
 const Net := preload("res://scripts/net/net.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const MeterRow := preload("res://scripts/ui/meter_row.gd")
+const PartnerPlates := preload("res://scripts/ui/partner_plates.gd")
 const Art := preload("res://scripts/art.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -232,8 +233,9 @@ func _draw_hud() -> void:
 			if is_instance_valid(q.spirit):
 				q.spirit.on_hud = on_hud  # (and the forge spirit, beside it)
 	if on_hud:
-		if is_instance_valid(players[0]):
-			_draw_fresh(players[0])
+		var mine: int = mini(lead(), players.size() - 1)
+		if is_instance_valid(players[mine]):
+			_draw_fresh(players[mine])
 		return
 	var many := players.size() > 1
 
@@ -302,7 +304,10 @@ func _draw_hud() -> void:
 				# The next charge fills in as it comes back.
 				if d == p.dodge_charges and p.dodge_charges < p.dodge_most():
 					var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
-					panel.draw_texture(full_pip, at, Color(1, 1, 1, back * 0.55))
+					# (From its foot up: at eight seconds a slow brightening could not be read.)
+					var high := roundf(full_pip.get_height() * back)
+					panel.draw_texture_rect_region(full_pip, Rect2(at + Vector2(0, full_pip.get_height() - high), Vector2(full_pip.get_width(), high)),
+						Rect2(0, full_pip.get_height() - high, full_pip.get_width(), high), Color(1, 1, 1, 0.75))
 		# Which weapon is in their hand, where they can swap (between the dodge pips and the number).
 		if show_weapon and not p.is_down:
 			var held := str(p.weapon.get("weapon", "sword"))
@@ -520,12 +525,22 @@ const BARS_GAP := 6.0
 const AB_SLOT := 30.0              # an ability's slot (its icon is the forge's, 26 by 26)
 const AB_STEP := 35.0
 const PLATE_W := 148.0             # the health plate
+const PIP_R := 4.2                 # the dodge's pip: how big, how long it stays whole once the dodge is back, how
+const PIP_STAY := 0.7              # long it then fades, and how long its edge is lit when there is none to use
+const PIP_FADE := 0.4
+const PIP_NONE := 0.3
 const NUMBER_X := 96.0             # from the health bar's left end to the number, LEVEL and the coins
 
 
-## Is the new look on, with this many players?
+## Is the new look on, with this many players? It is the look for one player to a screen: alone, or online, where each
+## computer's screen is its own player's (the others are named on small plates: partner_plates.gd).
 static func fresh(n_players: int) -> bool:
-	return new_look and n_players == 1
+	return new_look and (n_players == 1 or Net.online())
+
+
+## The player this screen belongs to in the new look: the only one, or online this computer's own.
+static func lead() -> int:
+	return Net.me()
 
 
 ## How many active runes this player's weapon has now (none while they are down, or their hands are empty).
@@ -579,7 +594,7 @@ const CORNER_DARK := 0.62
 
 ## The health plate, top left.
 func health_plate(p) -> Rect2:
-	var more := float(under_more.call(0)) if under_more.is_valid() else 0.0
+	var more := float(under_more.call(lead())) if under_more.is_valid() else 0.0
 	return Rect2(MARGIN - 5.0, 3.0, PLATE_W, 34.0 + under_bar + row_drop(p, more))
 
 
@@ -637,7 +652,7 @@ func _draw_fresh(p) -> void:
 	# Health: the dark track, the pale trail of what was just lost, then what is left in the red ramp.
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
-	var was: float = trail[0] if trail.size() > 0 and trail[0] != null else frac
+	var was: float = trail[lead()] if trail.size() > lead() and trail[lead()] != null else frac
 	_health_bar(track, frac, was, fade)
 	if meter:
 		_draw_meter(p, Vector2(x, 18.0), fade)
@@ -648,21 +663,33 @@ func _draw_fresh(p) -> void:
 	Plain.text(panel, Vector2(nx, y - 3.0), "/%d" % roundi(p.max_hp), "text", Color(Plain.DIM, fade))
 	# Dodge charges, or the bad news: under the number (since version 135, after the Overseer's look: the level and
 	# the coins have the row under the meter, as the kit; a lone pip there read as a stray dot). A single dodge shows
-	# its pip only while it comes back, as a stamina wheel does; more than one show all the time.
+	# its pip only while it comes back, as a stamina wheel does; more than one show all the time. Since version 155 a
+	# dodge takes 8 seconds: the pip is bigger and fills round like a clock, stays whole a moment once it is back
+	# (PIP_STAY, then fades), and its edge lights when the button is pressed with none left.
 	var under := Vector2(x + NUMBER_X, y + 10.0)
 	if p.is_down:
 		Plain.text(panel, under, "Knocked out", "text", Color(EMBER, fade))
-	elif p.dodge_most() > 1 or p.dodge_charges < p.dodge_most():
+	elif p.dodge_most() > 1 or p.dodge_charges < p.dodge_most() or p.game_time - p.dodge_back_at < PIP_STAY + PIP_FADE:
+		var shown := fade
+		if p.dodge_most() <= 1 and p.dodge_charges >= p.dodge_most():
+			shown = fade * clampf(1.0 - (p.game_time - p.dodge_back_at - PIP_STAY) / PIP_FADE, 0.0, 1.0)
+		var none: float = clampf(1.0 - (p.game_time - p.dodge_none_at) / PIP_NONE, 0.0, 1.0)
 		for d in maxi(p.dodge_most(), p.dodge_charges):
-			var at := under + Vector2(3.0 + d * 8.0, 5.0)
+			var at := under + Vector2(5.0 + d * 12.0, 6.0)
 			var have: bool = d < p.dodge_charges
-			panel.draw_circle(at, 2.5, Color(0, 0, 0, 0.5 * fade))
-			panel.draw_circle(at, 2.0, Color(Plain.CREAM, fade) if have else Color(0.35, 0.33, 0.31, 0.8 * fade))
-			if not have and d == p.dodge_charges and p.dodge_charges < p.dodge_most():
-				var back: float = clampf(p.dodge_refill / p.DODGE_REFILL, 0.0, 1.0)
-				panel.draw_circle(at, 2.0, Color(Plain.CREAM, back * 0.55 * fade))
+			panel.draw_circle(at, PIP_R + 1.0, Color(0, 0, 0, 0.55 * shown), true, -1.0, true)
+			panel.draw_circle(at, PIP_R, Color(Plain.CREAM, shown) if have else Color(0.30, 0.28, 0.26, 0.9 * shown), true, -1.0, true)
+			if not have and d == p.dodge_charges:
+				var pie := wait_pie(at, PIP_R, p.dodge_refill / p.DODGE_REFILL)
+				if pie.size() >= 3:
+					panel.draw_colored_polygon(pie, Color(Plain.CREAM, 0.85 * shown))
+				if none > 0.0:
+					panel.draw_arc(at, PIP_R + 1.0, 0.0, TAU, 24, Color(Plain.CREAM, none * shown), 1.0, true)
 	_draw_ability_bar(p)
 	_draw_spirit(p)
+	if Net.online():
+		var seen: Rect2 = p.rig.view_rect() if p.rig != null and is_instance_valid(p.rig) else Rect2()
+		PartnerPlates.draw(panel, players, lead(), Vector2(x + 1.0, plate.end.y + 7.0), seen, fade)
 
 
 ## The new look's health bar in `r`: a dark rounded track, the trail of what was just lost, and what is left in the red
@@ -777,6 +804,21 @@ func _draw_ability_bar(p) -> void:
 		var tint := Color.WHITE if ready else Color(0.72, 0.72, 0.72)
 		if Plain.prompt(panel, str(prompts[b]), foot, _fa(tint)) <= 0.0:
 			Plain.text(panel, Vector2(slot.position.x, foot.y - 9.0), names[b], "caps", _fa(Plain.CREAM if ready else Plain.DIM), HORIZONTAL_ALIGNMENT_CENTER, AB_SLOT)
+
+
+## What of a dodge's pip is back, as a shape: clockwise from the top. Nothing yet: nothing; all of it: the whole circle.
+static func wait_pie(mid: Vector2, radius: float, share: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var most := clampf(share, 0.0, 1.0) * TAU
+	if most < 0.05:
+		return out
+	var steps := maxi(ceili(most / (TAU / 24.0)), 1)
+	if most < TAU - 0.01:
+		out.append(mid)
+	for k in steps + (1 if most < TAU - 0.01 else 0):
+		var a := most * k / steps
+		out.append(mid + Vector2(sin(a), -cos(a)) * radius)
+	return out
 
 
 ## The part of an ability's icon that is still to wait, as a shape: everything clockwise from `charge` of a turn

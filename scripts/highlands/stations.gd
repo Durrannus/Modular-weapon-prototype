@@ -57,6 +57,10 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Net := preload("res://scripts/net/net.gd")
+
+const NET_NAME := "stations"         # what their screen may ask of them online (scripts/net/net.gd `act`)
+const NET_ACTS := ["make"]
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
 const UNIT := Art.PIXEL
 
@@ -112,9 +116,7 @@ const RECIPES := {
 		{"key": "bronze_staff_helm", "gives": "item", "id": "bronze_staff_helm", "n": 1, "learn": "bronze"},
 		{"key": "bronze_guard_helm", "gives": "item", "id": "bronze_guard_helm", "n": 1, "learn": "bronze"},
 		{"key": "bronze_cuirass", "gives": "item", "id": "bronze_cuirass", "n": 1, "learn": "bronze"},
-		{"key": "bronze_scale_coat", "gives": "item", "id": "bronze_scale_coat", "n": 1, "learn": "bronze"},
 		{"key": "bronze_legplates", "gives": "item", "id": "bronze_legplates", "n": 1, "learn": "bronze"},
-		{"key": "bronze_leggings", "gives": "item", "id": "bronze_leggings", "n": 1, "learn": "bronze"},
 		{"key": "tin_pickaxe", "gives": "tool", "id": "pickaxe", "make": "tin"},
 		{"key": "tin_axe", "gives": "tool", "id": "axe", "make": "tin"},
 		{"key": "copper_pickaxe", "gives": "tool", "id": "pickaxe", "make": "copper"},
@@ -166,12 +168,11 @@ static var NEEDS := {
 	"goat_rug": {"hide_large": 6, "heather": 10, "copper_bar": 3},      # (the Bible's, 30 November)
 	"tin_helm": {"tin_bar": 3}, "tin_mail": {"tin_bar": 5}, "tin_boots": {"tin_bar": 2},
 	"copper_helm": {"copper_bar": 3}, "copper_mail": {"copper_bar": 5}, "copper_boots": {"copper_bar": 2},
-	# (The Bible's: helm 4 bars, body 6, legs 4, "plus a goat horn (melee) or large hide (ranged)"; the guard helm, for any weapon, takes the horn.)
+	# (The Bible's: helm 4 bars, body 6, legs 4, "plus a goat horn (melee) or large hide (ranged)"; what serves any weapon takes the horn.)
 	"bronze_sword_helm": {"bronze_bar": 4, "goat_horn": 1}, "bronze_hammer_helm": {"bronze_bar": 4, "goat_horn": 1},
 	"bronze_bow_helm": {"bronze_bar": 4, "hide_large": 1}, "bronze_staff_helm": {"bronze_bar": 4, "hide_large": 1},
 	"bronze_guard_helm": {"bronze_bar": 4, "goat_horn": 1},
-	"bronze_cuirass": {"bronze_bar": 6, "goat_horn": 1}, "bronze_scale_coat": {"bronze_bar": 6, "hide_large": 1},
-	"bronze_legplates": {"bronze_bar": 4, "goat_horn": 1}, "bronze_leggings": {"bronze_bar": 4, "hide_large": 1},
+	"bronze_cuirass": {"bronze_bar": 6, "goat_horn": 1}, "bronze_legplates": {"bronze_bar": 4, "goat_horn": 1},
 	"tin_pickaxe": {"tin_bar": 2, "wood": 1}, "tin_axe": {"tin_bar": 2, "wood": 1},
 	"copper_pickaxe": {"copper_bar": 2, "wood": 1}, "copper_axe": {"copper_bar": 2, "wood": 1},
 	"bronze_pickaxe": {"bronze_bar": 2, "wood": 1}, "bronze_axe": {"bronze_bar": 2, "wood": 1},
@@ -332,7 +333,7 @@ func setup(where: Array) -> void:
 		var info: Dictionary = Painter.things[kind]
 		var foot: Vector2 = s["foot"]
 		game.interactables.append({"at": foot * UNIT - Vector2(0, 6), "radius": REACH, "lift": float(info["rect"][3]) * UNIT + 12.0,
-			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return not screen.is_open, "use": func(i): open(i, kind)})
+			"text": "Use the " + str(NAMES[kind]).to_lower(), "can": func(_i): return Net.online() or not screen.is_open, "use": func(i): open(i, kind)})
 
 
 func open(i: int, kind: String) -> void:

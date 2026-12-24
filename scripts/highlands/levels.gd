@@ -46,6 +46,7 @@ extends Node
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what changes the game happens on the tick (pour(), learn(),
 ## forget(), fell(), finisher(), tick()); the bar, the roundel, the markers' pictures and the level-up are looks.
 
+const Threat := preload("res://scripts/foes/threat.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -576,6 +577,7 @@ func _payback(i: int, at: Vector2) -> void:
 			continue
 		var away: Vector2 = e.global_position - at
 		e.last_hit_by = p
+		Threat.dealer = p
 		e.take_hit(dmg, away.normalized() if away.length() > 1.0 else Vector2.RIGHT, 180.0, false, EMBER, 0.15, 0.06)
 	# An ember ring that runs out on the ground as far as Payback reaches (the finisher has its own impact): it shows
 	# what was caught and hides nobody. The Art builder's "payback_burst", drawn under the figures (_draw_under);
@@ -892,6 +894,8 @@ func _draw_over(ci: Node2D) -> void:
 func bar_at(i: int) -> Vector2:
 	var lead := 26.0 if players.size() > 1 else 0.0
 	var x := SIZE.x - MARGIN - HP_BAR.x if i % 2 == 1 else MARGIN + lead
+	if Hud.fresh(players.size()):
+		x = MARGIN                    # (one player to a screen: the top left, whichever player it is)
 	return Vector2(x, 7.0 + HP_BAR.y - 1.0 + (Hud.row_drop(players[i]) if i < players.size() else 0.0))
 
 
@@ -907,7 +911,7 @@ func _draw_hud() -> void:
 	var frame: Dictionary = ItemArt.find("memory_frame")[1] if not ItemArt.find("memory_frame").is_empty() else {}
 	var inner: Array = frame.get("fill_at", [6, 2])
 	for i in players.size():
-		if not is_instance_valid(players[i]):
+		if not is_instance_valid(players[i]) or (Hud.fresh(players.size()) and i != Hud.lead()):
 			continue
 		var at := bar_at(i)
 		var frac := share(i)
@@ -944,7 +948,7 @@ func _draw_hud() -> void:
 	# Payback: a thin ember meter under the Memory bar, as full as what it holds. (The Art builder's plate_edge,
 	# plate_break and payback_*; without them, lines drawn by the code.)
 	for i in players.size():
-		if not is_instance_valid(players[i]):
+		if not is_instance_valid(players[i]) or (Hud.fresh(players.size()) and i != Hud.lead()):
 			continue
 		var at := bar_at(i)
 		var hp_at := Vector2(at.x, 7.0)       # the health bar's top left corner
@@ -1006,8 +1010,8 @@ func _draw_hud() -> void:
 ## kit's HUD: "Then LEVEL and coins") it starts the row under the health bar and its meter, the coins after it
 ## (loot.gd `purse_rect`); its top lines up with the coins' number.
 func level_at() -> Vector2:
-	var p = players[0] if not players.is_empty() else null
-	return Vector2(MARGIN + 1.0, 32.0 + Hud.row_drop(p, bar_extra(0)) + Plain.ascent("caps"))
+	var p = players[Hud.lead()] if Hud.lead() < players.size() else null
+	return Vector2(MARGIN + 1.0, 32.0 + Hud.row_drop(p, bar_extra(Hud.lead())) + Plain.ascent("caps"))
 
 
 ## Where the level's row ends (its number's right edge): the coins come after it.

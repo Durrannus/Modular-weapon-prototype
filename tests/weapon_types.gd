@@ -524,8 +524,8 @@ func _run() -> void:
 
 	# --- Copper and bronze; what the anvil makes -----------------------------------------------------
 	var mt: Dictionary = SwingBuild.METALS
-	_check(mt["wood"] < mt["tin"] and mt["tin"] < mt["copper"] and mt["copper"] < mt["bronze"] and mt["bronze"] < mt["iron"], "the metals in order: wood, tin, copper, bronze, then the test kit's iron %s" % [mt])
-	_check(_near(SwingBuild.blade_info("copper_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.1), "a copper blade hits 10% harder than the same tin one")
+	_check(mt["wood"] < mt["tin"] and mt["tin"] < mt["copper"] and mt["copper"] < mt["bronze"], "the metals in order: wood, tin, copper, bronze (the test kit's iron waits for its biome) %s" % [mt])
+	_check(_near(SwingBuild.blade_info("copper_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.2) and _near(SwingBuild.blade_info("bronze_broadsword")["damage"], SwingBuild.blade_info("tin_blade")["damage"] * 1.45), "a copper blade hits a fifth harder than the same tin one, a bronze one 45% harder")
 	_check(SwingBuild.hammer_info("bronze_maul")["damage"] > SwingBuild.hammer_info("copper_maul")["damage"] and SwingBuild.hammer_info("copper_maul")["damage"] > SwingBuild.hammer_info("tin_maul")["damage"], "and a bronze one harder again")
 	var parts_bad: Array = []
 	var made_n := 0
@@ -570,14 +570,14 @@ func _run() -> void:
 	var half_bow := float(bw.compute()["damage"])
 	bw.set_blade("copper_shortbow")
 	var copper_bow := float(bw.compute()["damage"])
-	_check(_near(copper_bow, tin_bow * 1.1) and _near(half_bow, tin_bow * 1.05), "a bow's damage is the average of its limbs' metal and its arrows': copper limbs and copper arrows +10%% over tin, tin limbs and copper arrows +5%% (%.3f, %.3f, %.3f)" % [tin_bow, half_bow, copper_bow])
+	_check(_near(copper_bow, tin_bow * 1.2) and _near(half_bow, tin_bow * 1.1), "a bow's damage is the average of its limbs' metal and its arrows': copper limbs and copper arrows +20%% over tin, tin limbs and copper arrows +10%% (%.3f, %.3f, %.3f)" % [tin_bow, half_bow, copper_bow])
 	var sf = SwingBuild.new()
 	sf.set_data(["tin_apprentice", "carved_shaft", "plain_cap", ["", "", "", ""], "tin_crystal"])
 	var tin_staff := float(sf.compute()["damage"])
 	sf.set_arrows("copper_crystal")
 	var half_staff := float(sf.compute()["damage"])
 	sf.set_blade("copper_apprentice")
-	_check(_near(float(sf.compute()["damage"]), tin_staff * 1.1) and _near(half_staff, tin_staff * 1.05), "and a staff's of its head's and its crystal's")
+	_check(_near(float(sf.compute()["damage"]), tin_staff * 1.2) and _near(half_staff, tin_staff * 1.1), "and a staff's of its head's and its crystal's")
 	await _use("bow", ["iron_shortbow", "wrapped_bow_grip", "plain_string", ["", "", "", ""], "iron_arrows"])
 	m.open_forge(0)
 	forge = m.build_menu
@@ -652,7 +652,7 @@ func _run() -> void:
 	_check(_near(float(up_rap["damage"]), float(bro_rap["damage"]) * 1.06) and _near(float(down_rap["damage"]), float(bro_rap["damage"]) * 0.9), "rolled +6%% it hits 6%% harder, rolled -10%% a tenth lighter (%.2f, %.2f)" % [up_rap["damage"], down_rap["damage"]])
 	var might := _stats(["rapier~epic~bronze~0~damage", "tin_grip", "tin_knob", ["", ""]])
 	_check(_near(float(might["damage"]), float(bro_rap["damage"]) * (1.0 + SwingBuild.MIGHT)) and float(might["vs_shield"]) == 0.0 and float(might["vs_flying"]) == 0.0, "\"of Might\": %d%% more damage, to everything" % roundi(SwingBuild.MIGHT * 100.0))
-	_check(_near(SwingBuild.power_of(SwingBuild.part_entry("rapier~epic~bronze~0~damage")), mt["bronze"] * (1.0 + SwingBuild.MIGHT)) and _near(SwingBuild.power_of(SwingBuild.part_entry("rapier~common~tin~0")), mt["tin"]) and SwingBuild.part_desc("rapier~rare~bronze~4").contains("Power 6.5."),
+	_check(_near(SwingBuild.power_of(SwingBuild.part_entry("rapier~epic~bronze~0~damage")), mt["bronze"] * (1.0 + SwingBuild.MIGHT)) and _near(SwingBuild.power_of(SwingBuild.part_entry("rapier~common~tin~0")), mt["tin"]) and SwingBuild.part_desc("rapier~rare~bronze~4").contains("Power 7.5."),
 		"and its Power is one number to compare by, the metal's with the roll and Might counted in: \"%s\"" % SwingBuild.part_desc("rapier~rare~bronze~4"))
 	var stone := _stats(["rapier~epic~bronze~0~earth", "tin_grip", "tin_knob", ["", ""]])
 	var wind := _stats(["rapier~epic~bronze~0~wind", "tin_grip", "tin_knob", ["", ""]])
@@ -692,8 +692,8 @@ func _run() -> void:
 	_check(_near(float(fast["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["fast"]["speed"]))) and _near(float(fast["damage"]), float(base_sw["damage"]) * (1.0 + float(lean["fast"]["damage"]))),
 		"a Cliffbone Grip (bronze, no roll): %s" % SwingBuild.mod_words(SwingBuild.found_mods(SwingBuild.part_entry("cliffbone_grip~rare~bronze~0"))))
 	var fast_tin := _stats(["tin_blade", "cliffbone_grip~common~tin~0", "tin_knob", [""]])
-	_check(_near(float(fast_tin["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["fast"]["speed"]) * mt["tin"] / mt["bronze"])) and _near(float(fast_tin["damage"]), float(fast["damage"])),
-		"a tin one gives less (+%.1f%%) and costs the same" % (float(lean["fast"]["speed"]) * mt["tin"] / mt["bronze"] * 100.0))
+	_check(_near(float(fast_tin["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["fast"]["speed"]) * SwingBuild.FOUND_SHARE["tin"])) and _near(float(fast_tin["damage"]), float(fast["damage"])),
+		"a tin one gives less (+%.1f%%) and costs the same" % (float(lean["fast"]["speed"]) * SwingBuild.FOUND_SHARE["tin"] * 100.0))
 	var fast_up := _stats(["tin_blade", "cliffbone_grip~rare~bronze~10", "tin_knob", [""]])
 	_check(_near(float(fast_up["speed"]), float(base_sw["speed"]) * (1.0 + float(lean["fast"]["speed"]) * 1.1)) and _near(float(fast_up["damage"]), float(fast["damage"])), "one rolled +10% gives a tenth more, at the same cost")
 	var moving := _stats(["tin_blade", "ochre_grip~rare~bronze~0", "tin_knob", [""]])
@@ -709,8 +709,8 @@ func _run() -> void:
 	var stat: Dictionary = SwingBuild.STAT
 	var crit_p := _stats(["tin_blade", "tin_grip", "slingstone_pommel~rare~bronze~0", [""]])
 	var crit_tin := _stats(["tin_blade", "tin_grip", "slingstone_pommel~common~tin~0", [""]])
-	_check(_near(float(crit_p["crit"]), float(base_sw["crit"]) + float(stat["crit"])) and _near(float(crit_tin["crit"]), float(base_sw["crit"]) + float(stat["crit"]) * mt["tin"] / mt["bronze"]) and _near(float(crit_p["damage"]), float(base_sw["damage"])),
-		"a Slingstone Pommel gives crit chance and costs nothing (bronze +%d%%, tin +%d%%)" % [roundi(float(stat["crit"]) * 100.0), roundi(float(stat["crit"]) * mt["tin"] / mt["bronze"] * 100.0)])
+	_check(_near(float(crit_p["crit"]), float(base_sw["crit"]) + float(stat["crit"])) and _near(float(crit_tin["crit"]), float(base_sw["crit"]) + float(stat["crit"]) * SwingBuild.FOUND_SHARE["tin"]) and _near(float(crit_p["damage"]), float(base_sw["damage"])),
+		"a Slingstone Pommel gives crit chance and costs nothing (bronze +%d%%, tin +%d%%)" % [roundi(float(stat["crit"]) * 100.0), roundi(float(stat["crit"]) * SwingBuild.FOUND_SHARE["tin"] * 100.0)])
 	var two := _stats(["tin_blade", "tin_grip", "slingstone_pommel~epic~bronze~0~speed", [""]])
 	_check(_near(float(two["crit"]), float(crit_p["crit"])) and _near(float(two["speed"]), float(base_sw["speed"]) * (1.0 + float(stat["speed"]))) and str(SwingBuild.part_entry("slingstone_pommel~epic~bronze~0~speed")["name"]) == "Slingstone Pommel of Swiftness",
 		"an epic one has a second stat out of its weapon's pool: a Slingstone Pommel of Swiftness is quicker too")

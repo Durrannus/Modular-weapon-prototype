@@ -21,7 +21,8 @@ extends Node2D
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Art := preload("res://scripts/art.gd")
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
+const Net := preload("res://scripts/net/net.gd")
 
 const TILE := 32.0
 const AIM := "Follow the light."
@@ -133,7 +134,7 @@ func tick(delta: float) -> void:
 func _may_fire() -> bool:
 	if foot == Vector2.INF or loot == null or not bool(loot.forge_twice) or game.ui.busy():
 		return false
-	if game.hall != null and game.hall.is_open or folk != null and folk.smith_queue.has("smith_crown_thread"):
+	if not Net.online() and game.hall != null and game.hall.is_open or folk != null and folk.smith_queue.has("smith_crown_thread"):
 		return false
 	return _anyone_near(home, HEARS)
 
@@ -141,8 +142,7 @@ func _may_fire() -> bool:
 func fire() -> void:
 	fired = true
 	since = 0.0
-	Sfx.play(game, "slam", -14.0, 0.5)
-	Sfx.play(game, "pickup", -10.0, 0.5)
+	Sounds.say(game, "light_rise")
 	if folk != null:
 		folk.smith_will_say("smith_greenwood")
 	if game.has_method("save_now"):

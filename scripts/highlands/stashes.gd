@@ -5,7 +5,7 @@ extends "res://scripts/highlands/place.gd"
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/stash/, tools/new_art/make_finds.py).
 
-const Sfx := preload("res://scripts/sfx.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
 
 const REACH := 44.0
@@ -50,7 +50,7 @@ func undo(_i: int, k: int) -> bool:
 	undone[plan[k]["tile"]] = true
 	spots[k].queue_redraw()
 	game.loot.gift(str(plan[k]["holds"]), at(k) + Vector2(0, 6), 0.0)
-	Sfx.play(game, "thud", -12.0, 1.7)
+	Sounds.say(game, "bundle_undo", 1.0, 0.0, at(k))
 	_save()
 	return true
 

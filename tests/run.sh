@@ -19,7 +19,8 @@
 #
 # Godot: $GODOT, else `godot` on the PATH. The logs go to $CHECKS_LOG (default /tmp/checks):
 # one file per suite, named after it. Exits 1 if any suite failed.
-# Not in here: the online check (tests/online.sh, two copies of the game) and the version stamp
+# Not in here: the online checks (two copies of the game: tests/online.sh, tests/online_highlands.sh,
+# tests/online_lobby.sh) and the version stamp
 # check (tests/version_check.gd), which are run on their own before a version is pushed.
 
 cd "$(dirname "$0")/.." || exit 1
@@ -32,9 +33,9 @@ LOG="${CHECKS_LOG:-/tmp/checks}"
 FULL=0
 JOBS=3
 
-HIGHLANDS="highlands highlands_opening highlands_helper highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving looks highlands_quarry highlands_watchpost highlands_den highlands_finds highlands_bronze highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_sites highlands_errands highlands_home highlands_crafting highlands_forge_room highlands_same"
+HIGHLANDS="highlands highlands_opening highlands_helper highlands_audio highlands_map highlands_snow highlands_foes highlands_creatures highlands_wildlife highlands_stations goblin_backs highlands_loot highlands_crown highlands_folk highlands_gear highlands_tools highlands_gather highlands_levels highlands_events saving looks highlands_quarry highlands_watchpost highlands_den highlands_finds highlands_bronze highlands_gorge highlands_build highlands_rooms highlands_cairns highlands_fault highlands_uniques highlands_pages highlands_getabout highlands_potions highlands_sparks highlands_wyrm highlands_deep highlands_sites highlands_errands highlands_home highlands_crafting highlands_forge_room highlands_same highlands_ways highlands_reach threat"
 WEAPONS="test_swing_build blade_shapes holds hand_parts bow bow_runes hammer hammer_runes staff staff_runes active_runes combat_rules feel_check spirit check_parts lab weapon_types split_thread weapon_feel uniques weapon_meters"
-CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_opening pad_buttons cave_prison"
+CAVE="cave_playthrough cave_words smoke_forge title_screen arena_switches cave_opening pad_buttons cave_prison join_code sounds packed"
 # Timed, so run with nothing beside them.
 ALONE=" highlands_snow highlands_foes highlands_potions "
 

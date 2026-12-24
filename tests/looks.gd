@@ -63,6 +63,10 @@ func _empty_folder() -> void:
 				dir.remove(f)
 
 
+## Sheets a haircut leaves as they are, besides the legs and the loose fists (the art thread's list: three pixels of hair).
+const PLAIN_IN_A_CUT := {"man_cropped": ["body/hand/man_bow_top.png"], "man_tied": ["body/hand/man_bow_top.png"]}
+
+
 ## A look in which every piece has a colour other than today's (the n-th of its choices).
 func _all(body: String, n := 1, cut := 0) -> Dictionary:
 	var out := {"body": body}
@@ -160,6 +164,9 @@ func _sheets() -> void:
 			var strips := ["down", "right", "up", "left"].filter(func(w): return FileAccess.file_exists(Art.ART_DIR + "body/%s_walk_%s.png" % [body, w]))
 			var bare := strips.filter(func(w): return not its.has("body/%s_walk_%s.png" % [body, w]))
 			var made := Look.texture(rel, {"body": body, "cut": cut})
+			var plain := _body_sheets(body).filter(func(s): return not its.has(s))
+			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png"]
+			_check(plain.all(func(s): return s in meant), "%s: no sheet of the haircut \"%s\" is missing but those without hair (%s)" % [body, Look.cuts(body)[k]["name"], ", ".join(plain)])
 			_check(bare.is_empty() and made != Art.texture(rel) and made.get_size() == Art.texture(rel).get_size(), "%s: the haircut \"%s\" is on the walk, on a sheet of the same size (%d sheets)" % [body, Look.cuts(body)[k]["name"], its.size()])
 	# Coloured once.
 	Look.keep_only([])
@@ -184,13 +191,16 @@ func _words() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 4
 	var seen := {}
+	var heads := {}
 	for i in 40:
 		var l := Look.by_chance("man", dice)
+		heads[l.get("cut", Look.OWN)] = true
 		seen[Look.key(l)] = true
 		if Look.clean(l, "man") != l:
 			seen = {}
 			break
 	_check(seen.size() > 35, "\"Surprise me\" gives another look nearly every time (%d of 40)" % seen.size())
+	_check(heads.size() == Look.cuts("man").size() and heads.size() == 4, "and with every haircut there is (%s)" % ", ".join(heads.keys()))
 
 
 # --- The making screen ------------------------------------------------------------------------------
@@ -253,7 +263,7 @@ func _screen() -> void:
 	m.back.connect(func(): backs[0] += 1)
 	await _frames(3)
 	var ids: Array = m.rows().map(func(r): return r["id"])
-	_check(ids.slice(0, 2) == ["name", "body"] and ids.slice(-2) == ["chance", "done"] and ["hair", "skin", "scarf", "shirt", "trousers", "boots"].all(func(x): return x in ids), "the rows: name, body, hair, skin, every piece of clothing, a surprise and done (%s)" % str(ids))
+	_check(ids.slice(0, 2) == ["name", "body"] and ids.slice(-2) == ["chance", "done"] and ["cut", "hair", "skin", "scarf", "shirt", "trousers", "boots"].all(func(x): return x in ids), "the rows: name, body, haircut, hair, skin, every piece of clothing, a surprise and done (%s)" % str(ids))
 	_check(m.row_rect(ids.size() - 1).end.y <= Maker.LEFT.end.y - 4.0, "(all of them on the paper)")
 
 	# On a controller.
@@ -297,6 +307,12 @@ func _screen() -> void:
 	var was: Dictionary = m.look.duplicate()
 	_tap(m, JOY_BUTTON_Y)
 	_check(m.look != was and m.body() == "woman" and m.name_now() == "Bree", "Y surprises: another look, the same body and name")
+	_check(["pad_x", "undo"] in m.foot_items(), "(and says that X undoes it)")
+	_tap(m, JOY_BUTTON_Y)
+	_tap(m, JOY_BUTTON_X)
+	_check(m.look == was and m.name_now() == "Bree" and not ["pad_x", "undo"] in m.foot_items(), "X brings back the look picked by hand, after two surprises as well")
+	_tap(m, JOY_BUTTON_X)
+	_check(m.look == was, "(once)")
 	# A direction held goes on by itself, let go it stops.
 	m.row = 0
 	_press(m, JOY_BUTTON_DPAD_DOWN)
@@ -330,17 +346,61 @@ func _screen() -> void:
 	_key(m, KEY_BACKSPACE)
 	_key(m, KEY_ENTER)
 	_check(m.name_now() == "Wren of Dee" and not m.typing, "Backspace takes back, Enter closes")
-	_key(m, KEY_S)
-	_key(m, KEY_D)
-	_check(m.body() == "woman", "S and D: down and right")
+	_key(m, KEY_DOWN)
+	_key(m, KEY_D, "d")
+	_check(m.body() == "woman", "down, and D: right")
 	was = m.look.duplicate()
-	_key(m, KEY_R)
-	_key(m, KEY_E)
+	_key(m, KEY_R, "r")
+	_key(m, KEY_E, "e")
 	_check(m.look != was and m.turn == 1, "R surprises, E turns")
+	_check(m.name_now() == "Wren of Dee", "and the name that was typed stays")
+	_key(m, KEY_Z, "z")
+	_check(m.look == was, "Z undoes the surprise")
+	_key(m, KEY_R)
+	var chanced: Dictionary = m.look.duplicate()
+	m.choose("hair", 1)
+	if m.look == chanced:            # (the surprise had picked that one itself, one time in a few: nothing was changed)
+		m.choose("hair", 2)
+	var by_hand: Dictionary = m.look.duplicate()
+	_key(m, KEY_Z)
+	_check(m.look == by_hand, "not once something was picked by hand after it")
 	await _frames(2)
 	for s in m.spots:
 		_check((s[0] as Rect2).position.x >= 0.0 and Rect2(Vector2.ZERO, Maker.SCREEN).encloses(s[0]), "(the mouse's \"%s\" is on the screen)" % s[1]) if s[1] in ["row", "body"] else null
 	_check(["row", "less", "more", "choice", "body"].all(func(w): return m.spots.any(func(s): return s[1] == w)), "the mouse has the rows, their arrows, the choices and the character")
+	m.queue_free()
+	await _frames(1)
+
+	# On the name, whoever just types is typing the name.
+	for first in "qErRwasd7":
+		m = _maker()
+		was = m.look.duplicate()
+		var key: Key = KEY_7 if first == "7" else (KEY_A + "ABCDEFGHIJKLMNOPQRSTUVWXYZ".find(first.to_upper())) as Key
+		_key(m, key, first)
+		_key(m, KEY_R, "r")
+		_check(m.called == first + "r" and m.typing and m.look == was and m.turn == 0 and m.on() == "name", "on the Name row \"%s\" starts the name with that letter, and nothing else happens (\"%s\")" % [first, m.called])
+		m.queue_free()
+		await _frames(1)
+	m = _maker()
+	for ch in "Q7":
+		_key(m, KEY_Q if ch == "Q" else KEY_7, ch)
+	_key(m, KEY_ENTER)
+	_key(m, KEY_X, "x")
+	_check(m.name_now() == "Q7x", "typing again later goes on from the name there is")
+	_key(m, KEY_ENTER)
+	_key(m, KEY_BACKSPACE)
+	_check(m.name_now() == "Q7" and m.typing, "and Backspace there takes a letter back")
+	_key(m, KEY_ENTER)
+	_key(m, KEY_DOWN)
+	_check(m.on() == "body", "the arrows still leave the row")
+	var held_key := InputEventKey.new()
+	held_key.physical_keycode = KEY_W
+	held_key.unicode = "w".unicode_at(0)
+	held_key.pressed = true
+	m._input(held_key)
+	held_key.echo = true
+	m._input(held_key)
+	_check(m.on() == "name" and m.name_now() == "Q7" and not m.typing, "a W still held from the row below writes nothing")
 	m.queue_free()
 	await _frames(1)
 
@@ -469,7 +529,7 @@ func _game() -> void:
 	LandLight.night = 0.0
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script"), PlayerInput.make("script")]
-	g.given_looks = [{"look": _all("man"), "name": "Rowan"}, {"look": _all("woman", 2), "name": "Bramble and more"}]
+	g.given_looks = [{"look": _all("man", 1, 2), "name": "Rowan"}, {"look": _all("woman", 2), "name": "Bramble and more"}]      # (his hair is long: the dearest sheets)
 	g.world_seed = 424242
 	g.with_foes = false
 	g.with_events = false
@@ -479,6 +539,7 @@ func _game() -> void:
 	var p = g.players[0]
 	var q = g.players[1]
 	_check(p.called == "Rowan" and q.called == Look.clean_name("Bramble and more") and p.character == "man" and q.character == "woman", "two characters with looks and names of their own")
+	_check(p.look.get("cut") == "long" and p.dressed("body/hand/man_hammer_over.png") != Art.texture("body/hand/man_hammer_over.png"), "his hair is long, also with a hammer")
 	_check(p.dressed("body/man_walk_down.png") != Art.texture("body/man_walk_down.png") and q.dressed("body/woman_walk_down.png") != Art.texture("body/woman_walk_down.png"), "both walk in their colours")
 	# Every weapon they carry, turned to in a fight for the first time: its sheets were made before, on a thread.
 	var from := Time.get_ticks_msec()
@@ -510,6 +571,17 @@ func _game() -> void:
 	await _frames(20)
 	late = Look._made.keys().filter(func(k): return not k in mined)
 	_check(late.is_empty(), "nor does taking a tool in hand and swinging it (%s)" % str(late))
+	# A weapon taken off is still made ready.
+	g.look_ahead.waiting.clear()
+	Look.keep_only([])
+	g.set_hands_empty(0, true)
+	g.look_ahead.waiting.clear()
+	g.ahead_all(0)
+	var taken_off: String = "body/hand/%s_%s_under.png" % [p.character, g.builds[0].compute()["weapon"]]
+	_check(p.weapon.is_empty() and g.look_ahead.waiting.any(func(w): return w[0] == taken_off), "with the hands empty, the weapon that was taken off is made ready too (%s)" % taken_off)
+	g.set_hands_empty(0, false)
+	while g.look_ahead.busy():
+		await _frames(1)
 	# A whole chain of blows colours nothing more.
 	var n := Look.baked
 	var swings := 0
