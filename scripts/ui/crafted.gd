@@ -12,6 +12,7 @@ extends RefCounted
 
 const Art := preload("res://scripts/art.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
+const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 
 const DIR := "ui/stations/"
 const SCREEN := Vector2(640, 360)
@@ -36,6 +37,7 @@ static var PAPER := {"common": _ink("common"), "rare": _ink("rare"), "epic": _in
 	"quest": _ink("quest")}
 
 static var _boxes := {}
+static var _parts := {}                      # a part's icon to [its size, how tall what is drawn of it is]
 static var _vig: Texture2D
 
 
@@ -175,6 +177,41 @@ static func slip_row(ci: CanvasItem, r: Rect2, picked: bool, words: String, righ
 		x -= 10.0
 	if picked:
 		cursor(ci, r)
+
+
+## A weapon part's icon with its middle at `mid`, one of its pixels to a dot (the kit's targets; in a slot of the bag it
+## is half that), or twice or half as big again, up to `most`, while what is drawn of it is no taller than `room`. Its
+## rarity's soft glow is under it. False if it has no icon.
+static func part(ci: CanvasItem, id: String, mid: Vector2, most := 1.0, room := 0.0, tint := Color.WHITE) -> bool:
+	var tex := SwordArt.icon(id)
+	if tex == null:
+		return false
+	if not _parts.has(tex):
+		var img := tex.get_image()
+		_parts[tex] = [Vector2(img.get_size()), float(img.get_used_rect().size.y)]
+	var by := 1.0
+	for k: float in [2.0, 1.5]:
+		if k <= most and float(_parts[tex][1]) * k <= room:
+			by = k
+			break
+	var size: Vector2 = _parts[tex][0] * by
+	var glow := SwordArt.slot_glow(SwordArt.SwingBuild.rarity(id))
+	if glow != null:
+		ci.draw_texture_rect(glow, Rect2(((mid - size * 0.5) * 2.0).round() * 0.5, size), false, Color(1, 1, 1, tint.a))
+	ci.draw_texture_rect(tex, Rect2(((mid - size * 0.5) * 2.0).round() * 0.5, size), false, tint)
+	return true
+
+
+## Something you carry in the middle of `r`, as `ItemArt.draw_small` draws it, but half as big where it would run out of
+## `r` (a piece of armour in the row of what breaking it down takes).
+static func small(ci: CanvasItem, ItemArt, item: String, r: Rect2) -> void:
+	var used: Rect2 = ItemArt.icon_used(item)
+	if used.size.x <= r.size.x and used.size.y <= r.size.y:
+		ItemArt.draw_small(ci, item, r)
+		return
+	ci.draw_set_transform(r.get_center(), 0.0, Vector2(0.5, 0.5))
+	ItemArt.draw_small(ci, item, Rect2(-r.size, r.size * 2.0))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## Words broken into at most `most` lines no wider than `room`; a name too long for that breaks after a hyphen too, and

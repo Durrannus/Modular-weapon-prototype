@@ -480,7 +480,7 @@ static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
 ## A thing's picture in the middle of `r`: an accessory's own icon, else its icon or bag picture.
 func draw_ware(item: String, r: Rect2, tint := Color.WHITE) -> void:
 	if Rarity.is_part(item):
-		Rarity.draw_in(root, item, r, 1.0, tint)
+		Crafted.part(root, Rarity.part_of(item), r.get_center(), 1.0, 0.0, tint)
 	elif Accessories.has(item):
 		var icon := Art.texture("accessories/%s_icon.png" % item)
 		if icon != null:
@@ -594,9 +594,13 @@ func _draw_slip(item: String, r: Rect2, picked: bool) -> void:
 ## The picked one's card.
 func _draw_card(item: String) -> void:
 	Crafted.tag(root, CARD)
-	root.draw_set_transform(Vector2(floorf(CARD.get_center().x), CARD.position.y + 43.0), 0.0, Vector2(2, 2))
-	draw_ware(item, Rect2(-15, -15, 30, 30))
-	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var mid := Vector2(floorf(CARD.get_center().x), CARD.position.y + 43.0)
+	if Rarity.is_part(item):
+		Crafted.part(root, Rarity.part_of(item), mid - Vector2(0, 1), 2.0, 48.0)
+	else:
+		root.draw_set_transform(mid, 0.0, Vector2(2, 2))
+		draw_ware(item, Rect2(-15, -15, 30, 30))
+		root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var x := CARD.position.x + CARD_IN
 	var w := card_width()
 	var y := CARD.position.y + 66.0

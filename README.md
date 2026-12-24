@@ -606,6 +606,7 @@ Darren's words are in "Version 160 in short". The look is the menus thread's moc
 - **There is no "Leave" row.** B, Esc or Backspace leaves, as before, and a click on the word "leave" at the foot does too.
 - **With two players** each of these says whose it is.
 - **The words are no smaller than they were**, but for the names on the slips, which are in the small letters the cards' names already used where they were long.
+- **Weapon parts are drawn twice as big as they were** on the slips, and up to four times as big on the card, so a knob or a crystal can be told apart. Breaking a piece of armour down says which bars it counts.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): everything about the look that the mock-ups left open, and where this differs from them: C for the pages; the tool roll scrolling up and down as the tray did (the mock-up's went sideways); the waystones' sheet 24 dots wider, so the longest name is clear of its distance; the forge's saying shown only where six rows or fewer leave room for it; "and 4 more" beside Pip's tabs when he will take more spare parts than the ten he looks at.
 

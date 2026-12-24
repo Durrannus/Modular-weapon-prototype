@@ -441,10 +441,7 @@ func draw_made(key: String, r: Rect2, tint := Color.WHITE) -> void:
 	var id := str(rec.get("id", ""))
 	match str(rec.get("gives", "")):
 		"part":
-			# (Its icon whole, in the middle: the new look's icons are all one size, version 121.)
-			var tex: Texture2D = stations.part_icon(id)
-			if tex != null:
-				root.draw_texture(tex, (r.position + (r.size - tex.get_size()) * 0.5).floor(), tint)
+			Crafted.part(root, id, r.get_center(), 1.0, 0.0, tint)
 		"pack", "satchel":
 			var one := ItemArt.size(id)
 			if one != Vector2.ZERO:
@@ -456,8 +453,12 @@ func draw_made(key: String, r: Rect2, tint := Color.WHITE) -> void:
 			ItemArt.draw_small(root, id, r, tint)      # (for "bars": the piece to be broken down)
 
 
-## The same, twice as big, in the middle of a card: its centre at `mid`.
+## The same, twice as big, in the middle of a card: its centre at `mid`. (A weapon part too tall for that is half as big
+## again, or a big bow's limbs as they are.)
 func draw_made_big(key: String, mid: Vector2) -> void:
+	if str(stations.recipe(key).get("gives", "")) == "part":
+		Crafted.part(root, str(stations.recipe(key)["id"]), mid - Vector2(0, 2), 2.0, 48.0)
+		return
 	root.draw_set_transform(mid, 0.0, Vector2(2, 2))
 	draw_made(key, Rect2(-20, -20, 40, 40))
 	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -631,7 +632,7 @@ func _draw_tag(key: String) -> void:
 		var item := str(need[0])
 		var want := int(need[1])
 		var have: int = (stations.have(who, item) if not key.begins_with(stations.BREAK) else bag.count(item)) if bag != null else 0
-		ItemArt.draw_small(root, item, Rect2(x - 1.0, y - 2.0, 18, 18))
+		Crafted.small(root, ItemArt, item, Rect2(x - 1.0, y - 2.0, 18, 18))
 		Crafted.ink(root, Vector2(x + 22.0, y + 1.0), Bag.name_of(item))
 		Crafted.ink(root, Vector2(x, y + 1.0), "%d / %d" % [have, want], "text", Crafted.GOOD if have >= want else Crafted.BAD, HORIZONTAL_ALIGNMENT_RIGHT, w)
 		if lent.has(item):
@@ -650,7 +651,9 @@ func _draw_tag(key: String) -> void:
 		Crafted.ink(root, Vector2(x + (20.0 if burn else 0.0), ny + 12.0 * float(n)), str(news[n][0]), "text", news[n][1])
 	var item := carried_kind(key)
 	if item != "" and bag != null and y + 14.0 <= ny:
-		Crafted.ink(root, Vector2(x, y + 1.0), "In your satchel: %d" % bag.count(item), "text", Crafted.INK2)
+		# (A piece broken down gives bars: it is those that are counted, so they are named.)
+		var called := Bag.name_of(item) + "s in your satchel: %d" if key.begins_with(stations.BREAK) else "In your satchel: %d"
+		Crafted.ink(root, Vector2(x, y + 1.0), called % bag.count(item), "text", Crafted.INK2)
 
 
 ## What of this thing would be counted in your satchel ("" for what is not carried there: a weapon part, a tool, a pack).
