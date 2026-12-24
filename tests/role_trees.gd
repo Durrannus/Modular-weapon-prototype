@@ -14,6 +14,7 @@ const Striker := preload("res://scripts/highlands/striker.gd")
 const Warden := preload("res://scripts/highlands/warden.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Downed := preload("res://scripts/highlands/downed.gd")
 const Mender := preload("res://scripts/highlands/mender.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -81,6 +82,8 @@ func _run() -> void:
 		await _mending()
 	if "mending" in only:
 		await _mending()
+	if only.is_empty() or "downed" in only:
+		await _downed()
 	print("%s  the role trees: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1027,4 +1030,105 @@ func _mending_rune(kit: Array, rune: String) -> void:
 			_check(_near(t.hp, t.max_hp * 0.54), "...once in 10 s")
 		else:
 			_check(_near(t.hp, t.max_hp * 0.5), "...and one far off does not (%.1f)" % (t.hp - t.max_hp * 0.5))
+	await _leave(g)
+
+
+# --- Getting a friend up ----------------------------------------------------------------------------
+
+func _knock_out(p) -> void:
+	p.invuln = 0.0
+	p.hp = 1.0
+	_struck(p, 50.0)
+
+
+func _downed() -> void:
+	# Alone: at the forge at once, as ever.
+	var g = await _game()
+	var p = g.players[0]
+	p.global_position += Vector2(200, 0)
+	_knock_out(p)
+	_check(g.downed == null and not p.is_down and p.hp == p.max_hp and p.global_position == p.spawn_point, "alone, you wake at the forge at once")
+	await _leave(g)
+	g = await _game(2)
+	var lv = g.levels
+	var d = g.downed
+	var a = g.players[0]
+	var b = g.players[1]
+	var home: Vector2 = a.global_position + Vector2(160, 0)
+	for i in 2:
+		g.loot.purses[i].memory = 40
+		g.loot.purses[i].coins = 100
+	a.global_position = home
+	b.global_position = home + Vector2(200, 0)
+	await _frames(2)
+	_knock_out(b)
+	_check(b.is_down and b.global_position.distance_to(home) > 150.0 and _near(d.left[1], 20.0), "with a friend on their feet you lie where you fell, for 20 s")
+	_check(g.loot.purses[1].memory == 40 and g.loot.purses[1].coins == 100, "and nothing is lost yet")
+	_check(not b.can_be_hit() and _struck(b, 50.0) == 0.0, "nothing hurts whoever lies there")
+	await _frames(2)
+	_check(d.near(0) == -1 and not a.interact_ready, "a friend far off can do nothing")
+	a.global_position = b.global_position + Vector2(-34, 0)
+	await _frames(2)
+	_check(d.near(0) == 1 and a.interact_ready and g.ui.prompts.any(func(q): return str(q["text"]).begins_with("Hold: get ")), "beside them the prompt says so")
+	a.input.interact_held = true
+	await _frames(100)
+	_check(b.is_down and _near(d.up[1], 100.0 / 180.0, 0.02), "holding Use for a while is not enough (%.2f)" % d.up[1])
+	a.input.interact_held = false
+	await _frames(2)
+	_check(d.up[1] == 0.0, "letting go starts it over")
+	var left: float = d.left[1]
+	a.input.interact_held = true
+	var n: int = await _wait(func(): return not b.is_down, 300)
+	_check(absi(n - 180) <= 3 and _near(b.hp, b.max_hp * 0.3) and b.invuln > 1.0, "after 3 s they are up on 30%% of their health (%d ticks, %.0f)" % [n, b.hp])
+	_check(b.global_position.distance_to(home) > 150.0 and g.loot.purses[1].memory == 40 and g.loot.purses[1].coins == 100, "where they fell, with all they carried")
+	_check(left < 20.0 and d.left[1] == 0.0, "(their time had been running)")
+	a.input.interact_held = false
+	# Helping Hand: half the time, and only for a Mender who has it.
+	lv.perks[0] = ["kindle", "helping_hand"]
+	_knock_out(b)
+	a.global_position = b.global_position + Vector2(-34, 0)
+	await _frames(2)
+	a.input.interact_held = true
+	n = await _wait(func(): return not b.is_down, 300)
+	_check(absi(n - 90) <= 3 and _near(b.hp, b.max_hp * 0.3), "Helping Hand: in half the time, on the same 30%% (%d ticks)" % n)
+	a.input.interact_held = false
+	lv.perks[0] = []
+	# On a controller A does it too, but not while something is after you: then A is the dodge.
+	_knock_out(b)
+	a.global_position = b.global_position + Vector2(-34, 0)
+	a.input.using_pad = true
+	await _frames(2)
+	a.input.dash_held = true
+	await _frames(20)
+	_check(d.up[1] > 0.0, "a controller's A held gets them up as well")
+	a.input.dash_held = false
+	await _frames(2)
+	a.use_on_dodge = false
+	a.input.dash_held = true
+	_check(not Downed.holds_use(a), "but not while A is only the dodge")
+	a.input.dash_held = false
+	a.input.interact_held = true
+	_check(Downed.holds_use(a), "(Y does)")
+	a.input.interact_held = false
+	a.input.using_pad = false
+	# Giving up.
+	b.input.interact_held = true
+	await _wait(func(): return not b.is_down, 200)
+	b.input.interact_held = false
+	_check(b.hp == b.max_hp and b.global_position.distance_to(b.spawn_point) < 2.0, "holding Use yourself, you wake at the forge")
+	_check(g.loot.purses[1].memory == 20 and g.loot.purses[1].coins == 90 and lv.markers.size() == 1, "and pay for it then")
+	_check((lv.markers[0]["at"] as Vector2).distance_to(a.global_position) < 60.0, "the Memory waits where you lay")
+	# Nobody comes.
+	a.global_position = home + Vector2(0, 200)
+	b.global_position = home + Vector2(200, 0)
+	_knock_out(b)
+	n = await _wait(func(): return not b.is_down, 1400)
+	_check(absi(n - 1200) <= 3 and b.global_position.distance_to(b.spawn_point) < 2.0, "after 20 s you wake at the forge (%d ticks)" % n)
+	# Everybody falls.
+	b.global_position = home + Vector2(200, 0)
+	_knock_out(b)
+	_check(b.is_down, "(one lies there)")
+	_knock_out(a)
+	await _frames(1)
+	_check(not a.is_down and not b.is_down and b.global_position.distance_to(b.spawn_point) < 2.0, "when the last one falls, everybody wakes at the forge")
 	await _leave(g)
