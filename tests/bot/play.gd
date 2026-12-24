@@ -1660,7 +1660,7 @@ func _dress(kind: String, set := "") -> void:
 	var near: bool = kind in ["sword", "hammer"]
 	var ids: Array = {"scrap": ["scrap_helm", "scrap_jerkin", "scrap_boots"], "tin": ["tin_helm", "tin_mail", "tin_boots"],
 		"copper": ["copper_helm", "copper_mail", "copper_boots"],
-		"bronze": ["bronze_%s_helm" % kind, "bronze_cuirass" if near else "bronze_scale_coat", "bronze_legplates" if near else "bronze_leggings"]}.get(set, [])
+		"bronze": ["bronze_%s_helm" % kind, "bronze_cuirass", "bronze_legplates"]}.get(set, [])
 	for id in ids:
 		dbg.give(0, id)
 		g.gear.put_on(0, id)
