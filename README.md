@@ -95,12 +95,19 @@ The bottom band of the screen says what the buttons do and who has joined; the v
 `tools/make_exe.gd` packs the whole game into a single `.exe` that runs with a double-click, with no Godot to install, and since version 142 puts the land helper, `aldervast_land.dll`, beside it. **Send both files and keep them in one folder:** without the small one the game runs, but its land loads slowly.
 
 ```
-godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/test Version142.exe"
+godot --headless --path . -s tools/make_exe.gd -- template=/path/to/windows_release_x86_64.exe out="/path/to/test Version158.exe" small=/a/folder/to/keep
 ```
 
 `template` is Godot's own empty game runner for the same Godot version (4.7). It is inside the "Export templates" download on the Godot site (a `.tpz` file, which is a zip: `templates/windows_release_x86_64.exe`).
 
-The pack holds `project.godot` and every file of the game exactly as it is in this folder, so the packed game is the same game: the version number in the corner does not say "+ changes", and online play accepts it as the same copy as the folder run in Godot. The pack is put on the end of the runner the same way Godot's own export does with "Embed PCK" on. This is why the game's pictures, fonts and music are read through Godot's file system (`Art.image`, `Art.font`, `scripts/music.gd`) and never straight off the disk: a packed game has no folder to read from.
+The pack holds `project.godot` and every file the game opens, so the packed game is the same game: the version number in the corner does not say "+ changes", and online play accepts it as the same copy as the folder run in Godot. The pack is put on the end of the runner the same way Godot's own export does with "Embed PCK" on. This is why the game's pictures, fonts and music are read through Godot's file system (`Art.image`, `Art.font`, `scripts/music.gd`) and never straight off the disk: a packed game has no folder to read from.
+
+**Smaller, with nothing lost (version 158).** GitHub takes files up to 100 MB, and version 157's zip was 95. Nothing was taken out of this folder; only what goes into the pack changed:
+- With `small=` the pictures go in as WebP of the kind that loses nothing: 24.6 MB in place of 37.4. Each one is read back and compared with its PNG, byte for byte, before it goes in (`tools/small_pictures.gd`). They keep their names, and `Art.picture` reads both kinds. The folder after `small=` keeps what was made: the first time takes about 20 minutes, then a few seconds. They also load faster.
+- The opening from before version 149 (the storm at sea) and eight drawings from November that the game never opens stay out (`LEFT_OUT` in the packer). So the lab in the packed game has no "old opening" row; in this folder it has.
+- `tools/check_exe.gd` opens a packed game and holds every file in it against this folder. It must end ", 0 bad"; it is run on each tester copy before it goes out.
+
+These are Claude's choices.
 
 The file is not signed, so the first time it is run Windows shows "Windows protected your PC": click **More info**, then **Run anyway**.
 
@@ -763,6 +770,16 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 158 in short: what you wear and wield decides a boss (24 December)
+
+Darren, 23 December: *"I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and of the other boss: *"Same with wyrm"*.
+
+- **Bronze weapons hit 45% harder than tin**, copper a fifth harder. Tin is as it was.
+- **A whole bronze set takes 39 to 45% off every hit**, copper 30%, tin 18%.
+- **The Shale Wyrm has more health (1200, was 750) and hits harder.** Rattlecrown is as he was: better gear is what makes the difference.
+- **The download is smaller**, 82 MB in place of 95, with no picture or sound changed.
+- The aim is Darren's, every number is Claude's and in the lab. It is all under "What you wear and wield decides a boss".
+
 ## Version 157 in short: the recorded sounds (23 December)
 
 Darren, 23 December: *"You pick and I'll change if needed when testing"*.
@@ -936,6 +953,8 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it; that the belt goes with the trousers; the six haircuts, drawn by code from the approved heads (stand-ins, on top of the short hair and the ponytail).
 
 **How it is built.** `scripts/look.gd`: a look is a small dictionary of words, a character's save has it under "look" beside "name", and `clean` leaves out whatever this game does not know, so an older or a newer save opens. `Look.texture(rel, look)` colours a sheet once and keeps it. `scripts/look_ahead.gd` gets the sheets of every weapon and tool a character carries ready on a thread, in the first second after the start and whenever a weapon is changed at the forge (`game_base.gd` `ahead`, `ahead_all`), for characters without a look of their own too. So a fight costs what it did, and the first turn to a weapon and the first swing with it no longer wait for their pictures, as they did up to version 151. The regions, colours and haircuts are the art thread's (`/mnt/project-files/art/player-looks-v1`), packed by `tools/new_art/make_looks.py` into `art/body/look/`: only where the hair, the skin and the clothes are, beside the approved sheets. The screen is `scripts/ui/make_character.gd`, the names over heads `scripts/ui/name_tag.gd`. `game_base.gd` `given_looks` gives players their looks where there is no saved character (the cave, online). Looks and names are only drawn: no rule and no checksum reads them.
+
+**The haircuts came in version 159.** Darren, 24 December: *"Yeh haircuts too and can re do later"*. So they are stand-ins, to be drawn properly later; a character that has none picked looks as it did.
 
 **A haircut** is only the pixels in which its sheets differ (all six: 0.3 MB to download), so a character wearing one keeps no more pictures in memory than one with colours alone. A sheet without hair in it is not in its list; `tests/looks.gd` knows which those are.
 

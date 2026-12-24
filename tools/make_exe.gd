@@ -3,7 +3,7 @@ extends SceneTree
 ## install (and since version 142 the land helper beside it). This is the copy to send to a friend.
 ##
 ##   godot --headless --path . -s tools/make_exe.gd -- \
-##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe"
+##       template=/path/to/windows_release_x86_64.exe  out="/path/to/test Version138.exe" [small=/a/folder/to/keep]
 ##
 ## `template` is Godot's own empty game runner for the same Godot version as the
 ## editor you run this with. It comes in "Export templates" on the Godot download
@@ -12,10 +12,15 @@ extends SceneTree
 ##
 ## What it does:
 ##  1. Puts project.godot and every file of the game (scripts, art, parts, scenes,
-##     shaders) into one pack, exactly as they are in this folder. Nothing is
-##     converted, so the packed game is the same game: the version number in the
-##     corner and the online "same copy?" check give the same answer as running
-##     the folder in Godot.
+##     shaders) into one pack. Nothing the game does or shows is changed: the
+##     online "same copy?" check gives the same answer as running the folder in
+##     Godot. Two things keep the file small (version 158; GitHub takes 100 MB):
+##     `LEFT_OUT` names the files the game never opens, and with `small` the
+##     pictures go in in a smaller kind, the same pixel for pixel
+##     (tools/small_pictures.gd; `small` is a folder that keeps them for the next
+##     time). So the corner's version number can't be worked out from the packed
+##     files any more: it is worked out here, from the folder, and put in the pack
+##     as `Version.PACKED`.
 ##  2. Copies the runner and puts the pack on its end, the way Godot's own export
 ##     does with "Embed PCK" on (same layout, and the same note in the Windows
 ##     file's section table saying where the pack is).
@@ -32,6 +37,16 @@ extends SceneTree
 const FOLDERS := ["scripts", "art", "parts", "scenes", "shaders", "native"]
 const SKIP_ENDINGS := ["md", "py", "dll", "so"]
 const HELPER := "native/aldervast_land"      # the land helper, version 142: .dll for Windows, .so for Linux
+const Version := preload("res://scripts/version.gd")
+const Small := preload("res://tools/small_pictures.gd")
+## Pictures and sounds the game never opens, and whole folders of them (ending in /): old looks, and what the bakers in
+## tools/ start from. A book (.json) always goes in: the online "same copy?" check reads them all.
+const LEFT_OUT: Array[String] = [
+	"art/cutscene/intro/",                  # the opening before version 149, the storm at sea: only the lab still showed it
+	"art/swing/mockup_forge_A.png", "art/swing/mockup_forge_B.png", "art/swing/mockup_forge_complete.png",
+	"art/swing/mockup_in_game.png", "art/swing/overview.png", "art/swing/new_fittings_nov6.png",
+	"art/swing/hand_swords_nov7.png", "art/swing/pommels_nov7.png",      # November's drawings of what was planned
+]
 const PACK_MAGIC := 0x43504447     # "GDPC", the mark Godot looks for
 const CLASS_LIST := ".godot/global_script_class_cache.cfg"
 
@@ -39,19 +54,22 @@ const CLASS_LIST := ".godot/global_script_class_cache.cfg"
 func _initialize() -> void:
 	var template := ""
 	var out := ""
+	var small := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("template="):
 			template = a.substr(9)
 		elif a.begins_with("out="):
 			out = a.substr(4)
+		elif a.begins_with("small="):
+			small = a.substr(6)
 	if template == "" or out == "":
-		print("Use: -- template=<windows_release_x86_64.exe> out=<the file to make>")
+		print("Use: -- template=<windows_release_x86_64.exe> out=<the file to make> [small=<a folder to keep small pictures in>]")
 		quit(2)
 		return
-	quit(_make(template, out))
+	quit(_make(template, out, small))
 
 
-func _make(template: String, out: String) -> int:
+func _make(template: String, out: String, small := "") -> int:
 	if not FileAccess.file_exists(template):
 		push_error("No runner at %s" % template)
 		return 1
@@ -67,10 +85,15 @@ func _make(template: String, out: String) -> int:
 	if packer.pck_start(pack_path, 16) != OK:
 		push_error("Could not write %s" % pack_path)
 		return 1
+	var smaller := {} if small == "" else Small.make(files.filter(func(f): return f.ends_with(".png")), small)
 	for rel in files:
-		if packer.add_file("res://" + rel, root_dir.path_join(rel)) != OK:
+		var put := packer.add_file_from_buffer("res://" + rel, smaller[rel]) if smaller.has(rel) else packer.add_file("res://" + rel, root_dir.path_join(rel))
+		if put != OK:
 			push_error("Could not add %s" % rel)
 			return 1
+	if packer.add_file_from_buffer("res://" + Version.PACKED, Version.files_id().to_utf8_buffer()) != OK:
+		push_error("Could not add the version's mark")
+		return 1
 	# A packed game looks for the editor's list of named script classes. This game
 	# names none, but the list has to be there: take the editor's, or an empty one.
 	var classes := FileAccess.get_file_as_bytes("res://" + CLASS_LIST)
@@ -119,7 +142,9 @@ func _make(template: String, out: String) -> int:
 		return 1
 	print("Made %s" % out)
 	print("  and beside it %s" % beside)
-	print("  %d files, pack %.1f MB at byte %d%s" % [files.size() + 1, pack.size() / 1048576.0, pack_pos, note])
+	if small != "":
+		print("  %d pictures in their smaller kind" % smaller.size())
+	print("  %d files, pack %.1f MB at byte %d%s" % [files.size() + 2, pack.size() / 1048576.0, pack_pos, note])
 	print("  whole file %.1f MB" % ((embed_pos + embed_size) / 1048576.0))
 	return 0
 
@@ -134,7 +159,17 @@ func _list(rel_dir: String, into: Array) -> void:
 	for file in dir.get_files():
 		if file.begins_with(".") or file.get_extension().to_lower() in SKIP_ENDINGS:
 			continue
-		into.append(rel_dir + "/" + file)
+		if not _left_out(rel_dir + "/" + file):
+			into.append(rel_dir + "/" + file)
+
+
+static func _left_out(rel: String) -> bool:
+	if not rel.get_extension() in ["png", "ogg"]:
+		return false
+	for l in LEFT_OUT:
+		if rel == l or (l.ends_with("/") and rel.begins_with(l)):
+			return true
+	return false
 
 
 ## A Windows runner carries an empty section called "pck". Godot's export points

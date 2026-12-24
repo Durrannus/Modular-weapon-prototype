@@ -13,8 +13,8 @@ extends RefCounted
 ## picture and didn't stamp) shows "+ changes" after its number, so the number
 ## never claims more than it knows.
 
-const NUMBER := 157
-const FILES := "f0af12ccf44d"
+const NUMBER := 158
+const FILES := "6acf65f624a1"
 
 ## Everything that makes the game what it is. Not project.godot (the editor
 ## rewrites it), not the tests, and not this file (it holds the answer). Of the
@@ -25,6 +25,9 @@ const FOLDERS := ["res://scripts", "res://art", "res://parts", "res://scenes", "
 const TEXT := ["gd", "json", "tres", "tscn", "gdshader", "gdextension"]
 const OTHER := ["png", "ttf", "wav", "ogg", "mp3"]
 const SELF := "res://scripts/version.gd"
+## In the packed game only (version 158, tools/make_exe.gd): the fingerprint of the folder it was packed from. The pack
+## holds its pictures in a smaller kind, so there the fingerprint can't be worked out from the files themselves.
+const PACKED := "packed_from.txt"
 
 
 ## What the corner of the screen says.
