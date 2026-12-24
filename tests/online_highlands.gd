@@ -1044,8 +1044,17 @@ func _bosses() -> void:
 			await _rest(90)
 			await _boss(id, off)
 			await _rest(120)
+	# (Each walks to what the boss left in its own time, so one can be done long before the other. Whoever is first
+	# waits: one that left would leave the other waiting for it to join again.)
+	Net.command(["test_done"])
+	for k in 60 * 120:
+		if through.size() == g.players.size():
+			break
+		await _step()
+	if through.size() < g.players.size():
+		print("FAIL: only %s finished" % str(through.keys()))
 	over = true
-	_report(true)
+	_report(through.size() == g.players.size())
 
 
 func _boss_stage(id: String) -> String:
@@ -1148,6 +1157,7 @@ func _boss(id: String, off: bool) -> void:
 	await _rest(200)
 
 var _way := PackedVector2Array()
+var through := {}                # who has finished with the bosses (its number: true)
 
 
 ## What the "test_..." commands do. Both computers run this on the same tick, for player i.
@@ -1166,6 +1176,8 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.loot.purses[i].memory += int(cmd[2])
 			else:
 				g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
+		"test_done":
+			through[i] = true
 		"test_empty":
 			g.tools.bag_of(i).slots.clear()
 		"test_bar":
