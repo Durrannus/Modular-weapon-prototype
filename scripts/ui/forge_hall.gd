@@ -79,9 +79,8 @@ const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row, with the forge room: version of 23 December)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
-## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
-const TREES_WORDS := "One point for every level of the squad. In this version only the top perk of each tree is built."
-const TREES_WORDS_LATER := "One point for every level of the squad. A row opens once you own a perk from the row above."
+## Under the trees' name.
+const TREES_WORDS := "One point for every level of the squad. A row opens once you own a perk from the row above."
 
 const TREE_X := 32.0
 const TREE_STEP := 146.0
@@ -941,7 +940,7 @@ func _draw_trees(silk: Font, pix: Font) -> void:
 	_words(silk, Vector2(32, 38), "ROLE TREES", 16, AMBER)
 	var head := "SQUAD LEVEL %d     %s" % [levels.level, "1 POINT TO SPEND" if points == 1 else "%d POINTS TO SPEND" % points]
 	_words(silk, Vector2(32, 38), head, 8, AMBER if points > 0 else DIM, 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	_words(pix, Vector2(32, 54), TREES_WORDS if Perks.BUILT.size() <= Perks.TREES.size() else TREES_WORDS_LATER, Art.TEXT_SIZE, INK)
+	_words(pix, Vector2(32, 54), TREES_WORDS, Art.TEXT_SIZE, INK)
 	if players.size() > 1:
 		_words(silk, Vector2(32, 26), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
