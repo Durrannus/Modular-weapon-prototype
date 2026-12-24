@@ -1977,8 +1977,8 @@ func give_tool(i: int, tool: String, make: String) -> bool:
 
 ## Draws a tool picture by its name ("belt_tin_pickaxe") in the middle of `rect`, one art pixel to one pixel (the
 ## anvil's screen, version 86).
-func draw_named(ci: CanvasItem, name: String, rect: Rect2) -> void:
-	_sprite(ci, name, (rect.position + (rect.size - _sprite_size(name)) * 0.5).floor(), 1.0)
+func draw_named(ci: CanvasItem, name: String, rect: Rect2, tint := Color.WHITE) -> void:
+	_sprite(ci, name, (rect.position + (rect.size - _sprite_size(name)) * 0.5).floor(), 1.0, tint)
 
 
 ## How big a picture on the tool sheet is, in art pixels.

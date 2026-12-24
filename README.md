@@ -265,16 +265,16 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
 | In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
 | Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
-| At a station: choose, make it, leave | W / S, Enter, Backspace (or click a row) | Stick or d-pad, A, B |
-| At the anvil: turn its pages (version 103) | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
+| At a station, and at the smith's (slips on a board since version 160): choose, make it, leave | WASD or the arrows, the mouse or its wheel; E, Enter or a click; Esc or Backspace (or click "leave") | Stick or d-pad, A, B |
+| At the anvil and the smith's: turn the pages (version 103) | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
 | The Highlands, base building (version 143): with a piece in your hand, build it where the pale outline shows; held down, walls and floors go on building as you aim | Left click, aimed with the mouse | X or right trigger, on the tile in front of you, or push the right stick to aim up to three tiles out |
 | The Highlands (version 143): take down what you built, with the Builder's Tool (the mallet, slot 4) in your hand | Left click | X or right trigger |
 | The Highlands (version 143): make the workbench by hand, with the Builder's Tool in your hand | E, when the prompt shows | A (Y with enemies after you) |
 | The Highlands (version 143): open or shut a door, sleep in a bed or a bedroll in a finished room, dig a buried cache with the shovel, call Nib or tell him to stay, ring a bell | E, when the prompt shows | A (Y with enemies after you) |
 | The Highlands (version 144): mend a waystone or travel from it, fill your bottles at a well or open water | E, when the prompt shows | A (Y with enemies after you) |
-| In the waystones' list, and on the forge's Forge Sparks page (version 145): choose, take it, leave | W / S, Enter or E, Backspace (or click a row) | Stick or d-pad, A, B |
+| In the waystones' list, and on the forge's Forge Sparks page (version 145): choose, take it, leave | W / S, Enter or E, Backspace (or click a row, or "leave") | Stick or d-pad, A, B |
 | The Highlands (version 145): take a Forge Spark out of its ring of stones | E, when the prompt shows | A (Y with enemies after you) |
-| At the workbench (version 143): turn to its Building page and back | A / D or the left and right arrows (or click a tab) | Bumpers, d-pad left / right, or the stick left / right |
+| At the workbench (version 143): turn to its Building page and back | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
 | The Highlands: open or close the whole map (version 56; the hold, version 138) | M | Hold the right stick's click for a third of a second (a tap swaps the weapon in the test setup; where nothing swaps, a click opens it at once). A click shuts it |
@@ -588,6 +588,34 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The menus made of their places (version 160, 24 December)
+
+Darren's words are in "Version 160 in short". The look is the menus thread's mock-ups that he said to put in; every picture is a stand-in for proper art. Only the look and the layout changed: every recipe, price, rule, sound and online choice is what it was.
+
+| Screen | What it is now |
+| --- | --- |
+| Smelter, workbench, anvil, brewing stand, what is made by hand, the smith | A board of the station's own stuff with paper slips on it, five to a row and three rows at a time; more scroll. A slip has the thing's picture, its name and how you stand: **ready**, **need 3**, **have it** or **not taught**. The picked one's card on the right has it twice as big, what it is, and each thing it takes against what you have, green or red. A page's tab is leather, on the board's top edge |
+| Pip's shop | Pip in a wooden frame, his words on a sheet beside him, and his wares on a cloth on the counter, each with its price on a string tag. His two sides, what he sells and what he buys, are tabs |
+| The forge | A stone tablet with the forge's Memory filling a groove cut in it (it flashes pale gold when the level goes up), and a paper slip for each thing to do there. Where something waits for you, the slip's right-hand words are dark and bold |
+| Forge Sparks, spare parts, blank stones | The same tablet, a slip a row |
+| The weapon forge | The weapon, its ring of seats, the glow and every button are where they were. On the left the parts lie in the pockets of a leather roll, with the picked part's name and words on a tag under it; on the right a tag says what the weapon does; the presets are on a small brass plate |
+| Waystones | A sheet of map paper, the forge's mark and a standing stone's by the names |
+| The whole map | Paper in a wooden frame. Land nobody has seen is bare paper, and its edge fades. Each place's name is on a slip of its own |
+
+- **Walking a board** goes along its rows as well as up and down. Off the end of a row it turns the page; the bumpers and a click on a tab turn it as before, and on a keyboard **C** does (A and D did).
+- **There is no "Leave" row.** B, Esc or Backspace leaves, as before, and a click on the word "leave" at the foot does too.
+- **With two players** each of these says whose it is.
+- **The words are no smaller than they were**, but for the names on the slips, which are in the small letters the cards' names already used where they were long.
+- **Weapon parts are drawn twice as big as they were** on the slips, and up to four times as big on the card, so a knob or a crystal can be told apart. Breaking a piece of armour down says which bars it counts.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): everything about the look that the mock-ups left open, and where this differs from them: C for the pages; the tool roll scrolling up and down as the tray did (the mock-up's went sideways); the waystones' sheet 24 dots wider, so the longest name is clear of its distance; the forge's saying shown only where six rows or fewer leave room for it; "and 4 more" beside Pip's tabs when he will take more spare parts than the ten he looks at.
+
+**Stand-in pictures:** all 35 pieces, in `art/ui/stations/`, and their list with sizes and edges, `layout.json`. Proper art takes the same names and sizes and needs no code.
+
+Still in the old look: the four role trees, which are to get their own screen, and the lab.
+
+Files: `scripts/ui/crafted.gd` (the pieces, slips, tags, tabs and colours), `station_screen.gd`, `smith_screen.gd`, `shop.gd`, `forge_hall.gd`, `sparks_page.gd`, `salvage_page.gd`, `waystone_screen.gd`, `swing_forge.gd`, `scripts/highlands/charts.gd`; `tools/new_art/cut_menus4.py` copies the pieces in. Checks: `tests/highlands_stations.gd`, `highlands_levels.gd`, `highlands_gear.gd` (his shop, the map's names), `highlands_finds.gd`, `highlands_map.gd`, `smoke_forge.gd`.
+
 ## Armour does less for each hit, and there is one bronze chest and legs (version 159, 24 December)
 
 Darren, of the 45% a whole bronze set took off a hit in version 158: *"And 45% seems a lot for the 3rd armour set"*; and of 36%: *"Still seems a lot, let's say there's going to be about 15 amour sets. How does other games do it? Without making early armour basically half all damage in the game"*. **That early armour does less is Darren's; the rule and every number are Claude's.**
@@ -802,6 +830,16 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 160 in short: the forge, the stations and the shop redrawn (24 December)
+
+Darren, 23 December: *"Same with the forge and like the forge menus and everything like that. I want them redone"*. Of the mock-ups, 24 December: *"The ideas are decent but need new visuals eventually"*, then *"But put them in"*.
+
+- **Each menu is made of the place it belongs to:** the anvil an iron plate, the workbench planks, the smelter a stone slab, the forge a stone tablet, the map and the waystones paper, Pip's shop a cloth on his counter.
+- **What you can make is on paper slips pinned to the board**, each with its picture, and the picked one has a card with what it takes against what you have.
+- **The weapon forge keeps its weapon and ring.** Its parts lie in a leather tool roll now, and what the weapon does is on a paper tag.
+- **Nothing else changed:** every recipe, price and rule is as it was. Every new picture is a stand-in until proper art can be made in January.
+- It is all under "The menus made of their places".
 
 ## Version 159 in short: six haircuts, one bronze chest and legs, armour takes less off (24 December)
 
@@ -1332,7 +1370,7 @@ The Bible: *"forge, workbench, smelter and anvil use materials from chests withi
 
 The Bible: *"Recipes show once you have held every ingredient. Exception: the goat-hide rug shows as soon as Pip asks for it."*
 
-- What a character has ever carried is in its save. A thing lying in a chest beside you counts as held. The Leave row says how many more recipes a page has.
+- What a character has ever carried is in its save. A thing lying in a chest beside you counts as held. A last, dim slip says how many more recipes a page has (it was the Leave row until version 160).
 - **Never hidden:** the workbench, the smelter, the tin bar, and all that Pip's room asks for (both walls, the door, the tin lantern, the bedroll, the table, the chair).
 - A character from before this keeps every recipe it could see.
 
@@ -3911,6 +3949,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The menus made of their places (version 160).** Darren's: "I want them redone", and of the mock-ups "The ideas are decent but need new visuals eventually" and "But put them in". What he saw is the menus thread's idea and drawing. Claude's in building it: C turns a station's pages, and walking off a row's end; no "Leave" row, a click on "leave" at the foot; the tool roll scrolling up and down; the waystones' sheet a little wider; the forge's saying only where there is room; "and 4 more" by Pip's tabs; the names on slips in the small letters.
 
 **Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, both bosses' hits at about seven tenths to match, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
 

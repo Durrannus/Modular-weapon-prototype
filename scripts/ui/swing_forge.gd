@@ -2819,6 +2819,7 @@ func _stat(name: String, text: String, pos: Vector2, change := "", gain := true)
 ## the presets. Every button and every press does what it did (only the look changed: the build kit's rule).
 ## Claude's: where seats go when a weapon has another number of them, the trophy seat, the tray's scrolling, how a
 ## long name or sentence gives way, and the prompts along the foot (the mock-up's, with Select's preset).
+const Crafted := preload("res://scripts/ui/crafted.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 static var NEW_LOOK := true           # (a switch, not in the lab; the checks of the old plates' layout turn it off)
 const NL_RING := Vector2(320, 191)     # the carved ring's middle (dots: the 1280 picture's 640, 382)
@@ -2828,15 +2829,24 @@ const NL_FIT := 97.0                   # the biggest weapon stays within this of
 const NL_ZOOM := 1.0                   # ONE SIZE FOR EVERY WEAPON (22 December 2026): two window pixels to each of its own
 const NL_SEAT_ICON := 52               # a seated rune's or thread's icon (window pixels; 60 before version 137)...
 const NL_HOLE := NL_SOCKET - 4.0       # ... cut to a round this far across from its middle, inside the socket's hole
-const NL_LEFT := 17.0                  # the left column
-const NL_LEFT_W := 175.0
-const NL_TRAY_TOP := 64.0              # the tray's cards and headings, from here
-const NL_TRAY_FLOOR := 204.0           # ... to here
+## The columns either side of the weapon (version 160, scripts/ui/crafted.gd: stand-ins): the parts lie in the pockets of
+## a leather tool roll, what is picked is on a paper tag under it, what the weapon does on another at the right.
+const NL_TITLE := Rect2(12, 10, 138, 26)
+const NL_ROLL := Rect2(12, 58, 178, 172)       # (clear of the widest group of seats)
+const NL_TAG := Rect2(12, 235, 198, 95)
+const NL_DOES := Rect2(452, 46, 176, 236)
+const NL_PRESETS := Rect2(462, 12, 166, 22)
+const NL_LEFT := 22.0                  # the roll's pockets ...
+const NL_LEFT_W := 160.0
+const NL_TRAY_TOP := 63.0              # ... and their headings, from here
+const NL_TRAY_FLOOR := 226.0           # ... to here
 const NL_CARD := 28.0
-const NL_PITCH := 31.0
+const NL_PITCH := 32.0
 const NL_PER_ROW := 5
-const NL_RIGHT := 465.0                # the right column
-const NL_RIGHT_W := 155.0
+const NL_HEAD := 11.0                  # a heading, over its first pockets
+const NL_RIGHT := 462.0                # the right tag's words
+const NL_RIGHT_W := 156.0
+const NL_PAPER := {"active": Color8(104, 60, 150), "passive": Color8(28, 100, 90), "thread": Color8(136, 78, 22), "ruby": Color8(150, 40, 44)}
 const NL_INK := {"active": Color("#a886c8"), "passive": Color("#6ab0a4"), "thread": Color("#cf8a48")}
 
 
@@ -2898,11 +2908,12 @@ func _draw_forge_new() -> void:
 		root.draw_texture(spirit, (Vector2(320, 347) - spirit.get_size() * 0.5).round())
 	_nl_layer("border")
 	_nl_header()
-	_nl_presets()
 	_nl_tray()
 	_nl_part(stats)
+	Crafted.tag(root, NL_DOES)
 	_nl_does(stats)
 	_nl_stats(stats)
+	_nl_presets()
 	if dragging:
 		for i in build.line.size():
 			var r := _slot_screen(i)
@@ -3089,76 +3100,77 @@ func _nl_seats(stats: Dictionary) -> void:
 				Plain.prompt_mid(root, str(names[b]), c + Vector2(14, 17))
 
 
-## THE FORGE (the ember title), the button that goes back beside it, a bronze rule under it; whose weapon it is when
-## two share the forge.
+## THE FORGE on a brass plate with the button that goes back; whose weapon it is when two share the forge.
 func _nl_header() -> void:
-	var title := Art.texture("ui/forge/title.png")
-	var at: Array = Art.json("ui/forge/title.json").get("at", [48, 12])
-	if title != null:
-		root.draw_texture_rect(title, Rect2(Vector2(float(at[0]), float(at[1])) * 0.5, title.get_size() * 0.5), false)
-	Plain.prompt_mid(root, "pad_b" if _on_pad() else "esc", Vector2(17, 25))
-	buttons["back"] = Rect2(8, 8, 178, 32)
+	Crafted.piece(root, "plate", NL_TITLE)
+	Crafted.ink(root, NL_TITLE.position + Vector2(24, 7), "THE FORGE", "bold", Crafted.PLATE_INK, HORIZONTAL_ALIGNMENT_CENTER, NL_TITLE.size.x - 32.0)
+	Plain.prompt_mid(root, "pad_b" if _on_pad() else "esc", NL_TITLE.position + Vector2(18, 13))
+	buttons["back"] = NL_TITLE
 	if hover == "back":
-		Plain.box(root, Rect2(8, 8, 178, 32), 8, Color(Plain.SEL, 0.08), Color(Plain.SEL, 0.5))
-	root.draw_rect(Rect2(34, 41.5, 146, 0.5), Color(Plain.BRONZE, 150.0 / 255.0))
-	Plain.diamond(root, Vector2(30, 42), 2.0, Color(Plain.BRONZE, 230.0 / 255.0))
+		Crafted.cursor(root, NL_TITLE)
 	if whose != "":
-		Plain.text(root, Vector2(190, 20), whose.to_upper(), "caps", Plain.CREAM)
+		Plain.text(root, Vector2(NL_TITLE.end.x + 8.0, 18), whose.to_upper(), "caps", Plain.CREAM)
 
 
+## The presets on their plate: A, B and C on dark keys, the one in use in the pale gold frame, and NAME; its name under it.
 func _nl_presets() -> void:
-	Plain.text(root, Vector2(500, 15), "PRESET", "caps", Plain.DIM)
+	Crafted.piece(root, "plate", NL_PRESETS)
+	var y := NL_PRESETS.position.y
+	Crafted.ink(root, Vector2(NL_PRESETS.position.x + 9.0, y + 5.0), "PRESET", "caps", Crafted.PLATE_INK)
 	for i in build.preset_data.size():
-		var r := Rect2(543 + i * 18, 12, 15, 15)
+		var r := Rect2(NL_PRESETS.position.x + 54.0 + i * 20, y + 3.0, 16, 16)
 		var key := "preset:%d" % i
 		buttons[key] = r
 		var on: bool = i == build.preset
-		Plain.box(root, r, 6, Color(0, 0, 0, 90.0 / 255.0), Color(Plain.BRONZE, 90.0 / 255.0))
+		Plain.box(root, r, 6, Color8(46, 28, 20), Color8(24, 14, 10))
 		if on:
 			Plain.cursor(root, r)
-		var col := Plain.CREAM if on or hover == key else (Plain.DIM if build.preset_data[i] != null else Color(Plain.DIM, 0.5))
+		var col := Plain.CREAM if on or hover == key else (Color8(200, 178, 140) if build.preset_data[i] != null else Color8(140, 118, 92))
 		var letter := str(SwingBuild.PRESET_LETTERS[i])
-		Plain.text(root, Vector2(r.get_center().x - Plain.width(letter) * 0.5, 14.5), letter, "text", col)
-	var nr := Rect2(596, 10, 36, 19)
+		Plain.text(root, Vector2(r.get_center().x - Plain.width(letter) * 0.5, y + 5.0), letter, "text", col)
+	var nr := Rect2(NL_PRESETS.position.x + 118.0, y + 2.0, 42, 18)
 	buttons["rename"] = nr
-	Plain.text(root, Vector2(598, 15), "NAME", "caps", Plain.CREAM if hover == "rename" else Plain.DIM)
+	if hover == "rename":
+		Crafted.cursor(root, nr.grow(-2.0))
+	Crafted.ink(root, Vector2(nr.position.x, y + 5.0), "NAME", "caps", Crafted.PLATE_INK, HORIZONTAL_ALIGNMENT_CENTER, nr.size.x)
 	var name := str(build.preset_names[build.preset])
 	if renaming:
-		var box := Rect2(500, 30, 132, 14)
+		var box := Rect2(NL_PRESETS.position.x + 20.0, y + 24.0, 142, 15)
 		buttons["rename"] = box
-		Plain.box(root, box, 6, Color(0, 0, 0, 0.5), Color(Plain.SEL, 0.8))
+		Plain.box(root, box, 6, Color(0.05, 0.03, 0.05, 0.95), Color(Plain.SEL, 0.8))
 		Plain.text(root, box.position + Vector2(4, 2), rename_text + ("_" if fmod(t, 0.8) < 0.5 else ""), "text", Plain.CREAM)
 	elif name != "":
-		Plain.text(root, Vector2(632 - Plain.width(name, "small"), 31), name, "small", Plain.DIM)
+		Plain.text(root, Vector2(NL_PRESETS.end.x - Plain.width(name, "small"), y + 23.0), name, "small", Plain.DIM)
 
 
-## The tray: the tabs, then the cards by kind under bronze headings, five to a row; scrolled so the picked card shows
-## when there are more than fit.
+## The tray: leather tabs over the tool roll, then the cards by kind in its pockets under their headings, five to a row;
+## scrolled so the picked card shows when there are more than fit.
 func _nl_tray() -> void:
 	var names: Array = []
 	for i in TABS.size():
 		names.append(_tab_label(i).to_upper())
-	var tab_rects: Array = Plain.tabs(root, Vector2(15, 50), names, tab, _on_pad(), "e")
+	var tab_rects: Array = Crafted.tabs(root, NL_LEFT + (8.0 if _on_pad() else 2.0), NL_ROLL.position.y + 4.0, names, tab, _on_pad(), "e")
+	Crafted.piece(root, "roll", NL_ROLL)
 	for i in tab_rects.size():
 		buttons["tab:%d" % i] = tab_rects[i]
 	var cards := _cards()
 	card = clampi(card, 0, maxi(cards.size() - 1, 0))
 	if cards.is_empty():
-		Plain.text(root, Vector2(NL_LEFT, NL_TRAY_TOP + 4), "Nothing here yet.", "text", Plain.DIM)
+		Plain.text(root, Vector2(NL_LEFT, NL_TRAY_TOP + 4), "Nothing here yet.", "text", Crafted.ROLL)
 		return
 	var placed := nl_place_cards(cards)
 	var rects: Array = placed[0]
 	for h in placed[1]:
 		var at: Vector2 = h[1]
 		if at.y >= NL_TRAY_TOP - 1.0 and at.y + 8.0 <= NL_TRAY_FLOOR:
-			Plain.heading(root, at, str(h[0]).to_upper())
+			Plain.text(root, at - Vector2(0, 2), str(h[0]), "caps", Crafted.ROLL)      # (clear of the cursor's frame)
 	for i in cards.size():
 		var r: Rect2 = rects[i]
 		if r.size == Vector2.ZERO:
 			continue
 		var c: Dictionary = cards[i]
 		buttons["card:%d" % i] = r
-		Plain.box(root, r, 8, Color(0, 0, 0, 120.0 / 255.0), Color(Plain.BRONZE, 70.0 / 255.0))
+		Crafted.piece(root, "pocket", r)
 		if c["locked"]:
 			var lock := Art.texture("swing/ui/padlock.png")
 			if lock != null:
@@ -3168,13 +3180,13 @@ func _nl_tray() -> void:
 			if _on_sword(c["id"]):
 				Plain.diamond(root, Vector2(r.end.x - 4, r.position.y + 4), 2.0, Plain.SEL)
 		if i == card:
-			Plain.cursor(root, r)
+			Crafted.cursor(root, r)
 		elif hover == "card:%d" % i:
 			Plain.box(root, r.grow(1), 10, Color(0, 0, 0, 0), Color(Plain.SEL, 0.5))
 	if tray_top > 0.0:
-		_tray_mark(Vector2(NL_LEFT + NL_LEFT_W - 8.0, NL_TRAY_TOP + 2.0), -1.0)
+		Crafted.mark(root, "more_above", Vector2(NL_LEFT + NL_LEFT_W - 3.0, NL_TRAY_TOP + 1.0))
 	if tray_top < _tray_most:
-		_tray_mark(Vector2(NL_LEFT + NL_LEFT_W - 8.0, NL_TRAY_FLOOR - 3.0), 1.0)
+		Crafted.mark(root, "more_below", Vector2(NL_LEFT + NL_LEFT_W - 3.0, NL_TRAY_FLOOR - 8.0))
 
 
 ## Where each card goes ([rects, headings [[words, at]]]): a heading, then rows of five, for each kind of card.
@@ -3199,17 +3211,17 @@ func nl_place_cards(cards: Array) -> Array:
 		var ks: Array = g[1]
 		if ks.is_empty():
 			continue
-		heads.append([g[0], Vector2(NL_LEFT + 6.0, y)])
-		y += 12.0
+		heads.append([g[0], Vector2(NL_LEFT, y)])
+		y += NL_HEAD
 		for n in ks.size():
 			rects[ks[n]] = Rect2(NL_LEFT + (n % NL_PER_ROW) * NL_PITCH, y + (n / NL_PER_ROW) * NL_PITCH, NL_CARD, NL_CARD)
-		y += ceilf(ks.size() / float(NL_PER_ROW)) * NL_PITCH + 4.0
+		y += ceilf(ks.size() / float(NL_PER_ROW)) * NL_PITCH - 1.0
 	# More than fit: scrolled so the picked card shows.
-	_tray_most = maxf(y - 4.0 - NL_TRAY_FLOOR, 0.0)
+	_tray_most = maxf(y - 3.0 - NL_TRAY_FLOOR, 0.0)
 	if card != _tray_card and card >= 0 and card < rects.size() and rects[card] is Rect2:
 		var cr: Rect2 = rects[card]
-		if cr.position.y - 12.0 - tray_top < NL_TRAY_TOP:
-			tray_top = cr.position.y - 12.0 - NL_TRAY_TOP
+		if cr.position.y - NL_HEAD - tray_top < NL_TRAY_TOP:
+			tray_top = cr.position.y - NL_HEAD - NL_TRAY_TOP
 		if cr.end.y - tray_top > NL_TRAY_FLOOR:
 			tray_top = cr.end.y - NL_TRAY_FLOOR
 		_tray_card = card
@@ -3226,20 +3238,22 @@ func nl_place_cards(cards: Array) -> Array:
 	return [rects, heads]
 
 
-## Under the tray: the part (or rune) under the cursor, big in its rarity's colour, what it says, then the weapon's
-## runes and threads in their colours; the buttons along the foot.
+## Under the tray, on its paper tag: the part (or rune) under the cursor in its rarity's colour, what it says, then the
+## weapon's runes and threads in their colours; the buttons along the foot.
 func _nl_part(stats: Dictionary) -> void:
-	var x := NL_LEFT
-	var y := 210.0
-	var room := NL_LEFT_W + 10.0
+	Crafted.piece(root, "tag", NL_TAG)
+	Crafted.mark(root, "eyelet", NL_TAG.position + Vector2(floorf(NL_TAG.size.x * 0.5) - 7.0, 1))
+	var x := NL_TAG.position.x + 8.0
+	var y := NL_TAG.position.y + 15.0
+	var room := NL_TAG.size.x - 16.0
 	var notice := notice_lines()
 	var id := _info_id()
 	var name := ""
-	var ink := Plain.CREAM
+	var ink := Crafted.INK
 	var words: Array = []
 	if ruby_hover():
 		name = RUBY_SEAT
-		ink = SwingBuild.RUBY_INK
+		ink = NL_PAPER["ruby"]
 		words = Plain.lines(RUBY_SEAT_TEXT, "text", room)
 	elif id != "":
 		name = _name(id)
@@ -3253,32 +3267,31 @@ func _nl_part(stats: Dictionary) -> void:
 			for w in Plain.lines(str(l[0]), "text", room):
 				words.append(w)
 	if name != "":
-		var big := Plain.lines(name, "name", room)
-		var kind := "name"
-		if big.size() > 2:
-			big = Plain.lines(name, "bold", room)
-			kind = "bold"
-		for l in big.slice(0, 2):
-			Plain.text(root, Vector2(x, y), str(l), kind, ink)
-			y += 20.0 if kind == "name" else 13.0
-		y += 2.0
-	var rows := _wrap_summary(summary(stats), room)
-	if rows.size() > 2:
-		rows = _wrap_summary(summary(stats, false), room)
-	rows = rows.slice(0, 2)
-	var most := 330.0 - 12.0 * maxf(rows.size(), 1) - 4.0
+		for l in Crafted.name_lines(name, "bold", room, 2):
+			Crafted.ink(root, Vector2(x, y), str(l), "bold", ink, HORIZONTAL_ALIGNMENT_CENTER, room)
+			y += 13.0
+		y += 1.0
+	var floor_y := NL_TAG.end.y - 4.0
 	for l in words:
-		if y + 12.0 > most:
+		if y + 12.0 > floor_y:
 			break
 		var faint := str(l).begins_with("~")
-		Plain.text(root, Vector2(x, y), str(l).trim_prefix("~"), "text", Plain.DIM if faint else Plain.CREAM)
+		Crafted.ink(root, Vector2(x, y), str(l).trim_prefix("~"), "text", Crafted.INK2 if faint else Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, room)
 		y += 12.0
-	y = maxf(y + 4.0, 283.0) if y + 4.0 <= 283.0 else y + 4.0
-	if rows.is_empty() or rows.filter(func(row): return str(row[0]["kind"]) != "ruby").is_empty():
-		Plain.text(root, Vector2(x, y), SUMMARY_NONE, "text", Plain.DIM)
-		y += 12.0
+	# What is fitted, as many of its lines as the part's own words leave room for (two at most).
+	var free := floori((floor_y - y - 1.0) / 12.0)
+	var rows := _wrap_summary(summary(stats), room)
+	if rows.size() > mini(free, 2):
+		rows = _wrap_summary(summary(stats, false), room)
+	rows = rows.slice(0, clampi(free, 0, 2))
+	y = floor_y - 12.0 * float(maxi(rows.size(), 1))
+	if free > 0 and (rows.is_empty() or rows.filter(func(row): return str(row[0]["kind"]) != "ruby").is_empty()):
+		Crafted.ink(root, Vector2(x, y - (12.0 if not rows.is_empty() and free > 1 else 0.0)), SUMMARY_NONE, "text", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, room)
 	for row in rows:
-		var rx := x
+		var wide := 0.0
+		for k in (row as Array).size():
+			wide += Plain.width(str(row[k]["text"])) + (_text_width(SUMMARY_GAP) if k > 0 else 0.0)
+		var rx := x + floorf((room - wide) * 0.5)
 		for k in (row as Array).size():
 			var piece: Dictionary = row[k]
 			if k > 0:
@@ -3286,11 +3299,12 @@ func _nl_part(stats: Dictionary) -> void:
 			var text := str(piece["text"])
 			var pname := str(piece.get("name", ""))
 			var kind := str(piece["kind"])
+			var rest: Color = NL_PAPER["ruby"] if kind == "ruby" else NL_PAPER["thread"]
 			if pname != "" and text.begins_with(pname):
-				rx += Plain.text(root, Vector2(rx, y), pname, "text", SwingBuild.name_ink(kind))
-				rx += Plain.text(root, Vector2(rx, y), text.substr(pname.length()), "text", SwingBuild.rest_ink(kind))
+				rx += Crafted.ink(root, Vector2(rx, y), pname, "text", NL_PAPER.get(kind, NL_PAPER["ruby"]))
+				rx += Crafted.ink(root, Vector2(rx, y), text.substr(pname.length()), "text", rest)
 			else:
-				rx += Plain.text(root, Vector2(rx, y), text, "text", SwingBuild.rest_ink(kind))
+				rx += Crafted.ink(root, Vector2(rx, y), text, "text", rest)
 		y += 12.0
 	var items: Array = []
 	if _on_pad():
@@ -3302,65 +3316,64 @@ func _nl_part(stats: Dictionary) -> void:
 		items = [["mouse_left", "drag to fit"], ["mouse_right", "empty"]]
 		if sandbox:
 			items.append(["", "T: try"])
-	Plain.prompts(root, Vector2(x, 334), items)
+	Plain.prompts(root, Vector2(17, 334), items)
 
 
-## A part's or a fitting's name colour: its rarity's for a part, the rune's or the thread's for a fitting.
+## A part's or a fitting's name colour on paper: its rarity's for a part, the rune's or the thread's for a fitting.
 func _nl_ink(id: String) -> Color:
 	if SwingBuild.FITTINGS.has(id):
 		var f: Dictionary = SwingBuild.FITTINGS[id]
 		if str(f["kind"]) == "band":
-			return NL_INK["thread"]
+			return NL_PAPER["thread"]
 		if str(f["kind"]) == "rune":
-			return NL_INK["active"] if str(f.get("trigger", "")) == "active" else NL_INK["passive"]
-		return Plain.CREAM
-	var r := SwingBuild.rarity(id)
-	return Plain.CREAM if r == "" or r == "common" else Color(Rarity.ink_of(r))
+			return NL_PAPER["active"] if str(f.get("trigger", "")) == "active" else NL_PAPER["passive"]
+		return Crafted.INK
+	return Crafted.PAPER.get(SwingBuild.rarity(id), Crafted.INK)
 
 
 ## WHAT IT DOES: the rune at the picked seat (or the one a thread there changes): its icon, its name in its colour, its
 ## words and what each of its threads adds; what a fitting there that does nothing says why.
 func _nl_does(stats: Dictionary) -> void:
-	Plain.heading(root, Vector2(NL_RIGHT + 6.0, 50), "WHAT IT DOES")
+	Crafted.ink(root, Vector2(NL_RIGHT, 66), "WHAT IT DOES", "caps", Crafted.INK2)
 	var effects: Array = stats["effects"]
 	var focus := _focus_effect(stats)
 	var seat := _focus_seat()
-	var y := 97.0
+	var y := 110.0
 	if focus >= 0 and focus < effects.size():
 		var e: Dictionary = effects[focus]
 		var id := str(e["id"])
-		Plain.draw_icon(root, id, Vector2(NL_RIGHT + 14.0, 78), 72)
+		Plain.draw_icon(root, id, Vector2(NL_RIGHT + 14.0, 93), 52)
 		var title := does_title(e)
-		var lines_title := Plain.lines(title, "bold", NL_RIGHT_W - 36.0)
-		var ty := 69.0 - 6.0 * (lines_title.size() - 1)
+		var lines_title := Plain.lines(title, "bold", NL_RIGHT_W - 32.0)
+		var ty := 86.0 - 6.0 * (lines_title.size() - 1)
 		for l in lines_title:
-			Plain.text(root, Vector2(NL_RIGHT + 35.0, ty), str(l), "bold", _nl_ink(id))
+			Crafted.ink(root, Vector2(NL_RIGHT + 32.0, ty), str(l), "bold", _nl_ink(id))
 			ty += 13.0
 		for l in does_lines(e, NL_RIGHT_W):
-			if y > 128.0:
+			if y > 146.0:
 				break
 			var lx := NL_RIGHT + float(l[2])
 			var thread := str(l[1])
 			if thread != "" and str(l[0]).begins_with(thread):
-				lx += Plain.text(root, Vector2(lx, y), thread, "text", NL_INK["thread"])
-				Plain.text(root, Vector2(lx, y), str(l[0]).substr(thread.length()), "text", Plain.CREAM)
+				lx += Crafted.ink(root, Vector2(lx, y), thread, "text", NL_PAPER["thread"])
+				Crafted.ink(root, Vector2(lx, y), str(l[0]).substr(thread.length()), "text", Crafted.INK)
 			else:
-				Plain.text(root, Vector2(lx, y), str(l[0]), "text", Plain.CREAM)
+				Crafted.ink(root, Vector2(lx, y), str(l[0]), "text", Crafted.INK)
 			y += 12.0
 		return
 	var id_there := str(build.line[seat]) if seat >= 0 and seat < build.line.size() else ""
 	var why := ""
 	if id_there != "":
-		Plain.draw_icon(root, id_there, Vector2(NL_RIGHT + 14.0, 78), 72, Color(1, 1, 1, 0.6))
-		Plain.text(root, Vector2(NL_RIGHT + 35.0, 69), _name(id_there), "bold", _nl_ink(id_there))
+		Plain.draw_icon(root, id_there, Vector2(NL_RIGHT + 14.0, 93), 52, Color(1, 1, 1, 0.6))
+		Crafted.ink(root, Vector2(NL_RIGHT + 32.0, 86), _name(id_there), "bold", _nl_ink(id_there))
 		why = "%s %s" % [_name(id_there), str((stats["slot_info"] as Dictionary).get(seat, {}).get("why", "does nothing here."))]
 	elif effects.is_empty():
 		why = "Nothing fitted yet. Pick a rune on the left, then a seat."
 	else:
 		why = DOES_HINT
-	y = 97.0 if id_there != "" else 64.0
+	y = 110.0 if id_there != "" else 80.0
 	for l in Plain.lines(why, "text", NL_RIGHT_W):
-		Plain.text(root, Vector2(NL_RIGHT, y), str(l), "text", Plain.DIM)
+		Crafted.ink(root, Vector2(NL_RIGHT, y), str(l), "text", Crafted.INK2)
 		y += 12.0
 
 
@@ -3378,8 +3391,8 @@ func _nl_stats(stats: Dictionary) -> void:
 	var head := "STATS"
 	if with_id != "":
 		head = "THE SAME NUMBERS" if stat_changes(now, then).is_empty() else "WITH THIS PART"
-	Plain.heading(root, Vector2(NL_RIGHT + 6.0, 143), head)
-	var y := 158.0
+	Crafted.ink(root, Vector2(NL_RIGHT, 163), head, "caps", Crafted.INK2)
+	var y := 176.0
 	for row in stat_rows(stats):
 		var key: String = row[0]
 		var label: String = NL_STAT_NAMES.get(key, key)
@@ -3390,10 +3403,10 @@ func _nl_stats(stats: Dictionary) -> void:
 			_stat_lit[key] = t
 		_stat_last[key] = text
 		var lit: bool = t - float(_stat_lit.get(key, -9.0)) < 1.2
-		Plain.text(root, Vector2(NL_RIGHT, y), label, "text", Plain.DIM)
+		Crafted.ink(root, Vector2(NL_RIGHT, y), label, "text", Crafted.INK)
 		var w := Plain.width(value)
-		Plain.text(root, Vector2(NL_RIGHT + NL_RIGHT_W - w, y), value, "text", Plain.SEL if lit else Plain.CREAM)
+		Crafted.ink(root, Vector2(NL_RIGHT + NL_RIGHT_W - w, y), value, "text", Crafted.TO_DO if lit else Crafted.INK)
 		var change := delta_text(key, d)
 		if change != "":
-			Plain.text(root, Vector2(NL_RIGHT + NL_RIGHT_W - w - 4.0 - Plain.width(change), y), change, "text", GAIN if d > 0.0 else LOSS)
+			Crafted.ink(root, Vector2(NL_RIGHT + NL_RIGHT_W - w - 4.0 - Plain.width(change), y), change, "text", Crafted.GOOD if d > 0.0 else Crafted.BAD)
 		y += 13.0

@@ -909,6 +909,11 @@ func _ready() -> void:
 	pause_menu.resumed.connect(screens_changed)
 	build_menu.opened.connect(screens_changed)     # (and none under the forge's new look)
 	build_menu.closed.connect(screens_changed)
+	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+		if s != null:
+			s.root.visibility_changed.connect(screens_changed)      # (nor under the menus made of their own station: version 160)
+	charts.screen.visibility_changed.connect(screens_changed)       # (nor under the whole map)
 	pause_menu.quitting.connect(save_now.bind(true))
 	if welcome:
 		ui.fade = 1.0
@@ -1454,6 +1459,15 @@ func in_the_dark() -> bool:
 const DARK_FROM := 0.3
 
 
+## Is one of the menus made of its own station open (version 160: a station's, the smith's, Pip's shop, the forge's own, the waystones', the whole map)?
+func crafted_open() -> bool:
+	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+		if s != null and s.is_open:
+			return true
+	return charts != null and charts.is_open
+
+
 var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu: screens_changed)
 
 
@@ -1464,8 +1478,8 @@ func screens_changed() -> void:
 	HudScript.covered = packs != null and packs.any_open()
 	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
-	# the screens are hidden while it is open and shown again after.
-	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK)
+	# the screens are hidden while it is open and shown again after. Under the stations', the shop's, the forge's own and the waystones' too (version 160).
+	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK) or crafted_open()
 	if hide and _hidden_layers.is_empty():
 		for n in find_children("*", "CanvasLayer", true, false):
 			var c := n as CanvasLayer

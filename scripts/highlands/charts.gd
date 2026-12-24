@@ -85,6 +85,12 @@ const PLACE_NAMES := {
 	"cairns": "Cairn Field", "gorge": "Echo Gorge", "fault": "The Fault", "scrapyard": "Rattlecrown's Scrapyard",
 }
 
+const Crafted := preload("res://scripts/ui/crafted.gd")
+## The whole map's frame, its paper, and how tall the slip with a place's name is (version 160).
+const FRAME := Rect2(8, 8, 624, 336)
+const PAPER := Rect2(19, 19, 602, 314)
+const SLIP_H := 14.0
+
 const SHADER := """
 shader_type canvas_item;
 uniform sampler2D seen : filter_nearest;
@@ -92,12 +98,33 @@ uniform sampler2D palette : filter_nearest;
 uniform sampler2D snow : filter_nearest;
 uniform bool all_seen = false;
 uniform bool clear_dark = false;
+// The whole map lies on paper (version 160): what nobody has seen is not drawn at all, and what has been seen ends in
+// two dots of dither, never cut off. `dots`: the screen's dots to a tile.
+uniform bool on_paper = false;
+uniform float dots = 1.0;
+bool in_edge(vec2 uv) {
+	vec2 size = vec2(textureSize(seen, 0));
+	vec2 step_uv = 1.0 / (size * dots);
+	float share = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float a = float(k) * 0.7853982;
+		vec2 way = vec2(cos(a), sin(a)) * step_uv;
+		share += (texture(seen, uv + way).r > 0.5 ? 1.0 : 0.0) + (texture(seen, uv + way * 2.0).r > 0.5 ? 1.0 : 0.0);
+	}
+	share /= 16.0;
+	ivec2 at = ivec2(floor(uv * size * dots));
+	float grain = float(((at.x + at.y) % 2) * 2 + at.y % 2) / 4.0;
+	return share < 0.56 + 0.4 * grain;
+}
 void fragment() {
 	int k = int(texture(TEXTURE, UV).r * 255.0 + 0.5);
 	bool s = texture(seen, UV).r > 0.5 || all_seen;
 	int row = texture(snow, UV).r > 0.5 ? 1 : 0;
 	COLOR = texelFetch(palette, ivec2(s ? k : 15, s ? row : 0), 0);
 	if (clear_dark && max(COLOR.r, max(COLOR.g, COLOR.b)) < 70.0 / 255.0) {
+		COLOR.a = 0.0;
+	}
+	if (on_paper && !all_seen && (!s || in_edge(UV))) {
 		COLOR.a = 0.0;
 	}
 }
@@ -338,6 +365,9 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if is_open and event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
+		if clock - _opened_at >= 0.12 and close_rect().has_point((screen.make_input_local(event) as InputEventMouseButton).position):
+			close()
+			return
 		if lab_on() and clock - _opened_at >= 0.12:
 			click((screen.make_input_local(event) as InputEventMouseButton).position)
 		return
@@ -777,20 +807,25 @@ func layout() -> Array:
 	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale]
 
 
+## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does).
+func close_words() -> String:
+	var words := "B: close" if Crafted.on_pad(players, 0) else "M: close"
+	return "Click: go there     " + words if lab_on() else words
+
+
+func close_rect() -> Rect2:
+	var wide := maxf(ceilf(Crafted.Plain.width(close_words(), "text")) + 22.0, 70.0)
+	return Rect2(618.0 - wide, 3, wide, 18)
+
+
 func _draw_screen() -> void:
 	if not is_open:
 		return
-	var silk := Art.font("Silkscreen-Regular")
-	var pix := Art.font(Art.TEXT)
+	# A sheet of paper in a wooden frame, its name on a brass plate (version 160: scripts/ui/crafted.gd).
 	screen.material = null
-	screen.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
-	var plate := Rect2(12.0, 10.0, 616.0, 340.0)
-	if not Art.draw_nine(screen, "swing/ui/panel.png", plate, 8):
-		screen.draw_rect(plate, PLATE)
-	_words(screen, silk, Vector2(24, 26), "MAP OF THE HIGHLANDS", 8, AMBER)
-	_words(screen, pix, Vector2(24, 26), "Click: go there     M: close" if lab_on() else "M: close", Art.TEXT_SIZE, FAINT, 592.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	if clock < note_until and note != "":
-		_words(screen, pix, Vector2(24, 342), note, Art.TEXT_SIZE, AMBER, 592.0, HORIZONTAL_ALIGNMENT_CENTER)
+	Crafted.backdrop(screen)
+	Crafted.piece(screen, "map_paper", PAPER)
+	Crafted.piece(screen, "map_frame", FRAME)
 	var l := layout()
 	var dest: Rect2 = l[0]
 	var src: Rect2 = l[1]
@@ -808,6 +843,8 @@ func _draw_screen() -> void:
 	land.position = dest.position
 	land.size = dest.size
 	land.set_meta("src", src)
+	mat.set_shader_parameter("on_paper", true)
+	mat.set_shader_parameter("dots", scale)
 	land.queue_redraw()
 	# The marks and the names go over it, on a child drawn after it.
 	var over := screen.get_node_or_null("Over") as Control
@@ -829,11 +866,21 @@ func _draw_over() -> void:
 	var dest: Rect2 = over.get_meta("dest")
 	var src: Rect2 = over.get_meta("src")
 	var scale: float = over.get_meta("scale")
-	var pix := Art.font(Art.TEXT)
+	# Each place's name on a slip of paper above it.
 	for spot in name_spots(dest, src, scale):
 		var r: Rect2 = spot["rect"]
-		_words(over, pix, Vector2(r.position.x, r.end.y - 2.0), spot["text"], Art.TEXT_SIZE, spot["col"])
+		Crafted.piece(over, "slip", r)
+		Crafted.ink(over, r.position + Vector2(0.0, 1.0), str(spot["text"]), "text", spot["col"], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	_draw_marks(over, dest, src.position, scale)
+	Crafted.plate(over, Rect2(22, 2, 170, 22), "Map of the Highlands")
+	var shut := close_rect()
+	Crafted.piece(over, "price_tag", shut)
+	Crafted.ink(over, shut.position + Vector2(0.0, 3.0), close_words(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, shut.size.x)
+	if clock < note_until and note != "":
+		var wide := Crafted.Plain.width(note, "text") + 24.0
+		var r := Rect2(floorf((SCREEN.x - wide) * 0.5), 314, wide, 15)
+		Crafted.piece(over, "slip", r)
+		Crafted.ink(over, r.position + Vector2(0.0, 1.0), note, "text", Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, wide)
 	# The lab's click: where it would take the squad.
 	if lab_on():
 		var to := landing(tile_at(screen.get_local_mouse_position()))
@@ -851,7 +898,7 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 	var want: Array = []
 	var cave := dest.position + (Vector2(map.mouth) + Vector2(0.5, 1.0) - src.position) * scale
 	if dest.has_point(cave):
-		want.append({"text": "Your cave", "at": cave + Vector2(0, -11), "col": DIM})
+		want.append({"text": "Your cave", "at": cave + Vector2(0, -13), "col": Crafted.INK})
 	var smoke := smoke_tile()
 	var plume := Vector2.INF       # where the smoke's mark is drawn, if it is (screen)
 	# No name is written over the smoke's mark (version 63: the Overseer saw "Slinger Roost" under it): it counts as
@@ -863,13 +910,13 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			plume = at
 			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
 	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
-		want.append({"text": "Smoke", "at": plume + Vector2(0, 11), "col": DIM})      # (clear of the spark: 8 until version 60)
+		want.append({"text": "Smoke", "at": plume + Vector2(0, 12), "col": Crafted.INK2})      # (clear of the spark)
 	var light := light_tile()
 	if light != Vector2.INF:
 		var at := dest.position + (light - src.position) * scale
 		if dest.has_point(at):
 			placed.append({"rect": Rect2(at.round() + Vector2(-3, -10), Vector2(7, 13)), "mark": true})
-			want.append({"text": "The light", "at": at + Vector2(0, 9), "col": INK})
+			want.append({"text": "The light", "at": at + Vector2(0, 11), "col": Crafted.INK})
 	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
 	var ways = game.waystones if game != null and "waystones" in game else null
 	if ways != null:
@@ -885,24 +932,23 @@ func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
 			continue
 		var p := dest.position + (at - src.position) * scale
 		if name == "roost" and plume != Vector2.INF:
-			p = plume + Vector2(0, 11)          # the Roost's name, once seen, takes the word "Smoke"'s place under the mark
+			p = plume + Vector2(0, 24)          # the Roost's name, once seen, takes the word "Smoke"'s place under the mark
 		if dest.has_point(p):
-			want.append({"text": str(PLACE_NAMES[name]), "at": p, "col": INK})
+			want.append({"text": str(PLACE_NAMES[name]), "at": p + Vector2(0, -12), "col": Crafted.INK})      # (its slip above the place)
 	for w in want:
-		var size := Vector2(60, 8)
+		var size := Vector2(70, SLIP_H)
 		if pix != null:
-			size = pix.get_string_size(w["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE)
-		size.y = maxf(size.y, 8.0)
+			size.x = ceilf(pix.get_string_size(w["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x) + 10.0
 		var best := Rect2()
 		var least := INF
-		for off in [Vector2.ZERO, Vector2(0, -size.y - 1), Vector2(0, size.y + 1), Vector2(size.x * 0.5 + 6, 0), Vector2(-size.x * 0.5 - 6, 0),
-				Vector2(0, -2.0 * size.y - 2), Vector2(0, 2.0 * size.y + 2)]:
+		for off in [Vector2.ZERO, Vector2(0, -size.y - 3), Vector2(0, size.y + 10), Vector2(size.x * 0.5 + 8, 0), Vector2(-size.x * 0.5 - 8, 0),
+				Vector2(size.x * 0.5 + 8, 12), Vector2(-size.x * 0.5 - 8, 12), Vector2(0, -2.0 * size.y - 6), Vector2(0, 2.0 * size.y + 13)]:
 			var r := Rect2(((w["at"] as Vector2) + off - size * 0.5).round(), size)
 			r.position.x = clampf(r.position.x, dest.position.x, maxf(dest.end.x - size.x, dest.position.x))
 			var overlap := 0.0
 			for q in placed:
 				# (Two names side by side keep a gap between them, or "Echo Gorge" and "Smoke" read as one.)
-				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 0.0).intersection(r).get_area()
+				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 2.0).intersection(r).get_area()
 			if overlap < least:
 				least = overlap
 				best = r

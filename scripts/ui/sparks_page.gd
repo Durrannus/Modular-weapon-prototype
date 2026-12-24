@@ -1,11 +1,9 @@
 extends RefCounted
 ## The forge's FORGE SPARKS page (forge_sparks.gd): hand in the Spark you carry, and choose a lasting boost for each
 ## that has been handed in here. It is one more view of the forge's own screen (forge_hall.gd, view "sparks"), drawn as
-## its blank stones are: this holds its rows, what a press does and how it looks, and the screen keeps the buttons.
+## its blank stones are, on the stone tablet: this holds its rows, what a press does and how it looks, and the screen keeps the buttons.
 
-const Art := preload("res://scripts/art.gd")
-const Plain := preload("res://scripts/ui/plain.gd")
-const ItemArt := preload("res://scripts/highlands/item_art.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const ROW := "Forge Sparks"          # what the row in the forge's hall is called
@@ -106,39 +104,11 @@ const ABOUT := {
 }
 
 
-static func draw(hall, silk: Font, pix: Font) -> void:
+static func draw(hall) -> void:
 	var list := rows(hall)
-	var root: Control = hall.root
-	var step := 21.0
-	var h := 86.0 + step * float(list.size()) + 66.0
-	var r := Rect2(140, floorf((hall.SCREEN.y - 32.0 - h) * 0.5), 360, h)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, hall.PLATE)
-	var x := r.position.x + 18.0
-	var w := r.size.x - 36.0
-	var y := r.position.y
-	hall._words(silk, Vector2(x, y + 28.0), "FORGE SPARKS", 16, hall.AMBER)
-	if hall.players.size() > 1:
-		hall._words(silk, Vector2(x, y + 28.0), "PLAYER %d" % (hall.who + 1), 8, Art.PLAYER_COLORS[hall.who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
-	ItemArt.draw(root, "item_forge_spark", Vector2(x, y + 38.0))
-	var tell: Array = hall.lines_of(pix, _tell(hall), Art.TEXT_SIZE, w - 23.0)
-	for n in mini(tell.size(), 2):
-		hall._words(pix, Vector2(x + 23.0, y + 48.0 + 12.0 * float(n)), str(tell[n]), Art.TEXT_SIZE, hall.INK)
-	var ry := y + 74.0
-	for k in list.size():
-		var rr := Rect2(x, ry + float(k) * step, w, step - 3.0)
-		var on: bool = k == hall.blank_row
-		hall.rects.append([rr, "blank", k, 0])
-		if not Plain.row(root, rr, on):
-			root.draw_rect(rr, hall.AMBER if on else hall.FAINT, false, 1.0)
-		var tx := rr.position.x + 8.0
-		if on:
-			var arrow := Art.texture("swing/ui/cursor.png")
-			if arrow != null:
-				root.draw_texture(arrow, Vector2(tx + (1.0 if fmod(hall.t, 0.8) < 0.4 else 0.0), rr.position.y + 4.0))
-			tx += 12.0
-		hall._words(silk, Vector2(tx, rr.position.y + 13.0), str(list[k]["text"]).to_upper(), 8, hall.AMBER if on else hall.INK)
-		hall._words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 13.0), str(list[k]["right"]), Art.TEXT_SIZE, hall.AMBER if on else hall.DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	var from: float = hall.sub_page("Forge Sparks", "item_forge_spark", _tell(hall))
+	hall.slips(list.size(), clampi(hall.blank_row, 0, maxi(list.size() - 1, 0)), from, hall.TABLET.end.y - 50.0, "blank", func(k: int, r: Rect2, on: bool):
+		Crafted.slip_row(hall.root, r, on, str(list[k]["text"]), [[str(list[k]["right"]), Crafted.INK2]]))
 	var about := ""
 	if not list.is_empty():
 		var on_row: Dictionary = list[clampi(hall.blank_row, 0, list.size() - 1)]
@@ -151,9 +121,4 @@ static func draw(hall, silk: Font, pix: Font) -> void:
 			about = str(ABOUT[on_row["what"]])
 			if str(on_row["has"]) != "":
 				about += " So far %s." % str(on_row["has"])
-	var ay := ry + float(list.size()) * step + 8.0
-	var lines: Array = hall.lines_of(pix, about, Art.TEXT_SIZE, w)
-	for n in mini(lines.size(), 3):
-		hall._words(pix, Vector2(x, ay + 10.0 + 12.0 * float(n)), str(lines[n]), Art.TEXT_SIZE, hall.DIM)
-	if hall.t < hall.note_until and hall.note != "":
-		hall._words(pix, Vector2(x, y + r.size.y - 12.0), hall.note, Art.TEXT_SIZE, hall.AMBER)
+	hall.foot_words(about)
