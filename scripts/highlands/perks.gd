@@ -40,9 +40,9 @@ const TREE := {
 
 ## The perks that do something in this version of the game, a tree a line. Nobody can spend a point on any other.
 const BUILT := [
-	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "unbroken",
+	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken",
 	"punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution",
-	"kindle",
+	"kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes",
 	"ore_sense",
 ]
 

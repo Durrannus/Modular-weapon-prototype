@@ -73,7 +73,6 @@ func _physics_process(delta: float) -> void:
 	flash = maxf(flash - delta, 0.0)
 	hit_anim += delta
 	heel_left = maxf(heel_left - delta, 0.0)
-	challenge_rest = maxf(challenge_rest - delta, 0.0)
 
 
 func apply_stun(_duration: float) -> void:
@@ -111,8 +110,8 @@ func heel(much: float, time: float) -> void:
 		super.heel(much, time)
 
 
-func challenge(by, time: float, rest := 0.0, say := true) -> bool:
-	return whole.challenge(by, time, rest, say) if whole != null and whole != self else super.challenge(by, time, rest, say)
+func challenge(by, time: float, say := true) -> bool:
+	return whole.challenge(by, time, say) if whole != null and whole != self else super.challenge(by, time, say)
 
 
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:
