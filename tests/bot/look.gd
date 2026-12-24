@@ -778,3 +778,112 @@ func boss_film() -> void:
 
 func report() -> Dictionary:
 	return {"still_swaps": still_swaps, "menus": menus, "title_items": title_items, "tour": tour, "census": census, "blank": blank, "films": films}
+
+
+# --- Version 160's menus (the forge, the stations, the shop, the smith, the waystones redrawn) -------------------------
+
+## Every page of a station's board: the cross walks the slips, and walking off the board's side turns to the next page
+## (version 160); there is no "Leave" slip any more. A picture of each page.
+func station_pages(kind: String) -> void:
+	var g = b._game()
+	var scr = g.stations.screen
+	var row := {"screen": kind.capitalize() + " (every page)", "button": "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	scr.open(0, kind)
+	await b.pad.frames(12)
+	if not scr.is_open:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: the %s's screen did not open" % kind)
+		return
+	var pages: int = scr.pages().size() if scr.pages().size() > 0 else 1
+	for p in pages:
+		var names: Array = scr.rows()
+		if names.any(func(n): return str(n).to_lower().begins_with("leave")):
+			row["ok"] = false
+			row["notes"].append("PROBLEM: page %d of the %s still has a Leave slip" % [p + 1, kind])
+		await b._shot("menu160_%s_p%d" % [kind, p + 1])
+		var was_page: int = scr.page
+		var steps := 0
+		while scr.page == was_page and steps < 60:
+			await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 3)
+			steps += 1
+		if p < pages - 1:
+			if scr.page == was_page:
+				row["ok"] = false
+				row["notes"].append("PROBLEM: walking right off the %s's page %d did not turn to the next" % [kind, p + 1])
+				break
+			row["notes"].append("page %d (%d slips): %d presses right turned to page %d" % [p + 1, names.size(), steps, scr.page + 1])
+		else:
+			row["notes"].append("page %d (%d slips), the last: %s" % [p + 1, names.size(), "walking right went round to page %d" % (scr.page + 1) if scr.page != was_page else "walking right stays on it"])
+	await b.pad.press(JOY_BUTTON_B, 4, 14)
+	if scr.is_open:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: B did not close the %s" % kind)
+		scr.close()
+	else:
+		row["notes"].append("closed with B")
+	for n in row["notes"]:
+		if str(n).begins_with("PROBLEM: "):
+			b._fail(str(n).substr(9))
+		else:
+			b._note(str(n))
+	await b.pad.frames(10)
+
+
+## A screen opened by the bot (its way there is another check's), looked round with the cross and LB/RB, pictured,
+## closed with B.
+func opened(name: String, opener: Callable, is_open: Callable, shot: String, turn := JOY_BUTTON_INVALID, turn_name := "") -> void:
+	var row := {"screen": name, "button": "opened by the bot", "ok": true, "open_ms": -1.0, "notes": []}
+	menus.append(row)
+	opener.call()
+	await b.pad.frames(14)
+	if not is_open.call():
+		row["ok"] = false
+		row["notes"].append("PROBLEM: %s did not open" % name)
+		b._fail("%s did not open" % name)
+		return
+	await b._shot(shot)
+	for d in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP]:
+		await b.pad.press(d, 3, 4)
+	if turn != JOY_BUTTON_INVALID:
+		await b.pad.press(turn, 4, 10)
+		await b._shot(shot + "_turned")
+		row["notes"].append("%s pressed and pictured" % turn_name)
+	var tries := 0
+	while is_open.call() and tries < 4:
+		await b.pad.press(JOY_BUTTON_B, 4, 14)
+		tries += 1
+	if is_open.call():
+		row["ok"] = false
+		row["notes"].append("PROBLEM: %s would not close with B" % name)
+		b._fail("%s would not close with B" % name)
+	else:
+		row["notes"].append("closed with B" + ("" if tries == 1 else " (%d presses)" % tries))
+	await b.pad.frames(10)
+	if b.paused:
+		row["ok"] = false
+		row["notes"].append("PROBLEM: the game stayed paused after %s closed" % name)
+		b._fail("the game stayed paused after %s closed" % name)
+		b.paused = false
+	for n in row["notes"]:
+		b._note(str(n))
+
+
+func menus160() -> void:
+	var g = b._game()
+	b.dbg.give(0, "tin_bar", 20)
+	b.dbg.give(0, "copper_bar", 20)
+	b.dbg.give(0, "wood", 20)
+	for k in ["smelter", "workbench", "anvil"]:
+		await station_pages(k)
+	var folk = g.folk
+	await opened("Pip's shop", func(): folk.kept_open = true; folk.shop.open(0), func(): return folk.shop.is_open, "menu160_shop", JOY_BUTTON_X, "X (to what he buys)")
+	var smith = g.errands.smith if g.get("errands") != null else null
+	if smith != null:
+		await opened("The smith", func(): smith.open(0), func(): return smith.screen.is_open, "menu160_smith", JOY_BUTTON_RIGHT_SHOULDER, "RB")
+	var ws = g.get("waystones")
+	if ws != null and not ws.stones.is_empty():
+		for s in ws.stones.slice(0, 3):
+			folk.stones[s.id] = true
+		await opened("The waystones' list", func(): ws.screen.open(0, ws.places("forge_test"), "forge_test"), func(): return ws.screen.is_open, "menu160_waystones")
+	await opened("The forge's hall", func(): g.hall.open(0), func(): return g.hall.is_open, "menu160_hall", JOY_BUTTON_RIGHT_SHOULDER, "RB")

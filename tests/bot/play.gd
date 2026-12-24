@@ -1933,6 +1933,10 @@ func _look() -> void:
 	await pad.frames(30)
 	_why_still()
 	_end()
+	_begin("Version 160's menus: every station page, Pip's shop, the smith, the waystones, the forge's hall", "Menus and controller")
+	await lk.menus160()
+	await _close_screens()
+	_end()
 	if OS.get_environment("BOT_STOP") == "menus":
 		return
 
