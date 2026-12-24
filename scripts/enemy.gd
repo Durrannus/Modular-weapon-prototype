@@ -95,16 +95,12 @@ var weak_popped := 9.0          # seconds since a mark on it was last struck
 # The role trees' words (version 45; the Game Bible, "Role trees (agreed 12 Nov)").
 # CHALLENGED (the Warden's Challenge): for a few seconds it turns on the player who Challenged it, whoever is
 # nearer, and its hits on that player do a quarter less (the player's own script takes the quarter off).
-# OPEN (the Striker's Punish): "while they recover from a missed attack, a stun or being knocked flat". A stun is
-# stun_time or a Stagger break; a missed attack is told by each enemy itself (open_for()).
+# ACHILLES HEEL (the Striker's): for a few seconds it walks a little slower. Its wind-ups, blows and rushes do not.
 var challenged_by = null        # the player who Challenged it
 var challenge_left := 0.0       # seconds of the Challenge left
-var challenge_rest := 0.0       # a boss: seconds before it can be Challenged again
-var open_left := 0.0            # seconds it is still Open after an attack of its own that hit nobody
-var exposed_left := 0.0         # seconds it is still Exposed: a Striker's crit on a boss or elite (version 53)
+var heel_left := 0.0             # seconds of an Achilles Heel left ...
+var heel_much := 0.0            # ... and how much slower it walks meanwhile
 var last_hit_by = null          # the player whose hit last landed on it: who the kill is credited to (version 53)
-static var show_open := false   # somebody playing can use an Open enemy: only then is the mark drawn
-static var exposed_more := 0.15 # an Exposed enemy takes this much more from every hit (levels.gd's EXPOSE_MORE, set each tick)
 const FLANK_BEHIND := 0.34      # Flank: behind is within about 70 degrees of straight behind it
 
 
@@ -280,9 +276,7 @@ func _physics_process(delta: float) -> void:
 	hit_stun = maxf(hit_stun - delta, 0.0)
 	pressed = maxf(pressed - delta, 0.0)
 	challenge_left = maxf(challenge_left - delta, 0.0)
-	challenge_rest = maxf(challenge_rest - delta, 0.0)
-	open_left = maxf(open_left - delta, 0.0)
-	exposed_left = maxf(exposed_left - delta, 0.0)
+	heel_left = maxf(heel_left - delta, 0.0)
 	_update_burn(delta)
 	if kind == "dummy":
 		return
@@ -299,6 +293,7 @@ func _physics_process(delta: float) -> void:
 		desired = _think(delta)
 	if slow_time > 0.0:
 		desired *= 1.0 - slow_amount
+	desired *= walk_share()
 	if knock.length() > 60.0:
 		desired *= 0.2
 	knock = knock.move_toward(Vector2.ZERO, 1300.0 * delta)
@@ -333,15 +328,11 @@ func touch_damage(amount := -1.0, extra_reach := 0.0) -> bool:
 	return any
 
 
-## A Warden's finisher Challenges it: for `time` seconds it is after that player. A boss turns for its shorter
-## time and then cannot be Challenged again for `rest` seconds. Returns false if it could not be Challenged.
-func challenge(by, time: float, rest := 0.0, say := true) -> bool:
+## A Warden taunts it: for `time` seconds it is after that player (when they may again is warden.gd's to say). Returns
+## false if it could not be taunted.
+func challenge(by, time: float, say := true) -> bool:
 	if dead or kind == "dummy" or time <= 0.0:
 		return false
-	if is_boss():
-		if challenge_rest > 0.0:
-			return false
-		challenge_rest = time + rest
 	var fresh: bool = challenge_left <= 0.0 or challenged_by != by
 	challenged_by = by
 	challenge_left = time
@@ -351,17 +342,17 @@ func challenge(by, time: float, rest := 0.0, say := true) -> bool:
 	return true
 
 
-## Its own attack has just ended without hitting anybody: it is Open while it recovers, for this long.
-func open_for(time: float) -> void:
-	if not dead:
-		open_left = maxf(open_left, time)
-
-
-## A Striker's crit on a boss or an elite leaves it Exposed for this long (Expose: everyone's hits on it do more). A
-## second Striker's Expose only starts the time again: two never stack.
-func expose(time: float) -> void:
+## A Striker's crit slows its walk by this much for this long (Achilles Heel). Another only starts the time again: two
+## never add up.
+func heel(much: float, time: float) -> void:
 	if not dead and kind != "dummy":
-		exposed_left = maxf(exposed_left, time)
+		heel_much = much
+		heel_left = maxf(heel_left, time)
+
+
+## How fast it walks, as a share of the usual: less with an Achilles Heel, but never in a wind-up, a blow or a rush.
+func walk_share() -> float:
+	return 1.0 - heel_much if heel_left > 0.0 and not mid_blow() else 1.0
 
 
 ## Is this place behind it (Flank, version 53)? Behind is the side its back is drawn on: within about 70 degrees of
@@ -386,9 +377,9 @@ func _shown(anim: String, info: Dictionary) -> Array:
 	return [anim, _flip(anim), Vector2(o[0], o[1])]
 
 
-## Open: recovering from a missed attack, stunned, or reeling from a Stagger break.
-func is_open() -> bool:
-	return not dead and kind != "dummy" and (open_left > 0.0 or stun_time > 0.0 or staggered > 0.0)
+## Stunned: by a blow, knocked flat, or reeling from a Stagger break (Punish asks; not the flinch of any hit).
+func stunned() -> bool:
+	return not dead and kind != "dummy" and (stun_time > 0.0 or staggered > 0.0)
 
 
 ## A word over its head (CHALLENGED). It keeps clear of the other words on the screen (scripts/fx/words.gd). Only with
@@ -580,8 +571,7 @@ func take_hit(dmg: float, dir: Vector2, knockback: float, crit: bool, num_color:
 	hit_stun = maxf(hit_stun, stun * (flinch if flinch >= 0.0 else minf(knock_resist * 1.5, 1.0)))
 	freeze = maxf(freeze, freeze_time)
 	_on_hit()
-	# Exposed (a Striker's Expose): every hit on it does more, whoever's.
-	_apply_damage(dmg * (1.0 + exposed_more if exposed_left > 0.0 else 1.0), crit, num_color)
+	_apply_damage(dmg, crit, num_color)
 
 
 ## Called on every hit that lands. A good hit interrupts a charger's wind-up.
@@ -918,47 +908,21 @@ func _draw_over(ci: CanvasItem) -> void:
 		_draw_stagger(ci)
 	if held and not dead:
 		_draw_held_mark(ci, _bar_y() - 4.0 if bar else _head_y() - 6.0)
-	if not dead and (challenge_left > 0.0 or (show_open and is_open()) or exposed_left > 0.0):
+	if not dead and challenge_left > 0.0:
 		_draw_role_marks(ci, _bar_y() - 3.0 if (bar or stagger > 0.0) else _head_y() - 5.0 - (22.0 if _starry() else 0.0))
 
 
-## The role trees' marks over its head, their bottom edge at y (the Art builder's first drafts, art/roles/):
-## CHALLENGED is a ring in the scarf colour of the player it has turned on (the picture is white and grey, and takes
-## that colour here); OPEN is a guard cut in two. An enemy that is both wears the cut guard above the ring. The ring
-## blinks in its last half second, as a mark about to go does. If a picture is missing, a plain mark is drawn in
-## its place.
+## The role trees' mark over its head, its bottom edge at y (the Art builder's first draft, art/roles/): CHALLENGED is a
+## ring in the scarf colour of the player it has turned on (the picture is white and grey, and takes that colour here).
+## It blinks in its last half second, as a mark about to go does. Without the picture, a plain mark.
 func _draw_role_marks(ci: CanvasItem, y: float) -> void:
+	if challenge_left < 0.5 and int(challenge_left * 12.0) % 2 == 0:
+		return
 	var px := Art.PIXEL
-	var dark := Color("#19142a")
-	var now := Time.get_ticks_msec() / 1000.0
-	var open := show_open and is_open()
-	var ring := challenge_left > 0.0
-	if ring and not (challenge_left < 0.5 and int(challenge_left * 12.0) % 2 == 0):
-		var who: Color = Art.PLAYER_COLORS[int(challenged_by.index) % Art.PLAYER_COLORS.size()] if is_instance_valid(challenged_by) else Color("#e8e4bc")
-		if ItemArt.draw(ci, "challenged", Vector2(0, y) - ItemArt.origin("challenged") * px, px, who, int(now * 6.0)) == Vector2.ZERO:
-			ci.draw_rect(Rect2(-4.0 * px, y - 9.0 * px, 8.0 * px, 7.0 * px), dark)
-			ci.draw_rect(Rect2(-3.0 * px, y - 8.0 * px, 6.0 * px, 5.0 * px), who)
-	if open:
-		var lift := 9.0 * px if ring else 0.0
-		if ItemArt.draw(ci, "open", Vector2(0, y - lift) - ItemArt.origin("open") * px, px, Color.WHITE, int(now * 10.0)) == Vector2.ZERO:
-			for row in 4:
-				var half := float(3 - row)
-				ci.draw_rect(Rect2(-(half + 2.0) * px, y - lift - float(6 - row) * px - px, (half * 2.0 + 4.0) * px, 3.0 * px), dark)
-			for row in 4:
-				var half := float(3 - row)
-				ci.draw_rect(Rect2(-(half + 1.0) * px, y - lift - float(6 - row) * px, px * 2.0, px), Color("#fff0b4"))
-				ci.draw_rect(Rect2((half - 1.0) * px, y - lift - float(6 - row) * px, px * 2.0, px), Color("#fff0b4"))
-	# EXPOSED (version 53): four bone brackets above the others (the Art builder's "exposed"; a cracked plate is drawn
-	# in its place if the picture is missing). It blinks in its last half second.
-	if exposed_left > 0.0 and not (exposed_left < 0.5 and int(exposed_left * 12.0) % 2 == 0):
-		var open_tall := maxf(ItemArt.size("open").y - 2.0, 8.0)
-		var up := y - (9.0 * px if ring else 0.0) - (open_tall * px if open else 0.0)
-		if ItemArt.draw(ci, "exposed", Vector2(0, up) - ItemArt.origin("exposed") * px, px, Color.WHITE, int(now * 6.0)) == Vector2.ZERO:
-			var bone := Color("#e8e4bc")
-			ci.draw_rect(Rect2(-4.0 * px, up - 8.0 * px, 8.0 * px, 8.0 * px), dark)
-			ci.draw_rect(Rect2(-3.0 * px, up - 7.0 * px, 6.0 * px, 6.0 * px), bone)
-			for k in 3:
-				ci.draw_rect(Rect2(float(k - 1) * px, up - float(6 - k * 2) * px, px, px * 2.0), dark)
+	var who: Color = Art.PLAYER_COLORS[int(challenged_by.index) % Art.PLAYER_COLORS.size()] if is_instance_valid(challenged_by) else Color("#e8e4bc")
+	if ItemArt.draw(ci, "challenged", Vector2(0, y) - ItemArt.origin("challenged") * px, px, who, int(Time.get_ticks_msec() / 1000.0 * 6.0)) == Vector2.ZERO:
+		ci.draw_rect(Rect2(-4.0 * px, y - 9.0 * px, 8.0 * px, 7.0 * px), Color("#19142a"))
+		ci.draw_rect(Rect2(-3.0 * px, y - 8.0 * px, 6.0 * px, 5.0 * px), who)
 
 
 ## The "paused" mark over a held enemy: two small bars, its bottom edge at y.

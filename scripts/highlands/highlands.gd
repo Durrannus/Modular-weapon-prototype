@@ -77,6 +77,7 @@ const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const Brews := preload("res://scripts/highlands/brews.gd")
+const Downed := preload("res://scripts/highlands/downed.gd")
 const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
@@ -106,6 +107,7 @@ const Mites := preload("res://scripts/highlands/mites.gd")
 const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
+const Delver := preload("res://scripts/highlands/delver.gd")
 const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -139,6 +141,7 @@ var herd_plan: Array = []       # what of them the land was made with: [{kind, a
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
 var chest_plan: Array = []      # where this land's chests stand and what is in them (loot_plan.gd)
+var downed                      # getting a knocked-out friend back up (downed.gd)
 var levels                      # Memory, the squad's level, the role trees' perks, what falling costs (levels.gd)
 var hall                        # the forge's screen: give your Memory, the role trees (scripts/ui/forge_hall.gd)
 var gear                        # the Accessory Satchel and what is worn in it (gear.gd)
@@ -186,6 +189,7 @@ var waystones                   # the keepers' waystones but the Watchpost's, an
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var spark_plan := {}             # where this land's Forge Sparks may lie (spark_plan.gd)
+var delver                      # the Delver's perks (delver.gd)
 var sparks                      # the Forge Sparks (forge_sparks.gd)
 var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
@@ -450,6 +454,18 @@ func _stash_clear(chest_tiles: Array) -> Array:
 
 
 ## The Forge Sparks and the ember fall (scripts of their own): made once everybody has their hands.
+func _add_delver() -> void:
+	delver = Delver.new()
+	delver.name = "Delver"
+	delver.game = self
+	delver.map = map
+	delver.players = players
+	add_child(delver)
+	delver.setup(world, world_save)
+	for p in players:
+		p.delver = delver
+
+
 func _add_sparks() -> void:
 	sparks = ForgeSparks.new()
 	sparks.name = "ForgeSparks"
@@ -572,6 +588,14 @@ func _ready() -> void:
 	levels.players = players
 	levels.loot = loot
 	add_child(levels)
+	if players.size() > 1:
+		downed = Downed.new()
+		downed.name = "Downed"
+		downed.game = self
+		downed.players = players
+		add_child(downed)
+		downed.setup()
+		rig.others = []      # (online: while you lie there you see yourself and whoever comes, not your friend far off)
 	if not world_save.is_empty() and not new_world:
 		# The squad's level is the world's whatever has become of its land. The Memory that lay where somebody fell
 		# stays only if the land is still the land they fell on.
@@ -860,7 +884,6 @@ func _ready() -> void:
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
-	hud.under_more = levels.bar_extra         # (and a Warden's Payback meter under that)
 	hall = ForgeHall.new()
 	hall.levels = levels
 	hall.folk = folk
@@ -897,6 +920,7 @@ func _ready() -> void:
 	ui.cam = rig.camera
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
+	_add_delver()
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	if watchpost != null:
@@ -1151,6 +1175,7 @@ func _load_hands() -> void:
 				gear.set_kit_data(i, characters[i])
 			if brews != null:
 				brews.set_data(i, characters[i])
+			delver.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -1168,11 +1193,15 @@ func _character_now(i: int) -> Dictionary:
 	c["bare"] = hands_empty(i)
 	c.merge(tools.hand_data(i), true)
 	c.merge(loot.purse_data(i), true)
+	if levels.lying(i):                      # (saved as if they had woken at the forge: levels.gd `lying`)
+		c["memory"] = int(c["memory"]) - levels.fall_costs(i).x
+		c["coins"] = int(c["coins"]) - levels.fall_costs(i).y
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
 	if brews != null:
 		c.merge(brews.data(i), true)
+	c.merge(delver.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -1198,6 +1227,7 @@ func _world_now() -> Dictionary:
 	world_save["forge"] = loot.forge_data()
 	if homes != null:
 		world_save["built"] = homes.data()                   # (base building: everything the players built)
+	world_save.merge(delver.world_data(), true)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
@@ -1562,12 +1592,21 @@ func forge_words(i: int) -> String:
 	return "Go down to the forge"
 
 
-## Somebody fell: half the Memory they carried stays where they fell, and some of their coins are gone (levels.gd).
+## Somebody fell. With a friend on their feet they lie there a while (downed.gd); otherwise they wake at the forge.
 func _on_player_down(p) -> void:
-	if levels != null:
-		levels.fell(players.find(p), p.fell_at)
 	if not Net.away(players.find(p)):
 		Music.sting(self, "sting_death")     # (version 136)
+	if p.is_down and downed != null:
+		downed.fell(players.find(p))
+	else:
+		woke(p)
+
+
+## Somebody woke at the forge: half the Memory they carried stays where they fell, and some of their coins are gone
+## (levels.gd).
+func woke(p) -> void:
+	if levels != null:
+		levels.fell(players.find(p), p.fell_at)
 	# Up again at the cave mouth: the land there is painted under a dark cover (version 137: no grey ground).
 	if p.auto_respawn and land != null and (not Net.online() or players.find(p) == Net.me()):
 		land.jumped()
@@ -1669,7 +1708,10 @@ func _physics_process(delta: float) -> void:
 	if sparks != null:
 		sparks.tick(delta)
 	loot.tick(delta)
+	if downed != null:
+		downed.tick(delta)
 	levels.tick(delta)
+	delver.tick(delta)
 	if gear != null:
 		gear.tick(delta)
 	if folk != null:
@@ -1767,7 +1809,20 @@ func _update_interactions(card_up := []) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
+		if p.is_down and downed != null and float(downed.left[i]) > 0.0 and (i == Net.me() if Net.online() else not range(players.size()).any(func(k): return downed.near(k) == i)):
+			ui.prompts.append({"at": p.global_position - Vector2(0, 58), "text": downed.own_words(i), "pad": p.input.using_pad, "side": 0})
 		if p.is_down or ui.busy_for(i) or (room != null and room.holds(i)):
+			continue
+		# A friend who lies there comes before anything else in reach.
+		if downed != null and downed.near(i) >= 0:
+			p.interact_ready = true
+			var only: bool = p.input.using_pad and fight_near(i)
+			p.use_on_dodge = not only
+			if not Net.online() or i == Net.me():
+				var plea := {"at": players[downed.near(i)].global_position - Vector2(0, 58), "text": downed.words(i), "pad": p.input.using_pad, "side": 0}
+				if only:
+					plea["button"] = "y"
+				ui.prompts.append(plea)
 			continue
 		var may_use: bool = i >= card_up.size() or not bool(card_up[i])
 		var best := -1

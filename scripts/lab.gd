@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -86,7 +86,7 @@ const SCRIPTS := {
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
 	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
-	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "delver": "res://scripts/highlands/delver.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
@@ -882,19 +882,76 @@ static func _build_rows() -> void:
 	g = "Falling"
 	_add(p, g, "Carried Memory left where you fell", "levels:FALL_MEMORY", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins lost for good", "levels:FALL_COINS", "%", 0.05, 0.0, 1.0)
-	g = "Challenge (Warden)"
-	_add(p, g, "An enemy stays Challenged for", "levels:CHALLENGE_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "A boss stays Challenged for", "levels:CHALLENGE_BOSS_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "Then a boss cannot be Challenged for", "levels:CHALLENGE_BOSS_REST", "s", 0.5, 0.0, 120.0)
-	_add(p, g, "Its hits on the challenger do this much less", "levels:CHALLENGE_SOFTEN", "%", 0.05, 0.0, 1.0)
-	g = "Punish (Striker): how long an enemy is Open"
-	_add(p, g, "A Pebble Slinger whose pebble hit nobody", "slinger:MISS_OPEN", "s", 0.1, 0.1, 10.0)
-	g = "Kindle (Mender)"
-	_add(p, g, "A Spark at most every", "levels:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
-	_add(p, g, "A Spark heals this share of your health", "levels:SPARK_HEAL", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A Spark lasts", "levels:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	g = "Knocked out, with a friend"
+	_add(p, g, "Hold Use this long to get them up", "downed:UP_TIME", "s", 0.5, 0.1, 60.0)
+	_add(p, g, "They get up with this much health", "downed:UP_HEALTH", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Helping Hand: times as long", "downed:HAND", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "They wake at the forge after", "downed:LIE_TIME", "s", 5.0, 1.0, 600.0)
+	g = "Every damage perk"
+	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
+	g = "Striker"
+	_add(p, g, "Punish: more crit chance, at most", "striker:PUNISH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Close Call: of a Focus or Force bar", "striker:CLOSE_METER", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close Call: arrows", "striker:CLOSE_ARROWS", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Close Call: of your mana", "striker:CLOSE_MANA", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Flank: more from behind", "striker:FLANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: more for each crit", "striker:STREAK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: at most", "striker:STREAK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: gone after", "striker:STREAK_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Third Wind: every so many finishers", "striker:WIND_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Achilles Heel: walks slower by", "striker:HEEL", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Achilles Heel: for", "striker:HEEL_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Execution: below this much health", "striker:EXECUTE_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Execution: more on elites and bosses", "striker:EXECUTE_MORE", "%", 0.05, 0.0, 3.0)
+	g = "Warden"
+	_add(p, g, "A taunt lasts", "warden:TAUNT_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "On a boss", "warden:TAUNT_BOSS", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Then no taunt for", "warden:TAUNT_REST", "s", 1.0, 0.0, 120.0)
+	_add(p, g, "The taunted hurt you less by", "warden:TAUNT_SOFTEN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close is (a tile is 32)", "warden:RING", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Bodyguard: a friend below", "warden:GUARD_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Bodyguard: you take", "warden:GUARD_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Payback: every so many hits", "warden:PAYBACK_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Payback: of your defence", "warden:PAYBACK_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Shoulder Charge: shoves", "warden:SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Shoulder Charge: flat for", "warden:FLAT", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "Rally: less damage by", "warden:RALLY_LESS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Rally: for", "warden:RALLY_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Unbroken: untouchable for", "warden:UNBROKEN_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Unbroken: once every", "warden:UNBROKEN_EVERY", "s", 5.0, 1.0, 600.0)
+	g = "Mender"
+	_add(p, g, "Kindle: a Spark every", "mender:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Kindle: it heals", "mender:SPARK_HEAL", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Kindle: it lies for", "mender:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	_add(p, g, "Banked Warmth: a shield of", "mender:BANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Banked Warmth: at most", "mender:BANK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hearth: out of the fight for", "mender:CALM", "s", 1.0, 0.0, 60.0)
+	_add(p, g, "Hearth: standing still for", "mender:STILL", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Hearth: how far (a tile is 32)", "mender:HEARTH_REACH", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Hearth: heals a second", "mender:HEARTH_HEAL", "%", 0.005, 0.0, 1.0)
+	_add(p, g, "Hearth: goes on for", "mender:GLOW_TIME", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Hearth: and then a second", "mender:GLOW_HEAL", "%", 0.001, 0.0, 1.0)
+	_add(p, g, "Drift: from how far", "mender:DRIFT_REACH", "", 20.0, 20.0, 1000.0)
+	_add(p, g, "Drift: how fast", "mender:DRIFT_SPEED", "", 10.0, 0.0, 600.0)
+	_add(p, g, "Drift: lasts times as long", "mender:DRIFT_LIFE", "", 0.5, 1.0, 10.0)
+	_add(p, g, "Bolster: more damage", "mender:BOLSTER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Bolster: for", "mender:BOLSTER_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Flare: how far", "mender:FLARE_REACH", "", 10.0, 10.0, 600.0)
+	_add(p, g, "Flare: share of a blow", "mender:FLARE_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Flare: shoves", "mender:FLARE_SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Mending Runes: a friend heals", "mender:MEND", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: alone, you heal", "mender:MEND_ALONE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: each once in", "mender:MEND_EVERY", "s", 1.0, 0.0, 60.0)
 	g = "Ore Sense (Delver)"
 	_add(p, g, "How far it sees, in tiles", "levels:ORE_SENSE_TILES", "", 1.0, 1.0, 40.0)
+	g = "The Delver's other perks"
+	_add(p, g, "Vein Breaker: blows cracked ore takes", "delver:SHARE", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Recall: hold Use for", "delver:RECALL_TIME", "s", 0.5, 0.1, 30.0)
+	_add(p, g, "Recall: lost on the way", "delver:RECALL_LOST", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Laden: harder hits, at the most", "delver:LADEN_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Laden: levels' worth of Memory for that", "delver:LADEN_FULL", "", 0.25, 0.25, 10.0)
+	_add(p, g, "Ore Knowledge, tin: quicker attacks", "delver:TIN_QUICKER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Ore Knowledge, copper: crit chance", "delver:COPPER_CRIT", "%", 0.01, 0.0, 1.0)
 
 	p = "Pip and waystone"
 	g = "Pip"

@@ -74,7 +74,7 @@ func _run() -> void:
 # --- The table -------------------------------------------------------------------------------
 
 func _table() -> void:
-	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() and Pieces.ITEMS.size() == 17, "seventeen pieces, each listed once (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
+	_check(Pieces.ITEMS.size() == Pieces.PIECES.size() - 1 and Pieces.ITEMS.size() == 17 and not "field_anvil" in Pieces.ITEMS, "seventeen pieces, each listed once, and the Delver's Field Anvil, which is no item (%d, %d)" % [Pieces.ITEMS.size(), Pieces.PIECES.size()])
 	for id in Pieces.ITEMS:
 		_check(Pieces.PIECES.has(id), "%s: a piece" % id)
 		_check(Bag.NAMES.has(id) and Bag.TEXTS.has(id) and str(Bag.TEXTS[id]).length() > 10, "%s: its name and its words in the inventory" % id)
@@ -87,7 +87,7 @@ func _table() -> void:
 		if str(info.get("kind", "")) == "thing":
 			var tex: Texture2D = BuildArt.pic(str(info["pic"]))
 			_check(tex != null and info.has("foot") and info.has("size") and info.has("at"), "%s: its picture (art/build/%s.png) and where its foot stands" % [id, str(info["pic"])])
-	_check(Stations.recipe("workbench") in Stations.RECIPES["hand"] and Stations.RECIPES["hand"].size() == 1, "the workbench is made by hand, and nothing else is")
+	_check(Stations.recipe("workbench") in Stations.RECIPES["hand"] and Stations.RECIPES["hand"].filter(func(r): return not r.has("perk")).size() == 1, "the workbench is made by hand, and nothing else is but a Delver's Field Anvil")
 	_check(Stations.PAGES.get("workbench") == ["", "build"] and Stations.PAGE_NAMES.has("build") and Stations.PAGE_NAMES.has("workbench:"), "the workbench has a second page, Building")
 	var build_keys: Array = Stations.new().keys_for("workbench", -1, "build")
 	_check(build_keys.size() == 16 and "well" in build_keys and "brewing_stand" in build_keys and "chest" in build_keys and not ("workbench" in build_keys) and "wall_wood" in build_keys and "anvil" in build_keys, "which lists the other fifteen pieces and the chest (%d)" % build_keys.size())

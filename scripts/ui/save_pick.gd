@@ -34,6 +34,7 @@ const Accessories := preload("res://scripts/highlands/accessories.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Look := preload("res://scripts/look.gd")
+const Perks := preload("res://scripts/highlands/perks.gd")
 
 const SCREEN := Vector2(640, 360)
 const PLAYER_COLORS := Art.PLAYER_COLORS
@@ -474,7 +475,7 @@ static func squad_level(w: Dictionary) -> int:
 
 ## How many perks a saved character has learnt, in words ("" for none).
 static func perk_words(c: Dictionary) -> String:
-	var n: int = (c["perks"] as Array).size() if c.get("perks") is Array else 0
+	var n := Perks.kept(c).size()
 	return "" if n == 0 else ("1 perk" if n == 1 else "%d perks" % n)
 
 

@@ -76,12 +76,12 @@ const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons
 const HORN_ROW := "Make the Rusted Warhorn"       # one more row, above those, while the squad carries a piece of it (version 97)
 const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blank stones', while you carry Rattlecrown's rings (version 124)
 const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
+const Ore := preload("res://scripts/ui/ore_page.gd")             # (a Delver's Ore Knowledge: the capstone's page and row)
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row, with the forge room: version of 23 December)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
-## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
-const TREES_WORDS := "One point for every level of the squad. In this version only the top perk of each tree is built."
-const TREES_WORDS_LATER := "One point for every level of the squad. A row opens once you own a perk from the row above."
+## Under the trees' name.
+const TREES_WORDS := "One point for every level of the squad. A row opens once you own a perk from the row above."
 
 const TREE_X := 32.0
 const TREE_STEP := 146.0
@@ -103,7 +103,8 @@ var folk                      # scripts/highlands/folk.gd, for the waystones (ma
 var players: Array = []
 var who := 0                  # the player who has the screen
 var is_open := false
-var view := "hall"            # "hall", "trees", "blanks", "sparks" or "salvage"
+var view := "hall"            # "hall", "trees", "blanks", "sparks", "salvage" or "ore"
+var at_anvil := false         # it is open at a Field Anvil (delver.gd): the ore's page alone, not the forge's rows
 var sure := ""                # the part a second press breaks down (salvage_page.gd)
 var blank_row := 0            # the blank stones: the row you are on ...
 var give_to := -1             # ... and who a stone would be handed to
@@ -156,7 +157,8 @@ func open(i: int, page := "hall") -> void:
 		else (list.find(BLANK_ROW) if BLANK_ROW in list else (list.find(Sparks.ROW) if Sparks.ROW in list else list.find("Weapons and runes")))))
 	blank_row = 0
 	sure = ""
-	if page == "salvage" and not Salvage.rows(self).is_empty():
+	at_anvil = page == "ore"
+	if page == "salvage" and not Salvage.rows(self).is_empty() or at_anvil:
 		view = page
 	give_to = -1
 	root.visible = true
@@ -175,6 +177,8 @@ func rows() -> Array:
 		out.insert(out.find("Weapons and runes"), BLANK_ROW)
 	if Sparks.wanted(self):
 		out.insert(out.find("Weapons and runes"), Sparks.ROW)
+	if Ore.wanted(self):
+		out.insert(out.find("Weapons and runes") + 1, Ore.ROW)
 	if Salvage.wanted(self):
 		out.insert(out.find("Weapons and runes") + 1, Salvage.ROW)
 	if folk != null and folk.any_stone_lit():
@@ -393,6 +397,8 @@ func do_for(i: int, what: String, arg):
 			if why == "":
 				_tell_friends(i, "Your friend handed in a Forge Spark. You have a lasting boost to choose at the forge.")
 			return why
+		"ore":
+			return Ore.of(self).pick(i, str(arg))
 		"boost":
 			return Sparks.of(self).choose(i, str(arg))
 		"salvage":
@@ -444,8 +450,8 @@ func move(dx: int, dy: int) -> void:
 			row = posmod(row + dy, rows().size())
 			Sfx.play(self, "click", -16.0)
 		return
-	if view == "blanks" or view == "sparks" or view == "salvage":
-		var list: Array = blank_rows() if view == "blanks" else (Sparks.rows(self) if view == "sparks" else Salvage.rows(self))
+	if view == "blanks" or view == "sparks" or view == "salvage" or view == "ore":
+		var list: Array = blank_rows() if view == "blanks" else (Sparks.rows(self) if view == "sparks" else (Ore.rows(self) if view == "ore" else Salvage.rows(self)))
 		if list.is_empty():
 			return
 		if dy != 0:
@@ -499,6 +505,9 @@ func confirm() -> void:
 	if view == "sparks":
 		Sparks.press(self)
 		return
+	if view == "ore":
+		Ore.press(self)
+		return
 	if view == "salvage":
 		Salvage.press(self)
 		return
@@ -525,6 +534,11 @@ func confirm() -> void:
 			Sfx.play(self, "click", -8.0)
 		Sparks.ROW:
 			view = "sparks"
+			note = ""
+			blank_row = 0
+			Sfx.play(self, "click", -8.0)
+		Ore.ROW:
+			view = "ore"
 			note = ""
 			blank_row = 0
 			Sfx.play(self, "click", -8.0)
@@ -653,7 +667,9 @@ func go_back() -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 	if asking:
 		asking = false
-	elif view == "trees" or view == "blanks" or view == "sparks" or view == "salvage":
+	elif view == "trees" or view == "blanks" or view == "sparks" or view == "salvage" or (view == "ore" and not at_anvil):
+		if view == "ore":
+			row = clampi(rows().find(Ore.ROW), 0, rows().size() - 1)
 		if view == "blanks":
 			row = clampi(rows().find(BLANK_ROW), 0, rows().size() - 1) if BLANK_ROW in rows() else row
 		if view == "salvage":
@@ -719,9 +735,10 @@ func _draw_screen() -> void:
 			"hall": _draw_hall(silk)
 			"blanks": _draw_blanks()
 			"sparks": Sparks.draw(self)
+			"ore": Ore.draw(self)
 			"salvage": Salvage.draw(self)
 		var pad := Crafted.on_pad(players, who)
-		var items := [["pad_a" if pad else "e", "do it"], ["pad_b" if pad else "esc", "leave" if view == "hall" else "back"]]
+		var items := [["pad_a" if pad else "e", "do it"], ["pad_b" if pad else "esc", "leave" if view == "hall" or at_anvil else "back"]]
 		if view == "blanks" and players.size() > 2:
 			items.insert(1, ["stick_l" if pad else "key:A D", "who to"])
 		Plain.prompts(root, FOOT, items)
@@ -852,11 +869,11 @@ func _draw_hall(silk: Font) -> void:
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
-		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self), Salvage.ROW: Salvage.right(self)}
+		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self), Ore.ROW: Ore.right(self), Salvage.ROW: Salvage.right(self)}
 	var from := 130.0 if list.size() <= 7 else 126.0
 	slips(list.size(), row, from, TABLET.end.y - (58.0 if quote else 8.0), "row", func(k: int, r: Rect2, on: bool):
 		var what := str(list[k])
-		var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or what in [BLANK_ROW, TWICE_ROW, Sparks.ROW] \
+		var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or what in [BLANK_ROW, TWICE_ROW, Sparks.ROW] or (what == Ore.ROW and Ore.to_do(self)) \
 			or (what == HORN_ROW and _horn_pieces() >= 3)
 		Crafted.slip_row(root, r, on, what, [[str(rights.get(what, "")), Crafted.TO_DO if lit else Crafted.INK2, "bold" if lit else "text"]]))
 
@@ -941,7 +958,7 @@ func _draw_trees(silk: Font, pix: Font) -> void:
 	_words(silk, Vector2(32, 38), "ROLE TREES", 16, AMBER)
 	var head := "SQUAD LEVEL %d     %s" % [levels.level, "1 POINT TO SPEND" if points == 1 else "%d POINTS TO SPEND" % points]
 	_words(silk, Vector2(32, 38), head, 8, AMBER if points > 0 else DIM, 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	_words(pix, Vector2(32, 54), TREES_WORDS if Perks.BUILT.size() <= Perks.TREES.size() else TREES_WORDS_LATER, Art.TEXT_SIZE, INK)
+	_words(pix, Vector2(32, 54), TREES_WORDS, Art.TEXT_SIZE, INK)
 	if players.size() > 1:
 		_words(silk, Vector2(32, 26), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
 

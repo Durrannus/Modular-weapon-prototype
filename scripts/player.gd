@@ -201,6 +201,7 @@ var fell_at := Vector2.ZERO     # where they last fell (set as they fall, before
 var finishing := false          # a melee finisher's blow is landing (the Striker's Sharp and Execution ask)
 var shouldered: Dictionary = {}  # the enemies this dodge has run into (the Warden's Shoulder Charge: once a dodge)
 var roles = null                # the Highlands' role trees (scripts/highlands/levels.gd): their perks hook in here. Null anywhere else
+var delver = null               # the Delver's own (scripts/highlands/delver.gd): what Ore Knowledge gives. Null anywhere else
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
 var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
@@ -231,6 +232,7 @@ var down_time := 0.0           # how long they've been down (plays the fall)
 var down_flip := false         # fell facing left
 var rise_timer := 0.0          # getting back up: the fall played backwards
 var auto_respawn := true       # get straight back up at spawn_point (the test arena)
+var lies: Callable             # (me) -> do they lie there for a friend to get up instead (highlands/downed.gd)? Unset: no
 var unhurt := false            # nothing can hurt them (the test arena's "Invincible" switch)
 var show_marker := false       # coloured ring under the feet (two players)
 var light: PointLight2D     # the small light the player carries
@@ -845,7 +847,7 @@ func _dodge_after() -> float:
 
 ## What the armour worn adds (armour_gifts.gd; nothing outside the Highlands).
 func _gift(what: String) -> float:
-	return gear.gift(self, what) if gear != null else 0.0
+	return (gear.gift(self, what) if gear != null else 0.0) + (delver.gift(self, what) if delver != null else 0.0)
 
 
 ## How many dodges in a row this player has: what is worn may give more (nothing does now).
@@ -909,7 +911,7 @@ func _speed() -> float:
 	# A staff's cast without the mana for it is a slow one.)
 	# (A found part's quicker finisher, version 105: the Goathair String, the Scrap Spiked Head.)
 	var last := (1.0 + float(weapon.get("finisher_speed", 0.0))) if _on_finisher() else 1.0
-	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace(), 0.2)
+	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace() * (1.0 + _gift("quicker")), 0.2)      # (Ore Knowledge's tin: delver.gd)
 
 
 ## Is the step being made (or about to be) the chain's last, its finisher?
@@ -1315,7 +1317,7 @@ func _loose(info: Dictionary) -> void:
 		a.heavy = info.get("big", false) or _heft() > 1.4
 		a.finisher = finisher
 		a.kind = str(weapon.get("arrows", "wooden_arrows"))
-		a.crit = float(weapon.get("crit", 0.05))
+		a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 		a.crit_damage = float(weapon.get("crit_damage", 1.5))
 		# The arrowhead (version 101): a bodkin goes through one enemy, a barbed head slows what it hits.
 		a.pierce = int(weapon.get("pierce", 0))
@@ -1501,7 +1503,7 @@ func arrow_hit(a, e) -> void:
 		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and roles != null:
-		roles.finisher(self, [e])
+		roles.finisher(self, [e], a)
 	if a.heavy and not copied:
 		shake = maxf(shake, float(MOVES["heavy_shot"].get("shake", 6.0)))
 	# Runes belong to the bow that loosed it: an arrow still in the air when you
@@ -1648,7 +1650,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.freeze = float(info.get("freeze", 0.03))
 	a.heavy = kind == "burst" or kind == "orb"
 	a.finisher = finisher
-	a.crit = float(weapon.get("crit", 0.05))
+	a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 	a.crit_damage = float(weapon.get("crit_damage", 1.5))
 	a.color = weapon.get("hit_color", Color.WHITE)
 	a.half_width = SwingBuild.BOLT_WIDTH * size * (0.6 if kind == "spark" else (1.5 if a.heavy else 1.0))
@@ -1685,7 +1687,7 @@ func _bolt_hit(a, e) -> void:
 		hits.append_array(_bolt_burst(a, at, {e.get_instance_id(): true}))
 	# A staff's finisher is the last cast of its chain: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and a.rune == "" and not a.quiet and roles != null:
-		roles.finisher(self, hits)
+		roles.finisher(self, hits, a)
 	# Runes belong to the staff that cast it, and a spray counts once.
 	if a.stamp != weapon_stamp or a.rune != "" or a.quiet:
 		return
@@ -1702,6 +1704,8 @@ func _bolt_spent(a) -> void:
 		var hits := _bolt_burst(a, a.global_position, {})
 		if not hits.is_empty() and a.stamp == weapon_stamp and a.rune == "" and not a.quiet:
 			var first: Vector2 = hits[0].global_position
+			if a.finisher and float(a.copy) <= 0.0 and roles != null:
+				roles.finisher(self, hits, a)
 			if float(a.copy) <= 0.0:
 				_hit_refund()
 				_overflow_refund()
@@ -2204,6 +2208,7 @@ func _run_rains() -> void:
 func _rain_falls(r: Dictionary) -> void:
 	var at: Vector2 = r["at"]
 	var rad: Vector2 = SwingBuild.RAIN_RADIUS * float(r["scale"])
+	_rune_over(func(q): return ((q.global_position - at) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var hits := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or e.immune:
@@ -2471,6 +2476,7 @@ func _run_rumbles() -> void:
 			_fx_root().add_child(ring)
 			ring.global_position = where
 		var struck := 0
+		_rune_over(func(q): return q.global_position.distance_to(where) <= SwingBuild.AFTERSHOCK_RADIUS * patch + RADIUS)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead:
 				continue
@@ -2548,6 +2554,7 @@ func _run_quakes(delta: float) -> void:
 		var half := float(q["half"])
 		var struck: Dictionary = q["struck"]
 		var hit := 0
+		_rune_along(from - FEET + dir * was, from - FEET + dir * front, half)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead or struck.has(e.get_instance_id()):
 				continue
@@ -3082,9 +3089,12 @@ func _orb_turn(k: int, n: int) -> float:
 func _run_orbs() -> void:
 	while not orbs.is_empty() and float(orbs[0]["until"]) <= game_time:
 		orbs.pop_front()
-	if orbs.is_empty() or game_time - orb_struck < SwingBuild.ORBIT_GAP:
+	if orbs.is_empty():
 		return
 	var o: Dictionary = orbs[0]
+	_rune_over(func(q): return q.global_position.distance_to(global_position) <= float(o["reach"]) + RADIUS)
+	if game_time - orb_struck < SwingBuild.ORBIT_GAP:
+		return
 	var best = null
 	var best_d := float(o["reach"])
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -3276,6 +3286,7 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 		_fx_root().add_child(ring)
 		ring.global_position = centre
 	var dmg := _rune_worth("nova") * SwingBuild.NOVA_DAMAGE * power
+	_rune_over(func(q): return ((q.global_position + FEET - centre) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -3363,10 +3374,12 @@ func _lance_pulse(size: float, power: float, col: Color, stage: int, split := fa
 	lance_stage = stage
 	lance_size = size
 	lance_sides = []
+	_rune_along(global_position, lance_at, SwingBuild.LANCE_WIDTH * size)
 	if split:
 		for d: Vector2 in _split_dirs(aim_dir).slice(1):
 			var side := _lance_scan(d, size)
 			lance_sides.append(side)
+			_rune_along(global_position, side["end"], SwingBuild.LANCE_WIDTH * size)
 			var o = side["enemy"]
 			if o != null:
 				_dealt()
@@ -3864,13 +3877,12 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			knock *= EnemyScript.HIT_PUSH
 	if "pressed" in e:
 		e.pressed = EnemyScript.PRESSED
-	# The Striker's perks that change what this hit is worth (Sharp, Execution): only your own finisher's. A melee
+	# The role trees' perks that change what this hit is worth: only your own (a ghost's and a rune's are not). A melee
 	# finisher is told by `finishing`; an arrow or a bolt carries whether it is one.
-	var boosted := {"times": 1.0, "execution": false}
-	if roles != null and not ghost:
-		var fin: bool = finishing if shot == null else (bool(shot.finisher) and str(shot.rune) == "" and not ("quiet" in shot and bool(shot.quiet)))
-		boosted = roles.boost(self, e, fin)
-		dmg *= float(boosted["times"])
+	var mine: bool = roles != null and not ghost and (shot == null or str(shot.rune) == "")
+	var fin: bool = mine and (finishing if shot == null else (bool(shot.finisher) and not ("quiet" in shot and bool(shot.quiet))))
+	if mine:
+		dmg *= roles.worth(self, e, fin)
 	# An epic main part's element (version 121): "of Stone" hits what carries a shield harder, "of Wind" what flies.
 	if float(weapon.get("vs_shield", 0.0)) > 0.0 and e.has_method("carries_shield") and e.carries_shield():
 		dmg *= 1.0 + float(weapon["vs_shield"])
@@ -3898,22 +3910,21 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			Sfx.play(self, "finisher", -3.0, 1.5)
 			_word_up("WEAK POINT!", col)
 			_apply_elements(e, dmg * (1.0 + bonus))
-			if roles != null and not ghost:
-				roles.landed(self, e, true, boosted, was_hp)
+			if mine:
+				roles.landed(self, e, true, fin, was_hp)
 			return
 	# An arrow carries its bow's luck with it (`shot` is the arrow): the weapon in
 	# the hand may have changed while it flew.
 	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05)) + _gift("crit")
 	var crit_times := float(shot.crit_damage) if shot != null else float(weapon.get("crit_damage", 1.5))
+	if mine:
+		crit_chance += roles.crit_more(self, e, shot)      # (Punish)
 	var crit := Sim.chance() < crit_chance
-	# Punish, the Striker's signature perk: your own hit on an Open enemy always crits (a ghost's hit is not yours).
-	if not ghost and roles != null and roles.punishes(self, e):
-		crit = true
 	var final := dmg * (crit_times if crit else 1.0)
 	e.take_hit(final, kdir, knock, crit, GHOST_COLOR if ghost else weapon.get("hit_color", Color.WHITE), stun, freeze)
-	# (Expose and Execution, once it has landed.)
-	if roles != null and not ghost:
-		roles.landed(self, e, crit, boosted, was_hp)
+	# (Hot Streak, Achilles Heel and Execution, once it has landed.)
+	if mine:
+		roles.landed(self, e, crit, fin, was_hp)
 	# A spark where the blade lands, thrown the way the hit goes.
 	var spark_at: Vector2 = e.global_position - kdir * float(e.radius) * 0.4
 	var spark: Node2D = null
@@ -4026,20 +4037,20 @@ func lab_changed() -> void:
 func on_kill(where: Vector2 = Vector2.INF) -> void:
 	last_kill_pos = where if where != Vector2.INF else global_position
 	_trigger("kill", [])
-	if roles != null:
-		roles.killed(self)      # (Kill Rush)
 
 
-## A dodge charge back now, if one is spent (Kill Rush, a Striker's perk).
-func dodge_back() -> void:
+## The dodge back now, all of it (a Striker's Third Wind, a Warden's Tempered).
+func dodge_full() -> void:
 	if dodge_charges < dodge_most():
-		dodge_charges += 1
+		dodge_charges = dodge_most()
 		dodge_refill = 0.0
 		dodge_back_at = game_time
 
 
 func _flash_effect(effect: int) -> void:
 	var e: Dictionary = weapon["effects"][effect]
+	if roles != null:
+		roles.rune_off(self, str(e["id"]))      # (Mending Runes: a rune that covers no ground)
 	slot_flash[int(e["slot"])] = game_time
 	for s in e["band_slots"] + e.get("relayed", []):
 		slot_flash[int(s)] = game_time
@@ -5008,9 +5019,11 @@ func _shards(from: Node2D, size: float, power: float, dmg: float, col: Color, sp
 				best = e
 		if best == null:
 			_shard_fly(start, start + d * far, col)
+			_rune_along(start, start + d * far, SHARD_WIDTH)
 			continue
 		cut[best.get_instance_id()] = true
 		_shard_fly(start, start + d * best_at, col)
+		_rune_along(start, start + d * best_at, SHARD_WIDTH)
 		shard_queue.append({"at": game_time + best_at / SHARD_SPEED, "enemy": best, "dir": d, "dmg": dmg * SHARD_DAMAGE * power,
 			"size": size, "col": col, "ghost": ghost_fx})
 
@@ -5126,6 +5139,9 @@ func _run_leap() -> void:
 	var reach := _hit_reach() * (1.0 + 0.25 * (size - 1.0))
 	var half_arc := deg_to_rad(70.0)
 	var dmg := _rune_worth("leap") * LEAP_DAMAGE * float(l["power"])
+	_rune_over(func(q):
+		var gap: Vector2 = q.global_position - global_position
+		return gap.length() <= reach + RADIUS and (gap.length() < RADIUS * 2.0 or absf(dir.angle_to(gap)) <= half_arc))
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -5440,12 +5456,28 @@ func _dealt() -> void:
 	Threat.dealer = self
 	if gear != null:
 		gear.dealt(self)
+	if roles != null:
+		roles.rune_hit(self)
+
+
+## A rune of this player's covers some ground at this moment (`inside`: does this player stand in it?). A Mender's
+## Mending Runes heals the friends who do.
+func _rune_over(inside: Callable) -> void:
+	if roles != null:
+		roles.rune_over(self, inside)
+
+
+## The same for a strip of ground from `from` along `to`, `half` wide to either side.
+func _rune_along(from: Vector2, to: Vector2, half: float) -> void:
+	_rune_over(func(q): return Geometry2D.get_closest_point_to_segment(q.global_position, from, to).distance_to(q.global_position) <= half + RADIUS)
 
 
 ## Can an attack hurt this player now? Not while they are untouchable (enemies ask before they strike). An attack
-## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is, may be
-## Open for it (Close Call, a Striker's perk).
+## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is (Close Call, a
+## Striker's perk).
 func can_be_hit(by = null) -> bool:
+	if is_down:
+		return false
 	if invuln <= 0.0:
 		return true
 	_dodged_through(by)
@@ -5465,7 +5497,8 @@ func _dodged_through(by) -> void:
 
 ## from: where the hit came from (you're knocked away from it).
 ## by: the enemy whose hit it is, where that is known (a Challenged enemy does less to whoever Challenged it).
-func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
+## afar: it flew here (a stone, a gob, a ring): not a blow struck up close (Payback counts those).
+func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := false) -> void:
 	if is_down:
 		return
 	if invuln > 0.0:
@@ -5484,23 +5517,17 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	amount *= HURT_SHARE
 	if night != null:
 		amount = night.harder(amount, by)      # (in the dark the land's enemies hit harder: version 73)
-	# (The Warden's Plate soaks the whole hit; a short moment untouchable after, as after any hit, but shorter.)
-	if roles != null and roles.plate_soaks(self):
-		invuln = 0.4
-		Art.play_piece(self, "weak_break", global_position + Vector2(0, -8), 0.0, 0.8)
-		return
 	if roles != null:
 		amount = roles.softened(self, amount, by)
 	if gear != null:
 		amount = gear.softened(self, amount)      # (the Banner Pin)
 		amount = gear.armoured(self, amount)      # (what they wear: version 71)
 	if roles != null:
-		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes a third)
-		amount = roles.tempered(self, amount)     # (Tempered: no more than a third of your health)
+		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes some of it)
+		amount = roles.through(self, amount)      # (a banked Spark's shield takes the rest while it lasts)
 	hp -= amount
 	if roles != null:
-		roles.was_hit(self)      # (Sharp loses its glint)
-		roles.paid(self, amount)      # (Payback fills)
+		roles.struck(self, by, afar)      # (Payback counts it)
 	meters.hurt()
 	invuln = 0.8
 	hurt_flash = 0.12
@@ -5511,8 +5538,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
 		# (Unmoved: in the middle of a swing or a held rune nothing knocks the Warden back.)
-		if roles == null or not roles.unmoved(self):
-			hurt_vel = away * 330.0 * (gear.knock(self) if gear != null else 1.0)      # (the Iron Bracer)
+		shove(away * 330.0 * (gear.knock(self) if gear != null else 1.0))      # (the Iron Bracer)
 	Art.play_piece(self, "hurt_burst", global_position + Vector2(0, -8), away.angle())
 	if gear != null:
 		gear.struck(self, by)      # (the Thorn Charm answers; the Hearthstone Pebble goes cold)
@@ -5520,18 +5546,22 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 		_fall()
 
 
-## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Tempered holds, Payback
-## fills, Unbroken can save them) but knocks nothing back, comes through a dodge, and the Plate does not soak it.
+## Thrown back at this speed: by a hit, or by a blow that throws harder than most (the brute's bash, the boar's rush,
+## Rattlecrown's shockwave). Not a Warden with Unmoved in the middle of a swing or a rune.
+func shove(speed: Vector2) -> void:
+	if roles == null or not roles.unmoved(self):
+		hurt_vel = speed
+
+
+## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Unbroken can save them) but
+## knocks nothing back and comes through a dodge.
 func take_share(amount: float) -> void:
 	if is_down or unhurt or amount <= 0.0:
 		return
 	if roles != null:
-		amount = roles.tempered(self, amount)
+		amount = roles.through(self, amount)
 	hp -= amount
 	hurt_flash = 0.12
-	if roles != null:
-		roles.was_hit(self)
-		roles.paid(self, amount)
 	if hp <= 0.0:
 		_fall()
 
@@ -5550,20 +5580,25 @@ func _fall() -> void:
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()
-	if auto_respawn:
-		hp = max_hp
-		global_position = spawn_point
-		hurt_vel = Vector2.ZERO
-		reset_physics_interpolation()
-		knocked_out_timer = 2.0
-		invuln = 2.0
-		if rig != null:
-			rig.snap()
+	if auto_respawn and not (lies.is_valid() and bool(lies.call(self))):
+		wake()
 	else:
 		is_down = true
 		down_time = 0.0
 		down_flip = face_dir.x < 0.0
 	knocked_out.emit(self)
+
+
+## Awake again at spawn_point, whole.
+func wake() -> void:
+	hp = max_hp
+	global_position = spawn_point
+	hurt_vel = Vector2.ZERO
+	reset_physics_interpolation()
+	knocked_out_timer = 2.0
+	invuln = 2.0
+	if rig != null:
+		rig.snap()
 
 
 ## Back on your feet (after a room is cleared, or a restart).

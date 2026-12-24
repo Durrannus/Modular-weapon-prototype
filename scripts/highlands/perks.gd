@@ -1,82 +1,87 @@
 extends RefCounted
-## The four role trees and their perks (version 45), as the Game Bible has them under "Role trees (agreed 12 Nov)".
-## Darren approved the trees on 12 November and named the Delver capstone himself. Every perk's words here are the
-## Bible's own.
+## The four role trees and their perks, as Darren settled them one by one on 23 and 24 December (the spec, kept
+## current: https://claude.ai/artifact/EJD5noVFGQpbFF7c6TiSpV). They replace the trees of 12 November (version 45).
 ##
-## The rules, from the Bible:
+## HIS RULE FOR ALL OF THEM: perks give little bonuses. Your gear and parts make the build, and the perks only help it
+## along. A whole tree is worth about a tenth more in an ordinary fight. So:
+##   - What perks add to your damage ADDS TOGETHER and never passes a fifth (levels.gd's more()); Execution is apart.
+##   - Damage a perk does by itself never crits, and a perk never makes a rune hit harder.
+##   - Nothing a perk gives outlasts it: forget the perk and what it gave is gone.
+##
+## The shape:
 ##   - Eight perks a tree, one point each. One point for every level of the squad.
-##   - The shape: one signature perk, three rows of two, one capstone. A row opens once you own one perk from the
-##     row above. The capstone needs 6 points in its tree first.
-##   - One capstone per character.
+##   - One signature perk, three rows of two, one capstone. A row opens once you own one perk from the row above. The
+##     capstone needs 6 points in its tree first.
+##   - Signatures from only two trees, and one capstone, for each character. So nobody can own more than 15 perks, and
+##     15 is the last level (levels.gd's LEVEL_CAP).
 ##   - The level belongs to the world, the tree choices to the character.
 ##
 ## Claude's choice, until Darren says otherwise: a character who walks into a world whose forge is at a lower level
 ## than the perks they have learnt keeps them all, but only the first so many are AWAKE there, in the order they
 ## were learnt (Darren, 21 November, of threads and parts: "the world's forge decides what is awake").
-##
-## NOT EVERYTHING IS BUILT. Version 45 builds the four signature perks, version 53 the rest of the Striker's tree,
-## version 54 the rest of the Warden's (BUILT below). The others are in the tree to be read, and say that they are not built yet: nobody can spend a
-## point on a perk that does nothing.
 
 const TREES := ["warden", "striker", "mender", "delver"]
 const TREE_NAMES := {"warden": "Warden", "striker": "Striker", "mender": "Mender", "delver": "Delver"}
 const TREE_DOES := {"warden": "protect", "striker": "damage", "mender": "support", "delver": "mining, forge, finds"}
-const TREE_WORD := {"warden": "Challenged", "striker": "Open", "mender": "Sparks", "delver": "Shimmer"}
 
 ## Which row each of a tree's eight places is in: the signature, three rows of two, the capstone.
 const ROWS := [0, 1, 1, 2, 2, 3, 3, 4]
 const ROW_NAMES := ["Signature", "Row 2", "Row 3", "Row 4", "Capstone"]
 const CAPSTONE := 4
 const CAPSTONE_NEEDS := 6
+const SIGNATURES := 2              # how many trees one character can be in
 
 const TREE := {
-	"warden": ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "plate", "unbroken"],
-	"striker": ["punish", "close_call", "flank", "keep_the_chain", "sharp", "kill_rush", "expose", "execution"],
-	"mender": ["kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "rekindle"],
-	"delver": ["ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "forge_prophet"],
+	"warden": ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken"],
+	"striker": ["punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution"],
+	"mender": ["kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes"],
+	"delver": ["ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge"],
 }
 
-## The perks that do something in this version of the game.
-const BUILT := ["challenge", "punish", "kindle", "ore_sense",
-		"close_call", "flank", "keep_the_chain", "sharp", "kill_rush", "expose", "execution",
-		"unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "plate", "unbroken"]
+## The perks that do something in this version of the game, a tree a line. Nobody can spend a point on any other.
+const BUILT := [
+	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken",
+	"punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution",
+	"kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes",
+	"ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge",
+]
 
 const PERKS := {
-	"challenge": {"name": "Challenge", "text": "Your finisher Challenges every enemy it hits for 5 s. They turn on you, and their hits on you do a quarter less. Bosses turn for 3 s, then can't be Challenged again for 10 s."},
-	"unmoved": {"name": "Unmoved", "text": "While you are swinging or using an active rune, hits can't knock you back or cut the move short. You still take the damage."},
-	"bodyguard": {"name": "Bodyguard", "text": "Co-op only. Teammates inside your ring (about three body lengths) take a third less damage, and that third lands on you. A knocked-down teammate inside your ring stops bleeding out."},
-	"payback": {"name": "Payback", "text": "Damage you take fills a Payback meter under your health. Your next finisher spends it all as a burst where the finisher lands."},
-	"tempered": {"name": "Tempered", "text": "No single hit can take more than a third of your health."},
-	"shoulder_charge": {"name": "Shoulder Charge", "text": "Dodging into enemies shoves them back and Challenges them. Small enemies are knocked flat for a moment, which makes them Open."},
-	"plate": {"name": "Plate", "text": "A bronze plate soaks the next hit you take, completely. It grows back 8 s after it breaks."},
-	"unbroken": {"name": "Unbroken", "text": "A blow that would knock down you, or a teammate inside your ring, leaves them on 1 health and untouchable for 2 s instead. Once every 90 s."},
+	"challenge": {"name": "Challenge", "text": "Your finisher taunts every enemy it hits: they turn on you for 5 s, and their hits on you do a quarter less. Bosses turn for 3 s. Then you can't taunt again for 20 s."},
+	"unmoved": {"name": "Unmoved", "text": "While you are swinging or using a rune, hits can't knock you back. They still hurt."},
+	"bodyguard": {"name": "Bodyguard", "text": "Co-op only. While a friend close to you is below 20% health, you take a quarter of the damage meant for them."},
+	"payback": {"name": "Payback", "text": "Every third time the same enemy hits you up close, it takes half your defence back as damage."},
+	"tempered": {"name": "Tempered", "text": "When you taunt, your dodge comes straight back."},
+	"shoulder_charge": {"name": "Shoulder Charge", "text": "Dodging into enemies shoves them back and taunts them, if your taunt is ready. Small ones are knocked flat for a moment, which stuns them."},
+	"rally": {"name": "Rally", "text": "When your taunt ends, you and any friends close to you take 10% less damage for 5 s."},
+	"unbroken": {"name": "Unbroken", "text": "A blow that would knock out you, or a friend close to you, leaves them on 1 health and untouchable for 2 s instead. Once every 2 minutes."},
 
-	"punish": {"name": "Punish", "text": "Enemies are Open while they recover from a missed attack, a stun or being knocked flat. Your hits on Open enemies always crit."},
-	"close_call": {"name": "Close Call", "text": "Dodge through an attack at the last moment and that enemy is Open for 2 s."},
-	"flank": {"name": "Flank", "text": "Hitting an enemy from behind counts as hitting it Open."},
+	"punish": {"name": "Punish", "text": "Up to 10% more crit chance: on stunned enemies with any weapon, with a sword while you're Focused, with a bow or staff the fuller your quiver or mana, and with a hammer on a boss the fuller your Force."},
+	"close_call": {"name": "Close Call", "text": "Dodge an attack at the last moment and your weapon's meter tops up: some Focus or Force, an arrow, or some mana."},
+	"flank": {"name": "Flank", "text": "Your hits from behind do 5% more damage."},
 	"keep_the_chain": {"name": "Keep the Chain", "text": "Dodging no longer resets your combo. Your next swing carries on where you left off."},
-	"sharp": {"name": "Sharp", "text": "Go 6 s without being hit and your weapon glints. Your next finisher hits twice as hard. Taking a hit loses the glint."},
-	"kill_rush": {"name": "Kill Rush", "text": "A kill gives you back one dodge charge."},
-	"expose": {"name": "Expose", "text": "Your crits on a boss or elite leave it Exposed for 4 s. Everyone's hits on it do 15% more. Two Strikers' Exposes don't stack."},
-	"execution": {"name": "Execution", "text": "Your finisher on an Open enemy is an Execution. It hits three times as hard, and normal enemies below a third of their health die outright."},
+	"hot_streak": {"name": "Hot Streak", "text": "Each crit makes you do 2% more damage, up to 10%. It fades after 5 s without a crit."},
+	"third_wind": {"name": "Third Wind", "text": "Every third finisher that hits an enemy brings your dodge straight back."},
+	"achilles_heel": {"name": "Achilles Heel", "text": "Your crits slow the enemy's walking by 15% for 3 s, bosses too. Its attacks are as quick as ever."},
+	"execution": {"name": "Execution", "text": "A normal enemy your finisher leaves below a quarter of its health dies. On an elite or a boss that low, your finisher does a quarter more damage."},
 
-	"kindle": {"name": "Kindle", "text": "Your finisher knocks a Spark out of the enemy it hits (one every 4 s at most). Walking over a Spark heals 10% of your health. Sparks last 10 s."},
-	"helping_hand": {"name": "Helping Hand", "text": "Co-op only. Hold Use next to a hurt teammate to pour your health into theirs. Your revives take half the time, and friends get up at 60% health."},
-	"banked_warmth": {"name": "Banked Warmth", "text": "A Spark taken at full health becomes a shield, up to a quarter of your health."},
-	"hearth": {"name": "Hearth", "text": "Stand still for 2 s and a hearth circle lights around you. While you stay, everyone inside heals slowly and their active runes recharge a quarter faster."},
-	"drift": {"name": "Drift", "text": "Your Sparks float towards the most hurt player nearby, and last twice as long."},
-	"bolster": {"name": "Bolster", "text": "Whoever takes one of your Sparks also deals 25% more damage for 6 s."},
-	"flare": {"name": "Flare", "text": "A Spark bursts when it's taken, hurting enemies around that player and shoving them back."},
-	"rekindle": {"name": "Rekindle", "text": "Your Sparks fly to knocked-down teammates, and three Sparks get a friend up while you keep fighting. Once every two minutes, if you go down yourself, you get straight back up at half health."},
+	"kindle": {"name": "Kindle", "text": "Your finisher knocks a Spark out of an enemy, one every 12 s at most. Whoever walks over it heals 3% of their health. It lies there for 5 s."},
+	"helping_hand": {"name": "Helping Hand", "text": "Co-op only. You get knocked-out friends back up in half the time."},
+	"banked_warmth": {"name": "Banked Warmth", "text": "One of your Sparks taken at full health becomes a small shield instead: 3% of their health each, up to 9%."},
+	"hearth": {"name": "Hearth", "text": "Out of combat for 8 s, stand still for 2 s and a warm circle lights round you. Everyone in it heals 1% a second, and goes on healing a little for a minute after, even in a fight."},
+	"drift": {"name": "Drift", "text": "Your Sparks float to whoever nearby is most hurt, and last twice as long."},
+	"bolster": {"name": "Bolster", "text": "Whoever takes one of your Sparks also does 5% more damage for 6 s."},
+	"flare": {"name": "Flare", "text": "Your Sparks burst when they're taken, hurting enemies close by and shoving them back."},
+	"mending_runes": {"name": "Mending Runes", "text": "A friend caught in your rune heals 4%, once every 10 s each. A rune that covers no ground heals friends close to you. Alone, you heal 2% when your rune hits an enemy."},
 
-	"ore_sense": {"name": "Ore Sense", "text": "Ore, buried chests and hidden rooms near you shimmer through rock and ground. The whole squad sees it."},
-	"vein_breaker": {"name": "Vein Breaker", "text": "Breaking one ore node cracks every node touching it, so a whole vein comes out in a few swings."},
-	"recall": {"name": "Recall", "text": "Out of combat, hold Use for 3 s to send the Memory you're carrying to the forge from anywhere."},
-	"field_anvil": {"name": "Field Anvil", "text": "You can build a small anvil anywhere with the mallet. Anyone in the squad can change fittings or load a preset there. One at a time."},
-	"laden": {"name": "Laden", "text": "The more unbanked Memory you carry, the harder you hit: up to a quarter more with a full bar. Dying still drops half of it."},
-	"second_look": {"name": "Second Look", "text": "When an elite or boss drops a part for you, the game rolls twice and you keep the better one."},
-	"deep_pockets": {"name": "Deep Pockets", "text": "Your Accessory Satchel has one extra row."},
-	"forge_prophet": {"name": "Forge Prophet", "text": "Darren's idea. While a Forge Prophet is in the squad, every player's weapon has one extra slot, on top of the normal cap. Two Prophets don't give two slots. If the Prophet leaves the game or respecs away, the slot goes cold: what is fitted in it stays put but does nothing until a Prophet is back. Solo, you are your own Prophet."},
+	"ore_sense": {"name": "Ore Sense", "text": "Ore and chests near you shimmer through the rock. The whole squad sees it."},
+	"vein_breaker": {"name": "Vein Breaker", "text": "Breaking a piece of ore cracks the pieces touching it, so they take half the blows."},
+	"recall": {"name": "Recall", "text": "When nothing is fighting you, hold Use for 3 s to send the Memory you're carrying to the forge. A fifth of it is lost on the way."},
+	"field_anvil": {"name": "Field Anvil", "text": "Set up one small anvil anywhere with the Builder's Tool. Anyone in the squad can change parts and runes at it, and you can change your Ore Knowledge there."},
+	"laden": {"name": "Laden", "text": "The more Memory you carry, the harder you hit, up to 10% more. Falling still leaves half of it behind."},
+	"second_look": {"name": "Second Look", "text": "When an elite or boss you have hurt drops a part, it's rolled twice and the better one drops."},
+	"deep_pockets": {"name": "Deep Pockets", "text": "Your Accessory Satchel has one extra row, so three more accessories work at once."},
+	"ore_knowledge": {"name": "Ore Knowledge", "text": "The first time you mine an ore, you learn what it can do for good. Pick one at the forge or a Field Anvil and it's always on. Tin: your attacks are 5% quicker. Copper: 5% more crit chance."},
 }
 
 
@@ -119,6 +124,11 @@ static func in_tree(perks: Array, tree: String) -> int:
 	return n
 
 
+## The trees these perks' signatures are in, in the order they were learnt.
+static func signatures_in(perks: Array) -> Array:
+	return perks.filter(func(id): return row_of(str(id)) == 0).map(func(id): return tree_of(str(id)))
+
+
 ## The capstone among these perks ("" if there is none).
 static func capstone_in(perks: Array) -> String:
 	for id in perks:
@@ -145,7 +155,11 @@ static func why_not(id: String, perks: Array, points: int, as_if_built := false)
 		var other := capstone_in(perks)
 		if other != "":
 			return "Only one capstone is yours, and you have %s." % name_of(other)
-	elif row > 0:
+	elif row == 0:
+		var others := signatures_in(perks)
+		if others.size() >= SIGNATURES:
+			return "You can only follow two trees, and yours are %s and %s." % [TREE_NAMES[others[0]], TREE_NAMES[others[1]]]
+	else:
 		var above := false
 		for other in perks:
 			if tree_of(str(other)) == tree and row_of(str(other)) == row - 1:
@@ -165,6 +179,25 @@ static func clean(list) -> Array:
 			if known(id) and not (id in out):
 				out.append(id)
 	return out
+
+
+## The trees as they are now. A character saved before them (version 160 and older) has perks of the old trees, some of
+## which are gone and all of which do something else: they get every point back, once, free (Claude's choice).
+const TREES_NOW := 2
+
+
+## The perks a saved character still has.
+static func kept(d: Dictionary) -> Array:
+	return clean(d.get("perks")) if _now(d) else []
+
+
+## Does this saved character have points coming back?
+static func given_back(d: Dictionary) -> bool:
+	return not _now(d) and d.get("perks") is Array and not (d["perks"] as Array).is_empty()
+
+
+static func _now(d: Dictionary) -> bool:
+	return (d.get("trees") is int or d.get("trees") is float) and int(d["trees"]) >= TREES_NOW
 
 
 ## The perks that are awake in a world whose forge is at `level`: the first so many, in the order they were learnt.

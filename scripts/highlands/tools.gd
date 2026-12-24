@@ -1065,6 +1065,8 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		_tell_nav(tile, Vector2.INF)
 		if game != null and game.has_method("dug_at"):
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
+		if game != null and "delver" in game and game.delver != null:
+			game.delver.mined(i, tile, int(t["kind"]))
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
 		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
@@ -1775,6 +1777,9 @@ func _draw() -> void:
 		if h.swing < 0.0 or h.target.is_empty() or h.target.get("fixed", false):
 			continue
 		live[_wear_key(h.target)] = [h.target, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK]
+	if game != null and "delver" in game and game.delver != null:
+		for w in game.delver.crack_marks(clock):
+			_draw_crack(w)
 	for key in wear:
 		var w: Dictionary = wear[key]
 		if (w["target"] as Dictionary).has("tile"):
@@ -1818,7 +1823,8 @@ func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
 	if t.get("granite", false):
 		name = "granite"
-	return maxf(float(NEED.get(name, 1)), 1.0)
+	var share: float = game.delver.SHARE if t.has("tile") and game != null and "delver" in game and game.delver != null and game.delver.cracked(t["tile"]) else 1.0
+	return maxf(float(NEED.get(name, 1)) * share, 1.0)      # (ore a Vein Breaker has cracked: delver.gd)
 
 
 ## Which crack a tile shows after so many blows: the Art builder's list for its stuff, the last one just before it
