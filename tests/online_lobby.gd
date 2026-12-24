@@ -93,8 +93,8 @@ func _who() -> void:
 	await _frames(20)
 
 
-const MADE := {"host": {"name": "Bree", "look": {"body": "woman", "hair": "black", "shirt": "loch"}},
-	"join": {"name": "Tom", "look": {"body": "man", "hair": "copper", "trousers": "moss"}}}
+const MADE := {"host": {"name": "Bree", "look": {"body": "woman", "cut": "bob", "hair": "black", "shirt": "loch"}},
+	"join": {"name": "Tom", "look": {"body": "man", "cut": "long", "hair": "copper", "trousers": "moss"}}}
 var made := false
 var made_world := false
 var s_mine := {}       # this copy's character, as it was picked

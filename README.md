@@ -939,7 +939,7 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 | --- | --- |
 | Name | Up to 12 letters. A opens a grid of letters for the controller (capitals, small letters, numbers and signs; Y goes round them, X takes a letter back); on a keyboard just type on this row, any letter starts it. Left empty, it stays "Character 3" |
 | Body | The man or the woman |
-| Hair colour, skin | 8 hair colours, 6 skins. (A row for the haircut shows once there is more than one to pick) |
+| Hair, hair colour, skin | Four haircuts each (him: short, cropped, long, tied back; her: ponytail, bob, long, bun), 8 hair colours, 6 skins |
 | Scarf, shirt, trousers (the belt goes with them), boots | 10 or 11 colours each |
 | Surprise me | Y, or R: everything but the body and the name by chance. X, or Z, right after it brings back the look you had picked |
 | Turn it | LB and RB, or Q and E, or a click on the character |
@@ -950,11 +950,15 @@ Darren, 23 December: *"Sort online coop and the character customisation for diff
 - **The name** is on the list, at the top of the Character page, and over the heads of the squad when there are two of you (online only over your partner).
 - **Everything drawn from the body follows it:** walking, dodging, every blow with every weapon, the tools, rune poses, being grabbed and thrown, putting things down, the forge room, the loading screen's walker and the opening's boat.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it; that the belt goes with the trousers.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the screen's layout and its buttons; making the character before the tutorial cave as well; players making theirs one after the other; changing an old character with Y; the letters on the grid; every colour, its name and which piece may have it; that the belt goes with the trousers; the six haircuts, drawn by code from the approved heads (stand-ins, on top of the short hair and the ponytail).
 
 **How it is built.** `scripts/look.gd`: a look is a small dictionary of words, a character's save has it under "look" beside "name", and `clean` leaves out whatever this game does not know, so an older or a newer save opens. `Look.texture(rel, look)` colours a sheet once and keeps it. `scripts/look_ahead.gd` gets the sheets of every weapon and tool a character carries ready on a thread, in the first second after the start and whenever a weapon is changed at the forge (`game_base.gd` `ahead`, `ahead_all`), for characters without a look of their own too. So a fight costs what it did, and the first turn to a weapon and the first swing with it no longer wait for their pictures, as they did up to version 151. The regions, colours and haircuts are the art thread's (`/mnt/project-files/art/player-looks-v1`), packed by `tools/new_art/make_looks.py` into `art/body/look/`: only where the hair, the skin and the clothes are, beside the approved sheets. The screen is `scripts/ui/make_character.gd`, the names over heads `scripts/ui/name_tag.gd`. `game_base.gd` `given_looks` gives players their looks where there is no saved character (the cave, online). Looks and names are only drawn: no rule and no checksum reads them.
 
-**A new picture of the body** needs its regions too, or it shows in the approved colours: `tests/looks.gd` fails and names it.
+**The haircuts came in version 159.** Darren, 24 December: *"Yeh haircuts too and can re do later"*. So they are stand-ins, to be drawn properly later; a character that has none picked looks as it did.
+
+**A haircut** is only the pixels in which its sheets differ (all six: 0.3 MB to download), so a character wearing one keeps no more pictures in memory than one with colours alone. A sheet without hair in it is not in its list; `tests/looks.gd` knows which those are.
+
+**A new picture of the body** needs its regions, and its six haircuts, too, or it shows in the approved colours: `tests/looks.gd` fails and names it.
 
 Checks: `tests/looks.gd` ("only=" runs one part: sheets, words, screen, list, cave, game), `tests/saving.gd`.
 

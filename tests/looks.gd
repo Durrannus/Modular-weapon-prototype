@@ -63,6 +63,10 @@ func _empty_folder() -> void:
 				dir.remove(f)
 
 
+## Sheets a haircut leaves as they are, besides the legs and the loose fists (the art thread's list: three pixels of hair).
+const PLAIN_IN_A_CUT := {"man_cropped": ["body/hand/man_bow_top.png"], "man_tied": ["body/hand/man_bow_top.png"]}
+
+
 ## A look in which every piece has a colour other than today's (the n-th of its choices).
 func _all(body: String, n := 1, cut := 0) -> Dictionary:
 	var out := {"body": body}
@@ -160,6 +164,9 @@ func _sheets() -> void:
 			var strips := ["down", "right", "up", "left"].filter(func(w): return FileAccess.file_exists(Art.ART_DIR + "body/%s_walk_%s.png" % [body, w]))
 			var bare := strips.filter(func(w): return not its.has("body/%s_walk_%s.png" % [body, w]))
 			var made := Look.texture(rel, {"body": body, "cut": cut})
+			var plain := _body_sheets(body).filter(func(s): return not its.has(s))
+			var meant: Array = PLAIN_IN_A_CUT.get("%s_%s" % [body, cut], []) + ["body/hand/%s_legs.png" % body, "body/new_fist.png", "body/new_fist_grip.png", "body/new_fist_draw.png", "body/new_fist_flat.png"]
+			_check(plain.all(func(s): return s in meant), "%s: no sheet of the haircut \"%s\" is missing but those without hair (%s)" % [body, Look.cuts(body)[k]["name"], ", ".join(plain)])
 			_check(bare.is_empty() and made != Art.texture(rel) and made.get_size() == Art.texture(rel).get_size(), "%s: the haircut \"%s\" is on the walk, on a sheet of the same size (%d sheets)" % [body, Look.cuts(body)[k]["name"], its.size()])
 	# Coloured once.
 	Look.keep_only([])
@@ -184,13 +191,16 @@ func _words() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 4
 	var seen := {}
+	var heads := {}
 	for i in 40:
 		var l := Look.by_chance("man", dice)
+		heads[l.get("cut", Look.OWN)] = true
 		seen[Look.key(l)] = true
 		if Look.clean(l, "man") != l:
 			seen = {}
 			break
 	_check(seen.size() > 35, "\"Surprise me\" gives another look nearly every time (%d of 40)" % seen.size())
+	_check(heads.size() == Look.cuts("man").size() and heads.size() == 4, "and with every haircut there is (%s)" % ", ".join(heads.keys()))
 
 
 # --- The making screen ------------------------------------------------------------------------------
@@ -253,7 +263,7 @@ func _screen() -> void:
 	m.back.connect(func(): backs[0] += 1)
 	await _frames(3)
 	var ids: Array = m.rows().map(func(r): return r["id"])
-	_check(ids.slice(0, 2) == ["name", "body"] and ids.slice(-2) == ["chance", "done"] and ["hair", "skin", "scarf", "shirt", "trousers", "boots"].all(func(x): return x in ids), "the rows: name, body, hair, skin, every piece of clothing, a surprise and done (%s)" % str(ids))
+	_check(ids.slice(0, 2) == ["name", "body"] and ids.slice(-2) == ["chance", "done"] and ["cut", "hair", "skin", "scarf", "shirt", "trousers", "boots"].all(func(x): return x in ids), "the rows: name, body, haircut, hair, skin, every piece of clothing, a surprise and done (%s)" % str(ids))
 	_check(m.row_rect(ids.size() - 1).end.y <= Maker.LEFT.end.y - 4.0, "(all of them on the paper)")
 
 	# On a controller.
@@ -519,7 +529,7 @@ func _game() -> void:
 	LandLight.night = 0.0
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script"), PlayerInput.make("script")]
-	g.given_looks = [{"look": _all("man"), "name": "Rowan"}, {"look": _all("woman", 2), "name": "Bramble and more"}]
+	g.given_looks = [{"look": _all("man", 1, 2), "name": "Rowan"}, {"look": _all("woman", 2), "name": "Bramble and more"}]      # (his hair is long: the dearest sheets)
 	g.world_seed = 424242
 	g.with_foes = false
 	g.with_events = false
@@ -529,6 +539,7 @@ func _game() -> void:
 	var p = g.players[0]
 	var q = g.players[1]
 	_check(p.called == "Rowan" and q.called == Look.clean_name("Bramble and more") and p.character == "man" and q.character == "woman", "two characters with looks and names of their own")
+	_check(p.look.get("cut") == "long" and p.dressed("body/hand/man_hammer_over.png") != Art.texture("body/hand/man_hammer_over.png"), "his hair is long, also with a hammer")
 	_check(p.dressed("body/man_walk_down.png") != Art.texture("body/man_walk_down.png") and q.dressed("body/woman_walk_down.png") != Art.texture("body/woman_walk_down.png"), "both walk in their colours")
 	# Every weapon they carry, turned to in a fight for the first time: its sheets were made before, on a thread.
 	var from := Time.get_ticks_msec()
@@ -560,6 +571,17 @@ func _game() -> void:
 	await _frames(20)
 	late = Look._made.keys().filter(func(k): return not k in mined)
 	_check(late.is_empty(), "nor does taking a tool in hand and swinging it (%s)" % str(late))
+	# A weapon taken off is still made ready.
+	g.look_ahead.waiting.clear()
+	Look.keep_only([])
+	g.set_hands_empty(0, true)
+	g.look_ahead.waiting.clear()
+	g.ahead_all(0)
+	var taken_off: String = "body/hand/%s_%s_under.png" % [p.character, g.builds[0].compute()["weapon"]]
+	_check(p.weapon.is_empty() and g.look_ahead.waiting.any(func(w): return w[0] == taken_off), "with the hands empty, the weapon that was taken off is made ready too (%s)" % taken_off)
+	g.set_hands_empty(0, false)
+	while g.look_ahead.busy():
+		await _frames(1)
 	# A whole chain of blows colours nothing more.
 	var n := Look.baked
 	var swings := 0

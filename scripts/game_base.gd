@@ -152,7 +152,7 @@ func ahead(i: int, weapons: Array) -> void:
 
 ## The same for every weapon player i carries, in the hand or not.
 func ahead_all(i: int) -> void:
-	var all: Array = [players[i].weapon]
+	var all: Array = [builds[i].compute()]      # (not `players[i].weapon`: that is nothing while the hands are empty)
 	for kind in builds[i].stowed:
 		var other := SwingBuild.new()
 		other.set_data((builds[i].stowed[kind] as Array).duplicate(true))

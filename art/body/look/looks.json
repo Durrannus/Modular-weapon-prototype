@@ -3,7 +3,20 @@
   "man": {
    "name": "Man",
    "own_cut": "Short",
-   "cuts": [],
+   "cuts": [
+    {
+     "id": "cropped",
+     "name": "Cropped"
+    },
+    {
+     "id": "long",
+     "name": "Long"
+    },
+    {
+     "id": "tied",
+     "name": "Tied back"
+    }
+   ],
    "pieces": [
     {
      "n": 1,
@@ -118,7 +131,20 @@
   "woman": {
    "name": "Woman",
    "own_cut": "Ponytail",
-   "cuts": [],
+   "cuts": [
+    {
+     "id": "bob",
+     "name": "Bob"
+    },
+    {
+     "id": "long",
+     "name": "Long"
+    },
+    {
+     "id": "bun",
+     "name": "Bun"
+    }
+   ],
    "pieces": [
     {
      "n": 1,
