@@ -101,6 +101,17 @@ func page_key() -> String:
 	return str(all[clampi(page, 0, all.size() - 1)])
 
 
+## Which page a station opens on: its first with a thing on it (version 161: a new character's workbench opened on a
+## page with nothing but "2 more"), else the first.
+func first_page() -> int:
+	var all := pages()
+	if all.size() > 1:
+		for k in all.size():
+			if not stations.keys_for(kind, who, str(all[k])).is_empty():
+				return k
+	return 0
+
+
 ## Turns to the next page (dir 1) or the one before (-1).
 func flip(dir: int) -> void:
 	if pages().size() <= 1:
@@ -133,7 +144,7 @@ func open(i: int, which: String) -> void:
 	row = 0
 	top = 0
 	column = 0
-	page = 0
+	page = first_page()
 	note = ""
 	opened_at = t
 	root.visible = true
@@ -564,7 +575,7 @@ func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
 func _draw_more(r: Rect2) -> void:
 	r = Crafted.slip(root, r, false, true)
 	Crafted.ink(root, r.position + Vector2(0, 14), "%d more" % unseen(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	var said := Plain.lines("Hold what one takes to see it.", "small", r.size.x - 8.0)
+	var said := Plain.lines("Carry what one needs to see it.", "small", r.size.x - 8.0)
 	for n in said.size():
 		Crafted.ink(root, r.position + Vector2(4.0, 32.0 + 10.0 * float(n)), str(said[n]), "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0)
 
