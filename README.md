@@ -1,21 +1,26 @@
-# Aldervast, test version 157 (Windows)
+# Aldervast, test version 158 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version157.zip](test%20Version157.zip) (95 MB), then press "Download raw file".
+Download: [test Version158.zip](test%20Version158.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 156.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version157.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 157.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version158.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version157 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version158 - changes.txt" lists what changed.
 
-## What changed in version 157
+## What changed in version 158
 
-- **Recorded sounds**, 68 of them in 125 takes: voices without words for the goblins, the hounds, Nib, the keeper's ghost, the forge guardian and the two of you; the Shale Wyrm's own sounds and music; streams, bells, kegs, the forge room, weapons and potions.
-- **To change one:** open the lab (L; on a controller Start, then Lab), Sounds page. Hear each one, turn it up or down, and say the name and the take you don't like.
-- Swings, hits, runes, digging, Rattlecrown, the bats and the moor's animals still have the old sounds made in code.
+- **What you wear and wield decides a boss**: very hard in tin, hard in copper, tricky in bronze. Bronze weapons hit 45% harder than tin, copper a fifth harder. A whole bronze set takes 39 to 45% off every hit, copper 30%, tin 18%.
+- **The Shale Wyrm** has 1200 health (it was 750) and hits harder. Rattlecrown is as he was.
+- **To say:** does each boss feel too hard, too easy or right in whole bronze?
+- The download is smaller, with no picture or sound changed.
+
+## Version 157, in short
+
+- Recorded sounds, 68 of them in 125 takes. To change one: the lab (L; on a controller Start, then Lab), Sounds page; say the name and the take you don't like.
 
 ## Version 156, in short
 
