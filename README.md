@@ -1,22 +1,26 @@
-# Aldervast, test version 159 (Windows)
+# Aldervast, test version 160 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version159.zip](test%20Version159.zip) (82 MB), then press "Download raw file".
+Download: [test Version160.zip](test%20Version160.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 158.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version159.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 159.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version160.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version159 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version160 - changes.txt" lists what changed.
 
-## What changed in version 159
+## What changed in version 160
 
-- **Six haircuts** when you make a character. To change one you already have: "Who is playing?", then Y (C on a keyboard). They are stand-ins.
-- **One bronze chest and one pair of legs.** The five helms are the choice. An old scale coat or pair of studded leggings turns into the cuirass or the legplates.
-- **Armour takes much less off a hit:** a whole set 11% in tin, 15% in copper, 19% in bronze. Both bosses hit less hard to match, so they are as hard as before.
-- **To say:** does each boss feel too hard, too easy or right in whole bronze?
+- **The forge, the stations and Pip's shop have a new look.** Each menu is made of its place: the anvil an iron plate, the workbench planks, the forge a stone tablet, the map paper.
+- **What you can make is on paper slips.** The picked one's card shows it big, with each thing it takes against what you have.
+- Only the look changed: every recipe, price and rule is the same. Every new picture is a stand-in.
+- **To say:** can you read all of it on the Steam Deck, and which screen should be drawn properly first?
+
+## Version 159, in short
+
+- Six haircuts. One bronze chest and one pair of legs. Armour takes less off a hit, and both bosses hit less hard to match.
 
 ## Version 158, in short
 
