@@ -17,19 +17,19 @@ const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 static var HP := 1200.0             # (750 until version 158)
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
 # (Before what they wear and the player's own HURT_SHARE: in full bronze a breach takes about a quarter of their health,
-# as the Bible says, and its head a bit less; in copper over a quarter, in tin a third, in nothing two fifths. Version
-# 158; 0.39 and 0.49 until then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
-static var TOUCH := 0.55             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.58            # what bursting up under somebody does
+# as the Bible says, and its head a bit less; in tin 26%, in nothing two fifths and a bit. In version 158 these were
+# 0.55 and 0.58, its gobs 8 and its pools 2.5: they came down in 159 because armour takes off less since then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
+static var TOUCH := 0.40             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.42            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
 static var CRACK_TIME := 1.0         # from the first crack to the burst: the time to get out
 static var SPIT_TELL := 0.75         # it rears up, mouth open
 static var SPIT_OPEN := 1.3          # it hangs there after spitting: the time to hit it
-static var BLOB_HURT := 8.0
+static var BLOB_HURT := 5.8
 static var POOL_LIFE := 6.0
-static var POOL_HURT := 2.5          # each half second in it
+static var POOL_HURT := 1.8          # each half second in it
 static var MORE_RINGS := 0.35        # one blow over several rings: the first counts whole, each other one this much
 
 const STEP := 4.0

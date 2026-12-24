@@ -604,6 +604,18 @@ Darren, of the 45% a whole bronze set took off a hit in version 158: *"And 45% s
 
 **Later biomes' enemies are meant to hit harder**, so that older armour is worth less there and the new metal catches you up (Claude's, in the Game Bible).
 
+**The two bosses' hits came down to match**, to about seven tenths of what they were, so the fights are as hard as in version 158. Their health, and Rattlecrown's red form hitting half as hard again, are as they were, and nothing about how a blow moves or warns has changed.
+
+| | 158 | 159 |
+| --- | --- | --- |
+| Rattlecrown: a touch of the spin, the plain blow, falling scrap | 7, 18, 14 | 5, 13, 10 |
+| A thrown landing, a ring of the pound | 20% of your health | 14% |
+| The Shale Wyrm's breach, in whole tin, copper, bronze | 33, 28, 22 to 25% of your health | 26, 25, 24% |
+| Its head, the same | 32, 27, 21 to 23% | 25, 24, 23% |
+| A gob of its acid, each half second in a pool | 8, 2.5 | 5.8, 1.8 |
+
+(His numbers are before what you wear; in his red form half as much again.) An AI player, which plays worse than Darren, fought both: it beat Rattlecrown in 1 of 8 fights in bronze, the same as in 158, and in 0 of 4 in copper. It beat the Wyrm in 3 of 8 fights in bronze, 2 of 6 in copper and 0 of 4 in tin. The weapon now sets the levels apart more than the armour does.
+
 **One bronze chest and one pair of legs.** *"Just remove it for now and have one set of bronze legs and chest, let the helmets do the change"*, and *"Don't give the leg plates the dodge thing"*.
 
 - The scale coat and the studded leggings are gone from the anvil, the finds and the lab. The cuirass and the legplates only guard; the five helms are the choice.
@@ -624,14 +636,14 @@ Darren, 23 December: *"I want the dodge to not be spammed like before so this is
 | Its breach, in whole tin, copper, bronze (close, from afar) | 28, 25, 21, 23% of your health | 33, 28, 22, 25% |
 | Its head, the same | 22, 20, 17, 18% | 32, 27, 21, 23% |
 
-**Armour did more in 158 than it does now.** Its bodies and legs were raised (copper's breastplate to 5, bronze's bodies to 7 and 6, its legs to 4 and 3) and a whole set took off 18% in tin, 30% in copper and up to 45% in bronze. Version 159 changed all of that: see "Armour does less for each hit" below.
+**Armour did more in 158 than it does now.** Its bodies and legs were raised (copper's breastplate to 5, bronze's bodies to 7 and 6, its legs to 4 and 3) and a whole set took off 18% in tin, 30% in copper and up to 45% in bronze. Version 159 changed all of that: see "Armour does less for each hit" above.
 
 - **Found and unique parts follow their metal:** a bronze find hits as bronze does, a unique 15% over that. What a found grip leans to and the small stat of a found pommel stay as they were in every metal (`FOUND_SHARE`).
 - **Tin, scrap and wood are as they were.** Iron too: it is below bronze for now. It is only in the test arena, and gets its own number when its biome is built.
 - **Nothing about how a blow moves or warns has changed.**
 - **Measured before it was built:** an AI player, which plays worse than Darren, fought the Wyrm with this gear and with its numbers at and close to these (1100 to 1400 health): it won 0 of 5 in tin, 2 of 13 in copper and 8 of 12 in bronze, a win taking 3 to 6 minutes.
 
-**Rattlecrown is as he was**, 750 health and half as hard again in his red form, both Darren's own asks: better gear is what makes the difference. In whole bronze the AI player beat him in 1 of 8 fights with this gear, and in none of its fights at any level before it.
+**Rattlecrown was as he had been**, 750 health and half as hard again in his red form, both Darren's own asks: better gear is what makes the difference. In whole bronze the AI player beat him in 1 of 8 fights with this gear, and in none of its fights at any level before it.
 
 Everything is in the lab as before (All weapons, Metal; Inventory; Bosses). Files: `swing_build.gd` `METALS`, `armour.gd` `DEFENCE`, `wyrm.gd`. Checks: `tests/highlands_deep.gd` (no blow of the Wyrm over half a full-health player's health in tin or a third in bronze), `tests/highlands_bronze.gd` (what each whole set takes off), `tests/weapon_types.gd`.
 
@@ -1514,7 +1526,7 @@ Items 11, 12 and 19 to 28 of Darren's test notes of 22 December (*"ok go for all
 | Red: a ring of the pound | 20% of your health | 30% |
 | Red: falling scrap | 14 | 21 |
 
-(Hurts are before the share every hurt is cut by.) No single red hit kills from full health. Staying inside his spin for its whole red eight seconds does.
+(Hurts are before the share every hurt is cut by. All of them came down in version 159, see "Armour does less for each hit".) No single red hit kills from full health. Staying inside his spin for its whole red eight seconds does.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): 750, three quarters and 30 seconds (Darren asked for "a bit bigger", phases that fit, and a longer wait; half and 50% are his); the gate's times, anybody raising it after the first horn, and the bars starting down in a loaded world; the enemies kept in by a wall only they feel; the bars dropping on whoever shoots in from outside; the size of the chests and the crate; which two spots the chests have; his words at the side; how things settle (9 world units in 0.11 seconds). All are in the lab except the places and sizes.
 
@@ -1868,9 +1880,9 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 - **What it is.** A head, eight rings and a tail that follow the way the head went, in and out of the floor. What shows
   over the floor can be hit, and it all comes off one health. What is under the floor, or high over your head, cannot.
-- **The weave.** Three times up and down again, winding after you. Its head takes about a fifth of your health in full bronze if you meet it, over a quarter in copper and a third in tin.
+- **The weave.** Three times up and down again, winding after you. Its head takes 23% of your health in full bronze if you meet it, 24% in copper and 25% in tin.
 - **The breach.** It follows under you; the floor cracks inside a red ring; a second later it bursts up and over. A
-  quarter of your health in full bronze if you are still in the ring, a bit more in copper, a third in tin.
+  quarter of your health in full bronze if you are still in the ring, a bit more in copper and tin.
 - **The acid.** It rears up out of a hole with its mouth open. Five red rings show where the gobs land; each leaves a
   pool for six seconds that hurts a little while you stand in it. Then it hangs there, Open: hit its neck.
 - **Its end.** It drops and comes apart ring by ring.
@@ -2427,8 +2439,8 @@ Darren, 14 December, of the Scrapyard dungeon art he had approved piece by piece
 
 - **It starts when somebody walks in.** No second blow of the horn. A few steps inside his door the bars slam down behind you; anybody still in the doorway or close outside is pulled in.
 - **Phase 1.** He sits. His opening line, then **"Get 'em, lads!"**: the Elite Scrap Brute gets out of his spiked chair, the Elite Pebble Slinger off his crate, and the white hound wakes and snaps its chain. He stays seated and shouts now and then. All three down: he leaps into the room.
-- **Phase 2.** A war cry, then **the spin** (about 4 seconds after one player, then dizzy for a second: the one opening) and **the grab** (he walks at you first and, since version 123, gives it up if he is not near within 3 seconds; then a second's wind-up, a short dive; caught, you are lifted in his fist and thrown across the room for a fifth of your health, and lie half a second where you land). Scrap falls from the roof from the war cry on: a shadow grows where each lump will land.
-- **Phase 3, at half his health.** "Boys, get in here!" Nothing hurts him while he shouts. Seven goblins come through the two side doors (four warriors, two slingers and a shaman); a little after they are beaten he calls seven more, once. The scrap stops, and **the ground pound** starts: four slams, a ring rolling out from each, four gaps in every ring, turned differently each slam. A ring's line takes a fifth of your health; a gap takes nothing.
+- **Phase 2.** A war cry, then **the spin** (about 4 seconds after one player, then dizzy for a second: the one opening) and **the grab** (he walks at you first and, since version 123, gives it up if he is not near within 3 seconds; then a second's wind-up, a short dive; caught, you are lifted in his fist and thrown across the room for 14% of your health, and lie half a second where you land). Scrap falls from the roof from the war cry on: a shadow grows where each lump will land.
+- **Phase 3, at half his health.** "Boys, get in here!" Nothing hurts him while he shouts. Seven goblins come through the two side doors (four warriors, two slingers and a shaman); a little after they are beaten he calls seven more, once. The scrap stops, and **the ground pound** starts: four slams, a ring rolling out from each, four gaps in every ring, turned differently each slam. A ring's line takes 14% of your health; a gap takes nothing.
 - **Phase 4, at a quarter.** "Enough of this! Where's my crown?" He drops to one knee (nothing hurts him), gets up with a burst that throws back whoever is close, walks to the skull on the floor, takes its gold rings and turns **red**. After his war cry everything comes twice: one spin twice as long, two grabs with a fast red walk between (since version 123 the second comes whether the first was given up, missed or ended in a throw), the rings in pairs that turn (each pair the other way), and scrap twice as often.
 - **He cannot fall before he has worn the crown.** Beaten, the rings roll off him and he fades; the hoard's bars lift, and the hoard is opened as before.
 - **The spike traps** flicker for half a second, come up fast and go down again. Two patches fire when stepped on; three fire by themselves, row after row, while anybody is in the room.
@@ -3892,7 +3904,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
+**Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, both bosses' hits at about seven tenths to match, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
 
 **What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
 
