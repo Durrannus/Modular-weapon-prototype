@@ -790,6 +790,14 @@ func _walk_to(to: Vector2, near := 10.0, label := "") -> bool:
 	return false
 
 
+## Something solid at this point (a pine's narrow trunk stands in a tile the way-finder counts as free: world 31337's
+## tile (385, 395), a tree put near the cave in version 149).
+func _solid_at(at: Vector2) -> bool:
+	var q := PhysicsPointQueryParameters2D.new()
+	q.position = at
+	return not _player().get_world_2d().direct_space_state.intersect_point(q, 1).is_empty()
+
+
 func _wander(n: int) -> void:
 	var g = _game()
 	if g == null:
@@ -801,7 +809,7 @@ func _wander(n: int) -> void:
 	while done < n and tries < 40:
 		tries += 1
 		var tile := Nav.tile_of(home) + Vector2i(rng.randi_range(-14, 14), rng.randi_range(-14, 14))
-		if not nav.is_free(tile):
+		if not nav.is_free(tile) or _solid_at(Nav.middle_of(tile)):
 			continue
 		var s: int = nav.steps(home, Nav.middle_of(tile))
 		if s < 6 or s > 40:
@@ -1838,6 +1846,33 @@ func _compare() -> void:
 
 ## An older version's bot made a character and a world, mined, felled and saved (oldworlds.sh). Can this version open
 ## them, play on in them, save them and open them again?
+## OLD_COAT=1 (version 159): a save from 158 with the Bronze scale coat and the Bronze-studded leggings worn, in the bag,
+## in the chest by the cave and on the ground. Each should now be the cuirass or the legplates, one in each place.
+func _old_coat(g) -> void:
+	var old := ["bronze_scale_coat", "bronze_leggings"]
+	var now := {"bronze_scale_coat": "bronze_cuirass", "bronze_leggings": "bronze_legplates"}
+	var bag = g.tools.bag_of(0)
+	var worn := [str(g.gear.worn_in(0, "body")), str(g.gear.worn_in(0, "legs")), str(g.gear.worn_in(0, "head"))]
+	_note("worn: %s" % ", ".join(worn))
+	var stores_text := JSON.stringify(g.loot.stores_data())
+	var drops_text := JSON.stringify(g.loot.drops.data())
+	for o in old:
+		var n: String = now[o]
+		var slot := "body" if n == "bronze_cuirass" else "legs"
+		var checks := {
+			"worn": str(g.gear.worn_in(0, slot)) == n,
+			"in the bag": int(bag.count(n)) == 1 and int(bag.count(o)) == 0,
+			"in the chest by the cave": stores_text.contains("\"%s\"" % n) and not stores_text.contains("\"%s\"" % o),
+			"on the ground": drops_text.contains("\"%s\"" % n) and not drops_text.contains("\"%s\"" % o),
+		}
+		for where in checks:
+			if checks[where]:
+				_note("%s came across as %s %s" % [o, n, where])
+			else:
+				_fail("GAME BUG: the old %s is not a %s %s (bag %d/%d)" % [o, n, where, int(bag.count(n)), int(bag.count(o))])
+	_note("chest by the cave: %s" % stores_text.left(300))
+
+
 func _old_world() -> void:
 	_begin("Open a character and world saved by version %s" % old_label, "Older saved worlds")
 	await _load_game()
@@ -1848,9 +1883,11 @@ func _old_world() -> void:
 		for it in ["stone", "wood", "tin_ore"]:
 			had[it] = bag.count(it)
 		_note("in the bag on opening: %s (version %s's bot mined rock and tin and felled a tree before saving)" % [str(had), old_label])
-		if int(had["stone"]) + int(had["wood"]) + int(had["tin_ore"]) == 0:
+		if OS.get_environment("OLD_COAT") == "1":
+			_old_coat(g)
+		elif int(had["stone"]) + int(had["wood"]) + int(had["tin_ore"]) == 0:
 			_fail("the bag came back empty: what version %s's bot gathered is gone" % old_label)
-		if (g.map.dug as Dictionary).is_empty():
+		if (g.map.dug as Dictionary).is_empty() and OS.get_environment("OLD_COAT") != "1":
 			_fail("no dug tiles in the world after opening it (version %s's bot mined some)" % old_label)
 		else:
 			_note("%d dug tile(s) in the world" % (g.map.dug as Dictionary).size())

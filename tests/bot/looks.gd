@@ -479,6 +479,18 @@ func _coloured() -> void:
 	if not await _open_new():
 		return
 	var m = _maker()
+	# LOOKS_BODY=man|woman and LOOKS_CUT=<haircut id> pick those on the pad first (version 159's haircuts).
+	for pair in [["body", OS.get_environment("LOOKS_BODY")], ["cut", OS.get_environment("LOOKS_CUT")]]:
+		var want := str(pair[1])
+		if want == "":
+			continue
+		var row := str(pair[0])
+		await _to_row(m, row)
+		var tries := 0
+		while (m.body() if row == "body" else str(m.look.get(row, Look.OWN))) != want and tries <= m.choices(row).size() + 1:
+			await b.pad.press(JOY_BUTTON_DPAD_RIGHT, 3, 4)
+			tries += 1
+		_check("the %s row turned to %s on the pad" % [row, want], (m.body() if row == "body" else str(m.look.get(row, Look.OWN))) == want)
 	# Every piece away from the approved colour.
 	for r in m.rows():
 		var id := str(r["id"])

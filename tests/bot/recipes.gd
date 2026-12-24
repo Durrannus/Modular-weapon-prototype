@@ -395,6 +395,8 @@ func _what_is(r: Dictionary) -> String:
 			return str(g.gear.kits[0].satchel)
 		"tool":
 			return str(g.tools.make_of(0, str(r["id"])))
+		"boots":         # (the pair worn is made better where it is; else the new pair goes in the bag)
+			return "%s/%d" % [g.gear.boots_of(0), bag.count(str(r["id"]))]
 	return ""
 
 
