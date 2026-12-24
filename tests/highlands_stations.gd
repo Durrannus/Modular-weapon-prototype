@@ -28,6 +28,7 @@ const Near := preload("res://scripts/highlands/near_chests.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -567,32 +568,68 @@ func _screen() -> void:
 	g.player.input.using_pad = true
 	await _press(g.player, "dash_pressed")
 	_check(sc.is_open and sc.kind == "anvil", "A on a controller opens the anvil beside you")
-	_check(sc.rows().size() == 20 and sc.rows()[-1] == StationScreen.LEAVE, "its rows: nineteen things (seven of them bronze armour) and the way out (%d)" % sc.rows().size())
-	_check(StationScreen.row_pitch(13) * 13.0 + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0 and StationScreen.shown_rows(13) == 13, "thirteen fit on its plate at once")
-	_check(StationScreen.shown_rows(20) < 20 and StationScreen.row_pitch(20) * float(StationScreen.shown_rows(20)) + StationScreen.ROWS_AT <= StationScreen.BOX.size.y - 8.0, "a longer list shows %d rows at a time, and scrolls" % StationScreen.shown_rows(20))
+	# (Version 160: its list is a board of paper slips, five to a row and three rows at a time, and there is no way-out row.)
+	_check(sc.keys().size() == 19 and sc.rows().size() == 19, "a slip for each of its nineteen things, seven of them bronze armour (%d)" % sc.rows().size())
+	await _frames(2)
+	var seen: Rect2 = sc.board_rect()
+	_check(sc.lines_shown() == 3 and sc.rects.size() == 15 and seen.end.y + 4.0 <= StationScreen.FOOT.y and seen.end.x + 8.0 <= StationScreen.TAG.position.x, "three rows of five on its board, clear of the buttons and of the card (%s)" % str(seen))
+	var inside := true
+	for got in sc.rects:
+		inside = inside and seen.grow(-4.0).encloses(got[0])
+	_check(inside, "every slip lies on the board")
 	await _frames(12)
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_DPAD_UP
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.row == 19, "the d-pad moves the cursor (up from the top is the way out)")
+	_check(sc.row == 15, "the d-pad moves the cursor (up from the top goes round to the last row)")
+	await _frames(2)
+	_check(sc.top == sc.lines_all() - 3 and sc.top > 0 and seen.encloses(sc.slip_rect(sc.row)), "and the board scrolls down to it (top row %d of %d)" % [sc.top, sc.lines_all()])
 	pad = InputEventJoypadButton.new()
-	pad.button_index = JOY_BUTTON_A
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
 	pad.pressed = true
 	sc._input(pad)
-	_check(not sc.is_open, "A on the way out leaves")
+	await _frames(2)
+	_check(sc.row == 0 and sc.top == 0, "and down from there back round to the top")
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_RIGHT
+	pad.pressed = true
+	sc._input(pad)
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_DPAD_DOWN
+	pad.pressed = true
+	sc._input(pad)
+	_check(sc.row == 6, "right goes along the row, down keeps to its column")
+	# The slips you can see, and the card beside them: every word in its place, whatever is picked.
+	var fits := true
+	for k in sc.keys().size():
+		var key_k := str(sc.keys()[k])
+		var bare: Dictionary = sc.card_of(key_k)
+		bare["about"] = []
+		var takes: Dictionary = st.needs_of(key_k)
+		var told: int = Plain.lines(sc._made_words(key_k), "text", StationScreen.TAG.size.x - 24.0).size() + Plain.lines("From the chest: %s." % sc.list_words(takes), "text", StationScreen.TAG.size.x - 24.0).size()
+		fits = fits and sc.fits(key_k, Plain.lines(str(st.why_not(0, key_k)), "text", StationScreen.TAG.size.x - 24.0).size()) and sc.fits(key_k, told, takes.size(), bare)
+		fits = fits and sc.card_length(key_k) <= StationScreen.TAG_MOST
+		if sc.card_length(key_k) > StationScreen.TAG_MOST:
+			print("      too long for the card: ", key_k, " ", sc.card_length(key_k))
+	_check(fits and StationScreen.TAG.position.y + sc.tag_height() <= StationScreen.FOOT.y, "what each says fits its card")
+	pad = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_B
+	pad.pressed = true
+	sc._input(pad)
+	_check(not sc.is_open, "B leaves")
 	await _frames(4)
-	# With armour in the inventory the anvil's list is longer than its plate: it scrolls (version 97).
+	# With armour in the inventory the anvil's first page is longer still (version 97).
 	for id in ["tin_helm", "copper_mail", "scrap_helm", "tin_boots"]:
 		bag.add(id, 1)
 	st.open(0, "anvil")
 	var many: int = sc.rows().size()
-	_check(many == 24 and str(sc.rows()[20]).begins_with("Break down"), "four kinds of armour carried: four rows more to break them down (%d rows)" % many)
-	sc.move(-1)
+	_check(many == 23 and str(sc.keys()[19]).begins_with(Stations.BREAK) and str(sc.rows()[19]) == Armour.name_of(str(sc.keys()[19]).trim_prefix(Stations.BREAK)), "four kinds of armour carried: four slips more to break them down (%d)" % many)
+	sc.step(0, -1)
 	sc.root.queue_redraw()
 	await _frames(2)
-	_check(sc.row == many - 1 and sc.top == many - StationScreen.shown_rows(many, sc.rows_at()) and sc.top > 0, "up from the top goes to the way out, and the list scrolls down to it (top row %d)" % sc.top)
-	sc.move(1)
+	_check(sc.row == 20 and sc.top == sc.lines_all() - 3, "up from the top goes to the last row, and the board scrolls down to it (top row %d)" % sc.top)
+	sc.step(0, 1)
 	await _frames(2)
 	_check(sc.row == 0 and sc.top == 0, "and back round to the top")
 	sc.close()
@@ -614,10 +651,10 @@ func _screen() -> void:
 	sc._input(key)
 	_check(bag.count("tin_bar") == 1 and bag.count("tin_ore") == 2 and sc.note.begins_with("Made a tin bar"), "Enter makes the one under the cursor: \"%s\"" % sc.note)
 	key = InputEventKey.new()
-	key.physical_keycode = KEY_S
+	key.physical_keycode = KEY_D
 	key.pressed = true
 	sc._input(key)
-	_check(sc.row == 1, "S moves down")
+	_check(sc.row == 1, "D moves along")
 	key = InputEventKey.new()
 	key.physical_keycode = KEY_ENTER
 	key.pressed = true
@@ -695,29 +732,29 @@ func _anvil_pages() -> void:
 	await _frames(6)
 	st.open(0, "anvil")
 	await _frames(12)
-	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 20, "the anvil opens on its first page: armour and tools (%d rows)" % sc.rows().size())
-	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a line you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
+	_check(sc.page == 0 and sc.page_key() == "" and sc.rows().size() == 19, "the anvil opens on its first page: armour and tools (%d slips)" % sc.rows().size())
+	_check(sc.need_mark("copper_sabre") == "need 3" and sc.need_mark("bronze_crystal") == "" and sc.need_mark(Stations.BREAK + "scrap_helm") == "", "a slip you are short for says how many it needs (\"%s\"); one you can make says nothing" % sc.need_mark("copper_sabre"))
 	sc.root.queue_redraw()
 	await _frames(2)
 	var last: Rect2 = sc.tab_rects[-1][0]
-	_check(sc.tab_rects.size() == 7 and last.end.x <= StationScreen.BOX.end.x - 8.0, "its seven tabs fit across the plate (the last ends at %d)" % int(last.end.x))
-	var first_row_y: float = StationScreen.BOX.position.y + sc.rows_at()
-	_check(last.end.y <= first_row_y - 6.0, "and sit above the list, with room for its scroll arrow")
-	sc.flip(1)
-	# (Version 121: a part's icon is the approved 40 by 40 one at half size, so every well is the same width now.)
-	_check(sc.well_w("copper_falchion") == 34.0 and sc.well_w("tin_helm") == 34.0 and Stations.part_icon("copper_falchion").get_size() == Vector2(20, 20), "every part's icon is one size, so every well is as wide (%d)" % int(sc.well_w("copper_falchion")))
-	sc.flip(-1)
+	var board: Rect2 = sc.board_rect()
+	_check(sc.tab_rects.size() == 7 and last.end.x <= board.end.x - 6.0, "its seven tabs fit along the board's top (the last ends at %d of %d)" % [int(last.end.x), int(board.end.x)])
+	_check((sc.tab_rects[0][0] as Rect2).position.y >= 4.0 and last.end.y <= StationScreen.SLIP_AT.y - 6.0, "and sit above the slips")
+	_check(Stations.part_icon("copper_falchion").get_size() == Vector2(20, 20), "every part's icon is one size")
 	var key := InputEventKey.new()
-	key.physical_keycode = KEY_D
+	key.physical_keycode = KEY_C
 	key.pressed = true
 	sc._input(key)
-	_check(sc.page == 1 and sc.page_key() == "sword" and sc.rows().size() == 16 and sc.keys()[0] == "tin_sabre", "D turns to the swords: nine blades, three grips, three knobs and the way out (%d rows)" % sc.rows().size())
-	sc.move(1)
+	_check(sc.page == 1 and sc.page_key() == "sword" and sc.rows().size() == 15 and sc.keys()[0] == "tin_sabre", "C turns to the swords: nine blades, three grips and three knobs (%d slips)" % sc.rows().size())
+	sc.step(0, 1)
+	sc.step(1, 0)
+	_check(sc.row == 6 and sc.page == 1, "(the cursor walks the page)")
 	key = InputEventKey.new()
 	key.physical_keycode = KEY_RIGHT
 	key.pressed = true
-	sc._input(key)
-	_check(sc.page == 2 and sc.row == 0 and sc.top == 0, "the right arrow turns on to the bows, back at the top")
+	for k in 4:
+		sc._input(key)
+	_check(sc.page == 2 and sc.row == 5 and sc.top == 0, "the right arrow goes along the row, and off its end turns on to the bows, at the same row's start (slip %d)" % sc.row)
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	pad.pressed = true
@@ -727,7 +764,7 @@ func _anvil_pages() -> void:
 	pad.button_index = JOY_BUTTON_DPAD_LEFT
 	pad.pressed = true
 	sc._input(pad)
-	_check(sc.page_key() == "bow", "d-pad left turns back")
+	_check(sc.page_key() == "bow" and sc.row == 4, "d-pad left off a row's start turns back, to that row's end (slip %d)" % sc.row)
 	pad = InputEventJoypadButton.new()
 	pad.button_index = JOY_BUTTON_LEFT_SHOULDER
 	pad.pressed = true
@@ -737,8 +774,10 @@ func _anvil_pages() -> void:
 	key.physical_keycode = KEY_A
 	key.pressed = true
 	sc._input(key)
+	_check(sc.page == 0 and sc.row == 4, "A off a row's start turns back a page too")
+	sc.row = 0
 	sc._input(key)
-	_check(sc.page_key() == "crystals", "A turns back, round past the first page to the last")
+	_check(sc.page_key() == "crystals", "A off the start turns back, round past the first page to the last")
 	sc.root.queue_redraw()
 	await _frames(2)
 	var click := InputEventMouseButton.new()
@@ -747,7 +786,6 @@ func _anvil_pages() -> void:
 	click.position = (sc.tab_rects[4][0] as Rect2).get_center()
 	sc._input(click)
 	_check(sc.page_key() == "hammer", "a click on a tab turns to it")
-	sc.move(0)
 	_give(bag, {"tin_bar": 4})
 	var enter := InputEventKey.new()
 	enter.physical_keycode = KEY_ENTER

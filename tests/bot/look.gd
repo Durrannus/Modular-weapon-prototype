@@ -530,11 +530,11 @@ func station(kind: String) -> void:
 	var inside := func():
 		var notes: Array = []
 		var rows: int = scr.rows().size()
-		await b.pad.press(JOY_BUTTON_DPAD_DOWN)
+		await b.pad.press(JOY_BUTTON_DPAD_RIGHT)
 		if rows > 1 and scr.row == 0:
-			notes.append("PROBLEM: the cross (down) did not move down the %s's list" % kind)
+			notes.append("PROBLEM: the cross (right) did not move along the %s's slips" % kind)
 		else:
-			notes.append("%d rows on its first page; the cross moves down them" % rows)
+			notes.append("%d slips on its first page; the cross moves along them" % rows)
 		var pages: int = scr.pages().size()
 		if pages > 1:
 			var seen := 1

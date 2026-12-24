@@ -18,6 +18,7 @@ const Trade := preload("res://scripts/highlands/pips_trade.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Art := preload("res://scripts/art.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 
 const SEEDS := [1, 7, 41, 100007, 333333, 424242]
 const WORLD := 100007
@@ -221,7 +222,7 @@ func _remake() -> void:
 	g.loot.purses[0].memory = 90
 	_check(e.smith.make(0, key) == "" and g.loot.purses[0].memory == 10 and g.owned[0].has(new) and not g.owned[0].has(weak) and bag.count("bronze_bar") == 6, "with them, it is remade")
 	_pad(scr, JOY_BUTTON_RIGHT_SHOULDER)
-	_pad(scr, JOY_BUTTON_DPAD_RIGHT)
+	_pad(scr, JOY_BUTTON_RIGHT_SHOULDER)
 	_check(scr.page_key() == "hammer" and scr.keys().has("tin_maul>bronze"), "the pad turns the pages")
 	scr.row = scr.keys().find("tin_maul>bronze")
 	_pad(scr, JOY_BUTTON_A)
@@ -242,13 +243,12 @@ func _remake() -> void:
 	_check(e.smith.needs_of("tin_warhammer>bronze") == {"bronze_bar": 3} and e.smith.needs_of("tin_grip>copper") == {"copper_bar": 1} \
 		and e.smith.needs_of("rapier~common~tin~-8>bronze") == {"bronze_bar": 2, "memory": 54}, "with the tongs a third less: 3 bars for 4, 2 for 3, 54 Memory for 80")
 	var fits := true
-	var silk := Art.font("Silkscreen-Regular")
 	for id in g.owned[0] + SwingBuild.BASES.keys().map(func(b): return SwingBuild.found_id(b, "common", "tin", -10)):
 		SwingBuild.know(id)
 		for metal in ["copper", "bronze"]:
 			if Reforge.becomes(id, metal) != "":
-				fits = fits and silk.get_string_size(e.smith.name_of(id + ">" + metal).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= 178.0
-	_check(fits, "every part's name fits its row")
+				fits = fits and scr.card_length(id + ">" + metal) + 24.0 <= scr.TAG_MOST and Crafted.name_lines(scr.slip_name(id + ">" + metal), "small", scr.SLIP.x - 4.0).size() <= 2
+	_check(fits, "every part's name fits its slip, and what he says of it his card, with two lines of news under it")
 	_pad(scr, JOY_BUTTON_B)
 	_check(not scr.is_open and not paused, "and B leaves")
 	await _end(g)

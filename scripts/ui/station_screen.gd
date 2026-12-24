@@ -1,21 +1,29 @@
 extends CanvasLayer
-## A crafting station's screen (version 86): the smelter's, the workbench's or the anvil's, on the menu kit's plates
-## in Pip's shop's manner.
+## A crafting station's screen (version 86; its look since version 160): the smelter's, the workbench's, the anvil's,
+## the brewing stand's, what is made by hand, and the smith's (scripts/ui/smith_screen.gd).
 ##
-## On the left, what the station makes, one row each, and the way out. On the right, the one under the cursor: its
-## picture, what it is, and what it takes from your inventory against what you have (amber when you have enough).
-## Enter (A on a controller) makes it. The rules (what each needs, whether you can) are scripts/highlands/stations.gd's.
+## Version 160 (Darren, 23 December 2026: "Same with the forge and like the forge menus and everything like that. I want
+## them redone"; of the mock-ups, 24 December: "The ideas are decent but need new visuals eventually", "But put them
+## in"): the station's own board with a paper slip pinned to it for each thing it makes, five to a row, and the picked
+## one's card, a paper tag, on the right: its picture, what it is, and what it takes against what you have (green when
+## there is enough, red when short). The pictures are stand-ins (scripts/ui/crafted.gd). The rules (what each needs,
+## whether you can) are still scripts/highlands/stations.gd's, and nothing about them changed.
+##
+## The stick, the d-pad, WASD and the arrow keys walk the slips; walking off a board's side turns to the next page where
+## there is one, as the shoulder buttons (C on a keyboard) do; the mouse picks, its wheel goes a row up or down and a
+## click on a tab turns to it. Enter, Space or E (A on a controller) makes the picked one; B, Esc or Backspace leaves
+## (there is no "Leave" row any more). More than three rows: the board scrolls, with a small mark where there is more.
 ##
 ## The player who walked up has the screen; with two players the other one's controls do nothing here. The game stands
 ## still while it is open.
 ##
-## Version 97: a recipe that waits for one of Pip's blueprints is listed with "learn" (bronze bars at the smelter);
-## at the anvil each kind of armour you carry has a row to break it down (stations.gd `keys_for`); and a list longer
-## than the plate (the anvil's, with those rows) scrolls, with a small arrow at the end that has more.
+## What a slip says: "ready", "need 3" (what it takes of the first thing you are short of, version 105), "have it", or
+## "not taught" (it waits for one of Pip's blueprints: bronze). At the anvil each kind of armour you carry has a slip to
+## break it down (stations.gd `keys_for`). Recipes nobody has held everything for yet are not shown; one last, dim slip
+## says how many ("2 more").
 ##
-## Version 103: the anvil has pages, named on tabs under its name (stations.gd `PAGES`): its armour and tools, then the
-## weapon parts it makes in every metal, by what they are. A / D, the arrow keys, the d-pad's left and right, the
-## stick or the bumpers turn them, and a click on a tab.
+## Version 103: the anvil has pages, named on tabs (stations.gd `PAGES`): its armour and tools, then the weapon parts it
+## makes in every metal, by what they are.
 
 signal closed(i: int)
 
@@ -28,20 +36,22 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 
+const Crafted := preload("res://scripts/ui/crafted.gd")
+
 const SCREEN := Vector2(640, 360)
-const INK := Color("#e8e4bc")
-const DIM := Color("#8ba688")
-const FAINT := Color("#5f8072")
-const CHEST_INK := Color("#c8a070")   # what comes out of a chest nearby
-const AMBER := Color("#ffc850")
-const PLATE := Color("#19142a")
-const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
-const BOX := Rect2(100, 18, 440, 304)
-const LIST_W := 200.0         # the list's width; what is under the cursor is on the right of it
-const ROWS_AT := 46.0         # the rows' top, down from the plate's
-const PAGED_ROWS_AT := 54.0   # ...on a screen with pages (the anvil's, version 103): under its tabs
-const TABS_AT := 32.0         # the tabs' top, down from the plate's
-const LEAVE := "Leave"
+## Where things are, in dots (the menus thread's numbers: its kit's layout.json).
+const COLS := 5
+const ROWS := 3                                  # rows of slips shown at once; more scroll
+const BOARD := Rect2(22, 46, 398, 40)            # its top and the band its name is on; ROW_H more for each row of slips
+const SLIP_AT := Vector2(34, 86)
+const SLIP := Vector2(70, 76)
+const PITCH := Vector2(76, 80)
+const TAG := Rect2(436, 40, 182, 250)            # the card; taller where a page's things have more to say (tag_height)
+const TAG_MOST := 290.0
+const TAG_IN := 12.0                             # its words, in from its sides
+const FOOT := Vector2(22, 335)                   # the buttons' row (over the version's corner)
+const BOARDS := {"smelter": "board_smelter", "workbench": "board_workbench", "anvil": "board_anvil", "brew": "board_brew",
+	"hand": "board_hand", "smith": "board_smith"}
 const SOUNDS := {"smelter": "forged", "workbench": "thud", "anvil": "anvil", "brew": "pickup", "smith": "anvil"}
 
 var stations                  # scripts/highlands/stations.gd
@@ -55,7 +65,10 @@ var t := 0.0
 var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
-var top := 0                  # a long list (version 97): the first row shown
+var leave_rect := Rect2()     # for the mouse: the foot's "leave"
+var top := 0                  # a long page: the first row of slips shown (`row` is the picked slip, counted along the rows)
+var column := 0               # the column the cursor keeps to when it goes up and down past a short row
+var note_bad := false         # the news is why nothing happened (red), not what was made (green)
 var page := 0                 # which of the station's pages is shown (version 103: the anvil's)
 var tab_rects: Array = []     # for the mouse: [[Rect2, page]]
 var root: Control
@@ -95,20 +108,18 @@ func flip(dir: int) -> void:
 	page = posmod(page + dir, pages().size())
 	row = 0
 	top = 0
+	column = 0
 	Sfx.play(self, "click", -12.0, 1.1)
 
 
-func rows_at() -> float:
-	return PAGED_ROWS_AT if pages().size() > 1 else ROWS_AT
-
-
-## The rows, top first: what it makes, then the way out.
+## The slips' names, in order.
 func rows() -> Array:
-	var out: Array = []
-	for key in keys():
-		out.append(stations.name_of(key))
-	out.append(LEAVE)
-	return out
+	return keys().map(func(key): return slip_name(str(key)))
+
+
+## How many slips are on the board: one for each thing it makes, and the dim one that says how many more there are.
+func cells() -> int:
+	return keys().size() + (1 if unseen() > 0 else 0)
 
 
 func open(i: int, which: String) -> void:
@@ -121,6 +132,7 @@ func open(i: int, which: String) -> void:
 	is_open = true
 	row = 0
 	top = 0
+	column = 0
 	page = 0
 	note = ""
 	opened_at = t
@@ -144,9 +156,10 @@ func _process(delta: float) -> void:
 		root.queue_redraw()
 
 
-func say(text: String, seconds := 3.0) -> void:
+func say(text: String, seconds := 3.0, bad := false) -> void:
 	note = text
 	note_until = t + seconds
+	note_bad = bad
 
 
 ## Does this press belong to the player who has the screen? (One player has every device.)
@@ -171,6 +184,7 @@ func _input(event: InputEvent) -> void:
 		var hit := _under_mouse()
 		if hit >= 0:
 			row = hit
+			column = row % COLS
 		return
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
@@ -181,10 +195,8 @@ func _input(event: InputEvent) -> void:
 			stick_ready[key] = true
 		elif absf(jm.axis_value) > 0.6 and stick_ready.get(key, true):
 			stick_ready[key] = false
-			if jm.axis == JOY_AXIS_LEFT_X:
-				flip(1 if jm.axis_value > 0.0 else -1)
-			else:
-				move(1 if jm.axis_value > 0.0 else -1)
+			var dir := 1 if jm.axis_value > 0.0 else -1
+			step(dir if jm.axis == JOY_AXIS_LEFT_X else 0, dir if jm.axis == JOY_AXIS_LEFT_Y else 0)
 		return
 	if not event.is_pressed() or event.is_echo() or t - opened_at < 0.15:
 		return
@@ -192,18 +204,23 @@ func _input(event: InputEvent) -> void:
 		match (event as InputEventKey).physical_keycode:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_E: confirm()
 			KEY_BACKSPACE, KEY_ESCAPE: close_by_hand()
-			KEY_W, KEY_UP: move(-1)
-			KEY_S, KEY_DOWN: move(1)
-			KEY_A, KEY_LEFT: flip(-1)
-			KEY_D, KEY_RIGHT: flip(1)
+			KEY_W, KEY_UP: step(0, -1)
+			KEY_S, KEY_DOWN: step(0, 1)
+			KEY_A, KEY_LEFT: step(-1, 0)
+			KEY_D, KEY_RIGHT: step(1, 0)
+			KEY_C: flip(1)
 	elif event is InputEventJoypadButton:
 		match (event as InputEventJoypadButton).button_index:
 			JOY_BUTTON_A, JOY_BUTTON_START: confirm()
 			JOY_BUTTON_B: close_by_hand()
-			JOY_BUTTON_DPAD_UP: move(-1)
-			JOY_BUTTON_DPAD_DOWN: move(1)
-			JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER: flip(-1)
-			JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER: flip(1)
+			JOY_BUTTON_DPAD_UP: step(0, -1)
+			JOY_BUTTON_DPAD_DOWN: step(0, 1)
+			JOY_BUTTON_DPAD_LEFT: step(-1, 0)
+			JOY_BUTTON_DPAD_RIGHT: step(1, 0)
+			JOY_BUTTON_LEFT_SHOULDER: flip(-1)
+			JOY_BUTTON_RIGHT_SHOULDER: flip(1)
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		step(0, -1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var m := (root.make_input_local(event) as InputEventMouseButton).position
 		for tr in tab_rects:
@@ -211,7 +228,13 @@ func _input(event: InputEvent) -> void:
 				if int(tr[1]) != page:
 					flip(int(tr[1]) - page)
 				return
-		if _under_mouse() >= 0:
+		if leave_rect.has_point(m):
+			close_by_hand()
+			return
+		var hit := _under_mouse()
+		if hit >= 0:
+			row = hit
+			column = row % COLS
 			confirm()
 
 
@@ -223,8 +246,30 @@ func _under_mouse() -> int:
 	return -1
 
 
-func move(dy: int) -> void:
-	row = posmod(row + dy, rows().size())
+## The cursor goes one slip along (dx) or a row up or down (dy). Off the end of a row it turns the page, onto the same
+## row's near end there; where the station has one page it comes round to the row's other end. Up and down go round too,
+## and keep to the column they were in past a short row.
+func step(dx: int, dy: int) -> void:
+	var n := keys().size()
+	if dx != 0:
+		var line := row / COLS
+		var last := mini(line * COLS + COLS, n) - 1
+		var to := row + dx
+		if n > 0 and to >= line * COLS and to <= last:
+			row = to
+		elif pages().size() > 1:
+			flip(dx)
+			n = keys().size()
+			line = mini(line, maxi((n - 1) / COLS, 0))
+			row = line * COLS if dx > 0 else maxi(mini(line * COLS + COLS, n) - 1, 0)
+			column = row % COLS
+			return
+		elif n > 0:
+			row = line * COLS if dx > 0 else last
+		column = row % COLS
+	elif n > 0:
+		var lines := (n - 1) / COLS + 1
+		row = mini(posmod(row / COLS + dy, lines) * COLS + column, n - 1)
 	Sfx.play(self, "click", -16.0)
 
 
@@ -233,13 +278,12 @@ func close_by_hand() -> void:
 	close()
 
 
-## Makes the one under the cursor (or leaves, on the last row).
+## Makes the picked one.
 func confirm() -> void:
 	var made := keys()
-	row = clampi(row, 0, made.size())
-	if row >= made.size():
-		close_by_hand()
+	if made.is_empty():
 		return
+	row = clampi(row, 0, made.size() - 1)
 	var key := str(made[row])
 	var words := _made_words(key)
 	var lent: Dictionary = stations.from_chests(who, key)
@@ -255,10 +299,11 @@ func _answer(key: String, words: String, lent: Dictionary, why: String) -> void:
 			Sfx.play(self, str(SOUNDS.get(kind, "pickup")), -8.0)
 		row = maxi(keys().find(key), 0)      # (a recipe that shows now may have come in above it)
 		say(words if lent.is_empty() else words.get_slice(". ", 0).trim_suffix(".") + ". From the chest: %s." % list_words(lent), 3.0)
-		row = clampi(row, 0, rows().size() - 1)      # (the last of a piece broken down: its row has gone)
+		row = clampi(row, 0, maxi(keys().size() - 1, 0))      # (the last of a piece broken down: its slip has gone)
+		column = row % COLS
 	else:
 		Sfx.play(self, "click", -14.0, 0.7)
-		say(why, 3.0)
+		say(why, 3.0, true)
 
 
 ## What a press that made something says.
@@ -298,45 +343,37 @@ func unseen() -> int:
 
 # --- Drawing ------------------------------------------------------------------------------
 
-## How far apart the rows are, for this many: 22, closer with more (the anvil's thirteen). `at`: where they start.
-static func row_pitch(n: int, at := ROWS_AT) -> float:
-	return clampf(floorf((BOX.size.y - at - 14.0) / float(maxi(n, 1))), 18.0, 22.0)
+## Which row of slips is on top, so that the picked one is in view (and with the last thing picked, the dim slip after
+## it, if that one starts a row of its own).
+func _scroll() -> void:
+	var lines := lines_all()
+	var line := row / COLS
+	top = clampi(top, 0, maxi(lines - ROWS, 0))
+	if line < top:
+		top = line
+	elif line >= top + ROWS:
+		top = line - ROWS + 1
+	if keys().size() > 0 and line == (keys().size() - 1) / COLS:
+		top = maxi(top, lines - ROWS)
 
 
-## How many rows the plate shows at once; a longer list scrolls (version 97).
-static func shown_rows(n: int, at := ROWS_AT) -> int:
-	return mini(n, floori((BOX.size.y - at - 14.0) / row_pitch(n, at)))
+## How many rows of slips this page has, and how many the board shows at once.
+func lines_all() -> int:
+	return maxi((cells() - 1) / COLS + 1, 1)
 
 
-## Keeps the row under the cursor in view.
-func _scroll(n: int) -> void:
-	var seen := shown_rows(n, rows_at())
-	top = clampi(top, 0, maxi(n - seen, 0))
-	if row < top:
-		top = row
-	elif row >= top + seen:
-		top = row - seen + 1
+func lines_shown() -> int:
+	return mini(lines_all(), ROWS)
 
 
-func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
-	root.draw_string(f, at, text, align, width, size, col)
+## The board, as tall as the rows it shows.
+func board_rect() -> Rect2:
+	return Rect2(BOARD.position, Vector2(BOARD.size.x, BOARD.size.y + PITCH.y * float(lines_shown()) + 4.0))
 
 
-## Words broken into lines no wider than `width`.
-static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
-	var lines: Array = []
-	var now := ""
-	for word in text.split(" ", false):
-		var longer := word if now == "" else now + " " + word
-		if now != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
-			lines.append(now)
-			now = word
-		else:
-			now = longer
-	if now != "":
-		lines.append(now)
-	return lines
+## Where slip `k` lies (the first row shown is at the top).
+func slip_rect(k: int) -> Rect2:
+	return Rect2(SLIP_AT + Vector2(float(k % COLS) * PITCH.x, float(k / COLS - top) * PITCH.y), SLIP)
 
 
 ## What sort of thing a recipe makes, in a few words (under its name on the right).
@@ -361,20 +398,12 @@ func sort_of(key: String) -> String:
 		return "Armour, worn on the %s" % str(Armour.slot_of(id))
 	if id in Bag.USED:
 		return "Potion, drunk from the bar"
+	if page_key() == "build" or kind == "hand":
+		return "Building"
 	return "Material"
 
 
-var _used := {}   # a part's icon: the part of it its picture fills (worked out once)
-
-
-func _used_of(id: String, tex: Texture2D) -> Rect2:
-	if not _used.has(id):
-		var img := tex.get_image()
-		_used[id] = Rect2(img.get_used_rect()) if img != null else Rect2(Vector2.ZERO, tex.get_size())
-	return _used[id]
-
-
-## A row's mark when you are short of what it takes (version 105, the Overseer's ask): "need 3", what it takes of the
+## A slip's mark when you are short of what it takes (version 105, the Overseer's ask): "need 3", what it takes of the
 ## first thing you have too little of. "" if nothing is short.
 func need_mark(key: String) -> String:
 	if stations.tools == null or key.begins_with(stations.BREAK):
@@ -386,188 +415,274 @@ func need_mark(key: String) -> String:
 	return ""
 
 
-## How wide the well for what a recipe makes is: 34, or wider for a long part's icon (a blade's, version 103).
-func well_w(key: String) -> float:
-	var rec: Dictionary = stations.recipe(key)
-	if str(rec.get("gives", "")) != "part":
-		return 34.0
-	var tex: Texture2D = stations.part_icon(str(rec.get("id", "")))
-	return 34.0 if tex == null else maxf(34.0, tex.get_size().x + 8.0)
+## What a slip calls what it makes: its name, and how many where it makes more than one; a break-down slip the armour's
+## own name (its red "BREAK DOWN" is over the picture).
+func slip_name(key: String) -> String:
+	var r: Dictionary = stations.recipe(key)
+	if str(r.get("gives", "")) == "bars":
+		return Armour.name_of(str(r["id"]))
+	return str(stations.name_of(key)) + (" x%d" % int(r["n"]) if int(r.get("n", 1)) > 1 else "")
 
 
-## Draws what a recipe makes in the middle of `r`, one art pixel to one pixel.
-func draw_made(key: String, r: Rect2) -> void:
+## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red].
+func mark_of(key: String) -> Array:
+	if stations.has_it(who, key):
+		return ["have it", Crafted.INK2]
+	if stations.locked(who, key):
+		return ["not taught", Crafted.BAD]
+	if stations.why_not(who, key) == "":
+		return ["ready", Crafted.GOOD]
+	return [need_mark(key), Crafted.BAD]
+
+
+## Draws what a recipe makes in the middle of `r`, one art pixel to one dot.
+func draw_made(key: String, r: Rect2, tint := Color.WHITE) -> void:
 	var rec: Dictionary = stations.recipe(key)
 	var id := str(rec.get("id", ""))
 	match str(rec.get("gives", "")):
 		"part":
-			# (Its icon whole, in the middle: the new look's icons are all one size, version 121.)
-			var tex: Texture2D = stations.part_icon(id)
-			if tex != null:
-				root.draw_texture(tex, (r.position + (r.size - tex.get_size()) * 0.5).floor())
+			Crafted.part(root, id, r.get_center(), 1.0, 0.0, tint)
 		"pack", "satchel":
 			var one := ItemArt.size(id)
 			if one != Vector2.ZERO:
-				ItemArt.draw(root, id, (r.position + (r.size - one) * 0.5).floor())
+				ItemArt.draw(root, id, (r.position + (r.size - one) * 0.5).floor(), 1.0, tint)
 		"tool":
 			if stations.tools != null:
-				stations.tools.draw_named(root, "belt_%s_%s" % [str(rec["make"]), id], r)
-		"bars":
-			ItemArt.draw_small(root, id, r)      # (the piece to be broken down)
+				stations.tools.draw_named(root, "belt_%s_%s" % [str(rec["make"]), id], r, tint)
 		_:
-			ItemArt.draw_small(root, id, r)
+			ItemArt.draw_small(root, id, r, tint)      # (for "bars": the piece to be broken down)
+
+
+## The same, twice as big, in the middle of a card: its centre at `mid`. (A weapon part too tall for that is half as big
+## again, or a big bow's limbs as they are.)
+func draw_made_big(key: String, mid: Vector2) -> void:
+	if str(stations.recipe(key).get("gives", "")) == "part":
+		Crafted.part(root, str(stations.recipe(key)["id"]), mid - Vector2(0, 2), 2.0, 48.0)
+		return
+	root.draw_set_transform(mid, 0.0, Vector2(2, 2))
+	draw_made(key, Rect2(-20, -20, 40, 40))
+	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The names on this station's tabs.
+func page_names() -> Array:
+	# (A station may name a page its own way: "workbench:" is the workbench's first page. Base building.)
+	return pages().map(func(p): return str(stations.PAGE_NAMES.get(kind + ":" + str(p), stations.PAGE_NAMES.get(str(p), p))))
 
 
 func _draw_screen() -> void:
 	if not is_open or stations == null:
 		return
-	var silk := Art.font("Silkscreen-Regular")
-	var pix := Art.font(Art.TEXT)
-	rects = []
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.72))
-	var r := BOX
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	var x := r.position.x + 16.0
-	var y := r.position.y
-	var w := r.size.x - 32.0
-	_words(silk, Vector2(x, y + 28.0), str(stations.NAMES.get(kind, kind)).to_upper(), 16, AMBER)
-	var title_w := silk.get_string_size(str(stations.NAMES.get(kind, kind)).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_words(silk, Vector2(x + title_w + 10.0, y + 28.0), str(stations.WHAT.get(kind, "")).to_upper(), 8, DIM)
-	if stations.players.size() > 1:
-		_words(silk, Vector2(x, y + 16.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
+	var pad := Crafted.on_pad(stations.players, who)
+	var made := keys()
+	row = clampi(row, 0, maxi(made.size() - 1, 0))
+	_scroll()
+	Crafted.backdrop(root)
 
-	# The pages' tabs (the anvil's, version 103).
+	# The pages' tabs, then the board over their feet.
+	var board := board_rect()
 	tab_rects = []
 	if pages().size() > 1:
-		var tx := x
-		for n in pages().size():
-			# (A station may name a page its own way: "workbench:" is the workbench's first page. Base building.)
-			var label := str(stations.PAGE_NAMES.get(kind + ":" + str(pages()[n]), stations.PAGE_NAMES.get(str(pages()[n]), pages()[n]))).to_upper()
-			var tw := silk.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 12.0
-			var tr := Rect2(tx, y + TABS_AT, tw, 15.0)
-			tab_rects.append([tr, n])
-			var on := n == page
-			if not Plain.row(root, tr, on):
-				root.draw_rect(tr, AMBER if on else FAINT, false, 1.0)
-			_words(silk, Vector2(tr.position.x + 6.0, tr.position.y + 11.0), label, 8, AMBER if on else DIM)
-			tx += tw + 3.0
+		var got := Crafted.tabs(root, board.position.x + 14.0, board.position.y + 4.0, page_names(), page, pad, "c", board.size.x - 22.0)
+		for n in got.size():
+			tab_rects.append([got[n], n])
+	Crafted.piece(root, str(BOARDS.get(kind, "board_anvil")), board)
+	var title := str(stations.NAMES.get(kind, kind))
+	var plate := Rect2(board.position + Vector2(10, 9), Vector2(Crafted.plate_width(title), 20))
+	Crafted.plate(root, plate, title)
+	Plain.text(root, Vector2(plate.end.x + 8.0, plate.position.y + 3.0), _what(), "text", Crafted.PALE)
+	Crafted.whose(root, Vector2(board.position.x + 12.0, plate.position.y + 4.0), stations.players, who, board.size.x - 24.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
-	# The list.
-	var made := keys()
-	var all := rows()
-	var at := rows_at()
-	row = clampi(row, 0, all.size() - 1)
-	var pitch := row_pitch(all.size(), at)
-	_scroll(all.size())
-	var seen := shown_rows(all.size(), at)
-	for k in range(top, top + seen):
-		var rr := Rect2(x, y + at + float(k - top) * pitch, LIST_W, pitch - 3.0)
-		var on := k == row
-		rects.append([rr, k])
-		if not Plain.row(root, rr, on):
-			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
-		var tx := rr.position.x + 7.0
-		if on:
-			var arrow := Art.texture("swing/ui/cursor.png")
-			if arrow != null:
-				root.draw_texture(arrow, Vector2(tx + (1.0 if fmod(t, 0.8) < 0.4 else 0.0), rr.position.y + (rr.size.y - 7.0) * 0.5 - 1.0))
-			tx += 12.0
-		var base := rr.position.y + floorf(rr.size.y * 0.5) + 4.0
-		_words(silk, Vector2(tx, base), str(all[k]).to_upper(), 8, AMBER if on else INK)
+	# The slips.
+	rects = []
+	for k in range(top * COLS, mini((top + ROWS) * COLS, cells())):
 		if k < made.size():
-			var key := str(made[k])
-			var mark := ""
-			var col := DIM
-			if stations.has_it(who, key):
-				mark = "have it"
-				col = FAINT
-			elif stations.locked(who, key):
-				mark = "learn"
-				col = FAINT
-			elif stations.why_not(who, key) == "" and not key.begins_with(stations.BREAK):
-				mark = "ready"            # (a break-down row is always ready: it is there only while the piece is carried)
-				col = AMBER
-			else:
-				mark = need_mark(key)     # (short of something: what it takes of the first thing short, version 105)
-			if mark != "":
-				_words(pix, Vector2(rr.position.x + 6.0, base), mark, Art.TEXT_SIZE, col, rr.size.x - 12.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	# A list that scrolls: a small arrow at whichever end has more.
-	var mid := x + floorf(LIST_W * 0.5)
-	if top > 0:
-		var ay := y + at - (5.0 if at > ROWS_AT else 6.0)   # (under the tabs on a screen with pages)
-		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay + 3.0), Vector2(mid + 4.0, ay + 3.0), Vector2(mid, ay - 1.0)]), DIM)
-	if top + seen < all.size():
-		var ay := y + at + float(seen) * pitch + 1.0
-		root.draw_colored_polygon(PackedVector2Array([Vector2(mid - 4.0, ay), Vector2(mid + 4.0, ay), Vector2(mid, ay + 4.0)]), DIM)
-
-	# The one under the cursor, on the right.
-	var px := x + LIST_W + 14.0
-	var pw := r.end.x - 16.0 - px
-	var py := y + at
-	var foot := y + r.size.y - 18.0
-	if row < made.size():
-		var key := str(made[row])
-		var well := Rect2(px, py, well_w(key), 34.0)
-		if not Art.draw_nine(root, "swing/ui/well.png", well, 3):
-			root.draw_rect(well, FAINT, false, 1.0)
-		draw_made(key, well)
-		_words(silk, Vector2(well.end.x + 8.0, py + 14.0), stations.name_of(key).to_upper(), 8, AMBER)
-		_words(pix, Vector2(well.end.x + 8.0, py + 28.0), sort_of(key), Art.TEXT_SIZE, DIM)
-		var ty := py + 50.0
-		var said := lines_of(pix, stations.text_of(key), Art.TEXT_SIZE, pw)
-		for n in mini(said.size(), 4):
-			_words(pix, Vector2(px, ty + 12.0 * float(n)), str(said[n]), Art.TEXT_SIZE, INK)
-		ty += 12.0 * float(mini(said.size(), 4)) + 14.0
-		_words(silk, Vector2(px, ty), "IT TAKES", 8, FAINT)
-		ty += 6.0
-		var needs: Dictionary = stations.needs_of(key)
-		var bag = stations.tools.bag_of(who) if stations.tools != null else null
-		var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
-		for item in needs:
-			var have: int = (stations.have(who, str(item)) if not key.begins_with(stations.BREAK) else bag.count(str(item))) if bag != null else 0
-			var want := int(needs[item])
-			var nr := Rect2(px, ty, 18.0, 18.0)
-			ItemArt.draw_small(root, str(item), nr)
-			_words(pix, Vector2(px + 22.0, ty + 13.0), Bag.name_of(str(item)), Art.TEXT_SIZE, INK)
-			_words(pix, Vector2(px, ty + 13.0), "%d / %d" % [have, want], Art.TEXT_SIZE, AMBER if have >= want else DIM, pw, HORIZONTAL_ALIGNMENT_RIGHT)
-			# (What comes out of a chest nearby says so: a small chest and how many, before the count.)
-			if lent.has(item):
-				var words := "%d from chest" % int(lent[item])
-				var nx := px + pw - pix.get_string_size("%d / %d" % [have, want], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x - 8.0 - pix.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
-				_words(pix, Vector2(nx, ty + 13.0), words, Art.TEXT_SIZE, CHEST_INK)
-			ty += 19.0
-		# Under it: news of the last press, or why it cannot be made, or how to make it.
-		var why: String = stations.why_not(who, key)
-		if t < note_until and note != "":
-			for n in mini(lines_of(pix, note, Art.TEXT_SIZE, pw).size(), 2):
-				_words(pix, Vector2(px, foot - 12.0 + 12.0 * float(n)), str(lines_of(pix, note, Art.TEXT_SIZE, pw)[n]), Art.TEXT_SIZE, AMBER)
-		elif why != "":
-			# (No fuel: the wood's own picture stands before the words. The Bible: "first use shows 'needs fuel' with a wood icon".)
-			var burn: float = 20.0 if why.begins_with("It needs fuel") else 0.0
-			if burn > 0.0:
-				ItemArt.draw_small(root, "wood", Rect2(px - 1.0, foot - 19.0, 18.0, 18.0))
-			var told := lines_of(pix, why, Art.TEXT_SIZE, pw - burn)      # (too long for one line, it breaks before "(you have ...)", which was cut off)
-			if told.size() == 2 and " (" in why:
-				told = [why.get_slice(" (", 0), "(" + why.get_slice(" (", 1)]
-			for n in mini(told.size(), 2):
-				_words(pix, Vector2(px + burn, foot + 12.0 * float(n + 1 - mini(told.size(), 2))), str(told[n]), Art.TEXT_SIZE, AMBER if burn > 0.0 else DIM)
+			rects.append([slip_rect(k), k])
+			_draw_slip(str(made[k]), slip_rect(k), k == row)
 		else:
-			_words(pix, Vector2(px, foot), "Enter or A: make it", Art.TEXT_SIZE, AMBER)
-	else:
-		if t < note_until and note != "":
-			_words(pix, Vector2(px, foot), note, Art.TEXT_SIZE, AMBER, pw)
-		_words(pix, Vector2(px, py + 14.0), "Back to the land.", Art.TEXT_SIZE, DIM)
-		var more := unseen()
-		if more > 0:
-			var hint_lines := lines_of(pix, "%d more recipe%s here. One shows once you have held everything it takes." % [more, "" if more == 1 else "s"], Art.TEXT_SIZE, pw)
-			for n in hint_lines.size():
-				_words(pix, Vector2(px, py + 36.0 + 12.0 * float(n)), str(hint_lines[n]), Art.TEXT_SIZE, INK)
+			_draw_more(slip_rect(k))
+	if top > 0:
+		Crafted.mark(root, "more_above", Vector2(board.end.x - 10.0, SLIP_AT.y + 2.0))
+	if top + ROWS < lines_all():
+		Crafted.mark(root, "more_below", Vector2(board.end.x - 10.0, SLIP_AT.y + PITCH.y * float(lines_shown()) - 10.0))
+	if not made.is_empty():
+		_draw_tag(str(made[row]))
 
-	# The bottom band: what the buttons do.
-	for band in 3:
-		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
-	var hint := "W / S or stick: choose     Enter or A: make it     Backspace or B: leave"
+	# The foot: what the buttons do (and the mouse can click "leave").
+	var items := prompts(pad)
+	Plain.prompts(root, FOOT, items)
+	leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(items.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(items.slice(-1)) + 8.0, 20.0))
+
+
+## What the station does, beside its name.
+func _what() -> String:
+	var said := str(stations.WHAT.get(kind, ""))
+	return said.left(1).to_upper() + said.substr(1)
+
+
+## The foot's buttons, "leave" the last.
+func prompts(pad: bool) -> Array:
+	var out: Array = []
+	if not keys().is_empty():
+		out.append(["pad_a" if pad else "e", "make it"])
 	if pages().size() > 1:
-		hint = "W / S or stick: choose     A / D or bumpers: page     Enter or A: make it     B: leave"
-	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+		if pad:
+			out.append(["pad_lb", ""])
+		out.append(["pad_rb" if pad else "c", "page"])
+	out.append(["pad_b" if pad else "esc", "leave"])
+	return out
+
+
+## One paper slip: what it makes, its name on two lines at most, and how you stand with it.
+func _draw_slip(key: String, r: Rect2, picked: bool) -> void:
+	var untaught: bool = stations.locked(who, key)
+	r = Crafted.slip(root, r, picked, untaught)
+	var breaking := key.begins_with(stations.BREAK)
+	var mid := r.position + Vector2(floorf(r.size.x * 0.5), 27.0 if breaking else 24.0)
+	draw_made(key, Rect2(mid - Vector2(20, 20), Vector2(40, 40)), Color(1, 1, 1, 0.45) if untaught else Color.WHITE)
+	if breaking:
+		Crafted.ink(root, r.position + Vector2(0, 6), "Break down", "caps", Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var said := Crafted.name_lines(slip_name(key), "small", r.size.x - 4.0)
+	for n in said.size():
+		Crafted.ink(root, r.position + Vector2(0.0, 40.0 + 9.0 * float(n)), str(said[n]), "small", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var mark := mark_of(key)
+	Crafted.ink(root, r.position + Vector2(0.0, r.size.y - 15.0), str(mark[0]), "text", mark[1], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if picked:
+		Crafted.cursor(root, r)
+
+
+## The dim slip after the last: how many more there are to find.
+func _draw_more(r: Rect2) -> void:
+	r = Crafted.slip(root, r, false, true)
+	Crafted.ink(root, r.position + Vector2(0, 14), "%d more" % unseen(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var said := Plain.lines("Hold what one takes to see it.", "small", r.size.x - 8.0)
+	for n in said.size():
+		Crafted.ink(root, r.position + Vector2(4.0, 32.0 + 10.0 * float(n)), str(said[n]), "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0)
+
+
+## What the card says of one thing, in lines: {name, sort, about, needs: [[item, want]]}.
+func card_of(key: String) -> Dictionary:
+	var w := TAG.size.x - TAG_IN * 2.0
+	var needs: Dictionary = stations.needs_of(key)
+	return {"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
+		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])])}
+
+
+## How far down the card the last of what a thing takes reaches, without what a chest lends (`c`: a card with less on it).
+func card_length(key: String, c := card_of(key)) -> float:
+	return 70.0 + 13.0 * float((c["name"] as Array).size()) + 12.0 * float((c["sort"] as Array).size() + (c["about"] as Array).size()) + 24.0 + 19.0 * float((c["needs"] as Array).size())
+
+
+## The card is as tall as the page's longest thing asks, so it does not change as the cursor goes from slip to slip.
+var _tall := {}
+
+func tag_height() -> float:
+	var on := kind + ":" + page_key()
+	var n := keys().size()
+	if not _tall.has(on) or int(_tall[on][0]) != n:
+		var most := 0.0
+		var w := TAG.size.x - TAG_IN * 2.0
+		for key in keys():
+			most = maxf(most, card_length(str(key)) + 7.0 + 36.0)      # (a chest's line, and two lines of news)
+			# The most there is to say of it once it is made, all of it out of a chest, without what the thing is (`fits`).
+			var bare := card_of(str(key))
+			bare["about"] = []
+			var needs: Dictionary = stations.needs_of(str(key))
+			var told := Plain.lines(_made_words(str(key)), "text", w).size() + (Plain.lines("From the chest: %s." % list_words(needs), "text", w).size() if not needs.is_empty() else 0)
+			most = maxf(most, card_length(str(key), bare) + 7.0 * float(needs.size()) + 12.0 + 12.0 * float(told))
+		_tall[on] = [n, clampf(ceilf(most), TAG.size.y, TAG_MOST)]
+	return float(_tall[on][1])
+
+
+## Is there room on the card for `news` lines at its foot, with `lent` of what it takes coming out of a chest?
+func fits(key: String, news: int, lent := 0, c := card_of(key)) -> bool:
+	return card_length(key, c) + 7.0 * float(lent) + (12.0 + 12.0 * float(news) if news > 0 else 7.0) <= tag_height()
+
+
+func _draw_tag(key: String) -> void:
+	var r := Rect2(TAG.position, Vector2(TAG.size.x, tag_height()))
+	Crafted.tag(root, r)
+	draw_made_big(key, Vector2(floorf(r.get_center().x), r.position.y + 46.0))
+	var x := r.position.x + TAG_IN
+	var w := r.size.x - TAG_IN * 2.0
+	var y := r.position.y + 70.0
+	var c := card_of(key)
+	var bag = stations.tools.bag_of(who) if stations.tools != null else null
+	var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
+	var news := _news(key, w)
+	if not fits(key, news.size(), lent.size()):
+		c["about"] = []      # (much to say of what was just made: while it is said, what the thing is gives it its room)
+	for said in c["name"]:
+		Crafted.ink(root, Vector2(x, y), str(said), "bold", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, w)
+		y += 13.0
+	y += 1.0
+	for said in c["sort"]:
+		Crafted.ink(root, Vector2(x, y), str(said), "text", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, w)
+		y += 12.0
+	y += 3.0
+	for said in c["about"]:
+		Crafted.ink(root, Vector2(x, y), str(said))
+		y += 12.0
+	y += 5.0
+	Crafted.ink(root, Vector2(x, y), "It takes", "caps", Crafted.INK2)
+	y += 13.0
+
+	# What it takes: the thing, its name, how many you have of how many it wants, and what comes out of a chest nearby.
+	for need in c["needs"]:
+		var item := str(need[0])
+		var want := int(need[1])
+		var have: int = (stations.have(who, item) if not key.begins_with(stations.BREAK) else bag.count(item)) if bag != null else 0
+		Crafted.small(root, ItemArt, item, Rect2(x - 1.0, y - 2.0, 18, 18))
+		Crafted.ink(root, Vector2(x + 22.0, y + 1.0), Bag.name_of(item))
+		Crafted.ink(root, Vector2(x, y + 1.0), "%d / %d" % [have, want], "text", Crafted.GOOD if have >= want else Crafted.BAD, HORIZONTAL_ALIGNMENT_RIGHT, w)
+		if lent.has(item):
+			Crafted.mark(root, "from_chest", Vector2(x + 22.0, y + 15.0))
+			Crafted.ink(root, Vector2(x + 34.0, y + 12.0), "%d from chest" % int(lent[item]), "text", Crafted.LENT)
+			y += 7.0
+		y += 19.0
+
+	# At its foot: news of the last press, or why it cannot be made. Above it, if there is room, how many you carry.
+	var ny := r.end.y - 12.0 - 12.0 * float(news.size())
+	var burn: bool = news.size() > 0 and str(news[0][0]).begins_with("It needs fuel")
+	if burn:
+		# (No fuel: the wood's own picture stands before the words. The Bible: "first use shows 'needs fuel' with a wood icon".)
+		ItemArt.draw_small(root, "wood", Rect2(x - 1.0, ny - 2.0, 18, 18))
+	for n in news.size():
+		Crafted.ink(root, Vector2(x + (20.0 if burn else 0.0), ny + 12.0 * float(n)), str(news[n][0]), "text", news[n][1])
+	var item := carried_kind(key)
+	if item != "" and bag != null and y + 14.0 <= ny:
+		# (A piece broken down gives bars: it is those that are counted, so they are named.)
+		var called := Bag.name_of(item) + "s in your satchel: %d" if key.begins_with(stations.BREAK) else "In your satchel: %d"
+		Crafted.ink(root, Vector2(x, y + 1.0), called % bag.count(item), "text", Crafted.INK2)
+
+
+## What of this thing would be counted in your satchel ("" for what is not carried there: a weapon part, a tool, a pack).
+func carried_kind(key: String) -> String:
+	var r: Dictionary = stations.recipe(key)
+	match str(r.get("gives", "")):
+		"item":
+			return str(r["id"])
+		"bars":
+			return str(r["bar"])
+	return ""
+
+
+## The card's news, in lines with their colours: what a press did (green; what came out of a chest in blue), why it did
+## nothing, or why this one cannot be made (red).
+func _news(key: String, w: float) -> Array:
+	var out: Array = []
+	if t < note_until and note != "":
+		var at := note.find("From the chest:") if not note_bad else -1
+		for said in Plain.lines(note if at < 0 else note.left(at).strip_edges(), "text", w):
+			out.append([said, Crafted.BAD if note_bad else Crafted.GOOD])
+		if at >= 0:
+			for said in Plain.lines(note.substr(at), "text", w):
+				out.append([said, Crafted.LENT])
+		return out
+	var why := str(stations.why_not(who, key))
+	if why == "" or (stations.has_it(who, key) and why == "You have it already."):
+		return out      # (its slip says "ready" or "have it")
+	var told := Plain.lines(why, "text", w - (20.0 if why.begins_with("It needs fuel") else 0.0))
+	if told.size() == 2 and " (" in why:      # (too long for one line, it breaks before "(you have ...)")
+		told = [why.get_slice(" (", 0), "(" + why.get_slice(" (", 1)]
+	return told.map(func(said): return [said, Crafted.BAD])

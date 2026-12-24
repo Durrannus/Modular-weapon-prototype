@@ -1,17 +1,15 @@
 extends RefCounted
 ## The forge's BREAK DOWN SPARE PARTS page (scripts/highlands/salvage.gd has the rules): the found parts the forge keeps
 ## for you, what each gives in Memory, and what it is still in. One more view of the forge's own screen (forge_hall.gd,
-## view "salvage"), drawn as its Forge Sparks page is. The list moves under the cursor when it is longer than the plate.
+## view "salvage"), on its stone tablet as its Forge Sparks page is. The list scrolls when it is longer than the tablet.
 
-const Art := preload("res://scripts/art.gd")
-const Plain := preload("res://scripts/ui/plain.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Salvage := preload("res://scripts/highlands/salvage.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 
 const ROW := "Break down spare parts"
-const SHOWN := 8                     # rows on the plate at once
 
 
 static func _game(hall):
@@ -65,52 +63,17 @@ static func _done(hall, part: Dictionary, why: String) -> void:
 		hall.blank_row = clampi(hall.blank_row, 0, left.size() - 1)
 
 
-static func draw(hall, silk: Font, pix: Font) -> void:
+static func draw(hall) -> void:
 	var list := rows(hall)
-	var root: Control = hall.root
-	var step := 21.0
-	var n := mini(list.size(), SHOWN)
-	var h := 66.0 + step * float(n) + 40.0
-	var r := Rect2(120, floorf((hall.SCREEN.y - 32.0 - h) * 0.5), 400, h)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, hall.PLATE)
-	var x := r.position.x + 18.0
-	var w := r.size.x - 36.0
-	var y := r.position.y
-	hall._words(silk, Vector2(x, y + 28.0), "BREAK DOWN SPARE PARTS", 16, hall.AMBER)
-	if hall.players.size() > 1:
-		hall._words(silk, Vector2(x, y + 28.0), "PLAYER %d" % (hall.who + 1), 8, Art.PLAYER_COLORS[hall.who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
-	hall._words(pix, Vector2(x, y + 46.0), "A part is gone for good. Its Memory is yours to give.", Art.TEXT_SIZE, hall.INK)
+	var from: float = hall.sub_page("Break down spare parts", "", "A part is gone for good. Its Memory is yours to give.") - 8.0
 	var row := clampi(hall.blank_row, 0, maxi(list.size() - 1, 0))
-	var first := clampi(row - int(SHOWN / 2.0), 0, maxi(list.size() - SHOWN, 0))
-	var ry := y + 56.0
-	for k in n:
-		var at := first + k
-		var part: Dictionary = list[at]
-		var rr := Rect2(x, ry + float(k) * step, w, step - 3.0)
-		var on := at == row
+	hall.slips(list.size(), row, from, hall.TABLET.end.y - 40.0, "blank", func(k: int, r: Rect2, on: bool):
+		var part: Dictionary = list[k]
 		var held := str(part["held"]) != ""
-		hall.rects.append([rr, "blank", at, 0])
-		if not Plain.row(root, rr, on):
-			root.draw_rect(rr, hall.AMBER if on else hall.FAINT, false, 1.0)
-		var tx := rr.position.x + 8.0
-		if on:
-			var arrow := Art.texture("swing/ui/cursor.png")
-			if arrow != null:
-				root.draw_texture(arrow, Vector2(tx, rr.position.y + 4.0))
-			tx += 12.0
-		hall._words(silk, Vector2(tx, rr.position.y + 13.0), str(part["name"]).to_upper(), 8, hall.FAINT if held else Rarity.ink_of(str(part["rarity"])))
 		var where := "in your %s" % part["held"] if held else ("in %s" % part["preset"] if str(part["preset"]) != "" else "")
-		var gives := "" if held else "+%d Memory" % int(part["memory"])
-		var gw: float = hall._width(pix, gives, Art.TEXT_SIZE)
-		hall._words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 13.0), gives, Art.TEXT_SIZE, hall.AMBER if on else hall.DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
-		hall._words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 13.0), where, Art.TEXT_SIZE, hall.FAINT if held else hall.EMBER, rr.size.x - 16.0 - (gw + 10.0 if gives != "" else 0.0), HORIZONTAL_ALIGNMENT_RIGHT)
-	var ay := ry + float(n) * step + 12.0
-	if hall.t < hall.note_until and hall.note != "":
-		hall._words(pix, Vector2(x, ay), hall.note, Art.TEXT_SIZE, hall.AMBER)
-	elif not list.is_empty():
-		var about: Array = hall.lines_of(pix, Rarity.text_of(Rarity.part_thing(str(list[row]["id"]))), Art.TEXT_SIZE, w - 48.0)
-		for k in mini(about.size(), 2):
-			hall._words(pix, Vector2(x, ay + 12.0 * float(k)), str(about[k]), Art.TEXT_SIZE, hall.DIM)
-	if list.size() > SHOWN:
-		hall._words(pix, Vector2(x, ay), "%d of %d" % [row + 1, list.size()], Art.TEXT_SIZE, hall.DIM, w, HORIZONTAL_ALIGNMENT_RIGHT)
+		Crafted.slip_row(hall.root, r, on, str(part["name"]), [["" if held else "+%d Memory" % int(part["memory"]), Crafted.GOOD], [where, Crafted.INK2 if held else Crafted.BAD]],
+				Crafted.INK2 if held else Crafted.PAPER.get(str(part["rarity"]), Crafted.INK), held))
+	var news: bool = hall.t < hall.note_until and hall.note != ""
+	hall.foot_words("" if list.is_empty() else Rarity.text_of(Rarity.part_thing(str(list[row]["id"]))), 2, hall.IN_W - 48.0)
+	if list.size() > 1 and not news:
+		Crafted.ink(hall.root, Vector2(hall.IN_X, hall.TABLET.end.y - 22.0), "%d of %d" % [row + 1, list.size()], "text", Crafted.PALE2, HORIZONTAL_ALIGNMENT_RIGHT, hall.IN_W)

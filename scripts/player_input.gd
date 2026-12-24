@@ -24,6 +24,8 @@ var attack_held := false
 var attack_pressed := false
 var dash_pressed := false
 var interact_pressed := false
+var interact_held := false       # E, F or Y is down (getting a friend up, a Delver's Recall)
+var dash_held := false           # and the dodge button: A uses what you stand at when nothing is after you
 var pause_pressed := false
 ## The three ability buttons, for the sword's active runes (the first active rune
 ## on the sword, grip to tip, is on button one). Right mouse, Q and R, or RB, LB and B.
@@ -207,6 +209,8 @@ func poll() -> void:
 	attack_pressed = pressed["attack"]
 	dash_pressed = pressed["dash"]
 	interact_pressed = pressed["interact"]
+	interact_held = _was["interact"]
+	dash_held = _was["dash"]
 	pause_pressed = pressed["pause"]
 	ability_held = [_was["ability1"], _was["ability2"], _was["ability3"]]
 	ability_pressed = [pressed["ability1"], pressed["ability2"], pressed["ability3"]]
@@ -227,6 +231,8 @@ func clear() -> void:
 	attack_pressed = false
 	dash_pressed = false
 	interact_pressed = false
+	interact_held = false
+	dash_held = false
 	pause_pressed = false
 	ability_held = [false, false, false]
 	ability_pressed = [false, false, false]

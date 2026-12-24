@@ -4,10 +4,10 @@ import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glyphs import G
 from PIL import Image
-ORDER = ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "plate", "unbroken",
- "punish", "close_call", "flank", "keep_the_chain", "sharp", "kill_rush", "expose", "execution",
- "kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "rekindle",
- "ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "forge_prophet"]
+ORDER = ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken",
+ "punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution",
+ "kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes",
+ "ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge"]
 bad = []
 sheet = Image.new("RGBA", (16 * 8, 16 * 4), (0, 0, 0, 0))
 for n, name in enumerate(ORDER):

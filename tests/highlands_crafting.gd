@@ -214,9 +214,12 @@ func _hidden() -> void:
 	st.open(0, "brew")
 	await _frames(4)
 	var sc = st.screen
-	_check(sc.is_open and sc.keys().is_empty() and sc.rows() == [StationScreen.LEAVE] and sc.unseen() == 4, "the brewing stand with none to show: only the way out, and it says 4 more wait (%d)" % sc.unseen())
-	sc.move(1)
+	_check(sc.is_open and sc.keys().is_empty() and sc.cells() == 1 and sc.unseen() == 4, "the brewing stand with none to show: one dim slip, which says 4 more wait (%d)" % sc.unseen())
+	sc.step(1, 0)
+	sc.step(0, 1)
 	sc.confirm()
+	_check(sc.is_open and sc.row == 0, "the cursor has nowhere to go and a press makes nothing")
+	sc.close_by_hand()
 	_check(not sc.is_open, "and it can be left")
 	await _frames(2)
 	# The lab's switch, and the test's own question.

@@ -8,15 +8,15 @@
   "payback",
   "tempered",
   "shoulder_charge",
-  "plate",
+  "rally",
   "unbroken",
   "punish",
   "close_call",
   "flank",
   "keep_the_chain",
-  "sharp",
-  "kill_rush",
-  "expose",
+  "hot_streak",
+  "third_wind",
+  "achilles_heel",
   "execution",
   "kindle",
   "helping_hand",
@@ -25,7 +25,7 @@
   "drift",
   "bolster",
   "flare",
-  "rekindle",
+  "mending_runes",
   "ore_sense",
   "vein_breaker",
   "recall",
@@ -33,6 +33,6 @@
   "laden",
   "second_look",
   "deep_pockets",
-  "forge_prophet"
+  "ore_knowledge"
  ]
 }

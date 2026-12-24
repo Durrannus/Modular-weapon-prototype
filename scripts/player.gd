@@ -3871,6 +3871,8 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 		var fin: bool = finishing if shot == null else (bool(shot.finisher) and str(shot.rune) == "" and not ("quiet" in shot and bool(shot.quiet)))
 		boosted = roles.boost(self, e, fin)
 		dmg *= float(boosted["times"])
+		if shot == null or str(shot.rune) == "":
+			dmg *= 1.0 + roles.more(self, e)      # (what the perks add, a fifth at most)
 	# An epic main part's element (version 121): "of Stone" hits what carries a shield harder, "of Wind" what flies.
 	if float(weapon.get("vs_shield", 0.0)) > 0.0 and e.has_method("carries_shield") and e.carries_shield():
 		dmg *= 1.0 + float(weapon["vs_shield"])

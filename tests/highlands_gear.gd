@@ -25,6 +25,7 @@ const Armour := preload("res://scripts/highlands/armour.gd")
 const PackScreen := preload("res://scripts/ui/pack_screen.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
 const Shop := preload("res://scripts/ui/shop.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 const SavePick := preload("res://scripts/ui/save_pick.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Save := preload("res://scripts/save.gd")
@@ -2028,27 +2029,25 @@ func _pips_ware() -> void:
 	bag.add("scrap_boots", 1)
 	_check(not shop.items().any(func(x): return Armour.has(str(x))) and shop.items().size() == 9, "with all three he sells no more armour (%s)" % str(shop.items()))
 	var pix := Art.font(Art.TEXT)
-	var foot_w: float = Shop.foot_width()
-	for id in Armour.ORDER:
-		_check(pix.get_string_size("Bought the %s for %d coins." % [Armour.name_of(id).to_lower(), 999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(the line for the %s fits his foot)" % Armour.name_of(id))
-		_check(Shop.lines_of(pix, Shop.armour_text(id), Art.TEXT_SIZE, foot_w).size() <= 2, "(and what it is fits the foot's two lines)")
-	for id in Accessories.POOL:
-		_check(pix.get_string_size("Bought the %s for %d coins." % [Accessories.name_of(id), 9999], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(the line for the %s fits his foot)" % Accessories.name_of(id))
-		_check(Shop.lines_of(pix, Accessories.text_of(id), Art.TEXT_SIZE, foot_w).size() <= 2, "(and what it does fits the foot's two lines)")
-	for item in ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
-		_check(Shop.lines_of(pix, folk.ware_text(item), Art.TEXT_SIZE, foot_w).size() <= 2, "(what the %s does fits the foot's two lines)" % folk.ware_name(item))
-	_check(pix.get_string_size("Pip teaches you bronze: the smelter mixes bronze bars now.", HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(and the line for bronze)")
-	for line in shop.hints():
-		_check(pix.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= foot_w, "(\"%s\" fits)" % str(line))
-	for n in [4, 5, 6, 7, 8]:
-		var box: Rect2 = Shop.box(n)
-		var last: Rect2 = Shop.card_rect(box, n - 1)
-		_check(last.end.y + 2.0 <= box.end.y - Shop.FOOT and last.end.x <= box.end.x - Shop.PAD + 0.5 and box.end.y <= 360.0 - 4.0 and box.position.y >= 4.0,
-			"(a stock of %d: its grid and the foot under it are on his panel)" % n)
-	# The name on each card fits beside its picture (in small letters when it is long).
-	for id in Accessories.POOL + Armour.ORDER + ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
-		var name: String = folk.ware_name(str(id)) if not Accessories.has(id) else Accessories.name_of(id)
-		_check(pix.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= Shop.CARD_W - Shop.SLOT - 12.0, "(%s fits its card)" % name)
+	# What he says after a sale and what each thing is fit his card, whatever is picked (version 160: a paper tag beside
+	# the cloth his wares lie on, where the foot of his plate was).
+	var room: float = Shop.card_width()
+	for id in Armour.ORDER + Accessories.POOL + ["tin_bar", "copper_bar", "potion", "blueprint_bronze"]:
+		var item := str(id)
+		var title: int = Plain.lines(shop.name_of(item), "bold", room).size()
+		var said: int = Shop.lines_of(pix, shop.text_of(item), Art.TEXT_SIZE, room).size()
+		var news: int = Shop.lines_of(pix, "Bought the %s for %d coins." % [shop.name_of(item).to_lower(), 9999], Art.TEXT_SIZE, room).size()
+		var asked: int = Plain.lines(shop.price_words(item), "text", room * 0.6).size()
+		_check(66.0 + 13.0 * title + 12.0 * said + 4.0 + 12.0 * asked + 12.0 * news + 10.0 <= Shop.CARD.size.y, "(%s: its name, what it is, its price and the news of buying it fit his card: %d, %d, %d and %d lines)" % [shop.name_of(item), title, said, asked, news])
+		_check(Crafted.name_lines(shop.name_of(item), "small", Shop.WARE.x - 4.0).all(func(one): return Plain.width(str(one), "small") <= Shop.WARE.x - 4.0), "(and its name fits its slip)")
+	_check(Shop.lines_of(pix, "Pip teaches you bronze: the smelter mixes bronze bars now.", Art.TEXT_SIZE, room).size() <= 5, "(and the line for bronze)")
+	for held in [false, true]:
+		g.players[0].input.using_pad = held
+		_check(Shop.FOOT.x + Plain.prompts_width(shop.prompts()) <= 640.0 - 16.0, "(the buttons' row fits: %s)" % ("a controller" if held else "keys"))
+	g.players[0].input.using_pad = false
+	for k in Shop.COLS * Shop.ROWS_MOST:
+		_check(Shop.CLOTH.encloses(Shop.ware_rect(k)), "(slip %d lies on his cloth)" % (k + 1))
+	_check(Shop.CLOTH.end.x <= Shop.CARD.position.x and Shop.COUNTER.end.y <= Shop.FOOT.y and Shop.SPEECH.end.y <= Shop.CLOTH.position.y - 18.0, "(the cloth, the card, his words and the buttons are clear of each other)")
 	shop.close()
 	await _leave(g)
 

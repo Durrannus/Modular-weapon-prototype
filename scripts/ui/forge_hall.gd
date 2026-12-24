@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## The forge, as you find it down the cave mouth in the Highlands (version 45).
 ##
-## Two screens, on the menu kit's plates:
+## Two screens (since version 160 on the forge's own stone tablet: scripts/ui/crafted.gd; the role trees wait for theirs):
 ##
 ##   THE FORGE     The squad's level, the forge's meter and how much more Memory it needs ("The forge shows how
 ##                 much more Memory the team needs for the next level", the Game Bible). Under them, what is done
@@ -55,11 +55,21 @@ const AMBER := Color("#ffc850")
 const EMBER := Color("#f06a40")
 const PLATE := Color("#19142a")
 const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
-const METER := [Color("#f0c070"), Color("#cf8a48"), Color("#a05a34")]    # the Memory bar's own bronze, light to dark
-const METER_EMPTY := Color("#24121e")
-const METER_MARK := Color("#3e1c28")
 const POUR_TIME := 0.9
-const HALL := Rect2(140, 34, 360, 286)
+const Crafted := preload("res://scripts/ui/crafted.gd")
+## The forge's own screen on its stone tablet (version 160; the menus thread's numbers, in dots). Every page but the role
+## trees' (theirs comes once Darren has been through the perks) is on it.
+const TABLET := Rect2(150, 30, 340, 304)
+const PLATE_AT := Rect2(162, 38, 316, 22)
+const IN_X := 170.0
+const IN_W := 300.0
+const GROOVE := Rect2(170, 82, 300, 12)      # the Memory meter, cut in the stone
+const FLASH_UP := 0.15                       # its light when a level is reached comes up ...
+const FLASH_DOWN := 1.2                      # ... and fades away
+const FOOT := Vector2(22, 337)               # the buttons' row
+const ROW_STEP := 26.0                       # a list's rows, apart; closer with more of them ...
+const ROW_LEAST := 20.0                      # ... but never under this: then the list scrolls
+const NEWS_INK := Color8(246, 226, 160)      # news of the last press, on stone
 const ROWS := ["Give your Memory", "Role trees", "Weapons and runes", "Leave"]
 const TRAVEL_ROW := "Travel by waystone"     # one more row, above "Leave", once a waystone is lit
 const BLANK_ROW := "Blank stones"                 # one more row, above "Weapons and runes", while you carry a blank
@@ -69,9 +79,8 @@ const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row, with the forge room: version of 23 December)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
-## Under the trees' name. While only the signature perks are built, it says so (and not how rows open: none can yet).
-const TREES_WORDS := "One point for every level of the squad. In this version only the top perk of each tree is built."
-const TREES_WORDS_LATER := "One point for every level of the squad. A row opens once you own a perk from the row above."
+## Under the trees' name.
+const TREES_WORDS := "One point for every level of the squad. A row opens once you own a perk from the row above."
 
 const TREE_X := 32.0
 const TREE_STEP := 146.0
@@ -103,6 +112,9 @@ var place := 0                # ... and the place in it, 0 (the signature) to 7 
 var asking := false           # "Forget your perks?" is up
 var note := ""                # a line of news (what a press did, or why it did nothing)
 var note_until := -9.0
+var flash_at := -9.0          # when a level was last reached: the meter's light
+var list_top := 0             # a list longer than the tablet: the first row shown
+var leave_rect := Rect2()     # for the mouse: the foot's "leave"
 var pour := {}                # the meter running up after a pour: {from, to, t, levels}
 var t := 0.0
 var opened_at := 0.0
@@ -133,6 +145,8 @@ func open(i: int, page := "hall") -> void:
 	asking = false
 	note = ""
 	pour = {}
+	flash_at = -9.0
+	list_top = 0
 	opened_at = t
 	# On what there is to do: Memory to give, else points to spend, else a blank stone, else the weapons.
 	var list := rows()
@@ -226,6 +240,7 @@ func _process(delta: float) -> void:
 		var now := _poured(float(pour["t"]))
 		if floorf(now) > floorf(was) and floorf(now) <= float(pour["to_level"]):
 			Sfx.play(self, "anvil", -7.0, 1.4)
+			flash_at = t
 		if float(pour["t"]) >= POUR_TIME + 0.2:
 			pour = {}
 	root.queue_redraw()
@@ -310,6 +325,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if not asking and not _under_mouse().is_empty():
 			confirm()
+		elif view != "trees" and leave_rect.has_point((root.make_input_local(event) as InputEventMouseButton).position):
+			go_back()
 
 
 func _under_mouse() -> Array:
@@ -695,32 +712,85 @@ func _draw_screen() -> void:
 	var silk := Art.font("Silkscreen-Regular")
 	var pix := Art.font(Art.TEXT)
 	rects = []
+	if view != "trees":
+		Crafted.backdrop(root, 140.0 / 255.0)
+		match view:
+			"hall": _draw_hall(silk)
+			"blanks": _draw_blanks()
+			"sparks": Sparks.draw(self)
+			"salvage": Salvage.draw(self)
+		var pad := Crafted.on_pad(players, who)
+		var items := [["pad_a" if pad else "e", "do it"], ["pad_b" if pad else "esc", "leave" if view == "hall" else "back"]]
+		if view == "blanks" and players.size() > 2:
+			items.insert(1, ["stick_l" if pad else "key:A D", "who to"])
+		Plain.prompts(root, FOOT, items)
+		leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(items.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(items.slice(-1)) + 8.0, 20.0))
+		return
+	# The role trees, as they were (their own new screen waits for the perks).
 	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.72))
-	if view == "hall":
-		_draw_hall(silk, pix)
-	elif view == "blanks":
-		_draw_blanks(silk, pix)
-	elif view == "sparks":
-		Sparks.draw(self, silk, pix)
-	elif view == "salvage":
-		Salvage.draw(self, silk, pix)
-	else:
-		_draw_trees(silk, pix)
+	_draw_trees(silk, pix)
 	# The bottom band: what the buttons do.
 	for band in 3:
 		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
-	var hint := "W / S or stick: choose     Enter or A: do it     Backspace or B: leave"
+	var hint := "W A S D or stick: choose     Enter or A: learn     R or Y: forget them all     Backspace or B: back"
 	if asking:
 		hint = "Enter or A: forget them     Backspace or B: keep them"
-	elif view == "trees":
-		hint = "W A S D or stick: choose     Enter or A: learn     R or Y: forget them all     Backspace or B: back"
-	elif view == "blanks":
-		hint = "W / S or stick: choose     %sEnter or A: do it     Backspace or B: back" % ("A / D: who to     " if players.size() > 2 else "")
-	elif view == "sparks" or view == "salvage":
-		hint = "W / S or stick: choose     Enter or A: do it     Backspace or B: back"
 	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
 	if asking:
 		_draw_asking(silk, pix)
+
+
+## The stone tablet with a page's name on its plate.
+func tablet(title: String) -> void:
+	Crafted.piece(root, "tablet", TABLET)
+	Crafted.plate(root, PLATE_AT, title)
+
+
+## A page of its own under the forge's (blank stones, Sparks, spare parts): its name, whose it is, and what it is about
+## beside a small picture. How far down its rows may begin.
+func sub_page(title: String, picture: String, words: String) -> float:
+	tablet(title)
+	var y := PLATE_AT.end.y + 5.0
+	if players.size() > 1:
+		Crafted.whose(root, Vector2(IN_X, y), players, who, IN_W, HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 10.0
+	var x := IN_X
+	if picture != "":
+		ItemArt.draw(root, picture, Vector2(x, y + 2.0))
+		x += 22.0
+	var told := Plain.lines(words, "text", IN_X + IN_W - x)
+	var n := mini(told.size(), 3)
+	for k in n:
+		Plain.text(root, Vector2(x, y + 1.0 + 12.0 * float(k)), str(told[k]), "text", Crafted.PALE)
+	return y + 8.0 + 12.0 * float(maxi(n, 2))
+
+
+## A list of `n` rows between two heights, the picked one always in view, with a mark where there is more. `one` draws
+## row k: one.call(k, where, picked).
+func slips(n: int, picked: int, from: float, to: float, what: String, one: Callable) -> void:
+	if n <= 0:
+		return
+	var step := clampf(floorf((to - from) / float(n)), ROW_LEAST, ROW_STEP)
+	var shown := mini(n, floori((to - from) / step))
+	if shown < n:
+		step = maxf(step, floorf((to - from) / float(shown)))
+	list_top = clampi(clampi(list_top, picked - shown + 1, picked), 0, n - shown)
+	for k in range(list_top, list_top + shown):
+		var r := Rect2(IN_X, from + float(k - list_top) * step, IN_W, step - 4.0)
+		rects.append([r, what, k, 0])
+		one.call(k, r, k == picked)
+	if list_top > 0:
+		Crafted.mark(root, "more_above", Vector2(TABLET.end.x - 16.0, from + 2.0))
+	if list_top + shown < n:
+		Crafted.mark(root, "more_below", Vector2(TABLET.end.x - 16.0, from + step * float(shown) - 10.0))
+
+
+## Words at the tablet's foot, `most` lines at the most: what the picked row does, or for a while the news of a press.
+func foot_words(about: String, most := 3, room := IN_W) -> void:
+	var news := t < note_until and note != ""
+	var told := Plain.lines(note if news else about, "text", IN_W if news else room)
+	for n in mini(told.size(), most):
+		Plain.text(root, Vector2(IN_X, TABLET.end.y - 10.0 - 12.0 * float(most - n)), str(told[n]), "text", NEWS_INK if news else Crafted.PALE)
 
 
 ## The squad's level in its roundel, with its top left corner at `at`.
@@ -731,55 +801,38 @@ func _badge(at: Vector2, level: int, silk: Font) -> void:
 	root.draw_string(silk, at + Vector2(3.0 + floorf((9.0 - _width(silk, words, 8)) * 0.5) + 1.0, 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, AMBER)
 
 
-func _draw_hall(silk: Font, pix: Font) -> void:
+func _draw_hall(silk: Font) -> void:
 	var list := rows()
-	var step := 24.0 if list.size() <= 7 else 20.0           # (with every row there can be, they stand closer)
-	var more := step * float(list.size()) - 24.0 * float(ROWS.size())      # a row more: the plate is that much taller
-	var quote := list.size() <= ROWS.size() + 1              # (with two rows more, the forge's line is left out)
-	var r := HALL
-	r.size.y += more - (0.0 if quote else 58.0)
-	r.position.y -= floorf((r.size.y - HALL.size.y) * 0.5)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	var x := r.position.x + 18.0
-	var w := r.size.x - 36.0
-	var y := r.position.y
-	_words(silk, Vector2(x, y + 28.0), "THE FORGE", 16, AMBER)
-	if players.size() > 1:
-		_words(silk, Vector2(x, y + 28.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
+	var quote := list.size() <= 6              # (with more rows there is no room for the forge's line)
+	tablet("The forge")
+	var x := IN_X
+	var w := IN_W
 
 	# The level and the meter. While a pour runs, they are where the pour has got to.
 	var level: int = levels.level
 	var need: float = levels.need(level)
 	var frac: float = levels.banked / need if need > 0.0 else 0.0
-	var ring := 0.0
 	if not pour.is_empty():
 		var at := _poured(float(pour["t"]))
 		if at < float(pour["to"]) - 0.0005:
 			level = int(floorf(at))
 			frac = at - floorf(at)
 			need = levels.need(level)
-		# A level has just been reached: the meter flashes.
-		for n in range(int(floorf(float(pour["from"]))) + 1, int(pour["to_level"]) + 1):
-			var span := maxf(float(pour["to"]) - float(pour["from"]), 0.001)
-			var when := (1.0 - sqrt(clampf(1.0 - (float(n) - float(pour["from"])) / span, 0.0, 1.0))) * POUR_TIME
-			ring = maxf(ring, clampf(1.0 - (float(pour["t"]) - when) / 0.35, 0.0, 1.0) if float(pour["t"]) >= when else 0.0)
-	_badge(Vector2(x, y + 40.0), level, silk)
-	_words(silk, Vector2(x + 21.0, y + 50.0), "SQUAD LEVEL %d" % level, 8, INK)
-	var bar := Rect2(x, y + 60.0, w, 13.0)
-	root.draw_rect(bar, Color("#0f0b18"))
-	root.draw_rect(bar.grow(-1.0), Color("#1a0e16"))
-	var inner := bar.grow(-2.0)
-	root.draw_rect(inner, METER_EMPTY)
+	_badge(Vector2(x, 66.0), level, silk)
+	Plain.text(root, Vector2(x + 21.0, 67.0), "Squad level %d" % level, "caps", Crafted.PALE)
+	Crafted.whose(root, Vector2(x, 67.0), players, who, w, HORIZONTAL_ALIGNMENT_RIGHT)
+	Crafted.piece(root, "groove", GROOVE)
+	var inner := GROOVE.grow(-2.0)
 	var fw := roundf(inner.size.x * clampf(frac, 0.0, 1.0))
 	if fw > 0.0:
-		root.draw_rect(Rect2(inner.position, Vector2(fw, 2)), METER[0])
-		root.draw_rect(Rect2(inner.position + Vector2(0, 2), Vector2(fw, inner.size.y - 4.0)), METER[1])
-		root.draw_rect(Rect2(inner.position + Vector2(0, inner.size.y - 2.0), Vector2(fw, 2)), METER[2])
+		Crafted.piece(root, "groove_fill", Rect2(inner.position, Vector2(maxf(fw, 6.0), inner.size.y)))
 	for q in [0.25, 0.5, 0.75]:
-		root.draw_rect(Rect2(inner.position.x + roundf(inner.size.x * q), inner.position.y, 1, inner.size.y), METER_MARK)
-	if ring > 0.0:
-		root.draw_rect(inner, Color(1.0, 0.94, 0.7, 0.6 * ring))
+		root.draw_rect(Rect2(inner.position.x + roundf(inner.size.x * q), inner.position.y, 1, inner.size.y), Crafted._ink("groove_cut"))
+	# A level has just been reached: the groove lights up and fades (its ends fade too: no light is ever cut off).
+	var since := t - flash_at
+	var lit_up := clampf(since / FLASH_UP, 0.0, 1.0) * clampf(1.0 - (since - FLASH_UP) / FLASH_DOWN, 0.0, 1.0) if since >= 0.0 else 0.0
+	if lit_up > 0.0:
+		Crafted.piece(root, "groove_flash", Rect2(GROOVE.position - Vector2(8, 8), GROOVE.size + Vector2(16, 16)), Color(1, 1, 1, lit_up))
 	# The same in words, for the whole squad (while a pour runs, where the pour has got to).
 	var said := "The forge remembers all it can for now."
 	if need > 0.0:
@@ -788,9 +841,10 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 		var needs := roundi(need * n)
 		said = "%d of %d Memory. It needs %d more for level %d" % [holds, needs, maxi(needs - holds, 0), level + 1]
 		said += ": %d from each of you." % ceili(need * (1.0 - frac)) if players.size() > 1 else "."
-	var told := lines_of(pix, said, Art.TEXT_SIZE, w)
+	var news := t < note_until and note != ""
+	var told := Plain.lines(note if news and not quote else said, "text", w)      # (with many rows the news stands here)
 	for n in mini(told.size(), 2):
-		_words(pix, Vector2(x, y + 88.0 + 13.0 * float(n)), str(told[n]), Art.TEXT_SIZE, INK)
+		Plain.text(root, Vector2(x, 96.0 + 12.0 * float(n)), str(told[n]), "text", NEWS_INK if news and not quote else Crafted.PALE)
 
 	# What is done here.
 	var carried: int = levels.carried(who)
@@ -798,37 +852,19 @@ func _draw_hall(silk: Font, pix: Font) -> void:
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
 		"Role trees": "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
 		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self), Salvage.ROW: Salvage.right(self)}
-	for k in list.size():
-		var rr := Rect2(x, y + 112.0 + float(k) * step, w, step - 3.0)
-		var on := k == row
-		rects.append([rr, "row", k, 0])
-		if not Plain.row(root, rr, on):
-			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
-		var tx := rr.position.x + 8.0
-		if on:
-			var arrow := Art.texture("swing/ui/cursor.png")
-			if arrow != null:
-				root.draw_texture(arrow, Vector2(tx + (1.0 if fmod(t, 0.8) < 0.4 else 0.0), rr.position.y + 5.0))
-			tx += 12.0
-		_words(silk, Vector2(tx, rr.position.y + 14.0), str(list[k]).to_upper(), 8, AMBER if on else INK)
-		if rights.has(list[k]):
-			var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or str(list[k]) == BLANK_ROW or str(list[k]) == TWICE_ROW or str(list[k]) == Sparks.ROW \
-				or (str(list[k]) == HORN_ROW and _horn_pieces() >= 3)
-			_words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 14.0), str(rights[list[k]]), Art.TEXT_SIZE, AMBER if lit else DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	var from := 130.0 if list.size() <= 7 else 126.0
+	slips(list.size(), row, from, TABLET.end.y - (58.0 if quote else 8.0), "row", func(k: int, r: Rect2, on: bool):
+		var what := str(list[k])
+		var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0) or what in [BLANK_ROW, TWICE_ROW, Sparks.ROW] \
+			or (what == HORN_ROW and _horn_pieces() >= 3)
+		Crafted.slip_row(root, r, on, what, [[str(rights.get(what, "")), Crafted.TO_DO if lit else Crafted.INK2, "bold" if lit else "text"]]))
 
-	# The forge's own words: the line of the level the squad has reached. And the news.
-	var ly := y + 218.0 + more
-	if quote and level >= 1:
-		_words(silk, Vector2(x, ly), "THE FORGE", 8, DIM)
-		var lines := lines_of(pix, "\"" + levels.line_for(level) + "\"", Art.TEXT_SIZE, w)
-		for n in mini(lines.size(), 3):
-			_words(pix, Vector2(x, ly + 14.0 + 13.0 * float(n)), str(lines[n]), Art.TEXT_SIZE, INK)
+	# The forge's own words: the line of the level the squad has reached. For a while, the news of a press in their place.
+	if quote and news:
+		foot_words("", 3)
 	elif quote:
-		var lines := lines_of(pix, FIRST_WORDS, Art.TEXT_SIZE, w)
-		for n in mini(lines.size(), 3):
-			_words(pix, Vector2(x, ly + 4.0 + 13.0 * float(n)), str(lines[n]), Art.TEXT_SIZE, DIM)
-	if t < note_until and note != "":
-		_words(pix, Vector2(x, y + r.size.y - 12.0), note, Art.TEXT_SIZE, AMBER)
+		Plain.text(root, Vector2(x, TABLET.end.y - 58.0), "The forge", "caps", Crafted.PALE2)
+		foot_words("\"" + levels.line_for(level) + "\"" if level >= 1 else FIRST_WORDS, 3)
 
 
 ## "2 passive, 1 active": the blank stones player `who` carries.
@@ -869,38 +905,11 @@ func _stones_tell() -> String:
 	return "You carry %s. A stone becomes a rune of the %s in your hand, yours for good." % [carry, weapon]
 
 
-func _draw_blanks(silk: Font, pix: Font) -> void:
+func _draw_blanks() -> void:
 	var list := blank_rows()
-	var step := 21.0
-	var h := 86.0 + step * float(list.size()) + 66.0
-	var r := Rect2(140, floorf((SCREEN.y - 32.0 - h) * 0.5), 360, h)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	var x := r.position.x + 18.0
-	var w := r.size.x - 36.0
-	var y := r.position.y
-	_words(silk, Vector2(x, y + 28.0), "BLANK STONES", 16, AMBER)
-	if players.size() > 1:
-		_words(silk, Vector2(x, y + 28.0), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], w, HORIZONTAL_ALIGNMENT_RIGHT)
-	ItemArt.draw(root, "item_passive_blank", Vector2(x, y + 40.0))
-	var tell := lines_of(pix, _stones_tell(), Art.TEXT_SIZE, w - 21.0)
-	for n in mini(tell.size(), 2):
-		_words(pix, Vector2(x + 21.0, y + 48.0 + 12.0 * float(n)), str(tell[n]), Art.TEXT_SIZE, INK)
-	var ry := y + 74.0
-	for k in list.size():
-		var rr := Rect2(x, ry + float(k) * step, w, step - 3.0)
-		var on := k == blank_row
-		rects.append([rr, "blank", k, 0])
-		if not Plain.row(root, rr, on):
-			root.draw_rect(rr, AMBER if on else FAINT, false, 1.0)
-		var tx := rr.position.x + 8.0
-		if on:
-			var arrow := Art.texture("swing/ui/cursor.png")
-			if arrow != null:
-				root.draw_texture(arrow, Vector2(tx + (1.0 if fmod(t, 0.8) < 0.4 else 0.0), rr.position.y + 4.0))
-			tx += 12.0
-		_words(silk, Vector2(tx, rr.position.y + 13.0), str(list[k]["text"]).to_upper(), 8, AMBER if on else INK)
-		_words(pix, Vector2(rr.position.x + 8.0, rr.position.y + 13.0), str(list[k]["right"]), Art.TEXT_SIZE, AMBER if on else DIM, rr.size.x - 16.0, HORIZONTAL_ALIGNMENT_RIGHT)
+	var from := sub_page("Blank stones", "item_passive_blank", _stones_tell())
+	slips(list.size(), clampi(blank_row, 0, maxi(list.size() - 1, 0)), from, TABLET.end.y - 50.0, "blank", func(k: int, r: Rect2, on: bool):
+		Crafted.slip_row(root, r, on, str(list[k]["text"]), [[str(list[k]["right"]), Crafted.INK2]]))
 	# What the row you are on does, in words.
 	var about := ""
 	if not list.is_empty():
@@ -918,12 +927,7 @@ func _draw_blanks(silk: Font, pix: Font) -> void:
 				about = "The stone goes into player %d's inventory.%s" % [_give_target() + 1, " Left and right choose who." if players.size() > 2 else ""]
 		if str(on_row["kind"]) == "passive_blank" and loot.infusions(who, str(on_row["kind"])).is_empty() and str(on_row["do"]) != "infuse" and loot.blanks(who, str(on_row["kind"])) > 0:
 			about += " You can fit every %s rune of your %s already." % [str(KIND_WORDS[on_row["kind"]]), str(weapon_name.call(who))]
-	var ay := ry + float(list.size()) * step + 8.0
-	var lines := lines_of(pix, about, Art.TEXT_SIZE, w)
-	for n in mini(lines.size(), 3):
-		_words(pix, Vector2(x, ay + 10.0 + 12.0 * float(n)), str(lines[n]), Art.TEXT_SIZE, DIM)
-	if t < note_until and note != "":
-		_words(pix, Vector2(x, y + r.size.y - 12.0), note, Art.TEXT_SIZE, AMBER)
+	foot_words(about)
 
 
 func _draw_trees(silk: Font, pix: Font) -> void:
@@ -936,7 +940,7 @@ func _draw_trees(silk: Font, pix: Font) -> void:
 	_words(silk, Vector2(32, 38), "ROLE TREES", 16, AMBER)
 	var head := "SQUAD LEVEL %d     %s" % [levels.level, "1 POINT TO SPEND" if points == 1 else "%d POINTS TO SPEND" % points]
 	_words(silk, Vector2(32, 38), head, 8, AMBER if points > 0 else DIM, 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	_words(pix, Vector2(32, 54), TREES_WORDS if Perks.BUILT.size() <= Perks.TREES.size() else TREES_WORDS_LATER, Art.TEXT_SIZE, INK)
+	_words(pix, Vector2(32, 54), TREES_WORDS, Art.TEXT_SIZE, INK)
 	if players.size() > 1:
 		_words(silk, Vector2(32, 26), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
 

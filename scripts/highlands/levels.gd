@@ -77,7 +77,8 @@ const PAYBACK_ROOM := 6.0          # and the rest of a Warden's HUD moves down t
 
 static var FIRST_LEVEL := 100      # Memory the forge needs from each player for the squad's first level ...
 static var LEVEL_STEP := 300       # ... and this much more for every level after it (100 until version 51)
-static var LEVEL_CAP := 20         # the Bible: "about 20 (suggested)"
+static var MORE_MOST := 0.2        # all that perks add to one hit together: never more than this share (Execution is apart)
+static var LEVEL_CAP := 15         # two signatures and one capstone: 15 is the most perks anybody can own (20 until the trees were redone)
 static var FALL_MEMORY := 0.5      # the share of your carried Memory that stays where you fell
 static var FALL_COINS := 0.1       # the share of your coins that is gone for good
 static var FORGET_COST := 20       # Memory for each perk you forget
@@ -415,6 +416,19 @@ func softened(p, amount: float, by) -> float:
 ## as Open for p.)
 func punishes(p, e) -> bool:
 	return has_p(p, "punish") and hits_open(p, e)
+
+
+## How much more player p's own hit on this enemy does for the perks they have, as a share: 0.05 is a twentieth more.
+## What the perks give ADDS TOGETHER here, and is never more than MORE_MOST. Not asked for a rune's hit.
+func more(p, _e) -> float:
+	var i := players.find(p)
+	if i < 0:
+		return 0.0
+	var out := 0.0
+	var delver = game.get("delver") if game != null else null
+	if delver != null:
+		out += float(delver.laden(i))      # (Laden)
+	return clampf(out, 0.0, MORE_MOST)
 
 
 # --- The Striker's other perks (version 53) -------------------------------------------------

@@ -186,45 +186,51 @@ func _the_trees() -> void:
 			_check(Perks.tree_of(id) == tree and Perks.row_of(id) == int(Perks.ROWS[k]), "%s is in its tree, in row %d" % [id, int(Perks.ROWS[k])])
 			all[id] = true
 	_check(all.size() == 32 and Perks.PERKS.size() == 32, "32 perks in all")
-	_check(Perks.BUILT.slice(0, 4) == ["challenge", "punish", "kindle", "ore_sense"], "the four signature perks are built")
-	for id in Perks.TREE["striker"]:
-		_check(Perks.built(str(id)), "since version 53, every Striker perk is built: %s" % id)
-	for id in Perks.TREE["warden"]:
-		_check(Perks.built(str(id)), "since version 54, every Warden perk is built: %s" % id)
 	for id in Perks.BUILT:
-		_check(Perks.row_of(str(id)) == 0 or Perks.tree_of(str(id)) in ["striker", "warden"], "%s is a signature, the Striker's or the Warden's" % id)
-	_check(Perks.BUILT.size() == 18, "and nothing else yet (%d built)" % Perks.BUILT.size())
+		_check(Perks.known(id) and Perks.BUILT.count(id) == 1, "%s is in the trees, and in the list once" % id)
+	for tree in Perks.TREES:
+		_check(Perks.built(str(Perks.TREE[tree][0])), "the %s's signature is built" % tree)
+	for id in Perks.PERKS:
+		var words := "%s %s" % [Perks.name_of(id), Perks.text_of(id)]
+		_check(not words.contains("Open") and not words.contains("Exposed"), "%s says nothing of Open enemies (they went with the old trees)" % id)
+	for gone in ["sharp", "kill_rush", "expose", "plate", "rekindle", "forge_prophet"]:
+		_check(not Perks.known(gone), "%s has left the trees" % gone)
 	_check(Perks.why_not("close_call", [], 3) == "Needs Punish first." and Perks.why_not("close_call", ["punish"], 3) == "", "a built row-2 perk needs its signature first, and opens with it")
-	_check(Perks.why_not("execution", ["punish", "close_call", "flank", "keep_the_chain", "sharp"], 3).begins_with("Needs 6 points") and Perks.why_not("execution", ["punish", "close_call", "flank", "keep_the_chain", "sharp", "expose"], 3) == "", "the Striker's capstone, Execution, after 6 Striker points")
-	_check(Perks.row_of("forge_prophet") == Perks.CAPSTONE and Perks.row_of("unbroken") == Perks.CAPSTONE and Perks.row_of("execution") == Perks.CAPSTONE and Perks.row_of("rekindle") == Perks.CAPSTONE, "each tree ends in its capstone")
-	_check(Perks.text_of("forge_prophet").begins_with("Darren's idea."), "the Delver's capstone is Darren's own")
+	_check(Perks.why_not("execution", ["punish", "close_call", "flank", "keep_the_chain", "hot_streak"], 3).begins_with("Needs 6 points") and Perks.why_not("execution", ["punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind"], 3) == "", "the Striker's capstone, Execution, after 6 Striker points")
+	_check(Perks.row_of("ore_knowledge") == Perks.CAPSTONE and Perks.row_of("unbroken") == Perks.CAPSTONE and Perks.row_of("execution") == Perks.CAPSTONE and Perks.row_of("mending_runes") == Perks.CAPSTONE, "each tree ends in its capstone")
 	# What can be learnt, and why not.
 	_check(Perks.why_not("challenge", [], 1) == "", "a signature perk can be learnt with a point")
 	_check(Perks.why_not("challenge", [], 0).begins_with("No point"), "not without one")
 	_check(Perks.why_not("challenge", ["challenge"], 3) == "You have learnt this.", "not twice")
 	_check(Perks.why_not("nothing", [], 3) == "There is no such perk." and not Perks.known(7) and not Perks.known(null), "not a perk there is not")
-	_check(Perks.why_not("helping_hand", ["kindle"], 3).begins_with("Not built yet") and Perks.why_not("rekindle", [], 9).begins_with("Not built yet"), "a perk that is not built yet says so, and cannot be bought")
+	for tree in Perks.TREES:
+		for id in Perks.TREE[tree]:
+			if not Perks.built(id):
+				_check(Perks.why_not(id, [], 9).begins_with("Not built yet"), "%s is not built yet: it says so, and cannot be bought" % id)
+	# Signatures from only two trees.
+	_check(Perks.why_not("kindle", ["punish"], 3) == "" and Perks.why_not("ore_sense", ["punish", "kindle"], 3) == "You can only follow two trees, and yours are Striker and Mender.", "a third signature cannot be learnt")
+	_check(Perks.signatures_in(["punish", "flank", "kindle"]) == ["striker", "mender"], "(whose they are)")
 	# The shape of a tree, which holds for the perks still to come (tried as if every perk were built).
 	_check(Perks.why_not("unmoved", [], 3, true) == "Needs Challenge first.", "row 2 needs the signature")
 	_check(Perks.why_not("unmoved", ["challenge"], 3, true) == "", "and opens with it")
 	_check(Perks.why_not("payback", ["challenge"], 3, true) == "Needs one perk from the row above first." and Perks.why_not("payback", ["challenge", "bodyguard"], 3, true) == "", "a row opens once you own one perk from the row above")
 	_check(Perks.why_not("payback", ["challenge", "close_call", "punish"], 3, true) != "", "a perk of another tree does not open it")
-	var five := ["challenge", "unmoved", "bodyguard", "payback", "plate"]
+	var five := ["challenge", "unmoved", "bodyguard", "payback", "rally"]
 	_check(Perks.why_not("unbroken", five, 3, true) == "Needs 6 points in this tree first (you have 5).", "the capstone needs 6 points in its tree")
 	var six := five + ["tempered"]
 	_check(Perks.why_not("unbroken", six, 3, true) == "", "and can be learnt with them")
-	_check(Perks.why_not("execution", six + ["unbroken", "punish", "close_call", "flank", "keep_the_chain", "sharp", "kill_rush"], 3, true) == "Only one capstone is yours, and you have Unbroken.", "one capstone per character")
+	_check(Perks.why_not("execution", six + ["unbroken", "punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind"], 3, true) == "Only one capstone is yours, and you have Unbroken.", "one capstone per character")
 	_check(Perks.why_not("unbroken", six, 0, true).begins_with("No point"), "and every perk costs a point")
 	_check(Perks.clean(["punish", "punish", 3, "nothing", null, "kindle"]) == ["punish", "kindle"] and Perks.clean("x") == [], "a saved list keeps the perks there are, each once, in order")
 	_check(Perks.awake(["punish", "kindle", "ore_sense"], 2) == ["punish", "kindle"] and Perks.awake(["punish"], 0) == [] and Perks.awake(["punish"], 9) == ["punish"], "the first so many perks are awake as the forge has levels")
-	_check(Perks.in_tree(["punish", "kindle", "flank"], "striker") == 2 and Perks.capstone_in(["punish", "rekindle"]) == "rekindle" and Perks.capstone_in(["punish"]) == "", "points in a tree and the capstone are counted")
+	_check(Perks.in_tree(["punish", "kindle", "flank"], "striker") == 2 and Perks.capstone_in(["punish", "mending_runes"]) == "mending_runes" and Perks.capstone_in(["punish"]) == "", "points in a tree and the capstone are counted")
 
 
 # --- The forge's levels -------------------------------------------------------------------
 
 func _forge() -> void:
 	_check(is_equal_approx(Levels.need(0), 100.0) and is_equal_approx(Levels.need(1), 400.0) and is_equal_approx(Levels.need(4), 1300.0), "level 1 needs 100 Memory, and each level 300 more")
-	_check(Levels.need(Levels.LEVEL_CAP) == 0.0 and Levels.LEVEL_CAP == 20, "level 20 is the last")
+	_check(Levels.need(Levels.LEVEL_CAP) == 0.0 and Levels.LEVEL_CAP == 15, "level 15 is the last: two signatures and one capstone, so nobody can own more perks")
 	var to_five := 0.0
 	for n in 5:
 		to_five += Levels.need(n)
@@ -236,7 +242,7 @@ func _forge() -> void:
 		var straight := MemoryCount.level_of(float(sums["straight"]))
 		_check(usual >= 4 and usual <= 6, "land %d: a usual run to Rattlecrown comes to about level 5 (%d Memory, level %d)" % [w, roundi(float(sums["usual"])), usual])
 		_check(straight >= 3 and straight <= usual and float(sums["straight"]) < float(sums["usual"]) * 0.9, "land %d: going straight there comes to less (%d Memory, level %d)" % [w, roundi(float(sums["straight"])), straight])
-		_check(MemoryCount.level_of(float(sums["all"])) < Levels.LEVEL_CAP - 5, "land %d: clearing the whole land once leaves levels for later zones (level %d)" % [w, MemoryCount.level_of(float(sums["all"]))])
+		_check(MemoryCount.level_of(float(sums["all"])) < Levels.LEVEL_CAP - 4, "land %d: clearing the whole land once leaves levels for later zones (level %d)" % [w, MemoryCount.level_of(float(sums["all"]))])
 	var g = _game(424242)
 	await _frames(5)
 	var lv = g.levels
@@ -319,7 +325,7 @@ func _learning() -> void:
 	_check(lv.points(0) == 2 and lv.learn(0, "punish") == "" and lv.perks[0] == ["punish"] and lv.points(0) == 1, "a point buys a signature perk")
 	_check(lv.has(0, "punish") and lv.has_p(g.players[0], "punish") and lv.any_has("punish") and not lv.has(0, "kindle"), "and it is awake")
 	_check(lv.learn(0, "punish") == "You have learnt this." and lv.learn(0, "helping_hand").begins_with("Not built yet") and lv.points(0) == 1, "what cannot be learnt costs nothing")
-	_check(lv.learn(0, "kindle") == "" and lv.points(0) == 0 and lv.learn(0, "ore_sense").begins_with("No point"), "you can take the signatures of two trees, a point each, until the points are spent")
+	_check(lv.learn(0, "kindle") == "" and lv.points(0) == 0 and lv.learn(0, "ore_sense").begins_with("You can only follow two"), "you can take the signatures of two trees, a point each, until the points are spent")
 	_check(g._character_now(0).get("perks") == ["punish", "kindle"], "the character knows its perks")
 	# Forgetting costs Memory you carry.
 	_check(lv.forget_cost(0) == 2 * int(Levels.FORGET_COST), "forgetting two perks costs twice the price of one (%d)" % lv.forget_cost(0))
@@ -1654,7 +1660,7 @@ func _screens() -> void:
 		var lines: Array = hall.lines_of(pix, Perks.text_of(str(id)), 16, hall.INFO.size.x - 20.0)
 		_check(lines.size() <= 5, "the words of %s fit their box (%d lines)" % [id, lines.size()])
 	for n in range(1, Levels.FORGE_LINES.size() + 1):
-		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", 16, hall.HALL.size.x - 36.0).size() <= 3, "the forge's line for level %d fits" % n)
+		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", Art.TEXT_SIZE, hall.IN_W).size() <= 3, "the forge's line for level %d fits" % n)
 	await _leave(g)
 	# Two players: the one who used the forge has the screen.
 	g = _game(424242, 2)
