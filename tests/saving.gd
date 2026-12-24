@@ -1018,7 +1018,8 @@ func _pick_look() -> void:
 		c["played"] = Time.get_unix_time_from_system() - 3000.0 * float(i)
 		c["seconds"] = 11100.0 - 1500.0 * float(i)
 		if i == 0:
-			c["perks"] = ["punish", "second_wind"]
+			c["perks"] = ["punish", "flank"]
+			c["trees"] = 2
 			c["coins"] = 1240
 			c["worn"] = [["tinkers_thimble", 0], ["lucky_copper", 1]]
 		Save.write(C, c)

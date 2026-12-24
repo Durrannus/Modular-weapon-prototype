@@ -46,6 +46,7 @@ extends Node
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what changes the game happens on the tick (pour(), learn(),
 ## forget(), fell(), finisher(), tick()); the bar, the roundel, the markers' pictures and the level-up are looks.
 
+const Striker := preload("res://scripts/highlands/striker.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -59,7 +60,6 @@ const BURST_FPS := 15.0
 const BREAK_FRAMES := 5.0          # plate_break: 5 frames at 12 a second, played once
 const BREAK_FPS := 12.0
 const Sfx := preload("res://scripts/sfx.gd")
-const Enemy := preload("res://scripts/enemy.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -67,6 +67,9 @@ const FEET := 14.0                 # a player's feet are this far under their mi
 const PICK := 44.0                 # how near a marker you come to take it
 const SPARK_PICK := 30.0           # and a Spark
 const MARKER_ARMS := 1.5           # a marker cannot be taken in its first moments (you may wake right beside it)
+const BACK_AFTER := 3.0            # the line about the points comes this long after you arrive
+const BACK_WORDS := "The role trees are new. All your points are back to spend at the forge"
+const BACK_WORDS_ALL := "The role trees are new. Everyone's points are back to spend at the forge"
 const RISE_TIME := 0.8             # the level-up's eight pictures
 const SIZE := Vector2(640, 360)
 const MARGIN := 10.0
@@ -90,14 +93,6 @@ static var SPARK_EVERY := 8.0  # Darren's lab, 24 Nov (version 57; was 4.0)
 static var SPARK_HEAL := 0.05  # Darren's lab, 24 Nov (version 57; was 0.1)
 static var SPARK_LIFE := 5.0  # Darren's lab, 24 Nov (version 57; was 10.0)
 static var ORE_SENSE_TILES := 20.0   # (version 133, Darren: "the perks acts like terraria's speluker potion": about a whole screen round you; 9 before)
-# The Striker's other perks (version 53). The Bible gives these numbers; how far behind is "behind" is enemy.gd's.
-static var CLOSE_CALL_OPEN := 2.0  # Close Call: an enemy whose attack you dodged through is Open this long
-static var SHARP_TIME := 6.0       # Sharp: this long without being hit and your weapon glints ...
-static var SHARP_TIMES := 2.0      # ... and your next finisher hits this many times as hard
-static var EXPOSE_TIME := 4.0      # Expose: a boss or an elite you crit is Exposed this long ...
-static var EXPOSE_MORE := 0.15     # ... and everyone's hits on it do this much more
-static var EXECUTION_TIMES := 3.0  # Execution: a finisher on an Open enemy hits this many times as hard ...
-static var EXECUTION_BELOW := 1.0 / 3.0   # ... and a normal enemy left below this share of its health dies outright
 # The Warden's other perks (version 54). Numbers the Bible leaves open are Claude's (marked so).
 static var RING := 160.0           # the Warden's ring: "about three body lengths" (a body is 27 art px, 54 here)
 static var BODYGUARD_SHARE := 1.0 / 3.0    # Bodyguard: a teammate in the ring takes this much less, and it lands on you
@@ -127,7 +122,7 @@ const AMBER := Color("#ffc850")
 const FAINT := Color("#5f8072")
 const PLATE := Color("#19142a")
 const PALE := Color("#7fe0c0")     # the Spark's verdigris, for the number it heals
-const GLINT := Color("#fff0b4")    # the Striker's pale gold (the Open mark's): Sharp's glint, Close Call, Execution
+const GLINT := Color("#fff0b4")    # the Striker's pale gold: a Hot Streak's glint
 const GLINT_TIP := Color("#e0b860")   # the glint's arms fade to this at their ends
 const BRONZE := Color("#d08a3c")   # the Warden's Plate, round the health bar while it holds
 const EMBER := Color("#c8482c")    # the Payback meter
@@ -155,14 +150,13 @@ var rises: Array = []              # looks only: [{i, t}] the level-up playing o
 var takes: Array = []              # looks only: [{at, t}] a marker going as it is taken
 var spark_takes: Array = []        # looks only: [{at, t}] a Spark going as it is taken
 var was_full: Array = []           # per player: their bar was full on the last tick
-var calm: Array = []               # per player: seconds since they were last hit (Sharp glints at SHARP_TIME)
-var sharp_spent: Array = []        # per player: their glint went into a finisher this tick (it goes at the tick's end)
-var close_called: Array = []       # per player: the dodge (when it began) that last made a Close Call: one word a dodge
 var payback: Array = []            # per player: the damage stored in their Payback meter
 var plate_wait: Array = []         # per player: seconds until their Plate grows back (0: it holds)
 var plate_broke: Array = []        # per player: the clock when their Plate last broke (the rim falls apart on the screen)
 var bursts: Array = []             # Payback's bursts on the ground: {at, t} (the looks only)
 var unbroken_wait: Array = []      # per player: seconds until their Unbroken can save somebody again
+var back: Array = []               # the players whose points came back with the new trees: they are told as they arrive
+var striker := Striker.new(self)   # the Striker's perks: their rules and what they keep
 var sensed: Array = []             # looks only: what Ore Sense shows now, [[tile, "tin" | "copper"]]
 var sensed_t := 0.0
 var clock := 0.0
@@ -193,9 +187,7 @@ func _ready() -> void:
 		perks.append([])
 		spark_wait.append(0.0)
 		was_full.append(false)
-		calm.append(0.0)
-		sharp_spent.append(false)
-		close_called.append(-99.0)
+		striker.add_player()
 		payback.append(0.0)
 		plate_wait.append(0.0)
 		plate_broke.append(-99.0)
@@ -370,10 +362,13 @@ func _marker(at: Vector2, memory: int) -> void:
 # --- The signature perks ------------------------------------------------------------------
 
 ## Player p's finisher landed on these enemies (player.gd tells us: a melee finisher, a heavy arrow, a staff's surge).
-func finisher(p, hits: Array) -> void:
+## `shot`: the arrow or the bolt; one that goes on through tells us again for each enemy.
+func finisher(p, hits: Array, shot = null) -> void:
 	var i := players.find(p)
 	if i < 0 or hits.is_empty():
 		return
+	if shot == null or int(shot.through) == 0:
+		striker.finisher(i, p)      # (one finisher, however many an arrow goes on through)
 	if has(i, "challenge"):
 		# One word for the lot: CHALLENGED over the first one newly turned, "CHALLENGED ×3" when the finisher caught
 		# a group (the ring over each head shows who). The project's review of version 54: words over a group piled up.
@@ -412,111 +407,52 @@ func softened(p, amount: float, by) -> float:
 	return amount
 
 
-## Does player p's own hit on this enemy crit for certain? (Punish: it does while the enemy is Open, or what counts
-## as Open for p.)
-func punishes(p, e) -> bool:
-	return has_p(p, "punish") and hits_open(p, e)
+# --- A player's own hits ----------------------------------------------------------------------
+# player.gd's _hit_enemy() asks and tells: a swing, an arrow or a bolt of their own, never a rune's and never a ghost's.
 
-
-## How much more player p's own hit on this enemy does for the perks they have, as a share: 0.05 is a twentieth more.
-## What the perks give ADDS TOGETHER here, and is never more than MORE_MOST. Not asked for a rune's hit.
-func more(p, _e) -> float:
+## How much more player p's own hit on e does for the perks they have, as a share: 0.05 is a twentieth more. What the
+## perks give ADDS TOGETHER here, and is never more than MORE_MOST.
+func more(p, e) -> float:
 	var i := players.find(p)
 	if i < 0:
 		return 0.0
-	var out := 0.0
+	var out := striker.more(i, p, e)
 	var delver = game.get("delver") if game != null else null
 	if delver != null:
 		out += float(delver.laden(i))      # (Laden)
 	return clampf(out, 0.0, MORE_MOST)
 
 
-# --- The Striker's other perks (version 53) -------------------------------------------------
-# Close Call, Flank, Keep the Chain, Sharp, Kill Rush, Expose and Execution. Each is told here by the place in
-# player.gd it hangs on: dodged() by an attack that found p mid-dodge, boost() and landed() by p's own hit,
-# was_hit() by a hit p took, killed() by a kill credited to p, keeps_chain() by p's dodge.
-
-## Does player p's hit on this enemy count as a hit on an Open enemy? It does while the enemy is Open, and with Flank
-## when p hits it from behind (enemy.gd's behind(): its back is the side it is drawn facing away from).
-func hits_open(p, e) -> bool:
-	if not is_instance_valid(e) or not e.has_method("is_open"):
-		return false
-	if e.is_open():
-		return true
-	return has_p(p, "flank") and e.has_method("behind") and is_instance_valid(p) and e.behind(p.global_position)
+## What the hit's damage is multiplied by: the perks' share, and a Striker's Execution, which is apart from it. `fin`:
+## it is p's finisher.
+func worth(p, e, fin: bool) -> float:
+	var i := players.find(p)
+	return (1.0 + more(p, e)) * striker.worth(i, e, fin) if i >= 0 else 1.0
 
 
-## An attack of this enemy's found player p while p's dodge made them untouchable. Close Call: it is Open for
-## CLOSE_CALL_OPEN. (The word over p shows once a dodge, however many times the attack finds them in it.)
+## How much more crit chance it has (Punish). `shot`: the arrow or the bolt, null for a swing.
+func crit_more(p, e, shot) -> float:
+	var i := players.find(p)
+	return striker.chance(i, p, e, shot) if i >= 0 else 0.0
+
+
+## It has landed (`crit`: it was one; `was`: e's health before it).
+func landed(p, e, crit: bool, fin: bool, was: float) -> void:
+	var i := players.find(p)
+	if i >= 0 and is_instance_valid(e):
+		striker.landed(i, p, e, crit, fin, was)
+
+
+## An attack of this enemy's found player p while p's dodge made them untouchable (Close Call).
 func dodged(p, by) -> void:
 	var i := players.find(p)
-	if not has(i, "close_call") or by == null or not is_instance_valid(by) or not by.has_method("open_for") or by.dead:
-		return
-	by.open_for(CLOSE_CALL_OPEN)
-	if float(close_called[i]) != float(p.dodge_started):
-		close_called[i] = p.dodge_started
-		p._word_up("CLOSE CALL", GLINT)
-		Sfx.play(game, "click", -8.0, 1.8)
+	if i >= 0:
+		striker.dodged(i, p, by)
 
 
 ## Keep the Chain: does p's dodge leave their combo where it was?
 func keeps_chain(p) -> bool:
 	return has_p(p, "keep_the_chain")
-
-
-## Player p was hit (it hurt them). Sharp's clock starts again, and a glint is lost.
-func was_hit(p) -> void:
-	var i := players.find(p)
-	if i >= 0 and i < calm.size():
-		calm[i] = 0.0
-
-
-## Is player p's weapon glinting (Sharp: they have gone SHARP_TIME without being hit)?
-func glinting(i: int) -> bool:
-	return _sharp(i) and not bool(sharp_spent[i])
-
-
-## Sharp is ready: a finisher that lands this tick is doubled (every enemy it hits, though the first spends it).
-func _sharp(i: int) -> bool:
-	return has(i, "sharp") and i < calm.size() and float(calm[i]) >= SHARP_TIME
-
-
-## A kill is credited to player p (the Highlands' foes.gd tells them, then us). Kill Rush: a dodge charge back.
-func killed(p) -> void:
-	if has_p(p, "kill_rush") and is_instance_valid(p) and p.has_method("dodge_back"):
-		p.dodge_back()
-
-
-## What player p's own hit on enemy e is worth, before it lands: {times, execution}. `fin` says it is p's finisher.
-## Sharp: a glinting finisher hits SHARP_TIMES as hard (the glint goes once the swing is done: every enemy one
-## finisher hits has it). Execution: a finisher on an Open enemy hits EXECUTION_TIMES as hard. Exposed (somebody's
-## Expose) is in enemy.gd's take_hit(), since it is everyone's hits, runes too.
-func boost(p, e, fin: bool) -> Dictionary:
-	var out := {"times": 1.0, "execution": false}
-	var i := players.find(p)
-	if i < 0 or not fin:
-		return out
-	if _sharp(i):
-		out["times"] = float(out["times"]) * SHARP_TIMES
-		sharp_spent[i] = true
-	if has(i, "execution") and hits_open(p, e):
-		out["times"] = float(out["times"]) * EXECUTION_TIMES
-		out["execution"] = true
-	return out
-
-
-## Player p's own hit on enemy e has landed (`crit`: it was a crit; `was`: e's health before it). Expose: a crit on a
-## boss or an elite Exposes it. Execution: a normal enemy left below EXECUTION_BELOW of its health dies outright.
-func landed(p, e, crit: bool, boosted: Dictionary, was: float) -> void:
-	var i := players.find(p)
-	if i < 0 or not is_instance_valid(e):
-		return
-	if crit and has(i, "expose") and not e.dead and (e.is_boss() or bool(e.elite)) and e.has_method("expose"):
-		e.expose(EXPOSE_TIME)
-	if bool(boosted.get("execution", false)):
-		p._word_up("EXECUTION", GLINT)
-		if not e.dead and float(e.hp) < was and not e.is_boss() and not bool(e.elite) and float(e.hp) < float(e.max_hp) * EXECUTION_BELOW:
-			e._apply_damage(float(e.hp), true, GLINT)
 
 
 # --- The Warden's other perks (version 54) --------------------------------------------------
@@ -666,17 +602,12 @@ func shows_ring(i: int) -> bool:
 
 func tick(delta: float) -> void:
 	clock += delta
-	# Enemies show that they are Open only where somebody can use it.
-	Enemy.show_open = any_has("punish")
-	Enemy.exposed_more = EXPOSE_MORE
+	striker.tick(delta)
+	if not back.is_empty() and clock > BACK_AFTER and loot != null:
+		loot.say(BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL)
+		back = []
 	for i in players.size():
 		spark_wait[i] = maxf(float(spark_wait[i]) - delta, 0.0)
-		# Sharp: a glint that went into a finisher is gone, and the clock starts again.
-		if bool(sharp_spent[i]):
-			sharp_spent[i] = false
-			calm[i] = 0.0
-		var glinted := glinting(i)
-		calm[i] = float(calm[i]) + delta
 		unbroken_wait[i] = maxf(float(unbroken_wait[i]) - delta, 0.0)
 		if float(plate_wait[i]) > 0.0:
 			plate_wait[i] = maxf(float(plate_wait[i]) - delta, 0.0)
@@ -685,8 +616,6 @@ func tick(delta: float) -> void:
 		var p = players[i]
 		if not is_instance_valid(p):
 			continue
-		if glinting(i) and not glinted:
-			Sfx.play(game, "click", -12.0, 2.2)
 		var full := share(i) >= 1.0
 		if full and not bool(was_full[i]):
 			p._word_up("ENOUGH FOR A LEVEL", AMBER)
@@ -725,6 +654,11 @@ func tick(delta: float) -> void:
 			break
 
 
+## What two computers must agree on, beside what world_data() has.
+func net_state() -> Array:
+	return [perks.duplicate(true), spark_wait.map(func(t): return snappedf(t, 0.01)), sparks.size(), striker.state()]
+
+
 # --- What is saved ------------------------------------------------------------------------
 
 ## The squad's level, what the forge holds towards the next, and the markers, as plain values for the world save.
@@ -751,12 +685,14 @@ func set_world_data(d: Dictionary) -> void:
 
 ## Player i's perks, for the character save.
 func perks_data(i: int) -> Dictionary:
-	return {"perks": (perks[i] as Array).duplicate()}
+	return {"perks": (perks[i] as Array).duplicate(), "trees": Perks.TREES_NOW}
 
 
 func set_perks_data(i: int, d: Dictionary) -> void:
 	if d.get("perks") is Array:
-		perks[i] = Perks.clean(d["perks"])
+		perks[i] = Perks.kept(d)
+		if Perks.given_back(d):
+			back.append(i)
 
 
 # --- Looks only ---------------------------------------------------------------------------
@@ -880,12 +816,12 @@ func _draw_over(ci: Node2D) -> void:
 			continue
 		var feet: Vector2 = players[i].global_position + Vector2(0, FEET)
 		ItemArt.draw(ci, "level_up", ((feet / UNIT).floor() - ItemArt.origin("level_up")) * UNIT, UNIT, Color.WHITE, clampi(int(float(r["t"]) * 10.0), 0, 7))
-	# Sharp: the tip of a glinting weapon twinkles, a pale gold cross that flares into a small star about once a
+	# Hot Streak at its most: the tip of the weapon twinkles, a pale gold cross that flares into a small star about once a
 	# second (slow, and never a glow): the Art builder's "sharp_glint" (art/roles), at 6 frames a second. If the
 	# picture is missing, a cross drawn here stands in.
 	for i in players.size():
 		var p = players[i]
-		if not glinting(i) or not is_instance_valid(p) or p.is_down or not p.armed() or not p.has_method("_tip_world"):
+		if not striker.glinting(i) or not is_instance_valid(p) or p.is_down or not p.armed() or not p.has_method("_tip_world"):
 			continue
 		var at: Vector2 = (p._tip_world() / UNIT).floor()
 		var beat := fmod(clock * 1.1 + float(i) * 0.37, 1.0)

@@ -182,12 +182,6 @@ func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_by = Threat.dealer
 
 
-func expose(time: float) -> void:
-	for p in [self] + parts:
-		if is_instance_valid(p):
-			p.exposed_left = maxf(p.exposed_left, time)
-
-
 # --- Its way ----------------------------------------------------------------------------------------------------
 
 ## Adds to the way: from its end through each of these places, a point every STEP.
@@ -294,6 +288,11 @@ func _go(speed_now: float, delta: float) -> bool:
 	return gone >= goal - 0.01
 
 
+## (Its weave over the ground is its walk: an Achilles Heel slows that. The burst, the spit and its way under do not.)
+func walk_share() -> float:
+	return 1.0 - heel_much if heel_left > 0.0 else 1.0
+
+
 func _act(delta: float) -> void:
 	match mode:
 		"under":
@@ -313,14 +312,14 @@ func _act(delta: float) -> void:
 				_do("weave")
 				_hop()
 		"weave":
-			if _go(WEAVE_SPEED, delta):
+			if _go(WEAVE_SPEED * walk_share(), delta):
 				hops -= 1
 				if hops > 0:
 					_hop()
 				else:
 					_dive_off()
 		"off":
-			if _go(WEAVE_SPEED, delta):
+			if _go(WEAVE_SPEED * walk_share(), delta):
 				_do("under")
 		"follow":
 			_follow(delta)
@@ -342,7 +341,6 @@ func _act(delta: float) -> void:
 			if mode_t >= SPIT_TELL:
 				_spit()
 				_do("open")
-				open_for(SPIT_OPEN)
 		"open":
 			mouth = 0.0
 			look = "roar" if mode_t < 0.35 else "head"

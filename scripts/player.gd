@@ -1501,7 +1501,7 @@ func arrow_hit(a, e) -> void:
 		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and roles != null:
-		roles.finisher(self, [e])
+		roles.finisher(self, [e], a)
 	if a.heavy and not copied:
 		shake = maxf(shake, float(MOVES["heavy_shot"].get("shake", 6.0)))
 	# Runes belong to the bow that loosed it: an arrow still in the air when you
@@ -1685,7 +1685,7 @@ func _bolt_hit(a, e) -> void:
 		hits.append_array(_bolt_burst(a, at, {e.get_instance_id(): true}))
 	# A staff's finisher is the last cast of its chain: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and a.rune == "" and not a.quiet and roles != null:
-		roles.finisher(self, hits)
+		roles.finisher(self, hits, a)
 	# Runes belong to the staff that cast it, and a spray counts once.
 	if a.stamp != weapon_stamp or a.rune != "" or a.quiet:
 		return
@@ -1702,6 +1702,8 @@ func _bolt_spent(a) -> void:
 		var hits := _bolt_burst(a, a.global_position, {})
 		if not hits.is_empty() and a.stamp == weapon_stamp and a.rune == "" and not a.quiet:
 			var first: Vector2 = hits[0].global_position
+			if a.finisher and float(a.copy) <= 0.0 and roles != null:
+				roles.finisher(self, hits, a)
 			if float(a.copy) <= 0.0:
 				_hit_refund()
 				_overflow_refund()
@@ -3864,15 +3866,12 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			knock *= EnemyScript.HIT_PUSH
 	if "pressed" in e:
 		e.pressed = EnemyScript.PRESSED
-	# The Striker's perks that change what this hit is worth (Sharp, Execution): only your own finisher's. A melee
+	# The role trees' perks that change what this hit is worth: only your own (a ghost's and a rune's are not). A melee
 	# finisher is told by `finishing`; an arrow or a bolt carries whether it is one.
-	var boosted := {"times": 1.0, "execution": false}
-	if roles != null and not ghost:
-		var fin: bool = finishing if shot == null else (bool(shot.finisher) and str(shot.rune) == "" and not ("quiet" in shot and bool(shot.quiet)))
-		boosted = roles.boost(self, e, fin)
-		dmg *= float(boosted["times"])
-		if shot == null or str(shot.rune) == "":
-			dmg *= 1.0 + roles.more(self, e)      # (what the perks add, a fifth at most)
+	var mine: bool = roles != null and not ghost and (shot == null or str(shot.rune) == "")
+	var fin: bool = mine and (finishing if shot == null else (bool(shot.finisher) and not ("quiet" in shot and bool(shot.quiet))))
+	if mine:
+		dmg *= roles.worth(self, e, fin)
 	# An epic main part's element (version 121): "of Stone" hits what carries a shield harder, "of Wind" what flies.
 	if float(weapon.get("vs_shield", 0.0)) > 0.0 and e.has_method("carries_shield") and e.carries_shield():
 		dmg *= 1.0 + float(weapon["vs_shield"])
@@ -3900,22 +3899,21 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			Sfx.play(self, "finisher", -3.0, 1.5)
 			_word_up("WEAK POINT!", col)
 			_apply_elements(e, dmg * (1.0 + bonus))
-			if roles != null and not ghost:
-				roles.landed(self, e, true, boosted, was_hp)
+			if mine:
+				roles.landed(self, e, true, fin, was_hp)
 			return
 	# An arrow carries its bow's luck with it (`shot` is the arrow): the weapon in
 	# the hand may have changed while it flew.
 	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05)) + _gift("crit")
 	var crit_times := float(shot.crit_damage) if shot != null else float(weapon.get("crit_damage", 1.5))
+	if mine:
+		crit_chance += roles.crit_more(self, e, shot)      # (Punish)
 	var crit := Sim.chance() < crit_chance
-	# Punish, the Striker's signature perk: your own hit on an Open enemy always crits (a ghost's hit is not yours).
-	if not ghost and roles != null and roles.punishes(self, e):
-		crit = true
 	var final := dmg * (crit_times if crit else 1.0)
 	e.take_hit(final, kdir, knock, crit, GHOST_COLOR if ghost else weapon.get("hit_color", Color.WHITE), stun, freeze)
-	# (Expose and Execution, once it has landed.)
-	if roles != null and not ghost:
-		roles.landed(self, e, crit, boosted, was_hp)
+	# (Hot Streak, Achilles Heel and Execution, once it has landed.)
+	if mine:
+		roles.landed(self, e, crit, fin, was_hp)
 	# A spark where the blade lands, thrown the way the hit goes.
 	var spark_at: Vector2 = e.global_position - kdir * float(e.radius) * 0.4
 	var spark: Node2D = null
@@ -4028,14 +4026,12 @@ func lab_changed() -> void:
 func on_kill(where: Vector2 = Vector2.INF) -> void:
 	last_kill_pos = where if where != Vector2.INF else global_position
 	_trigger("kill", [])
-	if roles != null:
-		roles.killed(self)      # (Kill Rush)
 
 
-## A dodge charge back now, if one is spent (Kill Rush, a Striker's perk).
-func dodge_back() -> void:
+## The dodge back now, all of it (a Striker's Third Wind, a Warden's Tempered).
+func dodge_full() -> void:
 	if dodge_charges < dodge_most():
-		dodge_charges += 1
+		dodge_charges = dodge_most()
 		dodge_refill = 0.0
 		dodge_back_at = game_time
 
@@ -5445,8 +5441,8 @@ func _dealt() -> void:
 
 
 ## Can an attack hurt this player now? Not while they are untouchable (enemies ask before they strike). An attack
-## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is, may be
-## Open for it (Close Call, a Striker's perk).
+## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is (Close Call, a
+## Striker's perk).
 func can_be_hit(by = null) -> bool:
 	if invuln <= 0.0:
 		return true
@@ -5501,7 +5497,6 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 		amount = roles.tempered(self, amount)     # (Tempered: no more than a third of your health)
 	hp -= amount
 	if roles != null:
-		roles.was_hit(self)      # (Sharp loses its glint)
 		roles.paid(self, amount)      # (Payback fills)
 	meters.hurt()
 	invuln = 0.8
@@ -5532,7 +5527,6 @@ func take_share(amount: float) -> void:
 	hp -= amount
 	hurt_flash = 0.12
 	if roles != null:
-		roles.was_hit(self)
 		roles.paid(self, amount)
 	if hp <= 0.0:
 		_fall()

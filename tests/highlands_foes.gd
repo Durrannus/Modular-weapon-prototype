@@ -701,7 +701,6 @@ func _goblin() -> void:
 	p.reset_physics_interpolation()
 	await _wait(func(): return w.mode == "rest", 60)
 	_check(p.hp == p.max_hp, "the chop misses a player who got behind it")
-	_check(w.open_left > 0.0, "and a chop that hit nobody leaves it open")
 	# Four of them at one player: at most CROWD chop at once, the others go round to the sides.
 	await _reset()
 	p.unhurt = true
