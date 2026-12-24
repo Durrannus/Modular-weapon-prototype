@@ -110,6 +110,9 @@ func _physics_process(delta: float) -> void:
 		wall = get_world_2d().direct_space_state.intersect_ray(q)
 		if not wall.is_empty():
 			reach = from.distance_to(wall["position"])
+	# A friend a rune's own arrow flies over (a Volley's, a Snipe's) is caught in it: a Mender's Mending Runes.
+	if rune in ["volley", "snipe"] and is_instance_valid(shooter):
+		shooter._rune_along(from, from + dir * reach, half_width)
 	# Every enemy its line passes through before that, nearest first.
 	var found: Array = []
 	for e in get_tree().get_nodes_in_group("enemies"):

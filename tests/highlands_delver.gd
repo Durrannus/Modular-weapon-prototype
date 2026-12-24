@@ -257,7 +257,7 @@ func _recall() -> void:
 	await _frames(1)
 	p.input.interact_pressed = false
 	await _frames(100)
-	g.levels.was_hit(p)
+	g.gear.struck(p, null)
 	await _frames(100)
 	p.input.interact_held = false
 	await _frames(2)

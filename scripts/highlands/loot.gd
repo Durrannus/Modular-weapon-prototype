@@ -1726,11 +1726,10 @@ func purse_rect(i: int) -> Rect2:
 		# The new look (version 92): the coins are on the health plate. Since version 135 (the menus kit's HUD) on the
 		# row under the health bar and its meter, after the level: "LEVEL 4  (coin) 24".
 		var lv = game.levels if game != null and "levels" in game else null
-		var more: float = float(lv.bar_extra(i)) if lv != null else 0.0
 		var x := MARGIN + Hud.NUMBER_X - 2.0
 		if lv != null:
 			x = roundf(float(lv.level_end()) + 9.0)
-		return Rect2(x, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
+		return Rect2(x, 30.0 + Hud.row_drop(players[i]), w - 1.0, 12.0)
 	if not held.is_empty():
 		w += 5.0 + 17.0 * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0

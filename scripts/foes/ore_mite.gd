@@ -76,8 +76,6 @@ func _fight(delta: float) -> Vector2:
 						break
 			if mode_t <= 0.0:
 				_set_mode("rest", REST)
-				if not bitten:
-					open_for(REST)
 			return snap_dir * SNAP_SPEED
 		"rest":
 			if mode_t <= 0.0:

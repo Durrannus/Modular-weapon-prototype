@@ -40,9 +40,9 @@ const TREE := {
 
 ## The perks that do something in this version of the game, a tree a line. Nobody can spend a point on any other.
 const BUILT := [
-	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "unbroken",
-	"punish", "close_call", "flank", "keep_the_chain", "execution",
-	"kindle",
+	"challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken",
+	"punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution",
+	"kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes",
 	"ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge",
 ]
 
@@ -179,6 +179,25 @@ static func clean(list) -> Array:
 			if known(id) and not (id in out):
 				out.append(id)
 	return out
+
+
+## The trees as they are now. A character saved before them (version 160 and older) has perks of the old trees, some of
+## which are gone and all of which do something else: they get every point back, once, free (Claude's choice).
+const TREES_NOW := 2
+
+
+## The perks a saved character still has.
+static func kept(d: Dictionary) -> Array:
+	return clean(d.get("perks")) if _now(d) else []
+
+
+## Does this saved character have points coming back?
+static func given_back(d: Dictionary) -> bool:
+	return not _now(d) and d.get("perks") is Array and not (d["perks"] as Array).is_empty()
+
+
+static func _now(d: Dictionary) -> bool:
+	return (d.get("trees") is int or d.get("trees") is float) and int(d["trees"]) >= TREES_NOW
 
 
 ## The perks that are awake in a world whose forge is at `level`: the first so many, in the order they were learnt.

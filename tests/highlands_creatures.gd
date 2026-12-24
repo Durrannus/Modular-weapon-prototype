@@ -217,14 +217,14 @@ func _boar() -> void:
 	_check(t >= 0, "the charge hurts whoever it meets")
 	_check(p.hurt_vel.length() > 300.0 or t < 0, "and throws them")
 	await _wait(func(): return b.mode in ["recover", "dazed", "trot"], 90)
-	# Out of the way: it misses, and stands Open a moment.
+	# Out of the way: it misses, and stands a moment.
 	await _reset()
 	b = _put("boar", Vector2(240, 0))
 	await _wait(func(): return b.mode == "charge", 400)
 	p.global_position += Vector2(0, 140)
 	p.reset_physics_interpolation()
 	t = await _wait(func(): return b.mode in ["recover", "dazed"], 120)
-	_check(t >= 0 and b.is_open(), "a boar that misses stands Open a moment")
+	_check(t >= 0, "a boar that misses stands a moment")
 	# It does not stop for blows while it paws.
 	await _reset()
 	b = _put("boar", Vector2(200, 0))

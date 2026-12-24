@@ -115,16 +115,10 @@ func _fight(delta: float) -> Vector2:
 func _chop() -> void:
 	Sfx.play(self, "swing", -7.0, 1.2)
 	Sounds.foe(self, "attack")
-	var missed := true
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position
 		if rel.length() < REACH + 8.0 and absf(facing.angle_to(rel)) <= CHOP_ARC:
-			if p.can_be_hit(self):
-				missed = false
 			p.take_damage(CHOP, global_position, self)
-	# A chop that hit nobody: it is Open (the Striker's word) while the cleaver is on the ground.
-	if missed:
-		open_for(REST + CHOP_TIME)
 
 
 ## A hit while the cleaver is up spoils the chop.

@@ -72,9 +72,7 @@ func _physics_process(delta: float) -> void:
 	_tick_stagger(delta)
 	flash = maxf(flash - delta, 0.0)
 	hit_anim += delta
-	exposed_left = maxf(exposed_left - delta, 0.0)
-	open_left = maxf(open_left - delta, 0.0)
-	challenge_rest = maxf(challenge_rest - delta, 0.0)
+	heel_left = maxf(heel_left - delta, 0.0)
 
 
 func apply_stun(_duration: float) -> void:
@@ -101,17 +99,19 @@ func stagger_break(time: float) -> void:
 		super.stagger_break(time)
 
 
-func is_open() -> bool:
-	return whole.is_open() if whole != null and whole != self else super.is_open()
+func stunned() -> bool:
+	return whole.stunned() if whole != null and whole != self else super.stunned()
 
 
-func expose(time: float) -> void:
+func heel(much: float, time: float) -> void:
 	if whole != null and whole != self:
-		whole.expose(time)
+		whole.heel(much, time)
+	else:
+		super.heel(much, time)
 
 
-func challenge(by, time: float, rest := 0.0, say := true) -> bool:
-	return whole.challenge(by, time, rest, say) if whole != null and whole != self else super.challenge(by, time, rest, say)
+func challenge(by, time: float, say := true) -> bool:
+	return whole.challenge(by, time, say) if whole != null and whole != self else super.challenge(by, time, say)
 
 
 func _apply_damage(dmg: float, crit: bool, num_color: Color) -> void:

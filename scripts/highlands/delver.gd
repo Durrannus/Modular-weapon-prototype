@@ -306,7 +306,7 @@ func _may_call(i: int) -> bool:
 
 func _tick_recall(i: int, delta: float) -> void:
 	var p = players[i]
-	if not is_instance_valid(p) or not _may_call(i) or (float(calls[i]) >= 0.0 and float(game.levels.calm[i]) < float(calls[i]) - 0.1):
+	if not is_instance_valid(p) or not _may_call(i) or (float(calls[i]) >= 0.0 and float(game.gear.kits[i].calm) < float(calls[i]) - 0.1):
 		calls[i] = -1.0
 		return
 	if float(calls[i]) < 0.0:

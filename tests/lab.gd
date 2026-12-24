@@ -177,7 +177,7 @@ func _search() -> void:
 	for row in Lab.rows:
 		if row["page"] in ["Forge guardian", "Rattlecrown", "Shale Wyrm"] or (row["page"] == "Levelling" and str(row["label"]).to_lower().contains("boss")) or str(row["id"]) in ["meters:FOCUS_BOSS", "meters:FORCE_BOSS", "meters:FORCE_BLOW", "threat:START_BOSS", "threat:BOSS_TURNS"] or str(row["group"]) in ["The forge guardian", "The Shale Wyrm"]:
 			boss.append(row["id"])
-	_check(_ids(Lab.find("boss")) == boss and "levels:CHALLENGE_BOSS_TIME" in boss, "boss finds the forge guardian's page, Rattlecrown's, the Shale Wyrm's, what Challenge does to a boss, and what a boss does to Focus and Force, their sounds, and when a boss turns to somebody")
+	_check(_ids(Lab.find("boss")) == boss and "warden:TAUNT_BOSS" in boss, "boss finds the forge guardian's page, Rattlecrown's, the Shale Wyrm's, what Challenge does to a boss, and what a boss does to Focus and Force, their sounds, and when a boss turns to somebody")
 	# Every number is found by its own page, group and name, and what is found
 	# comes in the lab's own order.
 	for row in Lab.rows:
