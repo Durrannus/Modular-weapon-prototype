@@ -74,6 +74,7 @@ func run() -> void:
 		g.events.on = false
 	Snow.FALL = 0
 	LandLight.fixed = 0.0
+	b._put_lab()
 	b._player().knocked_out.connect(func(_p): b.falls += 1)
 	await b._clear_cards()
 	await b._close_screens()
@@ -187,6 +188,10 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	if not b.dbg.equip(0, b.lined(w["data"])):
 		b._fail("the game would not take the weapon %s" % str(b.lined(w["data"])))
 		return
+	if OS.get_environment("DUEL_DRESS") == "1":          # (the armour set of the weapon's own metal; tin's under a tin weapon)
+		b._dress(str(w["kind"]), str(w["metal"]))
+	elif OS.has_environment("BOT_ARMOUR"):
+		b._dress(str(w["kind"]))
 	b.dbg.heal(0)
 	b.dbg.teleport(0, spot)
 	b._skip = 3
@@ -241,9 +246,13 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	# Hits on the enemy itself (each fall of its health is one blow landing), the biggest single loss of the player's.
 	var last := [max_hp]
 	var eid: int = e.get_instance_id()          # (the lambdas hold its id, not the node: it is freed when it dies)
+	var from_frame := Engine.get_physics_frames()
+	r["shield_s"] = -1.0          # (a shield's break: seconds from the start of the duel, -1 = never or no shield)
 	var watch := func() -> bool:
 		var en = instance_from_id(eid)
 		var alive: bool = en != null and is_instance_valid(en) and not en.dead
+		if alive and float(r["shield_s"]) < 0.0 and en.get("broken") == true:
+			r["shield_s"] = float(Engine.get_physics_frames() - from_frame) / float(Engine.physics_ticks_per_second)
 		if alive and float(en.hp) < float(last[0]):
 			r["hits"] = int(r["hits"]) + 1
 			last[0] = float(en.hp)

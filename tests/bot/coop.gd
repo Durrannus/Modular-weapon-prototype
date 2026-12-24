@@ -388,8 +388,15 @@ func _fight_together() -> void:
 	var pack = g.foes.packs[gr["i"]]
 	var hp2 := [float(p2.hp), 0.0]
 	var tick := [0]
+	var aimed := [0, 0]          # (foe-ticks spent after player one, after player two: who the enemies go for)
+	var p1 = g.players[0]
 	var drive := func() -> bool:
 		tick[0] += 1
+		for e in pack.living():
+			if e.get("target") == p1:
+				aimed[0] += 1
+			elif e.get("target") == p2:
+				aimed[1] += 1
 		if float(p2.hp) < float(hp2[0]):
 			hp2[1] = float(hp2[1]) + float(hp2[0]) - float(p2.hp)
 		hp2[0] = float(p2.hp)
@@ -413,8 +420,9 @@ func _fight_together() -> void:
 	var r: Dictionary = await b._brawl("sword", func(): return pack.living(), 150.0, false, drive)
 	pad2.let_go()
 	facts["fight"] = {"end": r["end"], "seconds": r["seconds"], "kills": r["kills"], "foes": r["foes"], "taken_one": r["taken"],
-		"taken_two": hp2[1], "two_down": bool(p2.is_down)}
+		"taken_two": hp2[1], "two_down": bool(p2.is_down), "aimed_one": aimed[0], "aimed_two": aimed[1]}
 	var how := {"won": "won", "fell": "player one fell", "time": "ran out of time", "unreached": "could not reach them"}
+	b._note("the enemies went after player one %d%% of the time" % roundi(100.0 * aimed[0] / maxf(1.0, aimed[0] + aimed[1])))
 	b._note("%s in %.0f s: %d of %d goblins beaten; player one lost %.0f health, player two %.0f%s" % [
 		how.get(r["end"], r["end"]), r["seconds"], r["kills"], r["foes"], r["taken"], hp2[1], " (player two went down)" if p2.is_down else ""])
 	if r["end"] == "time" or r["end"] == "unreached":

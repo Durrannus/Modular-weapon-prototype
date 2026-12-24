@@ -33,6 +33,7 @@ const Recipes := preload("res://tests/bot/recipes.gd")
 const Long := preload("res://tests/bot/long.gd")
 const Pics := preload("res://tests/bot/pics.gd")
 const Duels := preload("res://tests/bot/duels.gd")
+const AiMind := preload("res://tests/bot/ai_mind.gd")
 const Coop := preload("res://tests/bot/coop.gd")
 const Seeds := preload("res://tests/bot/seeds.gd")
 const Goals := preload("res://tests/bot/goals.gd")
@@ -97,6 +98,9 @@ var rc: Recipes
 var long_hours := 0.0               # BATCH 6 (long.gd): the overnight long run, this many hours of real time
 var lr: Long
 var pics_mode := false            # BATCH 7 (pics.gd): the same pictures in every version, to compare two
+var weapon_label := ""            # the weapon in hand, in words (the AI player is told it)
+var ai_drunk := 0                  # potions the AI player ordered drunk
+var ai_fights := 0
 var duels_mode := false           # BATCH 8 (duels.gd): one enemy against one weapon, every pairing: the balance numbers
 var du: Duels
 var co: Coop
@@ -1155,6 +1159,17 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 	# of his spin, keeps the dodge for the blows that cannot be walked from (his grab, a ring with no time, a hound's
 	# lunge), goes round a brute's shield, steps off a spike trap that wakes and out from under falling scrap.
 	var smart := OS.get_environment("BOT_STYLE") == "smart"
+	var ai = null
+	if OS.get_environment("BOT_STYLE") == "ai":
+		ai_fights += 1
+		var base_dir := OS.get_environment("AI_DIR")
+		OS.set_environment("AI_DIR", base_dir.path_join("fight_%d" % ai_fights))
+		ai = AiMind.new(self)
+		OS.set_environment("AI_DIR", base_dir)
+		drink_at = -1.0                # (the AI drinks when it says so)
+		ai_drunk = 0
+	var ai_took := 0.0
+	var ai_dealt := 0.0
 	var flee := Vector2.ZERO
 	var flee_t := 0.0
 	var round_dir := 1.0
@@ -1278,6 +1293,15 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 		var dist := to.length()
 		if OS.has_environment("BOT_TRACE") and int(t * 60.0) % 600 == 0:
 			print("BOT TRACE t=%.0f living=%d target=%s%s d=%.0f hp=%.0f/%.0f mode=%s me=%s" % [t, living.size(), target.kind, " (elite)" if target.elite else "", dist, target.hp, target.max_hp, str(target.get("mode")), Nav.tile_of(at)])
+		if ai != null:
+			var took := taken - ai_took
+			ai_took = taken
+			var dn := dealt - ai_dealt
+			ai_dealt = dealt
+			if ai.tick(p, g, living, t, dt, keep, took, dn, _hurt_by() if took > 0.0 else ""):
+				end = "ai_quit"
+				break
+			continue
 		# Danger first: something near winding up its blow.
 		dodge_cd -= dt
 		evade_t -= dt
@@ -1505,16 +1529,20 @@ func _brawl(weapon: String, foes_of: Callable, limit: float, topped: bool, on_ti
 			rune_cd = 3.0
 	pad.release(JOY_BUTTON_X)
 	pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+	pad.release(JOY_BUTTON_A)
 	pad.walk(Vector2.ZERO)
 	pad.aim(Vector2.ZERO)
+	if ai != null:
+		drunk += ai_drunk
+		ai.finish(end, "after %.0f s; you took %.0f in all, dealt %.0f; %d potions drunk" % [t, taken, dealt, drunk])
 	var kills := 0
 	for e in seen.keys():
 		if float(seen[e]) <= 0.0:
 			kills += 1
 	return {"end": end, "seconds": t, "press_ins": press_ins, "kills": kills, "foes": seen.size(), "taken": taken, "dealt": dealt,
 		"hp_left": float(p.hp), "max_hp": float(p.max_hp), "dodges": dodges, "runes": runes, "real_dodges": real_dodges,
-		"empty_a": empty_a, "empty_by": empty_by, "dodged_by": dodged_by, "style": "careful" if careful else "quick",
-		"refill": float(p.get_script().DODGE_REFILL), "potions": drunk}
+		"empty_a": empty_a, "empty_by": empty_by, "dodged_by": dodged_by, "style": ("ai" if ai != null else ("smart" if smart else ("careful" if careful else "quick"))),
+		"refill": float(p.get_script().DODGE_REFILL), "potions": drunk, "moments": ai.moments if ai != null else 0}
 
 
 func _boss_node():
@@ -1565,6 +1593,15 @@ func _hurt_by() -> String:
 ## start: straight into his room, health full.
 func _sim() -> void:
 	dbg = Debug.new(_game())
+	_put_lab()
+	_player().knocked_out.connect(func(_p): falls += 1)
+	await _clear_cards()
+	await _close_screens()
+	await _sim_on()
+
+
+## The lab numbers of `set=` put in force (the boss simulator and the duels).
+func _put_lab() -> void:
 	for one in sim_set:
 		var at: String = one.get_slice("=", 0)
 		Lab.setup()
@@ -1573,9 +1610,9 @@ func _sim() -> void:
 			print("BOT    %s is %s" % [at, one.get_slice("=", 1)])
 		else:
 			print("BOT    THE LAB HAS NO NUMBER " + at)
-	_player().knocked_out.connect(func(_p): falls += 1)
-	await _clear_cards()
-	await _close_screens()
+
+
+func _sim_on() -> void:
 	if sim_all:
 		var all: Array = Debug.test_weapons()
 		if not sim_kinds.is_empty():
@@ -1595,6 +1632,7 @@ func _sim() -> void:
 					break
 				_dress(str(w["kind"]))
 				_note("weapon: %s (damage %s)" % [w["name"], str(_player().weapon.get("damage", "?"))])
+				weapon_label = "%s (%s)" % [w["name"], {"sword": "close up, sword", "hammer": "close up, hammer", "bow": "from range, bow: shots", "staff": "from range, staff: bolts, uses mana"}.get(str(w.get("kind", "")), str(w.get("kind", "")))]
 				await _boss(topped, w["kind"], w)
 				_end()
 		return
@@ -1611,11 +1649,12 @@ func _sim() -> void:
 
 ## BOT_ARMOUR (a measurement): a whole set put on, scrap, tin, copper or bronze (the bronze helm of the weapon's kind, the
 ## cuirass and legplates for a sword or hammer, else the scale coat and leggings), or none.
-func _dress(kind: String) -> void:
-	if not OS.has_environment("BOT_ARMOUR"):
+func _dress(kind: String, set := "") -> void:
+	if set == "" and not OS.has_environment("BOT_ARMOUR"):
 		return
 	var g = _game()
-	var set := OS.get_environment("BOT_ARMOUR")
+	if set == "":
+		set = OS.get_environment("BOT_ARMOUR")
 	for slot in ["head", "body", "legs"]:
 		g.gear.take_off(0, slot)
 	var near: bool = kind in ["sword", "hammer"]

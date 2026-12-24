@@ -14,6 +14,81 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Save := preload("res://scripts/save.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
+const AiMind := preload("res://tests/bot/ai_mind.gd")
+
+## For the AI player (ai_mind.gd asks these of whoever runs the fight).
+const WINDUPS := ["crack", "tell", "to_spit", "rise", "to_weave"]
+const STRIKES := {"burst": 0.0, "weave": 0.0, "follow": 0.0}
+var weapon_label := ""
+var ai_drunk := 0
+var ai_fights := 0
+var pad = null
+var cur_w = null
+
+
+func _boss_node():
+	return cur_w
+
+
+## The AI keeps inside the round: walking out of it ends the fight.
+func ai_home() -> Array:
+	return [g.deep.home, g.deep.IN * 32.0]
+
+
+func ai_hidden(e) -> bool:
+	return e == cur_w and is_instance_valid(e) and float(e._at(e.gone).z) <= -8.0
+
+
+func ai_dangers(at: Vector2) -> Array:
+	var out: Array = []
+	if cur_w == null or not is_instance_valid(cur_w):
+		return out
+	for m in cur_w.marks:
+		if not is_instance_valid(m):
+			continue
+		var d: Vector2 = m.global_position - at
+		if "reach" in m:
+			out.append("red ring on the floor %.1f tiles %s of you, %.1f tiles across (something lands there)" % [d.length() / 32.0, AiMind.compass(d), float(m.reach) * 2.0 / 32.0])
+		else:
+			out.append("the floor is cracking %.1f tiles %s of you (it bursts up there)" % [d.length() / 32.0, AiMind.compass(d)])
+	return out
+
+
+## The AI's controller in this fight: the same calls as tests/bot/pad.gd, put straight into the player's input.
+class Keys:
+	var p
+	var held := {}
+	func _init(player) -> void:
+		p = player
+	func step() -> void:
+		p.input.attack_pressed = false
+		p.input.dash_pressed = false
+		p.input.ability_pressed[0] = false
+	func walk(v: Vector2) -> void:
+		p.input.move = v.limit_length(1.0)
+	func aim(v: Vector2) -> void:
+		if v.length() > 0.01:
+			p.input.stick_aim = v.normalized()
+	func hold(b) -> void:
+		var first := not held.has(b)
+		held[b] = true
+		if b == JOY_BUTTON_X:
+			p.input.attack_held = true
+			if first:
+				p.input.attack_pressed = true
+		elif b == JOY_BUTTON_A:
+			if first:
+				p.input.dash_pressed = true
+		elif b == JOY_BUTTON_RIGHT_SHOULDER:
+			p.input.ability_held[0] = true
+			if first:
+				p.input.ability_pressed[0] = true
+	func release(b) -> void:
+		held.erase(b)
+		if b == JOY_BUTTON_X:
+			p.input.attack_held = false
+		elif b == JOY_BUTTON_RIGHT_SHOULDER:
+			p.input.ability_held[0] = false
 
 const REACH := {"sword": [30.0, 56.0, 78.0], "hammer": [30.0, 58.0, 82.0], "bow": [120.0, 190.0, 300.0], "staff": [110.0, 170.0, 270.0]}
 const SLOW_TO := 0.35                # seconds before it minds a warning
@@ -99,6 +174,7 @@ func _run() -> void:
 		for k in int(opt["each"]):
 			seed(1000 + k * 77 + int(opt.get("seed_add", "0")))
 			dbg.equip(0, w["data"])
+			weapon_label = "%s (%s)" % [w["name"], {"sword": "close up, sword", "hammer": "close up, hammer", "bow": "from range, bow: shots", "staff": "from range, staff: bolts, uses mana"}.get(str(w["kind"]), str(w["kind"]))]
 			await _frames(20)
 			var r: Dictionary = await _duel(w["kind"])
 			r["name"] = w["name"]
@@ -156,17 +232,56 @@ func _duel(kind: String) -> Dictionary:
 		hb.drink_wait = 0.0
 	var falls_at := fell_n
 	var used: float = p.ability_used[0]
+	cur_w = w
+	var ai = null
+	var ai_took := 0.0
+	var ai_how := ""
+	var ai_dealt := 0.0
+	var w_hp: float = w.hp
+	if OS.get_environment("BOT_STYLE") == "ai":
+		ai_fights += 1
+		var base := OS.get_environment("AI_DIR")
+		OS.set_environment("AI_DIR", base.path_join("fight_%d" % ai_fights))
+		ai = AiMind.new(self)
+		OS.set_environment("AI_DIR", base)
+		pad = Keys.new(p)
+		ai_drunk = 0
+		potions = -1 if potions < 0 else potions
 	while ticks < int(LIMIT * 60.0):
 		ticks += 1
 		if opt.has("crit"):
 			p.weapon["crit"] = float(opt["crit"])
-		_play(w, kind, ticks)
+		if ai != null:
+			pad.step()
+			var seen: Array = [w]
+			var parts: Array = []
+			for q in w.parts:
+				if is_instance_valid(q) and not q.immune and q.is_in_group("enemies"):
+					parts.append(q)
+			parts.sort_custom(func(x, y): return x.global_position.distance_to(p.global_position) < y.global_position.distance_to(p.global_position))
+			seen.append_array(parts.slice(0, 3))
+			if is_instance_valid(w) and not w.dead:
+				ai_dealt = maxf(w_hp - float(w.hp), 0.0)
+				w_hp = float(w.hp)
+			if ai.tick(p, g, seen, ticks / 60.0, 1.0 / 60.0, REACH[kind], ai_took, ai_dealt, ai_how):
+				end = "ai_quit"
+				break
+			var off: Vector2 = p.global_position - g.deep.home
+			if off.length() > (g.deep.IN - 2.0) * 32.0 and p.input.move.dot(off) > 0.0:
+				# (the pit's edge: no step further out; the fight is lost past it)
+				var o := off.normalized()
+				p.input.move = p.input.move - o * p.input.move.dot(o) - o * 0.4
+			ai_took = 0.0
+		else:
+			_play(w, kind, ticks)
 		await physics_frame
 		if p.hp < last - 0.01:
 			lost += last - p.hp
 			hits += 1
 			var how := "acid" if last - p.hp < 8.0 else ("breach" if w.mode == "burst" else "head")
 			by[how] = roundi(float(by.get(how, 0)) + last - p.hp)
+			ai_took += last - p.hp
+			ai_how = {"acid": "acid", "breach": "its burst from under the floor", "head": "its head running into you"}[how]
 		if p.dodge_started != seen_dodge:
 			seen_dodge = p.dodge_started
 			dodges += 1
@@ -176,7 +291,7 @@ func _duel(kind: String) -> Dictionary:
 		if p.is_down or fell_n > falls_at:
 			end = "fell"
 			break
-		if potions >= 0 and p.hp > 0.0 and p.hp < p.max_hp * float(opt.get("drink_at", "0.4")) and hb.drink_wait <= 0.0 and hb.bag.count("potion") > 0:
+		if ai == null and potions >= 0 and p.hp > 0.0 and p.hp < p.max_hp * float(opt.get("drink_at", "0.4")) and hb.drink_wait <= 0.0 and hb.bag.count("potion") > 0:
 			hb.bag.take("potion", 1)
 			hb.drink_wait = g.tools.POTION_WAIT
 			p.hp = minf(p.hp + p.max_hp * clampf(g.tools.POTION_HEAL, 0.0, 1.0), p.max_hp)
@@ -185,11 +300,16 @@ func _duel(kind: String) -> Dictionary:
 			end = "won"
 			break
 		if not d.fighting():
-			end = "left it"
+			end = "left it (%.1f tiles from the middle, down %s, wyrm there %s, stage %s)" % [p.global_position.distance_to(d.home) / 32.0, p.is_down, is_instance_valid(w), d.stage]
 			break
 		if not fair and p.hp < p.max_hp * 0.5:
 			p.hp = p.max_hp
 		last = p.hp
+	if ai != null:
+		drunk += ai_drunk
+		pad.release(JOY_BUTTON_X)
+		pad.release(JOY_BUTTON_RIGHT_SHOULDER)
+		ai.finish(end, "after %.0f s; you took %.0f in all; %d potions drunk" % [ticks / 60.0, lost, drunk])
 	_rest()
 	await _frames(300)
 	var left := 0.0
