@@ -803,6 +803,14 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 159 in short: six haircuts, one bronze chest and legs, armour takes less off (24 December)
+
+- **Six haircuts** when you make a character: he can be cropped, long or tied back as well as short, she can have a bob, long hair or a bun as well as the ponytail. A character you already have can change with Y (C on a keyboard) on "Who is playing?". Darren: *"Yeh haircuts too and can re do later"*, so they are stand-ins.
+- **One bronze chest and one pair of legs**, both only for guarding. The five helms are what you choose between. If you had the scale coat or the studded leggings, you have the cuirass or the legplates now.
+- **Armour takes much less off a hit:** a whole set 11% in tin, 15% in copper and 19% in bronze (it was 18, 30 and up to 45%). That early armour does less is Darren's; there is room for about fifteen sets.
+- **Both bosses hit less hard to match**, so they are as hard as they were in version 158.
+- It is under "Making your own character, and its name" and "Armour does less for each hit, and there is one bronze chest and legs".
+
 ## Version 158 in short: what you wear and wield decides a boss (24 December)
 
 Darren, 23 December: *"I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and of the other boss: *"Same with wyrm"*.
