@@ -79,6 +79,9 @@ const COLOURS := {
 const SNOW_COLOURS := {
 	LandMap.GRASS: "b6c0c4", LandMap.SCRUB: "8a96a8", LandMap.HEATH: "8a96a8", LandMap.WATER: "6a8a9c", LandMap.SCREE: "8a96a8",
 }
+## On the paper map (version 161, the Overseer: the land's edge "in brown rather than navy") the rock is brown ink
+## and the scree at its foot a paler one (Claude's colours). Snow keeps its own.
+const PAPER_COLOURS := { LandMap.ROCK: "6b4f36", LandMap.TIN: "6b4f36", LandMap.COPPER: "6b4f36", LandMap.SCREE: "8c7a60" }
 ## What the named places are called on the whole map.
 const PLACE_NAMES := {
 	"quarry": "Old Quarry", "watchpost": "Keeper's Watchpost", "roost": "Slinger Roost", "den": "Hound Den",
@@ -98,23 +101,29 @@ uniform sampler2D palette : filter_nearest;
 uniform sampler2D snow : filter_nearest;
 uniform bool all_seen = false;
 uniform bool clear_dark = false;
-// The whole map lies on paper (version 160): what nobody has seen is not drawn at all, and what has been seen ends in
-// two dots of dither, never cut off. `dots`: the screen's dots to a tile.
+// The whole map lies on paper (version 160): what nobody has seen is not drawn at all, and what has been seen fades
+// into the paper over FADE dots, never cut off (version 161). `dots`: the screen's dots to a tile.
 uniform bool on_paper = false;
 uniform float dots = 1.0;
-bool in_edge(vec2 uv) {
-	vec2 size = vec2(textureSize(seen, 0));
-	vec2 step_uv = 1.0 / (size * dots);
-	float share = 0.0;
-	for (int k = 0; k < 8; k++) {
-		float a = float(k) * 0.7853982;
-		vec2 way = vec2(cos(a), sin(a)) * step_uv;
-		share += (texture(seen, uv + way).r > 0.5 ? 1.0 : 0.0) + (texture(seen, uv + way * 2.0).r > 0.5 ? 1.0 : 0.0);
+uniform vec4 whole = vec4(0.0);      // (the lab's switch shows it all: the land's own edges, in tiles, fade then)
+const int FADE = 7;
+const float GRAIN[16] = { 0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0 };
+// How far this dot is from what nobody has seen: 0 beside it, 1 from FADE dots in.
+float inland(vec2 dot_at, vec2 size) {
+	if (all_seen) {
+		vec2 at = (dot_at + 0.5) / dots;
+		vec2 in_by = min(at - whole.xy, whole.zw - at) * dots;
+		return clamp(min(in_by.x, in_by.y) / float(FADE * 2), 0.0, 1.0);
 	}
-	share /= 16.0;
-	ivec2 at = ivec2(floor(uv * size * dots));
-	float grain = float(((at.x + at.y) % 2) * 2 + at.y % 2) / 4.0;
-	return share < 0.56 + 0.4 * grain;
+	for (int r = 1; r <= FADE; r++) {
+		for (int n = 0; n < 12; n++) {
+			float a = float(n) * 0.5235988;
+			if (texture(seen, (dot_at + 0.5 + vec2(cos(a), sin(a)) * float(r)) / (size * dots)).r < 0.5) {
+				return float(r - 1) / float(FADE);
+			}
+		}
+	}
+	return 1.0;
 }
 void fragment() {
 	int k = int(texture(TEXTURE, UV).r * 255.0 + 0.5);
@@ -124,8 +133,11 @@ void fragment() {
 	if (clear_dark && max(COLOR.r, max(COLOR.g, COLOR.b)) < 70.0 / 255.0) {
 		COLOR.a = 0.0;
 	}
-	if (on_paper && !all_seen && (!s || in_edge(UV))) {
-		COLOR.a = 0.0;
+	if (on_paper) {
+		vec2 size = vec2(textureSize(seen, 0));
+		vec2 dot_at = floor(UV * size * dots);
+		float grain = (GRAIN[(int(dot_at.y) % 4) * 4 + int(dot_at.x) % 4] + 0.5) / 16.0;
+		COLOR.a = s ? min(floor(inland(dot_at, size) * 4.0 + grain) / 4.0, 1.0) : 0.0;
 	}
 }
 """
@@ -220,6 +232,10 @@ func _ready() -> void:
 	# (Version 135: the small map is a little see-through, the unseen land and the rock left out: its own copy.)
 	corner_mat = mat.duplicate()
 	corner_mat.set_shader_parameter("clear_dark", true)
+	for k in PAPER_COLOURS:
+		pal.set_pixel(int(k), 0, Color(str(PAPER_COLOURS[k])))
+		pal.set_pixel(int(k), 1, Color(str(SNOW_COLOURS.get(k, PAPER_COLOURS[k]))))
+	mat.set_shader_parameter("palette", ImageTexture.create_from_image(pal))
 	corner_land.material = corner_mat
 	corner.add_child(corner_land)
 	corner_land.draw.connect(_draw_corner_land)
@@ -807,15 +823,18 @@ func layout() -> Array:
 	return [Rect2((a.position + (a.size - size) * 0.5).round(), size), src, scale]
 
 
-## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does).
-func close_words() -> String:
-	var words := "B: close" if Crafted.on_pad(players, 0) else "M: close"
-	return "Click: go there     " + words if lab_on() else words
+## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does). The
+## buttons' own pictures since version 161.
+func close_items() -> Array:
+	var out: Array = [["pad_b" if Crafted.on_pad(players, 0) else "key:M", "close"]]
+	if lab_on():
+		out.push_front(["mouse_left", "go there"])
+	return out
 
 
 func close_rect() -> Rect2:
-	var wide := maxf(ceilf(Crafted.Plain.width(close_words(), "text")) + 22.0, 70.0)
-	return Rect2(618.0 - wide, 3, wide, 18)
+	var wide := maxf(ceilf(Crafted.Plain.prompts_width(close_items())) + 26.0, 70.0)
+	return Rect2(618.0 - wide, 2, wide, 21)
 
 
 func _draw_screen() -> void:
@@ -845,6 +864,7 @@ func _draw_screen() -> void:
 	land.set_meta("src", src)
 	mat.set_shader_parameter("on_paper", true)
 	mat.set_shader_parameter("dots", scale)
+	mat.set_shader_parameter("whole", Vector4(map.region.position.x, map.region.position.y, map.region.end.x, map.region.end.y))
 	land.queue_redraw()
 	# The marks and the names go over it, on a child drawn after it.
 	var over := screen.get_node_or_null("Over") as Control
@@ -875,7 +895,7 @@ func _draw_over() -> void:
 	Crafted.plate(over, Rect2(22, 2, 170, 22), "Map of the Highlands")
 	var shut := close_rect()
 	Crafted.piece(over, "price_tag", shut)
-	Crafted.ink(over, shut.position + Vector2(0.0, 3.0), close_words(), "text", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, shut.size.x)
+	Crafted.prompts(over, shut.get_center() + Vector2(2.0, 0.0), close_items(), Crafted.INK)
 	if clock < note_until and note != "":
 		var wide := Crafted.Plain.width(note, "text") + 24.0
 		var r := Rect2(floorf((SCREEN.x - wide) * 0.5), 314, wide, 15)

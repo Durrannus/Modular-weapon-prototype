@@ -15,7 +15,7 @@
   "groove": {"size": [40, 12], "nine": [4, 4, 4, 4], "shadow": 0},
   "groove_fill": {"size": [38, 8], "nine": [3, 2, 3, 2], "shadow": 0},
   "groove_flash": {"size": [64, 28], "nine": [16, 0, 16, 0], "shadow": 0},
-  "map_frame": {"size": [92, 92], "nine": [17, 18, 14, 14], "shadow": 0},
+  "map_frame": {"size": [104, 104], "nine": [20, 20, 20, 20], "shadow": 0},
   "map_paper": {"size": [72, 72], "nine": [4, 4, 4, 4], "shadow": 0},
   "more_above": {"size": [9, 5], "nine": null, "shadow": 0},
   "more_below": {"size": [9, 5], "nine": null, "shadow": 0},

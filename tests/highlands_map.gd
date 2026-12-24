@@ -200,6 +200,14 @@ func _whole_map() -> void:
 	var p = g.players[0]
 	var at: Vector2 = p.global_position / TILE
 	_check(shown.has_point(at) and shown.has_point(Vector2(g.map.mouth)), "it shows the land that has been seen, with the player and the cave in it")
+	# (Version 161: on paper the rock is brown ink; the small map keeps its own colours.)
+	await process_frame
+	var ink: Image = (c.mat.get_shader_parameter("palette") as Texture2D).get_image()
+	var small_ink: Image = (c.corner_mat.get_shader_parameter("palette") as Texture2D).get_image()
+	for kind in [LandMap.ROCK, LandMap.TIN, LandMap.COPPER]:
+		var col: Color = ink.get_pixel(kind, 0)
+		_check(col.r > col.g and col.g > col.b, "land of kind %d is brown on the paper map (%s)" % [kind, col.to_html(false)])
+		_check(small_ink.get_pixel(kind, 0).to_html(false) == str(c.COLOURS[kind]), "and as it was on the small one")
 	var a: Rect2 = c.area()
 	# (While Pip is caged the whole map also takes in the Roost's smoke, far off: version 59. Without it:)
 	_check(c.smoke_tile() != Vector2.INF and shown.has_point(c.smoke_tile()), "while Pip is caged it takes in the Roost's smoke too")

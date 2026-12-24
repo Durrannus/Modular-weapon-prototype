@@ -105,11 +105,20 @@ static func _strength(id: String) -> float:
 	var bits := SwingBuild.found_bits(id)
 	if not bits.is_empty():
 		return float(SwingBuild.METALS[bits["metal"]]) * (1.0 + float(bits["roll"]))
+	return float(SwingBuild.METALS.get(metal_from(id), 0.0))
+
+
+## The metal the part of a remaking is of now ("tin_broadsword>bronze": "tin"), for the slip.
+static func metal_from(key: String) -> String:
+	var id := str(_split(key)[0])
+	var bits := SwingBuild.found_bits(id)
+	if not bits.is_empty():
+		return str(bits["metal"])
 	for m in SwingBuild.CRAFT_METALS:
 		for kind in SwingBuild.WEAPON_ORDER:
 			if id in SwingBuild.made_parts(kind, m):
-				return float(SwingBuild.METALS[m])
-	return 0.0
+				return str(m)
+	return ""
 
 
 static func _split(key: String) -> Array:

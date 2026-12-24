@@ -170,9 +170,11 @@ func far_words(place: Dictionary) -> String:
 	return "%d tiles %s" % [roundi(d.length()), WAYS[posmod(roundi(d.angle() / (PI / 4.0)), 8)]]
 
 
-## The foot of the sheet: what the buttons do.
-func hints() -> String:
-	return "A: go     Stick or d-pad: choose     B: stay" if Crafted.on_pad(stones.players, who) else "E or click: go     W, S: choose     Esc: stay"
+## The foot of the sheet: what the buttons do (their pictures since version 161).
+func hints() -> Array:
+	if Crafted.on_pad(stones.players, who):
+		return [["pad_a", "go"], ["stick_l", "choose"], ["pad_b", "stay"]]
+	return [["e", "go"], ["key:W", ""], ["key:S", "choose"], ["esc", "stay"]]
 
 
 func _draw_screen() -> void:
@@ -192,4 +194,4 @@ func _draw_screen() -> void:
 		if k == row:
 			var f := at.grow_individual(-1.0, -1.0, -1.0, -1.0)
 			root.draw_rect(f.grow(-0.75), Crafted.GOLD, false, 1.5)
-	Crafted.ink(root, Vector2(r.position.x + PAD, r.end.y - 23.0), hints(), "text", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, W - PAD * 2.0)
+	Crafted.prompts(root, Vector2(r.get_center().x, r.end.y - 18.0), hints())
