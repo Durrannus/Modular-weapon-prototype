@@ -430,6 +430,10 @@ func _no_anvil(g) -> void:
 	var inside := _find(yard.get_center(), 60, func(t): return yard.has_point(t) and g.homes.open(t))
 	_stand(p, (Vector2(inside) + Vector2(0.5, 0.5)) * TILE)
 	_check(g.stations.why_not(0, "field_anvil") == "Not in the Scrapyard." and g.stations.make(0, "field_anvil") == "Not in the Scrapyard.", "in the Scrapyard it says so (%s)" % g.stations.why_not(0, "field_anvil"))
+	g.stations.open(0, "hand")
+	_check(g.stations.screen.mark_of("field_anvil")[0] == "not here", "and its slip says \"not here\" at its foot, where it said nothing")
+	g.stations.screen.close()
+	await _frames(3)
 	# Ground a place keeps, and the cave's door: the same tiles, kept for the check.
 	_stand(p, _open_spot(g))
 	var here: Vector2i = g.homes.tile_of(p.global_position)

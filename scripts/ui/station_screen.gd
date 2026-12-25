@@ -435,7 +435,8 @@ func slip_name(key: String) -> String:
 	return str(stations.name_of(key)) + (" x%d" % int(r["n"]) if int(r.get("n", 1)) > 1 else "")
 
 
-## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red].
+## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red],
+## ["not here", red].
 func mark_of(key: String) -> Array:
 	if stations.has_it(who, key):
 		return ["have it", Crafted.INK2]
@@ -443,6 +444,8 @@ func mark_of(key: String) -> Array:
 		return ["not taught", Crafted.BAD]
 	if stations.why_not(who, key) == "":
 		return ["ready", Crafted.GOOD]
+	if stations.recipe(key).has("perk"):      # (the Field Anvil costs nothing: it is the place, or something after you)
+		return ["not now" if stations.game.fight_near(who) else "not here", Crafted.BAD]
 	return [need_mark(key), Crafted.BAD]
 
 
