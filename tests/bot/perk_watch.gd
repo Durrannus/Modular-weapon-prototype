@@ -101,6 +101,8 @@ class Blows:
 	var foe_ticks := 0               # Achilles Heel: enemy-ticks of living enemies seen ...
 	var heel_ticks := 0              # ... of them walking slowed by it
 	var heeled := 0                  # times a slow began
+	var boss_ticks := 0              # the same for a boss alone (Rattlecrown, the Wyrm)
+	var boss_heel := 0
 	var spark_taken: Array = [0, 0, 0, 0]   # the Mender's Sparks taken, by who took them (the nearest player when it went) ...
 	var spark_lost := 0              # ... and those that lay there until they went out
 	var drifted := 0                 # ... of them that moved (Drift) before they went
@@ -200,6 +202,11 @@ class Blows:
 			if w0 != null and w0 != e:
 				continue
 			foe_ticks += 1
+			var is_boss := str(e.get("kind")) in ["rattlecrown", "wyrm"]
+			if is_boss:
+				boss_ticks += 1
+				if float(e.heel_left) > 0.0:
+					boss_heel += 1
 			if float(e.heel_left) > 0.0:
 				heel_ticks += 1
 				if not e.has_meta("bot_heeled"):
@@ -260,6 +267,6 @@ class Blows:
 			"executed": executed, "close_calls": close_calls, "third_winds": winds, "finishers_hit": finishers, "streaks": streaks,
 			"hot_mean": hot_sum / float(maxi(ticks, 1)), "hot_full_share": float(hot_full) / float(maxi(ticks, 1)),
 			"payback": payback, "paybacks": paybacks, "taunts": taunts, "taunt_seconds": taunt_s, "rest_most": rest_most,
-			"sparks": sparks, "healed": healed.duplicate(), "heel_share": float(heel_ticks) / float(maxi(foe_ticks, 1)), "heeled": heeled,
+			"sparks": sparks, "healed": healed.duplicate(), "heel_share": float(heel_ticks) / float(maxi(foe_ticks, 1)), "heeled": heeled, "boss_heel_share": float(boss_heel) / float(maxi(boss_ticks, 1)),
 			"spark_taken": spark_taken.duplicate(), "spark_lost": spark_lost, "drifted": drifted, "mends": mends.duplicate(), "big_heals": big_heals.duplicate(),
 			"healed_a_minute": healed.map(func(h): return float(h) * 60.0 / maxf(s, 0.01))}
