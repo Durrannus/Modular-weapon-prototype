@@ -23,6 +23,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const Glow := preload("res://scripts/glow.gd")
 const Warn := preload("res://scripts/fx/warn.gd")
+const Warden := preload("res://scripts/highlands/warden.gd")
 const Sim := preload("res://scripts/sim.gd")
 
 var kind := "slime"
@@ -913,13 +914,14 @@ func _draw_over(ci: CanvasItem) -> void:
 
 
 ## The role trees' mark over its head, its bottom edge at y (the Art builder's first draft, art/roles/): CHALLENGED is a
-## ring in the scarf colour of the player it has turned on (the picture is white and grey, and takes that colour here).
+## ring in the Warden's pale bronze, as their own ring on the ground (the picture is white and grey, and takes the colour
+## here; never the player's own, which is a red for player 1, and red means danger).
 ## It blinks in its last half second, as a mark about to go does. Without the picture, a plain mark.
 func _draw_role_marks(ci: CanvasItem, y: float) -> void:
 	if challenge_left < 0.5 and int(challenge_left * 12.0) % 2 == 0:
 		return
 	var px := Art.PIXEL
-	var who: Color = Art.PLAYER_COLORS[int(challenged_by.index) % Art.PLAYER_COLORS.size()] if is_instance_valid(challenged_by) else Color("#e8e4bc")
+	var who: Color = Warden.PALE
 	if ItemArt.draw(ci, "challenged", Vector2(0, y) - ItemArt.origin("challenged") * px, px, who, int(Time.get_ticks_msec() / 1000.0 * 6.0)) == Vector2.ZERO:
 		ci.draw_rect(Rect2(-4.0 * px, y - 9.0 * px, 8.0 * px, 7.0 * px), Color("#19142a"))
 		ci.draw_rect(Rect2(-3.0 * px, y - 8.0 * px, 6.0 * px, 5.0 * px), who)

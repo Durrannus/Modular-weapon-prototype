@@ -21,6 +21,11 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const UNIT := Art.PIXEL
 const FEET := 14.0
 const BRONZE := Color("#d08a3c")
+## Everything the Warden draws in the world, the big ring and the mark over a taunted enemy (enemy.gd): never the player's
+## own colour, which is a red for player 1. Red on the ground means danger, and nothing else.
+static var PALE := BRONZE.lightened(0.2)
+const RING_SHOWS := 0.35            # looks only: how strongly the ring lies there all the time ...
+const RING_RESTS := 0.18            # ... and while it only stands for an Unbroken that rests
 const PULSE := 0.7                  # looks only: how long a Rally takes to spread
 
 static var RING := 160.0            # "close": about three body lengths (a body is 27 art px, 54 here)
@@ -268,9 +273,9 @@ func shows_ring(i: int) -> bool:
 	return roles.players.size() > 1 and (roles.has(i, "bodyguard") or roles.has(i, "rally") or roles.has(i, "unbroken"))
 
 
-## On the ground, under everybody: a faint ring round a Warden's feet in their colour, as far as "close" reaches (the
-## Art builder's warden_ring: white and grey, tinted; its ink stays dark). Fainter when all it stands for is an
-## Unbroken that rests.
+## On the ground, under everybody: a faint ring round a Warden's feet in pale bronze, whoever it is, as far as "close"
+## reaches (the Art builder's warden_ring: white and grey, tinted; its dark ink fades with it). Fainter still when all it
+## stands for is an Unbroken that rests.
 func draw_under(ci: Node2D, clock: float) -> void:
 	# A Rally: a ring of short bronze strokes that spreads from the Warden's feet to the edge of "close" and fades (a
 	# stand-in).
@@ -280,7 +285,7 @@ func draw_under(ci: Node2D, clock: float) -> void:
 		var k := clampf(float(s["t"]) / PULSE, 0.0, 1.0)
 		var from: Vector2 = s["who"].global_position + Vector2(0, FEET)
 		var reach := RING * lerpf(0.15, 1.0, 1.0 - pow(1.0 - k, 2.0))
-		var tint := Color(BRONZE.lightened(0.2), 0.85 * minf(k * 6.0, 1.0) * (1.0 - k * k))
+		var tint := Color(PALE, 0.85 * minf(k * 6.0, 1.0) * (1.0 - k * k))
 		for n in 64:
 			var a := TAU * float(n) / 64.0
 			var out := Vector2(cos(a), sin(a) * 0.62)
@@ -291,12 +296,11 @@ func draw_under(ci: Node2D, clock: float) -> void:
 		if not shows_ring(i) or not is_instance_valid(w) or w.is_down:
 			continue
 		var mid: Vector2 = ((w.global_position + Vector2(0, FEET)) / UNIT).floor()
-		var col: Color = Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()]
 		var resting: bool = float(unbroken_wait[i]) > 0.0 and not roles.has(i, "bodyguard") and not roles.has(i, "rally")
-		if ItemArt.draw(ci, "warden_ring", (mid - ItemArt.origin("warden_ring")) * UNIT, UNIT, Color(col, 0.5 if resting else 1.0)) != Vector2.ZERO:
+		var col := Color(PALE, RING_RESTS if resting else RING_SHOWS)
+		if ItemArt.draw(ci, "warden_ring", (mid - ItemArt.origin("warden_ring")) * UNIT, UNIT, col) != Vector2.ZERO:
 			continue
 		# Without the picture: dashes, each with a dark edge, so the ring reads on pale sand and on dark floor alike.
-		col.a = 0.45 if resting else 0.9
 		var edge := Color(0.06, 0.04, 0.09, col.a * 0.5)
 		var r := RING / UNIT
 		for k in 44:
