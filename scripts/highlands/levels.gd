@@ -47,6 +47,7 @@ extends Node
 const Striker := preload("res://scripts/highlands/striker.gd")
 const Mender := preload("res://scripts/highlands/mender.gd")
 const Warden := preload("res://scripts/highlands/warden.gd")
+const PerkLights := preload("res://scripts/ui/perk_lights.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -67,6 +68,7 @@ const RISE_TIME := 0.8             # the level-up's eight pictures
 const SIZE := Vector2(640, 360)
 const MARGIN := 10.0
 const HP_BAR := Vector2(92, 12)    # the health bar (scripts/ui/hud.gd): the Memory bar sits right under it
+const LIGHTS_X := 114.0            # where the lit perks begin (lights_at())
 const BAR_DROP := 8.0              # what is under the health bar moves down this far to make room
 
 static var FIRST_LEVEL := 100      # Memory the forge needs from each player for the squad's first level ...
@@ -119,6 +121,7 @@ var back: Array = []               # the players whose points came back with the
 var striker := Striker.new(self)   # the three trees' perks: their rules and what they keep (the Delver's are game.delver)
 var warden := Warden.new(self)
 var mender := Mender.new(self)
+var lights := PerkLights.new()     # looks only: a perk's icon lights up under the health bar when it works
 var sensed: Array = []             # looks only: what Ore Sense shows now, [[tile, "tin" | "copper"]]
 var sensed_t := 0.0
 var clock := 0.0
@@ -151,6 +154,7 @@ func _ready() -> void:
 		striker.add_player()
 		warden.add_player()
 		mender.add_player()
+		lights.add_player()
 		if is_instance_valid(players[i]):
 			players[i].roles = self
 
@@ -368,7 +372,16 @@ func more(p, e) -> float:
 ## it is p's finisher.
 func worth(p, e, fin: bool) -> float:
 	var i := players.find(p)
-	return (1.0 + more(p, e)) * striker.worth(i, e, fin) if i >= 0 else 1.0
+	if i < 0:
+		return 1.0
+	var out := striker.worth(i, e, fin)
+	if out > 1.0:
+		worked(i, "execution")
+	if striker.flanks(i, p, e):
+		worked(i, "flank")
+	if mender.more(i) > 0.0:
+		worked(int(mender.strong_by[i]), "bolster")
+	return (1.0 + more(p, e)) * out
 
 
 ## How much more crit chance it has (Punish). `shot`: the arrow or the bolt, null for a swing.
@@ -394,6 +407,16 @@ func dodged(p, by) -> void:
 ## Keep the Chain: does p's dodge leave their combo where it was?
 func keeps_chain(p) -> bool:
 	return has_p(p, "keep_the_chain")
+
+
+## LOOKS ONLY: player i's perk has just done something (its icon lights up on their screen: ui/perk_lights.gd). No rule
+## may ever ask what is lit.
+func worked(i: int, id: String) -> void:
+	lights.worked(i, id)
+
+
+func worked_p(p, id: String) -> void:
+	lights.worked(players.find(p), id)
 
 
 # --- A hit on a player ------------------------------------------------------------------------
@@ -553,6 +576,7 @@ func _process(delta: float) -> void:
 			Sfx.play(game, "anvil", -9.0, 1.5)       # frame 4: the moment the level lands
 	rises = rises.filter(func(r): return float(r["t"]) < RISE_TIME)
 	mender.looks(delta)
+	lights.looks(delta)
 	# What Ore Sense shows is looked up twice a second.
 	sensed_t -= delta
 	if sensed_t <= 0.0:
@@ -678,7 +702,9 @@ func _draw_hud() -> void:
 			var shine := maxf(lit * 0.45, 0.22 + 0.12 * sin(clock * 2.4) if frac >= 1.0 else 0.0)
 			if shine > 0.0 and frac > 0.0:
 				Plain.box(panel, Rect2(track.position, Vector2(maxf(ceilf(90.0 * frac), 2.0), 3.0)), 3, Color(1.0, 0.96, 0.8, shine * fade))
+			lights.draw(panel, i, lights_at(i), false, fade)
 			continue
+		lights.draw(panel, i, lights_at(i), i % 2 == 1)
 		if fill.is_empty() or empty.is_empty() or frame.is_empty():
 			panel.draw_rect(Rect2(fill_at - Vector2(1, 1), Vector2(82, 5)), PLATE)
 			panel.draw_rect(Rect2(fill_at, Vector2(ceilf(80.0 * frac), 3)), AMBER)
@@ -724,6 +750,18 @@ func _draw_hud() -> void:
 func level_at() -> Vector2:
 	var p = players[Hud.lead()] if Hud.lead() < players.size() else null
 	return Vector2(MARGIN + 1.0, 32.0 + Hud.row_drop(p) + Plain.ascent("caps"))
+
+
+## Where player i's perks light up: on the row under the health bar, after the coins, clear of them up to four digits.
+## With two on one screen it is beside the plate, under the coins. Nothing else is ever there, so nothing moves for it.
+func lights_at(i: int) -> Vector2:
+	if Hud.fresh(players.size()):
+		var x := LIGHTS_X
+		if loot != null and i < loot.purses.size():
+			x = maxf(x, loot.purse_rect(i).end.x + 7.0)
+		return Vector2(x, 29.0 + Hud.row_drop(players[i]))
+	var past := MARGIN + 26.0 + HP_BAR.x + 10.0
+	return Vector2(SIZE.x - past - PerkLights.SIDE if i % 2 == 1 else past, 28.0)
 
 
 ## Where the level's row ends (its number's right edge): the coins come after it.

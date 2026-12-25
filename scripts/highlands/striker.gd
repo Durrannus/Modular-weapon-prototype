@@ -76,11 +76,16 @@ func _ready_share(p, e, shot) -> float:
 ## What the Striker's perks add to player i's own hit on e, as a share.
 func more(i: int, p, e) -> float:
 	var out := 0.0
-	if roles.has(i, "flank") and e.has_method("behind") and e.behind(p.global_position):
+	if flanks(i, p, e):
 		out += FLANK
 	if roles.has(i, "hot_streak"):
 		out += hot(i)
 	return out
+
+
+## Is player i's hit on e one from behind that Flank makes harder?
+func flanks(i: int, p, e) -> bool:
+	return roles.has(i, "flank") and e.has_method("behind") and e.behind(p.global_position)
 
 
 func hot(i: int) -> float:
@@ -102,9 +107,11 @@ func landed(i: int, p, e, crit: bool, fin: bool, was: float) -> void:
 			streak_left[i] = STREAK_TIME
 		if roles.has(i, "achilles_heel") and e.has_method("heel"):
 			e.heel(HEEL, HEEL_TIME)
+			roles.worked(i, "achilles_heel")
 	if fin and roles.has(i, "execution") and not e.dead and not _tough(e) and str(e.get("kind")) != "dummy" \
 			and float(e.hp) < was and float(e.hp) < float(e.max_hp) * EXECUTE_BELOW:
 		p._word_up("EXECUTION", GLINT)
+		roles.worked(i, "execution")
 		e._apply_damage(float(e.hp), false, GLINT)
 
 
@@ -122,6 +129,7 @@ func finisher(i: int, p) -> void:
 		winds[i] = 0
 		p.dodge_full()
 		p._word_up("THIRD WIND", GLINT)
+		roles.worked(i, "third_wind")
 
 
 ## An attack found player i in the middle of their dodge. Close Call: the weapon in their hand is topped up, once a dodge.
@@ -137,6 +145,7 @@ func dodged(i: int, p, by) -> void:
 	else:
 		p.meters.top_up(CLOSE_METER)
 	p._word_up("CLOSE CALL", GLINT)
+	roles.worked(i, "close_call")
 	Sfx.play(roles.game, "click", -8.0, 1.8)
 
 

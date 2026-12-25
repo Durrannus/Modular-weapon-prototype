@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "downed": "res://scripts/highlands/downed.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "perklights": "res://scripts/ui/perk_lights.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -887,6 +887,8 @@ static func _build_rows() -> void:
 	_add(p, g, "They get up with this much health", "downed:UP_HEALTH", "%", 0.05, 0.05, 1.0)
 	_add(p, g, "Helping Hand: times as long", "downed:HAND", "%", 0.05, 0.05, 1.0)
 	_add(p, g, "They wake at the forge after", "downed:LIE_TIME", "s", 5.0, 1.0, 600.0)
+	g = "A sign that a perk worked"
+	_add(p, g, "Its icon by your health (1 = on)", "perklights:ON", "n", 1.0, 0.0, 1.0)
 	g = "Every damage perk"
 	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
 	g = "Striker"

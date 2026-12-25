@@ -887,6 +887,8 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		# (Keep the Chain, a Striker's perk: the combo carries on after the dodge.)
 		if roles != null and roles.keeps_chain(self):
 			_keep_chain()
+			if step_index > 0:
+				roles.worked_p(self, "keep_the_chain")
 		else:
 			_reset_combo()
 		dodge_started = game_time
@@ -3919,9 +3921,11 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 	# the hand may have changed while it flew.
 	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05)) + _gift("crit")
 	var crit_times := float(shot.crit_damage) if shot != null else float(weapon.get("crit_damage", 1.5))
-	if mine:
-		crit_chance += roles.crit_more(self, e, shot)      # (Punish)
-	var crit := Sim.chance() < crit_chance
+	var punish: float = roles.crit_more(self, e, shot) if mine else 0.0      # (Punish)
+	var luck := Sim.chance()
+	var crit := luck < crit_chance + punish
+	if crit and luck >= crit_chance:
+		roles.worked_p(self, "punish")      # (it is Punish that made this one a crit)
 	var final := dmg * (crit_times if crit else 1.0)
 	e.take_hit(final, kdir, knock, crit, GHOST_COLOR if ghost else weapon.get("hit_color", Color.WHITE), stun, freeze)
 	# (Hot Streak, Achilles Heel and Execution, once it has landed.)
@@ -5553,6 +5557,8 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := 
 func shove(speed: Vector2) -> void:
 	if roles == null or not roles.unmoved(self):
 		hurt_vel = speed
+	else:
+		roles.worked_p(self, "unmoved")
 
 
 ## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Unbroken can save them) but
