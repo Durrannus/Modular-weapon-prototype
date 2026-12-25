@@ -241,6 +241,24 @@ func _mine_out(g, vein: Array) -> int:
 	return blows if vein.all(func(t): return not g.map.is_rock(t.x, t.y)) else -1
 
 
+## One blow up at the vein's first piece: did it break?
+func _one_blow(g, vein: Array) -> bool:
+	var p = g.players[0]
+	var h = g.tools.hands[0]
+	g.tools.hold_tool(0, "pickaxe")
+	p.input.stick_aim = Vector2.UP
+	_stand(p, (Vector2(vein[0]) + Vector2(0.5, 1.5)) * TILE)
+	await _frames(4)
+	p.input.attack_held = true
+	for k in 200:
+		await _frames(1)
+		if h.struck:
+			break
+	p.input.attack_held = false
+	await _frames(70)
+	return not g.map.is_rock(vein[0].x, vein[0].y)
+
+
 ## THE BLOW GOES ON (tools.gd `_go_on`, version 162): a bronze pickaxe breaks whole ore in one blow, so for it cracked
 ## ore comes out two pieces to a blow; no other pickaxe does that, nor one without the perk.
 func _through(g) -> void:
@@ -256,6 +274,17 @@ func _through(g) -> void:
 	_check(got[["bronze", false]] == 5, "a bronze pickaxe takes five whole pieces in five blows (%s)" % str(got))
 	_check(got[["bronze", true]] == 3, "with Vein Breaker the first in one and the cracked ones two to a blow: half the blows, as the perk says")
 	_check(got[["copper", true]] == 5 and got[["basic", true]] == 6, "a lesser pickaxe's blow stops where it lands: copper 1 slow swing and 4 quick, basic 2 and 4")
+	# Ore struck once whole and then cracked: what that first blow did does not carry a copper one on (version 163).
+	for make in ["copper", "bronze"]:
+		hand.belt["pickaxe"] = make
+		_perks(g, 0, ["ore_sense", "vein_breaker"])
+		var two := _straight(g, 2)
+		for t in two:
+			g.delver.cracks[Delver.key(t)] = 0
+		var struck := {"tile": two[0], "kind": LandMap.TIN, "fixed": false}
+		g.tools.wear[g.tools._wear_key(struck)] = {"hits": 2.0, "at": g.tools.clock, "need": 3.0, "target": struck}
+		_check(await _one_blow(g, two), "a %s blow breaks ore that was struck once whole and then cracked" % make)
+		_check(g.map.is_rock(two[1].x, two[1].y) == (make == "copper"), "and %s" % ("stops there" if make == "copper" else "goes on to the next"))
 	# Never a third, nor one with no room for it.
 	hand.belt["pickaxe"] = "bronze"
 	_perks(g, 0, ["ore_sense", "vein_breaker"])

@@ -1009,7 +1009,8 @@ func _strike(i: int) -> void:
 		var weak: bool = t.has("tile") and _cracked(t["tile"])
 		_break(i, t, gives)
 		if weak:
-			_go_on(i, t["tile"], float(w["hits"]) - need)
+			# What this one blow brought, and not what earlier ones had left in the piece.
+			_go_on(i, t["tile"], minf(float(w["hits"]), float(POWER.get(str(h.belt[tool]), 1.0))) - need)
 	if t.has("tile"):
 		_dig_soon(p, h)
 
@@ -1023,7 +1024,9 @@ func _cracked(tile: Vector2i) -> bool:
 ## breaks whole ore in one, and nothing takes less than one: the perk did nothing for a Delver with the best pickaxe. So
 ## when a blow breaks a cracked piece and what is `left` of it would break another cracked piece beside it, that one goes
 ## too: two for one blow, which is half the blows. One more and never a third; the piece the blow was going toward if
-## there is one, and only on the four sides, so that it is a piece you can see. No other tool has that much left.
+## there is one, and only on the four sides, so that it is a piece you can see. No other tool has that much left, and
+## what earlier blows had done to the piece does not count (version 163: a copper blow on ore struck once whole and then
+## cracked used to go on too).
 func _go_on(i: int, from: Vector2i, left: float) -> void:
 	var h: Hand = hands[i]
 	var best := {}
