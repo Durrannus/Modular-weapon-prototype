@@ -499,6 +499,7 @@ func _held_by_blows() -> void:
 	var h = _put("hound", Vector2(70, 0))
 	h.max_hp = 9999.0
 	h.hp = 9999.0
+	h.ring_off = 0.0      # (each keeps a distance of its own, thrown at birth; the nearest circle, 104, is short of the 105 below)
 	await _frames(2)
 	h.rest = 99.0
 	p._hit_enemy(h, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)

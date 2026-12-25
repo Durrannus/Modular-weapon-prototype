@@ -94,6 +94,7 @@ func taunt(i: int, p, list: Array, key) -> void:
 		taunt_key[i] = key
 		if roles.has(i, "tempered"):
 			p.dodge_full()
+			roles.worked(i, "tempered")
 
 
 ## Can player i taunt now?
@@ -190,6 +191,7 @@ func guarded(p, amount: float) -> float:
 		return amount
 	var share := amount * clampf(GUARD_SHARE, 0.0, 1.0)
 	best.take_share(share)
+	roles.worked_p(best, "bodyguard")
 	return amount - share
 
 
@@ -214,6 +216,7 @@ func struck(k: int, p, by, afar: bool) -> void:
 	by.flash = 0.1
 	by._apply_damage(dmg, false, BRONZE)      # (what it gave back is not a blow: no shield stops it, and it never crits)
 	p._word_up("PAYBACK", BRONZE)
+	roles.worked(k, "payback")
 	Sfx.play(roles.game, "anvil", -9.0, 0.8)
 
 
@@ -239,6 +242,7 @@ func unbroken(i: int, p) -> bool:
 	unbroken_wait[who] = float(UNBROKEN_EVERY)
 	p.invuln = maxf(float(p.invuln), UNBROKEN_TIME)
 	p._word_up("UNBROKEN", BRONZE)
+	roles.worked(who, "unbroken")
 	Sfx.play(roles.game, "anvil", -4.0, 0.8)
 	return true
 

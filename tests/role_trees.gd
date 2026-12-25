@@ -24,6 +24,8 @@ const Guardian := preload("res://scripts/cave/guardian.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const Wyrm := preload("res://scripts/foes/wyrm.gd")
 const Meters := preload("res://scripts/weapon/meters.gd")
+const PerkLights := preload("res://scripts/ui/perk_lights.gd")
+const Art := preload("res://scripts/art.gd")
 const MANY := 99999.0
 
 
@@ -93,6 +95,8 @@ func _run() -> void:
 		await _mending()
 	if only.is_empty() or "downed" in only:
 		await _downed()
+	if only.is_empty() or "lights" in only:
+		await _lights()
 	print("%s  the role trees: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -316,8 +320,10 @@ func _striker() -> void:
 	# Keep the Chain.
 	lv.perks[0] = ["punish"]
 	_check(await _step_after_dodge(p) == 0, "a dodge starts the combo again")
+	_check(not "keep_the_chain" in lv.lights.lit(0), "(and nothing is lit)")
 	lv.perks[0] = ["punish", "flank", "keep_the_chain"]
 	_check(await _step_after_dodge(p) == 1, "with Keep the Chain it carries on where it was")
+	_check("keep_the_chain" in lv.lights.lit(0), "and its icon is lit")
 
 	# Hot Streak: 2% a crit, up to 10%, gone 5 s after the last.
 	lv.perks[0] = ["punish", "close_call", "hot_streak"]
@@ -1179,6 +1185,129 @@ func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [shot_dir, name])
 	print("saved %s/%s.png" % [shot_dir, name])
+
+
+# --- A sign that a perk worked ----------------------------------------------------------------
+
+## The icons under the health bar (ui/perk_lights.gd): each lights at the place where the perk does something and not
+## otherwise, for its owner, stays a second, never more than four, and nothing two computers agree on knows of it.
+func _lights() -> void:
+	var g = await _game(2)
+	var lv = g.levels
+	var p = g.players[0]
+	var q = g.players[1]
+	var on = lv.lights
+	var clear := func() -> void:
+		for i in 2:
+			on.rows[i].fill(null)
+	lv.perks[0] = (Perks.TREE["striker"] as Array) + (Perks.TREE["warden"] as Array)
+	lv.perks[1] = (Perks.TREE["mender"] as Array).duplicate()
+	_check(on.lit(0).is_empty() and on.lit(1).is_empty(), "nothing is lit until something works")
+	var before := str(lv.net_state())
+	for id in PerkLights.SHOWN:
+		_check(Perks.known(id) and (Art.json(PerkLights.ICONS.replace(".png", ".json"))["order"] as Array).has(id), "%s has an icon" % id)
+	# How they come, stay and go.
+	lv.worked(0, "flank")
+	_check(on.lit(0) == ["flank"] and on.lit(1).is_empty(), "it lights for its owner alone")
+	on.looks(0.9)
+	lv.worked(0, "flank")
+	on.looks(0.9)
+	_check(on.lit(0) == ["flank"] and PerkLights.shine(on.rows[0][0]) == 1.0, "it is lit a second after the LAST time")
+	on.looks(0.2)
+	_check(PerkLights.shine(on.rows[0][0]) < 0.7, "then it fades")
+	on.looks(0.2)
+	_check(on.lit(0).is_empty(), "and is gone")
+	for id in ["punish", "flank", "payback", "tempered"]:
+		lv.worked(0, id)
+		on.looks(0.1)
+	lv.worked(0, "punish")
+	on.looks(0.1)
+	lv.worked(0, "unmoved")
+	_check(on.lit(0) == ["punish", "unmoved", "payback", "tempered"], "a fifth takes the place of the oldest, the others stay put (%s)" % str(on.lit(0)))
+	lv.worked(0, "challenge")
+	_check(on.lit(0).size() == 4 and not "challenge" in on.lit(0), "one that shows itself has no icon")
+	_check(str(lv.net_state()) == before, "and none of it is anything two computers must agree on")
+	clear.call()
+	# Each lights where it works.
+	var e = _foe(g, "scrap_brute", p.global_position + Vector2(60, 0))
+	e.set_physics_process(false)
+	e.hp = MANY
+	e.max_hp = MANY
+	lv.warden.taunt(0, p, [e], ["blow", 1])
+	_check("tempered" in on.lit(0), "Tempered as the taunt begins")
+	clear.call()
+	for k in 3:
+		lv.struck(p, e, false)
+		_check(("payback" in on.lit(0)) == (k == 2 and g.gear.defence(0) > 0.0), "Payback on the third hit (%d)" % (k + 1))
+	clear.call()
+	p.shove(Vector2(100, 0))
+	_check(on.lit(0).is_empty(), "standing, a shove throws the Warden and Unmoved is not lit")
+	p.current_step = 0
+	p.shove(Vector2(100, 0))
+	_check(on.lit(0) == ["unmoved"], "in a swing it is")
+	p.current_step = -1
+	clear.call()
+	for k in 3:
+		lv.finisher(p, [e])
+		_check(("third_wind" in on.lit(0)) == (k == 2), "Third Wind on the third finisher (%d)" % (k + 1))
+	clear.call()
+	lv.landed(p, e, true, false, float(e.hp))
+	_check(on.lit(0) == ["achilles_heel"], "Achilles Heel on a crit")
+	clear.call()
+	lv.worth(p, e, true)
+	_check(not "execution" in on.lit(0), "no Execution on a whole enemy")
+	lv.dodged(p, e)
+	_check("close_call" in on.lit(0), "Close Call")
+	clear.call()
+	lv.perks[0] = (Perks.TREE["warden"] as Array).duplicate()
+	_check(lv.unbroken(p) and on.lit(0) == ["unbroken"], "Unbroken")
+	clear.call()
+	q.global_position = p.global_position + Vector2(40, 0)
+	q.hp = q.max_hp * 0.1
+	lv.guarded(q, 10.0)
+	_check("bodyguard" in on.lit(0) and on.lit(1).is_empty(), "a Bodyguard lights for the Warden, not for the friend")
+	clear.call()
+	p.hp = p.max_hp * 0.5
+	lv.mender.rune_over(1, q, func(_x): return true)
+	_check(on.lit(1) == ["mending_runes"] and on.lit(0).is_empty(), "Mending Runes for the Mender")
+	clear.call()
+	lv.mender.sparks.append({"at": p.global_position, "left": 3.0, "by": 1})
+	lv.mender._take(0, lv.mender.sparks[0])
+	_check(on.lit(1) == ["bolster"], "Bolster for the Mender whose Spark it was")
+	clear.call()
+	lv.worth(p, e, false)
+	_check("bolster" in on.lit(1), "and again with every blow it makes harder")
+	clear.call()
+	# Two on one screen: in the free place beside each plate, under the coins.
+	for i in 2:
+		var at: Vector2 = lv.lights_at(i)
+		var row := Rect2(at if i == 0 else at - Vector2(PerkLights.STEP * 3.0, 0.0), Vector2(PerkLights.STEP * 3.0 + PerkLights.SIDE, PerkLights.SIDE))
+		_check(not row.intersects(g.loot.purse_rect(i)) and Rect2(0, 0, 640, 360).encloses(row), "player %d's row is clear of the coins" % (i + 1))
+	await _leave(g)
+	# A real swing: Punish lights only when it is Punish that made the crit; Keep the Chain when a dodge kept one.
+	g = await _game(1)
+	lv = g.levels
+	p = g.players[0]
+	lv.perks[0] = (Perks.TREE["striker"] as Array).duplicate()
+	e = _foe(g, "scrap_brute", p.global_position + Vector2(60, 0))
+	e.set_physics_process(false)
+	e.hp = MANY
+	e.max_hp = MANY
+	var had: float = lv.striker.PUNISH
+	p.weapon["crit"] = 0.0
+	e.stun_time = 9.0
+	Striker.PUNISH = 0.0
+	p._hit_enemy(e, 5.0, Vector2.RIGHT, 0.0)
+	_check(not "punish" in lv.lights.lit(0), "no crit, no Punish")
+	Striker.PUNISH = 1.0
+	p._hit_enemy(e, 5.0, Vector2.RIGHT, 0.0)
+	_check("punish" in lv.lights.lit(0), "a crit that was Punish's lights it")
+	lv.lights.rows[0].fill(null)
+	p.weapon["crit"] = 1.0
+	p._hit_enemy(e, 5.0, Vector2.RIGHT, 0.0)
+	_check(not "punish" in lv.lights.lit(0), "a crit you had anyway does not")
+	Striker.PUNISH = had
+	await _leave(g)
 
 
 ## A Warden and a Mender at the forge by day: the ring, a taunt, a Rally, Sparks, the shield, a Hearth, a friend got up.

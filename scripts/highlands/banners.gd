@@ -62,7 +62,7 @@ func why() -> String:
 		return ""
 	match str(_post().journal):
 		"taken":
-			return "Bring the smith the journal you found. He will open the role trees."
+			return "Bring the smith his journal first. He will open the role trees."
 		"desk":
 			return "The smith needs his journal first. It lies on the desk in the old watchtower."
 	return "The smith needs his journal first. Look in the old watchtower, after dark."

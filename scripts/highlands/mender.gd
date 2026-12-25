@@ -139,6 +139,7 @@ func _take(k: int, s: Dictionary) -> void:
 	if roles.has(by, "bolster"):
 		strong[k] = BOLSTER_TIME
 		strong_by[k] = by
+		roles.worked(by, "bolster")
 	if roles.has(by, "flare"):
 		_flare(by, s["at"])
 	takes.append({"at": s["at"], "t": 0.0})
@@ -213,6 +214,7 @@ func _mend(i: int, k: int, share: float) -> void:
 	mended[i][k] = MEND_EVERY
 	q.hp = minf(q.hp + q.max_hp * share, q.max_hp)
 	q._word_up("+%d" % maxi(roundi(q.max_hp * share), 1), PALE)
+	roles.worked(i, "mending_runes")
 	Sfx.play(roles.game, "pickup", -11.0, 1.7)
 
 
