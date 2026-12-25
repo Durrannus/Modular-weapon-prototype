@@ -80,12 +80,17 @@ static var LAB_POTIONS := 0         # the lab's: everybody always carries at lea
 const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
-## tools to bronze". So bronze is ready here, at twice a basic blow (a bronze pickaxe digs rock in one blow and ore in
-## two), but nothing gives a bronze tool yet: that waits for alloys. Since version 86 the anvil (stations.gd) makes tin
-## and copper pickaxes and axes: a tin blow is worth 1.5 basic ones (ore in two blows, a pine in four) and a copper
-## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
-## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
-static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
+## tools to bronze". The anvil (stations.gd) makes tin and copper tools since version 86, bronze ones since 97. Their
+## pictures are the Art builder's (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
+## Version 162: copper 2 (it was 1.75) and bronze 3 (it was 2), because a copper pickaxe was no quicker than a tin one on
+## anything it digs, nor a bronze axe than a copper one. Darren, 25 December 2026, shown the times: "yeah that's good".
+## The numbers are Claude's; all are in the lab. In quick blows (see THE SLOWER SWING, below):
+##             basic  tin  copper  bronze
+##   rock        2     2      1       1       (and a boulder)
+##   ore         3     2      2       1
+##   a pine      5     4      3       2
+##   granite     -     -      -       2
+static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0}
 ## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
 ## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
 ## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
@@ -95,7 +100,7 @@ static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
 ##   - That time is shared between as few swings as come nearest `SWING` (0.8 s, the art's own): `plan(blows)`.
 ##     Rock that took 2 quick blows takes 1 swing of 0.89 s; ore that took 3 takes 2 of 0.655 s; a pine that took 5
 ##     takes 3 of 0.733 s. So the time for each thing is EXACTLY what it was, for every make of tool.
-##   - What took one quick blow (rock with a bronze pickaxe, a plant gathered) cannot take fewer: it keeps the
+##   - What took one quick blow (rock with a copper pickaxe, a plant gathered) cannot take fewer: it keeps the
 ##     quick swing. The better tool swings faster there.
 ##   - A swing's blow is worth the quick blows its length stands for (`worth`), whatever it lands on.
 ##   - The blow lands `STRIKE` into a swing of `SWING` (0.45 of 0.8 s, the art's), and at the same share of a
@@ -144,7 +149,7 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## How many blows of a basic tool it takes, by name (TILE_NAME names the tiles). Version 58, Darren's "easier to mine"
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
-## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as two: two blows of it (Claude's).
+## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as three: two blows of it (Claude's).
 static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
@@ -1001,9 +1006,44 @@ func _strike(i: int) -> void:
 		_shake(t["thing"], p.global_position)
 	if gives_way:
 		wear.erase(key)
+		var weak: bool = t.has("tile") and _cracked(t["tile"])
 		_break(i, t, gives)
+		if weak:
+			_go_on(i, t["tile"], float(w["hits"]) - need)
 	if t.has("tile"):
 		_dig_soon(p, h)
+
+
+## Has a Vein Breaker cracked this tile (delver.gd)?
+func _cracked(tile: Vector2i) -> bool:
+	return game != null and "delver" in game and game.delver != null and game.delver.cracked(tile)
+
+
+## THE BLOW GOES ON (version 162, Claude's). Ore a Vein Breaker has cracked takes half the blows, but a bronze pickaxe
+## breaks whole ore in one, and nothing takes less than one: the perk did nothing for a Delver with the best pickaxe. So
+## when a blow breaks a cracked piece and what is `left` of it would break another cracked piece beside it, that one goes
+## too: two for one blow, which is half the blows. One more and never a third; the piece the blow was going toward if
+## there is one, and only on the four sides, so that it is a piece you can see. No other tool has that much left.
+func _go_on(i: int, from: Vector2i, left: float) -> void:
+	var h: Hand = hands[i]
+	var best := {}
+	var best_way := -INF
+	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
+		var o: Vector2i = from + d
+		if not map.inside(o.x, o.y) or not map.kind(o.x, o.y) in [LandMap.TIN, LandMap.COPPER] or map.fixed(o.x, o.y) or not _cracked(o):
+			continue
+		var t := {"tile": o, "kind": map.kind(o.x, o.y), "fixed": false}
+		_granite(t, h)
+		var gives: Array = gives_of(t)
+		if t["fixed"] or need_of(t) > left + 0.001 or h.bag.room(str(gives[0])) < int(gives[1]):
+			continue
+		var way := Vector2(d).dot(h.dir)
+		if way > best_way:
+			best_way = way
+			best = t
+	if not best.is_empty():
+		wear.erase(_wear_key(best))
+		_break(i, best, gives_of(best))
 
 
 ## The rock the pickaxe is about to break, the way it is swung (version 140): painted ahead as it will be, so that
@@ -1823,12 +1863,12 @@ func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
 	if t.get("granite", false):
 		name = "granite"
-	var share: float = game.delver.SHARE if t.has("tile") and game != null and "delver" in game and game.delver != null and game.delver.cracked(t["tile"]) else 1.0
+	var share: float = game.delver.SHARE if t.has("tile") and _cracked(t["tile"]) else 1.0
 	return maxf(float(NEED.get(name, 1)) * share, 1.0)      # (ore a Vein Breaker has cracked: delver.gd)
 
 
 ## Which crack a tile shows after so many blows: the Art builder's list for its stuff, the last one just before it
-## gives way. "" before the first blow. (Blows are counted in basic blows: a bronze one is two.)
+## gives way. "" before the first blow. (Blows are counted in basic blows: a bronze one is three.)
 func crack_of(kind: int, hits: float, need: float) -> String:
 	var list: Array = fx_rules.get("cracks", {}).get({LandMap.TIN: "tin", LandMap.COPPER: "copper"}.get(kind, "rock"), [])
 	if list.is_empty() or hits <= 0.0 or need <= 0.0:

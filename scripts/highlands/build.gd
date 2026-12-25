@@ -233,12 +233,13 @@ func _somebody_in(t: Vector2i) -> bool:
 func _zone(t: Vector2i) -> String:
 	if absi(t.x - map.mouth.x) <= 1 and t.y >= map.mouth.y and t.y - map.mouth.y <= 2:
 		return "Not by the door"
-	for r in map.keeps:
-		if (r as Rect2i).grow(1).has_point(t):
-			return "Not here"
+	# (Before the ground kept by places: the Scrapyard's is kept too, so inside it only said "Not here" until 162.)
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):
 		return "Not in the Scrapyard"
+	for r in map.keeps:
+		if (r as Rect2i).grow(1).has_point(t):
+			return "Not here"
 	return "Not here" if _of_places(t) else ""
 
 

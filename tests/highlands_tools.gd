@@ -1575,10 +1575,12 @@ func _approved_moves() -> void:
 	_check(widest <= 0.19, "a slowed swing is never more than a fifth off the approved moves' 0.8 s (%.0f%% at most)" % (widest * 100.0))
 	_check(is_equal_approx(Tools.worth(-1.0), 1.0) and is_equal_approx(Tools.worth(float(Tools.PACE)), 1.0), "a blow between swings, and a quick swing's, counts for one")
 	# The makes: each tool and thing in the swings and the time the rule gives.
-	var table := [["rock", "basic", 1, 0.94], ["rock", "tin", 1, 0.94], ["rock", "copper", 1, 0.94], ["rock", "bronze", 1, 0.47],
-		["tin", "basic", 2, 1.41], ["tin", "tin", 1, 0.94], ["tin", "copper", 1, 0.94], ["tin", "bronze", 1, 0.94],
-		["copper", "basic", 2, 1.41], ["copper", "bronze", 1, 0.94], ["boulder", "basic", 1, 0.94], ["boulder", "bronze", 1, 0.47],
-		["pine", "basic", 3, 2.35], ["pine", "tin", 2, 1.88], ["pine", "copper", 2, 1.41], ["pine", "bronze", 2, 1.41]]
+	# (Version 162: a copper pickaxe's rock and a bronze one's ore in one quick blow, a pine in two of a bronze axe.)
+	var table := [["rock", "basic", 1, 0.94], ["rock", "tin", 1, 0.94], ["rock", "copper", 1, 0.47], ["rock", "bronze", 1, 0.47],
+		["tin", "basic", 2, 1.41], ["tin", "tin", 1, 0.94], ["tin", "copper", 1, 0.94], ["tin", "bronze", 1, 0.47],
+		["copper", "basic", 2, 1.41], ["copper", "copper", 1, 0.94], ["copper", "bronze", 1, 0.47],
+		["boulder", "basic", 1, 0.94], ["boulder", "copper", 1, 0.47], ["boulder", "bronze", 1, 0.47], ["granite", "bronze", 1, 0.94],
+		["pine", "basic", 3, 2.35], ["pine", "tin", 2, 1.88], ["pine", "copper", 2, 1.41], ["pine", "bronze", 1, 0.94]]
 	var off: Array = []
 	for row in table:
 		var blows := maxi(ceili(float(Tools.NEED[row[0]]) / float(Tools.POWER[row[1]]) - 0.001), 1)
@@ -1586,7 +1588,7 @@ func _approved_moves() -> void:
 		var took := float(int(pl[0])) * (float(pl[1]) + Tools.HIT_STOP)
 		if int(pl[0]) != int(row[2]) or absf(took - float(row[3])) > 0.006 or not is_equal_approx(took, float(blows) * quick):
 			off.append([row[0], row[1], pl[0], snappedf(took, 0.01)])
-	_check(off.is_empty(), "each tool make breaks rock, ore, a boulder and a pine in the swings and the time listed for version 141, the time it took before (%s)" % str(off))
+	_check(off.is_empty(), "each tool make breaks rock, ore, a boulder and a pine in the swings and the time listed for version 162 (%s)" % str(off))
 	# The frames and the blow on a swing of another length keep the art's own shares.
 	var long := float(Tools.plan(2)[1])
 	_check(is_equal_approx(Tools.strike_at(long), Tools.STRIKE * long / Tools.SWING) and Tools.move_frame(Tools.strike_at(long) - 0.001, false, long) == 4
@@ -1826,7 +1828,14 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 ## 2, a pine still 5), and a bronze tool's blow is worth two basic ones. Nothing gives a bronze tool yet.
 func _bronze() -> void:
 	_check(Tools.NEED == {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}, "a basic tool digs rock in 2 blows, mines tin and copper in 3, breaks a boulder in 2 and fells a pine in 5; granite takes 4, of a bronze pickaxe alone (%s)" % str(Tools.NEED))
-	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and is_equal_approx(float(Tools.POWER["bronze"]), 2.0), "a bronze tool's blow is worth two of a basic one's (%s)" % str(Tools.POWER))
+	_check(is_equal_approx(float(Tools.POWER["basic"]), 1.0) and Tools.POWER == {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0}, "a tin tool's blow is worth one and a half of a basic one's, a copper one's two, a bronze one's three (%s)" % str(Tools.POWER))
+	var each_better := true
+	for pair in [["tin", "copper"], ["copper", "bronze"]]:
+		for tool in [["rock", "tin", "copper", "boulder"], ["pine"]]:
+			var blows := func(make): return (tool as Array).reduce(func(sum, name): return sum + ceili(float(Tools.NEED[name]) / float(Tools.POWER[make]) - 0.001), 0)
+			if blows.call(pair[1]) >= blows.call(pair[0]):
+				each_better = false
+	_check(each_better, "and a better pickaxe or axe is quicker at something than the one before it (version 162: a copper pickaxe was no quicker than a tin one)")
 	var g = _game(77)
 	await _frames(5)
 	var p = g.players[0]
@@ -1852,15 +1861,24 @@ func _bronze() -> void:
 		if face.is_empty():
 			continue
 		await _stand(g, p, face[0], face[1])
-		# (Version 141: the two quick blows ore took of a bronze pickaxe are one slow swing, over the same time.)
 		p.input.attack_held = true
 		await _frames(6)
-		var slow: float = tools.hands[0].length
-		await _frames(13)
-		var at_quick := m.kind(face[0].x, face[0].y)
+		var quick: float = tools.hands[0].length
 		p.input.attack_held = false
 		await _swing_end(tools.hands[0])
-		_check(at_quick == kind and slow > 0.8 and m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "a bronze pickaxe mines %s in one slow swing (%.2f s), the time of the two quick blows it took" % [LandMap.NAMES[kind], slow])
+		_check(is_equal_approx(quick, float(Tools.PACE)) and m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "a bronze pickaxe mines %s in one quick blow too (%.2f s; version 162)" % [LandMap.NAMES[kind], quick])
+	# A copper one: rock in one quick blow, ore still in one slow swing.
+	tools.hands[0].belt["pickaxe"] = "copper"
+	for row in [[LandMap.ROCK, float(Tools.PACE), 9], [LandMap.TIN, float(Tools.plan(2)[1]), 1]]:
+		face = _face(m, row[0], false, row[2])
+		await _stand(g, p, face[0], face[1])
+		p.input.attack_held = true
+		await _frames(6)
+		var long: float = tools.hands[0].length
+		p.input.attack_held = false
+		await _swing_end(tools.hands[0])
+		_check(is_equal_approx(long, float(row[1])) and m.kind(face[0].x, face[0].y) == LandMap.FLOOR, "a copper pickaxe breaks %s in one swing of %.2f s" % [LandMap.NAMES[row[0]], long])
+	tools.hands[0].belt["pickaxe"] = "bronze"
 	var rock := _thing(m, "boulder_", 1)
 	_check(not rock.is_empty(), "there is a boulder to try it on")
 	if not rock.is_empty():

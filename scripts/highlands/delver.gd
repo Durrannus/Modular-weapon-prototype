@@ -36,6 +36,8 @@ const TILE := 32.0
 const FEET := 14.0                       # a player's feet are this far under their middle
 const PIECE := "field_anvil"             # the anvil's name in build_pieces.gd, stations.gd and the save
 const USE_REACH := 52.0                  # how near the anvil you stand to use it
+const NO_ROOM := [["Not in the Scrapyard", "Not in the Scrapyard."], ["Not by the door", "Not in front of the cave's door."],
+	["Not here", "Nothing can be built on this ground."]]      # what build.gd says of a tile -> what the list says
 const MOVED := 0.3                       # the stick pushed further than this is walking: a Recall stops
 const SENSE_EVERY := 0.5
 const SAID_AFTER := 0.6                  # Use held this long with nothing to send says why (a tap says nothing)
@@ -369,15 +371,26 @@ func anvil_of(i: int):
 	return anvils.get(_name(i))
 
 
-## Where player i would set theirs up: the tile they aim at, else the nearest free one round them. Vector2i(-1, -1):
-## there is no room.
-func room_for(i: int) -> Vector2i:
-	var here: Vector2i = game.homes.tile_of(players[i].global_position + Vector2(0, FEET * 0.5))
-	var aim: Vector2i = game.homes.aim_tile(i)
-	var spots: Array = [aim]
+func _here(i: int) -> Vector2i:
+	return game.homes.tile_of(players[i].global_position + Vector2(0, FEET * 0.5))
+
+
+## Every tile it could go on: the one player i aims at, and those round them.
+func _spots(i: int) -> Array:
+	var here := _here(i)
+	var spots: Array = [game.homes.aim_tile(i)]
 	for y in range(-2, 3):
 		for x in range(-2, 3):
 			spots.append(here + Vector2i(x, y))
+	return spots
+
+
+## Where player i would set theirs up: the tile they aim at, else the nearest free one round them. Vector2i(-1, -1):
+## there is no room.
+func room_for(i: int) -> Vector2i:
+	var here := _here(i)
+	var spots := _spots(i)
+	var aim: Vector2i = spots[0]
 	var best := Vector2i(-1, -1)
 	var best_d := INF
 	for t in spots:
@@ -394,7 +407,21 @@ func why_no_anvil(i: int) -> String:
 		return "Only a Delver with Field Anvil can."
 	if game.fight_near(i):
 		return "Not with something after you."
-	return "" if room_for(i).x >= 0 else "There is no room for it here."
+	return "" if room_for(i).x >= 0 else why_no_room(i)
+
+
+## Why none of the tiles round player i will have it (version 162; it was "There is no room for it here." for all). The
+## open ones say (build.gd `why_not`): ground nothing may be built on first, since clearing a space there would not
+## help, then what stands in the way.
+func why_no_room(i: int) -> String:
+	var said := {}
+	for t in _spots(i):
+		if game.homes.open(t):
+			said[game.homes.why_not(PIECE, t)] = true
+	for row in NO_ROOM:
+		if said.has(row[0]):
+			return row[1]
+	return "There is no open ground beside you." if said.is_empty() else "Something is in the way. Step into the open."
 
 
 ## Player i sets theirs up (the one they had goes). "" if it stands.

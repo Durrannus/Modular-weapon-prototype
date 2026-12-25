@@ -592,7 +592,7 @@ static func _build_rows() -> void:
 	_add(p, g, "One blow of a basic tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
-	_add(p, g, "One blow of a bronze tool (none yet)", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
@@ -980,7 +980,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
 	g = "Granite"
 	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
-	_add(p, g, "Blows it takes (a bronze one is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Basic blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
