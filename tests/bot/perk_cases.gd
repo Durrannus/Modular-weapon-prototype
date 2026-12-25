@@ -388,11 +388,8 @@ func _held() -> void:
 	var n: int = await _wait(func(): return boss.held_player == null and str(b.carried) == "", 240)
 	_check(n >= 0, "he lets go, and they are no longer carried (%.2f s; his hand holds %s, their state \"%s\", at %s, his fist at %s)" % [float(n) / 60.0, "nobody" if boss.held_player == null else "them", str(b.carried), str(b.global_position.round()), str(boss.global_position.round())])
 	_check(boss._on_floor(b.global_position, Vector2(10, 8)), "they lie on open floor in his room (%s)" % str(b.global_position))
-	a.global_position = b.global_position + Vector2(-34, 0)
-	a.input.interact_held = true
-	n = await _wait(func(): return not b.is_down, 60 * 10)
-	a.input.interact_held = false
-	_check(n >= 0, "and a friend can get them up (%.2f s)" % (float(n) / 60.0))
+	var got: Array = await _lift(g, a, b, 1, 60 * 12)
+	_check(int(got[0]) >= 0, "and a friend can get them up (%.2f s, started over %d times; the helper down: %s, the fallen still down: %s, lift %.2f)" % [float(got[0]) / 60.0, got[1], str(a.is_down), str(b.is_down), float(g.downed.up[1])])
 	facts["held"] = {"let_go_s": float(n) / 60.0, "up": not b.is_down}
 	await _leave(g)
 

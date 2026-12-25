@@ -128,6 +128,46 @@ func tick(p, g, living: Array, t: float, dt: float, keep: Array, took: float, de
 	return false
 
 
+## What the role-tree perks are doing now, as a player would see it on screen (empty without perks).
+func _perks_now(p, g) -> String:
+	var lv = g.get("levels")
+	if lv == null or not lv.has_method("awake"):
+		return ""
+	var ids: Array = lv.awake(0)
+	if ids.is_empty():
+		return ""
+	var Perks = load("res://scripts/highlands/perks.gd")
+	var bits := PackedStringArray()
+	bits.append("PERKS " + ", ".join(ids.map(func(x): return Perks.name_of(str(x)))))
+	var st = lv.get("striker")
+	if st != null and lv.has(0, "hot_streak") and st.has_method("hot"):
+		bits.append("Hot Streak +%d%%" % roundi(100.0 * float(st.hot(0))))
+	var wd = lv.get("warden")
+	if wd != null and lv.has(0, "challenge"):
+		if not (wd.taunted[0] as Array).is_empty():
+			bits.append("Challenge: %d foes taunted onto you" % (wd.taunted[0] as Array).size())
+		elif float(wd.rest[0]) > 0.0:
+			bits.append("Challenge: can taunt again in %.0fs" % float(wd.rest[0]))
+		else:
+			bits.append("Challenge: your next finisher taunts")
+		if float(wd.rallied[0]) > 0.0:
+			bits.append("Rally: 10%% less damage for %.0fs" % float(wd.rallied[0]))
+	var md = lv.get("mender")
+	if md != null and not (md.sparks as Array).is_empty():
+		var near_s = null
+		for sp in md.sparks:
+			if near_s == null or p.global_position.distance_to(sp["at"]) < p.global_position.distance_to(near_s["at"]):
+				near_s = sp
+		var to: Vector2 = near_s["at"] - p.global_position
+		bits.append("Sparks lying on the ground: %d, nearest %.1f tiles %s of you (walk over it to heal)" % [md.sparks.size(), to.length() / TILE, compass(to)])
+	if md != null and float(md.shield[0]) > 0.0:
+		bits.append("Banked Warmth shield %.0f" % float(md.shield[0]))
+	var dv = g.get("delver")
+	if dv != null and lv.has(0, "laden"):
+		bits.append("Laden +%d%%" % roundi(100.0 * float(dv.laden(0))))
+	return "; ".join(bits)
+
+
 func _shot_name(sh) -> String:
 	if sh.has_method("in_gap"):
 		return "a ring of heaved-up floor rolling out (it has gaps)"
@@ -153,6 +193,9 @@ func _ask(p, g, living: Array, t: float) -> bool:
 	var drink := ("can drink now" if hd.drink_wait <= 0.0 else "wait %.0fs" % hd.drink_wait) if pots > 0 else "none"
 	var rune := "READY" if p.ability_ready(0) else "not ready"
 	s.append("YOU  health %.0f/%.0f  dodge %s  potions %d (%s)  rune %s  weapon %s" % [p.hp, p.max_hp, dodge, pots, drink, rune, str(b.weapon_label)])
+	var perk_line := _perks_now(p, g)
+	if perk_line != "":
+		s.append(perk_line)
 	var at: Vector2 = p.global_position
 	var open := PackedStringArray()
 	for w in ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]:

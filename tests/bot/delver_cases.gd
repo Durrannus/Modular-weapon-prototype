@@ -276,7 +276,8 @@ func _seconds(g, tiles: Array, with_perk: bool) -> float:
 	for t in tiles:
 		var target := {"tile": t, "kind": g.map.kind(t.x, t.y), "fixed": false}
 		var blows: int = g.tools.blows_for(h, target)
-		total += float(g.tools.plan(blows)[1])
+		var plan: Array = g.tools.plan(blows)       # [swings, each swing's length]
+		total += float(plan[0]) * float(plan[1])
 		if with_perk:
 			g.delver.mined(0, t, int(target["kind"]))
 	g.delver.cracks.clear()
@@ -406,10 +407,11 @@ func _most() -> void:
 	e.set_physics_process(false)
 	p.weapon["crit"] = 0.0
 	var hit := func() -> float:
-		var was: float = e.hp
-		p._hit_enemy(e, 100.0, Vector2.RIGHT, 0.0, 0.0, 0.0, {}, false, null)
 		e.hp = 999999.0
-		return was - 999999.0
+		p._hit_enemy(e, 100.0, Vector2.RIGHT, 0.0, 0.0, 0.0, {}, false, null)
+		var took: float = 999999.0 - e.hp
+		e.hp = 999999.0
+		return took
 	var bare: float = hit.call()
 	var striker: Array = ["punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution"]
 	_perks(g, 0, striker.slice(0, 7) + DELVER.slice(0, 8))

@@ -52,6 +52,13 @@ static func _give_one(g, i: int, want: Array) -> Array:
 			print("BOT    THE GAME HAS NO PERK " + str(id))
 	while lv.perks.size() <= i:
 		lv.perks.append([])
+	# BOT_ORE=tin|copper: the character has mined both and picked this one (the Delver's Ore Knowledge). BOT_MEMORY=n:
+	# this much Memory carried, put back at every fight (Laden).
+	if i == 0 and OS.has_environment("BOT_ORE") and g.get("delver") != null:
+		g.delver.learnt[0] = ["tin", "copper"]
+		g.delver.chosen[0] = OS.get_environment("BOT_ORE")
+	if i == 0 and OS.has_environment("BOT_MEMORY") and g.get("loot") != null:
+		g.loot.purses[0].memory = int(OS.get_environment("BOT_MEMORY"))
 	if lv.perks[i] == ok and int(lv.level) >= ok.size():
 		return []
 	lv.perks[i] = ok
