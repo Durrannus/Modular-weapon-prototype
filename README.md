@@ -1,22 +1,26 @@
-# Aldervast, test version 160 (Windows)
+# Aldervast, test version 161 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version160.zip](test%20Version160.zip) (82 MB), then press "Download raw file".
+Download: [test Version161.zip](test%20Version161.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 159.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version160.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 160.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version161.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version160 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version161 - changes.txt" lists what changed.
 
-## What changed in version 160
+## What changed in version 161
 
-- **The forge, the stations and Pip's shop have a new look.** Each menu is made of its place: the anvil an iron plate, the workbench planks, the forge a stone tablet, the map paper.
-- **What you can make is on paper slips.** The picked one's card shows it big, with each thing it takes against what you have.
-- Only the look changed: every recipe, price and rule is the same. Every new picture is a stand-in.
-- **To say:** can you read all of it on the Steam Deck, and which screen should be drawn properly first?
+- **The four role trees are new:** Warden, Striker, Mender and Delver, eight perks each. An older character gets every point back once, free.
+- **With a friend, you can get each other back up.** Stand beside whoever is knocked out and hold Y (E on a keyboard) for 3 seconds. Hold it yourself for a second to give up and wake at the forge.
+- Small fixes in the menus: the map, the workbench, the waystones, the smith.
+- The trees' screen keeps its old look until its new one is picked, A or B.
+
+## Version 160, in short
+
+- The forge, the stations, Pip's shop, the waystones and the map have a new look, each made of its place. Only the look changed.
 
 ## Version 159, in short
 
