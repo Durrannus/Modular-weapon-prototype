@@ -55,7 +55,7 @@ func _frames(n: int) -> void:
 
 func _run() -> void:
 	await physics_frame
-	for part in ["anvil", "veins", "recall", "most", "old"]:
+	for part in ["anvil", "veins", "real", "recall", "most", "old"]:
 		if only.is_empty() or part in only:
 			print("--- " + part)
 			await call("_" + part)
@@ -355,6 +355,96 @@ func _veins() -> void:
 
 
 # --- Recall against walking home ----------------------------------------------------------------------------------
+
+# --- Veins mined for real (version 162: a bronze pickaxe's blow goes on to a second cracked piece) ------------------
+
+## Player 0 really swings at each piece of a vein in turn, standing on open ground beside it, until all of it is out.
+## [blows, seconds] or [-1, s] when some was left.
+func _mine_real(g, vein: Array) -> Array:
+	var p = g.players[0]
+	var h = g.tools.hands[0]
+	var m = g.map
+	var blows := 0
+	var was: bool = h.struck
+	var start := Engine.get_physics_frames()
+	g.tools.hold_tool(0, "pickaxe")
+	await _frames(4)
+	for k in 3000:
+		var left := vein.filter(func(t): return m.is_rock(t.x, t.y))
+		if left.is_empty():
+			break
+		var next = null
+		var side := Vector2i.ZERO
+		for t in left:
+			for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+				if m.walkable(t.x + d.x, t.y + d.y):
+					next = t
+					side = d
+					break
+			if next != null:
+				break
+		if next == null:
+			break
+		if k == 0 or p.input.stick_aim != Vector2(-side):
+			p.input.stick_aim = Vector2(-side)
+		_stand(p, _mid(next + side) + Vector2(0, 6))
+		p.input.attack_held = true
+		await _frames(1)
+		if h.struck and not was:
+			blows += 1
+		was = h.struck
+	p.input.attack_held = false
+	await _frames(70)
+	var secs := float(Engine.get_physics_frames() - start) / 60.0
+	return [blows if vein.all(func(t): return not m.is_rock(t.x, t.y)) else -1, secs]
+
+
+func _real() -> void:
+	var g = await _game(424242)
+	var m = g.map
+	var veins: Array = []
+	var done := {}
+	for y in range(maxi(m.mouth.y - 90, 0), mini(m.mouth.y + 90, LandMap.SIZE)):
+		for x in range(maxi(m.mouth.x - 90, 0), mini(m.mouth.x + 90, LandMap.SIZE)):
+			var t := Vector2i(x, y)
+			if m.kind(x, y) == LandMap.TIN and not done.has(t):
+				var v := _vein_of(g, t)
+				for o in v:
+					done[o] = true
+				if v.size() >= 3:
+					veins.append(v)
+	veins.sort_custom(func(a, b): return Vector2(a[0] - m.mouth).length() < Vector2(b[0] - m.mouth).length())
+	var rows := {}
+	var n := 0
+	for v in veins.slice(0, 8):
+		var kinds := {}
+		for t in v:
+			kinds[t] = m.kind(t.x, t.y)
+		for pick in ["copper", "bronze"]:
+			for with_perk in [false, true]:
+				for t in v:                     # (the vein put back as it was)
+					m.kinds[t.y * LandMap.SIZE + t.x] = kinds[t]
+				g.delver.cracks.clear()
+				g.tools.hands[0].belt["pickaxe"] = pick
+				_perks(g, 0, ["ore_sense", "vein_breaker"] if with_perk else ["ore_sense"])
+				g.tools.bag_of(0).slots.clear()
+				var got: Array = await _mine_real(g, v)
+				var key := "%s%s" % [pick, " + Vein Breaker" if with_perk else ""]
+				if not rows.has(key):
+					rows[key] = [0, 0.0, 0, 0]
+				if int(got[0]) >= 0:
+					rows[key][0] += int(got[0])
+					rows[key][1] += float(got[1])
+					rows[key][2] += v.size()
+				else:
+					rows[key][3] += 1
+		n += 1
+	for key in rows:
+		var r: Array = rows[key]
+		_note("for real, %d tin veins, %s pickaxe: %d pieces in %d blows (%.2f a piece), %.1f s; %d vein(s) not finished" % [n, key, r[2], r[0], float(r[0]) / maxf(r[2], 1.0), r[1], r[3]])
+	facts["real"] = rows
+	await _end(g)
+
 
 func _recall() -> void:
 	var g = await _game(424242, 1, [], true)

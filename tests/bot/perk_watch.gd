@@ -110,6 +110,8 @@ class Blows:
 	var _spk := {}                   # bot id -> [first at, last at, left]
 	var _spk_n := 0
 	var _mended := {}
+	var lit := {}                    # version 162's perk lights: perk id -> times it lit up on player one's screen
+	var _lit: Array = []
 
 	func _init(t: SceneTree, game = null) -> void:
 		tree = t
@@ -214,6 +216,12 @@ class Blows:
 					e.set_meta("bot_heeled", true)
 			elif e.has_meta("bot_heeled"):
 				e.remove_meta("bot_heeled")
+		if g != null and is_instance_valid(g) and g.get("levels") != null and g.levels.get("lights") != null:
+			var now: Array = g.levels.lights.lit(0)
+			for id in now:
+				if not id in _lit:
+					lit[id] = int(lit.get(id, 0)) + 1
+			_lit = now
 		var s = _striker()
 		if s == null or s.streak.size() == 0:
 			return
@@ -268,5 +276,5 @@ class Blows:
 			"hot_mean": hot_sum / float(maxi(ticks, 1)), "hot_full_share": float(hot_full) / float(maxi(ticks, 1)),
 			"payback": payback, "paybacks": paybacks, "taunts": taunts, "taunt_seconds": taunt_s, "rest_most": rest_most,
 			"sparks": sparks, "healed": healed.duplicate(), "heel_share": float(heel_ticks) / float(maxi(foe_ticks, 1)), "heeled": heeled, "boss_heel_share": float(boss_heel) / float(maxi(boss_ticks, 1)),
-			"spark_taken": spark_taken.duplicate(), "spark_lost": spark_lost, "drifted": drifted, "mends": mends.duplicate(), "big_heals": big_heals.duplicate(),
+			"spark_taken": spark_taken.duplicate(), "spark_lost": spark_lost, "drifted": drifted, "mends": mends.duplicate(), "lit": lit.duplicate(), "big_heals": big_heals.duplicate(),
 			"healed_a_minute": healed.map(func(h): return float(h) * 60.0 / maxf(s, 0.01))}
