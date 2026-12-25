@@ -846,16 +846,47 @@ func _take(tool: String) -> bool:
 
 
 ## Holds the attack button (X) aimed at `at` until `done` holds, or `limit` seconds. Returns whether it did.
+var work_from := ""
+
 func _work_at(at: Vector2, done: Callable, limit: float) -> bool:
 	var p = _player()
 	pad.walk(Vector2.ZERO)
 	await pad.frames(4)
+	work_from = "began at tile %s (%s), aim %s" % [str(Nav.tile_of(p.global_position)), str(p.global_position.round()), str((at - p.global_position).round())]
 	pad.aim((at - p.global_position).normalized())
 	await pad.frames(4)
 	if lk != null:
 		lk.start_pending()
 	pad.hold(JOY_BUTTON_X)
-	var ok := await _until(done, limit)
+	# (Each frame: where the player is. The first time they move more than a few pixels it is put in `work_from`, with
+	# their health and what else was going on: the long run found players far from where they began.)
+	var ok := false
+	var tt := 0.0
+	var was: Vector2 = p.global_position
+	var start: Vector2 = p.global_position
+	var g = _game()
+	var told := false
+	while true:
+		if done.call():
+			ok = true
+			break
+		await physics_frame
+		tt += 1.0 / 60.0
+		if tt > limit or not is_instance_valid(p):
+			break
+		var now: Vector2 = p.global_position
+		if not told and now.distance_to(start) > 12.0:
+			told = true
+			var foes_near := 0
+			for e in get_nodes_in_group("enemies"):
+				if is_instance_valid(e) and e.global_position.distance_to(now) < 400.0:
+					foes_near += 1
+			work_from += "; after %.2f s it had moved %d px to tile %s (input move %s, aim %s, health %.0f/%.0f, down %s, dodging %s, carried '%s', velocity %s, enemies within 400: %d, screen open %s, in the dark %s, falls so far %d)" % [
+				tt, int(now.distance_to(start)), str(Nav.tile_of(now)), str(p.input.move), str(p.input.get("aim")), float(p.hp), float(p.max_hp), str(p.is_down),
+				str(p.dodging()) if p.has_method("dodging") else "?", str(p.get("carried")), str(p.velocity.round()), foes_near,
+				str(g.screen_open()) if g != null and g.has_method("screen_open") else "?",
+				str(g.in_the_dark()) if g != null and g.has_method("in_the_dark") else "?", falls]
+		was = now
 	pad.release(JOY_BUTTON_X)
 	pad.aim(Vector2.ZERO)
 	await pad.frames(40)
@@ -896,6 +927,23 @@ func _find_face(kind: int) -> Array:
 	return best
 
 
+## What the tool in hand is striking instead, for a PROBLEM line: the hand's target and swing, the tile's kind,
+## whether it is granite, where the player stands and the bag's room.
+func _why_not_struck(tile: Vector2i) -> String:
+	var g = _game()
+	var p = _player()
+	var h = g.tools.hands[0]
+	var tg: Dictionary = h.target
+	var what := "nothing"
+	if not tg.is_empty():
+		what = str(tg.get("kind", "")) + " " + str(tg.get("tile", tg.get("name", tg.get("n", ""))))
+	var gran: bool = g.map.is_granite(tile.x, tile.y) if g.map.has_method("is_granite") else false
+	return work_from + "; the hand strikes %s, swing %.2f, tool %s, tile kind %s%s, standing at tile %s facing %s, bag full: %s, hands_full %s, frozen %s" % [
+		what, float(h.swing), str(h.tool), str(g.map.kind(tile.x, tile.y)), " granite" if gran else "",
+		str(Nav.tile_of(p.global_position)), str(p.face_dir.round()), str(h.bag.is_full() if h.bag.has_method("is_full") else "?"),
+		str(p.get("hands_full")), str(p.get("frozen"))]
+
+
 func _mine(kind: int, gives: String) -> void:
 	var g = _game()
 	if g == null:
@@ -915,7 +963,7 @@ func _mine(kind: int, gives: String) -> void:
 	var t0 := game_seconds
 	var ok := await _work_at(Nav.middle_of(tile), func(): return g.map.kind(tile.x, tile.y) != kind, 20.0)
 	if not ok:
-		_fail("held X at the %s at %s for 20 s and it never broke" % [LandMap.NAMES[kind], tile])
+		_fail("held X at the %s at %s for 20 s and it never broke (%s)" % [LandMap.NAMES[kind], tile, _why_not_struck(tile)])
 		return
 	var got: int = bag.count(gives) - before
 	_note("mined %s at %s in %.1f s; %s in the bag: +%d" % [LandMap.NAMES[kind], tile, game_seconds - t0, gives, got])
@@ -961,7 +1009,7 @@ func _fell() -> void:
 		var t0 := game_seconds
 		var ok := await _work_at(foot - Vector2(0, 8), func(): return not m.things.has(t), 25.0)
 		if not ok:
-			_fail("held X at the tree %s for 25 s and it never came down" % t["n"])
+			_fail("held X at the tree %s for 25 s and it never came down (%s)" % [t["n"], _why_not_struck(Nav.tile_of(foot))])
 			return
 		_note("felled %s in %.1f s; wood in the bag: +%d" % [t["n"], game_seconds - t0, bag.count("wood") - before])
 		if bag.count("wood") - before < 1:
