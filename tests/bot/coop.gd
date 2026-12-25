@@ -42,6 +42,13 @@ func run() -> void:
 	await _walk_apart()
 	b._end()
 
+	if OS.get_environment("COOP_FIGHTS") != "":           # a measurement: several fights together and nothing else
+		for k in int(OS.get_environment("COOP_FIGHTS")):
+			b._begin("Both fight a group together (%d)" % (k + 1), "Co-op")
+			await _fight_together()
+			b._end()
+		return
+
 	b._begin("Player two takes the pickaxe on the cross and mines rock", "Co-op")
 	await _p2_mines()
 	b._end()
@@ -363,7 +370,7 @@ func _face_near(from: Vector2, kind: int) -> Array:
 ## enemy and taps X with its weapon, each tick (the brawl's own tick hook).
 func _fight_together() -> void:
 	var g = b._game()
-	var gr: Dictionary = b._pick_group(["goblins"])
+	var gr: Dictionary = b._pick_group(Array(OS.get_environment("COOP_KINDS").split(",", false)) if OS.get_environment("COOP_KINDS") != "" else ["goblins"])
 	if gr.is_empty():
 		b._fail("no goblin group to fight")
 		return
@@ -419,9 +426,12 @@ func _fight_together() -> void:
 		return false
 	var r: Dictionary = await b._brawl("sword", func(): return pack.living(), 150.0, false, drive)
 	pad2.let_go()
-	facts["fight"] = {"end": r["end"], "seconds": r["seconds"], "kills": r["kills"], "foes": r["foes"], "taken_one": r["taken"], "blows": r.get("blows", {}),
+	facts["fight"] = {"kind": gr.get("what", ""), "end": r["end"], "seconds": r["seconds"], "kills": r["kills"], "foes": r["foes"], "taken_one": r["taken"], "blows": r.get("blows", {}),
 		"taken_two": hp2[1], "two_down": bool(p2.is_down), "aimed_one": aimed[0], "aimed_two": aimed[1]}
 	var how := {"won": "won", "fell": "player one fell", "time": "ran out of time", "unreached": "could not reach them"}
+	if not facts.has("fights"):
+		facts["fights"] = []
+	facts["fights"].append(facts["fight"].duplicate())
 	b._note("the enemies went after player one %d%% of the time" % roundi(100.0 * aimed[0] / maxf(1.0, aimed[0] + aimed[1])))
 	b._note("%s in %.0f s: %d of %d goblins beaten; player one lost %.0f health, player two %.0f%s" % [
 		how.get(r["end"], r["end"]), r["seconds"], r["kills"], r["foes"], r["taken"], hp2[1], " (player two went down)" if p2.is_down else ""])

@@ -98,6 +98,16 @@ class Blows:
 	var _hp: Array = [-1.0, -1.0, -1.0, -1.0]
 	var _wind := 0
 	var _streak := 0
+	var foe_ticks := 0               # Achilles Heel: enemy-ticks of living enemies seen ...
+	var heel_ticks := 0              # ... of them walking slowed by it
+	var heeled := 0                  # times a slow began
+	var spark_taken: Array = [0, 0, 0, 0]   # the Mender's Sparks taken, by who took them (the nearest player when it went) ...
+	var spark_lost := 0              # ... and those that lay there until they went out
+	var drifted := 0                 # ... of them that moved (Drift) before they went
+	var mends: Array = [0, 0, 0, 0]  # Mending Runes' heals, by who was healed
+	var _spk := {}                   # bot id -> [first at, last at, left]
+	var _spk_n := 0
+	var _mended := {}
 
 	func _init(t: SceneTree, game = null) -> void:
 		tree = t
@@ -140,9 +150,63 @@ class Blows:
 				_taunting = on
 			var m = g.levels.get("mender")
 			if m != null and m.get("sparks") != null:
+				var now := {}
+				for sp in m.sparks:
+					if not (sp as Dictionary).has("bot_id"):
+						_spk_n += 1
+						sp["bot_id"] = _spk_n
+						_spk[_spk_n] = [sp["at"], sp["at"], float(sp["left"])]
+					var e: Array = _spk[int(sp["bot_id"])]
+					e[1] = sp["at"]
+					e[2] = float(sp["left"])
+					now[int(sp["bot_id"])] = true
+				for id in _spk.keys():
+					if now.has(id):
+						continue
+					var e: Array = _spk[id]
+					if (e[0] as Vector2).distance_to(e[1]) > 4.0:
+						drifted += 1
+					if float(e[2]) > 0.05:
+						var best := -1
+						var bd := INF
+						for k in mini(g.players.size(), 4):
+							var d: float = g.players[k].global_position.distance_to(e[1])
+							if d < bd:
+								bd = d
+								best = k
+						if best >= 0:
+							spark_taken[best] = int(spark_taken[best]) + 1
+					else:
+						spark_lost += 1
+					_spk.erase(id)
+				if m.get("mended") != null:
+					for i2 in (m.mended as Array).size():
+						for k2 in (m.mended[i2] as Dictionary).keys():
+							var key := "%d>%d" % [i2, k2]
+							if float(m.mended[i2][k2]) > float(_mended.get(key, 0.0)) + 0.5 and int(k2) < 4:
+								mends[int(k2)] = int(mends[int(k2)]) + 1
+							_mended[key] = float(m.mended[i2][k2])
+					for key in _mended.keys():
+						var ab: PackedStringArray = key.split(">")
+						if not (m.mended[int(ab[0])] as Dictionary).has(int(ab[1])):
+							_mended[key] = 0.0
 				if (m.sparks as Array).size() > _sparks:
 					sparks += (m.sparks as Array).size() - _sparks
 				_sparks = (m.sparks as Array).size()
+		for e in tree.get_nodes_in_group("enemies"):
+			if not is_instance_valid(e) or bool(e.get("dead")) or e.get("heel_left") == null:
+				continue
+			var w0 = e.get("whole")
+			if w0 != null and w0 != e:
+				continue
+			foe_ticks += 1
+			if float(e.heel_left) > 0.0:
+				heel_ticks += 1
+				if not e.has_meta("bot_heeled"):
+					heeled += 1
+					e.set_meta("bot_heeled", true)
+			elif e.has_meta("bot_heeled"):
+				e.remove_meta("bot_heeled")
 		var s = _striker()
 		if s == null or s.streak.size() == 0:
 			return
@@ -196,5 +260,6 @@ class Blows:
 			"executed": executed, "close_calls": close_calls, "third_winds": winds, "finishers_hit": finishers, "streaks": streaks,
 			"hot_mean": hot_sum / float(maxi(ticks, 1)), "hot_full_share": float(hot_full) / float(maxi(ticks, 1)),
 			"payback": payback, "paybacks": paybacks, "taunts": taunts, "taunt_seconds": taunt_s, "rest_most": rest_most,
-			"sparks": sparks, "healed": healed.duplicate(), "big_heals": big_heals.duplicate(),
+			"sparks": sparks, "healed": healed.duplicate(), "heel_share": float(heel_ticks) / float(maxi(foe_ticks, 1)), "heeled": heeled,
+			"spark_taken": spark_taken.duplicate(), "spark_lost": spark_lost, "drifted": drifted, "mends": mends.duplicate(), "big_heals": big_heals.duplicate(),
 			"healed_a_minute": healed.map(func(h): return float(h) * 60.0 / maxf(s, 0.01))}

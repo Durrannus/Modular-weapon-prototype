@@ -106,6 +106,17 @@ func _stand(p, at: Vector2) -> void:
 	p.reset_physics_interpolation()
 
 
+## Up to n open tiles beside water, round the pond at `w`.
+func _shore(g, w: Vector2i, n: int) -> Array:
+	var out: Array = []
+	for y in range(-8, 9):
+		for x in range(-8, 9):
+			var t := w + Vector2i(x, y)
+			if out.size() < n and g.homes.open(t) and g.map.kind(t.x, t.y - 1) == LandMap.WATER:
+				out.append(t)
+	return out
+
+
 func _mid(t: Vector2i) -> Vector2:
 	return (Vector2(t) + Vector2(0.5, 0.5)) * TILE
 
@@ -185,11 +196,28 @@ func _anvil() -> void:
 		rows.append(["in front of a built door", r])
 		_note("a built door (door %s): the anvil aimed on the tile in front of it: %s; the way through the door %s" % ["stood" if why == "" else why, "stood" if r[0] == "" else r[0], "stays open" if r[2] else "IS SHUT (round the wall's ends only)"])
 	# 3. By water.
-	var water := _find(g, door, 160, func(t): return m.kind(t.x, t.y) == LandMap.WATER and g.homes.open(t + Vector2i(0, 1)))
+	var by_water := func(t): return m.kind(t.x, t.y) == LandMap.WATER and g.homes.open(t + Vector2i(0, 1))
+	var water := _find(g, door, 160, by_water)
+	if water.x < 0:
+		water = _find(g, door, 450, by_water)
+	_note("water: %s" % ("none on this land" if water.x < 0 else "a pond at %s, %d tiles from the door" % [str(water), int(Vector2(water - door).length())]))
 	if water.x >= 0:
 		r = await _try(g, _mid(water + Vector2i(0, 2)), water, [])
 		rows.append(["aimed at water", r])
 		_check(r[1] == null or m.kind(r[1].x, r[1].y) != LandMap.WATER, "aimed at water: never in it (%s at %s)" % ["stood" if r[0] == "" else r[0], str(r[1])])
+		var free := 0
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				if g.homes.why_not(g.delver.PIECE, water + Vector2i(0, 2) + Vector2i(x, y)) == "":
+					free += 1
+		_note("aimed at water from its shore: %s; it stood %s tiles from the water it was aimed at; %d of the 25 tiles round the feet would take it" % ["it stood" if r[0] == "" else "\"" + r[0] + "\"", "-" if r[1] == null else str(snappedf(Vector2(r[1] - water).length(), 0.1)), free])
+		# Every tile round the water's edge along it: where does it say there is no room?
+		var said := {}
+		for t0 in _shore(g, water, 14):
+			var r2: Array = await _try(g, _mid(t0), t0 + Vector2i(0, -1), [])
+			var k := "stood" if r2[0] == "" else str(r2[0])
+			said[k] = int(said.get(k, 0)) + 1
+		_note("aimed at the water from %s shore tiles round that pond: %s" % [str(said.values().reduce(func(a, b): return a + b, 0)), str(said)])
 	# 4. At the foot of a rock face, aimed into the rock.
 	var face := _find(g, door + Vector2i(0, 6), 40, func(t): return m.is_rock(t.x, t.y) and not m.is_rock(t.x, t.y + 1) and g.homes.open(t + Vector2i(0, 1)) and g.homes.open(t + Vector2i(0, 2)))
 	if face.x >= 0:
