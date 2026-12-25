@@ -3,7 +3,7 @@
 # kills late on; a whole tree about 10% stronger in an ordinary fight, whichever tree; all damage perks together never
 # over 20%, Execution apart). Each line of PLANS is a set of perks fought with in tests/bot/duels.gd (every weapon kind,
 # packs of three of each enemy kind), against the same with none; then tests/bot/perk_power.py puts them side by side.
-#   tests/bot/perk_power.sh [--plans early|whole|crit|all] [--seed 424242] [--out /tmp/perk_power] [--jobs 3]
+#   tests/bot/perk_power.sh [--plans early|whole|crit|mix|all] [--seed 424242] [--out /tmp/perk_power] [--jobs 3]
 # ONLY="none|crit_none" runs just those plans. A plan is name|perks|metal|crit (crit 1.0 = every blow crits, BOT_CRIT). Perks as BOT_PERKS takes them
 # (tests/bot/perk_watch.gd). Ids the game does not know yet are said in the log and left out.
 set -u
@@ -40,7 +40,15 @@ CRIT=(
   "crit_none||bronze|1.0"
   "crit_striker|tree:striker|bronze|1.0"
 )
+MIX=(                       # level 15: one whole tree and seven of another (BOT_ORE and BOT_MEMORY from outside for the Delver)
+  "delver_whole|tree:delver|bronze|"
+  "striker_warden|tree:striker,tree:warden:7|bronze|"
+  "striker_mender|tree:striker,tree:mender:7|bronze|"
+  "warden_mender|tree:warden,tree:mender:7|bronze|"
+  "delver_striker|tree:delver,tree:striker:7|bronze|"
+)
 case "$WHICH" in
+  mix) PLANS=("${MIX[@]}") ;;
   early) PLANS=("${EARLY[@]}") ;;
   whole) PLANS=("${WHOLE[@]}") ;;
   crit) PLANS=("${CRIT[@]}") ;;
