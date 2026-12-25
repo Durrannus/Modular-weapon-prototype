@@ -605,7 +605,7 @@ With the switch on:
 - **In the forge room**, a place right of the stairs (`forge_room.gd` `BANNERS`, to be moved to wherever the drawing hangs them) opens the trees straight away; back leaves them. The forge's own row opens them too.
 - **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith, and with the forge room switched off. A world where he already has the journal is open at once, and nothing is said.
 
-Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/banners.gd`, owned by `levels.gd`. Checks: `tests/highlands_banners.gd`.
+Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/banners.gd`, owned by `levels.gd`. Checks: `tests/highlands_banners.gd`; two computers, `tests/online_highlands.sh <godot> minutes=1.5 roles journal`.
 
 **Claude's choices** (nobody has confirmed them): everything above but his words; and that forgetting is shut too, so that nobody gives perks back and cannot take others.
 

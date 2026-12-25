@@ -12,6 +12,7 @@ extends SceneTree
 ##          delver             two Delvers: ore cracked and mined, Memory sent home, a Field Anvil each, Ore Knowledge picked
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
+##          journal            (with roles) the trees are shut until player two has brought the smith his journal
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
@@ -29,6 +30,7 @@ const Pieces := preload("res://scripts/highlands/build_pieces.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
+const Banners := preload("res://scripts/highlands/banners.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const TILE := 32.0
@@ -82,6 +84,7 @@ func _initialize() -> void:
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
 			"roles": with_roles = true
+			"journal": Banners.ON = 1.0
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -981,6 +984,8 @@ func _roles() -> void:
 	await _rest(60)
 	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
 	await _rest(30)
+	if Banners.ON > 0.5:
+		await _journal()
 	while not over:
 		Net.command(["test_level", 15])
 		await _rest(20)
@@ -1028,6 +1033,28 @@ func _roles() -> void:
 		_count("warmed by a Hearth" if float(g.levels.mender.glow[me]) > 0.0 else "no Hearth")
 		rounds += 1
 		_count("rounds")
+
+
+## Both ask for a perk while the trees are shut, player two brings the journal home, and both ask again.
+func _journal() -> void:
+	Net.command(["test_level", 3])
+	await _rest(30)
+	var id: String = ["punish", "kindle"][me]
+	Net.act(g.hall, "do_for", me, ["learn", id])
+	await _rest(40)
+	_count("shut: refused" if (g.levels.perks[me] as Array).is_empty() and g.levels.banners.shut() else "NOT REFUSED")
+	if me == 1:
+		Net.command(["test_journal", "take"])
+		await _rest(60)
+		Net.command(["test_journal", "give"])
+	for k in 1200:
+		if g.levels.banners.hang():
+			break
+		await _step()
+	await _rest(60)
+	Net.act(g.hall, "do_for", me, ["learn", id])
+	await _rest(40)
+	_count("open: learnt" if id in g.levels.perks[me] else "NOT LEARNT")
 
 
 # --- The land's events, together (version 155) ----------------------------------------------
@@ -1291,6 +1318,9 @@ func _ordered(i: int, cmd: Array) -> bool:
 				g.loot.purses[i].memory += int(cmd[2])
 			else:
 				g.tools.bag_of(i).add(str(cmd[1]), int(cmd[2]))
+		"test_journal":
+			g.watchpost.journal = "desk" if str(cmd[1]) == "take" else g.watchpost.journal
+			g.watchpost.call("take_journal" if str(cmd[1]) == "take" else "give_journal", i)
 		"test_done":
 			through[i] = true
 		"test_empty":
