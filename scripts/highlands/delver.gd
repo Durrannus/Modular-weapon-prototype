@@ -350,7 +350,7 @@ func send(i: int) -> Dictionary:
 	Sfx.play(game, "forged", -12.0, 1.3)
 	looks.went(players[i].global_position)
 	if int(got["levels"]) > 0:
-		_tell(i, "The squad is level %d: a point for everyone to spend at the forge" % game.levels.level)
+		_tell(i, "The squad is level %d: %s" % [game.levels.level, game.levels.point_words()])
 	else:
 		_tell(i, "%d Memory sent to the forge, %d lost on the way" % [sent, lost])
 	return {"sent": sent, "lost": lost, "levels": int(got["levels"])}

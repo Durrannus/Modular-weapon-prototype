@@ -47,6 +47,7 @@ extends Node
 const Striker := preload("res://scripts/highlands/striker.gd")
 const Mender := preload("res://scripts/highlands/mender.gd")
 const Warden := preload("res://scripts/highlands/warden.gd")
+const Banners := preload("res://scripts/highlands/banners.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
@@ -62,6 +63,7 @@ const PICK := 44.0                 # how near a marker you come to take it
 const MARKER_ARMS := 1.5           # a marker cannot be taken in its first moments (you may wake right beside it)
 const BACK_AFTER := 3.0            # the line about the points comes this long after you arrive
 const BACK_WORDS := "The role trees are new. All your points are back to spend at the forge"
+const BACK_WORDS_SHUT := "The role trees are new. Your points wait until the smith has his journal"
 const BACK_WORDS_ALL := "The role trees are new. Everyone's points are back to spend at the forge"
 const RISE_TIME := 0.8             # the level-up's eight pictures
 const SIZE := Vector2(640, 360)
@@ -119,6 +121,7 @@ var back: Array = []               # the players whose points came back with the
 var striker := Striker.new(self)   # the three trees' perks: their rules and what they keep (the Delver's are game.delver)
 var warden := Warden.new(self)
 var mender := Mender.new(self)
+var banners := Banners.new(self)   # the trees open once the smith has his journal (behind a lab switch)
 var sensed: Array = []             # looks only: what Ore Sense shows now, [[tile, "tin" | "copper"]]
 var sensed_t := 0.0
 var clock := 0.0
@@ -224,7 +227,7 @@ func pour(i: int) -> Dictionary:
 		for k in players.size():
 			rises.append({"i": k, "t": -0.12 * float(k)})
 		if loot != null:
-			loot.say("The squad is level %d: a point for everyone to spend at the forge" % level)
+			loot.say("The squad is level %d: %s" % [level, point_words()])
 	return out
 
 
@@ -263,11 +266,18 @@ func points(i: int) -> int:
 	return maxi(level - (perks[i] as Array).size(), 0) if i >= 0 and i < perks.size() else 0
 
 
+## What a new level brings, for the line about it.
+func point_words() -> String:
+	return "a point for everyone, kept for the role trees" if banners.shut() else "a point for everyone to spend at the forge"
+
+
 ## Player i spends a point on a perk. Returns "" if they have it now, or why not, in words.
 func learn(i: int, id: String) -> String:
 	if i < 0 or i >= perks.size():
 		return "Nobody to learn it."
-	var why := Perks.why_not(id, perks[i], points(i))
+	var why := banners.why()
+	if why == "":
+		why = Perks.why_not(id, perks[i], points(i))
 	if why == "":
 		(perks[i] as Array).append(id)
 	return why
@@ -281,7 +291,7 @@ func forget_cost(i: int) -> int:
 ## Player i forgets all their perks and has their points back, for Memory they are carrying. False if they have no
 ## perks, or do not carry enough.
 func forget(i: int) -> bool:
-	if i < 0 or i >= perks.size() or (perks[i] as Array).is_empty() or carried(i) < forget_cost(i):
+	if i < 0 or i >= perks.size() or (perks[i] as Array).is_empty() or carried(i) < forget_cost(i) or banners.shut():
 		return false
 	loot.purses[i].memory -= forget_cost(i)
 	perks[i] = []
@@ -467,8 +477,9 @@ func tick(delta: float) -> void:
 	striker.tick(delta)
 	warden.tick(delta)
 	mender.tick(delta)
+	banners.tick()
 	if not back.is_empty() and clock > BACK_AFTER and loot != null:
-		loot.say(BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL)
+		loot.say(BACK_WORDS_SHUT if banners.shut() else (BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL))
 		back = []
 	for i in players.size():
 		var p = players[i]

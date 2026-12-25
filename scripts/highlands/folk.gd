@@ -2057,6 +2057,8 @@ func quests() -> Array:
 			% StonePlan.count_words(tools, players, stone_needs(), Bag)})
 	if game != null and "pages" in game and game.pages != null and not game.pages.quest().is_empty():
 		out.append(game.pages.quest())
+	if game != null and "levels" in game and game.levels != null and not game.levels.banners.quest().is_empty():
+		out.append(game.levels.banners.quest())
 	return out
 
 
@@ -2148,7 +2150,9 @@ func aim() -> String:
 		return "Return to the forge."      # (the Bible's line; not what he wore, so the smith's shock at the thread stays)
 	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
 		return "Defeat Rattlecrown."
-	return "Find a way into the Scrapyard."
+	# (Somebody has a point, and the trees are shut until the smith has his journal: banners.gd.)
+	var journal: String = game.levels.banners.aim() if game != null and "levels" in game and game.levels != null else ""
+	return journal if journal != "" else "Find a way into the Scrapyard."
 
 
 const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line

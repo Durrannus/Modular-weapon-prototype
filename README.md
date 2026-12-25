@@ -592,6 +592,25 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The role trees wait for the smith's journal (built on version 161, 25 December; behind a lab switch, OFF)
+
+Darren, 25 December, picking the tree screen: "Ok I like the banners idea, but we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose. The banners could hand in the forge room" (hang). The banners themselves are being drawn; until he has seen them the rule sleeps behind the lab's "Trees wait for the smith's journal (1)" (Levelling), and the game is as it was.
+
+With the switch on:
+
+- **Shut** until somebody has brought the smith the journal from the old watchtower's desk; then **open for the whole squad**, for good.
+- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The forge's "Role trees" row reads "The smith needs his journal", and a press on it says where the journal is: the watchtower after dark, its desk, or in somebody's hands. No other words call for a point that cannot be spent.
+- **The goal** points to the journal only once somebody has a point to spend, and only in place of the last one ("Find a way into the Scrapyard."), so Pip and his errands still come first. The list of quests has it as "The Smith's Journal".
+- **Handing it in**: his own voiced words and the blank stone, as before, then the line "The smith has hung his banners in the forge room: the role trees are open".
+- **In the forge room**, a place right of the stairs (`forge_room.gd` `BANNERS`, to be moved to wherever the drawing hangs them) opens the trees straight away; back leaves them. The forge's own row opens them too.
+- **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith, and with the forge room switched off. A world where he already has the journal is open at once, and nothing is said.
+
+Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/banners.gd`, owned by `levels.gd`. Checks: `tests/highlands_banners.gd`.
+
+**Claude's choices** (nobody has confirmed them): everything above but his words; and that forgetting is shut too, so that nobody gives perks back and cannot take others.
+
+**To know before it is switched on:** a character from before version 161 had its points given back once, and in a world without the journal it cannot spend them until the smith has it. The journal needs the first night and the caravan's ghost, so most squads will hold a point or two by then.
+
 ## The role trees redone, and getting a friend back up (built on version 160, 24 December)
 
 Darren went through every perk on 23 and 24 December and said of the finished list "Yes add them in". The agreed list is https://claude.ai/artifact/EJD5noVFGQpbFF7c6TiSpV and the words in the game are in `scripts/highlands/perks.gd`. This takes the place of the trees of versions 45, 53 and 54. His rules for them: "little bonuses" early, the gear and the parts make the build, nothing dies in one blow late on because of a perk, and the trees should not "dictate too much".
@@ -4039,6 +4058,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The role trees wait for the smith's journal (25 December, behind a lab switch, off).** Darren's: that they open with the journal, and that the banners hang in the forge room. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
 **The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free.
 

@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "downed": "res://scripts/highlands/downed.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "banners": "res://scripts/highlands/banners.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -879,6 +879,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Every level after it needs this much more", "levels:LEVEL_STEP", "", 10.0, 0.0, 100000.0)
 	_add(p, g, "The highest level", "levels:LEVEL_CAP", "n", 1.0, 1.0, 99.0)
 	_add(p, g, "Forgetting your perks costs, a perk", "levels:FORGET_COST", "", 5.0, 0.0, 10000.0)
+	_add(p, g, "Trees wait for the smith's journal (1)", "banners:ON", "n", 1.0, 0.0, 1.0)
 	g = "Falling"
 	_add(p, g, "Carried Memory left where you fell", "levels:FALL_MEMORY", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins lost for good", "levels:FALL_COINS", "%", 0.05, 0.0, 1.0)

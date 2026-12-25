@@ -1575,7 +1575,7 @@ func _hall_travel(i: int) -> void:
 func forge_words(i: int) -> String:
 	if levels == null:
 		return "Go down to the forge"
-	if levels.points(i) > 0:
+	if levels.points(i) > 0 and not levels.banners.shut():
 		return "Go down to the forge: %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
 	if levels.share(i) >= 1.0:
 		return "Go down to the forge: you carry enough for a level"
