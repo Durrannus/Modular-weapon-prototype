@@ -194,7 +194,82 @@ func _vein() -> void:
 	_perks(g, 0, ["ore_sense"])
 	await _frames(3)
 	_check(g.delver.cracks.is_empty() and is_equal_approx(g.tools.need_of(target.call(by[0])), whole), "the perk forgotten, the cracks close")
+	await _through(g)
 	await _end(g)
+
+
+## A straight vein of `n` in deep rock, its first piece beside open ground dug for it: the tiles, the first one first.
+func _straight(g, n: int) -> Array:
+	var m = g.map
+	var foot := _find(g.map.mouth + Vector2i(0, -20), 90, func(t):
+		for y in range(-n - 2, 3):
+			for x in range(-3, 4):
+				var o: Vector2i = t + Vector2i(x, y)
+				if not m.inside(o.x, o.y) or m.kind(o.x, o.y) != LandMap.ROCK or m.fixed(o.x, o.y) or m.is_granite(o.x, o.y):
+					return false
+		return true)
+	m.dig(foot.x, foot.y)
+	var out: Array = []
+	for k in range(1, n + 1):
+		out.append(foot + Vector2i(0, -k))
+		m.kinds[(foot.y - k) * LandMap.SIZE + foot.x] = LandMap.TIN
+	return out
+
+
+## Player 0 walks no further and strikes up the vein until none of it is left: how many blows that took.
+func _mine_out(g, vein: Array) -> int:
+	var p = g.players[0]
+	var h = g.tools.hands[0]
+	var blows := 0
+	var was: bool = h.struck
+	g.tools.hold_tool(0, "pickaxe")
+	p.input.stick_aim = Vector2.UP
+	_stand(p, (Vector2(vein[0]) + Vector2(0.5, 1.5)) * TILE)
+	await _frames(4)
+	p.input.attack_held = true
+	for k in 1500:
+		var next := vein.filter(func(t): return g.map.is_rock(t.x, t.y))
+		if next.is_empty():
+			break
+		_stand(p, (Vector2(next[0]) + Vector2(0.5, 1.5)) * TILE)
+		await _frames(1)
+		if h.struck and not was:
+			blows += 1
+		was = h.struck
+	p.input.attack_held = false
+	await _frames(70)
+	return blows if vein.all(func(t): return not g.map.is_rock(t.x, t.y)) else -1
+
+
+## THE BLOW GOES ON (tools.gd `_go_on`, version 162): a bronze pickaxe breaks whole ore in one blow, so for it cracked
+## ore comes out two pieces to a blow; no other pickaxe does that, nor one without the perk.
+func _through(g) -> void:
+	var hand = g.tools.hands[0]
+	var got := {}
+	for row in [["bronze", false], ["bronze", true], ["copper", true], ["basic", true]]:
+		hand.belt["pickaxe"] = row[0]
+		_perks(g, 0, ["ore_sense", "vein_breaker"] if row[1] else ["ore_sense"])
+		var vein := _straight(g, 5)
+		var had: int = g.tools.bag_of(0).count("tin_ore")
+		got[row] = await _mine_out(g, vein)
+		_check(g.tools.bag_of(0).count("tin_ore") == had + 5, "a vein of five gives its five ore (%s, %s)" % [row[0], "cracked" if row[1] else "whole"])
+	_check(got[["bronze", false]] == 5, "a bronze pickaxe takes five whole pieces in five blows (%s)" % str(got))
+	_check(got[["bronze", true]] == 3, "with Vein Breaker the first in one and the cracked ones two to a blow: half the blows, as the perk says")
+	_check(got[["copper", true]] == 5 and got[["basic", true]] == 6, "a lesser pickaxe's blow stops where it lands: copper 1 slow swing and 4 quick, basic 2 and 4")
+	# Never a third, nor one with no room for it.
+	hand.belt["pickaxe"] = "bronze"
+	_perks(g, 0, ["ore_sense", "vein_breaker"])
+	var vein := _straight(g, 4)
+	for t in vein:
+		g.delver.cracks[Delver.key(t)] = 0
+	g.tools._go_on(0, vein[0], 99.0)
+	_check(vein.filter(func(t): return not g.map.is_rock(t.x, t.y)) == [vein[1]], "however strong the blow, it goes on to one more piece and never a third")
+	var bag = g.tools.bag_of(0)
+	bag.slots.clear()
+	bag.add("stone", 99 * 200)
+	g.tools._go_on(0, vein[1], 99.0)
+	_check(g.map.is_rock(vein[2].x, vein[2].y), "with no room for the ore it stays in the rock")
+	bag.slots.clear()
 
 
 # --- Recall --------------------------------------------------------------------------------------------------------
@@ -343,7 +418,43 @@ func _anvil() -> void:
 	_perks(g, 0, ["ore_sense"])
 	await _frames(2)
 	_check(t is Vector2i and g.delver.anvil_of(0) == null and not g.delver.stands(t), "the perk forgotten, it goes")
+	await _no_anvil(g)
 	await _end(g)
+
+
+## Where it cannot stand, the list says why (version 162).
+func _no_anvil(g) -> void:
+	var p = g.players[0]
+	_perks(g, 0, ["ore_sense", "vein_breaker", "field_anvil"])
+	var yard: Rect2i = g.crown_plan["yard"]
+	var inside := _find(yard.get_center(), 60, func(t): return yard.has_point(t) and g.homes.open(t))
+	_stand(p, (Vector2(inside) + Vector2(0.5, 0.5)) * TILE)
+	_check(g.stations.why_not(0, "field_anvil") == "Not in the Scrapyard." and g.stations.make(0, "field_anvil") == "Not in the Scrapyard.", "in the Scrapyard it says so (%s)" % g.stations.why_not(0, "field_anvil"))
+	g.stations.open(0, "hand")
+	_check(g.stations.screen.mark_of("field_anvil")[0] == "not here", "and its slip says \"not here\" at its foot, where it said nothing")
+	g.stations.screen.close()
+	await _frames(3)
+	# Ground a place keeps, and the cave's door: the same tiles, kept for the check.
+	_stand(p, _open_spot(g))
+	var here: Vector2i = g.homes.tile_of(p.global_position)
+	_check(g.delver.why_no_anvil(0) == "", "(it can stand here)")
+	var kept: Array = g.map.keeps.duplicate()
+	g.map.keeps.append(Rect2i(here - Vector2i(5, 5), Vector2i(11, 11)))
+	_check(g.delver.why_no_anvil(0) == "Nothing can be built on this ground.", "on ground a place keeps it says that nothing can be built there")
+	g.map.keeps = kept
+	_stand(p, (Vector2(g.map.mouth) + Vector2(0.5, 1.5)) * TILE)
+	var door: String = g.delver.why_no_anvil(0)
+	_check(door in ["", "Not in front of the cave's door."], "in the cave's doorway it goes to one side, or says it is the door (%s)" % door)
+	# Hemmed in: by rock, then by things.
+	var pocket: Vector2i = _straight(g, 1)[0] + Vector2i(0, 1)
+	_stand(p, (Vector2(pocket) + Vector2(0.5, 0.5)) * TILE)
+	_check(g.delver.why_no_anvil(0) == "Something is in the way. Step into the open.", "in a hole just big enough for you, you are in the way (%s)" % g.delver.why_no_anvil(0))
+	_stand(p, _open_spot(g))
+	here = g.homes.tile_of(p.global_position)
+	for y in range(-6, 7):
+		for x in range(-6, 7):
+			g.homes.standers[g.homes.key(here + Vector2i(x, y))] = 1
+	_check(g.delver.why_no_anvil(0) == "Something is in the way. Step into the open.", "with things all round you it says to step into the open")
 
 
 # --- Laden ---------------------------------------------------------------------------------------------------------------

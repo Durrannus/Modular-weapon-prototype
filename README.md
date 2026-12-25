@@ -592,7 +592,7 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## The role trees wait for the smith's journal (built on version 161, 25 December; behind a lab switch, OFF)
+## The role trees wait for the smith's journal (built on version 162, 25 December; behind a lab switch, OFF)
 
 Darren, 25 December, picking the tree screen: "Ok I like the banners idea, but we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose. The banners could hand in the forge room" (hang). The banners themselves are being drawn; until he has seen them the rule sleeps behind the lab's "Trees wait for the smith's journal (1)" (Levelling), and the game is as it was.
 
@@ -634,7 +634,7 @@ Darren went through every perk on 23 and 24 December and said of the finished li
 
 **A friend back up** (`downed.gd`; only with two or more players). Whoever falls lies there for 20 s with a ring over their head. A friend beside them holds Use for 3 s and they stand up with 30% health. Hold Use yourself for a second to give up and wake at the forge. Alone, falling is as it was.
 
-**A sign that a perk worked** (`scripts/ui/perk_lights.gd`, 25 December; **waiting for Darren to see it**). The night's AI players could not tell a perk that had worked from one that had not, and Darren wants no words over heads. So the perk's own small icon lights up on the row under your health bar, after the level and the coins, when it does something, and goes out a second after the last time. Four at most; a fifth takes the place of the one that worked longest ago. Your own perks on your own screen, no words, no flash, no sound, and nothing moves to make room. With two on one screen each row is beside its player's plate, under the coins. *Claude's:* that only perks which otherwise show nothing have one (Punish, Close Call, Flank, Keep the Chain, Third Wind, Achilles Heel, Execution, Unmoved, Bodyguard, Payback, Tempered, Unbroken, Bolster, Mending Runes: a taunt has its rings, a Spark lies there, a full Hot Streak glints); that Punish lights only for a crit you would not have had without it; that a perk which helps a friend lights for whoever has it. It is looks only: no rule asks what is lit and two computers never compare it. Lab: **Levelling > A sign that a perk worked** turns it off.
+**A sign that a perk worked** (`scripts/ui/perk_lights.gd`, 25 December; in version 162 **as a trial**: Darren, "yes good for testing not sure if I'll keep", "Yeh just have a toggle in lab for it"). The night's AI players could not tell a perk that had worked from one that had not, and Darren wants no words over heads. So the perk's own small icon lights up on the row under your health bar, after the level and the coins, when it does something, and goes out a second after the last time. Four at most; a fifth takes the place of the one that worked longest ago. Your own perks on your own screen, no words, no flash, no sound, and nothing moves to make room. With two on one screen each row is beside its player's plate, under the coins. *Claude's:* that only perks which otherwise show nothing have one (Punish, Close Call, Flank, Keep the Chain, Third Wind, Achilles Heel, Execution, Unmoved, Bodyguard, Payback, Tempered, Unbroken, Bolster, Mending Runes: a taunt has its rings, a Spark lies there, a full Hot Streak glints); that Punish lights only for a crit you would not have had without it; that a perk which helps a friend lights for whoever has it. It is looks only: no rule asks what is lit and two computers never compare it. Lab: **Levelling > A sign that a perk worked** turns it off.
 
 **An older character** gets every point back once, free, and is told so in one line.
 
@@ -648,7 +648,7 @@ The numbers are all in the lab (page **Role trees**, and **Knocked out, with a f
 Darren: *"Yes add them in"*. The Delver's eight, in the tree's order:
 
 - **Ore Sense** shows ore, and now chests, shimmering near a Delver, for the whole squad. Hidden rooms are left to Nib and the Dowsing Rod.
-- **Vein Breaker**: a piece of ore you mine cracks the ore touching it, which then takes half the blows, from anybody.
+- **Vein Breaker**: a piece of ore you mine cracks the ore touching it, which then takes half the blows, from anybody. (A bronze pickaxe breaks whole ore in one blow since version 162, so there one blow takes two cracked pieces.)
 - **Recall**: with nothing hunting you, stand still and hold Use for 3 seconds. The Memory you carry goes to the forge; a fifth is lost on the way.
 - **Field Anvil**: one small anvil, free, out of the Builder's Tool's by-hand list. Anyone in the squad can change weapons and runes there.
 - **Laden**: the more Memory you carry, the harder you hit, up to 10% (*"can be 10%"*). It counts toward the 20% that all damage perks may add together.
@@ -916,6 +916,26 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 162 in short: a sign when a perk works, and quicker copper and bronze tools (25 December)
+
+Darren was asked three things on 25 December: the role trees' new screen, layout A or B; an icon that lights up when a perk works; quicker copper and bronze picks. *"1 don't like them, B yes good for testing not sure if I'll keep, yeah that's good"*.
+
+- **A perk's icon lights up when it works. This is a trial.** It is on the row under your health bar, beside your level and coins, and goes out a second later. No words and no sound. *"Yeh just have a toggle in lab for it"*: lab, **Levelling > A sign that a perk worked**, 1 is on and 0 is off. It starts on.
+- **Copper and bronze tools are quicker.** A copper pickaxe was no quicker than a tin one on anything it digs, and a bronze axe no quicker than a copper one. A copper blow now counts as 2 basic ones (it was 1.75) and a bronze one as 3 (it was 2). Tin and the basic tools are as they were.
+
+| Seconds to break one | Basic | Tin | Copper | Bronze |
+|---|---|---|---|---|
+| Rock, or a boulder | 0.94 | 0.94 | **0.47** (was 0.94) | 0.47 |
+| Tin or copper ore | 1.41 | 0.94 | 0.94 | **0.47** (was 0.94) |
+| A pine, with the axe | 2.35 | 1.88 | 1.41 | **0.94** (was 1.41) |
+| Granite | | | | 0.94 |
+
+- **Vein Breaker works with a bronze pickaxe too.** Bronze now breaks whole ore in one blow, so ore cracked by the perk could not go any faster, and the perk did nothing. So a bronze blow that breaks a cracked piece goes on and takes one more cracked piece beside it: two for one blow, which is the half the perk promises. A vein of five takes three blows with it and five without.
+- **The Field Anvil says why it can't stand here.** It said "There is no room for it here." for everything. Now: "Not in the Scrapyard.", "Not in front of the cave's door.", "Nothing can be built on this ground.", "Something is in the way. Step into the open." or "There is no open ground beside you." Its slip in the list says "not here" at its foot, which was empty. Building in the Scrapyard says "Not in the Scrapyard" for every other piece too, where it only said "Not here".
+- **The trees' screen keeps its old look.** Darren likes neither layout (*"No don't add any I didn't like them"*), so it stays until he has seen one he likes.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the numbers 2 and 3 (Darren saw the times they give and said yes to those); that a blow goes on through cracked ore, to one more piece and never a third; the anvil's words. How long a chest (2 quick blows) and Pip's cage (3) take is the same with every tool, as before.
 
 ## Version 161 in short: the four role trees redone, and getting a friend back up (24 December)
 
@@ -3226,7 +3246,7 @@ Darren decided on 24 November (the Items doc) that until players can build, "a w
   - A character made on the pick screen is a test character that can already use every part, so for it the parts say "have it". A character that came up from the tutorial cave has only what it has found, and can make them.
 - **The anvil** makes tin and copper armour, and tin and copper pickaxes and axes.
   - **Armour:** a helm takes 3 bars, mail 5 and boots 2. Tin guards 1, 2 and 1; copper 2, 3 and 2 (the scrap pieces guard 2, 3 and 1). Armour can be made again and again, and is worn on the inventory's equipment page like the scrap pieces.
-  - **Tools:** a pickaxe or an axe takes 2 bars and a wood. Each blow of a tin tool counts as 1.5 of a basic one, copper 1.75 (bronze, still to come, 2). The new tool takes the old one's place on the belt, with its own picture in the hand, on the belt and on the hotbar. It is only made when it is better than the one you have. The mallet stays as it is.
+  - **Tools:** a pickaxe or an axe takes 2 bars and a wood. Each blow of a tin tool counts as 1.5 of a basic one, copper 1.75 (bronze, still to come, 2); since version 162 copper 2 and bronze 3. The new tool takes the old one's place on the belt, with its own picture in the hand, on the belt and on the hotbar. It is only made when it is better than the one you have. The mallet stays as it is.
 - **The scenery hares are gone.** The small hares of the land's scenery only hopped on the spot, and beside rock hares that run they read as a bug, so they are taken off the land. The cows and the crows stay. Nothing random was changed, so the land is otherwise the same.
 - **The lab** has them on the Inventory page under "Smelter, workbench and anvil (test)": the ore for a bar, how long the smelter glows, the hides for the pack and the satchel, the bars for each kind of armour and for a tool, and each new piece's defence. The Highlands page has a tin and a copper tool's blow under "Tools".
 - **The pictures** are the Art builder's: the three stations with the lit smelter (`art/highlands/stations.png`, their marks in `stations_marks.png`), the six armour icons (`art/items/`), the tin and copper pickaxe and axe (`art/tools/tools_metal.png`), the Gut String's icon and the Heather-Wrapped Shaft's three pictures (`art/swing/`). The shaft's picture in the hand was drawn without the outline every hand picture has had since version 80, so it was put through the Art builder's own version 80 outline step (which gives the wooden shaft's picture exactly).
@@ -4063,7 +4083,9 @@ These are Claude's, and Darren can overturn any of them.
 
 **The role trees wait for the smith's journal (25 December, behind a lab switch, off).** Darren's: that they open with the journal, and that the banners hang in the forge room. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
-**The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free. The icons that light when a perk works (25 December) are Claude's, asked for by the night's AI players, and wait for Darren to see them.
+**Quicker copper and bronze tools, and the anvil's reasons (version 162).** Darren's: yes to the times he was shown ("yeah that's good"). Claude's: the numbers behind them (a copper blow is worth 2 basic ones, a bronze one 3); that with a bronze pickaxe a blow on ore Vein Breaker has cracked goes on to one more cracked piece beside it; the Field Anvil's words for why it can't stand somewhere.
+
+**The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free. The icons that light when a perk works (25 December) are Claude's, asked for by the night's AI players; in version 162 on trial, with a toggle in the lab (Darren: "yes good for testing not sure if I'll keep").
 
 **The menus made of their places (version 160).** Darren's: "I want them redone", and of the mock-ups "The ideas are decent but need new visuals eventually" and "But put them in". What he saw is the menus thread's idea and drawing. Claude's in building it: C turns a station's pages, and walking off a row's end; no "Leave" row, a click on "leave" at the foot; the tool roll scrolling up and down; the waystones' sheet a little wider; the forge's saying only where there is room; "and 4 more" by Pip's tabs; the names on slips in the small letters.
 
