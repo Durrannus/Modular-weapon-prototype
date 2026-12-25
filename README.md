@@ -1,22 +1,26 @@
-# Aldervast, test version 161 (Windows)
+# Aldervast, test version 162 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version161.zip](test%20Version161.zip) (82 MB), then press "Download raw file".
+Download: [test Version162.zip](test%20Version162.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 160.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version161.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 161.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version162.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version161 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version162 - changes.txt" lists what changed.
 
-## What changed in version 161
+## What changed in version 162
 
-- **The four role trees are new:** Warden, Striker, Mender and Delver, eight perks each. An older character gets every point back once, free.
-- **With a friend, you can get each other back up.** Stand beside whoever is knocked out and hold Y (E on a keyboard) for 3 seconds. Hold it yourself for a second to give up and wake at the forge.
-- Small fixes in the menus: the map, the workbench, the waystones, the smith.
-- The trees' screen keeps its old look until its new one is picked, A or B.
+- **A perk's icon lights up when the perk works**, at the top left beside your level and coins. It is on trial: the lab's Levelling page turns it off ("A sign that a perk worked", 0).
+- **Copper and bronze tools are quicker.** A copper pickaxe breaks rock in half the time, a bronze one breaks tin and copper ore in half the time, and a bronze axe fells a pine in one full swing.
+- **Vein Breaker with a bronze pickaxe** takes two pieces of cracked ore with one blow.
+- The Field Anvil says why it can't stand somewhere.
+
+## Version 161, in short
+
+- The four role trees are new: Warden, Striker, Mender and Delver, eight perks each. With a friend, you can get each other back up.
 
 ## Version 160, in short
 
