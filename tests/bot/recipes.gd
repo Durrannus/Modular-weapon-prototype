@@ -352,6 +352,12 @@ func make_all() -> void:
 		if str(r.get("gives", "")) == "part":
 			had = (g.owned[0] as Array).has(str(r["id"]))
 			(g.owned[0] as Array).erase(str(r["id"]))
+		# (A recipe that needs a perk, the Delver's Field Anvil: the perk is given first, and the row says so.)
+		var perk := str(r.get("perk", ""))
+		if perk != "" and not (g.levels.perks[0] as Array).has(perk):
+			g.levels.level = maxi(int(g.levels.level), (g.levels.perks[0] as Array).size() + 1)
+			(g.levels.perks[0] as Array).append(perk)
+			row["learn"] = "perk " + perk
 		var before := _what_is(r)
 		var why: String = st.make(0, key)
 		if had and not (g.owned[0] as Array).has(str(r["id"])):
@@ -395,6 +401,8 @@ func _what_is(r: Dictionary) -> String:
 			return str(g.gear.kits[0].satchel)
 		"tool":
 			return str(g.tools.make_of(0, str(r["id"])))
+		"field_anvil":   # (set up in front of the player at once: delver.gd)
+			return str(g.delver.anvil_of(0))
 		"boots":         # (the pair worn is made better where it is; else the new pair goes in the bag)
 			return "%s/%d" % [g.gear.boots_of(0), bag.count(str(r["id"]))]
 	return ""
