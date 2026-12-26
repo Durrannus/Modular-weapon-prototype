@@ -103,7 +103,7 @@ func _prompt(g, text: String, i := 0) -> bool:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["plans", _plans], ["apart", _apart], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["near", _near_her], ["one", _one], ["left", _left], ["two", _two], ["saved", _saved]]:
+	for part in [["plans", _plans], ["apart", _apart], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["near", _near_her], ["one", _one], ["fight", _fight], ["where", _where_on_lands], ["left", _left], ["two", _two], ["saved", _saved]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	print("%s  the Hound Den's maze: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -671,21 +671,22 @@ func _near_her() -> void:
 					woke += " " + name
 		_check(h._lair_pack() != null and woke == "", words + "her pack hears nobody who works in another place%s" % woke)
 		h.rest = 0.0
-		for k in 2:
+		for k in h.at.size():
 			_check(await _come(g, h.at[k]), words + "she comes at whoever is in the %s" % h.at[k])
 			_check(is_equal_approx(h.she.hp, 75.0 * Hunt.MORE * (1.0 - 0.25 * k)), "with so much health (%.0f)" % h.she.hp)
-			h._lair_pack().wake(h._lair_pack().members[0])
+			if h._lair_pack() != null:   # (hers may be too far off to be on the land)
+				h._lair_pack().wake(h._lair_pack().members[0])
 			for blow in 40:
 				if h.stage > k or h.she == null:
 					break
 				h.she.take_hit(9.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 				await _frames(10)
 			_check(h.stage == k + 1, "and stays until she has had enough, her pack awake or not")
-			await _until(func(): return h.she == null and not h._lair_pack().alert, 500)
+			await _until(func(): return h.she == null and (h._lair_pack() == null or not h._lair_pack().alert), 500)
 		_stand(p, h.middle("lair"))
-		await _until(func(): return h._lair_pack().alert, 120)
+		await _until(func(): return h._lair_pack() != null and h._lair_pack().alert, 120)
 		var real: Array = h._lair_pack().members.filter(func(e): return e.has_meta("horn"))
-		_check(h._lair_pack().alert and h._lair_pack().inside.size.x == 0.0 and real.size() == 1 and real[0].hp <= real[0].max_hp * 0.5 + 0.1 and is_equal_approx(real[0].max_hp, 75.0), "then she is in her lair, with half of what she always had there")
+		_check(h._lair_pack().alert and h._lair_pack().inside.size.x == 0.0 and real.size() == 1 and real[0].hp <= real[0].max_hp * (1.0 - 0.25 * h.at.size()) + 0.1 and is_equal_approx(real[0].max_hp, 75.0), "then she is in her lair, with what they left her of what she always had there")
 		await _end(g)
 
 
@@ -706,10 +707,11 @@ func _leaders(g) -> Array:
 
 
 ## Walks somebody at a player's pace, or stands them still (`way` empty), until `done` or for so many ticks. What was
-## wrong on the way, in words: two leaders at once, or one that was suddenly on somebody's screen, or off it.
+## wrong on the way, in words: two leaders at once, or one that was suddenly on somebody's screen, or off it (but faded away).
 func _watch_her(g, i: int, way: PackedVector2Array, done: Callable, most: int) -> String:
 	var bad := ""
 	var last = null                      # where the one on the screen was, if there was one
+	var there := 1.0                     # and how much of her was to be seen
 	var k := 1                           # (the first is where they stand)
 	for tick in most:
 		if done.call():
@@ -728,11 +730,12 @@ func _watch_her(g, i: int, way: PackedVector2Array, done: Callable, most: int) -
 		var inner := Rect2(-Hunt.VIEW * 0.5, Hunt.VIEW).grow(-40.0)
 		if at != null and last != null and at.distance_to(last) > 48.0:
 			bad += " a leap of %.0f;" % at.distance_to(last)
-		elif at == null and last != null and inner.has_point(last - g.players[i].global_position) and g.den.hunt._bed_shows():
+		elif at == null and last != null and inner.has_point(last - g.players[i].global_position) and there > 0.1:
 			bad += " gone from sight;"
 		elif at != null and last == null and tick > 0 and inner.has_point(at - g.players[i].global_position) and g.den.hunt.she == null:
 			bad += " there from nowhere;"
 		last = at
+		there = seen[0].modulate.a if not seen.is_empty() else 1.0
 	g.players[i].input.move = Vector2.ZERO
 	return bad
 
@@ -749,14 +752,14 @@ func _back_in_bed(g, share: float) -> bool:
 
 ## Never two of her (the bot, 26 December: on these two lands both could be on one screen).
 func _one() -> void:
-	for s: int in [20, 46, 2]:
+	for s: int in [20, 46, 2, 7]:
 		var g = _game(s, 1, true)
 		await _frames(8)
 		var h = g.den.hunt
 		var p = g.players[0]
 		p.unhurt = true
 		var words := "land %d (%s): " % [s, str(h.at)]
-		_check(h.at.all(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], h.middle("lair") / TILE) <= 0.5), words + "her bed is out of sight from most of either place")
+		_check(h.at.size() == (1 if s == 20 else 2) and h.at.all(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], h.middle("lair") / TILE) <= Hunt.HARDLY), words + "her bed is out of sight from wherever she strikes, and a few steps round it")
 		var bed: Vector2 = h.middle("lair")
 		# Chased from the first place into her lair, with a wound that is no strike yet.
 		_check(await _come_unseen(g, h.at[0]), "she comes")
@@ -769,19 +772,71 @@ func _one() -> void:
 		_stand(p, g.den.mouth_foot() + Vector2(0, 1500))
 		await _until(func(): return h._lair_pack() == null or not h._lair_pack().alert, 900)
 		_check(h.health_left() == 1.0, "once nobody is in the Den she is whole again")
-		for k in 2:
+		for k in h.at.size():
 			h.rest = 0.0
 			_check(await _come_unseen(g, h.at[k]), "she comes at whoever is in the %s" % h.at[k])
 			_check(_leaders(g) == [h.she], "and is nowhere else")
 			h.she.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 			_check(h.stage == k + 1, "she slips off")
 			h.rest = INF
-			bad = await _watch_her(g, 0, _walk(g, 0, bed + Vector2(0, 30)) if k == 1 else PackedVector2Array(), func(): return h.she == null and (k == 0 or h._in_lair()), 2400)
+			var last: bool = k == h.at.size() - 1
+			var after: Vector2 = bed + Vector2(0, 30) if last else h.middle(h.at[k + 1])
+			bad = await _watch_her(g, 0, _walk(g, 0, after), func(): return h.she == null and (not last or h._in_lair()), 2400)
 			_check(bad == "", words + "followed after strike %d there is only ever one of her%s" % [k + 1, bad])
 			await _frames(2)
-			_check(h._lair_pack() == null or _back_in_bed(g, 1.0 - 0.25 * (k + 1)), "and she is in her bed again, with what health she has left")
+			_check(h._lair_pack() == null or _back_in_bed(g, 1.0 - 0.25 * (k + 1)), "and she is in her bed again, with what health she has left (%s, her pack %d)" % [str(_leaders(g).map(func(e): return [e.hp, e.get_meta("horn")])), h._lair_pack().members.size() if h._lair_pack() != null else -1])
 		await _end(g)
 	await _always_back()
+
+
+## A strike fought to its end by somebody who steps about, from the side of the place that is nearest her bed: 13 blows,
+## one a second. After it the player stands where they are, or goes after her as fast as they can.
+func _fight() -> void:
+	for s: int in [20, 46, 2, 7]:
+		var g = _game(s, 1, true)
+		await _frames(8)
+		var h = g.den.hunt
+		var p = g.players[0]
+		p.unhurt = true
+		for k in h.at.size():
+			var words := "land %d, the %s: " % [s, h.at[k]]
+			var tiles: Array = (g.den_plan["rooms"][h.at[k]] as Array).filter(func(t): return g.foes.nav.is_free(t))
+			var from := _middle(_nearest_to(tiles, h.middle("lair") / TILE))
+			_stand(p, from)
+			h.rest = 0.0
+			await _until(func(): return h.she != null, 240)
+			var home := h.she == null
+			for tick in 900:
+				if home or h.stage > k or h.she == null:
+					break
+				home = h.she.homing
+				var to := from + Vector2.from_angle(float(tick) / 40.0) * 100.0      # (round and round, three tiles off)
+				p.input.move = (to - p.global_position).limit_length(1.0)
+				if tick % 60 == 59:
+					h.she.take_hit(h.she.max_hp * 0.25 / 12.5, Vector2.RIGHT, 0.0, false, Color.WHITE)
+				await physics_frame
+			p.input.move = Vector2.ZERO
+			_check(not home and h.stage == k + 1, words + "fought to its end, whoever steps about")
+			var bad: String = await _watch_her(g, 0, PackedVector2Array(), func(): return h.she == null, 600)
+			_check(bad == "" and h.she == null, words + "and whoever stands and looks after her sees her run out of sight%s" % bad)
+		await _end(g)
+
+
+## Which places she strikes in on many lands.
+func _where_on_lands() -> void:
+	var got := {0: 0, 1: 0, 2: 0}
+	var poor: Array = []
+	for s in range(1, 47):
+		var g = _land(s)
+		var at: Array = Hunt.places(g.den_plan) if g.den_plan.get("ok", false) == true else []
+		got[at.size()] += 1
+		if not at.is_empty():
+			var lair: Vector2 = Hunt.DenThings.middle(g.den_plan["rooms"]["lair"])
+			if at.any(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], lair) > Hunt.HARDLY):
+				poor.append(s)
+			print("    land %d: %s" % [s, ", ".join(at)])
+		g.free()
+	_check(int(got[2]) >= 36 and poor.size() <= 2 and int(got[0]) <= 4, "of 46 lands %d have two strikes, %d one and %d none; her bed is near on %s" % [got[2], got[1], got[0], str(poor)])
 
 
 ## Whoever stands in a place so that her bed is not in sight: she comes.

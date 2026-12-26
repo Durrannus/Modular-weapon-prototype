@@ -33,9 +33,11 @@ const KEY := -7001                   # her own group's number among the land's (
 const PIECE := "horn_mouthpiece"
 const FROM := [6, 13]                # how many steps off she comes from, at least and at most
 const AGAIN := 12.0                  # seconds before she tries again, when they got away from her
-const ENOUGH := 14                   # tiles: a place with room for it (11 where her bed would be in sight from the others)
+const ENOUGH := [14, 11]             # tiles: a place with room for it, or with just enough where there are not two
 const VIEW := Vector2(1024, 576)     # world units: everybody's screen, whatever the camera does (camera_rig.gd)
 const BESIDE := 64.0                 # world units: her bed is about to come into view this far off the screen
+const STEPS := 112.0                 # and so far a fight wanders from where it began: a place's own ground counts as this much nearer her bed
+const HARDLY := 0.05                 # the share of a place's tiles her bed may show from
 const PLACES := ["hall", "larder", "wall", "grotto", "camp"]      # (never the sleepers', the pool or the pup's)
 
 const SAYS := {
@@ -76,18 +78,20 @@ func setup(plan_: Dictionary) -> void:
 
 
 ## Where she strikes: first in the hall, then in the larder; where there is none, in the place nearest her lair of those
-## left. A place from half of which her bed could be seen is passed over while there are two others. [] on a land where
-## the leader has no lair of her own to run to.
+## left. Only where her bed cannot come into view while they fight, for that sends her home: with one such place she
+## strikes once, and with none in the one that sees it least. [] on a land where the leader has no lair to run to.
 static func places(plan_: Dictionary) -> Array:
 	if not (plan_["maze"]["places"] as Dictionary).has("lair"):
 		return []
-	var fit := PLACES.filter(func(n): return plan_["rooms"].has(n) and (plan_["rooms"][n] as Array).size() >= ENOUGH)
 	var lair := DenThings.middle(plan_["rooms"]["lair"])
-	var hidden := fit.filter(func(n): return _seen_from(plan_["rooms"][n], lair) < 0.5)
-	if hidden.size() == 1:
-		hidden = PLACES.filter(func(n): return plan_["rooms"].has(n) and (plan_["rooms"][n] as Array).size() >= 11 and _seen_from(plan_["rooms"][n], lair) < 0.5)
-	if hidden.size() >= 2:
-		fit = hidden
+	var fit: Array = []
+	for enough: int in ENOUGH:
+		if fit.size() < 2:
+			fit = PLACES.filter(func(n): return _room_in(plan_, n) >= enough and _seen_from(plan_["rooms"][n], lair) <= HARDLY)
+	if fit.is_empty():
+		fit = PLACES.filter(func(n): return _room_in(plan_, n) >= int(ENOUGH[-1]))
+		fit.sort_custom(func(a, b): return _seen_from(plan_["rooms"][a], lair, BESIDE) < _seen_from(plan_["rooms"][b], lair, BESIDE))
+		return fit.slice(0, 1)
 	if fit.size() < 2:
 		return fit
 	if fit[0] != "hall":
@@ -100,16 +104,20 @@ static func places(plan_: Dictionary) -> Array:
 	return [fit[0], left[0]]
 
 
-## The share of a place's tiles from which her bed could be on the screen.
-static func _seen_from(tiles: Array, lair: Vector2) -> float:
-	var n := tiles.filter(func(t): return _on_screen((Vector2(t) + Vector2(0.5, 0.5)) * TILE, lair * TILE)).size()
+static func _room_in(plan_: Dictionary, name: String) -> int:
+	return (plan_["rooms"].get(name, []) as Array).size()
+
+
+## The share of a place's tiles from which her bed could be on the screen, or a few steps from there.
+static func _seen_from(tiles: Array, lair: Vector2, beside := BESIDE + STEPS) -> float:
+	var n := tiles.filter(func(t): return _on_screen((Vector2(t) + Vector2(0.5, 0.5)) * TILE, lair * TILE, beside)).size()
 	return float(n) / float(maxi(tiles.size(), 1))
 
 
 ## Could a screen with its middle here show what lies there, or is it about to?
-static func _on_screen(middle_: Vector2, there: Vector2) -> bool:
+static func _on_screen(middle_: Vector2, there: Vector2, beside := BESIDE) -> bool:
 	var off := (there - middle_).abs()
-	return off.x < VIEW.x * 0.5 + BESIDE and off.y < VIEW.y * 0.5 + BESIDE
+	return off.x < VIEW.x * 0.5 + beside and off.y < VIEW.y * 0.5 + beside
 
 
 func middle(name: String) -> Vector2:
@@ -220,16 +228,19 @@ func _in_lair() -> bool:
 	return players.any(func(p): return is_instance_valid(p) and bed.has_point(p.global_position))
 
 
-## Could her bed be on somebody's screen, or is it about to be? Whoever is down still sees; two who share one screen
-## have its middle between them.
 func _bed_shows() -> bool:
-	var bed := middle("lair")
+	return _shows(middle("lair"))
+
+
+## Could this spot be on somebody's screen, or is it about to be? Whoever is down still sees; two who share one screen
+## have its middle between them.
+func _shows(there: Vector2) -> bool:
 	var here: Array = players.filter(func(p): return is_instance_valid(p)).map(func(p): return p.global_position)
 	if here.size() > 1:
 		var between: Vector2 = here.reduce(func(sum, at_): return sum + at_, Vector2.ZERO) / float(here.size())
 		if here.all(func(at_): return (at_ - between).abs().x < VIEW.x * 0.5 and (at_ - between).abs().y < VIEW.y * 0.5):
 			here.append(between)
-	return here.any(func(at_): return _on_screen(at_, bed))
+	return here.any(func(at_): return _on_screen(at_, there))
 
 
 ## The lair's ground, and a tile round it.
@@ -295,6 +306,7 @@ func _strike() -> void:
 	she.position = _from
 	she.facing = (who.global_position - _from).normalized()
 	she.run_to = middle((at + ["lair"])[stage + 1])
+	she.bed = middle("lair")
 	world.add_child(she)
 	she.max_hp *= maxf(float(MORE), 0.1)
 	she.hp = she.max_hp * health_left()
@@ -327,16 +339,13 @@ func _tick_her() -> void:
 		she = null
 		return
 	var pack = she.pack
-	she.watched = _bed_shows()
-	if she.watched and not she.homing:
+	var lost: bool = not she.fleeing and not pack.alert
+	if not she.homing and (lost or _bed_shows()):
 		if not she.fleeing:
 			rest = AGAIN
-			kept = she.hp / she.max_hp
-		she.go_home(middle("lair"))
-	if (she.fleeing and she.gone) or (not she.fleeing and not pack.alert):
-		if not she.fleeing:
-			rest = AGAIN
-			kept = 1.0
+			kept = 1.0 if lost else she.hp / she.max_hp
+		she.go_home()
+	if she.fleeing and (she.spent() or not _shows(she.global_position) and not _bed_shows()):
 		pack.members.clear()
 		_foes().packs.erase(KEY)
 		_ended = she.global_position
