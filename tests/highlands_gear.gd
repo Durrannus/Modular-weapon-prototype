@@ -1287,14 +1287,14 @@ func _hotbar_screen() -> void:
 	await _key(KEY_C)
 	await _key(KEY_TAB)
 	_check(not packs.is_open(0) and tools.hands[0].slot == 0, "closing the inventory, the number keys pressed in it do not change your slot")
-	# A chest's inventory: the bar is lit, out of reach.
+	# A chest's inventory (version 166, its new look): no bar with it, and nothing goes to one.
 	var chest := -1
 	for k in g.loot.chests.size():
 		if chest < 0 and g.loot.open(k, 0) and g.loot.has_left(k, 0):
 			chest = k
 	_check(chest >= 0 and packs.open_chest(0, chest), "(a chest is opened)")
 	await _frames(10)
-	_check(packs.bar_lit(0) and not packs.bar_reach(0), "with a chest's inventory open the bar is lit, and out of reach")
+	_check(packs.chest_look(0) and not packs.bar_lit(0) and not packs.bar_reach(0) and not packs.to_bar(0, 3), "with a chest open no bar is drawn, and nothing goes to it")
 	v.side = 0
 	v.slot = (packs.rows_of(0) - 1) * Bag.COLS
 	await _key(KEY_S)

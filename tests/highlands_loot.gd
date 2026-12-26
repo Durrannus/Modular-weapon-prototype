@@ -509,7 +509,7 @@ func _chest() -> void:
 	_check(not packs.is_open(0), "(its inventory is not open while the lid is still going up)")
 	_check(await _wait(func(): return packs.in_chest(0), 40) >= 0, "once the lid is up, the chest's own small inventory opens beside yours")
 	var v = packs.views[0]
-	_check(paused and v.side == 1 and v.cslot == 0, "the game stands still, and the cursor is on the chest's first slot")
+	_check(not paused and g.players[0].input.menu and v.side == 1 and v.cslot == 0, "you stand still, the game goes on (version 166), and the cursor is on the chest's first slot")
 	_check(packs.under_cursor(0).get("id") == "coins" and packs.under_cursor(0).get("chest") == true, "which holds its coins")
 	var cr: Rect2 = packs.chest_rect(0, Loot.CHEST_COLS * Loot.CHEST_ROWS - 1)
 	_check(packs.plate(0).encloses(cr.grow(2)) and not cr.intersects(packs.slot_rect(0, 5)) and packs.chest_rect(0, 0).position.x > packs.slot_rect(0, 5).end.x, "its %d slots are on the plate, right of yours (%s)" % [Loot.CHEST_COLS * Loot.CHEST_ROWS, str(cr)])
