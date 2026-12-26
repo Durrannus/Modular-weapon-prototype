@@ -12,8 +12,8 @@ extends RefCounted
 ## the trees open. `ON` is the lab's switch; at 0 they are open from the start.
 ##
 ## It is read from the world alone, the journal's own state, so it is the same on two computers. What is saved is one mark
-## on a character: that it has been told once why its first point waits (version 166; looks only, so each computer minds
-## its own player).
+## on a character: that it has been told once why its first point waits (version 166). Online each computer finds the quiet
+## moment for its own player, and the mark is made on both (`mark_told`), so both would save the same.
 ##
 ## The Overseer's (Claude's): everything but Darren's words above. Claude's too: the words; that the goal names it only
 ## where it would say no more than "Find a way into the Scrapyard".
@@ -27,6 +27,9 @@ const OPENED := "The smith has his journal: the role trees are open at the forge
 const WAITS := "A point to spend. The smith needs his journal first: it lies in the old watchtower"
 const WAITS_TAKEN := "A point to spend. Bring the smith his journal first"
 const PAUSE := 1.0                   # seconds with nothing in the way before a character is told of its first point
+
+const NET_NAME := "trees_wait"       # what may be asked of both computers (scripts/net/net.gd `act`)
+const NET_ACTS := ["mark_told"]
 
 var levels                           # levels.gd
 var was_shut := false                # looks only: the smith had no journal yet on the last tick ...
@@ -118,6 +121,12 @@ func _first_point(delta: float) -> void:
 	if quiet < PAUSE:
 		return
 	loot.tell(WAITS_TAKEN if str(_post().journal) == "taken" else WAITS, 6.0)
+	quiet = 0.0                          # (online the mark is a few ticks coming: the line itself keeps a second one away)
 	for i in here:
-		if levels.points(i) > 0:
-			told[i] = true
+		if levels.points(i) > 0 and not told.has(i):
+			Net.act(self, "mark_told", i)
+
+
+## Player i has been told, on both computers.
+func mark_told(i: int) -> void:
+	told[i] = true
