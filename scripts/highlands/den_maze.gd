@@ -20,15 +20,20 @@ const Snow := preload("res://scripts/highlands/snow.gd")
 const REACH := Rect2i(-40, -56, 81, 72)      # the ground it may use, from the opening's tile
 const BIG := Vector2(4.8, 3.6)               # about half as wide and high: a place with room for a fight ...
 const SMALL := Vector2(2.7, 2.1)             # ... and a dead end's
-const ENOUGH := 138.0                        # (nearly everything, and a good walk: dealt no more)
+const ENOUGH := 174.0                        # (nearly everything, and a good walk: dealt no more)
 const SIZES := [[1.0, 2], [0.82, 2], [0.68, 1]]      # how big its places are and how many tiles of rock stand between two parts: on a land
                                              # with little rock round the Den it is dealt again, smaller and closer
-const POOR := 100.0                          # (what counts as little: less of a maze than this)
+const POOR := 136.0                          # (what counts as little: less of a maze than this)
 const TRIES := 24                            # how often it is dealt, and the best kept
 const TURNS := 5                             # how dear a tile is for a tunnel, at most ...
 const FAR_IN := 75.0                         # tiles to walk to the leader: about this is best
 const HARD := 26                             # ... but for the hard blocks of rock, which it winds round
 const HUG := 9                               # and one right beside another part of it
+const CLEAR := 11.0                          # tiles: nothing of another place lies nearer than this to the middle of the leader's lair, and
+                                             # every one can be walked to without coming nearer: her pack is not to hear or see
+                                             # anybody who digs, searches or fights her out there (den_hunt.gd)
+const SIGHT := 9.5                           # tiles: how far one of them sees (foes/pack.gd)
+const TOO_NEAR := [14.0, 5.0]                # what a place that does costs a maze, and a dead end (there to find, they are worth 12 and 7)
 const NEVER := ["arch", "hole", "side"]      # nothing new opens into these of the first tunnels
 const OLD := ["arch", "early", "camp", "late", "side", "hole", "deep"]      # the first tunnels
 
@@ -119,14 +124,23 @@ class Ground:
 ## The maze for this land: {"tiles": [what is cut], "places": {name: [tiles]}, "ways": {name: [tiles]}, "steps": {name: how
 ## far it is from the opening}}, as much of it as fits. `used`: tiles that are somebody's.
 static func make(map: LandMap, plan: Dictionary, cols: Vector2i, used: Dictionary) -> Dictionary:
-	var best: Array = [-1.0, null]
+	var best: Array = [-1.0, null, []]
 	for row in SIZES:
 		if best[0] < POOR:
 			_best_of(_ground(map, plan, cols, used, int(row[1])), float(row[0]), hash([map.seed_value, "the maze", row[0]]), best)
-	return _plan_of(best[1])
+	# (Dead ends there was no ground for far off: half as far from the leader is better than none, and where there is still
+	# none at all, wherever one fits.)
+	var g: Ground = best[1]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([map.seed_value, "the maze's last dead ends"])
+	_dead_ends(g, rng, best[2][0], best[2][1], _farthest(g.parts.keys().filter(func(k: String): return k.begins_with("big")), _walk(g)), 0.5)
+	if not g.parts.keys().any(func(k: String): return k.begins_with("small")):
+		_dead_ends(g, rng, best[2][0], best[2][1], "", 1.0)
+	return _plan_of(g)
 
 
-## Deals the maze again and again; `best` ends as [how good, the ground] of the best.
+## Deals the maze again and again; `best` ends as [how good, the ground, [how big its places are,
+## where a dead end has room]] of the best.
 static func _best_of(first: Ground, share: float, dice: int, best: Array) -> void:
 	var big := _spots(first, BIG * share)
 	var small := _spots(first, SMALL * share)
@@ -136,6 +150,7 @@ static func _best_of(first: Ground, share: float, dice: int, best: Array) -> voi
 		if worth > best[0]:
 			best[0] = worth
 			best[1] = g
+			best[2] = [share, small]
 		if worth >= ENOUGH:
 			return
 
@@ -328,7 +343,7 @@ static func _deal(g: Ground, dice: int, share: float, big: Array, small: Array) 
 	for name: String in ["big_0", "big_1", "big_2", "big_3"]:
 		if _put(g, rng, name, BIG * share, big, 27.0, NEVER):
 			rooms.append(name)
-			worth += 12.0
+			worth += [36.0, 24.0, 12.0, 12.0][rooms.size() - 1]      # (hers, and one more she can strike in, before all else)
 	# Each place on to somewhere else as well: the loops.
 	var loops := 0
 	rooms.reverse()
@@ -336,23 +351,87 @@ static func _deal(g: Ground, dice: int, share: float, big: Array, small: Array) 
 		if loops < 3 and _join(g, name, NEVER + g.joins[name].keys(), "on_" + name):
 			loops += 1
 			worth += 16.0 if loops < 3 else 8.0
-	# And small ones at dead ends, that nothing else opens into.
-	var ends := NEVER.duplicate()
-	for name: String in ["small_0", "small_1", "small_2"]:
-		if _put(g, rng, name, SMALL * share, small, 16.0, ends):
-			ends.append_array([name, "to_" + name])
-			worth += 7.0
-	# And the farthest place, the leader's, a good walk in.
-	var far := 0
-	var steps := _walk(g)
-	for name: String in rooms:
-		far = maxi(far, int(steps[name]))
+	# The farthest in is the leader's. And small ones at dead ends, that nothing else opens into, well away from her.
+	var lair := _farthest(rooms, _walk(g))
+	worth += 7.0 * float(_dead_ends(g, rng, share, small, lair, 1.0))
+	if lair == "":
+		return worth + 0.5 * (FAR_IN - absf(FAR_IN))
+	# A good walk in to her, and none of the others on her doorstep.
+	var far := int(_walk(g)[lair])
+	for name: String in _too_near(g, lair):
+		worth -= TOO_NEAR[1] if name.begins_with("small") else TOO_NEAR[0]
 	return worth + 0.5 * (FAR_IN - absf(FAR_IN - float(far)))
 
 
+## Puts down the dead ends that are not there yet, CLEAR (or that share of it, `off`) of the leader's lair. How many it did.
+static func _dead_ends(g: Ground, rng: RandomNumberGenerator, share: float, small: Array, lair: String, off: float) -> int:
+	var names := ["small_0", "small_1", "small_2"]
+	var ends := NEVER + g.parts.keys().filter(func(k: String): return k in names or k.trim_prefix("to_") in names)
+	if lair != "":
+		ends.append_array([lair] + g.joins[lair].keys().filter(func(k: String): return k.begins_with("to_") or k.begins_with("on_")))
+	var n := 0
+	for name: String in names:
+		if not g.parts.has(name) and _put(g, rng, name, SMALL * share, small, 16.0, ends, _middle(g, lair), off):
+			ends.append_array([name, "to_" + name])
+			n += 1
+	return n
+
+
+## The one of these places that is farthest in, or "".
+static func _farthest(names: Array, steps: Dictionary) -> String:
+	var best := ""
+	for k: String in names:
+		if best == "" or int(steps[k]) > int(steps[best]) or (steps[k] == steps[best] and k > best):
+			best = k
+	return best
+
+
+## The middle of a part, or Vector2.INF when there is none of that name.
+static func _middle(g: Ground, name: String) -> Vector2:
+	if not g.parts.has(name):
+		return Vector2.INF
+	var sum := Vector2.ZERO
+	for t: Vector2i in g.parts[name].tiles:
+		sum += Vector2(t)
+	return sum / float(g.parts[name].tiles.size())
+
+
+## The places that lie nearer than CLEAR to the middle of the leader's, are only walked to by coming so near, or are in
+## plain sight of it.
+static func _too_near(g: Ground, lair: String) -> Array:
+	var mid := _middle(g, lair)
+	var round_it := _walk(g, lair, mid)
+	return g.parts.keys().filter(func(k: String) -> bool:
+		if k == lair or not (k in ["deep", "camp", "hole"] or k.begins_with("big") or k.begins_with("small")):
+			return false
+		var near := INF
+		for t: Vector2i in g.parts[k].tiles:
+			near = minf(near, Vector2(t).distance_to(mid))
+		return near < CLEAR or not round_it.has(k) or (near < SIGHT + BIG.x and _in_sight(g, g.parts[k].tiles.keys(), g.parts[lair].tiles.keys())))
+
+
+## Can one of these tiles be seen from one of those, no farther than a hound sees? (Every other tile is asked.)
+static func _in_sight(g: Ground, a: Array, b: Array) -> bool:
+	for i in range(0, a.size(), 2):
+		for j in range(0, b.size(), 2):
+			var way := Vector2(b[j] - a[i])
+			var long := way.length()
+			if long > SIGHT:
+				continue
+			var steps := ceili(long * 2.0)
+			var open := true
+			for n in range(1, steps):
+				if g.part[g.at(Vector2i((Vector2(a[i]) + way * float(n) / float(steps)).round()))] == 0:
+					open = false
+					break
+			if open:
+				return true
+	return false
+
+
 ## How many steps it is from the opening to each part: name -> steps (nothing for one that cannot be walked to).
-## Without going through part `but`, if one is named.
-static func _walk(g: Ground, but := "") -> Dictionary:
+## Without going through part `but`, if one is named, nor nearer than CLEAR to `shy_of`.
+static func _walk(g: Ground, but := "", shy_of := Vector2.INF) -> Dictionary:
 	var w := g.box.size.x
 	var out := {}
 	var got := 0
@@ -360,6 +439,11 @@ static func _walk(g: Ground, but := "") -> Dictionary:
 	if but != "":
 		for t: Vector2i in g.parts[but].tiles:
 			left[g.at(t)] = 0
+	if shy_of != Vector2.INF:
+		var r := ceili(CLEAR)
+		for t: Vector2i in _tiles_of(Rect2i(Vector2i(shy_of) - Vector2i(r, r), Vector2i(r * 2 + 2, r * 2 + 2)).intersection(g.box)):
+			if Vector2(t).distance_squared_to(shy_of) < CLEAR * CLEAR:
+				left[g.at(t)] = 0
 	var now := PackedInt32Array()
 	now.append(g.at(g.door))
 	left[g.at(g.door)] = 0
@@ -388,9 +472,10 @@ static func _reached(g: Ground, bits: int, steps: int, out: Dictionary) -> void:
 			out[k] = steps
 
 
-## A place put down and joined to what is nearest but for `shun`, or nothing done.
-static func _put(g: Ground, rng: RandomNumberGenerator, name: String, half: Vector2, spots: Array, most: float, shun: Array) -> bool:
-	if not _place(g, rng, name, half, spots, most):
+## A place put down and joined to what is nearest but for `shun`, all of it CLEAR (or that share
+## of it) of `shy_of`, or nothing done.
+static func _put(g: Ground, rng: RandomNumberGenerator, name: String, half: Vector2, spots: Array, most: float, shun: Array, shy_of := Vector2.INF, share := 1.0) -> bool:
+	if not _place(g, rng, name, half, spots, most, shy_of, CLEAR * share + half.x):
 		return false
 	if _join(g, name, shun, "to_" + name):
 		return true
@@ -410,12 +495,12 @@ static func _spots(g: Ground, half: Vector2) -> Array:
 
 
 ## Puts a place down on rock that has room for it, no farther than `most` tiles from something that is there already.
-static func _place(g: Ground, rng: RandomNumberGenerator, name: String, half: Vector2, spots: Array, most: float) -> bool:
+static func _place(g: Ground, rng: RandomNumberGenerator, name: String, half: Vector2, spots: Array, most: float, shy_of: Vector2, by: float) -> bool:
 	if spots.is_empty():
 		return false
 	for n in 60:
 		var mid: Vector2i = spots[rng.randi() % spots.size()]
-		if not _room(g, mid, half):
+		if not _room(g, mid, half) or (shy_of != Vector2.INF and Vector2(mid).distance_to(shy_of) < by):
 			continue
 		var near := false
 		for k: String in g.parts:
@@ -581,6 +666,7 @@ static func _name(g: Ground, out: Dictionary) -> void:
 	var names := {}
 	if not big.is_empty():
 		names[big.pop_back()] = "lair"
+	var near := _too_near(g, names.keys()[0]) if not names.is_empty() else []
 	if big.size() > 2:
 		var nest: String = big[2]
 		for k: String in [big[1], big[2], big[0]]:
@@ -589,6 +675,8 @@ static func _name(g: Ground, out: Dictionary) -> void:
 				break
 		names[nest] = "nest"
 		big.erase(nest)
+	if big.size() == 2 and near.has(big[0]) and not near.has(big[1]):
+		big.reverse()                    # (she strikes in the larder: rather the one that is not on her doorstep)
 	for n in big.size():
 		names[big[n]] = ["larder", "pool"][n]
 	for n in small.size():

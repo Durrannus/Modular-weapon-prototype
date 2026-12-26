@@ -1,7 +1,7 @@
 extends SceneTree
 ## The small maze inside the Hound Den and what there is to do in it (den_maze.gd, den_things.gd, den_rooms.gd, den_hunt.gd;
 ## version 167). The way in, Nib and the caches are highlands_den.gd's. Run it like the other checks (CLAUDE.md), or one
-## part with `-- only=plans|look|ice|sleepers|snow|things|hunt|two|saved`.
+## part with `-- only=plans|apart|look|ice|sleepers|snow|things|hunt|near|left|two|saved`.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -12,12 +12,15 @@ const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const DenThings := preload("res://scripts/highlands/den_things.gd")
 const Rooms := preload("res://scripts/highlands/den_rooms.gd")
 const Hunt := preload("res://scripts/highlands/den_hunt.gd")
+const Pack := preload("res://scripts/foes/pack.gd")
 const Mites := preload("res://scripts/highlands/mites.gd")
 const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
 
 const SEEDS := [3, 10, 20, 24, 31, 52, 4242, 424242]      # (24: hardly any rock round its Den)
+const APART_SEEDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 424242]
+const APART := 10.0                  # tiles (den_maze.gd's own CLEAR is a little more)
 const WORLD := 3                     # it has every place there is
 const TILE := 32.0
 
@@ -100,7 +103,7 @@ func _prompt(g, text: String, i := 0) -> bool:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["plans", _plans], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["left", _left], ["two", _two], ["saved", _saved]]:
+	for part in [["plans", _plans], ["apart", _apart], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["near", _near_her], ["left", _left], ["two", _two], ["saved", _saved]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	print("%s  the Hound Den's maze: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -268,6 +271,60 @@ func _nearest_other(g) -> String:
 	return ""
 
 
+## Over many lands: whoever digs, searches or is struck at in one of the other places is well away from the leader's lair and
+## its pack: nothing nearer than APART to the lair's middle, none of it in the pack's sight, and a way there that keeps as
+## far off (the bot, 26 December: in 10 worlds of 10 one lay too near, and the hunt could be gone round unmeant). A land
+## with little rock round its Den may keep one of them near, and the hunt goes on there all the same (`_near_her`).
+func _apart() -> void:
+	var near := {}
+	var strikes := {}
+	var n := 0
+	for seed_value in APART_SEEDS:
+		var g = _land(seed_value)
+		var plan: Dictionary = g.den_plan
+		if (plan["maze"]["places"] as Dictionary).has("lair"):
+			n += 1
+			var bad := _by_the_lair(g.map, plan)
+			if not bad.is_empty():
+				near[seed_value] = bad
+			var hers := Hunt.places(plan).filter(func(k): return bad.has(k))
+			if not hers.is_empty():
+				strikes[seed_value] = hers
+		g.free()
+	print("      of %d lands with a lair, too near it: %s" % [n, str(near)])
+	_check(n >= 40, "forty lands and more have a lair to be hunted from (%d)" % n)
+	_check(near.size() <= n / 4 and near.values().filter(func(l): return l.size() > 1).size() <= 1, "no place lies too near her lair, but for one on a land with little rock (%d of %d)" % [near.size(), n])
+	_check(strikes.size() <= n / 12, "and the places she strikes in hardly ever (%s)" % str(strikes))
+
+
+func _by_the_lair(m: LandMap, plan: Dictionary) -> Array:
+	var lair: Array = plan["rooms"]["lair"]
+	var mid := DenThings.middle(lair)
+	var off := func(t) -> float: return (Vector2(t) + Vector2(0.5, 0.5)).distance_to(mid)
+	var shut := {}
+	for t in DenPlan.tiles(plan):
+		if off.call(t) < APART:
+			shut[t] = true
+	var got := _reach(m, plan["mouth"], shut)
+	var out: Array = []
+	for name in plan["rooms"]:
+		var tiles: Array = plan["rooms"][name]
+		if name != "lair" and (tiles.any(func(t): return off.call(t) < APART) or not tiles.any(func(t): return got.has(t)) or _seen(m, tiles, lair)):
+			out.append(name)
+	return out
+
+
+## Does a hound anywhere in the lair see the middle of any of these tiles?
+func _seen(m: LandMap, tiles: Array, lair: Array) -> bool:
+	for a: Vector2i in tiles:
+		for b: Vector2i in lair:
+			if Vector2(a).distance_to(Vector2(b)) * TILE < Pack.SIGHT and range(1, 30).all(func(k):
+					var c := Vector2i((Vector2(a) + Vector2(0.5, 0.5)).lerp(Vector2(b) + Vector2(0.5, 0.5), float(k) / 30.0).floor())
+					return not LandMap.rocky(m.kind(c.x, c.y))):
+				return true
+	return false
+
+
 # --- How it looks --------------------------------------------------------------------------------------------------------
 
 func _look() -> void:
@@ -292,7 +349,7 @@ func _look() -> void:
 	_check(r.floors.size() == 10 and r.ice_floor != null, "all ten places of land %d are floored, and the ice" % WORLD)
 	_check(LandLight.extra.filter(func(e): return e.get("den") == true).size() == g.den_plan["lamps"].size(), "each with a light of its own")
 	var solid: int = r.body.get_child_count()
-	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers").size() + g.den_plan["snow"].size(), "what stands there stops you (%d)" % solid)
+	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers" and row.size() == 2).size() + g.den_plan["snow"].size(), "what stands there stops you, but for what grows out of a wall (%d)" % solid)
 	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
 	await _floors_lit(g)
 	await _end(g)
@@ -486,7 +543,7 @@ func _snow() -> void:
 	_check(nib.mode == "follow", "and comes back to you")
 	await _end(g)
 	# A land with no store: one heap with it all in it.
-	g = _game(20)
+	g = _game(38)
 	await _frames(8)
 	r = g.den.rooms
 	_check(not g.den_plan["rooms"].has("store") and r._snow.size() == 1, "with no store it is one heap")
@@ -530,7 +587,10 @@ func _things() -> void:
 
 ## Whoever is in the place she strikes in next: she comes.
 func _come(g, name: String, i := 0) -> bool:
-	_stand(g.players[i], g.den.hunt.middle(name) + Vector2(0, 40))
+	var feet: Vector2 = g.den.hunt.middle(name) + Vector2(0, 40)
+	if not (g.den_plan["rooms"][name] as Array).has(Vector2i((feet / TILE).floor())):
+		feet.y -= 40.0                   # (a low one: the camp)
+	_stand(g.players[i], feet)
 	return await _until(func(): return g.den.hunt.she != null, 240) >= 0
 
 
@@ -582,6 +642,53 @@ func _hunt() -> void:
 	h.stage = 0
 	_check(not await _come(g, "hall"), "whoever comes back is not hunted")
 	await _end(g)
+
+
+## Lands where something lies near her lair: nothing done in any other place wakes her pack, both strikes come and last
+## until she slips off, whatever her pack hears, and then she is in her lair with the half that is left.
+func _near_her() -> void:
+	for s: int in [10, 424242, 20, 27, 33, 46]:
+		var g = _game(s, 1, true)
+		await _frames(8)
+		var h = g.den.hunt
+		var p = g.players[0]
+		p.unhurt = true
+		var words := "land %d (%s): " % [s, str(h.at)]
+		var woke := ""
+		h.rest = INF                      # (she waits, so that every place can be stood in first)
+		for name in g.den_plan["rooms"]:
+			if name != "lair" and name != g.den_plan["nest"]:
+				_stand(p, _middle(_nearest_to(g.den_plan["rooms"][name], h.middle("lair") / TILE)))
+				await _until(func(): return h._lair_pack() != null, 120)
+				await _frames(60)
+				if h._lair_pack() != null and h._lair_pack().alert:
+					woke += " " + name
+		_check(h._lair_pack() != null and woke == "", words + "her pack hears nobody who works in another place%s" % woke)
+		h.rest = 0.0
+		for k in 2:
+			_check(await _come(g, h.at[k]), words + "she comes at whoever is in the %s" % h.at[k])
+			_check(is_equal_approx(h.she.hp, 75.0 * Hunt.MORE * (1.0 - 0.25 * k)), "with so much health (%.0f)" % h.she.hp)
+			h._lair_pack().wake(h._lair_pack().members[0])
+			for blow in 40:
+				if h.stage > k or h.she == null:
+					break
+				h.she.take_hit(9.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+				await _frames(10)
+			_check(h.stage == k + 1, "and stays until she has had enough, her pack awake or not")
+			await _until(func(): return h.she == null and not h._lair_pack().alert, 500)
+		_stand(p, h.middle("lair"))
+		await _until(func(): return h._lair_pack().alert, 120)
+		var real: Array = h._lair_pack().members.filter(func(e): return e.has_meta("horn"))
+		_check(h._lair_pack().alert and h._lair_pack().inside.size.x == 0.0 and real.size() == 1 and real[0].hp <= real[0].max_hp * 0.5 + 0.1 and is_equal_approx(real[0].max_hp, 75.0), "then she is in her lair, with half of what she always had there")
+		await _end(g)
+
+
+func _nearest_to(tiles: Array, at: Vector2) -> Vector2i:
+	var best: Vector2i = tiles[0]
+	for t: Vector2i in tiles:
+		if Vector2(t).distance_to(at) < Vector2(best).distance_to(at):
+			best = t
+	return best
 
 
 ## Leaving her, falling, and going round her.

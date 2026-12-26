@@ -1429,12 +1429,19 @@ func _maze() -> void:
 	await _clear(func(): return false, 60 * 10)
 	await _to(den.remains_at() + Vector2(me * 24.0 - 6.0, 26.0), "to its remains")
 	if me == 1:
-		await _press(func(): return den.searched)
+		for tries in 4:
+			await _press(func(): return den.searched)
+			if over or den.searched:
+				break
+			await _clear(func(): return false, 60 * 10)
+			await _to(den.remains_at() + Vector2(18.0, 26.0), "to its remains")
 	await _until_far(func(): return den.can_lay(), 60 * 180)      # (the other may still be on the way out of the lair)
 	if me == 0:
 		await _press(func(): return den.rooms.given)
 	await _until_far(func(): return den.rooms.given, 60 * 180)
 	_count("his things laid beside him" if den.rooms.given else "his things not done")
+	if not den.rooms.given:
+		print("the remains searched: %s, his things found: %s, he stands %s from the remains" % [den.searched, den.rooms.found, _me().global_position - den.remains_at()])
 	Net.command(["test_done"])
 	while not over and through.size() < g.players.size():
 		await _step()
@@ -1475,8 +1482,12 @@ func _press(finished: Callable) -> void:
 
 
 func _take(thing: String) -> void:
-	await _to(g.den.rooms.at_of(thing) - Vector2(0, 8), "to the " + thing, 14.0)
-	await _press(func(): return g.den.rooms.found.has(thing))
+	for tries in 4:                      # (a hound may be on them, or they have fallen on the way)
+		await _to(g.den.rooms.at_of(thing) - Vector2(0, 8), "to the " + thing, 14.0)
+		await _press(func(): return g.den.rooms.found.has(thing))
+		if over or g.den.rooms.found.has(thing):
+			break
+		await _clear(func(): return false, 60 * 10)
 	_count(("took the " if g.den.rooms.found.has(thing) else "did not get the ") + thing)
 
 

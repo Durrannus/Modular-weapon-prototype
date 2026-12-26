@@ -1034,6 +1034,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Falling in costs, in health", "den_rooms:COLD", "", 1.0, 0.0, 100.0)
 	_add(p, g, "Quick blows for the packed snow", "den_rooms:SNOW_BLOWS", "n", 1.0, 1.0, 60.0)
 	_add(p, g, "A strike costs the leader, of its health", "den_hunt:SHARE", "%", 0.05, 0.05, 0.5)
+	_add(p, g, "The leader's health out in the tunnels", "den_hunt:MORE", "%", 0.25, 0.25, 10.0)
 	_add(p, g, "From its howl until it comes", "den_hunt:WARN", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "The Dowsing Rod reaches this far, in tiles", "dowsing:REACH", "", 1.0, 3.0, 40.0)
 	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
