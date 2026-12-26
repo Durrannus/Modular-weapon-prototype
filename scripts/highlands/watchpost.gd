@@ -3,11 +3,13 @@ extends Node2D
 ## everything stands on a land is watchpost_plan.gd's; this is what happens there.
 ##
 ## BY DAY a goblin scrap caravan camps before the ruined lookout, and its slinger is the elite that carries the
-## Rusted Warhorn's bell. AT DARK it packs up and leaves, "nobody stays there after dark". Then THE KEEPER'S ECHO, a
-## ghost with a lantern, walks his old watch: to his desk, where his journal lies, and on to a cellar nobody sees by
-## day. The journal goes to the old smith, who knows the hand; the cellar's lock takes the key from the Old Quarry
-## foreman's hook, and the Wider thread lies inside. "The desk holds only the journal. No guardian. The rock round the
-## cellar is undiggable keeper brickwork."
+## Rusted Warhorn's bell. AT DARK it packs up and leaves, "nobody stays there after dark". THE KEEPER'S JOURNAL lies
+## open on a lectern in the ruin, day and night, for whoever gets to it (Darren, 26 December 2026: "The smiths journal
+## can be there all the time but the ghost only comes at night to show you the to the door. The journal can be on a
+## lectern at the watchtower"). Only at night does THE KEEPER'S ECHO, a ghost with a lantern, walk his old watch: past
+## the lectern, and on to a cellar nobody sees until he has shown it. The journal goes to the old smith, who knows the
+## hand; the cellar's lock takes the key from the Old Quarry foreman's hook, and the Wider thread lies inside. No
+## guardian. "The rock round the cellar is undiggable keeper brickwork."
 ##
 ## What the Bible does not say, and is Claude's (all of it in the README as Claude's choices):
 ##   - the caravan is the elite slinger, two goblin warriors and a war dog, with a cart of scrap. They pack up when
@@ -16,9 +18,9 @@ extends Node2D
 ##   - with its elite beaten the caravan stays away while the squad has the bell or the horn, until the horn is blown
 ##     (the Bible: then it "comes back ... with a new bell elite"). If the bell is ever missing (the horn cracked when Rattlecrown fell, or whoever carried the bell is not playing) it camps there
 ##     again the next morning, so the horn can always be made.
-##   - the ghost only walks with somebody near, waits when you fall behind, and shows you a thing only when you are
-##     there to see it. Seen once, the journal and the cellar's door stay, by day too, for the whole world.
-##   - he walks again every night, as long as anybody comes.
+##   - the ghost only walks with somebody near, passes the lectern without stopping, waits when you fall behind, and
+##     shows you the door only when you are there to see it. Seen once, it stays, by day too, for the whole world.
+##   - he walks again every night, as long as anybody comes; on a land with no cellar he has nothing to show.
 ##   - the smith pays for the journal with a passive blank rune stone, for whoever hands it in.
 ##   - neither the journal nor the key can be lost: with nobody carrying it and none on the ground, it is back where
 ##     it was found.
@@ -45,20 +47,19 @@ const SORT_BIAS := 14.0              # as land_view.gd: players sort by their mi
 const UNSEEN := 760.0                # world units from everybody: nobody sees it (foes.gd's own number)
 const SCREEN := Vector2(600, 390)    # half the screen and a little more: further than this either way is out of one player's sight
 const OFF_SCREEN := 26.0             # tiles from everybody: the whole camp is out of sight
-const REACH := 46.0                  # how near the desk, the door or the smith you stand to use it
+const REACH := 46.0                  # how near the lectern, the door or the smith you stand to use it
 
 static var GHOST_PACE := 54.0        # world units a second
 static var GHOST_SEES := 12.0        # tiles: somebody this near the start of his walk, and he appears
 static var GHOST_WAITS := 7.0        # further off than this he waits for you
 static var GHOST_GOES := 4.5         # and goes on once you are this near
-static var GHOST_STANDS := 2.6       # seconds he stands at the desk, and at the door
+static var GHOST_STANDS := 2.6       # seconds he stands at the door
 static var GHOST_AGAIN := 30.0       # seconds between two walks
 static var ARRIVE_CALM := 5.0        # seconds the camp does not notice somebody who came by the waystone
 
 const SAYS := {
 	"leave": "The caravan is packing up. Nobody stays here after dark.",
 	"ghost": "A pale figure walks the old ruin with a lantern.",
-	"desk": "He laid a book on the desk.",
 	"door": "He went through the rock. There is a door there.",
 	"journal": "An old journal. The smith might know the hand it is written in.",
 	"locked": "Locked. A watchtower is stamped on the lock.",
@@ -114,9 +115,9 @@ var plan := {}
 var clock := 0.0
 var sheet: Texture2D
 var book := {}
-var body: StaticBody2D               # what stops you: the walls and the desk
+var body: StaticBody2D               # what stops you: the walls and the lectern
 var origin := Vector2.ZERO           # the ruin's corner, world units
-var desk: Piece
+var lectern: Piece
 var door: Piece
 # The caravan.
 var state := "camp"                  # camp, leaving, gone, coming
@@ -126,11 +127,11 @@ var camp: Array = []                 # [{name, node, shape, tile, fires}] of its
 var cart := {}                       # {node, shape, at (its foot, world units), home, who (the goblin dragging it), left}
 var pack_t := 0.0                    # seconds since they began to pack up, or to unpack
 var told_leave := false
-# What the ghost has shown.
-var journal := ""                    # "" not seen yet, "desk" lying there, "taken", "given"
+# The journal, and what the ghost has shown.
+var journal := ""                    # "" lying on the lectern, "taken", "given"
 var door_found := false
 var ghost_seen := false
-var ghost := {}                      # {on, node, at, leg (0 the desk, 1 the cellar), way, k, stand, alpha, going, alone, look, flip}
+var ghost := {}                      # {on, node, at, way, k, stand, alpha, going, alone, look, flip}
 var ghost_rest := 0.0
 var _last: Array = []                # where each player was last tick (a jump: they came by the waystone)
 var _calm := 0.0
@@ -204,24 +205,24 @@ func _make_ruin() -> void:
 	# The hole in the right wall is half a tile high: a player can squeeze through, but the camp's war dog stood
 	# against it all night. Whoever finds a way by the tiles goes round by the doorway.
 	_block((plan["ruin"] as Rect2i).position + Vector2i((plan["ruin"] as Rect2i).size.x - 1, 2))
-	desk = Piece.new()
-	desk.position = _desk_foot() - Vector2(0, SORT_BIAS)
-	desk.draws = func(n: Piece) -> void:
+	lectern = Piece.new()
+	lectern.position = lectern_foot() - Vector2(0, SORT_BIAS)
+	lectern.draws = func(n: Piece) -> void:
 		_oval(n, Vector2(0, SORT_BIAS - 1.0), Vector2(22, 4), Color(0.03, 0.03, 0.05, 0.3))
-		_put(n, "desk_journal" if journal == "desk" else "desk", Vector2(0, SORT_BIAS))
-	world.add_child(desk)
-	_solid(_desk_foot() - Vector2(19, 12), Vector2(38, 12))
-	var under := _desk_foot() - Vector2(0, 6)
+		_put(n, "lectern_journal" if journal == "" else "lectern", Vector2(0, SORT_BIAS))
+	world.add_child(lectern)
+	_solid(lectern_foot() - Vector2(19, 12), Vector2(38, 12))
+	var under := lectern_foot() - Vector2(0, 6)
 	_block(Vector2i(floori(under.x / TILE), floori(under.y / TILE)))
 	if game != null and "interactables" in game:
-		game.interactables.append({"at": _desk_foot() - Vector2(0, 4), "radius": REACH, "lift": 44.0, "text": "Take the journal",
-			"can": func(_i): return journal == "desk", "use": func(i): take_journal(i)})
+		game.interactables.append({"at": lectern_foot() - Vector2(0, 4), "radius": REACH, "lift": 62.0, "text": "Take the journal",
+			"can": func(_i): return journal == "", "use": func(i): take_journal(i)})
 	if _foes() != null:
 		_foes().cover_extra.append([origin + Vector2(80, 8), 40.0])
 
 
-func _desk_foot() -> Vector2:
-	return (plan["desk"] as Vector2) * 2.0
+func lectern_foot() -> Vector2:
+	return (plan["lectern"] as Vector2) * 2.0
 
 
 func _solid(at: Vector2, size: Vector2) -> CollisionShape2D:
@@ -426,6 +427,11 @@ func _quiet(on: bool) -> void:
 		_foes().quiet[group] = true
 	else:
 		_foes().quiet.erase(group)
+
+
+## Is somebody of the caravan close to player i (pages.gd: no card of words before their noses)?
+func camp_near(i: int) -> bool:
+	return i >= 0 and i < players.size() and _living().any(func(e): return e.global_position.distance_to(players[i].global_position) < 14.0 * TILE)
 
 
 func _tick_caravan(delta: float) -> void:
@@ -638,7 +644,7 @@ func _make_ghost() -> void:
 	n.visible = false
 	n.add_to_group("unlit")          # (he is his own light)
 	world.add_child(n)
-	ghost = {"on": false, "node": n, "at": Vector2.ZERO, "leg": 0, "way": PackedVector2Array(), "k": 0, "stand": 0.0, "alpha": 0.0, "going": false,
+	ghost = {"on": false, "node": n, "at": Vector2.ZERO, "way": PackedVector2Array(), "k": 0, "stand": 0.0, "alpha": 0.0, "going": false,
 		"alone": 0.0, "look": "front", "flip": false, "leave": false, "shown": false}
 
 
@@ -650,9 +656,9 @@ func _end_ghost() -> void:
 	ghost["node"].visible = false
 
 
-## May he walk now? In the dark, once the goblins are gone and nobody is being hunted there.
+## May he walk now? In the dark, with a door to show, once the goblins are gone and nobody is being hunted there.
 func ghost_may() -> bool:
-	return ok() and LandLight.dark() and _living().is_empty()
+	return ok() and has_cellar() and LandLight.dark() and _living().is_empty()
 
 
 var _whisper := 0.0                  # seconds until he is heard again (only for the ear)
@@ -664,8 +670,8 @@ func _tick_ghost(delta: float) -> void:
 		ghost_rest = maxf(ghost_rest - delta, 0.0)
 		var from := (Vector2(plan["start"]) + Vector2(0.5, 0.5)) * TILE
 		if ghost_rest <= 0.0 and ghost_may() and _nearest(from) < GHOST_SEES * TILE:
-			ghost.merge({"on": true, "at": from, "alpha": 0.0, "leave": false, "alone": 0.0, "going": true}, true)
-			_leg(0)
+			ghost.merge({"on": true, "at": from, "alpha": 0.0, "leave": false, "alone": 0.0, "going": true, "shown": false}, true)
+			_find_way()
 			if not ghost_seen:
 				ghost_seen = true
 				_tell(SAYS["ghost"])
@@ -702,20 +708,17 @@ func _tick_ghost(delta: float) -> void:
 			if (ghost["at"] as Vector2).distance_to(to) < 0.5:
 				ghost["k"] = int(ghost["k"]) + 1
 	elif not bool(ghost["leave"]):
-		# He is there: with his back to you, at the desk or at the rock.
+		# He is there: with his back to you, at the rock.
 		ghost["look"] = "back"
 		if not bool(ghost["shown"]):
 			if near < float(GHOST_WAITS):
 				ghost["shown"] = true
 				ghost["stand"] = 0.0
-				_shows(int(ghost["leg"]))
+				_show_door()
 		else:
 			ghost["stand"] = float(ghost["stand"]) + delta
 			if float(ghost["stand"]) > float(GHOST_STANDS):
-				if int(ghost["leg"]) == 0 and has_cellar():
-					_leg(1)
-				else:
-					ghost["leave"] = true
+				ghost["leave"] = true
 	ghost["node"].visible = true
 	ghost["node"].position = (ghost["at"] as Vector2) - Vector2(0, SORT_BIAS)
 	ghost["node"].queue_redraw()
@@ -729,30 +732,27 @@ func _ghost_looks(d: Vector2) -> void:
 		ghost["look"] = "front" if d.y > 0.0 else "back"
 
 
-## His way to the desk (0), or on to the cellar's door (1).
-func _leg(n: int) -> void:
-	ghost["leg"] = n
+## His whole way: past the lectern, without stopping, and on to the cellar's door.
+func _find_way() -> void:
 	ghost["k"] = 0
-	ghost["shown"] = false
-	var to := _desk_foot() + Vector2(0, 22) if n == 0 else door_at() + Vector2(0, 8)
 	var way := PackedVector2Array()
-	if _foes() != null and _foes().nav != null:
-		way = _foes().nav.path(ghost["at"], to)
-	if way.size() > 0:
-		way.remove_at(0)             # (the tile he stands on)
-	way.append(to)
+	var from: Vector2 = ghost["at"]
+	for to: Vector2 in [lectern_foot() + Vector2(0, 22), door_at() + Vector2(0, 8)]:
+		if _foes() != null and _foes().nav != null:
+			var part: PackedVector2Array = _foes().nav.path(from, to)
+			if part.size() > 0:
+				part.remove_at(0)    # (the tile he stands on)
+			way.append_array(part)
+		way.append(to)
+		from = to
 	ghost["way"] = way
 
 
-func _shows(n: int) -> void:
-	if n == 0 and journal == "":
-		journal = "desk"
-		_tell(SAYS["desk"])
-	elif n == 1 and not door_found:
-		door_found = true
-		_tell(SAYS["door"])
-	else:
+func _show_door() -> void:
+	if door_found:
 		return
+	door_found = true
+	_tell(SAYS["door"])
 	Sfx.play(game, "pickup", -10.0, 0.7)
 	_show()
 	_save()
@@ -780,7 +780,7 @@ func _about(item: String) -> bool:
 
 
 func take_journal(i: int) -> bool:
-	if journal != "desk" or _tools() == null:
+	if journal != "" or _tools() == null:
 		return false
 	_tools().bag_of(i).put_back(JOURNAL)
 	journal = "taken"
@@ -844,8 +844,8 @@ func use_door(i: int) -> bool:
 
 
 func _show() -> void:
-	if desk != null:
-		desk.queue_redraw()
+	if lectern != null:
+		lectern.queue_redraw()
 	if door != null:
 		door.visible = door_found or is_open()
 		door.queue_redraw()
@@ -854,7 +854,7 @@ func _show() -> void:
 ## Nothing here can be lost for good: a journal or a key that nobody playing has is back where it was found.
 func _look_after() -> void:
 	if journal == "taken" and not _about(JOURNAL):
-		journal = "desk"
+		journal = ""
 		_show()
 	var quarry = game.quarry if game != null and "quarry" in game else null
 	if quarry != null and quarry.key_taken and has_cellar() and not is_open() and not _about(KEY):
@@ -924,7 +924,8 @@ func set_world_data(d) -> void:
 	if d is Dictionary and (d as Dictionary).get("watchpost") is Dictionary:
 		var w: Dictionary = d["watchpost"]
 		beaten = w.get("beaten") is bool and bool(w["beaten"])
-		journal = str(w["journal"]) if str(w.get("journal", "")) in ["desk", "taken", "given"] else ""
+		# ("desk" was a journal the ghost had shown and nobody had taken, until 26 December: on the lectern now)
+		journal = str(w["journal"]) if str(w.get("journal", "")) in ["taken", "given"] else ""
 		door_found = w.get("door") is bool and bool(w["door"])
 		ghost_seen = w.get("seen") is bool and bool(w["seen"])
 
@@ -941,5 +942,5 @@ func net_state() -> Array:
 	if cart.get("at") is Vector2:
 		out.append(cart["at"])
 	if not ghost.is_empty():
-		out.append_array([ghost.get("on"), ghost.get("at"), ghost.get("leg"), ghost.get("k"), ghost.get("stand"), ghost.get("alone")])
+		out.append_array([ghost.get("on"), ghost.get("at"), ghost.get("k"), ghost.get("stand"), ghost.get("alone")])
 	return out

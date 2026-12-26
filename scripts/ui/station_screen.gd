@@ -37,6 +37,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Armour := preload("res://scripts/highlands/armour.gd")
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
+const PartStats := preload("res://scripts/ui/part_stats.gd")
 
 const SCREEN := Vector2(640, 360)
 ## Where things are, in dots (the menus thread's numbers: its kit's layout.json).
@@ -46,8 +47,8 @@ const BOARD := Rect2(22, 46, 398, 40)            # its top and the band its name
 const SLIP_AT := Vector2(34, 86)
 const SLIP := Vector2(70, 76)
 const PITCH := Vector2(76, 80)
-const TAG := Rect2(436, 40, 182, 250)            # the card; taller where a page's things have more to say (tag_height)
-const TAG_MOST := 290.0
+const TAG := Rect2(436, 26, 182, 264)            # the card; taller where a page's things have more to say (tag_height)
+const TAG_MOST := 306.0
 const TAG_IN := 12.0                             # its words, in from its sides
 const FOOT := Vector2(22, 335)                   # the buttons' row (over the version's corner)
 const BOARDS := {"smelter": "board_smelter", "workbench": "board_workbench", "anvil": "board_anvil", "brew": "board_brew",
@@ -65,7 +66,7 @@ var t := 0.0
 var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
-var leave_rect := Rect2()     # for the mouse: the foot's "leave"
+var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot)
 var top := 0                  # a long page: the first row of slips shown (`row` is the picked slip, counted along the rows)
 var column := 0               # the column the cursor keeps to when it goes up and down past a short row
 var note_bad := false         # the news is why nothing happened (red), not what was made (green)
@@ -239,8 +240,12 @@ func _input(event: InputEvent) -> void:
 				if int(tr[1]) != page:
 					flip(int(tr[1]) - page)
 				return
-		if leave_rect.has_point(m):
-			close_by_hand()
+		var press := Plain.foot_at(foot, m)
+		if not press.is_empty():
+			match str(press[1]):
+				"e", "pad_a": confirm()
+				"pad_rb": flip(1)
+				"esc", "pad_b": close_by_hand()
 			return
 		var hit := _under_mouse()
 		if hit >= 0:
@@ -435,7 +440,8 @@ func slip_name(key: String) -> String:
 	return str(stations.name_of(key)) + (" x%d" % int(r["n"]) if int(r.get("n", 1)) > 1 else "")
 
 
-## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red].
+## What a slip says at its foot, and its colour: ["ready", green], ["need 3", red], ["have it", pale], ["not taught", red],
+## ["not here", red].
 func mark_of(key: String) -> Array:
 	if stations.has_it(who, key):
 		return ["have it", Crafted.INK2]
@@ -443,6 +449,8 @@ func mark_of(key: String) -> Array:
 		return ["not taught", Crafted.BAD]
 	if stations.why_not(who, key) == "":
 		return ["ready", Crafted.GOOD]
+	if stations.recipe(key).has("perk"):      # (the Field Anvil costs nothing: it is the place, or something after you)
+		return ["not now" if stations.game.fight_near(who) else "not here", Crafted.BAD]
 	return [need_mark(key), Crafted.BAD]
 
 
@@ -494,7 +502,7 @@ func _draw_screen() -> void:
 	var board := board_rect()
 	tab_rects = []
 	if pages().size() > 1:
-		var got := Crafted.tabs(root, board.position.x + 14.0, board.position.y + 4.0, page_names(), page, pad, "c", board.size.x - 22.0)
+		var got := Crafted.tabs(root, board.position.x + 14.0, board.position.y + 4.0, page_names(), page, pad, true, board.size.x - 22.0)
 		for n in got.size():
 			tab_rects.append([got[n], n])
 	Crafted.piece(root, str(BOARDS.get(kind, "board_anvil")), board)
@@ -519,10 +527,8 @@ func _draw_screen() -> void:
 	if not made.is_empty():
 		_draw_tag(str(made[row]))
 
-	# The foot: what the buttons do (and the mouse can click "leave").
-	var items := prompts(pad)
-	Plain.prompts(root, FOOT, items)
-	leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(items.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(items.slice(-1)) + 8.0, 20.0))
+	# The foot: what the buttons do (the mouse can click them).
+	foot = Plain.foot(root, FOOT, prompts(pad))
 
 
 ## What the station does, beside its name.
@@ -536,10 +542,8 @@ func prompts(pad: bool) -> Array:
 	var out: Array = []
 	if not keys().is_empty():
 		out.append(["pad_a" if pad else "e", "make it"])
-	if pages().size() > 1:
-		if pad:
-			out.append(["pad_lb", ""])
-		out.append(["pad_rb" if pad else "c", "page"])
+	if pad and pages().size() > 1:      # (with a mouse the tabs are clicked; C turns the page too)
+		out.append_array([["pad_lb", ""], ["pad_rb", "page"]])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
 
@@ -580,17 +584,50 @@ func _draw_more(r: Rect2) -> void:
 		Crafted.ink(root, r.position + Vector2(4.0, 32.0 + 10.0 * float(n)), str(said[n]), "small", Crafted.INK2, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8.0)
 
 
-## What the card says of one thing, in lines: {name, sort, about, needs: [[item, want]]}.
+## A weapon part's numbers for the card (part_stats.gd): on your own weapon, against the part it takes the place of (the
+## smith's: the old one). Kept until that weapon changes. {} for anything else.
+var _numbers := {}
+
+func numbers_of(key: String) -> Dictionary:
+	var r: Dictionary = stations.recipe(key)
+	if str(r.get("gives", "")) != "part" or stations.game == null or who >= stations.game.builds.size() or stations.game.builds[who] == null:
+		return {}
+	var build = stations.game.builds[who]
+	var id := str(r["id"])
+	var sort := PartStats.sort_of(id)
+	var like := str(PartStats.weapon_of(build, sort[1])) if not sort.is_empty() else ""
+	if not _numbers.has(key) or _numbers[key][0] != like:
+		_numbers[key] = [like, PartStats.of(build, id, str(r.get("from", "")))]
+	return _numbers[key][1]
+
+
+## What the card says under those numbers.
+static func against_words(n: Dictionary) -> String:
+	if n.get("same", false):
+		return "It is on your weapon now."
+	var yours := "yours as it is now" if n["old"] else "your %s" % str(n["against"])
+	return ("Against %s." if (n["rows"] as Array).any(func(r): return str(r[2]) != "") else "The same as with %s.") % yours
+
+
+## What the card says of one thing, in lines: {name, sort, about, numbers: [[name, number, change, a gain]], against,
+## needs: [[item, want]]}.
 func card_of(key: String) -> Dictionary:
 	var w := TAG.size.x - TAG_IN * 2.0
 	var needs: Dictionary = stations.needs_of(key)
-	return {"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
+	var n := numbers_of(key)
+	return {"numbers": n.get("rows", []), "against": Plain.lines(against_words(n), "small", w) if not n.is_empty() else [],
+		"name": Plain.lines(slip_name(key) if not key.begins_with(stations.BREAK) else str(stations.name_of(key)), "bold", w),
 		"sort": Plain.lines(sort_of(key), "text", w), "about": Plain.lines(str(stations.text_of(key)), "text", w), "needs": needs.keys().map(func(k): return [str(k), int(needs[k])])}
 
 
 ## How far down the card the last of what a thing takes reaches, without what a chest lends (`c`: a card with less on it).
 func card_length(key: String, c := card_of(key)) -> float:
-	return 70.0 + 13.0 * float((c["name"] as Array).size()) + 12.0 * float((c["sort"] as Array).size() + (c["about"] as Array).size()) + 24.0 + 19.0 * float((c["needs"] as Array).size())
+	return 70.0 + 13.0 * float((c["name"] as Array).size()) + 12.0 * float((c["sort"] as Array).size() + (c["about"] as Array).size()) + 24.0 + 19.0 * float((c["needs"] as Array).size()) + numbers_length(c)
+
+
+static func numbers_length(c: Dictionary) -> float:
+	var under := (c["against"] as Array).size()
+	return 12.0 * float((c["numbers"] as Array).size()) + 10.0 * float(under) + (6.0 if under > 0 else 0.0)
 
 
 ## The card is as tall as the page's longest thing asks, so it does not change as the cursor goes from slip to slip.
@@ -599,7 +636,8 @@ var _tall := {}
 func tag_height() -> float:
 	var on := kind + ":" + page_key()
 	var n := keys().size()
-	if not _tall.has(on) or int(_tall[on][0]) != n:
+	var like := "%d %s" % [n, str(stations.game.builds[who].to_save()) if stations.game != null and who < stations.game.builds.size() and stations.game.builds[who] != null else ""]
+	if not _tall.has(on) or str(_tall[on][0]) != like:
 		var most := 0.0
 		var w := TAG.size.x - TAG_IN * 2.0
 		for key in keys():
@@ -610,7 +648,7 @@ func tag_height() -> float:
 			var needs: Dictionary = stations.needs_of(str(key))
 			var told := Plain.lines(_made_words(str(key)), "text", w).size() + (Plain.lines("From the chest: %s." % list_words(needs), "text", w).size() if not needs.is_empty() else 0)
 			most = maxf(most, card_length(str(key), bare) + 7.0 * float(needs.size()) + 12.0 + 12.0 * float(told))
-		_tall[on] = [n, clampf(ceilf(most), TAG.size.y, TAG_MOST)]
+		_tall[on] = [like, clampf(ceilf(most), TAG.size.y, TAG_MOST)]
 	return float(_tall[on][1])
 
 
@@ -630,6 +668,8 @@ func _draw_tag(key: String) -> void:
 	var bag = stations.tools.bag_of(who) if stations.tools != null else null
 	var lent: Dictionary = stations.from_chests(who, key) if bag != null else {}
 	var news := _news(key, w)
+	if t >= note_until and need_mark(key) != "" and not fits(key, news.size(), lent.size()):
+		news = []            # (what you are short of stands in red beside what it takes)
 	if not fits(key, news.size(), lent.size()):
 		c["about"] = []      # (much to say of what was just made: while it is said, what the thing is gives it its room)
 	for said in c["name"]:
@@ -643,8 +683,10 @@ func _draw_tag(key: String) -> void:
 	for said in c["about"]:
 		Crafted.ink(root, Vector2(x, y), str(said))
 		y += 12.0
-	y += 5.0
-	Crafted.ink(root, Vector2(x, y), "It takes", "caps", Crafted.INK2)
+	_draw_numbers(c, Vector2(x, y + 4.0), w)
+	y += numbers_length(c) + 5.0
+	if not (c["needs"] as Array).is_empty():      # (a Delver's Field Anvil takes nothing)
+		Crafted.ink(root, Vector2(x, y), "It takes", "caps", Crafted.INK2)
 	y += 13.0
 
 	# What it takes: the thing, its name, how many you have of how many it wants, and what comes out of a chest nearby.
@@ -671,12 +713,33 @@ func _draw_tag(key: String) -> void:
 		Crafted.ink(root, Vector2(x + (20.0 if burn else 0.0), ny + 12.0 * float(n)), str(news[n][0]), "text", news[n][1])
 	var item := carried_kind(key)
 	if item != "" and bag != null and y + 14.0 <= ny:
-		# (A piece broken down gives bars: it is those that are counted, so they are named.)
-		var called := Bag.name_of(item) + "s in your satchel: %d" if key.begins_with(stations.BREAK) else "In your satchel: %d"
-		Crafted.ink(root, Vector2(x, y + 1.0), called % bag.count(item), "text", Crafted.INK2)
+		Crafted.ink(root, Vector2(x, y + 1.0), carried_words(key, bag.count(item)), "text", Crafted.INK2)
 
 
-## What of this thing would be counted in your satchel ("" for what is not carried there: a weapon part, a tool, a pack).
+## A part's numbers: the name on the left, the number at the right and before it what it changes, green or red.
+func _draw_numbers(c: Dictionary, at: Vector2, w: float) -> void:
+	var y := at.y
+	for n in c["numbers"]:
+		Crafted.ink(root, Vector2(at.x, y), str(n[0]))
+		var wide := Plain.width(str(n[1]))
+		Crafted.ink(root, Vector2(at.x + w - wide, y), str(n[1]))
+		if str(n[2]) != "":
+			Crafted.ink(root, Vector2(at.x + w - wide - 5.0 - Plain.width(str(n[2])), y), str(n[2]), "text", Crafted.GOOD if n[3] else Crafted.BAD)
+		y += 12.0
+	for said in c["against"]:
+		Crafted.ink(root, Vector2(at.x, y), str(said), "small", Crafted.INK2)
+		y += 10.0
+
+
+## How many of it you carry, said without naming where (version 165: it said "In your satchel", which since 24 December is
+## the accessories' bag alone). A piece broken down gives bars: it is those that are counted, so they are named.
+func carried_words(key: String, n: int) -> String:
+	if not key.begins_with(stations.BREAK):
+		return "You carry %d" % n
+	return "You carry %d %s%s" % [n, Bag.name_of(carried_kind(key)).to_lower(), "" if n == 1 else "s"]
+
+
+## What of this thing would be counted in your bag ("" for what is not carried there: a weapon part, a tool, a pack).
 func carried_kind(key: String) -> String:
 	var r: Dictionary = stations.recipe(key)
 	match str(r.get("gives", "")):

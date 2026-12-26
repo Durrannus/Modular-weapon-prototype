@@ -11,7 +11,7 @@ extends "res://scripts/foes/foe.gd"
 
 const Rock := preload("res://scripts/foes/rock.gd")
 
-static var HP := 14.0
+static var HP := 22.0  # (14 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 100.0
 static var FLEE := 125.0             # backing away (you walk at 220)
 static var PEBBLE := 7.0
@@ -32,7 +32,6 @@ static var ELITE_SPLASH := 46.0
 static var SHARDS := 6
 static var SHARD_DAMAGE := 5.0
 static var SHARD_REACH := 110.0
-static var MISS_OPEN := 0.5          # how long it is Open after a pebble of its lands on nobody (Darren's lab, version 57; was 1.0)
 const THROW_TIME := 0.3
 const THROW_UP := 42.0               # how high over its feet the shot leaves its hands, in its own pixels (the approved throw, version 118)
 const THROW_MOST := 320.0            # it does not throw farther than this
@@ -56,7 +55,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = ELITE_HP if elite else HP
+	max_hp = ELITE_HP if elite else own_hp(HP)
 	speed = SPEED
 
 
@@ -156,11 +155,6 @@ func _throw() -> void:
 	get_parent().add_child(r)
 	Sfx.play(self, "swing", -9.0, 1.4 if not elite else 0.8)
 	Sounds.foe(self, "attack")
-
-
-## Its pebble or rock came down on nobody (rock.gd tells it): it is Open for a moment (the Striker's word).
-func rock_missed() -> void:
-	open_for(MISS_OPEN)
 
 
 ## A hit while the sling goes round spoils the throw.

@@ -174,7 +174,7 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
+**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
 
 **Everything is saved (since version 155), each thing on its own computer.** The world and the host's character are saved on the host's computer, your friend's character on your friend's. It saves by itself every minute, whenever the game at home would, and when one of you leaves. So what your friend finds goes home with them, and what you both dig is there the next time you host.
 
@@ -252,18 +252,19 @@ Game code must follow these rules, or the two games drift apart:
 | Third active rune | R | B |
 | Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
-| The Highlands: gather a heather bush or a flower (version 84): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
+| The Highlands: gather a heather bush or a flower (version 84), a thistle, toadstools, bog cotton, bracken or reeds (version 166): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
 | The Highlands: put the weapon in your hand, or go back to the tool you last had (version 96) | 1; the tool's number | D-pad up; d-pad down |
 | The Highlands: use the smelter, the workbench or the anvil by the cave mouth (version 86) | E, when the prompt shows | A (Y with enemies after you: version 138) |
 | Hold to draw a Hunter's bow's last arrow, or to raise a sledge's slam; let go and it goes (version 101) | Hold left click | Hold X or the right trigger |
 | The Highlands: take a chest up (version 97): open it, then strike it with the pickaxe in your hand, twice | Left click (hold) | X or right trigger (hold) |
 | The Highlands: put a chest down at the base (version 97): pick it on the equipment bar and use it; it stands in front of you | Its number, then left click | D-pad left or right to it, then X or right trigger |
-| At a chest put down at the base (version 97): put the stack under the cursor in, or take one out; take everything | E, Enter or left click; Q | A; Y |
+| At an open chest: take out what is under the cursor, or put it in (one put down at the base takes things too); take everything. The game goes on meanwhile (version 166) | E, Enter or left click; Q or a click on "take all" | A; Y |
+| Shut a chest (a hit shuts it too) | Esc | B |
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
-| In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
+| At the door by the cave (version 163): open the forge's menu | E, when the prompt shows | A or Y, when the prompt shows |
 | Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station, and at the smith's (slips on a board since version 160): choose, make it, leave | WASD or the arrows, the mouse or its wheel; E, Enter or a click; Esc or Backspace (or click "leave") | Stick or d-pad, A, B |
 | At the anvil and the smith's: turn the pages (version 103) | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
@@ -274,10 +275,15 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands (version 144): mend a waystone or travel from it, fill your bottles at a well or open water | E, when the prompt shows | A (Y with enemies after you) |
 | In the waystones' list, and on the forge's Forge Sparks page (version 145): choose, take it, leave | W / S, Enter or E, Backspace (or click a row, or "leave") | Stick or d-pad, A, B |
 | The Highlands (version 145): take a Forge Spark out of its ring of stones | E, when the prompt shows | A (Y with enemies after you) |
+| The Highlands, with two players (version 161): get a friend back up who is knocked out | Stand beside them and hold E for 3 seconds | Hold Y (A works too with nothing after you) |
+| The Highlands, with two players (version 161): give up when you are knocked out, and wake at the forge | Hold E for 1 second | Hold Y (A works too with nothing after you) |
+| The Highlands, with the Delver's Recall (version 161): send the Memory you carry to the forge | Stand still with nothing after you and nothing to use in reach, and hold E for 3 seconds | Hold Y |
+| The forge's role trees: learn a perk; forget them all | Enter or E; R | A; Y |
 | At the workbench (version 143): turn to its Building page and back | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
 | The Highlands: open or close the whole map (version 56; the hold, version 138) | M | Hold the right stick's click for a third of a second (a tap swaps the weapon in the test setup; where nothing swaps, a click opens it at once). A click shuts it |
+| On the whole map: see the name of a place you have found (version 166) | Point the mouse at its icon, or hop from icon to icon with the arrow keys | The left stick moves the cross (slower over an icon), the d-pad hops from icon to icon |
 | The Highlands, with the lab's map switch on: go somewhere (version 57) | Click it on the whole map | (mouse only) |
 | Who is playing and Which world (version 141: the characters stand in a row, the worlds lie on a table): move along the row, pick, delete a save (twice to make sure), go back | A / D or the left and right arrows (W / S and up and down still work), Enter or a click, Delete, Backspace | The stick or the cross, left and right or up and down; A; X; B |
 | The online menu: walk the rows, press the one you are on (A since version 141), leave | The arrows or Tab, Enter or a click, Esc | The stick or the cross, A, B |
@@ -298,6 +304,7 @@ Game code must follow these rules, or the two games drift apart:
 | In the inventory: wear a piece of armour; on the Character page, take armour off, or take the weapon off and put it back | E or Q (or a click) | A or Y |
 | On the Character page: move between the weapon and the four worn places, two by two (head, body; legs, boots: version 95) | W A S D or the arrows (or point) | The stick or the cross |
 | Pause menu | Esc | Start (in the cave) |
+| In any menu (version 166): the tabs, the words at the foot, the arrows at a row's end and the settings' rows are clicked | Left click | (its own buttons, as drawn) |
 | Fullscreen on or off (also in the pause menu's Settings since version 135) | F11 | Start > Settings |
 | At the forge: scroll the part tray when it is full (version 101; it also follows the picked card) | Mouse wheel over it | (the stick or d-pad picks a card and it comes into view) |
 | Test arena only: open the forge anywhere | Tab | Y |
@@ -357,6 +364,7 @@ Run these after changes (they need no window):
 
 ```
 godot --headless --path . -s tests/test_swing_build.gd                         # the sword rules
+godot --headless --path . -s tests/code_shape.gd                               # no function longer or deeper than the limits ("-- baseline" writes the older ones down afresh)
 godot --headless --path . --fixed-fps 60 -s tests/feel_check.gd                # movement and swing feel
 godot --headless --path . --fixed-fps 60 -s tests/active_runes.gd              # Whirlwind, Leap and Ghostwield on their buttons (and Hook, the hammer's now, put on a sword by hand), the bands on them, that a held rune only starts on a full meter, and Weak Point
 godot --headless --path . --fixed-fps 60 -s tests/blade_shapes.gd              # the six blade shapes: reach, what each move hits, each lean, damage a second
@@ -418,6 +426,7 @@ The Highlands and the lobby (version 153):
 
 ```
 tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
+tests/online_highlands.sh /path/to/godot minutes=12 places             # version 166: both pick a plant, walk in and out of the Hound Den, and feed the blood altar
 tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
                                                                        # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
 STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed
@@ -577,7 +586,7 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 - **Finding one (version 29).** Darren, 15 November: "Are these just a big list or can I search?" The box at the top right searches every page at once. Click it, or press **/** (Ctrl+F works too), and type: the list changes with every letter and shows each number that has all the words you typed, under headings such as "SWORD > DAGGER". Capitals don't matter and neither does the order of the words: "sword damage" and "damage sword" find the same. A few everyday words are understood as the lab's own: "hp" finds health, "cooldown" finds recharge, "boss" finds the forge guardian, "range" finds reach and how far things fly. While you type in the box the letter L types an L (it doesn't close the lab). **Esc** empties the box and shows the page you were on; so does any page's button. **Enter** leaves the box with what was found still showing, and it is still showing when you close the lab and open it again. Over a search the first button at the bottom reads **RESET THESE** and resets only the numbers the search is showing. The search needs a keyboard; on a controller the pages are the way in.
 - **Changing one.** Click **-** or **+** (hold it to keep going, hold Shift for steps five times as big), or click the number and type a new one (Enter takes it, Esc leaves the old one). A share is shown and typed as a percentage: 80% is four fifths. A changed number turns amber, the row shows the game's own number beside it ("GAME: 11") and a **RESET** button; its page's button counts the changes on it.
 - **Where it is in force.** At once and everywhere: the arena and the cave, for both players on a shared screen. Weapons in the hand are worked out again when the lab closes, and everyone alive, enemies included, takes their new health (keeping the same share of it). Every number has limits, so a typed mistake can't break the game.
-- **Where it is kept.** In a small file on that computer (`lab.json` in the game's own data folder), so the changes are still there the next time the game starts. While any number is changed, the bottom-left corner of every screen says so beside the version: "LAB: 3 NUMBERS CHANGED". **RESET THIS PAGE** and **RESET EVERYTHING** put the game's own numbers back.
+- **Where it is kept.** In a small file on that computer (`lab.json` in the game's own data folder), so the changes are still there the next time the game starts. (A switch Darren has turned round himself is the exception: `TURNED` in `scripts/lab.gd` names it with its version, and what an older version's file says of it is left out.) While any number is changed, the bottom-left corner of every screen says so beside the version: "LAB: 3 NUMBERS CHANGED". **RESET THIS PAGE** and **RESET EVERYTHING** put the game's own numbers back.
 - **Passing them back.** **COPY MY CHANGES** puts every change on the clipboard as plain lines, each with the exact number in brackets, for example `Sword > Dagger > Damage: 60% -> 70%  [build:SHAPES/dagger/damage = 0.7]`. Paste that to Claude and those become the game's own numbers in the next version (the lab then shows them as unchanged).
 - **Online** the lab is not there and its numbers are switched off: both computers play with the game's own numbers, because two computers with different numbers would drift apart. They come back when you leave the online game.
 - **What does not follow.** Words in the forge that spell a number out ("at half strength", "three times as strong", a part's "+8% crit chance") are fixed text. The forge's numbers plate, a rune's recharge and time in its sentence, and everything in the fight itself do follow. Saved Up's "three times, every third" is not in the lab: too many rules lean on it.
@@ -587,6 +596,201 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Darren's test of 165: the night, embers, tougher enemies, fangs, and Pip out loud (for version 166, 26 December)
+
+Darren, 26 December, playing: *"night attacks are too frequent happened every 30s or so"*, *"bats at night also took one hit, make them swoop at you random intervals"*, *"then ccircle you wehn not swooping"*, *"too many embers at night also the map is littered"*, *"night embers land inside objects like rocks"*, *"embers at night need to dissappear when the sun comes up"*, *"enemies are too easy, i one hit the sligers and nearly the wolfs"*, *"hound fangs too common i have 33"*, *"pip has no voice audio for freeing him"*. Then: *"fix theses"*. (His other notes are other builders'; they have sections of their own.)
+
+- **Two attacks a night, never two at once.** Hounds and bats each kept a clock of their own, so one or the other came about every 33 seconds. One clock serves both now: the first comes 25 to 50 seconds into the dark, and the next 70 seconds or more after the last one is over. They take turns, and dice say which begins.
+- **Night bats** have 19 health (it was 4), so that not even a common sledge you find kills one in a blow, and a small health bar. They go round you in a wide ring, all the same way, and each breaks out of it and through you when it suits it, 1 to 5.5 seconds after its last swoop. They stay 30 seconds (it was 22). The bats a shaman calls are as they were: one blow.
+- **Fewer embers, worth more**: one about every 45 seconds (it was 13), at most 3 near you and 8 on the land (7 and 40), 10 Memory each (6). The maps mark only those near you.
+- **They lie in plain sight.** A place was good enough if its tiles were free, but a boulder's picture is wider than what stops you, and a tree's crown hangs over the ground behind it: in three worlds one open tile in six had part of something's picture on it. Now nothing's picture may touch an ember at all. Nor what you build out there: none lands in or against it, and an ember you build on top of is picked up.
+- **Gone before it gets light.** They used to stay until the dark counted as over, in the middle of dawn: 49 seconds after "Dawn" was on the screen, with most of the light back. Now they start to go out as dawn begins, and are gone in 4 seconds, before the first step of the light. None fall in a world that is opened at dawn.
+- **The land's ordinary enemies have more health**, and nothing else about them changed: no more of them, and no blow is harder.
+
+| | Now | It was |
+|---|---|---|
+| Pebble Slinger | 22 | 14 |
+| Cliff hound (war dog 1.3 times that) | 30 | 20 |
+| Goblin Warrior | 38 | 30 |
+| Goblin Shaman | 36 | 30 |
+| Scrap Brute | 100 | 75 |
+| Moor boar | 55 | 40 |
+| Peat badger | 25 | 18 |
+| Capercaillie | 19 | 10 |
+
+Ordinary blows to kill, plain weapon of that metal, no runes, no perks, no crits (the test bot's own check, with every made and found head; the enemy stands still):
+
+| | Slinger | Hound | Warrior | Shaman | Brute | Boar | Badger | Capercaillie |
+|---|---|---|---|---|---|---|---|---|
+| Tin sabre | 9 | 12 | 16 | 15 | 40 | 22 | 10 | 8 |
+| Tin broadsword | 7 | 9 | 11 | 10 | 28 | 16 | 7 | 6 |
+| Copper broadsword | 6 | 7 | 9 | 9 | 24 | 13 | 6 | 5 |
+| Bronze broadsword | 5 | 6 | 8 | 7 | 20 | 11 | 5 | 4 |
+| Tin shortbow | 7 | 10 | 12 | 11 | 31 | 17 | 8 | 6 |
+| Bronze shortbow | 5 | 7 | 8 | 8 | 21 | 12 | 6 | 4 |
+| Tin maul | 3 | 4 | 5 | 5 | 12 | 7 | 3 | 3 |
+| Tin warhammer | 2 | 3 | 4 | 4 | 9 | 5 | 3 | 2 |
+| Copper maul | 3 | 3 | 4 | 4 | 10 | 6 | 3 | 2 |
+| Bronze maul | 2 | 3 | 4 | 3 | 9 | 5 | 2 | 2 |
+| Bronze warhammer | 2 | 2 | 3 | 3 | 6 | 4 | 2 | 2 |
+| Tin apprentice | 8 | 11 | 14 | 13 | 36 | 20 | 9 | 7 |
+| Bronze apprentice | 6 | 8 | 10 | 9 | 25 | 14 | 7 | 5 |
+
+No common weapon up to bronze kills any of them in one ordinary blow (only a rare or epic sledge does that to a capercaillie). A crit still may.
+
+- **Bosses are no harder.** Rattlecrown, his three champions, every elite and the Shale Wyrm have the health they had, and so do the goblins he calls into his fight (`foe.gd` `CALLED_HP`; the wave is 178 health together, as before) and a hound that answers his white hound's howl. The three waves at the Fault's altar and the Scrapyard's rooms are ordinary enemies, and have the new health.
+- **About one hound in four has a fang**; an elite hound always does. What you hold stays yours.
+- **Pip's first words out of the cage are spoken**, in his own voice. They say "in that cage" now, where they said "in that pot": he has hung in a cage since the Roost was painted.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above; that an attack is counted from the end of the last one; that hounds and bats take turns; the bats' ring, all the same way round, and their health bar; that a shaman's bats still die to one blow; how much of an ember's surroundings is kept clear; that building on an ember picks it up; that the embers go as dawn begins; the elite hound's sure fang.
+
+**In the lab:** "Night in the Highlands" (one clock for the attacks: how many, when, how far apart, hounds or bats switched off), "Embers at night", "Bat", every enemy's Health, "The Throne Room" (health in his fight), "What the wildlife leaves" (how often a hound has a fang).
+
+**How it is built.** `scripts/highlands/night_raids.gd` is the night's one clock, held by `night.gd` (`raids`), which it asks for a pack (`howl`) or a flock (`bats.come`). `ember_fall.gd` `clear(t)` asks the pictures, `_time()` says when they fall. `foe.gd` `own_hp`, `for_boss`. Checks: `tests/highlands_finds.gd` `only=night` (two hundred nights of the clock, the bats' ring), `tests/highlands_sparks.gd` `only=embers` and `only=sight` (asks the pixels of everything that stands there, in three worlds), `tests/highlands_foes.gd`, `highlands_crown.gd`, `highlands_loot.gd`, `highlands_folk.gd`.
+
+## The role trees as four standing stones (for version 166, 26 December)
+
+Darren, 26 December, of four layouts drawn for this screen: *"Yes put A in for now"*. **It is a stand-in**: the trees are to hang as banners in the forge's room once those have proper art. Only the look is new. The perks, their words and prices, two trees and one capstone, the smith's journal and forgetting everything are as they were.
+
+- **Four stones side by side**: the Warden's granite with iron bands, the Striker's pointed slate, the Mender's sandstone arch with moss, the Delver's raw rock with veins of tin and copper. A perk is a socket: dark while it is shut, with a brass ring once you can learn it, warm and lit once it is yours.
+- **A tree grows up now**: the signature perk at the foot, the capstone on top, and up on the stick goes toward the capstone. "Needs one perk from the row above first." says "the row below".
+- **Six small lights round each capstone** fill as you put points in its tree, since a capstone needs six.
+- **The paper tag** on the right has the perk under the cursor: what it does, whether you can learn it, or what is missing, and how much of this tree, of your two trees and of your one capstone you have.
+- **Everything can be clicked**: the sockets, the tag's "learn it, 1 point" and the buttons along the bottom.
+- **You can read the trees before the smith has his journal.** The stones are dark, the tag says where the journal lies, and only going back does anything. The points are kept, as before.
+- With two players on one screen, whoever opened it has it, as before; online each has their own.
+
+**Claude's:** that the lights in the stones come up and fade over half a second; that a learnt perk is told by the tag's "Yours" and its light, without a line of words; good news green and a refusal red on the tag.
+
+**How it is built.** `scripts/ui/trees_page.gd` is the whole look and nothing else (`draw`, `move`, `press`, `click`, `tells`), so the banners can take its place; `forge_hall.gd` calls it for its view "trees", and the rules stay in `perks.gd`, `levels.gd` and `trees_wait.gd`. The pictures are one sheet, `art/ui/trees/pieces.png` with `pieces.json`, cut from the art thread's build kit; eight of the perks' icons were redrawn in it. The drawing that was there before is gone. Checks: `tests/highlands_map.gd` (where everything stands, the cursor), `tests/highlands_levels.gd` (learning, forgetting, the mouse, the lights, that every text fits the tag), `tests/highlands_trees_wait.gd`.
+
+## Tidying the code after its review (for version 166, 26 December)
+
+Darren, 26 December, to the first three steps of the code review (https://claude.ai/artifact/KoC76CvWQ2DBe29Mnwfiec): *"ok go"*.
+
+**Two faults in Rattlecrown's fight, mended.** Each has a check that failed on version 165 (`tests/highlands_crown.gd`, `only=burn` and `only=left`).
+
+- **Fire hurt him while nothing else could**: in the roar that calls his boys and in his war cries a blow did nothing, but a burn already on him went on taking health (60 of his 750 in one roar). It takes nothing now while he cannot be hurt, and burns down all the same, so fire set just before is partly wasted (`enemy.gd` `_update_burn`, `_fire_reaches`). The cave's burrower is the same under the ground. The Shale Wyrm is as it was: fire on it goes under with it.
+- **A big move without its warning**: if everybody left his room between the red form's two grabs, he went on thinking the second one was due, and his next big move, whatever it was, came with no line about it and was not counted for whose turn it is. With nobody left he now forgets it.
+
+**New code stays short.** `tests/code_shape.gd` measures every function (lines that are not blank or a comment, and how many blocks deep it goes). A new one may be 80 lines and 5 deep; the 116 that were past that on this version are written down in `tests/code_shape_baseline.json` and may shrink but never grow. It runs with the others, in under a second.
+
+**Ten functions nothing called are gone**, and one more that only one of them used. Nothing in play changes: a fight from the same seed ends the same as on version 165, blow for blow.
+
+## The map, plants to gather, a real mouth for the Hound Den, and the blood altar's ring (the places builder, 26 December, for version 166)
+
+Four of Darren's test notes of 26 December.
+
+**The map** ("map names too big cant see under them, and mark locations on map like the keepers watchpost with an icon when the player finds it, they can hover the icon to see what it is"). No place's name is written over the land any more. A place you have found has a small icon; its name shows when the mouse is over it, or when it is under the cross that a controller moves about the map.
+
+**Plants to gather** ("we should be able to dig up the mushrooms and thistles etc for ingredients later if not used now"). Thistles, toadstools, bog cotton, bracken and reeds are picked like heather and flowers, with any tool, and grow back the same way. Nothing is made with them yet, and each says so. Gorse and juniper are left alone.
+
+**The Hound Den's mouth** ("the hound den cave mouth we just phase through it, and it has stairs going down which isnt proper"). The mouth is an opening in the rock, level with the snow, two or three tiles wide with solid sides, and there are no stairs: you walk in. Older worlds get it too; rock where somebody has built stays rock. Its inside is as it was: Darren wants it to be "like a wee maze kinda where there's different patches", and that comes on its own.
+
+**The blood altar** ("the blood altar needs a ring around it on the floor and the enemies must die in there to count. also needs more visual appeal around it as looks bare, same with the walk to it make it feel like a blood ritual and sinister").
+
+- **The ring.** Old black slabs lie round the altar, about eleven tiles by seven, with a channel cut round them and seven basins in it. Every enemy of the three waves that dies inside the channel feeds the altar, and the channel fills with dark blood, a basin and then the stretch on from it, fourteen in all. It is never the bright red of a danger mark.
+- **Killed outside it, it does not count**, the screen says why, and another of the same kind comes in its place after 2.5 seconds, so nobody gets stuck. The one in its place leaves nothing, and the world's save remembers whose loot was had (`fault` > `spent`), so it cannot be done over and over for loot.
+- **Slingers and the shaman come into the ring** and do not back off out of it, so they can be killed there.
+- **The altar** stands on a step now, with horns, skulls and candles. Black stones with signs cut in them stand round the ring. A trail of dragged blood leads to it from the rockfall between stakes with skulls and rags, over ground where the grass has died back. The candles give light after dark.
+- Every land with a Fault gets it, older worlds too: what fell before still counts.
+
+**Stand-in pictures:** all of it, the map's icons too, until proper art can be made (3 January).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how wide the Den's mouth is; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (10%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
+
+## No chest stands half behind something (the places builder, 26 December, version 165)
+
+The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
+
+- **A covered chest steps aside** to the nearest tile where a chest may stand, mostly one tile, clear of everything else. In 40 worlds not one stands behind anything now.
+- **Older worlds get it too.** A chest keeps its number, what it holds and whether it was opened; nothing else on the land moves (a tree that was off the land because of the chest's old place stays off); and it never goes where somebody has built, nor under or beside rock that slid down. The world's save keeps where each one went (`chests_aside`): a world from before has no such list, so it is worked out once when it is opened and kept from then on. Playing online, the friend's game opens the host's save, so both have every chest on the same tile.
+- **The check that everything can be reached** (`tests/highlands_reach.gd`) only asked whether *you* can be seen in front of a chest. It now asks it of the chest as well.
+- **The Deep Quarry's boards.** In one world a tree hid whoever read the boards on its shaft. Such trees come off the land there too.
+
+**Claude's:** a chest steps aside when more than 12% of it is covered, and goes up to 11 tiles where the ground beside it is full (Cairn Field, mostly).
+
+## The role trees wait for the smith's journal (version 164, 26 December)
+
+Darren, 25 December: "we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose". 26 December: "The smiths journal can be there all the time", "on a lectern at the watchtower"; "Just have the trees in the menu at forge door"; and, asked whether the journal should open them there already, "Yes still need journal".
+
+- **Shut** until somebody has brought the smith the journal from the old watchtower; then **open for the whole squad**, for good, on the forge's menu.
+- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The "Role trees" row reads "The smith needs his journal", and the trees, which can be read since version 166, say where the journal is: on its lectern, or in somebody's hands. No other words call for a point that cannot be spent.
+- **The goal** points to the journal only once somebody has a point to spend, and only in place of the last one ("Find a way into the Scrapyard."), so Pip and his errands still come first. The list of quests has it as "The Smith's Journal".
+- **Handing it in**: his own voiced words and the blank stone, as before, then the line "The smith has his journal: the role trees are open at the forge".
+- **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith. A world where he already has the journal is open at once, and nothing is said.
+- **Older characters** (from before version 161) had their points given back once. In a world where the smith has no journal they, too, bring it to him before they can spend them.
+
+**To turn it off:** the lab, Levelling, "Trees wait for the smith's journal (1)" at 0: the trees are open from the start.
+
+**No banners:** "Don't want banners in until proper art is made for them." The first build of this had a place for them in the forge room; it is in the history (31b8922f) for when they are drawn.
+
+Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/trees_wait.gd`, owned by `levels.gd`. Checks: `tests/highlands_trees_wait.gd`; two computers, `tests/online_highlands.sh <godot> minutes=1.5 roles`.
+
+**Claude's choices** (nobody has confirmed them): that points are kept until then and learnt perks work on; that forgetting is shut too, so that nobody gives perks back and cannot take others; when the goal speaks of it; every word but the smith's own.
+
+## The role trees redone, and getting a friend back up (built on version 160, 24 December)
+
+Darren went through every perk on 23 and 24 December and said of the finished list "Yes add them in". The agreed list is https://claude.ai/artifact/EJD5noVFGQpbFF7c6TiSpV and the words in the game are in `scripts/highlands/perks.gd`. This takes the place of the trees of versions 45, 53 and 54. His rules for them: "little bonuses" early, the gear and the parts make the build, nothing dies in one blow late on because of a perk, and the trees should not "dictate too much".
+
+**What holds for every perk.**
+
+- One point a level, and **level 15 is the last** (it was 20). A world already above 15 comes down to 15, and what its forge held stays.
+- Signatures from two trees at most, one capstone, which needs six points in its tree. No new buttons.
+- What perks add to your damage **adds together and never comes to more than 20%**. Execution is apart.
+- Only your own hits count, never a rune's or a ghost's. A perk's own damage never crits, and no perk makes a rune hit harder.
+- Nothing a perk gives outlasts it: forget it, or go to a world where it is asleep, and what it gave is gone.
+- Nobody is Open or Exposed any more. Those marks are gone with the perks that needed them.
+
+**The Striker** (`striker.gd`). *Punish:* up to 10% more crit chance, on stunned enemies with any weapon, with a sword while Focused, with a bow or a staff the fuller the quiver or the mana, with a hammer on a boss the fuller the Force. *Close Call:* a dodge through an attack tops the weapon's meter up. *Flank:* 5% more from behind. *Keep the Chain:* a dodge does not reset the combo. *Hot Streak:* 2% more damage a crit, up to 10%, gone 5 s after the last. *Third Wind:* every third finisher that hits brings the dodge back. *Achilles Heel:* your crits slow an enemy's walking by 15% for 3 s, never its attacks. *Execution:* a normal enemy your finisher leaves below a quarter dies; an elite or a boss that low takes a quarter more from it.
+
+**The Warden** (`warden.gd`). *Challenge:* a finisher taunts everything it hits for 5 s (a boss 3 s), their hits on you do a quarter less, and then **you** cannot taunt for 20 s. *Unmoved:* no hit knocks you back while you swing or use a rune, the brute's bash, the boar's rush and Rattlecrown's shockwave included; his grab still takes you. *Bodyguard:* you take a quarter of what is meant for a friend close by who is below 20% health. *Payback:* every third hit from the same enemy up close, it takes half your defence. *Tempered:* a taunt brings the dodge back. *Shoulder Charge:* a dodge into enemies shoves and taunts them, and small ones fall flat. *Rally:* when the taunt ends, you and the friends close by take 10% less for 5 s. *Unbroken:* a blow that would knock you or a friend close by out leaves 1 health and 2 s untouchable, once in 2 minutes.
+
+**The Mender** (`mender.gd`). *Kindle:* a finisher knocks out a Spark, one in 12 s at most, which heals 3%. *Helping Hand:* friends get up in half the time. *Banked Warmth:* a Spark taken at full health is a shield of 3%, up to 9%. *Hearth:* 8 s out of a fight, 2 s standing still, and a warm circle heals everyone in it 1% a second, and a little for a minute after. *Drift:* Sparks float to whoever is most hurt and last twice as long. *Bolster:* a Spark gives 5% more damage for 6 s. *Flare:* a Spark bursts when it is taken. *Mending Runes:* a friend your rune covers heals 4%, once in 10 s each; alone, you heal 2% when your rune hits. Every one of the 24 runes has its own answer to "whom does it cover" and its own check.
+
+**The Delver** (`delver.gd`) has a section of its own just below.
+
+**A friend back up** (`downed.gd`; only with two or more players). Whoever falls lies there for 20 s with a ring over their head. A friend beside them holds Use for 3 s and they stand up with 30% health. Hold Use yourself for a second to give up and wake at the forge. Alone, falling is as it was.
+
+**A sign that a perk worked** (`scripts/ui/perk_lights.gd`, 25 December; in version 162 **as a trial**: Darren, "yes good for testing not sure if I'll keep", "Yeh just have a toggle in lab for it"). The night's AI players could not tell a perk that had worked from one that had not, and Darren wants no words over heads. So the perk's own small icon lights up on the row under your health bar, after the level and the coins, when it does something, and goes out a second after the last time. Four at most; a fifth takes the place of the one that worked longest ago. Your own perks on your own screen, no words, no flash, no sound, and nothing moves to make room. With two on one screen each row is beside its player's plate, under the coins. *Claude's:* that only perks which otherwise show nothing have one (Punish, Close Call, Flank, Keep the Chain, Third Wind, Achilles Heel, Execution, Unmoved, Bodyguard, Payback, Tempered, Unbroken, Bolster, Mending Runes: a taunt has its rings, a Spark lies there, a full Hot Streak glints); that Punish lights only for a crit you would not have had without it; that a perk which helps a friend lights for whoever has it. It is looks only: no rule asks what is lit and two computers never compare it. Lab: **Levelling > A sign that a perk worked** turns it off.
+
+**An older character** gets every point back once, free, and is told so in one line.
+
+**Claude's choices.** *Shared:* points back for free; the old perks do not carry over. *Striker:* Close Call gives a fifth of Focus or Force, one arrow, or a tenth of the mana; the arrow that hit counts as still in the quiver; a pale glint on the weapon while a Hot Streak is at its most. *Warden:* "close" is 160 pixels (about three body lengths), drawn as a ring with two or more players, faint and in pale bronze whoever the Warden is (as the mark over a taunted enemy: red on the ground means danger and nothing else); the 20 s start when the last taunted enemy is done; a Warden who is down starts no Rally, and two Rallies do not add; Payback's count lasts until the fight ends; how hard Shoulder Charge shoves, and 0.6 s flat. *Mender:* the shield stays until it is used and is a pale end on the health bar; a Spark is taken only by somebody who gets something from it, the nearest first; Hearth 80 pixels round you, Drift from 260 pixels off, Flare 70 pixels and half a blow; a rune that covers no ground heals friends within 160 pixels; "alone" is one player in the game, and that heal rests 10 s too. *Friends up:* being got up costs nothing, and the coins and the Memory are lost only when you wake at the forge; the friend stands within about two tiles; letting go, dodging or striking starts it again, being hit does not; the 20 s stand still while somebody helps; with everybody down, all wake at once. A save made while somebody lies there has them pay, as if they had woken, so leaving the game (or a friend who leaves) is no way round the cost. *(Darren asked for revives by holding Use beside the friend, 11 November. The 3 s, the 30% and the 20 s are the Game Bible's suggestions; giving up with 1 s of Use and nothing to pay for being got up are Claude's. None of these numbers is his.)*
+
+**Stand-ins, drawn in code or in the first drafts of November:** the Hearth's circle and embers, the Spark, the Warden's ring, the ring over a fallen friend, the shield's pale end and the six new perks' icons. They go on the list for proper art.
+
+The numbers are all in the lab (page **Role trees**, and **Knocked out, with a friend**). `godot --headless --path . --fixed-fps 60 -s tests/role_trees.gd` checks every perk and every rule above, alone and with two players (`-- only=shared`, `striker`, `warden`, `mender`, `mending` or `downed` for one part). `tests/online_highlands.sh <godot> minutes=6 roles` has two copies of the game learn two whole trees each, fight with them, fall and get each other up, round after round, and compares every checksum.
+## The Delver's perks (the places builder, 24 December, for the version with all four trees)
+
+Darren: *"Yes add them in"*. The Delver's eight, in the tree's order:
+
+- **Ore Sense** shows ore, and now chests, shimmering near a Delver, for the whole squad. Hidden rooms are left to Nib and the Dowsing Rod.
+- **Vein Breaker**: a piece of ore you mine cracks the ore touching it, which then takes half the blows, from anybody. (A bronze pickaxe breaks whole ore in one blow since version 162, so there one blow takes two cracked pieces.)
+- **Recall**: with nothing hunting you, stand still and hold Use for 3 seconds. The Memory you carry goes to the forge; a fifth is lost on the way.
+- **Field Anvil**: one small anvil, free, out of the Builder's Tool's by-hand list. Anyone in the squad can change weapons and runes there.
+- **Laden**: the more Memory you carry, the harder you hit, up to 10% (*"can be 10%"*). It counts toward the 20% that all damage perks may add together.
+- **Second Look**: a part dropped by an elite you have hurt is rolled twice and the better one falls, still one for the squad. *"The delver has to have damaged the enemy"*.
+- **Deep Pockets**: one more row in the Accessory Satchel.
+- **Ore Knowledge**, the capstone: *"each ore u mined unlocks and u pick what bonus you want based on ore you have mined"*, *"It's just a passive bonus"*. Tin: attacks 5% quicker. Copper: 5% more crit chance. Picked on a page of its own at the forge or a Field Anvil. It has no timer, uses no ore, and nothing shows on the weapon.
+
+Nothing outlasts its perk: forget it and the cracks close, the anvil goes, the bonus stops, and what was in the satchel's extra row goes back in the inventory. What a character has learnt from ores stays.
+
+**Claude's choices** (nobody has confirmed them):
+
+- *Vein Breaker*: cracks last until mined; ore that breaks because it was cracked cracks the next only when a Delver mined it; they are not saved. They look like rock already half mined.
+- *Recall*: no new button. It starts only with nothing usable in reach and no hunters within 14 tiles; a step, a dodge or a hit stops it. With nothing to send, or the forge at its last level, it says so. What the last level has no room for stays on you whole.
+- *Field Anvil*: one for each Delver; setting it up again moves it; any Builder's Tool takes it down; it cannot be set up while something is after you; it stays when its Delver is not playing. Parts carried go into the forge's keeping when it is used, as at the forge. Pouring Memory and learning perks are still only at the forge.
+- *Laden* is full with one level's worth of Memory on you.
+- *Second Look*: better means the higher rarity, then the stronger metal and roll. It works on whatever drops a rolled part when it dies: today the elites, Rattlecrown's champions among them. The two bosses' own rewards are fixed, so it changes nothing there.
+- *Ore Knowledge*: ores are remembered before the capstone is learnt; nothing is picked until you pick. A character from before this counts an ore as mined if they carry it or its bars, or have a tool, armour or an anvil-made part of it (bronze counts as both). The tin start kit and found parts do not count.
+- The crit chance from Ore Knowledge counts for arrows and bolts as well as blows.
+- *Ore Sense*'s chests: unopened ones of the land's, not one in a room nobody has found, not your own storage.
+
+**Stand-in pictures**: the Field Anvil and its icon (the forge room's anvil made small, `tools/new_art/make_delver.py`), Recall's amber motes (drawn by the game). Vein Breaker's cracks are the ones a pickaxe already leaves.
+
+In the lab: Levelling > The Delver's other perks. In the code: `scripts/highlands/delver.gd`, `scripts/ui/ore_page.gd`. A later biome's ore is one row in `ORES`. Checks: `tests/highlands_delver.gd`; two Delvers on two computers, `tests/online_highlands.sh <godot> delver minutes=4`.
 
 ## The menus made of their places (version 160, 24 December)
 
@@ -832,14 +1036,155 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
-## Version 161 in short: small tidy-ups in the new menus (24 December)
+## Version 166 in short: Darren's test of 26 December
+
+Darren played for half an hour on 26 December, wrote down 22 things, and ended: *"fix theses"*. This part has the ones about menus, chests, moving and digging. ("Darren's test of 165" above has the night, the animals and the enemies; "The map, plants to gather..." has the altar, the Den and the map.)
+
+**Chests**
+
+- **An open chest no longer stops the game.** *"game doesn't pause when u open chest I noticed it did, wouldn't work multiplayer"*. The land goes on around you, alone, with two on one screen and online. You stand still, and nothing you press reaches the game. A hit shuts the chest, so you can see what is after you. So does falling, being picked up by Rattlecrown, or a friend taking the chest up. What you had not finished moving stays where it was: nothing is lost and nothing is there twice. With two on one screen only the one at the chest is held, and the other plays on. The land behind it is darkened less than it was, so you can see who comes. The inventory by itself, the forge, the stations, the shop and the map still stop a game you play alone.
+- **Opening a chest shows the new satchel, with the chest beside it.** *"opening chests uses old menu for transferring to inventory"*. A found chest has its 8 pockets, one you put down at the base its 20. "take all" is a brass plate you can click. (The pictures are stand-ins.)
+
+**Menus and the mouse**
+
+- **Everything in a menu can be clicked.** *"settings and menus use TAB for going betwween menus and should just be clickable"*. The tabs, the words at the foot of a screen ("G drop", "Esc back"), every row of the settings, their switches and sliders. What the mouse is on lights up. The keyboard's key no longer stands beside the tabs. The keys still work, and a controller has its bumpers as before.
+- **The arrows at the ends of the characters and the worlds take a click.** *"new world arrows to scroll through worlds doesnt work only arow keys do"*
+- **Naming a character on a keyboard is just typing.** *"character creation naming brings up a keyboard on pc for no reason as i just typed it."* The grid of letters comes up for a controller only. Pick a controller up in the middle of a name, and its first press brings the letters.
+- **The anvil and the smith say what a part does, in numbers.** *"smith crafting doest tell you the stats of a part,"* The card has the forge's own numbers (damage, speed, crit, mana, rune seats), for your weapon as it would be with that part on, and in green or red what changes: at the anvil against the part you have on now, at the smith against the old part he remakes.
+- **The smith no longer offers to make a part weaker.** Some well rolled copper bows, staffs, grips and pommels came out of his fire worse in bronze. Found while the numbers went in. Those are not on his board now.
+- **The forge's page on what a rune does never cuts its words off.** What a thread adds was often left out below the fourth line. All of it shows now, with smaller letters where there is much to say.
+
+**Moving, fighting and digging**
+
+- **You are no longer locked to the way you swung.** *"when attacking the player feels kinda lockedd to a direction a little it feels slightly awkward"*. You went on looking at your blow for 0.4 to 0.5 seconds after it had landed, however hard you ran the other way. Now a blow follows your aim until just before it lands, and you turn to a new way you walk soon after. Reach, damage and the time a swing takes are as they were.
+- **Walking down-left and up-right looks right.** *"player doesnt walk visually correct when moving down left and up right"*. The front view is drawn turned a little to the right, the back view a little to the left, so on those two slants the character looked away from where they went. There they are mirrored now. No picture was changed.
+- **You keep clear of the rock and the tree you work on.** *"player still looks a little in the wall when mining and holding a direction to walk"*, *"chopping trees has same problem as mining player clips into it"*. While a tool swings, you stand far enough off for its end to come down on the thing, and pushing on brings you no nearer. The tool reaches as far as before, and digging is as quick.
+
+| In the lab (Players) | It starts at |
+| --- | --- |
+| A blow follows your aim until, before it lands | 0.05 s |
+| Landed: free to turn after, of what is left of the swing | 30% |
+| Over: still facing the swing for | 0.12 s |
+| Digging sideways, down the screen, up it: how far off the rock you stand | 20, 14, 8 |
+| Further off a tree or a boulder by | 8 |
+| An open chest darkens the land by (In the Highlands) | 45% of what the inventory does |
+
+**The night, the enemies and the role trees** (each has a part of its own above)
+
+- **Two attacks a night at most,** never two at once. The bats take more than one hit, circle you, and swoop when it suits them.
+- **Fewer embers, worth more.** None lands in or behind a rock or a tree, and they are gone as dawn begins.
+- **The land's ordinary enemies have more health.** Their blows are as hard as they were, and the bosses are untouched.
+- **One hound in four leaves a fang,** and an elite always does.
+- **Pip says his first words out loud** when you break his cage.
+- **The role trees are four standing stones,** with the perks set in them. You can read them before the smith has his journal. (A stand-in until the banners have proper art.)
+
+**The land and the map** (all four have a part of their own above; every new picture is a stand-in)
+
+- **The blood altar has a ring on the floor,** and only what dies inside it counts. Dark blood runs round its channel as they fall. The altar and the walk up to it are skulls, candles, black stones and dragged blood now.
+- **The Hound Den's mouth is an opening in the rock, level with the snow,** with solid sides and no stairs. Its inside is still the old one: the small maze Darren asked for comes in a version of its own.
+- **Thistles, toadstools, bog cotton, bracken and reeds can be picked,** with any tool. Nothing is made with them yet.
+- **No names lie over the whole map.** A place you have found has a small icon, and its name shows when you point at it.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that a hit shuts a chest (it did online already), and what else does; what waits until it is shut (a line at the top, the smith's words, a card); every number in the table; what the numbers on the cards are measured against; that the smith leaves out what would come out weaker.
+
+Checks: `tests/highlands_chest.gd`, `tests/menu_clicks.gd` (a real mouse on every menu), `tests/turning.gd`, `tests/forge_words.gd`, `tests/highlands_stations.gd`, `tests/highlands_errands.gd`.
+
+### Clearer words about the smith's journal
+
+From the test bot's run of version 164, read as somebody new to the game would.
+
+- **With the journal in your bag, the forge's "Role trees" row says "Bring the smith his journal".** It said "The smith needs his journal" whether you had it or not.
+- **A character's first point says why it waits.** Once for each character, in the line at the top: "A point to spend. The smith needs his journal first: it lies in the old watchtower" (with the journal in the bag, "Bring the smith his journal first"). It comes a second after the forge's screen is shut, never in a fight, over a card or over another line. The goal is as it was. A character from the old trees is told once already, as its points come back.
+- **The role trees page shows the buttons of whichever you touched last,** keys or the controller. It named both at once ("W A S D or stick").
+
+One mark is saved on each character ("point_told"). With two players online each is told on their own screen at a quiet moment of their own, and the mark is made in both games, so both hold the same. Checks: `tests/highlands_trees_wait.gd` (`only=told`).
+
+**What is Claude's here:** all of the words, and when the line comes.
+
+## Version 165 in short: small mistakes the test bot found, and a harder Shale Wyrm (26 December)
+
+An AI player went through version 162, fought both bosses in each metal, and noted what looked wrong.
+
+- **The forge spirit's little fire is no longer drawn over open menus.** On the Character page and by an open chest it burned on over the page, and looked like a campfire on the land behind. It is back by the bar once the menu is shut. Its place and its look are as they were.
+- **The Character page names your weapon once.** Under the worn pieces it said "Tin Broadsword in hand" a second time. A worn piece, or an empty place, is still named there.
+- **"In your satchel: 3" says "You carry 3" now**, at the smelter, the workbench, the anvil and Pip's shop. The satchel is the accessories' bag and nothing else since Darren's word of 24 December. For armour you break down it names the bars: "You carry 4 tin bars".
+- **Chests no longer stand half hidden behind cairns, boulders or the goblins' cart.** In worlds you already have, a hidden one has moved a step or so (in Cairn Field, which is full of stones, sometimes further). What it holds, and whether you have opened it, is as it was. ("No chest stands half behind something" below.)
+- **No tree hides you at the boards of the Deep Quarry's shaft.** In a few worlds one did.
+- **The Shale Wyrm is harder.** Darren, 23 December: *"remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and *"Same with wyrm"*. On version 162 the AI player won every fight with it in copper and in bronze, so it was too kind. Rattlecrown is as he was.
+
+| The Shale Wyrm | Before | Now |
+| --- | --- | --- |
+| Its health | 1200 | 1350 |
+| Its head, in whole tin, copper, bronze | 25, 24, 23% of your health | 33, 31, 29% |
+| Its breach, the same | 26, 25, 24% | 34, 32, 31% |
+| The AI player's wins, tin, copper, bronze | 1, 3, 3 of 3 | 1 of 3, 3 of 6, 2 of 3 |
+
+(The AI player's new fights had its breach a touch weaker, 0.52 for 0.54, so that head and breach were alike. The Bible has the head take a bit less.) No blow of it takes over a third of your health in whole bronze, alone or with two playing. How it moves and warns you is as it was. The lab's Shale Wyrm page has all three numbers.
+
+**What is Claude's here:** the words "You carry"; when a chest counts as hidden, and how far it may step; the Wyrm's three numbers.
+
+## Version 164 in short: the smith's journal opens the role trees (26 December)
+
+Darren, 26 December: *"The smiths journal can be there all the time but the ghost only comes at night to show you the to the door. The journal can be on a lectern at the watchtower"*; *"Don't want banners in until proper art is made for them. Just have the trees in the menu at forge door"*; and, asked whether the journal should still open them, *"Yes still need journal"*.
+
+- **The journal lies open on a stone lectern in the old watchtower, day and night.** By day the goblins' caravan is camped in front of it; at night they are gone. Take it with E, or A or Y on a controller. Taken with goblins close by, its words come up once you are away from them. ("The Keeper's Watchpost" below.)
+- **The keeper's ghost comes at night only**, and only to show you the hidden door. Until you have seen that door, the smith says at night that something walks up there.
+- **The role trees are shut until the smith has his journal.** Then they are open on the forge's menu, for the whole squad and for good in that world. Until then your points are kept, and any perk you already have goes on working. ("The role trees wait for the smith's journal" above has it all.)
+- **Your older characters keep their perks and their points.** In a world where the smith already has the journal, nothing changes. In one where he hasn't, bring it to him and the trees open again. That goes for the points given back in version 161 too.
+- **To have the trees open from the start:** lab, **Levelling > Trees wait for the smith's journal (1)**, 0.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that points are kept and learnt perks work on until then; that nothing can be forgotten either while they are shut; every word about it but the smith's own; the ghost passing the lectern without stopping, and the journal's words waiting for a quiet moment. The lectern is a stand-in until proper art is made.
+
+## Version 163 in short: the forge's menu is back on the door (26 December)
+
+Darren, 26 December, of the forge's room: *"Let's just have the menu back on the door for the forge as it doesn't visually fit the game so we can re do visuals and then add it later"*.
+
+- **The door by the cave opens the forge's menu again**, where you stand, with E, or A or Y on a controller. It says "Use the forge", and what there is to do there as before ("Use the forge: 1 point to spend"). The same alone, with two on one screen, and online.
+- **Breaking down spare parts stays.** It came with the room and was hidden without it. Now the forge's menu has the row "Break down spare parts" whenever you have a found part to break down, and what you carry in counts.
+- **Nothing else was only in the room.** Its anvil was the menu's row "Weapons and runes", its forge the menu itself. What is gone with it for now is looks: the rack with the threads you have restored, and the fire that was brighter with each. (The threads you have are listed under "Weapons and runes", on the threads' page.)
+- **The room is kept, switched off, until it is drawn anew.** To walk in it all the same: lab, **Players > The forge room > The door leads down into it**, 1. If you turned that switch yourself in an older version, it starts off here once, and holds whatever you set from now on.
+- **Vein Breaker with a copper pickaxe is put right.** A copper blow on a piece of ore that had been struck once and was then cracked could go on to a second piece, which only a bronze blow is strong enough for. What goes on now is what is left of that one blow.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the words "Use the forge", and on the first card "Take it to your forge at the cave mouth"; that an older lab file does not bring the room back.
+
+## Version 162 in short: a sign when a perk works, and quicker copper and bronze tools (25 December)
+
+Darren was asked three things on 25 December: the role trees' new screen, layout A or B; an icon that lights up when a perk works; quicker copper and bronze picks. *"1 don't like them, B yes good for testing not sure if I'll keep, yeah that's good"*.
+
+- **A perk's icon lights up when it works. This is a trial.** It is on the row under your health bar, beside your level and coins, and goes out a second later. No words and no sound. *"Yeh just have a toggle in lab for it"*: lab, **Levelling > A sign that a perk worked**, 1 is on and 0 is off. It starts on.
+- **Copper and bronze tools are quicker.** A copper pickaxe was no quicker than a tin one on anything it digs, and a bronze axe no quicker than a copper one. A copper blow now counts as 2 basic ones (it was 1.75) and a bronze one as 3 (it was 2). Tin and the basic tools are as they were.
+
+| Seconds to break one | Basic | Tin | Copper | Bronze |
+|---|---|---|---|---|
+| Rock, or a boulder | 0.94 | 0.94 | **0.47** (was 0.94) | 0.47 |
+| Tin or copper ore | 1.41 | 0.94 | 0.94 | **0.47** (was 0.94) |
+| A pine, with the axe | 2.35 | 1.88 | 1.41 | **0.94** (was 1.41) |
+| Granite | | | | 0.94 |
+
+- **Vein Breaker works with a bronze pickaxe too.** Bronze now breaks whole ore in one blow, so ore cracked by the perk could not go any faster, and the perk did nothing. So a bronze blow that breaks a cracked piece goes on and takes one more cracked piece beside it: two for one blow, which is the half the perk promises. A vein of five takes three blows with it and five without.
+- **The Field Anvil says why it can't stand here.** It said "There is no room for it here." for everything. Now: "Not in the Scrapyard.", "Not in front of the cave's door.", "Nothing can be built on this ground.", "Something is in the way. Step into the open." or "There is no open ground beside you." Its slip in the list says "not here" at its foot, which was empty. Building in the Scrapyard says "Not in the Scrapyard" for every other piece too, where it only said "Not here".
+- **The trees' screen keeps its old look.** Darren likes neither layout (*"No don't add any I didn't like them"*), so it stays until he has seen one he likes.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the numbers 2 and 3 (Darren saw the times they give and said yes to those); that a blow goes on through cracked ore, to one more piece and never a third; the anvil's words. How long a chest (2 quick blows) and Pip's cage (3) take is the same with every tool, as before.
+
+## Version 161 in short: the four role trees redone, and getting a friend back up (24 December)
+
+Darren went through every perk on 23 and 24 December. On the finished list, 24 December: *"Yes add them in"*.
+
+- **All four trees are new:** Warden, Striker, Mender and Delver, eight perks each, 32 in all. The bonuses are small, so that the gear and the parts still make the build: whatever perks add to your damage never comes to more than 20% together.
+- **One point a level, and level 15 is the last.** Two trees at most, and one capstone, which takes six points in its tree.
+- **An older character gets every point back once, free,** and is told so. The old perks are gone. An older world above level 15 comes down to 15 and keeps all its forge held.
+- **With two players, a friend can get you back up.** You lie there for 20 seconds. They stand beside you and hold Use for 3 seconds, and you stand up with 30% health and lose nothing. Hold Use yourself for a second to give up and wake at the forge. Alone, falling is as it was.
+- **The trees' screen has its old look in this version.** Its new one is drawn in two layouts, and is built once Darren has picked: https://claude.ai/artifact/TsgmrQ9Zqu4EAgPt8TBRVr
+- It is under "The role trees redone, and getting a friend back up" and "The Delver's perks", with what is Claude's choice in both.
+
+Small things in the menus of version 160, found when it was looked over and played by the test bot:
 
 - **The waystones' sheet and the map's tag show button pictures** where they had words like "A: go", so they read like every other menu, on a controller and on a keyboard.
 - **The smith's slips say which metal a part is made from** ("from tin", "from copper"), because the same bronze part can stand there twice.
 - **A station opens on a page that has something on it.** A new character's workbench opened on a page with nothing but "2 more"; it opens on the building page until you have held what the other one takes.
 - **The slip for what you have not found yet** says "Carry what one needs to see it."
 - **The paper map's land fades into the paper**, in brown. It ended in a dark blue edge. The brown and how far it fades are Claude's; the small map in the corner is as it was.
-- All of these were found when version 160 was looked over and played by the test bot.
 
 ## Version 160 in short: the forge, the stations and the shop redrawn (24 December)
 
@@ -973,7 +1318,7 @@ This runs `stations.make(who, key)` and then the function with what it gave back
 
 **What had to change for it:** a chest or a station your friend has just emptied is read again before your press is acted on (the inventory sends what it was looking at, and nothing moves if that is no longer there); Pip's greeting and the smith's lines hold only whoever is spoken to; a journey by waystone is made by one; and what is handed in at the forge is told to the others.
 
-**Both bosses and the rest of the land's life (step three).** Nothing had to be written for them: the check learned to play them. Two pretend players beat Rattlecrown and the Shale Wyrm, each fight once called off with both down and once won with one of them falling half way and coming back; they dug through rockslides, fetched embers and slept a night each in a room with two beds (`tests/online_highlands.sh` with `boss=rattlecrown,wyrm` or `events`). Whoever falls is back at the base at once, as when you play alone, while the other plays on; there is no reviving yet.
+**Both bosses and the rest of the land's life (step three).** Nothing had to be written for them: the check learned to play them. Two pretend players beat Rattlecrown and the Shale Wyrm, each fight once called off with both down and once won with one of them falling half way and coming back; they dug through rockslides, fetched embers and slept a night each in a room with two beds (`tests/online_highlands.sh` with `boss=rattlecrown,wyrm` or `events`). Whoever falls is back at the base at once, as when you play alone, while the other plays on; there was no reviving yet (there is since 24 December).
 
 **What is Claude's here:** only the one who travels goes; a hit shuts your screens online; the smith's lines wait until somebody is near enough to hear them; what the lines about your friend say.
 
@@ -1095,7 +1440,7 @@ armour (test)". Checks: `tests/highlands_bronze.gd` (`only=pieces|anvil|helms|le
 The base building thread made this on version 149's join: the small things the Game Bible has and the game had not. Darren's word on the forge room of version 148 is in it too.
 
 - **The nights are fuller.** Two or three bats now and then on the open moor. A hunting pack is four hounds, and five far out, where it was three. Goblins mostly sit round their fires. Nobody hits harder than before.
-- **The door by the cave leads down into the forge's room** (Darren: *"Replace door"*). At the bottom of the stairs, walk to what you want: the forge for its screen, the anvil for weapons and runes, the trough to break spare parts down into Memory, the stairs to go up again. The threads you have restored hang on a rack, and the fire is brighter with each.
+- **The door by the cave leads down into the forge's room** (Darren: *"Replace door"*; switched off again in version 163). At the bottom of the stairs, walk to what you want: the forge for its screen, the anvil for weapons and runes, the trough to break spare parts down into Memory, the stairs to go up again. The threads you have restored hang on a rack, and the fire is brighter with each.
 - **Bundles tied up at the foot of the rocks**, up to five a land, each with an accessory in it.
 - **The Dowsing Rod can be found and works**: worn, it hums, and what is hidden near you glints.
 - **Pip sells more once Rattlecrown is beaten**: a second accessory, and a map with a buried cache on it. His stock scrolls. Buried caches hold Memory too.
@@ -1107,7 +1452,7 @@ The base building thread made this on version 149's join: the small things the G
 
 **Stand-in pictures:** the bundle, the rod, the boots, the map and its cross, the glints, and the forge room's rack. **Claude's numbers:** all of them but the Bible's; they are listed below and under "Choices made here that nobody has confirmed".
 
-To change them: the lab, page "Players", group "Night in the Highlands", for the bats and the packs ("Hounds in a hunting pack", "Hounds in one, far out", "Then some come every (0 = none)"); to have the old door back, the same page, "The forge room", "The door leads down into it" to 0.
+To change them: the lab, page "Players", group "Night in the Highlands", for the bats and the packs ("Hounds in a hunting pack", "Hounds in one, far out", "Then some come every (0 = none)").
 
 ## The Game Bible's small missing things (version 150, 23 December)
 
@@ -1165,8 +1510,8 @@ The places thread made this, with the base building thread's lighter fights, on 
 The base building thread made this on version 147's join.
 
 - **Putting something down has a move.** You bend and set it on the ground: chests, stations, furniture and doors. Walls and floors are laid without it, so building stays quick. This is what you meet without doing anything.
-- **A forge room you walk down into, OFF in that version.** Darren said yes on 23 December, and since version 150 it is what the door by the cave leads to.
-- **Breaking spare parts down into Memory** comes with the same switch.
+- **A forge room you walk down into, OFF in that version.** Darren said yes on 23 December, and in versions 150 to 162 it was what the door by the cave led to.
+- **Breaking spare parts down into Memory** came with the same switch (since version 163 it is there without it).
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
@@ -1255,11 +1600,11 @@ Checks: `tests/highlands_creatures.gd` `_unseen`.
 
 **Every new picture here is a stand-in.**
 
-### The forge room (what the door by the cave leads to since version 150)
+### The forge room (switched off since version 163, until it is drawn anew)
 
-Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. In version 148 it waited behind a lab switch. On 23 December Darren said *"Replace door"*, and since version 150 the door by the cave leads down into it.
+Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. In version 148 it waited behind a lab switch. On 23 December Darren said *"Replace door"*, and from version 150 the door by the cave led down into it. On 26 December: *"Let's just have the menu back on the door for the forge as it doesn't visually fit the game so we can re do visuals and then add it later"*. So since version 163 it is switched off, and what follows is how it is when it is on.
 
-**To have the old door back:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" to 0. The door then opens the forge's screen where you stand, as it did until version 149.
+**To walk in it:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" to 1. The door then leads down into the room, as it did in versions 150 to 162.
 
 - The room is the tutorial cave's forge room with its forge awake: the same painted ground, forge, anvil, trough, braziers and stairs. New is the timber rack to the left of the forge.
 - **What is done where.** The forge: its own screen (banking Memory, blank stones, handing in threads and the active blank, Forge Sparks, the Warhorn, the role trees). The anvil: weapons and runes straight away. The trough: spare parts broken down. The stairs: up again. The goal's words at the door ("... the Twice thread to hand in") stand at the forge down there.
@@ -1267,7 +1612,7 @@ Darren, 15 December: the forge is *"a room you go down into, not a door you clic
 - In and out is a short fade, a third of a second altogether, with no loading.
 - **Two players go down and come up by themselves.** With one of them down there the screen is shared: the room on that player's side, the land on the other's. With both down there the room has the whole screen.
 - Whoever is down there cannot be hurt, and the land goes on without them. A waystone or anything else that moves the squad brings everybody up first.
-- Playing online keeps the old door (online is on hold).
+- Playing online uses the game's own numbers, not the lab's, so online the door always opens the menu while the room is switched off.
 
 **How it is built.** `scripts/highlands/forge_room.gd` (its head says how: the player stays at the door, out of sight, and a double of them walks in a small world of the room's own), `shift` in `scripts/camera_rig.gd` for the shared screen; the rack is drawn by `tools/new_art/make_forge_room.py`. `highlands.gd`: `_use_forge` goes down or opens the screen, `_open_hall(i, page)` is the screen itself.
 
@@ -1277,13 +1622,13 @@ Darren, 15 December: the forge is *"a room you go down into, not a door you clic
 
 The Bible: *"spare found parts break down into Memory ... rarer parts give more; uniques ask first"*, and breaking down a part *"used in a preset warns first, naming the preset."*
 
-- A page of the forge's screen, from its row "Break down spare parts" or the trough. It goes with the forge room: with the lab's old door it is not there.
+- A page of the forge's screen, from its row "Break down spare parts" (or the trough, with the room on). The row is there whenever you have a found part to break down.
 - It lists the found parts the forge keeps for you, the commonest first: common gives 15 Memory, rare 40, epic 90, legendary 200. The Memory goes to what you carry.
 - A part in a preset says which, and has to be pressed twice. So do epic and legendary parts. A part in a weapon you carry has to come out first. Made parts are not on the list: they were only bars.
 
 **Unforging is not built.** The Bible has it give back what went into a weapon, but parts are swapped freely today and forging uses nothing up, so there is nothing to give back.
 
-Check: `tests/highlands_forge_room.gd` ("only=" runs one part: door, stay, things, two, salvage).
+Check: `tests/highlands_forge_room.gd` ("only=" runs one part: door, stay, things, two, salvage; all but the first and last with the room switched on). `tests/online_highlands.sh <godot> screens room` has two copies go down into it.
 
 ### Putting a thing down
 
@@ -1430,7 +1775,7 @@ Checks: `tests/highlands_crafting.gd` ("only=" runs one part).
 
 - **The boosts belong to that world's forge**, as Twice and the chosen runes do (Darren, 15 December: *"It's forge unlocks so need an upgraded forge"*). Whoever joins later may choose as many as have been handed in. The Character page says how many you have.
 
-**Embers at night.** Every night, now and then, an ember drifts down onto the open moor in sight of you. It lies there glowing, lights the grass round it softly, and is marked on the maps. Walk over it: 6 Memory for everybody. At dawn the ones left go out. They no longer all fall at once at dusk, and nothing makes an Ember heart any more (the Bible dropped it: a lasting boost is a Forge Spark's now). **A character that made some keeps their health.** A rockslide can come on the same night.
+(Version 166 changed how often they fall, how many, their Memory and when they go: "Darren's test of 165".) **Embers at night.** Every night, now and then, an ember drifts down onto the open moor in sight of you. It lies there glowing, lights the grass round it softly, and is marked on the maps. Walk over it: 6 Memory for everybody. At dawn the ones left go out. They no longer all fall at once at dusk, and nothing makes an Ember heart any more (the Bible dropped it: a lasting boost is a Forge Spark's now). **A character that made some keeps their health.** A rockslide can come on the same night.
 
 **Two small things seen while taking pictures.** In the lists at the stations, in Pip's shop, at the forge and in the waystones' list, the row you are on has the same pale gold frame as every other screen (it was a glowing orange one; orange is for legendary things). And a long reason at a station ("You need 1 bottle of water (you have 0)") no longer runs off its page.
 
@@ -1950,7 +2295,7 @@ section. It can be met in the test arena too (the lab's Spawn and Bosses pages).
 
 The Game Bible's side quest: *"four keeper journal pages (the Watchpost journal, Echo Gorge, the Fault, a keeper's body), all pointing to the Greenwood mural. A false trail under the smith twist."*
 
-- **Four writings, in any order.** The journal on the Watchpost's desk is one. One page lies on the stone at the back of Echo Gorge's sealed alcove, one on a stone by the chest in the Fault's cavern. The last is in the hands of a keeper who sat down against the rocks, out on the moor.
+- **Four writings, in any order.** The journal on the Watchpost's lectern is one. One page lies on the stone at the back of Echo Gorge's sealed alcove, one on a stone by the chest in the Fault's cavern. The last is in the hands of a keeper who sat down against the rocks, out on the moor.
 - **You read them.** Taking one shows its words on a card, for everybody. They can be read again in the inventory, where each page is a green quest thing. With a fight about, nothing covers the screen: the page only goes in the bag.
 - **The Fault's page says which way its writer went** from the cave ("south-east of the cave"), so the last one can be looked for.
 - **The smith.** With all of them read he can be shown the pages. He reads them twice and feeds them to the forge: 60 Memory for each player (in the lab: Pip and waystone > The keepers' pages).
@@ -2013,22 +2358,24 @@ It is the Game Bible's Hound Den and Nib (Highlands doc, "Places and quests" and
 
 It is the Game Bible's Keeper's Watchpost (Highlands doc, "Places and quests").
 
-- **The ruin.** The two posts and the cairn that marked the place are gone. In their place stand the broken walls of the old lookout, on a paved floor, with the keeper's stone desk inside. The doorway faces you. It fitted on all 33 worlds tried, and never shuts a way through.
+- **The ruin.** The two posts and the cairn that marked the place are gone. In their place stand the broken walls of the old lookout, on a paved floor, with the keeper's stone lectern inside. The doorway faces you. It fitted on all 33 worlds tried, and never shuts a way through.
 - **By day a scrap caravan camps before it:** the elite slinger, two goblin warriors and a war dog, with a cart of scrap, a fire, a pot, a barrel and a banner. **The slinger carries the Rusted Warhorn's bell.** (The Hound Den's elite now carries the mouthpiece, and the Slinger Roost no piece, as the Bible has it.)
 - **At dark they pack up and leave.** The fire goes out, the cart is dragged off, and nobody stays. In a fight they finish it first. They are back in the morning, or walk in if somebody is standing about. Beaten, they stay away for as long as your squad has the bell or the horn, until the horn is blown; if the bell is ever missing they come back, so the horn can always be made.
-- **Then the keeper's ghost walks.** With somebody near, a pale hooded figure with a lantern comes out of the ruin, stops at the desk, and there lies **his journal**. He goes on, waiting if you fall behind, to a rock face, and passes through it: there is **a door** there that nobody sees until he has shown it. Both stay for good once seen, by day too. He walks again every night.
+- **The journal lies open on the lectern, day and night** (Darren, 26 December: *"The smiths journal can be there all the time but the ghost only comes at night to show you the to the door. The journal can be on a lectern at the watchtower"*). By day the caravan is camped before it; at night they are gone. Until then it was the ghost who laid it on a desk.
+- **At night the keeper's ghost walks.** With somebody near, a pale hooded figure with a lantern comes out of the ruin, passes the lectern and goes on, waiting if you fall behind, to a rock face, and through it: there is **a door** there that nobody sees until he has shown it. It stays for good once seen, by day too. He walks again every night.
 - **The journal goes to the smith,** who knows the hand (*"...That's my hand."*, already voiced) and gives a passive blank rune stone for it.
 - **The cellar door takes the Cellar key** from the Old Quarry foreman's hook. Inside, lit by a lantern, the **Wider thread** lies on its slab. No guardian. The rock round the cellar can never be dug.
 - **Coming by the waystone** gives you five seconds before the camp notices you.
 - **Nothing can be lost.** A journal or a key that nobody carries and that lies nowhere is back where it was found.
+- **Older worlds** (26 December): a journal nobody had taken yet lies on the lectern, shown by the ghost or not. Taken or handed in stays so, and so do the ghost seen and the door found.
 - **Saved with the world** (the world save's "watchpost"). Nothing about how the land is made changed: older worlds keep everything and get the ruin, and somebody who already has the Wider thread keeps it.
 - **For two players and more:** the ghost comes for whoever is there; whoever hands in the journal gets the stone; whoever has the key opens the door for everybody.
 - **In the lab** (Pip and waystone > The Keeper's Watchpost): the ghost's pace, when he waits, how long he stands, how soon he walks again, the calm by the waystone.
 - **Its checks** (`tests/highlands_watchpost.gd`): the plan on six worlds; the caravan leaving, coming back and staying away; the ghost waiting and going on; the journal, the smith, the door and the key; two players; the save, an older save and a damaged one.
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the ruin's shape and its place; who is in the caravan and what stands in the camp; when it leaves and comes back, and that the bell can be won again if it is missing; the ghost waiting for you, and showing things only when you are there to see; the journal and the door staying once seen; the passive blank stone for the journal; five calm seconds by the waystone; the cellar's shape and its lantern; the words on the screen.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the ruin's shape and its place; who is in the caravan and what stands in the camp; when it leaves and comes back, and that the bell can be won again if it is missing; the ghost waiting for you, passing the lectern without stopping, and showing the door only when you are there to see; the door staying once seen; the journal's words waiting until you are away from the goblins when you take it from under their noses; the smith's night hint now being about the door; the passive blank stone for the journal; five calm seconds by the waystone; the cellar's shape and its lantern; the words on the screen.
 
-**Stand-ins and what waits on art.** Made by code (`tools/new_art/make_watchpost.py` into `art/watchpost/`), all for the proper-art list: the ruined walls and the paving, the desk and the journal, the cellar's door shut and open, the scrap cart, **the keeper's ghost**, and the journal's inventory picture. The fire, pot, barrel and banner are the approved ones of the Roost. **Left out:** goblins packing with their hands (they walk to the cart and go), and a picture of a goblin pulling the cart (it rolls close behind one).
+**Stand-ins and what waits on art.** Made by code (`tools/new_art/make_watchpost.py` into `art/watchpost/`), all for the proper-art list: the ruined walls and the paving, the lectern with the journal and without, the cellar's door shut and open, the scrap cart, **the keeper's ghost**, and the journal's inventory picture. The fire, pot, barrel and banner are the approved ones of the Roost. **Left out:** goblins packing with their hands (they walk to the cart and go), and a picture of a goblin pulling the cart (it rolls close behind one).
 
 **How it is built.** `scripts/highlands/watchpost_plan.gd` (where everything goes; only the map and plain values, so it runs on the land's thread) and `scripts/highlands/watchpost.gd` (what happens). The shared files got hooks only: `highlands.gd`, `foe_plan.gd` (the group and who carries which piece), `folk_plan.gd` (the caravan's camp is never taken for Pip's Roost), `finds.gd` (`shut_in`: a find in a shut room is neither shown nor taken), `folk.gd`, `loot.gd`, `bag.gd`, `voice.gd`, `tests/run.sh`.
 
@@ -2444,7 +2791,7 @@ Darren, 14 December, of what Rattlecrown gives (version 122 still gave every pla
 - **The Twice thread is his gold rings.** In his fall the rings roll off him. When they come to rest (about four and a half seconds after he falls) they lie there as loot, in the quest things' green beam: **"Pick up Twice thread"**. There is ONE in a world: later fights drop none.
 - **Whoever picks it up carries it to the forge.** It is a boss thing in the inventory (the green double edge, never lost). At the forge there is a new row, **"Hand in the Twice thread"**: handed in, the rings are gone and **every player can thread Twice** from then on (it is fitted under Weapons and runes, like any thread).
 - **The hoard is as it was** (its coins, bars and Memory, and ONE active blank stone on the ground in front of it the first time), but **the active stone is handed in too.** At the forge, under Blank stones, its one row is **"Hand in the active stone"**. Handed in, the stone is gone and **each player has one active rune to choose**: the same screen then lists the active runes of the weapon in their hand that they do not have, and the one they choose is theirs for good. It does nothing until they fit it in a seat; nobody is made to use it.
-- **The cave mouth says so**: "Go down to the forge: the Twice thread to hand in", "... an active stone to hand in", "... an active rune to choose".
+- **The cave mouth says so**: "Use the forge: the Twice thread to hand in", "... an active stone to hand in", "... an active rune to choose".
 - **The quest corner** names a new quest, "The Twice Thread", while the rings lie on the ground or are carried.
 - **A passive blank stone is as before** (infuse it, break it down, or hand it to a teammate).
 
@@ -3131,7 +3478,7 @@ Darren decided on 24 November (the Items doc) that until players can build, "a w
   - A character made on the pick screen is a test character that can already use every part, so for it the parts say "have it". A character that came up from the tutorial cave has only what it has found, and can make them.
 - **The anvil** makes tin and copper armour, and tin and copper pickaxes and axes.
   - **Armour:** a helm takes 3 bars, mail 5 and boots 2. Tin guards 1, 2 and 1; copper 2, 3 and 2 (the scrap pieces guard 2, 3 and 1). Armour can be made again and again, and is worn on the inventory's equipment page like the scrap pieces.
-  - **Tools:** a pickaxe or an axe takes 2 bars and a wood. Each blow of a tin tool counts as 1.5 of a basic one, copper 1.75 (bronze, still to come, 2). The new tool takes the old one's place on the belt, with its own picture in the hand, on the belt and on the hotbar. It is only made when it is better than the one you have. The mallet stays as it is.
+  - **Tools:** a pickaxe or an axe takes 2 bars and a wood. Each blow of a tin tool counts as 1.5 of a basic one, copper 1.75 (bronze, still to come, 2); since version 162 copper 2 and bronze 3. The new tool takes the old one's place on the belt, with its own picture in the hand, on the belt and on the hotbar. It is only made when it is better than the one you have. The mallet stays as it is.
 - **The scenery hares are gone.** The small hares of the land's scenery only hopped on the spot, and beside rock hares that run they read as a bug, so they are taken off the land. The cows and the crows stay. Nothing random was changed, so the land is otherwise the same.
 - **The lab** has them on the Inventory page under "Smelter, workbench and anvil (test)": the ore for a bar, how long the smelter glows, the hides for the pack and the satchel, the bars for each kind of armour and for a tool, and each new piece's defence. The Highlands page has a tin and a copper tool's blow under "Tools".
 - **The pictures** are the Art builder's: the three stations with the lit smelter (`art/highlands/stations.png`, their marks in `stations_marks.png`), the six armour icons (`art/items/`), the tin and copper pickaxe and axe (`art/tools/tools_metal.png`), the Gut String's icon and the Heather-Wrapped Shaft's three pictures (`art/swing/`). The shaft's picture in the hand was drawn without the outline every hand picture has had since version 80, so it was put through the Art builder's own version 80 outline step (which gives the wooden shaft's picture exactly).
@@ -3293,7 +3640,7 @@ From Darren's picks on 28 November: "rockslide and emberfall is good so add day 
   - The land's enemies see and hear you **half as far again** (a hound that sees 300 sees 450), so a group wakes sooner and more of them come.
   - Their blows hit **a quarter harder**.
   - **The moor's creatures turn.** By day a boar or a badger leaves you alone until you hit it. In the dark it comes at whoever it sees, like a hound (a capercaillie still only runs).
-  - **Hunting packs.** About 20 seconds into the dark, and then about every 75 seconds while it lasts, a pack of three hounds picks up the squad's scent. You hear a howl and read "A howl: hounds are hunting you", and three seconds later they come running from out of sight, already hunting whoever stands farthest out. One pack at a time, two or three a night. They never come into the safe hills round the cave, inside the Scrapyard's walls or into a boss fight. Get far enough away and they give up; once nobody can see them, they slip away. When the dark is over they go as soon as they stop hunting.
+  - **Hunting packs** (version 166: one clock for them and the bats, two attacks a night; "Darren's test of 165"). About 20 seconds into the dark, and then about every 75 seconds while it lasts, a pack of three hounds picks up the squad's scent. You hear a howl and read "A howl: hounds are hunting you", and three seconds later they come running from out of sight, already hunting whoever stands farthest out. One pack at a time, two or three a night. They never come into the safe hills round the cave, inside the Scrapyard's walls or into a boss fight. Get far enough away and they give up; once nobody can see them, they slip away. When the dark is over they go as soon as they stop hunting.
   - **The dark pays:** every kill in it gives **half as much Memory again** (a hound gives 6 in place of 4).
   - **Under a roof nothing changes.** The Scrapyard's rooms and Rattlecrown's fight are as they are by day.
 - **The lab**, on its Highlands page: a new group, "Night in the Highlands", has how far enemies see, how hard they hit, the Memory a kill in the dark gives, when the first hunting pack comes, how often the next ones come (0 for none) and how many hounds are in a pack. The length of a day is still in "Light in the Highlands".
@@ -3690,6 +4037,8 @@ The Game Bible decides what there is: random chests "scattered around" holding "
 
 ### Levelling: Memory, the forge's levels and the role trees (version 45)
 
+> **The perks are not these any more,** the last level is 15 and nobody is Open: see "The role trees redone, and getting a friend back up" (24 December). Memory, the forge, forgetting and falling are as written here.
+
 The Game Bible decides the rules ("Levelling and specializations", 11 November; "Role trees", agreed 12 November). Memory "fills a bar on your character". "At the forge you pour your bar in. When the forge's meter is full, every player levels up at the same time." "The forge shows how much more Memory the team needs for the next level. On each level up, the forge speaks a short line recalling a fragment of its past." There is one point for every level, spent across four role trees; the level belongs to the world and the tree choices to the character; points can be reset "for a cost in Memory, paid from the Memory the player is carrying, not from what's banked"; and dying costs "some money and half your unbanked Memory (left as a glowing marker you or a teammate can collect), never gear". The Bible leaves the amounts open, so **every number here is Claude's**, and they are in the lab (L, the page **Levelling**).
 
 - **Memory is a bar** under your health bar. It is full when you carry what the forge still needs from you for the next level, and the words ENOUGH FOR A LEVEL show over your head the moment it fills. The number that stood in the purse in version 44 is gone from there; the forge's screen says exactly how much you carry.
@@ -3855,6 +4204,8 @@ From Darren's list after his test of version 50 (24 November), and the project's
 
 ### The Warden's tree, whole (version 54)
 
+> **No longer so.** The tree was redone on 24 December: see "The role trees redone, and getting a friend back up". What follows is how versions 54 to 160 had it.
+
 Version 54 builds the Warden's tree, all seven perks under Challenge, in the Bible's words:
 
 - **Unmoved:** while you are swinging or using an active rune (a held rune, Snipe's draw, Leap), hits don't knock you back. You still take the damage. (A hit never cuts a swing short in this game, so the knock back is all there is to stop.)
@@ -3870,6 +4221,8 @@ Version 54 builds the Warden's tree, all seven perks under Challenge, in the Bib
 The ring, the Plate's edge, the Payback meter and its burst are stand-ins drawn in code until the Art builder's pictures come. The numbers are in `scripts/highlands/levels.gd` (`RING`, `BODYGUARD_SHARE`, `PAYBACK_TIMES`, `PAYBACK_MOST`, `PAYBACK_REACH`, `TEMPERED_MOST`, `SHOULDER_SHOVE`, `SHOULDER_FLAT`, `PLATE_BACK`, `UNBROKEN_TIME`, `UNBROKEN_EVERY`); the Bible gives the third, 8 s, 2 s and 90 s.
 
 ### The Striker's tree, whole (version 53)
+
+> **No longer so.** The tree was redone on 24 December: see "The role trees redone, and getting a friend back up". Of what follows, only the note on whose kill it is still holds.
 
 The role trees' rows 2 to 4 and their capstones are the next step of milestone 8. Version 53 builds the Striker's tree, all seven perks under Punish, in the Bible's words:
 
@@ -3924,7 +4277,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 - **Ore (version 38).** Tin and copper are veins running through the rock, never dots stuck on it. Darren on 21 November: "No no I want it like veins through the rock", then "Make it so that it doesn't show all the way through the dark, and fades into fog of war"; on 22 November, of the art thread's sheet: "Ok on veins look". A vein is a seam two pixels wide, silver for tin and orange for copper, with small pockets and hairline forks and a dark crack along its upper side. It crosses the dark top of the rock, goes over the edge and runs down the lit face to the ground. It is bright on the face and plain near the edge of the top, then it thins, breaks up and is gone about a tile into the dark. So you see ore where rock meets open ground, and the heart of a hill shows nothing until somebody digs towards it. Besides the four by the base there is ore on the edge of under half the open places, always in a sealed one, and about two dozen clusters hidden deep in the rock (about 78 clusters in a world, about 50 of them in sight). **Brighter since version 40** (Darren, 22 November: "make the pre shine a little more"): the art thread raised the seam one step of its ramp on the lit face and near the edge of the top, gave copper a sixth, palest colour, and put small glints of the palest colour in the pockets and here and there along the seam. It still fades out a tile into the dark, and nothing moves. Version 41 is the art thread's second pass: the project's review found that copper had hardly changed, so copper is lifted again, by about as much as tin was. Since version 40 it can be mined.
 - **On the land.** Grass in three tones with a tuft on nearly every tile, long grass in the hollows, against the rock and in patches of its own, and flowers in drifts (pale, pink and yellow, each drift one colour); scree, small stones lying at the foot of the rock in some stretches; heather and sage scrub as separate bushes that never touch, thick in the middle of a patch and thin at its edge; here and there a pine or two, a boulder, a gorse bush, bracken at the foot of the rock, and rarely a standing stone, a cairn, a stump or bones; a small tarn in some places, with reeds; and some life in about one place in three: a few cattle, a hare, two or three crows. Things that stand on the land are spread thin on purpose (Darren: "don't clutter it"); the richness is in the ground. Pines fade when you walk behind them.
 - **Two named places.** The Old Quarry (in the sector the map's number turns "west" to) has its ground and an old cut with a lantern and a barrel; the Keeper's Watchpost has its ground, a scrap of the keepers' road, two posts and a cairn, and since version 46 its broken waystone. The rest of what belongs in them (the tongs, the journal) comes in later versions.
-- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and you go down into the forge's room (since version 150). The forge there opens the forge's screen (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
+- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and the forge's screen opens (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
 - **Not there yet:** backpacks, the workbench, the smelter and anvil, the role trees' perks below the signature ones, revives, the smith's two quests, Pip's room, the Scrapyard's crane, kennels and waystone, quests for the middle and outer rings' places, a map screen, and music of its own (the calm cave tune plays for now).
 
 ### How it is made
@@ -3960,11 +4313,29 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
+**Darren's test of 26 December (version 166).** Darren's: that an open chest does not stop the game, and the faults he named. Claude's, for a chest: a hit, a fall, being taken hold of, or the chest being taken up shuts it; whoever has it open stands still and swings, uses and swaps nothing, and the press that shuts it does nothing else; a line at the top, the smith's words and a card wait until it is shut; the land behind it is darkened by 45% of what the inventory's is (the kit had them the same), and with two on one screen not at all. For turning and digging: a blow follows your aim until 0.05 s before it lands, and you may turn after 30% of what is left of the swing (0.12 s after one that is over); you stand 20 off rock at your side, 14 below you, 8 above you, and 8 more off a tree or a boulder (a tile is 32). For a part's numbers: they are of your own weapon of that kind, against the part on it (the anvil) or the old part (the smith), and he leaves out a found part that would come out weaker.
+
+**The night, embers, tougher enemies, fangs (version 166).** Darren's: fewer night attacks; bats that take more than one hit, circle and swoop at random times; fewer embers, never inside things, gone by sunrise; ordinary enemies that are not so easy; fewer fangs; Pip's voice. Claude's: two attacks a night, 70 seconds or more from the end of one to the next, hounds and bats in turn; night bats 19 health, a ring of 125, 1 to 5.5 seconds between swoops, 30 seconds in all; a shaman's bats as they were; an ember every 45 seconds, 3 near you, 8 on the land, 10 Memory, gone as dawn begins; every health in the table (slinger 22, hound 30, warrior 38, shaman 36, brute 100, boar 55, badger 25, capercaillie 19); Rattlecrown's wave as it was, the Fault's waves with the new health; a fang from one hound in four, always from an elite.
+
+**The role trees as four standing stones (version 166).** Darren's: this layout, for now, until the banners have proper art. Claude's: that they can be read before the smith has his journal, the tree growing up, the lights coming up and fading over half a second, no line of words when a perk is learnt, every word on the screen that was not there before.
+
+**Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
+
+**The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; how wide the Den's mouth is; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
+
+**The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
+
+**The forge's menu back on the door (version 163).** Darren's: the menu on the door again, and the room later, once it is redrawn. The Overseer's: that breaking down spare parts stays, on the menu. Claude's: the door's words "Use the forge" (the room's were "Go down to the forge"); an older lab file's switch does not count, so that nobody finds the room still there.
+
+**Quicker copper and bronze tools, and the anvil's reasons (version 162).** Darren's: yes to the times he was shown ("yeah that's good"). Claude's: the numbers behind them (a copper blow is worth 2 basic ones, a bronze one 3); that with a bronze pickaxe a blow on ore Vein Breaker has cracked goes on to one more cracked piece beside it; the Field Anvil's words for why it can't stand somewhere.
+
+**The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free. The icons that light when a perk works (25 December) are Claude's, asked for by the night's AI players; in version 162 on trial, with a toggle in the lab (Darren: "yes good for testing not sure if I'll keep").
+
 **The menus made of their places (version 160).** Darren's: "I want them redone", and of the mock-ups "The ideas are decent but need new visuals eventually" and "But put them in". What he saw is the menus thread's idea and drawing. Claude's in building it: C turns a station's pages, and walking off a row's end; no "Leave" row, a click on "leave" at the foot; the tool roll scrolling up and down; the waystones' sheet a little wider; the forge's saying only where there is room; "and 4 more" by Pip's tabs; the names on slips in the small letters.
 
 **Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, both bosses' hits at about seven tenths to match, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
 
-**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
+**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone. In version 165 the Wyrm's three numbers went up again (Claude's): 1350 health, 0.52 of your health for its head and 0.54 for its breach, before armour.
 
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
@@ -3988,7 +4359,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
-**The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+**The forge room, spare parts, putting things down (version 148, 23 December; the room was the way in from version 150 to 162).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
 **Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 
@@ -4010,6 +4381,8 @@ These are Claude's, and Darren can overturn any of them.
 
 **The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits were first counted in full copper plate (since version 158 in bronze); the old cave boss's music; every word on the screen and all the stand-in pictures.
 
+**Chests in plain sight (the places builder, 26 December).** Claude's: that the chest moves and not the stone in front of it; from 12% covered on; up to 11 tiles; in older worlds too, opened or not.
+
 **The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 70% more health for each extra player; its health and what its blows take (version 158's are below); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 
 **The keepers' pages (the places builder, 23 December).** Darren's (the Bible): four writings, at the Watchpost, Echo Gorge, the Fault and on a keeper's body, all pointing to the Greenwood mural, a false trail. Claude's: every word on them; that none of them names anybody or speaks of the smith; where exactly each lies, and that the keeper sits against a rock face 70 to 150 tiles from the cave; that the Fault's page tells which way; reading them on a card; that the smith takes them without a word and burns them in the forge, and the 60 Memory for it; that nothing is built on the places' own ground.
@@ -4020,7 +4393,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **The Hound Den (the places builder, 23 December).** Darren's (the Bible): narrow tunnels in a hillside littered with bones; the elite hound in the deepest chamber with the mouthpiece; the fallen adventurer with a found weapon part; Nib the lone pup in a side chamber, won with meat or bone, who lives at the base, smells out caches and never fights; caches dug with a shovel, holding nothing the squad needs. Claude's: where the tunnels run and how long; two hounds outside and two asleep inside; the chest moved to the deepest chamber; the part rolled as a hidden room's; one loose bone at a time; meat from hares and goats; how Nib is told to stay or come, how far he smells and when he goes home; ten caches a land and what they hold; Pip selling the shovel, its price, and that it works from the inventory; every word on the screen; all the stand-in pictures.
 
-**The Keeper's Watchpost (the places builder, 23 December).** Darren's (the Bible): the scrap caravan by day whose slinger carries the bell, nobody there after dark, the ghost with a lantern showing the journal and the cellar, the smith's line, the key from the Quarry's foreman, the Wider thread inside, no guardian, the brickwork nobody digs. Claude's: the ruin's shape and place; two warriors and a war dog with the slinger, and the cart; leaving at dark once no fight is on, back in the morning; the bell to be won again if it is missing; the ghost waiting for you and walking every night; the journal and door staying once seen; a passive blank stone from the smith; five calm seconds by the waystone; a lost journal or key back where it was; the cellar's shape; every word on the screen; all the stand-in pictures.
+**The Keeper's Watchpost (the places builder, 23 December).** Darren's (the Bible): the scrap caravan by day whose slinger carries the bell, nobody there after dark, the ghost with a lantern showing the cellar (the journal too, until he put it on the lectern for good on 26 December), the smith's line, the key from the Quarry's foreman, the Wider thread inside, no guardian, the brickwork nobody digs. Claude's: the ruin's shape and place; two warriors and a war dog with the slinger, and the cart; leaving at dark once no fight is on, back in the morning; the bell to be won again if it is missing; the ghost waiting for you and walking every night; the door staying once seen (and since 26 December the ghost only passing the lectern, where the journal always lies); a passive blank stone from the smith; five calm seconds by the waystone; a lost journal or key back where it was; the cellar's shape; every word on the screen; all the stand-in pictures.
 
 **The Old Quarry (the places builder's first batch, 22 December).** Darren's (2 December, in the Bible): the rockfall no pickaxe breaks, kegs lying about, slow and unarmed while carrying, one button to drop or pick up, kegs not set off by hits, goblins dragging kegs back, a keg left off screen going home once no goblins are left, three blasts, Split on the shrine; the key on a foreman's hook in a collapsed hut you dig into with no hint. Claude's: the use button as that button and a dodge letting go; lighting only where set against the rockfall, two places; five kegs and where; a 3 s fuse, a ring of 92, 22 to players and 60 to enemies with a stun and a push; pace 0.55; a goblin after 6 s with nobody within 7 tiles, never the elite, stopped by a fight; home after 14 s with nobody within 16 tiles, the camp keeping a keg while goblins live (so with goblins alive a keg in their camp is not sent home, which reads the Bible's "with no goblins left" a little wider: any keg out of the camp goes home when left off screen); a burning fuse saved as burnt; the shrine's shape, side and locked rock; the land's barrel and rubble off the cut; the lantern by the rockfall; the hut's room; the key's name and words; all the stand-in pictures; leaving out the Deep Quarry shaft, the waystone and the tongs quest for their own batches.
 

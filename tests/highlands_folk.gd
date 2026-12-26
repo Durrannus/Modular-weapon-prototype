@@ -453,6 +453,7 @@ func _cage() -> void:
 	_check(not _prompt(g, "Talk to Pip") and not g.ui.talking(), "(he stands a moment before he speaks)")
 	await _wait(func(): return g.ui.talking(), 120)
 	_check(g.ui.talking() and g.ui.speaker == "Pip" and g.ui.lines == Folk.FREED_LINES and folk.speaking, "then he says his piece")
+	_check(Voice.text("pip_freed") == Folk.FREED_LINES[0] and (Voice.speaking("pip_freed") or not Voice.ON), "the first line of it out loud, in the words on the screen")
 	var presses := await _hear_out(g, p)
 	_check(not g.ui.talking() and not folk.speaking and presses >= Folk.FREED_LINES.size(), "(heard out in %d presses)" % presses)
 	_check(g.loot.said.contains("Pip is free") and _fits(g, g.loot.said), "the screen says he is free (\"%s\")" % g.loot.said)
@@ -677,10 +678,7 @@ func _waystone() -> void:
 	_check(rows.size() == ForgeHall.ROWS.size() + 1 and rows[rows.size() - 2] == ForgeHall.TRAVEL_ROW and rows[rows.size() - 1] == "Leave", "the forge's screen has a row for the waystones, above LEAVE")
 	await _wait(func(): return g.ui.fade <= 0.01, 60)
 	g._use_forge(0)
-	await _frames(40)
-	_check(g.room.holds(0), "(down in the forge's room)")
-	g._open_hall(0)
-	_check(g.hall.is_open and paused, "(the forge's screen)")
+	_check(g.hall.is_open and paused, "(the forge's screen, at the door)")
 	await _frames(12)
 	g.hall.row = rows.size() - 2
 	g.hall.confirm()
@@ -688,7 +686,7 @@ func _waystone() -> void:
 	await _wait(func(): return not folk.travelling(), 120)
 	_check(p.global_position.distance_to(folk.stone_spot()) < 4.0, "which ends in front of the waystone")
 	await _frames(3)
-	_check(not g.room.anybody() and p.visible and p.is_in_group("player") and g.world.visible and g.land.visible, "and you are out of the forge's room, on the land")
+	_check(not g.room.anybody() and p.visible and p.is_in_group("player") and g.world.visible and g.land.visible, "and you are on the land")
 	_check(folk.world_data() == {"folk": {"pip": 0, "stones": ["watchpost"], "found": ["watch"], "room": -1, "kept_open": false}}, "what the world keeps of it: %s" % str(folk.world_data()))
 	# The price is the lab's.
 	folk.stones = {}

@@ -1,13 +1,15 @@
 # The role trees' perk icons (version 56): python3 tools/perk_icons/bake.py art/roles/perk_icons.png
+# NOT the sheet in the game any more: eight icons were redrawn in the art thread's kit for the four stones (26 December
+# 2026; README "The role trees as four standing stones"). Baking over it would bring the old eight back.
 # Writes the sheet, its .json (the order) and a big tinted preview beside it (not kept in the game).
 import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glyphs import G
 from PIL import Image
-ORDER = ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "plate", "unbroken",
- "punish", "close_call", "flank", "keep_the_chain", "sharp", "kill_rush", "expose", "execution",
- "kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "rekindle",
- "ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "forge_prophet"]
+ORDER = ["challenge", "unmoved", "bodyguard", "payback", "tempered", "shoulder_charge", "rally", "unbroken",
+ "punish", "close_call", "flank", "keep_the_chain", "hot_streak", "third_wind", "achilles_heel", "execution",
+ "kindle", "helping_hand", "banked_warmth", "hearth", "drift", "bolster", "flare", "mending_runes",
+ "ore_sense", "vein_breaker", "recall", "field_anvil", "laden", "second_look", "deep_pockets", "ore_knowledge"]
 bad = []
 sheet = Image.new("RGBA", (16 * 8, 16 * 4), (0, 0, 0, 0))
 for n, name in enumerate(ORDER):

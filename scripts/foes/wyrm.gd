@@ -14,13 +14,14 @@ const Part := preload("res://scripts/foes/wyrm_part.gd")
 const WyrmFx := preload("res://scripts/foes/wyrm_fx.gd")
 
 # --- Numbers (the lab's) ---
-static var HP := 1200.0             # (750 until version 158)
+static var HP := 1350.0             # (750 until version 158, 1200 until 165)
 static var HP_MORE := 0.7            # more for each player past the first, as Rattlecrown has
-# (Before what they wear and the player's own HURT_SHARE: in full bronze a breach takes about a quarter of their health,
-# as the Bible says, and its head a bit less; in tin 26%, in nothing two fifths and a bit. In version 158 these were
-# 0.55 and 0.58, its gobs 8 and its pools 2.5: they came down in 159 because armour takes off less since then. No blow of it may take over half in full tin or over a third in bronze: highlands_deep.gd.)
-static var TOUCH := 0.40             # what its head does to whoever it runs into, of their whole health
-static var BREACH := 0.42            # what bursting up under somebody does
+# (Before what they wear and the player's own HURT_SHARE. Up in version 165, after an AI player won 3 of 3 in copper and in
+# bronze: its head from 0.40 and the breach from 0.42. In whole bronze a breach takes 30% of your health and its head a
+# bit less, as the Bible has it; in whole tin about a third. No blow of it may take over half in whole tin or over a third
+# in bronze: highlands_deep.gd. Older numbers: 0.55 and 0.58 in 158, when armour took off more.)
+static var TOUCH := 0.52             # what its head does to whoever it runs into, of their whole health
+static var BREACH := 0.54            # what bursting up under somebody does
 static var WEAVE_SPEED := 185.0
 static var WEAVE_HOPS := 3.0         # times it comes up in one weave
 static var FOLLOW := 1.3             # seconds it follows under somebody before the floor cracks
@@ -182,10 +183,9 @@ func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_by = Threat.dealer
 
 
-func expose(time: float) -> void:
-	for p in [self] + parts:
-		if is_instance_valid(p):
-			p.exposed_left = maxf(p.exposed_left, time)
+## (Its `immune` only says that its head is out of reach just now: the fire on it goes under the ground with it.)
+func _fire_reaches() -> bool:
+	return true
 
 
 # --- Its way ----------------------------------------------------------------------------------------------------
@@ -294,6 +294,11 @@ func _go(speed_now: float, delta: float) -> bool:
 	return gone >= goal - 0.01
 
 
+## (Its weave over the ground is its walk: an Achilles Heel slows that. The burst, the spit and its way under do not.)
+func walk_share() -> float:
+	return 1.0 - heel_much if heel_left > 0.0 else 1.0
+
+
 func _act(delta: float) -> void:
 	match mode:
 		"under":
@@ -313,14 +318,14 @@ func _act(delta: float) -> void:
 				_do("weave")
 				_hop()
 		"weave":
-			if _go(WEAVE_SPEED, delta):
+			if _go(WEAVE_SPEED * walk_share(), delta):
 				hops -= 1
 				if hops > 0:
 					_hop()
 				else:
 					_dive_off()
 		"off":
-			if _go(WEAVE_SPEED, delta):
+			if _go(WEAVE_SPEED * walk_share(), delta):
 				_do("under")
 		"follow":
 			_follow(delta)
@@ -342,7 +347,6 @@ func _act(delta: float) -> void:
 			if mode_t >= SPIT_TELL:
 				_spit()
 				_do("open")
-				open_for(SPIT_OPEN)
 		"open":
 			mouth = 0.0
 			look = "roar" if mode_t < 0.35 else "head"

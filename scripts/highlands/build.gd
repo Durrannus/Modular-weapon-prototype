@@ -233,12 +233,13 @@ func _somebody_in(t: Vector2i) -> bool:
 func _zone(t: Vector2i) -> String:
 	if absi(t.x - map.mouth.x) <= 1 and t.y >= map.mouth.y and t.y - map.mouth.y <= 2:
 		return "Not by the door"
-	for r in map.keeps:
-		if (r as Rect2i).grow(1).has_point(t):
-			return "Not here"
+	# (Before the ground kept by places: the Scrapyard's is kept too, so inside it only said "Not here" until 162.)
 	var plan: Dictionary = game.crown_plan if game != null and "crown_plan" in game else {}
 	if plan.get("yard") is Rect2i and (plan["yard"] as Rect2i).grow(2).has_point(t):
 		return "Not in the Scrapyard"
+	for r in map.keeps:
+		if (r as Rect2i).grow(1).has_point(t):
+			return "Not here"
 	return "Not here" if _of_places(t) else ""
 
 
@@ -249,7 +250,8 @@ func _of_places(t: Vector2i) -> bool:
 	var den = game.den if game != null and "den" in game else null
 	if den != null and den.plan.get("mouth") is Vector2i:
 		var m: Vector2i = den.plan["mouth"]
-		if absi(t.x - m.x) <= 1 and absi(t.y - m.y) <= 2:
+		var cols: Vector2i = den.plan.get("cols", Vector2i.ZERO)
+		if t.x >= m.x + cols.x - 1 and t.x <= m.x + cols.y + 1 and absi(t.y - m.y) <= 2 or den.holds(t):
 			return true
 	if den != null and den.nib != null:
 		for c in den.nib.caches:
@@ -535,6 +537,8 @@ static func _with(d: Dictionary, k: int, v: int) -> Dictionary:
 
 ## Gives a piece back: into player `by`'s inventory, or onto the ground at `tile` when there is no room (or nobody).
 func _give(by: int, item: String, tile: Vector2i) -> void:
+	if (Pieces.PIECES.get(item, {}) as Dictionary).has("gift"):
+		return                       # (the Delver's Field Anvil: no item)
 	if by >= 0 and tools != null and by < players.size():
 		if tools.bag_of(by).add(item, 1) > 0:
 			tools.hands[by].gained[item] = tools.clock
@@ -1659,7 +1663,7 @@ func _still(t: Vector2i, solid := true) -> bool:
 
 func _lose(item: String) -> void:
 	lost += 1
-	if Pieces.has(item):
+	if Pieces.has(item) and not (Pieces.PIECES[item] as Dictionary).has("gift"):
 		back[item] = int(back.get(item, 0)) + 1
 
 

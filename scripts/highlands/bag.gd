@@ -39,7 +39,7 @@ const PACKS := [
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
-	"water_bottle", "hare_foot", "moor_moss"]
+	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -54,6 +54,8 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
 	"cache_map": "Buried-cache map",
+	# The moor's small plants (wild_plants.gd): for later.
+	"thistle": "Thistle", "toadstool": "Toadstool", "bog_cotton": "Bog cotton", "bracken": "Bracken", "reeds": "Reeds",
 	# Potions (brews.gd).
 	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
 	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
@@ -71,6 +73,11 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"harebell": "A flower of the moor. No potion asks for it yet.", "yarrow": "A flower of the moor. No potion asks for it yet.",
 	"thrift": "A flower of the moor. No potion asks for it yet.", "tormentil": "A flower of the moor. No potion asks for it yet.",
 	"scabious": "A flower of the moor. No potion asks for it yet.", "eyebright": "A flower of the moor. No potion asks for it yet.",
+	"thistle": "A spiny head off the open moor. An ingredient for later: nothing is made with it yet.",
+	"toadstool": "Brown caps from the open moor. An ingredient for later: nothing is made with it yet.",
+	"bog_cotton": "White tufts from the water's edge. An ingredient for later: nothing is made with it yet.",
+	"bracken": "Rust-tipped fronds, pulled up by the root. An ingredient for later: nothing is made with it yet.",
+	"reeds": "Cut at the water's edge. An ingredient for later: nothing is made with them yet.",
 	# What the wildlife leaves (version 85).
 	"hide_small": "A rock hare's hide. Pip sews the Hide Pack from them.",
 	"hide_large": "A mountain goat's hide. For Pip's Hide Satchel and goat-hide rug, and light bronze armour.",
@@ -88,7 +95,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
 	"keepers_tongs": "Heavy old tongs, black with soot, a keeper's mark on the rivet. The old smith at your cave would want these.",
-	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
+	"keeper_journal": "An old journal from the lectern in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
 	# The keepers' pages (pages.gd): the words written on them. {way}: PAGE_WAY.
 	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
 	"page_fault": "If they ask who put it to sleep, tell them it was us. It is painted on a wall in the Greenwood, robes and all. I am too old for that road. I will sit down in the rocks {way}.",
@@ -114,7 +121,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars.",
 	"granite": "What a bronze pickaxe breaks granite into. For the Ironhide potion, at the brewing stand.",
 	"bottle": "Clear glass. Fill it at the water's edge or at a well: every potion is brewed in one.",
-	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
+	"hound_fang": "Now and then from a cliff hound. The waystone near their den is mended with them.",
 	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster. Five feathers better them.",
 	"feathered_boots": "Worn on your feet, on the Character page. You walk 10% faster.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",

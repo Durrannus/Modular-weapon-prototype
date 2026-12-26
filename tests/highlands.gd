@@ -2049,25 +2049,14 @@ func _walking() -> void:
 	p.input.interact_pressed = true
 	await _frames(2)
 	p.input.interact_pressed = false
-	await _frames(40)
-	_check(g.room.holds(0) and not g.hall.is_open, "using the cave mouth leads down into the forge's room (version 150)")
-	g.room.doubles[0].global_position = g.room.spots[0]["at"]
-	g.room.doubles[0].reset_physics_interpolation()
-	await _frames(3)
-	p.input.interact_pressed = true
 	await _frames(2)
-	p.input.interact_pressed = false
-	await _frames(2)
-	_check(g.hall.is_open and not g.build_menu.is_open, "using the forge there opens the forge's screen (version 45: levels and role trees)")
+	_check(g.hall.is_open and not g.build_menu.is_open and not g.room.anybody(), "using the cave mouth opens the forge's screen (version 45: levels and role trees; since version 163 at the door again)")
 	g.hall.row = 2
 	g.hall.confirm()
 	_check(not g.hall.is_open and g.build_menu.is_open, "and WEAPONS AND RUNES there opens the weapon forge")
 	g.build_menu.close()
 	await _frames(3)
 	_check(not paused, "(the game goes on after)")
-	g.room.leave(0)
-	await _frames(40)
-	_check(not g.room.holds(0) and p.visible, "and the stairs lead up again")
 	# Walking far brings new land in and lets the old go; pictures arrive without the game waiting.
 	var far: Vector2 = g.map.pockets[g.map.pockets.size() - 1]["at"] * TILE
 	for q in g.players:

@@ -44,10 +44,14 @@ var page := 0
 var row := 0
 var _stick := {}                   # a stick's last value on each axis (a press is the stick crossing half way)
 var _tab_rects: Array = []
+var _foot: Array = []              # the foot's buttons, for the mouse (Plain.foot)
+var _drag := -1                    # the slider the mouse holds
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# (The offsets too: until version 166 only the anchors were set, on a page already in the tree, so it kept its size of
+	# nothing and no click ever reached it. Darren: "should just be clickable".)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
@@ -56,6 +60,7 @@ func _ready() -> void:
 func open() -> void:
 	page = 0
 	row = 0
+	_drag = -1
 	visible = true
 	queue_redraw()
 
@@ -161,32 +166,59 @@ func change(by: int) -> void:
 	queue_redraw()
 
 
+## The mouse: the row under it is the one picked, a click turns to a page, sets a switch or takes hold of a slider.
 func _gui_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
-		return
-	var at := (event as InputEventMouseButton).position
-	accept_event()
-	for k in _tab_rects.size():
-		if (_tab_rects[k] as Rect2).has_point(at):
-			page = k
-			row = 0
-			queue_redraw()
-			return
-	var all := rows()
-	for k in all.size():
-		var y := row_y(k)
-		if at.y < y - 6.0 or at.y > y + 17.0:
-			continue
-		row = k
-		var r: Array = all[k]
-		if r[2] == "toggle":
-			for i in 2:
-				if Rect2(CONTROL_X + i * 32.0, y - 2.0, 29.0, 15.0).has_point(at):
-					Settings.set_value(str(r[1]), i == 1)
-		elif at.x >= CONTROL_X - 4.0 and at.x <= CONTROL_X + SLIDER_W + 4.0:
-			Settings.set_value(str(r[1]), snappedf(clampf((at.x - CONTROL_X) / SLIDER_W, 0.0, 1.0), 0.05))
+	if event is InputEventMouseMotion:
+		var m := event as InputEventMouseMotion
+		if _drag >= 0 and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			_slide(_drag, m.position.x)
+		elif _row_at(m.position) >= 0:
+			row = _row_at(m.position)
 		queue_redraw()
 		return
+	if not (event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
+		return
+	accept_event()
+	queue_redraw()
+	_drag = -1
+	if event.pressed:
+		_click((event as InputEventMouseButton).position)
+
+
+func _click(at: Vector2) -> void:
+	for k in _tab_rects.size():
+		if (_tab_rects[k] as Rect2).has_point(at):
+			flip(k - page)
+			return
+	var press := Plain.foot_at(_foot, at)
+	if not press.is_empty() and str(press[1]) in ["esc", "pad_b"]:
+		close()
+		return
+	var k := _row_at(at)
+	if k < 0:
+		return
+	row = k
+	var r: Array = rows()[k]
+	if r[2] == "toggle":
+		for i in 2:
+			if Rect2(CONTROL_X + i * 32.0, row_y(k) - 2.0, 29.0, 15.0).has_point(at):
+				Settings.set_value(str(r[1]), i == 1)
+	elif at.x >= CONTROL_X - 4.0 and at.x <= CONTROL_X + SLIDER_W + 4.0:
+		_drag = k
+		_slide(k, at.x)
+
+
+## The row at `at` (-1: none).
+func _row_at(at: Vector2) -> int:
+	for k in rows().size():
+		if at.y >= row_y(k) - 6.0 and at.y <= row_y(k) + 17.0:
+			return k
+	return -1
+
+
+func _slide(k: int, x: float) -> void:
+	if k < rows().size():
+		Settings.set_value(str(rows()[k][1]), snappedf(clampf((x - CONTROL_X) / SLIDER_W, 0.0, 1.0), 0.05))
 
 
 # --- Drawing --------------------------------------------------------------------------------------------------------
@@ -195,7 +227,7 @@ func _draw() -> void:
 	Plain.dim(self, Plain.WORLD_DIM.a)
 	var pad := not Input.get_connected_joypads().is_empty()
 	Plain.text(self, TOP, "SETTINGS", "bold", Plain.HEAD)
-	_tab_rects = Plain.tabs(self, TABS, PAGES, page, pad, "tab")
+	_tab_rects = Plain.tabs(self, TABS, PAGES, page, pad)
 	if PAGES[page] == "CONTROLS":
 		_draw_controls()
 	else:
@@ -211,10 +243,10 @@ func _draw() -> void:
 			else:
 				_slider(Vector2(CONTROL_X, y), float(Settings.get_value(str(r[1]))))
 	var items: Array = [["pad_lb", ""], ["pad_rb", "tabs"], ["pad_a", "change"], ["pad_b", "back"]] if pad \
-		else [["tab", "tabs"], ["mouse_left", "change"], ["esc", "back"]]
+		else [["mouse_left", "change"], ["esc", "back"]]
 	if PAGES[page] == "CONTROLS":
 		items = items.filter(func(it): return str(it[1]) != "change")
-	Plain.prompts(self, Vector2(LABEL_X, 320), items)
+	_foot = Plain.foot(self, Vector2(LABEL_X, 320), items)
 
 
 ## Off and On, the one that is set in a soft box.

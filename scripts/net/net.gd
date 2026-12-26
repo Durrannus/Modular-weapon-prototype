@@ -29,9 +29,12 @@ static func pause(tree: SceneTree, on: bool) -> void:
 
 
 ## Is a screen up over the game on this computer, so that no other may open and the game takes no presses? Offline that
-## is the stopped game. (Online the session stops the tree itself while it waits for the other player: not a screen.)
+## is the stopped game, or a screen the game goes on behind (an open chest: version 166), which the game itself knows of.
+## (Online the session stops the tree itself while it waits for the other player: not a screen.)
 static func screen_up(tree: SceneTree) -> bool:
-	return session.menu_open() if online() else tree.paused
+	if online():
+		return session.menu_open()
+	return tree.paused or tree.get_nodes_in_group("game").any(func(g): return g.has_method("screen_open") and g.screen_open())
 
 
 ## Sends something this player did in a menu (changed their sword, closed the

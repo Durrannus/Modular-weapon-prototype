@@ -11,7 +11,10 @@ by code: proper art comes later under the same names, sizes and places, so every
   clearing behind "Who is playing", its paper labels and the new character's outline, the map table, the map sheets
   and their islands, the loading screen's path strip).
 
-Then run tools/shrink_png.py on the two folders (no pixel changes; the kits' PNGs are not packed).
+- build-kit-chest/pieces/*.png and layout.json into art/ui/chest/ (version 166: the open chest, 4 by 2 and 5 by 4, and
+  its "take all" plate; Darren, 26 December 2026: "opening chests uses old menu for transferring to inventory").
+
+Then run tools/shrink_png.py on the folders (no pixel changes; the kits' PNGs are not packed).
 usage: python3 tools/new_art/cut_menus3.py [menus-v3 dir]
 """
 import os, sys, shutil
@@ -35,6 +38,9 @@ for n in range(4):
     PREPLAY['which_island_%d' % n] = (130, 110)
 
 
+CHEST = {'chest_4x2': (129, 136), 'chest_5x4': (155, 188), 'take_all': (96, 23)}
+
+
 def copy(kit, names, out, book):
     src = os.path.join(KIT, kit)
     dst = os.path.join(UI, out)
@@ -51,3 +57,4 @@ def copy(kit, names, out, book):
 
 copy('build-kit-satchel', SATCHEL, 'satchel', 'layout.json')
 copy('build-kit-preplay', PREPLAY, 'preplay', 'places.json')
+copy('build-kit-chest', CHEST, 'chest', 'layout.json')

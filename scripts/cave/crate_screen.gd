@@ -81,11 +81,6 @@ func shut(i: int) -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 
 
-func shut_all() -> void:
-	for i in looks.size():
-		shut(i)
-
-
 ## The weapons in it, each in a slot of its own that stays empty while it is in your hands.
 func weapons() -> Array:
 	return cave.CRATE_WEAPONS

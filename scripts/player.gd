@@ -48,7 +48,14 @@ var body_circle: CircleShape2D
 const ACCEL := 3000.0          # full speed in about 4 frames
 const DECEL := 4200.0          # stops in about 3
 const TURN := 5200.0           # reversing is quicker than starting
-const FACE_LINGER := 0.28      # keep facing the swing this long after it ends
+## NOT LOCKED TO A SWING (version 166, Darren: "when attacking the player feels kinda lockedd to a direction a little it
+## feels slightly awkward"). A blow took its aim as it began and the body then looked that way until 0.28 s after the
+## swing was over: 0.4 to 0.5 s from the blow landing (measured), however hard you ran the other way. Now a blow follows
+## your aim until just before it lands, and the body turns to a new way you push as soon as the blow has been seen.
+## Reach, damage and the time a swing takes are as they were.
+static var AIM_UNTIL := 0.05         # a blow follows your aim until this long before it lands
+static var FACE_FREE := 0.3          # after it has landed: a new way you walk is looked at after this share of the rest
+static var FACE_LINGER := 0.12       # walking on the way you already were: keep facing the swing this long after it ends
 const DIAGONAL_GRACE := 0.07   # letting go of two keys a moment apart still ends on the diagonal
 const RADIUS := 16.0
 const COMBO_WINDOW := 0.5      # stop attacking this long and the combo resets
@@ -201,6 +208,7 @@ var fell_at := Vector2.ZERO     # where they last fell (set as they fall, before
 var finishing := false          # a melee finisher's blow is landing (the Striker's Sharp and Execution ask)
 var shouldered: Dictionary = {}  # the enemies this dodge has run into (the Warden's Shoulder Charge: once a dodge)
 var roles = null                # the Highlands' role trees (scripts/highlands/levels.gd): their perks hook in here. Null anywhere else
+var delver = null               # the Delver's own (scripts/highlands/delver.gd): what Ore Knowledge gives. Null anywhere else
 var gear = null                 # the Highlands' Accessory Satchel (scripts/highlands/gear.gd): what is worn hooks in here. Null anywhere else
 var night = null                # the Highlands' night (scripts/highlands/night.gd, version 73): enemies hit harder in the dark. Null anywhere else
 var aim_dir := Vector2.RIGHT   # where an attack goes: the mouse, the right stick, or the way you face
@@ -209,8 +217,9 @@ var face_dir := Vector2.DOWN:  # where the body looks
 		# (The way the body is seen follows at once, not when it is next drawn: what is put down in front of you goes by
 		# it, and two computers playing together draw at different moments.)
 		face_dir = way
-		facing = _facing_of(way)
+		facing = _facing_kept(way)
 		facing8 = _facing8_of(way)
+		body_left = _mirrored(way)
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
 var character := "crew_a"      # body strips: art/body/<character>_*.png
@@ -231,6 +240,7 @@ var down_time := 0.0           # how long they've been down (plays the fall)
 var down_flip := false         # fell facing left
 var rise_timer := 0.0          # getting back up: the fall played backwards
 var auto_respawn := true       # get straight back up at spawn_point (the test arena)
+var lies: Callable             # (me) -> do they lie there for a friend to get up instead (highlands/downed.gd)? Unset: no
 var unhurt := false            # nothing can hurt them (the test arena's "Invincible" switch)
 var show_marker := false       # coloured ring under the feet (two players)
 var light: PointLight2D     # the small light the player carries
@@ -241,6 +251,8 @@ var note := ""                 # a word over their head ("AT THE FORGE", online,
 ## work, walks slowly, and the tool is drawn in the hand.
 var tool_dir := Vector2.ZERO   # where the tool is swinging (zero: no tool is)
 var tool_move := 1.0           # walking speed while it swings
+var work_box := Rect2()        # what it swings at (tools.gd `_stand_off`; no size: nothing), and how far from it you stand
+var work_gap := 0.0
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
 var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
                                # feet}; {}: none (the old crew), the tool is drawn in the hand as before
@@ -334,6 +346,10 @@ var anim_dir := Vector2.RIGHT
 var knocked_out_timer := 0.0
 var facing := "down"       # nearest of 4 directions to the aim: up, down, left, right
 var facing8 := "down"      # nearest of 8: adds down_right, up_right, down_left, up_left
+var body_left := false     # the new look's picture is drawn mirrored (`_mirrored`)
+var looks_away := false    # turned to walk another way before the swing was over: its picture is left (`_free_to_look`)
+var swing_way := Vector2.ZERO      # the way you were walking as the blow landed
+var landed_at := -9.0              # and when that was
 var weapon_layer: Node2D
 var weapon_group: CanvasGroup  # holds the sword so it gets one outline
 var arms_back: Node2D          # a two-handed hold's far forearm and fist, under the body (version 82)
@@ -685,6 +701,8 @@ func _physics_process(delta: float) -> void:
 	game_time += delta
 	# (Counted in the tick, not as it is drawn: the enemies ask it.)
 	knocked_out_timer = maxf(knocked_out_timer - delta, 0.0)
+	# (This one too: a blow struck while getting up has no lead-in, `_held_lead`, so the rules read it.)
+	rise_timer = maxf(rise_timer - delta, 0.0)
 	_run_rune_queue()
 	_run_shards()
 	_run_leap()
@@ -745,11 +763,7 @@ func _physics_process(delta: float) -> void:
 		target *= float(weapon.get("swing_move", SwingBuild.SWING_MOVE))
 	elif tool_dir != Vector2.ZERO:
 		target *= tool_move
-	var rate := ACCEL
-	if move == Vector2.ZERO:
-		rate = DECEL
-	elif walk_vel.dot(target) < 0.0:
-		rate = TURN
+	var rate := DECEL if move == Vector2.ZERO else (TURN if walk_vel.dot(target) < 0.0 else ACCEL)
 	walk_vel = walk_vel.move_toward(target, rate * delta)
 	var vel := walk_vel
 	if hit_pause > 0.0:
@@ -761,6 +775,8 @@ func _physics_process(delta: float) -> void:
 	elif lunge_timer > 0.0:
 		lunge_timer -= delta
 		vel = lunge_dir * lunge_speed
+	elif work_gap > 0.0 and tool_dir != Vector2.ZERO:
+		vel = _kept_from_work(vel, delta)
 	hurt_vel = hurt_vel.move_toward(Vector2.ZERO, 1800.0 * delta)
 	velocity = vel + hurt_vel
 	move_and_slide()
@@ -777,6 +793,37 @@ func _physics_process(delta: float) -> void:
 	_update_combat(delta)
 
 
+## ROOM TO SWING A TOOL (version 166, Darren: "player still looks a little in the wall when mining and holding a direction
+## to walk", "chopping trees has same problem"). What stops the body is smaller than the body is drawn, and a swing leans
+## half a tile forward, so pushing on while working put him in the rock. While a tool swings at something the body keeps
+## `work_gap` from it, along the swing: pushing on brings it no nearer, and whoever stands nearer takes a step back.
+const STEP_BACK := 70.0
+
+
+func _kept_from_work(vel: Vector2, delta: float) -> Vector2:
+	var way := _way_to(work_box, global_position, tool_dir)
+	if way < 0.0:
+		return vel
+	var most := maxf((way - work_gap) / maxf(delta, 0.001), -STEP_BACK)
+	return vel - tool_dir * maxf(vel.dot(tool_dir) - most, 0.0)
+
+
+## How far from `from` a box begins, going along `dir`: -1 from inside it, or when the way misses it.
+static func _way_to(box: Rect2, from: Vector2, dir: Vector2) -> float:
+	var near := 0.0
+	var far := INF
+	for k in 2:
+		if absf(dir[k]) < 0.0001:
+			if from[k] < box.position[k] or from[k] > box.end[k]:
+				return -1.0
+			continue
+		var a := (box.position[k] - from[k]) / dir[k]
+		var b := (box.end[k] - from[k]) / dir[k]
+		near = maxf(near, minf(a, b))
+		far = minf(far, maxf(a, b))
+	return near if near > 0.0 and near <= far else -1.0
+
+
 ## Where the body looks and where an attack would go.
 ## Looking: the way you walk (or the right stick). Attacking: the mouse, the right
 ## stick, or straight ahead.
@@ -786,7 +833,7 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	if hold_button >= 0:
 		face_dir = Vector2.RIGHT.rotated(_hold_angle_now())   # the body turns with the spin
 		face_linger = 0.0
-	elif current_step >= 0:
+	elif current_step >= 0 and not _free_to_look(stick if stick.length() > 0.3 and not input.uses_mouse() else move):
 		face_dir = anim_dir
 		face_linger = FACE_LINGER
 	elif dodge_timer > 0.0:
@@ -794,9 +841,12 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	elif tool_dir != Vector2.ZERO:
 		face_dir = tool_dir
 		face_linger = FACE_LINGER
+		swing_way = move
 	elif not input.uses_mouse() and stick.length() > 0.3:
 		face_dir = stick.normalized()
-	elif move.length() > 0.2 and face_linger <= 0.0:
+	elif move.length() > 0.2 and (face_linger <= 0.0 or _new_way(move)):
+		if face_linger > 0.0:
+			return_t = 0.0      # (the weapon eases back in the way they were looking: no more of that)
 		var diagonal := absf(move.x) > 0.3 and absf(move.y) > 0.3
 		if diagonal:
 			diag_dir = move.normalized()
@@ -807,9 +857,7 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	if frozen:
 		return
 	if input.uses_mouse():
-		# Online the mouse arrives with the rest of this player's controls, as an
-		# offset from the player; here it is read straight from the screen.
-		var to_mouse: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+		var to_mouse := _mouse_off()
 		if to_mouse.length() > 4.0:
 			aim_dir = to_mouse.normalized()
 	elif stick.length() > 0.3:
@@ -818,15 +866,38 @@ func _update_facing(delta: float, move: Vector2) -> void:
 		aim_dir = move.normalized()
 	elif current_step < 0:
 		aim_dir = face_dir
-	# A swing goes where you aimed as it began. A bow or a staff follows your aim
-	# until the arrow or the bolt leaves.
-	if current_step >= 0 and hit_time >= 0.0 and _ranged():
+	# A blow follows your aim until just before it lands (AIM_UNTIL), a bow or a staff until the arrow or the bolt leaves.
+	if current_step >= 0 and hit_time >= 0.0 and (_ranged() or hit_time - step_elapsed > AIM_UNTIL):
 		anim_dir = aim_dir
 		face_dir = aim_dir
+		if lunge_timer > 0.0 and _move_info().has("dash"):
+			lunge_dir = aim_dir      # (a stab's step goes with it)
 	if _drawing_rune():
 		anim_dir = aim_dir
 		face_dir = aim_dir
 		face_linger = FACE_LINGER
+		swing_way = move
+
+
+## Is this another way to walk than the one they were walking as the blow landed?
+func _new_way(way: Vector2) -> bool:
+	return swing_way.length() <= 0.2 or way.normalized().dot(swing_way.normalized()) < 0.8
+
+
+## The blow has landed and been seen (FACE_FREE of what is left of the swing: a hammer's longer), no other is asked for, and `way` (where they walk, or look with the
+## right stick) is a new one: the body turns to it and its picture walks off, while the swing runs out its time in the
+## rules. Once let go it stays so until the next swing. (The old crew's weapon is swung by its own pose: not for them.)
+func _free_to_look(way: Vector2) -> bool:
+	if hit_time >= 0.0:
+		swing_way = way
+		return false
+	if looks_away:
+		return true
+	var more := queued or (input.attack_held and not need_release)
+	if more or way.length() <= 0.2 or hit_pause > 0.0 or game_time - landed_at < (step_duration - step_hit_at) * FACE_FREE or not _new_way(way) or not _holding_art():
+		return false
+	looks_away = _facing_of(way) != facing
+	return looks_away
 
 
 # --- Dodge ------------------------------------------------------------------
@@ -845,7 +916,7 @@ func _dodge_after() -> float:
 
 ## What the armour worn adds (armour_gifts.gd; nothing outside the Highlands).
 func _gift(what: String) -> float:
-	return gear.gift(self, what) if gear != null else 0.0
+	return (gear.gift(self, what) if gear != null else 0.0) + (delver.gift(self, what) if delver != null else 0.0)
 
 
 ## How many dodges in a row this player has: what is worn may give more (nothing does now).
@@ -883,6 +954,8 @@ func _update_dodge(delta: float, move: Vector2) -> void:
 		# (Keep the Chain, a Striker's perk: the combo carries on after the dodge.)
 		if roles != null and roles.keeps_chain(self):
 			_keep_chain()
+			if step_index > 0:
+				roles.worked_p(self, "keep_the_chain")
 		else:
 			_reset_combo()
 		dodge_started = game_time
@@ -909,7 +982,7 @@ func _speed() -> float:
 	# A staff's cast without the mana for it is a slow one.)
 	# (A found part's quicker finisher, version 105: the Goathair String, the Scrap Spiked Head.)
 	var last := (1.0 + float(weapon.get("finisher_speed", 0.0))) if _on_finisher() else 1.0
-	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace(), 0.2)
+	return maxf(float(weapon.get("speed", 1.0)) * (1.0 + steady) * (SwingBuild.MANA_SLOW if cast_weak else 1.0) * last * meters.pace() * (1.0 + _gift("quicker")), 0.2)      # (Ore Knowledge's tin: delver.gd)
 
 
 ## Is the step being made (or about to be) the chain's last, its finisher?
@@ -1002,6 +1075,7 @@ func _update_combat(delta: float) -> void:
 			_hold(delta)
 		if hit_time >= 0.0 and step_elapsed >= hit_time:
 			hit_time = -1.0
+			landed_at = game_time
 			_do_move(_steps()[current_step]["move"])
 		if step_elapsed >= step_duration:
 			_end_step()
@@ -1114,6 +1188,7 @@ func _start_step() -> void:
 	if step_index >= steps.size():
 		step_index = 0
 	current_step = step_index
+	looks_away = false
 	var move: String = steps[current_step]["move"]
 	var info: Dictionary = MOVES.get(move, MOVES["slash"])
 	# A cast the staff has no mana for is a weak, slow one (decided as it starts).
@@ -1173,7 +1248,7 @@ func _end_step() -> void:
 		combo_timer = COMBO_WINDOW
 		# Ease the sword back to rest from wherever the swing left it.
 		return_from = [pose_angle, pose_hand]
-		return_t = RETURN_TIME
+		return_t = 0.0 if looks_away else RETURN_TIME
 
 
 const RETURN_TIME := 0.12
@@ -1315,7 +1390,7 @@ func _loose(info: Dictionary) -> void:
 		a.heavy = info.get("big", false) or _heft() > 1.4
 		a.finisher = finisher
 		a.kind = str(weapon.get("arrows", "wooden_arrows"))
-		a.crit = float(weapon.get("crit", 0.05))
+		a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 		a.crit_damage = float(weapon.get("crit_damage", 1.5))
 		# The arrowhead (version 101): a bodkin goes through one enemy, a barbed head slows what it hits.
 		a.pierce = int(weapon.get("pierce", 0))
@@ -1501,7 +1576,7 @@ func arrow_hit(a, e) -> void:
 		return      # (a double shot's second arrow: runes and perks go by the first)
 	# A bow's finisher is its last, heavy shot: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and roles != null:
-		roles.finisher(self, [e])
+		roles.finisher(self, [e], a)
 	if a.heavy and not copied:
 		shake = maxf(shake, float(MOVES["heavy_shot"].get("shake", 6.0)))
 	# Runes belong to the bow that loosed it: an arrow still in the air when you
@@ -1648,7 +1723,7 @@ func _bolt(kind: String, dir: Vector2, power: float, info: Dictionary, finisher:
 	a.freeze = float(info.get("freeze", 0.03))
 	a.heavy = kind == "burst" or kind == "orb"
 	a.finisher = finisher
-	a.crit = float(weapon.get("crit", 0.05))
+	a.crit = float(weapon.get("crit", 0.05)) + _gift("crit")
 	a.crit_damage = float(weapon.get("crit_damage", 1.5))
 	a.color = weapon.get("hit_color", Color.WHITE)
 	a.half_width = SwingBuild.BOLT_WIDTH * size * (0.6 if kind == "spark" else (1.5 if a.heavy else 1.0))
@@ -1685,7 +1760,7 @@ func _bolt_hit(a, e) -> void:
 		hits.append_array(_bolt_burst(a, at, {e.get_instance_id(): true}))
 	# A staff's finisher is the last cast of its chain: the role trees' perks hang on it where it lands.
 	if a.finisher and not copied and a.rune == "" and not a.quiet and roles != null:
-		roles.finisher(self, hits)
+		roles.finisher(self, hits, a)
 	# Runes belong to the staff that cast it, and a spray counts once.
 	if a.stamp != weapon_stamp or a.rune != "" or a.quiet:
 		return
@@ -1702,6 +1777,8 @@ func _bolt_spent(a) -> void:
 		var hits := _bolt_burst(a, a.global_position, {})
 		if not hits.is_empty() and a.stamp == weapon_stamp and a.rune == "" and not a.quiet:
 			var first: Vector2 = hits[0].global_position
+			if a.finisher and float(a.copy) <= 0.0 and roles != null:
+				roles.finisher(self, hits, a)
 			if float(a.copy) <= 0.0:
 				_hit_refund()
 				_overflow_refund()
@@ -1758,7 +1835,7 @@ func _crystal_world() -> Vector2:
 			if step >= 0:           # (cast on the move: the staff rides the walking hips)
 				tip += HandArt.stride_shift(h["hand"], row, int(h["hit"]), step)
 		var rel: Vector2 = tip - (h["feet"][d] as Vector2)
-		if facing == "left":
+		if body_left:
 			rel.x = -rel.x
 		return global_position + FEET * SIZE + rel * Art.NEW_PX
 	var pose := _sword_pose()
@@ -2148,11 +2225,17 @@ func _loose_snipe() -> void:
 	_run_rune_queue()   # this tick: the arrow leaves as the button comes up
 
 
-## Where this player's mouse points, in the world. (Online it is the offset that
-## came with their controls, so both computers get the same place.)
+## Where this player's mouse is, as an offset from them. Online it came with their controls, so both computers get the same
+## place; here it is read straight from the screen. While a screen of theirs is open it points at that, and at nothing here.
+func _mouse_off() -> Vector2:
+	if input.menu:
+		return Vector2.ZERO
+	return input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+
+
+## Where this player's mouse points, in the world.
 func mouse_point() -> Vector2:
-	var off: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
-	return global_position + off
+	return global_position + _mouse_off()
 
 
 ## Where a rune that needs a place lands. With a mouse it is the pointer, no
@@ -2160,8 +2243,7 @@ func mouse_point() -> Vector2:
 ## fixed way ahead.
 func _aim_point(reach: float) -> Vector2:
 	if input.uses_mouse():
-		var off: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
-		return global_position + off.limit_length(reach)
+		return global_position + _mouse_off().limit_length(reach)
 	var best = null
 	var best_d := reach
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -2204,6 +2286,7 @@ func _run_rains() -> void:
 func _rain_falls(r: Dictionary) -> void:
 	var at: Vector2 = r["at"]
 	var rad: Vector2 = SwingBuild.RAIN_RADIUS * float(r["scale"])
+	_rune_over(func(q): return ((q.global_position - at) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var hits := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or e.immune:
@@ -2471,6 +2554,7 @@ func _run_rumbles() -> void:
 			_fx_root().add_child(ring)
 			ring.global_position = where
 		var struck := 0
+		_rune_over(func(q): return q.global_position.distance_to(where) <= SwingBuild.AFTERSHOCK_RADIUS * patch + RADIUS)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead:
 				continue
@@ -2548,6 +2632,7 @@ func _run_quakes(delta: float) -> void:
 		var half := float(q["half"])
 		var struck: Dictionary = q["struck"]
 		var hit := 0
+		_rune_along(from - FEET + dir * was, from - FEET + dir * front, half)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			if not is_instance_valid(e) or e.dead or struck.has(e.get_instance_id()):
 				continue
@@ -3082,9 +3167,12 @@ func _orb_turn(k: int, n: int) -> float:
 func _run_orbs() -> void:
 	while not orbs.is_empty() and float(orbs[0]["until"]) <= game_time:
 		orbs.pop_front()
-	if orbs.is_empty() or game_time - orb_struck < SwingBuild.ORBIT_GAP:
+	if orbs.is_empty():
 		return
 	var o: Dictionary = orbs[0]
+	_rune_over(func(q): return q.global_position.distance_to(global_position) <= float(o["reach"]) + RADIUS)
+	if game_time - orb_struck < SwingBuild.ORBIT_GAP:
+		return
 	var best = null
 	var best_d := float(o["reach"])
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -3276,6 +3364,7 @@ func _nova(size: float, power: float, col: Color, at: Vector2) -> void:
 		_fx_root().add_child(ring)
 		ring.global_position = centre
 	var dmg := _rune_worth("nova") * SwingBuild.NOVA_DAMAGE * power
+	_rune_over(func(q): return ((q.global_position + FEET - centre) / (rad + Vector2.ONE * RADIUS)).length_squared() <= 1.0)
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -3304,7 +3393,7 @@ const WHIRL_STOP := 14.0        # nearer the mouse than this it stands
 const WHIRL_FULL := 64.0        # and from this far it goes at its whole speed
 func _whirl_way() -> Vector2:
 	if input.uses_mouse():
-		var to: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+		var to := _mouse_off()
 		var far := to.length()
 		if far <= WHIRL_STOP:
 			return Vector2.ZERO
@@ -3363,10 +3452,12 @@ func _lance_pulse(size: float, power: float, col: Color, stage: int, split := fa
 	lance_stage = stage
 	lance_size = size
 	lance_sides = []
+	_rune_along(global_position, lance_at, SwingBuild.LANCE_WIDTH * size)
 	if split:
 		for d: Vector2 in _split_dirs(aim_dir).slice(1):
 			var side := _lance_scan(d, size)
 			lance_sides.append(side)
+			_rune_along(global_position, side["end"], SwingBuild.LANCE_WIDTH * size)
 			var o = side["enemy"]
 			if o != null:
 				_dealt()
@@ -3864,13 +3955,12 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			knock *= EnemyScript.HIT_PUSH
 	if "pressed" in e:
 		e.pressed = EnemyScript.PRESSED
-	# The Striker's perks that change what this hit is worth (Sharp, Execution): only your own finisher's. A melee
+	# The role trees' perks that change what this hit is worth: only your own (a ghost's and a rune's are not). A melee
 	# finisher is told by `finishing`; an arrow or a bolt carries whether it is one.
-	var boosted := {"times": 1.0, "execution": false}
-	if roles != null and not ghost:
-		var fin: bool = finishing if shot == null else (bool(shot.finisher) and str(shot.rune) == "" and not ("quiet" in shot and bool(shot.quiet)))
-		boosted = roles.boost(self, e, fin)
-		dmg *= float(boosted["times"])
+	var mine: bool = roles != null and not ghost and (shot == null or str(shot.rune) == "")
+	var fin: bool = mine and (finishing if shot == null else (bool(shot.finisher) and not ("quiet" in shot and bool(shot.quiet))))
+	if mine:
+		dmg *= roles.worth(self, e, fin)
 	# An epic main part's element (version 121): "of Stone" hits what carries a shield harder, "of Wind" what flies.
 	if float(weapon.get("vs_shield", 0.0)) > 0.0 and e.has_method("carries_shield") and e.carries_shield():
 		dmg *= 1.0 + float(weapon["vs_shield"])
@@ -3898,22 +3988,23 @@ func _hit_enemy(e, dmg: float, kdir: Vector2, knock: float, stun := 0.12, freeze
 			Sfx.play(self, "finisher", -3.0, 1.5)
 			_word_up("WEAK POINT!", col)
 			_apply_elements(e, dmg * (1.0 + bonus))
-			if roles != null and not ghost:
-				roles.landed(self, e, true, boosted, was_hp)
+			if mine:
+				roles.landed(self, e, true, fin, was_hp)
 			return
 	# An arrow carries its bow's luck with it (`shot` is the arrow): the weapon in
 	# the hand may have changed while it flew.
 	var crit_chance := float(shot.crit) if shot != null else float(weapon.get("crit", 0.05)) + _gift("crit")
 	var crit_times := float(shot.crit_damage) if shot != null else float(weapon.get("crit_damage", 1.5))
-	var crit := Sim.chance() < crit_chance
-	# Punish, the Striker's signature perk: your own hit on an Open enemy always crits (a ghost's hit is not yours).
-	if not ghost and roles != null and roles.punishes(self, e):
-		crit = true
+	var punish: float = roles.crit_more(self, e, shot) if mine else 0.0      # (Punish)
+	var luck := Sim.chance()
+	var crit := luck < crit_chance + punish
+	if crit and luck >= crit_chance:
+		roles.worked_p(self, "punish")      # (it is Punish that made this one a crit)
 	var final := dmg * (crit_times if crit else 1.0)
 	e.take_hit(final, kdir, knock, crit, GHOST_COLOR if ghost else weapon.get("hit_color", Color.WHITE), stun, freeze)
-	# (Expose and Execution, once it has landed.)
-	if roles != null and not ghost:
-		roles.landed(self, e, crit, boosted, was_hp)
+	# (Hot Streak, Achilles Heel and Execution, once it has landed.)
+	if mine:
+		roles.landed(self, e, crit, fin, was_hp)
 	# A spark where the blade lands, thrown the way the hit goes.
 	var spark_at: Vector2 = e.global_position - kdir * float(e.radius) * 0.4
 	var spark: Node2D = null
@@ -4026,20 +4117,20 @@ func lab_changed() -> void:
 func on_kill(where: Vector2 = Vector2.INF) -> void:
 	last_kill_pos = where if where != Vector2.INF else global_position
 	_trigger("kill", [])
-	if roles != null:
-		roles.killed(self)      # (Kill Rush)
 
 
-## A dodge charge back now, if one is spent (Kill Rush, a Striker's perk).
-func dodge_back() -> void:
+## The dodge back now, all of it (a Striker's Third Wind, a Warden's Tempered).
+func dodge_full() -> void:
 	if dodge_charges < dodge_most():
-		dodge_charges += 1
+		dodge_charges = dodge_most()
 		dodge_refill = 0.0
 		dodge_back_at = game_time
 
 
 func _flash_effect(effect: int) -> void:
 	var e: Dictionary = weapon["effects"][effect]
+	if roles != null:
+		roles.rune_off(self, str(e["id"]))      # (Mending Runes: a rune that covers no ground)
 	slot_flash[int(e["slot"])] = game_time
 	for s in e["band_slots"] + e.get("relayed", []):
 		slot_flash[int(s)] = game_time
@@ -5008,9 +5099,11 @@ func _shards(from: Node2D, size: float, power: float, dmg: float, col: Color, sp
 				best = e
 		if best == null:
 			_shard_fly(start, start + d * far, col)
+			_rune_along(start, start + d * far, SHARD_WIDTH)
 			continue
 		cut[best.get_instance_id()] = true
 		_shard_fly(start, start + d * best_at, col)
+		_rune_along(start, start + d * best_at, SHARD_WIDTH)
 		shard_queue.append({"at": game_time + best_at / SHARD_SPEED, "enemy": best, "dir": d, "dmg": dmg * SHARD_DAMAGE * power,
 			"size": size, "col": col, "ghost": ghost_fx})
 
@@ -5126,6 +5219,9 @@ func _run_leap() -> void:
 	var reach := _hit_reach() * (1.0 + 0.25 * (size - 1.0))
 	var half_arc := deg_to_rad(70.0)
 	var dmg := _rune_worth("leap") * LEAP_DAMAGE * float(l["power"])
+	_rune_over(func(q):
+		var gap: Vector2 = q.global_position - global_position
+		return gap.length() <= reach + RADIUS and (gap.length() < RADIUS * 2.0 or absf(dir.angle_to(gap)) <= half_arc))
 	var struck := 0
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead:
@@ -5440,12 +5536,28 @@ func _dealt() -> void:
 	Threat.dealer = self
 	if gear != null:
 		gear.dealt(self)
+	if roles != null:
+		roles.rune_hit(self)
+
+
+## A rune of this player's covers some ground at this moment (`inside`: does this player stand in it?). A Mender's
+## Mending Runes heals the friends who do.
+func _rune_over(inside: Callable) -> void:
+	if roles != null:
+		roles.rune_over(self, inside)
+
+
+## The same for a strip of ground from `from` along `to`, `half` wide to either side.
+func _rune_along(from: Vector2, to: Vector2, half: float) -> void:
+	_rune_over(func(q): return Geometry2D.get_closest_point_to_segment(q.global_position, from, to).distance_to(q.global_position) <= half + RADIUS)
 
 
 ## Can an attack hurt this player now? Not while they are untouchable (enemies ask before they strike). An attack
-## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is, may be
-## Open for it (Close Call, a Striker's perk).
+## that finds them in the middle of a dodge has been dodged through: `by`, the enemy whose attack it is (Close Call, a
+## Striker's perk).
 func can_be_hit(by = null) -> bool:
+	if is_down:
+		return false
 	if invuln <= 0.0:
 		return true
 	_dodged_through(by)
@@ -5465,7 +5577,8 @@ func _dodged_through(by) -> void:
 
 ## from: where the hit came from (you're knocked away from it).
 ## by: the enemy whose hit it is, where that is known (a Challenged enemy does less to whoever Challenged it).
-func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
+## afar: it flew here (a stone, a gob, a ring): not a blow struck up close (Payback counts those).
+func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null, afar := false) -> void:
 	if is_down:
 		return
 	if invuln > 0.0:
@@ -5484,23 +5597,17 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	amount *= HURT_SHARE
 	if night != null:
 		amount = night.harder(amount, by)      # (in the dark the land's enemies hit harder: version 73)
-	# (The Warden's Plate soaks the whole hit; a short moment untouchable after, as after any hit, but shorter.)
-	if roles != null and roles.plate_soaks(self):
-		invuln = 0.4
-		Art.play_piece(self, "weak_break", global_position + Vector2(0, -8), 0.0, 0.8)
-		return
 	if roles != null:
 		amount = roles.softened(self, amount, by)
 	if gear != null:
 		amount = gear.softened(self, amount)      # (the Banner Pin)
 		amount = gear.armoured(self, amount)      # (what they wear: version 71)
 	if roles != null:
-		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes a third)
-		amount = roles.tempered(self, amount)     # (Tempered: no more than a third of your health)
+		amount = roles.guarded(self, amount)      # (a Warden's Bodyguard takes some of it)
+		amount = roles.through(self, amount)      # (a banked Spark's shield takes the rest while it lasts)
 	hp -= amount
 	if roles != null:
-		roles.was_hit(self)      # (Sharp loses its glint)
-		roles.paid(self, amount)      # (Payback fills)
+		roles.struck(self, by, afar)      # (Payback counts it)
 	meters.hurt()
 	invuln = 0.8
 	hurt_flash = 0.12
@@ -5511,8 +5618,7 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 	if from != Vector2.INF and from.distance_to(global_position) > 0.5:
 		away = (global_position - from).normalized()
 		# (Unmoved: in the middle of a swing or a held rune nothing knocks the Warden back.)
-		if roles == null or not roles.unmoved(self):
-			hurt_vel = away * 330.0 * (gear.knock(self) if gear != null else 1.0)      # (the Iron Bracer)
+		shove(away * 330.0 * (gear.knock(self) if gear != null else 1.0))      # (the Iron Bracer)
 	Art.play_piece(self, "hurt_burst", global_position + Vector2(0, -8), away.angle())
 	if gear != null:
 		gear.struck(self, by)      # (the Thorn Charm answers; the Hearthstone Pebble goes cold)
@@ -5520,18 +5626,24 @@ func take_damage(amount: float, from: Vector2 = Vector2.INF, by = null) -> void:
 		_fall()
 
 
-## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Tempered holds, Payback
-## fills, Unbroken can save them) but knocks nothing back, comes through a dodge, and the Plate does not soak it.
+## Thrown back at this speed: by a hit, or by a blow that throws harder than most (the brute's bash, the boar's rush,
+## Rattlecrown's shockwave). Not a Warden with Unmoved in the middle of a swing or a rune.
+func shove(speed: Vector2) -> void:
+	if roles == null or not roles.unmoved(self):
+		hurt_vel = speed
+	else:
+		roles.worked_p(self, "unmoved")
+
+
+## Bodyguard: a share of a teammate's hit lands on this Warden. It hurts as a hit does (Unbroken can save them) but
+## knocks nothing back and comes through a dodge.
 func take_share(amount: float) -> void:
 	if is_down or unhurt or amount <= 0.0:
 		return
 	if roles != null:
-		amount = roles.tempered(self, amount)
+		amount = roles.through(self, amount)
 	hp -= amount
 	hurt_flash = 0.12
-	if roles != null:
-		roles.was_hit(self)
-		roles.paid(self, amount)
 	if hp <= 0.0:
 		_fall()
 
@@ -5550,20 +5662,27 @@ func _fall() -> void:
 	_reset_combo()
 	dodge_timer = 0.0
 	_end_ghost()
-	if auto_respawn:
-		hp = max_hp
-		global_position = spawn_point
-		hurt_vel = Vector2.ZERO
-		reset_physics_interpolation()
-		knocked_out_timer = 2.0
-		invuln = 2.0
-		if rig != null:
-			rig.snap()
+	if carried != "":            # (knocked out in Rattlecrown's hand, or by his throw: nobody has hold of you any more)
+		carry("", false, null)
+	if auto_respawn and not (lies.is_valid() and bool(lies.call(self))):
+		wake()
 	else:
 		is_down = true
 		down_time = 0.0
 		down_flip = face_dir.x < 0.0
 	knocked_out.emit(self)
+
+
+## Awake again at spawn_point, whole.
+func wake() -> void:
+	hp = max_hp
+	global_position = spawn_point
+	hurt_vel = Vector2.ZERO
+	reset_physics_interpolation()
+	knocked_out_timer = 2.0
+	invuln = 2.0
+	if rig != null:
+		rig.snap()
 
 
 ## Back on your feet (after a room is cleared, or a restart).
@@ -5594,7 +5713,6 @@ func _process(delta: float) -> void:
 	anim_time += delta
 	if is_down:
 		down_time += delta
-	rise_timer = maxf(rise_timer - delta, 0.0)
 	_update_pose(delta)
 	_update_hold()
 	_update_worn()
@@ -5644,6 +5762,34 @@ func _dust(where: Vector2) -> void:
 	get_parent().add_child(n)
 	n.z_index = 0
 	n.global_position = where
+
+
+## The nearest of the 4 ways for a new way to look. On the slant between two of them the front and back views are kept
+## until the side is clearly nearer (SIDE_MORE), so a thumb held there on a stick doesn't flick the body to and fro.
+const SIDE_MORE := 1.12
+
+
+func _facing_kept(way: Vector2) -> String:
+	var near := _facing_of(way)
+	if near in ["left", "right"] and facing in ["up", "down"] and absf(way.x) < absf(way.y) * SIDE_MORE:
+		return "down" if way.y > 0.0 else "up"
+	return near
+
+
+## Is the new look's picture mirrored for this way to look? (Version 166, Darren: "player doesnt walk visually correct
+## when moving down left and up right".) The approved art has three views: from the front, turned a little to the RIGHT
+## of the screen; from the side, looking right; and from behind, turned a little to the LEFT. So walking down-left and
+## up-right he was turned away from where he went. The front view is mirrored for down-left and the back view for
+## up-right, as the side view always was for left. It turns at LEAN_ON off straight and back at LEAN_OFF.
+const LEAN_ON := 0.38
+const LEAN_OFF := 0.2
+
+
+func _mirrored(way: Vector2) -> bool:
+	if facing == "left" or facing == "right":
+		return facing == "left"
+	var slant := way.normalized().x * (-1.0 if facing == "down" else 1.0)
+	return slant > (LEAN_OFF if body_left else LEAN_ON)
 
 
 ## The nearest of 8 directions. Diagonals cover the middle 45 degrees between axes.
@@ -5904,7 +6050,7 @@ func _snipe_sweet_now() -> bool:
 ## left or right; facing down the bow is held on your right, so it is on the left of the screen and the count on
 ## the right; facing up the other way round), so the bow never covers it.
 func quiver_side() -> float:
-	return -1.0 if facing in ["right", "up"] else 1.0
+	return -1.0 if facing == "right" or (facing == "up") != (body_left and facing != "left") else 1.0
 
 ## Is a bow's count of arrows to be shown (by the character, or on the HUD above the ability bar)?
 func quiver_shown() -> bool:
@@ -6116,7 +6262,7 @@ func _tool_frame() -> Dictionary:
 	var px := _body_px()
 	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
 		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
-		"scale": Vector2(px * squash.x * (-1.0 if facing == "left" else 1.0), px * squash.y)}
+		"scale": Vector2(px * squash.x * (-1.0 if body_left else 1.0), px * squash.y)}
 	var step := _tool_step()
 	if step >= 0:
 		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).
@@ -6229,6 +6375,8 @@ func _blow_look(h: Dictionary) -> Dictionary:
 			h["release"] = h.duplicate()
 			h["release"].merge({"hand": HandArt.loosed(h["hand"], int(h["hit"]) - 1), "loosed": true}, true)
 		return h["release"]
+	if current_step >= 0 and looks_away:
+		return h
 	if current_step >= 0:
 		_blow_shown = _blow_name(current_step)
 	elif return_t <= 0.0 or _drawing_rune() or game_time - rune_loosed < RUNE_AFTER:
@@ -6303,7 +6451,7 @@ func _held_frame(h: Dictionary) -> Array:
 	var row := int(HeldArt.DIRS.get(facing, 0))
 	var ms: Array = h["ms"]
 	var col := 0
-	if current_step >= 0:
+	if current_step >= 0 and not looks_away:
 		col = HeldArt.blow_column(ms, int(h["hit"]), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW,
 			step_elapsed + step_lead, step_hit_at + step_lead, step_duration + step_lead)
 	elif _drawing_rune() and _is_bow():
@@ -6335,7 +6483,7 @@ func _held_frame(h: Dictionary) -> Array:
 		col = int(walk_phase * 8.0 / 6.0) % 8
 	else:
 		col = int(anim_time * 1000.0 / maxf(float(ms[0]) if not ms.is_empty() else 120.0, 1.0)) % HeldArt.FLOW_STAND
-	return [row, col, facing == "left"]
+	return [row, col, body_left]
 
 
 const SNIPE_RAISE := 0.22      # a Snipe's bow comes up and back to the jaw over this long
@@ -6390,7 +6538,7 @@ func _body_strip() -> Array:
 		if Art.texture("body/%s_%s_%s.png" % [character, anim, base]) != null:
 			var n := int((_body_data().get("strips", {}) as Dictionary).get("%s_%s" % [anim, base], {}).get("frames", frames)) if fresh else frames
 			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], n, frame % maxi(n, 1), facing8.ends_with("left")]
-	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, false]
+	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, fresh and body_left and facing != "left"]
 
 
 ## The body strip's ending for the hold: "_two" (both lower arms off) for a hammer or a staff, "_bow" (the near one

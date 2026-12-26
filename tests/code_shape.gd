@@ -1,7 +1,7 @@
 extends SceneTree
 
-## THE CODE'S SHAPE: new code may not be harder to read than the limits below. A PROPOSAL from the code review of
-## 26 December (not yet in run.sh: that waits for Darren's yes).
+## THE CODE'S SHAPE: new code may not be harder to read than the limits below (from the code review of 26 December
+## 2026; Darren: "ok go").
 ##
 ## Every function in scripts/ is measured: its length (lines that are not blank) and how deep its blocks go (tabs in
 ## from its own `func` line). A function that is over a limit today is written down in

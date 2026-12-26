@@ -154,6 +154,7 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
+static var FANG_CHANCE := 0.25     # how often a hound has a fang to leave (every one until 26 December 2026; Darren: "hound fangs too common i have 33"). An elite always has
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
 static var ELITE_COINS_MAX := 10
@@ -713,7 +714,7 @@ func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := fa
 ## for the player nearest where it fell; an elite's accessory, its weapon part and its piece of the Warhorn lie on the
 ## ground there, one each for the squad (version 120). One that was called into the fight leaves nothing.
 func foe_died(e) -> void:
-	if not is_instance_valid(e) or bool(e.get("summoned")):
+	if not is_instance_valid(e) or bool(e.get("summoned")) or e.has_meta("no_loot"):      # (no_loot: it came in the place of one that left its loot: fault.gd)
 		return
 	var at: Vector2 = e.global_position + Vector2(0, -8)
 	var elite := bool(e.get("elite"))
@@ -738,6 +739,8 @@ func foe_died(e) -> void:
 		give(who, kind, ore, at, 0.1)
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
+			if item == "hound_fang" and not elite and Sim.chance() >= float(FANG_CHANCE):
+				continue
 			give(who, str(item), int(left[item]), at, 0.12)
 		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
 			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)
@@ -769,6 +772,8 @@ func foe_died(e) -> void:
 		var find := Sim.chance()
 		if find < float(ELITE_PART if elite else ENEMY_PART):
 			var part := roll_part(source)
+			if part != "" and "delver" in game and game.delver != null:
+				part = game.delver.second_look(e, part, source)      # (the Delver's Second Look)
 			if part != "":
 				var line := said
 				var until := said_until
@@ -872,6 +877,8 @@ func worked(i: int, item: String, at: Vector2, after := 0.0) -> void:
 ## Once a tick: the lids, and what lies on the ground (drops.gd).
 func tick(delta: float) -> void:
 	clock += delta
+	if Hud.belt_up and said_until > clock - delta:
+		said_until += delta        # (the bag stands where the line is read: it waits until that is put away)
 	for k in chests.size():
 		var ch: Dictionary = chests[k]
 		if int(ch["state"]) == 1:
@@ -1724,11 +1731,10 @@ func purse_rect(i: int) -> Rect2:
 		# The new look (version 92): the coins are on the health plate. Since version 135 (the menus kit's HUD) on the
 		# row under the health bar and its meter, after the level: "LEVEL 4  (coin) 24".
 		var lv = game.levels if game != null and "levels" in game else null
-		var more: float = float(lv.bar_extra(i)) if lv != null else 0.0
 		var x := MARGIN + Hud.NUMBER_X - 2.0
 		if lv != null:
 			x = roundf(float(lv.level_end()) + 9.0)
-		return Rect2(x, 30.0 + Hud.row_drop(players[i], more), w - 1.0, 12.0)
+		return Rect2(x, 30.0 + Hud.row_drop(players[i]), w - 1.0, 12.0)
 	if not held.is_empty():
 		w += 5.0 + 17.0 * float(held.size())
 	var x := MARGIN + lead + HP_BAR + 10.0
@@ -1783,7 +1789,9 @@ func _draw_hud() -> void:
 				var fresh := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
 				ItemArt.draw(panel, "item_" + str(name), Vector2(x + 1.0, r.position.y - roundf(2.0 * fresh)))
 				x += 17.0
-	if clock < said_until:
+	# (Not behind the open satchel or a chest, where it stuck out on both sides of the bag: version 166. The clock
+	# stands still meanwhile, so the line is there once the screen is shut.)
+	if clock < said_until and not Hud.belt_up:
 		var w := _head_width(said) + 12.0
 		var a := clampf((said_until - clock) / 0.4, 0.0, 1.0)
 		panel.draw_rect(Rect2(floorf((SIZE.x - w) * 0.5), said_y, w, 14), Color(SHADE.r, SHADE.g, SHADE.b, SHADE.a * a))

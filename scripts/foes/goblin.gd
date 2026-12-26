@@ -11,7 +11,7 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## (All Claude's, from the plan of 28 November: every number, the circling, that it has no elite, its Memory.)
 
-static var HP := 30.0
+static var HP := 38.0  # (30 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 120.0             # (the slinger walks at 100, the brute at 70; you walk at 220)
 static var CHOP := 10.0               # what a chop does (a pebble 7, the brute's club 18)
 static var WINDUP := 0.4              # the cleaver raised before the chop
@@ -42,7 +42,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = HP
+	max_hp = own_hp(HP)
 	speed = SPEED
 
 
@@ -115,16 +115,10 @@ func _fight(delta: float) -> Vector2:
 func _chop() -> void:
 	Sfx.play(self, "swing", -7.0, 1.2)
 	Sounds.foe(self, "attack")
-	var missed := true
 	for p in players():
 		var rel: Vector2 = p.global_position - global_position
 		if rel.length() < REACH + 8.0 and absf(facing.angle_to(rel)) <= CHOP_ARC:
-			if p.can_be_hit(self):
-				missed = false
 			p.take_damage(CHOP, global_position, self)
-	# A chop that hit nobody: it is Open (the Striker's word) while the cleaver is on the ground.
-	if missed:
-		open_for(REST + CHOP_TIME)
 
 
 ## A hit while the cleaver is up spoils the chop.

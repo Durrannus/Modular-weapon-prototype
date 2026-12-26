@@ -52,7 +52,8 @@ var heading := "NEW CHARACTER"
 
 var row := 0
 var turn := 0                 # which way it faces (TURNS)
-var typing := false           # the letters are open
+var typing := false           # the name is being written
+var grid := false             # ... on the letters of the right paper: only for a controller (a keyboard just types)
 var page := 0
 var key_at := 0               # the letter the cursor is on; past the letters: space, the page, take back, done
 var pad_last := false
@@ -62,6 +63,7 @@ var held_t := 0.0
 var stick := Vector2.ZERO
 var dice := RandomNumberGenerator.new()      # (the screen's own)
 var spots: Array = []         # for the mouse: [[Rect2, what, which], ...]
+var foot: Array = []          # ... and the foot's buttons (Plain.foot)
 var root: Control
 
 
@@ -179,7 +181,8 @@ func _input(event: InputEvent) -> void:
 		pad_last = false
 		_key(event as InputEventKey)
 	elif event is InputEventMouseMotion or (event is InputEventMouseButton and event.is_pressed()):
-		_mouse(event)
+		if event is InputEventMouseMotion or (event as InputEventMouseButton).button_index != MOUSE_BUTTON_LEFT or not _click_foot(root.get_local_mouse_position()):
+			_mouse(event)
 
 
 ## A direction on the controller: it counts at once, then goes on while it is held.
@@ -190,7 +193,8 @@ func _hold(way: Vector2i) -> void:
 	held_t = HOLD_FIRST
 	if way != Vector2i.ZERO:
 		pad_last = true
-		step(way)
+		if not _bring_letters():
+			step(way)
 
 
 func _pad(b: InputEventJoypadButton) -> void:
@@ -201,6 +205,8 @@ func _pad(b: InputEventJoypadButton) -> void:
 	if not b.pressed:
 		return
 	pad_last = true
+	if b.button_index in [JOY_BUTTON_A, JOY_BUTTON_Y] and _bring_letters():
+		return
 	match b.button_index:
 		JOY_BUTTON_A: accept()
 		JOY_BUTTON_B: go_back()
@@ -225,6 +231,7 @@ func _key(k: InputEventKey) -> void:
 				if arrows.has(k.physical_keycode):
 					step(arrows[k.physical_keycode])
 				elif k.unicode >= 32:
+					grid = false         # (a keyboard needs no letters to pick from)
 					add_letter(char(k.unicode))
 		return
 	if arrows.has(k.physical_keycode):
@@ -255,6 +262,27 @@ func _key(k: InputEventKey) -> void:
 		KEY_BACKSPACE, KEY_ESCAPE:
 			if not k.is_echo():
 				go_back()
+
+
+## A click on one of the foot's buttons does what it says (a keyboard's words are "R: surprise me").
+func _click_foot(m: Vector2) -> bool:
+	var press := Plain.foot_at(foot, m)
+	if press.is_empty():
+		return false
+	match str(press[2]).get_slice(": ", maxi(str(press[2]).get_slice_count(": ") - 1, 0)):
+		"surprise me": by_chance()
+		"undo": undo_chance()
+		"turn": turn_by(1)
+		"take back": take_back()
+		"back", "close": go_back()
+		"done":
+			if typing:
+				close_letters()
+			else:
+				finish()
+		"pick", "next", "letters", "letter": accept()
+		"ABC", "abc", "123": other_page()
+	return true
 
 
 func _mouse(event: InputEvent) -> void:
@@ -292,9 +320,13 @@ func _mouse(event: InputEvent) -> void:
 # --- What the presses do ------------------------------------------------------------------------
 
 func step(way: Vector2i) -> void:
-	if typing:
+	if typing and grid:
 		_move_key(way)
 		return
+	if typing:                       # (typed on a keyboard: up and down leave the name)
+		if way.y == 0:
+			return
+		close_letters()
 	if way.y != 0:
 		row = posmod(row + way.y, rows().size())
 		Sfx.play(self, "click", -18.0)
@@ -304,7 +336,8 @@ func step(way: Vector2i) -> void:
 
 func accept() -> void:
 	if typing:
-		press_key()
+		if grid:
+			press_key()
 		return
 	match on():
 		"name":
@@ -366,10 +399,21 @@ func undo_chance() -> bool:
 const UNDER := [["space", "space", 2], ["page", "", 2], ["back", "del", 1], ["ok", "OK", 2]]
 
 
+## Starts writing the name. The letters to pick from come up for a controller only (Darren, 26 December: "character
+## creation naming brings up a keyboard on pc for no reason as i just typed it").
 func open_letters() -> void:
 	typing = true
+	grid = pad_last
 	page = 0 if called == "" else 1
 	key_at = 0
+
+
+## A controller picked up in the middle of a name typed on a keyboard: its first press brings the letters. Did it?
+func _bring_letters() -> bool:
+	if not typing or grid:
+		return false
+	grid = true
+	return true
 
 
 func letters() -> String:
@@ -477,19 +521,19 @@ func _draw_screen() -> void:
 	Plain.text(root, Vector2(0, 15), side, "caps", Plain.DIM if inputs.size() <= 1 else SavePick.ring_ink(who), HORIZONTAL_ALIGNMENT_RIGHT, 620.0)
 	_draw_body()
 	_draw_rows()
-	if typing:
+	if typing and grid:
 		_draw_letters()
 	elif not choices(on()).is_empty():
 		_draw_choices()
 	var items := foot_items()
-	Plain.prompts(root, Vector2(floorf((SCREEN.x - Plain.prompts_width(items)) * 0.5), 325.0), items)
+	foot = Plain.foot(root, Vector2(floorf((SCREEN.x - Plain.prompts_width(items)) * 0.5), 325.0), items)
 
 
 func foot_items() -> Array:
 	if typing:
 		if pad_last:
 			return [["pad_a", "letter"], ["pad_x", "take back"], ["pad_y", PAGE_NAMES[(page + 1) % PAGES.size()]], ["pad_b", "close"]]
-		return [["", "Type the name"], ["", "Backspace: take back"], ["", "Enter: close"]]
+		return [["", "Type the name"], ["", "Backspace: take back"], ["", "Enter: done"]]
 	if pad_last:
 		var a := "next"
 		match on():

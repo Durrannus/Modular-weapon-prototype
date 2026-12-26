@@ -147,6 +147,7 @@ const RECIPES := {
 	],
 	"hand": [
 		{"key": "workbench", "gives": "item", "id": "workbench", "n": 1},
+		{"key": "field_anvil", "gives": "field_anvil", "id": "field_anvil", "perk": "field_anvil"},      # (the Delver's: delver.gd)
 	],
 	# POTIONS (brews.gd): the brewing stand, a piece of base building.
 	"brew": [
@@ -496,7 +497,7 @@ func all_keys(kind: String, i: int, page := "") -> Array:
 		return made_keys(page)
 	var out: Array = []
 	for r in RECIPES.get(kind, []):
-		if r.has("asked") and not _asked_for(str(r["asked"])):
+		if r.has("asked") and not _asked_for(str(r["asked"])) or r.has("perk") and not (_delver() != null and _delver().has(i, str(r["perk"]))):
 			continue
 		out.append(str(r["key"]))
 	if kind == "anvil" and tools != null and i >= 0:
@@ -505,6 +506,10 @@ func all_keys(kind: String, i: int, page := "") -> Array:
 			if bag.count(str(id)) > 0:
 				out.append(BREAK + str(id))
 	return out
+
+
+func _delver():
+	return game.delver if game != null and "delver" in game else null
 
 
 ## Has Pip asked for it (the goat-hide rug: he asks when bronze is picked in his shop without one), and does he still
@@ -557,6 +562,8 @@ static func part_icon(id: String) -> Texture2D:
 func name_of(key: String) -> String:
 	var r := recipe(key)
 	match str(r.get("gives", "")):
+		"field_anvil":
+			return "Field Anvil"
 		"part":
 			return str(part_info(str(r["id"])).get("name", key))
 		"pack":
@@ -575,10 +582,12 @@ func text_of(key: String) -> String:
 	var r := recipe(key)
 	var id := str(r.get("id", ""))
 	match str(r.get("gives", "")):
+		"field_anvil":
+			return "Set it up in front of you, for nothing. Anyone in the squad can change parts and runes at it. You have one: setting it up again moves it."
 		"part":
 			var place := part_place(id)
 			if r.has("metal"):
-				return "%s %s" % [SwingBuild.part_desc(id), _metal_words(id, str(r["metal"]))]
+				return ("%s %s" % [SwingBuild.part_desc(id), _metal_words(id)]).strip_edges()
 			return "A %s %s. %s Yours at the forge from now on." % [place[1], place[0], str(part_info(id).get("desc", ""))]
 		"pack":
 			var rows := int(Bag.PACKS[int(r["level"])]["rows"])
@@ -599,17 +608,12 @@ func text_of(key: String) -> String:
 	return Bag.text_of(id)
 
 
-## What a made part's metal does, in a few words (version 103).
-static func _metal_words(id: String, metal: String) -> String:
-	if SwingBuild.part_entry(id).has("made"):
-		return ""      # (a crafted grip or pommel-type part says what its metal gives in its own words)
-	var more := roundi((float(SwingBuild.METALS.get(metal, 5.0)) / float(SwingBuild.METALS["tin"]) - 1.0) * 100.0)
-	var said := "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
-	# (A bow's or a staff's metal is half its limbs' or head's and half its arrows' or crystal's since version 105.)
+## What a bow's or a staff's metal is: half its limbs' or head's and half its arrows' or crystal's since version 105. (How
+## much harder a metal hits is in the card's numbers since version 166: part_stats.gd.)
+static func _metal_words(id: String) -> String:
 	if SwingBuild.LIMBS.has(id) or SwingBuild.STAFF_HEADS.has(id):
-		return "Half the %s's metal, the %s the other half. %s" % ["bow" if SwingBuild.LIMBS.has(id) else "staff",
-			"arrows" if SwingBuild.LIMBS.has(id) else "crystal", said]
-	return said
+		return "Half the %s's metal, the %s the other half." % (["bow", "arrows"] if SwingBuild.LIMBS.has(id) else ["staff", "crystal"])
+	return ""
 
 
 static func _times(x: float) -> String:
@@ -644,6 +648,8 @@ func why_not(i: int, key: String) -> String:
 	var r := recipe(key)
 	if r.is_empty() or tools == null:
 		return "That cannot be made here."
+	if r.has("perk"):
+		return _delver().why_no_anvil(i) if _delver() != null else "That cannot be made here."
 	if has_it(i, key):
 		if str(r["gives"]) == "part" and not (game.owned[i] is Array):
 			return "This character can use every part already."
@@ -680,6 +686,8 @@ func make(i: int, key: String) -> String:
 	if why != "":
 		return why
 	var r := recipe(key)
+	if r.has("perk"):
+		return _delver().set_up(i)
 	var bag: Bag = tools.bag_of(i)
 	var needs := needs_of(key)
 	var near := chests_by(i)

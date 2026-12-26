@@ -1287,14 +1287,14 @@ func _hotbar_screen() -> void:
 	await _key(KEY_C)
 	await _key(KEY_TAB)
 	_check(not packs.is_open(0) and tools.hands[0].slot == 0, "closing the inventory, the number keys pressed in it do not change your slot")
-	# A chest's inventory: the bar is lit, out of reach.
+	# A chest's inventory (version 166, its new look): no bar with it, and nothing goes to one.
 	var chest := -1
 	for k in g.loot.chests.size():
 		if chest < 0 and g.loot.open(k, 0) and g.loot.has_left(k, 0):
 			chest = k
 	_check(chest >= 0 and packs.open_chest(0, chest), "(a chest is opened)")
 	await _frames(10)
-	_check(packs.bar_lit(0) and not packs.bar_reach(0), "with a chest's inventory open the bar is lit, and out of reach")
+	_check(packs.chest_look(0) and not packs.bar_lit(0) and not packs.bar_reach(0) and not packs.to_bar(0, 3), "with a chest open no bar is drawn, and nothing goes to it")
 	v.side = 0
 	v.slot = (packs.rows_of(0) - 1) * Bag.COLS
 	await _key(KEY_S)
@@ -1453,6 +1453,7 @@ func _equipment() -> void:
 	await _key(KEY_D)
 	_check(v.eq == 2, "(nothing right of the body)")
 	await _key(KEY_A)
+	_check(packs.told_named(0), "(a worn piece is named under the row)")
 	_check(v.eq == 1 and packs.foot_of(0) == {"name": "Scrap helm", "state": "defence %d" % Armour.defence_of("scrap_helm"), "text": Armour.text_of("scrap_helm")}, "the worn helm: its name, what it guards, what it is (%s)" % str(packs.foot_of(0)))
 	_check(packs.hints_of(0)[1] == "Q: take off     C: inventory     Tab: close", "(and the keys, on one line: %s)" % str(packs.hints_of(0)[1]))
 	await _key(KEY_Q)
@@ -1460,6 +1461,7 @@ func _equipment() -> void:
 	await _key(KEY_E)
 	_check(v.note == "Nothing is worn on your head.", "E on an empty place says so (\"%s\")" % v.note)
 	await _key(KEY_A)
+	_check(not packs.told_named(0), "(the page's heading says what the weapon is: no second line of it under the worn row, version 165)")
 	_check(v.eq == 0 and packs.foot_of(0)["state"] == "in hand" and packs.hints_of(0)[1] == "Q: take off     C: inventory     Tab: close", "left again: the weapon, in hand")
 	await _key(KEY_Q)
 	_check(g.hands_empty(0) and not p.armed() and v.note == "Your weapon is off. Your hands are empty.", "Q on the weapon takes it off: empty hands (\"%s\")" % v.note)
@@ -1891,22 +1893,16 @@ func _smoke() -> void:
 	charts.explored.fill(0)
 	charts.reveal(Vector2(charts.map.mouth) * 32.0)
 	_check(not charts.shows(int(st.x), int(st.y)) and charts.shown_tiles().has_point(st), "the whole map takes the smoke in even where nobody has been")
-	var lay: Array = charts.layout()
-	var named: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Smoke")
-	_check(named.size() == 1, "with the word \"Smoke\" by it, until the Roost has been seen")
-	if named.size() == 1:
-		var mark: Vector2 = (lay[0] as Rect2).position + (st - (lay[1] as Rect2).position) * float(lay[2])
-		_check((named[0]["rect"] as Rect2).position.y >= mark.round().y + 4.0, "and a few pixels clear of the mark's spark (the word's top at %.0f, the spark at %.0f; the Overseer, version 59)" % [(named[0]["rect"] as Rect2).position.y, mark.round().y])
-	# Once the Roost is seen its name takes the word's place, as clear of the mark (the Overseer, version 62).
+	var ids := func() -> Array: return charts.pins().map(func(pin): return pin["id"])
+	_check(ids.call().has("smoke") and not ids.call().has("roost"), "pointed at, it says \"Smoke\", until the Roost has been seen")
+	# Once the Roost is seen its icon stands under the smoke, clear of the mark.
 	charts.reveal(folk.smoke_feet())
-	lay = charts.layout()
-	var roost_name: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Slinger Roost")
-	var words: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Smoke")
-	_check(charts.shows(int(st.x), int(st.y)) and roost_name.size() == 1 and words.is_empty(), "once the Roost has been seen its name is by the smoke, not the word \"Smoke\"")
-	if roost_name.size() == 1:
+	var lay: Array = charts.layout()
+	var roost: Array = charts.pins().filter(func(pin): return pin["id"] == "roost")
+	_check(charts.shows(int(st.x), int(st.y)) and roost.size() == 1 and not ids.call().has("smoke"), "once the Roost has been seen its icon is there, not the word \"Smoke\"")
+	if roost.size() == 1:
 		var mark: Vector2 = ((lay[0] as Rect2).position + (st - (lay[1] as Rect2).position) * float(lay[2])).round()
-		var r: Rect2 = roost_name[0]["rect"]
-		_check(r.position.y >= mark.y + 4.0 and not r.intersects(Rect2(mark + Vector2(-4, -17), Vector2(8, 19))), "and \"Slinger Roost\" is as clear of the mark as the word was (its top at %.0f, the spark at %.0f; the Overseer, version 62)" % [r.position.y, mark.y])
+		_check(roost[0]["at"].y - 8.0 >= mark.y - 1.0 and absf(roost[0]["at"].x - mark.x) <= 9.0, "and the smoke goes up from the icon's top (the icon's top at %.0f, the spark at %.0f)" % [roost[0]["at"].y - 8.0, mark.y])
 	charts.explored.fill(0)
 	charts.reveal(Vector2(charts.map.mouth) * 32.0)
 	_put(g, p, start)

@@ -120,8 +120,13 @@ func landed(hits: Array) -> void:
 ## `worth` in hits of the weapon's middle type.
 func add(worth: float) -> void:
 	var heft := float(p.weapon.get("heft", 1.0))
-	fill = minf(fill + worth * heft * heft / maxf(FOCUS_HITS if kind == "sword" else FORCE_HITS, 0.1), 1.0)
-	if fill < 0.999:
+	_fill_by(worth * heft * heft / maxf(FOCUS_HITS if kind == "sword" else FORCE_HITS, 0.1))
+
+
+func _fill_by(share: float) -> void:
+	var before := fill
+	fill = minf(fill + share, 1.0)
+	if fill < 0.999 or before >= 0.999:
 		return
 	flash = 0.35
 	if kind == "sword":
@@ -131,6 +136,16 @@ func add(worth: float) -> void:
 		fill = 1.0
 	_shine(1.0)
 	Sounds.say(p, "focus_full" if kind == "sword" else "force_full")
+
+
+## A share of the bar on top (a Striker's Close Call). Focused already: that much longer, up to a whole FOCUS_TIME.
+func top_up(share: float) -> void:
+	if not builds():
+		return
+	if focused > 0.0:
+		focused = minf(focused + share * FOCUS_TIME, FOCUS_TIME)
+		return
+	_fill_by(share)
 
 
 ## The player was hurt.

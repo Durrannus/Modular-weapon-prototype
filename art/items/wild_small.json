@@ -1,0 +1,150 @@
+{
+ "note": "The moor's small plants, small: STAND-INS by tools/new_art/make_wild.py.",
+ "sprites": {
+  "item_thistle": {
+   "box": [
+    1,
+    1,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_thistle": {
+   "box": [
+    18,
+    1,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_toadstool": {
+   "box": [
+    1,
+    18,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_toadstool": {
+   "box": [
+    18,
+    18,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bog_cotton": {
+   "box": [
+    1,
+    35,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bog_cotton": {
+   "box": [
+    18,
+    35,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_bracken": {
+   "box": [
+    1,
+    52,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_bracken": {
+   "box": [
+    18,
+    52,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  },
+  "item_reeds": {
+   "box": [
+    1,
+    69,
+    16,
+    16
+   ],
+   "size": [
+    16,
+    16
+   ]
+  },
+  "drop_reeds": {
+   "box": [
+    18,
+    69,
+    24,
+    12
+   ],
+   "frames": 2,
+   "frame": [
+    12,
+    12
+   ],
+   "foot": [
+    6,
+    12
+   ]
+  }
+ }
+}

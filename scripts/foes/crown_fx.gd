@@ -190,7 +190,7 @@ class Ring extends Node2D:
 		for p in Who.living(self):
 			if not hit.has(int(p.index)) and touches(p.global_position + Vector2(0, 10)) and p.can_be_hit(by):
 				hit[int(p.index)] = true
-				p.take_damage(float(p.max_hp) * share if share > 0.0 else damage, global_position, by if is_instance_valid(by) else null)
+				p.take_damage(float(p.max_hp) * share if share > 0.0 else damage, global_position, by if is_instance_valid(by) else null, true)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -286,7 +286,7 @@ class Drop extends Node2D:
 			for p in Who.living(self):
 				var d: Vector2 = (p.global_position + Vector2(0, 10) - global_position) / PX
 				if Vector2(d.x / (AREA + 6.0), d.y / (AREA / 1.6 + 6.0)).length() <= 1.0 and p.can_be_hit(by):
-					p.take_damage(damage, global_position, by if is_instance_valid(by) else null)
+					p.take_damage(damage, global_position, by if is_instance_valid(by) else null, true)
 		if t >= fall + 18.0 * FRAME:
 			queue_free()
 			return
@@ -402,7 +402,7 @@ class Burst extends Node2D:
 			var d: Vector2 = p.global_position + Vector2(0, 10) - from
 			if Vector2(d.x, d.y * 1.15).length() <= reach_px * PX:
 				var dir := d.normalized() if d.length() > 1.0 else Vector2.DOWN
-				p.hurt_vel = dir * sqrt(2.0 * 1800.0 * push)
+				p.shove(dir * sqrt(2.0 * 1800.0 * push))
 
 	func _physics_process(delta: float) -> void:
 		t += delta

@@ -3,7 +3,7 @@ extends SceneTree
 ## where the pockets are on a land and that nothing of anybody's is near them, the light through the rock, digging in,
 ## taking a Spark, handing it in and choosing a boost, what each boost does, two players, what the save keeps, a world
 ## from before there were any and one laid out again; and the embers: when they fall, where, their light, their Memory.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_sparks.gd [-- only=plans|pocket|forge|boosts|two|saved|older|embers]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_sparks.gd [-- only=plans|pocket|forge|boosts|two|saved|older|embers|sight]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -119,6 +119,8 @@ func _run() -> void:
 		await _older()
 	if only in ["", "embers"]:
 		await _embers()
+	if only in ["", "sight"]:
+		await _in_sight()
 	LandLight.reset()
 	print("%s  Forge Sparks and the ember fall: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -588,7 +590,7 @@ func _wide(g) -> Vector2i:
 		var n := 0
 		for j in range(-14, 15, 2):
 			for i in range(-14, 15, 2):
-				n += 1 if g.ember_fall.lands(at + Vector2i(i, j)) else 0
+				n += 1 if g.ember_fall.lands(at + Vector2i(i, j)) and g.ember_fall.clear(at + Vector2i(i, j)) else 0
 		if n > most and g.foes.nav.steps(Nav.middle_of(at), Vector2(g.map.mouth) * TILE) >= 0:
 			most = n
 			best = at
@@ -596,6 +598,90 @@ func _wide(g) -> Vector2i:
 
 
 # --- The ember fall ------------------------------------------------------------------------------------------
+
+## Darren, 26 December: "night embers land inside objects like rocks". Asked of the pictures themselves, whoever stood
+## them there: no pixel of anything lies over an ember or its ash, or under it. In three lands, all round the squad.
+func _in_sight() -> void:
+	for seed_value in [WORLD, 7, 99]:
+		var g = _game(seed_value, 1, {}, [], 1.0)
+		await _frames(3)
+		var ev = g.ember_fall
+		var homes: Array = [Nav.tile_of(Vector2(g.map.mouth) * TILE), _wide(g)]
+		for k in ["quarry", "watchpost", "den"]:
+			if g.map.sites.has(k):
+				homes.append(Vector2i((g.map.pockets[int(g.map.sites[k]["pocket"])]["at"] as Vector2).round()))
+		var tried := 0
+		var free := 0
+		var hit := 0
+		var bare := 0                    # what the tiles alone would have let through (the rule until 26 December)
+		var names := {}
+		for home: Vector2i in homes:
+			_stand(g.player, Nav.middle_of(g.foes.nav.nearest_free(home, 8)) + Vector2(0, 14))
+			g.rig.snap()
+			await _wait(func(): return g.land._asked.is_empty() and not g.land.chunks.is_empty(), 1200)
+			await _frames(10)
+			var stood: Array = []
+			_pictures(g.world, g.player, stood)
+			for j in range(-10, 11):
+				for i in range(-17, 18):
+					var t: Vector2i = home + Vector2i(i, j)
+					if not ev.lands(t):
+						continue
+					tried += 1
+					var look := Rect2(Nav.middle_of(t) + EmberFall.LOOK.position * EmberFall.PX, EmberFall.LOOK.size * EmberFall.PX)
+					var on := ""
+					for s in stood:
+						if (s[1] as Rect2).intersects(look) and _painted(s[0], s[1], look):
+							on = str(s[0].get_meta("land", s[0].name))
+							break
+					bare += 1 if on != "" else 0
+					if ev.clear(t):
+						free += 1
+						if on != "":
+							hit += 1
+							names[on] = int(names.get(on, 0)) + 1
+		_check(tried > 200 and free > tried / 4, "land %d: %d of %d open tiles will do for an ember" % [seed_value, free, tried])
+		_check(hit == 0, "in none of them does anything's picture touch it (%s; by the tiles alone %d would)" % [str(names), bare])
+		await _end(g)
+
+
+## Every picture that stands on the land: [the Sprite2D, its box in world units].
+func _pictures(n: Node, but: Node, out: Array) -> void:
+	for c in n.get_children():
+		if c == but or c is CanvasItem and not c.visible or c.name == "Ground":
+			continue
+		if c is Sprite2D and c.texture != null and str(c.name) != "Feet":
+			var size: Vector2 = c.texture.get_size() / Vector2(c.hframes, c.vframes)
+			if size.x < 400.0 and size.y < 400.0:
+				out.append([c, c.global_transform * Rect2(c.offset - (size * 0.5 if c.centered else Vector2.ZERO), size)])
+		_pictures(c, but, out)
+
+
+## Is any pixel of sprite s painted inside `look`?
+func _painted(s: Sprite2D, box: Rect2, look: Rect2) -> bool:
+	if not _images.has(s.texture):
+		_images[s.texture] = s.texture.get_image()
+	var img: Image = _images[s.texture]
+	if img == null:
+		return true
+	var part := box.intersection(look)
+	var y := part.position.y + 0.5
+	while y < part.end.y:
+		var x := part.position.x + 0.5
+		while x < part.end.x:
+			var u := (Vector2(x, y) - box.position) / box.size
+			if s.flip_h:
+				u.x = 1.0 - u.x
+			var px := Vector2i((u * s.texture.get_size() / Vector2(s.hframes, s.vframes)).floor())
+			if img.get_pixelv(px.clamp(Vector2i.ZERO, img.get_size() - Vector2i.ONE)).a > 0.3:
+				return true
+			x += 1.5
+		y += 1.5
+	return false
+
+
+var _images := {}
+
 
 func _embers() -> void:
 	var g = _game(WORLD, 2, {}, [], -1.0)
@@ -660,6 +746,10 @@ func _embers() -> void:
 			if Vector2(u - ev.embers[j].tile).length() < EmberFall.APART:
 				fine = false
 				why.append("%s is by %s" % [str(u), str(ev.embers[j].tile)])
+	var far_off = ev.fall(Nav.tile_of(q.global_position) + Vector2i(60, 0))
+	far_off.t = EmberFall.FALL
+	_check(not ev.marks().is_empty() and ev.marks().all(func(o): return (o[0] as Vector2).distance_to(q.global_position / TILE) <= EmberFall.ROUND + 3.0), "the maps mark only those near you")
+	ev._gone(far_off)
 	_check(fine, "all on open moor, in sight but not on top of you, and apart %s" % str(why))
 	_check(not ev.lands(m.mouth) or m.kind(m.mouth.x, m.mouth.y) != LandMap.FLOOR, "never on a dug floor")
 	# A rockslide can come on the same night: the embers are no event any more.
@@ -675,11 +765,21 @@ func _embers() -> void:
 	_check(ev.embers.size() == many - 1 and not (e in ev.embers), "walk over one and it is picked up")
 	_check(int(g.loot.purses[0].memory) == had[0] + EmberFall.MEMORY and int(g.loot.purses[1].memory) == had[1] + EmberFall.MEMORY, "it gives everybody %d Memory" % EmberFall.MEMORY)
 	_check(g.loot.purses.all(func(p): return int(p.embers) == 0 and int(p.hearts) == 0), "and counts towards no heart any more")
+	# What somebody builds out there: none lands in or against it, and one that is built over is picked up.
+	var bed: Vector2i = ev.embers.back().tile
+	had = g.loot.purses.map(func(p): return int(p.memory))
+	many = ev.embers.size()
+	_check(ev.clear(bed), "where an ember lies is a place for one")
+	var why_not: String = g.homes.put("bedroll", bed, Vector2i(-1, -1), 0, -1, true)
+	await _frames(2)
+	_check(why_not == "" and ev.embers.size() == many - 1 and int(g.loot.purses[0].memory) == had[0] + EmberFall.MEMORY, "a bedroll put down on one picks it up, it never lies under it (%s)" % why_not)
+	_check(not ev.clear(bed) and not ev.clear(bed + Vector2i(1, 0)) and not ev.clear(bed - Vector2i(0, 2)), "and none lands on it, beside it or behind it from then on")
+	_check(g.net_state().has(ev.net_state()) and g.net_state().has(g.night.net_state()), "online, both computers compare the embers and the night's clock")
 	# Dawn: the rest go out, softly.
 	var left: Array = ev.embers.duplicate()
 	LandLight.fixed = -1.0
-	LandLight.clock = day * 0.95 - 0.1
-	await _wait(func(): return not LandLight.dark(), 6000)
+	LandLight.clock = day * 0.9 - 0.1
+	await _wait(func(): return LandLight.phase() == "dawn", 6000)
 	lit = []
 	for n in 30:
 		await _frames(10)
@@ -690,8 +790,19 @@ func _embers() -> void:
 		steep = maxf(steep, absf(going[n + 1] - going[n]))
 	_check(ev.embers.is_empty() and going.size() > 15 and steep < 0.15, "at dawn the rest go out over some seconds, not at once %s" % str(going.slice(0, 26)))
 	_check(not LandLight.extra.any(func(l): return bool(l.get("ember", false))), "and their light with them")
+	_check(LandLight.night == 1.0 and ev.marks().is_empty(), "all before it is any lighter (Darren: \"embers at night need to dissappear when the sun comes up\")")
 	t = await _wait(func(): return g.loot.said == str(EmberFall.WORDS["out"]), 600)
 	_check(t >= 0, "a line says so")
+	# A world opened again while dawn is breaking, or by day: none falls, however long you wait.
+	EmberFall.EVERY = 0.2
+	var had_fallen: int = ev.fallen
+	ev.dark = false
+	for at in [0.905, 0.955, 0.1]:
+		LandLight.clock = day * float(at)
+		LandLight.tick(0.0)
+		await _frames(240)
+	_check(ev.fallen == had_fallen and ev.embers.is_empty() and not ev.dark, "opened again at dawn or by day, there are none")
+	EmberFall.EVERY = 0.0
 	# Off (the lab's 0): none.
 	LandLight.clock = day * 0.65 - 0.2
 	await _wait(func(): return LandLight.dark(), 6000)

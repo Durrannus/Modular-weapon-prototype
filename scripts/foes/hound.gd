@@ -16,7 +16,7 @@ extends "res://scripts/foes/foe.gd"
 
 const Rest := preload("res://scripts/foes/pack.gd")
 
-static var HP := 20.0
+static var HP := 30.0  # (20 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 150.0            # circling
 static var RUN := 195.0              # running up to you
 static var BITE := 9.0
@@ -64,7 +64,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = ELITE_HP if elite else HP
+	max_hp = ELITE_HP if elite else own_hp(HP)
 	speed = SPEED
 
 
@@ -186,9 +186,6 @@ func _fight(delta: float) -> Vector2:
 					p.take_damage(_bite(), global_position - lunge_dir * 20.0, self)
 			if lunge_left <= 0.0 or (get_slide_collision_count() > 0 and lunge_left < LUNGE_DIST - 40.0):
 				_recover(RECOVER_TIME)
-				# A lunge that bit nobody: it is Open while it gathers itself (the Striker's word).
-				if struck.is_empty():
-					open_for(RECOVER_TIME)
 				return Vector2.ZERO
 			return lunge_dir * LUNGE_SPEED
 		"recover":

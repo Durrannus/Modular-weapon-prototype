@@ -1649,50 +1649,6 @@ func _desc_base(id: String) -> String:
 	return SwingBuild.FITTINGS[id]["desc"]
 
 
-func _boost_text(band: String, rune: String) -> String:
-	match band:
-		"twice":
-			return {"shockwave": "two waves", "hook": "a second chain", "shards": "two bursts", "weak_point": "two marks", "leap": "two leaps", "whirlwind": "spins twice as long", "ghostwield": "copies each swing twice"}.get(rune, "twice")
-		"wider":
-			return {"shockwave": "a bigger wave", "hook": "reaches further", "shards": "fly further", "weak_point": "a bigger spot", "leap": "leaps from further away", "whirlwind": "a bigger circle", "ghostwield": "the ghost stays longer"}.get(rune, "bigger")
-		"every_hit":
-			if SwingBuild.FITTINGS.get(rune, {}).get("trigger", "") == "active":
-				return "back sooner with each hit"
-			return "on every hit, half strength"
-		"saved_up":
-			if rune == "ghostwield":
-				return "a full copy, 3x the recharge"
-			return "every third time, 3x strong"
-		"on_dodge":
-			if rune == "ghostwield":
-				return "the ghost cuts along your dodge"
-			return "when you dodge too"
-		"split":
-			return "splits into three"
-	return ""
-
-
-## What a band does to its rune, as a short sentence for the side panel.
-func _band_line(band: String, rune: String) -> String:
-	var rn: String = SwingBuild.FITTINGS[rune]["name"]
-	match band:
-		"twice":
-			return "%s fires twice." % rn
-		"wider":
-			return "%s %s." % [rn, _boost_text("wider", rune)]
-		"every_hit":
-			if rune == "shards":
-				return "Twice as many shards, at half strength."
-			return "%s happens on every hit, at half strength." % rn
-		"saved_up":
-			return "%s happens every third time, three times as strong." % rn
-		"on_dodge":
-			return "%s also happens when you dodge." % rn
-		"split":
-			return "%s splits into three weaker copies." % rn
-	return ""
-
-
 ## The weapon's frame at the forge: a sword's from SwordArt (a hammer and a staff
 ## are drawn like swords), a bow's from BowArt.
 func _frame_size() -> Vector2:
@@ -2834,7 +2790,9 @@ const NL_HOLE := NL_SOCKET - 4.0       # ... cut to a round this far across from
 const NL_TITLE := Rect2(12, 10, 138, 26)
 const NL_ROLL := Rect2(12, 58, 178, 172)       # (clear of the widest group of seats)
 const NL_TAG := Rect2(12, 235, 198, 95)
-const NL_DOES := Rect2(452, 46, 176, 236)
+const NL_DOES := Rect2(452, 46, 176, 236)      # (as tall as its words and numbers ask, down to NL_DOES_END)
+const NL_DOES_END := 330.0
+const NL_STATS_TOP := 163.0            # the numbers' heading, unless the words above it need the room
 const NL_PRESETS := Rect2(462, 12, 166, 22)
 const NL_LEFT := 22.0                  # the roll's pockets ...
 const NL_LEFT_W := 160.0
@@ -2910,9 +2868,10 @@ func _draw_forge_new() -> void:
 	_nl_header()
 	_nl_tray()
 	_nl_part(stats)
-	Crafted.tag(root, NL_DOES)
-	_nl_does(stats)
-	_nl_stats(stats)
+	var set_out := nl_right(stats)
+	Crafted.tag(root, set_out["tag"])
+	_nl_does(set_out)
+	_nl_stats(stats, set_out)
 	_nl_presets()
 	if dragging:
 		for i in build.line.size():
@@ -3149,7 +3108,7 @@ func _nl_tray() -> void:
 	var names: Array = []
 	for i in TABS.size():
 		names.append(_tab_label(i).to_upper())
-	var tab_rects: Array = Crafted.tabs(root, NL_LEFT + (8.0 if _on_pad() else 2.0), NL_ROLL.position.y + 4.0, names, tab, _on_pad(), "e")
+	var tab_rects: Array = Crafted.tabs(root, NL_LEFT + (8.0 if _on_pad() else 2.0), NL_ROLL.position.y + 4.0, names, tab, _on_pad())
 	Crafted.piece(root, "roll", NL_ROLL)
 	for i in tab_rects.size():
 		buttons["tab:%d" % i] = tab_rects[i]
@@ -3238,6 +3197,20 @@ func nl_place_cards(cards: Array) -> Array:
 	return [rects, heads]
 
 
+## The letters and the line's step that let `said` be read whole in `high` dots on the left tag, the biggest that do, and
+## the lines: ["text" or "small", step, lines]. (A line that starts with "~" is a faint one.)
+static func nl_part_way(said: Array, room: float, high: float) -> Array:
+	var out := []
+	for way in [["text", 12.0], ["text", 11.0], ["small", 10.0], ["small", 9.0]]:
+		var lines: Array = []
+		for words in said:
+			lines.append_array(Plain.lines(str(words), way[0], room))
+		out = [way[0], way[1], lines]
+		if float(way[1]) * float(lines.size()) <= high:
+			break
+	return out
+
+
 ## Under the tray, on its paper tag: the part (or rune) under the cursor in its rarity's colour, what it says, then the
 ## weapon's runes and threads in their colours; the buttons along the foot.
 func _nl_part(stats: Dictionary) -> void:
@@ -3250,34 +3223,30 @@ func _nl_part(stats: Dictionary) -> void:
 	var id := _info_id()
 	var name := ""
 	var ink := Crafted.INK
-	var words: Array = []
+	var said: Array = []
 	if ruby_hover():
 		name = RUBY_SEAT
 		ink = NL_PAPER["ruby"]
-		words = Plain.lines(RUBY_SEAT_TEXT, "text", room)
+		said = [RUBY_SEAT_TEXT]
 	elif id != "":
 		name = _name(id)
 		ink = _nl_ink(id)
-		words = Plain.lines(_desc(id), "text", room)
+		said = [_desc(id)]
 		if _is_rune(id):
-			words.append("~Hold %s to preview" % ("LT" if _on_pad() else "Alt"))
+			said.append("~Hold %s to preview" % ("LT" if _on_pad() else "Alt"))
 	if not notice.is_empty():
-		words = []
-		for l in notice:
-			for w in Plain.lines(str(l[0]), "text", room):
-				words.append(w)
+		said = notice.map(func(l): return str(l[0]))
 	if name != "":
 		for l in Crafted.name_lines(name, "bold", room, 2):
 			Crafted.ink(root, Vector2(x, y), str(l), "bold", ink, HORIZONTAL_ALIGNMENT_CENTER, room)
 			y += 13.0
 		y += 1.0
 	var floor_y := NL_TAG.end.y - 4.0
-	for l in words:
-		if y + 12.0 > floor_y:
-			break
+	var way := nl_part_way(said, room, floor_y - y)
+	for l in way[2]:
 		var faint := str(l).begins_with("~")
-		Crafted.ink(root, Vector2(x, y), str(l).trim_prefix("~"), "text", Crafted.INK2 if faint else Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, room)
-		y += 12.0
+		Crafted.ink(root, Vector2(x, y), str(l).trim_prefix("~"), way[0], Crafted.INK2 if faint else Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, room)
+		y += float(way[1])
 	# What is fitted, as many of its lines as the part's own words leave room for (two at most).
 	var free := floori((floor_y - y - 1.0) / 12.0)
 	var rows := _wrap_summary(summary(stats), room)
@@ -3331,50 +3300,80 @@ func _nl_ink(id: String) -> Color:
 	return Crafted.PAPER.get(SwingBuild.rarity(id), Crafted.INK)
 
 
-## WHAT IT DOES: the rune at the picked seat (or the one a thread there changes): its icon, its name in its colour, its
-## words and what each of its threads adds; what a fitting there that does nothing says why.
-func _nl_does(stats: Dictionary) -> void:
-	Crafted.ink(root, Vector2(NL_RIGHT, 66), "WHAT IT DOES", "caps", Crafted.INK2)
+## The ways the right tag can be set out, the roomiest first: the words' letters, how far apart their lines and the numbers'
+## are, and whether the icon stands by the name. The first that shows EVERYTHING is used (version 166: until then the words
+## stopped after four lines, so what a thread adds was cut off under most runes that had one).
+const NL_WAYS := [
+	{"kind": "text", "line": 12.0, "stat": 13.0, "icon": true}, {"kind": "text", "line": 11.0, "stat": 12.0, "icon": true},
+	{"kind": "text", "line": 11.0, "stat": 11.0, "icon": false}, {"kind": "small", "line": 10.0, "stat": 11.0, "icon": false},
+	{"kind": "small", "line": 9.0, "stat": 10.0, "icon": false}, {"kind": "small", "line": 8.0, "stat": 9.0, "icon": false},
+]
+
+
+## What the right tag says and where: {id, dim, title, lines: [[words, the thread's name they start with, indent], ...],
+## way: the one of NL_WAYS, words_at, stats_at, tag, fits}.
+func nl_right(stats: Dictionary) -> Dictionary:
+	var out := _nl_words(stats)
+	var rows := stat_rows(stats).size()
+	for way in NL_WAYS:
+		out["way"] = way
+		out["lines"] = []
+		for part in out["said"]:
+			var indent := 0.0 if str(part[0]) == "" else THREAD_INDENT
+			var wrapped := Plain.lines(str(part[0]) + str(part[1]), way["kind"], NL_RIGHT_W - indent)
+			for n in wrapped.size():
+				out["lines"].append([wrapped[n], str(part[0]) if n == 0 else "", indent])
+		var named: bool = out["title"] != ""
+		out["words_at"] = 80.0 if not named else (110.0 if way["icon"] else 93.0)
+		var words_end: float = out["words_at"] + float(way["line"]) * float((out["lines"] as Array).size())
+		out["stats_at"] = maxf(NL_STATS_TOP, words_end + 5.0)
+		var end: float = out["stats_at"] + 13.0 + float(way["stat"]) * float(rows) + 6.0
+		out["tag"] = Rect2(NL_DOES.position, Vector2(NL_DOES.size.x, clampf(end, NL_DOES.end.y, NL_DOES_END) - NL_DOES.position.y))
+		out["fits"] = end <= NL_DOES_END
+		if out["fits"]:
+			break
+	return out
+
+
+## WHAT IT DOES, in words: the rune at the picked seat (or the one a thread there changes), its name, what it does and what
+## each of its threads adds; what a fitting there that does nothing says why. `said`: [[the thread's name, words], ...].
+func _nl_words(stats: Dictionary) -> Dictionary:
 	var effects: Array = stats["effects"]
 	var focus := _focus_effect(stats)
 	var seat := _focus_seat()
-	var y := 110.0
 	if focus >= 0 and focus < effects.size():
 		var e: Dictionary = effects[focus]
-		var id := str(e["id"])
-		Plain.draw_icon(root, id, Vector2(NL_RIGHT + 14.0, 93), 52)
-		var title := does_title(e)
-		var lines_title := Plain.lines(title, "bold", NL_RIGHT_W - 32.0)
-		var ty := 86.0 - 6.0 * (lines_title.size() - 1)
-		for l in lines_title:
-			Crafted.ink(root, Vector2(NL_RIGHT + 32.0, ty), str(l), "bold", _nl_ink(id))
-			ty += 13.0
-		for l in does_lines(e, NL_RIGHT_W):
-			if y > 146.0:
-				break
-			var lx := NL_RIGHT + float(l[2])
-			var thread := str(l[1])
-			if thread != "" and str(l[0]).begins_with(thread):
-				lx += Crafted.ink(root, Vector2(lx, y), thread, "text", NL_PAPER["thread"])
-				Crafted.ink(root, Vector2(lx, y), str(l[0]).substr(thread.length()), "text", Crafted.INK)
-			else:
-				Crafted.ink(root, Vector2(lx, y), str(l[0]), "text", Crafted.INK)
-			y += 12.0
-		return
+		var said := [["", SwingBuild.base_sentence(e)]]
+		for th in SwingBuild.thread_lines(e):
+			said.append(["%s:" % th["name"], " %s." % th["text"]])
+		return {"id": str(e["id"]), "dim": false, "title": does_title(e), "said": said}
 	var id_there := str(build.line[seat]) if seat >= 0 and seat < build.line.size() else ""
-	var why := ""
 	if id_there != "":
-		Plain.draw_icon(root, id_there, Vector2(NL_RIGHT + 14.0, 93), 52, Color(1, 1, 1, 0.6))
-		Crafted.ink(root, Vector2(NL_RIGHT + 32.0, 86), _name(id_there), "bold", _nl_ink(id_there))
-		why = "%s %s" % [_name(id_there), str((stats["slot_info"] as Dictionary).get(seat, {}).get("why", "does nothing here."))]
-	elif effects.is_empty():
-		why = "Nothing fitted yet. Pick a rune on the left, then a seat."
-	else:
-		why = DOES_HINT
-	y = 110.0 if id_there != "" else 80.0
-	for l in Plain.lines(why, "text", NL_RIGHT_W):
-		Crafted.ink(root, Vector2(NL_RIGHT, y), str(l), "text", Crafted.INK2)
-		y += 12.0
+		var why := "%s %s" % [_name(id_there), str((stats["slot_info"] as Dictionary).get(seat, {}).get("why", "does nothing here."))]
+		return {"id": id_there, "dim": true, "title": _name(id_there), "said": [["", why]]}
+	return {"id": "", "dim": true, "title": "", "said": [["", "Nothing fitted yet. Pick a rune on the left, then a seat." if effects.is_empty() else DOES_HINT]]}
+
+
+func _nl_does(set_out: Dictionary) -> void:
+	Crafted.ink(root, Vector2(NL_RIGHT, 66), "WHAT IT DOES", "caps", Crafted.INK2)
+	var way: Dictionary = set_out["way"]
+	var id := str(set_out["id"])
+	if id != "" and way["icon"]:
+		Plain.draw_icon(root, id, Vector2(NL_RIGHT + 14.0, 93), 52, Color(1, 1, 1, 0.6) if set_out["dim"] else Color.WHITE)
+		var title := Plain.lines(str(set_out["title"]), "bold", NL_RIGHT_W - 32.0)
+		for n in title.size():
+			Crafted.ink(root, Vector2(NL_RIGHT + 32.0, 86.0 - 6.0 * float(title.size() - 1) + 13.0 * float(n)), str(title[n]), "bold", _nl_ink(id))
+	elif id != "":
+		Crafted.ink(root, Vector2(NL_RIGHT, 77), str(set_out["title"]), "bold", _nl_ink(id))
+	var y: float = set_out["words_at"]
+	for l in set_out["lines"]:
+		var x := NL_RIGHT + float(l[2])
+		var words := str(l[0])
+		if str(l[1]) != "" and words.begins_with(str(l[1])):
+			x += Crafted.ink(root, Vector2(x, y), str(l[1]), way["kind"], NL_PAPER["thread"])
+			words = words.trim_prefix(str(l[1]))
+		Crafted.ink(root, Vector2(x, y), words, way["kind"], Crafted.INK2 if set_out["dim"] else Crafted.INK)
+		y += float(way["line"])
 
 
 const NL_STAT_NAMES := {"damage": "Damage", "speed": "Speed", "reach": "Reach", "range": "Range", "shoot_move": "Walk, shooting",
@@ -3384,15 +3383,15 @@ const NL_STAT_NAMES := {"damage": "Damage", "speed": "Speed", "reach": "Reach", 
 
 ## STATS: a row for each number, its name on the left and the number at the right (the change a pointed-at part would
 ## make before the number, green or red).
-func _nl_stats(stats: Dictionary) -> void:
+func _nl_stats(stats: Dictionary, set_out: Dictionary) -> void:
 	var with_id := _compare_id()
 	var now := stat_values(stats)
 	var then := now if with_id == "" else stat_values(stats_with(with_id))
 	var head := "STATS"
 	if with_id != "":
 		head = "THE SAME NUMBERS" if stat_changes(now, then).is_empty() else "WITH THIS PART"
-	Crafted.ink(root, Vector2(NL_RIGHT, 163), head, "caps", Crafted.INK2)
-	var y := 176.0
+	Crafted.ink(root, Vector2(NL_RIGHT, set_out["stats_at"]), head, "caps", Crafted.INK2)
+	var y: float = set_out["stats_at"] + 13.0
 	for row in stat_rows(stats):
 		var key: String = row[0]
 		var label: String = NL_STAT_NAMES.get(key, key)
@@ -3409,4 +3408,4 @@ func _nl_stats(stats: Dictionary) -> void:
 		var change := delta_text(key, d)
 		if change != "":
 			Crafted.ink(root, Vector2(NL_RIGHT + NL_RIGHT_W - w - 4.0 - Plain.width(change), y), change, "text", Crafted.GOOD if d > 0.0 else Crafted.BAD)
-		y += 13.0
+		y += float(set_out["way"]["stat"])

@@ -18,6 +18,8 @@ const Stations := preload("res://scripts/highlands/stations.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Night := preload("res://scripts/highlands/night.gd")
 const NightBats := preload("res://scripts/highlands/night_bats.gd")
+const Raids := preload("res://scripts/highlands/night_raids.gd")
+const Bat := preload("res://scripts/foes/bat.gd")
 const RareElites := preload("res://scripts/highlands/rare_elites.gd")
 const Dowsing := preload("res://scripts/highlands/dowsing.gd")
 const SitesPlan := preload("res://scripts/highlands/sites_plan.gd")
@@ -386,14 +388,155 @@ func _nib() -> void:
 
 # --- The night ----------------------------------------------------------------------------------------------------------------
 
+## Darren, 26 December: "make them swoop at you random intervals", "then ccircle you wehn not swooping".
+func _circling(flock: Array, p) -> void:
+	var gone_round := {}               # bat -> the angle it has gone round p while it was not swooping
+	var was := {}
+	var waits: Array = []
+	var since := {}
+	var far: Array = []
+	for n in 1500:
+		await physics_frame
+		for b in flock:
+			if not is_instance_valid(b) or b.dead:
+				continue
+			var off: Vector2 = b.global_position - p.global_position
+			if b.mode == "hover":
+				if since.has(b) and float(since[b]) > 1.0:
+					far.append(off.length())
+					if was.has(b):
+						gone_round[b] = float(gone_round.get(b, 0.0)) + angle_difference(float(was[b]), off.angle())
+				was[b] = off.angle()
+				since[b] = float(since.get(b, 0.0)) + 1.0 / 60.0
+			else:
+				was.erase(b)
+				if float(since.get(b, 0.0)) > 0.0:
+					waits.append(float(since[b]))
+				since[b] = 0.0
+		if n % 200 == 199:
+			night_long(flock)
+	_check(gone_round.size() == flock.size() and gone_round.values().all(func(a): return absf(a) > PI) and (gone_round.values().all(func(a): return a > 0.0) or gone_round.values().all(func(a): return a < 0.0)),
+		"between swoops they go round you, all the same way (%s of a turn)" % str(gone_round.values().map(func(a): return snappedf(a / TAU, 0.1))))
+	far.sort()
+	_check(far.size() > 100 and absf(float(far[far.size() / 2]) - Bat.CIRCLE) < 25.0, "in a wide ring (%.0f from you)" % (far[far.size() / 2] if not far.is_empty() else 0.0))
+	waits.sort()
+	_check(waits.size() >= 6 and float(waits[-1]) - float(waits[0]) > 1.5, "and swoop when it suits them, no two waits alike (%d swoops, %.1f to %.1f s apart)" % [waits.size(), waits[0], waits[-1]])
+
+
+## (The flock stays as long as a check looks at it.)
+func night_long(flock: Array) -> void:
+	for b in flock:
+		if is_instance_valid(b) and b.pack != null:
+			bats_now.left = 30.0
+
+
+var bats_now
+
+
+## A stand-in for night.gd: what night_raids.gd asks of it, and nothing else.
+class QuietNight:
+	extends RefCounted
+	const TRY_AGAIN := 6.0
+	var dark := false
+	var foes := {"on": true}
+	var bats = self
+	var clock := 0.0
+	var on_until := -1.0
+	var came: Array = []                # [when, "hounds" or "bats", when it was over]
+	var someone = "somebody"
+
+	func attacked() -> bool:
+		return clock < on_until
+
+	func hunted():
+		return someone
+
+	func howl(_p) -> bool:
+		return _start("hounds", 45.0)
+
+	func come(_p) -> bool:
+		return _start("bats", 30.0)
+
+	func _start(kind: String, lasts: float) -> bool:
+		on_until = clock + lasts
+		came.append([clock, kind, on_until])
+		return true
+
+
+## Two hundred nights of the clock alone (night_raids.gd), at the game's own numbers.
+func _nights() -> void:
+	var day := LandLight.day_len()
+	LandLight.fixed = -1.0
+	var most := 0
+	var least := 99
+	var nearest := 9999.0
+	var last := 0.0
+	var kinds := {}
+	var mixed := true
+	var starts: Array = []
+	for n in 200:
+		var q := QuietNight.new()
+		var r = Raids.new()
+		r.night = q
+		LandLight.clock = day * 0.63
+		LandLight.night = 0.25
+		while LandLight.clock > day * 0.6 and LandLight.clock < day * 0.999:
+			LandLight.tick(0.1)
+			q.clock += 0.1
+			if LandLight.dark() != q.dark:
+				q.dark = LandLight.dark()
+				if q.dark:
+					r.dusk()
+					q.set_meta("dusk", q.clock)
+			r.tick(0.1)
+		most = maxi(most, q.came.size())
+		least = mini(least, q.came.size())
+		starts.append(float(q.came[0][0]) - float(q.get_meta("dusk")) if not q.came.is_empty() else -1.0)
+		for k in q.came.size():
+			kinds[q.came[k][1]] = int(kinds.get(q.came[k][1], 0)) + 1
+			last = maxf(last, float(q.came[k][0]) - float(q.get_meta("dusk")))
+			if k > 0:
+				nearest = minf(nearest, float(q.came[k][0]) - float(q.came[k - 1][2]))
+				mixed = mixed and q.came[k][1] != q.came[k - 1][1]
+	_check(most == 2 and least >= 1, "a night has two attacks (%d at most, %d at least in 200 nights)" % [most, least])
+	_check(nearest >= 70.0 - 0.1, "never sooner than 70 s after the last was over (%.2f s, looked at ten times a second)" % nearest)
+	_check(mixed and absf(float(int(kinds["bats"]) - int(kinds["hounds"]))) < 60.0, "hounds and bats take turns (%s)" % str(kinds))
+	starts.sort()
+	_check(float(starts[0]) >= 25.0 and float(starts[-1]) <= 51.0, "the first comes %.0f to %.0f s into the dark" % [starts[0], starts[-1]])
+	_check(last < 0.3125 * day - Raids.LATE + 1.0, "none sets out just before dawn (the last %.0f s into the dark)" % last)
+	# Nobody out on the land: none comes, and none is used up.
+	var q := QuietNight.new()
+	var r = Raids.new()
+	r.night = q
+	q.dark = true
+	q.someone = null
+	LandLight.fixed = 1.0
+	r.dusk()
+	for n in 1200:
+		q.clock += 0.1
+		r.tick(0.1)
+	_check(q.came.is_empty() and r.left == 2, "with everybody at home there is none, and none is used up")
+	q.someone = "somebody"
+	for n in 70:
+		q.clock += 0.1
+		r.tick(0.1)
+	_check(q.came.size() == 1, "it comes once somebody is out there again")
+
+
 func _night() -> void:
 	var g = _game(WORLD, 1, true)
 	await _frames(4)
 	var night = g.night
 	var bats = night.bats
+	bats_now = bats
 	var p = g.players[0]
-	Night.PROWL_EVERY = 0.0
-	NightBats.FIRST = 0.3
+	var first := Raids.FIRST
+	var apart := Raids.APART
+	Raids.HOUNDS = 0
+	Raids.FIRST = 0.3
+	Raids.APART = 0.3
+	Raids.LOOSE = 0.0
+	Raids.MOST = 9
 	var mouth := Vector2(g.map.mouth) * TILE
 	_check(night.pack_size(mouth) == 4 and night.pack_size(mouth + Vector2(160.0 * TILE, 0)) == 5, "four hounds hunt together at night, five far out")
 	_stand(p, mouth + Vector2(0, 90))
@@ -419,27 +562,29 @@ func _night() -> void:
 		var hp: float = p.hp
 		got = await _until(func(): return p.hp < hp, 1200)
 		_check(got >= 0, "they swoop and nip (%d ticks)" % got)
+		await _circling(flock, p)
+		_check(flock.all(func(b): return is_instance_valid(b) and b.max_hp == Bat.NIGHT_HP and b.show_bar), "a night bat has %d health and a bar for it" % int(Bat.NIGHT_HP))
 		for b in flock:
 			if is_instance_valid(b) and not b.dead:
-				b.take_hit(99.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+				b.take_hit(Bat.NIGHT_HP, Vector2.RIGHT, 0.0, false, Color.WHITE)
 		await _frames(10)
-		_check(bats.pack == null and not g.foes.packs.has(NightBats.KEY) and g.loot.purses[0].memory == memory, "a blow kills one, and they leave nothing behind")
-	NightBats.EVERY = 0.5
-	bats.wait = 0.2
+		_check(bats.pack == null and not g.foes.packs.has(NightBats.KEY) and g.loot.purses[0].memory == memory, "killed, they leave nothing behind")
 	got = await _until(func(): return bats.pack != null, 900)
 	_check(got >= 0, "more come later")
 	LandLight.fixed = 0.0
 	await _frames(6)
 	_check(bats.pack == null and get_nodes_in_group("bats").all(func(b): return b.leaving or b.dead), "at dawn they are gone")
 	LandLight.fixed = 1.0
-	bats.wait = 0.2
 	await _until(func(): return bats.pack != null, 900)
 	_stand(p, mouth + Vector2(0, 90))
 	await _frames(6)
 	_check(bats.pack == null, "and when you are home")
-	NightBats.EVERY = 60.0
-	NightBats.FIRST = 40.0
-	Night.PROWL_EVERY = 75.0
+	Raids.HOUNDS = 1
+	Raids.FIRST = first
+	Raids.APART = apart
+	Raids.LOOSE = 25.0
+	Raids.MOST = 2
+	_nights()
 	# Round the fires: the same goblin, the same dice, by day and in the dark.
 	var foe = null
 	for i in g.foes.plan.size():

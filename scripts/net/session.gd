@@ -428,22 +428,6 @@ func stuck() -> bool:
 	return not hosting and not linked and rounds > 0
 
 
-## What kind of network an address like 192.168.1.20 belongs to, for the lobby.
-static func describe(ip: String) -> String:
-	var p := ip.split(".")
-	var a := int(p[0])
-	var b := int(p[1]) if p.size() > 1 else 0
-	if a == 100 and b >= 64 and b <= 127:
-		return "Tailscale"
-	if a == 26:
-		return "Radmin VPN"
-	if a == 25:
-		return "Hamachi"
-	if PortOpener.is_private(ip):
-		return "same Wi-Fi or network"
-	return "internet"
-
-
 # --- The handshake ----------------------------------------------------------------
 
 ## A fingerprint of everything that decides how the game plays: every script and
@@ -992,7 +976,7 @@ func _ease() -> void:
 static func _echo(b: PackedByteArray) -> PackedByteArray:
 	var out := b.slice(0, INPUT_BYTES)
 	out[0] &= 1 | 16
-	out[13] &= 1 | 4 | 16
+	out[13] &= 1 | 4 | 16 | 64 | 128
 	out[14] = 0
 	return out
 
@@ -1020,7 +1004,7 @@ func menu_open() -> bool:
 ##   bytes 3-4   right stick the same way
 ##   bytes 5-12  the mouse, as an offset from the player (two 32-bit floats)
 ##   byte 13     the ability buttons: 1 first held, 2 first pressed, 4 second held,
-##               8 second pressed, 16 third held, 32 third pressed
+##               8 second pressed, 16 third held, 32 third pressed; 64 use held, 128 dodge held
 ##   byte 14     the Highlands' equipment bar: 1 next, 2 the one before, 4 the weapon, 8 the thing held last,
 ##               and times 16 the slot picked with a number key (1 to 8, 0 none)
 ##   then, if bit 32 is set, the menu choices made since the last tick
@@ -1041,6 +1025,10 @@ func _sample() -> PackedByteArray:
 				ability |= 1 << (k * 2)
 			if local.ability_pressed[k]:
 				ability |= 2 << (k * 2)
+		if local.interact_held:
+			ability |= 64
+		if local.dash_held:
+			ability |= 128
 		if _need_release:
 			# The click or button that closed a menu shouldn't also swing or dodge.
 			pressed = [false, false, false]
@@ -1100,6 +1088,8 @@ func _apply(i: int, b: PackedByteArray) -> void:
 	inp.aim_offset = Vector2(b.decode_float(5), b.decode_float(9))
 	inp.ability_held = [b[13] & 1 != 0, b[13] & 4 != 0, b[13] & 16 != 0]
 	inp.ability_pressed = [b[13] & 2 != 0, b[13] & 8 != 0, b[13] & 32 != 0]
+	inp.interact_held = b[13] & 64 != 0
+	inp.dash_held = b[13] & 128 != 0
 	inp.tool_next_pressed = b[14] & 1 != 0
 	inp.tool_prev_pressed = b[14] & 2 != 0
 	inp.weapon_pressed = b[14] & 4 != 0

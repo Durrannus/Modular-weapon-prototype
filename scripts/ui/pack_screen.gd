@@ -77,7 +77,7 @@ extends CanvasLayer
 ## screen has not left where it was: it moves only when it is put down somewhere it fits, so nothing can be lost
 ## by closing the screen.
 
-signal closed(i: int)
+signal closed(i: int, alone: bool)      # (alone: only player i was held by it, the game went on)
 
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
@@ -157,6 +157,8 @@ const N_WORN := 32.0             # a worn piece's well on the Character page
 static var SATCHEL := true       # a switch, not in the lab: false is version 135's INVENTORY page
 const SAT := "ui/satchel/"       # the kit's pieces (tools/new_art/cut_menus3.py) ...
 const SAT_BOOK := "ui/satchel/layout.json"     # ... and where each goes, in the 640 x 360 view
+const CHEST_SAT := "ui/chest/"                  # the open chest's pieces and places, of the same kit (version 166)
+const CHEST_BOOK := "ui/chest/layout.json"
 const SAT_INK := Color8(52, 36, 30)            # dark ink on the tag's paper ...
 const SAT_INK2 := Color8(110, 84, 60)          # ... and the paler ink of its labels
 const SAT_COUNT := Color8(60, 40, 16)          # the count on the brass plate
@@ -175,7 +177,8 @@ const SAT_PROMPT_H := 15.0              # how tall a button's picture is
 const SAT_NOTE_FOOT := 294.0                   # a note on what was just done ends here, at the tag's foot
 # The buttons' words, shorter for the column at the right (it is 84 dots wide). A pair: [not yet, already].
 const SAT_WORDS := {"wear or take off": ["wear", "take off"], "on or off the bar": ["on the bar", "off the bar"],
-	"take off the bar": "off the bar", "into that slot": "its slot"}
+	"take off the bar": "off the bar", "into that slot": "its slot", "put it in the chest": "put in",
+	"take everything": "take all"}
 const FIXED_SLOTS := "Slot 1 is your weapon, 2 to 4 the tools."     # (version 96: they keep their places on the bar)
 const BAR_TEXT := {"potion": "Pick its slot and attack to drink it: it gives back\nsome of your health."}     # what a thing on the bar says in the foot (how it is used; broken as the mock-up breaks it)
 
@@ -209,6 +212,7 @@ var views: Array = []
 var t := 0.0
 var stick_ready := {}
 var root: Control
+var foot: Array = []             # the buttons' words on the screen now, for the mouse (Plain.foot's rows, version 166)
 
 
 func _ready() -> void:
@@ -244,22 +248,48 @@ func can_open(i: int) -> bool:
 	return allowed and not Net.screen_up(get_tree())
 
 
-func open(i: int) -> bool:
+## Has an inventory of ours stopped the game? An open chest never does, alone or not (Darren, 26 December 2026: "game doesn't
+## pause when u open chest I noticed it did, wouldn't work multiplayer"): the land goes on, whoever has it open stands still
+## (highlands.gd `_hold_still`), and a hit shuts it (`_look_up`). The inventory by itself still stops a game played alone.
+var stops := false
+
+func _settle() -> void:
+	var want: bool = not Net.online() and views.any(func(v): return v.open and v.chest < 0)
+	if want != stops:
+		stops = want
+		Net.pause(get_tree(), want)
+
+
+## How dark the land is behind the open satchel, as a share of the kit's dark: all of it while the land stands still, less
+## while it goes on (an open chest; online always), so that you see who comes (Claude's; lab).
+static var LIVE_DARK := 0.45
+
+func _dark() -> float:
+	return 1.0 if stops else LIVE_DARK
+
+
+## Does an open one cover the land for everybody looking at this screen? Not a chest while a friend here plays on beside it.
+func covers() -> bool:
+	return any_open() and (stops or not _shared())
+
+
+## Opens player i's screen: their inventory, or with `chest` that chest beside it (`open_chest`).
+func open(i: int, chest := -1) -> bool:
 	if is_open(i) or not can_open(i):
 		return false
 	var v: View = views[i]
-	if not any_open():
-		Net.pause(get_tree(), true)
 	v.open = true
+	v.chest = chest
+	_settle()
 	_redraw_hud()
-	v.side = 0
+	v.side = 0 if chest < 0 else 1
+	v.cslot = 0
 	v.page = 0                   # (it always opens on the inventory: the Character page is one press away)
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cell = Vector2i.ZERO
 	v.held = {}
 	v.note = ""
 	v.opened_at = t
-	v.chest = -1
 	v.shut_at = -1.0
 	root.visible = true
 	Sfx.play(self, "click", -10.0, 0.8)
@@ -275,14 +305,7 @@ func open_chest(i: int, k: int) -> bool:
 		return true
 	if is_open(i):
 		close(i)
-	if not open(i):
-		return Net.online()
-	var v: View = views[i]
-	v.chest = k
-	v.side = 1
-	v.cslot = 0
-	_redraw_hud()                # (a chest's screen is not the satchel: the bottom bars are back)
-	return true
+	return open(i, k) or Net.online()
 
 
 ## Is player i's screen open on a chest?
@@ -295,21 +318,22 @@ func close(i: int) -> void:
 		return
 	var v: View = views[i]
 	v.open = false
-	_redraw_hud()
 	v.held = {}
 	v.chest = -1
 	v.shut_at = -1.0
+	var alone := not stops       # (the others played on meanwhile)
+	_settle()
+	_redraw_hud()
 	Sfx.play(self, "click", -14.0, 0.7)
-	if not any_open():
-		root.visible = false
-		Net.pause(get_tree(), false)
-	closed.emit(i)
+	root.visible = any_open()
+	closed.emit(i, alone)
 
 
 ## The chests' plate on the play screen (loot.gd) leaves the Warhorn's pieces off while the inventory is open (version
 ## 98): it is drawn again now, though the game stands still.
 func _redraw_hud() -> void:
 	Hud.belt_up = belt_up()
+	Hud.belt_dark = _dark()
 	if loot != null and "panel" in loot and loot.panel != null:
 		loot.panel.queue_redraw()
 	# (Version 135: the world dims under the HUD while it is open, and the game is paused, so it is all drawn again.)
@@ -413,6 +437,8 @@ static func bar_limit() -> float:
 
 ## Is player i's equipment bar lit under their open screen (it is unless the panel reaches down over it)?
 func bar_lit(i: int) -> bool:
+	if chest_look(i):
+		return false             # (no bar with a chest open: nothing goes to it from here)
 	if satchel_look(i):
 		return is_open(i)        # (the belt is always there, under the tallest bag too)
 	return _bar_there() and is_open(i) and plate(i).end.y <= bar_limit()
@@ -463,9 +489,36 @@ func satchel_look(i: int) -> bool:
 	return v.chest < 0 and v.page == 0 and not _sat_bag(i).is_empty() and not _sat_pouch(i).is_empty()
 
 
-## Is the satchel's belt on the screen, in place of the HUD's two bottom bars?
+# --- The open chest in the satchel look (version 166) --------------------------------------------
+
+## The kit's picture of player i's open chest and where all of it goes (a found chest's 4 by 2 pockets, 5 by 4 for one
+## put down at the base); {} if it has none of that size.
+func _sat_chest(i: int) -> Dictionary:
+	var size := _grid(i)
+	return Art.json(CHEST_BOOK).get("chests", {}).get("%dx%d" % [size.x, size.y], {})
+
+
+## Is player i's screen drawn as the open satchel beside an open chest now? (Darren, 26 December, of version 164:
+## "opening chests uses old menu for transferring to inventory".)
+func chest_look(i: int) -> bool:
+	if not SATCHEL or loot == null or i < 0 or i >= views.size() or not plain():
+		return false
+	return (views[i] as View).chest >= 0 and not _sat_bag(i).is_empty() and not _sat_chest(i).is_empty()
+
+
+## A place of the chest's book: [left, top, right, bottom], or for the brass plate [left, top, wide, high].
+static func _book_box(a: Array, sized := false) -> Rect2:
+	return Rect2(float(a[0]), float(a[1]), float(a[2]) - (0.0 if sized else float(a[0])), float(a[3]) - (0.0 if sized else float(a[1])))
+
+
+## The "take all" plate under the chest: a button for the mouse too.
+func take_all_rect(i: int) -> Rect2:
+	return _book_box(_sat_chest(i).get("take_all", {}).get("rect", [0, 0, 0, 0]), true)
+
+
+## Is the satchel or an open chest on the screen, in place of the HUD's top left and its two bottom bars?
 func belt_up() -> bool:
-	return is_open(Hud.lead()) and satchel_look(Hud.lead())
+	return is_open(Hud.lead()) and (satchel_look(Hud.lead()) or chest_look(Hud.lead()))
 
 
 ## A slot's own box inside a belt loop (the loop is taller: the slot sits in its middle, as the kit centres a tool).
@@ -484,7 +537,7 @@ func title_of(i: int) -> String:
 
 ## Where inventory slot n of player i is drawn.
 func slot_rect(i: int, n: int) -> Rect2:
-	if satchel_look(i):
+	if satchel_look(i) or chest_look(i):
 		var pockets: Array = _sat_bag(i).get("pockets", [])
 		if n >= 0 and n < pockets.size():
 			return _sat_rect(pockets[n])
@@ -510,6 +563,10 @@ func cell_rect(i: int, c: Vector2i) -> Rect2:
 
 ## Where slot n of the open chest's inventory is drawn on player i's screen.
 func chest_rect(i: int, n: int) -> Rect2:
+	if chest_look(i):
+		var pockets: Array = _sat_chest(i).get("pockets", [])
+		if n >= 0 and n < pockets.size():
+			return _book_box(pockets[n])
 	var r := plate(i)
 	var cols := _grid(i).x
 	if plain():
@@ -525,7 +582,7 @@ func right_x(i: int) -> float:
 
 ## The no-plates look: the item card, at the right of the screen (on the Character page none: the page says it all).
 func card_rect(i: int) -> Rect2:
-	if satchel_look(i):
+	if satchel_look(i) or chest_look(i):
 		return _sat_rect(sat_book().get("tag", {}).get("card_area", [30, 72, 160, 300]))      # (the paper tag)
 	var v: View = views[i]
 	var r := plate(i)
@@ -630,6 +687,12 @@ func told_top(i: int) -> float:
 	return worn_top(i) + 13.0 + N_WORN + 13.0
 
 
+## Is the thing under the cursor named there? Not the weapon: the page's own heading says what it is and whether it is in
+## hand, and a second "Tin Broadsword in hand" under the boots read as a line left behind (version 165).
+func told_named(i: int) -> bool:
+	return not under_cursor(i).has("weapon") and str(foot_of(i)["name"]) != ""
+
+
 ## How far apart the two rows of worn places are: 37 (a well and its place's name under it, and a gap), closer when
 ## many fitted lines have pushed them down.
 func worn_step(i: int) -> float:
@@ -704,14 +767,14 @@ func stat_groups(i: int) -> Array:
 	# number: SwingBuild.DAMAGE_SHARE; the forge says the same).
 	var arm: Array = []
 	arm.append(["Damage", "none" if bare else _plain(float(w.get("damage", 0.0)))])
-	arm.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * 100.0)])
+	arm.append(["Attack speed", "none" if bare else "%d%%" % roundi(float(w.get("speed", 1.0)) * (1.0 + float(p._gift("quicker"))) * 100.0)])
 	var kind := str(w.get("weapon", "sword"))
 	if kind == "bow" or kind == "staff":
 		var far: float = float(w.get("range", SwingBuild.BOW_RANGE if kind == "bow" else SwingBuild.STAFF_RANGE)) / SwingBuild.BOW_RANGE
 		arm.append(["Range", "none" if bare else "%d%%" % roundi(far * 100.0)])
 	else:
 		arm.append(["Reach", "none" if bare else "%d%%" % roundi(float(w.get("reach", 1.0)) * 100.0)])
-	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi((float(w.get("crit", 0.0)) + float(gear.gift(p, "crit"))) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
+	arm.append(["Crit", "none" if bare else "%d%%, hits x%s" % [roundi((float(w.get("crit", 0.0)) + float(p._gift("crit"))) * 100.0), _plain(float(w.get("crit_damage", 1.0)))]])
 	var journey: Array = []
 	var levels = game.get("levels") if game != null else null
 	if levels != null:
@@ -748,14 +811,6 @@ func stat(i: int, name: String) -> String:
 
 static func _plain(n: float) -> String:
 	return ("%d" % roundi(n)) if is_equal_approx(n, roundf(n)) else ("%.1f" % (roundf(n * 10.0) / 10.0))
-
-
-## The weapon player i holds (or has taken off): its head's picture, and its name.
-func _weapon_icon(i: int) -> Texture2D:
-	var b = game.builds[i] if game != null and i < game.builds.size() else null
-	if b == null:
-		return null
-	return SwordArt.icon(b.blade)
 
 
 func _weapon_name(i: int) -> String:
@@ -1479,7 +1534,9 @@ func _input(event: InputEvent) -> void:
 	if Net.hold(self, event):          # (online, while the last press is on its way: this one comes after it)
 		get_viewport().set_input_as_handled()
 		return
-	# While anybody's is open the game is stopped, and no press goes on to anything behind (the pause menu).
+	# No press of whoever has theirs open goes on to anything behind (the pause menu), and nobody's while the game is stopped.
+	if not is_open(i) and not stops:
+		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 	if not is_open(i):
@@ -1541,21 +1598,46 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER: flip(i)
 			JOY_BUTTON_BACK: drop(i)
 	elif event is InputEventMouseButton:
-		var b := (event as InputEventMouseButton).button_index
-		if b == MOUSE_BUTTON_LEFT and v.chest < 0:
-			for n in PAGES.size():
-				if tab_rect(i, n).has_point(root.get_local_mouse_position()):
-					flip(i, n)
-					return
-		if not _point(i, root.get_local_mouse_position()):
+		_click(i, (event as InputEventMouseButton).button_index, root.get_local_mouse_position())
+
+
+## A mouse button on player i's screen: a tab, the chest's "take all" plate, one of the buttons' words, else what is in
+## the slot under it.
+func _click(i: int, b: int, m: Vector2) -> void:
+	var v: View = views[i]
+	if b == MOUSE_BUTTON_LEFT:
+		for n in PAGES.size() if v.chest < 0 else 0:
+			if tab_rect(i, n).has_point(m):
+				flip(i, n)
+				return
+		if chest_look(i) and take_all_rect(i).has_point(m):
+			quick(i)
 			return
-		if b == MOUSE_BUTTON_LEFT:
-			press(i)
-		elif b == MOUSE_BUTTON_RIGHT:
-			if v.held.is_empty():
-				quick(i)
-			else:
-				turn(i)
+		var word := Plain.foot_at(foot, m) if plain() else []
+		if not word.is_empty():
+			_foot_press(i, word)
+			return
+	if not _point(i, m):
+		return
+	if b == MOUSE_BUTTON_LEFT:
+		press(i)
+	elif b == MOUSE_BUTTON_RIGHT:
+		if v.held.is_empty():
+			quick(i)
+		else:
+			turn(i)
+
+
+## One of the buttons' words was clicked (version 166): what its button does.
+func _foot_press(i: int, word: Array) -> void:
+	match str(word[1]) if str(word[1]) != "" else str(word[2]).get_slice(":", 0):
+		"e", "pad_a": press(i)
+		"r", "pad_x": turn(i)
+		"q", "pad_y": quick(i)
+		"c", "pad_lb", "pad_rb": flip(i)
+		"key:G", "pad_select": drop(i)
+		"esc", "pad_b": back(i)
+		"tab", "Tab": close(i)
 
 
 ## The mouse is at `m`: the cursor of player i goes to the slot or the cell under it. False if it is over neither.
@@ -1659,8 +1741,12 @@ func _draw_screen() -> void:
 	if plain():
 		# (The world is dimmed under the HUD by its dimmer; the bar stays lit there, where it is.)
 		var pv: View = views[me]
+		foot = []
 		if pv.open and satchel_look(me):
 			_draw_sat(me)
+			return
+		if pv.open and chest_look(me):
+			_draw_chest_look(me)
 			return
 		if pv.open:
 			if pv.side == 2 and bar_reach(me):
@@ -1670,7 +1756,8 @@ func _draw_screen() -> void:
 				Plain.cursor(root, bslot)
 			_draw_plain(me)
 		return
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
+	if covers():
+		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
 	# One player: the equipment bar stays lit, where it is, under the open screen (version 92).
 	if views.size() > 0 and bar_lit(me):
 		var v: View = views[me]
@@ -1791,8 +1878,8 @@ func _draw_plain(i: int) -> void:
 	if t < v.note_until and v.note != "":
 		Plain.text(root, Vector2(bx, fy - 14.0), v.note, "text", AMBER)
 	var hints := hints_of(i)
-	Plain.prompts(root, Vector2(bx, fy), _prompt_items(str(hints[0]) + ("     " + drop_hint(i) if drop_hint(i) != "" and str(hints[0]) != "" else ""), pad))
-	Plain.prompts(root, Vector2(bx, fy + 15.0), _prompt_items(str(hints[1]), pad))
+	foot = Plain.foot(root, Vector2(bx, fy), _prompt_items(str(hints[0]) + ("     " + drop_hint(i) if drop_hint(i) != "" and str(hints[0]) != "" else ""), pad))
+	foot += Plain.foot(root, Vector2(bx, fy + 15.0), _prompt_items(str(hints[1]), pad))
 
 
 ## A stack in a slot of the no-plates look: its rarity's glow under its picture, how many in the corner.
@@ -1824,6 +1911,10 @@ func _draw_plain_thing(id: String, n: int, sr: Rect2, tint := Color.WHITE, pocke
 			# (the satchel look: at the pocket's bottom right, on its leather lip)
 			Plain.text(root, Vector2(pocket.position.x, pocket.end.y - 11.0), str(n), "small", Color(Plain.CREAM, tint.a), HORIZONTAL_ALIGNMENT_RIGHT, pocket.size.x - 2.5)
 		else:
+			if icon != null and icon.get_height() > 16:
+				# (a picture as big as its pocket reaches under the number: a soft dark behind it)
+				var wide := Plain.width(str(n), "small")
+				root.draw_rect(Rect2(sr.end.x - 3.0 - wide, sr.end.y - 8.5, wide + 2.0, 8.0), Color(0.08, 0.06, 0.07, 0.6 * tint.a))
 			Plain.text(root, Vector2(sr.position.x, sr.end.y - 9.5), str(n), "small", Color(Plain.CREAM, tint.a), HORIZONTAL_ALIGNMENT_RIGHT, sr.size.x - 2.0)
 
 
@@ -1929,37 +2020,14 @@ func _sat_cursor(r: Rect2) -> void:
 func _draw_sat(i: int) -> void:
 	var v: View = views[i]
 	var pad: bool = players[i].input.on_pad()
-	var bag := _bag(i)
 	var book := sat_book()
-	var bk := _sat_bag(i)
 	var pouch := _sat_pouch(i)
 	# The dark toward the screen's edges, then the kit's four pieces in its order: bag, pouch, tag, belt.
-	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false)
-	for piece in [bk, pouch, book.get("tag", {}), book.get("belt", {})]:
-		var tex := Art.texture(SAT + str((piece as Dictionary).get("file", "")).get_file())
-		if tex != null:
-			root.draw_texture(tex, Vector2(float(piece.get("x", 0)), float(piece.get("y", 0))))
+	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
+	for piece in [_sat_bag(i), pouch, book.get("tag", {}), book.get("belt", {})]:
+		_draw_kit(SAT, piece)
 	Plain.tabs(root, tabs_at(i), PAGES, v.page, pad)
-	# How full the bag is, on the brass plate on its flap.
-	var count_at: Array = book.get("count_text_centre", [286, 48])
-	Plain.text(root, Vector2(float(count_at[0]) - 40.0, float(count_at[1]) + 2.0), "%d / %d" % [bag.slots.size(), bag.cap()], "text",
-			SAT_COUNT if bag.slots.size() < bag.cap() else SAT_FULL, HORIZONTAL_ALIGNMENT_CENTER, 80.0, false)
-	# What is in the pockets: each thing's picture in the pocket's open part, how many on its leather lip.
-	var icon_y := float(bk.get("icon_centre_y_in_pocket", 12))
-	for n in _slots(i):
-		var sr := slot_rect(i, n)
-		if n >= bag.cap():
-			Plain.box(root, sr, 8, Color(0.3, 0.05, 0.05, 0.45), Color(1, 0.4, 0.4, 0.35))      # past the last slot
-		var got := in_slot(i, n)
-		if got.is_empty():
-			continue
-		var id := str(got[0])
-		var lifted: bool = not v.held.is_empty() and str(v.held["from"]) == "bag" and v.held["id"] == id and n == _first_slot_of(i, id)
-		var box := Rect2(floorf(sr.get_center().x) - 12.0, sr.position.y + icon_y - 12.0, 24.0, 24.0)
-		_draw_plain_thing(id, int(got[1]), box, Color(1, 1, 1, 0.3) if lifted else Color.WHITE, sr)
-		var on: int = tools.hotbar_slot(i, id) if _for_hotbar(id) else -1
-		if on >= 0:
-			Plain.text(root, sr.position + Vector2(2.0, 0.5), str(on + 1), "small", AMBER)      # which slot of the bar it is in
+	_draw_sat_bag(i)
 	# The pouch: the satchel's name over it, and under it what it is for.
 	var sat: int = gear.satchel_now(i)
 	var title: Array = pouch.get("title_centre", [454, 99])
@@ -1983,12 +2051,108 @@ func _draw_sat(i: int) -> void:
 	# What is worn in the pouch, what is in hand, and the cursor in the bag or the pouch: as the no-plates look.
 	_draw_plain_satchel(i)
 	_draw_tag(i)
-	# The buttons, in a column at the right, clear of the biggest pouch.
-	var col: Array = book.get("prompts_column", [556, 235, 17])
+	_draw_sat_prompts(i)
+
+
+## A piece of a kit, at its own place in the view.
+func _draw_kit(from: String, piece: Dictionary) -> void:
+	var tex := Art.texture(from + str(piece.get("file", "")).get_file())
+	if tex != null:
+		root.draw_texture(tex, Vector2(float(piece.get("x", 0)), float(piece.get("y", 0))))
+
+
+## What is in the open bag: how full it is on the brass plate on its flap, and each pocket's thing.
+func _draw_sat_bag(i: int) -> void:
+	var v: View = views[i]
+	var bag := _bag(i)
+	var bk := _sat_bag(i)
+	var count_at: Array = sat_book().get("count_text_centre", [286, 48])
+	Plain.text(root, Vector2(float(count_at[0]) - 40.0, float(count_at[1]) + 2.0), "%d / %d" % [bag.slots.size(), bag.cap()], "text",
+			SAT_COUNT if bag.slots.size() < bag.cap() else SAT_FULL, HORIZONTAL_ALIGNMENT_CENTER, 80.0, false)
+	# What is in the pockets: each thing's picture in the pocket's open part, how many on its leather lip.
+	var icon_y := float(bk.get("icon_centre_y_in_pocket", 12))
+	for n in _slots(i):
+		var sr := slot_rect(i, n)
+		if n >= bag.cap():
+			Plain.box(root, sr, 8, Color(0.3, 0.05, 0.05, 0.45), Color(1, 0.4, 0.4, 0.35))      # past the last slot
+		var got := in_slot(i, n)
+		if got.is_empty():
+			continue
+		var id := str(got[0])
+		var lifted: bool = not v.held.is_empty() and str(v.held["from"]) == "bag" and v.held["id"] == id and n == _first_slot_of(i, id)
+		var box := Rect2(floorf(sr.get_center().x) - 12.0, sr.position.y + icon_y - 12.0, 24.0, 24.0)
+		_draw_plain_thing(id, int(got[1]), box, Color(1, 1, 1, 0.3) if lifted else Color.WHITE, sr)
+		var on: int = tools.hotbar_slot(i, id) if _for_hotbar(id) else -1
+		if on >= 0:
+			Plain.text(root, sr.position + Vector2(2.0, 0.5), str(on + 1), "small", AMBER)      # which slot of the bar it is in
+
+
+## The open chest beside the open bag (version 166, the menus thread's kit build-kit-chest; a stand-in until there is
+## proper art): bag, chest, its brass plate, the paper tag, then the things and the words. No pouch, belt or tabs.
+func _draw_chest_look(i: int) -> void:
+	var v: View = views[i]
+	var pad: bool = players[i].input.on_pad()
+	var bk := _sat_chest(i)
+	var book := Art.json(CHEST_BOOK)
+	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
+	_draw_kit(SAT, _sat_bag(i))
+	_draw_kit(CHEST_SAT, bk)
+	var brass := take_all_rect(i)
+	var plate_is := {"file": book.get("take_all_piece", {}).get("file", ""), "x": brass.position.x, "y": brass.position.y}
+	_draw_kit(CHEST_SAT, plate_is)
+	_draw_kit(SAT, sat_book().get("tag", {}))
+	_draw_sat_bag(i)
+	# Whose chest it is, over its lid, and what to do with it.
+	var share: Array = loot.left_in(v.chest, i)
+	var mid: Array = bk.get("title_centre", [474, 80])
+	var room := float(bk.get("note_width", 150))
+	var x := float(mid[0]) - room * 0.5
+	var name := "YOUR CHEST" if in_store(i) else "CHEST"
+	Plain.text(root, Vector2(x, float(bk.get("second_line_top", 84)) - 10.0), name, "caps" if Plain.width(name, "caps") <= room else "small", Plain.HEAD, HORIZONTAL_ALIGNMENT_CENTER, room)
+	var says := "put in, take out" if in_store(i) else ("take what you want" if not share.is_empty() else "empty")
+	Plain.text(root, Vector2(x, float(bk.get("second_line_top", 84))), says, "small", Plain.DIM, HORIZONTAL_ALIGNMENT_CENTER, room)
+	for n in mini(share.size(), _grid(i).x * _grid(i).y):
+		_draw_plain_thing(str(share[n][0]), int(share[n][1]), chest_rect(i, n))
+	_sat_cursor(chest_rect(i, v.cslot) if v.side == 1 else slot_rect(i, v.slot))
+	_draw_take_all(brass, pad)
+	_draw_tag(i)
+	# News of the last press, under the brass plate.
+	if t < v.note_until and v.note != "":
+		var at: Array = bk.get("note_centre_top", [474, 254])
+		var said := chest_news(v.note, room)
+		for n in said[1].size():
+			Plain.text(root, Vector2(x, float(at[1]) + 12.0 * float(n)), str(said[1][n]), str(said[0]), Plain.SEL, HORIZONTAL_ALIGNMENT_CENTER, room)
+	var under := _draw_sat_prompts(i)
+	for n in 2:
+		Plain.text(root, under + Vector2(0.0, 5.0 + 9.0 * float(n)), ["left / right:", "bag or chest"][n], "small", Plain.DIM)
+
+
+## A line of news under the chest's plate, two lines at most ("small" letters when it is longer): [letters, lines].
+static func chest_news(note: String, room: float) -> Array:
+	var said := Plain.lines(note, "text", room)
+	return ["text", said] if said.size() <= 2 else ["small", Plain.lines(note, "small", room).slice(0, 2)]
+
+
+## The words on the brass plate: the button (or the key) and "take all", lit under the mouse.
+func _draw_take_all(brass: Rect2, pad: bool) -> void:
+	if brass.has_point(root.get_local_mouse_position()):
+		Plain.box(root, brass.grow(-1.0), 4, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0))
+	var x := brass.position.x + 6.0
+	if pad:
+		x += Plain.prompt_mid(root, "pad_y", Vector2(x + 7.0, brass.get_center().y)) + 5.0
+	else:
+		x += Plain.text(root, Vector2(x + 1.0, brass.position.y + 3.0), "Q", "bold", SAT_COUNT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false) + 5.0
+	Plain.text(root, Vector2(x, brass.position.y + 3.0), "take all", "text", SAT_COUNT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, false)
+
+
+## The buttons, in a column at the right, clear of the biggest pouch, each to be clicked as well. Where the next would go.
+func _draw_sat_prompts(i: int) -> Vector2:
+	var col: Array = sat_book().get("prompts_column", [556, 235, 17])
 	var rows := sat_prompts(i)
 	var top := sat_prompts_top(rows.size())
 	for n in rows.size():
-		Plain.prompts(root, Vector2(float(col[0]), top + float(col[2]) * float(n)), rows[n])
+		foot += Plain.foot(root, Vector2(float(col[0]), top + float(col[2]) * float(n)), rows[n])
+	return Vector2(float(col[0]), top + float(col[2]) * float(rows.size()))
 
 
 ## Where a column of so many buttons starts: the kit's place, or higher when there are so many that the last would
@@ -2016,7 +2180,7 @@ func sat_prompts(i: int) -> Array:
 				rows.append(_prompt_items(str(part), pad))
 				continue
 			var words := str(bits[1])
-			if words == "character":
+			if words == "character" or (words == "take everything" and chest_look(i)):      # (its tab, its plate, say so)
 				continue
 			var short = SAT_WORDS.get(words, words)
 			if short is Array:
@@ -2030,13 +2194,20 @@ func sat_prompts(i: int) -> Array:
 
 ## The paper tag, the satchel look's item card: what the cursor is on in a dark round ringed in its rarity's colour,
 ## its name, what kind of thing it is, its numbers and what it does, in dark ink with no shadows; at its foot, for a
-## moment, a note on what was just done.
+## moment, a note on what was just done (with a chest open that stands under the chest, and the foot says whether the
+## thing is in it).
 func _draw_tag(i: int) -> void:
 	var v: View = views[i]
 	var c := card_of(i)
 	var room := SAT_RIGHT - SAT_LEFT
 	var floor_y := SAT_NOTE_FOOT
-	if t < v.note_until and v.note != "":
+	if v.chest >= 0 and v.side == 1 and str(c["name"]) != "":
+		var at: Array = Art.json(CHEST_BOOK).get("in_the_chest_line_centre", [95, 284])
+		floor_y = float(at[1]) - 4.0
+		Plain.text(root, Vector2(SAT_LEFT, floor_y), "In the chest", "small", SAT_INK2, HORIZONTAL_ALIGNMENT_CENTER, room, false)
+		if str(c["kind"]) == "in the chest":
+			c["kind"] = ""
+	elif v.chest < 0 and t < v.note_until and v.note != "":
 		var noted := Plain.lines(v.note, "text", room)
 		floor_y = SAT_NOTE_FOOT - 12.0 * float(noted.size()) - 4.0
 		root.draw_rect(Rect2(SAT_LEFT, floor_y, room, 1.0), Color(SAT_INK2, 0.55))
@@ -2115,7 +2286,7 @@ func card_of(i: int) -> Dictionary:
 	var told := foot_of(i)
 	var id := str(u.get("id", ""))
 	var out := {"id": id, "name": str(told["name"]), "rare": Rarity.of(id) if id != "" else "", "kind": str(told["state"]),
-		"rows": [], "after": str(told["text"]), "fx": false}
+		"rows": [], "after": str(told["text"]).replace("\n", " "), "fx": false}
 	if str(out["name"]) == "":
 		return out
 	var rows: Array = []
@@ -2294,7 +2465,7 @@ func _draw_plain_character(i: int) -> void:
 		pass                       # (no room above the buttons with many fitted lines: the page says it all)
 	elif t < v.note_until and v.note != "":
 		Plain.text(root, Vector2(fx, ty), v.note, "text", AMBER)
-	elif str(told["name"]) != "":
+	elif told_named(i):
 		var nw := Plain.text(root, Vector2(fx, ty), str(told["name"]), "text", Plain.HEAD)
 		Plain.text(root, Vector2(fx + nw + 6.0, ty + 1.0), str(told["state"]), "small", Plain.DIM)
 	var said := Plain.lines(str(told["text"]), "small", 175.0)
@@ -2314,7 +2485,7 @@ func _draw_plain_character(i: int) -> void:
 			ny += 12.0
 		ny += 5.0
 	Plain.cursor(root, eq_rect(i, v.eq))
-	Plain.prompts(root, Vector2(r.position.x + 14.0, r.end.y - 20.0), _prompt_items(str(hints_of(i)[1]), players[i].input.on_pad()))
+	foot = Plain.foot(root, Vector2(r.position.x + 14.0, r.end.y - 20.0), _prompt_items(str(hints_of(i)[1]), players[i].input.on_pad()))
 
 
 ## Where the numbers begin: level with the weapon's name, or a line higher for every line past NUM_ROWS, so that the

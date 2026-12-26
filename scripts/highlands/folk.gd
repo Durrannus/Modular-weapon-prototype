@@ -181,7 +181,7 @@ const SMITH_SIZE := 0.75           # the players' size in the Highlands (highlan
 const SMITH_SPOTS := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(-2, 3), Vector2i(2, 3), Vector2i(-1, 3), Vector2i(1, 3)]   # tiles from the cave mouth's, tried in turn
 ## Stand-ins, all of them: the story is Darren's to write.
 const FREED_LINES := [
-	"Out! At last. You have no idea how long I have hung in that pot.",
+	"Out! At last. You have no idea how long I have hung in that cage.",
 	"I'm Pip. I mend things. Rattlecrown's lot only break them, so I ran, and the slingers hung me up here for it.",
 	"You came out of the old forge, didn't you? I know the way. Go on: I'll see you at your cave.",
 ]
@@ -918,17 +918,18 @@ func smith_will_say(id: String) -> void:
 	smith_queue.append(id)
 
 
-## Has nobody found the keeper's journal yet (watchpost.gd)? Without the ruin, has nobody mended the waystone there?
-func _journal_unseen() -> bool:
+## Is there still something at the Watchpost that only shows itself at night: the cellar's door, which nobody has been
+## shown yet (watchpost.gd)? On a land without it, has nobody mended the waystone there?
+func _night_secret() -> bool:
 	var post = game.watchpost if game != null and "watchpost" in game else null
-	return str(post.journal) == "" if post != null and post.ok() else not lit("watchpost")
+	return not post.door_found if post != null and post.ok() and post.has_cellar() else not lit("watchpost")
 
 
 func _tick_smith() -> void:
 	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
-	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _journal_unseen() and _near(smith_at, SMITH_HEARS):
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _night_secret() and _near(smith_at, SMITH_HEARS):
 		smith_will_say("smith_watchpost")
-	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
+	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or (not Net.online() and Net.screen_up(game.get_tree())):
 		return
 	var to := _nearest_i(smith_at)
 	if Net.online():
@@ -1401,7 +1402,7 @@ func crown_words(i: int) -> String:
 		lacks.append("The mouthpiece: the white hound has it, deep in its den in the snow.")
 	if lacks.is_empty():
 		if his != null:
-			return "That is all three! Take them down to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
+			return "That is all three! Take them to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
 		return "That is all three! Your forge could join them, in a land with a Scrap King to call."
 	if his != null and int(his.beaten) > 0:
 		# (Said shorter: by now you know where they are.)
@@ -1640,7 +1641,7 @@ func tick(delta: float) -> void:
 				pip_actor.play("bare_idle")
 		elif not freed_said and game != null and game.ui != null and not game.ui.busy():
 			freed_said = true
-			_say(FREED_LINES, [], func():
+			_say(FREED_LINES, ["pip_freed", "", ""], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
 				game.save_now(), _nearest_i(pip_at()))
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):
@@ -2057,6 +2058,8 @@ func quests() -> Array:
 			% StonePlan.count_words(tools, players, stone_needs(), Bag)})
 	if game != null and "pages" in game and game.pages != null and not game.pages.quest().is_empty():
 		out.append(game.pages.quest())
+	if game != null and "levels" in game and game.levels != null and not game.levels.trees_wait.quest().is_empty():
+		out.append(game.levels.trees_wait.quest())
 	return out
 
 
@@ -2148,7 +2151,9 @@ func aim() -> String:
 		return "Return to the forge."      # (the Bible's line; not what he wore, so the smith's shock at the thread stays)
 	if str(q["id"]) == "horn" and (c.gate_open or c.fighting()):
 		return "Defeat Rattlecrown."
-	return "Find a way into the Scrapyard."
+	# (Somebody has a point, and the trees are shut until the smith has his journal: trees_wait.gd.)
+	var journal: String = game.levels.trees_wait.aim() if game != null and "levels" in game and game.levels != null else ""
+	return journal if journal != "" else "Find a way into the Scrapyard."
 
 
 const AIM_ROOM := 118.0            # how wide the aim's words may run before they go onto a second line

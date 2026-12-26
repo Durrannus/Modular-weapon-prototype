@@ -78,14 +78,9 @@ func _thrower():
 
 
 func _land() -> void:
-	var missed := true
 	for p in _players():
 		if p.global_position.distance_to(to) <= splash + 10.0:
-			if p.can_be_hit(_thrower()):
-				missed = false
-			p.take_damage(damage, to, _thrower())
-	if missed and _thrower() != null and by.has_method("rock_missed"):
-		by.rock_missed()
+			p.take_damage(damage, to, _thrower(), true)
 	if kind == "pebble":
 		Sfx.play(self, "click", -9.0, 0.6)
 		Foe.play_shot(self, "pebble_puff", to)
@@ -117,7 +112,7 @@ func _fly_shard(delta: float) -> void:
 	left -= step
 	for p in _players():
 		if p.global_position.distance_to(global_position) <= 16.0 + 6.0 and p.can_be_hit(_thrower()):
-			p.take_damage(damage, global_position - dir * 12.0, _thrower())
+			p.take_damage(damage, global_position - dir * 12.0, _thrower(), true)
 			queue_free()
 			return
 	if left <= 0.0 or (nav != null and not nav.sees(global_position - dir * 4.0, global_position + dir * 4.0)):

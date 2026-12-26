@@ -34,7 +34,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Night := preload("res://scripts/highlands/night.gd")
-const NightBats := preload("res://scripts/highlands/night_bats.gd")
+const Raids := preload("res://scripts/highlands/night_raids.gd")
 const Art := preload("res://scripts/art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Sim := preload("res://scripts/sim.gd")
@@ -499,6 +499,7 @@ func _held_by_blows() -> void:
 	var h = _put("hound", Vector2(70, 0))
 	h.max_hp = 9999.0
 	h.hp = 9999.0
+	h.ring_off = 0.0      # (each keeps a distance of its own, thrown at birth; the nearest circle, 104, is short of the 105 below)
 	await _frames(2)
 	h.rest = 99.0
 	p._hit_enemy(h, 1.0, Vector2.RIGHT, 240.0, 0.16, 0.05)
@@ -701,7 +702,6 @@ func _goblin() -> void:
 	p.reset_physics_interpolation()
 	await _wait(func(): return w.mode == "rest", 60)
 	_check(p.hp == p.max_hp, "the chop misses a player who got behind it")
-	_check(w.open_left > 0.0, "and a chop that hit nobody leaves it open")
 	# Four of them at one player: at most CROWD chop at once, the others go round to the sides.
 	await _reset()
 	p.unhurt = true
@@ -1421,8 +1421,7 @@ func _night() -> void:
 	roofed.pack.plan = {"what": "goblins", "room": "furnace"}
 	_check(night.harder(10.0, e) == 10.0 and night.memory_share(e) == 1.0, "by day a bite is a bite and a kill is a kill")
 	LandLight.fixed = 1.0
-	Night.PROWL_EVERY = 0.0
-	NightBats.EVERY = 0.0          # (the bats of the night: tests/highlands_finds.gd)
+	Raids.MOST = 0          # (none yet; the bats of the night and the clock: tests/highlands_finds.gd)
 	await _frames(4)
 	_check(is_equal_approx(night.harder(10.0, e), 10.0 * Night.HIT) and is_equal_approx(night.memory_share(e), Night.MEMORY), "in the dark the land's enemies hit harder and their kills give more Memory")
 	_check(night.harder(10.0, roofed) == 10.0 and night.memory_share(roofed) == 1.0 and night.harder(10.0, null) == 10.0, "but not under the Scrapyard's roof, nor a trap's spikes")
@@ -1500,8 +1499,10 @@ func _night() -> void:
 	q.reset_physics_interpolation()
 	g.rig.snap()
 	await _frames(60)
-	Night.PROWL_FIRST = 0.5
-	Night.PROWL_EVERY = 75.0
+	Raids.MOST = 2
+	Raids.BATS = 0
+	Raids.FIRST = 0.5
+	Raids.LOOSE = 0.0
 	night.dark = false
 	LandLight.fixed = 1.0
 	await _frames(300)
@@ -1545,7 +1546,7 @@ func _night() -> void:
 	g.rig.snap()
 	LandLight.fixed = 1.0
 	await _frames(4)
-	night.prowl_in = 0.0
+	night.raids.next_in = 0.0
 	t = await _wait(func(): return not night.prowlers.is_empty(), 900)
 	_check(t >= 0, "another night, another hunting pack")
 	var inside := _just_inside(g)
@@ -1580,9 +1581,9 @@ func _night() -> void:
 	other["day"] = 400.0
 	_check(Highlands._meat(w) == Highlands._meat(other), "the time of day alone does not make a save be written again")
 	g.world_save = {}          # (this land is not saved: nothing is written when it closes)
-	Night.PROWL_FIRST = 20.0
-	Night.PROWL_EVERY = 75.0
-	NightBats.EVERY = 60.0
+	Raids.BATS = 1
+	Raids.FIRST = 25.0
+	Raids.LOOSE = 25.0
 	g.queue_free()
 	await _frames(3)
 	_check(Pack.sight_share == 1.0 and not Pack.wild, "leaving the Highlands leaves the night behind")

@@ -248,22 +248,62 @@ static func prompts(ci: CanvasItem, top: Vector2, items: Array, tint := Color.WH
 	return x
 
 
-## The tabs over a screen: the left shoulder button, the pages' names (the picked one lit and underlined), the right
-## shoulder button; on a keyboard the key that turns the page instead. Where each name is: [Rect2, ...].
-static func tabs(ci: CanvasItem, top: Vector2, names: Array, picked: int, pad := true, key := "c") -> Array:
+## Where each button of a row of prompts is, for the mouse (as `prompts` draws the row from `top`): [Rect2, ...]. A
+## button without words of its own goes with the next one's.
+static func prompt_rects(top: Vector2, items: Array) -> Array:
+	var out: Array = []
+	var from := 0.0
+	for n in items.size():
+		var end := prompts_width(items.slice(0, n + 1))
+		out.append(Rect2(top.x + from - 5.0, top.y - 3.0, end - from + 10.0, 20.0))
+		from = end + (13.0 if str(items[n][1]) != "" else 3.0)
+	return out
+
+
+const JUST_WORDS := ["", "choose", "who to", "Type the name", "its slot", "into that slot"]      # (a foot's words that are no button: never lit)
+
+## A row of prompts that can be clicked as well (Darren, 26 December: menus "should just be clickable"): the one under the
+## mouse stands in a soft light. Where each is and what it is: [[Rect2, the button's name, its words], ...].
+static func foot(ci: CanvasItem, top: Vector2, items: Array, ink := Color.TRANSPARENT) -> Array:
+	var out: Array = []
+	var where := prompt_rects(top, items)
+	var m := ci.get_local_mouse_position()
+	for n in items.size():
+		out.append([where[n], str(items[n][0]), str(items[n][1])])
+		if (where[n] as Rect2).has_point(m) and str(items[n][0]) != "mouse_left" and not str(items[n][1]).get_slice(": ", 1) in JUST_WORDS:
+			box(ci, where[n], 6, Color(ink, 0.12) if ink.a > 0.0 else Color(1, 1, 1, 0.10))
+	prompts(ci, top, items, Color.WHITE, ink)
+	return out
+
+
+## What of such a row is at `m`: [Rect2, the button's name, its words], or [].
+static func foot_at(row: Array, m: Vector2) -> Array:
+	for one in row:
+		if (one[0] as Rect2).has_point(m):
+			return one
+	return []
+
+
+## The tabs over a screen, to be clicked: the pages' names (the picked one lit and underlined, the one under the mouse
+## brighter), on a controller between the two shoulder buttons. Where each name is: [Rect2, ...]. (Until version 166 a
+## keyboard's key stood beside them, and it read as the way to turn the page. Darren: "should just be clickable".)
+static func tabs(ci: CanvasItem, top: Vector2, names: Array, picked: int, pad := true) -> Array:
 	var out: Array = []
 	var x := top.x
+	var m := ci.get_local_mouse_position()
 	if pad:
 		prompt_mid(ci, "pad_lb", Vector2(x + 10.0, top.y + 5.0))
 		x += 24.0
 	for n in names.size():
 		var w := width(str(names[n]), "caps")
-		text(ci, Vector2(x, top.y), str(names[n]), "caps", HEAD if n == picked else DIM)
+		var r := Rect2(x - 4.0, top.y - 4.0, w + 8.0, 18.0)
+		text(ci, Vector2(x, top.y), str(names[n]), "caps", HEAD if n == picked else (CREAM if not pad and r.has_point(m) else DIM))
 		if n == picked:
 			ci.draw_rect(Rect2(x, top.y + 11.0, ceilf(w), 1.0), HEAD)
-		out.append(Rect2(x - 4.0, top.y - 4.0, w + 8.0, 18.0))
+		out.append(r)
 		x += w + 17.0
-	prompt_mid(ci, "pad_rb" if pad else key, Vector2(x + 6.0, top.y + 5.0))
+	if pad:
+		prompt_mid(ci, "pad_rb", Vector2(x + 6.0, top.y + 5.0))
 	return out
 
 

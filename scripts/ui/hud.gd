@@ -25,7 +25,6 @@ var said_until := -9.0
 var clock := 0.0
 var trail: Array = []      # per player: the pale bar that trails behind lost health, 0..1
 var under_bar := 0.0       # room kept right under every health bar for something drawn by somebody else (the Highlands' Memory bar)
-var under_more: Callable   # (player index) -> more room under one player's bar (the Highlands' Payback meter), or unset
 var dim_rect: Control     # the new look's dimmer (version 135)
 var bottom_fade := 1.0     # the new look: how much of the two bottom bars shows (tools.gd lowers it while a foe in a fight is under them)
 
@@ -46,7 +45,9 @@ static var covered := false
 var no_path := false       # the swing paths are not drawn now (the ship's crate is open over them)
 static var belt_up := false        # (version 141) the inventory is open as a satchel: its belt is the equipment bar, so
                                    # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
+const WARD := Color("#e6dfc0")      # a banked shield (the Mender's Banked Warmth), at the end of the health bar
 const BELT_DIM := 150.0 / 255.0
+static var belt_dark := 1.0         # how much of that dark there is (pack_screen.gd `_dark`: less while the land goes on)
 
 signal pause_pressed
 signal invincible_pressed
@@ -96,7 +97,7 @@ func _ready() -> void:
 	dimmer.add_child(dim_rect)
 	dim_rect.draw.connect(func():
 		if covered and fresh(players.size()) and mode == "highlands":
-			Plain.dim(dim_rect, BELT_DIM if belt_up else Plain.WORLD_DIM.a))
+			Plain.dim(dim_rect, BELT_DIM * belt_dark if belt_up else Plain.WORLD_DIM.a))
 	# The arena's two switches as buttons, top right (their keys do the same).
 	pause_button = _switch(6.0)
 	pause_button.pressed.connect(func(): pause_pressed.emit())
@@ -252,7 +253,7 @@ func _draw_hud() -> void:
 		# The weapon's meter goes between the health bar and the row under it,
 		# which moves down to make room.
 		var meter_drop := MeterRow.room(p)
-		var under := under_bar + (float(under_more.call(i)) if under_more.is_valid() else 0.0)
+		var under := under_bar
 		var drop := under + meter_drop
 		# A soft dark backing, so the words and pips read over bright floor.
 		panel.draw_rect(Rect2(x - 4, y - 3, lead + BAR.x + 8, 29 + drop), Art.shade(SHADE))
@@ -285,6 +286,10 @@ func _draw_hud() -> void:
 			panel.draw_texture_rect_region(fill, Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), Rect2(0, 0, fw, FILL.y))
 		else:
 			panel.draw_rect(Rect2(bar + FILL_AT, Vector2(fw, FILL.y)), who)
+		var ward := warded(p)
+		if ward > 0.0:
+			var ww := minf(maxf(roundf(FILL.x * ward), 3.0), fw)
+			panel.draw_rect(Rect2(bar + FILL_AT + Vector2(fw - ww, 0.0), Vector2(ww, FILL.y)), WARD)
 		if meter_drop > 0.0:
 			_draw_meter(p, bar + Vector2(0, 11), 1.0)
 		_head("%d" % roundi(p.hp), Vector2(bar.x + 40, y + 22 + drop), FAINT, 8, 50, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -594,8 +599,7 @@ const CORNER_DARK := 0.62
 
 ## The health plate, top left.
 func health_plate(p) -> Rect2:
-	var more := float(under_more.call(lead())) if under_more.is_valid() else 0.0
-	return Rect2(MARGIN - 5.0, 3.0, PLATE_W, 34.0 + under_bar + row_drop(p, more))
+	return Rect2(MARGIN - 5.0, 3.0, PLATE_W, 34.0 + under_bar + row_drop(p))
 
 
 ## A button's picture without the empty edge of its canvas: [texture, the part of it that is drawn], or [].
@@ -653,7 +657,7 @@ func _draw_fresh(p) -> void:
 	var track := Rect2(x, y, 90.0, 8.0)
 	var frac := clampf(p.hp / p.max_hp, 0.0, 1.0)
 	var was: float = trail[lead()] if trail.size() > lead() and trail[lead()] != null else frac
-	_health_bar(track, frac, was, fade)
+	_health_bar(track, frac, was, fade, warded(p))
 	if meter:
 		_draw_meter(p, Vector2(x, 18.0), fade)
 	# The number, beside the bar: what is left, then what a full bar is.
@@ -692,9 +696,14 @@ func _draw_fresh(p) -> void:
 		PartnerPlates.draw(panel, players, lead(), Vector2(x + 1.0, plate.end.y + 7.0), seen, fade)
 
 
+## How much a banked Spark's shield holds for this player, as a share of their health (Banked Warmth).
+static func warded(p) -> float:
+	return p.roles.shield_share(p) if p.get("roles") != null else 0.0
+
+
 ## The new look's health bar in `r`: a dark rounded track, the trail of what was just lost, and what is left in the red
 ## ramp (a light band along its top), with a faint pale edge.
-func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
+func _health_bar(r: Rect2, frac: float, was: float, fade: float, ward := 0.0) -> void:
 	Plain.box(panel, r, 8, Color(0, 0, 0, 140.0 / 255.0 * fade))
 	if was > frac:
 		Plain.box(panel, Rect2(r.position, Vector2(maxf(roundf(r.size.x * was), 4.0), r.size.y)), 8, Color(0.93, 0.85, 0.78, 0.45 * fade))
@@ -704,6 +713,10 @@ func _health_bar(r: Rect2, frac: float, was: float, fade: float) -> void:
 		Plain.box(panel, Rect2(r.position, Vector2(w, r.size.y)), 8, Color(ramp[2], 235.0 / 255.0 * fade))
 		Plain.box(panel, Rect2(r.position + Vector2(1.0, 1.0), Vector2(maxf(w - 2.0, 1.0), 2.0)), 3, Color(ramp[3], 0.9 * fade))
 		Plain.box(panel, Rect2(r.position + Vector2(0.5, r.size.y - 2.0), Vector2(maxf(w - 1.0, 1.0), 1.5)), 2, Color(ramp[1], 0.9 * fade))
+	if ward > 0.0:      # (a banked shield: the pale end of what is left, as long as what it holds)
+		var end := maxf(roundf(r.size.x * frac), 4.0)
+		var w := minf(maxf(roundf(r.size.x * ward), 3.0), end)
+		Plain.box(panel, Rect2(r.position + Vector2(end - w, 0.0), Vector2(w, r.size.y)), 4, Color(WARD, 0.95 * fade))
 	Plain.box(panel, r, 8, Color(0, 0, 0, 0), Color(1.0, 0.96, 0.86, 60.0 / 255.0 * fade))
 
 
@@ -728,13 +741,17 @@ static func spirit_at(n: int) -> Vector2:
 	return Vector2(q.position.x - 12.0, q.position.y + 8.0)
 
 
+## How much of the spirit is seen by the bar: nothing under a menu that lies over the bar (version 165: on the Character
+## page and by an open chest its small fire burned on over the page, and read as a campfire on the land behind).
+static func spirit_there(p) -> float:
+	return 0.0 if covered or not is_instance_valid(p.spirit) else float(p.spirit.hud_look()["there"])
+
+
 func _draw_spirit(p) -> void:
-	if not is_instance_valid(p.spirit):
-		return
-	var look: Dictionary = p.spirit.hud_look()
-	var there := float(look["there"])
+	var there := spirit_there(p)
 	if there <= 0.0:
 		return
+	var look: Dictionary = p.spirit.hud_look()
 	var at := spirit_at(actives(p))
 	var tex := Art.texture(ForgeSpirit.PLAY + "spirit.png")
 	if tex != null:

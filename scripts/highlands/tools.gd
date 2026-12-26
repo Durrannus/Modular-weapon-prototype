@@ -62,6 +62,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -80,12 +81,17 @@ static var LAB_POTIONS := 0         # the lab's: everybody always carries at lea
 const NAMES := {"pickaxe": "Pickaxe", "axe": "Axe", "mallet": "Builder's Tool"}      # (the mallet is the Bible's Builder's Tool: base building)
 ## What one blow of a tool of each make is worth: the blows a thing takes (NEED) are basic blows. Darren, 25 November:
 ## "Think we make the stone easier to mine seeing as it's the starter biome also", "Then even easier when we upgrade
-## tools to bronze". So bronze is ready here, at twice a basic blow (a bronze pickaxe digs rock in one blow and ore in
-## two), but nothing gives a bronze tool yet: that waits for alloys. Since version 86 the anvil (stations.gd) makes tin
-## and copper pickaxes and axes: a tin blow is worth 1.5 basic ones (ore in two blows, a pine in four) and a copper
-## one 1.75 (a pine in three). Claude's numbers. All are in the lab. Their pictures are the Art builder's
-## (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
-static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
+## tools to bronze". The anvil (stations.gd) makes tin and copper tools since version 86, bronze ones since 97. Their
+## pictures are the Art builder's (art/tools/tools_metal.png: "hand_tin_pickaxe" and so on, beside the basic ones).
+## Version 162: copper 2 (it was 1.75) and bronze 3 (it was 2), because a copper pickaxe was no quicker than a tin one on
+## anything it digs, nor a bronze axe than a copper one. Darren, 25 December 2026, shown the times: "yeah that's good".
+## The numbers are Claude's; all are in the lab. In quick blows (see THE SLOWER SWING, below):
+##             basic  tin  copper  bronze
+##   rock        2     2      1       1       (and a boulder)
+##   ore         3     2      2       1
+##   a pine      5     4      3       2
+##   granite     -     -      -       2
+static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 2.0, "bronze": 3.0}
 ## THE SLOWER SWING (version 141). Darren, 22 December 2026, asked "keep 0.42 s, or slow the swing down with fewer
 ## hits, so digging takes the same time?": "Same time". So a swing now goes at the approved moves' own pace and
 ## counts for as many of the old quick blows as it takes the time of; what a tile, an ore, a tree or a chest costs
@@ -95,7 +101,7 @@ static var POWER := {"basic": 1.0, "tin": 1.5, "copper": 1.75, "bronze": 2.0}
 ##   - That time is shared between as few swings as come nearest `SWING` (0.8 s, the art's own): `plan(blows)`.
 ##     Rock that took 2 quick blows takes 1 swing of 0.89 s; ore that took 3 takes 2 of 0.655 s; a pine that took 5
 ##     takes 3 of 0.733 s. So the time for each thing is EXACTLY what it was, for every make of tool.
-##   - What took one quick blow (rock with a bronze pickaxe, a plant gathered) cannot take fewer: it keeps the
+##   - What took one quick blow (rock with a copper pickaxe, a plant gathered) cannot take fewer: it keeps the
 ##     quick swing. The better tool swings faster there.
 ##   - A swing's blow is worth the quick blows its length stands for (`worth`), whatever it lands on.
 ##   - The blow lands `STRIKE` into a swing of `SWING` (0.45 of 0.8 s, the art's), and at the same share of a
@@ -144,7 +150,7 @@ const SWAY := [0.05, 0.06]          # a struck pine leans one way this long, the
 ## How many blows of a basic tool it takes, by name (TILE_NAME names the tiles). Version 58, Darren's "easier to mine"
 ## above: rock 2 (was 3), tin and copper 3 (were 4), a boulder 2 (was 4); a pine stays at 5 (Claude's: Darren asked
 ## for more pines, not for quicker felling). All in the lab.
-## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as two: two blows of it (Claude's).
+## Granite (granite.gd) is broken by the bronze pickaxe alone, whose blow counts as three: two blows of it (Claude's).
 static var NEED := {"rock": 2, "tin": 3, "copper": 3, "boulder": 2, "pine": 5, "granite": 4}
 const TILE_NAME := {LandMap.ROCK: "rock", LandMap.TIN: "tin", LandMap.COPPER: "copper"}
 ## What it gives: [item, how many]. One ore for each piece of vein since version 93 (it was two; Darren, 1 December
@@ -186,6 +192,9 @@ var _ore_look := 0.0
 const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f0d4"], "thrift": ["b44a90", "e48ac0"], "tormentil": ["f0b030", "fcd858"],
 	"scabious": ["2a3a6a", "4a6aa8"], "eyebright": ["a8ae98", "f6f0d4"]}
 const STEM_COL := ["2c3a2a", "465a34", "3c5232"]
+## And the small plants' (wild_plants.gd), from their painted pictures.
+const WILD_COL := {"thistle": ["8a4a9c", "a868b8", "4c6440", "5e744c"], "toadstool": ["8a5434", "b87a4c", "d09a68", "e0b888"],
+	"bog_cotton": ["c8c4b4", "e8e6da", "f4f2ea", "6c7844"], "bracken": ["4c6440", "5e744c", "8a5230", "a8683c"], "reeds": ["1e4430", "2e5c3c", "4a7a4a"]}
 
 ## Colours for the chips (the art's own ramps).
 const ITEM_COL := {"stone": Color("8ba688"), "granite": Color("615e6c"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
@@ -540,6 +549,7 @@ func _begin(p, h: Hand) -> void:
 	h.target = find(p, h, h.dir)
 	h.length = length_for(h, h.target)
 	_dig_soon(p, h)
+	_stand_off(p, h, h.target)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
 	p.tool_look = _move_look(p, h)
@@ -553,7 +563,47 @@ func _stop(p, h: Hand) -> void:
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
 	p.tool_move = 1.0
+	p.work_gap = 0.0
 	p.tool_look = {}
+
+
+## Room to swing (version 166; player.gd `_kept_from_work`): tells the player what this swing is at and how far from it
+## to stand, so that the tool's end comes down on it and the body is not in it. Rock is a tile, the next one along the
+## swing once this one is broken; a tree or a boulder is what stops you at its foot, with STAND_THING more, because it is
+## drawn wider than that.
+static var STAND_SIDE := 20.0
+static var STAND_DOWN := 14.0
+static var STAND_UP := 8.0
+static var STAND_THING := 8.0
+
+
+func _stand_off(p, h: Hand, t: Dictionary) -> void:
+	var more := 0.0
+	var box := Rect2()
+	if t.has("thing"):
+		more = STAND_THING
+		box = thing_foot(t["thing"])
+	elif t.has("extra"):
+		box = t["extra"]["box"]
+	elif TOOLS[h.tool] == "pickaxe" and not t.has("plant"):
+		box = _rock_ahead(p.global_position, h.dir)
+	elif TOOLS[h.tool] == "axe" and not t.has("plant"):
+		more = STAND_THING
+		box = _stump_ahead(p.global_position, h.dir)
+	p.work_box = box
+	var upright: float = STAND_DOWN if h.dir.y > 0.0 else STAND_UP
+	p.work_gap = lerpf(upright, STAND_SIDE, h.dir.x * h.dir.x) + more if box.has_area() else 0.0
+
+
+## The first tile of rock along `dir`, up to one tile past the tool's reach (no size: none).
+func _rock_ahead(from: Vector2, dir: Vector2) -> Rect2:
+	var d := 8.0
+	while d <= REACH + TILE:
+		var t := Vector2i(((from + dir * d) / TILE).floor())
+		if map.is_rock(t.x, t.y):
+			return Rect2(Vector2(t) * TILE, Vector2(TILE, TILE))
+		d += 4.0
+	return Rect2()
 
 
 ## When the blow lands in a swing of this length (none given: one of `SWING`): `STRIKE` into a swing of `SWING`,
@@ -800,6 +850,24 @@ static func thing_class(t: Dictionary) -> String:
 	return ""
 
 
+## The stump along `dir` within the tool's reach, what stops you at its foot (no size: none): the axe finds nothing on it,
+## but whoever swings on over the tree they have just felled is not to walk into it.
+func _stump_ahead(from: Vector2, dir: Vector2) -> Rect2:
+	var c := Vector2i((from / CHUNK).floor())
+	for k in 9:
+		for t in map.things_in(c.x + k % 3 - 1, c.y + k / 3 - 1):
+			if is_stump(str(t["n"])) and thing_box(t).has_point(from + dir * clampf(dir.dot(thing_foot(t).get_center() - from), 0.0, REACH)):
+				return thing_foot(t)
+	return Rect2()
+
+
+## What stops you at the foot of a thing (world units).
+static func thing_foot(t: Dictionary) -> Rect2:
+	var solid: Array = Painter.thing_info(str(t["n"])).get("solid", [8, 4])
+	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
+	return Rect2(Vector2(float(t["x"]), float(t["y"])) * UNIT - Vector2(size.x * 0.5, size.y), size)
+
+
 ## What stops you at the foot of a thing, a little grown and a little taller, so that aiming at a trunk finds it.
 static func thing_box(t: Dictionary) -> Rect2:
 	var solid: Array = Painter.thing_info(str(t["n"])).get("solid", [8, 4])
@@ -851,18 +919,6 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 							best_d = d
 							break
 						d += 3.0
-	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
-	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
-	# of digging it).
-	for g in (plants_near(from) if best.is_empty() else []):
-		var box := plant_box(g)
-		var d := 6.0
-		while d < best_d:
-			if box.has_point(from + dir * d):
-				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
-				best_d = d
-				break
-			d += 3.0
 	# What is not the land's own (Pip's cage): any tool strikes it. (A chest only the pickaxe: version 97.)
 	for e in extras:
 		if e.has("tool") and str(e["tool"]) != tool:
@@ -877,11 +933,23 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 				best_d = d
 				break
 			d += 3.0
+	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
+	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
+	# of digging it, nor a thistle of breaking Pip's cage).
+	for g in (plants_near(from) if best.is_empty() else []):
+		var box := plant_box(g)
+		var d := 6.0
+		while d < best_d:
+			if box.has_point(from + dir * d):
+				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
+				best_d = d
+				break
+			d += 3.0
 	return best
 
 
 ## The heather bushes and flowers that can be gathered near `from` (world units): [{n, x, y (its foot, art pixels),
-## class: "heather" or "flower", item}]. Not one already gathered, nor a flower under the snow (none shows there).
+## class: "heather", "flower", "moss" or "wild", item}]. Not one already gathered, nor a flower under the snow (none shows there).
 func plants_near(from: Vector2) -> Array:
 	var out: Array = []
 	var cx := floori(from.x / CHUNK)
@@ -904,6 +972,7 @@ func plants_near(from: Vector2) -> Array:
 				out.append({"n": str(cl[2]), "x": x, "y": y, "class": "flower", "item": flower_of(str(cl[2]))})
 	if game != null and "brews" in game and game.brews != null:
 		out += game.brews.moss_near(from, REACH + 40.0)      # (moor moss: brews.gd)
+		out += WildPlants.near(map, from, REACH + 40.0).filter(func(w): return game.brews.open_ground(w))      # (thistles, toadstools ...)
 	return out
 
 
@@ -916,7 +985,7 @@ static func flower_of(picture: String) -> String:
 static func plant_box(g: Dictionary) -> Rect2:
 	var info: Dictionary = Painter.thing_info(str(g["n"]))
 	var r: Array = info.get("rect", [0, 0, 10, 8])
-	var size := Vector2(float(r[2]), float(r[3])) * UNIT
+	var size: Vector2 = g.get("size", Vector2(float(r[2]), float(r[3]))) * UNIT
 	var foot := Vector2(float(g["x"]), float(g["y"])) * UNIT
 	return Rect2(foot - Vector2(size.x * 0.5 + 4.0, size.y + 12.0), size + Vector2(8.0, 16.0))
 
@@ -1001,9 +1070,48 @@ func _strike(i: int) -> void:
 		_shake(t["thing"], p.global_position)
 	if gives_way:
 		wear.erase(key)
+		var weak: bool = t.has("tile") and _cracked(t["tile"])
 		_break(i, t, gives)
+		_stand_off(p, h, {})
+		if weak:
+			# What this one blow brought, and not what earlier ones had left in the piece.
+			_go_on(i, t["tile"], minf(float(w["hits"]), float(POWER.get(str(h.belt[tool]), 1.0))) - need)
 	if t.has("tile"):
 		_dig_soon(p, h)
+
+
+## Has a Vein Breaker cracked this tile (delver.gd)?
+func _cracked(tile: Vector2i) -> bool:
+	return game != null and "delver" in game and game.delver != null and game.delver.cracked(tile)
+
+
+## THE BLOW GOES ON (version 162, Claude's). Ore a Vein Breaker has cracked takes half the blows, but a bronze pickaxe
+## breaks whole ore in one, and nothing takes less than one: the perk did nothing for a Delver with the best pickaxe. So
+## when a blow breaks a cracked piece and what is `left` of it would break another cracked piece beside it, that one goes
+## too: two for one blow, which is half the blows. One more and never a third; the piece the blow was going toward if
+## there is one, and only on the four sides, so that it is a piece you can see. No other tool has that much left, and
+## what earlier blows had done to the piece does not count (version 163: a copper blow on ore struck once whole and then
+## cracked used to go on too).
+func _go_on(i: int, from: Vector2i, left: float) -> void:
+	var h: Hand = hands[i]
+	var best := {}
+	var best_way := -INF
+	for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]:
+		var o: Vector2i = from + d
+		if not map.inside(o.x, o.y) or not map.kind(o.x, o.y) in [LandMap.TIN, LandMap.COPPER] or map.fixed(o.x, o.y) or not _cracked(o):
+			continue
+		var t := {"tile": o, "kind": map.kind(o.x, o.y), "fixed": false}
+		_granite(t, h)
+		var gives: Array = gives_of(t)
+		if t["fixed"] or need_of(t) > left + 0.001 or h.bag.room(str(gives[0])) < int(gives[1]):
+			continue
+		var way := Vector2(d).dot(h.dir)
+		if way > best_way:
+			best_way = way
+			best = t
+	if not best.is_empty():
+		wear.erase(_wear_key(best))
+		_break(i, best, gives_of(best))
 
 
 ## The rock the pickaxe is about to break, the way it is swung (version 140): painted ahead as it will be, so that
@@ -1065,6 +1173,8 @@ func _break(i: int, t: Dictionary, gives: Array) -> void:
 		_tell_nav(tile, Vector2.INF)
 		if game != null and game.has_method("dug_at"):
 			game.dug_at(tile)          # (the wall of a place hidden in the rock: version 72)
+		if game != null and "delver" in game and game.delver != null:
+			game.delver.mined(i, tile, int(t["kind"]))
 		Sfx.play(game, "slam", -13.0, 1.5)
 		Sfx.play(game, "thud", -8.0, 0.9)
 		if not _play("burst_" + {"stone": "rock", "granite": "rock", "tin_ore": "tin", "copper_ore": "copper"}[what], at):
@@ -1272,7 +1382,8 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 		# feet (the book's "strike" for this body, tool and facing); on a tile, kept on that tile as before.
 		var pt: Array = moves().get("strike", {}).get(str(p.character), {}).get(str(TOOLS[h.tool]), {}).get(str(MOVE_FACING.get(str(p.facing), "south")), [])
 		if pt.size() == 2:
-			var end: Vector2 = p.tool_point(Vector2(float(pt[0]), float(pt[1])))
+			var turned := -1.0 if p.body_left and str(p.facing) != "left" else 1.0      # (a front or back view mirrored)
+			var end: Vector2 = p.tool_point(Vector2(float(pt[0]) * turned, float(pt[1])))
 			if t.has("tile"):
 				var box := Rect2(Vector2(t["tile"]) * TILE, Vector2(TILE, TILE)).grow(-4.0)
 				end = end.clamp(box.position, box.end)
@@ -1356,6 +1467,8 @@ func _cols(what: String) -> Array:
 			return [Color("8f4f38"), Color("b87644"), Color("b87644"), Color("dca25c"), Color("dca25c"), Color("2a7f70")]
 		"heather":      # (the art's heath ramp, and its stems)
 			return [Color("461a5e"), Color("6c2a86"), Color("9446aa"), Color("9446aa"), Color(STEM_COL[0]), Color(STEM_COL[1])]
+	if WILD_COL.has(what):
+		return WILD_COL[what].map(func(c): return Color(c))
 	if FLOWER_COL.has(what):
 		var out: Array = []
 		for c in FLOWER_COL[what] + FLOWER_COL[what] + STEM_COL:
@@ -1775,6 +1888,9 @@ func _draw() -> void:
 		if h.swing < 0.0 or h.target.is_empty() or h.target.get("fixed", false):
 			continue
 		live[_wear_key(h.target)] = [h.target, Art.PLAYER_COLORS[i % Art.PLAYER_COLORS.size()] if players.size() > 1 else INK]
+	if game != null and "delver" in game and game.delver != null:
+		for w in game.delver.crack_marks(clock):
+			_draw_crack(w)
 	for key in wear:
 		var w: Dictionary = wear[key]
 		if (w["target"] as Dictionary).has("tile"):
@@ -1818,11 +1934,12 @@ func need_of(t: Dictionary) -> float:
 	var name: String = TILE_NAME.get(int(t["kind"]), "rock") if t.has("tile") else str(t["class"])
 	if t.get("granite", false):
 		name = "granite"
-	return maxf(float(NEED.get(name, 1)), 1.0)
+	var share: float = game.delver.SHARE if t.has("tile") and _cracked(t["tile"]) else 1.0
+	return maxf(float(NEED.get(name, 1)) * share, 1.0)      # (ore a Vein Breaker has cracked: delver.gd)
 
 
 ## Which crack a tile shows after so many blows: the Art builder's list for its stuff, the last one just before it
-## gives way. "" before the first blow. (Blows are counted in basic blows: a bronze one is two.)
+## gives way. "" before the first blow. (Blows are counted in basic blows: a bronze one is three.)
 func crack_of(kind: int, hits: float, need: float) -> String:
 	var list: Array = fx_rules.get("cracks", {}).get({LandMap.TIN: "tin", LandMap.COPPER: "copper"}.get(kind, "rock"), [])
 	if list.is_empty() or hits <= 0.0 or need <= 0.0:

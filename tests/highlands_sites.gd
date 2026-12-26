@@ -394,20 +394,15 @@ func _moor() -> void:
 		for x in g.sites_plan["sites"]:
 			var c := Vector2i(x["tile"])
 			var all_round := {}
-			for j in range(-4, 5):
-				for i in range(-4, 5):
+			for j in range(-14, 15):
+				for i in range(-14, 15):
 					all_round[c + Vector2i(i, j)] = true
 			m.tidy = all_round if k == 1 else {}
-			var out := PackedByteArray()
-			out.resize(Painted.PX * Painted.PX * 4)
-			var open := PackedByteArray()
-			open.resize(Painted.RW * Painted.RW)
-			open.fill(1)
-			for kind in Painted.DRIFTS:
-				Painted._drift(m, out, open, kind, 7919 * c.x + c.y, 320, 320, c.x * Painted.T - 300, c.y * Painted.T - 300)
-			grew[k] += out.size() - out.count(0)
+			for j in range(-12, 13):
+				for i in range(-12, 13):
+					grew[k] += Painted.drift(m, c.x + i, c.y + j).size()
 	m.tidy = had
-	_check(grew[0] > 0 and grew[1] == 0, "wild plants drift over open moor and never over such a tile (%s bytes painted)" % str(grew))
+	_check(grew[0] > 0 and grew[1] == 0, "wild plants drift over open moor and never over such a tile (%s plants)" % str(grew))
 	# The pebbles: thick in some places, none in others, the same each time they are asked for.
 	var bare := 0
 	var thick := 0

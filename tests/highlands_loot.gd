@@ -13,6 +13,7 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
@@ -467,6 +468,7 @@ func _chest() -> void:
 	Granite.lay(g.map, planned)                        # (a hidden room shut in granite holds more)
 	g.map.granite = granite
 	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
+	ChestsAside.step(g.map, planned, [], [], {}, ChestsAside.data(g.chests_moved))      # (and one that a cairn hid: tests/highlands_reach.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")
@@ -507,7 +509,7 @@ func _chest() -> void:
 	_check(not packs.is_open(0), "(its inventory is not open while the lid is still going up)")
 	_check(await _wait(func(): return packs.in_chest(0), 40) >= 0, "once the lid is up, the chest's own small inventory opens beside yours")
 	var v = packs.views[0]
-	_check(paused and v.side == 1 and v.cslot == 0, "the game stands still, and the cursor is on the chest's first slot")
+	_check(not paused and g.players[0].input.menu and v.side == 1 and v.cslot == 0, "you stand still, the game goes on (version 166), and the cursor is on the chest's first slot")
 	_check(packs.under_cursor(0).get("id") == "coins" and packs.under_cursor(0).get("chest") == true, "which holds its coins")
 	var cr: Rect2 = packs.chest_rect(0, Loot.CHEST_COLS * Loot.CHEST_ROWS - 1)
 	_check(packs.plate(0).encloses(cr.grow(2)) and not cr.intersects(packs.slot_rect(0, 5)) and packs.chest_rect(0, 0).position.x > packs.slot_rect(0, 5).end.x, "its %d slots are on the plate, right of yours (%s)" % [Loot.CHEST_COLS * Loot.CHEST_ROWS, str(cr)])
@@ -792,6 +794,21 @@ func _drops() -> void:
 	loot.foe_died(again)
 	_check(purse.memory == memory and purse.coins == coins, "one that was called into the fight leaves nothing")
 	again.queue_free()
+	# Fangs (Darren, 26 December: "hound fangs too common i have 33"): one hound in four or so has one, an elite always.
+	var fangs := 0
+	var wild = Make.make("hound")
+	g.world.add_child(wild)
+	for n in 400:
+		var bag_had: int = g.tools.bag_of(0).count("hound_fang")
+		loot.foe_died(wild)
+		fangs += 1 if g.tools.bag_of(0).count("hound_fang") > bag_had else 0
+		g.tools.bag_of(0).take("hound_fang", g.tools.bag_of(0).count("hound_fang") - bag_had)
+	_check(fangs > 65 and fangs < 140, "a hound leaves a fang now and then (%d of 400)" % fangs)
+	wild.elite = true
+	var had_fangs: int = g.tools.bag_of(0).count("hound_fang")
+	loot.foe_died(wild)
+	_check(g.tools.bag_of(0).count("hound_fang") == had_fangs + 1, "an elite hound always does")
+	wild.queue_free()
 	# The elite shaman carries no piece.
 	var shaman = Make.make("shaman", true)
 	g.world.add_child(shaman)
@@ -1184,7 +1201,7 @@ func _blanks() -> void:
 	hall.close()
 	_check((g.builds[0].line as Array) == fitted, "(choosing fits nothing: the weapon is as it was until they seat the rune themselves)")
 	# The other player has every active rune of the sword in their hand: their choice waits.
-	_check(g.forge_words(1) == "Go down to the forge: an active rune to choose" or g.levels.share(1) >= 1.0 or g.levels.points(1) > 0, "the cave mouth tells the other player there is a rune to choose (\"%s\")" % g.forge_words(1))
+	_check(g.forge_words(1) == "Use the forge: an active rune to choose" or g.levels.share(1) >= 1.0 or g.levels.points(1) > 0, "the cave mouth tells the other player there is a rune to choose (\"%s\")" % g.forge_words(1))
 	hall.open(1)
 	_check(hall.BLANK_ROW in hall.rows(), "the forge has the row for them though they carry no stone")
 	hall.row = hall.rows().find(hall.BLANK_ROW)
@@ -1204,7 +1221,7 @@ func _blanks() -> void:
 	hall.confirm()
 	_check(g.tools.bag_of(0).count(Loot.THREAD) == 0 and (g.owned[0] as Array).has("twice") and (g.owned[1] as Array).has("twice") and not (hall.TWICE_ROW in hall.rows()), "handed in: both players can thread Twice, and the row is gone")
 	hall.close()
-	_check(g.forge_words(0) == "Go down to the forge: a blank stone to infuse" or g.levels.share(0) >= 1.0 or g.levels.points(0) > 0, "the cave mouth says there is a stone to infuse (\"%s\")" % g.forge_words(0))
+	_check(g.forge_words(0) == "Use the forge: a blank stone to infuse" or g.levels.share(0) >= 1.0 or g.levels.points(0) > 0, "the cave mouth says there is a stone to infuse (\"%s\")" % g.forge_words(0))
 	# The world save.
 	var w: Dictionary = g._world_now()
 	await _leave(g)

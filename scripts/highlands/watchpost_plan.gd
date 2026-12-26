@@ -1,6 +1,6 @@
 extends RefCounted
 ## Where the Keeper's Watchpost's things are on a land (the Game Bible, Highlands doc, "Places and quests", Keeper's
-## Watchpost): the ruined lookout with the keeper's desk in it, the goblin caravan's camp, the hidden cellar, the way
+## Watchpost): the ruined lookout with the keeper's lectern in it, the goblin caravan's camp, the hidden cellar, the way
 ## the caravan leaves by and the way the keeper's ghost walks. What happens there is watchpost.gd's.
 ##
 ## Nothing here changes how the land is made (world_gen.gd is not touched, `WorldGen.GEN` stays): like the Old Quarry's
@@ -37,7 +37,7 @@ const CART_BOX := Rect2(-5.0, 4.8, 26.0, 8.0)
 const BARREL_BOX := Rect2(2.5, 7.5, 11.0, 4.5)
 
 
-## {ok (the ruin fits), at (the place's middle, tiles), ruin (Rect2i), solid ([tiles the walls fill]), desk (map
+## {ok (the ruin fits), at (the place's middle, tiles), ruin (Rect2i), solid ([tiles the walls fill]), lectern (map
 ## pixels: its foot), camp ({name: tile}: fire, cart, banner, barrel, pot; a piece with no room is not there), away
 ## (tile the caravan leaves by), start (tile the ghost first shows on), cellar ({ok, wall, room, slab, stone, lamp,
 ## mark (map pixels: the door's foot), front (tile before it), veil}), keeps ([Rect2i]), clear ([things taken off])}.
@@ -84,8 +84,8 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 		for t in things:
 			if _in_the_way(ruin, t[0]):
 				(plan["clear"] as Array).append(t[1])
-		# (the desk stands against the back wall, right of the middle: watchpost.gd puts it where the picture does)
-		plan["desk"] = Vector2(ruin.position) * 16.0 + Vector2(48.0, 19.6)
+		# (the lectern stands against the back wall, right of the middle: watchpost.gd puts it where the picture does)
+		plan["lectern"] = Vector2(ruin.position) * 16.0 + Vector2(48.0, 19.6)
 	var middle := Vector2(ruin.position) + Vector2(RUIN) * 0.5 if bool(plan["ok"]) else at
 	plan["cellar"] = _cellar(map, own, avoid, ruin, middle)
 	if bool((plan["cellar"] as Dictionary)["ok"]):
@@ -104,7 +104,7 @@ static func make(map: LandMap, chest_plan: Array = [], folk_plan: Dictionary = {
 			for x in range(-1, 2):
 				busy.append(stone + Vector2i(x, y))
 		var door := Vector2(ruin.position) + Vector2(2.7, 4.0)
-		var solids := _solids(ruin, plan["desk"], chest_plan, stone)
+		var solids := _solids(ruin, plan["lectern"], chest_plan, stone)
 		for piece in [["fire", Vector2(0.0, 2.2)], ["cart", Vector2(4.2, 1.0)], ["banner", Vector2(-3.4, 1.0)], ["barrel", Vector2(3.0, 3.0)], ["pot", Vector2(-2.2, 2.8)]]:
 			var box := CART_BOX if str(piece[0]) == "cart" else BARREL_BOX if str(piece[0]) == "barrel" else Rect2()
 			var t := _near_free(map, own, door + (piece[1] as Vector2), busy, 9 if str(piece[0]) == "cart" else 7, 5.0, box, solids)
@@ -345,9 +345,9 @@ static func _near_free(map: LandMap, own: Dictionary, want: Vector2, busy: Array
 
 
 ## What stands at the Watchpost and is not one of the map's things, as boxes in map pixels: the ruin's walls, the
-## keeper's desk, the chests and the waystone.
-static func _solids(ruin: Rect2i, desk: Vector2, chest_plan: Array, stone: Vector2i) -> Array:
-	var out: Array = [Rect2(desk - Vector2(9.5, 6.0), Vector2(19.0, 6.0)), Rect2(Vector2(stone) * 16.0 + Vector2(-1.0, 7.0), Vector2(18.0, 5.0))]
+## keeper's lectern, the chests and the waystone.
+static func _solids(ruin: Rect2i, lectern: Vector2, chest_plan: Array, stone: Vector2i) -> Array:
+	var out: Array = [Rect2(lectern - Vector2(9.5, 6.0), Vector2(19.0, 6.0)), Rect2(Vector2(stone) * 16.0 + Vector2(-1.0, 7.0), Vector2(18.0, 5.0))]
 	for r in Art.json("watchpost/watchpost.json").get("ruin", {}).get("solid", []):
 		out.append(Rect2(Vector2(ruin.position) * 16.0 + Vector2(r[0], r[1]) * 0.4, Vector2(r[2], r[3]) * 0.4))
 	for c in chest_plan:

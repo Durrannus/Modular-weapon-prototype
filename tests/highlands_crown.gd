@@ -5,7 +5,7 @@ extends SceneTree
 ##
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_crown.gd
 ##
-## "only=plans" runs one part (art, plans, seat, gate, gatefoes, rooms, crane, hazards, fight, thrown, off, two, lab, saved).
+## "only=plans" runs one part (art, plans, seat, gate, gatefoes, rooms, crane, hazards, fight, burn, left, thrown, off, two, lab, saved).
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -19,6 +19,7 @@ const Yard := preload("res://scripts/highlands/yard.gd")
 const Fx := preload("res://scripts/foes/crown_fx.gd")
 const Make := preload("res://scripts/foes/make.gd")
 const Hound := preload("res://scripts/foes/hound.gd")
+const Burrower := preload("res://scripts/cave/burrower.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -70,7 +71,7 @@ func _run() -> void:
 	await physics_frame
 	Painter.load_kit()
 	var parts := [["art", _art], ["plans", _plans], ["seat", _trophy_seat], ["gate", _gate], ["gatefoes", _gate_foes], ["rooms", _rooms], ["crane", _crane],
-		["hazards", _hazards], ["fight", _fight], ["thrown", _thrown_things], ["off", _called_off], ["two", _two_players],
+		["hazards", _hazards], ["fight", _fight], ["burn", _burn], ["left", _left], ["thrown", _thrown_things], ["off", _called_off], ["two", _two_players],
 		["lab", _lab_bosses], ["saved", _saved]]
 	for part in parts:
 		if only == "" or only == str(part[0]):
@@ -1031,6 +1032,9 @@ func _fight() -> void:
 	n = await _wait(func(): return crown.wave_out.size() == Crown.WAVE.size(), 400)
 	var wave_kinds: Array = crown.wave_out.map(func(e): return str(e.kind))
 	_check(n >= 0 and wave_kinds.count("goblin") == 4 and wave_kinds.count("slinger") == 2 and wave_kinds.count("shaman") == 1 and crown.wave_out.all(func(e): return e.summoned), "four goblins, two slingers and a shaman come through them (%s)" % str(wave_kinds))
+	# (The land's own went up on 26 December; his fight is not to get harder by it.)
+	var whole: float = crown.wave_out.reduce(func(sum, e): return sum + e.max_hp, 0.0)
+	_check(is_equal_approx(whole, 178.0) and crown.wave_out.all(func(e): return e.for_boss), "together they have the health his fight was made with (%.0f)" % whole)
 	n = await _wait(func(): return not crown.doors[0].visible, 200)
 	_check(n >= 0, "and the doors shut behind them")
 	n = await _wait(func(): return boss.mode == "pound", 1500)
@@ -1172,6 +1176,92 @@ func _fight() -> void:
 	crown._show()
 	_check(crown.seated.visible and crown.seats.values().all(func(s): return s.visible) and not crown.chest.visible, "the horn made again: he and his champions are back")
 	Rattlecrown.SMASH_COUNT = 1
+	await _leave(g)
+
+
+## A fight begun from the lab, with him on his feet and hurtable: [the game, him].
+func _on_his_feet() -> Array:
+	var g = _game(424242)
+	await _frames(5)
+	g.players[0].unhurt = true
+	g.start_boss("rattlecrown")
+	await _wait(func(): return g.crown.stage == "elites", int(Crown.OPEN_TIME * 60.0) + 200)
+	_fell_court(g.crown)
+	await _wait(func(): return g.crown.stage == "fight" and not g.crown.boss.immune, 600)
+	return [g, g.crown.boss]
+
+
+## Fire on him takes nothing while nothing else can (version 166: a burn went past `immune`), and burns down meanwhile.
+func _burn() -> void:
+	var got: Array = await _on_his_feet()
+	var g = got[0]
+	var boss = got[1]
+	boss.apply_burn(10.0, 30.0)
+	var hp: float = boss.hp
+	await _frames(40)
+	_check(boss.hp <= hp - 10.0, "fire burns him while he can be hurt (%.0f)" % (hp - boss.hp))
+	for cry in ["roar", "war_cry"]:
+		if cry == "roar":
+			boss._call_wave()
+		else:                              # (as crowned, on his way to the red form)
+			boss.stage = 4
+			boss.immune = true
+			boss._set_mode("war_cry", boss._len("war_cry"))
+		hp = boss.hp
+		var left: float = boss.burn_time
+		var ticks := 0
+		var lost := 0.0                    # (up to his last tick of it: the first tick after may burn him again)
+		while boss.immune and ticks < 400:
+			lost = hp - boss.hp
+			await physics_frame
+			ticks += 1
+		_check(ticks > 60 and ticks < 400 and lost == 0.0, "in his %s nothing hurts him, fire neither (%.0f lost in %.1f s)" % [cry.replace("_", " "), lost, ticks / 60.0])
+		_check(absf(left - boss.burn_time - ticks / 60.0) < 0.1, "but the fire burns down meanwhile")
+		hp = boss.hp
+		await _frames(40)
+		_check(boss.hp <= hp - 10.0, "and hurts him again once it is over")
+	# The cave's burrower is the same: a mound underground cannot be hurt.
+	var b = Burrower.new()
+	b.position = g.players[0].global_position + Vector2(0, 60)
+	g.world.add_child(b)
+	b.mode_t = 2.0
+	b.apply_burn(3.0, 1.4)
+	hp = b.hp
+	await _frames(80)
+	_check(b.immune and b.hp == hp, "fire does not reach a burrower under the ground")
+	await _leave(g)
+
+
+## Everybody leaves his room between the red form's two grabs: what he does when somebody is back is a new move, told and
+## counted like any other (version 166: it came as "the same grab again", without its line).
+func _left() -> void:
+	var got: Array = await _on_his_feet()
+	var g = got[0]
+	var boss = got[1]
+	var p = g.players[0]
+	await _wait(func(): return boss.mode in ["rest", "idle"] and boss.held_player == null and str(p.carried) == "", 900)
+	var inside: Vector2 = _far_from(boss)
+	_put(g, p, inside)
+	await _frames(2)
+	var blows: int = Rattlecrown.SMASH_COUNT
+	Rattlecrown.SMASH_COUNT = 0
+	boss.plain_left = 0
+	boss.target = p
+	boss.goes = 2
+	boss._rest_or_again()
+	_check(boss._again and boss.next == "grab", "(his second grab is due)")
+	_put(g, p, p.spawn_point)
+	await _frames(60)
+	_check(boss.target == null and boss.mode == "idle" and boss.next == "" and not boss._again, "nobody in his room: he forgets the second grab")
+	var told: Array = []
+	boss.attack_started.connect(func(kind, _twice): told.append(kind))
+	var moves: int = boss.threat.moves
+	g.ui.hint = ""
+	_put(g, p, inside)
+	var n: int = await _wait(func(): return boss.mode in ["spin_windup", "grab_windup", "pound_windup"], 900)
+	_check(n >= 0 and told.size() == 1 and boss.mode == str(told[0]) + "_windup" and g.ui.hint == Crown.TIPS[told[0]], "somebody back: his next big move is told of (%s, %s)" % [boss.mode, str(told)])
+	_check(boss.threat.moves == moves + 1, "and counted, for whose turn the next one is")
+	Rattlecrown.SMASH_COUNT = blows
 	await _leave(g)
 
 
@@ -1346,6 +1436,7 @@ func _two_players() -> void:
 	boss.hp = boss.max_hp * 0.45
 	await _wait(func(): return crown.wave_out.size() == Crown.WAVE.size(), 1500)
 	var plain = Make.make("goblin")
+	plain.for_boss = true
 	root.add_child(plain)
 	var gob: Array = crown.wave_out.filter(func(e): return str(e.kind) == "goblin")
 	_check(crown.wave_out.size() == Crown.WAVE.size() and not gob.is_empty() and absf(gob[0].max_hp - plain.max_hp * (1.0 + Crown.WAVE_HP)) < 0.01, "the wave is the same size, each with a little more health (%.0f against %.0f)" % [gob[0].max_hp if not gob.is_empty() else 0.0, plain.max_hp])

@@ -250,8 +250,9 @@ static func _one_of(from: Array, x: float):
 ## and not hidden behind a pine. The one nearest to `want`. (-1, -1) if the place has none. `need` is how many of
 ## the nine tiles at and round it must be open ground: all of them, unless told otherwise. `avoid` is tiles that
 ## are spoken for (other chests, and what folk_plan.gd stands): nothing goes within two tiles of one. `wide` is how
-## much farther to the right than a chest the thing reaches (art pixels): that ground is kept clear as well.
-static func _stand(map: LandMap, middle: Vector2, want: Vector2, r: float, need := 9, avoid: Array = [], wide := 0.0) -> Vector2i:
+## much farther to the right than a chest the thing reaches (art pixels): that ground is kept clear as well. `fits`: asked
+## of a tile last of all, may it be this one (chests_aside.gd).
+static func _stand(map: LandMap, middle: Vector2, want: Vector2, r: float, need := 9, avoid: Array = [], wide := 0.0, fits := Callable()) -> Vector2i:
 	var far := clampi(ceili(r) + 2, 4, 12)
 	var c := Vector2i(floori(middle.x), floori(middle.y))
 	# The place's own ground: what can be walked to from its middle without leaving it.
@@ -330,7 +331,7 @@ static func _stand(map: LandMap, middle: Vector2, want: Vector2, r: float, need 
 			if dx > -12.0 and dx < 12.0 + wide and absf(float(pl["y"]) - foot.y) < 9.0:
 				clear = false
 				break
-		if not clear:
+		if not clear or fits.is_valid() and not bool(fits.call(t)):
 			continue
 		best = t
 		best_d = d

@@ -273,7 +273,7 @@ func _acid() -> void:
 	var pools := get_nodes_in_group("acid_pools")
 	_check(pools.size() == 5, "five pools lie there")
 	_check(is_equal_approx(p.hp, p.max_hp - Wyrm.BLOB_HURT), "the gob itself hurts a little (%.0f)" % (p.max_hp - p.hp))
-	_check(w.is_open() and w.parts[2].is_open(), "and it is Open afterwards, every ring of it")
+	_check(w.mode == "open", "and it hangs there afterwards")
 	var back := await _until(func(): return w.mode == "under", 200)
 	_check(back and w.z < -40.0, "it sinks back the way it came")
 	w.asleep = true

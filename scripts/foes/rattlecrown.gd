@@ -6,7 +6,7 @@ extends "res://scripts/foes/foe.gd"
 ## No attack of his is marked on the floor (Darren, 9 December). What he does:
 ##   THE SPIN     He points his hammer at one player, then spins after them for about four seconds, a bit slower
 ##                than a run, hurting a little whoever he touches. Then he is DIZZY for about a second: the one
-##                opening of the fight (he is Open).
+##                opening of the fight (he stands dizzy).
 ##   THE GRAB     A second's wind-up, then a short straight dive. Whoever his fist reaches is lifted, thrown, and
 ##                lands hard: about a fifth of their health and half a second on the floor. A miss leaves no opening.
 ##   THE POUND    (from phase 3) Four slams, a ring of heaved-up floor rolling out from each, with four gaps to
@@ -308,8 +308,7 @@ func _fight(delta: float) -> Vector2:
 			if not _again and _change_phase():
 				return Vector2.ZERO
 			if target == null:
-				next = ""
-				_retry = false
+				_nobody_left()
 				return Vector2.ZERO
 			if plain_left > 0 and not _again and not _retry:
 				plain_t += delta
@@ -378,7 +377,6 @@ func _fight(delta: float) -> Vector2:
 					p.take_damage(_hard(float(SPIN_HURT)), global_position, self)
 			if mode_t <= 0.0:
 				_set_mode("dizzy", float(DIZZY))
-				open_for(float(DIZZY))
 				return Vector2.ZERO
 			if to_p.length() > 8.0:
 				aim = aim.lerp(to_p.normalized(), minf(delta * 3.0, 1.0)).normalized()
@@ -522,6 +520,15 @@ func _fight(delta: float) -> Vector2:
 				Sfx.play(self, "rumble", -10.0, 1.2)
 			return Vector2.ZERO
 	return Vector2.ZERO
+
+
+## Nobody is in his room: whatever he was about to do he forgets, a second grab that was due too (that attack is over).
+func _nobody_left() -> void:
+	next = ""
+	_retry = false
+	if _again:
+		_again = false
+		threat.move_done()
 
 
 ## Is it time for the next phase? Begins it and says so.
@@ -706,7 +713,7 @@ func _catch() -> void:
 
 func _hold_at(spot: Array, age: float) -> void:
 	var p = held_player
-	if not is_instance_valid(p) or p.is_down:
+	if not is_instance_valid(p) or p.is_down or str(p.carried) != "grabbed":
 		held_player = null
 		return
 	var at: Vector2 = spot[0]
@@ -721,7 +728,7 @@ func _hold_at(spot: Array, age: float) -> void:
 func _let_go() -> void:
 	var p = held_player
 	held_player = null
-	if not is_instance_valid(p) or p.is_down:
+	if not is_instance_valid(p) or p.is_down or str(p.carried) != "grabbed":
 		return
 	var from: Vector2 = _fist_in("grab_throw", LET_GO - 1)[0]
 	var dir := 1.0 if side == "e" else -1.0

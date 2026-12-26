@@ -77,6 +77,7 @@ const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
 const Granite := preload("res://scripts/highlands/granite.gd")
 const WaystonePlan := preload("res://scripts/highlands/waystone_plan.gd")
 const Brews := preload("res://scripts/highlands/brews.gd")
+const Downed := preload("res://scripts/highlands/downed.gd")
 const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
@@ -100,12 +101,14 @@ const Errands := preload("res://scripts/highlands/errands.gd")
 const Streams := preload("res://scripts/highlands/streams.gd")
 const Pages := preload("res://scripts/highlands/pages.gd")
 const StashPlan := preload("res://scripts/highlands/stash_plan.gd")
+const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 const Stashes := preload("res://scripts/highlands/stashes.gd")
 const Dowsing := preload("res://scripts/highlands/dowsing.gd")
 const Mites := preload("res://scripts/highlands/mites.gd")
 const GreenwoodLight := preload("res://scripts/highlands/greenwood_light.gd")
 const Uniques := preload("res://scripts/highlands/uniques.gd")
 const SparkPlan := preload("res://scripts/highlands/spark_plan.gd")
+const Delver := preload("res://scripts/highlands/delver.gd")
 const ForgeSparks := preload("res://scripts/highlands/forge_sparks.gd")
 const EmberFall := preload("res://scripts/highlands/ember_fall.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -139,6 +142,7 @@ var herd_plan: Array = []       # what of them the land was made with: [{kind, a
 var with_foes := true           # false: the land is empty of enemies (the tests of other things)
 var loot                        # chests, drops, coins and Memory (loot.gd)
 var chest_plan: Array = []      # where this land's chests stand and what is in them (loot_plan.gd)
+var downed                      # getting a knocked-out friend back up (downed.gd)
 var levels                      # Memory, the squad's level, the role trees' perks, what falling costs (levels.gd)
 var hall                        # the forge's screen: give your Memory, the role trees (scripts/ui/forge_hall.gd)
 var gear                        # the Accessory Satchel and what is worn in it (gear.gd)
@@ -179,6 +183,7 @@ var errands                           # the tongs, Shiny Things, Hide and Seek, 
 var streams                           # streams.gd
 var stashes                     # the accessory stashes (stashes.gd)
 var stash_plan: Array = []      # where they lie (StashPlan.make)
+var chests_moved := {}          # the chests that stepped out from behind something (chests_aside.gd): number -> tile
 var dowsing                     # the Dowsing Rod's glints (dowsing.gd)
 var uniques := {}               # which chest each of the four unique weapon parts lies in: {part: chest number} (uniques.gd)
 var brews                       # the brewed potions, filling bottles, moor moss (brews.gd)
@@ -186,6 +191,7 @@ var waystones                   # the keepers' waystones but the Watchpost's, an
 var waystone_plan: Array = []   # where they stand on this land (WaystonePlan.make)
 var events                      # the land's events: rockslides and ember falls (events.gd, version 74)
 var spark_plan := {}             # where this land's Forge Sparks may lie (spark_plan.gd)
+var delver                      # the Delver's perks (delver.gd)
 var sparks                      # the Forge Sparks (forge_sparks.gd)
 var ember_fall                  # the embers that drift down at night (ember_fall.gd)
 var with_events := true         # false: no event comes by itself (the tests of other things)
@@ -368,7 +374,7 @@ func lay_land() -> void:
 	herd_plan = Herd.take(map)
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
-	WayThrough.clear_view(map, _to_take())     # (and no tree hides whoever stands before what they can take)
+	_clear_sight(fits)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -395,6 +401,23 @@ func lay_land() -> void:
 	_laid = map.mark()
 
 
+## The land's last touches, once every place is on it: nothing hides what can be taken, and the Hound Den is cut wider.
+func _clear_sight(fits: bool) -> void:
+	# No tree hides whoever stands before what they can take. (By where every chest was dealt, whether it steps aside or
+	# not: a tree that has been off an older world since 154 stays off, and what was built there fits.)
+	WayThrough.clear_view(map, _to_take())
+	# No chest stands half behind something either: a covered one steps aside, and the save keeps where to.
+	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)
+	var also: Array = chests_moved.values()
+	if deep_plan.get("ok", false):               # (nor the boards on the Deep Quarry's shaft)
+		var d: Vector2i = deep_plan["dir"]
+		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
+	WayThrough.clear_view(map, also)
+	# The Hound Den's mouth is cut last of all, into what rock everybody left round it, so nobody's place moves in an
+	# older world; the save keeps how wide it is.
+	DenPlan.open_mouth(map, den_plan, _den_clear(fits), world_save.get("den_mouth") if fits else null)
+
+
 ## The tiles of what lies or stands on the land for somebody to take.
 func _to_take() -> Array:
 	var out: Array = []
@@ -405,6 +428,68 @@ func _to_take() -> Array:
 	for k in pages_plan:
 		if pages_plan[k] is Vector2i:
 			out.append(pages_plan[k])
+	return out
+
+
+## The tall pieces that the places stand themselves in the open where a chest may be behind them (chests_aside.gd).
+func _own_pieces() -> Array:
+	var out: Array = []
+	if cairn_plan.get("ok", false):
+		out.append(ChestsAside.piece("cairns/cairns.json", "carved", (Vector2(cairn_plan["stone"]) + Vector2(0.5, 0.6)) * 32.0))
+	if gorge_plan.get("ok", false):
+		out.append(ChestsAside.piece("gorge/gorge.json", "great", (Vector2(gorge_plan["great"]) + Vector2(0.5, 0.75)) * 32.0))
+	var camp: Dictionary = watchpost_plan.get("camp", {})
+	if camp.has("cart"):
+		out.append(ChestsAside.piece("watchpost/watchpost.json", "cart", (Vector2(camp["cart"]) + Vector2(0.5, 0.8)) * 32.0))
+	return out
+
+
+## Every tile that something stands on or is somebody's, for a chest that steps aside to keep clear of.
+func _stood_on() -> Array:
+	var out: Array = []
+	for t in _to_take():
+		if not chest_plan.any(func(c): return c["tile"] == t):
+			out.append(t)
+	for s in station_spots + waystone_plan + (quarry_plan.get("kegs", []) as Array) + (gorge_plan.get("bells", []) as Array) + (cairn_plan.get("loose", []) as Array) + (spark_plan.get("spots", []) as Array):
+		if s is Dictionary and s.get("tile") is Vector2i:
+			out.append(s["tile"])
+	for k in ["pip", "roost", "stone"]:
+		if (folk_plan.get(k, {}) as Dictionary).get("tile") is Vector2i:
+			out.append(folk_plan[k]["tile"])
+	for t in [cairn_plan.get("stone"), (cairn_plan.get("vault", {}) as Dictionary).get("front"), gorge_plan.get("great"), (gorge_plan.get("alcove", {}) as Dictionary).get("front"),
+			(watchpost_plan.get("cellar", {}) as Dictionary).get("front"), deep_plan.get("front"), den_plan.get("mouth")]:
+		if t is Vector2i:
+			out.append(t)
+	out.append_array((watchpost_plan.get("camp", {}) as Dictionary).values())
+	out.append_array(quarry_plan.get("fall", []))
+	out.append_array(FaultPlan.ways(fault_plan).keys())
+	var ground: Array = []
+	if watchpost_plan.get("ruin") is Rect2i:
+		ground.append(watchpost_plan["ruin"])
+	if cairn_plan.get("grid") is Vector2i:
+		ground.append(Rect2i((cairn_plan["grid"] as Vector2i) - CairnPlan.HALF, CairnPlan.HALF * 2 + Vector2i.ONE))
+	for s in sites_plan.get("sites", []):
+		ground.append(SitesPlan.ground(s["kind"], s["tile"], s["flip"]))
+	for r: Rect2i in ground:
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				out.append(Vector2i(x, y))
+	out.append_array(map.tidy.keys())
+	return out
+
+
+## The tiles players have built on in a world that was played before, and those where rock has slid down since the land
+## was made (`apply_changes` lays it later), with one round each.
+func _built_on(fits: bool) -> Dictionary:
+	if not fits:
+		return {}
+	var out: Dictionary = DeepPlan.used(world_save, false)
+	if world_save.get("filled") is Array:
+		for v in world_save["filled"]:
+			if v is Array and v.size() == 2 and (v[0] is int or v[0] is float):
+				for y in range(-1, 2):
+					for x in range(-1, 2):
+						out[Vector2i(int(v[0]) % LandMap.SIZE + x, int(v[0]) / LandMap.SIZE + y)] = true
 	return out
 
 
@@ -437,11 +522,7 @@ func _stash_clear(chest_tiles: Array) -> Array:
 	var out := _spark_clear(chest_tiles)
 	for s in spark_plan.get("spots", []):
 		out.append(s["tile"])
-	var kept = world_save.get("sparks")
-	if kept is Dictionary and kept.get("spots") is Array:
-		for s in kept["spots"]:
-			if s is Array and s.size() >= 2 and (s[0] is float or s[0] is int) and (s[1] is float or s[1] is int):
-				out.append(Vector2i(int(s[0]), int(s[1])))
+	out.append_array(_saved_sparks())
 	for n in mite_plan:
 		out.append(n["home"])
 	for t in home_trees:
@@ -449,7 +530,50 @@ func _stash_clear(chest_tiles: Array) -> Array:
 	return out
 
 
+## Where a saved world's own Forge Sparks lie: tiles.
+func _saved_sparks() -> Array:
+	var kept = world_save.get("sparks")
+	if not (kept is Dictionary and kept.get("spots") is Array):
+		return []
+	return (kept["spots"] as Array).filter(func(s): return s is Array and s.size() >= 2 and (s[0] is float or s[0] is int) and (s[1] is float or s[1] is int)) \
+			.map(func(s): return Vector2i(int(s[0]), int(s[1])))
+
+
+## The rock the Hound Den's mouth leaves alone, besides what is built: a Forge Spark's pocket (every place one
+## could be, and where a saved world has them), a mites' nest and its vein, the rocks a stash is tucked in under. Three
+## tiles stay standing round each.
+func _den_clear(fits: bool) -> Dictionary:
+	var out := _built_on(fits)
+	var round: Array = []                # [tile, how far each way]
+	for s in spark_plan.get("spots", []):
+		round.append([s["tile"], 1 + 3])
+	for t in _saved_sparks() if fits else []:
+		round.append([t, 1 + 3])
+	for n in mite_plan:
+		round.append([n["ore"], Mites.VEIN + 3])
+		round.append([n["home"], 3])
+	for s in stash_plan:
+		round.append([s["tile"], 3])
+	for r in round:
+		for y in range(-r[1], r[1] + 1):
+			for x in range(-r[1], r[1] + 1):
+				out[Vector2i(r[0]) + Vector2i(x, y)] = true
+	return out
+
+
 ## The Forge Sparks and the ember fall (scripts of their own): made once everybody has their hands.
+func _add_delver() -> void:
+	delver = Delver.new()
+	delver.name = "Delver"
+	delver.game = self
+	delver.map = map
+	delver.players = players
+	add_child(delver)
+	delver.setup(world, world_save)
+	for p in players:
+		p.delver = delver
+
+
 func _add_sparks() -> void:
 	sparks = ForgeSparks.new()
 	sparks.name = "ForgeSparks"
@@ -572,6 +696,14 @@ func _ready() -> void:
 	levels.players = players
 	levels.loot = loot
 	add_child(levels)
+	if players.size() > 1:
+		downed = Downed.new()
+		downed.name = "Downed"
+		downed.game = self
+		downed.players = players
+		add_child(downed)
+		downed.setup()
+		rig.others = []      # (online: while you lie there you see yourself and whoever comes, not your friend far off)
 	if not world_save.is_empty() and not new_world:
 		# The squad's level is the world's whatever has become of its land. The Memory that lay where somebody fell
 		# stays only if the land is still the land they fell on.
@@ -704,7 +836,7 @@ func _ready() -> void:
 		var fire: Vector2 = folk.fire_feet() / Art.PIXEL
 		LandLight.extra.append({"x": fire.x, "y": fire.y - 3.0, "r": LandLight.FIRE_REACH, "night": true, "fire": true})
 		Foe.fires = [folk.fire_feet()]     # the slingers there sit round it while they have seen nobody (version 79)
-	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Go down to the forge",
+	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Use the forge",
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
 	if stations != null:
 		stations.setup(station_spots)
@@ -860,7 +992,6 @@ func _ready() -> void:
 	_make_ui()
 	hud.mode = "highlands"
 	hud.under_bar = Levels.BAR_DROP           # the Memory bar is right under the health bar
-	hud.under_more = levels.bar_extra         # (and a Warden's Payback meter under that)
 	hall = ForgeHall.new()
 	hall.levels = levels
 	hall.folk = folk
@@ -897,6 +1028,7 @@ func _ready() -> void:
 	ui.cam = rig.camera
 	ui.hint_w = Crown.TIP_W                   # a tip stays between the corners' bars and the quests
 	ui.covered = _covered
+	_add_delver()
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	if watchpost != null:
@@ -943,7 +1075,7 @@ func welcome_text() -> String:
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
 	if Net.online():
 		kept = "A new land, for the two of you. The game saves by itself: the land on the host's computer, each character on its own."
-	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it down the cave mouth to your forge: it raises the squad's level.\n\nWorld number %d" \
+	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it to your forge at the cave mouth: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
 
@@ -1151,6 +1283,7 @@ func _load_hands() -> void:
 				gear.set_kit_data(i, characters[i])
 			if brews != null:
 				brews.set_data(i, characters[i])
+			delver.set_data(i, characters[i])
 
 
 # --- Saving -----------------------------------------------------------------------
@@ -1168,11 +1301,15 @@ func _character_now(i: int) -> Dictionary:
 	c["bare"] = hands_empty(i)
 	c.merge(tools.hand_data(i), true)
 	c.merge(loot.purse_data(i), true)
+	if levels.lying(i):                      # (saved as if they had woken at the forge: levels.gd `lying`)
+		c["memory"] = int(c["memory"]) - levels.fall_costs(i).x
+		c["coins"] = int(c["coins"]) - levels.fall_costs(i).y
 	c.merge(levels.perks_data(i), true)
 	if gear != null:
 		c.merge(gear.kit_data(i), true)
 	if brews != null:
 		c.merge(brews.data(i), true)
+	c.merge(delver.data(i), true)
 	if not world_save.is_empty():
 		c["world"] = str(world_save.get("id", ""))
 	c["game"] = Version.NUMBER
@@ -1191,6 +1328,8 @@ func _world_now() -> Dictionary:
 	world_save["uniques"] = uniques.duplicate()
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
+	world_save["den_mouth"] = DenPlan.data(den_plan)
+	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
 	world_save["drops"] = loot.drops.data()
@@ -1198,6 +1337,7 @@ func _world_now() -> Dictionary:
 	world_save["forge"] = loot.forge_data()
 	if homes != null:
 		world_save["built"] = homes.data()                   # (base building: everything the players built)
+	world_save.merge(delver.world_data(), true)
 	world_save["day"] = snappedf(LandLight.clock, 0.1)       # (the time of day: version 73)
 	world_save["age"] = snappedf(map.age, 0.1)               # (the world's clock, for what grows back: version 84)
 	world_save.merge(levels.world_data(), true)
@@ -1372,8 +1512,8 @@ func _draw_note() -> void:
 	note_panel.draw_string(f, Vector2(x, NOTE_Y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(Color("#f06a40") if save_failed else Color("#8ba688"), alpha))
 
 
-## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
-## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
+## The door by the cave opens the forge's screen where you stand (scripts/ui/forge_hall.gd). With the lab's switch at 1 it
+## leads down into the forge's room instead, as it did in versions 150 to 162 (forge_room.gd: off until it is drawn anew).
 func _use_forge(i: int) -> void:
 	if room != null and room.wanted():
 		room.enter(i)
@@ -1381,7 +1521,7 @@ func _use_forge(i: int) -> void:
 		_open_hall(i)
 
 
-## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
+## The forge's own screen for player i: at the door, or at the forge itself down in the forge room.
 func _open_hall(i: int, page := "hall") -> void:
 	# (Online this runs on both computers, whatever is open here: the parts carried in are the forge's on both, and the
 	# screen opens on its own player's.)
@@ -1422,34 +1562,59 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
 ## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return in_the_dark() or (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
-## Is one of the Highlands' own screens open on this computer (scripts/net/session.gd asks: its player stands still then)?
+## Is one of the Highlands' own screens open on this computer (scripts/net/net.gd `screen_up` asks)? Online its player stands
+## still then (scripts/net/session.gd).
 func screen_open() -> bool:
-	return (packs != null and packs.is_open(Net.me())) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
 		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
 
 
-## Online the game goes on behind a screen. Whoever is hurt with one of these open has the land back at once, to see what
-## is after them (Claude's choice). The pause menu stays: it covers nothing, and leaving must always work.
-var _hp_was := -1.0
+## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
+## these open has the land back at once, to see what is after them (Claude's choice). The pause menu stays: it covers nothing,
+## and leaving must always work.
+var _hp_was: Array[float] = []
 
 func _look_up() -> void:
-	var me = players[Net.me()]
-	if (me.is_down or me.hp < _hp_was) and screen_open():
-		packs.close(Net.me())
-		if charts != null and charts.is_open:
-			charts.close()
-		for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-				stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
-			if s != null and s.is_open:
-				s.close()
-	_hp_was = me.hp
+	_hp_was.resize(players.size())
+	for i in players.size():
+		var p = players[i]
+		var taken: bool = p.is_down or p.hp < _hp_was[i] or str(p.carried) != ""
+		_hp_was[i] = p.hp
+		if taken:
+			_shut_screens(i)
+
+
+func _shut_screens(i: int) -> void:
+	if Net.away(i) or not screen_open():
+		return
+	packs.close(i)
+	if not Net.online():
+		return                       # (the others stop the game: nothing can have happened behind them)
+	if charts != null and charts.is_open:
+		charts.close()
+	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+		if s != null and s.is_open:
+			s.close()
+
+
+## Is player i at a chest while the game goes on (at home: online `screen_open` holds whoever is at this computer)?
+func at_chest(i: int) -> bool:
+	return not Net.online() and packs != null and packs.in_chest(i)
+
+
+## At home, whoever has a chest open stands still and presses nothing here (player_input.gd `hush`), as online.
+func _hold_still() -> void:
+	if not Net.online():
+		for i in players.size():
+			players[i].input.menu = at_chest(i)
 
 
 ## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
@@ -1475,6 +1640,7 @@ var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu
 ## the small map and the goal hide, the top left fades. The inventory stops the game, so nothing would be drawn
 ## again by itself: everything is asked to.
 func screens_changed() -> void:
+	_hold_still()
 	HudScript.covered = packs != null and packs.any_open()
 	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
@@ -1497,8 +1663,8 @@ func screens_changed() -> void:
 
 
 ## Somebody has closed their inventory: what was moved is saved.
-func _packs_closed(_i: int) -> void:
-	_swallow_presses()
+func _packs_closed(i: int, alone: bool) -> void:
+	_swallow_presses(i if alone else -1)
 	save_after_screen()
 
 
@@ -1541,33 +1707,46 @@ func _hall_travel(i: int) -> void:
 		folk.go_to_stone(i)
 
 
-## What the cave mouth's prompt says to player i: it tells them when they have something to do down there.
-func forge_words(i: int) -> String:
+## What the cave mouth's prompt says to player i: it tells them when they have something to do at the forge. `door` is what
+## stands first: at the door it hangs on where the door leads (forge_room.gd `ON`); the forge in its room says its own.
+func forge_words(i: int, door := "") -> String:
+	if door == "":
+		door = "Go down to the forge" if room != null and room.wanted() else "Use the forge"
 	if levels == null:
-		return "Go down to the forge"
-	if levels.points(i) > 0:
-		return "Go down to the forge: %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
+		return door
+	if levels.points(i) > 0 and not levels.trees_wait.shut():
+		return door + ": %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
 	if levels.share(i) >= 1.0:
-		return "Go down to the forge: you carry enough for a level"
+		return door + ": you carry enough for a level"
 	if loot != null and loot.carries_thread(i):
-		return "Go down to the forge: the Twice thread to hand in"
+		return door + ": the Twice thread to hand in"
 	if loot != null and loot.picks(i) > 0:
-		return "Go down to the forge: an active rune to choose"
+		return door + ": an active rune to choose"
 	if loot != null and loot.blanks(i, "active_blank") > 0:
-		return "Go down to the forge: an active stone to hand in"
+		return door + ": an active stone to hand in"
 	if loot != null and loot.any_blank(i):
-		return "Go down to the forge: a blank stone to infuse"
+		return door + ": a blank stone to infuse"
 	if sparks != null and sparks.at_forge(i):
-		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
-	return "Go down to the forge"
+		return door + ": %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
+	return door
 
 
-## Somebody fell: half the Memory they carried stays where they fell, and some of their coins are gone (levels.gd).
+## Somebody fell. With a friend on their feet they lie there a while (downed.gd); otherwise they wake at the forge.
 func _on_player_down(p) -> void:
-	if levels != null:
-		levels.fell(players.find(p), p.fell_at)
 	if not Net.away(players.find(p)):
 		Music.sting(self, "sting_death")     # (version 136)
+	if p.is_down and downed != null:
+		downed.fell(players.find(p))
+	else:
+		woke(p)
+	_shut_screens(players.find(p))       # (alone they are up again at the forge at once: `_look_up` would see nothing)
+
+
+## Somebody woke at the forge: half the Memory they carried stays where they fell, and some of their coins are gone
+## (levels.gd).
+func woke(p) -> void:
+	if levels != null:
+		levels.fell(players.find(p), p.fell_at)
 	# Up again at the cave mouth: the land there is painted under a dark cover (version 137: no grey ground).
 	if p.auto_respawn and land != null and (not Net.online() or players.find(p) == Net.me()):
 		land.jumped()
@@ -1580,15 +1759,17 @@ func call_foe(by, kind: String):
 
 ## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
 func _stick_tapped(device: int) -> void:
-	if not can_swap or Net.screen_up(get_tree()) or ui.busy_for(Net.me()):
+	if not can_swap or ui.busy_for(Net.me()):
 		return
 	if Net.online():
-		Net.command(["weapon"])
+		if not Net.screen_up(get_tree()):
+			Net.command(["weapon"])
 		return
 	for i in players.size():
 		var inp = players[i].input
 		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
-			swap_weapon(i)
+			if not at_chest(i):
+				swap_weapon(i)
 			return
 
 
@@ -1623,8 +1804,8 @@ func _physics_process(delta: float) -> void:
 			pressed = true
 	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
 	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
-	if Net.online():
-		_look_up()
+	_look_up()
+	_hold_still()
 	var card_up: Array = range(players.size()).map(func(i): return ui.busy_for(i))
 	ui.advance(pressed, delta)
 	_tick_players()
@@ -1669,7 +1850,10 @@ func _physics_process(delta: float) -> void:
 	if sparks != null:
 		sparks.tick(delta)
 	loot.tick(delta)
+	if downed != null:
+		downed.tick(delta)
 	levels.tick(delta)
+	delver.tick(delta)
 	if gear != null:
 		gear.tick(delta)
 	if folk != null:
@@ -1717,20 +1901,28 @@ func _physics_process(delta: float) -> void:
 		p.use_on_dodge = true
 	if busy:
 		return
-	# (Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap:
-	# charts.gd tells them apart, since holding it opens the whole map.)
-	if can_swap and not ui.busy_for(Net.me()) and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
-		if Net.online():
-			Net.command(["weapon"])
-		else:
-			swap_weapon(_swap_key_player())
+	_swap_pressed()
 	# (The lab's other button, a click of the left stick, is the inventory's here: the lab is on L and in the
 	# pause menu.)
-	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
+	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed() \
+			and not Net.screen_up(get_tree()):
 		open_lab()
 	if room != null and room.interact(ui.prompts, card_up) and not Net.online():
 		return
 	_update_interactions(card_up)
+
+
+## Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap: charts.gd tells them
+## apart, since holding it opens the whole map (`_stick_tapped`). Nobody swaps with a screen of theirs open.
+func _swap_pressed() -> void:
+	if not can_swap or ui.busy_for(Net.me()) or not Input.is_action_just_pressed("swap_weapon") or (charts != null and not Input.is_physical_key_pressed(KEY_B)):
+		return
+	if not Net.online():
+		var by := _swap_key_player()
+		if not at_chest(by):
+			swap_weapon(by)
+	elif not Net.screen_up(get_tree()):
+		Net.command(["weapon"])
 
 
 ## Is anything after player i, close by? Then, on a controller, A is the dodge and nothing else (version 138: a
@@ -1767,7 +1959,20 @@ func _update_interactions(card_up := []) -> void:
 	var shown := {}
 	for i in players.size():
 		var p = players[i]
-		if p.is_down or ui.busy_for(i) or (room != null and room.holds(i)):
+		if p.is_down and downed != null and float(downed.left[i]) > 0.0 and (i == Net.me() if Net.online() else not range(players.size()).any(func(k): return downed.near(k) == i)):
+			ui.prompts.append({"at": p.global_position - Vector2(0, 58), "text": downed.own_words(i), "pad": p.input.using_pad, "side": 0})
+		if p.is_down or ui.busy_for(i) or p.input.menu or (room != null and room.holds(i)):
+			continue
+		# A friend who lies there comes before anything else in reach.
+		if downed != null and downed.near(i) >= 0:
+			p.interact_ready = true
+			var only: bool = p.input.using_pad and fight_near(i)
+			p.use_on_dodge = not only
+			if not Net.online() or i == Net.me():
+				var plea := {"at": players[downed.near(i)].global_position - Vector2(0, 58), "text": downed.words(i), "pad": p.input.using_pad, "side": 0}
+				if only:
+					plea["button"] = "y"
+				ui.prompts.append(plea)
 			continue
 		var may_use: bool = i >= card_up.size() or not bool(card_up[i])
 		var best := -1
@@ -1803,6 +2008,8 @@ func _update_interactions(card_up := []) -> void:
 			Net.doing = i
 			it["use"].call(i)
 			Net.doing = -1
+			if get_tree().paused and not packs.stops:
+				packs.close_all()       # (a screen of theirs has stopped the game: a friend's open chest is not left under it)
 			return
 
 
@@ -1827,6 +2034,7 @@ func net_system(name: String) -> Object:
 		"folk": return folk
 		"hall": return hall
 		"waystones": return waystones
+		"trees_wait": return levels.trees_wait if levels != null else null
 	return null
 
 

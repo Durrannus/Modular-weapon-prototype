@@ -58,7 +58,7 @@ const SCRIPTS := {
 	"events": "res://scripts/highlands/events.gd",
 	"loot": "res://scripts/highlands/loot.gd",
 	"loot_plan": "res://scripts/highlands/loot_plan.gd",
-	"levels": "res://scripts/highlands/levels.gd",
+	"levels": "res://scripts/highlands/levels.gd", "striker": "res://scripts/highlands/striker.gd", "warden": "res://scripts/highlands/warden.gd", "mender": "res://scripts/highlands/mender.gd", "perklights": "res://scripts/ui/perk_lights.gd", "trees_wait": "res://scripts/highlands/trees_wait.gd", "downed": "res://scripts/highlands/downed.gd",
 	"folk": "res://scripts/highlands/folk.gd",
 	"bag": "res://scripts/highlands/bag.gd",
 	"gear": "res://scripts/highlands/gear.gd",
@@ -71,6 +71,7 @@ const SCRIPTS := {
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
 	"charts": "res://scripts/highlands/charts.gd",
+	"packs": "res://scripts/ui/pack_screen.gd",
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
@@ -85,8 +86,8 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
-	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
-	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
+	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "night_raids": "res://scripts/highlands/night_raids.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
+	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "delver": "res://scripts/highlands/delver.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
 	"trade": "res://scripts/highlands/pips_trade.gd",
@@ -159,6 +160,10 @@ static var defaults := {}          # id -> the game's own number
 static var changes := {}           # id -> the number set in the lab (only those that differ)
 static var in_force := true        # false while an online game runs
 static var file := "user://lab.json"
+
+## A switch Darren has turned round himself: a number of it in a lab file counts only if the file was written by this
+## version or a later one. An older file may still hold the way it stood in the lab before, and would undo his word.
+const TURNED := {"forge_room:ON": 163}
 static var started := false        # the lab file has been read (the real game, not a test)
 
 
@@ -213,6 +218,10 @@ static func _build_rows() -> void:
 	_add(p, g, "A finisher takes", _moves("time", 0.45), "s", 0.01, 0.3, 1.5, "chain_heavy")
 	g = "The new look's attack frames"
 	_add(p, g, "Wind-up shown, of the drawn time", "player:HELD_WINDUP", "%", 0.05, 0.0, 1.0)
+	g = "Turning while you attack"
+	_add(p, g, "A blow follows your aim until, before it lands", "player:AIM_UNTIL", "s", 0.01, 0.0, 1.0)
+	_add(p, g, "Landed: free to turn after, of what is left", "player:FACE_FREE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Over: still facing the swing for", "player:FACE_LINGER", "s", 0.01, 0.0, 0.5)
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)
@@ -535,6 +544,7 @@ static func _build_rows() -> void:
 	_add(p, g, "The squad's blows do", "highlands:DAMAGE_DEALT", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Enemies' blows, traps and falls do", "highlands:DAMAGE_TAKEN", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Show the whole map, click it to go (1 = on)", "charts:LAB_MAP", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "An open chest darkens the land by", "packs:LIVE_DARK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pine groves in new worlds (0 = none)", "world_gen:GROVES", "", 0.25, 0.0, 10.0)
 	_add(p, g, "A grove's last tree is a rowan", "world_gen:GROVE_ROWAN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "How far turf spreads from damp ground", "land_grow:DAMP_REACH", "%", 0.1, 0.3, 2.0)
@@ -549,15 +559,17 @@ static func _build_rows() -> void:
 	_add(p, g, "Enemies see and hear this far in the dark", "night:SIGHT", "%", 0.05, 1.0, 3.0)
 	_add(p, g, "Enemies hit this hard in the dark", "night:HIT", "%", 0.05, 0.5, 3.0)
 	_add(p, g, "A kill in the dark gives this much Memory", "night:MEMORY", "%", 0.05, 0.5, 4.0)
-	_add(p, g, "The first hunting pack comes after", "night:PROWL_FIRST", "s", 5.0, 0.0, 300.0)
-	_add(p, g, "Then one comes every (0 = none)", "night:PROWL_EVERY", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Attacks a night (0 = none)", "night_raids:MOST", "n", 1.0, 0.0, 10.0)
+	_add(p, g, "The first comes after", "night_raids:FIRST", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "From the end of one to the next", "night_raids:APART", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Up to this much later, by chance", "night_raids:LOOSE", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "Hounds hunt at night (1 = on)", "night_raids:HOUNDS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Bats come at night (1 = on)", "night_raids:BATS", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Hounds in a hunting pack", "night:PROWL_PACK", "n", 1.0, 1.0, 6.0)
 	_add(p, g, "Hounds in one, far out", "night:PROWL_OUT", "n", 1.0, 1.0, 8.0)
-	_add(p, g, "The first bats come after", "night_bats:FIRST", "s", 5.0, 0.0, 300.0)
-	_add(p, g, "Then some come every (0 = none)", "night_bats:EVERY", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Bats at once, at least", "night_bats:FLOCK_MIN", "n", 1.0, 1.0, 8.0)
 	_add(p, g, "Bats at once, at most", "night_bats:FLOCK_MAX", "n", 1.0, 1.0, 8.0)
-	_add(p, g, "They stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
+	_add(p, g, "The bats stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
 	_add(p, g, "A band far out has an elite this often", "rare_elites:CHANCE", "%", 0.01, 0.0, 1.0)
 	g = "Events in the Highlands"
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
@@ -566,9 +578,10 @@ static func _build_rows() -> void:
 	g = "Embers at night"
 	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
 	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
+	_add(p, g, "On the whole land at once, at most", "ember_fall:EVER", "n", 1.0, 0.0, 60.0)
 	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
 	g = "The forge room"
-	_add(p, g, "The door leads down into it (0 = the old door)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "The door leads down into it (0 = the menu)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Seconds into the dark, and out of it", "forge_room:FADE", "s", 0.02, 0.0, 1.0)
 	_add(p, g, "The fire with no thread restored", "forge_room:FIRE", "%", 0.05, 0.0, 2.0)
 	_add(p, g, "Brighter for each thread", "forge_room:BRIGHTER", "%", 0.01, 0.0, 0.5)
@@ -592,10 +605,14 @@ static func _build_rows() -> void:
 	_add(p, g, "One blow of a basic tool counts as", "tools:POWER/basic", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a tin tool counts as", "tools:POWER/tin", "", 0.25, 0.25, 10.0)
 	_add(p, g, "One blow of a copper tool counts as", "tools:POWER/copper", "", 0.25, 0.25, 10.0)
-	_add(p, g, "One blow of a bronze tool (none yet)", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
+	_add(p, g, "One blow of a bronze tool counts as", "tools:POWER/bronze", "", 0.25, 0.25, 10.0)
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
+	_add(p, g, "Digging sideways: this far off the rock", "tools:STAND_SIDE", "d", 1.0, 0.0, 40.0)
+	_add(p, g, "... digging down the screen", "tools:STAND_DOWN", "d", 1.0, 0.0, 40.0)
+	_add(p, g, "... digging up it", "tools:STAND_UP", "d", 1.0, 0.0, 40.0)
+	_add(p, g, "... and further off a tree or a boulder by", "tools:STAND_THING", "d", 1.0, 0.0, 40.0)
 	_add(p, g, "A gathered plant grows back after", "tools:REGROW", "s", 30.0, 10.0, 7200.0)
 	_add(p, g, "A felled tree grows back after (nights)", "tools:TREE_NIGHTS", "", 0.5, 0.0, 30.0)
 	_add(p, g, "Buried ore shows within (tiles)", "tools:SEE_ORE", "", 0.5, 0.0, 10.0)
@@ -723,7 +740,8 @@ static func _build_rows() -> void:
 	_add(p, g, "It wards a goblin every", "shaman:WARD_EVERY", "s", 0.5, 2.0, 120.0)
 	_add(p, g, "A warded goblin cannot be hurt for", "shaman:WARD_TIME", "s", 0.1, 0.5, 30.0)
 	g = "Bat"
-	_add(p, g, "Health", "bat:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health of a shaman's", "bat:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health of the night's own", "bat:NIGHT_HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "What its nip does", "bat:NIP", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Swooping speed", "bat:DIVE_SPEED", "d", 10.0, 50.0, 2000.0)
 	_add(p, g, "Shortest wait between swoops", "bat:REST_MIN", "s", 0.1, 0.2, 20.0)
@@ -863,6 +881,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mountain goat: horns", "loot:DROPS/goat/goat_horn", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Ptarmigan: feathers", "loot:DROPS/ptarmigan/feather", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Cliff hound: fangs", "loot:DROPS/hound/hound_fang", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Cliff hound: how often it has one", "loot:FANG_CHANCE", "%", 0.05, 0.0, 1.0)
 	g = "What an elite leaves"
 	_add(p, g, "Fewest coins", "loot:ELITE_COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
@@ -879,22 +898,82 @@ static func _build_rows() -> void:
 	_add(p, g, "Every level after it needs this much more", "levels:LEVEL_STEP", "", 10.0, 0.0, 100000.0)
 	_add(p, g, "The highest level", "levels:LEVEL_CAP", "n", 1.0, 1.0, 99.0)
 	_add(p, g, "Forgetting your perks costs, a perk", "levels:FORGET_COST", "", 5.0, 0.0, 10000.0)
+	_add(p, g, "Trees wait for the smith's journal (1)", "trees_wait:ON", "n", 1.0, 0.0, 1.0)
 	g = "Falling"
 	_add(p, g, "Carried Memory left where you fell", "levels:FALL_MEMORY", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Coins lost for good", "levels:FALL_COINS", "%", 0.05, 0.0, 1.0)
-	g = "Challenge (Warden)"
-	_add(p, g, "An enemy stays Challenged for", "levels:CHALLENGE_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "A boss stays Challenged for", "levels:CHALLENGE_BOSS_TIME", "s", 0.5, 0.5, 60.0)
-	_add(p, g, "Then a boss cannot be Challenged for", "levels:CHALLENGE_BOSS_REST", "s", 0.5, 0.0, 120.0)
-	_add(p, g, "Its hits on the challenger do this much less", "levels:CHALLENGE_SOFTEN", "%", 0.05, 0.0, 1.0)
-	g = "Punish (Striker): how long an enemy is Open"
-	_add(p, g, "A Pebble Slinger whose pebble hit nobody", "slinger:MISS_OPEN", "s", 0.1, 0.1, 10.0)
-	g = "Kindle (Mender)"
-	_add(p, g, "A Spark at most every", "levels:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
-	_add(p, g, "A Spark heals this share of your health", "levels:SPARK_HEAL", "%", 0.05, 0.0, 1.0)
-	_add(p, g, "A Spark lasts", "levels:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	g = "Knocked out, with a friend"
+	_add(p, g, "Hold Use this long to get them up", "downed:UP_TIME", "s", 0.5, 0.1, 60.0)
+	_add(p, g, "They get up with this much health", "downed:UP_HEALTH", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Helping Hand: times as long", "downed:HAND", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "They wake at the forge after", "downed:LIE_TIME", "s", 5.0, 1.0, 600.0)
+	g = "A sign that a perk worked"
+	_add(p, g, "Its icon by your health (1 = on)", "perklights:ON", "n", 1.0, 0.0, 1.0)
+	g = "Every damage perk"
+	_add(p, g, "All together never more than", "levels:MORE_MOST", "%", 0.05, 0.0, 3.0)
+	g = "Striker"
+	_add(p, g, "Punish: more crit chance, at most", "striker:PUNISH", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Close Call: of a Focus or Force bar", "striker:CLOSE_METER", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close Call: arrows", "striker:CLOSE_ARROWS", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Close Call: of your mana", "striker:CLOSE_MANA", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Flank: more from behind", "striker:FLANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: more for each crit", "striker:STREAK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: at most", "striker:STREAK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hot Streak: gone after", "striker:STREAK_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Third Wind: every so many finishers", "striker:WIND_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Achilles Heel: walks slower by", "striker:HEEL", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Achilles Heel: for", "striker:HEEL_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Execution: below this much health", "striker:EXECUTE_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Execution: more on elites and bosses", "striker:EXECUTE_MORE", "%", 0.05, 0.0, 3.0)
+	g = "Warden"
+	_add(p, g, "A taunt lasts", "warden:TAUNT_TIME", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "On a boss", "warden:TAUNT_BOSS", "s", 0.5, 0.5, 60.0)
+	_add(p, g, "Then no taunt for", "warden:TAUNT_REST", "s", 1.0, 0.0, 120.0)
+	_add(p, g, "The taunted hurt you less by", "warden:TAUNT_SOFTEN", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Close is (a tile is 32)", "warden:RING", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Bodyguard: a friend below", "warden:GUARD_BELOW", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Bodyguard: you take", "warden:GUARD_SHARE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Payback: every so many hits", "warden:PAYBACK_EVERY", "n", 1.0, 1.0, 20.0)
+	_add(p, g, "Payback: of your defence", "warden:PAYBACK_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Shoulder Charge: shoves", "warden:SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Shoulder Charge: flat for", "warden:FLAT", "s", 0.1, 0.0, 10.0)
+	_add(p, g, "Rally: less damage by", "warden:RALLY_LESS", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Rally: for", "warden:RALLY_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Unbroken: untouchable for", "warden:UNBROKEN_TIME", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Unbroken: once every", "warden:UNBROKEN_EVERY", "s", 5.0, 1.0, 600.0)
+	g = "Mender"
+	_add(p, g, "Kindle: a Spark every", "mender:SPARK_EVERY", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Kindle: it heals", "mender:SPARK_HEAL", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Kindle: it lies for", "mender:SPARK_LIFE", "s", 0.5, 2.5, 120.0)
+	_add(p, g, "Banked Warmth: a shield of", "mender:BANK", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Banked Warmth: at most", "mender:BANK_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Hearth: out of the fight for", "mender:CALM", "s", 1.0, 0.0, 60.0)
+	_add(p, g, "Hearth: standing still for", "mender:STILL", "s", 0.5, 0.0, 30.0)
+	_add(p, g, "Hearth: how far (a tile is 32)", "mender:HEARTH_REACH", "", 10.0, 20.0, 1000.0)
+	_add(p, g, "Hearth: heals a second", "mender:HEARTH_HEAL", "%", 0.005, 0.0, 1.0)
+	_add(p, g, "Hearth: goes on for", "mender:GLOW_TIME", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Hearth: and then a second", "mender:GLOW_HEAL", "%", 0.001, 0.0, 1.0)
+	_add(p, g, "Drift: from how far", "mender:DRIFT_REACH", "", 20.0, 20.0, 1000.0)
+	_add(p, g, "Drift: how fast", "mender:DRIFT_SPEED", "", 10.0, 0.0, 600.0)
+	_add(p, g, "Drift: lasts times as long", "mender:DRIFT_LIFE", "", 0.5, 1.0, 10.0)
+	_add(p, g, "Bolster: more damage", "mender:BOLSTER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Bolster: for", "mender:BOLSTER_TIME", "s", 0.5, 0.0, 60.0)
+	_add(p, g, "Flare: how far", "mender:FLARE_REACH", "", 10.0, 10.0, 600.0)
+	_add(p, g, "Flare: share of a blow", "mender:FLARE_SHARE", "%", 0.1, 0.0, 10.0)
+	_add(p, g, "Flare: shoves", "mender:FLARE_SHOVE", "", 20.0, 0.0, 2000.0)
+	_add(p, g, "Mending Runes: a friend heals", "mender:MEND", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: alone, you heal", "mender:MEND_ALONE", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Mending Runes: each once in", "mender:MEND_EVERY", "s", 1.0, 0.0, 60.0)
 	g = "Ore Sense (Delver)"
 	_add(p, g, "How far it sees, in tiles", "levels:ORE_SENSE_TILES", "", 1.0, 1.0, 40.0)
+	g = "The Delver's other perks"
+	_add(p, g, "Vein Breaker: blows cracked ore takes", "delver:SHARE", "%", 0.05, 0.05, 1.0)
+	_add(p, g, "Recall: hold Use for", "delver:RECALL_TIME", "s", 0.5, 0.1, 30.0)
+	_add(p, g, "Recall: lost on the way", "delver:RECALL_LOST", "%", 0.05, 0.0, 0.9)
+	_add(p, g, "Laden: harder hits, at the most", "delver:LADEN_MOST", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Laden: levels' worth of Memory for that", "delver:LADEN_FULL", "", 0.25, 0.25, 10.0)
+	_add(p, g, "Ore Knowledge, tin: quicker attacks", "delver:TIN_QUICKER", "%", 0.01, 0.0, 1.0)
+	_add(p, g, "Ore Knowledge, copper: crit chance", "delver:COPPER_CRIT", "%", 0.01, 0.0, 1.0)
 
 	p = "Pip and waystone"
 	g = "Pip"
@@ -921,7 +1000,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mending clears the map round it, tiles", "waystones:CLEARS", "", 1.0, 0.0, 200.0)
 	g = "Granite"
 	_add(p, g, "Chest behind it: times the coins, Memory", "granite:RICH_COINS", "", 0.1, 1.0, 10.0)
-	_add(p, g, "Blows it takes (a bronze one is two)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
+	_add(p, g, "Basic blows it takes (bronze only)", "tools:NEED/granite", "n", 1.0, 1.0, 50.0)
 	g = "The Old Quarry's blasting kegs"
 	_add(p, g, "Walking pace with a keg in your arms", "quarry:KEG_PACE", "%", 0.05, 0.1, 1.0)
 	_add(p, g, "The fuse burns", "quarry:FUSE", "s", 0.25, 0.5, 20.0)
@@ -933,7 +1012,7 @@ static func _build_rows() -> void:
 	g = "The Keeper's Watchpost"
 	_add(p, g, "The ghost's walking pace", "watchpost:GHOST_PACE", "", 2.0, 10.0, 300.0)
 	_add(p, g, "He waits when you are this far behind", "watchpost:GHOST_WAITS", "", 0.5, 1.0, 40.0)
-	_add(p, g, "He stands at the desk and the door", "watchpost:GHOST_STANDS", "s", 0.2, 0.0, 30.0)
+	_add(p, g, "He stands at the door he shows", "watchpost:GHOST_STANDS", "s", 0.2, 0.0, 30.0)
 	_add(p, g, "Between two of his walks", "watchpost:GHOST_AGAIN", "s", 5.0, 1.0, 600.0)
 	_add(p, g, "By waystone, unseen by the camp for", "watchpost:ARRIVE_CALM", "s", 0.5, 0.0, 60.0)
 	g = "Nib and his caches"
@@ -962,6 +1041,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Health for each player after the first", "fault:WAVE_HP", "%", 0.05, 0.0, 3.0)
 	_add(p, g, "Touching it to the first of them", "fault:FIRST_AFTER", "s", 0.2, 0.2, 10.0)
 	_add(p, g, "One wave to the next", "fault:WAVE_GAP", "s", 0.2, 0.2, 20.0)
+	_add(p, g, "One killed outside the ring to the next", "fault:LATE", "s", 0.5, 0.5, 20.0)
 	_add(p, g, "Everybody gone: the rest leave after", "fault:GIVE_UP", "s", 0.5, 1.0, 60.0)
 	g = "The keepers' pages"
 	_add(p, g, "Memory each once the smith has them all", "pages:REWARD", "n", 5.0, 0.0, 500.0)
@@ -1135,6 +1215,10 @@ static func _build_rows() -> void:
 	_add(p, g, "The fight ends with nobody in it for", "crown:RESET_AFTER", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "His champion brute's blows, of an elite's", "crown:CHAMPION_HIT", "%", 0.05, 0.0, 3.0)
 	_add(p, g, "A wave goblin's extra health per extra player", "crown:WAVE_HP", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "Health in his fight: Goblin Warrior", "foe:CALLED_HP/goblin", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: Pebble Slinger", "foe:CALLED_HP/slinger", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: Goblin Shaman", "foe:CALLED_HP/shaman", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: hound", "foe:CALLED_HP/hound", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "What a spike trap does", "crown:SPIKES", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A spike trap flickers first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "Its spikes stay up for", "crown:SPIKE_UP", "s", 0.05, 0.1, 10.0)
@@ -1457,11 +1541,12 @@ static func save() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"changes": changes}, "\t"))
+	f.store_string(JSON.stringify({"version": Version.NUMBER, "changes": changes}, "\t"))
 	f.close()
 
 
-## Reads the file. Numbers the game no longer has are dropped, and each one is
+## Reads the file. Numbers the game no longer has are dropped, a switch turned
+## round since the file was written goes the new way (`TURNED`), and each one is
 ## kept inside its limits.
 static func load_file() -> void:
 	changes = {}
@@ -1470,7 +1555,11 @@ static func load_file() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(file))
 	if not (data is Dictionary) or not (data.get("changes") is Dictionary):
 		return
+	var from = data.get("version")
+	var written := int(from) if from is float or from is int else 0      # (files said no version before 163)
 	for id in data["changes"]:
+		if written < int(TURNED.get(id, 0)):
+			continue
 		var v = data["changes"][id]
 		if by_id.has(id) and (v is float or v is int):
 			var row: Dictionary = by_id[id]

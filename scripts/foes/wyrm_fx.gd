@@ -139,7 +139,7 @@ class Blob extends Node2D:
 		if is_instance_valid(by):
 			for p in by.players():
 				if p.global_position.distance_to(to - Vector2(0, SORT)) < 24.0 and p.can_be_hit(by):
-					p.take_damage(damage, to, by)
+					p.take_damage(damage, to, by, true)
 			var q := Pool.new()
 			q.by = by
 			q.life = float(pool.get("life", 6.0))

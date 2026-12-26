@@ -97,7 +97,7 @@ static func becomes(id: String, metal: String) -> String:
 		var made := made_in(id, metal)
 		return made if made != "" and _strength(made) > _strength(id) else ""
 	var new := SwingBuild.found_id(str(bits["base"]), str(bits["rarity"]), metal, -roundi(SwingBuild.ROLL * 100.0), str(bits["effect"]))
-	return new if _strength(new) > _strength(id) + 0.001 else ""
+	return new if _worth(new, metal) > _worth(id, metal) + 0.001 else ""
 
 
 ## How strong a part's metal makes it, its roll counted in.
@@ -106,6 +106,20 @@ static func _strength(id: String) -> float:
 	if not bits.is_empty():
 		return float(SwingBuild.METALS[bits["metal"]]) * (1.0 + float(bits["roll"]))
 	return float(SwingBuild.METALS.get(metal_from(id), 0.0))
+
+
+## What a found part is worth to its weapon, its roll counted in: a blade's or a hammer head's metal; half the metal of a
+## bow's limbs and a staff's head, the other half being the arrows' or the crystal's (asked with ones of `metal`); the
+## share a grip-type or pommel-type part gives of what it adds. (Until version 166 only the metal was asked, and he offered
+## to remake a well rolled copper bow, staff, grip or pommel into a bronze one that gave less.)
+static func _worth(id: String, metal: String) -> float:
+	var bits := SwingBuild.found_bits(id)
+	var roll := 1.0 + float(bits["roll"])
+	match str(part_place(id)[0]):
+		"blade": return float(SwingBuild.METALS[bits["metal"]]) * roll
+		"head", "limbs":
+			return (SwingBuild.both_metals(str(bits["metal"]), metal) if str(part_place(id)[1]) != "hammer" else float(SwingBuild.METALS[bits["metal"]])) * roll
+	return float(SwingBuild.FOUND_SHARE[bits["metal"]]) * roll
 
 
 ## The metal the part of a remaking is of now ("tin_broadsword>bronze": "tin"), for the slip.
@@ -255,6 +269,9 @@ func text_of(key: String) -> String:
 	if not from.contains("~"):
 		return "Your %s, remade. Every weapon that has it keeps its runes." % str(SwingBuild.part_entry(from).get("name", "part"))
 	var words := "Your %s keeps its kind and its seats." % str(SwingBuild.part_entry(from).get("name", "part"))
+	var adds := SwingBuild.mod_words(SwingBuild.found_mods(SwingBuild.part_entry(str(r["id"]))))
+	if adds != "":
+		return "%s It adds %s. Before: %s." % [words, adds, SwingBuild.mod_words(SwingBuild.found_mods(SwingBuild.part_entry(from)))]
 	return words + " Power %.1f becomes %.1f." % [_strength(from), _strength(str(r["id"]))]
 
 

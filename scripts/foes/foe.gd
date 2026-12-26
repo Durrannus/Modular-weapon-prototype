@@ -66,6 +66,19 @@ var pack = null                # the group it belongs to, or null (the test aren
 var home := Vector2.INF        # where it stands when nothing is happening
 var nav = null                 # the way round the rock, where there is a map
 var warded := 0.0              # seconds of a ward left: nothing hurts it
+var bound := {}                # {at, half}: ground (an oval) this one goes to and does not back off from (the Fault's ring: fault.gd)
+## WHAT RATTLECROWN CALLS INTO HIS FIGHT (his wave, and a hound that answers his champion's howl) keeps the health it had
+## before 26 December 2026, when Darren found the land's ordinary enemies too easy and their health went up: his fight is
+## as hard as it was. (His three champions are elites; an elite's health did not change.)
+static var CALLED_HP := {"goblin": 30.0, "slinger": 14.0, "shaman": 30.0, "hound": 20.0}
+var for_boss := false          # one of those (crown.gd sets it before it is on the land)
+
+
+## Its health: its kind's `hp`, or CALLED_HP's if it fights for Rattlecrown.
+func own_hp(hp_of_kind: float) -> float:
+	return float(CALLED_HP.get(kind, hp_of_kind)) if for_boss else hp_of_kind
+
+
 var summoned := false          # it came in the middle of a fight (a bat, a hound that answered a howl), and goes when the fight is over
 var mode := "idle"
 var mode_t := 0.0
@@ -198,7 +211,25 @@ func _think(delta: float) -> Vector2:
 		return Vector2.ZERO
 	if target == null:
 		return Vector2.ZERO
-	return _fight(delta)
+	return _fight(delta) if bound.is_empty() else _held_in(delta)
+
+
+## Fighting on the ground it is `bound` to: outside it, between blows, it goes in; inside, it does not step out.
+func _held_in(delta: float) -> Vector2:
+	var half: Vector2 = bound["half"]
+	var out := (global_position + _feet() - (bound["at"] as Vector2)) / half
+	if out.length() > 0.78 and mode in ["idle", "move"]:
+		var to: Vector2 = (bound["at"] as Vector2) + out.normalized() * half * 0.62 - _feet()
+		return _walk(to, 1.0, delta)
+	var v := _fight(delta)
+	var off := out + v.normalized() * 14.0 / half
+	if v == Vector2.ZERO or off.length() <= 0.78 or off.length() <= out.length():
+		return v
+	# (along its edge instead, whichever way takes it further from whoever is after it)
+	var along := (out * half).orthogonal().normalized()
+	if target != null and along.dot(global_position - target.global_position) < 0.0:
+		along = -along
+	return along * v.length() * 0.8
 
 
 ## Fighting: the velocity it wants. Each kind has its own.

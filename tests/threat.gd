@@ -13,7 +13,7 @@ const RuneFx := preload("res://scripts/fx/rune_fx.gd")
 const Rattlecrown := preload("res://scripts/foes/rattlecrown.gd")
 const Wyrm := preload("res://scripts/foes/wyrm.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
-const Levels := preload("res://scripts/highlands/levels.gd")
+const Warden := preload("res://scripts/highlands/warden.gd")
 const Sim := preload("res://scripts/sim.gd")
 const HOME := Vector2(900, 560)
 
@@ -260,11 +260,11 @@ func _taunt() -> void:
 	_hurt(b, e, 400.0)
 	await _frames(100)
 	_check(e.target == b, "the archer with the most threat is chased")
-	e.challenge(a, Levels.CHALLENGE_TIME)
+	e.challenge(a, Warden.TAUNT_TIME)
 	await _frames(2)
 	_check(e.target == a and e.threat.took == [0.0, 0.0, 0.0, 0.0], "a taunt turns it and puts everybody's threat to nothing")
 	var held := true
-	for i in int(Levels.CHALLENGE_TIME * 60.0) - 6:
+	for i in int(Warden.TAUNT_TIME * 60.0) - 6:
 		if i % 30 == 0:
 			_hurt(b, e, 20.0)
 		await physics_frame

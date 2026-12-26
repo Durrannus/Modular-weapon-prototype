@@ -1,8 +1,12 @@
 extends Node
 ## THE FORGE ROOM (23 December 2026). The Game Bible (Weapons doc, "The forge and forge spirit"; Darren, 15 December): the
-## forge is "a room you go down into, not a door you click", and everything of the forge happens there. The door by the
-## cave leads down into it since version 150 (Darren, 23 December: "Replace door"). The lab's switch (`ON` 0) brings back
-## the door that opened the forge's screen where you stood.
+## forge is "a room you go down into, not a door you click", and everything of the forge happens there.
+##
+## SWITCHED OFF since version 163 (`ON` 0) until it is drawn anew. The door by the cave led down into it in versions 150 to
+## 162 (Darren, 23 December: "Replace door"). Then, 26 December: "Let's just have the menu back on the door for the forge as
+## it doesn't visually fit the game so we can re do visuals and then add it later". So the door opens the forge's screen
+## where you stand, alone and online, and that screen can do everything the room could (the spare parts too:
+## salvage_page.gd). The lab's switch (1) opens the room again; tests/highlands_forge_room.gd checks it with the switch on.
 ##
 ## THE ROOM is the tutorial cave's forge room with its forge awake: its own painted ground, forge, anvil and braziers
 ## (art/cave/), and the thread rack. You come down the stairs you once went up. What is done where (`SPOTS`):
@@ -43,7 +47,7 @@ const Net := preload("res://scripts/net/net.gd")
 const TILE := 32.0
 const SCREEN := Vector2(640, 360)
 
-static var ON := 1.0                 # the lab's switch: 1 = the door by the cave leads down into the room, 0 = the old door
+static var ON := 0.0                 # the lab's switch: 0 = the door by the cave opens the forge's screen, 1 = it leads down into the room
 static var FADE := 0.16              # seconds into the dark, and as long out of it
 static var FIRE := 0.80              # how bright the forge's light is with no thread restored ...
 static var BRIGHTER := 0.11          # ... and how much each thread adds
@@ -576,7 +580,7 @@ func _build() -> void:
 	_walls(world)
 	_things(world)
 	spots = [
-		{"at": Cave.FORGE_AT * TILE + Vector2(0, 26), "radius": 74.0, "lift": 40.0, "words": func(i): return game.forge_words(i).replace("Go down to the forge", "The forge"),
+		{"at": Cave.FORGE_AT * TILE + Vector2(0, 26), "radius": 74.0, "lift": 40.0, "words": func(i): return game.forge_words(i, "The forge"),
 			"can": func(_i): return true, "use": func(i): game._open_hall(i)},
 		{"at": Vector2(22.9, 9.5) * TILE + Vector2(0, 6), "radius": 52.0, "lift": 44.0, "words": func(_i): return "Weapons and runes",
 			"can": func(_i): return true, "use": _to_anvil},
