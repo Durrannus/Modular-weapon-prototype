@@ -8,10 +8,13 @@ signal slipped                       # she has had enough of this fight
 
 const FLEE := 330.0                  # how fast she goes (world units a second: a player walks 220)
 const AWAY := 5.0                    # seconds, and then she is gone whatever is in her way
+const HOME := 15.0                   # the same while somebody could see her bed: they see her all the way in
 
 var least := 1.0                     # her health never goes below this out here
 var run_to := Vector2.ZERO
 var fleeing := false
+var homing := false                  # it is her bed she runs for
+var watched := false                 # somebody's screen could show it (den_hunt.gd)
 var gone := false                    # she is out of sight, or has run long enough: she can be taken off the land
 var _ran := 0.0
 
@@ -41,10 +44,12 @@ func _slip() -> void:
 	slipped.emit()
 
 
-## Somebody has gone into her lair: she is not out here any more.
-func leave() -> void:
-	_break_off()
-	_ran = AWAY - 0.5
+## Somebody could see her bed: she makes for it, whatever she was at.
+func go_home(bed: Vector2) -> void:
+	if not fleeing:
+		_break_off()
+	homing = true
+	run_to = bed
 
 
 func _break_off() -> void:
@@ -80,11 +85,14 @@ func _physics_process(delta: float) -> void:
 	if not fleeing:
 		return
 	_ran += delta
-	modulate.a = clampf((AWAY - _ran) / 0.5, 0.0, 1.0)
+	var most := HOME if watched else AWAY
+	modulate.a = clampf((most - _ran) / 0.5, 0.0, 1.0)
 	var near := INF
 	for p in players():
 		near = minf(near, p.global_position.distance_to(global_position))
-	gone = _ran >= AWAY or global_position.distance_to(run_to) < 40.0 or (near > 420.0 and players().all(func(p): return not sees(p.global_position)))
+	gone = _ran >= most or global_position.distance_to(run_to) < 40.0
+	if not watched and near > 420.0 and players().all(func(p): return not sees(p.global_position)):
+		gone = true
 
 
 func _think(delta: float) -> Vector2:
