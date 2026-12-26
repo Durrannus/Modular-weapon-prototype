@@ -1,22 +1,25 @@
-# Aldervast, test version 162 (Windows)
+# Aldervast, test version 163 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version162.zip](test%20Version162.zip) (82 MB), then press "Download raw file".
+Download: [test Version163.zip](test%20Version163.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 161.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version162.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 162.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version163.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version162 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version163 - changes.txt" lists what changed.
 
-## What changed in version 162
+## What changed in version 163
 
-- **A perk's icon lights up when the perk works**, at the top left beside your level and coins. It is on trial: the lab's Levelling page turns it off ("A sign that a perk worked", 0).
-- **Copper and bronze tools are quicker.** A copper pickaxe breaks rock in half the time, a bronze one breaks tin and copper ore in half the time, and a bronze axe fells a pine in one full swing.
-- **Vein Breaker with a bronze pickaxe** takes two pieces of cracked ore with one blow.
-- The Field Anvil says why it can't stand somewhere.
+- **The forge's menu is back on the door by the cave.** Use the door and the menu opens where you stand, alone, with two on one screen, and online. The room below is kept, switched off, until it is drawn again.
+- **"Break down spare parts" is on that menu**, whenever you have a found part to break down.
+- Vein Breaker takes two pieces of cracked ore with one blow only with a bronze pickaxe. Copper did it sometimes, by mistake.
+
+## Version 162, in short
+
+- A perk's icon lights up when the perk works (on trial: the lab's Levelling page turns it off), and copper and bronze tools are quicker.
 
 ## Version 161, in short
 
