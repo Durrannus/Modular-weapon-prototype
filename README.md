@@ -592,6 +592,28 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The map, plants to gather, a real mouth for the Hound Den, and the blood altar's ring (the places builder, 26 December, for version 166)
+
+Four of Darren's test notes of 26 December.
+
+**The map** ("map names too big cant see under them, and mark locations on map like the keepers watchpost with an icon when the player finds it, they can hover the icon to see what it is"). No place's name is written over the land any more. A place you have found has a small icon; its name shows when the mouse is over it, or when it is under the cross that a controller moves about the map.
+
+**Plants to gather** ("we should be able to dig up the mushrooms and thistles etc for ingredients later if not used now"). Thistles, toadstools, bog cotton, bracken and reeds are picked like heather and flowers, with any tool, and grow back the same way. Nothing is made with them yet, and each says so. Gorse and juniper are left alone.
+
+**The Hound Den** ("the hound den cave mouth we just phase through it, and it has stairs going down which isnt proper", "needs to be bigger also as the cave is tiny"). The mouth is an opening in the rock, level with the snow, two or three tiles wide with solid sides, and there are no stairs: you walk in. Inside there is mostly more than twice as much cave (at least 1.6 times) with wider tunnels, more chambers, bones and beds. Older worlds get it too: every tile that was cave still is, the chest, the fallen adventurer and the pup are where they were, and rock where somebody has built stays rock.
+
+**The blood altar** ("the blood altar needs a ring around it on the floor and the enemies must die in there to count. also needs more visual appeal around it as looks bare, same with the walk to it make it feel like a blood ritual and sinister").
+
+- **The ring.** Old black slabs lie round the altar, about eleven tiles by seven, with a channel cut round them and seven basins in it. Every enemy of the three waves that dies inside the channel feeds the altar, and the channel fills with dark blood, a basin and then the stretch on from it, fourteen in all. It is never the bright red of a danger mark.
+- **Killed outside it, it does not count**, the screen says why, and another of the same kind comes in its place after 2.5 seconds, so nobody gets stuck. The one in its place leaves nothing, and the world's save remembers whose loot was had (`fault` > `spent`), so it cannot be done over and over for loot.
+- **Slingers and the shaman come into the ring** and do not back off out of it, so they can be killed there.
+- **The altar** stands on a step now, with horns, skulls and candles. Black stones with signs cut in them stand round the ring. A trail of dragged blood leads to it from the rockfall between stakes with skulls and rags, over ground where the grass has died back. The candles give light after dark.
+- Every land with a Fault gets it, older worlds too: what fell before still counts.
+
+**Stand-in pictures:** all of it, the map's icons too, until proper art can be made (3 January).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how big the Den is, its chambers and what lies in them; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (7%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
+
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
 The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
@@ -4139,6 +4161,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth and a bigger Den; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; the Den's size, chambers and bones; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
