@@ -19,3 +19,11 @@ Keeping the whole fight in the conversation re-reads it every moment, so the cos
 fight's length: $2.75 for 268 moments. `--window 30` (a fresh conversation every 30 moments, the last 3 carried over
 as text) plays the same and costs $1.23 for 266 moments, about $0.0045 a moment. Use `--window 30` for long runs.
 Haiku 5.5 needs `--no-fallback` (no server-side refusal fallback for it).
+
+## The monthly run (26 December 2026, version 166)
+`api_month.sh [--jobs 5] [--budget 70] [--seeds ...] [--bosses "rc wy"] [--metals ...] [--kinds ...] [--dry]` plays every
+boss x metal x weapon x world (Sonnet, `--window 30`, full armour of the weapon's metal, 3 potions), several side by side
+on one ledger; a fight already ALL DONE is skipped, so it can be run again to fill gaps. `api_wyrm.sh` is the Shale Wyrm
+(`wyrm_duel.gd`, fair); `api_duels.sh` the small fights (`duels.gd`: `DUEL_NAMES`, `FOES`, `PACK`, `ARMOUR` none/tin/...).
+Costs measured: Rattlecrown about $1.36 a fight, the Wyrm about $0.40, Haiku small fights about $0.003. About 7 GB for
+five games at once, 1.7 GB each.

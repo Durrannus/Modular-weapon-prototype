@@ -188,6 +188,8 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	if not b.dbg.equip(0, b.lined(w["data"])):
 		b._fail("the game would not take the weapon %s" % str(b.lined(w["data"])))
 		return
+	# (the AI player is told what it holds: without this its moments said "weapon" and nothing more)
+	b.weapon_label = "%s (%s)" % [w["name"], {"sword": "close up, sword", "hammer": "close up, hammer", "bow": "from range, bow: shots", "staff": "from range, staff: bolts, uses mana"}.get(str(w["kind"]), str(w["kind"]))]
 	if OS.get_environment("DUEL_DRESS") == "1":          # (the armour set of the weapon's own metal; tin's under a tin weapon)
 		b._dress(str(w["kind"]), str(w["metal"]))
 	elif OS.has_environment("BOT_ARMOUR"):
