@@ -71,6 +71,7 @@ const SCRIPTS := {
 	"yard": "res://scripts/highlands/yard.gd",
 	"highlands": "res://scripts/highlands/highlands.gd",
 	"charts": "res://scripts/highlands/charts.gd",
+	"packs": "res://scripts/ui/pack_screen.gd",
 	"tools": "res://scripts/highlands/tools.gd",
 	"stations": "res://scripts/highlands/stations.gd",
 	"wares": "res://scripts/highlands/pips_wares.gd", "granite": "res://scripts/highlands/granite.gd", "waystones": "res://scripts/highlands/waystones.gd", "wayplan": "res://scripts/highlands/waystone_plan.gd",
@@ -543,6 +544,7 @@ static func _build_rows() -> void:
 	_add(p, g, "The squad's blows do", "highlands:DAMAGE_DEALT", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Enemies' blows, traps and falls do", "highlands:DAMAGE_TAKEN", "%", 0.05, 0.1, 3.0)
 	_add(p, g, "Show the whole map, click it to go (1 = on)", "charts:LAB_MAP", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "An open chest darkens the land by", "packs:LIVE_DARK", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Pine groves in new worlds (0 = none)", "world_gen:GROVES", "", 0.25, 0.0, 10.0)
 	_add(p, g, "A grove's last tree is a rowan", "world_gen:GROVE_ROWAN", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "How far turf spreads from damp ground", "land_grow:DAMP_REACH", "%", 0.1, 0.3, 2.0)

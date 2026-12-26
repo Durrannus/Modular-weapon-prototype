@@ -102,6 +102,7 @@ func _goes_on() -> void:
 	var k := await _open([["tin_ore", 5], ["wood", 3]])
 	var p = g.players[0]
 	_check(packs.in_chest(0) and not paused, "a chest opened alone does not stop the game")
+	_check(is_equal_approx(Hud.belt_dark, packs.LIVE_DARK) and Hud.belt_dark < 0.7, "and the land behind it is less dark, so that you see who comes (%d%%)" % roundi(Hud.belt_dark * 100.0))
 	var age: float = g.map.age
 	var clock: float = loot.clock
 	var day := LandLight.clock
@@ -309,7 +310,7 @@ func _others_stop() -> void:
 	print("THE OTHER SCREENS")
 	await _ticks(5)
 	packs.open(0)
-	_check(paused and packs.stops, "the inventory by itself still stops the game")
+	_check(paused and packs.stops and Hud.belt_dark == 1.0, "the inventory by itself still stops the game, as dark as it was")
 	packs.close(0)
 	_check(not paused and not packs.stops, "and lets it go")
 	g.charts.open()

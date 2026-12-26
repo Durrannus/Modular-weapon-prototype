@@ -950,7 +950,7 @@ Darren played for half an hour on 26 December, wrote down 22 things, and ended: 
 
 **Chests**
 
-- **An open chest no longer stops the game.** *"game doesn't pause when u open chest I noticed it did, wouldn't work multiplayer"*. The land goes on around you, alone, with two on one screen and online. You stand still, and nothing you press reaches the game. A hit shuts the chest, so you can see what is after you. So does falling, being picked up by Rattlecrown, or a friend taking the chest up. What you had not finished moving stays where it was: nothing is lost and nothing is there twice. With two on one screen only the one at the chest is held, and the other plays on. The inventory by itself, the forge, the stations, the shop and the map still stop a game you play alone.
+- **An open chest no longer stops the game.** *"game doesn't pause when u open chest I noticed it did, wouldn't work multiplayer"*. The land goes on around you, alone, with two on one screen and online. You stand still, and nothing you press reaches the game. A hit shuts the chest, so you can see what is after you. So does falling, being picked up by Rattlecrown, or a friend taking the chest up. What you had not finished moving stays where it was: nothing is lost and nothing is there twice. With two on one screen only the one at the chest is held, and the other plays on. The land behind it is darkened less than it was, so you can see who comes. The inventory by itself, the forge, the stations, the shop and the map still stop a game you play alone.
 - **Opening a chest shows the new satchel, with the chest beside it.** *"opening chests uses old menu for transferring to inventory"*. A found chest has its 8 pockets, one you put down at the base its 20. "take all" is a brass plate you can click. (The pictures are stand-ins.)
 
 **Menus and the mouse**
@@ -975,6 +975,7 @@ Darren played for half an hour on 26 December, wrote down 22 things, and ended: 
 | Over: still facing the swing for | 0.12 s |
 | Digging sideways, down the screen, up it: how far off the rock you stand | 20, 14, 8 |
 | Further off a tree or a boulder by | 8 |
+| An open chest darkens the land by (In the Highlands) | 45% of what the inventory does |
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that a hit shuts a chest (it did online already), and what else does; what waits until it is shut (a line at the top, the smith's words, a card); every number in the table; what the numbers on the cards are measured against; that the smith leaves out what would come out weaker.
 
@@ -4204,7 +4205,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**Darren's test of 26 December (version 166).** Darren's: that an open chest does not stop the game, and the faults he named. Claude's, for a chest: a hit, a fall, being taken hold of, or the chest being taken up shuts it; whoever has it open stands still and swings, uses and swaps nothing, and the press that shuts it does nothing else; a line at the top, the smith's words and a card wait until it is shut; with two on one screen the land is not darkened for the one who plays on. For turning and digging: a blow follows your aim until 0.05 s before it lands, and you may turn after 30% of what is left of the swing (0.12 s after one that is over); you stand 20 off rock at your side, 14 below you, 8 above you, and 8 more off a tree or a boulder (a tile is 32). For a part's numbers: they are of your own weapon of that kind, against the part on it (the anvil) or the old part (the smith), and he leaves out a found part that would come out weaker.
+**Darren's test of 26 December (version 166).** Darren's: that an open chest does not stop the game, and the faults he named. Claude's, for a chest: a hit, a fall, being taken hold of, or the chest being taken up shuts it; whoever has it open stands still and swings, uses and swaps nothing, and the press that shuts it does nothing else; a line at the top, the smith's words and a card wait until it is shut; the land behind it is darkened by 45% of what the inventory's is (the kit had them the same), and with two on one screen not at all. For turning and digging: a blow follows your aim until 0.05 s before it lands, and you may turn after 30% of what is left of the swing (0.12 s after one that is over); you stand 20 off rock at your side, 14 below you, 8 above you, and 8 more off a tree or a boulder (a tile is 32). For a part's numbers: they are of your own weapon of that kind, against the part on it (the anvil) or the old part (the smith), and he leaves out a found part that would come out weaker.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 

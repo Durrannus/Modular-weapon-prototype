@@ -47,6 +47,7 @@ static var belt_up := false        # (version 141) the inventory is open as a sa
                                    # the two bottom bars are not drawn, and the world is dimmed as the satchel kit says
 const WARD := Color("#e6dfc0")      # a banked shield (the Mender's Banked Warmth), at the end of the health bar
 const BELT_DIM := 150.0 / 255.0
+static var belt_dark := 1.0         # how much of that dark there is (pack_screen.gd `_dark`: less while the land goes on)
 
 signal pause_pressed
 signal invincible_pressed
@@ -96,7 +97,7 @@ func _ready() -> void:
 	dimmer.add_child(dim_rect)
 	dim_rect.draw.connect(func():
 		if covered and fresh(players.size()) and mode == "highlands":
-			Plain.dim(dim_rect, BELT_DIM if belt_up else Plain.WORLD_DIM.a))
+			Plain.dim(dim_rect, BELT_DIM * belt_dark if belt_up else Plain.WORLD_DIM.a))
 	# The arena's two switches as buttons, top right (their keys do the same).
 	pause_button = _switch(6.0)
 	pause_button.pressed.connect(func(): pause_pressed.emit())

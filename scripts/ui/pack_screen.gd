@@ -260,6 +260,14 @@ func _settle() -> void:
 		Net.pause(get_tree(), want)
 
 
+## How dark the land is behind the open satchel, as a share of the kit's dark: all of it while the land stands still, less
+## while it goes on (an open chest; online always), so that you see who comes (Claude's; lab).
+static var LIVE_DARK := 0.45
+
+func _dark() -> float:
+	return 1.0 if stops else LIVE_DARK
+
+
 ## Does an open one cover the land for everybody looking at this screen? Not a chest while a friend here plays on beside it.
 func covers() -> bool:
 	return any_open() and (stops or not _shared())
@@ -325,6 +333,7 @@ func close(i: int) -> void:
 ## 98): it is drawn again now, though the game stands still.
 func _redraw_hud() -> void:
 	Hud.belt_up = belt_up()
+	Hud.belt_dark = _dark()
 	if loot != null and "panel" in loot and loot.panel != null:
 		loot.panel.queue_redraw()
 	# (Version 135: the world dims under the HUD while it is open, and the game is paused, so it is all drawn again.)
@@ -2014,7 +2023,7 @@ func _draw_sat(i: int) -> void:
 	var book := sat_book()
 	var pouch := _sat_pouch(i)
 	# The dark toward the screen's edges, then the kit's four pieces in its order: bag, pouch, tag, belt.
-	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false)
+	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
 	for piece in [_sat_bag(i), pouch, book.get("tag", {}), book.get("belt", {})]:
 		_draw_kit(SAT, piece)
 	Plain.tabs(root, tabs_at(i), PAGES, v.page, pad)
@@ -2085,7 +2094,7 @@ func _draw_chest_look(i: int) -> void:
 	var pad: bool = players[i].input.on_pad()
 	var bk := _sat_chest(i)
 	var book := Art.json(CHEST_BOOK)
-	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false)
+	root.draw_texture_rect(_sat_vignette(), Rect2(Vector2.ZERO, SCREEN), false, Color(1, 1, 1, _dark()))
 	_draw_kit(SAT, _sat_bag(i))
 	_draw_kit(CHEST_SAT, bk)
 	var brass := take_all_rect(i)
