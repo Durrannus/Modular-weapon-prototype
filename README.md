@@ -259,7 +259,8 @@ Game code must follow these rules, or the two games drift apart:
 | Hold to draw a Hunter's bow's last arrow, or to raise a sledge's slam; let go and it goes (version 101) | Hold left click | Hold X or the right trigger |
 | The Highlands: take a chest up (version 97): open it, then strike it with the pickaxe in your hand, twice | Left click (hold) | X or right trigger (hold) |
 | The Highlands: put a chest down at the base (version 97): pick it on the equipment bar and use it; it stands in front of you | Its number, then left click | D-pad left or right to it, then X or right trigger |
-| At a chest put down at the base (version 97): put the stack under the cursor in, or take one out; take everything | E, Enter or left click; Q | A; Y |
+| At an open chest: take out what is under the cursor, or put it in (one put down at the base takes things too); take everything. The game goes on meanwhile (version 166) | E, Enter or left click; Q or a click on "take all" | A; Y |
+| Shut a chest (a hit shuts it too) | Esc | B |
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
@@ -302,6 +303,7 @@ Game code must follow these rules, or the two games drift apart:
 | In the inventory: wear a piece of armour; on the Character page, take armour off, or take the weapon off and put it back | E or Q (or a click) | A or Y |
 | On the Character page: move between the weapon and the four worn places, two by two (head, body; legs, boots: version 95) | W A S D or the arrows (or point) | The stick or the cross |
 | Pause menu | Esc | Start (in the cave) |
+| In any menu (version 166): the tabs, the words at the foot, the arrows at a row's end and the settings' rows are clicked | Left click | (its own buttons, as drawn) |
 | Fullscreen on or off (also in the pause menu's Settings since version 135) | F11 | Start > Settings |
 | At the forge: scroll the part tray when it is full (version 101; it also follows the picked card) | Mouse wheel over it | (the stick or d-pad picks a card and it comes into view) |
 | Test arena only: open the forge anywhere | Tab | Y |
@@ -942,7 +944,43 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
-## Version 166 in short: clearer words about the smith's journal (26 December)
+## Version 166 in short: Darren's test of 26 December
+
+Darren played for half an hour on 26 December, wrote down 22 things, and ended: *"fix theses"*. This part has the ones about menus, chests, moving and digging. ("Darren's test of 165" above has the night, the animals and the enemies.)
+
+**Chests**
+
+- **An open chest no longer stops the game.** *"game doesn't pause when u open chest I noticed it did, wouldn't work multiplayer"*. The land goes on around you, alone, with two on one screen and online. You stand still, and nothing you press reaches the game. A hit shuts the chest, so you can see what is after you. So does falling, being picked up by Rattlecrown, or a friend taking the chest up. What you had not finished moving stays where it was: nothing is lost and nothing is there twice. With two on one screen only the one at the chest is held, and the other plays on. The inventory by itself, the forge, the stations, the shop and the map still stop a game you play alone.
+- **Opening a chest shows the new satchel, with the chest beside it.** *"opening chests uses old menu for transferring to inventory"*. A found chest has its 8 pockets, one you put down at the base its 20. "take all" is a brass plate you can click. (The pictures are stand-ins.)
+
+**Menus and the mouse**
+
+- **Everything in a menu can be clicked.** *"settings and menus use TAB for going betwween menus and should just be clickable"*. The tabs, the words at the foot of a screen ("G drop", "Esc back"), every row of the settings, their switches and sliders. What the mouse is on lights up. The keyboard's key no longer stands beside the tabs. The keys still work, and a controller has its bumpers as before.
+- **The arrows at the ends of the characters and the worlds take a click.** *"new world arrows to scroll through worlds doesnt work only arow keys do"*
+- **Naming a character on a keyboard is just typing.** *"character creation naming brings up a keyboard on pc for no reason as i just typed it."* The grid of letters comes up for a controller only. Pick a controller up in the middle of a name, and its first press brings the letters.
+- **The anvil and the smith say what a part does, in numbers.** *"smith crafting doest tell you the stats of a part,"* The card has the forge's own numbers (damage, speed, crit, mana, rune seats), for your weapon as it would be with that part on, and in green or red what changes: at the anvil against the part you have on now, at the smith against the old part he remakes.
+- **The smith no longer offers to make a part weaker.** Some well rolled copper bows, staffs, grips and pommels came out of his fire worse in bronze. Found while the numbers went in. Those are not on his board now.
+- **The forge's page on what a rune does never cuts its words off.** What a thread adds was often left out below the fourth line. All of it shows now, with smaller letters where there is much to say.
+
+**Moving, fighting and digging**
+
+- **You are no longer locked to the way you swung.** *"when attacking the player feels kinda lockedd to a direction a little it feels slightly awkward"*. You went on looking at your blow for 0.4 to 0.5 seconds after it had landed, however hard you ran the other way. Now a blow follows your aim until just before it lands, and you turn to a new way you walk soon after. Reach, damage and the time a swing takes are as they were.
+- **Walking down-left and up-right looks right.** *"player doesnt walk visually correct when moving down left and up right"*. The front view is drawn turned a little to the right, the back view a little to the left, so on those two slants the character looked away from where they went. There they are mirrored now. No picture was changed.
+- **You keep clear of the rock and the tree you work on.** *"player still looks a little in the wall when mining and holding a direction to walk"*, *"chopping trees has same problem as mining player clips into it"*. While a tool swings, you stand far enough off for its end to come down on the thing, and pushing on brings you no nearer. The tool reaches as far as before, and digging is as quick.
+
+| In the lab (Players) | It starts at |
+| --- | --- |
+| A blow follows your aim until, before it lands | 0.05 s |
+| Landed: free to turn after, of what is left of the swing | 30% |
+| Over: still facing the swing for | 0.12 s |
+| Digging sideways, down the screen, up it: how far off the rock you stand | 20, 14, 8 |
+| Further off a tree or a boulder by | 8 |
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that a hit shuts a chest (it did online already), and what else does; what waits until it is shut (a line at the top, the smith's words, a card); every number in the table; what the numbers on the cards are measured against; that the smith leaves out what would come out weaker.
+
+Checks: `tests/highlands_chest.gd`, `tests/menu_clicks.gd` (a real mouse on every menu), `tests/turning.gd`, `tests/forge_words.gd`, `tests/highlands_stations.gd`, `tests/highlands_errands.gd`.
+
+### Clearer words about the smith's journal
 
 From the test bot's run of version 164, read as somebody new to the game would.
 
@@ -4165,6 +4203,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Darren's test of 26 December (version 166).** Darren's: that an open chest does not stop the game, and the faults he named. Claude's, for a chest: a hit, a fall, being taken hold of, or the chest being taken up shuts it; whoever has it open stands still and swings, uses and swaps nothing, and the press that shuts it does nothing else; a line at the top, the smith's words and a card wait until it is shut; with two on one screen the land is not darkened for the one who plays on. For turning and digging: a blow follows your aim until 0.05 s before it lands, and you may turn after 30% of what is left of the swing (0.12 s after one that is over); you stand 20 off rock at your side, 14 below you, 8 above you, and 8 more off a tree or a boulder (a tile is 32). For a part's numbers: they are of your own weapon of that kind, against the part on it (the anvil) or the old part (the smith), and he leaves out a found part that would come out weaker.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 
