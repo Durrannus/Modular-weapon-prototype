@@ -174,7 +174,7 @@ Two players, one on each computer. One hosts and the other joins. Since version 
 
 Each player uses their own keyboard and mouse or controller, whichever they touched last.
 
-**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge and the forge's room, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
+**What works online (since version 154):** walking, digging, felling, gathering, fighting, the night, chests and what lies on the ground; and every screen: the inventory, the crafting stations, the smith, Pip's shop, the forge, building, and the waystones. Rattlecrown and the Shale Wyrm, falling and getting up, beds, rockslides and the ember fall have been played through by two copies of the game as well. The tutorial cave and the arena too.
 
 **Everything is saved (since version 155), each thing on its own computer.** The world and the host's character are saved on the host's computer, your friend's character on your friend's. It saves by itself every minute, whenever the game at home would, and when one of you leaves. So what your friend finds goes home with them, and what you both dig is there the next time you host.
 
@@ -263,7 +263,7 @@ Game code must follow these rules, or the two games drift apart:
 | In Pip's shop (version 97): choose, buy, ask about the Scrap Crown, leave | WASD or the arrows (or point), E, Enter or left click, Q, Esc | Stick or d-pad, A, Y, B |
 | In Pip's shop (version 149): turn to your spare parts and sell them to him, and back | T or Tab, then E, Enter or left click | X, then A |
 | The Highlands (version 149): have the smith remake a part, take what lies at a small place, open the goat's gate, fill bottles at a stream | E, when the prompt shows | A (Y with enemies after you) |
-| In the forge's room (version 150): use the forge, the anvil or the trough, go up the stairs | E, when the prompt shows | A or Y, when the prompt shows |
+| At the door by the cave (version 163): open the forge's menu | E, when the prompt shows | A or Y, when the prompt shows |
 | Making a character (version 152): choose a row, change it, by chance, turn them, done; change one you have, on "Who is playing?" | Arrows or the mouse, R, Q and E, Enter on Done; C | Stick or d-pad, Y, LB and RB, Start; Y |
 | At a station, and at the smith's (slips on a board since version 160): choose, make it, leave | WASD or the arrows, the mouse or its wheel; E, Enter or a click; Esc or Backspace (or click "leave") | Stick or d-pad, A, B |
 | At the anvil and the smith's: turn the pages (version 103) | C, or walk off the end of a row, or click a tab | Bumpers, or walk off the end of a row |
@@ -581,7 +581,7 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 - **Finding one (version 29).** Darren, 15 November: "Are these just a big list or can I search?" The box at the top right searches every page at once. Click it, or press **/** (Ctrl+F works too), and type: the list changes with every letter and shows each number that has all the words you typed, under headings such as "SWORD > DAGGER". Capitals don't matter and neither does the order of the words: "sword damage" and "damage sword" find the same. A few everyday words are understood as the lab's own: "hp" finds health, "cooldown" finds recharge, "boss" finds the forge guardian, "range" finds reach and how far things fly. While you type in the box the letter L types an L (it doesn't close the lab). **Esc** empties the box and shows the page you were on; so does any page's button. **Enter** leaves the box with what was found still showing, and it is still showing when you close the lab and open it again. Over a search the first button at the bottom reads **RESET THESE** and resets only the numbers the search is showing. The search needs a keyboard; on a controller the pages are the way in.
 - **Changing one.** Click **-** or **+** (hold it to keep going, hold Shift for steps five times as big), or click the number and type a new one (Enter takes it, Esc leaves the old one). A share is shown and typed as a percentage: 80% is four fifths. A changed number turns amber, the row shows the game's own number beside it ("GAME: 11") and a **RESET** button; its page's button counts the changes on it.
 - **Where it is in force.** At once and everywhere: the arena and the cave, for both players on a shared screen. Weapons in the hand are worked out again when the lab closes, and everyone alive, enemies included, takes their new health (keeping the same share of it). Every number has limits, so a typed mistake can't break the game.
-- **Where it is kept.** In a small file on that computer (`lab.json` in the game's own data folder), so the changes are still there the next time the game starts. While any number is changed, the bottom-left corner of every screen says so beside the version: "LAB: 3 NUMBERS CHANGED". **RESET THIS PAGE** and **RESET EVERYTHING** put the game's own numbers back.
+- **Where it is kept.** In a small file on that computer (`lab.json` in the game's own data folder), so the changes are still there the next time the game starts. (A switch Darren has turned round himself is the exception: `TURNED` in `scripts/lab.gd` names it with its version, and what an older version's file says of it is left out.) While any number is changed, the bottom-left corner of every screen says so beside the version: "LAB: 3 NUMBERS CHANGED". **RESET THIS PAGE** and **RESET EVERYTHING** put the game's own numbers back.
 - **Passing them back.** **COPY MY CHANGES** puts every change on the clipboard as plain lines, each with the exact number in brackets, for example `Sword > Dagger > Damage: 60% -> 70%  [build:SHAPES/dagger/damage = 0.7]`. Paste that to Claude and those become the game's own numbers in the next version (the lab then shows them as unchanged).
 - **Online** the lab is not there and its numbers are switched off: both computers play with the game's own numbers, because two computers with different numbers would drift apart. They come back when you leave the online game.
 - **What does not follow.** Words in the forge that spell a number out ("at half strength", "three times as strong", a part's "+8% crit chance") are fixed text. The forge's numbers plate, a rune's recharge and time in its sentence, and everything in the fight itself do follow. Saved Up's "three times, every third" is not in the lab: too many rules lean on it.
@@ -917,6 +917,18 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 163 in short: the forge's menu is back on the door (26 December)
+
+Darren, 26 December, of the forge's room: *"Let's just have the menu back on the door for the forge as it doesn't visually fit the game so we can re do visuals and then add it later"*.
+
+- **The door by the cave opens the forge's menu again**, where you stand, with E, or A or Y on a controller. It says "Use the forge", and what there is to do there as before ("Use the forge: 1 point to spend"). The same alone, with two on one screen, and online.
+- **Breaking down spare parts stays.** It came with the room and was hidden without it. Now the forge's menu has the row "Break down spare parts" whenever you have a found part to break down, and what you carry in counts.
+- **Nothing else was only in the room.** Its anvil was the menu's row "Weapons and runes", its forge the menu itself. What is gone with it for now is looks: the rack with the threads you have restored, and the fire that was brighter with each. (The threads you have are listed under "Weapons and runes", on the threads' page.)
+- **The room is kept, switched off, until it is drawn anew.** To walk in it all the same: lab, **Players > The forge room > The door leads down into it**, 1. If you turned that switch yourself in an older version, it starts off here once, and holds whatever you set from now on.
+- **Vein Breaker with a copper pickaxe is put right.** A copper blow on a piece of ore that had been struck once and was then cracked could go on to a second piece, which only a bronze blow is strong enough for. What goes on now is what is left of that one blow.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the words "Use the forge", and on the first card "Take it to your forge at the cave mouth"; that an older lab file does not bring the room back.
+
 ## Version 162 in short: a sign when a perk works, and quicker copper and bronze tools (25 December)
 
 Darren was asked three things on 25 December: the role trees' new screen, layout A or B; an icon that lights up when a perk works; quicker copper and bronze picks. *"1 don't like them, B yes good for testing not sure if I'll keep, yeah that's good"*.
@@ -1210,7 +1222,7 @@ armour (test)". Checks: `tests/highlands_bronze.gd` (`only=pieces|anvil|helms|le
 The base building thread made this on version 149's join: the small things the Game Bible has and the game had not. Darren's word on the forge room of version 148 is in it too.
 
 - **The nights are fuller.** Two or three bats now and then on the open moor. A hunting pack is four hounds, and five far out, where it was three. Goblins mostly sit round their fires. Nobody hits harder than before.
-- **The door by the cave leads down into the forge's room** (Darren: *"Replace door"*). At the bottom of the stairs, walk to what you want: the forge for its screen, the anvil for weapons and runes, the trough to break spare parts down into Memory, the stairs to go up again. The threads you have restored hang on a rack, and the fire is brighter with each.
+- **The door by the cave leads down into the forge's room** (Darren: *"Replace door"*; switched off again in version 163). At the bottom of the stairs, walk to what you want: the forge for its screen, the anvil for weapons and runes, the trough to break spare parts down into Memory, the stairs to go up again. The threads you have restored hang on a rack, and the fire is brighter with each.
 - **Bundles tied up at the foot of the rocks**, up to five a land, each with an accessory in it.
 - **The Dowsing Rod can be found and works**: worn, it hums, and what is hidden near you glints.
 - **Pip sells more once Rattlecrown is beaten**: a second accessory, and a map with a buried cache on it. His stock scrolls. Buried caches hold Memory too.
@@ -1222,7 +1234,7 @@ The base building thread made this on version 149's join: the small things the G
 
 **Stand-in pictures:** the bundle, the rod, the boots, the map and its cross, the glints, and the forge room's rack. **Claude's numbers:** all of them but the Bible's; they are listed below and under "Choices made here that nobody has confirmed".
 
-To change them: the lab, page "Players", group "Night in the Highlands", for the bats and the packs ("Hounds in a hunting pack", "Hounds in one, far out", "Then some come every (0 = none)"); to have the old door back, the same page, "The forge room", "The door leads down into it" to 0.
+To change them: the lab, page "Players", group "Night in the Highlands", for the bats and the packs ("Hounds in a hunting pack", "Hounds in one, far out", "Then some come every (0 = none)").
 
 ## The Game Bible's small missing things (version 150, 23 December)
 
@@ -1280,8 +1292,8 @@ The places thread made this, with the base building thread's lighter fights, on 
 The base building thread made this on version 147's join.
 
 - **Putting something down has a move.** You bend and set it on the ground: chests, stations, furniture and doors. Walls and floors are laid without it, so building stays quick. This is what you meet without doing anything.
-- **A forge room you walk down into, OFF in that version.** Darren said yes on 23 December, and since version 150 it is what the door by the cave leads to.
-- **Breaking spare parts down into Memory** comes with the same switch.
+- **A forge room you walk down into, OFF in that version.** Darren said yes on 23 December, and in versions 150 to 162 it was what the door by the cave led to.
+- **Breaking spare parts down into Memory** came with the same switch (since version 163 it is there without it).
 
 **Stand-in pictures:** the bending, and the rack of threads in the room. **Claude's numbers:** all of them; the list is at the end of the next section.
 
@@ -1370,11 +1382,11 @@ Checks: `tests/highlands_creatures.gd` `_unseen`.
 
 **Every new picture here is a stand-in.**
 
-### The forge room (what the door by the cave leads to since version 150)
+### The forge room (switched off since version 163, until it is drawn anew)
 
-Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. In version 148 it waited behind a lab switch. On 23 December Darren said *"Replace door"*, and since version 150 the door by the cave leads down into it.
+Darren, 15 December: the forge is *"a room you go down into, not a door you click"*. The Bible: everything of the forge happens there. In version 148 it waited behind a lab switch. On 23 December Darren said *"Replace door"*, and from version 150 the door by the cave led down into it. On 26 December: *"Let's just have the menu back on the door for the forge as it doesn't visually fit the game so we can re do visuals and then add it later"*. So since version 163 it is switched off, and what follows is how it is when it is on.
 
-**To have the old door back:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" to 0. The door then opens the forge's screen where you stand, as it did until version 149.
+**To walk in it:** press Start (Esc), choose "Lab", go to the page "Players", then down to "The forge room". Turn "The door leads down into it" to 1. The door then leads down into the room, as it did in versions 150 to 162.
 
 - The room is the tutorial cave's forge room with its forge awake: the same painted ground, forge, anvil, trough, braziers and stairs. New is the timber rack to the left of the forge.
 - **What is done where.** The forge: its own screen (banking Memory, blank stones, handing in threads and the active blank, Forge Sparks, the Warhorn, the role trees). The anvil: weapons and runes straight away. The trough: spare parts broken down. The stairs: up again. The goal's words at the door ("... the Twice thread to hand in") stand at the forge down there.
@@ -1382,7 +1394,7 @@ Darren, 15 December: the forge is *"a room you go down into, not a door you clic
 - In and out is a short fade, a third of a second altogether, with no loading.
 - **Two players go down and come up by themselves.** With one of them down there the screen is shared: the room on that player's side, the land on the other's. With both down there the room has the whole screen.
 - Whoever is down there cannot be hurt, and the land goes on without them. A waystone or anything else that moves the squad brings everybody up first.
-- Playing online keeps the old door (online is on hold).
+- Playing online uses the game's own numbers, not the lab's, so online the door always opens the menu while the room is switched off.
 
 **How it is built.** `scripts/highlands/forge_room.gd` (its head says how: the player stays at the door, out of sight, and a double of them walks in a small world of the room's own), `shift` in `scripts/camera_rig.gd` for the shared screen; the rack is drawn by `tools/new_art/make_forge_room.py`. `highlands.gd`: `_use_forge` goes down or opens the screen, `_open_hall(i, page)` is the screen itself.
 
@@ -1392,13 +1404,13 @@ Darren, 15 December: the forge is *"a room you go down into, not a door you clic
 
 The Bible: *"spare found parts break down into Memory ... rarer parts give more; uniques ask first"*, and breaking down a part *"used in a preset warns first, naming the preset."*
 
-- A page of the forge's screen, from its row "Break down spare parts" or the trough. It goes with the forge room: with the lab's old door it is not there.
+- A page of the forge's screen, from its row "Break down spare parts" (or the trough, with the room on). The row is there whenever you have a found part to break down.
 - It lists the found parts the forge keeps for you, the commonest first: common gives 15 Memory, rare 40, epic 90, legendary 200. The Memory goes to what you carry.
 - A part in a preset says which, and has to be pressed twice. So do epic and legendary parts. A part in a weapon you carry has to come out first. Made parts are not on the list: they were only bars.
 
 **Unforging is not built.** The Bible has it give back what went into a weapon, but parts are swapped freely today and forging uses nothing up, so there is nothing to give back.
 
-Check: `tests/highlands_forge_room.gd` ("only=" runs one part: door, stay, things, two, salvage).
+Check: `tests/highlands_forge_room.gd` ("only=" runs one part: door, stay, things, two, salvage; all but the first and last with the room switched on). `tests/online_highlands.sh <godot> screens room` has two copies go down into it.
 
 ### Putting a thing down
 
@@ -2561,7 +2573,7 @@ Darren, 14 December, of what Rattlecrown gives (version 122 still gave every pla
 - **The Twice thread is his gold rings.** In his fall the rings roll off him. When they come to rest (about four and a half seconds after he falls) they lie there as loot, in the quest things' green beam: **"Pick up Twice thread"**. There is ONE in a world: later fights drop none.
 - **Whoever picks it up carries it to the forge.** It is a boss thing in the inventory (the green double edge, never lost). At the forge there is a new row, **"Hand in the Twice thread"**: handed in, the rings are gone and **every player can thread Twice** from then on (it is fitted under Weapons and runes, like any thread).
 - **The hoard is as it was** (its coins, bars and Memory, and ONE active blank stone on the ground in front of it the first time), but **the active stone is handed in too.** At the forge, under Blank stones, its one row is **"Hand in the active stone"**. Handed in, the stone is gone and **each player has one active rune to choose**: the same screen then lists the active runes of the weapon in their hand that they do not have, and the one they choose is theirs for good. It does nothing until they fit it in a seat; nobody is made to use it.
-- **The cave mouth says so**: "Go down to the forge: the Twice thread to hand in", "... an active stone to hand in", "... an active rune to choose".
+- **The cave mouth says so**: "Use the forge: the Twice thread to hand in", "... an active stone to hand in", "... an active rune to choose".
 - **The quest corner** names a new quest, "The Twice Thread", while the rings lie on the ground or are carried.
 - **A passive blank stone is as before** (infuse it, break it down, or hand it to a teammate).
 
@@ -4047,7 +4059,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 - **Ore (version 38).** Tin and copper are veins running through the rock, never dots stuck on it. Darren on 21 November: "No no I want it like veins through the rock", then "Make it so that it doesn't show all the way through the dark, and fades into fog of war"; on 22 November, of the art thread's sheet: "Ok on veins look". A vein is a seam two pixels wide, silver for tin and orange for copper, with small pockets and hairline forks and a dark crack along its upper side. It crosses the dark top of the rock, goes over the edge and runs down the lit face to the ground. It is bright on the face and plain near the edge of the top, then it thins, breaks up and is gone about a tile into the dark. So you see ore where rock meets open ground, and the heart of a hill shows nothing until somebody digs towards it. Besides the four by the base there is ore on the edge of under half the open places, always in a sealed one, and about two dozen clusters hidden deep in the rock (about 78 clusters in a world, about 50 of them in sight). **Brighter since version 40** (Darren, 22 November: "make the pre shine a little more"): the art thread raised the seam one step of its ramp on the lit face and near the edge of the top, gave copper a sixth, palest colour, and put small glints of the palest colour in the pockets and here and there along the seam. It still fades out a tile into the dark, and nothing moves. Version 41 is the art thread's second pass: the project's review found that copper had hardly changed, so copper is lifted again, by about as much as tin was. Since version 40 it can be mined.
 - **On the land.** Grass in three tones with a tuft on nearly every tile, long grass in the hollows, against the rock and in patches of its own, and flowers in drifts (pale, pink and yellow, each drift one colour); scree, small stones lying at the foot of the rock in some stretches; heather and sage scrub as separate bushes that never touch, thick in the middle of a patch and thin at its edge; here and there a pine or two, a boulder, a gorse bush, bracken at the foot of the rock, and rarely a standing stone, a cairn, a stump or bones; a small tarn in some places, with reeds; and some life in about one place in three: a few cattle, a hare, two or three crows. Things that stand on the land are spread thin on purpose (Darren: "don't clutter it"); the richness is in the ground. Pines fade when you walk behind them.
 - **Two named places.** The Old Quarry (in the sector the map's number turns "west" to) has its ground and an old cut with a lantern and a barrel; the Keeper's Watchpost has its ground, a scrap of the keepers' road, two posts and a cairn, and since version 46 its broken waystone. The rest of what belongs in them (the tongs, the journal) comes in later versions.
-- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and you go down into the forge's room (since version 150). The forge there opens the forge's screen (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
+- **The cave mouth** is the way to your forge: press **E** (or **A**) at it and the forge's screen opens (since version 45: give your Memory, the role trees, and the way on to the weapons and runes).
 - **Not there yet:** backpacks, the workbench, the smelter and anvil, the role trees' perks below the signature ones, revives, the smith's two quests, Pip's room, the Scrapyard's crane, kennels and waystone, quests for the middle and outer rings' places, a map screen, and music of its own (the calm cave tune plays for now).
 
 ### How it is made
@@ -4085,6 +4097,8 @@ These are Claude's, and Darren can overturn any of them.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
+**The forge's menu back on the door (version 163).** Darren's: the menu on the door again, and the room later, once it is redrawn. The Overseer's: that breaking down spare parts stays, on the menu. Claude's: the door's words "Use the forge" (the room's were "Go down to the forge"); an older lab file's switch does not count, so that nobody finds the room still there.
+
 **Quicker copper and bronze tools, and the anvil's reasons (version 162).** Darren's: yes to the times he was shown ("yeah that's good"). Claude's: the numbers behind them (a copper blow is worth 2 basic ones, a bronze one 3); that with a bronze pickaxe a blow on ore Vein Breaker has cracked goes on to one more cracked piece beside it; the Field Anvil's words for why it can't stand somewhere.
 
 **The role trees redone, and getting a friend back up (24 December).** Darren's: every perk, its name and its numbers as the agreed list has them ("Yes add them in"). Claude's: what the section's "Claude's choices" lists, above all what "close" is, how long the Warden's wait counts from, whom a rune without ground heals, that being got up costs nothing, and an older character's points back for free. The icons that light when a perk works (25 December) are Claude's, asked for by the night's AI players; in version 162 on trial, with a toggle in the lab (Darren: "yes good for testing not sure if I'll keep").
@@ -4117,7 +4131,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Darren's ten problems from version 140 (version 142).** Darren's: the ten sentences quoted in the version's section, and "the loading seemed off also in general, when i walk around was still waiting on things loading like last time". The Overseer's: the tool shown walking as well as at rest; animals kept possible to hunt; the narrow Den entrance everywhere. The art thread's: the entrance's picture, its foot on the rock's foot line, the slush. Claude's: painting the land with a helper file in C, loaded from beside the game, with the old painter kept for when it is missing and the corner of the screen saying so; how the approved ore pictures' colours are spread over the whole block, and the chips and lumps to match; ore an older world's rockfall brought down left where it is; the tool at rest as the swing's first picture, with a breath of one pixel; boars and badgers not running; every distance, speed and breath of the animals (hare 256, ptarmigan 190, goat 320, capercaillie 220, cow 230, crow 200 world units of sight; a tool heard at 400, a weapon at 350, steps at 110; four seconds at full speed, then a little over half); cows and crows still only scenery, a crow back after 25 seconds; the ground under the hill still made out a little way round a player, and nowhere else; the blink darker instead of white; where the Den's entrance may stand (rock two tiles deep behind it first, a footpath no nearer than three tiles) and how far the slush runs.
 
-**The forge room, spare parts, putting things down (version 148, 23 December; the room is the way in since version 150).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
+**The forge room, spare parts, putting things down (version 148, 23 December; the room was the way in from version 150 to 162).** Darren's: a room you go down into, and that it replaces the old door (23 December, "Replace door"); an animation for putting things down. The Bible's: everything of the forge happens there, spare parts give Memory and rarer ones more, a preset is named first. Claude's: threads on show and a brighter fire with each; the forge, the anvil, the trough and the stairs as the four things to use; half the screen for each of two players; nobody can be hurt or swing down there; coming up beside a far partner; anything that moves the squad brings all up; the two braziers with the third and fifth thread; 15, 40, 90 and 200 Memory; epics ask twice as well; the weapon in use must give the part up first; no unforging, as nothing is used up; doors, chests, stations and furniture are put down with the move, walls and floors are not.
 
 **Making your own character (version 152, 23 December).** Darren's: different hair and clothing colours, and naming a character. The Overseer's order: man or woman, haircut, hair colour, skin, the clothes piece by piece, a random button, 12 letters, a letter grid for the controller, "Character 3" for an empty name, old characters keeping their look, the name on the list, the Character page and over a partner. Claude's: the layout and every button; the making screen before the tutorial cave too, players one after the other; Y changes a character on the list; the grid's letters; the colours and haircuts themselves; the name in the player's own ring colour, paler, and faint while they are down.
 

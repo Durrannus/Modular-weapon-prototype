@@ -159,6 +159,10 @@ static var defaults := {}          # id -> the game's own number
 static var changes := {}           # id -> the number set in the lab (only those that differ)
 static var in_force := true        # false while an online game runs
 static var file := "user://lab.json"
+
+## A switch Darren has turned round himself: a number of it in a lab file counts only if the file was written by this
+## version or a later one. An older file may still hold the way it stood in the lab before, and would undo his word.
+const TURNED := {"forge_room:ON": 163}
 static var started := false        # the lab file has been read (the real game, not a test)
 
 
@@ -568,7 +572,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
 	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
 	g = "The forge room"
-	_add(p, g, "The door leads down into it (0 = the old door)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "The door leads down into it (0 = the menu)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Seconds into the dark, and out of it", "forge_room:FADE", "s", 0.02, 0.0, 1.0)
 	_add(p, g, "The fire with no thread restored", "forge_room:FIRE", "%", 0.05, 0.0, 2.0)
 	_add(p, g, "Brighter for each thread", "forge_room:BRIGHTER", "%", 0.01, 0.0, 0.5)
@@ -1517,11 +1521,12 @@ static func save() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify({"changes": changes}, "\t"))
+	f.store_string(JSON.stringify({"version": Version.NUMBER, "changes": changes}, "\t"))
 	f.close()
 
 
-## Reads the file. Numbers the game no longer has are dropped, and each one is
+## Reads the file. Numbers the game no longer has are dropped, a switch turned
+## round since the file was written goes the new way (`TURNED`), and each one is
 ## kept inside its limits.
 static func load_file() -> void:
 	changes = {}
@@ -1530,7 +1535,11 @@ static func load_file() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(file))
 	if not (data is Dictionary) or not (data.get("changes") is Dictionary):
 		return
+	var from = data.get("version")
+	var written := int(from) if from is float or from is int else 0      # (files said no version before 163)
 	for id in data["changes"]:
+		if written < int(TURNED.get(id, 0)):
+			continue
 		var v = data["changes"][id]
 		if by_id.has(id) and (v is float or v is int):
 			var row: Dictionary = by_id[id]

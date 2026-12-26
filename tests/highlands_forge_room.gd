@@ -1,7 +1,9 @@
 extends SceneTree
 ## Checks for the forge room (scripts/highlands/forge_room.gd) and breaking spare parts down (salvage.gd,
-## ui/salvage_page.gd): the door leads down (and with the lab's switch at 0 it is what it was); going down and up; what
-## the land makes of a player who is down there; the walls; what each thing in the room does, on keys and on a controller; the threads and the fire;
+## ui/salvage_page.gd). The room is switched off since version 163 (Darren, 26 December) until it is drawn anew: the door
+## opens the forge's screen where you stand, and that screen can do all the room could ("door"). The rest is the room's own,
+## with the lab's switch on: going down and up; what the land makes of a player who is down there; the walls; what each
+## thing in the room does, on keys and on a controller; the threads and the fire;
 ## two players coming and going by themselves; a squad that is moved; what a part gives and when it asks first.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_forge_room.gd [-- only=door|stay|things|two|salvage]
 
@@ -88,17 +90,56 @@ func _down(g, i := 0) -> void:
 
 
 func _door() -> void:
-	_check(ForgeRoom.ON == 1.0, "the door by the cave leads down into the forge room (Darren, 23 December: \"Replace door\")")
-	ForgeRoom.ON = 0.0
+	_check(ForgeRoom.ON == 0.0, "the forge room is off (Darren, 26 December: \"Let's just have the menu back on the door for the forge\")")
 	var g = _game()
 	await _frames(20)
-	g._use_forge(0)
-	_check(g.hall.is_open and not g.room.holds(0), "with the switch off, the door opens the forge's screen where you stand")
-	_check(not SalvagePage.ROW in g.hall.rows(), "and its rows are what they were")
+	var p = g.players[0]
+	p.global_position = Vector2(g.map.spawn.x * TILE, (float(g.map.mouth.y) + 1.8) * TILE)
+	await _frames(4)
+	_check(g.ui.prompts.size() == 1 and str(g.ui.prompts[0]["text"]) == "Use the forge", "the door by the cave says what it does: \"%s\"" % ("" if g.ui.prompts.is_empty() else str(g.ui.prompts[0]["text"])))
+	var at: Vector2 = p.global_position
+	g.owned[0] = ["tin_blade", "wider"]
+	await _use(g)
+	_check(g.hall.is_open and g.hall.view == "hall" and paused and not g.room.holds(0) and p.visible and p.global_position.distance_to(at) < 2.0, "using it opens the forge's screen where you stand")
+	_check("Weapons and runes" in g.hall.rows() and "Role trees" in g.hall.rows(), "with the weapons and the role trees on it (%s)" % str(g.hall.rows()))
+	_check(not SalvagePage.ROW in g.hall.rows(), "no row for spare parts while there is none")
 	g.hall.close()
 	_check(g.room.room == null, "nothing of the room is made")
+	# A part carried in: the forge keeps it, and the same screen breaks it down.
+	await _frames(20)
+	g.tools.bag_of(0).add(Rarity.part_thing(RARE), 1)
+	await _use(g)
+	_check(g.hall.is_open and RARE in g.owned[0] and SalvagePage.ROW in g.hall.rows(), "with a spare part (one carried in counts) the row \"%s\" is there" % SalvagePage.ROW)
+	g.hall.row = g.hall.rows().find(SalvagePage.ROW)
+	await _frames(12)
+	g.hall.confirm()
+	_check(g.hall.view == "salvage" and SalvagePage.rows(g.hall).size() == 1, "it opens the page of spare parts")
+	g.hall.confirm()
+	_check(not RARE in g.owned[0] and g.levels.carried(0) == int(Salvage.WORTH["rare"]), "and the part is broken down into its Memory")
+	_check(g.hall.view == "hall" and not SalvagePage.ROW in g.hall.rows() and g.hall.row < g.hall.rows().size(), "with none left it goes back to the forge's rows, without that one")
+	if g.hall.is_open:
+		g.hall.close()
+	await _frames(3)
+	_check(not paused and not g.room.anybody(), "(and the game goes on, with nobody below)")
 	await _end(g)
+	# Two on one screen: the door does the same for each.
+	g = _game(2)
+	await _frames(20)
+	g._use_forge(1)
+	_check(g.hall.is_open and g.hall.who == 1 and not g.room.anybody(), "player 2 has it at the door too")
+	g.hall.close()
+	await _end(g)
+	# The lab's switch on: down the stairs, and the door says so. (The parts below check the room itself.)
 	ForgeRoom.ON = 1.0
+	g = _game()
+	await _frames(20)
+	_check(g.forge_words(0) == "Go down to the forge", "with the lab's switch on the door says \"%s\"" % g.forge_words(0))
+	await _down(g)
+	_check(g.room.holds(0) and not g.hall.is_open, "and leads down into the forge's room")
+	_check(str(g.room.spots[0]["words"].call(0)) == "The forge", "where the forge is \"The forge\"")
+	g.levels.level = 1
+	_check(g.levels.points(0) > 0 and str(g.room.spots[0]["words"].call(0)).begins_with("The forge: ") and g.forge_words(0).begins_with("Go down to the forge: "), "(with what there is to do: \"%s\")" % str(g.room.spots[0]["words"].call(0)))
+	await _end(g)
 
 
 func _down_at(g, tile: Vector2) -> void:
@@ -272,7 +313,7 @@ func _two() -> void:
 
 
 func _salvage() -> void:
-	ForgeRoom.ON = 1.0
+	ForgeRoom.ON = 0.0               # (as the game is: at the door)
 	var g = _game()
 	await _frames(20)
 	var build = g.builds[0]

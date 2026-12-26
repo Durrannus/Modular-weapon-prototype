@@ -30,7 +30,7 @@ extends CanvasLayer
 ## The game stands still while it is open, as it does for the forge screen. It is words on the menu kit's plates,
 ## with the Art builder's roundel, a meter in the Memory bar's own colours, and the four trees' emblems (art/roles/).
 ##
-##   SPARE PARTS   (23 December; with the forge room) A row BREAK DOWN SPARE PARTS: salvage_page.gd.
+##   SPARE PARTS   (23 December; since version 163 also without the forge room) A row BREAK DOWN SPARE PARTS: salvage_page.gd.
 ##
 ## The rules are scripts/highlands/levels.gd's and perks.gd's; this only shows them and asks for them.
 
@@ -78,7 +78,7 @@ const TWICE_ROW := "Hand in the Twice thread"     # one more row, above the blan
 const KIND_WORDS := {"passive_blank": "passive", "active_blank": "active"}
 const Ore := preload("res://scripts/ui/ore_page.gd")             # (a Delver's Ore Knowledge: the capstone's page and row)
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
-const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row, with the forge room: version of 23 December)
+const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
 ## Under the trees' name.
 const TREES_WORDS := "One point for every level of the squad. A row opens once you own a perk from the row above."

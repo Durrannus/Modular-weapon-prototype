@@ -588,17 +588,13 @@ func _screens() -> void:
 	var lv = g.levels
 	var hall = g.hall
 	var p = g.players[0]
-	_check(g.forge_words(0) == "Go down to the forge", "the cave mouth's prompt, with nothing to do there")
-	var mouth: Array = g.interactables.filter(func(it): return str(it["text"]) == "Go down to the forge")
+	_check(g.forge_words(0) == "Use the forge", "the cave mouth's prompt, with nothing to do there")
+	var mouth: Array = g.interactables.filter(func(it): return str(it["text"]) == "Use the forge")
 	_check(mouth.size() == 1 and mouth[0].has("words") and mouth[0]["words"].call(0) == g.forge_words(0), "(the cave mouth's words are asked for each player)")
-	# The door leads down into the forge's room (tests/highlands_forge_room.gd). The forge in it opens the forge's screen,
-	# on the weapons while there is nothing else to do.
+	# The door opens the forge's screen, on the weapons while there is nothing else to do. (The room it led down into in
+	# versions 150 to 162 is tests/highlands_forge_room.gd's.)
 	g._use_forge(0)
-	await _frames(40)
-	_check(g.room.holds(0) and not hall.is_open and not paused, "the cave mouth leads down into the forge's room")
-	g.room.clear()
-	g._open_hall(0)
-	_check(hall.is_open and hall.view == "hall" and hall.who == 0 and paused and not g.build_menu.is_open, "the forge down there opens the forge's screen, and the game stands still")
+	_check(hall.is_open and hall.view == "hall" and hall.who == 0 and paused and not g.build_menu.is_open and not g.room.anybody(), "the cave mouth opens the forge's screen, and the game stands still")
 	_check(hall.row == 2, "with no Memory and no points it starts on the weapons")
 	await _frames(12)
 	hall.move(0, -2)

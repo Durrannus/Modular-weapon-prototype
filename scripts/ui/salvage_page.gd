@@ -20,10 +20,10 @@ static func rows(hall) -> Array:
 	return Salvage.parts(_game(hall), hall.who)
 
 
-## Is the page part of the forge? It goes with the forge room.
+## Has the forge's screen a row for it? Whenever there is a part to break down. (Until version 162 it went with the forge
+## room, whose trough opened it too; the room is switched off since version 163 and the page stays.)
 static func wanted(hall) -> bool:
-	var g = _game(hall)
-	return g != null and "room" in g and g.room != null and g.room.wanted() and not rows(hall).is_empty()
+	return not rows(hall).is_empty()
 
 
 static func right(hall) -> String:
