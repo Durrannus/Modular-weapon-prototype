@@ -100,6 +100,7 @@ var _word_t := 0.0
 var _own := 0                  # a small number of its own, from where it first stood: the same on every run and every machine
 var life := ""                 # what it is doing while its group is calm ("" choosing; see THEY GO ABOUT THEIR DAY)
 var life_t := 0.0              # and for how much longer
+var asleep := 0.0              # above 0: a deep sleeper, that sees and hears only this share of the usual while it sleeps
 var startled := 0.0            # seconds of being startled left (its group has just noticed somebody)
 var _life_spot := Vector2.INF  # where it is walking to
 var _life_mate = null          # the one of its group it went over to
@@ -496,7 +497,10 @@ func _mate_ok() -> bool:
 
 
 ## How wide awake it is: busy, sitting or asleep it sees and hears only DOZE_SIGHT as far (pack.gd asks).
+## Deep in its sleep (`asleep`: the two in the Hound Den's nest, den.gd) only that far.
 func wary() -> float:
+	if asleep > 0.0 and life == "sleep" and not fighting():
+		return asleep
 	return clampf(float(DOZE_SIGHT), 0.0, 1.0) if life in DOZING and not fighting() else 1.0
 
 

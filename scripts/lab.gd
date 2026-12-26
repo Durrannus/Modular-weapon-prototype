@@ -81,7 +81,7 @@ const SCRIPTS := {
 	"land_grow": "res://scripts/highlands/land_grow.gd",
 	"quarry": "res://scripts/highlands/quarry.gd",
 	"watchpost": "res://scripts/highlands/watchpost.gd",
-	"nib": "res://scripts/highlands/nib.gd",
+	"nib": "res://scripts/highlands/nib.gd", "den_rooms": "res://scripts/highlands/den_rooms.gd", "den_hunt": "res://scripts/highlands/den_hunt.gd",
 	"gorge": "res://scripts/highlands/gorge.gd",
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
@@ -1026,6 +1026,15 @@ static func _build_rows() -> void:
 	_add(p, g, "A cache holds a weapon part", "nib:CACHE_PART", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Memory for everybody in a cache", "nib:CACHE_MEMORY", "n", 1.0, 0.0, 200.0)
 	_add(p, g, "Quiet after barking at a hidden room", "nib:WALL_AGAIN", "s", 5.0, 5.0, 600.0)
+	_add(p, g, "He smells the Den's packed snow from, in tiles", "nib:DRIFT", "", 1.0, 1.0, 60.0)
+	_add(p, g, "He digs it out in", "nib:DIG_OUT", "s", 0.2, 0.2, 30.0)
+	g = "The Hound Den"
+	_add(p, g, "Thin ice gives way after", "den_rooms:BREAK", "s", 0.05, 0.1, 20.0)
+	_add(p, g, "The hole freezes over after", "den_rooms:MEND", "s", 1.0, 0.5, 600.0)
+	_add(p, g, "Falling in costs, in health", "den_rooms:COLD", "", 1.0, 0.0, 100.0)
+	_add(p, g, "Quick blows for the packed snow", "den_rooms:SNOW_BLOWS", "n", 1.0, 1.0, 60.0)
+	_add(p, g, "A strike costs the leader, of its health", "den_hunt:SHARE", "%", 0.05, 0.05, 0.5)
+	_add(p, g, "From its howl until it comes", "den_hunt:WARN", "s", 0.1, 0.0, 10.0)
 	_add(p, g, "The Dowsing Rod reaches this far, in tiles", "dowsing:REACH", "", 1.0, 3.0, 40.0)
 	_add(p, g, "The shovel costs, in coins", "folk:SHOVEL_PRICE", "", 1.0, 0.0, 1000.0)
 	g = "Echo Gorge's bells"

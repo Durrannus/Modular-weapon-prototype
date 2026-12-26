@@ -1,0 +1,51 @@
+// What lies on the floor of a place in the Hound Den (den_floor.gd): its picture, right up to wherever the land's own
+// picture (`land`, one chunk of it) has ground rather than rock, and out into the tunnels with a ragged edge that breaks
+// up. It is lit by what each corner of its tiles is told (COLOR), so it goes dark with the floor it lies on.
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform sampler2D pic : filter_nearest;
+uniform sampler2D shape : filter_linear;     // red: 1 all over the place, falling to 0 out in the tunnels; green: how far from rock
+uniform sampler2D land : filter_nearest;     // the chunk under this part of it (painted_land.gd: its alpha is 1 where there is ground)
+uniform bool painted = false;                // (that chunk has its picture)
+uniform vec2 size;                           // the picture's size, in its own pixels
+uniform vec2 from;                           // the picture's top left, in its own pixels from this node
+uniform vec2 chunk;                          // the chunk's top left, the same
+uniform float px = 0.8;                      // world units to a pixel
+
+varying vec4 lit;
+varying vec2 at;
+
+void vertex() {
+	lit = COLOR;
+	at = VERTEX / px;
+}
+
+float hash(vec2 p) {
+	p = fract(p * vec2(0.1031, 0.1130));
+	p += dot(p, p.yx + 33.33);
+	return fract((p.x + p.y) * p.x);
+}
+
+float lump(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void fragment() {
+	vec2 q = floor(at);
+	vec2 p = q - from;
+	vec2 on = q - chunk;
+	bool ground = !painted || texelFetch(land, ivec2(on), 0).a > 0.998;
+	vec4 c = texelFetch(pic, ivec2(p), 0);
+	vec4 s = texture(shape, (p + 0.5) / size);
+	float k = s.r + (lump(p / 23.0) - 0.5) * 0.66 + (lump(p / 9.0) - 0.5) * 0.34 + (hash(p) - 0.5) * 0.08;
+	if (!ground || c.a < 0.5 || k < 0.5) {
+		COLOR = vec4(0.0);
+	} else {
+		float foot = 0.74 + 0.26 * smoothstep(0.0, 1.0, s.g + (lump(p / 7.0) - 0.5) * 0.35);      // (darker in against the rock)
+		COLOR = vec4(c.rgb * lit.rgb * foot * (k < 0.53 ? 0.86 : 1.0), 1.0);
+	}
+}

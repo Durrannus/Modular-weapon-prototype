@@ -10,7 +10,7 @@ extends CanvasLayer
 ## Right: the three loadout presets (A, B and C: whole saved weapons, one click to switch), then the tag that says what
 ## the chosen rune does and the weapon's numbers. Pointing at a part you could fit shows what it would change beside
 ## each number. "THE PAGE" further down says how it is laid out (the plates it had until version 137 left with version
-## 166).
+## 167).
 ## Free to swap. Pauses the game while open.
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")

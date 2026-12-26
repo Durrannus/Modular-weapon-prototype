@@ -5,6 +5,8 @@ extends Node2D
 ## and anybody with a shovel can dig there. He never fights and nothing hurts him. "Nothing the squad needs is ever in
 ## a cache."
 ##
+## He digs the packed snow out of the way in the Den's maze too (Claude's; den_rooms.gd).
+##
 ## What the Bible does not say, and is Claude's (all of it in the README as Claude's choices):
 ##   - he follows whoever fed him last, or whoever last said "come along". Stand still beside him for a moment to
 ##     tell him to stay or to come. There is no calling him from afar.
@@ -44,6 +46,8 @@ static var CACHE_COINS_MIN := 5
 static var CACHE_COINS_MAX := 12
 static var CACHE_PART := 0.2         # how often a cache holds a found weapon part
 static var CACHE_MEMORY := 10        # and the Memory in each, for everybody ("ore, Memory, rare parts")
+static var DRIFT := 6.0              # tiles: the Den's packed snow this near, and he goes to dig it out ...
+static var DIG_OUT := 2.6            # ... in so many seconds
 static var WALL_AGAIN := 90.0        # seconds before he barks at the same hidden room again
 
 const SAYS := {
@@ -102,6 +106,7 @@ var _hole_awake := false
 var _beg := 0.0                      # seconds until he may whine again (only for the ear)
 var _walls := {}                     # a hidden room's veil -> the clock when he may bark at it again
 var _wall := -1                      # the one he runs to or barks at
+var _drift_again := 0.0              # the clock when he may try the packed snow again
 var _wall_at := Vector2.ZERO         # where he stands to do it
 
 
@@ -199,7 +204,7 @@ func food_of(i: int) -> String:
 func can(i: int) -> bool:
 	if not won:
 		return true
-	if mode in ["cache", "bark", "wall", "wall_bark"] or i >= _still.size() or float(_still[i]) < STILL:
+	if mode in ["cache", "bark", "wall", "wall_bark", "drift"] or i >= _still.size() or float(_still[i]) < STILL:
 		return false
 	# (He never stands in the way of anything else that can be used there.)
 	var p = _player(i)
@@ -336,6 +341,8 @@ func tick(delta: float) -> void:
 			_scrape(delta)
 		"wall", "wall_bark":
 			_at_wall(delta)
+		"drift":
+			_at_drift(delta)
 		"stay":
 			if _nearest(at) > LOST * TILE:
 				_behind += delta
@@ -378,6 +385,9 @@ func _follow(delta: float) -> void:
 			_yip()
 		elif smell_wall():
 			_be("wall")
+			_yip()
+		elif _smell_drift():
+			_be("drift")
 			_yip()
 
 
@@ -429,6 +439,34 @@ func _at_wall(delta: float) -> void:
 	if _bark > 9.0 or (_bark > 2.6 and _nearest(at) < 3.0 * TILE):
 		_walls[_wall] = clock + WALL_AGAIN
 		_be("follow")
+
+
+# --- The packed snow in the Den (den_rooms.gd) ---------------------------------------------------------------------------
+
+## Is the snow that shuts the pack's larder near, and a place before it he can get to? (`_wall_at`.)
+func _smell_drift() -> bool:
+	if den.rooms == null or den.rooms.snow_open or clock < _drift_again or den.rooms._near_snow(at) > DRIFT * TILE:
+		return false
+	_wall_at = den.rooms.snow_front(at)
+	_bark = 0.0
+	return _wall_at != Vector2.INF and _nav().steps(at, _wall_at) in range(0, int(DRIFT * 2.0))
+
+
+## He runs to it and digs it out: DIG_OUT seconds, and there is the larder.
+func _at_drift(delta: float) -> void:
+	_behind += delta
+	if den.rooms.snow_open or _player(owner_i) == null or _behind > 9.0 + float(DIG_OUT):
+		_drift_again = clock + WALL_AGAIN
+		_be("follow")
+	elif _bark > 0.0 or _step(_wall_at, DASH, 8.0, delta):
+		if _bark == 0.0:
+			Sounds.say(game, "nib_dig", 1.0, 0.0, at)
+			den.tell(den.rooms.SAYS["nib"])
+			facing = den.rooms.snow_way(at)
+		_bark += delta
+		if _bark >= float(DIG_OUT):
+			den.rooms.open_snow()
+			_yip()
 
 
 # --- The caches -----------------------------------------------------------------------------------------------------
@@ -577,7 +615,7 @@ func _look(delta: float) -> void:
 		want = "move"
 	elif mode == "hole":
 		want = "idle" if _hole_awake else "sleep"
-	elif mode in ["bark", "wall_bark"]:
+	elif mode in ["bark", "wall_bark"] or (mode == "drift" and _bark > 0.0):
 		want = "crouch"
 	elif mode in ["stay", "home"] and _idle > 6.0:
 		want = "sleep"

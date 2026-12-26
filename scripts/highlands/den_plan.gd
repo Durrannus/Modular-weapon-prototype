@@ -17,12 +17,15 @@ extends RefCounted
 ## everybody else's place is on the land. Rock that a player hung or built something on stays rock, and the save keeps
 ## how wide it is (`data`), so a later game never cuts it otherwise and a guest's land is the host's.
 ##
+## THE MAZE round them (den_maze.gd, den_things.gd) is cut after that, by `open_maze`: `plan["maze"]`.
+##
 ## This runs on the thread that lays the land: the map and plain values only, no nodes and no pictures. The same land
 ## always gives the same plan; what looks random comes from the land's number.
 
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
+const Maze := preload("res://scripts/highlands/den_maze.gd")
 
 const NECK := 2                      # tiles behind the opening where the tunnel is one tile wide
 const DEEP := Vector2i(8, 6)         # tiles: the leader's chamber
@@ -439,6 +442,23 @@ static func open_mouth(map: LandMap, plan: Dictionary, used := {}, kept = null) 
 			if map.kind(t.x, t.y) == LandMap.ROCK:
 				map.set_kind(t.x, t.y, LandMap.FLOOR)
 				plan["wide"].append(t)
+
+
+## Cuts the maze (den_maze.gd). Call it once, after `open_mouth`. `kept`: what the save says of it (`Maze.data`), and
+## then nothing is worked out.
+static func open_maze(map: LandMap, plan: Dictionary, used := {}, kept = null) -> void:
+	if not bool(plan.get("ok", false)):
+		return
+	var maze := Maze.from_save(kept)
+	if maze.is_empty():
+		maze = Maze.make(map, plan, plan["cols"], used)
+	plan["maze"] = maze
+	for t: Vector2i in maze["tiles"]:
+		if map.kind(t.x, t.y) == LandMap.ROCK:
+			map.set_kind(t.x, t.y, LandMap.FLOOR)
+	if not maze.has("theirs"):
+		maze["theirs"] = Maze.theirs(map, plan, used)
+	plan["wide"].append_array(maze["tiles"])
 
 
 ## May this tile be cut out for the opening (or is it cut already)?

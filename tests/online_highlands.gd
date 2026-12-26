@@ -14,6 +14,7 @@ extends SceneTree
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
 ##          places             plants picked, both in and out of the Hound Den by its mouth, the blood altar's three waves
+##          den                the Hound Den's maze: the leader's two strikes and its lair, the ice, the packed snow, his things
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
@@ -61,6 +62,7 @@ var screens := false            # the player who lives on the screens (`_screens
 var delver = false              # two Delvers, with every perk of the tree (`_delve`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_roles := false         # the role trees (`_roles`)
+var with_den := false           # everything there is to do in the Hound Den (`_maze`)
 var with_places := false        # the plants, the Den and the blood altar (`_places`)
 var with_events := false        # the land's events, one after the other (`_events`)
 var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
@@ -88,6 +90,7 @@ func _initialize() -> void:
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
 			"places": with_places = true
+			"den": with_den = true
 			"roles": with_roles = true
 			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
 			"drop": drop = float(v)
@@ -169,6 +172,8 @@ func _make_game(_mode: String) -> void:
 	session.sampling.connect(_watch)
 	if with_events:
 		_events()
+	elif with_den:
+		_maze()
 	elif with_places:
 		_places()
 	elif with_roles:
@@ -1391,6 +1396,98 @@ func _den_and_back() -> void:
 		await _clear(func(): return false, 60 * 4)
 
 var _den_step := 0
+
+
+## The Hound Den's maze, both of them all the way through it: struck at twice, the thin ice, the sleepers' knife, the packed
+## snow, the leader in its lair, and his things laid beside him.
+func _maze() -> void:
+	await _rest(60)
+	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	await _rest(30)
+	var den = g.den
+	var hunt = den.hunt
+	await _go(den.mouth_foot() + Vector2(me * 48.0 - 24.0, 90.0))
+	await _weapon()
+	await _clear(func(): return false, 60 * 8)
+	for n in hunt.at.size():
+		await _to(hunt.middle(hunt.at[n]) + Vector2(me * 40.0 - 20.0, 30.0), "where it strikes: " + hunt.at[n])
+		var off: bool = await _clear(func(): return hunt.stage > n and hunt.she == null, 60 * 60)
+		_count(("struck at in the " if off else "did not get rid of it in the ") + hunt.at[n])
+	if me == 0:
+		await _to(_mid(den.plan["things"]["collar"]), "the ice", 12.0)
+		await _rest(90)                  # (stood still on it: in he goes)
+		_count("fallen through the ice" if den.rooms.net_state()[4] > den.rooms.BREAK else "not in the ice")
+		await _until_far(func(): return float(den.rooms.ice[den.plan["things"]["collar"]]) == 0.0, 60 * 20)
+		await _take("collar")
+		await _take("page")
+	else:
+		await _take("knife")
+		await _snow_out()
+	await _to(hunt.middle("lair") + Vector2(me * 40.0 - 20.0, 50.0), "its lair")
+	await _clear(func(): return hunt.done, 60 * 90)
+	_count("the leader beaten" if hunt.done else "did not get the leader")
+	await _clear(func(): return false, 60 * 10)
+	await _to(den.remains_at() + Vector2(me * 24.0 - 6.0, 26.0), "to its remains")
+	if me == 1:
+		await _press(func(): return den.searched)
+	await _until_far(func(): return den.can_lay(), 60 * 180)      # (the other may still be on the way out of the lair)
+	if me == 0:
+		await _press(func(): return den.rooms.given)
+	await _until_far(func(): return den.rooms.given, 60 * 180)
+	_count("his things laid beside him" if den.rooms.given else "his things not done")
+	Net.command(["test_done"])
+	while not over and through.size() < g.players.size():
+		await _step()
+	await _rest(240)
+	var bad: Array = done.keys().filter(func(k): return str(k).begins_with("did not get") or str(k).begins_with("not in") or str(k).ends_with("not done"))
+	if not bad.is_empty():
+		print("FAIL: not everything was done: %s" % str(done))
+	over = true
+	_report(bad.is_empty() and through.size() == g.players.size())
+
+
+func _mid(t: Vector2i) -> Vector2:
+	return (Vector2(t) + Vector2(0.5, 0.5)) * TILE - Vector2(0, 14)
+
+
+## There on foot, through whatever is in the way.
+func _to(goal: Vector2, what: String, near := 28.0) -> bool:
+	for tries in 10:
+		if over or await _walk_to(goal, near, 1500):
+			_count("walked " + what)
+			return true
+		await _clear(func(): return false, 60 * 5)
+	_count("did not get there: " + what)
+	return false
+
+
+## Waits, and hits back at whatever comes.
+func _until_far(finished: Callable, limit: int) -> void:
+	await _clear(finished, limit)
+
+
+func _press(finished: Callable) -> void:
+	for k in 240:
+		await _step()
+		if over or finished.call():
+			return
+		session.local.interact_pressed = k % 20 == 10
+
+
+func _take(thing: String) -> void:
+	await _to(g.den.rooms.at_of(thing) - Vector2(0, 8), "to the " + thing, 14.0)
+	await _press(func(): return g.den.rooms.found.has(thing))
+	_count(("took the " if g.den.rooms.found.has(thing) else "did not get the ") + thing)
+
+
+func _snow_out() -> void:
+	var r = g.den.rooms
+	var front: Vector2 = r.snow_front(_me().global_position)
+	await _to(front - Vector2(0, 14), "to the packed snow", 14.0)
+	await _tool("pickaxe")
+	await _work(front + r.snow_way(front) * 24.0, func(): return r.snow_open, 60 * 20)
+	_count("the packed snow dug out" if r.snow_open else "the packed snow not done")
+	await _weapon()
 
 
 ## The altar: one touches it, both kill what comes, in the ring and out of it, until the wall opens.

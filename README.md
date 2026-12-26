@@ -598,6 +598,28 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## The Hound Den as a small maze (the places builder, 26 December, for version 167)
+
+Darren, on the bigger Den: "it's meant to be like a wee maze kinda where there's different patches etc", and "add in things to do etc so it doesn't just take 10seconds to do". He said yes to the plan drawings ("Yep good").
+
+**The maze.** The tunnels wander, two or three tiles wide, fork, and run round in loops. Behind the first chambers there are up to seven new places, as many as the rock round each world's Den has room for, and each looks different: the hall with daylight falling on snow, the camp where the adventurer lies, a frozen pool, a larder, a grotto of glowing mushrooms, a nest of dead grass and bones, a wall somebody has scratched, a store behind packed snow, and the lair. The Den's chest is in the lair. The small map draws all of it. Older worlds get it too, round whatever is built, buried or lying in that rock; the save keeps it (`den_maze`). Whatever a player builds in there later, everything stays where it was laid. The first time an older world is opened it takes about half a second longer, a second at most, to cut the maze. Where there is hardly any rock round the Den, most of what there is to find lies in the first tunnels.
+
+**The hunt.** The pack's leader hunts you. It howls in the dark and springs at you in the hall, and slips off into the dark once it has lost a quarter of its health; then again in the larder. Each time it leaves a trail of blood and prints, and the last one leads to its lair, where it lies with its pack, hurt as you left it, and fights to the end. Nothing kills it before that: no blow, burn, rune or perk. The horn's mouthpiece comes only from its real death. Leave or fall and it tries again later. Walk straight into its lair and it is there, unhurt. Once it is beaten the hunt is over in that world, and so it is for whoever has the mouthpiece already.
+
+**What else there is to do.**
+
+- **Thin ice.** The pup's collar lies in the middle of the frozen pool. The ice cracks where you step and gives way if you stay: a little hurt from the cold (it never knocks you out), and you are out at the edge. It freezes over again. Walk across without stopping.
+- **The sleepers.** Two hounds sleep in the nest, among loose bones. A bone breaks under your foot and they wake. There is always a way round to the adventurer's knife.
+- **Packed snow** shuts the store. A pickaxe goes through it, and Nib digs it out by himself if he is with you.
+- **The dead adventurer's three things**: the collar, the knife, and the last page under the scratched wall. Search him, lay them beside him, and you find one more weapon part (as good as an elite's) and 50 coins. The page tells how the leader hunts.
+- A purse in the grotto, and dried meat in the larder with Nib's name on the wrapping.
+
+What one player finds, breaks or fights counts for everybody. It is all once a world.
+
+**Stand-in pictures:** all of it, until proper art can be made (3 January).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): everything but the maze itself, the different patches and there being things to do: which places there are and how they look; the hunt, its two strikes and the quarter each costs it; the ice, bones, snow and the three things; what each gives; every word.
+
 ## A cave wall's sides are uneven rock (for version 167, 26 December)
 
 Where a wall steps a tile forward, its painted face ends sideways against rock. It ended there on the tile's own line: a dead straight upright line, up to 57 pixels long, against the lit top. The Overseer saw it just inside the Hound Den's mouth, on the right, where the dark makes it plainest.
@@ -1059,6 +1081,16 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 167 in short: the Hound Den as a small maze (26 December)
+
+Darren, on version 166's Den: *"it's meant to be like a wee maze kinda where there's different patches etc"*, and *"add in things to do etc so it doesn't just take 10seconds to do"*. He said yes to the plan ("Yep good") and gave the pictures a thumbs up.
+
+- **The Den is a maze now.** Winding tunnels that fork and run in loops, with up to seven new places in it, each its own look. Its pack's leader hunts you through them and slips away twice; follow the blood to its lair. There is thin ice, two sleepers among loose bones, a store behind packed snow, and three things to bring back to the dead adventurer. Older worlds get it too.
+- **A cave wall's sides are uneven rock.** Where a wall steps forward it used to end in a dead straight upright line.
+- **Old pictures and pages nobody could reach are out of the game**, so the download is smaller. One thing differs in play: at the forge the mouse wheel scrolls the parts anywhere over the leather roll.
+
+Each has a part of its own above.
 
 ## Version 166 in short: Darren's test of 26 December
 
@@ -4346,6 +4378,8 @@ These are Claude's, and Darren can overturn any of them.
 **The role trees as four standing stones (version 166).** Darren's: this layout, for now, until the banners have proper art. Claude's: that they can be read before the smith has his journal, the tree growing up, the lights coming up and fading over half a second, no line of words when a perk is learnt, every word on the screen that was not there before.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
+
+**The Hound Den as a small maze (for version 167).** Darren's: a small maze with different patches in it, and things to do so it takes longer. Claude's: the nine places and their looks; how many a world has (by the rock there is); the leader hunting you, 1.3 seconds from its howl until it comes, a quarter of its health each time; that nothing kills it before its lair; the ice giving way after 0.75 seconds, 8 health, whole again after 9; the sleepers noticing at 15% of what others do until a bone breaks; 6 quick blows for the packed snow, or 2.6 seconds of Nib; what is in the store (40 coins, 2 large hides, a goat horn, a potion), the purse (45 coins) and the meat (12 coins); the three things and what laying them down gives (a part as an elite leaves, 50 coins); all the words. All of these numbers are in the lab but the gifts.
 
 **The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; how wide the Den's mouth is; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
 
