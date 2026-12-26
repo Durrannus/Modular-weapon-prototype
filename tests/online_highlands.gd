@@ -106,6 +106,9 @@ func _initialize() -> void:
 	Net.session = session
 	if dump_path != "":
 		session.dump = FileAccess.open(dump_path, FileAccess.WRITE)
+	# (Whoever is done first goes. The other's game would go on alone in this test, its shared tick standing still, and a save
+	# of that has nothing to be compared with. The game itself saves once and goes back to "Play online": boot.gd `_on_dropped`.)
+	session.dropped.connect(func(_reason): session.dump = null)
 	session.start_game.connect(_make_game)
 	session.ended.connect(func(reason):
 		if linger < 0:
