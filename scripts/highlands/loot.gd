@@ -1784,7 +1784,9 @@ func _draw_hud() -> void:
 				var fresh := clampf(1.0 - (clock - float(purse.gained.get(name, -9.0))) / 1.2, 0.0, 1.0)
 				ItemArt.draw(panel, "item_" + str(name), Vector2(x + 1.0, r.position.y - roundf(2.0 * fresh)))
 				x += 17.0
-	if clock < said_until:
+	# (Not behind the open satchel or a chest, where it stuck out on both sides of the bag: version 166. The clock
+	# stands still meanwhile, so the line is there once the screen is shut.)
+	if clock < said_until and not Hud.belt_up:
 		var w := _head_width(said) + 12.0
 		var a := clampf((said_until - clock) / 0.4, 0.0, 1.0)
 		panel.draw_rect(Rect2(floorf((SIZE.x - w) * 0.5), said_y, w, 14), Color(SHADE.r, SHADE.g, SHADE.b, SHADE.a * a))

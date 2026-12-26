@@ -260,7 +260,7 @@ static func prompt_rects(top: Vector2, items: Array) -> Array:
 	return out
 
 
-const JUST_WORDS := ["", "choose", "who to", "Type the name"]      # (a foot's words that are no button: never lit)
+const JUST_WORDS := ["", "choose", "who to", "Type the name", "its slot", "into that slot"]      # (a foot's words that are no button: never lit)
 
 ## A row of prompts that can be clicked as well (Darren, 26 December: menus "should just be clickable"): the one under the
 ## mouse stands in a soft light. Where each is and what it is: [[Rect2, the button's name, its words], ...].
