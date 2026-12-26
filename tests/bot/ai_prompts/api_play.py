@@ -104,6 +104,8 @@ def main():
 	ap.add_argument("--ledger", default="/tmp/ai/api_ledger.json")
 	ap.add_argument("--no-fallback", action="store_true", help="leave out the server-side refusal fallback")
 	ap.add_argument("--max-tokens", type=int, default=16000)
+	ap.add_argument("--window", type=int, default=0, help="start a fresh conversation every N moments, carrying the last"
+		" few moments over as text (0 = keep the whole fight; the cost of re-reading it grows with the fight's length)")
 	ap.add_argument("--dry", action="store_true", help="no API: always 'toward, attack' (checks the plumbing, costs nothing)")
 	a = ap.parse_args()
 
@@ -113,7 +115,8 @@ def main():
 	if not key:
 		sys.exit("GAME_TEST_API_KEY is not set in this session (a new session picks up a newly saved variable)")
 	client = anthropic.Anthropic(api_key=key, base_url="https://api.anthropic.com", max_retries=4, timeout=300)
-	system = [{"type": "text", "text": open(a.prompt).read()}]
+	# (a breakpoint on the system prompt too, so a fresh window still reads it from the cache)
+	system = [{"type": "text", "text": open(a.prompt).read(), "cache_control": {"type": "ephemeral"}}]
 	ledger = Ledger(a.ledger)
 	log = open(os.path.join(a.dir, "api_log.jsonl"), "a")
 	extra = {} if a.no_fallback else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
@@ -146,6 +149,19 @@ def main():
 		if ledger.spent >= a.budget:
 			stopped = "the budget of $%.2f is spent ($%.4f)" % (a.budget, ledger.spent)
 			break
+		if a.window and len(messages) >= 2 * a.window:
+			# A fresh window: the last few moments and the orders given, as plain text, then the new moment.
+			past = []
+			for m in messages[-6:]:
+				if m["role"] == "user":
+					past.append(m["content"] if isinstance(m["content"], str) else "")
+				else:
+					past.append("YOUR ORDERS: " + "".join(getattr(b, "text", "") for b in m["content"]
+						if getattr(b, "type", "") == "text"))
+			messages = []
+			moment = ("(The fight goes on. The last few moments, for memory:)\n\n" + "\n\n".join(past)
+				+ "\n\n(Now the new moment:)\n\n" + moment)
+			fight["windows"] = fight.get("windows", 0) + 1
 		messages.append({"role": "user", "content": moment})
 		orders = None
 		for attempt in range(0 if a.dry else 2):
@@ -202,10 +218,10 @@ def main():
 		if ends and moment:
 			messages = new_fight()
 
-	summary = {"model": a.model, "effort": a.effort, "stopped": stopped or "ALL DONE", "spent_total": round(ledger.spent, 4),
+	summary = {"model": a.model, "effort": a.effort, "window": a.window, "stopped": stopped or "ALL DONE", "spent_total": round(ledger.spent, 4),
 		"fights": [{"n": f["n"], "end": f["end"], "calls": f["calls"], "usd": round(f["usd"], 4),
 			"wall_s": round(f.get("t_end", time.time()) - f["t0"]),
-			"model_s": round(f["think_s"]), "failed": f["failed"], "tokens": f["tokens"]} for f in fights if f["calls"]]}
+			"model_s": round(f["think_s"]), "failed": f["failed"], "windows": f.get("windows", 0), "tokens": f["tokens"]} for f in fights if f["calls"]]}
 	json.dump(summary, open(os.path.join(a.dir, "api_summary.json"), "w"), indent=1)
 	print(json.dumps(summary, indent=1))
 

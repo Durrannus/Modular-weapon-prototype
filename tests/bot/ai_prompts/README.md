@@ -13,3 +13,9 @@ The key is read from `GAME_TEST_API_KEY` only (never `ANTHROPIC_API_KEY`, never 
 from its usage figures; the total is kept in `/tmp/ai/api_ledger.json` and the run stops once it reaches `--budget`.
 Per fight: `/tmp/ai/NAME/api_summary.json` (calls, dollars, seconds, tokens) and `api_log.jsonl` (each reply).
 `--dry` answers "toward, attack" without the API, to check the plumbing for nothing.
+
+## Cost (trial, 26 Dec 2026, v164, Rattlecrown, Bronze Maul, bronze armour, Sonnet 5.6 at effort medium)
+Keeping the whole fight in the conversation re-reads it every moment, so the cost grows with the square of the
+fight's length: $2.75 for 268 moments. `--window 30` (a fresh conversation every 30 moments, the last 3 carried over
+as text) plays the same and costs $1.23 for 266 moments, about $0.0045 a moment. Use `--window 30` for long runs.
+Haiku 5.5 needs `--no-fallback` (no server-side refusal fallback for it).
