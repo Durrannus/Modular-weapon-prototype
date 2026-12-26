@@ -172,7 +172,7 @@
 		3
 	],
 	"scripts/highlands/highlands.gd::_ready": [
-		442,
+		441,
 		3
 	],
 	"scripts/highlands/highlands.gd::lay_land": [
@@ -248,7 +248,7 @@
 		6
 	],
 	"scripts/highlands/nib.gd::tick": [
-		38,
+		40,
 		7
 	],
 	"scripts/highlands/painted_land.gd::_land": [
@@ -356,7 +356,7 @@
 		6
 	],
 	"scripts/lab.gd::_build_rows": [
-		1066,
+		1075,
 		4
 	],
 	"scripts/player.gd::_do_move": [
