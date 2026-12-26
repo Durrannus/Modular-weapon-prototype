@@ -426,6 +426,7 @@ The Highlands and the lobby (version 153):
 
 ```
 tests/online_highlands.sh /path/to/godot minutes=10                    # a new world: walking, digging, felling, gathering, chests, fights
+tests/online_highlands.sh /path/to/godot minutes=12 places             # version 166: both pick a plant, walk in and out of the Hound Den, and feed the blood altar
 tests/online_highlands.sh /path/to/godot minutes=1 drop=0.1 lag=40     # with a tenth of the messages lost and a slow line
                                                                        # (host:world=<file> host:char=<file> join:char=<file>: a saved world, saved characters)
 STATE=1 tests/online_highlands.sh ...; python3 tests/online_diff.py /tmp/online_highlands/host.state /tmp/online_highlands/join.state   # every variable that ever differed

@@ -13,6 +13,7 @@ extends SceneTree
 ##          delver             two Delvers: ore cracked and mined, Memory sent home, a Field Anvil each, Ore Knowledge picked
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
+##          places             plants picked, both in and out of the Hound Den by its mouth, the blood altar's three waves
 ##          boss=rattlecrown,wyrm   both fight these, from the first word to the hoard, with a fall and a called-off fight
 ##          drop=0.2 lag=40 slow=8   as in tests/online_cave.gd
 ## Each pretend player only touches its own computer's controls; it is moved to far-off places by a test command, which
@@ -34,6 +35,7 @@ const TreesWait := preload("res://scripts/highlands/trees_wait.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Sounds := preload("res://scripts/sounds.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
+const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -59,6 +61,7 @@ var screens := false            # the player who lives on the screens (`_screens
 var delver = false              # two Delvers, with every perk of the tree (`_delve`)
 var bosses: Array = []          # these fights, one after the other (`_bosses`): rattlecrown, wyrm
 var with_roles := false         # the role trees (`_roles`)
+var with_places := false        # the plants, the Den and the blood altar (`_places`)
 var with_events := false        # the land's events, one after the other (`_events`)
 var bedroom := Vector2i(-1, -1) # the room with two beds (`_bedroom`): its corner
 
@@ -84,6 +87,7 @@ func _initialize() -> void:
 			"delver": delver = true
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
+			"places": with_places = true
 			"roles": with_roles = true
 			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
 			"drop": drop = float(v)
@@ -165,6 +169,8 @@ func _make_game(_mode: String) -> void:
 	session.sampling.connect(_watch)
 	if with_events:
 		_events()
+	elif with_places:
+		_places()
 	elif with_roles:
 		_roles()
 	elif not bosses.is_empty():
@@ -1264,27 +1270,7 @@ func _boss(id: String, off: bool) -> void:
 				target = e
 		if target == null:
 			continue
-		var to: Vector2 = target.global_position - at
-		_aim(target.global_position)
-		var keep: Array = KEEP[str(g.builds[me].weapon())]
-		if near > keep[1]:
-			var way: PackedVector2Array = g.foes.nav.path(at, target.global_position) if t % 20 == 0 or _way.is_empty() else _way
-			_way = way
-			while _way.size() > 1 and at.distance_to(_way[0]) < 14.0:
-				_way.remove_at(0)
-			session.local.move = (_way[0] - at).normalized() if not _way.is_empty() else to.normalized()
-		elif near < keep[0]:
-			session.local.move = -to.normalized() * 0.8
-		else:
-			session.local.move = to.normalized().orthogonal() * (0.5 if t % 400 < 200 else -0.5)
-		session.local.attack_held = t % 8 < 3
-		session.local.attack_pressed = t % 8 == 0
-		if t % 170 == 20 + me * 60:
-			session.local.dash_pressed = true
-		for b in 3:
-			var beat := (t + b * 90 + me * 37) % 270
-			session.local.ability_pressed[b] = beat == 60
-			session.local.ability_held[b] = beat >= 60 and beat < 130
+		_trade(target, near, t)
 	if over:
 		return
 	if t >= 60 * 400:
@@ -1298,6 +1284,144 @@ func _boss(id: String, off: bool) -> void:
 	for text in ["Open", "Pick up", "Open"]:
 		await _visit(text, 200)
 	await _rest(200)
+
+
+## One tick of a fight with this one, `near` away: up to it or off it, round it, the blows, a dodge, the runes.
+func _trade(target, near: float, t: int) -> void:
+	var at: Vector2 = _me().global_position
+	var to: Vector2 = target.global_position - at
+	_aim(target.global_position)
+	var keep: Array = KEEP[str(g.builds[me].weapon())]
+	if near > keep[1]:
+		var way: PackedVector2Array = g.foes.nav.path(at, target.global_position) if t % 20 == 0 or _way.is_empty() else _way
+		_way = way
+		while _way.size() > 1 and at.distance_to(_way[0]) < 14.0:
+			_way.remove_at(0)
+		session.local.move = (_way[0] - at).normalized() if not _way.is_empty() else to.normalized()
+	elif near < keep[0]:
+		session.local.move = -to.normalized() * 0.8
+	else:
+		session.local.move = to.normalized().orthogonal() * (0.5 if t % 400 < 200 else -0.5)
+	session.local.attack_held = t % 8 < 3
+	session.local.attack_pressed = t % 8 == 0
+	if t % 170 == 20 + me * 60:
+		session.local.dash_pressed = true
+	for b in 3:
+		var beat := (t + b * 90 + me * 37) % 270
+		session.local.ability_pressed[b] = beat == 60
+		session.local.ability_held[b] = beat >= 60 and beat < 130
+
+
+# --- The Den's mouth, the blood altar, the plants (version 166) ------------------------------
+
+## Fights whatever is within `far` until `finished` says so (true) or `limit` ticks have gone. `ring`: at the altar, where
+## (but for the first few) only what stands in the ring is gone for, with some help, and the wait is in its middle.
+func _clear(finished: Callable, limit: int, far := 700.0, ring := false) -> bool:
+	for t in limit:
+		await _step()
+		if over or finished.call():
+			return finished.call()
+		if _busy():
+			continue
+		if t % 60 == me * 30:
+			Net.command(["test_heal"])
+		var at: Vector2 = _me().global_position
+		var target = null
+		var near := far
+		for e in g.foes.all():
+			if ring and g.fault.spent.size() >= 2 and not g.fault.inside(e.global_position + e._feet()):
+				continue
+			if is_instance_valid(e) and not e.dead and e.global_position.distance_to(at) < near:
+				near = e.global_position.distance_to(at)
+				target = e
+		if target != null:
+			if ring and t % 120 == me * 60 and g.fault.inside(target.global_position + target._feet()):
+				Net.command(["test_hurt", 0.1])
+			_trade(target, near, t)
+		elif ring:
+			var back: Vector2 = Nav.middle_of(g.foes.nav.nearest_free(Nav.tile_of(g.fault.ring_mid() + Vector2(me * 60.0 - 30.0, 40.0))))
+			_way = g.foes.nav.path(at, back) if t % 20 == 0 else _way
+			while _way.size() > 1 and at.distance_to(_way[0]) < 14.0:
+				_way.remove_at(0)
+			if at.distance_to(back) > 20.0 and not _way.is_empty():
+				session.local.move = (_way[0] - at).normalized()
+	return false
+
+
+## Something of the land that can be picked, whatever grows nearest the middle of one of these spots.
+func _pick_wild() -> void:
+	var tried := 0
+	while not over and tried < 12:
+		tried += 1
+		var spot: Vector2 = _near(g.map.spawn * TILE, 6 + tried * 4 + me)
+		var all := WildPlants.near(g.map, spot, 4.0 * TILE)
+		if all.is_empty():
+			continue
+		var q: Dictionary = all[0]
+		var foot := Vector2(float(q["x"]), float(q["y"])) * 2.0
+		await _go(spot)
+		if not await _walk_to(foot + Vector2(0, 14), 12.0, 400):
+			continue
+		await _tool("mallet")
+		if await _work(foot - Vector2(0, 4), func(): return g.map.is_picked(int(q["x"]), int(q["y"])), 200):
+			_count("wild plants picked: " + str(q["item"]))
+			return
+
+
+## Both on foot from the snow through the Den's mouth, its hounds, the remains, and out again the same way.
+func _den_and_back() -> void:
+	var foot: Vector2 = g.den.mouth_foot()
+	await _go(foot + Vector2(me * 48.0 - 24.0, 90.0))
+	await _weapon()
+	await _clear(func(): return false, 60 * 12)          # (those outside it)
+	for goal: Vector2 in [foot + Vector2(0, -70), g.den.remains_at() + Vector2(me * 20.0, 26.0), foot + Vector2(me * 30.0 - 15.0, 100.0)]:
+		for tries in 6:
+			if over or await _walk_to(goal, 24.0, 900):
+				break
+			await _clear(func(): return false, 60 * 6)
+		if over:
+			return
+		var here: bool = _me().global_position.distance_to(goal) < 40.0
+		_count(("" if here else "did not get ") + ["inside the Den", "to its remains", "out of the Den"][mini(2, _den_step)])
+		_den_step += 1
+		if _den_step == 1:
+			_count("in its tunnels" if g.den.in_tunnels(_me().global_position) else "not in its tunnels")
+		if _den_step == 2 and me == 0:
+			await _visit("Search the remains", 60)
+		await _clear(func(): return false, 60 * 4)
+
+var _den_step := 0
+
+
+## The altar: one touches it, both kill what comes, in the ring and out of it, until the wall opens.
+func _altar() -> void:
+	await _go(g.fault.altar_at() + Vector2(me * 70.0 - 35.0, 60.0))
+	if me == 0:
+		await _visit("Touch the altar", 1)
+	var ended: bool = await _clear(func(): return g.fault.is_open(), 60 * 240, 900.0, true)
+	_count("the altar's wall open" if ended else "the altar not done")
+	print("[%s] the altar: %d of %d fell in the ring, %d had their loot outside it, wave %d, at tick %d" % [role, g.fault.fell.size(), g.fault.total(), g.fault.spent.size(), g.fault.wave, session.tick])
+
+
+func _places() -> void:
+	await _rest(60)
+	Net.command(["test_equip", Debug.test_weapons()[[2, 22][me]]["data"]])
+	await _rest(30)
+	await _pick_wild()
+	if g.den != null and g.den.ok():
+		await _den_and_back()
+	if g.fault != null and g.fault.ok():
+		await _altar()
+	Net.command(["test_done"])
+	while not over and through.size() < g.players.size():
+		await _step()
+	await _rest(240)
+	var bad: Array = done.keys().filter(func(k): return str(k).begins_with("did not get") or str(k).begins_with("not in") or str(k).ends_with("not done"))
+	if not bad.is_empty() or _den_step < 3 or not done.keys().any(func(k): return str(k).begins_with("wild plants")):
+		print("FAIL: not everything was done: %s" % str(done))
+	over = true
+	_report(bad.is_empty() and through.size() == g.players.size())
+
 
 var _way := PackedVector2Array()
 var through := {}                # who has finished with the bosses (its number: true)
