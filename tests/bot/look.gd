@@ -461,7 +461,9 @@ func _walk_to_use(text: String) -> bool:
 
 func forge() -> void:
 	var g = b._game()
-	if not await _walk_to_use("Go down to the forge"):
+	# (Version 163: with the forge room switched off the door is "Use the forge" and opens the menu where you stand.)
+	var down: bool = g.get("room") != null and g.room != null and g.room.wanted()
+	if not await _walk_to_use("Go down to the forge" if down else "Use the forge"):
 		menus.append({"screen": "Forge", "button": "Y", "ok": false, "open_ms": -1.0, "notes": ["PROBLEM: the bot could not get to the forge's door"]})
 		return
 	await b.pad.frames(10)

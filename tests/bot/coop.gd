@@ -82,8 +82,8 @@ func run() -> void:
 ## up, and both come up by the stairs.
 func _forge_two() -> void:
 	var g = b._game()
-	if g.get("room") == null or g.room == null:
-		b._fail("this game has no forge room")
+	if g.get("room") == null or g.room == null or not g.room.wanted():
+		b._note("this game has its forge room switched off (version 163 on): the door opens the forge's menu")
 		return
 	var room = g.room
 	var door := {}

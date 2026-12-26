@@ -809,8 +809,8 @@ func _real_tools() -> void:
 
 func _forge_room() -> void:
 	var g = b._game()
-	if g.get("room") == null or g.room == null:
-		b._note("this game has no forge room")
+	if g.get("room") == null or g.room == null or not g.room.wanted():
+		b._note("this game has its forge room switched off (version 163 on): the door opens the forge's menu")
 		return
 	var door := {}
 	for it in g.interactables:

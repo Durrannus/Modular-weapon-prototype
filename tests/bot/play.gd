@@ -33,6 +33,7 @@ const Look := preload("res://tests/bot/look.gd")
 const Recipes := preload("res://tests/bot/recipes.gd")
 const Long := preload("res://tests/bot/long.gd")
 const Pics := preload("res://tests/bot/pics.gd")
+const JournalLook := preload("res://tests/bot/journal_look.gd")
 const Duels := preload("res://tests/bot/duels.gd")
 const AiMind := preload("res://tests/bot/ai_mind.gd")
 const Coop := preload("res://tests/bot/coop.gd")
@@ -98,6 +99,7 @@ var gather_too := false           # and (the first world) get each material for 
 var rc: Recipes
 var long_hours := 0.0               # BATCH 6 (long.gd): the overnight long run, this many hours of real time
 var lr: Long
+var journal_mode := false         # version 164: the smith's journal and the role trees (journal_look.gd)
 var pics_mode := false            # BATCH 7 (pics.gd): the same pictures in every version, to compare two
 var weapon_label := ""            # the weapon in hand, in words (the AI player is told it)
 var ai_drunk := 0                  # potions the AI player ordered drunk
@@ -171,6 +173,9 @@ func _init() -> void:
 			recipes_mode = true
 		elif a == "pics":
 			pics_mode = true
+			shots = true
+		elif a == "journal":
+			journal_mode = true
 			shots = true
 		elif a == "seeds":
 			seeds_count = maxi(seeds_count, 100)
@@ -372,6 +377,10 @@ func _play() -> void:
 	if pics_mode:
 		dbg = Debug.new(_game())
 		await Pics.new(self).run()
+		return _finish()
+	if journal_mode:
+		dbg = Debug.new(_game())
+		await JournalLook.new(self).run()
 		return _finish()
 	if rebind_mode:
 		focus = "rebind"
