@@ -9,6 +9,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -127,7 +128,7 @@ func _plans() -> void:
 	var tunes := {}
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)

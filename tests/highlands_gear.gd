@@ -10,6 +10,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
@@ -362,7 +363,7 @@ func _plans() -> void:
 	var holds := {"plain": 0, "rich": 0}
 	var of := {"plain": 0, "rich": 0}
 	for seed_value in SEEDS:
-		var map: LandMap = WorldGen.make(seed_value)
+		var map: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(map)
 		var chests := LootPlan.make(map, groups)
 		var again := LootPlan.make(map, FoePlan.make(map))

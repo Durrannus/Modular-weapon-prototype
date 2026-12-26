@@ -548,6 +548,7 @@ func _older() -> void:
 	var mid: Vector2i = was["middle"]
 	var room: Rect2i = was["hoard"]["room"]
 	var old: Dictionary = g._world_now().duplicate(true)
+	var land: LandMap = g.map
 	await _end(g)
 	old.erase("deep")
 	var dug: Array = old.get("dug", [])
@@ -558,6 +559,7 @@ func _older() -> void:
 	for y in range(room.position.y - 3, mid.y):
 		for x in [room.position.x, room.position.x + 1]:
 			tunnel.append(Vector2i(x, y))
+	tunnel = tunnel.filter(func(t): return not land.fixed(t.x, t.y))        # (a named place's own rock nobody can dig)
 	for t: Vector2i in tunnel:
 		dug.append(t.y * LandMap.SIZE + t.x)
 	old["dug"] = dug

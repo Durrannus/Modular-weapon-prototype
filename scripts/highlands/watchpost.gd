@@ -625,7 +625,8 @@ func _come_on(_delta: float) -> void:
 	if cart.is_empty():
 		here = here or there.any(func(e): return e.global_position.distance_to(e.home) < 60.0)
 	else:
-		here = here or ((cart["at"] as Vector2).distance_to(cart["home"]) < 46.0)
+		# (He stops within 28 of its place and it is 40 behind him: coming straight up from the south it never got nearer.)
+		here = here or ((cart["at"] as Vector2).distance_to(cart["home"]) < 72.0)
 	if not here:
 		return
 	for e in there:

@@ -47,6 +47,7 @@ extends "res://scripts/game_base.gd"
 ##   godot --path . -- highlands seed=123456
 
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandSolid := preload("res://scripts/highlands/land_solid.gd")
 const LandView := preload("res://scripts/highlands/land_view.gd")
@@ -82,6 +83,7 @@ const Waystones := preload("res://scripts/highlands/waystones.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
+const Waymarks := preload("res://scripts/highlands/waymarks.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const DenThings := preload("res://scripts/highlands/den_things.gd")
@@ -133,6 +135,7 @@ const NOTE_Y := 21.0            # where it is: top middle, under the squad's lev
 var world_seed := 0             # 0 = a new one every time
 var carry := {}                 # from the cave: {builds: [a weapon each], owned: [part ids each], spirit: [bool each]}
 var map: LandMap
+var map_lay := 0                 # which of its number's layouts the land is (whole_land.gd; the world save's "lay")
 var land
 var solid                       # what stops you on the land, made in the tick round every player (land_solid.gd)
 var snowfall                    # the snow falling round the Hound Den, and where the snow lies (snow.gd)
@@ -275,20 +278,43 @@ func begin() -> void:
 		world_seed = 100000 + randi() % 900000     # six figures: easy to read out
 
 
+## Which form this world's land has (WorldGen.FORMS): the newest for a new world, and for one that was played before what
+## its save says. A save that says nothing is from before there were two.
+func land_form() -> int:
+	if world_save.is_empty() or new_world:
+		return WorldGen.NEWEST
+	var said = world_save.get("form", WorldGen.FIRST)
+	return int(said) if (said is float or said is int) and WorldGen.FORMS.has(int(said)) else WorldGen.FIRST
+
+
+## Which of its number's layouts this world has (whole_land.gd): -1 for a new world, which looks for one.
+func land_lay() -> int:
+	if world_save.is_empty() or new_world:
+		return -1
+	var said = world_save.get("lay", 0)
+	return clampi(int(said), 0, 1000) if said is float or said is int else 0
+
+
+## What the places' plans came out as (whole_land.gd), each where the rest of the game looks for it.
+func _take_plans(plans: Dictionary) -> void:
+	map = plans["map"]
+	map_lay = plans["lay"]
+	chest_plan = plans["chests"]
+	folk_plan = plans["folk"]
+	quarry_plan = plans["quarry"]
+	watchpost_plan = plans["watchpost"]
+	den_plan = plans["den"]
+	gorge_plan = plans["gorge"]
+	cairn_plan = plans["cairns"]
+	fault_plan = plans["fault"]
+
+
 func lay_land() -> void:
-	map = WorldGen.make(world_seed)
-	# Where the chests stand is worked out from the land as it was made, before a save's digging and felling are
-	# done to it again: the same world always has the same chests in the same places.
-	var groups := FoePlan.make(map)
-	chest_plan = LootPlan.make(map, groups)
-	folk_plan = FolkPlan.make(map, groups, chest_plan)
-	quarry_plan = QuarryPlan.make(map, chest_plan, folk_plan)     # (the Old Quarry's shrine, rockfall, kegs and hut)
-	watchpost_plan = WatchpostPlan.make(map, chest_plan, folk_plan)     # (the Watchpost's ruin, camp and cellar)
-	den_plan = DenPlan.make(map, chest_plan)     # (the Hound Den's tunnels, and the caches buried on the moor)
-	DenPlan.move_chest(map, den_plan, chest_plan)
-	gorge_plan = GorgePlan.make(map, chest_plan, folk_plan)     # (Echo Gorge's bells, its tune and the sealed alcove)
-	cairn_plan = CairnPlan.make(map, chest_plan, folk_plan)     # (Cairn Field's grid, its stones and the vault)
-	fault_plan = FaultPlan.make(map, chest_plan, folk_plan)     # (the Fault's altar ground, its door and the crystal cavern)
+	# Where the chests and everything else stand is worked out from the land as it was made, before a save's digging and
+	# felling are done to it again: the same world always has the same chests in the same places.
+	var plans := WholeLand.make(world_seed, land_form(), land_lay())
+	var groups: Array = plans["groups"]
+	_take_plans(plans)
 	find_plan = Finds.plan(map, chest_plan, folk_plan, QuarryPlan.find_spots(quarry_plan).merged(WatchpostPlan.find_spots(watchpost_plan)))     # (the keepers' finds, version 110: clear of the chests and the waystone)
 	# The Scrapyard in the outer ring, its four rooms and Rattlecrown's Throne Room at the top, are cut into the land
 	# here, every time it is opened: after the plans, which read the land as it was made, and before a save's digging
@@ -397,7 +423,7 @@ func lay_land() -> void:
 	# The four unique weapon parts, one of each in a world, among about ten chests that are hard to get to.
 	var kept := not world_save.is_empty() and not new_world and not relaid
 	var had: Array = Uniques.found_before(characters, world_save) if kept and not world_save.has("uniques") else []
-	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
+	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had, Uniques.far_out(map))
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
 
@@ -587,7 +613,19 @@ func _add_delver() -> void:
 		p.delver = delver
 
 
-func _add_sparks() -> void:
+## The old signposts' words (waymarks.gd): nobody asks it anything, so it is only added.
+func _add_waymarks() -> void:
+	var waymarks := Waymarks.new()
+	waymarks.name = "Waymarks"
+	waymarks.game = self
+	waymarks.players = players
+	waymarks.ui = ui
+	add_child(waymarks)
+	waymarks.setup(map)
+
+
+## What is out in the open: the Forge Sparks, the embers that fall by night and the old signposts' words.
+func _add_open_things() -> void:
 	sparks = ForgeSparks.new()
 	sparks.name = "ForgeSparks"
 	sparks.game = self
@@ -606,6 +644,7 @@ func _add_sparks() -> void:
 	ember_fall.players = players
 	ember_fall.on = with_events
 	add_child(ember_fall)
+	_add_waymarks()
 
 
 func _ready() -> void:
@@ -1045,7 +1084,7 @@ func _ready() -> void:
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
 	_who_has_what()
-	_add_sparks()
+	_add_open_things()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
 	pause_menu.opened.connect(save_after_screen)
@@ -1334,6 +1373,8 @@ func _character_now(i: int) -> Dictionary:
 func _world_now() -> Dictionary:
 	world_save["seed"] = world_seed
 	world_save["land"] = WorldGen.GEN
+	world_save["form"] = map.form
+	world_save["lay"] = map_lay
 	world_save["stations"] = station_rule
 	world_save.merge(map.changes(), true)
 	world_save["chests"] = loot.opened_ids()

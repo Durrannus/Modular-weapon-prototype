@@ -11,6 +11,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Events := preload("res://scripts/highlands/events.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -148,7 +149,7 @@ func _slide() -> void:
 	var fell: Array = map.changes()["filled"]
 	_check(fell.size() == tiles.size() and fell.all(func(v): return int(v[1]) == LandMap.ROCK), "the fallen rock is one of the world's changes (%d tiles)" % fell.size())
 	# Saved and loaded: the same land with the rock in it.
-	var n := WorldGen.make(SEED)
+	var n: LandMap = WholeLand.make(SEED)["map"]
 	var odd := n.apply_changes(JSON.parse_string(JSON.stringify(map.changes())))
 	_check(odd == 0 and tiles.all(func(u): return n.is_rock(u.x, u.y)) and n.changes()["filled"] == map.changes()["filled"], "it is saved with the world, and is there again when it is loaded")
 	# Painted as a heap (version 76, the Art builder's ground-fx-v1): a jumble of boulders over the slid tiles, and
@@ -159,7 +160,7 @@ func _slide() -> void:
 	var cy := floori(float(u0.y) / LandMap.CHUNK)
 	# (Version 128: the heap is the old look's; in the painted look slid rock is the rock's own wall and top.)
 	var painted := Painter.paint(map, cx, cy)
-	var painted_bare := Painter.paint(WorldGen.make(SEED), cx, cy)     # (the land before the slide)
+	var painted_bare := Painter.paint(WholeLand.make(SEED)["map"], cx, cy)     # (the land before the slide)
 	var keep: Dictionary = map.filled.duplicate()
 	var new_rock := 0
 	for u: Vector2i in tiles:
@@ -185,7 +186,7 @@ func _slide() -> void:
 	var ri := r.y * LandMap.SIZE + r.x
 	n.dig(r.x, r.y)
 	_check(n.fill(r.x, r.y) and n.filled.has(ri) and n.dug.has(ri) and n.is_rock(r.x, r.y), "rock that slides onto a dug floor is slid rock, with the floor dug under it")
-	var again := WorldGen.make(SEED)
+	var again: LandMap = WholeLand.make(SEED)["map"]
 	_check(again.apply_changes(JSON.parse_string(JSON.stringify(n.changes()))) == 0 and again.is_rock(r.x, r.y) and again.filled.has(ri), "and so it is again when loaded")
 	n.dig(r.x, r.y)
 	_check(not n.filled.has(ri) and n.dug.has(ri) and n.walkable(r.x, r.y), "dug out, the floor is dug as before")
@@ -211,7 +212,7 @@ func _slide() -> void:
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(map.changes()))
 	var filled: Array = saved["filled"]
 	filled[0][1] = LandMap.TIN
-	var n2 := WorldGen.make(SEED)
+	var n2: LandMap = WholeLand.make(SEED)["map"]
 	var veins_made: int = n2.veins.size()
 	n2.apply_changes(saved)
 	_check(n2.kind(int(filled[0][0]) % LandMap.SIZE, int(filled[0][0]) / LandMap.SIZE) == LandMap.TIN and n2.veins.size() == veins_made + 1, "ore that a slide left in an older world is still there")
@@ -226,7 +227,7 @@ func _slide() -> void:
 	ev.on = true
 	ev.next_in = 0.05
 	await _frames(6)
-	_check(ev.running == "slide" or ev.next_in == Events.RETRY, "switched on, an event comes when its time is up (%s)" % ev.running)
+	_check(ev.running == "slide" or ev.next_in > Events.RETRY - 0.2 and ev.next_in <= Events.RETRY, "switched on, an event comes when its time is up, or is tried again soon where there is no narrow way (%s)" % ev.running)
 	ev.on = false
 	g.queue_free()
 	await _frames(3)
@@ -298,7 +299,7 @@ const RACE_CHUNKS := 1        # chunks out from the dug spot each way: 3 x 3 pai
 
 func _paint_race() -> void:
 	LIVE = OS.get_cmdline_user_args().has("live")
-	var m: LandMap = WorldGen.make(SEED)
+	var m: LandMap = WholeLand.make(SEED)["map"]
 	var t := _rock_near(m)
 	var c := Vector2i(t.x / LandMap.CHUNK, t.y / LandMap.CHUNK)
 	# A copy for a painter sees the land as it was when it was taken, whatever the game does after.

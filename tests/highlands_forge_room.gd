@@ -289,7 +289,12 @@ func _two() -> void:
 	_check(absf(x - 480.0) < 40.0, "in the middle of their half (%d)" % x)
 	_check(not room.over_map(), "their small map stays")
 	# Player 2 goes far off: player 1 comes up beside them, not dragged through the hill.
-	var far: Vector2 = g.map.spawn * TILE + Vector2(0, 900)
+	var far := Vector2.ZERO
+	for t: Vector2i in g.map.pockets.map(func(o): return Vector2i((o["at"] as Vector2).floor())):
+		var off := Vector2(t).distance_to(g.map.spawn)
+		if far == Vector2.ZERO and off > 36.0 and off < 80.0 and range(-2, 3).all(func(j): return range(-2, 3).all(func(i): return g.map.walkable(t.x + i, t.y + j))):
+			far = (Vector2(t) + Vector2(0.5, 0.5)) * TILE
+	_check(far != Vector2.ZERO, "(open ground far off)")
 	g.players[1].global_position = far
 	room.leave(0)
 	await _frames(40)

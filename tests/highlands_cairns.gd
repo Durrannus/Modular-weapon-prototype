@@ -9,6 +9,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -126,7 +127,7 @@ func _plans() -> void:
 	var patterns := {}
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)
@@ -149,12 +150,13 @@ func _plans() -> void:
 		var loose: Array = plan["loose"]
 		var kinds := loose.map(func(l): return l["kind"])
 		n["loose"] += 1 if loose.size() == 5 and kinds.count("tall") == 2 and loose.all(func(l): return now.has(l["tile"]) and Vector2(l["tile"] - grid).length() >= CairnPlan.LOOSE_NEAR) else 0
-		n["apart"] += 1 if loose.all(func(l): return not m.things.any(func(t): return CairnPlan.like_stone(str(t["n"])) and Vector2(l["tile"]).distance_to(Vector2(int(t["x"]) / 16, int(t["y"]) / 16)) < 2.0)) else 0
 		var gplan := GorgePlan.make(m, chests, folk)
 		QuarryPlan.stamp(m, QuarryPlan.make(m, chests, folk))
 		GorgePlan.stamp(m, gplan)
 		var veils := m.veils.size()
 		CairnPlan.stamp(m, plan)
+		# (asked once the stamp has cleared the land's own stones away from round a loose one)
+		n["apart"] += 1 if loose.all(func(l): return not m.things.any(func(t): return CairnPlan.like_stone(str(t["n"])) and Vector2(l["tile"]).distance_to(Vector2(int(t["x"]) / 16, int(t["y"]) / 16)) < 2.0)) else 0
 		var vault: Dictionary = plan["vault"]
 		n["veil"] += 1 if int(vault["veil"]) == veils and m.veils.size() == veils + 1 else 0
 		n["clear"] += 1 if not m.things.any(func(t): return CairnPlan._on_grid(grid, Vector2i(int(t["x"]) / 16, int(t["y"]) / 16))) else 0

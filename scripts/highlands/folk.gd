@@ -554,6 +554,18 @@ func stand_stone(feet: Vector2, tile: Vector2i) -> Array:
 		a.size = Art.NEW_PX / Actor.PX
 		a.shadow = painted["shadow"]
 	a.play("waystone_broken")
+	# On a way or a yard its foot is in the earth (painted_land.gd `_on_way`); the moor's grass it never had.
+	var pic: Image = sheet.get_image() if PaintedLand.ON and not painted.is_empty() and map != null else null
+	if pic != null:
+		var r: Array = strips["waystone_broken"]["box"]
+		if pic.is_compressed():
+			pic.decompress()
+		pic = pic.get_region(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
+		pic.convert(Image.FORMAT_RGBA8)
+		var f := PaintedLand.feet_for(pic, Vector2i(int(foot[0]), int(foot[1])), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, false, map, feet / Art.NEW_PX, true)
+		if not f.is_empty():
+			a.feet_tex = ImageTexture.create_from_image(f["img"])
+			a.feet_at = Vector2(float(f["fx"]), float(f["fy"]))
 	var solid: Array = sbook.get("solid", [18, 5])
 	_solid(feet, Vector2(float(solid[0]), float(solid[1])) * UNIT)
 	_block(tile)
@@ -694,7 +706,7 @@ func _grow_in(a: Actor, who: String, strip: String) -> void:
 	var feet := a.position + Vector2(0, SORT_BIAS)
 	var snowy := map != null and Snow.snowy_px(map, feet / UNIT)
 	var o := _vec(info["origin_feet"])
-	var f := PaintedLand.feet_for(img, Vector2i(o), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, snowy)
+	var f := PaintedLand.feet_for(img, Vector2i(o), (int(feet.x) * 7 + int(feet.y) * 13) & 0xffff, snowy, map, feet / Art.NEW_PX)
 	if f.is_empty():
 		return
 	a.feet_tex = ImageTexture.create_from_image(f["img"])

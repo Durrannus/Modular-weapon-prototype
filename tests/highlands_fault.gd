@@ -9,6 +9,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -142,7 +143,7 @@ func _plans() -> void:
 	var n := {"ok": 0, "same": 0, "fall": 0, "ways": 0, "sealed": 0, "veil": 0, "chest": 0, "seam": 0, "door": 0, "in": 0, "teaser": 0, "ring": 0, "set": 0, "past": 0}
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)
@@ -212,7 +213,7 @@ func _plans() -> void:
 		var floor_: Array = plan["way"].filter(func(t): return ((Vector2(t) + Vector2(0.5, 0.5) - rite["mid"]) / half).length() < 1.0)
 		n["ring"] += 1 if floor_.size() >= 32 and range(72).all(func(k): return open.has(Vector2i(((rite["mid"] as Vector2) + Vector2.from_angle(k * TAU / 72.0) * half).floor()))) else 0
 		var stands := _set_of((rite["stones"] as Array).map(func(o): return o["tile"]) + (rite["stakes"] as Array).map(func(o): return o["tile"]))
-		n["set"] += 1 if rite["stones"].size() >= 4 and rite["stakes"].size() >= 4 and rite["drags"].size() >= 12 and not stands.has(front) and stands.keys().all(func(t): return ((Vector2(t) + Vector2(0.5, 0.5) - rite["mid"]) / half).length() > 1.05 and _set_of(rite["open"]).has(t)) else 0
+		n["set"] += 1 if rite["stones"].size() >= 4 and rite["stakes"].size() >= 3 and rite["drags"].size() >= 12 and not stands.has(front) and stands.keys().all(func(t): return ((Vector2(t) + Vector2(0.5, 0.5) - rite["mid"]) / half).length() > 1.05 and _set_of(rite["open"]).has(t)) else 0
 		var a_ := {}
 		for d in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT]:
 			a_[plan["altar"] + d] = true

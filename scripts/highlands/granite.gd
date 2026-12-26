@@ -25,6 +25,7 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const NEAR := 45.0                 # tiles from the cave: no granite nearer
 const SHELL_FROM := 60.0
 const SHELL_SHARE := 0.5
+const SHELL_FEWEST := 7            # the smaller form of the land has fewer rooms in its rock: at least this many of those with a chest have a shell
 const SHELL_THICK := 2
 const POCKET_EACH := 44
 const POCKET_R := [1.7, 3.4]       # a lump's least and most half-width, in tiles
@@ -50,12 +51,13 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 	for c in chest_plan:
 		if str(c.get("kind", "")) == "hidden":
 			chests[int(c["pocket"])] = c
+	var share := _share(m, chests, keep_off)
 	for v: Dictionary in m.veils:
 		var pocket := int(v.get("pocket", -1))
 		if pocket < 0 or pocket >= m.pockets.size():
 			continue
 		var at: Vector2 = m.pockets[pocket]["at"]
-		if at.distance_to(cave) < SHELL_FROM or _near_named(at, keep_off) or _hash(m, pocket, 1) >= SHELL_SHARE:
+		if at.distance_to(cave) < SHELL_FROM or _near_named(at, keep_off) or _hash(m, pocket, 1) >= share:
 			continue
 		var tiles: PackedInt32Array = v["tiles"]
 		var inside := {}
@@ -76,6 +78,7 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 			# (Ore in the shell is under granite too, or it would be a door for any pickaxe.)
 			if m.is_rock(t.x, t.y) and not m.veil_of.has(q) and not m.fixed(t.x, t.y):
 				whole[q] = true
+		var at_door := false
 		# (A hidden room lies right behind a thin wall by open ground: that wall is its door, and is granite as well.)
 		for k in tiles:
 			var t := Vector2i(int(k) % LandMap.SIZE, int(k) / LandMap.SIZE)
@@ -83,6 +86,10 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 				var q := (t.y + s.y) * LandMap.SIZE + t.x + s.x
 				if not inside.has(q) and not whole.has(q) and m.walkable(t.x + s.x, t.y + s.y):
 					whole[int(k)] = true
+					at_door = at_door or soft.has(t)
+		# (A chest that stands in the door itself cannot be walled in.)
+		if at_door and m.form != WorldGen.FIRST:
+			continue
 		out.merge(whole)
 		if chests.has(pocket):
 			_richer(chests[pocket])
@@ -109,6 +116,20 @@ static func lay(m: LandMap, chest_plan: Array, plain: Array = []) -> void:
 	for t: Vector2i in soft:
 		out.erase(t.y * LandMap.SIZE + t.x)
 	m.granite = out
+
+
+## The share of the sealed places with a shell: SHELL_SHARE, and on the smaller form as many as SHELL_FEWEST with a chest take.
+static func _share(m: LandMap, chests: Dictionary, keep_off: Array) -> float:
+	if m.form == WorldGen.FIRST:
+		return SHELL_SHARE
+	var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
+	var each: Array = []
+	for pocket: int in chests:
+		var at: Vector2 = m.pockets[pocket]["at"]
+		if at.distance_to(cave) >= SHELL_FROM and not _near_named(at, keep_off):
+			each.append(_hash(m, pocket, 1))
+	each.sort()
+	return maxf(SHELL_SHARE, 1.0 if each.size() <= SHELL_FEWEST else float(each[SHELL_FEWEST]))
 
 
 ## A tile of rock beside open ground in the square of land at `from`: the middle of its lump. (-1, -1): it has none.

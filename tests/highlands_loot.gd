@@ -10,6 +10,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
@@ -194,18 +195,18 @@ func _plans() -> void:
 	var slowest := 0.0
 	for n in seeds:
 		var seed_value := 424242 if n == 0 else 1000 + n * 7919
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var t0 := Time.get_ticks_usec()
 		var plan := LootPlan.make(m, groups)
 		slowest = maxf(slowest, float(Time.get_ticks_usec() - t0) / 1000.0)
-		_check(str(plan) == str(LootPlan.make(m, groups)) and str(plan) == str(LootPlan.make(WorldGen.make(seed_value), groups)), "world %d: the same land gives the same chests" % seed_value)
+		_check(str(plan) == str(LootPlan.make(m, groups)) and str(plan) == str(LootPlan.make(WholeLand.make(seed_value)["map"], groups)), "world %d: the same land gives the same chests" % seed_value)
 		total += plan.size()
 		var seen := m.reach(Vector2i(m.spawn))
 		var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
 		var lived := {}
 		for g in groups:
-			lived[int(g["pocket"])] = true
+			lived[int(g["pocket"])] = g["what"]
 		var by_pocket := {}
 		var firsts := 0
 		var ok_ground := true
@@ -277,7 +278,8 @@ func _plans() -> void:
 					if not lived.has(int(c["pocket"])):
 						ok_far = false
 				"plain":
-					if lived.has(int(c["pocket"])) or d < FoePlan.SAFE:
+					# (the smaller land also puts one by the moor's creatures, who start no fight, where nothing else is near)
+					if str(lived.get(int(c["pocket"]), "creatures")) != "creatures" or (lived.has(int(c["pocket"])) and m.form == WorldGen.FIRST) or d < FoePlan.SAFE:
 						ok_far = false
 				"hidden":
 					if not bool(p.get("hidden", false)) or c["tile"] != p["chest"]:
@@ -307,7 +309,7 @@ func _plans() -> void:
 					hidden += 1
 				if bool(pk.get("hidden", false)) != (by_pocket.has(i) and str(by_pocket[i]["kind"]) == "hidden"):
 					ok_hidden = false
-		_check(ok_hidden and hidden > 3 and hidden < sealed / 2, "world %d: every hidden room has a chest, and no other place sealed in the rock has one (version 72; %d hidden rooms of %d sealed places)" % [seed_value, hidden, sealed])
+		_check(ok_hidden and hidden > 3 and hidden < (sealed / 2 if m.form == WorldGen.FIRST else sealed * 2 / 3), "world %d: every hidden room has a chest, and no other place sealed in the rock has one (version 72; %d hidden rooms of %d sealed places)" % [seed_value, hidden, sealed])
 		for site in ["watchpost", "quarry"]:
 			var pocket := int(m.sites[site]["pocket"])
 			_check(by_pocket.has(pocket) and str(by_pocket[pocket]["kind"]) == "site", "world %d: the %s has its chest" % [seed_value, site])
@@ -457,7 +459,7 @@ func _chest() -> void:
 	var loot = g.loot
 	var p = g.players[0]
 	_check(loot.chests.size() == g.chest_plan.size() and loot.chests.size() > 5, "the land's chests stand on it (%d)" % loot.chests.size())
-	var planned := LootPlan.make(WorldGen.make(424242), FoePlan.make(g.map))
+	var planned := LootPlan.make(WholeLand.make(424242)["map"], FoePlan.make(g.map))
 	DenPlan.move_chest(g.map, g.den_plan, planned)     # (the Hound Den's chest stands at the end of its tunnels)
 	planned.append_array(g.crown_plan.get("chests", []))
 	planned.append_array(GorgePlan.chests(g.map, g.gorge_plan))     # (and Echo Gorge's alcove's, last of all)
@@ -982,7 +984,7 @@ func _mined() -> void:
 	var pic: Sprite2D = loot.chests[s]["sprite"]
 	var foot: Array = loot._chest_book().get("foot", [9, 20])
 	await _frames(ceili((Settle.FALL + Settle.EASE) * 60.0) + 4)
-	_check(pic.get_child_count() == 0 and is_equal_approx(pic.offset.x, -float(foot[0])) and is_equal_approx(pic.scale.x, pic.scale.y), "it has settled on its spot (22 December)")
+	_check(pic.get_children().all(func(c): return c.name == "Feet") and is_equal_approx(pic.offset.x, -float(foot[0])) and is_equal_approx(pic.scale.x, pic.scale.y), "it has settled on its spot (22 December)")
 	_check(loot.put_down(0) == "Too near a chest", "another is not put down on top of it")
 	# Things go in and come out.
 	bag.add("tin_ore", 5)
@@ -1368,7 +1370,7 @@ func _found() -> void:
 	var all := {}
 	odd = []
 	for n in 4:
-		var m := WorldGen.make(424242 if n == 0 else 1000 + n * 7919)
+		var m: LandMap = WholeLand.make(424242 if n == 0 else 1000 + n * 7919)["map"]
 		for c in LootPlan.make(m, FoePlan.make(m)):
 			var kind := str(c["kind"])
 			var source := kind if kind in ["first", "hidden", "site"] else "chest"

@@ -482,6 +482,23 @@ static func _opening(map: LandMap, plan: Dictionary, used: Dictionary) -> Vector
 	return Vector2i.ZERO
 
 
+## Is there rock for a proper mouth here, at least two tiles wide? (A new world is laid out again where there is none:
+## whole_land.gd.)
+static func roomy_mouth(map: LandMap, plan: Dictionary) -> bool:
+	# (asked as the land will be once the tunnels are cut: one that turns right behind the mouth leaves it no wall)
+	var was := {}
+	for t: Vector2i in tiles(plan):
+		var i := t.y * LandMap.SIZE + t.x
+		was[i] = map.kinds[i]
+		map.kinds[i] = LandMap.FLOOR
+	var roomy := false
+	for lo: int in [-1, 0]:
+		roomy = roomy or _opening_worth(map, plan["gap"], lo, lo + 1, {}) < INF
+	for i: int in was:
+		map.kinds[i] = was[i]
+	return roomy
+
+
 ## How good an opening from column `lo` to `hi` is: 0 the best, INF if it cannot be.
 static func _opening_worth(map: LandMap, gap: Vector2i, lo: int, hi: int, used: Dictionary) -> float:
 	var s := absf(float(lo + hi)) * 0.4

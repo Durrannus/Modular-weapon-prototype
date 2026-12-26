@@ -10,6 +10,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -138,7 +139,7 @@ func _plans() -> void:
 	var no_change := 0
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)
@@ -396,7 +397,10 @@ func _left_behind() -> void:
 	p.unhurt = true
 	var camp: Vector2 = (q.plan["camp"] as Vector2) * 32.0
 	_stand(p, camp + Vector2(0, 700))
-	await _frames(40)
+	for n in 300:                        # (a group nearer to where they stand may wake first)
+		if q._pack() != null:
+			break
+		await _frames(1)
 	var pack = q._pack()
 	_check(pack != null and q.goblins_left(), "the Quarry's goblins are on the land")
 	if pack == null:
@@ -603,7 +607,7 @@ func _light() -> void:
 	var places := 0
 	var worst := ""
 	for seed_value in [WORLD, 13]:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)

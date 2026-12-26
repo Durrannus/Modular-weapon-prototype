@@ -534,25 +534,34 @@ func _land() -> void:
 ## changed, so if the land moved under it the old holes would be cut into the wrong places. If this fails because the
 ## generator was changed on purpose: raise WorldGen.GEN by one, then run this test once with "-- ref".
 func _land_made_the_same() -> void:
-	var m := WorldGen.make(REF_SEED)
-	var ctx := HashingContext.new()
-	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(m.kinds)
-	ctx.update(str(m.things).to_utf8_buffer())
-	ctx.update(str([m.region, m.mouth, m.spawn]).to_utf8_buffer())
-	var mark := ctx.finish().hex_encode().left(16)
+	var marks := {}
+	for form in [WorldGen.FIRST, WorldGen.SMALL]:
+		marks[form] = _land_mark(form)
 	if write_ref:
 		var f := FileAccess.open(REF, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"gen": WorldGen.GEN, "seed": REF_SEED, "land": mark}, "\t") + "\n")
+		f.store_string(JSON.stringify({"gen": WorldGen.GEN, "seed": REF_SEED, "land": marks[WorldGen.FIRST], "small": marks[WorldGen.SMALL]}, "\t") + "\n")
 		f.close()
-		print("wrote %s: land %s for GEN %d" % [REF, mark, WorldGen.GEN])
+		print("wrote %s: %s for GEN %d" % [REF, marks, WorldGen.GEN])
 	var ref = JSON.parse_string(_text(REF))
 	_check(ref is Dictionary and int(ref.get("seed", 0)) == REF_SEED, "the land's fingerprint is on file (tests/saving_land_ref.json; write it with \"-- ref\")")
 	if not (ref is Dictionary):
 		return
 	_check(int(ref.get("gen", 0)) == WorldGen.GEN, "the fingerprint on file is this making of the land (GEN %d; after raising WorldGen.GEN run this test with \"-- ref\")" % WorldGen.GEN)
-	_check(str(ref.get("land", "")) == mark or int(ref.get("gen", 0)) != WorldGen.GEN,
-		"world %d is still made as it was when GEN became %d. If the generator was changed on purpose, RAISE WorldGen.GEN (old worlds are then laid out again) and run with \"-- ref\"" % [REF_SEED, WorldGen.GEN])
+	for form in marks:
+		var name := "land" if form == WorldGen.FIRST else "small"
+		_check(str(ref.get(name, "")) == marks[form] or int(ref.get("gen", 0)) != WorldGen.GEN,
+			"world %d is still made as it was when GEN became %d, in the land's form %d. If the generator was changed on purpose, give new worlds a form of their own (WorldGen.FORMS), or RAISE WorldGen.GEN (old worlds are then laid out again) and run with \"-- ref\"" % [REF_SEED, WorldGen.GEN, form])
+
+
+## A land's fingerprint: its tiles, things, edge and door.
+func _land_mark(form: int) -> String:
+	var m := WorldGen.make(REF_SEED, form)
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(m.kinds)
+	ctx.update(str(m.things).to_utf8_buffer())
+	ctx.update(str([m.region, m.mouth, m.spawn]).to_utf8_buffer())
+	return ctx.finish().hex_encode().left(16)
 
 
 # --- Playing, leaving and coming back --------------------------------------------------------

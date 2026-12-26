@@ -109,6 +109,7 @@ extends Node
 ## THE RULES AND THE LOOKS ARE KEPT APART, as everywhere: what you hold changes at once, on the tick (give(),
 ## open(), tick()); the things that hop out and fly to you are looks only, with dice of their own.
 
+const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
@@ -330,6 +331,7 @@ func _stand(c: Dictionary) -> void:
 	s.scale = Vector2(px, px)
 	s.position = foot * UNIT - Vector2(0, SORT_BIAS)
 	world.add_child(s)
+	_in_earth(s, foot, f)
 	# A hidden room's chest (version 72) is under the room's veil until somebody digs into it: not there to see or use.
 	var tile: Vector2i = c.get("tile", Vector2i(-1, -1))
 	var veiled := map != null and map.veil_at(tile.x, tile.y) >= 0
@@ -360,6 +362,30 @@ func _stand(c: Dictionary) -> void:
 		tools.extras.append({"box": hit, "tool": "pickaxe", "can": func(): return not bool(chests[k]["veiled"]) and not bool(chests[k]["gone"]),
 			"blows": func(): return int(CHEST_BLOWS), "strike": func(i, where, worth := 1.0): strike_chest(k, i, where, worth)})
 	under.queue_redraw()
+
+
+## A chest on a way or a yard stands in its earth: the ground's own colours over its foot (painted_land.gd `_on_way`).
+func _in_earth(s: Sprite2D, foot: Vector2, f: Array) -> void:
+	if not PaintedLand.ON or new_sheet == null or map == null:
+		return
+	var at := foot * UNIT / Art.NEW_PX
+	if not PaintedLand.near_way(map, at):
+		return
+	var pic := (s.texture as AtlasTexture).get_image()
+	if pic == null:
+		return
+	if pic.is_compressed():
+		pic.decompress()
+	pic.convert(Image.FORMAT_RGBA8)
+	var e := PaintedLand.feet_for(pic, Vector2i(int(f[0]), int(f[1])), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff, false, map, at, true)
+	if e.is_empty():
+		return
+	var over := Sprite2D.new()
+	over.name = "Feet"
+	over.texture = ImageTexture.create_from_image(e["img"])
+	over.centered = false
+	over.offset = Vector2(-float(e["fx"]), -float(e["fy"]) + SORT_BIAS / _chest_px())
+	s.add_child(over)
 
 
 ## The chests whose hidden room has been found since (its veil lifted: highlands.gd) are there now. Returns how many.
@@ -1628,6 +1654,9 @@ func _process(delta: float) -> void:
 		var s: Sprite2D = ch["sprite"]
 		# Struck by a pickaxe: it jolts for a moment (version 97).
 		var jolt := clock - float(ch["shook"])
+		if s.has_node("Feet"):
+			# (one just put down drops onto its spot, settle.gd: the earth is against it once it stands)
+			(s.get_node("Feet") as Sprite2D).visible = s.self_modulate.a > 0.0 and absf(s.offset.y - (SORT_BIAS / _chest_px() - float(_chest_book().get("foot", [9, 20])[1]))) < 0.5
 		s.offset.x = -float(_chest_book().get("foot", [9, 20])[0]) + (roundf(sin(jolt * 60.0)) * UNIT / _chest_px() if jolt < 0.18 else 0.0)
 		if bool(ch["store"]):
 			s.texture = _frame("chest", 0)      # (a chest put down: shut, whatever is in it)

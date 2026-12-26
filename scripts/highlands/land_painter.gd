@@ -102,6 +102,19 @@ static var snow_shade: Image       # and the same in shadow, two steps darker
 ## Each painted tree's own stump (version 138: the art thread's approved felling), things of their own on the land
 ## (tools.gd `stump_of`). In the old look they are the old stump's picture.
 const OWN_STUMPS := ["stump_pine", "stump_pine_b", "stump_rowan"]
+## What is left of something big, lying along the ways to the Hound Den and the Roost: painted pieces only, told to the
+## kit as the small bones are (nobody bumps into them).
+const BIG_BONES := ["big_ribs", "big_skull"]
+## The old signposts where the main ways part (boards to the west, the east or both): the keepers' post to the kit.
+const SIGNPOSTS := ["signpost_w", "signpost_e", "signpost_b"]
+
+
+## The things that have a painted picture and none of the kit's: to the kit they are what they are most like.
+static func _painted_only() -> void:
+	for pair in [["bones", BIG_BONES], ["post", SIGNPOSTS], ["pine_stump", OWN_STUMPS]]:
+		if things.has(pair[0]):
+			for one in pair[1]:
+				things[one] = (things[pair[0]] as Dictionary).duplicate(true)
 
 
 static func load_kit() -> void:
@@ -120,8 +133,7 @@ static func load_kit() -> void:
 			stump["shadow"] = old["shadow"]
 			stump["shadow_at"] = old["shadow_at"]
 		things["pine_stump"] = stump
-		for own in OWN_STUMPS:
-			things[own] = stump.duplicate(true)
+	_painted_only()
 	variants = int(kit.get("variants", 4))
 	for group in kit.get("sheets", {}).values():
 		for file in group:
@@ -317,6 +329,10 @@ static func _piece_for(name: String) -> String:
 	# (Painted.VARIED: which of three, by where it lies), the goblins' barrel, the scrap heaps and the keepers' post.
 	if name in ["rubble", "bones"] and Painted.pieces.has(name + "_a"):
 		return name + "_a"
+	if name in BIG_BONES:
+		return name if Painted.pieces.has(name) else "bones_a"
+	if name in SIGNPOSTS:
+		return name if Painted.pieces.has(name) else "post"
 	if name in ["barrel", "post"] and Painted.pieces.has(name):
 		return name
 	if name in ["heap_0", "heap_1", "heap_2"] and Painted.pieces.has("scrap_a"):

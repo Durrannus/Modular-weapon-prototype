@@ -16,7 +16,7 @@ const Rarity := preload("res://scripts/highlands/rarity.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Save := preload("res://scripts/save.gd")
 
-const SEEDS := [1, 2, 3, 52, 77, 4242, 424242]
+const SEEDS := [1, 2, 3, 6, 11, 52, 77, 4242, 424242]       # (6 and 4242 have fewer than ten so far out)
 const WORLD := 424242
 const PLACES := [GorgePlan.CHEST_ID, CairnPlan.CHEST_ID, FaultPlan.CHEST_ID, DeepPlan.CHEST_ID]
 
@@ -106,13 +106,13 @@ func _deal() -> void:
 		g.world_seed = seed_value
 		g.begin()
 		g.lay_land()
-		var spots: Array = Uniques.spots(g.chest_plan, g.map.spawn, seed_value)
+		var spots: Array = Uniques.spots(g.chest_plan, g.map.spawn, seed_value, Uniques.far_out(g.map))
 		n["ten"] += 1 if spots.size() == Uniques.SPOTS else 0
 		var own: Array = spots.filter(func(id): return id in PLACES)
-		var far := spots.all(func(id): return id in PLACES or (str(_chest(g, id)["kind"]) == "hidden" and Vector2(_chest(g, id)["tile"]).distance_to(g.map.spawn) >= Uniques.FAR_OUT))
+		var far := spots.all(func(id): return id in PLACES or (str(_chest(g, id)["kind"]) == "hidden" and Vector2(_chest(g, id)["tile"]).distance_to(g.map.spawn) >= minf(Uniques.far_out(g.map), _tenth(g))))
 		n["far"] += 1 if far and own.size() == g.chest_plan.filter(func(c): return int(c["id"]) in PLACES).size() else 0
 		n["four"] += 1 if g.uniques.size() == 4 and g.uniques.values().all(func(id): return id in spots and g.uniques.values().count(id) == 1) else 0
-		n["same"] += 1 if g.uniques == Uniques.deal(g.chest_plan, g.map.spawn, seed_value) else 0
+		n["same"] += 1 if g.uniques == Uniques.deal(g.chest_plan, g.map.spawn, seed_value, null, null, [], Uniques.far_out(g.map)) else 0
 		var held := {}
 		for c in g.chest_plan:
 			if SwingBuild.rarity(str(c.get("part", ""))) == "legendary":
@@ -135,16 +135,16 @@ func _deal() -> void:
 	g.world_seed = WORLD
 	g.begin()
 	g.lay_land()
-	var spots: Array = Uniques.spots(g.chest_plan, g.map.spawn, WORLD)
+	var spots: Array = Uniques.spots(g.chest_plan, g.map.spawn, WORLD, Uniques.far_out(g.map))
 	var fresh: Dictionary = g.uniques
 	var open: Array = [float(fresh["cairn_head"]), 3.0]
-	var older: Dictionary = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, null, open)
+	var older: Dictionary = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, null, open, [], Uniques.far_out(g.map))
 	_check(older.size() == 4 and older.values().all(func(id): return id in spots and id != int(open[0])), "an older world deals its four over the spots nobody has opened")
-	_check(Uniques.deal(g.chest_plan, g.map.spawn, WORLD, older, open + [older["geode_crystal"]]) == older, "what was dealt stays where it is, opened or not")
-	var every: Array = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, null, spots).values()
+	_check(Uniques.deal(g.chest_plan, g.map.spawn, WORLD, older, open + [older["geode_crystal"]], [], Uniques.far_out(g.map)) == older, "what was dealt stays where it is, opened or not")
+	var every: Array = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, null, spots, [], Uniques.far_out(g.map)).values()
 	_check(every.size() == 4 and every.all(func(id): return not (id in spots) and str(_chest(g, id)["kind"]) == "hidden"), "with all ten open, they lie in hidden rooms still shut")
 	for odd in [3, [], {"cairn_head": "here"}, {"cairn_head": 1.0e6, "nothing": 4}, {"cairn_head": 9202, "geode_crystal": 9202.0}]:
-		var dealt: Dictionary = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, odd, odd)
+		var dealt: Dictionary = Uniques.deal(g.chest_plan, g.map.spawn, WORLD, odd, odd, [], Uniques.far_out(g.map))
 		_check(dealt.size() == 4 and dealt.values().all(func(id): return dealt.values().count(id) == 1 and not _chest(g, id).is_empty()), "a save with %s for them still has all four" % str(odd))
 	g.free()
 
@@ -215,3 +215,10 @@ func _saved() -> void:
 	await _end(g)
 	_check(Uniques.found_before([{"name": "Bag", "bag": [["part:cliffstone_limbs:0", 1]]}], {}).size() == 1 and Uniques.found_before([{}], {"stores": [{"items": [["part:shale_limbs:0", 1]]}]}).size() == 1
 		and Uniques.found_before([{"name": "New", "owned": ["bronze_recurve"]}, {}], {}).is_empty(), "carried, or put away in the world's storage, counts too")
+
+
+## How far out the last of the hidden rooms is that a land needs for its ten spots.
+func _tenth(g) -> float:
+	var far: Array = g.chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("unique")).map(func(c): return Vector2(c["tile"]).distance_to(g.map.spawn))
+	far.sort()
+	return float(far[far.size() - (Uniques.SPOTS - g.chest_plan.filter(func(c): return c.has("unique")).size())])

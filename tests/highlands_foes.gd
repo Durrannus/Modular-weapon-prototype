@@ -16,6 +16,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -189,9 +190,9 @@ func _plans() -> void:
 	var groups := 0
 	var seeds := [424242, 1, 7, 123456, 987654]
 	for seed_value in seeds:
-		var map: LandMap = WorldGen.make(seed_value)
+		var map: LandMap = WholeLand.make(seed_value)["map"]
 		var plan := FoePlan.make(map)
-		var again := FoePlan.make(WorldGen.make(seed_value))
+		var again := FoePlan.make(WholeLand.make(seed_value)["map"])
 		_check(str(plan) == str(again), "seed %d: the same land gives the same enemies" % seed_value)
 		_check(plan.size() >= 8, "seed %d: the land has enemies (%d groups)" % [seed_value, plan.size()])
 		groups += plan.size()

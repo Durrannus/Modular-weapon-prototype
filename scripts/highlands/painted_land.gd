@@ -70,8 +70,6 @@ const BLACK := [7, 6, 9]
 const BAYER := [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const DRESS := {"tufts": [34, 26], "heather": [36, 28], "gorse": [38, 30], "rubble": [40, 22]}
 const BLOBS := [[64, 64], [192, 64], [64, 192], [192, 192]]
-const SNOW_PATH := [0.74, 0.76, 0.80]   # a path through snow: trodden slush (the art thread's stand-in) ...
-const SNOW_CORE := [0.50, 0.56, 0.66]   # ... its middle dark wet earth
 const DRIFT_EVERY := 34                 # a drift of small plants on about one grass tile in this many (LandGrow's moor)
 const DRIFTS := {
 	"lee": ["bracken_a", "bracken_b", "thistle_a", "thistle_b"],   # by the foot of the rock
@@ -120,6 +118,8 @@ static var ready := false
 static var grass: Array = []      # the three grass paintings (Images)
 static var _black := PackedByteArray()      # the heart of a hill: a chunk of nothing but the rock's black, marked as its top
 static var earth := PackedByteArray()
+static var plain := PackedByteArray()     # the same earth with no stones sunk in it ...
+static var sunk: Array = []               # ... and those stones: each {box (its first pixel may be any, it wraps), at (its pixels)}
 static var floor_ := PackedByteArray()
 static var face := PackedByteArray()
 static var foot := PackedByteArray()
@@ -172,7 +172,7 @@ const TREES := ["pine", "pine_b", "rowan", "dead_tree"]
 ## "rubble" or "bones"). Stand-ins: tools/new_art/make_moor.py.
 const VARIED := {"rubble_a": ["rubble_a", "rubble_b", "rubble_c"], "bones_a": ["bones_a", "bones_b", "bones_c"]}
 const FEET_OF := ["pine", "pine_b", "rowan", "dead_tree", "stump", "log", "boulder", "boulder_b", "boulder_c",
-		"cairn_a", "cairn_b", "stone_a", "stone_b", "barrel", "scrap_a", "scrap_b", "scrap_c", "post",
+		"cairn_a", "cairn_b", "stone_a", "stone_b", "barrel", "scrap_a", "scrap_b", "scrap_c", "post", "signpost_w", "signpost_e", "signpost_b",
 		"stump_pine", "stump_pine_b", "stump_rowan"]   # the standing pieces with grass at their feet (version 138: each tree's own stump)
 ## Lantern post A (version 138) stands on dug floor, where no grass grows: the floor round its foot is a little
 ## darker (SOOT) with a few chips of stone, and its contact shadow lies under it, but no grass is laid over its foot.
@@ -196,7 +196,7 @@ const SNOWY := "_snow"
 const BOULDERS := ["boulder", "boulder_b", "boulder_c"]
 const FEET_M := 24                # an overlay's room past its piece each side
 const FEET_UP := 12               # its rows over the foot's row ...
-const FEET_H := 17                # ... its height (4 rows under the foot's row)
+const FEET_H := 19                # ... its height (6 rows under the foot's row)
 const FEET_N := 4                 # overlays for each piece: which one by where it stands
 static var bottoms := {}          # piece -> PackedInt32Array: each column's lowest drawn row (-1: nothing drawn)
 static var feet: Image            # the overlays drawn over a standing piece's foot (land_view.gd `_feet`): grass, then snow
@@ -211,7 +211,14 @@ static func load_art() -> void:
 		return
 	for n in ["grass_a", "grass_b", "grass_c"]:
 		grass.append(_img(n))
-	earth = _img("path_earth").get_data()
+	way = WAYS[WAY]
+	way_snow = WAYS[WAY_SNOW]
+	earth = _img(way["tex"]).get_data()
+	plain = _img("path_earth_plain").get_data()
+	_find_sunk()
+	tuft = _img("path_tufts").get_data()
+	wear = _img("path_wear").get_data()
+	slush = _img("path_slush").get_data()
 	floor_ = _img("dug_floor").get_data()
 	face = _img("face_grey").get_data()
 	foot = _img("face_grey_foot").get_data()
@@ -256,7 +263,7 @@ static func load_art() -> void:
 			var k := clampf(1.0 - float(d - 1 - BAND) / float(RTOP - BAND) + (bay[b] - 0.5) * 0.12, 0.0, 1.0)
 			k = pow(k, 1.3)
 			kk[d * 16 + b] = floorf(k * 9.0) / 9.0
-	for s in [15, 13, 16, 12, 10, 8]:
+	for s in [15, 12, 10, 8, 20]:
 		wt[s] = _weights(float(s))
 	var hill := PackedByteArray()
 	hill.resize(PX * PX * 4)
@@ -280,7 +287,8 @@ static func _lay_helper() -> void:
 		Helper.TOP_G: tops[0], Helper.TOP_C: tops[1], Helper.TOP_T: tops[2], Helper.GREY_L: grey_l,
 		Helper.WATER: water, Helper.SNOW: snow, Helper.TOP_S: top_snow if not top_snow.is_empty() else tops[0],
 		Helper.BAY: bay, Helper.KK: kk,
-		Helper.W15: wt[15], Helper.W13: wt[13], Helper.W16: wt[16], Helper.W12: wt[12], Helper.W10: wt[10], Helper.W8: wt[8],
+		Helper.W15: wt[15], Helper.W20: wt[20], Helper.W12: wt[12], Helper.W10: wt[10], Helper.W8: wt[8],
+		Helper.TUFT: tuft, Helper.WEAR: wear, Helper.SLUSH: slush,
 	}
 	for i in 2:
 		at[Helper.ORE0 + i] = ore_face[i]
@@ -291,10 +299,11 @@ static func _lay_helper() -> void:
 static func _nums() -> PackedFloat64Array:
 	return PackedFloat64Array([
 		float(amount["open"][2]) / 127.0, float(amount["hvar"][2]) / 127.0, float(amount["ore"][2]) / 127.0,
-		float(amount["path"][2]) / 127.0, float(amount["floor"][2]) / 127.0, FLOOR_RAG / 127.0, float(amount["scree"][2]) / 127.0,
+		float(amount["floor"][2]) / 127.0, FLOOR_RAG / 127.0, float(amount["scree"][2]) / 127.0,
 		float(amount["wob"][2]) / 127.0, float(amount["reach"][2]) / 127.0,
 		FLOOR_DITHER, FLOOR_WORN, WATER_WOB,
-		SNOW_PATH[0], SNOW_PATH[1], SNOW_PATH[2], SNOW_CORE[0], SNOW_CORE[1], SNOW_CORE[2],
+		way["t"], way["k"], way["lo"], way["lo2"], way["mid"], way["from"], 1.0 if way["rut"] else 0.0,
+		way_snow["lo"], way_snow["mid"], way_snow["from"],
 	])
 
 
@@ -313,6 +322,111 @@ static func _img(name: String) -> Image:
 ## least, so every pixel is still one of the painting's own.
 static func _top(name: String) -> Image:
 	return _img(name + "_joined") if FileAccess.file_exists(DIR + name + "_joined.png") else _img(name)
+
+
+## THE WORN WAY. One number a pixel, how worn the ground is (`w`): the ways and the yard blurred, moved by two slow
+## noises so the width wanders. Every clump of the baked tufts has its place in an order: bare earth shows where the
+## wear beats it, so whole clumps hold on or give way, and outside it the grass itself is trodden paler.
+# Which of WAYS, on the moor and where the ground is under snow (Darren, 26 December: "C but B for snow area"); read
+# once, by load_art. Of B the snow takes only how the wear lies: no ruts, and the earth's picture is the moor's.
+static var WAY := "c"
+static var WAY_SNOW := "b"
+static var way := {}
+static var way_snow := {}
+static var tuft := PackedByteArray()      # R the blade's tone (30 a step, 0 none), A the clump's place in the order
+static var wear := PackedByteArray()      # R the slow noise, G the quicker one, B the place of the clump just above
+static var slush := PackedByteArray()     # RGB trodden snow, A the lump's place
+const WAYS := {
+	"a": {"t": 0.57, "k": 0.78, "lo": 0.34, "lo2": 0.40, "mid": 0.0, "from": 1.0, "rut": false, "tex": "path_earth_a"},
+	"b": {"t": 0.54, "k": 0.74, "lo": 0.26, "lo2": 0.32, "mid": 0.80, "from": 0.60, "rut": true, "tex": "path_earth_a"},
+	"c": {"t": 0.68, "k": 0.80, "lo": 0.44, "lo2": 0.62, "mid": 0.45, "from": 0.66, "rut": false, "tex": "path_earth_c"}}
+const BLADE_TONE := [1.0, 0.80, 0.88, 0.96, 1.04, 1.11, 1.17, 1.22]
+
+## How much darker or lighter the cart track's worn lines make a pixel: one either side of the middle, short lengths of
+## them, narrower toward their ends.
+static func _rut(f: float, lo: float, lo2: float) -> float:
+	var r := (f - 0.80 + (lo2 - 0.5) * 0.06) / minf(0.045, (lo - 0.46) * 0.28)
+	if r > -1.0 and r < 1.0:
+		return 0.76 if r > 0.1 else 0.86
+	return 1.08 if r <= -1.0 and r > -1.7 else 1.0
+
+
+static func _way(f_: PackedFloat32Array, O: PackedByteArray, FL: PackedByteArray, SN: PackedByteArray, out: PackedByteArray, ox: int, oy: int, tx: int, ty: int) -> void:
+	var t: float = way["t"]
+	var k: float = way["k"]
+	var a_lo: float = way["lo"]
+	var a_lo2: float = way["lo2"]
+	var a_mid: float = way["mid"]
+	var a_from: float = way["from"]
+	var ruts: bool = way["rut"]
+	var s_lo: float = way_snow["lo"]
+	var s_mid: float = way_snow["mid"]
+	var s_from: float = way_snow["from"]
+	for v in T:
+		var y := ty * T + v
+		var wy := oy + y
+		var ri := (y + PL) * RW + PL + tx * T
+		for u in T:
+			var f := f_[v * T + u]
+			if f < 0.01 or O[ri + u] == 0:
+				continue
+			var x := tx * T + u
+			var wx := ox + x
+			var q := ((wy & 511) << 9) | (wx & 511)
+			var q3 := q * 4
+			var lo := (float(wear[q3]) + float(wear[((((wy * 5 >> 3) + 97 & 511) << 9) | ((wx * 5 >> 3) + 31 & 511)) * 4])) / 510.0
+			var lo2 := float(wear[q3 + 1]) / 255.0
+			var g := minf(1.0, f * 2.2)
+			var i := y * PX + x
+			var in_snow := not SN.is_empty() and SN[i] == 1
+			var base := f * 1.18 + (lo - 0.5) * (s_lo if in_snow else a_lo) * g
+			var mid := 0.0
+			if f > 0.80:
+				mid = clampf((f - 0.80) / 0.12, 0.0, 1.0) * clampf((lo2 - (s_from if in_snow else a_from)) * 6.0, 0.0, 1.0) * (s_mid if in_snow else a_mid)
+			var o := i * 4
+			var b: float = bay[((wy & 3) << 2) | (wx & 3)]
+			if in_snow:
+				var ws := base + (lo2 - 0.5) * 0.14 * g - mid * 0.45
+				var l := float(slush[q3 + 3]) / 255.0 - 0.5
+				var up := float(slush[((((wy - 1) & 511) << 9) | (wx & 511)) * 4 + 3]) / 255.0 - 0.5
+				if ws > 0.80 + l * 0.44:
+					var m := 1.0 if ws > 0.80 + up * 0.44 else 0.8
+					FL[i] = 1
+					out[o] = int((float(earth[q3]) * 0.66 + 14.0) * m)
+					out[o + 1] = int((float(earth[q3 + 1]) * 0.71 + 15.0) * m)
+					out[o + 2] = int((float(earth[q3 + 2]) * 0.80 + 17.0) * m)
+				elif ws > 0.44 + l * 0.52:
+					var m := 1.0 if ws > 0.44 + up * 0.52 else 0.9
+					FL[i] = 1
+					out[o] = int((float(slush[q3]) * 0.62 + float(out[o]) * 0.334) * m)
+					out[o + 1] = int((float(slush[q3 + 1]) * 0.62 + float(out[o + 1]) * 0.342) * m)
+					out[o + 2] = int((float(slush[q3 + 2]) * 0.62 + float(out[o + 2]) * 0.353) * m)
+				else:
+					var n := floorf(clampf((ws - 0.12) / 0.4, 0.0, 1.0) * 4.0 + b) / 4.0
+					out[o] = int(float(out[o]) * (1.0 - 0.17 * n))
+					out[o + 1] = int(float(out[o + 1]) * (1.0 - 0.14 * n))
+					out[o + 2] = int(float(out[o + 2]) * (1.0 - 0.09 * n))
+				continue
+			var w := base + (lo2 - 0.5) * a_lo2 * g - mid
+			if w <= 0.05:
+				continue
+			var p := float(tuft[q3 + 3]) / 255.0
+			if w > t + (p - 0.5) * k:
+				var m := 1.0 if w > t + (float(wear[q3 + 2]) / 255.0 - 0.5) * k else 0.74
+				FL[i] = 1
+				if ruts and f > 0.62 and f < 0.95 and lo > 0.46 + 0.16 * p:
+					m *= _rut(f, lo, lo2)
+				out[o] = mini(255, int(float(earth[q3]) * m))
+				out[o + 1] = mini(255, int(float(earth[q3 + 1]) * m))
+				out[o + 2] = mini(255, int(float(earth[q3 + 2]) * m))
+				continue
+			var n := floorf(clampf((w - 0.02) / (t + 0.10), 0.0, 1.0) * 5.0 + b) / 5.0 * 0.5
+			var m := 1.0 - 0.1 * n
+			if tuft[q3] > 0 and (w - t + 0.95 * k) / (0.45 * k) > b:
+				m *= BLADE_TONE[tuft[q3] / 30]
+			out[o] = mini(255, int((float(out[o]) * (1.0 - n) + 124.0 * n) * m))
+			out[o + 1] = mini(255, int((float(out[o + 1]) * (1.0 - n) + 115.0 * n) * m))
+			out[o + 2] = mini(255, int((float(out[o + 2]) * (1.0 - n) + 76.0 * n) * m))
 
 
 ## A pixel's share of the five tiles round its own (-2 .. 2) under a blur of size s: the blur of a tile map worked out
@@ -423,6 +537,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 	var O: PackedByteArray = got["open"]
 	var FY0: PackedByteArray = got["foot"]
 	GranitePaint.lay(m, cx, cy, out, O, FL, SN if snowy else PackedByteArray(), {"face": face, "tops": tops, "noise": noise[2], "wob": float(amount["wob"][2]) / 127.0})
+	_clear_sunk(m, out, FL, SN, cx, cy)
 	# 7. Dressing painted into the grass, never on paths or dug floor.
 	var world := int(m.seed_value & 0xffff) * 31
 	for gty in range(y0 - 2, y0 + CH + 2):
@@ -476,7 +591,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 						_bank(out, PX, PX, hn, fx, fy, _h(fx + ox, fy + oy, 37), hf)
 					else:
 						_piece(out, hn, fx, fy, hf)
-						_tufts(out, PX, PX, O, hn, fx, fy, hf, _h(fx + ox, fy + oy, 5))
+						_tufts(out, PX, PX, O, hn, fx, fy, hf, _h(fx + ox, fy + oy, 5), FL)
 				else:
 					_put(out, O, FL, "heather", hh, fx, fy - 10, ox, oy)
 	# The flower beds' clumps (what you gather as flowers): the crisp flowers, their feet where the clumps stand.
@@ -491,17 +606,14 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 				var fn: String = ["flowers_a", "flowers_b", "flowers_c"][n % 3]
 				var px := roundi(float(fx) * UP) - ox
 				var py := roundi(float(fy) * UP) - oy
-				_near(out, O, fn, px, py, false, ox, oy)
+				_near(out, O, fn, px, py, false, ox, oy, FL)
 				_piece(out, fn, px, py, false)
-				_tufts(out, PX, PX, O, fn, px, py, false, _h(px + ox, py + oy, 5))
+				_tufts(out, PX, PX, O, fn, px, py, false, _h(px + ox, py + oy, 5), FL)
 	# 8. What stands on the land: first the ground under the things that stand (a tree's crown's shade, the damp round
 	# a foot, what falls from it, the contact shadow; the stations' seats; the old shadow for the old pictures), then
 	# the low plants painted into the ground (version 129: bracken, gorse, juniper, reeds, cotton grass), nearer over
 	# farther, each with the moor's grass over its foot.
-	var stood: Array = []
-	for dj in range(-1, 2):
-		for di in range(-1, 2):
-			stood.append_array(m.things_in(cx + di, cy + dj))
+	var stood := _round(m, cx, cy)
 	stood.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
 	var low: Array = []
 	for t in stood:
@@ -517,7 +629,7 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 			var flip := bool(t.get("f", false))
 			_seat(out, O, FL, pn, pc, fx, fy, flip, ox, oy)
 			var in_snow := not snow.is_empty() and snow_px(m, fx + ox, fy + oy)
-			_root(out, O, pn, fx, fy, flip, in_snow, ox, oy)
+			_root(out, O, pn, fx, fy, flip, in_snow, ox, oy, FL)
 			if bool(pc["ground_shadow"]):
 				_oval(out, O, pc, fx, fy, flip)
 			continue
@@ -552,9 +664,9 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 		if bool(pc["ground_shadow"]):
 			_oval(out, O, pc, fx, fy, flip)
 		else:
-			_near(out, O, pn, fx, fy, flip, ox, oy)
+			_near(out, O, pn, fx, fy, flip, ox, oy, FL)
 		_piece(out, pn, fx, fy, flip)
-		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5))
+		_tufts(out, PX, PX, O, pn, fx, fy, flip, _h(fx + ox, fy + oy, 5), FL)
 	BuildPaint.lay(m, cx, cy, out, O)        # (base building: laid floors, built walls' shade, coverings on rock)
 	return {"img": Image.create_from_data(PX, PX, false, Image.FORMAT_RGBA8, out), "floor": FL, "snow": SN}
 
@@ -573,7 +685,6 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 	var NG := TW * TH
 	var RK := PackedByteArray()
 	var NR := PackedByteArray()
-	var MP := PackedByteArray()
 	var MY := PackedByteArray()
 	var MF := PackedByteArray()
 	var MO := PackedByteArray()
@@ -582,7 +693,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 	var MT_ := PackedByteArray()
 	var MW := PackedByteArray()
 	# (Packed arrays are copied into an Array, so each is sized by name.)
-	RK.resize(NG); NR.resize(NG); MP.resize(NG); MY.resize(NG); MF.resize(NG)
+	RK.resize(NG); NR.resize(NG); MY.resize(NG); MF.resize(NG)
 	MO.resize(NG); MS.resize(NG); MC.resize(NG); MT_.resize(NG); MW.resize(NG)
 	var n_ore := 0
 	var n_water := 0
@@ -593,8 +704,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 			var r := LandMap.rocky(k)
 			RK[g] = 1 if r else 0
 			NR[g] = 0 if r else 1
-			MP[g] = 1 if k == LandMap.PATH else 0
-			MY[g] = 1 if k == LandMap.YARD else 0
+			MY[g] = 1 if k == LandMap.YARD or k == LandMap.PATH else 0      # (the ways and the yard are one worn ground)
 			MF[g] = 1 if k == LandMap.FLOOR else 0
 			MO[g] = 1 if (not r and k != LandMap.FLOOR) else 0
 			MS[g] = 1 if k == LandMap.SCREE else 0
@@ -617,8 +727,6 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 	var a_hvar := float(amount["hvar"][2]) / 127.0
 	var buf := PackedFloat32Array()
 	buf.resize(T * T)
-	var buf2 := PackedFloat32Array()
-	buf2.resize(T * T)
 	var hx := PackedFloat32Array()
 	hx.resize(T * 5)
 	# 1. Open ground or rock, the edges chipped off the tile grid.
@@ -954,10 +1062,8 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 					out[o + 1] = snow[s + 1]
 					out[o + 2] = snow[s + 2]
 	# Paths and the yard (earth, dithered edges, a worn rim), dug floor, scree.
-	var w13: PackedFloat32Array = wt[13]
-	var w16: PackedFloat32Array = wt[16]
+	var w20: PackedFloat32Array = wt[20]
 	var w10: PackedFloat32Array = wt[10]
-	var a_path := float(amount["path"][2]) / 127.0
 	var a_floor := float(amount["floor"][2]) / 127.0
 	var a_rag := FLOOR_RAG / 127.0
 	var a_scree := float(amount["scree"][2]) / 127.0
@@ -967,14 +1073,14 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 		for tx in CH:
 			var gi := tx + TPL
 			var gj := ty + TPL
-			var near_p := _around(MP, gi, gj) + _around(MY, gi, gj) > 0
+			var near_p := _around(MY, gi, gj) > 0
 			var near_f := _around(MF, gi, gj) > 0
 			var near_s := _around(MS, gi, gj) > 0
 			if not (near_p or near_f or near_s):
 				continue
 			if near_p:
-				_blur(MP, w13, gi, gj, buf, hx)
-				_blur(MY, w16, gi, gj, buf2, hx)
+				_blur(MY, w20, gi, gj, buf, hx)
+				_way(buf, O, FL, SN, out, ox, oy, tx, ty)
 			if near_f:
 				_blur(MF, w10, gi, gj, bufs, hx)
 			var other := PackedFloat32Array()
@@ -1000,28 +1106,7 @@ static func _land(KG: PackedByteArray, x0: int, y0: int, DP: PackedFloat32Array,
 					var e := ((((wy + 211) & 511) << 9) | ((wx + 37) & 511)) * 4
 					var path := false
 					if near_p:
-						var pa := buf[v * T + u] * 1.35 + buf2[v * T + u] * 0.9 + float(int(nA[ni + 2]) - 128) * a_path
-						if pa > 0.5 + (b - 0.5) * 0.35:
-							path = true
-							FL[y * PX + x] = 1
-							if snowy and SN[y * PX + x] == 1:
-								if pa > 0.86 + (b - 0.5) * 0.4:
-									out[o] = int(float(earth[e]) * SNOW_CORE[0])
-									out[o + 1] = int(float(earth[e + 1]) * SNOW_CORE[1])
-									out[o + 2] = int(float(earth[e + 2]) * SNOW_CORE[2])
-								else:
-									var s := ((((wy + 60) & 511) << 9) | ((wx + 100) & 511)) * 4
-									out[o] = int(float(snow[s]) * SNOW_PATH[0])
-									out[o + 1] = int(float(snow[s + 1]) * SNOW_PATH[1])
-									out[o + 2] = int(float(snow[s + 2]) * SNOW_PATH[2])
-							else:
-								out[o] = earth[e]
-								out[o + 1] = earth[e + 1]
-								out[o + 2] = earth[e + 2]
-						elif pa > 0.3 and b < 0.5:
-							out[o] = int(out[o] * 0.9)
-							out[o + 1] = int(out[o + 1] * 0.9)
-							out[o + 2] = int(out[o + 2] * 0.9)
+						path = FL[y * PX + x] == 1
 					var flr := false
 					if near_f:
 						# (Version 138, the Overseer: at a tunnel's mouth "the lit floor also ends in a near-straight
@@ -1418,17 +1503,17 @@ static func _seat(out: PackedByteArray, O: PackedByteArray, FL: PackedByteArray,
 			var q := sqrt(pow((float(x) - cxp) / rx, 2.0) + pow((float(y) - cyp) / ry, 2.0))
 			if q >= 1.0:
 				continue
-			if q >= 0.55 and bay[(((y + oy) & 3) << 2) | ((x + ox) & 3)] <= (q - 0.55) / 0.45:
-				continue
+			if q >= 0.40 and float(tuft[((((y + oy) & 511) << 9) | ((x + ox) & 511)) * 4 + 3]) / 255.0 <= (q - 0.40) / 0.60:
+				continue          # (whole clumps of grass hold on toward its edge, as along the ways)
 			if y <= fy and x >= fx + l0 - 1 and x <= fx + l1 + 1:
 				continue
 			if O[(y + PL) * RW + x + PL] == 0 or FL[y * PX + x] != 0:
 				continue
-			var e := ((((y + oy + 211) & 511) << 9) | ((x + ox + 37) & 511)) * 4
+			var e := (((y + oy) & 511) << 9 | ((x + ox) & 511)) * 4
 			var o := (y * PX + x) * 4
-			out[o] = earth[e]
-			out[o + 1] = earth[e + 1]
-			out[o + 2] = earth[e + 2]
+			out[o] = plain[e]
+			out[o + 1] = plain[e + 1]
+			out[o + 2] = plain[e + 2]
 	if piece == "smelter":
 		var ay := float(fy) + 3.5
 		for y in range(fy + 1, fy + 7):
@@ -1697,7 +1782,7 @@ static func _open(O: PackedByteArray, x: int, y: int) -> bool:
 ## dark at the root, lit at the tip. Into dst (dw x dh) with the piece's foot at (fx, fy); O (the chunk's open ground)
 ## keeps a tuft off rock, and is empty for the overlays (`_make_feet`). `seed` comes from where it stands in the world,
 ## so a plant across two chunks gets the same grass in both.
-static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, name: String, fx: int, fy: int, flip: bool, seed: int) -> void:
+static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, name: String, fx: int, fy: int, flip: bool, seed: int, FL := PackedByteArray()) -> void:
 	var sp := _span(name)
 	if sp.is_empty():
 		return
@@ -1736,6 +1821,10 @@ static func _tufts(dst: PackedByteArray, dw: int, dh: int, O: PackedByteArray, n
 			cc = (g0 - 3 - spread if k == n else int(sp[1]) + 3 + spread) + hk % 3 - 1
 		if not O.is_empty() and not _open(O, _col(pc, fx, cc, flip), fy + 1):
 			continue
+		if not FL.is_empty():
+			var rx := _col(pc, fx, cc, flip)
+			if rx >= 0 and rx < dw and fy + 1 >= 0 and fy + 1 < dh and FL[(fy + 1) * dw + rx] == 1:
+				continue          # (no grass grows on the bare way)
 		# the tuft's dark heart on the ground, over the foot's lowest rows
 		for r in rows:
 			var half := (knot - r * 2) / 2
@@ -1827,7 +1916,9 @@ static func _make_feet() -> void:
 ## barrel and banner, folk.gd): the moor's grass over its foot, or in the snow a bank of snow, as for a tree or a
 ## boulder. `foot` is where it stands in the picture; the overlay is FEET_H tall and FEET_M wider each side, its foot at
 ## {fx, FEET_UP}. {} when nothing of the picture touches the ground.
-static func feet_for(img: Image, foot: Vector2i, seed: int, snow := false) -> Dictionary:
+## `only_way`: no grass or snow anywhere, only the way's earth where it is bare, and {} where none is (chests, waystones).
+## `m` and `at` (where the foot stands, in picture pixels of the world): on a bare way it is earth, not grass (`_on_way`).
+static func feet_for(img: Image, foot: Vector2i, seed: int, snow := false, m: LandMap = null, at := Vector2.ZERO, only_way := false) -> Dictionary:
 	const ONE := "_one"
 	var w := img.get_width()
 	var bot := PackedInt32Array()
@@ -1845,18 +1936,300 @@ static func feet_for(img: Image, foot: Vector2i, seed: int, snow := false) -> Di
 		var buf := PackedByteArray()
 		buf.resize(fw * FEET_H * 4)
 		var fx := foot.x + FEET_M
-		if snow:
+		if only_way:
+			pass
+		elif snow:
 			_bank(buf, fw, FEET_H, ONE, fx, FEET_UP, seed)
 		else:
 			_tufts(buf, fw, FEET_H, PackedByteArray(), ONE, fx, FEET_UP, false, seed)
+		var bare := m != null and near_way(m, at) and _on_way(m, buf, fw, bot, FEET_M, foot.y, fx, Vector2i(at.round()), false, seed)
+		if only_way and not bare:
+			ones.erase(ONE)
+			return out
 		out = {"img": Image.create_from_data(fw, FEET_H, false, Image.FORMAT_RGBA8, buf), "fx": fx, "fy": FEET_UP}
 	ones.erase(ONE)
 	return out
 
 
+## THINGS ON A WAY STAND IN ITS EARTH (Darren, 26 December: "The objects on path need to look like they are on it some
+## have grass under but it's mud under now"). The overlay over a standing thing's foot is grass (or snow) for the moor;
+## where the ground in front of a part of the foot is bare, that part gets the ground itself instead: the way's own
+## earth (or slush) pushed up over the foot's lowest rows in low uneven humps, lit on top, dark where it meets it.
+const NO_EARTH := ["cave_mouth", "cave_mouth_snow", "den_mouth_narrow"]     # (part of the rock)
+const MUD := [0.80, 0.78, 0.76]   # the ground round a foot on a bare way: darker, not greener
+
+## Is there a way or a yard within the reach of a thing standing at `at`?
+static func near_way(m: LandMap, at: Vector2) -> bool:
+	var tx := floori(at.x / T)
+	var ty := floori(at.y / T)
+	for j in range(-2, 3):
+		for i in range(-4, 5):
+			var k := m.kind(tx + i, ty + j)
+			if k == LandMap.PATH or k == LandMap.YARD:
+				return true
+	return false
+
+
+## What the way leaves at one pixel of the world: 0 not bare, 1 earth, 2 slush, 3 the dark earth in the snow. The same
+## sums as `_way`, for one pixel.
+static func bare_at(m: LandMap, wx: int, wy: int) -> int:
+	return _bare_run(m, wx, wy, 1, 1)[0]
+
+
+## The same for n pixels of one row, every `step`-th from wx on (the land's tiles are asked once).
+static func _bare_run(m: LandMap, wx: int, wy: int, step: int, n: int) -> PackedByteArray:
+	var w20: PackedFloat32Array = wt[20]
+	var ty := floori(float(wy) / T)
+	var v := (wy - ty * T) * 5
+	var last := wx + step * (n - 1)
+	var t0 := floori(float(mini(wx, last)) / T) - 2
+	var cols := PackedFloat32Array()
+	for tx in range(t0, floori(float(maxi(wx, last)) / T) + 3):
+		var sum := 0.0
+		for j in 5:
+			var k := m.kind(tx, ty + j - 2)
+			if k == LandMap.PATH or k == LandMap.YARD:
+				sum += w20[v + j]
+		cols.append(sum)
+	var out := PackedByteArray()
+	for q in n:
+		var x := wx + step * q
+		var tx := floori(float(x) / T)
+		var u := (x - tx * T) * 5
+		var f := 0.0
+		for i in 5:
+			f += cols[tx - t0 - 2 + i] * w20[u + i]
+		out.append(_bare(m, x, wy, f))
+	return out
+
+
+static func _bare(m: LandMap, wx: int, wy: int, f: float) -> int:
+	if f < 0.01:
+		return 0
+	var q3 := (((wy & 511) << 9) | (wx & 511)) * 4
+	var lo := (float(wear[q3]) + float(wear[((((wy * 5 >> 3) + 97 & 511) << 9) | ((wx * 5 >> 3) + 31 & 511)) * 4])) / 510.0
+	var lo2 := float(wear[q3 + 1]) / 255.0
+	var g := minf(1.0, f * 2.2)
+	var cold := not snow.is_empty() and snow_px(m, wx, wy)
+	var s: Dictionary = way_snow if cold else way
+	var mid := 0.0
+	if f > 0.80:
+		mid = clampf((f - 0.80) / 0.12, 0.0, 1.0) * clampf((lo2 - float(s["from"])) * 6.0, 0.0, 1.0) * float(s["mid"])
+	var base := f * 1.18 + (lo - 0.5) * float(s["lo"]) * g
+	if cold:
+		var ws := base + (lo2 - 0.5) * 0.14 * g - mid * 0.45
+		var l := float(slush[q3 + 3]) / 255.0 - 0.5
+		return 3 if ws > 0.80 + l * 0.44 else (2 if ws > 0.44 + l * 0.52 else 0)
+	return 1 if base + (lo2 - 0.5) * float(s["lo2"]) * g - mid > float(s["t"]) + (float(tuft[q3 + 3]) / 255.0 - 0.5) * float(s["k"]) else 0
+
+
+## The bare way's own colour at a pixel of the world (`what` from `bare_at`), times m.
+static func _bare_tone(what: int, wx: int, wy: int, k: float) -> Array:
+	var q := (((wy & 511) << 9) | (wx & 511)) * 4
+	if what == 2:
+		return [mini(255, int((float(slush[q]) * 0.62 + 74.0) * k)), mini(255, int((float(slush[q + 1]) * 0.62 + 77.0) * k)), mini(255, int((float(slush[q + 2]) * 0.62 + 82.0) * k))]
+	if what == 3:
+		return [int((float(plain[q]) * 0.66 + 14.0) * k), int((float(plain[q + 1]) * 0.71 + 15.0) * k), int((float(plain[q + 2]) * 0.80 + 17.0) * k)]
+	return [mini(255, int(float(plain[q]) * k)), mini(255, int(float(plain[q + 1]) * k)), mini(255, int(float(plain[q + 2]) * k))]
+
+
+## Into an overlay `buf` (dw wide, FEET_H tall, the thing's foot at (fx, FEET_UP), its picture's column 0 at x0): each
+## column that stands on bare way gets earth in place of the grass. `bot` is the thing's lowest drawn row in each
+## column, sy its foot's row; `at` where the foot stands in the world's pixels.
+static func _on_way(m: LandMap, buf: PackedByteArray, dw: int, bot: PackedInt32Array, x0: int, sy: int, fx: int, at: Vector2i, flip: bool, seed: int) -> bool:
+	var what := 0
+	var any := false
+	# how far each column is from the thing's foot (0 it is part of it), and from the foot's nearest end
+	var near := PackedInt32Array()
+	near.resize(dw)
+	near.fill(9)
+	for c in bot.size():
+		if bot[c] >= sy - 4:
+			for d in range(-3, 4):
+				near[x0 + c + d] = mini(near[x0 + c + d], absi(d))
+	var p1 := float(seed % 628) / 100.0
+	var p2 := float((seed >> 10) % 628) / 100.0
+	# What the ground is, asked every third pixel in front of the foot; a lone blade does not cut the bank up, nor does a
+	# lone speck of earth make one.
+	var ground := _bare_run(m, at.x + (fx - 1 if flip else 1 - fx), at.y + 3, -3 if flip else 3, ceili(dw / 3.0))
+	for q in range(1, ground.size() - 1):
+		if ground[q - 1] == ground[q + 1]:
+			ground[q] = ground[q - 1]
+	for x in dw:
+		var wx := at.x + (fx - x if flip else x - fx)
+		what = ground[x / 3]
+		if what == 0:
+			continue
+		for y in FEET_H:
+			buf[(y * dw + x) * 4 + 3] = 0
+		if near[x] > 3:
+			continue
+		any = true
+		var hump := 0.5 + 0.5 * sin(float(x) * 0.36 + p1)
+		var fine := 0.5 + 0.5 * sin(float(x) * 0.97 + p2)
+		var c := x - x0
+		var on := near[x] == 0
+		# (its lowest row here or in the columns beside it: see `down`)
+		var low := FEET_UP
+		if on:
+			low = FEET_UP - sy + maxi(bot[c], maxi(bot[maxi(c - 1, 0)], bot[mini(c + 1, bot.size() - 1)]))
+		var up := 1 + roundi(2.4 * hump + 1.3 * fine) if on else roundi(2.2 * hump + 0.8 * fine) - near[x] + 1
+		if up <= 0:
+			continue
+		# (one row more under the foot: its black outline must not show beneath the bank, and a picture and its overlay
+		# may round to the screen a pixel apart)
+		var down := 1 if on else 0
+		for r in range(-down, up):
+			var y := low - r
+			if y < 0 or y >= FEET_H:
+				continue
+			var k := 1.16 if r == up - 1 and up > 1 else (0.98 if r > 0 else (0.88 if r == 0 else 0.80))
+			if _h(seed, x * 8 + r, 935) % 13 == 0:
+				k -= 0.12
+			_px(buf, dw, FEET_H, x, y, _bare_tone(what, wx, at.y - FEET_UP + y, k))
+		# a clod or two that rolled off it
+		if _h(seed, x, 937) % 11 == 0:
+			var cy := FEET_UP + 2 + _h(seed, x, 941) % 3
+			_px(buf, dw, FEET_H, x, cy - 1, _bare_tone(what, wx, at.y + cy, 1.22))
+			_px(buf, dw, FEET_H, x, cy, _bare_tone(what, wx, at.y + cy, 0.66))
+			if x + 1 < dw and _h(seed, x, 943) % 2 == 0:
+				_px(buf, dw, FEET_H, x + 1, cy, _bare_tone(what, wx, at.y + cy, 0.72))
+	return any
+
+
+## The overlay for a standing piece of the sheet (land_view.gd `_feet`) whose foot is by a way: null when none of it is.
+static func feet_on_way(m: LandMap, name: String, v: int, snowy: bool, at: Vector2i, flip: bool) -> Image:
+	if not bottoms.has(name) or name in SET_IN or name in NO_EARTH or not near_way(m, Vector2(at)):
+		return null
+	var fw := int(pieces[name]["rect"][2]) + FEET_M * 2
+	var buf := PackedByteArray()
+	if feet_at.has(name):
+		buf = feet.get_region(Rect2i(int(feet_at[name][0]) + v * fw, FEET_H if snowy else 0, fw, FEET_H)).get_data()
+	else:
+		buf.resize(fw * FEET_H * 4)       # (no grass of its own: a station, bones, rubble)
+	if not _on_way(m, buf, fw, bottoms[name], FEET_M, int(pieces[name]["foot"][1]), int(pieces[name]["stands_x"]) + FEET_M, at, flip, _h(at.x, at.y, 939)):
+		return null
+	return Image.create_from_data(fw, FEET_H, false, Image.FORMAT_RGBA8, buf)
+
+
+## The stones sunk in the way's earth (WAYS "c"): the pixels in which it differs from the plain earth, gathered into
+## stones (a stone and the damp round it are one), over the picture's edges too, for it repeats.
+static func _find_sunk() -> void:
+	sunk.clear()
+	var seen := PackedByteArray()
+	seen.resize(512 * 512)
+	var i := -1
+	while i + 1 < 512 * 512:
+		i += 1
+		var q := i * 4
+		if i & 15 == 0 and earth.slice(q, q + 64) == plain.slice(q, q + 64):
+			i += 15               # (sixteen at once: most of it has none)
+			continue
+		if seen[i] == 1 or (earth[q] == plain[q] and earth[q + 1] == plain[q + 1] and earth[q + 2] == plain[q + 2]):
+			continue
+		sunk.append(_one_sunk(i, seen))
+
+
+## The whole stone that this pixel of the earth's picture is the first found of: {box, at} (see `sunk`).
+static func _one_sunk(i: int, seen: PackedByteArray) -> Dictionary:
+	var at: Array[Vector2i] = [Vector2i(i & 511, i >> 9)]
+	seen[i] = 1
+	var box := Rect2i(at[0], Vector2i.ONE)
+	var n := 0
+	while n < at.size():
+		var p := at[n]
+		n += 1
+		box = box.expand(p).expand(p + Vector2i.ONE)
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var k := ((p.y + dy) & 511) << 9 | ((p.x + dx) & 511)
+				if seen[k] == 0 and (earth[k * 4] != plain[k * 4] or earth[k * 4 + 1] != plain[k * 4 + 1] or earth[k * 4 + 2] != plain[k * 4 + 2]):
+					seen[k] = 1
+					at.append(p + Vector2i(dx, dy))
+	return {"box": box, "at": at}
+
+
+## What stands in this chunk and the eight round it.
+static func _round(m: LandMap, cx: int, cy: int) -> Array:
+	var out: Array = []
+	for dj in range(-1, 2):
+		for di in range(-1, 2):
+			out.append_array(m.things_in(cx + di, cy + dj))
+	return out
+
+
+## No stone lies sunk in a way where something stands (26 December: one lay in the smelter's mouth like
+## a boulder in its door): whole stones that touch the ground kept clear for it, its foot and a little round it, and
+## more before a station or the cave's mouth, are the plain earth again. Laid after the ground's six steps, which
+## the C painter does too, so that one needs no change; before anything is drawn on the ground.
+const KEEP_CLEAR := Vector2i(5, 8)            # beside a foot, and above and below it
+const KEEP_CLEAR_DOOR := 34                   # below a station's foot, or the cave's mouth
+const DOORS := ["smelter", "anvil", "workbench", "cave_mouth", "den_mouth_narrow"]
+
+static func _clear_sunk(m: LandMap, out: PackedByteArray, FL: PackedByteArray, SN: PackedByteArray, cx: int, cy: int) -> void:
+	if sunk.is_empty():
+		return
+	var ox := cx * PX
+	var oy := cy * PX
+	var near := Rect2i(ox - 100, oy - 100, PX + 200, PX + 200)
+	var gone := {}                    # (where a tile of the earth's picture lies, and which of its stones) -> true
+	for t in _round(m, cx, cy):
+		var keep := _kept_clear(m, t, near)
+		if keep.has_area():
+			_sunk_under(keep, gone)
+	for g: Vector3i in gone:
+		for p: Vector2i in sunk[g.z]["at"]:
+			var x := p.x + g.x - ox
+			var y := p.y + g.y - oy
+			if x < 0 or y < 0 or x >= PX or y >= PX or FL[y * PX + x] != 1:
+				continue
+			var add := [0.0, 0.0, 0.0]
+			var mul := [1.0, 1.0, 1.0]
+			if not SN.is_empty() and SN[y * PX + x] == 1:
+				if bare_at(m, x + ox, y + oy) != 3:
+					continue          # (slush: no earth shows)
+				add = [14.0, 15.0, 17.0]
+				mul = [0.66, 0.71, 0.80]
+			var q := ((p.y & 511) << 9 | (p.x & 511)) * 4
+			var o := (y * PX + x) * 4
+			for c in 3:
+				out[o + c] = mini(255, roundi(float(out[o + c]) * (float(plain[q + c]) * mul[c] + add[c]) / maxf(1.0, float(earth[q + c]) * mul[c] + add[c])))
+
+
+## The ground (painted pixels of the world) that has to be clear of sunk stones for this thing: none for what is painted
+## in, what has no piece, and what is nowhere near a way or this chunk.
+static func _kept_clear(m: LandMap, t: Dictionary, near: Rect2i) -> Rect2i:
+	var pn := str(piece_of.get(str(t["n"]), ""))
+	if pn == "" or painted_in.has(str(t["n"])):
+		return Rect2i()
+	var fx := roundi(float(t["x"]) * UP)
+	var fy := roundi(float(t["y"]) * UP)
+	var sp := _span(pn)
+	if sp.is_empty() or not near.has_point(Vector2i(fx, fy)) or not near_way(m, Vector2(fx, fy)):
+		return Rect2i()
+	var pc: Dictionary = pieces[pn]
+	var a := _col(pc, fx, int(sp[0]), bool(t.get("f", false)))
+	var b := _col(pc, fx, int(sp[1]), bool(t.get("f", false)))
+	var below := KEEP_CLEAR_DOOR if pn in DOORS else KEEP_CLEAR.y
+	return Rect2i(mini(a, b) - KEEP_CLEAR.x, fy - KEEP_CLEAR.y, absi(b - a) + 1 + KEEP_CLEAR.x * 2, KEEP_CLEAR.y + below)
+
+
+## Notes in `gone` every sunk stone that lies on that ground.
+static func _sunk_under(keep: Rect2i, gone: Dictionary) -> void:
+	for n in sunk.size():
+		var box: Rect2i = sunk[n]["box"]
+		# where this stone lies nearest under the kept ground, and once more each way
+		var to := Vector2i(floori(float(keep.position.x - box.position.x) / 512.0), floori(float(keep.position.y - box.position.y) / 512.0))
+		for uv in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+			var by: Vector2i = (to + uv) * 512
+			if Rect2i(box.position + by, box.size).intersects(keep):
+				gone[Vector3i(by.x, by.y, n)] = true
+
+
 ## The ground multiplied by k (per colour) inside an oval, its outer part (past `edge` of the way out) dithered away;
 ## on open ground only, never on a rock's top.
-static func _ellipse(out: PackedByteArray, O: PackedByteArray, cxp: float, cyp: float, rx: float, ry: float, k: Array, edge: float, ox: int, oy: int) -> void:
+## On bare earth (FL 1) a green tint is not green: MUD in its place.
+static func _ellipse(out: PackedByteArray, O: PackedByteArray, cxp: float, cyp: float, rx: float, ry: float, k0: Array, edge: float, ox: int, oy: int, FL := PackedByteArray()) -> void:
 	for y in range(floori(cyp - ry), ceili(cyp + ry) + 1):
 		if y < 0 or y >= PX:
 			continue
@@ -1873,25 +2246,26 @@ static func _ellipse(out: PackedByteArray, O: PackedByteArray, cxp: float, cyp: 
 			var o := (y * PX + x) * 4
 			if out[o + 3] >= TOP_LOW and out[o + 3] < 255:      # (`is_top`)
 				continue
+			var k: Array = MUD if not FL.is_empty() and FL[y * PX + x] == 1 else k0
 			out[o] = int(float(out[o]) * float(k[0]))
 			out[o + 1] = int(float(out[o + 1]) * float(k[1]))
 			out[o + 2] = int(float(out[o + 2]) * float(k[2]))
 
 
 ## Right under a small plant with no shadow of its own: the ground a little darker, where its stems go in.
-static func _near(out: PackedByteArray, O: PackedByteArray, name: String, fx: int, fy: int, flip: bool, ox: int, oy: int) -> void:
+static func _near(out: PackedByteArray, O: PackedByteArray, name: String, fx: int, fy: int, flip: bool, ox: int, oy: int, FL := PackedByteArray()) -> void:
 	var sp := _span(name)
 	if sp.is_empty():
 		return
 	var pc: Dictionary = pieces[name]
 	var cxp := (float(_col(pc, fx, int(sp[0]), flip)) + float(_col(pc, fx, int(sp[1]), flip))) * 0.5
-	_ellipse(out, O, cxp, float(fy) + 1.0, float(int(sp[1]) - int(sp[0])) * 0.5 + 4.0, 3.2, NEAR, 0.55, ox, oy)
+	_ellipse(out, O, cxp, float(fy) + 1.0, float(int(sp[1]) - int(sp[0])) * 0.5 + 4.0, 3.2, NEAR, 0.55, ox, oy, FL)
 
 
 ## The ground round a standing tree, stump or boulder (FEET_OF): a tree's crown shades the ground beside it (the light
 ## comes from the upper left); round the foot the ground is damper and greener; and what falls from it lies about:
 ## needles under a pine, berries and leaves under the rowan, twigs, chips, pebbles. In the snow only the crown's shade.
-static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: int, fy: int, flip: bool, in_snow: bool, ox: int, oy: int) -> void:
+static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: int, fy: int, flip: bool, in_snow: bool, ox: int, oy: int, FL := PackedByteArray()) -> void:
 	if not (piece in FEET_OF or piece in SET_IN):
 		return
 	var sp := _span(piece)
@@ -1906,7 +2280,7 @@ static func _root(out: PackedByteArray, O: PackedByteArray, piece: String, fx: i
 		_ellipse(out, O, cxp + 8.0, float(fy) + 3.0, float(w) * 0.40, 13.0, CROWN, 0.55, ox, oy)
 	if in_snow:
 		return
-	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, SOOT if piece in SET_IN else DAMP, 0.45, ox, oy)
+	_ellipse(out, O, cxp, float(fy) + 1.0, half + (14.0 if tree else 7.0), 9.0 if tree else 5.0, SOOT if piece in SET_IN else DAMP, 0.45, ox, oy, FL)
 	var lit: Array = LITTER.get(piece, [])
 	if lit.is_empty():
 		return

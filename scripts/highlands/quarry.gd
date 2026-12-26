@@ -34,6 +34,7 @@ extends Node2D
 ## timbers, the hook and the key are drawn by code, and nobody has a picture for carrying or dragging a keg (it is
 ## drawn in front of whoever carries it, and behind them when they face away).
 
+const PaintedLand := preload("res://scripts/highlands/painted_land.gd")
 const Threat := preload("res://scripts/foes/threat.gd")
 const Art := preload("res://scripts/art.gd")
 const UniqueFx := preload("res://scripts/weapon/unique_fx.gd")
@@ -100,6 +101,8 @@ class Keg extends RefCounted:
 	var node: Piece
 	var ring: Piece                  # the red danger ring on the ground while its fuse burns
 	var it := {}                     # its entry in the game's interactables
+	var earth := {}                  # the way's earth over its foot where it stands now ({} none), ...
+	var earth_at := Vector2.INF      # ... worked out for this place
 
 
 var game                             # the Highlands scene (interactables, tools, loot, foes, save_now)
@@ -439,6 +442,8 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 		at.x += roundf(sin(clock * 14.0))
 	Art.saw(n, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX))
 	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(float(foot[0]), float(foot[1])) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]))
+	if keg.state in ["ground", "set", "lit"]:
+		_draw_earth(n, keg, at, b, foot)
 	if keg.state == "lit":
 		# The spark on the fuse: two or three bright pixels that flicker, and a wisp of smoke.
 		var sp: Array = e.get("spark", [24, 10])
@@ -449,6 +454,27 @@ func _draw_keg(n: Piece, keg: Keg) -> void:
 		n.draw_rect(Rect2(c + Vector2([1.6, -3.2, 1.6][f], [1.6, 0.0, -3.2][f]), Vector2(1.6, 1.6)), Color("#ff7a2e"))
 		var up := fmod(clock * 1.6, 1.0)
 		n.draw_rect(Rect2(c + Vector2(roundf(sin(clock * 5.0)) * 1.6, -4.8 - up * 12.0), Vector2(1.6, 1.6)), Color(0.75, 0.75, 0.72, 0.7 * (1.0 - up)))
+
+
+## A keg standing on a way or a yard is in its earth, as every other thing there (painted_land.gd `_on_way`).
+func _draw_earth(n: Piece, keg: Keg, at: Vector2, b: Array, foot: Array) -> void:
+	if keg.earth_at != keg.at:
+		keg.earth_at = keg.at
+		keg.earth = {}
+		var where := _world(keg.at) / PX
+		if PaintedLand.ON and PaintedLand.near_way(map, where):
+			var img := sheet.get_image()
+			if img == null:
+				return
+			if img.is_compressed():
+				img.decompress()
+			img = img.get_region(Rect2i(b[0], b[1], b[2], b[3]))
+			img.convert(Image.FORMAT_RGBA8)
+			var f := PaintedLand.feet_for(img, Vector2i(int(foot[0]), int(foot[1])), (int(keg.at.x) * 7 + int(keg.at.y) * 13) & 0xffff, false, map, where, true)
+			if not f.is_empty():
+				keg.earth = {"tex": ImageTexture.create_from_image(f["img"]), "from": Vector2(float(f["fx"]), float(f["fy"]))}
+	if not keg.earth.is_empty():
+		n.draw_texture_rect(keg.earth["tex"], Rect2(at - (keg.earth["from"] as Vector2) * PX, (keg.earth["tex"] as Texture2D).get_size() * PX), false)
 
 
 ## On the ground under everything: each keg's shadow. (A lit one's danger ring is its own node: `Keg.ring`.)

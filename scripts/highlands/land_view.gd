@@ -397,25 +397,39 @@ func _stand_things(c: Dictionary) -> void:
 ## thing's picture (painted_land.gd `_make_feet`, one of FEET_N by where it stands), so the thing's art is left as drawn.
 func _feet(s: Sprite2D, name: String, foot: Vector2, flip: bool) -> void:
 	var pc := str(Painter.art.get(name, {}).get("piece", ""))
-	if pc == "" or not Painted.ON or not Painted.feet_at.has(pc) or not Painter.sheets.has("painted_feet"):
+	if pc == "" or not Painted.ON:
 		return
-	var at: Array = Painted.feet_at[pc]
 	var v := Painter.hsh(int(foot.x), int(foot.y), 29) % Painted.FEET_N
 	var snow := Snow.snowy_px(map, foot)
-	var key := "feet:%s#%d%s" % [pc, v, "@snow" if snow else ""]
-	if not _atlas.has(key):
-		var t := AtlasTexture.new()
-		t.atlas = _texture_of("painted_feet")
-		t.region = Rect2(int(at[0]) + v * int(at[1]), Painted.FEET_H if snow else 0, int(at[1]), Painted.FEET_H)
-		_atlas[key] = t
+	var fx := 0.0
+	var wide := 0.0
+	var tex: Texture2D
+	# (on a way: the way's own earth over its foot where the grass is worn off, painted_land.gd `_on_way`)
+	var own := Painted.feet_on_way(map, pc, v, snow, Vector2i((foot * MAP_UNIT / UNIT).round()), flip)
+	if own != null:
+		tex = ImageTexture.create_from_image(own)
+		fx = float(int(Painted.pieces[pc]["stands_x"]) + Painted.FEET_M)
+		wide = float(own.get_width())
+	elif Painted.feet_at.has(pc) and Painter.sheets.has("painted_feet"):
+		var at: Array = Painted.feet_at[pc]
+		var key := "feet:%s#%d%s" % [pc, v, "@snow" if snow else ""]
+		if not _atlas.has(key):
+			var t := AtlasTexture.new()
+			t.atlas = _texture_of("painted_feet")
+			t.region = Rect2(int(at[0]) + v * int(at[1]), Painted.FEET_H if snow else 0, int(at[1]), Painted.FEET_H)
+			_atlas[key] = t
+		tex = _atlas[key]
+		fx = float(at[2])
+		wide = float(at[1])
+	else:
+		return
 	var f := Sprite2D.new()
 	f.name = "Feet"
-	f.texture = _atlas[key]
+	f.texture = tex
 	f.centered = false
 	f.flip_h = flip
-	var fx := float(at[2])
 	if flip:
-		fx = float(at[1]) - 1.0 - fx
+		fx = wide - 1.0 - fx
 	f.offset = Vector2(-fx, -float(Painted.FEET_UP) + SORT_BIAS / UNIT)
 	s.add_child(f)
 

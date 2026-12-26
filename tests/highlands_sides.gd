@@ -7,6 +7,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_sides.gd
 
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
@@ -43,7 +44,7 @@ func _init() -> void:
 
 
 func _worst(world: int) -> void:
-	var m := WorldGen.make(world)
+	var m: LandMap = WorldGen.make(world, WorldGen.FIRST)       # (the lands and chunks it was found on)
 	Snow.stamp(m, [])
 	m.index()
 	for c: Vector2i in WORST[world]:

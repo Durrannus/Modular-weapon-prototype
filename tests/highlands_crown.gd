@@ -10,6 +10,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
@@ -339,7 +340,7 @@ func _art() -> void:
 func _plans() -> void:
 	var b: Dictionary = CrownPlan.book()
 	for seed_value in SEEDS:
-		var map: LandMap = WorldGen.make(seed_value)
+		var map: LandMap = WholeLand.make(seed_value)["map"]
 		var plan: Dictionary = CrownPlan.make(map)
 		if not bool(plan.get("ok", false)):
 			_check(false, "seed %d: there is a Scrapyard" % seed_value)

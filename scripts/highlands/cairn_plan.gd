@@ -12,6 +12,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 
 const KINDS := ["tall", "tall", "stack", "stack", "stack"]      # the loose stones: two that stand, three stacked ones
 const CELLS := 9                     # the grid's hollows, three rows of three, numbered row by row
@@ -27,6 +28,16 @@ const CHEST_ID := 9202               # its chest's own number in the world's sav
 ## A thing of the land's that a loose stone could be taken for, or lost beside.
 static func like_stone(name: String) -> bool:
 	return ["cairn", "stone", "boulder"].any(func(w): return name.begins_with(w))
+
+
+## (The smaller land's field is tighter: a stone of the land's own that lies right beside a loose one goes.)
+static func _clear_beside(map: LandMap, plan: Dictionary) -> void:
+	if map.form == WorldGen.FIRST:
+		return
+	for t in map.things:
+		var it := Vector2(int(t["x"]) / 16, int(t["y"]) / 16)
+		if like_stone(str(t["n"])) and not (t in plan["clear"]) and plan["loose"].any(func(o): return Vector2(o["tile"]).distance_to(it) < 2.9):
+			(plan["clear"] as Array).append(t)
 
 
 ## {ok, at (the place's middle, tiles), grid (the tile its middle is on), stone (the carved stone's tile), pattern
@@ -179,4 +190,5 @@ static func chests(map: LandMap, plan: Dictionary) -> Array:
 ## Puts it on the land, after the Gorge's (its veil takes the next number) and before a save's changes.
 static func stamp(map: LandMap, plan: Dictionary) -> void:
 	if bool(plan.get("ok", false)):
+		_clear_beside(map, plan)
 		GorgePlan.stamp(map, {"ok": true, "clear": plan["clear"], "keeps": plan["keeps"], "alcove": plan["vault"]})

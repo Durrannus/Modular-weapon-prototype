@@ -27,6 +27,10 @@ const TILE := 32.0
 var fails := 0
 var checks := 0
 var only := ""
+## Which form of land all of this is asked of: the one worlds had before version 168. highlands_den_small.gd asks the
+## smaller one, that every new world gets, about its mazes and the hunt.
+var form := WorldGen.FIRST
+var lays := {}                       # (the smaller form) world -> which layout it was given
 
 
 func _init() -> void:
@@ -67,14 +71,22 @@ func _game(seed_value: int, players := 1, foes := false, save := {}, who := {}):
 		inputs.append(PlayerInput.make("script"))
 	g.inputs = inputs
 	g.world_seed = seed_value
-	g.world_save = save
+	g.world_save = _said(seed_value, save)
 	g.with_foes = foes
 	if not who.is_empty():
 		g.characters = [who]
 	g.welcome = false
 	g.with_events = false
 	root.add_child(g)
+	lays[seed_value] = g.map_lay
 	return g
+
+
+## What a world's save says, with the form of its land.
+func _said(seed_value: int, save: Dictionary) -> Dictionary:
+	if form == WorldGen.FIRST:
+		return {"seed": seed_value, "land": WorldGen.GEN} if save.is_empty() else save
+	return save if save.is_empty() or save.has("form") else save.merged({"form": form, "lay": lays.get(seed_value, 0)})
 
 
 func _end(g) -> void:
@@ -115,9 +127,10 @@ func _run() -> void:
 func _land(seed_value: int, save := {}):
 	var g = Highlands.new()
 	g.world_seed = seed_value
-	g.world_save = save
+	g.world_save = _said(seed_value, save)
 	g.begin()
 	g.lay_land()
+	lays[seed_value] = g.map_lay
 	return g
 
 
@@ -759,7 +772,7 @@ func _one() -> void:
 		var p = g.players[0]
 		p.unhurt = true
 		var words := "land %d (%s): " % [s, str(h.at)]
-		_check(h.at.size() == (1 if s == 20 else 2) and h.at.all(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], h.middle("lair") / TILE) <= Hunt.HARDLY), words + "her bed is out of sight from wherever she strikes, and a few steps round it")
+		_check(h.at.size() == (1 if s == 20 and form == WorldGen.FIRST else 2) and h.at.all(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], h.middle("lair") / TILE) <= Hunt.HARDLY), words + "her bed is out of sight from wherever she strikes, and a few steps round it")
 		var bed: Vector2 = h.middle("lair")
 		# Chased from the first place into her lair, with a wound that is no strike yet.
 		_check(await _come_unseen(g, h.at[0]), "she comes")

@@ -18,6 +18,7 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Save := preload("res://scripts/save.gd")
 
 const WORLD := 424242
@@ -156,7 +157,7 @@ func _chests() -> void:
 	g.loot.store_by_cave([["tin_bar", 5]])
 	var k2: int = g.loot.chests.size() - 1
 	bag.set_data([])
-	_put_at(g, 0, _chest_at(g, k))
+	_put_at(g, 0, _chest_at(g, k).lerp(_chest_at(g, k2), 0.2))
 	var near: Array = st.chests_by(0)
 	_check(near.size() == 2 and near[0] == k and near[1] == k2, "two chests: the nearer comes first (%s)" % str(near))
 	_check(st.make(0, "tin_helm") == "" and _in_chest(g, k, "tin_bar") == 0 and _in_chest(g, k2, "tin_bar") == 4, "a helm takes the near one's two bars and one of the other's")
@@ -256,7 +257,7 @@ func _hidden() -> void:
 func _light() -> void:
 	print("--- follow the light")
 	for s in [WORLD, 1, 2, 3, 41, 777]:
-		var land = WorldGen.make(s)
+		var land = WholeLand.make(s)["map"]
 		var at: Vector2 = Light.far_foot(land)
 		var gate: Vector2i = land.sites["scrapyard"]["gate"]
 		var t := Vector2i((at / T).floor())
@@ -332,11 +333,11 @@ func _light() -> void:
 func _mites() -> void:
 	print("--- ore mites")
 	for s in [WORLD, 1, 2, 3, 41, 777]:
-		var land = WorldGen.make(s)
+		var land = WholeLand.make(s)["map"]
 		var groups := FoePlan.make(land)
 		var nests := Mites.make(land, groups)
 		_check(nests.size() >= 5, "land %d: %d nests" % [s, nests.size()])
-		_check(str(nests) == str(Mites.make(WorldGen.make(s), groups)), "land %d: the same ones every time" % s)
+		_check(str(nests) == str(Mites.make(WholeLand.make(s)["map"], groups)), "land %d: the same ones every time" % s)
 		var ok := true
 		for n in nests:
 			var t: Vector2i = n["ore"]
@@ -346,9 +347,9 @@ func _mites() -> void:
 					ok = ok and Vector2(t).distance_to(land.sites[name]["at"]) >= Mites.ROOM
 		_check(ok, "land %d: each at ore you can get to, away from the cave and the named places" % s)
 	# (Ground that is spoken for: a square put round a nest moves that nest away.)
-	var first = Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)))[0]["ore"]
+	var first = Mites.make(WholeLand.make(1)["map"], FoePlan.make(WholeLand.make(1)["map"]))[0]["ore"]
 	var shut := {first + Vector2i(3, 2): true}
-	_check(not Mites.make(WorldGen.make(1), FoePlan.make(WorldGen.make(1)), shut).any(func(n): return Vector2(n["ore"]).distance_to(Vector2(first)) < 4.0), "no nest beside ground that is spoken for")
+	_check(not Mites.make(WholeLand.make(1)["map"], FoePlan.make(WholeLand.make(1)["map"]), shut).any(func(n): return Vector2(n["ore"]).distance_to(Vector2(first)) < 4.0), "no nest beside ground that is spoken for")
 	var g = _game(1, {"id": "w", "name": "x", "seed": WORLD}, [{"id": "c", "name": "y"}])
 	g.foes.on = true
 	await _frames(4)

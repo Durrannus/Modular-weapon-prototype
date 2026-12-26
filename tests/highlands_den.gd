@@ -10,10 +10,13 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
 const Folk := preload("res://scripts/highlands/folk.gd")
+const QuarryPlan := preload("res://scripts/highlands/quarry_plan.gd")
+const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const Nib := preload("res://scripts/highlands/nib.gd")
@@ -145,9 +148,13 @@ func _plans() -> void:
 	var wides := {}
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
+		# (the plans the game makes before the Den's look at the same chests, and may move one: whole_land.gd `_plans`)
+		var folk := FolkPlan.make(m, groups, chests)
+		QuarryPlan.make(m, chests, folk)
+		WatchpostPlan.make(m, chests, folk)
 		var numbers := chests.size()
 		var before := m.kinds.duplicate()
 		var plan := DenPlan.make(m, chests)
@@ -516,7 +523,7 @@ func _saved() -> void:
 	await _frames(8)
 	var nib = g.den.nib
 	_check(g.den.searched and nib.won, "opened again: the remains are bare and Nib is won")
-	_check(nib.mode == "home" and nib.at == nib.home_at(), "he waits at the cave")
+	_check(nib.mode == "home" and nib.at.distance_to(Vector2(g.map.mouth) * 32.0) < 10.0 * 32.0, "he waits at the cave")
 	_check(str(nib.caches[1]["state"]) == "found" and str(nib.caches[3]["state"]) == "dug" and nib.caches[3]["node"].visible and str(nib.caches[0]["state"]) == "", "each cache is as it was left")
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "age": 12.0})

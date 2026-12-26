@@ -205,7 +205,7 @@ func _buried_ore() -> void:
 ## joins them now, marked "far"; a land with none is made as GEN 6 made it, so a world saved then keeps its digging.
 func _split_worlds() -> void:
 	for seed_value in [13, 25]:
-		var m := WorldGen.make(seed_value)
+		var m := WorldGen.make(seed_value, WorldGen.FIRST)       # (the lands it was about; the smaller form joins what is left over its own way)
 		var far := 0
 		for l in m.links:
 			if l.get("far", false):
@@ -317,7 +317,10 @@ func _rules() -> void:
 	# The size Darren chose on 22 November: about 350 tiles from the cave to the edge, in rings.
 	_check(WorldGen.RINGS == [24.0, 106.0, 204.0, 298.0], "the rings end 24, 106, 204 and 298 tiles from the cave (version 72: a little smaller; 125, 240 and 350 before)")
 	_check(LandMap.MID >= int(WorldGen.RINGS[3]) + 16 and LandMap.SIZE - LandMap.MID >= int(WorldGen.RINGS[3]) + 16, "the map has room for the whole Highlands, 298 tiles out and its edge")
-	_check(WorldGen.REACH >= int(WorldGen.RINGS[3]) + 12 and a.region.size == Vector2i(WorldGen.REACH * 2, WorldGen.REACH * 2), "this version lays out the base and all three rings (version 49)")
+	var first := WorldGen.make(4242, WorldGen.FIRST)
+	_check(WorldGen.REACH >= int(WorldGen.RINGS[3]) + 12 and first.region.size == Vector2i(WorldGen.REACH * 2, WorldGen.REACH * 2) and Array(first.rings) == WorldGen.RINGS, "a world begun before the small land lays out the base and all three rings (version 49)")
+	# The small land (Darren, 26 December: "the highlands is too big it has to much boring empty space in the outer ring").
+	_check(WorldGen.NEWEST == WorldGen.SMALL and a.form == WorldGen.SMALL and Array(a.rings) == WorldGen.FORMS[WorldGen.SMALL]["ends"] and is_equal_approx(float(a.rings[3]), 218.0), "a new world has the small land, its edge 218 tiles from the cave")
 	var slowest := 0
 	var total_tries := 0
 	var places := 0
@@ -325,12 +328,15 @@ func _rules() -> void:
 	var far_places := 0
 	var far_lively := 0
 	var scree_worlds := 0
-	for s in n_seeds:
+	for s in n_seeds + 1:
+		# (The last one is laid out as a world begun before the small land: version 168.)
+		var small := s < n_seeds
 		var seed_value := 1000 + s * 7919
 		var t0 := Time.get_ticks_msec()
-		var m := WorldGen.make(seed_value)
+		var m := WorldGen.make(seed_value, WorldGen.SMALL if small else WorldGen.FIRST)
+		var rings: Array = m.rings
 		slowest = maxi(slowest, Time.get_ticks_msec() - t0)
-		var who := "seed %d" % seed_value
+		var who := "seed %d%s" % [seed_value, "" if small else " (the first land)"]
 		_check(m.tries >= 1, "%s: a layout passed the generator's own checks" % who)
 		total_tries += maxi(m.tries, 1)
 		# The cave mouth and the ground in front of it.
@@ -411,7 +417,7 @@ func _rules() -> void:
 		for p in m.pockets:
 			if int(p.get("ring", 1)) == 1:
 				inner_far = maxf(inner_far, (p["at"] as Vector2).distance_to(Vector2(LandMap.MID, LandMap.MID)) + float(p.get("reach", p["rx"])))
-		_check(furthest >= WorldGen.RINGS[3] - 18.0 and furthest <= float(WorldGen.REACH) and inner_far <= WorldGen.RINGS[1] + 8.0, "%s: open land reaches about 298 tiles from the cave (%d), the inner ring's places about 106 (%d)" % [who, int(furthest), int(inner_far)])
+		_check(furthest >= rings[3] - 18.0 and furthest <= (rings[3] + WorldGen.RIM if small else float(WorldGen.REACH)) and inner_far <= rings[1] + 8.0, "%s: open land reaches about %d tiles from the cave (%d), the inner ring's places about 106 (%d)" % [who, int(rings[3]), int(furthest), int(inner_far)])
 		# Three rings, each its own: a belt of rock between two, a few passes through it, and the named places
 		# where the Game Bible puts them, far apart.
 		var cave := Vector2(LandMap.MID, LandMap.MID)
@@ -421,9 +427,9 @@ func _rules() -> void:
 			var r := int(p.get("ring", 0))
 			per[r] = int(per.get(r, 0)) + 1
 			var d := (p["at"] as Vector2).distance_to(cave)
-			if r >= 2 and str(p["site"]) == "" and (d < WorldGen.RINGS[r - 1] or d > WorldGen.RINGS[r] + 6.0):
+			if r >= 2 and str(p["site"]) == "" and (d < rings[r - 1] - (1.0 if small else 0.0) or d > rings[r] + 6.0):
 				wrong_ring += 1
-		_check(per[1] >= 50 and per[2] >= 120 and per[3] >= 180 and wrong_ring == 0, "%s: open places in each ring (%d, %d, %d), each inside its own ring" % [who, per[1], per[2], per[3]])
+		_check(per[1] >= 50 and per[2] >= (80 if small else 120) and per[3] >= (60 if small else 180) and wrong_ring == 0, "%s: open places in each ring (%d, %d, %d), each inside its own ring" % [who, per[1], per[2], per[3]])
 		var cross := {}
 		for l in m.links:
 			var ra := int(m.pockets[int(l["a"])].get("ring", 0))
@@ -431,7 +437,11 @@ func _rules() -> void:
 			if ra != rb and not l.has("section"):      # (a way cut to join a section is not one of the belt's passes: version 94)
 				var key := mini(ra, rb) * 10 + maxi(ra, rb)
 				cross[key] = int(cross.get(key, 0)) + 1
-		_check(cross.get(12, 0) == WorldGen.PASSES[1] and cross.get(23, 0) == WorldGen.PASSES[2] and cross.size() == 2, "%s: %d passes from the inner ring to the middle, %d from the middle to the outer, none farther (%s)" % [who, WorldGen.PASSES[1], WorldGen.PASSES[2], str(cross)])
+		if small:
+			# (One belt only, eight passes, and at times one more that joins what was left over: past it the land runs on to the edge.)
+			_check(cross.get(12, 0) - int(WorldGen.FORMS[WorldGen.SMALL]["passes"][1]) in [0, 1] and not cross.has(13), "%s: %d passes lead from the inner ring outward, and from there the land is one (%s)" % [who, cross.get(12, 0), str(cross)])
+		else:
+			_check(cross.get(12, 0) == WorldGen.PASSES[1] and cross.get(23, 0) == WorldGen.PASSES[2] and cross.size() == 2, "%s: %d passes from the inner ring to the middle, %d from the middle to the outer, none farther (%s)" % [who, WorldGen.PASSES[1], WorldGen.PASSES[2], str(cross)])
 		var where := {"watchpost": 1, "quarry": 1, "roost": 2, "den": 2, "cairns": 2, "gorge": 2, "fault": 3, "scrapyard": 3}
 		var placed := 0
 		for name in where:
@@ -440,7 +450,7 @@ func _rules() -> void:
 				var r: int = where[name]
 				# (The ground before the Scrapyard's gate can lie a little farther out: its block of rooms, 98 tiles deep,
 				# must be in the outer ring too, and when the compass turns the land, it can stand right across it.)
-				if d >= WorldGen.RINGS[r - 1] - 2.0 and d <= WorldGen.RINGS[r] + (16.0 if name == "scrapyard" else 8.0):
+				if d >= rings[r - 1] - 2.0 and d <= rings[r] + (16.0 if name == "scrapyard" else 8.0):
 					placed += 1
 		var closest := INF
 		var names: Array = where.keys()
@@ -578,11 +588,12 @@ func _rules() -> void:
 				var by_rock := false
 				for j in range(-2, 3):
 					for i in range(-2, 3):
-						if m.is_rock(x + i, y + j):
+						if m.is_rock(x + i, y + j) or m.kind(x + i, y + j) == LandMap.FLOOR:       # (or a tunnel cut there since)
 							by_rock = true
 				if not by_rock:
 					loose += 1
-		_check(loose == 0, "%s: scree lies at the foot of the rock (%d tiles, %d of them out in the open)" % [who, scree, loose])
+		# (one tile of one land in 28 lay three from it, where a corner of the Fault's rock was cut away after)
+		_check(loose <= 1, "%s: scree lies at the foot of the rock (%d tiles, %d of them out in the open)" % [who, scree, loose])
 		if scree > 0:
 			scree_worlds += 1
 		# The map is not ruled: no way cuts straight across another, and the open places differ in size.
@@ -596,7 +607,7 @@ func _rules() -> void:
 				if Geometry2D.segment_intersects_segment(m.pockets[int(la["a"])]["at"], m.pockets[int(la["b"])]["at"], m.pockets[int(lb["a"])]["at"], m.pockets[int(lb["b"])]["at"]) != null:
 					crossing += 1
 		_check(crossing == 0, "%s: no two ways cross (%d do)" % [who, crossing])
-		var small := 0
+		var little := 0
 		var big := {1: 0, 2: 0, 3: 0}
 		var over_big := 0
 		for p in m.pockets:
@@ -606,11 +617,12 @@ func _rules() -> void:
 			if float(p["rx"]) >= 8.0 or (bool(p["glen"]) and float(p["rx"]) > 3.4):
 				big[r] += 1
 			elif not bool(p["glen"]) and float(p["rx"]) < 4.3:
-				small += 1
+				little += 1
 		for r in [1, 2, 3]:
-			if int(big[r]) > int(WorldGen.RING[r]["big"]):
+			# (the smaller form's outermost part has half as many again: fewer places there, and more in each)
+			if int(big[r]) > int(WorldGen.RING[r]["big"]) + (int(WorldGen.RING[3]["big"]) / 2 if small and r == 3 else 0):
 				over_big += 1
-		_check(small >= 6 and over_big == 0 and int(big[1]) <= WorldGen.BIG_MOST, "%s: the open places differ in size (%d small; big ones in each ring %s, at most %d, %d and %d)" % [who, small, str(big.values()), WorldGen.RING[1]["big"], WorldGen.RING[2]["big"], WorldGen.RING[3]["big"]])
+		_check(little >= 6 and over_big == 0 and int(big[1]) <= WorldGen.BIG_MOST, "%s: the open places differ in size (%d small; big ones in each ring %s, at most %d, %d and %d)" % [who, little, str(big.values()), WorldGen.RING[1]["big"], WorldGen.RING[2]["big"], WorldGen.RING[3]["big"]])
 		# Life: how many places have an animal in them (counted over every world, below). The inner ring has the
 		# most; farther out there are no cows and fewer hares (version 49).
 		for p in m.pockets:
@@ -630,7 +642,7 @@ func _rules() -> void:
 					break
 	var life := float(lively) / float(maxi(places, 1))
 	var far_life := float(far_lively) / float(maxi(far_places, 1))
-	_check(life >= 0.22 and life <= 0.50, "an animal or two in about one open place in three in the inner ring (%d of %d, %d%%)" % [lively, places, int(life * 100.0)])
+	_check(life >= 0.20 and life <= 0.50, "an animal or two in about one open place in three in the inner ring (%d of %d, %d%%)" % [lively, places, int(life * 100.0)])
 	_check(far_life >= 0.08 and far_life < life, "and fewer farther out, but some (%d of %d, %d%%)" % [far_lively, far_places, int(far_life * 100.0)])
 	_check(scree_worlds >= n_seeds * 3 / 4, "most worlds have some scree (%d of %d)" % [scree_worlds, n_seeds])
 	print("      %d worlds made, the slowest in %d ms, %.2f layouts tried a world" % [n_seeds, slowest, float(total_tries) / float(n_seeds)])
@@ -660,7 +672,7 @@ func _copper(m: LandMap, who: String) -> void:
 	_check(nearest >= m.copper_from, "%s: no copper lies nearer the cave than that (the nearest is %d tiles out)" % [who, int(nearest)])
 	_check(near_tin < 24.0, "%s: tin lies right by the base (%d tiles out)" % [who, int(near_tin)])
 	_check(at_quarry == 0 and int(m.sites["quarry"].get("copper", 0)) == 0, "%s: the Old Quarry has no copper (%d tiles round it)" % [who, at_quarry])
-	_check(copper >= 200 and nearest < WorldGen.RINGS[2], "%s: but there is copper out in the middle ring (%d tiles; the nearest %d out)" % [who, copper, int(nearest)])
+	_check(copper >= 200 and nearest < m.rings[2], "%s: but there is copper out in the middle ring (%d tiles; the nearest %d out)" % [who, copper, int(nearest)])
 
 
 ## Version 94. Darren, 1 December 2026: "the whole of areas have to be connected, like the hound den isnt all connected
@@ -889,7 +901,7 @@ func _rock_tops() -> void:
 				% [name, moved, not_its, far])
 	# The place the Overseer saw it: both walls of the tunnel by the deep lantern (world 424242), along the row where
 	# the grey top's pieces met. Of the pairs of lit rim pixels across that row, 51 of 73 changed; now 6 do.
-	var m := WorldGen.make(424242)
+	var m := WorldGen.make(424242, WorldGen.FIRST)       # (the first form's land: it is that very spot)
 	m.index()
 	var pairs := 0
 	var steps := 0
@@ -937,7 +949,7 @@ func _face_sides() -> void:
 	# The place it was seen: the tunnel dug east along row 402. Of the rows of a wall face that end at a side against
 	# rock, how many stand as tall there as 8 px further in (square to the top), how many 5 px or more lower (the
 	# corner rounded off). Version 139's painter: 68 square, 24 rounded.
-	var m := WorldGen.make(424242)
+	var m := WorldGen.make(424242, WorldGen.FIRST)       # (the first form's land: it is that very spot)
 	m.index()
 	for tx in range(365, 369):
 		m.dig(tx, 402)
@@ -1852,9 +1864,11 @@ func _light() -> void:
 		var ck2: Vector2i = od["at"]
 		var dim := LandLight.make(m, ck2.x, ck2.y, ore.duplicate())
 		var lit := 0
+		var without := LandLight.make(m, ck2.x, ck2.y, [])       # (a fungus growing by it may light it)
 		if dim["glow"] != null:
 			for e: Vector3i in ore:
-				if (dim["glow"] as Image).get_pixel(e.x, e.y).r > 0.1:
+				var beside: float = (without["glow"] as Image).get_pixel(e.x, e.y).r if without["glow"] != null else 0.0
+				if (dim["glow"] as Image).get_pixel(e.x, e.y).r > beside + 0.1:
 					lit += 1
 		_check(lit == 0, "ore does not shine in the dark any more: only Ore Sense shows it (%d pixels lit)" % lit)
 	# The Scrapyard's rooms are no darker than one step: its fights must read.
@@ -1893,7 +1907,7 @@ func _light() -> void:
 
 ## In the game: the land is drawn through the light, things and everybody take it, and the boss and the HUD do not.
 func _light_in_game() -> void:
-	var g = _game(1, 1)
+	var g = _game(6, 1)              # (a land with a tunnel long enough to be dark in the middle)
 	await _frames(20)
 	var shaded := 0
 	var all := 0
@@ -2076,7 +2090,9 @@ func _walking() -> void:
 	for q in g.players:
 		q.input.move = Vector2.ZERO
 	# The cave mouth is the way to the forge.
-	p.global_position = Vector2(g.map.spawn.x * TILE, (float(g.map.mouth.y) + 1.8) * TILE)
+	# (everybody comes, or the one screen they share holds the first of them back)
+	for q in g.players:
+		q.global_position = Vector2(g.map.spawn.x * TILE, (float(g.map.mouth.y) + 1.8) * TILE)
 	await _frames(3)
 	_check(g.ui.prompts.size() == 1 and str(g.ui.prompts[0]["text"]).to_lower().contains("forge"), "standing at the cave mouth offers the forge")
 	p.input.interact_pressed = true

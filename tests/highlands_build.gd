@@ -19,6 +19,7 @@ const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Tools := preload("res://scripts/highlands/tools.gd")
@@ -149,7 +150,7 @@ func _hash(got: Dictionary) -> String:
 
 
 func _painter() -> void:
-	var m := WorldGen.make(424242)
+	var m: LandMap = WholeLand.make(424242)["map"]
 	m.index()
 	_check(m.laid.is_empty() and m.clad.is_empty() and m.walled.is_empty(), "a new land has nothing built on it")
 	# With nothing built, the two calls painted_land.gd makes do nothing at all.
@@ -275,7 +276,7 @@ var _told_tree := false
 func _site(g, w: int, h: int, not_near: Array = []) -> Vector2i:
 	var b = g.homes
 	var from: Vector2i = g.map.spawn
-	for r in range(4, 60):
+	for r in range(4, 90):
 		for y in range(from.y - r, from.y + r + 1):
 			for x in range(from.x - r, from.x + r + 1):
 				if maxi(absi(x - from.x), absi(y - from.y)) != r:

@@ -6,10 +6,14 @@ goblins' barrel, which until now were the 16 px kit's pictures made big, teal he
     small (a block of pixels at a time, the approved pictures are never changed);
   - bones_a, bones_b, bones_c: a gnawed long bone, a skull, a rib or two: STAND-INS drawn by code (make_den.py's bones,
     without the tunnel's dust);
+  - big_ribs, big_skull: what is left of something big, and an antlered skull, along the way to the Hound Den: STAND-INS
+    drawn by code (the Den's own ribs and stag's skull, make_den.py, without its dust; the skull drawn bigger);
   - each with its snowy picture "<piece>_snow" (the same size and foot, snow lying on what faces up);
   - scrap_a, scrap_b, scrap_c: the scrap heaps before the Scrapyard's gate, STAND-INS piled up from the eight approved
     lumps of falling scrap (art/scrapyard/new/chunk_*.png, each as it is);
   - post: the keepers' marker post, a STAND-IN: an approved standing stone made small;
+  - signpost_w, signpost_e, signpost_b: an old signpost where the main ways part (version 168), its boards pointing west,
+    east or both ways: STAND-INS drawn by code;
   - barrel: the approved barrel of the Roost's camp (art/folk/new/folk.png), copied as it is.
 
 They go on the painted objects' sheet (art/highlands/painted/objects.png and painted.json), after what cut_world.py put
@@ -24,12 +28,13 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
-from make_den import BONE, long_bone, outlined, small
+from make_den import BONE, long_bone, outlined, rib_cage, small
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 PAINTED = os.path.join(ROOT, "art", "highlands", "painted")
 INK = (30, 31, 38, 255)
 INK_BONE = (62, 52, 46, 255)
+DARK = (38, 40, 56)                                      # the shade under a big bone: it must read on snow and on grass
 SNOW = [(232, 238, 246, 255), (201, 211, 226, 255)]
 # Each heap: [which boulder, how big, where its foot stands (x, y), turned over], the farthest first.
 HEAPS = {
@@ -52,6 +57,9 @@ SCRAP = {
 
 def blank(w, h):
     return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+
+SIGNPOSTS = {"signpost_w": [(8, -1, 23), (20, -1, 20)], "signpost_e": [(8, 1, 23), (20, 1, 20)], "signpost_b": [(8, -1, 23), (20, 1, 22)]}
 
 
 def cropped(im):
@@ -109,6 +117,81 @@ def bones(which):
     return cropped(outlined(im, INK_BONE))
 
 
+def shade(im, box, seed):
+    """Shade lying under a thing, heaviest in the middle, its edge uneven: no clean oval."""
+    rnd = random.Random(seed)
+    x0, y0, x1, y1 = box
+    px = im.load()
+    off = 0.0
+    for y in range(max(y0, 0), min(y1, im.height)):
+        off = min(max(off + rnd.uniform(-0.12, 0.12), -0.18), 0.18)
+        for x in range(max(x0, 0), min(x1, im.width)):
+            u, v = (x + 0.5 - (x0 + x1) / 2) / ((x1 - x0) / 2), (y + 0.5 - (y0 + y1) / 2) / ((y1 - y0) / 2)
+            r = (u * u + v * v) ** 0.5 + off + rnd.uniform(-0.05, 0.05)
+            if r < 1.0:
+                px[x, y] = DARK + (190 if r < 0.55 else (130 if r < 0.8 else 70),)
+
+
+def big_ribs():
+    """The Den's ribs as they stand out of the ground, the dark under them drawn in, so they read on snow too."""
+    im = rib_cage()
+    out = blank(im.width + 2, im.height + 3)
+    shade(out, (3, 15, im.width - 3, im.height + 1), 81)
+    out.alpha_composite(im, (1, 0))
+    return cropped(out)
+
+
+def big_skull():
+    """An antlered skull lying where it fell, seen from the front, two thirds of a tile across the antlers."""
+    im = blank(46, 40)
+    d = ImageDraw.Draw(im)
+    for m in (1, -1):
+        def at(*pts):
+            return [(22 + m * x + (1 if m > 0 else 0), y) for x, y in pts]
+        d.line(at((4, 20), (9, 14), (14, 9), (16, 2)), fill=BONE[2], width=2)
+        d.line(at((9, 14), (18, 13), (20, 9)), fill=BONE[2], width=2)
+        d.line(at((12, 11), (10, 4)), fill=BONE[1], width=2)
+        d.line(at((4, 20), (9, 14)), fill=BONE[1])
+    d.polygon([(16, 20), (29, 20), (31, 26), (27, 31), (26, 37), (19, 37), (18, 31), (14, 26)], fill=BONE[1])
+    d.line([(16, 20), (29, 20)], fill=BONE[0]); d.line([(16, 21), (28, 21)], fill=BONE[0])
+    d.line([(15, 26), (18, 30), (19, 36)], fill=BONE[0]); d.line([(30, 26), (27, 31), (26, 36)], fill=BONE[3])
+    d.rectangle((16, 25, 18, 27), fill=INK_BONE); d.rectangle((27, 25, 29, 27), fill=INK_BONE)
+    d.line((21, 33, 21, 35), fill=INK_BONE); d.line((24, 33, 24, 35), fill=INK_BONE)
+    im = outlined(im, INK_BONE)
+    out = blank(im.width, im.height + 2)
+    shade(out, (8, 29, 40, 42), 82)
+    out.alpha_composite(im, (0, 0))
+    return cropped(out)
+
+
+WOOD = [(41, 33, 30, 255), (73, 58, 46, 255), (101, 82, 63, 255), (128, 107, 83, 255), (158, 136, 107, 255)]
+
+
+def signpost(boards):
+    """A weathered post with a pointed board for each (row, way: -1 west, 1 east, length), seen as the land is: the
+    post's sawn top shows, and each board's upper edge. The post stands in the picture's middle (its foot)."""
+    im = blank(55, 56)
+    d = ImageDraw.Draw(im)
+    d.rectangle((25, 5, 29, 54), fill=WOOD[2])
+    d.line((25, 5, 25, 54), fill=WOOD[3]); d.line((28, 5, 28, 54), fill=WOOD[1]); d.line((29, 5, 29, 54), fill=WOOD[1])
+    d.line((27, 34, 27, 41), fill=WOOD[1]); d.line((26, 45, 26, 49), fill=WOOD[1])
+    d.polygon([(25, 4), (27, 2), (29, 4), (27, 6)], fill=WOOD[4]); d.point((27, 4), fill=WOOD[2])
+    for top, way, long in boards:
+        def x(k):
+            return 27 + way * k
+        d.polygon([(x(-6), top + 2), (x(long - 5), top + 2), (x(long), top + 6), (x(long - 5), top + 10), (x(-6), top + 10)], fill=WOOD[3])
+        d.line((x(-6), top + 1, x(long - 5), top + 1), fill=WOOD[4])                   # the board's upper edge, in the light
+        d.line((x(-6), top + 10, x(long - 5), top + 10), fill=WOOD[1])
+        d.line((x(long - 4), top + 9, x(long - 1), top + 7), fill=WOOD[1])
+        d.line((x(-4), top + 5, x(long - 9), top + 5), fill=WOOD[2]); d.line((x(2), top + 8, x(long - 6), top + 8), fill=WOOD[2])
+        for k in (4, 7, 11, 14):                                                      # what was cut into it, worn past reading from afar
+            d.line((x(k), top + 4, x(k), top + 7), fill=WOOD[1])
+        d.point((x(0), top + 4), fill=WOOD[0]); d.point((x(0), top + 8), fill=WOOD[0])
+    im = outlined(im, WOOD[0])
+    top = im.getbbox()
+    return im.crop((0, top[1], im.width, top[3]))
+
+
 def snowed(im, seed, most=3):
     """The same picture with snow lying on it: the top drawn rows of each column, uneven (at least `most` - 1)."""
     rnd = random.Random(seed)
@@ -132,7 +215,7 @@ def main():
     path = os.path.join(PAINTED, "painted.json")
     book = json.load(open(path))
     objects = book["objects"]
-    mine = [a + b for a in list(HEAPS) + ["bones_a", "bones_b", "bones_c"] + list(SCRAP) + ["post"] for b in ("", "_snow")] + ["barrel"]
+    mine = [a + b for a in list(HEAPS) + ["bones_a", "bones_b", "bones_c", "big_ribs", "big_skull"] + list(SCRAP) + ["post"] + list(SIGNPOSTS) for b in ("", "_snow")] + ["barrel"]
     for n in mine:
         objects.pop(n, None)
     end = max(e["rect"][0] + e["rect"][2] for e in objects.values()) + 1
@@ -149,11 +232,14 @@ def main():
         pics[n] = heap(boulders, stones, 40 + k)
     for k in range(3):
         pics["bones_" + "abc"[k]] = bones(k)
+    pics["big_ribs"], pics["big_skull"] = big_ribs(), big_skull()
     for n, lumps in SCRAP.items():
         pics[n] = scrap(lumps)
     pics["post"] = cropped(outlined(small(cropped(piece("stone_b")), 0.56), INK))
+    for n, boards in SIGNPOSTS.items():
+        pics[n] = signpost(boards)
     for k, n in enumerate(list(pics)):
-        pics[n + "_snow"] = snowed(pics[n], 70 + k, 1 if n.startswith("bones") else 3)
+        pics[n + "_snow"] = snowed(pics[n], 70 + k, 1 if n.startswith(("bones", "big_")) else 3)
     folk = json.load(open(os.path.join(ROOT, "art", "folk", "new", "folk.json")))["actors"]["barrel"]
     x, y, w, h = folk["strips"]["still"]["box"]
     cell = Image.open(os.path.join(ROOT, "art", "folk", "new", "folk.png")).convert("RGBA").crop((x, y, x + w, y + h))
@@ -169,7 +255,7 @@ def main():
         low = xs[ys >= fy - (9 if n.startswith(("rubble", "scrap")) else 3)]      # (a heap's foot is every stone of its front)
         objects[n] = {"rect": [x, 1, p.width, p.height], "foot": [p.width // 2, fy], "stands_x": p.width // 2,
                       "ground_shadow": True, "low": [int(low.min()), int(low.max()), fy],
-                      "kind": "low" if n.startswith(("rubble", "bones")) else "thing"}
+                      "kind": "low" if n.startswith(("rubble", "bones", "big_")) else "thing"}
         x += p.width + 1
     sheet.save(os.path.join(PAINTED, "objects.png"))
     json.dump(book, open(path, "w"), indent=1)

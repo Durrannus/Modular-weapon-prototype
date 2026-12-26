@@ -15,6 +15,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Foes := preload("res://scripts/highlands/foes.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -116,7 +117,7 @@ func _where() -> void:
 	var creature_places := 0
 	var kinds_seen := {}
 	for sv in SEEDS:
-		var map: LandMap = WorldGen.make(sv)
+		var map: LandMap = WholeLand.make(sv)["map"]
 		var plan := FoePlan.make(map)
 		var yard: Vector2 = map.sites["scrapyard"]["at"]
 		var snow := Snow.centre(map)

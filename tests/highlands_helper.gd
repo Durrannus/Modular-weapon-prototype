@@ -12,6 +12,7 @@ extends SceneTree
 ## somebody changed the painter's sums in one place only: change both.
 
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Painted := preload("res://scripts/highlands/painted_land.gd")
@@ -124,7 +125,7 @@ func _has_kind(kind: int, least: int) -> Callable:
 ## A chunk of every sort: open moor, a footpath, scree, the pond, both ores, the yard, dug floor by a lamp, the snow,
 ## its ragged edge, and the Hound Den's mouth with the way trodden out of it.
 func _same() -> void:
-	var m := WorldGen.make(424242)
+	var m: LandMap = WholeLand.make(424242)["map"]
 	var foot := Snow.stamp(m, [])
 	_check(foot != Vector2.INF and not m.trodden.is_empty(), "the Hound Den has its mouth and the way trodden out of it")
 	var mid := _chunk_at(m.spawn)
@@ -136,7 +137,6 @@ func _same() -> void:
 		"water": _find(m, mid, _has_kind(LandMap.WATER, 4)),
 		"tin": _find(m, mid, _has_kind(LandMap.TIN, 6)),
 		"copper": _find(m, mid, _has_kind(LandMap.COPPER, 6)),
-		"the yard": _find(m, mid, _has_kind(LandMap.YARD, 20)),
 		"dug floor": _find(m, mid, _has_kind(LandMap.FLOOR, 20)),
 		"a lamp's light": _find(m, mid, func(mm, c): return not mm.lamps_in(c.x, c.y).is_empty()),
 		"the snow": den,
@@ -149,6 +149,10 @@ func _same() -> void:
 		_check(c.x >= 0, "there is a chunk with %s" % what)
 		if c.x >= 0:
 			_check(_pair(m, c), "%s (chunk %s) is painted the same by the helper and by the script, to the byte" % [what, str(c)])
+	# (Only the first form of the land has a yard of its own kind of tile.)
+	var old: LandMap = WorldGen.make(424242, WorldGen.FIRST)
+	var yard := _find(old, _chunk_at(old.spawn), _has_kind(LandMap.YARD, 20))
+	_check(yard.x >= 0 and _pair(old, yard), "the Scrapyard's trodden yard (chunk %s)" % str(yard))
 	# Dug since: a tile broken in the middle of rock, and one beside water, in the copy a painter is given.
 	var f = m.frozen()
 	var c2: Vector2i = sorts["tin"]
@@ -193,7 +197,7 @@ func _same() -> void:
 
 func _wide() -> void:
 	for sd in [424242, 777]:
-		var m := WorldGen.make(sd)
+		var m: LandMap = WholeLand.make(sd)["map"]
 		Snow.stamp(m, [])
 		Granite.lay(m, [])
 		var bad := 0
@@ -221,7 +225,7 @@ func _wide() -> void:
 func _without() -> void:
 	var was := [Helper.ready, Helper.missing]
 	Helper.ready = false
-	var m := WorldGen.make(77)
+	var m: LandMap = WholeLand.make(77)["map"]
 	var c := _chunk_at(m.spawn)
 	var img := Painter.paint(m, c.x, c.y)
 	_check(img.get_width() == Painted.PX and img.has_meta("painted"), "without the helper the script paints the land")
@@ -238,7 +242,7 @@ func _without() -> void:
 ## Darren, 22 December: "i want the ore too lock different from rock, so make it compoletely the ore colour": every
 ## pixel of an ore block's face is the ore's stone, not grey rock with ore in it.
 func _ore() -> void:
-	var m := WorldGen.make(424242)
+	var m: LandMap = WholeLand.make(424242)["map"]
 	for row in [["tin", LandMap.TIN], ["copper", LandMap.COPPER]]:
 		var seen := 0
 		var greys := 0.0

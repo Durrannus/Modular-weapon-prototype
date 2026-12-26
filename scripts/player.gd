@@ -766,7 +766,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if dodge_timer > 0.0 and roles != null:
 		roles.shoulder(self)      # (Shoulder Charge: what the dodge runs into is shoved and Challenged)
-	if rig != null:
+	if rig != null and self in rig.targets:      # (whoever is down in the forge room is not on the land's screen)
 		var kept: Vector2 = rig.leash(self, global_position)
 		if kept != global_position:
 			global_position = kept

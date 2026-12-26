@@ -13,6 +13,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Charts := preload("res://scripts/highlands/charts.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
@@ -56,7 +57,7 @@ func _run() -> void:
 	_kit()
 	var maps: Array = []
 	for sd in SEEDS:
-		maps.append(WorldGen.make(sd))
+		maps.append(WholeLand.make(sd)["map"])
 	_where(maps)
 	_paint(maps[0])
 	_mouth(maps)
@@ -87,10 +88,13 @@ func _kit() -> void:
 		# fol_: the moor's foliage, while the snow has its own; the crafting stations, version 86: only by the cave mouth;
 		# a felled tree's stump, and since version 138 each painted tree's own: their snowy pictures are the painted
 		# look's "<stump>_snow" pieces, checked in tests/highlands_tools.gd)
+		# (the big bones and the signposts are painted only: their snowy pictures are pieces too, looked at just below)
 		var by_mouth := str(Painter.things[name].get("sheet", "")) == "stations"
-		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not name in Painter.OWN_STUMPS and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
+		if not Painter.snow_things.has(name) and not by_mouth and not str(name).begins_with("pine_stump") and not name in Painter.OWN_STUMPS and not name in Painter.BIG_BONES and not name in Painter.SIGNPOSTS and not str(name).begins_with("flower_") and not str(name).begins_with("heap_") and not str(name).begins_with("fol_"):
 			missing.append(name)
 	_check(missing.is_empty(), "every thing on the land has its snowy picture (missing: %s)" % str(missing))
+	var bare: Array = (Painter.BIG_BONES + Painter.SIGNPOSTS).filter(func(name): return not Painted.pieces.has(name + "_snow"))
+	_check(bare.is_empty(), "and so have the big bones and the signposts, among the painted pieces (missing: %s)" % str(bare))
 	for name in ["den", "trample", "tracks_e", "tracks_se", "tracks_ne"]:
 		_check(Painter.snow_things.has(name) and not Painter.things.has(name), "the Den's %s is in the snow kit only" % name)
 	_check(Painter.snow_things.get("den", {}).has("solid"), "the Den's mouth stops you")
@@ -150,7 +154,7 @@ func _where(maps: Array) -> void:
 						ok = false
 		_check(ok and kinds[0] > 0 and kinds[1] > 0 and kinds[2] > 0, "world %d: a chunk all under snow or clear of it is so all over (%s)" % [m.seed_value, str(kinds)])
 	# The snow is only paint: the land itself is made as before (no world is laid out again).
-	var m2 := WorldGen.make(SEEDS[0])
+	var m2: LandMap = WholeLand.make(SEEDS[0])["map"]
 	_check(m2.kinds == (maps[0] as LandMap).kinds and str(m2.things.size()) != "", "the land under the snow is the same land")
 
 
@@ -451,7 +455,7 @@ func _lab_and_off(m: LandMap) -> void:
 	Snow.REACH = 0.0
 	var c := Vector2i(m.sites["den"]["at"] / LandMap.CHUNK)
 	_check(Snow.chunk(m, c.x, c.y) == 0 and Snow.depth(m, m.sites["den"]["at"].x, m.sites["den"]["at"].y) <= 0.0, "with the lab's reach at 0 there is no snow")
-	var m2 := WorldGen.make(SEEDS[1])
+	var m2: LandMap = WholeLand.make(SEEDS[1])["map"]
 	_check(Snow.stamp(m2, []) == Vector2.INF, "and no mouth is put on the land")
 	Snow.REACH = keep
 

@@ -16,19 +16,25 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 const SPOTS := 10
 const GONE := -1                     # no chest: this world has given it already
-const FAR_OUT := 110.0               # a hidden room this far from the cave mouth is hard to reach (tiles) ...
+const FAR_OUT := 110.0               # a hidden room this far from the cave mouth is hard to reach (tiles, on a land of 298; far_out) ...
 const APART := 24.0                  # ... and no two that are picked are nearer each other than this, where the land allows
 
 
-## The numbers of the chests that can hold one, in an order of their own.
-static func spots(chest_plan: Array, home: Vector2, seed_value: int) -> Array:
+## The same share of the way out on every size of land (version 168: 80 tiles on the smaller one. At 110 two new worlds
+## in five had too few hidden rooms far out for ten spots).
+static func far_out(map) -> float:
+	return FAR_OUT * float(map.rings[3]) / 298.0
+
+
+## The numbers of the chests that can hold one, in an order of their own. `far`: how far out a hidden room must be.
+static func spots(chest_plan: Array, home: Vector2, seed_value: int, far := FAR_OUT) -> Array:
 	var out: Array = []
 	var at: Array = []
 	for c in chest_plan:
 		if c.has("unique"):
 			out.append(int(c["id"]))
 			at.append(Vector2(c["tile"]))
-	var rooms: Array = chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("unique") and Vector2(c["tile"]).distance_to(home) >= FAR_OUT)
+	var rooms: Array = chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not c.has("unique") and Vector2(c["tile"]).distance_to(home) >= far)
 	_shuffle(rooms, _dice(seed_value, "the hidden rooms"))
 	for near: float in [APART, 0.0]:
 		for c in rooms:
@@ -37,12 +43,17 @@ static func spots(chest_plan: Array, home: Vector2, seed_value: int) -> Array:
 			if not (int(c["id"]) in out) and not at.any(func(o): return o.distance_to(Vector2(c["tile"])) < near):
 				out.append(int(c["id"]))
 				at.append(Vector2(c["tile"]))
+	# (A land with fewer than ten so far out: its next furthest hidden rooms.)
+	var nearer: Array = chest_plan.filter(func(c): return str(c["kind"]) == "hidden" and not (int(c["id"]) in out))
+	nearer.sort_custom(func(a, b): return Vector2(a["tile"]).distance_to(home) > Vector2(b["tile"]).distance_to(home))
+	for c in nearer.slice(0, maxi(SPOTS - out.size(), 0)):
+		out.append(int(c["id"]))
 	return out
 
 
 ## Which chest each lies in: {part: the chest's number}. `saved`: what this world's save says was dealt; `opened`: the
 ## numbers of its chests that stand open; `had`: the parts that are not dealt at all (`found_before`), kept as GONE.
-static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null, opened = null, had: Array = []) -> Dictionary:
+static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null, opened = null, had: Array = [], far := FAR_OUT) -> Dictionary:
 	var ids := {}
 	for c in chest_plan:
 		ids[int(c["id"])] = true
@@ -55,7 +66,7 @@ static func deal(chest_plan: Array, home: Vector2, seed_value: int, saved = null
 			elif (id is float or id is int) and ids.has(int(id)) and not (int(id) in out.values()):
 				out[part] = int(id)
 	var shut := func(id: int) -> bool: return not (opened is Array) or not (opened as Array).any(func(o): return (o is float or o is int) and int(o) == id)
-	var free: Array = spots(chest_plan, home, seed_value)
+	var free: Array = spots(chest_plan, home, seed_value, far)
 	_shuffle(free, _dice(seed_value, "the uniques"))
 	# (with every one of the ten open: any hidden room that is not)
 	free.append_array(chest_plan.filter(func(c): return str(c["kind"]) == "hidden").map(func(c): return int(c["id"])))

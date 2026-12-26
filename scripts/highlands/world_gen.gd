@@ -73,6 +73,31 @@ const RINGS := [24.0, 106.0, 204.0, 298.0]   # where the base hills, the inner, 
 const REACH := 326             # the land is laid out within this many tiles of the cave each way: the outer ring's 298, and a rim (deep enough for the Scrapyard's block when the compass turns it north or south)
 const BELT := 5.0              # no open place's edge comes nearer than this to the line between two rings: a belt of rock about ten tiles thick
 const PASSES := [0, 5, 6]      # how many passes lead through the belt from the inner ring to the middle, and from the middle to the outer
+## THE LAND'S SIZE (version 168; Darren, 26 December 2026: "the highlands is too big it has to much boring empty space in
+## the outer ring that does nothing"). A land is made in one of two forms. FIRST is the land as it always was, tile for
+## tile: a world saved before there was a second keeps it, and with it all that was dug and built (its save has no
+## "form"). SMALL is what every new world gets: its edge is 218 tiles out and not 298, a little over half the ground, with
+## everything worth finding still on it. Its middle ring runs to the edge with no second belt of rock, and what lies
+## past `ends[2]` counts as ring 3 (the harder packs, the richer chests): a part of the same ground, not a ring of its
+## own. Claude's numbers. What each says:
+##   ends     where the rings end, as RINGS; the last is the land's edge
+##   gate     the Scrapyard's gate lies as near this far out as its block allows ...
+##   wall     ... and no part of the block is nearer the cave than this
+##   sites    the middle ring's named places, and where each lies round the cave (from the seed's turn)
+##   fault    where the Fault's middle lies round the cave, how far out its ends are, how far to either side they go
+##   passes   as PASSES
+##   deep     as RING's "deep", by ring
+const FIRST := 1
+const SMALL := 2
+const NEWEST := SMALL
+const FORMS := {
+	FIRST: {"ends": RINGS, "gate": 255.0, "wall": SCRAPYARD_FROM, "sites": [["roost", 0.0], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]],
+		"fault": [PI * 0.25, FAULT_AT, FAULT_SPAN], "passes": PASSES, "deep": [0, 28, 80, 130]},
+	SMALL: {"ends": [24.0, 106.0, 172.0, 218.0], "gate": 200.0, "wall": 186.0, "sites": [["roost", PI * 0.25], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]],
+		"fault": [PI * 0.86, 184.0, 0.27], "passes": [0, 8, 0], "deep": [0, 28, 60, 60]},
+}
+const SECOND_WAY := 40.0        # (the small land) a dead end's second way is never longer than this, tiles between the two middles
+const RIM := 14                # (the small land) rock left past the edge, tiles
 const SCRAPYARD := Vector2i(52, 98)   # the block of rock Rattlecrown's Scrapyard is cut into, in tiles: wide and deep (its rooms stand one above the other: crown_plan.gd)
 const SCRAPYARD_FROM := 205.0  # no part of that block is nearer the cave than this
 const FORECOURT := 6           # the middle of the ground in front of the Scrapyard gate lies this many tiles below the block
@@ -130,6 +155,7 @@ const RING_INNER := 98.0       # how far out the middles of the inner ring's ope
 const SPACING := 16.0          # tiles between the middles of two open places (18 before version 72)
 const HILL_KEEP := 9.0         # nothing but the gaps comes this close to the clearing's edge
 const BIG_MOST := 6            # never more big open places than this (Darren: "not big open areas")
+const COPPER_RICH := 1.4       # the small land has less rock, so its seams of copper are this much bigger
 const DEEP_ORE := 28           # clusters of ore buried in the rock, away from every open place
 ## Copper starts at the Old Quarry (version 94; Darren, 1 December 2026: "there is copper right next to the base needs
 ## to be further out"; the Game Bible, 30 November: "tin near the forge ... first copper at the Old Quarry"). Nearer
@@ -192,6 +218,8 @@ var cells := {}                # square -> [the numbers of the open places in it
 var p_at := PackedVector2Array()          # for every open place so far: its middle ...
 var p_reach := PackedFloat64Array()       # ... how far it reaches from it ...
 var p_extra := PackedFloat64Array()       # ... and how much more room a named place asks
+var form := NEWEST            # which form this land is made in, and what FORMS says of it
+var rule_of: Dictionary = FORMS[NEWEST]
 var line1 := PackedFloat64Array()         # where each ring ends, for 720 directions round the cave (see _line)
 var line2 := PackedFloat64Array()
 var line3 := PackedFloat64Array()
@@ -205,10 +233,12 @@ var why := ""                  # why the last layout was thrown away
 
 ## The map for a seed. If a layout fails its checks the next one is tried, in a
 ## fixed order, so the answer is still the same every time.
-static func make(seed_value: int) -> LandMap:
+static func make(seed_value: int, form_ := NEWEST, from := 0) -> LandMap:
 	var last: LandMap = null
-	for attempt in 12:
+	for attempt in range(from, from + 12):
 		var g = new()
+		g.form = form_
+		g.rule_of = FORMS[form_]
 		var out: LandMap = g._build(seed_value, attempt)
 		last = g.m
 		if out == null and OS.has_environment("HL_TIMES"):
@@ -335,6 +365,8 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	lock_lo = MID - (REACH - 3)
 	lock_hi = MID + (REACH - 3)
 	m.seed_value = seed_value
+	m.form = form
+	m.rings = rule_of["ends"]
 	m.region = Rect2i(MID - REACH, MID - REACH, REACH * 2, REACH * 2)
 	rng.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 1000 + attempt)
 	ore.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 2000 + attempt)
@@ -345,6 +377,11 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	join.seed = _mix(seed_value & 0xffffffff, seed_value >> 32, 9000 + attempt)
 	ns = rng.randi() & 0xffff
 	m.turn = rng.randf() * TAU
+	if form != FIRST:
+		# The Scrapyard's gate is in its south wall and its rooms lie north of it. South of the cave its block would stand
+		# in the middle of the land with the gate on the far side: in a smaller land it always lies to the north of an
+		# east-west line, and the block sticks out past the land's edge.
+		m.turn = PI + m.turn * 0.5
 	rings = not OS.has_environment("HL_INNER_ONLY")      # (for checking that the rings beyond did not move the inner one: tools/land_mark.gd)
 	var t := [Time.get_ticks_usec()]
 	_base()
@@ -356,7 +393,10 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	if rings:
 		_far_sites()
 		_scatter_far(2)
-		_scatter_far(3)
+		if form == FIRST:
+			_scatter_far(3)
+		else:
+			_edge_of_small()
 	t.append(Time.get_ticks_usec())
 	for p in m.pockets:
 		_carve_pocket(p)
@@ -364,12 +404,14 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	_links()
 	if rings:
 		_far_links()
+	_cut_ways()
 	_site_ground()
 	if rings:
 		_far_site_ground()
 	t.append(Time.get_ticks_usec())
 	_tidy()
 	_thin_paths()
+	_lay_trails()
 	_tunnel_lamps()
 	t.append(Time.get_ticks_usec())
 	if not _check():
@@ -384,6 +426,7 @@ func _build(seed_value: int, attempt: int) -> LandMap:
 	_ore()
 	t.append(Time.get_ticks_usec())
 	_dress()
+	_signs()
 	_rooms()
 	_groves()
 	t.append(Time.get_ticks_usec())
@@ -585,7 +628,9 @@ func _base() -> void:
 		_carve_pocket(p)
 		var inside := c + Vector2(u.x * (rx - 2.5), u.y * (ry - 2.5))
 		gap_starts.append(edge)
+		var gap_of := m.pockets.size() - 1
 		var middle := _corridor(inside, gate, 3, 0.10, GRASS, 1 + rng.randi() % 2, 1.2)
+		gaps[gap_of] = middle
 		if i == 0:
 			# The front door: a trodden track from the cave mouth out through the gap.
 			var track := _corridor(Vector2(MID + 0.5, MID + 1.5), inside, 1, 0.12)
@@ -842,6 +887,14 @@ func _relax(i: int, n: int, at: PackedVector2Array, in_tree: PackedByteArray, be
 ## Cuts the way between two places that are joined: a natural gap that sways and widens, or now and then an old
 ## dug tunnel. `through` is a pass through the belt of rock between two rings.
 func _cut_way(i: int, j: int, dice: RandomNumberGenerator, tunnel_share := 0.15, through := false, road := false) -> void:
+	if form != FIRST:
+		# (A small land's ways are cut when all of them are known: its main ways are wider than the rest. See _cut_ways.)
+		var known := {"a": i, "b": j, "tunnel": false}
+		if through:
+			known["pass"] = true
+		m.links.append(known)
+		to_cut.append([dice, tunnel_share, through or road])
+		return
 	var pa: Dictionary = m.pockets[i]
 	var pb: Dictionary = m.pockets[j]
 	var a: Vector2 = pa["at"]
@@ -870,6 +923,413 @@ func _cut_way(i: int, j: int, dice: RandomNumberGenerator, tunnel_share := 0.15,
 	m.links.append(link)
 
 
+# --- The main ways (the small land, version 168) -----------------------------------------
+#
+# Darren, 26 December 2026: "it would get like that [going nowhere] if I couldn't see where I was going". The forge
+# marks nothing on the map (the Game Bible), so the land itself points the way: the shortest way from the cave to each
+# named place is a MAIN WAY, wide and well trodden, and every other is a narrow gap with a faint trail in it or none.
+# Along the last stretch of each lie its place's own signs, thicker the nearer you are (SIGNS, _signs). Claude's idea and
+# numbers.
+
+const MAIN_WIDE := 4           # tiles a main way is wide at its narrowest (another way: 2 or 3)
+const TARNS := 2               # tarns a land has at least
+const WORN := [0.72, 1.55]     # half the width of the trodden earth down it, at its narrowest and its widest (tiles)
+const WANDER := 2.4            # how far it swings to either side of the middle line, twice over (tiles)
+const DEN_HILL := Rect2(-24, -44, 46, 36)       # tiles, from the middle of the open place before the Hound Den
+const OTHERS_GROUND := 48.0        # tiles round a named place that the main way to another one keeps out of where it can
+const OTHERS_COST := 3.0
+const SIGNS_FROM := 120.0      # a place's signs start this many tiles before it, along its main way ...
+const FORK_SIGN := 9           # tiles past where the ways part that the right one has a sign of its own
+const POST_LOOKS := 14         # a signpost points at where each way is this many tiles on
+const SIGNS_APART := 9.0       # ... at least this far apart, and as soon as the last one is off the screen's middle:
+const SIGNS_SEEN := Vector2i(12, 5)   # further from it than this, so that from each the next is on the screen, where there is room for one
+## What lies along each place's way, and in the open places round it: nowhere else on a small land (see _dress), so that
+## a thing that points somewhere always points there.
+const SIGNS := {"den": ["big_ribs", "big_skull"], "cairns": ["cairn_0", "cairn_1"], "gorge": ["stone_0", "stone_1"], "watchpost": ["post"], "fault": ["rubble"], "quarry": ["rubble", "barrel"],
+	"roost": ["barrel", "big_ribs", "barrel"], "scrapyard": ["heap_2", "barrel", "heap_1"]}
+var to_cut: Array = []         # for every way still to be cut, in the order of m.links: [its dice, its share of tunnels, always a trail?]
+var middles: Array = []        # and once they are cut: the tiles down the middle of each
+var routes := {}               # named place -> the ways from the cave to it, nearest the cave first: [[way, from its a to its b?]]
+var gaps := {}                 # the number of a gap's place -> the tiles down the gap, from the clearing out
+
+
+## Which ways are main ways, and then all of them are cut.
+func _cut_ways() -> void:
+	if form == FIRST:
+		return
+	var n := m.pockets.size()
+	var by: Array = []
+	for i in n:
+		by.append([])
+	for w in m.links.size():
+		by[int(m.links[w]["a"])].append(w)
+		by[int(m.links[w]["b"])].append(w)
+	for name in m.sites:
+		var came := _ways_out(str(name), by)
+		var route: Array = []
+		var at := int(m.sites[name]["pocket"])
+		while came[at] >= 0:
+			var w := came[at]
+			var out_from_a := int(m.links[w]["b"]) == at
+			route.push_front([w, out_from_a])
+			m.links[w]["main"] = true
+			at = int(m.links[w]["a"]) if out_from_a else int(m.links[w]["b"])
+		routes[name] = route
+		m.pockets[at]["main"] = true
+	for w in m.links.size():
+		_cut_known(w)
+	for name in routes:
+		var tiles: Array = []
+		if not routes[name].is_empty():
+			var first: Array = routes[name][0]
+			var gate := int(m.links[first[0]]["a" if first[1] else "b"])
+			tiles.append_array(_from_door(gate))
+			tiles.append_array(gaps.get(gate, []))
+		for step in routes[name]:
+			var one: Array = (middles[step[0]] as Array).duplicate()
+			if not step[1]:
+				one.reverse()
+			tiles.append_array(one)
+		m.main_ways[name] = tiles
+
+
+## The tiles from the cave's door across the clearing to where the gap to this gate begins, each beside the last: a main
+## way starts at the door, not where the hills do.
+func _from_door(gate: int) -> Array:
+	if not gaps.has(gate) or (gaps[gate] as Array).is_empty():
+		return []
+	var from := Vector2(m.mouth) + Vector2(0.5, 1.5)
+	var to := Vector2(gaps[gate][0]) + Vector2(0.5, 0.5)
+	var bow := from.lerp(to, 0.5) + Vector2(0, from.distance_to(to) * 0.16)
+	var out: Array = []
+	for k in 121:
+		var t := float(k) / 120.0
+		var p := from.lerp(bow, t).lerp(bow.lerp(to, t), t)
+		var at := Vector2i(p.floor())
+		if not out.is_empty():
+			var last: Vector2i = out[-1]
+			if at == last:
+				continue
+			if at.x != last.x and at.y != last.y:
+				out.append(Vector2i(at.x, last.y))
+		out.append(at)
+	return out
+
+
+## The link by which every open place is reached from the cave on the way to one named place (-1 at the gates and where
+## no way goes). Ground close to another named place counts OTHERS_COST times its length, so the way to the Fault does not
+## lead through the hounds where there is a way round.
+func _ways_out(to: String, by: Array) -> PackedInt32Array:
+	var n := m.pockets.size()
+	var others: Array = []
+	for name in m.sites:
+		if str(name) != to:
+			others.append(m.pockets[int(m.sites[name]["pocket"])]["at"])
+	var cost := PackedFloat64Array()
+	cost.resize(n)
+	cost.fill(1.0)
+	for i in n:
+		for o: Vector2 in others:
+			if o.distance_to(m.pockets[i]["at"]) < OTHERS_GROUND:
+				cost[i] = OTHERS_COST
+	var far_from := PackedFloat64Array()
+	var came := PackedInt32Array()
+	var done := PackedByteArray()
+	far_from.resize(n)
+	far_from.fill(INF)
+	came.resize(n)
+	came.fill(-1)
+	done.resize(n)
+	for i in n:
+		if bool(m.pockets[i]["gate"]):
+			far_from[i] = m.base_at.distance_to(m.pockets[i]["at"])
+	while true:
+		var at := -1
+		for i in n:
+			if done[i] == 0 and far_from[i] < INF and (at < 0 or far_from[i] < far_from[at]):
+				at = i
+		if at < 0:
+			break
+		done[at] = 1
+		for w: int in by[at]:
+			var o := int(m.links[w]["b"]) if int(m.links[w]["a"]) == at else int(m.links[w]["a"])
+			var long: float = (m.pockets[at]["at"] as Vector2).distance_to(m.pockets[o]["at"])
+			var d: float = far_from[at] + long * (cost[at] + cost[o]) * 0.5
+			if d < far_from[o]:
+				far_from[o] = d
+				came[o] = w
+	return came
+
+
+func _cut_known(w: int) -> void:
+	var link: Dictionary = m.links[w]
+	var dice: RandomNumberGenerator = to_cut[w][0]
+	var pa: Dictionary = m.pockets[int(link["a"])]
+	var pb: Dictionary = m.pockets[int(link["b"])]
+	var a: Vector2 = pa["at"]
+	var b: Vector2 = pb["at"]
+	var plain := str(pa["site"]) == "" and str(pb["site"]) == "" and not link.has("pass") and not link.has("main")
+	if plain and a.distance_to(b) < 34.0 and dice.randf() < float(to_cut[w][1]):
+		link["tunnel"] = true
+		var dug := _corridor(a, b, 2, 0.05, FLOOR, 0, 0.8, dice)
+		tunnels.append(dug)
+		middles.append(dug)
+		return
+	var main := link.has("main")
+	var width := MAIN_WIDE if main else (2 if dice.randf() < 0.6 else 3)
+	link["trail"] = main or bool(to_cut[w][2]) or dice.randf() < 0.65
+	var middle := _corridor(a, b, width, 0.16 if main else 0.24, GRASS, 6 - width, dice.randf_range(2.0, 4.2), dice)
+	for at in middle:
+		if dice.randf() < 0.06:
+			_blob(Vector2(at) + Vector2(dice.randf_range(-0.5, 1.5), dice.randf_range(-0.5, 1.5)), dice.randf_range(1.5, 2.5), dice.randf_range(1.3, 2.0), 0.4)
+	middles.append(middle)
+
+
+## The trails, once every way is cut and tidied: down a main way trodden earth, worn wider and narrower;
+## down any other that has one a single line that comes and goes.
+func _lay_trails() -> void:
+	if form == FIRST:
+		return
+	for i in gaps:
+		if m.pockets[i].has("main"):
+			_lay_main(_from_door(i))
+			_lay_main(gaps[i])
+	for w in m.links.size():
+		if m.links[w].has("main"):
+			_lay_main(middles[w])
+	var faint := RowNoise.new(4.5, 75 + ns)
+	for w in m.links.size():
+		if m.links[w].has("main") or not m.links[w].get("trail", false):
+			continue
+		faint.row(w * 9)
+		for k in (middles[w] as Array).size():
+			if faint.at(k) > 0.42:
+				_lay([middles[w][k]], PATH)
+
+
+## One stretch of main way: it swells to four tiles where feet have spread and narrows to one or two, and wanders a little
+## to either side of the middle line, which is always trodden (Darren, 26 December: "The paths look too plain and not
+## part of the world").
+func _lay_main(middle: Array) -> void:
+	var wide := RowNoise.new(6.0, 76 + ns)
+	var aside := RowNoise.new(9.0, 77 + ns)
+	for k in middle.size():
+		var at: Vector2i = middle[k]
+		_lay([at], PATH)
+		wide.row(at.y)
+		aside.row(at.y)
+		var on: Vector2 = Vector2(middle[mini(k + 3, middle.size() - 1)] - middle[maxi(k - 3, 0)]).normalized()
+		var c := Vector2(at) + Vector2(0.5, 0.5) + on.orthogonal() * (aside.at(at.x) - 0.5) * WANDER
+		var r := lerpf(WORN[0], WORN[1], clampf(wide.at(at.x) * 1.5 - 0.25, 0.0, 1.0))
+		for j in range(-2, 3):
+			for i in range(-2, 3):
+				var t := at + Vector2i(i, j)
+				if (Vector2(t) + Vector2(0.5, 0.5)).distance_to(c) < r:
+					_lay([t], PATH)
+
+
+## The signs along each place's main way: from the place back toward the cave, beside the trail and never on it, and
+## where two places share a way only the nearer one's. Wherever ways part there is one a few steps down each main way,
+## however far off its place is: that is where you have to choose.
+func _signs() -> void:
+	if form == FIRST:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([m.seed_value, "the signs along the main ways"])
+	var stood := {}
+	for t in m.things:
+		stood[Vector2i(int(t["x"]) / 16, int(t["y"]) / 16)] = true
+	var owner := {}                  # way -> [how far before its place, the place]
+	for name: String in routes:
+		var left := 0.0
+		for k in range(routes[name].size() - 1, -1, -1):
+			var w: int = routes[name][k][0]
+			if not owner.has(w) or left < float(owner[w][0]):
+				owner[w] = [left, name]
+			left += float((middles[w] as Array).size())
+	var trod := _trodden()
+	_sign_posts(stood, dice)
+	for name: String in routes:
+		var next := 14.0             # (the place itself has its own things)
+		var last := Vector2i(-99, -99)
+		var gone := 0.0
+		for k in range(routes[name].size() - 1, -1, -1):
+			var w: int = routes[name][k][0]
+			var tiles: Array = (middles[w] as Array).duplicate()
+			if bool(routes[name][k][1]):
+				tiles.reverse()
+			var parts := maxi(tiles.size() - FORK_SIGN, tiles.size() / 2)      # where the ways part is at the end nearer the cave
+			for n in tiles.size():
+				gone += 1.0
+				var here: bool = n >= parts and n < parts + 4 and gone > 14.0
+				var off: Vector2i = (tiles[n] - last).abs()
+				if owner[w][1] != name or (not here and (gone > SIGNS_FROM or gone < next or (off.x <= SIGNS_SEEN.x and off.y <= SIGNS_SEEN.y))):
+					continue
+				var spot := _sign(tiles[n], name, stood, trod[w], dice)
+				if spot.x < 0:
+					continue
+				if here:
+					parts = -9
+				next = gone + SIGNS_APART
+				last = spot
+
+
+## Every main way (a gap out of the clearing: -1 - its place) -> its own tiles and those beside them.
+func _trodden() -> Dictionary:
+	var trod := {}
+	for i: int in gaps:
+		if m.pockets[i].has("main"):
+			trod[-1 - i] = _beside(_from_door(i) + gaps[i])
+	for w in m.links.size():
+		if m.links[w].has("main"):
+			trod[w] = _beside(middles[w])
+	return trod
+
+
+func _beside(middle: Array) -> Dictionary:
+	var out := {}
+	for at: Vector2i in middle:
+		for j in range(-1, 3):
+			for i in range(-1, 3):
+				out[at + Vector2i(i, j)] = true
+	return out
+
+
+## An old signpost wherever main ways part, the first of them before the cave's own door: it says which way leads to
+## what (waymarks.gd says it to whoever comes near). Each is a thing with a "to": {place: the way it lies from there}.
+func _sign_posts(stood: Dictionary, dice: RandomNumberGenerator) -> void:
+	var out_of := {}                 # an open place (-1 the clearing) -> {name: the tiles its main way leaves by}
+	var came_by := {}                # and the tiles by which the main ways come to it
+	for name: String in routes:
+		if routes[name].is_empty():
+			continue
+		var first: Array = routes[name][0]
+		var gate := int(m.links[first[0]]["a" if first[1] else "b"])
+		var before: Array = _from_door(gate) + gaps.get(gate, [])
+		_leads(out_of, -1, name, before)
+		for step: Array in routes[name]:
+			var from := int(m.links[step[0]]["a" if step[1] else "b"])
+			var tiles: Array = (middles[step[0]] as Array).duplicate()
+			if not step[1]:
+				tiles.reverse()
+			_leads(out_of, from, name, tiles)
+			came_by[from] = before
+			before = tiles
+	for from: int in out_of:
+		var ways := {}
+		for name in out_of[from]:
+			ways[out_of[from][name][out_of[from][name].size() / 2]] = true
+		if ways.size() < 2:
+			continue
+		var at: Vector2i = (out_of[from].values()[0] as Array)[0]
+		if from < 0:
+			at = m.mouth + Vector2i(0, 5)
+		var spot := _post_spot(at, stood, dice)
+		if spot.x < 0:
+			continue
+		var to := {}
+		var sides := {}
+		for name in out_of[from]:
+			var tiles: Array = out_of[from][name]
+			var way := Vector2(tiles[mini(POST_LOOKS, tiles.size() - 1)] - spot).normalized()
+			to[name] = way
+			sides["e" if way.x > 0.0 else "w"] = true
+		if came_by.has(from):
+			var back: Array = came_by[from]
+			to["home"] = Vector2(back[maxi(back.size() - 1 - POST_LOOKS, 0)] - spot).normalized()
+		_thing("signpost_b" if sides.size() > 1 else "signpost_" + str(sides.keys()[0]), spot)
+		m.things[-1]["to"] = to
+		stood[spot] = true
+
+
+func _leads(out_of: Dictionary, from: int, name: String, tiles: Array) -> void:
+	if not out_of.has(from):
+		out_of[from] = {}
+	out_of[from][name] = tiles
+
+
+## Where a signpost stands: the nearest tile to where the ways part with ground all round it, off every trail.
+func _post_spot(at: Vector2i, stood: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var near := INF
+	for y in range(-6, 7):
+		for x in range(-7, 8):
+			var o := at + Vector2i(x, y)
+			var far := Vector2(x, y).length() + dice.randf()
+			if far < 1.8 or far >= near or not _by_trail(o):
+				continue
+			var free := true
+			for j in range(-1, 2):
+				for i in range(-1, 2):
+					free = free and not stood.has(o + Vector2i(i, j))
+			if free:
+				near = far
+				best = o
+	return best
+
+
+## One sign beside this tile of a place's way, if there is room for it: where it lies, or (-1, -1).
+func _sign(at: Vector2i, name: String, stood: Dictionary, trod: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
+	if _on_others_ground(at, name):
+		return Vector2i(-1, -1)
+	var spot := _beside_way(at, stood, trod, dice)
+	if spot.x < 0:
+		return Vector2i(-1, -1)
+	var what: Array = SIGNS[name]
+	var one := str(what[dice.randi() % what.size()])
+	_thing(one, spot)
+	m.signs[spot] = name
+	stood[spot] = true
+	if one == "rubble":
+		# (Small and flat: two or three together, or nobody sees them.)
+		for more in 1 + dice.randi() % 2:
+			var o := spot + Vector2i(1 if more == 0 else -1, dice.randi_range(-1, 1))
+			if _by_trail(o):
+				_thing(one, o, dice.randi_range(3, 13), dice.randi_range(7, 14))
+				stood[o] = true
+	return spot
+
+
+## Is this spot of a way to `name` on the ground of another place, nearer to that one? No sign lies there: a cairn beside
+## the Hound Den would lead those who look for the Den away from it, and bones those who look for the cairns to it.
+func _on_others_ground(at: Vector2i, name: String) -> bool:
+	var near: float = Vector2(at).distance_to(m.pockets[int(m.sites[name]["pocket"])]["at"])
+	for other in m.sites:
+		if str(other) != name:
+			var far: float = Vector2(at).distance_to(m.pockets[int(m.sites[other]["pocket"])]["at"])
+			if far < OTHERS_GROUND and far < near:
+				return true
+	return false
+
+
+## Grass that no trail runs over, with ground to walk on all round it: whatever stands here can be walked round.
+func _by_trail(o: Vector2i) -> bool:
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var k := m.kind(o.x + i, o.y + j)
+			if not (k == GRASS or k == SCRUB or k == HEATH or (k == PATH and (i != 0 or j != 0))):
+				return false
+	return true
+
+
+## A tile two or three from this one with ground all round it and nothing near, and by no trail but this way (`own`: a
+## sign by another would point down that one), or (-1, -1).
+func _beside_way(at: Vector2i, stood: Dictionary, own: Dictionary, dice: RandomNumberGenerator) -> Vector2i:
+	for t in 40:
+		var o := at + Vector2i(dice.randi_range(-3, 3), dice.randi_range(-3, 3))
+		if maxi(absi(o.x - at.x), absi(o.y - at.y)) < 2 or not _by_trail(o):
+			continue
+		var free := true
+		for j in range(-3, 4):
+			for i in range(-3, 4):
+				var q := o + Vector2i(i, j)
+				if (stood.has(q) and maxi(absi(i), absi(j)) < 3) or (m.kind(q.x, q.y) == PATH and not own.has(q)):
+					free = false
+		if free:
+			return o
+	return Vector2i(-1, -1)
+
+
 ## True if a straight line between places i and j would cut across a way that is already there.
 func _crosses(i: int, j: int, edges: Array) -> bool:
 	var a: Vector2 = m.pockets[i]["at"]
@@ -895,7 +1355,7 @@ func _crosses(i: int, j: int, edges: Array) -> bool:
 ## rock is in lumps you can dig into.
 ##
 ## A tile of rock is opened if open ground lies on both sides of it. The land is gone over in reading order, up to six
-## times; but only the tiles that could change are ever looked at. The first time those are the rock tiles with an
+## times (twelve on the smaller form); but only the tiles that could change are ever looked at. The first time those are the rock tiles with an
 ## opened tile on one side and open ground on the other (found from the list of everything that was opened). Opening
 ## a tile can only matter to the four tiles beside it: the two that come later in reading order are looked at in the
 ## same going-over, the two that come earlier in the next. (This gives the very land that looking at every tile of it
@@ -921,7 +1381,7 @@ func _tidy() -> void:
 			if dd != ROCK and dd != TIN and dd != COPPER:
 				_tidy_later(next, i % S, i / S + 1)
 	var changed := 1
-	for pass_i in 6:
+	for pass_i in 6 if form == FIRST else 12:
 		if changed == 0:
 			break
 		changed = 0
@@ -1244,30 +1704,52 @@ func _outcrops() -> void:
 ## A tarn in some places: small, off the path, with grass all the way round it so
 ## it never blocks a way.
 func _water() -> void:
+	var tarns := 0
 	for idx in m.pockets.size():
 		var p: Dictionary = m.pockets[idx]
 		var dice := rng if idx < inner_n else far
-		if bool(p["gate"]) or bool(p["glen"]) or str(p["site"]) != "" or float(p["rx"]) < 5.0 or dice.randf() > float(RING[int(p["ring"])]["tarn"]):
+		if _dry(p) or dice.randf() > float(RING[int(p["ring"])]["tarn"]):
 			continue
-		var spots := _spots(p)
-		if spots["wide"].is_empty():
-			continue
-		var at: Vector2i = spots["wide"][dice.randi() % spots["wide"].size()]
-		var pool: Array = [at, at + Vector2i(1, 0)]
-		if _roomy(at.x + 2, at.y) and dice.randf() < 0.6:
-			pool.append(at + Vector2i(2, 0))
-		for c in pool.duplicate():
-			if dice.randf() < 0.7:
-				pool.append(c + Vector2i(0, 1))
-		var ok := true
-		for c in pool:
-			if not _roomy(c.x, c.y):
-				ok = false
-		if not ok:
-			continue
-		for c in pool:
-			m.set_kind(c.x, c.y, WATER)
-		p["tarn"] = true
+		tarns += int(_tarn(p, dice) and not bool(p["sealed"]))
+	# (Reeds and bog cotton grow by water alone, and one land in five had none: on the smaller form there are
+	# always two, not counting a sealed room's, which nobody sees until it is dug into.)
+	if form == FIRST or tarns >= TARNS:
+		return
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([m.seed_value, "a tarn after all"])
+	var order: Array = m.pockets.filter(func(p): return not _dry(p, 4.0) and not bool(p["sealed"]) and not p.has("tarn")).map(func(p): return [own.randf(), p])
+	order.sort_custom(func(a, b): return a[0] < b[0])
+	for e in order:
+		for n in 8:
+			if tarns < TARNS and not e[1].has("tarn"):
+				tarns += int(_tarn(e[1], own))
+
+
+func _dry(p: Dictionary, least := 5.0) -> bool:
+	return bool(p["gate"]) or bool(p["glen"]) or str(p["site"]) != "" or float(p["rx"]) < least
+
+
+func _tarn(p: Dictionary, dice: RandomNumberGenerator) -> bool:
+	var spots := _spots(p)
+	if spots["wide"].is_empty():
+		return false
+	var at: Vector2i = spots["wide"][dice.randi() % spots["wide"].size()]
+	var pool: Array = [at, at + Vector2i(1, 0)]
+	if _roomy(at.x + 2, at.y) and dice.randf() < 0.6:
+		pool.append(at + Vector2i(2, 0))
+	for c in pool.duplicate():
+		if dice.randf() < 0.7:
+			pool.append(c + Vector2i(0, 1))
+	var ok := true
+	for c in pool:
+		if not _roomy(c.x, c.y):
+			ok = false
+	if not ok:
+		return false
+	for c in pool:
+		m.set_kind(c.x, c.y, WATER)
+	p["tarn"] = true
+	return true
 
 
 func _tone_and_cover() -> void:
@@ -1329,7 +1811,7 @@ func _scree() -> void:
 	var fine := RowNoise.new(2.4, 72 + ns)
 	# How readily, by ring (the inner ring's edge wobbles out to 131 tiles, so its rule holds that far).
 	var out1 := 131 * 131
-	var out2 := int(RINGS[2]) * int(RINGS[2])
+	var out2 := int(m.rings[2]) * int(m.rings[2])
 	var under1 := float(RING[1]["scree"][0])
 	var beside1 := float(RING[1]["scree"][1])
 	var under2 := float(RING[2]["scree"][0])
@@ -1469,6 +1951,8 @@ func _vein(start: Vector2i, n: int, k: int, dice: RandomNumberGenerator = null) 
 		k = TIN                    # (nearer the cave than the Old Quarry: tin. The same dice are rolled, so nothing else moves.)
 	if m.kind(start.x, start.y) != ROCK or _locked(start.x, start.y) or _ore_near(start, {}):
 		return 0
+	if form != FIRST and k == COPPER:
+		n = ceili(n * COPPER_RICH)
 	var lump: Array = [start]
 	var own := {start: true}
 	var box := Rect2i(start, Vector2i.ONE)
@@ -1574,9 +2058,9 @@ func _ore() -> void:
 			deep += 1
 	for ring in range(2, 4 if rings else 2):
 		var rule: Dictionary = RING[ring]
-		var want := int(rule["deep"])
-		var r0 := float(RINGS[ring - 1]) + 4.0
-		var r1 := float(RINGS[ring]) - 2.0
+		var want := int(rule_of["deep"][ring])
+		var r0 := float(m.rings[ring - 1]) + (4.0 if form == FIRST or ring == 2 else 0.0)
+		var r1 := float(m.rings[ring]) - 2.0
 		deep = 0
 		for t in want * 30:
 			if deep >= want:
@@ -1689,14 +2173,7 @@ func _dress() -> void:
 				var at := _take(spots["foot"], taken, 2.0, dice)
 				if at.x >= 0:
 					_thing("bracken_%d" % (dice.randi() % 4), at, 3 + dice.randi() % 10, 5 + dice.randi() % 3)
-		var rare := dice.randf()
-		var one := ""
-		for row in rule["rare"]:
-			if rare < float(row[0]):
-				one = str(row[1])
-				if int(row[2]) > 0:
-					one = one % (dice.randi() % int(row[2]))
-				break
+		var one := _rare_one(rule["rare"], dice)
 		if one != "":
 			var at := _take(spots["roomy"], taken, 3.2, dice)
 			if at.x >= 0:
@@ -1860,6 +2337,21 @@ func _grove_clear(here: Vector2, c: Vector2i, ways: Dictionary, middles: Diction
 	return true
 
 
+## The one rarer thing a place may have, or "".
+func _rare_one(rows: Array, dice: RandomNumberGenerator) -> String:
+	var rare := dice.randf()
+	var one := ""
+	for row in rows:
+		if rare < float(row[0]):
+			one = str(row[1])
+			if int(row[2]) > 0:
+				one = one % (dice.randi() % int(row[2]))
+			break
+	if form != FIRST and one != "" and one != "stump":
+		one = "boulder_%d" % (dice.randi() % 6)      # (there the rest are signs, and point the way: SIGNS)
+	return one
+
+
 ## The Watchpost's ground for now: a scrap of the keepers' road, two of their
 ## posts and a cairn. The waystone, the journal and the thread come later.
 func _dress_watchpost(p: Dictionary, spots: Dictionary, taken: Array) -> void:
@@ -2018,6 +2510,8 @@ func _tell(p: Dictionary, spots: Dictionary, taken: Array, marks: Array) -> void
 		return
 	var what: Array = {"roost": ["rubble", "bones", "barrel"], "den": ["bones"], "cairns": ["cairn_0", "cairn_1"], "gorge": ["post", "cairn_0"],
 		"fault": ["rubble"], "scrapyard": ["rubble", "barrel", "bones"]}[near]
+	if form != FIRST:
+		what = SIGNS[near]
 	_strew(what, 1 + far.randi() % 2, spots["roomy"], taken, 3.0)
 
 
@@ -2044,6 +2538,9 @@ func _lines_make() -> void:
 		var x := cos(a) * 30.0 + 100.0
 		var y := sin(a) * 30.0 + 100.0
 		line1.append(_ring_limit(a) + 9.0)
+		if form != FIRST:
+			line2.append(float(m.rings[3]) - 6.0 + (_noise(x, y, 12.0, 33) - 0.5) * 8.0)      # (the land's edge: there is no belt before it)
+			continue
 		line2.append(float(RINGS[2]) + (_noise(x, y, 12.0, 32) - 0.5) * 12.0)
 		line3.append(float(RINGS[3]) - 6.0 + (_noise(x, y, 12.0, 33) - 0.5) * 8.0)
 
@@ -2096,6 +2593,11 @@ func _crowded(at: Vector2, reach: float, spacing: float) -> bool:
 
 ## Is it too near the Scrapyard's block, or the Fault's crack?
 func _near_keep(at: Vector2, reach: float) -> bool:
+	# (On the smaller form the hill behind the Hound Den stays rock: its tunnels wind through it, den_maze.gd.)
+	if form != FIRST and m.sites.has("den"):
+		var hill := Rect2((m.sites["den"]["at"] as Vector2) + DEN_HILL.position, DEN_HILL.size)
+		if at.distance_to(Vector2(clampf(at.x, hill.position.x, hill.end.x), clampf(at.y, hill.position.y, hill.end.y))) < reach:
+			return true
 	if yard.size.x > 0:
 		var wall := Vector2(clampf(at.x, yard.position.x, yard.end.x), clampf(at.y, yard.position.y, yard.end.y))
 		if at.distance_to(wall) < reach + 8.0:
@@ -2158,19 +2660,20 @@ func _far_sites() -> void:
 	var out := -1.0
 	var most := MID + REACH - 4
 	var least := MID - (REACH - 4)
+	var want: float = rule_of["gate"]
 	for step in 70:
-		var rf := 200.0 + float(step) * 2.0
+		var rf := (200.0 if form == FIRST else 180.0) + float(step) * 2.0
 		var f := centre + u * rf
 		var block := Rect2i(floori(f.x) - SCRAPYARD.x / 2, floori(f.y) - FORECOURT - SCRAPYARD.y, SCRAPYARD.x, SCRAPYARD.y)
 		if block.position.x < least or block.end.x > most or block.position.y < least or floori(f.y) + 9 > most:
 			continue
 		var wall := Vector2(clampf(centre.x, block.position.x, block.end.x), clampf(centre.y, block.position.y, block.end.y))
-		if wall.distance_to(centre) < SCRAPYARD_FROM or Vector2(block.get_center()).distance_to(centre) > RINGS[3] - 2.0:
+		if wall.distance_to(centre) < float(rule_of["wall"]) or (form == FIRST and Vector2(block.get_center()).distance_to(centre) > RINGS[3] - 2.0):
 			continue
-		if out < 0.0 or absf(rf - 255.0) < absf(out - 255.0):
+		if out < 0.0 or absf(rf - want) < absf(out - want):
 			out = rf
 	if out < 0.0:
-		out = 255.0             # (there is always room; this is for form)
+		out = want             # (there is always room; this is for form)
 	var front := centre + u * out
 	var fx := floori(front.x)
 	var fy := floori(front.y)
@@ -2184,7 +2687,7 @@ func _far_sites() -> void:
 	m.sites["scrapyard"]["rect"] = yard
 	m.sites["scrapyard"]["gate"] = Vector2i(fx, yard.end.y - 1)
 	# The middle ring's four.
-	for row in [["roost", 0.0], ["den", PI * 0.5], ["cairns", -PI * 0.75], ["gorge", -PI * 0.25]]:
+	for row in rule_of["sites"]:
 		var name := str(row[0])
 		var p := {}
 		match name:
@@ -2216,20 +2719,32 @@ func _far_sites() -> void:
 				break
 		p["at"] = at
 		_add_site(name, p, 2)
-	# The Fault, in the outer ring to the south-east: its mouth, and the cavern at its far end, which starts sealed.
-	var a0 := m.turn + PI * 0.25 - FAULT_SPAN
-	var a1 := m.turn + PI * 0.25 + FAULT_SPAN
+	# The Fault, in the outer ring to the south-east (in a small land between the Den and the Cairn Field): its mouth, and
+	# the cavern at its far end, which starts sealed.
+	var crack: Array = rule_of["fault"]
+	var a0: float = m.turn + crack[0] - crack[2]
+	var a1: float = m.turn + crack[0] + crack[2]
 	if far.randf() < 0.5:
 		var swap := a0
 		a0 = a1
 		a1 = swap
-	var mouth := centre + Vector2(cos(a0), sin(a0)) * FAULT_AT
-	var cavern := centre + Vector2(cos(a1), sin(a1)) * FAULT_AT
+	var mouth := centre + Vector2(cos(a0), sin(a0)) * float(crack[1])
+	var cavern := centre + Vector2(cos(a1), sin(a1)) * float(crack[1])
 	_add_site("fault", {"at": mouth, "rx": 4.6, "ry": 3.6, "reach": 5.5}, 3)
 	var end := _add_place({"at": cavern, "rx": 6.0, "ry": 4.4, "reach": 7.0, "sealed": true, "cavern": true}, 3, 6.0)
 	m.sites["fault"]["end"] = end
 	m.sites["fault"]["line"] = [mouth, cavern]
 	fault = [mouth, cavern]
+
+
+## A small land has all its places: the ones past `ends[2]` count as ring 3, and the land's own bounds are drawn in to its
+## edge, round the Scrapyard's block as well.
+func _edge_of_small() -> void:
+	var centre := Vector2(MID + 0.5, MID + 0.5)
+	for i in range(inner_n, m.pockets.size()):
+		m.pockets[i]["ring"] = 3 if p_at[i].distance_to(centre) >= float(m.rings[2]) else 2
+	var r := int(m.rings[3]) + RIM
+	m.region = Rect2i(MID - r, MID - r, r * 2, r * 2).merge(yard.grow(8))
 
 
 ## The open places of one ring: spots are tried one after another, and one is kept if it lies wholly in the ring's
@@ -2238,13 +2753,14 @@ func _scatter_far(ring: int) -> void:
 	var centre := Vector2(MID + 0.5, MID + 0.5)
 	var rule: Dictionary = RING[ring]
 	var spacing := float(rule["spacing"])
-	var r0 := float(RINGS[ring - 1]) + 2.0
-	var r1 := float(RINGS[ring]) + 6.0
-	var rim := BELT if ring < 3 else 0.0
+	var r0 := float(m.rings[ring - 1]) + 2.0
+	var r1 := (float(m.rings[ring]) if form == FIRST else float(m.rings[3])) + 6.0
+	var rim := BELT if ring < 3 and form == FIRST else 0.0
 	var size: Array = rule["size"]
 	var glen_len: Array = rule["glen_len"]
 	var big := 0
 	var misses := 0
+	var big_most := int(rule["big"]) + (0 if form == FIRST else int(RING[3]["big"]) / 2)
 	for t in int(rule["trials"]):
 		misses += 1
 		if misses > int(rule["full"]):
@@ -2264,7 +2780,7 @@ func _scatter_far(ring: int) -> void:
 		if kind < float(rule["nook"]):
 			rx = far.randf_range(3.0, 4.2)
 			ry = far.randf_range(2.5, 3.3)
-		elif kind > 0.86 and big < int(rule["big"]):
+		elif kind > 0.86 and big < big_most:
 			rx = far.randf_range(8.0, 10.0)
 			ry = far.randf_range(5.4, 7.0)
 		var p := {"at": at, "rx": rx, "ry": ry, "reach": maxf(rx, ry)}
@@ -2272,7 +2788,7 @@ func _scatter_far(ring: int) -> void:
 		if glen:
 			var length := far.randf_range(float(glen_len[0]), float(glen_len[1]))
 			var ga := far.randf() * PI
-			var broad := kind > 0.6 and big < int(rule["big"])      # a few glens are broad
+			var broad := kind > 0.6 and big < big_most      # a few glens are broad
 			p["glen"] = true
 			p["glen_dir"] = Vector2(cos(ga), sin(ga)) * length
 			p["glen_bend"] = far.randf_range(-0.36, 0.36) * length
@@ -2360,7 +2876,7 @@ func _far_links() -> void:
 	var degree := PackedInt32Array()
 	for i in n:
 		var p: Dictionary = m.pockets[i]
-		ring.append(int(p["ring"]))
+		ring.append(int(p["ring"]) if form == FIRST else mini(int(p["ring"]), 2))      # (a small land's middle ring runs to its edge)
 		best.append(INF)
 		from.append(-1)
 		degree.append(0)
@@ -2432,14 +2948,12 @@ func _far_links() -> void:
 			state[i] = 2
 			m.pockets[i]["sealed"] = true
 	for e in edges:
-		_edge_note(int(e[0]), int(e[1]))
-		joined[int(e[0]) * 4096 + int(e[1])] = true
-		joined[int(e[1]) * 4096 + int(e[0])] = true
+		_join(int(e[0]), int(e[1]), joined)
 	# The passes: each belt is cut into as many slices as it has passes, and a slice with no way through it yet gets
 	# one, between the two places nearest each other across the belt.
 	var centre := Vector2(MID + 0.5, MID + 0.5)
-	for belt in [1, 2]:
-		var slices := int(PASSES[belt])
+	for belt in ([1, 2] if form == FIRST else [1]):
+		var slices := int(rule_of["passes"][belt])
 		var turn := far.randf() * TAU
 		var has: Array = []
 		var near_d: Array = []
@@ -2509,9 +3023,8 @@ func _far_links() -> void:
 						continue
 					if far.randf() < 0.30 and _clear_of_keeps(a, b) and not _crosses_far(i, j):
 						edges.append([i, j])
-						_edge_note(i, j)
-						joined[i * 4096 + j] = true
-						joined[j * 4096 + i] = true
+						_join(i, j, joined)
+	edges.append_array(_second_ways(state, joined, court))
 	if OS.has_environment("HL_TIMES"):
 		print("  far ways: %d in the tree, %d sealed, %d passes, %d loops" % [dbg[0], dbg[1], dbg[2], edges.size() - dbg[0] + dbg[1] - dbg[2]])
 	for e in edges:
@@ -2526,6 +3039,43 @@ func _far_links() -> void:
 		m.links[m.links.size() - 1]["section"] = str(e[2])
 		if e[3]:
 			m.links[m.links.size() - 1]["far"] = true
+
+
+## (The small land) A place with one way in is a walk there and the same walk back: each gets a second way, to the
+## nearest place that one can be cut to. A named place stays as it is, and a dead end nothing can be joined to is left:
+## there the chests' plan has something waiting (loot_plan.gd). Returns the ways, noted but not yet cut.
+func _second_ways(state: PackedByteArray, joined: Dictionary, court: int) -> Array:
+	var out: Array = []
+	if form == FIRST:
+		return out
+	for i in m.pockets.size():
+		if state[i] != 1 or i == court or str(m.pockets[i]["site"]) != "" or bool(m.pockets[i]["gate"]):
+			continue
+		var near: Array = []
+		var ways_in := 0
+		for j in m.pockets.size():
+			if joined.has(i * 4096 + j):
+				ways_in += 1
+			elif j != i and state[j] == 1 and j != court and str(m.pockets[j]["site"]) == "" and p_at[i].distance_to(p_at[j]) <= SECOND_WAY:
+				near.append([p_at[i].distance_to(p_at[j]), j])
+		if ways_in > 1:
+			continue
+		near.sort()
+		for pair in near:
+			var j: int = pair[1]
+			if not _clear_of_keeps(p_at[i], p_at[j]) or (mini(i, j) < inner_n and not _clear_of_base(p_at[i], p_at[j])) or _crosses_far(i, j):
+				continue
+			out.append([i, j])
+			_join(i, j, joined)
+			break
+	return out
+
+
+## Notes a way from one place to another, both ways round.
+func _join(i: int, j: int, joined: Dictionary) -> void:
+	_edge_note(i, j)
+	joined[i * 4096 + j] = true
+	joined[j * 4096 + i] = true
 
 
 ## Is this point (tiles) in the section round that named place? (See SECTIONS. The checks ask it too.)

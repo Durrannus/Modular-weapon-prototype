@@ -12,6 +12,7 @@ const PlayerInput := preload("res://scripts/player_input.gd")
 const LandHelper := preload("res://scripts/highlands/land_helper.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const ForgeSpirit := preload("res://scripts/fx/forge_spirit.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -1758,12 +1759,12 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	var saved: Dictionary = m.changes()
 	_check(saved["regrow"] == [[key, float(m.regrow.get(key, -1.0))]], "the world save holds the wait (%s)" % str(saved["regrow"]))
 	# Saved and opened again: the wait is the same. A save from before this version has none: the wait starts on opening.
-	var again: LandMap = WorldGen.make(77)
+	var again: LandMap = WholeLand.make(77)["map"]
 	again.apply_changes(saved)
 	_check(again.regrow == m.regrow and not again.taken(key).is_empty(), "opened again, the land still waits for it")
 	var older := saved.duplicate()
 	older.erase("regrow")
-	var old: LandMap = WorldGen.make(77)
+	var old: LandMap = WholeLand.make(77)["map"]
 	_check(old.apply_changes(older) == 0 and old.regrow.is_empty(), "a save from before version 133 has no waits")
 	var t2 = Tools.new()
 	t2.map = old
@@ -1808,8 +1809,8 @@ func _regrow(g, pine: Dictionary, stump: Dictionary) -> void:
 	_check(not m.things.has(pine) and m.regrow.has(key), "while somebody is by it, it waits")
 	# Buried ore shows once you stand near it (version 133): the game looks four times a second.
 	var ore := Vector2i(-1, -1)
-	for y in range(m.mouth.y - 60, m.mouth.y + 60):
-		for x in range(m.mouth.x - 60, m.mouth.x + 60):
+	for y in range(m.region.position.y, m.region.end.y):
+		for x in range(m.region.position.x, m.region.end.x):
 			if ore.x < 0 and (m.kind(x, y) == LandMap.TIN or m.kind(x, y) == LandMap.COPPER) and not m.ore_shows(x, y) and m.walkable(x, y + 2):
 				ore = Vector2i(x, y)
 	_check(ore.x >= 0, "there is buried ore just behind a face")

@@ -30,11 +30,11 @@ const DY := [0, 0, 1, -1]
 const size := LandMap.SIZE
 
 
-static func _ring(at: Vector2, centre: Vector2) -> int:
+static func _ring(at: Vector2, centre: Vector2, ends: Array) -> int:
 	var d := at.distance_to(centre)
-	if d < WorldGen.RINGS[1]:
+	if d < float(ends[1]):
 		return 0
-	if d < WorldGen.RINGS[2]:
+	if d < float(ends[2]):
 		return 1
 	return 2
 
@@ -73,7 +73,7 @@ static func world(seed_value: int) -> Dictionary:
 	var by := [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
 	for c in chests:
 		var t: Vector2 = Vector2(c["tile"])
-		var r := _ring(t, centre)
+		var r := _ring(t, centre, map.rings)
 		all[r][0] += float(c["memory"])
 		if _by(near, t):
 			by[r][0] += float(c["memory"])
@@ -82,7 +82,7 @@ static func world(seed_value: int) -> Dictionary:
 		for mem in g["members"]:
 			m += float(Loot.ELITE_MEMORY) if bool(mem[1]) else float(Loot.MEMORY_FOR.get(str(mem[0]), 0))
 		var t: Vector2 = g["home"]
-		var r := _ring(t, centre)
+		var r := _ring(t, centre, map.rings)
 		all[r][1] += m
 		if _by(near, t):
 			by[r][1] += m
@@ -91,7 +91,7 @@ static func world(seed_value: int) -> Dictionary:
 			var k := map.kinds[y * size + x]
 			if k == LandMap.TIN or k == LandMap.COPPER:
 				var t := Vector2(x, y)
-				var r := _ring(t, centre)
+				var r := _ring(t, centre, map.rings)
 				all[r][2] += 1.0
 				if _by(near, t):
 					by[r][2] += 1.0

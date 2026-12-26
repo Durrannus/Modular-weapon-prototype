@@ -16,6 +16,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -142,7 +143,7 @@ func _rules_alone() -> void:
 
 ## The land as the Highlands makes it, up to the stations.
 func _made(seed_value: int) -> Dictionary:
-	var map: LandMap = WorldGen.make(seed_value)
+	var map: LandMap = WholeLand.make(seed_value)["map"]
 	var groups := FoePlan.make(map)
 	var chests := LootPlan.make(map, groups)
 	var folk := FolkPlan.make(map, groups, chests)
@@ -225,16 +226,21 @@ func _where() -> void:
 ## ground its yard had. A new world like it has all three (version 147); a world begun before then keeps its two.
 func _further_out() -> void:
 	var got := {}
-	for how in ["new", "older", "again"]:
+	var lay := 0
+	for how in ["new", "older", "since", "again"]:
 		var g = Highlands.new()
 		g.inputs = [PlayerInput.make("script")]
 		g.world_seed = LEAN
 		if how == "older":
 			g.world_save = {"seed": LEAN, "land": WorldGen.GEN}
-		elif how == "again":
+		elif how == "since":                 # (from between versions 147 and 167: that same land, and the third is made)
 			g.world_save = {"seed": LEAN, "land": WorldGen.GEN, "stations": Stations.RULE}
+		elif how == "again":
+			g.world_save = {"seed": LEAN, "land": WorldGen.GEN, "stations": Stations.RULE, "form": WorldGen.NEWEST, "lay": lay}
 		g.begin()
 		g.lay_land()
+		if how == "new":
+			lay = g.map_lay
 		var at := {}
 		for s in g.station_spots:
 			at[str(s["kind"])] = s["tile"]
@@ -256,8 +262,8 @@ func _further_out() -> void:
 	_check((got["older"] as Dictionary).size() == 2 and not got["older"].has("anvil"), "a world begun before version 147 keeps the two it had (%s)" % str(got["older"]))
 	var same := true
 	for kind in got["older"]:
-		same = same and got["older"][kind] == got["new"].get(kind)
-	_check(same, "and those stand where a new world's do")
+		same = same and got["older"][kind] == got["since"].get(kind)
+	_check(same and (got["since"] as Dictionary).size() == 3, "and those stand where the three of a later world on that land do")
 	_check(got["again"] == got["new"], "a new world opened again has its three where they were")
 
 

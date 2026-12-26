@@ -7,6 +7,7 @@ extends SceneTree
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const NearHome := preload("res://scripts/highlands/near_home.gd")
 const Landing := preload("res://scripts/highlands/landing.gd")
@@ -45,7 +46,7 @@ func _frames(n: int) -> void:
 func _lands() -> void:
 	var few := 0
 	for k in 16:
-		var m: LandMap = WorldGen.make(1000 + k * 7919)
+		var m: LandMap = WholeLand.make(1000 + k * 7919)["map"]
 		var before := NearHome.trees_near(m, NearHome.round_home(m))
 		few += 1 if before < NearHome.TREES else 0
 		var ground := m.things.duplicate()
@@ -59,7 +60,7 @@ func _lands() -> void:
 		for t in list:
 			var at := Vector2(t[1], t[2]) / 16.0
 			var on := Vector2i(at.floor())
-			if at.distance_to(Vector2(m.mouth)) < NearHome.FROM - 1.0 or not NearHome._moor(m, on, true):
+			if at.distance_to(Vector2(m.mouth)) < NearHome.FROM - 1.0 or not NearHome._moor(m, on, 2):
 				wrong.append(t)
 			elif ground.any(func(o): return Vector2(o["x"], o["y"]).distance_to(Vector2(t[1], t[2])) < 1.5 * 16.0):
 				wrong.append(t)
@@ -114,7 +115,7 @@ func _worlds() -> void:
 	older.erase("home_trees")
 	older.erase("gone")
 	g = await _open(older)
-	var plain: LandMap = WorldGen.make(424242)
+	var plain: LandMap = WholeLand.make(424242)["map"]
 	_check(g.home_trees.is_empty() and NearHome.trees_near(g.map, NearHome.round_home(g.map)) == NearHome.trees_near(plain, NearHome.round_home(plain)), "an older world keeps the trees it had")
 	save = JSON.parse_string(JSON.stringify(g._world_now()))
 	await _leave(g)

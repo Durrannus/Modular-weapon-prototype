@@ -41,6 +41,11 @@ var base_r := Vector2.ZERO       # its half width and half height
 var mouth := Vector2i(MID, MID)  # the rock tile the cave mouth is set into; its feet are at this tile's bottom edge
 var spawn := Vector2.ZERO        # where players first stand, in tiles
 var turn := 0.0                  # how far the seed turned the compass (radians)
+const FIRST := 1
+var form := FIRST                # which form the land was made in (WorldGen.FORMS: 1 the first, wide one, 2 the smaller one) ...
+var rings: Array = [24.0, 106.0, 204.0, 298.0]   # ... and where its rings end, tiles from the cave (WorldGen.RINGS)
+var main_ways := {}             # (the smaller form) named place -> the tiles down the middle of the main way to it, from the cave out
+var signs := {}                 # (the smaller form) tile -> the named place whose sign lies there, beside the main way to it
 var region := Rect2i()           # the part of the map that has anything but solid rock in it
 ## Ore, as the seams that run through the rock: one entry for every cluster of tin or copper tiles that touch (corners
 ## included): {kind: Veins.TIN or Veins.COPPER, cells: [Vector2i tiles], px: {Vector2i art pixel -> what it is},
@@ -196,6 +201,8 @@ func frozen(same = null) -> RefCounted:
 	f.spawn = spawn
 	f.turn = turn
 	f.region = region
+	f.form = form
+	f.rings = rings
 	f.copper_from = copper_from
 	f.age = age
 	f.picked = picked                         # (only ever swapped for a new one: pick(), grow_back())

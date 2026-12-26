@@ -13,6 +13,8 @@ const Words := preload("res://scripts/fx/words.gd")
 const ArrowScript := preload("res://scripts/arrow.gd")
 const Art := preload("res://scripts/art.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -738,7 +740,7 @@ func _finds() -> void:
 	var by_place := 0
 	var clear := 0
 	for seed_value in [13, 25, 52, 72, 4242]:
-		var map := WorldGen.make(seed_value)
+		var map: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(map)
 		var chests := LootPlan.make(map, groups)
 		var folk := FolkPlan.make(map, groups, chests)

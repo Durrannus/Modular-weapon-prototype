@@ -36,6 +36,8 @@ func _run() -> void:
 	# World, and the two sides of what was shut there until now: a boulder in 500500 and 73, the caravan's cart in 41 and
 	# 909090 (from the scan of 26 lands).
 	await _walked(793879, [])
+	# (Those spots are on the first form of the land, which a world saved before version 168 keeps.)
+	await _walked(500500, [])
 	await _walked(500500, [Vector2i(278, 269), Vector2i(280, 280)])
 	await _walked(73, [Vector2i(622, 535), Vector2i(621, 526)])
 	await _walked(41, [Vector2i(466, 417), Vector2i(453, 417)])
@@ -74,6 +76,8 @@ func _walked(seed_value: int, ends: Array) -> void:
 	var g = Highlands.new()
 	g.inputs = [PlayerInput.make("script")]
 	g.world_seed = seed_value
+	if not ends.is_empty():
+		g.world_save = {"seed": seed_value, "land": WorldGen.GEN}
 	g.with_foes = true
 	g.welcome = false
 	g.with_events = false

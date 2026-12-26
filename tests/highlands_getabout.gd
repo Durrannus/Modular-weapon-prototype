@@ -448,8 +448,10 @@ func _stones() -> void:
 ## cairn). Asked of what really stands on the land and is drawn, not of landing.gd's own sums.
 func _landing() -> void:
 	var moved := 0
-	for s in [WORLD, 101, 777]:
-		var g = _game(s, 3)
+	# (The first form's Cairn Field is where it was seen, so world WORLD is asked in both.)
+	for one in [[WORLD, {"seed": WORLD, "land": Highlands.WorldGen.GEN}], [WORLD, {}], [101, {}], [777, {}]]:
+		var s: int = one[0]
+		var g = _game(s, 3, one[1])
 		await _frames(4)
 		var folk = g.folk
 		var ends: Array = [["the forge", folk.forge_spot()]]
@@ -478,7 +480,7 @@ func _landing() -> void:
 				_check(bad.is_empty() and far <= Landing.REACH and apart >= Landing.APART - 0.2, "land %d, %s: %d land%s in the open beside it, %.1f tiles off at most%s" % [s, e[0], n, "s" if n == 1 else "", far / T, "" if bad.is_empty() else " (%s)" % str(bad)])
 			if not old.is_empty():
 				moved += 1
-		if s == WORLD:
+		if not one[1].is_empty():
 			# The journey itself, and the words by the stone not drawn while the land is still dark.
 			var cairns = g.waystones.by_id("cairns")
 			if cairns != null:

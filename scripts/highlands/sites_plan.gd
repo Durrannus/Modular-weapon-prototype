@@ -39,6 +39,8 @@ const TREES := 2                     # a woodcutter works where there are trees:
 const TREES_IN := 8.0                # ... within this many tiles
 const GOATS_IN := 60.0               # a hunter's hide lies within this of where goats graze (tiles)
 const LOOSE := ["boulder_", "gorse_", "bracken_", "juniper_", "reeds_", "cotton_", "bones", "stump"]      # what can be swept off its ground
+const CLOSER := 24.0                 # on the smaller form, where fewer than two of a kind found room: this near each other will do, ...
+const LESS_ROOMY := 3.0              # ... in open places this wide and deep to the middle
 const TRIES := 70                   # spots tried in each of the land's open places
 const ROOMY := 4.0                  # ... that is at least this wide and deep to its middle (tiles)
 const RUN := 6                       # the ground goes on at least this far each way (a rockslide only shuts narrower ways)
@@ -73,6 +75,9 @@ static func make(map: LandMap, chest_plan: Array, foe_groups: Array, taken: Arra
 	_streams(g, plan)
 	for kind in KINDS:
 		_sites(g, plan, kind)
+	if map.form != LandMap.FIRST:
+		for kind in KINDS:
+			_sites(g, plan, kind, true)
 	return plan
 
 
@@ -177,18 +182,20 @@ static func _in_place(p: Dictionary, rng: RandomNumberGenerator) -> Vector2i:
 	return Vector2i((at + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * Vector2(float(p["rx"]), float(p["ry"]))).floor())
 
 
-static func _sites(g: Dictionary, plan: Dictionary, kind: String) -> void:
+## The two or three of a kind. `again`: a second look for the second one, where the first look found less.
+static func _sites(g: Dictionary, plan: Dictionary, kind: String, again := false) -> void:
 	var map: LandMap = g["map"]
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([map.seed_value, "a small site", kind])
-	var want := 2 + rng.randi() % 2
-	var got: Array = []
+	rng.seed = hash([map.seed_value, "a small site", kind, "again"] if again else [map.seed_value, "a small site", kind])
+	var want := 2 if again else 2 + rng.randi() % 2
+	var apart := CLOSER if again else APART_KIND
+	var got: Array = (plan["sites"] as Array).filter(func(s): return s["kind"] == kind).map(func(s): return s["tile"])
 	var mid := Vector2(map.mouth)
-	for p in _places(g, rng):
+	for p in _places(g, rng, LESS_ROOMY if again else ROOMY):
 		if got.size() >= want:
 			break
 		var middle: Vector2 = p["at"]
-		if middle.distance_to(mid) < FROM[kind] or got.any(func(o): return Vector2(o).distance_to(middle) < APART_KIND):
+		if middle.distance_to(mid) < FROM[kind] or got.any(func(o): return Vector2(o).distance_to(middle) < apart):
 			continue
 		if kind == "hide" and not (g["goats"] as Array).any(func(h): return h.distance_to(middle) < GOATS_IN):
 			continue
@@ -201,7 +208,7 @@ static func _sites(g: Dictionary, plan: Dictionary, kind: String) -> void:
 				continue
 			if kind == "hide" and (g["moor"] as Array).any(func(h): return _turned(PEN, t, flip).has_point(h)):
 				continue                 # (nobody else's home is inside the pen)
-			if kind == "shelter" and _trees(map, t) < TREES or kind == "cart" and not _on_track(map, t):
+			if kind == "shelter" and _trees(map, t, 14.0 if again else TREES_IN) < TREES or kind == "cart" and not _on_track(map, t):
 				continue
 			if not PagesPlan._open_ground(map, t):
 				continue

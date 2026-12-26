@@ -272,7 +272,7 @@ def mouths(preview):
         out.convert("RGB").resize((sheet.width * 2, sheet.height * 2), 0).save(f"{preview}/den_mouth.png")
 
 
-def ribcage():
+def rib_cage():
     """What is left of something big: a spine along the ground and the ribs standing out of it, seen from above."""
     im = Image.new("RGBA", (54, 34))
     d = ImageDraw.Draw(im)
@@ -290,7 +290,12 @@ def ribcage():
         d.arc((x - 4, 17, x + 5, 19 + tall), 285, 80, fill=BONE[0])
         d.arc((x - 5, 17, x + 4, 19 + tall), 285, 70, fill=BONE[1])
     long_bone(d, 40, 26, 49, 29)
-    return settle(outlined(im, (46, 41, 46, 255)), 31, 3)
+    return outlined(im, (46, 41, 46, 255))
+
+
+def ribcage():
+    """The same, set into the tunnels' floor."""
+    return settle(rib_cage(), 31, 3)
 
 
 def stag():

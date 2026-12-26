@@ -265,7 +265,7 @@ func _grow_in(n: Piece, name: String, foot: Vector2) -> void:
 	var o: Array = book["pieces"][name]["foot"]
 	img = img.get_region(Rect2i(b[0], b[1], b[2], b[3]))
 	img.convert(Image.FORMAT_RGBA8)
-	var f := PaintedLand.feet_for(img, Vector2i(o[0], o[1]), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff)
+	var f := PaintedLand.feet_for(img, Vector2i(o[0], o[1]), (int(foot.x) * 7 + int(foot.y) * 13) & 0xffff, false, map, foot / PX)
 	if f.is_empty():
 		return
 	var s := Sprite2D.new()

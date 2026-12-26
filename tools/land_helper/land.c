@@ -164,9 +164,9 @@ static int rim_lit(const uint8_t *O, const uint8_t *F, int i) {
 
 /* Everything one chunk needs while it is worked out: too much for a thread's stack. */
 typedef struct {
-	uint8_t RK[NT], NR[NT], MP[NT], MY[NT], MF[NT], MO[NT], MS[NT], MC[NT], MT[NT], MW[NT];
+	uint8_t RK[NT], NR[NT], MY[NT], MF[NT], MO[NT], MS[NT], MC[NT], MT[NT], MW[NT];
 	uint8_t CA[RTW * RTH], TC[RTW * RTH];
-	float buf[T * T], buf2[T * T], bufs[T * T], other[T * T], scree[T * T], hx[T * 5];
+	float buf[T * T], bufs[T * T], other[T * T], scree[T * T], hx[T * 5];
 	int32_t RUN[N], UPA[N], FOOTA[N];
 	uint8_t F[N], TDA[N], SDA[N], D[N], G[N];
 	int32_t ends[RH * (RW / 14 + 1) * 2][4];
@@ -176,12 +176,99 @@ typedef struct {
 /* The job's places (land_helper.gd `_job` lays them out in this order). */
 enum { J_INTS, J_NUMS, J_KG, J_DP, J_NA, J_NB, J_NC, J_GRASS_A, J_GRASS_B, J_GRASS_C, J_EARTH, J_FLOOR, J_FACE, J_FOOT,
 	J_TOP_G, J_TOP_C, J_TOP_T, J_GREY_L, J_ORE0, J_ORE1, J_WATER,
-	J_SNOW, J_TOP_S, J_BAY, J_KK, J_W15, J_W13, J_W16, J_W12, J_W10, J_W8, J_OUT, J_FL, J_SN, J_O, J_FY0, J_GLOW, J_ALL };
+	J_SNOW, J_TOP_S, J_BAY, J_KK, J_W15, J_W20, J_W12, J_W10, J_W8, J_TUFT, J_WEAR, J_SLUSH, J_OUT, J_FL, J_SN, J_O, J_FY0, J_GLOW, J_ALL };
 /* The whole numbers, and the others. */
 enum { I_OX, I_OY, I_X0, I_SNOWY, I_POND, I_BLACK_LAID, I_WATER, I_ROCK, I_TIN, I_COPPER, I_PATH, I_YARD, I_FLOOR, I_SCREE, I_ALL };
 /* After them: how many boxes base building lays (build_paint.gd `squares`), then x, y, w, h and 1 open or 0 rock each. */
-enum { A_OPEN, A_HVAR, A_ORE, A_PATH, A_FLOOR, A_RAG, A_SCREE, A_WOB, A_REACH, A_DITHER, A_WORN, A_WATER_WOB,
-	A_PATH_S, A_CORE_S = A_PATH_S + 3, A_ALL = A_CORE_S + 3 };
+enum { A_OPEN, A_HVAR, A_ORE, A_FLOOR, A_RAG, A_SCREE, A_WOB, A_REACH, A_DITHER, A_WORN, A_WATER_WOB,
+	A_WAY_T, A_WAY_K, A_WAY_LO, A_WAY_LO2, A_WAY_MID, A_WAY_FROM, A_WAY_RUT,
+	A_SNOW_LO, A_SNOW_MID, A_SNOW_FROM, A_ALL };
+
+/* The worn way (painted_land.gd `_way`), one tile of it. */
+static void way(const float *f_, const uint8_t *O, uint8_t *FL, const uint8_t *SN, uint8_t *out, int64_t ox, int64_t oy, int tx, int ty,
+		const uint8_t *earth, const uint8_t *tuft, const uint8_t *wear, const uint8_t *slush, const float *bay, const double *A) {
+	static const double TONE[9] = { 1.0, 0.80, 0.88, 0.96, 1.04, 1.11, 1.17, 1.22, 1.22 };
+	const double t = A[A_WAY_T], k = A[A_WAY_K], a_lo = A[A_WAY_LO], a_lo2 = A[A_WAY_LO2], a_mid = A[A_WAY_MID], a_from = A[A_WAY_FROM];
+	const int ruts = A[A_WAY_RUT] > 0.5;
+	const double s_lo = A[A_SNOW_LO], s_mid = A[A_SNOW_MID], s_from = A[A_SNOW_FROM];
+	for (int v = 0; v < T; v++) {
+		int y = ty * T + v;
+		int64_t wy = oy + y;
+		int ri = (y + PL) * RW + PL + tx * T;
+		for (int u = 0; u < T; u++) {
+			double f = f_[v * T + u];
+			if (f < 0.01 || O[ri + u] == 0)
+				continue;
+			int x = tx * T + u;
+			int64_t wx = ox + x;
+			int64_t q3 = (((wy & 511) << 9) | (wx & 511)) * 4;
+			double lo = ((double)wear[q3] + (double)wear[(((((wy * 5) >> 3) + 97) & 511) << 9 | ((((wx * 5) >> 3) + 31) & 511)) * 4]) / 510.0;
+			double lo2 = (double)wear[q3 + 1] / 255.0;
+			double g = minf(1.0, f * 2.2);
+			int i = y * PX + x;
+			const int in_snow = SN && SN[i] == 1;
+			double base = f * 1.18 + (lo - 0.5) * (in_snow ? s_lo : a_lo) * g;
+			double mid = 0.0;
+			if (f > 0.80)
+				mid = clampf((f - 0.80) / 0.12, 0.0, 1.0) * clampf((lo2 - (in_snow ? s_from : a_from)) * 6.0, 0.0, 1.0) * (in_snow ? s_mid : a_mid);
+			uint8_t *o = out + i * 4;
+			double b = bay[((wy & 3) << 2) | (wx & 3)];
+			if (in_snow) {
+				double ws = base + (lo2 - 0.5) * 0.14 * g - mid * 0.45;
+				double l = (double)slush[q3 + 3] / 255.0 - 0.5;
+				double up = (double)slush[((((wy - 1) & 511) << 9) | (wx & 511)) * 4 + 3] / 255.0 - 0.5;
+				if (ws > 0.80 + l * 0.44) {
+					double m = ws > 0.80 + up * 0.44 ? 1.0 : 0.8;
+					FL[i] = 1;
+					o[0] = (uint8_t)(int64_t)(((double)earth[q3] * 0.66 + 14.0) * m);
+					o[1] = (uint8_t)(int64_t)(((double)earth[q3 + 1] * 0.71 + 15.0) * m);
+					o[2] = (uint8_t)(int64_t)(((double)earth[q3 + 2] * 0.80 + 17.0) * m);
+				} else if (ws > 0.44 + l * 0.52) {
+					double m = ws > 0.44 + up * 0.52 ? 1.0 : 0.9;
+					FL[i] = 1;
+					o[0] = (uint8_t)(int64_t)(((double)slush[q3] * 0.62 + (double)o[0] * 0.334) * m);
+					o[1] = (uint8_t)(int64_t)(((double)slush[q3 + 1] * 0.62 + (double)o[1] * 0.342) * m);
+					o[2] = (uint8_t)(int64_t)(((double)slush[q3 + 2] * 0.62 + (double)o[2] * 0.353) * m);
+				} else {
+					double n = floor(clampf((ws - 0.12) / 0.4, 0.0, 1.0) * 4.0 + b) / 4.0;
+					o[0] = (uint8_t)(int64_t)((double)o[0] * (1.0 - 0.17 * n));
+					o[1] = (uint8_t)(int64_t)((double)o[1] * (1.0 - 0.14 * n));
+					o[2] = (uint8_t)(int64_t)((double)o[2] * (1.0 - 0.09 * n));
+				}
+				continue;
+			}
+			double w = base + (lo2 - 0.5) * a_lo2 * g - mid;
+			if (w <= 0.05)
+				continue;
+			double p = (double)tuft[q3 + 3] / 255.0;
+			if (w > t + (p - 0.5) * k) {
+				double m = w > t + ((double)wear[q3 + 2] / 255.0 - 0.5) * k ? 1.0 : 0.74;
+				FL[i] = 1;
+				if (ruts && f > 0.62 && f < 0.95 && lo > 0.46 + 0.16 * p) {
+					double r = (f - 0.80 + (lo2 - 0.5) * 0.06) / minf(0.045, (lo - 0.46) * 0.28);
+					if (r > -1.0 && r < 1.0)
+						m *= r > 0.1 ? 0.76 : 0.86;
+					else if (r <= -1.0 && r > -1.7)
+						m *= 1.08;
+				}
+				for (int c = 0; c < 3; c++) {
+					int64_t e = (int64_t)((double)earth[q3 + c] * m);
+					o[c] = (uint8_t)(e < 255 ? e : 255);
+				}
+				continue;
+			}
+			double n = floor(clampf((w - 0.02) / (t + 0.10), 0.0, 1.0) * 5.0 + b) / 5.0 * 0.5;
+			double m = 1.0 - 0.1 * n;
+			if (tuft[q3] > 0 && (w - t + 0.95 * k) / (0.45 * k) > b)
+				m *= TONE[tuft[q3] / 30];
+			static const double WORN_TO[3] = { 124.0, 115.0, 76.0 };
+			for (int c = 0; c < 3; c++) {
+				int64_t e = (int64_t)(((double)o[c] * (1.0 - n) + WORN_TO[c] * n) * m);
+				o[c] = (uint8_t)(e < 255 ? e : 255);
+			}
+		}
+	}
+}
 
 /* The ore of the tile a face hangs from (painted_land.gd `_ore_of`). */
 static int ore_of(const uint8_t *KG, const uint8_t *RK, const int64_t *I, int ftp, int rx) {
@@ -209,11 +296,12 @@ static int64_t land(const void *job) {
 	const uint8_t *earth = rd(job, J_EARTH), *floor_ = rd(job, J_FLOOR), *fc = rd(job, J_FACE), *foot = rd(job, J_FOOT);
 	const uint8_t *top_g = rd(job, J_TOP_G), *top_c = rd(job, J_TOP_C), *top_t = rd(job, J_TOP_T), *gl = rd(job, J_GREY_L);
 	const uint8_t *ore_face[2] = { rd(job, J_ORE0), rd(job, J_ORE1) };
+	const uint8_t *tuft = rd(job, J_TUFT), *wear = rd(job, J_WEAR), *slush = rd(job, J_SLUSH);
 	const float *bay = fl(job, J_BAY), *KK = fl(job, J_KK);
-	const float *w15 = fl(job, J_W15), *w13 = fl(job, J_W13), *w16 = fl(job, J_W16), *w12 = fl(job, J_W12), *w10 = fl(job, J_W10), *w8 = fl(job, J_W8);
+	const float *w15 = fl(job, J_W15), *w20 = fl(job, J_W20), *w12 = fl(job, J_W12), *w10 = fl(job, J_W10), *w8 = fl(job, J_W8);
 	uint8_t *out = wr(job, J_OUT), *FL = wr(job, J_FL), *O = wr(job, J_O), *FY0 = wr(job, J_FY0), *GLOW = wr(job, J_GLOW);
 	if (!I || !A || !KG || !nA || !nB || !nC || !earth || !floor_ || !fc || !foot || !top_g || !top_c || !top_t || !gl || !bay || !KK ||
-			!w15 || !w13 || !w16 || !w12 || !w10 || !w8 || !out || !FL || !O || !FY0 || !GLOW)
+			!w15 || !w20 || !tuft || !wear || !slush || !w12 || !w10 || !w8 || !out || !FL || !O || !FY0 || !GLOW)
 		return -1;
 	for (int i = 0; i < 4; i++)
 		if ((i < 2 && !ore_face[i]) || (i < 3 && !grass[i]))
@@ -241,15 +329,14 @@ static int64_t land(const void *job) {
 		return -1;
 	uint8_t *RK = W->RK, *CA = W->CA, *TC = W->TC, *F = W->F, *TDA = W->TDA, *SDA = W->SDA, *D = W->D, *G = W->G;
 	int32_t *RUN = W->RUN, *UPA = W->UPA, *FOOTA = W->FOOTA;
-	float *buf = W->buf, *buf2 = W->buf2, *hx = W->hx;
+	float *buf = W->buf, *hx = W->hx;
 	int n_ore = 0, n_water = 0;
 	for (int g = 0; g < NT; g++) {
 		int k = KG[g];
 		int r = k == I[I_ROCK] || k == I[I_TIN] || k == I[I_COPPER];
 		RK[g] = r;
 		W->NR[g] = !r;
-		W->MP[g] = k == I[I_PATH];
-		W->MY[g] = k == I[I_YARD];
+		W->MY[g] = k == I[I_YARD] || k == I[I_PATH];     /* (the ways and the yard are one worn ground) */
 		W->MF[g] = k == I[I_FLOOR];
 		W->MO[g] = !r && k != I[I_FLOOR];
 		W->MS[g] = k == I[I_SCREE];
@@ -591,12 +678,12 @@ static int64_t land(const void *job) {
 	for (int ty = 0; ty < CH; ty++)
 		for (int tx = 0; tx < CH; tx++) {
 			int gi = tx + TPL, gj = ty + TPL;
-			int near_p = around(W->MP, gi, gj) + around(W->MY, gi, gj) > 0, near_f = around(W->MF, gi, gj) > 0, near_s = around(W->MS, gi, gj) > 0;
+			int near_p = around(W->MY, gi, gj) > 0, near_f = around(W->MF, gi, gj) > 0, near_s = around(W->MS, gi, gj) > 0;
 			if (!(near_p || near_f || near_s))
 				continue;
 			if (near_p) {
-				blur(W->MP, w13, gi, gj, buf, hx);
-				blur(W->MY, w16, gi, gj, buf2, hx);
+				blur(W->MY, w20, gi, gj, buf, hx);
+				way(buf, O, FL, snowy ? SN : NULL, out, ox, oy, tx, ty, earth, tuft, wear, slush, bay, A);
 			}
 			if (near_f) {
 				blur(W->MF, w10, gi, gj, bufs, hx);
@@ -619,26 +706,8 @@ static int64_t land(const void *job) {
 					const uint8_t *e = earth + ((((wy + 211) & 511) << 9) | ((wx + 37) & 511)) * 4;
 					int sn = snowy && SN[y * PX + x] == 1;
 					int path = 0, flr = 0;
-					if (near_p) {
-						double pa = (double)buf[v * T + u] * 1.35 + (double)buf2[v * T + u] * 0.9 + (double)((int)nA[ni + 2] - 128) * A[A_PATH];
-						if (pa > 0.5 + (b - 0.5) * 0.35) {
-							path = 1;
-							FL[y * PX + x] = 1;
-							if (sn) {
-								if (pa > 0.86 + (b - 0.5) * 0.4) {
-									for (int c = 0; c < 3; c++)
-										o[c] = (uint8_t)(int64_t)((double)e[c] * A[A_CORE_S + c]);
-								} else {
-									const uint8_t *s = snow + ((((wy + 60) & 511) << 9) | ((wx + 100) & 511)) * 4;
-									for (int c = 0; c < 3; c++)
-										o[c] = (uint8_t)(int64_t)((double)s[c] * A[A_PATH_S + c]);
-								}
-							} else
-								memcpy(o, e, 3);
-						} else if (pa > 0.3 && b < 0.5)
-							for (int c = 0; c < 3; c++)
-								o[c] = (uint8_t)(int64_t)(o[c] * 0.9);
-					}
+					if (near_p)
+						path = FL[y * PX + x] == 1;
 					if (near_f) {
 						double ot = other[v * T + u];
 						double by = clampf(minf(ot, bufs[v * T + u]) * 4.0, 0.0, 1.0);

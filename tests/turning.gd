@@ -66,7 +66,7 @@ func _open_spot() -> Vector2:
 	for r in range(4, 90):
 		for k in range(-r, r + 1):
 			for at in [home + Vector2i(k, r), home + Vector2i(k, -r), home + Vector2i(r, k), home + Vector2i(-r, k)]:
-				if _clear(at, taken):
+				if _clear(at, taken) and _bare(at):
 					return Vector2(at) * 32.0 + Vector2(16, 16)
 	_check(false, "(there is open ground)")
 	return first
@@ -78,6 +78,18 @@ func _clear(at: Vector2i, taken: Dictionary) -> bool:
 			if not g.map.walkable(at.x + x, at.y + y) or taken.has(at + Vector2i(x, y)):
 				return false
 	return true
+
+
+## Nothing solid there that isn't one of the land's own things either (what a place has put down, an animal).
+func _bare(at: Vector2i) -> bool:
+	var box := RectangleShape2D.new()
+	box.size = Vector2(180, 180)
+	var ask := PhysicsShapeQueryParameters2D.new()
+	ask.shape = box
+	ask.transform = Transform2D(0.0, Vector2(at) * 32.0 + Vector2(16, 16))
+	ask.collision_mask = p.collision_mask
+	ask.exclude = [p.get_rid()]
+	return p.get_world_2d().direct_space_state.intersect_shape(ask, 1).is_empty()
 
 
 func _stand(at: Vector2) -> void:

@@ -72,12 +72,14 @@ static func trees(map: LandMap, spoken: Array) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([map.seed_value, "trees near the cave"])
 	var want := TREES + rng.randi() % 3 - have
-	for tight in [false, true]:            # (a cave with little open ground round it: closer to the ways and the rock)
+	# (A cave with little open ground round it: closer to the ways and the rock; then, on the smaller land with its wide
+	# main ways, right beside a path, the crown over it.)
+	for tight: int in ([0, 1] if map.form == LandMap.FIRST else [0, 1, 2]):
 		var spots := _spots(map, seen, spoken, tight)
 		var groves: Array = []
 		var stood: Array = out.map(func(t): return Vector2(t[1], t[2]) / 16.0)
 		while out.size() < want:
-			var firsts: Array = spots.filter(func(s): return groves.all(func(o): return Vector2(s - o).length() >= (GROVES_APART if not tight else 3.0)) \
+			var firsts: Array = spots.filter(func(s): return groves.all(func(o): return Vector2(s - o).length() >= (GROVES_APART if tight == 0 else 3.0)) \
 				and stood.all(func(o): return (Vector2(s) + Vector2(0.5, 0.7)).distance_to(o) >= ROOM))
 			if firsts.is_empty():
 				break
@@ -103,7 +105,7 @@ static func trees(map: LandMap, spoken: Array) -> Array:
 
 ## Where one can stand: moor all round it, off the ways between the open places and clear of their middles, of what
 ## stands and of what is spoken for.
-static func _spots(map: LandMap, seen: Dictionary, spoken: Array, tight: bool) -> Array:
+static func _spots(map: LandMap, seen: Dictionary, spoken: Array, tight: int) -> Array:
 	var mouth := Vector2(map.mouth)
 	var near := func(at: Vector2) -> bool: return at.distance_to(mouth) <= WITHIN + 8.0
 	var things: Array = map.things.map(func(t): return Vector2(t["x"], t["y"]) / 16.0).filter(near)
@@ -118,7 +120,7 @@ static func _spots(map: LandMap, seen: Dictionary, spoken: Array, tight: bool) -
 			if Geometry2D.get_closest_point_to_segment(mouth, middles[a], middles[b]).distance_to(mouth) <= WITHIN + 4.0:
 				ways.append([middles[a], middles[b]])
 	middles = middles.filter(near)
-	var off := 1.2 if tight else 2.0
+	var off: float = [2.0, 1.2, 0.0][tight]
 	var out: Array = []
 	for t: Vector2i in seen:
 		var here := Vector2(t) + Vector2(0.5, 0.7)
@@ -134,9 +136,10 @@ static func _spots(map: LandMap, seen: Dictionary, spoken: Array, tight: bool) -
 	return out
 
 
-## Grass, scrub or heath on it and all round it; no path, yard or water a tree's crown would hang over.
-static func _moor(map: LandMap, t: Vector2i, tight: bool) -> bool:
-	for j in range(-2 if tight else -3, 2):
+## Grass, scrub or heath on it and all round it; no path, yard or water a tree's crown would hang over (tight 2: over a
+## path it may).
+static func _moor(map: LandMap, t: Vector2i, tight: int) -> bool:
+	for j in range([-3, -2, 0][tight], 2):
 		for i in range(-1, 2):
 			if not map.inside(t.x + i, t.y + j):
 				return false

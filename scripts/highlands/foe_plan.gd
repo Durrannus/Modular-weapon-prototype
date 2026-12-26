@@ -317,7 +317,7 @@ static func _elites(map: LandMap, out: Array, rng: RandomNumberGenerator, cave: 
 	if not map.sites.has("roost"):
 		bands.append([["slinger", true], ["slinger", false], ["slinger", false]])
 	if map.sites.has("scrapyard"):
-		from = WorldGen.RINGS[2] + 10.0
+		from = float(map.rings[2]) + (10.0 if map.form == WorldGen.FIRST else 0.0)
 	bands.append([["shaman", true], ["scrap_brute", false], ["goblin", false], ["slinger", false]])
 	for band in bands:
 		var start := rng.randi()

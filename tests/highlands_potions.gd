@@ -309,7 +309,9 @@ func _moss() -> void:
 	var near := Vector2(all[0]["x"], all[0]["y"]).distance_to(home) / 16.0
 	_check(near < 60.0, "the nearest grows %d tiles from the cave" % roundi(near))
 	var bag: Bag = g.tools.bag_of(0)
-	var m: Dictionary = all[0]
+	# (one that lies by itself: with another in reach the second blow rightly takes that)
+	var alone := all.filter(func(x): return all.all(func(y): return x == y or Vector2(x["x"], x["y"]).distance_to(Vector2(y["x"], y["y"])) > 60.0))
+	var m: Dictionary = alone[0]
 	var foot := Vector2(m["x"], m["y"]) * 2.0
 	_put_at(g, 0, foot + Vector2(-26, -4))
 	b._show_moss()

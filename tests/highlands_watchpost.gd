@@ -10,6 +10,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FolkPlan := preload("res://scripts/highlands/folk_plan.gd")
@@ -150,7 +151,7 @@ func _plans() -> void:
 	var n := {"ruin": 0, "same": 0, "way": 0, "inside": 0, "clear": 0, "camp": 0, "cellar": 0, "sealed": 0, "locked": 0, "wider": 0, "old": 0, "away": 0, "quarry": 0, "seen": 0, "door": 0}
 	var words := ""
 	for seed_value in SEEDS:
-		var m := WorldGen.make(seed_value)
+		var m: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(m)
 		var chests := LootPlan.make(m, groups)
 		var folk := FolkPlan.make(m, groups, chests)
@@ -235,7 +236,7 @@ func _plans() -> void:
 # --- The caravan by day, and leaving at dark ----------------------------------------------------------------
 
 func _day() -> void:
-	var m := WorldGen.make(WORLD)
+	var m: LandMap = WholeLand.make(WORLD)["map"]
 	var groups := FoePlan.make(m)
 	var horns := {}
 	for grp in groups:

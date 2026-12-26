@@ -19,6 +19,7 @@ const LandMap := preload("res://scripts/highlands/land_map.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const Nav := preload("res://scripts/highlands/nav.gd")
@@ -131,7 +132,7 @@ func _where() -> void:
 	var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
 	var totals := {}
 	for sv in SEEDS:
-		var map: LandMap = WorldGen.make(sv)
+		var map: LandMap = WholeLand.make(sv)["map"]
 		var plan := FoePlan.make(map)
 		var yard: Vector2 = map.sites["scrapyard"]["at"]
 		var snow := Snow.centre(map)
@@ -403,6 +404,10 @@ func _nearest(foes, from: Vector2, kind: String) -> Dictionary:
 	for gr in foes.plan:
 		if str(gr["what"]) != "wildlife" or str(gr["members"][0][0]) != kind:
 			continue
+		# (Not one with others of the moor's where the player will stand: a capercaillie put up there puts these up too.)
+		var stand: Vector2 = (gr["home"] as Vector2) * TILE + Vector2(0, 700)
+		if foes.plan.any(func(o): return str(o["members"][0][0]) == "capercaillie" and ((o["home"] as Vector2) * TILE).distance_to(stand) < 300.0):
+			continue
 		var d: float = ((gr["home"] as Vector2) * TILE).distance_to(from)
 		if d < best_d:
 			best_d = d
@@ -502,6 +507,8 @@ func _land() -> void:
 		_stand(g, near)
 		var t := await _wait(func(): return pack.alert, 30)
 		_check(t >= 0, "%s: come within %d of one and the group is off, with no blow struck" % [kind, int(shy)])
+		for o in foes.packs.values():        # (a boar that the noise woke is another matter)
+			o.alert = o.alert and o == pack
 		_check(not pack.hunting() and not g.folk.cannot_travel().contains("enemies"), "%s: running off they are not after you: a waystone still works" % kind)
 		for f in 90:
 			await physics_frame

@@ -157,7 +157,59 @@ static func make(map: LandMap, groups: Array) -> Array:
 		var c := {"id": i, "pocket": i, "kind": kind, "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
 		c.merge(_holds(map.seed_value, i, kind, d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from, str(p.get("site", ""))))
 		out.append(c)
+	if map.form != WorldGen.FIRST:
+		_fill_gaps(map, groups, out)
 	return out
+
+
+## (The small land, version 168; Darren, 26 December: "to much boring empty space ... that does nothing".) No long way
+## with nothing on it: the open place that lies farthest from every chest, fight and named place gets a chest, and then
+## the next, until none is more than GAP tiles from one. No dice: the land alone decides.
+const GAP := 30.0                   # tiles ...
+const GAP_HOME := 36.0              # ... and in the inner ring, which had enough: what you find first is not to come sooner
+
+static func _fill_gaps(map: LandMap, groups: Array, out: Array) -> void:
+	var cave := Vector2(LandMap.MID + 0.5, LandMap.MID + 0.5)
+	var worth := PackedVector2Array()
+	for c in out:
+		if c["kind"] != "hidden":
+			worth.append(Vector2(c["tile"]))
+	for g in groups:
+		if str(g["what"]) in ["goblins", "hounds"]:
+			worth.append(g["home"])
+	for name in map.sites:
+		worth.append(map.sites[name]["at"])
+	var left := {}                       # the places that hold nothing: number -> tiles to the nearest thing that is worth the walk
+	for i in map.pockets.size():
+		var p: Dictionary = map.pockets[i]
+		var at: Vector2 = p["at"]
+		if bool(p.get("sealed", false)) or bool(p.get("gate", false)) or str(p.get("site", "")) != "" or at.distance_to(cave) < FoePlan.SAFE or out.any(func(c): return int(c["pocket"]) == i):
+			continue
+		left[i] = INF
+		for w in worth:
+			left[i] = minf(left[i], at.distance_to(w))
+		if left[i] <= (GAP_HOME if int(p.get("ring", 1)) < 2 else GAP):
+			left.erase(i)
+	while not left.is_empty():
+		var best := -1
+		for i: int in left:
+			if best < 0 or left[i] > left[best]:
+				best = i
+		var p: Dictionary = map.pockets[best]
+		var at: Vector2 = p["at"]
+		left.erase(best)
+		var want := at + (at - cave).normalized() * minf(float(p["rx"]), float(p["ry"])) * 0.55
+		var tile := _stand(map, at, want, maxf(float(p["rx"]), float(p["ry"])))
+		if tile.x < 0:
+			continue
+		var c := {"id": best, "pocket": best, "kind": "plain", "tile": tile, "foot": Vector2(tile.x * 16 + 8, tile.y * 16 + 12)}
+		var d := at.distance_to(cave)
+		c.merge(_holds(map.seed_value, best, "plain", d >= FoePlan.NEAR, int(p.get("ring", 1)), d >= map.copper_from))
+		out.append(c)
+		for i: int in left.keys():
+			left[i] = minf(left[i], (map.pockets[i]["at"] as Vector2).distance_to(at))
+			if left[i] <= (GAP_HOME if int(map.pockets[i].get("ring", 1)) < 2 else GAP):
+				left.erase(i)
 
 
 ## What one chest holds: {coins, memory, items}. Each chest has dice of its own, so one chest's roll never moves

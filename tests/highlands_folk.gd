@@ -10,6 +10,7 @@ extends SceneTree
 const PlayerInput := preload("res://scripts/player_input.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
 const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const WholeLand := preload("res://scripts/highlands/whole_land.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
@@ -235,7 +236,7 @@ func _plans() -> void:
 	var elite_roosts := 0
 	var stones := 0
 	for seed_value in SEEDS:
-		var map: LandMap = WorldGen.make(seed_value)
+		var map: LandMap = WholeLand.make(seed_value)["map"]
 		var groups := FoePlan.make(map)
 		var chests := LootPlan.make(map, groups)
 		var plan := FolkPlan.make(map, groups, chests)
@@ -292,7 +293,7 @@ func _plans() -> void:
 	print("      (%d of %d lands hang the cage at the elite slinger's place; %d have a waystone)" % [elite_roosts, SEEDS.size(), stones])
 	_check(elite_roosts >= SEEDS.size() - 1, "nearly every land's Roost is the elite slinger's place (%d of %d)" % [elite_roosts, SEEDS.size()])
 	# The chests stand where they stood before there was a plan for Pip.
-	var map: LandMap = WorldGen.make(424242)
+	var map: LandMap = WholeLand.make(424242)["map"]
 	var spot := LootPlan._stand(map, map.spawn, map.spawn + Vector2(3, 3), 8.0)
 	_check(spot == LootPlan._stand(map, map.spawn, map.spawn + Vector2(3, 3), 8.0, 9, [], 0.0), "(asking for a chest's place as before gives the place as before)")
 	_check(_apart(LootPlan._stand(map, map.spawn, map.spawn + Vector2(3, 3), 8.0, 9, [spot], 0.0), spot) > 2, "(a spoken-for tile keeps others two tiles off)")
@@ -403,7 +404,9 @@ func _cage() -> void:
 		band[k].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
 	await _frames(3)
 	_check(not folk.roost_clear(), "with one of them left it is still not clear")
-	band[band.size() - 1].take_hit(99999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	for way in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:      # (a brute, on this land: its shield stops a blow from the front)
+		if not band[band.size() - 1].dead:
+			band[band.size() - 1].take_hit(99999.0, way, 0.0, false, Color.WHITE)
 	await _frames(3)
 	_check(folk.roost_clear() and folk.cage_words() == "Break the cage", "the band down, the cage can be broken")
 	foes.packs[group].alert = false
