@@ -13,6 +13,7 @@ const WorldGen := preload("res://scripts/highlands/world_gen.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
@@ -467,6 +468,7 @@ func _chest() -> void:
 	Granite.lay(g.map, planned)                        # (a hidden room shut in granite holds more)
 	g.map.granite = granite
 	Uniques.place(planned, g.uniques)     # (the four unique weapon parts: tests/highlands_uniques.gd)
+	ChestsAside.step(g.map, planned, [], [], {}, ChestsAside.data(g.chests_moved))      # (and one that a cairn hid: tests/highlands_reach.gd)
 	_check(str(g.chest_plan) == str(planned), "and they are the plan's (with the Scrapyard's two side rooms')")
 	var purse = loot.purses[0]
 	_check(purse.coins == 0 and purse.memory == 0 and loot.pieces_of(0).is_empty(), "somebody new has no coins, no Memory and none of the Warhorn")

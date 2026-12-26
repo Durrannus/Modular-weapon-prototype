@@ -592,6 +592,16 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## No chest stands half behind something (the places builder, 26 December, version 165)
+
+The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
+
+- **A covered chest steps aside** to the nearest tile where a chest may stand, mostly one tile, clear of everything else. In 40 worlds not one stands behind anything now.
+- **Older worlds get it too.** A chest keeps its number, what it holds and whether it was opened; nothing else on the land moves; and it never goes where somebody has built. The world's save keeps where each one went (`chests_aside`): a world from before has no such list, so it is worked out once when it is opened and kept from then on. Playing online, the friend's game opens the host's save, so both have every chest on the same tile.
+- **The check that everything can be reached** (`tests/highlands_reach.gd`) only asked whether *you* can be seen in front of a chest. It now asks it of the chest as well.
+
+**Claude's:** a chest steps aside when more than 12% of it is covered, and goes up to 11 tiles where the ground beside it is full (Cairn Field, mostly).
+
 ## The role trees wait for the smith's journal (version 164, 26 December)
 
 Darren, 25 December: "we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose". 26 December: "The smiths journal can be there all the time", "on a lectern at the watchtower"; "Just have the trees in the menu at forge door"; and, asked whether the journal should open them there already, "Yes still need journal".
@@ -925,6 +935,7 @@ An AI player went through version 162, fought both bosses in each metal, and not
 - **The Character page names your weapon once.** Under the worn pieces it said "Tin Broadsword in hand" a second time. A worn piece, or an empty place, is still named there.
 - **"In your satchel: 3" says "You carry 3" now**, at the smelter, the workbench, the anvil and Pip's shop. The satchel is the accessories' bag and nothing else since Darren's word of 24 December. For armour you break down it names the bars: "You carry 4 tin bars".
 
+- **Chests no longer stand half hidden behind cairns, boulders or the goblins' cart.** In worlds you already have, a hidden one has moved a step or so. What it holds, and whether you have opened it, is as it was. ("No chest stands half behind something" below.)
 - **The Shale Wyrm is harder.** Darren, 23 December: *"remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and *"Same with wyrm"*. On version 162 the AI player won every fight with it in copper and in bronze, so it was too kind. Rattlecrown is as he was.
 
 | The Shale Wyrm | Before | Now |
@@ -936,7 +947,7 @@ An AI player went through version 162, fought both bosses in each metal, and not
 
 No blow of it takes over a third of your health in whole bronze, alone or with two playing. How it moves and warns you is as it was. The lab's Shale Wyrm page has all three numbers.
 
-**What is Claude's here:** the words "You carry"; the Wyrm's three numbers.
+**What is Claude's here:** the words "You carry"; when a chest counts as hidden, and how far it may step; the Wyrm's three numbers.
 
 ## Version 164 in short: the smith's journal opens the role trees (26 December)
 
@@ -4185,6 +4196,8 @@ These are Claude's, and Darren can overturn any of them.
   Pip: "You find parts you never swing. I like shiny things. Sell me three and I'll pay you better." "One shiny. Two more and we're partners." "Two shinies. One more and we're partners." "Three shinies! Partners, then. Partners get paid more." "That pack is no bigger than a boot. Bring me hides and I'll sew you a proper one. A satchel too." "Look at you. Pack and satchel, both mine. The stitches I mean."
 
 **The Deep Quarry (the places builder, 23 December).** The Bible's: the sealed shaft at the back of the Old Quarry behind granite, Pip's warning, the round chamber walled in granite that can be dug wider, no building, a unique chest spot and a lot of Memory. Claude's: the timbers, the boards and what is cut in them; the lantern-lit way and how the light lies; that it wakes only when somebody is well inside, and nothing shuts behind them; four seconds alone and it goes back under, whole the next time; once in a world; that it never leaves its round but its acid does; the hoard's wall opening when it falls; 150 Memory each (Rattlecrown's first); Pip's two lines, said once after somebody has seen the shaft; that its hits were first counted in full copper plate (since version 158 in bronze); the old cave boss's music; every word on the screen and all the stand-in pictures.
+
+**Chests in plain sight (the places builder, 26 December).** Claude's: that the chest moves and not the stone in front of it; from 12% covered on; up to 11 tiles; in older worlds too, opened or not.
 
 **The Shale Wyrm (the places builder, 23 December).** The Bible's: the weave, the breach and the acid, eight rings, health about Rattlecrown's, a quarter of your health for the breach and a bit less for its head, no phases. Claude's: the order (weave, breach, weave, acid, always); 70% more health for each extra player; its health and what its blows take (version 158's are below); every time, speed and distance; one swing over several rings counting whole on the first and 35% on each other; nothing stunning or slowing it; rings high overhead being out of reach; eight for a gob and two and a half each half second (before armour) in a pool; going through the floor only, not the walls.
 

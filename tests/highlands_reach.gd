@@ -1,7 +1,8 @@
 extends SceneTree
 ## Checks that everything on the land that can be taken or used can be got at from the front: somebody walks up to it,
 ## stands before it within its reach, and is in plain sight there (the test bot, 23 December: the goat hides at the
-## hunter's hide could only be taken from behind the tent, where nobody sees you).
+## hunter's hide could only be taken from behind the tent, where nobody sees you). And that every chest is in plain sight
+## itself (26 December: Cairn Field's stood half behind a cairn), in an older world too.
 ##   godot --headless --path . --fixed-fps 60 -s tests/highlands_reach.gd [-- seeds=1,2,3] [all]     (all: say what is well too)
 
 const PlayerInput := preload("res://scripts/player_input.gd")
@@ -11,8 +12,12 @@ const Landing := preload("res://scripts/highlands/landing.gd")
 const Painter := preload("res://scripts/highlands/land_painter.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
+const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
+const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 
-const SEEDS := [424242, 1, 460260, 12345]      # (each had something nobody could get at; 66 lands were gone through once)
+const SEEDS := [424242, 1, 460260, 12345, 33559]      # (each had something nobody could get at, or a chest half behind something; 66 lands were gone through once)
 const TILE := 32.0
 const ROUND := 7                     # tiles looked at each way
 const STEP := 4.0
@@ -21,6 +26,7 @@ const GIVE := 4.0                    # what rock stands back (land_view.gd)
 const LOOK := Vector2(22, 40)        # what is drawn of somebody, up from their feet
 const FEET := 14.0
 const SEEN := 0.6                    # the share of them that nothing may cover
+const COVERED := 0.15                # and the share of a chest's own picture that something may
 const COMING := 256                  # places in a stretch somebody can come from: four tiles' worth
 ## What lies flat (one stands on it) and what is come upon from whichever side its way in is.
 const ANY_SIDE := ["Search the remains", "Take a loose bone", "Look at the boards"]
@@ -51,7 +57,10 @@ func _run() -> void:
 			seeds = Array(a.substr(6).split(",")).map(func(s): return int(s))
 		loud = loud or a == "all"
 	for s in seeds:
-		await _land(s)
+		if s > 0:
+			await _land(s)
+	if seeds == SEEDS or seeds == [0]:
+		_aside()
 	print("%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -108,10 +117,68 @@ func _land(seed_value: int) -> void:
 	_check(n > 40 and bad.is_empty(), "world %d: all %d things to take or use can be got at from the front" % [seed_value, n])
 	for text in bad:
 		print("      %s %s" % [text, bad[text]])
+	var behind: Array = []
+	for ch in g.loot.chests:
+		var covered := _chest_covered(g, ch["plan"], pictures)
+		if covered > COVERED:
+			behind.append("%s: %.2f" % [ch["plan"]["tile"], covered])
+	_check(g.loot.chests.size() > 40 and behind.is_empty(), "world %d: none of its %d chests stands behind something %s" % [seed_value, g.loot.chests.size(), behind if not behind.is_empty() else ""])
 	root.remove_child(g)
 	g.queue_free()
 	for i in 3:
 		await physics_frame
+
+
+## How much of a chest's picture is behind something, 0 to 1.
+func _chest_covered(g, c: Dictionary, pictures: Array) -> float:
+	var foot: Vector2 = c["foot"] * 2.0
+	var its: Dictionary = g.loot._chest_book()
+	var px: float = g.loot._chest_px()
+	var look := Rect2(foot - Vector2(float(its["foot"][0]), float(its["foot"][1])) * px, Vector2(float(its["frame"][0]), float(its["frame"][1])) * px)
+	var most := 0.0
+	for s in _shows(g, look, pictures, []):
+		if float(s[0]) > foot.y:
+			most = maxf(most, _covers(look, s) if s.size() > 2 else look.intersection(s[1]).get_area() / look.get_area())
+	return most
+
+
+## A chest that stepped aside: the same chests with the same things in them, in a new world and in one from before; the
+## save keeps where they went; and never onto what somebody has built.
+func _aside() -> void:
+	var land := WorldGen.make(424242)
+	var before := LootPlan.make(land, FoePlan.make(land))
+	var fresh = _laid({"seed": 424242, "unsaved": true})
+	var older = _laid({"seed": 424242, "land": WorldGen.GEN, "chests": [67]})
+	var moved: Dictionary = fresh.chests_moved
+	_check(moved.size() >= 1 and older.chests_moved == moved, "a new world and one from before 165 have the same chests step aside: %s" % moved)
+	var same := true
+	for c in before:
+		var now: Array = older.chest_plan.filter(func(o): return o["id"] == c["id"])
+		same = same and now.size() == 1 and (now[0].has("granite") or ["kind", "coins", "memory", "items", "gift", "blank", "armour", "part"].all(func(k): return now[0][k] == c[k] or k == "part" and now[0]["id"] in older.uniques.values().map(func(u): return int(u))))      # (a room in granite holds more: granite.gd)
+		if same and int(c["id"]) != int(older.map.sites["den"]["pocket"]):
+			same = now[0]["tile"] == (moved[c["id"]] if moved.has(c["id"]) else c["tile"])
+		if not same:
+			print("      %s, now %s" % [c, now])
+			break
+	_check(same, "and every chest has its number and holds what it held; only the covered ones stand elsewhere")
+	var id: int = moved.keys()[0]
+	var to: Vector2i = moved[id]
+	var kept: Array = JSON.parse_string(JSON.stringify(ChestsAside.data({id: to + Vector2i(1, 0)})))
+	var again = _laid({"seed": 424242, "land": WorldGen.GEN, "chests_aside": kept})
+	_check(again.chests_moved == {id: to + Vector2i(1, 0)} and again.chest_plan.any(func(c): return int(c["id"]) == id and c["tile"] == to + Vector2i(1, 0)), "the save keeps where it went")
+	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}})
+	_check(walled.chests_moved.has(id) and walled.chests_moved[id] != to, "never onto what somebody built: %s, not %s" % [walled.chests_moved.get(id), to])
+	for g in [fresh, older, again, walled]:
+		g.free()
+
+
+func _laid(save: Dictionary):
+	var g = Highlands.new()
+	g.inputs = [PlayerInput.make("script")]
+	g.world_save = save
+	g.begin()
+	g.lay_land()
+	return g
 
 
 ## Why nobody can stand before it, or "".
@@ -144,19 +211,7 @@ func _front(g, it: Dictionary, solids: Array, pictures: Array) -> String:
 				var p := from + Vector2(x, y) * STEP
 				if p.distance_to(p.clamp(r.position, r.end)) < BODY - 0.1:
 					free[y * wide + x] = 0
-	var shows: Array = pictures.filter(func(p): return p[1].intersects(window))
-	for row in near:
-		if row["picture"].size != Vector2(52, 72) and row["picture"].size != Vector2(28, 48):
-			continue                     # (the land's own things come with their pictures, below)
-		shows.append([(row["foot"] as Vector2).y, row["picture"]])
-	var chunk := float(LandMap.CHUNK) * TILE
-	for cy in range(floori(window.position.y / chunk), floori(window.end.y / chunk) + 2):
-		for cx in range(floori(window.position.x / chunk), floori(window.end.x / chunk) + 1):
-			for t in g.map.things_in(cx, cy):
-				var row := Landing._row(g.map, t)
-				if not row.is_empty() and (row["picture"] as Rect2).intersects(window):
-					var snow := Painter.snowy_thing(g.map, t)
-					shows.append([(row["foot"] as Vector2).y, row["picture"], _picture(g, str(t["n"]), snow), bool(t.get("f", false))])
+	var shows := _shows(g, window, pictures, near)
 	var why := "nowhere to stand within reach"
 	var reach := float(it["radius"])
 	for y in wide:
@@ -191,6 +246,25 @@ func _front(g, it: Dictionary, solids: Array, pictures: Array) -> String:
 	return why
 
 
+## What is drawn standing within a window: [[the height its foot is at, where it is drawn, its picture, mirrored]] (the last
+## two only for the land's own things).
+func _shows(g, window: Rect2, pictures: Array, near: Array) -> Array:
+	var shows: Array = pictures.filter(func(p): return p[1].intersects(window))
+	for row in near:
+		if row["picture"].size != Vector2(52, 72) and row["picture"].size != Vector2(28, 48):
+			continue                     # (the land's own things come with their pictures, below)
+		shows.append([(row["foot"] as Vector2).y, row["picture"]])
+	var chunk := float(LandMap.CHUNK) * TILE
+	for cy in range(floori(window.position.y / chunk), floori(window.end.y / chunk) + 2):
+		for cx in range(floori(window.position.x / chunk), floori(window.end.x / chunk) + 1):
+			for t in g.map.things_in(cx, cy):
+				var row := Landing._row(g.map, t)
+				if not row.is_empty() and (row["picture"] as Rect2).intersects(window):
+					var snow := Painter.snowy_thing(g.map, t)
+					shows.append([(row["foot"] as Vector2).y, row["picture"], _picture(g, str(t["n"]), snow), bool(t.get("f", false))])
+	return shows
+
+
 func _picture(g, name: String, snow: bool) -> Image:
 	var key := name + ("@" if snow else "")
 	if not _pictures.has(key):
@@ -204,8 +278,8 @@ func _covers(look: Rect2, s: Array) -> float:
 	var img: Image = s[2]
 	var hit := 0
 	var all := 0
-	for j in 20:
-		for i in 11:
+	for j in int(look.size.y / 2.0):
+		for i in int(look.size.x / 2.0):
 			all += 1
 			var p := look.position + (Vector2(i, j) + Vector2(0.5, 0.5)) * 2.0
 			if r.has_point(p):
