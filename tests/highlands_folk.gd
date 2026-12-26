@@ -186,24 +186,10 @@ func _prompt(g, text: String) -> bool:
 # --- The pictures are there ---------------------------------------------------------------
 
 func _art() -> void:
-	var book: Dictionary = Art.json("folk/folk.json").get("actors", {})
-	var sheet := Art.texture("folk/folk.png")
-	_check(sheet != null and book.has("pip") and book.has("pip_cage"), "Pip's sheet and its book are in the game")
-	if sheet == null:
-		return
-	for pair in [["pip", ["idle", "talk", "work", "cheer", "bare_idle"]], ["pip_cage", ["idle", "hit", "break", "empty"]]]:
-		var strips: Dictionary = book.get(pair[0], {}).get("strips", {})
-		var frame: Array = book.get(pair[0], {}).get("frame", [0, 0])
-		for name in pair[1]:
-			var s: Dictionary = strips.get(name, {})
-			var box: Array = s.get("box", [0, 0, 0, 0])
-			var n := int(s.get("frames", 0))
-			_check(n >= 1 and int(box[2]) == n * int(frame[0]) and int(box[3]) == int(frame[1]) and int(box[0]) + int(box[2]) <= sheet.get_width() and int(box[1]) + int(box[3]) <= sheet.get_height(),
-				"%s's strip \"%s\" lies inside the sheet, in whole frames" % [pair[0], name])
-	# Version 132: the new look's folk (Darren's approved art, tools/new_art/cut_folk.py).
+	# Version 132: the folk (Darren's approved art, tools/new_art/cut_folk.py).
 	var nbook: Dictionary = Art.json(Folk.NEW_BOOK).get("actors", {})
 	var nsheet := Art.texture(Folk.NEW_SHEET)
-	_check(nsheet != null and Art.texture(Folk.FACE) != null and Art.texture(Folk.SMITH_FACE) != null, "the new look's sheet and the two new portraits are in the game")
+	_check(nsheet != null and Art.texture(Folk.FACE) != null and Art.texture(Folk.SMITH_FACE) != null, "their sheet and the two portraits are in the game")
 	if nsheet != null:
 		for pair in [["pip", ["idle", "walk", "talk", "work", "cheer", "bare_idle"]], ["smith", ["idle", "walk", "talk"]], ["pip_cage", ["idle", "hit", "break", "empty"]],
 				["camp_fire", ["burn"]], ["cook_pot", ["burn"]], ["barrel", ["still"]], ["banner", ["still"]]]:
@@ -315,7 +301,7 @@ func _plans() -> void:
 # --- The smith ---------------------------------------------------------------------------------
 
 ## Version 93 (Darren, 1 December 2026: "cant see the smith at the forge"): he stands beside the cave mouth on every
-## land, in the cave's own pictures at the players' size, clear of the door, of Pip's camp and of everything else.
+## land, at the players' size, clear of the door, of Pip's camp and of everything else.
 func _smith() -> void:
 	for seed_value in [424242, 7, 20261201]:
 		var g = _game(seed_value, 1 if seed_value != 7 else 2)
@@ -323,17 +309,13 @@ func _smith() -> void:
 		var folk = g.folk
 		var map: LandMap = g.map
 		var s = folk.smith
-		var fresh: bool = folk.new_look()
-		_check(s != null and s.visible and s.anim == "idle" and s.sheet == Art.texture(Folk.NEW_SHEET if fresh else Folk.SMITH_ART) and s.sheet != null,
-			"world %d: the smith stands in the Highlands, in %s" % [seed_value, "the new look's picture of him (version 132)" if fresh else "the cave's own picture of him"])
+		_check(s != null and s.visible and s.anim == "idle" and s.sheet == Art.texture(Folk.NEW_SHEET) and s.sheet != null,
+			"world %d: the smith stands in the Highlands, in his own picture there (version 132)" % seed_value)
 		if s == null:
 			g.queue_free()
 			await _frames(3)
 			continue
-		if fresh:
-			_check(s.frames() == 4 and is_equal_approx(s.size * 2.0, Art.NEW_PX) and s.under == "shadow_m", "one picture pixel to one window pixel, as the players (%.2f), four frames of standing, a player's shadow" % s.size)
-		else:
-			_check(s.frames() == 4 and is_equal_approx(s.size, Highlands.PLAYER_SIZE) and s.size < 1.0, "as big as the players are there (%.2f), four frames of standing" % s.size)
+		_check(s.frames() == 4 and is_equal_approx(s.size * 2.0, Art.NEW_PX) and s.under == "shadow_m", "one picture pixel to one window pixel, as the players (%.2f), four frames of standing, a player's shadow" % s.size)
 		var home: Vector2 = folk.smith_home()
 		var tile := Vector2i(floori(home.x / TILE), floori(home.y / TILE))
 		var mouth_foot := Vector2(map.mouth.x * 16 + 8, (map.mouth.y + 1) * 16) * Art.PIXEL
@@ -445,10 +427,7 @@ func _cage() -> void:
 	_check(str(_quest(folk, "smoke")["text"]).begins_with("Clear the roost"), "(the quest waits for him to say his piece)")
 	_check(not folk.strike_cage(0) and folk.cage_hits == 3, "(a broken cage takes no more)")
 	await _wait(func(): return folk.cage.anim == "empty", 60)
-	if folk.new_look():
-		_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "bare_idle", "the cage hangs open and Pip is out, without his pack (the new look: its break shows him climb out)")
-	else:
-		_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "cheer", "the cage hangs open and Pip is out, cheering")
+	_check(folk.cage.anim == "empty" and folk.pip_actor.visible and folk.pip_actor.anim == "bare_idle", "the cage hangs open and Pip is out, without his pack (its break shows him climb out)")
 	_check(folk.pip_actor.position.distance_to(folk.pip_landing() - Vector2(0, Folk.SORT_BIAS)) < 0.5, "under where the cage hung")
 	_check(not _prompt(g, "Talk to Pip") and not g.ui.talking(), "(he stands a moment before he speaks)")
 	await _wait(func(): return g.ui.talking(), 120)
