@@ -860,18 +860,6 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 							best_d = d
 							break
 						d += 3.0
-	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
-	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
-	# of digging it).
-	for g in (plants_near(from) if best.is_empty() else []):
-		var box := plant_box(g)
-		var d := 6.0
-		while d < best_d:
-			if box.has_point(from + dir * d):
-				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
-				best_d = d
-				break
-			d += 3.0
 	# What is not the land's own (Pip's cage): any tool strikes it. (A chest only the pickaxe: version 97.)
 	for e in extras:
 		if e.has("tool") and str(e["tool"]) != tool:
@@ -883,6 +871,18 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 		while d < best_d:
 			if box.has_point(from + dir * d):
 				best = {"extra": e, "at": from + dir * (d + 4.0)}
+				best_d = d
+				break
+			d += 3.0
+	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
+	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
+	# of digging it, nor a thistle of breaking Pip's cage).
+	for g in (plants_near(from) if best.is_empty() else []):
+		var box := plant_box(g)
+		var d := 6.0
+		while d < best_d:
+			if box.has_point(from + dir * d):
+				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
 				best_d = d
 				break
 			d += 3.0
