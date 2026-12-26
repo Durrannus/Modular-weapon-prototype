@@ -46,6 +46,7 @@ func _run() -> void:
 	await _whole_map()
 	await _saved()
 	await _lab_map()
+	await _icons()
 	_trees()
 	print("%s  the Highlands' map, Darren's version 55 notes and the lab's map switch: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -346,14 +347,15 @@ func _lab_map() -> void:
 	_check(c.shows(far.x, far.y) and c.shown_tiles().encloses(Rect2(m.region)), "the switch shows the whole land")
 	_check(c.seen_count() == seen_before, "without counting it as seen in the world's save")
 	c.open()
-	var lay0: Array = c.layout()
-	var spots: Array = c.name_spots(lay0[0], lay0[1], lay0[2])
-	var crossed := 0
-	for i in spots.size():
-		for j in range(i + 1, spots.size()):
-			if (spots[i]["rect"] as Rect2).intersects(spots[j]["rect"]):
-				crossed += 1
-	_check(spots.size() >= 8 and crossed == 0, "the whole land on one small map: every place's name is written clear of the others (%d names, %d run into another)" % [spots.size(), crossed])
+	# Every place has its icon, clear of the others, and no name stands on the land (Darren, 26 December 2026).
+	var pins: Array = c.pins()
+	var icons: Array = pins.filter(func(p): return p["icon"])
+	var near := INF
+	for i in icons.size():
+		for j in range(i + 1, icons.size()):
+			near = minf(near, (icons[i]["at"] as Vector2).distance_to(icons[j]["at"]))
+	_check(icons.size() == m.sites.keys().filter(func(n): return n in Charts.PLACE_NAMES).size() + 1 + int(g.deep_plan.get("ok", false)), "the whole land on one small map: every place has an icon (%d)" % icons.size())
+	_check(near >= 12.0, "and none lies over another (the nearest two are %.1f dots apart)" % near)
 	c.close()
 	# Clicks all over the whole map: every one that goes lands the squad on ground somebody can stand on.
 	var rng := RandomNumberGenerator.new()
@@ -423,6 +425,83 @@ func _lab_map() -> void:
 	_check(ta == spot and tb != ta and g2.map.walkable(tb.x, tb.y) and g2.foes.nav.is_free(tb), "with two players both go, the second on the free ground beside the first")
 	Charts.LAB_MAP = 0
 	await _leave(g2)
+
+
+# --- The places' icons, and what is pointed at (26 December 2026) -----------------------------------
+
+func _icons() -> void:
+	var book: Dictionary = preload("res://scripts/art.gd").json(Charts.ICONS_BOOK)
+	var strip: Texture2D = preload("res://scripts/art.gd").texture(Charts.ICONS)
+	for name in Charts.PLACE_NAMES.keys() + ["cave", "deep"]:
+		_check((book["order"] as Array).has(name), "%s has a picture for the map" % name)
+	_check(strip != null and strip.get_width() == int(book["cell"]) * (book["order"] as Array).size() and strip.get_height() == int(book["cell"]), "the strip is as long as its book says")
+	var g = _game(5605)
+	await _frames(12)
+	var c = g.charts
+	var post: Vector2 = g.map.sites["watchpost"]["at"]
+	var ids := func() -> Array: return c.pins().map(func(p): return p["id"])
+	_check(ids.call().has("cave") and not ids.call().has("watchpost"), "a place nobody has found has no icon; your own cave has")
+	c.reveal(post * TILE)
+	_check(ids.call().has("watchpost"), "found, it has one")
+	c.open()
+	await _frames(12)
+	var pin: Dictionary = c.pins().filter(func(p): return p["id"] == "watchpost")[0]
+	# The mouse: on the icon it says the name, off it nothing.
+	var to := InputEventMouseMotion.new()
+	to.position = c.screen.get_global_transform_with_canvas() * ((pin["at"] as Vector2) + Vector2(3, -2))
+	c._input(to)
+	_check(str(c.pointed(c.pins(), c.point).get("text", "")) == "Keeper's Watchpost", "the mouse on the icon: \"Keeper's Watchpost\"")
+	var slip: Rect2 = c.slip_rect(pin)
+	_check(not slip.intersects(Rect2(pin["at"], Vector2.ZERO).grow(8.0)) and Charts.PAPER.encloses(slip) and slip.size.y <= 13.0, "on a small slip clear of the icon and on the paper (%s)" % slip)
+	to.position = c.screen.get_global_transform_with_canvas() * ((pin["at"] as Vector2) + Vector2(0, 40))
+	c._input(to)
+	_check(c.pointed(c.pins(), c.point).is_empty() and not c.by_pad, "off it: no name")
+	# A controller: the cross hops from icon to icon, the stick moves the cursor, slower over an icon.
+	c.point = c.pins().filter(func(p): return p["id"] == "cave")[0]["at"]
+	var way: Vector2 = (pin["at"] as Vector2) - c.point
+	c._input(_cross(JOY_BUTTON_DPAD_RIGHT if absf(way.x) > absf(way.y) and way.x > 0.0 else JOY_BUTTON_DPAD_LEFT if absf(way.x) > absf(way.y) else JOY_BUTTON_DPAD_DOWN if way.y > 0.0 else JOY_BUTTON_DPAD_UP))
+	_check(c.by_pad and str(c.pointed(c.pins(), c.point).get("id", "")) == "watchpost" and c.is_open, "the cross hops from the cave to the Watchpost")
+	var over_from: Vector2 = c.point
+	c._input(_tilt(JOY_AXIS_LEFT_X, 1.0))
+	c._process(0.02)
+	var slow: float = c.point.x - over_from.x
+	c.point = over_from + Vector2(0, 40)
+	c._process(0.02)
+	var fast: float = c.point.x - over_from.x
+	_check(slow > 0.0 and fast > slow * 2.0, "the left stick moves the cursor, slower over an icon (%.1f against %.1f dots)" % [slow, fast])
+	for k in 300:
+		c._process(0.02)
+	_check(Charts.PAPER.grow(0.1).has_point(c.point), "and never off the paper")
+	c._input(_tilt(JOY_AXIS_LEFT_X, 0.0))
+	var rests: Vector2 = c.point
+	c._process(0.1)
+	_check(c.point == rests, "let go, it rests")
+	# With the lab's switch, A goes where the cursor is, as a click does; without it A does nothing.
+	c.point = c.pins().filter(func(p): return p["id"] == "cave")[0]["at"] + Vector2(0, 6)
+	c._input(_cross(JOY_BUTTON_A))
+	_check(c.is_open, "A does nothing on the map ...")
+	Charts.LAB_MAP = 1
+	c.point = c.pins().filter(func(p): return p["id"] == "watchpost")[0]["at"]
+	c._input(_cross(JOY_BUTTON_A))
+	Charts.LAB_MAP = 0
+	_check(not c.is_open and g.players[0].global_position.distance_to(post * TILE) < 20.0 * TILE, "... but with the lab's map switch it goes there")
+	if c.is_open:
+		c.close()
+	await _leave(g)
+
+
+func _cross(button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = true
+	return e
+
+
+func _tilt(axis: JoyAxis, far: float) -> InputEventJoypadMotion:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = far
+	return e
 
 
 # --- The role trees ------------------------------------------------------------------------------

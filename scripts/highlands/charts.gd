@@ -29,6 +29,14 @@ extends Node
 ## small map it stays just inside the edge while the Roost is farther off, so it shows the way; the whole map always
 ## takes the Roost in, with the word "Smoke" by it until the Roost itself has been seen. (Claude's choices: the look,
 ## the word, and that the map widens to take it in.)
+##
+## Darren, 26 December: "map names too big cant see under them, and mark locations on map like the keepers watchpost with
+## an icon when the player finds it, they can hover the icon to see what it is. for my tresting i have all revealed
+## though". So no name stands on the whole map any more: each place somebody has found has an icon (`pins`), and what it
+## is called shows on a small slip while the mouse, or a controller's cursor, is on it. (Claude's choices: the names are
+## gone until asked for rather than only smaller; the other marks, a waystone, an ember, the smoke, say what they are the
+## same way; on a controller the left stick moves the cursor, which slows over an icon, and the cross hops from icon to
+## icon; with the lab's switch on, A goes there as a click does.)
 
 const Net := preload("res://scripts/net/net.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -89,10 +97,19 @@ const PLACE_NAMES := {
 }
 
 const Crafted := preload("res://scripts/ui/crafted.gd")
-## The whole map's frame, its paper, and how tall the slip with a place's name is (version 160).
+## The whole map's frame, its paper (version 160), and how tall the slip with a name is.
 const FRAME := Rect2(8, 8, 624, 336)
 const PAPER := Rect2(19, 19, 602, 314)
-const SLIP_H := 14.0
+const SLIP_H := 13.0
+
+## The places' icons: one strip of square cells and its book, {"cell": 16, "order": [names]}. A picture pixel is a dot.
+const ICONS := "ui/map/icons.png"
+const ICONS_BOOK := "ui/map/icons.json"
+const ICON_APART := 14.0             # two icons nearer than this (dots) are drawn a little aside from each other ...
+const ICON_ASIDE := 9.0              # ... but never farther than this from where they are
+const POINT_SPEED := 190.0           # the controller's cursor: dots a second with the stick pushed all the way ...
+const POINT_SLOW := 0.4              # ... and this share of it over an icon, so it is easy to stop on one
+const STICK_DEAD := 0.25
 
 const SHADER := """
 shader_type canvas_item;
@@ -176,6 +193,9 @@ var screen: Control
 var _opened_at := 0.0
 var note := ""                     # a line on the whole map ("Can't go there"), for NOTE_TIME
 var note_until := -9.0
+var point := Vector2(-99, -99)     # what is pointed at on the whole map: the mouse, or the controller's cursor (dots)
+var by_pad := false                # the cursor is the controller's (it is drawn then: the mouse has its own)
+var _push := {}                    # a controller -> where its left stick is pushed
 var nav                            # the enemies' way-finding grid (nav.gd): which tiles can be stood on
 
 
@@ -363,6 +383,9 @@ func open() -> bool:
 	_opened_at = clock
 	Net.pause(get_tree(), true)
 	_refresh()
+	_push.clear()
+	by_pad = Crafted.on_pad(players, clampi(Net.me(), 0, maxi(players.size() - 1, 0)))
+	point = _first_point() if by_pad else screen.get_local_mouse_position()
 	screen.visible = true
 	screen.queue_redraw()
 	Sfx.play(self, "click", -10.0, 0.8)
@@ -379,13 +402,25 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_open and event is InputEventMouseMotion:
+		by_pad = false
+		point = (screen.make_input_local(event) as InputEventMouseMotion).position
+		return
+	if is_open and event is InputEventJoypadMotion:
+		var jm := event as InputEventJoypadMotion
+		if jm.axis == JOY_AXIS_LEFT_X or jm.axis == JOY_AXIS_LEFT_Y:
+			var to: Vector2 = _push.get(jm.device, Vector2.ZERO)
+			to[0 if jm.axis == JOY_AXIS_LEFT_X else 1] = jm.axis_value
+			_push[jm.device] = to
+		return
 	if is_open and event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		if clock - _opened_at >= 0.12 and close_rect().has_point((screen.make_input_local(event) as InputEventMouseButton).position):
 			close()
 			return
 		if lab_on() and clock - _opened_at >= 0.12:
-			click((screen.make_input_local(event) as InputEventMouseButton).position)
+			point = (screen.make_input_local(event) as InputEventMouseButton).position
+			click(point)
 		return
 	var stick: bool = Pad.is_pad(event, "whole_map")
 	if stick and can_swap and not is_open:
@@ -412,6 +447,12 @@ func _input(event: InputEvent) -> void:
 			shuts = shuts or Pad.is_pad(event, "menu_back") or Pad.is_pad(event, "pause")
 		if shuts:
 			close()
+			return
+		var way := _hop_way(event)
+		if way != Vector2.ZERO:
+			hop(way)
+		elif lab_on() and Pad.is_pad(event, "menu_place"):
+			click(point)
 	elif toggles and open():
 		get_viewport().set_input_as_handled()
 
@@ -436,7 +477,198 @@ func _process(delta: float) -> void:
 		corner_land.queue_redraw()
 		corner_marks.queue_redraw()
 	if is_open:
+		_move_point(delta)
 		screen.queue_redraw()
+
+
+# --- Pointing at things on the whole map ------------------------------------------------------------
+
+## Where the controller's cursor starts: on the first player.
+func _first_point() -> Vector2:
+	var l := layout()
+	var dest: Rect2 = l[0]
+	for p in players:
+		if is_instance_valid(p):
+			var at: Vector2 = dest.position + (p.global_position / TILE - (l[1] as Rect2).position) * float(l[2])
+			return at.clamp(dest.position, dest.end)
+	return dest.get_center()
+
+
+## The controller's cursor goes where the left stick is pushed (the farthest pushed one), slower over an icon.
+func _move_point(delta: float) -> void:
+	var push := Vector2.ZERO
+	for device in _push:
+		if (_push[device] as Vector2).length() > push.length():
+			push = _push[device]
+	if push.length() < STICK_DEAD:
+		return
+	if not by_pad:
+		by_pad = true
+		point = point.clamp(PAPER.position, PAPER.end)
+	var over := not pointed(pins(), point).is_empty()
+	point += push.limit_length(1.0) * POINT_SPEED * (POINT_SLOW if over else 1.0) * delta
+	point = point.clamp(PAPER.position, PAPER.end)
+
+
+## Which way an arrow key or a controller's cross asks the cursor to hop; ZERO: none of them.
+func _hop_way(event: InputEvent) -> Vector2:
+	if event is InputEventKey:
+		match (event as InputEventKey).physical_keycode:
+			KEY_LEFT: return Vector2.LEFT
+			KEY_RIGHT: return Vector2.RIGHT
+			KEY_UP: return Vector2.UP
+			KEY_DOWN: return Vector2.DOWN
+	else:
+		# (The cross, as the equipment bar has it: input_setup.gd.)
+		for row in [["tool_prev", Vector2.LEFT], ["tool_next", Vector2.RIGHT], ["bar_weapon", Vector2.UP], ["bar_back", Vector2.DOWN]]:
+			if Pad.is_pad(event, row[0]):
+				return row[1]
+	return Vector2.ZERO
+
+
+## The cursor hops to the nearest thing that way: what lies straight ahead counts as nearer than what lies aside.
+func hop(way: Vector2) -> void:
+	by_pad = true
+	var on := pointed(pins(), point)
+	var from: Vector2 = on["at"] if not on.is_empty() else point.clamp(PAPER.position, PAPER.end)
+	var best := {}
+	var least := INF
+	for pin in pins():
+		var to: Vector2 = (pin["at"] as Vector2) - from
+		var ahead := to.dot(way)
+		if ahead < 2.0:
+			continue
+		var aside := absf(to.dot(way.orthogonal()))
+		if ahead + aside * 2.0 < least:
+			least = ahead + aside * 2.0
+			best = pin
+	if not best.is_empty():
+		point = best["at"]
+		Sfx.play(self, "click", -18.0, 1.1)
+
+
+## Everything on the whole map that has a name: [{id, text, at (where it is drawn, dots), reach (how near the cursor
+## must be), icon (it has one of the places' pictures)}]. Your own cave, each place somebody has found (or all of them
+## while the lab's switch is on), and the smaller marks.
+func pins() -> Array:
+	var l := layout()
+	var dest: Rect2 = l[0]
+	var src: Rect2 = l[1]
+	var scale: float = l[2]
+	var out: Array = []
+	var add := func(id: String, text: String, tile: Vector2, reach := 5.0, icon := false, aside := Vector2.ZERO) -> void:
+		var at: Vector2 = dest.position + (tile - src.position) * scale + aside
+		if dest.has_point(at):
+			out.append({"id": id, "text": text, "at": at.round(), "reach": reach, "icon": icon})
+	add.call("cave", "Your cave", Vector2(map.mouth) + Vector2(0.5, 0.0), 8.0, true)
+	var smoke := smoke_tile()
+	for name in PLACE_NAMES:
+		if not map.sites.has(name):
+			continue
+		var at: Vector2 = map.sites[name]["at"]
+		if shows(int(at.x), int(at.y)):
+			# (While Pip is caged the Roost's icon stands under its smoke, which goes up from it.)
+			var burns: bool = name == "roost" and smoke != Vector2.INF
+			add.call(name, str(PLACE_NAMES[name]), smoke if burns else at, 8.0, true, Vector2(0, 8) if burns else Vector2.ZERO)
+	var deep: Dictionary = game.deep_plan if game != null and "deep_plan" in game else {}
+	if deep.get("ok", false) and shows(deep["front"].x, deep["front"].y):
+		add.call("deep", "Deep Quarry", Vector2(deep["front"]) + Vector2(0.5, 0.5), 8.0, true)
+	var ways = game.waystones if game != null and "waystones" in game else null
+	if ways != null:
+		for m in ways.marks(true):
+			add.call("waystone", "Waystone" if m[1] else "Broken waystone", m[0])
+	_set_apart(out, dest)
+	if smoke != Vector2.INF and not out.any(func(o): return o["id"] == "roost"):
+		add.call("smoke", "Smoke", smoke, 7.0, false, Vector2(0, -5))
+	if light_tile() != Vector2.INF:
+		add.call("light", "The light", light_tile(), 7.0, false, Vector2(0, -4))
+	var events = game.events if game != null and "events" in game else null
+	var falling = game.ember_fall if game != null and "ember_fall" in game else null
+	if events != null and is_instance_valid(events):
+		for m in events.marks() + (falling.marks() if falling != null else []):
+			add.call(str(m[1]), "Rockslide" if str(m[1]) == "slide" else "Fallen ember", m[0])
+	var den = game.den if game != null and "den" in game else null
+	if den != null and den.nib != null:
+		for c in den.nib.crosses():
+			add.call("cache", "Buried cache", c)
+	return out
+
+
+## Icons that would lie over each other are moved aside, each a little (no farther than ICON_ASIDE from its place).
+func _set_apart(list: Array, dest: Rect2) -> void:
+	var home := list.map(func(o): return o["at"])
+	for turn in 24:
+		var moved := false
+		for i in list.size():
+			for j in range(i + 1, list.size()):
+				var want := ICON_APART if list[i]["icon"] and list[j]["icon"] else ICON_APART - 3.0
+				var gap: Vector2 = list[j]["at"] - list[i]["at"]
+				if gap.length() >= want:
+					continue
+				var way := gap.normalized() if gap.length() > 0.5 else Vector2(1, 0).rotated(float(i))
+				var by := way * (want - gap.length()) * 0.5
+				list[i]["at"] = _held((list[i]["at"] as Vector2) - by, home[i], dest)
+				list[j]["at"] = _held((list[j]["at"] as Vector2) + by, home[j], dest)
+				moved = true
+		if not moved:
+			break
+	for o in list:
+		o["at"] = (o["at"] as Vector2).round()
+
+
+static func _held(at: Vector2, home: Vector2, dest: Rect2) -> Vector2:
+	return (home + (at - home).limit_length(ICON_ASIDE)).clamp(dest.position, dest.end)
+
+
+## What is at a point of the screen among `list`: the nearest within its reach, or {}.
+func pointed(list: Array, at: Vector2) -> Dictionary:
+	var best := {}
+	var least := INF
+	for pin in list:
+		var d: float = (pin["at"] as Vector2).distance_to(at)
+		if d <= float(pin["reach"]) + 1.0 and d < least:
+			least = d
+			best = pin
+	return best
+
+
+## Where the slip with a thing's name lies: over it, or under it at the top of the paper; never off the paper.
+func slip_rect(pin: Dictionary) -> Rect2:
+	var wide := ceilf(Crafted.Plain.width(str(pin["text"]), "small")) + 12.0
+	var at: Vector2 = pin["at"]
+	var up: float = (float(pin["reach"]) + 4.0) + SLIP_H
+	var y := at.y - up if at.y - up >= PAPER.position.y + 6.0 else at.y + float(pin["reach"]) + 5.0
+	return Rect2(clampf(roundf(at.x - wide * 0.5), PAPER.position.x + 4.0, PAPER.end.x - wide - 4.0), roundf(y), wide, SLIP_H)
+
+
+## One of the places' icons, its middle at `c`. Without its picture: the small pale arch the cave mouth always had.
+func _draw_icon(ci: CanvasItem, id: String, c: Vector2) -> void:
+	var book := Art.json(ICONS_BOOK)
+	var cell := float(book.get("cell", 16))
+	var k: int = (book.get("order", []) as Array).find(id)
+	var tex: Texture2D = Art.texture(ICONS) if k >= 0 else null
+	if tex != null:
+		ci.draw_texture_rect_region(tex, Rect2(c - Vector2(cell, cell) * 0.5, Vector2(cell, cell)), Rect2(cell * float(k), 0.0, cell, cell))
+	else:
+		_draw_arch(ci, c)
+
+
+## A small pale arch: the way down to the forge.
+func _draw_arch(ci: CanvasItem, c: Vector2) -> void:
+	ci.draw_rect(Rect2(c + Vector2(-3, -4), Vector2(7, 5)), PLATE)
+	ci.draw_rect(Rect2(c + Vector2(-2, -3), Vector2(5, 4)), INK)
+	ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(3, 3)), PLATE)
+
+
+## The controller's cursor: a small open cross in pale gold on dark, so what it is on shows through its middle.
+func _draw_point(ci: CanvasItem, c: Vector2) -> void:
+	c = c.round()
+	for way in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var a: Vector2 = c + way * 3.0
+		var b: Vector2 = c + way * 6.0
+		ci.draw_rect(Rect2(a, Vector2.ONE).merge(Rect2(b, Vector2.ONE)).grow(1.0), Color(PLATE, 0.85))
+	for way in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		ci.draw_rect(Rect2(c + way * 3.0, Vector2.ONE).merge(Rect2(c + way * 6.0, Vector2.ONE)), Plain.SEL)
 
 
 # --- The lab's click on the whole map (version 57) ----------------------------------------------
@@ -619,8 +851,9 @@ func _draw_corner_marks() -> void:
 	_draw_marks(corner_marks, rect(), corner_from(), 1.0)
 
 
-## The cave mouth and the players, over land drawn at `scale` screen pixels a tile from `top_left` (tiles) in `r`.
-## Marks past the edge are kept just inside it.
+## The marks and the players, over land drawn at `scale` screen pixels a tile from `top_left` (tiles) in `r`.
+## Marks past the edge are kept just inside it. (The whole map draws the cave, the places and the waystones from `pins`,
+## where they keep clear of each other.)
 func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> void:
 	var inside := r.grow(-2.0)
 	# The Roost's smoke (version 59): kept inside the edge, its plume included, when it is farther off.
@@ -630,12 +863,8 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 		var room := Rect2(r.position + Vector2(4.0, 13.0), r.size - Vector2(8.0, 15.0))
 		_draw_smoke(ci, Vector2(clampf(at.x, room.position.x, room.end.x), clampf(at.y, room.position.y, room.end.y)))
 	var cave := r.position + (Vector2(map.mouth) + Vector2(0.5, 1.0) - top_left) * scale
-	if inside.has_point(cave):
-		# A small pale arch: the way down to the forge.
-		var c := cave.round()
-		ci.draw_rect(Rect2(c + Vector2(-3, -4), Vector2(7, 5)), PLATE)
-		ci.draw_rect(Rect2(c + Vector2(-2, -3), Vector2(5, 4)), INK)
-		ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(3, 3)), PLATE)
+	if ci == corner_marks and inside.has_point(cave):
+		_draw_arch(ci, cave.round())
 	# The land's events (version 74, events.gd): a rockslide's fallen rocks, the embers lying on the moor. Only where
 	# they are on this map (never kept at its edge: a ring of embers round the small map would only clutter it).
 	var events = game.events if game != null and "events" in game else null
@@ -653,8 +882,8 @@ func _draw_marks(ci: CanvasItem, r: Rect2, top_left: Vector2, scale: float) -> v
 		_draw_light(ci, Vector2(clampf(at.x, room.position.x, room.end.x), clampf(at.y, room.position.y, room.end.y)))
 	# The waystones the squad knows of (waystones.gd): a small standing stone, amber once it is mended.
 	var ways = game.waystones if game != null and "waystones" in game else null
-	if ways != null:
-		for m in ways.marks(ci != corner_marks):
+	if ways != null and ci == corner_marks:
+		for m in ways.marks(false):
 			var at: Vector2 = r.position + ((m[0] as Vector2) - top_left) * scale
 			if inside.has_point(at):
 				_draw_stone(ci, at.round(), bool(m[1]))
@@ -826,9 +1055,12 @@ func layout() -> Array:
 ## The paper tag at the frame's top right: how the map is shut (and, with the lab's switch, what a click does). The
 ## buttons' own pictures since version 161.
 func close_items() -> Array:
-	var out: Array = [["pad_b" if Crafted.on_pad(players, 0) else "key:M", "close"]]
+	var pad: bool = by_pad and Crafted.on_pad(players, 0)
+	var out: Array = [["pad_b" if pad else "key:M", "close"]]
 	if lab_on():
-		out.push_front(["mouse_left", "go there"])
+		out.push_front(["pad_a" if pad else "mouse_left", "go there"])
+	if pad:
+		out.push_front(["stick_l", "point"])
 	return out
 
 
@@ -886,12 +1118,21 @@ func _draw_over() -> void:
 	var dest: Rect2 = over.get_meta("dest")
 	var src: Rect2 = over.get_meta("src")
 	var scale: float = over.get_meta("scale")
-	# Each place's name on a slip of paper above it.
-	for spot in name_spots(dest, src, scale):
-		var r: Rect2 = spot["rect"]
-		Crafted.piece(over, "slip", r)
-		Crafted.ink(over, r.position + Vector2(0.0, 1.0), str(spot["text"]), "text", spot["col"], HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var list := pins()
+	var on := pointed(list, point)
+	for pin in list:
+		if pin["icon"]:
+			_draw_icon(over, pin["id"], pin["at"])
+		elif pin["id"] == "waystone":
+			_draw_stone(over, pin["at"], pin["text"] == "Waystone")
 	_draw_marks(over, dest, src.position, scale)
+	# What is pointed at: its name on a small slip.
+	if not on.is_empty():
+		var r := slip_rect(on)
+		var around := 8.5 if on["icon"] else float(on["reach"]) + 1.0
+		Plain.box(over, Rect2(on["at"], Vector2.ZERO).grow(around), 4, Color(0, 0, 0, 0), Plain.SEL, 2)
+		Crafted.piece(over, "slip", r)
+		Crafted.ink(over, r.position + Vector2(0.0, 1.0), str(on["text"]), "small", Crafted.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	Crafted.plate(over, Rect2(22, 2, 170, 22), "Map of the Highlands")
 	var shut := close_rect()
 	Crafted.piece(over, "price_tag", shut)
@@ -903,81 +1144,9 @@ func _draw_over() -> void:
 		Crafted.ink(over, r.position + Vector2(0.0, 1.0), note, "text", Crafted.BAD, HORIZONTAL_ALIGNMENT_CENTER, wide)
 	# The lab's click: where it would take the squad.
 	if lab_on():
-		var to := landing(tile_at(screen.get_local_mouse_position()))
+		var to := landing(tile_at(point))
 		if to.x >= 0:
 			var c := (dest.position + (Vector2(to) + Vector2(0.5, 0.5) - src.position) * scale).round()
 			over.draw_rect(Rect2(c - Vector2(3, 3), Vector2(7, 7)), AMBER, false, 1.0)
-
-
-## Where the whole map writes its names: "Your cave" first, then each place somebody has seen (or every place while
-## the lab's switch is on). When the map is small, places stand close, so a name that would run into one already
-## written goes above, below or to one side of its place instead (version 57; the first spot that is clear, else
-## the one that overlaps least). Each is {text, rect, col}.
-func name_spots(dest: Rect2, src: Rect2, scale: float) -> Array:
-	var pix := Art.font(Art.TEXT)
-	var want: Array = []
-	var cave := dest.position + (Vector2(map.mouth) + Vector2(0.5, 1.0) - src.position) * scale
-	if dest.has_point(cave):
-		want.append({"text": "Your cave", "at": cave + Vector2(0, -13), "col": Crafted.INK})
-	var smoke := smoke_tile()
-	var plume := Vector2.INF       # where the smoke's mark is drawn, if it is (screen)
-	# No name is written over the smoke's mark (version 63: the Overseer saw "Slinger Roost" under it): it counts as
-	# a place already taken, a little wider than the mark itself.
-	var placed: Array = []
-	if smoke != Vector2.INF:
-		var at := dest.position + (smoke - src.position) * scale
-		if dest.has_point(at):
-			plume = at
-			placed.append({"rect": Rect2(at.round() + Vector2(-5, -18), Vector2(10, 21)), "mark": true})
-	if plume != Vector2.INF and not shows(int(smoke.x), int(smoke.y)):
-		want.append({"text": "Smoke", "at": plume + Vector2(0, 12), "col": Crafted.INK2})      # (clear of the spark)
-	var light := light_tile()
-	if light != Vector2.INF:
-		var at := dest.position + (light - src.position) * scale
-		if dest.has_point(at):
-			placed.append({"rect": Rect2(at.round() + Vector2(-3, -10), Vector2(7, 13)), "mark": true})
-			want.append({"text": "The light", "at": at + Vector2(0, 11), "col": Crafted.INK})
-	# Nor over a waystone's mark (_draw_stone): a place's name stands clear of the stone beside it.
-	var ways = game.waystones if game != null and "waystones" in game else null
-	if ways != null:
-		for m in ways.marks(true):
-			var c := (dest.position + ((m[0] as Vector2) - src.position) * scale).round()
-			if dest.has_point(c):
-				placed.append({"rect": Rect2(c + Vector2(-3, -5), Vector2(6, 8)), "mark": true})
-	for name in PLACE_NAMES:
-		if not map.sites.has(name):
-			continue
-		var at: Vector2 = map.sites[name]["at"]
-		if not shows(int(at.x), int(at.y)):
-			continue
-		var p := dest.position + (at - src.position) * scale
-		if name == "roost" and plume != Vector2.INF:
-			p = plume + Vector2(0, 24)          # the Roost's name, once seen, takes the word "Smoke"'s place under the mark
-		if dest.has_point(p):
-			want.append({"text": str(PLACE_NAMES[name]), "at": p + Vector2(0, -12), "col": Crafted.INK})      # (its slip above the place)
-	for w in want:
-		var size := Vector2(70, SLIP_H)
-		if pix != null:
-			size.x = ceilf(pix.get_string_size(w["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x) + 10.0
-		var best := Rect2()
-		var least := INF
-		for off in [Vector2.ZERO, Vector2(0, -size.y - 3), Vector2(0, size.y + 10), Vector2(size.x * 0.5 + 8, 0), Vector2(-size.x * 0.5 - 8, 0),
-				Vector2(size.x * 0.5 + 8, 12), Vector2(-size.x * 0.5 - 8, 12), Vector2(0, -2.0 * size.y - 6), Vector2(0, 2.0 * size.y + 13)]:
-			var r := Rect2(((w["at"] as Vector2) + off - size * 0.5).round(), size)
-			r.position.x = clampf(r.position.x, dest.position.x, maxf(dest.end.x - size.x, dest.position.x))
-			var overlap := 0.0
-			for q in placed:
-				# (Two names side by side keep a gap between them, or "Echo Gorge" and "Smoke" read as one.)
-				overlap += (q["rect"] as Rect2).grow_individual(5.0, 0.0, 5.0, 2.0).intersection(r).get_area()
-			if overlap < least:
-				least = overlap
-				best = r
-			if overlap == 0.0:
-				break
-		placed.append({"text": w["text"], "rect": best, "col": w["col"]})
-	return placed.filter(func(q): return not q.has("mark"))
-
-
-func _words(ci: CanvasItem, f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	ci.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
-	ci.draw_string(f, at, text, align, width, size, col)
+	if by_pad and on.is_empty():         # (on something, the frame round it says so)
+		_draw_point(over, point)
