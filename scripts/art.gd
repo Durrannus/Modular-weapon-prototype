@@ -161,10 +161,6 @@ static func picture(bytes: PackedByteArray) -> Image:
 	return img if img.load_png_from_buffer(bytes) == OK else null
 
 
-static func part_hand(id: String) -> Texture2D:
-	return texture("parts/%s_hand.png" % id)
-
-
 static func part_grid(id: String) -> Texture2D:
 	return texture("parts/%s_grid.png" % id)
 

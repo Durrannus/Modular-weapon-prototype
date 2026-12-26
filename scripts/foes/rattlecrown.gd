@@ -308,8 +308,7 @@ func _fight(delta: float) -> Vector2:
 			if not _again and _change_phase():
 				return Vector2.ZERO
 			if target == null:
-				next = ""
-				_retry = false
+				_nobody_left()
 				return Vector2.ZERO
 			if plain_left > 0 and not _again and not _retry:
 				plain_t += delta
@@ -521,6 +520,15 @@ func _fight(delta: float) -> Vector2:
 				Sfx.play(self, "rumble", -10.0, 1.2)
 			return Vector2.ZERO
 	return Vector2.ZERO
+
+
+## Nobody is in his room: whatever he was about to do he forgets, a second grab that was due too (that attack is over).
+func _nobody_left() -> void:
+	next = ""
+	_retry = false
+	if _again:
+		_again = false
+		threat.move_done()
 
 
 ## Is it time for the next phase? Begins it and says so.

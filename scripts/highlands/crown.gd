@@ -592,11 +592,6 @@ func squad(item: String) -> int:
 	return n
 
 
-## What mending costs, in words.
-func mend_cost() -> String:
-	return "%d tin, %d copper" % [int(MEND_TIN), int(MEND_COPPER)]
-
-
 ## Player i makes the horn at the forge: the three pieces (one of the squad carries all three), joined with the squad's
 ## bars (their own first). Every player's pieces go into it. "" if it was made; otherwise why not.
 func mend(i: int) -> String:

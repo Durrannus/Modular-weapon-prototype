@@ -392,11 +392,6 @@ static func card_width() -> float:
 	return CARD.size.x - CARD_IN * 2.0
 
 
-## What a piece of armour is, on the card: the piece, and how much it guards.
-static func armour_text(id: String) -> String:
-	return "%s Defence %d." % [Armour.text_of(id), Armour.defence_of(id)]
-
-
 ## What a thing in his stock is called.
 func name_of(item: String) -> String:
 	if Rarity.is_part(item):

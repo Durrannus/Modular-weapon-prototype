@@ -423,6 +423,7 @@ func _charger_ai(to_p: Vector2, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
+## Fire on it. While it cannot be hurt the fire takes nothing either, and burns down all the same.
 func _update_burn(delta: float) -> void:
 	if burn_time <= 0.0:
 		return
@@ -430,8 +431,13 @@ func _update_burn(delta: float) -> void:
 	burn_tick -= delta
 	if burn_tick <= 0.0:
 		burn_tick = 0.5
-		Threat.dealer = burn_by
-		_apply_damage(burn_damage, false, WeaponBuild.ELEMENT_COLORS["fire"])
+		if _fire_reaches():
+			Threat.dealer = burn_by
+			_apply_damage(burn_damage, false, WeaponBuild.ELEMENT_COLORS["fire"])
+
+
+func _fire_reaches() -> bool:
+	return not immune
 
 
 # --- Weak Point marks -----------------------------------------------------------

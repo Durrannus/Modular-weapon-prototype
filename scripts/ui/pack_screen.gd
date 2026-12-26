@@ -756,14 +756,6 @@ static func _plain(n: float) -> String:
 	return ("%d" % roundi(n)) if is_equal_approx(n, roundf(n)) else ("%.1f" % (roundf(n * 10.0) / 10.0))
 
 
-## The weapon player i holds (or has taken off): its head's picture, and its name.
-func _weapon_icon(i: int) -> Texture2D:
-	var b = game.builds[i] if game != null and i < game.builds.size() else null
-	if b == null:
-		return null
-	return SwordArt.icon(b.blade)
-
-
 func _weapon_name(i: int) -> String:
 	var b = game.builds[i] if game != null and i < game.builds.size() else null
 	return str(SwingBuild.head_part(b.blade).get("name", "Weapon")) if b != null else "Weapon"

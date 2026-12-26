@@ -361,6 +361,7 @@ Run these after changes (they need no window):
 
 ```
 godot --headless --path . -s tests/test_swing_build.gd                         # the sword rules
+godot --headless --path . -s tests/code_shape.gd                               # no function longer or deeper than the limits ("-- baseline" writes the older ones down afresh)
 godot --headless --path . --fixed-fps 60 -s tests/feel_check.gd                # movement and swing feel
 godot --headless --path . --fixed-fps 60 -s tests/active_runes.gd              # Whirlwind, Leap and Ghostwield on their buttons (and Hook, the hammer's now, put on a sword by hand), the bands on them, that a held rune only starts on a full meter, and Weak Point
 godot --headless --path . --fixed-fps 60 -s tests/blade_shapes.gd              # the six blade shapes: reach, what each move hits, each lean, damage a second
@@ -591,6 +592,19 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 **How it is built.** `scripts/lab.gd` is the list: each row says which page and group a number is on, what it is called, where it lives in the code, and its step and limits. The numbers themselves are still in the code where they always were (`scripts/weapon/swing_build.gd`, `scripts/player.gd`, `scripts/enemy.gd`, the cave's enemies), now as `static var` in place of `const` so they can be written to while the game runs. To put another number in the lab: make it a `static var`, add one `_add(...)` line, and `tests/lab.gd` checks it. Only the game's front door (`scripts/boot.gd`) reads the lab file, so the tests, which load a scene directly, always run on the game's own numbers. The screen is `scripts/ui/lab_screen.gd`; the spawner is `spawn_enemies` in `scripts/main.gd`. The search is `Lab.find(text)`: a number is found by its page, group and name and by its place in the code (`SLAM_DAMAGE` counts as "slam damage"), and the everyday words it also understands are the short list `Lab.ALSO`.
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
+
+## Tidying the code after its review (for version 166, 26 December)
+
+Darren, 26 December, to the first three steps of the code review (https://claude.ai/artifact/KoC76CvWQ2DBe29Mnwfiec): *"ok go"*.
+
+**Two faults in Rattlecrown's fight, mended.** Each has a check that failed on version 165 (`tests/highlands_crown.gd`, `only=burn` and `only=left`).
+
+- **Fire hurt him while nothing else could**: in the roar that calls his boys and in his war cries a blow did nothing, but a burn already on him went on taking health (60 of his 750 in one roar). It takes nothing now while he cannot be hurt, and burns down all the same, so fire set just before is partly wasted (`enemy.gd` `_update_burn`, `_fire_reaches`). The cave's burrower is the same under the ground. The Shale Wyrm is as it was: fire on it goes under with it.
+- **A big move without its warning**: if everybody left his room between the red form's two grabs, he went on thinking the second one was due, and his next big move, whatever it was, came with no line about it and was not counted for whose turn it is. With nobody left he now forgets it.
+
+**New code stays short.** `tests/code_shape.gd` measures every function (lines that are not blank or a comment, and how many blocks deep it goes). A new one may be 80 lines and 5 deep; the 116 that were past that on this version are written down in `tests/code_shape_baseline.json` and may shrink but never grow. It runs with the others, in under a second.
+
+**Ten functions nothing called are gone**, and one more that only one of them used. Nothing in play changes: a fight from the same seed ends the same as on version 165, blow for blow.
 
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
@@ -4151,6 +4165,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 

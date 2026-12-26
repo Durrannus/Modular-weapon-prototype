@@ -572,12 +572,6 @@ func stamp_decal(d: Dictionary) -> void:
 	_put_in(_decals_by_chunk, chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX)), d)
 
 
-## A picture painted into dug floor, put there the same way (CrownPlan.stamp).
-func stamp_floor_decal(d: Dictionary) -> void:
-	floor_decals.append(d)
-	_put_in(_floor_decals_by_chunk, chunk_key(int(d["x"]) / (CHUNK * TILE_PX), int(d["y"]) / (CHUNK * TILE_PX)), d)
-
-
 ## What has changed on this land since it was made, as plain values for the world save: the tiles that were dug or
 ## mined, the things that were taken away and the things that were put there. Always in the same order, so the same
 ## land gives the same save.
