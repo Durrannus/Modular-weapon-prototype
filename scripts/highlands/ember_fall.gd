@@ -270,8 +270,18 @@ func clear(t: Vector2i) -> bool:
 	# (Whatever else has a place of its own, a chest, a station, a waystone: nothing as tall as three tiles stands on it.)
 	if _stood.any(func(o): return absi(o.x - t.x) <= 1 and o.y >= t.y - 1 and o.y <= t.y + 3):
 		return false
+	# (Those were all there when the land was made. What somebody builds comes later, so it is asked every time.)
+	for j in range(-1, 4):
+		for i in range(-1, 2):
+			if _built_over(t + Vector2i(i, j)):
+				return false
 	var foes = game.foes if game != null and "foes" in game else null
 	return foes == null or foes.nav == null or foes.nav.is_free(t)
+
+
+## Has somebody built something on this tile (a wall, a chest, a station, a bedroll; not a floor)?
+func _built_over(t: Vector2i) -> bool:
+	return game != null and "homes" in game and game.homes != null and game.homes.stands(t)
 
 
 func _free(p) -> bool:
@@ -307,6 +317,9 @@ func _tick_embers(delta: float) -> void:
 		if e.going >= GO:
 			_gone(e)
 			lit = true
+		elif e.landed() and e.going < 0.0 and _built_over(e.tile):
+			pick(e)                  # (somebody builds on top of it: it is theirs, never under a chest)
+			lit = true
 		elif e.landed() and e.going < 0.0:
 			for p in players:
 				if is_instance_valid(p) and not p.is_down and p.global_position.distance_to(e.at) < PICK:
@@ -332,6 +345,11 @@ func pick(e: Ember) -> void:
 			if is_instance_valid(players[i]):
 				game.loot.give(i, "memory", MEMORY, at, 0.0)
 	Sfx.play(game, "pickup", -7.0, 1.3)
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
+func net_state() -> Array:
+	return [dark, next_in, fallen, embers.map(func(e): return [e.tile, e.t, e.going])]
 
 
 ## What the maps mark, only those near somebody: [[where (tiles, may be fractions), "ember"]].

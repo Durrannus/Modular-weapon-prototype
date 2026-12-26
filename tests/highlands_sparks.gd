@@ -765,6 +765,16 @@ func _embers() -> void:
 	_check(ev.embers.size() == many - 1 and not (e in ev.embers), "walk over one and it is picked up")
 	_check(int(g.loot.purses[0].memory) == had[0] + EmberFall.MEMORY and int(g.loot.purses[1].memory) == had[1] + EmberFall.MEMORY, "it gives everybody %d Memory" % EmberFall.MEMORY)
 	_check(g.loot.purses.all(func(p): return int(p.embers) == 0 and int(p.hearts) == 0), "and counts towards no heart any more")
+	# What somebody builds out there: none lands in or against it, and one that is built over is picked up.
+	var bed: Vector2i = ev.embers.back().tile
+	had = g.loot.purses.map(func(p): return int(p.memory))
+	many = ev.embers.size()
+	_check(ev.clear(bed), "where an ember lies is a place for one")
+	var why_not: String = g.homes.put("bedroll", bed, Vector2i(-1, -1), 0, -1, true)
+	await _frames(2)
+	_check(why_not == "" and ev.embers.size() == many - 1 and int(g.loot.purses[0].memory) == had[0] + EmberFall.MEMORY, "a bedroll put down on one picks it up, it never lies under it (%s)" % why_not)
+	_check(not ev.clear(bed) and not ev.clear(bed + Vector2i(1, 0)) and not ev.clear(bed - Vector2i(0, 2)), "and none lands on it, beside it or behind it from then on")
+	_check(g.net_state().has(ev.net_state()) and g.net_state().has(g.night.net_state()), "online, both computers compare the embers and the night's clock")
 	# Dawn: the rest go out, softly.
 	var left: Array = ev.embers.duplicate()
 	LandLight.fixed = -1.0

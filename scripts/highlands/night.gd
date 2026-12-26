@@ -88,6 +88,12 @@ func _exit_tree() -> void:
 			p.night = null
 
 
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`):
+## the night's clock, the pack that howled, and what is out.
+func net_state() -> Array:
+	return [dark, raids.next_in, raids.left, raids.turn, raids.on, howl_left, prowls, prowlers.keys(), bats.flocks, bats.left]
+
+
 ## Called by the game every tick, beside the enemies' own (it stands still when the game does).
 func tick(delta: float) -> void:
 	var now_dark := LandLight.dark()

@@ -499,7 +499,7 @@ func _nights() -> void:
 				nearest = minf(nearest, float(q.came[k][0]) - float(q.came[k - 1][2]))
 				mixed = mixed and q.came[k][1] != q.came[k - 1][1]
 	_check(most == 2 and least >= 1, "a night has two attacks (%d at most, %d at least in 200 nights)" % [most, least])
-	_check(nearest >= 70.0, "never sooner than 70 s after the last was over (%.0f s)" % nearest)
+	_check(nearest >= 70.0 - 0.1, "never sooner than 70 s after the last was over (%.2f s, looked at ten times a second)" % nearest)
 	_check(mixed and absf(float(int(kinds["bats"]) - int(kinds["hounds"]))) < 60.0, "hounds and bats take turns (%s)" % str(kinds))
 	starts.sort()
 	_check(float(starts[0]) >= 25.0 and float(starts[-1]) <= 51.0, "the first comes %.0f to %.0f s into the dark" % [starts[0], starts[-1]])
