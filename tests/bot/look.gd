@@ -432,6 +432,10 @@ func map(after_load := false) -> void:
 	menus.append(row)
 
 
+func _on_land(g, text: String) -> bool:
+	return g.interactables.any(func(it): return str(it.get("text", "")).begins_with(text))
+
+
 ## Walks to the thing whose interactable says `text`, and stands in its reach. False if it could not.
 func _walk_to_use(text: String) -> bool:
 	var g = b._game()
@@ -461,7 +465,7 @@ func _walk_to_use(text: String) -> bool:
 
 func forge() -> void:
 	var g = b._game()
-	if not await _walk_to_use("Go down to the forge"):
+	if not await _walk_to_use("Use the forge" if _on_land(g, "Use the forge") else "Go down to the forge"):      # (its words until version 162)
 		menus.append({"screen": "Forge", "button": "Y", "ok": false, "open_ms": -1.0, "notes": ["PROBLEM: the bot could not get to the forge's door"]})
 		return
 	await b.pad.frames(10)
@@ -484,7 +488,7 @@ func forge() -> void:
 			g.room.clear()
 
 
-## Version 150: the door leads down into the forge's room. Down with Y, then over to the forge, on the stick.
+## With the forge room on (versions 150 to 162, and since then the lab's switch): the door leads down. Down with Y, then over to the forge, on the stick.
 func _down_to_the_forge(g) -> bool:
 	await b.pad.press(JOY_BUTTON_Y)
 	await b.pad.frames(40)

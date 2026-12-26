@@ -1401,7 +1401,7 @@ func crown_words(i: int) -> String:
 		lacks.append("The mouthpiece: the white hound has it, deep in its den in the snow.")
 	if lacks.is_empty():
 		if his != null:
-			return "That is all three! Take them down to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
+			return "That is all three! Take them to your forge with %d tin bars and %d copper bars, and it will join them into the horn." % [int(his.MEND_TIN), int(his.MEND_COPPER)]
 		return "That is all three! Your forge could join them, in a land with a Scrap King to call."
 	if his != null and int(his.beaten) > 0:
 		# (Said shorter: by now you know where they are.)

@@ -728,7 +728,7 @@ func _ready() -> void:
 		var fire: Vector2 = folk.fire_feet() / Art.PIXEL
 		LandLight.extra.append({"x": fire.x, "y": fire.y - 3.0, "r": LandLight.FIRE_REACH, "night": true, "fire": true})
 		Foe.fires = [folk.fire_feet()]     # the slingers there sit round it while they have seen nobody (version 79)
-	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Go down to the forge",
+	interactables.append({"at": mouth_feet * Art.PIXEL + Vector2(0, 26), "radius": 74.0, "lift": 86.0, "text": "Use the forge",
 		"words": func(i): return forge_words(i), "can": func(_i): return true, "use": func(i): _use_forge(i)})
 	if stations != null:
 		stations.setup(station_spots)
@@ -967,7 +967,7 @@ func welcome_text() -> String:
 		kept = "A new land. The game saves by itself: your character, and what you dig and fell here."
 	if Net.online():
 		kept = "A new land, for the two of you. The game saves by itself: the land on the host's computer, each character on its own."
-	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it down the cave mouth to your forge: it raises the squad's level.\n\nWorld number %d" \
+	return "%s\nYou carry a pickaxe, an axe and a mallet. %s uses the one you have picked, on what you aim at. %s picks the next. %s opens your inventory.\nThe hills round the cave are safe. Farther out, hounds and goblins have made the land theirs, and there are chests to find.\nWhat you kill, mine and chop gives Memory. Take it to your forge at the cave mouth: it raises the squad's level.\n\nWorld number %d" \
 		% [kept, "The left trigger" if pad else "F", "Select" if pad else "C", "A click of the left stick" if pad else "Tab", world_seed]
 
 
@@ -1402,8 +1402,8 @@ func _draw_note() -> void:
 	note_panel.draw_string(f, Vector2(x, NOTE_Y + 10.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(Color("#f06a40") if save_failed else Color("#8ba688"), alpha))
 
 
-## The forge is down the stairs: the door by the cave leads into its room (forge_room.gd, version 150). With the lab's
-## switch at 0 it opens the forge's screen where you stand, as it used to (scripts/ui/forge_hall.gd).
+## The door by the cave opens the forge's screen where you stand (scripts/ui/forge_hall.gd). With the lab's switch at 1 it
+## leads down into the forge's room instead, as it did in versions 150 to 162 (forge_room.gd: off until it is drawn anew).
 func _use_forge(i: int) -> void:
 	if room != null and room.wanted():
 		room.enter(i)
@@ -1411,7 +1411,7 @@ func _use_forge(i: int) -> void:
 		_open_hall(i)
 
 
-## The forge's own screen for player i: at the door, or down in the forge room at the forge itself.
+## The forge's own screen for player i: at the door, or at the forge itself down in the forge room.
 func _open_hall(i: int, page := "hall") -> void:
 	# (Online this runs on both computers, whatever is open here: the parts carried in are the forge's on both, and the
 	# screen opens on its own player's.)
@@ -1571,25 +1571,28 @@ func _hall_travel(i: int) -> void:
 		folk.go_to_stone(i)
 
 
-## What the cave mouth's prompt says to player i: it tells them when they have something to do down there.
-func forge_words(i: int) -> String:
+## What the cave mouth's prompt says to player i: it tells them when they have something to do at the forge. `door` is what
+## stands first: at the door it hangs on where the door leads (forge_room.gd `ON`); the forge in its room says its own.
+func forge_words(i: int, door := "") -> String:
+	if door == "":
+		door = "Go down to the forge" if room != null and room.wanted() else "Use the forge"
 	if levels == null:
-		return "Go down to the forge"
+		return door
 	if levels.points(i) > 0:
-		return "Go down to the forge: %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
+		return door + ": %s to spend" % ("1 point" if levels.points(i) == 1 else "%d points" % levels.points(i))
 	if levels.share(i) >= 1.0:
-		return "Go down to the forge: you carry enough for a level"
+		return door + ": you carry enough for a level"
 	if loot != null and loot.carries_thread(i):
-		return "Go down to the forge: the Twice thread to hand in"
+		return door + ": the Twice thread to hand in"
 	if loot != null and loot.picks(i) > 0:
-		return "Go down to the forge: an active rune to choose"
+		return door + ": an active rune to choose"
 	if loot != null and loot.blanks(i, "active_blank") > 0:
-		return "Go down to the forge: an active stone to hand in"
+		return door + ": an active stone to hand in"
 	if loot != null and loot.any_blank(i):
-		return "Go down to the forge: a blank stone to infuse"
+		return door + ": a blank stone to infuse"
 	if sparks != null and sparks.at_forge(i):
-		return "Go down to the forge: %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
-	return "Go down to the forge"
+		return door + ": %s" % ("a Forge Spark to hand in" if sparks.to_hand(i) > 0 else "a lasting boost to choose")
+	return door
 
 
 ## Somebody fell. With a friend on their feet they lie there a while (downed.gd); otherwise they wake at the forge.

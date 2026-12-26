@@ -16,6 +16,7 @@ const Guardian := preload("res://scripts/cave/guardian.gd")
 const Crawler := preload("res://scripts/cave/crawler.gd")
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Art := preload("res://scripts/art.gd")
+const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const FILE := "user://lab_test.json"
 
 var fails := 0
@@ -274,6 +275,30 @@ func _file() -> void:
 	_check(is_equal_approx(Guardian.HP, 255.0), "...and the guardian's health is the game's own")
 	Lab.reset_all()
 	_check(Lab.changed_count() == 0 and is_equal_approx(SwingBuild.BOW_DAMAGE, 0.95), "reset everything: all the game's own")
+	# A switch Darren turned round (version 163, the forge room): what an older version's file says of it does not count.
+	for id in Lab.TURNED:
+		_check(Lab.by_id.has(id) and int(Lab.TURNED[id]) <= Lab.Version.NUMBER + 1, "%s, turned round in version %d, is a number of the lab" % [id, Lab.TURNED[id]])
+	var room := "forge_room:ON"
+	_check(float(Lab.defaults[room]) == 0.0 and ForgeRoom.ON == 0.0, "the forge room is off (Darren, 26 December)")
+	for old in [{"changes": {room: 1.0, "guardian:HP": 400.0}}, {"version": 162, "changes": {room: 1.0, "guardian:HP": 400.0}}, {"version": "x", "changes": {room: 1.0, "guardian:HP": 400.0}}]:
+		_write_file(old)
+		Lab.load_file()
+		Lab._apply_all()
+		_check(not Lab.changes.has(room) and is_equal_approx(Guardian.HP, 400.0), "an older lab file with it on: it stays off, and the file's other numbers count (%s)" % str(old.get("version", "no version")))
+	_write_file({"version": int(Lab.TURNED[room]), "changes": {room: 1.0}})
+	Lab.load_file()
+	_check(Lab.changes == {room: 1.0}, "turned on in this version's lab, it is on the next time too")
+	Lab.reset_all()
+	Lab.set_value(room, 1.0)
+	var kept = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	_check(int(kept["version"]) == Lab.Version.NUMBER and float(kept["changes"][room]) == 1.0, "the file says which version wrote it")
+	Lab.reset_all()
+
+
+func _write_file(what: Dictionary) -> void:
+	var f := FileAccess.open(FILE, FileAccess.WRITE)
+	f.store_string(JSON.stringify(what))
+	f.close()
 
 
 ## The screen and the spawner, in the real arena with a scripted player.

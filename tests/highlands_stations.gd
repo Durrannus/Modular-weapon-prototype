@@ -334,7 +334,7 @@ func _in_game() -> void:
 		return
 	var prompts := 0
 	for it in g.interactables:
-		if str(it.get("text", "")).begins_with("Use the "):
+		if str(it.get("text", "")).begins_with("Use the ") and str(it["text"]) != "Use the forge":      # (that is the door by the cave)
 			prompts += 1
 	_check(prompts == 3, "each can be used where you stand beside it (%d)" % prompts)
 	g.owned[0] = []                         # (a character from the cave: it has found no parts yet)

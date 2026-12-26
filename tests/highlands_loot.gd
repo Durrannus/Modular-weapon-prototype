@@ -1184,7 +1184,7 @@ func _blanks() -> void:
 	hall.close()
 	_check((g.builds[0].line as Array) == fitted, "(choosing fits nothing: the weapon is as it was until they seat the rune themselves)")
 	# The other player has every active rune of the sword in their hand: their choice waits.
-	_check(g.forge_words(1) == "Go down to the forge: an active rune to choose" or g.levels.share(1) >= 1.0 or g.levels.points(1) > 0, "the cave mouth tells the other player there is a rune to choose (\"%s\")" % g.forge_words(1))
+	_check(g.forge_words(1) == "Use the forge: an active rune to choose" or g.levels.share(1) >= 1.0 or g.levels.points(1) > 0, "the cave mouth tells the other player there is a rune to choose (\"%s\")" % g.forge_words(1))
 	hall.open(1)
 	_check(hall.BLANK_ROW in hall.rows(), "the forge has the row for them though they carry no stone")
 	hall.row = hall.rows().find(hall.BLANK_ROW)
@@ -1204,7 +1204,7 @@ func _blanks() -> void:
 	hall.confirm()
 	_check(g.tools.bag_of(0).count(Loot.THREAD) == 0 and (g.owned[0] as Array).has("twice") and (g.owned[1] as Array).has("twice") and not (hall.TWICE_ROW in hall.rows()), "handed in: both players can thread Twice, and the row is gone")
 	hall.close()
-	_check(g.forge_words(0) == "Go down to the forge: a blank stone to infuse" or g.levels.share(0) >= 1.0 or g.levels.points(0) > 0, "the cave mouth says there is a stone to infuse (\"%s\")" % g.forge_words(0))
+	_check(g.forge_words(0) == "Use the forge: a blank stone to infuse" or g.levels.share(0) >= 1.0 or g.levels.points(0) > 0, "the cave mouth says there is a stone to infuse (\"%s\")" % g.forge_words(0))
 	# The world save.
 	var w: Dictionary = g._world_now()
 	await _leave(g)

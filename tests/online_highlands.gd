@@ -9,6 +9,7 @@ extends SceneTree
 ##          dump=/file         every checksum and what went into it
 ##          state=/file        everything the game holds, three times a second (tests/online_state.gd), to find a difference
 ##          screens            each pretend player opens every screen again and again and presses whatever comes to hand
+##          room               the forge room switched on in both (it is off since version 163): with screens, down and up again
 ##          delver             two Delvers: ore cracked and mined, Memory sent home, a Field Anvil each, Ore Knowledge picked
 ##          events             rockslides come down in front of them and are dug through, embers fall and are picked up
 ##          roles              every perk of the role trees, two trees each at a time: fights, a friend got back up, a Hearth
@@ -31,6 +32,7 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const Debug := preload("res://tests/bot/debug.gd")
 const Sounds := preload("res://scripts/sounds.gd")
+const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const TILE := 32.0
 const KEEP := {"sword": [22.0, 40.0], "hammer": [22.0, 42.0], "bow": [120.0, 190.0], "staff": [100.0, 170.0]}
 
@@ -82,6 +84,7 @@ func _initialize() -> void:
 			"boss": bosses = Array(v.split(","))
 			"events": with_events = true
 			"roles": with_roles = true
+			"room": ForgeRoom.ON = 1.0            # (the forge room, off since version 163: both copies switch it on)
 			"drop": drop = float(v)
 			"lag": lag = int(v)
 	me = 0 if role == "host" else 1
@@ -919,7 +922,7 @@ func _screens() -> void:
 		await _fiddle(200)
 		var turn := (rounds + me * 2) % 4
 		await _visit(["Use the smelter", "Use the anvil", "Use the workbench", "Use the anvil"][turn], 200)
-		await _visit("Go down to the forge")
+		await _visit("Use the forge")
 		await _visit("Talk to Pip", 400)
 		await _visit("Have the smith remake", 240)
 		await _visit("The waystone", 160)
