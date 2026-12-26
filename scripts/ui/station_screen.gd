@@ -675,12 +675,18 @@ func _draw_tag(key: String) -> void:
 		Crafted.ink(root, Vector2(x + (20.0 if burn else 0.0), ny + 12.0 * float(n)), str(news[n][0]), "text", news[n][1])
 	var item := carried_kind(key)
 	if item != "" and bag != null and y + 14.0 <= ny:
-		# (A piece broken down gives bars: it is those that are counted, so they are named.)
-		var called := Bag.name_of(item) + "s in your satchel: %d" if key.begins_with(stations.BREAK) else "In your satchel: %d"
-		Crafted.ink(root, Vector2(x, y + 1.0), called % bag.count(item), "text", Crafted.INK2)
+		Crafted.ink(root, Vector2(x, y + 1.0), carried_words(key, bag.count(item)), "text", Crafted.INK2)
 
 
-## What of this thing would be counted in your satchel ("" for what is not carried there: a weapon part, a tool, a pack).
+## How many of it you carry, said without naming where (version 165: it said "In your satchel", which since 24 December is
+## the accessories' bag alone). A piece broken down gives bars: it is those that are counted, so they are named.
+func carried_words(key: String, n: int) -> String:
+	if not key.begins_with(stations.BREAK):
+		return "You carry %d" % n
+	return "You carry %d %s%s" % [n, Bag.name_of(carried_kind(key)).to_lower(), "" if n == 1 else "s"]
+
+
+## What of this thing would be counted in your bag ("" for what is not carried there: a weapon part, a tool, a pack).
 func carried_kind(key: String) -> String:
 	var r: Dictionary = stations.recipe(key)
 	match str(r.get("gives", "")):

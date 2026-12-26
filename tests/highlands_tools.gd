@@ -469,6 +469,10 @@ func _fresh_bars() -> void:
 	_check(p.quiver_on_hud, "with the new look the HUD draws a bow's arrow count, so the character does not (version 121)")
 	await _frames(30)
 	_check(p.spirit.on_hud and float(p.spirit.hud_look()["there"]) > 0.99, "and the forge spirit, beside the count: the character does not draw it (Darren, version 121)")
+	Hud.covered = true
+	_check(g.ui != null and Hud.spirit_there(p) == 0.0, "under a menu that lies over the bar the spirit is not drawn (version 165)")
+	Hud.covered = false
+	_check(Hud.spirit_there(p) > 0.99, "and it is back once the menu is shut")
 	var sat := true
 	for k in 4:
 		var q2 := Hud.quiver_plate(k)

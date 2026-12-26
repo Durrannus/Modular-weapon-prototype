@@ -625,6 +625,8 @@ func _screen() -> void:
 	st.open(0, "anvil")
 	var many: int = sc.rows().size()
 	_check(many == 23 and str(sc.keys()[19]).begins_with(Stations.BREAK) and str(sc.rows()[19]) == Armour.name_of(str(sc.keys()[19]).trim_prefix(Stations.BREAK)), "four kinds of armour carried: four slips more to break them down (%d)" % many)
+	# (What you carry is said without naming a bag: "satchel" is the accessories' own word, version 165.)
+	_check(sc.carried_words("tin_pick", 3) == "You carry 3" and sc.carried_words(Stations.BREAK + "tin_helm", 1) == "You carry 1 tin bar" and sc.carried_words(Stations.BREAK + "tin_helm", 4) == "You carry 4 tin bars", "how many you carry, in plain words (\"%s\")" % sc.carried_words(Stations.BREAK + "tin_helm", 4))
 	sc.step(0, -1)
 	sc.root.queue_redraw()
 	await _frames(2)

@@ -917,6 +917,16 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 165 in short: small mistakes the test bot found (26 December)
+
+An AI player went through version 162 and noted what looked wrong. These are its small finds.
+
+- **The forge spirit's little fire is no longer drawn over open menus.** On the Character page and by an open chest it burned on over the page, and looked like a campfire on the land behind. It is back by the bar once the menu is shut. Its place and its look are as they were.
+- **The Character page names your weapon once.** Under the worn pieces it said "Tin Broadsword in hand" a second time. A worn piece, or an empty place, is still named there.
+- **"In your satchel: 3" says "You carry 3" now**, at the smelter, the workbench, the anvil and Pip's shop. The satchel is the accessories' bag and nothing else since Darren's word of 24 December. For armour you break down it names the bars: "You carry 4 tin bars".
+
+**What is Claude's here:** the words "You carry".
+
 ## Version 164 in short: the smith's journal opens the role trees (26 December)
 
 Darren, 26 December: *"The smiths journal can be there all the time but the ghost only comes at night to show you the to the door. The journal can be on a lectern at the watchtower"*; *"Don't want banners in until proper art is made for them. Just have the trees in the menu at forge door"*; and, asked whether the journal should still open them, *"Yes still need journal"*.

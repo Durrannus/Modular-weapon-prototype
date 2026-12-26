@@ -630,6 +630,12 @@ func told_top(i: int) -> float:
 	return worn_top(i) + 13.0 + N_WORN + 13.0
 
 
+## Is the thing under the cursor named there? Not the weapon: the page's own heading says what it is and whether it is in
+## hand, and a second "Tin Broadsword in hand" under the boots read as a line left behind (version 165).
+func told_named(i: int) -> bool:
+	return not under_cursor(i).has("weapon") and str(foot_of(i)["name"]) != ""
+
+
 ## How far apart the two rows of worn places are: 37 (a well and its place's name under it, and a gap), closer when
 ## many fitted lines have pushed them down.
 func worn_step(i: int) -> float:
@@ -2294,7 +2300,7 @@ func _draw_plain_character(i: int) -> void:
 		pass                       # (no room above the buttons with many fitted lines: the page says it all)
 	elif t < v.note_until and v.note != "":
 		Plain.text(root, Vector2(fx, ty), v.note, "text", AMBER)
-	elif str(told["name"]) != "":
+	elif told_named(i):
 		var nw := Plain.text(root, Vector2(fx, ty), str(told["name"]), "text", Plain.HEAD)
 		Plain.text(root, Vector2(fx + nw + 6.0, ty + 1.0), str(told["state"]), "small", Plain.DIM)
 	var said := Plain.lines(str(told["text"]), "small", 175.0)

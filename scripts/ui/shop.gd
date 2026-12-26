@@ -624,7 +624,7 @@ func _draw_card(item: String) -> void:
 	for n in news.size():
 		Crafted.ink(root, Vector2(x, ny + 12.0 * float(n)), str(news[n]), "text", Crafted.BAD if note_bad else Crafted.GOOD)
 	if news.is_empty() and carries(item) >= 0:
-		Crafted.ink(root, Vector2(x, CARD.end.y - 22.0), "In your satchel: %d" % carries(item), "text", Crafted.INK2)
+		Crafted.ink(root, Vector2(x, CARD.end.y - 22.0), "You carry %d" % carries(item), "text", Crafted.INK2)
 
 
 ## How many of a thing that stacks you carry (-1: not such a thing).

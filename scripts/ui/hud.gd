@@ -740,13 +740,17 @@ static func spirit_at(n: int) -> Vector2:
 	return Vector2(q.position.x - 12.0, q.position.y + 8.0)
 
 
+## How much of the spirit is seen by the bar: nothing under a menu that lies over the bar (version 165: on the Character
+## page and by an open chest its small fire burned on over the page, and read as a campfire on the land behind).
+static func spirit_there(p) -> float:
+	return 0.0 if covered or not is_instance_valid(p.spirit) else float(p.spirit.hud_look()["there"])
+
+
 func _draw_spirit(p) -> void:
-	if not is_instance_valid(p.spirit):
-		return
-	var look: Dictionary = p.spirit.hud_look()
-	var there := float(look["there"])
+	var there := spirit_there(p)
 	if there <= 0.0:
 		return
+	var look: Dictionary = p.spirit.hud_look()
 	var at := spirit_at(actives(p))
 	var tex := Art.texture(ForgeSpirit.PLAY + "spirit.png")
 	if tex != null:
