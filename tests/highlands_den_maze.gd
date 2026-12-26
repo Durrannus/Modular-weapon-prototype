@@ -18,7 +18,7 @@ const Rarity := preload("res://scripts/highlands/rarity.gd")
 const Art := preload("res://scripts/art.gd")
 const Save := preload("res://scripts/save.gd")
 
-const SEEDS := [3, 10, 20, 24, 31, 52, 4242, 424242]      # (24: hardly any rock round its Den)
+const SEEDS := [3, 10, 20, 24, 31, 52, 4242, 424242, 100062]      # (24: hardly any rock round its Den; 100062: its camp right behind the mouth)
 const APART_SEEDS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 35, 36, 37, 38, 39, 40, 42, 43, 44, 45, 424242]
 const APART := 10.0                  # tiles (den_maze.gd's own CLEAR is a little more)
 const WORLD := 3                     # it has every place there is
@@ -174,6 +174,10 @@ func _plans() -> void:
 			bones[t] = true
 		if not _reach(g.map, plan["mouth"], bones).has(plan["things"]["knife"]):
 			bad["round"] += " %d" % seed_value
+		if seed_value == 100062:
+			var steps: Dictionary = maze["steps"]
+			_check(not steps.has("early") and int(steps["camp"]) <= 4 and ["late", "side", "hole", "deep", "lair", "larder", "wall"].all(func(k): return steps.has(k)),
+				"where the camp lies right behind the mouth it is walked straight into, and everything else from there (%d steps to the camp, %d to the leader)" % [steps["camp"], steps.get("lair", -1)])
 		if (maze["places"] as Dictionary).has("lair"):
 			if int(maze["steps"]["lair"]) < 28:
 				bad["deep"] += " %d" % seed_value

@@ -1453,7 +1453,12 @@ func _maze() -> void:
 			await _to(den.remains_at() + Vector2(18.0, 26.0), "to its remains")
 	await _until_far(func(): return den.can_lay(), 60 * 180)      # (the other may still be on the way out of the lair)
 	if me == 0:
-		await _press(func(): return den.rooms.given)
+		for tries in 4:                  # (they may have gone after a hound while they waited)
+			await _to(den.remains_at() + Vector2(-6.0, 26.0), "to its remains")
+			await _press(func(): return den.rooms.given)
+			if over or den.rooms.given:
+				break
+			await _clear(func(): return false, 60 * 10)
 	await _until_far(func(): return den.rooms.given, 60 * 180)
 	_count("his things laid beside him" if den.rooms.given else "his things not done")
 	if not den.rooms.given:

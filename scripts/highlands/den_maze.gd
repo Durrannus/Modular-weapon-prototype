@@ -79,6 +79,8 @@ class Ground:
 	func at(t: Vector2i) -> int:
 		return (t.y - box.position.y) * box.size.x + t.x - box.position.x
 
+	## A part of it: these tiles, more of them if it is there already. None at all is a part too: where the camp lies right
+	## behind the mouth, nothing of the first tunnel comes before it ("early"), and the camp is walked into from the mouth.
 	func add(name: String, tiles: Array) -> Part:
 		var p: Part = parts.get(name)
 		if p == null:
@@ -87,7 +89,8 @@ class Ground:
 			bits += 1
 			parts[name] = p
 			joins[name] = {}
-			p.middle = tiles[tiles.size() / 2]
+			if not tiles.is_empty():
+				p.middle = tiles[tiles.size() / 2]
 		for t: Vector2i in tiles:
 			if not box.has_point(t):
 				continue
@@ -504,7 +507,7 @@ static func _place(g: Ground, rng: RandomNumberGenerator, name: String, half: Ve
 			continue
 		var near := false
 		for k: String in g.parts:
-			if k != "arch" and Vector2(g.parts[k].middle).distance_to(Vector2(mid)) < most:
+			if k != "arch" and not g.parts[k].tiles.is_empty() and Vector2(g.parts[k].middle).distance_to(Vector2(mid)) < most:
 				near = true
 				break
 		if not near:
