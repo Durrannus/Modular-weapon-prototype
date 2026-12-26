@@ -11,8 +11,8 @@ extends "res://scripts/highlands/place.gd"
 ##   - If everybody leaves her or falls, she is gone, and tries again the next time.
 ##
 ## She is never lost to anybody: the one who strikes is a hound of her own group's looks and not the one in the lair, who
-## is there all along and carries the Warhorn's mouthpiece. Nobody can meet both: the lair's group awake, or somebody near
-## it, ends the hunt out here.
+## is there all along and carries the Warhorn's mouthpiece. Nobody can meet both: until the hunt is over the lair's group
+## minds only who comes into the lair itself (`_hush_lair`), and whoever does ends the hunt out here.
 ##
 ## THE PRINTS ARE STAND-INS (art/den/rooms.png).
 
@@ -23,12 +23,12 @@ const Sounds := preload("res://scripts/sounds.gd")
 
 ## The lab's.
 static var SHARE := 0.25             # how much of her health a strike costs her before she slips off
+static var MORE := 2.0               # her health out here is so many times what it is in her lair: how long a strike lasts
 static var WARN := 1.3               # seconds from her howl until she comes
 
 const KEY := -7001                   # her own group's number among the land's (foes.gd; night.gd's are small ones below 0)
 const PIECE := "horn_mouthpiece"
 const FROM := [6, 13]                # how many steps off she comes from, at least and at most
-const NEAR_LAIR := 9.0               # tiles: nobody this near the lair is struck at out here
 const AGAIN := 12.0                  # seconds before she tries again, when they got away from her
 const ENOUGH := 14                   # tiles: a place with room for it
 const PLACES := ["hall", "larder", "wall", "grotto", "camp"]      # (never the sleepers', the pool or the pup's)
@@ -49,6 +49,7 @@ var wait := -1.0                     # above 0: she has howled, and comes in so 
 var rest := 0.0                      # seconds before she tries (again)
 var _from := Vector2.ZERO
 var _trails: Array = []              # one for each strike: its nodes
+var _settling := false               # her pack was woken while she is out here, and lies down again
 var clock := 0.0
 
 
@@ -144,6 +145,7 @@ func tick(delta: float) -> void:
 	if _foes() == null or at.is_empty():
 		return
 	_watch_lair()
+	_hush_lair()
 	if she != null:
 		_tick_her()
 		return
@@ -171,12 +173,35 @@ func tick(delta: float) -> void:
 	Sounds.say(game, "hound_howl", 1.0, 0.0, _from)
 
 
-## The leader's own group awake, or somebody as good as at her bed: the hunt out here is off.
+## The leader's own group awake, or somebody in the lair: the hunt out here is off.
 func _lair_busy() -> bool:
 	var pack = _lair_pack()
-	if pack != null and pack.alert:
-		return true
-	return players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(middle("lair")) < NEAR_LAIR * TILE)
+	return (pack != null and pack.alert) or _in_lair()
+
+
+func _in_lair() -> bool:
+	var bed := _bed()
+	return players.any(func(p): return is_instance_valid(p) and bed.has_point(p.global_position))
+
+
+## The lair's ground, and a tile round it.
+func _bed() -> Rect2:
+	var tiles: Array = plan["rooms"]["lair"]
+	var r := Rect2(Vector2(tiles[0]), Vector2.ONE)
+	for t: Vector2i in tiles:
+		r = r.merge(Rect2(Vector2(t), Vector2.ONE))
+	return Rect2(r.position * TILE, r.size * TILE).grow(TILE)
+
+
+## Until the hunt is over the lair's group sees, hears and goes for nobody but who comes in there: no work in a place
+## nearby and no fight of hers out here wakes them, and what does (an arrow shot in) does not end that fight: they lie
+## down again. Hit while she is not out here, they come as any pack does.
+func _hush_lair() -> void:
+	var pack = _lair_pack()
+	if pack == null:
+		return
+	_settling = pack.alert and (she != null or _settling) and not _in_lair()
+	pack.inside = _bed() if not over() and (not pack.alert or _settling) else Rect2()
 
 
 ## A tile she can come from: on the way to where she runs next, so many steps off, and out of their sight if there is one.
@@ -223,6 +248,7 @@ func _strike() -> void:
 	she.facing = (who.global_position - _from).normalized()
 	she.run_to = middle((at + ["lair"])[stage + 1])
 	world.add_child(she)
+	she.max_hp *= maxf(float(MORE), 0.1)
 	she.hp = she.max_hp * health_left()
 	she.least = she.max_hp * maxf(health_left() - float(SHARE), 0.02)
 	she.slipped.connect(_slipped)
@@ -248,7 +274,11 @@ func _tick_her() -> void:
 		she = null
 		return
 	var pack = she.pack
-	if (she.fleeing and she.gone) or (not she.fleeing and (not pack.alert or _lair_busy())):
+	if not she.fleeing and _in_lair():
+		rest = AGAIN
+		she.leave()                      # (she is in there, and nobody sees two of her)
+		return
+	if (she.fleeing and she.gone) or (not she.fleeing and not pack.alert):
 		if not she.fleeing:
 			rest = AGAIN
 		pack.members.clear()

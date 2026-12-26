@@ -37,6 +37,17 @@ func _slip() -> void:
 	hp = maxf(hp, least)
 	if fleeing:
 		return
+	_break_off()
+	slipped.emit()
+
+
+## Somebody has gone into her lair: she is not out here any more.
+func leave() -> void:
+	_break_off()
+	_ran = AWAY - 0.5
+
+
+func _break_off() -> void:
 	fleeing = true
 	immune = true
 	contact_damage = 0.0
@@ -47,7 +58,6 @@ func _slip() -> void:
 	Sounds.hush("hound_howl")
 	Sounds.foe(self, "hurt")
 	_set_mode("circle")
-	slipped.emit()
 
 
 ## Whatever had hold of her has it no more.

@@ -176,8 +176,7 @@ func _grow(t: Vector2i, name: String, side: Vector2i) -> void:
 	if caps:
 		_lay(foot + Vector2(0, -2), func(p): _put(p, "glow", Vector2.ZERO), -8, true)
 	var n := _stand(foot, func(p): _put(p, name, Vector2(0, SORT_BIAS)), caps)
-	n.scale.x = -1.0 if side.x > 0 or (side.x == 0 and posmod(t.x, 2) == 0) else 1.0
-	_solid(foot - Vector2(6, 7), Vector2(12, 7))
+	n.scale.x = -1.0 if side.x > 0 or (side.x == 0 and posmod(t.x, 2) == 0) else 1.0      # (nothing solid: whoever walked close by the wall hung on it)
 
 
 ## Is this tile one of theirs (nothing is built there)?
