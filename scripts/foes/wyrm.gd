@@ -183,6 +183,11 @@ func apply_burn(damage_per_tick: float, duration: float) -> void:
 	burn_by = Threat.dealer
 
 
+## (Its `immune` only says that its head is out of reach just now: the fire on it goes under the ground with it.)
+func _fire_reaches() -> bool:
+	return true
+
+
 # --- Its way ----------------------------------------------------------------------------------------------------
 
 ## Adds to the way: from its end through each of these places, a point every STEP.

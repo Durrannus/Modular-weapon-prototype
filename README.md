@@ -592,6 +592,15 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Tidying the code after its review (for version 166, 26 December)
+
+Darren, 26 December, to the first three steps of the code review (https://claude.ai/artifact/KoC76CvWQ2DBe29Mnwfiec): *"ok go"*.
+
+**Two faults in Rattlecrown's fight, mended.** Each has a check that failed on version 165 (`tests/highlands_crown.gd`, `only=burn` and `only=left`).
+
+- **Fire hurt him while nothing else could**: in the roar that calls his boys and in his war cries a blow did nothing, but a burn already on him went on taking health (60 of his 750 in one roar). It takes nothing now while he cannot be hurt, and burns down all the same, so fire set just before is partly wasted (`enemy.gd` `_update_burn`, `_fire_reaches`). The cave's burrower is the same under the ground. The Shale Wyrm is as it was: fire on it goes under with it.
+- **A big move without its warning**: if everybody left his room between the red form's two grabs, he went on thinking the second one was due, and his next big move, whatever it was, came with no line about it and was not counted for whose turn it is. With nobody left he now forgets it.
+
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
 The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
@@ -4139,6 +4148,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
