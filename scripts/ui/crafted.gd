@@ -122,10 +122,10 @@ static func plate(ci: CanvasItem, r: Rect2, words: String) -> void:
 
 
 ## Leather tabs whose feet are at `foot` (4 dots under the board's top edge, so they are drawn BEFORE the board): the
-## picked one taller and lighter; the button that turns the page at each end (`pad`: the shoulder buttons, else the key
-## `key` before the first; "" none). `room`: how far along they may run; many tabs get narrower to keep to it. Where each
-## tab is.
-static func tabs(ci: CanvasItem, x: float, foot: float, names: Array, picked: int, pad: bool, key := "c", room := 0.0) -> Array:
+## picked one taller and lighter, the one under the mouse lighter; with a controller (`shoulders`) the shoulder button
+## that turns the page at each end. `room`: how far along they may run; many tabs get narrower to keep to it. Where each
+## tab is. (No key beside them since version 166: they are clicked.)
+static func tabs(ci: CanvasItem, x: float, foot: float, names: Array, picked: int, pad: bool, shoulders := true, room := 0.0) -> Array:
 	var out: Array = []
 	var from := x
 	var wide := -3.0
@@ -138,16 +138,13 @@ static func tabs(ci: CanvasItem, x: float, foot: float, names: Array, picked: in
 		var r := Rect2(x, foot - (17.0 if on else 14.0), w, 21.0 if on else 18.0)
 		out.append(r)
 		piece(ci, "tab_on" if on else "tab_off", Rect2(r.position, r.size - Vector2(0, 2)))
-		Plain.text(ci, r.position + Vector2(0, 1 if on else 0), str(names[n]), "caps", TAB_INK if on else TAB_DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+		var lit := on or (not pad and r.has_point(ci.get_local_mouse_position()))
+		Plain.text(ci, r.position + Vector2(0, 1 if on else 0), str(names[n]), "caps", TAB_INK if lit else TAB_DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
 		x += w + 3.0
-	if key == "":
-		return out                # (no button of its own: it is said at the foot)
-	# (A shoulder button at each end, clear of a card beside the board; a keyboard's one key is before the first tab.)
-	if pad:
+	# (A shoulder button at each end, clear of a card beside the board.)
+	if pad and shoulders:
 		Plain.prompt_mid(ci, "pad_lb", Vector2(from - 14.0, foot - 17.0))
 		Plain.prompt_mid(ci, "pad_rb", Vector2(x + 11.0, foot - 17.0))
-	else:
-		Plain.prompt_mid(ci, key, Vector2(from - 10.0, foot - 12.0))
 	return out
 
 

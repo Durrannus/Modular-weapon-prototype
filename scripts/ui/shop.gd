@@ -70,7 +70,7 @@ var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []            # for the mouse: [[Rect2, the thing's place]]
 var tab_rects: Array = []        # ... HE SELLS and HE BUYS
-var leave_rect := Rect2()        # ... and the foot's "leave"
+var foot: Array = []             # ... and the foot's buttons (Plain.foot)
 var root: Control
 var selling := false             # turned to what he buys from you: spare weapon parts (pips_trade.gd)
 var sure := ""                   # an epic part pressed once: the second press sells it
@@ -223,8 +223,13 @@ func _input(event: InputEvent) -> void:
 				if (n == 1) != selling:
 					turn()
 				return
-		if leave_rect.has_point(m):
-			close_by_hand()
+		var press := Plain.foot_at(foot, m)
+		if not press.is_empty():
+			match str(press[1]):
+				"e", "pad_a": confirm()
+				"q", "pad_y": ask()
+				"pad_x": turn()
+				"esc", "pad_b": close_by_hand()
 			return
 		var hit := _under_mouse()
 		if hit >= 0:
@@ -449,8 +454,8 @@ func prompts() -> Array:
 	var out: Array = []
 	if not items().is_empty():
 		out.append(["pad_a" if pad else "e", "sell" if selling else "buy"])
-	if Trade.open_for(folk, who):
-		out.append(["pad_x" if pad else "key:T", "see his stock" if selling else "sell him spare parts"])
+	if pad and Trade.open_for(folk, who):        # (with a mouse his two tabs are clicked; T and Tab turn him too)
+		out.append(["pad_x", "see his stock" if selling else "sell him spare parts"])
 	out.append(["pad_y" if pad else "q", "ask him" if Trade.open_for(folk, who) else "ask about the Scrap Crown"])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
@@ -541,7 +546,7 @@ func _draw_screen() -> void:
 	Crafted.piece(root, "counter", COUNTER)
 	Crafted.piece(root, "cloth", CLOTH)
 	var names := ["He sells", "He buys"] if Trade.open_for(folk, who) else ["He sells"]
-	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling else 0, pad, "")
+	tab_rects = Crafted.tabs(root, CLOTH.position.x + 12.0, CLOTH.position.y + 1.0, names, 1 if selling else 0, pad, false)
 	var more: int = Trade.offers(folk, who).size() - sold.size() if selling else 0
 	if more > 0:        # (he looks at Trade.SHOWN of them at a time)
 		Plain.text(root, Vector2(tab_rects[-1].end.x + 10.0, CLOTH.position.y - 15.0), "and %d more" % more, "text", Crafted.PALE2)
@@ -567,9 +572,7 @@ func _draw_screen() -> void:
 	if not sold.is_empty():
 		_draw_card(str(sold[row]))
 
-	var told := prompts()
-	Plain.prompts(root, FOOT, told)
-	leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(told.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(told.slice(-1)) + 8.0, 20.0))
+	foot = Plain.foot(root, FOOT, prompts())
 
 
 ## One of his wares: its picture, its name on two lines at most, its price on a tag.

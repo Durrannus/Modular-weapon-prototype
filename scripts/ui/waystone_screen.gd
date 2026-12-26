@@ -10,6 +10,7 @@ signal chosen(i: int, place: Dictionary)      # {} when nobody goes anywhere
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
 const Crafted := preload("res://scripts/ui/crafted.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const SCREEN := Vector2(640, 360)
@@ -28,6 +29,7 @@ var row := 0
 var t := 0.0
 var opened_at := 0.0
 var stick_ready := {}
+var foot: Array = []             # the foot's buttons, for the mouse (Plain.foot)
 var root: Control
 
 
@@ -120,8 +122,13 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_DOWN: move(1)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var hit := _under_mouse()
+		var press := Plain.foot_at(foot, root.get_local_mouse_position())
 		if hit >= 0:
 			row = hit
+			confirm()
+		elif not press.is_empty() and str(press[1]) in ["esc", "pad_b"]:
+			stay()
+		elif not press.is_empty() and str(press[1]) in ["e", "pad_a"]:
 			confirm()
 
 
@@ -194,4 +201,5 @@ func _draw_screen() -> void:
 		if k == row:
 			var f := at.grow_individual(-1.0, -1.0, -1.0, -1.0)
 			root.draw_rect(f.grow(-0.75), Crafted.GOLD, false, 1.5)
-	Crafted.prompts(root, Vector2(r.get_center().x, r.end.y - 18.0), hints())
+	var said := hints()
+	foot = Plain.foot(root, Vector2(r.get_center().x - Plain.prompts_width(said) * 0.5, r.end.y - 25.0).floor(), said, Crafted.INK)

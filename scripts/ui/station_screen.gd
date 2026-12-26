@@ -65,7 +65,7 @@ var t := 0.0
 var opened_at := 0.0
 var stick_ready := {}
 var rects: Array = []         # for the mouse: [[Rect2, row]]
-var leave_rect := Rect2()     # for the mouse: the foot's "leave"
+var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot)
 var top := 0                  # a long page: the first row of slips shown (`row` is the picked slip, counted along the rows)
 var column := 0               # the column the cursor keeps to when it goes up and down past a short row
 var note_bad := false         # the news is why nothing happened (red), not what was made (green)
@@ -239,8 +239,12 @@ func _input(event: InputEvent) -> void:
 				if int(tr[1]) != page:
 					flip(int(tr[1]) - page)
 				return
-		if leave_rect.has_point(m):
-			close_by_hand()
+		var press := Plain.foot_at(foot, m)
+		if not press.is_empty():
+			match str(press[1]):
+				"e", "pad_a": confirm()
+				"pad_rb": flip(1)
+				"esc", "pad_b": close_by_hand()
 			return
 		var hit := _under_mouse()
 		if hit >= 0:
@@ -497,7 +501,7 @@ func _draw_screen() -> void:
 	var board := board_rect()
 	tab_rects = []
 	if pages().size() > 1:
-		var got := Crafted.tabs(root, board.position.x + 14.0, board.position.y + 4.0, page_names(), page, pad, "c", board.size.x - 22.0)
+		var got := Crafted.tabs(root, board.position.x + 14.0, board.position.y + 4.0, page_names(), page, pad, true, board.size.x - 22.0)
 		for n in got.size():
 			tab_rects.append([got[n], n])
 	Crafted.piece(root, str(BOARDS.get(kind, "board_anvil")), board)
@@ -522,10 +526,8 @@ func _draw_screen() -> void:
 	if not made.is_empty():
 		_draw_tag(str(made[row]))
 
-	# The foot: what the buttons do (and the mouse can click "leave").
-	var items := prompts(pad)
-	Plain.prompts(root, FOOT, items)
-	leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(items.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(items.slice(-1)) + 8.0, 20.0))
+	# The foot: what the buttons do (the mouse can click them).
+	foot = Plain.foot(root, FOOT, prompts(pad))
 
 
 ## What the station does, beside its name.
@@ -539,10 +541,8 @@ func prompts(pad: bool) -> Array:
 	var out: Array = []
 	if not keys().is_empty():
 		out.append(["pad_a" if pad else "e", "make it"])
-	if pages().size() > 1:
-		if pad:
-			out.append(["pad_lb", ""])
-		out.append(["pad_rb" if pad else "c", "page"])
+	if pad and pages().size() > 1:      # (with a mouse the tabs are clicked; C turns the page too)
+		out.append_array([["pad_lb", ""], ["pad_rb", "page"]])
 	out.append(["pad_b" if pad else "esc", "leave"])
 	return out
 

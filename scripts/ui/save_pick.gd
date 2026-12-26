@@ -81,6 +81,8 @@ var leave_t := 0.0
 var stick_ready := {}
 var stick_at := {}            # a controller's left stick, as its last two messages left it
 var rects: Array = []         # for the mouse: [[Rect2, player or -1 for the world list, row]]
+var ends: Array = []          # ... the small arrows at a row's ends: [[Rect2, -1 or 1], ...]
+var foot: Array = []          # ... and the foot's buttons, or the note's (Plain.foot)
 var root: Control
 var _nines := {}              # the stretched papers, made once: name -> StyleBoxTexture
 static var _note: StyleBoxTexture = null
@@ -198,12 +200,39 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_X: ask_delete(who)
 			JOY_BUTTON_Y: change(who)
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var hit := _under_mouse()
-		if not asking.is_empty():
-			return
-		if not hit.is_empty() and ((step == 1 and int(hit[1]) < 0) or (step == 0 and int(hit[1]) == who and not locked[who])):
-			confirm(who)
+		_click(who, root.get_local_mouse_position())
 	get_viewport().set_input_as_handled()
+
+
+## A click: one of the foot's buttons (or the note's), an arrow at a row's end, a character or a world. (Until version 166
+## only the last. Darren: "new world arrows to scroll through worlds doesnt work only arow keys do".)
+func _click(who: int, m: Vector2) -> void:
+	var press := Plain.foot_at(foot, m)
+	if not press.is_empty():
+		# (A keyboard's words are "Enter: pick"; a controller's button has only the word.)
+		match str(press[2]).get_slice(": ", maxi(str(press[2]).get_slice_count(": ") - 1, 0)):
+			"pick", "go", "delete it": confirm(who)
+			"change": change(who)
+			"delete": ask_delete(who)
+			"back", "keep it": go_back(who)
+		return
+	if not asking.is_empty():
+		return
+	for e in ends:
+		if (e[0] as Rect2).has_point(m):
+			scroll(who, int(e[1]))
+			return
+	var hit := _under_mouse()
+	if not hit.is_empty() and ((step == 1 and int(hit[1]) < 0) or (step == 0 and int(hit[1]) == who and not locked[who])):
+		confirm(who)
+
+
+## The arrow at a row's end: the next one that way comes into the row, and the cursor goes to it.
+func scroll(who: int, way: int) -> void:
+	var first := char_top if step == 0 else world_top
+	var last := first + (SPOTS.size() if step == 0 else SHEETS.size()) - 1
+	var to := first - 1 if way < 0 else last + 1
+	move(who, to - (int(cursor[who]) if step == 0 else world_cursor))
 
 
 func _under_mouse() -> Array:
@@ -496,6 +525,7 @@ static func window(first: int, on: int, rows: int, total: int) -> int:
 
 func _draw_screen() -> void:
 	rects = []
+	ends = []
 	if step == 0:
 		_draw_who()
 	else:
@@ -715,9 +745,15 @@ func _ring(mid: Vector2, size: Vector2, col: Color, dotted: bool) -> void:
 		root.draw_polyline(pts, col, 1.0)
 
 
-## A small pale arrow at a row's end, when there is more that way; beside it the players whose ring is out there.
+## A small pale arrow at a row's end, when there is more that way (it is clicked to go there, and is lit under the mouse);
+## beside it the players whose ring is out there.
 func _more(at: Vector2, way: float, who: Array) -> void:
-	var col := Color(Plain.HEAD, 0.75 if fmod(t, 1.0) < 0.6 else 0.5)
+	var r := Rect2(at - Vector2(16, 24), Vector2(32, 48))
+	ends.append([r, int(way)])
+	var over := r.has_point(root.get_local_mouse_position())
+	if over:
+		Plain.box(root, r, 6, Color(Plain.HEAD, 0.14))
+	var col := Color(Plain.HEAD, 1.0 if over else (0.75 if fmod(t, 1.0) < 0.6 else 0.5))
 	root.draw_colored_polygon(PackedVector2Array([at + Vector2(-3.0 * way, -5.0), at + Vector2(4.0 * way, 0.0), at + Vector2(-3.0 * way, 5.0)]), col)
 	for k in who.size():
 		Plain.text(root, Vector2(at.x - 8.0, at.y + 9.0 + 9.0 * float(k)), "P%d" % (int(who[k]) + 1), "caps", ring_ink(int(who[k])), HORIZONTAL_ALIGNMENT_CENTER, 16.0)
@@ -727,7 +763,7 @@ func _more(at: Vector2, way: float, who: Array) -> void:
 ## start at x 220, or further left when a keyboard's words would not fit from there.
 func _draw_foot(items: Array) -> void:
 	var w := Plain.prompts_width(items)
-	Plain.prompts(root, Vector2(minf(220.0, floorf((SCREEN.x - w) * 0.5)), 325.0), items)
+	foot = Plain.foot(root, Vector2(minf(220.0, floorf((SCREEN.x - w) * 0.5)), 325.0), items)
 
 
 func foot_items() -> Array:
@@ -892,7 +928,12 @@ func _draw_asking() -> void:
 	var items := ask_items()
 	var x := floorf(r.position.x + (r.size.x - Plain.prompts_width(items)) * 0.5)
 	var top := r.end.y - 26.0
+	foot = []
+	var where := Plain.prompt_rects(Vector2(x, top), items)
 	for n in items.size():
+		foot.append([where[n], str(items[n][0]), str(items[n][1])])
+		if (where[n] as Rect2).has_point(root.get_local_mouse_position()):
+			Plain.box(root, where[n], 6, Color(PAPER_INK, 0.12))
 		var got: Array = Plain.prompt_piece(str(items[n][0])) if str(items[n][0]) != "" else []
 		if not got.is_empty():
 			var box: Rect2 = got[1]

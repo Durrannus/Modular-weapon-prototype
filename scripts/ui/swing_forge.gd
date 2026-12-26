@@ -3105,7 +3105,7 @@ func _nl_tray() -> void:
 	var names: Array = []
 	for i in TABS.size():
 		names.append(_tab_label(i).to_upper())
-	var tab_rects: Array = Crafted.tabs(root, NL_LEFT + (8.0 if _on_pad() else 2.0), NL_ROLL.position.y + 4.0, names, tab, _on_pad(), "e")
+	var tab_rects: Array = Crafted.tabs(root, NL_LEFT + (8.0 if _on_pad() else 2.0), NL_ROLL.position.y + 4.0, names, tab, _on_pad())
 	Crafted.piece(root, "roll", NL_ROLL)
 	for i in tab_rects.size():
 		buttons["tab:%d" % i] = tab_rects[i]

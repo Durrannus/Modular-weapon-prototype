@@ -117,7 +117,7 @@ var note := ""                # a line of news (what a press did, or why it did 
 var note_until := -9.0
 var flash_at := -9.0          # when a level was last reached: the meter's light
 var list_top := 0             # a list longer than the tablet: the first row shown
-var leave_rect := Rect2()     # for the mouse: the foot's "leave"
+var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot; not the role trees')
 var pour := {}                # the meter running up after a pour: {from, to, t, levels}
 var t := 0.0
 var opened_at := 0.0
@@ -331,8 +331,12 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if not asking and not _under_mouse().is_empty():
 			confirm()
-		elif view != "trees" and leave_rect.has_point((root.make_input_local(event) as InputEventMouseButton).position):
-			go_back()
+		elif view != "trees":
+			var press := Plain.foot_at(foot, (root.make_input_local(event) as InputEventMouseButton).position)
+			if not press.is_empty() and str(press[1]) in ["esc", "pad_b"]:
+				go_back()
+			elif not press.is_empty() and str(press[1]) in ["e", "pad_a"]:
+				confirm()
 
 
 func _under_mouse() -> Array:
@@ -745,8 +749,7 @@ func _draw_screen() -> void:
 		var items := [["pad_a" if pad else "e", "do it"], ["pad_b" if pad else "esc", "leave" if view == "hall" or at_anvil else "back"]]
 		if view == "blanks" and players.size() > 2:
 			items.insert(1, ["stick_l" if pad else "key:A D", "who to"])
-		Plain.prompts(root, FOOT, items)
-		leave_rect = Rect2(FOOT + Vector2(Plain.prompts_width(items.slice(0, -1)) + 9.0, -2.0), Vector2(Plain.prompts_width(items.slice(-1)) + 8.0, 20.0))
+		foot = Plain.foot(root, FOOT, items)
 		return
 	# The role trees, as they were (their own new screen waits for the perks).
 	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.72))
