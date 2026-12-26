@@ -2180,7 +2180,7 @@ func sat_prompts(i: int) -> Array:
 				rows.append(_prompt_items(str(part), pad))
 				continue
 			var words := str(bits[1])
-			if words == "character":
+			if words == "character" or (words == "take everything" and chest_look(i)):      # (its tab, its plate, say so)
 				continue
 			var short = SAT_WORDS.get(words, words)
 			if short is Array:
