@@ -197,6 +197,7 @@ func _plans() -> void:
 	_check(bad["loops"] == "", "and the tunnels run round in a loop somewhere%s" % bad["loops"])
 	_check(bad["saved"] == "", "a world's save gives the very same maze again, and everything in its place%s" % bad["saved"])
 	_built()
+	_built_since()
 
 
 ## In a world whose own Forge Spark lies, and whose player built, where the maze would have been cut, it goes round them.
@@ -208,6 +209,47 @@ func _built() -> void:
 	var cut: Array = g.den_plan["maze"]["tiles"]
 	_check(not cut.is_empty() and cut.all(func(t): return maxi(absi(t.x - spot.x), absi(t.y - spot.y)) > 4), "it is cut round what an older world has lying in that rock")
 	g.free()
+
+
+## What a player builds, puts down or has fall in there later moves nothing: a wall, a storage chest or a slide's rock
+## beside each thing.
+func _built_since() -> void:
+	var bad := ""
+	for seed_value: int in SEEDS.slice(0, 4):
+		var g = _land(seed_value)
+		var words := _laid(g.den_plan)
+		var kept := {"seed": seed_value, "land": WorldGen.GEN, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
+		var by: Array = [g.den_plan["chest"]] + (g.den_plan["things"] as Dictionary).values() + (g.den_plan["props"] as Array).map(func(row): return row[0])
+		g.free()
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var spots: Array = by.map(func(t): return t + d)
+			var save := kept.duplicate(true)
+			save["built"] = {"pieces": spots.map(func(t): return [t.x, t.y, "wood_wall"])}
+			save["stores"] = spots.map(func(t): return {"at": [t.x * TILE + 16.0, t.y * TILE + 16.0], "x": t.x, "y": t.y})
+			save["filled"] = spots.map(func(t): return [t.y * LandMap.SIZE + t.x, LandMap.ROCK])
+			g = _land(seed_value, JSON.parse_string(JSON.stringify(save)))
+			if _laid(g.den_plan) != words:
+				bad += " %d" % seed_value
+			g.free()
+	_check(bad == "", "and nothing in there moves for what is built or falls beside it later%s" % bad)
+	# An older world, somebody's hut in the camp: everything is laid clear of it, and stays so when the hut has gone.
+	var g = _land(WORLD, {"seed": WORLD, "land": WorldGen.GEN})
+	var mid: Rect2i = g.den_plan["mid"]
+	var hut := mid.position + mid.size / 2
+	g.free()
+	g = _land(WORLD, {"seed": WORLD, "land": WorldGen.GEN, "built": {"pieces": [[hut.x, hut.y, "wood_wall"]]}})
+	var words := _laid(g.den_plan)
+	var clear: bool = not str(g.den_plan["things"]).contains(str(hut)) and (g.den_plan["maze"]["theirs"] as Array).has(hut)
+	var kept := {"seed": WORLD, "land": WorldGen.GEN, "den_mouth": DenPlan.data(g.den_plan), "den_maze": DenPlan.Maze.data(g.den_plan["maze"])}
+	g.free()
+	g = _land(WORLD, JSON.parse_string(JSON.stringify(kept)))
+	_check(clear and _laid(g.den_plan) == words, "what stood there before the maze was cut keeps its room, and taking it down moves nothing either")
+	g.free()
+
+
+## Everything that is laid out in the Den, in words.
+func _laid(plan: Dictionary) -> String:
+	return str(["chest", "things", "ice", "loose", "snow", "props", "marks", "signs", "lamps", "nest"].map(func(k): return plan[k]))
 
 
 ## What else lies nearer to a tile of the maze than it may, in words, or "".
@@ -252,7 +294,41 @@ func _look() -> void:
 	var solid: int = r.body.get_child_count()
 	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers").size() + g.den_plan["snow"].size(), "what stands there stops you (%d)" % solid)
 	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
+	await _floors_lit(g)
 	await _end(g)
+
+
+## Carried into each place at once from far off: no floor shows before its land does, nor in any other light than the
+## land's (it lay in full daylight until its corners had been looked at, a few each frame).
+func _floors_lit(g) -> void:
+	var bare := 0
+	var bright := 0
+	var shown := 0
+	for name: String in ["hall", "pool", "lair"]:
+		for at: Vector2 in [_middle(g.den_plan["gap"] + Vector2i(0, 150)), DenThings.middle(g.den_plan["rooms"][name]) * TILE]:
+			_stand(g.players[0], at)
+			g.land.jumped()
+			for n in 90:
+				await process_frame
+				for f in g.den.rooms.floors.values():
+					for part in f.parts:
+						if not part.visible:
+							continue
+						shown += 1
+						if g.land.chunks.get(part.key, {}).get("sprite") == null:
+							bare += 1
+						elif n % 6 == 0 and _too_bright(g, f, part):
+							bright += 1
+	_check(shown > 0 and bare == 0 and bright == 0, "no floor shows before its land, or in daylight (%d, %d of %d)" % [bare, bright, shown])
+
+
+func _too_bright(g, f, part) -> bool:
+	var chunk := Rect2(Vector2(g.land.chunks[part.key]["at"]) * LandMap.CHUNK * TILE, Vector2.ONE * LandMap.CHUNK * TILE).grow(-1.0)
+	for i: int in part.corners:
+		var at: Vector2 = f.position + f._points[i]
+		if chunk.has_point(at) and f._light[i].get_luminance() > g.land.light_at(at).get_luminance() + 0.15:
+			return true
+	return false
 
 
 # --- The thin ice ---------------------------------------------------------------------------------------------------------

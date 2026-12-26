@@ -456,6 +456,8 @@ static func open_maze(map: LandMap, plan: Dictionary, used := {}, kept = null) -
 	for t: Vector2i in maze["tiles"]:
 		if map.kind(t.x, t.y) == LandMap.ROCK:
 			map.set_kind(t.x, t.y, LandMap.FLOOR)
+	if not maze.has("theirs"):
+		maze["theirs"] = Maze.theirs(map, plan, used)
 	plan["wide"].append_array(maze["tiles"])
 
 

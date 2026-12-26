@@ -2,7 +2,8 @@ extends Node2D
 ## What lies on the floor of one place in the Hound Den's maze (den_rooms.gd makes one for each): a picture as wide as the
 ## biggest place, cut by shaders/den_floor.gdshader to the ground there is, right up to the rock, breaking up raggedly over
 ## SPILL tiles of each tunnel that opens into it. It is lit at the corners of its tiles by the land's own light
-## (land_view.gd `light_at`), so it goes dark where the floor under it does.
+## (land_view.gd `light_at`), so it goes dark where the floor under it does. Each chunk's part of it shows only once the
+## land's own picture and light are up there, so nobody ever sees it lie in the open or in daylight.
 
 const Art := preload("res://scripts/art.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -20,6 +21,8 @@ const AT_ONCE := 10                  # corners whose light is looked at again ea
 ## As much of it as lies on one chunk of the land.
 class Part extends Node2D:
 	var key := 0
+	var up := false                  # (its chunk's picture and light are there)
+	var corners := PackedInt32Array()    # those of the tiles in it
 	var order := PackedInt32Array()
 	var of
 	func _draw() -> void:
@@ -32,7 +35,6 @@ var box := Rect2i()                  # the tiles it covers
 var parts: Array = []
 var _light := PackedColorArray()     # by corner, row by row
 var _next := 0
-var _new := true                     # (nothing worked out yet)
 var _points := PackedVector2Array()
 
 
@@ -74,6 +76,11 @@ func setup(picture: String, tiles: Array, mid: Vector2, open: Callable, inside :
 		p.of = self
 		p.key = LandMap.chunk_key(c.x, c.y)
 		p.order = by[c]
+		var own := {}
+		for i in p.order:
+			own[i] = true
+		p.corners = PackedInt32Array(own.keys())
+		p.visible = false
 		var m := ShaderMaterial.new()
 		m.shader = SHADER
 		m.set_shader_parameter("pic", tex)
@@ -169,25 +176,46 @@ static func _round(cover: Dictionary, at: Vector2) -> float:
 	return sum / square.get_area()
 
 
-## Looks at the light again, a few corners at a time (all at once the first time), and which pictures the land shows.
+## Looks at the light again, a few corners at a time, while somebody could see it (`seen`); and which pictures the land
+## shows: a part whose chunk has just come up has all its light looked at before it is shown.
 func look(seen: bool) -> void:
-	if land == null or _points.is_empty() or not (seen or _new):
+	if land == null or _points.is_empty():
 		return
+	var changed := false
 	for p: Part in parts:
 		var c: Dictionary = land.chunks.get(p.key, {})
-		var tex = c["sprite"].texture if c.get("sprite") != null and c.get("painted", false) else null
-		if tex != p.material.get_shader_parameter("land"):
-			p.material.set_shader_parameter("land", tex)
-			p.material.set_shader_parameter("painted", tex != null)
-	var n := _points.size() if _new else AT_ONCE
-	var changed := _new
-	for k in n:
-		var c: Color = land.light_at(position + _points[_next])
-		if not c.is_equal_approx(_light[_next]):
-			_light[_next] = c
-			changed = true
-		_next = (_next + 1) % _points.size()
-	_new = false
+		var up: bool = c.get("sprite") != null and c.has("light")
+		if up:
+			var tex = c["sprite"].texture if c.get("painted", false) else null
+			if tex != p.material.get_shader_parameter("land") or not p.up:
+				p.material.set_shader_parameter("land", tex)
+				p.material.set_shader_parameter("painted", tex != null)
+		if up != p.up:
+			p.up = up
+			p.visible = up
+			if up:
+				for i in p.corners:
+					_look_at(i)
+				changed = true
+	if seen:
+		for k in mini(AT_ONCE, _points.size()):
+			changed = _look_at(_next) or changed
+			_next = (_next + 1) % _points.size()
 	if changed:
-		for p in parts:
+		for p: Part in parts:
 			p.queue_redraw()
+
+
+## The land's light at corner `i`, as whichever chunk beside it gives it that is up (with none it keeps what it had).
+## Did it change?
+func _look_at(i: int) -> bool:
+	for d: Vector2 in [Vector2.ZERO, Vector2(-1, 0), Vector2(0, -1), Vector2(-1, -1)]:
+		var at := position + _points[i] + d
+		var c := Vector2i((at / (LandMap.CHUNK * TILE)).floor())
+		if (land.chunks.get(LandMap.chunk_key(c.x, c.y), {}) as Dictionary).has("light"):
+			var col: Color = land.light_at(at)
+			if col.is_equal_approx(_light[i]):
+				return false
+			_light[i] = col
+			return true
+	return false

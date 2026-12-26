@@ -428,7 +428,7 @@ func _clear_sight(fits: bool) -> void:
 	var theirs := _den_clear(fits)
 	DenPlan.open_mouth(map, den_plan, theirs, world_save.get("den_mouth") if fits else null)
 	DenPlan.open_maze(map, den_plan, theirs, world_save.get("den_maze") if fits else null)
-	DenThings.lay(map, den_plan, theirs, chest_plan)
+	DenThings.lay(map, den_plan, chest_plan)
 
 
 ## The tiles of what lies or stands on the land for somebody to take.

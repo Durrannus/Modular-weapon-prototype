@@ -1430,10 +1430,10 @@ func _maze() -> void:
 	await _to(den.remains_at() + Vector2(me * 24.0 - 6.0, 26.0), "to its remains")
 	if me == 1:
 		await _press(func(): return den.searched)
-	await _until_far(func(): return den.can_lay(), 60 * 60)
+	await _until_far(func(): return den.can_lay(), 60 * 180)      # (the other may still be on the way out of the lair)
 	if me == 0:
 		await _press(func(): return den.rooms.given)
-	await _until_far(func(): return den.rooms.given, 60 * 60)
+	await _until_far(func(): return den.rooms.given, 60 * 180)
 	_count("his things laid beside him" if den.rooms.given else "his things not done")
 	Net.command(["test_done"])
 	while not over and through.size() < g.players.size():

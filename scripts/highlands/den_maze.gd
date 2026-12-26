@@ -45,6 +45,8 @@ class Ground:
 	var box := Rect2i()
 	var free := PackedByteArray()       # 1: may be cut
 	var near := PackedInt32Array()      # which parts are within `apart` of a tile (their bits)
+	var reach := PackedByteArray()      # 1: a tunnel from the first ones could come here at all (_reach_of) ...
+	var cells := PackedInt32Array()     # ... and the tiles that lie under its block somewhere there
 	var part := PackedInt32Array()      # which part a tile is (its bit), or 0
 	var parts := {}                     # name -> Part
 	var joins := {}                     # name -> {what it opens into: true}
@@ -58,10 +60,16 @@ class Ground:
 		salt += dice & 0xfff
 		price.resize(free.size())
 		var rows := box.size.x
-		for i in free.size():
-			if free[i] == 1:
-				var h := Snow._h((i % rows + salt % 3) / 3, (i / rows + salt % 5) / 3, salt)
-				price[i] = HARD if h < 0.3 else 1 + int(h * TURNS)
+		var blocks := PackedInt32Array()          # (one price for each block of three by three tiles)
+		var across := (rows + 1) / 3 + 1
+		for k in across * ((box.size.y + 3) / 3 + 1):
+			var h := Snow._h(k % across, k / across, salt)
+			blocks.append(HARD if h < 0.3 else 1 + int(h * TURNS))
+		for y in box.size.y:
+			var row := (y + salt % 5) / 3 * across
+			for x in rows:
+				if free[y * rows + x] == 1:
+					price[y * rows + x] = blocks[row + (x + salt % 3) / 3]
 
 	func at(t: Vector2i) -> int:
 		return (t.y - box.position.y) * box.size.x + t.x - box.position.x
@@ -80,15 +88,18 @@ class Ground:
 				continue
 			p.tiles[t] = true
 			part[at(t)] |= p.bit
-			for y in range(maxi(t.y - apart, box.position.y), mini(t.y + apart + 1, box.end.y)):
-				for x in range(maxi(t.x - apart, box.position.x), mini(t.x + apart + 1, box.end.x)):
-					near[at(Vector2i(x, y))] |= p.bit
+			var from := t - box.position
+			for y in range(maxi(from.y - apart, 0), mini(from.y + apart + 1, box.size.y)):
+				for i in range(y * box.size.x + maxi(from.x - apart, 0), y * box.size.x + mini(from.x + apart + 1, box.size.x)):
+					near[i] |= p.bit
 		return p
 
 	func copy() -> Ground:
 		var g := Ground.new()
 		g.box = box
-		g.free = free                   # (never changed once made)
+		g.free = free                   # (never changed once made, nor the next)
+		g.reach = reach
+		g.cells = cells
 		g.near = near.duplicate()
 		g.part = part.duplicate()
 		g.salt = salt
@@ -131,14 +142,37 @@ static func _best_of(first: Ground, share: float, dice: int, best: Array) -> voi
 
 # --- The save ----------------------------------------------------------------------------------------------------
 
-## What the world's save keeps of it: {"places": {name: [tiles as numbers]}, "ways": the same, "steps": {name: steps}}.
+## The Den's floor that was somebody's when the maze was cut (a builder's, in an older world), out of `used`: den_things.gd
+## lays everything clear of these, and of nothing that is built there later, so the save keeps them and nothing moves.
+static func theirs(map: LandMap, plan: Dictionary, used: Dictionary) -> Array:
+	var box := Rect2i((plan["gap"] as Vector2i) + REACH.position, REACH.size)
+	var out: Array = used.keys().filter(func(t): return box.has_point(t) and map.kind(t.x, t.y) == LandMap.FLOOR)
+	out.sort()
+	return out
+
+
+## What the world's save keeps of it: {"places": {name: [tiles as numbers]}, "ways": the same, "steps": {name: steps},
+## "theirs": [tiles as numbers]}.
 static func data(maze: Dictionary) -> Dictionary:
 	if maze.is_empty():
 		return {}
 	var out := {"places": {}, "ways": {}, "steps": (maze["steps"] as Dictionary).duplicate()}
 	for kind: String in ["places", "ways"]:
 		for k: String in maze[kind]:
-			out[kind][k] = (maze[kind][k] as Array).map(func(t): return t.y * LandMap.SIZE + t.x)
+			out[kind][k] = _numbers(maze[kind][k])
+	out["theirs"] = _numbers(maze.get("theirs", []))
+	return out
+
+
+static func _numbers(tiles: Array) -> Array:
+	return tiles.map(func(t): return t.y * LandMap.SIZE + t.x)
+
+
+static func _tiles(numbers) -> Array:
+	var out: Array = []
+	for v in numbers if numbers is Array else []:
+		if v is float or v is int:
+			out.append(Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE))
 	return out
 
 
@@ -152,13 +186,12 @@ static func from_save(d) -> Dictionary:
 		out["steps"][str(k)] = int(d["steps"][k])
 	for kind: String in ["places", "ways"]:
 		for k in d[kind]:
-			var tiles: Array = []
-			for v in d[kind][k] if d[kind][k] is Array else []:
-				if v is float or v is int:
-					var t := Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE)
-					tiles.append(t)
-					cut[t] = true
+			var tiles := _tiles(d[kind][k])
+			for t: Vector2i in tiles:
+				cut[t] = true
 			out[kind][str(k)] = tiles
+	if d.get("theirs") is Array:
+		out["theirs"] = _tiles(d["theirs"])
 	out["tiles"] = cut.keys()
 	out["tiles"].sort()
 	return out
@@ -217,7 +250,39 @@ static func _ground(map: LandMap, plan: Dictionary, cols: Vector2i, used: Dictio
 			t.y -= 1
 		for q: Vector2i in _tiles_of(Rect2i(t + Vector2i(-1, -2), Vector2i(3, 3))):
 			g.free[g.at(q)] = 0
+	_reach_of(g)
 	return g
+
+
+## Where a tunnel's two by two block could ever come to from the first tunnels: a place put down in rock cut off from
+## that needs no way looked for (most of the time it took, on a land with little rock round its Den).
+static func _reach_of(g: Ground) -> void:
+	var w := g.box.size.x
+	var n := g.free.size()
+	var no := 0
+	for k: String in NEVER:
+		no |= g.parts[k].bit
+	var ok := PackedByteArray()
+	ok.resize(n)
+	for i in n:
+		ok[i] = 1 if (g.part[i] != 0 and (g.part[i] & no) == 0) or (g.part[i] == 0 and g.free[i] == 1 and (g.near[i] & no) == 0) else 0
+	g.reach.resize(n)
+	var todo := PackedInt32Array()
+	for i in n:
+		if g.part[i] != 0 and ok[i] == 1:
+			g.reach[i] = 1
+			todo.append(i)
+	while not todo.is_empty():
+		var i := todo[-1]
+		todo.remove_at(todo.size() - 1)
+		for d: int in [-w, -1, 1, w]:
+			var j := i + d
+			if j >= 0 and j + w + 1 < n and g.reach[j] == 0 and ok[j] + ok[j + 1] + ok[j + w] + ok[j + w + 1] == 4:
+				g.reach[j] = 1
+				todo.append(j)
+	for i in range(w + 1, n):
+		if ok[i] == 1 and g.reach[i] + g.reach[i - 1] + g.reach[i - w] + g.reach[i - w - 1] > 0:
+			g.cells.append(i)
 
 
 ## What may be cut: plain rock, nobody's, with two tiles of rock round it to everything that is not the Den's.
@@ -279,8 +344,9 @@ static func _deal(g: Ground, dice: int, share: float, big: Array, small: Array) 
 			worth += 7.0
 	# And the farthest place, the leader's, a good walk in.
 	var far := 0
+	var steps := _walk(g)
 	for name: String in rooms:
-		far = maxi(far, int(_walk(g)[name]))
+		far = maxi(far, int(steps[name]))
 	return worth + 0.5 * (FAR_IN - absf(FAR_IN - float(far)))
 
 
@@ -426,10 +492,12 @@ static func _join(g: Ground, a: String, shun: Array, name: String) -> bool:
 static func _way(g: Ground, a: Part, no: int) -> Array:
 	var w := g.box.size.x
 	var n := g.free.size()
+	if not (a.tiles as Dictionary).keys().any(func(t): return g.reach[g.at(t)] == 1):
+		return []
 	var price := PackedInt32Array()
 	price.resize(n)
 	var shut: int = no | g.parts["arch"].bit
-	for i in n:
+	for i in g.cells:
 		if g.part[i] != 0:
 			price[i] = 1 if (g.part[i] & shut) == 0 else 0
 		elif g.free[i] == 1 and (g.near[i] & no) == 0:

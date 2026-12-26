@@ -1,7 +1,8 @@
 extends RefCounted
 ## What stands and lies where in the Hound Den's maze (den_maze.gd cuts it; den.gd, den_rooms.gd and den_hunt.gd play it).
 ## Worked out from the land and the maze each time a world is opened, before a save's digging is done to the land again,
-## so it is always the same for the same world, and clear of whatever a player built in there before (`used`).
+## so it is always the same for the same world: clear of whatever a player had built in there when the maze was cut
+## (`Maze.theirs`, kept in the save), and never moved by what is built there later.
 ##
 ## A land with little rock round its Den has fewer places (den_maze.gd). Nothing there is to do goes missing for that:
 ## what has no place of its own is laid in one of the first tunnels' chambers (`HOMES`).
@@ -42,7 +43,7 @@ const SIGNS := 7                     # one tunnel tile in about so many shows th
 ## Lays everything out: plan["rooms"] = {name: [tiles]}, "lair", "nest" (names of the places those are), "things" = {thing:
 ## tile}, "ice", "loose", "snow" ([tiles] of the drift), "props", "beds", "lamps". Moves the Den's chest and the pack's
 ## home to the lair.
-static func lay(map: LandMap, plan: Dictionary, used: Dictionary, chest_plan: Array) -> void:
+static func lay(map: LandMap, plan: Dictionary, chest_plan: Array) -> void:
 	if not bool(plan.get("ok", false)) or not plan.has("maze"):
 		return
 	var cut: Dictionary = plan["maze"]["places"]
@@ -60,7 +61,9 @@ static func lay(map: LandMap, plan: Dictionary, used: Dictionary, chest_plan: Ar
 	plan["loose"] = []
 	plan["snow"] = []
 	plan["nest"] = "nest" if rooms.has("nest") else "camp"
-	var taken := used.duplicate()
+	var taken := {}
+	for t: Vector2i in plan["maze"]["theirs"]:
+		taken[t] = true
 	for name: String in ["remains", "pup"]:
 		for t in _tiles_of(Rect2i((plan[name] as Vector2i) - Vector2i.ONE, Vector2i(3, 2))):
 			taken[t] = true
