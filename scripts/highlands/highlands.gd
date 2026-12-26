@@ -384,6 +384,9 @@ func lay_land() -> void:
 		var d: Vector2i = deep_plan["dir"]
 		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
 	WayThrough.clear_view(map, also)
+	# The Hound Den's tunnels are cut wider last of all, into what rock everybody left round them, so nobody's place
+	# moves in an older world; the save keeps what was cut.
+	DenPlan.widen(map, den_plan, _built_on(fits), world_save.get("den_wide") if fits else null)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -1293,6 +1296,7 @@ func _world_now() -> Dictionary:
 	world_save["uniques"] = uniques.duplicate()
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
+	world_save["den_wide"] = DenPlan.data(den_plan)
 	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()

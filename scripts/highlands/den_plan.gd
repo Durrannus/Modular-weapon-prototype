@@ -12,6 +12,14 @@ extends RefCounted
 ## leader lies; a narrower way off to one side ends in the pup's hole. They are cut only out of plain rock with at
 ## least one tile of rock left round them, so they never break into another place.
 ##
+## BIGGER (26 December; Darren: "needs to be bigger also as the cave is tiny", "the hound den cave mouth we just phase
+## through it, and it has stairs going down which isnt proper"). Where they run is as it was, because older worlds have
+## had things built, dug and left in there; `widen` then cuts more out round it, once everybody else's place is on the
+## land: an opening up to three tiles wide, tunnels of three and four, and each chamber two or three times as big. Every
+## tile that was floor stays floor, the chest, the remains and the pup stay where they were with the rock behind them,
+## rock that a player hung or built something on stays rock, and the save keeps what was cut (`data`), so a later game
+## never cuts it otherwise and a guest's land is the host's.
+##
 ## This runs on the thread that lays the land: the map and plain values only, no nodes and no pictures. The same land
 ## always gives the same plan; what looks random comes from the land's number.
 
@@ -30,6 +38,10 @@ const CACHES := 10                  # buried caches on the moor of every land (n
 const CACHE_FROM := 25.0             # ... at least this far from the cave ...
 const CACHE_TO := 150.0              # ... and at most this (tiles)
 const CACHE_APART := 18.0
+const OPENING := [3, 2, 1]           # tiles: how wide the mouth is, the first that fits
+const ARCH := 4                      # its first tiles in have straight sides, for the rock bridged over them
+const ROOM := {"deep": 138, "mid": 66, "hole": 30}      # tiles a chamber has once widened, if the rock round it allows
+const HALF := {"deep": Vector2(8.0, 5.6), "mid": Vector2(5.6, 4.2), "hole": Vector2(3.6, 2.7)}      # about half as wide and high
 const BEND := 1.6                    # how much the way wanders (0: straight)
 
 
@@ -225,6 +237,7 @@ static func _from(map: LandMap, mouth: Vector2i, gap: Vector2i, from: Vector2i, 
 		plan["mouth"] = mouth
 		plan["gap"] = gap
 		plan["way"] = way.keys()
+		plan["line"] = line
 		plan["side"] = hole["way"]
 		plan["deep"] = deep
 		plan["mid"] = mid
@@ -400,4 +413,289 @@ static func tiles(plan: Dictionary) -> Array:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				out[Vector2i(x, y)] = true
+	for t in plan.get("wide", []):
+		out[t] = true
 	return out.keys()
+
+
+# --- Widened ---------------------------------------------------------------------------------------------------
+
+## What the world's save keeps of it: {"cols": [the opening's first tile and last, from the old one], "tiles": [tile numbers]}.
+static func data(plan: Dictionary) -> Dictionary:
+	return {"cols": [int(plan["cols"].x), int(plan["cols"].y)], "tiles": (plan["wide"] as Array).map(func(t): return t.y * LandMap.SIZE + t.x)} if plan.has("wide") else {}
+
+
+## Cuts the tunnels wider. Call it once, when every other place is on the land and before a save's digging is done to
+## it again. `used`: tiles players have built on or at (tile -> true). `kept`: what the save says (`data`), and then
+## nothing is worked out.
+static func widen(map: LandMap, plan: Dictionary, used := {}, kept = null) -> void:
+	if not bool(plan.get("ok", false)):
+		return
+	var cols := Vector2i.ZERO
+	var more: Array = []
+	if kept is Dictionary and kept.get("cols") is Array and kept["cols"].size() == 2 and kept.get("tiles") is Array:
+		cols = Vector2i(clampi(int(kept["cols"][0]), -2, 0), clampi(int(kept["cols"][1]), 0, 2))
+		for v in kept["tiles"]:
+			if (v is float or v is int) and int(v) >= 0 and int(v) < LandMap.SIZE * LandMap.SIZE:
+				var t := Vector2i(int(v) % LandMap.SIZE, int(v) / LandMap.SIZE)
+				if map.kind(t.x, t.y) == LandMap.ROCK:
+					more.append(t)
+	else:
+		cols = _opening(map, plan, used)
+		more = _more(map, plan, cols, used)
+	for t: Vector2i in more:
+		map.set_kind(t.x, t.y, LandMap.FLOOR)
+	plan["cols"] = cols
+	plan["wide"] = more
+	_strew(map, plan)
+
+
+## May this tile be cut out for the opening (or is it cut already)?
+static func _may(map: LandMap, t: Vector2i, used: Dictionary) -> bool:
+	return map.kind(t.x, t.y) == LandMap.FLOOR or (map.kind(t.x, t.y) == LandMap.ROCK and not map.fixed(t.x, t.y) and map.veil_at(t.x, t.y) < 0 and not map.is_granite(t.x, t.y) and not used.has(t))
+
+
+## The opening: as wide as there is rock to stand on both sides of it, over the old one's tile. Returns its first and
+## last column, from that tile.
+static func _opening(map: LandMap, plan: Dictionary, used: Dictionary) -> Vector2i:
+	var gap: Vector2i = plan["gap"]
+	for wide: int in OPENING:
+		var best := Vector2i(99, 99)
+		var best_s := INF
+		for lo in range(1 - wide, 1):
+			var hi := lo + wide - 1
+			var s := absf(float(lo + hi)) * 0.4
+			for x in range(lo, hi + 1):
+				for k in ARCH:
+					if not _may(map, gap + Vector2i(x, -k), used):
+						s = INF
+				var before := gap + Vector2i(x, 1)
+				if not map.walkable(before.x, before.y):       # (the rock steps forward there: cut back, if there is open ground before that)
+					s += 1.5 if _may(map, before, used) and map.walkable(before.x, before.y + 1) else INF
+			for x: int in [lo - 1, hi + 1]:
+				for k in ARCH - 1:
+					if not LandMap.rocky(map.kind(gap.x + x, gap.y - k)):
+						s = INF
+				for k in ARCH - 1:
+					if not LandMap.rocky(map.kind(gap.x + x + signi(x - lo), gap.y - k)):
+						s += 0.3                                 # (rather two tiles of it than one)
+			if s < best_s:
+				best_s = s
+				best = Vector2i(lo, hi)
+		if best_s < INF:
+			return best
+	return Vector2i.ZERO
+
+
+## The tiles to cut: the opening, then the chambers out from their middles, then the ways between them.
+static func _more(map: LandMap, plan: Dictionary, cols: Vector2i, used: Dictionary) -> Array:
+	var salt := int(map.seed_value & 0xffff) + 91
+	var gap: Vector2i = plan["gap"]
+	var line: Array = plan["line"]
+	var have := {}                       # every tile that is cut -> which part it is
+	for t: Vector2i in plan["way"]:
+		have[t] = "way"
+	have[gap] = "way"
+	for t: Vector2i in plan["side"]:
+		have[t] = "side"
+	for name: String in ["mid", "hole", "deep"]:
+		for t: Vector2i in _tiles_of(plan[name]):
+			have[t] = name
+	var step := {}                       # a tile of the way -> how far along it
+	for k in line.size():
+		for d: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+			if not step.has(line[k] + d):
+				step[line[k] + d] = k
+	var at_mid := 0                      # ... and where that goes through the middle chamber
+	for k in line.size():
+		if (plan["mid"] as Rect2i).has_point(line[k]):
+			at_mid = k
+			break
+	var out := {}
+	for x in range(cols.x, cols.y + 1):
+		for k in range(-1, ARCH):
+			var t := gap + Vector2i(x, -k)
+			if map.kind(t.x, t.y) == LandMap.ROCK:
+				out[t] = true
+			if k >= 0:
+				have[t] = "way"
+				step[t] = 0
+	# What may be cut: plain rock with rock all round it (as the first tunnels), nothing a player has built at, and the
+	# rock beside the opening and behind the chest, the remains and the pup left standing.
+	var box := Rect2i(gap - Vector2i(FAR + 6, FAR + 10), Vector2i(FAR * 2 + 13, FAR + 14))
+	var open := {}
+	for t: Vector2i in _cuttable(map, box, have):
+		if not used.has(t) and not map.is_granite(t.x, t.y):
+			open[t] = true
+	for k in range(-1, ARCH):
+		for x in range(cols.x - 3, cols.y + 4):
+			open.erase(gap + Vector2i(x, -k))
+	for name: String in ["chest", "remains", "pup"]:
+		var t: Vector2i = plan[name]
+		while have.has(t):
+			t.y -= 1
+		for x in range(-1, 2):
+			for y in 2:
+				open.erase(t + Vector2i(x, -y))
+	var grow := func(name: String, want: Dictionary, most: int) -> void:
+		# (the tiles nearest its middle first, each beside one already cut)
+		var rows: Array = []
+		for t: Vector2i in want:
+			if open.has(t) and not have.has(t):
+				rows.append([want[t], t])
+		rows.sort()
+		var n := 0
+		for t in have:
+			n += 1 if have[t] == name else 0
+		var again := true
+		while again and n < most:
+			again = false
+			for row in rows:
+				var t: Vector2i = row[1]
+				if have.has(t) or n >= most:
+					continue
+				var beside := 0
+				var clear := true
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+					var q := t + d
+					if not have.has(q):
+						continue
+					if have[q] == name:
+						beside += 1 if d.x == 0 or d.y == 0 else 0
+					if not _joined(name, str(have[q]), int(step.get(q, -1)), int(row[0] if name == "way" else -1), line.size(), at_mid):
+						clear = false
+						break
+				if clear and beside > 0:
+					have[t] = name
+					if name == "way":
+						step[t] = int(row[0])
+					out[t] = true
+					n += 1
+					again = true
+	for name: String in ["deep", "mid", "hole"]:
+		var r: Rect2i = plan[name]
+		var middle := Vector2(r.position) + Vector2(r.size) * 0.5
+		var half: Vector2 = HALF[name]
+		var want := {}
+		for t: Vector2i in _tiles_of(r.grow(9)):
+			var u := ((Vector2(t) + Vector2(0.5, 0.5) - middle) / half).abs()
+			var far := pow(pow(u.x, 2.6) + pow(u.y, 2.6), 1.0 / 2.6) + 0.34 * (Snow._noise(t.x, t.y, 2.6, salt) - 0.5)
+			if far < 1.75:
+				want[t] = far
+		grow.call(name, want, int(ROOM[name]))
+	# The ways: a tile more round them, two where they bulge.
+	var wide := {}
+	for k in range(2, line.size()):
+		var bulge := _hash(Vector2i(k / 4, 7), salt) < 0.4
+		for t: Vector2i in _tiles_of(Rect2i(line[k] - Vector2i.ONE, Vector2i(4, 4) if bulge else Vector2i(3, 3))):
+			if not wide.has(t):
+				wide[t] = k
+	grow.call("way", wide, 9999)
+	var aside := {}
+	for t: Vector2i in plan["side"]:
+		for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1)]:
+			aside[t + d] = 1.0
+	grow.call("side", aside, 9999)
+	# No rock left standing a tile wide in the middle of a chamber.
+	for turn in 2:
+		for t: Vector2i in open:
+			if have.has(t):
+				continue
+			var round := 0
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				round += 1 if have.has(t + d) else 0
+			if round >= 3:
+				have[t] = "way"
+				out[t] = true
+	var tiles_: Array = out.keys()
+	tiles_.sort()
+	return tiles_
+
+
+## May part `a` be cut up against a tile of part `b`? Only where the one opens into the other: the middle chamber on the
+## way through it, the deepest at the way's end, the pup's hole on its own way in, and a bend of the way nowhere on
+## another (`at_b` and `at_a`: how far along the way each tile is).
+static func _joined(a: String, b: String, at_b: int, at_a: int, long: int, at_mid: int) -> bool:
+	if a == b:
+		return a != "way" or absi(at_a - at_b) < 6
+	match [a, b]:
+		["deep", "way"]:
+			return at_b >= long - 4
+		["way", "deep"]:
+			return at_a >= long - 5
+		["mid", "way"]:
+			return absi(at_b - at_mid) < 8
+		["way", "mid"]:
+			return absi(at_a - at_mid) < 9
+		["hole", "side"], ["side", "hole"], ["way", "side"], ["side", "way"]:
+			return true
+	return false
+
+
+static func _tiles_of(r: Rect2i) -> Array:
+	var out: Array = []
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			out.append(Vector2i(x, y))
+	return out
+
+
+## `_plain`, with the tunnels themselves (`have`) counted as rock: they are what is cut wider.
+static func _cuttable(map: LandMap, box: Rect2i, have: Dictionary) -> Array:
+	var out: Array = []
+	for t: Vector2i in _tiles_of(box):
+		if map.kind(t.x, t.y) != LandMap.ROCK or map.fixed(t.x, t.y) or not map.region.grow(-5).has_point(t):
+			continue
+		var fine := true
+		for q: Vector2i in _tiles_of(Rect2i(t - Vector2i.ONE, Vector2i(3, 3))):
+			if not (have.has(q) or LandMap.rocky(map.kind(q.x, q.y))) or map.veil_at(q.x, q.y) >= 0:
+				fine = false
+				break
+		if fine:
+			out.append(t)
+	return out
+
+
+## What the hounds have dragged in and lie on: more bones along the new walls, trodden beds of shed fur where they
+## sleep, and against the rock a big beast's ribs and a stag's skull (those two are solid: [tile, picture]).
+static func _strew(map: LandMap, plan: Dictionary) -> void:
+	var salt := int(map.seed_value & 0xffff) + 133
+	var all := {}
+	for t in tiles(plan):
+		all[t] = true
+	var taken := {plan["chest"]: true, plan["remains"]: true, plan["pup"]: true}
+	for t in plan["bones"]:
+		taken[t] = true
+	var bones: Array = (plan["bones"] as Array).duplicate()
+	for t: Vector2i in plan["wide"]:
+		if t.y > (plan["gap"] as Vector2i).y - ARCH:
+			continue
+		var edge := not (all.has(t + Vector2i.UP) and all.has(t + Vector2i.LEFT) and all.has(t + Vector2i.RIGHT) and all.has(t + Vector2i.DOWN))
+		if not taken.has(t) and _hash(t, salt) < (0.2 if edge else 0.05):
+			bones.append(t)
+			taken[t] = true
+	plan["bones"] = bones
+	var deep := Rect2(plan["deep"])
+	var mid := Rect2(plan["mid"])
+	plan["beds"] = [[deep.get_center() + Vector2(0.2, 0.3), 1], [deep.get_center() + Vector2(-3.1, 1.3), 0], [deep.get_center() + Vector2(3.0, -0.9), 0],
+			[mid.get_center() + Vector2(-1.1, 0.2), 0], [mid.get_center() + Vector2(1.3, 0.8), 0]]
+	# Against the back wall, out of everybody's way: open floor on its three other sides and past them.
+	plan["props"] = []
+	for want in [["ribs", deep.get_center(), 7], ["stag", mid.get_center(), 5], ["stag", deep.get_center() + Vector2(5, 0), 8]]:
+		var best := Vector2i(-1, -1)
+		var best_s := INF
+		for t: Vector2i in plan["wide"]:          # (never where the first tunnels ran: somebody may have built there)
+			var d := Vector2(t).distance_to(want[1])
+			if d > float(want[2]) or all.has(t + Vector2i.UP) or t.y > (plan["gap"] as Vector2i).y - ARCH - 2:
+				continue
+			if not _tiles_of(Rect2i(t.x - 1, t.y + 1, 3, 2)).all(func(q): return all.has(q)) or not all.has(t + Vector2i.LEFT) or not all.has(t + Vector2i.RIGHT):
+				continue
+			var near := false
+			for q in [plan["chest"], plan["remains"], plan["pup"]] + (plan["props"] as Array).map(func(p): return p[0]):
+				near = near or maxi(absi(q.x - t.x), absi(q.y - t.y)) < 3
+			var s := absf(d - 3.0) + 2.0 * _hash(t, salt + 3)
+			if not near and s < best_s:
+				best_s = s
+				best = t
+		if best.x >= 0:
+			(plan["props"] as Array).append([best, want[0]])
