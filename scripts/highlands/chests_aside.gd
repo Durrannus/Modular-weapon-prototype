@@ -1,6 +1,6 @@
 extends RefCounted
 ## NO CHEST STANDS HALF BEHIND SOMETHING (26 December: the AI player's test of 162 saw Cairn Field's chest behind a cairn;
-## in 40 lands, 15 had it). loot_plan.gd `_stand` keeps a chest clear of tall things by the first pictures' sizes, and the
+## in 40 lands, 13 had that and 23 a covered chest). loot_plan.gd `_stand` keeps a chest clear of tall things by the first pictures' sizes, and the
 ## painted cairns, stones and boulders are bigger; and a place stands its own pieces after the chests are dealt.
 ##
 ## So once everything else is on the land, a chest whose picture is covered steps aside: to the nearest tile where a chest

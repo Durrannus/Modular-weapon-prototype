@@ -594,7 +594,7 @@ Which keys open it, which numbers are in it, their steps and limits, the spawner
 
 ## No chest stands half behind something (the places builder, 26 December, for version 165)
 
-The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 15 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
+The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
 
 - **A covered chest steps aside** to the nearest tile where a chest may stand, mostly one tile, clear of everything else. In 40 worlds not one stands behind anything now.
 - **Older worlds get it too.** A chest keeps its number, what it holds and whether it was opened; nothing else on the land moves; and it never goes where somebody has built. The world's save keeps where each one went (`chests_aside`): a world from before has no such list, so it is worked out once when it is opened and kept from then on. Playing online, the friend's game opens the host's save, so both have every chest on the same tile.
