@@ -7,8 +7,10 @@ extends RefCounted
 ## Two examples of each weapon kind are drawn (sword: copper sabre, bronze broadsword; hammer: tin maul, copper
 ## warhammer; bow: tin shortbow, copper recurve; staff: tin crook, copper orb). A weapon is shown as the example its
 ## head's shape is nearest to, in its own metal: a copper or bronze example is baked again in each other metal, a tin
-## one is not (so a copper or bronze maul, shortbow or crook shows the other example). Drawing every forge part in the
-## hands from a hand track is the agreed next step; until then other shapes are shown as one of the two (Claude's).
+## one is not (so a copper or bronze maul, shortbow or crook shows the other example). Since version 121 the weapon's own
+## parts are drawn in the hand (HandArt), and no weapon is left without: the example still gives the frames' times, feet
+## and hit column, and its pictures are the checks' only (tests/pictures/held/, tests/hand_parts.gd; out of the game
+## since 26 December 2026).
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const Art := preload("res://scripts/art.gd")
@@ -88,26 +90,13 @@ static func pick(weapon: Dictionary) -> Array:
 	return [chosen, metal]
 
 
-## The sheet `look` takes, "" for none (scripts/look_ahead.gd reads it before it is needed).
-static func sheet_of(body: String, weapon: Dictionary) -> String:
-	var p := pick(weapon)
-	if p.is_empty():
-		return ""
-	var sheet := str(book().get("bodies", {}).get(body, {}).get(p[0], {}).get("sheets", {}).get(p[1], ""))
-	return DIR + sheet if sheet != "" else ""
-
-
-## What a body shows for this weapon: {tex, cell, feet: {down, right, up}, tip, kind, ms, hit, item, metal}, or {}.
+## What the hand track (HandArt) goes by for this weapon: {cell, feet: {down, right, up}, tip, kind, ms, hit, item, metal}, or {}.
 static func look(body: String, weapon: Dictionary) -> Dictionary:
 	var p := pick(weapon)
 	if p.is_empty():
 		return {}
 	var b: Dictionary = book().get("bodies", {}).get(body, {}).get(p[0], {})
-	var sheet := str(b.get("sheets", {}).get(p[1], ""))
-	if sheet == "":
-		return {}
-	var tex := Art.texture(DIR + sheet)
-	if tex == null:
+	if b.is_empty():
 		return {}
 	var kind := str(book()["items"][p[0]]["kind"])
 	var k: Dictionary = book().get("kinds", {}).get(kind, {})
@@ -120,7 +109,7 @@ static func look(body: String, weapon: Dictionary) -> Dictionary:
 		if b.has("tip"):
 			var t: Array = b["tip"][d]
 			tip[d] = Vector2(float(t[0]), float(t[1]))
-	return {"tex": tex, "cell": Vector2(float(cell[0]), float(cell[1])), "feet": feet, "tip": tip, "kind": kind,
+	return {"cell": Vector2(float(cell[0]), float(cell[1])), "feet": feet, "tip": tip, "kind": kind,
 		"ms": k.get("ms", []), "hit": int(k.get("hit", 13)), "item": p[0], "metal": p[1],
 		"walk_ms": float(book().get("walk_ms", 110))}
 

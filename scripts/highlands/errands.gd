@@ -176,7 +176,7 @@ func _smith_says(i: int, lines: Array, done: Callable) -> void:
 		done.call()
 		return
 	var folk = game.folk
-	game.ui.say(folk.SMITH_NAME, folk.SMITH_FACE if folk.new_look() else "cave/smith_portrait.png", lines, func():
+	game.ui.say(folk.SMITH_NAME, folk.SMITH_FACE, lines, func():
 		game._swallow_presses()
 		done.call(), [], i)
 

@@ -1,27 +1,16 @@
 extends CanvasLayer
-## The forge for the swing path. Drawn at the 640x360 base size.
-## Top left: the BACK button (the way out, with the key that does the same) and
-## the screen's name.
-## Left: the parts tray (the weapon's own parts; runes in a passive and an active
-## group; threads and the rare rule-benders), then a plate with the name and one
-## plain sentence for the part under the cursor.
-## Then the weapon, upright over the anvil, with nothing fitted on it: since the
-## forge spirit (Darren, 16 and 17 November) the runes are the spirit's.
-## Centre: the spirit in its niche with ONE ring of seats round it, a seat for
-## every socket the fitted parts give and never one more. The seats are the
-## menu. They are read from the start mark on the left: along the bottom, up the
-## right and back along the top (grip seats first, then the head's). Since
-## version 90 the ring is read at a glance (Darren, 30 November and 1 December):
-## a passive rune is a teal round, an active rune a purple square with its
-## button on the corner of its seat, a thread a bronze ring, and an arrow runs
-## along the ring from each thread to the rune it changes. Under the ring: what
-## the weapon does in one plain line, then how to use the screen.
-## Right: the three loadout presets (A, B and C: whole saved weapons, one click
-## to switch), what the weapon does, a row per rune, and the weapon's numbers on
-## a plate of their own. Pointing at a part you could fit shows what it would
-## change beside each number.
-## Nothing on this screen may overlap (Game Bible, 11 November): every kind of
-## words has its own plate, and the words are made to fit it.
+## The forge for the swing path. Drawn at the 640x360 base size, over the world dimmed.
+## Middle: the weapon, upright inside ONE carved ring, with nothing fitted on it: since the forge spirit (Darren, 16
+## and 17 November) the runes are the spirit's, who sits lit in the coals along the foot. On the ring: a seat for every
+## socket the fitted parts give and never one more, side by side in the order they are read (the grip's first, then the
+## head's); a thread's arrow runs along the ring to the rune it changes.
+## Left: the title and the way out, the tabs, and the leather tool roll whose pockets hold the parts (or the runes, a
+## passive and an active group, or the threads); under it the tag of the part under the cursor: its name and one plain
+## sentence.
+## Right: the three loadout presets (A, B and C: whole saved weapons, one click to switch), then the tag that says what
+## the chosen rune does and the weapon's numbers. Pointing at a part you could fit shows what it would change beside
+## each number. "THE PAGE" further down says how it is laid out (the plates it had until version 137 left with version
+## 166).
 ## Free to swap. Pauses the game while open.
 
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
@@ -29,7 +18,6 @@ const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Art := preload("res://scripts/art.gd")
 const Sfx := preload("res://scripts/sfx.gd")
-const Rarity := preload("res://scripts/highlands/rarity.gd")
 
 signal try_at_dummy
 signal closed
@@ -48,59 +36,15 @@ const INK := Color("#e8e4bc")
 const DIM := Color("#8ba688")
 const FAINT := Color("#5f8072")
 const AMBER := Color("#ffc850")
-const TEAL := Color("#86d4a4")
-const FOCUS := Color("#fff0b4")
 const PLATE := Color("#19142a")
 const WELL := Color("#0f0b18")
 
 const TABS := ["sword", "runes", "threads"]
-const BACK_AT := Vector2(6, 9)              # the BACK button; the screen's name follows it on the same row
-const BACK_H := 18.0
-const TRAY := Rect2(6, 30, 158, 229)        # tabs and part cards
-const INFO := Rect2(6, 262, 158, 92)        # the part under the cursor: its name and one sentence
-const HELP := Rect2(264, 282, 184, 54)      # what the weapon does in a line, then how to use the screen: at the foot of the spirit's niche (clear of the anvil)
-const HELP_LINES := 4                       # lines of words the plate holds
-const SUMMARY_MOST := 3                     # the most of them the summary may take: the help always keeps one
-const PRESETS := Rect2(464, 8, 170, 23)     # loadout presets A, B and C, and the chosen one's name
-const RIGHT := Rect2(464, 34, 170, 320)     # "what it does" over the weapon's numbers (see does_rect, stats_rect)
-const STAT_HEAD := 22.0                     # the numbers' plate: its title, then a line for each number
-const STAT_LINE := 11.0
-const STAT_FOOT := 6.0
-const PREVIEW := Rect2(260, 91, 184, 150)   # the picture shown while Alt is held (over the spirit, inside the niche)
-const GAIN := Color("#86d4a4")              # compare: this number would go up
-const LOSS := Color("#ff6a4a")              # compare: it would go down
-const SWORD_TOP := 4.0
-const SWORD_SLACK := 7.0     # what a sword too tall for that may borrow (4 above, 3 below)
-const CENTRE_X := 214.0      # the weapon stands here, between the tray and the niche
-const WELL_W := 104.0        # the room there: a head wider than this at its size is drawn a size smaller (version 121)
-const SWORD_BOTTOM := 326.0  # the pommel sits just above the anvil
+const NOTICE_W := 170.0      # a note (the parts a preset left off): how wide its lines are, and the most of them
+const NOTICE_LINES := 4
+const PREVIEW := Rect2(260, 91, 184, 150)   # the picture shown while Alt is held
+const SWORD_BOTTOM := 326.0  # where the weapon ends, until it has been drawn once
 var sword_bottom := SWORD_BOTTOM
-
-# The spirit's ring (art/spirit/spirit.json has the art's numbers).
-const RING_AT := Vector2(352, 166)   # the spirit's ember, the middle of the niche
-const RING_R := 88.0                 # from the ember to the middle of each seat
-const SEAT := 32.0                   # a seat's picture
-const ARC_R := 102.0                 # the arc behind the seats' outer edge that says which part gives them
-const ARC_PAD := 12.0                # degrees an arc runs on past its first and last seat
-const START_GAP := 24.0              # degrees the ring's line is open at the start mark
-const THREAD_SHORT := 19.0           # the spokes stop this far from the middle of a seat
-const ARROW_IN := 11.0               # the little arrows sit this far inside the ring
-const SPOKE_FROM := 52.0             # the dotted spoke from the spirit to each seat
-const SPOKE_TO := RING_R - THREAD_SHORT
-const RING_HALF := 116               # the ring's picture reaches this far each way from the ember
-const RING_LINE := Color("#1a5654")
-const ARC_LINE := Color("#12383e")
-const THREAD_HOT := Color("#ffec98")     # a thread's name in "what it does"
-const THREAD_WARM := Color("#ffc850")    # ... and the tick in front of it
-# A thread's arrow to the rune it changes (version 90): a bronze line along the ring with a dark edge.
-const LINK_CLEAR := 1.0              # it starts this far clear of the thread's seat, and its head stops this far short of the rune's
-const LINK_HEAD := 7.0               # how long its head is
-const LINK_HALF := 5.0               # half the width of the head
-const LINK_LINE := Color("#f0c070")
-const LINK_TIP := Color("#ffc850")
-const LINK_EDGE := Color("#0f0b18")
-const TAG_OUT := 18.0                # an active rune's button: its lower right corner is this far right of and below the seat's middle
-const LIT_TIME := 0.35               # seconds the spirit stays lit when something is fitted
 
 var build: SwingBuild
 var root: Control
@@ -387,7 +331,7 @@ func _input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and key.begins_with("slot:"):
 			selected = int(key.split(":")[1])
 			_put("")
-		elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and TABS[tab] == "sword" and TRAY.has_point(root.get_local_mouse_position()):
+		elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and TABS[tab] == "sword" and NL_ROLL.has_point(root.get_local_mouse_position()):
 			_scroll_tray(TRAY_SCROLL * (-1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0))
 		get_viewport().set_input_as_handled()
 		root.queue_redraw()
@@ -455,10 +399,6 @@ func _click(key: String) -> void:
 			_use_card(card)
 		"test":
 			_load_test(p[1])
-		"does":
-			var effects: Array = build.compute()["effects"]
-			if int(p[1]) < effects.size():
-				selected = int(effects[int(p[1])]["slot"])
 		"preset":
 			_use_preset(int(p[1]))
 		"rename":
@@ -527,18 +467,10 @@ var _tray_most := 0.0        # how far it can scroll
 const TRAY_SCROLL := 14.0    # one turn of the mouse wheel
 
 
-## The lowest a card may reach in the tray.
-static func tray_floor() -> float:
-	return TRAY.end.y - 5.0
-
-
 func _scroll_tray(by: float) -> void:
 	tray_top = clampf(tray_top + by, 0.0, _tray_most)
 	root.queue_redraw()
 
-
-## What the arc of the spirit's own seat is called (version 55: Rattlecrown's first kill gives it).
-const TROPHY_WORD := "Trophy"
 
 ## Every part id, in tray order (the cave and the Highlands show the owned ones from this list). Since version 103 the
 ## anvil's tin, copper and bronze parts come between the wooden and the iron ones; since version 121 (the 9 December
@@ -609,12 +541,6 @@ const PART_ROWS := {
 	"staff": [["Head", "staff_heads", ARENA_STAFF_HEADS, ALL_STAFF_HEADS], ["Shaft", "shafts", ARENA_SHAFTS, ALL_SHAFTS],
 		["Cap", "caps", ARENA_CAPS, ALL_CAPS], ["Crystal", "crystals", ARENA_CRYSTALS, ALL_CRYSTALS]],
 }
-## The widest a card may be in each row of a four-row tab.
-const ROW_WIDTHS := {"bow": [64, 34, 34, 40], "staff": [40, 40, 34, 34]}
-## Where a part's tray picture is: card kind -> folder under art/swing/.
-const ICON_DIRS := {"limbs": "bow/limbs", "bow_grips": "bow/grips", "strings": "bow/strings", "arrows": "bow/arrows",
-	"heads": "hammer/heads", "hafts": "hammer/hafts", "weights": "hammer/weights",
-	"staff_heads": "staff/heads", "shafts": "staff/shafts", "caps": "staff/caps", "crystals": "staff/crystals"}
 
 
 ## True while the weapon on the anvil is a bow.
@@ -775,28 +701,16 @@ func _nine(name: String, r: Rect2, ci: CanvasItem = null) -> void:
 			var sb := StyleBoxTexture.new()
 			sb.texture = tex
 			var m: Array = SwordArt.data().get("ui", {}).get(name + ".png", {}).get("nine_patch_margins", [4, 4, 4, 4])
-			if name == "focus_corners":
-				m = [4, 4, 4, 4]
 			sb.texture_margin_left = m[0]
 			sb.texture_margin_top = m[1]
 			sb.texture_margin_right = m[2]
 			sb.texture_margin_bottom = m[3]
-			if name == "focus_corners":
-				sb.draw_center = false
 			_styles[name] = sb
 	if _styles[name] == null:
 		ci.draw_rect(r, PLATE)
 		ci.draw_rect(r, FAINT, false, 1.0)
 	else:
 		ci.draw_style_box(_styles[name], r)
-
-
-func _head(text: String, pos: Vector2, col := INK, size := 8, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(Art.font("Silkscreen-Regular"), pos, text.to_upper(), align, width, size, col)
-
-
-func _body(text: String, pos: Vector2, col := INK, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(Art.font(Art.TEXT), pos, text, align, width, Art.TEXT_SIZE, col)
 
 
 ## Word-wraps body text to a width; returns the lines.
@@ -875,276 +789,7 @@ func _icon(kind: String, id: String, center: Vector2, part_scale := 2.0, tint :=
 # --- The screen ---------------------------------------------------------------
 
 func _draw_forge() -> void:
-	if NEW_LOOK:
-		_draw_forge_new()
-		return
-	buttons.clear()
-	# A still backdrop (the spirit's niche), then a plate behind every kind of words.
-	var backdrop := Art.texture("spirit/forge/forge_backdrop_spirit.png")
-	if backdrop != null:
-		root.draw_texture(backdrop, Vector2.ZERO)
-	else:
-		root.draw_rect(Rect2(Vector2.ZERO, root.size), WELL)
-	var stats := build.compute()
-	_nine("panel", TRAY)
-	_nine("panel_titled", INFO)
-	_nine("well", HELP)
-	_nine("well", PRESETS)
-	_nine("panel", does_rect(stats))
-	_nine("panel_titled", stats_rect(stats))
-	_draw_back()
-	_head("The forge", title_at(), AMBER, 16)
-	if whose != "":
-		_head(whose, whose_at(), INK, 8, WHOSE_W, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_tray()
-	_draw_sword(stats)
-	_draw_ring(stats)
-	_draw_presets()
-	_draw_does(stats)
-	_draw_info()
-	_draw_stats(stats)
-	_draw_help(stats)
-	if dragging:
-		for i in build.line.size():
-			var r := _slot_screen(i)
-			var on := hover == "slot:%d" % i
-			root.draw_rect(r.grow(3 if on else 1), FOCUS if on else Color(1, 1, 1, 0.35), false, 1.0)
-		_icon(_fit_kind(drag_id), drag_id, root.get_local_mouse_position())
-
-
-## The plate of numbers sits at the foot of the right-hand column, as tall as the
-## weapon has numbers; "what it does" has the rest.
-static func stats_rect(stats: Dictionary) -> Rect2:
-	var h := STAT_HEAD + stat_rows(stats).size() * STAT_LINE + STAT_FOOT
-	return Rect2(RIGHT.position.x, RIGHT.end.y - h, RIGHT.size.x, h)
-
-
-static func does_rect(stats: Dictionary) -> Rect2:
-	return Rect2(RIGHT.position, Vector2(RIGHT.size.x, RIGHT.size.y - stats_rect(stats).size.y - 3.0))
-
-
-## The way out, top left: a button to click, saying the key that does the same.
-## With two players on one screen the row also says whose sword this is, so the
-## button keeps to the one word.
-func back_label() -> String:
-	if whose != "":
-		return "Back"
-	return "Back (B)" if _on_pad() else "Back (Esc)"
-
-
-func back_rect() -> Rect2:
-	return Rect2(BACK_AT, Vector2(_head_width(back_label()) + 14.0, BACK_H))
-
-
-func title_at() -> Vector2:
-	return Vector2(back_rect().end.x + 8.0, 24)
-
-
-## Whose weapon this is, with two players at one forge: at the top of the niche,
-## in the middle (the title's row has the weapon's tip beside it now).
-const WHOSE_W := 90.0
-
-func whose_at() -> Vector2:
-	return Vector2(RING_AT.x - WHOSE_W * 0.5, 36)
-
-
-func _head_width(text: String, size := 8) -> float:
-	return ceilf(Art.font("Silkscreen-Regular").get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
-
-
-func _draw_back() -> void:
-	var r := back_rect()
-	buttons["back"] = r
-	var hot := hover == "back"
-	if not Art.draw_nine(root, "swing/ui/button_hot.png" if hot else "swing/ui/button.png", r, 3):
-		root.draw_rect(r, FOCUS if hot else PLATE)
-		root.draw_rect(r, FAINT, false, 1.0)
-	_head(back_label(), Vector2(r.position.x + 1, r.position.y + 12), PLATE if hot else INK, 8, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-
-
-## Left: tabs and icon-only cards.
-func _draw_tray() -> void:
-	var x := 13.0
-	var f := Art.font("Silkscreen-Regular")
-	for i in TABS.size():
-		var w := f.get_string_size(_tab_label(i).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-		var r := Rect2(x - 4, 38, w + 9, 14)
-		buttons["tab:%d" % i] = r
-		# The chosen tab stands proud (its picture starts 2 px higher than the others').
-		var drawn := Art.draw_nine(root, "swing/ui/tab_selected.png" if i == tab else "swing/ui/tab.png", r, 4)
-		_head(_tab_label(i), Vector2(x, 48), INK if i == tab else (FOCUS if hover == "tab:%d" % i else DIM))
-		if i == tab and not drawn:
-			root.draw_rect(Rect2(x, 51, w, 1), AMBER)
-		x += w + 11
-	var cards := _cards()
-	card = clampi(card, 0, maxi(cards.size() - 1, 0))
-	if cards.is_empty():
-		_body("Nothing here yet.", Vector2(14, 78), DIM)
-	var rects := _place_cards(cards)
-	for i in cards.size():
-		var c: Dictionary = cards[i]
-		var r: Rect2 = rects[i]
-		if r.size == Vector2.ZERO:
-			continue      # (scrolled out of the tray)
-		buttons["card:%d" % i] = r
-		_nine("well_selected" if i == card else "well", r)
-		if hover == "card:%d" % i and i != card:
-			root.draw_rect(r, FOCUS, false, 1.0)
-		if c["locked"]:
-			var lock := Art.texture("swing/ui/padlock.png")
-			if lock != null:
-				root.draw_texture(lock, (r.get_center() - lock.get_size() * 0.5).round())
-			continue
-		# (A rune in the tray has no button yet, so it shows none.)
-		_icon(c.get("kind", TABS[tab]), c["id"], r.get_center())
-		if _on_sword(c["id"]):
-			var fitted := Art.texture("swing/ui/fitted_mark.png")
-			if fitted != null:
-				root.draw_texture(fitted, Vector2(r.end.x - 7, r.position.y + 2))
-			else:
-				root.draw_rect(Rect2(r.end.x - 6, r.position.y + 2, 4, 4), AMBER)
-
-
-## A small amber arrow at the tray's edge: more cards above (way -1) or below (way 1).
-func _tray_mark(at: Vector2, way: float) -> void:
-	root.draw_colored_polygon(PackedVector2Array([at + Vector2(-2.5, 0), at + Vector2(2.5, 0), at + Vector2(0, 3.0 * way)]), AMBER)
-
-
-## How big a part's card is: its picture and a little room. Every card in a row
-## is as tall as the row's tallest picture.
-const CARD_PAD := Vector2(4, 4)
-
-func _card_size(c: Dictionary, row_h: float) -> Vector2:
-	var tex := _icon_texture(str(c.get("kind", "")), str(c["id"]))
-	var w := 26.0 if tex == null else float(tex.get_width())
-	return Vector2(maxf(w + CARD_PAD.x, 20.0), row_h)
-
-
-## Where each card on the current tab goes, in card order. Draws the headings of
-## the rows and groups on the way.
-func _place_cards(cards: Array) -> Array:
-	var rects: Array = []
-	rects.resize(cards.size())
-	var left := TRAY.position.x + 8.0
-	var right := TRAY.end.x - 8.0
-	match TABS[tab]:
-		"sword":
-			# The weapon's own parts: a heading and a row of cards for each kind, each
-			# card as wide as its picture. A row that is full carries on underneath.
-			var part_rows: Array = PART_ROWS[build.weapon()]
-			var y := 56.0
-			var heads: Array = []
-			for ri in part_rows.size():
-				var row_h := 0.0
-				for c in cards:
-					if int(c["row"]) == ri:
-						var tex := _icon_texture(str(c["kind"]), str(c["id"]))
-						row_h = maxf(row_h, (20.0 if tex == null else float(tex.get_height())) + CARD_PAD.y)
-				if row_h <= 0.0:
-					continue
-				heads.append([part_rows[ri][0], Vector2(left, y + 7)])
-				y += 9.0
-				var x := left
-				for i in cards.size():
-					if int(cards[i]["row"]) != ri:
-						continue
-					var size := _card_size(cards[i], row_h)
-					if x > left and x + size.x > right:
-						x = left
-						y += row_h + 1.0
-					rects[i] = Rect2(x, y, size.x, size.y)
-					x += size.x + 1.0
-				y += row_h + 3.0
-			# Too many to fit (version 101): scrolled so the picked card shows, a mark at the edge saying there is more.
-			var floor_y := tray_floor()
-			_tray_most = maxf(y - 3.0 - floor_y, 0.0)
-			if card != _tray_card and card >= 0 and card < rects.size() and rects[card] is Rect2:
-				var cr: Rect2 = rects[card]
-				if cr.position.y - 9.0 - tray_top < 56.0:
-					tray_top = cr.position.y - 9.0 - 56.0
-				if cr.end.y - tray_top > floor_y:
-					tray_top = cr.end.y - floor_y
-				_tray_card = card
-			tray_top = clampf(tray_top, 0.0, _tray_most)
-			for h in heads:
-				var at: Vector2 = (h[1] as Vector2) - Vector2(0, tray_top)
-				if at.y - 7.0 >= 53.0 and at.y <= floor_y:
-					_head(h[0], at, DIM)
-			for i in rects.size():
-				if not rects[i] is Rect2:
-					continue
-				var r: Rect2 = rects[i]
-				r.position.y -= tray_top
-				rects[i] = r if r.position.y >= 54.0 and r.end.y <= floor_y + 0.5 else Rect2()
-			if tray_top > 0.0:
-				_tray_mark(Vector2(TRAY.end.x - 5.0, 58.0), -1.0)
-			if tray_top < _tray_most:
-				_tray_mark(Vector2(TRAY.end.x - 5.0, floor_y - 3.0), 1.0)
-		"runes":
-			# Two groups, so the two kinds can be told apart before reading anything:
-			# passive runes (teal round stones), then active ones (purple square ones).
-			var y := 58.0
-			for group in ["passive", "active"]:
-				var k := 0
-				for i in cards.size():
-					if cards[i]["group"] != group:
-						continue
-					if k == 0:
-						var tag := Art.texture("swing/ui/tray_%s.png" % group)
-						if tag != null:
-							root.draw_texture(tag, Vector2(left, y))
-						else:
-							_head(group, Vector2(left, y + 8), DIM)
-					rects[i] = Rect2(left + (k % 3) * 44, y + 12 + (k / 3) * 44, 38, 38)
-					k += 1
-				if k > 0:
-					y += 12 + ((k + 2) / 3) * 44 + 4
-		_:
-			# Threads, then (under a heading of their own) the rare rule-benders.
-			var y := 60.0
-			for group in ["thread", "rare"]:
-				var k := 0
-				for i in cards.size():
-					if cards[i].get("group", "thread") != group:
-						continue
-					if k == 0 and group == "rare":
-						_head("Rare", Vector2(left, y + 7), DIM)
-						y += 11.0
-					rects[i] = Rect2(left + (k % 3) * 44, y + (k / 3) * 44, 38, 38)
-					k += 1
-				if k > 0:
-					y += ((k + 2) / 3) * 44 + 2
-	return rects
-
-
-## An active rune's button, on the lower right corner of its seat: the very
-## picture the HUD shows beside the ability (SwingBuild.ABILITY_PROMPTS: right
-## mouse, Q and R, or RB, LB and B on a controller), cut to its own edge. The
-## Bible's note said "its button number"; the Overseer asked for the real button
-## (30 November), and Darren passed that (1 December). `center` is the middle of
-## the seat. Returns where the picture goes (no size: this rune has no button).
-var _tag_boxes := {}      # prompt name -> the part of its picture that is drawn
-
-func tag_rect(center: Vector2, button: int) -> Rect2:
-	var names: Array = SwingBuild.ABILITY_PROMPTS["pad" if _on_pad() else "kbm"]
-	if button < 0 or button >= names.size():
-		return Rect2()
-	var name := str(names[button])
-	if not _tag_boxes.has(name):
-		var tex := Art.texture("cave/ui/prompt_%s.png" % name)
-		_tag_boxes[name] = Rect2(tex.get_image().get_used_rect()) if tex != null else Rect2()
-	var box: Rect2 = _tag_boxes[name]
-	if box.size == Vector2.ZERO:
-		return Rect2()
-	return Rect2(center.round() + Vector2(TAG_OUT, TAG_OUT) - box.size, box.size)
-
-
-func _tag(center: Vector2, button: int) -> void:
-	var at := tag_rect(center, button)
-	if at.size == Vector2.ZERO:
-		return
-	var name := str(SwingBuild.ABILITY_PROMPTS["pad" if _on_pad() else "kbm"][button])
-	root.draw_texture_rect_region(Art.texture("cave/ui/prompt_%s.png" % name), at, _tag_boxes[name])
+	_draw_forge_new()
 
 
 ## The button (0, 1 or 2) of the active rune in seat `i`, or -1: the seat is
@@ -1194,43 +839,6 @@ func _on_pad() -> bool:
 	return keys == SwingBuild.ABILITY_KEYS["pad"]
 
 
-## Under the tray: the part's name and one plain sentence, never more, on a plate
-## of its own. A rune's picture shows while Alt (LT on a controller) is held.
-func _draw_info() -> void:
-	var at := INFO.position
-	if _preset_hover() >= 0:
-		_draw_preset_info(_preset_hover())
-		return
-	if ruby_hover():
-		root.draw_string(Art.font(Art.TEXT_BOLD), at + Vector2(14, 16), RUBY_SEAT, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_BOLD_SIZE, SwingBuild.RUBY_INK)
-		var ry := at.y + 33.0
-		for l in ruby_lines():
-			_body(l, Vector2(at.x + 9, ry))
-			ry += 12
-		return
-	var id := _info_id()
-	if id == "":
-		_head("Parts", at + Vector2(14, 14), DIM)
-		return
-	var named := info_name_lines(id)
-	var y := at.y + 33.0
-	var step := 12.0
-	if named.size() == 1:
-		root.draw_string(info_name_font(id), at + Vector2(14, 16), _name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, info_name_size(id), AMBER)
-	else:
-		# (A found part's long name, "Heather-Wrapped Shaft of Restlessness", on two lines in the text's own font, and
-		# its sentence a pixel closer so that five lines still fit: version 121.)
-		for k in named.size():
-			root.draw_string(Art.font(Art.TEXT), at + Vector2(14, 12 + 11 * k), str(named[k]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, AMBER)
-		y = at.y + 37.0
-		step = 11.0
-	for l in info_lines(id):
-		_body(l, Vector2(at.x + 9, y))
-		y += step
-	if _is_rune(id):
-		_body("Hold %s to preview" % ("LT" if _on_pad() else "Alt"), Vector2(at.x + 9, INFO.end.y - 7), DIM)
-
-
 ## The empty ruby seat under the mouse (version 96): the info plate says what the seat is and what it does, as it does
 ## for a part. Claude's words.
 const RUBY_SEAT := "Ruby seat"
@@ -1239,115 +847,6 @@ const RUBY_SEAT_TEXT := "The Gilded Grip's ruby. What is set in this seat counts
 func ruby_hover() -> bool:
 	var special := int(SwingBuild.grip_part(build.grip).get("ruby_slot", -1))
 	return special >= 0 and hover == "slot:%d" % special and special < build.line.size() and str(build.line[special]) == ""
-
-
-func ruby_lines() -> Array:
-	return _wrap(RUBY_SEAT_TEXT, INFO.size.x - 18)
-
-
-## A part's sentence, wrapped for the info plate. (Five lines fit, four above a
-## rune's preview hint: tests/smoke_forge.gd checks every part.)
-const INFO_LINES := 5
-const INFO_LINES_RUNE := 4
-
-func info_lines(id: String) -> Array:
-	return _wrap(_desc(id), INFO.size.x - 18)
-
-
-## How a part's name is written on the info plate: in the bold font, or in the
-## text's own for the few names too long for that.
-const INFO_NAME_ROOM := 136.0
-
-func info_name_size(id: String) -> int:
-	var w := Art.font(Art.TEXT_BOLD).get_string_size(_name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_BOLD_SIZE).x
-	return Art.TEXT_BOLD_SIZE if w <= INFO_NAME_ROOM else Art.TEXT_SIZE
-
-
-func info_name_font(id: String) -> Font:
-	return Art.font(Art.TEXT_BOLD if info_name_size(id) == Art.TEXT_BOLD_SIZE else Art.TEXT)
-
-
-## The name as the plate writes it: one line whenever it fits (bold, or the text's own font), else two lines in the
-## text's font, broken before its "of ..." when both halves fit (an epic found part: "Hound-Leather Haft" / "of the
-## Anchor"). Version 121.
-func info_name_lines(id: String) -> Array:
-	var name := _name(id)
-	var f := Art.font(Art.TEXT)
-	if info_name_size(id) == Art.TEXT_BOLD_SIZE or f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM:
-		return [name]
-	var cut := name.rfind(" of ")
-	if cut > 0:
-		var halves := [name.substr(0, cut), name.substr(cut + 1)]
-		if f.get_string_size(str(halves[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM \
-				and f.get_string_size(str(halves[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x <= INFO_NAME_ROOM:
-			return halves
-	return _wrap(name, INFO_NAME_ROOM)
-
-
-## The plate under the spirit (version 90). First what the weapon does, in one
-## plain line (Darren, 30 November: you should be able to look at the ring and
-## know what the weapon does without hovering over anything): a mark and a name
-## for every working rune in ring order, with its threads after it in small
-## words. Then how to use the screen, in faint words at the foot. While a
-## preset is being named or pointed at, or a note is up, the plate is that
-## alone, as before.
-func _draw_help(stats: Dictionary) -> void:
-	var notice := notice_lines()
-	if not notice.is_empty():
-		var y := 13.0
-		for l in notice:
-			_body(l[0], HELP.position + Vector2(7, y), l[1])
-			y += 12.0
-		return
-	var rows := summary_rows(stats)
-	var y := HELP.position.y + 13.0
-	# (Version 96: a weapon with a ruby seat and no runes says so above the seat's line.)
-	var no_runes := rows.filter(func(row): return str(row[0]["kind"]) != "ruby").is_empty()
-	if no_runes:
-		_centred(SUMMARY_NONE, y, FAINT)
-		y += 12.0
-	for row in rows:
-		var x := _centre_x(summary_width(row))
-		for k in (row as Array).size():
-			var piece: Dictionary = row[k]
-			if k > 0:
-				x += _text_width(SUMMARY_GAP)
-			if str(piece["mark"]) != "":
-				var mark := Art.texture("swing/ui/mark_%s.png" % piece["mark"])
-				if mark != null:
-					# (One pixel back: the words' own first pixel is their start, and the
-					# mock-up left five clear pixels between a mark and its name. A mark's
-					# foot sits a pixel over the words' foot: the ruby's, 8 tall, on it.)
-					root.draw_texture(mark, Vector2(roundf(x) - 1.0, y - 1.0 - float(mark.get_height())))
-				x += mark_w(str(piece["mark"]))
-			# (Version 92: a rune's name in its rune's colour, a thread's word in the threads' bronze, as on the
-			# inventory's Character page. Darren, 1 December: "colour the text "whirlwind" etc in the same colour
-			# as the runes same with twice etc". Version 96: the ruby seat's name in the ruby's.)
-			var name := str(piece.get("name", ""))
-			var text := str(piece["text"])
-			var kind := str(piece["kind"])
-			if name != "" and text.begins_with(name):
-				_body(name, Vector2(roundf(x), y), SwingBuild.name_ink(kind))
-				_body(text.substr(name.length()), Vector2(roundf(x) + _text_width(name), y), SwingBuild.rest_ink(kind))
-			else:
-				_body(text, Vector2(roundf(x), y), SwingBuild.rest_ink(kind))
-			x += _text_width(text)
-		y += 12.0
-	# The help keeps to the foot of the plate, so it does not move as runes are fitted.
-	var help := help_lines(HELP_LINES - maxi(rows.size() + (1 if no_runes else 0), 1))
-	y = HELP.position.y + 13.0 + 12.0 * float(HELP_LINES - help.size())
-	for l in help:
-		_centred(str(l[0]), y, l[1])
-		y += 12.0
-
-
-func _centred(text: String, y: float, col: Color) -> void:
-	_body(text, Vector2(_centre_x(_text_width(text)), y), col)
-
-
-## Where something `w` wide starts to sit in the middle of the plate.
-func _centre_x(w: float) -> float:
-	return roundf(HELP.position.x + (HELP.size.x - w) * 0.5)
 
 
 func _text_width(text: String) -> float:
@@ -1363,30 +862,11 @@ const MARK_W := 9.0               # a rune's mark (6 px) and the gap after it
 ## How far the words start after a mark: the ruby's (version 96) is a pixel wider than a rune's.
 static func mark_w(mark: String) -> float:
 	return MARK_W + (1.0 if mark == "ruby" else 0.0)
-const SUMMARY_WORDS := SwingBuild.SUMMARY_WORDS
 
 
 ## What the weapon does, a piece for every working rune in ring order (SwingBuild.summary()).
 func summary(stats: Dictionary, with_threads := true) -> Array:
 	return SwingBuild.summary(stats, with_threads)
-
-
-## The summary set out on the plate: rows of pieces, each {mark, text}. A rune
-## and its threads keep together on a row when they fit one; a rune under so
-## many threads that they do not carries on along the next row. It may take
-## SUMMARY_MOST rows: a ring too full for that is said in names alone.
-func summary_rows(stats: Dictionary) -> Array:
-	var room := HELP.size.x - 14.0
-	var rows := _wrap_summary(summary(stats), room)
-	if rows.size() > SUMMARY_MOST:
-		rows = _wrap_summary(summary(stats, false), room)
-	# The ruby seat's line (version 96) is always said: the runes give way to it, and with no runes it is under
-	# SUMMARY_NONE.
-	var ruby := rows.filter(func(row): return str(row[0]["kind"]) == "ruby")
-	var runes := rows.filter(func(row): return str(row[0]["kind"]) != "ruby")
-	if runes.is_empty():
-		return ruby.slice(0, SUMMARY_MOST - 1)
-	return runes.slice(0, maxi(SUMMARY_MOST - ruby.size(), 1)) + ruby.slice(0, SUMMARY_MOST - 1)
 
 
 func _wrap_summary(entries: Array, room: float) -> Array:
@@ -1436,46 +916,12 @@ func notice_lines() -> Array:
 		return [["Type a name for this preset.", INK], ["Enter: keep it   Esc: cancel", DIM]]
 	if t < note_until:
 		var out: Array = []
-		for l in _wrap(note, HELP.size.x - 14).slice(0, HELP_LINES):
+		for l in _wrap(note, NOTICE_W).slice(0, NOTICE_LINES):
 			out.append([l, INK])
 		return out
 	if _preset_hover() >= 0:
 		return [["A preset is a saved %s." % build.weapon(), DIM], ["Click A, B or C to switch to it.", DIM], ["Click its name to rename it.", DIM]]
 	return []
-
-
-## The plate's words under the summary: how to use the screen, as [words,
-## colour], on a controller in the controller's words. `room`: how many lines
-## there are for it; with fewer than it has to say, what can be found nowhere
-## else on the screen is kept first (trying the weapon at the dummy, and the way
-## out when the BACK button has no room for its key). The way out is otherwise
-## left to the BACK button, which says its key. (A notice is given whole.)
-func help_lines(room := HELP_LINES) -> Array:
-	var notice := notice_lines()
-	if not notice.is_empty():
-		return notice
-	var lines: Array = []       # [words, how soon it is dropped: the highest first]
-	if _on_pad():
-		lines.append(["Stick: pick   A: fit   X: empty", 1])
-		lines.append(["LB RB: tabs   Select: preset", 2])
-		if whose != "":
-			lines.append(["B or Y: back to the game", 0])
-	else:
-		lines.append(["Drag to fit.  Right-click to empty.", 2])
-		if sandbox:
-			lines.append(["T: try at dummy   Esc: back" if whose != "" else "T: try at dummy", 0])
-		elif whose != "":
-			lines.append(["Esc or Tab: back to the game", 0])
-	while lines.size() > maxi(room, 1):
-		var worst := 0
-		for k in lines.size():
-			if int(lines[k][1]) > int(lines[worst][1]):
-				worst = k
-		lines.remove_at(worst)
-	var out: Array = []
-	for l in lines:
-		out.append([l[0], FAINT])
-	return out
 
 
 ## The preset the mouse is on (its tab, or the name beside the tabs), or the one
@@ -1486,93 +932,6 @@ func _preset_hover() -> int:
 	if hover.begins_with("preset:"):
 		return int(hover.split(":")[1])
 	return -1
-
-
-## Top right: the three loadout presets as tabs, then the chosen one's name.
-## (While a name is being typed the box takes the whole plate, so all of it shows.)
-func _draw_presets() -> void:
-	var at := PRESETS.position
-	if renaming:
-		var box := Rect2(at.x + 4, at.y + 4, PRESETS.size.x - 8, 15)
-		buttons["rename"] = box
-		root.draw_rect(box, WELL)
-		root.draw_rect(box, FOCUS, false, 1.0)
-		_head(rename_text + ("_" if fmod(t, 0.8) < 0.5 else ""), Vector2(box.position.x + 4, at.y + 15), FOCUS)
-		return
-	_head("Preset", at + Vector2(7, 15), DIM)
-	for i in build.preset_data.size():
-		var r := Rect2(at.x + 44 + i * 20, at.y + 5, 18, 14)
-		var key := "preset:%d" % i
-		buttons[key] = r
-		var on: bool = i == build.preset
-		var drawn := Art.draw_nine(root, "swing/ui/tab_selected.png" if on else "swing/ui/tab.png", r, 4)
-		# A preset that has never been used is fainter.
-		var col := INK if on else (FOCUS if hover == key else (DIM if build.preset_data[i] != null else FAINT))
-		_head(SwingBuild.PRESET_LETTERS[i], Vector2(r.position.x + 1, at.y + 15), col, 8, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-		if on and not drawn:
-			root.draw_rect(Rect2(r.position.x + 3, r.end.y - 1, r.size.x - 6, 1), AMBER)
-	var nr := Rect2(at.x + 106, at.y + 4, PRESETS.size.x - 110, 15)
-	buttons["rename"] = nr
-	var name := str(build.preset_names[build.preset])
-	if name != "":
-		_head(_cut_head(name, nr.size.x - 4), Vector2(nr.position.x + 3, at.y + 15), FOCUS if hover == "rename" else INK)
-	else:
-		_head("Name it", Vector2(nr.position.x + 3, at.y + 15), FOCUS if hover == "rename" else FAINT)
-
-
-## A heading cut short to fit `width`, ending in two dots when something is left off.
-func _cut_head(text: String, width: float) -> String:
-	if _head_width(text) <= width:
-		return text
-	var cut := text
-	while cut.length() > 1 and _head_width(cut + "..") > width:
-		cut = cut.left(-1)
-	return cut.strip_edges() + ".."
-
-
-## The info plate while the mouse is on a preset: its name, and the sword it
-## holds as pictures (blade, grip and pommel, then what is in the slots). A part
-## the player no longer owns is greyed out under a padlock.
-func _draw_preset_info(i: int) -> void:
-	var at := INFO.position
-	root.draw_string(Art.font(Art.TEXT_BOLD), at + Vector2(14, 16), build.preset_title(i), HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_BOLD_SIZE, AMBER)
-	var data = build.preset_sword(i)
-	if data == null:
-		var y := at.y + 35.0
-		for l in _wrap("Empty. Click it to start it as a copy of this %s." % build.weapon(), INFO.size.x - 18):
-			_body(l, Vector2(at.x + 9, y))
-			y += 12
-		return
-	var missing := SwingBuild.parts_missing(data, owned)
-	var kinds: Array = PART_ROWS[SwingBuild.weapon_of(data[0])]
-	# Its parts side by side, each as wide as its picture, then what is in the seats.
-	var part_ids: Array = [data[0], data[1], data[2]]
-	if kinds.size() == 4 and data.size() > 4:
-		part_ids.append(data[4])
-	var x := at.x + 9.0
-	for k in part_ids.size():
-		var tex := _icon_texture(str(kinds[k][1]), str(part_ids[k]))
-		var w := 26.0 if tex == null else float(tex.get_width())
-		_part_icon(kinds[k][1], part_ids[k], Vector2(x + floorf(w * 0.5), at.y + 38), missing)
-		x += w + 4.0
-	x = at.x + 9.0
-	for id in data[3]:
-		if id == "":
-			root.draw_rect(Rect2(x + 6, at.y + 63, 14, 14), WELL)
-			root.draw_rect(Rect2(x + 6, at.y + 63, 14, 14), FAINT, false, 1.0)
-		else:
-			_part_icon(_fit_kind(id), id, Vector2(x + 13, at.y + 70), missing)
-		x += 28.0
-
-
-func _part_icon(kind: String, id: String, center: Vector2, missing: Array) -> void:
-	if id in missing:
-		_icon(kind, id, center, 2.0, Color(0.42, 0.44, 0.5, 0.55))
-		var lock := Art.texture("swing/ui/padlock.png")
-		if lock != null:
-			root.draw_texture(lock, (center - lock.get_size() * 0.5).round())
-		return
-	_icon(kind, id, center)
 
 
 func _preview_held() -> bool:
@@ -1603,10 +962,6 @@ func _draw_preview() -> void:
 
 
 var preview_always := false   # for screenshots: show the picture without Alt
-
-
-func _short(name: String) -> String:
-	return name.replace("Iron ", "").replace(" Grip", "")
 
 
 func _on_sword(id: String) -> bool:
@@ -1667,68 +1022,12 @@ func _draw_weapon(ci: CanvasItem) -> void:
 			build.arrows if build.weapon() == "staff" else "")
 
 
-## What of its frame the weapon's picture really fills, in the frame's own pixels: "top" (where it starts, its glow
-## too), "bottom" (where its parts end: what stands on the anvil) and "wide" (how wide its parts are). A weapon put
-## together by the join rule (version 121) is measured as drawn: a found pommel, weight or cap hangs further below
-## its grip than the frame reckons, and a rare, epic or unique head has a glow above it. Any other fills its frame.
-func _drawn_span(size: Vector2) -> Dictionary:
-	var whole: Dictionary = BowArt.joined(build.blade, build.grip) if _bow() \
-		else SwordArt.joined(build.blade, build.grip, build.pommel, build.arrows if build.weapon() == "staff" else "")
-	if whole.is_empty():
-		return {"top": 0.0, "bottom": size.y, "wide": size.x}
-	var solid: Rect2 = whole["solid"]
-	var used: Rect2 = whole["used"]
-	return {"top": minf(used.position.y, 0.0), "bottom": maxf(solid.end.y, size.y), "wide": maxf(solid.size.x, size.x)}
-
-
-## The weapon big over the anvil, between the tray and the niche.
-func _draw_sword(_stats: Dictionary) -> void:
-	var size := _frame_size()
-	var span := _drawn_span(size)
-	var tall := float(span["bottom"]) - float(span["top"])
-	# Twice its size whenever that fits. A taller sword is drawn smaller, by a
-	# whole number of screen pixels for each of its own, so they stay square.
-	# The very tallest (a greatsword on a long grip) may use the few pixels above
-	# SWORD_TOP and sit a little lower on the anvil, rather than drop a whole size.
-	# (Version 121: by what is really drawn, and a head too wide for the room between
-	# the tray and the spirit's seats is drawn smaller too.)
-	var screen := maxf(roundf(float(get_window().size.y) / 360.0), 1.0)
-	var fit := minf(minf((SWORD_BOTTOM - SWORD_TOP + SWORD_SLACK) / tall, WELL_W / float(span["wide"])), 2.0)
-	zoom = maxf(floorf(fit * screen) / screen, 1.0 / screen)
-	var roof := minf(SWORD_TOP, 0.0) if tall * zoom > SWORD_BOTTOM - SWORD_TOP else SWORD_TOP
-	var top_y := maxf(SWORD_BOTTOM - float(span["bottom"]) * zoom, roof - float(span["top"]) * zoom)
-	sword_bottom = top_y + float(span["bottom"]) * zoom
-	var top := Vector2(CENTRE_X - size.x * zoom * 0.5, top_y).round()
-	sword_top = top
-	sword_size = size * zoom
-	var anvil := Art.texture("swing/ui/anvil.png")
-	if anvil != null:
-		root.draw_texture(anvil, Vector2(CENTRE_X - anvil.get_width() * 0.5, SWORD_BOTTOM - 2).round())
-	root.draw_set_transform(top, 0.0, Vector2(zoom, zoom))
-	_draw_weapon(root)
-	root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
 # --- The spirit's ring ---------------------------------------------------------
-
-## Where seat `i` of `n` is on the ring, in degrees (0 = right, 90 = down). The
-## order starts at the start mark on the left, runs along the bottom, up the
-## right side and back along the top.
-static func seat_angle(i: int, n: int) -> float:
-	return 180.0 - (float(i) + 0.5) * 360.0 / float(maxi(n, 1))
-
-
-static func seat_at(i: int, n: int) -> Vector2:
-	var a := deg_to_rad(seat_angle(i, n))
-	return (RING_AT + Vector2(cos(a), sin(a)) * RING_R).round()
-
 
 ## A seat's place on the screen. (Still "slot" in the code: a seat is the socket
 ## a part gives, and `build.line` holds what is in each, grip first.)
 func _slot_screen(i: int) -> Rect2:
-	if NEW_LOOK:
-		return Rect2(nl_seat_at(i) - Vector2(NL_SOCKET, NL_SOCKET), Vector2(NL_SOCKET, NL_SOCKET) * 2.0)
-	return Rect2(seat_at(i, build.line.size()) - Vector2(SEAT, SEAT) * 0.5, Vector2(SEAT, SEAT))
+	return Rect2(nl_seat_at(i) - Vector2(NL_SOCKET, NL_SOCKET), Vector2(NL_SOCKET, NL_SOCKET) * 2.0)
 
 
 ## Which seats hold something that is doing its job (a rune, or a thread or
@@ -1760,351 +1059,6 @@ func links(stats: Dictionary) -> Array:
 	return out
 
 
-## Where an arrow's line runs, in degrees round the ring from the first seat the
-## way it is read: [from, to]. Its head starts at `to`. (In the mock-up an arrow
-## started 17 px from the middle of its thread's seat and its head ended 17 px
-## from the middle of the rune's: right where the ring meets the middle of a
-## seat's side, as it does at the foot of the ring, but under the seat's corner
-## where it meets one slantwise. So it is measured to the seat's edge.)
-static func link_span(pair: Array, n: int) -> Array:
-	var step := 360.0 / float(maxi(n, 1))
-	return [float(pair[0]) * step + rad_to_deg((seat_edge(int(pair[0]), n, true) + LINK_CLEAR) / RING_R),
-		float(pair[1]) * step - rad_to_deg((seat_edge(int(pair[1]), n, false) + LINK_CLEAR + LINK_HEAD) / RING_R)]
-
-
-## How far along the ring from the middle of seat `i` its edge is: on round the
-## way the ring is read (`onward`), or back the way it came. (A seat is a square
-## and the ring a curve that meets it slantwise at most places, so the two are
-## not the same, and it is found by walking along the ring.)
-static func seat_edge(i: int, n: int, onward: bool) -> float:
-	var a := deg_to_rad(seat_angle(i, n))
-	var seat := Rect2(seat_at(i, n) - Vector2(SEAT, SEAT) * 0.5 - Vector2(0.5, 0.5), Vector2(SEAT, SEAT))
-	var along := 0.0
-	while along < SEAT:
-		var b := a + (-along if onward else along) / RING_R
-		if not seat.has_point(RING_AT + Vector2(cos(b), sin(b)) * RING_R):
-			break
-		along += 0.25
-	return along
-
-
-var _ring_key := ""
-var _ring_tex: ImageTexture
-var _link_tex: ImageTexture      # the threads' arrows: drawn over the ring, under the seats
-
-## The ring's still lines as one picture: the ring itself (open at the start
-## mark), the dotted spokes, and the arcs that say which part gives which seats.
-## The threads' arrows are a second picture the same size (`_link_tex`). Both
-## are drawn again only when something on the ring changes.
-func _ring_picture(live: Array, pairs: Array, labels: Array) -> Texture2D:
-	var n := build.line.size()
-	var gs := build.grip_slots()
-	var hs := mini(build.head_slots(), maxi(n - gs, 0))
-	var key := "%d/%d/%d" % [n, gs, hs]
-	for i in n:
-		key += "/%s%s" % [build.line[i], "+" if live[i] else ""]
-	key += str(pairs)
-	# The ring's line and the arrows stop for an arc's words where the words
-	# cannot be clear of them (see arc_label).
-	var size := RING_HALF * 2 + 1
-	var mid := Vector2(RING_HALF, RING_HALF)
-	var gaps: Array = []
-	for label in labels:
-		if not label[3]:
-			continue
-		var room: Rect2 = label[2]
-		gaps.append(Rect2(room.position - (RING_AT - mid) - Vector2(2, 0), room.size + Vector2(4, 0)))
-		key += str(gaps[-1])
-	if key == _ring_key and _ring_tex != null:
-		return _ring_tex
-	_ring_key = key
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var over := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var step := 360.0 / float(maxi(n, 1))
-	var first := seat_angle(0, n)
-	# The arcs: the grip's seats, then the head's (none for a part that gives no seat).
-	var arcs: Array = []
-	if gs > 0 and n > 0:
-		arcs.append([0, mini(gs, n) - 1])
-	if hs > 0:
-		arcs.append([gs, gs + hs - 1])
-	if n > gs + hs:
-		arcs.append([gs + hs, n - 1])
-	# The arrows: each one's line, and where its head is and which way it points.
-	var spans: Array = []
-	var heads: Array = []
-	for pair in pairs:
-		var span := link_span(pair, n)
-		spans.append(span)
-		var a := deg_to_rad(first - float(span[1]))
-		heads.append([mid + Vector2(cos(a), sin(a)) * RING_R, Vector2(sin(a), -cos(a)), Vector2(cos(a), sin(a))])
-	var arc_in := (ARC_R - 0.5) * (ARC_R - 0.5)
-	var arc_out := (ARC_R + 0.5) * (ARC_R + 0.5)
-	var reach := LINK_HALF + 2.0      # how far off the ring an arrow can put a pixel
-	for y in size:
-		for x in size:
-			var at := Vector2(x, y)
-			var v := at - mid
-			var rr := v.length_squared()
-			if rr > arc_out:
-				continue
-			var deg := rad_to_deg(atan2(v.y, v.x))
-			var turn := fposmod(first - deg, 360.0)      # degrees round from the first seat, the way it is read
-			if rr >= arc_in:
-				for a in arcs:
-					if fposmod(turn - (float(a[0]) * step - ARC_PAD), 360.0) <= float(a[1] - a[0]) * step + ARC_PAD * 2.0:
-						img.set_pixel(x, y, ARC_LINE)
-				continue
-			var d := sqrt(rr) - RING_R
-			if absf(d) > reach:
-				continue
-			var under_words := false
-			for gap in gaps:
-				under_words = under_words or (gap as Rect2).has_point(at)
-			if under_words:
-				continue
-			# The plain ring: one pixel wide, open at the start mark on the left.
-			if absf(d) < 0.5 and absf(fposmod(deg, 360.0) - 180.0) > START_GAP * 0.5:
-				img.set_pixel(x, y, RING_LINE)
-			# An arrow: a bronze line a good two pixels wide with a dark pixel each side,
-			# and its head. Bronze wins over another arrow's dark edge where two run
-			# together. (The numbers are fitted to the mock-up's arrows: the same weight
-			# of line and the same size of head, for every pair of seats.)
-			var shade := 0      # 1: edge, 2: line, 3: head
-			for k in spans.size():
-				if turn >= float(spans[k][0]) and turn <= float(spans[k][1]) and d >= -2.2 and d < 1.95:
-					shade = maxi(shade, 2 if d >= -1.2 and d < 0.95 else 1)
-				var off: Vector2 = at - (heads[k][0] as Vector2)
-				var along := off.dot(heads[k][1])
-				var across := absf(off.dot(heads[k][2]))
-				if along >= -0.5 and along <= LINK_HEAD + 0.5 and across <= LINK_HALF * (LINK_HEAD - along) / LINK_HEAD + 0.5:
-					shade = maxi(shade, 1)
-					# (The lit part of the head: the same shape drawn smaller inside it.)
-					if along >= 0.3 and along <= 6.1 and across <= 3.6 * (5.6 - along) / 5.04 + 0.7:
-						shade = 3
-			if shade > 0:
-				over.set_pixel(x, y, [LINK_EDGE, LINK_LINE, LINK_TIP][shade - 1])
-	for i in n:
-		var a := deg_to_rad(seat_angle(i, n))
-		var dir := Vector2(cos(a), sin(a))
-		for k in int(SPOKE_TO - SPOKE_FROM):
-			if k % 4 < 2:
-				img.set_pixelv(Vector2i((mid + dir * (SPOKE_FROM + k)).round()), RING_LINE)
-	_ring_tex = ImageTexture.create_from_image(img)
-	_link_tex = ImageTexture.create_from_image(over)
-	return _ring_tex
-
-
-## What the head and the grip are called for this weapon ("Blade", "Grip").
-func _part_word(head: bool) -> String:
-	return str(PART_ROWS[build.weapon()][0 if head else 1][0])
-
-
-## How far the spirit's niche reaches each side of its middle at height y, to
-## the inside of its line: it is an arch, narrower towards its top. (Measured off
-## the backdrop: [y, px].)
-const ARCH := [[8, 11], [20, 37], [32, 53], [44, 64], [56, 74], [68, 81], [80, 87], [92, 91], [104, 95], [128, 99]]
-
-static func niche_half(y: float) -> float:
-	if y <= float(ARCH[0][0]):
-		return float(ARCH[0][1])
-	for k in range(1, ARCH.size()):
-		if y <= float(ARCH[k][0]):
-			var u := (y - float(ARCH[k - 1][0])) / float(ARCH[k][0] - ARCH[k - 1][0])
-			return lerpf(float(ARCH[k - 1][1]), float(ARCH[k][1]), u)
-	return float(ARCH[-1][1])
-
-
-## The words beside a part's arc: which part gives these seats, and how many.
-## Under the arc when it is in the lower half of the ring, over it in the upper.
-## Returns [words, where they are written, the room they take, true if the
-## ring's line stops for them]. Where all the words cannot be written clear of
-## the seats and of the ring (the trophy seat's, with five or six seats: its arc
-## is up in the narrow of the arch), the part's name is written alone. (Version
-## 90. Until then "Trophy: 1 seat" ran under the seat after it; in the mock-up it
-## stood on the niche's line and across the ring, where an arrow to the trophy
-## seat's rune would go through it.) Where not even the name is clear (one seat
-## alone at the side of the ring, as on the first weapon), all the words are
-## written where they always were, and the ring's line and any arrow stop for
-## them (see _ring_picture). There they stand off an arrow's head by LINK_STUB,
-## so the head keeps a little of its line and still reads as an arrow.
-func arc_label(first: int, last: int, n: int, head: bool, word := "") -> Array:
-	var count := last - first + 1
-	var name := _part_word(head) if word == "" else word
-	var full := "%s: %d %s" % [name, count, "seat" if count == 1 else "seats"]
-	var place := _place_label(full, first, last, n)
-	if label_clear(place, n):
-		return [full, place.position + Vector2(0, 6), place, false]
-	var short := _place_label(name, first, last, n)
-	if label_clear(short, n):
-		return [name, short.position + Vector2(0, 6), short, false]
-	var away := 1.0 if place.get_center().y >= RING_AT.y else -1.0
-	for k in 16:
-		if label_off_heads(place, n):
-			break
-		place.position.y += away
-	return [full, place.position + Vector2(0, 6), place, true]
-
-
-## How much of its line an arrow's head keeps in front of words the line stops for.
-const LINK_STUB := 3.0
-
-## True if words in `place` leave every arrow's head, and LINK_STUB of the line
-## behind it, alone.
-static func label_off_heads(place: Rect2, n: int) -> bool:
-	for i in range(1, n):
-		var a := deg_to_rad(seat_angle(i, n)) + (seat_edge(i, n, false) + LINK_CLEAR + LINK_HEAD * 0.5) / RING_R
-		var h := RING_AT + Vector2(cos(a), sin(a)) * RING_R
-		var near := Vector2(clampf(h.x, place.position.x - 2.0, place.end.x + 2.0), clampf(h.y, place.position.y, place.end.y - 1.0))
-		if near.distance_to(h) < LINK_HEAD * 0.5 + 2.0 + LINK_STUB:
-			return false
-	return true
-
-
-## Where words go beside the arc of seats `first` to `last`: the room they take
-## (their line is 6 px under its top).
-func _place_label(text: String, first: int, last: int, n: int) -> Rect2:
-	var from := seat_angle(first, n) + ARC_PAD     # the arc runs from here ...
-	var to := seat_angle(last, n) - ARC_PAD        # ... round to here (angles go down)
-	var middle := deg_to_rad((from + to) * 0.5)
-	var w := _head_width(text)
-	var y: float
-	if sin(middle) >= 0.0:
-		# The lowest point the arc reaches: straight down if it passes there.
-		var low := 1.0 if (from >= 90.0 and to <= 90.0) else maxf(sin(deg_to_rad(from)), sin(deg_to_rad(to)))
-		y = roundf(RING_AT.y + low * ARC_R + 11.0)
-	else:
-		var high := -1.0 if (from >= -90.0 and to <= -90.0) else minf(sin(deg_to_rad(from)), sin(deg_to_rad(to)))
-		y = roundf(RING_AT.y + high * ARC_R - 5.0)
-	# (The niche is an arch: there is less room across at the top than at the
-	# bottom. The words keep inside its line, measured where they are highest.)
-	var room := 94.0 if sin(middle) >= 0.0 else maxf(73.0, niche_half(y - 5.0))
-	var lo := ceilf(RING_AT.x - room)
-	var hi := floorf(RING_AT.x + room - w)
-	var x := clampf(roundf(RING_AT.x + cos(middle) * ARC_R - w * 0.5), lo, hi)
-	# They move along from under a seat, as far as the niche lets them.
-	for i in n:
-		var seat := Rect2(seat_at(i, n) - Vector2(SEAT, SEAT) * 0.5, Vector2(SEAT, SEAT))
-		if not seat.grow(1).intersects(Rect2(x, y - 6.0, w, 7.0)):
-			continue
-		if seat.get_center().x >= x + w * 0.5:
-			x = maxf(seat.position.x - 1.0 - w, lo)
-		else:
-			x = minf(seat.end.x + 1.0, hi)
-	return Rect2(x, y - 6.0, w, 7.0)
-
-
-## True if words in `place` are clear of every seat and of the ring's line, where
-## the threads' arrows run (and of where an arrow's head would be, just before a
-## seat).
-static func label_clear(place: Rect2, n: int) -> bool:
-	var heads: Array = []
-	for i in n:
-		if Rect2(seat_at(i, n) - Vector2(SEAT, SEAT) * 0.5, Vector2(SEAT, SEAT)).grow(1).intersects(place):
-			return false
-		if i > 0:
-			var a := deg_to_rad(seat_angle(i, n)) + (seat_edge(i, n, false) + LINK_CLEAR + LINK_HEAD * 0.5) / RING_R
-			heads.append(RING_AT + Vector2(cos(a), sin(a)) * RING_R)
-	# (The words' own pixels are the five rows above their line.)
-	for y in range(int(place.position.y) + 1, int(place.end.y) - 1):
-		for x in range(int(place.position.x), int(place.end.x)):
-			var at := Vector2(x, y)
-			if absf(at.distance_to(RING_AT) - RING_R) < 3.5:
-				return false
-			for h in heads:
-				if at.distance_to(h) < LINK_HALF + 2.0:
-					return false
-	return true
-
-
-## The arcs' words for the ring as it is: [[words, where, room, gap]] (see arc_label).
-func arc_labels() -> Array:
-	var n := build.line.size()
-	var gs := build.grip_slots()
-	var hs := mini(build.head_slots(), maxi(n - gs, 0))
-	var out: Array = []
-	if gs > 0 and n > 0:
-		out.append(arc_label(0, mini(gs, n) - 1, n, false))
-	if hs > 0:
-		out.append(arc_label(gs, gs + hs - 1, n, true))
-	if n > gs + hs:
-		out.append(arc_label(gs + hs, n - 1, n, true, TROPHY_WORD))      # Rattlecrown's trophy seat
-	return out
-
-
-## Centre: the spirit, and round it one seat for every socket the fitted parts
-## give. The seats are the menu.
-func _draw_ring(stats: Dictionary) -> void:
-	var n := build.line.size()
-	var live := _live(stats)
-	var pairs := links(stats)
-	var ring_at := RING_AT - Vector2(RING_HALF, RING_HALF)
-	var labels := arc_labels()
-	root.draw_texture(_ring_picture(live, pairs, labels), ring_at)
-	for label in labels:
-		_head(str(label[0]), label[1], FAINT)
-	var start := Art.texture("spirit/forge/start_mark.png")
-	if start != null:
-		root.draw_texture(start, RING_AT + Vector2(-RING_R, 0) - Vector2(5, 5))
-	# A little arrow between each pair of seats: the way the ring is read.
-	var arrow := Art.texture("spirit/forge/ring_arrow.png")
-	if arrow != null:
-		for i in n - 1:
-			var a := deg_to_rad(seat_angle(i, n) - 180.0 / float(n))
-			root.draw_set_transform((RING_AT + Vector2(cos(a), sin(a)) * (RING_R - ARROW_IN)).round(), a - PI * 0.5, Vector2.ONE)
-			root.draw_texture(arrow, Vector2(-3, -3))
-		root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The spirit, twice its size like the weapon. It lights for a moment when
-	# something is fitted. (It keeps still: nothing in the forge's backdrop moves.)
-	var spirit := Art.texture("spirit/forge/spirit_forge_lit.png" if strike_t < LIT_TIME else "spirit/forge/spirit_forge.png")
-	if spirit != null:
-		root.draw_set_transform(RING_AT, 0.0, Vector2(2, 2))
-		root.draw_texture(spirit, -Vector2(21, 28))
-		root.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# The threads' arrows, under the seats: a seat with something in it hides the
-	# stretch that passes it.
-	if _link_tex != null and not pairs.is_empty():
-		root.draw_texture(_link_tex, ring_at)
-	# The seats: clickable, the chosen one marked. A rare part's own seat (the
-	# Gilded Grip's ruby one) has its own picture, and since version 96 the grip's
-	# ruby on its rim and a soft glow round it (ruby_glow).
-	var special := int(SwingBuild.grip_part(build.grip).get("ruby_slot", -1))
-	var row_seat := _does_seat(stats)
-	var info: Dictionary = stats["slot_info"]
-	for i in n:
-		var r := _slot_screen(i)
-		buttons["slot:%d" % i] = r
-		if i == special:
-			ruby_glow(root, r)
-		var seat := Art.texture("spirit/forge/seat_special.png" if i == special else ("spirit/forge/seat_selected.png" if i == selected else "spirit/forge/seat.png"))
-		if seat != null:
-			root.draw_texture(seat, r.position)
-		else:
-			root.draw_rect(r, WELL)
-			root.draw_rect(r, AMBER if i == selected else FAINT, false, 1.0)
-		var id: String = build.line[i]
-		var shown := id != "" and not (dragging and drag_from == i)
-		if shown:
-			# Something that is doing nothing here (a thread with no rune after it) is dimmed.
-			_icon(_fit_kind(id), id, r.get_center(), 2.0, Color.WHITE if live[i] else Color(0.55, 0.6, 0.62, 0.8))
-		elif id == "" and _carries(i, pairs) and _link_tex != null:
-			# An empty seat an arrow passes through: the arrow shows in it.
-			root.draw_texture_rect_region(_link_tex, r, Rect2(r.position - ring_at, r.size))
-		if shown and (info.get(i, {}) as Dictionary).get("dup", false):
-			_red_x(r.get_center() + Vector2(8, -8))
-		if hover == "slot:%d" % i or row_seat == i:
-			root.draw_rect(r.grow(1), Color(1, 1, 1, 0.5), false, 1.0)
-		if i == special:
-			var gem := Art.texture(RUBY_MARK)
-			if gem != null:
-				root.draw_texture(gem, ruby_at(r))
-		if i == selected:
-			_socket_focus(r.grow(2))
-		if shown:
-			# An active rune's button, last, so the chosen seat's corners do not cut it.
-			_tag(r.get_center(), seat_button(i, stats))
-
-
 ## THE RUBY SEAT (version 96; Darren, 1 December 2026: "when a slot in a weapon has a specail slot like ruby, make it
 ## glow and clear which slot does that"). The Gilded Grip's own ruby in its gold mount (art/swing/ui/mark_ruby.png, cut
 ## from the grip's forge picture by tools/forge_ring/bake.py) sits on the middle of the seat's top edge, and a soft
@@ -2112,44 +1066,6 @@ func _draw_ring(stats: Dictionary) -> void:
 ## corners, still like everything else in the forge. Claude's: where the ruby sits, and the glow's steps and strength.
 const RUBY_MARK := "swing/ui/mark_ruby.png"
 const RUBY_RED := Color("#c83c34")      # the ruby's own mid red (the grip's pixels)
-const RUBY_GLOW := [0.55, 0.32, 0.15]      # how strong each step of the glow is, from the seat outwards
-const SEAT_CUT := 3.0                   # how far a seat's corners are cut
-
-
-## Where the ruby is drawn on a seat (its top left).
-static func ruby_at(r: Rect2) -> Vector2:
-	return Vector2(roundf(r.get_center().x) - 3.0, r.position.y - 4.0)
-
-
-## The ruby seat's glow round seat `r`, drawn on `ci` before the seat (the Character page has none: its ruby line
-## and the weapon's own ruby say it there).
-static func ruby_glow(ci: CanvasItem, r: Rect2) -> void:
-	for k in RUBY_GLOW.size():
-		var d := float(k + 1)
-		var col := Color(RUBY_RED.r, RUBY_RED.g, RUBY_RED.b, float(RUBY_GLOW[k]))
-		var cut := SEAT_CUT + d
-		var outer := r.grow(d)
-		# A ring a pixel wide, d out from the seat: its four sides, then a pixel at each cut corner.
-		ci.draw_rect(Rect2(outer.position.x + cut, outer.position.y, outer.size.x - cut * 2.0, 1.0), col)
-		ci.draw_rect(Rect2(outer.position.x + cut, outer.end.y - 1.0, outer.size.x - cut * 2.0, 1.0), col)
-		ci.draw_rect(Rect2(outer.position.x, outer.position.y + cut, 1.0, outer.size.y - cut * 2.0), col)
-		ci.draw_rect(Rect2(outer.end.x - 1.0, outer.position.y + cut, 1.0, outer.size.y - cut * 2.0), col)
-		for c in cut:
-			var t := float(c)
-			for pt in [Vector2(outer.position.x + cut - t - 1.0, outer.position.y + t), Vector2(outer.end.x - cut + t, outer.position.y + t),
-					Vector2(outer.position.x + cut - t - 1.0, outer.end.y - 1.0 - t), Vector2(outer.end.x - cut + t, outer.end.y - 1.0 - t)]:
-				ci.draw_rect(Rect2(pt, Vector2.ONE), col)
-
-
-## True for an empty seat that a thread's arrow passes through on its way to the
-## rune it changes.
-func _carries(i: int, pairs: Array) -> bool:
-	if build.line[i] != "":
-		return false
-	for pair in pairs:
-		if int(pair[0]) < i and i < int(pair[1]):
-			return true
-	return false
 
 
 ## A little red X on a rune that is a second copy and so does nothing (Darren,
@@ -2165,22 +1081,6 @@ func _red_x(c: Vector2) -> void:
 	for k in range(-3, 4):
 		root.draw_rect(Rect2(c + Vector2(k, k) - Vector2(0.5, 0.5), Vector2(2, 2)), X_RED)
 		root.draw_rect(Rect2(c + Vector2(k, -k) - Vector2(0.5, 0.5), Vector2(2, 2)), X_RED)
-
-
-## The corners round the chosen seat: amber with a dark edge, so they read on the
-## niche's dark and on a lit seat alike.
-func _socket_focus(b: Rect2) -> void:
-	var dark := Color("#19142a")
-	var amber := Color("#ffc850")
-	var arm := 6.0
-	for corner in [[b.position, Vector2(1, 1)], [Vector2(b.end.x, b.position.y), Vector2(-1, 1)],
-			[Vector2(b.position.x, b.end.y), Vector2(1, -1)], [b.end, Vector2(-1, -1)]]:
-		var c: Vector2 = corner[0]
-		var d: Vector2 = corner[1]
-		root.draw_rect(Rect2(c - d, Vector2(d.x * (arm + 2.0), d.y * 4.0)).abs(), dark)
-		root.draw_rect(Rect2(c - d, Vector2(d.x * 4.0, d.y * (arm + 2.0))).abs(), dark)
-		root.draw_rect(Rect2(c, Vector2(d.x * arm, d.y * 2.0)).abs(), amber)
-		root.draw_rect(Rect2(c, Vector2(d.x * 2.0, d.y * arm)).abs(), amber)
 
 
 # --- Forge effects -----------------------------------------------------------
@@ -2340,13 +1240,6 @@ func _draw_banner() -> void:
 ## ring, where a line for each thread can't fit: one sentence with the threads
 ## worked into it, and their names under it.
 const DOES_HINT := "Point at a seat to read it."
-const DOES_PLANS := [
-	{"icon": true, "text_x": 33.0, "line": 13.0, "gap": 7.0, "full": true},
-	{"icon": false, "text_x": 8.0, "line": 12.0, "gap": 5.0, "full": true},
-	{"icon": false, "text_x": 8.0, "line": 12.0, "gap": 4.0, "full": false},
-	{"icon": false, "text_x": 8.0, "line": 11.0, "gap": 2.0, "full": false},
-	{"icon": false, "text_x": 8.0, "line": 11.0, "gap": 2.0, "full": false, "joined": true},
-]
 
 
 ## The seat "what it does" is about: the one the mouse is on, else the chosen one.
@@ -2371,16 +1264,6 @@ func _focus_effect(stats: Dictionary) -> int:
 	return int(si.get("band", -1))
 
 
-## The seat of the rune whose row in "what it does" the mouse is on (-1: none),
-## so the ring can show which seat the row is about.
-func _does_seat(stats: Dictionary) -> int:
-	if not hover.begins_with("does:"):
-		return -1
-	var ei := int(hover.split(":")[1])
-	var effects: Array = stats["effects"]
-	return int(effects[ei]["slot"]) if ei < effects.size() else -1
-
-
 ## A rune's name for its row. (Until version 90 an active rune's row said its
 ## button when its sentence was left out, "Leap: Q". Its seat on the ring shows
 ## the button now, so no words say it: Darren, 1 December, "It shows the button
@@ -2396,12 +1279,8 @@ func does_title(e: Dictionary) -> String:
 ## when the line starts one ("" otherwise), indent].
 const THREAD_INDENT := 7.0
 
-func does_lines(e: Dictionary, width: float, joined := false) -> Array:
+func does_lines(e: Dictionary, width: float) -> Array:
 	var out: Array = []
-	if joined:
-		for l in _wrap(SwingBuild.sentence(e), width):
-			out.append([l, "", 0.0])
-		return out
 	for l in _wrap(SwingBuild.base_sentence(e), width):
 		out.append([l, "", 0.0])
 	for th in SwingBuild.thread_lines(e):
@@ -2410,164 +1289,6 @@ func does_lines(e: Dictionary, width: float, joined := false) -> Array:
 		for i in wrapped.size():
 			out.append([wrapped[i], name if i == 0 else "", THREAD_INDENT])
 	return out
-
-
-## Sets out "what it does" for one plan: {rows: [{title, lines, h}], notes, hint, height}.
-## idle: the fittings doing nothing, as {seat, name, why}. seat: the seat pointed
-## at. room: the height there is (the hint is only added when it still fits).
-func _plan_does(effects: Array, idle: Array, plan: Dictionary, focus: int, seat: int, width: float, room: float) -> Dictionary:
-	var rows: Array = []
-	var height := 0.0
-	var line: float = plan["line"]
-	var joined: bool = plan.get("joined", false)
-	var named_threads := 0   # lines of thread names under a joined sentence
-	for ei in effects.size():
-		var e: Dictionary = effects[ei]
-		var lines: Array = []
-		if plan["full"] or ei == focus:
-			lines = does_lines(e, width - float(plan["text_x"]), joined)
-			if joined:
-				var names := thread_names(e, width - float(plan["text_x"]))
-				named_threads += names.size()
-				lines.append_array(names)
-		var h := line + lines.size() * line
-		if plan["icon"]:
-			h = maxf(h, 28.0)
-		rows.append({"title": does_title(e), "lines": lines, "h": h})
-		height += h + float(plan["gap"])
-	# What does nothing, and why. On a crowded ring only the one pointed at says
-	# why; the others are named in one line.
-	var note_lines: Array = []
-	var named: PackedStringArray = []
-	for n in idle:
-		if plan["full"] or int(n["seat"]) == seat:
-			note_lines.append(_wrap("%s: %s" % [n["name"], n["why"]], width))
-		else:
-			named.append(str(n["name"]))
-	if not named.is_empty():
-		note_lines.append(_wrap("Doing nothing here: %s." % ", ".join(named), width))
-	for l in note_lines:
-		height += (l as Array).size() * line + 4.0
-	# With only one written out, a last line says how to read the others.
-	var hint: Array = []
-	if not plan["full"] and effects.size() + idle.size() >= 2:
-		var words := _wrap(DOES_HINT, width)
-		if height + words.size() * line <= room:
-			hint = words
-			height += hint.size() * line
-	# (Those names go first when there is no room for them: the sentence says it all.)
-	if named_threads > 0 and height > room:
-		for row in rows:
-			var kept: Array = []
-			for l in row["lines"]:
-				if not str(l[1]).begins_with(THREADS_WORD):
-					kept.append(l)
-			var cut := float((row["lines"] as Array).size() - kept.size()) * line
-			row["h"] = float(row["h"]) - cut
-			row["lines"] = kept
-			height -= cut
-	return {"rows": rows, "notes": note_lines, "hint": hint, "height": height}
-
-
-## The threads on a rune, named in a line or two for under its joined sentence:
-## [text, THREADS_WORD (marks the line as this one), 0].
-const THREADS_WORD := "Threads:"
-
-func thread_names(e: Dictionary, width: float) -> Array:
-	var names: PackedStringArray = []
-	for th in SwingBuild.thread_lines(e):
-		names.append(str(th["name"]))
-	if names.is_empty():
-		return []
-	var out: Array = []
-	for l in _wrap("%s %s." % [THREADS_WORD, ", ".join(names)], width):
-		out.append([l, THREADS_WORD, 0.0])
-	return out
-
-
-## Right: a row per rune, its name and one sentence; then the fittings that do
-## nothing (and why). It never runs off its plate: with more to say the rows
-## close up, and with a full ring only the rune you point at is written out.
-## Pointing at a row marks its seat on the ring; clicking it chooses that seat.
-func _draw_does(stats: Dictionary) -> void:
-	var plate := does_rect(stats)
-	var x := plate.position.x + 8.0
-	var width := plate.size.x - 16.0
-	_head("What it does", Vector2(x, plate.position.y + 14), DIM)
-	var effects: Array = stats["effects"]
-	var info: Dictionary = stats["slot_info"]
-	var top := plate.position.y + 22.0
-	var bottom := plate.end.y - 7.0
-	var idle: Array = []
-	for i in build.line.size():
-		var si: Dictionary = info.get(i, {})
-		if build.line[i] != "" and si.has("unused"):
-			idle.append({"seat": i, "name": str(SwingBuild.FITTINGS[build.line[i]]["name"]), "why": str(si.get("why", "does nothing here."))})
-	if effects.is_empty() and idle.is_empty():
-		# (With threads but no rune, the notes below say why nothing happens instead.)
-		var ey := top + 10.0
-		for l in _wrap("Nothing fitted yet. Pick a rune on the left, then click a seat.", width):
-			_body(l, Vector2(x, ey), DIM)
-			ey += 13
-	var focus := _focus_effect(stats)
-	var plan: Dictionary = DOES_PLANS[0]
-	var set_out := {}
-	for pl in DOES_PLANS:
-		plan = pl
-		set_out = _plan_does(effects, idle, pl, focus, _focus_seat(), width, bottom - top)
-		if float(set_out["height"]) <= bottom - top:
-			break
-	does_fits = float(set_out["height"]) <= bottom - top
-	does_plan = DOES_PLANS.find(plan)
-	var y := top
-	var line_h: float = plan["line"]
-	var rows: Array = set_out["rows"]
-	for ei in effects.size():
-		var row: Dictionary = rows[ei]
-		var h: float = row["h"]
-		if y + h > bottom + 0.5:
-			# (Only with more runes than any weapon in the prototype can hold.)
-			_body("and %d more" % (effects.size() - ei), Vector2(x, bottom - 2), DIM)
-			return
-		var e: Dictionary = effects[ei]
-		var key := "does:%d" % ei
-		buttons[key] = Rect2(plate.position.x + 4.0, y - 1.0, plate.size.x - 8.0, h + 2.0)
-		# Its bar is lit when this is the rune being pointed at (on the ring or here).
-		var on := ei == focus
-		root.draw_rect(Rect2(x, y, 2, h), FOCUS if on else FAINT)
-		if plan["icon"]:
-			_icon("runes", e["id"], Vector2(x + 18, y + 14))
-		var ly := y + line_h - 2.0
-		_body(row["title"], Vector2(x + float(plan["text_x"]), ly), AMBER if on or plan["full"] else INK)
-		for l in row["lines"]:
-			ly += line_h
-			var lx := x + float(plan["text_x"]) + float(l[2])
-			if str(l[1]) == THREADS_WORD:
-				# (Under a joined sentence: the threads on it, named in their colour.)
-				_body(str(l[0]), Vector2(lx, ly), THREAD_HOT)
-				continue
-			_body(str(l[0]), Vector2(lx, ly))
-			if str(l[1]) != "":
-				# A thread's line: a tick in the margin and its name lit, as on the ring.
-				root.draw_rect(Rect2(lx - THREAD_INDENT + 1.0, ly - 5.0, 3, 1), THREAD_WARM)
-				_body(str(l[1]), Vector2(lx, ly), THREAD_HOT)
-		y += h + float(plan["gap"])
-	for lines in set_out["notes"]:
-		for l in lines:
-			if y + line_h > bottom + 0.5:
-				return
-			_body(l, Vector2(x, y + line_h - 3.0), DIM)
-			y += line_h
-		y += 4.0
-	for l in set_out["hint"]:
-		if y + line_h > bottom + 0.5:
-			return
-		_body(l, Vector2(x, y + line_h - 3.0), FAINT)
-		y += line_h
-
-
-var does_plan := 0      # which of DOES_PLANS the last "what it does" used
-var does_fits := true   # the last "what it does" fitted its plate (checked by tests/smoke_forge.gd)
 
 
 ## What each number is called, and where it sits on the stats plate (column, row).
@@ -2590,8 +1311,6 @@ const STAFF_STAT_ROWS := [
 	["damage", 0, 0], ["speed", 0, 1], ["range", 0, 2], ["size", 0, 3], ["crit", 0, 4], ["crit_damage", 0, 5], ["mana", 0, 6], ["slots", 0, 7],
 	["cast_move", 0, 8],
 ]
-## The picture beside a number, where it isn't called what the number is.
-const STAT_ICONS := {"shoot_move": "move", "cast_move": "move"}
 
 
 ## Which numbers a weapon shows (`s` is its compute()).
@@ -2691,39 +1410,6 @@ func stats_with(id: String) -> Dictionary:
 	return b.compute()
 
 
-## The weapon's numbers, on a bordered plate of their own. While the cursor is on
-## a part you could fit, each number it would change shows the change beside it:
-## green with a plus for a gain, red with a minus for a loss.
-func _draw_stats(stats: Dictionary) -> void:
-	var plate := stats_rect(stats)
-	var at := plate.position
-	var with_id := _compare_id()
-	var now := stat_values(stats)
-	var then := now if with_id == "" else stat_values(stats_with(with_id))
-	if with_id == "":
-		_head("Stats", at + Vector2(14, 14), INK)
-		_head(_cut_head(_name(build.blade), plate.size.x - 60), at + Vector2(14, 14), DIM, 8, plate.size.x - 24, HORIZONTAL_ALIGNMENT_RIGHT)
-	elif stat_changes(now, then).is_empty():
-		_head("The same numbers", at + Vector2(14, 14), DIM)
-	else:
-		_head(_cut_head("With the " + _name(with_id), plate.size.x - 24), at + Vector2(14, 14), FOCUS)
-	var rows := stat_rows(stats)
-	for row in rows:
-		var key: String = row[0]
-		var d: float = float(then[key]) - float(now[key])
-		_stat(key, stat_text(key, now[key]), at + stat_at(row, rows), delta_text(key, d), d > 0.0)
-
-
-## Where a number sits on the stats plate (its text baseline), from the plate's corner.
-static func stat_at(row: Array, _rows: Array = STAT_ROWS) -> Vector2:
-	return Vector2(8, STAT_HEAD + 9.0 + int(row[2]) * STAT_LINE)
-
-
-## How much room a number has across the plate, with its change beside it.
-static func stat_room() -> float:
-	return RIGHT.size.x - 8.0 - 6.0
-
-
 ## The numbers a part would change: {name: "+8.3"}.
 static func stat_changes(now: Dictionary, then: Dictionary) -> Dictionary:
 	var out := {}
@@ -2732,34 +1418,6 @@ static func stat_changes(now: Dictionary, then: Dictionary) -> Dictionary:
 		if d != "":
 			out[key] = d
 	return out
-
-
-## How wide a number is on the plate with a change beside it (icon, words, change).
-func stat_width(text: String, change: String) -> float:
-	var f := Art.font(Art.TEXT)
-	var w := 12.0 + f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
-	if change != "":
-		w += 4.0 + f.get_string_size(change, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x
-	return w
-
-
-## One number on the stats plate: its icon, the words, then the change a hovered
-## part would make. pos is the text baseline. The icon lights for a moment when
-## the number itself changes.
-func _stat(name: String, text: String, pos: Vector2, change := "", gain := true) -> void:
-	if _stat_last.has(name) and _stat_last[name] != text:
-		_stat_lit[name] = t
-	_stat_last[name] = text
-	var lit: bool = t - float(_stat_lit.get(name, -9.0)) < 1.2
-	var icon := Art.texture("swing/ui/stat_%s%s.png" % [STAT_ICONS.get(name, name), "_hot" if lit else ""])
-	var x := pos.x
-	if icon != null:
-		root.draw_texture(icon, Vector2(x, pos.y - 8))
-	x += 12.0
-	_body(text, Vector2(x, pos.y), AMBER if lit else INK)
-	if change != "":
-		x += Art.font(Art.TEXT).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE).x + 4.0
-		_body(change, Vector2(x, pos.y), GAIN if gain else LOSS)
 
 
 # --- THE NEW LOOK (version 135, the menus build kit's forge.png) -----------------------------------------------------
@@ -2777,7 +1435,6 @@ func _stat(name: String, text: String, pos: Vector2, change := "", gain := true)
 ## long name or sentence gives way, and the prompts along the foot (the mock-up's, with Select's preset).
 const Crafted := preload("res://scripts/ui/crafted.gd")
 const Plain := preload("res://scripts/ui/plain.gd")
-static var NEW_LOOK := true           # (a switch, not in the lab; the checks of the old plates' layout turn it off)
 const NL_RING := Vector2(320, 191)     # the carved ring's middle (dots: the 1280 picture's 640, 382)
 const NL_R := 113.0                    # its radius, to the middle of the band
 const NL_SOCKET := 18.0                # a socket's bronze rim
@@ -2805,12 +1462,11 @@ const NL_HEAD := 11.0                  # a heading, over its first pockets
 const NL_RIGHT := 462.0                # the right tag's words
 const NL_RIGHT_W := 156.0
 const NL_PAPER := {"active": Color8(104, 60, 150), "passive": Color8(28, 100, 90), "thread": Color8(136, 78, 22), "ruby": Color8(150, 40, 44)}
-const NL_INK := {"active": Color("#a886c8"), "passive": Color("#6ab0a4"), "thread": Color("#cf8a48")}
 
 
 ## Where the weapon stands: its middle across the screen (the hammer's blow and the banner come here).
 func centre_x() -> float:
-	return NL_RING.x if NEW_LOOK else CENTRE_X
+	return NL_RING.x
 
 
 ## Seat `i`'s angle on the carved ring, in degrees (0 right, 90 down). Every seat sits side by side in ONE group,

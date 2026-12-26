@@ -4,13 +4,12 @@ extends SceneTree
 ## its fist (HandArt; art/body/hand/ and the parts' turned cells in art/swing/new/, baked by tools/new_art/cut_hand.py
 ## from Darren's approved animations). Checked here:
 ##  - the book and its sheets, for both bodies and all four weapons;
-##  - every part the Highlands makes, finds or gives has its cells, so nothing forged there falls back to an example;
+##  - every part the Highlands makes, finds or gives has its cells, so nothing forged is without a picture in the hand;
 ##  - a weapon made of an approved example's own parts comes out as the approved frame (the baker's own check,
 ##    `cut_hand.py --check`, proves the bodies and the track pixel for pixel; this one proves the game's side);
 ##  - every frame of every weapon lays its layers inside its pictures and by the body, in the right order;
 ##  - different parts show as themselves (a dagger is not a greatsword; a grip, a pommel, a string, the arrows);
-##  - in the arena: the player draws them standing, walking and striking; a part with no cells, or the switch off,
-##    keeps version 117's frames; a staff's bolt leaves from the forged staff's own crystal.
+##  - in the arena: the player draws them standing, walking and striking; a staff's bolt leaves from the forged staff's own crystal.
 ##   godot --headless --path . --fixed-fps 60 -s tests/hand_parts.gd
 
 const Player := preload("res://scripts/player.gd")
@@ -44,7 +43,7 @@ const NEAR := {"sword": [62, 164, 2040, 6390], "hammer": [99, 297, 2970, 10680],
 ## THE TURNED SWINGS (version 140, the sprite thread's hand-offs of 22 December 2026, each approved by Darren): the
 ## hammer's lift with a solid head turned round its haft, the sword's blow with its edge turned into the swing, the
 ## bow rolled as it comes up to the shot, all seen facing you (row 0) and facing away (row 2). These frames are newer
-## than the approved example frames in art/body/held/, so they are not held against those: kind -> {row: [columns]}.
+## than the approved example frames in tests/pictures/held/, so they are not held against those: kind -> {row: [columns]}.
 ## (The game's own frames of them were compared once, pixel for pixel, with the frames the sprite thread checked and
 ## the Overseer passed: 9 hammers, 10 swords and 9 bows, both bodies; only the string's colour, which is the game's,
 ## and a level of rounding in a wind blade's wisps differed.)
@@ -287,7 +286,7 @@ func _every_part() -> void:
 			bad = str(name)
 		sheets_ok = sheets_ok and ok
 	_check(sheets_ok and cells.size() > 300, "all %d part sheets are whole cells: the colours' rows over the same rows of ink%s" % [cells.size(), "" if bad == "" else " (not " + bad + ")"])
-	# What has no cells keeps the version 117 example (the arena's and the lab's oldest test parts).
+	# The arena's and the lab's oldest test parts have theirs too: no weapon is left without.
 	var kept: Array = []
 	for table in [SwingBuild.BLADES, SwingBuild.LIMBS, SwingBuild.HEADS, SwingBuild.STAFF_HEADS, SwingBuild.GRIPS, SwingBuild.BOW_GRIPS,
 			SwingBuild.HAFTS, SwingBuild.SHAFTS, SwingBuild.POMMELS, SwingBuild.WEIGHTS, SwingBuild.CAPS]:
@@ -295,7 +294,7 @@ func _every_part() -> void:
 			var place := _place(str(id))
 			if not place.is_empty() and HandArt.look("man", _weapon(place[1], {place[0]: id})).is_empty():
 				kept.append(str(id))
-	print("      (parts with no cells, shown as the version 117 example: %s)" % ("none" if kept.is_empty() else ", ".join(kept)))
+	_check(kept.is_empty(), "no part of any table is without its turned pictures (%s)" % ("none" if kept.is_empty() else ", ".join(kept)))
 
 
 # --- The approved examples, forged ----------------------------------------------------------------------------------
@@ -310,7 +309,7 @@ func _examples() -> void:
 			if l.is_empty() or h.is_empty() or picked != [item, str(HeldArt.book()["items"][item]["metal"])]:
 				_check(false, "%s's %s forged from its own parts is drawn from the hand track beside its approved frames (%s)" % [body, item, picked])
 				continue
-			var approved := _img(h["tex"])
+			var approved := Image.load_from_file("res://tests/pictures/held/%s" % HeldArt.book()["bodies"][body][item]["sheets"][picked[1]])
 			var cell: Vector2 = l["cell"]
 			var same := 0
 			var n := 0
@@ -580,7 +579,6 @@ func _give(data: Array) -> void:
 
 
 func _in_the_arena() -> void:
-	_check(Player.HAND_PARTS, "the forged parts in the hand are switched on (Player.HAND_PARTS)")
 	for who in BODIES:
 		p.character = who
 		for kind in KINDS:
@@ -660,7 +658,7 @@ func _in_the_arena() -> void:
 						and (b["layers"] as Array).any(func(lay): return lay[0] == legs)
 				await _frames(1)
 			p.input.move = Vector2.ZERO
-			_check(Player.STRIDE and legs != null and strode >= 6 and steps.size() >= 2 and on_legs,
+			_check(legs != null and strode >= 6 and steps.size() >= 2 and on_legs,
 				"%s with the tin %s striking while walking: %d of the blow's frames stand on the walk's own legs, through %d steps of the stride" % [who, kind, strode, steps.size()])
 			await _frames(40)
 	# What the player forges is what shows: another head, and the look is made again.
@@ -691,18 +689,3 @@ func _in_the_arena() -> void:
 	var left: Vector2 = p._crystal_world() - p.global_position
 	_check(got.distance_to(want) < 0.01 and got.distance_to(crook) > 1.0 and absf(left.x + got.x - 2.0 * Player.FEET.x * p.SIZE) < 0.01 and absf(left.y - got.y) < 0.01,
 		"a staff's bolt leaves from the forged head's crystal (a spire's at %s, the crook's at %s), mirrored facing left" % [str(got.round()), str(crook.round())])
-	# The switch off, or a part with no cells: version 117's frames, as before.
-	Player.HAND_PARTS = false
-	await _give(SwingBuild.TIN_KIT["sword"])
-	var off: Dictionary = p._held()
-	var off_body: Dictionary = p._body_now()
-	Player.HAND_PARTS = true
-	_check(not off.is_empty() and (off["hand"] as Dictionary).is_empty() and not off_body.has("layers") and off_body.get("anim", "") == "held" and off_body["tex"] == off["tex"],
-		"with the switch off the body is drawn from version 117's example frames")
-	await _give(SwingBuild.TIN_KIT["hammer"])
-	_check(not (p._held()["hand"] as Dictionary).is_empty(), "and switched on again the next weapon is in the hand")
-	# The old crew is not touched.
-	p.character = "crew_a"
-	await _frames(3)
-	_check(p._held().is_empty() and not p._body_now().has("layers"), "the old crew's bodies hold their weapons as before")
-	p.character = "man"

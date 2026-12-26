@@ -958,14 +958,21 @@ func _face_sides() -> void:
 			for side in 2:
 				if not Painted.is_top(d[(y * 640 + (s - 1 if side == 0 else x)) * 4 + 3]):
 					continue          # (open ground at that side, not rock)
+				# (since version 167 the side itself is uneven: the corner is at the outermost column the face reaches
+				# in the rows from here up to its top)
+				var out := -1 if side == 0 else 1
 				var x0 := s if side == 0 else x - 1
-				var x8 := x0 + (8 if side == 0 else -8)
-				var h0 := 0
-				while h0 <= y and Painted.face_up(d[((y - h0) * 640 + x0) * 4 + 3]) > 0:
-					h0 += 1
+				var x8 := x0 - out * 8
 				var h8 := 0
 				while h8 <= y and Painted.face_up(d[((y - h8) * 640 + x8) * 4 + 3]) > 0:
 					h8 += 1
+				var h0 := 0
+				for up in mini(h8, y + 1):
+					while x0 + out > 8 and x0 + out < 631 and Painted.face_up(d[((y - up) * 640 + x0 + out) * 4 + 3]) > 0:
+						x0 += out
+				for up in mini(h8, y + 1):
+					if Painted.face_up(d[((y - up) * 640 + x0) * 4 + 3]) > 0:
+						h0 = up + 1
 				if h8 < 12 or h8 > y:
 					continue
 				if h0 >= h8 - 2:

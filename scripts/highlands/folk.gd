@@ -89,15 +89,10 @@ const SORT_BIAS := 14.0            # as the land's things: players sort by their
 const REACH := 60.0                # how near you stand to use any of them (world units)
 const SEEN := 14.0 * TILE          # a place has been found once somebody has come this near
 const PIP_GOES := 760.0            # Pip leaves the Roost once nobody is this near him (farther than a corner of the screen is from its middle)
-const CHEER := 1.3                 # seconds he cheers before he speaks
-const OUT_PAUSE := 0.6             # the new look: seconds he stands out of the cage before he speaks
-const BASE_CHEER := 1.0            # the new look: seconds he cheers at the cave mouth when the first quest is done (the strip is 0.8)
+const OUT_PAUSE := 0.6             # seconds he stands out of the cage before he speaks
+const BASE_CHEER := 1.0            # seconds he cheers at the cave mouth when the first quest is done (the strip is 0.8)
 const FADE_OUT := 0.35             # a waystone's journey: the screen goes dark ...
 const FADE_IN := 0.5               # ... and comes back somewhere else
-const CAGE_AT := Vector2(20, -27)  # the cage's middle from the foot of its post, in art pixels (the art's README)
-const DROP_AT := Vector2(20, 0)    # where Pip lands
-const SMOKE_AT := Vector2(-15, -2) # where the camp's smoke rises from, from the foot of the cage's post (art pixels), if the art has no fire for it
-const FIRE_AT := Vector2(-15, 6)   # where the camp's fire stands, from the foot of the cage's post (art pixels): beside it, away from the cage
 ## The Roost's own smoke (version 59; Darren, 25 November: "actually have big smoke coming from the camp fire when u get
 ## to the location"): a thick column, not the one thread it was. Five strands of the art's puffs side by side, a puff
 ## in each every COLUMN_EVERY seconds, that move apart as they rise: about two puffs wide at the fire, four or five
@@ -107,25 +102,19 @@ const COLUMN_EVERY := 0.5          # a new puff in each strand this often
 const COLUMN_RISE := 7.0           # art pixels a second, so it stands about 250 art pixels tall (the art's own rises 6)
 const COLUMN_SPREAD := Vector3(4.0, 1.4, 22.0)   # the side strands start this far out (art pixels), move out this much a second, up to this
 const STRANDS := [[-2, 0.0], [0, 0.3], [2, 0.45], [-1, 0.6], [1, 0.8]]   # its five strands, middle 0: which, and how far into a beat it makes its puff
-const COLUMN_AGES := [0.0, 1.0, 4.0]   # a puff is the art's fresh one, then opened, then wide from these ages; it breaks up for the last fifth of its life
 const SMOKE_THIN := 0.4            # how much of the column shows while somebody stands in it (it is drawn over them)
 ## THE NEW LOOK'S SMOKE (version 134, Darren 18 December: "The smoke needs updated at pips cage area", then "Yep" to the
 ## art thread's light grey): its approved puffs (art/smoke/new/, tools/new_art/cut_smoke.py from
 ## /mnt/project-files/art/highlands-smoke-pl-v1/approved/), one picture pixel to one window pixel, 3 shapes by 7 ages of
 ## a puff. The column is the same (every COLUMN_ number holds, in the old art's pixels), but column() gives each puff's
-## place in the new pictures' pixels (2.5 to an old one: smoke_px), so it rises and drifts a new pixel at a time; a
+## place in the new pictures' pixels (2.5 to an old one), so it rises and drifts a new pixel at a time; a
 ## puff's age picks its picture by the book's "ages_at_s" (the last ages fade out by themselves, nothing breaks up) and
-## its number its shape (mod 3). With NEW_FOLK off the old puffs are drawn as before.
+## its number its shape (mod 3).
 const NEW_SMOKE := "smoke/new/smoke.png"
 const NEW_SMOKE_BOOK := "smoke/new/smoke.json"
 const EMBERS := 9                  # sparks rising off the fire at a time
-## The camp fire is bigger too: the Art builder's fire three times over, its stone rings run together into one hearth,
-## two of them a little behind and to the sides of the first, each a beat apart (art pixels from the fire's foot).
-## (A stand-in until the Art builder draws a big camp fire.)
-const FIRE_MORE := [Vector2(-8, -3), Vector2(8, -2)]
 const EMBER_COLS := [Color8(255, 236, 152), Color8(255, 200, 80), Color8(255, 156, 50), Color8(240, 106, 42)]   # the fire's own colours
-const FACE := "folk/new/pip_portrait.png"     # (version 132; the old look's was folk/pip_portrait.png, OLD_FACE)
-const OLD_FACE := "folk/pip_portrait.png"
+const FACE := "folk/new/pip_portrait.png"     # (version 132)
 ## THE NEW LOOK'S FOLK (version 132, Darren 17 December: "We need new art for pip and the smith, alongside pips cage and
 ## that part of the game"; 18 December of the art thread's page: "Smith portrait has to be 3 as the beards the same",
 ## "The rest fine"). Pip, the smith, Pip's cage and the Roost's camp are the art thread's approved strips
@@ -135,9 +124,8 @@ const OLD_FACE := "folk/pip_portrait.png"
 ## ends with him out, so no cheer there) and cheers once, pack on, when you first meet him at the cave mouth; the camp
 ## is one fire, the cooking pot, the barrel and the banner round the cage (CAMP), and its fire and pot burn on after
 ## Pip is free (only the tall smoke stops); the cage post, fire, pot, barrel and banner have the moor's grass over their
-## feet and a shadow, as the land's things (painted_land.gd `feet_for`), and the barrel stops you. Off (NEW_FOLK false),
-## the old pictures as before.
-static var NEW_FOLK := true
+## feet and a shadow, as the land's things (painted_land.gd `feet_for`), and the barrel stops you. (The
+## old pictures and the switch back to them went on 26 December 2026.)
 const NEW_BOOK := "folk/new/folk.json"
 const NEW_SHEET := "folk/new/folk.png"
 const SMITH_FACE := "folk/new/smith_portrait.png"
@@ -172,12 +160,9 @@ const NAME := "Pip"
 ## THE SMITH (version 93). Darren, 1 December 2026, after playing version 92: "cant see the smith at the forge". He was
 ## not in the Highlands at all: only the tutorial cave had him. The Game Bible (30 November): "he has no room and lives
 ## at the forge. Once freed he wanders the base area up top, so he is always easy to find." So he stands beside the cave
-## mouth, the forge's door, on every land. Claude's choices: the cave's own pictures of him (art/cave/smith_idle.png,
-## drawn like the players and as big as they are in the Highlands); the side of the door Pip does not camp on, two
+## mouth, the forge's door, on every land. Claude's choices: the side of the door Pip does not camp on, two
 ## tiles from it; and for now he only stands there to be seen: he says nothing and cannot be used, because the six
 ## lines Darren approved for him belong to steps of the story that are not built.
-const SMITH_ART := "cave/smith_idle.png"
-const SMITH_SIZE := 0.75           # the players' size in the Highlands (highlands.gd PLAYER_SIZE), if the game does not say
 const SMITH_SPOTS := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(-2, 3), Vector2i(2, 3), Vector2i(-1, 3), Vector2i(1, 3)]   # tiles from the cave mouth's, tried in turn
 ## Stand-ins, all of them: the story is Darren's to write.
 const FREED_LINES := [
@@ -237,7 +222,6 @@ class Actor extends Node2D:
 	var anim := ""
 	var at := 0.0                  # seconds into the strip
 	var loop := true
-	var flip := false
 	var size := 1.0                # drawn this much of its pictures' size, about its feet (the smith: the players' size)
 	var shadow := Vector2.ZERO     # half the size of a shadow under its feet, in its pictures' pixels (the painted waystone)
 	var shadow_at := Vector2(3, 1) # that shadow's middle from the feet, in its pictures' pixels
@@ -276,11 +260,6 @@ class Actor extends Node2D:
 		if frame() != _shown:
 			queue_redraw()
 
-	func face(left: bool) -> void:
-		if flip != left:
-			flip = left
-			queue_redraw()
-
 	func _draw() -> void:
 		var s: Dictionary = strips.get(anim, {})
 		if sheet == null or not s.has("box"):
@@ -295,7 +274,7 @@ class Actor extends Node2D:
 			draw_set_transform(Vector2(shadow_at.x * PX * size, LIFT + shadow_at.y * PX * size), 0.0, Vector2(PX, PX) * size)
 			_ellipse(shadow, Color(0, 0, 0, 0.2 * shadow_k))
 			_ellipse(shadow * 0.6, Color(0, 0, 0, 0.13 * shadow_k))
-		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(-PX if flip else PX, PX) * size)
+		draw_set_transform(Vector2(0, LIFT), 0.0, Vector2(PX, PX) * size)
 		draw_texture_rect_region(sheet, Rect2(-origin, Vector2(fw, float(box[3]))), Rect2(float(box[0]) + fw * float(_shown), float(box[1]), fw, float(box[3])))
 		if feet_tex != null:
 			draw_texture(feet_tex, -feet_at)
@@ -348,10 +327,9 @@ var smith_at := Vector2.INF        # his feet (world units), once found
 var stone: Actor
 var smoke: Plume
 var fire: Actor                    # the camp fire at the smoke's foot
-var fires: Array = []              # and the two behind it (FIRE_MORE; not in the new look)
-var camp: Array = []               # the new look's other pieces of the Roost's camp (CAMP)
-var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest done (the new look)
-var _new := {}                     # the new look's book (art/folk/new/folk.json "actors"), {} while it is off
+var camp: Array = []               # the other pieces of the Roost's camp (CAMP)
+var cheer_base := 0.0              # Pip cheering at the cave mouth, the quest done
+var _new: Dictionary = Art.json(NEW_BOOK).get("actors", {})   # their book (art/folk/new/folk.json)
 var body: StaticBody2D
 var pip_shape: CollisionShape2D
 var _pip_tile := Vector2i(-1, -1)     # the tile shut to whoever finds a way by the tiles, because he stands there
@@ -409,16 +387,7 @@ func cage_feet() -> Vector2:
 
 
 func cage_middle() -> Vector2:
-	if new_look():
-		return cage_feet() + _vec(_new["pip_cage"]["cage_mid"]) * Art.NEW_PX
-	return cage_feet() + CAGE_AT * UNIT
-
-
-## The new look's folk are in (NEW_FOLK and its pictures are there).
-func new_look() -> bool:
-	if NEW_FOLK and _new.is_empty() and Art.texture(NEW_SHEET) != null:
-		_new = Art.json(NEW_BOOK).get("actors", {})
-	return NEW_FOLK and not _new.is_empty()
+	return cage_feet() + _vec(_new["pip_cage"]["cage_mid"]) * Art.NEW_PX
 
 
 static func _vec(a: Array) -> Vector2:
@@ -427,32 +396,21 @@ static func _vec(a: Array) -> Vector2:
 
 ## How far right of the cage's post its middle hangs (world units): where it is struck and Pip is spoken to.
 func _cage_x() -> float:
-	return (cage_middle() - cage_feet()).x if new_look() else DROP_AT.x * UNIT
+	return (cage_middle() - cage_feet()).x
 
 
 ## Where the camp's fire stands (its foot), and where its smoke rises from: the fire's own picture says how far
-## above its foot (`smoke_from`, in art/smoke).
+## above its foot (`smoke_from`, in art/folk/new/folk.json).
 func fire_feet() -> Vector2:
-	if new_look():
-		return cage_feet() + (CAMP[0][1][0] as Vector2) * Art.NEW_PX
-	return cage_feet() + FIRE_AT * UNIT
+	return cage_feet() + (CAMP[0][1][0] as Vector2) * Art.NEW_PX
 
 
 func smoke_feet() -> Vector2:
-	if new_look():
-		return fire_feet() + _vec(_new["camp_fire"].get("smoke_from", [0, -40])) * Art.NEW_PX
-	var its: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("roost_fire", {})
-	if not its.has("box"):
-		return cage_feet() + SMOKE_AT * UNIT
-	var o: Array = its.get("origin", [10, 17])
-	var from: Array = its.get("smoke_from", [10, 7])
-	return fire_feet() + Vector2(float(from[0]) - float(o[0]), float(from[1]) - float(o[1])) * UNIT
+	return fire_feet() + _vec(_new["camp_fire"].get("smoke_from", [0, -40])) * Art.NEW_PX
 
 
 func pip_landing() -> Vector2:
-	if new_look():
-		return cage_feet() + _vec(_new["pip_cage"]["pip_lands"]) * Art.NEW_PX
-	return cage_feet() + DROP_AT * UNIT
+	return cage_feet() + _vec(_new["pip_cage"]["pip_lands"]) * Art.NEW_PX
 
 
 ## Where he lives: in his room, or beside the cave mouth until he has one.
@@ -529,31 +487,10 @@ func setup(plan_: Dictionary) -> void:
 	plan = plan_
 	if not has_roost():
 		pip = 2                    # a land with nowhere to hang the cage (none is known): Pip is at the base from the start
-	var book: Dictionary = Art.json("folk/folk.json").get("actors", {})
-	var sheet := Art.texture("folk/folk.png")
 	var its: Array = game.interactables if game != null and "interactables" in game else []
-	var fresh := new_look()
-	var nsheet := Art.texture(NEW_SHEET) if fresh else null
-	if has_roost() and fresh:
-		_new_roost(nsheet)
-	elif has_roost():
-		cage = _actor(sheet, book.get("pip_cage", {}), cage_feet())
-		cage.play("idle")
-		# The camp fire the smoke rises from (the Art builder's, version 48): it stands on the ground among the
-		# land's things, burns while Pip is caged, and is nothing anybody bumps into.
-		var its_fire: Dictionary = Art.json("smoke/smoke.json").get("sprites", {}).get("roost_fire", {})
-		if its_fire.has("box"):
-			for n in FIRE_MORE.size():
-				var more := _actor(Art.texture("smoke/smoke.png"), {"strips": {"burn": its_fire}, "origin_feet": its_fire.get("origin", [10, 17])}, fire_feet() + (FIRE_MORE[n] as Vector2) * UNIT)
-				more.play("burn")
-				more.at = 0.2 * float(n + 1)
-				more.flip = n == 0
-				more.add_to_group("unlit")    # the fire is a light itself (version 68)
-				fires.append(more)
-			fire = _actor(Art.texture("smoke/smoke.png"), {"strips": {"burn": its_fire}, "origin_feet": its_fire.get("origin", [10, 17])}, fire_feet())
-			fire.play("burn")
-			fire.add_to_group("unlit")
+	var nsheet := Art.texture(NEW_SHEET)
 	if has_roost():
+		_new_roost(nsheet)
 		smoke = Plume.new()
 		smoke.folk = self
 		smoke.z_index = 41             # over everything that stands on the land, and over the rock tops
@@ -570,28 +507,15 @@ func setup(plan_: Dictionary) -> void:
 			tools.extras.append({"box": Rect2(cage_feet() + Vector2(_cage_x() - 22.0, -84.0), Vector2(44, 84)),
 				"can": func(): return pip == 0 and cage.anim != "break", "blows": func(): return int(CAGE_BLOWS),
 				"strike": func(i, _at, worth := 1.0): strike_cage(i, worth)})
-	if fresh:
-		pip_actor = _new_actor(nsheet, "pip", pip_home())
-		pip_actor.under = "shadow_s"
-	else:
-		pip_actor = _actor(sheet, book.get("pip", {}), pip_home())
+	pip_actor = _new_actor(nsheet, "pip", pip_home())
+	pip_actor.under = "shadow_s"
 	pip_actor.visible = false
 	# The smith, beside the forge's door (version 93).
-	var his := Art.texture(SMITH_ART)
-	if fresh and map != null:
+	if map != null:
 		smith = _new_actor(nsheet, "smith", smith_home())
 		smith.under = "shadow_m"
 		smith.play("idle")
 		_solid(smith_home(), Vector2(12, 6))
-		_block(_stands_on(smith_home()))
-	elif his != null and map != null:
-		var cave: Dictionary = Art.json("cave/cave.json").get("props", {}).get("smith", {})
-		var idle: Dictionary = cave.get("strips", {}).get("idle", {})
-		smith = _actor(his, {"strips": {"idle": {"box": [0, 0, his.get_width(), his.get_height()], "frames": int(idle.get("frames", 4)), "fps": float(idle.get("fps", 6))}},
-			"origin_feet": cave.get("origin_feet", [28, 52])}, smith_home())
-		smith.size = float(game.get("PLAYER_SIZE")) if game != null and game.get("PLAYER_SIZE") != null else SMITH_SIZE
-		smith.play("idle")
-		_solid(smith_home(), Vector2(8, 4) * UNIT * smith.size)
 		_block(_stands_on(smith_home()))
 	pip_entry = {"at": pip_home(), "radius": REACH, "lift": 72.0, "text": "Talk to Pip",
 		"can": func(_i): return pip >= 2 and _moving <= 0.0, "use": func(i): talk(i)}
@@ -671,7 +595,7 @@ func _actor(sheet: Texture2D, info: Dictionary, feet: Vector2) -> Actor:
 	return a
 
 
-## One of the new look's folk (art/folk/new/folk.json), drawn one picture pixel to one window pixel.
+## One of the folk (art/folk/new/folk.json), drawn one picture pixel to one window pixel.
 func _new_actor(sheet: Texture2D, who: String, feet: Vector2) -> Actor:
 	var info: Dictionary = _new.get(who, {})
 	var a := _actor(sheet, {"strips": info.get("strips", {}), "origin_feet": info.get("origin_feet", [0, 0])}, feet)
@@ -679,7 +603,7 @@ func _new_actor(sheet: Texture2D, who: String, feet: Vector2) -> Actor:
 	return a
 
 
-## The new look's Roost (version 132): the cage on its post, Pip in it, and round it the camp (CAMP), each grown into
+## The Roost (version 132): the cage on its post, Pip in it, and round it the camp (CAMP), each grown into
 ## the ground.
 func _new_roost(nsheet: Texture2D) -> void:
 	cage = _new_actor(nsheet, "pip_cage", cage_feet())
@@ -951,7 +875,7 @@ func _tick_smith() -> void:
 	var spoken: Array = []
 	for _k in parts:
 		spoken.append(id)
-	game.ui.say(SMITH_NAME, SMITH_FACE if new_look() else "cave/smith_portrait.png", parts, func():
+	game.ui.say(SMITH_NAME, SMITH_FACE, parts, func():
 		game._swallow_presses()
 		game.save_now(), spoken, to)
 
@@ -991,8 +915,7 @@ func talk(i: int) -> void:
 	elif pip == 2:
 		_say(MET_LINES, MET_VOICES, func():
 			pip = 3
-			if new_look():
-				cheer_base = BASE_CHEER
+			cheer_base = BASE_CHEER
 			found["room_asked"] = true
 			loot.say("Quest done: Smoke over the Canyon")
 			Sfx.play(game, "pickup", -8.0, 1.0)
@@ -1180,7 +1103,7 @@ func _list(homes) -> Array:
 ## `to` (online): the one player it is said to (cave_ui.gd `whose`), -1 both.
 func _say(lines: Array, spoken: Array, done := Callable(), to := -1) -> void:
 	speaking = true
-	game.ui.say(NAME, FACE if new_look() else OLD_FACE, lines, func():
+	game.ui.say(NAME, FACE, lines, func():
 		speaking = false
 		game._swallow_presses()
 		if done.is_valid():
@@ -1587,12 +1510,9 @@ func tick(delta: float) -> void:
 	_tick_quests(delta)
 	_tick_smith()
 	_tick_room(delta)
-	for a in [cage, pip_actor, stone, fire, smith] + fires + camp:
+	for a in [cage, pip_actor, stone, fire, smith] + camp:
 		if a != null:
 			a.step(delta)
-	for f in [fire] + fires:
-		if f != null:
-			f.visible = smoke_until == INF or new_look()   # (once the cage is broken the old fire is left to die; the new camp's burns on)
 	if smoke != null:
 		smoke.visible = smoking()
 		if smoke.visible:
@@ -1625,13 +1545,9 @@ func tick(delta: float) -> void:
 			cage.play("empty")
 			pip_actor.position = pip_landing() - Vector2(0, SORT_BIAS)
 			pip_actor.visible = true
-			if new_look():
-				# (the cage's own strip showed him climb out, without his pack: he stands a moment before he speaks)
-				pip_actor.play("bare_idle")
-				cheer_left = OUT_PAUSE
-			else:
-				pip_actor.play("cheer")
-				cheer_left = CHEER
+			# (the cage's own strip showed him climb out, without his pack: he stands a moment before he speaks)
+			pip_actor.play("bare_idle")
+			cheer_left = OUT_PAUSE
 	# Pip.
 	if pip == 1 and pip_actor != null and pip_actor.visible:
 		if cheer_left > 0.0:
@@ -1650,8 +1566,6 @@ func tick(delta: float) -> void:
 	if pip >= 1 and pip_actor != null and pip_actor.visible and cheer_left <= 0.0:
 		var at := pip_at()
 		var who = _nearest(at)
-		if who != null and at.distance_to(who.global_position) < 150.0 and not new_look():
-			pip_actor.face(who.global_position.x < at.x)   # (the old pictures face right; the new ones face you)
 		var idle := "bare_idle" if pip == 1 else "idle"
 		if cheer_base > 0.0:
 			cheer_base -= delta
@@ -1787,16 +1701,13 @@ func draw_plume(ci: CanvasItem) -> void:
 			var at := Vector2(roundf(sin(float(k) * 1.7 + clock * 1.3) * (1.5 + t * 3.0)), -roundf(up) + 4.0)
 			var col: Color = EMBER_COLS[mini(int(t * 4.0), 3)]
 			ci.draw_rect(Rect2(at * UNIT, Vector2(UNIT, UNIT)), Color(col, 1.0 - t * 0.6))
-	if smoke_book().is_empty():
-		_draw_puffs(ci, Vector2.ZERO, UNIT, column(clock, smoke_until))
-	else:
-		_draw_new_puffs(ci, column(clock, smoke_until))
+	_draw_new_puffs(ci, column(clock, smoke_until))
 
 
-## The new look's puffs (version 134): each where column() puts it, in the new pictures' pixels, its age's picture
+## The Roost's puffs (version 134): each where column() puts it, in the new pictures' pixels, its age's picture
 ## from its shape's row, mirrored about its middle every other one, the newest last.
 func _draw_new_puffs(ci: CanvasItem, list: Array) -> void:
-	var book := smoke_book()
+	var book: Dictionary = Art.json(NEW_SMOKE_BOOK)
 	var tex := Art.texture(NEW_SMOKE)
 	var cell := _vec(book.get("cell", [62, 44]))
 	var mid := _vec(book.get("origin", [31, 22]))
@@ -1814,30 +1725,16 @@ func in_smoke(at: Vector2) -> bool:
 	return d.y < 16.0 and d.y > -COLUMN_RISE * SMOKE_LIFE and d.x > -lean - COLUMN_SPREAD.z - 12.0 and d.x < -lean + COLUMN_SPREAD.z + 12.0
 
 
-## The new look's smoke book ({} while the old puffs are drawn: NEW_FOLK off, or no new sheet). (version 134)
-func smoke_book() -> Dictionary:
-	if not new_look():
-		return {}
-	var b: Dictionary = Art.json(NEW_SMOKE_BOOK)
-	return b if b.has("ages_at_s") and Art.texture(NEW_SMOKE) != null else {}
-
-
-## World units to one of column()'s pixels: a new picture's pixel in the new look, the old art's (UNIT) in the old.
-func smoke_px() -> float:
-	return UNIT if smoke_book().is_empty() else Art.NEW_PX
-
-
-## The Roost's column (see SMOKE_LIFE): [[where from its foot (smoke_px pixels), which age's picture, mirrored, which
+## The Roost's column (see SMOKE_LIFE): [[where from its foot (the new pictures' pixels), which age's picture, mirrored, which
 ## shape]], the oldest and highest first. Five strands, each its own puffs a part of a beat apart; now and then a side
 ## strand leaves out a puff, so the edges are ragged. `until` is the last moment a puff was made (the cage broken). The
-## old look's puffs have four ages (COLUMN_AGES, breaking up for the last fifth) and one shape; the new look's
-## (version 134) the book's ages and three shapes.
+## puffs have the book's ages and three shapes (version 134).
 func column(now: float, until := INF) -> Array:
 	var rules: Dictionary = Art.json("smoke/smoke.json").get("plume", {})
 	var drift := float(rules.get("drift_px_per_s", 1.5))
 	var sway := float(rules.get("sway_px", 1.0))
-	var ages: Array = smoke_book().get("ages_at_s", [])
-	var up := UNIT / smoke_px()       # (1 in the old look, 2.5 in the new)
+	var ages: Array = Art.json(NEW_SMOKE_BOOK).get("ages_at_s", [])
+	var up := UNIT / Art.NEW_PX       # (a pixel of the old art is 2.5 of these)
 	var all: Array = []
 	var newest := ceili(minf(now, until) / COLUMN_EVERY)
 	var oldest := floori((now - SMOKE_LIFE) / COLUMN_EVERY) - 1
@@ -1851,16 +1748,9 @@ func column(now: float, until := INF) -> Array:
 			if j != 0 and posmod(k * 7 + j * 3, 5 if absi(j) == 1 else 3) == 0:
 				continue
 			var frame := 0
-			if not ages.is_empty():
-				for n in ages.size():
-					if age >= float(ages[n]):
-						frame = n
-			else:
-				frame = 3 if age >= SMOKE_LIFE * 0.8 else 0
-				if frame == 0:
-					for n in COLUMN_AGES.size():
-						if age >= float(COLUMN_AGES[n]):
-							frame = n
+			for n in ages.size():
+				if age >= float(ages[n]):
+					frame = n
 			var out := float(j) * 0.5 * minf(COLUMN_SPREAD.x + COLUMN_SPREAD.y * age, COLUMN_SPREAD.z)
 			var at := (Vector2(out - drift * age + sway * sin(age * 0.6 + float(k) * 2.4 + float(j)), -COLUMN_RISE * age) * up).round()
 			all.append([at, frame, posmod(k + j, 2) == 1, posmod(k, 3)])

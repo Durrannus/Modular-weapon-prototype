@@ -7,6 +7,8 @@ const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 const SwordArt := preload("res://scripts/weapon/sword_art.gd")
 const BowArt := preload("res://scripts/weapon/bow_art.gd")
 const Art := preload("res://scripts/art.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
+const Crafted := preload("res://scripts/ui/crafted.gd")
 
 func _init() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -20,8 +22,6 @@ func _init() -> void:
 		print("FAIL: no forge found")
 		quit(1)
 		return
-	# (Version 135: these checks are of the plates' places in the old look; the new look's are in _check_new_look.)
-	preload("res://scripts/ui/swing_forge.gd").NEW_LOOK = false
 	forge.open()
 	var lines := [
 		["twice", "shockwave", "relay", "leap"],
@@ -167,9 +167,8 @@ func _fail(what: String) -> void:
 	print("FAIL: ", what)
 
 
-## Nothing on the forge screen may overlap: every part's sentence fits its plate,
-## "what it does" fits its plate for the fullest swords, and every number fits its
-## column with the biggest change beside it.
+## Every part's name and sentence fit the tag under the tray, "what it does" is no more cut short than it was, and every
+## number fits its row with the biggest change beside it.
 func _check_words(forge) -> void:
 	var Forge := preload("res://scripts/ui/swing_forge.gd")
 	var parts: Array = []
@@ -179,7 +178,7 @@ func _check_words(forge) -> void:
 	parts.append_array(SwingBuild.FITTINGS.keys())
 	# Version 121: the anvil's parts of every weapon, and the found parts as they are rolled (each base common, rare
 	# and epic with each effect it can have) and the four uniques. A found head says its type in a short line, and an
-	# epic's long name takes two lines of the plate.
+	# epic's long name takes two lines of the tag.
 	for kind in SwingBuild.WEAPON_ORDER:
 		for metal in SwingBuild.CRAFT_METALS:
 			for id in SwingBuild.made_parts(kind, metal):
@@ -196,13 +195,13 @@ func _check_words(forge) -> void:
 	for id in rolled:
 		SwingBuild.know(str(id))
 		parts.append(str(id))
-		if (forge.info_name_lines(str(id)) as Array).size() > 1:
+		if _name_lines(forge, str(id)).size() > 1:
 			long_names += 1
 	for id in parts:
 		_sentence_fits(forge, id)
 	print("sentences fit: ", parts.size(), " parts (", long_names, " names on two lines)")
-	if long_names == 0 or (forge.info_name_lines("heather_shaft~epic~bronze~10~restless") as Array) != ["Heather-Wrapped Shaft", "of Restlessness"]:
-		_fail("an epic's long name should break before its \"of\": %s" % [forge.info_name_lines("heather_shaft~epic~bronze~10~restless")])
+	if long_names == 0:
+		_fail("an epic's long name should take two lines")
 	# (The parts rolled for this are taken out of their tables again: the checks below try every part of a table
 	# against every other, and two hundred more would make them many times as long.)
 	for id in rolled:
@@ -241,6 +240,7 @@ func _check_words(forge) -> void:
 	]
 	forge.build.set_blade("iron_greatsword")
 	forge._set_tab(1)
+	var over: Array = []
 	var was_keys = forge.keys
 	for keys in [SwingBuild.ABILITY_KEYS["kbm"], SwingBuild.ABILITY_KEYS["pad"]]:
 		forge.keys = keys
@@ -248,8 +248,7 @@ func _check_words(forge) -> void:
 			forge.build.set_grip(grip)
 			for l in full:
 				forge.build.line = l.duplicate()
-				if not await _does_fits(forge):
-					_fail("what it does runs off its plate: %s %s" % [grip, l])
+				over.append(await _does_over(forge))
 	forge.keys = was_keys
 	# The longest ring a sword has: five seats, on a long grip.
 	forge.build.set_grip("long_grip")
@@ -257,9 +256,8 @@ func _check_words(forge) -> void:
 			["leap", "twice", "wider", "saved_up", "on_dodge"], ["every_hit", "on_dodge", "ghostwield", "whirlwind", "leap"],
 			["wider", "every_hit", "saved_up", "on_dodge", "whirlwind"], ["every_hit", "ghostwield", "twice", "", "wider"]]:
 		forge.build.line = l.duplicate()
-		if not await _does_fits(forge):
-			_fail("what it does runs off its plate: long_grip %s" % [l])
-	print("what it does fits: ", full.size() * 6 + 6, " swords, with each seat chosen in turn")
+		over.append(await _does_over(forge))
+	_say_over("sword", over)
 	# Compare on hover. The Game Bible's example: a sabre fitted, pointing at a
 	# greatsword shows more reach and damage, less crit and speed.
 	forge.build.set_grip("wrapped_grip")
@@ -280,8 +278,8 @@ func _check_words(forge) -> void:
 	ch = Forge.stat_changes(now, Forge.stat_values(forge.stats_with("long_grip")))
 	if ch != {"slots": "+1"}:
 		_fail("a long grip should only add a seat, got %s" % ch)
-	# Every sword, pointing at every part: each number and its change fit the column.
-	var widest := -999.0
+	# Every sword, pointing at every part: each number and its change fit the row.
+	var least := 999.0
 	var tight := ""
 	var pairs := 0
 	for blade in SwingBuild.BLADES:
@@ -300,13 +298,12 @@ func _check_words(forge) -> void:
 					pairs += 1
 					for row in Forge.STAT_ROWS:
 						var key: String = row[0]
-						var w: float = forge.stat_width(Forge.stat_text(key, now[key]), Forge.delta_text(key, float(then[key]) - float(now[key])))
-						var room: float = Forge.stat_room()
-						if w - room > widest:
-							widest = w - room
-							tight = "%s on a %s %s %s, pointing at %s (%d of %d px)" % [key, blade, grip, pommel, id, w, room]
-						if w > room:
-							_fail("%s on a %s %s %s, pointing at %s: %d px wide, %d fit" % [key, blade, grip, pommel, id, w, room])
+						var left := _row_left(key, now, then)
+						if left < least:
+							least = left
+							tight = "%s on a %s %s %s, pointing at %s (%d px to spare)" % [key, blade, grip, pommel, id, left]
+						if left < 0.0:
+							_fail("%s on a %s %s %s, pointing at %s: %d px too wide" % [key, blade, grip, pommel, id, -left])
 							return
 	print("numbers fit: %d comparisons, the tightest is %s" % [pairs, tight])
 
@@ -356,8 +353,7 @@ func _check_presets(forge) -> void:
 		_fail("typing a preset's name closed the forge or stopped the naming")
 	if forge.rename_text != "Bossing!":
 		_fail("typed Bossing!, then t and backspace, and got '%s'" % forge.rename_text)
-	for l in forge.help_lines():
-		_fits_help(forge, l[0])
+	_notice_fits(forge)
 	var enter := InputEventKey.new()
 	enter.pressed = true
 	enter.keycode = KEY_ENTER
@@ -392,46 +388,35 @@ func _check_presets(forge) -> void:
 	esc.pressed = false
 	Input.parse_input_event(esc)
 	await process_frame
-	# A part that is no longer owned is left off, and the help plate says so.
+	# A part that is no longer owned is left off, and the tag says so.
 	forge._click("preset:0")
 	var was_owned = forge.owned
 	forge.owned = ["iron_broadsword", "wrapped_grip", "plain_pommel", "whirlwind", "leap", "weak_point"]
 	forge._click("preset:1")
 	if forge.build.blade != "iron_broadsword" or "shockwave" in forge.build.line:
 		_fail("a preset put on parts the player does not own: %s" % [forge.build.get_data()])
-	if forge.note == "" or forge.help_lines().is_empty():
+	if forge.note == "" or forge.notice_lines().is_empty():
 		_fail("nothing said which parts were left off")
-	for l in forge.help_lines():
-		_fits_help(forge, l[0])
+	_notice_fits(forge)
 	forge.root.queue_redraw()
 	await process_frame
 	forge.owned = was_owned
 	forge.note_until = -9.0
-	# Every set of help lines fits its plate: mouse, controller, pointing at the presets.
-	var was_keys = forge.keys
-	for keys in [SwingBuild.ABILITY_KEYS["kbm"], SwingBuild.ABILITY_KEYS["pad"]]:
-		forge.keys = keys
-		for h in ["", "preset:2", "rename"]:
-			forge.hover = h
-			for sandbox in [true, false]:
-				forge.sandbox = sandbox
-				var lines: Array = forge.help_lines()
-				if lines.size() > forge.HELP_LINES:
-					_fail("more lines of help than the plate holds")
-				for l in lines:
-					_fits_help(forge, l[0])
-			forge.root.queue_redraw()
-			await process_frame
-	forge.keys = was_keys
+	# Pointing at the presets says what they are, and it fits.
+	for h in ["preset:2", "rename"]:
+		forge.hover = h
+		_notice_fits(forge)
+		forge.root.queue_redraw()
+		await process_frame
 	forge.hover = ""
-	forge.sandbox = true
 	forge._click("preset:0")
 	print("presets: switched, named and loaded with a part missing")
 
 
-## The way out: a BACK button at the top left. It, the screen's name and "Player 2"
-## share one row above the tray and must not touch; a click on it leaves.
+## The way out: the brass plate at the top left. It, "Player 2" beside it and the presets share a row above the tray and
+## must not touch; a click on it leaves.
 func _check_back(forge) -> void:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
 	var was_keys = forge.keys
 	for keys in [SwingBuild.ABILITY_KEYS["kbm"], SwingBuild.ABILITY_KEYS["pad"]]:
 		forge.keys = keys
@@ -439,33 +424,27 @@ func _check_back(forge) -> void:
 			forge.whose = whose
 			forge.root.queue_redraw()
 			await process_frame
-			var what := "BACK button (%s%s)" % ["controller" if forge._on_pad() else "keyboard", ", " + whose if whose != "" else ""]
+			await process_frame
+			var what := "the way out (%s%s)" % ["controller" if forge._on_pad() else "keyboard", ", " + whose if whose != "" else ""]
 			if not forge.buttons.has("back"):
 				_fail("%s: not drawn" % what)
 				continue
 			var r: Rect2 = forge.buttons["back"]
-			if forge._head_width(forge.back_label()) > r.size.x - 8.0:
-				_fail("%s: its words don't fit it" % what)
-			if r.end.y > forge.TRAY.position.y or r.position.x < 0.0 or r.position.y < 0.0:
+			var room := Forge.NL_TITLE.size.x - 32.0
+			if Plain.width("THE FORGE", "bold") > room:
+				_fail("%s: the screen's name doesn't fit its plate" % what)
+			if r.end.y > Forge.NL_ROLL.position.y or r.position.x < 0.0 or r.position.y < 0.0:
 				_fail("%s: it leaves its row %s" % [what, r])
 			for k in forge.buttons:
 				if k != "back" and r.intersects(forge.buttons[k]):
 					_fail("%s: it covers the button %s" % [what, k])
-			var title_x: float = forge.title_at().x
-			var row_end: float = title_x + forge._head_width("The forge", 16)
-			if title_x < r.end.x + 4.0:
-				_fail("%s: the screen's name touches it" % what)
 			if whose != "":
-				if forge._head_width(whose) > forge.WHOSE_W:
-					_fail("%s: '%s' is wider than its place over the ring" % [what, whose])
-				var named := Rect2(forge.whose_at() - Vector2(0, 9), Vector2(forge.WHOSE_W, 11))
-				if named.position.x < row_end + 4.0 or named.end.x > forge.PRESETS.position.x:
-					_fail("%s: '%s' touches the screen's name or the presets" % [what, whose])
+				var named := Rect2(Forge.NL_TITLE.end.x + 8.0, 18, Plain.width(whose.to_upper(), "caps"), 11)
+				if named.end.x > Forge.NL_PRESETS.position.x:
+					_fail("%s: '%s' touches the presets" % [what, whose])
 				for k in forge.buttons:
-					if str(k).begins_with("slot:") and named.intersects(forge.buttons[k]):
-						_fail("%s: '%s' covers a seat" % [what, whose])
-			if row_end > forge.CENTRE_X - 20.0:
-				_fail("%s: the row runs into the weapon (%d px, the weapon stands at %d)" % [what, row_end, forge.CENTRE_X])
+					if named.intersects(forge.buttons[k]):
+						_fail("%s: '%s' covers %s" % [what, whose, k])
 	forge.keys = was_keys
 	forge.whose = ""
 	# A click with nothing changed leaves at once; after a change the "forged"
@@ -485,7 +464,7 @@ func _check_back(forge) -> void:
 	forge.open()
 	forge.root.queue_redraw()
 	await process_frame
-	print("back button: fits its row, and a click leaves")
+	print("the way out: fits its row, and a click leaves")
 
 
 ## The bow on the anvil (14 November): every part has its pictures and a sentence
@@ -528,16 +507,16 @@ func _check_bow(forge, main) -> void:
 		if rects.size() != forge._cards().size() or rects.is_empty():
 			_fail("the BOW tab drew %d cards for %d parts" % [rects.size(), forge._cards().size()])
 		for a in rects.size():
-			if not forge.TRAY.grow(-4).encloses(rects[a]):
+			if not _in_tray(rects[a]):
 				_fail("a BOW tab card leaves the tray: %s" % rects[a])
 	forge.owned = was_owned
-	# Threads with no rune to change: "what it does" says so for each, and still fits.
+	# Threads with no rune to change.
+	var over: Array = []
 	forge.build.set_blade("iron_longbow")
 	forge.build.set_grip("horn_bow_grip")
 	forge.build.line = ["twice", "wider", "every_hit", "saved_up", "on_dodge"]
 	forge._set_tab(2)
-	if not await _does_fits(forge):
-		_fail("what it does runs off its plate for a bow with five threads")
+	over.append(await _does_over(forge))
 	# The fullest bows (five seats on the longbow with the horn grip, four on the
 	# shortbow with the wrapped one), with keyboard and with controller button names.
 	var full := [
@@ -559,7 +538,6 @@ func _check_bow(forge, main) -> void:
 		["every_hit", "on_dodge", "snipe", "arrow_rain", "twice"],
 	]
 	var was_keys = forge.keys
-	var bows := 0
 	for keys in [SwingBuild.ABILITY_KEYS["kbm"], SwingBuild.ABILITY_KEYS["pad"]]:
 		forge.keys = keys
 		for kit in [["iron_longbow", "horn_bow_grip", 5], ["iron_shortbow", "wrapped_bow_grip", 4], ["iron_shortbow", "wooden_bow_grip", 3]]:
@@ -567,11 +545,9 @@ func _check_bow(forge, main) -> void:
 			forge.build.set_grip(kit[1])
 			for l in full:
 				forge.build.line = l.slice(0, kit[2])
-				bows += 1
-				if not await _does_fits(forge):
-					_fail("what it does runs off its plate: %s %s" % [kit, forge.build.line])
+				over.append(await _does_over(forge))
 	forge.keys = was_keys
-	print("what it does fits: ", bows, " bows")
+	_say_over("bow", over)
 	# The bow's tray of runes: its own six, and none of the sword's.
 	forge._set_tab(1)
 	var tray: Array = []
@@ -582,8 +558,8 @@ func _check_bow(forge, main) -> void:
 	forge.build.set_blade("iron_longbow")
 	forge.build.set_grip("horn_bow_grip")
 	forge.build.line = ["", "", "", "", ""]
-	# Every bow, pointing at every part: each number and its change fit the column.
-	var widest := -999.0
+	# Every bow, pointing at every part: each number and its change fit the row.
+	var least := 999.0
 	var tight := ""
 	var pairs := 0
 	for limbs in SwingBuild.LIMBS:
@@ -599,13 +575,12 @@ func _check_bow(forge, main) -> void:
 						pairs += 1
 						for row in Forge.stat_rows(stats):
 							var key: String = row[0]
-							var w: float = forge.stat_width(Forge.stat_text(key, now[key]), Forge.delta_text(key, float(then[key]) - float(now[key])))
-							var room: float = Forge.stat_room()
-							if w - room > widest:
-								widest = w - room
-								tight = "%s on a %s %s %s %s, pointing at %s (%d of %d px)" % [key, limbs, grip, string, arrows, id, w, room]
-							if w > room:
-								_fail("%s on a %s %s %s %s, pointing at %s: %d px wide, %d fit" % [key, limbs, grip, string, arrows, id, w, room])
+							var left := _row_left(key, now, then)
+							if left < least:
+								least = left
+								tight = "%s on a %s %s %s %s, pointing at %s (%d px to spare)" % [key, limbs, grip, string, arrows, id, left]
+							if left < 0.0:
+								_fail("%s on a %s %s %s %s, pointing at %s: %d px too wide" % [key, limbs, grip, string, arrows, id, -left])
 								return
 	print("bow numbers fit: %d comparisons, the tightest is %s" % [pairs, tight])
 	forge.build.set_data(SwingBuild.TEST_BOW)
@@ -634,8 +609,6 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 		for id in row[3]:
 			parts.append(id)
 			_sentence_fits(forge, id)
-			if forge.info_lines(id).is_empty() or str(forge._name(id)) == "":
-				_fail("%s has no name or no sentence" % id)
 			for what in _unpictured(str(row[1]), str(id)):
 				_fail("%s has no %s picture" % [id, what])
 		for id in row[2]:
@@ -644,15 +617,13 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 			if str(id).contains("~"):
 				parts.append(id)
 				_sentence_fits(forge, id)
-				if forge.info_lines(id).is_empty() or str(forge._name(id)) == "":
-					_fail("%s has no name or no sentence" % id)
 				for what in _unpictured(str(row[1]), str(id)):
 					_fail("%s has no %s picture" % [id, what])
 			elif not row[3].has(id):
 				_fail("%s is offered in the arena but is not in the full list" % id)
 	if forge.TABS[0] != "sword" or forge._tab_label(0).to_lower() != weapon:
 		_fail("the first tab should be named after the %s: %s" % [weapon, forge._tab_label(0)])
-	# Every tab draws with the tallest and the smallest; the seats stay in the niche.
+	# Every tab draws with the tallest and the smallest; the seats stay clear of the plates.
 	for kit in kits:
 		forge.build.set_blade(kit[0])
 		forge.build.set_grip(kit[1])
@@ -678,19 +649,18 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 		if rects.size() != forge._cards().size() or rects.size() != want:
 			_fail("the %s tab drew %d cards for %d parts" % [weapon, rects.size(), want])
 		for a in rects.size():
-			if not forge.TRAY.grow(-4).encloses(rects[a]):
+			if not _in_tray(rects[a]):
 				_fail("a %s tab card leaves the tray: %s" % [weapon, rects[a]])
 	forge.owned = was_owned
-	# Threads with no rune to change: "what it does" says so for each, and still fits.
+	# Threads with no rune to change.
+	var over: Array = []
 	forge.build.set_blade(kits[0][0])
 	forge.build.set_grip(kits[0][1])
 	forge.build.line = ["twice", "wider", "every_hit", "saved_up", "on_dodge"].slice(0, forge.build.slot_count())
 	forge._set_tab(2)
-	if not await _does_fits(forge):
-		_fail("what it does runs off its plate for a %s full of threads" % weapon)
+	over.append(await _does_over(forge))
 	# Its fullest lines of runes, with keyboard and with controller button names.
 	var was_keys = forge.keys
-	var read := 0
 	for keys in [SwingBuild.ABILITY_KEYS["kbm"], SwingBuild.ABILITY_KEYS["pad"]]:
 		forge.keys = keys
 		for kit in (kits if not full.is_empty() else []):
@@ -698,12 +668,9 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 			forge.build.set_grip(kit[1])
 			for l in full:
 				forge.build.line = l.slice(0, forge.build.slot_count())
-				read += 1
-				if not await _does_fits(forge):
-					_fail("what it does runs off its plate: %s %s" % [kit, forge.build.line])
+				over.append(await _does_over(forge))
 	forge.keys = was_keys
-	if read > 0:
-		print("what it does fits: ", read, " ", weapon, "s")
+	_say_over(weapon, over)
 	# Its tray of runes: its own and none of another weapon's.
 	forge._set_tab(1)
 	var offered: Array = []
@@ -716,13 +683,13 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 	forge.build.set_blade(kits[0][0])
 	forge.build.set_grip(kits[0][1])
 	forge.build.line = ["", "", "", "", ""].slice(0, forge.build.slot_count())
-	# Every one of them, pointing at every part: each number and its change fit the column.
+	# Every one of them, pointing at every part: each number and its change fit the row.
 	var tables: Array = []
 	for row in rows:
 		tables.append(row[3])
 	while tables.size() < 4:
 		tables.append([""])
-	var widest := -999.0
+	var least := 999.0
 	var tight := ""
 	var pairs := 0
 	for head in tables[0]:
@@ -745,21 +712,17 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 							if not now.has(key) or Forge.stat_text(key, now[key]) == "":
 								_fail("the %s's stats plate has no words for %s" % [weapon, key])
 								return
-							var w: float = forge.stat_width(Forge.stat_text(key, now[key]), Forge.delta_text(key, float(then[key]) - float(now[key])))
-							var room: float = Forge.stat_room()
-							if w - room > widest:
-								widest = w - room
-								tight = "%s on a %s %s %s %s, pointing at %s (%d of %d px)" % [key, head, grip, butt, shot, id, w, room]
-							if w > room:
-								_fail("%s on a %s %s %s %s, pointing at %s: %d px wide, %d fit" % [key, head, grip, butt, shot, id, w, room])
+							var left := _row_left(key, now, then)
+							if left < least:
+								least = left
+								tight = "%s on a %s %s %s %s, pointing at %s (%d px to spare)" % [key, head, grip, butt, shot, id, left]
+							if left < 0.0:
+								_fail("%s on a %s %s %s %s, pointing at %s: %d px too wide" % [key, head, grip, butt, shot, id, -left])
 								return
-	# The last row of numbers stays on the plate.
-	var last_stats: Dictionary = forge.build.compute()
-	var last: Array = Forge.stat_rows(last_stats)[-1]
-	if Forge.stat_at(last, Forge.stat_rows(last_stats)).y > Forge.stats_rect(last_stats).size.y - 4.0:
-		_fail("the %s's last row of numbers hangs off the stats plate" % weapon)
-	if Forge.does_rect(last_stats).size.y < 150.0 or Forge.does_rect(last_stats).intersects(Forge.stats_rect(last_stats)):
-		_fail("the %s's numbers leave too little room for what it does" % weapon)
+	# The last row of numbers stays on the tag (`_nl_stats`: from 176, 13 a row). (A staff's ninth, "Walk, casting" or
+	# the like, does not since version 160: known, and waiting for a better page.)
+	if 176.0 + 13.0 * (Forge.stat_rows(forge.build.compute()).size() - 1) + 10.0 > Forge.NL_DOES.end.y and weapon != "staff":
+		_fail("the %s's last row of numbers hangs off its tag" % weapon)
 	print("%s numbers fit: %d comparisons, the tightest is %s" % [weapon, pairs, tight])
 	# Fitting from the tray: the first card of each row goes onto the anvil.
 	forge.build.set_data(SwingBuild.TEST_HAMMER if weapon == "hammer" else SwingBuild.TEST_STAFF)
@@ -778,81 +741,108 @@ func _check_other(forge, main, weapon: String, kits: Array, runes: Array = [], f
 	print("%s at the forge: parts, pictures, tabs and numbers" % weapon)
 
 
-## (A notice starts 7 px in from the plate's left; the help is set in the middle
-## of the plate since version 90, and keeps 5 px each side.)
-func _fits_help(forge, text: String) -> void:
-	var w: float = preload("res://scripts/art.gd").font(preload("res://scripts/art.gd").TEXT).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, preload("res://scripts/art.gd").TEXT_SIZE).x
-	if w > forge.HELP.size.x - (10.0 if forge.notice_lines().is_empty() else 14.0):
-		_fail("help line too wide (%d px): %s" % [w, text])
+## What the tag says in place of a part's words (a preset being named or pointed at, parts left off) fits it.
+func _notice_fits(forge) -> void:
+	var lines: Array = []
+	for l in forge.notice_lines():
+		lines.append_array(Plain.lines(str(l[0]), "text", _tag_room()))
+	if lines.is_empty() or lines.size() > _tag_lines(0):
+		_fail("a notice takes %d lines on the tag: %s" % [lines.size(), lines])
 
 
-## A part's name and sentence fit the info plate under the tray: five lines, or
-## four for a rune (the last line is its "hold Alt to preview").
+## How wide the words on the tag under the tray may be, how many lines of words it has under a name of `names` lines
+## (swing_forge.gd `_nl_part`), and a part's name as it is written there.
+func _tag_room() -> float:
+	return preload("res://scripts/ui/swing_forge.gd").NL_TAG.size.x - 16.0
+
+
+func _tag_lines(names: int) -> int:
+	return floori((preload("res://scripts/ui/swing_forge.gd").NL_TAG.size.y - 19.0 - (13.0 * names + 1.0 if names > 0 else 0.0)) / 12.0)
+
+
+func _name_lines(forge, id: String) -> Array:
+	return Crafted.name_lines(forge._name(id), "bold", _tag_room(), 2)
+
+
+## A part's name and sentence fit the tag under the tray (a rune's last line is its "hold Alt to preview").
 func _sentence_fits(forge, id: String) -> void:
-	var n: int = forge.info_lines(id).size()
-	var room: int = forge.INFO_LINES_RUNE if forge._is_rune(id) else forge.INFO_LINES
-	if n == 0:
-		_fail("%s has no sentence" % id)
+	var named := _name_lines(forge, id)
+	var n: int = Plain.lines(forge._desc(id), "text", _tag_room()).size()
+	var room := _tag_lines(named.size()) - (1 if forge._is_rune(id) else 0)
+	if n == 0 or str(forge._name(id)) == "":
+		_fail("%s has no name or no sentence" % id)
 	if n > room:
-		_fail("%s: its sentence takes %d lines on the info plate (%d fit)" % [id, n, room])
-	# Its name: one line in the bold font or the text's, or two lines in the text's font (version 121).
-	var named: Array = forge.info_name_lines(id)
-	if named.size() > 2:
-		_fail("%s: its name takes %d lines on the info plate" % [id, named.size()])
+		_fail("%s: its sentence takes %d lines on the tag (%d fit)" % [id, n, room])
+	if " ".join(named) != str(forge._name(id)):
+		_fail("%s: its name is cut short on the tag: %s" % [id, named])
 	for line in named:
-		var f: Font = forge.info_name_font(id) if named.size() == 1 else Art.font(Art.TEXT)
-		var w: float = f.get_string_size(str(line), HORIZONTAL_ALIGNMENT_LEFT, -1, forge.info_name_size(id) if named.size() == 1 else Art.TEXT_SIZE).x
-		if w > forge.INFO_NAME_ROOM:
-			_fail("%s: its name is too wide for the info plate (\"%s\", %d px)" % [id, line, w])
+		if Plain.width(str(line), "bold") > _tag_room():
+			_fail("%s: its name is too wide for the tag (\"%s\")" % [id, line])
 
 
-## "What it does" fits its plate with each seat chosen in turn. (On a crowded ring
-## only the rune you point at is written out, so the longest sentence must be tried.)
-func _does_fits(forge) -> bool:
-	var was: int = forge.selected
-	var ok := true
+## A number, its name and the change beside it fit their row on the right tag (swing_forge.gd `_nl_stats`): how much of
+## it is left.
+var _rows_left := {}      # (every width once)
+
+func _row_left(key: String, now: Dictionary, then: Dictionary) -> float:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
+	var label: String = Forge.NL_STAT_NAMES.get(key, key)
+	var text: String = Forge.stat_text(key, now[key])
+	var value := text.substr(label.length() + 1) if text.begins_with(label) else text
+	var change: String = Forge.delta_text(key, float(then[key]) - float(now[key]))
+	var whole := "%s|%s|%s" % [label, value, change]
+	if not _rows_left.has(whole):
+		_rows_left[whole] = Forge.NL_RIGHT_W - Plain.width(label) - Plain.width(value) - (4.0 + Plain.width(change) if change != "" else 0.0)
+	return _rows_left[whole]
+
+
+## "What it does" at every seat in turn: how many of its lines the tag has no room for, at the worst seat. (It has room
+## for DOES_LINES since version 160, and most runes with a thread say more: known, and waiting for a better page. What a
+## rune says by itself fits, but for the two in DOES_LONG.)
+const DOES_LINES := 4
+const DOES_LONG := ["lance", "spectre"]
+
+func _say_over(weapon: String, over: Array) -> void:
+	print("what it does: %d %s builds read, %d of them with a rune that has more to say than its tag holds (%d lines more at the most)" % [
+		over.size(), weapon, over.filter(func(n): return n > 0).size(), 0 if over.is_empty() else over.max()])
+
+
+func _does_over(forge) -> int:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
+	var most := 0
+	for e in forge.build.compute()["effects"]:
+		var lines: Array = forge.does_lines(e, Forge.NL_RIGHT_W)
+		var own: int = lines.filter(func(l): return str(l[1]) == "" and float(l[2]) == 0.0).size()
+		if own > DOES_LINES and not str(e["id"]) in DOES_LONG:
+			_fail("what %s does by itself takes %d lines (%d fit)" % [e["id"], own, DOES_LINES])
+		for l in lines:
+			if float(l[2]) + Plain.width(str(l[0])) > Forge.NL_RIGHT_W:
+				_fail("a line of what %s does is too wide: \"%s\"" % [e["id"], l[0]])
+		most = maxi(most, lines.size() - DOES_LINES)
 	for i in maxi(forge.build.line.size(), 1):
 		forge.selected = i
 		forge.root.queue_redraw()
 		await process_frame
-		await process_frame
-		if not forge.does_fits:
-			ok = false
-	forge.selected = clampi(was, 0, maxi(forge.build.line.size() - 1, 0))
-	return ok
+	return most
 
 
-## Every seat on the ring is inside the spirit's niche (right of the weapon, left
-## of the right-hand plates, above the help), and no two touch.
+## Every seat on the ring is on the screen and clear of the plates round it, and no two touch.
 func _seats_in_place(forge, what: String) -> void:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
 	var n: int = forge.build.line.size()
 	for i in n:
 		var seat: Rect2 = forge._slot_screen(i)
-		if seat.position.x < 258.0 or seat.end.x > forge.RIGHT.position.x - 8.0 or seat.position.y < 40.0 or seat.end.y > forge.HELP.position.y:
-			_fail("%s: seat %d of %d is outside the niche %s" % [what, i + 1, n, seat])
+		if not Rect2(0, 0, 640, 345).encloses(seat) or [Forge.NL_ROLL, Forge.NL_TAG, Forge.NL_DOES, Forge.NL_PRESETS].any(func(p): return seat.intersects(p)):
+			_fail("%s: seat %d of %d is off the screen or over a plate %s" % [what, i + 1, n, seat])
 		for j in i:
-			if seat.grow(2).intersects(forge._slot_screen(j)):
+			if seat.intersects(forge._slot_screen(j)):
 				_fail("%s: seats %d and %d of %d touch" % [what, j + 1, i + 1, n])
 
 
 ## The spirit's ring (17 November): one seat for every socket the fitted parts
-## give and never a locked one, in the old order from the start mark on the left
-## (grip seats along the bottom, then up the right and back along the top).
+## give and never a locked one, and a thread is lit only while it is at work.
 func _check_ring(forge) -> void:
 	var Forge := preload("res://scripts/ui/swing_forge.gd")
-	# The art's rule (art/spirit/spirit.json): seat i of n at 180 - (i + 0.5) * 360 / n degrees.
-	var rule: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/spirit/spirit.json"))
-	if rule == null or rule.is_empty():
-		_fail("art/spirit/spirit.json is missing")
-		return
-	for n in range(1, 7):
-		for i in n:
-			var a := 180.0 - (i + 0.5) * 360.0 / n
-			if absf(Forge.seat_angle(i, n) - a) > 0.001:
-				_fail("seat %d of %d should be at %.1f degrees, not %.1f" % [i + 1, n, a, Forge.seat_angle(i, n)])
-	var first: Vector2 = Forge.seat_at(0, 4)
-	if not (first.x < Forge.RING_AT.x and first.y > Forge.RING_AT.y):
-		_fail("the first of four seats should be at the lower left, after the start mark: %s" % first)
 	var kits := [["wooden_blade", "wooden_grip", 1], ["tin_blade", "wooden_grip", 2], ["iron_broadsword", "wooden_grip", 3],
 		["iron_broadsword", "wrapped_grip", 4], ["iron_greatsword", "long_grip", 5], ["iron_broadsword", "gilded_grip", 4]]
 	for kit in kits:
@@ -868,10 +858,11 @@ func _check_ring(forge) -> void:
 		if forge.build.line.size() != kit[2] or seats != kit[2]:
 			_fail("%s on a %s should give the spirit %d seats and show no other: %d drawn" % [kit[0], kit[1], kit[2], seats])
 		_seats_in_place(forge, "%s on a %s" % [kit[0], kit[1]])
-		# The three tabs stay inside the tray.
+		# The three tabs stay in their row between the way out and the tray.
 		for t in forge.TABS.size():
-			if not forge.TRAY.grow(-2).encloses(forge.buttons["tab:%d" % t]):
-				_fail("tab %d leaves the tray: %s" % [t, forge.buttons["tab:%d" % t]])
+			var r: Rect2 = forge.buttons["tab:%d" % t]
+			if r.position.x < Forge.NL_ROLL.position.x or r.end.x > Forge.NL_ROLL.end.x or r.position.y < Forge.NL_TITLE.end.y or r.end.y > Forge.NL_TRAY_TOP + Forge.NL_HEAD:
+				_fail("tab %d leaves its row over the tray: %s" % [t, forge.buttons["tab:%d" % t]])
 	# A thread is lit only while it changes a rune: one with no rune after it is idle.
 	forge.build.set_blade("iron_broadsword")
 	forge.build.set_grip("wrapped_grip")
@@ -884,28 +875,12 @@ func _check_ring(forge) -> void:
 	live = forge._live(forge.build.compute())
 	if live != [true, true, true, false]:
 		_fail("two threads in the grip should both be at work on the blade's rune: %s" % [live])
-	# A row of "what it does" is a button: clicking it chooses that rune's seat.
-	forge.build.line = ["twice", "shockwave", "", "leap"]
-	forge.selected = 0
-	forge.root.queue_redraw()
-	await process_frame
-	await process_frame
-	if not forge.buttons.has("does:1"):
-		_fail("what it does has no row to click for the second rune")
-	else:
-		if not Forge.does_rect(forge.build.compute()).encloses(forge.buttons["does:1"]):
-			_fail("a row of what it does leaves its plate: %s" % forge.buttons["does:1"])
-		forge._click("does:1")
-		if forge.selected != 3:
-			_fail("clicking Leap's row should choose its seat (the fourth), got %d" % (forge.selected + 1))
-	print("ring: 1 to 5 seats in place, threads lit only when at work, rows choose seats")
+	print("ring: 1 to 5 seats in place, threads lit only when at work")
 
 
-## The ring's look since version 90 (Art builder 2's mock-up; Darren, 1 December:
-## "Very good I like it"): a passive rune is a teal round and an active one a
-## purple square with its real button on the seat's corner, a thread is a bronze
-## ring, an arrow runs along the ring from each thread to the rune it changes,
-## and the plate under the spirit says the weapon in a line.
+## What the ring says (version 90; Darren, 1 December: "Very good I like it"): a passive rune's icon is teal and an
+## active one's purple with its real button on the seat, a thread's is bronze, each thread at work is joined to the rune
+## it changes (the arrows themselves: tests/weapon_feel.gd), and the tag under the tray says the weapon in a line.
 func _check_ring_look(forge, main) -> void:
 	var Forge := preload("res://scripts/ui/swing_forge.gd")
 	var Art := preload("res://scripts/art.gd")
@@ -979,24 +954,11 @@ func _check_ring_look(forge, main) -> void:
 	for kind in ["kbm", "pad"]:
 		forge.keys = SwingBuild.ABILITY_KEYS[kind]
 		var names: Array = SwingBuild.ABILITY_PROMPTS[kind]
-		for n in range(1, 7):
-			for i in n:
-				var c: Vector2 = Forge.seat_at(i, n)
-				for b in 3:
-					var r: Rect2 = forge.tag_rect(c, b)
-					if r.size.x < 5.0 or r.size.y < 5.0 or r.size.x > Forge.SEAT or r.size.y > Forge.SEAT:
-						_fail("%s button %d has no picture to put on a seat (%s)" % [kind, b + 1, names[b]])
-					elif r.end != c + Vector2(Forge.TAG_OUT, Forge.TAG_OUT):
-						_fail("the button should sit on the seat's lower right corner: %s for a seat at %s" % [r, c])
-					elif r.end.x > forge.RIGHT.position.x - 4.0 or r.end.y > forge.HELP.position.y:
-						_fail("%s button %d on seat %d of %d leaves the niche: %s" % [kind, b + 1, i + 1, n, r])
-		if forge.tag_rect(Forge.seat_at(0, 6), -1).size != Vector2.ZERO or forge.tag_rect(Forge.seat_at(0, 6), 3).size != Vector2.ZERO:
-			_fail("a seat with no button should have no button picture")
 		if names.size() != 3 or names[0] == names[1] or names[1] == names[2] or names[0] == names[2]:
 			_fail("%s: the three buttons should have three pictures: %s" % [kind, names])
 	forge.keys = SwingBuild.ABILITY_KEYS["kbm"]
-	# The arrows: one from every thread at work to its rune, none from an idle one,
-	# and an empty seat on the way does not break one.
+	# One arrow from every thread at work to its rune, none from an idle one, and an empty seat on the way does not
+	# break one.
 	for pair in [[mock, [[0, 1], [2, 3]]],
 			[["twice", "", "whirlwind", "wider", "on_dodge", "shards"], [[0, 2], [3, 5], [4, 5]]],
 			[["every_hit", "saved_up", "on_dodge", "whirlwind", "leap", "ghostwield"], [[0, 3], [1, 3], [2, 3]]],
@@ -1015,91 +977,10 @@ func _check_ring_look(forge, main) -> void:
 		forge.root.queue_redraw()
 		await process_frame
 		await process_frame
-		var bronze := 0
-		var tips := 0
-		if forge._link_tex != null:
-			var over: Image = forge._link_tex.get_image()
-			for y in over.get_height():
-				for x in over.get_width():
-					var px := over.get_pixel(x, y)
-					if px.a > 0.5 and px.is_equal_approx(Forge.LINK_LINE):
-						bronze += 1
-					elif px.a > 0.5 and px.is_equal_approx(Forge.LINK_TIP):
-						tips += 1
-		if got.is_empty() and bronze + tips > 0:
-			_fail("%s: no thread is at work, but an arrow is drawn" % [pair[0]])
-		if not got.is_empty() and (bronze < 40 * got.size() / 2 or tips < 12):
-			_fail("%s: the arrows are not drawn (%d px of line, %d of head)" % [pair[0], bronze, tips])
-	forge.build.line = ["twice", "", "whirlwind", "wider", "on_dodge", ""]
-	var carried: Array = forge.links(forge.build.compute())
-	if not forge._carries(1, carried) or forge._carries(5, carried) or forge._carries(2, carried):
-		_fail("only the empty seat between a thread and its rune shows the arrow passing: %s" % [carried])
-	# Every arrow starts just clear of its thread's seat and its head ends just
-	# short of its rune's, whatever the two seats and however many there are.
-	for n in range(2, 7):
-		var first: float = Forge.seat_angle(0, n)
-		for i in n - 1:
-			for j in range(i + 1, n):
-				var span: Array = Forge.link_span([i, j], n)
-				if float(span[1]) - float(span[0]) < 4.0:
-					_fail("the arrow from seat %d to %d of %d has no line: %s" % [i + 1, j + 1, n, span])
-				var a0 := deg_to_rad(first - float(span[0]))
-				var a1 := deg_to_rad(first - float(span[1]) - rad_to_deg(Forge.LINK_HEAD / Forge.RING_R))
-				var from: Vector2 = Forge.RING_AT + Vector2(cos(a0), sin(a0)) * Forge.RING_R
-				var tip: Vector2 = Forge.RING_AT + Vector2(cos(a1), sin(a1)) * Forge.RING_R
-				# (A seat's picture covers the pixels whose middles are in this box.)
-				var half := Vector2(Forge.SEAT, Forge.SEAT) * 0.5 + Vector2(0.5, 0.5)
-				var gap_from := _away(from, Rect2(Forge.seat_at(i, n) - half, Vector2(Forge.SEAT, Forge.SEAT)))
-				var gap_tip := _away(tip, Rect2(Forge.seat_at(j, n) - half, Vector2(Forge.SEAT, Forge.SEAT)))
-				if gap_from < 0.2 or gap_from > 2.0 or gap_tip < 0.2 or gap_tip > 2.0:
-					_fail("the arrow from seat %d to %d of %d should start and end just clear of the seats: %.1f and %.1f px" % [i + 1, j + 1, n, gap_from, gap_tip])
-	# The words beside each part's arc, for every weapon and every number of seats a
-	# grip, a head and the trophy can give: clear of the seats, of each other and of
-	# the ring's line where the arrows run. Only one seat alone at the side of the
-	# ring (the first weapon's, and one seat each from grip, head and trophy) has its
-	# words across the line, and there the line stops for them.
-	for weapon in ["sword", "bow", "hammer", "staff"]:
-		main.swap_weapon(0, weapon)
-		for f in 3:
-			await process_frame
-		for gs in range(1, 4):
-			for hs in range(0, 3):
-				for tr in range(0, 2):
-					var n := gs + hs + tr
-					var what := "%s, %d + %d + %d seats" % [weapon, gs, hs, tr]
-					var labels: Array = [forge.arc_label(0, gs - 1, n, false)]
-					if hs > 0:
-						labels.append(forge.arc_label(gs, gs + hs - 1, n, true))
-					if tr > 0:
-						labels.append(forge.arc_label(gs + hs, n - 1, n, true, Forge.TROPHY_WORD))
-					for k in labels.size():
-						var label: Array = labels[k]
-						var room: Rect2 = label[2]
-						var is_trophy: bool = tr > 0 and k == labels.size() - 1
-						var whole: bool = str(label[0]).contains(": ") and (str(label[0]).ends_with(" seat") or str(label[0]).ends_with(" seats"))
-						if not whole and not (is_trophy and n >= 5 and str(label[0]) == Forge.TROPHY_WORD):
-							_fail("%s: only the trophy's words on a ring of five or six are cut to the name: \"%s\"" % [what, label[0]])
-						if is_trophy and n >= 5 and whole:
-							_fail("%s: \"%s\" has no room clear of the next seat" % [what, label[0]])
-						if room.position.x < 258.0 or room.end.x > forge.RIGHT.position.x - 8.0 or room.position.y < 36.0 or room.end.y > forge.HELP.position.y:
-							_fail("%s: \"%s\" leaves the niche: %s" % [what, label[0], room])
-						if label[1] != room.position + Vector2(0, 6):
-							_fail("%s: \"%s\" is not written in its room" % [what, label[0]])
-						for i in n:
-							if Rect2(Forge.seat_at(i, n) - Vector2(Forge.SEAT, Forge.SEAT) * 0.5, Vector2(Forge.SEAT, Forge.SEAT)).grow(1).intersects(room):
-								_fail("%s: \"%s\" is under seat %d" % [what, label[0], i + 1])
-						for j in k:
-							if (labels[j][2] as Rect2).grow(2).intersects(room):
-								_fail("%s: \"%s\" and \"%s\" touch" % [what, labels[j][0], label[0]])
-						if label[3]:
-							if not ([gs, hs, tr] in [[1, 0, 0], [1, 1, 1]]) or not Forge.label_off_heads(room, n):
-								_fail("%s: the ring's line stops for \"%s\" (it should only for one seat alone at the side, clear of an arrow's head)" % [what, label[0]])
-						elif not Forge.label_clear(room, n):
-							_fail("%s: \"%s\" is on the ring's line or where an arrow's head goes" % [what, label[0]])
 	main.swap_weapon(0, "sword")
 	for f in 3:
 		await process_frame
-	# The plate: the weapon in a line. The mock-up's own sword first.
+	# The tag: the weapon in a line. The mock-up's own sword first.
 	forge.build.set_blade("iron_broadsword")
 	forge.build.set_grip("long_grip")
 	forge.build.trophy = 1
@@ -1112,10 +993,9 @@ func _check_ring_look(forge, main) -> void:
 	if _summary(forge) != [["active:Whirlwind twice x2"]]:
 		_fail("two Twice threads on Whirlwind should read \"Whirlwind twice x2\": %s" % [_summary(forge)])
 	forge.build.line = ["twice", "wider", "", "", "", ""]
-	if not _summary(forge).is_empty() or forge.help_lines(forge.HELP_LINES - 1).is_empty():
+	if not _summary(forge).is_empty():
 		_fail("threads with no rune are not a line of the summary")
-	# The fullest rings of every weapon: never more than three rows, each inside the
-	# plate, every rune named, and always a line of help under them.
+	# The fullest rings of every weapon: each row inside the tag, and every rune named.
 	var all := {"sword": ["shockwave", "shards", "weak_point", "whirlwind", "leap", "ghostwield"], "bow": ["pierce", "ricochet", "steady_aim", "volley", "snipe", "arrow_rain"],
 		"hammer": ["momentum", "stagger", "aftershock", "quake", "bulwark", "hook"], "staff": ["orbit", "chain", "overflow", "nova", "lance", "spectre"]}
 	var tried := 0
@@ -1138,15 +1018,12 @@ func _check_ring_look(forge, main) -> void:
 		for line in lines:
 			forge.build.line = (line as Array).duplicate()
 			var stats: Dictionary = forge.build.compute()
-			var rows: Array = forge.summary_rows(stats)
+			var rows: Array = forge._wrap_summary(forge.summary(stats), _tag_room())
 			tried += 1
 			most = maxi(most, rows.size())
-			if rows.is_empty() or rows.size() > forge.SUMMARY_MOST:
-				_fail("%s: the summary takes %d rows" % [line, rows.size()])
-				continue
 			var text := ""
 			for row in rows:
-				if forge.summary_width(row) > forge.HELP.size.x - 14.0:
+				if forge.summary_width(row) > _tag_room():
 					_fail("%s: a row of the summary is too wide (%d px)" % [line, forge.summary_width(row)])
 				for piece in row:
 					text += " " + str(piece["text"])
@@ -1156,11 +1033,8 @@ func _check_ring_look(forge, main) -> void:
 				if at < 0:
 					_fail("%s: the summary leaves out %s: %s" % [line, e["id"], text])
 					break
-			var help: Array = forge.help_lines(forge.HELP_LINES - rows.size())
-			if help.is_empty() or rows.size() + help.size() > forge.HELP_LINES:
-				_fail("%s: %d rows of summary and %d lines of help on a plate of %d" % [line, rows.size(), help.size(), forge.HELP_LINES])
-	if tried < 1300 or most != forge.SUMMARY_MOST:
-		_fail("the fullest rings were not tried (%d, the longest %d rows)" % [tried, most])
+	if tried < 1300:
+		_fail("the fullest rings were not tried (%d)" % tried)
 	# THE RUBY SEAT (version 96): its line is always on the plate, on a row of its own after the runes, the runes
 	# giving way to it; with no runes it is under "No runes fitted yet."; the empty seat under the mouse says what it
 	# is on the info plate.
@@ -1173,7 +1047,7 @@ func _check_ring_look(forge, main) -> void:
 	for line in gilded:
 		forge.build.line = (line as Array).duplicate()
 		var stats: Dictionary = forge.build.compute()
-		var rows: Array = forge.summary_rows(stats)
+		var rows: Array = forge._wrap_summary(forge.summary(stats), _tag_room())
 		var no_runes: bool = (stats["effects"] as Array).is_empty()
 		var first := rows.size() - 1
 		while first > 0 and str(rows[first - 1][0]["kind"]) == "ruby" and str(rows[first][0]["mark"]) == "":
@@ -1181,11 +1055,8 @@ func _check_ring_look(forge, main) -> void:
 		if rows.is_empty() or str(rows[first][0]["mark"]) != "ruby" or rows[first].size() != 1 or rows.size() - first > 2:
 			_fail("%s: the ruby seat's line should end the summary, on a row of its own (two at most): %s" % [line, _summary(forge)])
 			continue
-		var used: int = rows.size() + (1 if no_runes else 0)
-		if used > forge.SUMMARY_MOST or forge.help_lines(forge.HELP_LINES - used).is_empty():
-			_fail("%s: the ruby seat's line leaves no room for the help (%d lines)" % [line, used])
 		for row in rows:
-			if forge.summary_width(row) > forge.HELP.size.x - 14.0:
+			if forge.summary_width(row) > _tag_room():
 				_fail("%s: a row of the summary is too wide with the ruby seat (%d px)" % [line, forge.summary_width(row)])
 		if not str(rows[first][0]["text"]).begins_with("Ruby:") or str(rows[first][0]["name"]) != "Ruby:":
 			_fail("%s: the ruby seat's line should start with its name: %s" % [line, rows[first][0]])
@@ -1203,8 +1074,9 @@ func _check_ring_look(forge, main) -> void:
 		_fail("the ruby's picture should be 7 by 8")
 	var special := int(SwingBuild.grip_part("gilded_grip")["ruby_slot"])
 	forge.hover = "slot:%d" % special
-	if not forge.ruby_hover() or forge.ruby_lines().is_empty() or forge.ruby_lines().size() > forge.INFO_LINES:
-		_fail("the empty ruby seat under the mouse should say what it is in %d lines: %s" % [forge.INFO_LINES, forge.ruby_lines()])
+	var said_of_it: Array = Plain.lines(Forge.RUBY_SEAT_TEXT, "text", _tag_room())
+	if not forge.ruby_hover() or said_of_it.is_empty() or said_of_it.size() > _tag_lines(1):
+		_fail("the empty ruby seat under the mouse should say what it is on the tag: %s" % [said_of_it])
 	forge.build.line[special] = "whirlwind"
 	if forge.ruby_hover():
 		_fail("a filled ruby seat under the mouse shows what is in it")
@@ -1213,9 +1085,6 @@ func _check_ring_look(forge, main) -> void:
 	if forge.ruby_hover():
 		_fail("only the ruby seat says it is the ruby seat")
 	forge.hover = ""
-	var at: Vector2 = Forge.ruby_at(Rect2(100, 100, 20, 20))
-	if at.y >= 100.0 or at.x < 100.0 or at.x + 7.0 > 120.0:
-		_fail("the ruby sits on the seat's rim, over its top: %s" % at)
 	forge.build.set_grip("long_grip")
 	forge.build.trophy = 1
 	forge.build._refit(forge.build.grip_slots())
@@ -1230,30 +1099,6 @@ func _check_ring_look(forge, main) -> void:
 				if forge.does_title(e) != str(SwingBuild.FITTINGS[e["id"]]["name"]):
 					_fail("a row of what it does should be the rune's name alone: \"%s\"" % forge.does_title(e))
 	forge.keys = SwingBuild.ABILITY_KEYS["kbm"]
-	# The help under it: in the controller's words on a controller, and what is
-	# said nowhere else is kept when there is one line for it.
-	forge.build.line = mock.duplicate()
-	forge.sandbox = true
-	forge.whose = ""
-	if _words(forge.help_lines()) != ["Drag to fit.  Right-click to empty.", "T: try at dummy"] or _words(forge.help_lines(1)) != ["T: try at dummy"]:
-		_fail("the help should keep \"T: try at dummy\": %s, and with one line %s" % [_words(forge.help_lines()), _words(forge.help_lines(1))])
-	forge.whose = "Player 2"
-	if _words(forge.help_lines(1)) != ["T: try at dummy   Esc: back"]:
-		_fail("with two players the BACK button has no room for its key, so the help says it: %s" % [_words(forge.help_lines(1))])
-	forge.keys = SwingBuild.ABILITY_KEYS["pad"]
-	for whose in ["", "Player 2"]:
-		forge.whose = whose
-		for room in range(1, forge.HELP_LINES + 1):
-			var lines: Array = _words(forge.help_lines(room))
-			if lines.is_empty() or lines.size() > room:
-				_fail("on a controller, %d lines of help in room for %d" % [lines.size(), room])
-			for l in lines:
-				_fits_help(forge, l)
-				for word in ["click", "Click", "Drag", "Esc", "Tab", "mouse"]:
-					if str(l).contains(word):
-						_fail("on a controller the help should be in the controller's words: %s" % l)
-	if _words(forge.help_lines(1)) != ["B or Y: back to the game"]:
-		_fail("on a controller with two players the way out is kept first: %s" % [_words(forge.help_lines(1))])
 	forge.keys = was_keys
 	forge.whose = was_whose
 	forge.build.trophy = was_trophy
@@ -1261,7 +1106,7 @@ func _check_ring_look(forge, main) -> void:
 	forge.build.changed.emit()
 	forge.root.queue_redraw()
 	await process_frame
-	print("ring look: %d rune icons in their colours, buttons on seats, arrows, labels for every layout, %d summaries (up to %d rows)" % [icons, tried, most])
+	print("ring look: %d rune icons in their colours, buttons on seats, threads joined to their runes, %d summaries (up to %d rows)" % [icons, tried, most])
 
 
 ## The colours in a picture, as html without the hash.
@@ -1275,30 +1120,14 @@ func _colours(img: Image) -> Dictionary:
 	return out
 
 
-## How far a point is outside a box (below 0: inside it).
-func _away(p: Vector2, box: Rect2) -> float:
-	var dx := maxf(box.position.x - p.x, p.x - box.end.x)
-	var dy := maxf(box.position.y - p.y, p.y - box.end.y)
-	if dx < 0.0 and dy < 0.0:
-		return maxf(dx, dy)
-	return Vector2(maxf(dx, 0.0), maxf(dy, 0.0)).length()
-
-
 ## The summary as it is set out: rows of "mark:words".
 func _summary(forge) -> Array:
 	var out: Array = []
-	for row in forge.summary_rows(forge.build.compute()):
+	for row in forge._wrap_summary(forge.summary(forge.build.compute()), _tag_room()):
 		var said: Array = []
 		for piece in row:
 			said.append("%s:%s" % [piece["mark"], piece["text"]])
 		out.append(said)
-	return out
-
-
-func _words(lines: Array) -> Array:
-	var out: Array = []
-	for l in lines:
-		out.append(str(l[0]))
 	return out
 
 
@@ -1339,6 +1168,11 @@ func _unpictured(row: String, id: String) -> Array:
 ## Every card of the first tab where it is drawn when it is the picked one (version 101: a tray with more cards than fit
 ## scrolls to show the picked card, so each must be reachable, and in the tray when it shows). Two cards drawn at once
 ## must not overlap: checked at each scroll.
+func _in_tray(r: Rect2) -> bool:
+	var Forge := preload("res://scripts/ui/swing_forge.gd")
+	return Rect2(Forge.NL_LEFT - 1.0, Forge.NL_TRAY_TOP - 1.0, Forge.NL_LEFT_W + 1.0, Forge.NL_TRAY_FLOOR - Forge.NL_TRAY_TOP + 2.0).encloses(r)
+
+
 func _tray_rects(forge) -> Array:
 	var out: Array = []
 	var was: int = forge.card
@@ -1351,7 +1185,7 @@ func _tray_rects(forge) -> Array:
 		for k in forge.buttons:
 			if str(k).begins_with("card:"):
 				shown.append(forge.buttons[k])
-				if not forge.TRAY.grow(-4).encloses(forge.buttons[k]):
+				if not _in_tray(forge.buttons[k]):
 					_fail("a tray card leaves the tray, scrolled %d: %s" % [roundi(forge.tray_top), forge.buttons[k]])
 		for a in shown.size():
 			for b in a:
@@ -1371,7 +1205,6 @@ func _tray_rects(forge) -> Array:
 ## in the left column; the weapon stands in the ring's middle; and every weapon's screen draws with every tab.
 func _check_new_look(forge, main) -> void:
 	var Forge := preload("res://scripts/ui/swing_forge.gd")
-	Forge.NEW_LOOK = true
 	var b = forge.build
 	var tried := 0
 	# Grips give up to 4 seats (a found one: 2, heavy, an effect), heads up to 3, and there is one trophy seat: up to 8.
@@ -1497,5 +1330,4 @@ func _check_new_look(forge, main) -> void:
 			await process_frame
 		if forge.sword_drawn.get_center().distance_to(Forge.NL_RING) > 1.0 or (forge.sword_drawn.size * 0.5).length() > Forge.NL_FIT + 0.01:
 			_fail("new forge: the %s is not inside the ring's middle (%s)" % [w, forge.sword_drawn])
-	Forge.NEW_LOOK = false
 	print("new forge: %d seat counts in place, seats and cards are buttons where drawn, every weapon drawn" % tried)

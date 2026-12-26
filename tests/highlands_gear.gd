@@ -257,11 +257,9 @@ func _art() -> void:
 	var fresh_book: Dictionary = Art.json(Folk.NEW_SMOKE_BOOK)
 	_check(fresh_smoke != null and fresh_smoke.get_size() == Vector2(62 * 7, 44 * 3) and fresh_book.get("cell") == [62.0, 44.0] and (fresh_book.get("ages_at_s", []) as Array).size() == 7,
 		"the new look's smoke is in the game: 3 shapes by 7 ages of a puff, 62 by 44 (version 134)")
-	var face := Art.texture(Folk.OLD_FACE)
-	_check(face != null and face.get_size() == Vector2(48, 48) and face.get_size() == Art.texture("cave/smith_portrait.png").get_size(), "Pip's old portrait is in the game, the cave smith's size")
-	# Version 132: the new look's portraits (Darren's pick for the smith's: "Smith portrait has to be 3").
+	# Version 132: the portraits (Darren's pick for the smith's: "Smith portrait has to be 3").
 	var fresh := Art.texture(Folk.FACE)
-	_check(fresh != null and fresh.get_size() == Vector2(64, 64) and Art.texture(Folk.SMITH_FACE) != null and Art.texture(Folk.SMITH_FACE).get_size() == fresh.get_size(), "Pip's and the smith's new portraits are in the game, 64 pixels square")
+	_check(fresh != null and fresh.get_size() == Vector2(64, 64) and Art.texture(Folk.SMITH_FACE) != null and Art.texture(Folk.SMITH_FACE).get_size() == fresh.get_size(), "Pip's and the smith's portraits are in the game, 64 pixels square")
 
 
 # --- Shapes and turning ---------------------------------------------------------------------
@@ -1047,31 +1045,9 @@ func _screen() -> void:
 	_check(v.side == 1 and v.cell == Vector2i(2, 1), "or on the satchel's cell")
 	_check(not packs._point(0, Vector2(2, 2)), "(and nowhere else)")
 	await _key(KEY_TAB)
-	# Everything has its place on the screen, whatever the sizes. First the version 135 plate (the satchel look
-	# switched off: a chest's screen still draws the inventory on it), then the open satchel.
+	# Everything has its place on the screen, whatever the sizes.
 	var pix := Art.font(Art.TEXT)
 	var whole := Rect2(0, 0, 640, 360)
-	PackScreen.SATCHEL = false
-	for pack in Bag.PACKS.size():
-		for satchel in Gear.SATCHELS.size():
-			Bag.LAB_PACK = pack
-			Gear.LAB_SATCHEL = satchel
-			var plate: Rect2 = packs.plate(0)
-			# (Its tabs stand 12 over it since version 92; in the plain look of version 135 they are on it, and the
-			# buttons along its foot take N_FOOT.)
-			var ok := _in(whole, plate) and plate.position.y - (0.0 if packs.plain() else 12.0) >= 0.0
-			var foot_room: float = PackScreen.N_FOOT if packs.plain() else PackScreen.FOOT
-			var size: Vector2i = gear.size_of(0)
-			for n in bag.cap():
-				ok = ok and _in(plate, packs.slot_rect(0, n))
-			for cy in size.y:
-				for cx in size.x:
-					var cr: Rect2 = packs.cell_rect(0, Vector2i(cx, cy))
-					ok = ok and _in(plate, cr) and cr.position.x >= packs.slot_rect(0, Bag.COLS - 1).end.x + 8.0
-			ok = ok and packs.slot_rect(0, bag.cap() - 1).end.y <= plate.end.y - foot_room + 1.0
-			ok = ok and packs.cell_rect(0, Vector2i(0, size.y - 1)).end.y <= plate.end.y - foot_room + 1.0
-			_check(ok, "%s and %s: every slot and cell is on the plate, clear of each other and of the words below" % [Bag.PACKS[pack]["name"], Gear.SATCHELS[satchel]["name"]])
-	PackScreen.SATCHEL = true
 	# THE OPEN SATCHEL (version 141): the same slots and cells, at the places the kit's book gives its pictures.
 	var book: Dictionary = PackScreen.sat_book()
 	_check(packs.plain() and not book.is_empty(), "(one player in the Highlands: the no-plates look, and the satchel kit's book is there)")
@@ -1140,9 +1116,6 @@ func _screen() -> void:
 	Bag.LAB_PACK = 0
 	_check(bag.slots.size() == 60 and packs.rows_of(0) == 10 and packs.satchel_look(0) and _in(whole, packs.slot_rect(0, 59)) and packs.slot_rect(0, 59).end.y <= packs.bar_rect(0, 0).position.y,
 			"even sixty things in it are all on the screen: the kit's ten-row bag, over the belt")
-	PackScreen.SATCHEL = false
-	_check(not packs.satchel_look(0) and _in(Rect2(0, 0, 640, 360), packs.plate(0)) and _in(packs.plate(0), packs.slot_rect(0, 59)), "(and on the version 135 plate)")
-	PackScreen.SATCHEL = true
 	await _leave(g)
 
 
@@ -1314,28 +1287,6 @@ func _hotbar_screen() -> void:
 		packs.close(0)
 		await _frames(2)
 		_check(not g.hud.get_script().belt_up, "(and are back when it shuts)")
-	# The version 135 plate (the satchel look switched off): a bag so big that the screen reaches down over the bar,
-	# the bar is not lit, and things go on it the old way.
-	PackScreen.SATCHEL = false
-	for pack in Bag.PACKS.size():
-		Bag.LAB_PACK = pack
-		packs.open(0)
-		var plate: Rect2 = packs.plate(0)
-		if pack == 0:
-			_check(not packs.tab_rect(0, 0).intersects(g.hud.health_plate(g.players[0])) and not plate.intersects(g.hud.health_plate(g.players[0])), "(the plate and its tabs are clear of the health plate)")
-		var clear: bool = plate.end.y <= PackScreen.bar_limit()
-		_check(packs.bar_lit(0) == clear and (clear or packs.rows_of(0) >= 8), "%s (%d rows): the bar is %s" % [Bag.PACKS[pack]["name"], packs.rows_of(0), "lit under it" if clear else "covered, and not lit"])
-		_check(packs.tab_rect(0, 0).position.y >= 0.0 and packs.tab_rect(0, 1).end.x <= plate.end.x, "(its tabs are on the screen: %s)" % str(packs.tab_rect(0, 0)))
-		if not clear:
-			v.side = 0
-			v.slot = packs._first_slot_of(0, "potion")
-			var was: int = tools.hotbar_slot(0, "potion")
-			await _frames(10)
-			await _key(KEY_E)
-			_check(v.held.is_empty() and (tools.hotbar_slot(0, "potion") >= 0) != (was >= 0), "there E puts a potion on the bar or takes it off, as before (\"%s\")" % v.note)
-			_check(packs.hints_of(0)[0] == "E: on or off the bar     1 to 8: into that slot", "(and the foot says so)")
-		packs.close(0)
-	PackScreen.SATCHEL = true
 	Bag.LAB_PACK = 0
 	var pix := Art.font(Art.TEXT)
 	var silk := Art.font("Silkscreen-Regular")
@@ -1366,7 +1317,7 @@ func _equipment() -> void:
 		_check(ItemArt.icon(id) != null and ItemArt.icon(id).get_size() == Vector2(24, 24), "(the Art builder's icon for the %s is in the game)" % Armour.name_of(id))
 	for slot in Armour.SLOTS:
 		_check(Art.texture("items/slot_%s.png" % slot) != null, "(and the empty %s slot's outline)" % slot)
-	# Version 95: head, body and legs; the boots' own place; the defence ladder; every piece drawn on both crew.
+	# Version 95: head, body and legs; the boots' own place; the defence ladder.
 	_check(Armour.SLOTS == ["head", "body", "legs"] and Art.texture("items/slot_boots.png") != null, "armour is worn on the head, the body and the legs, and the boots' place has its outline")
 	_check(Armour.name_of("tin_mail") == "Tin breastplate" and Armour.name_of("copper_mail") == "Copper breastplate" and Armour.name_of("scrap_boots") == "Scrap leg guards" and Armour.name_of("tin_boots") == "Tin leg plates" and Armour.name_of("copper_boots") == "Copper leg plates", "the pieces' new names: breastplates and leg armour")
 	var ladder := {}
@@ -1378,15 +1329,9 @@ func _equipment() -> void:
 		and [Armour.defence_of("copper_helm"), Armour.defence_of("copper_mail"), Armour.defence_of("copper_boots")] == [3, 4, 2]
 		and ladder["scrap"] < ladder["tin"] and ladder["tin"] < ladder["copper"], "the defence ladder: what is made at the anvil guards more than found scrap (%s)" % str(ladder))
 	var worn_book: Dictionary = Art.json("body/worn/worn.json")
-	var body_book: Dictionary = Art.json("body/crew_a.json")
-	_check((worn_book.get("rows", []) as Array) == (body_book["strips"] as Dictionary).keys() + ["down"], "the worn sheets' rows are the body's strips, then the knocked-out one")
-	for crew in ["crew_a", "crew_b"]:
-		for slot in Armour.SLOTS:
-			for make in Armour.MAKES:
-				var rel := "body/worn/%s_%s_%s.png" % [crew, slot, make]
-				var sheet := Art.texture(rel)
-				var shine := Art.glow_texture(rel)
-				_check(sheet != null and shine != null and sheet.get_size() == Vector2(336, 2408) and shine.get_size() == sheet.get_size(), "(%s's %s %s is drawn, with its lit rim)" % [crew, make, slot])
+	for who in ["man", "woman"]:
+		var strips: Array = (Art.json("body/%s.json" % who)["strips"] as Dictionary).keys() + ["down"]
+		_check(strips.all(func(s): return s in (worn_book.get("rows", []) as Array)), "the worn sheets have a row for every strip of the %s, and the knocked-out one (their pictures are still to be drawn)" % who)
 	_check(is_equal_approx(Armour.cut(100.0, 0), 100.0) and is_equal_approx(Armour.cut(100.0, 6), 100.0 * 50.0 / 56.0) and is_equal_approx(Armour.cut(100.0, 50), 50.0) and is_equal_approx(Armour.cut(100.0, 999), 100.0 * (1.0 - Armour.DEFENCE_MOST)),
 		"50 defence halves a hit, each point is worth less than the one before, never more than DEFENCE_MOST")
 	var g = _game(424242, 1, false, [], {}, ["kbm"])
@@ -1814,7 +1759,7 @@ func _smoke() -> void:
 			mirrored += 1
 	# (column() gives places in the pictures' own pixels: the old art's, or since version 134 the new puffs', 2.5 to an
 	# old one; `up` turns the old art's numbers into them.)
-	var up: float = Folk.UNIT / folk.smoke_px()
+	var up: float = Folk.UNIT / Art.NEW_PX
 	var lows: Array = list.filter(func(q): return (q[0] as Vector2).y > -14.0 * up)
 	var highs: Array = list.filter(func(q): return (q[0] as Vector2).y < -150.0 * up and (q[0] as Vector2).y > -170.0 * up)
 	for group in [[lows, 0], [highs, 1]]:
@@ -1830,23 +1775,15 @@ func _smoke() -> void:
 	_check(whole, "always on whole pixels")
 	_check(top < -240.0 * up and top > -260.0 * up, "the column climbs about 250 old art pixels, past the top of the screen (%d)" % int(-top / up))
 	_check(low_wide <= 16.0 * up and high_wide >= 30.0 * up, "it widens as it rises: %d old pixels across at the fire, %d up high" % [int(low_wide / up), int(high_wide / up)])
-	if folk.smoke_book().is_empty():
-		_check(int(list[0][1]) == 3 and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, breaking up at the top")
-		_check(list.filter(func(q): return int(q[1]) == 2).size() > list.size() / 2, "most of the column is the art's wide puffs")
-	else:
-		# Version 134 (Darren: "The smoke needs updated at pips cage area", "Yep" to the light grey): the approved puffs.
-		var last: int = (folk.smoke_book()["ages_at_s"] as Array).size() - 1
-		_check(folk.new_look() and is_equal_approx(folk.smoke_px(), Art.NEW_PX), "the new look's smoke: one picture pixel to one window pixel, as Pip and the camp")
-		_check(int(list[0][1]) == last and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, the last, faded age at the top")
-		_check(list.filter(func(q): return int(q[1]) >= 4).size() > list.size() / 2, "most of the column is the older, opened puffs")
-		var shapes := {}
-		for q in list:
-			shapes[int(q[3])] = true
-		_check(shapes.size() == 3, "the three shapes of puff take turns")
-	if folk.new_look():
-		_check(folk.fire != null and folk.fire.visible and folk.fires.is_empty() and folk.fire.anim == "burn", "the camp fire is the new look's one big fire (version 132)")
-	else:
-		_check(folk.fire != null and folk.fire.visible and folk.fires.size() == 2 and folk.fires.all(func(f): return f.visible), "the camp fire is a bigger hearth: three of the Art builder's fires together")
+	# Version 134 (Darren: "The smoke needs updated at pips cage area", "Yep" to the light grey): the approved puffs.
+	var last: int = (Art.json(Folk.NEW_SMOKE_BOOK)["ages_at_s"] as Array).size() - 1
+	_check(int(list[0][1]) == last and int(list[list.size() - 1][1]) == 0, "a puff opens out as it ages: fresh at the foot, the last, faded age at the top")
+	_check(list.filter(func(q): return int(q[1]) >= 4).size() > list.size() / 2, "most of the column is the older, opened puffs")
+	var shapes := {}
+	for q in list:
+		shapes[int(q[3])] = true
+	_check(shapes.size() == 3, "the three shapes of puff take turns")
+	_check(folk.fire != null and folk.fire.visible and folk.fire.anim == "burn", "the camp fire is one big fire (version 132)")
 	var slow := true
 	for step in 120:
 		var a: Array = folk.column(50.0 + float(step) / 60.0)
@@ -1956,10 +1893,7 @@ func _smoke() -> void:
 	_check(folk.column(folk.clock + Folk.SMOKE_LIFE + 1.0, folk.smoke_until).is_empty(), "and then there is none")
 	_check(folk.smoke_sign().is_empty(), "(and no far-off plume: Pip is out)")
 	await _frames(2)
-	if folk.new_look():
-		_check(folk.fire.visible, "the new look's camp fire burns on: only the tall smoke stops (version 132)")
-	else:
-		_check(not folk.fire.visible and folk.fires.all(func(f): return not f.visible), "the fire is left to die")
+	_check(folk.fire.visible, "the camp fire burns on: only the tall smoke stops (version 132)")
 	_check(g.charts.smoke_tile() == Vector2.INF, "and the maps have no smoke on them")
 	# Pip speaks with his face beside his words.
 	await _wait(func(): return g.ui.talking(), 400)
@@ -2096,16 +2030,15 @@ func _saved() -> void:
 	_check(str(bag.data()) == bag_text and int(bag.pack) == 1 and bag.cap() == 30, "played again: the inventory and the backpack are as they were")
 	_check(str(gear.kit_data(0)) == kit_text and gear.size_of(0) == Vector2i(3, 4) and gear.has(0, "bandolier") and gear.has(0, "iron_bracer"), "and so are the satchel and what is worn in it, working")
 	_check(gear.worn_in(0, "legs") == "scrap_boots" and gear.defence(0) == Armour.defence_of("scrap_boots") and g.hands_empty(0) and not g.players[0].armed(), "and the leg guards, and the empty hands")
-	# (Version 115: the new look's bodies have no worn pictures yet, a known gap; the old crew's still do.)
-	var drawn_on: bool = g.players[0]._new_body() or g.players[0].worn_texture("legs") != null
-	_check(g.players[0].worn_look == {"legs": "scrap"} and drawn_on, "(and they are drawn on the character: %s)" % str(g.players[0].worn_look))
+	# (Version 115: the bodies have no worn pictures yet, a known gap.)
+	_check(g.players[0].worn_look == {"legs": "scrap"}, "(and the character is told to wear them: %s)" % str(g.players[0].worn_look))
 	var me_p = g.players[0]
 	var after_rim: bool = me_p.worn_layers.size() == 3 and me_p.worn_rims.size() == 3
 	for k in me_p.worn_layers.size():
 		after_rim = after_rim and me_p.worn_layers[k].get_index() > me_p.rim.get_index() and me_p.worn_rims[k].get_index() == me_p.worn_layers[k].get_index() + 1 and me_p.worn_rims[k].material != null and me_p.worn_layers[k].material == null
 	_check(after_rim and me_p.WORN_ORDER == ["legs", "body", "head"], "the worn layers are drawn over the body's lit rim: legs, body, head, each with its own unshaded rim after it")
 	var strips_found := true
-	for strip in (Art.json("body/crew_a.json")["strips"] as Dictionary).keys() + ["down"]:
+	for strip in (Art.json("body/man.json")["strips"] as Dictionary).keys() + ["down"]:
 		strips_found = strips_found and me_p.worn_row(str(strip)) >= 0
 	_check(strips_found, "(every body strip, and the knocked-out one, has its row in the worn sheets)")
 	_check(gear.visited.size() >= seen and not g.relaid, "and where the squad has been (the land is not laid out again)")

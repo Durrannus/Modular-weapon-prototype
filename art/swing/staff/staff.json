@@ -2180,22 +2180,7 @@
   }
  },
  "note": "The staff: all its numbers. Built like a sword: head on a shaft with a cap, plus a crystal drawn centred on the head's crystal_at. Every casting strip under fx is NEUTRAL GREY with a white core: tint it with crystals.<id>.colour (or a rune's colour). On a shaft the hold (pivot) is 6.5 px down, slots below it, then the plain length.",
- "ui": {
-  "stat_size": {
-   "size": [
-    9,
-    9
-   ],
-   "note": "Spell size"
-  },
-  "stat_mana": {
-   "size": [
-    9,
-    9
-   ],
-   "note": "what a cast costs"
-  }
- },
+ "ui": {},
  "forge_note": "Forge pictures: heads centred on the 45 frame, crystal drawn centred on crystal_at (given in the head picture's own pixels). Shafts are 45 wide with an 11 px pole: hold, sockets, then a plain length, then 9 empty rows under pommel_at. Shaft icons lie down, top to the right.",
  "runes": {
   "orbit": {
