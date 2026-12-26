@@ -3,7 +3,7 @@ extends SceneTree
 ## hidden cellar are put on a land, the caravan by day and leaving at dark and coming back, its elite's piece of the
 ## horn, the keeper's ghost, the journal and the smith, the cellar's door and its key, two players, and what the
 ## world's save keeps.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_watchpost.gd [-- only=plans|day|back|ghost|cellar|two|saved|older]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_watchpost.gd [-- only=plans|day|back|lectern|ghost|cellar|two|saved|older]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -98,6 +98,8 @@ func _run() -> void:
 		await _day()
 	if only in ["", "back"]:
 		await _back()
+	if only in ["", "lectern"]:
+		await _lectern()
 	if only in ["", "ghost"]:
 		await _ghost()
 	if only in ["", "cellar"]:
@@ -375,7 +377,7 @@ func _ghost() -> void:
 	await _frames(8)
 	var q = g.watchpost
 	var p = g.players[0]
-	_check(not q.ghost["on"] and q.journal == "" and not q.door_found and not q.door.visible, "nothing of the keeper shows while nobody is there")
+	_check(not q.ghost["on"] and not q.door_found and not q.door.visible, "nothing of the ghost or the cellar shows while nobody is there")
 	_stand(p, (Vector2(q.plan["start"]) + Vector2(0.5, 0.5)) * 32.0 + Vector2(20, 10))
 	await _frames(20)
 	_check(q.ghost["on"] and q.ghost["node"].visible and q.ghost_seen and g.loot.said == Watchpost.SAYS["ghost"], "in the dark, with somebody near, the ghost appears")
@@ -390,38 +392,33 @@ func _ghost() -> void:
 	var most := 0.0
 	var n := 0
 	var last: Vector2 = q.ghost["at"]
-	while q.journal == "" and n < 3000:
-		_stand(p, (q.ghost["at"] as Vector2) + Vector2(0, 20))
-		await physics_frame
-		most = maxf(most, (q.ghost["at"] as Vector2).distance_to(last))
-		last = q.ghost["at"]
-		var t := Vector2i(floori(last.x / 32.0), floori(last.y / 32.0))
-		if not g.map.walkable(t.x, t.y) or (t in q.plan["solid"]):
-			walked = false
-		n += 1
-	_check(q.journal == "desk" and last.distance_to(q._desk_foot()) < 30.0, "he leads you to the desk, and there is a journal on it (%.0f s)" % (n / 60.0))
-	n = 0
+	var past := INF
+	var stood := 0.0
 	while not q.door_found and n < 4000:
 		_stand(p, (q.ghost["at"] as Vector2) + Vector2(0, 20))
 		await physics_frame
 		most = maxf(most, (q.ghost["at"] as Vector2).distance_to(last))
+		if last.distance_to(q.lectern_foot()) < 60.0 and last.distance_to(q.ghost["at"]) < 0.01:
+			stood += 1.0 / 60.0
 		last = q.ghost["at"]
+		past = minf(past, last.distance_to(q.lectern_foot()))
 		var t := Vector2i(floori(last.x / 32.0), floori(last.y / 32.0))
 		if not g.map.walkable(t.x, t.y) or (t in q.plan["solid"]):
 			walked = false
 		n += 1
-	_check(q.door_found and q.door.visible and last.distance_to(q.door_at()) < 30.0, "then on to the cellar's door, which nobody saw by day (%.0f s)" % (n / 60.0))
+	_check(q.door_found and q.door.visible and last.distance_to(q.door_at()) < 30.0, "he leads you to the cellar's door, which nobody saw by day (%.0f s)" % (n / 60.0))
+	_check(past < 40.0 and stood < 0.1 and q.journal == "" and not Watchpost.SAYS.has("desk"), "past the lectern on his way (%.0f), without stopping there (%.1f s), and the journal is not his to show" % [past, stood])
 	_check(walked and most < 3.0, "he walks round rock and walls and through the doorway, never through them (%.1f at most in a tick)" % most)
 	await _frames(300)
 	_check(not q.ghost["on"] and not q.ghost["node"].visible, "and he fades away")
 	LandLight.fixed = 0.0
 	q.ghost_rest = 0.0
 	await _frames(30)
-	_check(not q.ghost["on"] and q.journal == "desk" and q.door.visible, "by day he is not there, but the journal and the door still are")
+	_check(not q.ghost["on"] and q.door.visible, "by day he is not there, but the door still is")
 	# The journal, and the smith.
-	_stand(p, q._desk_foot() + Vector2(0, 16))
+	_stand(p, q.lectern_foot() + Vector2(0, 16))
 	await _frames(4)
-	_check(_prompt(g, "Take the journal") and q.take_journal(0) and g.tools.bag_of(0).count("keeper_journal") == 1 and not q.take_journal(0), "the journal is taken from the desk, once")
+	_check(_prompt(g, "Take the journal") and q.take_journal(0) and g.tools.bag_of(0).count("keeper_journal") == 1 and not q.take_journal(0), "the journal is taken from the lectern, once")
 	_check(g.ui.card_title != "", "and its page is read out on a card (pages.gd)")
 	g.ui.card_title = ""
 	_check(Bag.is_boss("keeper_journal") and Bag.name_of("keeper_journal") != "" and Bag.text_of("keeper_journal") != "", "it is a quest thing with a name and words of its own")
@@ -433,10 +430,10 @@ func _ghost() -> void:
 	_check(q.give_journal(0) and q.journal == "given" and g.tools.bag_of(0).count("keeper_journal") == 0 and g.tools.bag_of(0).count("passive_blank") == had + 1, "he takes it, and gives a passive blank rune stone")
 	await _frames(10)
 	_check(g.ui.talking() and str(g.ui.lines).contains("my hand. They broke it"), "and says whose hand it is written in")
-	# Lost, it is back on the desk.
+	# Lost, it is back on the lectern.
 	q.journal = "taken"
 	await _frames(70)
-	_check(q.journal == "desk", "a journal nobody has is back on the desk")
+	_check(q.journal == "", "a journal nobody has is back on the lectern")
 	await _end(g)
 
 
@@ -500,7 +497,6 @@ func _two() -> void:
 	_stand(g.players[1], start + Vector2(10, 20))
 	await _frames(20)
 	_check(q.ghost["on"], "the ghost comes for whoever is there, player two too")
-	q.journal = "desk"
 	_check(q.take_journal(1) and g.tools.bag_of(1).count("keeper_journal") == 1, "player two takes the journal")
 	_check(q.give_journal(1) and g.tools.bag_of(1).count("passive_blank") == 1 and g.tools.bag_of(0).count("passive_blank") == 0, "and has the smith's stone for it")
 	q.door_found = true
@@ -518,7 +514,6 @@ func _saved() -> void:
 	_check(g._world_now().get("watchpost") == {"beaten": false, "journal": "", "door": false, "seen": false}, "a new world's save holds nothing found")
 	q.ghost_seen = true
 	q.door_found = true
-	q.journal = "desk"
 	q.take_journal(0)
 	g.tools.bag_of(0).put_back("cellar_key")
 	q.use_door(0)
@@ -542,6 +537,45 @@ func _saved() -> void:
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "watchpost": {"beaten": "yes", "journal": 4, "door": [], "seen": null}})
 	await _frames(8)
 	_check(g.watchpost.ok() and g.watchpost.journal == "" and not g.watchpost.door_found and not g.watchpost.beaten, "a damaged save breaks nothing")
+	await _end(g)
+	# Until 26 December the ghost laid the journal on a desk: "desk" in a save is a journal nobody has taken yet.
+	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "watchpost": {"beaten": false, "journal": "desk", "door": true, "seen": true}})
+	await _frames(8)
+	q = g.watchpost
+	_check(q.journal == "" and q.door_found and q.door.visible and q.ghost_seen and q.take_journal(0) and q.journal == "taken", "a save from before the lectern: the journal lies on it, and the door and the ghost seen are kept")
+	await _end(g)
+	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "watchpost": {"beaten": false, "journal": "given", "door": false, "seen": true}})
+	await _frames(80)
+	_check(g.watchpost.journal == "given" and not _prompt(g, "Take the journal"), "and one handed in already stays with the smith")
+	await _end(g)
+
+
+# --- The lectern, by day ------------------------------------------------------------------------------------------
+
+## The journal lies there from the start, with the caravan camped before it; its words wait until you are away from them.
+func _lectern() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(8)
+	var q = g.watchpost
+	var p = g.players[0]
+	_check(q.state == "camp" and q.journal == "" and not q.door_found, "by day, in a new world: the caravan is camped there, and the journal lies on the lectern")
+	_check(q.book["pieces"].has("lectern") and q.book["pieces"].has("lectern_journal") and not q.book["pieces"].has("desk"), "the lectern has its two pictures: with the journal, and bare")
+	for k in 60:
+		_stand(p, q.lectern_foot() + Vector2(0, 16))
+		p.hp = p.max_hp
+		await physics_frame
+	_check(not q._living().is_empty() and q.camp_near(0), "(the camp is awake round it)")
+	_check(_prompt(g, "Take the journal") and q.take_journal(0) and g.tools.bag_of(0).count("keeper_journal") == 1, "it can be taken by day, with the goblins there")
+	_check(g.pages.journal and g.pages.unread == 0 and g.ui.card_title == "", "no card covers the screen before their noses: its words wait")
+	_stand(p, Vector2(g.map.spawn) * 32.0)
+	var n := 0
+	while g.ui.card_title == "" and n < 1800:
+		_stand(p, Vector2(g.map.spawn) * 32.0)
+		p.hp = p.max_hp
+		await physics_frame
+		n += 1
+	_check(g.pages.unread < 0 and g.ui.card_title != "", "and are read once you are away from them (%.0f s)" % (n / 60.0))
+	g.ui.card_title = ""
 	await _end(g)
 
 

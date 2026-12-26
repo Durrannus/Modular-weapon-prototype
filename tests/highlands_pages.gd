@@ -188,7 +188,6 @@ func _quest() -> void:
 	_check(g.ui.card_title == "" and g.loot.said.contains("1 of the keepers' 4"), "one press puts it away, and how many there are is said")
 	_check(g.folk.quests().back()["id"] == "pages" and str(g.folk.quests().back()["text"]).contains("1 of 4"), "the quest is in the list")
 	# The journal counts (the Watchpost tells of it).
-	g.watchpost.journal = "desk"
 	g.watchpost.take_journal(0)
 	_check(q.journal and q.read_so_far() == 2 and g.ui.card_body == Pages.JOURNAL, "the Watchpost's journal is one of the four, and can be read")
 	g.ui.card_title = ""
