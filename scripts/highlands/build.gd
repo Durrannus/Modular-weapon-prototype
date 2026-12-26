@@ -250,7 +250,8 @@ func _of_places(t: Vector2i) -> bool:
 	var den = game.den if game != null and "den" in game else null
 	if den != null and den.plan.get("mouth") is Vector2i:
 		var m: Vector2i = den.plan["mouth"]
-		if absi(t.x - m.x) <= 1 and absi(t.y - m.y) <= 2:
+		var cols: Vector2i = den.plan.get("cols", Vector2i.ZERO)
+		if t.x >= m.x + cols.x - 1 and t.x <= m.x + cols.y + 1 and absi(t.y - m.y) <= 2 or den.holds(t):
 			return true
 	if den != null and den.nib != null:
 		for c in den.nib.caches:

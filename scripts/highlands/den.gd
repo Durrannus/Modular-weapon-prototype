@@ -10,7 +10,9 @@ extends Node2D
 ##     hidden room's, once a world and the same one whoever searches.
 ##   - the bones by the remains give one bone at a time, while you have none: a second way to win Nib for whoever has
 ##     no meat.
-##   - the mouth in the rock is seen through while somebody stands behind it.
+##   - the way in (26 December) is rock bridged over an opening up to three tiles wide, level with the snow: the land's
+##     own floor runs out through it, the rock at its sides is the land's own and as solid, and you walk in under it. It
+##     thins only while somebody stands right behind its brow, where they could not be seen.
 ##
 ## EVERY PICTURE HERE IS A STAND-IN (art/den/, tools/new_art/make_den.py).
 
@@ -28,7 +30,8 @@ const REACH := 46.0
 const BONE := "bone"
 const OUTSIDE := 2                   # hounds in the snow before the mouth ...
 const MIDDLE := 2                    # ... and asleep in the middle chamber
-const SEE_THROUGH := 0.3
+const SEE_THROUGH := 0.55
+const UNDER := [44.0, 104.0]         # how far in (world units) the brow of the mouth hides whoever stands there
 
 const SAYS := {
 	"first": "Somebody came this far, and no further.",
@@ -52,6 +55,9 @@ var plan := {}
 var sheet: Texture2D
 var book := {}
 var mouth: Piece
+var mouth_sheet: Texture2D
+var mouth_book := {}
+var body: StaticBody2D               # what stops you in there but the rock: the ribs and the skulls
 var remains: Piece
 var nib                              # nib.gd
 var searched := false
@@ -71,11 +77,15 @@ func setup(plan_: Dictionary) -> void:
 		return
 	book = Art.json("den/den.json")
 	sheet = Art.texture("den/den.png")
+	mouth_book = Art.json("den/mouth.json")
+	mouth_sheet = Art.texture("den/mouth.png")
 	if ok():
 		for t in DenPlan.tiles(plan):
 			inside[t] = true
 		_make_mouth()
+		_make_beds()
 		_make_bones()
+		_make_props()
 	_make_groups()
 	_make_remains()
 	nib = Nib.new()
@@ -98,11 +108,12 @@ func _tools():
 
 
 func put(n: CanvasItem, name: String, at: Vector2, tint := Color.WHITE) -> void:
-	var e: Dictionary = (book.get("pieces", {}) as Dictionary).get(name, {})
-	if sheet == null or e.is_empty():
+	var from := mouth_sheet if (mouth_book.get("pieces", {}) as Dictionary).has(name) else sheet
+	var e: Dictionary = ((mouth_book if from == mouth_sheet else book).get("pieces", {}) as Dictionary).get(name, {})
+	if from == null or e.is_empty():
 		return
 	var b: Array = e["box"]
-	n.draw_texture_rect_region(sheet, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]), tint)
+	n.draw_texture_rect_region(from, Rect2(at - Vector2(e["foot"][0], e["foot"][1]) * PX, Vector2(b[2], b[3]) * PX), Rect2(b[0], b[1], b[2], b[3]), tint)
 
 
 static func middle_of(t: Vector2i) -> Vector2:
@@ -111,17 +122,70 @@ static func middle_of(t: Vector2i) -> Vector2:
 
 # --- The way in -------------------------------------------------------------------------------------------
 
-## Where the mouth's foot is: on the line where the rock's face meets the ground (world units).
+## The opening's first and last column, from the old one's.
+func cols() -> Vector2i:
+	return plan.get("cols", Vector2i.ZERO)
+
+
+## Where the mouth's foot is: the middle of its opening, on the line where the rock's face meets the ground (world units).
 func mouth_foot() -> Vector2:
 	var m: Vector2i = plan["mouth"]
-	return Vector2(float(m.x * 16 + 8), float(m.y * 16 + 2)) * 2.0
+	return Vector2(float(m.x * 16) + 8.0 * float(cols().x + cols().y + 1), float(m.y * 16 + 2)) * 2.0
 
 
 func _make_mouth() -> void:
 	mouth = Piece.new()
 	mouth.position = mouth_foot() - Vector2(0, SORT_BIAS)
-	mouth.draws = func(n: Piece) -> void: put(n, "mouth", Vector2(0, SORT_BIAS))
+	var wide := cols().y - cols().x + 1
+	mouth.draws = func(n: Piece) -> void: put(n, "mouth_%d" % wide, Vector2(0, SORT_BIAS))
 	world.add_child(mouth)
+	var dark := Piece.new()              # (the dark in under it, on the floor: whoever walks in walks over it)
+	dark.z_index = -8
+	dark.position = mouth_foot()
+	dark.draws = func(n: Piece) -> void: put(n, "dark_%d" % wide, Vector2.ZERO)
+	world.add_child(dark)
+	var sill := Piece.new()              # (snow blown in over the sill, trodden through in the middle)
+	sill.z_index = -8
+	sill.position = mouth_foot()
+	sill.draws = func(n: Piece) -> void: put(n, "sill_%d" % wide, Vector2.ZERO)
+	world.add_child(sill)
+
+
+## What lies flat where the hounds sleep.
+func _make_beds() -> void:
+	for row: Array in plan.get("beds", []):
+		var n := Piece.new()
+		n.z_index = -8
+		n.position = (row[0] as Vector2) * TILE
+		n.draws = func(p: Piece) -> void: put(p, "bed_%d" % int(row[1]), Vector2.ZERO)
+		world.add_child(n)
+
+
+## What was dragged in and stands against the walls: solid, and nobody's way through.
+func _make_props() -> void:
+	body = StaticBody2D.new()
+	body.collision_layer = 4             # (as the land's rock: land_view.gd)
+	body.collision_mask = 0
+	add_child(body)
+	for row: Array in plan.get("props", []):
+		var foot := (Vector2(row[0]) + Vector2(0.5, 0.8)) * TILE
+		var n := Piece.new()
+		n.position = foot - Vector2(0, SORT_BIAS)
+		n.draws = func(p: Piece) -> void: put(p, str(row[1]), Vector2(0, SORT_BIAS))
+		world.add_child(n)
+		var shape := CollisionShape2D.new()
+		var box := RectangleShape2D.new()
+		box.size = Vector2(36.0 if str(row[1]) == "ribs" else 18.0, 14.0)
+		shape.shape = box
+		shape.position = foot - Vector2(0, 8)
+		body.add_child(shape)
+		if _foes() != null and _foes().nav != null:
+			_foes().nav.block(row[0])
+
+
+## Is this tile one of theirs (nothing is built there)?
+func holds(t: Vector2i) -> bool:
+	return (plan.get("props", []) as Array).any(func(row): return row[0] == t)
 
 
 ## Gnawed bones along the walls, half sunk in the floor (flat on it: whoever walks there walks over them).
@@ -148,7 +212,7 @@ func _tick_mouth(delta: float) -> void:
 	for p in players:
 		if is_instance_valid(p):
 			var d: Vector2 = p.global_position + Vector2(0, SORT_BIAS) - foot
-			if d.y < 0.0 and d.y > -100.0 and absf(d.x) < 60.0 and in_tunnels(p.global_position):
+			if d.y < -float(UNDER[0]) and d.y > -float(UNDER[1]) and absf(d.x) < 16.0 * float(cols().y - cols().x + 1) + 12.0 and in_tunnels(p.global_position):
 				behind = true
 	mouth.modulate.a = move_toward(mouth.modulate.a, SEE_THROUGH if behind else 1.0, delta * 4.0)
 

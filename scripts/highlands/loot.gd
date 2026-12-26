@@ -714,7 +714,7 @@ func give(i: int, item: String, n: int, from: Vector2, after := 0.0, front := fa
 ## for the player nearest where it fell; an elite's accessory, its weapon part and its piece of the Warhorn lie on the
 ## ground there, one each for the squad (version 120). One that was called into the fight leaves nothing.
 func foe_died(e) -> void:
-	if not is_instance_valid(e) or bool(e.get("summoned")):
+	if not is_instance_valid(e) or bool(e.get("summoned")) or e.has_meta("no_loot"):      # (no_loot: it came in the place of one that left its loot: fault.gd)
 		return
 	var at: Vector2 = e.global_position + Vector2(0, -8)
 	var elite := bool(e.get("elite"))

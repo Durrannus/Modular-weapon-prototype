@@ -21,7 +21,7 @@ extends RefCounted
 ## painting for the grass, slush on paths, the snowy rock top, a cornice along every face's top with broken flecks and a
 ## thin shadow under it, snow banked at the foot of walls and over the foot's grass, no moor dressing), the heather you
 ## can gather as the crisp heather bushes, small drifts of thistles, toadstools, bracken and cotton grass (no fern since
-## 17 December) (`_drift`), and each standing object seated where it meets the ground (`_oval`: a tight contact shadow; `_seat`:
+## 17 December) (`drift`), and each standing object seated where it meets the ground (`_oval`: a tight contact shadow; `_seat`:
 ## trodden earth at the stations' feet, ash under the smelter, chips under the anvil).
 ## Cairns, standing stones and the rest not painted yet keep their old pictures (land_painter.gd). Darren's rules kept: no clustered or pitted ore; no loose rocks at walls or ore; walls and ore
 ## are mined as before; tin is the dark weapon tin.
@@ -448,15 +448,10 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 					_put(out, O, FL, "rubble" if h % 7 == 0 else "tufts", h >> 9, px - ox, py - oy, ox, oy)
 				elif h % 9 == 0:
 					_put(out, O, FL, "tufts", h >> 9, px - ox, py - oy, ox, oy)
-				# A drift of small plants (version 129): bracken and thistles by the rock's foot, cotton grass by water,
-				# thistles and now and then toadstools out on the moor (no fern: Darren 17 December).
-				var hd := _h(gtx, gty, 401 + world)
-				if hd % DRIFT_EVERY == 0:
-					var wet := false
-					for dj in range(-2, 3):
-						for di in range(-2, 3):
-							wet = wet or m.kind(gtx + di, gty + dj) == LandMap.WATER
-					_drift(m, out, O, "wet" if wet else ("lee" if near_foot else "open"), hd, gtx * T + 20 - ox, gty * T + 24 - oy, ox, oy)
+				# A drift of small plants (version 129), but those that have been gathered.
+				for q in drift(m, gtx, gty):
+					if not m.is_picked(int(q["x"]), int(q["y"])):
+						_plant(out, O, q["n"], int(q["px"]) - ox, int(q["py"]) - oy, q["f"], ox, oy)
 	# The heather you can gather, where it grows (land_map's plants): a heather bush each, gone once picked.
 	for dj in range(-1, 2):
 		for di in range(-1, 2):
@@ -533,6 +528,8 @@ static func paint(m: LandMap, cx: int, cy: int, art: Dictionary, sheets: Diction
 		var sat: Array = info["shadow_at"]
 		_shadow(out, O, sh, Rect2i(s[0], s[1], s[2], s[3]), fx + int(sat[0]), fy + int(sat[1]))
 	for t in low:
+		if m.is_picked(int(t["x"]), int(t["y"])):
+			continue              # (gathered: wild_plants.gd)
 		var pn := str(piece_of[str(t["n"])])
 		if VARIED.has(pn):
 			pn = str(VARIED[pn][_h(int(t["x"]), int(t["y"]), 61) % 3])
@@ -1481,9 +1478,6 @@ static func _water(MW: PackedByteArray, O: PackedByteArray, FL: PackedByteArray,
 				out[o + 2] = int(out[o + 2] * 0.86)
 
 
-## A drift of small plants (version 129) round (cx, cy) of the chunk: two to four of `kind`'s, each painted in with its
-## foot on open grass, heath or scrub (no path, floor, water or rock a tile round it, no snow), worked out from the
-## tiles alone so every chunk it reaches paints the same plants.
 ## Is this picture pixel of the world under the snow painting? The same test as `SN` in `paint` (the depth at its
 ## tile's corners, then the pixel's jitter), for a pixel outside the chunk being painted.
 static func snow_px(m: LandMap, wx: int, wy: int) -> bool:
@@ -1496,7 +1490,22 @@ static func snow_px(m: LandMap, wx: int, wy: int) -> bool:
 	return v + float(_h(wx >> 1, wy >> 1, 41) & 63) * 0.0006 - 0.02 > 0.0
 
 
-static func _drift(m: LandMap, out: PackedByteArray, O: PackedByteArray, kind: String, h: int, cx: int, cy: int, ox: int, oy: int) -> void:
+## THE DRIFTS OF SMALL PLANTS (version 129): what a drift that starts on the grass tile (gtx, gty) holds, [] for the most
+## tiles: two to four plants, thistles and now and then toadstools out on the moor (no fern: Darren 17 December), bracken
+## and thistles by the rock's foot, cotton grass by water, each with its foot on open grass, heath or scrub (no path,
+## floor, water or rock a tile round it, no snow). Worked out from the tiles alone, so every chunk a drift reaches paints
+## the same plants, and what can be gathered (wild_plants.gd, 26 December) is what is painted. Each is {n: its piece,
+## px, py: its foot in the world's picture pixels, x, y: the same in the map's, f: mirrored}, from the farthest to the
+## nearest.
+static func drift(m: LandMap, gtx: int, gty: int) -> Array:
+	var h := _h(gtx, gty, 401 + int(m.seed_value & 0xffff) * 31)
+	if h % DRIFT_EVERY != 0 or m.kind(gtx, gty) != LandMap.GRASS:
+		return []
+	var kind := "lee" if LandMap.rocky(m.kind(gtx, gty - 1)) else "open"
+	for dj in range(-2, 3):
+		for di in range(-2, 3):
+			if m.kind(gtx + di, gty + dj) == LandMap.WATER:
+				kind = "wet"
 	var names: Array = DRIFTS[kind]
 	var n := 2 + (h >> 7) % 3
 	var placed: Array = []
@@ -1504,35 +1513,39 @@ static func _drift(m: LandMap, out: PackedByteArray, O: PackedByteArray, kind: S
 		if placed.size() >= n:
 			break
 		var hj := _h(h, j + 10, 403)
-		var x := cx + hj % 53 - 26
-		var y := cy + (hj >> 6) % 25 - 12
-		var tx := floori(float(x + ox) / T)
-		var ty := floori(float(y + oy) / T)
+		var x := gtx * T + 20 + hj % 53 - 26
+		var y := gty * T + 24 + (hj >> 6) % 25 - 12
+		var tx := floori(float(x) / T)
+		var ty := floori(float(y) / T)
 		var ok := not m.tidy.has(Vector2i(tx, ty))     # (nothing wild in a hut, a pen or a stream)
 		for dj in range(-1, 2):
 			for di in range(-1, 2):
 				var k := m.kind(tx + di, ty + dj)
 				if not (k == LandMap.GRASS or k == LandMap.HEATH or k == LandMap.SCRUB):
 					ok = false
-		if not ok or Snow.snowy_px(m, Vector2(float(x + ox), float(y + oy)) / UP):
+		if not ok or Snow.snowy_px(m, Vector2(float(x), float(y)) / UP):
 			continue
 		for q in placed:
-			if absi(int(q[0]) - x) < 12 and absi(int(q[1]) - y) < 7:
+			if absi(int(q["px"]) - x) < 12 and absi(int(q["py"]) - y) < 7:
 				ok = false
 		if not ok:
 			continue
-		placed.append([x, y, str(names[(hj >> 12) % names.size()]), (hj >> 16) & 1 == 1])
-	placed.sort_custom(func(p, q): return int(p[1]) < int(q[1]))
-	for p in placed:
-		if not pieces.has(p[2]):
-			continue
-		var pc: Dictionary = pieces[p[2]]
-		if bool(pc["ground_shadow"]):
-			_oval(out, O, pc, int(p[0]), int(p[1]), bool(p[3]))
-		else:
-			_near(out, O, p[2], int(p[0]), int(p[1]), bool(p[3]), ox, oy)
-		_piece(out, p[2], int(p[0]), int(p[1]), bool(p[3]))
-		_tufts(out, PX, PX, O, p[2], int(p[0]), int(p[1]), bool(p[3]), _h(int(p[0]) + ox, int(p[1]) + oy, 5))
+		placed.append({"n": str(names[(hj >> 12) % names.size()]), "px": x, "py": y, "x": roundi(float(x) / UP), "y": roundi(float(y) / UP), "f": (hj >> 16) & 1 == 1})
+	placed.sort_custom(func(p, q): return int(p["py"]) < int(q["py"]))
+	return placed
+
+
+## One of a drift's plants painted into the ground, its foot at (cx, cy) of the chunk.
+static func _plant(out: PackedByteArray, O: PackedByteArray, name: String, cx: int, cy: int, flip: bool, ox: int, oy: int) -> void:
+	if not pieces.has(name):
+		return
+	var pc: Dictionary = pieces[name]
+	if bool(pc["ground_shadow"]):
+		_oval(out, O, pc, cx, cy, flip)
+	else:
+		_near(out, O, name, cx, cy, flip, ox, oy)
+	_piece(out, name, cx, cy, flip)
+	_tufts(out, PX, PX, O, name, cx, cy, flip, _h(cx + ox, cy + oy, 5))
 
 
 ## An old thing's shadow (its picture's shadow from the kit) as the ground darkened, on open ground only.

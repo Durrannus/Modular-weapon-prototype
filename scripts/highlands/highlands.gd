@@ -374,16 +374,7 @@ func lay_land() -> void:
 	herd_plan = Herd.take(map)
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
-	# No tree hides whoever stands before what they can take. (By where every chest was dealt, whether it steps aside or
-	# not: a tree that has been off an older world since 154 stays off, and what was built there fits.)
-	WayThrough.clear_view(map, _to_take())
-	# No chest stands half behind something either: a covered one steps aside, and the save keeps where to.
-	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)
-	var also: Array = chests_moved.values()
-	if deep_plan.get("ok", false):               # (nor the boards on the Deep Quarry's shaft)
-		var d: Vector2i = deep_plan["dir"]
-		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
-	WayThrough.clear_view(map, also)
+	_clear_sight(fits)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -408,6 +399,23 @@ func lay_land() -> void:
 	uniques = Uniques.deal(chest_plan, map.spawn, world_seed, world_save.get("uniques") if kept else null, world_save.get("chests") if kept else null, had)
 	Uniques.place(chest_plan, uniques)
 	_laid = map.mark()
+
+
+## The land's last touches, once every place is on it: nothing hides what can be taken, and the Hound Den is cut wider.
+func _clear_sight(fits: bool) -> void:
+	# No tree hides whoever stands before what they can take. (By where every chest was dealt, whether it steps aside or
+	# not: a tree that has been off an older world since 154 stays off, and what was built there fits.)
+	WayThrough.clear_view(map, _to_take())
+	# No chest stands half behind something either: a covered one steps aside, and the save keeps where to.
+	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)
+	var also: Array = chests_moved.values()
+	if deep_plan.get("ok", false):               # (nor the boards on the Deep Quarry's shaft)
+		var d: Vector2i = deep_plan["dir"]
+		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
+	WayThrough.clear_view(map, also)
+	# The Hound Den's mouth is cut last of all, into what rock everybody left round it, so nobody's place moves in an
+	# older world; the save keeps how wide it is.
+	DenPlan.open_mouth(map, den_plan, _den_clear(fits), world_save.get("den_mouth") if fits else null)
 
 
 ## The tiles of what lies or stands on the land for somebody to take.
@@ -514,15 +522,42 @@ func _stash_clear(chest_tiles: Array) -> Array:
 	var out := _spark_clear(chest_tiles)
 	for s in spark_plan.get("spots", []):
 		out.append(s["tile"])
-	var kept = world_save.get("sparks")
-	if kept is Dictionary and kept.get("spots") is Array:
-		for s in kept["spots"]:
-			if s is Array and s.size() >= 2 and (s[0] is float or s[0] is int) and (s[1] is float or s[1] is int):
-				out.append(Vector2i(int(s[0]), int(s[1])))
+	out.append_array(_saved_sparks())
 	for n in mite_plan:
 		out.append(n["home"])
 	for t in home_trees:
 		out.append([Vector2(t[1], t[2]) / 16.0, 4.0])
+	return out
+
+
+## Where a saved world's own Forge Sparks lie: tiles.
+func _saved_sparks() -> Array:
+	var kept = world_save.get("sparks")
+	if not (kept is Dictionary and kept.get("spots") is Array):
+		return []
+	return (kept["spots"] as Array).filter(func(s): return s is Array and s.size() >= 2 and (s[0] is float or s[0] is int) and (s[1] is float or s[1] is int)) \
+			.map(func(s): return Vector2i(int(s[0]), int(s[1])))
+
+
+## The rock the Hound Den's mouth leaves alone, besides what is built: a Forge Spark's pocket (every place one
+## could be, and where a saved world has them), a mites' nest and its vein, the rocks a stash is tucked in under. Three
+## tiles stay standing round each.
+func _den_clear(fits: bool) -> Dictionary:
+	var out := _built_on(fits)
+	var round: Array = []                # [tile, how far each way]
+	for s in spark_plan.get("spots", []):
+		round.append([s["tile"], 1 + 3])
+	for t in _saved_sparks() if fits else []:
+		round.append([t, 1 + 3])
+	for n in mite_plan:
+		round.append([n["ore"], Mites.VEIN + 3])
+		round.append([n["home"], 3])
+	for s in stash_plan:
+		round.append([s["tile"], 3])
+	for r in round:
+		for y in range(-r[1], r[1] + 1):
+			for x in range(-r[1], r[1] + 1):
+				out[Vector2i(r[0]) + Vector2i(x, y)] = true
 	return out
 
 
@@ -1293,6 +1328,7 @@ func _world_now() -> Dictionary:
 	world_save["uniques"] = uniques.duplicate()
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
+	world_save["den_mouth"] = DenPlan.data(den_plan)
 	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()

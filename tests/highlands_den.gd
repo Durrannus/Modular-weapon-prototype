@@ -126,21 +126,23 @@ func _run() -> void:
 
 # --- Where everything is put -----------------------------------------------------------------------------
 
-func _reach(m: LandMap, from: Vector2i, box: Rect2i, shut := Vector2i(-999, -999)) -> Dictionary:
+func _reach(m: LandMap, from: Vector2i, box: Rect2i, shut := {}) -> Dictionary:
 	var seen := {from: true}
 	var todo: Array = [from]
 	while not todo.is_empty():
 		var t: Vector2i = todo.pop_back()
 		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var n := t + d
-			if n != shut and not seen.has(n) and box.has_point(n) and m.walkable(n.x, n.y):
+			if not shut.has(n) and not seen.has(n) and box.has_point(n) and m.walkable(n.x, n.y):
 				seen[n] = true
 				todo.append(n)
 	return seen
 
 
 func _plans() -> void:
-	var n := {"ok": 0, "same": 0, "rock": 0, "whole": 0, "sealed": 0, "chest": 0, "chests": 0, "apart": 0, "size": 0, "caches": 0, "open": 0, "far": 0, "mouth": 0}
+	var n := {"ok": 0, "same": 0, "rock": 0, "whole": 0, "sealed": 0, "chest": 0, "chests": 0, "apart": 0, "size": 0, "caches": 0, "open": 0, "far": 0, "mouth": 0,
+			"kept": 0, "cut": 0, "again": 0, "built": 0, "sides": 0}
+	var wides := {}
 	var words := ""
 	for seed_value in SEEDS:
 		var m := WorldGen.make(seed_value)
@@ -164,12 +166,47 @@ func _plans() -> void:
 		n["rock"] += 1 if tiles.all(func(t): return m.kind(t.x, t.y) == LandMap.ROCK and m.veil_at(t.x, t.y) < 0) else 0
 		DenPlan.move_chest(m, plan, chests)
 		DenPlan.stamp(m, plan)
+		# The mouth cut (26 December), the save's own cut again on a fresh land, and round what somebody hung on the rock.
+		var first := {}
+		for t in tiles:
+			first[t] = true
+		var stamped := m.kinds.duplicate()
+		var torch: Vector2i = plan["gap"] + Vector2i(-2, -2)
+		var other := {"ok": true, "used": plan.duplicate(true), "kept": plan.duplicate(true)}
+		DenPlan.open_mouth(m, plan)
+		var wide: Array = plan["wide"]
+		var now := m.kinds.duplicate()
+		n["cut"] += 1 if wide.all(func(t): return stamped[t.y * LandMap.SIZE + t.x] == LandMap.ROCK) else 0
+		tiles = DenPlan.tiles(plan)
+		n["kept"] += 1 if first.keys().all(func(t): return m.kind(t.x, t.y) == LandMap.FLOOR) and tiles.size() == first.size() + wide.size() else 0
+		var cols: Vector2i = plan["cols"]
+		wides[cols.y - cols.x + 1] = int(wides.get(cols.y - cols.x + 1, 0)) + 1
+		var side := true
+		for k in 3:
+			side = side and LandMap.rocky(m.kind(plan["gap"].x + cols.x - 1, plan["gap"].y - k)) and LandMap.rocky(m.kind(plan["gap"].x + cols.y + 1, plan["gap"].y - k))
+			for x in range(cols.x, cols.y + 1):
+				side = side and m.kind(plan["gap"].x + x, plan["gap"].y - k) == LandMap.FLOOR and m.walkable(plan["mouth"].x + x, plan["mouth"].y)
+		n["sides"] += 1 if side else 0
+		m.kinds = stamped.duplicate()
+		DenPlan.open_mouth(m, other["kept"], {}, JSON.parse_string(JSON.stringify(DenPlan.data(plan))))
+		n["again"] += 1 if m.kinds == now and str(DenPlan.data(other["kept"])) == str(DenPlan.data(plan)) else 0
+		m.kinds = stamped.duplicate()
+		var used := {}
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				used[torch + Vector2i(x, y)] = true
+		DenPlan.open_mouth(m, other["used"], used)
+		n["built"] += 1 if used.keys().all(func(t): return m.kind(t.x, t.y) == stamped[t.y * LandMap.SIZE + t.x]) else 0
+		m.kinds = now
 		var box := Rect2i(plan["mouth"] - Vector2i(60, 60), Vector2i(120, 120))
 		var all := _reach(m, plan["mouth"], box)
 		n["whole"] += 1 if tiles.all(func(t): return all.has(t)) else 0
 		# (with the opening shut, nothing in the tunnels can be walked to: they touch nobody else's ground)
-		var outside := _reach(m, plan["mouth"], box, plan["gap"])
-		n["sealed"] += 1 if not tiles.any(func(t): return outside.has(t)) else 0
+		var door := {}
+		for x in range(cols.x, cols.y + 1):
+			door[plan["gap"] + Vector2i(x, 0)] = true
+		var outside := _reach(m, plan["mouth"], box, door)
+		n["sealed"] += 1 if not tiles.any(func(t): return outside.has(t) and t.y < plan["mouth"].y) else 0
 		n["mouth"] += 1 if m.walkable(plan["mouth"].x, plan["mouth"].y) and m.sites["den"]["den_mouth"] == plan["mouth"] else 0
 		var own: Array = chests.filter(func(c): return int(c.get("pocket", -1)) == int(m.sites["den"]["pocket"]) and str(c.get("kind", "")) == "site")
 		n["chest"] += 1 if own.size() == 1 and (plan["deep"] as Rect2i).has_point(own[0]["tile"]) and own[0]["tile"] != plan["remains"] else 0
@@ -182,6 +219,10 @@ func _plans() -> void:
 	_check(n["rock"] == n["ok"], "they are cut out of plain rock only, never a hidden room or somebody else's place")
 	_check(n["whole"] == n["ok"], "every tile of them can be walked to from the mouth")
 	_check(n["sealed"] == n["ok"], "and only through the mouth")
+	_check(n["cut"] == n["ok"] and n["kept"] == n["ok"], "the opening is cut out of plain rock, and every tile of the first tunnels is still floor")
+	_check(n["sides"] == n["ok"], "its opening is clear floor four deep between solid rock, level with the ground before it (tiles wide, and on how many lands: %s)" % str(wides))
+	_check(n["again"] == n["ok"], "a world's save opens it just as wide again")
+	_check(n["built"] == n["ok"], "the rock somebody has hung or built something on is left standing")
 	_check(n["mouth"] == n["ok"], "the mouth stands on open ground, and the snow is told where it is")
 	_check(n["chest"] == n["ok"] and n["chests"] == n["ok"], "the Den's chest stands in the deepest chamber, and no chest changed its number")
 	_check(n["apart"] == n["ok"] and n["size"] == n["ok"], "the three chambers are apart, a fair walk in")
@@ -211,9 +252,25 @@ func _inside() -> void:
 	var got := await _until(func(): return d.in_tunnels(p.global_position) and p.global_position.y < foot.y - 40.0, 180)
 	p.input.move = Vector2.ZERO
 	_check(got >= 0, "you walk straight in through it")
-	_stand(p, foot + Vector2(0, -30))
+	_stand(p, foot + Vector2(0, -20))
 	await _frames(30)
-	_check(d.mouth.modulate.a < 0.4, "and it is seen through while you stand behind it (%.2f)" % d.mouth.modulate.a)
+	_check(is_equal_approx(d.mouth.modulate.a, 1.0), "it stays solid while you walk in under it")
+	_stand(p, foot + Vector2(0, -74))
+	await _frames(30)
+	_check(d.mouth.modulate.a < 0.6, "and thins only while its brow would hide you (%.2f)" % d.mouth.modulate.a)
+	# Its sides stop you: from before it and from inside, a push at either side goes nowhere.
+	var half := 16.0 * float(d.cols().y - d.cols().x + 1)
+	for way: float in [-1.0, 1.0]:
+		_stand(p, foot + Vector2(way * (half + 18.0), 30))
+		p.input.move = Vector2.UP
+		await _frames(50)
+		p.input.move = Vector2.ZERO
+		_check(not d.in_tunnels(p.global_position) and p.global_position.y + 14.0 > foot.y - 20.0, "the rock beside it on the %s stops you" % ("left" if way < 0.0 else "right"))
+		_stand(p, foot + Vector2(0, -30))
+		p.input.move = Vector2(way, 0)
+		await _frames(50)
+		p.input.move = Vector2.ZERO
+		_check(absf(p.global_position.x - foot.x) < half, "and so does its side from within")
 	# The sleepers.
 	_stand(p, foot + Vector2(0, -30))
 	await _until(func(): return g.foes.packs.get(int(d.groups["mid"])) != null, 120)
@@ -464,6 +521,8 @@ func _saved() -> void:
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "age": 12.0})
 	await _frames(8)
+	var saved: Dictionary = g._world_now()
+	_check(saved.get("den_mouth") == [g.den.cols().x, g.den.cols().y] and not saved.has("den_wide"), "the save keeps how wide its mouth is, and nothing of the tunnels")
 	_check(g.den.ok() and not g.den.searched and not g.den.nib.won and g.den.nib.mode == "hole", "a world saved before the tunnels has them all untouched")
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "den": {"searched": 3, "nib": {"won": "yes", "caches": [4, [1], ["a", "b", "dug"]]}}})

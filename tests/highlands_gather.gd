@@ -9,6 +9,7 @@ extends "res://tests/highlands_tools.gd"
 const LandGrow := preload("res://scripts/highlands/land_grow.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
+const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 const SEED := 77
 
 
@@ -17,15 +18,18 @@ func _run() -> void:
 	Painter.load_kit()
 	_items()
 	await _gathering()
+	await _wild()
 	print("%s  gathering heather and flowers: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
 func _items() -> void:
-	var ids := ["heather"] + Tools.FLOWERS
+	var ids := ["heather"] + Tools.FLOWERS + WildPlants.ITEMS
 	for id in ids:
 		_check(Bag.ORDER.has(id) and Bag.NAMES.has(id) and Bag.TEXTS.has(id) and Bag.stack_of(id) == 99, "%s is a material that stacks to 99 (%s)" % [id, Bag.name_of(id)])
 		_check(ItemArt.size("item_" + id) == Vector2(16, 16) and ItemArt.size("drop_" + id) == Vector2(12, 12), "%s has the Art builder's inventory and ground pictures" % id)
+	for id in WildPlants.ITEMS:
+		_check(ItemArt.icon(id) != null and str(Bag.TEXTS[id]).contains("for later"), "%s has an icon, and says it is for later (\"%s\")" % [id, Bag.TEXTS[id]])
 	for k in 6:
 		_check(Tools.flower_of("flower_%d" % k) == Tools.FLOWERS[k] and Painter.things.has("flower_%d" % k), "flower_%d in the beds gives %s" % [k, Tools.FLOWERS[k]])
 	for kind in ["heath", "flower"]:
@@ -165,5 +169,71 @@ func _gathering() -> void:
 			pad_buttons.append((e as InputEventJoypadMotion).axis)
 	_check(pad_buttons == [JOY_BUTTON_X, JOY_AXIS_TRIGGER_RIGHT] and not InputMap.has_action("work"),
 		"on a controller the attack button gathers with a tool in the hand (there is no work button any more)")
+	g.queue_free()
+	await _frames(3)
+
+
+## The moor's small plants (26 December; Darren: "we should be able to dig up the mushrooms and thistles etc for
+## ingredients later if not used now"): each of the five is found where it is painted, gathered with one blow, painted out
+## of the ground, kept by the save, and back after a day and a night.
+func _wild() -> void:
+	var g = _game(SEED)
+	await _frames(5)
+	var p = g.players[0]
+	var tools = g.tools
+	var m: LandMap = g.map
+	g.foes.on = false
+	var spots := {}                     # an item -> [the plant, where to stand]
+	var many := {}
+	for j in range(m.region.position.y, m.region.end.y, 6):
+		for i in range(m.region.position.x, m.region.end.x, 6):
+			for w in WildPlants.near(m, Vector2(i + 3, j + 3) * TILE, 3.0 * TILE):
+				many[w["item"]] = int(many.get(w["item"], 0)) + 1
+				if spots.has(w["item"]):
+					continue
+				var stand := Vector2(float(w["x"]), float(w["y"])) * 2.0 + Vector2(-26.0, -4.0)
+				var t := Vector2i((stand / TILE).floor())
+				var alone: bool = tools.plants_near(stand).filter(func(q): return Vector2(int(q["x"]) - int(w["x"]), int(q["y"]) - int(w["y"])).length() < 16.0).size() == 1
+				if m.walkable(t.x, t.y) and m.kind(t.x, t.y) != LandMap.WATER and _clear(m, stand) and alone:
+					spots[w["item"]] = [w, stand]
+	print("  (seed %d has about: %s)" % [SEED, many])
+	for item in WildPlants.ITEMS:
+		_check(spots.has(item), "%s grows on this land with room to stand beside it" % item)
+	_check(int(many.get("thistle", 0)) > 20 and int(many.get("toadstool", 0)) > 5, "thistles and toadstools are easy to come by")
+	await _slot(p, 3)
+	for item in spots:
+		var w: Dictionary = spots[item][0]
+		p.global_position = spots[item][1]
+		g.rig.snap()
+		await _frames(4)
+		g.land.settle()
+		var foot := Vector2(float(w["x"]), float(w["y"]))
+		var found := {}
+		for turn in 24:
+			p.input.stick_aim = Vector2.RIGHT.rotated(TAU * float(turn) / 24.0)
+			found = tools.find(p, tools.hands[0], p.input.stick_aim)
+			if found.has("plant") and int(found["plant"]["x"]) == int(w["x"]) and int(found["plant"]["y"]) == int(w["y"]):
+				break
+		_check(found.has("plant") and found["plant"]["item"] == item and int(found["plant"]["x"]) == int(w["x"]), "aiming at it finds the %s" % item)
+		await _frames(2)
+		var c := Vector2i(foot / float(LandMap.CHUNK * LandMap.TILE_PX))
+		var whole := Painter.paint(m, c.x, c.y).get_data()
+		var had: int = tools.bag_of(0).count(item)
+		await _work(p, 1)
+		_check(tools.bag_of(0).count(item) == had + 1 and m.is_picked(int(w["x"]), int(w["y"])), "one blow gathers it: one %s in the inventory" % item)
+		var bare := Painter.paint(m, c.x, c.y).get_data()
+		_check(bare != whole, "and it is gone from the ground")
+		var again: LandMap = load("res://scripts/highlands/world_gen.gd").make(SEED)
+		again.apply_changes(m.changes())
+		_check(again.is_picked(int(w["x"]), int(w["y"])), "a world opened from its save still has it gathered")
+		m.age += Tools.REGROW + 1.0
+		tools.grow_back()
+		_check(not m.is_picked(int(w["x"]), int(w["y"])) and Painter.paint(m, c.x, c.y).get_data() == whole, "a day and a night later it stands there again")
+	# Nothing to pull up where somebody has laid a floor.
+	if spots.has("thistle"):
+		var w: Dictionary = spots["thistle"][0]
+		var t := Vector2i(int(w["x"]) / LandMap.TILE_PX, int(w["y"]) / LandMap.TILE_PX)
+		m.laid[t.y * LandMap.SIZE + t.x] = "floor_plank"
+		_check(not tools.plants_near(spots["thistle"][1]).any(func(q): return int(q["x"]) == int(w["x"]) and int(q["y"]) == int(w["y"])), "one that a laid floor lies over cannot be gathered")
 	g.queue_free()
 	await _frames(3)

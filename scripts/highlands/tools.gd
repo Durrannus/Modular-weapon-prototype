@@ -62,6 +62,7 @@ const Plain := preload("res://scripts/ui/plain.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const BuildPieces := preload("res://scripts/highlands/build_pieces.gd")
 const PutMove := preload("res://scripts/highlands/put_move.gd")
+const WildPlants := preload("res://scripts/highlands/wild_plants.gd")
 
 const UNIT := Art.PIXEL
 const TILE := 16.0 * UNIT
@@ -191,6 +192,9 @@ var _ore_look := 0.0
 const FLOWER_COL := {"harebell": ["4a6aa8", "8aa8d8"], "yarrow": ["dcd6b0", "f6f0d4"], "thrift": ["b44a90", "e48ac0"], "tormentil": ["f0b030", "fcd858"],
 	"scabious": ["2a3a6a", "4a6aa8"], "eyebright": ["a8ae98", "f6f0d4"]}
 const STEM_COL := ["2c3a2a", "465a34", "3c5232"]
+## And the small plants' (wild_plants.gd), from their painted pictures.
+const WILD_COL := {"thistle": ["8a4a9c", "a868b8", "4c6440", "5e744c"], "toadstool": ["8a5434", "b87a4c", "d09a68", "e0b888"],
+	"bog_cotton": ["c8c4b4", "e8e6da", "f4f2ea", "6c7844"], "bracken": ["4c6440", "5e744c", "8a5230", "a8683c"], "reeds": ["1e4430", "2e5c3c", "4a7a4a"]}
 
 ## Colours for the chips (the art's own ramps).
 const ITEM_COL := {"stone": Color("8ba688"), "granite": Color("615e6c"), "wood": Color("b87644"), "tin_ore": Color("dcd6b0"), "copper_ore": Color("cf8a48")}
@@ -915,18 +919,6 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 							best_d = d
 							break
 						d += 3.0
-	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
-	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
-	# of digging it).
-	for g in (plants_near(from) if best.is_empty() else []):
-		var box := plant_box(g)
-		var d := 6.0
-		while d < best_d:
-			if box.has_point(from + dir * d):
-				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
-				best_d = d
-				break
-			d += 3.0
 	# What is not the land's own (Pip's cage): any tool strikes it. (A chest only the pickaxe: version 97.)
 	for e in extras:
 		if e.has("tool") and str(e["tool"]) != tool:
@@ -941,11 +933,23 @@ func find(p, h: Hand, dir: Vector2) -> Dictionary:
 				best_d = d
 				break
 			d += 3.0
+	# What grows (version 84): whichever tool is picked, the work button gathers a heather bush or a flower by hand,
+	# when the tool has nothing of its own to work in reach (so heather at the foot of the rock never gets in the way
+	# of digging it, nor a thistle of breaking Pip's cage).
+	for g in (plants_near(from) if best.is_empty() else []):
+		var box := plant_box(g)
+		var d := 6.0
+		while d < best_d:
+			if box.has_point(from + dir * d):
+				best = {"plant": g, "class": g["class"], "at": from + dir * (d + 4.0)}
+				best_d = d
+				break
+			d += 3.0
 	return best
 
 
 ## The heather bushes and flowers that can be gathered near `from` (world units): [{n, x, y (its foot, art pixels),
-## class: "heather" or "flower", item}]. Not one already gathered, nor a flower under the snow (none shows there).
+## class: "heather", "flower", "moss" or "wild", item}]. Not one already gathered, nor a flower under the snow (none shows there).
 func plants_near(from: Vector2) -> Array:
 	var out: Array = []
 	var cx := floori(from.x / CHUNK)
@@ -968,6 +972,7 @@ func plants_near(from: Vector2) -> Array:
 				out.append({"n": str(cl[2]), "x": x, "y": y, "class": "flower", "item": flower_of(str(cl[2]))})
 	if game != null and "brews" in game and game.brews != null:
 		out += game.brews.moss_near(from, REACH + 40.0)      # (moor moss: brews.gd)
+		out += WildPlants.near(map, from, REACH + 40.0).filter(func(w): return game.brews.open_ground(w))      # (thistles, toadstools ...)
 	return out
 
 
@@ -980,7 +985,7 @@ static func flower_of(picture: String) -> String:
 static func plant_box(g: Dictionary) -> Rect2:
 	var info: Dictionary = Painter.thing_info(str(g["n"]))
 	var r: Array = info.get("rect", [0, 0, 10, 8])
-	var size := Vector2(float(r[2]), float(r[3])) * UNIT
+	var size: Vector2 = g.get("size", Vector2(float(r[2]), float(r[3]))) * UNIT
 	var foot := Vector2(float(g["x"]), float(g["y"])) * UNIT
 	return Rect2(foot - Vector2(size.x * 0.5 + 4.0, size.y + 12.0), size + Vector2(8.0, 16.0))
 
@@ -1462,6 +1467,8 @@ func _cols(what: String) -> Array:
 			return [Color("8f4f38"), Color("b87644"), Color("b87644"), Color("dca25c"), Color("dca25c"), Color("2a7f70")]
 		"heather":      # (the art's heath ramp, and its stems)
 			return [Color("461a5e"), Color("6c2a86"), Color("9446aa"), Color("9446aa"), Color(STEM_COL[0]), Color(STEM_COL[1])]
+	if WILD_COL.has(what):
+		return WILD_COL[what].map(func(c): return Color(c))
 	if FLOWER_COL.has(what):
 		var out: Array = []
 		for c in FLOWER_COL[what] + FLOWER_COL[what] + STEM_COL:

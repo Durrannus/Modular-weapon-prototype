@@ -252,7 +252,7 @@ Game code must follow these rules, or the two games drift apart:
 | Third active rune | R | B |
 | Use (crate, rune, forge, talk) | E or F | A or Y, when the prompt shows (in the Highlands with enemies after you, only Y: version 138) |
 | The Highlands: use what is in your hand (version 96): the weapon swings, a tool works what you aim at (hold to keep working), the potion is drunk. The button is drawn under the picked slot | Left click | X or right trigger |
-| The Highlands: gather a heather bush or a flower (version 84): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
+| The Highlands: gather a heather bush or a flower (version 84), a thistle, toadstools, bog cotton, bracken or reeds (version 166): aim at it with any tool in your hand and use it, once a plant | Left click | X or right trigger |
 | The Highlands: pick the next slot of the equipment bar with something in it, or the one before | C or the mouse wheel down; the wheel up | Select or d-pad right; d-pad left |
 | The Highlands: put the weapon in your hand, or go back to the tool you last had (version 96) | 1; the tool's number | D-pad up; d-pad down |
 | The Highlands: use the smelter, the workbench or the anvil by the cave mouth (version 86) | E, when the prompt shows | A (Y with enemies after you: version 138) |
@@ -676,6 +676,28 @@ Darren, 26 December, to the first three steps of the code review (https://claude
 
 **Ten functions nothing called are gone**, and one more that only one of them used. Nothing in play changes: a fight from the same seed ends the same as on version 165, blow for blow.
 
+## The map, plants to gather, a real mouth for the Hound Den, and the blood altar's ring (the places builder, 26 December, for version 166)
+
+Four of Darren's test notes of 26 December.
+
+**The map** ("map names too big cant see under them, and mark locations on map like the keepers watchpost with an icon when the player finds it, they can hover the icon to see what it is"). No place's name is written over the land any more. A place you have found has a small icon; its name shows when the mouse is over it, or when it is under the cross that a controller moves about the map.
+
+**Plants to gather** ("we should be able to dig up the mushrooms and thistles etc for ingredients later if not used now"). Thistles, toadstools, bog cotton, bracken and reeds are picked like heather and flowers, with any tool, and grow back the same way. Nothing is made with them yet, and each says so. Gorse and juniper are left alone.
+
+**The Hound Den's mouth** ("the hound den cave mouth we just phase through it, and it has stairs going down which isnt proper"). The mouth is an opening in the rock, level with the snow, two or three tiles wide with solid sides, and there are no stairs: you walk in. Older worlds get it too; rock where somebody has built stays rock. Its inside is as it was: Darren wants it to be "like a wee maze kinda where there's different patches", and that comes on its own.
+
+**The blood altar** ("the blood altar needs a ring around it on the floor and the enemies must die in there to count. also needs more visual appeal around it as looks bare, same with the walk to it make it feel like a blood ritual and sinister").
+
+- **The ring.** Old black slabs lie round the altar, about eleven tiles by seven, with a channel cut round them and seven basins in it. Every enemy of the three waves that dies inside the channel feeds the altar, and the channel fills with dark blood, a basin and then the stretch on from it, fourteen in all. It is never the bright red of a danger mark.
+- **Killed outside it, it does not count**, the screen says why, and another of the same kind comes in its place after 2.5 seconds, so nobody gets stuck. The one in its place leaves nothing, and the world's save remembers whose loot was had (`fault` > `spent`), so it cannot be done over and over for loot.
+- **Slingers and the shaman come into the ring** and do not back off out of it, so they can be killed there.
+- **The altar** stands on a step now, with horns, skulls and candles. Black stones with signs cut in them stand round the ring. A trail of dragged blood leads to it from the rockfall between stakes with skulls and rags, over ground where the grass has died back. The candles give light after dark.
+- Every land with a Fault gets it, older worlds too: what fell before still counts.
+
+**Stand-in pictures:** all of it, the map's icons too, until proper art can be made (3 January).
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how wide the Den's mouth is; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (10%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
+
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
 The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
@@ -1014,7 +1036,7 @@ Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the lo
 
 ## Version 166 in short: Darren's test of 26 December
 
-Darren played for half an hour on 26 December, wrote down 22 things, and ended: *"fix theses"*. This part has the ones about menus, chests, moving and digging. ("Darren's test of 165" above has the night, the animals and the enemies.)
+Darren played for half an hour on 26 December, wrote down 22 things, and ended: *"fix theses"*. This part has the ones about menus, chests, moving and digging. ("Darren's test of 165" above has the night, the animals and the enemies; "The map, plants to gather..." has the altar, the Den and the map.)
 
 **Chests**
 
@@ -1053,6 +1075,13 @@ Darren played for half an hour on 26 December, wrote down 22 things, and ended: 
 - **One hound in four leaves a fang,** and an elite always does.
 - **Pip says his first words out loud** when you break his cage.
 - **The role trees are four standing stones,** with the perks set in them. You can read them before the smith has his journal. (A stand-in until the banners have proper art.)
+
+**The land and the map** (all four have a part of their own above; every new picture is a stand-in)
+
+- **The blood altar has a ring on the floor,** and only what dies inside it counts. Dark blood runs round its channel as they fall. The altar and the walk up to it are skulls, candles, black stones and dragged blood now.
+- **The Hound Den's mouth is an opening in the rock, level with the snow,** with solid sides and no stairs. Its inside is still the old one: the small maze Darren asked for comes in a version of its own.
+- **Thistles, toadstools, bog cotton, bracken and reeds can be picked,** with any tool. Nothing is made with them yet.
+- **No names lie over the whole map.** A place you have found has a small icon, and its name shows when you point at it.
 
 **What is Claude's here** (also under "Choices made here that nobody has confirmed"): that a hit shuts a chest (it did online already), and what else does; what waits until it is shut (a line at the top, the smith's words, a card); every number in the table; what the numbers on the cards are measured against; that the smith leaves out what would come out weaker.
 
@@ -4289,6 +4318,8 @@ These are Claude's, and Darren can overturn any of them.
 **The role trees as four standing stones (version 166).** Darren's: this layout, for now, until the banners have proper art. Claude's: that they can be read before the smith has his journal, the tree growing up, the lights coming up and fading over half a second, no line of words when a perk is learnt, every word on the screen that was not there before.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
+
+**The map's icons, plants to gather, the Hound Den's mouth and the blood altar's ring (for version 166).** Darren's: smaller or no names and an icon for each place found, its name when pointed at; mushrooms and thistles to gather; a real, level cave mouth; a ring on the altar's floor that enemies must die in to count, and a sinister look there and on the walk. Claude's: the icons; the five plants and their words; how wide the Den's mouth is; another enemy in place of one killed outside the ring, after 2.5 seconds and without loot; the ring's size (about eleven tiles by seven); slingers and shamans held inside it; the channel filling in fourteen stretches; the horns, stones, stakes, blood trail and candles.
 
 **The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 

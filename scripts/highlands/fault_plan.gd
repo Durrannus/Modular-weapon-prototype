@@ -28,6 +28,10 @@ const BESIDE := 2                    # rock kept between it and anything else
 const TURN_FROM := 0.5               # the crack is left no sooner than this share of the way, so the fall is always before it
 const SEAM := 36                     # tiles of copper in the cavern's walls
 const RING := 4                      # rock round the cavern nobody digs, this many tiles deep
+## THE RITE (26 December, Darren: "the blood altar needs a ring around it on the floor and the enemies must die in there
+## to count ... same with the walk to it make it feel like a blood ritual and sinister").
+const RING_HALF := [Vector2(5.3, 3.5), Vector2(4.25, 2.8)]     # half the channel cut round the altar (tiles): the first that fits (make_fault.py RING)
+const WALK := 34                     # the last stretch of the way in that is dressed (tiles)
 const LAMPS := 7                      # the crystals that give light: every one but the smallest
 
 
@@ -393,24 +397,7 @@ static func _furnish(map: LandMap, plan: Dictionary, room: Dictionary, cave: Dic
 		if rng.randf() < 0.02 + 0.07 * s and not glints.any(func(o): return Vector2(o["tile"]).distance_to(Vector2(t)) < 3.0):
 			glints.append({"tile": t, "k": rng.randi_range(0, 2)})
 	plan["glints"] = glints
-	# Stones rolled out of the rockfall at both its ends, so that it is seen for what it is: heaps against it, fewer
-	# further off. (Dice of their own.)
-	var roll := RandomNumberGenerator.new()
-	roll.seed = hash([map.seed_value, "the Fault's fallen stones"])
-	var spill: Array = []
-	for t: Vector2i in row:
-		if t in plan["shut"] or t in plan["fall"] or not (plan["crack"] as Dictionary).has(t):
-			continue
-		var off := 99.0
-		for o: Vector2i in plan["fall"]:
-			off = minf(off, Vector2(o).distance_to(Vector2(t)))
-		if off < 1.2 and roll.randf() < 0.8:
-			spill.append({"tile": t, "k": spill.size() % 2, "off": Vector2(roll.randf_range(-0.2, 0.2), roll.randf_range(-0.3, 0.2))})
-		elif off < 2.3 and roll.randf() < 0.6:
-			spill.append({"tile": t, "k": 2, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
-		elif off < 4.3 and roll.randf() < 0.25:
-			spill.append({"tile": t, "k": 3, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
-	plan["spill"] = spill
+	_roll_stones(map, plan, row)
 	# The rock nobody digs: everything round the cavern and the way up to it but the seam, and what is
 	# rock only until the door opens, in rows.
 	var ring := {}
@@ -435,6 +422,225 @@ static func _furnish(map: LandMap, plan: Dictionary, room: Dictionary, cave: Dic
 		else:
 			keeps.append(Rect2i(n, Vector2i(1, 1)))
 	plan["keeps"] = keeps
+	_rite(map, plan)
+
+
+## Stones rolled out of the rockfall at both its ends, so that it is seen for what it is: heaps against it, fewer
+## further off. (Dice of their own.)
+static func _roll_stones(map: LandMap, plan: Dictionary, row: Array) -> void:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([map.seed_value, "the Fault's fallen stones"])
+	var spill: Array = []
+	for t: Vector2i in row:
+		if t in plan["shut"] or t in plan["fall"] or not (plan["crack"] as Dictionary).has(t):
+			continue
+		var off := 99.0
+		for o: Vector2i in plan["fall"]:
+			off = minf(off, Vector2(o).distance_to(Vector2(t)))
+		if off < 1.2 and roll.randf() < 0.8:
+			spill.append({"tile": t, "k": spill.size() % 2, "off": Vector2(roll.randf_range(-0.2, 0.2), roll.randf_range(-0.3, 0.2))})
+		elif off < 2.3 and roll.randf() < 0.6:
+			spill.append({"tile": t, "k": 2, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
+		elif off < 4.3 and roll.randf() < 0.25:
+			spill.append({"tile": t, "k": 3, "off": Vector2(roll.randf_range(-0.25, 0.25), roll.randf_range(-0.3, 0.3))})
+	plan["spill"] = spill
+
+
+## The ring round the altar and all that is set about it and along the way in, plan["rite"]: {size (which of RING_HALF),
+## mid (its middle, tiles), stones [{tile, at, k}] and stakes [{tile, at, k}] (they stand, and shut their tile), dead,
+## smears, burnt, slabs and bones [{at, k}] and the trail's drags [{at, d, k}] (they lie), open ([tiles] they may lie on)}. Its own dice; nothing of it is on the land.
+static func _rite(map: LandMap, plan: Dictionary) -> void:
+	var r := Rite.new()
+	r.rng.seed = hash([map.seed_value, "the Fault's rite"])
+	for t in plan["way"]:
+		r.way[t] = true
+	r.mid = Vector2(plan["altar"]) + Vector2(0.5, 0.45)
+	r.front = plan["wall"] + Vector2i(0, 1)
+	r.entrance = plan["entrance"]
+	var size := RING_HALF.size() - 1
+	for k in RING_HALF.size():
+		if range(48).all(func(n): return r.way.has(Vector2i((r.mid + Vector2.from_angle(n * TAU / 48.0) * (RING_HALF[k] as Vector2) * 1.07).floor()))):
+			size = k
+			break
+	r.half = RING_HALF[size]
+	r.out = {"size": size, "mid": r.mid, "stones": [], "stakes": [], "dead": [], "drags": [], "smears": [], "burnt": [], "slabs": [], "bones": []}
+	plan["rite"] = r.out
+	_rite_ground(map, plan, r)
+	r.out["open"] = r.open.keys()
+	# (in this order: they share the dice)
+	_rite_stones(r)
+	_rite_burnt(r)
+	_rite_walk(r)
+	_rite_blood(r)
+	_rite_edge(r)
+
+
+## What `_rite` works with: its dice, the ring, the ground and what has been laid on it so far.
+class Rite:
+	var rng := RandomNumberGenerator.new()
+	var way := {}                    # the altar ground's tiles
+	var open := {}                   # all the ground you walk on from the rockfall to the door
+	var line: Array = []             # the way along it, nearest the altar first
+	var mid := Vector2.ZERO          # the ring's middle ...
+	var half := Vector2.ONE          # ... and half its size (tiles)
+	var front := Vector2i.ZERO       # the tile before the door
+	var entrance := Vector2i.ZERO    # where the walk comes in
+	var taken := {}                  # tiles something stands on
+	var out := {}                    # what `plan["rite"]` says
+
+
+static func _rite_ground(map: LandMap, plan: Dictionary, r: Rite) -> void:
+	var fall := {}
+	for t in plan["fall"]:
+		fall[t] = true
+	r.open = r.way.duplicate()
+	for t in plan["crack"]:
+		if not fall.has(t) and map.walkable(t.x, t.y) and not t in plan["shut"]:
+			r.open[t] = true
+	for t: Vector2i in plan["from"]:
+		if fall.has(t) or r.line.size() >= WALK * 3:
+			break
+		if r.open.has(t) and (r.line.is_empty() or Vector2(r.line.back()).distance_to(Vector2(t)) >= 1.0):
+			r.line.append(t)
+
+
+## The black stones: round the back and the sides of the ring, outside it, clear of the door and of the way in.
+static func _rite_stones(r: Rite) -> void:
+	var into := (Vector2(r.entrance) + Vector2(0.5, 0.5) - r.mid).angle()
+	var turn := r.rng.randf_range(-0.08, 0.08)
+	for a in [-2.45, -0.69, -2.0, -1.14, 3.05, 0.09, 2.55, 0.59]:
+		var angle := float(a) + turn
+		for far in [1.36, 1.28, 1.44, 1.22]:
+			var at := r.mid + Vector2.from_angle(angle) * r.half * float(far)
+			var t := Vector2i(at.floor())
+			if not r.way.has(t) or not r.way.has(t + Vector2i(0, 1)) or absi(t.x - r.front.x) <= 1 or absf(angle_difference(angle, into)) < 0.42:
+				continue
+			if r.out["stones"].any(func(o): return Vector2(o["at"]).distance_to(at) < 2.3) or not _still_open(r.open, r.taken, t, r.front, r.entrance, r.line):
+				continue
+			r.taken[t] = true
+			r.out["stones"].append({"tile": t, "at": Vector2(t.x + 0.5, t.y + 0.75), "k": r.out["stones"].size() % 2})
+			break
+
+
+## Burnt earth where the ring's edge breaks up.
+static func _rite_burnt(r: Rite) -> void:
+	for n in 7:
+		var at := r.mid + Vector2.from_angle(n * TAU / 7.0 + r.rng.randf_range(-0.3, 0.3)) * r.half * r.rng.randf_range(1.14, 1.3)
+		if _clear_of_rock(r.open, at, Vector2(1.2, 0.8)):
+			r.out["burnt"].append({"at": at, "k": n % 2})
+
+
+## The walk: stakes against its walls, blood dragged down its middle, black slabs that lie closer the nearer the altar.
+static func _rite_walk(r: Rite) -> void:
+	var since := 1.0
+	var bled := 0.0
+	for n in r.line.size():
+		var t: Vector2i = r.line[n]
+		var gone := 1.0 if n == 0 else Vector2(t).distance_to(Vector2(r.line[n - 1]))
+		if gone > 6.0:
+			continue
+		since += gone
+		bled += gone
+		if since >= 4.0 and _rite_stake(r, t):
+			since = r.rng.randf_range(-0.6, 0.6)
+		if bled >= 5.0:
+			bled = r.rng.randf_range(-1.5, 1.0)
+			var at := Vector2(t) + Vector2(0.5 + r.rng.randf_range(-0.5, 0.5), 0.5)
+			var k := 0 if r.rng.randf() < 0.4 else 1
+			if _clear_of_rock(r.open, at, Vector2(0.65, 0.45)):
+				r.out["smears"].append({"at": at, "k": k})
+		if ((Vector2(t) + Vector2(0.5, 0.5) - r.mid) / r.half).length() > 1.35:
+			var near := clampf(1.0 - float(n) / 26.0, 0.0, 1.0)
+			var spot := Vector2(t) + Vector2(0.5 + r.rng.randf_range(-0.8, 0.8), 0.5 + r.rng.randf_range(-0.6, 0.6))
+			if r.rng.randf() < 0.05 + 0.65 * near * near and _clear_of_rock(r.open, spot, Vector2(0.55, 0.4)) and not r.out["slabs"].any(func(o): return Vector2(o["at"]).distance_to(spot) < 1.15):
+				r.out["slabs"].append({"at": spot, "k": r.rng.randi_range(0, 1)})
+			elif r.rng.randf() < 0.16 and _clear_of_rock(r.open, spot, Vector2(0.45, 0.3)):
+				r.out["bones"].append({"at": spot, "k": r.rng.randi_range(0, 2)})
+
+
+## A stake against the wall nearest `t`, if one may stand there.
+static func _rite_stake(r: Rite, t: Vector2i) -> bool:
+	for d: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0)] if r.out["stakes"].size() % 2 == 0 else [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+		var u := t
+		while r.open.has(u + d) and absi(u.x - t.x) + absi(u.y - t.y) < 4:
+			u += d
+		if r.open.has(u + d) or not r.open.has(u - d) or not r.open.has(u - d * 2) or r.taken.has(u) or not r.open.has(u + Vector2i(0, 1)):
+			continue
+		if r.out["stakes"].any(func(o): return Vector2(o["tile"]).distance_to(Vector2(u)) < 3.5) or ((Vector2(u) + Vector2(0.5, 0.5) - r.mid) / r.half).length() < 1.3 or not _still_open(r.open, r.taken, u, r.front, r.entrance, r.line):
+			continue
+		r.taken[u] = true
+		r.out["stakes"].append({"tile": u, "at": Vector2(u.x + 0.5 + d.x * 0.12, u.y + 0.7), "k": r.out["stakes"].size() % 3})
+		return true
+	return false
+
+
+## And whatever was brought here was dragged, all the way to the ring, over ground where nothing thrives any more.
+static func _rite_blood(r: Rite) -> void:
+	var path: Array = []
+	for n in r.line.size():
+		var sum := Vector2.ZERO
+		var most := 0
+		for o in range(maxi(n - 5, 0), mini(n + 6, r.line.size())):
+			if Vector2(r.line[o]).distance_to(Vector2(r.line[n])) < 7.0:
+				sum += Vector2(r.line[o]) + Vector2(0.5, 0.5)
+				most += 1
+		path.append(sum / float(most))
+	var door := Vector2(r.entrance) + Vector2(0.5, 0.5)
+	path.push_front(door)
+	path.push_front(r.mid + ((door - r.mid) / r.half).normalized() * r.half * 0.9)
+	var gone_ := 0.0
+	var laid := 0
+	for n in path.size() - 1:
+		var a: Vector2 = path[n]
+		var b: Vector2 = path[n + 1]
+		var long := a.distance_to(b)
+		if long > 6.0 and n > 1:
+			break
+		while gone_ < long:
+			var at := a.lerp(b, gone_ / long)
+			# (its direction as drawn: the eight the pieces run at)
+			var ahead := b - a if n < 2 else (path[mini(n + 3, path.size() - 1)] as Vector2) - (path[maxi(n - 2, 1)] as Vector2)
+			r.out["drags"].append({"at": at + Vector2(sin(laid * 0.5), cos(laid * 0.7)) * 0.12, "d": posmod(roundi(atan2(ahead.y / 0.8, ahead.x) / (PI / 8.0)), 8), "k": r.rng.randi_range(0, 2)})
+			if laid % 2 == 0:
+				r.out["dead"].append({"at": at + Vector2(r.rng.randf_range(-0.5, 0.5), r.rng.randf_range(-0.3, 0.3)), "k": laid / 2 % 2})
+			laid += 1
+			gone_ += 0.95
+		gone_ -= long
+
+
+## The dead ground and the bones round the ring itself.
+static func _rite_edge(r: Rite) -> void:
+	for n in 14:
+		r.out["dead"].append({"at": r.mid + Vector2.from_angle(n * TAU / 14.0 + r.rng.randf_range(-0.15, 0.15)) * r.half * r.rng.randf_range(1.08, 1.32), "k": n % 2})
+	for n in 5:
+		var at := r.mid + Vector2.from_angle(n * TAU / 5.0 + r.rng.randf_range(-0.5, 0.5)) * r.half * r.rng.randf_range(1.12, 1.4)
+		if _clear_of_rock(r.open, at, Vector2(0.45, 0.4)) and not r.taken.has(Vector2i(at.floor())):
+			r.out["bones"].append({"at": at, "k": n % 3})
+
+
+## Is every part of a thing this big (half its size, in tiles) on open ground?
+static func _clear_of_rock(open: Dictionary, at: Vector2, half: Vector2) -> bool:
+	for y in [-1.0, 0.0, 1.0]:
+		for x in [-1.0, 0.0, 1.0]:
+			if not open.has(Vector2i((at + half * Vector2(x, y)).floor())):
+				return false
+	return true
+
+
+## With something standing on tile t as well, is all the ground that was open still in one piece, but for t itself, and
+## can whatever is a whole tile wide still get by it? (The eight tiles round it: what is open of them hangs together.)
+static func _still_open(open: Dictionary, set_: Dictionary, t: Vector2i, front: Vector2i, into: Vector2i, line: Array) -> bool:
+	if t == front or set_.has(t) or Vector2(t).distance_to(Vector2(into)) < 1.6 or (not line.is_empty() and Vector2(t).distance_to(Vector2(line[0])) < 1.6):
+		return false
+	var round_: Array = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0)]
+	var free: Array = round_.map(func(d): return open.has(t + d) and not set_.has(t + d))
+	var runs := 0
+	for n in 8:
+		if free[n] and not free[(n + 7) % 8]:
+			# (a corner alone is no way through)
+			if n % 2 == 1 or free[(n + 1) % 8]:
+				runs += 1
+	return runs <= 1
 
 
 ## The cavern's chest: a hidden room's loot. `unique`: one of the ten places a unique can lie ("the end of the Fault").

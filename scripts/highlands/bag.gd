@@ -39,7 +39,7 @@ const PACKS := [
 ## What can be carried in stacks so far, in the order the screen lists it.
 const ORDER := ["stone", "wood", "tin_ore", "copper_ore", "tin_bar", "copper_bar", "bronze_bar", "heather", "harebell", "yarrow", "thrift", "tormentil", "scabious",
 	"eyebright", "hide_small", "hide_large", "gut", "goat_horn", "feather", "goat_rug", "passive_blank", "active_blank", "meat", "bone", "shovel", "granite", "bottle", "hound_fang", "wanderer_boots", "feathered_boots",
-	"water_bottle", "hare_foot", "moor_moss"]
+	"water_bottle", "hare_foot", "moor_moss", "thistle", "toadstool", "bog_cotton", "bracken", "reeds"]
 const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_ore": "Copper ore", "tin_bar": "Tin bar", "copper_bar": "Copper bar", "bronze_bar": "Bronze bar",
 	"passive_blank": "Passive blank stone", "active_blank": "Active blank stone", "potion": "Healing potion",
 	"heather": "Heather", "harebell": "Harebell", "yarrow": "Yarrow", "thrift": "Thrift", "tormentil": "Tormentil", "scabious": "Devil's-bit scabious", "eyebright": "Eyebright",
@@ -54,6 +54,8 @@ const NAMES := {"stone": "Stone", "wood": "Wood", "tin_ore": "Tin ore", "copper_
 	# Getting around: granite, and what Pip sells besides.
 	"granite": "Crushed granite", "bottle": "Empty bottle", "hound_fang": "Hound fang", "wanderer_boots": "Wanderer's Boots", "feathered_boots": "Feathered Boots",
 	"cache_map": "Buried-cache map",
+	# The moor's small plants (wild_plants.gd): for later.
+	"thistle": "Thistle", "toadstool": "Toadstool", "bog_cotton": "Bog cotton", "bracken": "Bracken", "reeds": "Reeds",
 	# Potions (brews.gd).
 	"water_bottle": "Bottle of water", "hare_foot": "Hare's foot", "moor_moss": "Moor moss", "brewing_stand": "Brewing stand", "well": "Well",
 	"swiftfoot": "Swiftfoot potion", "ironhide": "Ironhide potion", "mending": "Mending potion", "night_eye": "Night-eye potion"}
@@ -71,6 +73,11 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"harebell": "A flower of the moor. No potion asks for it yet.", "yarrow": "A flower of the moor. No potion asks for it yet.",
 	"thrift": "A flower of the moor. No potion asks for it yet.", "tormentil": "A flower of the moor. No potion asks for it yet.",
 	"scabious": "A flower of the moor. No potion asks for it yet.", "eyebright": "A flower of the moor. No potion asks for it yet.",
+	"thistle": "A spiny head off the open moor. An ingredient for later: nothing is made with it yet.",
+	"toadstool": "Brown caps from the open moor. An ingredient for later: nothing is made with it yet.",
+	"bog_cotton": "White tufts from the water's edge. An ingredient for later: nothing is made with it yet.",
+	"bracken": "Rust-tipped fronds, pulled up by the root. An ingredient for later: nothing is made with it yet.",
+	"reeds": "Cut at the water's edge. An ingredient for later: nothing is made with them yet.",
 	# What the wildlife leaves (version 85).
 	"hide_small": "A rock hare's hide. Pip sews the Hide Pack from them.",
 	"hide_large": "A mountain goat's hide. For Pip's Hide Satchel and goat-hide rug, and light bronze armour.",

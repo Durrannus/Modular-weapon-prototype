@@ -1893,22 +1893,16 @@ func _smoke() -> void:
 	charts.explored.fill(0)
 	charts.reveal(Vector2(charts.map.mouth) * 32.0)
 	_check(not charts.shows(int(st.x), int(st.y)) and charts.shown_tiles().has_point(st), "the whole map takes the smoke in even where nobody has been")
-	var lay: Array = charts.layout()
-	var named: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Smoke")
-	_check(named.size() == 1, "with the word \"Smoke\" by it, until the Roost has been seen")
-	if named.size() == 1:
-		var mark: Vector2 = (lay[0] as Rect2).position + (st - (lay[1] as Rect2).position) * float(lay[2])
-		_check((named[0]["rect"] as Rect2).position.y >= mark.round().y + 4.0, "and a few pixels clear of the mark's spark (the word's top at %.0f, the spark at %.0f; the Overseer, version 59)" % [(named[0]["rect"] as Rect2).position.y, mark.round().y])
-	# Once the Roost is seen its name takes the word's place, as clear of the mark (the Overseer, version 62).
+	var ids := func() -> Array: return charts.pins().map(func(pin): return pin["id"])
+	_check(ids.call().has("smoke") and not ids.call().has("roost"), "pointed at, it says \"Smoke\", until the Roost has been seen")
+	# Once the Roost is seen its icon stands under the smoke, clear of the mark.
 	charts.reveal(folk.smoke_feet())
-	lay = charts.layout()
-	var roost_name: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Slinger Roost")
-	var words: Array = charts.name_spots(lay[0], lay[1], lay[2]).filter(func(n): return str(n["text"]) == "Smoke")
-	_check(charts.shows(int(st.x), int(st.y)) and roost_name.size() == 1 and words.is_empty(), "once the Roost has been seen its name is by the smoke, not the word \"Smoke\"")
-	if roost_name.size() == 1:
+	var lay: Array = charts.layout()
+	var roost: Array = charts.pins().filter(func(pin): return pin["id"] == "roost")
+	_check(charts.shows(int(st.x), int(st.y)) and roost.size() == 1 and not ids.call().has("smoke"), "once the Roost has been seen its icon is there, not the word \"Smoke\"")
+	if roost.size() == 1:
 		var mark: Vector2 = ((lay[0] as Rect2).position + (st - (lay[1] as Rect2).position) * float(lay[2])).round()
-		var r: Rect2 = roost_name[0]["rect"]
-		_check(r.position.y >= mark.y + 4.0 and not r.intersects(Rect2(mark + Vector2(-4, -17), Vector2(8, 19))), "and \"Slinger Roost\" is as clear of the mark as the word was (its top at %.0f, the spark at %.0f; the Overseer, version 62)" % [r.position.y, mark.y])
+		_check(roost[0]["at"].y - 8.0 >= mark.y - 1.0 and absf(roost[0]["at"].x - mark.x) <= 9.0, "and the smoke goes up from the icon's top (the icon's top at %.0f, the spark at %.0f)" % [roost[0]["at"].y - 8.0, mark.y])
 	charts.explored.fill(0)
 	charts.reveal(Vector2(charts.map.mouth) * 32.0)
 	_put(g, p, start)

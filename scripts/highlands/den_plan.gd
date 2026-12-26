@@ -12,6 +12,11 @@ extends RefCounted
 ## leader lies; a narrower way off to one side ends in the pup's hole. They are cut only out of plain rock with at
 ## least one tile of rock left round them, so they never break into another place.
 ##
+## THE MOUTH (26 December; Darren: "the hound den cave mouth we just phase through it, and it has stairs going down
+## which isnt proper"): `open_mouth` cuts an opening up to three tiles wide and four deep over the old one, once
+## everybody else's place is on the land. Rock that a player hung or built something on stays rock, and the save keeps
+## how wide it is (`data`), so a later game never cuts it otherwise and a guest's land is the host's.
+##
 ## This runs on the thread that lays the land: the map and plain values only, no nodes and no pictures. The same land
 ## always gives the same plan; what looks random comes from the land's number.
 
@@ -30,6 +35,8 @@ const CACHES := 10                  # buried caches on the moor of every land (n
 const CACHE_FROM := 25.0             # ... at least this far from the cave ...
 const CACHE_TO := 150.0              # ... and at most this (tiles)
 const CACHE_APART := 18.0
+const OPENING := [3, 2, 1]           # tiles: how wide the mouth is, the first that fits
+const ARCH := 4                      # its first tiles in have straight sides, for the rock bridged over them
 const BEND := 1.6                    # how much the way wanders (0: straight)
 
 
@@ -225,6 +232,7 @@ static func _from(map: LandMap, mouth: Vector2i, gap: Vector2i, from: Vector2i, 
 		plan["mouth"] = mouth
 		plan["gap"] = gap
 		plan["way"] = way.keys()
+		plan["line"] = line
 		plan["side"] = hole["way"]
 		plan["deep"] = deep
 		plan["mid"] = mid
@@ -400,4 +408,77 @@ static func tiles(plan: Dictionary) -> Array:
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				out[Vector2i(x, y)] = true
+	for t in plan.get("wide", []):
+		out[t] = true
 	return out.keys()
+
+
+# --- The opening -------------------------------------------------------------------------------------------------
+
+## What the world's save keeps of it: [the opening's first column, its last], from the old one's.
+static func data(plan: Dictionary) -> Array:
+	return [int(plan["cols"].x), int(plan["cols"].y)] if plan.has("cols") else []
+
+
+## Cuts the opening. Call it once, when every other place is on the land and before a save's digging is done to it
+## again. `used`: tiles that are somebody's (tile -> true). `kept`: what the save says (`data`), and then nothing is
+## worked out.
+static func open_mouth(map: LandMap, plan: Dictionary, used := {}, kept = null) -> void:
+	if not bool(plan.get("ok", false)):
+		return
+	var cols := Vector2i.ZERO
+	if kept is Array and kept.size() == 2 and (kept[0] is float or kept[0] is int) and (kept[1] is float or kept[1] is int):
+		cols = Vector2i(clampi(int(kept[0]), -2, 0), clampi(int(kept[1]), 0, 2))
+	else:
+		cols = _opening(map, plan, used)
+	plan["cols"] = cols
+	plan["wide"] = []
+	for x in range(cols.x, cols.y + 1):
+		for k in range(-1, ARCH):
+			var t: Vector2i = plan["gap"] + Vector2i(x, -k)
+			if map.kind(t.x, t.y) == LandMap.ROCK:
+				map.set_kind(t.x, t.y, LandMap.FLOOR)
+				plan["wide"].append(t)
+
+
+## May this tile be cut out for the opening (or is it cut already)?
+static func _may(map: LandMap, t: Vector2i, used: Dictionary) -> bool:
+	return map.kind(t.x, t.y) == LandMap.FLOOR or (map.kind(t.x, t.y) == LandMap.ROCK and not map.fixed(t.x, t.y) and map.veil_at(t.x, t.y) < 0 and not map.is_granite(t.x, t.y) and not used.has(t))
+
+
+## The opening: as wide as there is rock to stand on both sides of it, over the old one's tile. Returns its first and
+## last column, from that tile.
+static func _opening(map: LandMap, plan: Dictionary, used: Dictionary) -> Vector2i:
+	for wide: int in OPENING:
+		var best := Vector2i.ZERO
+		var best_s := INF
+		for lo in range(1 - wide, 1):
+			var s := _opening_worth(map, plan["gap"], lo, lo + wide - 1, used)
+			if s < best_s:
+				best_s = s
+				best = Vector2i(lo, lo + wide - 1)
+		if best_s < INF:
+			return best
+	return Vector2i.ZERO
+
+
+## How good an opening from column `lo` to `hi` is: 0 the best, INF if it cannot be.
+static func _opening_worth(map: LandMap, gap: Vector2i, lo: int, hi: int, used: Dictionary) -> float:
+	var s := absf(float(lo + hi)) * 0.4
+	for x in range(lo, hi + 1):
+		for k in ARCH:
+			if not _may(map, gap + Vector2i(x, -k), used):
+				return INF
+		var before := gap + Vector2i(x, 1)
+		if not map.walkable(before.x, before.y):       # (the rock steps forward there: cut back, if there is open ground before that)
+			if not (_may(map, before, used) and map.walkable(before.x, before.y + 1)):
+				return INF
+			s += 1.5
+	for side: int in [-1, 1]:
+		var x := lo - 1 if side < 0 else hi + 1
+		for k in ARCH - 1:
+			if not LandMap.rocky(map.kind(gap.x + x, gap.y - k)):
+				return INF
+			if not LandMap.rocky(map.kind(gap.x + x + side, gap.y - k)):
+				s += 0.3                                 # (rather two tiles of it than one)
+	return s
