@@ -17,7 +17,7 @@ const LootPlan := preload("res://scripts/highlands/loot_plan.gd")
 const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const ChestsAside := preload("res://scripts/highlands/chests_aside.gd")
 
-const SEEDS := [424242, 1, 460260, 12345, 33559]      # (each had something nobody could get at, or a chest half behind something; 66 lands were gone through once)
+const SEEDS := [424242, 1, 460260, 12345, 33559, 31485]      # (each had something nobody could get at, or a chest half behind something; 66 lands were gone through once)
 const TILE := 32.0
 const ROUND := 7                     # tiles looked at each way
 const STEP := 4.0
@@ -60,7 +60,7 @@ func _run() -> void:
 		if s > 0:
 			await _land(s)
 	if seeds == SEEDS or seeds == [0]:
-		_aside()
+		await _aside()
 	print("%d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -168,8 +168,37 @@ func _aside() -> void:
 	_check(again.chests_moved == {id: to + Vector2i(1, 0)} and again.chest_plan.any(func(c): return int(c["id"]) == id and c["tile"] == to + Vector2i(1, 0)), "the save keeps where it went")
 	var walled = _laid({"seed": 424242, "land": WorldGen.GEN, "built": {"walls": [[to.x, to.y, "wood"]]}})
 	_check(walled.chests_moved.has(id) and walled.chests_moved[id] != to, "never onto what somebody built: %s, not %s" % [walled.chests_moved.get(id), to])
-	for g in [fresh, older, again, walled]:
+	var slid: Array = [[to.y * LandMap.SIZE + to.x, LandMap.ROCK]]
+	var rocks = _laid({"seed": 424242, "land": WorldGen.GEN, "filled": slid})
+	var away: Vector2i = rocks.chests_moved.get(id, to)
+	_check(rocks.map.filled.has(int(slid[0][0])) and maxi(absi(away.x - to.x), absi(away.y - to.y)) > 1, "nor under or right beside rock that slid there: %s" % away)
+	for g in [fresh, older, again, walled, rocks]:
 		g.free()
+	# A tree that hid whoever stood at a chest is off the land by where the chest was dealt, also once it has stepped
+	# aside: what somebody has built on the tree's spot since stays there, and no tree stands in it. (Only hidden rooms
+	# have such trees, and their chests stay where they are: this one is told to have gone by its save.)
+	var spot := Vector2i(428, 313)
+	var plain = _laid({"seed": 1, "unsaved": true})
+	var room: int = plain.map.veil_at(428, 310)
+	var there := Vector2i(428, 310)          # (as far from the tree as the room goes)
+	var veil: Dictionary = plain.map.veils[room]
+	for k in veil["tiles"].size():
+		var t := Vector2i(int(veil["tiles"][k]) % LandMap.SIZE, int(veil["tiles"][k]) / LandMap.SIZE)
+		if not LandMap.rocky(int(veil["kinds"][k])) and Vector2(t).distance_to(spot) > Vector2(there).distance_to(spot):
+			there = t
+	plain.free()
+	var g = Highlands.new()
+	g.inputs = [PlayerInput.make("script")]
+	g.world_save = {"seed": 1, "land": WorldGen.GEN, "opened": [room], "built": {"v": 1, "walls": [[spot.x, spot.y, 1]]}, "chests_aside": [[33, there.x, there.y]]}
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	for i in 3:
+		await physics_frame
+	_check(room >= 0 and g.map.walkable(there.x, there.y) and g.chests_moved == {33: there} and g.homes.stands(spot) and not g.homes._stands_on(spot), "a wall where such a tree was made still stands, with no tree in it, once the chest has moved")
+	root.remove_child(g)
+	g.queue_free()
+	await physics_frame
 
 
 func _laid(save: Dictionary):

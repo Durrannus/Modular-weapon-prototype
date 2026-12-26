@@ -374,8 +374,16 @@ func lay_land() -> void:
 	herd_plan = Herd.take(map)
 	spark_plan = SparkPlan.make(map, _spark_clear(chest_tiles))     # (the Forge Sparks' places: read off the land, which it does not change)
 	stash_plan = StashPlan.make(map, chest_plan, spoken + _stash_clear(chest_tiles), DeepPlan.used(world_save, fits) if fits else {}, world_save.get("stashes") if fits else null)     # (last of all, clear of every one of them; the save keeps where they lie)
-	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)     # (no chest half behind something: covered ones step aside, and the save keeps where to)
-	WayThrough.clear_view(map, _to_take())     # (and no tree hides whoever stands before what they can take)
+	# No tree hides whoever stands before what they can take. (By where every chest was dealt, whether it steps aside or
+	# not: a tree that has been off an older world since 154 stays off, and what was built there fits.)
+	WayThrough.clear_view(map, _to_take())
+	# No chest stands half behind something either: a covered one steps aside, and the save keeps where to.
+	chests_moved = ChestsAside.step(map, chest_plan, _own_pieces(), _stood_on(), _built_on(fits), world_save.get("chests_aside") if fits else null)
+	var also: Array = chests_moved.values()
+	if deep_plan.get("ok", false):               # (nor the boards on the Deep Quarry's shaft)
+		var d: Vector2i = deep_plan["dir"]
+		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
+	WayThrough.clear_view(map, also)
 	if not world_save.is_empty() and not new_world:
 		# The land is made again from its number, and then what was dug, mined and felled is done to it again. If
 		# this game makes the land differently from the one that saved it, the old changes would not fit: they are
@@ -462,9 +470,19 @@ func _stood_on() -> Array:
 	return out
 
 
-## The tiles players have built on in a world that was played before (and one round each).
+## The tiles players have built on in a world that was played before, and those where rock has slid down since the land
+## was made (`apply_changes` lays it later), with one round each.
 func _built_on(fits: bool) -> Dictionary:
-	return DeepPlan.used(world_save, false) if fits else {}
+	if not fits:
+		return {}
+	var out: Dictionary = DeepPlan.used(world_save, false)
+	if world_save.get("filled") is Array:
+		for v in world_save["filled"]:
+			if v is Array and v.size() == 2 and (v[0] is int or v[0] is float):
+				for y in range(-1, 2):
+					for x in range(-1, 2):
+						out[Vector2i(int(v[0]) % LandMap.SIZE + x, int(v[0]) / LandMap.SIZE + y)] = true
+	return out
 
 
 ## What the Forge Sparks' pockets keep clear of: the chests, the caches, the Fault's way, the Deep Quarry, the small
