@@ -1051,8 +1051,12 @@ func _do_fault():
 			await _walk(f.altar_at() + Vector2(0, 40), 30.0)
 			await _use(more[0], func(): return f.fighting(), "touch the altar again")
 			continue
-		if not f.living().is_empty():
-			await _fight(func(): return f.living(), 120.0)
+		# (Version 166: only what dies inside the ring counts, so the bot fights only what is in it and waits by the
+		# altar for the rest; slingers and the shaman come in by themselves, the others come after whoever stands there.)
+		var in_ring := func() -> Array:
+			return f.living().filter(func(e): return is_instance_valid(e) and (not f.has_method("inside") or f.inside(e.global_position)))
+		if not in_ring.call().is_empty():
+			await _fight(in_ring, 120.0)
 			if not mid:
 				mid = true
 				_step(true, "the first wave beaten (%d of %d fell)" % [f.fell.size(), f.total()])
@@ -1068,7 +1072,10 @@ func _do_fault():
 		else:
 			await b.pad.frames(30)
 			t += 0.5
-			if b._player().global_position.distance_to(f.altar_at()) > 200.0:
+			var away: bool = b._player().global_position.distance_to(f.altar_at()) > 200.0
+			if f.has_method("inside"):
+				away = not f.inside(b._player().global_position) or b._player().global_position.distance_to(f.altar_at()) > 120.0
+			if away:
 				await _walk(f.altar_at() + Vector2(0, 40), 40.0)
 	await b._until(func(): return f.is_open(), 12.0)
 	if not f.is_open():

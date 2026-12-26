@@ -96,7 +96,7 @@ func run() -> void:
 		ws = ws.filter(func(w): return only_kinds.has(str(w["kind"])))
 	var fs: Array = FOES.duplicate()
 	if not only_foes.is_empty():
-		fs = fs.filter(func(f): return only_foes.has(f))
+		fs = Array(only_foes)          # (any names: a mixed group too)
 	var n := 0
 	for w in ws:
 		for f in fs:
@@ -202,14 +202,18 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	var pack := Pack.new()
 	pack.id = KEY - n_duel
 	var many := int(OS.get_environment("DUEL_PACK")) if OS.has_environment("DUEL_PACK") else 1     # (a pack of this many)
+	var mix := f.split("+")       # (a mixed group: "goblin+slinger+slinger", one of each named)
+	if mix.size() > 1:
+		many = mix.size()
 	var members: Array = []
 	for m in many:
-		members.append([f.trim_suffix("_elite"), f.ends_with("_elite")])
+		var fm: String = mix[m % mix.size()]
+		members.append([fm.trim_suffix("_elite"), fm.ends_with("_elite")])
 	pack.plan = {"what": "duel", "members": members}
 	pack.nav = g.foes.nav
 	pack.reach = 200.0
-	pack.neutral = f.trim_suffix("_elite") in Make.CREATURES
-	var e = Make.make(f)
+	pack.neutral = mix[0].trim_suffix("_elite") in Make.CREATURES
+	var e = Make.make(mix[0])
 	var at := _foe_spot(float(k) * 0.7)
 	pack.home = at
 	e.pack = pack
@@ -220,7 +224,7 @@ func _duel(w: Dictionary, f: String, k: int) -> void:
 	g.foes.world.add_child(e)
 	pack.members.append(e)
 	for m in range(1, many):
-		var e2 = Make.make(f)
+		var e2 = Make.make(mix[m % mix.size()])
 		var at2: Vector2 = _beside(at, float(m) * 2.1)
 		e2.pack = pack
 		e2.nav = g.foes.nav
