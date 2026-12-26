@@ -935,7 +935,7 @@ An AI player went through version 162, fought both bosses in each metal, and not
 - **The forge spirit's little fire is no longer drawn over open menus.** On the Character page and by an open chest it burned on over the page, and looked like a campfire on the land behind. It is back by the bar once the menu is shut. Its place and its look are as they were.
 - **The Character page names your weapon once.** Under the worn pieces it said "Tin Broadsword in hand" a second time. A worn piece, or an empty place, is still named there.
 - **"In your satchel: 3" says "You carry 3" now**, at the smelter, the workbench, the anvil and Pip's shop. The satchel is the accessories' bag and nothing else since Darren's word of 24 December. For armour you break down it names the bars: "You carry 4 tin bars".
-- **Chests no longer stand half hidden behind cairns, boulders or the goblins' cart.** In worlds you already have, a hidden one has moved a step or so. What it holds, and whether you have opened it, is as it was. ("No chest stands half behind something" below.)
+- **Chests no longer stand half hidden behind cairns, boulders or the goblins' cart.** In worlds you already have, a hidden one has moved a step or so (in Cairn Field, which is full of stones, sometimes further). What it holds, and whether you have opened it, is as it was. ("No chest stands half behind something" below.)
 - **No tree hides you at the boards of the Deep Quarry's shaft.** In a few worlds one did.
 - **The Shale Wyrm is harder.** Darren, 23 December: *"remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and *"Same with wyrm"*. On version 162 the AI player won every fight with it in copper and in bronze, so it was too kind. Rattlecrown is as he was.
 
