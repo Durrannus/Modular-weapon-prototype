@@ -313,8 +313,11 @@ func _alone(cx: int, cy: int, at: Vector2) -> bool:
 
 ## Does it still grow there (not gathered, its ground not dug or built over)?
 func _grows(m: Dictionary) -> bool:
-	if map.is_picked(int(m["x"]), int(m["y"])):
-		return false
+	return not map.is_picked(int(m["x"]), int(m["y"])) and open_ground(m)
+
+
+## Is the ground this plant stands on still the moor's own: not laid or built over, nor one of the places' own?
+func open_ground(m: Dictionary) -> bool:
 	var t := Vector2i(int(m["x"]) / LandMap.TILE_PX, int(m["y"]) / LandMap.TILE_PX)
 	for name in ["cairns", "fault", "pages", "stashes"]:      # (nor on the ground those keep for themselves)
 		var place = game.get(name) if game != null else null
