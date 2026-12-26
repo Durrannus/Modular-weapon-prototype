@@ -630,4 +630,8 @@ func holds(t: Vector2i) -> bool:
 func net_state() -> Array:
 	var out: Array = fell.keys()
 	out.sort()
-	return [out, wave, wait_t, gone_t, open_t, spent.keys(), due]
+	var had: Array = spent.keys()
+	had.sort()
+	var next: Array = due.keys()
+	next.sort()
+	return [out, wave, wait_t, gone_t, open_t, had, next.map(func(idx): return [idx, due[idx]])]

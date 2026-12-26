@@ -145,6 +145,11 @@ func _make_mouth() -> void:
 	dark.position = mouth_foot()
 	dark.draws = func(n: Piece) -> void: put(n, "dark_%d" % wide, Vector2.ZERO)
 	world.add_child(dark)
+	var sill := Piece.new()              # (snow blown in over the sill, trodden through in the middle)
+	sill.z_index = -8
+	sill.position = mouth_foot()
+	sill.draws = func(n: Piece) -> void: put(n, "sill_%d" % wide, Vector2.ZERO)
+	world.add_child(sill)
 
 
 ## What lies flat where the hounds sleep.

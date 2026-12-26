@@ -23,6 +23,9 @@ SNOW = [(247, 250, 252, 255), (222, 232, 243, 255), (190, 206, 226, 255), (150, 
 TALL = 78                            # the opening's height in the middle (picture pixels; a player stands 62) ...
 BROW = 36                            # ... the rock over it ...
 JAMB = 46                            # ... and each side of it
+DOWN = 40                            # (room for its feet under the foot line)
+LAID = (210, 220, 234, 255)           # what the snow's light makes the colour of the ground before the mouth
+BAYER = [[(v + 0.5) / 16 for v in row] for row in ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))]
 INK = (24, 20, 26, 255)
 DUST = [(74, 72, 78, 255), (58, 57, 64, 255), (46, 45, 53, 255)]
 BONE = [(225, 214, 186, 255), (191, 177, 148, 255), (139, 124, 105, 255), (92, 80, 74, 255)]
@@ -75,10 +78,12 @@ def wave(seed, n, big):
 
 def mouth(tiles):
     """The way in: rock bridged over an opening `tiles` wide. What is in the opening is left clear, so the land's own
-    floor runs out through it level with the snow. Returns (the rock, the dark in under it, the foot)."""
+    floor runs out through it level with the snow. Its legs run on down past the foot line, over the rock's own face where
+    that comes farther forward and into the snow where it does not, and end in uneven stones with snow blown against
+    them. Returns (the rock, the dark in under it, the snow blown in over the sill, and their feet)."""
     a = tiles * 20.0                                     # (half the opening: its sides stand on the rock's own edges)
-    w, h = int(2 * a) + 2 * JAMB + 16, TALL + BROW + 16
-    cx, ground = w // 2, h - 7
+    w, h = int(2 * a) + 2 * JAMB + 16, TALL + BROW + 16 + DOWN
+    cx, ground = w // 2, h - 7 - DOWN
     face = Image.open(FACE).convert("RGB")
     fp = face.load()
     im = Image.new("RGBA", (w, h))
@@ -100,31 +105,46 @@ def mouth(tiles):
         u = abs(x + 0.5 - cx) / (a + JAMB + 3)
         return 0.0 if u >= 1 else (tall + BROW) * (1 - u ** 2.3) ** (1 / 2.0) + outer[x] + lumps[x // 2 + 7]
 
+    toes = wave(61 + tiles, w, 5.0)
+
+    def toe(x):
+        """How far under the foot line a leg's stones reach here: least by the opening and where it runs into the rock."""
+        t = (abs(x + 0.5 - cx) - a) / JAMB               # (0 by the opening, 1 at its outer edge)
+        if t < -0.1 or t > 1.0:
+            return -99.0
+        stone = ((x + (4 if x < cx else 13)) % 19 - 9) / 9.5             # (stones side by side, a dip between them)
+        round_ = (1 - min(1.0, abs(t - 0.45) / 0.55) ** 2.6) ** 0.5
+        return 4 + (17 if x < cx else 14) * round_ + 3.5 * (1 - stone * stone) ** 0.5 + toes[x] * 0.4
+
     top = [brow(x) for x in range(w)]
     hole = [arch(x) for x in range(w)]
     rnd = random.Random(5)
     for x in range(w):
         for y in range(h):
             up = ground - y                              # (rows over the ground)
-            if up < -2 or up > top[x]:
+            if up < -max(0.0, toe(x)) or up > top[x]:
                 continue
             u = abs(x + 0.5 - cx)
-            if up < hole[x] and u < a + 1.5 + side_in[y] * 0.6:
+            if up < hole[x] and u < a - 3 + side_in[min(y, ground)] * 0.6:
                 continue
-            if up < 1 and rnd.random() < 0.5:
+            if up < 0 and u < a - 2:
                 continue
             out = a + JAMB - 4 + side_out[y] - u         # (its outer sides run into the rock they grow out of)
-            if up < 70 and out < 12 and (x * 7 + y * 5) % 11 > out * 0.95:
+            if up <= 6 and out < 3 + (6 - up) * 0.2:
                 continue
-            split = 60 + ledge[x]                        # (two heights of the painted face, a ledge between them)
+            if 6 < up < 70 and out < 12 and (x * 7 + y * 5) % 11 > out * 0.95:
+                continue
+            split = 42 + ledge[x]                        # (two heights of the painted face, a ledge between them)
             if up < split:
-                r, g, b = fp[(x + 37) % 512, 63 - max(0, min(63, int(up)))]
+                r, g, b = fp[(x + 37) % 512, 63 - max(0, min(63, int(up + 20)))]
             else:
-                r, g, b = fp[(x + 251) % 512, 63 - max(0, min(63, int((up - split) * 0.95 + 2)))]
+                r, g, b = fp[(x + 251) % 512, 63 - max(0, min(63, int((up - split) * 0.86 + 2)))]
             if g > r and g > b + 14:                     # (no summer grass on it)
                 r, g, b = (r + b) // 2, (r + b) // 2 + 3, (r + b) // 2 + 8
             k = 1.06 - 0.16 * (x + 0.5 - cx) / (a + JAMB)      # lit from the left
-            k *= 0.9 + 0.2 * up / (tall + BROW)
+            k *= 0.9 + 0.2 * max(up, 0) / (tall + BROW)
+            if up < 8:                                   # (darker down in the cracks between its lowest stones)
+                k *= 0.74 + 0.26 * min(1.0, (up + max(0.0, toe(x))) / 9.0)
             near = 99.0                                  # how far from the opening: its edge turns in, out of the light
             if up < hole[x] + 14:
                 for d in range(1, 13):
@@ -161,15 +181,28 @@ def mouth(tiles):
             elif deep < thick + 1.5 and thick > 1:
                 px[x, y] = (58, 64, 80, 255)
             else:
-                on = up - (60 + ledge[x])
+                on = up - (42 + ledge[x])
                 if 0 <= on < 3.2 + crust[(x * 3) % w] * 0.5 and up > hole[x] + 6:
                     px[x, y] = SNOW[1 if on > 1.4 else 2]
-        off = (abs(x + 0.5 - cx) - a - 5) / (JAMB - 5.0)         # (0 by the opening, 1 at its outer edge)
-        drift = (3 + 6 * max(0.0, off) ** 0.8 + crust[x] * 0.9) if 0 <= off <= 0.94 else 0.0
-        for y in range(h):
-            up = ground - y
-            if -3 <= up < drift and abs(x + 0.5 - cx) > a + 4 and (up >= 0 or (x + y) % 2):
-                px[x, y] = SNOW[0] if drift - up < 3 else (SNOW[1] if (x + y) % 2 or drift - up < 6 else SNOW[2])
+    # snow blown against its lowest stones: deep in the dips, hardly any where a stone stands out, gone into the
+    # snow before it without an edge
+    lie, thin = wave(71 + tiles, w, 6.0), wave(83 + tiles, w, 4.0)
+    for x in range(w):
+        low_ = toe(x)
+        if low_ < -50 or abs(x + 0.5 - cx) < a + 2:
+            continue
+        near = min(1.0, (abs(x + 0.5 - cx) - a - 2) / 9.0) * min(1.0, max(0.0, (a + JAMB - abs(x + 0.5 - cx)) / 7.0))
+        thick = (6 + lie[x] + 4 * abs((x + (4 if x < cx else 13)) % 19 - 9) / 9.5) * near
+        for up in range(int(-low_) - 9, int(-low_) + 16):
+            y, over = ground - up, up + low_             # (`over`: over the stones' own foot)
+            if not 0 <= y < h or over >= thick:
+                continue
+            dots = BAYER[y % 4][x % 4]
+            if over < -1 and (over + 8 + thin[x] * 0.5) / 7.0 < dots:
+                continue
+            if thick - over < 1.6 and dots > 0.6:
+                continue
+            px[x, y] = SNOW[0] if thick - over < 2.6 and over > 0 else (SNOW[1] if over > thick * 0.35 or dots > 0.55 else LAID)
     # icicles under the brow
     for k in range(3 + tiles * 3):
         x = int(cx - a * 0.8 + 1.6 * a * rnd.random())
@@ -182,8 +215,9 @@ def mouth(tiles):
                     px[x + 1, y0 + i] = SNOW[2]
     # a gnawed bone in each drift, half under
     d = ImageDraw.Draw(im)
-    long_bone(d, 20, ground - 5, 29, ground - 7)
-    long_bone(d, w - 32, ground - 6, w - 24, ground - 4)
+    for x0, x1, fall in ((22, 31, -2), (w - 34, w - 26, 2)):
+        y0 = ground + int(toe((x0 + x1) // 2)) - 4
+        long_bone(d, x0, y0, x1, y0 + fall)
     # the dark in under it: none at the threshold, deep under the brow, and gone again past it
     dark = Image.new("RGBA", (w, h + 60))
     dp = dark.load()
@@ -199,14 +233,31 @@ def mouth(tiles):
                     m *= max(0.0, min(1.0, (a - 2 - u) / 16.0))
                 m += ((x * 5 + y * 3) % 8 - 3.5) / 160.0
                 dp[x, y] = (10, 9, 18, max(0, min(255, int(176 * m)))) if k > 0.02 else (0, 0, 0, 0)
-    return im, dark, [cx, ground], [cx, low]
+    # Snow blown in over the sill, trodden through in the middle: what lies on the floor of the way in and runs out
+    # into the snow before it, so that neither ends in a line.
+    sw, up_most, down = int(2 * a) + 8, 40, 20
+    sill = Image.new("RGBA", (sw, up_most + down))
+    sp = sill.load()
+    far, near_, trod = wave(91 + tiles, sw, 8.0), wave(97 + tiles, sw, 5.0), wave(101 + tiles, up_most + down, 3.5)
+    for x in range(sw):
+        u = abs(x + 0.5 - sw / 2)
+        reach = 9 + 17 * min(1.0, u / a) ** 1.6 + far[x]        # (farther in along the sides)
+        for y in range(up_most + down):
+            up = up_most - y
+            dots = BAYER[y % 4][x % 4]
+            much = min((reach - up) / 9.0, (up + down - 4 + near_[x]) / 9.0)
+            path = 1 - (abs(x + 0.5 - sw / 2 - trod[y]) - 6) / 9.0        # (1 where everybody walks)
+            if much <= dots or path * 1.15 > dots + 0.1:
+                continue
+            sp[x, y] = LAID if much > 0.9 or dots < 0.5 else SNOW[2]
+    return im, dark, sill, [cx, ground], [cx, low], [sw // 2, up_most]
 
 
 def mouths(preview):
     parts = []
     for tiles in (3, 2, 1):
-        im, dark, foot, low = mouth(tiles)
-        parts += [("mouth_%d" % tiles, im, foot), ("dark_%d" % tiles, dark, low)]
+        im, dark, sill, foot, low, at = mouth(tiles)
+        parts += [("mouth_%d" % tiles, im, foot), ("dark_%d" % tiles, dark, low), ("sill_%d" % tiles, sill, at)]
     sheet = Image.new("RGBA", (sum(p[1].width + 1 for p in parts), max(p[1].height for p in parts)))
     book, x = {"note": "STAND-INS by tools/new_art/make_den.py until proper art can be made (3 January 2027).", "pieces": {}}, 0
     for name, im, foot in parts:

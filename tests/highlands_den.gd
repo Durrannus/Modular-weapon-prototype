@@ -17,6 +17,7 @@ const Folk := preload("res://scripts/highlands/folk.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
 const Nib := preload("res://scripts/highlands/nib.gd")
+const Mites := preload("res://scripts/highlands/mites.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
@@ -106,6 +107,7 @@ func _run() -> void:
 	await _frames(2)
 	if only in ["", "plans"]:
 		_plans()
+		_clear_of_others()
 	if only in ["", "inside"]:
 		await _inside()
 	if only in ["", "remains"]:
@@ -234,6 +236,60 @@ func _plans() -> void:
 	_check(n["chest"] == n["ok"] and n["chests"] == n["ok"], "the Den's chest stands in the deepest chamber, and no chest changed its number")
 	_check(n["apart"] == n["ok"] and n["size"] == n["ok"], "the three chambers are apart, a fair walk in")
 	_check(n["caches"] == all_n and n["open"] == all_n and n["far"] == all_n, "ten caches lie buried in the open moor of every land, none near the cave (%d, %d, %d)" % [n["caches"], n["open"], n["far"]])
+
+
+## Cut wider, the tunnels leave three tiles of rock round everything buried or tucked in near them: worked out on whole
+## lands, and in a saved world whose own Forge Spark lies where a chamber would have grown.
+func _clear_of_others() -> void:
+	var lands := 0
+	var clear := 0
+	var words := ""
+	for seed_value in SEEDS:
+		var g = Highlands.new()
+		g.world_seed = seed_value
+		g.begin()
+		g.lay_land()
+		lands += 1
+		var near := _nearest_other(g)
+		clear += 1 if near == "" else 0
+		words += near
+		g.free()
+	_check(clear == lands, "the wider tunnels stay clear of every Forge Spark, mites' nest and stash (%d of %d lands%s)" % [clear, lands, words])
+	var g = Highlands.new()
+	g.world_seed = WORLD
+	g.begin()
+	g.lay_land()
+	var wide: Array = g.den_plan["wide"]
+	var first: Array = DenPlan.tiles(g.den_plan).filter(func(t): return not wide.has(t))
+	g.free()
+	var spot := Vector2i(-1, -1)
+	for t: Vector2i in wide:             # (a pocket of its own in what was rock before they were cut wider)
+		if not first.any(func(f): return maxi(absi(f.x - t.x), absi(f.y - t.y)) < 3) and spot.x < 0:
+			spot = t
+	g = Highlands.new()
+	g.world_seed = WORLD
+	g.world_save = {"seed": WORLD, "land": WorldGen.GEN, "sparks": {"spots": [[spot.x, spot.y, 0]]}}
+	g.begin()
+	g.lay_land()
+	wide = g.den_plan["wide"]
+	_check(spot.x >= 0 and not wide.is_empty() and wide.all(func(t): return maxi(absi(t.x - spot.x), absi(t.y - spot.y)) > 4), "and of the Sparks an older world's save has (one at %s)" % spot)
+	g.free()
+
+
+## What else lies nearer to a tile the tunnels were widened by than it may, in words, or "".
+func _nearest_other(g) -> String:
+	var others: Array = []               # [what, tile, how far each way must stay rock]
+	for s in g.spark_plan["spots"]:
+		others.append(["a Spark", s["tile"], 4])
+	for n in g.mite_plan:
+		others.append(["a nest", n["ore"], Mites.VEIN + 3])
+	for s in g.stash_plan:
+		others.append(["a stash", s["tile"], 3])
+	for t: Vector2i in g.den_plan["wide"]:
+		for o in others:
+			if maxi(absi(t.x - o[1].x), absi(t.y - o[1].y)) <= int(o[2]):
+				return "; %s at %s on %d" % [o[0], o[1], g.world_seed]
+	return ""
 
 
 # --- Who lives there, and the way in --------------------------------------------------------------------------------
