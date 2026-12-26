@@ -6,7 +6,7 @@ Everything here is made to be drawn again properly: it is on the Bible's "needs 
     on a plan and drawn from it, at the floor's own angle, in the approved waystone's pale keeper stone and moss;
   - its paving is the base building set's stone floor (art/watchpost/paving.png is the crop it is cut from), worn away
     at the edges;
-  - the desk, the journal, the cellar's door (shut, open) and the keeper's ghost are drawn here;
+  - the lectern, the journal, the cellar's door (shut, open) and the keeper's ghost are drawn here;
   - the caravan's cart is drawn here and holds the approved lumps of falling scrap (art/scrapyard/new/chunk_<n>.png),
     as they are.
 
@@ -236,36 +236,108 @@ def outline(im):
     return im
 
 
-def desk(book):
-    """The keeper's stone desk: a slab on two blocks. With the journal lying on it, or bare."""
-    W, H = 52, 40
+def lectern(book):
+    """The keeper's stone lectern (Darren, 26 December 2026: "The journal can be on a lectern at the watchtower"): a
+    sloped reading top on a pillar, on a slab sunk into the paving. With the journal lying open on it, or bare. Its slab
+    is as wide and as deep as what stops you (the box the keeper's desk had before it)."""
+    W, H = 54, 58
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    for x in (7, 33):
-        d.rectangle((x, 22, x + 11, 37), fill=STONE[2])
-        d.line((x, 22, x, 37), fill=STONE[4]); d.line((x + 11, 22, x + 11, 37), fill=STONE[1]); d.line((x, 30, x + 11, 30), fill=STONE[0])
-    d.rectangle((19, 22, 32, 34), fill=(16, 17, 22, 255))
-    d.rectangle((3, 4, 48, 18), fill=STONE[4])       # the slab's top
-    d.rectangle((3, 19, 48, 24), fill=STONE[2])      # and its front edge
-    d.line((3, 19, 48, 19), fill=STONE[5]); d.line((3, 24, 48, 24), fill=STONE[0])
-    d.line((3, 4, 48, 4), fill=STONE[5]); d.line((3, 4, 3, 18), fill=STONE[5])
     px = im.load()
-    for y in range(5, 24):
-        for x in range(4, 48):
-            n = h2(x, y, 90)
-            if n > 0.93:
-                px[x, y] = STONE[3 if y < 19 else 1] + (255,)
-            elif n < 0.04:
-                px[x, y] = STONE[6 if y < 19 else 3] + (255,)
-    for x, y in [(40, 5), (39, 6), (39, 7), (38, 8), (37, 9), (37, 10), (36, 11), (36, 12), (35, 13), (35, 14), (34, 15), (34, 16), (34, 17), (34, 18), (33, 19), (33, 20), (33, 21)]:
-        px[x, y] = (40, 45, 53, 255)                 # (a crack across it)
-    for x, y in [(3, 17), (4, 17), (4, 18), (5, 18), (3, 18), (6, 18), (3, 16), (47, 4), (46, 4), (47, 5), (48, 5), (45, 4)]:
-        px[x, y] = MOSS[1] + (255,)
-    for x in (2, 49):
-        px[x, 4] = (0, 0, 0, 0)
+
+    def stone(x0, y0, x1, y1, tone, seed, lit=True):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                t = tone + (1 if lit and (y == y0 or x == x0) else 0) - (1 if x == x1 or y == y1 else 0)
+                n = h2(x, y, seed)
+                px[x, y] = shade(t + (1 if n < 0.04 else (-1 if n > 0.93 else 0))) + (255,)
+
+    # the slab in the floor: its top, then its worn front edge
+    stone(4, 41, 49, 50, 4, 90)
+    stone(4, 51, 49, 54, 2, 91, False)
+    for x in range(4, 50):
+        px[x, 51] = shade(5 if h2(x, 3, 92) > 0.2 else 4) + (255,)
+    # the pillar's shadow on it, then the pillar: a foot, a shaft rounded by its light, a collar under the top
+    for y in range(43, 50):
+        for x in range(18, 42 - abs(y - 46)):
+            px[x, y] = STONE[2 if y < 49 else 3] + (255,)
+    for y in range(24, 43):
+        for i, x in enumerate(range(20, 34)):
+            t = [3, 4, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 1, 1][i]
+            n = h2(x, y, 94)
+            px[x, y] = shade(t - (1 if n > 0.93 else 0) - (2 if y < 28 else 0)) + (255,)
+    for y in range(41, 48):                          # (it spreads to a round foot)
+        more = 1 if y < 43 else (3 if y < 47 else 2)
+        for x in range(20 - more, 34 + more):
+            i = (x - 20 + more) * 14 // (14 + more * 2)
+            t = [4, 5, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1][i] - (1 if y in (42, 47) else 0) - (1 if y > 45 else 0)
+            px[x, y] = shade(t) + (255,)
+    # the watchtower cut into it
+    for x, y in [(25, 31), (27, 31), (29, 31)] + [(x, 32) for x in range(25, 30)] + [(26, y) for y in range(33, 39)] + [(28, y) for y in range(33, 39)] + [(27, 38), (25, 39), (26, 39), (27, 39), (28, 39), (29, 39)]:
+        px[x, y] = (40, 45, 53, 255)
+    # the sloped top, wider at the edge near you, and the ledge that holds a book
+    for y in range(4, 24):
+        in_ = (23 - y) // 6
+        for x in range(6 + in_, 48 - in_):
+            t = 4 + (1 if y == 4 or x == 6 + in_ else 0) - (1 if x == 47 - in_ else 0)
+            n = h2(x, y, 95)
+            px[x, y] = shade(t + (1 if n < 0.04 else (-1 if n > 0.93 else 0))) + (255,)
+    d.line((6, 22, 47, 22), fill=STONE[1])
+    d.line((5, 23, 48, 23), fill=STONE[6]); d.rectangle((5, 24, 48, 25), fill=STONE[3]); d.line((5, 26, 48, 26), fill=STONE[1])
+    for x, y in [(44, 5), (43, 6), (43, 7), (42, 8), (43, 9), (42, 10), (41, 11)]:
+        px[x, y] = (40, 45, 53, 255)                 # (a crack in the corner)
+    # moss where it is damp: the slab's edge and one side of the foot
+    for x in range(4, 50):
+        k = h2(x // 4, 7, 96)
+        if k > 0.52:
+            for y in range(54 - int(k * 5 * h2(x, 8, 97)), 55):
+                px[x, y] = MOSS[1 if h2(x, y, 98) > 0.45 else 0] + (255,)
+    for x, y in [(4, 42), (5, 41), (6, 41), (4, 43), (5, 42), (7, 42), (18, 46), (19, 47), (18, 45), (20, 47), (47, 24), (48, 24), (48, 25), (47, 25), (46, 25)]:
+        px[x, y] = MOSS[1 if (x + y) % 3 else 2] + (255,)
     if book:
-        put_book(im, 14, 6)
-    return outline(im), (26, 37)
+        put_open_book(im)
+    else:                                            # (the dust shows where it lay)
+        for x in range(12, 42):
+            for y in range(8, 21):
+                if (x in (12, 41) or y == 8) and h2(x, y, 99) > 0.35:
+                    px[x, y] = STONE[3] + (255,)
+    im = outline(im)
+    px = im.load()
+    for x in range(3, 51):                           # (it sits in the paving: moss and grit over its front edge, as the walls')
+        k = h2(x // 3, 11, 100)
+        if k > 0.45:
+            px[x, 55] = (MOSS[0] if k > 0.6 else (38, 42, 48)) + (255,)
+        if k > 0.8 and h2(x, 12, 101) > 0.4:
+            px[x, 56] = MOSS[0 if h2(x, 13, 102) > 0.5 else 1] + (255,)
+    return im, (27, 54)
+
+
+def put_open_book(im):
+    """The journal lying open on the lectern: two pale pages with his writing, a drawing of the tower, a red ribbon."""
+    px = im.load()
+    PAGE = [(150, 132, 98), (196, 180, 140), (222, 208, 170), (240, 230, 198)]
+    PEN = (92, 74, 58)
+    for x in range(11, 43):
+        k = abs(x - 26.5) - 0.5                      # 0 at the fold, 15 at the edge
+        top = 6 + (2 if k < 1 else (1 if k < 3 else (0 if k < 11 else 1)))
+        for y in range(top, top + 14):
+            px[x, y] = PAGE[1 if k < 1 else (2 if k < 3 or k > 13 else 3)] + (255,)
+        px[x, top - 1] = INK + (255,)
+        px[x, top + 14] = PAGE[1] + (255,)
+        px[x, top + 15] = PAGE[0] + (255,)
+        px[x, top + 16] = (96, 48, 34, 255)          # (its leather, under the pages)
+    for y in range(7, 23):
+        px[10, y] = (96, 48, 34, 255)
+        px[43, y] = (58, 30, 24, 255)
+    for y, a, b in [(9, 13, 23), (11, 13, 22), (13, 13, 24), (15, 13, 21), (17, 13, 23), (15, 30, 40), (17, 30, 37)]:
+        for x in range(a, b):
+            if h2(x, y, 60) > 0.16:
+                px[x, y] = PEN + (255,)
+    for x, y in [(33, 8), (35, 8), (37, 8), (33, 9), (34, 9), (35, 9), (36, 9), (37, 9), (34, 10), (36, 10), (34, 11), (36, 11), (34, 12), (36, 12), (33, 13), (34, 13), (35, 13), (36, 13), (37, 13)]:
+        px[x, y] = PEN + (255,)
+    for y in range(20, 30):
+        px[26, y] = (150, 44, 40, 255) if y < 29 else (104, 28, 30, 255)
+        px[27, y] = (112, 30, 32, 255)
 
 
 def put_book(im, x, y):
@@ -467,7 +539,7 @@ def main():
         sets.append(("ruin_" + name, im, foot, {"at": list(at)}))
     im, corner = paving()
     sets.append(("paving", im, corner, {}))
-    for name, (im, foot) in [("desk", desk(False)), ("desk_journal", desk(True)), ("door", door(False)), ("door_open", door(True)), ("cart", cart())]:
+    for name, (im, foot) in [("lectern", lectern(False)), ("lectern_journal", lectern(True)), ("door", door(False)), ("door_open", door(True)), ("cart", cart())]:
         sets.append((name, im, foot, {}))
     for name, im, foot in keeper():
         sets.append((name, im, foot, {}))
@@ -507,7 +579,7 @@ def main():
         p = [s for s in sets if s[0] == "paving"][0]
         im.alpha_composite(p[1], (ox - p[2][0], oy - p[2][1]))
         things = [(s[3]["at"][1], s[1], ox + s[3]["at"][0] - s[2][0], oy + s[3]["at"][1] - s[2][1]) for s in sets if "at" in s[3]]
-        dk = [s for s in sets if s[0] == "desk_journal"][0]
+        dk = [s for s in sets if s[0] == "lectern_journal"][0]
         things.append((48, dk[1], ox + 120 - dk[2][0], oy + 48 - dk[2][1]))
         g = [s for s in sets if s[0] == "keeper_front_0"][0]
         things.append((110, g[1], ox + 95 - g[2][0], oy + 100 - g[2][1]))

@@ -8,7 +8,8 @@ extends "res://scripts/highlands/place.gd"
 ##   - THE WORDS on the pages. Nobody is named in them, and none is about the smith: they say what was done and leave
 ##     why it was done open, so they read one way now and the other way once the end is known.
 ##   - finding one shows its words, for everybody. They can be read again in the inventory, where each page is a quest
-##     thing. With enemies about, nothing covers the screen: the page goes in the bag to be read later.
+##     thing. With enemies about, nothing covers the screen: the page goes in the bag to be read later, and the journal's words wait for a quiet moment
+##     (by day it is taken from under a goblin camp's nose).
 ##   - the Fault's page says which way from the cave its writer went to sit down, so the last one can be looked for.
 ##   - they can be found in any order, and one that nobody has any more is back where it lay.
 ##   - with all of them read, the smith takes the pages and feeds them to the forge: REWARD Memory for each player. He
@@ -43,6 +44,7 @@ const SAYS := {
 var plan := {}
 var state := {}                      # a page's name -> "" (lying there), "taken", "given"
 var journal := false                 # has the Watchpost's journal been read?
+var unread := -1                     # who took it with enemies about: its words wait for a quiet moment
 var spots := {}                      # a page's name -> the node it lies in
 var _look := 0.0
 
@@ -141,7 +143,7 @@ func take(i: int, kind: String) -> bool:
 	return true
 
 
-## The Watchpost's journal was taken from its desk (watchpost.gd).
+## The Watchpost's journal was taken from its lectern (watchpost.gd).
 func read_journal(i: int) -> void:
 	if plan.is_empty() or journal:
 		return
@@ -159,11 +161,20 @@ func show_words(i: int, kind: String) -> void:
 			_tell(game.watchpost.SAYS["journal"])      # (whose hand it might be: that is the way on)
 		else:
 			_tell(SAYS["count"] % [read_so_far(), total()])
-	if game.ui == null or game.ui.busy() or (range(players.size()) if not Net.online() else [i]).any(func(k): return game.fight_near(k)):
-		if kind != "journal":
+	if not _quiet(i):
+		if kind == "journal":
+			unread = i
+		else:
 			_tell(SAYS["later"])
 		return
 	game.ui.card(TITLES[kind], words(kind), 0.0, after, i)
+
+
+## May a card cover the screen? Nothing else is up, nobody is being hunted, and the caravan's camp is not close by.
+func _quiet(i: int) -> bool:
+	if game.ui == null or game.ui.busy():
+		return false
+	return not (range(players.size()) if not Net.online() else [i]).any(func(k): return players[k].is_down or game.fight_near(k) or (game.watchpost != null and game.watchpost.camp_near(k)))
 
 
 ## Player i hands the smith what they carry of them. The last one handed over ends it.
@@ -224,6 +235,9 @@ func tick(delta: float) -> void:
 	_look -= delta
 	if _look <= 0.0:
 		_look = 1.0
+		if unread >= 0 and _quiet(unread):
+			show_words(unread, "journal")
+			unread = -1
 		_look_after()
 		_show()
 
@@ -250,7 +264,7 @@ func set_world_data(d) -> void:
 
 ## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`).
 func net_state() -> Array:
-	var out: Array = [journal]
+	var out: Array = [journal, unread]
 	var kinds: Array = state.keys()
 	kinds.sort()
 	for kind in kinds:

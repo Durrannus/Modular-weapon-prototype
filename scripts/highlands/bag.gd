@@ -88,7 +88,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"twice_thread": "Rattlecrown's rings. Hand them in at the forge, and everyone can thread Twice.",
 	"cellar_key": "An old iron key from the Quarry foreman's hook, a watchtower stamped on its bow. A cellar door somewhere wants it.",
 	"keepers_tongs": "Heavy old tongs, black with soot, a keeper's mark on the rivet. The old smith at your cave would want these.",
-	"keeper_journal": "An old journal from the desk in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
+	"keeper_journal": "An old journal from the lectern in the ruined Watchpost. The old smith at your cave might know the hand it is written in.",
 	# The keepers' pages (pages.gd): the words written on them. {way}: PAGE_WAY.
 	"page_gorge": "We rang the bells three nights so that nobody would hear the hammers. By the third morning the forge was asleep. The threads went out by different roads.",
 	"page_fault": "If they ask who put it to sleep, tell them it was us. It is painted on a wall in the Greenwood, robes and all. I am too old for that road. I will sit down in the rocks {way}.",

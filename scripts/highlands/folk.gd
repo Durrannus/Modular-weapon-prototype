@@ -918,15 +918,16 @@ func smith_will_say(id: String) -> void:
 	smith_queue.append(id)
 
 
-## Has nobody found the keeper's journal yet (watchpost.gd)? Without the ruin, has nobody mended the waystone there?
-func _journal_unseen() -> bool:
+## Is there still something at the Watchpost that only shows itself at night: the cellar's door, which nobody has been
+## shown yet (watchpost.gd)? On a land without it, has nobody mended the waystone there?
+func _night_secret() -> bool:
 	var post = game.watchpost if game != null and "watchpost" in game else null
-	return str(post.journal) == "" if post != null and post.ok() else not lit("watchpost")
+	return not post.door_found if post != null and post.ok() and post.has_cellar() else not lit("watchpost")
 
 
 func _tick_smith() -> void:
 	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
-	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _journal_unseen() and _near(smith_at, SMITH_HEARS):
+	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _night_secret() and _near(smith_at, SMITH_HEARS):
 		smith_will_say("smith_watchpost")
 	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
 		return
