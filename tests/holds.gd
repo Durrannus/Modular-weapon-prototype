@@ -324,15 +324,15 @@ func _run() -> void:
 	await _frames(60)
 
 	# --- The new look's body (version 117): Darren's approved animations, the weapon drawn into the frames -------------
-	# (The sprite thread's hand-off, 7 December: "Pass all approved to prototype builder"; HeldArt, art/body/held/.)
+	# (The sprite thread's hand-off, 7 December: "Pass all approved to prototype builder"; HeldArt, art/body/held/held.json; the examples' pictures are in tests/pictures/held/.)
 	var unit := {"tin_blade": ["bronze_broadsword", "tin"], "tin_sabre": ["copper_sabre", "tin"], "copper_falchion": ["copper_sabre", "copper"],
 		"copper_broadsword": ["bronze_broadsword", "copper"], "tin_maul": ["tin_maul", "tin"], "copper_maul": ["copper_warhammer", "copper"],
 		"tin_spiked": ["copper_warhammer", "tin"], "tin_shortbow": ["tin_shortbow", "tin"], "bronze_warbow": ["copper_recurve", "bronze"],
 		"copper_flatbow": ["copper_recurve", "copper"], "tin_apprentice": ["tin_crook", "tin"], "bronze_knot": ["copper_orb", "bronze"],
 		"iron_sabre": ["copper_sabre", "copper"], "cliffstone_limbs": ["copper_recurve", "bronze"],
 		# A rolled found part (version 121) shows its example as it was drawn, whatever its hidden metal: the metal must
-		# not show. (Since the hand track, also version 121, the example is only what is drawn when a part has no cells
-		# or Player.HAND_PARTS is off; it still gives the frames' times, feet and hit column: tests/hand_parts.gd.)
+		# not show. (Since the hand track, also version 121, the example is drawn no more; it still
+		# gives the frames' times, feet and hit column: tests/hand_parts.gd.)
 		"recurve~rare~bronze~0": ["copper_recurve", "copper"], "recurve~common~tin~4": ["copper_recurve", "copper"],
 		"longbow~common~copper~0": ["tin_shortbow", "tin"], "greatbow~epic~bronze~0~wind": ["tin_shortbow", "tin"],
 		"orb~common~tin~0": ["copper_orb", "copper"], "shard~rare~bronze~0": ["tin_crook", "tin"],
@@ -357,17 +357,16 @@ func _run() -> void:
 		for item in book["bodies"][body]:
 			var info: Dictionary = book["bodies"][body][item]
 			for metal in info["sheets"]:
-				var tex := Art.texture("body/held/" + str(info["sheets"][metal]))
+				var tex := Image.load_from_file("res://tests/pictures/held/" + str(info["sheets"][metal]))
 				sheets_ok = sheets_ok and tex != null and tex.get_width() == int(info["cell"][0]) * int(book["cols"]) and tex.get_height() == int(info["cell"][1]) * 6
 				if tex == null:
 					continue
-				var sheet_img := tex.get_image()
 				for r in 3:
 					var d: String = ["south", "east", "north"][r]
 					var low := -1
 					for y in range(int(info["cell"][1]) - 1, -1, -1):
 						for x in int(info["cell"][0]):
-							if sheet_img.get_pixel(x, r * int(info["cell"][1]) + y).a > 0.0:
+							if tex.get_pixel(x, r * int(info["cell"][1]) + y).a > 0.0:
 								low = y
 								break
 						if low >= 0:
@@ -391,7 +390,7 @@ func _run() -> void:
 				var b: Dictionary = p._body_now()
 				var src: Rect2 = b.get("src", Rect2())
 				var cell: Vector2 = h["cell"]
-				_check(b.get("anim", "") == "held" and b["tex"] == h["tex"] and int(src.position.y / cell.y) == int(HeldArt.DIRS[d])
+				_check(b.get("anim", "") == "held" and b.has("layers") and int(src.position.y / cell.y) == int(HeldArt.DIRS[d])
 					and int(src.position.x / cell.x) < HeldArt.FLOW_STAND and ((b["scale"] as Vector2).x < 0.0) == (d == "left")
 					and b["origin"] == h["feet"][HeldArt.dir_name(d)],
 					"%s with a %s facing %s: standing, %s" % [who, kind, d, "the right-facing frames mirrored" if d == "left" else "as drawn"])

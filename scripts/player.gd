@@ -307,13 +307,6 @@ var step_ready := true
 ## so blows come as often and do as much a second; each lands later in its swing and the follow-through is quicker.
 static var HELD_WINDUP := 0.5
 const HELD_AFTER_GIVE := 0.6
-## The forged parts themselves drawn in the hand (the hand track, HandArt, version 121; Darren: "make it so that the
-## player holds whatever they forge"). Off, a weapon is shown as the nearest of its kind's two drawn examples, as in
-## version 117 (kept for the checks that compare the two, and for a weapon with a part that has no turned sheet).
-static var HAND_PARTS := true
-## The legs keep walking under a blow struck on the move (version 126, Darren: "the character attack animation makes
-## them stop walking"): `_stride_step`, HandArt.stride. Off, a blow shows its approved frame whole, feet planted.
-static var STRIDE := true
 var step_lead := 0.0
 var _chained := false
 var _held_key := ""
@@ -1824,16 +1817,13 @@ func _bolt_burst(a, at: Vector2, skip: Dictionary) -> Array:
 func _crystal_world() -> Vector2:
 	var h := _held()
 	if not h.is_empty() and not (h["tip"] as Dictionary).is_empty():
-		# The new look's staff (version 117): its tip on the thrust, as the approved frames draw it; the forged staff's
-		# own crystal when its parts are drawn in the hand (version 121).
+		# The new look's staff: the forged staff's own crystal (version 121).
 		var d := HeldArt.dir_name(facing)
-		var tip: Vector2 = h["tip"][d]
-		if not (h["hand"] as Dictionary).is_empty():
-			var row := int(HeldArt.DIRS.get(facing, 0))
-			tip = HandArt.point(h["hand"], row, int(h["hit"]))
-			var step := _stride_step(h, row, int(h["hit"]))
-			if step >= 0:           # (cast on the move: the staff rides the walking hips)
-				tip += HandArt.stride_shift(h["hand"], row, int(h["hit"]), step)
+		var row := int(HeldArt.DIRS.get(facing, 0))
+		var tip: Vector2 = HandArt.point(h["hand"], row, int(h["hit"]))
+		var step := _stride_step(h, row, int(h["hit"]))
+		if step >= 0:           # (cast on the move: the staff rides the walking hips)
+			tip += HandArt.stride_shift(h["hand"], row, int(h["hit"]), step)
 		var rel: Vector2 = tip - (h["feet"][d] as Vector2)
 		if body_left:
 			rel.x = -rel.x
@@ -6198,14 +6188,12 @@ func _body_now() -> Dictionary:
 		var col := int(hf[1])
 		var cell: Vector2 = h["cell"]
 		var hpx := _body_px()
-		var out := {"tex": h["tex"], "glow": null, "anim": "held", "frame": col,
+		var out := {"glow": null, "anim": "held", "frame": col,
 			"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y),
 			"origin": h["feet"][HeldArt.dir_name(facing)], "at": FEET, "angle": 0.0,
 			"scale": Vector2(hpx * (-1.0 if hf[2] else 1.0), hpx)}
-		var step := -1
-		if not (h["hand"] as Dictionary).is_empty():
-			step = _stride_step(h, row, col)
-			out["layers"] = HandArt.layers(h["hand"], row, col) if step < 0 else HandArt.stride(h["hand"], row, col, step)
+		var step := _stride_step(h, row, col)
+		out["layers"] = HandArt.layers(h["hand"], row, col) if step < 0 else HandArt.stride(h["hand"], row, col, step)
 		if step < 0 and str(h.get("blow", "")) == "":
 			out["origin"] = (out["origin"] as Vector2) - HeldArt.steady(character, str(h["kind"]), row, col)
 		return out
@@ -6296,7 +6284,7 @@ func _tool_step() -> int:
 			return clampi(int((1.0 - dodge_timer / DODGE_TIME) * 8.0), 0, 7)
 		return int(walk_phase * 8.0 / 6.0) % 8 if walk_vel.length() > 30.0 and hit_pause <= 0.0 else -1
 	var real := get_real_velocity()      # (`velocity` stays what was asked for when rock stops the body)
-	if not STRIDE or not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
+	if not tool_look.has("up") or dodge_timer > 0.0 or hit_pause > 0.0 or walk_vel.length() <= 30.0 or real.length() <= TOOL_STRIDE:
 		return -1
 	var step := int(walk_phase * 8.0 / 6.0) % 8
 	var way: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP}.get(facing, Vector2.DOWN)
@@ -6323,8 +6311,10 @@ func _held() -> Dictionary:
 		_held_key = key
 		_held_look = HeldArt.look(character, weapon)
 		if not _held_look.is_empty():
-			# The forged parts themselves in the hand (the hand track, version 121); {} keeps the drawn example.
-			_held_look["hand"] = HandArt.look(character, weapon, "", look) if HAND_PARTS else {}
+			# The forged parts themselves in the hand (the hand track, version 121; Darren: "make it so that the player
+			# holds whatever they forge"). (Every part has its turned pictures: tests/hand_parts.gd.)
+			var hand := HandArt.look(character, weapon, "", look)
+			_held_look = _held_look.merged({"hand": hand}) if not hand.is_empty() else {}
 	return _held_look
 
 
@@ -6351,7 +6341,7 @@ func _blow_name(k: int, stats := weapon) -> String:
 ## game_base.gd `ahead` has them ready before they are needed.
 func blow_sheets(stats: Dictionary) -> Array:
 	var out: Array = [[], []]
-	if not HAND_PARTS or stats.is_empty():
+	if stats.is_empty():
 		return out
 	var names := {"": true}
 	for k in (stats.get("steps", []) as Array).size():
@@ -6360,16 +6350,11 @@ func blow_sheets(stats: Dictionary) -> Array:
 		var got := HandArt.sheets(character, stats, blow)
 		out[0].append_array(got[0])
 		out[1].append_array(got[1])
-	var held := HeldArt.sheet_of(character, stats)
-	if held != "":
-		out[1].append(held)
 	return out
 
 
 ## The held look for now: the blow's own frames while a blow of its own is on (and as it eases back), else `h` itself.
 func _blow_look(h: Dictionary) -> Dictionary:
-	if (h["hand"] as Dictionary).is_empty():
-		return h
 	if current_step < 0 and _is_bow() and not _drawing_rune() and game_time - rune_loosed < RUNE_RELEASE:
 		if not h.has("release"):
 			h["release"] = h.duplicate()
@@ -6409,9 +6394,9 @@ func _make_blow_look(h: Dictionary, blow: String) -> Dictionary:
 ## and back threw the body up and down by up to 9 pixels at every finisher that landed.) The body always kept moving through a blow; now its legs do too (HandArt.stride). Walking
 ## against the way the body faces, the stride runs backwards.
 func _stride_step(h: Dictionary, row: int, col: int) -> int:
-	if not STRIDE or dodge_timer > 0.0 or walk_vel.length() <= 30.0:
+	if dodge_timer > 0.0 or walk_vel.length() <= 30.0:
 		return -1
-	if (h["hand"] as Dictionary).is_empty() or not HandArt.strides(h["hand"], row, col):
+	if not HandArt.strides(h["hand"], row, col):
 		return -1
 	var step := int(walk_phase * 8.0 / 6.0) % 8
 	var way: Vector2 = {"right": Vector2.RIGHT, "left": Vector2.LEFT, "up": Vector2.UP}.get(facing, Vector2.DOWN)
@@ -6436,7 +6421,7 @@ func _held_lead(info: Dictionary, speed: float, duration: float) -> float:
 	if k.is_empty():
 		return 0.0
 	# (A blow with frames of its own may land on another column: its book's number, the same for everybody online too.)
-	var own := HandArt.blow_info(character, str(weapon.get("weapon", "sword")), _blow_name(current_step)) if HAND_PARTS else {}
+	var own := HandArt.blow_info(character, str(weapon.get("weapon", "sword")), _blow_name(current_step))
 	var want := HeldArt.windup_ms(HandArt.blow_ms(own, k.get("ms", [])), int(own.get("hit", k.get("hit", 13))), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW)
 	var lead := want * 0.001 * HELD_WINDUP / maxf(speed, 0.05) - hit_time
 	# (What is left after the hit is never less than its own picture needs, and one more tick: the quickest bow's shot.)
@@ -7793,7 +7778,7 @@ func _keep_ghost_frame() -> void:
 		return
 	var b := _body_now()
 	var h := _held()
-	if not b.has("layers") or h.is_empty() or (h["hand"] as Dictionary).is_empty():
+	if not b.has("layers") or h.is_empty():
 		ghost_frames.clear()
 		return
 	var l: Dictionary = h["hand"]

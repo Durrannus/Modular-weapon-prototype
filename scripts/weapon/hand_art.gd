@@ -16,7 +16,8 @@ extends RefCounted
 ## The game lays every part's ink first and then every part's colours, so the weapon wears one outline (the approved
 ## examples' look: no glow, no rarity rim and no softened seams in the hand).
 ##
-## A weapon with a part that has no such sheet (the arena's iron test parts) keeps the version 117 example.
+## Every part has its sheet, the arena's iron test parts too (tests/hand_parts.gd). `look` gives {} for one without, and
+## the body is then drawn with nothing in its hand.
 ##
 ## LEGS THAT KEEP WALKING UNDER A BLOW (version 126). Darren, 15 December: "ok the character attack animation makes
 ## them stop walking": the body always went on moving through a blow, but the approved attack frames stand on planted
@@ -67,8 +68,6 @@ static func rigged(body: String, kind: String) -> bool:
 ## a type's own track in place of "track" (the greathaft's jab); and "behind", 3 rows of ten turn numbers or -1: where
 ## it is 0 or more the whole weapon is laid at that turn and the same hold under the body too (the jab facing you: the
 ## haft pushed back past the shoulder). A blow with no entry is drawn with the kind's approved one, as before.
-## `BLOWS` off draws every blow that way.
-static var BLOWS := true
 static var blow_book_now := {}      # (the checks' own book; empty: the file's)
 
 
@@ -78,7 +77,7 @@ static func blow_book() -> Dictionary:
 
 ## The entry of one blow of its own, or {} when it is drawn as the kind's approved blow.
 static func blow_info(body: String, kind: String, blow: String) -> Dictionary:
-	if blow == "" or not BLOWS:
+	if blow == "":
 		return {}
 	return blow_book().get("bodies", {}).get(body, {}).get(kind, {}).get(blow, {})
 
