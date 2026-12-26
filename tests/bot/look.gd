@@ -984,6 +984,8 @@ func trees_tour() -> void:
 	menus.append(row)
 	lv.perks[0] = []
 	lv.level = maxi(int(lv.level), 15)
+	if g.get("watchpost") != null and g.watchpost.get("journal") != null:
+		g.watchpost.journal = "given"          # (the trees wait for the smith's journal: trees_wait.gd)
 	g.hall.open(0)
 	await b.pad.frames(14)
 	var tries := 0

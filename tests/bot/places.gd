@@ -173,6 +173,7 @@ func _walk(at: Vector2, near := 30.0) -> bool:
 	var p = b._player()
 	var stuck := 0.0
 	var best := INF
+	var best_steps := 1 << 30
 	var tick := 0
 	var way := PackedVector2Array()
 	while not _late():
@@ -212,6 +213,11 @@ func _walk(at: Vector2, near := 30.0) -> bool:
 			way.remove_at(0)
 		b.pad.walk((way[0] - p.global_position).normalized())
 		var left: float = p.global_position.distance_to(at)
+		if tick % 30 == 0:          # (progress along the way, not in a straight line: a maze's way turns away from where it goes)
+			var steps: int = g.foes.nav.steps(p.global_position, at)
+			if steps >= 0 and steps < best_steps:
+				best_steps = steps
+				stuck = 0.0
 		if left < best - 3.0:
 			best = left
 			stuck = 0.0
@@ -223,7 +229,16 @@ func _walk(at: Vector2, near := 30.0) -> bool:
 		if stuck > 8.0:
 			b.pad.walk(Vector2.ZERO)
 			b.stuck_events.append({"step": b.cur.get("name", ""), "at": p.global_position, "tile": Nav.tile_of(p.global_position), "going_to": str(Nav.tile_of(at)), "for_s": 8.0})
-			_step(false, "stuck walking to %s at %s: no closer for 8 s" % [Nav.tile_of(at), Nav.tile_of(p.global_position)])
+			var hit := []
+			for c in p.get_slide_collision_count():
+				var o = p.get_slide_collision(c).get_collider()
+				hit.append("%s%s" % [str(o.name) if o != null else "?", " (%s)" % o.get_parent().name if o != null and o.get_parent() != null else ""])
+			var near_by := []
+			for e in g.foes.all():
+				if is_instance_valid(e) and e.global_position.distance_to(p.global_position) < 80.0:
+					near_by.append("%s %s" % [e.kind if "kind" in e else e.name, e.get("life")])
+			_step(false, "stuck walking to %s at %s: no closer for 8 s (pushing at %s; near: %s; way %s; velocity %s, move %s, busy %s, screens %s, down %s, out %.1f, hands_full %s, carried '%s', frozen %s, paused %s, physics %s, pos %s)" % [Nav.tile_of(at), Nav.tile_of(p.global_position), str(hit), str(near_by), str(Array(way).slice(0, 3).map(func(v): return Nav.tile_of(v))),
+				str(p.velocity.round()), str(p.input.move), g.ui.busy(), str(b._open_screens()), p.is_down, float(p.knocked_out_timer), p.get("hands_full"), p.get("carried"), str(p.get("frozen")), b.paused, p.is_physics_processing(), str(p.global_position.round())])
 			return false
 	b.pad.walk(Vector2.ZERO)
 	return p.global_position.distance_to(at) <= near
@@ -238,6 +253,8 @@ func _threats(far: float) -> Array:
 			continue
 		var pk = e.get("pack")
 		if pk == null or not pk.alert or (pk.neutral and e.get("timid") == true):
+			continue
+		if _not_keys.has(int(pk.id)):
 			continue
 		if e.global_position.distance_to(p.global_position) >= far:
 			continue
@@ -586,7 +603,7 @@ func _chest_near(at: Vector2, label: String, full := true) -> bool:
 		await _full_bag("%s's chest" % label, open_take, func(): return k < 0 or g.loot.has_left(k, 0))
 	var ok = await open_take.call()
 	var left: bool = k >= 0 and g.loot.has_left(k, 0)
-	_step(ok and not left, "%s: the chest opened and its things taken%s" % [label, " (some LEFT in it with room in the bag)" if left else ""])
+	_step(ok and not left, "%s: the chest opened and its things taken%s" % [label, (" (some LEFT in it with room in the bag: %s)" % str(g.loot.left_in(k, 0))) if left else ""])
 	return ok and not left
 
 
@@ -842,56 +859,323 @@ func _horn_count(g, item: String) -> int:
 
 # --- The Hound Den ------------------------------------------------------------------------------------------------
 
+## The Hound Den (version 167: a small maze). Every place walked to on the stick, the leader's hunt fought where she
+## strikes, the dead adventurer's three things, the ice, the sleepers, the packed snow, his remains, Nib, the lair and its
+## chest, and out again. DEN_METAL=tin|copper|bronze fights with a whole maul of that metal and its armour, health NOT
+## topped up (the hunt's fights are measured: seconds, health lost). DEN_MODE: full (the default), leave (half way out
+## of the Den and back), fall (knocked out by her in the first strike), straight (into her lair first), nib (Nib won
+## first: he digs the snow).
+const HUNT_KEY := -7001                  # den_hunt.gd KEY (no preload: that script is new in 167, older games must still parse this)
+const HUNT_PIECE := "horn_mouthpiece"    # den_hunt.gd PIECE
+const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+
+var _not_keys := {}                    # groups the walk does not stop to fight (they are fought on purpose)
+var den_fights: Array = []             # {what, metal, seconds, taken, of, end}
+
 func _do_den():
 	var g = b._game()
 	var den = g.den
 	if not den.ok():
 		_step(false, "this land has no Hound Den (its plan is not ok)")
 		return false
+	if den.rooms == null:
+		_step(false, "the Den has no maze on this land (rooms null)")
+	var mode := OS.get_environment("DEN_MODE") if OS.has_environment("DEN_MODE") else "full"
+	var metal := OS.get_environment("DEN_METAL")
+	if metal != "":
+		var head := SwingBuild.made_head("hammer", metal, "maul")
+		if not b.dbg.equip(0, Debug._whole("hammer", head, metal, "", "quake")):
+			_step(false, "the game would not take the %s maul" % metal)
+		b._dress("hammer", metal)
+		await b._arm(WEAPON)
+	var h = den.hunt
+	var plan: Dictionary = den.plan
+	var places: Array = (plan["rooms"] as Dictionary).keys()
+	_step(true, "the maze's places: %s; she strikes in %s; mode %s%s" % [", ".join(places), str(h.at), mode, ", %s maul, fair" % metal if metal != "" else ""])
+	_not_keys = {HUNT_KEY: true}
 	var mouth: Vector2 = den.mouth_foot()
-	await _go(mouth, 120.0)
-	for key in ["yard", "mid", "deep"]:
-		if den.groups.has(key):
-			await _beat_group(int(den.groups[key]), "the Den's %s pack" % key)
-	# The den's own group too (where the leader with the mouthpiece lives).
-	await b.pad.frames(60)
-	var mp: Array = g.loot.drops.lying.filter(func(d): return str(d["item"]) == "horn_mouthpiece")
-	for d in mp:
-		await _pick_drop(d)
-	_step(g.tools.bag_of(0).count("horn_mouthpiece") > 0 or mp.is_empty(), "the Warhorn's mouthpiece: %d in the bag, %d lying" % [g.tools.bag_of(0).count("horn_mouthpiece"), g.loot.drops.lying.filter(func(d): return str(d["item"]) == "horn_mouthpiece").size()])
+	await _go(mouth + Vector2(0, 60), 60.0)
+	if den.groups.has("yard"):
+		await _beat_group(int(den.groups["yard"]), "the pack in the snow before the mouth")
+	if mode == "straight":
+		await _den_lair(metal)
+		await _den_place("hall")
+		var came: bool = await b._until(func(): return h.she != null, 6.0)
+		_step(not came, "after her lair, nobody is struck at in the hall (%s)" % ("she CAME" if came else "she did not"))
+		await _den_out(mouth)
+		return true
+	if mode == "nib":
+		await _den_nib(den)
+	# The places in the order of the way from the mouth, the lair last; the hunt fought where she comes.
+	var order: Array = places.filter(func(n): return n != "lair" and not h.at.has(n))
+	order.sort_custom(func(x, y): return g.foes.nav.steps(mouth, h.middle(x) if plan["rooms"].has(x) else mouth) < g.foes.nav.steps(mouth, h.middle(y) if plan["rooms"].has(y) else mouth))
+	order = h.at + order          # (where she strikes first, in her order: a way past her lair wakes her pack, and the hunt is off)
+	var saved := false
+	var lair_done := false
+	for name in order:
+		if not lair_done and not h.at.has(name) and h.over():
+			lair_done = true          # (straight after her second slip: her lair, before a walk past it wakes her pack)
+			_step(h.stage == h.at.size(), "before her lair she has slipped off %d of %d times" % [h.stage, h.at.size()])
+			await _den_lair(metal)
+		if _late():
+			break
+		if not plan["rooms"].has(name):
+			continue
+		if name == "store" and not den.rooms.snow_open:
+			await _den_snow(den)
+		await _den_place(name)
+		if h.at.has(name) and not h.over():
+			await _den_strike(name, metal, mode)
+			if mode == "leave" and h.stage == 1:
+				await _den_leave(mouth, metal)
+		if not saved and h.stage >= 1:
+			saved = true
+			await _midsave("den")
+			g = b._game()
+			den = g.den
+			h = den.hunt
+		await _den_things_in(den, name)
+	await _den_things_in(den, "")
+	if mode != "nib":
+		await _den_nib(den)
+	await _den_remains(den)
+	if not lair_done:
+		_step(h.stage == h.at.size(), "before her lair she has slipped off %d of %d times" % [h.stage, h.at.size()])
+		await _den_lair(metal)
+	await _den_build()
+	await _den_out(mouth)
+	den = b._game().den          # (the world was opened again: a new Den)
+	return den.searched and den.rooms.given and den.hunt.done
+
+
+## Something built in the Den's hall, then Back to title and open again: all of it where it was.
+func _den_build() -> void:
+	var g = b._game()
+	var den = g.den
+	var hall: Array = den.plan["rooms"].get("hall", den.plan["rooms"].values()[0])
+	var put := []
+	for id in ["tin_lantern", "chair", "floor_stone", "wall_torch", "wall_wood"]:
+		var why := "no tile"
+		for t in hall:
+			why = g.homes.put(id, t, Vector2i(-1, -1), 0, 0, true)
+			if why == "":
+				put.append("%s at %s" % [id, t])
+				break
+		if why != "":
+			put.append("%s NOT: %s" % [id, why])
+	_step(true, "built in the hall: %s" % ", ".join(put))
+	var before := JSON.stringify(g.homes.data())
+	var maze_before := JSON.stringify(den.plan["maze"]) if den.plan.has("maze") else ""
 	await _midsave("den")
 	g = b._game()
-	den = g.den
+	var after := JSON.stringify(g.homes.data())
+	var maze_after := JSON.stringify(g.den.plan["maze"]) if g.den.plan.has("maze") else ""
+	_step(before == after, "what was built in the Den is where it was after opening again%s" % ("" if before == after else ": CHANGED\n  before %s\n  after %s" % [before.left(300), after.left(300)]))
+	_step(maze_before == maze_after, "the maze the same after opening again")
+
+
+func _den_place(name: String) -> bool:
+	var g = b._game()
+	var h = g.den.hunt
+	var at: Vector2 = h.middle(name)
+	var t0: float = b.game_seconds
+	var ok := await _walk(at, 48.0)
+	if not ok:
+		ok = await _go(at, 48.0, 4)
+	_step(ok, "%s: walked there (%.0f s)" % [name, b.game_seconds - t0])
+	return ok
+
+
+## Where she strikes: wait for her, fight her until she slips off (or the player falls).
+func _den_strike(name: String, metal: String, mode: String) -> void:
+	var g = b._game()
+	var h = g.den.hunt
+	var p = b._player()
+	var was: int = h.stage
+	for tries in 3:
+		if not await b._until(func(): return h.she != null, 8.0):
+			_step(false, "%s: she did NOT come (stage %d, rest %.1f, wait %.1f, lair busy %s)" % [name, h.stage, h.rest, h.wait, h._lair_busy()])
+			return
+		var she = h.she
+		var hp0: float = she.hp
+		if mode == "fall" and tries == 0:
+			p.unhurt = false
+			p.hp = 1.0
+		var r: Dictionary = await b._brawl("hammer", func(): return [h.she] if h.she != null and is_instance_valid(h.she) and not h.she.fleeing and not h.she.dead else [], 180.0, metal == "")
+		b.pad.let_go()
+		den_fights.append({"what": "%s strike" % name, "metal": metal, "seconds": r.get("seconds", 0.0), "taken": r.get("taken", 0.0), "of": float(p.max_hp), "end": r.get("end", ""), "stage": h.stage})
+		_step(true, "%s: fought her %.0f s, %.0f of %.0f health lost, end %s; her health %.0f -> %.0f; stage %d -> %d" % [name, float(r.get("seconds", 0.0)), float(r.get("taken", 0.0)), float(p.max_hp), r.get("end", ""), hp0, she.hp if is_instance_valid(she) else -1.0, was, h.stage])
+		if h.stage > was:
+			_step(not g.loot.drops.has(HUNT_PIECE), "no mouthpiece out here")
+			await b._until(func(): return h.she == null, 10.0)
+			return
+		if p.is_down or r.get("end", "") == "fell":
+			await b._until(func(): return h.she == null, 15.0)
+			_step(h.stage == was and h.she == null, "fell: she is gone and the hunt is where it was (stage %d)" % h.stage)
+			await b._until(func(): return not p.is_down, 20.0)
+			b.dbg.heal(0)
+			h.rest = 0.0
+			await _den_place(name)
+
+
+## Half way: out of the Den, far off, and back.
+func _den_leave(mouth: Vector2, _metal: String) -> void:
+	var g = b._game()
+	var h = g.den.hunt
+	await _walk(mouth + Vector2(0, 80), 40.0)
+	await _go(mouth + Vector2(0, 1400), 80.0)
+	await b.pad.frames(120)
+	var was: int = h.stage
+	await _go(mouth + Vector2(0, 60), 60.0)
+	_step(h.stage == was and h.health_left() < 1.0, "went out and far off, came back: the hunt as it was (stage %d, her health %.2f)" % [h.stage, h.health_left()])
+
+
+## What there is in a place (the things, the ice, the bones, the snow).
+func _den_things_in(den, name: String) -> void:
+	var g = b._game()
+	var r = den.rooms
+	var words := {"meat": "Take the wrapped meat", "collar": "Take the collar", "knife": "Take the knife", "page": "Take the page", "purse": "Take the purse"}
+	for thing in words:
+		if not den.plan["things"].has(thing) or r.found.has(thing):
+			continue
+		var at: Vector2 = r.at_of(thing)
+		if name != "" and not (den.plan["rooms"][name] as Array).has(Vector2i(floori(at.x / 32.0), floori(at.y / 32.0))):
+			continue
+		if name == "":
+			await _walk(at, 60.0)
+		var list := _its(words[thing], at, 60.0)
+		if list.is_empty():
+			_step(false, "%s: no \"%s\"" % [name, words[thing]])
+			continue
+		var hp0: float = b._player().hp
+		var took := await _use(list[0], func(): return r.found.has(thing), words[thing].to_lower(), 2.0)
+		_step(took, "%s: %s%s" % [name, words[thing].to_lower(), "" if took else " FAILED"] + (" (lost %.0f health: fell through the ice?)" % (hp0 - b._player().hp) if b._player().hp < hp0 - 1.0 else ""))
+	if name == "nest":
+		var pack = g.foes.packs.get(int(den.groups.get("mid", -99)))
+		var broke: int = r.loose.values().reduce(func(n, list): return n + (list as Array).filter(func(x): return x["broken"]).size(), 0)
+		_step(true, "the nest: %d bone(s) broken underfoot, the sleepers %s" % [broke, "not on the land (group %s)" % str(den.groups.get("mid")) if pack == null else ("WOKE" if pack.alert else "slept on (%s)" % str(pack.members.map(func(e): return e.life if is_instance_valid(e) else "gone")))])
+		if pack != null and pack.alert:
+			await _fight(func(): return pack.living(), 120.0)
+	if name == "" and den.plan["things"].has("snow") and not r.snow_open:
+		await _den_snow(den)
+	if name == "store" or (not den.plan["rooms"].has("store") and r.snow_open):
+		var take := _its("Take what is worth taking", r._middle(den.plan["things"]["snow"]), 120.0)
+		if not take.is_empty():
+			var ok := await _use(take[0], func(): return r.found.has("store"), "take the store")
+			_step(ok, "the store: what the pack kept taken")
+
+
+## The packed snow, with the pickaxe.
+func _den_snow(den) -> void:
+	var g = b._game()
+	var r = den.rooms
+	var front: Vector2 = r.snow_front(b._player().global_position)
+	if front == Vector2.INF:
+		_step(r.snow_open, "the packed snow: nowhere to stand before it")
+		return
+	await _walk(front, 10.0)
+	if not await b._take("pickaxe"):
+		_step(false, "the packed snow: no pickaxe in hand")
+		return
+	var t0: float = b.game_seconds
+	var ok: bool = await b._work_at(front + r.snow_way(front) * 32.0, func(): return r.snow_open, 30.0)
+	_step(ok, "the packed snow dug through with the %s pickaxe (%.1f s)" % [g.tools.make_of(0, "pickaxe"), b.game_seconds - t0])
+	await b._arm(WEAPON)
+
+
+## His remains: searched, his three things laid beside him, what that gives picked up.
+func _den_remains(den) -> void:
+	var g = b._game()
 	var rem: Vector2 = den.remains_at()
 	await _go(rem, 50.0)
-	var search := _its("Search the remains", rem, 100.0)
-	if search.is_empty():
-		_step(den.searched, "no \"Search the remains\" (searched: %s)" % den.searched)
-	else:
-		await _full_bag("the fallen adventurer's part", func(): return await _use(search[0], func(): return den.searched, "search the remains"), func(): return not den.searched)
+	if not den.searched:
+		var search := _its("Search the remains", rem, 100.0)
+		if not search.is_empty():
+			await _use(search[0], func(): return den.searched, "search the remains")
 		_step(den.searched, "the remains searched")
-		await b.pad.frames(30)
-		for d in g.loot.drops.lying.duplicate():
-			if (d["at"] as Vector2).distance_to(rem) < 80.0:
-				var took := await _pick_drop(d)
-				_step(took, "picked up %s from beside the remains" % str(d["item"]))
-	var bone := _its("Take a loose bone", rem, 100.0, false)
-	if not bone.is_empty():
-		await _full_bag("a loose bone", func(): return await _use(bone[0], func(): return g.tools.bag_of(0).count("bone") > 0, "take a bone", 1.0), func(): return bone[0]["can"].call(0) or g.tools.bag_of(0).count("bone") == 0)
-		if g.tools.bag_of(0).count("bone") == 0:
-			await _use(bone[0], func(): return g.tools.bag_of(0).count("bone") > 0, "take a bone")
-		_step(g.tools.bag_of(0).count("bone") > 0, "a loose bone in the bag")
-	# Nib.
+	if den.rooms.has_all():
+		var lay := _its("Lay his things beside him", rem, 100.0)
+		if lay.is_empty():
+			_step(false, "his three things found and the remains searched, but no \"Lay his things beside him\"")
+		else:
+			await _use(lay[0], func(): return den.rooms.given, "lay his things beside him")
+			_step(den.rooms.given, "his three things laid beside him")
+	else:
+		_step(false, "his three things NOT all found: %s" % str(den.rooms.found.keys()))
+	await b.pad.frames(30)
+	for d in g.loot.drops.lying.duplicate():
+		if (d["at"] as Vector2).distance_to(rem) < 90.0:
+			_step(await _pick_drop(d), "picked up %s from beside the remains" % str(d["item"]))
+
+
+## Nib, with a loose bone.
+func _den_nib(den) -> void:
+	var g = b._game()
 	var nib = den.nib
-	if nib != null and not nib.won:
-		await _go(nib.at, 50.0)
-		await _use(nib.it, func(): return nib.won, "give the pup the bone")
-		_step(nib.won, "Nib %s" % ("won with the bone: he follows" if nib.won else "NOT won"))
-	# The chest in the deepest chamber.
+	if nib == null or nib.won:
+		return
+	if g.tools.bag_of(0).count("bone") == 0:
+		var rem: Vector2 = den.remains_at()
+		await _go(rem, 50.0)
+		if not den.searched:
+			var search := _its("Search the remains", rem, 100.0)
+			if not search.is_empty():
+				await _use(search[0], func(): return den.searched, "search the remains")
+		var bone := _its("Take a loose bone", rem, 100.0)
+		if not bone.is_empty():
+			await _use(bone[0], func(): return g.tools.bag_of(0).count("bone") > 0, "take a bone")
+	await _go(nib.at, 50.0)
+	await _use(nib.it, func(): return nib.won, "give the pup the bone")
+	_step(nib.won, "Nib %s" % ("won with the bone: he follows" if nib.won else "NOT won"))
+
+
+## Her lair: her group fought (fair with DEN_METAL), the mouthpiece, the chest.
+func _den_lair(metal: String) -> void:
+	var g = b._game()
+	var den = g.den
+	var h = den.hunt
+	var p = b._player()
+	var deep := int(den.groups.get("deep", -1))
+	var lair: Vector2 = h.middle("lair") if den.plan["rooms"].has("lair") else Nav.middle_of(den.plan["chest"])
+	_not_keys[deep] = true                # (her pack is fought here, on purpose, not on the way)
+	await _walk(lair + Vector2(0, 40), 60.0)
+	_not_keys.erase(deep)
+	if not await b._until(func(): return g.foes.packs.has(deep), 6.0):
+		_step((g.foes.fallen.get(deep, {}) as Dictionary).size() > 0, "her lair: her group never came onto the land")
+	else:
+		var pack = g.foes.packs[deep]
+		var real: Array = pack.members.filter(func(e): return is_instance_valid(e) and e.has_meta("horn"))
+		_step(real.size() == 1, "her lair: %d of them, she has %s of her health (stage %d)" % [pack.members.size(), "%.0f%%" % (100.0 * real[0].hp / real[0].max_hp) if not real.is_empty() else "?", h.stage])
+		pack.wake()
+		var falls := 0
+		for tries in 4:
+			var r: Dictionary = await b._brawl("hammer", func(): return pack.living(), 240.0, metal == "")
+			b.pad.let_go()
+			den_fights.append({"what": "lair", "metal": metal, "seconds": r.get("seconds", 0.0), "taken": r.get("taken", 0.0), "of": float(p.max_hp), "end": r.get("end", ""), "stage": h.stage})
+			_step(true, "her lair: fought %.0f s, %.0f of %.0f health lost, end %s" % [float(r.get("seconds", 0.0)), float(r.get("taken", 0.0)), float(p.max_hp), r.get("end", "")])
+			if pack.living().is_empty() or h.done:
+				break
+			falls += 1
+			await b._until(func(): return not p.is_down, 20.0)
+			b.dbg.heal(0)
+			await _walk(lair + Vector2(0, 40), 60.0)
+			pack = g.foes.packs.get(deep, pack)
+			if pack != null:
+				pack.wake()
+		await b.pad.frames(60)
+		_step(h.done and g.loot.drops.has(HUNT_PIECE) or g.tools.bag_of(0).count(HUNT_PIECE) > 0, "she died in her lair%s; the mouthpiece %s" % [" (after %d fall(s))" % falls if falls > 0 else "", "dropped" if g.loot.drops.has(HUNT_PIECE) else "NOT dropped"])
+		for d in g.loot.drops.lying.filter(func(d): return str(d["item"]) == HUNT_PIECE):
+			await _pick_drop(d)
 	var chest_t: Vector2i = den.plan["chest"]
 	await _go(Nav.middle_of(chest_t), 60.0)
-	await _chest_near(Nav.middle_of(chest_t), "the Den's deep chamber")
-	return den.searched and (nib == null or nib.won)
+	await _chest_near(Nav.middle_of(chest_t), "the lair")
+
+
+## Out of the mouth again, on foot.
+func _den_out(mouth: Vector2) -> void:
+	var t0: float = b.game_seconds
+	var ok := await _walk(mouth + Vector2(0, 90), 40.0)
+	_step(ok, "walked out of the mouth again (%.0f s)" % (b.game_seconds - t0))
 
 
 # --- Echo Gorge ---------------------------------------------------------------------------------------------------
@@ -1372,4 +1656,4 @@ func _do_yard_fall():
 
 
 func report() -> Dictionary:
-	return {"places": rows, "full_bag": bags}
+	return {"places": rows, "full_bag": bags, "den_fights": den_fights}
