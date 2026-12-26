@@ -1,0 +1,193 @@
+extends Node2D
+## What lies on the floor of one place in the Hound Den's maze (den_rooms.gd makes one for each): a picture as wide as the
+## biggest place, cut by shaders/den_floor.gdshader to the ground there is, right up to the rock, breaking up raggedly over
+## SPILL tiles of each tunnel that opens into it. It is lit at the corners of its tiles by the land's own light
+## (land_view.gd `light_at`), so it goes dark where the floor under it does.
+
+const Art := preload("res://scripts/art.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const SHADER := preload("res://shaders/den_floor.gdshader")
+
+const PX := Art.NEW_PX
+const TILE := 32.0
+const ART := 40                      # the pictures' pixels to a tile
+const FINE := 2                      # the shape's pixels to a tile
+const SPILL := 2.6                   # how far it reaches out into a tunnel (tiles)
+const ROUND := 1.7                   # (see _round)
+const AT_ONCE := 10                  # corners whose light is looked at again each frame, while somebody could see it
+
+
+## As much of it as lies on one chunk of the land.
+class Part extends Node2D:
+	var key := 0
+	var order := PackedInt32Array()
+	var of
+	func _draw() -> void:
+		if not order.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, of._points, of._light)
+
+
+var land                             # land_view.gd, or null
+var box := Rect2i()                  # the tiles it covers
+var parts: Array = []
+var _light := PackedColorArray()     # by corner, row by row
+var _next := 0
+var _new := true                     # (nothing worked out yet)
+var _points := PackedVector2Array()
+
+
+## `tiles`: the place's. `mid`: where the picture's middle lies (tiles). `open`: is this tile floor (Callable(tile) -> bool).
+## `inside`: it keeps inside its tiles, with a ragged edge there (the ice).
+func setup(picture: String, tiles: Array, mid: Vector2, open: Callable, inside := false) -> void:
+	var tex := Art.texture(picture)
+	if tex == null or tiles.is_empty():
+		return
+	var cover := _cover(tiles, open, inside)
+	box = Rect2i(tiles[0], Vector2i.ONE)
+	for t: Vector2i in cover:
+		box = box.merge(Rect2i(t, Vector2i.ONE))
+	box = box.grow(1)
+	var size := Vector2i(tex.get_size())
+	var from := (mid * ART).floor() - (Vector2(size) * 0.5).floor()          # its top left, in its own pixels on the land
+	position = Vector2(box.position) * TILE
+	z_index = -9
+	var shape := _shape(cover, open, from, size, inside)
+	var by := {}
+	var w := box.size.x + 1
+	for y in box.size.y + 1:
+		for x in w:
+			_points.append(Vector2(x, y) * TILE)
+	for y in box.size.y:
+		for x in box.size.x:
+			var t := box.position + Vector2i(x, y)
+			if not _by(cover, t):
+				continue
+			var c := Vector2i(floori(float(t.x) / LandMap.CHUNK), floori(float(t.y) / LandMap.CHUNK))
+			if not by.has(c):
+				by[c] = PackedInt32Array()
+			var i := y * w + x
+			by[c].append_array([i, i + 1, i + w, i + 1, i + w + 1, i + w])
+	_light.resize(_points.size())
+	_light.fill(Color(0.3, 0.3, 0.44))
+	for c: Vector2i in by:
+		var p := Part.new()
+		p.of = self
+		p.key = LandMap.chunk_key(c.x, c.y)
+		p.order = by[c]
+		var m := ShaderMaterial.new()
+		m.shader = SHADER
+		m.set_shader_parameter("pic", tex)
+		m.set_shader_parameter("size", Vector2(size))
+		m.set_shader_parameter("shape", shape)
+		m.set_shader_parameter("from", from - Vector2(box.position) * ART)
+		m.set_shader_parameter("chunk", Vector2(c * LandMap.CHUNK - box.position) * ART)
+		p.material = m
+		add_child(p)
+		parts.append(p)
+
+
+## Is this tile covered, or one beside it?
+static func _by(cover: Dictionary, t: Vector2i) -> bool:
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			if cover.has(t + Vector2i(i, j)):
+				return true
+	return false
+
+
+## How much of it there is on each tile: 1 all over the place itself, less and less out into the tunnels.
+static func _cover(tiles: Array, open: Callable, inside: bool) -> Dictionary:
+	var out := {}
+	for t: Vector2i in tiles:
+		out[t] = 1.0
+	if inside:
+		return out
+	var edge := tiles.duplicate()
+	for step in ceili(SPILL):
+		var next: Array = []
+		for t: Vector2i in edge:
+			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				if not out.has(t + d) and open.call(t + d):
+					out[t + d] = 1.0 - (float(step) + 0.5) / SPILL
+					next.append(t + d)
+		edge = next
+	return out
+
+
+## The place as a small picture laid over the whole of the floor's: how much of it there is, and how far from rock.
+func _shape(cover: Dictionary, open: Callable, from: Vector2, size: Vector2i, inside: bool) -> ImageTexture:
+	var w := size.x * FINE / ART
+	var h := size.y * FINE / ART
+	var raw := PackedByteArray()
+	raw.resize(w * h * 2)
+	var rock := {}
+	for t: Vector2i in cover:
+		for j in range(-1, 2):
+			for i in range(-1, 2):
+				var n := t + Vector2i(i, j)
+				if not rock.has(n):
+					rock[n] = not cover.has(n) and not open.call(n)
+	for y in h:
+		for x in w:
+			var at := (from + (Vector2(x, y) + Vector2(0.5, 0.5)) * float(ART) / FINE) / ART        # (in tiles)
+			var t := Vector2i(at.floor())
+			var much: float = cover.get(t, 0.0)
+			var far := 1.0
+			if inside:
+				much = _round(cover, at)
+			elif rock.get(t, false):
+				# (what of the rock's tile is ground after all belongs to the tile beside it)
+				for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+					much = maxf(much, cover.get(t + d, 0.0))
+				far = 0.0
+			elif much > 0.0:
+				far = _off_rock(rock, at)
+			raw[(y * w + x) * 2] = int(much * 255.0)
+			raw[(y * w + x) * 2 + 1] = int(clampf(far, 0.0, 1.0) * 255.0)
+	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RG8, raw))
+
+
+## How far this spot is from the rock beside its tile (tiles; 1 with none there).
+static func _off_rock(rock: Dictionary, at: Vector2) -> float:
+	var t := Vector2i(at.floor())
+	var far := 1.0
+	for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if rock.get(t + d, false):
+			far = minf(far, ((at - (Vector2(t) + Vector2(0.5, 0.5))) * Vector2(-d)).dot(Vector2.ONE) + 0.5)
+	return far
+
+
+## How much of a square `ROUND` tiles wide round this place is covered: half of it along a straight side, less at a corner,
+## so that what keeps inside its tiles has a round edge and not theirs.
+static func _round(cover: Dictionary, at: Vector2) -> float:
+	var square := Rect2(at - Vector2(ROUND, ROUND) * 0.5, Vector2(ROUND, ROUND))
+	var sum := 0.0
+	for y in range(floori(square.position.y), floori(square.end.y) + 1):
+		for x in range(floori(square.position.x), floori(square.end.x) + 1):
+			if cover.has(Vector2i(x, y)):
+				sum += square.intersection(Rect2(x, y, 1, 1)).get_area()
+	return sum / square.get_area()
+
+
+## Looks at the light again, a few corners at a time (all at once the first time), and which pictures the land shows.
+func look(seen: bool) -> void:
+	if land == null or _points.is_empty() or not (seen or _new):
+		return
+	for p: Part in parts:
+		var c: Dictionary = land.chunks.get(p.key, {})
+		var tex = c["sprite"].texture if c.get("sprite") != null and c.get("painted", false) else null
+		if tex != p.material.get_shader_parameter("land"):
+			p.material.set_shader_parameter("land", tex)
+			p.material.set_shader_parameter("painted", tex != null)
+	var n := _points.size() if _new else AT_ONCE
+	var changed := _new
+	for k in n:
+		var c: Color = land.light_at(position + _points[_next])
+		if not c.is_equal_approx(_light[_next]):
+			_light[_next] = c
+			changed = true
+		_next = (_next + 1) % _points.size()
+	_new = false
+	if changed:
+		for p in parts:
+			p.queue_redraw()

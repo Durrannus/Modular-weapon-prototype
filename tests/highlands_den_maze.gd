@@ -1,0 +1,622 @@
+extends SceneTree
+## The small maze inside the Hound Den and what there is to do in it (den_maze.gd, den_things.gd, den_rooms.gd, den_hunt.gd;
+## version 167). The way in, Nib and the caches are highlands_den.gd's. Run it like the other checks (CLAUDE.md), or one
+## part with `-- only=plans|look|ice|sleepers|snow|things|hunt|two|saved`.
+
+const PlayerInput := preload("res://scripts/player_input.gd")
+const Highlands := preload("res://scripts/highlands/highlands.gd")
+const LandMap := preload("res://scripts/highlands/land_map.gd")
+const LandLight := preload("res://scripts/highlands/land_light.gd")
+const WorldGen := preload("res://scripts/highlands/world_gen.gd")
+const DenPlan := preload("res://scripts/highlands/den_plan.gd")
+const DenThings := preload("res://scripts/highlands/den_things.gd")
+const Rooms := preload("res://scripts/highlands/den_rooms.gd")
+const Hunt := preload("res://scripts/highlands/den_hunt.gd")
+const Mites := preload("res://scripts/highlands/mites.gd")
+const Rarity := preload("res://scripts/highlands/rarity.gd")
+const Art := preload("res://scripts/art.gd")
+const Save := preload("res://scripts/save.gd")
+
+const SEEDS := [3, 10, 20, 24, 31, 52, 4242, 424242]      # (24: hardly any rock round its Den)
+const WORLD := 3                     # it has every place there is
+const TILE := 32.0
+
+var fails := 0
+var checks := 0
+var only := ""
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("only="):
+			only = a.substr(5)
+	Save.root = "user://scratch_den_maze_checks" + only
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		fails += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+## Until `done` says so, at most `most` ticks. How many it took, or -1.
+func _until(done: Callable, most: int) -> int:
+	for i in most:
+		if done.call():
+			return i
+		await physics_frame
+	return -1
+
+
+func _game(seed_value: int, players := 1, foes := false, save := {}, who := {}):
+	LandLight.fixed = 0.0
+	LandLight.night = 0.0
+	var g = Highlands.new()
+	var inputs: Array = []
+	for i in players:
+		inputs.append(PlayerInput.make("script"))
+	g.inputs = inputs
+	g.world_seed = seed_value
+	g.world_save = save
+	g.with_foes = foes
+	if not who.is_empty():
+		g.characters = [who]
+	g.welcome = false
+	g.with_events = false
+	root.add_child(g)
+	return g
+
+
+func _end(g) -> void:
+	root.remove_child(g)
+	g.queue_free()
+	await _frames(2)
+
+
+func _middle(t: Vector2i) -> Vector2:
+	return (Vector2(t) + Vector2(0.5, 0.5)) * TILE
+
+
+func _stand(p, feet: Vector2) -> void:
+	p.global_position = feet - Vector2(0, 14)
+	p.velocity = Vector2.ZERO
+	p.input.move = Vector2.ZERO
+
+
+func _prompt(g, text: String, i := 0) -> bool:
+	for it in g.interactables:
+		var words: String = str(it["words"].call(i)) if it.has("words") else str(it["text"])
+		if words == text and bool(it["can"].call(i)) and (it["at"] as Vector2).distance_to(g.players[i].global_position + Vector2(0, 14)) < float(it["radius"]) + 14.0:
+			return true
+	return false
+
+
+func _run() -> void:
+	await _frames(2)
+	for part in [["plans", _plans], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["left", _left], ["two", _two], ["saved", _saved]]:
+		if only in ["", part[0]]:
+			await part[1].call()
+	print("%s  the Hound Den's maze: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+# --- Where everything is -------------------------------------------------------------------------------------------------
+
+func _land(seed_value: int, save := {}):
+	var g = Highlands.new()
+	g.world_seed = seed_value
+	g.world_save = save
+	g.begin()
+	g.lay_land()
+	return g
+
+
+## Every tile that can be walked to from the mouth, with these tiles shut.
+func _reach(m: LandMap, from: Vector2i, shut := {}) -> Dictionary:
+	var seen := {from: true}
+	var todo: Array = [from]
+	var box := Rect2i(from - Vector2i(60, 60), Vector2i(120, 120))
+	while not todo.is_empty():
+		var t: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var n := t + d
+			if not shut.has(n) and not seen.has(n) and box.has_point(n) and m.walkable(n.x, n.y):
+				seen[n] = true
+				todo.append(n)
+	return seen
+
+
+func _plans() -> void:
+	var bad := {"clear": "", "reach": "", "sealed": "", "chest": "", "things": "", "saved": "", "deep": "", "round": "", "loops": ""}
+	var many := {}
+	for seed_value in SEEDS:
+		var g = _land(seed_value)
+		var plan: Dictionary = g.den_plan
+		var maze: Dictionary = plan["maze"]
+		many[seed_value] = (maze["places"] as Dictionary).size()
+		var solid := {}
+		for row in plan["props"]:
+			if row.size() == 2 and row[1] != "embers":
+				solid[row[0]] = true
+		solid[plan["chest"]] = true
+		var shut := solid.duplicate()
+		for t in plan["snow"]:
+			shut[t] = true
+		var all := _reach(g.map, plan["mouth"], solid)
+		var before := _reach(g.map, plan["mouth"], shut)
+		var store: Array = maze["places"].get("store", [])
+		if not DenPlan.tiles(plan).all(func(t): return all.has(t) or solid.has(t)):
+			bad["reach"] += " %d" % seed_value
+		if not DenPlan.tiles(plan).all(func(t): return before.has(t) or shut.has(t) or store.has(t)) or store.any(func(t): return before.has(t)):
+			bad["sealed"] += " %d" % seed_value
+		var near := _nearest_other(g)
+		if near != "":
+			bad["clear"] += near
+		var own: Array = g.chest_plan.filter(func(c): return int(c.get("pocket", -1)) == int(g.map.sites["den"]["pocket"]) and str(c.get("kind", "")) == "site")
+		if own.size() != 1 or own[0]["tile"] != plan["chest"] or not (plan["rooms"]["lair"] as Array).has(plan["chest"]):
+			bad["chest"] += " %d" % seed_value
+		var things: Array = (plan["things"] as Dictionary).values()
+		if things.size() != DenThings.HOMES.size() or not things.all(func(t): return all.has(t)) or things.any(func(t): return things.count(t) > 1):
+			bad["things"] += " %d" % seed_value
+		# (stepping round every loose bone, whoever is after the knife can still get to it)
+		var bones := shut.duplicate()
+		for t in plan["loose"]:
+			bones[t] = true
+		if not _reach(g.map, plan["mouth"], bones).has(plan["things"]["knife"]):
+			bad["round"] += " %d" % seed_value
+		if (maze["places"] as Dictionary).has("lair"):
+			if int(maze["steps"]["lair"]) < 28:
+				bad["deep"] += " %d" % seed_value
+			if (maze["ways"] as Dictionary).keys().filter(func(k): return str(k).begins_with("on_")).is_empty():
+				bad["loops"] += " %d" % seed_value
+		# The same again from what its save keeps.
+		var kinds: PackedByteArray = g.map.kinds.duplicate()
+		var kept: Dictionary = JSON.parse_string(JSON.stringify({"seed": seed_value, "land": WorldGen.GEN, "den_mouth": DenPlan.data(plan), "den_maze": DenPlan.Maze.data(maze)}))
+		var words := str(plan["things"]) + str(plan["props"])
+		g.free()
+		g = _land(seed_value, kept)
+		if g.map.kinds != kinds or str(g.den_plan["things"]) + str(g.den_plan["props"]) != words:
+			bad["saved"] += " %d" % seed_value
+		g.free()
+	print("      places on each land: ", many)
+	_check(SEEDS.all(func(s): return s == 24 or many[s] >= 3), "all but the most cramped land have three new places at least")
+	_check(bad["reach"] == "", "every tile of the maze can be walked to round what stands there%s" % bad["reach"])
+	_check(bad["sealed"] == "", "only the store is shut by the packed snow, and all of it%s" % bad["sealed"])
+	_check(bad["clear"] == "", "the maze stays clear of every Forge Spark, mites' nest and stash%s" % bad["clear"])
+	_check(bad["chest"] == "", "the Den's chest stands in the lair%s" % bad["chest"])
+	_check(bad["things"] == "", "everything there is to find lies on every land, each on its own tile, and can be walked to%s" % bad["things"])
+	_check(bad["round"] == "", "there is always a way to the knife that treads on no bone%s" % bad["round"])
+	_check(bad["deep"] == "", "the lair is a good walk in%s" % bad["deep"])
+	_check(bad["loops"] == "", "and the tunnels run round in a loop somewhere%s" % bad["loops"])
+	_check(bad["saved"] == "", "a world's save gives the very same maze again, and everything in its place%s" % bad["saved"])
+	_built()
+
+
+## In a world whose own Forge Spark lies, and whose player built, where the maze would have been cut, it goes round them.
+func _built() -> void:
+	var g = _land(WORLD)
+	var spot: Vector2i = g.den_plan["maze"]["places"]["larder"][0]
+	g.free()
+	g = _land(WORLD, {"seed": WORLD, "land": WorldGen.GEN, "sparks": {"spots": [[spot.x, spot.y, 0]]}})
+	var cut: Array = g.den_plan["maze"]["tiles"]
+	_check(not cut.is_empty() and cut.all(func(t): return maxi(absi(t.x - spot.x), absi(t.y - spot.y)) > 4), "it is cut round what an older world has lying in that rock")
+	g.free()
+
+
+## What else lies nearer to a tile of the maze than it may, in words, or "".
+func _nearest_other(g) -> String:
+	var others: Array = []               # [what, tile, how far each way must stay rock]
+	for s in g.spark_plan["spots"]:
+		others.append(["a Spark", s["tile"], 4])
+	for n in g.mite_plan:
+		others.append(["a nest", n["ore"], Mites.VEIN + 3])
+	for s in g.stash_plan:
+		others.append(["a stash", s["tile"], 3])
+	for t: Vector2i in g.den_plan["wide"]:
+		for o in others:
+			if maxi(absi(t.x - o[1].x), absi(t.y - o[1].y)) <= int(o[2]):
+				return "; %s at %s on %d" % [o[0], o[1], g.world_seed]
+	return ""
+
+
+# --- How it looks --------------------------------------------------------------------------------------------------------
+
+func _look() -> void:
+	var book: Dictionary = Art.json("den/rooms.json")["pieces"]
+	var older: Dictionary = Art.json("den/den.json")["pieces"]
+	var names: Array = ["embers", "scratches", "scratches_few", "beam", "glow", "spill", "collar", "knife", "page", "meat", "purse", "crack_1", "crack_2"]
+	for k in 3:
+		names.append_array(["caps_%d" % k, "icicles_%d" % k, "broken_%d" % k, "pack_%d" % k, "hole_%d" % k, "rim_%d" % k, "drops_%d" % k, "claw_%d" % k, "tuft_%d" % k])
+	for k in 6:
+		names.append("loose_%d" % k)
+	for k in 8:
+		names.append("paw_%d" % k)
+	for row in DenThings.DRESS.values():
+		for name in row:
+			if not name in DenThings.SMALL:
+				names.append(name)
+	_check(names.all(func(n): return book.has(n) or older.has(n)), "every piece has its picture %s" % str(names.filter(func(n): return not book.has(n) and not older.has(n))))
+	_check((DenThings.LIGHT.keys() + ["ice"]).all(func(n): return Art.texture("den/floor_%s.png" % n) != null), "and every place its own floor")
+	var g = _game(WORLD)
+	await _frames(20)
+	var r = g.den.rooms
+	_check(r.floors.size() == 10 and r.ice_floor != null, "all ten places of land %d are floored, and the ice" % WORLD)
+	_check(LandLight.extra.filter(func(e): return e.get("den") == true).size() == g.den_plan["lamps"].size(), "each with a light of its own")
+	var solid: int = r.body.get_child_count()
+	_check(solid == g.den_plan["props"].filter(func(row): return row[1] != "embers").size() + g.den_plan["snow"].size(), "what stands there stops you (%d)" % solid)
+	_check(g.den_plan["props"].all(func(row): return row.size() > 2 or row[1] == "embers" or not g.foes.nav.is_free(row[0])), "and the way-finding goes round it")
+	await _end(g)
+
+
+# --- The thin ice ---------------------------------------------------------------------------------------------------------
+
+func _ice() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var r = g.den.rooms
+	var p = g.players[0]
+	var t: Vector2i = g.den_plan["things"]["collar"]
+	_check(r.ice.has(t), "the collar lies on the ice")
+	# Walked over without stopping, nobody falls in.
+	var row: Array = r.ice.keys().filter(func(o): return o.y == t.y)
+	row.sort()
+	_stand(p, _middle(row[0]) - Vector2(40, 0))
+	await _frames(4)
+	p.input.move = Vector2.RIGHT
+	var hp: float = p.hp
+	var got := await _until(func(): return p.global_position.x > _middle(row[-1]).x + 20.0, 240)
+	p.input.move = Vector2.ZERO
+	_check(got >= 0 and p.hp == hp, "straight across in one go, it holds")
+	_check(row.any(func(o): return float(r.ice[o]) > 0.0), "but it has cracked behind you")
+	await _until(func(): return row.all(func(o): return float(r.ice[o]) == 0.0), 900)
+	_stand(p, _middle(t) - Vector2(0, 6))
+	var words: Array = g.interactables.filter(func(it): return it["text"] == "Take the collar")
+	_check(words.size() == 1 and (_middle(t).y - float(words[0]["lift_for"].call(0))) < p.global_position.y - 30.0, "the words over the collar are clear of whoever stands behind it")
+	# Stood on, it gives way.
+	_stand(p, _middle(t))
+	got = await _until(func(): return p.hp < hp, 120)
+	_check(got >= int(Rooms.BREAK * 60.0) - 3 and p.hp < hp - 1.0 and p.hp >= hp - Rooms.COLD, "stood on it gives way (after %d ticks, for %.0f)" % [got, hp - p.hp])
+	var at: Vector2i = r._tile(p.global_position + Vector2(0, 14))
+	_check(not r.ice.has(at) and g.map.kind(at.x, at.y) == LandMap.FLOOR and g.foes.nav.is_free(at), "and you are out on firm ground at its edge")
+	_check(float(r.ice[t]) >= Rooms.BREAK and not r.found.has("collar"), "the hole is there, and the collar beside it still")
+	await _frames(20)
+	p.hp = 3.0
+	_stand(p, _middle(t))
+	await _frames(20)
+	_check(p.hp > 0.5 and not p.is_down, "it never knocks anybody out (%.0f left)" % p.hp)
+	got = await _until(func(): return float(r.ice[t]) == 0.0, 900)
+	_check(got >= 0, "and freezes over again")
+	await _end(g)
+
+
+# --- The sleepers ----------------------------------------------------------------------------------------------------------
+
+func _sleepers() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(8)
+	var d = g.den
+	var p = g.players[0]
+	p.unhurt = true
+	d.hunt.done = true
+	var mid := int(d.groups["mid"])
+	_check(d.plan["nest"] == "nest" and not d.rooms.loose.is_empty(), "the sleepers' place is the nest, with %d tiles of loose bones" % d.rooms.loose.size())
+	_stand(p, _middle(d.plan["maze"]["places"]["nest"][0]) + Vector2(-400, 0))
+	await _until(func(): return g.foes.packs.has(mid), 200)
+	var pack = g.foes.packs[mid]
+	await _frames(10)
+	_check(pack.members.size() == 2 and pack.members.all(func(e): return e.life == "sleep" and e.wary() < 0.2), "two sleep there, deeper than others do")
+	# To the knife, round every bone.
+	var bones := {}
+	for t in d.rooms.loose:
+		bones[t] = true
+	var knife: Vector2i = d.plan["things"]["knife"]
+	var here := {}
+	for t in d.plan["rooms"]["nest"]:
+		here[t] = true
+	var back := {knife: knife}
+	var todo: Array = [knife]
+	var door := knife
+	while not todo.is_empty():
+		var t: Vector2i = todo.pop_front()
+		if not here.has(t):
+			door = t
+			break
+		for o: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if not back.has(t + o) and not bones.has(t + o) and g.foes.nav.is_free(t + o):
+				back[t + o] = t
+				todo.append(t + o)
+	_stand(p, _middle(door))
+	await _frames(20)
+	var t := door
+	while t != knife:
+		t = back[t]
+		for i in 40:
+			var to: Vector2 = _middle(t) - (p.global_position + Vector2(0, 14))
+			if to.length() < 5.0:
+				break
+			p.input.move = to.normalized()
+			await physics_frame
+	p.input.move = Vector2.ZERO
+	await _frames(20)
+	_check(not pack.alert, "whoever steps round the bones gets to the knife, and they sleep on")
+	_check(_prompt(g, "Take the knife"), "and can take it")
+	# A bone.
+	var b: Dictionary = d.rooms.loose.values()[0][0]
+	_stand(p, b["at"] + Vector2(-20, 0))
+	await _frames(3)
+	_check(not pack.alert, "standing by a bone wakes nobody")
+	p.input.move = Vector2.RIGHT
+	await _until(func(): return b["broken"], 30)
+	p.input.move = Vector2.ZERO
+	await _frames(2)
+	_check(b["broken"] and pack.alert, "one underfoot breaks, and they are up")
+	await _end(g)
+
+
+# --- The packed snow --------------------------------------------------------------------------------------------------------
+
+func _snow() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var d = g.den
+	var r = d.rooms
+	var p = g.players[0]
+	var behind: Vector2 = _middle(d.plan["things"]["snow"])
+	_check(not r.snow_open and not g.foes.nav.joined(r._tile(behind), d.plan["mouth"]), "the store is shut")
+	var front: Vector2 = r.snow_front(_middle(d.plan["mouth"]))
+	_check(front != Vector2.INF, "and can be stood before")
+	_stand(p, front)
+	await _frames(20)
+	var way: Vector2 = r.snow_way(front)
+	p.input.move = way
+	await _frames(40)
+	p.input.move = Vector2.ZERO
+	_check(not r._snow.has(r._tile(p.global_position + Vector2(0, 14))), "it stops you")
+	var x: Dictionary = g.tools.extras.filter(func(e): return e.get("tool") == "pickaxe" and (e["box"] as Rect2).has_point(_middle(d.plan["snow"][0])))[0]
+	_check(x["can"].call() and int(x["blows"].call()) == Rooms.SNOW_BLOWS, "a pickaxe can work at it")
+	x["strike"].call(0, front, 4.0)
+	_check(not r.snow_open and r.snow_hits == 4.0, "not in one blow")
+	x["strike"].call(0, front, 4.0)
+	_check(r.snow_open and g.foes.nav.joined(r._tile(behind), d.plan["mouth"]) and not x["can"].call(), "but then it is open, for good")
+	_stand(p, behind + Vector2(0, 24))
+	await _frames(8)
+	_check(_prompt(g, "Take what is worth taking"), "what the pack kept can be taken")
+	r._take_store(0)
+	_check(r.found.has("store") and not _prompt(g, "Take what is worth taking"), "once")
+	await _end(g)
+	# Nib does it too, for whoever he follows.
+	g = _game(WORLD)
+	await _frames(8)
+	r = g.den.rooms
+	var nib = g.den.nib
+	for c in nib.caches:
+		c["state"] = "dug"
+	nib.won = true
+	nib.owner_i = 0
+	nib.mode = "follow"
+	front = r.snow_front(_middle(g.den_plan["mouth"]))
+	nib.at = front - r.snow_way(front) * 40.0
+	_stand(g.players[0], nib.at)
+	var got := await _until(func(): return r.snow_open, 600)
+	_check(got > 0, "Nib digs it out by himself (%.1f seconds)" % (got / 60.0))
+	await _frames(5)
+	_check(nib.mode == "follow", "and comes back to you")
+	await _end(g)
+	# A land with no store: one heap with it all in it.
+	g = _game(20)
+	await _frames(8)
+	r = g.den.rooms
+	_check(not g.den_plan["rooms"].has("store") and r._snow.size() == 1, "with no store it is one heap")
+	var coins: int = int(g.loot.purses[0].coins) if "purses" in g.loot else 0
+	r.strike_snow(9.0)
+	await _frames(90)
+	_check(r.found.has("store"), "which gives up what is in it as it falls (%d coins before)" % coins)
+	await _end(g)
+
+
+# --- The adventurer's things ------------------------------------------------------------------------------------------------
+
+func _things() -> void:
+	var g = _game(WORLD)
+	await _frames(8)
+	var d = g.den
+	var r = d.rooms
+	var p = g.players[0]
+	_check(not d.can_lay() and not d.lay_down(0), "nothing to lay beside him yet")
+	for row in [["meat", "Take the wrapped meat"], ["purse", "Take the purse"], ["collar", "Take the collar"], ["knife", "Take the knife"], ["page", "Take the page"]]:
+		_stand(p, r.at_of(row[0]) + Vector2(0, 6))
+		await _frames(6)
+		_check(_prompt(g, row[1]) and r._marks[row[0]].visible, "%s: there" % row[1])
+		for it in g.interactables:
+			if str(it.get("text", "")) == row[1]:
+				it["use"].call(0)
+		_check(r.found.has(row[0]) and not _prompt(g, row[1]) and not r._marks[row[0]].visible, "and taken once")
+	_check(g.tools.bag_of(0).count("meat") == 1 and d.nib.food_of(0) == "meat", "the meat is the pup's kind")
+	_check(r.has_all() and not d.can_lay(), "all three found, his remains still have to be searched")
+	d.search(0)
+	_stand(p, d.remains_at() + Vector2(6, 26))
+	await _frames(6)
+	_check(_prompt(g, "Lay his things beside him"), "then they can be laid beside him")
+	var lay: int = g.loot.drops.lying.size()
+	_check(d.lay_down(0) and r.given and g.loot.drops.lying.size() == lay + 1 and Rarity.part_of(str(g.loot.drops.lying[-1]["item"])) != "", "for one more found part")
+	_check(not d.lay_down(0) and not _prompt(g, "Lay his things beside him"), "once")
+	await _end(g)
+
+
+# --- The hunt ----------------------------------------------------------------------------------------------------------------
+
+## Whoever is in the place she strikes in next: she comes.
+func _come(g, name: String, i := 0) -> bool:
+	_stand(g.players[i], g.den.hunt.middle(name) + Vector2(0, 40))
+	return await _until(func(): return g.den.hunt.she != null, 240) >= 0
+
+
+func _hunt() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(8)
+	var h = g.den.hunt
+	var p = g.players[0]
+	p.unhurt = true
+	_check(h.at == ["hall", "larder"] and h._trails.size() == 2 and h._trails.all(func(t): return t.size() > 12), "she strikes in the hall, then in the larder")
+	_check(h._trails[0].all(func(n): return not n.visible), "and has left no trail yet")
+	_check(await _come(g, "hall"), "whoever comes into the hall is struck at")
+	var she = h.she
+	_check(she.elite and not she.has_meta("horn") and she.max_hp > 60.0 and is_equal_approx(she.hp, she.max_hp), "by the pack's leader, with all her health")
+	_check(g.foes.packs[Hunt.KEY].hunting() and g.fight_near(0), "it is a fight like any other")
+	_check(not she._may_howl(), "but she calls nobody")
+	# Every way to hurt her stops where she slips off.
+	she.take_hit(9999.0, Vector2.RIGHT, 0.0, true, Color.WHITE)
+	_check(not she.dead and is_equal_approx(she.hp, she.max_hp * 0.75) and h.stage == 1, "no blow is hard enough to kill her out here: at three quarters she slips off")
+	_check(she.fleeing and she.immune, "and nothing touches her any more")
+	she.take_hit(9999.0, Vector2.RIGHT, 0.0, true, Color.WHITE)
+	she._apply_damage(9999.0, false, Color.WHITE)
+	she.apply_burn(500.0, 3.0)
+	she._die()
+	await _frames(6)
+	_check(is_instance_valid(she) and not she.dead and is_equal_approx(she.hp, she.max_hp * 0.75), "no second blow, no fire and no Execution")
+	_check(not g.loot.drops.has(Hunt.PIECE), "she leaves nothing behind but blood")
+	_check(h._trails[0].all(func(n): return n.visible) and h._trails[1].all(func(n): return not n.visible), "which leads to where she waits next")
+	var got := await _until(func(): return h.she == null, 400)
+	_check(got >= 0 and not g.foes.packs.has(Hunt.KEY), "and is gone (%.1f seconds)" % (got / 60.0))
+	_check(not await _come(g, "hall"), "she does not strike in the same place again")
+	_check(await _come(g, "larder"), "but in the larder")
+	she = h.she
+	_check(is_equal_approx(she.hp, she.max_hp * 0.75), "with the health she got away with")
+	she.apply_burn(500.0, 3.0)
+	await _until(func(): return h.stage == 2, 60)
+	_check(h.stage == 2 and is_equal_approx(she.hp, she.max_hp * 0.5), "burning, she slips off at a half")
+	await _until(func(): return h.she == null, 400)
+	# Her lair.
+	_stand(p, h.middle("lair") + Vector2(0, 70))
+	await _until(func(): return h._lair_pack() != null, 200)
+	await _frames(5)
+	var real: Array = h._lair_pack().members.filter(func(e): return e.has_meta("horn"))
+	_check(real.size() == 1 and real[0].hp <= real[0].max_hp * 0.5 + 1.0 and h._lair_pack().members.size() == 4, "in her lair she has that half left, and her three (%s, %d)" % [real.map(func(e): return e.hp), h._lair_pack().members.size()])
+	real[0].take_hit(9999.0, Vector2.RIGHT, 0.0, true, Color.WHITE)
+	await _frames(5)
+	_check(h.done and g.loot.drops.has(Hunt.PIECE), "there she dies, and leaves the horn's mouthpiece")
+	_check(h._trails.all(func(t): return t.all(func(n): return not n.visible)) and h.health_left() == 1.0, "and the hunt is over in this world for good")
+	h.stage = 0
+	_check(not await _come(g, "hall"), "whoever comes back is not hunted")
+	await _end(g)
+
+
+## Leaving her, falling, and going round her.
+func _left() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(8)
+	var h = g.den.hunt
+	var p = g.players[0]
+	p.unhurt = true
+	await _come(g, "hall")
+	h.she.take_hit(5.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	_stand(p, g.den.mouth_foot() + Vector2(0, 1500))
+	var got := await _until(func(): return h.she == null, 900)
+	_check(got >= 0 and h.stage == 0 and h.rest > 0.0, "whoever gets clean away from her has the whole of it before them still")
+	h.rest = 0.0
+	_check(await _come(g, "hall"), "she tries again")
+	p.is_down = true
+	got = await _until(func(): return h.she == null, 900)
+	_check(got >= 0 and h.stage == 0, "and again after everybody fell")
+	p.is_down = false
+	h.rest = 0.0
+	_stand(p, h.middle("lair") + Vector2(0, 70))
+	await _until(func(): return h._lair_pack() != null, 200)
+	await _frames(20)
+	var real: Array = h._lair_pack().members.filter(func(e): return e.has_meta("horn"))
+	_check(real.size() == 1 and is_equal_approx(real[0].hp, real[0].max_hp), "straight into her lair, she is there with all her health")
+	h._lair_pack().wake()
+	_check(not await _come(g, "hall") or not h._lair_pack().alert, "and never in two places")
+	await _end(g)
+	# A land where she keeps to the first tunnels: nobody is hunted.
+	g = _game(24, 1, true)
+	await _frames(8)
+	_check(g.den.ok() and g.den.hunt.at.is_empty() and g.den.hunt.over(), "where there is no room for a maze there is no hunt")
+	await _end(g)
+	for s in [10, 20]:
+		g = _game(s, 1, true)
+		await _frames(8)
+		g.players[0].unhurt = true
+		var ok: bool = await _come(g, g.den.hunt.at[0])
+		_check(ok and not g.den.hunt.she.fleeing, "land %d, with less room, has its hunt too (%s)" % [s, str(g.den.hunt.at)])
+		await _end(g)
+
+
+# --- Two players --------------------------------------------------------------------------------------------------------------
+
+func _two() -> void:
+	var g = _game(WORLD, 2, true)
+	await _frames(8)
+	var h = g.den.hunt
+	var r = g.den.rooms
+	for p in g.players:
+		p.unhurt = true
+	_stand(g.players[0], g.den.mouth_foot() + Vector2(0, 60))
+	_check(await _come(g, "hall", 1), "player two alone in the hall is struck at")
+	_stand(g.players[0], h.middle("hall"))
+	g.players[1].is_down = true
+	await _frames(30)
+	_check(h.she != null and h.she.target == g.players[0], "with one of them down she turns to the other")
+	g.players[1].is_down = false
+	h.she.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+	_check(h.stage == 1, "and slips off from both")
+	r.take("collar", 0)
+	r.take("knife", 1)
+	r.take("page", 1)
+	g.den.search(1)
+	_check(g.den.can_lay() and g.den.lay_down(0) and not g.den.lay_down(1), "what either found counts for both, once")
+	var t: Vector2i = g.den_plan["things"]["collar"]
+	g.players[0].unhurt = false
+	g.players[1].unhurt = false
+	var hp: float = g.players[1].hp
+	r.ice[t] = Rooms.BREAK + 0.1
+	_stand(g.players[1], _middle(t))
+	await _frames(3)
+	_check(g.players[1].hp < hp and g.players[0].hp == g.players[0].max_hp, "a hole one of them made is a hole for the other")
+	var state: Array = g.den.net_state()
+	_check(not str(state).contains("Object") and state.all(func(v): return not v is Dictionary), "what is compared online is plain values (%d)" % state.size())
+	await _end(g)
+
+
+# --- The save -----------------------------------------------------------------------------------------------------------------
+
+func _saved() -> void:
+	var g = _game(WORLD, 1, true)
+	await _frames(8)
+	var h = g.den.hunt
+	g.den.rooms.take("collar", 0)
+	g.den.rooms.take("purse", 0)
+	g.den.rooms.open_snow()
+	h.stage = 1
+	var data: Dictionary = JSON.parse_string(JSON.stringify(g._world_now()))
+	_check(data["den"]["rooms"] == {"found": ["collar", "purse"], "given": false, "snow": true} and int(data["den"]["hunt"]["stage"]) == 1, "the save says what was found, dug out and fought")
+	var hands: Dictionary = g.tools.hand_data(0).duplicate(true)
+	await _end(g)
+	g = _game(WORLD, 1, true, data, hands)
+	await _frames(8)
+	h = g.den.hunt
+	var r = g.den.rooms
+	_check(r.found.keys() == ["collar", "purse"] and not r._marks["collar"].visible and r._marks["knife"].visible, "opened again, what was taken is gone and the rest lies there")
+	_check(r.snow_open and g.foes.nav.joined(r._tile(_middle(g.den_plan["things"]["snow"])), g.den_plan["mouth"]), "the store is open")
+	_check(h.stage == 1 and h._trails[0].all(func(n): return n.visible) and h.health_left() == 0.75, "and the leader is where she was, with her blood on the ground")
+	await _end(g)
+	# Worlds from before.
+	g = _game(WORLD, 1, true, {"seed": WORLD, "land": WorldGen.GEN, "den": {"searched": true, "nib": {"won": true, "caches": []}}})
+	await _frames(8)
+	_check(g.den.searched and g.den.hunt.stage == 0 and not g.den.hunt.done and g.den.rooms.found.is_empty(), "a world from before the maze has all of it to do")
+	_check(g._world_now().get("den_maze") is Dictionary, "and keeps its maze from now on")
+	g.tools.bag_of(0).put_back(Hunt.PIECE)
+	g.den.arrive()
+	_check(g.den.hunt.done and g.den.hunt.over(), "but nobody is hunted who has the mouthpiece already")
+	await _end(g)
+	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "den_maze": {"places": 4, "ways": [], "steps": "x"}, "den": {"rooms": {"found": 7, "given": "yes", "snow": 1}, "hunt": {"stage": 99, "done": "no"}}})
+	await _frames(8)
+	_check(g.den.ok() and g.den.rooms.found.is_empty() and not g.den.rooms.given and not g.den.hunt.done and g.den.hunt.stage <= 2, "a damaged save breaks nothing")
+	await _end(g)

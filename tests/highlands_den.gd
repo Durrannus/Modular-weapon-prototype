@@ -239,7 +239,7 @@ func _inside() -> void:
 	p.unhurt = true
 	_check(d.ok() and d.groups.size() == 3, "the Den's three packs are known (%s)" % str(d.groups))
 	var deep: Dictionary = g.foes.plan[int(d.groups["deep"])]
-	_check((d.plan["deep"] as Rect2i).has_point(Vector2i((deep["home"] as Vector2).floor())) and (deep["members"] as Array).any(func(m): return bool(m[1])), "the leader and its pack live in the deepest chamber")
+	_check((d.plan["rooms"]["lair"] as Array).has(Vector2i((deep["home"] as Vector2).floor())) and (deep["members"] as Array).any(func(m): return bool(m[1])), "the leader and its pack live in the lair")
 	_check(str(deep["site"]) == "den" and str(Loot.HORN["hound"]) == "horn_mouthpiece" and (deep["members"] as Array).all(func(m): return str(m[0]) == "hound"), "and it is still the leader that carries the horn's mouthpiece")
 	var others: int = g.foes.plan.filter(func(o): return not str(o.get("site", "")) in ["gorge_hounds", "fault_altar", "hide_goat"] and str(o["what"]) != "mites").size()     # (Echo Gorge's, the Fault's, the Ore Mites and the penned goats come later still)
 	_check(int(d.groups["mid"]) == others - 2 and int(d.groups["yard"]) == others - 1, "the two new packs are numbered after every older one")
@@ -275,7 +275,7 @@ func _inside() -> void:
 	_stand(p, foot + Vector2(0, -30))
 	await _until(func(): return g.foes.packs.get(int(d.groups["mid"])) != null, 120)
 	var pack = g.foes.packs.get(int(d.groups["mid"]))
-	_check(pack != null and pack.members.size() == Den.MIDDLE, "two hounds are in the middle chamber")
+	_check(pack != null and pack.members.size() == Den.MIDDLE, "two hounds are in the nest")
 	if pack != null:
 		await _frames(4)
 		_check(pack.alert or pack.members.all(func(e): return e.life == "sleep"), "asleep")
@@ -503,7 +503,7 @@ func _two() -> void:
 func _saved() -> void:
 	var g = _game(WORLD)
 	await _frames(8)
-	_check(g._world_now().get("den") == {"searched": false, "nib": {"won": false, "caches": []}}, "a new world's save holds nothing found")
+	_check(g._world_now().get("den") == {"searched": false, "nib": {"won": false, "caches": []}, "rooms": {"found": [], "given": false, "snow": false}, "hunt": {"stage": 0, "done": false}}, "a new world's save holds nothing found")
 	g.den.search(0)
 	g.tools.bag_of(0).add("meat", 1)
 	g.den.nib.feed(0)
@@ -522,7 +522,7 @@ func _saved() -> void:
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "age": 12.0})
 	await _frames(8)
 	var saved: Dictionary = g._world_now()
-	_check(saved.get("den_mouth") == [g.den.cols().x, g.den.cols().y] and not saved.has("den_wide"), "the save keeps how wide its mouth is, and nothing of the tunnels")
+	_check(saved.get("den_mouth") == [g.den.cols().x, g.den.cols().y] and saved.get("den_maze") is Dictionary and not saved.has("den_wide"), "the save keeps how wide its mouth is, and its maze")
 	_check(g.den.ok() and not g.den.searched and not g.den.nib.won and g.den.nib.mode == "hole", "a world saved before the tunnels has them all untouched")
 	await _end(g)
 	g = _game(WORLD, 1, false, {"seed": WORLD, "land": WorldGen.GEN, "den": {"searched": 3, "nib": {"won": "yes", "caches": [4, [1], ["a", "b", "dug"]]}}})

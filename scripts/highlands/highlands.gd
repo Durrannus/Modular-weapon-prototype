@@ -84,6 +84,7 @@ const WatchpostPlan := preload("res://scripts/highlands/watchpost_plan.gd")
 const Watchpost := preload("res://scripts/highlands/watchpost.gd")
 const DenPlan := preload("res://scripts/highlands/den_plan.gd")
 const Den := preload("res://scripts/highlands/den.gd")
+const DenThings := preload("res://scripts/highlands/den_things.gd")
 const GorgePlan := preload("res://scripts/highlands/gorge_plan.gd")
 const Gorge := preload("res://scripts/highlands/gorge.gd")
 const CairnPlan := preload("res://scripts/highlands/cairn_plan.gd")
@@ -401,7 +402,16 @@ func lay_land() -> void:
 	_laid = map.mark()
 
 
-## The land's last touches, once every place is on it: nothing hides what can be taken, and the Hound Den is cut wider.
+## Everybody has their inventory: what some places are waiting to know.
+func _who_has_what() -> void:
+	if watchpost != null:
+		watchpost.arrive()               # (the caravan is back only if nobody has its bell)
+	if den != null:
+		den.arrive()                     # (nobody is hunted who has beaten the pack's leader already)
+
+
+## The land's last touches, once every place is on it: nothing hides what can be taken, and the Hound Den's mouth and maze
+## are cut.
 func _clear_sight(fits: bool) -> void:
 	# No tree hides whoever stands before what they can take. (By where every chest was dealt, whether it steps aside or
 	# not: a tree that has been off an older world since 154 stays off, and what was built there fits.)
@@ -413,9 +423,12 @@ func _clear_sight(fits: bool) -> void:
 		var d: Vector2i = deep_plan["dir"]
 		also.append_array([deep_plan["front"], deep_plan["front"] + Vector2i(absi(d.y), absi(d.x))])
 	WayThrough.clear_view(map, also)
-	# The Hound Den's mouth is cut last of all, into what rock everybody left round it, so nobody's place moves in an
-	# older world; the save keeps how wide it is.
-	DenPlan.open_mouth(map, den_plan, _den_clear(fits), world_save.get("den_mouth") if fits else null)
+	# The Hound Den's mouth and the maze behind it are cut last of all, into what rock everybody left round it, so
+	# nobody's place moves in an older world; the save keeps both.
+	var theirs := _den_clear(fits)
+	DenPlan.open_mouth(map, den_plan, theirs, world_save.get("den_mouth") if fits else null)
+	DenPlan.open_maze(map, den_plan, theirs, world_save.get("den_maze") if fits else null)
+	DenThings.lay(map, den_plan, theirs, chest_plan)
 
 
 ## The tiles of what lies or stands on the land for somebody to take.
@@ -1031,8 +1044,7 @@ func _ready() -> void:
 	_add_delver()
 	_load_hands()
 	built_back = homes.give_back()       # (now that everybody has their inventory: what no longer fits a land laid out again)
-	if watchpost != null:
-		watchpost.arrive()                    # (the caravan is back only if nobody has its bell)
+	_who_has_what()
 	_add_sparks()
 	loot.forge_arrive()                       # (what this world's forge was upgraded with is theirs here, and what another world's was is not: versions 125, 126)
 	_make_note()
@@ -1329,6 +1341,7 @@ func _world_now() -> Dictionary:
 	world_save["home_trees"] = home_trees.duplicate(true)
 	world_save["chest_left"] = loot.left_data()
 	world_save["den_mouth"] = DenPlan.data(den_plan)
+	world_save["den_maze"] = DenPlan.Maze.data(den_plan.get("maze", {}))
 	world_save["chests_aside"] = ChestsAside.data(chests_moved)      # (a world without it: worked out once as it opens)
 	world_save["mined"] = loot.mined_ids()
 	world_save["stores"] = loot.stores_data()
