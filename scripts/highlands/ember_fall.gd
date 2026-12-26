@@ -4,14 +4,18 @@ extends Node
 ## the place of version 74's (six at once at dusk, some nights, and five of them an Ember heart): the Bible dropped the
 ## Ember heart, since a lasting boost is a Forge Spark's now.
 ##
-## THE RULES. From dusk to dawn, every night, an ember drifts down now and then onto open moor in sight of the squad,
-## slowly enough to be watched. It lies there glowing, lights the ground round it, and is marked on the maps. Whoever
-## walks over it gives everybody MEMORY Memory. At dawn those left go out. Nothing falls in the snow, on the goblins'
-## ground, in the Scrapyard, in a tunnel or on anything built. It is no event of events.gd's any more, so a rockslide
-## can come on the same night. All of its light comes and goes softly.
+## THE RULES. While it is dark, every night, an ember drifts down now and then onto open moor in sight of the squad,
+## slowly enough to be watched. It lies there glowing, lights the ground round it, and those near you are marked on the
+## maps. Whoever walks over it gives everybody MEMORY Memory. As dawn begins, before it is any lighter, none fall any
+## more and those left go out. Nothing falls in the snow, on the goblins' ground, in the Scrapyard, in a tunnel, on
+## anything built, or where any part of it would lie under or in the picture of something that stands there (`clear`).
+## It is no event of events.gd's any more, so a rockslide can come on the same night. All of its light comes and goes softly.
 ##
-## Claude's (the README has them): every night; one every EVERY seconds or so; at most MOST lying near the squad; the
-## Memory; that an older character keeps the health of the Ember hearts it had made.
+## DARREN, 26 December 2026: "too many embers at night also the map is littered", "night embers land inside objects like
+## rocks", "embers at night need to dissappear when the sun comes up" (they lay there 49 seconds into a dawn of 72).
+##
+## Claude's (the README has them): every night; one every EVERY seconds or so; at most MOST lying near the squad and EVER
+## on the land; the Memory; that an older character keeps the health of the Ember hearts it had made.
 ##
 ## The ember is a STAND-IN (art/fx/sparks.png, tools/new_art/make_sparks.py). Its numbers are in the lab's group "Embers
 ## at night".
@@ -24,17 +28,22 @@ const FoePlan := preload("res://scripts/highlands/foe_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 const Sim := preload("res://scripts/sim.gd")
+const Landing := preload("res://scripts/highlands/landing.gd")
 
 const TILE := 32.0
 const PX := Art.NEW_PX               # world units to one of the pictures' pixels
-static var EVERY := 13.0             # seconds between two embers, about (0: none fall)
-static var MOST := 7                 # embers lying near the squad at once, at most
-static var MEMORY := 6               # Memory an ember gives everybody
+static var EVERY := 45.0             # seconds between two embers, about (0: none fall)
+static var MOST := 3                 # embers lying near the squad at once, at most ...
+static var EVER := 8                 # ... and on the whole land
+static var MEMORY := 10              # Memory an ember gives everybody
 const NEAR := 5                      # tiles from a player one lands, at least ...
 const FAR := 17                      # ... and at most: in view, or a step past its edge
 const APART := 6.0                   # tiles between two
-const ROUND := 34.0                  # tiles: those this near anybody count toward MOST
-const EVER := 40                     # and never more than this on the whole land
+const ROUND := 34.0                  # tiles: those this near anybody count toward MOST, and are on the maps
+const LOOK := Rect2(-17.0, -11.0, 34.0, 22.0)     # picture pixels: what it covers of the ground round where it lies (its ash is the widest of it) ...
+const SPARE := 6.0                   # ... and this much more (world units) is kept clear of everything's picture
+const DOWN := 220.0                  # world units: how far below it a thing may stand whose picture still reaches it, ...
+const SIDE := 130.0                  # ... and how far to each side
 const AFTER_NIGHT := 4.5             # seconds after the night's own line at dusk before this one's
 const FALL := 5.5                    # seconds one takes to come down ...
 const FROM := 300.0                  # ... from this high (picture pixels)
@@ -101,7 +110,7 @@ var players: Array = []
 var on := true                       # false: none fall by themselves (the checks let them fall by hand)
 var embers: Array = []               # [Ember]: falling, lying and going out
 var next_in := 0.0                   # seconds until the next one falls
-var dark := false                    # is it an ember's time (LandLight.dark())
+var dark := false                    # is it an ember's time (`_time`)
 var fallen := 0                      # how many have fallen (the checks count them)
 var dice := RandomNumberGenerator.new()
 var sheet: Texture2D
@@ -109,6 +118,9 @@ var book := {}
 var _later := ""
 var _later_in := 0.0
 var _soft := 0.0
+var _stood: Array = []               # what stands on the land that is none of the map's own things: the tiles, once ...
+var _pieces: Array = []              # ... and the pictures of the tall ones ([foot, picture])
+var _asked := false
 
 
 func _ready() -> void:
@@ -123,7 +135,7 @@ func _exit_tree() -> void:
 
 ## Every tick (highlands.gd; it stands still when the game does).
 func tick(delta: float) -> void:
-	var now := LandLight.dark()
+	var now := _time()
 	if now != dark:
 		dark = now
 		if dark:
@@ -153,9 +165,19 @@ func tick(delta: float) -> void:
 	_tick_embers(delta)
 
 
+## Is it an ember's time: from the middle of dusk until dawn begins (then they have the nine seconds before the first of
+## the day's light to go out in).
+static func _time() -> bool:
+	return LandLight.dark() and LandLight.phase() != "dawn"
+
+
 ## How many lie (or are coming down) near anybody.
 func near() -> int:
-	return embers.filter(func(e): return players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(e.at) < ROUND * TILE)).size()
+	return embers.filter(_is_near).size()
+
+
+func _is_near(e: Ember) -> bool:
+	return players.any(func(p): return is_instance_valid(p) and p.global_position.distance_to(e.at) < ROUND * TILE)
 
 
 ## An ember starts to fall: at `tile`, or wherever one may land. Null if there is nowhere.
@@ -204,7 +226,7 @@ func spot() -> Vector2i:
 			continue
 		if foes != null and foes.nav != null and not foes.nav.joined(foes.nav.nearest_free(t), foes.nav.nearest_free(c)):
 			continue
-		if embers.any(func(e): return Vector2(e.tile - t).length() < APART):
+		if embers.any(func(e): return Vector2(e.tile - t).length() < APART) or not clear(t):
 			continue
 		return t
 	return Vector2i(-1, -1)
@@ -223,7 +245,33 @@ func lands(t: Vector2i) -> bool:
 				return false
 			if map.walkable(u.x, u.y):
 				n += 1
-	return n >= 22 and Snow.depth(map, float(t.x) + 0.5, float(t.y) + 0.5) <= 0.0
+	return n == 25 and Snow.depth(map, float(t.x) + 0.5, float(t.y) + 0.5) <= 0.0
+
+
+## Would one lie on tile t in plain sight: no part of it under, in or against the picture of anything that stands there?
+## (Darren, 26 December: "night embers land inside objects like rocks". A tile is free long before a boulder's picture
+## ends, and a tree's crown reaches five tiles up from its foot.)
+func clear(t: Vector2i) -> bool:
+	var at := Nav.middle_of(t)
+	var look := Rect2(at + LOOK.position * PX, LOOK.size * PX).grow(SPARE)
+	var span := float(LandMap.CHUNK) * TILE
+	for cy in range(floori((look.position.y - 32.0) / span), floori((at.y + DOWN) / span) + 1):
+		for cx in range(floori((at.x - SIDE) / span), floori((at.x + SIDE) / span) + 1):
+			for thing in map.things_in(cx, cy):
+				var row: Dictionary = Landing._row(map, thing)
+				if not row.is_empty() and (row["picture"] as Rect2).intersects(look):
+					return false
+	if not _asked and game != null and game.has_method("_stood_on"):
+		_asked = true
+		_stood = game._stood_on()
+		_pieces = game._own_pieces()
+	if map.keeps.any(func(r): return (r as Rect2i).has_point(t)) or _pieces.any(func(s): return (s[1] as Rect2).intersects(look)):
+		return false
+	# (Whatever else has a place of its own, a chest, a station, a waystone: nothing as tall as three tiles stands on it.)
+	if _stood.any(func(o): return absi(o.x - t.x) <= 1 and o.y >= t.y - 1 and o.y <= t.y + 3):
+		return false
+	var foes = game.foes if game != null and "foes" in game else null
+	return foes == null or foes.nav == null or foes.nav.is_free(t)
 
 
 func _free(p) -> bool:
@@ -286,9 +334,9 @@ func pick(e: Ember) -> void:
 	Sfx.play(game, "pickup", -7.0, 1.3)
 
 
-## What the maps mark: [[where (tiles, may be fractions), "ember"]].
+## What the maps mark, only those near somebody: [[where (tiles, may be fractions), "ember"]].
 func marks() -> Array:
-	return embers.filter(func(e): return e.landed() and e.going < 0.0).map(func(e): return [e.at / TILE, "ember"])
+	return embers.filter(func(e): return e.landed() and e.going < 0.0 and _is_near(e)).map(func(e): return [e.at / TILE, "ember"])
 
 
 func _lights() -> void:
