@@ -1110,7 +1110,7 @@ From the test bot's run of version 164, read as somebody new to the game would.
 - **A character's first point says why it waits.** Once for each character, in the line at the top: "A point to spend. The smith needs his journal first: it lies in the old watchtower" (with the journal in the bag, "Bring the smith his journal first"). It comes a second after the forge's screen is shut, never in a fight, over a card or over another line. The goal is as it was. A character from the old trees is told once already, as its points come back.
 - **The role trees page shows the buttons of whichever you touched last,** keys or the controller. It named both at once ("W A S D or stick").
 
-One mark is saved on each character ("point_told"). Checks: `tests/highlands_trees_wait.gd` (`only=told`).
+One mark is saved on each character ("point_told"). With two players online each is told on their own screen at a quiet moment of their own, and the mark is made in both games, so both hold the same. Checks: `tests/highlands_trees_wait.gd` (`only=told`).
 
 **What is Claude's here:** all of the words, and when the line comes.
 

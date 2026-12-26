@@ -2034,6 +2034,7 @@ func net_system(name: String) -> Object:
 		"folk": return folk
 		"hall": return hall
 		"waystones": return waystones
+		"trees_wait": return levels.trees_wait if levels != null else null
 	return null
 
 
