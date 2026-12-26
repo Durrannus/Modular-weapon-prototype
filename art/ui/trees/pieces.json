@@ -1,0 +1,197 @@
+{
+ "about": "The role trees as four standing stones (layout A, the menus thread's kit of 26 December 2026; a stand-in until the banners have proper art): where each piece is in pieces.png, [x, y, w, h]. Drawn by scripts/ui/trees_page.gd",
+ "pieces": {
+  "stone_warden": [
+   0,
+   0,
+   111,
+   275
+  ],
+  "stone_striker": [
+   113,
+   0,
+   111,
+   275
+  ],
+  "stone_mender": [
+   226,
+   0,
+   111,
+   275
+  ],
+  "stone_delver": [
+   339,
+   0,
+   111,
+   275
+  ],
+  "socket_sig_shut": [
+   298,
+   375,
+   34,
+   34
+  ],
+  "socket_sig_can": [
+   334,
+   375,
+   34,
+   34
+  ],
+  "socket_sig_have": [
+   370,
+   375,
+   34,
+   34
+  ],
+  "socket_pair_shut": [
+   406,
+   375,
+   28,
+   28
+  ],
+  "socket_pair_can": [
+   436,
+   375,
+   28,
+   28
+  ],
+  "socket_pair_have": [
+   466,
+   375,
+   28,
+   28
+  ],
+  "socket_cap_shut": [
+   130,
+   375,
+   54,
+   54
+  ],
+  "socket_cap_can": [
+   186,
+   375,
+   54,
+   54
+  ],
+  "socket_cap_have": [
+   242,
+   375,
+   54,
+   54
+  ],
+  "glow_pair": [
+   270,
+   277,
+   68,
+   68
+  ],
+  "glow_sig": [
+   196,
+   277,
+   72,
+   72
+  ],
+  "glow_cap": [
+   0,
+   277,
+   96,
+   96
+  ],
+  "glow_cap_ready": [
+   98,
+   277,
+   96,
+   96
+  ],
+  "glow_notch": [
+   157,
+   441,
+   21,
+   21
+  ],
+  "glow_token": [
+   132,
+   441,
+   23,
+   23
+  ],
+  "groove_h_dark": [
+   226,
+   441,
+   16,
+   4
+  ],
+  "groove_v_dark": [
+   180,
+   441,
+   4,
+   16
+  ],
+  "groove_h_open": [
+   244,
+   441,
+   16,
+   4
+  ],
+  "groove_v_open": [
+   186,
+   441,
+   4,
+   16
+  ],
+  "groove_h_lit": [
+   262,
+   441,
+   16,
+   4
+  ],
+  "groove_v_lit": [
+   192,
+   441,
+   4,
+   16
+  ],
+  "groove_glow_h_open": [
+   0,
+   441,
+   64,
+   28
+  ],
+  "groove_glow_h_lit": [
+   66,
+   441,
+   64,
+   28
+  ],
+  "groove_glow_v_open": [
+   340,
+   277,
+   28,
+   64
+  ],
+  "groove_glow_v_lit": [
+   370,
+   277,
+   28,
+   64
+  ],
+  "notch_lit": [
+   210,
+   441,
+   6,
+   6
+  ],
+  "notch_empty": [
+   218,
+   441,
+   6,
+   6
+  ],
+  "token": [
+   198,
+   441,
+   10,
+   10
+  ]
+ }
+}

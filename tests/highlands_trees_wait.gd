@@ -7,6 +7,7 @@ extends SceneTree
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
+const Trees := preload("res://scripts/ui/trees_page.gd")
 const TreesWait := preload("res://scripts/highlands/trees_wait.gd")
 const ForgeRoom := preload("res://scripts/highlands/forge_room.gd")
 const LandLight := preload("res://scripts/highlands/land_light.gd")
@@ -78,12 +79,11 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-## The words beside the forge's "Role trees" row and what a press on it says.
-func _press_trees(g) -> String:
+## The words beside the forge's "Role trees" row and a press on it.
+func _press_trees(g) -> void:
 	g.hall.view = "hall"
 	g.hall.row = g.hall.rows().find("Role trees")
 	g.hall.confirm()
-	return str(g.hall.note)
 
 
 func _off() -> void:
@@ -112,8 +112,17 @@ func _shut() -> void:
 	g.loot.purses[0].memory = 0
 	g._open_hall(0)
 	_check(str(g.hall.rows()[g.hall.row]) != "Role trees", "nor does the forge's screen start on them")
-	_check(_press_trees(g).contains("journal") and g.hall.view == "hall" and g.hall.is_open, "the row says what is missing (\"%s\")" % g.hall.note)
+	_press_trees(g)
 	await _frames(2)
+	_check(g.hall.view == "trees" and str(Trees.tells(g.hall, "unmoved", true)["lines"]).contains("journal"), "the trees can be read, and the tag says what is missing")
+	_check(g.hall.rects.filter(func(r): return str(r[1]) != "perk").map(func(r): return r[1]) == ["back"], "there is nothing to press there but back")
+	g.loot.purses[0].memory = 500
+	g.hall.place = 1
+	g.hall.confirm()
+	g.hall.ask_forget()
+	_check(lv.perks[0] == ["challenge"] and lv.points(0) == 2 and not g.hall.asking and g.hall.note == "", "A learns nothing and Y forgets nothing")
+	g.hall.go_back()
+	_check(g.hall.view == "hall" and g.hall.is_open, "(back to the forge's menu)")
 	g.loot.purses[0].memory = 2000
 	g.hall.row = 0
 	g.hall.ask("pour", "", func(got): g.hall._poured_in(got))

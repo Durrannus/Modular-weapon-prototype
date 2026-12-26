@@ -13,6 +13,7 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Charts := preload("res://scripts/highlands/charts.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
+const Trees := preload("res://scripts/ui/trees_page.gd")
 const ForgeHall := preload("res://scripts/ui/forge_hall.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const Art := preload("res://scripts/art.gd")
@@ -435,48 +436,45 @@ func _trees() -> void:
 	for tree in Perks.TREES:
 		for id in Perks.TREE[tree]:
 			_check(str(id) in order, "%s has an icon" % id)
-	# The squares stand as a tree, none on another, inside the screen above the words.
-	var hall = ForgeHall.new()
-	var all: Array = []
+	# The sockets stand on their stone as a tree that grows up, none on another, beside the tag.
 	for c in Perks.TREES.size():
-		var sig: Rect2 = hall.node_rect(c, 0)
-		var cap: Rect2 = hall.node_rect(c, 7)
-		_check(is_equal_approx(sig.get_center().x, cap.get_center().x), "%s: the signature stands over the capstone" % Perks.TREES[c])
+		var stone := Rect2(Trees.STONE_X + Trees.STONE_STEP * float(c), Trees.TOP, Trees.STONE_W, Trees.FOOT_Y - Trees.TOP)
+		var sig := Trees.middle(c, 0)
+		_check(is_equal_approx(sig.x, Trees.middle(c, 7).x) and sig.y > Trees.middle(c, 7).y, "%s: the capstone stands over the signature" % Perks.TREES[c])
 		for k in range(1, 7, 2):
-			var l: Rect2 = hall.node_rect(c, k)
-			var r: Rect2 = hall.node_rect(c, k + 1)
-			_check(is_equal_approx(l.position.y, r.position.y) and l.end.x < r.position.x and absf(l.get_center().x + r.get_center().x - 2.0 * sig.get_center().x) < 1.5, "%s: row %d is two squares either side of the middle" % [Perks.TREES[c], (k + 1) / 2 + 1])
-		for k in 8:
-			all.append(hall.node_rect(c, k))
-	for i in all.size():
-		_check((all[i] as Rect2).end.y < ForgeHall.INFO.position.y and (all[i] as Rect2).position.y > ForgeHall.HEAD_Y + 20.0, "square %d is between the heads and the words" % i)
-		for j in range(i + 1, all.size()):
-			if (all[i] as Rect2).grow(2.0).intersects((all[j] as Rect2).grow(2.0)):
-				_check(false, "squares %d and %d do not touch" % [i, j])
-	# The cursor goes the way the tree is drawn.
+			var l := Trees.middle(c, k)
+			var r := Trees.middle(c, k + 1)
+			_check(l.y == r.y and l.y < sig.y and l.y > Trees.middle(c, 7).y and is_equal_approx(l.x + r.x, 2.0 * sig.x), "%s: row %d is two sockets either side of the middle" % [Perks.TREES[c], (k + 1) / 2 + 1])
+		for i in 8:
+			_check(stone.encloses(Trees.socket(c, i)), "%s: socket %d is on its stone" % [Perks.TREES[c], i])
+			for j in range(i + 1, 8):
+				if Trees.socket(c, i).intersects(Trees.socket(c, j)):
+					_check(false, "%s: sockets %d and %d do not touch" % [Perks.TREES[c], i, j])
+	# The cursor goes the way the tree is drawn: up is toward the capstone.
+	var hall = ForgeHall.new()
 	hall.view = "trees"
 	hall.tree = 1
 	hall.place = 0
-	hall.move(0, 1)
-	_check(hall.place == 1, "down from the signature is the row below")
+	hall.move(0, -1)
+	_check(hall.place == 1, "up from the signature is the row over it")
 	hall.move(1, 0)
-	_check(hall.tree == 1 and hall.place == 2, "right goes to the square beside it")
+	_check(hall.tree == 1 and hall.place == 2, "right goes to the socket beside it")
 	hall.move(1, 0)
-	_check(hall.tree == 2 and hall.place == 1, "and on into the next tree")
-	hall.move(0, 1)
-	_check(hall.place == 3, "down keeps to the side you are on")
+	_check(hall.tree == 2 and hall.place == 1, "and on into the next stone")
+	hall.move(0, -1)
+	_check(hall.place == 3, "up keeps to the side you are on")
 	hall.move(-1, 0)
-	_check(hall.tree == 1 and hall.place == 4, "left goes back into the tree before")
-	hall.move(0, 9)
-	_check(hall.place == 7, "down to the capstone")
+	_check(hall.tree == 1 and hall.place == 4, "left goes back into the stone before")
+	hall.move(0, -9)
+	_check(hall.place == 7, "up to the capstone")
 	hall.move(1, 0)
 	_check(hall.tree == 2 and hall.place == 7, "right from a capstone is the next capstone")
-	hall.move(0, -1)
-	_check(hall.place == 5, "up from the capstone is the row above")
-	hall.move(0, -9)
-	_check(hall.place == 0, "and up to the signature")
+	hall.move(0, 1)
+	_check(hall.place == 5, "down from the capstone is the row under it")
+	hall.move(0, 9)
+	_check(hall.place == 0, "and down to the signature")
 	hall.tree = 0
 	hall.place = 1
 	hall.move(-1, 0)
-	_check(hall.tree == 3 and hall.place == 2, "left of the first tree goes round to the last")
+	_check(hall.tree == 3 and hall.place == 2, "left of the first stone goes round to the last")
 	hall.free()

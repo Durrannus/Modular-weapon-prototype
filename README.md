@@ -645,6 +645,22 @@ No common weapon up to bronze kills any of them in one ordinary blow (only a rar
 
 **How it is built.** `scripts/highlands/night_raids.gd` is the night's one clock, held by `night.gd` (`raids`), which it asks for a pack (`howl`) or a flock (`bats.come`). `ember_fall.gd` `clear(t)` asks the pictures, `_time()` says when they fall. `foe.gd` `own_hp`, `for_boss`. Checks: `tests/highlands_finds.gd` `only=night` (two hundred nights of the clock, the bats' ring), `tests/highlands_sparks.gd` `only=embers` and `only=sight` (asks the pixels of everything that stands there, in three worlds), `tests/highlands_foes.gd`, `highlands_crown.gd`, `highlands_loot.gd`, `highlands_folk.gd`.
 
+## The role trees as four standing stones (for version 166, 26 December)
+
+Darren, 26 December, of four layouts drawn for this screen: *"Yes put A in for now"*. **It is a stand-in**: the trees are to hang as banners in the forge's room once those have proper art. Only the look is new. The perks, their words and prices, two trees and one capstone, the smith's journal and forgetting everything are as they were.
+
+- **Four stones side by side**: the Warden's granite with iron bands, the Striker's pointed slate, the Mender's sandstone arch with moss, the Delver's raw rock with veins of tin and copper. A perk is a socket: dark while it is shut, with a brass ring once you can learn it, warm and lit once it is yours.
+- **A tree grows up now**: the signature perk at the foot, the capstone on top, and up on the stick goes toward the capstone. "Needs one perk from the row above first." says "the row below".
+- **Six small lights round each capstone** fill as you put points in its tree, since a capstone needs six.
+- **The paper tag** on the right has the perk under the cursor: what it does, whether you can learn it, or what is missing, and how much of this tree, of your two trees and of your one capstone you have.
+- **Everything can be clicked**: the sockets, the tag's "learn it, 1 point" and the buttons along the bottom.
+- **You can read the trees before the smith has his journal.** The stones are dark, the tag says where the journal lies, and only going back does anything. The points are kept, as before.
+- With two players on one screen, whoever opened it has it, as before; online each has their own.
+
+**Claude's:** that the lights in the stones come up and fade over half a second; that a learnt perk is told by the tag's "Yours" and its light, without a line of words; good news green and a refusal red on the tag.
+
+**How it is built.** `scripts/ui/trees_page.gd` is the whole look and nothing else (`draw`, `move`, `press`, `click`, `tells`), so the banners can take its place; `forge_hall.gd` calls it for its view "trees", and the rules stay in `perks.gd`, `levels.gd` and `trees_wait.gd`. The pictures are one sheet, `art/ui/trees/pieces.png` with `pieces.json`, cut from the art thread's build kit; eight of the perks' icons were redrawn in it. The drawing that was there before is gone. Checks: `tests/highlands_map.gd` (where everything stands, the cursor), `tests/highlands_levels.gd` (learning, forgetting, the mouse, the lights, that every text fits the tag), `tests/highlands_trees_wait.gd`.
+
 ## Tidying the code after its review (for version 166, 26 December)
 
 Darren, 26 December, to the first three steps of the code review (https://claude.ai/artifact/KoC76CvWQ2DBe29Mnwfiec): *"ok go"*.
@@ -674,7 +690,7 @@ The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was 
 Darren, 25 December: "we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose". 26 December: "The smiths journal can be there all the time", "on a lectern at the watchtower"; "Just have the trees in the menu at forge door"; and, asked whether the journal should open them there already, "Yes still need journal".
 
 - **Shut** until somebody has brought the smith the journal from the old watchtower; then **open for the whole squad**, for good, on the forge's menu.
-- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The "Role trees" row reads "The smith needs his journal", and a press on it says where the journal is: on its lectern, or in somebody's hands. No other words call for a point that cannot be spent.
+- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The "Role trees" row reads "The smith needs his journal", and the trees, which can be read since version 166, say where the journal is: on its lectern, or in somebody's hands. No other words call for a point that cannot be spent.
 - **The goal** points to the journal only once somebody has a point to spend, and only in place of the last one ("Find a way into the Scrapyard."), so Pip and his errands still come first. The list of quests has it as "The Smith's Journal".
 - **Handing it in**: his own voiced words and the blank stone, as before, then the line "The smith has his journal: the role trees are open at the forge".
 - **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith. A world where he already has the journal is open at once, and nothing is said.
@@ -4207,6 +4223,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 These are Claude's, and Darren can overturn any of them.
 
 **The night, embers, tougher enemies, fangs (version 166).** Darren's: fewer night attacks; bats that take more than one hit, circle and swoop at random times; fewer embers, never inside things, gone by sunrise; ordinary enemies that are not so easy; fewer fangs; Pip's voice. Claude's: two attacks a night, 70 seconds or more from the end of one to the next, hounds and bats in turn; night bats 19 health, a ring of 125, 1 to 5.5 seconds between swoops, 30 seconds in all; a shaman's bats as they were; an ember every 45 seconds, 3 near you, 8 on the land, 10 Memory, gone as dawn begins; every health in the table (slinger 22, hound 30, warrior 38, shaman 36, brute 100, boar 55, badger 25, capercaillie 19); Rattlecrown's wave as it was, the Fault's waves with the new health; a fang from one hound in four, always from an elite.
+
+**The role trees as four standing stones (version 166).** Darren's: this layout, for now, until the banners have proper art. Claude's: that they can be read before the smith has his journal, the tree growing up, the lights coming up and fading over half a second, no line of words when a perk is learnt, every word on the screen that was not there before.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 

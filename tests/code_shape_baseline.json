@@ -32,7 +32,7 @@
 		6
 	],
 	"scripts/foes/bat.gd::_think": [
-		39,
+		41,
 		6
 	],
 	"scripts/foes/boar.gd::_fight": [
@@ -360,7 +360,7 @@
 		6
 	],
 	"scripts/lab.gd::_build_rows": [
-		1047,
+		1056,
 		4
 	],
 	"scripts/player.gd::_do_move": [
@@ -390,14 +390,6 @@
 	"scripts/sfx.gd::_make": [
 		136,
 		4
-	],
-	"scripts/ui/forge_hall.gd::_draw_trees": [
-		82,
-		5
-	],
-	"scripts/ui/forge_hall.gd::confirm": [
-		84,
-		5
 	],
 	"scripts/ui/hud.gd::_draw_hud": [
 		108,
