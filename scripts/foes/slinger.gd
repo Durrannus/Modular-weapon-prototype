@@ -11,7 +11,7 @@ extends "res://scripts/foes/foe.gd"
 
 const Rock := preload("res://scripts/foes/rock.gd")
 
-static var HP := 14.0
+static var HP := 22.0  # (14 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 100.0
 static var FLEE := 125.0             # backing away (you walk at 220)
 static var PEBBLE := 7.0
@@ -55,7 +55,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = ELITE_HP if elite else HP
+	max_hp = ELITE_HP if elite else own_hp(HP)
 	speed = SPEED
 
 

@@ -15,6 +15,8 @@ const Highlands := preload("res://scripts/highlands/highlands.gd")
 const Levels := preload("res://scripts/highlands/levels.gd")
 const MemoryCount := preload("res://tools/memory_count.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
+const Trees := preload("res://scripts/ui/trees_page.gd")
+const Plain := preload("res://scripts/ui/plain.gd")
 const Loot := preload("res://scripts/highlands/loot.gd")
 const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const Make := preload("res://scripts/foes/make.gd")
@@ -206,7 +208,7 @@ func _the_trees() -> void:
 	# The shape of a tree, which holds for the perks still to come (tried as if every perk were built).
 	_check(Perks.why_not("unmoved", [], 3, true) == "Needs Challenge first.", "row 2 needs the signature")
 	_check(Perks.why_not("unmoved", ["challenge"], 3, true) == "", "and opens with it")
-	_check(Perks.why_not("payback", ["challenge"], 3, true) == "Needs one perk from the row above first." and Perks.why_not("payback", ["challenge", "bodyguard"], 3, true) == "", "a row opens once you own one perk from the row above")
+	_check(Perks.why_not("payback", ["challenge"], 3, true) == "Needs one perk from the row below first." and Perks.why_not("payback", ["challenge", "bodyguard"], 3, true) == "", "a row opens once you own one perk from the row above")
 	_check(Perks.why_not("payback", ["challenge", "close_call", "punish"], 3, true) != "", "a perk of another tree does not open it")
 	var five := ["challenge", "unmoved", "bodyguard", "payback", "rally"]
 	_check(Perks.why_not("unbroken", five, 3, true) == "Needs 6 points in this tree first (you have 5).", "the capstone needs 6 points in its tree")
@@ -623,23 +625,24 @@ func _screens() -> void:
 	_check(hall.perk_on() == "challenge", "on the Warden's signature")
 	await _key(KEY_D)
 	_check(hall.tree == 1 and hall.perk_on() == "punish", "right is the next tree")
-	await _key(KEY_S)
-	_check(hall.place == 1 and hall.perk_on() == "close_call", "down is the next perk of it")
+	await _key(KEY_W)
+	_check(hall.place == 1 and hall.perk_on() == "close_call", "up is the next perk of it")
 	hall.confirm()
 	_check((lv.perks[0] as Array).is_empty() and hall.note == "Needs Punish first.", "a perk you cannot learn yet says why (\"%s\")" % hall.note)
 	hall.move(2, 0)
 	hall.confirm()
 	_check(hall.perk_on() == "helping_hand" and (lv.perks[0] as Array).is_empty() and hall.note == "Needs Kindle first.", "nor can one of the next tree (\"%s\")" % hall.note)
 	hall.move(-1, 0)
-	hall.move(0, -1)
+	hall.move(0, 1)
+	_check(Trees.tells(hall, "punish", false).get("press", "") == "learn it, 1 point", "the tag says what a press does")
 	hall.confirm()
-	_check(lv.perks[0] == ["punish"] and lv.points(0) == 0 and hall.note == "Punish learnt.", "Enter learns the perk the cursor is on")
+	_check(lv.perks[0] == ["punish"] and lv.points(0) == 0 and Trees.tells(hall, "punish", false).get("head", "") == "Yours", "Enter learns the perk the cursor is on")
 	hall.move(1, 0)
 	hall.confirm()
 	_check(lv.perks[0] == ["punish"] and hall.note.begins_with("No point"), "with no point left it says why not (\"%s\")" % hall.note)
 	hall.move(-9, 0)
 	_check(hall.tree >= 0 and hall.tree < 4 and hall.place == 0, "(the cursor stays on the trees)")
-	hall.move(0, 99)
+	hall.move(0, -99)
 	_check(hall.place == 7, "(and on a tree)")
 	# Forgetting: asked first, and only with the Memory.
 	hall.ask_forget()
@@ -652,6 +655,7 @@ func _screens() -> void:
 	hall.ask_forget()
 	hall.confirm()
 	_check(not hall.asking and (lv.perks[0] as Array).is_empty() and g.loot.purses[0].memory == 5 and lv.points(0) == 1, "Enter forgets them, for the Memory")
+	await _trees_by_mouse(g)
 	hall.go_back()
 	_check(hall.view == "hall" and hall.is_open, "back from the trees is the forge")
 	hall.ask_forget()
@@ -672,12 +676,19 @@ func _screens() -> void:
 	await _frames(3)
 	_check(not g.build_menu.is_open and not paused, "and that closes as it always did")
 	# Words that fit.
-	var pix := _text_font()
-	for id in Perks.PERKS.keys():
-		var lines: Array = hall.lines_of(pix, Perks.text_of(str(id)), 16, hall.INFO.size.x - 20.0)
-		_check(lines.size() <= 5, "the words of %s fit their box (%d lines)" % [id, lines.size()])
+	hall.who = 0
+	hall.note = ""
+	for id: String in Perks.PERKS:
+		var room := Trees.TAG.size.y - Trees.WORDS_Y - Trees.COUNTS_UP - 8.0
+		var most := 0
+		var whys: Array = [Perks.why_not(id, [], 0), Perks.why_not(id, [], 1), Perks.why_not(id, ["challenge", "ore_sense"], 0), Perks.why_not(id, ["ore_knowledge"] + Perks.TREE[Perks.tree_of(id)].filter(func(o): return o != id), 0),
+			"The smith needs his journal first. It lies on a lectern in the old watchtower.", "Forgetting your 15 perks costs 300 Memory. You carry 299."]
+		for why in whys:
+			most = maxi(most, Trees.tag_lines(str(why)).size())
+		var words: int = Trees.tag_lines(Perks.text_of(id)).size()
+		_check(float(words + most) * 12.0 + 6.0 <= room, "the words of %s and why it is shut fit the tag (%d and %d lines)" % [id, words, most])
 	for n in range(1, Levels.FORGE_LINES.size() + 1):
-		_check(hall.lines_of(pix, "\"" + Levels.line_for(n) + "\"", Art.TEXT_SIZE, hall.IN_W).size() <= 3, "the forge's line for level %d fits" % n)
+		_check(Plain.lines("\"" + Levels.line_for(n) + "\"", "text", hall.IN_W).size() <= 3, "the forge's line for level %d fits" % n)
 	await _leave(g)
 	# Two players: the one who used the forge has the screen.
 	g = _game(424242, 2)
@@ -696,8 +707,46 @@ func _screens() -> void:
 	await _leave(g)
 
 
-func _text_font() -> Font:
-	return load("res://scripts/art.gd").font(load("res://scripts/art.gd").TEXT)
+## The stones by mouse alone: a socket, the tag's line, the buttons' row. And their lights, which come up and go down softly.
+func _trees_by_mouse(g) -> void:
+	var hall = g.hall
+	var lv = g.levels
+	await _frames(3)
+	var hit := func(what: String, c := 0, k := 0) -> Array:
+		var got: Array = hall.rects.filter(func(r): return r[1] == what and r[2] == c and r[3] == k)
+		return got[0] if not got.is_empty() else [Rect2(), ""]
+	_check(hall.rects.filter(func(r): return r[1] == "perk").size() == 32, "every perk can be pointed at")
+	hall.tree = 1
+	hall.move(0, 99)
+	_check(hall.perk_on() == "punish" and hall.note == "", "(on Punish)")
+	await _frames(3)
+	_check((hit.call("press")[0] as Rect2).size.x > 40.0 and (Trees.TAG as Rect2).encloses(hit.call("press")[0]), "the tag's \"learn it\" can be clicked")
+	Trees.click(hall, hit.call("press"))
+	_check(lv.perks[0] == ["punish"], "and that learns it")
+	await _frames(1)
+	var early: float = hall.tree_lights.get("punish", 0.0)
+	await _frames(40)
+	_check(early < 0.5 and hall.tree_lights.get("punish", 0.0) == 1.0, "its light comes up softly (%.2f, then %.2f)" % [early, hall.tree_lights.get("punish", 0.0)])
+	_check(hit.call("press")[1] == "press" and not (Trees.TAG as Rect2).intersects(hit.call("press")[0]), "a perk that is yours has no line to click, and A is still in the row of buttons")
+	g.loot.give(0, "memory", 20, g.players[0].global_position)
+	Trees.click(hall, hit.call("forget"))
+	await _frames(3)
+	_check(hall.asking and hall.rects.map(func(r): return r[1]) == ["press", "back"], "FORGET ALL can be clicked, and asks: only yes and no are left to click")
+	Trees.click(hall, hit.call("press"))
+	await _frames(1)
+	var late: float = hall.tree_lights.get("punish", 0.0)
+	await _frames(40)
+	_check((lv.perks[0] as Array).is_empty() and late > 0.5 and hall.tree_lights.get("punish", 1.0) == 0.0, "the light goes down softly too (%.2f, then %.2f)" % [late, hall.tree_lights.get("punish", 1.0)])
+	Trees.click(hall, hit.call("back"))
+	_check(hall.view == "hall" and hall.is_open, "BACK can be clicked")
+	hall.row = 1
+	hall.confirm()
+	_check(hall.view == "trees", "(and in again)")
+	# A perk whose world's forge is lower than it was: yours, but asleep, without its light.
+	lv.perks[0] = ["punish", "challenge"]
+	hall.note = ""
+	_check(Trees.tells(hall, "challenge", false).get("head", "") == "Yours, but asleep" and " ".join(Trees.tells(hall, "challenge", false)["lines"]).contains("only level 1"), "a perk this world's forge is too low for says so")
+	lv.perks[0] = []
 
 
 # --- Saved -----------------------------------------------------------------------------------

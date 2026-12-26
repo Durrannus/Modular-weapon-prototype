@@ -3,16 +3,25 @@ extends "res://scripts/foes/foe.gd"
 ## scatter."
 ##
 ## A bat flies (rock and boulders do not stop it). It flutters round you at a couple of steps' distance, then
-## swoops straight through where you stand and nips if it meets you, and flutters again. One blow kills it. When
-## its shaman dies, or the fight is over, it scatters: it flies off and is gone.
+## swoops straight through where you stand and nips if it meets you, and flutters again. One blow kills a shaman's.
+## When its shaman dies, or the fight is over, it scatters: it flies off and is gone.
+##
+## THE NIGHT'S OWN (`wild`, night_bats.gd). Darren, 26 December 2026: "bats at night also took one hit, make them swoop at
+## you random intervals", "then ccircle you wehn not swooping". So these have NIGHT_HP and a health bar, go round you in
+## a wide ring (CIRCLE), always the same way, and each breaks out of it and through you when its own dice say so
+## (NIGHT_REST_MIN to NIGHT_REST_MAX), to come out on the ring's far side. A shaman's bats are as they were.
 
 static var HP := 4.0
+static var NIGHT_HP := 19.0          # the night's own: just more than the hardest common blow (a found sledge's 18.1), so two of those or three of a tin maul
 static var SPEED := 150.0
 static var DIVE_SPEED := 350.0  # Darren's lab, 24 Nov (version 57; was 300.0)
 static var NIP := 4.0
 static var HOVER := 78.0             # how far from you it flutters
 static var REST_MIN := 1.0           # seconds between its swoops (Darren's lab, version 57; was 1.6)
 static var REST_MAX := 2.0  # Darren's lab, 24 Nov (version 57; was 2.8)
+static var CIRCLE := 125.0           # how far from you the night's own go round
+static var NIGHT_REST_MIN := 1.0     # seconds between the swoops of one of them, ...
+static var NIGHT_REST_MAX := 5.5     # ... anything between the two
 const Creature := preload("res://scripts/foes/creature.gd")
 const FLY_HEIGHT := 22.0             # how far above its shadow it is drawn (world units)
 const DIVE_PAST := 70.0              # a swoop carries on this far past where you stood
@@ -35,10 +44,10 @@ func _setup() -> void:
 	radius = 7.0
 	contact_damage = 0.0
 	knock_resist = 1.3
-	show_bar = false
+	show_bar = wild
 	color = Color("#4a4458")
 	side = 1.0 if Sim.chance() < 0.5 else -1.0
-	rest = Sim.between(0.9, 2.0)
+	rest = _rest() if wild else Sim.between(0.9, 2.0)
 	bob = Sim.between(0.0, TAU)
 	_set_mode("hover")
 
@@ -52,8 +61,13 @@ func _ready() -> void:
 
 
 func _stats() -> void:
-	max_hp = HP
+	max_hp = NIGHT_HP if wild else HP
 	speed = SPEED
+
+
+## Seconds until its next swoop.
+func _rest() -> float:
+	return Sim.between(NIGHT_REST_MIN, NIGHT_REST_MAX) if wild else Sim.between(REST_MIN, REST_MAX)
 
 
 ## A shaman's bats go for the back line (threat.gd); the night's own for whoever is nearest.
@@ -71,20 +85,21 @@ func _think(delta: float) -> Vector2:
 		return Vector2.ZERO
 	var to_p: Vector2 = target.global_position - global_position
 	var dist := to_p.length()
+	var ring: float = CIRCLE if wild else HOVER
 	match mode:
 		"hover":
 			rest -= delta
 			if dist > 0.01:
 				facing = to_p / dist
-			if rest <= 0.0 and dist < HOVER + 80.0:
+			if rest <= 0.0 and dist < ring + 80.0:
 				_set_mode("dive")
 				dive_dir = facing
-				dive_left = dist + DIVE_PAST
+				dive_left = dist + maxf(DIVE_PAST, ring * 0.9 if wild else 0.0)
 				nipped = false
 				return Vector2.ZERO
-			if dist > HOVER + 120.0:
+			if dist > ring + 120.0:
 				return facing * speed * 1.3
-			var v := facing.orthogonal() * side + facing * clampf((dist - HOVER) / 30.0, -1.0, 1.0)
+			var v := facing.orthogonal() * side + facing * clampf((dist - ring) / 30.0, -1.0, 1.0)
 			return v.normalized() * speed * (0.8 + 0.2 * sin(flutter * 5.0 + bob))
 		"dive":
 			dive_left -= DIVE_SPEED * delta
@@ -96,8 +111,9 @@ func _think(delta: float) -> Vector2:
 						break
 			if dive_left <= 0.0:
 				_set_mode("hover")
-				rest = Sim.between(REST_MIN, REST_MAX)
-				side = -side
+				rest = _rest()
+				if not wild:
+					side = -side
 				return Vector2.ZERO
 			return dive_dir * DIVE_SPEED
 	return Vector2.ZERO
@@ -130,7 +146,7 @@ func _puff() -> void:
 func _on_hit() -> void:
 	if mode == "dive":
 		_set_mode("hover")
-		rest = Sim.between(REST_MIN, REST_MAX)
+		rest = _rest()
 
 
 ## A bat leaves no body: only the puff it goes in.

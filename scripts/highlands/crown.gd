@@ -960,6 +960,7 @@ func _send_elites() -> void:
 		e.pack = pack
 		e.nav = pack.nav
 		e.summoned = true          # his own: they leave no loot, and no piece of the horn
+		e.for_boss = true
 		if name == "brute":
 			e.hit_share = CHAMPION_HIT
 		e.home = spot
@@ -1082,6 +1083,7 @@ func _send_wave(kind: String, door: int) -> void:
 	e.pack = pack
 	e.nav = pack.nav
 	e.summoned = true              # called in: they leave no loot
+	e.for_boss = true              # (and have the health his fight was made with: foe.gd CALLED_HP)
 	e.home = room_rect().get_center()
 	e.position = from
 	e.facing = Vector2.DOWN

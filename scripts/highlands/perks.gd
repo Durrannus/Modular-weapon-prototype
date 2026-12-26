@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## The shape:
 ##   - Eight perks a tree, one point each. One point for every level of the squad.
-##   - One signature perk, three rows of two, one capstone. A row opens once you own one perk from the row above. The
+##   - One signature perk, three rows of two, one capstone, drawn upward since 26 December (trees_page.gd): the signature
+##     at the foot, the capstone on top. A row opens once you own one perk from the row below it. The
 ##     capstone needs 6 points in its tree first.
 ##   - Signatures from only two trees, and one capstone, for each character. So nobody can own more than 15 perks, and
 ##     15 is the last level (levels.gd's LEVEL_CAP).
@@ -22,7 +23,6 @@ extends RefCounted
 
 const TREES := ["warden", "striker", "mender", "delver"]
 const TREE_NAMES := {"warden": "Warden", "striker": "Striker", "mender": "Mender", "delver": "Delver"}
-const TREE_DOES := {"warden": "protect", "striker": "damage", "mender": "support", "delver": "mining, forge, finds"}
 
 ## Which row each of a tree's eight places is in: the signature, three rows of two, the capstone.
 const ROWS := [0, 1, 1, 2, 2, 3, 3, 4]
@@ -165,7 +165,7 @@ static func why_not(id: String, perks: Array, points: int, as_if_built := false)
 			if tree_of(str(other)) == tree and row_of(str(other)) == row - 1:
 				above = true
 		if not above:
-			return "Needs %s first." % name_of(str(TREE[tree][0])) if row == 1 else "Needs one perk from the row above first."
+			return "Needs %s first." % name_of(str(TREE[tree][0])) if row == 1 else "Needs one perk from the row below first."
 	if points <= 0:
 		return "No point to spend: the squad gains one with every level."
 	return ""

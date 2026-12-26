@@ -1,16 +1,14 @@
 extends CanvasLayer
 ## The forge, as you find it down the cave mouth in the Highlands (version 45).
 ##
-## Two screens (since version 160 on the forge's own stone tablet: scripts/ui/crafted.gd; the role trees wait for theirs):
+## Two screens (since version 160 on the forge's own stone tablet, scripts/ui/crafted.gd; the role trees have theirs):
 ##
 ##   THE FORGE     The squad's level, the forge's meter and how much more Memory it needs ("The forge shows how
 ##                 much more Memory the team needs for the next level", the Game Bible). Under them, what is done
 ##                 here: GIVE YOUR MEMORY pours everything you carry into the meter; ROLE TREES opens the trees;
 ##                 WEAPONS AND RUNES opens the forge screen there has always been (scripts/ui/swing_forge.gd).
 ##                 When a level is reached the forge says its line.
-##   ROLE TREES    The four trees side by side, a tree a column: the signature perk on top, three rows of two, the
-##                 capstone at the bottom. The words of the perk you are on are underneath, with what a press would
-##                 do or why it cannot be learnt yet. R (Y on a controller) forgets every perk for Memory.
+##   ROLE TREES    Four standing stones (trees_page.gd). R (Y on a controller) forgets every perk for Memory.
 ##   THE WARHORN   (version 97, fix list item 11: the horn's pieces "are crafted at the forge into the Rusted Warhorn.
 ##                 Pip no longer mends the horn") While the squad carries a piece of it, a row MAKE THE RUSTED WARHORN
 ##                 says how many of the three; with all three it joins them, for the bars crown.gd asks (`mend`).
@@ -27,8 +25,7 @@ extends CanvasLayer
 ##                 (loot.gd `forge_settle`), and the rows and lines say so.
 ##
 ## The player who used the cave mouth has the screen; with two players the other one's controls do nothing here.
-## The game stands still while it is open, as it does for the forge screen. It is words on the menu kit's plates,
-## with the Art builder's roundel, a meter in the Memory bar's own colours, and the four trees' emblems (art/roles/).
+## The game stands still while it is open, as it does for the forge screen.
 ##
 ##   SPARE PARTS   (23 December; since version 163 also without the forge room) A row BREAK DOWN SPARE PARTS: salvage_page.gd.
 ##
@@ -48,17 +45,12 @@ const ItemArt := preload("res://scripts/highlands/item_art.gd")
 const SwingBuild := preload("res://scripts/weapon/swing_build.gd")
 
 const SCREEN := Vector2(640, 360)
-const INK := Color("#e8e4bc")
-const DIM := Color("#8ba688")
-const FAINT := Color("#5f8072")
 const AMBER := Color("#ffc850")
-const EMBER := Color("#f06a40")
 const PLATE := Color("#19142a")
-const SHADOW := Color(0.06, 0.04, 0.11, 0.9)
 const POUR_TIME := 0.9
 const Crafted := preload("res://scripts/ui/crafted.gd")
 ## The forge's own screen on its stone tablet (version 160; the menus thread's numbers, in dots). Every page but the role
-## trees' (theirs comes once Darren has been through the perks) is on it.
+## trees' is on it.
 const TABLET := Rect2(150, 30, 340, 304)
 const PLATE_AT := Rect2(162, 38, 316, 22)
 const IN_X := 170.0
@@ -67,7 +59,6 @@ const GROOVE := Rect2(170, 82, 300, 12)      # the Memory meter, cut in the ston
 const FLASH_UP := 0.15                       # its light when a level is reached comes up ...
 const FLASH_DOWN := 1.2                      # ... and fades away
 const FOOT := Vector2(22, 337)               # the buttons' row
-const TREES_FOOT := Vector2(18, 331)         # the same on the role trees' page
 const ROW_STEP := 26.0                       # a list's rows, apart; closer with more of them ...
 const ROW_LEAST := 20.0                      # ... but never under this: then the list scrolls
 const NEWS_INK := Color8(246, 226, 160)      # news of the last press, on stone
@@ -81,21 +72,7 @@ const Ore := preload("res://scripts/ui/ore_page.gd")             # (a Delver's O
 const Sparks := preload("res://scripts/ui/sparks_page.gd")       # (its page and its row, while you carry a Forge Spark or have a boost to choose)
 const Salvage := preload("res://scripts/ui/salvage_page.gd")     # (its page and its row)
 const FIRST_WORDS := "Everything you kill, mine and chop gives Memory. Bring it here and the forge remembers: the whole squad gains a level."
-## Under the trees' name.
-const TREES_WORDS := "One point for every level of the squad. A row opens once you own a perk from the row above."
-
-const TREE_X := 32.0
-const TREE_STEP := 146.0
-const TREE_W := 138.0
-const HEAD_Y := 62.0
-## Version 56 (Darren, 24 November: "a better visual for the level up tree is required. something like borderlands
-## trees with icons and connectors"): each tree is drawn as a tree. The signature on top, three rows of two, the
-## capstone at the bottom; every perk is a square with its icon, and lines join each row to the next.
-const NODE := 20.0                 # a perk's square
-const ROW_Y := [90.0, 120.0, 150.0, 180.0, 210.0]    # the top of each row's squares: signature, rows 2 to 4, capstone
-const PAIR := 24.0                 # how far a row's two squares stand either side of the tree's middle
-const ICONS := "roles/perk_icons.png"     # 16 x 16 stand-ins drawn by Claude (tools/perk_icons/) until the art thread draws them
-const INFO := Rect2(32, 236, 576, 86)
+const Trees := preload("res://scripts/ui/trees_page.gd")         # (the role trees)
 
 var levels                    # scripts/highlands/levels.gd
 var loot                      # scripts/highlands/loot.gd, for the blank stones (may be null)
@@ -115,6 +92,9 @@ var place := 0                # ... and the place in it, 0 (the signature) to 7 
 var asking := false           # "Forget your perks?" is up
 var note := ""                # a line of news (what a press did, or why it did nothing)
 var note_until := -9.0
+var note_bad := false         # ... and is it why nothing was done?
+var tree_lights := {}         # the trees: each of their lights and how bright it is (looks only)
+var tree_step := 0.0          # ... and how long the last frame was
 var flash_at := -9.0          # when a level was last reached: the meter's light
 var list_top := 0             # a list longer than the tablet: the first row shown
 var foot: Array = []          # for the mouse: the foot's buttons (Plain.foot; not the role trees')
@@ -236,6 +216,7 @@ func close() -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	tree_step = delta
 	if not is_open:
 		return
 	if not pour.is_empty():
@@ -262,6 +243,7 @@ func _poured(at: float) -> float:
 func say(text: String, seconds := 4.0) -> void:
 	note = text
 	note_until = t + seconds
+	note_bad = false
 
 
 # --- Who pressed what ---------------------------------------------------------------------
@@ -292,9 +274,10 @@ func _input(event: InputEvent) -> void:
 				row = int(hit[2])
 			elif str(hit[1]) == "blank":
 				blank_row = int(hit[2])
-			else:
+			elif str(hit[1]) == "perk" and [tree, place] != [int(hit[2]), int(hit[3])]:
 				tree = int(hit[2])
 				place = int(hit[3])
+				note = ""
 		return
 	if event is InputEventJoypadMotion:
 		var jm := event as InputEventJoypadMotion
@@ -329,7 +312,10 @@ func _input(event: InputEvent) -> void:
 			JOY_BUTTON_DPAD_RIGHT: move(1, 0)
 			JOY_BUTTON_Y: ask_forget()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		if not asking and not _under_mouse().is_empty():
+		var hit := _under_mouse()
+		if view == "trees" and not hit.is_empty():
+			Trees.click(self, hit)
+		elif not asking and not hit.is_empty():
 			confirm()
 		elif view != "trees":
 			var press := Plain.foot_at(foot, (root.make_input_local(event) as InputEventMouseButton).position)
@@ -443,6 +429,7 @@ func _go_on(where: String) -> void:
 func _no(why: String, seconds := 2.5) -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 	say(why, seconds)
+	note_bad = true
 
 
 # --- What the presses do ------------------------------------------------------------------
@@ -472,21 +459,7 @@ func move(dx: int, dy: int) -> void:
 			give_to = to
 			Sfx.play(self, "click", -16.0)
 		return
-	# The trees are drawn as trees (version 56): up and down go row to row, keeping to the side you are on; left and
-	# right go square to square along the row, on into the next tree.
-	var r: int = Perks.ROWS[place]
-	var side := (place - 1) % 2 if r > 0 and r < Perks.CAPSTONE else 0
-	if dx != 0:
-		if r > 0 and r < Perks.CAPSTONE:
-			var along := posmod(tree * 2 + side + dx, Perks.TREES.size() * 2)
-			tree = along / 2
-			side = along % 2
-		else:
-			tree = posmod(tree + dx, Perks.TREES.size())
-	r = clampi(r + dy, 0, Perks.CAPSTONE)
-	place = 0 if r == 0 else (7 if r == Perks.CAPSTONE else 1 + (r - 1) * 2 + side)
-	if dx != 0 or dy != 0:
-		Sfx.play(self, "click", -16.0)
+	Trees.move(self, dx, dy)
 
 
 ## The perk the trees' cursor is on.
@@ -517,23 +490,15 @@ func confirm() -> void:
 		Salvage.press(self)
 		return
 	if view == "trees":
-		var id := perk_on()
-		ask("learn", id, func(why):
-			if str(why) == "":
-				Sfx.play(self, "pickup", -8.0, 1.2)
-				say("%s learnt." % Perks.name_of(id))
-			else:
-				_no(str(why)))
+		Trees.press(self)
 		return
 	match str(rows()[clampi(row, 0, rows().size() - 1)]):
 		"Give your Memory":
 			_give()
 		"Role trees":
-			if levels.trees_wait.shut():
-				_no(levels.trees_wait.why())
-				return
-			view = "trees"
+			view = "trees"           # (also while they wait for the smith's journal: to be read)
 			note = ""
+			tree_lights = {}
 			Sfx.play(self, "click", -8.0)
 		BLANK_ROW:
 			view = "blanks"
@@ -692,55 +657,34 @@ func go_back() -> void:
 
 ## R (Y on a controller), on the trees: forget every perk, for Memory you carry.
 func ask_forget() -> void:
-	if view != "trees" or asking:
+	if view != "trees" or asking or levels.trees_wait.shut():
 		return
 	var had: int = (levels.perks[who] as Array).size()
 	if had == 0:
-		say("You have no perks to forget.", 2.5)
+		_no("You have no perks to forget.")
 	elif levels.carried(who) < levels.forget_cost(who):
-		say("Forgetting your %s costs %d Memory. You carry %d." % ["perk" if had == 1 else "%d perks" % had, levels.forget_cost(who), levels.carried(who)])
+		_no("Forgetting your %s costs %d Memory. You carry %d." % ["perk" if had == 1 else "%d perks" % had, levels.forget_cost(who), levels.carried(who)], 4.0)
 	else:
 		asking = true
-	Sfx.play(self, "click", -12.0, 0.8)
+		Sfx.play(self, "click", -12.0, 0.8)
 
 
 # --- Drawing ------------------------------------------------------------------------------
-
-func _words(f: Font, at: Vector2, text: String, size: int, col: Color, width := -1.0, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
-	root.draw_string(f, at + Vector2(1, 1), text, align, width, size, Color(SHADOW, SHADOW.a * col.a))
-	root.draw_string(f, at, text, align, width, size, col)
-
 
 func _width(f: Font, text: String, size: int) -> float:
 	return ceilf(f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 
 
-## Words broken into lines no wider than `width`.
-static func lines_of(f: Font, text: String, size: int, width: float) -> Array:
-	var lines: Array = []
-	var line := ""
-	for word in text.split(" ", false):
-		var longer := word if line == "" else line + " " + word
-		if line != "" and f.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
-			lines.append(line)
-			line = word
-		else:
-			line = longer
-	if line != "":
-		lines.append(line)
-	return lines
-
-
 func _draw_screen() -> void:
 	if not is_open or levels == null:
 		return
-	var silk := Art.font("Silkscreen-Regular")
-	var pix := Art.font(Art.TEXT)
 	rects = []
-	if view != "trees":
+	if view == "trees":
+		Trees.draw(self)
+	else:
 		Crafted.backdrop(root, 140.0 / 255.0)
 		match view:
-			"hall": _draw_hall(silk)
+			"hall": _draw_hall(Art.font("Silkscreen-Regular"))
 			"blanks": _draw_blanks()
 			"sparks": Sparks.draw(self)
 			"ore": Ore.draw(self)
@@ -750,28 +694,6 @@ func _draw_screen() -> void:
 		if view == "blanks" and players.size() > 2:
 			items.insert(1, ["stick_l" if pad else "key:A D", "who to"])
 		foot = Plain.foot(root, FOOT, items)
-		return
-	# The role trees, as they were (their own new screen waits for the perks).
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.72))
-	_draw_trees(silk, pix)
-	# The bottom band: what the buttons do.
-	for band in 3:
-		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
-	# (Version 166: the new menus' button pictures, for whichever was touched last. Only this row: the page keeps its look
-	# until Darren has one he likes.)
-	if asking:
-		_draw_asking(silk, pix)
-	else:
-		Plain.prompts(root, TREES_FOOT, trees_items())
-
-
-## What the buttons do on the role trees' page: [the button's picture, the word].
-func trees_items() -> Array:
-	var pad := Crafted.on_pad(players, who)
-	if asking:
-		return [["pad_a" if pad else "e", "forget them"], ["pad_b" if pad else "esc", "keep them"]]
-	return [["stick_l" if pad else "key:W A S D", "choose"], ["pad_a" if pad else "e", "learn"],
-		["pad_y" if pad else "r", "forget them all"], ["pad_b" if pad else "esc", "back"]]
 
 
 ## The stone tablet with a page's name on its plate.
@@ -962,143 +884,3 @@ func _draw_blanks() -> void:
 		if str(on_row["kind"]) == "passive_blank" and loot.infusions(who, str(on_row["kind"])).is_empty() and str(on_row["do"]) != "infuse" and loot.blanks(who, str(on_row["kind"])) > 0:
 			about += " You can fit every %s rune of your %s already." % [str(KIND_WORDS[on_row["kind"]]), str(weapon_name.call(who))]
 	foot_words(about)
-
-
-func _draw_trees(silk: Font, pix: Font) -> void:
-	var plate := Rect2(16, 12, 608, 316)
-	if not Art.draw_nine(root, "swing/ui/panel.png", plate, 8):
-		root.draw_rect(plate, PLATE)
-	var mine: Array = levels.perks[who]
-	var awake: Array = levels.awake(who)
-	var points: int = levels.points(who)
-	_words(silk, Vector2(32, 38), "ROLE TREES", 16, AMBER)
-	var head := "SQUAD LEVEL %d     %s" % [levels.level, "1 POINT TO SPEND" if points == 1 else "%d POINTS TO SPEND" % points]
-	_words(silk, Vector2(32, 38), head, 8, AMBER if points > 0 else DIM, 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	_words(pix, Vector2(32, 54), TREES_WORDS, Art.TEXT_SIZE, INK)
-	if players.size() > 1:
-		_words(silk, Vector2(32, 26), "PLAYER %d" % (who + 1), 8, Art.PLAYER_COLORS[who % Art.PLAYER_COLORS.size()], 576.0, HORIZONTAL_ALIGNMENT_RIGHT)
-
-	var icons := Art.texture(ICONS)
-	var order: Array = Art.json(ICONS.replace(".png", ".json")).get("order", [])
-	for c in Perks.TREES.size():
-		var tree_id := str(Perks.TREES[c])
-		var x := TREE_X + float(c) * TREE_STEP
-		# The column's head: the tree's emblem, its name, and what it is for.
-		var lead := 20.0 if ItemArt.draw(root, "emblem_" + tree_id, Vector2(x, HEAD_Y)) != Vector2.ZERO else 0.0
-		_words(silk, Vector2(x + lead, HEAD_Y + 8.0), str(Perks.TREE_NAMES[tree_id]).to_upper(), 8, AMBER if c == tree else INK)
-		_words(pix, Vector2(x + lead, HEAD_Y + 19.0), str(Perks.TREE_DOES[tree_id]), Art.TEXT_SIZE, DIM)
-		# The lines first, under the squares: each row to the next, lit where the way is open to you.
-		var mid := x + TREE_W * 0.5
-		var in_tree := Perks.in_tree(mine, tree_id)
-		for r in Perks.CAPSTONE:
-			var from := [0] if r == 0 else [1 + (r - 1) * 2, 2 + (r - 1) * 2]
-			var open := false
-			for k in from:
-				if str(Perks.TREE[tree_id][k]) in mine:
-					open = true
-			if r + 1 == Perks.CAPSTONE:
-				open = in_tree >= Perks.CAPSTONE_NEEDS
-			_draw_link(r, mid, from, mine, tree_id, open)
-		for k in 8:
-			var id := str(Perks.TREE[tree_id][k])
-			var rr := node_rect(c, k)
-			var on := c == tree and k == place
-			rects.append([rr.grow(3.0), "perk", c, k])
-			var have := id in mine
-			var up := id in awake
-			var can := Perks.why_not(id, mine, points) == ""
-			var built := Perks.built(id)
-			# Yours and awake: amber. Yours and asleep in this world: dim. Yours to learn now: pale, with an amber
-			# corner. Not open yet: faint. Not built yet: fainter still.
-			var col := AMBER if up else (DIM if have else (INK if can else FAINT))
-			var a := 1.0 if (have or can or built) else 0.45
-			root.draw_rect(rr, Color("#232238") if (have or can) else PLATE)
-			root.draw_rect(rr, Color(col, a), false, 1.0)
-			var n := order.find(id)
-			if icons != null and n >= 0:
-				root.draw_texture_rect_region(icons, Rect2(rr.position + Vector2(2, 2), Vector2(16, 16)), Rect2(float(n % 8) * 16.0, float(n / 8) * 16.0, 16, 16), Color(col, a))
-			if can and not have:
-				root.draw_rect(Rect2(rr.end.x - 4.0, rr.position.y + 1.0, 3, 3), AMBER)
-			if on:
-				var f := rr.grow(2.0)
-				root.draw_rect(f, AMBER, false, 1.0)
-				var arrow := Art.texture("swing/ui/cursor.png")
-				if arrow != null:
-					root.draw_texture(arrow, Vector2(f.position.x - float(arrow.get_width()) - 2.0 + (1.0 if fmod(t, 0.8) < 0.4 else 0.0), rr.position.y + 6.0))
-
-	# The perk the cursor is on, in words.
-	if not Art.draw_nine(root, "swing/ui/well.png", INFO, 3):
-		root.draw_rect(INFO, FAINT, false, 1.0)
-	var on_id := perk_on()
-	var on_tree := str(Perks.TREES[tree])
-	var ix := INFO.position.x + 10.0
-	var iy := INFO.position.y
-	_words(silk, Vector2(ix, iy + 14.0), Perks.name_of(on_id).to_upper(), 8, AMBER)
-	var where := "%s, %s" % [str(Perks.TREE_NAMES[on_tree]), str(Perks.ROW_NAMES[Perks.ROWS[place]]).to_lower()]
-	_words(pix, Vector2(ix + _width(silk, Perks.name_of(on_id).to_upper(), 8) + 10.0, iy + 14.0), where, Art.TEXT_SIZE, DIM)
-	var state := ""
-	var state_col := DIM
-	if on_id in awake:
-		state = "Yours."
-		state_col = AMBER
-	elif on_id in mine:
-		state = "Yours, but asleep: this world's forge is only level %d." % levels.level
-	else:
-		var why := Perks.why_not(on_id, mine, points)
-		state = "Learn it for 1 point." if why == "" else why
-		state_col = AMBER if why == "" else DIM
-	if t < note_until and note != "":
-		state = note
-		state_col = AMBER
-	_words(pix, Vector2(ix, iy + 14.0), state, Art.TEXT_SIZE, state_col, INFO.size.x - 20.0, HORIZONTAL_ALIGNMENT_RIGHT)
-	var lines := lines_of(pix, Perks.text_of(on_id), Art.TEXT_SIZE, INFO.size.x - 20.0)
-	for n in mini(lines.size(), 5):
-		_words(pix, Vector2(ix, iy + 30.0 + 12.0 * float(n)), str(lines[n]), Art.TEXT_SIZE, INK)
-
-
-## Where perk k of tree column c is drawn (version 56): the signature on top, three rows of two, the capstone.
-func node_rect(c: int, k: int) -> Rect2:
-	var mid := TREE_X + float(c) * TREE_STEP + TREE_W * 0.5
-	var r: int = Perks.ROWS[k]
-	var cx := mid
-	if r > 0 and r < Perks.CAPSTONE:
-		cx = mid - PAIR if (k - 1) % 2 == 0 else mid + PAIR
-	return Rect2(roundf(cx - NODE * 0.5), ROW_Y[r], NODE, NODE)
-
-
-## The lines from row r (the squares `from`) down to the next row: a short line out of each square, a bar across,
-## and a short line into each square below. Lit amber when the row below is open to you, faint while it is not.
-func _draw_link(r: int, mid: float, from: Array, mine: Array, tree_id: String, open: bool) -> void:
-	var lit := Color(AMBER, 0.85)
-	var dark := Color(FAINT, 0.8)
-	var top: float = ROW_Y[r] + NODE
-	var bottom: float = ROW_Y[r + 1]
-	var bar := roundf((top + bottom) * 0.5)
-	var to := [mid] if r + 1 == Perks.CAPSTONE else [mid - PAIR, mid + PAIR]
-	var xs: Array = []
-	for k in from:
-		var x := roundf(mid if r == 0 else (mid - PAIR if (int(k) - 1) % 2 == 0 else mid + PAIR))
-		xs.append(x)
-		root.draw_rect(Rect2(x - 1.0, top, 2.0, bar - top), lit if str(Perks.TREE[tree_id][k]) in mine else dark)
-	for x in to:
-		xs.append(roundf(x))
-	var lo: float = xs.min()
-	var hi: float = xs.max()
-	if hi > lo:
-		root.draw_rect(Rect2(lo - 1.0, bar - 1.0, hi - lo + 2.0, 2.0), lit if open else dark)
-	for x in to:
-		root.draw_rect(Rect2(roundf(x) - 1.0, bar, 2.0, bottom - bar), lit if open else dark)
-
-
-## "Forget your perks?", over everything else.
-func _draw_asking(silk: Font, pix: Font) -> void:
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
-	var r := Rect2(140, 126, 360, 92)
-	if not Art.draw_nine(root, "swing/ui/panel.png", r, 8):
-		root.draw_rect(r, PLATE)
-	var had: int = (levels.perks[who] as Array).size()
-	_words(silk, Vector2(r.position.x, r.position.y + 26.0), "FORGET YOUR %s?" % ("PERK" if had == 1 else "%d PERKS" % had), 16, AMBER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 46.0), "It costs %d of the %d Memory you carry." % [levels.forget_cost(who), levels.carried(who)], Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 59.0), "You get %s back to spend again." % ("your point" if had == 1 else "all %d points" % had), Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	var items := trees_items()
-	Plain.prompts(root, Vector2(floorf(r.get_center().x - Plain.prompts_width(items) * 0.5), r.position.y + 67.0), items)

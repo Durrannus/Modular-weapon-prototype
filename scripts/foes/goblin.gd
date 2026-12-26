@@ -11,7 +11,7 @@ extends "res://scripts/foes/foe.gd"
 ##
 ## (All Claude's, from the plan of 28 November: every number, the circling, that it has no elite, its Memory.)
 
-static var HP := 30.0
+static var HP := 38.0  # (30 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 120.0             # (the slinger walks at 100, the brute at 70; you walk at 220)
 static var CHOP := 10.0               # what a chop does (a pebble 7, the brute's club 18)
 static var WINDUP := 0.4              # the cleaver raised before the chop
@@ -42,7 +42,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = HP
+	max_hp = own_hp(HP)
 	speed = SPEED
 
 

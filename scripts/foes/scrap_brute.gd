@@ -22,7 +22,7 @@ extends "res://scripts/foes/foe.gd"
 ## tumble, land and lie where they fell: `_throw_pieces`, `pieces`, shield_pieces.gd); the elite's pictures still show
 ## his shield until his are drawn (Darren, 22 December: "do the smae for warlord on jan 3rd").
 
-static var HP := 75.0
+static var HP := 100.0  # (75 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 70.0  # Darren's lab, 24 Nov (version 57; was 62.0)
 static var CLUB := 18.0
 static var TURN := 2.6               # how fast it turns its shield towards you, in radians a second

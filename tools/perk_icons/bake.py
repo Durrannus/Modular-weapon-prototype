@@ -1,4 +1,6 @@
 # The role trees' perk icons (version 56): python3 tools/perk_icons/bake.py art/roles/perk_icons.png
+# NOT the sheet in the game any more: eight icons were redrawn in the art thread's kit for the four stones (26 December
+# 2026; README "The role trees as four standing stones"). Baking over it would bring the old eight back.
 # Writes the sheet, its .json (the order) and a big tinted preview beside it (not kept in the game).
 import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

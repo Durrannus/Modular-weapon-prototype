@@ -9,9 +9,9 @@ extends Node
 ##     (player.gd's take_damage asks `harder`);
 ##   - the moor's creatures stop waiting for a blow: a boar or a badger comes at whoever it sees, and a capercaillie
 ##     runs (pack.gd's `wild`);
-##   - and now and then (PROWL_FIRST seconds into the dark, then every PROWL_EVERY) a pack of hounds out
-##     hunting picks up the squad's scent: a howl and a line on the screen first, then HOWL_AHEAD seconds later they
-##     come running from out of sight. Never in the safe hills round the cave (FoePlan.SAFE), never inside the
+##   - and twice a night or so it attacks: a few bats (night_bats.gd), or a pack of hounds out hunting picks up the
+##     squad's scent. night_raids.gd says when, on one clock for both. Of the hounds a howl and a line on the screen
+##     tell first, then HOWL_AHEAD seconds later they come running from out of sight. Never in the safe hills round the cave (FoePlan.SAFE), never inside the
 ##     Scrapyard's walls or in a boss fight, and one pack at a time. Calm and out of sight, a prowling pack slips
 ##     away; when the dark is over it goes as soon as it has stopped hunting and nobody sees it. Once everybody
 ##     standing is back in the safe hills it gives up at once (version 74, `all_home`: the Overseer's note on 73).
@@ -23,7 +23,7 @@ extends Node
 ## code until the Art builder draws one).
 ##
 ## Every number here is Claude's choice, in the lab's "Night in the Highlands" group. Nothing here is saved but the
-## clock: load a world at night and its prowlers start again from PROWL_FIRST.
+## clock: load a world at night and its attacks are counted from there.
 
 const LandLight := preload("res://scripts/highlands/land_light.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
@@ -37,8 +37,6 @@ const TILE := 32.0
 static var SIGHT := 1.5            # the land's enemies see and hear this many times as far in the dark
 static var HIT := 1.25             # and hit this many times as hard
 static var MEMORY := 1.5           # a kill in the dark gives this many times the Memory
-static var PROWL_FIRST := 20.0     # seconds into the dark before the first prowling pack picks up the scent ...
-static var PROWL_EVERY := 75.0     # ... and between one pack and the next (0: none come)
 static var PROWL_PACK := 4         # hounds in a prowling pack ("hounds hunt in bigger packs": by day they go in twos to fours near in) ...
 static var PROWL_OUT := 5          # ... and far out, where the packs by day are up to five
 const OUT := 150.0                 # tiles from the cave: from here on it is far out
@@ -64,7 +62,6 @@ var map
 var players: Array = []
 var phase := ""                    # "day", "dusk", "night" or "dawn": what was last seen
 var dark := false                  # what was last seen
-var prowl_in := 0.0                # seconds until the next pack looks for the squad
 var howl_left := -1.0              # seconds until the pack that howled comes (-1: none howled)
 var howl_for = null                # the player it is after
 var howl_at := Vector2.INF         # where it will come from, found before the howl (version 74: never a howl and no pack)
@@ -72,10 +69,12 @@ var prowlers := {}                 # foes.packs key (always below 0) -> its Pack
 var prowls := 0                    # how many packs have come (the checks count them)
 var _key := -1
 var bats := preload("res://scripts/highlands/night_bats.gd").new()
+var raids := preload("res://scripts/highlands/night_raids.gd").new()
 
 
 func _ready() -> void:
 	bats.night = self
+	raids.night = self
 	for p in players:
 		if is_instance_valid(p):
 			p.night = self
@@ -87,6 +86,12 @@ func _exit_tree() -> void:
 	for p in players:
 		if is_instance_valid(p) and p.night == self:
 			p.night = null
+
+
+## Online: what must be the same on both computers (README, "Playing online"; asked by the Highlands' own `net_state`):
+## the night's clock, the pack that howled, and what is out.
+func net_state() -> Array:
+	return [dark, raids.next_in, raids.left, raids.turn, raids.on, howl_left, prowls, prowlers.keys(), bats.flocks, bats.left]
 
 
 ## Called by the game every tick, beside the enemies' own (it stands still when the game does).
@@ -103,10 +108,10 @@ func tick(delta: float) -> void:
 		dark = now_dark
 		if dark:
 			_say(str(WORDS["dark"]))
-			prowl_in = PROWL_FIRST
-			bats.dusk()
+			raids.dusk()
 	_prowl(delta)
 	bats.tick(delta)
+	raids.tick(delta)
 
 
 ## A hit on a player: harder in the dark if it came from one of the land's enemies out under the sky.
@@ -153,32 +158,31 @@ func _prowl(delta: float) -> void:
 			# away unseen; only a blow wakes it again.
 			pack.alert = false
 			pack.plan["left"] = true
-	if not dark or foes == null or not foes.on or PROWL_EVERY <= 0.0:
+	if not dark or foes == null or not foes.on:
 		howl_left = -1.0
-		return
-	if howl_left >= 0.0:
+	elif howl_left >= 0.0:
 		howl_left -= delta
 		if howl_left < 0.0:
-			if not _come(howl_for):
-				prowl_in = TRY_AGAIN
-		return
-	if not prowlers.is_empty():
-		return
-	prowl_in -= delta
-	if prowl_in > 0.0:
-		return
-	var p = hunted()
-	var at := spot_for(p) if p != null else Vector2.INF
+			_come(howl_for)
+
+
+## Is the night attacking somebody now: a pack is out or has howled, or a flock of bats is about?
+func attacked() -> bool:
+	return not prowlers.is_empty() or howl_left >= 0.0 or bats.pack != null
+
+
+## A pack picks up player p's scent and howls. false if there is nowhere it could come from.
+func howl(p) -> bool:
+	var at := spot_for(p)
 	if at == Vector2.INF:
-		prowl_in = TRY_AGAIN
-		return
-	prowl_in = PROWL_EVERY
+		return false
 	howl_for = p
 	howl_at = at
 	howl_left = HOWL_AHEAD
 	_say(HOWL_WORD)
 	if game != null:
 		Sounds.say(game, "hound_howl", 1.0, -8.0)      # (far off)
+	return true
 
 
 ## Who a prowling pack would come after now: the player standing farthest out on the open land, past the safe

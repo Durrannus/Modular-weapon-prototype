@@ -181,7 +181,7 @@ const SMITH_SIZE := 0.75           # the players' size in the Highlands (highlan
 const SMITH_SPOTS := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(-2, 3), Vector2i(2, 3), Vector2i(-1, 3), Vector2i(1, 3)]   # tiles from the cave mouth's, tried in turn
 ## Stand-ins, all of them: the story is Darren's to write.
 const FREED_LINES := [
-	"Out! At last. You have no idea how long I have hung in that pot.",
+	"Out! At last. You have no idea how long I have hung in that cage.",
 	"I'm Pip. I mend things. Rattlecrown's lot only break them, so I ran, and the slingers hung me up here for it.",
 	"You came out of the old forge, didn't you? I know the way. Go on: I'll see you at your cave.",
 ]
@@ -1641,7 +1641,7 @@ func tick(delta: float) -> void:
 				pip_actor.play("bare_idle")
 		elif not freed_said and game != null and game.ui != null and not game.ui.busy():
 			freed_said = true
-			_say(FREED_LINES, [], func():
+			_say(FREED_LINES, ["pip_freed", "", ""], func():
 				loot.say("Pip is free. Meet him at the cave mouth.")
 				game.save_now(), _nearest_i(pip_at()))
 		elif freed_said and not speaking and not _near(pip_landing(), PIP_GOES):

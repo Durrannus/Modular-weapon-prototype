@@ -453,6 +453,7 @@ func _cage() -> void:
 	_check(not _prompt(g, "Talk to Pip") and not g.ui.talking(), "(he stands a moment before he speaks)")
 	await _wait(func(): return g.ui.talking(), 120)
 	_check(g.ui.talking() and g.ui.speaker == "Pip" and g.ui.lines == Folk.FREED_LINES and folk.speaking, "then he says his piece")
+	_check(Voice.text("pip_freed") == Folk.FREED_LINES[0] and (Voice.speaking("pip_freed") or not Voice.ON), "the first line of it out loud, in the words on the screen")
 	var presses := await _hear_out(g, p)
 	_check(not g.ui.talking() and not folk.speaking and presses >= Folk.FREED_LINES.size(), "(heard out in %d presses)" % presses)
 	_check(g.loot.said.contains("Pip is free") and _fits(g, g.loot.said), "the screen says he is free (\"%s\")" % g.loot.said)

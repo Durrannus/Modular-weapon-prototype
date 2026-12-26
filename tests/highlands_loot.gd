@@ -794,6 +794,21 @@ func _drops() -> void:
 	loot.foe_died(again)
 	_check(purse.memory == memory and purse.coins == coins, "one that was called into the fight leaves nothing")
 	again.queue_free()
+	# Fangs (Darren, 26 December: "hound fangs too common i have 33"): one hound in four or so has one, an elite always.
+	var fangs := 0
+	var wild = Make.make("hound")
+	g.world.add_child(wild)
+	for n in 400:
+		var bag_had: int = g.tools.bag_of(0).count("hound_fang")
+		loot.foe_died(wild)
+		fangs += 1 if g.tools.bag_of(0).count("hound_fang") > bag_had else 0
+		g.tools.bag_of(0).take("hound_fang", g.tools.bag_of(0).count("hound_fang") - bag_had)
+	_check(fangs > 65 and fangs < 140, "a hound leaves a fang now and then (%d of 400)" % fangs)
+	wild.elite = true
+	var had_fangs: int = g.tools.bag_of(0).count("hound_fang")
+	loot.foe_died(wild)
+	_check(g.tools.bag_of(0).count("hound_fang") == had_fangs + 1, "an elite hound always does")
+	wild.queue_free()
 	# The elite shaman carries no piece.
 	var shaman = Make.make("shaman", true)
 	g.world.add_child(shaman)

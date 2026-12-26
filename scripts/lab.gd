@@ -86,7 +86,7 @@ const SCRIPTS := {
 	"cairns": "res://scripts/highlands/cairns.gd",
 	"fault": "res://scripts/highlands/fault.gd",
 	"pages": "res://scripts/highlands/pages.gd",
-	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
+	"dowsing": "res://scripts/highlands/dowsing.gd", "night_bats": "res://scripts/highlands/night_bats.gd", "night_raids": "res://scripts/highlands/night_raids.gd", "rare_elites": "res://scripts/highlands/rare_elites.gd",
 	"forge_sparks": "res://scripts/highlands/forge_sparks.gd", "delver": "res://scripts/highlands/delver.gd", "ember_fall": "res://scripts/highlands/ember_fall.gd",
 	"errands": "res://scripts/highlands/errands.gd",
 	"reforge": "res://scripts/highlands/reforge.gd",
@@ -559,15 +559,17 @@ static func _build_rows() -> void:
 	_add(p, g, "Enemies see and hear this far in the dark", "night:SIGHT", "%", 0.05, 1.0, 3.0)
 	_add(p, g, "Enemies hit this hard in the dark", "night:HIT", "%", 0.05, 0.5, 3.0)
 	_add(p, g, "A kill in the dark gives this much Memory", "night:MEMORY", "%", 0.05, 0.5, 4.0)
-	_add(p, g, "The first hunting pack comes after", "night:PROWL_FIRST", "s", 5.0, 0.0, 300.0)
-	_add(p, g, "Then one comes every (0 = none)", "night:PROWL_EVERY", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Attacks a night (0 = none)", "night_raids:MOST", "n", 1.0, 0.0, 10.0)
+	_add(p, g, "The first comes after", "night_raids:FIRST", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "From the end of one to the next", "night_raids:APART", "s", 5.0, 0.0, 600.0)
+	_add(p, g, "Up to this much later, by chance", "night_raids:LOOSE", "s", 5.0, 0.0, 300.0)
+	_add(p, g, "Hounds hunt at night (1 = on)", "night_raids:HOUNDS", "n", 1.0, 0.0, 1.0)
+	_add(p, g, "Bats come at night (1 = on)", "night_raids:BATS", "n", 1.0, 0.0, 1.0)
 	_add(p, g, "Hounds in a hunting pack", "night:PROWL_PACK", "n", 1.0, 1.0, 6.0)
 	_add(p, g, "Hounds in one, far out", "night:PROWL_OUT", "n", 1.0, 1.0, 8.0)
-	_add(p, g, "The first bats come after", "night_bats:FIRST", "s", 5.0, 0.0, 300.0)
-	_add(p, g, "Then some come every (0 = none)", "night_bats:EVERY", "s", 5.0, 0.0, 600.0)
 	_add(p, g, "Bats at once, at least", "night_bats:FLOCK_MIN", "n", 1.0, 1.0, 8.0)
 	_add(p, g, "Bats at once, at most", "night_bats:FLOCK_MAX", "n", 1.0, 1.0, 8.0)
-	_add(p, g, "They stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
+	_add(p, g, "The bats stay for", "night_bats:STAY", "s", 1.0, 3.0, 120.0)
 	_add(p, g, "A band far out has an elite this often", "rare_elites:CHANCE", "%", 0.01, 0.0, 1.0)
 	g = "Events in the Highlands"
 	_add(p, g, "Between two events, at least", "events:EVERY_MIN", "s", 10.0, 30.0, 1800.0)
@@ -576,6 +578,7 @@ static func _build_rows() -> void:
 	g = "Embers at night"
 	_add(p, g, "One drifts down about every (0 = none)", "ember_fall:EVERY", "s", 1.0, 0.0, 300.0)
 	_add(p, g, "Lying near you at once, at most", "ember_fall:MOST", "n", 1.0, 0.0, 30.0)
+	_add(p, g, "On the whole land at once, at most", "ember_fall:EVER", "n", 1.0, 0.0, 60.0)
 	_add(p, g, "Memory an ember gives everybody", "ember_fall:MEMORY", "n", 1.0, 0.0, 100.0)
 	g = "The forge room"
 	_add(p, g, "The door leads down into it (0 = the menu)", "forge_room:ON", "n", 1.0, 0.0, 1.0)
@@ -737,7 +740,8 @@ static func _build_rows() -> void:
 	_add(p, g, "It wards a goblin every", "shaman:WARD_EVERY", "s", 0.5, 2.0, 120.0)
 	_add(p, g, "A warded goblin cannot be hurt for", "shaman:WARD_TIME", "s", 0.1, 0.5, 30.0)
 	g = "Bat"
-	_add(p, g, "Health", "bat:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health of a shaman's", "bat:HP", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health of the night's own", "bat:NIGHT_HP", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "What its nip does", "bat:NIP", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Swooping speed", "bat:DIVE_SPEED", "d", 10.0, 50.0, 2000.0)
 	_add(p, g, "Shortest wait between swoops", "bat:REST_MIN", "s", 0.1, 0.2, 20.0)
@@ -877,6 +881,7 @@ static func _build_rows() -> void:
 	_add(p, g, "Mountain goat: horns", "loot:DROPS/goat/goat_horn", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Ptarmigan: feathers", "loot:DROPS/ptarmigan/feather", "n", 1.0, 0.0, 20.0)
 	_add(p, g, "Cliff hound: fangs", "loot:DROPS/hound/hound_fang", "n", 1.0, 0.0, 20.0)
+	_add(p, g, "Cliff hound: how often it has one", "loot:FANG_CHANCE", "%", 0.05, 0.0, 1.0)
 	g = "What an elite leaves"
 	_add(p, g, "Fewest coins", "loot:ELITE_COINS_MIN", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "Most coins", "loot:ELITE_COINS_MAX", "", 1.0, 0.0, 1000.0)
@@ -1209,6 +1214,10 @@ static func _build_rows() -> void:
 	_add(p, g, "The fight ends with nobody in it for", "crown:RESET_AFTER", "s", 0.5, 1.0, 60.0)
 	_add(p, g, "His champion brute's blows, of an elite's", "crown:CHAMPION_HIT", "%", 0.05, 0.0, 3.0)
 	_add(p, g, "A wave goblin's extra health per extra player", "crown:WAVE_HP", "%", 0.05, 0.0, 5.0)
+	_add(p, g, "Health in his fight: Goblin Warrior", "foe:CALLED_HP/goblin", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: Pebble Slinger", "foe:CALLED_HP/slinger", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: Goblin Shaman", "foe:CALLED_HP/shaman", "", 1.0, 1.0, 10000.0)
+	_add(p, g, "Health in his fight: hound", "foe:CALLED_HP/hound", "", 1.0, 1.0, 10000.0)
 	_add(p, g, "What a spike trap does", "crown:SPIKES", "", 1.0, 0.0, 1000.0)
 	_add(p, g, "A spike trap flickers first for", "crown:SPIKE_WARN", "s", 0.05, 0.1, 5.0)
 	_add(p, g, "Its spikes stay up for", "crown:SPIKE_UP", "s", 0.05, 0.1, 10.0)

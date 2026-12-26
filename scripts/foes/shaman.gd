@@ -11,7 +11,7 @@ extends "res://scripts/foes/foe.gd"
 
 const Bat := preload("res://scripts/foes/bat.gd")
 
-static var HP := 30.0  # Darren's lab, 24 Nov (version 57; was 22.0)
+static var HP := 36.0  # (30 until 26 December 2026: Darren's lab, 24 Nov, version 57; then "enemies are too easy")
 static var SPEED := 85.0
 static var FLEE := 110.0
 static var KEEP := 230.0             # how far from you it likes to stand
@@ -48,7 +48,7 @@ func _setup() -> void:
 
 
 func _stats() -> void:
-	max_hp = ELITE_HP if elite else HP
+	max_hp = ELITE_HP if elite else own_hp(HP)
 	speed = SPEED
 
 
