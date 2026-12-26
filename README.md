@@ -283,6 +283,7 @@ Game code must follow these rules, or the two games drift apart:
 | The Highlands: pick a slot of the equipment bar straight away (1 is the weapon, 2 to 4 the pickaxe, axe and mallet: version 96) | 1 to 8 | |
 | The Highlands: open or close your inventory (version 47) | Tab | Click the left stick |
 | The Highlands: open or close the whole map (version 56; the hold, version 138) | M | Hold the right stick's click for a third of a second (a tap swaps the weapon in the test setup; where nothing swaps, a click opens it at once). A click shuts it |
+| On the whole map: see the name of a place you have found (version 166) | Point the mouse at its icon, or hop from icon to icon with the arrow keys | The left stick moves the cross (slower over an icon), the d-pad hops from icon to icon |
 | The Highlands, with the lab's map switch on: go somewhere (version 57) | Click it on the whole map | (mouse only) |
 | Who is playing and Which world (version 141: the characters stand in a row, the worlds lie on a table): move along the row, pick, delete a save (twice to make sure), go back | A / D or the left and right arrows (W / S and up and down still work), Enter or a click, Delete, Backspace | The stick or the cross, left and right or up and down; A; X; B |
 | The online menu: walk the rows, press the one you are on (A since version 141), leave | The arrows or Tab, Enter or a click, Esc | The stick or the cross, A, B |
