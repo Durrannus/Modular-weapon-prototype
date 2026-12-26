@@ -13,7 +13,6 @@ What it writes, all under art/:
                                 always had: two rings (Twice), a ring pulled wide (Wider), six dashes (Every Hit),
                                 knots that grow (Saved Up), a zigzag (On Dodge); since version 110 a ring
                                 broken in three with a knot flying out of each break (Split, Claude's stand-in).
-  swing/ui/tray_active.png      the tray's ACTIVE heading in the actives' purple (it was amber).
   swing/ui/mark_active.png, mark_passive.png
                                 the little purple square and teal round in front of each rune on the summary line.
   swing/ui/mark_ruby.png        the Gilded Grip's own ruby in its gold mount, 7 by 8, cut from the grip's forge picture
@@ -151,15 +150,6 @@ def ruby():
     return grip.crop((19, 1, 26, 9))
 
 
-def heading():
-    """the tray's ACTIVE heading: its two ambers swapped for the purple face and shade"""
-    a = np.array(Image.open(os.path.join(ART, "swing/ui/tray_active.png")).convert("RGBA"))
-    out = a.copy()
-    for was, now in ((H("ffc850"), PURPLE["face"]), (H("ff9c32"), PURPLE["shade"])):
-        out[(a == np.array(was)).all(-1)] = now
-    return Image.fromarray(out)
-
-
 def main():
     runes = os.path.join(ART, "swing/runes")
     done = 0
@@ -173,11 +163,10 @@ def main():
         done += 1
     for id in THREADS:
         thread(id).save(os.path.join(ART, "spirit/threads/%s_icon.png" % id))
-    heading().save(os.path.join(ART, "swing/ui/tray_active.png"))
     mark(True).save(os.path.join(ART, "swing/ui/mark_active.png"))
     mark(False).save(os.path.join(ART, "swing/ui/mark_passive.png"))
     ruby().save(os.path.join(ART, "swing/ui/mark_ruby.png"))
-    print("%d rune icons, %d thread rings, the ACTIVE heading, the two marks and the ruby" % (done, len(THREADS)))
+    print("%d rune icons, %d thread rings, the two marks and the ruby" % (done, len(THREADS)))
 
 
 if __name__ == "__main__":

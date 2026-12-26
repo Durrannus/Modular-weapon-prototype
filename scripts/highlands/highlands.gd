@@ -1645,7 +1645,7 @@ func screens_changed() -> void:
 	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
 	# the screens are hidden while it is open and shown again after. Under the stations', the shop's, the forge's own and the waystones' too (version 160).
-	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open and BuildMenuScript.NEW_LOOK) or crafted_open()
+	var hide: bool = (pause_menu != null and pause_menu.is_open()) or (build_menu != null and build_menu.is_open) or crafted_open()
 	if hide and _hidden_layers.is_empty():
 		for n in find_children("*", "CanvasLayer", true, false):
 			var c := n as CanvasLayer
