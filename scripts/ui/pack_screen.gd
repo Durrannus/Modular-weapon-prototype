@@ -77,7 +77,7 @@ extends CanvasLayer
 ## screen has not left where it was: it moves only when it is put down somewhere it fits, so nothing can be lost
 ## by closing the screen.
 
-signal closed(i: int)
+signal closed(i: int, alone: bool)      # (alone: only player i was held by it, the game went on)
 
 const Net := preload("res://scripts/net/net.gd")
 const Art := preload("res://scripts/art.gd")
@@ -248,22 +248,40 @@ func can_open(i: int) -> bool:
 	return allowed and not Net.screen_up(get_tree())
 
 
-func open(i: int) -> bool:
+## Has an inventory of ours stopped the game? An open chest never does, alone or not (Darren, 26 December 2026: "game doesn't
+## pause when u open chest I noticed it did, wouldn't work multiplayer"): the land goes on, whoever has it open stands still
+## (highlands.gd `_hold_still`), and a hit shuts it (`_look_up`). The inventory by itself still stops a game played alone.
+var stops := false
+
+func _settle() -> void:
+	var want: bool = not Net.online() and views.any(func(v): return v.open and v.chest < 0)
+	if want != stops:
+		stops = want
+		Net.pause(get_tree(), want)
+
+
+## Does an open one cover the land for everybody looking at this screen? Not a chest while a friend here plays on beside it.
+func covers() -> bool:
+	return any_open() and (stops or not _shared())
+
+
+## Opens player i's screen: their inventory, or with `chest` that chest beside it (`open_chest`).
+func open(i: int, chest := -1) -> bool:
 	if is_open(i) or not can_open(i):
 		return false
 	var v: View = views[i]
-	if not any_open():
-		Net.pause(get_tree(), true)
 	v.open = true
+	v.chest = chest
+	_settle()
 	_redraw_hud()
-	v.side = 0
+	v.side = 0 if chest < 0 else 1
+	v.cslot = 0
 	v.page = 0                   # (it always opens on the inventory: the Character page is one press away)
 	v.slot = clampi(v.slot, 0, maxi(_slots(i) - 1, 0))
 	v.cell = Vector2i.ZERO
 	v.held = {}
 	v.note = ""
 	v.opened_at = t
-	v.chest = -1
 	v.shut_at = -1.0
 	root.visible = true
 	Sfx.play(self, "click", -10.0, 0.8)
@@ -279,14 +297,7 @@ func open_chest(i: int, k: int) -> bool:
 		return true
 	if is_open(i):
 		close(i)
-	if not open(i):
-		return Net.online()
-	var v: View = views[i]
-	v.chest = k
-	v.side = 1
-	v.cslot = 0
-	_redraw_hud()
-	return true
+	return open(i, k) or Net.online()
 
 
 ## Is player i's screen open on a chest?
@@ -299,15 +310,15 @@ func close(i: int) -> void:
 		return
 	var v: View = views[i]
 	v.open = false
-	_redraw_hud()
 	v.held = {}
 	v.chest = -1
 	v.shut_at = -1.0
+	var alone := not stops       # (the others played on meanwhile)
+	_settle()
+	_redraw_hud()
 	Sfx.play(self, "click", -14.0, 0.7)
-	if not any_open():
-		root.visible = false
-		Net.pause(get_tree(), false)
-	closed.emit(i)
+	root.visible = any_open()
+	closed.emit(i, alone)
 
 
 ## The chests' plate on the play screen (loot.gd) leaves the Warhorn's pieces off while the inventory is open (version
@@ -1514,7 +1525,9 @@ func _input(event: InputEvent) -> void:
 	if Net.hold(self, event):          # (online, while the last press is on its way: this one comes after it)
 		get_viewport().set_input_as_handled()
 		return
-	# While anybody's is open the game is stopped, and no press goes on to anything behind (the pause menu).
+	# No press of whoever has theirs open goes on to anything behind (the pause menu), and nobody's while the game is stopped.
+	if not is_open(i) and not stops:
+		return
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 	if not is_open(i):
@@ -1734,7 +1747,8 @@ func _draw_screen() -> void:
 				Plain.cursor(root, bslot)
 			_draw_plain(me)
 		return
-	root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
+	if covers():
+		root.draw_rect(Rect2(Vector2.ZERO, SCREEN), Color(0.06, 0.04, 0.09, 0.6))
 	# One player: the equipment bar stays lit, where it is, under the open screen (version 92).
 	if views.size() > 0 and bar_lit(me):
 		var v: View = views[me]

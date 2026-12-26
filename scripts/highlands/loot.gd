@@ -874,6 +874,8 @@ func worked(i: int, item: String, at: Vector2, after := 0.0) -> void:
 ## Once a tick: the lids, and what lies on the ground (drops.gd).
 func tick(delta: float) -> void:
 	clock += delta
+	if Hud.belt_up and said_until > clock - delta:
+		said_until += delta        # (the bag stands where the line is read: it waits until that is put away)
 	for k in chests.size():
 		var ch: Dictionary = chests[k]
 		if int(ch["state"]) == 1:

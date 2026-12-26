@@ -218,8 +218,8 @@ static func _build_rows() -> void:
 	g = "The new look's attack frames"
 	_add(p, g, "Wind-up shown, of the drawn time", "player:HELD_WINDUP", "%", 0.05, 0.0, 1.0)
 	g = "Turning while you attack"
-	_add(p, g, "A blow follows your aim until this long before it lands", "player:AIM_UNTIL", "s", 0.01, 0.0, 1.0)
-	_add(p, g, "Landed: you can turn to a new way after, of the rest", "player:FACE_FREE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "A blow follows your aim until, before it lands", "player:AIM_UNTIL", "s", 0.01, 0.0, 1.0)
+	_add(p, g, "Landed: free to turn after, of what is left", "player:FACE_FREE", "%", 0.05, 0.0, 1.0)
 	_add(p, g, "Over: still facing the swing for", "player:FACE_LINGER", "s", 0.01, 0.0, 0.5)
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
@@ -604,7 +604,7 @@ static func _build_rows() -> void:
 	_add(p, g, "A swing of a tool aims to take", "tools:SWING", "s", 0.02, 0.2, 1.6)
 	_add(p, g, "... and its blow lands after", "tools:STRIKE", "s", 0.01, 0.05, 1.0)
 	_add(p, g, "Each blow counted above costs", "tools:PACE", "s", 0.01, 0.1, 1.5)
-	_add(p, g, "Digging sideways, you stand this far off the rock", "tools:STAND_SIDE", "d", 1.0, 0.0, 40.0)
+	_add(p, g, "Digging sideways: this far off the rock", "tools:STAND_SIDE", "d", 1.0, 0.0, 40.0)
 	_add(p, g, "... digging down the screen", "tools:STAND_DOWN", "d", 1.0, 0.0, 40.0)
 	_add(p, g, "... digging up it", "tools:STAND_UP", "d", 1.0, 0.0, 40.0)
 	_add(p, g, "... and further off a tree or a boulder by", "tools:STAND_THING", "d", 1.0, 0.0, 40.0)

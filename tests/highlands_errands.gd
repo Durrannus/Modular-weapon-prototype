@@ -249,9 +249,33 @@ func _remake() -> void:
 			if Reforge.becomes(id, metal) != "":
 				fits = fits and scr.card_length(id + ">" + metal) + 24.0 <= scr.TAG_MOST and Crafted.name_lines(scr.slip_name(id + ">" + metal), "small", scr.SLIP.x - 4.0).size() <= 2
 	_check(fits, "every part's name fits its slip, and what he says of it his card, with two lines of news under it")
+	_never_weaker(scr)
 	_pad(scr, JOY_BUTTON_B)
 	_check(not scr.is_open and not paused, "and B leaves")
 	await _end(g)
+
+
+## What he offers to remake is never the weaker for it, whatever it was rolled (version 166: he used to ask the metal alone),
+## and his card says by how much it is the better.
+func _never_weaker(scr) -> void:
+	var worse := []
+	var dumb := []
+	var asked := 0
+	for base in SwingBuild.BASE_ORDER:
+		for roll in [-10, 0, 10]:
+			for metal in ["tin", "copper"]:
+				var id := SwingBuild.found_id(base, "common", metal, roll)
+				SwingBuild.know(id)
+				if Reforge.becomes(id, "bronze") == "":
+					continue
+				asked += 1
+				var rows: Array = scr.numbers_of(id + ">bronze").get("rows", [])
+				if rows.is_empty():
+					dumb.append(id)
+				if not rows.any(func(r): return bool(r[3])) and rows.any(func(r): return str(r[2]) != ""):
+					worse.append(id)
+	_check(asked > 100 and worse.is_empty(), "none of %d found parts comes out of his fire weaker (%s)" % [asked, str(worse.slice(0, 4))])
+	_check(dumb.is_empty(), "and each has its numbers on his card (%s)" % str(dumb.slice(0, 4)))
 
 
 func _shop(g, i := 0):

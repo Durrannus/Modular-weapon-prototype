@@ -170,11 +170,11 @@ func show_words(i: int, kind: String) -> void:
 	game.ui.card(TITLES[kind], words(kind), 0.0, after, i)
 
 
-## May a card cover the screen? Nothing else is up, nobody is being hunted, and the caravan's camp is not close by.
+## May a card cover the screen? Nothing else is up (nor a chest open), nobody is being hunted, and the caravan's camp is not close by.
 func _quiet(i: int) -> bool:
 	if game.ui == null or game.ui.busy():
 		return false
-	return not (range(players.size()) if not Net.online() else [i]).any(func(k): return players[k].is_down or game.fight_near(k) or (game.watchpost != null and game.watchpost.camp_near(k)))
+	return not (range(players.size()) if not Net.online() else [i]).any(func(k): return players[k].is_down or players[k].input.menu or game.fight_near(k) or (game.watchpost != null and game.watchpost.camp_near(k)))
 
 
 ## Player i hands the smith what they carry of them. The last one handed over ends it.

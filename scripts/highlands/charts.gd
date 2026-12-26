@@ -391,7 +391,8 @@ func _input(event: InputEvent) -> void:
 	if stick and can_swap and not is_open:
 		# A tap or a hold: told when it is let go, or when MAP_HOLD has passed (_process).
 		if event.is_pressed():
-			if not Net.screen_up(get_tree()):
+			# (A friend's open chest keeps nobody else from swapping weapons: highlands.gd says whose tap counts.)
+			if not Net.screen_up(get_tree()) or not (Net.online() or get_tree().paused):
 				_stick_at[event.device] = clock
 		elif _stick_at.has(event.device):
 			_stick_at.erase(event.device)

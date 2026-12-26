@@ -44,7 +44,9 @@ var tool_prev_pressed := false
 var weapon_pressed := false     # the cross's up: the weapon back in your hand
 var back_pressed := false       # the cross's down: the tool or thing you held last
 var reload_pressed := false     # the bow's reload (version 107): G, or Y on a controller
-var menu := false               # online: a screen is open over the game on this player's computer (scripts/net/session.gd)
+## A screen of this player's is open while the game goes on behind it: they stand still and nothing they press reaches the
+## game. Online any screen (scripts/net/session.gd says so with their controls), at home an open chest (highlands.gd).
+var menu := false
 ## The hotbar (version 70): keys 1 to 8 pick a slot straight away. The slot pressed this tick (0 to 7), or -1.
 var slot_pick := -1
 var _slot_latch := -1
@@ -175,8 +177,25 @@ func _pad_stick(x_axis: JoyAxis, y_axis: JoyAxis) -> Vector2:
 
 ## Read everything for this tick.
 func poll() -> void:
-	if kind == "script" or kind == "net":
-		return
+	if kind != "script" and kind != "net":
+		_read()
+	if menu and kind != "net":
+		hush()
+
+
+## Nothing is pressed, pushed or pointed at this tick.
+func hush() -> void:
+	move = Vector2.ZERO
+	stick_aim = Vector2.ZERO
+	attack_held = false
+	slot_pick = -1
+	reload_pressed = false
+	weapon_pressed = false
+	back_pressed = false
+	_let_go()
+
+
+func _read() -> void:
 	match kind:
 		"any":
 			# (Where the bar is on, the cross is the bar's: the walking actions without it.)
@@ -228,6 +247,10 @@ func clear() -> void:
 	for name in _was:
 		_was[name] = _held(name) if kind != "script" and kind != "net" else false
 		_latched[name] = false
+	_let_go()
+
+
+func _let_go() -> void:
 	attack_pressed = false
 	dash_pressed = false
 	interact_pressed = false

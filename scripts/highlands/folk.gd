@@ -929,7 +929,7 @@ func _tick_smith() -> void:
 	# The first night somebody comes home to him before the Watchpost's waystone is lit, he hints at it.
 	if smith != null and smith_at != Vector2.INF and LandLight.dark() and _night_secret() and _near(smith_at, SMITH_HEARS):
 		smith_will_say("smith_watchpost")
-	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or game.get_tree().paused:
+	if smith_queue.is_empty() or game == null or game.ui == null or game.ui.busy() or (not Net.online() and Net.screen_up(game.get_tree())):
 		return
 	var to := _nearest_i(smith_at)
 	if Net.online():

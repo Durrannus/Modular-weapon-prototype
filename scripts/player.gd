@@ -763,11 +763,7 @@ func _physics_process(delta: float) -> void:
 		target *= float(weapon.get("swing_move", SwingBuild.SWING_MOVE))
 	elif tool_dir != Vector2.ZERO:
 		target *= tool_move
-	var rate := ACCEL
-	if move == Vector2.ZERO:
-		rate = DECEL
-	elif walk_vel.dot(target) < 0.0:
-		rate = TURN
+	var rate := DECEL if move == Vector2.ZERO else (TURN if walk_vel.dot(target) < 0.0 else ACCEL)
 	walk_vel = walk_vel.move_toward(target, rate * delta)
 	var vel := walk_vel
 	if hit_pause > 0.0:
@@ -861,9 +857,7 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	if frozen:
 		return
 	if input.uses_mouse():
-		# Online the mouse arrives with the rest of this player's controls, as an
-		# offset from the player; here it is read straight from the screen.
-		var to_mouse: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+		var to_mouse := _mouse_off()
 		if to_mouse.length() > 4.0:
 			aim_dir = to_mouse.normalized()
 	elif stick.length() > 0.3:
@@ -2231,11 +2225,17 @@ func _loose_snipe() -> void:
 	_run_rune_queue()   # this tick: the arrow leaves as the button comes up
 
 
-## Where this player's mouse points, in the world. (Online it is the offset that
-## came with their controls, so both computers get the same place.)
+## Where this player's mouse is, as an offset from them. Online it came with their controls, so both computers get the same
+## place; here it is read straight from the screen. While a screen of theirs is open it points at that, and at nothing here.
+func _mouse_off() -> Vector2:
+	if input.menu:
+		return Vector2.ZERO
+	return input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+
+
+## Where this player's mouse points, in the world.
 func mouse_point() -> Vector2:
-	var off: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
-	return global_position + off
+	return global_position + _mouse_off()
 
 
 ## Where a rune that needs a place lands. With a mouse it is the pointer, no
@@ -2243,8 +2243,7 @@ func mouse_point() -> Vector2:
 ## fixed way ahead.
 func _aim_point(reach: float) -> Vector2:
 	if input.uses_mouse():
-		var off: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
-		return global_position + off.limit_length(reach)
+		return global_position + _mouse_off().limit_length(reach)
 	var best = null
 	var best_d := reach
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -3394,7 +3393,7 @@ const WHIRL_STOP := 14.0        # nearer the mouse than this it stands
 const WHIRL_FULL := 64.0        # and from this far it goes at its whole speed
 func _whirl_way() -> Vector2:
 	if input.uses_mouse():
-		var to: Vector2 = input.aim_offset if input.kind == "net" else get_global_mouse_position() - global_position
+		var to := _mouse_off()
 		var far := to.length()
 		if far <= WHIRL_STOP:
 			return Vector2.ZERO

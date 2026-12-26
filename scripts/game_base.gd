@@ -349,10 +349,11 @@ func net_state() -> Array:
 
 ## The click or button that closed a menu shouldn't also swing or dodge.
 ## (Online the session does this for this computer's own controls.)
-func _swallow_presses() -> void:
+## (Only player `who`'s, when nobody else's were held back.)
+func _swallow_presses(who := -1) -> void:
 	if Net.online():
 		return
-	for p in players:
+	for p in players if who < 0 else [players[who]]:
 		p.need_release = true
 		p.input.clear()
 

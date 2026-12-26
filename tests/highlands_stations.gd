@@ -23,6 +23,7 @@ const CrownPlan := preload("res://scripts/highlands/crown_plan.gd")
 const Snow := preload("res://scripts/highlands/snow.gd")
 const Stations := preload("res://scripts/highlands/stations.gd")
 const StationScreen := preload("res://scripts/ui/station_screen.gd")
+const SwingForge := preload("res://scripts/ui/swing_forge.gd")
 const Bag := preload("res://scripts/highlands/bag.gd")
 const Near := preload("res://scripts/highlands/near_chests.gd")
 const Pack := preload("res://scripts/foes/pack.gd")
@@ -676,6 +677,40 @@ func _screen() -> void:
 	await _leave(g)
 
 
+## A part's numbers on its card (version 166; Darren, 26 December: "smith crafting doest tell you the stats of a part"): the
+## forge's own, of your weapon with it on, and what each changes against the part it takes the place of.
+func _part_numbers(g) -> void:
+	var sc = g.stations.screen
+	sc.who = 0
+	var said := func(key: String) -> Dictionary:
+		var out := {}
+		for row in sc.numbers_of(key)["rows"]:
+			out[str(row[0]).to_lower()] = row
+		return out
+	var build = g.builds[0]
+	var kind: String = build.weapon()
+	_check(kind == "sword", "(they carry a sword)")
+	var b := SwingBuild.new()
+	b.set_data(build.get_data())
+	var now: float = SwingForge.stat_values(b.compute())["damage"]
+	SwingForge._fit_part(b, "bronze_sabre")
+	var then: float = SwingForge.stat_values(b.compute())["damage"]
+	var blade: Dictionary = said.call("bronze_sabre")
+	_check(blade.has("damage") and str(blade["damage"][1]).contains(SwingForge.stat_text("damage", then).get_slice(" ", 1)) and str(blade["damage"][2]) == SwingForge.delta_text("damage", then - now) and bool(blade["damage"][3]) == (then > now),
+		"a bronze sabre's card gives the damage your sword would have, and how much more that is: %s" % str(blade.get("damage")))
+	var words: String = sc.against_words(sc.numbers_of("bronze_sabre"))
+	_check(words == "Against your %s." % SwingBuild.part_entry(build.blade)["name"], "and against what (\"%s\")" % words)
+	_check(sc.against_words({"same": true, "old": false, "rows": []}) == "It is on your weapon now.", "the part on it already says so")
+	var dumb := []
+	for w in SwingBuild.WEAPON_ORDER:
+		for key in g.stations.keys_for("anvil", 0, w):
+			var n: Dictionary = sc.numbers_of(str(key))
+			if (n.get("rows", []) as Array).is_empty():
+				dumb.append(key)
+	_check(dumb.is_empty(), "every part the anvil makes has numbers, for whichever weapon (none for %s)" % str(dumb))
+
+
+
 # --- The anvil's weapon parts (version 103) ---------------------------------------------------
 func _anvil_pages() -> void:
 	var pages: Array = Stations.PAGES["anvil"]
@@ -724,7 +759,8 @@ func _anvil_pages() -> void:
 	_check(st.locked(0, "bronze_maul") and st.why_not(0, "bronze_maul") == Stations.BLUEPRINTS["bronze"], "a bronze head waits for Pip's blueprint: \"%s\"" % st.why_not(0, "bronze_maul"))
 	g.loot.learn(0, "bronze")
 	_check(st.make(0, "bronze_maul") == "" and (g.owned[0] as Array).has("bronze_maul") and bag.count("bronze_bar") == 2, "once learned, four bronze bars make a bronze maul")
-	_check(st.text_of("copper_sabre").contains("Copper hits 20% harder than tin.") and st.text_of("copper_fork").contains("Half the staff's metal, the crystal the other half. Copper hits 20% harder than tin.") and st.text_of("bronze_maul").contains("Bronze hits 45% harder than tin."), "what each says of its metal")
+	_check(st.text_of("copper_fork").contains("Half the staff's metal, the crystal the other half.") and not (st.text_of("copper_sabre") + st.text_of("bronze_maul") + st.text_of("copper_fork")).contains("harder than"), "how much harder a metal hits is in the card's numbers now (version 166), not in its words")
+	_part_numbers(g)
 	_check(st.text_of("bronze_grip").begins_with("One seat. +4% attack speed.") and st.text_of("tin_knob").begins_with("No bonus.") and st.name_of("copper_weight") == "Copper Plain Weight" and not st.text_of("bronze_grip").contains("harder than tin"),
 		"a grip or a pommel-type part says what its own metal gives: \"%s\"" % st.text_of("bronze_grip").strip_edges())
 

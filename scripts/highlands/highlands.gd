@@ -1526,34 +1526,59 @@ func _left_stick_down() -> bool:
 ## UI draws no "press E" prompt, which would show under its panel (the Overseer's note on version 60). Nor while the
 ## screen is dark (`in_the_dark`: the Overseer's note on version 145).
 func _covered() -> bool:
-	return in_the_dark() or (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return in_the_dark() or (packs != null and packs.covers()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) or (stations != null and stations.screen.is_open) \
 		or (errands != null and errands.smith.screen.is_open) \
 		or (pause_menu != null and pause_menu.is_open())
 
 
-## Is one of the Highlands' own screens open on this computer (scripts/net/session.gd asks: its player stands still then)?
+## Is one of the Highlands' own screens open on this computer (scripts/net/net.gd `screen_up` asks)? Online its player stands
+## still then (scripts/net/session.gd).
 func screen_open() -> bool:
-	return (packs != null and packs.is_open(Net.me())) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
+	return (packs != null and packs.any_open()) or (charts != null and charts.is_open) or (hall != null and hall.is_open) \
 		or (folk != null and folk.shop != null and folk.shop.is_open) or (waystones != null and waystones.screen.is_open) \
 		or (stations != null and stations.screen.is_open) or (errands != null and errands.smith.screen.is_open)
 
 
-## Online the game goes on behind a screen. Whoever is hurt with one of these open has the land back at once, to see what
-## is after them (Claude's choice). The pause menu stays: it covers nothing, and leaving must always work.
-var _hp_was := -1.0
+## The game goes on behind an open chest, and online behind every screen. Whoever is hurt, or taken hold of, with one of
+## these open has the land back at once, to see what is after them (Claude's choice). The pause menu stays: it covers nothing,
+## and leaving must always work.
+var _hp_was: Array[float] = []
 
 func _look_up() -> void:
-	var me = players[Net.me()]
-	if (me.is_down or me.hp < _hp_was) and screen_open():
-		packs.close(Net.me())
-		if charts != null and charts.is_open:
-			charts.close()
-		for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
-				stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
-			if s != null and s.is_open:
-				s.close()
-	_hp_was = me.hp
+	_hp_was.resize(players.size())
+	for i in players.size():
+		var p = players[i]
+		var taken: bool = p.is_down or p.hp < _hp_was[i] or str(p.carried) != ""
+		_hp_was[i] = p.hp
+		if taken:
+			_shut_screens(i)
+
+
+func _shut_screens(i: int) -> void:
+	if Net.away(i) or not screen_open():
+		return
+	packs.close(i)
+	if not Net.online():
+		return                       # (the others stop the game: nothing can have happened behind them)
+	if charts != null and charts.is_open:
+		charts.close()
+	for s in [hall, folk.shop if folk != null else null, waystones.screen if waystones != null else null,
+			stations.screen if stations != null else null, errands.smith.screen if errands != null else null]:
+		if s != null and s.is_open:
+			s.close()
+
+
+## Is player i at a chest while the game goes on (at home: online `screen_open` holds whoever is at this computer)?
+func at_chest(i: int) -> bool:
+	return not Net.online() and packs != null and packs.in_chest(i)
+
+
+## At home, whoever has a chest open stands still and presses nothing here (player_input.gd `hush`), as online.
+func _hold_still() -> void:
+	if not Net.online():
+		for i in players.size():
+			players[i].input.menu = at_chest(i)
 
 
 ## Is the land hidden just now: by a fade (a fall, a journey by waystone) or by its cover while it is painted after a jump?
@@ -1579,6 +1604,7 @@ var _hidden_layers: Array = []   # (the HUD's layers hidden under the pause menu
 ## the small map and the goal hide, the top left fades. The inventory stops the game, so nothing would be drawn
 ## again by itself: everything is asked to.
 func screens_changed() -> void:
+	_hold_still()
 	HudScript.covered = packs != null and packs.any_open()
 	HudScript.belt_up = packs != null and packs.belt_up()        # (version 141: the satchel's belt in place of the bottom bars)
 	# Under the pause menu and its Settings, and under the forge's new look, no HUD shows (the build kit's pause.png): the layers between the world and
@@ -1601,8 +1627,8 @@ func screens_changed() -> void:
 
 
 ## Somebody has closed their inventory: what was moved is saved.
-func _packs_closed(_i: int) -> void:
-	_swallow_presses()
+func _packs_closed(i: int, alone: bool) -> void:
+	_swallow_presses(i if alone else -1)
 	save_after_screen()
 
 
@@ -1677,6 +1703,7 @@ func _on_player_down(p) -> void:
 		downed.fell(players.find(p))
 	else:
 		woke(p)
+	_shut_screens(players.find(p))       # (alone they are up again at the forge at once: `_look_up` would see nothing)
 
 
 ## Somebody woke at the forge: half the Memory they carried stays where they fell, and some of their coins are gone
@@ -1696,15 +1723,17 @@ func call_foe(by, kind: String):
 
 ## A controller's right stick was tapped (charts.gd): its player's next weapon, where the B key would swap.
 func _stick_tapped(device: int) -> void:
-	if not can_swap or Net.screen_up(get_tree()) or ui.busy_for(Net.me()):
+	if not can_swap or ui.busy_for(Net.me()):
 		return
 	if Net.online():
-		Net.command(["weapon"])
+		if not Net.screen_up(get_tree()):
+			Net.command(["weapon"])
 		return
 	for i in players.size():
 		var inp = players[i].input
 		if (inp.kind == "pad" and inp.device == device) or inp.kind == "any":
-			swap_weapon(i)
+			if not at_chest(i):
+				swap_weapon(i)
 			return
 
 
@@ -1739,8 +1768,8 @@ func _physics_process(delta: float) -> void:
 			pressed = true
 	# (Version 138: the press that puts a card or a line of speech away is that press only. It used to go on, in the
 	# same tick, to use whatever stood in reach: A on the arrival card also opened the forge.)
-	if Net.online():
-		_look_up()
+	_look_up()
+	_hold_still()
 	var card_up: Array = range(players.size()).map(func(i): return ui.busy_for(i))
 	ui.advance(pressed, delta)
 	_tick_players()
@@ -1836,20 +1865,28 @@ func _physics_process(delta: float) -> void:
 		p.use_on_dodge = true
 	if busy:
 		return
-	# (Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap:
-	# charts.gd tells them apart, since holding it opens the whole map.)
-	if can_swap and not ui.busy_for(Net.me()) and Input.is_action_just_pressed("swap_weapon") and (charts == null or Input.is_physical_key_pressed(KEY_B)):
-		if Net.online():
-			Net.command(["weapon"])
-		else:
-			swap_weapon(_swap_key_player())
+	_swap_pressed()
 	# (The lab's other button, a click of the left stick, is the inventory's here: the lab is on L and in the
 	# pause menu.)
-	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed():
+	if Input.is_action_just_pressed("lab") and not _left_stick_down() and lab_screen != null and not lab_screen.just_closed() \
+			and not Net.screen_up(get_tree()):
 		open_lab()
 	if room != null and room.interact(ui.prompts, card_up) and not Net.online():
 		return
 	_update_interactions(card_up)
+
+
+## Version 138: B swaps at once. A controller's right stick swaps when it is let go, if it was a tap: charts.gd tells them
+## apart, since holding it opens the whole map (`_stick_tapped`). Nobody swaps with a screen of theirs open.
+func _swap_pressed() -> void:
+	if not can_swap or ui.busy_for(Net.me()) or not Input.is_action_just_pressed("swap_weapon") or (charts != null and not Input.is_physical_key_pressed(KEY_B)):
+		return
+	if not Net.online():
+		var by := _swap_key_player()
+		if not at_chest(by):
+			swap_weapon(by)
+	elif not Net.screen_up(get_tree()):
+		Net.command(["weapon"])
 
 
 ## Is anything after player i, close by? Then, on a controller, A is the dodge and nothing else (version 138: a
@@ -1888,7 +1925,7 @@ func _update_interactions(card_up := []) -> void:
 		var p = players[i]
 		if p.is_down and downed != null and float(downed.left[i]) > 0.0 and (i == Net.me() if Net.online() else not range(players.size()).any(func(k): return downed.near(k) == i)):
 			ui.prompts.append({"at": p.global_position - Vector2(0, 58), "text": downed.own_words(i), "pad": p.input.using_pad, "side": 0})
-		if p.is_down or ui.busy_for(i) or (room != null and room.holds(i)):
+		if p.is_down or ui.busy_for(i) or p.input.menu or (room != null and room.holds(i)):
 			continue
 		# A friend who lies there comes before anything else in reach.
 		if downed != null and downed.near(i) >= 0:
@@ -1935,6 +1972,8 @@ func _update_interactions(card_up := []) -> void:
 			Net.doing = i
 			it["use"].call(i)
 			Net.doing = -1
+			if get_tree().paused and not packs.stops:
+				packs.close_all()       # (a screen of theirs has stopped the game: a friend's open chest is not left under it)
 			return
 
 
