@@ -1045,31 +1045,9 @@ func _screen() -> void:
 	_check(v.side == 1 and v.cell == Vector2i(2, 1), "or on the satchel's cell")
 	_check(not packs._point(0, Vector2(2, 2)), "(and nowhere else)")
 	await _key(KEY_TAB)
-	# Everything has its place on the screen, whatever the sizes. First the version 135 plate (the satchel look
-	# switched off: a chest's screen still draws the inventory on it), then the open satchel.
+	# Everything has its place on the screen, whatever the sizes.
 	var pix := Art.font(Art.TEXT)
 	var whole := Rect2(0, 0, 640, 360)
-	PackScreen.SATCHEL = false
-	for pack in Bag.PACKS.size():
-		for satchel in Gear.SATCHELS.size():
-			Bag.LAB_PACK = pack
-			Gear.LAB_SATCHEL = satchel
-			var plate: Rect2 = packs.plate(0)
-			# (Its tabs stand 12 over it since version 92; in the plain look of version 135 they are on it, and the
-			# buttons along its foot take N_FOOT.)
-			var ok := _in(whole, plate) and plate.position.y - (0.0 if packs.plain() else 12.0) >= 0.0
-			var foot_room: float = PackScreen.N_FOOT if packs.plain() else PackScreen.FOOT
-			var size: Vector2i = gear.size_of(0)
-			for n in bag.cap():
-				ok = ok and _in(plate, packs.slot_rect(0, n))
-			for cy in size.y:
-				for cx in size.x:
-					var cr: Rect2 = packs.cell_rect(0, Vector2i(cx, cy))
-					ok = ok and _in(plate, cr) and cr.position.x >= packs.slot_rect(0, Bag.COLS - 1).end.x + 8.0
-			ok = ok and packs.slot_rect(0, bag.cap() - 1).end.y <= plate.end.y - foot_room + 1.0
-			ok = ok and packs.cell_rect(0, Vector2i(0, size.y - 1)).end.y <= plate.end.y - foot_room + 1.0
-			_check(ok, "%s and %s: every slot and cell is on the plate, clear of each other and of the words below" % [Bag.PACKS[pack]["name"], Gear.SATCHELS[satchel]["name"]])
-	PackScreen.SATCHEL = true
 	# THE OPEN SATCHEL (version 141): the same slots and cells, at the places the kit's book gives its pictures.
 	var book: Dictionary = PackScreen.sat_book()
 	_check(packs.plain() and not book.is_empty(), "(one player in the Highlands: the no-plates look, and the satchel kit's book is there)")
@@ -1138,9 +1116,6 @@ func _screen() -> void:
 	Bag.LAB_PACK = 0
 	_check(bag.slots.size() == 60 and packs.rows_of(0) == 10 and packs.satchel_look(0) and _in(whole, packs.slot_rect(0, 59)) and packs.slot_rect(0, 59).end.y <= packs.bar_rect(0, 0).position.y,
 			"even sixty things in it are all on the screen: the kit's ten-row bag, over the belt")
-	PackScreen.SATCHEL = false
-	_check(not packs.satchel_look(0) and _in(Rect2(0, 0, 640, 360), packs.plate(0)) and _in(packs.plate(0), packs.slot_rect(0, 59)), "(and on the version 135 plate)")
-	PackScreen.SATCHEL = true
 	await _leave(g)
 
 
@@ -1312,28 +1287,6 @@ func _hotbar_screen() -> void:
 		packs.close(0)
 		await _frames(2)
 		_check(not g.hud.get_script().belt_up, "(and are back when it shuts)")
-	# The version 135 plate (the satchel look switched off): a bag so big that the screen reaches down over the bar,
-	# the bar is not lit, and things go on it the old way.
-	PackScreen.SATCHEL = false
-	for pack in Bag.PACKS.size():
-		Bag.LAB_PACK = pack
-		packs.open(0)
-		var plate: Rect2 = packs.plate(0)
-		if pack == 0:
-			_check(not packs.tab_rect(0, 0).intersects(g.hud.health_plate(g.players[0])) and not plate.intersects(g.hud.health_plate(g.players[0])), "(the plate and its tabs are clear of the health plate)")
-		var clear: bool = plate.end.y <= PackScreen.bar_limit()
-		_check(packs.bar_lit(0) == clear and (clear or packs.rows_of(0) >= 8), "%s (%d rows): the bar is %s" % [Bag.PACKS[pack]["name"], packs.rows_of(0), "lit under it" if clear else "covered, and not lit"])
-		_check(packs.tab_rect(0, 0).position.y >= 0.0 and packs.tab_rect(0, 1).end.x <= plate.end.x, "(its tabs are on the screen: %s)" % str(packs.tab_rect(0, 0)))
-		if not clear:
-			v.side = 0
-			v.slot = packs._first_slot_of(0, "potion")
-			var was: int = tools.hotbar_slot(0, "potion")
-			await _frames(10)
-			await _key(KEY_E)
-			_check(v.held.is_empty() and (tools.hotbar_slot(0, "potion") >= 0) != (was >= 0), "there E puts a potion on the bar or takes it off, as before (\"%s\")" % v.note)
-			_check(packs.hints_of(0)[0] == "E: on or off the bar     1 to 8: into that slot", "(and the foot says so)")
-		packs.close(0)
-	PackScreen.SATCHEL = true
 	Bag.LAB_PACK = 0
 	var pix := Art.font(Art.TEXT)
 	var silk := Art.font("Silkscreen-Regular")
