@@ -545,6 +545,7 @@ func _begin(p, h: Hand) -> void:
 	h.target = find(p, h, h.dir)
 	h.length = length_for(h, h.target)
 	_dig_soon(p, h)
+	_stand_off(p, h, h.target)
 	p.tool_dir = h.dir
 	p.tool_move = WALK
 	p.tool_look = _move_look(p, h)
@@ -558,7 +559,47 @@ func _stop(p, h: Hand) -> void:
 	h.target = {}
 	p.tool_dir = Vector2.ZERO
 	p.tool_move = 1.0
+	p.work_gap = 0.0
 	p.tool_look = {}
+
+
+## Room to swing (version 166; player.gd `_kept_from_work`): tells the player what this swing is at and how far from it
+## to stand, so that the tool's end comes down on it and the body is not in it. Rock is a tile, the next one along the
+## swing once this one is broken; a tree or a boulder is what stops you at its foot, with STAND_THING more, because it is
+## drawn wider than that.
+static var STAND_SIDE := 20.0
+static var STAND_DOWN := 14.0
+static var STAND_UP := 8.0
+static var STAND_THING := 8.0
+
+
+func _stand_off(p, h: Hand, t: Dictionary) -> void:
+	var more := 0.0
+	var box := Rect2()
+	if t.has("thing"):
+		more = STAND_THING
+		box = thing_foot(t["thing"])
+	elif t.has("extra"):
+		box = t["extra"]["box"]
+	elif TOOLS[h.tool] == "pickaxe" and not t.has("plant"):
+		box = _rock_ahead(p.global_position, h.dir)
+	elif TOOLS[h.tool] == "axe" and not t.has("plant"):
+		more = STAND_THING
+		box = _stump_ahead(p.global_position, h.dir)
+	p.work_box = box
+	var upright: float = STAND_DOWN if h.dir.y > 0.0 else STAND_UP
+	p.work_gap = lerpf(upright, STAND_SIDE, h.dir.x * h.dir.x) + more if box.has_area() else 0.0
+
+
+## The first tile of rock along `dir`, up to one tile past the tool's reach (no size: none).
+func _rock_ahead(from: Vector2, dir: Vector2) -> Rect2:
+	var d := 8.0
+	while d <= REACH + TILE:
+		var t := Vector2i(((from + dir * d) / TILE).floor())
+		if map.is_rock(t.x, t.y):
+			return Rect2(Vector2(t) * TILE, Vector2(TILE, TILE))
+		d += 4.0
+	return Rect2()
 
 
 ## When the blow lands in a swing of this length (none given: one of `SWING`): `STRIKE` into a swing of `SWING`,
@@ -805,6 +846,24 @@ static func thing_class(t: Dictionary) -> String:
 	return ""
 
 
+## The stump along `dir` within the tool's reach, what stops you at its foot (no size: none): the axe finds nothing on it,
+## but whoever swings on over the tree they have just felled is not to walk into it.
+func _stump_ahead(from: Vector2, dir: Vector2) -> Rect2:
+	var c := Vector2i((from / CHUNK).floor())
+	for k in 9:
+		for t in map.things_in(c.x + k % 3 - 1, c.y + k / 3 - 1):
+			if is_stump(str(t["n"])) and thing_box(t).has_point(from + dir * clampf(dir.dot(thing_foot(t).get_center() - from), 0.0, REACH)):
+				return thing_foot(t)
+	return Rect2()
+
+
+## What stops you at the foot of a thing (world units).
+static func thing_foot(t: Dictionary) -> Rect2:
+	var solid: Array = Painter.thing_info(str(t["n"])).get("solid", [8, 4])
+	var size := Vector2(float(solid[0]), float(solid[1])) * UNIT
+	return Rect2(Vector2(float(t["x"]), float(t["y"])) * UNIT - Vector2(size.x * 0.5, size.y), size)
+
+
 ## What stops you at the foot of a thing, a little grown and a little taller, so that aiming at a trunk finds it.
 static func thing_box(t: Dictionary) -> Rect2:
 	var solid: Array = Painter.thing_info(str(t["n"])).get("solid", [8, 4])
@@ -1008,6 +1067,7 @@ func _strike(i: int) -> void:
 		wear.erase(key)
 		var weak: bool = t.has("tile") and _cracked(t["tile"])
 		_break(i, t, gives)
+		_stand_off(p, h, {})
 		if weak:
 			# What this one blow brought, and not what earlier ones had left in the piece.
 			_go_on(i, t["tile"], minf(float(w["hits"]), float(POWER.get(str(h.belt[tool]), 1.0))) - need)
@@ -1317,7 +1377,8 @@ func _tip(p, h: Hand, t: Dictionary) -> Vector2:
 		# feet (the book's "strike" for this body, tool and facing); on a tile, kept on that tile as before.
 		var pt: Array = moves().get("strike", {}).get(str(p.character), {}).get(str(TOOLS[h.tool]), {}).get(str(MOVE_FACING.get(str(p.facing), "south")), [])
 		if pt.size() == 2:
-			var end: Vector2 = p.tool_point(Vector2(float(pt[0]), float(pt[1])))
+			var turned := -1.0 if p.body_left and str(p.facing) != "left" else 1.0      # (a front or back view mirrored)
+			var end: Vector2 = p.tool_point(Vector2(float(pt[0]) * turned, float(pt[1])))
 			if t.has("tile"):
 				var box := Rect2(Vector2(t["tile"]) * TILE, Vector2(TILE, TILE)).grow(-4.0)
 				end = end.clamp(box.position, box.end)

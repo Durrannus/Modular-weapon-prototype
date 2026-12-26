@@ -217,6 +217,10 @@ static func _build_rows() -> void:
 	_add(p, g, "A finisher takes", _moves("time", 0.45), "s", 0.01, 0.3, 1.5, "chain_heavy")
 	g = "The new look's attack frames"
 	_add(p, g, "Wind-up shown, of the drawn time", "player:HELD_WINDUP", "%", 0.05, 0.0, 1.0)
+	g = "Turning while you attack"
+	_add(p, g, "A blow follows your aim until this long before it lands", "player:AIM_UNTIL", "s", 0.01, 0.0, 1.0)
+	_add(p, g, "Landed: you can turn to a new way after, of the rest", "player:FACE_FREE", "%", 0.05, 0.0, 1.0)
+	_add(p, g, "Over: still facing the swing for", "player:FACE_LINGER", "s", 0.01, 0.0, 0.5)
 	g = "Crits"
 	_add(p, g, "Crit chance", "build:BASE_CRIT", "%", 0.01, 0.0, 1.0)
 	_add(p, g, "A crit, against a normal hit", "build:BASE_CRIT_DAMAGE", "%", 0.05, 1.0, 5.0)

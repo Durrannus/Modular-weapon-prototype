@@ -48,7 +48,14 @@ var body_circle: CircleShape2D
 const ACCEL := 3000.0          # full speed in about 4 frames
 const DECEL := 4200.0          # stops in about 3
 const TURN := 5200.0           # reversing is quicker than starting
-const FACE_LINGER := 0.28      # keep facing the swing this long after it ends
+## NOT LOCKED TO A SWING (version 166, Darren: "when attacking the player feels kinda lockedd to a direction a little it
+## feels slightly awkward"). A blow took its aim as it began and the body then looked that way until 0.28 s after the
+## swing was over: 0.4 to 0.5 s from the blow landing (measured), however hard you ran the other way. Now a blow follows
+## your aim until just before it lands, and the body turns to a new way you push as soon as the blow has been seen.
+## Reach, damage and the time a swing takes are as they were.
+static var AIM_UNTIL := 0.05         # a blow follows your aim until this long before it lands
+static var FACE_FREE := 0.3          # after it has landed: a new way you walk is looked at after this share of the rest
+static var FACE_LINGER := 0.12       # walking on the way you already were: keep facing the swing this long after it ends
 const DIAGONAL_GRACE := 0.07   # letting go of two keys a moment apart still ends on the diagonal
 const RADIUS := 16.0
 const COMBO_WINDOW := 0.5      # stop attacking this long and the combo resets
@@ -210,8 +217,9 @@ var face_dir := Vector2.DOWN:  # where the body looks
 		# (The way the body is seen follows at once, not when it is next drawn: what is put down in front of you goes by
 		# it, and two computers playing together draw at different moments.)
 		face_dir = way
-		facing = _facing_of(way)
+		facing = _facing_kept(way)
 		facing8 = _facing8_of(way)
+		body_left = _mirrored(way)
 var input: PlayerInput         # this player's controls (set before adding; defaults to every device)
 var index := 0                 # 0 = player one
 var character := "crew_a"      # body strips: art/body/<character>_*.png
@@ -243,6 +251,8 @@ var note := ""                 # a word over their head ("AT THE FORGE", online,
 ## work, walks slowly, and the tool is drawn in the hand.
 var tool_dir := Vector2.ZERO   # where the tool is swinging (zero: no tool is)
 var tool_move := 1.0           # walking speed while it swings
+var work_box := Rect2()        # what it swings at (tools.gd `_stand_off`; no size: nothing), and how far from it you stand
+var work_gap := 0.0
 var tool_draw := Callable()    # draws that tool in the hand, on the weapon's own layer (so it gets the weapon's outline)
 var tool_look := {}            # the approved move's frame for the swing now (tools.gd, version 139): {tex, col, cell,
                                # feet}; {}: none (the old crew), the tool is drawn in the hand as before
@@ -336,6 +346,10 @@ var anim_dir := Vector2.RIGHT
 var knocked_out_timer := 0.0
 var facing := "down"       # nearest of 4 directions to the aim: up, down, left, right
 var facing8 := "down"      # nearest of 8: adds down_right, up_right, down_left, up_left
+var body_left := false     # the new look's picture is drawn mirrored (`_mirrored`)
+var looks_away := false    # turned to walk another way before the swing was over: its picture is left (`_free_to_look`)
+var swing_way := Vector2.ZERO      # the way you were walking as the blow landed
+var landed_at := -9.0              # and when that was
 var weapon_layer: Node2D
 var weapon_group: CanvasGroup  # holds the sword so it gets one outline
 var arms_back: Node2D          # a two-handed hold's far forearm and fist, under the body (version 82)
@@ -765,6 +779,8 @@ func _physics_process(delta: float) -> void:
 	elif lunge_timer > 0.0:
 		lunge_timer -= delta
 		vel = lunge_dir * lunge_speed
+	elif work_gap > 0.0 and tool_dir != Vector2.ZERO:
+		vel = _kept_from_work(vel, delta)
 	hurt_vel = hurt_vel.move_toward(Vector2.ZERO, 1800.0 * delta)
 	velocity = vel + hurt_vel
 	move_and_slide()
@@ -781,6 +797,37 @@ func _physics_process(delta: float) -> void:
 	_update_combat(delta)
 
 
+## ROOM TO SWING A TOOL (version 166, Darren: "player still looks a little in the wall when mining and holding a direction
+## to walk", "chopping trees has same problem"). What stops the body is smaller than the body is drawn, and a swing leans
+## half a tile forward, so pushing on while working put him in the rock. While a tool swings at something the body keeps
+## `work_gap` from it, along the swing: pushing on brings it no nearer, and whoever stands nearer takes a step back.
+const STEP_BACK := 70.0
+
+
+func _kept_from_work(vel: Vector2, delta: float) -> Vector2:
+	var way := _way_to(work_box, global_position, tool_dir)
+	if way < 0.0:
+		return vel
+	var most := maxf((way - work_gap) / maxf(delta, 0.001), -STEP_BACK)
+	return vel - tool_dir * maxf(vel.dot(tool_dir) - most, 0.0)
+
+
+## How far from `from` a box begins, going along `dir`: -1 from inside it, or when the way misses it.
+static func _way_to(box: Rect2, from: Vector2, dir: Vector2) -> float:
+	var near := 0.0
+	var far := INF
+	for k in 2:
+		if absf(dir[k]) < 0.0001:
+			if from[k] < box.position[k] or from[k] > box.end[k]:
+				return -1.0
+			continue
+		var a := (box.position[k] - from[k]) / dir[k]
+		var b := (box.end[k] - from[k]) / dir[k]
+		near = maxf(near, minf(a, b))
+		far = minf(far, maxf(a, b))
+	return near if near > 0.0 and near <= far else -1.0
+
+
 ## Where the body looks and where an attack would go.
 ## Looking: the way you walk (or the right stick). Attacking: the mouse, the right
 ## stick, or straight ahead.
@@ -790,7 +837,7 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	if hold_button >= 0:
 		face_dir = Vector2.RIGHT.rotated(_hold_angle_now())   # the body turns with the spin
 		face_linger = 0.0
-	elif current_step >= 0:
+	elif current_step >= 0 and not _free_to_look(stick if stick.length() > 0.3 and not input.uses_mouse() else move):
 		face_dir = anim_dir
 		face_linger = FACE_LINGER
 	elif dodge_timer > 0.0:
@@ -798,9 +845,12 @@ func _update_facing(delta: float, move: Vector2) -> void:
 	elif tool_dir != Vector2.ZERO:
 		face_dir = tool_dir
 		face_linger = FACE_LINGER
+		swing_way = move
 	elif not input.uses_mouse() and stick.length() > 0.3:
 		face_dir = stick.normalized()
-	elif move.length() > 0.2 and face_linger <= 0.0:
+	elif move.length() > 0.2 and (face_linger <= 0.0 or _new_way(move)):
+		if face_linger > 0.0:
+			return_t = 0.0      # (the weapon eases back in the way they were looking: no more of that)
 		var diagonal := absf(move.x) > 0.3 and absf(move.y) > 0.3
 		if diagonal:
 			diag_dir = move.normalized()
@@ -822,15 +872,38 @@ func _update_facing(delta: float, move: Vector2) -> void:
 		aim_dir = move.normalized()
 	elif current_step < 0:
 		aim_dir = face_dir
-	# A swing goes where you aimed as it began. A bow or a staff follows your aim
-	# until the arrow or the bolt leaves.
-	if current_step >= 0 and hit_time >= 0.0 and _ranged():
+	# A blow follows your aim until just before it lands (AIM_UNTIL), a bow or a staff until the arrow or the bolt leaves.
+	if current_step >= 0 and hit_time >= 0.0 and (_ranged() or hit_time - step_elapsed > AIM_UNTIL):
 		anim_dir = aim_dir
 		face_dir = aim_dir
+		if lunge_timer > 0.0 and _move_info().has("dash"):
+			lunge_dir = aim_dir      # (a stab's step goes with it)
 	if _drawing_rune():
 		anim_dir = aim_dir
 		face_dir = aim_dir
 		face_linger = FACE_LINGER
+		swing_way = move
+
+
+## Is this another way to walk than the one they were walking as the blow landed?
+func _new_way(way: Vector2) -> bool:
+	return swing_way.length() <= 0.2 or way.normalized().dot(swing_way.normalized()) < 0.8
+
+
+## The blow has landed and been seen (FACE_FREE of what is left of the swing: a hammer's longer), no other is asked for, and `way` (where they walk, or look with the
+## right stick) is a new one: the body turns to it and its picture walks off, while the swing runs out its time in the
+## rules. Once let go it stays so until the next swing. (The old crew's weapon is swung by its own pose: not for them.)
+func _free_to_look(way: Vector2) -> bool:
+	if hit_time >= 0.0:
+		swing_way = way
+		return false
+	if looks_away:
+		return true
+	var more := queued or (input.attack_held and not need_release)
+	if more or way.length() <= 0.2 or hit_pause > 0.0 or game_time - landed_at < (step_duration - step_hit_at) * FACE_FREE or not _new_way(way) or not _holding_art():
+		return false
+	looks_away = _facing_of(way) != facing
+	return looks_away
 
 
 # --- Dodge ------------------------------------------------------------------
@@ -1008,6 +1081,7 @@ func _update_combat(delta: float) -> void:
 			_hold(delta)
 		if hit_time >= 0.0 and step_elapsed >= hit_time:
 			hit_time = -1.0
+			landed_at = game_time
 			_do_move(_steps()[current_step]["move"])
 		if step_elapsed >= step_duration:
 			_end_step()
@@ -1120,6 +1194,7 @@ func _start_step() -> void:
 	if step_index >= steps.size():
 		step_index = 0
 	current_step = step_index
+	looks_away = false
 	var move: String = steps[current_step]["move"]
 	var info: Dictionary = MOVES.get(move, MOVES["slash"])
 	# A cast the staff has no mana for is a weak, slow one (decided as it starts).
@@ -1179,7 +1254,7 @@ func _end_step() -> void:
 		combo_timer = COMBO_WINDOW
 		# Ease the sword back to rest from wherever the swing left it.
 		return_from = [pose_angle, pose_hand]
-		return_t = RETURN_TIME
+		return_t = 0.0 if looks_away else RETURN_TIME
 
 
 const RETURN_TIME := 0.12
@@ -1766,7 +1841,7 @@ func _crystal_world() -> Vector2:
 			if step >= 0:           # (cast on the move: the staff rides the walking hips)
 				tip += HandArt.stride_shift(h["hand"], row, int(h["hit"]), step)
 		var rel: Vector2 = tip - (h["feet"][d] as Vector2)
-		if facing == "left":
+		if body_left:
 			rel.x = -rel.x
 		return global_position + FEET * SIZE + rel * Art.NEW_PX
 	var pose := _sword_pose()
@@ -5690,6 +5765,34 @@ func _dust(where: Vector2) -> void:
 	n.global_position = where
 
 
+## The nearest of the 4 ways for a new way to look. On the slant between two of them the front and back views are kept
+## until the side is clearly nearer (SIDE_MORE), so a thumb held there on a stick doesn't flick the body to and fro.
+const SIDE_MORE := 1.12
+
+
+func _facing_kept(way: Vector2) -> String:
+	var near := _facing_of(way)
+	if near in ["left", "right"] and facing in ["up", "down"] and absf(way.x) < absf(way.y) * SIDE_MORE:
+		return "down" if way.y > 0.0 else "up"
+	return near
+
+
+## Is the new look's picture mirrored for this way to look? (Version 166, Darren: "player doesnt walk visually correct
+## when moving down left and up right".) The approved art has three views: from the front, turned a little to the RIGHT
+## of the screen; from the side, looking right; and from behind, turned a little to the LEFT. So walking down-left and
+## up-right he was turned away from where he went. The front view is mirrored for down-left and the back view for
+## up-right, as the side view always was for left. It turns at LEAN_ON off straight and back at LEAN_OFF.
+const LEAN_ON := 0.38
+const LEAN_OFF := 0.2
+
+
+func _mirrored(way: Vector2) -> bool:
+	if facing == "left" or facing == "right":
+		return facing == "left"
+	var slant := way.normalized().x * (-1.0 if facing == "down" else 1.0)
+	return slant > (LEAN_OFF if body_left else LEAN_ON)
+
+
 ## The nearest of 8 directions. Diagonals cover the middle 45 degrees between axes.
 static func _facing8_of(d: Vector2) -> String:
 	var a := fposmod(d.angle(), TAU)
@@ -5948,7 +6051,7 @@ func _snipe_sweet_now() -> bool:
 ## left or right; facing down the bow is held on your right, so it is on the left of the screen and the count on
 ## the right; facing up the other way round), so the bow never covers it.
 func quiver_side() -> float:
-	return -1.0 if facing in ["right", "up"] else 1.0
+	return -1.0 if facing == "right" or (facing == "up") != (body_left and facing != "left") else 1.0
 
 ## Is a bow's count of arrows to be shown (by the character, or on the HUD above the ability bar)?
 func quiver_shown() -> bool:
@@ -6160,7 +6263,7 @@ func _tool_frame() -> Dictionary:
 	var px := _body_px()
 	var out := {"tex": tool_look["tex"], "glow": null, "anim": "tool", "frame": col,
 		"src": Rect2(float(col) * cell.x, float(row) * cell.y, cell.x, cell.y), "origin": tool_look["feet"], "at": FEET, "angle": lean,
-		"scale": Vector2(px * squash.x * (-1.0 if facing == "left" else 1.0), px * squash.y)}
+		"scale": Vector2(px * squash.x * (-1.0 if body_left else 1.0), px * squash.y)}
 	var step := _tool_step()
 	if step >= 0:
 		# Really walking: the frame without its legs, set on the hips of this step's walking legs (tools.gd, MOVE_STRIDE).
@@ -6273,6 +6376,8 @@ func _blow_look(h: Dictionary) -> Dictionary:
 			h["release"] = h.duplicate()
 			h["release"].merge({"hand": HandArt.loosed(h["hand"], int(h["hit"]) - 1), "loosed": true}, true)
 		return h["release"]
+	if current_step >= 0 and looks_away:
+		return h
 	if current_step >= 0:
 		_blow_shown = _blow_name(current_step)
 	elif return_t <= 0.0 or _drawing_rune() or game_time - rune_loosed < RUNE_AFTER:
@@ -6347,7 +6452,7 @@ func _held_frame(h: Dictionary) -> Array:
 	var row := int(HeldArt.DIRS.get(facing, 0))
 	var ms: Array = h["ms"]
 	var col := 0
-	if current_step >= 0:
+	if current_step >= 0 and not looks_away:
 		col = HeldArt.blow_column(ms, int(h["hit"]), HeldArt.FLOW_READY if step_ready else HeldArt.FLOW_BLOW,
 			step_elapsed + step_lead, step_hit_at + step_lead, step_duration + step_lead)
 	elif _drawing_rune() and _is_bow():
@@ -6379,7 +6484,7 @@ func _held_frame(h: Dictionary) -> Array:
 		col = int(walk_phase * 8.0 / 6.0) % 8
 	else:
 		col = int(anim_time * 1000.0 / maxf(float(ms[0]) if not ms.is_empty() else 120.0, 1.0)) % HeldArt.FLOW_STAND
-	return [row, col, facing == "left"]
+	return [row, col, body_left]
 
 
 const SNIPE_RAISE := 0.22      # a Snipe's bow comes up and back to the jaw over this long
@@ -6434,7 +6539,7 @@ func _body_strip() -> Array:
 		if Art.texture("body/%s_%s_%s.png" % [character, anim, base]) != null:
 			var n := int((_body_data().get("strips", {}) as Dictionary).get("%s_%s" % [anim, base], {}).get("frames", frames)) if fresh else frames
 			return ["%s_%s%s" % [anim, base, _if_drawn("%s_%s" % [anim, base], suffix)], n, frame % maxi(n, 1), facing8.ends_with("left")]
-	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, false]
+	return ["%s_%s%s" % [anim, facing, _if_drawn("%s_%s" % [anim, facing], suffix)], frames, frame, fresh and body_left and facing != "left"]
 
 
 ## The body strip's ending for the hold: "_two" (both lower arms off) for a hammer or a staff, "_bow" (the near one
