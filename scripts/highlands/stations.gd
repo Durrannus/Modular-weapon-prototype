@@ -587,7 +587,7 @@ func text_of(key: String) -> String:
 		"part":
 			var place := part_place(id)
 			if r.has("metal"):
-				return "%s %s" % [SwingBuild.part_desc(id), _metal_words(id, str(r["metal"]))]
+				return ("%s %s" % [SwingBuild.part_desc(id), _metal_words(id)]).strip_edges()
 			return "A %s %s. %s Yours at the forge from now on." % [place[1], place[0], str(part_info(id).get("desc", ""))]
 		"pack":
 			var rows := int(Bag.PACKS[int(r["level"])]["rows"])
@@ -608,17 +608,12 @@ func text_of(key: String) -> String:
 	return Bag.text_of(id)
 
 
-## What a made part's metal does, in a few words (version 103).
-static func _metal_words(id: String, metal: String) -> String:
-	if SwingBuild.part_entry(id).has("made"):
-		return ""      # (a crafted grip or pommel-type part says what its metal gives in its own words)
-	var more := roundi((float(SwingBuild.METALS.get(metal, 5.0)) / float(SwingBuild.METALS["tin"]) - 1.0) * 100.0)
-	var said := "Tin: the first metal." if more <= 0 else "%s hits %d%% harder than tin." % [metal.capitalize(), more]
-	# (A bow's or a staff's metal is half its limbs' or head's and half its arrows' or crystal's since version 105.)
+## What a bow's or a staff's metal is: half its limbs' or head's and half its arrows' or crystal's since version 105. (How
+## much harder a metal hits is in the card's numbers since version 166: part_stats.gd.)
+static func _metal_words(id: String) -> String:
 	if SwingBuild.LIMBS.has(id) or SwingBuild.STAFF_HEADS.has(id):
-		return "Half the %s's metal, the %s the other half. %s" % ["bow" if SwingBuild.LIMBS.has(id) else "staff",
-			"arrows" if SwingBuild.LIMBS.has(id) else "crystal", said]
-	return said
+		return "Half the %s's metal, the %s the other half." % (["bow", "arrows"] if SwingBuild.LIMBS.has(id) else ["staff", "crystal"])
+	return ""
 
 
 static func _times(x: float) -> String:
