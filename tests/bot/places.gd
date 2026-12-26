@@ -32,6 +32,7 @@ const Bag := preload("res://scripts/highlands/bag.gd")
 const Quarry := preload("res://scripts/highlands/quarry.gd")
 const DeepQ := preload("res://scripts/highlands/deep_quarry.gd")
 const Debug := preload("res://tests/bot/debug.gd")
+const Threat := preload("res://scripts/foes/threat.gd")
 
 const WEAPON := "hammer"
 const ORDER := ["quarry", "watchpost", "den", "gorge", "cairns", "fault", "deep", "sites", "pages", "yard_fall"]
@@ -904,12 +905,25 @@ func _do_den():
 		_step(not came, "after her lair, nobody is struck at in the hall (%s)" % ("she CAME" if came else "she did not"))
 		await _den_out(mouth)
 		return true
+	if mode == "walls":
+		await _den_walls(den)
+		return true
+	if mode == "intolair":
+		await _den_into_lair(den, metal)
+		await _den_out(mouth)
+		return true
+	if mode == "arrow":
+		await _den_arrow(den, false)
+		return true
+	if mode == "arrow_out":
+		await _den_arrow(den, true)
+		return true
 	if mode == "nib":
 		await _den_nib(den)
 	# The places in the order of the way from the mouth, the lair last; the hunt fought where she comes.
 	var order: Array = places.filter(func(n): return n != "lair" and not h.at.has(n))
 	order.sort_custom(func(x, y): return g.foes.nav.steps(mouth, h.middle(x) if plan["rooms"].has(x) else mouth) < g.foes.nav.steps(mouth, h.middle(y) if plan["rooms"].has(y) else mouth))
-	order = h.at + order          # (where she strikes first, in her order: a way past her lair wakes her pack, and the hunt is off)
+	order = (order + h.at) if mode == "sides" else (h.at + order)          # ("sides": every other place first, then where she strikes)
 	var saved := false
 	var lair_done := false
 	for name in order:
@@ -1001,10 +1015,20 @@ func _den_strike(name: String, metal: String, mode: String) -> void:
 		if mode == "fall" and tries == 0:
 			p.unhurt = false
 			p.hp = 1.0
-		var r: Dictionary = await b._brawl("hammer", func(): return [h.she] if h.she != null and is_instance_valid(h.she) and not h.she.fleeing and not h.she.dead else [], 180.0, metal == "")
+		var hits := [0, hp0]
+		var most: float = she.max_hp
+		var count := func() -> bool:      # (her by h.she only: a lambda that holds a freed node errs)
+			var s = h.she
+			if s == null or not is_instance_valid(s) or s.fleeing or s.dead:
+				return true
+			if s.hp < float(hits[1]) - 0.01:
+				hits[0] += 1
+			hits[1] = s.hp
+			return false
+		var r: Dictionary = await b._brawl("hammer", func(): return [h.she] if h.she != null and is_instance_valid(h.she) and not h.she.fleeing and not h.she.dead else [], 180.0, metal == "", count)
 		b.pad.let_go()
-		den_fights.append({"what": "%s strike" % name, "metal": metal, "seconds": r.get("seconds", 0.0), "taken": r.get("taken", 0.0), "of": float(p.max_hp), "end": r.get("end", ""), "stage": h.stage})
-		_step(true, "%s: fought her %.0f s, %.0f of %.0f health lost, end %s; her health %.0f -> %.0f; stage %d -> %d" % [name, float(r.get("seconds", 0.0)), float(r.get("taken", 0.0)), float(p.max_hp), r.get("end", ""), hp0, she.hp if is_instance_valid(she) else -1.0, was, h.stage])
+		den_fights.append({"what": "%s strike" % name, "metal": metal, "seconds": r.get("seconds", 0.0), "taken": r.get("taken", 0.0), "of": float(p.max_hp), "end": r.get("end", ""), "stage": h.stage, "blows": hits[0]})
+		_step(true, "%s: fought her %.1f s, %d blows landed, %.0f of %.0f health lost, end %s; her health %.0f -> %.0f of %.0f; stage %d -> %d" % [name, float(r.get("seconds", 0.0)), hits[0], float(r.get("taken", 0.0)), float(p.max_hp), r.get("end", ""), hp0, float(hits[1]), most, was, h.stage])
 		if h.stage > was:
 			_step(not g.loot.drops.has(HUNT_PIECE), "no mouthpiece out here")
 			await b._until(func(): return h.she == null, 10.0)
@@ -1130,6 +1154,204 @@ func _den_nib(den) -> void:
 
 
 ## Her lair: her group fought (fair with DEN_METAL), the mouthpiece, the chest.
+## Into her lair while she strikes: she is gone from the tunnels, and never are two of her on screen.
+func _den_into_lair(den, metal: String) -> void:
+	var g = b._game()
+	var h = den.hunt
+	var p = b._player()
+	await _den_place(h.at[0])
+	if not await b._until(func(): return h.she != null, 10.0):
+		_step(false, "into the lair: she did NOT come in the %s" % h.at[0])
+		return
+	_step(true, "into the lair: she has come in the %s; walking into her lair now" % h.at[0])
+	var deep := int(den.groups.get("deep", -1))
+	var most := [0, 0.0, -1.0]          # most of her on screen at once, when it was, when the one out here was gone
+	var watch := func() -> void:
+		var seen := 0
+		var view := Rect2(p.global_position - Vector2(512, 288), Vector2(1024, 576))
+		if h.she != null and is_instance_valid(h.she) and h.she.is_visible_in_tree() and view.has_point(h.she.global_position):
+			seen += 1
+		var pack = g.foes.packs.get(deep)
+		if pack != null:
+			for e in pack.members:
+				if is_instance_valid(e) and e.has_meta("horn") and e.is_visible_in_tree() and view.has_point(e.global_position):
+					seen += 1
+		if seen > int(most[0]):
+			most[0] = seen
+			most[1] = Time.get_ticks_msec() / 1000.0
+			if seen >= 2:
+				_step(false, "into the lair: TWO of her on screen: the one out here %s (fleeing %s, %.0f px from me), the lair's %.0f px from me; I am %s the lair" % [h.she.mode if "mode" in h.she else "?", h.she.fleeing, h.she.global_position.distance_to(p.global_position), pack_leader_d(g, deep, p), "in" if h._in_lair() else "outside"])
+		if float(most[2]) < 0.0 and (h.she == null or not is_instance_valid(h.she)):
+			most[2] = Time.get_ticks_msec() / 1000.0
+	var t0 := Time.get_ticks_msec() / 1000.0
+	var lair: Vector2 = h.middle("lair")
+	_not_keys[deep] = true
+	_not_keys[HUNT_KEY] = true
+	var tick := get_tree_tick(watch)
+	await _walk(lair, 60.0)
+	await b.pad.frames(240)
+	tick.call(false)
+	_step(h.she == null, "into the lair: the one in the tunnels is %s (%.1f s after setting off)" % ["gone" if h.she == null else "STILL OUT", float(most[2]) - t0 if float(most[2]) > 0.0 else -1.0])
+	_step(int(most[0]) <= 1, "into the lair: at most %d of her on screen at once" % int(most[0]))
+	_not_keys.erase(deep)
+	await _den_lair(metal)
+
+
+func pack_leader_d(g, deep: int, p) -> float:
+	var pack = g.foes.packs.get(deep)
+	if pack != null:
+		for e in pack.members:
+			if is_instance_valid(e) and e.has_meta("horn"):
+				return e.global_position.distance_to(p.global_position)
+	return -1.0
+
+
+## Ticks watch(): a Callable to stop it.
+func get_tree_tick(watch: Callable) -> Callable:
+	var on := [true]
+	var loop := func() -> void:
+		while on[0]:
+			watch.call()
+			await b.physics_frame
+	loop.call()
+	return func(_x): on[0] = false
+
+
+## An arrow into the lair: while she is not out, the pack comes; while she is out (out_now), the strike goes on and the
+## pack lies down again.
+func _den_arrow(den, out_now: bool) -> void:
+	var g = b._game()
+	var h = den.hunt
+	var p = b._player()
+	var deep := int(den.groups.get("deep", -1))
+	if not b.dbg.equip(0, Debug._whole("bow", SwingBuild.made_head("bow", "tin", "shortbow"), "tin", "", "")):
+		_step(false, "the game would not take a bow")
+		return
+	await b._arm("bow")
+	var lair: Vector2 = h.middle("lair")
+	var bed: Rect2 = h._bed()
+	if out_now:
+		await _den_place(h.at[0])
+		if not await b._until(func(): return h.she != null, 10.0):
+			_step(false, "arrow: she did NOT come in the %s" % h.at[0])
+			return
+		_step(true, "arrow: she has come in the %s; to the lair's door with her about" % h.at[0])
+	# the last point on the way to the lair outside its ground
+	var way: PackedVector2Array = g.foes.nav.path(p.global_position, lair)
+	var stand: Vector2 = p.global_position
+	for pt in way:
+		if bed.grow(20.0).has_point(pt):
+			break
+		stand = pt
+	_not_keys[deep] = true
+	_not_keys[HUNT_KEY] = true
+	await _walk(stand, 24.0)
+	var pack = g.foes.packs.get(deep)
+	if pack == null:
+		await b._until(func(): return g.foes.packs.has(deep), 6.0)
+		pack = g.foes.packs.get(deep)
+	if pack == null:
+		_step(false, "arrow: the lair's pack is not on the land")
+		return
+	var aim_at = null
+	for e in pack.members:
+		if is_instance_valid(e) and (aim_at == null or e.global_position.distance_to(p.global_position) < aim_at.global_position.distance_to(p.global_position)):
+			aim_at = e
+	var hp0: float = aim_at.hp
+	var shots := 0
+	var she_was = h.she
+	for k in 40:
+		if not is_instance_valid(aim_at) or aim_at.hp < hp0:
+			break
+		if k >= (0 if out_now else 12):          # (with her about: by hand at once, or the arrows hit her; arrows that will not get there, past her or the rock: the arrow's hit given by hand, as an arrow gives it)
+			if out_now:
+				_step(true, "arrow: just before the hit she is %s" % ("out, %s, fleeing %s" % [h.she.mode, h.she.fleeing] if h.she != null and is_instance_valid(h.she) else "NOT out"))
+				she_was = h.she
+			Threat.dealer = p
+			aim_at.take_hit(4.0, (aim_at.global_position - p.global_position).normalized(), 0.0, false, Color.WHITE)
+			Threat.dealer = null
+			_step(true, "arrow: 12 arrows did not reach one; its hit given as an arrow's would be")
+			break
+		b.pad.aim((aim_at.global_position - p.global_position).normalized())
+		await b.pad.frames(4)
+		await b.pad.press(JOY_BUTTON_X, 4, 30)
+		shots += 1
+	b.pad.let_go()
+	var hit: bool = is_instance_valid(aim_at) and aim_at.hp < hp0
+	_step(hit, "arrow: %d shot(s) from %.0f px off; one of the lair's pack %s" % [shots, stand.distance_to(lair), "hit" if hit else "NOT hit"])
+	var log := []
+	for s in 10:
+		var near_by := INF
+		for e in pack.living():
+			near_by = minf(near_by, e.global_position.distance_to(p.global_position))
+		log.append("%ds alert %s nearest %.0f inside %s" % [s, pack.alert, near_by, str(pack.inside.size.x > 0.0)])
+		await b.pad.frames(60)
+	_step(true, "arrow: after the hit: " + "; ".join(log))
+	if not out_now:
+		var came: bool = await b._until(func(): return pack.alert and pack.living().any(func(e): return e.global_position.distance_to(p.global_position) < 120.0), 10.0)
+		_step(came, "arrow, she not out: the pack %s" % ("came for me" if came else "did NOT come (alert %s)" % pack.alert))
+		_not_keys.erase(deep)
+		if came:
+			await _fight(func(): return pack.living(), 120.0, "bow")
+		return
+	var going: bool = she_was != null and is_instance_valid(she_was) and h.she == she_was and not she_was.fleeing
+	var woke: bool = pack.alert
+	var down: bool = await b._until(func(): return not pack.alert, 15.0)
+	var still: bool = h.she == she_was and is_instance_valid(she_was) and not she_was.fleeing
+	_step(going and still, "arrow, she out: the strike %s (pack woke %s)" % ["goes on" if going and still else "ENDED", woke])
+	_step(down, "arrow, she out: the pack %s" % ("lay down again" if down else "STAYED awake"))
+	if still:
+		await _den_strike(h.at[0], "", "")
+
+
+## Close along the walls where icicles and mushrooms grow: nothing catches.
+func _den_walls(den) -> void:
+	var p = b._player()
+	var rows: Array = (den.plan["props"] as Array).filter(func(r): return r.size() > 2)
+	var caught := []
+	for row in rows:
+		var tile: Vector2i = row[0]
+		var side: Vector2i = row[2]
+		var along := Vector2(absi(side.y), absi(side.x))       # the way along the wall
+		var straight := true          # (only where the wall runs straight two tiles each way: a corner stops anybody)
+		for k in range(-2, 3):
+			var a := tile + Vector2i(along) * k
+			if not b._game().foes.nav.is_free(a) or b._game().foes.nav.is_free(a + side):
+				straight = false
+		if not straight:
+			continue
+		var mid := Nav.middle_of(tile)
+		var from := mid - along * 64.0 - Vector2(side) * 8.0
+		await _walk(from, 20.0)
+		var start: Vector2 = p.global_position
+		var best := 0.0
+		var still := 0
+		var stops := []
+		for f in 240:
+			b.pad.walk((along + Vector2(side) * 0.35).normalized())
+			await b.pad.frames(1)
+			var got: float = (p.global_position - start).dot(along)
+			if got > best + 0.5:
+				best = got
+				still = 0
+			else:
+				still += 1
+			if got > 128.0 or still > 45:
+				if still > 45:
+					var by := []
+					for k in p.get_slide_collision_count():
+						var c = p.get_slide_collision(k).get_collider()
+						if c != null and is_instance_valid(c):
+							by.append(str(c.name) + "/" + (str(c.get_parent().name) if c.get_parent() != null else ""))
+					stops = by
+				break
+		b.pad.let_go()
+		var ok := best > 100.0
+		if not ok:
+			caught.append("%s at %s (only %.0f px of 128; pushing at %s)" % [row[1], tile, best, str(stops)])
+	_step(caught.is_empty(), "close along %d walls with icicles or mushrooms: %s" % [rows.size(), "nothing caught" if caught.is_empty() else "CAUGHT at " + ", ".join(caught)])
+
+
 func _den_lair(metal: String) -> void:
 	var g = b._game()
 	var den = g.den
