@@ -10,7 +10,6 @@ extends Node
 ##   the anvil     weapons and runes, straight away
 ##   the trough    spare found parts broken down into Memory (salvage.gd)
 ##   the stairs    up again
-##   the banners   the role trees, once the smith has hung them (banners.gd; behind a lab switch, not drawn yet)
 ## The threads the squad can use hang on the rack, and THE FIRE IS BRIGHTER WITH EACH (Claude's idea in the Bible).
 ##
 ## HOW IT IS MADE. The land never has to know about it. A player who goes down stays where they stood at the door, as far
@@ -55,7 +54,6 @@ const DARK := Color("#0c0914")
 const STAIRS := Vector2(28.5, 4.0)   # their foot, in tiles
 const LAND_AT := Vector2(28.5, 5.7)  # where you stand when you have come down
 const RACK := Vector2(11.5, 6.8)
-const BANNERS := Vector2(31.5, 8.0)  # where you stand at the banners (a place to be going on with: they are not drawn yet)
 const VIEW := Rect2(4.5, -5.0, 32.0, 26.5)     # what the room's camera may show, in tiles
 const HIGH := 7.7                    # its middle stays up here, so that the rack hangs clear of the health bar ...
 const LOW := 6.0                     # ... until somebody is this far below the middle (the empty floor at the far end)
@@ -585,8 +583,6 @@ func _build() -> void:
 		{"at": Vector2(18.1, 9.6) * TILE + Vector2(0, 6), "radius": 52.0, "lift": 40.0, "words": func(_i): return "Break down spare parts",
 			"can": func(i): return Salvage.any(game, i), "use": func(i): game._open_hall(i, "salvage")},
 		{"at": STAIRS * TILE + Vector2(0, 14), "radius": 44.0, "lift": 96.0, "words": func(_i): return "Go up", "can": func(_i): return true, "use": leave},
-		{"at": BANNERS * TILE, "radius": 46.0, "lift": 40.0, "words": func(_i): return "Role trees",
-			"can": func(_i): return game.levels != null and game.levels.banners.hang(), "use": func(i): game._open_hall(i, "trees")},
 	]
 
 

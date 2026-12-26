@@ -47,7 +47,7 @@ extends Node
 const Striker := preload("res://scripts/highlands/striker.gd")
 const Mender := preload("res://scripts/highlands/mender.gd")
 const Warden := preload("res://scripts/highlands/warden.gd")
-const Banners := preload("res://scripts/highlands/banners.gd")
+const TreesWait := preload("res://scripts/highlands/trees_wait.gd")
 const PerkLights := preload("res://scripts/ui/perk_lights.gd")
 const Perks := preload("res://scripts/highlands/perks.gd")
 const LandMap := preload("res://scripts/highlands/land_map.gd")
@@ -123,7 +123,7 @@ var back: Array = []               # the players whose points came back with the
 var striker := Striker.new(self)   # the three trees' perks: their rules and what they keep (the Delver's are game.delver)
 var warden := Warden.new(self)
 var mender := Mender.new(self)
-var banners := Banners.new(self)   # the trees open once the smith has his journal (behind a lab switch)
+var trees_wait := TreesWait.new(self)   # the trees open once the smith has his journal
 var lights := PerkLights.new()     # looks only: a perk's icon lights up under the health bar when it works
 var sensed: Array = []             # looks only: what Ore Sense shows now, [[tile, "tin" | "copper"]]
 var sensed_t := 0.0
@@ -272,14 +272,14 @@ func points(i: int) -> int:
 
 ## What a new level brings, for the line about it.
 func point_words() -> String:
-	return "a point for everyone, kept for the role trees" if banners.shut() else "a point for everyone to spend at the forge"
+	return "a point for everyone, kept for the role trees" if trees_wait.shut() else "a point for everyone to spend at the forge"
 
 
 ## Player i spends a point on a perk. Returns "" if they have it now, or why not, in words.
 func learn(i: int, id: String) -> String:
 	if i < 0 or i >= perks.size():
 		return "Nobody to learn it."
-	var why := banners.why()
+	var why := trees_wait.why()
 	if why == "":
 		why = Perks.why_not(id, perks[i], points(i))
 	if why == "":
@@ -295,7 +295,7 @@ func forget_cost(i: int) -> int:
 ## Player i forgets all their perks and has their points back, for Memory they are carrying. False if they have no
 ## perks, or do not carry enough.
 func forget(i: int) -> bool:
-	if i < 0 or i >= perks.size() or (perks[i] as Array).is_empty() or carried(i) < forget_cost(i) or banners.shut():
+	if i < 0 or i >= perks.size() or (perks[i] as Array).is_empty() or carried(i) < forget_cost(i) or trees_wait.shut():
 		return false
 	loot.purses[i].memory -= forget_cost(i)
 	perks[i] = []
@@ -500,9 +500,9 @@ func tick(delta: float) -> void:
 	striker.tick(delta)
 	warden.tick(delta)
 	mender.tick(delta)
-	banners.tick()
+	trees_wait.tick()
 	if not back.is_empty() and clock > BACK_AFTER and loot != null:
-		loot.say(BACK_WORDS_SHUT if banners.shut() else (BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL))
+		loot.say(BACK_WORDS_SHUT if trees_wait.shut() else (BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL))
 		back = []
 	for i in players.size():
 		var p = players[i]

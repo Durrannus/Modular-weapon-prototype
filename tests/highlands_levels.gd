@@ -105,6 +105,7 @@ func _game(seed_value: int, players := 1, foes := false, characters: Array = [],
 	g.welcome = false
 	g.with_events = false
 	root.add_child(g)
+	g.watchpost.journal = "given"    # (the smith has had his journal: the wait for it is tests/highlands_trees_wait.gd's)
 	return g
 
 

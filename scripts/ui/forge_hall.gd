@@ -105,7 +105,6 @@ var who := 0                  # the player who has the screen
 var is_open := false
 var view := "hall"            # "hall", "trees", "blanks", "sparks", "salvage" or "ore"
 var at_anvil := false         # it is open at a Field Anvil (delver.gd): the ore's page alone, not the forge's rows
-var at_banners := false       # it is open at the forge room's banners: back leaves, and does not go to the forge's rows
 var sure := ""                # the part a second press breaks down (salvage_page.gd)
 var blank_row := 0            # the blank stones: the row you are on ...
 var give_to := -1             # ... and who a stone would be handed to
@@ -154,13 +153,12 @@ func open(i: int, page := "hall") -> void:
 	# On what there is to do: Memory to give, else points to spend, else a blank stone, else the weapons.
 	var list := rows()
 	# (And before a blank stone, the Twice thread to hand in: version 124.)
-	row = 0 if levels.carried(who) > 0 and levels.need(levels.level) > 0.0 else (1 if levels.points(who) > 0 and not levels.banners.shut() else (list.find(TWICE_ROW) if TWICE_ROW in list
+	row = 0 if levels.carried(who) > 0 and levels.need(levels.level) > 0.0 else (1 if levels.points(who) > 0 and not levels.trees_wait.shut() else (list.find(TWICE_ROW) if TWICE_ROW in list
 		else (list.find(BLANK_ROW) if BLANK_ROW in list else (list.find(Sparks.ROW) if Sparks.ROW in list else list.find("Weapons and runes")))))
 	blank_row = 0
 	sure = ""
 	at_anvil = page == "ore"
-	at_banners = page == "trees" and not levels.banners.shut()
-	if page == "salvage" and not Salvage.rows(self).is_empty() or at_anvil or at_banners:
+	if page == "salvage" and not Salvage.rows(self).is_empty() or at_anvil:
 		view = page
 	give_to = -1
 	root.visible = true
@@ -364,7 +362,7 @@ func do_for(i: int, what: String, arg):
 			if folk != null and int(got["poured"]) > 0:
 				folk.smith_will_say("smith_memory")     # (version 136: the first time, as you leave the forge)
 			if int(got["levels"]) > 0:
-				_tell_friends(i, "The squad is level %d. You have %s %s." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"]), "kept for the role trees" if levels.banners.shut() else "to spend at the forge"])
+				_tell_friends(i, "The squad is level %d. You have %s %s." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"]), "kept for the role trees" if levels.trees_wait.shut() else "to spend at the forge"])
 			return got
 		"twice":
 			var why: String = loot.hand_in_thread(i)
@@ -526,8 +524,8 @@ func confirm() -> void:
 		"Give your Memory":
 			_give()
 		"Role trees":
-			if levels.banners.shut():
-				_no(levels.banners.why())
+			if levels.trees_wait.shut():
+				_no(levels.trees_wait.why())
 				return
 			view = "trees"
 			note = ""
@@ -598,8 +596,8 @@ func _poured_in(got: Dictionary) -> void:
 	Sfx.play(self, "pickup", -8.0, 0.9)
 	if int(got["levels"]) > 0:
 		Music.sting(self, "sting_level_up")     # (version 136)
-		say("The squad is level %d. Everyone has %s %s." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"]), "kept for the role trees" if levels.banners.shut() else "to spend"], 8.0)
-		if levels.points(who) > 0 and not levels.banners.shut():
+		say("The squad is level %d. Everyone has %s %s." % [levels.level, "a point" if int(got["levels"]) == 1 else "%d points" % int(got["levels"]), "kept for the role trees" if levels.trees_wait.shut() else "to spend"], 8.0)
+		if levels.points(who) > 0 and not levels.trees_wait.shut():
 			row = 1
 	else:
 		say("You gave %d Memory." % int(got["poured"]))
@@ -672,7 +670,7 @@ func go_back() -> void:
 	Sfx.play(self, "click", -14.0, 0.7)
 	if asking:
 		asking = false
-	elif (view == "trees" and not at_banners) or view == "blanks" or view == "sparks" or view == "salvage" or (view == "ore" and not at_anvil):
+	elif view == "trees" or view == "blanks" or view == "sparks" or view == "salvage" or (view == "ore" and not at_anvil):
 		if view == "ore":
 			row = clampi(rows().find(Ore.ROW), 0, rows().size() - 1)
 		if view == "blanks":
@@ -873,12 +871,12 @@ func _draw_hall(silk: Font) -> void:
 	var carried: int = levels.carried(who)
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
-		"Role trees": "The smith needs his journal" if levels.banners.shut() else "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
+		"Role trees": "The smith needs his journal" if levels.trees_wait.shut() else "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
 		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self), Ore.ROW: Ore.right(self), Salvage.ROW: Salvage.right(self)}
 	var from := 130.0 if list.size() <= 7 else 126.0
 	slips(list.size(), row, from, TABLET.end.y - (58.0 if quote else 8.0), "row", func(k: int, r: Rect2, on: bool):
 		var what := str(list[k])
-		var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0 and not levels.banners.shut()) or what in [BLANK_ROW, TWICE_ROW, Sparks.ROW] or (what == Ore.ROW and Ore.to_do(self)) \
+		var lit: bool = (k == 0 and carried > 0 and levels.need(levels.level) > 0.0) or (k == 1 and points > 0 and not levels.trees_wait.shut()) or what in [BLANK_ROW, TWICE_ROW, Sparks.ROW] or (what == Ore.ROW and Ore.to_do(self)) \
 			or (what == HORN_ROW and _horn_pieces() >= 3)
 		Crafted.slip_row(root, r, on, what, [[str(rights.get(what, "")), Crafted.TO_DO if lit else Crafted.INK2, "bold" if lit else "text"]]))
 

@@ -592,24 +592,24 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## The role trees wait for the smith's journal (built on version 162, 25 December; behind a lab switch, OFF)
+## The role trees wait for the smith's journal (for version 164, 26 December)
 
-Darren, 25 December, picking the tree screen: "Ok I like the banners idea, but we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose. The banners could hand in the forge room" (hang). The banners themselves are being drawn; until he has seen them the rule sleeps behind the lab's "Trees wait for the smith's journal (1)" (Levelling), and the game is as it was.
+Darren, 25 December: "we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose". 26 December: "The smiths journal can be there all the time", "on a lectern at the watchtower"; "Just have the trees in the menu at forge door"; and, asked whether the journal should open them there already, "Yes still need journal".
 
-With the switch on:
-
-- **Shut** until somebody has brought the smith the journal from the old watchtower's desk; then **open for the whole squad**, for good.
-- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The forge's "Role trees" row reads "The smith needs his journal", and a press on it says where the journal is: the watchtower after dark, its desk, or in somebody's hands. No other words call for a point that cannot be spent.
+- **Shut** until somebody has brought the smith the journal from the old watchtower; then **open for the whole squad**, for good, on the forge's menu.
+- While shut, points are earned and kept, and a perk a character already has goes on working. Nothing can be learnt or forgotten. The "Role trees" row reads "The smith needs his journal", and a press on it says where the journal is: on its lectern, or in somebody's hands. No other words call for a point that cannot be spent.
 - **The goal** points to the journal only once somebody has a point to spend, and only in place of the last one ("Find a way into the Scrapyard."), so Pip and his errands still come first. The list of quests has it as "The Smith's Journal".
-- **Handing it in**: his own voiced words and the blank stone, as before, then the line "The smith has hung his banners in the forge room: the role trees are open".
-- **In the forge room**, a place right of the stairs (`forge_room.gd` `BANNERS`, to be moved to wherever the drawing hangs them) opens the trees straight away; back leaves them. The forge's own row opens them too.
-- **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith, and with the forge room switched off. A world where he already has the journal is open at once, and nothing is said.
+- **Handing it in**: his own voiced words and the blank stone, as before, then the line "The smith has his journal: the role trees are open at the forge".
+- **Nobody can be locked out**: open from the start in a land without the Watchpost or without a smith. A world where he already has the journal is open at once, and nothing is said.
+- **Older characters** (from before version 161) had their points given back once. In a world where the smith has no journal they, too, bring it to him before they can spend them.
 
-Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/banners.gd`, owned by `levels.gd`. Checks: `tests/highlands_banners.gd`; two computers, `tests/online_highlands.sh <godot> minutes=1.5 roles journal`.
+**To turn it off:** the lab, Levelling, "Trees wait for the smith's journal (1)" at 0: the trees are open from the start.
 
-**Claude's choices** (nobody has confirmed them): everything above but his words; and that forgetting is shut too, so that nobody gives perks back and cannot take others.
+**No banners:** "Don't want banners in until proper art is made for them." The first build of this had a place for them in the forge room; it is in the history (31b8922f) for when they are drawn.
 
-**To know before it is switched on:** a character from before version 161 had its points given back once, and in a world without the journal it cannot spend them until the smith has it. The journal needs the first night and the caravan's ghost, so most squads will hold a point or two by then.
+Nothing new is saved: it is all read from the Watchpost's own journal, which both computers of an online game already agree on. `scripts/highlands/trees_wait.gd`, owned by `levels.gd`. Checks: `tests/highlands_trees_wait.gd`; two computers, `tests/online_highlands.sh <godot> minutes=1.5 roles`.
+
+**Claude's choices** (nobody has confirmed them): that points are kept until then and learnt perks work on; that forgetting is shut too, so that nobody gives perks back and cannot take others; when the goal speaks of it; every word but the smith's own.
 
 ## The role trees redone, and getting a friend back up (built on version 160, 24 December)
 
@@ -4081,7 +4081,7 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 
 These are Claude's, and Darren can overturn any of them.
 
-**The role trees wait for the smith's journal (25 December, behind a lab switch, off).** Darren's: that they open with the journal, and that the banners hang in the forge room. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
+**The role trees wait for the smith's journal (version 164).** Darren's: that they open with the journal, on the forge's menu, with no banners yet. Claude's: points kept until then, learnt perks working on, nothing forgotten either, the goal's and the forge's words, the line after the smith's own, and who is never locked out.
 
 **Quicker copper and bronze tools, and the anvil's reasons (version 162).** Darren's: yes to the times he was shown ("yeah that's good"). Claude's: the numbers behind them (a copper blow is worth 2 basic ones, a bronze one 3); that with a bronze pickaxe a blow on ore Vein Breaker has cracked goes on to one more cracked piece beside it; the Field Anvil's words for why it can't stand somewhere.
 

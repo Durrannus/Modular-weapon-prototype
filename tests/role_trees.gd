@@ -113,6 +113,7 @@ func _game(players := 1, characters: Array = []):
 	g.welcome = false
 	g.with_events = false
 	root.add_child(g)
+	g.watchpost.journal = "given"    # (the smith has had his journal: the wait for it is tests/highlands_trees_wait.gd's)
 	await _frames(5)
 	for i in players:
 		g.players[i].weapon["crit"] = 0.0
