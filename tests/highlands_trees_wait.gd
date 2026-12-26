@@ -3,7 +3,7 @@ extends SceneTree
 ## has a lab switch: what is shut and what is not, how it opens, who can never be locked out, the forge's row, the goal,
 ## two players, and a saved world. It sets the switch itself, both ways,
 ## so it holds whichever way the game has it.
-##   godot --headless --path . --fixed-fps 60 -s tests/highlands_trees_wait.gd [-- only=off|shut|open|free|older|two]
+##   godot --headless --path . --fixed-fps 60 -s tests/highlands_trees_wait.gd [-- only=off|shut|open|free|older|two|told]
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -67,7 +67,7 @@ func _end(g) -> void:
 func _run() -> void:
 	await process_frame
 	var as_it_is := [TreesWait.ON, ForgeRoom.ON]
-	for part in ["off", "shut", "open", "free", "older", "two"]:
+	for part in ["off", "shut", "open", "free", "older", "two", "told"]:
 		if only == "" or only == part:
 			TreesWait.ON = 0.0 if part == "off" else 1.0
 			ForgeRoom.ON = 0.0
@@ -126,9 +126,11 @@ func _shut() -> void:
 	g.folk.kept_open = true
 	_check(g.folk.aim() == "Find the smith's journal in the old watchtower.", "then the goal is the watchtower (\"%s\")" % g.folk.aim())
 	_check(g.folk.aim_lines().size() <= 3, "in three lines at most")
+	_check(b.row_words() == "The smith needs his journal", "the forge's row says what the smith lacks")
 	_check(b.why().contains("lectern"), "and the forge says it is on its lectern")
 	g.watchpost.take_journal(0)
 	g.ui.card_title = ""
+	_check(b.row_words() == "Bring the smith his journal", "and the forge's row asks for it (version 166)")
 	_check(g.folk.aim() == "Bring the smith his journal." and b.why().contains("Bring") and b.shut(), "then the smith")
 	# A saved world is as shut as it was, and the journal still with whoever has it.
 	var data: Dictionary = g._world_now().duplicate(true)
@@ -220,6 +222,9 @@ func _older() -> void:
 			break
 		await physics_frame
 	_check(said == Levels.BACK_WORDS_SHUT and g.levels.points(0) == 3 and g.levels.learn(0, "challenge") != "", "a character from the old trees has every point back, and is told they wait (\"%s\")" % said)
+	g.loot.said = ""
+	await _frames(500)
+	_check(g.loot.said == "" and g._character_now(0)["point_told"] == true, "and that is their telling: nothing says it again")
 	await _end(g)
 
 
@@ -231,4 +236,65 @@ func _two() -> void:
 	g.watchpost.take_journal(1)
 	g.ui.card_title = ""
 	_check(g.watchpost.give_journal(1) and lv.learn(0, "punish") == "" and lv.learn(1, "kindle") == "", "player two brings it, and it is open for both")
+	await _end(g)
+
+
+## Why a first point waits, said once to a character (version 166): after the forge's screen is shut, never in a fight.
+func _told() -> void:
+	var g = await _game()
+	var lv = g.levels
+	await _frames(150)
+	_check(g.loot.said == "", "no point yet: nothing is said")
+	g._open_hall(0)
+	g.loot.purses[0].memory = 200
+	g.hall.row = 0
+	g.hall.ask("pour", "", func(got): g.hall._poured_in(got))
+	_check(lv.points(0) > 0, "a first point, poured at the forge")
+	await _frames(400)
+	_check(g.loot.said != TreesWait.WAITS and g._character_now(0)["point_told"] == false, "not under the forge's own screen, which says it itself")
+	_check(g.hall.trees_items() == [["key:W A S D", "choose"], ["e", "learn"], ["r", "forget them all"], ["esc", "back"]], "the trees' page shows the keys")
+	g.players[0].input.kind = "pad"
+	_check(g.hall.trees_items() == [["stick_l", "choose"], ["pad_a", "learn"], ["pad_y", "forget them all"], ["pad_b", "back"]], "or the controller's buttons, whichever was touched last")
+	g.players[0].input.kind = "script"
+	g.hall.close()
+	_check(g.start_boss("wyrm") == "", "(a fight)")
+	g.players[0].unhurt = true
+	await _frames(30)
+	for k in 1200:
+		if g.loot.clock >= g.loot.said_until:
+			break
+		await physics_frame
+	await _frames(120)
+	_check(g.fight_near(0) and g.loot.said != TreesWait.WAITS, "nor in a fight")
+	g.end_boss("wyrm")
+	var n := 0
+	while g.loot.said != TreesWait.WAITS and n < 1500:
+		n += 1
+		if g.ui.busy():                      # (a card is put away first, as anybody would)
+			_check(g.loot.said != TreesWait.WAITS, "nor over a card") if n == 1 else null
+			g.ui.advance(true, 1.0)
+		await physics_frame
+	_check(g.loot.said == TreesWait.WAITS and not g.fight_near(0), "then the line at the top says why it waits (\"%s\")" % g.loot.said)
+	_check(lv.trees_wait.shut() and lv.points(0) > 0, "and the point is kept")
+	g.loot.said = ""
+	lv.level += 1
+	await _frames(500)
+	_check(g.loot.said == "", "once: the next point says nothing")
+	var who: Dictionary = JSON.parse_string(JSON.stringify(g._character_now(0)))
+	var data: Dictionary = g._world_now().duplicate(true)
+	data.merge({"seed": WORLD, "land": WorldGen.GEN}, true)
+	await _end(g)
+	g = await _game(1, data, [who])
+	await _frames(500)
+	_check(g.levels.points(0) > 0 and g.levels.trees_wait.shut() and g.loot.said != TreesWait.WAITS, "nor when the character comes back")
+	await _end(g)
+	# Somebody else's first point, with the journal in the bag.
+	g = await _game(1, data, [{}])
+	g.watchpost.take_journal(0)
+	g.ui.card_title = ""
+	for k in 1500:
+		if g.loot.said == TreesWait.WAITS_TAKEN:
+			break
+		await physics_frame
+	_check(g.loot.said == TreesWait.WAITS_TAKEN, "with the journal in the bag it says whom it is for (\"%s\")" % g.loot.said)
 	await _end(g)

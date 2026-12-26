@@ -67,6 +67,7 @@ const GROOVE := Rect2(170, 82, 300, 12)      # the Memory meter, cut in the ston
 const FLASH_UP := 0.15                       # its light when a level is reached comes up ...
 const FLASH_DOWN := 1.2                      # ... and fades away
 const FOOT := Vector2(22, 337)               # the buttons' row
+const TREES_FOOT := Vector2(18, 331)         # the same on the role trees' page
 const ROW_STEP := 26.0                       # a list's rows, apart; closer with more of them ...
 const ROW_LEAST := 20.0                      # ... but never under this: then the list scrolls
 const NEWS_INK := Color8(246, 226, 160)      # news of the last press, on stone
@@ -753,12 +754,21 @@ func _draw_screen() -> void:
 	# The bottom band: what the buttons do.
 	for band in 3:
 		root.draw_rect(Rect2(0, SCREEN.y - 32 + 2 * band, SCREEN.x, 32 - 2 * band), Color(PLATE, 0.5))
-	var hint := "W A S D or stick: choose     Enter or A: learn     R or Y: forget them all     Backspace or B: back"
-	if asking:
-		hint = "Enter or A: forget them     Backspace or B: keep them"
-	root.draw_string(pix, Vector2(10, SCREEN.y - 16), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.TEXT_SIZE, DIM)
+	# (Version 166: the new menus' button pictures, for whichever was touched last. Only this row: the page keeps its look
+	# until Darren has one he likes.)
 	if asking:
 		_draw_asking(silk, pix)
+	else:
+		Plain.prompts(root, TREES_FOOT, trees_items())
+
+
+## What the buttons do on the role trees' page: [the button's picture, the word].
+func trees_items() -> Array:
+	var pad := Crafted.on_pad(players, who)
+	if asking:
+		return [["pad_a" if pad else "e", "forget them"], ["pad_b" if pad else "esc", "keep them"]]
+	return [["stick_l" if pad else "key:W A S D", "choose"], ["pad_a" if pad else "e", "learn"],
+		["pad_y" if pad else "r", "forget them all"], ["pad_b" if pad else "esc", "back"]]
 
 
 ## The stone tablet with a page's name on its plate.
@@ -871,7 +881,7 @@ func _draw_hall(silk: Font) -> void:
 	var carried: int = levels.carried(who)
 	var points: int = levels.points(who)
 	var rights := {"Give your Memory": "You carry %d" % carried if carried > 0 else "You carry none",
-		"Role trees": "The smith needs his journal" if levels.trees_wait.shut() else "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
+		"Role trees": levels.trees_wait.row_words() if levels.trees_wait.shut() else "1 point to spend" if points == 1 else ("%d points to spend" % points if points > 1 else "No points to spend"),
 		TRAVEL_ROW: "To a stone you mended", BLANK_ROW: _stones_words(), HORN_ROW: "%d of 3 pieces" % _horn_pieces(), TWICE_ROW: "Upgrades this forge", Sparks.ROW: Sparks.right(self), Ore.ROW: Ore.right(self), Salvage.ROW: Salvage.right(self)}
 	var from := 130.0 if list.size() <= 7 else 126.0
 	slips(list.size(), row, from, TABLET.end.y - (58.0 if quote else 8.0), "row", func(k: int, r: Rect2, on: bool):
@@ -1032,7 +1042,7 @@ func _draw_trees(silk: Font, pix: Font) -> void:
 		state = "Yours, but asleep: this world's forge is only level %d." % levels.level
 	else:
 		var why := Perks.why_not(on_id, mine, points)
-		state = "Enter or A: learn it for 1 point." if why == "" else why
+		state = "Learn it for 1 point." if why == "" else why
 		state_col = AMBER if why == "" else DIM
 	if t < note_until and note != "":
 		state = note
@@ -1087,4 +1097,5 @@ func _draw_asking(silk: Font, pix: Font) -> void:
 	_words(silk, Vector2(r.position.x, r.position.y + 26.0), "FORGET YOUR %s?" % ("PERK" if had == 1 else "%d PERKS" % had), 16, AMBER, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_words(pix, Vector2(r.position.x, r.position.y + 46.0), "It costs %d of the %d Memory you carry." % [levels.forget_cost(who), levels.carried(who)], Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_words(pix, Vector2(r.position.x, r.position.y + 59.0), "You get %s back to spend again." % ("your point" if had == 1 else "all %d points" % had), Art.TEXT_SIZE, INK, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_words(pix, Vector2(r.position.x, r.position.y + 79.0), "Enter or A: forget them        Backspace or B: keep them", Art.TEXT_SIZE, DIM, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+	var items := trees_items()
+	Plain.prompts(root, Vector2(floorf(r.get_center().x - Plain.prompts_width(items) * 0.5), r.position.y + 67.0), items)

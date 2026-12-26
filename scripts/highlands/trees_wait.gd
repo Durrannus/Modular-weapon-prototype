@@ -11,18 +11,28 @@ extends RefCounted
 ## or forgotten (levels.gd learn(), forget()). Nobody may ever be locked out: a land without the Watchpost or the smith has
 ## the trees open. `ON` is the lab's switch; at 0 they are open from the start.
 ##
-## It is read from the world alone, the journal's own state, so it is the same on two computers and nothing new is saved.
+## It is read from the world alone, the journal's own state, so it is the same on two computers. What is saved is one mark
+## on a character: that it has been told once why its first point waits (version 166; looks only, so each computer minds
+## its own player).
 ##
 ## The Overseer's (Claude's): everything but Darren's words above. Claude's too: the words; that the goal names it only
 ## where it would say no more than "Find a way into the Scrapyard".
 
+const Net := preload("res://scripts/net/net.gd")
+const Hud := preload("res://scripts/ui/hud.gd")
+
 static var ON := 1.0                 # the lab's switch
 
 const OPENED := "The smith has his journal: the role trees are open at the forge"
+const WAITS := "A point to spend. The smith needs his journal first: it lies in the old watchtower"
+const WAITS_TAKEN := "A point to spend. Bring the smith his journal first"
+const PAUSE := 1.0                   # seconds with nothing in the way before a character is told of its first point
 
 var levels                           # levels.gd
 var was_shut := false                # looks only: the smith had no journal yet on the last tick ...
 var news := false                    # ... and now he has: the line about it, once he has said his
+var told := {}                       # players whose character has been told that its points wait (saved with the character)
+var quiet := 0.0                     # seconds the first line has waited with nothing in its way
 
 
 func _init(levels_) -> void:
@@ -58,6 +68,12 @@ func why() -> String:
 	return "The smith needs his journal first. It lies on a lectern in the old watchtower."
 
 
+## What stands beside "Role trees" on the forge's menu while they are shut (version 166: with the journal in the bag it
+## asks for it, as the press does).
+func row_words() -> String:
+	return "Bring the smith his journal" if str(_post().journal) == "taken" else "The smith needs his journal"
+
+
 ## The goal's words, while somebody has a point they cannot spend. "" when there is nothing to say.
 func aim() -> String:
 	if not shut() or not range(levels.players.size()).any(func(i): return levels.points(i) > 0):
@@ -70,10 +86,11 @@ func quest() -> Dictionary:
 	return {"id": "smiths_journal", "name": "The Smith's Journal", "text": aim() + " He can open the role trees."} if aim() != "" else {}
 
 
-func tick() -> void:
+func tick(delta := 0.0) -> void:
 	if was_shut and asked() and not shut():
 		news = true
 	was_shut = shut()
+	_first_point(delta)
 	if not news:
 		return
 	var game = levels.game
@@ -82,3 +99,25 @@ func tick() -> void:
 	news = false
 	if levels.loot != null:
 		levels.loot.say(OPENED, 6.0)
+
+
+## A character's first point, and nowhere but on the forge's menu does anything say why it cannot be spent: said once, in
+## the line at the top. Never over a fight, a screen, somebody's words or another line: it waits for a quiet moment.
+func _first_point(delta: float) -> void:
+	var here: Array = [Net.me()] if Net.online() else range(levels.players.size())
+	if not shut() or not levels.back.is_empty() or not here.any(func(i): return levels.points(i) > 0 and not told.has(i)):
+		quiet = 0.0
+		return
+	var game = levels.game
+	var loot = levels.loot
+	if loot == null or loot.clock < loot.said_until or Hud.covered or not game._hidden_layers.is_empty() or (game.ui != null and game.ui.busy()) \
+			or range(levels.players.size()).any(func(i): return game.fight_near(i)):
+		quiet = 0.0
+		return
+	quiet += delta
+	if quiet < PAUSE:
+		return
+	loot.tell(WAITS_TAKEN if str(_post().journal) == "taken" else WAITS, 6.0)
+	for i in here:
+		if levels.points(i) > 0:
+			told[i] = true

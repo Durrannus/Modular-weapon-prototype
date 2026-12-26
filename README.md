@@ -928,6 +928,18 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
+## Version 166 in short: clearer words about the smith's journal (26 December)
+
+From the test bot's run of version 164, read as somebody new to the game would.
+
+- **With the journal in your bag, the forge's "Role trees" row says "Bring the smith his journal".** It said "The smith needs his journal" whether you had it or not.
+- **A character's first point says why it waits.** Once for each character, in the line at the top: "A point to spend. The smith needs his journal first: it lies in the old watchtower" (with the journal in the bag, "Bring the smith his journal first"). It comes a second after the forge's screen is shut, never in a fight, over a card or over another line. The goal is as it was. A character from the old trees is told once already, as its points come back.
+- **The role trees page shows the buttons of whichever you touched last,** keys or the controller, as the new menus do. It named both at once ("W A S D or stick"). The box that asks before you forget your perks does the same. The rest of the page is as it was, until Darren has a look he likes.
+
+One mark is saved on each character ("point_told"). Checks: `tests/highlands_trees_wait.gd` (`only=told`).
+
+**What is Claude's here:** all of the words, and when the line comes.
+
 ## Version 165 in short: small mistakes the test bot found, and a harder Shale Wyrm (26 December)
 
 An AI player went through version 162, fought both bosses in each metal, and noted what looked wrong.

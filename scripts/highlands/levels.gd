@@ -500,9 +500,12 @@ func tick(delta: float) -> void:
 	striker.tick(delta)
 	warden.tick(delta)
 	mender.tick(delta)
-	trees_wait.tick()
+	trees_wait.tick(delta)
 	if not back.is_empty() and clock > BACK_AFTER and loot != null:
 		loot.say(BACK_WORDS_SHUT if trees_wait.shut() else (BACK_WORDS if players.size() == 1 else BACK_WORDS_ALL))
+		if trees_wait.shut():
+			for i in back:
+				trees_wait.told[i] = true        # (that line says it too)
 		back = []
 	for i in players.size():
 		var p = players[i]
@@ -564,10 +567,12 @@ func set_world_data(d: Dictionary) -> void:
 
 ## Player i's perks, for the character save.
 func perks_data(i: int) -> Dictionary:
-	return {"perks": (perks[i] as Array).duplicate(), "trees": Perks.TREES_NOW}
+	return {"perks": (perks[i] as Array).duplicate(), "trees": Perks.TREES_NOW, "point_told": trees_wait.told.has(i)}
 
 
 func set_perks_data(i: int, d: Dictionary) -> void:
+	if d.get("point_told") == true:
+		trees_wait.told[i] = true
 	if d.get("perks") is Array:
 		perks[i] = Perks.kept(d)
 		if Perks.given_back(d):
