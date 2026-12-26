@@ -289,10 +289,6 @@ static func _tick(k: String, t: int) -> int:
 
 # --- reading and writing a pixel as a step on a ramp ---------------------------------------------------------------
 
-static func _code(a: PackedInt32Array, q: int) -> int:
-	return code_of.get(a[q], -1)
-
-
 ## Pixel q becomes step `st` of ramp `r` (by number), and its shadow two steps darker.
 static func _put(lit: PackedInt32Array, shade: PackedInt32Array, q: int, r: int, st: int) -> void:
 	var ramp: PackedInt32Array = by_id[r]

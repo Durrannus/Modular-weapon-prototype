@@ -150,11 +150,3 @@ static func in_yard(plan: Dictionary, at: Vector2, grow := 0.0) -> bool:
 		return false
 	var r: Rect2i = plan["yard"]
 	return Rect2(Vector2(r.position) * 32.0, Vector2(r.size) * 32.0).grow(grow).has_point(at)
-
-
-## Is this place (world units) inside the Throne Room?
-static func in_room(plan: Dictionary, at: Vector2, grow := 0.0) -> bool:
-	if not bool(plan.get("ok", false)):
-		return false
-	var room: Rect2i = plan["room"]
-	return Rect2(Vector2(room.position) * 32.0, Vector2(room.size) * 32.0).grow(grow).has_point(at)

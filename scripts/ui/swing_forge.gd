@@ -1649,50 +1649,6 @@ func _desc_base(id: String) -> String:
 	return SwingBuild.FITTINGS[id]["desc"]
 
 
-func _boost_text(band: String, rune: String) -> String:
-	match band:
-		"twice":
-			return {"shockwave": "two waves", "hook": "a second chain", "shards": "two bursts", "weak_point": "two marks", "leap": "two leaps", "whirlwind": "spins twice as long", "ghostwield": "copies each swing twice"}.get(rune, "twice")
-		"wider":
-			return {"shockwave": "a bigger wave", "hook": "reaches further", "shards": "fly further", "weak_point": "a bigger spot", "leap": "leaps from further away", "whirlwind": "a bigger circle", "ghostwield": "the ghost stays longer"}.get(rune, "bigger")
-		"every_hit":
-			if SwingBuild.FITTINGS.get(rune, {}).get("trigger", "") == "active":
-				return "back sooner with each hit"
-			return "on every hit, half strength"
-		"saved_up":
-			if rune == "ghostwield":
-				return "a full copy, 3x the recharge"
-			return "every third time, 3x strong"
-		"on_dodge":
-			if rune == "ghostwield":
-				return "the ghost cuts along your dodge"
-			return "when you dodge too"
-		"split":
-			return "splits into three"
-	return ""
-
-
-## What a band does to its rune, as a short sentence for the side panel.
-func _band_line(band: String, rune: String) -> String:
-	var rn: String = SwingBuild.FITTINGS[rune]["name"]
-	match band:
-		"twice":
-			return "%s fires twice." % rn
-		"wider":
-			return "%s %s." % [rn, _boost_text("wider", rune)]
-		"every_hit":
-			if rune == "shards":
-				return "Twice as many shards, at half strength."
-			return "%s happens on every hit, at half strength." % rn
-		"saved_up":
-			return "%s happens every third time, three times as strong." % rn
-		"on_dodge":
-			return "%s also happens when you dodge." % rn
-		"split":
-			return "%s splits into three weaker copies." % rn
-	return ""
-
-
 ## The weapon's frame at the forge: a sword's from SwordArt (a hammer and a staff
 ## are drawn like swords), a bow's from BowArt.
 func _frame_size() -> Vector2:

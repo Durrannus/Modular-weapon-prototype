@@ -428,22 +428,6 @@ func stuck() -> bool:
 	return not hosting and not linked and rounds > 0
 
 
-## What kind of network an address like 192.168.1.20 belongs to, for the lobby.
-static func describe(ip: String) -> String:
-	var p := ip.split(".")
-	var a := int(p[0])
-	var b := int(p[1]) if p.size() > 1 else 0
-	if a == 100 and b >= 64 and b <= 127:
-		return "Tailscale"
-	if a == 26:
-		return "Radmin VPN"
-	if a == 25:
-		return "Hamachi"
-	if PortOpener.is_private(ip):
-		return "same Wi-Fi or network"
-	return "internet"
-
-
 # --- The handshake ----------------------------------------------------------------
 
 ## A fingerprint of everything that decides how the game plays: every script and

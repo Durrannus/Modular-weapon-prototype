@@ -604,6 +604,8 @@ Darren, 26 December, to the first three steps of the code review (https://claude
 
 **New code stays short.** `tests/code_shape.gd` measures every function (lines that are not blank or a comment, and how many blocks deep it goes). A new one may be 80 lines and 5 deep; the 116 that were past that on this version are written down in `tests/code_shape_baseline.json` and may shrink but never grow. It runs with the others, in under a second.
 
+**Ten functions nothing called are gone**, and one more that only one of them used. Nothing in play changes: a fight from the same seed ends the same as on version 165, blow for blow.
+
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
 The AI player's test of 162 saw Cairn Field's chest half behind a cairn. It was more than that one: in 40 worlds, 23 had a covered chest: 13 had Cairn Field's chest 19 to 39% covered, a few guarded chests in open places were behind a cairn or a boulder, and at the Watchpost the caravan's cart hid the chest in three (70% of it in one). The chests were kept clear of tall things by the sizes of the first pictures, and the painted cairns, stones and boulders are bigger.
