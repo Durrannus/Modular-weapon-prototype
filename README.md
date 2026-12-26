@@ -592,7 +592,7 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
-## The role trees wait for the smith's journal (for version 164, 26 December)
+## The role trees wait for the smith's journal (version 164, 26 December)
 
 Darren, 25 December: "we could have it only unlock when you retrieve the smiths journal from the watchtower table, giving it a purpose". 26 December: "The smiths journal can be there all the time", "on a lectern at the watchtower"; "Just have the trees in the menu at forge door"; and, asked whether the journal should open them there already, "Yes still need journal".
 
@@ -916,6 +916,18 @@ and each chain goes dark with its own. Nib whines when you have meat for him, or
 is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken voices.
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
+
+## Version 164 in short: the smith's journal opens the role trees (26 December)
+
+Darren, 26 December: *"The smiths journal can be there all the time but the ghost only comes at night to show you the to the door. The journal can be on a lectern at the watchtower"*; *"Don't want banners in until proper art is made for them. Just have the trees in the menu at forge door"*; and, asked whether the journal should still open them, *"Yes still need journal"*.
+
+- **The journal lies open on a stone lectern in the old watchtower, day and night.** By day the goblins' caravan is camped in front of it; at night they are gone. Take it with E, or A or Y on a controller. Taken with goblins close by, its words come up once you are away from them. ("The Keeper's Watchpost" below.)
+- **The keeper's ghost comes at night only**, and only to show you the hidden door. Until you have seen that door, the smith says at night that something walks up there.
+- **The role trees are shut until the smith has his journal.** Then they are open on the forge's menu, for the whole squad and for good in that world. Until then your points are kept, and any perk you already have goes on working. ("The role trees wait for the smith's journal" above has it all.)
+- **Your older characters keep their perks and their points.** In a world where the smith already has the journal, nothing changes. In one where he hasn't, bring it to him and the trees open again. That goes for the points given back in version 161 too.
+- **To have the trees open from the start:** lab, **Levelling > Trees wait for the smith's journal (1)**, 0.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): that points are kept and learnt perks work on until then; that nothing can be forgotten either while they are shut; every word about it but the smith's own; the ghost passing the lectern without stopping, and the journal's words waiting for a quiet moment. The lectern is a stand-in until proper art is made.
 
 ## Version 163 in short: the forge's menu is back on the door (26 December)
 
