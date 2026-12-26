@@ -1,21 +1,26 @@
-# Aldervast, test version 163 (Windows)
+# Aldervast, test version 164 (Windows)
 
 Aldervast is the game's working title. Until version 138 it was called "Modular Weapon Prototype" on screen. Saved characters and worlds stay where they were.
 
-Download: [test Version163.zip](test%20Version163.zip) (82 MB), then press "Download raw file".
+Download: [test Version164.zip](test%20Version164.zip) (82 MB), then press "Download raw file".
 The same file is always also at [game-prototype.zip](game-prototype.zip): that link stays the same and always holds the newest test version.
 
-1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 162.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
-2. Double-click "test Version163.exe".
+1. Right-click the zip and choose "Extract All". **There are two files: keep "aldervast_land.dll" beside the game.** (It is the same one as in versions 144 to 163.) Without it the game runs, but the land loads slowly and the corner of the screen says so.
+2. Double-click "test Version164.exe".
 3. If Windows says "Windows protected your PC", click "More info", then "Run anyway".
 
-The read-me inside the zip lists the controls; "test Version163 - changes.txt" lists what changed.
+The read-me inside the zip lists the controls; "test Version164 - changes.txt" lists what changed.
 
-## What changed in version 163
+## What changed in version 164
 
-- **The forge's menu is back on the door by the cave.** Use the door and the menu opens where you stand, alone, with two on one screen, and online. The room below is kept, switched off, until it is drawn again.
-- **"Break down spare parts" is on that menu**, whenever you have a found part to break down.
-- Vein Breaker takes two pieces of cracked ore with one blow only with a bronze pickaxe. Copper did it sometimes, by mistake.
+- **The smith's journal opens the role trees.** It lies on a stone lectern in the old watchtower, day and night. Bring it to the smith at your cave and the trees open on the forge's menu, for everybody in that world and for good. Until then your points are kept and the perks you have go on working.
+- **Older characters** keep their perks and points. In a world where the smith hasn't had his journal, bring it to him before you spend them.
+- The keeper's ghost comes at night only, to show you the hidden door.
+- To have the trees open from the start: the lab, Levelling, "Trees wait for the smith's journal (1)", 0.
+
+## Version 163, in short
+
+- The forge's menu is back on the door by the cave, and "Break down spare parts" is on it. The room below is kept, switched off, until it is drawn again.
 
 ## Version 162, in short
 
