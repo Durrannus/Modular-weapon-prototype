@@ -1,0 +1,458 @@
+{
+	"scripts/cave/cave.gd::_carve": [
+		19,
+		6
+	],
+	"scripts/cave/cave.gd::_make_props": [
+		111,
+		3
+	],
+	"scripts/cave/cave.gd::_talk_smith": [
+		50,
+		6
+	],
+	"scripts/cave/cave_ui.gd::_draw_ui": [
+		118,
+		4
+	],
+	"scripts/cave/cave_ui.gd::advance": [
+		31,
+		6
+	],
+	"scripts/cave/crawler.gd::_think": [
+		35,
+		6
+	],
+	"scripts/cave/guardian.gd::_think": [
+		140,
+		6
+	],
+	"scripts/foes/badger.gd::_fight": [
+		40,
+		6
+	],
+	"scripts/foes/bat.gd::_think": [
+		39,
+		6
+	],
+	"scripts/foes/boar.gd::_fight": [
+		49,
+		6
+	],
+	"scripts/foes/foe.gd::_calm": [
+		50,
+		6
+	],
+	"scripts/foes/ore_mite.gd::_fight": [
+		28,
+		6
+	],
+	"scripts/foes/pack.gd::tick": [
+		52,
+		7
+	],
+	"scripts/foes/rattlecrown.gd::_fight": [
+		207,
+		6
+	],
+	"scripts/foes/scrap_brute.gd::_fight": [
+		73,
+		6
+	],
+	"scripts/fx/rune_fx.gd::_draw": [
+		127,
+		6
+	],
+	"scripts/highlands/build.gd::why_not": [
+		55,
+		6
+	],
+	"scripts/highlands/build_art.gd::pic": [
+		18,
+		6
+	],
+	"scripts/highlands/build_art.gd::tile_image": [
+		102,
+		6
+	],
+	"scripts/highlands/build_paint.gd::_covers": [
+		103,
+		5
+	],
+	"scripts/highlands/build_paint.gd::_floors": [
+		72,
+		8
+	],
+	"scripts/highlands/build_paint.gd::_wall_shade": [
+		20,
+		6
+	],
+	"scripts/highlands/cairn_plan.gd::make": [
+		109,
+		6
+	],
+	"scripts/highlands/crown.gd::_tick_traps": [
+		44,
+		6
+	],
+	"scripts/highlands/crown.gd::setup": [
+		91,
+		5
+	],
+	"scripts/highlands/crown.gd::tick": [
+		127,
+		6
+	],
+	"scripts/highlands/deep_quarry_plan.gd::_mouths": [
+		30,
+		6
+	],
+	"scripts/highlands/deep_quarry_plan.gd::used": [
+		21,
+		6
+	],
+	"scripts/highlands/den_plan.gd::_hole": [
+		36,
+		6
+	],
+	"scripts/highlands/events.gd::slide_spot": [
+		27,
+		6
+	],
+	"scripts/highlands/fault_plan.gd::_furnish": [
+		129,
+		6
+	],
+	"scripts/highlands/fault_plan.gd::make": [
+		105,
+		4
+	],
+	"scripts/highlands/finds.gd::plan": [
+		53,
+		6
+	],
+	"scripts/highlands/foe_plan.gd::_elites": [
+		42,
+		6
+	],
+	"scripts/highlands/foe_plan.gd::make": [
+		84,
+		4
+	],
+	"scripts/highlands/folk.gd::column": [
+		32,
+		7
+	],
+	"scripts/highlands/forge_sparks.gd::_read": [
+		27,
+		6
+	],
+	"scripts/highlands/gorge_plan.gd::make": [
+		128,
+		6
+	],
+	"scripts/highlands/granite.gd::lay": [
+		67,
+		7
+	],
+	"scripts/highlands/granite_paint.gd::_stone": [
+		95,
+		8
+	],
+	"scripts/highlands/herd.gd::_crow": [
+		38,
+		6
+	],
+	"scripts/highlands/highlands.gd::_physics_process": [
+		120,
+		3
+	],
+	"scripts/highlands/highlands.gd::_ready": [
+		442,
+		3
+	],
+	"scripts/highlands/highlands.gd::lay_land": [
+		99,
+		3
+	],
+	"scripts/highlands/land_grow.gd::_ctx": [
+		25,
+		6
+	],
+	"scripts/highlands/land_grow.gd::_drift_list": [
+		63,
+		7
+	],
+	"scripts/highlands/land_grow.gd::_flowers": [
+		82,
+		6
+	],
+	"scripts/highlands/land_grow.gd::_foliage": [
+		100,
+		5
+	],
+	"scripts/highlands/land_grow.gd::_stamps": [
+		63,
+		7
+	],
+	"scripts/highlands/land_grow.gd::_turf": [
+		151,
+		10
+	],
+	"scripts/highlands/land_light.gd::make": [
+		111,
+		5
+	],
+	"scripts/highlands/land_map.gd::index_veins": [
+		36,
+		8
+	],
+	"scripts/highlands/land_map.gd::reach": [
+		53,
+		6
+	],
+	"scripts/highlands/land_painter.gd::_light": [
+		93,
+		6
+	],
+	"scripts/highlands/land_painter.gd::_paint": [
+		203,
+		6
+	],
+	"scripts/highlands/land_painter.gd::_veins": [
+		103,
+		7
+	],
+	"scripts/highlands/land_painter.gd::load_kit": [
+		133,
+		6
+	],
+	"scripts/highlands/landing.gd::places": [
+		21,
+		6
+	],
+	"scripts/highlands/loot.gd::_draw_hud": [
+		39,
+		6
+	],
+	"scripts/highlands/loot.gd::set_stores": [
+		14,
+		6
+	],
+	"scripts/highlands/nav.gd::nearest_free": [
+		18,
+		6
+	],
+	"scripts/highlands/nib.gd::tick": [
+		38,
+		7
+	],
+	"scripts/highlands/painted_land.gd::_land": [
+		593,
+		9
+	],
+	"scripts/highlands/painted_land.gd::paint": [
+		167,
+		7
+	],
+	"scripts/highlands/quarry.gd::tick": [
+		42,
+		6
+	],
+	"scripts/highlands/quarry_plan.gd::_hut": [
+		46,
+		7
+	],
+	"scripts/highlands/rarity.gd::shrunk": [
+		73,
+		6
+	],
+	"scripts/highlands/sites_plan.gd::_streams": [
+		36,
+		6
+	],
+	"scripts/highlands/tools.gd::find": [
+		63,
+		7
+	],
+	"scripts/highlands/tools.gd::plants_near": [
+		22,
+		6
+	],
+	"scripts/highlands/watchpost_plan.gd::_ruin": [
+		37,
+		6
+	],
+	"scripts/highlands/watchpost_plan.gd::make": [
+		86,
+		6
+	],
+	"scripts/highlands/way_through.gd::clear_view": [
+		51,
+		7
+	],
+	"scripts/highlands/way_through.gd::shuts": [
+		41,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_cover_plants": [
+		70,
+		10
+	],
+	"scripts/highlands/world_gen.gd::_dress": [
+		120,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_far_links": [
+		167,
+		7
+	],
+	"scripts/highlands/world_gen.gd::_far_relax": [
+		18,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_groves": [
+		79,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_join_sections": [
+		61,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_mend_thin": [
+		39,
+		7
+	],
+	"scripts/highlands/world_gen.gd::_ore": [
+		90,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_outcrops": [
+		24,
+		7
+	],
+	"scripts/highlands/world_gen.gd::_spots": [
+		65,
+		7
+	],
+	"scripts/highlands/world_gen.gd::_thin_paths": [
+		28,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_tidy": [
+		57,
+		6
+	],
+	"scripts/highlands/world_gen.gd::_tone_and_cover": [
+		44,
+		6
+	],
+	"scripts/highlands/yard.gd::set_data": [
+		26,
+		6
+	],
+	"scripts/lab.gd::_build_rows": [
+		1047,
+		4
+	],
+	"scripts/player.gd::_do_move": [
+		84,
+		4
+	],
+	"scripts/player.gd::_fire_rune_now": [
+		199,
+		6
+	],
+	"scripts/player.gd::_hammer_pose": [
+		90,
+		4
+	],
+	"scripts/player.gd::_physics_process": [
+		89,
+		3
+	],
+	"scripts/player.gd::_ready": [
+		110,
+		2
+	],
+	"scripts/player.gd::_update_abilities": [
+		86,
+		5
+	],
+	"scripts/sfx.gd::_make": [
+		136,
+		4
+	],
+	"scripts/ui/forge_hall.gd::_draw_trees": [
+		82,
+		5
+	],
+	"scripts/ui/forge_hall.gd::confirm": [
+		84,
+		5
+	],
+	"scripts/ui/hud.gd::_draw_hud": [
+		108,
+		6
+	],
+	"scripts/ui/lab_screen.gd::_ready": [
+		89,
+		3
+	],
+	"scripts/ui/make_character.gd::_mouse": [
+		29,
+		7
+	],
+	"scripts/ui/pack_screen.gd::_draw_plain_character": [
+		84,
+		4
+	],
+	"scripts/ui/pack_screen.gd::_input": [
+		92,
+		5
+	],
+	"scripts/ui/swing_forge.gd::_cards": [
+		21,
+		7
+	],
+	"scripts/ui/swing_forge.gd::_icon": [
+		39,
+		6
+	],
+	"scripts/ui/swing_forge.gd::_place_cards": [
+		86,
+		7
+	],
+	"scripts/ui/swing_forge.gd::_ring_picture": [
+		86,
+		6
+	],
+	"scripts/weapon/joined.gd::_blend_seams": [
+		29,
+		7
+	],
+	"scripts/weapon/joined.gd::_fade": [
+		63,
+		7
+	],
+	"scripts/weapon/joined.gd::_glow": [
+		33,
+		6
+	],
+	"scripts/weapon/joined.gd::make": [
+		71,
+		6
+	],
+	"scripts/weapon/swing_build.gd::_active_sentence": [
+		85,
+		4
+	],
+	"scripts/weapon/swing_build.gd::_thread_text": [
+		166,
+		6
+	],
+	"scripts/weapon/swing_build.gd::compute": [
+		104,
+		5
+	]
+}
