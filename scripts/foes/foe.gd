@@ -206,12 +206,12 @@ func _think(delta: float) -> Vector2:
 func _held_in(delta: float) -> Vector2:
 	var half: Vector2 = bound["half"]
 	var out := (global_position + _feet() - (bound["at"] as Vector2)) / half
-	if out.length() > 0.9 and mode in ["idle", "move"]:
-		var to: Vector2 = (bound["at"] as Vector2) + out.normalized() * half * 0.72 - _feet()
+	if out.length() > 0.78 and mode in ["idle", "move"]:
+		var to: Vector2 = (bound["at"] as Vector2) + out.normalized() * half * 0.62 - _feet()
 		return _walk(to, 1.0, delta)
 	var v := _fight(delta)
 	var off := out + v.normalized() * 14.0 / half
-	if v == Vector2.ZERO or off.length() <= 0.9 or off.length() <= out.length():
+	if v == Vector2.ZERO or off.length() <= 0.78 or off.length() <= out.length():
 		return v
 	# (along its edge instead, whichever way takes it further from whoever is after it)
 	var along := (out * half).orthogonal().normalized()

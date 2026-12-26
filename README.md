@@ -612,7 +612,7 @@ Four of Darren's test notes of 26 December.
 
 **Stand-in pictures:** all of it, the map's icons too, until proper art can be made (3 January).
 
-**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how big the Den is, its chambers and what lies in them; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (7%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): the icons' size and what each place's is; which plants can be picked and their words; how big the Den is, its chambers and what lies in them; another enemy coming in place of one killed outside the ring, its 2.5 seconds and no loot; the ring's size and its little grace (10%); slingers and shamans held to it; that the blood runs into the channel and not straight to the bowl; what stands about the altar and along the walk; the words on the screen.
 
 ## No chest stands half behind something (the places builder, 26 December, version 165)
 
