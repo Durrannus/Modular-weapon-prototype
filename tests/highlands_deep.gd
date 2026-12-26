@@ -324,10 +324,12 @@ func _fight() -> void:
 ## What its blows take in each whole set (version 158; Darren: "very hard in Tin, hard in copper and tricky in bronze"):
 ## none over half of a full-health player in tin, none over a third in bronze. Its head takes "a bit less"
 ## than its breach (the Bible).
-func _hurts() -> void:
-	var g = _game()
+## The same for each of two (version 165).
+func _hurts(players := 1) -> void:
+	var g = _game(players)
 	await _frames(8)
-	var p = g.players[0]
+	var who := players - 1
+	var p = g.players[who]
 	await _dig_in(g)
 	await _wake(g)
 	var w = g.deep.wyrm
@@ -337,8 +339,8 @@ func _hurts() -> void:
 	var breach := {}
 	for named in sets:
 		for id in sets[named]:
-			g.tools.bag_of(0).add(id, 1)
-			g.gear.put_on(0, id)
+			g.tools.bag_of(who).add(id, 1)
+			g.gear.put_on(who, id)
 		var took: Array = []
 		for much in [float(p.max_hp) * w.BREACH, float(p.max_hp) * w.TOUCH, float(w.BLOB_HURT), float(w.POOL_HURT)]:
 			p.hp = p.max_hp
@@ -348,11 +350,13 @@ func _hurts() -> void:
 			took.append((p.max_hp - p.hp) / p.max_hp)
 			await _frames(2)
 		var most: float = 0.5 if named == "tin" else (1.0 / 3.0 if named == "bronze" else 0.4)
-		_check(took.max() > 0.0 and took.max() < most, "in whole %s no blow of it takes over %d%% of your health (breach %.0f%%, head %.0f%%, a gob %.0f%%)" % [named, roundi(most * 100.0), took[0] * 100.0, took[1] * 100.0, took[2] * 100.0])
+		_check(took.max() > 0.0 and took.max() < most, "%sin whole %s no blow of it takes over %d%% of your health (breach %.1f%%, head %.1f%%, a gob %.0f%%)" % ["" if players == 1 else "with two playing, the second: ", named, roundi(most * 100.0), took[0] * 100.0, took[1] * 100.0, took[2] * 100.0])
 		_check(took[1] < took[0], "and its head a bit less than its breach")
 		breach[named] = took[0]
 	_check(breach["tin"] > breach["copper"] and breach["copper"] > breach["bronze"], "each better set takes more off it")
 	await _end(g)
+	if players == 1:
+		await _hurts(2)
 
 
 # --- Left alone ---------------------------------------------------------------------------------------------

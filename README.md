@@ -917,15 +917,26 @@ is 2 decibels and the Wyrm's death 1 quieter than made, to stay under the spoken
 
 Checks: `tests/sounds.gd` (every file and name, the crowds, the distance, the loops, the lab's page, and in the land itself).
 
-## Version 165 in short: small mistakes the test bot found (26 December)
+## Version 165 in short: small mistakes the test bot found, and a harder Shale Wyrm (26 December)
 
-An AI player went through version 162 and noted what looked wrong. These are its small finds.
+An AI player went through version 162, fought both bosses in each metal, and noted what looked wrong.
 
 - **The forge spirit's little fire is no longer drawn over open menus.** On the Character page and by an open chest it burned on over the page, and looked like a campfire on the land behind. It is back by the bar once the menu is shut. Its place and its look are as they were.
 - **The Character page names your weapon once.** Under the worn pieces it said "Tin Broadsword in hand" a second time. A worn piece, or an empty place, is still named there.
 - **"In your satchel: 3" says "You carry 3" now**, at the smelter, the workbench, the anvil and Pip's shop. The satchel is the accessories' bag and nothing else since Darren's word of 24 December. For armour you break down it names the bars: "You carry 4 tin bars".
 
-**What is Claude's here:** the words "You carry".
+- **The Shale Wyrm is harder.** Darren, 23 December: *"remember I'd like it to be very hard in Tin, hard in copper and tricky in bronze"*, and *"Same with wyrm"*. On version 162 the AI player won every fight with it in copper and in bronze, so it was too kind. Rattlecrown is as he was.
+
+| The Shale Wyrm | Before | Now |
+| --- | --- | --- |
+| Its health | 1200 | 1350 |
+| Its head, in whole tin, copper, bronze | 25, 24, 23% of your health | 33, 31, 29% |
+| Its breach, the same | 26, 25, 24% | 34, 32, 31% |
+| The AI player's wins, tin, copper, bronze | 1, 3, 3 of 3 | 1 of 3, 3 of 6, 2 of 3 |
+
+No blow of it takes over a third of your health in whole bronze, alone or with two playing. How it moves and warns you is as it was. The lab's Shale Wyrm page has all three numbers.
+
+**What is Claude's here:** the words "You carry"; the Wyrm's three numbers.
 
 ## Version 164 in short: the smith's journal opens the role trees (26 December)
 
@@ -4129,7 +4140,7 @@ These are Claude's, and Darren can overturn any of them.
 
 **Armour does less, one bronze chest and legs (version 159).** Darren's: early armour must not take off nearly half of every hit, with about fifteen sets to come; one bronze chest and one pair of legs, the helms being the choice; no dodge from the legplates. The Overseer's (Claude's): the rule 50 / (50 + defence), tin 11%, copper 15%, bronze 19%, about 75 points and 60% at the very end, both bosses' hits at about seven tenths to match, and later biomes hitting harder. Claude's: a scale coat becomes a cuirass and studded leggings legplates in older saves.
 
-**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone.
+**What you wear and wield decides a boss (version 158).** Darren's: a boss very hard in tin, hard in copper and tricky in bronze, through armour and weapon damage, and the same for the Wyrm. The Overseer's (Claude's): copper 6 and bronze 7.25; armour that version 159 changed again; the Wyrm's 1200 health, 0.58 and 0.55 of your health before armour; iron left below bronze until its biome. Claude's: found grips and pommels giving what they gave. Rattlecrown is left alone. In version 165 the Wyrm's three numbers went up again (Claude's): 1350 health, 0.52 of your health for its head and 0.54 for its breach, before armour.
 
 **Hounds take turns (version 156).** Darren wants them to; that it is 1.5 s, and that the longest waiting goes first, are Claude's.
 
