@@ -114,7 +114,7 @@ const TEXTS := {"stone": "Rubble from digging. For stone walls and floors, the w
 	"anvil": "Put it on the bar and use it to stand it. It makes armour, tools and weapon parts from bars.",
 	"granite": "What a bronze pickaxe breaks granite into. For the Ironhide potion, at the brewing stand.",
 	"bottle": "Clear glass. Fill it at the water's edge or at a well: every potion is brewed in one.",
-	"hound_fang": "From a cliff hound. The waystone near their den is mended with them.",
+	"hound_fang": "Now and then from a cliff hound. The waystone near their den is mended with them.",
 	"wanderer_boots": "Worn on your feet, on the Character page. You walk 5% faster. Five feathers better them.",
 	"feathered_boots": "Worn on your feet, on the Character page. You walk 10% faster.",
 	"cache_map": "Pip marks where one lies buried, on everybody's map. Dig there with a shovel.",

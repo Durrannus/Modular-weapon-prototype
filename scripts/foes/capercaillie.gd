@@ -4,7 +4,7 @@ extends "res://scripts/foes/creature.gd"
 ## 142), or hit it, and it RUNS OFF FLAPPING, away from whoever is nearest, until nobody is within SAFE; there it stands, wary, and
 ## runs again if you come on. It never fights. (Claude's numbers.)
 
-static var HP := 10.0
+static var HP := 19.0  # (10 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 70.0             # strutting
 static var FLEE := 140.0             # running off (175 before version 142, faster than you walk: it only ran once hit)
 static var SHY := 220.0              # it runs when it sees you this near (version 142; only a blow set it off before)

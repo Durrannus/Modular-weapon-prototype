@@ -154,6 +154,7 @@ static var MEMORY_FOR := {"hound": 4, "slinger": 4, "goblin": 7, "scrap_brute": 
 ## What the wildlife leaves (version 85; Darren's list after version 50), for every player, like an elite's ore. Claude's
 ## numbers: one of each from a hare and a goat, two feathers from a ptarmigan.
 static var DROPS := {"rock_hare": {"hide_small": 1, "gut": 1, "meat": 1}, "goat": {"hide_large": 1, "goat_horn": 1, "meat": 2}, "ptarmigan": {"feather": 2}, "hound": {"hound_fang": 1}}
+static var FANG_CHANCE := 0.25     # how often a hound has a fang to leave (every one until 26 December 2026; Darren: "hound fangs too common i have 33"). An elite always has
 static var ELITE_MEMORY := 40
 static var ELITE_COINS_MIN := 5     # (15 to 30 until version 93: every coin number is about a third of what it was)
 static var ELITE_COINS_MAX := 10
@@ -738,6 +739,8 @@ func foe_died(e) -> void:
 		give(who, kind, ore, at, 0.1)
 		var left: Dictionary = DROPS.get(str(e.kind), {})
 		for item in left:
+			if item == "hound_fang" and not elite and Sim.chance() >= float(FANG_CHANCE):
+				continue
 			give(who, str(item), int(left[item]), at, 0.12)
 		if str(e.kind) == "rock_hare" and Sim.chance() < float(Brews.FOOT_CHANCE):
 			give(who, "hare_foot", 1, at, 0.12)      # (for the Swiftfoot potion: brews.gd)

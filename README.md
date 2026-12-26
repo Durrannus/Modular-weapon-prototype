@@ -593,6 +593,58 @@ Darren, 15 November: "can we make a lab so I can adjust numbers myself without h
 
 Which keys open it, which numbers are in it, their steps and limits, the spawner's details, and how the search works (its keys, the everyday words it understands) are Claude's choices, for Darren to change.
 
+## Darren's test of 165: the night, embers, tougher enemies, fangs, and Pip out loud (for version 166, 26 December)
+
+Darren, 26 December, playing: *"night attacks are too frequent happened every 30s or so"*, *"bats at night also took one hit, make them swoop at you random intervals"*, *"then ccircle you wehn not swooping"*, *"too many embers at night also the map is littered"*, *"night embers land inside objects like rocks"*, *"embers at night need to dissappear when the sun comes up"*, *"enemies are too easy, i one hit the sligers and nearly the wolfs"*, *"hound fangs too common i have 33"*, *"pip has no voice audio for freeing him"*. Then: *"fix theses"*. (His other notes are other builders'; they have sections of their own.)
+
+- **Two attacks a night, never two at once.** Hounds and bats each kept a clock of their own, so one or the other came about every 33 seconds. One clock serves both now: the first comes 25 to 50 seconds into the dark, and the next 70 seconds or more after the last one is over. They take turns, and dice say which begins.
+- **Night bats** have 19 health (it was 4), so that not even a common sledge you find kills one in a blow, and a small health bar. They go round you in a wide ring, all the same way, and each breaks out of it and through you when it suits it, 1 to 5.5 seconds after its last swoop. They stay 30 seconds (it was 22). The bats a shaman calls are as they were: one blow.
+- **Fewer embers, worth more**: one about every 45 seconds (it was 13), at most 3 near you and 8 on the land (7 and 40), 10 Memory each (6). The maps mark only those near you.
+- **They lie in plain sight.** A place was good enough if its tiles were free, but a boulder's picture is wider than what stops you, and a tree's crown hangs over the ground behind it: in three worlds one open tile in six had part of something's picture on it. Now nothing's picture may touch an ember at all.
+- **Gone before it gets light.** They used to stay until the dark counted as over, in the middle of dawn: 49 seconds after "Dawn" was on the screen, with most of the light back. Now they start to go out as dawn begins, and are gone in 4 seconds, before the first step of the light. None fall in a world that is opened at dawn.
+- **The land's ordinary enemies have more health**, and nothing else about them changed: no more of them, and no blow is harder.
+
+| | Now | It was |
+|---|---|---|
+| Pebble Slinger | 22 | 14 |
+| Cliff hound (war dog 1.3 times that) | 30 | 20 |
+| Goblin Warrior | 38 | 30 |
+| Goblin Shaman | 36 | 30 |
+| Scrap Brute | 100 | 75 |
+| Moor boar | 55 | 40 |
+| Peat badger | 25 | 18 |
+| Capercaillie | 19 | 10 |
+
+Ordinary blows to kill, plain weapon of that metal, no runes, no perks, no crits (the test bot's own check, with every made and found head; the enemy stands still):
+
+| | Slinger | Hound | Warrior | Shaman | Brute | Boar | Badger | Capercaillie |
+|---|---|---|---|---|---|---|---|---|
+| Tin sabre | 9 | 12 | 16 | 15 | 40 | 22 | 10 | 8 |
+| Tin broadsword | 7 | 9 | 11 | 10 | 28 | 16 | 7 | 6 |
+| Copper broadsword | 6 | 7 | 9 | 9 | 24 | 13 | 6 | 5 |
+| Bronze broadsword | 5 | 6 | 8 | 7 | 20 | 11 | 5 | 4 |
+| Tin shortbow | 7 | 10 | 12 | 11 | 31 | 17 | 8 | 6 |
+| Bronze shortbow | 5 | 7 | 8 | 8 | 21 | 12 | 6 | 4 |
+| Tin maul | 3 | 4 | 5 | 5 | 12 | 7 | 3 | 3 |
+| Tin warhammer | 2 | 3 | 4 | 4 | 9 | 5 | 3 | 2 |
+| Copper maul | 3 | 3 | 4 | 4 | 10 | 6 | 3 | 2 |
+| Bronze maul | 2 | 3 | 4 | 3 | 9 | 5 | 2 | 2 |
+| Bronze warhammer | 2 | 2 | 3 | 3 | 6 | 4 | 2 | 2 |
+| Tin apprentice | 8 | 11 | 14 | 13 | 36 | 20 | 9 | 7 |
+| Bronze apprentice | 6 | 8 | 10 | 9 | 25 | 14 | 7 | 5 |
+
+No common weapon up to bronze kills any of them in one ordinary blow (only a rare or epic sledge does that to a capercaillie). A crit still may.
+
+- **Bosses are no harder.** Rattlecrown, his three champions, every elite and the Shale Wyrm have the health they had, and so do the goblins he calls into his fight (`foe.gd` `CALLED_HP`; the wave is 178 health together, as before) and a hound that answers his white hound's howl. The three waves at the Fault's altar and the Scrapyard's rooms are ordinary enemies, and have the new health.
+- **About one hound in four has a fang**; an elite hound always does. What you hold stays yours.
+- **Pip's first words out of the cage are spoken**, in his own voice. They say "in that cage" now, where they said "in that pot": he has hung in a cage since the Roost was painted.
+
+**What is Claude's here** (also under "Choices made here that nobody has confirmed"): every number above; that an attack is counted from the end of the last one; that hounds and bats take turns; the bats' ring, all the same way round, and their health bar; that a shaman's bats still die to one blow; how much of an ember's surroundings is kept clear; that the embers go as dawn begins; the elite hound's sure fang.
+
+**In the lab:** "Night in the Highlands" (one clock for the attacks: how many, when, how far apart, hounds or bats switched off), "Embers at night", "Bat", every enemy's Health, "The Throne Room" (health in his fight), "What the wildlife leaves" (how often a hound has a fang).
+
+**How it is built.** `scripts/highlands/night_raids.gd` is the night's one clock, held by `night.gd` (`raids`), which it asks for a pack (`howl`) or a flock (`bats.come`). `ember_fall.gd` `clear(t)` asks the pictures, `_time()` says when they fall. `foe.gd` `own_hp`, `for_boss`. Checks: `tests/highlands_finds.gd` `only=night` (two hundred nights of the clock, the bats' ring), `tests/highlands_sparks.gd` `only=embers` and `only=sight` (asks the pixels of everything that stands there, in three worlds), `tests/highlands_foes.gd`, `highlands_crown.gd`, `highlands_loot.gd`, `highlands_folk.gd`.
+
 ## Tidying the code after its review (for version 166, 26 December)
 
 Darren, 26 December, to the first three steps of the code review (https://claude.ai/artifact/KoC76CvWQ2DBe29Mnwfiec): *"ok go"*.
@@ -1616,7 +1668,7 @@ Checks: `tests/highlands_crafting.gd` ("only=" runs one part).
 
 - **The boosts belong to that world's forge**, as Twice and the chosen runes do (Darren, 15 December: *"It's forge unlocks so need an upgraded forge"*). Whoever joins later may choose as many as have been handed in. The Character page says how many you have.
 
-**Embers at night.** Every night, now and then, an ember drifts down onto the open moor in sight of you. It lies there glowing, lights the grass round it softly, and is marked on the maps. Walk over it: 6 Memory for everybody. At dawn the ones left go out. They no longer all fall at once at dusk, and nothing makes an Ember heart any more (the Bible dropped it: a lasting boost is a Forge Spark's now). **A character that made some keeps their health.** A rockslide can come on the same night.
+(Version 166 changed how often they fall, how many, their Memory and when they go: "Darren's test of 165".) **Embers at night.** Every night, now and then, an ember drifts down onto the open moor in sight of you. It lies there glowing, lights the grass round it softly, and is marked on the maps. Walk over it: 6 Memory for everybody. At dawn the ones left go out. They no longer all fall at once at dusk, and nothing makes an Ember heart any more (the Bible dropped it: a lasting boost is a Forge Spark's now). **A character that made some keeps their health.** A rockslide can come on the same night.
 
 **Two small things seen while taking pictures.** In the lists at the stations, in Pip's shop, at the forge and in the waystones' list, the row you are on has the same pale gold frame as every other screen (it was a glowing orange one; orange is for legendary things). And a long reason at a station ("You need 1 bottle of water (you have 0)") no longer runs off its page.
 
@@ -3481,7 +3533,7 @@ From Darren's picks on 28 November: "rockslide and emberfall is good so add day 
   - The land's enemies see and hear you **half as far again** (a hound that sees 300 sees 450), so a group wakes sooner and more of them come.
   - Their blows hit **a quarter harder**.
   - **The moor's creatures turn.** By day a boar or a badger leaves you alone until you hit it. In the dark it comes at whoever it sees, like a hound (a capercaillie still only runs).
-  - **Hunting packs.** About 20 seconds into the dark, and then about every 75 seconds while it lasts, a pack of three hounds picks up the squad's scent. You hear a howl and read "A howl: hounds are hunting you", and three seconds later they come running from out of sight, already hunting whoever stands farthest out. One pack at a time, two or three a night. They never come into the safe hills round the cave, inside the Scrapyard's walls or into a boss fight. Get far enough away and they give up; once nobody can see them, they slip away. When the dark is over they go as soon as they stop hunting.
+  - **Hunting packs** (version 166: one clock for them and the bats, two attacks a night; "Darren's test of 165"). About 20 seconds into the dark, and then about every 75 seconds while it lasts, a pack of three hounds picks up the squad's scent. You hear a howl and read "A howl: hounds are hunting you", and three seconds later they come running from out of sight, already hunting whoever stands farthest out. One pack at a time, two or three a night. They never come into the safe hills round the cave, inside the Scrapyard's walls or into a boss fight. Get far enough away and they give up; once nobody can see them, they slip away. When the dark is over they go as soon as they stop hunting.
   - **The dark pays:** every kill in it gives **half as much Memory again** (a hound gives 6 in place of 4).
   - **Under a roof nothing changes.** The Scrapyard's rooms and Rattlecrown's fight are as they are by day.
 - **The lab**, on its Highlands page: a new group, "Night in the Highlands", has how far enemies see, how hard they hit, the Memory a kill in the dark gives, when the first hunting pack comes, how often the next ones come (0 for none) and how many hounds are in a pack. The length of a day is still in "Light in the Highlands".
@@ -4153,6 +4205,8 @@ So **each level now costs 300 more than the one before** (it was 100), and level
 ### Choices made here that nobody has confirmed
 
 These are Claude's, and Darren can overturn any of them.
+
+**The night, embers, tougher enemies, fangs (version 166).** Darren's: fewer night attacks; bats that take more than one hit, circle and swoop at random times; fewer embers, never inside things, gone by sunrise; ordinary enemies that are not so easy; fewer fangs; Pip's voice. Claude's: two attacks a night, 70 seconds or more from the end of one to the next, hounds and bats in turn; night bats 19 health, a ring of 125, 1 to 5.5 seconds between swoops, 30 seconds in all; a shaman's bats as they were; an ember every 45 seconds, 3 near you, 8 on the land, 10 Memory, gone as dawn begins; every health in the table (slinger 22, hound 30, warrior 38, shaman 36, brute 100, boar 55, badger 25, capercaillie 19); Rattlecrown's wave as it was, the Fault's waves with the new health; a fang from one hound in four, always from an elite.
 
 **Tidying the code after its review (version 166).** Darren's: the go for the review's first three steps. Claude's: that a burn's time runs on while Rattlecrown cannot be hurt (it is not kept for later); the same for the cave's burrower under the ground; and that the Shale Wyrm goes on burning under the ground, as its fight was measured with it.
 

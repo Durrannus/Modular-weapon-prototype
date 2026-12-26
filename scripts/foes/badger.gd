@@ -5,7 +5,7 @@ extends "res://scripts/foes/creature.gd"
 ## DIGS IN and is gone, leaving a heap of soil: no Memory for it, and it is back home later like any other (finish
 ## it while it digs and it is yours). (Claude's numbers.)
 
-static var HP := 18.0
+static var HP := 25.0  # (18 until 26 December 2026; Darren: "enemies are too easy")
 static var SPEED := 105.0
 static var BITE := 7.0
 static var BITE_WINDUP := 0.35       # its jaw open before it bites (the warning)

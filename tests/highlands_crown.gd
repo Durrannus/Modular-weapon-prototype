@@ -1032,6 +1032,9 @@ func _fight() -> void:
 	n = await _wait(func(): return crown.wave_out.size() == Crown.WAVE.size(), 400)
 	var wave_kinds: Array = crown.wave_out.map(func(e): return str(e.kind))
 	_check(n >= 0 and wave_kinds.count("goblin") == 4 and wave_kinds.count("slinger") == 2 and wave_kinds.count("shaman") == 1 and crown.wave_out.all(func(e): return e.summoned), "four goblins, two slingers and a shaman come through them (%s)" % str(wave_kinds))
+	# (The land's own went up on 26 December; his fight is not to get harder by it.)
+	var whole: float = crown.wave_out.reduce(func(sum, e): return sum + e.max_hp, 0.0)
+	_check(is_equal_approx(whole, 178.0) and crown.wave_out.all(func(e): return e.for_boss), "together they have the health his fight was made with (%.0f)" % whole)
 	n = await _wait(func(): return not crown.doors[0].visible, 200)
 	_check(n >= 0, "and the doors shut behind them")
 	n = await _wait(func(): return boss.mode == "pound", 1500)
@@ -1176,7 +1179,6 @@ func _fight() -> void:
 	await _leave(g)
 
 
-## The open floor of his room farthest from him.
 ## A fight begun from the lab, with him on his feet and hurtable: [the game, him].
 func _on_his_feet() -> Array:
 	var g = _game(424242)
@@ -1263,6 +1265,7 @@ func _left() -> void:
 	await _leave(g)
 
 
+## The open floor of his room farthest from him.
 func _far_from(boss) -> Vector2:
 	var r: Rect2 = (boss.room as Rect2).grow(-70.0)
 	var best: Vector2 = boss.global_position
@@ -1433,6 +1436,7 @@ func _two_players() -> void:
 	boss.hp = boss.max_hp * 0.45
 	await _wait(func(): return crown.wave_out.size() == Crown.WAVE.size(), 1500)
 	var plain = Make.make("goblin")
+	plain.for_boss = true
 	root.add_child(plain)
 	var gob: Array = crown.wave_out.filter(func(e): return str(e.kind) == "goblin")
 	_check(crown.wave_out.size() == Crown.WAVE.size() and not gob.is_empty() and absf(gob[0].max_hp - plain.max_hp * (1.0 + Crown.WAVE_HP)) < 0.01, "the wave is the same size, each with a little more health (%.0f against %.0f)" % [gob[0].max_hp if not gob.is_empty() else 0.0, plain.max_hp])

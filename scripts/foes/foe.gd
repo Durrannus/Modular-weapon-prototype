@@ -66,6 +66,18 @@ var pack = null                # the group it belongs to, or null (the test aren
 var home := Vector2.INF        # where it stands when nothing is happening
 var nav = null                 # the way round the rock, where there is a map
 var warded := 0.0              # seconds of a ward left: nothing hurts it
+## WHAT RATTLECROWN CALLS INTO HIS FIGHT (his wave, and a hound that answers his champion's howl) keeps the health it had
+## before 26 December 2026, when Darren found the land's ordinary enemies too easy and their health went up: his fight is
+## as hard as it was. (His three champions are elites; an elite's health did not change.)
+static var CALLED_HP := {"goblin": 30.0, "slinger": 14.0, "shaman": 30.0, "hound": 20.0}
+var for_boss := false          # one of those (crown.gd sets it before it is on the land)
+
+
+## Its health: its kind's `hp`, or CALLED_HP's if it fights for Rattlecrown.
+func own_hp(hp_of_kind: float) -> float:
+	return float(CALLED_HP.get(kind, hp_of_kind)) if for_boss else hp_of_kind
+
+
 var summoned := false          # it came in the middle of a fight (a bat, a hound that answered a howl), and goes when the fight is over
 var mode := "idle"
 var mode_t := 0.0

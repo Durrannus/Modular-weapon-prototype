@@ -357,6 +357,7 @@ func call_in(by, kind: String):
 	e.pack = by.pack
 	e.nav = nav
 	e.summoned = true
+	e.for_boss = by.for_boss             # (Rattlecrown's white hound howls too)
 	e.home = by.home
 	e.position = at
 	world.add_child(e)

@@ -5,7 +5,7 @@ extends "res://scripts/foes/creature.gd"
 ## not stop for blows while it paws. Missing, it stands a moment to gather itself; charging into rock, it
 ## stands dazed for longer. (Claude's numbers.)
 
-static var HP := 40.0
+static var HP := 55.0  # (40 until 26 December 2026; Darren: "enemies are too easy")
 static var TROT := 95.0              # going after you
 static var GORE := 12.0              # what its charge does
 static var WINDUP := 0.6             # pawing the ground before it charges (the warning)
