@@ -173,6 +173,7 @@ static func test_weapons() -> Array:
 				var id := SwingBuild.found_id(base, pick[0], pick[1], 0)
 				out.append({"name": "%s (found %s)" % [str(b["name"]), pick[0]], "kind": kind, "source": "found", "metal": pick[1],
 					"data": _whole(kind, id, pick[1], "", rune[kind])})
+		out.append_array(_found_wholes(kind, rune[kind]))
 		for u in SwingBuild.UNIQUE_PARTS:
 			SwingBuild.know(u)
 			if SwingBuild.heads_of(kind).has(u):
@@ -181,6 +182,34 @@ static func test_weapons() -> Array:
 			elif SwingBuild.ranged(kind) and SwingBuild.shots_of(kind).has(u):
 				out.append({"name": _shape_name(u) + " (unique) on a bronze head", "kind": kind, "source": "unique", "metal": "bronze",
 					"data": _whole(kind, SwingBuild.made_head(kind, "bronze", SwingBuild.CRAFT_HEADS[kind][0]), "bronze", u, rune[kind])})
+	return out
+
+
+## Whole found weapons (head, grip and pommel all found, bronze): "rare mid" (roll 0) and "epic high" (roll +10, the head
+## of Might, the grip of Haste, the pommel of Fury), the grip the fast lean and the pommel crit, for each head base.
+static func _found_wholes(kind: String, rune: String) -> Array:
+	var grip := {"sword": "cliffbone_grip", "hammer": "goathorn_haft", "bow": "ptarmigan_grip", "staff": "goathorn_shaft"}
+	var butt := {"sword": "slingstone_pommel", "hammer": "boulder_weight", "bow": "twisted_sinew", "staff": "ptarmigan_cap"}
+	var out: Array = []
+	for base in SwingBuild.BASE_ORDER:
+		var bb: Dictionary = SwingBuild.BASES[base]
+		if str(bb["kind"]) != kind or str(bb["part"]) != "head":
+			continue
+		for pick in [["rare", 0, "", "", "", "rare mid"], ["epic", 10, "damage", "quickened", "crit_damage", "epic high"]]:
+			var h := SwingBuild.found_id(base, pick[0], "bronze", pick[1], pick[2])
+			var g := SwingBuild.found_id(grip[kind], pick[0], "bronze", pick[1], pick[3])
+			var u := SwingBuild.found_id(butt[kind], pick[0], "bronze", pick[1], pick[4])
+			for id in [h, g, u]:
+				SwingBuild.know(id)
+			var seats := int(SwingBuild.grip_part(g)["slots"]) + int(SwingBuild.head_part(h)["slots"])
+			var line: Array = [rune]
+			for n in seats - 1:
+				line.append("")
+			var data: Array = [h, g, u, line]
+			if SwingBuild.ranged(kind):
+				data.append(SwingBuild.made_shot(kind, "bronze", "plain" if kind == "bow" else "point"))
+			out.append({"name": "%s (%s)" % [str(bb["name"]), pick[5]], "kind": kind, "source": "found", "metal": "bronze",
+				"data": data})
 	return out
 
 

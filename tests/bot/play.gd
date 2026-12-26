@@ -1784,12 +1784,32 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 	var phases := {}               # phase -> seconds it began
 	var t0 := game_seconds
 	var bd := {"hp": -1.0, "dealt": 0.0}   # the damage that landed on HIM (not his champions or waves)
+	# His dizzy after a spin (planning, 26 Dec: does the bot walk in and hit then?): how many, seconds, what landed in them,
+	# how many had a blow land, and how near the player came in each (px, from his feet to the player's).
+	var dz := {"times": 0, "seconds": 0.0, "dealt": 0.0, "hit_in": 0, "near": [], "was": false, "this": 0.0, "close": INF}
 	var tick := func() -> bool:
 		var bb = g.crown.get("boss")
 		if bb != null and is_instance_valid(bb):
+			var dizzy: bool = str(bb.get("mode")) == "dizzy"
+			var landed := 0.0
 			if float(bd["hp"]) >= 0.0 and float(bb.hp) < float(bd["hp"]):
-				bd["dealt"] = float(bd["dealt"]) + float(bd["hp"]) - float(bb.hp)
+				landed = float(bd["hp"]) - float(bb.hp)
+				bd["dealt"] = float(bd["dealt"]) + landed
 			bd["hp"] = float(bb.hp)
+			if dizzy:
+				if not dz["was"]:
+					dz["times"] = int(dz["times"]) + 1
+					dz["this"] = 0.0
+					dz["close"] = INF
+				dz["seconds"] = float(dz["seconds"]) + 1.0 / 60.0
+				dz["dealt"] = float(dz["dealt"]) + landed
+				dz["this"] = float(dz["this"]) + landed
+				dz["close"] = minf(float(dz["close"]), _player().global_position.distance_to(bb.global_position))
+			elif dz["was"]:
+				if float(dz["this"]) > 0.0:
+					dz["hit_in"] = int(dz["hit_in"]) + 1
+				dz["near"].append(snappedf(float(dz["close"]), 1.0))
+			dz["was"] = dizzy
 		var st: Dictionary = dbg.boss_state()
 		var ph := int(st.get("phase", 0))
 		if ph > 0 and not phases.has(ph):
@@ -1814,6 +1834,11 @@ func _boss(topped: bool, weapon := "sword", build := {}) -> void:
 	r["by_phase"] = by_phase
 	r["weapon"] = weapon
 	r["boss_dealt"] = bd["dealt"]
+	dz.erase("was")
+	dz.erase("this")
+	dz.erase("close")
+	r["dizzy"] = dz
+	_note("his dizzy: %d time(s), %.1f s in all, %.0f of his health taken then, a blow landed in %d of them; nearest the player came in each: %s" % [dz["times"], dz["seconds"], dz["dealt"], dz["hit_in"], str(dz["near"])])
 	r["damage"] = float(_player().weapon.get("damage", 0.0))
 	if not build.is_empty():
 		r["build"] = build["name"]
