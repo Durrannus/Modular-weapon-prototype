@@ -139,6 +139,14 @@ func _put(pack: Pack, i: int, k: int, at: Vector2) -> void:
 	e.died.connect(_on_died.bind(i, k))
 
 
+## One of a group that was taken off the land for a while (den_hunt.gd's leader) is in it again, here; home is its own spot.
+func put_back(i: int, k: int, at: Vector2) -> void:
+	var pack: Pack = packs[i]
+	var spots := _spots(pack, (pack.plan["members"] as Array).size())
+	_put(pack, i, k, at)
+	pack.members[-1].home = spots[k % spots.size()]
+
+
 ## Never two on the very same spot: two bodies in one place push each other the same way for ever, through
 ## anything. A spot somebody already stands on is left by a few steps (still inside its tile).
 const STEPS_ASIDE := [Vector2.ZERO, Vector2(10, 10), Vector2(-10, 10), Vector2(10, -10), Vector2(-10, -10), Vector2(0, 12), Vector2(12, 0), Vector2(0, -12), Vector2(-12, 0)]

@@ -10,9 +10,12 @@ extends "res://scripts/highlands/place.gd"
 ##     with all the health she has left. Killed once, she comes back in her lair as the rest do and hunts nobody.
 ##   - If everybody leaves her or falls, she is gone, and tries again the next time.
 ##
-## She is never lost to anybody: the one who strikes is a hound of her own group's looks and not the one in the lair, who
-## is there all along and carries the Warhorn's mouthpiece. Nobody can meet both: until the hunt is over the lair's group
-## minds only who comes into the lair itself (`_hush_lair`), and whoever does ends the hunt out here.
+## She is never lost to anybody: the one who strikes is a hound of her own group's looks, and the one with the Warhorn's
+## mouthpiece belongs to the lair. Nobody ever sees two of her: while she is out here her place in the lair is empty, and
+## the moment she is gone from here the leader is back in it (`_only_one`, which asks every tick what is so and remembers
+## nothing, so no way out of the Den can lose her). As soon as somebody's screen could show her bed (`_bed_shows`) she
+## breaks off, which is no strike (but what it cost her counts in the next), and runs home for all to see. Until the hunt is over the lair's group minds only who
+## comes into the lair itself (`_hush_lair`).
 ##
 ## THE PRINTS ARE STAND-INS (art/den/rooms.png).
 
@@ -23,14 +26,16 @@ const Sounds := preload("res://scripts/sounds.gd")
 
 ## The lab's.
 static var SHARE := 0.25             # how much of her health a strike costs her before she slips off
-static var MORE := 2.0               # her health out here is so many times what it is in her lair: how long a strike lasts
+static var MORE := 3.0               # her health out here is so many times what it is in her lair: how long a strike lasts
 static var WARN := 1.3               # seconds from her howl until she comes
 
 const KEY := -7001                   # her own group's number among the land's (foes.gd; night.gd's are small ones below 0)
 const PIECE := "horn_mouthpiece"
 const FROM := [6, 13]                # how many steps off she comes from, at least and at most
 const AGAIN := 12.0                  # seconds before she tries again, when they got away from her
-const ENOUGH := 14                   # tiles: a place with room for it
+const ENOUGH := 14                   # tiles: a place with room for it (11 where her bed would be in sight from the others)
+const VIEW := Vector2(1024, 576)     # world units: everybody's screen, whatever the camera does (camera_rig.gd)
+const BESIDE := 64.0                 # world units: her bed is about to come into view this far off the screen
 const PLACES := ["hall", "larder", "wall", "grotto", "camp"]      # (never the sleepers', the pool or the pup's)
 
 const SAYS := {
@@ -45,9 +50,12 @@ var at: Array = []                   # the places she strikes in, one after the 
 var stage := 0                       # how many of them are behind her
 var done := false                    # she has been killed in this world
 var she                              # hunted.gd, or null
+var kept := 1.0                      # the share of her health she ran home with from a strike that was broken off: hers until everybody has left the Den
 var wait := -1.0                     # above 0: she has howled, and comes in so long
 var rest := 0.0                      # seconds before she tries (again)
 var _from := Vector2.ZERO
+var _ended := Vector2.INF            # where she was when she was last taken off the land out here, and which way she looked
+var _way := Vector2.DOWN
 var _trails: Array = []              # one for each strike: its nodes
 var _settling := false               # her pack was woken while she is out here, and lies down again
 var clock := 0.0
@@ -67,19 +75,41 @@ func setup(plan_: Dictionary) -> void:
 	_show()
 
 
-## Where she strikes: first in the hall, then in the larder; where there is none, in the place nearest her lair of those left. [] on a land where the leader has no lair of her own to run to.
+## Where she strikes: first in the hall, then in the larder; where there is none, in the place nearest her lair of those
+## left. A place from half of which her bed could be seen is passed over while there are two others. [] on a land where
+## the leader has no lair of her own to run to.
 static func places(plan_: Dictionary) -> Array:
 	if not (plan_["maze"]["places"] as Dictionary).has("lair"):
 		return []
 	var fit := PLACES.filter(func(n): return plan_["rooms"].has(n) and (plan_["rooms"][n] as Array).size() >= ENOUGH)
+	var lair := DenThings.middle(plan_["rooms"]["lair"])
+	var hidden := fit.filter(func(n): return _seen_from(plan_["rooms"][n], lair) < 0.5)
+	if hidden.size() == 1:
+		hidden = PLACES.filter(func(n): return plan_["rooms"].has(n) and (plan_["rooms"][n] as Array).size() >= 11 and _seen_from(plan_["rooms"][n], lair) < 0.5)
+	if hidden.size() >= 2:
+		fit = hidden
 	if fit.size() < 2:
 		return fit
-	var lair := DenThings.middle(plan_["rooms"]["lair"])
+	if fit[0] != "hall":
+		fit.sort_custom(func(a, b): return DenThings.middle(plan_["rooms"][a]).distance_to(lair) > DenThings.middle(plan_["rooms"][b]).distance_to(lair))
+		return [fit[0], fit[-1]]
 	if fit.has("larder"):
-		return [fit[0], "larder"] if fit[0] != "larder" else [fit[0], fit[1]]
+		return ["hall", "larder"]
 	var left := fit.slice(1)
 	left.sort_custom(func(a, b): return DenThings.middle(plan_["rooms"][a]).distance_to(lair) < DenThings.middle(plan_["rooms"][b]).distance_to(lair))
 	return [fit[0], left[0]]
+
+
+## The share of a place's tiles from which her bed could be on the screen.
+static func _seen_from(tiles: Array, lair: Vector2) -> float:
+	var n := tiles.filter(func(t): return _on_screen((Vector2(t) + Vector2(0.5, 0.5)) * TILE, lair * TILE)).size()
+	return float(n) / float(maxi(tiles.size(), 1))
+
+
+## Could a screen with its middle here show what lies there, or is it about to?
+static func _on_screen(middle_: Vector2, there: Vector2) -> bool:
+	var off := (there - middle_).abs()
+	return off.x < VIEW.x * 0.5 + BESIDE and off.y < VIEW.y * 0.5 + BESIDE
 
 
 func middle(name: String) -> Vector2:
@@ -148,9 +178,15 @@ func tick(delta: float) -> void:
 	_hush_lair()
 	if she != null:
 		_tick_her()
-		return
+	else:
+		_wait_for_them(delta)
+	_only_one()
+
+
+## She is in her lair: is there anybody to go for?
+func _wait_for_them(delta: float) -> void:
 	rest = maxf(rest - delta, 0.0)
-	if over() or not _foes().on or _lair_busy():
+	if over() or not _foes().on or _lair_busy() or _bed_shows():
 		wait = -1.0
 		return
 	if wait > 0.0:
@@ -182,6 +218,18 @@ func _lair_busy() -> bool:
 func _in_lair() -> bool:
 	var bed := _bed()
 	return players.any(func(p): return is_instance_valid(p) and bed.has_point(p.global_position))
+
+
+## Could her bed be on somebody's screen, or is it about to be? Whoever is down still sees; two who share one screen
+## have its middle between them.
+func _bed_shows() -> bool:
+	var bed := middle("lair")
+	var here: Array = players.filter(func(p): return is_instance_valid(p)).map(func(p): return p.global_position)
+	if here.size() > 1:
+		var between: Vector2 = here.reduce(func(sum, at_): return sum + at_, Vector2.ZERO) / float(here.size())
+		if here.all(func(at_): return (at_ - between).abs().x < VIEW.x * 0.5 and (at_ - between).abs().y < VIEW.y * 0.5):
+			here.append(between)
+	return here.any(func(at_): return _on_screen(at_, bed))
 
 
 ## The lair's ground, and a tile round it.
@@ -250,7 +298,7 @@ func _strike() -> void:
 	world.add_child(she)
 	she.max_hp *= maxf(float(MORE), 0.1)
 	she.hp = she.max_hp * health_left()
-	she.least = she.max_hp * maxf(health_left() - float(SHARE), 0.02)
+	she.least = she.max_hp * maxf(_at_most() - float(SHARE), 0.02)
 	she.slipped.connect(_slipped)
 	pack.members.append(she)
 	foes.packs[KEY] = pack
@@ -259,7 +307,12 @@ func _strike() -> void:
 
 ## The share of her health she has in her next fight.
 func health_left() -> float:
-	return clampf(1.0 - float(SHARE) * float(stage), 0.1, 1.0) if not done else 1.0
+	return minf(_at_most(), kept) if not done else 1.0
+
+
+## What the strikes have left her.
+func _at_most() -> float:
+	return clampf(1.0 - float(SHARE) * float(stage), 0.1, 1.0)
 
 
 func _slipped() -> void:
@@ -274,17 +327,47 @@ func _tick_her() -> void:
 		she = null
 		return
 	var pack = she.pack
-	if not she.fleeing and _in_lair():
-		rest = AGAIN
-		she.leave()                      # (she is in there, and nobody sees two of her)
-		return
+	she.watched = _bed_shows()
+	if she.watched and not she.homing:
+		if not she.fleeing:
+			rest = AGAIN
+			kept = she.hp / she.max_hp
+		she.go_home(middle("lair"))
 	if (she.fleeing and she.gone) or (not she.fleeing and not pack.alert):
 		if not she.fleeing:
 			rest = AGAIN
+			kept = 1.0
 		pack.members.clear()
 		_foes().packs.erase(KEY)
+		_ended = she.global_position
+		_way = she.facing
 		she.queue_free()
 		she = null
+
+
+## While she is out here the leader's place in the lair is empty; when she is not, the leader is in it, unless she has been
+## killed there. Whoever ran in stands where she ended, and otherwise she lies in the middle, where nobody can see her.
+func _only_one() -> void:
+	var pack = _lair_pack()
+	var k := leader()
+	if pack == null or k < 0:
+		return                           # (her group is not on the land; it comes with all of its own)
+	var hers: Array = pack.members.filter(func(e): return is_instance_valid(e) and int(e.get_meta("member", -1)) == k)
+	if she != null:
+		for e in hers:
+			pack.members.erase(e)
+			e.queue_free()
+		return
+	var deep := int(den.groups["deep"])
+	if not hers.is_empty() or (_foes().fallen.get(deep, {}) as Dictionary).has(k):
+		return
+	var ran_in: bool = (plan["rooms"]["lair"] as Array).has(_tile(_ended))
+	_foes().put_back(deep, k, _ended if ran_in else middle("lair"))
+	var e = pack.members[-1]
+	e.hp = e.max_hp * health_left()
+	if ran_in:
+		e.facing = _way
+	_ended = Vector2.INF
 
 
 ## The one in the lair: she has only the health the strikes have left her, until she has been killed once.
@@ -298,7 +381,9 @@ func _watch_lair() -> void:
 		den.save()
 		return
 	var pack = _lair_pack()
-	if pack == null or stage == 0:
+	if kept < 1.0 and (pack == null or not players.any(func(p): return is_instance_valid(p) and den.in_tunnels(p.global_position))):
+		kept = 1.0                       # (nobody is in the Den: she licks her wounds, but not what the strikes cost her)
+	if pack == null or health_left() >= 1.0:
 		return
 	for e in pack.members:
 		if is_instance_valid(e) and not e.dead and e.has_meta("horn"):
@@ -342,4 +427,4 @@ func set_data(d) -> void:
 
 ## Online: what must be the same on both computers (asked by den.gd).
 func net_state() -> Array:
-	return [stage, done, wait, rest, she != null, she.hp if she != null else 0.0, she.global_position if she != null else Vector2.ZERO]
+	return [stage, done, wait, rest, kept, she != null, she.hp if she != null else 0.0, she.global_position if she != null else Vector2.ZERO]

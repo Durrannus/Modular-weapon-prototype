@@ -299,6 +299,7 @@ func _walk_to(to: Vector2, near := 10.0, limit := 900) -> bool:
 		return false
 	way.append(to)
 	var k := 1
+	var furthest := 1
 	var best := INF
 	var since := 0
 	var ticks := 0
@@ -312,6 +313,8 @@ func _walk_to(to: Vector2, near := 10.0, limit := 900) -> bool:
 			return true
 		while k < way.size() - 1 and at.distance_to(way[k]) < 12.0:
 			k += 1
+			since = 0 if k > furthest else since       # (further along, though a winding way may lead off for a while)
+			furthest = maxi(k, furthest)
 		if at.distance_to(to) < best - 4.0:
 			best = at.distance_to(to)
 			since = 0
@@ -325,6 +328,7 @@ func _walk_to(to: Vector2, near := 10.0, limit := 900) -> bool:
 				return false
 			way.append(to)
 			k = 1
+			furthest = way.size()
 		if since > 500:
 			return false
 		session.local.move = (way[k] - at).normalized()
@@ -1406,12 +1410,16 @@ func _maze() -> void:
 	await _rest(30)
 	var den = g.den
 	var hunt = den.hunt
-	await _go(den.mouth_foot() + Vector2(me * 48.0 - 24.0, 90.0))
+	var nav = g.foes.nav                 # (never into the rock beside a narrow mouth)
+	await _go(Nav.middle_of(nav.nearest_free(Nav.tile_of(den.mouth_foot() + Vector2(me * 48.0 - 24.0, 90.0)))) - Vector2(0, 14))
 	await _weapon()
 	await _clear(func(): return false, 60 * 8)
 	for n in hunt.at.size():
-		await _to(hunt.middle(hunt.at[n]) + Vector2(me * 40.0 - 20.0, 30.0), "where it strikes: " + hunt.at[n])
-		var off: bool = await _clear(func(): return hunt.stage > n and hunt.she == null, 60 * 60)
+		var off := false
+		for tries in 4:                  # (whoever gets in sight of its bed in the fight sends it home, and it comes again)
+			if not off and not over and hunt.stage <= n:
+				await _to(_where_it_strikes(hunt.at[n]) + Vector2(me * 24.0 - 12.0, 0.0), "where it strikes: " + hunt.at[n])
+			off = await _clear(func(): return hunt.stage > n and hunt.she == null, 60 * 25, 420.0)
 		_count(("struck at in the " if off else "did not get rid of it in the ") + hunt.at[n])
 	if me == 0:
 		await _to(_mid(den.plan["things"]["collar"]), "the ice", 12.0)
@@ -1453,6 +1461,18 @@ func _maze() -> void:
 	_report(bad.is_empty() and through.size() == g.players.size())
 
 
+## The tile nearest the middle of a place from which the leader's bed is out of sight: in sight of it, it strikes at nobody.
+func _where_it_strikes(name: String) -> Vector2:
+	var hunt = g.den.hunt
+	var out := Vector2.INF
+	for t: Vector2i in g.den.plan["rooms"][name]:
+		var at := _mid(t)
+		if g.foes.nav.is_free(t) and not hunt._on_screen(at + Vector2(0, 40), hunt.middle("lair")) and not hunt._on_screen(at - Vector2(0, 40), hunt.middle("lair")) \
+				and at.distance_to(hunt.middle(name)) < out.distance_to(hunt.middle(name)):
+			out = at
+	return out if out != Vector2.INF else hunt.middle(name)
+
+
 func _mid(t: Vector2i) -> Vector2:
 	return (Vector2(t) + Vector2(0.5, 0.5)) * TILE - Vector2(0, 14)
 
@@ -1465,6 +1485,7 @@ func _to(goal: Vector2, what: String, near := 28.0) -> bool:
 			return true
 		await _clear(func(): return false, 60 * 5)
 	_count("did not get there: " + what)
+	print("did not get there: %s, at %s; he stands at %s, %d enemies near" % [what, goal, _me().global_position, g.foes.all().filter(func(e): return e.global_position.distance_to(_me().global_position) < 400.0).size()])
 	return false
 
 

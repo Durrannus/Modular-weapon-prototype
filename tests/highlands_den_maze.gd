@@ -1,7 +1,7 @@
 extends SceneTree
 ## The small maze inside the Hound Den and what there is to do in it (den_maze.gd, den_things.gd, den_rooms.gd, den_hunt.gd;
 ## version 167). The way in, Nib and the caches are highlands_den.gd's. Run it like the other checks (CLAUDE.md), or one
-## part with `-- only=plans|apart|look|ice|sleepers|snow|things|hunt|near|left|two|saved`.
+## part with `-- only=plans|apart|look|ice|sleepers|snow|things|hunt|near|one|left|two|saved`.
 
 const PlayerInput := preload("res://scripts/player_input.gd")
 const Highlands := preload("res://scripts/highlands/highlands.gd")
@@ -103,7 +103,7 @@ func _prompt(g, text: String, i := 0) -> bool:
 
 func _run() -> void:
 	await _frames(2)
-	for part in [["plans", _plans], ["apart", _apart], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["near", _near_her], ["left", _left], ["two", _two], ["saved", _saved]]:
+	for part in [["plans", _plans], ["apart", _apart], ["look", _look], ["ice", _ice], ["sleepers", _sleepers], ["snow", _snow], ["things", _things], ["hunt", _hunt], ["near", _near_her], ["one", _one], ["left", _left], ["two", _two], ["saved", _saved]]:
 		if only in ["", part[0]]:
 			await part[1].call()
 	print("%s  the Hound Den's maze: %d checks, %d failed" % ["PASS" if fails == 0 else "FAIL", checks, fails])
@@ -590,6 +590,8 @@ func _come(g, name: String, i := 0) -> bool:
 	var feet: Vector2 = g.den.hunt.middle(name) + Vector2(0, 40)
 	if not (g.den_plan["rooms"][name] as Array).has(Vector2i((feet / TILE).floor())):
 		feet.y -= 40.0                   # (a low one: the camp)
+	if Hunt._on_screen(feet, g.den.hunt.middle("lair")):
+		return await _come_unseen(g, name, i)
 	_stand(g.players[i], feet)
 	return await _until(func(): return g.den.hunt.she != null, 240) >= 0
 
@@ -689,6 +691,171 @@ func _nearest_to(tiles: Array, at: Vector2) -> Vector2i:
 		if Vector2(t).distance_to(at) < Vector2(best).distance_to(at):
 			best = t
 	return best
+
+
+## Every white leader there is on the land: the one that hunts, and the one in the lair.
+func _leaders(g) -> Array:
+	var out := get_nodes_in_group("enemies").filter(func(e): return e.has_meta("horn") and not e.dead and not e.is_queued_for_deletion() and e.pack == g.den.hunt._lair_pack())
+	if is_instance_valid(g.den.hunt.she) and not g.den.hunt.she.is_queued_for_deletion():
+		out.append(g.den.hunt.she)
+	return out
+
+
+## Walks somebody at a player's pace, or stands them still (`way` empty), until `done` or for so many ticks. What was
+## wrong on the way, in words: two leaders at once, or one that was suddenly on somebody's screen, or off it.
+func _watch_her(g, i: int, way: PackedVector2Array, done: Callable, most: int) -> String:
+	var bad := ""
+	var last = null                      # where the one on the screen was, if there was one
+	var k := 1                           # (the first is where they stand)
+	for tick in most:
+		if done.call():
+			break
+		if k < way.size():
+			var p = g.players[i]
+			var feet: Vector2 = p.global_position + Vector2(0, 14)
+			p.input.move = (way[k] - feet).normalized()
+			k += int(feet.distance_to(way[k]) < 14.0)
+		await physics_frame
+		var all := _leaders(g)
+		if all.size() > 1 and not bad.contains("two"):
+			bad += " two of her %.0f and %.0f away;" % [all[0].global_position.distance_to(g.players[i].global_position), all[1].global_position.distance_to(g.players[i].global_position)]
+		var seen := all.filter(func(e): return Rect2(-Hunt.VIEW * 0.5, Hunt.VIEW).has_point(e.global_position - g.players[i].global_position))
+		var at = seen[0].global_position if not seen.is_empty() else null
+		var inner := Rect2(-Hunt.VIEW * 0.5, Hunt.VIEW).grow(-40.0)
+		if at != null and last != null and at.distance_to(last) > 48.0:
+			bad += " a leap of %.0f;" % at.distance_to(last)
+		elif at == null and last != null and inner.has_point(last - g.players[i].global_position) and g.den.hunt._bed_shows():
+			bad += " gone from sight;"
+		elif at != null and last == null and tick > 0 and inner.has_point(at - g.players[i].global_position) and g.den.hunt.she == null:
+			bad += " there from nowhere;"
+		last = at
+	g.players[i].input.move = Vector2.ZERO
+	return bad
+
+
+func _walk(g, i: int, to: Vector2) -> PackedVector2Array:
+	return g.foes.nav.path(g.players[i].global_position + Vector2(0, 14), to)
+
+
+## In her lair, alone, with what she carries and the health the strikes have left her.
+func _back_in_bed(g, share: float) -> bool:
+	var all := _leaders(g)
+	return g.den.hunt.she == null and all.size() == 1 and all[0].has_meta("horn") and g.den.hunt._lair_pack().members.size() == 4 and absf(all[0].hp - all[0].max_hp * share) < 1.0
+
+
+## Never two of her (the bot, 26 December: on these two lands both could be on one screen).
+func _one() -> void:
+	for s: int in [20, 46, 2]:
+		var g = _game(s, 1, true)
+		await _frames(8)
+		var h = g.den.hunt
+		var p = g.players[0]
+		p.unhurt = true
+		var words := "land %d (%s): " % [s, str(h.at)]
+		_check(h.at.all(func(n): return Hunt._seen_from(g.den_plan["rooms"][n], h.middle("lair") / TILE) <= 0.5), words + "her bed is out of sight from most of either place")
+		var bed: Vector2 = h.middle("lair")
+		# Chased from the first place into her lair, with a wound that is no strike yet.
+		_check(await _come_unseen(g, h.at[0]), "she comes")
+		h.she.take_hit(22.5, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		var bad := await _watch_her(g, 0, _walk(g, 0, bed + Vector2(0, 30)), func(): return h.she == null and h._in_lair(), 2400)
+		_check(bad == "" and h.stage == 0, words + "chased into her lair, nobody ever sees two of her or sees her vanish%s" % bad)
+		bad = await _watch_her(g, 0, [], func(): return false, 60)
+		_check(bad == "" and _back_in_bed(g, 0.9) and h._lair_pack().alert, "and it is the leader who has run in, hurt as she was, and fights there%s" % bad)
+		# Away again, and both strikes, each followed to her bed.
+		_stand(p, g.den.mouth_foot() + Vector2(0, 1500))
+		await _until(func(): return h._lair_pack() == null or not h._lair_pack().alert, 900)
+		_check(h.health_left() == 1.0, "once nobody is in the Den she is whole again")
+		for k in 2:
+			h.rest = 0.0
+			_check(await _come_unseen(g, h.at[k]), "she comes at whoever is in the %s" % h.at[k])
+			_check(_leaders(g) == [h.she], "and is nowhere else")
+			h.she.take_hit(9999.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+			_check(h.stage == k + 1, "she slips off")
+			h.rest = INF
+			bad = await _watch_her(g, 0, _walk(g, 0, bed + Vector2(0, 30)) if k == 1 else PackedVector2Array(), func(): return h.she == null and (k == 0 or h._in_lair()), 2400)
+			_check(bad == "", words + "followed after strike %d there is only ever one of her%s" % [k + 1, bad])
+			await _frames(2)
+			_check(h._lair_pack() == null or _back_in_bed(g, 1.0 - 0.25 * (k + 1)), "and she is in her bed again, with what health she has left")
+		await _end(g)
+	await _always_back()
+
+
+## Whoever stands in a place so that her bed is not in sight: she comes.
+func _come_unseen(g, name: String, i := 0) -> bool:
+	for t: Vector2i in g.den_plan["rooms"][name]:
+		if not Hunt._on_screen(_middle(t), g.den.hunt.middle("lair")) and g.foes.nav.is_free(t):
+			_stand(g.players[i], _middle(t))
+			g.den.hunt.rest = 0.0
+			if await _until(func(): return g.den.hunt.she != null, 240) >= 0:
+				return true
+	return false
+
+
+## Whatever becomes of the hunt, she is in her lair afterwards with the horn's mouthpiece.
+func _always_back() -> void:
+	var g = _game(WORLD, 2, true)
+	await _frames(8)
+	var h = g.den.hunt
+	for p in g.players:
+		p.unhurt = true
+	var see_her := func() -> bool:       # (whoever goes and looks finds her)
+		for p in g.players:
+			p.is_down = false
+			_stand(p, h.middle("lair") + Vector2(0, 40))
+		await _until(func(): return h.she == null and h._lair_pack() != null and h._lair_pack().members.size() == 4, 900)
+		await _frames(3)
+		var there := _back_in_bed(g, h.health_left())
+		for p in g.players:
+			_stand(p, g.den.mouth_foot() + Vector2(0, 1500))
+		await _until(func(): return h._lair_pack() == null or not h._lair_pack().alert, 900)
+		h.rest = 0.0
+		return there
+	for way in ["left", "fell", "saved", "alone", "off", "asleep"]:
+		_stand(g.players[1], h.middle("hall") + Vector2(20, 40))
+		_check(await _come_unseen(g, "hall"), "(%s) she comes" % way)
+		h.she.take_hit(5.0, Vector2.RIGHT, 0.0, false, Color.WHITE)
+		match way:
+			"left":
+				for p in g.players:
+					_stand(p, g.den.mouth_foot() + Vector2(0, 1500))
+				await _until(func(): return h.she == null, 900)
+			"fell":
+				for p in g.players:
+					p.is_down = true
+				await _until(func(): return h.she == null, 900)
+			"saved":
+				var data: Dictionary = JSON.parse_string(JSON.stringify(g.den.world_data()))
+				g.den.set_world_data(data)
+				await _frames(30)
+			"alone":                     # (a friend who drops leaves the game's list)
+				g.players[1].is_down = true
+				_stand(g.players[1], g.den.mouth_foot() + Vector2(0, 2500))
+				await _frames(60)
+			"off":                       # (everything of hers taken off the land under the hunt)
+				h.she.queue_free()
+				await _frames(3)
+			"asleep":
+				if h._lair_pack() != null:
+					g.foes._sleep(int(g.den.groups["deep"]))
+				await _frames(3)
+		_check(await see_her.call(), "(%s) and is in her lair again, whole, with the mouthpiece" % way)
+	# She is out hunting when the world is saved and opened again.
+	await _come_unseen(g, "hall")
+	var kept: Dictionary = {"seed": WORLD, "land": WorldGen.GEN, "den_maze": DenPlan.Maze.data(g.den_plan["maze"]), "den_mouth": DenPlan.data(g.den_plan)}
+	kept.merge(JSON.parse_string(JSON.stringify(g.den.world_data())))
+	await _end(g)
+	g = _game(WORLD, 1, true, kept)
+	await _frames(8)
+	h = g.den.hunt
+	g.players[0].unhurt = true
+	_stand(g.players[0], h.middle("lair") + Vector2(0, 40))
+	await _until(func(): return h._lair_pack() != null and h._lair_pack().members.size() == 4, 300)
+	_check(_back_in_bed(g, 1.0), "a world left while she hunted has her in her lair")
+	var her = _leaders(g)[0]
+	her.take_hit(9999.0, Vector2.RIGHT, 0.0, true, Color.WHITE)
+	await _frames(5)
+	_check(g.loot.drops.has(Hunt.PIECE) and _leaders(g).is_empty(), "and killed there she leaves it, and is not put back")
+	await _end(g)
 
 
 ## Leaving her, falling, and going round her.
