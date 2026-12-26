@@ -13,6 +13,7 @@ else run on this machine spends the credits. The key is never printed or written
 Needs `pip install anthropic`. Start the game first (api_run.sh does both).
 """
 import argparse
+import fcntl
 import json
 import os
 import subprocess
@@ -78,20 +79,36 @@ def split(out):
 
 
 class Ledger:
-	"""Money spent, kept in a file so the limit holds across runs."""
+	"""Money spent, kept in a file so the limit holds across runs, also runs side by side (a lock round each add)."""
 
 	def __init__(self, path):
 		self.path = path
 		self.spent = 0.0
-		if path and os.path.exists(path):
-			self.spent = float(json.load(open(path)).get("spent", 0.0))
+		self._read()
+
+	def _read(self):
+		if self.path and os.path.exists(self.path):
+			try:
+				self.spent = float(json.load(open(self.path)).get("spent", 0.0))
+			except (ValueError, OSError):
+				pass
+		return self.spent
+
+	def total(self):
+		return self._read()
 
 	def add(self, usd):
-		self.spent += usd
-		if self.path:
+		if not self.path:
+			self.spent += usd
+			return
+		with open(self.path + ".lock", "w") as lk:
+			fcntl.flock(lk, fcntl.LOCK_EX)
+			self._read()
+			self.spent += usd
 			tmp = self.path + ".tmp"
 			json.dump({"spent": round(self.spent, 6)}, open(tmp, "w"))
 			os.replace(tmp, self.path)
+			fcntl.flock(lk, fcntl.LOCK_UN)
 
 
 def main():
@@ -146,7 +163,7 @@ def main():
 			if not moment and not done:
 				time.sleep(1)
 			continue
-		if ledger.spent >= a.budget:
+		if ledger.total() >= a.budget:
 			stopped = "the budget of $%.2f is spent ($%.4f)" % (a.budget, ledger.spent)
 			break
 		if a.window and len(messages) >= 2 * a.window:
