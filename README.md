@@ -643,6 +643,12 @@ Darren, 26 December: *"yes get rid of anything old we dont use"*. Only what no m
 - **The old crew's two bodies** (and Ivy's, from before them). Version 115 put the man and the woman in; every way into the game asks for one of the two (`look.gd` `clean` turns anything else a save or a friend's computer says into them), so nobody could be drawn as the crew. 220 pictures, the drawn forearms and fists on their hammers, staffs and bows, and the checks of those are out. What is worn is still told to the body and drawn nowhere, as before: its pictures for the man and the woman are to come. Where the fists are on a hammer or a staff is still read (`art/body/holds.json`), because a blow is placed by it.
 - **Version 135's inventory and chest pages.** The inventory has been the open satchel since version 141 and a chest's screen has the same look since 166, so for one player nothing could bring the older pages up but a switch only the checks turned (`pack_screen.gd` `SATCHEL`). About 220 lines are out. The Character page is still version 135's, and two players at one screen still share the older panels. Forty-eight pictures of the inventory, the Character page and chests, with every size of bag and satchel, are the same to the pixel.
 
+## What stands far away no longer slows the game (version 167, 26 December)
+
+Found while version 167 was checked: its fights ran about a twentieth slower than version 166's, also far from the Hound Den. The maze stands about 470 more things on the land (prints, bones, tufts), and the land asked everything on it, every frame, whether it moves and needs its light looked at. Now it keeps a list of who moves, and looks at a twelfth of the rest each frame, the same twelfth as before. That part of a frame takes 0.14 thousandths of a second where version 166 took 0.23. Nothing looks different: whoever moves still takes the light every frame, from the first one they are there.
+
+Where: `land_view.gd` `_light`, `_hear_movers`, `_tint_actor`. Check: `tests/highlands.gd` `_who_takes_the_light`.
+
 ## Darren's test of 165: the night, embers, tougher enemies, fangs, and Pip out loud (for version 166, 26 December)
 
 Darren, 26 December, playing: *"night attacks are too frequent happened every 30s or so"*, *"bats at night also took one hit, make them swoop at you random intervals"*, *"then ccircle you wehn not swooping"*, *"too many embers at night also the map is littered"*, *"night embers land inside objects like rocks"*, *"embers at night need to dissappear when the sun comes up"*, *"enemies are too easy, i one hit the sligers and nearly the wolfs"*, *"hound fangs too common i have 33"*, *"pip has no voice audio for freeing him"*. Then: *"fix theses"*. (His other notes are other builders'; they have sections of their own.)
@@ -1088,6 +1094,7 @@ Darren, on version 166's Den: *"it's meant to be like a wee maze kinda where the
 
 - **The Den is a maze now.** Winding tunnels that fork and run in loops, with up to seven new places in it, each its own look. Its pack's leader hunts you through them and slips away twice; follow the blood to its lair. There is thin ice, two sleepers among loose bones, a store behind packed snow, and three things to bring back to the dead adventurer. Older worlds get it too.
 - **A cave wall's sides are uneven rock.** Where a wall steps forward it used to end in a dead straight upright line.
+- **What stands far away no longer slows the game**, so a frame costs less than in version 166.
 - **Old pictures and pages nobody could reach are out of the game**, so the download is smaller. One thing differs in play: at the forge the mouse wheel scrolls the parts anywhere over the leather roll.
 
 Each has a part of its own above.

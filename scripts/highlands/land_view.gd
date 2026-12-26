@@ -32,6 +32,8 @@ const RELIGHT_EVERY := 12               # frames between two tints of somebody w
 
 var map: LandMap
 var world: Node2D                       # the y-sorted layer the players are in
+var _heard: Node2D                      # the world whose comings and goings `_movers` is kept by (`_hear_movers`)
+var _movers: Array = []                 # who moves in it: tinted every frame
 var rig                                 # the camera rig
 var players: Array = []
 var chunks := {}                        # key -> {sprite, things: [nodes], at: Vector2i}
@@ -1027,25 +1029,35 @@ func _light(_delta: float) -> void:
 	if world == null:
 		return
 	var view: Rect2 = rig.view_rect().grow(96.0) if rig != null else Rect2()
-	var i := 0
-	for n in world.get_children():
-		i += 1
-		if not (n is CanvasItem) or n.has_meta("land"):
-			continue
-		var mover: bool = n is CharacterBody2D
-		if not mover and (i + _frame) % RELIGHT_EVERY != 0:
-			continue
-		var ci := n as CanvasItem
-		var skip := false
-		for g in SKIP_GROUPS:
-			if ci.is_in_group(g):
-				skip = true
-				break
-		if skip:
+	_hear_movers()
+	for n in _movers:
+		_tint_actor(n, view)
+	for k in range(posmod(-_frame - 1, RELIGHT_EVERY), world.get_child_count(), RELIGHT_EVERY):
+		var n := world.get_child(k)
+		if n is CanvasItem and not (n is CharacterBody2D):
+			_tint_actor(n, view)
+
+
+## Who moves in the world (the players, the foes, the animals): kept as they come and go. Until version 166 every child
+## of the world was asked every frame, and each thing a place stands there cost a little of every frame wherever you were.
+func _hear_movers() -> void:
+	if _heard == world:
+		return
+	_heard = world
+	_movers = world.get_children().filter(func(n): return n is CharacterBody2D)
+	world.child_entered_tree.connect(func(n): if n is CharacterBody2D and not _movers.has(n): _movers.append(n))
+	world.child_exiting_tree.connect(func(n): _movers.erase(n))
+
+
+func _tint_actor(ci: CanvasItem, view: Rect2) -> void:
+	if ci.has_meta("land"):
+		return
+	for g in SKIP_GROUPS:
+		if ci.is_in_group(g):
 			ci.self_modulate = Color(1, 1, 1, ci.self_modulate.a)
-			continue
-		var at: Vector2 = (ci as Node2D).global_position if ci is Node2D else Vector2.ZERO
-		if rig != null and not view.has_point(at):
-			continue
-		var tint := LandLight.actor_tint(light_at(at)) if LandLight.on else Color.WHITE
-		ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)
+			return
+	var at: Vector2 = (ci as Node2D).global_position if ci is Node2D else Vector2.ZERO
+	if rig != null and not view.has_point(at):
+		return
+	var tint := LandLight.actor_tint(light_at(at)) if LandLight.on else Color.WHITE
+	ci.self_modulate = Color(tint.r, tint.g, tint.b, ci.self_modulate.a)
